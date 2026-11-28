@@ -77,7 +77,7 @@
 .admin-submission-form > ul li:last-child {
   border-bottom: 0;
 }
-.admin-submission-form label:not(.tab) {
+.admin-submission-form label:where(:not(.tab)) {
   display: grid;
   gap: var(--space-small);
 }

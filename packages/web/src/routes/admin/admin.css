@@ -38,11 +38,11 @@
 .admin-console h3:where(:not(.maintenance-page *)) {
   margin-bottom: var(--space-small);
 }
-.admin-console a:not(.tab) {
+.admin-console a:where(:not(.tab)) {
   color: var(--admin-accent);
   text-decoration: none;
 }
-.admin-console a:not(.tab):hover {
+.admin-console a:where(:not(.tab)):hover {
   text-decoration: underline;
 }
 .admin-console button:where(:not(.maintenance-moon, .icon-button, .tab)) {
@@ -119,7 +119,7 @@
   transform: translateY(calc(-1 * var(--space-micro)));
 }
 .admin-console button:focus-visible,
-.admin-console a:not(.tab):focus-visible,
+.admin-console a:where(:not(.tab)):focus-visible,
 .admin-console [role='menuitem']:focus-visible {
   outline: var(--border-width-thick) solid var(--admin-accent);
   outline-offset: 3px;
