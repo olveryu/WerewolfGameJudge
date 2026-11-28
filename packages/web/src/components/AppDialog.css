@@ -22,6 +22,11 @@
   animation: app-dialog-fade 120ms ease-in reverse;
 }
 
+/* A surface playing its exit is already closed: it shows what it showed, but takes no presses. */
+.app-dialog-content[data-state='closed'] {
+  pointer-events: none;
+}
+
 .app-dialog-positioner {
   position: fixed;
   inset: 0;

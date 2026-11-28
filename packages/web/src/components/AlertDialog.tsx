@@ -18,6 +18,13 @@ export interface AlertDialogButton {
   readonly onPress: () => void | Promise<void>;
   readonly disabled?: boolean;
   readonly loading?: boolean;
+  /**
+   * An auxiliary action that must not compete with what the dialog reports (cancelling a running
+   * share under its progress): drawn as a quiet text button instead of a filled one.
+   */
+  readonly quiet?: boolean;
+  /** Accessible name when the visible text needs its context (「取消」 → 「取消分享」). */
+  readonly accessibilityLabel?: string;
 }
 
 /** Test ids of the dialog's parts; `ALERT_TEST_IDS` is the app alert's set. */
@@ -134,14 +141,19 @@ function AlertDialogActions({
   };
 
   return (
-    <div className="center-dialog-actions" data-stacked={buttons.length > 2}>
+    <div
+      className="center-dialog-actions"
+      data-stacked={buttons.length > 2}
+      data-quiet={buttons.every((button) => button.quiet === true)}
+    >
       {orderButtons(buttons).map((button, index) => (
         <Button
           key={button.text}
-          variant={BUTTON_VARIANT[button.style ?? 'default']}
+          variant={button.quiet === true ? 'ghost' : BUTTON_VARIANT[button.style ?? 'default']}
           disabled={button.disabled === true || (pendingIndex !== null && pendingIndex !== index)}
           loading={button.loading === true || pendingIndex === index}
           onClick={() => void press(button, index)}
+          aria-label={button.accessibilityLabel}
           data-testid={buttonTestId?.(index)}
         >
           {button.text}

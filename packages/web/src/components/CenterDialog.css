@@ -70,6 +70,14 @@
   overflow-wrap: anywhere;
 }
 
+.center-dialog-subtitle[data-tone='lead'] {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
+  font-weight: var(--weight-semibold);
+}
+
 .center-dialog-actions {
   display: flex;
   gap: var(--space-small);
@@ -81,4 +89,13 @@
 
 .center-dialog-actions[data-stacked='true'] {
   flex-direction: column;
+}
+
+/* Only auxiliary actions (cancelling a progress): text-sized and centred, under what they act on. */
+.center-dialog-actions[data-quiet='true'] {
+  justify-content: center;
+}
+
+.center-dialog-actions[data-quiet='true'] > * {
+  flex: none;
 }

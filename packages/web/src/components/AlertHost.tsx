@@ -1,9 +1,14 @@
 import { useState, useSyncExternalStore } from 'react';
 
-import { ALERT_TEST_IDS, AlertDialog, type AlertDialogButton } from '@/components/AlertDialog';
+import {
+  ALERT_TEST_IDS,
+  AlertDialog,
+  type AlertDialogButton,
+  type AlertDialogTestIds,
+} from '@/components/AlertDialog';
 import { TextField } from '@/components/TextField';
 import { TESTIDS } from '@/testids';
-import { alertStore, dismissAlert } from '@/utils/alert';
+import { type AlertConfig, alertStore, dismissAlert } from '@/utils/alert';
 
 /**
  * The app's single alert dialog, driven by `showAlert`, rendered by `AlertDialog`. A button
@@ -14,50 +19,66 @@ import { alertStore, dismissAlert } from '@/utils/alert';
  * The dialog surface stays mounted while alerts replace each other: the open dialog's dismissable
  * layer marks that node as the one pointer-interactive layer above the inert body, so remounting
  * it would leave the replacement alert unclickable. Only the per-alert state is keyed by
- * generation: the actions' pending state (`contentKey`) and the input's value.
+ * generation: the card's content (`contentKey`, with the actions' pending state) and the input's
+ * value.
+ *
+ * Closing keeps the closed alert's content on the card while its exit plays, so the card fades
+ * out as it was instead of emptying first; the content remounts only for another alert. While it
+ * closes, the card holds no open alert: its content drops the alert test ids (the e2e alert driver
+ * reads a visible modal with an `alert-title` as an open alert, and one without as an alert
+ * closing) and the exiting surface takes no presses (`AppDialog.css`).
  */
+/** The closing card: still the alert surface, but no alert's title, message or actions. */
+const CLOSING_ALERT_TEST_IDS: AlertDialogTestIds = {
+  positioner: ALERT_TEST_IDS.positioner,
+  content: ALERT_TEST_IDS.content,
+};
+
 export function AlertHost() {
   const alert = useSyncExternalStore(alertStore.subscribe, alertStore.getSnapshot);
+  const [shown, setShown] = useState<AlertConfig | null>(alert);
+  if (alert !== null && alert !== shown) setShown(alert);
+  const content = alert ?? shown;
   const [input, setInput] = useState<{ readonly generation: number; readonly value: string }>({
     generation: -1,
     value: '',
   });
   const inputValue =
-    alert !== null && input.generation === alert.generation
+    content !== null && input.generation === content.generation
       ? input.value
-      : (alert?.input?.defaultValue ?? '');
+      : (content?.input?.defaultValue ?? '');
 
   const buttons: readonly AlertDialogButton[] =
-    alert === null
+    content === null
       ? []
-      : alert.buttons.map((button) => ({
+      : content.buttons.map((button) => ({
           text: button.text,
           style: button.style,
           disabled: button.disabled,
           loading: button.loading,
           onPress: async () => {
-            await button.onPress?.(alert.input ? inputValue.trim() : undefined);
-            dismissAlert(alert.generation);
+            await button.onPress?.(content.input ? inputValue.trim() : undefined);
+            dismissAlert(content.generation);
           },
         }));
 
   return (
     <AlertDialog
       open={alert !== null}
-      title={alert?.title ?? ''}
-      message={alert?.message}
+      title={content?.title ?? ''}
+      message={content?.message}
       buttons={buttons}
-      contentKey={alert?.generation}
-      testIds={ALERT_TEST_IDS}
+      contentKey={content?.generation}
+      testIds={alert === null ? CLOSING_ALERT_TEST_IDS : ALERT_TEST_IDS}
     >
-      {alert?.input && (
+      {content?.input && (
         <TextField
           value={inputValue}
-          placeholder={alert.input.placeholder}
+          placeholder={content.input.placeholder}
           onChange={(event) =>
-            setInput({ generation: alert.generation, value: event.target.value })
+            setInput({ generation: content.generation, value: event.target.value })
           }
-          data-testid={TESTIDS.alertInput}
+          data-testid={alert === null ? undefined : TESTIDS.alertInput}
         />
       )}
     </AlertDialog>

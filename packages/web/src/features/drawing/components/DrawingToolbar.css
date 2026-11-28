@@ -112,7 +112,7 @@
   cursor: pointer;
 }
 
-/* Tool and width panels: bottom sheet on phones, centred card on wide screens. */
+/* Tool and width panels: the content of a `BottomSheet` (docked to the bottom on every width). */
 .drawing-toolbar-sheet {
   display: flex;
   flex-direction: column;

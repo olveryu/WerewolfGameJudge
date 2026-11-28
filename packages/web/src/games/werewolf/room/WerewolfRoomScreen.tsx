@@ -462,6 +462,7 @@ function WerewolfRoomContent(
               onClose={null}
               title="警长竞选结果"
               subtitle={sheriffElectionPanel.view.phaseDescription}
+              subtitleTone="lead"
               testId={TESTIDS.sheriffResultDialog}
             >
               <SheriffElectionPanel model={sheriffElectionPanel} />

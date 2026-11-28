@@ -32,6 +32,11 @@ interface CenterDialogProps {
    */
   role?: 'dialog' | 'alertdialog';
   subtitle?: string;
+  /**
+   * `secondary`: a muted line that qualifies the heading. `lead`: the dialog's main statement
+   * (a result the heading only names), drawn in body color with weight.
+   */
+  subtitleTone?: 'secondary' | 'lead';
   testId?: string;
   positionerTestId?: string;
   titleTestId?: string;
@@ -53,6 +58,7 @@ export function CenterDialog({
   onClose,
   title,
   subtitle,
+  subtitleTone = 'secondary',
   testId,
   positionerTestId,
   titleTestId,
@@ -115,6 +121,7 @@ export function CenterDialog({
               {subtitle && (
                 <AppDialog.Description
                   className="center-dialog-subtitle"
+                  data-tone={subtitleTone}
                   data-testid={subtitleTestId}
                 >
                   {subtitle}

@@ -39,7 +39,15 @@ export function RoomReviewProgressModal({
       title="分享战报"
       titleHidden
       media={<Spinner label={status} size="lg" />}
-      buttons={[{ text: '取消', style: 'cancel', onPress: onCancel }]}
+      buttons={[
+        {
+          text: '取消',
+          style: 'cancel',
+          quiet: true,
+          accessibilityLabel: '取消分享',
+          onPress: onCancel,
+        },
+      ]}
       onDismiss={onCancel}
       size="sm"
       testIds={{ content: TESTIDS.roomReviewProgress }}
