@@ -28,7 +28,9 @@ function paletteColor(customProperty: string): string {
 }
 
 function inkOf(selector: string): string {
-  const block = new RegExp(`${selector.replace(/[[\]'.]/g, '\\$&')}\\s*\\{([^}]*)\\}`).exec(sheet);
+  // Escape every regex metacharacter (including backslash) so any selector reads literally.
+  const literal = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const block = new RegExp(`${literal}\\s*\\{([^}]*)\\}`).exec(sheet);
   const ink = /--chip-ink:\s*var\((--color-[\w-]+)\)/.exec(block?.[1] ?? '');
   if (ink?.[1] === undefined) throw new Error(`No --chip-ink in ${selector}`);
   return paletteColor(ink[1]);
