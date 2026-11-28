@@ -32,6 +32,7 @@ export function MvpSelectionModal({
   return (
     <RoomPlayerPickModal
       title="本局 MVP"
+      titleIcon={{ name: 'trophy-outline', tone: 'warning' }}
       hint="请在整局结束后确认，本局仅可评选一次，确认后不可更改。"
       mode={{ kind: 'single' }}
       initialSelection={[]}

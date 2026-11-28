@@ -5,6 +5,7 @@ import { useState } from 'react';
 
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
+import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
 import IconCheckmark from '~icons/ion/checkmark';
 
 /**
@@ -15,6 +16,15 @@ export type RoomPlayerPickMode =
   | { readonly kind: 'exact'; readonly size: number }
   | { readonly kind: 'any' }
   | { readonly kind: 'single' };
+
+/**
+ * Decorative mark drawn before the title, sized to the title and hidden from screen readers.
+ * `tone` picks a theme hue; without it the mark takes the title's colour.
+ */
+export interface RoomPlayerPickTitleIcon {
+  readonly name: IoniconName;
+  readonly tone?: 'warning';
+}
 
 export interface RoomPlayerPickOption {
   readonly seat: number;
@@ -71,6 +81,7 @@ function seatForRadioKey(
 /** Shared selection sheet; callers supply eligibility and game-specific copy. */
 export function RoomPlayerPickModal({
   title,
+  titleIcon,
   hint,
   mode,
   initialSelection,
@@ -85,6 +96,7 @@ export function RoomPlayerPickModal({
   testIds,
 }: {
   readonly title: string;
+  readonly titleIcon?: RoomPlayerPickTitleIcon;
   readonly hint: string;
   readonly mode: RoomPlayerPickMode;
   readonly initialSelection: readonly number[];
@@ -143,7 +155,17 @@ export function RoomPlayerPickModal({
     <BottomSheet title={title} onClose={onClose} testId={testIds.modal}>
       <div className="room-player-pick">
         <header className="room-player-pick-header">
-          <h2 className="room-player-pick-title">{title}</h2>
+          <h2 className="room-player-pick-title">
+            {titleIcon !== undefined && (
+              <IonIcon
+                name={titleIcon.name}
+                className="room-player-pick-title-icon"
+                data-tone={titleIcon.tone}
+                aria-hidden
+              />
+            )}
+            {title}
+          </h2>
           {count !== null && (
             <span className="room-player-pick-count" data-testid={testIds.count}>
               {count}
