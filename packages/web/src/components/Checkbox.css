@@ -8,7 +8,7 @@
   height: var(--size-icon-md);
   margin: 0;
   padding: 0;
-  border: var(--border-width) solid var(--color-border);
+  border: var(--border-width) solid var(--field-border);
   border-radius: var(--radius-tight);
   background: var(--color-surface);
   cursor: pointer;

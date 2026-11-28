@@ -162,10 +162,17 @@ const SHARED_COMPONENT_MESSAGE =
  */
 const BUTTON_ELEMENT_SELECTOR = '/(?<![\\w\'"=.#-]|:not\\([^)]*)button(?![\\w.-])/';
 /**
- * The native field elements outside `:not()`: they render only inside the field components
- * (TextField, TextArea, Select, Checkbox, Radio, Switch), whose sheets alone style them.
+ * The native field elements and their parts outside `:not()`: they render only inside the field
+ * components (TextField, TextArea, Select, Checkbox, Radio, Switch), whose sheets alone style
+ * them. Besides the elements (and a select's `option`/`optgroup`): an input picked by its `type`
+ * attribute alone (`.x [type=checkbox]`) and the field pseudo-elements (`::placeholder`, the
+ * select's `::picker(select)`, `::picker-icon`, `::checkmark`).
  */
-const FIELD_ELEMENT_SELECTOR = '/(?<![\\w\'"=.#(-]|:not\\([^)]*)(input|textarea|select)(?![\\w-])/';
+const FIELD_ELEMENT_SELECTORS = [
+  '/(?<![\\w\'"=.#(-]|:not\\([^)]*)(input|textarea|select|option|optgroup)(?![\\w-])/',
+  '/(?<!:not\\([^)]*)\\[type(?![\\w-])/',
+  '/::(placeholder|picker|picker-icon|checkmark)(?![\\w-])/',
+];
 const FIELD_SHEETS = [
   'packages/web/src/components/Checkbox.css',
   'packages/web/src/components/Radio.css',
@@ -180,7 +187,7 @@ const sharedComponentRule = (ownedNames, { reset = false, fieldOwner = false } =
         .filter((name) => !ownedNames.includes(name)),
     ),
     ...(ownedNames.includes('button') || reset ? [] : [BUTTON_ELEMENT_SELECTOR]),
-    ...(fieldOwner || reset ? [] : [FIELD_ELEMENT_SELECTOR]),
+    ...(fieldOwner || reset ? [] : FIELD_ELEMENT_SELECTORS),
   ],
   { splitList: true, message: SHARED_COMPONENT_MESSAGE },
 ];

@@ -233,6 +233,13 @@ export function UiGallery() {
         <TextField aria-label="密码" type="password" defaultValue="secret" reveal />
         <TextField aria-label="搜索" type="search" placeholder="搜索角色" />
         <TextArea aria-label="多行" rows={2} defaultValue="多行文本" />
+        <TextArea
+          aria-label="行内笔记"
+          height="auto"
+          tone="quiet"
+          rows={1}
+          defaultValue="行内笔记"
+        />
         <Select aria-label="选择" defaultValue="b">
           <option value="a">选项一</option>
           <option value="b">选项二</option>

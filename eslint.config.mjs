@@ -200,6 +200,15 @@ const FORBIDDEN_FIELD_ELEMENTS = [
 const FIELD_COMPONENT_FILES = [
   'packages/web/src/components/{TextField,TextArea,Select,Checkbox,Radio,Switch}.tsx',
 ];
+/**
+ * Shared components that wrap one native element and forward its attributes (the field
+ * components, Button, IconButton): passing the rest props on is their contract, so
+ * `jsx-props-no-spreading` holds for everything else and not for them.
+ */
+const NATIVE_ELEMENT_WRAPPER_FILES = [
+  ...FIELD_COMPONENT_FILES,
+  'packages/web/src/components/{Button,IconButton}.tsx',
+];
 
 const WEB_PRODUCTION = {
   files: ['packages/web/{src,preview}/**/*.{ts,tsx}'],
@@ -474,13 +483,14 @@ export default tseslint.config(
       'react/forbid-elements': ['error', { forbid: FORBIDDEN_FIELD_ELEMENTS }],
     },
   },
-  // The field components are the native element's owners: they render it and pass its props on.
+  // The field components are the native field elements' owners: they alone render them.
   {
     files: FIELD_COMPONENT_FILES,
-    rules: {
-      'react/forbid-elements': 'off',
-      'react/jsx-props-no-spreading': 'off',
-    },
+    rules: { 'react/forbid-elements': 'off' },
+  },
+  {
+    files: NATIVE_ELEMENT_WRAPPER_FILES,
+    rules: { 'react/jsx-props-no-spreading': 'off' },
   },
   ...Object.entries(PACKAGE_ADAPTERS)
     .filter(([, adapter]) => adapter !== null)

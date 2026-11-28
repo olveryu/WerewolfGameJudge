@@ -1,6 +1,7 @@
 /*
  * The field skin shared by TextField, TextArea and Select: one box (control corners, inset
- * shadow, primary focus ring). 16px text keeps iOS Safari from zooming into a focused field.
+ * shadow, primary focus ring), edged in --field-border. 16px text keeps iOS Safari from zooming
+ * into a focused field.
  */
 .text-field {
   box-sizing: border-box;
@@ -9,7 +10,7 @@
   min-height: var(--size-button-md);
   margin: 0;
   padding: 0 var(--space-small);
-  border: var(--border-width) solid var(--color-border);
+  border: var(--border-width) solid var(--field-border);
   border-radius: var(--radius-control);
   background: var(--color-surface);
   color: var(--color-text);
@@ -54,10 +55,39 @@ textarea.text-field {
   resize: vertical;
 }
 
-textarea.text-field[data-height='auto'] {
-  max-block-size: calc(3lh + 2 * var(--space-small) + 2 * var(--border-width));
+textarea.text-field:is([data-height='auto'], [data-height='auto-capped']) {
   resize: none;
   field-sizing: content;
+}
+
+/* Uncapped growth never hides a line behind an inner scroll. */
+textarea.text-field[data-height='auto'] {
+  overflow: hidden;
+}
+
+textarea.text-field[data-height='auto-capped'] {
+  max-block-size: calc(3lh + 2 * var(--space-small) + 2 * var(--border-width));
+}
+
+/*
+ * Quiet: an inline field in a list row. A tinted fill keeps it below the row's labels; the
+ * underline alone marks the field (3:1 against the fill); focus draws the full box again.
+ */
+textarea.text-field[data-tone='quiet'] {
+  min-height: var(--size-button-sm);
+  padding: var(--space-tight) var(--space-small);
+  border-color: transparent;
+  border-bottom-color: var(--field-border);
+  border-radius: var(--radius-tight);
+  background: var(--color-background-a85);
+}
+
+textarea.text-field[data-tone='quiet']:focus {
+  border-color: var(--color-primary);
+}
+
+textarea.text-field[data-tone='quiet'][aria-invalid='true'] {
+  border-bottom-color: var(--color-error);
 }
 
 textarea.text-field[data-height='fill'] {
@@ -113,7 +143,7 @@ select.text-field option::checkmark {
   min-width: 0;
   min-height: var(--size-button-md);
   padding: 0 var(--space-medium);
-  border: var(--border-width) solid var(--color-border);
+  border: var(--border-width) solid var(--field-border);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text-muted);

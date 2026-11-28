@@ -11,21 +11,34 @@ interface TextAreaProps extends Omit<
   invalid?: boolean;
   /**
    * `rows`: as tall as `rows` lines, the user can drag it taller. `auto`: grows with its content
-   * up to a few lines (chat, notes). `fill`: fills its container's height (a writing task).
+   * and never scrolls, so everything written stays in view (notes read back later).
+   * `auto-capped`: grows with its content up to three lines, then scrolls (a chat composer).
+   * `fill`: fills its container's height (a writing task).
    */
-  height?: 'rows' | 'auto' | 'fill';
+  height?: 'rows' | 'auto' | 'auto-capped' | 'fill';
+  /**
+   * `field`: the standard boxed field. `quiet`: an inline field inside a list row — a tinted
+   * fill with only an underline, so the row's own labels stay the first thing read.
+   */
+  tone?: 'field' | 'quiet';
 }
 
 /**
  * The app's multi-line text field: native `<textarea>` with the same skin as `TextField`. Its look
- * comes only from `invalid` and `height`; callers place it.
+ * comes only from `invalid`, `height` and `tone`; callers place it.
  */
-export function TextArea({ invalid = false, height = 'rows', ...rest }: TextAreaProps) {
+export function TextArea({
+  invalid = false,
+  height = 'rows',
+  tone = 'field',
+  ...rest
+}: TextAreaProps) {
   return (
     <textarea
       {...rest}
       className="text-field"
       data-height={height}
+      data-tone={tone}
       aria-invalid={invalid || undefined}
     />
   );

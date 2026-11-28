@@ -92,6 +92,7 @@ function NotepadCard({
       <div className="notepad-note">
         <TextArea
           height="auto"
+          tone="quiet"
           rows={1}
           value={noteText}
           placeholder="发言"

@@ -191,7 +191,7 @@ export function AIChatBubble({ session, identity, triggerPulse }: AIChatBubblePr
 
               <div className="ai-chat-input-row">
                 <TextArea
-                  height="auto"
+                  height="auto-capped"
                   placeholder="输入消息"
                   aria-label="输入消息"
                   value={chat.inputText}

@@ -109,6 +109,9 @@
   --border-width: 1px;
   --border-width-thick: 2px;
   --border-width-highlight: 3px;
+  /* A form field's edge (text fields, check boxes, radios): WCAG 1.4.11 asks 3:1 against the
+   * surface, which --color-border (about 1.5:1) does not reach. */
+  --field-border: var(--color-text-muted);
   /* An unframed avatar tile's border; boxes around a tile read it to stay concentric. */
   --border-width-avatar-tile: var(--border-width-thick);
   --opacity-pressed: 0.7;

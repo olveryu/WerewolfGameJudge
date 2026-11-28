@@ -9,20 +9,31 @@ import IconSearch from '~icons/ion/search';
 type TextFieldType =
   'text' | 'email' | 'password' | 'search' | 'number' | 'date' | 'datetime-local';
 
-interface TextFieldProps extends Omit<
+interface TextFieldBaseProps extends Omit<
   InputHTMLAttributes<HTMLInputElement>,
   'className' | 'style' | 'type' | 'size' | 'aria-invalid'
 > {
   ref?: Ref<HTMLInputElement>;
-  /** `search` draws the pill filter frame with its leading search icon. */
-  type?: TextFieldType;
   /** Marks the value as rejected: `aria-invalid` and the error border. */
   invalid?: boolean;
   /** Centers short values (page numbers). */
   align?: 'start' | 'center';
-  /** `type="password"` only: a trailing key that shows and hides the password. */
-  reveal?: boolean;
 }
+
+/** `reveal` exists on a password field only: the types refuse it on any other type. */
+type TextFieldProps = TextFieldBaseProps &
+  (
+    | {
+        type: 'password';
+        /** A trailing key that shows and hides the password. */
+        reveal?: boolean;
+      }
+    | {
+        /** `search` draws the pill filter frame with its leading search icon. */
+        type?: Exclude<TextFieldType, 'password'>;
+        reveal?: never;
+      }
+  );
 
 /**
  * The app's single-line text field: native `<input>` with the theme's field skin. Its look comes
@@ -36,13 +47,14 @@ export function TextField({
   ...rest
 }: TextFieldProps) {
   const [isRevealed, setIsRevealed] = useState(false);
+  const hasReveal = type === 'password' && reveal === true;
   const input = (
     <input
       {...rest}
-      type={reveal && isRevealed ? 'text' : type}
+      type={hasReveal && isRevealed ? 'text' : type}
       className="text-field"
       data-align={align}
-      data-reveal={reveal || undefined}
+      data-reveal={hasReveal || undefined}
       aria-invalid={invalid || undefined}
     />
   );
@@ -54,7 +66,7 @@ export function TextField({
       </label>
     );
   }
-  if (reveal) {
+  if (hasReveal) {
     return (
       <span className="text-field-reveal">
         {input}

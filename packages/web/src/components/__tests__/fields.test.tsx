@@ -43,6 +43,13 @@ describe('TextField', () => {
     expect(input).toHaveAttribute('type', 'password');
   });
 
+  it('offers the reveal key on a password field only', () => {
+    // @ts-expect-error `reveal` is typed for `type="password"` alone.
+    render(<TextField aria-label="名字" type="text" reveal />);
+    expect(screen.getByRole('textbox', { name: '名字' })).toHaveAttribute('type', 'text');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it('has no reveal key unless asked', () => {
     render(<TextField aria-label="密码" type="password" />);
     expect(screen.queryByRole('button')).toBeNull();
@@ -50,12 +57,20 @@ describe('TextField', () => {
 });
 
 describe('TextArea', () => {
-  it('renders a multi-line field with its height mode', () => {
-    render(<TextArea aria-label="笔记" height="auto" invalid />);
+  it('renders a multi-line field with its height mode and tone', () => {
+    render(<TextArea aria-label="笔记" height="auto" tone="quiet" invalid />);
     const field = screen.getByRole('textbox', { name: '笔记' });
     expect(field.tagName).toBe('TEXTAREA');
     expect(field).toHaveAttribute('data-height', 'auto');
+    expect(field).toHaveAttribute('data-tone', 'quiet');
     expect(field).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('defaults to the boxed field and keeps the capped growth a separate mode', () => {
+    render(<TextArea aria-label="输入消息" height="auto-capped" />);
+    const field = screen.getByRole('textbox', { name: '输入消息' });
+    expect(field).toHaveAttribute('data-height', 'auto-capped');
+    expect(field).toHaveAttribute('data-tone', 'field');
   });
 });
 
