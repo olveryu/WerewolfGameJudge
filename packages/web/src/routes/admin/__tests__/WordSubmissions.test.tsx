@@ -244,10 +244,7 @@ it.each([false, true])(
     const editor = await screen.findByRole('dialog', { name: '修改 Agent 授权' });
     const fields = within(editor);
     expect(fields.getByRole('textbox', { name: '名称' })).toHaveValue('Muse');
-    expect(fields.getByRole('button', { name: '保持到期时间' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    expect(fields.getByRole('radio', { name: '保持到期时间' })).toBeChecked();
     await user.clear(fields.getByRole('textbox', { name: '名称' }));
     await user.type(fields.getByRole('textbox', { name: '名称' }), 'Muse edited');
     await user.clear(fields.getByRole('textbox', { name: '用途说明' }));
@@ -257,7 +254,7 @@ it.each([false, true])(
     await user.type(fields.getByRole('spinbutton', { name: '每日投稿上限' }), '50');
     await user.clear(fields.getByRole('spinbutton', { name: '未处理候选上限' }));
     await user.type(fields.getByRole('spinbutton', { name: '未处理候选上限' }), '80');
-    if (renew) await user.click(fields.getByRole('button', { name: '90 天' }));
+    if (renew) await user.click(fields.getByRole('radio', { name: '90 天' }));
     await user.click(fields.getByRole('button', { name: '保存授权参数' }));
     await waitFor(() =>
       expect(wordSubmissionsApi.updateAgent).toHaveBeenCalledWith(authorization.id, {

@@ -412,36 +412,6 @@
   cursor: pointer;
 }
 
-.segmented {
-  display: inline-flex;
+.settings-frame-rate {
   flex: none;
-  padding: var(--space-micro);
-  border-radius: var(--radius-card-nested);
-  background: var(--color-background);
-}
-
-.segmented-option input {
-  position: absolute;
-  opacity: 0;
-}
-
-.segmented-option span {
-  display: inline-block;
-  padding: var(--space-tight) var(--space-small);
-  border: var(--border-width) solid transparent;
-  border-radius: var(--radius-inset);
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  cursor: pointer;
-}
-
-.segmented-option input:checked + span {
-  border-color: var(--color-border-light);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-weight: var(--weight-semibold);
-}
-
-.segmented-option input:focus-visible + span {
-  outline: var(--border-width-thick) solid var(--color-primary-light);
 }

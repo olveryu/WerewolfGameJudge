@@ -41,7 +41,7 @@
       "count": 1
     },
     "selector-disallowed-list": {
-      "count": 22
+      "count": 20
     }
   },
   "packages/web/src/routes/bench/SceneBench.css": {

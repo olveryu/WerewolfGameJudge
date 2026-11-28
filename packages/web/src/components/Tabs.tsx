@@ -2,11 +2,18 @@
  * The one tabs implementation (Ark UI tabs: roving focus, arrow/Home/End keys, tab ↔ panel ids).
  * `Tabs` holds the value, `TabList` draws the triggers in one of two looks, `TabPanel` is the
  * content of the active tab. Spacing around the list belongs to the caller's layout.
+ *
+ * The segmented look is also the one look of two controls that are not tabs: `SegmentedChoice`, a
+ * single choice of a value with no panel (a radio group: Ark segment group over native radios),
+ * and `SegmentedLinks`, page navigation (links, the current one marked). All three draw the same
+ * track and keys from Tabs.css.
  */
 import './Tabs.css';
 
+import { SegmentGroup } from '@ark-ui/react/segment-group';
 import { Tabs as ArkTabs, useTabsContext } from '@ark-ui/react/tabs';
 import { type ReactNode, useEffect, useRef } from 'react';
+import { Link } from 'react-router';
 
 /** Accent of an underline tab: a faction, or the primary color when omitted. */
 export type TabTone = 'wolf' | 'god' | 'villager' | 'third';
@@ -57,19 +64,15 @@ export function Tabs({
   );
 }
 
-/** Scrolls a sideways-scrolling tab list so its selected tab is fully visible. */
+/** Scrolls a sideways-scrolling tab list, and only it, so its selected tab is fully visible. */
 function useSelectedTabInView(isScrolling: boolean) {
   const { value } = useTabsContext();
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const list = listRef.current;
-    if (!isScrolling || list === null) return;
-    const tab = list.querySelector('[role="tab"][aria-selected="true"]');
-    if (tab === null) return;
-    const listBounds = list.getBoundingClientRect();
-    const tabBounds = tab.getBoundingClientRect();
-    if (tabBounds.left < listBounds.left) list.scrollLeft += tabBounds.left - listBounds.left;
-    if (tabBounds.right > listBounds.right) list.scrollLeft += tabBounds.right - listBounds.right;
+    if (!isScrolling) return;
+    listRef.current
+      ?.querySelector('[role="tab"][aria-selected="true"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' });
   }, [isScrolling, value]);
   return listRef;
 }
@@ -133,5 +136,91 @@ export function TabPanel({
     <ArkTabs.Content className="tab-panel" data-fill={fill} value={value} data-testid={testId}>
       {children}
     </ArkTabs.Content>
+  );
+}
+
+export interface SegmentedOption<Value extends string> {
+  readonly value: Value;
+  readonly label: ReactNode;
+  readonly testId?: string;
+}
+
+/**
+ * A single choice among a few values that are all visible (a time range, a frame rate): a radio
+ * group in the segmented look, one Tab stop, arrows move and select. It holds no panel; use `Tabs`
+ * when each value shows its own content and `SegmentedLinks` when each value is a page.
+ */
+export function SegmentedChoice<Value extends string>({
+  label,
+  value,
+  options,
+  onValueChange,
+  testId,
+}: {
+  readonly label: string;
+  readonly value: Value;
+  readonly options: readonly SegmentedOption<Value>[];
+  readonly onValueChange: (value: Value) => void;
+  readonly testId?: string;
+}) {
+  return (
+    <SegmentGroup.Root
+      className="tab-list"
+      data-variant="segmented"
+      data-layout="fill"
+      aria-label={label}
+      data-testid={testId}
+      value={value}
+      onValueChange={(details) => {
+        const picked = options.find((option) => option.value === details.value);
+        if (picked !== undefined) onValueChange(picked.value);
+      }}
+    >
+      {options.map((option) => (
+        <SegmentGroup.Item
+          key={option.value}
+          value={option.value}
+          className="tab"
+          data-testid={option.testId}
+        >
+          <SegmentGroup.ItemText className="tab-label">{option.label}</SegmentGroup.ItemText>
+          <SegmentGroup.ItemHiddenInput />
+        </SegmentGroup.Item>
+      ))}
+    </SegmentGroup.Root>
+  );
+}
+
+export interface SegmentedLink {
+  readonly to: string;
+  readonly label: ReactNode;
+  readonly isCurrent: boolean;
+}
+
+/**
+ * Page navigation in the segmented look: links, the current page marked with `aria-current`.
+ * Navigation replaces the history entry (section switches, not new pages).
+ */
+export function SegmentedLinks({
+  label,
+  links,
+}: {
+  readonly label: string;
+  readonly links: readonly SegmentedLink[];
+}) {
+  return (
+    <nav className="tab-list" data-variant="segmented" data-layout="fill" aria-label={label}>
+      {links.map((link) => (
+        <Link
+          key={link.to}
+          to={link.to}
+          replace
+          className="tab"
+          aria-current={link.isCurrent ? 'page' : undefined}
+        >
+          <span className="tab-label">{link.label}</span>
+        </Link>
+      ))}
+    </nav>
   );
 }

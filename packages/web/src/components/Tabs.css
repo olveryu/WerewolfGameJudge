@@ -29,6 +29,7 @@
   border: none;
   background: none;
   color: var(--color-text-secondary);
+  text-decoration: none;
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
   font-weight: var(--weight-medium);
@@ -39,7 +40,8 @@
     transform 100ms ease-out;
 }
 
-.tab:focus-visible {
+.tab:focus-visible,
+.tab[data-focus-visible] {
   outline: var(--border-width-thick) solid var(--color-primary);
   outline-offset: calc(-1 * var(--border-width-thick));
 }
@@ -86,7 +88,9 @@
   border-radius: var(--radius-inset);
 }
 
-.tab-list[data-variant='segmented'] .tab[aria-selected='true'] {
+/* Selected tab, checked choice (`SegmentedChoice`), current page (`SegmentedLinks`). */
+.tab-list[data-variant='segmented']
+  .tab:is([aria-selected='true'], [data-state='checked'], [aria-current='page']) {
   background: var(--color-primary-a15);
   background-image: var(--surface-button-texture);
   color: var(--color-primary);

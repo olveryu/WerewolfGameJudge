@@ -17,6 +17,7 @@ import { Link, useParams } from 'react-router';
 import type { z } from 'zod';
 
 import { Checkbox } from '@/components/Checkbox';
+import { SegmentedChoice } from '@/components/Tabs';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
 import { API_BASE_URL } from '@/config/api';
@@ -45,6 +46,15 @@ type AgentDialog =
   | { kind: 'edit'; id: string }
   | { kind: 'credential'; issued: IssuedCredential };
 const logger = log.extend('SubmissionCredential');
+
+/** The edit-only choice that leaves the current expiry unchanged. */
+const KEEP_EXPIRY = 'keep';
+const KEEP_EXPIRY_OPTION = { value: KEEP_EXPIRY, label: '保持到期时间' } as const;
+const EXPIRY_DAYS = ([30, 90, 365] as const).map((days) => ({
+  value: String(days),
+  label: `${days} 天`,
+  days,
+}));
 
 /** Raw credentials live only in this mounted screen, never a query, mutation result, or storage. */
 export function SubmissionAgentsPage() {
@@ -319,28 +329,14 @@ function AgentEditor({
         <AuthorizationFields agent={agent} games={games} onGamesChange={setGames} />
         <fieldset>
           <legend>有效期</legend>
-          <div className="admin-segmented" role="group" aria-label="凭证有效期">
-            {agent !== undefined && (
-              <button
-                type="button"
-                className="admin-expiry-keep"
-                aria-pressed={days === undefined}
-                onClick={() => setDays(undefined)}
-              >
-                保持到期时间
-              </button>
-            )}
-            {([30, 90, 365] as const).map((value) => (
-              <button
-                type="button"
-                key={value}
-                aria-pressed={days === value}
-                onClick={() => setDays(value)}
-              >
-                {value} 天
-              </button>
-            ))}
-          </div>
+          <SegmentedChoice
+            label="凭证有效期"
+            value={days === undefined ? KEEP_EXPIRY : String(days)}
+            options={agent === undefined ? EXPIRY_DAYS : [KEEP_EXPIRY_OPTION, ...EXPIRY_DAYS]}
+            onValueChange={(value) =>
+              setDays(EXPIRY_DAYS.find((option) => option.value === value)?.days)
+            }
+          />
         </fieldset>
         {agent !== undefined && (
           <p className="admin-submission-note">

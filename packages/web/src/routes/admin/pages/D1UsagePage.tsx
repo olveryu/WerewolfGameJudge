@@ -2,7 +2,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 
-import { TabList, TabPanel, Tabs } from '@/components/Tabs';
+import { SegmentedChoice, TabList, TabPanel, Tabs } from '@/components/Tabs';
 import type {
   AdminD1Insights,
   AdminD1Range,
@@ -22,6 +22,10 @@ import {
   type TableColumn,
 } from '../components/Primitives';
 
+const SORT_OPTIONS = [
+  { value: 'reads', label: '按读取' },
+  { value: 'writes', label: '按写入' },
+] as const satisfies ReadonlyArray<{ value: AdminD1Sort; label: string }>;
 const ranges: ReadonlyArray<{ value: AdminD1Range; label: string }> = [
   { value: 'today', label: '今日 UTC' },
   { value: '24h', label: '24 小时' },
@@ -121,18 +125,12 @@ export function D1UsagePage() {
         <TabPanel value="analysis">
           <div className="admin-content admin-grid">
             <div className="admin-report-range admin-span-12">
-              <div className="admin-segmented" role="group" aria-label="分析时间范围">
-                {ranges.map((item) => (
-                  <button
-                    type="button"
-                    key={item.value}
-                    aria-pressed={range === item.value}
-                    onClick={() => update('range', item.value)}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
+              <SegmentedChoice
+                label="分析时间范围"
+                value={range}
+                options={ranges}
+                onValueChange={(value) => update('range', value)}
+              />
               <span className="admin-range-timezone">UTC 时间</span>
               {bucket !== null && (
                 <button type="button" onClick={clearBucket}>
@@ -238,21 +236,13 @@ function D1Analysis({
         description={`${data.from} 至 ${data.to} · 最多显示 20 条`}
         className="admin-span-12"
         action={
-          <div className="admin-segmented" role="group" aria-label="排行排序">
-            <button
-              type="button"
-              aria-pressed={sort === 'reads'}
-              onClick={() => onUpdate('sort', 'reads')}
-            >
-              按读取
-            </button>
-            <button
-              type="button"
-              aria-pressed={sort === 'writes'}
-              onClick={() => onUpdate('sort', 'writes')}
-            >
-              按写入
-            </button>
+          <div className="admin-panel-choice">
+            <SegmentedChoice
+              label="排行排序"
+              value={sort}
+              options={SORT_OPTIONS}
+              onValueChange={(value) => onUpdate('sort', value)}
+            />
           </div>
         }
       >

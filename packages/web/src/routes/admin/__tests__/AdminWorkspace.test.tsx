@@ -318,7 +318,7 @@ describe('admin workspace', () => {
     expect(fetchD1Insights).toHaveBeenCalledWith('today', 'reads', null, expect.any(AbortSignal));
     await userEvent.click(screen.getByText('可能涉及：你画我猜词库'));
     expect(screen.getByText(/估算单次平均：读取 50 行/)).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: '按写入' }));
+    await userEvent.click(screen.getByRole('radio', { name: '按写入' }));
     await waitFor(() =>
       expect(fetchD1Insights).toHaveBeenCalledWith(
         'today',
@@ -343,7 +343,7 @@ describe('admin workspace', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: '查看完整时间范围' }));
     expect(view.router.state.location.search).not.toContain('bucket=');
-    await userEvent.click(screen.getByRole('button', { name: '7 天' }));
+    await userEvent.click(screen.getByRole('radio', { name: '7 天' }));
     await waitFor(() =>
       expect(fetchD1Insights).toHaveBeenCalledWith('7d', 'writes', null, expect.any(AbortSignal)),
     );
@@ -369,7 +369,7 @@ describe('admin workspace', () => {
     }));
     const view = mount('/admin/d1?view=analysis');
     await screen.findByRole('button', { name: '读取累计 · 估算：100，查看完整数值' });
-    await userEvent.click(screen.getByRole('button', { name: '7 天' }));
+    await userEvent.click(screen.getByRole('radio', { name: '7 天' }));
     await screen.findByRole('button', { name: '读取累计 · 估算：3000，查看完整数值' });
     expect(screen.getByRole('heading', { name: '7 天累计 · 采样估算' })).toBeVisible();
     expect(
@@ -391,15 +391,12 @@ describe('admin workspace', () => {
     expect(screen.queryByRole('table', { name: 'D1 高消耗查询采样估算' })).not.toBeInTheDocument();
     expect(fetchD1Usage).toHaveBeenCalledOnce();
     await userEvent.click(screen.getByRole('tab', { name: '用量分析' }));
-    expect(await screen.findByRole('button', { name: '7 天' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    expect(await screen.findByRole('radio', { name: '7 天' })).toBeChecked();
     expect(
       await screen.findByRole('button', { name: '读取累计 · 估算：3000，查看完整数值' }),
     ).toBeVisible();
     expect(fetchD1Insights).toHaveBeenCalledTimes(2);
-    await userEvent.click(screen.getByRole('button', { name: '按写入' }));
+    await userEvent.click(screen.getByRole('radio', { name: '按写入' }));
     await waitFor(() =>
       expect(fetchD1Insights).toHaveBeenLastCalledWith(
         '7d',
@@ -461,9 +458,9 @@ describe('admin workspace', () => {
     await screen.findByRole('heading', { name: 'D1 用量' });
     await userEvent.click(screen.getByRole('tab', { name: '用量分析' }));
 
-    await userEvent.click(await screen.findByRole('button', { name: '24 小时' }));
+    await userEvent.click(await screen.findByRole('radio', { name: '24 小时' }));
     await waitFor(() => expect(view.router.state.location.search).toContain('range=24h'));
-    await userEvent.click(screen.getByRole('button', { name: '7 天' }));
+    await userEvent.click(screen.getByRole('radio', { name: '7 天' }));
     await waitFor(() => expect(view.router.state.location.search).toContain('range=7d'));
 
     await userEvent.click(screen.getByRole('button', { name: '返回' }));
@@ -741,7 +738,7 @@ describe('admin workspace', () => {
     await screen.findByText('活跃用户');
     expect(view.router.state.location.search).toBe(search);
     expect(fetchStats).toHaveBeenCalledOnce();
-    await userEvent.click(screen.getByRole('button', { name: '7 天' }));
+    await userEvent.click(screen.getByRole('radio', { name: '7 天' }));
     await waitFor(() => expect(view.router.state.location.search).toContain('range=7d'));
     await userEvent.click(screen.getByRole('button', { name: '返回' }));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/'));
@@ -830,7 +827,7 @@ describe('admin workspace', () => {
       arrange();
       const view = mount(`/admin/${path}`);
       await screen.findByRole('button', { name: `${metric}：2，查看完整数值` });
-      await userEvent.click(screen.getByRole('button', { name: '7 天' }));
+      await userEvent.click(screen.getByRole('radio', { name: '7 天' }));
       await screen.findByRole('button', { name: `${metric}：42，查看完整数值` });
       const call = vi.mocked(fetcher).mock.calls.at(-1);
       expect(call).toBeDefined();
@@ -1175,16 +1172,13 @@ describe('admin workspace', () => {
     await screen.findByRole('button', { name: '补词' });
     await userEvent.click(screen.getByRole('button', { name: '补词' }));
     let sheet = await screen.findByRole('dialog', { name: '补充词库' });
-    await userEvent.click(within(sheet).getByRole('button', { name: '10 次' }));
+    await userEvent.click(within(sheet).getByRole('radio', { name: '10 次' }));
     await userEvent.click(within(sheet).getByRole('button', { name: '取消' }));
     expect(showAlert).not.toHaveBeenCalled();
     expect(triggerGameWordSupply).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: '补词' }));
     sheet = await screen.findByRole('dialog', { name: '补充词库' });
-    expect(within(sheet).getByRole('button', { name: '1 次' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    expect(within(sheet).getByRole('radio', { name: '1 次' })).toBeChecked();
     expect(within(sheet).queryByRole('switch', { name: '强制补词' })).not.toBeInTheDocument();
     await userEvent.click(within(sheet).getByRole('button', { name: '提交 1 次任务' }));
     const buttons = vi.mocked(showAlert).mock.calls.at(-1)?.[2];
@@ -1201,9 +1195,9 @@ describe('admin workspace', () => {
     await screen.findByRole('button', { name: '补词' });
     await userEvent.click(screen.getByRole('button', { name: '补词' }));
     const sheet = await screen.findByRole('dialog', { name: '补充词库' });
-    expect(within(sheet).getByRole('button', { name: '1 次' })).toBeEnabled();
-    expect(within(sheet).getByRole('button', { name: '10 次' })).toBeEnabled();
-    expect(within(sheet).getByRole('button', { name: '100 次' })).toBeEnabled();
+    expect(within(sheet).getByRole('radio', { name: '1 次' })).toBeEnabled();
+    expect(within(sheet).getByRole('radio', { name: '10 次' })).toBeEnabled();
+    expect(within(sheet).getByRole('radio', { name: '100 次' })).toBeEnabled();
     expect(within(sheet).getByRole('button', { name: '提交 1 次任务' })).toBeEnabled();
     expect(within(sheet).queryByRole('switch', { name: '强制补词' })).not.toBeInTheDocument();
     view.unmount();
@@ -1218,7 +1212,7 @@ describe('admin workspace', () => {
     await screen.findByRole('button', { name: '补词' });
     await userEvent.click(screen.getByRole('button', { name: '补词' }));
     const sheet = await screen.findByRole('dialog', { name: '补充词库' });
-    await userEvent.click(within(sheet).getByRole('button', { name: '10 次' }));
+    await userEvent.click(within(sheet).getByRole('radio', { name: '10 次' }));
     await userEvent.click(within(sheet).getByRole('button', { name: '提交 10 次任务' }));
     const buttons = vi.mocked(showAlert).mock.calls.at(-1)?.[2];
     await act(async () => buttons?.find((button) => button.text === '确定')?.onPress?.());
@@ -1240,7 +1234,7 @@ describe('admin workspace', () => {
       await screen.findByRole('button', { name: '补词' });
       await userEvent.click(screen.getByRole('button', { name: /补词/ }));
       const sheet = await screen.findByRole('dialog', { name: '补充词库' });
-      await userEvent.click(within(sheet).getByRole('button', { name: `${count} 次` }));
+      await userEvent.click(within(sheet).getByRole('radio', { name: `${count} 次` }));
       await userEvent.click(within(sheet).getByRole('button', { name: `提交 ${count} 次任务` }));
       await waitFor(() => expect(showAlert).toHaveBeenCalled());
       expect(triggerGameWordSupply).not.toHaveBeenCalled();

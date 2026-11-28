@@ -23,7 +23,7 @@ import { Select } from '@/components/Select';
 import { Spinner } from '@/components/Spinner';
 import { Stepper } from '@/components/Stepper';
 import { Switch } from '@/components/Switch';
-import { TabList, Tabs } from '@/components/Tabs';
+import { SegmentedChoice, TabList, Tabs } from '@/components/Tabs';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
 import { TESTIDS } from '@/testids';
@@ -186,13 +186,15 @@ export function UiGallery() {
           </Chip>
           <Chip onClick={() => {}}>动作</Chip>
         </div>
-        <div className="ui-gallery-row">
-          {CHIP_TONES.map((tone) => (
-            <Chip key={tone} tone={tone} pressed={tone === 'wolf'} onClick={() => {}}>
-              {tone}
-            </Chip>
-          ))}
-        </div>
+        {[false, true].map((pressed) => (
+          <div key={String(pressed)} className="ui-gallery-row">
+            {CHIP_TONES.map((tone) => (
+              <Chip key={tone} tone={tone} pressed={pressed} onClick={() => {}}>
+                {tone}
+              </Chip>
+            ))}
+          </div>
+        ))}
       </section>
 
       <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('tabs')}>
@@ -218,6 +220,15 @@ export function UiGallery() {
             ]}
           />
         </Tabs>
+        <SegmentedChoice
+          label="分段单选"
+          value="60"
+          options={[
+            { value: '60', label: '60 帧' },
+            { value: '30', label: '30 帧' },
+          ]}
+          onValueChange={() => {}}
+        />
       </section>
 
       <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('stepper')}>

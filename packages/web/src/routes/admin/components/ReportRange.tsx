@@ -1,6 +1,7 @@
 /** URL-backed ranges use stable cache keys; moving "now" is resolved only on an actual fetch. */
 import { useSearchParams } from 'react-router';
 
+import { SegmentedChoice } from '@/components/Tabs';
 import { TextField } from '@/components/TextField';
 import type { TimePreset } from '@/features/admin/model/adminContracts';
 import { getTimeRange } from '@/features/admin/services/adminApi';
@@ -60,18 +61,12 @@ export function ReportRange({ traffic = false }: { traffic?: boolean }) {
   }
   return (
     <div className="admin-report-range">
-      <div className="admin-segmented" role="group" aria-label="时间范围">
-        {(traffic ? TRAFFIC_PRESETS : PRESETS).map((item: { value: TimePreset; label: string }) => (
-          <button
-            key={item.value}
-            type="button"
-            aria-pressed={selected === item.value}
-            onClick={() => update('range', item.value)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
+      <SegmentedChoice
+        label="时间范围"
+        value={selected}
+        options={traffic ? TRAFFIC_PRESETS : PRESETS}
+        onValueChange={(value) => update('range', value)}
+      />
       <span className="admin-range-timezone">UTC 时间</span>
       {selected === 'custom' && (
         <div className="admin-custom-range">

@@ -38,11 +38,11 @@
 .admin-console h3:where(:not(.maintenance-page *)) {
   margin-bottom: var(--space-small);
 }
-.admin-console a {
+.admin-console a:not(.tab) {
   color: var(--admin-accent);
   text-decoration: none;
 }
-.admin-console a:hover {
+.admin-console a:not(.tab):hover {
   text-decoration: underline;
 }
 .admin-console button:where(:not(.maintenance-moon, .icon-button, .tab)) {
@@ -119,7 +119,7 @@
   transform: translateY(calc(-1 * var(--space-micro)));
 }
 .admin-console button:focus-visible,
-.admin-console a:focus-visible,
+.admin-console a:not(.tab):focus-visible,
 .admin-console [role='menuitem']:focus-visible {
   outline: var(--border-width-thick) solid var(--admin-accent);
   outline-offset: 3px;
@@ -580,7 +580,7 @@
   min-width: 0;
   flex: 1;
 }
-.admin-panel-heading > .admin-segmented {
+.admin-panel-choice {
   flex: 0 0 auto;
   min-width: min(100%, calc(var(--size-button-md) * 4));
 }
@@ -712,39 +712,6 @@
   width: var(--size-icon-sm);
   height: var(--size-icon-sm);
   flex-shrink: 0;
-}
-.admin-segmented {
-  display: flex;
-  flex-wrap: wrap;
-  min-width: 0;
-  padding: var(--space-micro);
-  border: 1px solid var(--admin-border);
-  border-radius: var(--radius-card-nested);
-  background: var(--admin-subtle);
-}
-.admin-segmented button,
-.admin-segmented a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 1;
-  min-width: 0;
-  min-height: var(--size-min-touch-target);
-  border: 1px solid transparent;
-  background: transparent;
-  border-radius: var(--radius-inset);
-  padding: var(--space-tight) var(--space-small);
-  color: var(--admin-secondary);
-  font-size: var(--font-caption);
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-.admin-console .admin-segmented button[aria-pressed='true'],
-.admin-console .admin-segmented a[aria-current='page'] {
-  border-color: var(--admin-border);
-  background: var(--admin-panel);
-  color: var(--admin-text);
-  font-weight: var(--weight-semibold);
 }
 .admin-table-scroll {
   overflow-x: auto;
@@ -1733,8 +1700,7 @@
   .admin-table button {
     min-height: var(--size-min-touch-target);
   }
-  .admin-console button,
-  .admin-segmented a {
+  .admin-console button {
     min-height: var(--size-min-touch-target);
   }
   .admin-toolbar {
@@ -1818,7 +1784,7 @@
     align-items: flex-start;
     flex-wrap: wrap;
   }
-  .admin-panel-heading > .admin-segmented {
+  .admin-panel-choice {
     flex-basis: 100%;
     width: 100%;
   }
@@ -1877,13 +1843,8 @@
     justify-content: center;
     white-space: nowrap;
   }
-  .admin-word-library-page .admin-toolbar > .admin-segmented {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .admin-library-picker {
     width: 100%;
-  }
-  .admin-word-library-page .admin-toolbar > .admin-segmented a {
-    padding-inline: var(--space-tight);
   }
   .admin-word-library-page .admin-library-filter-toolbar {
     display: grid;

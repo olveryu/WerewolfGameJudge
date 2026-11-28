@@ -1,10 +1,13 @@
 .chip {
+  /* Border of a toned chip, and the ink: its text, and the fill behind white text when pressed.
+     The ink is the AA variant of the hue (`--color-*-text`) where the hue itself misses 4.5:1. */
   --chip-accent: var(--color-primary);
-  --chip-text: var(--color-primary);
+  --chip-ink: var(--color-primary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-tight);
+  min-height: var(--size-min-touch-target);
   padding: var(--space-tight) var(--space-medium);
   border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-pill);
@@ -25,42 +28,42 @@
 
 .chip[data-tone='wolf'] {
   --chip-accent: var(--color-wolf);
-  --chip-text: var(--color-wolf);
+  --chip-ink: var(--color-wolf);
 }
 
 .chip[data-tone='god'] {
   --chip-accent: var(--color-god);
-  --chip-text: var(--color-god);
+  --chip-ink: var(--color-god);
 }
 
 .chip[data-tone='villager'] {
   --chip-accent: var(--color-villager);
-  --chip-text: var(--color-villager-text);
+  --chip-ink: var(--color-villager-text);
 }
 
 .chip[data-tone='third'] {
   --chip-accent: var(--color-third);
-  --chip-text: var(--color-third-text);
+  --chip-ink: var(--color-third-text);
 }
 
 .chip[data-tone='neutral'] {
   --chip-accent: var(--color-text-secondary);
-  --chip-text: var(--color-text-secondary);
+  --chip-ink: var(--color-text-secondary);
 }
 
 .chip[data-tone='success'] {
   --chip-accent: var(--color-success);
-  --chip-text: var(--color-success);
+  --chip-ink: var(--color-success-text);
 }
 
 .chip[data-tone] {
   border-color: var(--chip-accent);
-  color: var(--chip-text);
+  color: var(--chip-ink);
 }
 
 .chip[aria-pressed='true'] {
-  border-color: var(--chip-accent);
-  background: var(--chip-accent);
+  border-color: var(--chip-ink);
+  background: var(--chip-ink);
   background-image: var(--surface-button-texture);
   color: var(--color-text-inverse);
   box-shadow: var(--surface-button-shadow-soft);

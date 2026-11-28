@@ -1,6 +1,6 @@
 import './RoomPlayerPickModal.css';
 
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { useState } from 'react';
 
 import { BottomSheet } from '@/components/BottomSheet';
@@ -44,6 +44,28 @@ function canConfirm(mode: RoomPlayerPickMode, picked: number): boolean {
     case 'single':
       return picked === 1;
   }
+}
+
+const NEXT_KEYS = new Set(['ArrowDown', 'ArrowRight']);
+const PREVIOUS_KEYS = new Set(['ArrowUp', 'ArrowLeft']);
+
+/**
+ * Radio-group keys (WAI-ARIA APG radio group): arrows move to the next or previous enabled seat,
+ * wrapping, and select it; Home/End jump to the first/last. Returns the seat to select, or null.
+ */
+function seatForRadioKey(
+  key: string,
+  enabledSeats: readonly number[],
+  current: number,
+): number | null {
+  const last = enabledSeats.length - 1;
+  if (last < 0) return null;
+  const index = enabledSeats.indexOf(current);
+  if (key === 'Home') return enabledSeats[0] ?? null;
+  if (key === 'End') return enabledSeats[last] ?? null;
+  if (NEXT_KEYS.has(key)) return enabledSeats[index >= last ? 0 : index + 1] ?? null;
+  if (PREVIOUS_KEYS.has(key)) return enabledSeats[index <= 0 ? last : index - 1] ?? null;
+  return null;
 }
 
 /** Shared selection sheet; callers supply eligibility and game-specific copy. */
@@ -101,6 +123,22 @@ export function RoomPlayerPickModal({
     }
   };
   const count = countLabel(mode, selection.length);
+  const isRadio = mode.kind === 'single';
+  const enabledSeats = isRadio
+    ? players
+        .filter((player) => !isSubmitting && player.disabledReason === null)
+        .map((player) => player.seat)
+    : [];
+  /** The one Tab stop of a radio group: the checked seat, else the first enabled one. */
+  const tabStopSeat = enabledSeats.find((seat) => selection.includes(seat)) ?? enabledSeats[0];
+  const onRadioKeyDown = (event: KeyboardEvent<HTMLButtonElement>, seat: number) => {
+    const next = seatForRadioKey(event.key, enabledSeats, seat);
+    if (next === null) return;
+    event.preventDefault();
+    setSelection([next]);
+    const group = event.currentTarget.parentElement;
+    group?.querySelector<HTMLButtonElement>(`[data-seat="${next}"]`)?.focus();
+  };
   return (
     <BottomSheet title={title} onClose={onClose} testId={testIds.modal}>
       <div className="room-player-pick">
@@ -116,7 +154,7 @@ export function RoomPlayerPickModal({
         {intro}
         <div
           className="room-player-pick-list"
-          role={mode.kind === 'single' ? 'radiogroup' : 'group'}
+          role={isRadio ? 'radiogroup' : 'group'}
           aria-label={title}
         >
           {players.map((player) => {
@@ -125,12 +163,15 @@ export function RoomPlayerPickModal({
               <button
                 key={player.seat}
                 type="button"
-                role={mode.kind === 'single' ? 'radio' : 'checkbox'}
+                role={isRadio ? 'radio' : 'checkbox'}
                 aria-checked={checked}
                 className="room-player-pick-row"
                 disabled={isSubmitting || player.disabledReason !== null}
+                tabIndex={isRadio ? (player.seat === tabStopSeat ? 0 : -1) : undefined}
+                data-seat={player.seat}
                 data-testid={testIds.row(player.seat)}
                 onClick={() => toggle(player.seat)}
+                onKeyDown={isRadio ? (event) => onRadioKeyDown(event, player.seat) : undefined}
               >
                 <span className="room-player-pick-checkbox" aria-hidden>
                   {checked && <IconCheckmark />}
@@ -158,7 +199,7 @@ export function RoomPlayerPickModal({
           {footerNote !== undefined && <p className="room-player-pick-note">{footerNote}</p>}
           <div className="room-player-pick-actions">
             <Button
-              variant="secondary"
+              variant="ghost"
               size="lg"
               disabled={isSubmitting}
               onClick={onClose}

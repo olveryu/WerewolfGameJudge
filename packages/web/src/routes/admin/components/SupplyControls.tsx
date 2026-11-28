@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { Select } from '@/components/Select';
+import { SegmentedChoice } from '@/components/Tabs';
 import IconAddOutline from '~icons/ion/add-outline';
 
 import { DetailDrawer } from './Overlays';
@@ -9,6 +10,12 @@ export interface SupplyAction {
   count: 1 | 10 | 100;
   category: string;
 }
+
+const SUPPLY_COUNTS = ([1, 10, 100] as const).map((count) => ({
+  value: String(count),
+  label: `${count} 次`,
+  count,
+}));
 
 /** Offer explicit batch sizes in a responsive sheet. */
 export function SupplyControls({
@@ -81,18 +88,15 @@ function SupplyDialog({
       </label>
       <div className="admin-supply-options">
         <span>触发次数</span>
-        <div className="admin-segmented" role="group" aria-label="触发次数">
-          {([1, 10, 100] as const).map((value) => (
-            <button
-              type="button"
-              key={value}
-              aria-pressed={value === count}
-              onClick={() => setCount(value)}
-            >
-              {value} 次
-            </button>
-          ))}
-        </div>
+        <SegmentedChoice
+          label="触发次数"
+          value={String(count)}
+          options={SUPPLY_COUNTS}
+          onValueChange={(value) => {
+            const picked = SUPPLY_COUNTS.find((option) => option.value === value);
+            if (picked !== undefined) setCount(picked.count);
+          }}
+        />
       </div>
       <div className="admin-sheet-actions">
         <button type="button" onClick={onClose}>

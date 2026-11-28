@@ -122,6 +122,7 @@ const PACKAGE_ADAPTERS = {
   '@ark-ui/react/dialog': 'packages/web/src/components/AppDialog.tsx',
   '@ark-ui/react/portal': 'packages/web/src/components/AppDialog.tsx',
   '@ark-ui/react/qr-code': 'packages/web/src/features/room/components/RoomShareDialog.tsx',
+  '@ark-ui/react/segment-group': 'packages/web/src/components/Tabs.tsx',
   '@ark-ui/react/tabs': 'packages/web/src/components/Tabs.tsx',
   '@sentry/react': null,
   '@sentry/react/react-router': null,
