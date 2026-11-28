@@ -62,7 +62,7 @@
       "count": 1
     },
     "selector-disallowed-list": {
-      "count": 4
+      "count": 1
     }
   },
   "packages/web/src/features/gacha/machine/CapsuleMachine.css": {

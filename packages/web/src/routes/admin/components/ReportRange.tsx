@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router';
 
 import { SegmentedChoice } from '@/components/Tabs';
 import { TextField } from '@/components/TextField';
-import type { TimePreset } from '@/features/admin/model/adminContracts';
 import { getTimeRange } from '@/features/admin/services/adminApi';
 
 const PRESETS = [

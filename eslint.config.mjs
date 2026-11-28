@@ -526,9 +526,10 @@ export default tseslint.config(
       'react/forbid-elements': ['error', { forbid: FORBIDDEN_FIELD_ELEMENTS }],
     },
   },
-  // The field components are the native field elements' owners: they alone render them.
+  // The field components are the native field elements' owners: they alone render them. The
+  // shared Stepper owns its editable count the same way (its look is Stepper.css, locked).
   {
-    files: FIELD_COMPONENT_FILES,
+    files: [...FIELD_COMPONENT_FILES, 'packages/web/src/components/Stepper.tsx'],
     rules: { 'react/forbid-elements': 'off' },
   },
   {

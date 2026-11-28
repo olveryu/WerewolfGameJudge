@@ -34,11 +34,6 @@
       "count": 1
     }
   },
-  "packages/web/src/components/GameSettings.tsx": {
-    "react/forbid-elements": {
-      "count": 1
-    }
-  },
   "packages/web/src/components/GameStatsPanel.tsx": {
     "no-restricted-syntax": {
       "count": 1
@@ -520,9 +515,6 @@
   },
   "packages/web/src/routes/settings/SettingsPage.tsx": {
     "no-restricted-imports": {
-      "count": 1
-    },
-    "react/forbid-elements": {
       "count": 1
     }
   },
