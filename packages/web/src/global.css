@@ -56,11 +56,6 @@ button {
   outline-offset: var(--space-micro);
 }
 
-.alert-message {
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-}
-
 /* The one visually-hidden class: kept in the accessibility tree, drawn nowhere. */
 .visually-hidden {
   position: absolute;
