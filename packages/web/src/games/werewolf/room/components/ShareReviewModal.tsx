@@ -1,7 +1,7 @@
 /**
  * ShareReviewModal — the host picks the seats allowed to read 「本局复盘」.
  *
- * Pure display over the shared pick sheet: a multi-select seat list plus confirm and cancel,
+ * Pure display over the shared seat picker in its centred-dialog shell: a multi-select seat list plus confirm and cancel,
  * reported through callbacks. The selection draft is seeded once on mount from
  * `currentAllowedSeats`; the caller mounts this only while it is open, so every opening starts
  * from the authoritative set and later room snapshots never overwrite the draft.
@@ -48,6 +48,7 @@ export function ShareReviewModal({
 
   return (
     <RoomPlayerPickModal
+      presentation="dialog"
       title="授权查看本局复盘"
       hint="选择可以查看「本局复盘」的玩家"
       mode={{ kind: 'any' }}

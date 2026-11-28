@@ -31,9 +31,9 @@ export function MvpSelectionModal({
   );
   return (
     <RoomPlayerPickModal
+      presentation="dialog"
       title="本局 MVP"
       titleIcon={{ name: 'trophy-outline', tone: 'warning' }}
-      hint="请在整局结束后确认，本局仅可评选一次，确认后不可更改。"
       mode={{ kind: 'single' }}
       initialSelection={[]}
       players={participants.map((participant) => ({
@@ -61,6 +61,8 @@ export function MvpSelectionModal({
           </div>
         </div>
       }
+      footerNote="请在整局结束后确认，本局仅可评选一次，确认后不可更改。"
+      closeLabel="关闭 MVP 评选"
       cancelLabel="暂不评选"
       confirmLabel="确认 MVP"
       onConfirm={(seats) => {

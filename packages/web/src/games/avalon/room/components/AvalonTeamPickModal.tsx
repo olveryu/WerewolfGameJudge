@@ -41,6 +41,7 @@ export function AvalonTeamPickModal({
 
   return (
     <RoomPlayerPickModal
+      presentation="sheet"
       title={title}
       hint={hint}
       mode={{ kind: 'exact', size: requiredSize }}

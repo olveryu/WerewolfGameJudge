@@ -8,6 +8,18 @@
   overflow-y: auto;
 }
 
+/* Inside the centred dialog the card pads and scrolls; the list only stacks. */
+.room-player-pick[data-presentation='dialog'] {
+  padding: 0;
+  overflow-y: visible;
+}
+
+.room-player-pick-dialog-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-tight);
+}
+
 .room-player-pick-header {
   display: flex;
   align-items: center;

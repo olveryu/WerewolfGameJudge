@@ -5,6 +5,7 @@ import { useState } from 'react';
 
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
+import { CenterDialog } from '@/components/CenterDialog';
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
 import IconCheckmark from '~icons/ion/checkmark';
 
@@ -25,6 +26,15 @@ export interface RoomPlayerPickTitleIcon {
   readonly name: IoniconName;
   readonly tone?: 'warning';
 }
+
+/**
+ * The shell around the one pick list. `sheet`: a bottom sheet with its own title row and the
+ * selection count (in-round actions such as a team pick). `dialog`: the shared centred dialog,
+ * whose heading, hint line and optional close key are the dialog's own (end-of-game picks such as
+ * the MVP vote and review access); it has no count line, so a caller needing one puts it in the
+ * confirm label.
+ */
+export type RoomPlayerPickPresentation = 'sheet' | 'dialog';
 
 export interface RoomPlayerPickOption {
   readonly seat: number;
@@ -78,8 +88,9 @@ function seatForRadioKey(
   return null;
 }
 
-/** Shared selection sheet; callers supply eligibility and game-specific copy. */
+/** Shared seat picker; callers supply the shell, eligibility and game-specific copy. */
 export function RoomPlayerPickModal({
+  presentation,
   title,
   titleIcon,
   hint,
@@ -91,13 +102,16 @@ export function RoomPlayerPickModal({
   cancelLabel = '取消',
   intro,
   footerNote,
+  closeLabel,
   onConfirm,
   onClose,
   testIds,
 }: {
+  readonly presentation: RoomPlayerPickPresentation;
   readonly title: string;
   readonly titleIcon?: RoomPlayerPickTitleIcon;
-  readonly hint: string;
+  /** One line under the title saying what to pick. */
+  readonly hint?: string;
   readonly mode: RoomPlayerPickMode;
   readonly initialSelection: readonly number[];
   readonly players: readonly RoomPlayerPickOption[];
@@ -109,6 +123,8 @@ export function RoomPlayerPickModal({
   readonly intro?: ReactNode;
   /** One line of caller copy above the keys. */
   readonly footerNote?: string;
+  /** `dialog` only: accessible name of the corner close key; without it the dialog has none. */
+  readonly closeLabel?: string;
   readonly onConfirm: (seats: readonly number[]) => void;
   readonly onClose: () => void;
   readonly testIds: {
@@ -151,19 +167,114 @@ export function RoomPlayerPickModal({
     const group = event.currentTarget.parentElement;
     group?.querySelector<HTMLButtonElement>(`[data-seat="${next}"]`)?.focus();
   };
+  const titleMark = titleIcon !== undefined && (
+    <IonIcon
+      name={titleIcon.name}
+      className="room-player-pick-title-icon"
+      data-tone={titleIcon.tone}
+      aria-hidden
+    />
+  );
+  /** Sheet keys span the thumb zone; dialog keys keep the centred card's standard size. */
+  const actionSize = presentation === 'sheet' ? 'lg' : 'md';
+  const content = (
+    <>
+      {intro}
+      <div
+        className="room-player-pick-list"
+        role={isRadio ? 'radiogroup' : 'group'}
+        aria-label={title}
+      >
+        {players.map((player) => {
+          const checked = selection.includes(player.seat);
+          return (
+            <button
+              key={player.seat}
+              type="button"
+              role={isRadio ? 'radio' : 'checkbox'}
+              aria-checked={checked}
+              className="room-player-pick-row"
+              disabled={isSubmitting || player.disabledReason !== null}
+              tabIndex={isRadio ? (player.seat === tabStopSeat ? 0 : -1) : undefined}
+              data-seat={player.seat}
+              data-testid={testIds.row(player.seat)}
+              onClick={() => toggle(player.seat)}
+              onKeyDown={isRadio ? (event) => onRadioKeyDown(event, player.seat) : undefined}
+            >
+              <span className="room-player-pick-checkbox" aria-hidden>
+                {checked && <IconCheckmark />}
+              </span>
+              <span className="room-player-pick-label">{player.label}</span>
+              {player.tag !== null && <span className="room-player-pick-tag">{player.tag}</span>}
+              {player.isPreselected && (
+                <span className="room-player-pick-tag" data-preselected>
+                  预选
+                </span>
+              )}
+              {player.disabledReason !== null && (
+                <span className="room-player-pick-tag">{player.disabledReason}</span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {fullHint !== null && (
+        <p className="room-player-pick-full" role="status">
+          {fullHint}
+        </p>
+      )}
+      <footer className="room-player-pick-footer">
+        {footerNote !== undefined && <p className="room-player-pick-note">{footerNote}</p>}
+        <div className="room-player-pick-actions">
+          <Button
+            variant="ghost"
+            size={actionSize}
+            disabled={isSubmitting}
+            onClick={onClose}
+            data-testid={testIds.cancel}
+          >
+            {cancelLabel}
+          </Button>
+          <Button
+            size={actionSize}
+            loading={isSubmitting}
+            disabled={!canConfirm(mode, selection.length)}
+            onClick={() => onConfirm(selection)}
+            data-testid={testIds.confirm}
+          >
+            {typeof confirmLabel === 'string' ? confirmLabel : confirmLabel(selection.length)}
+          </Button>
+        </div>
+      </footer>
+    </>
+  );
+  if (presentation === 'dialog') {
+    return (
+      <CenterDialog
+        open
+        onClose={isSubmitting ? null : onClose}
+        title={
+          <span className="room-player-pick-dialog-title">
+            {titleMark}
+            {title}
+          </span>
+        }
+        subtitle={hint}
+        closeButtonLabel={closeLabel}
+        testId={testIds.modal}
+      >
+        <div className="room-player-pick" data-presentation="dialog">
+          {content}
+        </div>
+      </CenterDialog>
+    );
+  }
   return (
     <BottomSheet title={title} onClose={onClose} testId={testIds.modal}>
-      <div className="room-player-pick">
+      <div className="room-player-pick" data-presentation="sheet">
         <header className="room-player-pick-header">
           <h2 className="room-player-pick-title">
-            {titleIcon !== undefined && (
-              <IonIcon
-                name={titleIcon.name}
-                className="room-player-pick-title-icon"
-                data-tone={titleIcon.tone}
-                aria-hidden
-              />
-            )}
+            {titleMark}
             {title}
           </h2>
           {count !== null && (
@@ -172,74 +283,8 @@ export function RoomPlayerPickModal({
             </span>
           )}
         </header>
-        <p className="room-player-pick-hint">{hint}</p>
-        {intro}
-        <div
-          className="room-player-pick-list"
-          role={isRadio ? 'radiogroup' : 'group'}
-          aria-label={title}
-        >
-          {players.map((player) => {
-            const checked = selection.includes(player.seat);
-            return (
-              <button
-                key={player.seat}
-                type="button"
-                role={isRadio ? 'radio' : 'checkbox'}
-                aria-checked={checked}
-                className="room-player-pick-row"
-                disabled={isSubmitting || player.disabledReason !== null}
-                tabIndex={isRadio ? (player.seat === tabStopSeat ? 0 : -1) : undefined}
-                data-seat={player.seat}
-                data-testid={testIds.row(player.seat)}
-                onClick={() => toggle(player.seat)}
-                onKeyDown={isRadio ? (event) => onRadioKeyDown(event, player.seat) : undefined}
-              >
-                <span className="room-player-pick-checkbox" aria-hidden>
-                  {checked && <IconCheckmark />}
-                </span>
-                <span className="room-player-pick-label">{player.label}</span>
-                {player.tag !== null && <span className="room-player-pick-tag">{player.tag}</span>}
-                {player.isPreselected && (
-                  <span className="room-player-pick-tag" data-preselected>
-                    预选
-                  </span>
-                )}
-                {player.disabledReason !== null && (
-                  <span className="room-player-pick-tag">{player.disabledReason}</span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-        {fullHint !== null && (
-          <p className="room-player-pick-full" role="status">
-            {fullHint}
-          </p>
-        )}
-        <footer className="room-player-pick-footer">
-          {footerNote !== undefined && <p className="room-player-pick-note">{footerNote}</p>}
-          <div className="room-player-pick-actions">
-            <Button
-              variant="ghost"
-              size="lg"
-              disabled={isSubmitting}
-              onClick={onClose}
-              data-testid={testIds.cancel}
-            >
-              {cancelLabel}
-            </Button>
-            <Button
-              size="lg"
-              loading={isSubmitting}
-              disabled={!canConfirm(mode, selection.length)}
-              onClick={() => onConfirm(selection)}
-              data-testid={testIds.confirm}
-            >
-              {typeof confirmLabel === 'string' ? confirmLabel : confirmLabel(selection.length)}
-            </Button>
-          </div>
-        </footer>
+        {hint !== undefined && <p className="room-player-pick-hint">{hint}</p>}
+        {content}
       </div>
     </BottomSheet>
   );
