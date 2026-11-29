@@ -160,12 +160,14 @@ export function SubmissionItemDrawer({
           if (resolved === undefined) return <p className="admin-muted">该词条已不在此批次中。</p>;
           return (
             <>
-              <p className="admin-muted">
-                {gameDisplayName(loadedBatch.game)} / {resolved.category}
-              </p>
-              <h3 className="admin-submission-word">{resolved.title}</h3>
-              <SubmissionStatus status={resolved.status} />
-              <section className="admin-submission-detail">
+              <header className="admin-detail-head">
+                <p className="admin-muted">
+                  {gameDisplayName(loadedBatch.game)} / {resolved.category}
+                </p>
+                <h3 className="admin-submission-word">{resolved.title}</h3>
+                <SubmissionStatus status={resolved.status} />
+              </header>
+              <section className="admin-detail-section">
                 <h3 className="admin-section-title">投稿材料 · Agent 提供</h3>
                 <MaterialValue value={resolved.content} />
               </section>
@@ -175,7 +177,7 @@ export function SubmissionItemDrawer({
                 item={resolved}
                 onRefresh={() => void batchQuery.refetch()}
               />
-              <section className="admin-submission-detail">
+              <section className="admin-detail-section">
                 <h3 className="admin-section-title">操作记录</h3>
                 <AsyncBoundary query={audit}>
                   {(data) => (
@@ -305,7 +307,7 @@ function DrawerReviewDispatchNotice({
 
 function SubmissionReviewDetails({ item }: { item: WordSubmissionItem }) {
   return (
-    <section className="admin-submission-detail">
+    <section className="admin-detail-section">
       <h3 className="admin-section-title">独立审核</h3>
       {item.review === null ? (
         item.failure !== null ? (
@@ -337,7 +339,7 @@ function SubmissionReviewDetails({ item }: { item: WordSubmissionItem }) {
           </ul>
           <p>{item.review.reason}</p>
           {Object.keys(item.review.details).length > 0 && (
-            <details className="admin-submission-detail">
+            <details className="admin-detail-section">
               <summary>查看独立审核资料与引用</summary>
               <MaterialValue value={item.review.details} />
             </details>

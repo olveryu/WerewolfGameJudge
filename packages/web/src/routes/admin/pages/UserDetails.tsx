@@ -44,7 +44,9 @@ export function UserDetails({ user, onClose }: { user: AdminUser; onClose: () =>
       onClose={model.isSubmitting ? null : onClose}
       footer={null}
     >
-      <Badge tone="muted">{user.isAnonymous ? '匿名用户' : '已注册'}</Badge>
+      <header className="admin-detail-head">
+        <Badge tone="muted">{user.isAnonymous ? '匿名用户' : '已注册'}</Badge>
+      </header>
       <div className="admin-stats-grid">
         <StatTile label="等级" value={user.level} />
         <StatTile label="XP" value={user.xp} />
@@ -77,38 +79,40 @@ export function UserDetails({ user, onClose }: { user: AdminUser; onClose: () =>
           <DateLabel value={user.updatedAt} />
         </dd>
       </dl>
-      <div className="admin-section-divider" />
-      <h3 className="admin-section-title">发放奖励</h3>
-      <AsyncBoundary query={rewards}>
-        {(data) => (
-          <div className="admin-stats-grid admin-balance-grid">
-            <StatTile label="普通抽" value={data.normalDraws} />
-            <StatTile label="黄金抽" value={data.goldenDraws} />
-          </div>
+      <section className="admin-detail-section">
+        <h3 className="admin-section-title">发放奖励</h3>
+        <AsyncBoundary query={rewards}>
+          {(data) => (
+            <div className="admin-stats-grid admin-balance-grid">
+              <StatTile label="普通抽" value={data.normalDraws} />
+              <StatTile label="黄金抽" value={data.goldenDraws} />
+            </div>
+          )}
+        </AsyncBoundary>
+        <RewardForm model={model} />
+      </section>
+      <section className="admin-detail-section">
+        <h3 className="admin-section-title">最近 20 条发放记录</h3>
+        {rewards.data !== undefined && (
+          <ul className="admin-reward-history">
+            {rewards.data.grants.length === 0 && <li className="admin-muted">暂无发放记录</li>}
+            {rewards.data.grants.map((grant) => (
+              <li key={grant.id}>
+                <div>
+                  <Badge tone="success">
+                    {LABELS[grant.drawType]} +{grant.count}
+                  </Badge>
+                  <DateLabel value={grant.createdAt} />
+                </div>
+                <p>{grant.reason}</p>
+                <small>
+                  {grant.balanceBefore} → {grant.balanceAfter} · <code>{grant.id}</code>
+                </small>
+              </li>
+            ))}
+          </ul>
         )}
-      </AsyncBoundary>
-      <RewardForm model={model} />
-      <div className="admin-section-divider" />
-      <h3 className="admin-section-title">最近 20 条发放记录</h3>
-      {rewards.data !== undefined && (
-        <ul className="admin-reward-history">
-          {rewards.data.grants.length === 0 && <li className="admin-muted">暂无发放记录</li>}
-          {rewards.data.grants.map((grant) => (
-            <li key={grant.id}>
-              <div>
-                <Badge tone="success">
-                  {LABELS[grant.drawType]} +{grant.count}
-                </Badge>
-                <DateLabel value={grant.createdAt} />
-              </div>
-              <p>{grant.reason}</p>
-              <small>
-                {grant.balanceBefore} → {grant.balanceAfter} · <code>{grant.id}</code>
-              </small>
-            </li>
-          ))}
-        </ul>
-      )}
+      </section>
       {state.kind === 'unresolved' && (
         <p className="admin-muted">请重试同一笔发放，避免重复奖励。</p>
       )}

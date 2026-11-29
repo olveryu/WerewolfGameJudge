@@ -5,7 +5,7 @@
 .admin-submission-secondary,
 .admin-submission-note {
   display: block;
-  margin-top: var(--space-small);
+  margin: var(--space-small) 0 0;
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
   overflow-wrap: anywhere;
@@ -72,15 +72,9 @@
   padding: 0;
   margin-bottom: var(--space-small);
 }
-.admin-submission-detail {
-  margin-top: var(--space-large);
-  padding-top: var(--space-medium);
-  border-top: var(--border-width) solid var(--color-border-light);
-  overflow-wrap: anywhere;
-}
 .admin-submission-word {
-  padding: var(--space-medium) 0;
   font-size: var(--font-heading);
+  line-height: var(--line-heading);
 }
 .admin-submission-material,
 .admin-submission-material dd {
