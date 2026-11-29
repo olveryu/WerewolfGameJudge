@@ -104,8 +104,13 @@ const AVATAR_RATIO_READ = '/--avatar-corner-ratio/';
  * names its corner by purpose (`--radius-control`, `--radius-card` …, plan §4 P3).
  */
 const RAW_RADIUS_READ = '/--radius-\\d/';
+/**
+ * The admin console has no theme of its own: it reads the site's semantic tokens like every page
+ * (the `--admin-*` aliases are gone, docs/admin-console-redesign.md). Nobody reads `--admin-*`.
+ */
+const ADMIN_ALIAS_READ = '/var\\(--admin-/';
 const VALUE_READ_MESSAGE =
-  'Only Avatar.css and avatarConcentric.css read --avatar-corner-ratio; only tokens.css reads the raw --radius-<n> scale (use a purpose token such as --radius-control).';
+  'Only Avatar.css and avatarConcentric.css read --avatar-corner-ratio; only tokens.css reads the raw --radius-<n> scale (use a purpose token such as --radius-control); nothing reads --admin-* (use the semantic tokens).';
 const SHAPING = ['/radius$/', 'corner-shape', 'clip-path', '/^mask/', 'all'];
 /**
  * A keyframe block (`from`, `to`, `50%`): an animation outranks every normal declaration, inline
@@ -145,7 +150,9 @@ const SHARED_COMPONENT_CLASSES = {
   'packages/web/src/components/LoadingScreen.css': ['loading-screen[\\w-]*'],
   'packages/web/src/components/MediaViewer.css': ['media-viewer[\\w-]*'],
   'packages/web/src/components/NumPad.css': ['numpad[\\w-]*'],
+  'packages/web/src/components/OptionRow.css': ['option-row[\\w-]*'],
   'packages/web/src/components/PaperboardPanel.css': ['paperboard-panel'],
+  'packages/web/src/components/Pressable.css': ['pressable'],
   'packages/web/src/components/Radio.css': ['radio'],
   'packages/web/src/components/ScreenHeader.css': ['screen-header[\\w-]*'],
   'packages/web/src/components/SeatDot.css': ['seat-dot[\\w-]*'],
@@ -307,7 +314,7 @@ export default {
       { message: 'config/avatarShape.ts publishes the avatar corner ratio.' },
     ],
     'declaration-property-value-disallowed-list': [
-      { '/.*/': [AVATAR_RATIO_READ, RAW_RADIUS_READ] },
+      { '/.*/': [AVATAR_RATIO_READ, RAW_RADIUS_READ, ADMIN_ALIAS_READ] },
       { message: VALUE_READ_MESSAGE },
     ],
   },
@@ -320,9 +327,9 @@ export default {
         'color-no-hex': null,
         'color-named': null,
         'function-disallowed-list': null,
-        'selector-disallowed-list': [['/^(?!:root$|\\.admin-console$)/'], { splitList: true }],
+        'selector-disallowed-list': [['/^(?!:root$)/'], { splitList: true }],
         'declaration-property-value-disallowed-list': [
-          { '/.*/': [AVATAR_RATIO_READ] },
+          { '/.*/': [AVATAR_RATIO_READ, ADMIN_ALIAS_READ] },
           { message: VALUE_READ_MESSAGE },
         ],
       },
@@ -350,7 +357,7 @@ export default {
       rules: {
         'rule-selector-property-disallowed-list': null,
         'declaration-property-value-disallowed-list': [
-          { '/.*/': [RAW_RADIUS_READ] },
+          { '/.*/': [RAW_RADIUS_READ, ADMIN_ALIAS_READ] },
           { message: VALUE_READ_MESSAGE },
         ],
       },

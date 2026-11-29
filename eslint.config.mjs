@@ -153,8 +153,6 @@ const DIALOG_PRIMITIVES = {
     'class 5: the view-identity card face is the dialog surface itself (V6-18)',
   'packages/web/src/features/room/components/RoleRevealEffects/RoleRevealAnimator.tsx':
     'class 5: role reveal artwork, ends only when the effect completes, translucent stage (V6-19)',
-  'packages/web/src/routes/admin/components/Overlays.tsx':
-    "class 5: admin's drawer and centred sheet, inside the admin scoped theme (V6-20)",
   'packages/web/src/games/werewolf/components/AIChatBubble/AIChatBubble.tsx':
     'class 5: AI chat window docked above the bubble, follows the on-screen keyboard (V6-10)',
   'packages/web/src/routes/gacha/components/SingleResultReveal.tsx':
@@ -270,12 +268,12 @@ const FIELD_COMPONENT_FILES = [
 ];
 /**
  * Shared components that wrap one native element and forward its attributes (the field
- * components, Button, IconButton): passing the rest props on is their contract, so
+ * components, Button, IconButton, Pressable): passing the rest props on is their contract, so
  * `jsx-props-no-spreading` holds for everything else and not for them.
  */
 const NATIVE_ELEMENT_WRAPPER_FILES = [
   ...FIELD_COMPONENT_FILES,
-  'packages/web/src/components/{Button,IconButton}.tsx',
+  'packages/web/src/components/{Button,IconButton,Pressable}.tsx',
 ];
 
 const WEB_PRODUCTION = {
@@ -563,6 +561,28 @@ export default tseslint.config(
   {
     files: NATIVE_ELEMENT_WRAPPER_FILES,
     rules: { 'react/jsx-props-no-spreading': 'off' },
+  },
+  // The admin console draws keys with the shared Button family (Button, ButtonLink, IconButton,
+  // Pressable, OptionRow) like every other page; a native <button> there would restart its own skin.
+  {
+    files: ['packages/web/src/routes/admin/**/*.tsx'],
+    ignores: WEB_PRODUCTION.ignores,
+    rules: {
+      'react/forbid-elements': [
+        'error',
+        {
+          forbid: [
+            ...FORBIDDEN_FIELD_ELEMENTS,
+            FORBIDDEN_DIALOG_ELEMENT,
+            {
+              element: 'button',
+              message:
+                'Admin keys are the shared Button, ButtonLink, IconButton, Pressable or OptionRow (docs/DESIGN.md density); they own the look.',
+            },
+          ],
+        },
+      ],
+    },
   },
   ...[...new Set(Object.values(PACKAGE_ADAPTERS).filter((adapter) => adapter !== null))].map(
     (adapter) => ({
