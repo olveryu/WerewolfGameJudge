@@ -122,7 +122,8 @@ const PACKAGE_ADAPTERS = {
   '@ark-ui/react/dialog': 'packages/web/src/components/AppDialog.tsx',
   '@ark-ui/react/portal': 'packages/web/src/components/AppDialog.tsx',
   '@ark-ui/react/qr-code': 'packages/web/src/features/room/components/RoomShareDialog.tsx',
-  '@ark-ui/react/tabs': null,
+  '@ark-ui/react/segment-group': 'packages/web/src/components/Tabs.tsx',
+  '@ark-ui/react/tabs': 'packages/web/src/components/Tabs.tsx',
   '@sentry/react': null,
   '@sentry/react/react-router': null,
   '@zumer/snapdom': 'packages/web/src/features/room/services/captureElementPng.ts',
@@ -525,9 +526,10 @@ export default tseslint.config(
       'react/forbid-elements': ['error', { forbid: FORBIDDEN_FIELD_ELEMENTS }],
     },
   },
-  // The field components are the native field elements' owners: they alone render them.
+  // The field components are the native field elements' owners: they alone render them. The
+  // shared Stepper owns its editable count the same way (its look is Stepper.css, locked).
   {
-    files: FIELD_COMPONENT_FILES,
+    files: [...FIELD_COMPONENT_FILES, 'packages/web/src/components/Stepper.tsx'],
     rules: { 'react/forbid-elements': 'off' },
   },
   {

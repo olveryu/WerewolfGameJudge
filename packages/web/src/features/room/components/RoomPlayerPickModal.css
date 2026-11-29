@@ -8,6 +8,18 @@
   overflow-y: auto;
 }
 
+/* Inside the centred dialog the card pads and scrolls; the list only stacks. */
+.room-player-pick[data-presentation='dialog'] {
+  padding: 0;
+  overflow-y: visible;
+}
+
+.room-player-pick-dialog-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-tight);
+}
+
 .room-player-pick-header {
   display: flex;
   align-items: center;
@@ -15,11 +27,25 @@
 }
 
 .room-player-pick-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
   margin: 0;
   color: var(--color-text);
   font-size: var(--font-title);
   line-height: var(--line-title);
   font-weight: var(--weight-bold);
+}
+
+.room-player-pick-title-icon {
+  flex-shrink: 0;
+  width: var(--font-title);
+  height: var(--font-title);
+  color: inherit;
+}
+
+.room-player-pick-title-icon[data-tone='warning'] {
+  color: var(--color-warning);
 }
 
 .room-player-pick-count,
@@ -125,10 +151,23 @@
 
 .room-player-pick-footer {
   display: flex;
+  flex-direction: column;
   gap: var(--space-small);
   margin-top: var(--space-small);
 }
 
-.room-player-pick-footer > * {
+.room-player-pick-note {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+}
+
+.room-player-pick-actions {
+  display: flex;
+  gap: var(--space-small);
+}
+
+.room-player-pick-actions > * {
   flex: 1;
 }

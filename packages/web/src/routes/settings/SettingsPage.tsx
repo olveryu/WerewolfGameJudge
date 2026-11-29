@@ -23,6 +23,7 @@ import { Radio } from '@/components/Radio';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Spinner } from '@/components/Spinner';
 import { Switch } from '@/components/Switch';
+import { SegmentedChoice } from '@/components/Tabs';
 import { TextField } from '@/components/TextField';
 import { ticketBadgeText } from '@/components/ticketBadgeCount';
 import { DEVELOPER_WECHAT_ID } from '@/config/announcements';
@@ -87,7 +88,10 @@ import { GrowthXpBar, UnlocksEntry } from './GrowthSection';
 
 const settingsLog = createLogger('Settings');
 const MIN_PASSWORD_LENGTH = 6;
-const FRAME_RATE_OPTIONS: readonly SceneFrameRate[] = [60, 30];
+const FRAME_RATE_OPTIONS = [
+  { value: '60', label: '60 帧', frameRate: 60 },
+  { value: '30', label: '30 帧', frameRate: 30 },
+] as const satisfies readonly { value: string; label: string; frameRate: SceneFrameRate }[];
 
 /** The appearance page, kept in the room when settings was opened from one. */
 function useAppearancePath(): string {
@@ -597,18 +601,18 @@ function DisplaySection() {
           <span>动画帧率</span>
           <span className="settings-row-hint">座位装饰和特效的帧率；30 帧更省电</span>
         </legend>
-        <span className="segmented">
-          {FRAME_RATE_OPTIONS.map((frameRate) => (
-            <label key={frameRate} className="segmented-option">
-              <input
-                type="radio"
-                name="scene-frame-rate"
-                checked={settings.sceneFrameRate === frameRate}
-                onChange={() => save(() => displaySettings.setSceneFrameRate(frameRate))}
-              />
-              <span>{`${frameRate} 帧`}</span>
-            </label>
-          ))}
+        <span className="settings-frame-rate">
+          <SegmentedChoice
+            label="动画帧率"
+            value={String(settings.sceneFrameRate)}
+            options={FRAME_RATE_OPTIONS}
+            onValueChange={(value) => {
+              const picked = FRAME_RATE_OPTIONS.find((option) => option.value === value);
+              if (picked !== undefined) {
+                save(() => displaySettings.setSceneFrameRate(picked.frameRate));
+              }
+            }}
+          />
         </span>
       </fieldset>
     </section>

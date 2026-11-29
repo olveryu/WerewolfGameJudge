@@ -1,6 +1,7 @@
 /** Recipient-scoped details and idempotent reward operations. */
 import { useId } from 'react';
 
+import { SegmentedChoice } from '@/components/Tabs';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
 import type { AdminUser } from '@/features/admin/model/adminContracts';
@@ -13,6 +14,10 @@ import { DetailDrawer } from '../components/Overlays';
 import { AsyncBoundary, DateLabel, StatTile, StatusBadge } from '../components/Primitives';
 
 const LABELS = { normal: '普通抽', golden: '黄金抽' } as const;
+const DRAW_TYPE_OPTIONS = (['golden', 'normal'] as const).map((value) => ({
+  value,
+  label: LABELS[value],
+}));
 const adminLog = log.extend('AdminDetails');
 
 /** Keep uncertain grant identities intact across closing, logout and later retries. */
@@ -112,18 +117,12 @@ function RewardForm({ model }: { model: ReturnType<typeof useAdminRewardGrant> }
     <div className="admin-reward-form">
       {state.kind === 'draft' && (
         <>
-          <div className="admin-segmented admin-reward-types" role="group" aria-label="奖励类型">
-            {(['golden', 'normal'] as const).map((type) => (
-              <button
-                type="button"
-                key={type}
-                aria-pressed={model.drawType === type}
-                onClick={() => model.setDrawType(type)}
-              >
-                {LABELS[type]}
-              </button>
-            ))}
-          </div>
+          <SegmentedChoice
+            label="奖励类型"
+            value={model.drawType}
+            options={DRAW_TYPE_OPTIONS}
+            onValueChange={model.setDrawType}
+          />
           <label htmlFor={`${id}-count`}>奖励数量</label>
           <TextField
             id={`${id}-count`}

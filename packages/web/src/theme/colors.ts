@@ -26,6 +26,8 @@ export const colors = {
   borderLight: '#DEE7EE',
 
   success: '#1A9A4A',
+  /** Success-hued text and the fill behind white text (AA 4.5:1 on the surface; --color-success misses it). */
+  successText: '#0F6E34',
   warning: '#B87D08',
   /** Warning-hued text on a warning tint (AA 4.5:1 on --color-warning-a12 over the background). */
   warningText: '#7F5605',

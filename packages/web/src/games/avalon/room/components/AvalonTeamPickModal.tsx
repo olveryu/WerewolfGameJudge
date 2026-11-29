@@ -41,9 +41,10 @@ export function AvalonTeamPickModal({
 
   return (
     <RoomPlayerPickModal
+      presentation="sheet"
       title={title}
       hint={hint}
-      requiredSize={requiredSize}
+      mode={{ kind: 'exact', size: requiredSize }}
       initialSelection={kind === 'final' ? preselected : []}
       players={viewModel.seats.map(({ seat }) => ({
         seat,

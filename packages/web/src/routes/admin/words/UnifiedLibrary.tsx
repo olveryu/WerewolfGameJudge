@@ -14,8 +14,9 @@ import {
 } from '@game-judge/game-engine/product/wordSupply';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 
+import { SegmentedLinks } from '@/components/Tabs';
 import { TextField } from '@/components/TextField';
 import type {
   GameWordGame,
@@ -287,18 +288,16 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
           </p>
         )}
         <div className="admin-toolbar">
-          <nav className="admin-segmented" aria-label="选择词库">
-            {GAME_WORD_GAMES.map((item) => (
-              <Link
-                key={item}
-                to={`/admin/words/${item}${gameSearch()}`}
-                replace
-                aria-current={item === game ? 'page' : undefined}
-              >
-                {gameDisplayName(item)}
-              </Link>
-            ))}
-          </nav>
+          <div className="admin-library-picker">
+            <SegmentedLinks
+              label="选择词库"
+              links={GAME_WORD_GAMES.map((item) => ({
+                to: `/admin/words/${item}${gameSearch()}`,
+                label: gameDisplayName(item),
+                isCurrent: item === game,
+              }))}
+            />
+          </div>
         </div>
         {stats.isError || library.isError ? (
           <p className="admin-muted">词库数据加载失败，请刷新重试。</p>

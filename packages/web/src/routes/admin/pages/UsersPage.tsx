@@ -4,6 +4,7 @@ import { type FormEvent, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
+import { SegmentedChoice } from '@/components/Tabs';
 import { TextField } from '@/components/TextField';
 import type { AdminUser } from '@/features/admin/model/adminContracts';
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
@@ -22,6 +23,14 @@ import {
   type TableColumn,
 } from '../components/Primitives';
 import { UserDetails } from './UserDetails';
+
+/** The "all" choice; the URL keeps an empty `type` for it. */
+const ALL_USER_TYPES = 'all';
+const USER_TYPE_OPTIONS = [
+  { value: ALL_USER_TYPES, label: '全部' },
+  { value: 'registered', label: '已注册' },
+  { value: 'anonymous', label: '匿名' },
+] as const;
 
 /** Filter changes remount the cursor stack; the URL preserves filters across refreshes. */
 export function UsersPage() {
@@ -107,22 +116,12 @@ function UserDirectory({
             <button type="submit">搜索</button>
           </div>
           <div className="admin-directory-filters">
-            <div className="admin-segmented" role="group" aria-label="用户类型">
-              {[
-                ['', '全部'],
-                ['registered', '已注册'],
-                ['anonymous', '匿名'],
-              ].map(([value = '', label]) => (
-                <button
-                  type="button"
-                  key={value}
-                  aria-pressed={filters.type === value}
-                  onClick={() => change('type', value)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <SegmentedChoice
+              label="用户类型"
+              value={filters.type === '' ? ALL_USER_TYPES : filters.type}
+              options={USER_TYPE_OPTIONS}
+              onValueChange={(value) => change('type', value === ALL_USER_TYPES ? '' : value)}
+            />
             <CountryFilter
               value={filters.country}
               onChange={(country) => change('country', country)}

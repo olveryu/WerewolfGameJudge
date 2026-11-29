@@ -33,3 +33,6 @@ afterEach(() => {
     throw new Error('A room rendered more than one status bar above the seat board');
   }
 });
+
+// jsdom does no layout, so it has no scrolling.
+Element.prototype.scrollIntoView = () => {};
