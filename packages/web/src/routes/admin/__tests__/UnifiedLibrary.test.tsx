@@ -414,10 +414,10 @@ describe('unified library', () => {
     await screen.findByText('大熊猫');
     await user.click(screen.getByRole('button', { name: '状态：全部状态' }));
     const choices = screen.getByRole('dialog', { name: '选择状态' });
-    expect(within(choices).getByRole('button', { name: '全部状态6' })).toBeVisible();
-    expect(within(choices).getByRole('button', { name: '待启动审核2' })).toBeVisible();
-    expect(within(choices).getByRole('button', { name: '审核中0' })).toBeVisible();
-    await user.click(within(choices).getByRole('button', { name: '已批准待审核1' }));
+    expect(within(choices).getByRole('button', { name: '全部状态（6）' })).toBeVisible();
+    expect(within(choices).getByRole('button', { name: '待启动审核（2）' })).toBeVisible();
+    expect(within(choices).getByRole('button', { name: '审核中（0）' })).toBeVisible();
+    await user.click(within(choices).getByRole('button', { name: '已批准待审核（1）' }));
     await waitFor(() =>
       expect(fetchLibraryItems).toHaveBeenCalledWith(
         'drawguess',
@@ -438,7 +438,7 @@ describe('unified library', () => {
     const { user } = mount();
     await screen.findByText('大熊猫');
     await user.click(screen.getByRole('button', { name: '状态：全部状态' }));
-    await user.click(screen.getByRole('button', { name: '已批准待审核1' }));
+    await user.click(screen.getByRole('button', { name: '已批准待审核（1）' }));
     expect(await screen.findByText('正在更新筛选结果，暂时显示上次结果…')).toBeVisible();
     expect(screen.getByText('大熊猫').closest('[inert]')).not.toBeNull();
     expect(screen.getByRole('region', { name: '词库概览' })).toBeVisible();
@@ -518,7 +518,7 @@ describe('unified library', () => {
     await screen.findByText('长颈鹿');
     expect(screen.getByText('第 2 页')).toBeVisible();
     await user.click(screen.getByRole('button', { name: '状态：全部状态' }));
-    await user.click(screen.getByRole('button', { name: '已批准待审核1' }));
+    await user.click(screen.getByRole('button', { name: '已批准待审核（1）' }));
     await waitFor(() =>
       expect(fetchLibraryItems).toHaveBeenCalledWith(
         'drawguess',
@@ -539,7 +539,7 @@ describe('unified library', () => {
     expect(screen.getByText('已选 1')).toBeVisible();
     expect(screen.getByText('当前可选 3')).toBeVisible();
     await user.click(screen.getByRole('button', { name: '状态：全部状态' }));
-    await user.click(screen.getByRole('button', { name: '已批准待审核1' }));
+    await user.click(screen.getByRole('button', { name: '已批准待审核（1）' }));
     await waitFor(() =>
       expect(fetchLibraryItems).toHaveBeenCalledWith(
         'drawguess',

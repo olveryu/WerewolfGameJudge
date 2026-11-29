@@ -106,9 +106,11 @@
     padding-block: var(--space-micro);
   }
 
+  /* On touch the floor is 36, so wrapped rows a `--space-small` gap apart keep separate targets. */
   @media (pointer: coarse) {
     .chip {
       position: relative;
+      min-height: var(--size-control-compact);
     }
 
     .chip::before {

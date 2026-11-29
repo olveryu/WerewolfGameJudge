@@ -1,4 +1,7 @@
 /** Human confirmation binds the selected content snapshot and retains one request id for retries. */
+import './SubmissionActionDialog.css';
+import './wordSubmissions.css';
+
 import type { WordSubmissionAction } from '@game-judge/game-engine/product/wordSupply';
 import { useId, useState } from 'react';
 

@@ -296,9 +296,10 @@ its render probe (`e2e/visual/avatarShapeProbe.ts`) measures every resting avata
 - **Density.** A dense workspace sets `--density: compact` on its root (the admin console does;
   `tokens.css` declares the default `regular`). Button, IconButton, Tabs/SegmentedChoice,
   TextField and Chip answer through `@container style(--density: compact)`: keys md 36px, sm 32px,
-  medium weight, quiet keys on the surface with the light shadow (texture kept, see Consistency);
-  on a coarse pointer an invisible `::before` keeps every key a 44px target. Overlays render on the
-  body and keep the regular density.
+  the primary key medium weight, quiet keys normal weight on the surface with the light shadow
+  (texture kept, see Consistency). On a coarse pointer sm keys, icon keys and chips floor at 36px
+  and an invisible `::before` keeps each a 44px target, so neighbours a `--space-small` gap apart
+  never share a target. Overlays render on the body and keep the regular density.
 - The home page groups create, enter and recent-room actions before existing product links.
   Keep the room actions, game imagery, announcements and their interaction behavior intact.
 - Configuration controls, room hierarchy and game-owned panels follow

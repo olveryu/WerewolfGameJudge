@@ -41,7 +41,14 @@ function OptionRowBody({
     <>
       {Icon !== undefined && <Icon aria-hidden className="option-row-icon" />}
       <span className="option-row-label">{label}</span>
-      {count !== undefined && <span className="option-row-count">{count}</span>}
+      {count !== undefined && (
+        <span className="option-row-count">
+          {/* Read as 「标签（数）」, not run into the label. */}
+          <span className="visually-hidden">（</span>
+          {count}
+          <span className="visually-hidden">）</span>
+        </span>
+      )}
       {showCheck !== false && selected && <IconCheckmark aria-hidden />}
     </>
   );

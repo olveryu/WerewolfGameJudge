@@ -3,7 +3,6 @@
   --badge-text: var(--color-text-muted);
   display: inline-flex;
   align-items: center;
-  gap: var(--space-tight);
   padding: var(--space-micro) var(--space-small);
   border: var(--border-width) solid var(--badge-color);
   border-radius: var(--radius-inset);
@@ -45,13 +44,15 @@
 
 .badge[data-tone='danger'] {
   --badge-color: var(--color-error);
-  --badge-text: var(--color-error);
+  --badge-text: var(--color-error-text);
   background: var(--color-error-a10);
 }
 
 /* The status mark: a dot in the status ink ahead of the text. */
 .badge-dot {
   flex-shrink: 0;
+  /* Only status badges carry the dot; the gap belongs to it, not to every badge. */
+  margin-inline-end: var(--space-tight);
   width: var(--size-badge-dot);
   height: var(--size-badge-dot);
   border-radius: var(--radius-round);

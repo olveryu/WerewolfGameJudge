@@ -94,10 +94,10 @@ describe('OptionRow', () => {
         <OptionRow label="审核中" count="0" selected={false} onPress={onPress} />
       </>,
     );
-    const chosen = screen.getByRole('button', { name: '全部状态6' });
+    const chosen = screen.getByRole('button', { name: '全部状态（6）' });
     expect(chosen).toHaveAttribute('aria-pressed', 'true');
     expect(chosen.querySelector('svg')).not.toBeNull();
-    const other = screen.getByRole('button', { name: '审核中0' });
+    const other = screen.getByRole('button', { name: '审核中（0）' });
     expect(other).toHaveAttribute('aria-pressed', 'false');
     expect(other.querySelector('svg')).toBeNull();
     await user.click(other);

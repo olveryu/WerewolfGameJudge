@@ -1,3 +1,68 @@
+/** Card stream on the unified library page: one card per pending row. */
+.admin-library-cards {
+  display: grid;
+  gap: var(--space-medium);
+  min-width: 0;
+}
+.admin-library-card {
+  display: grid;
+  grid-template-columns: var(--size-min-touch-target) minmax(0, 1fr);
+  align-items: start;
+  column-gap: var(--space-small);
+  min-width: 0;
+  padding: var(--space-medium);
+}
+.admin-library-card-content {
+  min-width: 0;
+}
+.admin-library-card-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-small);
+  min-width: 0;
+}
+.admin-library-word {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.admin-library-meta {
+  margin: var(--space-small) 0 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.admin-library-definition {
+  margin: var(--space-small) 0 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.admin-library-duplicate {
+  margin: var(--space-small) 0 0;
+}
+.admin-library-card .admin-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+  align-items: center;
+  justify-content: flex-start;
+  margin-top: var(--space-medium);
+}
+
+@media (max-width: 640px) {
+  .admin-library-card {
+    padding: var(--space-medium);
+  }
+  .admin-library-card-title {
+    column-gap: var(--space-small);
+    row-gap: var(--space-tight);
+  }
+  .admin-library-card .admin-row-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-small);
+  }
+}
+
 .admin-bulk-bar {
   background: var(--color-surface);
   border-top: var(--border-width) solid var(--color-border-light);

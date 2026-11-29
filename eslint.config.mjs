@@ -281,6 +281,9 @@ const WEB_PRODUCTION = {
   ignores: ['**/__tests__/**', '**/*.test.{ts,tsx}'],
 };
 
+const ADMIN_KEY_MESSAGE =
+  'Admin keys and links are the shared Button, ButtonLink, IconButton, Pressable or OptionRow (docs/DESIGN.md density); they own the look.';
+
 export default tseslint.config(
   // =========================================================================
   // Global ignores (replaces ignorePatterns)
@@ -563,7 +566,8 @@ export default tseslint.config(
     rules: { 'react/jsx-props-no-spreading': 'off' },
   },
   // The admin console draws keys with the shared Button family (Button, ButtonLink, IconButton,
-  // Pressable, OptionRow) like every other page; a native <button> there would restart its own skin.
+  // Pressable, OptionRow) like every other page; a native <button>, <a>, router <Link> or a
+  // role="button" element there would restart its own skin.
   {
     files: ['packages/web/src/routes/admin/**/*.tsx'],
     ignores: WEB_PRODUCTION.ignores,
@@ -574,12 +578,22 @@ export default tseslint.config(
           forbid: [
             ...FORBIDDEN_FIELD_ELEMENTS,
             FORBIDDEN_DIALOG_ELEMENT,
-            {
-              element: 'button',
-              message:
-                'Admin keys are the shared Button, ButtonLink, IconButton, Pressable or OptionRow (docs/DESIGN.md density); they own the look.',
-            },
+            ...['button', 'a', 'Link', 'NavLink'].map((element) => ({
+              element,
+              message: ADMIN_KEY_MESSAGE,
+            })),
           ],
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        ...RENAMED_IDENTIFIER_SELECTORS,
+        ...UI_STYLE_SELECTORS,
+        ...AVATAR_RATIO_SELECTORS,
+        ...AVATAR_DRAWING_SELECTORS,
+        {
+          selector: "JSXAttribute[name.name='role'][value.value='button']",
+          message: ADMIN_KEY_MESSAGE,
         },
       ],
     },

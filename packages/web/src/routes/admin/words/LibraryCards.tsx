@@ -246,7 +246,9 @@ export function LibraryCards({
           {hasBulkActions && (
             <div className="admin-row-actions admin-bulk-actions">
               {approvable.length > 0 && (
-                <Button onClick={bulkApprove}>批量批准 {approvable.length}</Button>
+                <Button variant="secondary" onClick={bulkApprove}>
+                  批量批准 {approvable.length}
+                </Button>
               )}
               {reviewable.length > 0 && (
                 <Button variant="secondary" onClick={bulkReview}>

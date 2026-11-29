@@ -42,6 +42,10 @@
   letter-spacing: var(--letter-tight);
 }
 
+.admin-detail-stats .admin-stat strong {
+  font-size: var(--font-title);
+}
+
 .admin-stat small {
   color: var(--color-text-muted);
   font-size: var(--font-caption);

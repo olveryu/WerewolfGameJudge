@@ -1,4 +1,7 @@
 /** Server review evidence is presented separately from untrusted agent material and human decisions. */
+import './SubmissionItemDrawer.css';
+import './wordSubmissions.css';
+
 import type { WordSubmissionItem } from '@game-judge/game-engine/product/wordSupply';
 import { useQuery } from '@tanstack/react-query';
 

@@ -239,8 +239,8 @@
 /*
  * Compact density (a desktop workspace sets `--density: compact` on its root, tokens.css): md 36,
  * sm 32, lg 44, the icon key 32, medium weight; quiet keys drop to the surface with the light
- * shadow (texture kept, DESIGN.md tactile parity). On a touch screen
- * the look stays compact and an invisible `::before` keeps each key a 44px target.
+ * shadow and normal weight (texture kept, DESIGN.md tactile parity). On a touch screen the look
+ * stays compact (sm and the icon key 36) and an invisible `::before` keeps each key a 44px target.
  */
 @container style(--density: compact) {
   .button {
@@ -277,10 +277,23 @@
     height: var(--size-button-sm);
   }
 
+  /*
+   * On touch the compact floor is 36, not 32: the 44px target then reaches at most 4px past the
+   * key, so two keys a `--space-small` gap apart keep separate targets (form-factor-adaptation).
+   */
   @media (pointer: coarse) {
     .button,
     .icon-button {
       position: relative;
+    }
+
+    .button:is([data-size='sm'], [data-size='xs']) {
+      min-height: var(--size-control-compact);
+    }
+
+    .icon-button {
+      width: var(--size-control-compact);
+      height: var(--size-control-compact);
     }
 
     .button::before,

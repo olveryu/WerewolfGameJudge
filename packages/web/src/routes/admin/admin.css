@@ -19,11 +19,14 @@
   overflow-wrap: anywhere;
 }
 
+/* A detail panel's footer: the keys grow to share each row and a wrapped key takes its whole row. */
 .admin-panel-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
   gap: var(--space-small);
+}
+.admin-panel-actions > * {
+  flex: 1 1 auto;
 }
 .admin-filter-value {
   min-width: 0;
@@ -280,6 +283,10 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--size-admin-metric-min)), 1fr));
   gap: var(--space-medium);
+}
+/* Metrics inside a detail panel sit tighter so two fit across the panel width. */
+.admin-detail-stats {
+  gap: var(--space-small);
 }
 .admin-stat {
   padding: var(--space-small) 0;
@@ -1006,12 +1013,6 @@
   }
 }
 @media (max-width: 640px) {
-  .admin-word-library-page .admin-page-title-chevron {
-    display: none;
-    width: var(--size-icon-sm);
-    height: var(--size-icon-sm);
-    flex-shrink: 0;
-  }
   .admin-page-title-row {
     align-items: flex-start;
   }

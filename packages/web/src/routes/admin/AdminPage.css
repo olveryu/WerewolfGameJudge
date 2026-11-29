@@ -18,6 +18,13 @@
   font-size: var(--font-caption);
 }
 
+/* A note under a word-submission control or record (agents, detail, confirm dialog). */
+.admin-submission-secondary,
+.admin-submission-note {
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+}
+
 .admin-mono {
   font-family: var(--font-family-mono);
 }

@@ -47,7 +47,7 @@ export function UserDetails({ user, onClose }: { user: AdminUser; onClose: () =>
       <header className="admin-detail-head">
         <Badge tone="muted">{user.isAnonymous ? '匿名用户' : '已注册'}</Badge>
       </header>
-      <div className="admin-stats-grid">
+      <div className="admin-stats-grid admin-detail-stats">
         <StatTile label="等级" value={user.level} />
         <StatTile label="XP" value={user.xp} />
         <StatTile label="局数" value={user.gamesPlayed} />
@@ -83,7 +83,7 @@ export function UserDetails({ user, onClose }: { user: AdminUser; onClose: () =>
         <h3 className="admin-section-title">发放奖励</h3>
         <AsyncBoundary query={rewards}>
           {(data) => (
-            <div className="admin-stats-grid admin-balance-grid">
+            <div className="admin-stats-grid admin-detail-stats admin-balance-grid">
               <StatTile label="普通抽" value={data.normalDraws} />
               <StatTile label="黄金抽" value={data.goldenDraws} />
             </div>

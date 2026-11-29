@@ -6,8 +6,6 @@
 .admin-submission-note {
   display: block;
   margin: var(--space-small) 0 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
   overflow-wrap: anywhere;
 }
 .admin-submission-actions {
@@ -33,27 +31,10 @@
 .admin-submission-empty {
   padding: var(--space-xxlarge) var(--space-large);
   text-align: center;
-  color: var(--color-text-secondary);
 }
 .admin-submission-form {
   display: grid;
   gap: var(--space-medium);
-}
-/* Confirm dialog item list (mock-dialog): unbulleted rows with dividers, semibold titles. */
-.admin-submission-form > ul {
-  list-style: none;
-  padding: 0;
-  margin: var(--space-small) 0;
-  display: grid;
-}
-.admin-submission-form > ul li {
-  padding: var(--space-small) 0;
-  border-bottom: var(--border-width) solid var(--color-border-light);
-  font-weight: var(--weight-semibold);
-  overflow-wrap: anywhere;
-}
-.admin-submission-form > ul li:last-child {
-  border-bottom: 0;
 }
 .admin-submission-form label:where(:not(.tab)) {
   display: grid;
@@ -72,37 +53,6 @@
   padding: 0;
   margin-bottom: var(--space-small);
 }
-.admin-submission-word {
-  font-size: var(--font-heading);
-  line-height: var(--line-heading);
-}
-.admin-submission-material,
-.admin-submission-material dd {
-  margin: 0;
-}
-.admin-submission-material > div {
-  padding-top: var(--space-small);
-}
-.admin-submission-material dt {
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-}
-.admin-submission-material ul {
-  padding-left: var(--space-large);
-}
-.admin-submission-checks {
-  list-style: none;
-  padding: 0;
-  display: grid;
-  gap: var(--space-small);
-  margin: var(--space-medium) 0;
-}
-.admin-submission-checks li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-small);
-}
 .admin-submission-audit,
 .admin-submission-instructions {
   padding-left: var(--space-large);
@@ -111,68 +61,4 @@
 .admin-submission-instructions li {
   padding-bottom: var(--space-medium);
   overflow-wrap: anywhere;
-}
-/** Card stream on the unified library page: one card per pending row. */
-.admin-library-cards {
-  display: grid;
-  gap: var(--space-medium);
-  min-width: 0;
-}
-.admin-library-card {
-  display: grid;
-  grid-template-columns: var(--size-min-touch-target) minmax(0, 1fr);
-  align-items: start;
-  column-gap: var(--space-small);
-  min-width: 0;
-  padding: var(--space-medium);
-}
-.admin-library-card-content {
-  min-width: 0;
-}
-.admin-library-card-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-small);
-  min-width: 0;
-}
-.admin-library-word {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-.admin-library-meta {
-  margin: var(--space-small) 0 0;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.admin-library-definition {
-  margin: var(--space-small) 0 0;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.admin-library-duplicate {
-  margin: var(--space-small) 0 0;
-}
-.admin-library-card .admin-row-actions {
-  display: flex;
-  flex-wrap: wrap;
-  width: 100%;
-  align-items: center;
-  justify-content: flex-start;
-  margin-top: var(--space-medium);
-}
-
-@media (max-width: 640px) {
-  .admin-library-card {
-    padding: var(--space-medium);
-  }
-  .admin-library-card-title {
-    column-gap: var(--space-small);
-    row-gap: var(--space-tight);
-  }
-  .admin-library-card .admin-row-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-small);
-  }
 }
