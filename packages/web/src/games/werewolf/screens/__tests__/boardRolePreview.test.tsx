@@ -108,7 +108,7 @@ describe('BoardsGuideContent', () => {
     ).length;
     fireEvent.click(screen.getByRole('button', { name: '标签筛选' }));
     const dialog = await screen.findByRole('dialog', { name: '特色标签筛选' });
-    fireEvent.click(within(dialog).getByRole('button', { name: new RegExp(`^${tag}\\d+$`) }));
+    fireEvent.click(within(dialog).getByRole('button', { name: new RegExp(`^${tag}（\\d+）$`) }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     expect(screen.getAllByRole('article')).toHaveLength(taggedClassics);
