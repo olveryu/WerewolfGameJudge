@@ -13,6 +13,22 @@
   box-shadow: var(--surface-card-shadow);
 }
 
+/*
+ * Docked side panel (`presentation="side"` from SIDE_PANEL_MIN_VIEWPORT, panelDialogSize.ts):
+ * full height against the inline-end edge, rounded only on the side facing the page.
+ */
+.panel-dialog[data-layout='side'] {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: min(var(--size-side-panel), 100%);
+  max-height: none;
+  border-block: none;
+  border-inline-end: none;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
 .panel-dialog-header {
   display: flex;
   align-items: center;

@@ -3,6 +3,7 @@
   --badge-text: var(--color-text-muted);
   display: inline-flex;
   align-items: center;
+  gap: var(--space-tight);
   padding: var(--space-micro) var(--space-small);
   border: var(--border-width) solid var(--badge-color);
   border-radius: var(--radius-inset);
@@ -28,6 +29,33 @@
 .badge[data-tone='third'] {
   --badge-color: var(--color-third);
   --badge-text: var(--color-third-text);
+}
+
+.badge[data-tone='success'] {
+  --badge-color: var(--color-success);
+  --badge-text: var(--color-success-text);
+  background: var(--color-success-a12);
+}
+
+.badge[data-tone='warning'] {
+  --badge-color: var(--color-warning);
+  --badge-text: var(--color-warning-text);
+  background: var(--color-warning-a12);
+}
+
+.badge[data-tone='danger'] {
+  --badge-color: var(--color-error);
+  --badge-text: var(--color-error);
+  background: var(--color-error-a10);
+}
+
+/* The status mark: a dot in the status ink ahead of the text. */
+.badge-dot {
+  flex-shrink: 0;
+  width: var(--size-badge-dot);
+  height: var(--size-badge-dot);
+  border-radius: var(--radius-round);
+  background: currentColor;
 }
 
 .badge[data-size='sm'] {

@@ -1,7 +1,6 @@
 /**
- * The admin accent IS the theme primary: a mock palette must not re-point `--admin-accent` at
- * another color, so a re-point is the drift this test exists to catch. (Raw style values outside
- * this stylesheet are rejected by Stylelint: `pnpm run lint:css`, `stylelint.config.mjs`.)
+ * Raw style values outside this stylesheet are rejected by Stylelint (`pnpm run lint:css`,
+ * `stylelint.config.mjs`).
  *
  * Corners are named by purpose (UI drift lock plan §4 P3): components read `--radius-control`,
  * `--radius-card` …; the raw scale (`--radius-12` …) is read by this stylesheet alone, which the
@@ -25,11 +24,6 @@ async function rulesBrokenBy(file: string, code: string): Promise<string[]> {
 }
 
 describe('theme tokens', () => {
-  it('pins the admin accent to the theme primary', () => {
-    expect(tokens).toMatch(/--admin-accent:\s*var\(--color-primary\);/);
-    expect(tokens).toMatch(/--admin-accent-soft:\s*var\(--color-primary-a10\);/);
-  });
-
   it('gives every corner purpose one step of the raw scale', () => {
     const purposes = {
       control: 12,

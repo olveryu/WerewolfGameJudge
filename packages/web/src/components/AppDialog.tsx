@@ -107,8 +107,11 @@ function AppDialogPositioner({
   );
 }
 
-/** `pop`: scales in from the centre (cards). `slide-up`: rises from the bottom edge (sheets). */
-type Motion = 'pop' | 'slide-up';
+/**
+ * `pop`: scales in from the centre (cards). `slide-up`: rises from the bottom edge (sheets).
+ * `slide-in-end`: slides in from the inline-end edge (side panels).
+ */
+type Motion = 'pop' | 'slide-up' | 'slide-in-end';
 
 /** The dialog surface; `motion` gives it the shared entrance (the shell's class draws the rest). */
 function AppDialogContent({

@@ -194,3 +194,11 @@ select.text-field option::checkmark {
   font-size: var(--size-icon-md);
   cursor: pointer;
 }
+
+/* Compact density (tokens.css `--density`): a field matches the compact keys on its row. */
+@container style(--density: compact) {
+  .text-field:not(textarea),
+  .text-field-search {
+    min-height: var(--size-control-compact);
+  }
+}

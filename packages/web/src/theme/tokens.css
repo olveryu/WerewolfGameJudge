@@ -4,6 +4,12 @@
  * applyColorTokens. Component CSS uses these custom properties, not literal values.
  */
 :root {
+  /*
+   * Control density of a region. `compact` (the admin workspace root) lets the shared controls
+   * answer with `@container style(--density: compact)`: shorter keys on a fine pointer, quieter
+   * weights; a touch screen keeps the 44px target.
+   */
+  --density: regular;
   --size-spotmatch-card-max: 420px;
   /* Spacing */
   --space-micro: 2px;
@@ -14,6 +20,9 @@
   --space-xlarge: 32px;
   --space-xxlarge: 48px;
   --space-screen-h: 20px;
+
+  /* Code, ids and copied values: the one monospace stack. */
+  --font-family-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Typography: size / line height pairs */
   --font-caption-small: 10px;
@@ -38,6 +47,8 @@
   --weight-medium: 500;
   --weight-semibold: 600;
   --weight-bold: 700;
+  /* A control's weight in a compact region (`--density: compact`). */
+  --weight-control-compact: var(--weight-medium);
   --letter-tight: -0.5px;
   --letter-wide: 0.5px;
   --letter-hero: -1px;
@@ -72,6 +83,8 @@
   --size-button-sm: 32px;
   --size-button-md: 44px;
   --size-button-lg: 56px;
+  /* The compact control height (a desktop workspace: `--density: compact`). */
+  --size-control-compact: 36px;
   --size-avatar-xs: 24px;
   --size-avatar-sm: 32px;
   --size-avatar-md: 40px;
@@ -103,7 +116,8 @@
   --size-admin-content: 1280px;
   --size-admin-row: 40px;
   --size-admin-room-table-compact: 352px;
-  --size-admin-drawer: 480px;
+  /* A side panel's width (PanelDialog `presentation="side"` from 840px). */
+  --size-side-panel: 480px;
   --size-admin-login: 400px;
   --font-admin-table: 13px;
   --font-admin-metric: 26px;
@@ -190,27 +204,4 @@
    * cell, so a cell never hides the frame or flair drawn on its own avatar. */
   --layer-appearance-cell-lifted: 1;
   --layer-resident-scene: 2;
-}
-
-/* Admin aliases keep the console on the same light palette as the rest of the site. */
-.admin-console {
-  --admin-canvas: var(--color-background);
-  --admin-panel: var(--color-surface);
-  --admin-subtle: var(--color-surface-hover);
-  --admin-border: var(--color-border-light);
-  --admin-border-strong: var(--color-border);
-  --admin-text: var(--color-text);
-  --admin-secondary: var(--color-text-secondary);
-  --admin-muted: var(--color-text-muted);
-  --admin-accent: var(--color-primary);
-  --admin-accent-soft: var(--color-primary-a10);
-  --admin-accent-ink: var(--color-text-inverse);
-  --admin-success: var(--color-success);
-  --admin-success-soft: var(--color-success-a12);
-  --admin-warning: var(--color-warning);
-  --admin-warning-soft: var(--color-warning-a13);
-  --admin-danger: var(--color-error);
-  --admin-danger-soft: var(--color-error-a10);
-  --admin-backdrop: var(--color-overlay);
-  --admin-overlay-shadow: var(--shadow-lg);
 }

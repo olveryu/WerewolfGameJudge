@@ -9,6 +9,7 @@ import './FeedbackTab.css';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
+import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { Spinner } from '@/components/Spinner';
 import { TextArea } from '@/components/TextArea';
@@ -62,10 +63,10 @@ function countUnreadAdminReplies(item: FeedbackItem): number {
 
 function BackButton({ onBack, testId }: { onBack: () => void; testId?: string }) {
   return (
-    <button type="button" className="feedback-link" onClick={onBack} data-testid={testId}>
+    <Button variant="text" size="sm" onClick={onBack} data-testid={testId}>
       <IconArrowBack aria-hidden />
       返回列表
-    </button>
+    </Button>
   );
 }
 
@@ -86,16 +87,16 @@ function SyncStatusRow({ syncStatus, isSubmitting, onSync }: SyncStatusRowProps)
             ? '待人工核对，请勿重复提交'
             : '远端结果待核对'}
       </span>
-      <button
-        type="button"
-        className="feedback-link"
+      <Button
+        variant="text"
+        size="sm"
         aria-label="核对反馈同步状态"
         disabled={isSubmitting}
         onClick={onSync}
       >
         <IconSyncOutline aria-hidden />
         核对状态
-      </button>
+      </Button>
     </div>
   );
 }
@@ -543,15 +544,15 @@ export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
     return (
       <div className="feedback-area feedback-center" role="alert">
         <p className="feedback-muted">反馈记录加载失败</p>
-        <button
-          type="button"
-          className="feedback-link"
+        <Button
+          variant="text"
+          size="sm"
           disabled={historyQuery.isFetching}
           onClick={() => void historyQuery.refetch()}
         >
           <IconSyncOutline aria-hidden />
           重试
-        </button>
+        </Button>
       </div>
     );
   }

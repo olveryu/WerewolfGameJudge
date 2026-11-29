@@ -9,6 +9,7 @@
   border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-control);
   font-weight: var(--weight-semibold);
+  text-decoration: none;
   cursor: pointer;
   transition:
     transform 100ms ease-out,
@@ -192,6 +193,107 @@
 .button[data-variant='soft']:focus-visible {
   outline: var(--border-width-thick) solid var(--color-primary);
   outline-offset: var(--space-micro);
+}
+
+.button[data-variant='danger-outline'] {
+  border-color: var(--color-error);
+  background: var(--color-surface);
+  background-image: var(--surface-button-texture);
+  color: var(--color-error);
+  box-shadow: var(--surface-button-shadow-light);
+}
+
+.button[data-variant='danger-outline']:active:not(:disabled, [aria-disabled='true']) {
+  box-shadow: var(--surface-button-shadow-pressed);
+}
+
+/* Text: a link-like key; it keeps the size's height as its touch target and draws no box. */
+.button[data-variant='text']:not([data-full-width]) {
+  width: fit-content;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.button[data-variant='text'] {
+  gap: var(--space-tight);
+  padding-inline: 0;
+  border-color: transparent;
+  background: none;
+  color: var(--color-primary);
+  font-weight: var(--weight-medium);
+}
+
+@media (hover: hover) {
+  .button[data-variant='text']:not(:disabled, [aria-disabled='true']):hover {
+    color: var(--color-primary-dark);
+    text-decoration: underline;
+    transform: none;
+  }
+}
+
+.button[data-variant='text']:is(:disabled, [aria-disabled='true']) {
+  border-color: transparent;
+  background: none;
+}
+
+/*
+ * Compact density (a desktop workspace sets `--density: compact` on its root, tokens.css): md 36,
+ * sm 32, lg 44, the icon key 32, medium weight; quiet keys drop to the surface with the light
+ * shadow (texture kept, DESIGN.md tactile parity). On a touch screen
+ * the look stays compact and an invisible `::before` keeps each key a 44px target.
+ */
+@container style(--density: compact) {
+  .button {
+    min-height: var(--size-control-compact);
+    padding-inline: var(--space-small);
+    font-size: var(--font-secondary);
+    font-weight: var(--weight-control-compact);
+  }
+
+  .button:is([data-size='sm'], [data-size='xs']) {
+    min-height: var(--size-button-sm);
+  }
+
+  .button[data-size='lg'] {
+    min-height: var(--size-button-md);
+    padding-inline: var(--space-medium);
+  }
+
+  .button[data-variant='text'] {
+    padding-inline: 0;
+  }
+
+  .button:is([data-variant='secondary'], [data-variant='outline'], [data-variant='ghost']):not(
+      :disabled,
+      [aria-disabled='true']
+    ) {
+    background-color: var(--color-surface);
+    box-shadow: var(--surface-button-shadow-light);
+    font-weight: var(--weight-normal);
+  }
+
+  .icon-button {
+    width: var(--size-button-sm);
+    height: var(--size-button-sm);
+  }
+
+  @media (pointer: coarse) {
+    .button,
+    .icon-button {
+      position: relative;
+    }
+
+    .button::before,
+    .icon-button::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, var(--size-min-touch-target));
+      height: max(100%, var(--size-min-touch-target));
+      translate: -50% -50%;
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
