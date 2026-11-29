@@ -8,11 +8,12 @@ import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event'
 import { type ReactNode, useState } from 'react';
 
 import { AlertHostSlot } from '@/components/AlertHostSlot';
-import { BottomSheet } from '@/components/BottomSheet';
-import { CenterDialog } from '@/components/CenterDialog';
+import { DecisionDialog } from '@/components/DecisionDialog';
+import { InfoSheet } from '@/components/InfoSheet';
+import { PanelDialog } from '@/components/PanelDialog';
+import { PickerSheet } from '@/components/PickerSheet';
 import { RoleCardDialog } from '@/features/room/components/RoleCard';
 import { RoleRevealAnimator } from '@/features/room/components/RoleRevealEffects/RoleRevealAnimator';
-import { RoomDialog } from '@/features/room/components/RoomDialog';
 import { confirmView } from '@/features/room/confirm';
 import { TESTIDS } from '@/testids';
 import { alertStore } from '@/utils/alert';
@@ -53,21 +54,37 @@ const CASES: readonly Case[] = [
     outside: false,
   },
   {
-    name: 'CenterDialog',
+    name: 'DecisionDialog',
     render: (onClose) => (
-      <CenterDialog open onClose={onClose} title="详情" testId={CONTENT_ID}>
+      <DecisionDialog
+        open
+        onClose={onClose}
+        title="详情"
+        testId={CONTENT_ID}
+        actions={{ kind: 'buttons', node: null }}
+      >
         内容
-      </CenterDialog>
+      </DecisionDialog>
     ),
     escape: true,
     outside: true,
   },
   {
-    name: 'BottomSheet',
+    name: 'PickerSheet',
     render: (onClose) => (
-      <BottomSheet title="详情" onClose={onClose} testId={CONTENT_ID}>
+      <PickerSheet title="详情" onClose={onClose} testId={CONTENT_ID}>
         内容
-      </BottomSheet>
+      </PickerSheet>
+    ),
+    escape: true,
+    outside: true,
+  },
+  {
+    name: 'InfoSheet',
+    render: (onClose) => (
+      <InfoSheet title="详情" onClose={onClose} testId={CONTENT_ID}>
+        内容
+      </InfoSheet>
     ),
     escape: true,
     outside: true,
@@ -79,23 +96,23 @@ const CASES: readonly Case[] = [
     outside: true,
   },
   {
-    name: 'RoomDialog',
+    name: 'PanelDialog',
     render: (onClose) => (
-      <RoomDialog title="详情" testId={CONTENT_ID} onClose={onClose} dismissOnEscape footer={null}>
+      <PanelDialog title="详情" testId={CONTENT_ID} onClose={onClose} dismissOnEscape footer={null}>
         内容
-      </RoomDialog>
+      </PanelDialog>
     ),
     escape: true,
     outside: false,
   },
   {
-    // Guards the branch main's RoomDialog patch used to cover by itself: these cases were green
+    // Guards the branch main's PanelDialog patch used to cover by itself: these cases were green
     // before the fix too, and keep the shared root from regressing what the patch held.
-    name: 'RoomDialog without Escape',
+    name: 'PanelDialog without Escape',
     render: (onClose) => (
-      <RoomDialog title="详情" testId={CONTENT_ID} onClose={onClose} footer={null}>
+      <PanelDialog title="详情" testId={CONTENT_ID} onClose={onClose} footer={null}>
         内容
-      </RoomDialog>
+      </PanelDialog>
     ),
     escape: false,
     outside: false,

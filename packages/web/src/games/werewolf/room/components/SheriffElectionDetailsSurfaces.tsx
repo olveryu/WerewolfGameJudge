@@ -1,7 +1,7 @@
 /** Centered room dialog for sheriff election details. */
 import './SheriffElection.css';
 
-import { RoomDialog } from '@/features/room/components/RoomDialog';
+import { PanelDialog } from '@/components/PanelDialog';
 import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
 import { TESTIDS } from '@/testids';
 
@@ -16,7 +16,7 @@ export function SheriffElectionDialog({
   readonly onClose: () => void;
 }) {
   return (
-    <RoomDialog
+    <PanelDialog
       title="警长竞选详情"
       onClose={onClose}
       testId={TESTIDS.sheriffElectionDialog}
@@ -25,6 +25,6 @@ export function SheriffElectionDialog({
       footer={null}
     >
       <SheriffElectionPanel model={model} />
-    </RoomDialog>
+    </PanelDialog>
   );
 }

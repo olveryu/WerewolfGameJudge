@@ -3,7 +3,7 @@ import './AlertDialog.css';
 import { type ReactNode, useState } from 'react';
 
 import { Button } from '@/components/Button';
-import { CenterDialog } from '@/components/CenterDialog';
+import { DecisionDialog } from '@/components/DecisionDialog';
 import { TESTIDS } from '@/testids';
 import { log } from '@/utils/logger';
 
@@ -57,7 +57,7 @@ function orderButtons(buttons: readonly AlertDialogButton[]): readonly AlertDial
 }
 
 /**
- * Declarative alert dialog (`role="alertdialog"` on `CenterDialog`): a title, an optional
+ * Declarative alert dialog (`role="alertdialog"` on `DecisionDialog`): a title, an optional
  * message, optional body content and the ordered actions. The backdrop never dismisses it;
  * Escape calls `onDismiss` when one is given. Closing is the caller's job: it unmounts the dialog
  * or clears `open` once an action has done its work.
@@ -97,7 +97,7 @@ export function AlertDialog({
   readonly children?: ReactNode;
 }) {
   return (
-    <CenterDialog
+    <DecisionDialog
       open={open}
       role="alertdialog"
       onClose={onDismiss}
@@ -113,10 +113,17 @@ export function AlertDialog({
       titleTestId={testIds.title}
       subtitleTestId={testIds.message}
       contentKey={contentKey}
+      actions={
+        buttons.length > 0
+          ? {
+              kind: 'buttons',
+              node: <AlertDialogActions buttons={buttons} buttonTestId={testIds.button} />,
+            }
+          : { kind: 'auto', reason: 'A status without keys; its caller closes it when done.' }
+      }
     >
       {children}
-      {buttons.length > 0 && <AlertDialogActions buttons={buttons} buttonTestId={testIds.button} />}
-    </CenterDialog>
+    </DecisionDialog>
   );
 }
 
@@ -142,7 +149,7 @@ function AlertDialogActions({
 
   return (
     <div
-      className="center-dialog-actions"
+      className="decision-dialog-actions"
       data-stacked={buttons.length > 2}
       data-quiet={buttons.every((button) => button.quiet === true)}
     >

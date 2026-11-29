@@ -63,11 +63,11 @@ describe('RoleCardSimple', () => {
     expect(screen.queryByText('主动技能')).not.toBeInTheDocument();
   });
 
-  it('calls onClose when the confirm button is pressed', () => {
+  it('calls onClose from the corner close key', () => {
     const onClose = vi.fn<() => void>();
     render(<RoleCardSimple {...defaultProps} onClose={onClose} />);
 
-    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+    fireEvent.click(screen.getByRole('button', { name: /^关闭.+介绍$/ }));
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });

@@ -76,7 +76,7 @@ it('shows voting progress and keeps policy rules interactive until the result is
   expect(screen.getByText('未投票：3号 4号 5号 6号 7号 8号')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /自由派政策第1张.*查看规则/ }));
   expect(screen.getByRole('dialog', { name: '自由派政策 1' })).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: '关闭' }));
+  fireEvent.click(screen.getByRole('button', { name: '关闭自由派政策 1' }));
 
   const complete = {
     ...state,
@@ -382,7 +382,7 @@ it('explains policy effects without dismissing the room tracks', async () => {
   expect(screen.getByRole('dialog', { name: '法西斯政策 3' })).toHaveTextContent(
     '混乱自动施行政策时不触发总统权力',
   );
-  await userEvent.click(screen.getByRole('button', { name: '关闭' }));
+  await userEvent.click(screen.getByRole('button', { name: '关闭法西斯政策 3' }));
   expect(screen.getByRole('list', { name: '选举失败轨道' })).toBeVisible();
 });
 
@@ -437,7 +437,7 @@ it('keeps terminal details behind the shared record dialog and preserves results
   expect(screen.getByText('公开对局记录')).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: /自由派政策第1张.*查看规则/ }));
   const policyDialog = screen.getByRole('dialog', { name: '自由派政策 1' });
-  await user.click(within(policyDialog).getByRole('button', { name: '关闭' }));
+  await user.click(within(policyDialog).getByRole('button', { name: '关闭自由派政策 1' }));
   expect(screen.getByRole('dialog', { name: '对局记录' })).toBeVisible();
   await user.click(screen.getByRole('button', { name: '关闭详情' }));
   expect(onClose).toHaveBeenCalledOnce();

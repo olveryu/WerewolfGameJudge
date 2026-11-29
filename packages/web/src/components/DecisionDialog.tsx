@@ -1,4 +1,4 @@
-import './CenterDialog.css';
+import './DecisionDialog.css';
 
 import { Fragment, type Key, type ReactNode } from 'react';
 
@@ -6,7 +6,19 @@ import { AppDialog } from '@/components/AppDialog';
 import { IconButton } from '@/components/IconButton';
 import IconClose from '~icons/ion/close';
 
-interface CenterDialogProps {
+/**
+ * How a decision ends; every decision states it. `buttons`: the keys the user answers with
+ * (confirm and cancel, yes and no, got it), drawn as the card's last row. `form`: a short form
+ * whose submit key lives inside it, so it can submit on Enter (sign in). `auto`: a result or a
+ * status that ends on its own (`reason` says what ends it: a countdown, the work finishing), so
+ * the card has no keys.
+ */
+export type DecisionActions =
+  | { readonly kind: 'buttons'; readonly node: ReactNode }
+  | { readonly kind: 'form' }
+  | { readonly kind: 'auto'; readonly reason: string };
+
+interface DecisionDialogProps {
   open: boolean;
   /**
    * Called when the user dismisses with Escape or the backdrop. `null`: the app closes the dialog
@@ -44,6 +56,8 @@ interface CenterDialogProps {
   closeButtonLabel?: string;
   closeButtonTestId?: string;
   children: ReactNode;
+  /** How the decision ends: required, so no decision card is written without a way out. */
+  actions: DecisionActions;
   requireConfirmation?: boolean;
   /**
    * Identity of what the card shows. A new key remounts everything inside the card, so a queue of
@@ -52,8 +66,12 @@ interface CenterDialogProps {
   contentKey?: Key;
 }
 
-/** Centered modal dialog (Ark UI), with optional explicit-confirmation dismissal. */
-export function CenterDialog({
+/**
+ * Overlay class 1, the decision (docs/DESIGN.md「浮层」): a centred card for something the user
+ * must answer before going on, something that cannot be undone, a private result to confirm or a
+ * short form (sign in, join a room). Optional explicit-confirmation dismissal.
+ */
+export function DecisionDialog({
   open,
   onClose,
   title,
@@ -71,9 +89,10 @@ export function CenterDialog({
   size = 'md',
   role = 'dialog',
   children,
+  actions,
   requireConfirmation = false,
   contentKey,
-}: CenterDialogProps) {
+}: DecisionDialogProps) {
   const isDismissible = onClose !== null && !requireConfirmation;
   return (
     <AppDialog.Root
@@ -91,16 +110,17 @@ export function CenterDialog({
         <AppDialog.Backdrop tone="scrim" />
         <AppDialog.Positioner placement="center" data-testid={positionerTestId}>
           <AppDialog.Content
-            className="center-dialog"
+            className="decision-dialog"
             motion="pop"
             data-density={density}
             data-size={size}
             data-has-close-button={closeButtonLabel !== undefined && onClose !== null}
             data-testid={testId}
+            data-ends={actions.kind}
           >
             <Fragment key={contentKey}>
               {closeButtonLabel !== undefined && onClose !== null && (
-                <span className="center-dialog-close">
+                <span className="decision-dialog-close">
                   <IconButton
                     label={closeButtonLabel}
                     icon={<IconClose aria-hidden />}
@@ -112,7 +132,7 @@ export function CenterDialog({
               {beforeTitle}
               <AppDialog.Title
                 className={
-                  titleHidden ? 'center-dialog-title visually-hidden' : 'center-dialog-title'
+                  titleHidden ? 'decision-dialog-title visually-hidden' : 'decision-dialog-title'
                 }
                 data-testid={titleTestId}
               >
@@ -120,7 +140,7 @@ export function CenterDialog({
               </AppDialog.Title>
               {subtitle && (
                 <AppDialog.Description
-                  className="center-dialog-subtitle"
+                  className="decision-dialog-subtitle"
                   data-tone={subtitleTone}
                   data-testid={subtitleTestId}
                 >
@@ -128,6 +148,7 @@ export function CenterDialog({
                 </AppDialog.Description>
               )}
               {children}
+              {actions.kind === 'buttons' && actions.node}
             </Fragment>
           </AppDialog.Content>
         </AppDialog.Positioner>

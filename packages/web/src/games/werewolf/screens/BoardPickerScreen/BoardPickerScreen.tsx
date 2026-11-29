@@ -16,16 +16,16 @@ import {
 import { useState } from 'react';
 
 import { Button } from '@/components/Button';
-import { CenterDialog } from '@/components/CenterDialog';
 import { Chip } from '@/components/Chip';
 import { IconButton } from '@/components/IconButton';
+import { PickerSheet } from '@/components/PickerSheet';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
-import { useViewportWidth } from '@/features/room/hooks/useViewportWidth';
 import { BoardStrategyModal } from '@/games/werewolf/components/BoardStrategy/BoardStrategyModal';
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
 import { useBoardRolePreview } from '@/games/werewolf/screens/useBoardRolePreview';
 import { TESTIDS } from '@/testids';
+import { useViewportWidth } from '@/utils/useViewportWidth';
 import IconChevronDown from '~icons/ion/chevron-down';
 import IconChevronUp from '~icons/ion/chevron-up';
 import IconClose from '~icons/ion/close';
@@ -167,62 +167,65 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
         </footer>
       )}
 
-      <CenterDialog open={state.filterVisible} onClose={state.toggleFilter} title="筛选角色">
-        <div className="board-picker-filter-groups">
-          {state.filterGroups.map((group) => {
-            const isSectionExpanded = state.expandedFactions.has(group.label);
-            const selectedInGroup = group.items.filter((item) =>
-              state.selectedRoleIds.has(item.roleId),
-            ).length;
-            return (
-              <div key={group.label} data-faction={group.faction}>
-                <button
-                  type="button"
-                  className="board-picker-filter-section"
-                  aria-expanded={isSectionExpanded}
-                  onClick={() => state.handleToggleFactionSection(group.label)}
-                >
-                  <span className="board-picker-filter-section-label">{group.label}</span>
-                  <span className="board-picker-filter-section-count">
-                    {selectedInGroup > 0 ? `${selectedInGroup}/` : ''}
-                    {group.items.length}
-                  </span>
-                  {isSectionExpanded ? (
-                    <IconChevronUp aria-hidden />
-                  ) : (
-                    <IconChevronDown aria-hidden />
+      {state.filterVisible && (
+        <PickerSheet
+          title="筛选角色"
+          onClose={state.toggleFilter}
+          header={{ description: null, closeLabel: null }}
+          confirm={{
+            label: '确认',
+            disabled: false,
+            onConfirm: state.toggleFilter,
+            secondary:
+              filterCount > 0 ? { label: '清除筛选', onClick: state.handleClearFilter } : undefined,
+          }}
+        >
+          <div className="board-picker-filter-groups">
+            {state.filterGroups.map((group) => {
+              const isSectionExpanded = state.expandedFactions.has(group.label);
+              const selectedInGroup = group.items.filter((item) =>
+                state.selectedRoleIds.has(item.roleId),
+              ).length;
+              return (
+                <div key={group.label} data-faction={group.faction}>
+                  <button
+                    type="button"
+                    className="board-picker-filter-section"
+                    aria-expanded={isSectionExpanded}
+                    onClick={() => state.handleToggleFactionSection(group.label)}
+                  >
+                    <span className="board-picker-filter-section-label">{group.label}</span>
+                    <span className="board-picker-filter-section-count">
+                      {selectedInGroup > 0 ? `${selectedInGroup}/` : ''}
+                      {group.items.length}
+                    </span>
+                    {isSectionExpanded ? (
+                      <IconChevronUp aria-hidden />
+                    ) : (
+                      <IconChevronDown aria-hidden />
+                    )}
+                  </button>
+                  {isSectionExpanded && (
+                    <div className="board-picker-filter-chips">
+                      {group.items.map((item) => (
+                        <Chip
+                          key={item.roleId}
+                          tone={group.faction}
+                          pressed={state.selectedRoleIds.has(item.roleId)}
+                          onClick={() => state.handleToggleRole(item.roleId)}
+                        >
+                          {item.displayName}
+                        </Chip>
+                      ))}
+                    </div>
                   )}
-                </button>
-                {isSectionExpanded && (
-                  <div className="board-picker-filter-chips">
-                    {group.items.map((item) => (
-                      <Chip
-                        key={item.roleId}
-                        tone={group.faction}
-                        pressed={state.selectedRoleIds.has(item.roleId)}
-                        onClick={() => state.handleToggleRole(item.roleId)}
-                      >
-                        {item.displayName}
-                      </Chip>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-        <p className="board-picker-filter-hint">部分角色不在预设板子中，可通过“自定义配置”添加</p>
-        <div className="board-picker-filter-footer">
-          {filterCount > 0 && (
-            <Button variant="ghost" size="sm" onClick={state.handleClearFilter}>
-              清除筛选
-            </Button>
-          )}
-          <Button variant="primary" size="sm" onClick={state.toggleFilter}>
-            确认
-          </Button>
-        </div>
-      </CenterDialog>
+                </div>
+              );
+            })}
+          </div>
+          <p className="board-picker-filter-hint">部分角色不在预设板子中，可通过“自定义配置”添加</p>
+        </PickerSheet>
+      )}
 
       <RoleCardSimple {...roleCardProps} />
 

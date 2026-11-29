@@ -15,8 +15,8 @@
 | undercover | `UndercoverRoomScreen` 座位盘上方内联 `undercover-results` 段                                               | 无                                                                                                  |
 | fibking    | 无独立复盘面                                                                                                | 无                                                                                                  |
 | drawguess  | `DrawGuessEndedView` 在 `StageFrame` 内渲染 `最终排名` 计分板                                               | 无                                                                                                  |
-| pictionary | 画廊 `PictionaryGalleryStage`                                                                               | `PictionaryAlbumExport`：`RoomDialog` + 单篇画册 + 等图片加载 + 重试                                |
-| storyrelay | 画廊 `StoryRelayGallery`                                                                                    | `StoryRelayImageShare` / `useStoryRelayImageShare`：`RoomDialog` + 单篇故事                         |
+| pictionary | 画廊 `PictionaryGalleryStage`                                                                               | `PictionaryAlbumExport`：`PanelDialog` + 单篇画册 + 等图片加载 + 重试                               |
+| storyrelay | 画廊 `StoryRelayGallery`                                                                                    | `StoryRelayImageShare` / `useStoryRelayImageShare`：`PanelDialog` + 单篇故事                        |
 
 ### 1.2 已经共享、本设计直接复用的部分
 
@@ -29,7 +29,7 @@
 
 | 维度          | werewolf                                              | pictionary / storyrelay                                        | avalon / undercover / drawguess  |
 | ------------- | ----------------------------------------------------- | -------------------------------------------------------------- | -------------------------------- |
-| 容器          | `BaseCenterModal` + 报告配色                          | `RoomDialog`                                                   | RN `Modal` / 内联 / `StageFrame` |
+| 容器          | `BaseCenterModal` + 报告配色                          | `PanelDialog`                                                  | RN `Modal` / 内联 / `StageFrame` |
 | 正文复用      | 弹窗与截图同一 `NightReviewReportBody`                | 导出正文与画廊正文是两份 JSX                                   | 无导出正文                       |
 | 截图方式      | 小程序分带，其余整图                                  | 始终整图                                                       | —                                |
 | 就绪条件      | 两帧 `requestAnimationFrame`                          | pictionary 等 `Image.onLoad`；storyrelay 无                    | —                                |
@@ -166,7 +166,7 @@ export type ReviewInline =
 | 能力     | 规则                                                                                                                                                                                   |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 缓存     | 每页一张 PNG；作用域键 `canonicalJson({ roomId, userId, pageWidth, shareTitle, document: serializeReviewDocument(document) })`，`image.load` 以 `assetId` 代入；任一变化即新的空作用域 |
-| 页宽     | 导出页宽 = 对话框页宽 `resolveRoomDialogWidth(windowWidth)`（窗宽 94%，上限 440），所见即所得                                                                                          |
+| 页宽     | 导出页宽 = 对话框页宽 `resolvePanelDialogWidth(windowWidth)`（窗宽 94%，上限 440），所见即所得                                                                                         |
 | 并发     | 每个作用域同时只有一个截图任务；后来者加入，任务结束后补截仍缺的页                                                                                                                     |
 | 就绪闸门 | 导出舞台挂载请求的页面：全部量到高度、全部图片就绪（或 `unavailable`）后再等两帧才截图；任一图片失败 → 拒绝本次请求，等读者在复盘里重试                                                |
 | 截图选择 | 小程序：每页 `captureElementSegmentedPngBase64` 分带；其余：每页 `captureElementPngBase64` 整图。这是唯一的平台分支                                                                    |
@@ -182,11 +182,11 @@ export type ReviewInline =
 
 ### 4.5 容器与入口
 
-| 组件                      | 职责                                                                                                                                                                                                                                                                      |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `RoomReviewDialog`        | `RoomDialog`（`isContentFlush`，页面贴边）+ 标题 `REVIEW_TITLE` + 多页时副标题页签与「上一页 / 下一页」+ `ReviewDocumentView(mode='screen')` + 底部分享区：单页「保存／分享图片」；多页「保存／分享全部 N 页」+「仅分享本页」；不可分享时显示原因；截图中显示进度、可取消 |
-| `RoomReviewExportStage`   | 截图期间在屏外挂载请求的页面（`mode='export'`），每页一个带 ref 的容器；量高、等图、两帧后一次交回句柄                                                                                                                                                                    |
-| `RoomReviewProgressModal` | 无对话框的运行用：「正在准备 / 正在生成 n/N / 正在上传」+ 取消                                                                                                                                                                                                            |
+| 组件                      | 职责                                                                                                                                                                                                                                                                       |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RoomReviewDialog`        | `PanelDialog`（`isContentFlush`，页面贴边）+ 标题 `REVIEW_TITLE` + 多页时副标题页签与「上一页 / 下一页」+ `ReviewDocumentView(mode='screen')` + 底部分享区：单页「保存／分享图片」；多页「保存／分享全部 N 页」+「仅分享本页」；不可分享时显示原因；截图中显示进度、可取消 |
+| `RoomReviewExportStage`   | 截图期间在屏外挂载请求的页面（`mode='export'`），每页一个带 ref 的容器；量高、等图、两帧后一次交回句柄                                                                                                                                                                     |
+| `RoomReviewProgressModal` | 无对话框的运行用：「正在准备 / 正在生成 n/N / 正在上传」+ 取消                                                                                                                                                                                                             |
 
 入口沿用现有动作框架，`RoomShellModel` 不加字段：
 
@@ -370,7 +370,7 @@ readonly guessedSeats: readonly number[];
 
 ### 8.1 平台层（新建）
 
-`src/features/room/review/`：`types.ts`、`reviewCopy.ts`、`reportTheme.ts`、`assertReviewDocument.ts`、`serializeReviewDocument.ts`、`reviewAssetStore.ts`、`paginateReviewFlow.ts`、`roomReviewActions.ts`、`useRoomReviewExport.ts`、`useRoomReview.tsx`，以及 `components/`（`ReviewDocumentView`、各块子组件、`ReviewAtoms`、`RoomReviewDialog`、`RoomReviewExportStage`、`RoomReviewProgressModal`）。`shareImage.ts` 返回 `ShareImageOutcome`（并拆出 `uploadShareImages` / `previewUploadedImages`）。`NIGHT_REPORT_COLORS` → `@/theme` `REPORT_COLORS`。`RoomDialog` 增加 `isContentFlush`，对话框宽度收敛为 `resolveRoomDialogWidth`。
+`src/features/room/review/`：`types.ts`、`reviewCopy.ts`、`reportTheme.ts`、`assertReviewDocument.ts`、`serializeReviewDocument.ts`、`reviewAssetStore.ts`、`paginateReviewFlow.ts`、`roomReviewActions.ts`、`useRoomReviewExport.ts`、`useRoomReview.tsx`，以及 `components/`（`ReviewDocumentView`、各块子组件、`ReviewAtoms`、`RoomReviewDialog`、`RoomReviewExportStage`、`RoomReviewProgressModal`）。`shareImage.ts` 返回 `ShareImageOutcome`（并拆出 `uploadShareImages` / `previewUploadedImages`）。`NIGHT_REPORT_COLORS` → `@/theme` `REPORT_COLORS`。`PanelDialog` 增加 `isContentFlush`，对话框宽度收敛为 `resolvePanelDialogWidth`。
 
 ### 8.2 狼人杀（替换）
 

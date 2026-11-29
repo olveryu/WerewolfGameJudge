@@ -1,6 +1,0 @@
-/* Top right of the detail hero. */
-.encyclopedia-ai-anchor {
-  position: absolute;
-  top: var(--space-small);
-  right: var(--space-small);
-}

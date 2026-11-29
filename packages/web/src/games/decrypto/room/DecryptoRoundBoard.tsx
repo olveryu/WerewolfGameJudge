@@ -8,8 +8,8 @@ import {
 import { useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { PickerSheet } from '@/components/PickerSheet';
 import { TextField } from '@/components/TextField';
-import { RoomDialog } from '@/features/room/components/RoomDialog';
 import { RoomStagePanel } from '@/features/room/components/RoomStagePanel';
 import { TESTIDS } from '@/testids';
 
@@ -166,11 +166,10 @@ function GuessEntry({
         )
       )}
       {picker !== null && !screen.isTakeoverLoading && (
-        <RoomDialog
+        <PickerSheet
           title={`第 ${picker + 1} 条线索：选择编号`}
           onClose={() => setPicker(null)}
-          dismissOnEscape
-          footer={null}
+          header={{ description: null, closeLabel: '关闭选择编号' }}
         >
           <div className="decrypto-picker">
             {DECRYPTO_CODES.map((number) => (
@@ -185,7 +184,7 @@ function GuessEntry({
             ))}
           </div>
           <p className="decrypto-note">选择已使用的编号会交换两条线索的选择。</p>
-        </RoomDialog>
+        </PickerSheet>
       )}
     </>
   );

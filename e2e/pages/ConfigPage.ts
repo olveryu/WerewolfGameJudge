@@ -141,7 +141,7 @@ export class ConfigPage {
    * Long-presses the base chip to open the role info card, clicks the variant pill, and
    * makes sure the role ends up on the board: picking a variant no longer adds the role, so
    * when the card still offers 加入板子, tap it. That button closes the card, so the
-   * 知道了 step only runs when the role was already on the board.
+   * corner close key only runs when the role was already on the board.
    */
   async selectVariant(baseRoleId: string, variantRoleId: string) {
     // Long-press to open role info card
@@ -153,9 +153,8 @@ export class ConfigPage {
     if ((await boardButton.textContent())?.includes('加入板子')) {
       await boardButton.click();
     } else {
-      const confirmButton = this.page.getByTestId(TESTIDS.roleCardConfirmButton);
-      await expect(confirmButton).toHaveText('知道了');
-      await confirmButton.click();
+      // The introduction sheet has no acknowledge key; it closes like any look sheet.
+      await this.page.keyboard.press('Escape');
     }
     await expect(this.page.getByTestId(TESTIDS.roleCardModal)).toBeHidden();
   }

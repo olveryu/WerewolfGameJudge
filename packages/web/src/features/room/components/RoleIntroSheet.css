@@ -1,0 +1,20 @@
+/* The sheet's scrolling column; its top pad clears the corner close key over the drag handle. */
+.role-intro {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 0;
+  padding: var(--space-xlarge) var(--space-screen-h)
+    max(var(--space-xlarge), env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Card and the game's footer; game-owned overlays (the AI pill) anchor to it. */
+.role-intro-stack {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-medium);
+  width: min(82vw, 360px);
+}

@@ -21,9 +21,9 @@ import { useNavigate, useParams } from 'react-router';
 
 import { Button } from '@/components/Button';
 import { Checkbox } from '@/components/Checkbox';
+import { PanelDialog } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useAuthContext } from '@/contexts/AuthContext';
-import { RoomDialog } from '@/features/room/components/RoomDialog';
 import type { GameConfigDialog } from '@/features/room/config/createGameConfigScreen';
 import { confirmAction } from '@/features/room/confirm';
 import { useRoomConfigSubmission } from '@/features/room/controllers/useRoomConfigSubmission';
@@ -278,9 +278,9 @@ function ToolboxConfigPage({
       else dialog.onClose();
     };
     return (
-      <RoomDialog title="房间设置" onClose={requestClose} dismissOnEscape footer={footer}>
+      <PanelDialog title="房间设置" onClose={requestClose} dismissOnEscape footer={footer}>
         {body}
-      </RoomDialog>
+      </PanelDialog>
     );
   }
   return (

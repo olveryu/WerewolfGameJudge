@@ -67,7 +67,7 @@ describe.each([
     fireEvent.click(screen.getByRole('button', { name: '预言家' }));
 
     expect(within(screen.getByTestId(TESTIDS.roleCardModal)).getByText('预言家')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+    fireEvent.click(screen.getByRole('button', { name: '关闭预言家介绍' }));
 
     expect(screen.queryByTestId(TESTIDS.roleCardModal)).toBeNull();
     expect(screen.getByRole('button', { name: '女巫' })).toBeVisible();

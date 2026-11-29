@@ -1,12 +1,12 @@
-import './RoomPlayerPickModal.css';
+import './RoomPlayerPickList.css';
 
 import type { KeyboardEvent, ReactNode } from 'react';
 import { useState } from 'react';
 
-import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
-import { CenterDialog } from '@/components/CenterDialog';
+import { DecisionDialog } from '@/components/DecisionDialog';
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
+import { PickerSheet } from '@/components/PickerSheet';
 import IconCheckmark from '~icons/ion/checkmark';
 
 /**
@@ -26,15 +26,6 @@ export interface RoomPlayerPickTitleIcon {
   readonly name: IoniconName;
   readonly tone?: 'warning';
 }
-
-/**
- * The shell around the one pick list. `sheet`: a bottom sheet with its own title row and the
- * selection count (in-round actions such as a team pick). `dialog`: the shared centred dialog,
- * whose heading, hint line and optional close key are the dialog's own (end-of-game picks such as
- * the MVP vote and review access); it has no count line, so a caller needing one puts it in the
- * confirm label.
- */
-export type RoomPlayerPickPresentation = 'sheet' | 'dialog';
 
 export interface RoomPlayerPickOption {
   readonly seat: number;
@@ -88,26 +79,8 @@ function seatForRadioKey(
   return null;
 }
 
-/** Shared seat picker; callers supply the shell, eligibility and game-specific copy. */
-export function RoomPlayerPickModal({
-  presentation,
-  title,
-  titleIcon,
-  hint,
-  mode,
-  initialSelection,
-  players,
-  isSubmitting,
-  confirmLabel,
-  cancelLabel = '取消',
-  intro,
-  footerNote,
-  closeLabel,
-  onConfirm,
-  onClose,
-  testIds,
-}: {
-  readonly presentation: RoomPlayerPickPresentation;
+/** What both pick shells take: the seats, eligibility and game copy. */
+interface RoomPlayerPickProps {
   readonly title: string;
   readonly titleIcon?: RoomPlayerPickTitleIcon;
   /** One line under the title saying what to pick. */
@@ -123,18 +96,30 @@ export function RoomPlayerPickModal({
   readonly intro?: ReactNode;
   /** One line of caller copy above the keys. */
   readonly footerNote?: string;
-  /** `dialog` only: accessible name of the corner close key; without it the dialog has none. */
-  readonly closeLabel?: string;
   readonly onConfirm: (seats: readonly number[]) => void;
   readonly onClose: () => void;
-  readonly testIds: {
-    readonly modal: string;
-    readonly count?: string;
-    readonly row: (seat: number) => string;
-    readonly cancel?: string;
-    readonly confirm?: string;
-  };
-}) {
+}
+
+interface RoomPlayerPickTestIds {
+  readonly modal: string;
+  readonly row: (seat: number) => string;
+  readonly cancel?: string;
+  readonly confirm?: string;
+}
+
+/** The selection state of one pick and the list that edits it, shared by both shells. */
+function useRoomPlayerPick({
+  title,
+  mode,
+  initialSelection,
+  players,
+  isSubmitting,
+  intro,
+  rowTestId,
+}: Pick<
+  RoomPlayerPickProps,
+  'title' | 'mode' | 'initialSelection' | 'players' | 'isSubmitting' | 'intro'
+> & { readonly rowTestId: (seat: number) => string }) {
   const [selection, setSelection] = useState<readonly number[]>(initialSelection);
   const [fullHint, setFullHint] = useState<string | null>(null);
   const toggle = (seat: number) => {
@@ -150,7 +135,6 @@ export function RoomPlayerPickModal({
       setFullHint(null);
     }
   };
-  const count = countLabel(mode, selection.length);
   const isRadio = mode.kind === 'single';
   const enabledSeats = isRadio
     ? players
@@ -167,17 +151,7 @@ export function RoomPlayerPickModal({
     const group = event.currentTarget.parentElement;
     group?.querySelector<HTMLButtonElement>(`[data-seat="${next}"]`)?.focus();
   };
-  const titleMark = titleIcon !== undefined && (
-    <IonIcon
-      name={titleIcon.name}
-      className="room-player-pick-title-icon"
-      data-tone={titleIcon.tone}
-      aria-hidden
-    />
-  );
-  /** Sheet keys span the thumb zone; dialog keys keep the centred card's standard size. */
-  const actionSize = presentation === 'sheet' ? 'lg' : 'md';
-  const content = (
+  const list = (
     <>
       {intro}
       <div
@@ -197,7 +171,7 @@ export function RoomPlayerPickModal({
               disabled={isSubmitting || player.disabledReason !== null}
               tabIndex={isRadio ? (player.seat === tabStopSeat ? 0 : -1) : undefined}
               data-seat={player.seat}
-              data-testid={testIds.row(player.seat)}
+              data-testid={rowTestId(player.seat)}
               onClick={() => toggle(player.seat)}
               onKeyDown={isRadio ? (event) => onRadioKeyDown(event, player.seat) : undefined}
             >
@@ -223,59 +197,60 @@ export function RoomPlayerPickModal({
           {fullHint}
         </p>
       )}
-      <footer className="room-player-pick-footer">
-        {footerNote !== undefined && <p className="room-player-pick-note">{footerNote}</p>}
-        <div className="room-player-pick-actions">
-          <Button
-            variant="ghost"
-            size={actionSize}
-            disabled={isSubmitting}
-            onClick={onClose}
-            data-testid={testIds.cancel}
-          >
-            {cancelLabel}
-          </Button>
-          <Button
-            size={actionSize}
-            loading={isSubmitting}
-            disabled={!canConfirm(mode, selection.length)}
-            onClick={() => onConfirm(selection)}
-            data-testid={testIds.confirm}
-          >
-            {typeof confirmLabel === 'string' ? confirmLabel : confirmLabel(selection.length)}
-          </Button>
-        </div>
-      </footer>
     </>
   );
-  if (presentation === 'dialog') {
-    return (
-      <CenterDialog
-        open
-        onClose={isSubmitting ? null : onClose}
-        title={
-          <span className="room-player-pick-dialog-title">
-            {titleMark}
-            {title}
-          </span>
-        }
-        subtitle={hint}
-        closeButtonLabel={closeLabel}
-        testId={testIds.modal}
-      >
-        <div className="room-player-pick" data-presentation="dialog">
-          {content}
-        </div>
-      </CenterDialog>
-    );
-  }
+  return { selection, list };
+}
+
+function TitleMark({ icon }: { readonly icon: RoomPlayerPickTitleIcon | undefined }) {
+  if (icon === undefined) return null;
   return (
-    <BottomSheet title={title} onClose={onClose} testId={testIds.modal}>
-      <div className="room-player-pick" data-presentation="sheet">
+    <IonIcon
+      name={icon.name}
+      className="room-player-pick-title-icon"
+      data-tone={icon.tone}
+      aria-hidden
+    />
+  );
+}
+
+function resolveConfirmLabel(label: RoomPlayerPickProps['confirmLabel'], picked: number): string {
+  return typeof label === 'string' ? label : label(picked);
+}
+
+/**
+ * A seat pick during play (a team, a nominee): overlay class 2, a pick sheet with its own title
+ * row and the selection count.
+ */
+export function RoomPlayerPickSheet({
+  testIds,
+  cancelLabel = '取消',
+  ...props
+}: RoomPlayerPickProps & {
+  readonly testIds: RoomPlayerPickTestIds & { readonly count?: string };
+}) {
+  const { selection, list } = useRoomPlayerPick({ ...props, rowTestId: testIds.row });
+  const count = countLabel(props.mode, selection.length);
+  return (
+    <PickerSheet
+      title={props.title}
+      onClose={props.onClose}
+      testId={testIds.modal}
+      confirm={{
+        label: resolveConfirmLabel(props.confirmLabel, selection.length),
+        disabled: !canConfirm(props.mode, selection.length),
+        loading: props.isSubmitting,
+        onConfirm: () => props.onConfirm(selection),
+        secondary: { label: cancelLabel, onClick: props.onClose, testId: testIds.cancel },
+        note: props.footerNote,
+        testId: testIds.confirm,
+      }}
+    >
+      <div className="room-player-pick" data-shell="sheet">
         <header className="room-player-pick-header">
           <h2 className="room-player-pick-title">
-            {titleMark}
-            {title}
+            <TitleMark icon={props.titleIcon} />
+            {props.title}
           </h2>
           {count !== null && (
             <span className="room-player-pick-count" data-testid={testIds.count}>
@@ -283,9 +258,74 @@ export function RoomPlayerPickModal({
             </span>
           )}
         </header>
-        {hint !== undefined && <p className="room-player-pick-hint">{hint}</p>}
-        {content}
+        {props.hint !== undefined && <p className="room-player-pick-hint">{props.hint}</p>}
+        {list}
       </div>
-    </BottomSheet>
+    </PickerSheet>
+  );
+}
+
+/**
+ * An end-of-game seat pick the room records as a decision (the MVP vote, review access): overlay
+ * class 1, the decision card, which owns the heading, the hint line and the optional close key.
+ * It has no count line; a caller needing one puts it in the confirm label.
+ */
+export function RoomPlayerPickDialog({
+  testIds,
+  cancelLabel = '取消',
+  closeLabel,
+  ...props
+}: RoomPlayerPickProps & {
+  readonly testIds: RoomPlayerPickTestIds;
+  /** Accessible name of the corner close key; without it the card has none. */
+  readonly closeLabel?: string;
+}) {
+  const { selection, list } = useRoomPlayerPick({ ...props, rowTestId: testIds.row });
+  return (
+    <DecisionDialog
+      open
+      onClose={props.isSubmitting ? null : props.onClose}
+      title={
+        <span className="room-player-pick-dialog-title">
+          <TitleMark icon={props.titleIcon} />
+          {props.title}
+        </span>
+      }
+      subtitle={props.hint}
+      closeButtonLabel={closeLabel}
+      testId={testIds.modal}
+      actions={{
+        kind: 'buttons',
+        node: (
+          <footer className="room-player-pick-footer">
+            {props.footerNote !== undefined && (
+              <p className="room-player-pick-note">{props.footerNote}</p>
+            )}
+            <div className="room-player-pick-actions">
+              <Button
+                variant="ghost"
+                disabled={props.isSubmitting}
+                onClick={props.onClose}
+                data-testid={testIds.cancel}
+              >
+                {cancelLabel}
+              </Button>
+              <Button
+                loading={props.isSubmitting}
+                disabled={!canConfirm(props.mode, selection.length)}
+                onClick={() => props.onConfirm(selection)}
+                data-testid={testIds.confirm}
+              >
+                {resolveConfirmLabel(props.confirmLabel, selection.length)}
+              </Button>
+            </div>
+          </footer>
+        ),
+      }}
+    >
+      <div className="room-player-pick" data-shell="dialog">
+        {list}
+      </div>
+    </DecisionDialog>
   );
 }

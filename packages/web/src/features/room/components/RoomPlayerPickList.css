@@ -3,13 +3,12 @@
   flex-direction: column;
   gap: var(--space-small);
   min-height: 0;
-  padding: var(--space-small) var(--space-large);
-  padding-bottom: max(var(--space-medium), env(safe-area-inset-bottom));
+  padding: var(--space-small) var(--space-large) 0;
   overflow-y: auto;
 }
 
-/* Inside the centred dialog the card pads and scrolls; the list only stacks. */
-.room-player-pick[data-presentation='dialog'] {
+/* Inside the decision card the card pads and scrolls; the list only stacks. */
+.room-player-pick[data-shell='dialog'] {
   padding: 0;
   overflow-y: visible;
 }

@@ -4,7 +4,7 @@ import {
   type DecryptoState,
   getDecryptoViewModel,
 } from '@game-judge/game-engine/games/decrypto/public';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
@@ -40,40 +40,16 @@ const session: DecryptoRoomSession = {
   retryNow: vi.fn(),
   close: vi.fn(),
 };
-const showModalDescriptor = Object.getOwnPropertyDescriptor(
-  HTMLDialogElement.prototype,
-  'showModal',
-);
-const closeDialogDescriptor = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'close');
-
 beforeEach(() => {
   state = buildDecryptoTestLobby();
   viewerSeat = 0;
   controlledSeat = null;
   isTakeoverLoading = false;
   submit.mockClear();
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
-    configurable: true,
-    value(this: HTMLDialogElement) {
-      this.setAttribute('open', '');
-    },
-  });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', {
-    configurable: true,
-    value(this: HTMLDialogElement) {
-      this.removeAttribute('open');
-    },
-  });
 });
 
 afterEach(() => {
   cleanup();
-  if (showModalDescriptor === undefined)
-    Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
-  else Object.defineProperty(HTMLDialogElement.prototype, 'showModal', showModalDescriptor);
-  if (closeDialogDescriptor === undefined)
-    Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
-  else Object.defineProperty(HTMLDialogElement.prototype, 'close', closeDialogDescriptor);
 });
 
 vi.mock('@/features/room/components/RoomEntryBoundary', () => ({
@@ -185,19 +161,17 @@ it('provides the lobby status and action to the room shell', () => {
 });
 
 it('keeps team setup modal and lets the host move teams in rotating mode', async () => {
+  const user = userEvent.setup();
   const lobby = buildDecryptoTestLobby(6);
   state = startDecryptoTestGame(lobby);
   const view = renderRoom();
 
-  const dialog = screen.getByRole('dialog', { name: '确认分队与出题人' });
-  expect(dialog).toHaveAttribute('open');
+  expect(screen.getByRole('dialog', { name: '确认分队与出题人' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '关闭详情' })).not.toBeInTheDocument();
   expect(screen.getAllByRole('button', { name: /移到另一队/ })[0]).toBeEnabled();
 
-  const cancelEvent = new Event('cancel', { cancelable: true });
-  fireEvent(dialog, cancelEvent);
-  expect(cancelEvent.defaultPrevented).toBe(true);
-  expect(dialog).toHaveAttribute('open');
-  expect(screen.getByRole('status')).toHaveTextContent('请完成分队后继续。');
+  await user.keyboard('{Escape}');
+  expect(screen.getByRole('dialog', { name: '确认分队与出题人' })).toBeInTheDocument();
 
   if (state.phase.kind !== 'teams') throw new Error('Expected team setup');
   const blueSeat = Object.entries(state.phase.assignments).find(([, team]) => team === 'blue')?.[0];

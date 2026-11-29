@@ -11,11 +11,11 @@ import {
 import { type ReactNode, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { PanelDialog } from '@/components/PanelDialog';
 import { Stepper } from '@/components/Stepper';
 import { TabList, TabPanel, Tabs } from '@/components/Tabs';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
-import { RoomDialog } from '@/features/room/components/RoomDialog';
 import { confirmAction } from '@/features/room/confirm';
 import { TESTIDS } from '@/testids';
 
@@ -299,7 +299,7 @@ export function ToolboxIdentitySetupDialog({
     if (identity !== null) onDone(identity);
   };
   return (
-    <RoomDialog
+    <PanelDialog
       title="配置抽身份"
       dismissOnEscape
       onClose={requestClose}
@@ -317,6 +317,6 @@ export function ToolboxIdentitySetupDialog({
       }
     >
       <ToolboxIdentitySetup setup={setup} isAnonymous={isAnonymous} isDisabled={false} />
-    </RoomDialog>
+    </PanelDialog>
   );
 }

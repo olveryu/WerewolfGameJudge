@@ -319,11 +319,6 @@
       "count": 1
     }
   },
-  "packages/web/src/features/room/components/RoomDialog.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "packages/web/src/features/room/components/RoomShell.tsx": {
     "react/jsx-props-no-spreading": {
       "count": 1

@@ -97,8 +97,8 @@
   overscroll-behavior: contain;
 }
 
-.room-dialog-body .encyclopedia-scroll,
-.room-dialog-body .encyclopedia-list {
+.panel-dialog-body .encyclopedia-scroll,
+.panel-dialog-body .encyclopedia-list {
   overscroll-behavior-y: auto;
 }
 
@@ -324,86 +324,21 @@
   line-height: var(--line-caption);
 }
 
-/* Role detail sheet */
-.encyclopedia-detail {
-  --faction-color: var(--key-color);
-
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-medium);
-  min-height: 0;
-  padding: var(--space-small) var(--space-medium)
-    max(var(--space-medium), calc(env(safe-area-inset-bottom) + var(--space-small)));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.encyclopedia-detail-hero {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--space-medium);
-  padding: var(--space-medium);
-  border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-card-nested);
-  background: var(--key-a6);
-  box-shadow: var(--surface-panel-shadow);
-}
-
-.encyclopedia-detail-image {
-  flex-shrink: 0;
-  width: var(--size-avatar-xl);
-  height: var(--size-avatar-xl);
-  object-fit: contain;
-}
-
-.encyclopedia-detail-info {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: flex-start;
-  min-width: 0;
-}
-
-.encyclopedia-detail-name {
-  margin: 0;
-  color: var(--color-text);
-  font-size: var(--font-title);
-  line-height: var(--line-title);
-  font-weight: var(--weight-bold);
-}
-
-.encyclopedia-detail-subtitle {
-  margin: var(--space-micro) 0 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-  font-weight: var(--weight-medium);
-}
-
-.encyclopedia-detail-faction {
-  margin-top: var(--space-tight);
-  padding: var(--space-micro) var(--space-small);
-  border-radius: var(--radius-pill);
-  background: var(--key-a15);
-  color: var(--key-color);
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
-  font-weight: var(--weight-semibold);
-}
-
+/* Ability tags on the role introduction card (RoleIntroSheet's tags slot). */
 .encyclopedia-detail-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-small);
+  justify-content: center;
+  gap: var(--space-tight);
+  margin-top: var(--space-small);
 }
 
 .encyclopedia-detail-tag {
-  padding: var(--space-tight) var(--space-medium);
+  padding: var(--space-micro) var(--space-small);
   border-radius: var(--radius-pill);
   background: var(--key-a12);
   color: var(--key-color);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-caption-small);
+  line-height: var(--line-caption-small);
   font-weight: var(--weight-semibold);
 }

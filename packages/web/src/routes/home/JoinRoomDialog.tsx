@@ -2,7 +2,7 @@ import { isRoomCode } from '@game-judge/game-engine/platform/protocol/roomCode';
 import { useState } from 'react';
 
 import { Button } from '@/components/Button';
-import { CenterDialog } from '@/components/CenterDialog';
+import { DecisionDialog } from '@/components/DecisionDialog';
 import { NumPad } from '@/components/NumPad';
 import { TESTIDS } from '@/testids';
 
@@ -37,12 +37,25 @@ export function JoinRoomDialog({ open, onClose, onJoin }: JoinRoomDialogProps) {
   };
 
   return (
-    <CenterDialog
+    <DecisionDialog
       open={open}
       onClose={close}
       title="加入房间"
       subtitle="输入4位房间号码"
       testId={TESTIDS.joinRoomDialog}
+      actions={{
+        kind: 'buttons',
+        node: (
+          <div className="decision-dialog-actions">
+            <Button variant="secondary" onClick={close} data-testid={TESTIDS.joinRoomCancelButton}>
+              取消
+            </Button>
+            <Button onClick={join} data-testid={TESTIDS.joinRoomSubmitButton}>
+              加入
+            </Button>
+          </div>
+        ),
+      }}
     >
       <div className="join-code" aria-label={`房间号 ${roomCode}`}>
         {DIGIT_SLOTS.map((slot) => (
@@ -57,14 +70,6 @@ export function JoinRoomDialog({ open, onClose, onJoin }: JoinRoomDialogProps) {
         </p>
       )}
       <NumPad value={roomCode} onValueChange={setRoomCode} maxLength={ROOM_CODE_LENGTH} />
-      <div className="center-dialog-actions">
-        <Button variant="secondary" onClick={close} data-testid={TESTIDS.joinRoomCancelButton}>
-          取消
-        </Button>
-        <Button onClick={join} data-testid={TESTIDS.joinRoomSubmitButton}>
-          加入
-        </Button>
-      </div>
-    </CenterDialog>
+    </DecisionDialog>
   );
 }

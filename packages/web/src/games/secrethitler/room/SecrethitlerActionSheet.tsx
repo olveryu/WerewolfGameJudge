@@ -1,11 +1,10 @@
 import type { SecrethitlerCommand } from '@game-judge/game-engine/games/secrethitler/public';
 import type { ReactNode } from 'react';
 
-import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
-import { CenterDialog } from '@/components/CenterDialog';
 import { ChoiceCard } from '@/components/ChoiceCard';
-import { RoomPlayerPickModal } from '@/features/room/components/RoomPlayerPickModal';
+import { DecisionDialog } from '@/components/DecisionDialog';
+import { RoomPlayerPickSheet } from '@/features/room/components/RoomPlayerPickList';
 import { confirmAction } from '@/features/room/confirm';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { formatSettleCountdown } from '@/features/room/model/formatCountdown';
@@ -43,8 +42,7 @@ export function SecrethitlerActionSheet({
     const phase = screen.state.phase;
     const isFinal = phase.preselectedChancellorSeat !== null;
     return (
-      <RoomPlayerPickModal
-        presentation="sheet"
+      <RoomPlayerPickSheet
         title={isFinal ? '最终提名' : '预选总理'}
         hint={isFinal ? '确认后进入投票，无法再更改。' : '确认后预选将公开，最终提名仍可更改。'}
         mode={{ kind: 'exact', size: 1 }}
@@ -122,7 +120,9 @@ export function SecrethitlerActionSheet({
       {label}
     </Button>
   );
+  /** What the card says, then the keys or cards the user answers with. */
   let content: ReactNode = null;
+  let answer: ReactNode = null;
   switch (screen.state.phase.kind) {
     case 'voting':
       content = (
@@ -132,35 +132,37 @@ export function SecrethitlerActionSheet({
             。揭晓前可修改。
           </p>
           {remainingSeconds !== null && <p>{formatSettleCountdown(remainingSeconds, '投票')}</p>}
-          <div className="choice-row">
-            <ChoiceCard
-              label="赞成"
-              imageSrc={secrethitlerVoteYesImage}
-              isSelected={view.myVote === 'ja'}
-              isDisabled={screen.isSubmitting || remainingSeconds === 0}
-              testId={TESTIDS.secrethitlerVoteYes}
-              onClick={() =>
-                void send('赞成', { type: 'secrethitler.government.castVote', vote: 'ja' })
-              }
-            />
-            <ChoiceCard
-              label="反对"
-              imageSrc={secrethitlerVoteNoImage}
-              isSelected={view.myVote === 'nein'}
-              isDisabled={screen.isSubmitting || remainingSeconds === 0}
-              testId={TESTIDS.secrethitlerVoteNo}
-              onClick={() =>
-                void send('反对', { type: 'secrethitler.government.castVote', vote: 'nein' })
-              }
-            />
-          </div>
         </>
+      );
+      answer = (
+        <div className="choice-row">
+          <ChoiceCard
+            label="赞成"
+            imageSrc={secrethitlerVoteYesImage}
+            isSelected={view.myVote === 'ja'}
+            isDisabled={screen.isSubmitting || remainingSeconds === 0}
+            testId={TESTIDS.secrethitlerVoteYes}
+            onClick={() =>
+              void send('赞成', { type: 'secrethitler.government.castVote', vote: 'ja' })
+            }
+          />
+          <ChoiceCard
+            label="反对"
+            imageSrc={secrethitlerVoteNoImage}
+            isSelected={view.myVote === 'nein'}
+            isDisabled={screen.isSubmitting || remainingSeconds === 0}
+            testId={TESTIDS.secrethitlerVoteNo}
+            onClick={() =>
+              void send('反对', { type: 'secrethitler.government.castVote', vote: 'nein' })
+            }
+          />
+        </div>
       );
       break;
     case 'legislativePresident':
     case 'legislativeChancellor': {
       const action = screen.state.phase.kind === 'legislativePresident' ? 'discard' : 'enact';
-      content = (
+      answer = (
         <>
           <div className="choice-row">
             {(view.myHand ?? []).map((policy, index) => {
@@ -205,9 +207,9 @@ export function SecrethitlerActionSheet({
       break;
     }
     case 'vetoResponse':
-      content = (
+      content = <p>同意将弃置两张政策并增加一次选举失败；拒绝后总理必须施行一张。</p>;
+      answer = (
         <>
-          <p>同意将弃置两张政策并增加一次选举失败；拒绝后总理必须施行一张。</p>
           <Button
             variant="secondary"
             disabled={screen.isSubmitting}
@@ -232,75 +234,62 @@ export function SecrethitlerActionSheet({
       );
       break;
     case 'executive': {
-      const power = screen.state.phase.power;
-      content =
-        power === 'policyPeek' ? (
-          <>
-            <p>牌堆顶三张（顺序不变）：</p>
-            <div className="secrethitler-policy-peek">
-              {view.policyPreview?.map((policy, index) => (
-                <img
-                  key={`${policy}-${index}`}
-                  src={
-                    policy === 'liberal'
-                      ? secrethitlerPolicyLiberalImage
-                      : secrethitlerPolicyFascistImage
-                  }
-                  alt={policy === 'liberal' ? '自由派' : '法西斯'}
-                  decoding="async"
-                  className="secrethitler-policy-peek-image"
-                  data-testid={TESTIDS.secrethitlerPolicyPeekCard(index)}
-                />
-              ))}
-            </div>
-            {button(
-              '知道了',
-              { type: 'secrethitler.action.acknowledgePolicyPeek' },
-              TESTIDS.secrethitlerPolicyPeekAcknowledge,
-            )}
-          </>
-        ) : null;
+      if (screen.state.phase.power !== 'policyPeek') break;
+      content = (
+        <>
+          <p>牌堆顶三张（顺序不变）：</p>
+          <div className="secrethitler-policy-peek">
+            {view.policyPreview?.map((policy, index) => (
+              <img
+                key={`${policy}-${index}`}
+                src={
+                  policy === 'liberal'
+                    ? secrethitlerPolicyLiberalImage
+                    : secrethitlerPolicyFascistImage
+                }
+                alt={policy === 'liberal' ? '自由派' : '法西斯'}
+                decoding="async"
+                className="secrethitler-policy-peek-image"
+                data-testid={TESTIDS.secrethitlerPolicyPeekCard(index)}
+              />
+            ))}
+          </div>
+        </>
+      );
+      answer = button(
+        '知道了',
+        { type: 'secrethitler.action.acknowledgePolicyPeek' },
+        TESTIDS.secrethitlerPolicyPeekAcknowledge,
+      );
       break;
     }
   }
-  if (
-    screen.state.phase.kind === 'voting' ||
-    screen.state.phase.kind === 'legislativePresident' ||
-    screen.state.phase.kind === 'legislativeChancellor'
-  ) {
-    return (
-      <CenterDialog
-        open
-        title={instruction.action}
-        onClose={screen.closeAction}
-        requireConfirmation={mustResolveHand}
-        testId={TESTIDS.secrethitlerActionModal}
-      >
-        {content}
-        {!mustResolveHand && (
-          <Button variant="secondary" size="lg" onClick={screen.closeAction}>
-            关闭
-          </Button>
-        )}
-      </CenterDialog>
-    );
-  }
   return (
-    <BottomSheet
+    <DecisionDialog
+      open
       title={instruction.action}
       onClose={screen.closeAction}
       requireConfirmation={requireConfirmation}
-      testId={mustAcknowledgeInformation ? TESTIDS.secrethitlerPolicyPeekModal : undefined}
+      testId={
+        mustAcknowledgeInformation
+          ? TESTIDS.secrethitlerPolicyPeekModal
+          : TESTIDS.secrethitlerActionModal
+      }
+      actions={{
+        kind: 'buttons',
+        node: (
+          <>
+            {answer}
+            {!requireConfirmation && (
+              <Button variant="secondary" size="lg" onClick={screen.closeAction}>
+                关闭
+              </Button>
+            )}
+          </>
+        ),
+      }}
     >
-      <div className="secrethitler-action-content">
-        <h2>{instruction.action}</h2>
-        {content}
-        {!requireConfirmation && (
-          <Button variant="ghost" onClick={screen.closeAction}>
-            关闭
-          </Button>
-        )}
-      </div>
-    </BottomSheet>
+      {content}
+    </DecisionDialog>
   );
 }

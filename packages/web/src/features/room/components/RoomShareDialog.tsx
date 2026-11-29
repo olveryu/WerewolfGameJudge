@@ -9,7 +9,7 @@ import { QrCode } from '@ark-ui/react/qr-code';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/Button';
-import { CenterDialog } from '@/components/CenterDialog';
+import { InfoSheet } from '@/components/InfoSheet';
 import type { RoomShareModel } from '@/features/room/model/RoomShare';
 import { captureElementPngBase64 } from '@/features/room/services/captureElementPng';
 import { TESTIDS } from '@/testids';
@@ -105,32 +105,28 @@ function ShareCard({ model }: { readonly model: RoomShareModel }) {
 
 function ForwardGuide({ model }: { readonly model: RoomShareModel }) {
   return (
-    <>
-      <div className="room-share-card">
-        <IconPaperPlaneOutline className="room-share-guide-icon" aria-hidden />
-        <p className="room-share-code">房间号 {model.roomCode}</p>
-        <ol className="room-share-guide">
-          <li>点击右上角 ··· 按钮</li>
-          <li>选择「转发给朋友」</li>
-        </ol>
-        <p className="room-share-hint">好友打开直接进入房间 🎉</p>
-      </div>
-      <div className="room-share-actions">
-        <Button onClick={model.close}>知道了</Button>
-      </div>
-    </>
+    <div className="room-share-card">
+      <IconPaperPlaneOutline className="room-share-guide-icon" aria-hidden />
+      <p className="room-share-code">房间号 {model.roomCode}</p>
+      <ol className="room-share-guide">
+        <li>点击右上角 ··· 按钮</li>
+        <li>选择「转发给朋友」</li>
+      </ol>
+      <p className="room-share-hint">好友打开直接进入房间 🎉</p>
+    </div>
   );
 }
 
 export function RoomShareDialog({ model }: { readonly model: RoomShareModel }) {
+  if (!model.isVisible) return null;
   return (
-    <CenterDialog
-      open={model.isVisible}
-      onClose={model.close}
+    <InfoSheet
       title="分享房间"
+      onClose={model.close}
+      header={{ description: null, closeLabel: '关闭分享房间' }}
       testId={TESTIDS.qrCodeModal}
     >
       {isMiniProgram() ? <ForwardGuide model={model} /> : <ShareCard model={model} />}
-    </CenterDialog>
+    </InfoSheet>
   );
 }

@@ -30,7 +30,7 @@ function latestTitle(): string {
 }
 
 function renderModal(onClose = vi.fn()) {
-  render(<AnnouncementModal open gameTabs={gameTabs} onClose={onClose} />);
+  render(<AnnouncementModal gameTabs={gameTabs} onClose={onClose} />);
   return onClose;
 }
 

@@ -12,7 +12,7 @@ import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 
 import { IconButton } from '@/components/IconButton';
-import type { EncyclopediaRoleDetailExtra } from '@/features/encyclopedia/EncyclopediaRoleDetailSheet';
+import type { EncyclopediaRoleDetailExtra } from '@/features/encyclopedia/EncyclopediaRolesContent';
 import { EncyclopediaRolesContent } from '@/features/encyclopedia/EncyclopediaRolesContent';
 import { EncyclopediaRolesHeaderActions } from '@/features/encyclopedia/EncyclopediaRolesHeaderActions';
 import {
@@ -126,7 +126,7 @@ export function WerewolfEncyclopedia({
         <EncyclopediaRolesContent
           source={WEREWOLF_ENCYCLOPEDIA_SOURCE}
           state={rolesState}
-          roleDetailHeaderExtra={renderRoleDetailExtra}
+          roleDetailExtra={renderRoleDetailExtra}
         />
       );
     }

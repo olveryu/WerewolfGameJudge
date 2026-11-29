@@ -52,7 +52,7 @@
   overscroll-behavior: contain;
 }
 
-.room-dialog-body .board-picker-list {
+.panel-dialog-body .board-picker-list {
   overscroll-behavior-y: auto;
 }
 
@@ -192,11 +192,4 @@
   font-size: var(--font-caption);
   line-height: var(--line-caption);
   text-align: center;
-}
-
-.board-picker-filter-footer {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-medium);
 }

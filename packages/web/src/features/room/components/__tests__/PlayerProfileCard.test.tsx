@@ -119,12 +119,12 @@ it('closes the card and opens the player unlocks with their name', async () => {
   expect(await screen.findByText(`at /unlocks/1234?${search.toString()}`)).toBeInTheDocument();
 });
 
-it('shows a close button and keeps it available on a bounded dialog', async () => {
+it('opens as a look sheet with a corner close key', async () => {
   const onClose = vi.fn();
   renderCard(onClose);
 
   const dialog = screen.getByTestId(TESTIDS.playerProfileCard);
-  expect(dialog).toHaveAttribute('data-density', 'flush');
+  expect(dialog).toHaveClass('bottom-sheet');
   expect(screen.getByRole('button', { name: '关闭玩家资料' })).toBeInTheDocument();
 
   await userEvent.click(screen.getByRole('button', { name: '关闭玩家资料' }));

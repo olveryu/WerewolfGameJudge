@@ -1,0 +1,42 @@
+import type { ReactNode } from 'react';
+
+import { BottomSheet, type BottomSheetHeader } from '@/components/BottomSheet';
+
+/**
+ * Overlay class 3, a look (docs/DESIGN.md「浮层」): something to read and close without deciding
+ * anything (an explanation, a roster, a ranking, a profile). It has no confirm key; an action that
+ * needs confirming inside it asks through `confirmAction`, which opens a decision card.
+ */
+export function InfoSheet({
+  title,
+  onClose,
+  size = 'auto',
+  header,
+  cornerCloseLabel,
+  testId,
+  children,
+}: {
+  /** Accessible name; also the visible heading when `header` is set. */
+  readonly title: string;
+  readonly onClose: () => void;
+  /** `tall`: a fixed tall sheet for a long table. */
+  readonly size?: 'auto' | 'tall';
+  readonly header?: BottomSheetHeader;
+  /** Without `header`: a corner close key over content that draws to the sheet's edges. */
+  readonly cornerCloseLabel?: string;
+  readonly testId?: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <BottomSheet
+      title={title}
+      onClose={onClose}
+      size={size}
+      header={header}
+      cornerCloseLabel={cornerCloseLabel}
+      testId={testId}
+    >
+      {children}
+    </BottomSheet>
+  );
+}

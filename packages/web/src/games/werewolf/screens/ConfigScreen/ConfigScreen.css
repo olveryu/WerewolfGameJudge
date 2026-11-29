@@ -62,7 +62,7 @@
   overscroll-behavior: contain;
 }
 
-.room-dialog-body .config-scroll {
+.panel-dialog-body .config-scroll {
   overscroll-behavior-y: auto;
 }
 

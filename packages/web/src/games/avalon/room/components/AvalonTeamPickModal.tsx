@@ -7,7 +7,7 @@
  */
 import type { AvalonViewModel } from '@game-judge/game-engine/games/avalon/public';
 
-import { RoomPlayerPickModal } from '@/features/room/components/RoomPlayerPickModal';
+import { RoomPlayerPickSheet } from '@/features/room/components/RoomPlayerPickList';
 import { TESTIDS } from '@/testids';
 
 import { formatAvalonSeatName } from '../../model/avalonSeatName';
@@ -40,8 +40,7 @@ export function AvalonTeamPickModal({
         : `提交后进入投票，无法再改；第 ${viewModel.vetoLimit} 次组队将自动通过。`;
 
   return (
-    <RoomPlayerPickModal
-      presentation="sheet"
+    <RoomPlayerPickSheet
       title={title}
       hint={hint}
       mode={{ kind: 'exact', size: requiredSize }}

@@ -15,15 +15,15 @@ import {
 import { useState } from 'react';
 
 import { Button } from '@/components/Button';
-import { CenterDialog } from '@/components/CenterDialog';
 import { Chip } from '@/components/Chip';
+import { PickerSheet } from '@/components/PickerSheet';
 import { TextField } from '@/components/TextField';
-import { useViewportWidth } from '@/features/room/hooks/useViewportWidth';
 import { BOARD_STRATEGY } from '@/games/werewolf/components/BoardStrategy/boardStrategyData';
 import { BoardStrategyModal } from '@/games/werewolf/components/BoardStrategy/BoardStrategyModal';
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
 import { BoardCard, estimateMaxChips } from '@/games/werewolf/screens/BoardPickerScreen/BoardCard';
 import { useBoardRolePreview } from '@/games/werewolf/screens/useBoardRolePreview';
+import { useViewportWidth } from '@/utils/useViewportWidth';
 import IconAlbumsOutline from '~icons/ion/albums-outline';
 import IconCheckmark from '~icons/ion/checkmark';
 import IconCloseCircle from '~icons/ion/close-circle';
@@ -147,40 +147,46 @@ export function BoardsGuideContent({
         </div>
       )}
 
-      <CenterDialog open={tagFilterDropdownVisible} onClose={closeTagFilter} title="特色标签筛选">
-        <div className="encyclopedia-option-list">
-          {ALL_BOARD_TAGS.map(({ tag, count }) => {
-            const isActive = tagFilter === tag;
-            return (
-              <button
-                key={tag}
-                type="button"
-                className="encyclopedia-option"
-                aria-pressed={isActive}
-                onClick={() => {
-                  setTagFilter(isActive ? null : tag);
-                  closeTagFilter();
-                }}
-              >
-                <span className="encyclopedia-option-label">{tag}</span>
-                <span className="encyclopedia-option-count">{count}</span>
-                {isActive && <IconCheckmark aria-hidden />}
-              </button>
-            );
-          })}
-        </div>
-        {tagFilter !== null && (
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setTagFilter(null);
-              closeTagFilter();
-            }}
-          >
-            清除筛选
-          </Button>
-        )}
-      </CenterDialog>
+      {tagFilterDropdownVisible && (
+        <PickerSheet
+          title="特色标签筛选"
+          onClose={closeTagFilter}
+          header={{ description: null, closeLabel: '关闭特色标签筛选' }}
+        >
+          <div className="encyclopedia-option-list">
+            {ALL_BOARD_TAGS.map(({ tag, count }) => {
+              const isActive = tagFilter === tag;
+              return (
+                <button
+                  key={tag}
+                  type="button"
+                  className="encyclopedia-option"
+                  aria-pressed={isActive}
+                  onClick={() => {
+                    setTagFilter(isActive ? null : tag);
+                    closeTagFilter();
+                  }}
+                >
+                  <span className="encyclopedia-option-label">{tag}</span>
+                  <span className="encyclopedia-option-count">{count}</span>
+                  {isActive && <IconCheckmark aria-hidden />}
+                </button>
+              );
+            })}
+          </div>
+          {tagFilter !== null && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setTagFilter(null);
+                closeTagFilter();
+              }}
+            >
+              清除筛选
+            </Button>
+          )}
+        </PickerSheet>
+      )}
 
       {filteredTemplates.length > 0 ? (
         <div className="encyclopedia-list">

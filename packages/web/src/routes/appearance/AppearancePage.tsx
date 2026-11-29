@@ -7,7 +7,7 @@ import { useParams } from 'react-router';
 import { Avatar } from '@/components/avatar/Avatar';
 import { makeBuiltinAvatarUrl } from '@/components/avatar/avatarSources';
 import { Button } from '@/components/Button';
-import { CenterDialog } from '@/components/CenterDialog';
+import { InfoSheet } from '@/components/InfoSheet';
 import { ScreenHeader, useScreenBack } from '@/components/ScreenHeader';
 import { Spinner } from '@/components/Spinner';
 import { TabPanel, Tabs } from '@/components/Tabs';
@@ -43,7 +43,7 @@ function useParentPath(): string {
 }
 
 /** Long-press preview of a built-in avatar at full size. */
-function AvatarPreviewDialog({
+function AvatarPreviewSheet({
   state,
   productUi,
   userId,
@@ -53,23 +53,25 @@ function AvatarPreviewDialog({
   readonly userId: string;
 }) {
   const avatarId = state.previewAvatarId;
+  if (avatarId === null) return null;
+  const name = productUi.getAvatarDisplayName(avatarId);
   return (
-    <CenterDialog
-      open={avatarId !== null}
+    <InfoSheet
+      title={name}
       onClose={() => state.setPreviewAvatarId(null)}
-      title={avatarId === null ? '' : productUi.getAvatarDisplayName(avatarId)}
-      subtitle={avatarId === null ? undefined : rarityStarLabel(getItemRarity(avatarId))}
+      header={{
+        description: rarityStarLabel(getItemRarity(avatarId)),
+        closeLabel: `关闭${name}预览`,
+      }}
     >
-      {avatarId !== null && (
-        <div className="appearance-avatar-preview">
-          <Avatar
-            userId={userId}
-            avatarUrl={makeBuiltinAvatarUrl(avatarId)}
-            size={AVATAR_PREVIEW_SIZE}
-          />
-        </div>
-      )}
-    </CenterDialog>
+      <div className="appearance-avatar-preview">
+        <Avatar
+          userId={userId}
+          avatarUrl={makeBuiltinAvatarUrl(avatarId)}
+          size={AVATAR_PREVIEW_SIZE}
+        />
+      </div>
+    </InfoSheet>
   );
 }
 
@@ -187,7 +189,7 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, retry }: Appearan
           onChange={pickFile}
         />
       )}
-      <AvatarPreviewDialog state={state} productUi={productUi} userId={userId} />
+      <AvatarPreviewSheet state={state} productUi={productUi} userId={userId} />
       {state.previewEffectId !== null && (
         <RevealEffectPreview
           effectId={state.previewEffectId}

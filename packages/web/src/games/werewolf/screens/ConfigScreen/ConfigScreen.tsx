@@ -20,10 +20,10 @@ import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { GameSettingsSummary } from '@/components/GameSettings';
 import { IconButton } from '@/components/IconButton';
+import { PanelDialog } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Stepper } from '@/components/Stepper';
 import { TabPanel, Tabs } from '@/components/Tabs';
-import { RoomDialog } from '@/features/room/components/RoomDialog';
 import { confirmAction } from '@/features/room/confirm';
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
 import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSession';
@@ -262,7 +262,7 @@ export function ConfigScreen({
       }
     };
     return (
-      <RoomDialog
+      <PanelDialog
         title={nominationDialog?.title ?? '房间设置'}
         onClose={requestClose}
         dismissOnEscape
@@ -274,7 +274,7 @@ export function ConfigScreen({
         </div>
         {fields}
         {isPickerOpen && (
-          <RoomDialog
+          <PanelDialog
             title="选择板子"
             onClose={() => setIsPickerOpen(false)}
             dismissOnEscape
@@ -288,10 +288,10 @@ export function ConfigScreen({
                 setIsPickerOpen(false);
               }}
             />
-          </RoomDialog>
+          </PanelDialog>
         )}
         {settingsDialog?.children}
-      </RoomDialog>
+      </PanelDialog>
     );
   }
   return (

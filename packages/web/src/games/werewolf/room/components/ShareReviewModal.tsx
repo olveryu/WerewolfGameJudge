@@ -9,7 +9,7 @@
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { useState } from 'react';
 
-import { RoomPlayerPickModal } from '@/features/room/components/RoomPlayerPickModal';
+import { RoomPlayerPickDialog } from '@/features/room/components/RoomPlayerPickList';
 import { TESTIDS } from '@/testids';
 
 interface SeatInfo {
@@ -47,8 +47,7 @@ export function ShareReviewModal({
   };
 
   return (
-    <RoomPlayerPickModal
-      presentation="dialog"
+    <RoomPlayerPickDialog
       title="授权查看本局复盘"
       hint="选择可以查看「本局复盘」的玩家"
       mode={{ kind: 'any' }}

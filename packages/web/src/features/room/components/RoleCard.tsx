@@ -83,14 +83,21 @@ export function RoleDescription({
   );
 }
 
-function RoleCardContent({
+/** The card face: faction band, portrait, name and the skill text. */
+export function RoleCardContent({
   role,
   nameTestId,
   descriptionTitle,
+  subtitle,
+  tags,
 }: {
   readonly role: RevealRoleData;
   readonly nameTestId: string;
   readonly descriptionTitle: string;
+  /** A line under the name (the encyclopedia's English name). */
+  readonly subtitle?: string;
+  /** Chips between the name and the skill text (the encyclopedia's ability tags). */
+  readonly tags?: ReactNode;
 }) {
   const description = role.description;
   return (
@@ -113,6 +120,10 @@ function RoleCardContent({
       <h2 className="role-card-name" data-testid={nameTestId}>
         {role.name}
       </h2>
+      {subtitle !== undefined && subtitle.length > 0 && (
+        <p className="role-card-subtitle">{subtitle}</p>
+      )}
+      {tags}
       <hr className="role-card-divider" />
       <div className="role-card-description">
         <RoleDescription
@@ -125,7 +136,10 @@ function RoleCardContent({
   );
 }
 
-/** Mounted means open. The confirm button wears the faction color. */
+/**
+ * The identity card of the view-identity flow (overlay class 5): mounted means open, the confirm
+ * button wears the faction color. A role introduction opened from a chip uses `RoleIntroSheet`.
+ */
 export function RoleCardDialog({
   role,
   onClose,

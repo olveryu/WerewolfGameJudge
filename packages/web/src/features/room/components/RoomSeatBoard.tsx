@@ -6,11 +6,11 @@ import { memo, type ReactNode, Suspense, useRef, useState, useSyncExternalStore 
 import { IconButton } from '@/components/IconButton';
 import { TextField } from '@/components/TextField';
 import { useSeatDecorationsPreference } from '@/features/product/hooks/useSeatDecorationsPreference';
-import { useViewportWidth } from '@/features/room/hooks/useViewportWidth';
 import type { RoomSeatBoardModel } from '@/features/room/model/RoomShellModel';
 import { displaySettings } from '@/features/settings/displaySettings';
 import { resolveResidentDecorations } from '@/scene/residentDecorations';
 import { TESTIDS } from '@/testids';
+import { useViewportWidth } from '@/utils/useViewportWidth';
 import IconChevronBack from '~icons/ion/chevron-back';
 import IconChevronForward from '~icons/ion/chevron-forward';
 

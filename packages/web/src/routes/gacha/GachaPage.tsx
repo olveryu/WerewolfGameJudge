@@ -348,7 +348,7 @@ function GachaSession() {
         </Suspense>
       )}
 
-      <RateDisclosureModal open={showRates} onClose={() => setShowRates(false)} />
+      {showRates && <RateDisclosureModal onClose={() => setShowRates(false)} />}
     </div>
   );
 }

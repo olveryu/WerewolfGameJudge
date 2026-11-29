@@ -12,10 +12,14 @@ import { Button, type ButtonTone } from '@/components/Button';
 import { Checkbox } from '@/components/Checkbox';
 import { Chip, type ChipTone } from '@/components/Chip';
 import { ChoiceCard } from '@/components/ChoiceCard';
+import { DecisionDialog } from '@/components/DecisionDialog';
 import { FactionChip } from '@/components/FactionChip';
 import { IconButton } from '@/components/IconButton';
 import { IndeterminateProgressBar } from '@/components/IndeterminateProgressBar';
+import { InfoSheet } from '@/components/InfoSheet';
 import { NumPad } from '@/components/NumPad';
+import { PanelDialog } from '@/components/PanelDialog';
+import { PickerSheet } from '@/components/PickerSheet';
 import { Radio } from '@/components/Radio';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SeatDot } from '@/components/SeatDot';
@@ -26,6 +30,7 @@ import { Switch } from '@/components/Switch';
 import { SegmentedChoice, TabList, Tabs } from '@/components/Tabs';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
+import { RoomPlayerPickDialog } from '@/features/room/components/RoomPlayerPickList';
 import { TESTIDS } from '@/testids';
 import IconAdd from '~icons/ion/add';
 import IconSettings from '~icons/ion/settings-outline';
@@ -53,8 +58,155 @@ const AVATAR_SIZES = [24, 48, 80] as const;
  * Hover and focus are produced by the real pointer and keyboard in the spec, on the
  * `interaction` block's targets, so no component carries a test-only state hook.
  */
+/** The overlay classes (docs/DESIGN.md「浮层」), each opened from one key in the overlay block. */
+type GalleryOverlay = 'decision' | 'decision-icon' | 'picker' | 'info' | 'info-tall' | 'panel';
+
+const GALLERY_OVERLAY_KEYS: readonly {
+  readonly overlay: GalleryOverlay;
+  readonly label: string;
+}[] = [
+  { overlay: 'decision', label: '决定' },
+  { overlay: 'decision-icon', label: '带图标标题' },
+  { overlay: 'picker', label: '挑选' },
+  { overlay: 'info', label: '看一眼' },
+  { overlay: 'info-tall', label: '看一眼·长' },
+  { overlay: 'panel', label: '大面板' },
+];
+
+const GALLERY_SEATS = ['1号 阿青', '2号 小周', '3号 老王', '4号 若溪'].map((label, seat) => ({
+  seat,
+  label,
+  tag: null,
+  isPreselected: false,
+  disabledReason: null,
+}));
+
+/** The picker sample's choices: a real multi-select so the sheet shows a live pick. */
+function GalleryFilterChips() {
+  const [picked, setPicked] = useState<readonly string[]>(['神职']);
+  return (
+    <div className="ui-gallery-row">
+      {['神职', '狼人', '平民', '第三方'].map((label) => (
+        <Chip
+          key={label}
+          pressed={picked.includes(label)}
+          onClick={() =>
+            setPicked((current) =>
+              current.includes(label)
+                ? current.filter((item) => item !== label)
+                : [...current, label],
+            )
+          }
+        >
+          {label}
+        </Chip>
+      ))}
+    </div>
+  );
+}
+
+function GalleryOverlayView({
+  overlay,
+  onClose,
+}: {
+  readonly overlay: GalleryOverlay;
+  readonly onClose: () => void;
+}) {
+  switch (overlay) {
+    case 'decision':
+      return (
+        <DecisionDialog
+          open
+          onClose={onClose}
+          title="确认离开房间？"
+          subtitle="离开后本局座位会让给其他玩家。"
+          testId={TESTIDS.uiGalleryOverlay(overlay)}
+          actions={{
+            kind: 'buttons',
+            node: (
+              <div className="decision-dialog-actions">
+                <Button variant="secondary" onClick={onClose}>
+                  取消
+                </Button>
+                <Button variant="danger" onClick={onClose}>
+                  离开
+                </Button>
+              </div>
+            ),
+          }}
+        >
+          {null}
+        </DecisionDialog>
+      );
+    case 'decision-icon':
+      return (
+        <RoomPlayerPickDialog
+          title="本局 MVP"
+          titleIcon={{ name: 'trophy-outline', tone: 'warning' }}
+          hint="选出本局表现最好的玩家"
+          mode={{ kind: 'single' }}
+          initialSelection={[]}
+          players={GALLERY_SEATS}
+          isSubmitting={false}
+          confirmLabel="确认评选"
+          cancelLabel="暂不评选"
+          closeLabel="关闭评选"
+          onConfirm={onClose}
+          onClose={onClose}
+          testIds={{
+            modal: TESTIDS.uiGalleryOverlay(overlay),
+            row: (seat) => `gallery-seat-${seat}`,
+          }}
+        />
+      );
+    case 'picker':
+      return (
+        <PickerSheet
+          title="筛选角色"
+          onClose={onClose}
+          header={{ description: '可多选', closeLabel: null }}
+          testId={TESTIDS.uiGalleryOverlay(overlay)}
+          confirm={{
+            label: '确认',
+            disabled: false,
+            onConfirm: onClose,
+            secondary: { label: '清除筛选', onClick: onClose },
+          }}
+        >
+          <GalleryFilterChips />
+        </PickerSheet>
+      );
+    case 'info':
+    case 'info-tall':
+      return (
+        <InfoSheet
+          title={overlay === 'info' ? '轨道规则' : '概率公示'}
+          onClose={onClose}
+          size={overlay === 'info' ? 'auto' : 'tall'}
+          header={{ description: null, closeLabel: '关闭' }}
+          testId={TESTIDS.uiGalleryOverlay(overlay)}
+        >
+          <p>看完就关：没有确认键，点外面、按 Esc 或下滑都能关闭。</p>
+        </InfoSheet>
+      );
+    case 'panel':
+      return (
+        <PanelDialog
+          title="公告与反馈"
+          onClose={onClose}
+          dismissOnEscape
+          testId={TESTIDS.uiGalleryOverlay(overlay)}
+          footer={<Button onClick={onClose}>提交</Button>}
+        >
+          <p>长内容、表单与嵌套设置放进大面板：标题与底栏固定，中间滚动。</p>
+        </PanelDialog>
+      );
+  }
+}
+
 export function UiGallery() {
   const [code, setCode] = useState('12');
+  const [overlay, setOverlay] = useState<GalleryOverlay | null>(null);
   return (
     <main className="ui-gallery" data-testid={TESTIDS.uiGalleryRoot}>
       <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('screen-header')}>
@@ -348,6 +500,25 @@ export function UiGallery() {
           <Radio aria-label="禁用单选" disabled />
         </div>
       </section>
+
+      <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('overlay')}>
+        <div className="ui-gallery-row">
+          {GALLERY_OVERLAY_KEYS.map((key) => (
+            <Button
+              key={key.overlay}
+              variant="secondary"
+              size="sm"
+              data-testid={TESTIDS.uiGalleryTarget(`overlay-${key.overlay}`)}
+              onClick={() => setOverlay(key.overlay)}
+            >
+              {key.label}
+            </Button>
+          ))}
+        </div>
+      </section>
+      {overlay !== null && (
+        <GalleryOverlayView overlay={overlay} onClose={() => setOverlay(null)} />
+      )}
     </main>
   );
 }

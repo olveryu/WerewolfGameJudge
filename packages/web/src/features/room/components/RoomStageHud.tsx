@@ -6,10 +6,10 @@ import './RoomStageHud.css';
 
 import { type ReactElement, type ReactNode, useState } from 'react';
 
-import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
+import { InfoSheet } from '@/components/InfoSheet';
 import { formatCountdownSeconds } from '@/features/room/model/formatCountdown';
 import type { RoomCapability } from '@/features/room/model/RoomCapabilities';
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
@@ -231,7 +231,7 @@ function RosterSheet({
         }
       : null;
   return (
-    <BottomSheet title={roster.title} onClose={onClose} testId={TESTIDS.roomStageRosterSheet}>
+    <InfoSheet title={roster.title} onClose={onClose} testId={TESTIDS.roomStageRosterSheet}>
       <header className="room-stage-roster-header">
         <h2 className="room-stage-roster-title">{roster.title}</h2>
         <IconButton
@@ -259,7 +259,7 @@ function RosterSheet({
           </section>
         ))}
       </div>
-    </BottomSheet>
+    </InfoSheet>
   );
 }
 

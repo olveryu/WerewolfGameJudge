@@ -60,6 +60,7 @@ const GALLERY_BLOCKS = [
   'num-pad',
   'text-field',
   'check-radio',
+  'overlay',
 ] as const;
 
 /**
@@ -110,6 +111,22 @@ test.describe('Visual — UI gallery', () => {
     });
   }
 
+  // Overlay classes (docs/DESIGN.md「浮层」): each opens over the gallery; the page is the shot.
+  for (const overlay of [
+    'decision',
+    'decision-icon',
+    'picker',
+    'info',
+    'info-tall',
+    'panel',
+  ] as const) {
+    test(`gallery overlay ${overlay}`, async ({ page }) => {
+      await page.getByTestId(TESTIDS.uiGalleryTarget(`overlay-${overlay}`)).click();
+      await expect(page.getByTestId(TESTIDS.uiGalleryOverlay(overlay))).toBeVisible();
+      await expect(page).toHaveScreenshot(`gallery-overlay-${overlay}.png`);
+    });
+  }
+
   for (const target of ['button-primary', 'button-secondary', 'icon-button'] as const) {
     test(`gallery ${target} hover and keyboard focus`, async ({ page }) => {
       const block = page.getByTestId(TESTIDS.uiGalleryBlock('interaction'));
@@ -125,6 +142,20 @@ test.describe('Visual — UI gallery', () => {
       await expect(block).toHaveScreenshot(`gallery-${target}-focus.png`);
     });
   }
+});
+
+test.describe('Visual — UI gallery, wide window', () => {
+  // From 600px a sheet leaves the bottom edge and sits centred (AppDialog.css).
+  test.use({ viewport: { width: 1024, height: 768 } });
+
+  test('gallery overlay info at 1024px', async ({ page }) => {
+    await suppressVersionAnnouncement(page);
+    await gotoWithRetry(page, '/__bench/ui');
+    await expect(page.getByTestId(TESTIDS.uiGalleryRoot)).toBeVisible();
+    await page.getByTestId(TESTIDS.uiGalleryTarget('overlay-info')).click();
+    await expect(page.getByTestId(TESTIDS.uiGalleryOverlay('info'))).toBeVisible();
+    await expect(page).toHaveScreenshot('gallery-overlay-info-1024.png');
+  });
 });
 
 test.describe('Visual — signed-out entry', () => {

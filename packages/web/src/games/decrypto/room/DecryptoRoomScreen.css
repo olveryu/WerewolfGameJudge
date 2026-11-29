@@ -461,23 +461,9 @@
   gap: var(--space-medium);
 }
 
-.decrypto-team-dialog {
-  width: min(var(--size-max-content-width), calc(100vw - var(--space-medium)));
-  padding: 0;
-  color: var(--color-text);
-  overscroll-behavior: contain;
-}
-.decrypto-team-dialog:not([open]) {
-  display: none;
-}
-.decrypto-team-dialog::backdrop {
-  background: var(--color-overlay);
-  overscroll-behavior: contain;
-}
 .decrypto-team-body {
   display: grid;
   gap: var(--space-small);
-  padding: var(--space-medium);
 }
 .decrypto-team-columns {
   display: grid;

@@ -285,7 +285,7 @@ its render probe (`e2e/visual/avatarShapeProbe.ts`) measures every resting avata
 ## Components
 
 - Reuse the shared `Button` variants for actions, `ScreenHeader` for screen navigation and the
-  existing dialog and sheet primitives for overlays.
+  four overlay purpose components ([浮层](#浮层)) for overlays.
 - Keep all shared `Button` and `IconButton` variants on the same soft-tactile depth; use semantic
   color and size to express action priority rather than switching back to a heavier key.
 - The home page groups create, enter and recent-room actions before existing product links.
@@ -300,6 +300,44 @@ its render probe (`e2e/visual/avatarShapeProbe.ts`) measures every resting avata
   script sets only custom properties, `CSSProperties` objects and prop spreading onto DOM elements
   are rejected, and a page-writing package (Ark, Sentry, snapdom, Pixi, sonner) is imported only
   in its adapter file (`no-restricted-imports`).
+
+## 浮层
+
+Overlays are chosen by purpose, not by looks: what the user does in it decides the component.
+Pages use only these four (and the alert queue, `showAlert` / `confirmAction`, which draws a
+decision card); `BottomSheet` is the internal shell of the two sheets and `AppDialog` is imported
+only by the shells and the registered class 5 exceptions (`DIALOG_PRIMITIVES` in
+`eslint.config.mjs`). ESLint rejects a page importing `BottomSheet` or `AppDialog` and any native
+`<dialog>`.
+
+**Deciding test.** Must the user answer before going on, or is it irreversible? → class 1.
+Choosing among options? → class 2. Reading and closing? → class 3. Long content, tabs, a form or
+nested settings? → class 4.
+
+| Class    | Component        | Use for                                                                                                | Shape                                                                    | Way out                                                                                                                            |
+| -------- | ---------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| 1 Decide | `DecisionDialog` | confirm, a choice that cannot be undone, a private result to acknowledge, a short form (sign in, join) | centred card; an icon title is centred with its mark (Material 3 dialog) | `actions` is required: `buttons` (the answer keys), `form` (submit inside the form) or `auto` (ends on its own, with a `reason`)   |
+| 2 Pick   | `PickerSheet`    | pick one or several, filter                                                                            | bottom sheet                                                             | backdrop, Escape, swipe; optional `confirm` row whose confirm is always the primary key and whose one secondary key is a ghost key |
+| 3 Look   | `InfoSheet`      | an explanation, a roster, a ranking, a profile, a role introduction (`RoleIntroSheet`)                 | bottom sheet, `size="tall"` for a long table                             | backdrop, Escape, swipe, the close key; no confirm key                                                                             |
+| 4 Panel  | `PanelDialog`    | long scrolling content, tabs, a form, nested settings                                                  | large centred panel with a fixed heading and optional fixed footer       | the close key (Escape with `dismissOnEscape`); `onClose: null` for a required step the room finishes itself                        |
+
+**Class 5, registered exceptions** (each a surface no class draws; listed in `DIALOG_PRIMITIVES`):
+the view-identity card (`RoleCardDialog`), the role reveal effects (end only when the effect
+completes), the gacha results, `MediaViewer`, the AI chat window, the drawing colour panel,
+toasts, and the native `select` inside `Select`.
+
+**Counter-examples.** A pick drawn as a centred card with confirm and cancel is class 2, not 1. A
+look sheet with a 知道了 key besides its close key has two exits for one action: drop the key. A
+confirmation squeezed into an `InfoSheet`'s content is a decision: ask through `confirmAction`. A
+decision that must stay centred by ruling (the Avalon quest card, the MVP and review-access picks)
+stays class 1 even though it lists seats.
+
+**Wide windows.** From 600px (the Material 3 compact-window limit, the same value as the drawing
+toolbar's `COLOR_SHEET_BREAKPOINT`; `tokens.test.ts` pins the copies equal) a sheet leaves the
+bottom edge and sits centred in the screen gutter with all corners rounded and no drag handle, and
+its entrance is the card's pop instead of the slide (CSS media queries in `AppDialog.css` and
+`BottomSheet.css`, no viewport script). Nested overlays close one layer at a time and return focus
+to the layer below.
 
 ## Do's and Don'ts
 

@@ -43,6 +43,18 @@
   align-items: flex-end;
 }
 
+/*
+ * 600px is the Material 3 compact-window limit (also the drawing colour panel's
+ * COLOR_SHEET_BREAKPOINT; tokens.test.ts pins the copies equal). Above it a bottom sheet leaves
+ * the edge and sits centred in the screen gutter, in the line of sight like a card.
+ */
+@media (min-width: 600px) {
+  .app-dialog-positioner[data-placement='bottom'] {
+    align-items: center;
+    padding: var(--space-screen-h);
+  }
+}
+
 .app-dialog-positioner[data-placement='fill'] {
   z-index: var(--layer-fullscreen);
   align-items: stretch;
@@ -60,6 +72,13 @@
 
   .app-dialog-content[data-motion='slide-up'][data-state='open'] {
     animation: app-dialog-slide-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+/* A sheet lifted off the edge enters like the card it now is. */
+@media (prefers-reduced-motion: no-preference) and (min-width: 600px) {
+  .app-dialog-content[data-motion='slide-up'][data-state='open'] {
+    animation: app-dialog-pop 150ms ease-out;
   }
 }
 

@@ -86,7 +86,7 @@
   overscroll-behavior: contain;
 }
 
-.room-dialog-body .music-track-list {
+.panel-dialog-body .music-track-list {
   max-height: none;
   overflow-y: visible;
   overscroll-behavior: auto;

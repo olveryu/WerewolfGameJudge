@@ -9,9 +9,9 @@ import { Suspense, useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams, useRouteError } from 'react-router';
 
 import { LoadingScreen } from '@/components/LoadingScreen';
+import { PanelDialog } from '@/components/PanelDialog';
 import { useServices } from '@/contexts/ServiceContext';
 import { RequireUser } from '@/features/auth/RequireUser';
-import { RoomDialog } from '@/features/room/components/RoomDialog';
 import { type RoomRecord, UnsupportedRoomGameTypeError } from '@/features/room/model/RoomDirectory';
 import type { RoomEntryReason } from '@/features/room/model/RoomUiModule';
 import {
@@ -65,7 +65,7 @@ function GameRoom({ room }: { readonly room: RoomRecord }) {
         <RoomConfigDialog roomCode={room.roomCode} onClose={() => setIsRoomSettingsOpen(false)} />
       )}
       {isMusicSettingsOpen && (
-        <RoomDialog
+        <PanelDialog
           title="音乐设置"
           onClose={() => setIsMusicSettingsOpen(false)}
           footer={null}
@@ -73,10 +73,10 @@ function GameRoom({ room }: { readonly room: RoomRecord }) {
           dismissOnEscape
         >
           <MusicSettingsContent />
-        </RoomDialog>
+        </PanelDialog>
       )}
       {isUserSettingsOpen && (
-        <RoomDialog
+        <PanelDialog
           title="用户设置"
           onClose={() => setIsUserSettingsOpen(false)}
           footer={null}
@@ -84,7 +84,7 @@ function GameRoom({ room }: { readonly room: RoomRecord }) {
           dismissOnEscape
         >
           <SettingsContent />
-        </RoomDialog>
+        </PanelDialog>
       )}
     </>
   );

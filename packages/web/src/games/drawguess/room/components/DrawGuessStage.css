@@ -132,13 +132,6 @@
   clip-path: inset(50%);
 }
 
-.drawguess-ranking-body {
-  max-height: 65dvh;
-  padding: 0 var(--space-medium) max(var(--space-xlarge), env(safe-area-inset-bottom));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
 /* Narrow: canvas over the peek strip. Wide: canvas beside the guess log aside. */
 .drawguess-drawing-body {
   display: flex;

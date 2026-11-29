@@ -1,5 +1,9 @@
-.room-dialog {
+.panel-dialog {
+  /* The width PanelDialog resolves from the viewport (panelDialogSize.ts), shared with the review export page. */
+  --panel-dialog-width: auto;
+
   display: flex;
+  width: var(--panel-dialog-width);
   flex-direction: column;
   max-height: 85vh;
   overflow: hidden;
@@ -9,7 +13,7 @@
   box-shadow: var(--surface-card-shadow);
 }
 
-.room-dialog-header {
+.panel-dialog-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -18,7 +22,7 @@
   border-bottom: var(--border-width) solid var(--color-border);
 }
 
-.room-dialog-heading {
+.panel-dialog-heading {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -26,7 +30,7 @@
   min-width: 0;
 }
 
-.room-dialog-title {
+.panel-dialog-title {
   margin: 0;
   color: var(--color-text);
   font-size: var(--font-subtitle);
@@ -34,27 +38,27 @@
   font-weight: var(--weight-semibold);
 }
 
-.room-dialog-subtitle {
+.panel-dialog-subtitle {
   margin: 0;
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
   line-height: var(--line-caption);
 }
 
-.room-dialog-body {
+.panel-dialog-body {
   flex-shrink: 1;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
-.room-dialog-body[data-flush='false'] {
+.panel-dialog-body[data-flush='false'] {
   display: flex;
   flex-direction: column;
   gap: var(--space-medium);
   padding: var(--space-large);
 }
 
-.room-dialog-footer {
+.panel-dialog-footer {
   display: flex;
   flex-direction: column;
   gap: var(--space-small);

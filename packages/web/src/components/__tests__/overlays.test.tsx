@@ -1,0 +1,216 @@
+/**
+ * The four overlay purpose components (docs/DESIGN.md「浮层」): how each ends, what each lets the
+ * user dismiss, and nested overlays closing one layer at a time.
+ */
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
+import { useState } from 'react';
+
+import { DecisionDialog } from '../DecisionDialog';
+import { InfoSheet } from '../InfoSheet';
+import { PanelDialog } from '../PanelDialog';
+import { PickerSheet } from '../PickerSheet';
+
+/** zag starts listening for outside presses a tick after a dialog mounts. */
+function settle() {
+  return new Promise((resolve) => setTimeout(resolve, 50));
+}
+
+function setup() {
+  // A modal dialog sets `pointer-events: none` on the page; a real outside press still lands.
+  return userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+}
+
+async function pressOutside(user: ReturnType<typeof setup>) {
+  await settle();
+  // zag ignores a press inside the content's box; jsdom boxes are all at the origin.
+  await user.pointer({
+    keys: '[MouseLeft]',
+    target: document.body,
+    coords: { clientX: 200, clientY: 200 },
+  });
+  await settle();
+}
+
+describe('DecisionDialog', () => {
+  it('draws the answer keys of a buttons ending as its last row', () => {
+    render(
+      <DecisionDialog
+        open
+        onClose={vi.fn()}
+        title="确认离开？"
+        testId="decision"
+        actions={{ kind: 'buttons', node: <button type="button">离开</button> }}
+      >
+        <p>内容</p>
+      </DecisionDialog>,
+    );
+    const card = screen.getByTestId('decision');
+    expect(card).toHaveAttribute('data-ends', 'buttons');
+    expect(card.lastElementChild).toHaveTextContent('离开');
+  });
+
+  it('draws no keys for an ending that comes on its own', () => {
+    render(
+      <DecisionDialog
+        open
+        onClose={null}
+        title="结果"
+        testId="decision"
+        actions={{ kind: 'auto', reason: 'Advances on its countdown.' }}
+      >
+        <p>3 秒后继续</p>
+      </DecisionDialog>,
+    );
+    expect(screen.getByTestId('decision')).toHaveAttribute('data-ends', 'auto');
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('cannot be dismissed by Escape or an outside press when onClose is null', async () => {
+    const user = setup();
+    render(
+      <DecisionDialog
+        open
+        onClose={null}
+        title="结果"
+        testId="decision"
+        actions={{ kind: 'auto', reason: 'Advances on its countdown.' }}
+      >
+        <p>内容</p>
+      </DecisionDialog>,
+    );
+    await user.keyboard('{Escape}');
+    await pressOutside(user);
+    expect(screen.getByTestId('decision')).toBeInTheDocument();
+  });
+
+  it('requires a stated ending', () => {
+    const missing = (
+      // @ts-expect-error A decision card without `actions` has no way out written down.
+      <DecisionDialog open onClose={null} title="t">
+        {null}
+      </DecisionDialog>
+    );
+    expect(missing).toBeDefined();
+  });
+});
+
+describe.each([
+  [
+    'PickerSheet',
+    (onClose: () => void) => (
+      <PickerSheet title="详情" onClose={onClose}>
+        内容
+      </PickerSheet>
+    ),
+  ],
+  [
+    'InfoSheet',
+    (onClose: () => void) => (
+      <InfoSheet title="详情" onClose={onClose}>
+        内容
+      </InfoSheet>
+    ),
+  ],
+] as const)('%s', (_name, renderSheet) => {
+  it.each(['Escape', 'outside'] as const)('closes on %s', async (way) => {
+    const user = setup();
+    const onClose = vi.fn();
+    render(renderSheet(onClose));
+    if (way === 'Escape') await user.keyboard('{Escape}');
+    else await pressOutside(user);
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  });
+});
+
+describe('PickerSheet confirm row', () => {
+  it('draws the confirm as the primary key and the secondary as a ghost key', () => {
+    render(
+      <PickerSheet
+        title="筛选"
+        onClose={vi.fn()}
+        confirm={{
+          label: '确认',
+          disabled: false,
+          onConfirm: vi.fn(),
+          secondary: { label: '清除筛选', onClick: vi.fn() },
+        }}
+      >
+        选项
+      </PickerSheet>,
+    );
+    expect(screen.getByRole('button', { name: '确认' })).toHaveAttribute('data-variant', 'primary');
+    expect(screen.getByRole('button', { name: '清除筛选' })).toHaveAttribute(
+      'data-variant',
+      'ghost',
+    );
+  });
+
+  it('takes no dismissal lock and no confirm tone', () => {
+    const locked = (
+      // @ts-expect-error A pick is always dismissible: there is no requireConfirmation.
+      <PickerSheet title="t" onClose={vi.fn()} requireConfirmation>
+        选项
+      </PickerSheet>
+    );
+    const toned = (
+      <PickerSheet
+        title="t"
+        onClose={vi.fn()}
+        // @ts-expect-error The confirm key is always primary: it takes no tone.
+        confirm={{ label: '确认', disabled: false, onConfirm: vi.fn(), tone: 'danger' }}
+      >
+        选项
+      </PickerSheet>
+    );
+    expect([locked, toned]).toHaveLength(2);
+  });
+});
+
+/** A panel opening a pick (settings → filter) and a second panel (board picker → strategy). */
+function NestedOverlays() {
+  const [layer, setLayer] = useState<'none' | 'picker' | 'panel'>('none');
+  return (
+    <PanelDialog title="房间设置" onClose={vi.fn()} dismissOnEscape footer={null}>
+      <button type="button" onClick={() => setLayer('picker')}>
+        筛选角色
+      </button>
+      <button type="button" onClick={() => setLayer('panel')}>
+        查看攻略
+      </button>
+      {layer === 'picker' && (
+        <PickerSheet title="筛选角色" onClose={() => setLayer('none')} testId="top">
+          选项
+        </PickerSheet>
+      )}
+      {layer === 'panel' && (
+        <PanelDialog
+          title="攻略"
+          onClose={() => setLayer('none')}
+          dismissOnEscape
+          testId="top"
+          footer={null}
+        >
+          攻略内容
+        </PanelDialog>
+      )}
+    </PanelDialog>
+  );
+}
+
+describe('nested overlays', () => {
+  it.each(['筛选角色', '查看攻略'])(
+    'close one layer at a time and return focus below (%s)',
+    async (opener) => {
+      const user = setup();
+      render(<NestedOverlays />);
+      await user.click(screen.getByRole('button', { name: opener }));
+      expect(screen.getByTestId('top')).toBeInTheDocument();
+      await settle();
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByTestId('top')).not.toBeInTheDocument());
+      expect(screen.getByRole('dialog', { name: '房间设置' })).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByRole('button', { name: opener })).toHaveFocus());
+    },
+  );
+});

@@ -4,11 +4,11 @@
  * share controls. It owns no export state — the controls arrive resolved.
  */
 import { Button } from '@/components/Button';
+import { PanelDialog } from '@/components/PanelDialog';
 import {
   DisabledReasonCaption,
   GalleryPagerControls,
 } from '@/features/room/components/RoomControls';
-import { RoomDialog } from '@/features/room/components/RoomDialog';
 import { TESTIDS } from '@/testids';
 import IconShareOutline from '~icons/ion/share-outline';
 
@@ -115,7 +115,7 @@ export function RoomReviewDialog({
     throw new Error(`[FAIL-FAST] Review dialog has no page ${pageIndex}`);
   }
   return (
-    <RoomDialog
+    <PanelDialog
       title={REVIEW_TITLE}
       {...(page.label === null ? {} : { subtitle: page.label })}
       testId={TESTIDS.roomReviewDialog}
@@ -139,6 +139,6 @@ export function RoomReviewDialog({
       }
     >
       <ReviewDocumentView key={page.key} document={document} pageIndex={pageIndex} mode="screen" />
-    </RoomDialog>
+    </PanelDialog>
   );
 }

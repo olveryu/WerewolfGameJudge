@@ -16,7 +16,7 @@ import { useNavigate } from 'react-router';
 //#cap identityViewing
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
 import { RevealRoleCardModal } from '@/features/room/components/RevealRoleCardModal';
-import { RoleCardDialog } from '@/features/room/components/RoleCard';
+import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
 //#end
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
 import { RoomGameSummary } from '@/features/room/components/RoomGameSummary';
@@ -256,7 +256,7 @@ function __GAME_PASCAL__RoomContent(
             onClose={screen.roleViewing.close}
           />
           {previewRole !== null && (
-            <RoleCardDialog role={toRevealRoleData(previewRole)} onClose={() => setPreviewRole(null)} />
+            <RoleIntroSheet role={toRevealRoleData(previewRole)} onClose={() => setPreviewRole(null)} />
           )}
 //#end
           {screen.reviewOverlay}

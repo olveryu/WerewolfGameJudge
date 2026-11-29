@@ -1,10 +1,8 @@
 /**
- * BoardStrategyModal — board strategy bottom sheet; hidden when boardName is null.
- * Shared by the room screen, the board picker and the encyclopedia.
+ * BoardStrategyModal — one board's strategy in the large panel; hidden when boardName is null.
+ * The one strategy surface: the room screen, the board picker and the encyclopedia all open it.
  */
-import { BottomSheet } from '@/components/BottomSheet';
-import { IconButton } from '@/components/IconButton';
-import IconClose from '~icons/ion/close';
+import { PanelDialog } from '@/components/PanelDialog';
 
 import { BoardStrategyContent } from './BoardStrategyContent';
 
@@ -16,16 +14,15 @@ export function BoardStrategyModal({
   readonly onClose: () => void;
 }) {
   if (boardName === null) return null;
-  const title = `${boardName} · 攻略`;
   return (
-    <BottomSheet title={title} onClose={onClose}>
-      <div className="board-strategy-sheet">
-        <header className="board-strategy-sheet-header">
-          <h2 className="board-strategy-sheet-title">{title}</h2>
-          <IconButton label="关闭" icon={<IconClose aria-hidden />} onClick={onClose} />
-        </header>
-        <BoardStrategyContent boardName={boardName} />
-      </div>
-    </BottomSheet>
+    <PanelDialog
+      title={`${boardName} · 攻略`}
+      onClose={onClose}
+      closeLabel="关闭攻略"
+      dismissOnEscape
+      footer={null}
+    >
+      <BoardStrategyContent boardName={boardName} />
+    </PanelDialog>
   );
 }

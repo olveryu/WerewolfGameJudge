@@ -15,7 +15,7 @@ import {
 } from '@game-judge/game-engine/games/werewolf/public';
 import { useState } from 'react';
 
-import { RoomDialog } from '@/features/room/components/RoomDialog';
+import { PanelDialog } from '@/components/PanelDialog';
 import { FactionRoleList } from '@/games/werewolf/components/FactionRoleList';
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
 import { computeFactionStats } from '@/games/werewolf/screens/ConfigScreen/configHelpers';
@@ -166,7 +166,7 @@ export function BoardNominationModal({
 
   return (
     <>
-      <RoomDialog
+      <PanelDialog
         title={`板子建议（${entries.length}）`}
         onClose={onClose}
         dismissOnEscape
@@ -196,7 +196,7 @@ export function BoardNominationModal({
             />
           ))
         )}
-      </RoomDialog>
+      </PanelDialog>
 
       <RoleCardSimple
         visible={previewRoleId !== null}

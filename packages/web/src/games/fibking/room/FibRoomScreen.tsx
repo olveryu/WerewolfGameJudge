@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
-import { RoleCardDialog } from '@/features/room/components/RoleCard';
+import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
 import {
   type RoomInformation,
@@ -157,10 +157,9 @@ function FibRoomContent(
             />
           )}
           {previewRole !== null && (
-            <RoleCardDialog
+            <RoleIntroSheet
               role={toFibRolePreviewData(previewRole)}
               onClose={() => setPreviewRole(null)}
-              confirmText="知道了"
             />
           )}
           {screen.reviewOverlay}

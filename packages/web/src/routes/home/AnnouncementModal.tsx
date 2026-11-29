@@ -7,7 +7,7 @@ import './AnnouncementModal.css';
 
 import { Suspense, useState } from 'react';
 
-import { CenterDialog } from '@/components/CenterDialog';
+import { PanelDialog } from '@/components/PanelDialog';
 import { Spinner } from '@/components/Spinner';
 import { TabList, TabPanel, Tabs } from '@/components/Tabs';
 import { ANNOUNCEMENT_VERSIONS, ANNOUNCEMENTS } from '@/config/announcements';
@@ -16,13 +16,11 @@ import { FeedbackTab } from '@/features/feedback/components/FeedbackTab';
 import { useUnreadFeedback } from '@/features/feedback/queries/useUnreadFeedback';
 import type { ClientGameAnnouncementTab } from '@/games/catalog';
 import { TESTIDS } from '@/testids';
-import IconMegaphoneOutline from '~icons/ion/megaphone-outline';
 
 const CHANGELOG_TAB = 'changelog';
 const FEEDBACK_TAB = 'feedback';
 
 interface AnnouncementModalProps {
-  readonly open: boolean;
   readonly gameTabs: readonly ClientGameAnnouncementTab[];
   readonly onClose: () => void;
 }
@@ -51,25 +49,20 @@ function ChangelogList() {
 }
 
 /** "公告与反馈" modal: changelog, game-owned tabs, then feedback. */
-export function AnnouncementModal({ open, gameTabs, onClose }: AnnouncementModalProps) {
+export function AnnouncementModal({ gameTabs, onClose }: AnnouncementModalProps) {
   const { user } = useAuthContext();
   const { data: unreadFeedbackCount, setUnreadFeedbackCount } = useUnreadFeedback();
   const hasUnreadFeedback = unreadFeedbackCount !== undefined && unreadFeedbackCount > 0;
   const [activeTab, setActiveTab] = useState(CHANGELOG_TAB);
 
   return (
-    <CenterDialog
-      open={open}
-      onClose={onClose}
+    <PanelDialog
       title="公告与反馈"
-      beforeTitle={
-        <span className="announcement-header-icon">
-          <IconMegaphoneOutline aria-hidden />
-        </span>
-      }
-      density="compact"
-      closeButtonLabel="关闭公告"
-      closeButtonTestId={TESTIDS.homeAnnouncementCloseButton}
+      onClose={onClose}
+      closeLabel="关闭公告"
+      closeTestId={TESTIDS.homeAnnouncementCloseButton}
+      dismissOnEscape
+      footer={null}
     >
       <Tabs value={activeTab} onValueChange={setActiveTab} lazy>
         <div className="announcement-tabs">
@@ -113,6 +106,6 @@ export function AnnouncementModal({ open, gameTabs, onClose }: AnnouncementModal
           </div>
         </TabPanel>
       </Tabs>
-    </CenterDialog>
+    </PanelDialog>
   );
 }

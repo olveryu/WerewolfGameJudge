@@ -1,4 +1,5 @@
 .bottom-sheet {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -11,6 +12,10 @@
   box-shadow: var(--surface-sheet-shadow);
 }
 
+.bottom-sheet[data-size='tall'] {
+  height: 85dvh;
+}
+
 .bottom-sheet-handle {
   align-self: center;
   width: var(--space-xlarge);
@@ -18,6 +23,15 @@
   margin: var(--space-small) 0 var(--space-tight);
   border-radius: var(--radius-pill);
   background: var(--color-border);
+}
+
+/* Over full-bleed content: above it, in the corner, like the decision card's flush close key. */
+.bottom-sheet-corner-close {
+  position: absolute;
+  z-index: var(--layer-dialog-close);
+  top: var(--space-tight);
+  right: var(--space-tight);
+  display: flex;
 }
 
 /* Heading row moved from the draw-guess ranking sheet, its first user. */
@@ -46,4 +60,32 @@
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
   line-height: var(--line-caption);
+}
+
+/* Under the sheet's own heading row: the children's padded, scrolling column. */
+.bottom-sheet-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-medium);
+  min-height: 0;
+  padding: 0 var(--space-large) max(var(--space-xlarge), env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* A confirm row below takes the home-indicator inset itself. */
+.bottom-sheet-body[data-has-footer='true'] {
+  padding-bottom: var(--space-small);
+}
+
+/* From 600px the sheet is lifted off the bottom edge into a card (AppDialog.css): round every corner, drop the drag handle. */
+@media (min-width: 600px) {
+  .bottom-sheet {
+    border-radius: var(--radius-card);
+  }
+
+  .bottom-sheet-handle {
+    display: none;
+  }
 }

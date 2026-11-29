@@ -2,8 +2,7 @@ import './InstallMenuItem.css';
 
 import { useState } from 'react';
 
-import { Button } from '@/components/Button';
-import { CenterDialog } from '@/components/CenterDialog';
+import { InfoSheet } from '@/components/InfoSheet';
 import { usePWAInstall } from '@/features/home/usePWAInstall';
 import { handleError } from '@/utils/errorPipeline';
 import { homeLog } from '@/utils/logger';
@@ -57,26 +56,27 @@ export function InstallMenuItem() {
         <IconDownloadOutline aria-hidden="true" />
         安装到主屏幕
       </button>
-      <CenterDialog
-        open={guideOpen}
-        onClose={() => setGuideOpen(false)}
-        title="添加到主屏幕"
-        subtitle="按以下步骤操作，即可像 App 一样使用"
-      >
-        <ol className="install-guide-steps">
-          {steps.map((step, index) => (
-            <li key={STEP_NUMBERS[index]} className="install-guide-step">
-              <span className="install-guide-number" aria-hidden="true">
-                {STEP_NUMBERS[index]}
-              </span>
-              <span>{step}</span>
-            </li>
-          ))}
-        </ol>
-        <div className="center-dialog-actions">
-          <Button onClick={() => setGuideOpen(false)}>知道了</Button>
-        </div>
-      </CenterDialog>
+      {guideOpen && (
+        <InfoSheet
+          title="添加到主屏幕"
+          onClose={() => setGuideOpen(false)}
+          header={{
+            description: '按以下步骤操作，即可像 App 一样使用',
+            closeLabel: '关闭添加到主屏幕',
+          }}
+        >
+          <ol className="install-guide-steps">
+            {steps.map((step, index) => (
+              <li key={STEP_NUMBERS[index]} className="install-guide-step">
+                <span className="install-guide-number" aria-hidden="true">
+                  {STEP_NUMBERS[index]}
+                </span>
+                <span>{step}</span>
+              </li>
+            ))}
+          </ol>
+        </InfoSheet>
+      )}
     </>
   );
 }

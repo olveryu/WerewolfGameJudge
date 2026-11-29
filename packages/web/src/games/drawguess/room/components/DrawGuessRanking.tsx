@@ -1,4 +1,4 @@
-import { BottomSheet } from '@/components/BottomSheet';
+import { InfoSheet } from '@/components/InfoSheet';
 
 import { DrawGuessScoreboard, type DrawGuessScoreboardRow } from './DrawGuessScoreboard';
 
@@ -14,18 +14,16 @@ export function DrawGuessRankingSheet({
   readonly onClose: () => void;
 }) {
   return (
-    <BottomSheet
+    <InfoSheet
       title="本局总排名"
       onClose={onClose}
       header={{ description: '累计总分排名 · 同分并列', closeLabel: '关闭总排名' }}
     >
-      <div className="drawguess-ranking-body">
-        <DrawGuessScoreboard
-          title="玩家积分"
-          competitionRanking
-          rows={rows.map((row) => ({ ...row, roundScore: null }))}
-        />
-      </div>
-    </BottomSheet>
+      <DrawGuessScoreboard
+        title="玩家积分"
+        competitionRanking
+        rows={rows.map((row) => ({ ...row, roundScore: null }))}
+      />
+    </InfoSheet>
   );
 }

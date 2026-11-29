@@ -8,8 +8,8 @@ import './AvalonStageModal.css';
 import { type AvalonPlay, type AvalonViewModel } from '@game-judge/game-engine/games/avalon/public';
 
 import { Button } from '@/components/Button';
-import { CenterDialog } from '@/components/CenterDialog';
 import { ChoiceCard } from '@/components/ChoiceCard';
+import { DecisionDialog } from '@/components/DecisionDialog';
 import { PendingSeatsRow } from '@/features/room/components/PendingSeatsRow';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { confirmAction } from '@/features/room/confirm';
@@ -50,12 +50,25 @@ export function AvalonQuestModal({
   const confirmPlay = (play: AvalonPlay) =>
     confirmAction({ label: `打出${PLAY_COPY[play]}`, onConfirm: () => onPlay(play) });
   return (
-    <CenterDialog
+    <DecisionDialog
       open
       onClose={onClose}
       title={`${formatAvalonRoundLabel(viewModel.questResults.length + 1)} · 任务执行`}
       testId={TESTIDS.avalonQuestModal}
       requireConfirmation={instruction.isTeamMember && instruction.myPlay === null}
+      actions={{
+        kind: 'buttons',
+        node: instruction.myPlay !== null && (
+          <Button
+            variant="secondary"
+            size="lg"
+            onClick={onClose}
+            data-testid={TESTIDS.avalonQuestClose}
+          >
+            关闭
+          </Button>
+        ),
+      }}
     >
       <div className="avalon-stage-team">
         <span className="avalon-stage-team-title">本轮队员</span>
@@ -116,16 +129,6 @@ export function AvalonQuestModal({
             ? '秘密出牌：点选一张卡，出了什么牌不公开。'
             : '等待队员出牌…'}
       </p>
-      {instruction.myPlay !== null && (
-        <Button
-          variant="secondary"
-          size="lg"
-          onClick={onClose}
-          data-testid={TESTIDS.avalonQuestClose}
-        >
-          关闭
-        </Button>
-      )}
-    </CenterDialog>
+    </DecisionDialog>
   );
 }
