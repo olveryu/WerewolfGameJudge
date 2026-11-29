@@ -5,7 +5,7 @@
   display: flex;
   width: var(--panel-dialog-width);
   flex-direction: column;
-  max-height: 85vh;
+  max-height: 85dvh;
   overflow: hidden;
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-card);
@@ -46,6 +46,14 @@
 }
 
 .panel-dialog-body {
+  /*
+   * A page shown inside the panel (board picker, settings, encyclopedia, music) reads these so
+   * its own scroller stands down to the panel's: chaining to the body, no own height cap.
+   */
+  --in-panel-overscroll: auto;
+  --in-panel-list-height: none;
+  --in-panel-list-overflow: visible;
+
   flex-shrink: 1;
   overflow-y: auto;
   overscroll-behavior: contain;

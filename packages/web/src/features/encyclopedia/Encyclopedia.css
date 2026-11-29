@@ -94,12 +94,8 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.panel-dialog-body .encyclopedia-scroll,
-.panel-dialog-body .encyclopedia-list {
-  overscroll-behavior-y: auto;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: var(--in-panel-overscroll, contain);
 }
 
 /* Segment toolbar: search, filter chips, active filter */
@@ -188,7 +184,8 @@
   min-height: 0;
   padding-bottom: max(var(--space-xlarge), env(safe-area-inset-bottom));
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: var(--in-panel-overscroll, contain);
 }
 
 .encyclopedia-section-header {

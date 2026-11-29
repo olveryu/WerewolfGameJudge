@@ -91,7 +91,13 @@ describe('DecisionDialog', () => {
         {null}
       </DecisionDialog>
     );
-    expect(missing).toBeDefined();
+    const empty = (
+      // @ts-expect-error A buttons ending needs the keys themselves, not an empty slot.
+      <DecisionDialog open onClose={null} title="t" actions={{ kind: 'buttons', node: null }}>
+        {null}
+      </DecisionDialog>
+    );
+    expect([missing, empty]).toHaveLength(2);
   });
 });
 

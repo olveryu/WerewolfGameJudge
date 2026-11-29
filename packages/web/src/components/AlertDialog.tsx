@@ -118,6 +118,11 @@ export function AlertDialog({
           ? {
               kind: 'buttons',
               node: <AlertDialogActions buttons={buttons} buttonTestId={testIds.button} />,
+              layout: buttons.every((button) => button.quiet === true)
+                ? 'quiet'
+                : buttons.length > 2
+                  ? 'stacked'
+                  : 'row',
             }
           : { kind: 'auto', reason: 'A status without keys; its caller closes it when done.' }
       }
@@ -148,11 +153,7 @@ function AlertDialogActions({
   };
 
   return (
-    <div
-      className="decision-dialog-actions"
-      data-stacked={buttons.length > 2}
-      data-quiet={buttons.every((button) => button.quiet === true)}
-    >
+    <>
       {orderButtons(buttons).map((button, index) => (
         <Button
           key={button.text}
@@ -166,6 +167,6 @@ function AlertDialogActions({
           {button.text}
         </Button>
       ))}
-    </div>
+    </>
   );
 }

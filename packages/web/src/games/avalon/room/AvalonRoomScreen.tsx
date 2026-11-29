@@ -11,6 +11,7 @@ import { useNavigate } from 'react-router';
 
 import { IconButton } from '@/components/IconButton';
 import { RevealRoleCardModal } from '@/features/room/components/RevealRoleCardModal';
+import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
 import { RoomAudioResumeDialog } from '@/features/room/components/RoomAudioResumeDialog';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
 import { RoomGameSettings, RoomGameSummary } from '@/features/room/components/RoomGameSummary';
@@ -458,28 +459,24 @@ function AvalonRoomContent(
             visible={screen.audioResume.isDue}
             onContinue={screen.audioResume.continueGame}
           />
-          {/* 身份卡（查看记录确认后弹）与板子信息的角色预览共用一个弹窗；预览无揭示动效。 */}
           <RevealRoleCardModal
-            visible={screen.rolePreviewId !== null || screen.roleViewing.isOpen}
-            roleKey={screen.rolePreviewId ?? viewModel?.myRole ?? null}
+            visible={screen.roleViewing.isOpen}
+            roleKey={viewModel?.myRole ?? null}
             toRoleData={toRevealRoleData}
-            effectType={
-              screen.rolePreviewId !== null || screen.controlledSeat !== null
-                ? null
-                : screen.equippedRevealEffect
-            }
-            shouldPlay={screen.rolePreviewId === null && screen.roleViewing.shouldPlayAnimation}
+            effectType={screen.controlledSeat !== null ? null : screen.equippedRevealEffect}
+            shouldPlay={screen.roleViewing.shouldPlayAnimation}
             allRoles={screen.roleCardAllRoles}
             remainingCards={screen.roleViewing.remainingCards}
-            confirmDisabled={
-              screen.rolePreviewId === null && screen.roleViewing.isConfirmationDisabled
-            }
-            requireConfirmation={screen.rolePreviewId === null}
-            onClose={() => {
-              if (screen.rolePreviewId !== null) screen.setRolePreviewId(null);
-              else screen.roleViewing.close();
-            }}
+            confirmDisabled={screen.roleViewing.isConfirmationDisabled}
+            requireConfirmation
+            onClose={screen.roleViewing.close}
           />
+          {screen.rolePreviewId !== null && (
+            <RoleIntroSheet
+              role={toRevealRoleData(screen.rolePreviewId)}
+              onClose={() => screen.setRolePreviewId(null)}
+            />
+          )}
           {viewModel !== null &&
           phase.kind === 'voteResult' &&
           voteResult !== null &&

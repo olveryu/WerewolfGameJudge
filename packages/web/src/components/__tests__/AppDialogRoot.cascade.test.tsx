@@ -61,7 +61,7 @@ const CASES: readonly Case[] = [
         onClose={onClose}
         title="详情"
         testId={CONTENT_ID}
-        actions={{ kind: 'buttons', node: null }}
+        actions={{ kind: 'auto', reason: 'Cascade fixture: dismissed by Escape or the backdrop.' }}
       >
         内容
       </DecisionDialog>

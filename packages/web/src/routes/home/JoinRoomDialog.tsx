@@ -46,14 +46,14 @@ export function JoinRoomDialog({ open, onClose, onJoin }: JoinRoomDialogProps) {
       actions={{
         kind: 'buttons',
         node: (
-          <div className="decision-dialog-actions">
+          <>
             <Button variant="secondary" onClick={close} data-testid={TESTIDS.joinRoomCancelButton}>
               取消
             </Button>
             <Button onClick={join} data-testid={TESTIDS.joinRoomSubmitButton}>
               加入
             </Button>
-          </div>
+          </>
         ),
       }}
     >

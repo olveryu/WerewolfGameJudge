@@ -38,7 +38,7 @@ export function UndercoverRevealModal({
       actions={{
         kind: 'buttons',
         node: (
-          <div className="decision-dialog-actions">
+          <>
             <Button
               variant="secondary"
               size="lg"
@@ -58,7 +58,7 @@ export function UndercoverRevealModal({
               <IconPersonRemoveOutline aria-hidden />
               确认出局
             </Button>
-          </div>
+          </>
         ),
       }}
     >

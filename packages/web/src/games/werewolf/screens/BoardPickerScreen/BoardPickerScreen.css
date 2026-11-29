@@ -49,11 +49,8 @@
   min-height: 0;
   padding-bottom: calc(var(--space-xxlarge) + var(--space-xlarge));
   overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.panel-dialog-body .board-picker-list {
-  overscroll-behavior-y: auto;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: var(--in-panel-overscroll, contain);
 }
 
 .board-picker-section-header {

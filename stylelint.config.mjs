@@ -125,6 +125,8 @@ const SHARED_COMPONENT_CLASSES = {
   'packages/web/src/components/BottomSheet.css': ['bottom-sheet[\\w-]*'],
   'packages/web/src/components/Button.css': ['button', 'icon-button'],
   'packages/web/src/components/DecisionDialog.css': ['decision-dialog[\\w-]*'],
+  'packages/web/src/components/PanelDialog.css': ['panel-dialog[\\w-]*'],
+  'packages/web/src/components/PickerSheet.css': ['picker-sheet[\\w-]*'],
   'packages/web/src/components/Chip.css': ['chip'],
   'packages/web/src/components/nameStyles/nameStyles.css': ['name-style'],
   'packages/web/src/components/Checkbox.css': ['checkbox'],

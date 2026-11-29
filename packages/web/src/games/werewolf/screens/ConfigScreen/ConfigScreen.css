@@ -59,11 +59,8 @@
   min-height: 0;
   padding-bottom: var(--space-large);
   overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.panel-dialog-body .config-scroll {
-  overscroll-behavior-y: auto;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: var(--in-panel-overscroll, contain);
 }
 
 .config-card-roles {

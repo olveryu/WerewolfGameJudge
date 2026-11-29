@@ -16,5 +16,5 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-medium);
-  width: min(82vw, 360px);
+  width: var(--size-role-card-width);
 }

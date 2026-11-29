@@ -266,6 +266,8 @@ async function enterFixtureRoom(
   await page.getByTestId(TESTIDS.gameConfigSubmit(gameType)).click();
   const room = new RoomPage(page);
   await room.waitForReady('host');
+  // The submit tap leaves the pointer over the room's hand; park it so no card shows its hover lift.
+  await page.mouse.move(0, 0);
   await pauseFixtureClock(page, fixture);
   return room;
 }

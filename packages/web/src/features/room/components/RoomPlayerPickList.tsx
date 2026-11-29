@@ -296,30 +296,26 @@ export function RoomPlayerPickDialog({
       testId={testIds.modal}
       actions={{
         kind: 'buttons',
+        note: props.footerNote,
         node: (
-          <footer className="room-player-pick-footer">
-            {props.footerNote !== undefined && (
-              <p className="room-player-pick-note">{props.footerNote}</p>
-            )}
-            <div className="room-player-pick-actions">
-              <Button
-                variant="ghost"
-                disabled={props.isSubmitting}
-                onClick={props.onClose}
-                data-testid={testIds.cancel}
-              >
-                {cancelLabel}
-              </Button>
-              <Button
-                loading={props.isSubmitting}
-                disabled={!canConfirm(props.mode, selection.length)}
-                onClick={() => props.onConfirm(selection)}
-                data-testid={testIds.confirm}
-              >
-                {resolveConfirmLabel(props.confirmLabel, selection.length)}
-              </Button>
-            </div>
-          </footer>
+          <>
+            <Button
+              variant="ghost"
+              disabled={props.isSubmitting}
+              onClick={props.onClose}
+              data-testid={testIds.cancel}
+            >
+              {cancelLabel}
+            </Button>
+            <Button
+              loading={props.isSubmitting}
+              disabled={!canConfirm(props.mode, selection.length)}
+              onClick={() => props.onConfirm(selection)}
+              data-testid={testIds.confirm}
+            >
+              {resolveConfirmLabel(props.confirmLabel, selection.length)}
+            </Button>
+          </>
         ),
       }}
     >

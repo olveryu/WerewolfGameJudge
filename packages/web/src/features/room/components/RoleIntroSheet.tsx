@@ -2,7 +2,7 @@
  * RoleIntroSheet — the one role introduction (overlay class 3, docs/DESIGN.md「浮层」): a role
  * chip, board row or encyclopedia entry opens the role's card in a look sheet. The game hands in
  * its own actions (AI pill, variant bar, add to / remove from the board) as `footer`; the sheet's
- * corner key, backdrop and swipe are its one way out. The identity card of the view-identity
+ * corner key, backdrop and Escape are its way out. The identity card of the view-identity
  * flow stays `RoleCardDialog`.
  */
 import './RoleCard.css';

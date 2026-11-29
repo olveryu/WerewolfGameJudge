@@ -1,6 +1,6 @@
 import './DecisionDialog.css';
 
-import { Fragment, type Key, type ReactNode } from 'react';
+import { Fragment, type Key, type ReactElement, type ReactNode } from 'react';
 
 import { AppDialog } from '@/components/AppDialog';
 import { IconButton } from '@/components/IconButton';
@@ -14,7 +14,15 @@ import IconClose from '~icons/ion/close';
  * the card has no keys.
  */
 export type DecisionActions =
-  | { readonly kind: 'buttons'; readonly node: ReactNode }
+  | {
+      readonly kind: 'buttons';
+      /** The keys; the dialog lays them out as its last row. */
+      readonly node: ReactElement;
+      /** `stacked`: three or more keys, one per line. `quiet`: only auxiliary keys, centred. */
+      readonly layout?: 'row' | 'stacked' | 'quiet';
+      /** A caption above the keys (what confirming does). */
+      readonly note?: ReactNode;
+    }
   | { readonly kind: 'form' }
   | { readonly kind: 'auto'; readonly reason: string };
 
@@ -148,7 +156,16 @@ export function DecisionDialog({
                 </AppDialog.Description>
               )}
               {children}
-              {actions.kind === 'buttons' && actions.node}
+              {actions.kind === 'buttons' && (
+                <div className="decision-dialog-footer">
+                  {actions.note !== undefined && (
+                    <p className="decision-dialog-note">{actions.note}</p>
+                  )}
+                  <div className="decision-dialog-actions" data-layout={actions.layout ?? 'row'}>
+                    {actions.node}
+                  </div>
+                </div>
+              )}
             </Fragment>
           </AppDialog.Content>
         </AppDialog.Positioner>

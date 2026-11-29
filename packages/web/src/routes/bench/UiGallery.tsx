@@ -124,14 +124,14 @@ function GalleryOverlayView({
           actions={{
             kind: 'buttons',
             node: (
-              <div className="decision-dialog-actions">
+              <>
                 <Button variant="secondary" onClick={onClose}>
                   取消
                 </Button>
                 <Button variant="danger" onClick={onClose}>
                   离开
                 </Button>
-              </div>
+              </>
             ),
           }}
         >
@@ -186,7 +186,7 @@ function GalleryOverlayView({
           header={{ description: null, closeLabel: '关闭' }}
           testId={TESTIDS.uiGalleryOverlay(overlay)}
         >
-          <p>看完就关：没有确认键，点外面、按 Esc 或下滑都能关闭。</p>
+          <p>看完就关：没有确认键，点外面、按 Esc 或点关闭键都能关闭。</p>
         </InfoSheet>
       );
     case 'panel':

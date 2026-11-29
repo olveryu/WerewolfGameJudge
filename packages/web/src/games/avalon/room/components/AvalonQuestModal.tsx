@@ -56,19 +56,23 @@ export function AvalonQuestModal({
       title={`${formatAvalonRoundLabel(viewModel.questResults.length + 1)} · 任务执行`}
       testId={TESTIDS.avalonQuestModal}
       requireConfirmation={instruction.isTeamMember && instruction.myPlay === null}
-      actions={{
-        kind: 'buttons',
-        node: instruction.myPlay !== null && (
-          <Button
-            variant="secondary"
-            size="lg"
-            onClick={onClose}
-            data-testid={TESTIDS.avalonQuestClose}
-          >
-            关闭
-          </Button>
-        ),
-      }}
+      actions={
+        instruction.myPlay === null
+          ? { kind: 'auto', reason: 'Members answer with the cards; the quest settles on its own.' }
+          : {
+              kind: 'buttons',
+              node: (
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  onClick={onClose}
+                  data-testid={TESTIDS.avalonQuestClose}
+                >
+                  关闭
+                </Button>
+              ),
+            }
+      }
     >
       <div className="avalon-stage-team">
         <span className="avalon-stage-team-title">本轮队员</span>

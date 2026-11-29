@@ -8,7 +8,10 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
-import { NotepadScreen } from '@/games/werewolf/screens/NotepadScreen/NotepadScreen';
+import {
+  NotepadScreen,
+  WerewolfNotepad,
+} from '@/games/werewolf/screens/NotepadScreen/NotepadScreen';
 import {
   getWerewolfNotepadRoundId,
   readWerewolfNotepad,
@@ -85,5 +88,36 @@ describe('NotepadScreen', () => {
     expect(screen.queryAllByRole('listitem')).toHaveLength(0);
     await user.click(screen.getByRole('button', { name: '返回' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/room/1234'));
+  });
+
+  it('closes only the role guess opened over the notepad panel and returns focus to the seat', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(
+      <WerewolfNotepad
+        activeNotepadRoom={{
+          userId: 'user-1',
+          roomId: 'room-1234',
+          gameState: buildWerewolfTestState({
+            roomCode: '1234',
+            templateRoles: ['wolf', 'seer', 'villager'],
+          }),
+        }}
+        surface={{ kind: 'dialog', onClose }}
+      />,
+    );
+    const panel = screen.getByRole('dialog', { name: '笔记' });
+    const seat = screen.getByRole('button', { name: '2号 角色猜测：未选择' });
+    await user.click(seat);
+    expect(screen.getByRole('dialog', { name: '座位 2 · 角色猜测' })).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: '座位 2 · 角色猜测' })).toBeNull(),
+    );
+    expect(screen.getByRole('dialog', { name: '笔记' })).toBe(panel);
+    expect(onClose).not.toHaveBeenCalled();
+    await waitFor(() => expect(seat).toHaveFocus());
   });
 });

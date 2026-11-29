@@ -159,7 +159,7 @@ export function RoomSeatConfirmModal({ model }: { readonly model: RoomSeatConfir
       actions={{
         kind: 'buttons',
         node: (
-          <div className="decision-dialog-actions">
+          <>
             <Button
               variant="secondary"
               disabled={model.isSubmitting}
@@ -175,7 +175,7 @@ export function RoomSeatConfirmModal({ model }: { readonly model: RoomSeatConfir
             >
               {model.isSubmitting ? copy.submittingText : copy.confirmText}
             </Button>
-          </div>
+          </>
         ),
       }}
     >
