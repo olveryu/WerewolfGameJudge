@@ -204,7 +204,7 @@ it('previews public role information without recording an identity view', async 
   await user.click(roleButton);
   expect(screen.getByRole('dialog', { name: '待定身份' })).toBeInTheDocument();
   expect(configurationDialog).toBeInTheDocument();
-  await user.click(screen.getByRole('button', { name: '知道了' }));
+  await user.click(screen.getByRole('button', { name: '关闭待定身份介绍' }));
   expect(screen.getByRole('dialog', { name: '本局配置' })).toBe(configurationDialog);
   await waitFor(() => expect(roleButton).toHaveFocus());
   expect(dispatch).not.toHaveBeenCalled();

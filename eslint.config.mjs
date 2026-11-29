@@ -573,6 +573,7 @@ export default tseslint.config(
             (name) => PACKAGE_ADAPTERS[name] === adapter,
           ),
           dialogPrimitive: adapter in DIALOG_PRIMITIVES,
+          sheetHost: SHEET_HOSTS.includes(adapter),
         }),
       },
     }),
