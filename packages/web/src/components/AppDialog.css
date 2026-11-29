@@ -73,6 +73,10 @@
   .app-dialog-content[data-motion='slide-up'][data-state='open'] {
     animation: app-dialog-slide-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
+
+  .app-dialog-content[data-motion='slide-in-end'][data-state='open'] {
+    animation: app-dialog-slide-in-end 150ms ease-out;
+  }
 }
 
 /* A sheet lifted off the edge enters like the card it now is. */
@@ -92,6 +96,12 @@
   from {
     opacity: 0;
     transform: scale(0.96);
+  }
+}
+
+@keyframes app-dialog-slide-in-end {
+  from {
+    transform: translateX(100%);
   }
 }
 

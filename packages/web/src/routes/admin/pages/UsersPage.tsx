@@ -1,25 +1,29 @@
+import './UsersPage.css';
+
 /** Explicit-search directory with indexed cursor navigation and recipient-scoped rewards. */
 import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
+import { Badge } from '@/components/Badge';
+import { Button } from '@/components/Button';
+import { Pressable } from '@/components/Pressable';
 import { SegmentedChoice } from '@/components/Tabs';
 import { TextField } from '@/components/TextField';
 import type { AdminUser } from '@/features/admin/model/adminContracts';
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
 import { fetchUsers } from '@/features/admin/services/adminApi';
 
-import { formatNumber } from '../components/Charts';
 import { CountryFilter } from '../components/CountryFilter';
 import {
   AsyncBoundary,
   CursorPager,
   DataTable,
   DateLabel,
+  formatNumber,
   PageHeading,
   Panel,
-  StatusBadge,
   type TableColumn,
 } from '../components/Primitives';
 import { UserDetails } from './UserDetails';
@@ -84,7 +88,7 @@ function UserDirectory({
           ? order === 'asc'
             ? ('ascending' as const)
             : ('descending' as const)
-          : ('none' as const),
+          : undefined,
       onSort: () => {
         const next = new URLSearchParams(parameters);
         next.set('sort', key);
@@ -113,7 +117,9 @@ function UserDirectory({
                 onChange={(event) => setSearch(event.target.value)}
               />
             </div>
-            <button type="submit">搜索</button>
+            <Button type="submit" variant="secondary">
+              搜索
+            </Button>
           </div>
           <div className="admin-directory-filters">
             <SegmentedChoice
@@ -176,29 +182,30 @@ function userColumns(
       key: 'name',
       label: '用户',
       render: (user) => (
-        <button
-          type="button"
-          className="admin-user-link"
+        <Pressable
+          fullWidth
           aria-label={`查看${user.displayName ?? '匿名用户'}的详情`}
           onClick={() => onSelect(user)}
         >
-          <span
-            className={`admin-avatar ${AVATAR_CONCENTRIC_CLASS}`}
-            data-anonymous={user.isAnonymous}
-          >
-            {(user.displayName ?? '匿').slice(0, 1)}
+          <span className="admin-user-link">
+            <span
+              className={`admin-avatar ${AVATAR_CONCENTRIC_CLASS}`}
+              data-anonymous={user.isAnonymous}
+            >
+              {(user.displayName ?? '匿').slice(0, 1)}
+            </span>
+            <span className="admin-user-identity">
+              {user.displayName ?? '匿名用户'}
+              <small>{user.email ?? user.id}</small>
+            </span>
           </span>
-          <span className="admin-user-identity">
-            {user.displayName ?? '匿名用户'}
-            <small>{user.email ?? user.id}</small>
-          </span>
-        </button>
+        </Pressable>
       ),
     },
     {
       key: 'type',
       label: '类型',
-      render: (user) => <StatusBadge>{user.isAnonymous ? '匿名' : '已注册'}</StatusBadge>,
+      render: (user) => <Badge tone="muted">{user.isAnonymous ? '匿名' : '已注册'}</Badge>,
     },
     {
       key: 'level',

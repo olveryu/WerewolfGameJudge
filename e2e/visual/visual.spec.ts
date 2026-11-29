@@ -52,6 +52,8 @@ const GALLERY_BLOCKS = [
   'choice-card',
   'badge',
   'chip',
+  'option-row',
+  'density',
   'tabs',
   'stepper',
   'seat-dot',

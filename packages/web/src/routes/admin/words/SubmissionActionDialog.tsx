@@ -1,11 +1,15 @@
 /** Human confirmation binds the selected content snapshot and retains one request id for retries. */
+import './SubmissionActionDialog.css';
+import './wordSubmissions.css';
+
 import type { WordSubmissionAction } from '@game-judge/game-engine/product/wordSupply';
 import { useId, useState } from 'react';
 
+import { Button } from '@/components/Button';
+import { DecisionDialog } from '@/components/DecisionDialog';
 import { TextArea } from '@/components/TextArea';
 import { wordSubmissionsApi } from '@/features/admin/services/wordSubmissionsApi';
 
-import { DetailDrawer } from '../components/Overlays';
 import { useSubmissionCommand } from './useSubmissionCommand';
 
 const SUBMISSION_ACTION_LABELS = {
@@ -51,35 +55,38 @@ export function SubmissionActionDialog({
     await wordSubmissionsApi.action(batchId, input);
     onComplete();
   });
-  // Dismiss and unpublish are destructive, so they keep the danger button;
-  // the reason is optional for every action.
+  // Dismiss and unpublish are destructive: an alert dialog with the danger key.
+  // The reason is optional for every action.
   const isDangerousAction = ['dismiss', 'unpublish'].includes(confirmation.action);
   const title = SUBMISSION_ACTION_LABELS[confirmation.action];
   return (
-    <DetailDrawer
-      variant="sheet"
+    <DecisionDialog
+      open
+      role={isDangerousAction ? 'alertdialog' : 'dialog'}
       title={title}
-      onClose={onClose}
-      preventClose={command.isPending}
-      footer={
-        <>
-          <button type="button" disabled={command.isPending} onClick={onClose}>
-            取消
-          </button>
-          <button
-            type="submit"
-            form={formId}
-            className={isDangerousAction ? 'admin-danger-solid' : 'admin-primary'}
-            disabled={command.isPending}
-          >
-            {command.isPending
-              ? '正在处理…'
-              : request !== null && command.error !== null
-                ? '重试同一请求'
-                : `${title} (${confirmation.items.length})`}
-          </button>
-        </>
-      }
+      onClose={command.isPending ? null : onClose}
+      actions={{
+        kind: 'buttons',
+        node: (
+          <>
+            <Button variant="secondary" disabled={command.isPending} onClick={onClose}>
+              取消
+            </Button>
+            <Button
+              type="submit"
+              form={formId}
+              variant={isDangerousAction ? 'danger' : 'primary'}
+              loading={command.isPending}
+            >
+              {command.isPending
+                ? '正在处理…'
+                : request !== null && command.error !== null
+                  ? '重试同一请求'
+                  : `${title} (${confirmation.items.length})`}
+            </Button>
+          </>
+        ),
+      }}
     >
       <form
         id={formId}
@@ -145,6 +152,6 @@ export function SubmissionActionDialog({
         )}
         {request !== null && <p className="admin-submission-note">请求标识：{request.id}</p>}
       </form>
-    </DetailDrawer>
+    </DecisionDialog>
   );
 }

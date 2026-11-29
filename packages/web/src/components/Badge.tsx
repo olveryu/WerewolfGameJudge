@@ -2,18 +2,26 @@ import './Badge.css';
 
 import type { ReactNode } from 'react';
 
-/** Accent of a badge: a faction, or `muted` for a group outside the factions. */
-export type BadgeTone = 'wolf' | 'god' | 'villager' | 'third' | 'muted';
+/**
+ * Accent of a badge: a faction, `muted` for a group outside the factions or a plain state, or a
+ * status (`success`, `warning`, `danger`).
+ */
+export type BadgeTone =
+  'wolf' | 'god' | 'villager' | 'third' | 'muted' | 'success' | 'warning' | 'danger';
+
+const STATUS_TONES: ReadonlySet<BadgeTone> = new Set(['success', 'warning', 'danger']);
 
 /**
  * A small outlined label in its tone's color (role names, counts, states). A button when it has
- * an action; `showChevron` then marks it as opening something.
+ * an action; `showChevron` then marks it as opening something. A status tone leads with a dot,
+ * and a status always carries its text: the color never speaks alone.
  */
 export function Badge({
   tone,
   size = 'sm',
   onPress,
   showChevron = false,
+  title,
   children,
 }: {
   readonly tone: BadgeTone;
@@ -22,8 +30,11 @@ export function Badge({
   /** When provided, the badge is a button. */
   readonly onPress?: () => void;
   readonly showChevron?: boolean;
+  /** A longer note on the label (the native tooltip). */
+  readonly title?: string;
   readonly children: ReactNode;
 }) {
+  const dot = STATUS_TONES.has(tone) ? <span className="badge-dot" aria-hidden="true" /> : null;
   const chevron = showChevron ? (
     <span className="badge-chevron" aria-hidden="true">
       ›
@@ -31,14 +42,23 @@ export function Badge({
   ) : null;
   if (onPress === undefined) {
     return (
-      <span className="badge" data-size={size} data-tone={tone}>
+      <span className="badge" data-size={size} data-tone={tone} title={title}>
+        {dot}
         {children}
         {chevron}
       </span>
     );
   }
   return (
-    <button type="button" className="badge" data-size={size} data-tone={tone} onClick={onPress}>
+    <button
+      type="button"
+      className="badge"
+      data-size={size}
+      data-tone={tone}
+      title={title}
+      onClick={onPress}
+    >
+      {dot}
       {children}
       {chevron}
     </button>

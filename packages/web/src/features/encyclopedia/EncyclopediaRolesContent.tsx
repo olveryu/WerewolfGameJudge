@@ -9,11 +9,11 @@ import type { ReactNode } from 'react';
 
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
+import { OptionRow } from '@/components/OptionRow';
 import { PickerSheet } from '@/components/PickerSheet';
 import { TextField } from '@/components/TextField';
 import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
 import { TESTIDS } from '@/testids';
-import IconCheckmark from '~icons/ion/checkmark';
 import IconSearch from '~icons/ion/search';
 
 import { EncyclopediaRoleListItem } from './EncyclopediaRoleListItem';
@@ -88,18 +88,14 @@ export function EncyclopediaRolesContent({
               const count = state.getTagCount(tag.key);
               if (count === 0 && !isActive) return null;
               return (
-                <button
+                <OptionRow
                   key={tag.key}
-                  type="button"
-                  className="encyclopedia-option"
-                  aria-pressed={isActive}
-                  data-testid={TESTIDS.encyclopediaTagFilter(tag.key)}
-                  onClick={() => state.handleTagPress(tag.key)}
-                >
-                  <span className="encyclopedia-option-label">{tag.label}</span>
-                  {count > 0 && <span className="encyclopedia-option-count">{count}</span>}
-                  {isActive && <IconCheckmark aria-hidden />}
-                </button>
+                  label={tag.label}
+                  count={count > 0 ? count : undefined}
+                  selected={isActive}
+                  testId={TESTIDS.encyclopediaTagFilter(tag.key)}
+                  onPress={() => state.handleTagPress(tag.key)}
+                />
               );
             })}
           </div>

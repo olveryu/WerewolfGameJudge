@@ -1,10 +1,12 @@
 /** Password-gated layout for the independent admin workspace. */
 import './admin.css';
+import './AdminPage.css';
 
 import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
+import { Button } from '@/components/Button';
 import { TextField } from '@/components/TextField';
 import { verifyAdminPassword } from '@/features/admin/services/adminAuth';
 import {
@@ -105,7 +107,7 @@ export function AdminPage() {
               <div className="admin-brand-mark">
                 <IconLockClosedOutline aria-hidden />
               </div>
-              <h2>进入管理后台</h2>
+              <h2 className="admin-page-title">进入管理后台</h2>
               <p className="admin-muted">数据、运营与运行状况，尽在一个工作台。</p>
               {localMockMode && (
                 <p className="admin-mock-banner" role="status">
@@ -127,13 +129,9 @@ export function AdminPage() {
                   {error}
                 </p>
               )}
-              <button
-                type="submit"
-                className="admin-primary"
-                disabled={verifying || !password.trim()}
-              >
+              <Button type="submit" fullWidth loading={verifying} disabled={!password.trim()}>
                 {verifying ? '正在验证…' : '进入工作台'}
-              </button>
+              </Button>
             </form>
           </main>
         </>

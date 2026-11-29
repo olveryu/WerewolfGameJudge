@@ -605,7 +605,7 @@ describe('admin workspace', () => {
       await userEvent.click(screen.getByRole('button', { name: '进入后台' }));
       await userEvent.click(await screen.findByRole('link', { name: '瞎掰王' }));
       await screen.findByRole('button', { name: '查看导航词审核详情' });
-      await userEvent.click(screen.getByRole('button', { name: 'Agent 授权' }));
+      await userEvent.click(screen.getByRole('link', { name: 'Agent 授权' }));
       await screen.findByRole('button', { name: '新建授权' });
       await userEvent.click(screen.getByRole('link', { name: '返回统一词库' }));
       await screen.findByRole('button', { name: '查看导航词审核详情' });
@@ -617,7 +617,7 @@ describe('admin workspace', () => {
       await waitFor(() => expect(view.router.state.location.search).toBe(''));
       await userEvent.click(await screen.findByRole('button', { name: '查看导航词审核详情' }));
       const drawer = await screen.findByRole('dialog', { name: '词条详情' });
-      await userEvent.click(within(drawer).getByRole('button', { name: '关闭' }));
+      await userEvent.click(within(drawer).getByRole('button', { name: '关闭详情' }));
       await waitFor(() =>
         expect(screen.queryByRole('dialog', { name: '词条详情' })).not.toBeInTheDocument(),
       );

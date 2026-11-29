@@ -1,8 +1,15 @@
 import './Button.css';
 
-import type { ButtonHTMLAttributes, Ref } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
+import { Link } from 'react-router';
 
-type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'outline' | 'soft';
+/**
+ * `danger-outline`: the entry to a destructive step that a decision card then confirms (reject,
+ * revoke): red ink and edge, no fill, so it never outweighs the primary key. `text`: a link-like
+ * key with no box (open a record, retry, go back).
+ */
+type ButtonVariant =
+  'primary' | 'secondary' | 'danger' | 'danger-outline' | 'ghost' | 'outline' | 'soft' | 'text';
 
 /** Paints a filled button in a faction's color (role cards, encyclopedia detail). */
 export type ButtonTone = 'wolf' | 'god' | 'villager' | 'third' | 'neutral';
@@ -21,7 +28,8 @@ interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'cla
 
 /**
  * The app's text button; native `<button>` with token-based variants. Its look comes only from
- * `variant`, `size`, `tone` and `fullWidth`: callers place it, the button styles itself.
+ * `variant`, `size`, `tone` and `fullWidth`: callers place it, the button styles itself. Inside a
+ * `--density: compact` region (tokens.css) it answers with shorter keys and quieter weights.
  */
 export function Button({
   variant = 'primary',
@@ -48,5 +56,30 @@ export function Button({
     >
       {children}
     </button>
+  );
+}
+
+/**
+ * A link drawn as a `Button` (the same sheet, variants and sizes): navigation that sits among
+ * keys or in running text (`variant="text"`, the default). `replace` swaps the history entry
+ * (a section switch inside one workspace, not a new page).
+ */
+export function ButtonLink({
+  to,
+  replace = false,
+  variant = 'text',
+  size = 'md',
+  children,
+}: {
+  readonly to: string;
+  readonly replace?: boolean;
+  readonly variant?: Exclude<ButtonVariant, 'danger' | 'danger-outline'>;
+  readonly size?: 'sm' | 'md';
+  readonly children: ReactNode;
+}) {
+  return (
+    <Link to={to} replace={replace} className="button" data-variant={variant} data-size={size}>
+      {children}
+    </Link>
   );
 }

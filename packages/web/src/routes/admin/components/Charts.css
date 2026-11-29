@@ -1,0 +1,73 @@
+.admin-meter {
+  font-size: var(--font-caption);
+  color: var(--color-text-secondary);
+}
+
+.admin-meter[data-tone='warning'] {
+  color: var(--color-warning);
+}
+
+.admin-meter[data-tone='danger'] {
+  color: var(--color-error);
+}
+
+.admin-quota-ring {
+  color: var(--color-primary);
+}
+
+.admin-quota-ring svg {
+  fill: none;
+  stroke-width: 8;
+}
+
+.admin-ring-track {
+  stroke: var(--color-surface-hover);
+}
+
+.admin-ring-value {
+  stroke: currentColor;
+  stroke-linecap: round;
+}
+
+.admin-quota-ring[data-tone='warning'] {
+  color: var(--color-warning);
+}
+
+.admin-quota-ring[data-tone='danger'] {
+  color: var(--color-error);
+}
+
+.admin-quota-ring strong {
+  font-size: var(--font-heading);
+  font-weight: var(--weight-semibold);
+}
+
+.admin-quota-ring span {
+  font-size: var(--font-caption-small);
+  color: var(--color-text-muted);
+}
+
+.admin-bar-list li > div {
+  font-size: var(--font-caption);
+}
+
+.admin-bar-list strong {
+  font-weight: var(--weight-medium);
+}
+
+.admin-chart-grid {
+  stroke: var(--color-border-light);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+.admin-chart-labels {
+  color: var(--color-text-muted);
+  font-size: var(--font-caption-small);
+}
+
+.admin-area-chart details,
+.admin-diagnostics {
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+}

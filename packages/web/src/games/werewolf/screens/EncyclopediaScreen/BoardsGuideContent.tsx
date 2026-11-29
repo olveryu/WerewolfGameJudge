@@ -16,6 +16,7 @@ import { useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
+import { OptionRow } from '@/components/OptionRow';
 import { PickerSheet } from '@/components/PickerSheet';
 import { TextField } from '@/components/TextField';
 import { BOARD_STRATEGY } from '@/games/werewolf/components/BoardStrategy/boardStrategyData';
@@ -25,7 +26,6 @@ import { BoardCard, estimateMaxChips } from '@/games/werewolf/screens/BoardPicke
 import { useBoardRolePreview } from '@/games/werewolf/screens/useBoardRolePreview';
 import { useViewportWidth } from '@/utils/useViewportWidth';
 import IconAlbumsOutline from '~icons/ion/albums-outline';
-import IconCheckmark from '~icons/ion/checkmark';
 import IconCloseCircle from '~icons/ion/close-circle';
 
 const CATEGORIES: readonly TemplateCategory[] = [
@@ -157,20 +157,16 @@ export function BoardsGuideContent({
             {ALL_BOARD_TAGS.map(({ tag, count }) => {
               const isActive = tagFilter === tag;
               return (
-                <button
+                <OptionRow
                   key={tag}
-                  type="button"
-                  className="encyclopedia-option"
-                  aria-pressed={isActive}
-                  onClick={() => {
+                  label={tag}
+                  count={count}
+                  selected={isActive}
+                  onPress={() => {
                     setTagFilter(isActive ? null : tag);
                     closeTagFilter();
                   }}
-                >
-                  <span className="encyclopedia-option-label">{tag}</span>
-                  <span className="encyclopedia-option-count">{count}</span>
-                  {isActive && <IconCheckmark aria-hidden />}
-                </button>
+                />
               );
             })}
           </div>

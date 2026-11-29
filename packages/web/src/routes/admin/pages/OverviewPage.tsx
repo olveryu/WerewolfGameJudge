@@ -1,7 +1,8 @@
 /** Overview reads only lightweight reports, never all three word libraries. */
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router';
 
+import { Badge } from '@/components/Badge';
+import { ButtonLink } from '@/components/Button';
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
 import {
   fetchD1Usage,
@@ -11,8 +12,14 @@ import {
   getTimeRange,
 } from '@/features/admin/services/adminApi';
 
-import { AreaChart, formatNumber, Meter, QuotaRing } from '../components/Charts';
-import { AsyncBoundary, PageHeading, Panel, StatTile, StatusBadge } from '../components/Primitives';
+import { AreaChart, Meter, QuotaRing } from '../components/Charts';
+import {
+  AsyncBoundary,
+  formatNumber,
+  PageHeading,
+  Panel,
+  StatTile,
+} from '../components/Primitives';
 
 /** Entry dashboard with independent error boundaries for each provider. */
 export function OverviewPage() {
@@ -54,7 +61,11 @@ export function OverviewPage() {
           title="D1 今日用量"
           description={`账号级 · UTC 日 · 约 ${hours} 小时后重置`}
           className="admin-span-5"
-          action={<Link to="/admin/d1">查看用量 →</Link>}
+          action={
+            <ButtonLink to="/admin/d1" size="sm">
+              查看用量 →
+            </ButtonLink>
+          }
         >
           <AsyncBoundary query={usage}>
             {(data) => (
@@ -99,9 +110,9 @@ export function OverviewPage() {
           description="应用记录的 HTTP 请求"
           className="admin-span-8"
           action={
-            <Link to="/admin/traffic" replace>
+            <ButtonLink to="/admin/traffic" replace size="sm">
               查看请求 →
-            </Link>
+            </ButtonLink>
           }
         >
           <AsyncBoundary query={traffic}>
@@ -109,7 +120,7 @@ export function OverviewPage() {
           </AsyncBoundary>
         </Panel>
         <Panel title="运营工作区" className="admin-span-4">
-          <h3>最近房间的恢复状态</h3>
+          <h3 className="admin-section-title">最近房间的恢复状态</h3>
           <AsyncBoundary query={rooms}>
             {(data) => {
               const failed = data.rooms.filter((room) => room.status === 'failed');
@@ -120,49 +131,49 @@ export function OverviewPage() {
                   </p>
                   {failed.length === 0 ? (
                     <div className="admin-recovery-summary">
-                      <StatusBadge tone="success">本页未发现恢复失败</StatusBadge>
-                      <Link to="/admin/rooms" replace>
+                      <Badge tone="success">本页未发现恢复失败</Badge>
+                      <ButtonLink to="/admin/rooms" replace size="sm">
                         查看房间目录 →
-                      </Link>
+                      </ButtonLink>
                     </div>
                   ) : (
                     <ul className="admin-link-list">
                       {failed.map((room) => (
                         <li key={room.id}>
-                          <Link to={`/admin/rooms?room=${room.code}`} replace>
+                          <ButtonLink to={`/admin/rooms?room=${room.code}`} replace size="sm">
                             #{room.code}
-                          </Link>
-                          <StatusBadge tone="danger">恢复失败</StatusBadge>
+                          </ButtonLink>
+                          <Badge tone="danger">恢复失败</Badge>
                         </li>
                       ))}
                     </ul>
                   )}
                   {failed.length > 0 && (
-                    <Link to="/admin/rooms" replace>
+                    <ButtonLink to="/admin/rooms" replace size="sm">
                       查看房间目录 →
-                    </Link>
+                    </ButtonLink>
                   )}
                 </>
               );
             }}
           </AsyncBoundary>
           <div className="admin-section-divider" />
-          <h3>词库管理</h3>
+          <h3 className="admin-section-title">词库管理</h3>
           <ul className="admin-link-list">
             <li>
-              <Link to="/admin/words/fibking" replace>
+              <ButtonLink to="/admin/words/fibking" replace size="sm">
                 瞎掰王 <span aria-hidden>↗</span>
-              </Link>
+              </ButtonLink>
             </li>
             <li>
-              <Link to="/admin/words/undercover" replace>
+              <ButtonLink to="/admin/words/undercover" replace size="sm">
                 谁是卧底 <span aria-hidden>↗</span>
-              </Link>
+              </ButtonLink>
             </li>
             <li>
-              <Link to="/admin/words/drawguess" replace>
+              <ButtonLink to="/admin/words/drawguess" replace size="sm">
                 你画我猜 <span aria-hidden>↗</span>
-              </Link>
+              </ButtonLink>
             </li>
           </ul>
         </Panel>

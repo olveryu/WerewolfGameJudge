@@ -1,14 +1,19 @@
 /** Server review evidence is presented separately from untrusted agent material and human decisions. */
+import './SubmissionItemDrawer.css';
+import './wordSubmissions.css';
+
 import type { WordSubmissionItem } from '@game-judge/game-engine/product/wordSupply';
 import { useQuery } from '@tanstack/react-query';
 
+import { Badge } from '@/components/Badge';
+import { Button } from '@/components/Button';
+import { PanelDialog } from '@/components/PanelDialog';
 import type { WordLibraryItem } from '@/features/admin/model/adminContracts';
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
 import { wordSubmissionsApi } from '@/features/admin/services/wordSubmissionsApi';
 import { gameDisplayName } from '@/games/catalog';
 
-import { DetailDrawer } from '../components/Overlays';
-import { AsyncBoundary, StatusBadge } from '../components/Primitives';
+import { AsyncBoundary } from '../components/Primitives';
 import type { SubmissionConfirmation } from './SubmissionActionDialog';
 import { useSubmissionCommand } from './useSubmissionCommand';
 import {
@@ -116,7 +121,7 @@ function MaterialValue({ value }: { value: unknown }) {
   );
 }
 
-/** Contextual actions remain in the drawer footer when long source text is expanded. */
+/** Contextual actions stay in the panel footer while long source text scrolls. */
 export function SubmissionItemDrawer({
   batchId,
   item,
@@ -145,76 +150,12 @@ export function SubmissionItemDrawer({
   const act = (action: SubmissionConfirmation['action'], target: WordSubmissionItem) =>
     onAction({ action, items: [target] });
   return (
-    <DetailDrawer
+    <PanelDialog
+      presentation="side"
       title="词条详情"
+      dismissOnEscape
       onClose={onClose}
-      footer={
-        <>
-          <button type="button" onClick={onClose}>
-            关闭
-          </button>
-          {fullItem !== undefined && (
-            <>
-              {isSelectableSubmission(fullItem) && (
-                <button
-                  type="button"
-                  className="admin-error"
-                  onClick={() => act('dismiss', fullItem)}
-                >
-                  拒绝此条…
-                </button>
-              )}
-              {['approved', 'failed'].includes(fullItem.status) && (
-                <button
-                  type="button"
-                  className="admin-primary"
-                  onClick={() => act('review', fullItem)}
-                >
-                  {fullItem.status === 'failed' ? '重试审核…' : '启动审核…'}
-                </button>
-              )}
-              {fullItem.status === 'passed' && (
-                <button
-                  type="button"
-                  className="admin-primary"
-                  onClick={() => act('publish', fullItem)}
-                >
-                  确认发布…
-                </button>
-              )}
-              {isEndorsableSubmission(fullItem) && (
-                <button type="button" onClick={() => act('endorse', fullItem)}>
-                  批准进入审核…
-                </button>
-              )}
-              {isUnendorsableSubmission(fullItem) && (
-                <button type="button" onClick={() => act('unendorse', fullItem)}>
-                  撤回批准…
-                </button>
-              )}
-              {isApprovableSubmission(fullItem) && (
-                <button type="button" onClick={() => act('approve', fullItem)}>
-                  人工通过…
-                </button>
-              )}
-              {['rejected', 'passed'].includes(fullItem.status) && (
-                <button type="button" onClick={() => act('review', fullItem)}>
-                  重新审核…
-                </button>
-              )}
-              {fullItem.status === 'published' && (
-                <button
-                  type="button"
-                  className="admin-error"
-                  onClick={() => act('unpublish', fullItem)}
-                >
-                  下架…
-                </button>
-              )}
-            </>
-          )}
-        </>
-      }
+      footer={fullItem === undefined ? null : submissionItemActions(fullItem, act)}
     >
       <AsyncBoundary query={batchQuery}>
         {(loadedBatch) => {
@@ -222,13 +163,15 @@ export function SubmissionItemDrawer({
           if (resolved === undefined) return <p className="admin-muted">该词条已不在此批次中。</p>;
           return (
             <>
-              <p className="admin-muted">
-                {gameDisplayName(loadedBatch.game)} / {resolved.category}
-              </p>
-              <h3 className="admin-submission-word">{resolved.title}</h3>
-              <SubmissionStatus status={resolved.status} />
-              <section className="admin-submission-detail">
-                <h3>投稿材料 · Agent 提供</h3>
+              <header className="admin-detail-head">
+                <p className="admin-muted">
+                  {gameDisplayName(loadedBatch.game)} / {resolved.category}
+                </p>
+                <h3 className="admin-submission-word">{resolved.title}</h3>
+                <SubmissionStatus status={resolved.status} />
+              </header>
+              <section className="admin-detail-section">
+                <h3 className="admin-section-title">投稿材料 · Agent 提供</h3>
                 <MaterialValue value={resolved.content} />
               </section>
               <SubmissionReviewDetails item={resolved} />
@@ -237,8 +180,8 @@ export function SubmissionItemDrawer({
                 item={resolved}
                 onRefresh={() => void batchQuery.refetch()}
               />
-              <section className="admin-submission-detail">
-                <h3>操作记录</h3>
+              <section className="admin-detail-section">
+                <h3 className="admin-section-title">操作记录</h3>
                 <AsyncBoundary query={audit}>
                   {(data) => (
                     <ol className="admin-submission-audit">
@@ -268,8 +211,65 @@ export function SubmissionItemDrawer({
           );
         }}
       </AsyncBoundary>
-    </DetailDrawer>
+    </PanelDialog>
   );
+}
+
+/**
+ * The record's actions for its status. The filled keys (start or retry review on approved and
+ * failed, publish on passed) are exclusive by status, so the footer has at most one; it ends
+ * the row, destructive entries lead it.
+ */
+function submissionItemActions(
+  item: WordSubmissionItem,
+  act: (action: SubmissionConfirmation['action'], target: WordSubmissionItem) => void,
+) {
+  // Order mirrors the hierarchy: destructive outline, then quiet secondaries, then the single filled
+  // primary; the two filled actions are gated on mutually exclusive statuses, so at most one renders.
+  const actions = [
+    isSelectableSubmission(item) && (
+      <Button key="dismiss" variant="danger-outline" onClick={() => act('dismiss', item)}>
+        拒绝此条…
+      </Button>
+    ),
+    item.status === 'published' && (
+      <Button key="unpublish" variant="danger-outline" onClick={() => act('unpublish', item)}>
+        下架…
+      </Button>
+    ),
+    isEndorsableSubmission(item) && (
+      <Button key="endorse" variant="secondary" onClick={() => act('endorse', item)}>
+        批准进入审核…
+      </Button>
+    ),
+    isUnendorsableSubmission(item) && (
+      <Button key="unendorse" variant="secondary" onClick={() => act('unendorse', item)}>
+        撤回批准…
+      </Button>
+    ),
+    isApprovableSubmission(item) && (
+      <Button key="approve" variant="secondary" onClick={() => act('approve', item)}>
+        人工通过…
+      </Button>
+    ),
+    ['rejected', 'passed'].includes(item.status) && (
+      <Button key="re-review" variant="secondary" onClick={() => act('review', item)}>
+        重新审核…
+      </Button>
+    ),
+    ['approved', 'failed'].includes(item.status) && (
+      <Button key="review" onClick={() => act('review', item)}>
+        {item.status === 'failed' ? '重试审核…' : '启动审核…'}
+      </Button>
+    ),
+    item.status === 'passed' && (
+      <Button key="publish" onClick={() => act('publish', item)}>
+        确认发布…
+      </Button>
+    ),
+  ].filter(Boolean);
+  // A reviewing row has no action; the dialog then renders no footer at all.
+  return actions.length === 0 ? null : <div className="admin-panel-actions">{actions}</div>;
 }
 
 /** A review whose dispatch was never confirmed can be re-confirmed here
@@ -295,13 +295,9 @@ function DrawerReviewDispatchNotice({
         <span>
           审核正在后台运行。请刷新进度；启动请求未确认时，可重新确认同一任务，不会产生第二次审核。
         </span>
-        <button
-          type="button"
-          disabled={dispatch.isPending}
-          onClick={() => dispatch.mutate([reviewId])}
-        >
+        <Button loading={dispatch.isPending} onClick={() => dispatch.mutate([reviewId])}>
           确认审核任务启动
-        </button>
+        </Button>
       </div>
       {dispatch.error !== null && (
         <p role="alert" className="admin-error-box">
@@ -314,8 +310,8 @@ function DrawerReviewDispatchNotice({
 
 function SubmissionReviewDetails({ item }: { item: WordSubmissionItem }) {
   return (
-    <section className="admin-submission-detail">
-      <h3>独立审核</h3>
+    <section className="admin-detail-section">
+      <h3 className="admin-section-title">独立审核</h3>
       {item.review === null ? (
         item.failure !== null ? (
           <>
@@ -340,15 +336,13 @@ function SubmissionReviewDetails({ item }: { item: WordSubmissionItem }) {
             {Object.entries(item.review.checks).map(([key, passed]) => (
               <li key={key}>
                 <span>{CHECK_LABELS[key] ?? key}</span>
-                <StatusBadge tone={passed ? 'success' : 'danger'}>
-                  {passed ? '通过' : '未通过'}
-                </StatusBadge>
+                <Badge tone={passed ? 'success' : 'danger'}>{passed ? '通过' : '未通过'}</Badge>
               </li>
             ))}
           </ul>
           <p>{item.review.reason}</p>
           {Object.keys(item.review.details).length > 0 && (
-            <details className="admin-submission-detail">
+            <details className="admin-detail-section">
               <summary>查看独立审核资料与引用</summary>
               <MaterialValue value={item.review.details} />
             </details>

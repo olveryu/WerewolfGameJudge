@@ -357,7 +357,7 @@ describe('unified library', () => {
     const drawer = await screen.findByRole('dialog', { name: '词条详情' });
     expect(wordSubmissionsApi.batch).toHaveBeenCalledWith(batchDetail.id, expect.any(AbortSignal));
     expect(within(drawer).getByRole('heading', { name: '玫瑰花' })).toBeVisible();
-    await user.click(within(drawer).getByRole('button', { name: '关闭' }));
+    await user.click(within(drawer).getByRole('button', { name: '关闭详情' }));
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: '词条详情' })).not.toBeInTheDocument(),
     );
@@ -757,7 +757,7 @@ describe('unified library', () => {
     await user.click(screen.getByRole('checkbox', { name: '选择玫瑰花' }));
     await user.click(screen.getByRole('checkbox', { name: '选择月季' }));
     await user.click(screen.getByRole('button', { name: '批量拒绝 2' }));
-    const dialog = await screen.findByRole('dialog', { name: '拒绝候选' });
+    const dialog = await screen.findByRole('alertdialog', { name: '拒绝候选' });
     // The reason box stays, but it is optional: submitting with it empty works.
     expect(within(dialog).getByRole('textbox', { name: '操作原因' })).not.toBeRequired();
     await user.click(within(dialog).getByRole('button', { name: '拒绝候选 (2)' }));

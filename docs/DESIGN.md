@@ -287,7 +287,19 @@ its render probe (`e2e/visual/avatarShapeProbe.ts`) measures every resting avata
 - Reuse the shared `Button` variants for actions, `ScreenHeader` for screen navigation and the
   four overlay purpose components ([浮层](#浮层)) for overlays.
 - Keep all shared `Button` and `IconButton` variants on the same soft-tactile depth; use semantic
-  color and size to express action priority rather than switching back to a heavier key.
+  color and size to express action priority rather than switching back to a heavier key. At most
+  one filled `primary` per view; quieter actions are `secondary`, `outline` or `text`, and an entry
+  to a destructive step is `danger-outline` (red text and border, unfilled) whose final answer is a
+  `DecisionDialog`. A link drawn as a key is `ButtonLink`; content that is itself the press target
+  (a sortable heading, a metric, a row identity) is `Pressable`; a row of a pick or page list is
+  `OptionRow`.
+- **Density.** A dense workspace sets `--density: compact` on its root (the admin console does;
+  `tokens.css` declares the default `regular`). Button, IconButton, Tabs/SegmentedChoice,
+  TextField and Chip answer through `@container style(--density: compact)`: keys md 36px, sm 32px,
+  the primary key medium weight, quiet keys normal weight on the surface with the light shadow
+  (texture kept, see Consistency). On a coarse pointer sm keys, icon keys and chips floor at 36px
+  and an invisible `::before` keeps each a 44px target, so neighbours a `--space-small` gap apart
+  never share a target. Overlays render on the body and keep the regular density.
 - The home page groups create, enter and recent-room actions before existing product links.
   Keep the room actions, game imagery, announcements and their interaction behavior intact.
 - Configuration controls, room hierarchy and game-owned panels follow
@@ -314,12 +326,12 @@ only by the shells and the registered class 5 exceptions (`DIALOG_PRIMITIVES` in
 Choosing among options? → class 2. Reading and closing? → class 3. Long content, tabs, a form or
 nested settings? → class 4.
 
-| Class    | Component        | Use for                                                                                                | Shape                                                                    | Way out                                                                                                                          |
-| -------- | ---------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| 1 Decide | `DecisionDialog` | confirm, a choice that cannot be undone, a private result to acknowledge, a short form (sign in, join) | centred card; an icon title is centred with its mark (Material 3 dialog) | `actions` is required: `buttons` (the answer keys), `form` (submit inside the form) or `auto` (ends on its own, with a `reason`) |
-| 2 Pick   | `PickerSheet`    | pick one or several, filter                                                                            | bottom sheet                                                             | backdrop, Escape; optional `confirm` row whose confirm is always the primary key and whose one secondary key is a ghost key      |
-| 3 Look   | `InfoSheet`      | an explanation, a roster, a ranking, a profile, a role introduction (`RoleIntroSheet`)                 | bottom sheet, `size="tall"` for a long table                             | backdrop, Escape, the close key; no confirm key                                                                                  |
-| 4 Panel  | `PanelDialog`    | long scrolling content, tabs, a form, nested settings                                                  | large centred panel with a fixed heading and optional fixed footer       | the close key (Escape with `dismissOnEscape`); `onClose: null` for a required step the room finishes itself                      |
+| Class    | Component        | Use for                                                                                                | Shape                                                                                                                                                                                                    | Way out                                                                                                                          |
+| -------- | ---------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| 1 Decide | `DecisionDialog` | confirm, a choice that cannot be undone, a private result to acknowledge, a short form (sign in, join) | centred card; an icon title is centred with its mark (Material 3 dialog)                                                                                                                                 | `actions` is required: `buttons` (the answer keys), `form` (submit inside the form) or `auto` (ends on its own, with a `reason`) |
+| 2 Pick   | `PickerSheet`    | pick one or several, filter                                                                            | bottom sheet                                                                                                                                                                                             | backdrop, Escape; optional `confirm` row whose confirm is always the primary key and whose one secondary key is a ghost key      |
+| 3 Look   | `InfoSheet`      | an explanation, a roster, a ranking, a profile, a role introduction (`RoleIntroSheet`)                 | bottom sheet, `size="tall"` for a long table                                                                                                                                                             | backdrop, Escape, the close key; no confirm key                                                                                  |
+| 4 Panel  | `PanelDialog`    | long scrolling content, tabs, a form, nested settings                                                  | large centred panel with a fixed heading and optional fixed footer; `presentation="side"` docks it full height against the inline-end edge from 840px (`SIDE_PANEL_MIN_VIEWPORT`) for a record's details | the close key (Escape with `dismissOnEscape`); `onClose: null` for a required step the room finishes itself                      |
 
 **Class 5, registered exceptions** (each a surface no class draws; listed in `DIALOG_PRIMITIVES`):
 the view-identity card (`RoleCardDialog`), the role reveal effects (end only when the effect
@@ -344,7 +356,7 @@ to the layer below.
 - Use the semantic color and size tokens instead of copying values into component styles.
   Stylelint (`pnpm run lint:css`) rejects raw colors, corners, z-index, spacing, type and shadows
   outside `tokens.css` and any custom property no stylesheet declares and the theme does not
-  publish; `tokens.css` holds only `:root`/`.admin-console` definitions and an art stylesheet's
+  publish; `tokens.css` holds only `:root` definitions and an art stylesheet's
   selectors keep its prefix. Existing exceptions are recorded in `stylelint-suppressions.json`
   and `eslint-suppressions.json` and may only shrink.
 - Keep actions, state and text readable on phones and in the WeChat mini-program web-view.

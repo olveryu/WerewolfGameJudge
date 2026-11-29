@@ -145,3 +145,31 @@
     transform: translateY(calc(-1 * var(--space-micro)));
   }
 }
+
+/*
+ * Compact density (tokens.css `--density`): tabs sit at the small key height; on a touch screen an
+ * invisible `::before` keeps each tab a 44px target (Button.css does the same for keys).
+ */
+@container style(--density: compact) {
+  .tab-list[data-variant='underline'] .tab,
+  .tab-list[data-variant='segmented'] .tab {
+    min-height: var(--size-button-sm);
+    padding-block: var(--space-micro);
+  }
+
+  @media (pointer: coarse) {
+    .tab {
+      position: relative;
+    }
+
+    .tab::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, var(--size-min-touch-target));
+      height: max(100%, var(--size-min-touch-target));
+      translate: -50% -50%;
+    }
+  }
+}

@@ -1,7 +1,10 @@
+import './RoomsPage.css';
+
 /** Compact room directory; participants are requested only after an explicit expansion. */
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router';
 
+import { Button } from '@/components/Button';
 import type { AdminRoom } from '@/features/admin/model/adminContracts';
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
 import { fetchRoomPlayers, fetchRooms } from '@/features/admin/services/adminApi';
@@ -63,15 +66,15 @@ export function RoomsPage() {
       render: (room) => {
         const identity = room.hostName ?? room.hostUserId;
         return (
-          <button
-            type="button"
-            className="admin-text-button admin-room-host"
+          <Button
+            variant="text"
+            size="sm"
             aria-label={`房主：${identity}，查看完整名字`}
             title={identity}
             onClick={() => showAlert('房主', identity, [DISMISS_BUTTON])}
           >
-            {identity}
-          </button>
+            <span className="admin-room-host">{identity}</span>
+          </Button>
         );
       },
     },
@@ -98,14 +101,14 @@ export function RoomsPage() {
       key: 'enter',
       label: '操作',
       render: (room) => (
-        <button
-          type="button"
-          className="admin-text-button"
+        <Button
+          variant="text"
+          size="sm"
           aria-label={`进入房间 ${room.code}`}
           onClick={() => enterRoomFromAdmin(navigate, room.code)}
         >
           进入 ↗
-        </button>
+        </Button>
       ),
     },
   ];
@@ -180,9 +183,9 @@ function RoomCodeButton({
   onToggle: (room: AdminRoom) => void;
 }) {
   return (
-    <button
-      type="button"
-      className="admin-mono admin-text-button admin-room-code"
+    <Button
+      variant="text"
+      size="sm"
       aria-label={`#${room.code}`}
       aria-describedby={`admin-room-status-${room.id}`}
       title={STATUS[room.status]}
@@ -191,11 +194,11 @@ function RoomCodeButton({
       onClick={() => onToggle(room)}
     >
       <span className="admin-room-status-dot" data-status={room.status} aria-hidden="true" />
-      <span>#{room.code}</span>
+      <span className="admin-mono admin-room-code">#{room.code}</span>
       <span id={`admin-room-status-${room.id}`} className="visually-hidden">
         {STATUS[room.status]}
       </span>
-    </button>
+    </Button>
   );
 }
 

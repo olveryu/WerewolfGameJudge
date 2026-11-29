@@ -34,4 +34,11 @@ describe('tinted chip text contrast', () => {
       }
     }
   });
+
+  it('reads error text at AA on the 10% error tint the danger badge uses', () => {
+    for (const background of [colors.background, colors.surface]) {
+      const chip = flatten(withAlpha(colors.error, 0.1), background);
+      expect(contrast(colors.errorText, chip)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
 });

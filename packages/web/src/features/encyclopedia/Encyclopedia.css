@@ -130,54 +130,6 @@
   overscroll-behavior: contain;
 }
 
-.encyclopedia-option {
-  display: flex;
-  align-items: center;
-  gap: var(--space-small);
-  padding: var(--space-small);
-  border: none;
-  border-radius: var(--radius-control);
-  background: none;
-  color: var(--color-text);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-  font-weight: var(--weight-medium);
-  text-align: left;
-  cursor: pointer;
-  transition:
-    background-color 100ms ease-out,
-    transform 100ms ease-out;
-}
-
-.encyclopedia-option[aria-pressed='true'] {
-  background: var(--color-primary-a10);
-  color: var(--color-primary);
-  font-weight: var(--weight-semibold);
-}
-
-.encyclopedia-option:active {
-  transform: translateY(var(--space-micro));
-}
-
-.encyclopedia-option-label {
-  flex: 1;
-}
-
-.encyclopedia-option-count {
-  color: var(--color-text-muted);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-  font-weight: var(--weight-medium);
-}
-
-.encyclopedia-option[aria-pressed='true'] .encyclopedia-option-count {
-  color: var(--color-primary);
-}
-
-.encyclopedia-option svg {
-  font-size: var(--size-icon-sm);
-}
-
 /* Role grid */
 .encyclopedia-list {
   flex: 1;
@@ -238,10 +190,6 @@
 }
 
 @media (hover: hover) {
-  .encyclopedia-option:hover {
-    background: var(--color-surface-hover);
-  }
-
   .encyclopedia-role-card:hover {
     transform: translateY(calc(-1 * var(--space-micro)));
   }

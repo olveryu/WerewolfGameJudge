@@ -1,13 +1,14 @@
+import './Charts.css';
+
 /** Dependency-free, accessible admin visualizations. */
 import { useId } from 'react';
 
+import { Badge } from '@/components/Badge';
+import { Button } from '@/components/Button';
+import { Pressable } from '@/components/Pressable';
 import { showAlert } from '@/utils/alert';
 
-import { formatCompactNumber, formatNumber, StatusBadge } from './Primitives';
-
-// Number formatting lives in Primitives (the other importer of these
-// helpers); Charts re-exports them so existing page imports keep working.
-export { formatNumber } from './Primitives';
+import { formatCompactNumber, formatNumber } from './Primitives';
 
 /** Quota thresholds are shared by the linear and circular views. */
 function quotaTone(value: number, limit: number) {
@@ -30,13 +31,12 @@ export function Meter({ label, value, limit }: { label: string; value: number; l
       <div>
         <span>
           {label}{' '}
-          <StatusBadge tone={tone}>
+          <Badge tone={tone}>
             {quotaToneWord(tone)} {percentText}%
-          </StatusBadge>
+          </Badge>
         </span>
-        <button
-          type="button"
-          className="admin-numeric-detail"
+        <Pressable
+          align="end"
           aria-label={`${label}：${formatNumber(value)} / ${formatNumber(limit)}，查看完整数值`}
           onClick={() =>
             showAlert(label, `${formatNumber(value)} / ${formatNumber(limit)}`, [
@@ -44,10 +44,17 @@ export function Meter({ label, value, limit }: { label: string; value: number; l
             ])
           }
         >
-          {formatCompactNumber(value)} / {formatCompactNumber(limit)}
-        </button>
+          <span className="admin-numeric-detail">
+            {formatCompactNumber(value)} / {formatCompactNumber(limit)}
+          </span>
+        </Pressable>
       </div>
-      <progress aria-label={label} value={value} max={Math.max(1, limit)} />
+      <progress
+        className="admin-progress"
+        aria-label={label}
+        value={value}
+        max={Math.max(1, limit)}
+      />
     </div>
   );
 }
@@ -98,7 +105,12 @@ export function BarList({
               {item.detail ?? `${formatCompactNumber(item.value)}${unit}`}
             </strong>
           </div>
-          <progress aria-label={item.label} value={item.value} max={max} />
+          <progress
+            className="admin-progress"
+            aria-label={item.label}
+            value={item.value}
+            max={max}
+          />
         </li>
       ))}
     </ul>
@@ -151,17 +163,17 @@ export function AreaChart({
       >
         <defs>
           <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--admin-accent)" stopOpacity="0.22" />
-            <stop offset="100%" stopColor="var(--admin-accent)" stopOpacity="0.01" />
+            <stop offset="0%" stopColor="var(--color-primary)" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="var(--color-primary)" stopOpacity="0.01" />
           </linearGradient>
         </defs>
         {[15, 87.5, 160].map((y) => (
           <line key={y} x1="0" y1={y} x2="600" y2={y} className="admin-chart-grid" />
         ))}
         <path d={`${path} L ${last.x} 160 L ${first.x} 160 Z`} fill={`url(#${id})`} />
-        <path d={path} fill="none" stroke="var(--admin-accent)" strokeWidth="2" />
+        <path d={path} fill="none" stroke="var(--color-primary)" strokeWidth="2" />
         {coordinates.length === 1 && (
-          <circle cx={first.x} cy={first.y} r="4" fill="var(--admin-accent)" />
+          <circle cx={first.x} cy={first.y} r="4" fill="var(--color-primary)" />
         )}
       </svg>
       <div className="admin-chart-labels">
@@ -178,10 +190,10 @@ export function AreaChart({
                   {formatTimestamp(point.timestamp)} · {formatNumber(point.count)} {unit}
                 </>
               ) : (
-                <button type="button" onClick={() => onSelectPoint(point.timestamp)}>
+                <Button variant="text" size="sm" onClick={() => onSelectPoint(point.timestamp)}>
                   {formatTimestamp(point.timestamp)} · {formatNumber(point.count)} {unit} ·
                   查看该时段查询
-                </button>
+                </Button>
               )}
             </li>
           ))}

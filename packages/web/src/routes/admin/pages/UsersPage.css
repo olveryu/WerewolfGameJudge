@@ -1,0 +1,15 @@
+.admin-user-link small {
+  color: var(--color-text-muted);
+  font-size: var(--font-caption-small);
+}
+
+.admin-avatar {
+  background: var(--color-primary-a10);
+  color: var(--color-primary);
+  font-size: var(--font-caption);
+}
+
+.admin-avatar[data-anonymous='true'] {
+  background: var(--color-surface-hover);
+  color: var(--color-text-secondary);
+}

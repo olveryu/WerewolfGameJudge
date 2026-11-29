@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
+import { Button } from '@/components/Button';
+import { OptionRow } from '@/components/OptionRow';
+import { PickerSheet } from '@/components/PickerSheet';
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
 import { fetchUserCountries } from '@/features/admin/services/adminApi';
 import IconChevronDown from '~icons/ion/chevron-down';
 
-import { DetailDrawer } from './Overlays';
 import { AsyncBoundary } from './Primitives';
 
 const countryNames = new Intl.DisplayNames(['zh-CN'], { type: 'region' });
@@ -36,39 +38,39 @@ export function CountryFilter({
   }
   function option(country: string) {
     return (
-      <button
-        type="button"
+      <OptionRow
         key={country}
-        className="admin-choice"
-        aria-pressed={value === country}
-        onClick={() => choose(country)}
-      >
-        {countryLabel(country)}
-        <span className="admin-choice-mark" aria-hidden />
-      </button>
+        label={countryLabel(country)}
+        selected={value === country}
+        onPress={() => choose(country)}
+      />
     );
   }
   return (
     <>
-      <button
-        type="button"
-        className="admin-filter-trigger"
+      <Button
+        variant="secondary"
+        size="sm"
         aria-label={`国家：${countryLabel(value)}`}
         title={countryLabel(value)}
         aria-haspopup="dialog"
+        aria-expanded={open}
         onClick={() => setOpen(true)}
       >
-        <span>{countryLabel(value)}</span>
+        <span className="admin-filter-value">{countryLabel(value)}</span>
         <IconChevronDown aria-hidden />
-      </button>
+      </Button>
       {open && (
-        <DetailDrawer variant="sheet" title="选择国家" onClose={() => setOpen(false)}>
-          <p className="admin-muted">按用户最近一次接入地区筛选。</p>
+        <PickerSheet
+          title="选择国家"
+          header={{ description: '按用户最近一次接入地区筛选。', closeLabel: '关闭选择国家' }}
+          onClose={() => setOpen(false)}
+        >
           <div className="admin-choice-list">
             {option('')}
             <AsyncBoundary query={query}>{(data) => data.countries.map(option)}</AsyncBoundary>
           </div>
-        </DetailDrawer>
+        </PickerSheet>
       )}
     </>
   );

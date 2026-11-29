@@ -1,0 +1,4 @@
+/* An empty authorization list reads as secondary text. */
+.admin-submission-empty {
+  color: var(--color-text-secondary);
+}

@@ -1,4 +1,5 @@
 /** Vendor-neutral, individually revocable credentials with one-time secret delivery. */
+import './SubmissionAgents.css';
 import './wordSubmissions.css';
 
 import {
@@ -13,10 +14,14 @@ import {
 } from '@game-judge/game-engine/product/wordSupply';
 import { useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import type { z } from 'zod';
 
+import { Badge } from '@/components/Badge';
+import { Button, ButtonLink } from '@/components/Button';
 import { Checkbox } from '@/components/Checkbox';
+import { DecisionDialog } from '@/components/DecisionDialog';
+import { PanelDialog } from '@/components/PanelDialog';
 import { SegmentedChoice } from '@/components/Tabs';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
@@ -28,15 +33,7 @@ import { CANCEL_BUTTON, showAlert } from '@/utils/alert';
 import { handleError } from '@/utils/errorPipeline';
 import { log } from '@/utils/logger';
 
-import { DetailDrawer } from '../components/Overlays';
-import {
-  AsyncBoundary,
-  DataTable,
-  DateLabel,
-  PageHeading,
-  Panel,
-  StatusBadge,
-} from '../components/Primitives';
+import { AsyncBoundary, DataTable, DateLabel, PageHeading, Panel } from '../components/Primitives';
 import { useSubmissionCommand } from './useSubmissionCommand';
 
 type IssuedCredential = z.output<typeof wordSubmissionIssuedCredentialSchema>;
@@ -66,10 +63,10 @@ export function SubmissionAgentsPage() {
   if (!isGameWordGame(game))
     return (
       <div className="admin-content">
-        <h1>未知词库</h1>
-        <Link to="/admin/words/fibking" replace>
+        <h1 className="admin-page-title">未知词库</h1>
+        <ButtonLink to="/admin/words/fibking" replace>
           返回词库管理
-        </Link>
+        </ButtonLink>
       </div>
     );
   const now = query.dataUpdatedAt;
@@ -84,19 +81,11 @@ export function SubmissionAgentsPage() {
         description="独立凭证授权投稿，不授予审核或发布权限。"
         query={query}
         controls={
-          <Link to={`/admin/words/${game}`} replace>
+          <ButtonLink to={`/admin/words/${game}`} replace size="sm">
             返回统一词库
-          </Link>
+          </ButtonLink>
         }
-        action={
-          <button
-            type="button"
-            className="admin-primary"
-            onClick={() => setDialog({ kind: 'new' })}
-          >
-            新建授权
-          </button>
-        }
+        action={<Button onClick={() => setDialog({ kind: 'new' })}>新建授权</Button>}
       />
       <div className="admin-content admin-submission-content">
         <Panel
@@ -154,14 +143,14 @@ export function SubmissionAgentsPage() {
                       key: 'actions',
                       label: '操作',
                       render: (agent) => (
-                        <button
-                          type="button"
-                          className="admin-text-button"
+                        <Button
+                          variant="text"
+                          size="sm"
                           aria-label={`查看 ${agent.name} 授权`}
                           onClick={() => setDialog({ kind: 'detail', id: agent.id })}
                         >
                           详情
-                        </button>
+                        </Button>
                       ),
                     },
                   ]}
@@ -220,7 +209,7 @@ function AgentStatus({ agent, now }: { agent: WordSubmissionAgent; now: number }
         : expired
           ? '已过期'
           : '有效';
-  return <StatusBadge tone={label === '有效' ? 'success' : 'neutral'}>{label}</StatusBadge>;
+  return <Badge tone={label === '有效' ? 'success' : 'muted'}>{label}</Badge>;
 }
 
 function ConnectionInstructions() {
@@ -288,20 +277,20 @@ function AgentEditor({
     }
   });
   return (
-    <DetailDrawer
-      variant="sheet"
+    <PanelDialog
       title={agent === undefined ? '新建 Agent 授权' : '修改 Agent 授权'}
-      onClose={onClose}
-      preventClose={save.isPending}
+      closeLabel="关闭授权表单"
+      dismissOnEscape
+      onClose={save.isPending ? null : onClose}
       footer={
-        <>
-          <button type="button" disabled={save.isPending} onClick={onClose}>
+        <div className="admin-panel-actions">
+          <Button variant="secondary" disabled={save.isPending} onClick={onClose}>
             取消
-          </button>
-          <button type="submit" form={formId} className="admin-primary" disabled={save.isPending}>
+          </Button>
+          <Button type="submit" form={formId} loading={save.isPending}>
             {save.isPending ? '正在保存…' : agent === undefined ? '创建并显示凭证' : '保存授权参数'}
-          </button>
-        </>
+          </Button>
+        </div>
       }
     >
       <form
@@ -353,7 +342,7 @@ function AgentEditor({
           </p>
         )}
       </form>
-    </DetailDrawer>
+    </PanelDialog>
   );
 }
 
@@ -462,29 +451,26 @@ function AgentDetails({
     ]);
   }
   return (
-    <DetailDrawer
+    <PanelDialog
+      presentation="side"
       title={agent.name}
-      onClose={onClose}
-      preventClose={busy}
+      dismissOnEscape
+      onClose={busy ? null : onClose}
       footer={
-        <>
-          <button type="button" disabled={busy} onClick={onClose}>
-            关闭
-          </button>
+        <div className="admin-panel-actions">
           {agent.status !== 'revoked' && (
             <>
-              <button type="button" className="admin-primary" disabled={busy} onClick={onEdit}>
-                修改授权参数
-              </button>
-              <button type="button" className="admin-error" disabled={busy} onClick={confirmRevoke}>
+              <Button variant="danger-outline" disabled={busy} onClick={confirmRevoke}>
                 撤销授权…
-              </button>
+              </Button>
+              <Button disabled={busy} onClick={onEdit}>
+                修改授权参数
+              </Button>
             </>
           )}
           {agent.status === 'revoked' && (
-            <button
-              type="button"
-              className="admin-error"
+            <Button
+              variant="danger-outline"
               disabled={busy}
               onClick={() =>
                 showAlert('删除授权', `将 ${agent.name} 从授权列表移除，已有投稿和审核历史保留。`, [
@@ -494,9 +480,9 @@ function AgentDetails({
               }
             >
               删除授权…
-            </button>
+            </Button>
           )}
-        </>
+        </div>
       }
     >
       <dl className="admin-details">
@@ -523,15 +509,17 @@ function AgentDetails({
       </dl>
       {agent.status !== 'revoked' && (
         <div className="admin-submission-actions">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            loading={update.isPending}
             disabled={busy}
             onClick={() => update.mutate(agent.status === 'paused' ? 'active' : 'paused')}
           >
             {agent.status === 'paused' ? '恢复投稿权限' : '暂停投稿权限'}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="secondary"
+            loading={rotate.isPending}
             disabled={busy}
             onClick={() =>
               showAlert(
@@ -542,7 +530,7 @@ function AgentDetails({
             }
           >
             更换凭证…
-          </button>
+          </Button>
         </div>
       )}
       {(update.error !== null || rotate.error !== null || remove.error !== null) && (
@@ -550,7 +538,7 @@ function AgentDetails({
           {update.error?.message ?? rotate.error?.message ?? remove.error?.message}
         </p>
       )}
-    </DetailDrawer>
+    </PanelDialog>
   );
 }
 
@@ -566,21 +554,22 @@ function OneTimeCredential({ issued, onClose }: { issued: IssuedCredential; onCl
     }
   }
   return (
-    <DetailDrawer
-      variant="sheet"
+    <DecisionDialog
+      open
+      role="alertdialog"
       title="请立即保存完整凭证"
-      onClose={onClose}
-      preventClose
-      footer={
-        <>
-          <button type="button" onClick={() => void copy()}>
-            复制凭证
-          </button>
-          <button type="button" className="admin-primary" onClick={onClose}>
-            我已保存，关闭
-          </button>
-        </>
-      }
+      onClose={null}
+      actions={{
+        kind: 'buttons',
+        node: (
+          <>
+            <Button variant="secondary" onClick={() => void copy()}>
+              复制凭证
+            </Button>
+            <Button onClick={onClose}>我已保存，关闭</Button>
+          </>
+        ),
+      }}
     >
       <p>{issued.agent.name} 的完整 Token 只显示这一次，关闭后无法找回；丢失时请更换凭证。</p>
       <label className="admin-submission-form">
@@ -589,6 +578,6 @@ function OneTimeCredential({ issued, onClose }: { issued: IssuedCredential; onCl
       </label>
       <p className="admin-submission-note">只交给对应 Agent。不要放进公开仓库、截图或共享聊天。</p>
       <p role="status">{feedback}</p>
-    </DetailDrawer>
+    </DecisionDialog>
   );
 }

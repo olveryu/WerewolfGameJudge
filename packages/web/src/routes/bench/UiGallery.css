@@ -49,3 +49,18 @@
   padding: var(--space-tight);
   border: var(--border-width) solid var(--color-border);
 }
+
+/* A pick list's rows stack like the sheets that hold them. */
+.ui-gallery-list {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The admin console's density (DESIGN.md density): shared controls answer it themselves. */
+.ui-gallery-compact {
+  --density: compact;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}

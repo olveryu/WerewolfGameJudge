@@ -1,0 +1,9 @@
+.admin-range-timezone {
+  font-size: var(--font-caption);
+  color: var(--color-text-muted);
+}
+
+.admin-custom-range label {
+  font-size: var(--font-caption);
+  color: var(--color-text-secondary);
+}

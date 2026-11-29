@@ -1,0 +1,32 @@
+/* The word-detail panel's own content: the word, its material and its checks. */
+.admin-submission-word {
+  font-size: var(--font-heading);
+  line-height: var(--line-heading);
+}
+.admin-submission-material,
+.admin-submission-material dd {
+  margin: 0;
+}
+.admin-submission-material > div {
+  padding-top: var(--space-small);
+}
+.admin-submission-material dt {
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+}
+.admin-submission-material ul {
+  padding-left: var(--space-large);
+}
+.admin-submission-checks {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-small);
+  margin: var(--space-medium) 0;
+}
+.admin-submission-checks li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-small);
+}

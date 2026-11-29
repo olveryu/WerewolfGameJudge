@@ -1,0 +1,8 @@
+.admin-room-status-dot {
+  border-radius: var(--radius-round);
+  background: var(--color-error);
+}
+
+.admin-room-status-dot[data-status='active'] {
+  background: var(--color-success);
+}

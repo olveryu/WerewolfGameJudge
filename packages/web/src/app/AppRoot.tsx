@@ -1,12 +1,11 @@
-import { Portal } from '@ark-ui/react/portal';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useCallback, useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 import { Outlet, useMatches } from 'react-router';
-import { Toaster } from 'sonner';
 
 import { queryClient } from '@/app/queryClient';
 import { getAppServices } from '@/app/services';
 import { AlertHostSlot } from '@/components/AlertHostSlot';
+import { AppToaster } from '@/components/AppToaster';
 import { AuthProvider, useAuthContext } from '@/contexts/AuthContext';
 import { ServiceProvider, useServices } from '@/contexts/ServiceContext';
 import { AccountInboxHost } from '@/features/account/AccountInboxHost';
@@ -49,9 +48,7 @@ function PlayerAppRoot() {
         <AlertHostSlot />
         <LoginDialogSlot />
         {/* Body-level like the dialogs, so its own z-index puts toasts above an open dialog. */}
-        <Portal>
-          <Toaster position="top-center" />
-        </Portal>
+        <AppToaster />
       </AuthProvider>
     </ServiceProvider>
   );

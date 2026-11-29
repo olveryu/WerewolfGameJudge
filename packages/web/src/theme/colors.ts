@@ -32,6 +32,8 @@ export const colors = {
   /** Warning-hued text on a warning tint (AA 4.5:1 on --color-warning-a12 over the background). */
   warningText: '#7F5605',
   error: '#D13438',
+  /** Error-hued text on an error tint (AA 4.5:1 on --color-error-a10 over the background). */
+  errorText: '#B42318',
   info: '#2563EB',
 
   handResourceInk: '#245D43',

@@ -18,6 +18,7 @@ import { IconButton } from '@/components/IconButton';
 import { IndeterminateProgressBar } from '@/components/IndeterminateProgressBar';
 import { InfoSheet } from '@/components/InfoSheet';
 import { NumPad } from '@/components/NumPad';
+import { OptionRow } from '@/components/OptionRow';
 import { PanelDialog } from '@/components/PanelDialog';
 import { PickerSheet } from '@/components/PickerSheet';
 import { Radio } from '@/components/Radio';
@@ -35,10 +36,28 @@ import { TESTIDS } from '@/testids';
 import IconAdd from '~icons/ion/add';
 import IconSettings from '~icons/ion/settings-outline';
 
-const BUTTON_VARIANTS = ['primary', 'secondary', 'danger', 'ghost', 'outline', 'soft'] as const;
+const BUTTON_VARIANTS = [
+  'primary',
+  'secondary',
+  'danger',
+  'danger-outline',
+  'ghost',
+  'outline',
+  'soft',
+  'text',
+] as const;
 const BUTTON_SIZES = ['xs', 'sm', 'md', 'lg'] as const;
 const BUTTON_TONES: readonly ButtonTone[] = ['wolf', 'god', 'villager', 'third', 'neutral'];
-const BADGE_TONES: readonly BadgeTone[] = ['wolf', 'god', 'villager', 'third', 'muted'];
+const BADGE_TONES: readonly BadgeTone[] = [
+  'wolf',
+  'god',
+  'villager',
+  'third',
+  'muted',
+  'success',
+  'warning',
+  'danger',
+];
 const CHIP_TONES: readonly ChipTone[] = ['wolf', 'god', 'villager', 'third', 'neutral', 'success'];
 /** Fixed user ids, so every fallback avatar draws the same tint on every run. */
 const AVATAR_SEEDS = ['gallery-a', 'gallery-b', 'gallery-c'] as const;
@@ -347,6 +366,40 @@ export function UiGallery() {
             ))}
           </div>
         ))}
+      </section>
+
+      <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('option-row')}>
+        <div className="ui-gallery-list">
+          <OptionRow label="全部类别" count="（128）" selected onPress={() => {}} />
+          <OptionRow label="动物" count="（12）" selected={false} onPress={() => {}} />
+          <OptionRow label="陈列页" to="/__bench/ui" showCheck={false} />
+        </div>
+      </section>
+
+      {/* The dense workspace's metrics (DESIGN.md density), as the admin console draws them. */}
+      <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('density')}>
+        <div className="ui-gallery-compact">
+          <div className="ui-gallery-row">
+            <Button>主操作</Button>
+            <Button variant="secondary">次操作</Button>
+            <Button variant="danger-outline">拒绝</Button>
+            <Button variant="text">详情</Button>
+          </div>
+          <div className="ui-gallery-row">
+            <Button size="sm">补词</Button>
+            <Button variant="secondary" size="sm">
+              全部类别
+            </Button>
+            <Button variant="danger-outline" size="sm">
+              批量拒绝
+            </Button>
+            <IconButton label="设置" icon={<IconSettings aria-hidden />} />
+            <Chip pressed onClick={() => {}}>
+              全部
+            </Chip>
+          </div>
+          <TextField aria-label="搜索" type="search" placeholder="搜索昵称" />
+        </div>
       </section>
 
       <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('tabs')}>

@@ -95,3 +95,32 @@
     transform: translateY(calc(-1 * var(--space-micro)));
   }
 }
+
+/*
+ * Compact density (tokens.css `--density`): a chip sits at the small key height; on a touch screen
+ * an invisible `::before` keeps it a 44px target (Button.css does the same for keys).
+ */
+@container style(--density: compact) {
+  .chip {
+    min-height: var(--size-button-sm);
+    padding-block: var(--space-micro);
+  }
+
+  /* On touch the floor is 36, so wrapped rows a `--space-small` gap apart keep separate targets. */
+  @media (pointer: coarse) {
+    .chip {
+      position: relative;
+      min-height: var(--size-control-compact);
+    }
+
+    .chip::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, var(--size-min-touch-target));
+      height: max(100%, var(--size-min-touch-target));
+      translate: -50% -50%;
+    }
+  }
+}
