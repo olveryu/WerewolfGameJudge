@@ -214,10 +214,8 @@ for (const viewport of [
             expect(bounds.x).toBeGreaterThanOrEqual(0);
             expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width);
             expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height);
-            if (viewport.width < 1100)
-              expect(Math.abs(bounds.y + bounds.height - viewport.height)).toBeLessThan(2);
-            else
-              expect(Math.abs(bounds.y + bounds.height / 2 - viewport.height / 2)).toBeLessThan(2);
+            // An irreversible decision is a centred card at every width (docs/DESIGN.md「浮层」).
+            expect(Math.abs(bounds.y + bounds.height / 2 - viewport.height / 2)).toBeLessThan(2);
           }).toPass({ timeout: 5000 });
           await hostPage.screenshot({
             path: testInfo.outputPath(`undercover-confirm-${viewport.width}.png`),
