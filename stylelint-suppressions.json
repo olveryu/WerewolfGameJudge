@@ -36,14 +36,6 @@
       "count": 12
     }
   },
-  "packages/web/src/routes/admin/admin.css": {
-    "scale-unlimited/declaration-strict-value": {
-      "count": 1
-    },
-    "selector-disallowed-list": {
-      "count": 20
-    }
-  },
   "packages/web/src/routes/bench/SceneBench.css": {
     "scale-unlimited/declaration-strict-value": {
       "count": 8
@@ -124,11 +116,6 @@
       "count": 1
     }
   },
-  "packages/web/src/games/werewolf/components/AIChatBubble/AIChatBubble.css": {
-    "scale-unlimited/declaration-strict-value": {
-      "count": 1
-    }
-  },
   "packages/web/src/games/werewolf/screens/ConfigScreen/ConfigScreen.css": {
     "scale-unlimited/declaration-strict-value": {
       "count": 2
@@ -162,11 +149,6 @@
   "packages/web/src/features/room/components/RoomGameSummary.css": {
     "selector-disallowed-list": {
       "count": 3
-    }
-  },
-  "packages/web/src/routes/admin/words/wordSubmissions.css": {
-    "selector-disallowed-list": {
-      "count": 7
     }
   }
 }

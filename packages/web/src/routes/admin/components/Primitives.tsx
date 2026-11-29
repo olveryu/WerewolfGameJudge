@@ -1,7 +1,11 @@
+import './Primitives.css';
+
 /** Small semantic building blocks for the admin workspace. */
 import type { UseQueryResult } from '@tanstack/react-query';
-import { Fragment, type ReactNode, useEffect, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useId, useState } from 'react';
 
+import { Button } from '@/components/Button';
+import { Pressable } from '@/components/Pressable';
 import { showAlert } from '@/utils/alert';
 import { handleError } from '@/utils/errorPipeline';
 import { log } from '@/utils/logger';
@@ -52,17 +56,15 @@ export function PageHeading({
           <h2 className="admin-page-title">{title}</h2>
         ) : (
           <h2 className="admin-page-title">
-            <button
-              type="button"
-              className="admin-page-title-switcher"
+            <Pressable
               aria-label={`切换页面，当前：${title}`}
               aria-haspopup="dialog"
               aria-expanded={switcher.isOpen}
               onClick={switcher.open}
             >
               <span>{title}</span>
-              <IconChevronDown aria-hidden />
-            </button>
+              <IconChevronDown aria-hidden className="admin-page-title-chevron" />
+            </Pressable>
           </h2>
         )}
         {action}
@@ -103,11 +105,11 @@ export function Panel({
   footer?: ReactNode;
 }) {
   return (
-    <section className={`admin-panel ${className}`}>
+    <section className={`paperboard-panel admin-panel ${className}`}>
       {title !== undefined && (
         <header className="admin-panel-heading">
           <div>
-            <h2>{title}</h2>
+            <h2 className="admin-panel-title">{title}</h2>
             {description !== undefined && <p>{description}</p>}
           </div>
           {action}
@@ -140,34 +142,14 @@ export function StatTile({
   return (
     <div className="admin-stat">
       <span>{label}</span>
-      <button
-        type="button"
-        className="admin-stat-value"
+      <Pressable
         aria-label={`${label}：${value}，查看完整数值`}
         onClick={() => showAlert(label, `${value}`, [{ text: '知道了' }])}
       >
-        <strong>{compactMetric(value)}</strong>
-      </button>
+        <strong className="admin-stat-value">{compactMetric(value)}</strong>
+      </Pressable>
       {hint && <small>{hint}</small>}
     </div>
-  );
-}
-
-/** Status always has a textual label, never color alone. */
-export function StatusBadge({
-  children,
-  tone = 'neutral',
-  title,
-}: {
-  children: ReactNode;
-  tone?: 'neutral' | 'success' | 'warning' | 'danger';
-  title?: string;
-}) {
-  return (
-    <span className="admin-badge" data-tone={tone} title={title}>
-      <span aria-hidden />
-      {children}
-    </span>
   );
 }
 
@@ -193,9 +175,14 @@ export function AsyncBoundary<T>({
             <strong>数据加载失败</strong>
             <p>{query.error.message}</p>
           </div>
-          <button type="button" disabled={query.isFetching} onClick={() => void query.refetch()}>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
             重试
-          </button>
+          </Button>
         </div>
       )}
       {query.data === undefined ? (
@@ -222,7 +209,8 @@ export interface TableColumn<T> {
   render: (row: T) => ReactNode;
   numeric?: boolean;
   secondary?: boolean;
-  sort?: 'ascending' | 'descending' | 'none';
+  /** The current sort of this column; only the sorted column carries it (`aria-sort`). */
+  sort?: 'ascending' | 'descending';
   onSort?: () => void;
 }
 
@@ -250,15 +238,23 @@ export function DataTable<T>({
   onRowClick?: (row: T, element: HTMLTableRowElement) => void;
   rowLabel?: (row: T) => string;
 }) {
+  const captionId = useId();
   function activateRow(row: T, element: HTMLTableRowElement) {
     if (onRowClick === undefined) return;
     element.focus({ preventScroll: true });
     onRowClick(row, element);
   }
   return (
-    <div className="admin-table-scroll">
+    <div
+      className="paperboard-panel admin-table-scroll"
+      role="region"
+      tabIndex={0}
+      aria-labelledby={captionId}
+    >
       <table className={tableClassName ? `admin-table ${tableClassName}` : 'admin-table'}>
-        <caption className="visually-hidden">{caption}</caption>
+        <caption id={captionId} className="visually-hidden">
+          {caption}
+        </caption>
         <thead>
           <tr>
             {columns.map((column) => (
@@ -269,17 +265,17 @@ export function DataTable<T>({
                 className={`${column.numeric ? 'admin-number' : ''} ${column.secondary ? 'admin-secondary-column' : ''} ${column.onSort ? 'admin-sortable-column' : ''}`}
               >
                 {column.onSort ? (
-                  <button type="button" className="admin-sort-button" onClick={column.onSort}>
+                  <Pressable
+                    fullWidth
+                    align={column.numeric ? 'end' : 'start'}
+                    onClick={column.onSort}
+                  >
                     {column.label}
-                    <span
-                      className="admin-sort-indicator"
-                      data-sort={column.sort ?? 'none'}
-                      aria-hidden="true"
-                    >
+                    <span className="admin-sort-indicator" aria-hidden="true">
                       <IconChevronUp />
                       <IconChevronDown />
                     </span>
-                  </button>
+                  </Pressable>
                 ) : (
                   column.label
                 )}
@@ -365,13 +361,18 @@ export function CursorPager({
     <footer className="admin-pagination">
       <span className="admin-muted">{hint}</span>
       <div>
-        <button type="button" disabled={page === 1 || disabled} onClick={onPrevious}>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={page === 1 || disabled}
+          onClick={onPrevious}
+        >
           上一页
-        </button>
+        </Button>
         <span aria-live="polite">第 {page} 页</span>
-        <button type="button" disabled={!hasNext || disabled} onClick={onNext}>
+        <Button variant="secondary" size="sm" disabled={!hasNext || disabled} onClick={onNext}>
           下一页
-        </button>
+        </Button>
       </div>
     </footer>
   );

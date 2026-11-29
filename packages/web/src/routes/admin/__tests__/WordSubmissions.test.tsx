@@ -313,7 +313,7 @@ it('selects only unlocked visible candidates, maintains indeterminate state, and
   expect(screen.getByRole('button', { name: '批量拒绝 5' })).toBeEnabled();
   await user.click(screen.getByRole('button', { name: '状态：全部状态' }));
   const filters = await screen.findByRole('dialog', { name: '选择状态' });
-  await user.click(within(filters).getByRole('button', { name: '待确认发布（0）' }));
+  await user.click(within(filters).getByRole('button', { name: '待确认发布0' }));
   // Filtering remounts the card stream, so the select-all checkbox is a new
   // node and must be re-queried; the selection is cleared with it.
   const allAfterFilter = await screen.findByRole('checkbox', { name: '全选本页' });
@@ -493,7 +493,7 @@ it('bulk dismisses pending, passed, failed and rejected items with the drawer el
   const { user } = mount();
   await user.click(await screen.findByRole('checkbox', { name: '全选本页' }));
   await user.click(screen.getByRole('button', { name: '批量拒绝 5' }));
-  const dialog = await screen.findByRole('dialog', { name: '拒绝候选' });
+  const dialog = await screen.findByRole('alertdialog', { name: '拒绝候选' });
   // The reason stays optional; the dialog still offers it for dismissals.
   expect(within(dialog).getByRole('textbox', { name: '操作原因' })).toBeInTheDocument();
   // The bulk bar shares the drawer's dismissal eligibility
@@ -603,7 +603,8 @@ it('keeps contextual actions in the drawer and preserves the original verdict af
   expect(within(drawer).getByText(/原模型结论：未通过/)).toBeInTheDocument();
   expect(within(drawer).getByText(/人工通过说明：人工已核对/)).toBeInTheDocument();
   const publish = within(drawer).getByRole('button', { name: '确认发布…' });
-  expect(publish.closest('footer')).toHaveClass('admin-drawer-footer');
+  // The record's actions sit in the panel's fixed footer, never in the scrolling body.
+  expect(publish.closest('footer')).toHaveClass('panel-dialog-footer');
   await user.click(publish);
   expect(await screen.findByRole('dialog', { name: '确认发布' })).toBeInTheDocument();
 });
@@ -731,9 +732,12 @@ it('shows issuance secrets only in local dialog state and reports copy failure w
   const form = await screen.findByRole('dialog', { name: '新建 Agent 授权' });
   await user.type(within(form).getByRole('textbox', { name: '名称' }), 'Muse');
   await user.click(within(form).getByRole('button', { name: '创建并显示凭证' }));
-  const secret = await screen.findByRole('dialog', { name: '请立即保存完整凭证' });
+  const secret = await screen.findByRole('alertdialog', { name: '请立即保存完整凭证' });
   expect(within(secret).getByRole('textbox', { name: '完整投稿凭证' })).toHaveValue(issued.token);
-  expect(within(secret).getByRole('button', { name: '关闭面板' })).toBeDisabled();
+  // The secret is shown once: no dismiss control, and Escape leaves it open until it is saved.
+  expect(within(secret).queryByRole('button', { name: /^关闭/ })).toBeNull();
+  await user.keyboard('{Escape}');
+  expect(secret).toBeInTheDocument();
   vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('clipboard denied'));
   await user.click(within(secret).getByRole('button', { name: '复制凭证' }));
   expect(await within(secret).findByRole('status')).toHaveTextContent('复制失败');
@@ -755,5 +759,6 @@ it('shows issuance secrets only in local dialog state and reports copy failure w
     ),
   ).not.toContain(issued.token);
   await user.click(within(secret).getByRole('button', { name: '我已保存，关闭' }));
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });

@@ -1,17 +1,3 @@
-.admin-submission-sections {
-  display: flex;
-  width: 100%;
-}
-.admin-submission-sections > a {
-  flex: 1;
-  min-width: 0;
-  flex-basis: 0;
-  overflow-wrap: anywhere;
-  min-height: var(--size-min-touch-target);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
 .admin-submission-content {
   display: grid;
   gap: var(--space-large);
@@ -20,24 +6,16 @@
 .admin-submission-note {
   display: block;
   margin-top: var(--space-small);
-  color: var(--admin-secondary);
+  color: var(--color-text-secondary);
   font-size: var(--font-caption);
   overflow-wrap: anywhere;
 }
-.admin-submission-filters {
-  padding: var(--space-medium);
-  flex-wrap: wrap;
-}
-.admin-submission-search,
 .admin-submission-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-small);
   min-width: 0;
-}
-.admin-submission-search {
-  flex: 1;
 }
 .admin-submission-actions > span {
   flex: 1;
@@ -55,7 +33,7 @@
 .admin-submission-empty {
   padding: var(--space-xxlarge) var(--space-large);
   text-align: center;
-  color: var(--admin-secondary);
+  color: var(--color-text-secondary);
 }
 .admin-submission-form {
   display: grid;
@@ -70,7 +48,7 @@
 }
 .admin-submission-form > ul li {
   padding: var(--space-small) 0;
-  border-bottom: 1px solid var(--admin-border);
+  border-bottom: var(--border-width) solid var(--color-border-light);
   font-weight: var(--weight-semibold);
   overflow-wrap: anywhere;
 }
@@ -94,36 +72,10 @@
   padding: 0;
   margin-bottom: var(--space-small);
 }
-.admin-drawer-footer {
-  flex-shrink: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-small);
-  max-height: 30dvh;
-  overflow: auto;
-  padding: var(--space-medium) var(--space-large);
-  padding-bottom: max(var(--space-medium), env(safe-area-inset-bottom));
-  border-top: 1px solid var(--admin-border);
-  background: var(--admin-panel);
-}
-.admin-drawer-footer button {
-  width: 100%;
-}
-.admin-drawer-footer button:only-child {
-  grid-column: 1 / -1;
-}
-.admin-drawer-footer button,
-.admin-submission-actions button,
-.admin-submission-status-tabs button {
-  min-height: var(--size-min-touch-target);
-  max-width: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
 .admin-submission-detail {
   margin-top: var(--space-large);
   padding-top: var(--space-medium);
-  border-top: 1px solid var(--admin-border);
+  border-top: var(--border-width) solid var(--color-border-light);
   overflow-wrap: anywhere;
 }
 .admin-submission-word {
@@ -138,7 +90,7 @@
   padding-top: var(--space-small);
 }
 .admin-submission-material dt {
-  color: var(--admin-secondary);
+  color: var(--color-text-secondary);
   font-size: var(--font-caption);
 }
 .admin-submission-material ul {
@@ -178,10 +130,6 @@
   align-items: start;
   column-gap: var(--space-small);
   min-width: 0;
-  border: 1px solid var(--admin-border);
-  border-radius: var(--radius-card-nested);
-  background: var(--admin-panel);
-  box-shadow: var(--surface-panel-shadow);
   padding: var(--space-medium);
 }
 .admin-library-card-content {
@@ -196,15 +144,11 @@
 }
 .admin-library-word {
   max-width: 100%;
-  font-weight: var(--weight-semibold);
   overflow-wrap: anywhere;
 }
 .admin-library-meta {
   margin: var(--space-small) 0 0;
   min-width: 0;
-  color: var(--admin-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
   overflow-wrap: anywhere;
 }
 .admin-library-definition {
@@ -223,27 +167,6 @@
   justify-content: flex-start;
   margin-top: var(--space-medium);
 }
-.admin-library-card .admin-row-actions button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--size-min-touch-target);
-  min-width: var(--size-min-touch-target);
-  padding-inline: var(--space-medium);
-  text-align: center;
-  white-space: nowrap;
-}
-.admin-word-library-page .admin-library-danger {
-  color: var(--admin-danger);
-  border-color: var(--admin-danger);
-  background: var(--admin-panel);
-  font-weight: var(--weight-medium);
-}
-.admin-word-library-page .admin-library-danger:hover:not(:disabled) {
-  color: var(--admin-danger);
-  border-color: var(--admin-danger);
-  background: var(--admin-danger-soft);
-}
 
 @media (max-width: 640px) {
   .admin-library-card {
@@ -257,10 +180,5 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-small);
-  }
-  .admin-library-card .admin-row-actions button {
-    min-width: 0;
-    padding-inline: var(--space-small);
-    width: 100%;
   }
 }

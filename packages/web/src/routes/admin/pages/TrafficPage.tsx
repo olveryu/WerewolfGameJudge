@@ -1,19 +1,22 @@
+import './TrafficPage.css';
+
 /** Request trends, realtime diagnostics and sortable HTTP routes. */
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 
+import { Badge } from '@/components/Badge';
 import type { AdminRequestTraffic } from '@/features/admin/model/adminContracts';
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
 import { fetchRequestTraffic } from '@/features/admin/services/adminApi';
 
-import { AreaChart, formatNumber } from '../components/Charts';
+import { AreaChart } from '../components/Charts';
 import {
   AsyncBoundary,
   DataTable,
+  formatNumber,
   PageHeading,
   Panel,
   StatTile,
-  StatusBadge,
 } from '../components/Primitives';
 import { ReportRange, useReportRange } from '../components/ReportRange';
 
@@ -93,12 +96,12 @@ function TrafficReport({ data }: { data: AdminRequestTraffic }) {
         title="请求趋势"
         className="admin-span-8"
         action={
-          <StatusBadge
+          <Badge
             title={diagnostics}
             tone={data.realtime.invalidClientMessages > 0 ? 'warning' : 'success'}
           >
             {data.realtime.invalidClientMessages > 0 ? '发现非法消息' : '通信正常'}
-          </StatusBadge>
+          </Badge>
         }
       >
         <AreaChart points={data.http.series} />
@@ -138,7 +141,7 @@ function TrafficReport({ data }: { data: AdminRequestTraffic }) {
               label: '路由',
               render: (row) => (
                 <span className="admin-route-path">
-                  <StatusBadge>{row.method}</StatusBadge>
+                  <Badge tone="muted">{row.method}</Badge>
                   <code>{row.route}</code>
                 </span>
               ),
@@ -147,7 +150,7 @@ function TrafficReport({ data }: { data: AdminRequestTraffic }) {
               key: 'requests',
               label: '请求数',
               numeric: true,
-              sort: !errorSort ? (ascending ? 'ascending' : 'descending') : 'none',
+              sort: errorSort ? undefined : ascending ? 'ascending' : 'descending',
               onSort: () => sort('requests'),
               render: (row) => formatNumber(row.count),
             },
@@ -155,7 +158,7 @@ function TrafficReport({ data }: { data: AdminRequestTraffic }) {
               key: 'errors',
               label: '错误数',
               numeric: true,
-              sort: errorSort ? (ascending ? 'ascending' : 'descending') : 'none',
+              sort: errorSort ? (ascending ? 'ascending' : 'descending') : undefined,
               onSort: () => sort('errors'),
               render: (row) => (
                 <span

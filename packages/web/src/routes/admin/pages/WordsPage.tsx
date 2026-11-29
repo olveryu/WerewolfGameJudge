@@ -1,7 +1,9 @@
 /** The word library is one unified page per game. Old `?section=` links
  * redirect to it; the agents workspace lives at `/admin/agents/:game`. */
 import { isGameWordGame } from '@game-judge/game-engine/product/wordSupply';
-import { Link, Navigate, useParams, useSearchParams } from 'react-router';
+import { Navigate, useParams, useSearchParams } from 'react-router';
+
+import { ButtonLink } from '@/components/Button';
 
 import { UnifiedLibrary } from '../words/UnifiedLibrary';
 
@@ -12,10 +14,10 @@ export function WordsPage() {
   if (!isGameWordGame(game))
     return (
       <div className="admin-content">
-        <h1>未知词库</h1>
-        <Link to="/admin/words/fibking" replace>
+        <h1 className="admin-page-title">未知词库</h1>
+        <ButtonLink to="/admin/words/fibking" replace>
           返回词库管理
-        </Link>
+        </ButtonLink>
       </div>
     );
   const section = parameters.get('section');

@@ -1,10 +1,10 @@
 import { useState } from 'react';
 
+import { Button } from '@/components/Button';
+import { DecisionDialog } from '@/components/DecisionDialog';
 import { Select } from '@/components/Select';
 import { SegmentedChoice } from '@/components/Tabs';
 import IconAddOutline from '~icons/ion/add-outline';
-
-import { DetailDrawer } from './Overlays';
 
 export interface SupplyAction {
   count: 1 | 10 | 100;
@@ -17,7 +17,7 @@ const SUPPLY_COUNTS = ([1, 10, 100] as const).map((count) => ({
   count,
 }));
 
-/** Offer explicit batch sizes in a responsive sheet. */
+/** Offer explicit batch sizes in a short decision card (category and count, then submit). */
 export function SupplyControls({
   categories,
   disabled,
@@ -34,16 +34,10 @@ export function SupplyControls({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button
-        type="button"
-        className="admin-primary admin-supply-trigger"
-        disabled={disabled}
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-      >
+      <Button disabled={disabled} aria-haspopup="dialog" onClick={() => setOpen(true)}>
         <IconAddOutline aria-hidden />
         {triggering ? '正在触发…' : '补词'}
-      </button>
+      </Button>
       {open && (
         <SupplyDialog
           categories={categories}
@@ -73,9 +67,26 @@ function SupplyDialog({
   const [count, setCount] = useState<SupplyAction['count']>(1);
   const [category, setCategory] = useState(categories[0]?.id ?? '');
   return (
-    <DetailDrawer variant="sheet" title="补充词库" onClose={onClose}>
-      <p className="admin-muted">{gameLabel} · 触发新的词库供给任务</p>
-      <p className="admin-muted">触发后生成并入队等待审核，不自动审核发布。完成后请手动刷新。</p>
+    <DecisionDialog
+      open
+      onClose={onClose}
+      title="补充词库"
+      subtitle={`${gameLabel} · 触发新的词库供给任务`}
+      actions={{
+        kind: 'buttons',
+        note: '触发后生成并入队等待审核，不自动审核发布。完成后请手动刷新。',
+        node: (
+          <>
+            <Button variant="secondary" onClick={onClose}>
+              取消
+            </Button>
+            <Button disabled={category === ''} onClick={() => onSelect({ count, category })}>
+              提交 {count} 次任务
+            </Button>
+          </>
+        ),
+      }}
+    >
       <label className="admin-supply-category">
         <span>目标类别</span>
         <Select value={category} onChange={(event) => setCategory(event.currentTarget.value)}>
@@ -98,19 +109,6 @@ function SupplyDialog({
           }}
         />
       </div>
-      <div className="admin-sheet-actions">
-        <button type="button" onClick={onClose}>
-          取消
-        </button>
-        <button
-          type="button"
-          className="admin-primary"
-          disabled={category === ''}
-          onClick={() => onSelect({ count, category })}
-        >
-          提交 {count} 次任务
-        </button>
-      </div>
-    </DetailDrawer>
+    </DecisionDialog>
   );
 }

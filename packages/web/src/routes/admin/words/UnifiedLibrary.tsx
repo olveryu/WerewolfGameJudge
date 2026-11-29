@@ -1,3 +1,4 @@
+import './UnifiedLibrary.css';
 /**
  * The unified word library: inventory numbers and the submission stream on
  * one page. Supply-produced words enter as submissions (agent '系统补词'),
@@ -14,8 +15,9 @@ import {
 } from '@game-judge/game-engine/product/wordSupply';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 
+import { Button, ButtonLink } from '@/components/Button';
 import { SegmentedLinks } from '@/components/Tabs';
 import { TextField } from '@/components/TextField';
 import type {
@@ -86,7 +88,7 @@ function LibrarySummary({
   const decisions = stats.reviewDecisions.reduce((sum, item) => sum + item.count, 0);
   const inventory = stats.categories.reduce((sum, item) => sum + item.active, 0);
   return (
-    <section className="admin-library-stats" aria-label="词库概览">
+    <section className="paperboard-panel admin-library-stats" aria-label="词库概览">
       <div className="admin-library-stats-row">
         <StatTile
           label="在库词数"
@@ -121,7 +123,6 @@ function LibrarySummary({
 
 export function UnifiedLibrary({ game }: { game: GameWordGame }) {
   const [parameters, setParameters] = useSearchParams();
-  const navigate = useNavigate();
   const search = parameters.get('search') ?? '';
   const category = parameters.get('category') ?? '';
   const rawStatus = parameters.get('status') ?? '';
@@ -260,12 +261,9 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
         query={stats}
         action={
           <span className="admin-row-actions">
-            <button
-              type="button"
-              onClick={() => void navigate(`/admin/agents/${game}`, { replace: true })}
-            >
+            <ButtonLink to={`/admin/agents/${game}`} replace variant="secondary">
               Agent 授权
-            </button>
+            </ButtonLink>
             <SupplyControls
               categories={supplyCategories}
               disabled={triggering || !stats.data?.supplyEnabled || supplyCategories.length === 0}
@@ -359,7 +357,9 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
               aria-label="搜索投稿"
             />
           </div>
-          <button type="submit">搜</button>
+          <Button type="submit" variant="secondary">
+            搜
+          </Button>
         </form>
         {library.isPlaceholderData && (
           <p role="status" className="admin-muted">

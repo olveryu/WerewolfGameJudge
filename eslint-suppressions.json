@@ -4,16 +4,6 @@
       "count": 1
     }
   },
-  "packages/web/src/app/AdminRoot.tsx": {
-    "no-restricted-imports": {
-      "count": 2
-    }
-  },
-  "packages/web/src/app/AppRoot.tsx": {
-    "no-restricted-imports": {
-      "count": 2
-    }
-  },
   "packages/web/src/app/RouteErrorPage.tsx": {
     "no-restricted-imports": {
       "count": 1
@@ -32,6 +22,11 @@
   "packages/web/src/boot/bootSplash.ts": {
     "no-restricted-syntax": {
       "count": 1
+    }
+  },
+  "packages/web/src/components/AppToaster.tsx": {
+    "no-restricted-imports": {
+      "count": 2
     }
   },
   "packages/web/src/components/GameStatsPanel.tsx": {

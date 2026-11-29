@@ -4,8 +4,14 @@ import { useQuery } from '@tanstack/react-query';
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
 import { fetchAIUsage, fetchAnalytics, fetchStats } from '@/features/admin/services/adminApi';
 
-import { BarList, formatNumber } from '../components/Charts';
-import { AsyncBoundary, PageHeading, Panel, StatTile } from '../components/Primitives';
+import { BarList } from '../components/Charts';
+import {
+  AsyncBoundary,
+  formatNumber,
+  PageHeading,
+  Panel,
+  StatTile,
+} from '../components/Primitives';
 import { ReportRange, useReportRange } from '../components/ReportRange';
 
 function useReport<T>(
@@ -183,7 +189,7 @@ export function AiPage() {
                   />
                   {data.providers.length > 1 && (
                     <>
-                      <h3>Provider</h3>
+                      <h3 className="admin-section-title">Provider</h3>
                       <BarList
                         items={data.providers.map((row) => ({
                           label: row.label,

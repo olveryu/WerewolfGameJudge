@@ -1,6 +1,12 @@
+import './UserDetails.css';
+
 /** Recipient-scoped details and idempotent reward operations. */
 import { useId } from 'react';
 
+import { Badge } from '@/components/Badge';
+import { Button } from '@/components/Button';
+import { IconButton } from '@/components/IconButton';
+import { PanelDialog } from '@/components/PanelDialog';
 import { SegmentedChoice } from '@/components/Tabs';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
@@ -10,8 +16,7 @@ import { handleError } from '@/utils/errorPipeline';
 import { log } from '@/utils/logger';
 import IconCopyOutline from '~icons/ion/copy-outline';
 
-import { DetailDrawer } from '../components/Overlays';
-import { AsyncBoundary, DateLabel, StatTile, StatusBadge } from '../components/Primitives';
+import { AsyncBoundary, DateLabel, StatTile } from '../components/Primitives';
 
 const LABELS = { normal: '普通抽', golden: '黄金抽' } as const;
 const DRAW_TYPE_OPTIONS = (['golden', 'normal'] as const).map((value) => ({
@@ -32,12 +37,14 @@ export function UserDetails({ user, onClose }: { user: AdminUser; onClose: () =>
     }
   }
   return (
-    <DetailDrawer
+    <PanelDialog
+      presentation="side"
       title={user.displayName ?? '匿名用户'}
-      onClose={onClose}
-      preventClose={model.isSubmitting}
+      dismissOnEscape
+      onClose={model.isSubmitting ? null : onClose}
+      footer={null}
     >
-      <StatusBadge>{user.isAnonymous ? '匿名用户' : '已注册'}</StatusBadge>
+      <Badge tone="muted">{user.isAnonymous ? '匿名用户' : '已注册'}</Badge>
       <div className="admin-stats-grid">
         <StatTile label="等级" value={user.level} />
         <StatTile label="XP" value={user.xp} />
@@ -47,14 +54,13 @@ export function UserDetails({ user, onClose }: { user: AdminUser; onClose: () =>
         <dt>用户 ID</dt>
         <dd className="admin-copy-value">
           <code>{user.id}</code>
-          <button
-            type="button"
-            className="admin-icon-button admin-copy-button"
-            aria-label="复制用户 ID"
+          <IconButton
+            variant="plain"
+            size="sm"
+            label="复制用户 ID"
+            icon={<IconCopyOutline aria-hidden />}
             onClick={() => void copyId()}
-          >
-            <IconCopyOutline aria-hidden />
-          </button>
+          />
         </dd>
         <dt>邮箱</dt>
         <dd>{user.email ?? '未绑定'}</dd>
@@ -72,7 +78,7 @@ export function UserDetails({ user, onClose }: { user: AdminUser; onClose: () =>
         </dd>
       </dl>
       <div className="admin-section-divider" />
-      <h3>发放奖励</h3>
+      <h3 className="admin-section-title">发放奖励</h3>
       <AsyncBoundary query={rewards}>
         {(data) => (
           <div className="admin-stats-grid admin-balance-grid">
@@ -83,16 +89,16 @@ export function UserDetails({ user, onClose }: { user: AdminUser; onClose: () =>
       </AsyncBoundary>
       <RewardForm model={model} />
       <div className="admin-section-divider" />
-      <h3>最近 20 条发放记录</h3>
+      <h3 className="admin-section-title">最近 20 条发放记录</h3>
       {rewards.data !== undefined && (
         <ul className="admin-reward-history">
           {rewards.data.grants.length === 0 && <li className="admin-muted">暂无发放记录</li>}
           {rewards.data.grants.map((grant) => (
             <li key={grant.id}>
               <div>
-                <StatusBadge tone="success">
+                <Badge tone="success">
                   {LABELS[grant.drawType]} +{grant.count}
-                </StatusBadge>
+                </Badge>
                 <DateLabel value={grant.createdAt} />
               </div>
               <p>{grant.reason}</p>
@@ -106,7 +112,7 @@ export function UserDetails({ user, onClose }: { user: AdminUser; onClose: () =>
       {state.kind === 'unresolved' && (
         <p className="admin-muted">请重试同一笔发放，避免重复奖励。</p>
       )}
-    </DetailDrawer>
+    </PanelDialog>
   );
 }
 
@@ -138,35 +144,30 @@ function RewardForm({ model }: { model: ReturnType<typeof useAdminRewardGrant> }
             value={model.reason}
             onChange={(event) => model.setReason(event.target.value)}
           />
-          <button type="button" className="admin-primary" onClick={model.review}>
-            核对发放
-          </button>
+          <Button onClick={model.review}>核对发放</Button>
         </>
       )}
       {(state.kind === 'review' || state.kind === 'unresolved') && (
         <>
-          <h4>{state.kind === 'review' ? '确认发放' : '待确认发放'}</h4>
+          <h4 className="admin-section-title">
+            {state.kind === 'review' ? '确认发放' : '待确认发放'}
+          </h4>
           <p>
             {LABELS[state.input.drawType]} +{state.input.count}
           </p>
           <p>{state.input.reason}</p>
           <small className="admin-mono">发放编号：{state.input.id}</small>
-          <button
-            type="button"
-            className="admin-primary"
-            disabled={model.isSubmitting}
-            onClick={() => void model.submit()}
-          >
+          <Button loading={model.isSubmitting} onClick={() => void model.submit()}>
             {model.isSubmitting
               ? '正在发放…'
               : state.kind === 'review'
                 ? '确认发放奖励'
                 : '重试本次发放'}
-          </button>
+          </Button>
           {state.kind === 'review' && (
-            <button type="button" onClick={model.edit}>
+            <Button variant="secondary" onClick={model.edit}>
               返回修改
-            </button>
+            </Button>
           )}
         </>
       )}
@@ -178,9 +179,9 @@ function RewardForm({ model }: { model: ReturnType<typeof useAdminRewardGrant> }
           <p>
             {state.grant.balanceBefore} → {state.grant.balanceAfter}
           </p>
-          <button type="button" onClick={model.edit}>
+          <Button variant="secondary" onClick={model.edit}>
             新建发放
-          </button>
+          </Button>
         </>
       )}
       {model.error !== null && (

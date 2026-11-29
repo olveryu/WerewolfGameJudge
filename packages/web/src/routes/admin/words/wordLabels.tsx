@@ -4,10 +4,11 @@
 import type { WordSubmissionItem } from '@game-judge/game-engine/product/wordSupply';
 import { useState } from 'react';
 
+import { Badge } from '@/components/Badge';
+import { Button } from '@/components/Button';
+import { OptionRow } from '@/components/OptionRow';
+import { PickerSheet } from '@/components/PickerSheet';
 import IconChevronDown from '~icons/ion/chevron-down';
-
-import { DetailDrawer } from '../components/Overlays';
-import { StatusBadge } from '../components/Primitives';
 
 export const SUBMISSION_STATUS_LABELS = {
   pending: '待启动审核',
@@ -42,40 +43,38 @@ export function WordChoiceFilter({
   const current = options.find((option) => option.value === value);
   return (
     <>
-      <button
-        type="button"
-        className="admin-filter-trigger"
+      <Button
+        variant="secondary"
+        size="sm"
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={`${label}：${current?.label ?? value}`}
         onClick={() => setOpen(true)}
       >
-        <span>{current?.label ?? value}</span>
+        <span className="admin-filter-value">{current?.label ?? value}</span>
         <IconChevronDown aria-hidden />
-      </button>
+      </Button>
       {open && (
-        <DetailDrawer variant="sheet" title={`选择${label}`} onClose={() => setOpen(false)}>
+        <PickerSheet
+          title={`选择${label}`}
+          header={{ description: null, closeLabel: `关闭选择${label}` }}
+          onClose={() => setOpen(false)}
+        >
           <div className="admin-choice-list">
             {options.map((option) => (
-              <button
-                type="button"
-                className="admin-choice"
+              <OptionRow
                 key={option.value}
-                aria-pressed={option.value === value}
-                onClick={() => {
+                label={option.label}
+                count={option.count?.toLocaleString('zh-CN')}
+                selected={option.value === value}
+                onPress={() => {
                   onChange(option.value);
                   setOpen(false);
                 }}
-              >
-                <span>
-                  {option.label}
-                  {option.count !== undefined && `（${option.count.toLocaleString('zh-CN')}）`}
-                </span>
-                <span className="admin-choice-mark" aria-hidden />
-              </button>
+              />
             ))}
           </div>
-        </DetailDrawer>
+        </PickerSheet>
       )}
     </>
   );
@@ -84,7 +83,7 @@ export function WordChoiceFilter({
 /** Model rejection and transport failure are intentionally different states. */
 export function SubmissionStatus({ status }: { status: WordSubmissionItem['status'] }) {
   return (
-    <StatusBadge
+    <Badge
       tone={
         status === 'published' || status === 'passed'
           ? 'success'
@@ -92,11 +91,11 @@ export function SubmissionStatus({ status }: { status: WordSubmissionItem['statu
             ? 'danger'
             : status === 'reviewing' || status === 'pending' || status === 'approved'
               ? 'warning'
-              : 'neutral'
+              : 'muted'
       }
     >
       {SUBMISSION_STATUS_LABELS[status]}
-    </StatusBadge>
+    </Badge>
   );
 }
 

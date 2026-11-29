@@ -1,7 +1,10 @@
+import './D1UsagePage.css';
+
 /** Account-level D1 usage and sampled query insights. */
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 
+import { Button } from '@/components/Button';
 import { SegmentedChoice, TabList, TabPanel, Tabs } from '@/components/Tabs';
 import type {
   AdminD1Insights,
@@ -12,10 +15,11 @@ import type {
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
 import { fetchD1Insights, fetchD1Usage } from '@/features/admin/services/adminApi';
 
-import { AreaChart, formatNumber, Meter } from '../components/Charts';
+import { AreaChart, Meter } from '../components/Charts';
 import {
   AsyncBoundary,
   DataTable,
+  formatNumber,
   PageHeading,
   Panel,
   StatTile,
@@ -133,9 +137,9 @@ export function D1UsagePage() {
               />
               <span className="admin-range-timezone">UTC 时间</span>
               {bucket !== null && (
-                <button type="button" onClick={clearBucket}>
+                <Button variant="text" size="sm" onClick={clearBucket}>
                   查看完整时间范围
-                </button>
+                </Button>
               )}
             </div>
             {!valid ? (
@@ -284,11 +288,11 @@ function D1Trend({
       ) : singlePoint !== undefined ? (
         <div className="admin-chart-single">
           <p className="admin-muted">仅有 1 个采样时段，暂时无法形成趋势。</p>
-          <button type="button" onClick={() => onSelect(singlePoint.timestamp)}>
+          <Button variant="text" size="sm" onClick={() => onSelect(singlePoint.timestamp)}>
             {new Date(singlePoint.timestamp).toLocaleString('zh-CN', { timeZone: 'UTC' })} UTC
             {' · '}
             {formatNumber(singlePoint[metric])} 行 · 查看该时段查询
-          </button>
+          </Button>
         </div>
       ) : (
         <AreaChart

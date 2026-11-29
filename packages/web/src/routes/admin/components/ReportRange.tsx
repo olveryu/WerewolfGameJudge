@@ -1,3 +1,5 @@
+import './ReportRange.css';
+
 /** URL-backed ranges use stable cache keys; moving "now" is resolved only on an actual fetch. */
 import { useSearchParams } from 'react-router';
 

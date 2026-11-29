@@ -1,6 +1,10 @@
+import './MaintenanceSettingsPage.css';
+
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 
+import { Badge } from '@/components/Badge';
+import { Button } from '@/components/Button';
 import { Checkbox } from '@/components/Checkbox';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
@@ -16,7 +20,7 @@ import { MaintenancePage } from '@/features/maintenance/MaintenancePage';
 import { handleError } from '@/utils/errorPipeline';
 import { log } from '@/utils/logger';
 
-import { AsyncBoundary, PageHeading, Panel, StatusBadge } from '../components/Primitives';
+import { AsyncBoundary, PageHeading, Panel } from '../components/Primitives';
 
 const maintenanceQuery = adminQueryOptions('maintenance', null, fetchAdminMaintenance);
 const maintenanceLog = log.extend('AdminMaintenance');
@@ -99,9 +103,9 @@ function MaintenanceEditor({ initialConfiguration }: { initialConfiguration: Mai
         title="网站维护"
         className="admin-span-6"
         action={
-          <StatusBadge tone={initialConfiguration.enabled ? 'warning' : 'success'}>
+          <Badge tone={initialConfiguration.enabled ? 'warning' : 'success'}>
             {initialConfiguration.enabled ? '维护已开启' : '正常服务'}
-          </StatusBadge>
+          </Badge>
         }
       >
         <form className="admin-maintenance-form" onSubmit={(event) => void save(event)}>
@@ -148,9 +152,9 @@ function MaintenanceEditor({ initialConfiguration }: { initialConfiguration: Mai
               }
             />
           </label>
-          <button type="submit" className="admin-primary" disabled={saving}>
+          <Button type="submit" loading={saving}>
             {saving ? '正在保存…' : '保存维护设置'}
-          </button>
+          </Button>
           {feedback !== null && (
             <p
               className={feedback.error ? 'admin-error' : 'admin-notice'}

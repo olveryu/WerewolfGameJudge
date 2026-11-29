@@ -1,9 +1,13 @@
+import './LibraryCards.css';
+
 /** The submission card stream: one FIFO list of submission items, including
  * supply-produced ones (agent '系统补词'). Review and publish live in this
  * stream (bulk bar) and in the item drawer; there is no batch panel or batch
  * detail. Inventory never enters the stream. */
 import { useEffect, useRef, useState } from 'react';
 
+import { Badge } from '@/components/Badge';
+import { Button } from '@/components/Button';
 import { Checkbox } from '@/components/Checkbox';
 import type {
   GameWordGame,
@@ -13,7 +17,7 @@ import type {
 import { gameDisplayName } from '@/games/catalog';
 import { log } from '@/utils/logger';
 
-import { CursorPager, DateLabel, StatusBadge } from '../components/Primitives';
+import { CursorPager, DateLabel } from '../components/Primitives';
 import { SubmissionActionDialog, type SubmissionConfirmation } from './SubmissionActionDialog';
 import { SubmissionItemDrawer } from './SubmissionItemDrawer';
 import {
@@ -242,34 +246,32 @@ export function LibraryCards({
           {hasBulkActions && (
             <div className="admin-row-actions admin-bulk-actions">
               {approvable.length > 0 && (
-                <button type="button" className="admin-primary" onClick={bulkApprove}>
-                  批量批准 {approvable.length}
-                </button>
+                <Button onClick={bulkApprove}>批量批准 {approvable.length}</Button>
               )}
               {reviewable.length > 0 && (
-                <button type="button" onClick={bulkReview}>
+                <Button variant="secondary" onClick={bulkReview}>
                   启动独立审核 {reviewable.length}
-                </button>
+                </Button>
               )}
               {publishable.length > 0 && (
-                <button type="button" onClick={bulkPublish}>
+                <Button variant="secondary" onClick={bulkPublish}>
                   确认发布 {publishable.length}
-                </button>
+                </Button>
               )}
               {humanApprovable.length > 0 && (
-                <button type="button" onClick={bulkApproveHuman}>
+                <Button variant="secondary" onClick={bulkApproveHuman}>
                   人工通过 {humanApprovable.length}
-                </button>
+                </Button>
               )}
               {unendorsable.length > 0 && (
-                <button type="button" onClick={bulkUnendorse}>
+                <Button variant="secondary" onClick={bulkUnendorse}>
                   批量撤回批准 {unendorsable.length}
-                </button>
+                </Button>
               )}
               {dismissable.length > 0 && (
-                <button type="button" className="admin-library-danger" onClick={bulkDismiss}>
+                <Button variant="danger-outline" onClick={bulkDismiss}>
                   批量拒绝 {dismissable.length}
-                </button>
+                </Button>
               )}
             </div>
           )}
@@ -367,17 +369,17 @@ function LibraryCard({
       </label>
       <div className="admin-library-card-content">
         <div className="admin-library-card-title">
-          <button
-            type="button"
-            className="admin-text-button admin-library-word"
+          <Button
+            variant="text"
+            size="sm"
             aria-label={`查看${item.title}审核详情`}
             onClick={onOpenItem}
           >
-            {item.title}
-          </button>
-          <StatusBadge>
+            <span className="admin-library-word">{item.title}</span>
+          </Button>
+          <Badge tone="muted">
             {item.agentName === SUPPLY_AGENT_NAME ? '后台生成' : 'Agent投稿'}
-          </StatusBadge>
+          </Badge>
           <SubmissionStatus status={item.status} />
         </div>
         <p className="admin-library-meta">
@@ -387,47 +389,43 @@ function LibraryCard({
         {item.definition !== null && <p className="admin-library-definition">{item.definition}</p>}
         {item.duplicateOf !== null && item.duplicateOf.startsWith('inventory:') && (
           <p className="admin-library-duplicate">
-            <StatusBadge tone="danger" title="这个词已经在库里，发布时会被拦下">
+            <Badge tone="danger" title="这个词已经在库里，发布时会被拦下">
               已有相同词在库
-            </StatusBadge>
+            </Badge>
           </p>
         )}
         {(item.status === 'pending' || item.status === 'approved') && (
           <div className="admin-row-actions">
             {item.status === 'pending' && (
               <>
-                <button
-                  type="button"
-                  className="admin-library-action admin-primary"
-                  onClick={() => onSubmissionAction('endorse')}
-                >
+                <Button variant="outline" size="sm" onClick={() => onSubmissionAction('endorse')}>
                   批准
-                </button>
-                <button
-                  type="button"
-                  className="admin-library-action admin-library-danger"
+                </Button>
+                <Button
+                  variant="danger-outline"
+                  size="sm"
                   onClick={() => onSubmissionAction('dismiss')}
                 >
                   拒绝
-                </button>
+                </Button>
               </>
             )}
             {item.status === 'approved' && (
               <>
-                <button
-                  type="button"
-                  className="admin-library-action"
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={() => onSubmissionAction('unendorse')}
                 >
                   撤回批准
-                </button>
-                <button
-                  type="button"
-                  className="admin-library-action admin-library-danger"
+                </Button>
+                <Button
+                  variant="danger-outline"
+                  size="sm"
                   onClick={() => onSubmissionAction('dismiss')}
                 >
                   拒绝
-                </button>
+                </Button>
               </>
             )}
           </div>

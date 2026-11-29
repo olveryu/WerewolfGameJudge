@@ -1,0 +1,63 @@
+.admin-console {
+  color: var(--color-text);
+  background: var(--color-background);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-section-title {
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  font-weight: var(--weight-semibold);
+}
+
+.admin-muted {
+  color: var(--color-text-muted);
+  font-size: var(--font-caption);
+}
+
+.admin-mono {
+  font-family: var(--font-family-mono);
+}
+
+.admin-error {
+  color: var(--color-error);
+  font-weight: var(--weight-semibold);
+}
+
+.admin-mock-banner {
+  background: var(--color-primary-a10);
+  color: var(--color-primary);
+  font-size: var(--font-secondary);
+}
+
+.admin-section-divider {
+  background: var(--color-border-light);
+}
+
+.admin-notice {
+  color: var(--color-success);
+  background: var(--color-success-a12);
+  border-radius: var(--radius-inset);
+}
+
+.admin-login-panel {
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border-light);
+  border-radius: var(--radius-card-nested);
+}
+
+.admin-details {
+  font-size: var(--font-caption);
+}
+
+.admin-details dt {
+  color: var(--color-text-secondary);
+}
+
+.admin-details dt,
+.admin-details dd {
+  line-height: var(--line-secondary);
+  border-bottom: var(--border-width) solid var(--color-border-light);
+}
