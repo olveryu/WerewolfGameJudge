@@ -12,7 +12,8 @@ import type {
 import { PRESET_TEMPLATES } from '@game-judge/game-engine/games/werewolf/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
 
 import { useAuthContext } from '@/contexts/AuthContext';
 import { setRememberedGameConfigField } from '@/features/settings/rememberedGameConfigs';
@@ -213,6 +214,38 @@ describe('ConfigScreen rendering', () => {
     fireEvent.click(screen.getByTestId(TESTIDS.configTemplatePill));
 
     expect(callbacks.onPickBoard).toHaveBeenCalledTimes(1);
+  });
+
+  it('stacks the board picker and its filter over the dialog and closes one layer at a time', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn<() => void>();
+    render(
+      <MemoryRouter>
+        <ConfigScreen
+          session={createSession()}
+          params={{ presetName: '预女猎白' }}
+          exitPath="/games"
+          onPickBoard={vi.fn()}
+          onContinue={vi.fn()}
+          onReturnToRoom={vi.fn()}
+          nominationDialog={{ title: '建议板子', onClose }}
+        />
+      </MemoryRouter>,
+    );
+    const settings = screen.getByRole('dialog', { name: '建议板子' });
+    await user.click(screen.getByTestId(TESTIDS.configTemplatePill));
+    const picker = screen.getByRole('dialog', { name: '选择板子' });
+    await user.click(screen.getByRole('button', { name: '筛选角色' }));
+    expect(screen.getByRole('dialog', { name: '筛选角色' })).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '筛选角色' })).toBeNull());
+    expect(screen.getByRole('dialog', { name: '选择板子' })).toBe(picker);
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '选择板子' })).toBeNull());
+    expect(screen.getByRole('dialog', { name: '建议板子' })).toBe(settings);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('leaves for the exit path when Back is pressed on a directly opened flow', async () => {

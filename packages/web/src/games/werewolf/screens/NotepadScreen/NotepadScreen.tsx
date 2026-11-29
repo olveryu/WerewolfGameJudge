@@ -10,9 +10,9 @@ import { getRoleCard } from '@game-judge/game-engine/games/werewolf/public';
 import { useParams } from 'react-router';
 
 import { IconButton } from '@/components/IconButton';
+import { PanelDialog } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextArea } from '@/components/TextArea';
-import { RoomDialog } from '@/features/room/components/RoomDialog';
 import { confirmAction } from '@/features/room/confirm';
 import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
 import { roomPath } from '@/features/room/navigation/roomFlowNavigation';
@@ -168,8 +168,8 @@ export function WerewolfNotepad({
       {editor}
     </div>
   ) : (
-    <RoomDialog title="笔记" onClose={surface.onClose} dismissOnEscape footer={actions}>
+    <PanelDialog title="笔记" onClose={surface.onClose} dismissOnEscape footer={actions}>
       {editor}
-    </RoomDialog>
+    </PanelDialog>
   );
 }

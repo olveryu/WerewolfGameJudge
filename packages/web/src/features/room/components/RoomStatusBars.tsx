@@ -7,7 +7,7 @@ import './RoomStatusBars.css';
 import { memo } from 'react';
 
 import { Button } from '@/components/Button';
-import { CenterDialog } from '@/components/CenterDialog';
+import { DecisionDialog } from '@/components/DecisionDialog';
 import { IndeterminateProgressBar } from '@/components/IndeterminateProgressBar';
 import { useNowMs } from '@/features/room/hooks/useNowMs';
 import { getLinkCloseMessage } from '@/features/room/model/linkCloseMessages';
@@ -148,7 +148,7 @@ function seatConfirmationCopy(model: RoomSeatConfirmationModel) {
 export function RoomSeatConfirmModal({ model }: { readonly model: RoomSeatConfirmationModel }) {
   const copy = seatConfirmationCopy(model);
   return (
-    <CenterDialog
+    <DecisionDialog
       open
       onClose={() => {
         if (!model.isSubmitting) model.onCancel();
@@ -156,27 +156,32 @@ export function RoomSeatConfirmModal({ model }: { readonly model: RoomSeatConfir
       title={copy.title}
       titleTestId={TESTIDS.seatConfirmTitle}
       testId={TESTIDS.seatConfirmModal}
+      actions={{
+        kind: 'buttons',
+        node: (
+          <>
+            <Button
+              variant="secondary"
+              disabled={model.isSubmitting}
+              onClick={model.onCancel}
+              data-testid={TESTIDS.seatConfirmCancel}
+            >
+              取消
+            </Button>
+            <Button
+              loading={model.isSubmitting}
+              onClick={() => void model.onConfirm()}
+              data-testid={TESTIDS.seatConfirmOk}
+            >
+              {model.isSubmitting ? copy.submittingText : copy.confirmText}
+            </Button>
+          </>
+        ),
+      }}
     >
       <p className="seat-confirm-message" data-testid={TESTIDS.seatConfirmMessage}>
         {copy.message}
       </p>
-      <div className="center-dialog-actions">
-        <Button
-          variant="secondary"
-          disabled={model.isSubmitting}
-          onClick={model.onCancel}
-          data-testid={TESTIDS.seatConfirmCancel}
-        >
-          取消
-        </Button>
-        <Button
-          loading={model.isSubmitting}
-          onClick={() => void model.onConfirm()}
-          data-testid={TESTIDS.seatConfirmOk}
-        >
-          {model.isSubmitting ? copy.submittingText : copy.confirmText}
-        </Button>
-      </div>
-    </CenterDialog>
+    </DecisionDialog>
   );
 }

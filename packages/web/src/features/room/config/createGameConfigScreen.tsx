@@ -13,8 +13,8 @@ import { useParams } from 'react-router';
 import { Button } from '@/components/Button';
 import { GameSettingsSection, GameSettingsSummary } from '@/components/GameSettings';
 import { IconButton } from '@/components/IconButton';
+import { PanelDialog } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { RoomDialog } from '@/features/room/components/RoomDialog';
 import { confirmAction } from '@/features/room/confirm';
 import { roomPath } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomLink } from '@/platform/realtime/types';
@@ -134,7 +134,7 @@ function createGameConfigScreen<
         else dialog.onClose();
       };
       return (
-        <RoomDialog title="房间设置" onClose={requestClose} dismissOnEscape footer={submit}>
+        <PanelDialog title="房间设置" onClose={requestClose} dismissOnEscape footer={submit}>
           <IconButton
             label="重置配置"
             icon={<IconTrashOutline aria-hidden />}
@@ -143,7 +143,7 @@ function createGameConfigScreen<
             data-testid={TESTIDS.gameConfigReset(gameType)}
           />
           {form}
-        </RoomDialog>
+        </PanelDialog>
       );
     }
     return (

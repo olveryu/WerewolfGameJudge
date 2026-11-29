@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
-import { RoleCardDialog } from '@/features/room/components/RoleCard';
+import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
 import { RoomGameSettings, RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import {
@@ -218,10 +218,9 @@ function UndercoverRoomContent(
             />
           )}
           {previewRole !== null && (
-            <RoleCardDialog
+            <RoleIntroSheet
               role={toUndercoverRolePreviewData(previewRole)}
               onClose={() => setPreviewRole(null)}
-              confirmText="知道了"
             />
           )}
           {reviewOverlay}

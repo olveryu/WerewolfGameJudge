@@ -133,35 +133,41 @@ const PACKAGE_ADAPTERS = {
   sonner: null,
 };
 /**
- * Dialogs are built from the shells (`CenterDialog`, `AlertDialog`, `BottomSheet`, `MediaViewer`,
- * `RoomDialog`); `AppDialog`'s parts are imported only by the shells and by these registered
- * primitives, each a surface no shell draws (plan §7 V6-10, V6-13…V6-20).
+ * Overlays (docs/DESIGN.md「浮层」): pages pick one of the four purpose components — class 1
+ * `DecisionDialog` (confirm / decide), class 2 `PickerSheet` (pick / filter), class 3 `InfoSheet`
+ * (look and close), class 4 `PanelDialog` (long content / forms) — or the alert queue
+ * (`showAlert` / `confirmAction`, drawn by `AlertDialog`). `AppDialog`'s parts are imported only by
+ * those shells and by the class 5 exceptions registered here, each a surface no class draws.
  */
 const DIALOG_PRIMITIVES = {
-  'packages/web/src/components/BottomSheet.tsx': 'shell: bottom sheet',
-  'packages/web/src/components/CenterDialog.tsx': 'shell: centered card (AlertDialog builds on it)',
-  'packages/web/src/components/MediaViewer.tsx': 'shell: fullscreen media',
-  'packages/web/src/features/room/components/RoomDialog.tsx':
-    'shell: room dialog with a fixed header and footer, sized from the viewport (V6-17)',
+  'packages/web/src/components/BottomSheet.tsx':
+    'shell: the sheet under PickerSheet and InfoSheet (classes 2 and 3)',
+  'packages/web/src/components/DecisionDialog.tsx':
+    'shell: class 1 decision card (AlertDialog builds on it)',
+  'packages/web/src/components/MediaViewer.tsx': 'class 5: fullscreen media viewer',
+  'packages/web/src/components/PanelDialog.tsx':
+    'shell: class 4 large panel with a fixed header and footer, sized from the viewport (V6-17)',
   'packages/web/src/features/drawing/components/DrawingToolbar.tsx':
-    'the colour panel anchors to its toolbar button; no shell anchors (V6-16)',
+    'class 5: the colour panel anchors to its toolbar button; no class anchors (V6-16)',
   'packages/web/src/features/room/components/RoleCard.tsx':
-    'the role card face is the dialog surface itself (V6-18)',
+    'class 5: the view-identity card face is the dialog surface itself (V6-18)',
   'packages/web/src/features/room/components/RoleRevealEffects/RoleRevealAnimator.tsx':
-    'role reveal artwork: ends only when the effect completes, translucent stage (V6-19)',
+    'class 5: role reveal artwork, ends only when the effect completes, translucent stage (V6-19)',
   'packages/web/src/routes/admin/components/Overlays.tsx':
-    "admin's only side drawer, inside the admin scoped theme (V6-20)",
+    "class 5: admin's drawer and centred sheet, inside the admin scoped theme (V6-20)",
   'packages/web/src/games/werewolf/components/AIChatBubble/AIChatBubble.tsx':
-    'chat window docked above the bubble, follows the on-screen keyboard (V6-10)',
+    'class 5: AI chat window docked above the bubble, follows the on-screen keyboard (V6-10)',
   'packages/web/src/routes/gacha/components/SingleResultReveal.tsx':
-    'gacha reveal artwork: rarity glow, light pillar and border scale with rarity (V6-13)',
+    'class 5: gacha reveal artwork, rarity glow, light pillar and border scale (V6-13)',
   'packages/web/src/routes/gacha/components/TenResultOverlay.tsx':
-    'gacha reveal artwork: rarity palette and resident scene layer (V6-14)',
-  'packages/web/src/games/werewolf/room/components/MvpSelectionModal.tsx':
-    'moves onto the shared player-pick dialog in P8 (V6-11); delete this entry then',
-  'packages/web/src/games/werewolf/room/components/ShareReviewModal.tsx':
-    'moves onto the shared player-pick dialog in P8 (V6-12); delete this entry then',
+    'class 5: gacha reveal artwork, rarity palette and resident scene layer (V6-14)',
 };
+/** The sheet shell's only users: the two sheet classes and the drawing colour panel. */
+const SHEET_HOSTS = [
+  'packages/web/src/components/PickerSheet.tsx',
+  'packages/web/src/components/InfoSheet.tsx',
+  'packages/web/src/features/drawing/components/DrawingToolbar.tsx',
+];
 const AVATAR_MODULES = [
   'packages/web/src/components/avatar/**',
   'packages/web/src/games/*/assets/roleAvatars.ts',
@@ -169,9 +175,15 @@ const AVATAR_MODULES = [
 
 /**
  * `no-restricted-imports` for a web file, letting through its own adapted package, avatar sources
- * in an avatar module and `AppDialog` in a dialog shell or registered primitive.
+ * in an avatar module, `AppDialog` in a dialog shell or registered primitive and `BottomSheet` in
+ * a sheet host.
  */
-function restrictedImports({ adapted = [], avatarModule = false, dialogPrimitive = false } = {}) {
+function restrictedImports({
+  adapted = [],
+  avatarModule = false,
+  dialogPrimitive = false,
+  sheetHost = false,
+} = {}) {
   return [
     'error',
     {
@@ -207,7 +219,15 @@ function restrictedImports({ adapted = [], avatarModule = false, dialogPrimitive
               {
                 group: ['**/components/AppDialog', './AppDialog'],
                 message:
-                  'Build dialogs from CenterDialog, AlertDialog, BottomSheet, MediaViewer or RoomDialog; AppDialog parts are for the shells and DIALOG_PRIMITIVES.',
+                  'Build overlays from DecisionDialog, PickerSheet, InfoSheet or PanelDialog (docs/DESIGN.md#浮层); AppDialog parts are for the shells and DIALOG_PRIMITIVES.',
+              },
+            ]),
+        ...(sheetHost
+          ? []
+          : [
+              {
+                group: ['**/components/BottomSheet', './BottomSheet'],
+                message: '挑选用 PickerSheet，看一眼用 InfoSheet，见 docs/DESIGN.md#浮层',
               },
             ]),
         ...(avatarModule
@@ -240,6 +260,11 @@ const FORBIDDEN_FIELD_ELEMENTS = [
   { element: 'textarea', message: FIELD_COMPONENT_MESSAGE },
   { element: 'select', message: FIELD_COMPONENT_MESSAGE },
 ];
+const FORBIDDEN_DIALOG_ELEMENT = {
+  element: 'dialog',
+  message:
+    'Overlays are DecisionDialog, PickerSheet, InfoSheet or PanelDialog (docs/DESIGN.md#浮层), not a native <dialog>.',
+};
 const FIELD_COMPONENT_FILES = [
   'packages/web/src/components/{TextField,TextArea,Select,Checkbox,Radio,Switch}.tsx',
 ];
@@ -523,14 +548,17 @@ export default tseslint.config(
         { html: 'enforce', custom: 'ignore', explicitSpread: 'ignore' },
       ],
       'no-restricted-imports': restrictedImports(),
-      'react/forbid-elements': ['error', { forbid: FORBIDDEN_FIELD_ELEMENTS }],
+      'react/forbid-elements': [
+        'error',
+        { forbid: [...FORBIDDEN_FIELD_ELEMENTS, FORBIDDEN_DIALOG_ELEMENT] },
+      ],
     },
   },
   // The field components are the native field elements' owners: they alone render them. The
   // shared Stepper owns its editable count the same way (its look is Stepper.css, locked).
   {
     files: [...FIELD_COMPONENT_FILES, 'packages/web/src/components/Stepper.tsx'],
-    rules: { 'react/forbid-elements': 'off' },
+    rules: { 'react/forbid-elements': ['error', { forbid: [FORBIDDEN_DIALOG_ELEMENT] }] },
   },
   {
     files: NATIVE_ELEMENT_WRAPPER_FILES,
@@ -545,6 +573,7 @@ export default tseslint.config(
             (name) => PACKAGE_ADAPTERS[name] === adapter,
           ),
           dialogPrimitive: adapter in DIALOG_PRIMITIVES,
+          sheetHost: SHEET_HOSTS.includes(adapter),
         }),
       },
     }),
@@ -553,8 +582,17 @@ export default tseslint.config(
     .filter((file) => !Object.values(PACKAGE_ADAPTERS).includes(file))
     .map((file) => ({
       files: [file],
-      rules: { 'no-restricted-imports': restrictedImports({ dialogPrimitive: true }) },
+      rules: {
+        'no-restricted-imports': restrictedImports({
+          dialogPrimitive: true,
+          sheetHost: SHEET_HOSTS.includes(file),
+        }),
+      },
     })),
+  ...SHEET_HOSTS.filter((file) => !(file in DIALOG_PRIMITIVES)).map((file) => ({
+    files: [file],
+    rules: { 'no-restricted-imports': restrictedImports({ sheetHost: true }) },
+  })),
   {
     files: AVATAR_MODULES,
     ignores: WEB_PRODUCTION.ignores,

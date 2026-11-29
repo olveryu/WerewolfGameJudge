@@ -8,8 +8,7 @@ import {
   SHARD_VALUES,
 } from '@game-judge/game-engine/product/rewards';
 
-import { Button } from '@/components/Button';
-import { CenterDialog } from '@/components/CenterDialog';
+import { InfoSheet } from '@/components/InfoSheet';
 import { RARITY_VISUAL } from '@/config/rarityVisual';
 import IconInformationCircleOutline from '~icons/ion/information-circle-outline';
 import IconSparkles from '~icons/ion/sparkles';
@@ -27,7 +26,6 @@ const NORMAL_DRAW_PROBS = [30, 35, 20, 10, 5] as const;
 const GOLDEN_DRAW_PROBS = [35, 35, 18, 8, 4] as const;
 
 interface RateDisclosureModalProps {
-  open: boolean;
   onClose: () => void;
 }
 
@@ -45,9 +43,15 @@ function RarityHeaderRow() {
 }
 
 /** The draw rate, shard conversion, ticket source, and pity disclosure. */
-export function RateDisclosureModal({ open, onClose }: RateDisclosureModalProps) {
+export function RateDisclosureModal({ onClose }: RateDisclosureModalProps) {
   return (
-    <CenterDialog open={open} onClose={onClose} title="概率公示" testId="gacha-rate-modal">
+    <InfoSheet
+      title="概率公示"
+      onClose={onClose}
+      size="tall"
+      header={{ description: null, closeLabel: '关闭概率公示' }}
+      testId="gacha-rate-modal"
+    >
       <div className="rate-modal">
         <table className="rate-table" aria-label="抽奖概率">
           <thead>
@@ -131,11 +135,7 @@ export function RateDisclosureModal({ open, onClose }: RateDisclosureModalProps)
           <IconInformationCircleOutline aria-hidden className="rate-rule-icon" />
           {PITY_THRESHOLD} 次保底：普通抽保底稀有，黄金抽保底史诗
         </p>
-
-        <Button variant="secondary" onClick={onClose}>
-          知道了
-        </Button>
       </div>
-    </CenterDialog>
+    </InfoSheet>
   );
 }

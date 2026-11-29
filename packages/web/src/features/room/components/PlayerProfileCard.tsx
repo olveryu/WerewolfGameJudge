@@ -17,7 +17,7 @@ import { useNavigate } from 'react-router';
 
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { Button } from '@/components/Button';
-import { CenterDialog } from '@/components/CenterDialog';
+import { InfoSheet } from '@/components/InfoSheet';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { Spinner } from '@/components/Spinner';
 import { userUnlocksOptions } from '@/features/account/queries/accountQueryOptions';
@@ -236,16 +236,13 @@ export function PlayerProfileCard({
   }
 
   return (
-    <CenterDialog
-      open
-      onClose={model.onClose}
+    <InfoSheet
       title={profileName}
-      titleHidden
-      density="flush"
-      closeButtonLabel="关闭玩家资料"
+      onClose={model.onClose}
+      cornerCloseLabel="关闭玩家资料"
       testId={TESTIDS.playerProfileCard}
     >
       <div className="profile-card">{body}</div>
-    </CenterDialog>
+    </InfoSheet>
   );
 }

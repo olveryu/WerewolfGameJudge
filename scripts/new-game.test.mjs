@@ -1099,7 +1099,7 @@ for (const scenario of FEATURE_SCENARIOS) {
         screenSource.includes('{isPreGame && ('),
         'public board remains visible before play',
       );
-      assert.ok(screenSource.includes('<RoleCardDialog'), 'public board roles remain previewable');
+      assert.ok(screenSource.includes('<RoleIntroSheet'), 'public board roles remain previewable');
       assert.ok(screenSource.includes('shouldPlay={screen.roleViewing.shouldPlayAnimation}'));
       assert.ok(screenSource.includes('allRoles={screen.roleCardAllRoles}'));
       assert.ok(

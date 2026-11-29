@@ -34,7 +34,7 @@ import { AnnouncementCardText } from './AnnouncementCardText';
 import { AnnouncementModal } from './AnnouncementModal';
 import { InstallMenuItem } from './InstallMenuItem';
 import { JoinRoomDialog } from './JoinRoomDialog';
-import { RecentRoomsDialog } from './RecentRoomsDialog';
+import { RecentRoomsSheet } from './RecentRoomsSheet';
 import { TicketBadge } from './TicketBadge';
 /** Max icon chips on the create-room card; past this the tail folds into a +N chip. */
 const HERO_ICON_LIMIT = 8;
@@ -61,22 +61,17 @@ export function HomePage() {
   const navigate = useNavigate();
   const { user, loading: authLoading, error: authError } = useAuthContext();
   const [dialog, setDialog] = useState<'join' | 'recent' | null>(null);
-  // Like the announcement modal: mounted on first open, then kept for the exit motion.
+  // The join dialog mounts on first open, then stays for its exit motion.
   const [dialogsMounted, setDialogsMounted] = useState(false);
   const openDialog = (kind: 'join' | 'recent') => {
     setDialogsMounted(true);
     setDialog(kind);
   };
   const [announcementOpen, setAnnouncementOpen] = useState(false);
-  // The modal mounts on first open and stays mounted so its exit motion can finish.
-  const [announcementMounted, setAnnouncementMounted] = useState(false);
   const adminTaps = useRef({ count: 0, lastTapMs: 0 });
   const recentRooms = user === null ? [] : getRecentRooms(user.id);
 
-  const openAnnouncement = () => {
-    setAnnouncementMounted(true);
-    setAnnouncementOpen(true);
-  };
+  const openAnnouncement = () => setAnnouncementOpen(true);
 
   const closeAnnouncement = () => {
     setAnnouncementOpen(false);
@@ -88,7 +83,6 @@ export function HomePage() {
   if (!authLoading && !announcementChecked) {
     setAnnouncementChecked(true);
     if (!hasSeenAnnouncement(APP_VERSION) && APP_VERSION in ANNOUNCEMENTS) {
-      setAnnouncementMounted(true);
       setAnnouncementOpen(true);
     }
   }
@@ -291,13 +285,9 @@ export function HomePage() {
         </footer>
       </div>
 
-      {announcementMounted && (
+      {announcementOpen && (
         <Suspense fallback={null}>
-          <AnnouncementModal
-            open={announcementOpen}
-            gameTabs={GAME_ANNOUNCEMENT_TABS}
-            onClose={closeAnnouncement}
-          />
+          <AnnouncementModal gameTabs={GAME_ANNOUNCEMENT_TABS} onClose={closeAnnouncement} />
         </Suspense>
       )}
 
@@ -308,9 +298,8 @@ export function HomePage() {
             onClose={() => setDialog(null)}
             onJoin={joinRoom}
           />
-          {user && (
-            <RecentRoomsDialog
-              open={dialog === 'recent'}
+          {user && dialog === 'recent' && (
+            <RecentRoomsSheet
               ownerUserId={user.id}
               rooms={recentRooms}
               onClose={() => setDialog(null)}

@@ -103,10 +103,10 @@ shared card omits its empty collapse control.
 `BoardInfoContent` renders public role composition inside it without a second frame.
 Replace the placeholder `create<Game>BoardInfoSections` with the approved
 public role-count table; never derive public configuration from dealt
-seat identities. Public role previews use `RoleCardDialog`, not the
+seat identities. Public role previews use `RoleIntroSheet`, not the
 view-record command. After dealing, default the board card to collapsed.
 Keep identity/personal commands in bottom actions; use the shared
-`RoomStatusSummary` in the `seats.bottomSummary` slot and `RoomDialog` for
+`RoomStatusSummary` in the `seats.bottomSummary` slot and `PanelDialog` for
 on-demand public match details. `RoomShell` places that summary inside the
 shared bottom action card, above progress, messages and personal actions.
 The summary is shared with Werewolf's sheriff HUD, Avalon and Secret Hitler;

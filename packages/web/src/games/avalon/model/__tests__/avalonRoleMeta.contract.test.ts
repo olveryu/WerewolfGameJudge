@@ -106,8 +106,8 @@ describe('avalon role introduction single source (source pins)', () => {
     const dataSource = readSource('games/avalon/screens/avalonEncyclopediaSource.ts');
     expect(dataSource).toMatch(/getAvalonRoleMeta/);
     expect(dataSource).toMatch(/toAvalonRoleDescriptionFields/);
-    const sheetSource = readSource('features/encyclopedia/EncyclopediaRoleDetailSheet.tsx');
-    expect(sheetSource).toMatch(/RoleDescription/);
+    const rolesSource = readSource('features/encyclopedia/EncyclopediaRolesContent.tsx');
+    expect(rolesSource).toMatch(/RoleIntroSheet/);
   });
 
   it('no avalon production source outside the meta contains role introduction literals', () => {

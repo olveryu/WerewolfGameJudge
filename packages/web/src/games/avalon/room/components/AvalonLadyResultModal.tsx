@@ -5,7 +5,7 @@
 import './AvalonDialogs.css';
 
 import { Button } from '@/components/Button';
-import { CenterDialog } from '@/components/CenterDialog';
+import { DecisionDialog } from '@/components/DecisionDialog';
 import { TESTIDS } from '@/testids';
 
 import { getAvalonCheckedFactionDisplayName } from '../../model/avalonRoleDisplay';
@@ -25,25 +25,30 @@ export function AvalonLadyResultModal({
   readonly isSubmitting?: boolean;
 }) {
   return (
-    <CenterDialog
+    <DecisionDialog
       open
       onClose={onClose}
       title="查验结果"
       testId={TESTIDS.avalonLadyResultModal}
       requireConfirmation={requireConfirmation}
+      actions={{
+        kind: 'buttons',
+        node: (
+          <Button
+            size="lg"
+            onClick={onClose}
+            loading={isSubmitting}
+            data-testid={TESTIDS.avalonLadyResultClose}
+          >
+            知道了
+          </Button>
+        ),
+      }}
     >
       <p className="avalon-dialog-body" data-testid={TESTIDS.avalonLadyResultText}>
         {targetName} 是{getAvalonCheckedFactionDisplayName(faction)}人。
       </p>
       <p className="avalon-dialog-hint">查验结果只有你能看到，可在讨论中透露、隐瞒或误导。</p>
-      <Button
-        size="lg"
-        onClick={onClose}
-        loading={isSubmitting}
-        data-testid={TESTIDS.avalonLadyResultClose}
-      >
-        知道了
-      </Button>
-    </CenterDialog>
+    </DecisionDialog>
   );
 }

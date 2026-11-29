@@ -1,6 +1,6 @@
 import { useQueries } from '@tanstack/react-query';
 
-import { CenterDialog } from '@/components/CenterDialog';
+import { PickerSheet } from '@/components/PickerSheet';
 import { Spinner } from '@/components/Spinner';
 import { useServices } from '@/contexts/ServiceContext';
 import type { RoomDirectory } from '@/features/room/model/RoomDirectory';
@@ -131,8 +131,7 @@ function RecentRoomList({
   );
 }
 
-interface RecentRoomsDialogProps {
-  open: boolean;
+interface RecentRoomsSheetProps {
   ownerUserId: string;
   rooms: readonly RecentRoomIdentity[];
   onClose: () => void;
@@ -140,22 +139,15 @@ interface RecentRoomsDialogProps {
 }
 
 /** Recent rooms, newest first, each checked live; only online rooms can be entered. */
-export function RecentRoomsDialog({
-  open,
-  ownerUserId,
-  rooms,
-  onClose,
-  onJoin,
-}: RecentRoomsDialogProps) {
+export function RecentRoomsSheet({ ownerUserId, rooms, onClose, onJoin }: RecentRoomsSheetProps) {
   return (
-    <CenterDialog
-      open={open}
-      onClose={onClose}
+    <PickerSheet
       title="最近房间"
-      subtitle="按最近进入顺序排列，点击即可进入"
+      onClose={onClose}
+      header={{ description: '按最近进入顺序排列，点击即可进入', closeLabel: '关闭最近房间' }}
       testId={TESTIDS.recentRoomsModal}
     >
       <RecentRoomList ownerUserId={ownerUserId} rooms={rooms} onJoin={onJoin} />
-    </CenterDialog>
+    </PickerSheet>
   );
 }

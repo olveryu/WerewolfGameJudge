@@ -6,40 +6,54 @@ import { AppDialog } from '@/components/AppDialog';
 import { IconButton } from '@/components/IconButton';
 import IconClose from '~icons/ion/close';
 
-/** The sheet's own visible heading row: the title, an optional line under it, and a close key. */
+/**
+ * The sheet's own visible heading row: the title, an optional line under it, and a close key
+ * (`closeLabel: null` when a confirm row below is the sheet's way out).
+ */
 export interface BottomSheetHeader {
   readonly description: string | null;
-  readonly closeLabel: string;
+  readonly closeLabel: string | null;
 }
 
 /**
- * Bottom sheet (Ark UI dialog): slides up from the bottom edge, dismissed by the backdrop,
- * Escape or the caller. Mounted means open; the caller owns visibility. With `header` the
- * sheet draws the title row itself; without it the title is only the accessible name.
+ * The sheet shell under `PickerSheet` and `InfoSheet` (pages use those, never this): docked to the
+ * bottom edge on a phone, lifted off it into a centred card from 600px (`AppDialog.css`,
+ * Material 3 large-screen guidance). Always dismissible by the backdrop, Escape or the caller:
+ * a sheet never holds the user. Mounted means open; the caller owns visibility. With `header` the
+ * sheet draws the title row itself and pads and scrolls the children under it (and `footer`, a
+ * row that stays put below them); without it the title is only the accessible name and the
+ * children lay out the whole sheet.
  */
 export function BottomSheet({
   title,
   onClose,
   testId,
-  requireConfirmation = false,
+  size = 'auto',
   header,
+  cornerCloseLabel,
+  footer,
   children,
 }: {
   /** Accessible name; also the visible heading when `header` is set. */
   readonly title: string;
   readonly onClose: () => void;
   readonly testId?: string;
-  readonly requireConfirmation?: boolean;
+  /** `tall`: a fixed tall sheet for a long table, so it does not jump while it fills. */
+  readonly size?: 'auto' | 'tall';
   readonly header?: BottomSheetHeader;
+  /**
+   * Without `header`: accessible name of a close key drawn in the sheet's top corner, over
+   * content that draws to the sheet's edges itself (a profile card's banner).
+   */
+  readonly cornerCloseLabel?: string;
+  readonly footer?: ReactNode;
   readonly children: ReactNode;
 }) {
   return (
     <AppDialog.Root
       open
-      closeOnEscape={!requireConfirmation}
-      closeOnInteractOutside={!requireConfirmation}
       onOpenChange={(details) => {
-        if (!details.open && !requireConfirmation) onClose();
+        if (!details.open) onClose();
       }}
     >
       <AppDialog.Portal>
@@ -49,9 +63,19 @@ export function BottomSheet({
             className="bottom-sheet"
             motion="slide-up"
             aria-label={header === undefined ? title : undefined}
+            data-size={size}
             data-testid={testId}
           >
             <span className="bottom-sheet-handle" aria-hidden />
+            {header === undefined && cornerCloseLabel !== undefined && (
+              <span className="bottom-sheet-corner-close">
+                <IconButton
+                  label={cornerCloseLabel}
+                  icon={<IconClose aria-hidden />}
+                  onClick={onClose}
+                />
+              </span>
+            )}
             {header !== undefined && (
               <header className="bottom-sheet-header">
                 <div className="bottom-sheet-heading">
@@ -62,14 +86,23 @@ export function BottomSheet({
                     </AppDialog.Description>
                   )}
                 </div>
-                <IconButton
-                  label={header.closeLabel}
-                  icon={<IconClose aria-hidden />}
-                  onClick={onClose}
-                />
+                {header.closeLabel !== null && (
+                  <IconButton
+                    label={header.closeLabel}
+                    icon={<IconClose aria-hidden />}
+                    onClick={onClose}
+                  />
+                )}
               </header>
             )}
-            {children}
+            {header === undefined ? (
+              children
+            ) : (
+              <div className="bottom-sheet-body" data-has-footer={footer !== undefined}>
+                {children}
+              </div>
+            )}
+            {footer}
           </AppDialog.Content>
         </AppDialog.Positioner>
       </AppDialog.Portal>

@@ -5,7 +5,7 @@ import type { ToolboxIdentityRoundView } from '@game-judge/game-engine/games/too
 import { useState } from 'react';
 
 import { Button } from '@/components/Button';
-import { RoomDialog } from '@/features/room/components/RoomDialog';
+import { PanelDialog } from '@/components/PanelDialog';
 
 export interface ToolboxDrawDialogProps {
   readonly round: ToolboxIdentityRoundView;
@@ -32,7 +32,7 @@ export function ToolboxDrawDialog({
     await onDraw().finally(() => setIsDrawing(false));
   };
   return (
-    <RoomDialog
+    <PanelDialog
       title="抽身份"
       subtitle="只有你能看到自己抽到的身份"
       dismissOnEscape
@@ -80,6 +80,6 @@ export function ToolboxDrawDialog({
           </>
         )}
       </div>
-    </RoomDialog>
+    </PanelDialog>
   );
 }

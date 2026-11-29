@@ -5,8 +5,8 @@
 
 import { useState } from 'react';
 
-import { BottomSheet } from '@/components/BottomSheet';
 import { IconButton } from '@/components/IconButton';
+import { InfoSheet } from '@/components/InfoSheet';
 import { TESTIDS } from '@/testids';
 import IconChevronForward from '~icons/ion/chevron-forward';
 import IconClose from '~icons/ion/close';
@@ -65,7 +65,7 @@ export function DrawGuessGuessPeek({ messages, viewerSeat }: DrawGuessGuessPeekP
         {newest !== undefined && <GuessMessageContent message={newest} viewerSeat={viewerSeat} />}
       </p>
       {isLogOpen && (
-        <BottomSheet
+        <InfoSheet
           title={LOG_SHEET_TITLE}
           onClose={() => setIsLogOpen(false)}
           testId={TESTIDS.drawGuessGuessLogSheet}
@@ -84,7 +84,7 @@ export function DrawGuessGuessPeek({ messages, viewerSeat }: DrawGuessGuessPeekP
           <div className="drawguess-log-sheet-body">
             <DrawGuessGuessLog messages={messages} viewerSeat={viewerSeat} />
           </div>
-        </BottomSheet>
+        </InfoSheet>
       )}
     </>
   );

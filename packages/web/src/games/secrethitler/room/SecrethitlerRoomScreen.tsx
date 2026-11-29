@@ -12,13 +12,13 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { Button } from '@/components/Button';
-import { CenterDialog } from '@/components/CenterDialog';
+import { DecisionDialog } from '@/components/DecisionDialog';
+import { PanelDialog } from '@/components/PanelDialog';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
 import { RevealRoleCardModal } from '@/features/room/components/RevealRoleCardModal';
-import { RoleCardDialog } from '@/features/room/components/RoleCard';
+import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
 import { RoomAudioResumeDialog } from '@/features/room/components/RoomAudioResumeDialog';
 import { RoomBgmToggle } from '@/features/room/components/RoomBgmToggle';
-import { RoomDialog } from '@/features/room/components/RoomDialog';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
 import { RoomGameSettings, RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import {
@@ -257,7 +257,13 @@ export function SecrethitlerPublicResult({
   const policyLabel = (policy: 'liberal' | 'fascist') =>
     policy === 'liberal' ? '自由派' : '法西斯';
   return (
-    <CenterDialog open title="公共结果" requireConfirmation onClose={() => undefined}>
+    <DecisionDialog
+      open
+      title="公共结果"
+      requireConfirmation
+      onClose={() => undefined}
+      actions={{ kind: 'auto', reason: 'The result advances to the next stage on its countdown.' }}
+    >
       {previous.kind === 'voting' && voteResult !== null && (
         <>
           <img
@@ -320,7 +326,7 @@ export function SecrethitlerPublicResult({
         }
         waitingLabel="等待进入下一阶段…"
       />
-    </CenterDialog>
+    </DecisionDialog>
   );
 }
 
@@ -355,26 +361,31 @@ export function SecrethitlerInvestigationResult({
       { controlledSeat: screen.controlledSeat, actionKey: null },
     );
   return (
-    <CenterDialog
+    <DecisionDialog
       open
       title="私密调查结果"
       requireConfirmation
       onClose={acknowledge}
       testId={TESTIDS.secrethitlerInvestigationResultDialog}
       titleTestId={TESTIDS.secrethitlerInvestigationResultTitle}
+      actions={{
+        kind: 'buttons',
+        node: (
+          <Button
+            disabled={screen.isSubmitting}
+            data-testid={TESTIDS.secrethitlerInvestigationAcknowledge}
+            onClick={acknowledge}
+          >
+            知道了
+          </Button>
+        ),
+      }}
     >
       <p data-testid={TESTIDS.secrethitlerInvestigationResultFaction}>
         {secrethitlerSeatLabel(view, result.targetSeat)}：
         {result.faction === 'liberal' ? '自由派' : '法西斯阵营'}
       </p>
-      <Button
-        disabled={screen.isSubmitting}
-        data-testid={TESTIDS.secrethitlerInvestigationAcknowledge}
-        onClick={acknowledge}
-      >
-        知道了
-      </Button>
-    </CenterDialog>
+    </DecisionDialog>
   );
 }
 
@@ -431,7 +442,7 @@ export function SecrethitlerBoardInfo({
         </RoomGameSummary>
       )}
       {previewRole !== null && (
-        <RoleCardDialog role={toRevealRoleData(previewRole)} onClose={() => setPreviewRole(null)} />
+        <RoleIntroSheet role={toRevealRoleData(previewRole)} onClose={() => setPreviewRole(null)} />
       )}
     </>
   );
@@ -494,7 +505,7 @@ export function SecrethitlerHistoryDialog({
   readonly onClose: () => void;
 }) {
   return (
-    <RoomDialog
+    <PanelDialog
       title="对局记录"
       subtitle={getMatchSummary(state)}
       onClose={onClose}
@@ -506,6 +517,6 @@ export function SecrethitlerHistoryDialog({
       }
     >
       <SecrethitlerMatchDetails state={state} view={view} mySeat={mySeat} />
-    </RoomDialog>
+    </PanelDialog>
   );
 }

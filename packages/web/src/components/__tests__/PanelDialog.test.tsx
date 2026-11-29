@@ -1,4 +1,4 @@
-/** RoomDialog: a dialog opened from a confirmation alert's action outlives that alert. */
+/** PanelDialog: a dialog opened from a confirmation alert's action outlives that alert. */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -6,8 +6,7 @@ import { useState } from 'react';
 import { AlertHost } from '@/components/AlertHost';
 import { showConfirmAlert } from '@/utils/alertPresets';
 
-import { RoomDialog } from '../RoomDialog';
-import { RoomInformationDialog } from '../RoomInformationDialog';
+import { PanelDialog } from '../PanelDialog';
 
 function ConfirmedDialog() {
   const [isOpen, setIsOpen] = useState(false);
@@ -20,71 +19,36 @@ function ConfirmedDialog() {
         本局复盘
       </button>
       {isOpen && (
-        <RoomDialog
+        <PanelDialog
           title="本局复盘"
-          testId="room-dialog"
+          testId="panel-dialog"
           onClose={() => setIsOpen(false)}
           footer={null}
         >
           详情
-        </RoomDialog>
+        </PanelDialog>
       )}
     </>
   );
 }
 
-describe('RoomDialog', () => {
+describe('PanelDialog', () => {
   it('does not render an empty footer when none is provided', () => {
     render(
-      <RoomDialog title="详情" onClose={vi.fn()} footer={null}>
+      <PanelDialog title="详情" onClose={vi.fn()} footer={null}>
         内容
-      </RoomDialog>,
+      </PanelDialog>,
     );
     expect(screen.getByRole('dialog').querySelector('footer')).toBeNull();
-  });
-
-  describe('RoomInformationDialog', () => {
-    it.each([
-      ['guide', '玩法', '规则内容'],
-      ['configuration', '本局配置', '配置内容'],
-    ] as const)(
-      'renders %s with an accessible title and Escape dismissal',
-      async (kind, title, content) => {
-        const user = userEvent.setup();
-        const onClose = vi.fn();
-        const { rerender } = render(
-          <RoomInformationDialog
-            information={kind}
-            guideTitle="玩法"
-            guide="规则内容"
-            configuration="配置内容"
-            onClose={onClose}
-          />,
-        );
-        expect(screen.getByRole('dialog', { name: title })).toHaveTextContent(content);
-        await user.keyboard('{Escape}');
-        expect(onClose).toHaveBeenCalledOnce();
-        rerender(
-          <RoomInformationDialog
-            information={null}
-            guideTitle="玩法"
-            guide="规则内容"
-            configuration="配置内容"
-            onClose={onClose}
-          />,
-        );
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      },
-    );
   });
 
   it('closes on Escape when explicitly allowed', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     render(
-      <RoomDialog title="设置" onClose={onClose} dismissOnEscape footer={null}>
+      <PanelDialog title="设置" onClose={onClose} dismissOnEscape footer={null}>
         内容
-      </RoomDialog>,
+      </PanelDialog>,
     );
     await user.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledOnce();
@@ -93,12 +57,12 @@ describe('RoomDialog', () => {
   it('does not close when the backdrop is pressed', () => {
     const onClose = vi.fn();
     render(
-      <RoomDialog title="设置" onClose={onClose} footer={null}>
+      <PanelDialog title="设置" onClose={onClose} footer={null}>
         内容
-      </RoomDialog>,
+      </PanelDialog>,
     );
     const backdrop = document.querySelector('.app-dialog-backdrop');
-    if (!(backdrop instanceof HTMLElement)) throw new Error('Missing room-dialog backdrop');
+    if (!(backdrop instanceof HTMLElement)) throw new Error('Missing panel-dialog backdrop');
 
     fireEvent.click(backdrop);
     expect(onClose).not.toHaveBeenCalled();
@@ -116,6 +80,6 @@ describe('RoomDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: '确定' }));
 
     await waitFor(() => expect(screen.queryByText('查看本局复盘？')).toBeNull());
-    expect(screen.getByTestId('room-dialog')).toBeInTheDocument();
+    expect(screen.getByTestId('panel-dialog')).toBeInTheDocument();
   });
 });

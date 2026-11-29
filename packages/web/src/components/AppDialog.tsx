@@ -2,8 +2,8 @@
  * The app's only entry to Ark's dialog primitives (pinned by `PACKAGE_ADAPTERS` in
  * `eslint.config.mjs`). It also owns what every dialog shares around its surface: the backdrop,
  * the positioner's placement and the surface's entrance motion (`AppDialog.css`). Pages build
- * dialogs from the shells (`CenterDialog`, `AlertDialog`, `BottomSheet`, `MediaViewer`,
- * `RoomDialog`); only those and the registered primitives (`DIALOG_PRIMITIVES` in
+ * dialogs from the shells (`DecisionDialog`, `AlertDialog`, `PickerSheet`, `InfoSheet`, `MediaViewer`,
+ * `PanelDialog`); only those and the registered primitives (`DIALOG_PRIMITIVES` in
  * `eslint.config.mjs`) import this module.
  *
  * Dialogs in this app hand over to each other (a confirmation opens a reveal, a review or a

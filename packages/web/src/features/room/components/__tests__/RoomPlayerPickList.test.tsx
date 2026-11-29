@@ -3,11 +3,11 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import {
-  RoomPlayerPickModal,
+  RoomPlayerPickDialog,
   type RoomPlayerPickMode,
-  type RoomPlayerPickPresentation,
+  RoomPlayerPickSheet,
   type RoomPlayerPickTitleIcon,
-} from '../RoomPlayerPickModal';
+} from '../RoomPlayerPickList';
 
 const players = [1, 2, 3, 4].map((seat) => ({
   seat,
@@ -22,31 +22,34 @@ function renderPicker(
   initialSelection: readonly number[] = [],
   titleIcon?: RoomPlayerPickTitleIcon,
   shell: {
-    readonly presentation: RoomPlayerPickPresentation;
+    readonly kind: 'sheet' | 'dialog';
     readonly closeLabel?: string;
     readonly onClose?: () => void;
-  } = { presentation: 'sheet' },
+  } = { kind: 'sheet' },
 ) {
+  const props = {
+    title: '选人',
+    titleIcon,
+    hint: '选择一名玩家',
+    mode,
+    initialSelection,
+    players,
+    isSubmitting: false,
+    confirmLabel: '确认',
+    onConfirm: () => undefined,
+    onClose: shell.onClose ?? (() => undefined),
+    testIds: { modal: 'pick', row: (seat: number) => `pick-${seat}` },
+  };
   return render(
-    <RoomPlayerPickModal
-      presentation={shell.presentation}
-      closeLabel={shell.closeLabel}
-      title="选人"
-      titleIcon={titleIcon}
-      hint="选择一名玩家"
-      mode={mode}
-      initialSelection={initialSelection}
-      players={players}
-      isSubmitting={false}
-      confirmLabel="确认"
-      onConfirm={() => undefined}
-      onClose={shell.onClose ?? (() => undefined)}
-      testIds={{ modal: 'pick', row: (seat) => `pick-${seat}` }}
-    />,
+    shell.kind === 'sheet' ? (
+      <RoomPlayerPickSheet {...props} />
+    ) : (
+      <RoomPlayerPickDialog {...props} closeLabel={shell.closeLabel} />
+    ),
   );
 }
 
-describe('RoomPlayerPickModal single pick', () => {
+describe('RoomPlayerPickList single pick', () => {
   it('is one Tab stop: the checked seat, else the first enabled seat', () => {
     const view = renderPicker({ kind: 'single' });
     expect(screen.getAllByRole('radio').map((radio) => radio.tabIndex)).toEqual([0, -1, -1, -1]);
@@ -90,7 +93,7 @@ describe('RoomPlayerPickModal single pick', () => {
   });
 });
 
-describe('RoomPlayerPickModal title icon', () => {
+describe('RoomPlayerPickList title icon', () => {
   it('draws the icon before the title, hidden from screen readers, with its tone', () => {
     renderPicker({ kind: 'single' }, [], { name: 'trophy-outline', tone: 'warning' });
     const heading = screen.getByRole('heading', { name: '选人' });
@@ -109,16 +112,17 @@ describe('RoomPlayerPickModal title icon', () => {
   });
 });
 
-describe('RoomPlayerPickModal shells', () => {
+describe('RoomPlayerPickList shells', () => {
   it('sheet: a bottom sheet with its own title row and the selection count', () => {
     renderPicker({ kind: 'any' });
     const shell = screen.getByTestId('pick');
     expect(shell).toHaveClass('bottom-sheet');
-    expect(shell).not.toHaveClass('center-dialog');
+    expect(shell).not.toHaveClass('decision-dialog');
     expect(screen.getByRole('heading', { level: 2, name: '选人' })).toBeInTheDocument();
     expect(screen.getByText('已选 0')).toBeInTheDocument();
     expect(screen.getByText('选择一名玩家').tagName).toBe('P');
-    expect(shell.querySelector('.room-player-pick')).toHaveAttribute('data-presentation', 'sheet');
+    expect(shell.querySelector('.room-player-pick')).toHaveAttribute('data-shell', 'sheet');
+    expect(shell.querySelector('.picker-sheet-footer')).not.toBeNull();
   });
 
   it('dialog: the shared centred dialog owns the heading, hint and close key', async () => {
@@ -129,20 +133,18 @@ describe('RoomPlayerPickModal shells', () => {
       [],
       { name: 'trophy-outline', tone: 'warning' },
       {
-        presentation: 'dialog',
+        kind: 'dialog',
         closeLabel: '关闭选人',
         onClose,
       },
     );
     const dialog = screen.getByRole('dialog', { name: '选人' });
-    expect(dialog).toHaveClass('center-dialog');
+    expect(dialog).toHaveClass('decision-dialog');
     expect(dialog).not.toHaveClass('bottom-sheet');
     expect(dialog).toHaveAccessibleDescription('选择一名玩家');
-    expect(dialog.querySelector('.room-player-pick')).toHaveAttribute(
-      'data-presentation',
-      'dialog',
-    );
-    const title = dialog.querySelector('.center-dialog-title');
+    expect(dialog.querySelector('.room-player-pick')).toHaveAttribute('data-shell', 'dialog');
+    expect(dialog).toHaveAttribute('data-ends', 'buttons');
+    const title = dialog.querySelector('.decision-dialog-title');
     const icon = title?.querySelector('.room-player-pick-title-icon');
     expect(icon).toHaveAttribute('data-tone', 'warning');
     expect(icon).toHaveAttribute('aria-hidden', 'true');
@@ -152,8 +154,8 @@ describe('RoomPlayerPickModal shells', () => {
   });
 
   it('dialog without a close label draws no corner close key', () => {
-    renderPicker({ kind: 'any' }, [], undefined, { presentation: 'dialog' });
+    renderPicker({ kind: 'any' }, [], undefined, { kind: 'dialog' });
     expect(screen.getByRole('dialog', { name: '选人' })).toBeInTheDocument();
-    expect(document.querySelector('.center-dialog-close')).toBeNull();
+    expect(document.querySelector('.decision-dialog-close')).toBeNull();
   });
 });

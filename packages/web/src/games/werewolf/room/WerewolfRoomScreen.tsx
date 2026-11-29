@@ -19,11 +19,11 @@ import {
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { CenterDialog } from '@/components/CenterDialog';
+import { DecisionDialog } from '@/components/DecisionDialog';
 import { IconButton } from '@/components/IconButton';
+import { PanelDialog } from '@/components/PanelDialog';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
 import { RoomAudioResumeDialog } from '@/features/room/components/RoomAudioResumeDialog';
-import { RoomDialog } from '@/features/room/components/RoomDialog';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
 import { RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import { RoomShell } from '@/features/room/components/RoomShell';
@@ -35,8 +35,8 @@ import type { RoomReviewContribution } from '@/features/room/review/types';
 import { StepCardPicker } from '@/features/room/steps/StepCardPicker';
 import { STEP_CANCEL_SELECTION_ACTION_KEY } from '@/features/room/steps/useStepInteraction';
 import type { WerewolfAudioRuntime } from '@/games/werewolf/audio/WerewolfAudioPlayer';
-import { BoardStrategyContent } from '@/games/werewolf/components/BoardStrategy/BoardStrategyContent';
 import { BOARD_STRATEGY } from '@/games/werewolf/components/BoardStrategy/boardStrategyData';
+import { BoardStrategyModal } from '@/games/werewolf/components/BoardStrategy/BoardStrategyModal';
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
 import { WerewolfProfileDetails } from '@/games/werewolf/components/WerewolfProfileDetails';
 import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSession';
@@ -372,7 +372,7 @@ function WerewolfRoomContent(
           )}
 
           {isConfigurationOpen && (
-            <RoomDialog
+            <PanelDialog
               title="本局配置"
               subtitle={`狼人杀（${seatCount}人）`}
               onClose={() => setIsConfigurationOpen(false)}
@@ -385,7 +385,7 @@ function WerewolfRoomContent(
                 footer={null}
               />
               {skillPreview}
-            </RoomDialog>
+            </PanelDialog>
           )}
 
           {!isConfigurationOpen && skillPreview}
@@ -431,14 +431,14 @@ function WerewolfRoomContent(
           {night.cardPicker !== null && <StepCardPicker {...night.cardPicker} />}
 
           {isGuideOpen && (
-            <RoomDialog
+            <PanelDialog
               title="狼人杀玩法"
               onClose={() => setIsGuideOpen(false)}
               dismissOnEscape
               footer={null}
             >
               <WerewolfEncyclopedia gameState={state} isHost={isHost} hasRoomContext />
-            </RoomDialog>
+            </PanelDialog>
           )}
           {isNotepadOpen && (
             <WerewolfNotepad
@@ -446,24 +446,22 @@ function WerewolfRoomContent(
               surface={{ kind: 'dialog', onClose: () => setIsNotepadOpen(false) }}
             />
           )}
-          {strategyBoardName !== null && (
-            <RoomDialog
-              title={`${strategyBoardName} · 攻略`}
-              onClose={() => setStrategyBoardName(null)}
-              dismissOnEscape
-              footer={null}
-            >
-              <BoardStrategyContent boardName={strategyBoardName} />
-            </RoomDialog>
-          )}
+          <BoardStrategyModal
+            boardName={strategyBoardName}
+            onClose={() => setStrategyBoardName(null)}
+          />
           {state.sheriffElection?.phase === 'result' && sheriffElectionPanel !== null && (
-            <CenterDialog
+            <DecisionDialog
               open
               onClose={null}
               title="警长竞选结果"
               subtitle={sheriffElectionPanel.view.phaseDescription}
               subtitleTone="lead"
               testId={TESTIDS.sheriffResultDialog}
+              actions={{
+                kind: 'auto',
+                reason: 'The result advances to the next stage on its countdown.',
+              }}
             >
               <SheriffElectionPanel model={sheriffElectionPanel} />
               <p className="sheriff-result-countdown">
@@ -471,7 +469,7 @@ function WerewolfRoomContent(
                   ? '等待进入下一阶段…'
                   : `${remainingSeconds} 秒后继续`}
               </p>
-            </CenterDialog>
+            </DecisionDialog>
           )}
         </>
       }

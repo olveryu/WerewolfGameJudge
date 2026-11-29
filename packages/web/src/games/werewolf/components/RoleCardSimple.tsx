@@ -1,5 +1,5 @@
 /**
- * RoleCardSimple (werewolf) — the werewolf role card dialog over the shared `RoleCardDialog`.
+ * RoleCardSimple (werewolf) — the werewolf role introduction over the shared `RoleIntroSheet`.
  *
  * Role data comes from `toRevealRoleData`; the AI pill and the variant pill bar go into the shared
  * card's footer. Every faction color follows the presented identity (after displayAs), the same
@@ -12,7 +12,7 @@ import { getRoleCard, type RoleId } from '@game-judge/game-engine/games/werewolf
 
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
-import { RoleCardDialog } from '@/features/room/components/RoleCard';
+import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
 import { askAIAboutRole, useAIChatAvailable } from '@/games/werewolf/services/aiChatBridge';
 import { TESTIDS } from '@/testids';
 import IconSparklesOutline from '~icons/ion/sparkles-outline';
@@ -64,10 +64,9 @@ export function RoleCardSimple({
     variantIds !== undefined && variantIds.length > 1 && onVariantSelect !== undefined;
 
   return (
-    <RoleCardDialog
+    <RoleIntroSheet
       role={role}
       onClose={onClose}
-      confirmText="知道了"
       footer={
         <>
           {handleAskAI !== undefined && (

@@ -10,7 +10,7 @@ import {
   ResidentSceneLayer,
 } from '@/features/product/components/ResidentPreview';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
-import { RoleCardDialog } from '@/features/room/components/RoleCard';
+import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
 import { RoomGameSettings, RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import {
@@ -127,7 +127,7 @@ function ToolboxRoomContent(
             onClose={() => setInformation(null)}
           />
           {previewRoleId !== null && identity !== null && (
-            <RoleCardDialog
+            <RoleIntroSheet
               role={toToolboxIdentityPreviewData(identity, previewRoleId)}
               onClose={() => setPreviewRoleId(null)}
               descriptionTitle="身份说明"

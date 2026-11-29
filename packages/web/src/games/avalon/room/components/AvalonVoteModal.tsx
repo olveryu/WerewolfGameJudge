@@ -10,8 +10,8 @@ import {
 } from '@game-judge/game-engine/games/avalon/public';
 
 import { Button } from '@/components/Button';
-import { CenterDialog } from '@/components/CenterDialog';
 import { ChoiceCard } from '@/components/ChoiceCard';
+import { DecisionDialog } from '@/components/DecisionDialog';
 import { PendingSeatsRow } from '@/features/room/components/PendingSeatsRow';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { formatSettleCountdown } from '@/features/room/model/formatCountdown';
@@ -49,11 +49,24 @@ export function AvalonVoteModal({
   const instruction = resolveVoteInstruction(viewModel);
   const proposed = viewModel.proposedSeats ?? [];
   return (
-    <CenterDialog
+    <DecisionDialog
       open
       onClose={onClose}
       title={`${formatAvalonRoundLabel(viewModel.questResults.length + 1)} · 组队投票`}
       testId={TESTIDS.avalonVoteModal}
+      actions={{
+        kind: 'buttons',
+        node: (
+          <Button
+            variant="secondary"
+            size="lg"
+            onClick={onClose}
+            data-testid={TESTIDS.avalonVoteClose}
+          >
+            关闭
+          </Button>
+        ),
+      }}
     >
       <div className="avalon-stage-team">
         <span className="avalon-stage-team-title">待表决的队伍</span>
@@ -114,9 +127,6 @@ export function AvalonVoteModal({
             ? '请选择赞成或反对；揭晓前可改票。'
             : '你不在座位上，无法投票。'}
       </p>
-      <Button variant="secondary" size="lg" onClick={onClose} data-testid={TESTIDS.avalonVoteClose}>
-        关闭
-      </Button>
-    </CenterDialog>
+    </DecisionDialog>
   );
 }

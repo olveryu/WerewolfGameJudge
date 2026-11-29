@@ -5,7 +5,7 @@ import './AvalonResultPanel.css';
 
 import type { ReactNode } from 'react';
 
-import { CenterDialog } from '@/components/CenterDialog';
+import { DecisionDialog } from '@/components/DecisionDialog';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { TESTIDS } from '@/testids';
 
@@ -35,7 +35,7 @@ export function AvalonResultDialog({
   readonly children: ReactNode;
 }) {
   return (
-    <CenterDialog
+    <DecisionDialog
       open
       onClose={null}
       density={kind === 'vote' ? 'compact' : 'regular'}
@@ -60,6 +60,7 @@ export function AvalonResultDialog({
           {banner}
         </span>
       }
+      actions={{ kind: 'auto', reason: 'The result advances to the next stage on its countdown.' }}
     >
       {children}
       {remainingSeconds === null && <p>等待进入下一阶段…</p>}
@@ -72,6 +73,6 @@ export function AvalonResultDialog({
         onRetry={onRetry}
         waitingLabel="等待进入下一阶段…"
       />
-    </CenterDialog>
+    </DecisionDialog>
   );
 }

@@ -5,21 +5,26 @@
  */
 import './Encyclopedia.css';
 
+import type { ReactNode } from 'react';
+
 import { Button } from '@/components/Button';
-import { CenterDialog } from '@/components/CenterDialog';
 import { Chip } from '@/components/Chip';
+import { PickerSheet } from '@/components/PickerSheet';
 import { TextField } from '@/components/TextField';
+import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
 import { TESTIDS } from '@/testids';
 import IconCheckmark from '~icons/ion/checkmark';
 import IconSearch from '~icons/ion/search';
 
-import {
-  type EncyclopediaRoleDetailExtra,
-  EncyclopediaRoleDetailSheet,
-} from './EncyclopediaRoleDetailSheet';
 import { EncyclopediaRoleListItem } from './EncyclopediaRoleListItem';
-import type { EncyclopediaRoleSource } from './encyclopediaSource';
+import type { EncyclopediaRoleEntry, EncyclopediaRoleSource } from './encyclopediaSource';
 import type { EncyclopediaRolesState } from './useEncyclopediaRolesState';
+
+/** Renders a game-owned action under the role introduction card (the werewolf AI pill). */
+export type EncyclopediaRoleDetailExtra = (
+  entry: EncyclopediaRoleEntry,
+  onClose: () => void,
+) => ReactNode;
 
 function findSelectedEntry(source: EncyclopediaRoleSource, roleId: string | null) {
   if (roleId === null) return null;
@@ -32,12 +37,12 @@ function findSelectedEntry(source: EncyclopediaRoleSource, roleId: string | null
 export function EncyclopediaRolesContent({
   source,
   state,
-  roleDetailHeaderExtra,
+  roleDetailExtra,
 }: {
   readonly source: EncyclopediaRoleSource;
   readonly state: EncyclopediaRolesState;
-  /** Game-owned action in the role detail hero. */
-  readonly roleDetailHeaderExtra?: EncyclopediaRoleDetailExtra;
+  /** Game-owned action under the role introduction card. */
+  readonly roleDetailExtra?: EncyclopediaRoleDetailExtra;
 }) {
   const tagCatalog = source.tagCatalog;
   const selectedEntry = findSelectedEntry(source, state.selectedRoleId);
@@ -71,11 +76,11 @@ export function EncyclopediaRolesContent({
         ))}
       </div>
 
-      {tagCatalog && (
-        <CenterDialog
-          open={state.tagDropdownVisible}
-          onClose={() => state.setTagDropdownVisible(false)}
+      {tagCatalog && state.tagDropdownVisible && (
+        <PickerSheet
           title="能力筛选"
+          onClose={() => state.setTagDropdownVisible(false)}
+          header={{ description: null, closeLabel: '关闭能力筛选' }}
         >
           <div className="encyclopedia-option-list">
             {tagCatalog.map((tag) => {
@@ -109,7 +114,7 @@ export function EncyclopediaRolesContent({
               清除筛选
             </Button>
           )}
-        </CenterDialog>
+        </PickerSheet>
       )}
 
       {state.totalCount > 0 ? (
@@ -140,12 +145,51 @@ export function EncyclopediaRolesContent({
       )}
 
       {selectedEntry !== null && (
-        <EncyclopediaRoleDetailSheet
+        <EncyclopediaRoleIntro
           entry={selectedEntry}
           onClose={state.handleCloseDetail}
-          headerExtra={roleDetailHeaderExtra}
+          extra={roleDetailExtra}
         />
       )}
     </div>
+  );
+}
+
+/** An encyclopedia entry in the shared role introduction: ability tags and the English name ride on the card. */
+function EncyclopediaRoleIntro({
+  entry,
+  onClose,
+  extra,
+}: {
+  readonly entry: EncyclopediaRoleEntry;
+  readonly onClose: () => void;
+  readonly extra: EncyclopediaRoleDetailExtra | undefined;
+}) {
+  const tags = entry.tags ?? [];
+  return (
+    <RoleIntroSheet
+      role={{
+        id: entry.id,
+        name: entry.displayName,
+        alignment: entry.factionColorKey,
+        imageUrl: entry.detailImage,
+        factionName: entry.factionLabel,
+        description: entry.structuredFields.length > 0 ? entry.structuredFields : entry.description,
+      }}
+      onClose={onClose}
+      subtitle={entry.subtitle}
+      tags={
+        tags.length > 0 && (
+          <div className="encyclopedia-detail-tags">
+            {tags.map((tag) => (
+              <span key={tag.key} className="encyclopedia-detail-tag" data-color-key={tag.colorKey}>
+                {tag.label}
+              </span>
+            ))}
+          </div>
+        )
+      }
+      footer={extra?.(entry, onClose)}
+    />
   );
 }

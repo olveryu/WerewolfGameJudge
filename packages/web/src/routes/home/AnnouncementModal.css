@@ -1,15 +1,8 @@
-.announcement-header-icon {
-  display: flex;
-  justify-content: center;
-  color: var(--color-primary);
-}
-
-.announcement-header-icon svg {
-  width: var(--size-icon-md);
-  height: var(--size-icon-md);
-}
-
+/* The tab bar stays at the top of the panel while a long log scrolls under it. */
 .announcement-tabs {
+  position: sticky;
+  top: 0;
+  background: var(--color-surface);
   border-bottom: var(--border-width) solid var(--color-border);
 }
 
@@ -21,8 +14,6 @@
 }
 
 .announcement-scroll {
-  max-height: 45dvh;
-  overflow-y: auto;
   padding-top: var(--space-small);
 }
 

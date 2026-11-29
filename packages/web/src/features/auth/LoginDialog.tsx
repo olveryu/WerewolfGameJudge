@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { Avatar } from '@/components/avatar/Avatar';
 import { pickHandDrawnAvatarUrls } from '@/components/avatar/avatarSources';
 import { Button } from '@/components/Button';
-import { CenterDialog } from '@/components/CenterDialog';
+import { DecisionDialog } from '@/components/DecisionDialog';
 import { TextField } from '@/components/TextField';
 import { useAuthContext } from '@/contexts/AuthContext';
 import {
@@ -64,17 +64,18 @@ function initialStep(request: LoginRequest): Step {
 export function LoginDialog() {
   const pending = useSyncExternalStore(loginRequestStore.subscribe, loginRequestStore.getSnapshot);
   return (
-    <CenterDialog
+    <DecisionDialog
       open={pending !== null}
       onClose={() => pending?.settle('cancelled')}
       title={pending?.request.title ?? ''}
       subtitle={pending?.request.subtitle}
       testId={TESTIDS.loginDialog}
+      actions={{ kind: 'form' }}
     >
       {pending && (
         <LoginFlow key={pending.request.title} request={pending.request} settle={pending.settle} />
       )}
-    </CenterDialog>
+    </DecisionDialog>
   );
 }
 

@@ -124,7 +124,7 @@ describe('EncyclopediaRolesContent', () => {
     expect(within(sheet).getByText('光明阵营')).toBeVisible();
     expect(within(sheet).getByText('骑士的介绍')).toBeVisible();
 
-    fireEvent.click(within(sheet).getByRole('button', { name: '知道了' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: '关闭骑士介绍' }));
     expect(screen.queryByRole('dialog', { name: '骑士' })).toBeNull();
   });
 

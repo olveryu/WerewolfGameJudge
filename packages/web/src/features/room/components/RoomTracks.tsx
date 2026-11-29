@@ -2,10 +2,8 @@ import './RoomTrack.css';
 
 import { useState } from 'react';
 
-import { Button } from '@/components/Button';
+import { InfoSheet } from '@/components/InfoSheet';
 import type { RoomTrack, RoomTrackCell } from '@/features/room/model/RoomBoardStatus';
-
-import { RoomDialog } from './RoomDialog';
 
 function RoomTrackCellContent({ cell }: { readonly cell: RoomTrackCell }) {
   return (
@@ -55,18 +53,13 @@ export function RoomTracks({ tracks }: { readonly tracks: readonly RoomTrack[] }
         ))}
       </div>
       {openDetail !== null && (
-        <RoomDialog
+        <InfoSheet
           title={openDetail.title}
           onClose={() => setOpenDetail(null)}
-          dismissOnEscape
-          footer={
-            <Button variant="secondary" onClick={() => setOpenDetail(null)}>
-              关闭
-            </Button>
-          }
+          header={{ description: null, closeLabel: `关闭${openDetail.title}` }}
         >
-          <p>{openDetail.body}</p>
-        </RoomDialog>
+          <p className="room-track-detail">{openDetail.body}</p>
+        </InfoSheet>
       )}
     </>
   );

@@ -11,8 +11,8 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/Button';
 import { Checkbox } from '@/components/Checkbox';
 import { GameSettingsHint, GameSettingsSection } from '@/components/GameSettings';
+import { PanelDialog } from '@/components/PanelDialog';
 import { Stepper } from '@/components/Stepper';
-import { RoomDialog } from '@/features/room/components/RoomDialog';
 import { usePrefersReducedMotion } from '@/scene/usePrefersReducedMotion';
 import { TESTIDS } from '@/testids';
 import { audioLog } from '@/utils/logger';
@@ -131,7 +131,7 @@ export function ToolboxDiceDialog({
     void onSetCount(count).finally(() => setCountDraft(null));
   };
   return (
-    <RoomDialog
+    <PanelDialog
       title="我的骰盅"
       dismissOnEscape
       onClose={onClose}
@@ -234,6 +234,6 @@ export function ToolboxDiceDialog({
           )}
         </GameSettingsSection>
       </div>
-    </RoomDialog>
+    </PanelDialog>
   );
 }

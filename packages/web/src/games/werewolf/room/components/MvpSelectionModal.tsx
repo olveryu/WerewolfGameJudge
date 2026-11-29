@@ -3,7 +3,7 @@ import './MvpSelectionModal.css';
 
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
-import { RoomPlayerPickModal } from '@/features/room/components/RoomPlayerPickModal';
+import { RoomPlayerPickDialog } from '@/features/room/components/RoomPlayerPickList';
 import { TESTIDS } from '@/testids';
 
 interface Participant {
@@ -30,8 +30,7 @@ export function MvpSelectionModal({
     participants.map((participant) => [participant.seat, participant.userId]),
   );
   return (
-    <RoomPlayerPickModal
-      presentation="dialog"
+    <RoomPlayerPickDialog
       title="本局 MVP"
       titleIcon={{ name: 'trophy-outline', tone: 'warning' }}
       mode={{ kind: 'single' }}

@@ -22,8 +22,7 @@ import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonic
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
-import { resolveRoomDialogWidth } from '@/features/room/components/roomDialogSize';
-import { useViewportWidth } from '@/features/room/hooks/useViewportWidth';
+import { resolvePanelDialogWidth } from '@/components/panelDialogSize';
 import {
   captureElementPngBase64,
   captureElementSegmentedPngBase64,
@@ -41,6 +40,7 @@ import { handleError } from '@/utils/errorPipeline';
 import { isAbortError } from '@/utils/errorUtils';
 import { roomScreenLog } from '@/utils/logger';
 import { isMiniProgram } from '@/utils/miniProgram';
+import { useViewportWidth } from '@/utils/useViewportWidth';
 
 import {
   ReviewImageFailedError,
@@ -145,7 +145,7 @@ export function useRoomReviewExport({
   /** The document this viewer may export; null when there is none or sharing is not allowed. */
   readonly document: RoomReviewDocument | null;
 }): RoomReviewExport {
-  const pageWidth = resolveRoomDialogWidth(useViewportWidth());
+  const pageWidth = resolvePanelDialogWidth(useViewportWidth());
   const scopeKey =
     document === null
       ? null

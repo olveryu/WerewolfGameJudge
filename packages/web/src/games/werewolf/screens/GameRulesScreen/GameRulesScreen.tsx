@@ -17,8 +17,8 @@ import { useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { GameSettingsSummary } from '@/components/GameSettings';
+import { PanelDialog } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { RoomDialog } from '@/features/room/components/RoomDialog';
 import { GameConfigForm } from '@/features/room/config/GameConfigForm';
 import { setRememberedGameConfigField } from '@/features/settings/rememberedGameConfigs';
 import { isExpectedStorageError } from '@/features/settings/services/userSettingsStorage';
@@ -119,7 +119,7 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
   );
   if (dialog !== undefined) {
     return (
-      <RoomDialog
+      <PanelDialog
         title="游戏规则"
         onClose={() => {
           if (!isSubmitting) dialog.onBack();
@@ -128,7 +128,7 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
         footer={submitControl}
       >
         {fields}
-      </RoomDialog>
+      </PanelDialog>
     );
   }
   return (

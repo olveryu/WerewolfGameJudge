@@ -81,15 +81,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-tight);
-  max-height: 280px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.room-dialog-body .music-track-list {
-  max-height: none;
-  overflow-y: visible;
-  overscroll-behavior: auto;
+  max-height: var(--in-panel-list-height, 280px);
+  overflow-y: var(--in-panel-list-overflow, auto);
+  overscroll-behavior: var(--in-panel-overscroll, contain);
 }
 
 .music-track {

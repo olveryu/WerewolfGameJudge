@@ -23,7 +23,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-medium);
-  width: min(82vw, 360px);
+  width: var(--size-role-card-width);
   max-height: 100%;
 }
 
@@ -44,7 +44,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  height: calc(min(82vw, 360px) * 1.5);
+  height: calc(var(--size-role-card-width) * 1.5);
   padding: var(--space-large);
   overflow: hidden;
   border: var(--border-width-thick) solid var(--faction-color);
@@ -105,6 +105,13 @@
   font-size: var(--font-heading);
   line-height: var(--line-heading);
   font-weight: var(--weight-bold);
+}
+
+.role-card-subtitle {
+  margin: var(--space-micro) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
 }
 
 .role-card-divider {

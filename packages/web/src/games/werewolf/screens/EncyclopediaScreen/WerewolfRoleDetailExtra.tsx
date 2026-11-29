@@ -1,8 +1,8 @@
 /**
- * WerewolfRoleDetailExtra — the werewolf encyclopedia detail hero's AI 攻略 pill, injected through
- * the shared detail sheet's `headerExtra` slot. Shown only while an AI chat is mounted.
+ * WerewolfRoleDetailExtra — the werewolf encyclopedia role introduction's AI 攻略 pill, injected
+ * through the shared encyclopedia's `roleDetailExtra` slot. Shown only while an AI chat is mounted.
  */
-import './WerewolfRoleDetailExtra.css';
+import '@/games/werewolf/components/RoleCardSimple.css';
 
 import { isValidRoleId } from '@game-judge/game-engine/games/werewolf/public';
 
@@ -26,7 +26,7 @@ export function WerewolfRoleDetailExtra({
   if (!isAIChatAvailable) return null;
 
   return (
-    <span className="encyclopedia-ai-anchor">
+    <span className="role-ai-anchor">
       <Chip tone={entry.factionColorKey} onClick={() => askAIAboutRole(roleId, onClose)}>
         <IconSparklesOutline aria-hidden />
         AI 攻略

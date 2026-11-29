@@ -18,8 +18,8 @@ import {
 import { useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { PanelDialog } from '@/components/PanelDialog';
 import { TabList, TabPanel, Tabs } from '@/components/Tabs';
-import { RoomDialog } from '@/features/room/components/RoomDialog';
 import { TESTIDS } from '@/testids';
 
 import { formatAvalonQuestSizes, formatAvalonVoteMode } from '../avalonRecordCopy';
@@ -54,7 +54,7 @@ export function AvalonHistoryOverlay({
   // 湖仙进行中只属于最后已结算轮的下一节：lady 阶段发生在该轮结算后。
   const latestSettledRound = rounds.filter((record) => record.quest !== null).at(-1)?.round;
   return (
-    <RoomDialog
+    <PanelDialog
       title="对局记录"
       onClose={onClose}
       testId={TESTIDS.avalonHistoryOverlay}
@@ -130,6 +130,6 @@ export function AvalonHistoryOverlay({
           </Tabs>
         )}
       </div>
-    </RoomDialog>
+    </PanelDialog>
   );
 }

@@ -117,4 +117,19 @@ describe('theme tokens', () => {
       ),
     ).toEqual([]);
   });
+
+  it("lifts the bottom sheet off the edge at one breakpoint, the drawing panel's", () => {
+    const read = (file: string) => readFileSync(join(REPO_ROOT, file), 'utf8');
+    const widths = (css: string) =>
+      [...css.matchAll(/@media[^{]*\(min-width:\s*(\d+)px\)/g)].map((match) => Number(match[1]));
+    const toolbar = read('packages/web/src/features/drawing/components/DrawingToolbar.tsx');
+    const breakpoint = Number(/const COLOR_SHEET_BREAKPOINT = (\d+);/.exec(toolbar)?.[1]);
+    expect(breakpoint).toBe(600);
+    expect(new Set(widths(read('packages/web/src/components/AppDialog.css')))).toEqual(
+      new Set([breakpoint]),
+    );
+    expect(new Set(widths(read('packages/web/src/components/BottomSheet.css')))).toEqual(
+      new Set([breakpoint]),
+    );
+  });
 });

@@ -9,8 +9,8 @@ import './faction.css';
 import type { RoleId } from '@game-judge/game-engine/games/werewolf/public';
 import { useState } from 'react';
 
-import { CenterDialog } from '@/components/CenterDialog';
 import { Chip } from '@/components/Chip';
+import { PickerSheet } from '@/components/PickerSheet';
 import { TextArea } from '@/components/TextArea';
 import { FACTION_COLOR_MAP } from '@/games/werewolf/screens/ConfigScreen/configHelpers';
 import type {
@@ -102,7 +102,7 @@ function NotepadCard({
   );
 }
 
-function RolePickerDialog({
+function RolePickerSheet({
   seat,
   selectedRoleId,
   roleTags,
@@ -116,7 +116,11 @@ function RolePickerDialog({
   readonly onClose: () => void;
 }) {
   return (
-    <CenterDialog open onClose={onClose} title={`座位 ${seat} · 角色猜测`}>
+    <PickerSheet
+      title={`座位 ${seat} · 角色猜测`}
+      onClose={onClose}
+      header={{ description: null, closeLabel: '关闭角色猜测' }}
+    >
       <div className="notepad-role-grid">
         {roleTags.map((tag) => (
           <button
@@ -140,7 +144,7 @@ function RolePickerDialog({
           <IconCloseCircleOutline aria-hidden />
         </button>
       </div>
-    </CenterDialog>
+    </PickerSheet>
   );
 }
 
@@ -187,7 +191,7 @@ export function NotepadPanel({
         ))}
       </ul>
       {pickerSeat !== null && (
-        <RolePickerDialog
+        <RolePickerSheet
           seat={pickerSeat}
           selectedRoleId={state.roleGuesses[pickerSeat] ?? null}
           roleTags={roleTags}

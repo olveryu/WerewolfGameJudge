@@ -30,7 +30,7 @@ component owns the complete geometry, including the value area, not just its out
 | Reading sections and notices                 | `src/components/GameGuide.tsx`                                                                       | Accurate game-owned rules and tool limitations                                                                                                            |
 | Unified game configuration card              | `src/features/room/components/RoomGameSummary.tsx`                                                   | Game name/count, required guide intent, public content, phase collapse default and available strategy/notepad intents                                     |
 | Board status bar                             | `src/features/room/model/RoomBoardStatus.ts`                                                         | Public context, one status line, progress, pending seats, notices, icon name, tracks and footnote as data; only the shell renders the bar                 |
-| Centered room details                        | `src/features/room/components/RoomDialog.tsx`                                                        | Title, scrollable details, close intent and fixed footer                                                                                                  |
+| Centered room details                        | `src/components/PanelDialog.tsx`                                                                     | Title, scrollable details, close intent and fixed footer                                                                                                  |
 
 - Use the compact Werewolf settings hierarchy. Settings pages configure a game; long gameplay
   explanations belong in the guide. Preserve specialized editors such as Werewolf role selection.
@@ -65,7 +65,7 @@ onChangeText }` for a typed count, `{ kind: 'readonly', value }` for a derived o
   come from the matching authoritative room snapshot, not duplicated navigation state or
   hardcoded defaults. Preserve private-information visibility; show an explicit unavailable
   state when the requested room configuration cannot be read.
-- `RoomDialog` is a dismissible centered detail surface, not a universal confirmation
+- `PanelDialog` is a dismissible centered detail surface, not a universal confirmation
   dialog. Use the existing confirmation/sheet primitives when dismissal, pending-state
   locking or responsive presentation differs; preserve those behaviors while aligning visuals.
 
@@ -248,7 +248,7 @@ occupied-seat count. A card without settings or role content keeps its title and
 guide but has no empty disclosure control.
 
 For seat rooms using action hands, the lobby summary can omit its guide button:
-the manual hand opens the same guide body in `RoomDialog` without page navigation.
+the manual hand opens the same guide body in `PanelDialog` without page navigation.
 After dealing, rooms can move the public board into `本局配置`, reusing
 `BoardInfoContent` and `RoomGameSettings`. Keep live status outside that dialog
 and yield the hand during temporary seat selection.
@@ -258,7 +258,7 @@ stage status as `boardStatus` data (`RoomBoardStatusModel`) — Werewolf's sheri
 election, Avalon's mission state and tracks, Secret Hitler's government vote and
 policy tracks, and Undercover's winner — and decide when it appears; the shell
 renders it. Detail surfaces remain game-owned: Werewolf retains its responsive
-sheet and inspector; Avalon and Secret Hitler use `RoomDialog`. Secret Hitler
+sheet and inspector; Avalon and Secret Hitler use `PanelDialog`. Secret Hitler
 hides its status until first-night narration finishes and the authoritative
 phase enters the election. Do not put an expanded stage
 card, terminal player list or full match history above the seats. Personal

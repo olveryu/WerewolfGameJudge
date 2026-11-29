@@ -88,6 +88,8 @@
   --size-header: 56px;
   --size-modal-min-width: 280px;
   --size-profile-card-width: 300px;
+  /* The role card face: the view-identity card and the role introduction sheet. */
+  --size-role-card-width: min(82vw, 360px);
   --size-drawing-color-popover: 320px;
   --size-profile-equipment-preview: 28px;
   --size-appearance-cell-min: 88px;

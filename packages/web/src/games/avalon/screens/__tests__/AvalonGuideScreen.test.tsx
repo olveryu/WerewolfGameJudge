@@ -44,14 +44,14 @@ describe('AvalonGuideScreen', () => {
     expect(screen.queryByRole('button', { name: '能力筛选' })).toBeNull();
   });
 
-  it('点角色打开详情，结构化介绍字段来自 avalonRoleMeta，知道了关闭', async () => {
+  it('点角色打开详情，结构化介绍字段来自 avalonRoleMeta，关闭键关闭', async () => {
     const screen = renderGuide();
     fireEvent.click(screen.getByRole('tab', { name: '角色 · 8' }));
     await screen.findByTestId('encyclopedia-role-merlin');
     fireEvent.click(screen.getByTestId('encyclopedia-role-merlin'));
     expect(screen.getByText('晚上能看到所有坏人（莫德雷德除外）。')).toBeTruthy();
     expect(screen.getByText('胜利条件')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+    fireEvent.click(screen.getByRole('button', { name: '关闭梅林介绍' }));
     expect(screen.queryByText('胜利条件')).toBeNull();
   });
 
@@ -71,6 +71,6 @@ describe('AvalonGuideScreen', () => {
     const screen = renderGuide('/game/avalon/guide?roleId=morgana');
     expect(screen.getByTestId('encyclopedia-role-morgana')).toBeTruthy();
     expect(screen.getByText('在派西维尔眼中伪装成梅林。')).toBeTruthy();
-    expect(screen.getByRole('button', { name: '知道了' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '关闭莫甘娜介绍' })).toBeTruthy();
   });
 });

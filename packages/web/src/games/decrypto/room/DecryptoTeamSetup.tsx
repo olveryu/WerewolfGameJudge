@@ -3,10 +3,11 @@ import {
   type DecryptoSeatView,
   type DecryptoTeam,
 } from '@game-judge/game-engine/games/decrypto/public';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
+import { PanelDialog } from '@/components/PanelDialog';
 import { Select } from '@/components/Select';
 import { TESTIDS } from '@/testids';
 import IconSwapHorizontal from '~icons/ion/swap-horizontal';
@@ -164,19 +165,8 @@ function TeamColumn({
   );
 }
 
-/** Mandatory post-start team setup, styled with the shared room dialog surfaces. */
+/** Mandatory post-start team setup: a large panel with no way out until the host confirms. */
 export function DecryptoTeamSetup({ screen }: { readonly screen: DecryptoRoomScreenState }) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  const noticeId = useId();
-  const [dismissalNotice, setDismissalNotice] = useState(false);
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog === null) throw new Error('Decrypto team dialog is missing');
-    dialog.setAttribute('closedby', 'none');
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
   const phase = screen.state.phase;
   if (phase.kind !== 'teams') return null;
   const blueCount = Object.values(phase.assignments).filter((team) => team === 'blue').length;
@@ -185,75 +175,57 @@ export function DecryptoTeamSetup({ screen }: { readonly screen: DecryptoRoomScr
     screen.state.config.encryptorMode === 'fixed' &&
     DECRYPTO_TEAMS.some((team) => phase.encryptors[team] === null);
   return (
-    <dialog
-      ref={dialogRef}
-      className="room-dialog decrypto-team-dialog"
-      data-testid={TESTIDS.decryptoTeamDialog}
-      aria-labelledby={titleId}
-      aria-describedby={dismissalNotice ? noticeId : undefined}
-      onCancel={(event) => {
-        event.preventDefault();
-        setDismissalNotice(true);
-      }}
+    <PanelDialog
+      title="确认分队与出题人"
+      subtitle={screen.isHost ? '每队至少 2 人' : '每队至少 2 人，等待房主确认分队'}
+      testId={TESTIDS.decryptoTeamDialog}
+      onClose={null}
+      footer={
+        screen.isHost ? (
+          <>
+            <Button
+              variant="secondary"
+              disabled={screen.isSubmitting}
+              onClick={() =>
+                void screen.submit(
+                  '随机分队',
+                  { type: 'decrypto.teams.randomize' },
+                  { actionKey: 'teams-randomize' },
+                )
+              }
+            >
+              重新随机
+            </Button>
+            <Button
+              autoFocus
+              data-testid={TESTIDS.decryptoConfirmTeams}
+              disabled={screen.isSubmitting || blueCount < 2 || purpleCount < 2 || missingEncryptor}
+              onClick={() =>
+                void screen.submit(
+                  '确认分队',
+                  { type: 'decrypto.teams.confirm' },
+                  { actionKey: 'teams-confirm' },
+                )
+              }
+            >
+              确认分队
+            </Button>
+          </>
+        ) : null
+      }
     >
-      <header className="room-dialog-header">
-        <div className="room-dialog-heading">
-          <h1 className="room-dialog-title" id={titleId}>
-            确认分队与出题人
-          </h1>
-          <p className="room-dialog-subtitle">
-            {screen.isHost ? '每队至少 2 人' : '每队至少 2 人，等待房主确认分队'}
-          </p>
-        </div>
-      </header>
-      <div className="room-dialog-body decrypto-team-body">
+      <div className="decrypto-team-body">
         <div className="decrypto-team-columns">
           {DECRYPTO_TEAMS.map((team) => (
             <TeamColumn key={team} screen={screen} team={team} />
           ))}
         </div>
-        {dismissalNotice && (
-          <p className="decrypto-notice" id={noticeId} role="status">
-            请完成分队后继续。
-          </p>
-        )}
         {blueCount !== purpleCount && (
           <p className="decrypto-notice" role="status">
             两队人数不均，仍可继续。
           </p>
         )}
       </div>
-      {screen.isHost && (
-        <footer className="room-dialog-footer">
-          <Button
-            variant="secondary"
-            disabled={screen.isSubmitting}
-            onClick={() =>
-              void screen.submit(
-                '随机分队',
-                { type: 'decrypto.teams.randomize' },
-                { actionKey: 'teams-randomize' },
-              )
-            }
-          >
-            重新随机
-          </Button>
-          <Button
-            autoFocus
-            data-testid={TESTIDS.decryptoConfirmTeams}
-            disabled={screen.isSubmitting || blueCount < 2 || purpleCount < 2 || missingEncryptor}
-            onClick={() =>
-              void screen.submit(
-                '确认分队',
-                { type: 'decrypto.teams.confirm' },
-                { actionKey: 'teams-confirm' },
-              )
-            }
-          >
-            确认分队
-          </Button>
-        </footer>
-      )}
-    </dialog>
+    </PanelDialog>
   );
 }

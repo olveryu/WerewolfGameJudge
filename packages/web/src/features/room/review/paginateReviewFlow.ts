@@ -13,7 +13,7 @@
  * density on the widest phone, well below the export's hard cap.
  */
 
-import { resolveRoomDialogWidth } from '@/features/room/components/roomDialogSize';
+import { resolvePanelDialogWidth } from '@/components/panelDialogSize';
 
 import type { ReviewBlock, RoomReviewPage } from './types';
 
@@ -48,8 +48,8 @@ const FONT_BODY = 16;
 const LINE_BODY = 24;
 
 const PAGE_PADDING = SPACE_LARGE * 2;
-const TEXT_WIDTH = resolveRoomDialogWidth(NARROWEST_WINDOW_WIDTH) - PAGE_PADDING;
-const IMAGE_WIDTH = resolveRoomDialogWidth(Number.POSITIVE_INFINITY) - PAGE_PADDING;
+const TEXT_WIDTH = resolvePanelDialogWidth(NARROWEST_WINDOW_WIDTH) - PAGE_PADDING;
+const IMAGE_WIDTH = resolvePanelDialogWidth(Number.POSITIVE_INFINITY) - PAGE_PADDING;
 
 function lineCount(text: string, fontSize: number): number {
   const glyphsPerLine = Math.max(1, Math.floor(TEXT_WIDTH / fontSize));

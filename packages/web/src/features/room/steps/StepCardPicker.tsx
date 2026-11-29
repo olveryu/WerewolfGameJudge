@@ -2,8 +2,8 @@ import './StepCardPicker.css';
 
 import { type CardOption, defineCopy } from '@game-judge/game-engine/platform/steps';
 
-import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
+import { PickerSheet } from '@/components/PickerSheet';
 import { TESTIDS } from '@/testids';
 import { showDismissAlert } from '@/utils/alertPresets';
 
@@ -28,7 +28,7 @@ export function StepCardPicker({
   readonly onAlertShown: (generation: number | null) => void;
 }) {
   return (
-    <BottomSheet title={title} onClose={onClose} testId={TESTIDS.stepCardPicker}>
+    <PickerSheet title={title} onClose={onClose} testId={TESTIDS.stepCardPicker}>
       <div className="step-card-picker">
         <h2 className="step-card-picker-title">{title}</h2>
         {hint !== null && <p className="step-card-picker-hint">{hint}</p>}
@@ -71,6 +71,6 @@ export function StepCardPicker({
           {COPY.cancel}
         </Button>
       </div>
-    </BottomSheet>
+    </PickerSheet>
   );
 }

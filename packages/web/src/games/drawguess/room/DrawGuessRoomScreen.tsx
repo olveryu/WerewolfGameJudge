@@ -32,7 +32,6 @@ import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { confirmAction } from '@/features/room/confirm';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
-import { useViewportWidth } from '@/features/room/hooks/useViewportWidth';
 import { isSuccessfulRoomCommand } from '@/features/room/link/roomCommandResult';
 import { buildEndedWaitingMessage } from '@/features/room/model/RoomPlayerActions';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
@@ -49,6 +48,7 @@ import { TESTIDS } from '@/testids';
 import { showErrorAlert } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
+import { useViewportWidth } from '@/utils/useViewportWidth';
 
 import {
   countDrawGuessReactionReceiptsByDrawer,

@@ -1,31 +1,3 @@
-.board-strategy-sheet {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  padding: 0 var(--space-large) var(--space-large);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.board-strategy-sheet-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-small) 0;
-}
-
-.board-strategy-sheet-title {
-  flex: 1;
-  margin: 0;
-  overflow: hidden;
-  color: var(--color-text);
-  font-size: var(--font-subtitle);
-  line-height: var(--line-subtitle);
-  font-weight: var(--weight-semibold);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .board-strategy {
   display: flex;
   flex-direction: column;
