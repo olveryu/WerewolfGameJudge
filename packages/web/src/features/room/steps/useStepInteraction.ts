@@ -8,8 +8,8 @@ import {
   type StepSubmission,
 } from '@game-judge/game-engine/platform/steps';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { toast } from 'sonner';
 
+import { toast } from '@/components/AppToaster';
 import { confirmAction, confirmView } from '@/features/room/confirm';
 import { useScopedAlert } from '@/features/room/hooks/useScopedAlert';
 import { type ScopedDraft, useScopedDraft } from '@/features/room/hooks/useScopedDraft';
@@ -20,7 +20,7 @@ import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
 import { AUDIO_WAITING_LABEL } from '@/features/room/model/RoomPlayerActions';
 import { TESTIDS } from '@/testids';
 import { alertStore } from '@/utils/alert';
-import { showDismissAlert } from '@/utils/alertPresets';
+import { showDismissAlert, showErrorToast } from '@/utils/alertPresets';
 
 export type StepSelection = Pick<StepSubmission, 'actionKey' | 'seats' | 'cardIndex'>;
 
@@ -49,7 +49,6 @@ export interface StepCardPickerModel {
   readonly cards: Extract<PresentedAction, { readonly kind: 'pickCard' }>['cards'];
   readonly onPick: (cardIndex: number) => void;
   readonly onClose: () => void;
-  readonly onAlertShown: (generation: number | null) => void;
 }
 
 export interface UseStepInteractionInput {
@@ -130,7 +129,6 @@ export function useStepInteraction(input: UseStepInteractionInput): StepInteract
     selectionDraft,
     isSuspended,
     hasPendingCommand,
-    trackAlert,
   });
   const resetSeatSelection = seatPicking.reset;
   const selectedSeats = seatPicking.selection;
@@ -234,7 +232,6 @@ export function useStepInteraction(input: UseStepInteractionInput): StepInteract
     cardPickerState.actionKey,
     cardPickerState.close,
     requestConfirmation,
-    trackAlert,
   );
 
   return {
@@ -369,7 +366,6 @@ function buildCardPickerModel(
     action: PresentedAction,
     selection?: Omit<StepSelection, 'actionKey'>,
   ) => void,
-  onAlertShown: (generation: number | null) => void,
 ): StepCardPickerModel | null {
   const action = findCardAction(presentation, actionKey);
   if (action === null) return null;
@@ -379,7 +375,6 @@ function buildCardPickerModel(
     cards: action.cards,
     onPick: (cardIndex) => requestConfirmation(action, { cardIndex }),
     onClose,
-    onAlertShown,
   };
 }
 
@@ -540,10 +535,8 @@ function useStepSeatSelection(input: {
   readonly selectionDraft: ScopedDraft<StepSelectionDraft>;
   readonly isSuspended: boolean;
   readonly hasPendingCommand: boolean;
-  readonly trackAlert: (generation: number | null) => void;
 }) {
-  const { presentation, activeAction, selectionDraft, isSuspended, hasPendingCommand, trackAlert } =
-    input;
+  const { presentation, activeAction, selectionDraft, isSuspended, hasPendingCommand } = input;
   const picking = useSeatPicking({
     active: activeAction !== null && !isSuspended && !hasPendingCommand,
     mode: activeAction?.max === 1 ? 'replace' : 'toggle',
@@ -589,22 +582,20 @@ function useStepSeatSelection(input: {
     (seat: number): boolean => {
       if (model === null || activeAction === null) return false;
       if (isSuspended || hasPendingCommand) {
-        showDismissAlert(
+        showErrorToast(
           COPY.actionUnavailable,
           isSuspended ? AUDIO_WAITING_LABEL : COMMAND_IN_FLIGHT_REASON,
-          undefined,
-          trackAlert,
         );
         return true;
       }
       const reason = model.unavailableReasons[seat];
       if (reason !== undefined) {
-        showDismissAlert(COPY.seatUnavailable, reason, undefined, trackAlert);
+        showErrorToast(COPY.seatUnavailable, reason);
         return true;
       }
       return handlePickingSeatTap(seat);
     },
-    [activeAction, handlePickingSeatTap, hasPendingCommand, isSuspended, model, trackAlert],
+    [activeAction, handlePickingSeatTap, hasPendingCommand, isSuspended, model],
   );
   const reset = useCallback(() => {
     if (activeAction === null) {

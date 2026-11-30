@@ -32,6 +32,7 @@ import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { confirmAction } from '@/features/room/confirm';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
+import { presentRoomCommandFailure } from '@/features/room/link/presentRoomCommandFailure';
 import { isSuccessfulRoomCommand } from '@/features/room/link/roomCommandResult';
 import { buildEndedWaitingMessage } from '@/features/room/model/RoomPlayerActions';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
@@ -45,7 +46,7 @@ import {
   renderDrawGuessDrawing,
 } from '@/games/drawguess/services/renderDrawGuessDrawing';
 import { TESTIDS } from '@/testids';
-import { showErrorAlert } from '@/utils/alertPresets';
+import { showErrorToast } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 import { useViewportWidth } from '@/utils/useViewportWidth';
@@ -384,9 +385,13 @@ function DrawGuessDrawingView({
       );
       if (isSuccessfulRoomCommand(result)) return true;
       if (result.kind === 'undelivered' && result.cause === 'throttled') {
-        showErrorAlert('猜得太快了', '猜得太快了，稍后再试');
+        showErrorToast('猜得太快了', '猜得太快了，稍后再试');
       } else {
-        showErrorAlert('提交猜词失败', getDrawGuessRoomCommandFailureMessage(result));
+        presentRoomCommandFailure(
+          '提交猜词失败',
+          result,
+          getDrawGuessRoomCommandFailureMessage(result),
+        );
       }
       return false;
     } catch (error: unknown) {
@@ -532,7 +537,11 @@ function useDrawGuessFinalDrawingUpload(
         );
         if (isSuccessfulRoomCommand(result)) return;
         reserveInFlight.current = false;
-        showErrorAlert('画作上传预留失败', getDrawGuessRoomCommandFailureMessage(result));
+        presentRoomCommandFailure(
+          '画作上传预留失败',
+          result,
+          getDrawGuessRoomCommandFailureMessage(result),
+        );
       } catch (error: unknown) {
         reserveInFlight.current = false;
         handleError(error, {
@@ -626,8 +635,8 @@ function useDrawGuessFinalDrawingUri(
         if (!controller.signal.aborted) setLoaded({ entryId, uri });
       } catch (error: unknown) {
         if (controller.signal.aborted) return;
-        roomScreenLog.warn('round-end PNG read failed, falling back to strokes', { entryId });
-        handleError(error, { label: '读取终稿画作', logger: roomScreenLog });
+        // The round-end view redraws the drawing from its strokes, so the failure is only reported.
+        handleError(error, { label: '读取终稿画作', logger: roomScreenLog, feedback: false });
       }
     })();
     return () => controller.abort();

@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { toast } from 'sonner';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { toast } from '@/components/AppToaster';
 import { handleError } from '@/utils/errorPipeline';
 
 import {
@@ -19,7 +19,7 @@ vi.mock('../maintenance', async (importOriginal) => ({
   fetchMaintenance: vi.fn(),
 }));
 vi.mock('@/utils/errorPipeline', () => ({ handleError: vi.fn() }));
-vi.mock('sonner', () => ({ toast: { warning: vi.fn(), dismiss: vi.fn() } }));
+vi.mock('@/components/AppToaster', () => ({ toast: { warning: vi.fn(), dismiss: vi.fn() } }));
 
 const configuration = {
   enabled: true,
@@ -119,7 +119,7 @@ describe('maintenance startup boundary', () => {
     expect(input).toHaveValue('还未提交的故事');
     expect(toast.warning).toHaveBeenCalledWith(
       '暂时无法确认维护状态，正在重试',
-      expect.objectContaining({ duration: Infinity, closeButton: true }),
+      expect.objectContaining({ duration: Infinity }),
     );
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5_001);

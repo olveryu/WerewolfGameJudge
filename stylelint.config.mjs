@@ -134,6 +134,7 @@ const KEYFRAME_SELECTOR = '/^\\s*(from|to|[\\d.]+%)(\\s*,\\s*(from|to|[\\d.]+%))
 const SHARED_COMPONENT_CLASSES = {
   'packages/web/src/components/AlertDialog.css': ['alert-dialog[\\w-]*'],
   'packages/web/src/components/AppDialog.css': ['app-dialog[\\w-]*'],
+  'packages/web/src/components/AppToaster.css': ['app-toast[\\w-]*'],
   'packages/web/src/components/Badge.css': ['badge[\\w-]*'],
   'packages/web/src/components/BottomSheet.css': ['bottom-sheet[\\w-]*'],
   'packages/web/src/components/Button.css': ['button', 'icon-button'],

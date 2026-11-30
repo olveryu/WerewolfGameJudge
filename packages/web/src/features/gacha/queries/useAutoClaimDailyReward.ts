@@ -1,8 +1,8 @@
 /** Daily login reward: claimed automatically once per signed-in account, wherever the app opens. */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
-import { toast } from 'sonner';
 
+import { toast } from '@/components/AppToaster';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { useServices } from '@/contexts/ServiceContext';
 import { claimDailyReward, type DailyRewardResponse } from '@/features/gacha/services/gachaApi';

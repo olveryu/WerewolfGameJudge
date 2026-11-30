@@ -23,7 +23,7 @@ import { type ChatMessage, streamChatMessage } from '@/games/werewolf/services/A
 import { getWerewolfUserSeat } from '@/games/werewolf/state/getWerewolfUserSeat';
 import type { DisplayMessage } from '@/games/werewolf/state/WerewolfAIChatState';
 import type { LinkSnapshot } from '@/platform/realtime/types';
-import { showErrorAlert } from '@/utils/alertPresets';
+import { showErrorToast } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { getUserFacingMessage, isNetworkError } from '@/utils/errorUtils';
 import { log } from '@/utils/logger';
@@ -258,7 +258,7 @@ export function useChatMessages(
         } else if (chunk.type === 'error') {
           stopTypewriter();
           removeMessage(assistantId);
-          showErrorAlert('发送失败', chunk.content);
+          showErrorToast('发送失败', chunk.content);
           break;
         }
         // 'done' — streaming finished, let typewriter drain remaining buffer
@@ -313,13 +313,13 @@ export function useChatMessages(
       if (isNetworkError(err)) {
         chatLog.warn('sendMessage network error', err);
         removeMessage(assistantId);
-        showErrorAlert('发送失败', NETWORK_ERROR);
+        showErrorToast('发送失败', NETWORK_ERROR);
         return;
       }
       // Non-abort errors: route Sentry through the pipeline; custom UI cleanup stays inline
       handleError(err, { label: '发送消息', logger: chatLog, feedback: false });
       removeMessage(assistantId);
-      showErrorAlert('发送失败', getUserFacingMessage(err));
+      showErrorToast('发送失败', getUserFacingMessage(err));
     } finally {
       setIsLoading(false);
       loadingRef.current = false;

@@ -5,11 +5,12 @@
  * not replayed.
  */
 import { renderHook } from '@testing-library/react';
-import { toast } from 'sonner';
+
+import { toast } from '@/components/AppToaster';
 
 import { useLastActionToast } from '../useLastActionToast';
 
-vi.mock('sonner', () => ({ toast: { info: vi.fn(), warning: vi.fn() } }));
+vi.mock('@/components/AppToaster', () => ({ toast: { info: vi.fn(), warning: vi.fn() } }));
 
 const messages = {
   'avalon.roles.assign': { level: 'info', text: '角色已分配' },

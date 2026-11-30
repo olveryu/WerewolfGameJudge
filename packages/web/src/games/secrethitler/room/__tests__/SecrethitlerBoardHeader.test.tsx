@@ -561,7 +561,7 @@ it.each([
       investigatedSeats: [],
       phase: { kind: 'executive', presidentSeat: 0, returnToSeat: null, power, preview: [] },
     };
-    const error = vi.spyOn(alertPresets, 'showErrorAlert').mockImplementation(() => undefined);
+    const error = vi.spyOn(alertPresets, 'showErrorToast').mockImplementation(() => undefined);
     const identity = testIdentity('secrethitler');
     const session = createFakeRoomLink<SecrethitlerState, SecrethitlerCommand>(
       readyLinkSnapshot(identity, createRoomSnapshot(state, 1)),

@@ -6,8 +6,8 @@ import {
   type UndercoverWordCard,
 } from '@game-judge/game-engine/games/undercover/public';
 import { useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
 
+import { toast } from '@/components/AppToaster';
 import { confirmAction, confirmView } from '@/features/room/confirm';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import { useScopedAlert } from '@/features/room/hooks/useScopedAlert';

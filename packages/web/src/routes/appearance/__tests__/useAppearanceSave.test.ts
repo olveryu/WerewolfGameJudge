@@ -1,15 +1,15 @@
 /** Appearance writes cannot mutate the next page after disposal, and a failure keeps the draft. */
 import { act, renderHook } from '@testing-library/react';
-import { toast } from 'sonner';
 
-import { showErrorAlert } from '@/utils/alertPresets';
+import { toast } from '@/components/AppToaster';
+import { showErrorToast } from '@/utils/alertPresets';
 
 import { useAppearanceSave } from '../useAppearanceSave';
 
-vi.mock('sonner', () => ({
+vi.mock('@/components/AppToaster', () => ({
   toast: { success: vi.fn(), warning: vi.fn(), info: vi.fn() },
 }));
-vi.mock('@/utils/alertPresets', () => ({ showErrorAlert: vi.fn() }));
+vi.mock('@/utils/alertPresets', () => ({ showErrorToast: vi.fn() }));
 
 function createParams(): Parameters<typeof useAppearanceSave>[0] {
   return {
@@ -68,7 +68,7 @@ it('keeps the draft available after a failed save and permits retry', async () =
   await act(async () => {
     await result.current.handleConfirm();
   });
-  expect(showErrorAlert).toHaveBeenCalled();
+  expect(showErrorToast).toHaveBeenCalled();
   expect(params.goBack).not.toHaveBeenCalled();
   expect(result.current.saving).toBe(false);
   await act(async () => {
@@ -104,7 +104,7 @@ it('reports account success with room-sync failure without retrying the account 
   expect(params.updateProfile).toHaveBeenCalledTimes(1);
   expect(roomUpdateProfile).toHaveBeenCalledWith({ avatarUrl: '' });
   expect(toast.warning).toHaveBeenCalledWith('形象已保存，游戏内可能需要重新入座刷新');
-  expect(showErrorAlert).not.toHaveBeenCalled();
+  expect(showErrorToast).not.toHaveBeenCalled();
 });
 
 it('uploads the picked file, then refreshes the account and leaves the page', async () => {

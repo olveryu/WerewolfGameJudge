@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useRef } from 'react';
-import { toast } from 'sonner';
 
+import { toast } from '@/components/AppToaster';
 import { Button } from '@/components/Button';
 import { Spinner } from '@/components/Spinner';
 import {
@@ -77,7 +77,6 @@ export function MaintenanceGate({ children }: { children: ReactNode }) {
       toast.warning('暂时无法确认维护状态，正在重试', {
         id: MAINTENANCE_WARNING_ID,
         duration: Infinity,
-        closeButton: true,
       });
     } else {
       toast.dismiss(MAINTENANCE_WARNING_ID);

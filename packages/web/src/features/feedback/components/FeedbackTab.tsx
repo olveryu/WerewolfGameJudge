@@ -7,8 +7,8 @@
 import './FeedbackTab.css';
 
 import { useLayoutEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
 
+import { toast } from '@/components/AppToaster';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { IconButton } from '@/components/IconButton';

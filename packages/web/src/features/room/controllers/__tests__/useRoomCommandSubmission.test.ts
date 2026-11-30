@@ -1,8 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
-import { toast } from 'sonner';
 import type { MockedFunction } from 'vitest';
 
 import { useRoomCommandSubmission } from '@/features/room/controllers/useRoomCommandSubmission';
+import { LEAVE_GONE_ROOM_ACTION } from '@/features/room/navigation/roomFlowNavigation';
 import type { DispatchOutcome } from '@/platform/realtime/types';
 import {
   domainRejectedRoomCommand,
@@ -11,16 +11,15 @@ import {
   testRoomState,
   undeliveredRoomCommand,
 } from '@/test-utils/roomCommand';
-import { showErrorAlert } from '@/utils/alertPresets';
-
-vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
+import { showActionAlert, showErrorToast } from '@/utils/alertPresets';
 
 vi.mock('@/utils/alertPresets', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/utils/alertPresets')>()),
-  showErrorAlert: vi.fn(),
+  showErrorToast: vi.fn(),
+  showActionAlert: vi.fn(),
 }));
 
-const mockShowErrorAlert = showErrorAlert as MockedFunction<typeof showErrorAlert>;
+const mockShowErrorToast = showErrorToast as MockedFunction<typeof showErrorToast>;
 const state = testRoomState('werewolf');
 
 describe('useRoomCommandSubmission', () => {
@@ -34,7 +33,7 @@ describe('useRoomCommandSubmission', () => {
       });
     });
     expect(onRejection).toHaveBeenCalledWith('stale', '请重试');
-    expect(mockShowErrorAlert).not.toHaveBeenCalled();
+    expect(mockShowErrorToast).not.toHaveBeenCalled();
     onRejection.mockClear();
     await act(async () => {
       await result.current.submit('操作', async () => undeliveredRoomCommand(), {
@@ -43,7 +42,7 @@ describe('useRoomCommandSubmission', () => {
       });
     });
     expect(onRejection).not.toHaveBeenCalled();
-    expect(mockShowErrorAlert).toHaveBeenCalledWith('操作失败', '请重试');
+    expect(mockShowErrorToast).toHaveBeenCalledWith('操作失败', '请重试');
   });
 
   it('keeps the default error when the inline presenter declines a rejection', async () => {
@@ -54,7 +53,7 @@ describe('useRoomCommandSubmission', () => {
         onRejection: () => false,
       });
     });
-    expect(mockShowErrorAlert).toHaveBeenCalledWith('操作失败', '权限不足');
+    expect(mockShowErrorToast).toHaveBeenCalledWith('操作失败', '权限不足');
   });
 
   beforeEach(() => {
@@ -73,7 +72,7 @@ describe('useRoomCommandSubmission', () => {
 
     expect(succeeded).toBe(true);
     expect(getFailureMessage).not.toHaveBeenCalled();
-    expect(mockShowErrorAlert).not.toHaveBeenCalled();
+    expect(mockShowErrorToast).not.toHaveBeenCalled();
   });
 
   it('exposes and clears the key of the action currently being submitted', async () => {
@@ -111,7 +110,7 @@ describe('useRoomCommandSubmission', () => {
 
     expect(succeeded).toBe(false);
     expect(getFailureMessage).toHaveBeenCalledWith(rejection);
-    expect(mockShowErrorAlert).toHaveBeenCalledWith('清空座位失败', '当前状态不允许此操作');
+    expect(mockShowErrorToast).toHaveBeenCalledWith('清空座位失败', '当前状态不允许此操作');
   });
 
   it('leaves a committed domain rejection to the game when it presents it from state', async () => {
@@ -129,7 +128,7 @@ describe('useRoomCommandSubmission', () => {
     });
 
     expect(succeeded).toBe(false);
-    expect(mockShowErrorAlert).not.toHaveBeenCalled();
+    expect(mockShowErrorToast).not.toHaveBeenCalled();
   });
 
   it('still alerts a pre-commit rejection when domain rejections are presented from state', async () => {
@@ -142,7 +141,7 @@ describe('useRoomCommandSubmission', () => {
       await result.current.submit('操作', operation, { actionKey: null, domainRejection: 'state' });
     });
 
-    expect(mockShowErrorAlert).toHaveBeenCalledWith('操作失败', '当前行动步骤已变化，请重新选择');
+    expect(mockShowErrorToast).toHaveBeenCalledWith('操作失败', '当前行动步骤已变化，请重新选择');
   });
 
   it('alerts an undelivered command regardless of the rejection presentation', async () => {
@@ -155,7 +154,7 @@ describe('useRoomCommandSubmission', () => {
       await result.current.submit('操作', operation, { actionKey: null, domainRejection: 'state' });
     });
 
-    expect(mockShowErrorAlert).toHaveBeenCalledWith('操作失败', '网络异常，请检查网络后重试');
+    expect(mockShowErrorToast).toHaveBeenCalledWith('操作失败', '网络异常，请检查网络后重试');
   });
 
   it('toastAndRethrow: an undelivered command toasts and rejects so an open dialog stays up for retry', async () => {
@@ -173,8 +172,10 @@ describe('useRoomCommandSubmission', () => {
       ).rejects.toMatchObject({ name: 'RoomCommandUndeliveredError' });
     });
 
-    expect(vi.mocked(toast.error)).toHaveBeenCalledWith('网络异常，请检查网络后重试');
-    expect(mockShowErrorAlert).not.toHaveBeenCalled();
+    expect(mockShowErrorToast).toHaveBeenCalledWith(
+      '确认查验结果失败',
+      '网络异常，请检查网络后重试',
+    );
     expect(result.current.isSubmitting).toBe(false);
   });
 
@@ -193,7 +194,10 @@ describe('useRoomCommandSubmission', () => {
         }),
       ).rejects.toBe(error);
     });
-    expect(mockShowErrorAlert).not.toHaveBeenCalled();
+    expect(mockShowErrorToast).toHaveBeenCalledWith(
+      '确认查验结果失败',
+      '确认查验结果失败，请稍后重试',
+    );
   });
 
   it('toastAndRethrow never rethrows a decision: a rejection resolves false and alerts', async () => {
@@ -210,6 +214,27 @@ describe('useRoomCommandSubmission', () => {
     });
 
     expect(succeeded).toBe(false);
-    expect(mockShowErrorAlert).toHaveBeenCalledWith('操作失败', '当前行动步骤已变化');
+    expect(mockShowErrorToast).toHaveBeenCalledWith('操作失败', '当前行动步骤已变化');
+  });
+
+  it('shows a room the server no longer has as an alert whose only key leaves for Home', async () => {
+    const { result } = renderHook(() => useRoomCommandSubmission(() => '房间不存在或已解散'));
+    const unavailable: DispatchOutcome<typeof state> = { kind: 'unavailable', commandId: 'gone' };
+    for (const outcome of [unavailable, rejectedRoomCommand<typeof state>('no_state')]) {
+      await act(async () => {
+        await result.current.submit('操作', async () => outcome, {
+          actionKey: null,
+          onRejection: () => true,
+          domainRejection: 'state',
+        });
+      });
+    }
+    expect(showActionAlert).toHaveBeenCalledTimes(2);
+    expect(showActionAlert).toHaveBeenCalledWith(
+      '操作失败',
+      '房间不存在或已解散',
+      LEAVE_GONE_ROOM_ACTION,
+    );
+    expect(mockShowErrorToast).not.toHaveBeenCalled();
   });
 });

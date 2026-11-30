@@ -422,8 +422,23 @@ nested settings? → class 4.
 
 **Class 5, registered exceptions** (each a surface no class draws; listed in `DIALOG_PRIMITIVES`):
 the view-identity card (`RoleCardDialog`), the role reveal effects (end only when the effect
-completes), the gacha results, `MediaViewer`, the AI chat window, the drawing colour panel,
-toasts, and the native `select` inside `Select`.
+completes), the gacha results, `MediaViewer`, the AI chat window, the drawing colour panel, and
+the native `select` inside `Select`.
+
+**Errors and notices.** Can the user carry on without reading it — the screen stays as it was and
+the action can be retried in place, or the app retries itself? → a toast (`toast` from
+`components/AppToaster.tsx`, the only importer of sonner; an error through `showErrorToast` or
+`handleError`, whose default feedback is the toast, title above the message, 6 s,
+`ERROR_TOAST_DURATION_MS`). Must the user act before going on? → an alert through the alert queue
+whose only key is that action (`showActionAlert`: 返回房间 when an edit went stale, 重新进入 when the
+room's replies no longer make sense, 返回大厅 when the server no longer has the room, decided once
+by `presentRoomCommandFailure` for every failed room command). A plain `feedback: 'alert'` stays
+only where the alert is the screen's only way on. The toaster is one region (`containerAriaLabel`
+通知, `aria-live="polite"`), a direct child of the body so an open modal dialog does not hide it from
+assistive technology; it sits under the screen header (`--size-header` plus the notch inset) so
+the back key and room code stay visible, draws each toast as the theme's card (`AppToaster.css`,
+semantic tokens only; `AppToaster.test.ts` pins the text contrast at AA), pauses while hovered or
+focused and gives every toast a 44px close key.
 
 **Counter-examples.** A pick drawn as a centred card with confirm and cancel is class 2, not 1. A
 look sheet with a 知道了 key besides its close key has two exits for one action: drop the key. A

@@ -1,13 +1,13 @@
 /** Appearance page writes: avatar upload, saving the draft, and equipping a reveal effect. */
 import { useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
 
+import { toast } from '@/components/AppToaster';
 import { makeBuiltinAvatarUrl } from '@/components/avatar/avatarSources';
 import { refreshSavedProfile } from '@/features/account/accountMutations';
 import { syncActiveRoomProfile } from '@/features/account/syncActiveRoomProfile';
 import type { RevealEffectSelectionId } from '@/features/product/model/GameProductUi';
 import type { ActiveRoomAccountSnapshot } from '@/features/room/model/RoomAccountCapability';
-import { showErrorAlert } from '@/utils/alertPresets';
+import { showErrorToast } from '@/utils/alertPresets';
 import { getUserFacingMessage } from '@/utils/errorUtils';
 import { createLogger } from '@/utils/logger';
 
@@ -113,7 +113,7 @@ export function useAppearanceSave(params: AppearanceSaveParams) {
     } catch (error: unknown) {
       if (!scope.isActive) return;
       appearanceLog.error('Avatar upload failed', error);
-      showErrorAlert('上传失败', getUserFacingMessage(error));
+      showErrorToast('上传失败', getUserFacingMessage(error));
     } finally {
       endTask(scope);
     }
@@ -156,7 +156,7 @@ export function useAppearanceSave(params: AppearanceSaveParams) {
     } catch (error: unknown) {
       if (!scope.isActive) return;
       appearanceLog.error('Appearance save failed', error);
-      showErrorAlert('保存失败', getUserFacingMessage(error));
+      showErrorToast('保存失败', getUserFacingMessage(error));
     } finally {
       endTask(scope);
     }
@@ -197,7 +197,7 @@ export function useAppearanceSave(params: AppearanceSaveParams) {
     } catch (error: unknown) {
       if (!scope.isActive) return;
       appearanceLog.error('Equip effect failed', error);
-      showErrorAlert('装备失败', getUserFacingMessage(error));
+      showErrorToast('装备失败', getUserFacingMessage(error));
     } finally {
       endTask(scope);
     }
@@ -212,7 +212,7 @@ export function useAppearanceSave(params: AppearanceSaveParams) {
       return;
     }
     if (!params.heroEffectUnlocked) {
-      showErrorAlert('未解锁', '提升等级后随机解锁');
+      showErrorToast('未解锁', '提升等级后随机解锁');
       return;
     }
     throw new Error('[FAIL-FAST] Equip effect unavailable feedback requires a disabled action');

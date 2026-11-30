@@ -2,8 +2,8 @@ import './LoginDialog.css';
 
 import { type FormEvent, useState, useSyncExternalStore } from 'react';
 import { useMatches, useNavigate } from 'react-router';
-import { toast } from 'sonner';
 
+import { toast } from '@/components/AppToaster';
 import { Avatar } from '@/components/avatar/Avatar';
 import { pickHandDrawnAvatarUrls } from '@/components/avatar/avatarSources';
 import { Button } from '@/components/Button';
@@ -26,7 +26,7 @@ import {
 } from '@/features/auth/loginRequests';
 import { clearRecentRooms } from '@/features/room/services/recentRooms';
 import { TESTIDS } from '@/testids';
-import { showErrorAlert } from '@/utils/alertPresets';
+import { showErrorToast } from '@/utils/alertPresets';
 import { getUserFacingMessage } from '@/utils/errorUtils';
 import { authLog } from '@/utils/logger';
 import { isMiniProgram } from '@/utils/miniProgram';
@@ -147,7 +147,7 @@ export function LoginOptions({
     } catch (error: unknown) {
       const message = getUserFacingMessage(error);
       authLog.warn('Anonymous login failed', { message });
-      showErrorAlert('登录失败', message);
+      showErrorToast('登录失败', message);
     }
   };
 
@@ -260,7 +260,7 @@ function EmailForm({
         clearRecentRooms(user.id);
       } catch (error: unknown) {
         authLog.warn('Sign-out before switching account failed', { error });
-        showErrorAlert('切换失败', getUserFacingMessage(error));
+        showErrorToast('切换失败', getUserFacingMessage(error));
         return;
       }
     }
@@ -278,7 +278,7 @@ function EmailForm({
     } catch (error: unknown) {
       const message = getUserFacingMessage(error);
       authLog.warn('Email auth failed', { message });
-      showErrorAlert(isSignUp ? '注册失败' : '登录失败', message);
+      showErrorToast(isSignUp ? '注册失败' : '登录失败', message);
     }
   };
 

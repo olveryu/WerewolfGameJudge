@@ -65,10 +65,10 @@ vi.mock('@/games/catalog', async () => {
   };
 });
 vi.mock('@/utils/alertPresets', () => ({
-  showErrorAlert: vi.fn(),
+  showErrorToast: vi.fn(),
   showDestructiveAlert: vi.fn(),
 }));
-vi.mock('sonner', () => ({
+vi.mock('@/components/AppToaster', () => ({
   toast: Object.assign(vi.fn(), { success: vi.fn(), warning: vi.fn(), error: vi.fn() }),
 }));
 // The scene stage needs a canvas; the previews' own tests cover it. The tile reports its residents.

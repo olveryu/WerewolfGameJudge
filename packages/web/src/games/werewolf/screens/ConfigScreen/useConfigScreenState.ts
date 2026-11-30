@@ -17,16 +17,17 @@ import {
   WEREWOLF_RULES_SCHEMA,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { useEffect, useState } from 'react';
-import { toast } from 'sonner';
 
+import { toast } from '@/components/AppToaster';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
+import { presentRoomCommandFailure } from '@/features/room/link/presentRoomCommandFailure';
 import { isSuccessfulRoomCommand } from '@/features/room/link/roomCommandResult';
 import { getRememberedGameConfig } from '@/features/settings/rememberedGameConfigs';
 import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSession';
 import type { WerewolfConfigParams, WerewolfRulesParams } from '@/games/werewolf/navigation/types';
 import { getWerewolfRoomCommandFailureMessage } from '@/games/werewolf/room/werewolfRoomCommandFailureMessage';
-import { showErrorAlert } from '@/utils/alertPresets';
+import { showErrorToast } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { configLog } from '@/utils/logger';
 
@@ -223,7 +224,7 @@ export function useConfigScreenState({
         { controlledSeat: null, label: '提交板子建议', durable: false },
       );
       if (!isSuccessfulRoomCommand(result)) {
-        showErrorAlert('提交失败', getWerewolfRoomCommandFailureMessage(result));
+        presentRoomCommandFailure('提交失败', result, getWerewolfRoomCommandFailureMessage(result));
         return;
       }
       if (result.outcome.reason === 'DEDUPLICATED') {
@@ -246,12 +247,12 @@ export function useConfigScreenState({
     if (nominateMode !== undefined && (!canNominate || isWorkflowSubmitting)) return;
     const roles = selectionToRoles(selection, variantOverrides);
     if (roles.length === 0) {
-      showErrorAlert('配置有误', '请至少选择一个角色');
+      showErrorToast('配置有误', '请至少选择一个角色');
       return;
     }
     const validationError = validateTemplateRoles(roles);
     if (validationError) {
-      showErrorAlert('配置有误', validationError);
+      showErrorToast('配置有误', validationError);
       return;
     }
     if (nominateMode === undefined) {

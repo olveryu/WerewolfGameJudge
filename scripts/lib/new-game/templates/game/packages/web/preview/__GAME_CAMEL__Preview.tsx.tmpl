@@ -22,7 +22,7 @@ import {
   end__GAME_PASCAL__TestGame,
   start__GAME_PASCAL__TestGame,
 } from '@/test-utils/__GAME_ID__State';
-import { showErrorAlert } from '@/utils/alertPresets';
+import { showErrorToast } from '@/utils/alertPresets';
 
 //#cap audioOrchestration
 import { createPreviewRoomLink, createPreviewServices, previewAudio } from './offlineServices';
@@ -70,7 +70,7 @@ function readScenario(phase: string): __GAME_PASCAL__State {
 }
 
 function unsupported() {
-  showErrorAlert('离线预览', '此入口尚未接入预览，不会连接真实服务。');
+  showErrorToast('离线预览', '此入口尚未接入预览，不会连接真实服务。');
 }
 
 function PreviewRoutes({ link }: { readonly link: __GAME_PASCAL__RoomSession }) {

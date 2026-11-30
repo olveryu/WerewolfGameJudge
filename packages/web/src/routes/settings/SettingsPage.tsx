@@ -12,8 +12,8 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { toast } from 'sonner';
 
+import { toast } from '@/components/AppToaster';
 import { Avatar } from '@/components/avatar/Avatar';
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { pickHandDrawnAvatarUrls } from '@/components/avatar/avatarSources';
@@ -48,6 +48,7 @@ import {
   ResidentAvatarTile,
   ResidentSceneLayer,
 } from '@/features/product/components/ResidentPreview';
+import { presentRoomCommandFailure } from '@/features/room/link/presentRoomCommandFailure';
 import {
   getRoomCommandFailureReason,
   isSuccessfulRoomCommand,
@@ -63,7 +64,7 @@ import { resolveResidentDecorations, wearsFrame } from '@/scene/residentDecorati
 import type { SceneFrameRate } from '@/scene/stage';
 import { TESTIDS } from '@/testids';
 import { showPrompt } from '@/utils/alert';
-import { showDestructiveAlert, showErrorAlert } from '@/utils/alertPresets';
+import { showDestructiveAlert, showErrorToast } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { getUserFacingMessage, isExpectedError, translateReasonCode } from '@/utils/errorUtils';
 import { createLogger } from '@/utils/logger';
@@ -327,7 +328,7 @@ function AccountSection({ user }: { user: User }) {
             else if (roomSynced) toast.success('昵称已更新');
           } catch (error: unknown) {
             settingsLog.error('Update name failed', error);
-            showErrorAlert('更新失败', getUserFacingMessage(error));
+            showErrorToast('更新失败', getUserFacingMessage(error));
           }
         })();
       },
@@ -352,7 +353,11 @@ function AccountSection({ user }: { user: User }) {
         if (activeRoom.phase !== 'idle' && activeRoom.isSeated) {
           const result = await activeRoom.leaveSeat();
           if (!isSuccessfulRoomCommand(result)) {
-            showErrorAlert('离座失败', translateReasonCode(getRoomCommandFailureReason(result)));
+            presentRoomCommandFailure(
+              '离座失败',
+              result,
+              translateReasonCode(getRoomCommandFailureReason(result)),
+            );
             return;
           }
         }
@@ -369,7 +374,7 @@ function AccountSection({ user }: { user: User }) {
           feedback: false,
           isExpected: isExpectedError,
         });
-        showErrorAlert('切换失败', getUserFacingMessage(error));
+        showErrorToast('切换失败', getUserFacingMessage(error));
       }
     };
     if (user.isAnonymous) {
@@ -390,7 +395,7 @@ function AccountSection({ user }: { user: User }) {
       clearRecentRooms(user.id);
     } catch (error: unknown) {
       settingsLog.error('Sign out failed', error);
-      showErrorAlert('退出失败', getUserFacingMessage(error));
+      showErrorToast('退出失败', getUserFacingMessage(error));
     }
   };
 

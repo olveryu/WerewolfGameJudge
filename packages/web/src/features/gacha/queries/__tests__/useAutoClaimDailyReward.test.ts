@@ -1,7 +1,7 @@
 /** Daily rewards follow account lifecycle without requiring a Home screen mount. */
 import { act, renderHook } from '@testing-library/react';
-import { toast } from 'sonner';
 
+import { toast } from '@/components/AppToaster';
 import type { DailyRewardResponse } from '@/features/gacha/services/gachaApi';
 
 import { useAutoClaimDailyReward } from '../useAutoClaimDailyReward';
@@ -18,7 +18,7 @@ const mockClaim = vi.fn<
     },
   ) => void
 >();
-vi.mock('sonner', () => ({ toast: { success: vi.fn() } }));
+vi.mock('@/components/AppToaster', () => ({ toast: { success: vi.fn() } }));
 vi.mock('@/contexts/AuthContext', () => ({
   useAuthContext: () => ({ user: mockUserId === null ? null : { id: mockUserId } }),
 }));

@@ -53,9 +53,8 @@ export function DrawGuessReactionEffects({
       const seat = Number(seatKey);
       const sender = seats.find((candidate) => candidate.seat === seat);
       if (sender === undefined) {
-        const error = new Error(`DrawGuess reaction seat ${seat} has no seat profile`);
-        handleError(error, { label: '匹配互动赠送者', logger: roomScreenLog });
-        throw error;
+        // A broken invariant: the room's error page reports it once (RoomPageError).
+        throw new Error(`DrawGuess reaction seat ${seat} has no seat profile`);
       }
       player.current?.enqueue({
         kind,

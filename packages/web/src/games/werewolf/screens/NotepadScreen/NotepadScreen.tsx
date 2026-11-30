@@ -25,7 +25,7 @@ import { parseWerewolfNotepadRouteParams } from '@/games/werewolf/navigation/wer
 import { requestAIChatMessage, useAIChatAvailable } from '@/games/werewolf/services/aiChatBridge';
 import { getWerewolfUserSeat } from '@/games/werewolf/state/getWerewolfUserSeat';
 import { TESTIDS } from '@/testids';
-import { showErrorAlert } from '@/utils/alertPresets';
+import { showErrorToast } from '@/utils/alertPresets';
 import IconClipboardOutline from '~icons/ion/clipboard-outline';
 import IconSparklesOutline from '~icons/ion/sparkles-outline';
 import IconTrashOutline from '~icons/ion/trash-outline';
@@ -88,7 +88,7 @@ export function WerewolfNotepad({
       notepad.sheriffCandidateStatuses,
     );
     if (!summary) {
-      showErrorAlert('笔记为空', '请先记录一些笔记再进行分析');
+      showErrorToast('笔记为空', '请先记录一些笔记再进行分析');
       return;
     }
 

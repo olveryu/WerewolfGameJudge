@@ -2,34 +2,38 @@
 
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { toast } from 'sonner';
 
+import {
+  isRoomGoneFailure,
+  presentRoomCommandFailure,
+} from '@/features/room/link/presentRoomCommandFailure';
 import {
   getRoomCommandFailureReason,
   isSuccessfulRoomCommand,
 } from '@/features/room/link/roomCommandResult';
 import type { DispatchOutcome } from '@/platform/realtime/types';
-import { showErrorAlert } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 
 /**
  * Where a committed domain rejection is presented: by this submission
- * (`alert`), or by the game from the rejection the engine committed into
- * state (`state`), so it shows once.
+ * (`toast`, the default), or by the game from the rejection the engine
+ * committed into state (`state`), so it shows once.
  */
-export type DomainRejectionPresentation = 'alert' | 'state';
+export type DomainRejectionPresentation = 'toast' | 'state';
 
 /**
  * How a transport failure (thrown error, `undelivered`, `unavailable`) is
- * presented. `alert` (default) shows the modal error. `toastAndRethrow` is
- * for a submit issued from an open dialog's button: the failure shows as a
- * toast and the promise rejects, which is the `AlertModal` protocol for
- * "keep the dialog open and let the user retry" — a modal alert would
- * replace that dialog. Decisions (rejections) are never rethrown: the
- * dialog's request was answered, so it closes.
+ * presented. Both show it as an error toast (`presentRoomCommandFailure`).
+ * `toastAndRethrow` is for a submit issued from an open dialog's button: the
+ * promise also rejects, which is the dialog protocol for "keep the dialog
+ * open and let the user retry". Decisions (rejections) are never rethrown:
+ * the dialog's request was answered, so it closes.
+ *
+ * A room the server no longer has (`no_state`) is the one failure shown as an
+ * alert, whose only key leaves for Home, whatever the presentation asked.
  */
-export type TransportFailurePresentation = 'alert' | 'toastAndRethrow';
+export type TransportFailurePresentation = 'toast' | 'toastAndRethrow';
 
 export interface RoomCommandSubmitOptions {
   /**
@@ -91,7 +95,6 @@ export function useRoomCommandSubmission<TState extends BaseGameState<string>>(
           handleError(settled.error, {
             label,
             logger: roomScreenLog,
-            feedback: rethrow ? 'toast' : 'alert',
             alertMessage: `${label}失败，请稍后重试`,
           });
           if (rethrow) throw settled.error;
@@ -102,21 +105,23 @@ export function useRoomCommandSubmission<TState extends BaseGameState<string>>(
         if (isSuccessfulRoomCommand(result)) return true;
         const reason = getRoomCommandFailureReason(result);
         const message = getFailureMessage(result);
+        const title = `${label}失败`;
         if (result.kind === 'undelivered' || result.kind === 'unavailable') {
           roomScreenLog.warn('room operation not delivered', { label, reason });
-          if (rethrow) {
-            toast.error(message);
-            throw new RoomCommandUndeliveredError(reason);
-          }
-          showErrorAlert(`${label}失败`, message);
+          presentRoomCommandFailure(title, result, message);
+          if (rethrow) throw new RoomCommandUndeliveredError(reason);
           return false;
         }
         roomScreenLog.warn('room operation rejected', { label, reason });
+        if (isRoomGoneFailure(result)) {
+          presentRoomCommandFailure(title, result, message);
+          return false;
+        }
         if (options.onRejection?.(reason, message) === true) return false;
         const isDomainRejection =
           result.kind === 'committed' && result.outcome.kind === 'domainRejected';
         if (!(isDomainRejection && options.domainRejection === 'state')) {
-          showErrorAlert(`${label}失败`, message);
+          presentRoomCommandFailure(title, result, message);
         }
         return false;
       } finally {

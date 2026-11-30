@@ -15,6 +15,7 @@ import {
   successfulRoomCommand,
   testRoomState,
 } from '@/test-utils/roomCommand';
+import { showActionAlert } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { configLog } from '@/utils/logger';
 
@@ -23,7 +24,8 @@ vi.mock('@/utils/errorPipeline', () => ({ handleError: vi.fn() }));
 
 vi.mock('@/utils/alertPresets', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/utils/alertPresets')>()),
-  showErrorAlert: vi.fn(),
+  showErrorToast: vi.fn(),
+  showActionAlert: vi.fn(),
 }));
 
 const mockUseServices = useServices as Mock;
@@ -225,4 +227,33 @@ describe('useRoomConfigSubmission', () => {
       expect(input.createRequest).not.toHaveBeenCalled();
     },
   );
+
+  it('answers a stale edit with an alert whose only key returns to the room', () => {
+    mockUseServices.mockReturnValue({ roomCreator: { createRoom: vi.fn() } });
+    const onEditSaved = vi.fn();
+    const routed = { ...createInput(), params: { mode: 'edit', roomCode: '2345' } as const };
+    const inDialog = { ...routed, onEditSaved };
+    const wrapper = createWrapper();
+    const viaRoute = renderHook(() => useRoomConfigSubmission(routed), { wrapper });
+    const viaDialog = renderHook(() => useRoomConfigSubmission(inDialog), { wrapper });
+
+    viaRoute.result.current.rejectStaleEdit();
+    viaDialog.result.current.rejectStaleEdit();
+    const actions = vi.mocked(showActionAlert).mock.calls.map(([title, message, action]) => {
+      expect([title, message, action.text]).toEqual([
+        '无法保存设置',
+        '房间状态或权限已变化，请返回房间查看。',
+        '返回房间',
+      ]);
+      return action;
+    });
+    actions.forEach((action) => action.onPress());
+    expect(routed.navigate).toHaveBeenCalledWith('/room/2345', { replace: true });
+    expect(onEditSaved).toHaveBeenCalledOnce();
+    expect(() =>
+      renderHook(() => useRoomConfigSubmission(createInput()), {
+        wrapper,
+      }).result.current.rejectStaleEdit(),
+    ).toThrow('[FAIL-FAST]');
+  });
 });

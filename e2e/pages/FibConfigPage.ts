@@ -2,7 +2,7 @@ import { FIB_MAX_PLAYERS, FIB_MIN_PLAYERS } from '@game-judge/game-engine/games/
 import { expect, type Page } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
-import { pressAlertButton } from '../helpers/alerts';
+import { expectToast } from '../helpers/toasts';
 
 const PLAYER_COUNT = TESTIDS.gameConfigField('fibking', 'numberOfPlayers');
 const PLAYER_COUNT_INCREMENT = TESTIDS.gameConfigFieldIncrement('fibking', 'numberOfPlayers');
@@ -59,15 +59,11 @@ export class FibConfigPage {
 
   async saveExpectingRejectedShrink(): Promise<void> {
     await this.save();
-    await expect(this.page.getByTestId(TESTIDS.alertMessage)).toHaveText(
+    await expectToast(
+      this.page,
+      '保存设置失败',
       '目标人数之外的座位仍有真人入座，请先让这些玩家离座或换到空位',
     );
-    await pressAlertButton(this.page, {
-      title: '保存设置失败',
-      buttonIndex: 0,
-      buttonLabel: '确定',
-    });
-    await expect(this.page.getByTestId(TESTIDS.alertModalOverlay)).not.toBeVisible();
     await expect(this.page.getByTestId(PLAYER_COUNT)).toBeVisible();
   }
 }

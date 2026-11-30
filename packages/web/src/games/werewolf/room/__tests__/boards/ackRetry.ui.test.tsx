@@ -1,8 +1,8 @@
 import type { GameState } from '@game-judge/game-engine/games/werewolf/public';
 import { STEP_RESULT_ACK_ACTION_KEY } from '@game-judge/game-engine/platform/steps';
 import { act, waitFor } from '@testing-library/react';
-import { toast } from 'sonner';
 
+import { toast } from '@/components/AppToaster';
 import {
   getDispatchOutcome,
   openNightActionGroup,
@@ -81,7 +81,10 @@ describe('shared-step retry on transport failure', () => {
     expect(toast.error).toHaveBeenCalledOnce();
     expect(harness.events()).toHaveLength(eventsBefore);
     await harness.pressLastPrimary();
-    await waitFor(() => expect(harness.getLastEvent()?.title).toBe('操作失败'));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenLastCalledWith('操作失败', expect.anything()),
+    );
+    expect(toast.error).toHaveBeenCalledTimes(2);
     expect(mock.dispatch).toHaveBeenCalledTimes(2);
     expect(mock.dispatch.mock.calls[0]?.[0]).toEqual(mock.dispatch.mock.calls[1]?.[0]);
     expect(mock.dispatch.mock.calls[0]?.[0]).toEqual({

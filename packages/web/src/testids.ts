@@ -480,6 +480,9 @@ export const TESTIDS = {
   alertInput: 'alert-input',
   alertButton: (index: number) => `alert-button-${index}`,
 
+  // AppToaster: every toast
+  toast: 'toast',
+
   // Button
   buttonLoadingIndicator: 'button-loading-indicator',
 

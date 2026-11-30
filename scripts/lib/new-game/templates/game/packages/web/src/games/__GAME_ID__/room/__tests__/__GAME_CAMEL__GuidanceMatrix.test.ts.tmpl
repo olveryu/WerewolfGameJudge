@@ -82,14 +82,14 @@ import {
 //#end
 } from '@/features/room/confirm';
 //#cap identityViewing
-import { showErrorAlert } from '@/utils/alertPresets';
+import { showErrorToast } from '@/utils/alertPresets';
 //#end
 //#cap audioOrchestration
 import { applyAudioPlaybackLock } from '@/features/room/model/audioPlaybackLock';
 //#end
 
 vi.mock('@/features/room/confirm', () => ({ confirmAction: vi.fn(), confirmView: vi.fn() }));
-vi.mock('@/utils/alertPresets', () => ({ showErrorAlert: vi.fn(), showDismissAlert: vi.fn() }));
+vi.mock('@/utils/alertPresets', () => ({ showErrorToast: vi.fn(), showDismissAlert: vi.fn() }));
 //#cap identityViewing
 const testAuth = vi.hoisted(() => ({ userId: 'host' }));
 vi.mock('@/contexts/AuthContext', () => ({
@@ -922,7 +922,7 @@ describe('__GAME_PASCAL__ terminal review action', () => {
   });
 
   it('keeps the review pending and reports a rejected completion', async () => {
-    vi.mocked(showErrorAlert).mockClear();
+    vi.mocked(showErrorToast).mockClear();
     const state = stateFor('ended');
     const { session, result } = renderRoomState(state, 'u1', true);
     const entry = reviewAction(result.current);
@@ -931,7 +931,7 @@ describe('__GAME_PASCAL__ terminal review action', () => {
     act(() => openReview());
     render(result.current.reviewOverlay);
     fireEvent.click(screen.getByLabelText('关闭详情'));
-    await waitFor(() => expect(showErrorAlert).toHaveBeenCalledOnce());
+    await waitFor(() => expect(showErrorToast).toHaveBeenCalledOnce());
     expect(session.dispatch).toHaveBeenCalledOnce();
     expect(reviewAction(result.current)?.isPending).toBe(true);
   });

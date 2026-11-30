@@ -19,7 +19,7 @@ import { ToolboxRoomScreen } from '@/games/toolbox/room/ToolboxRoomScreen';
 import { ToolboxGuideScreen } from '@/games/toolbox/screens/ToolboxGuideScreen';
 import { GamePickerPage } from '@/routes/games/GamePickerPage';
 import { HomePage } from '@/routes/home/HomePage';
-import { showErrorAlert } from '@/utils/alertPresets';
+import { showErrorToast } from '@/utils/alertPresets';
 
 import { createPreviewRoomLink, createPreviewServices } from './offlineServices';
 import type { PreviewGame, PreviewPage, PreviewPopulation } from './previewGames';
@@ -56,7 +56,7 @@ function isViewer(value: string): value is ToolboxPreviewViewer {
 }
 
 function unsupported() {
-  showErrorAlert('离线预览', '此入口尚未接入预览，不会连接真实服务。');
+  showErrorToast('离线预览', '此入口尚未接入预览，不会连接真实服务。');
 }
 
 function createScenarioConfig(participantCount: number): ToolboxConfig {

@@ -2,6 +2,7 @@ import type { GameState, RoleId } from '@game-judge/game-engine/games/werewolf/p
 import { REASON_STEP_STALE, STEP_SKIP_ACTION_KEY } from '@game-judge/game-engine/platform/steps';
 import { waitFor } from '@testing-library/react';
 
+import { toast } from '@/components/AppToaster';
 import {
   recordAlerts,
   RoomScreenTestHarness,
@@ -40,8 +41,12 @@ describe('Werewolf fear and stale-step feedback', () => {
   beforeEach(() => {
     harness = new RoomScreenTestHarness();
     detach = recordAlerts(harness);
+    vi.spyOn(toast, 'error');
   });
-  afterEach(() => detach());
+  afterEach(() => {
+    detach();
+    vi.restoreAllMocks();
+  });
 
   it.each([
     { stepId: 'hunterConfirm', seat: 8, actionKey: 'hunterConfirm' },
@@ -93,9 +98,11 @@ describe('Werewolf fear and stale-step feedback', () => {
     await pressStepAction(view, 'seerCheck');
     await tapSeat(view, 0);
     await harness.pressLastPrimary();
-    await waitFor(() => {
-      expect(harness.getLastEvent()?.title).toBe('操作失败');
-      expect(harness.getLastEvent()?.message).toBe('当前行动步骤已变化，请重新选择');
-    });
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        '操作失败',
+        expect.objectContaining({ description: '当前行动步骤已变化，请重新选择' }),
+      ),
+    );
   });
 });

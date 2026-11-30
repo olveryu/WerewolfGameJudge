@@ -20,7 +20,7 @@ import { SecrethitlerRulesScreen } from '@/games/secrethitler/screens/Secrethitl
 import { GamePickerPage } from '@/routes/games/GamePickerPage';
 import { HomePage } from '@/routes/home/HomePage';
 import { buildSecrethitlerPhaseStates } from '@/test-utils/secrethitlerState';
-import { showErrorAlert } from '@/utils/alertPresets';
+import { showErrorToast } from '@/utils/alertPresets';
 
 import { createPreviewRoomLink, createPreviewServices, previewAudio } from './offlineServices';
 import type { PreviewGame, PreviewPage } from './previewGames';
@@ -43,7 +43,7 @@ function isPhase(value: string): value is SecrethitlerPhaseKind {
 }
 
 function unsupported() {
-  showErrorAlert('离线预览', '此入口尚未接入预览，不会连接真实服务。');
+  showErrorToast('离线预览', '此入口尚未接入预览，不会连接真实服务。');
 }
 
 function PreviewRoutes({

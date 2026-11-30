@@ -1,9 +1,28 @@
-/** Common alert shapes built on `showAlert`. */
+/**
+ * The app's two error outlets and the common alert shapes built on `showAlert`.
+ *
+ * An error the user can carry on past is a toast (`showErrorToast`): the screen stays as it was and
+ * the action can be retried in place. An error the user must act on before going on is an alert
+ * whose one key is that action (`showActionAlert`: 返回房间, 重新进入, 返回大厅).
+ */
+import { toast } from '@/components/AppToaster';
+
 import { CANCEL_BUTTON, DISMISS_BUTTON, showAlert, showAlertWithGeneration } from './alert';
 
-/** Error alert with a single 确定 button; defaults the message to 请稍后重试. */
-export function showErrorAlert(title: string, message?: string): void {
-  showAlert(title, message ?? '请稍后重试');
+/** Error toast titled `title`, with `message` (default 请稍后重试) under it. */
+export function showErrorToast(title: string, message?: string): void {
+  toast.error(title, { description: message ?? '请稍后重试' });
+}
+
+/** The one action a blocking error asks for, shown as the alert's only key. */
+export interface ErrorAlertAction {
+  readonly text: string;
+  readonly onPress: () => void;
+}
+
+/** Error alert whose only key performs the action the message asks for. */
+export function showActionAlert(title: string, message: string, action: ErrorAlertAction): void {
+  showAlert(title, message, [{ text: action.text, onPress: action.onPress }]);
 }
 
 /** A single 知道了 button, optionally running `onDismiss` when pressed. */

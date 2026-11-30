@@ -6,7 +6,7 @@ import {
   type RoomSeatTapIntent,
   type RoomSeatTapResolverInput,
 } from '@/features/room/model/RoomSeatTap';
-import { showErrorAlert } from '@/utils/alertPresets';
+import { showErrorToast } from '@/utils/alertPresets';
 
 interface RoomSeatPressHandlerParams<TState, TTarget> {
   readonly isSetup: boolean;
@@ -39,7 +39,7 @@ export function createRoomSeatPressHandler<TState, TTarget>(
       if (params.inGameAction?.(seat) === true) return;
       const outcome = resolveRoomInGameSeatTap(disabledReason);
       if (outcome.kind === 'alert') {
-        showErrorAlert(ROOM_SEAT_TAP_BLOCKED_TITLE, outcome.reason);
+        showErrorToast(ROOM_SEAT_TAP_BLOCKED_TITLE, outcome.reason);
       }
       return;
     }
@@ -51,7 +51,7 @@ export function createRoomSeatPressHandler<TState, TTarget>(
     });
     switch (intent.kind) {
       case 'blocked':
-        return showErrorAlert(ROOM_SEAT_TAP_BLOCKED_TITLE, intent.reason);
+        return showErrorToast(ROOM_SEAT_TAP_BLOCKED_TITLE, intent.reason);
       case 'profile':
         return params.profile.open(intent.target);
       case 'take':
