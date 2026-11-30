@@ -9,20 +9,21 @@
   transform-style: preserve-3d;
 }
 
+/* The turn is spatial motion: reduced motion swaps the faces in place. */
 @media (prefers-reduced-motion: no-preference) {
   .werewolf-spotlight-flipper {
     transition: transform var(--duration-home-spotlight-flip) ease-in-out;
+  }
+
+  .werewolf-spotlight-flipper[data-phase='out'],
+  .werewolf-spotlight-flipper[data-phase='in'] {
+    transition-duration: calc(var(--duration-home-spotlight-flip) / 2);
   }
 }
 
 .werewolf-spotlight-flipper[data-phase='intro'],
 .werewolf-spotlight-flipper[data-phase='in'] {
   transform: rotateY(180deg);
-}
-
-.werewolf-spotlight-flipper[data-phase='out'],
-.werewolf-spotlight-flipper[data-phase='in'] {
-  transition-duration: calc(var(--duration-home-spotlight-flip) / 2);
 }
 
 /* During `out` the card turns back to its back face; `in` turns the new role to the front. */

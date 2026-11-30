@@ -28,7 +28,8 @@
   }
 }
 
-@media (hover: hover) {
+/* The lift and press are spatial motion: reduced motion keeps only the colour and shadow. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .button:not(:disabled, [aria-disabled='true']):hover {
     transform: translateY(calc(-1 * var(--space-micro)));
   }
@@ -98,7 +99,12 @@
 .icon-button:active:not(:disabled) {
   background: var(--color-surface-hover);
   box-shadow: var(--surface-button-shadow-pressed);
-  transform: translateY(var(--space-micro));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .icon-button:active:not(:disabled) {
+    transform: translateY(var(--space-micro));
+  }
 }
 
 .icon-button:disabled {
@@ -110,18 +116,22 @@
   cursor: default;
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .icon-button:not(:disabled):hover {
     transform: translateY(calc(-1 * var(--space-micro)));
   }
+}
 
+@media (hover: hover) {
   .icon-button:hover:not(:disabled) {
     background: var(--color-surface-hover);
   }
 }
 
-.button:active:not(:disabled, [aria-disabled='true']) {
-  transform: translateY(var(--space-micro));
+@media (prefers-reduced-motion: no-preference) {
+  .button:active:not(:disabled, [aria-disabled='true']) {
+    transform: translateY(var(--space-micro));
+  }
 }
 
 .button[data-variant='primary']:active:not(:disabled, [aria-disabled='true']),
@@ -209,6 +219,11 @@
   .button[data-variant='soft']:hover:not(:disabled, [aria-disabled='true']) {
     background: var(--color-surface-hover);
     color: var(--color-primary-dark);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .button[data-variant='soft']:hover:not(:disabled, [aria-disabled='true']) {
     transform: translateY(calc(-1 * var(--space-micro)));
   }
 }
@@ -216,7 +231,12 @@
 .button[data-variant='soft']:active:not(:disabled, [aria-disabled='true']) {
   background: var(--color-surface-hover);
   box-shadow: var(--surface-button-shadow-pressed);
-  transform: translateY(var(--space-micro));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button[data-variant='soft']:active:not(:disabled, [aria-disabled='true']) {
+    transform: translateY(var(--space-micro));
+  }
 }
 
 .button[data-variant='soft']:focus-visible {
@@ -343,18 +363,6 @@
 }
 
 /* Reduced motion: the key changes colour and depth in place; it never lifts or sinks. */
-@media (prefers-reduced-motion: reduce) {
-  .button:active:not(:disabled, [aria-disabled='true']),
-  .icon-button:active:not(:disabled) {
-    transform: none;
-  }
-
-  .button:not(:disabled, [aria-disabled='true']):hover,
-  .icon-button:not(:disabled):hover {
-    transform: none;
-  }
-}
-
 .button:disabled,
 .button[aria-disabled='true'] {
   border-color: var(--color-text-muted);

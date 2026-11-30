@@ -109,8 +109,12 @@
 .seat-tile-button[data-highlight='selected'] {
   --seat-ring: var(--color-primary-dark);
   --seat-ring-glow: var(--color-primary-dark-a40);
+}
 
-  animation: seat-select-pop var(--duration-base) ease-out;
+@media (prefers-reduced-motion: no-preference) {
+  .seat-tile-button[data-highlight='selected'] {
+    animation: seat-select-pop var(--duration-base) ease-out;
+  }
 }
 
 .seat-tile-button[data-highlight='controlled'] {
@@ -225,8 +229,13 @@
   width: 100%;
   height: 100%;
   padding: var(--seat-avatar-gap);
-  animation: seat-join var(--duration-slow) cubic-bezier(0.34, 1.56, 0.64, 1);
   pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .seat-avatar {
+    animation: seat-join var(--duration-slow) cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
 }
 
 /* A ring just outside the seat, concentric with its avatar. */
@@ -248,7 +257,12 @@
   display: flex;
   color: var(--color-success);
   font-size: var(--size-icon-md);
-  animation: seat-badge-pop var(--duration-base) cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .seat-ready-badge {
+    animation: seat-badge-pop var(--duration-base) cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
 }
 
 .seat-markers {
@@ -452,13 +466,5 @@
 @keyframes seat-select-pop {
   50% {
     transform: scale(1.08);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .seat-avatar,
-  .seat-ready-badge,
-  .seat-tile-button[data-highlight='selected'] {
-    animation: none;
   }
 }

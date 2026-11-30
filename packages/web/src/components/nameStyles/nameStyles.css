@@ -9,16 +9,13 @@
   -webkit-text-fill-color: transparent;
 }
 
-.name-style[data-animated='true'] {
-  animation-name: var(--name-style-animation-name);
-  animation-duration: var(--name-style-animation-duration);
-  animation-timing-function: var(--name-style-animation-timing);
-  animation-iteration-count: infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
+/* The endless sweeps run only for users who have not asked for reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
   .name-style[data-animated='true'] {
-    animation: none;
+    animation-name: var(--name-style-animation-name);
+    animation-duration: var(--name-style-animation-duration);
+    animation-timing-function: var(--name-style-animation-timing);
+    animation-iteration-count: infinite;
   }
 }
 
