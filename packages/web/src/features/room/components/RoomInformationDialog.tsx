@@ -21,7 +21,10 @@ export function RoomInformationDialog({
   if (information === null) return null;
   const isGuide = information === 'guide';
   return (
+    // Guide and configuration are two surfaces: switching mounts the other one open instead of
+    // handing new content to a surface that is still playing its exit.
     <PanelDialog
+      key={information}
       title={isGuide ? guideTitle : '本局配置'}
       onClose={onClose}
       dismissOnEscape
