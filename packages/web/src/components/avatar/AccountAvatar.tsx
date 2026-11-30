@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 
 import IconPersonCircleOutline from '~icons/ion/person-circle-outline';
 
+import { Pressable } from '../Pressable';
 import { ticketBadgeText } from '../ticketBadgeCount';
 import { Avatar } from './Avatar';
 
@@ -11,8 +12,8 @@ import { Avatar } from './Avatar';
 const ACCOUNT_AVATAR_SIZE = 36;
 
 /**
- * Class of the element that carries an account entry (a link on Home, a button in a room): a
- * bare touch target around {@link AccountAvatar}, with no surface of its own.
+ * Class of the account entry's face (the Home link itself; the face inside the room's Pressable):
+ * a bare touch target around {@link AccountAvatar}, with no surface of its own.
  */
 export const ACCOUNT_ENTRY_CLASS = 'account-entry';
 
@@ -28,8 +29,8 @@ export function AccountAvatar({ user }: AccountAvatarProps) {
 }
 
 /**
- * The account entry drawn as a button (a room header opens settings in place): the bare touch
- * target around {@link AccountAvatar}; `children` is the badge laid over it.
+ * The account entry drawn as a press (a room header opens settings in place): the shared
+ * {@link Pressable} around the same face as Home's link; `children` is the badge laid over it.
  */
 export function AccountEntryButton({
   user,
@@ -42,16 +43,12 @@ export function AccountEntryButton({
   readonly children?: ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      className={ACCOUNT_ENTRY_CLASS}
-      onClick={onPress}
-      aria-label="设置"
-      data-testid={testId}
-    >
-      <AccountAvatar user={user} />
-      {children}
-    </button>
+    <Pressable onClick={onPress} aria-label="设置" data-testid={testId}>
+      <span className={ACCOUNT_ENTRY_CLASS}>
+        <AccountAvatar user={user} />
+        {children}
+      </span>
+    </Pressable>
   );
 }
 

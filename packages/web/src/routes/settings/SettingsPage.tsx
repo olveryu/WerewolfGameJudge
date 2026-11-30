@@ -146,7 +146,14 @@ function ActionEntry({ onClick, tone, busy = false, ...body }: ActionEntryProps)
   return (
     // The slot is the list's row (it takes the hairline); the Pressable fills it.
     <div className="settings-entry-slot">
-      <Pressable fullWidth disabled={busy} aria-busy={busy} data-tone={tone} onClick={onClick}>
+      <Pressable
+        pressFeedback="face"
+        fullWidth
+        disabled={busy}
+        aria-busy={busy}
+        data-tone={tone}
+        onClick={onClick}
+      >
         <span className="settings-entry">
           <EntryBody {...body} />
         </span>

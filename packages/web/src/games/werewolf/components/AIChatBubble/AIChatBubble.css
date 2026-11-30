@@ -326,10 +326,16 @@
   display: none;
 }
 
-/* Two questions per line; a long question wraps inside its key. */
+/* Suggestion chips, two per line; a long question stays on one line and ends in an ellipsis. */
 .ai-chat-quick-questions > * {
   flex: 0 1 calc(50% - var(--space-small) / 2);
   min-width: 0;
+}
+
+.ai-chat-quick-question-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Input */

@@ -168,15 +168,11 @@
   box-shadow: var(--surface-panel-shadow);
 }
 
-/* The whole drawing is the press target: the frame clips, so the focus ring sits inside it. */
+/* The whole drawing is the press target (its Pressable draws the inset focus ring). */
 .pictionary-drawing-image-press {
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   height: 100%;
-}
-
-.pictionary-drawing-image-press :focus-visible {
-  outline-offset: calc(-1 * var(--border-width-thick));
 }
 
 .pictionary-drawing-image-face {
@@ -186,7 +182,7 @@
   min-width: 0;
 }
 
-.pictionary-drawing-image-face:active {
+:enabled:active > .pictionary-drawing-image-face {
   transform: scale(0.98);
 }
 

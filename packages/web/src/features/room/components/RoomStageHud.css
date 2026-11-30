@@ -170,6 +170,7 @@
 /* In the primary row it reads like the row's own chips. */
 .room-stage-hud-row > * > .room-stage-entry-chip {
   min-width: 0;
+  max-width: 100%;
   white-space: normal;
   overflow-wrap: anywhere;
   font-weight: var(--weight-bold);

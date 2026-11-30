@@ -283,8 +283,26 @@ const NATIVE_ELEMENT_WRAPPER_FILES = [
  * the files registered here, each with the reason no shared key draws it, both are errors.
  */
 const BUTTON_PRIMITIVES = {
-  'packages/web/src/components/**/*.tsx':
-    'the shared components: the Button family itself and the composites built on a native button',
+  'packages/web/src/components/Button.tsx':
+    'the shared key itself: variants, sizes, density and the press feedback live here',
+  'packages/web/src/components/IconButton.tsx':
+    'the shared icon-only key itself: glyph, variants and the touch target live here',
+  'packages/web/src/components/Pressable.tsx':
+    'the shared bare press: button semantics, focus ring and press feedback around a page face',
+  'packages/web/src/components/Chip.tsx':
+    'the shared chip itself: filter, selection (aria-pressed) and small action pills',
+  'packages/web/src/components/ChoiceCard.tsx':
+    'the shared choice card itself: the illustrated vote / quest card with its picked state',
+  'packages/web/src/components/OptionRow.tsx':
+    'the shared option row itself: a pick-list or navigation row with icon, count and check',
+  'packages/web/src/components/Badge.tsx':
+    'pressable badge: the badge skin is the key (status pill that opens its detail)',
+  'packages/web/src/components/GameSettings.tsx':
+    'settings radio group: role=radio options with roving focus over the group',
+  'packages/web/src/components/NumPad.tsx':
+    'room-code keypad: a fixed 3×4 grid of digit keys drawn as one keypad',
+  'packages/web/src/components/TextField.tsx':
+    'password reveal toggle: inset inside the field, drawn by the field it belongs to',
   'packages/web/src/features/drawing/components/DrawingToolbar.tsx':
     'canvas tool palette: tool, swatch and panel keys sized and inked from the drawing palette',
   'packages/web/src/features/room/components/RoomSeatTile.tsx':

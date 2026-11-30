@@ -188,6 +188,7 @@ export function HomePage() {
         <div className="home-tasks">
           <section className="home-column">
             <Pressable
+              pressFeedback="face"
               fullWidth
 
               disabled={authLoading}
@@ -223,6 +224,7 @@ export function HomePage() {
 
             <div className="home-actions">
               <Pressable
+                pressFeedback="face"
                 fullWidth
 
                 disabled={authLoading}
@@ -236,6 +238,7 @@ export function HomePage() {
                 </span>
               </Pressable>
               <Pressable
+                pressFeedback="face"
                 fullWidth
 
                 disabled={authLoading || recentRooms.length === 0}
@@ -270,6 +273,7 @@ export function HomePage() {
             ))}
 
             <Pressable
+              pressFeedback="face"
               fullWidth
 
               data-accent="primary"

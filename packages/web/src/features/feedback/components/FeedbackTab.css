@@ -64,7 +64,7 @@
     transform 100ms ease-out;
 }
 
-.feedback-history-item:active {
+:enabled:active > .feedback-history-item {
   box-shadow: var(--surface-panel-shadow);
   transform: translateY(var(--space-micro));
 }
@@ -216,7 +216,7 @@
 }
 
 @media (hover: hover) {
-  .feedback-history-item:hover {
+  :hover > .feedback-history-item {
     transform: translateY(calc(-1 * var(--space-micro)));
   }
 }

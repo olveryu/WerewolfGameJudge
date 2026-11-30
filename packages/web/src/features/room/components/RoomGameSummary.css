@@ -33,7 +33,7 @@
     transform 100ms ease-out;
 }
 
-.room-game-summary-toggle:active {
+:enabled:active > .room-game-summary-toggle {
   background: var(--color-surface-hover);
   transform: translateY(var(--space-micro));
 }
@@ -47,19 +47,17 @@
   max-width: 100%;
 }
 
-.room-game-summary-tool:active,
-.room-game-summary-chevron:active {
+:enabled:active > :is(.room-game-summary-tool, .room-game-summary-chevron) {
   background: var(--color-surface-hover);
   transform: translateY(var(--space-micro));
 }
 
 @media (hover: hover) {
-  .room-game-summary-toggle:hover {
+  :hover > .room-game-summary-toggle {
     background: var(--color-surface-hover);
   }
 
-  .room-game-summary-tool:hover,
-  .room-game-summary-chevron:hover {
+  :hover > :is(.room-game-summary-tool, .room-game-summary-chevron) {
     color: var(--color-text);
   }
 }

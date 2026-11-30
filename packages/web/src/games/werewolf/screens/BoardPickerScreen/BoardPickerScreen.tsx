@@ -190,6 +190,7 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
               return (
                 <div key={group.label} data-faction={group.faction}>
                   <Pressable
+                    pressFeedback="face"
                     fullWidth
                     aria-expanded={isSectionExpanded}
                     onClick={() => state.handleToggleFactionSection(group.label)}

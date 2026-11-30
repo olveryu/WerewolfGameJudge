@@ -53,7 +53,7 @@ export function InstallMenuItem() {
 
   return (
     <>
-      <Button variant="secondary" size="sm" onClick={handleClick}>
+      <Button variant="ghost" onClick={handleClick}>
         <IconDownloadOutline aria-hidden="true" />
         安装到主屏幕
       </Button>

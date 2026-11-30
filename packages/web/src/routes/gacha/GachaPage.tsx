@@ -323,7 +323,7 @@ function GachaSession() {
 
               <div className="gacha-meta">
                 <span className="gacha-meta-hint">每局+1~5普通 · 每日+1~5普通 · 升级+1~5黄金</span>
-                <Button variant="text" size="sm" onClick={() => setShowRates(true)}>
+                <Button variant="text" size="xs" onClick={() => setShowRates(true)}>
                   概率公示
                 </Button>
               </div>

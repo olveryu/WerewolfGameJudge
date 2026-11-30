@@ -17,6 +17,7 @@ export function EncyclopediaRoleListItem({
   const tags = entry.tags ?? [];
   return (
     <Pressable
+      pressFeedback="face"
       fullWidth
       data-testid={TESTIDS.encyclopediaRoleItem(entry.id)}
       onClick={() => onPress(entry.id)}

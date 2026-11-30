@@ -85,6 +85,7 @@ function GameOptionRow({
   const { Icon } = option;
   return (
     <Pressable
+      pressFeedback="face"
       fullWidth
 
       data-testid={TESTIDS.gameModePickerOption(option.gameType)}

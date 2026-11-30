@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
+import { IconButton } from '@/components/IconButton';
 import { Pressable } from '@/components/Pressable';
 import { Spinner } from '@/components/Spinner';
 import { TextArea } from '@/components/TextArea';
@@ -265,15 +266,15 @@ function FeedbackDetail({
           disabled={isSubmitting || !isSynced}
           data-testid={TESTIDS.feedbackReplyInput}
         />
-        <Button
-          aria-label="发送追问"
+        <IconButton
+          variant="primary"
+          label="发送追问"
+          icon={isSubmitting ? <Spinner label="发送中" /> : <IconSend aria-hidden />}
           onClick={onSendReply}
           disabled={isSendDisabled}
-          loading={isSubmitting}
+          aria-busy={isSubmitting}
           data-testid={TESTIDS.feedbackReplySendButton}
-        >
-          {isSubmitting ? <Spinner label="发送中" /> : <IconSend aria-hidden />}
-        </Button>
+        />
       </div>
     </div>
   );
@@ -338,6 +339,7 @@ function FeedbackList({
             return (
               <li key={item.id}>
                 <Pressable
+                  pressFeedback="face"
                   fullWidth
                   onClick={() => onOpenDetail(item.id)}
                   data-testid={TESTIDS.feedbackHistoryItem(item.id)}

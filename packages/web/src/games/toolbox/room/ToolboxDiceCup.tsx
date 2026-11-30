@@ -157,6 +157,7 @@ export function ToolboxDiceDialog({
             DICE CUP
           </div>
           <Pressable
+            focusRing="inverse"
             disabled={isBusy || presentation === 'empty'}
             onClick={toggleCup}
             aria-label={presentation === 'open' ? '盖上骰盅' : '掀开骰盅'}
@@ -175,6 +176,7 @@ export function ToolboxDiceDialog({
               {cup.dice.map((die, index) => (
                 <li key={die.id}>
                   <Pressable
+                    focusRing="inverse"
                     aria-label={`第${index + 1}颗骰子 ${die.value}点`}
                     aria-pressed={die.held}
                     disabled={isBusy}

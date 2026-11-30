@@ -107,6 +107,7 @@ function PickerCell({
       : { ...getRarityCellStyle(rarity), ...(isSelected ? getRaritySelectedStyle(rarity) : {}) };
   return (
     <Pressable
+      pressFeedback="face"
       {...longPress.handlers}
       fullWidth
       aria-label={label}

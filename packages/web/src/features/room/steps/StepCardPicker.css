@@ -73,7 +73,7 @@
   line-height: var(--line-caption);
 }
 
-:not([aria-disabled='true']) > .step-card-picker-option:active {
+:not([aria-disabled='true']):active > .step-card-picker-option {
   box-shadow: var(--surface-panel-shadow);
   transform: translateY(var(--space-micro));
 }
