@@ -52,7 +52,7 @@ interface UseGameConfigScreenStateParams<
   readonly definition: GameConfigScreenDefinition<TGameType, TState, TCommand, TConfig>;
   readonly session: RoomLink<TState, TCommand>;
   readonly params: StandardConfigRouteParams<TGameType>;
-  readonly onEditSaved?: () => void;
+  readonly onLeaveEdit?: () => void;
 }
 
 function readInitialConfig<
@@ -93,7 +93,7 @@ export function useGameConfigScreenState<
   definition,
   session,
   params,
-  onEditSaved,
+  onLeaveEdit,
 }: UseGameConfigScreenStateParams<TGameType, TState, TCommand, TConfig>) {
   const { user } = useAuthContext();
   const navigate = useNavigate();
@@ -169,7 +169,7 @@ export function useGameConfigScreenState<
     navigate,
     getFailureMessage: definition.getFailureMessage,
     creationLabel: definition.creationLabel,
-    ...(onEditSaved === undefined ? {} : { onEditSaved }),
+    ...(onLeaveEdit === undefined ? {} : { onLeaveEdit }),
     createRequest: () => {
       if (user === null) {
         throw new Error(`[FAIL-FAST] ${gameType} room creation requires an authenticated user`);

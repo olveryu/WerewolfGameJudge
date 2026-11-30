@@ -25,6 +25,13 @@ describe('handleError feedback', () => {
     expect(showErrorToast).toHaveBeenCalledWith('保存设置失败', NETWORK_ERROR);
   });
 
+  it('keeps a network failure a toast even where a failure would get an action key', () => {
+    const action = { text: '重新进入', onPress: vi.fn() };
+    handleError(new TypeError('Failed to fetch'), { label: '入座', logger, feedback: action });
+    expect(showErrorToast).toHaveBeenCalledWith('入座失败', NETWORK_ERROR);
+    expect(showActionAlert).not.toHaveBeenCalled();
+  });
+
   it('shows an alert only when asked, with the action key when one is given', () => {
     const action = { text: '重新进入', onPress: vi.fn() };
     handleError(new Error('boom'), { label: '加入房间', logger, feedback: 'alert' });

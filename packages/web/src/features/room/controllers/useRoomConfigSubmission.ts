@@ -25,7 +25,7 @@ interface RoomConfigSubmissionInput<TState extends BaseGameState<string>> {
   readonly updateConfig: () => Promise<DispatchOutcome<TState>>;
   readonly creationLabel: string;
   /** Leaves an edit for its room; without it the edit route returns to the room page. */
-  readonly onEditSaved?: () => void;
+  readonly onLeaveEdit?: () => void;
 }
 
 /** Reuse creation and command controllers without changing game-owned submission contracts. */
@@ -35,8 +35,8 @@ export function useRoomConfigSubmission<TState extends BaseGameState<string>>(
   const creation = useRoomCreationController();
   const submission = useRoomCommandSubmission(input.getFailureMessage);
   const returnToRoom = (roomCode: string) => {
-    if (input.onEditSaved === undefined) returnToActiveRoom(input.navigate, roomCode);
-    else input.onEditSaved();
+    if (input.onLeaveEdit === undefined) returnToActiveRoom(input.navigate, roomCode);
+    else input.onLeaveEdit();
   };
   const submit = () => {
     const { params } = input;

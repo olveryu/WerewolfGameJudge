@@ -230,9 +230,9 @@ describe('useRoomConfigSubmission', () => {
 
   it('answers a stale edit with an alert whose only key returns to the room', () => {
     mockUseServices.mockReturnValue({ roomCreator: { createRoom: vi.fn() } });
-    const onEditSaved = vi.fn();
+    const onLeaveEdit = vi.fn();
     const routed = { ...createInput(), params: { mode: 'edit', roomCode: '2345' } as const };
-    const inDialog = { ...routed, onEditSaved };
+    const inDialog = { ...routed, onLeaveEdit };
     const wrapper = createWrapper();
     const viaRoute = renderHook(() => useRoomConfigSubmission(routed), { wrapper });
     const viaDialog = renderHook(() => useRoomConfigSubmission(inDialog), { wrapper });
@@ -249,7 +249,7 @@ describe('useRoomConfigSubmission', () => {
     });
     actions.forEach((action) => action.onPress());
     expect(routed.navigate).toHaveBeenCalledWith('/room/2345', { replace: true });
-    expect(onEditSaved).toHaveBeenCalledOnce();
+    expect(onLeaveEdit).toHaveBeenCalledOnce();
     expect(() =>
       renderHook(() => useRoomConfigSubmission(createInput()), {
         wrapper,

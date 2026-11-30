@@ -212,7 +212,7 @@ function ToolboxConfigPage({
         { controlledSeat: null, label: '保存设置', durable: false },
       ),
     creationLabel: '创建聚会工具房间',
-    ...(dialog === undefined ? {} : { onEditSaved: dialog.onClose }),
+    ...(dialog === undefined ? {} : { onLeaveEdit: dialog.onClose }),
   });
   const isDirty = JSON.stringify(submittedConfig()) !== JSON.stringify(initial.config);
   const isLocked = submission.isSubmitting || !isEditAvailable;

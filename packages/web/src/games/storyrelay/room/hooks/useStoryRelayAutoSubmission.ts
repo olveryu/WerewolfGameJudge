@@ -10,6 +10,11 @@ import {
 import { useEffect, useState } from 'react';
 
 import {
+  isRoomGoneFailure,
+  presentRoomGone,
+  RoomGoneError,
+} from '@/features/room/link/presentRoomCommandFailure';
+import {
   getRoomCommandFailureReason,
   isSuccessfulRoomCommand,
 } from '@/features/room/link/roomCommandResult';
@@ -117,6 +122,7 @@ export function useStoryRelayAutoSubmission(
               )
                 continue;
             }
+            if (isRoomGoneFailure(result)) throw new RoomGoneError('提交故事稿件');
             throw new Error(getRoomCommandFailureReason(result));
           }
         }
@@ -126,6 +132,11 @@ export function useStoryRelayAutoSubmission(
         if (isMounted) {
           hasFailure = true;
           setStatus('failed');
+          if (error instanceof RoomGoneError) {
+            roomScreenLog.warn('Story relay submission found the room gone', { error });
+            presentRoomGone('提交故事稿件失败');
+            return;
+          }
           handleError(error, {
             label: '提交故事稿件',
             logger: roomScreenLog,
