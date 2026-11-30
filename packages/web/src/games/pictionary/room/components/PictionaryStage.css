@@ -171,6 +171,7 @@
 /* The whole drawing is the press target: the frame clips, so the focus ring sits inside it. */
 .pictionary-drawing-image-press {
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   height: 100%;
 }
 
