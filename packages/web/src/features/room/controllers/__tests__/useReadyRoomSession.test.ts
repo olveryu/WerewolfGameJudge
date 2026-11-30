@@ -15,7 +15,7 @@ import {
   testIdentity,
 } from '@/test-utils/linkSnapshot';
 import { rejectedRoomCommand, successfulRoomCommand } from '@/test-utils/roomCommand';
-import { showErrorToast } from '@/utils/alertPresets';
+import { showNoticeToast } from '@/utils/alertPresets';
 
 import { useReadyRoomSession } from '../useReadyRoomSession';
 
@@ -23,6 +23,7 @@ vi.mock('@/contexts/AuthContext', () => ({ useAuthContext: vi.fn() }));
 vi.mock('@/utils/alertPresets', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/utils/alertPresets')>()),
   showErrorToast: vi.fn(),
+  showNoticeToast: vi.fn(),
 }));
 
 type TestState = BaseGameState<'avalon'>;
@@ -113,6 +114,6 @@ describe('useReadyRoomSession', () => {
       { type: 'avalon.noop' },
       { controlledSeat: null, label: '测试', durable: false },
     );
-    expect(showErrorToast).toHaveBeenCalledWith('测试失败', '测试失败文案');
+    expect(showNoticeToast).toHaveBeenCalledWith('测试失败', '测试失败文案');
   });
 });

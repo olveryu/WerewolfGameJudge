@@ -8,14 +8,16 @@ import {
   successfulRoomCommand,
   testRoomState,
 } from '@/test-utils/roomCommand';
-import { showErrorToast } from '@/utils/alertPresets';
+import { showErrorToast, showNoticeToast } from '@/utils/alertPresets';
 
 vi.mock('@/utils/alertPresets', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/utils/alertPresets')>()),
   showErrorToast: vi.fn(),
+  showNoticeToast: vi.fn(),
 }));
 
 const mockShowErrorToast = showErrorToast as MockedFunction<typeof showErrorToast>;
+const mockShowNoticeToast = showNoticeToast as MockedFunction<typeof showNoticeToast>;
 const state = testRoomState('werewolf');
 
 function createSuccess(): Promise<DispatchOutcome<typeof state>> {
@@ -55,7 +57,7 @@ describe('useRoomSeatController', () => {
     await expect(result.current.confirm()).rejects.toThrow('while controller is idle');
   });
 
-  it('closes the modal and reports an authoritative rejection', async () => {
+  it('closes the modal and reports an authoritative rejection as a notice', async () => {
     const takeSeat = vi.fn(async () =>
       rejectedRoomCommand<typeof state>('seat_taken', 'seat-command-1'),
     );
@@ -64,9 +66,10 @@ describe('useRoomSeatController', () => {
     act(() => result.current.requestTakeSeat(4));
     await act(async () => result.current.confirm());
     await waitFor(() => expect(result.current.pendingAction).toBeNull());
-    expect(mockShowErrorToast).toHaveBeenCalledWith(
+    expect(mockShowNoticeToast).toHaveBeenCalledWith(
       '入座失败',
       '5号座位已被占用，请选择其他位置。',
     );
+    expect(mockShowErrorToast).not.toHaveBeenCalled();
   });
 });

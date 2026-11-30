@@ -15,12 +15,12 @@ import {
   successfulRoomCommand,
   undeliveredRoomCommand,
 } from '@/test-utils/roomCommand';
-import { showErrorToast } from '@/utils/alertPresets';
+import { showErrorToast, showNoticeToast } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 
 import { useDrawGuessStrokeSync } from '../useDrawGuessStrokeSync';
 
-vi.mock('@/utils/alertPresets', () => ({ showErrorToast: vi.fn() }));
+vi.mock('@/utils/alertPresets', () => ({ showErrorToast: vi.fn(), showNoticeToast: vi.fn() }));
 vi.mock('@/utils/errorPipeline', () => ({ handleError: vi.fn() }));
 
 const STROKE_FLUSH_MS = 300;
@@ -72,6 +72,7 @@ describe('useDrawGuessStrokeSync', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.mocked(showErrorToast).mockClear();
+    vi.mocked(showNoticeToast).mockClear();
     vi.mocked(handleError).mockClear();
   });
 
@@ -138,7 +139,7 @@ describe('useDrawGuessStrokeSync', () => {
     expect(showErrorToast).toHaveBeenCalledWith('撤销失败', expect.any(String));
   });
 
-  it('keeps the canvas and alerts when the clear is not committed', async () => {
+  it('keeps the canvas and notifies when the clear is turned down', async () => {
     const { hook } = renderSync(
       async () => rejectedRoomCommand('phase'),
       [authoritativeStroke('s1')],
@@ -150,6 +151,6 @@ describe('useDrawGuessStrokeSync', () => {
     });
 
     expect(hook.result.current.elements.map((element) => element.id)).toEqual(['s1']);
-    expect(showErrorToast).toHaveBeenCalledWith('清空失败', expect.any(String));
+    expect(showNoticeToast).toHaveBeenCalledWith('清空失败', expect.any(String));
   });
 });

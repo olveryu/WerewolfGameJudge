@@ -1,5 +1,6 @@
 /** Shared take-seat and move-seat confirmation state machine. */
 
+import { REASON_SEAT_TAKEN } from '@game-judge/game-engine/platform/protocol/reasons';
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { useCallback, useReducer, useRef } from 'react';
 
@@ -159,7 +160,7 @@ export function useRoomSeatController<TState extends BaseGameState<string>>({
 
     const reason = getRoomCommandFailureReason(result);
     const rejectionMessage =
-      reason === 'seat_taken'
+      reason === REASON_SEAT_TAKEN
         ? `${action.toSeat + 1}号座位已被占用，请选择其他位置。`
         : translateReasonCode(reason);
     roomScreenLog.warn(`${action.kind} seat rejected`, { action, reason });
