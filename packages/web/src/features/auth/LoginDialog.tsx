@@ -250,7 +250,7 @@ function EmailForm({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!email || !password) {
-      toast.warning('请输入邮箱和密码');
+      toast.notice('请输入邮箱和密码');
       return;
     }
     if (request.signOutFirst) {
@@ -364,7 +364,7 @@ function ForgotPasswordForm({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!email) {
-      toast.warning('请输入邮箱');
+      toast.notice('请输入邮箱');
       return;
     }
     setError(null);
@@ -413,11 +413,11 @@ function ResetPasswordForm({ email, onStep }: { email: string; onStep: (step: St
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!code || !newPassword) {
-      toast.warning('请输入验证码和新密码');
+      toast.notice('请输入验证码和新密码');
       return;
     }
     if (newPassword.length < MIN_PASSWORD_LENGTH) {
-      toast.warning('密码至少6位');
+      toast.notice('密码至少6位');
       return;
     }
     setError(null);

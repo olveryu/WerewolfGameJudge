@@ -7,7 +7,7 @@ import { PickerSheet } from '@/components/PickerSheet';
 import { Pressable } from '@/components/Pressable';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
-import { showErrorToast } from '@/utils/alertPresets';
+import { showNoticeToast } from '@/utils/alertPresets';
 
 import type { StepCardPickerModel } from './useStepInteraction';
 
@@ -46,7 +46,7 @@ export function StepCardPicker({ model }: { readonly model: StepCardPickerModel 
                 data-testid={TESTIDS.stepCardOption(card.index)}
                 onClick={() => {
                   if (card.unavailableReason !== null) {
-                    showErrorToast(COPY.unavailable, card.unavailableReason);
+                    showNoticeToast(COPY.unavailable, card.unavailableReason);
                     return;
                   }
                   onPick(card.index);

@@ -18,11 +18,11 @@ import { toast as sonnerToast, Toaster } from 'sonner';
 import { TESTIDS } from '@/testids';
 
 /**
- * An error toast stays 6 s, the long end of the 4–6 s the community gives auto-dismissed messages,
- * because an error asks to be read; sonner pauses the timer while the toast is hovered or focused.
- * Other toasts keep sonner's 4 s unless the caller passes a duration.
+ * An error or a notice stays 6 s, the long end of the 4–6 s the community gives auto-dismissed
+ * messages, because it carries a reason to read; sonner pauses the timer while the toast is hovered
+ * or focused. Other toasts keep sonner's 4 s unless the caller passes a duration.
  */
-export const ERROR_TOAST_DURATION_MS = 6_000;
+export const REASON_TOAST_DURATION_MS = 6_000;
 
 export interface ToastOptions {
   /** A second line under the title, e.g. why an operation failed. */
@@ -33,7 +33,12 @@ export interface ToastOptions {
   readonly id?: string;
 }
 
-/** Toast calls: a title and optional description; `error` stays `ERROR_TOAST_DURATION_MS`. */
+/**
+ * Toast calls: a title and optional description. `error` is something that failed; `notice` is an
+ * action the app turned down by its rules with nothing broken (locked, unavailable, not yet), drawn
+ * with the neutral info tone. Both stay `REASON_TOAST_DURATION_MS`. The tone is the call's name:
+ * there is no colour option.
+ */
 export const toast = {
   success: (title: string, options?: ToastOptions): void => {
     sonnerToast.success(title, { testId: TESTIDS.toast, ...options });
@@ -44,10 +49,17 @@ export const toast = {
   warning: (title: string, options?: ToastOptions): void => {
     sonnerToast.warning(title, { testId: TESTIDS.toast, ...options });
   },
+  notice: (title: string, options?: ToastOptions): void => {
+    sonnerToast.info(title, {
+      testId: TESTIDS.toast,
+      duration: REASON_TOAST_DURATION_MS,
+      ...options,
+    });
+  },
   error: (title: string, options?: ToastOptions): void => {
     sonnerToast.error(title, {
       testId: TESTIDS.toast,
-      duration: ERROR_TOAST_DURATION_MS,
+      duration: REASON_TOAST_DURATION_MS,
       ...options,
     });
   },

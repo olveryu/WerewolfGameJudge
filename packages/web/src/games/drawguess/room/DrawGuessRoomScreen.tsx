@@ -46,7 +46,7 @@ import {
   renderDrawGuessDrawing,
 } from '@/games/drawguess/services/renderDrawGuessDrawing';
 import { TESTIDS } from '@/testids';
-import { showErrorToast } from '@/utils/alertPresets';
+import { showNoticeToast } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 import { useViewportWidth } from '@/utils/useViewportWidth';
@@ -385,7 +385,7 @@ function DrawGuessDrawingView({
       );
       if (isSuccessfulRoomCommand(result)) return true;
       if (result.kind === 'undelivered' && result.cause === 'throttled') {
-        showErrorToast('猜得太快了', '猜得太快了，稍后再试');
+        showNoticeToast('猜得太快了', '猜得太快了，稍后再试');
       } else {
         presentRoomCommandFailure(
           '提交猜词失败',

@@ -18,7 +18,7 @@ import type { CosmeticTab, RarityFilter } from '@/features/product/components/Co
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
 import { FRAME_NAMES } from '@/features/product/model/cosmeticNames';
 import type { RevealEffectSelectionId } from '@/features/product/model/GameProductUi';
-import { showErrorToast } from '@/utils/alertPresets';
+import { showNoticeToast } from '@/utils/alertPresets';
 
 import {
   buildAvatarGridData,
@@ -39,7 +39,7 @@ function effectiveItem(selection: Selection, current: string | null): string | n
 }
 
 function alertLockedReward() {
-  showErrorToast('未解锁', '提升等级后随机解锁');
+  showNoticeToast('未解锁', '提升等级后随机解锁');
 }
 
 /** A picker's press handler: read-only accounts ignore presses; locked items explain why. */
@@ -147,7 +147,7 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
   const handleSelectAvatar = (cellId: string) => {
     if (readOnly) return;
     if (cellId !== 'default' && cellId !== 'custom' && !unlockedAvatars.has(cellId)) {
-      showErrorToast('未解锁', '提升等级后可解锁更多头像');
+      showNoticeToast('未解锁', '提升等级后可解锁更多头像');
       return;
     }
     setSelected(cellId);
@@ -230,7 +230,7 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
     setRarityFilter,
     setPreviewAvatarId,
     handlePreviewEffect,
-    handlePreviewEffectUnavailable: () => showErrorToast('无法预览', '请先选择一个具体特效'),
+    handlePreviewEffectUnavailable: () => showNoticeToast('无法预览', '请先选择一个具体特效'),
     closeEffectPreview: () => setPreviewEffectId(null),
   };
 }

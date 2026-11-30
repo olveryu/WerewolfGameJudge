@@ -47,11 +47,11 @@ export const REENTER_ROOM_ACTION = { text: '重新进入', onPress: reenterRoom 
 /**
  * Leaves a room the server no longer has for Home, as a document load replacing the room entry: it
  * needs no router (seat and profile controllers have none) and drops every link and query of the
- * gone room (the 返回大厅 key of the room-gone alert).
+ * gone room (the 返回首页 key of the room-gone alert).
  */
 function leaveGoneRoom(): void {
   window.location.replace('/');
 }
 
-/** The 返回大厅 key of the room-gone alert. */
-export const LEAVE_GONE_ROOM_ACTION = { text: '返回大厅', onPress: leaveGoneRoom } as const;
+/** The 返回首页 key of the room-gone alert. */
+export const LEAVE_GONE_ROOM_ACTION = { text: '返回首页', onPress: leaveGoneRoom } as const;

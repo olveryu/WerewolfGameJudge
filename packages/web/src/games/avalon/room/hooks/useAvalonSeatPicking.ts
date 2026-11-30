@@ -9,7 +9,7 @@ import type { AvalonViewModel } from '@game-judge/game-engine/games/avalon/publi
 import { type Dispatch, type SetStateAction, useState } from 'react';
 
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
-import { showErrorToast } from '@/utils/alertPresets';
+import { showNoticeToast } from '@/utils/alertPresets';
 
 import type { AvalonStrikeConfirmation } from '../components/AvalonStrikeConfirmModal';
 import {
@@ -95,7 +95,7 @@ export function useAvalonSeatPicking({
     if (viewModel === null) return false;
     const reason = unavailableReason(seat);
     if (reason !== null) {
-      showErrorToast(SEAT_UNAVAILABLE_TITLE, reason);
+      showNoticeToast(SEAT_UNAVAILABLE_TITLE, reason);
       return true;
     }
     // 提前刺杀选人模式独占点按；其余按湖仙 → 刺杀指认逐个尝试消费。

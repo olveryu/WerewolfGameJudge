@@ -54,7 +54,7 @@ import { SECRETHITLER_VOTE_IMAGES } from '@/games/secrethitler/assets/secrethitl
 import type { SecrethitlerAudioRuntime } from '@/games/secrethitler/audio/secrethitlerAudioRuntime';
 import { toRevealRoleData } from '@/games/secrethitler/components/SecrethitlerRoleCardAdapter';
 import type { SecrethitlerRoomSession } from '@/games/secrethitler/model/SecrethitlerRoomSession';
-import { showErrorToast } from '@/utils/alertPresets';
+import { showNoticeToast } from '@/utils/alertPresets';
 
 import {
   createSecrethitlerHostManagement,
@@ -365,7 +365,7 @@ function useSecrethitlerPrivateActions(
             !selectionContext.current.isSelecting ||
             selectionContext.current.currentActionKey !== currentActionKey
           ) {
-            showErrorToast('选择已失效', '当前行动已改变，请重新选择。');
+            showNoticeToast('选择已失效', '当前行动已改变，请重新选择。');
             return;
           }
           if (await submit('总统行动', command, { controlledSeat, actionKey: null }))

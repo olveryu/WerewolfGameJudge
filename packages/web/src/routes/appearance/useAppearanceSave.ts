@@ -7,7 +7,7 @@ import { refreshSavedProfile } from '@/features/account/accountMutations';
 import { syncActiveRoomProfile } from '@/features/account/syncActiveRoomProfile';
 import type { RevealEffectSelectionId } from '@/features/product/model/GameProductUi';
 import type { ActiveRoomAccountSnapshot } from '@/features/room/model/RoomAccountCapability';
-import { showErrorToast } from '@/utils/alertPresets';
+import { showErrorToast, showNoticeToast } from '@/utils/alertPresets';
 import { getUserFacingMessage } from '@/utils/errorUtils';
 import { createLogger } from '@/utils/logger';
 
@@ -212,7 +212,7 @@ export function useAppearanceSave(params: AppearanceSaveParams) {
       return;
     }
     if (!params.heroEffectUnlocked) {
-      showErrorToast('未解锁', '提升等级后随机解锁');
+      showNoticeToast('未解锁', '提升等级后随机解锁');
       return;
     }
     throw new Error('[FAIL-FAST] Equip effect unavailable feedback requires a disabled action');

@@ -20,7 +20,7 @@ import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
 import { AUDIO_WAITING_LABEL } from '@/features/room/model/RoomPlayerActions';
 import { TESTIDS } from '@/testids';
 import { alertStore } from '@/utils/alert';
-import { showDismissAlert, showErrorToast } from '@/utils/alertPresets';
+import { showDismissAlert, showNoticeToast } from '@/utils/alertPresets';
 
 export type StepSelection = Pick<StepSubmission, 'actionKey' | 'seats' | 'cardIndex'>;
 
@@ -582,7 +582,7 @@ function useStepSeatSelection(input: {
     (seat: number): boolean => {
       if (model === null || activeAction === null) return false;
       if (isSuspended || hasPendingCommand) {
-        showErrorToast(
+        showNoticeToast(
           COPY.actionUnavailable,
           isSuspended ? AUDIO_WAITING_LABEL : COMMAND_IN_FLIGHT_REASON,
         );
@@ -590,7 +590,7 @@ function useStepSeatSelection(input: {
       }
       const reason = model.unavailableReasons[seat];
       if (reason !== undefined) {
-        showErrorToast(COPY.seatUnavailable, reason);
+        showNoticeToast(COPY.seatUnavailable, reason);
         return true;
       }
       return handlePickingSeatTap(seat);

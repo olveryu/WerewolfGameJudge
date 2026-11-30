@@ -9,7 +9,7 @@ import { useAppearanceSave } from '../useAppearanceSave';
 vi.mock('@/components/AppToaster', () => ({
   toast: { success: vi.fn(), warning: vi.fn(), info: vi.fn() },
 }));
-vi.mock('@/utils/alertPresets', () => ({ showErrorToast: vi.fn() }));
+vi.mock('@/utils/alertPresets', () => ({ showErrorToast: vi.fn(), showNoticeToast: vi.fn() }));
 
 function createParams(): Parameters<typeof useAppearanceSave>[0] {
   return {
