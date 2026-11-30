@@ -181,19 +181,18 @@
   white-space: nowrap;
   pointer-events: none;
   transform: translateX(-50%);
-  animation: drawguess-toast-in var(--duration-slow) ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .drawguess-correct-toast {
+    animation: drawguess-toast-in var(--duration-slow) ease-out;
+  }
 }
 
 @keyframes drawguess-toast-in {
   from {
     opacity: 0;
     transform: translate(-50%, -8px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .drawguess-correct-toast {
-    animation: none;
   }
 }
 
@@ -340,8 +339,10 @@
   align-items: center;
 }
 
-.drawguess-composer-row[data-shaking] {
-  animation: drawguess-shake var(--duration-slow) ease-in-out;
+@media (prefers-reduced-motion: no-preference) {
+  .drawguess-composer-row[data-shaking] {
+    animation: drawguess-shake var(--duration-slow) ease-in-out;
+  }
 }
 
 @keyframes drawguess-shake {
@@ -360,12 +361,6 @@
 
   75% {
     transform: translateX(-3px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .drawguess-composer-row[data-shaking] {
-    animation: none;
   }
 }
 

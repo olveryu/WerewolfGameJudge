@@ -27,7 +27,6 @@
 }
 
 :active:not(:disabled) > .draw-button {
-  transform: translateY(var(--space-micro));
   box-shadow: var(--surface-button-pressed-offset) var(--draw-edge);
 }
 
@@ -37,15 +36,24 @@
   box-shadow: none;
 }
 
+/* The shadow change stays for everyone; the lift and press are spatial motion. */
+.draw-button {
+  transition: box-shadow var(--duration-fast) ease-out;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .draw-button {
     transition:
       transform var(--duration-fast) ease-out,
       box-shadow var(--duration-fast) ease-out;
   }
+
+  :active:not(:disabled) > .draw-button {
+    transform: translateY(var(--space-micro));
+  }
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
   :hover:not(:disabled) > .draw-button {
     transform: translateY(calc(-1 * var(--space-micro)));
   }

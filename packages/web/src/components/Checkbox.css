@@ -52,13 +52,14 @@
   cursor: not-allowed;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .checkbox {
-    transition:
-      background-color var(--duration-fast) ease-out,
-      border-color var(--duration-fast) ease-out;
-  }
+/* The colour change stays for everyone; only the check mark's scale is motion. */
+.checkbox {
+  transition:
+    background-color var(--duration-fast) ease-out,
+    border-color var(--duration-fast) ease-out;
+}
 
+@media (prefers-reduced-motion: no-preference) {
   .checkbox::after {
     transition: transform var(--duration-fast) ease-out;
   }

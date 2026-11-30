@@ -192,15 +192,21 @@
   border-radius: var(--radius-inset);
   background: var(--color-primary);
   transform-origin: bottom;
-  animation: music-equalizer-bar var(--duration-equalizer-1) ease-in-out infinite alternate;
 }
 
-.music-equalizer span:nth-child(2) {
-  animation-duration: var(--duration-equalizer-2);
-}
+/* The bars bounce only for users who have not asked for reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .music-equalizer span {
+    animation: music-equalizer-bar var(--duration-equalizer-1) ease-in-out infinite alternate;
+  }
 
-.music-equalizer span:nth-child(3) {
-  animation-duration: var(--duration-equalizer-3);
+  .music-equalizer span:nth-child(2) {
+    animation-duration: var(--duration-equalizer-2);
+  }
+
+  .music-equalizer span:nth-child(3) {
+    animation-duration: var(--duration-equalizer-3);
+  }
 }
 
 @keyframes music-equalizer-bar {
@@ -210,12 +216,6 @@
 
   to {
     transform: scaleY(1);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .music-equalizer span {
-    animation: none;
   }
 }
 
