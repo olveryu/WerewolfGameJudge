@@ -99,7 +99,39 @@ describe('PanelDialog', () => {
       </PanelDialog>,
     );
     await user.keyboard('{Escape}');
-    expect(onClose).toHaveBeenCalledOnce();
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  });
+
+  it('plays the exit before it asks the caller to close', async () => {
+    // jsdom loads no stylesheet: give the closed surface a running exit, as `AppDialog.css` does.
+    const computed = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const styles = computed(element, pseudo);
+      if (!(element instanceof HTMLElement) || element.dataset.part !== 'content') return styles;
+      const isExiting = () => element.dataset.state === 'closed';
+      Object.defineProperty(styles, 'animationName', {
+        get: () => (isExiting() ? 'app-dialog-pop-out' : 'none'),
+      });
+      Object.defineProperty(styles, 'animationDuration', {
+        get: () => (isExiting() ? '100ms' : '0s'),
+      });
+      return styles;
+    });
+    const onClose = vi.fn();
+    render(
+      <PanelDialog title="设置" onClose={onClose} testId="panel-dialog" footer={null}>
+        内容
+      </PanelDialog>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '关闭详情' }));
+    const content = await screen.findByTestId('panel-dialog');
+    await waitFor(() => expect(content).toHaveAttribute('data-state', 'closed'));
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.animationEnd(content, { animationName: 'app-dialog-pop-out' });
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    vi.restoreAllMocks();
   });
 
   it('does not close when the backdrop is pressed', () => {

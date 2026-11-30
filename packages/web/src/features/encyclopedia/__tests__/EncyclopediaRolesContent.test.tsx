@@ -116,7 +116,7 @@ describe('EncyclopediaRolesContent', () => {
     expect(visibleRoleIds()).toEqual(['shade']);
   });
 
-  it('opens a role detail from the list and closes it', () => {
+  it('opens a role detail from the list and closes it', async () => {
     render(<RolesSegment />);
 
     fireEvent.click(screen.getByTestId(TESTIDS.encyclopediaRoleItem('knight')));
@@ -125,7 +125,7 @@ describe('EncyclopediaRolesContent', () => {
     expect(within(sheet).getByText('骑士的介绍')).toBeVisible();
 
     fireEvent.click(within(sheet).getByRole('button', { name: '关闭骑士介绍' }));
-    expect(screen.queryByRole('dialog', { name: '骑士' })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '骑士' })).toBeNull());
   });
 
   it('opens the deep-linked role and follows a new deep link', () => {

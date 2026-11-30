@@ -1,6 +1,6 @@
 /** The werewolf role card dialog: presented identity, faction badge, variant pills. */
 import type { RoleId } from '@game-judge/game-engine/games/werewolf/public';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { confirmAction } from '@/features/room/confirm';
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
@@ -63,13 +63,13 @@ describe('RoleCardSimple', () => {
     expect(screen.queryByText('主动技能')).not.toBeInTheDocument();
   });
 
-  it('calls onClose from the corner close key', () => {
+  it('calls onClose from the corner close key', async () => {
     const onClose = vi.fn<() => void>();
     render(<RoleCardSimple {...defaultProps} onClose={onClose} />);
 
     fireEvent.click(screen.getByRole('button', { name: /^关闭.+介绍$/ }));
 
-    expect(onClose).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
   it.each([

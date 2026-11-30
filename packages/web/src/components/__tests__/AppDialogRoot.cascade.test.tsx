@@ -191,7 +191,8 @@ describe('AppDialog.Root', () => {
     expect(keys).toEqual(['Escape']);
 
     if (dialog.escape) {
-      expect(onClose).toHaveBeenCalledOnce();
+      // A shell open while mounted calls back once its exit has played (`useExitThenClose`).
+      await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     } else {
       expect(onClose).not.toHaveBeenCalled();
       expect(screen.getByTestId(CONTENT_ID)).toBeInTheDocument();

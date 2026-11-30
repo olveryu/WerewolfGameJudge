@@ -1,5 +1,5 @@
 /** RoomInformationDialog: the room's guide and configuration in the large panel. */
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { RoomInformationDialog } from '../RoomInformationDialog';
@@ -24,7 +24,7 @@ describe('RoomInformationDialog', () => {
       );
       expect(screen.getByRole('dialog', { name: title })).toHaveTextContent(content);
       await user.keyboard('{Escape}');
-      expect(onClose).toHaveBeenCalledOnce();
+      await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
       rerender(
         <RoomInformationDialog
           information={null}

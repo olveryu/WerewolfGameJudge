@@ -2,7 +2,7 @@ import './PanelDialog.css';
 
 import type { ReactNode } from 'react';
 
-import { AppDialog } from '@/components/AppDialog';
+import { AppDialog, useExitThenClose } from '@/components/AppDialog';
 import { IconButton } from '@/components/IconButton';
 import { TESTIDS } from '@/testids';
 import { useViewportWidth } from '@/utils/useViewportWidth';
@@ -13,7 +13,8 @@ import { resolvePanelDialogWidth, SIDE_PANEL_MIN_VIEWPORT } from './panelDialogS
 /**
  * Overlay class 4, the large panel (docs/DESIGN.md「浮层」): long content that scrolls, tabs, a
  * form to fill in or nested settings, between a fixed heading and an optional fixed footer.
- * Does not own visibility, permissions or confirmation state: mounted means open.
+ * Does not own visibility, permissions or confirmation state: mounted means open, and a close
+ * from inside plays the exit before `onClose` (`useExitThenClose`).
  *
  * `presentation="side"`: a record's detail opened from a list (the admin user, agent and word
  * details). From the expanded window class (`SIDE_PANEL_MIN_VIEWPORT`) it docks to the inline-end
@@ -55,12 +56,14 @@ export function PanelDialog({
 }) {
   const viewportWidth = useViewportWidth();
   const isDocked = presentation === 'side' && viewportWidth >= SIDE_PANEL_MIN_VIEWPORT;
+  const { open, requestClose, onExitComplete } = useExitThenClose(onClose);
   return (
     <AppDialog.Root
-      open
+      open={open}
       onOpenChange={(details) => {
-        if (!details.open && onClose !== null) onClose();
+        if (!details.open && onClose !== null) requestClose();
       }}
+      onExitComplete={onExitComplete}
       closeOnEscape={dismissOnEscape && onClose !== null}
       closeOnInteractOutside={false}
     >
@@ -89,7 +92,7 @@ export function PanelDialog({
                 <IconButton
                   label={closeLabel}
                   icon={<IconClose aria-hidden />}
-                  onClick={onClose}
+                  onClick={requestClose}
                   data-testid={closeTestId}
                 />
               )}

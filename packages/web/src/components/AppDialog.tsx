@@ -24,6 +24,7 @@ import {
   type DialogRootProps,
 } from '@ark-ui/react/dialog';
 import { Portal } from '@ark-ui/react/portal';
+import { useState } from 'react';
 
 import { log } from '@/utils/logger';
 
@@ -126,6 +127,33 @@ function AppDialogContent({
       data-motion={motion}
     />
   );
+}
+
+/** What `useExitThenClose` hands to a mounted-means-open shell. */
+export interface ExitThenClose {
+  /** The root's `open`: true until the shell asks to close. */
+  readonly open: boolean;
+  /** Starts the exit; the caller's close runs once the exit has played. */
+  readonly requestClose: () => void;
+  /** The root's `onExitComplete`. */
+  readonly onExitComplete: () => void;
+}
+
+/**
+ * For a shell that is open while mounted (the caller unmounts it to close it): a close from
+ * inside the shell (its close key, the backdrop, Escape) first plays the surface's exit, then
+ * calls `onClose`, so the caller unmounts a surface that has already left the screen. Without it
+ * the unmount removes the surface mid-frame and it vanishes instead of leaving.
+ */
+export function useExitThenClose(onClose: (() => void) | null): ExitThenClose {
+  const [open, setOpen] = useState(true);
+  return {
+    open,
+    requestClose: () => setOpen(false),
+    onExitComplete: () => {
+      if (onClose !== null) onClose();
+    },
+  };
 }
 
 /** Dialog parts used by the app; `Root` is the cascade-safe root above. */

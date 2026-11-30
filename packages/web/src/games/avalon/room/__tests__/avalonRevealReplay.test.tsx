@@ -447,6 +447,8 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     expect(getByRole('dialog', { name: '阿瓦隆玩法' })).toBeVisible();
     expect(queryByTestId(TESTIDS.avalonVoteModal)).toBeNull();
     fireEvent.click(getByTestId(TESTIDS.roomDialogCloseButton));
+    // The guide plays its exit before the room drops it (`useExitThenClose`): run the frames.
+    await act(() => vi.advanceTimersByTimeAsync(500));
     expect(getByTestId(TESTIDS.avalonVoteModal)).toBeVisible();
   });
 
@@ -464,6 +466,8 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     expect(getByRole('dialog', { name: '阿瓦隆玩法' })).toBeVisible();
     expect(queryByTestId(TESTIDS.avalonQuestModal)).toBeNull();
     fireEvent.click(getByTestId(TESTIDS.roomDialogCloseButton));
+    // The guide plays its exit before the room drops it (`useExitThenClose`): run the frames.
+    await act(() => vi.advanceTimersByTimeAsync(500));
     expect(getByTestId(TESTIDS.avalonQuestModal)).toBeVisible();
   });
 
