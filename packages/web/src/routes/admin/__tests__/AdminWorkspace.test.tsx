@@ -1176,6 +1176,10 @@ describe('admin workspace', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: '取消' }));
     expect(showAlert).not.toHaveBeenCalled();
     expect(triggerGameWordSupply).not.toHaveBeenCalled();
+    // The sheet plays its exit before it leaves; reopen only once it has gone.
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: '补充词库' })).not.toBeInTheDocument(),
+    );
     await userEvent.click(screen.getByRole('button', { name: '补词' }));
     sheet = await screen.findByRole('dialog', { name: '补充词库' });
     expect(within(sheet).getByRole('radio', { name: '1 次' })).toBeChecked();

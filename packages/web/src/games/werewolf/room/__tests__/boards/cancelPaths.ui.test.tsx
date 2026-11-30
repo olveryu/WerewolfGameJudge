@@ -1,4 +1,5 @@
 import { STEP_SKIP_ACTION_KEY } from '@game-judge/game-engine/platform/steps';
+import { waitFor } from '@testing-library/react';
 
 import {
   click,
@@ -102,7 +103,8 @@ describe('Werewolf shared-step cancellation', () => {
     await pressStepAction(view, 'thiefChoose');
     expect(view.getByTestId(TESTIDS.stepCardPicker)).toBeVisible();
     await click(view.getByRole('button', { name: '取消' }));
-    expect(view.queryByTestId(TESTIDS.stepCardPicker)).not.toBeInTheDocument();
+    // The sheet plays its exit before it leaves the document.
+    await waitFor(() => expect(view.queryByTestId(TESTIDS.stepCardPicker)).not.toBeInTheDocument());
     expect(mock.dispatch).not.toHaveBeenCalled();
   });
 });
