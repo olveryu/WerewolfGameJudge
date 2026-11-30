@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 
@@ -74,7 +74,10 @@ describe('DrawGuessRankingSheet', () => {
     expect(screen.getByText('90 分')).toBeInTheDocument();
 
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('heading', { name: '本局总排名' })).not.toBeInTheDocument();
+    // The sheet plays its exit before the harness drops it.
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: '本局总排名' })).not.toBeInTheDocument(),
+    );
     expect(trigger).toHaveFocus();
   });
 });
