@@ -88,7 +88,7 @@ export function createUndercoverPlayerActions(
       ? `查看${formatSeat(controls.controlledSeat)}词卡`
       : '查看词卡';
   // 词卡只属于参赛座位
-  // （含被接管座位）。取消选择是房主命令，住主持管理（任务卡的退出动作）。
+  // （含被接管座位）。出局选人是房主在座位盘上直接完成的，不占玩家行动。
   const viewCardAction = resolveViewIdentityAction({
     isVisible: controls.canViewCard && !controls.isSelecting,
     label: cardLabel,

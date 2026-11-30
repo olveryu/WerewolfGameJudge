@@ -1,4 +1,4 @@
-/** 聚会工具房间：准备时按账号入座，开始后参与者从手牌打开骰子与抽牌弹窗。 */
+/** 聚会工具房间：准备时按账号入座，开始后参与者从行动区打开骰子与抽牌弹窗。 */
 import './ToolboxRoomScreen.css';
 
 import type { ToolboxView } from '@game-judge/game-engine/games/toolbox/public';
@@ -152,7 +152,7 @@ const PRESENCE_COPY: Readonly<
   joining: { label: '正在进入房间', detail: '连接后即可入座' },
   unseated: { label: '请入座', detail: '点下方「入座」参与本次使用' },
   seated: { label: '已入座', detail: '等待房主开始' },
-  participating: { label: '本次参与中', detail: '从下方手牌打开本次工具' },
+  participating: { label: '本次参与中', detail: '从下方打开本次工具' },
   watching: { label: '观看中', detail: '本次已开始，你可以观看公开信息' },
 };
 
@@ -208,7 +208,7 @@ function ToolboxPresenceStatus({ screen }: { readonly screen: ToolboxRoomScreenS
 }
 
 /**
- * 手牌与房主面板打开的弹窗；每个弹窗只在对应工具可用时出现。关闭后弹窗带着原内容播完退场；
+ * 行动区与菜单打开的弹窗；每个弹窗只在对应工具可用时出现。关闭后弹窗带着原内容播完退场；
  * 本次使用结束时弹窗随之消失（那次使用的内容已不在）。
  */
 function ToolboxDialogs({ screen }: { readonly screen: ToolboxRoomScreenState }): ReactNode {

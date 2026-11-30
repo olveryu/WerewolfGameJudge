@@ -154,7 +154,7 @@ export function useAvalonRoomState(
     state.phase.kind === 'ended' &&
     (isHost || mySeat !== null) &&
     !state.reviewCompletedUserIds.includes(user.id);
-  // 本局复盘：终局后人人可看可分享；底部按钮与主持管理共用同一入口。
+  // 本局复盘：终局后人人可看可分享；行动区与菜单共用同一入口。
   const review = useRoomReview({
     contribution: props.review,
     state,
@@ -247,7 +247,7 @@ export function useAvalonRoomState(
     [effectiveSeat, isLobby, state],
   );
   const seatPicking = useAvalonSeatPicking({ viewModel, strikePickMode, setStrikePickMode });
-  // 夜间查看：共享步骤机制（手牌 → 先问 → 内容 → 知道了）。
+  // 夜间查看：共享步骤机制（键 → 先问 → 内容 → 知道了）。
   const nightInteraction = useAvalonNightInteraction({
     state,
     viewModel,

@@ -103,7 +103,7 @@ describe('getHudSummary', () => {
   it('tailors registration guidance to the viewer', () => {
     const model = createModel({ phase: 'registration', canRegister: true });
     expect(getHudSummary(model, false)).toBe('可在底部报名上警');
-    expect(getHudSummary(model, true)).toBe('请在主持管理中结束报名');
+    expect(getHudSummary(model, true)).toBe('请结束报名');
     expect(getHudSummary(createModel({ phase: 'registration' }), false)).toBe('等待房主结束报名');
   });
 });
