@@ -168,26 +168,28 @@
   box-shadow: var(--surface-panel-shadow);
 }
 
-.pictionary-drawing-image-button {
-  display: block;
-  width: 100%;
+/* The whole drawing is the press target: the frame clips, so the focus ring sits inside it. */
+.pictionary-drawing-image-press {
+  display: grid;
   height: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: zoom-in;
 }
 
-.pictionary-drawing-image-button:active {
-  transform: scale(0.98);
-}
-
-.pictionary-drawing-image-button:focus-visible {
-  outline: var(--border-width-thick) solid var(--color-primary);
+.pictionary-drawing-image-press :focus-visible {
   outline-offset: calc(-1 * var(--border-width-thick));
 }
 
-.pictionary-drawing-image-button img {
+.pictionary-drawing-image-face {
+  flex: 1;
+  cursor: zoom-in;
+  align-self: stretch;
+  min-width: 0;
+}
+
+.pictionary-drawing-image-face:active {
+  transform: scale(0.98);
+}
+
+.pictionary-drawing-image-face img {
   display: block;
   width: 100%;
   height: 100%;

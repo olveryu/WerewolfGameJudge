@@ -16,7 +16,6 @@
   background-image: var(--surface-button-texture);
   color: var(--color-text-inverse);
   box-shadow: var(--surface-button-shadow-soft);
-  cursor: pointer;
 }
 
 .draw-button[data-golden='true'] {
@@ -27,21 +26,15 @@
   color: var(--color-text);
 }
 
-.draw-button:active:not(:disabled) {
+:active:not(:disabled) > .draw-button {
   transform: translateY(var(--space-micro));
   box-shadow: var(--surface-button-pressed-offset) var(--draw-edge);
 }
 
-.draw-button:disabled {
+:disabled > .draw-button {
   background: var(--color-surface-hover);
   color: var(--color-text-secondary);
   box-shadow: none;
-  cursor: not-allowed;
-}
-
-.draw-button:focus-visible {
-  outline: var(--border-width-thick) solid var(--color-primary-light);
-  outline-offset: var(--space-micro);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -53,7 +46,7 @@
 }
 
 @media (hover: hover) {
-  .draw-button:hover:not(:disabled) {
+  :hover:not(:disabled) > .draw-button {
     transform: translateY(calc(-1 * var(--space-micro)));
   }
 }
@@ -115,7 +108,7 @@
   opacity: 1;
 }
 
-.draw-button:disabled .draw-button-note {
+:disabled > .draw-button .draw-button-note {
   opacity: 1;
 }
 

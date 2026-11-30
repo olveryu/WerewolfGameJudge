@@ -1,6 +1,7 @@
 import './MaintenancePage.css';
 
 import { Button } from '@/components/Button';
+import { Pressable } from '@/components/Pressable';
 import { useAdminShortcut } from '@/features/admin/hooks/useAdminShortcut';
 import { formatMaintenanceEnd, type MaintenanceConfig } from '@/features/maintenance/maintenance';
 import IconMoonOutline from '~icons/ion/moon-outline';
@@ -32,15 +33,11 @@ export function MaintenancePage({
   return (
     <section className={`maintenance-page${preview ? ' maintenance-page-preview' : ''}`}>
       <div className="maintenance-orbit">
-        <button
-          type="button"
-          className="maintenance-moon"
-          aria-label="进入管理后台（连续点击四次）"
-          onClick={onPress}
-          disabled={preview}
-        >
-          <IconMoonOutline aria-hidden />
-        </button>
+        <Pressable aria-label="进入管理后台（连续点击四次）" onClick={onPress} disabled={preview}>
+          <span className="maintenance-moon">
+            <IconMoonOutline aria-hidden />
+          </span>
+        </Pressable>
         <span className="maintenance-star maintenance-star-one" aria-hidden />
         <span className="maintenance-star maintenance-star-two" aria-hidden />
         <span className="maintenance-star maintenance-star-three" aria-hidden />

@@ -29,8 +29,10 @@
   gap: var(--space-small);
 }
 
+/* The option card inside its Pressable (an unavailable one stays pressable to say why). */
 .step-card-picker-option {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--space-micro);
   min-height: var(--size-min-touch-target);
@@ -41,19 +43,21 @@
   color: var(--color-text);
   box-shadow: var(--surface-card-shadow);
   text-align: left;
-  cursor: pointer;
   transition:
     box-shadow 100ms ease-out,
     transform 100ms ease-out;
 }
 
-.step-card-picker-option[aria-disabled='true'] {
-  background: var(--color-surface-hover);
-  box-shadow: none;
+.step-card-picker-options > [aria-disabled='true'] {
   cursor: default;
 }
 
-.step-card-picker-option[aria-disabled='true'] .step-card-picker-label,
+[aria-disabled='true'] > .step-card-picker-option {
+  background: var(--color-surface-hover);
+  box-shadow: none;
+}
+
+[aria-disabled='true'] > .step-card-picker-option .step-card-picker-label,
 .step-card-picker-reason {
   color: var(--color-text-muted);
 }
@@ -69,13 +73,13 @@
   line-height: var(--line-caption);
 }
 
-.step-card-picker-option:active:not([aria-disabled='true']) {
+:not([aria-disabled='true']) > .step-card-picker-option:active {
   box-shadow: var(--surface-panel-shadow);
   transform: translateY(var(--space-micro));
 }
 
 @media (hover: hover) {
-  .step-card-picker-option:hover:not([aria-disabled='true']) {
+  :not([aria-disabled='true']) > .step-card-picker-option:hover {
     transform: translateY(calc(-1 * var(--space-micro)));
   }
 }

@@ -6,6 +6,7 @@ import { useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { PanelDialog } from '@/components/PanelDialog';
+import { Pressable } from '@/components/Pressable';
 
 export interface ToolboxDrawDialogProps {
   readonly round: ToolboxIdentityRoundView;
@@ -47,17 +48,17 @@ export function ToolboxDrawDialog({
         <p>
           已抽 {hand.length} / {limit} 张 · 牌堆剩余 {round.remainingTotal} 张
         </p>
-        <button
-          type="button"
-          className="toolbox-draw-deck"
+        <Pressable
           onClick={() => void draw()}
           disabled={isLocked || isDrawing || isFull || round.remainingTotal === 0}
           aria-busy={isDrawing}
           aria-label="抽一张身份牌"
         >
-          <span aria-hidden="true">✦</span>
-          <strong>抽一张</strong>
-        </button>
+          <span className="toolbox-draw-deck">
+            <span aria-hidden="true">✦</span>
+            <strong>抽一张</strong>
+          </span>
+        </Pressable>
         {isFull && <p>已抽完你的身份牌</p>}
         {hand.length > 0 && (
           <>

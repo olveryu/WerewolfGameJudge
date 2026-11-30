@@ -152,9 +152,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-tight);
-  padding: 0;
-  border: none;
-  background: none;
   font-size: var(--font-subtitle);
   line-height: var(--line-subtitle);
   font-weight: var(--weight-semibold);
@@ -204,8 +201,10 @@
   border-top: var(--border-width) solid var(--color-border-light);
 }
 
+/* A row: a link, or an action's face inside its Pressable. */
 .settings-entry {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: var(--space-small);
   width: 100%;
@@ -225,18 +224,18 @@
   border-top: none;
 }
 
-.settings-entry:active:not(:disabled) {
+a.settings-entry:active,
+:active:not(:disabled) > .settings-entry {
   background: var(--color-surface-hover);
   box-shadow: var(--surface-inset-shadow);
   transform: translateY(var(--space-micro));
 }
 
-.settings-entry:disabled {
-  cursor: default;
+:disabled > .settings-entry {
   color: var(--color-text-secondary);
 }
 
-.settings-entry:disabled .settings-entry-icon {
+:disabled > .settings-entry .settings-entry-icon {
   color: var(--color-text-muted);
 }
 
@@ -253,12 +252,12 @@
   font-size: var(--size-icon-sm);
 }
 
-.settings-entry[data-tone='danger'],
-.settings-entry[data-tone='danger'] .settings-entry-icon {
+[data-tone='danger'] > .settings-entry,
+[data-tone='danger'] > .settings-entry .settings-entry-icon {
   color: var(--color-error);
 }
 
-.settings-entry[data-tone='danger'] .settings-entry-chevron {
+[data-tone='danger'] > .settings-entry .settings-entry-chevron {
   display: none;
 }
 
@@ -401,15 +400,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-small);
-}
-
-.settings-copy button {
-  display: inline-flex;
-  padding: var(--space-tight);
-  border: none;
-  background: none;
-  color: var(--color-primary);
-  cursor: pointer;
 }
 
 .settings-frame-rate {

@@ -2,7 +2,9 @@ import './RouteErrorPage.css';
 
 import { captureException } from '@sentry/react';
 import { useEffect } from 'react';
-import { isRouteErrorResponse, Link, useRouteError } from 'react-router';
+import { isRouteErrorResponse, useRouteError } from 'react-router';
+
+import { Button, ButtonLink } from '@/components/Button';
 
 /**
  * Error element for the route tree. Unknown paths render a not-found page; any other error is a
@@ -22,7 +24,9 @@ export function RouteErrorPage() {
     return (
       <main className="route-error">
         <h1>页面不存在</h1>
-        <Link to="/">返回首页</Link>
+        <ButtonLink to="/" variant="primary">
+          返回首页
+        </ButtonLink>
       </main>
     );
   }
@@ -31,9 +35,7 @@ export function RouteErrorPage() {
     <main className="route-error" role="alert">
       <h1>出错了</h1>
       <p>页面遇到问题，已自动上报。</p>
-      <button type="button" onClick={() => window.location.reload()}>
-        重新加载
-      </button>
+      <Button onClick={() => window.location.reload()}>重新加载</Button>
     </main>
   );
 }

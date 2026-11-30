@@ -19,6 +19,7 @@ import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { IconButton } from '@/components/IconButton';
 import { PickerSheet } from '@/components/PickerSheet';
+import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
 import { BoardStrategyModal } from '@/games/werewolf/components/BoardStrategy/BoardStrategyModal';
@@ -160,10 +161,10 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
 
       {onCustom !== null && (
         <footer className="board-picker-bottom">
-          <button type="button" className="board-picker-custom" onClick={onCustom}>
+          <Button variant="ghost" fullWidth onClick={onCustom}>
             <IconCreateOutline aria-hidden />
             从零开始自定义配置
-          </button>
+          </Button>
         </footer>
       )}
 
@@ -188,23 +189,24 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
               ).length;
               return (
                 <div key={group.label} data-faction={group.faction}>
-                  <button
-                    type="button"
-                    className="board-picker-filter-section"
+                  <Pressable
+                    fullWidth
                     aria-expanded={isSectionExpanded}
                     onClick={() => state.handleToggleFactionSection(group.label)}
                   >
-                    <span className="board-picker-filter-section-label">{group.label}</span>
-                    <span className="board-picker-filter-section-count">
-                      {selectedInGroup > 0 ? `${selectedInGroup}/` : ''}
-                      {group.items.length}
+                    <span className="board-picker-filter-section">
+                      <span className="board-picker-filter-section-label">{group.label}</span>
+                      <span className="board-picker-filter-section-count">
+                        {selectedInGroup > 0 ? `${selectedInGroup}/` : ''}
+                        {group.items.length}
+                      </span>
+                      {isSectionExpanded ? (
+                        <IconChevronUp aria-hidden />
+                      ) : (
+                        <IconChevronDown aria-hidden />
+                      )}
                     </span>
-                    {isSectionExpanded ? (
-                      <IconChevronUp aria-hidden />
-                    ) : (
-                      <IconChevronDown aria-hidden />
-                    )}
-                  </button>
+                  </Pressable>
                   {isSectionExpanded && (
                     <div className="board-picker-filter-chips">
                       {group.items.map((item) => (

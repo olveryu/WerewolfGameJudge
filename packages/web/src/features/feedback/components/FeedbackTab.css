@@ -31,50 +31,6 @@
   line-height: var(--line-caption);
 }
 
-.feedback-submit,
-.feedback-new-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-tight);
-  min-height: var(--size-button-md);
-  border: var(--border-width) solid var(--color-primary-dark);
-  border-radius: var(--radius-control);
-  background: var(--color-primary);
-  background-image: var(--surface-button-texture);
-  color: var(--color-text-inverse);
-  box-shadow: var(--surface-button-shadow-soft);
-  font-size: var(--font-body);
-  line-height: var(--line-body);
-  font-weight: var(--weight-semibold);
-  cursor: pointer;
-  transition:
-    transform 100ms ease-out,
-    box-shadow 100ms ease-out;
-}
-
-.feedback-new-button {
-  border: var(--border-width) solid var(--color-primary);
-  background: var(--color-primary-a6);
-  background-image: var(--surface-button-texture);
-  color: var(--color-primary);
-  box-shadow: var(--surface-button-shadow-light);
-}
-
-.feedback-submit:disabled {
-  background: var(--color-surface-hover);
-  color: var(--color-text-secondary);
-  box-shadow: none;
-  cursor: default;
-}
-
-.feedback-submit:active:not(:disabled),
-.feedback-new-button:active:not(:disabled),
-.feedback-reply-send:active:not(:disabled) {
-  box-shadow: var(--surface-button-shadow-pressed);
-  transform: translateY(var(--space-micro));
-}
-
 .feedback-filter-row {
   display: flex;
   gap: var(--space-small);
@@ -89,11 +45,13 @@
   list-style: none;
 }
 
+/* The card face inside its Pressable. */
 .feedback-history-item {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--space-tight);
-  width: 100%;
+  min-width: 0;
   padding: var(--space-small) var(--space-medium);
   border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-card-nested);
@@ -101,7 +59,6 @@
   color: var(--color-text);
   box-shadow: var(--surface-card-shadow);
   text-align: start;
-  cursor: pointer;
   transition:
     box-shadow 100ms ease-out,
     transform 100ms ease-out;
@@ -244,31 +201,6 @@
   gap: var(--space-small);
 }
 
-.feedback-resolve-prompt {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-small);
-  padding: var(--space-small);
-  border: var(--border-width) dashed var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
-  box-shadow: var(--surface-button-shadow-light);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-  cursor: pointer;
-  transition:
-    background-color 100ms ease-out,
-    box-shadow 100ms ease-out,
-    transform 100ms ease-out;
-}
-
-.feedback-resolve-prompt:active {
-  box-shadow: var(--surface-button-shadow-pressed);
-  transform: translateY(var(--space-micro));
-}
-
 .feedback-resolve-prompt-answer {
   display: inline-flex;
   align-items: center;
@@ -283,40 +215,8 @@
   gap: var(--space-small);
 }
 
-.feedback-reply-send {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--size-button-md);
-  height: var(--size-button-md);
-  border: var(--border-width) solid var(--color-primary-dark);
-  border-radius: var(--radius-round);
-  background: var(--color-primary);
-  background-image: var(--surface-button-texture);
-  color: var(--color-text-inverse);
-  box-shadow: var(--surface-button-shadow-soft);
-  cursor: pointer;
-  transition:
-    transform 100ms ease-out,
-    box-shadow 100ms ease-out;
-}
-
-.feedback-reply-send:disabled {
-  background: var(--color-surface-hover);
-  color: var(--color-text-secondary);
-  box-shadow: none;
-  cursor: default;
-}
-
 @media (hover: hover) {
-  .feedback-submit:hover:not(:disabled),
-  .feedback-new-button:hover:not(:disabled),
-  .feedback-reply-send:hover:not(:disabled),
   .feedback-history-item:hover {
     transform: translateY(calc(-1 * var(--space-micro)));
-  }
-
-  .feedback-resolve-prompt:hover {
-    background: var(--color-surface-hover);
   }
 }

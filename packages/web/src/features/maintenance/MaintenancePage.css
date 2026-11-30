@@ -21,10 +21,8 @@
   border-radius: var(--radius-round);
 }
 
+/* The moon face inside its Pressable (the hidden admin shortcut). */
 .maintenance-moon {
-  border: 0;
-  padding: 0;
-  cursor: pointer;
   width: var(--size-avatar-xl);
   height: var(--size-avatar-xl);
   display: grid;
@@ -34,15 +32,6 @@
   box-shadow: var(--surface-card-shadow);
   border-radius: var(--radius-card);
   transform: rotate(-12deg);
-}
-
-.maintenance-moon:focus-visible {
-  outline: var(--border-width-thick) solid var(--color-primary);
-  outline-offset: var(--space-tight);
-}
-
-.maintenance-moon:disabled {
-  cursor: default;
 }
 
 .maintenance-moon svg {

@@ -162,56 +162,58 @@ export function LoginOptions({
           ))}
         </div>
         <p className="login-strip-text">{COLLECTION_PREVIEW_NOTICE}</p>
-        <button type="button" className="login-strip-link" onClick={onBrowseAvatars}>
+        <Button variant="text" size="sm" onClick={onBrowseAvatars}>
           浏览全部头像 ›
-        </button>
+        </Button>
       </div>
 
-      <button
-        type="button"
-        className="login-method login-method-primary"
-        onClick={() => onEmail(true)}
-      >
-        <span className="login-method-title">
-          <IconMailOutline aria-hidden />
-          {isGuest ? '绑定邮箱' : '邮箱注册'}
+      <Button fullWidth onClick={() => onEmail(true)}>
+        <span className="login-method">
+          <span className="login-method-title">
+            <IconMailOutline aria-hidden />
+            {isGuest ? '绑定邮箱' : '邮箱注册'}
+          </span>
+          <span className="login-method-caption">
+            {isGuest ? '绑定后可累计成长与战绩' : '注册后可设置昵称和自定义头像'}
+          </span>
+          <span className="login-method-caption login-method-caption-muted">
+            <IconSparklesOutline aria-hidden /> 免验证，输入即注册
+          </span>
         </span>
-        <span className="login-method-caption">
-          {isGuest ? '绑定后可累计成长与战绩' : '注册后可设置昵称和自定义头像'}
-        </span>
-        <span className="login-method-caption login-method-caption-muted">
-          <IconSparklesOutline aria-hidden /> 免验证，输入即注册
-        </span>
-      </button>
+      </Button>
 
-      <button type="button" className="login-method" onClick={() => onEmail(false)}>
-        <span className="login-method-title">
-          <IconMailOutline aria-hidden />
-          邮箱登录
+      <Button variant="outline" fullWidth onClick={() => onEmail(false)}>
+        <span className="login-method">
+          <span className="login-method-title">
+            <IconMailOutline aria-hidden />
+            邮箱登录
+          </span>
+          <span className="login-method-caption">已有账号，回到你的专属形象</span>
         </span>
-        <span className="login-method-caption">已有账号，回到你的专属形象</span>
-      </button>
+      </Button>
 
       {!isGuest && !isMiniProgram() && (
-        <button
-          type="button"
-          className="login-method"
+        <Button
+          variant="outline"
+          fullWidth
           disabled={loading || signInAnonymously.isPending}
           data-testid={TESTIDS.homeAnonLoginButton}
           onClick={() => void loginAnonymously()}
         >
-          {signInAnonymously.isPending ? (
-            <span className="login-method-title">处理中</span>
-          ) : (
-            <>
-              <span className="login-method-title">
-                <IconPersonOutline aria-hidden />
-                匿名登录
-              </span>
-              <span className="login-method-caption">{GUEST_GROWTH_NOTICE}</span>
-            </>
-          )}
-        </button>
+          <span className="login-method">
+            {signInAnonymously.isPending ? (
+              <span className="login-method-title">处理中</span>
+            ) : (
+              <>
+                <span className="login-method-title">
+                  <IconPersonOutline aria-hidden />
+                  匿名登录
+                </span>
+                <span className="login-method-caption">{GUEST_GROWTH_NOTICE}</span>
+              </>
+            )}
+          </span>
+        </Button>
       )}
 
       {onCancel && (

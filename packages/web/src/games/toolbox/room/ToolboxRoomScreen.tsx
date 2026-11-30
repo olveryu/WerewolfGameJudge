@@ -5,6 +5,7 @@ import type { ToolboxView } from '@game-judge/game-engine/games/toolbox/public';
 import { type ReactNode, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import { Pressable } from '@/components/Pressable';
 import {
   ResidentAvatarTile,
   ResidentSceneLayer,
@@ -180,19 +181,16 @@ function ToolboxPresenceStatus({ screen }: { readonly screen: ToolboxRoomScreenS
       <p className="toolbox-room-phase">
         {view.phase.kind === 'preparing' ? '等待开始' : '使用中'}
       </p>
-      <button
-        type="button"
-        className="toolbox-room-avatar"
-        onClick={screen.openOwnProfile}
-        aria-label="查看我的资料"
-      >
-        <ResidentAvatarTile
-          userId={user.id}
-          avatarUrl={user.avatarUrl}
-          residents={residents}
-          sceneHostRef={sceneHostRef}
-        />
-      </button>
+      <Pressable onClick={screen.openOwnProfile} aria-label="查看我的资料">
+        <span className="toolbox-room-avatar">
+          <ResidentAvatarTile
+            userId={user.id}
+            avatarUrl={user.avatarUrl}
+            residents={residents}
+            sceneHostRef={sceneHostRef}
+          />
+        </span>
+      </Pressable>
       <p className="toolbox-room-name">{user.displayName ?? '匿名玩家'}（你）</p>
       <p className="toolbox-room-status-label" role="status">
         {copy.label}

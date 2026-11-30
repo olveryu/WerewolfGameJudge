@@ -7,6 +7,7 @@
  */
 import { type ReactNode, use, useEffect, useSyncExternalStore } from 'react';
 
+import { Pressable } from '@/components/Pressable';
 import { Spinner } from '@/components/Spinner';
 import { TESTIDS } from '@/testids';
 
@@ -62,16 +63,15 @@ export function ReviewImageBlock({
     );
   } else {
     body = (
-      <button
-        type="button"
-        className="review-image-frame"
-        data-placeholder="true"
-        style={frameStyle}
+      <Pressable
+        fullWidth
         onClick={() => store.retry(block.assetId, block.load)}
         aria-label={`${block.caption}加载失败，点击重试`}
       >
-        <span className="review-image-message">加载失败 · 点击重试</span>
-      </button>
+        <span className="review-image-frame" data-placeholder="true" style={frameStyle}>
+          <span className="review-image-message">加载失败 · 点击重试</span>
+        </span>
+      </Pressable>
     );
   }
   return (

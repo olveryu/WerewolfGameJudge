@@ -2,6 +2,7 @@ import './InstallMenuItem.css';
 
 import { useState } from 'react';
 
+import { Button } from '@/components/Button';
 import { InfoSheet } from '@/components/InfoSheet';
 import { usePWAInstall } from '@/features/home/usePWAInstall';
 import { handleError } from '@/utils/errorPipeline';
@@ -52,10 +53,10 @@ export function InstallMenuItem() {
 
   return (
     <>
-      <button type="button" className="install-menu-item" onClick={handleClick}>
+      <Button variant="secondary" size="sm" onClick={handleClick}>
         <IconDownloadOutline aria-hidden="true" />
         安装到主屏幕
-      </button>
+      </Button>
       {guideOpen && (
         <InfoSheet
           title="添加到主屏幕"

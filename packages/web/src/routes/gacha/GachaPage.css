@@ -200,17 +200,6 @@
   text-align: center;
 }
 
-.gacha-rate-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-primary);
-  font: inherit;
-  font-size: var(--font-caption-small);
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 @media (hover: hover) {
   .gacha-shard-row:hover {
     transform: translateY(calc(-1 * var(--space-micro)));

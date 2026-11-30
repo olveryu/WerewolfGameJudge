@@ -18,7 +18,9 @@ import { Avatar } from '@/components/avatar/Avatar';
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { pickHandDrawnAvatarUrls } from '@/components/avatar/avatarSources';
 import { Button } from '@/components/Button';
+import { IconButton } from '@/components/IconButton';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
+import { Pressable } from '@/components/Pressable';
 import { Radio } from '@/components/Radio';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Spinner } from '@/components/Spinner';
@@ -142,16 +144,14 @@ interface ActionEntryProps extends EntryBodyProps {
 /** A settings list row that runs an action. */
 function ActionEntry({ onClick, tone, busy = false, ...body }: ActionEntryProps) {
   return (
-    <button
-      type="button"
-      className="settings-entry"
-      data-tone={tone}
-      disabled={busy}
-      aria-busy={busy}
-      onClick={onClick}
-    >
-      <EntryBody {...body} />
-    </button>
+    // The slot is the list's row (it takes the hairline); the Pressable fills it.
+    <div className="settings-entry-slot">
+      <Pressable fullWidth disabled={busy} aria-busy={busy} data-tone={tone} onClick={onClick}>
+        <span className="settings-entry">
+          <EntryBody {...body} />
+        </span>
+      </Pressable>
+    </div>
   );
 }
 
@@ -427,14 +427,16 @@ function AccountSection({ user }: { user: User }) {
               <span className="settings-name">匿名用户</span>
             ) : (
               <span className="settings-name-row">
-                <button type="button" className="settings-name" onClick={editName}>
-                  {user.displayName === null ? (
-                    '点击设置名字'
-                  ) : (
-                    <NameStyleText styleId={user.nameStyle}>{user.displayName}</NameStyleText>
-                  )}
-                  <IconPencil aria-hidden />
-                </button>
+                <Pressable onClick={editName}>
+                  <span className="settings-name">
+                    {user.displayName === null ? (
+                      '点击设置名字'
+                    ) : (
+                      <NameStyleText styleId={user.nameStyle}>{user.displayName}</NameStyleText>
+                    )}
+                    <IconPencil aria-hidden />
+                  </span>
+                </Pressable>
                 {growthStats && <span className="settings-level">{`Lv.${growthStats.level}`}</span>}
               </span>
             )}
@@ -637,9 +639,12 @@ function AboutSection() {
         <span className="settings-row-hint">联系微信</span>
         <span className="settings-copy">
           {DEVELOPER_WECHAT_ID}
-          <button type="button" aria-label="复制微信号" onClick={() => void copyWechat()}>
-            <IconCopyOutline aria-hidden />
-          </button>
+          <IconButton
+            variant="plain"
+            label="复制微信号"
+            icon={<IconCopyOutline aria-hidden />}
+            onClick={() => void copyWechat()}
+          />
         </span>
       </div>
     </section>

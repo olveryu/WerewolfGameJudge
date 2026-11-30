@@ -98,30 +98,3 @@
 .board-announcements-category[data-category='thirdParty'] {
   color: var(--color-third);
 }
-
-.board-announcements-toggle {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: var(--space-tight);
-  padding: var(--space-tight) 0;
-  border: 0;
-  background: none;
-  color: var(--color-primary);
-  font: inherit;
-  font-size: var(--font-caption);
-  font-weight: var(--weight-medium);
-  line-height: var(--line-caption);
-  cursor: pointer;
-  transition: transform 100ms ease-out;
-}
-
-.board-announcements-toggle:active {
-  transform: translateY(var(--space-micro));
-}
-
-@media (hover: hover) {
-  .board-announcements-toggle:hover {
-    text-decoration: underline;
-  }
-}

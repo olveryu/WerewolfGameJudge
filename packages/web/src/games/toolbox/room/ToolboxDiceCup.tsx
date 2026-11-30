@@ -12,6 +12,7 @@ import { Button } from '@/components/Button';
 import { Checkbox } from '@/components/Checkbox';
 import { GameSettingsHint, GameSettingsSection } from '@/components/GameSettings';
 import { PanelDialog } from '@/components/PanelDialog';
+import { Pressable } from '@/components/Pressable';
 import { Stepper } from '@/components/Stepper';
 import { usePrefersReducedMotion } from '@/scene/usePrefersReducedMotion';
 import { TESTIDS } from '@/testids';
@@ -155,47 +156,47 @@ export function ToolboxDiceDialog({
           <div className="toolbox-dice-table-caption" aria-hidden="true">
             DICE CUP
           </div>
-          <button
-            type="button"
-            className="toolbox-dice-cup-button"
+          <Pressable
             disabled={isBusy || presentation === 'empty'}
             onClick={toggleCup}
             aria-label={presentation === 'open' ? '盖上骰盅' : '掀开骰盅'}
           >
-            <span className="toolbox-dice-cup-illustration" aria-hidden="true">
-              <span className="toolbox-dice-cup-top" />
-              <span className="toolbox-dice-cup-body" />
-              <span className="toolbox-dice-cup-band" />
-              <span className="toolbox-dice-cup-rim" />
+            <span className="toolbox-dice-cup-button">
+              <span className="toolbox-dice-cup-illustration" aria-hidden="true">
+                <span className="toolbox-dice-cup-top" />
+                <span className="toolbox-dice-cup-body" />
+                <span className="toolbox-dice-cup-band" />
+                <span className="toolbox-dice-cup-rim" />
+              </span>
             </span>
-          </button>
+          </Pressable>
           {presentation === 'open' && (
             <ol className="toolbox-dice-faces" aria-label="我的骰子">
               {cup.dice.map((die, index) => (
                 <li key={die.id}>
-                  <button
-                    type="button"
-                    className="toolbox-dice-die"
+                  <Pressable
                     aria-label={`第${index + 1}颗骰子 ${die.value}点`}
                     aria-pressed={die.held}
                     disabled={isBusy}
                     onClick={() => onToggleHold(die.id)}
                   >
-                    <span className="toolbox-dice-pips" aria-hidden="true">
-                      {Array.from({ length: 9 }, (_, pip) => (
-                        <span
-                          key={pip}
-                          className="toolbox-dice-pip"
-                          data-visible={DICE_PIPS[die.value - 1]?.includes(pip)}
-                        />
-                      ))}
-                    </span>
-                    {die.held && (
-                      <span className="toolbox-dice-held" aria-hidden="true">
-                        固定
+                    <span className="toolbox-dice-die">
+                      <span className="toolbox-dice-pips" aria-hidden="true">
+                        {Array.from({ length: 9 }, (_, pip) => (
+                          <span
+                            key={pip}
+                            className="toolbox-dice-pip"
+                            data-visible={DICE_PIPS[die.value - 1]?.includes(pip)}
+                          />
+                        ))}
                       </span>
-                    )}
-                  </button>
+                      {die.held && (
+                        <span className="toolbox-dice-held" aria-hidden="true">
+                          固定
+                        </span>
+                      )}
+                    </span>
+                  </Pressable>
                 </li>
               ))}
             </ol>

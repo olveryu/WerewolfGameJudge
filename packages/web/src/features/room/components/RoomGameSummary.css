@@ -20,17 +20,14 @@
   font-weight: var(--weight-semibold);
 }
 
+/* The title row inside its Pressable (the summary's expand head). */
 .room-game-summary-toggle {
-  width: 100%;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
   min-height: var(--size-min-touch-target);
-  padding: 0;
-  border: none;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: start;
   white-space: nowrap;
-  cursor: pointer;
   transition:
     background-color 100ms ease-out,
     transform 100ms ease-out;
@@ -50,13 +47,8 @@
   max-width: 100%;
 }
 
-.room-game-summary-actions > button:focus-visible,
-.room-game-summary-toggle:focus-visible {
-  outline: var(--border-width-thick) solid var(--color-primary);
-  outline-offset: var(--space-micro);
-}
-
-.room-game-summary-actions > button:active {
+.room-game-summary-tool:active,
+.room-game-summary-chevron:active {
   background: var(--color-surface-hover);
   transform: translateY(var(--space-micro));
 }
@@ -66,7 +58,8 @@
     background: var(--color-surface-hover);
   }
 
-  .room-game-summary-actions > button:hover {
+  .room-game-summary-tool:hover,
+  .room-game-summary-chevron:hover {
     color: var(--color-text);
   }
 }
@@ -132,13 +125,9 @@
   gap: var(--space-micro);
   min-width: var(--size-min-touch-target);
   min-height: var(--size-min-touch-target);
-  padding: 0;
-  border: none;
-  background: none;
   color: var(--color-text-secondary);
   font-size: var(--font-secondary);
   font-weight: var(--weight-semibold);
-  cursor: pointer;
 }
 
 .room-game-summary-tool-content {

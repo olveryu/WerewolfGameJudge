@@ -50,24 +50,15 @@
   font-weight: var(--weight-bold);
 }
 
-.room-header-title-button {
+/* The title text inside its Pressable (tap four times for admin, long-press for logs). */
+.room-header-title-text {
   overflow: hidden;
-  max-width: 100%;
-  padding: 0;
-  border: none;
-  background: none;
+  min-width: 0;
   color: var(--color-text);
-  font: inherit;
   text-overflow: ellipsis;
   white-space: nowrap;
   user-select: none;
   -webkit-touch-callout: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .room-header-host-button:hover:not([aria-busy='true']) {
-    transform: none;
-  }
 }
 
 .room-content {
@@ -156,45 +147,6 @@
 }
 
 /* Stage content: header host entry, information bar, then the game element filling the rest. */
-.room-header-host-button {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: var(--space-tight);
-  min-height: var(--size-button-sm);
-  padding: 0 var(--space-small);
-  border: var(--border-width) solid var(--color-primary);
-  border-radius: var(--radius-pill);
-  background: var(--color-primary-a8);
-  background-image: var(--surface-button-texture);
-  color: var(--color-primary);
-  font: inherit;
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-  font-weight: var(--weight-semibold);
-  white-space: nowrap;
-  box-shadow: var(--surface-button-shadow-light);
-  cursor: pointer;
-  transition:
-    box-shadow 100ms ease-out,
-    transform 100ms ease-out;
-}
-
-.room-header-host-button[aria-busy='true'] {
-  cursor: progress;
-}
-
-.room-header-host-button:active:not([aria-busy='true']) {
-  box-shadow: var(--surface-button-pressed-offset) var(--color-primary);
-  transform: translateY(var(--space-micro));
-}
-
-@media (hover: hover) {
-  .room-header-host-button:hover:not([aria-busy='true']) {
-    transform: translateY(calc(-1 * var(--space-micro)));
-  }
-}
-
 .room-stage-column {
   display: flex;
   flex: 1;

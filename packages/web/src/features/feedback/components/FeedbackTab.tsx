@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
+import { Pressable } from '@/components/Pressable';
 import { Spinner } from '@/components/Spinner';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
@@ -133,16 +134,15 @@ function FeedbackCompose({
       <span className="feedback-char-count">
         {text.length}/{MAX_FEEDBACK_LENGTH}
       </span>
-      <button
-        type="button"
-        className="feedback-submit"
+      <Button
+        fullWidth
         onClick={onSubmit}
         disabled={isSubmitDisabled}
-        aria-busy={isSubmitting}
+        loading={isSubmitting}
         data-testid={TESTIDS.feedbackSubmitButton}
       >
         {isSubmitting ? <Spinner label="提交中" /> : '提交反馈'}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -245,17 +245,13 @@ function FeedbackDetail({
         )}
 
         {feedback.status === 'open' && lastReply?.isAdmin === 1 && (
-          <button
-            type="button"
-            className="feedback-resolve-prompt"
-            onClick={() => onResolve('resolve')}
-          >
+          <Button variant="secondary" fullWidth onClick={() => onResolve('resolve')}>
             <span>问题解决了？</span>
             <span className="feedback-resolve-prompt-answer">
               <IconCheckmarkCircle aria-hidden />
               是的
             </span>
-          </button>
+          </Button>
         )}
       </div>
 
@@ -269,17 +265,15 @@ function FeedbackDetail({
           disabled={isSubmitting || !isSynced}
           data-testid={TESTIDS.feedbackReplyInput}
         />
-        <button
-          type="button"
-          className="feedback-reply-send"
+        <Button
           aria-label="发送追问"
           onClick={onSendReply}
           disabled={isSendDisabled}
-          aria-busy={isSubmitting}
+          loading={isSubmitting}
           data-testid={TESTIDS.feedbackReplySendButton}
         >
           {isSubmitting ? <Spinner label="发送中" /> : <IconSend aria-hidden />}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -343,56 +337,57 @@ function FeedbackList({
 
             return (
               <li key={item.id}>
-                <button
-                  type="button"
-                  className="feedback-history-item"
+                <Pressable
+                  fullWidth
                   onClick={() => onOpenDetail(item.id)}
                   data-testid={TESTIDS.feedbackHistoryItem(item.id)}
                 >
-                  <span className="feedback-history-header">
-                    <span className="feedback-history-content">{item.content}</span>
-                    {isPendingSync && <span className="feedback-time">待同步</span>}
-                    {unreadCount > 0 && (
-                      <span
-                        className="feedback-unread-badge"
-                        aria-label={`${unreadCount} 条未读回复`}
-                      >
-                        {unreadCount}
+                  <span className="feedback-history-item">
+                    <span className="feedback-history-header">
+                      <span className="feedback-history-content">{item.content}</span>
+                      {isPendingSync && <span className="feedback-time">待同步</span>}
+                      {unreadCount > 0 && (
+                        <span
+                          className="feedback-unread-badge"
+                          aria-label={`${unreadCount} 条未读回复`}
+                        >
+                          {unreadCount}
+                        </span>
+                      )}
+                    </span>
+                    <span className="feedback-history-footer">
+                      <span className="feedback-time">{formatTime(item.createdAt)}</span>
+                      <span className="feedback-history-status" data-status={status}>
+                        {status === 'resolved'
+                          ? '✅ 已解决'
+                          : status === 'replied'
+                            ? '已回复'
+                            : '待回复'}
+                      </span>
+                    </span>
+                    {lastReply && (
+                      <span className="feedback-history-preview">
+                        {lastReply.isAdmin === 1 ? '开发者：' : '我：'}
+                        {lastReply.body}
                       </span>
                     )}
                   </span>
-                  <span className="feedback-history-footer">
-                    <span className="feedback-time">{formatTime(item.createdAt)}</span>
-                    <span className="feedback-history-status" data-status={status}>
-                      {status === 'resolved'
-                        ? '✅ 已解决'
-                        : status === 'replied'
-                          ? '已回复'
-                          : '待回复'}
-                    </span>
-                  </span>
-                  {lastReply && (
-                    <span className="feedback-history-preview">
-                      {lastReply.isAdmin === 1 ? '开发者：' : '我：'}
-                      {lastReply.body}
-                    </span>
-                  )}
-                </button>
+                </Pressable>
               </li>
             );
           })}
         </ul>
       )}
 
-      <button
-        type="button"
-        className="feedback-new-button"
+      <Button
+        variant="outline"
+        fullWidth
         onClick={onCompose}
         data-testid={TESTIDS.feedbackNewButton}
       >
         <IconAddCircleOutline aria-hidden />
         提交新反馈
-      </button>
+      </Button>
     </div>
   );
 }

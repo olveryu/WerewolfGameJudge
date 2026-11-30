@@ -56,11 +56,11 @@
 }
 
 .picker-option {
+  flex: 1;
   display: grid;
   grid-template-columns: calc(var(--size-avatar-lg) * 1.5) minmax(0, 1fr) var(--size-icon-sm);
   align-items: center;
   gap: var(--space-medium);
-  width: 100%;
   min-height: calc(var(--size-avatar-lg) + var(--space-medium));
   padding: var(--space-small) var(--space-medium);
   border: var(--border-width) solid var(--color-border-light);
@@ -70,14 +70,14 @@
   color: var(--color-text);
   box-shadow: var(--surface-card-shadow);
   text-align: left;
-  cursor: pointer;
   transition:
     background-color 100ms ease-out,
     box-shadow 100ms ease-out,
     transform 100ms ease-out;
+  min-width: 0;
 }
 
-.picker-option:active {
+:active > .picker-option {
   background: var(--color-surface-hover);
   box-shadow: var(--surface-button-shadow-pressed);
   transform: translateY(var(--space-micro));
@@ -140,7 +140,7 @@
 }
 
 @media (hover: hover) {
-  .picker-option:hover:not(:active) {
+  :hover:not(:active) > .picker-option {
     background: var(--color-surface-hover);
     transform: translateY(calc(-1 * var(--space-micro)));
   }

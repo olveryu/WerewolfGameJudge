@@ -2,6 +2,7 @@ import './preview.css';
 
 import { useState } from 'react';
 
+import { Button } from '@/components/Button';
 import { Select } from '@/components/Select';
 import { TextField } from '@/components/TextField';
 
@@ -85,15 +86,15 @@ export function PreviewApp() {
             ))}
           </Select>
         </label>
-        <button type="button" onClick={() => setPage('home')}>
+        <Button variant="secondary" onClick={() => setPage('home')}>
           首页
-        </button>
-        <button type="button" onClick={() => setPage('config')}>
+        </Button>
+        <Button variant="secondary" onClick={() => setPage('config')}>
           配置
-        </button>
-        <button type="button" onClick={() => setPage('room')}>
+        </Button>
+        <Button variant="secondary" onClick={() => setPage('room')}>
           房间
-        </button>
+        </Button>
         <label htmlFor="preview-phase">
           阶段
           <Select
@@ -148,9 +149,9 @@ export function PreviewApp() {
                 />
               </span>
             </label>
-            <button type="button" onClick={applyPopulation}>
+            <Button variant="secondary" onClick={applyPopulation}>
               应用模拟人数
-            </button>
+            </Button>
             <span>应用后重置预览</span>
             {populationError !== '' && <span role="alert">{populationError}</span>}
           </>

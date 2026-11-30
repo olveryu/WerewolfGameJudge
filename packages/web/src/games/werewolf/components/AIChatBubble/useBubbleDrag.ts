@@ -45,14 +45,18 @@ interface DragStart {
   readonly origin: AIChatBubblePosition;
 }
 
-interface UseBubbleDragReturn {
-  readonly position: AIChatBubblePosition;
+/** The gesture handlers the floating key binds. */
+export interface BubbleDragHandlers {
   readonly handlePointerDown: (event: PointerEvent<HTMLElement>) => void;
   readonly handlePointerMove: (event: PointerEvent<HTMLElement>) => void;
   readonly handlePointerUp: (event: PointerEvent<HTMLElement>) => void;
   readonly handlePointerCancel: () => void;
   /** The bubble's click: opens the chat unless the click ends a drag. */
   readonly handleClick: () => void;
+}
+
+interface UseBubbleDragReturn extends BubbleDragHandlers {
+  readonly position: AIChatBubblePosition;
 }
 
 /**

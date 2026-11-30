@@ -7,6 +7,7 @@
 
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 
+import { Button } from '@/components/Button';
 import { TextField } from '@/components/TextField';
 import { TESTIDS } from '@/testids';
 
@@ -96,15 +97,14 @@ export function DrawGuessGuessComposer({
           aria-label="猜词输入框"
           data-testid={TESTIDS.drawGuessGuessInput}
         />
-        <button
+        <Button
           type="submit"
-          className="drawguess-composer-send"
           aria-label="发送猜词"
           data-testid={TESTIDS.drawGuessGuessSendButton}
           disabled={isInputDisabled || trimmedDraft.length === 0}
         >
           发送
-        </button>
+        </Button>
       </div>
       {isTooFast && (
         <p className="drawguess-too-fast" role="status">

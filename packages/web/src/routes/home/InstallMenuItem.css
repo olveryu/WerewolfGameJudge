@@ -1,28 +1,3 @@
-.install-menu-item {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-tight);
-  min-height: var(--size-min-touch-target);
-  padding: 0 var(--space-medium);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  background-image: var(--surface-button-texture);
-  color: var(--color-text-secondary);
-  box-shadow: var(--surface-button-shadow-light);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-  cursor: pointer;
-  transition:
-    transform 100ms ease-out,
-    box-shadow 100ms ease-out;
-}
-
-.install-menu-item:active {
-  box-shadow: var(--surface-button-shadow-pressed);
-  transform: translateY(var(--space-micro));
-}
-
 .install-guide-steps {
   display: flex;
   flex-direction: column;

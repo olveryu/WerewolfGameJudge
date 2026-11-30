@@ -4,6 +4,7 @@ import {
 } from '@game-judge/game-engine/games/decrypto/public';
 import { useEffect, useRef, useState } from 'react';
 
+import { Chip } from '@/components/Chip';
 import { TabList, TabPanel, Tabs } from '@/components/Tabs';
 import { TESTIDS } from '@/testids';
 
@@ -140,17 +141,15 @@ export function DecryptoHistory({
                   data-testid={TESTIDS.decryptoHistoryRound}
                 >
                   {entries.map((entry) => (
-                    <button
+                    <Chip
                       key={entry.round}
                       data-testid={TESTIDS.decryptoHistoryRoundButton(entry.round)}
-                      className="decrypto-round-button"
-                      type="button"
                       aria-label={`第 ${entry.round} 轮`}
-                      aria-pressed={entry.round === activeEntry.round}
+                      pressed={entry.round === activeEntry.round}
                       onClick={() => setSelectedRound(entry.round)}
                     >
                       {entry.round}
-                    </button>
+                    </Chip>
                   ))}
                 </div>
                 <RoundRecord entry={activeEntry} isOwnTeam={isOwnTeam} />

@@ -31,7 +31,10 @@ describe('Appearance page layers', () => {
       rule(read('features/product/components/ResidentPreview.css'), '.resident-scene-host'),
     ).toContain('z-index: var(--layer-resident-scene);');
     expect(
-      rule(read('routes/appearance/AppearancePage.css'), ".appearance-cell[aria-pressed='true']"),
+      rule(
+        read('routes/appearance/AppearancePage.css'),
+        "[aria-pressed='true'] > .appearance-cell",
+      ),
     ).toContain('z-index: var(--layer-appearance-cell-lifted);');
   });
 });

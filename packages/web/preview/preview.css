@@ -15,11 +15,6 @@
   gap: var(--space-tight);
 }
 
-.preview-controls button {
-  min-height: var(--size-min-touch-target);
-  font: inherit;
-}
-
 .preview-number {
   width: 5rem;
 }

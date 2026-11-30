@@ -8,6 +8,7 @@ import { useId, useState } from 'react';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import { PanelDialog } from '@/components/PanelDialog';
+import { Pressable } from '@/components/Pressable';
 import { Select } from '@/components/Select';
 import { TESTIDS } from '@/testids';
 import IconSwapHorizontal from '~icons/ion/swap-horizontal';
@@ -42,17 +43,18 @@ function TeamMember({
         {player.isBot ? (
           <span className="decrypto-player-name">机器人</span>
         ) : (
-          <button
-            type="button"
-            className="decrypto-player-name"
-            title={player.displayName}
-            aria-label={`${player.seat + 1}号 · ${player.displayName}，查看完整名字`}
-            aria-expanded={expanded}
-            aria-controls={nameId}
-            onClick={() => setExpanded((current) => !current)}
-          >
-            {player.displayName}
-          </button>
+          <span className="decrypto-player-name-slot">
+            <Pressable
+              fullWidth
+              title={player.displayName}
+              aria-label={`${player.seat + 1}号 · ${player.displayName}，查看完整名字`}
+              aria-expanded={expanded}
+              aria-controls={nameId}
+              onClick={() => setExpanded((current) => !current)}
+            >
+              <span className="decrypto-player-name">{player.displayName}</span>
+            </Pressable>
+          </span>
         )}
       </div>
       {screen.isHost && (

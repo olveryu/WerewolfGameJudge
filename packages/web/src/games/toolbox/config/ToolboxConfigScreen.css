@@ -43,23 +43,21 @@
 }
 
 .toolbox-identity-entry {
+  flex: 1;
   display: flex;
   align-items: center;
   gap: var(--space-medium);
-  width: 100%;
   min-height: var(--size-button-lg);
   padding: var(--space-medium);
   border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-control);
   background: var(--color-background);
   color: var(--color-text);
-  font: inherit;
   text-align: start;
-  cursor: pointer;
+  min-width: 0;
 }
 
-.toolbox-identity-entry:disabled {
-  cursor: not-allowed;
+:disabled > .toolbox-identity-entry {
   opacity: var(--opacity-disabled);
 }
 

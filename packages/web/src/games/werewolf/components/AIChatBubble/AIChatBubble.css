@@ -232,25 +232,11 @@
   text-align: center;
 }
 
+/* Places the shared round key over the message list's corner. */
 .ai-chat-scroll-bottom {
   position: absolute;
   right: var(--space-small);
   bottom: var(--space-small);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--size-button-sm);
-  height: var(--size-button-sm);
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-round);
-  background: var(--color-surface);
-  background-image: var(--surface-button-texture);
-  box-shadow: var(--surface-button-shadow-light);
-  color: var(--color-text);
-  font-size: var(--font-subtitle);
-  font-weight: var(--weight-bold);
-  cursor: pointer;
 }
 
 /* Markdown */
@@ -340,29 +326,10 @@
   display: none;
 }
 
-.ai-chat-quick-question {
+/* Two questions per line; a long question wraps inside its key. */
+.ai-chat-quick-questions > * {
   flex: 0 1 calc(50% - var(--space-small) / 2);
   min-width: 0;
-  padding: var(--space-tight) var(--space-medium);
-  overflow: hidden;
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-background);
-  background-image: var(--surface-button-texture);
-  color: var(--color-text-secondary);
-  box-shadow: var(--surface-button-shadow-light);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.ai-chat-quick-question:disabled {
-  background: var(--color-surface-hover);
-  color: var(--color-text-secondary);
-  cursor: default;
-  box-shadow: none;
 }
 
 /* Input */
@@ -374,35 +341,4 @@
   padding: var(--space-small);
   border-top: var(--border-width) solid var(--color-border);
   background: var(--color-background);
-}
-
-.ai-chat-send {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: var(--size-button-sm);
-  height: var(--size-button-sm);
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-round);
-  background: var(--color-primary);
-  background-image: var(--surface-button-texture);
-  color: var(--color-text-inverse);
-  box-shadow: var(--surface-button-shadow-soft);
-  font-size: var(--font-subtitle);
-  font-weight: var(--weight-bold);
-  cursor: pointer;
-}
-
-.ai-chat-send:active:not(:disabled) {
-  box-shadow: var(--surface-button-shadow-pressed);
-  transform: translateY(var(--space-micro));
-}
-
-.ai-chat-send:disabled {
-  background: var(--color-surface-hover);
-  color: var(--color-text-secondary);
-  cursor: default;
-  box-shadow: none;
 }

@@ -372,25 +372,19 @@
 
 .avalon-rejected-header {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: var(--space-small);
-  width: 100%;
+  min-width: 0;
   padding: var(--space-small);
-  border: none;
-  background: none;
-  color: inherit;
-  font: inherit;
   text-align: start;
   transition:
     background-color 100ms ease-out,
     transform 100ms ease-out;
 }
 
-button.avalon-rejected-header {
-  cursor: pointer;
-}
-
-button.avalon-rejected-header:active {
+/* The expand head inside its Pressable. */
+:enabled > .avalon-rejected-header:active {
   background: var(--color-surface-hover);
   transform: translateY(var(--space-micro));
 }
@@ -507,7 +501,7 @@ button.avalon-rejected-header:active {
 }
 
 @media (hover: hover) {
-  button.avalon-rejected-header:hover {
+  :enabled > .avalon-rejected-header:hover {
     background: var(--color-surface-hover);
   }
 }

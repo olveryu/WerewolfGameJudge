@@ -18,20 +18,17 @@
 .nomination-card-header {
   display: flex;
   align-items: center;
+  flex: 1;
   gap: var(--space-small);
-  width: 100%;
-  padding: 0;
-  border: none;
-  background: none;
+  min-width: 0;
   color: var(--color-text-secondary);
   text-align: left;
-  cursor: pointer;
   transition:
     background-color 100ms ease-out,
     transform 100ms ease-out;
 }
 
-.nomination-card-header:active {
+:enabled:active > .nomination-card-header {
   background: var(--color-surface-hover);
   transform: translateY(var(--space-micro));
 }
@@ -103,49 +100,8 @@
   padding-top: var(--space-small);
 }
 
-.nomination-action {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-micro);
-  padding: var(--space-micro) var(--space-small);
-  border: none;
-  border-radius: var(--radius-control);
-  background: var(--color-text-secondary-a12);
-  background-image: var(--surface-button-texture);
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-  font-weight: var(--weight-medium);
-  box-shadow: var(--surface-button-shadow-light);
-  cursor: pointer;
-  transition:
-    box-shadow 100ms ease-out,
-    transform 100ms ease-out;
-}
-
-.nomination-action[data-tone='primary'] {
-  background: var(--color-primary-a15);
-  color: var(--color-primary);
-}
-
-.nomination-action[data-tone='primary'][aria-pressed='false'] {
-  background: var(--color-text-secondary-a12);
-  color: var(--color-text-secondary);
-}
-
-.nomination-action[data-tone='danger'] {
-  background: var(--color-error-a12);
-  color: var(--color-error);
-}
-
-.nomination-action:active:not(:disabled) {
-  box-shadow: var(--surface-button-shadow-pressed);
-  transform: translateY(var(--space-micro));
-}
-
 @media (hover: hover) {
-  .nomination-action:hover:not(:disabled),
-  .nomination-card-header:hover:not(:disabled) {
+  :enabled:hover > .nomination-card-header {
     transform: translateY(calc(-1 * var(--space-micro)));
   }
 }

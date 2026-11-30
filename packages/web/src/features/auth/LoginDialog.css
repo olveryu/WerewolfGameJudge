@@ -33,50 +33,13 @@
   text-align: center;
 }
 
-.login-strip-link {
-  padding: var(--space-tight) 0;
-  border: 0;
-  background: none;
-  color: var(--color-primary);
-  font-size: var(--font-secondary);
-  font-weight: var(--weight-semibold);
-  line-height: var(--line-secondary);
-  cursor: pointer;
-}
-
+/* The layout inside a method key: title over its captions (the key itself is the shared Button). */
 .login-method {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--space-micro);
-  padding: var(--space-small) var(--space-medium);
-  border: var(--border-width) solid var(--color-primary);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  background-image: var(--surface-button-texture);
-  color: var(--color-primary);
-  box-shadow: var(--surface-button-shadow-light);
-  cursor: pointer;
-}
-
-.login-method:active:not(:disabled) {
-  box-shadow: var(--surface-button-shadow-pressed);
-  transform: translateY(var(--space-micro));
-}
-
-.login-method:disabled {
-  background: var(--color-surface-hover);
-  color: var(--color-text-secondary);
-  box-shadow: none;
-  cursor: default;
-}
-
-.login-method-primary:not(:disabled) {
-  border-color: transparent;
-  background: var(--color-primary);
-  background-image: var(--surface-button-texture);
-  color: var(--color-text-inverse);
-  box-shadow: var(--surface-button-shadow-soft);
+  padding-block: var(--space-small);
 }
 
 .login-method-title {
@@ -89,6 +52,7 @@
 .login-method-caption {
   font-size: var(--font-caption);
   line-height: var(--line-caption);
+  font-weight: var(--weight-normal);
   opacity: 0.85;
 }
 

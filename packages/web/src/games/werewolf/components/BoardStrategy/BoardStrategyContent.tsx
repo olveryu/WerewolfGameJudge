@@ -9,6 +9,7 @@ import './BoardStrategy.css';
 
 import { useState } from 'react';
 
+import { Button } from '@/components/Button';
 import IconChevronDown from '~icons/ion/chevron-down';
 import IconChevronUp from '~icons/ion/chevron-up';
 
@@ -82,9 +83,9 @@ export function BoardStrategyContent({ boardName }: { readonly boardName: string
         const bodyId = `board-strategy-${section.key}`;
         return (
           <section key={section.key} data-accent={section.accent}>
-            <button
-              type="button"
-              className="board-strategy-accordion-header"
+            <Button
+              variant="secondary"
+              fullWidth
               aria-expanded={isExpanded}
               aria-controls={bodyId}
               onClick={() => toggleSection(section.key)}
@@ -92,7 +93,7 @@ export function BoardStrategyContent({ boardName }: { readonly boardName: string
               <span className="board-strategy-accent" aria-hidden />
               <span className="board-strategy-accordion-title">{section.title}</span>
               {isExpanded ? <IconChevronUp aria-hidden /> : <IconChevronDown aria-hidden />}
-            </button>
+            </Button>
             {isExpanded && (
               <ul id={bodyId} className="board-strategy-accordion-body">
                 {section.items.map((item) => (

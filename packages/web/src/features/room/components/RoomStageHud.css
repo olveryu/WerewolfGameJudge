@@ -156,13 +156,23 @@
   color: var(--color-error);
 }
 
-.room-stage-entry-chip {
+/* An entry chip is the face of its Pressable; the Pressable is the flex item and never shrinks. */
+:has(> .room-stage-entry-chip) {
   flex-shrink: 0;
-  font-family: inherit;
+}
+
+.room-stage-entry-chip {
   font-size: var(--font-caption);
   line-height: var(--line-caption);
   font-weight: var(--weight-medium);
-  cursor: pointer;
+}
+
+/* In the primary row it reads like the row's own chips. */
+.room-stage-hud-row > * > .room-stage-entry-chip {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-weight: var(--weight-bold);
 }
 
 .room-stage-entry-chip svg {
@@ -175,7 +185,7 @@
   color: inherit;
 }
 
-.room-stage-entry-chip[data-urgent] {
+[data-urgent] > .room-stage-entry-chip {
   color: var(--color-error);
 }
 
@@ -194,7 +204,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .room-stage-entry-chip[data-urgent] .room-stage-roster-alert {
+  [data-urgent] > .room-stage-entry-chip .room-stage-roster-alert {
     animation: room-stage-alert-pulse 600ms ease-in-out infinite alternate;
   }
 }
@@ -210,25 +220,13 @@
   color: var(--color-warning);
 }
 
-.room-stage-controlled-release {
-  min-height: var(--size-min-touch-target);
-  padding: 0 0 0 var(--space-tight);
-  border: none;
-  background: none;
-  color: var(--color-primary);
-  font: inherit;
-  font-weight: var(--weight-bold);
-  cursor: pointer;
-}
-
 @media (hover: hover) {
-  .room-stage-entry-chip:hover:not([data-urgent]),
-  .room-stage-controlled-release:hover {
+  :not([data-urgent]) > .room-stage-entry-chip:hover {
     color: var(--color-primary-dark);
     text-decoration: underline;
   }
 
-  .room-stage-entry-chip[data-urgent]:hover {
+  [data-urgent] > .room-stage-entry-chip:hover {
     color: var(--color-error);
     text-decoration: underline;
   }

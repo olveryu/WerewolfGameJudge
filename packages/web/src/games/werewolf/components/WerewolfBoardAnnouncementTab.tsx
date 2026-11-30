@@ -7,6 +7,7 @@ import {
 } from '@game-judge/game-engine/games/werewolf/public';
 import { useState } from 'react';
 
+import { Button } from '@/components/Button';
 import IconChevronDown from '~icons/ion/chevron-down';
 import IconChevronUp from '~icons/ion/chevron-up';
 
@@ -54,15 +55,15 @@ export function WerewolfBoardAnnouncementTab() {
             </div>
 
             {shouldCollapse && !isExpanded ? (
-              <button
-                type="button"
-                className="board-announcements-toggle"
+              <Button
+                variant="text"
+                size="sm"
                 aria-expanded={false}
                 onClick={() => setExpanded(version, true)}
               >
                 展开 {boards.length} 套板子
                 <IconChevronDown aria-hidden />
-              </button>
+              </Button>
             ) : (
               <ul className="board-announcements-chips">
                 {boards.map((board) => (
@@ -77,15 +78,15 @@ export function WerewolfBoardAnnouncementTab() {
             )}
 
             {shouldCollapse && isExpanded && (
-              <button
-                type="button"
-                className="board-announcements-toggle"
+              <Button
+                variant="text"
+                size="sm"
                 aria-expanded
                 onClick={() => setExpanded(version, false)}
               >
                 收起
                 <IconChevronUp aria-hidden />
-              </button>
+              </Button>
             )}
           </section>
         );

@@ -7,6 +7,7 @@ import { useState } from 'react';
 
 import { IconButton } from '@/components/IconButton';
 import { InfoSheet } from '@/components/InfoSheet';
+import { Pressable } from '@/components/Pressable';
 import { TESTIDS } from '@/testids';
 import IconChevronForward from '~icons/ion/chevron-forward';
 import IconClose from '~icons/ion/close';
@@ -33,34 +34,35 @@ export function DrawGuessGuessPeek({ messages, viewerSeat }: DrawGuessGuessPeekP
   const newest = messages.at(-1);
   return (
     <>
-      <button
-        type="button"
-        className="drawguess-guess-peek"
+      <Pressable
+        fullWidth
         aria-haspopup="dialog"
         aria-label={`查看全部${LOG_SHEET_TITLE}，共 ${messages.length} 条`}
         onClick={() => setIsLogOpen(true)}
         data-testid={TESTIDS.drawGuessGuessPeek}
       >
-        <span className="drawguess-guess-peek-lines">
-          {latest.length === 0 ? (
-            <span className="drawguess-guess-peek-line" data-kind="empty">
-              还没有人猜
-            </span>
-          ) : (
-            latest.map((message) => (
-              <span
-                key={`${message.seat}:${message.at}`}
-                className="drawguess-message drawguess-guess-peek-line"
-                data-kind={getGuessMessageKind(message, viewerSeat)}
-              >
-                <GuessMessageContent message={message} viewerSeat={viewerSeat} />
+        <span className="drawguess-guess-peek">
+          <span className="drawguess-guess-peek-lines">
+            {latest.length === 0 ? (
+              <span className="drawguess-guess-peek-line" data-kind="empty">
+                还没有人猜
               </span>
-            ))
-          )}
+            ) : (
+              latest.map((message) => (
+                <span
+                  key={`${message.seat}:${message.at}`}
+                  className="drawguess-message drawguess-guess-peek-line"
+                  data-kind={getGuessMessageKind(message, viewerSeat)}
+                >
+                  <GuessMessageContent message={message} viewerSeat={viewerSeat} />
+                </span>
+              ))
+            )}
+          </span>
+          <span className="drawguess-guess-peek-count">{messages.length} 条</span>
+          <IconChevronForward aria-hidden />
         </span>
-        <span className="drawguess-guess-peek-count">{messages.length} 条</span>
-        <IconChevronForward aria-hidden />
-      </button>
+      </Pressable>
       <p className="visually-hidden" aria-live="polite">
         {newest !== undefined && <GuessMessageContent message={newest} viewerSeat={viewerSeat} />}
       </p>

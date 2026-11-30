@@ -15,6 +15,7 @@ import type {
 } from '@game-judge/game-engine/games/avalon/public';
 import { useState } from 'react';
 
+import { Pressable } from '@/components/Pressable';
 import { SeatDot } from '@/components/SeatDot';
 import IconCheckmark from '~icons/ion/checkmark';
 import IconChevronDown from '~icons/ion/chevron-down';
@@ -212,21 +213,22 @@ export function AvalonRecordProposal({
 
   return (
     <article className="avalon-rejected-proposal" data-testid={prefix}>
-      <button
-        type="button"
-        className="avalon-rejected-header"
+      <Pressable
+        fullWidth
         aria-expanded={isExpanded}
         aria-label={`展开第${index + 1}次提案的逐人票`}
         data-testid={`${prefix}-toggle`}
         onClick={() => setExpanded((current) => !current)}
       >
-        <RejectedSummary proposal={proposal} index={index} testIdPrefix={prefix} />
-        {isExpanded ? (
-          <IconChevronUp className="avalon-rejected-chevron" aria-hidden />
-        ) : (
-          <IconChevronDown className="avalon-rejected-chevron" aria-hidden />
-        )}
-      </button>
+        <span className="avalon-rejected-header">
+          <RejectedSummary proposal={proposal} index={index} testIdPrefix={prefix} />
+          {isExpanded ? (
+            <IconChevronUp className="avalon-rejected-chevron" aria-hidden />
+          ) : (
+            <IconChevronDown className="avalon-rejected-chevron" aria-hidden />
+          )}
+        </span>
+      </Pressable>
       {isExpanded && (
         <div className="avalon-rejected-details">
           <BallotChips ballots={proposal.ballots} testIdPrefix={prefix} />
