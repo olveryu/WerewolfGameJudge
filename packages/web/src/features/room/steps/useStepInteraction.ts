@@ -764,6 +764,8 @@ function projectActions(input: {
       category: 'player',
       icon: getActionIcon(action),
       opensDialog: action.kind === 'pickCard',
+      // What a step offers its actor is what the game is waiting for.
+      isPending: true,
       isSkip: action.key === STEP_SKIP_ACTION_KEY,
       testID: TESTIDS.stepInteractionButton(action.key),
       state:

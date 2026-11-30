@@ -11,11 +11,13 @@
 
 import { TESTIDS } from '@/testids';
 
-import type { RoomHostAction } from './RoomAction';
+import type { RoomActionConfirmation, RoomHostAction } from './RoomAction';
 import type { RoomHostTask, RoomHostTaskStep } from './RoomHostManagement';
 
 interface ActionInput {
-  readonly onPress: () => void;
+  /** Runs the action; after the user confirms when `confirmation` is declared. */
+  readonly onPress: () => void | Promise<void>;
+  readonly confirmation?: RoomActionConfirmation;
   readonly isEnabled?: boolean;
   readonly disabledReason?: string | null;
   readonly isLoading?: boolean;
@@ -35,7 +37,12 @@ function buildAction(
       ? { kind: 'busy' as const }
       : input.isEnabled === false
         ? { kind: 'blocked' as const, reason: input.disabledReason ?? null }
-        : { kind: 'ready' as const, onPress: input.onPress };
+        : {
+            kind: 'ready' as const,
+            onPress: () => {
+              void input.onPress();
+            },
+          };
   return {
     key,
     label,
@@ -43,6 +50,7 @@ function buildAction(
     category,
     ...(testID === undefined ? {} : { testID }),
     ...(input.opensDialog === true ? { opensDialog: true } : {}),
+    ...(input.confirmation === undefined ? {} : { confirmation: input.confirmation }),
     state,
   };
 }
@@ -59,6 +67,7 @@ export interface RoomHostActionDescriptor {
   readonly icon: RoomHostAction['icon'];
   readonly category: RoomHostAction['category'];
   readonly testID?: string;
+  readonly confirmation?: RoomActionConfirmation;
 }
 
 /** Bind a descriptor to its press handler as an enabled action. */

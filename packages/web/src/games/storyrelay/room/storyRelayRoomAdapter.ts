@@ -8,7 +8,6 @@ import {
 } from '@game-judge/game-engine/games/storyrelay/public';
 
 import { formatDurationOption } from '@/components/GameSettings';
-import { confirmAction } from '@/features/room/confirm';
 import type { RoomProfileSelection } from '@/features/room/controllers/useRoomProfileController';
 import type { RoomSeatController } from '@/features/room/controllers/useRoomSeatController';
 import { createControlledSeatModel } from '@/features/room/model/createControlledSeatModel';
@@ -190,12 +189,8 @@ export function createStoryRelayHostManagement(
         { actionKey: HOST_ACTION_KEYS.startGame },
       );
     const startAction = buildStartGameAction({
-      onPress: () =>
-        confirmAction({
-          label: HOST_FLOW_CONFIRM.startTitle,
-          body: '将分配写作顺序并开始轮流讲故事',
-          onConfirm: submitStart,
-        }),
+      confirmation: { title: HOST_FLOW_CONFIRM.startTitle, body: '将分配写作顺序并开始轮流讲故事' },
+      onPress: submitStart,
       isEnabled:
         !input.isSubmitting &&
         getStoryRelayOccupiedSeatCount(state) === state.config.numberOfPlayers,
@@ -212,30 +207,29 @@ export function createStoryRelayHostManagement(
   }
   const isTerminal = state.phase === 'ended';
   const restart = buildResetToLobbyAction({
-    onPress: () =>
-      confirmAction({
-        label: '重新开始？',
-        body:
-          state.phase === 'gallery' ||
-          state.phase === 'ended' ||
-          (state.phase === 'transition' &&
-            state.completedAt !== null &&
-            !state.revealSettlementPending)
-            ? '保留座位和配置，清除当前故事并回到准备。本局已结算，请先保存需要保留的内容；之后可能无法查看复盘。'
-            : '保留座位和配置，清除当前故事并回到准备。本局中止，不结算完成奖励。',
-        tone: 'danger',
-        confirmText: '重新开始',
-        onConfirm: async () => {
-          await submit(
-            '重新开始',
-            {
-              type: 'storyrelay.game.restart',
-              phaseRevision: state.phaseRevision,
-            },
-            { actionKey: HOST_ACTION_KEYS.restart },
-          );
+    confirmation: {
+      title: '重新开始？',
+      body:
+        state.phase === 'gallery' ||
+        state.phase === 'ended' ||
+        (state.phase === 'transition' &&
+          state.completedAt !== null &&
+          !state.revealSettlementPending)
+          ? '保留座位和配置，清除当前故事并回到准备。本局已结算，请先保存需要保留的内容；之后可能无法查看复盘。'
+          : '保留座位和配置，清除当前故事并回到准备。本局中止，不结算完成奖励。',
+      tone: 'danger',
+      confirmLabel: '重新开始',
+    },
+    onPress: async () => {
+      await submit(
+        '重新开始',
+        {
+          type: 'storyrelay.game.restart',
+          phaseRevision: state.phaseRevision,
         },
-      }),
+        { actionKey: HOST_ACTION_KEYS.restart },
+      );
+    },
     isEnabled: !input.isSubmitting,
     isLoading: input.isSubmitting,
   });

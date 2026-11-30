@@ -7,13 +7,16 @@
 
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
-import { confirmAction } from '@/features/room/confirm';
 import {
   AUDIO_PLAYBACK_LOCK_REASON,
   isAudioPlaybackLocked,
 } from '@/features/room/model/audioPlaybackLock';
 import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
-import type { RoomActionState, RoomPlayerAction } from '@/features/room/model/RoomAction';
+import type {
+  RoomActionConfirmation,
+  RoomActionState,
+  RoomPlayerAction,
+} from '@/features/room/model/RoomAction';
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
 import { REVIEW_TITLE } from '@/features/room/review/reviewCopy';
 import { TESTIDS } from '@/testids';
@@ -34,7 +37,9 @@ interface SheriffElectionAction {
   readonly label: string;
   readonly testID: string;
   readonly pendingKind: SheriffElectionPendingAction['kind'] | null;
-  readonly execute: () => void;
+  readonly execute: () => void | Promise<void>;
+  /** Asked before `execute`; the surface showing the action presents it. */
+  readonly confirmation?: RoomActionConfirmation;
   readonly isPending?: boolean;
 }
 
@@ -55,7 +60,12 @@ function createCommandButton(
   } else if (isAudioLocked) {
     state = { kind: 'blocked', reason: AUDIO_PLAYBACK_LOCK_REASON };
   } else {
-    state = { kind: 'ready', onPress: action.execute };
+    state = {
+      kind: 'ready',
+      onPress: () => {
+        void action.execute();
+      },
+    };
   }
   return {
     key: action.key,
@@ -66,6 +76,7 @@ function createCommandButton(
     testID: action.testID,
     ...(action.isPending === true ? { isPending: true } : {}),
     ...(action.key === 'sheriff-open-vote' ? { opensDialog: true } : {}),
+    ...(action.confirmation === undefined ? {} : { confirmation: action.confirmation }),
     state,
   };
 }
@@ -85,7 +96,8 @@ function getPersonalAction(input: SheriffElectionPlayerActionsInput): SheriffEle
       label: '报名上警',
       testID: TESTIDS.sheriffRegisterButton,
       pendingKind: 'register',
-      execute: () => confirmAction({ label: '报名上警', onConfirm: election.register }),
+      confirmation: { title: '报名上警？' },
+      execute: election.register,
     };
   }
   if (election.view.canCancelRegistration) {
@@ -94,7 +106,8 @@ function getPersonalAction(input: SheriffElectionPlayerActionsInput): SheriffEle
       label: '撤回报名',
       testID: TESTIDS.sheriffCancelRegistrationButton,
       pendingKind: 'cancelRegistration',
-      execute: () => confirmAction({ label: '撤回报名', onConfirm: election.cancelRegistration }),
+      confirmation: { title: '撤回报名？' },
+      execute: election.cancelRegistration,
     };
   }
   if (election.view.canWithdraw) {
@@ -103,12 +116,8 @@ function getPersonalAction(input: SheriffElectionPlayerActionsInput): SheriffEle
       label: '退水',
       testID: TESTIDS.sheriffWithdrawButton,
       pendingKind: 'withdraw',
-      execute: () =>
-        confirmAction({
-          label: '退水',
-          body: '退水后将退出本次警长竞选。',
-          onConfirm: election.withdraw,
-        }),
+      confirmation: { title: '退水？', body: '退水后将退出本次警长竞选。' },
+      execute: election.withdraw,
     };
   }
   if (election.view.canVote) {

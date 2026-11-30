@@ -26,7 +26,7 @@ import {
   seatShortageReason,
   viewedProgressReason,
 } from '@/features/room/model/hostManagementActions';
-import type { RoomHostAction } from '@/features/room/model/RoomAction';
+import type { RoomActionConfirmation, RoomHostAction } from '@/features/room/model/RoomAction';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
 import type {
   RoomHostManagementModel,
@@ -70,6 +70,9 @@ interface WerewolfHostManagementInput {
   >;
   readonly sheriffElection: SheriffElectionPanelModel | null;
   readonly onHostControl: (action: WerewolfHostControlAction) => void;
+  readonly hostControlConfirmations: Readonly<
+    Record<WerewolfHostControlAction, RoomActionConfirmation>
+  >;
   readonly onMarkAllBotsViewed: () => void;
   readonly onMarkAllBotsGroupConfirmed: () => void;
   readonly onMusicSettings: () => void;
@@ -91,10 +94,14 @@ function createSheriffAdvanceAction(election: SheriffElectionPanelModel): RoomHo
     icon: 'arrow-forward-outline',
     category: 'host',
     testID: TESTIDS.sheriffAdvanceButton,
+    confirmation:
+      election.view.phase === 'registration'
+        ? { title: '结束报名？', body: '结束后，未报名的玩家不能再参选。' }
+        : { title: '结束发言？', body: '确认后将推进警长竞选。' },
   };
-  return buildPendingAwareHostAction(descriptor, election.pendingAction !== null, () =>
-    election.requestAdvance(),
-  );
+  return buildPendingAwareHostAction(descriptor, election.pendingAction !== null, () => {
+    void election.advance();
+  });
 }
 
 function createSheriffSelfDestructAction(
@@ -112,12 +119,16 @@ function createSheriffSelfDestructAction(
     icon: 'warning-outline',
     category: 'danger',
     testID: TESTIDS.sheriffSelfDestructButton,
+    confirmation: {
+      title: '自爆结束竞选？',
+      body: '确认后，本次警长竞选将直接结束且不产生警长。单爆、双爆，以及单爆后是否在下一天退水并直接投票，请按本局规则线下决定；应用不判断或记录自爆次数。',
+      tone: 'danger',
+      confirmLabel: '结束竞选',
+    },
   };
-  return buildPendingAwareHostAction(
-    descriptor,
-    election.pendingAction !== null,
-    election.requestEndBySelfDestruct,
-  );
+  return buildPendingAwareHostAction(descriptor, election.pendingAction !== null, () => {
+    void election.endBySelfDestruct();
+  });
 }
 
 function createCurrentFlowActions(input: WerewolfHostManagementInput): RoomHostAction[] {
@@ -133,6 +144,7 @@ function createCurrentFlowActions(input: WerewolfHostManagementInput): RoomHostA
       const seatsOpen = input.seatedCount < input.totalSeats;
       return [
         buildAssignRolesAction({
+          confirmation: input.hostControlConfirmations.prepareToFlip,
           onPress: () => input.onHostControl('prepareToFlip'),
           isEnabled: !input.isHostActionSubmitting && !seatsOpen,
           disabledReason: seatsOpen
@@ -147,6 +159,7 @@ function createCurrentFlowActions(input: WerewolfHostManagementInput): RoomHostA
         ? []
         : [
             buildStartGameAction({
+              confirmation: input.hostControlConfirmations.startGame,
               onPress: () => input.onHostControl('startGame'),
               isEnabled: !input.isHostActionSubmitting,
               isLoading: input.isHostActionSubmitting,
@@ -174,6 +187,7 @@ function createCurrentFlowActions(input: WerewolfHostManagementInput): RoomHostA
           input.onSelectMvp,
         ),
         buildResetToLobbyAction({
+          confirmation: input.hostControlConfirmations.restart,
           onPress: () => input.onHostControl('restart'),
           isEnabled: !input.isHostActionSubmitting,
           isLoading: input.isHostActionSubmitting,
@@ -194,6 +208,7 @@ function createCurrentFlowActions(input: WerewolfHostManagementInput): RoomHostA
       });
       return [
         buildStartGameAction({
+          confirmation: input.hostControlConfirmations.startGame,
           onPress: () => input.onHostControl('startGame'),
           isEnabled: beginGate.isEnabled,
           disabledReason: beginGate.disabledReason,
@@ -340,7 +355,12 @@ function createToolActions(input: WerewolfHostManagementInput): RoomHostAction[]
     actions.push(buildMusicSettingsAction({ onPress: input.onMusicSettings }));
   }
   if (input.canMarkAllBotsViewed) {
-    actions.push(buildMarkBotsViewedAction({ onPress: input.onMarkAllBotsViewed }));
+    actions.push(
+      buildMarkBotsViewedAction({
+        confirmation: { title: '标记机器人已查看？', body: '将标记所有未查看身份的机器人。' },
+        onPress: input.onMarkAllBotsViewed,
+      }),
+    );
   }
   if (input.canMarkAllBotsGroupConfirmed) {
     actions.push(
@@ -351,6 +371,7 @@ function createToolActions(input: WerewolfHostManagementInput): RoomHostAction[]
           icon: 'checkmark-done-outline',
           category: 'host',
           testID: TESTIDS.roomMarkBotsConfirmedButton,
+          confirmation: { title: '标记机器人已确认？', body: '将为本阶段的机器人确认信息。' },
         },
         input.onMarkAllBotsGroupConfirmed,
       ),
@@ -431,6 +452,7 @@ function createDangerActions(input: WerewolfHostManagementInput): RoomHostAction
   if (!canRestart) return [];
   return [
     buildResetToLobbyAction({
+      confirmation: input.hostControlConfirmations.restart,
       onPress: () => input.onHostControl('restart'),
       isEnabled: !input.isHostActionSubmitting,
       isLoading: input.isHostActionSubmitting,

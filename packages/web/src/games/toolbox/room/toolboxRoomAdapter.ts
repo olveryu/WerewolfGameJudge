@@ -9,7 +9,6 @@ import {
   type ToolboxView,
 } from '@game-judge/game-engine/games/toolbox/public';
 
-import { confirmAction } from '@/features/room/confirm';
 import type { RoomProfileSelection } from '@/features/room/controllers/useRoomProfileController';
 import { createRoomProfileCardModel } from '@/features/room/model/createRoomProfileCardModel';
 import {
@@ -212,17 +211,16 @@ function createPreparingHostManagement(input: ToolboxHostManagementInput): RoomH
   const seatedCount = view.phase.seatedCount;
   const actions: RoomHostAction[] = [
     buildStartGameAction({
+      confirmation: {
+        title: HOST_FLOW_CONFIRM.startTitle,
+        body: `按当前已入座的 ${seatedCount} 人开始；之后进入房间的人只能观看。`,
+      },
       onPress: () =>
-        confirmAction({
-          label: HOST_FLOW_CONFIRM.startTitle,
-          body: `按当前已入座的 ${seatedCount} 人开始；之后进入房间的人只能观看。`,
-          onConfirm: () =>
-            void input.submit(
-              '开始使用',
-              { type: 'toolbox.session.begin', configVersion },
-              { actionKey: HOST_ACTION_KEYS.startGame },
-            ),
-        }),
+        void input.submit(
+          '开始使用',
+          { type: 'toolbox.session.begin', configVersion },
+          { actionKey: HOST_ACTION_KEYS.startGame },
+        ),
       isEnabled: !input.isSubmitting && startBlocker === null,
       disabledReason: startBlocker,
       isLoading: input.isSubmitting && input.pendingActionKey === HOST_ACTION_KEYS.startGame,
@@ -233,18 +231,17 @@ function createPreparingHostManagement(input: ToolboxHostManagementInput): RoomH
   if (seatedCount > 0)
     actions.push(
       buildClearSeatsAction({
+        confirmation: {
+          title: '清空座位',
+          body: '所有人会离开座位，房间成员不会退出。',
+          tone: 'danger',
+        },
         onPress: () =>
-          confirmAction({
-            label: '清空座位',
-            body: '所有人会离开座位，房间成员不会退出。',
-            tone: 'danger',
-            onConfirm: () =>
-              void input.submit(
-                '清空座位',
-                { type: 'toolbox.seats.clear' },
-                { actionKey: HOST_ACTION_KEYS.clearSeats },
-              ),
-          }),
+          void input.submit(
+            '清空座位',
+            { type: 'toolbox.seats.clear' },
+            { actionKey: HOST_ACTION_KEYS.clearSeats },
+          ),
         isEnabled: !input.isSubmitting,
         isLoading: input.isSubmitting && input.pendingActionKey === HOST_ACTION_KEYS.clearSeats,
       }),
@@ -262,19 +259,18 @@ function createActiveHostManagement(input: ToolboxHostManagementInput): RoomHost
   const sessionId = view.phase.sessionId;
   const actions: RoomHostAction[] = [
     buildResetToLobbyAction({
+      confirmation: {
+        title: '重新开始？',
+        body: '保留座位和配置，清空本次骰子和身份结果并回到准备。要更换身份牌，可在准备时打开房间设置调整。',
+        tone: 'danger',
+        confirmLabel: '重新开始',
+      },
       onPress: () =>
-        confirmAction({
-          label: '重新开始？',
-          body: '保留座位和配置，清空本次骰子和身份结果并回到准备。要更换身份牌，可在准备时打开房间设置调整。',
-          tone: 'danger',
-          confirmText: '重新开始',
-          onConfirm: () =>
-            void input.submit(
-              '重新开始',
-              { type: 'toolbox.session.end', sessionId },
-              { actionKey: HOST_ACTION_KEYS.restart },
-            ),
-        }),
+        void input.submit(
+          '重新开始',
+          { type: 'toolbox.session.end', sessionId },
+          { actionKey: HOST_ACTION_KEYS.restart },
+        ),
       isEnabled: !input.isSubmitting,
       isLoading: input.isSubmitting && input.pendingActionKey === HOST_ACTION_KEYS.restart,
     }),
