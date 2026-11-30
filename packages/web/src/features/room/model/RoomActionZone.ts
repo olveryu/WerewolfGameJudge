@@ -185,7 +185,7 @@ function buildPlayerSection(input: RoomActionZoneInput): RoomZoneSection | null 
           ),
         );
   const allKeys = [...groupKeys, ...keys];
-  if (allKeys.length === 0) return null;
+  if (allKeys.length === 0 && input.seatHint === null) return null;
   return {
     owner: 'player',
     title: group?.label ?? input.stepTitle,
@@ -294,6 +294,6 @@ export function buildRoomActionZone(input: RoomActionZoneInput): RoomActionZoneM
   if (input.isHidden) return { kind: 'absent' };
   if (input.interaction !== null) return { kind: 'interaction', interaction: input.interaction };
   const sections = buildZoneSections(input);
-  if (sections.length === 0 && input.seatHint === null) return { kind: 'absent' };
+  if (sections.length === 0) return { kind: 'absent' };
   return { kind: 'choices', sections, seatHint: input.seatHint };
 }

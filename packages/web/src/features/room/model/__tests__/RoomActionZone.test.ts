@@ -105,7 +105,7 @@ describe('buildRoomActionZone', () => {
 
   it('titles ungrouped actions with the step and shows only the seat hint when seats take the tap', () => {
     const zone = choices(input({ stepTitle: '预言家行动', seatHint: '点座位查验' }));
-    expect(zone.sections).toEqual([]);
+    expect(zone.sections).toMatchObject([{ owner: 'player', title: '预言家行动', keys: [] }]);
     expect(zone.seatHint).toBe('点座位查验');
     const titled = choices(
       input({

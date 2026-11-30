@@ -1,0 +1,65 @@
+/** In-place confirmation for game flows that confirm a choice they just collected (a picked seat). */
+import { useCallback, useState } from 'react';
+
+import type { RoomZoneInteraction } from '../model/RoomActionZone';
+
+export interface ZoneConfirmationRequest {
+  /** The step the question belongs to. */
+  readonly context?: string;
+  readonly title: string;
+  readonly body?: string;
+  readonly tone?: 'default' | 'danger';
+  readonly confirmLabel: string;
+  readonly onConfirm: () => void | Promise<void>;
+  readonly onCancel?: () => void;
+}
+
+interface PendingConfirmation {
+  readonly anchorKey: string;
+  readonly request: ZoneConfirmationRequest;
+  readonly isSubmitting: boolean;
+}
+
+/**
+ * Holds one confirmation for the action zone. `anchorKey` names the context the question was asked
+ * in (a round, a step): once it changes the question is dropped, never answered late.
+ */
+export function useZoneConfirmation(anchorKey: string): {
+  readonly interaction: RoomZoneInteraction | null;
+  readonly ask: (request: ZoneConfirmationRequest) => void;
+  readonly clear: () => void;
+} {
+  const [pending, setPending] = useState<PendingConfirmation | null>(null);
+  const current = pending !== null && pending.anchorKey === anchorKey ? pending : null;
+  if (pending !== null && current === null) setPending(null);
+  const clear = useCallback(() => setPending(null), []);
+  const ask = useCallback(
+    (request: ZoneConfirmationRequest) => setPending({ anchorKey, request, isSubmitting: false }),
+    [anchorKey],
+  );
+  if (current === null) return { interaction: null, ask, clear };
+  const { request } = current;
+  return {
+    ask,
+    clear,
+    interaction: {
+      kind: 'confirm',
+      context: request.context ?? null,
+      title: request.title,
+      body: request.body ?? null,
+      tone: request.tone ?? 'default',
+      confirmLabel: request.confirmLabel,
+      isSubmitting: current.isSubmitting,
+      onCancel: () => {
+        setPending(null);
+        request.onCancel?.();
+      },
+      onConfirm: () => {
+        setPending({ ...current, isSubmitting: true });
+        void Promise.resolve(request.onConfirm()).finally(() =>
+          setPending((latest) => (latest?.request === request ? null : latest)),
+        );
+      },
+    },
+  };
+}

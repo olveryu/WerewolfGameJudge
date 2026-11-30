@@ -1,0 +1,62 @@
+/** The zone's own state: which key with a declared confirmation is being confirmed in place. */
+import { useState } from 'react';
+
+import type { RoomActionZoneModel, RoomZoneKey } from '../model/RoomActionZone';
+
+const DEFAULT_CONFIRM_LABEL = '确定';
+
+function findReadyKey(zone: RoomActionZoneModel, keyId: string | null): RoomZoneKey | null {
+  if (zone.kind !== 'choices' || keyId === null) return null;
+  const key = zone.sections
+    .flatMap((section) => section.keys)
+    .find((candidate) => candidate.id === keyId);
+  return key !== undefined && key.state.kind === 'ready' && key.confirmation !== null ? key : null;
+}
+
+/**
+ * Presents a key's declared confirmation in place. The confirmation ends by itself when its key
+ * leaves the zone or stops being available, so it can never confirm an action of an earlier state.
+ */
+export function useRoomActionZone(zone: RoomActionZoneModel): {
+  readonly zone: RoomActionZoneModel;
+  readonly pressKey: (key: RoomZoneKey) => void;
+} {
+  const [confirmingKeyId, setConfirmingKeyId] = useState<string | null>(null);
+  const confirming = findReadyKey(zone, confirmingKeyId);
+  if (confirmingKeyId !== null && confirming === null) setConfirmingKeyId(null);
+  const pressKey = (key: RoomZoneKey) => {
+    if (key.state.kind !== 'ready') return;
+    if (key.confirmation === null) key.state.onPress();
+    else setConfirmingKeyId(key.id);
+  };
+  if (
+    confirming === null ||
+    confirming.confirmation === null ||
+    confirming.state.kind !== 'ready'
+  ) {
+    return { zone, pressKey };
+  }
+  const { confirmation, state, label } = confirming;
+  const tone = confirmation.tone ?? 'default';
+  return {
+    pressKey,
+    zone: {
+      kind: 'interaction',
+      interaction: {
+        kind: 'confirm',
+        context: null,
+        title: confirmation.title,
+        body: confirmation.body ?? null,
+        tone,
+        confirmLabel:
+          confirmation.confirmLabel ?? (tone === 'danger' ? label : DEFAULT_CONFIRM_LABEL),
+        isSubmitting: false,
+        onCancel: () => setConfirmingKeyId(null),
+        onConfirm: () => {
+          setConfirmingKeyId(null);
+          state.onPress();
+        },
+      },
+    },
+  };
+}
