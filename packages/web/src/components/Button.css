@@ -145,6 +145,13 @@
   box-shadow: var(--surface-button-shadow-light);
 }
 
+/* A pressed toggle (upvote): the secondary key tinted with the primary hue, dark primary ink. */
+.button[data-variant='secondary'][aria-pressed='true']:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-a15);
+  color: var(--color-primary-dark);
+}
+
 .button[data-variant='danger'] {
   border-color: var(--color-error);
   background: var(--color-error);

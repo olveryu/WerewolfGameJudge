@@ -329,7 +329,11 @@ Every press on a page is drawn by the shared key family; the page never restarts
   `primary`. A key with a visible word stays a `Button`.
 - **A suggestion** (a quick question offered above a composer) is an action `Chip` (no `pressed`):
   it stays below the composer in weight and ends a long label in an ellipsis.
-- **A choice among few** (a filter, a round, a role to mark, a like) is `Chip` with `pressed`.
+- **A choice among few** (a filter, a round, a role to mark) is `Chip` with `pressed`.
+- **One action row is one family and one size.** Keys that sit side by side as a card's actions
+  (a suggestion's like, withdraw and adopt) are all `Button` of the same `size`, so they share a
+  height and a corner; a toggle among them (a like) is `Button variant="secondary"` with `pressed`
+  (`aria-pressed`, the one pressed look in `Button.css`), not a `Chip` beside the buttons.
 - **A card, tile or row that is itself the target** (a game cover, a recent room, a picker cell, a
   ballot) is `Pressable` around the page's own face: the page's CSS draws the face as a `span`
   child and reads the key's state through it (`:enabled:active > .face`, `:disabled > .face`,
