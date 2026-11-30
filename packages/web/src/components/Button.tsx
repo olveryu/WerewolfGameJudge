@@ -14,9 +14,11 @@ type ButtonVariant =
 /** Paints a filled button in a faction's color (role cards, encyclopedia detail). */
 export type ButtonTone = 'wolf' | 'god' | 'villager' | 'third' | 'neutral';
 
-interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className' | 'style'> {
+interface ButtonBaseProps extends Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'className' | 'style' | 'aria-pressed'
+> {
   ref?: Ref<HTMLButtonElement>;
-  variant?: ButtonVariant;
   /** `xs`: the compact key of dense item grids (caption-small text on the `sm` height). */
   size?: 'xs' | 'sm' | 'md' | 'lg';
   tone?: ButtonTone;
@@ -25,6 +27,16 @@ interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'cla
   /** Shows the busy state and blocks presses. */
   loading?: boolean;
 }
+
+/**
+ * A toggle key (upvote) is a `secondary` key that carries `pressed` as `aria-pressed`; only that
+ * variant has a pressed look (Button.css), so the type admits `pressed` on it alone.
+ */
+type ButtonProps = ButtonBaseProps &
+  (
+    | { variant?: Exclude<ButtonVariant, 'secondary'>; pressed?: never }
+    | { variant: 'secondary'; pressed?: boolean }
+  );
 
 /**
  * The app's text button; native `<button>` with token-based variants. Its look comes only from
@@ -37,6 +49,7 @@ export function Button({
   tone,
   fullWidth = false,
   loading = false,
+  pressed,
   disabled,
   type = 'button',
   'aria-busy': ariaBusy,
@@ -52,6 +65,7 @@ export function Button({
       data-size={size}
       data-tone={tone}
       data-full-width={fullWidth || undefined}
+      aria-pressed={pressed}
       disabled={disabled === true || loading}
       // A caller marks a key busy without disabling it (it keeps focus); `loading` also disables.
       aria-busy={loading || ariaBusy}

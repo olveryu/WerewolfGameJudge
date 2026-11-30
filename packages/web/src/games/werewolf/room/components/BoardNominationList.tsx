@@ -16,7 +16,6 @@ import {
 import { useState } from 'react';
 
 import { Button } from '@/components/Button';
-import { Chip } from '@/components/Chip';
 import { PanelDialog } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
 import { FactionRoleList } from '@/games/werewolf/components/FactionRoleList';
@@ -88,16 +87,18 @@ function NominationCard({
       )}
 
       <div className="nomination-actions">
-        <Chip
+        <Button
+          variant="secondary"
+          size="sm"
           pressed={hasUpvoted}
           disabled={isReadOnly}
           onClick={() => onUpvote(nomination.userId)}
         >
           {hasUpvoted ? <IconThumbsUp aria-hidden /> : <IconThumbsUpOutline aria-hidden />}
           {nomination.upvoters.length > 0 ? `${nomination.upvoters.length}` : '点赞'}
-        </Chip>
+        </Button>
         {isMine && (
-          <Button variant="danger-outline" disabled={isReadOnly} onClick={onWithdraw}>
+          <Button variant="danger-outline" size="sm" disabled={isReadOnly} onClick={onWithdraw}>
             <IconCloseCircleOutline aria-hidden />
             撤回
           </Button>
@@ -105,6 +106,7 @@ function NominationCard({
         {isHost && (
           <Button
             variant="secondary"
+            size="sm"
             disabled={isReadOnly}
             onClick={() => onAdopt(nomination.roles)}
           >
