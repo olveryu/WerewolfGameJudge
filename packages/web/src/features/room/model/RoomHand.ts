@@ -12,6 +12,7 @@ import {
 } from './RoomAction';
 import type { RoomCapability } from './RoomCapabilities';
 import { HOST_MANAGEMENT_LABEL, type RoomHostManagementModel } from './RoomHostManagement';
+import type { RoomMenuDirectory } from './RoomMenu';
 import type { RoomPlayerActionModel } from './RoomPlayerActions';
 
 /**
@@ -50,11 +51,7 @@ export interface RoomHand {
   readonly cards: readonly RoomHandCard[];
 }
 
-export interface RoomHandDirectory {
-  readonly main: readonly RoomAction[];
-  readonly manual: readonly RoomAction[];
-  readonly openConfiguration: (() => void) | null;
-}
+export type RoomHandDirectory = RoomMenuDirectory;
 
 interface RoomHandNavigation {
   readonly openManual: () => void;

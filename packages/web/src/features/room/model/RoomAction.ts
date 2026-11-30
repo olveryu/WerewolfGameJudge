@@ -24,6 +24,20 @@ export function resolveCommandActionState(input: {
     : { kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON };
 }
 
+/**
+ * A confirmation an action declares instead of presenting it. The surface that renders the action
+ * decides how: the action zone asks in place, the menu asks in a dialog.
+ */
+export interface RoomActionConfirmation {
+  /** The question, e.g. 「分配角色？」. */
+  readonly title: string;
+  /** Only an extra consequence of confirming; omitted when there is none. */
+  readonly body?: string;
+  readonly tone?: 'default' | 'danger';
+  /** Defaults to 「确定」, or to the action's label for a danger tone. */
+  readonly confirmLabel?: string;
+}
+
 export interface RoomAction {
   readonly key: string;
   readonly label: string;
@@ -31,12 +45,19 @@ export interface RoomAction {
   readonly icon?: IoniconName;
   readonly testID?: string;
   readonly opensDialog?: boolean;
+  /**
+   * Declared confirmation. When present, `state.onPress` is what runs after the user confirms:
+   * the action never presents a confirmation of its own.
+   */
+  readonly confirmation?: RoomActionConfirmation;
   readonly state: RoomActionState;
 }
 
 export interface RoomPlayerAction extends RoomAction {
   readonly audience: RoomActionAudience;
   readonly isPending?: boolean;
+  /** Declines the step (不用技能): one of its choices, drawn as the quieter key. */
+  readonly isSkip?: boolean;
 }
 
 export interface RoomPlayerActionGroup {
