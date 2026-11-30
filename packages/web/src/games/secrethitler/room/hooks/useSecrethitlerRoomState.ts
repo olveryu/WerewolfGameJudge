@@ -38,6 +38,7 @@ import { useScopedAlert } from '@/features/room/hooks/useScopedAlert';
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
 import { applyAudioPlaybackLock } from '@/features/room/model/audioPlaybackLock';
 import type { RevealRoleData } from '@/features/room/model/RevealRoleData';
+import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
 import {
   createShareRoomCapability,
   type RoomCapabilities,
@@ -101,6 +102,11 @@ export interface SecrethitlerRoomScreenState {
   readonly roleCardAllRoles: readonly RevealRoleData[];
   readonly actionModalOpen: boolean;
   readonly isSelecting: boolean;
+  /** The night step's confirmation or private notice in progress, and the step's name. */
+  readonly nightZone: {
+    readonly interaction: RoomZoneInteraction | null;
+    readonly title: string | null;
+  };
   readonly closeAction: () => void;
 }
 
@@ -280,6 +286,7 @@ export function useSecrethitlerRoomState(
     state,
     shellModel,
     viewModel,
+    nightZone: { interaction: nightInteraction.interaction, title: nightInteraction.title },
     roomCode: room.roomCode,
     userId: user.id,
     mySeat,

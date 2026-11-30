@@ -136,7 +136,6 @@ function DrawGuessRoomContent({ entryController, ...props }: DrawGuessRoomConten
           ? { label: '开始游戏', occupiedSeats: getDrawGuessOccupiedSeatCount(screen.state) }
           : null
       }
-      actionSurface={screen.stageHud === null ? 'hand' : 'menu'}
       directory={{
         main: [],
         manual: [

@@ -1,35 +1,41 @@
+import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import {
   defineCopy,
   type PresentedAction,
   renderCopy,
   STEP_RESULT_ACK_ACTION_KEY,
+  STEP_SKIP_ACTION_KEY,
   STEP_STALE_MESSAGE,
   type StepPresentation,
   type StepSubmission,
 } from '@game-judge/game-engine/platform/steps';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { toast } from '@/components/AppToaster';
-import { confirmAction, confirmView } from '@/features/room/confirm';
-import { useScopedAlert } from '@/features/room/hooks/useScopedAlert';
 import { type ScopedDraft, useScopedDraft } from '@/features/room/hooks/useScopedDraft';
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
 import type { NightStepProgress } from '@/features/room/model/nightProgress';
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
 import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
+import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
 import { AUDIO_WAITING_LABEL } from '@/features/room/model/RoomPlayerActions';
 import { TESTIDS } from '@/testids';
-import { alertStore } from '@/utils/alert';
-import { showDismissAlert, showNoticeToast } from '@/utils/alertPresets';
+import { showNoticeToast } from '@/utils/alertPresets';
 
 export type StepSelection = Pick<StepSubmission, 'actionKey' | 'seats' | 'cardIndex'>;
 
-export const STEP_CANCEL_SELECTION_ACTION_KEY = 'cancelSeatSelection';
+/** How long the reason for an unavailable seat replaces the zone's seat hint. */
+export const STEP_SEAT_NOTICE_DURATION_MS = 5000;
+
 const COPY = defineCopy({
-  cancelSelection: '取消选座',
   actionUnavailable: '暂不可操作',
-  seatUnavailable: '暂不可选',
   confirmAction: '确认{action}',
+  confirm: '确定',
+  view: '查看',
+  seatHint: '点座位{action}',
+  seatHintWithKeys: '点座位{action}，或选择下方操作',
+  selecting: '{action}：已选 {count} 人，最多 {max} 人',
+  seatReason: '{seat}：{reason}',
 });
 
 export interface StepConfirmation {
@@ -43,12 +49,24 @@ export interface StepDraftIdentity {
   readonly roomId: string;
 }
 
+type SeatAction = Extract<PresentedAction, { readonly kind: 'pickSeats' }>;
+type CardAction = Extract<PresentedAction, { readonly kind: 'pickCard' }>;
+type AskedAction = Extract<PresentedAction, { readonly kind: 'direct' | 'view' }>;
+
 export interface StepCardPickerModel {
   readonly title: string;
   readonly hint: string | null;
-  readonly cards: Extract<PresentedAction, { readonly kind: 'pickCard' }>['cards'];
-  readonly onPick: (cardIndex: number) => void;
+  readonly cards: CardAction['cards'];
+  readonly selectedIndex: number | null;
+  readonly onSelect: (cardIndex: number) => void;
   readonly onClose: () => void;
+  /** The sheet's own confirmation of the selected card; null until a card is selected. */
+  readonly confirm: {
+    readonly label: string;
+    readonly note: string;
+    readonly isSubmitting: boolean;
+    readonly onConfirm: () => void;
+  } | null;
 }
 
 export interface UseStepInteractionInput {
@@ -67,6 +85,9 @@ export interface StepInteraction {
   readonly message: string | null;
   readonly progress: NightStepProgress | null;
   readonly completionProgress: StepPresentation['progress'];
+  /** The step's name, for the action zone's title. */
+  readonly title: string | null;
+  /** The step's actions as zone keys, without the seat action the seats themselves take. */
   readonly actions: readonly RoomPlayerAction[];
   readonly seatSelection: {
     readonly eligible: readonly number[];
@@ -75,6 +96,10 @@ export interface StepInteraction {
   } | null;
   readonly onSeatTap: (seat: number) => boolean;
   readonly cardPicker: StepCardPickerModel | null;
+  /** The confirmation, selection or private notice in progress; shown in the action zone. */
+  readonly interaction: RoomZoneInteraction | null;
+  /** What the seats do while they take the tap directly, or why the last tapped seat did not. */
+  readonly seatHint: string | null;
 }
 
 interface StepSelectionDraft {
@@ -103,37 +128,37 @@ function parseStepSelectionDraft(value: unknown): StepSelectionDraft {
   return { actionKey: value.actionKey, seats: value.seats };
 }
 
+type SubmitSelection = (
+  actionKey: string,
+  selection?: Omit<StepSelection, 'actionKey'>,
+) => Promise<boolean>;
+
 /**
- * Adapts the shared engine presentation to room-hand actions and seat-board interaction.
+ * Adapts the shared engine presentation to the room's action zone and seat board: the step's one
+ * seat action is taken by the seats themselves, every other action is a zone key, and each
+ * confirmation, private view and result is an interaction of the zone, never a dialog.
  */
 export function useStepInteraction(input: UseStepInteractionInput): StepInteraction {
-  const {
-    presentation,
-    draftIdentity,
-    describeConfirmation,
-    submit,
-    isSuspended,
-    hasPendingCommand,
-    progress = null,
-  } = input;
+  const { presentation, draftIdentity, describeConfirmation, submit, isSuspended } = input;
+  const { hasPendingCommand, progress = null } = input;
   const contextKey =
     presentation === null ? 'inactive' : `${presentation.stepId}:${presentation.serial}`;
-  const { trackAlert, trackConfirmation, clearConfirmation } =
-    useStepConfirmationAlerts(contextKey);
+  const isLocked = isSuspended || hasPendingCommand;
   const cardPickerState = useStepCardPickerState(contextKey);
   const selectionDraft = useStepSelectionDraft(presentation, draftIdentity);
-  const activeAction = findActiveSeatAction(presentation, selectionDraft.draft.actionKey);
+  const soleSeatAction = findSoleSeatAction(presentation);
+  const activeAction =
+    soleSeatAction ?? findArmedSeatAction(presentation, selectionDraft.draft.actionKey);
+  const isSeatTapDirect = soleSeatAction !== null;
+  const seatNotice = useSeatNotice(contextKey);
   const seatPicking = useStepSeatSelection({
     presentation,
     activeAction,
     selectionDraft,
     isSuspended,
     hasPendingCommand,
+    onUnavailableSeat: seatNotice.show,
   });
-  const resetSeatSelection = seatPicking.reset;
-  const selectedSeats = seatPicking.selection;
-  const setSelectionDraft = selectionDraft.setDraft;
-  const openCardPicker = cardPickerState.open;
   useClearStaleStepSelectionDraft(presentation, activeAction, selectionDraft);
   const submitSelection = useStepSubmission({
     presentation,
@@ -143,300 +168,420 @@ export function useStepInteraction(input: UseStepInteractionInput): StepInteract
     submit,
     closeCardPicker: cardPickerState.close,
   });
-
-  const requestConfirmation = useStepConfirmation({
-    presentation,
-    isSuspended,
-    hasPendingCommand,
+  const stepTitle = presentation?.title ?? null;
+  const ask = useStepAsk({
+    contextKey,
+    stepTitle,
+    isLocked,
     describeConfirmation,
-    resetSeatSelection,
     submitSelection,
-    trackConfirmation,
-    clearConfirmation,
   });
+  const seatInteraction = useSeatInteraction({
+    contextKey,
+    stepTitle,
+    activeAction,
+    isSeatTapDirect,
+    selectedSeats: seatPicking.selection,
+    isLocked,
+    describeConfirmation,
+    submitSelection,
+    resetSeatSelection: seatPicking.reset,
+    disarm: selectionDraft.clear,
+  });
+  const resultNotice = useResultNotice({ presentation, contextKey, isLocked, submitSelection });
+  const interaction = isSuspended ? null : (resultNotice ?? ask.interaction ?? seatInteraction);
+  useStaleInteractionToast(contextKey, interaction);
 
+  const setSelectionDraft = selectionDraft.setDraft;
+  const openCardPicker = cardPickerState.open;
+  const requestAsk = ask.request;
   const handleActionPress = useCallback(
     (action: PresentedAction) => {
-      if (action.kind === 'direct') {
-        requestConfirmation(action);
-        return;
-      }
-      if (action.kind === 'view') {
-        const { content } = action;
-        if (content === null) {
-          throw new Error(`[FAIL-FAST] View card ${action.key} was pressed without content`);
-        }
-        const acknowledge = () => submitSelection(action.key).then(() => undefined);
-        confirmView({
-          label: action.label,
-          onView: () => {
-            clearConfirmation();
-            showDismissAlert(content.title, content.text, acknowledge, trackAlert);
-          },
-          onShown: trackConfirmation,
-        });
-        return;
-      }
-      if (action.kind === 'pickCard') {
-        openCardPicker(action.key);
-        return;
-      }
-      if (activeAction?.key === action.key && selectedSeats.length >= action.min) {
-        requestConfirmation(action, { seats: selectedSeats });
-        return;
-      }
-      if (presentation !== null) {
-        setSelectionDraft({
-          actionKey: action.key,
-          seats: activeAction?.key === action.key ? selectedSeats : [],
-        });
-      }
+      if (action.kind === 'pickCard') openCardPicker(action.key);
+      else if (action.kind === 'pickSeats') setSelectionDraft({ actionKey: action.key, seats: [] });
+      else requestAsk(action);
     },
-    [
-      activeAction,
-      clearConfirmation,
-      presentation,
-      requestConfirmation,
-      openCardPicker,
-      selectedSeats,
-      setSelectionDraft,
-      submitSelection,
-      trackAlert,
-      trackConfirmation,
-    ],
+    [openCardPicker, requestAsk, setSelectionDraft],
   );
-
-  const actions = buildStepActions({
-    presentation,
-    activeAction,
-    selectedSeats,
+  const actions = projectActions({
+    actions: listZoneActions(presentation, soleSeatAction),
     isSuspended,
     hasPendingCommand,
-    handleActionPress,
-    clearSelection: selectionDraft.clear,
+    onPress: handleActionPress,
   });
-  useStepInteractionEffects({
-    activeAction,
-    selectedSeats,
-    requestConfirmation,
-    presentation,
-    contextKey,
-    isSuspended,
-    hasPendingCommand,
-    submitSelection,
-    trackAlert,
-  });
-
-  const cardPicker = buildCardPickerModel(
-    presentation,
-    cardPickerState.actionKey,
-    cardPickerState.close,
-    requestConfirmation,
-  );
-
   return {
     message: presentation?.message ?? null,
     progress,
     completionProgress: presentation?.progress ?? null,
+    title: stepTitle,
     actions,
     seatSelection: seatPicking.model,
     onSeatTap: seatPicking.onSeatTap,
-    cardPicker,
+    cardPicker: buildCardPickerModel({
+      presentation,
+      state: cardPickerState,
+      describeConfirmation,
+      submitSelection,
+    }),
+    interaction,
+    seatHint:
+      seatNotice.text ??
+      (soleSeatAction !== null && !isSuspended && interaction === null
+        ? renderCopy(actions.length > 0 ? COPY.seatHintWithKeys : COPY.seatHint, {
+            action: soleSeatAction.label,
+          })
+        : null),
   };
 }
 
-function useStepConfirmationAlerts(contextKey: string) {
-  const confirmationGeneration = useRef<number | null>(null);
-  const onStale = useCallback((generation: number) => {
-    if (confirmationGeneration.current !== generation) return;
-    confirmationGeneration.current = null;
-    // A toast, not a dialog: the step usually changes just as the next narration starts.
-    toast.error(STEP_STALE_MESSAGE);
-  }, []);
-  const trackAlert = useScopedAlert(contextKey, onStale);
-  const trackConfirmation = useCallback(
-    (generation: number | null) => {
-      confirmationGeneration.current = generation;
-      trackAlert(generation);
-    },
-    [trackAlert],
-  );
-  const clearConfirmation = useCallback(() => {
-    confirmationGeneration.current = null;
-  }, []);
-  return { trackAlert, trackConfirmation, clearConfirmation };
+function isAvailable(action: PresentedAction): boolean {
+  return action.availability.kind !== 'unavailable';
 }
 
-function useStepConfirmation(input: {
-  readonly presentation: StepPresentation | null;
-  readonly isSuspended: boolean;
-  readonly hasPendingCommand: boolean;
-  readonly describeConfirmation: UseStepInteractionInput['describeConfirmation'];
-  readonly resetSeatSelection: () => void;
-  readonly submitSelection: (
-    actionKey: string,
-    selection?: Omit<StepSelection, 'actionKey'>,
-  ) => Promise<boolean>;
-  readonly trackConfirmation: (generation: number | null) => void;
-  readonly clearConfirmation: () => void;
-}) {
-  const {
-    presentation,
-    isSuspended,
-    hasPendingCommand,
-    describeConfirmation,
-    resetSeatSelection,
-    submitSelection,
-    trackConfirmation,
-    clearConfirmation,
-  } = input;
-  return useCallback(
-    (action: PresentedAction, selection: Omit<StepSelection, 'actionKey'> = {}) => {
-      if (isSuspended || hasPendingCommand || presentation === null) return;
-      const described = describeConfirmation({ actionKey: action.key, ...selection });
-      confirmAction({
-        label: described.title,
-        body: described.body ?? undefined,
-        tone: described.tone,
-        confirmText: described.tone === 'danger' ? action.label : undefined,
-        onCancel: () => {
-          if (action.kind === 'pickSeats') resetSeatSelection();
-        },
-        onConfirm: async () => {
-          clearConfirmation();
-          const accepted = await submitSelection(action.key, selection);
-          if (!accepted && action.kind === 'pickSeats') resetSeatSelection();
-        },
-        onShown: trackConfirmation,
-      });
-    },
-    [
-      clearConfirmation,
-      describeConfirmation,
-      hasPendingCommand,
-      isSuspended,
-      presentation,
-      resetSeatSelection,
-      submitSelection,
-      trackConfirmation,
-    ],
-  );
+function listSeatActions(presentation: StepPresentation | null): readonly SeatAction[] {
+  if (presentation === null || presentation.pendingResult !== null) return [];
+  return presentation.actions.filter((action): action is SeatAction => action.kind === 'pickSeats');
 }
 
-function buildStepActions(input: {
-  readonly presentation: StepPresentation | null;
-  readonly activeAction: Extract<PresentedAction, { readonly kind: 'pickSeats' }> | null;
-  readonly selectedSeats: readonly number[];
-  readonly isSuspended: boolean;
-  readonly hasPendingCommand: boolean;
-  readonly handleActionPress: (action: PresentedAction) => void;
-  readonly clearSelection: () => void;
-}): readonly RoomPlayerAction[] {
-  const { presentation, activeAction, selectedSeats, isSuspended, hasPendingCommand } = input;
-  const actions = projectActions({
-    actions: presentation?.pendingResult === null ? (presentation?.actions ?? []) : [],
-    activeAction,
-    selectedSeats,
-    isSuspended,
-    hasPendingCommand,
-    onPress: input.handleActionPress,
-  });
-  if (activeAction === null) return actions;
-  return [
-    ...(activeAction.min === activeAction.max
-      ? []
-      : actions.filter((action) => action.key === activeAction.key)),
-    {
-      key: STEP_CANCEL_SELECTION_ACTION_KEY,
-      label: COPY.cancelSelection,
-      audience: 'participant',
-      category: 'player',
-      icon: 'arrow-back',
-      testID: TESTIDS.stepInteractionButton(STEP_CANCEL_SELECTION_ACTION_KEY),
-      state: { kind: 'ready', onPress: input.clearSelection },
-    },
-  ];
+/** The step's only seat action, which the seats take without being asked for first. */
+function findSoleSeatAction(presentation: StepPresentation | null): SeatAction | null {
+  const [only, ...rest] = listSeatActions(presentation);
+  return only !== undefined && rest.length === 0 && isAvailable(only) ? only : null;
 }
 
-function buildCardPickerModel(
+/** One of several seat actions, entered through its zone key. */
+function findArmedSeatAction(
   presentation: StepPresentation | null,
   actionKey: string | null,
-  onClose: () => void,
-  requestConfirmation: (
-    action: PresentedAction,
-    selection?: Omit<StepSelection, 'actionKey'>,
-  ) => void,
-): StepCardPickerModel | null {
-  const action = findCardAction(presentation, actionKey);
+): SeatAction | null {
+  if (actionKey === null) return null;
+  return (
+    listSeatActions(presentation).find(
+      (action) => action.key === actionKey && isAvailable(action),
+    ) ?? null
+  );
+}
+
+/** The actions that stand in the zone as keys. */
+function listZoneActions(
+  presentation: StepPresentation | null,
+  soleSeatAction: SeatAction | null,
+): readonly PresentedAction[] {
+  if (presentation === null || presentation.pendingResult !== null) return [];
+  return presentation.actions.filter((action) => action.key !== soleSeatAction?.key);
+}
+
+/** The reason an unavailable seat gave, held for a few seconds in place of the seat hint. */
+function useSeatNotice(contextKey: string) {
+  const [notice, setNotice] = useState<{
+    readonly contextKey: string;
+    readonly text: string;
+  } | null>(null);
+  const current = notice !== null && notice.contextKey === contextKey ? notice : null;
+  if (notice !== null && current === null) setNotice(null);
+  useEffect(() => {
+    if (current === null) return;
+    const timer = setTimeout(() => setNotice(null), STEP_SEAT_NOTICE_DURATION_MS);
+    return () => clearTimeout(timer);
+  }, [current]);
+  const show = useCallback(
+    (seat: number, reason: string) =>
+      setNotice({
+        contextKey,
+        text: renderCopy(COPY.seatReason, { seat: formatSeat(seat), reason }),
+      }),
+    [contextKey],
+  );
+  return { text: current?.text ?? null, show };
+}
+
+interface StepAsk {
+  readonly contextKey: string;
+  readonly action: AskedAction;
+  readonly stage: 'confirm' | 'viewing' | 'submitting';
+}
+
+/** Confirmation of an action without a target, and the ask-then-show flow of a private view. */
+function useStepAsk(input: {
+  readonly contextKey: string;
+  readonly stepTitle: string | null;
+  readonly isLocked: boolean;
+  readonly describeConfirmation: UseStepInteractionInput['describeConfirmation'];
+  readonly submitSelection: SubmitSelection;
+}): {
+  readonly interaction: RoomZoneInteraction | null;
+  readonly request: (action: AskedAction) => void;
+} {
+  const { contextKey, stepTitle, isLocked, describeConfirmation, submitSelection } = input;
+  const [ask, setAsk] = useState<StepAsk | null>(null);
+  const current = ask !== null && ask.contextKey === contextKey ? ask : null;
+  if (ask !== null && current === null) setAsk(null);
+  const request = useCallback(
+    (action: AskedAction) => {
+      if (isLocked) return;
+      if (action.kind === 'view' && action.content === null) {
+        throw new Error(`[FAIL-FAST] View card ${action.key} was pressed without content`);
+      }
+      setAsk({ contextKey, action, stage: 'confirm' });
+    },
+    [contextKey, isLocked],
+  );
+  if (current === null) return { interaction: null, request };
+  const { action, stage } = current;
+  const clear = () => setAsk((latest) => (latest?.action === action ? null : latest));
+  const submitThenClear = () => {
+    setAsk({ ...current, stage: 'submitting' });
+    void submitSelection(action.key).finally(clear);
+  };
+  if (action.kind === 'view' && stage !== 'confirm') {
+    if (action.content === null) {
+      throw new Error(`[FAIL-FAST] View card ${action.key} lost its content while open`);
+    }
+    return {
+      request,
+      interaction: {
+        kind: 'notice',
+        title: action.content.title,
+        text: action.content.text,
+        isSubmitting: stage === 'submitting',
+        onAcknowledge: submitThenClear,
+      },
+    };
+  }
+  if (action.kind === 'view') {
+    return {
+      request,
+      interaction: {
+        kind: 'confirm',
+        context: stepTitle,
+        title: action.label.endsWith('？') ? action.label : `${action.label}？`,
+        body: null,
+        tone: 'default',
+        confirmLabel: COPY.view,
+        isSubmitting: false,
+        onCancel: clear,
+        onConfirm: () => setAsk({ ...current, stage: 'viewing' }),
+      },
+    };
+  }
+  const described = describeConfirmation({ actionKey: action.key });
+  return {
+    request,
+    interaction: {
+      kind: 'confirm',
+      context: stepTitle,
+      title: described.title,
+      body: described.body,
+      tone: described.tone,
+      confirmLabel: described.tone === 'danger' ? action.label : COPY.confirm,
+      isSubmitting: stage === 'submitting',
+      onCancel: clear,
+      onConfirm: submitThenClear,
+    },
+  };
+}
+
+/**
+ * The seat action's interaction, derived from the picked seats so a reload restores it: full
+ * picks ask for confirmation at once, a variable pick shows its count and its own confirm key.
+ */
+function useSeatInteraction(input: {
+  readonly contextKey: string;
+  readonly stepTitle: string | null;
+  readonly activeAction: SeatAction | null;
+  readonly isSeatTapDirect: boolean;
+  readonly selectedSeats: readonly number[];
+  readonly isLocked: boolean;
+  readonly describeConfirmation: UseStepInteractionInput['describeConfirmation'];
+  readonly submitSelection: SubmitSelection;
+  readonly resetSeatSelection: () => void;
+  readonly disarm: () => void;
+}): RoomZoneInteraction | null {
+  const { contextKey, activeAction, selectedSeats, resetSeatSelection, submitSelection } = input;
+  const [confirmRequest, setConfirmRequest] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  if (activeAction === null) return null;
+  const requestKey = `${contextKey}:${activeAction.key}`;
+  const count = selectedSeats.length;
+  const confirmLabel = renderCopy(COPY.confirmAction, { action: activeAction.label });
+  const isFull = activeAction.max > 0 && count === activeAction.max;
+  if (isFull || (confirmRequest === requestKey && count >= activeAction.min)) {
+    const described = input.describeConfirmation({
+      actionKey: activeAction.key,
+      seats: selectedSeats,
+    });
+    return {
+      kind: 'confirm',
+      context: input.stepTitle,
+      title: described.title,
+      body: described.body,
+      tone: described.tone,
+      confirmLabel: described.tone === 'danger' ? activeAction.label : confirmLabel,
+      isSubmitting,
+      onCancel: () => {
+        setConfirmRequest(null);
+        resetSeatSelection();
+      },
+      onConfirm: () => {
+        setIsSubmitting(true);
+        void submitSelection(activeAction.key, { seats: selectedSeats })
+          .then((accepted) => {
+            if (!accepted) resetSeatSelection();
+          })
+          .finally(() => {
+            setIsSubmitting(false);
+            setConfirmRequest(null);
+          });
+      },
+    };
+  }
+  // Seats that take the tap directly leave the step's other keys in view until a seat is picked.
+  if (input.isSeatTapDirect && (activeAction.max === 1 || count === 0)) return null;
+  return {
+    kind: 'selecting',
+    context: input.stepTitle,
+    title:
+      activeAction.max === 1
+        ? renderCopy(COPY.seatHint, { action: activeAction.label })
+        : renderCopy(COPY.selecting, { action: activeAction.label, count, max: activeAction.max }),
+    confirmLabel,
+    canConfirm: !input.isLocked && count >= activeAction.min,
+    onConfirm: () => setConfirmRequest(requestKey),
+    onCancel: input.isSeatTapDirect ? resetSeatSelection : input.disarm,
+  };
+}
+
+/** The result a submitted action returned, shown until the viewer acknowledges it. */
+function useResultNotice(input: {
+  readonly presentation: StepPresentation | null;
+  readonly contextKey: string;
+  readonly isLocked: boolean;
+  readonly submitSelection: SubmitSelection;
+}): RoomZoneInteraction | null {
+  const { presentation, contextKey, isLocked, submitSelection } = input;
+  const [progress, setProgress] = useState<{
+    readonly resultKey: string;
+    readonly stage: 'submitting' | 'acknowledged';
+  } | null>(null);
+  const result = presentation?.pendingResult ?? null;
+  const resultKey = result === null ? null : `${contextKey}:${result.title}:${result.text}`;
+  if (progress !== null && progress.resultKey !== resultKey) setProgress(null);
+  if (result === null || resultKey === null) return null;
+  if (progress?.resultKey === resultKey && progress.stage === 'acknowledged') return null;
+  return {
+    kind: 'notice',
+    title: result.title,
+    text: result.text,
+    isSubmitting: isLocked || progress?.resultKey === resultKey,
+    onAcknowledge: () => {
+      setProgress({ resultKey, stage: 'submitting' });
+      void submitSelection(STEP_RESULT_ACK_ACTION_KEY).then((accepted) =>
+        setProgress(accepted ? { resultKey, stage: 'acknowledged' } : null),
+      );
+    },
+  };
+}
+
+/** Tells the viewer once when the step moved on under an unanswered question. */
+function useStaleInteractionToast(
+  contextKey: string,
+  interaction: RoomZoneInteraction | null,
+): void {
+  const isQuestionOpen = interaction?.kind === 'confirm' && !interaction.isSubmitting;
+  const openContext = useRef<string | null>(null);
+  useEffect(() => {
+    if (openContext.current !== null && openContext.current !== contextKey) {
+      // A toast, not a dialog: the step usually changes just as the next narration starts.
+      toast.error(STEP_STALE_MESSAGE);
+    }
+    openContext.current = isQuestionOpen ? contextKey : null;
+  }, [contextKey, isQuestionOpen]);
+}
+
+interface StepCardPickerState {
+  readonly actionKey: string | null;
+  readonly cardIndex: number | null;
+  readonly isSubmitting: boolean;
+  readonly open: (actionKey: string) => void;
+  readonly select: (cardIndex: number) => void;
+  readonly setSubmitting: (isSubmitting: boolean) => void;
+  readonly close: () => void;
+}
+
+function useStepCardPickerState(contextKey: string): StepCardPickerState {
+  const [selection, setSelection] = useState<{
+    readonly contextKey: string;
+    readonly actionKey: string;
+    readonly cardIndex: number | null;
+    readonly isSubmitting: boolean;
+  } | null>(null);
+  if (selection !== null && selection.contextKey !== contextKey) setSelection(null);
+  const current = selection?.contextKey === contextKey ? selection : null;
+  const open = useCallback(
+    (actionKey: string) =>
+      setSelection({ contextKey, actionKey, cardIndex: null, isSubmitting: false }),
+    [contextKey],
+  );
+  const select = useCallback(
+    (cardIndex: number) =>
+      setSelection((latest) => (latest === null ? null : { ...latest, cardIndex })),
+    [],
+  );
+  const setSubmitting = useCallback(
+    (isSubmitting: boolean) =>
+      setSelection((latest) => (latest === null ? null : { ...latest, isSubmitting })),
+    [],
+  );
+  const close = useCallback(() => setSelection(null), []);
+  return {
+    actionKey: current?.actionKey ?? null,
+    cardIndex: current?.cardIndex ?? null,
+    isSubmitting: current?.isSubmitting ?? false,
+    open,
+    select,
+    setSubmitting,
+    close,
+  };
+}
+
+function buildCardPickerModel(input: {
+  readonly presentation: StepPresentation | null;
+  readonly state: StepCardPickerState;
+  readonly describeConfirmation: UseStepInteractionInput['describeConfirmation'];
+  readonly submitSelection: SubmitSelection;
+}): StepCardPickerModel | null {
+  const { presentation, state, submitSelection } = input;
+  const action =
+    presentation?.actions.find(
+      (candidate): candidate is CardAction =>
+        candidate.kind === 'pickCard' && candidate.key === state.actionKey,
+    ) ?? null;
   if (action === null) return null;
+  const { cardIndex } = state;
+  const described =
+    cardIndex === null ? null : input.describeConfirmation({ actionKey: action.key, cardIndex });
   return {
     title: action.label,
     hint: action.hint,
     cards: action.cards,
-    onPick: (cardIndex) => requestConfirmation(action, { cardIndex }),
-    onClose,
-  };
-}
-
-function useStepInteractionEffects(input: {
-  readonly activeAction: Extract<PresentedAction, { readonly kind: 'pickSeats' }> | null;
-  readonly selectedSeats: readonly number[];
-  readonly requestConfirmation: (
-    action: PresentedAction,
-    selection?: Omit<StepSelection, 'actionKey'>,
-  ) => void;
-  readonly presentation: StepPresentation | null;
-  readonly contextKey: string;
-  readonly isSuspended: boolean;
-  readonly hasPendingCommand: boolean;
-  readonly submitSelection: (actionKey: string) => Promise<boolean>;
-  readonly trackAlert: (generation: number | null) => void;
-}): void {
-  const {
-    activeAction,
-    selectedSeats,
-    requestConfirmation,
-    presentation,
-    contextKey,
-    isSuspended,
-    hasPendingCommand,
-    submitSelection,
-    trackAlert,
-  } = input;
-  const alert = useSyncExternalStore(alertStore.subscribe, alertStore.getSnapshot);
-  useAutoConfirmSeatPick(
-    activeAction,
-    selectedSeats,
-    requestConfirmation,
-    contextKey,
-    isSuspended || hasPendingCommand || alert !== null,
-  );
-  usePendingResultAcknowledgement({
-    presentation,
-    contextKey,
-    isSuspended,
-    hasPendingCommand,
-    submitSelection,
-    trackAlert,
-    hasOpenAlert: alert !== null,
-  });
-}
-
-function useStepCardPickerState(contextKey: string) {
-  const [selection, setSelection] = useState<{
-    readonly contextKey: string;
-    readonly actionKey: string;
-  } | null>(null);
-  if (selection !== null && selection.contextKey !== contextKey) setSelection(null);
-  const open = useCallback(
-    (actionKey: string) => setSelection({ contextKey, actionKey }),
-    [contextKey],
-  );
-  const close = useCallback(() => setSelection(null), []);
-  return {
-    actionKey: selection?.contextKey === contextKey ? selection.actionKey : null,
-    open,
-    close,
+    selectedIndex: cardIndex,
+    onSelect: state.select,
+    onClose: state.close,
+    confirm:
+      described === null || cardIndex === null
+        ? null
+        : {
+            label: renderCopy(COPY.confirmAction, { action: action.label }),
+            note:
+              described.body === null ? described.title : `${described.title} ${described.body}`,
+            isSubmitting: state.isSubmitting,
+            onConfirm: () => {
+              state.setSubmitting(true);
+              void submitSelection(action.key, { cardIndex }).finally(() =>
+                state.setSubmitting(false),
+              );
+            },
+          },
   };
 }
 
@@ -447,7 +592,7 @@ function useStepSubmission(input: {
   readonly selectionDraft: ScopedDraft<StepSelectionDraft>;
   readonly submit: (submission: StepSubmission) => Promise<boolean>;
   readonly closeCardPicker: () => void;
-}): (actionKey: string, selection?: Omit<StepSelection, 'actionKey'>) => Promise<boolean> {
+}): SubmitSelection {
   const { presentation, isSuspended, hasPendingCommand, selectionDraft, submit, closeCardPicker } =
     input;
   const clearSelectionDraft = selectionDraft.clear;
@@ -504,39 +649,30 @@ function useStepSelectionDraft(
 
 function useClearStaleStepSelectionDraft(
   presentation: StepPresentation | null,
-  activeAction: Extract<PresentedAction, { readonly kind: 'pickSeats' }> | null,
+  activeAction: SeatAction | null,
   selectionDraft: ScopedDraft<StepSelectionDraft>,
 ): void {
   const selectionActionKey = selectionDraft.draft.actionKey;
   const clearSelectionDraft = selectionDraft.clear;
+  const isStale =
+    presentation !== null &&
+    selectionActionKey !== null &&
+    activeAction?.key !== selectionActionKey;
   useEffect(() => {
-    if (presentation !== null && selectionActionKey !== null && activeAction === null) {
-      clearSelectionDraft();
-    }
-  }, [activeAction, clearSelectionDraft, presentation, selectionActionKey]);
-}
-
-function findActiveSeatAction(
-  presentation: StepPresentation | null,
-  actionKey: string | null,
-): Extract<PresentedAction, { readonly kind: 'pickSeats' }> | null {
-  if (presentation === null || actionKey === null) return null;
-  return (
-    presentation.actions.find(
-      (action): action is Extract<PresentedAction, { readonly kind: 'pickSeats' }> =>
-        action.key === actionKey && action.kind === 'pickSeats',
-    ) ?? null
-  );
+    if (isStale) clearSelectionDraft();
+  }, [clearSelectionDraft, isStale]);
 }
 
 function useStepSeatSelection(input: {
   readonly presentation: StepPresentation | null;
-  readonly activeAction: Extract<PresentedAction, { readonly kind: 'pickSeats' }> | null;
+  readonly activeAction: SeatAction | null;
   readonly selectionDraft: ScopedDraft<StepSelectionDraft>;
   readonly isSuspended: boolean;
   readonly hasPendingCommand: boolean;
+  readonly onUnavailableSeat: (seat: number, reason: string) => void;
 }) {
   const { presentation, activeAction, selectionDraft, isSuspended, hasPendingCommand } = input;
+  const { onUnavailableSeat } = input;
   const picking = useSeatPicking({
     active: activeAction !== null && !isSuspended && !hasPendingCommand,
     mode: activeAction?.max === 1 ? 'replace' : 'toggle',
@@ -590,12 +726,12 @@ function useStepSeatSelection(input: {
       }
       const reason = model.unavailableReasons[seat];
       if (reason !== undefined) {
-        showNoticeToast(COPY.seatUnavailable, reason);
+        onUnavailableSeat(seat, reason);
         return true;
       }
       return handlePickingSeatTap(seat);
     },
-    [activeAction, handlePickingSeatTap, hasPendingCommand, isSuspended, model],
+    [activeAction, handlePickingSeatTap, hasPendingCommand, isSuspended, model, onUnavailableSeat],
   );
   const reset = useCallback(() => {
     if (activeAction === null) {
@@ -609,8 +745,6 @@ function useStepSeatSelection(input: {
 
 function projectActions(input: {
   readonly actions: readonly PresentedAction[];
-  readonly activeAction: Extract<PresentedAction, { readonly kind: 'pickSeats' }> | null;
-  readonly selectedSeats: readonly number[];
   readonly isSuspended: boolean;
   readonly hasPendingCommand: boolean;
   readonly onPress: (action: PresentedAction) => void;
@@ -623,25 +757,19 @@ function projectActions(input: {
       : input.hasPendingCommand
         ? COMMAND_IN_FLIGHT_REASON
         : unavailableReason;
-    const state =
-      reason === null
-        ? { kind: 'ready' as const, onPress: () => input.onPress(action) }
-        : { kind: 'blocked' as const, reason };
-    const isReadyToConfirm =
-      action.kind === 'pickSeats' &&
-      input.activeAction?.key === action.key &&
-      input.selectedSeats.length >= action.min;
     return {
       key: action.key,
-      label: isReadyToConfirm
-        ? renderCopy(COPY.confirmAction, { action: action.label })
-        : action.label,
+      label: action.label,
       audience: 'participant',
       category: 'player',
       icon: getActionIcon(action),
-      opensDialog: action.kind !== 'pickSeats',
+      opensDialog: action.kind === 'pickCard',
+      isSkip: action.key === STEP_SKIP_ACTION_KEY,
       testID: TESTIDS.stepInteractionButton(action.key),
-      state,
+      state:
+        reason === null
+          ? { kind: 'ready', onPress: () => input.onPress(action) }
+          : { kind: 'blocked', reason },
     };
   });
 }
@@ -651,92 +779,4 @@ function getActionIcon(action: PresentedAction): RoomPlayerAction['icon'] {
   if (action.kind === 'pickCard') return 'albums-outline';
   if (action.kind === 'direct') return 'checkmark-circle-outline';
   return 'hand-left-outline';
-}
-
-function findCardAction(
-  presentation: StepPresentation | null,
-  cardPickerKey: string | null,
-): Extract<PresentedAction, { readonly kind: 'pickCard' }> | null {
-  if (presentation === null || cardPickerKey === null) return null;
-  return (
-    presentation.actions.find(
-      (action): action is Extract<PresentedAction, { readonly kind: 'pickCard' }> =>
-        action.kind === 'pickCard' && action.key === cardPickerKey,
-    ) ?? null
-  );
-}
-
-function useAutoConfirmSeatPick(
-  activeAction: Extract<PresentedAction, { readonly kind: 'pickSeats' }> | null,
-  selectedSeats: readonly number[],
-  requestConfirmation: (
-    action: PresentedAction,
-    selection?: Omit<StepSelection, 'actionKey'>,
-  ) => void,
-  contextKey: string,
-  isBlocked: boolean,
-): void {
-  const previousKey = useRef<string | null>(null);
-  const confirmationKey =
-    activeAction !== null && activeAction.max > 0 && selectedSeats.length === activeAction.max
-      ? `${contextKey}:${activeAction.key}:${selectedSeats.join(',')}`
-      : null;
-  useEffect(() => {
-    if (confirmationKey === null) {
-      previousKey.current = null;
-      return;
-    }
-    if (isBlocked || confirmationKey === previousKey.current || activeAction === null) return;
-    previousKey.current = confirmationKey;
-    requestConfirmation(activeAction, { seats: selectedSeats });
-  }, [activeAction, confirmationKey, isBlocked, requestConfirmation, selectedSeats]);
-}
-
-function usePendingResultAcknowledgement(input: {
-  readonly presentation: StepPresentation | null;
-  readonly contextKey: string;
-  readonly isSuspended: boolean;
-  readonly hasPendingCommand: boolean;
-  readonly submitSelection: (actionKey: string) => Promise<boolean>;
-  readonly trackAlert: (generation: number | null) => void;
-  readonly hasOpenAlert: boolean;
-}): void {
-  const {
-    presentation,
-    contextKey,
-    isSuspended,
-    hasPendingCommand,
-    submitSelection,
-    trackAlert,
-    hasOpenAlert,
-  } = input;
-  const acknowledgedResultKey = useRef<string | null>(null);
-  useEffect(() => {
-    const result = presentation?.pendingResult ?? null;
-    if (result === null) {
-      acknowledgedResultKey.current = null;
-      return;
-    }
-    if (isSuspended || hasPendingCommand || hasOpenAlert) return;
-    const resultKey = `${contextKey}:${result.title}:${result.text}`;
-    if (acknowledgedResultKey.current === resultKey) return;
-    showDismissAlert(
-      result.title,
-      result.text,
-      async () => {
-        if (await submitSelection(STEP_RESULT_ACK_ACTION_KEY)) {
-          acknowledgedResultKey.current = resultKey;
-        }
-      },
-      trackAlert,
-    );
-  }, [
-    contextKey,
-    hasOpenAlert,
-    hasPendingCommand,
-    isSuspended,
-    presentation?.pendingResult,
-    submitSelection,
-    trackAlert,
-  ]);
 }

@@ -1,13 +1,10 @@
 import './RoomBottomActionPanel.css';
 
 import type { NightStepProgress } from '@/features/room/model/nightProgress';
-import { resolveHostTaskView } from '@/features/room/model/resolveHostTaskView';
 import {
   resolveRoomBoardStatus,
   type RoomBoardStatusInput,
 } from '@/features/room/model/resolveRoomBoardStatus';
-import type { RoomSelectionMode } from '@/features/room/model/RoomHand';
-import type { RoomHostManagementModel } from '@/features/room/model/RoomHostManagement';
 import {
   AUDIO_WAITING_LABEL,
   type RoomPlayerActionModel,
@@ -40,47 +37,23 @@ function RoomProgressIndicator({ progress }: { readonly progress: NightStepProgr
   );
 }
 
-function resolveStatusMessage(
-  model: RoomPlayerActionModel,
-  isAudioPlaying: boolean,
-  selectionMode: RoomSelectionMode | undefined,
-  selectionBody: NonNullable<ReturnType<typeof resolveHostTaskView>>['body'] | null,
-): string | null {
-  if (isAudioPlaying) return AUDIO_WAITING_LABEL;
-  return selectionMode?.kind === 'host-task' && selectionBody?.kind === 'message'
-    ? selectionBody.text
-    : model.message;
-}
-
 /**
- * Status shared by the room information area and the action panel. Above the seats it renders
- * exactly one status bar: the game's status (or the shell's phase/lobby status), whose message
- * line the audio or selection prompt replaces.
+ * The room's status. Above the seats it renders exactly one status bar: the game's status (or the
+ * shell's phase/lobby status), whose message line the narration notice replaces. Workspace content
+ * prints the message and progress as plain lines instead.
  */
 export function RoomActionStatus({
   model,
   isAudioPlaying,
-  hostManagement,
-  selectionMode,
   board,
 }: {
   readonly model: RoomPlayerActionModel;
   readonly isAudioPlaying: boolean;
-  readonly hostManagement: RoomHostManagementModel | null;
-  readonly selectionMode?: RoomSelectionMode;
   readonly board?: RoomBoardStatusInput;
 }) {
-  const taskBody =
-    selectionMode?.kind === 'host-task' && hostManagement !== null
-      ? resolveHostTaskView(hostManagement)?.body
-      : null;
-  const message = resolveStatusMessage(model, isAudioPlaying, selectionMode, taskBody ?? null);
+  const message = isAudioPlaying ? AUDIO_WAITING_LABEL : model.message;
   if (board !== undefined) {
-    const status = resolveRoomBoardStatus(
-      board,
-      message,
-      isAudioPlaying || selectionMode !== undefined,
-    );
+    const status = resolveRoomBoardStatus(board, message, isAudioPlaying);
     return (
       <>
         {status !== null && (

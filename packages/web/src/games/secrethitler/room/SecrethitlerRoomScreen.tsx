@@ -62,7 +62,6 @@ import {
   SECRETHITLER_PHASE_LABELS,
   secrethitlerSeatLabel,
 } from './secrethitlerPresentation';
-import { SECRETHITLER_GAME_ACTION_KEY } from './secrethitlerRoomAdapter';
 import { buildSecrethitlerRoomTracks, getSecrethitlerLatestResult } from './secrethitlerRoomTracks';
 
 type SecrethitlerRoomScreenProps = GameRoomScreenProps<'secrethitler'> & {
@@ -127,11 +126,8 @@ function SecrethitlerRoomContent(
   return (
     <RoomShell
       model={screen.shellModel}
-      selectionMode={
-        screen.isSelecting
-          ? { kind: 'player', escapeActionKey: SECRETHITLER_GAME_ACTION_KEY }
-          : undefined
-      }
+      zoneInteraction={screen.nightZone.interaction}
+      stepTitle={screen.nightZone.title}
       phaseLabel={
         isLobby
           ? '待开局'

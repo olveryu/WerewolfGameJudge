@@ -2,7 +2,7 @@
 import './RoomShell.css';
 import '@/components/HeaderSurface.css';
 
-import { type ReactElement, type ReactNode, useEffect, useRef } from 'react';
+import { type ReactElement, type ReactNode, useState } from 'react';
 
 import { AccountEntryButton, AccountTicketBadge } from '@/components/avatar/AccountAvatar';
 import { Button } from '@/components/Button';
@@ -12,27 +12,31 @@ import { Pressable } from '@/components/Pressable';
 import { Spinner } from '@/components/Spinner';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { useLongPress } from '@/features/room/hooks/useLongPress';
-import { useRoomHandNavigation } from '@/features/room/hooks/useRoomHandNavigation';
+import { useRoomActionZone } from '@/features/room/hooks/useRoomActionZone';
 import { resolveHostTaskView } from '@/features/room/model/resolveHostTaskView';
+import {
+  buildRoomActionZone,
+  listRoomZoneKeyIds,
+  type RoomActionZoneInput,
+  type RoomZoneInteraction,
+} from '@/features/room/model/RoomActionZone';
 import type { RoomBoardStatusModel, RoomStatusNotice } from '@/features/room/model/RoomBoardStatus';
 import {
-  buildRoomHand,
-  isSubmissionOwnedBy,
-  type RoomHandDirectory,
-  selectionEscapeCardId,
-} from '@/features/room/model/RoomHand';
+  buildRoomMenu,
+  isRoomMenuEmpty,
+  type RoomMenuDirectory,
+  type RoomMenuModel,
+} from '@/features/room/model/RoomMenu';
 import { isRoomPlayerActionModelEmpty } from '@/features/room/model/RoomPlayerActions';
 import type { RoomHeaderUserAction, RoomShellModel } from '@/features/room/model/RoomShellModel';
 import { assertRoomStageShellModel, type RoomStageHudModel } from '@/features/room/model/RoomStage';
 import { TESTIDS } from '@/testids';
 import IconChevronBack from '~icons/ion/chevron-back';
 
-import type { RoomSelectionMode } from '../model/RoomHand';
 import { PlayerProfileCard } from './PlayerProfileCard';
-import { RoomActionHand } from './RoomActionHand';
 import { RoomActionStatus } from './RoomActionStatus';
-import { RoomBottomActionPanel } from './RoomBottomActionPanel';
-import { RoomHostTaskHeader } from './RoomHostTaskHeader';
+import { RoomActionZone } from './RoomActionZone';
+import { RoomMenuSheet } from './RoomMenuSheet';
 import { RoomSeatBoard } from './RoomSeatBoard';
 import { RoomShareDialog } from './RoomShareDialog';
 import { RoomStageHud, type RoomStageHudEntry, type RoomStageHudRenderer } from './RoomStageHud';
@@ -60,7 +64,7 @@ type RoomShellContent =
   | { readonly kind: 'workspace'; readonly element: ReactElement }
   /**
    * An in-play stage (docs/room-stage-layout-design.md): the information bar over the game's
-   * element, a stage menu in the header, and no bottom panel.
+   * element and no action zone; the game's own dock holds its controls.
    */
   | {
       readonly kind: 'stage';
@@ -146,14 +150,23 @@ function RoomTitle({ model }: { readonly model: RoomShellModel }) {
   );
 }
 
+/** True while a row of the menu owns the room's in-flight submission. */
+function isMenuSubmitting(menu: RoomMenuModel): boolean {
+  return menu.sections.some((section) =>
+    section.groups.some((group) => group.rows.some((row) => row.state.kind === 'busy')),
+  );
+}
+
 export function RoomShell({
   model,
   content,
   leadingExtraActions,
   trailingExtraActions,
-  actionSurface,
   directory,
-  selectionMode,
+  isActionZoneHidden = false,
+  zoneInteraction = null,
+  seatHint = null,
+  stepTitle = null,
   phaseLabel = null,
   lobbyAction = null,
   gameOverlays,
@@ -163,9 +176,15 @@ export function RoomShell({
   readonly content: RoomShellContent;
   readonly leadingExtraActions: ReactNode;
   readonly trailingExtraActions: ReactNode;
-  readonly actionSurface?: 'hand' | 'menu' | 'hidden';
-  readonly directory: RoomHandDirectory;
-  readonly selectionMode?: RoomSelectionMode;
+  readonly directory: RoomMenuDirectory;
+  /** Narration plays: the action zone is not shown; the menu stays. */
+  readonly isActionZoneHidden?: boolean;
+  /** A confirmation, selection or private notice the game has in progress. */
+  readonly zoneInteraction?: RoomZoneInteraction | null;
+  /** What the seats do while they take the tap directly. */
+  readonly seatHint?: string | null;
+  /** The viewer's current step, titling their ungrouped actions. */
+  readonly stepTitle?: string | null;
   readonly phaseLabel?: string | null;
   readonly lobbyAction?: { readonly label: string; readonly occupiedSeats: number } | null;
   readonly gameOverlays: ReactNode;
@@ -175,18 +194,13 @@ export function RoomShell({
     onGamesPlayedChange: (gamesPlayed: number | null) => void,
   ) => ReactNode;
 }) {
-  const stageMenuEntryRef = useRef<HTMLButtonElement>(null);
-  const rawHostManagement = model.hostManagement;
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const hostManagement = model.hostManagement;
   const isStage = content.kind === 'stage';
-  const resolvedActionSurface = actionSurface ?? 'hand';
-  // A hidden hand (werewolf narration) keeps the board status visible.
-  const statusInBoard = content.kind === 'seats' && resolvedActionSurface !== 'menu';
   const seatsMissing =
     lobbyAction === null ? 0 : model.seats.source.count - lobbyAction.occupiedSeats;
   const lobbyTask =
-    lobbyAction === null || rawHostManagement === null
-      ? null
-      : resolveHostTaskView(rawHostManagement);
+    lobbyAction === null || hostManagement === null ? null : resolveHostTaskView(hostManagement);
   const lobbyTitle =
     lobbyAction === null
       ? null
@@ -199,60 +213,13 @@ export function RoomShell({
           : `座位已满，等待房主${lobbyAction.label}`;
   const share = model.capabilities.canShareRoom;
   const profile = useOverlayContent(model.profile);
-  const navigation = useRoomHandNavigation({
-    surface: resolvedActionSurface,
-    selection:
-      selectionMode === undefined
-        ? null
-        : { escapeCardId: selectionEscapeCardId(selectionMode, rawHostManagement) },
-    hasManual: directory.manual.length > 0,
-    hasHost: rawHostManagement !== null,
-    groupKey: model.playerActions.group?.key ?? null,
-    hostGroupKey: rawHostManagement?.group?.actionKey ?? null,
-  });
-  const hostManagement =
-    rawHostManagement?.group === undefined
-      ? rawHostManagement
-      : {
-          ...rawHostManagement,
-          actions: rawHostManagement.actions.map((action) =>
-            action.key === rawHostManagement.group?.actionKey && action.state.kind === 'ready'
-              ? {
-                  ...action,
-                  state: {
-                    kind: 'ready' as const,
-                    onPress: () => navigation.openHostGroup(action.key),
-                  },
-                }
-              : action,
-          ),
-        };
-  const hand =
-    resolvedActionSurface === 'hidden' ||
-    (resolvedActionSurface === 'menu' && !navigation.isMenuOpen)
-      ? null
-      : buildRoomHand({
-          phase: model.phase,
-          isSubmitting: model.isSubmitting,
-          pendingActionKey: model.pendingActionKey,
-          face: navigation.face,
-          playerActions: model.playerActions,
-          hostManagement,
-          directory,
-          share: share.isAllowed ? share : { isAllowed: false, reason: share.reason },
-          selectionMode,
-          navigation,
-        });
   if (isStage) {
     assertRoomStageShellModel(model);
-    if (resolvedActionSurface !== 'menu') throw new Error('Stage content requires a stage menu');
-  }
-  if (resolvedActionSurface === 'menu') {
     if (!isRoomPlayerActionModelEmpty(model.playerActions)) {
-      throw new Error(`Room phase "${model.phase}" exposes player actions under the stage menu`);
+      throw new Error(`Room phase "${model.phase}" exposes player actions on a stage`);
     }
     if (hostManagement?.task !== null && hostManagement?.task !== undefined) {
-      throw new Error(`Room phase "${model.phase}" exposes a host task under the stage menu`);
+      throw new Error(`Room phase "${model.phase}" exposes a host task on a stage`);
     }
     const invalidAction = hostManagement?.actions.find(
       (action) => action.stageMenuRole === undefined,
@@ -263,23 +230,31 @@ export function RoomShell({
       );
     }
   }
-  const isStageMenuBusy =
-    resolvedActionSurface === 'menu' &&
-    hostManagement !== null &&
-    isSubmissionOwnedBy(model, hostManagement.actions);
-  useEffect(() => {
-    if (navigation.focus === 'stage-menu:trigger') {
-      stageMenuEntryRef.current?.focus({ preventScroll: true });
-      navigation.clearFocus();
-    }
-  }, [navigation]);
+  const zoneInput: RoomActionZoneInput = {
+    phase: model.phase,
+    isHidden: isActionZoneHidden || isStage,
+    isSubmitting: model.isSubmitting,
+    pendingActionKey: model.pendingActionKey,
+    playerActions: model.playerActions,
+    hostManagement,
+    interaction: zoneInteraction,
+    stepTitle,
+    seatHint,
+  };
+  const { zone, pressKey } = useRoomActionZone(buildRoomActionZone(zoneInput));
+  const menu = buildRoomMenu({
+    isSubmitting: model.isSubmitting,
+    pendingActionKey: model.pendingActionKey,
+    playerActions: model.playerActions,
+    hostManagement,
+    directory,
+    share: share.isAllowed ? share : { isAllowed: false, reason: share.reason },
+    zoneKeyIds: listRoomZoneKeyIds(zoneInput),
+  });
+  const isMenuBusy = isMenuSubmitting(menu);
 
   return (
-    <div
-      className="room-shell"
-      data-testid={TESTIDS.roomScreenRoot}
-      data-hand-layout={content.kind === 'seats' ? 'overlay' : 'docked'}
-    >
+    <div className="room-shell" data-testid={TESTIDS.roomScreenRoot}>
       <header
         className="room-header page-header-surface"
         data-testid={TESTIDS.roomHeader}
@@ -298,18 +273,17 @@ export function RoomShell({
         <RoomTitle model={model} />
         <div className="room-header-side" data-side="trailing">
           {trailingExtraActions}
-          {resolvedActionSurface === 'menu' && (
+          {!isRoomMenuEmpty(menu) && (
             <Button
-              ref={stageMenuEntryRef}
               variant="outline"
               size="sm"
-              aria-expanded={navigation.isMenuOpen}
-              aria-busy={isStageMenuBusy}
-              aria-disabled={isStageMenuBusy ? true : undefined}
-              onClick={isStageMenuBusy ? undefined : navigation.openMenu}
-              data-testid={TESTIDS.roomStageMenuButton}
+              aria-haspopup="dialog"
+              aria-expanded={isMenuOpen}
+              aria-busy={isMenuBusy}
+              onClick={() => setIsMenuOpen(true)}
+              data-testid={TESTIDS.roomMenuButton}
             >
-              {isStageMenuBusy && <Spinner size="sm" label="提交中" />}
+              {isMenuBusy && <Spinner size="sm" label="提交中" />}
               菜单
             </Button>
           )}
@@ -335,34 +309,26 @@ export function RoomShell({
             {content.contextHeader !== null && (
               <div className="room-context-header">{content.contextHeader}</div>
             )}
-            {statusInBoard && (
-              <div className="room-board-information">
-                <div className="room-board-status" data-testid={TESTIDS.roomBoardStatus}>
-                  <RoomActionStatus
-                    model={model.playerActions}
-                    isAudioPlaying={model.isAudioPlaying}
-                    hostManagement={hostManagement}
-                    selectionMode={selectionMode}
-                    board={{
-                      phaseLabel,
-                      lobbyTitle,
-                      lobbyDetail:
-                        lobbyAction !== null && seatsMissing > 0 ? `还差 ${seatsMissing} 人` : null,
-                      icon: content.statusIcon ?? null,
-                      gameStatus: content.boardStatus ?? null,
-                      notices: content.statusNotices ?? [],
-                    }}
-                  />
-                </div>
-                {content.beforeSeatBoard}
+            <div className="room-board-information">
+              <div className="room-board-status" data-testid={TESTIDS.roomBoardStatus}>
+                <RoomActionStatus
+                  model={model.playerActions}
+                  isAudioPlaying={model.isAudioPlaying}
+                  board={{
+                    phaseLabel,
+                    lobbyTitle,
+                    lobbyDetail:
+                      lobbyAction !== null && seatsMissing > 0 ? `还差 ${seatsMissing} 人` : null,
+                    icon: content.statusIcon ?? null,
+                    gameStatus: content.boardStatus ?? null,
+                    notices: content.statusNotices ?? [],
+                  }}
+                />
               </div>
-            )}
+              {content.beforeSeatBoard}
+            </div>
             <div className="room-board-scroll">
-              <RoomSeatBoard
-                model={model.seats}
-                header={statusInBoard ? null : content.beforeSeatBoard}
-                footer={content.afterSeatBoard}
-              />
+              <RoomSeatBoard model={model.seats} header={null} footer={content.afterSeatBoard} />
             </div>
           </div>
         ) : content.kind === 'stage' ? (
@@ -371,32 +337,13 @@ export function RoomShell({
           <div className="room-workspace">{content.element}</div>
         )}
       </div>
-      {hand !== null && (
-        <RoomBottomActionPanel>
-          {!statusInBoard && (
-            <RoomActionStatus
-              model={model.playerActions}
-              isAudioPlaying={model.isAudioPlaying}
-              hostManagement={hostManagement}
-              selectionMode={selectionMode}
-            />
-          )}
-          {hand.face.kind === 'host' && <RoomHostTaskHeader model={hostManagement} />}
-          <RoomActionHand
-            hand={hand}
-            focusCardId={navigation.focus}
-            onFocusTargetSettled={navigation.clearFocus}
-            onBack={navigation.back}
-            testId={
-              hand.face.kind === 'menu'
-                ? TESTIDS.roomStageMenuPanel
-                : hand.face.kind === 'host'
-                  ? TESTIDS.roomHostManagementPanel
-                  : undefined
-            }
-          />
-        </RoomBottomActionPanel>
+      {content.kind === 'workspace' && (
+        <div className="room-bottom-status">
+          <RoomActionStatus model={model.playerActions} isAudioPlaying={model.isAudioPlaying} />
+        </div>
       )}
+      <RoomActionZone zone={zone} onKeyPress={pressKey} />
+      <RoomMenuSheet menu={menu} open={isMenuOpen} onClose={() => setIsMenuOpen(false)} />
       <RoomSeatConfirmModal model={model.seatConfirmation} />
       {profile.content !== null && (
         <PlayerProfileCard

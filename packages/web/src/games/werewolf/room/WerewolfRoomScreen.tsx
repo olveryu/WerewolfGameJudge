@@ -33,7 +33,6 @@ import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
 import { StepCardPicker } from '@/features/room/steps/StepCardPicker';
-import { STEP_CANCEL_SELECTION_ACTION_KEY } from '@/features/room/steps/useStepInteraction';
 import type { WerewolfAudioRuntime } from '@/games/werewolf/audio/WerewolfAudioPlayer';
 import { BOARD_STRATEGY } from '@/games/werewolf/components/BoardStrategy/boardStrategyData';
 import { BoardStrategyModal } from '@/games/werewolf/components/BoardStrategy/BoardStrategyModal';
@@ -196,14 +195,12 @@ function WerewolfRoomContent(
   return (
     <RoomShell
       model={shellModel}
-      actionSurface={shellModel.isAudioPlaying ? 'hidden' : 'hand'}
+      isActionZoneHidden={shellModel.isAudioPlaying}
+      zoneInteraction={night.interaction}
+      seatHint={night.seatHint}
+      stepTitle={night.title}
       phaseLabel={phaseLabel}
       lobbyAction={isSetup ? { label: '分配角色', occupiedSeats: viewModel.seats.length } : null}
-      selectionMode={
-        night.seatSelection !== null
-          ? { kind: 'player', escapeActionKey: STEP_CANCEL_SELECTION_ACTION_KEY }
-          : undefined
-      }
       directory={{
         main: isSetup
           ? [
@@ -289,10 +286,7 @@ function WerewolfRoomContent(
               ]
             : []),
         ],
-        openConfiguration:
-          useConfigurationDialog && night.seatSelection === null
-            ? () => setIsConfigurationOpen(true)
-            : null,
+        openConfiguration: useConfigurationDialog ? () => setIsConfigurationOpen(true) : null,
       }}
       content={{
         kind: 'seats',

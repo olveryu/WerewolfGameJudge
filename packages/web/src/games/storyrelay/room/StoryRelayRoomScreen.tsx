@@ -53,7 +53,6 @@ function StoryRelayRoomContent(
   const config = screen.state.config;
   const [information, setInformation] = useState<RoomInformation>(null);
   const isLobby = screen.state.phase === 'lobby';
-  const hasStageMenu = screen.stageHud !== null || screen.state.phase === 'gallery';
   const openGuide = () => setInformation('guide');
   const openConfiguration = () => setInformation('configuration');
   const settings = createStoryRelayRoomSummarySettings(config);
@@ -81,7 +80,6 @@ function StoryRelayRoomContent(
           ? { label: '开始游戏', occupiedSeats: getStoryRelayOccupiedSeatCount(screen.state) }
           : null
       }
-      actionSurface={hasStageMenu ? 'menu' : 'hand'}
       directory={{
         main: [],
         manual: [

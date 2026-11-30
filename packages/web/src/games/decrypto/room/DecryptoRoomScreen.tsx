@@ -69,7 +69,6 @@ function DecryptoRoomContent(
             }
           : null
       }
-      actionSurface={isLobby || screen.state.phase.kind === 'ended' ? 'hand' : 'menu'}
       directory={{
         main: [],
         manual: [

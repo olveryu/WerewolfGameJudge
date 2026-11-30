@@ -2,7 +2,6 @@ import './StepCardPicker.css';
 
 import { defineCopy } from '@game-judge/game-engine/platform/steps';
 
-import { Button } from '@/components/Button';
 import { PickerSheet } from '@/components/PickerSheet';
 import { Pressable } from '@/components/Pressable';
 import { useOverlayContent } from '@/components/useOverlayContent';
@@ -11,7 +10,7 @@ import { showNoticeToast } from '@/utils/alertPresets';
 
 import type { StepCardPickerModel } from './useStepInteraction';
 
-const COPY = defineCopy({ unavailable: '暂不可选', cancel: '取消' });
+const COPY = defineCopy({ unavailable: '暂不可选', cancel: '取消', confirm: '确认' });
 
 /**
  * Displays generic step card options without depending on a particular game or role. Always
@@ -20,7 +19,7 @@ const COPY = defineCopy({ unavailable: '暂不可选', cancel: '取消' });
 export function StepCardPicker({ model }: { readonly model: StepCardPickerModel | null }) {
   const shown = useOverlayContent(model);
   if (shown.content === null) return null;
-  const { title, hint, cards, onPick, onClose } = shown.content;
+  const { title, hint, cards, selectedIndex, onSelect, onClose, confirm } = shown.content;
   return (
     <PickerSheet
       open={shown.open}
@@ -28,6 +27,15 @@ export function StepCardPicker({ model }: { readonly model: StepCardPickerModel 
       onClose={onClose}
       onExitComplete={shown.onExitComplete}
       testId={TESTIDS.stepCardPicker}
+      confirm={{
+        label: confirm?.label ?? COPY.confirm,
+        note: confirm?.note,
+        disabled: confirm === null,
+        loading: confirm?.isSubmitting === true,
+        onConfirm: () => confirm?.onConfirm(),
+        testId: TESTIDS.stepCardConfirm,
+        secondary: { label: COPY.cancel, onClick: onClose },
+      }}
     >
       <div className="step-card-picker">
         <h2 className="step-card-picker-title">{title}</h2>
@@ -42,6 +50,7 @@ export function StepCardPicker({ model }: { readonly model: StepCardPickerModel 
                 key={card.index}
                 fullWidth
                 aria-disabled={isUnavailable}
+                aria-pressed={selectedIndex === card.index}
                 aria-describedby={isUnavailable ? reasonId : undefined}
                 data-testid={TESTIDS.stepCardOption(card.index)}
                 onClick={() => {
@@ -49,10 +58,13 @@ export function StepCardPicker({ model }: { readonly model: StepCardPickerModel 
                     showNoticeToast(COPY.unavailable, card.unavailableReason);
                     return;
                   }
-                  onPick(card.index);
+                  onSelect(card.index);
                 }}
               >
-                <span className="step-card-picker-option">
+                <span
+                  className="step-card-picker-option"
+                  data-selected={selectedIndex === card.index}
+                >
                   <span className="step-card-picker-label">{card.label}</span>
                   {card.unavailableReason !== null && (
                     <span id={reasonId} className="step-card-picker-reason">
@@ -64,9 +76,6 @@ export function StepCardPicker({ model }: { readonly model: StepCardPickerModel 
             );
           })}
         </div>
-        <Button variant="ghost" onClick={onClose}>
-          {COPY.cancel}
-        </Button>
       </div>
     </PickerSheet>
   );

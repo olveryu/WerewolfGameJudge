@@ -34,6 +34,7 @@ import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { isAudioPlaybackLocked } from '@/features/room/model/audioPlaybackLock';
 import { resolveEquippedRevealEffect } from '@/features/room/model/resolveEquippedRevealEffect';
 import type { RevealRoleData } from '@/features/room/model/RevealRoleData';
+import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
 import {
   createShareRoomCapability,
   type RoomCapabilities,
@@ -108,6 +109,11 @@ export interface AvalonRoomScreenState {
   readonly setQuestModalOpen: Dispatch<SetStateAction<boolean>>;
   /** 提前刺杀选人模式：底部「刺杀」按钮开启，座位盘点选由 Screen 的 seatPickHandler 消费并打开刺杀二次确认。 */
   readonly strikePickMode: boolean;
+  /** The night step's confirmation or private notice in progress, and the step's name. */
+  readonly nightZone: {
+    readonly interaction: RoomZoneInteraction | null;
+    readonly title: string | null;
+  };
   readonly setStrikePickMode: Dispatch<SetStateAction<boolean>>;
   /** 对局中的座位盘点选（刺杀 / 湖仙）与其待确认目标。 */
   readonly seatPicking: AvalonSeatPicking;
@@ -340,6 +346,7 @@ export function useAvalonRoomState(
     state,
     shellModel,
     viewModel,
+    nightZone: { interaction: nightInteraction.interaction, title: nightInteraction.title },
     roomCode: room.roomCode,
     userId: user.id,
     mySeat,

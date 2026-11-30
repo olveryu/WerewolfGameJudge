@@ -1,14 +1,11 @@
 .room-shell {
-  --room-hand-height: calc(
-    var(--space-small) + var(--size-hand-card-visible) + env(safe-area-inset-bottom)
-  );
   position: relative;
   display: flex;
   flex-direction: column;
   height: 100vh;
   height: 100dvh;
-  /* Clip, not hidden: the hand sinks below the edge, and a hidden box is still programmatically
-     scrollable, so focusing or scrolling a card into view would shift the whole room upward. */
+  /* Clip, not hidden: a hidden box is still programmatically scrollable, so focusing a control
+     near the edge would shift the whole room upward. */
   overflow: clip;
   padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
@@ -96,37 +93,20 @@
 .room-board-scroll {
   flex: 1;
   min-height: 0;
-  padding: var(--space-medium) var(--space-medium) calc(var(--space-xxlarge) + var(--space-xlarge));
+  padding: var(--space-medium) var(--space-medium) var(--space-xlarge);
   overflow-y: auto;
+  scroll-padding-bottom: var(--space-large);
   overscroll-behavior: contain;
 }
 
-/* Seat layout: the footer is pulled up by one hand height so the hand floats over the board and
-   the room shows around the cards. The board scrolls its last row clear of the hand, and only the
-   footer's own content takes pointer input. */
-.room-shell[data-hand-layout='overlay'] .room-board-scroll {
-  padding-bottom: calc(var(--room-hand-height) + var(--space-large));
+/* Workspace content has no status bar above it: the message and progress sit over the zone. */
+.room-bottom-status {
+  flex-shrink: 0;
+  padding: var(--space-small) var(--space-medium) 0;
 }
 
-.room-shell[data-hand-layout='overlay'] :is(.room-board-scroll, .room-board-column) {
-  scroll-padding-bottom: var(--room-hand-height);
-}
-
-.room-shell[data-hand-layout='overlay'] .bottom-action-panel {
-  position: relative;
-  margin-block-start: calc(-1 * var(--room-hand-height));
-  padding-block-start: 0;
-  pointer-events: none;
-}
-
-.room-shell[data-hand-layout='overlay']
-  .bottom-action-panel:has(> :not(.room-action-hand, .host-task-card:empty)) {
-  padding-block-start: var(--space-small);
-}
-
-.room-shell[data-hand-layout='overlay'] .bottom-action-panel > :not(.room-action-hand),
-.room-shell[data-hand-layout='overlay'] .room-hand-card {
-  pointer-events: auto;
+.room-bottom-status:empty {
+  display: none;
 }
 
 .room-board-information {
@@ -160,12 +140,4 @@
   flex: 1;
   flex-direction: column;
   min-height: 0;
-}
-
-.room-stage-menu {
-  position: absolute;
-  z-index: var(--layer-raised);
-  inset-inline: max(var(--space-medium), env(safe-area-inset-left))
-    max(var(--space-medium), env(safe-area-inset-right));
-  bottom: 0;
 }

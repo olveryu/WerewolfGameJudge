@@ -107,7 +107,6 @@ function SpotmatchRoomContent(
           ? { label: '开始游戏', occupiedSeats: getSpotmatchOccupiedSeatCount(screen.state) }
           : null
       }
-      actionSurface={isPlaying ? 'menu' : 'hand'}
       directory={{
         main: [],
         manual: [

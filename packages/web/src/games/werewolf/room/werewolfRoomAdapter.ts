@@ -306,7 +306,6 @@ export function createWerewolfStepActionList(input: {
       return { actions: roleAction, group: null };
     case GameStatus.Ongoing:
       if (isAudioPlaybackLocked(input.isAudioPlaying)) return EMPTY_ACTIONS;
-      if (step.seatSelection !== null) return { actions: step.actions, group: null };
       if (step.actions.length <= 1) {
         return {
           actions: [
@@ -321,12 +320,9 @@ export function createWerewolfStepActionList(input: {
         group: {
           key: `${viewModel.step?.stepId ?? 'inactive'}:${viewModel.step?.serial ?? 0}`,
           label: viewModel.step?.title ?? '本步行动',
-          icon: 'sparkles-outline',
           audience: 'participant',
           isPending:
             effectiveSeat === null || viewModel.stepSeatStatuses[effectiveSeat]?.kind !== 'vote',
-          testID: TESTIDS.werewolfNightButton('openActionGroup'),
-          backTestID: TESTIDS.werewolfNightButton('closeActionGroup'),
           actions: step.actions,
         },
       };
