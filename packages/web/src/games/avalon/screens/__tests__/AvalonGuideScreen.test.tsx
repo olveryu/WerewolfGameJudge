@@ -1,5 +1,5 @@
 /** AvalonGuideScreen（共享图鉴绑定）: 玩法/角色两段切换、角色详情与 roleId 深链直达。 */
-import { fireEvent, render } from '@testing-library/react';
+import { fireEvent, render, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
 import { AvalonGuideScreen } from '../AvalonGuideScreen';
@@ -52,7 +52,7 @@ describe('AvalonGuideScreen', () => {
     expect(screen.getByText('晚上能看到所有坏人（莫德雷德除外）。')).toBeTruthy();
     expect(screen.getByText('胜利条件')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '关闭梅林介绍' }));
-    expect(screen.queryByText('胜利条件')).toBeNull();
+    await waitFor(() => expect(screen.queryByText('胜利条件')).toBeNull());
   });
 
   it('搜索按展示名与介绍全文过滤', async () => {

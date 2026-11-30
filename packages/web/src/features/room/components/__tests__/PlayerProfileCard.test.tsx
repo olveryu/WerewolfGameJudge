@@ -4,7 +4,7 @@
  */
 import { TOTAL_UNLOCKABLE_COUNT } from '@game-judge/game-engine/product/rewards';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, useLocation } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
@@ -129,7 +129,8 @@ it('opens as a look sheet with a corner close key', async () => {
 
   await userEvent.click(screen.getByRole('button', { name: '关闭玩家资料' }));
 
-  expect(onClose).toHaveBeenCalledOnce();
+  // The sheet plays its exit before it hands the close to the caller.
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
 });
 
 it('draws the equipped frame and flair on the avatar, without the seat pet or entrance', () => {
