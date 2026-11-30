@@ -276,6 +276,42 @@ const NATIVE_ELEMENT_WRAPPER_FILES = [
   'packages/web/src/components/{Button,IconButton,Pressable}.tsx',
 ];
 
+/**
+ * Keys (docs/DESIGN.md「按键」): pages draw a press with the shared Button family — `Button`,
+ * `ButtonLink`, `IconButton`, `Pressable` (a press around the page's own face), `Chip`, `OptionRow`,
+ * `ChoiceCard`. A native `<button>` or a `role="button"` element restarts its own skin, so outside
+ * the files registered here, each with the reason no shared key draws it, both are errors.
+ */
+const BUTTON_PRIMITIVES = {
+  'packages/web/src/components/**/*.tsx':
+    'the shared components: the Button family itself and the composites built on a native button',
+  'packages/web/src/features/drawing/components/DrawingToolbar.tsx':
+    'canvas tool palette: tool, swatch and panel keys sized and inked from the drawing palette',
+  'packages/web/src/features/room/components/RoomSeatTile.tsx':
+    'seat board tile: avatar, frame and seat states are the tile itself',
+  'packages/web/src/features/room/components/RoomHandCardButton.tsx':
+    'hand card: the card face carries the action category and the reveal flip',
+  'packages/web/src/features/room/components/RoomPlayerPickList.tsx':
+    'player pick row: role radio / checkbox with roving focus over the seat list',
+  'packages/web/src/features/room/components/RoomTracks.tsx':
+    'track cell: each cell is a state on the game track grid',
+  'packages/web/src/features/room/components/RoleRevealEffects/**/*.tsx':
+    'role reveal artwork: the tap targets are parts of the effect stage (ends only when it completes)',
+  'packages/web/src/games/spotmatch/room/SpotmatchPlayBoard.tsx':
+    'card symbol: absolutely placed, rotated and scaled per symbol on the round card',
+  'packages/web/src/games/werewolf/components/AIChatBubble/AIChatBubbleFab.tsx':
+    'floating bubble: a dragged, edge-snapped handle with its own pointer gestures',
+  'packages/web/src/games/werewolf/screens/ConfigScreen/components/RoleChip.tsx':
+    'config role chip: kept as is by the #491 ruling (tap to pick, long press for the intro)',
+};
+const BUTTON_KEY_MESSAGE =
+  'Keys are the shared Button, ButtonLink, IconButton, Pressable, Chip, OptionRow or ChoiceCard (docs/DESIGN.md#按键); a native one belongs in BUTTON_PRIMITIVES with its reason.';
+const FORBIDDEN_BUTTON_ELEMENT = { element: 'button', message: BUTTON_KEY_MESSAGE };
+const ROLE_BUTTON_SELECTOR = {
+  selector: "JSXAttribute[name.name='role'][value.value='button']",
+  message: BUTTON_KEY_MESSAGE,
+};
+
 const WEB_PRODUCTION = {
   files: ['packages/web/{src,preview}/**/*.{ts,tsx}'],
   ignores: ['**/__tests__/**', '**/*.test.{ts,tsx}'],
@@ -534,6 +570,7 @@ export default tseslint.config(
         ...UI_STYLE_SELECTORS,
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
+        ROLE_BUTTON_SELECTOR,
       ],
       '@typescript-eslint/no-restricted-types': [
         'error',
@@ -551,7 +588,27 @@ export default tseslint.config(
       'no-restricted-imports': restrictedImports(),
       'react/forbid-elements': [
         'error',
+        {
+          forbid: [...FORBIDDEN_FIELD_ELEMENTS, FORBIDDEN_DIALOG_ELEMENT, FORBIDDEN_BUTTON_ELEMENT],
+        },
+      ],
+    },
+  },
+  // Registered button primitives draw their own native key (reasons in BUTTON_PRIMITIVES).
+  {
+    files: Object.keys(BUTTON_PRIMITIVES),
+    ignores: WEB_PRODUCTION.ignores,
+    rules: {
+      'react/forbid-elements': [
+        'error',
         { forbid: [...FORBIDDEN_FIELD_ELEMENTS, FORBIDDEN_DIALOG_ELEMENT] },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        ...RENAMED_IDENTIFIER_SELECTORS,
+        ...UI_STYLE_SELECTORS,
+        ...AVATAR_RATIO_SELECTORS,
+        ...AVATAR_DRAWING_SELECTORS,
       ],
     },
   },
