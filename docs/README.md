@@ -15,6 +15,7 @@
 | [room-stage-layout-design.md](room-stage-layout-design.md)                                 | 你画我猜 / 你画我猜接龙 / 轮流讲故事进行中舞台布局：标题栏主持管理、信息条、名单抽屉接管、画布占满剩余高度                                                  |
 | [room-hand-and-information-design.md](room-hand-and-information-design.md)                 | 房间手牌与信息区的目标外观、阶段展示与交互体验；不含实现细节                                                                                                |
 | [room-hand-and-information-implementation.md](room-hand-and-information-implementation.md) | 房间手牌与信息区的实施步骤、游戏迁移与验收清单                                                                                                              |
+| [room-action-zone-design.md](room-action-zone-design.md)                                   | 房间行动区重设计的交接实施方案：取代手牌的行动区与菜单、就地确认、逐游戏映射、分阶段实施与验收（方向已确认，未实施）                                        |
 | [game-config-schema-design.md](game-config-schema-design.md)                               | 游戏配置 Schema 驱动：引擎单源描述符 → worker zod → 客户端 GameConfigForm（已实施）                                                                         |
 | [game-review-share-design.md](game-review-share-design.md)                                 | 跨游戏本局复盘与图片分享：声明式复盘文档 + 单一渲染器 + 统一导出链路（设计稿 v2，完全重建）                                                                 |
 | [step-action-redesign.md](step-action-redesign.md)                                         | 步骤与动作重设计：狼人杀夜间步骤机制、共享展示与跨游戏交互统一（已实施）                                                                                    |
