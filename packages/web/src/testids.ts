@@ -529,6 +529,8 @@ export const TESTIDS = {
   homeSpotlightRole: 'home-spotlight-role',
   /** Home werewolf spotlight: the card's front face (aria-hidden until it has flipped in). */
   homeSpotlightFront: 'home-spotlight-front',
+  /** Home werewolf spotlight: the turning card (its `data-phase` drives the flip). */
+  homeSpotlightFlipper: 'home-spotlight-flipper',
 
   // Feedback (AnnouncementModal)
   feedbackInput: 'feedback-input',

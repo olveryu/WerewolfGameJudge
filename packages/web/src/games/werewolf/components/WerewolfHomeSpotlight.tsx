@@ -93,7 +93,11 @@ export function WerewolfHomeSpotlight() {
 
   return (
     <section className="werewolf-spotlight" aria-label="今日角色">
-      <div className="werewolf-spotlight-flipper" data-phase={phase}>
+      <div
+        className="werewolf-spotlight-flipper"
+        data-phase={phase}
+        data-testid={TESTIDS.homeSpotlightFlipper}
+      >
         <div className="werewolf-spotlight-face werewolf-spotlight-back" aria-hidden={showsFront}>
           <IconHelpCircleOutline className="werewolf-spotlight-back-icon" aria-hidden />
           <span className="werewolf-spotlight-back-text">猜猜今天是谁？</span>
