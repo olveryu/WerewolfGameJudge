@@ -60,18 +60,17 @@ export function CountryFilter({
         <span className="admin-filter-value">{countryLabel(value)}</span>
         <IconChevronDown aria-hidden />
       </Button>
-      {open && (
-        <PickerSheet
-          title="选择国家"
-          header={{ description: '按用户最近一次接入地区筛选。', closeLabel: '关闭选择国家' }}
-          onClose={() => setOpen(false)}
-        >
-          <div className="admin-choice-list">
-            {option('')}
-            <AsyncBoundary query={query}>{(data) => data.countries.map(option)}</AsyncBoundary>
-          </div>
-        </PickerSheet>
-      )}
+      <PickerSheet
+        open={open}
+        title="选择国家"
+        header={{ description: '按用户最近一次接入地区筛选。', closeLabel: '关闭选择国家' }}
+        onClose={() => setOpen(false)}
+      >
+        <div className="admin-choice-list">
+          {option('')}
+          <AsyncBoundary query={query}>{(data) => data.countries.map(option)}</AsyncBoundary>
+        </div>
+      </PickerSheet>
     </>
   );
 }

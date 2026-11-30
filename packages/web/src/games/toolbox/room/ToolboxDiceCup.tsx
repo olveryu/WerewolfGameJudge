@@ -41,6 +41,9 @@ const CUP_STATUS: Readonly<Record<CupPresentation, string>> = {
 };
 
 export interface ToolboxDiceDialogProps {
+  readonly open: boolean;
+  /** After the exit has played (`useOverlayContent`). */
+  readonly onExitComplete: () => void;
   readonly cup: ToolboxDiceCupState;
   /** 有命令在途或连接不可提交时为 true；只禁用操作，不改变展示。 */
   readonly isLocked: boolean;
@@ -90,6 +93,8 @@ function useDiceRoll(onRoll: () => Promise<boolean>) {
 
 /** 本人的骰盅弹窗；盖上骰盅只是本机展示，掀开由房间保存。 */
 export function ToolboxDiceDialog({
+  open,
+  onExitComplete,
   cup,
   isLocked,
   onRoll,
@@ -133,9 +138,11 @@ export function ToolboxDiceDialog({
   };
   return (
     <PanelDialog
+      open={open}
       title="我的骰盅"
       dismissOnEscape
       onClose={onClose}
+      onExitComplete={onExitComplete}
       footer={
         <Button disabled={isBusy} onClick={() => void roll()}>
           摇骰

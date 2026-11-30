@@ -305,8 +305,14 @@ custom property (the dice cup's shake, the home spotlight's flip). The raw scale
 Every dialog exit has its own keyframes (`app-dialog-fade-out`, `app-dialog-pop-out`,
 `app-dialog-slide-down`, `app-dialog-slide-out-end` in `AppDialog.css`), never the entrance in
 reverse: the presence machine keeps a closing surface mounted only while an animation other than
-its entrance runs. A shell that is open while mounted (`PickerSheet`, `InfoSheet`, `PanelDialog`)
-plays its exit before it calls the caller's close (`useExitThenClose` in `AppDialog.tsx`).
+its entrance runs. Every overlay shell (`DecisionDialog`, `AlertDialog`, `PickerSheet`,
+`InfoSheet`, `PanelDialog`, the role cards, the gacha results) is controlled: the caller passes
+`open`, the shell calls `onClose` at once on a close request, and Ark's presence
+(`lazyMount unmountOnExit`) plays the exit before it unmounts the content. A caller that shows
+data keeps the last value through the exit with `useOverlayContent` (`components/useOverlayContent.ts`:
+`open` is the value being non-null, `content` the held value, `onExitComplete` drops it), so
+closing, confirming and a phase moving on all play the same exit. A role card behind the reveal
+gate opens with `useRoleCardPresence` (`features/room/components/useRoleCardPresence.ts`).
 
 Reduced motion follows Modern Web Guidance (`motion`): no global `animation-duration: 0.01ms`.
 Colour, background and shadow transitions always run. Movement (transform, translate, scale,

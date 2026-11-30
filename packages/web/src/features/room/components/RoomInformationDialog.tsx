@@ -1,10 +1,14 @@
 import type { ReactNode } from 'react';
 
 import { PanelDialog } from '@/components/PanelDialog';
+import { useOverlayContent } from '@/components/useOverlayContent';
 
 export type RoomInformation = 'guide' | 'configuration' | null;
 
-/** Displays the room's guide or configuration using the shared dialog behavior. */
+/**
+ * Displays the room's guide or configuration using the shared dialog behavior; the closing panel
+ * keeps what it showed while its exit plays, and switching between the two swaps the content.
+ */
 export function RoomInformationDialog({
   information,
   guideTitle,
@@ -18,13 +22,13 @@ export function RoomInformationDialog({
   readonly configuration: ReactNode;
   readonly onClose: () => void;
 }) {
-  if (information === null) return null;
-  const isGuide = information === 'guide';
+  const shown = useOverlayContent(information);
+  if (shown.content === null) return null;
+  const isGuide = shown.content === 'guide';
   return (
-    // Guide and configuration are two surfaces: switching mounts the other one open instead of
-    // handing new content to a surface that is still playing its exit.
     <PanelDialog
-      key={information}
+      open={shown.open}
+      onExitComplete={shown.onExitComplete}
       title={isGuide ? guideTitle : '本局配置'}
       onClose={onClose}
       dismissOnEscape

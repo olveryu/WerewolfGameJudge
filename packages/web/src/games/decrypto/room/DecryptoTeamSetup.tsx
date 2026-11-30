@@ -167,7 +167,10 @@ function TeamColumn({
   );
 }
 
-/** Mandatory post-start team setup: a large panel with no way out until the host confirms. */
+/**
+ * Mandatory post-start team setup: a large panel with no way out until the host confirms. It is
+ * the stage of the teams phase, so it is open for the whole phase and leaves with it.
+ */
 export function DecryptoTeamSetup({ screen }: { readonly screen: DecryptoRoomScreenState }) {
   const phase = screen.state.phase;
   if (phase.kind !== 'teams') return null;
@@ -178,6 +181,7 @@ export function DecryptoTeamSetup({ screen }: { readonly screen: DecryptoRoomScr
     DECRYPTO_TEAMS.some((team) => phase.encryptors[team] === null);
   return (
     <PanelDialog
+      open
       title="确认分队与出题人"
       subtitle={screen.isHost ? '每队至少 2 人' : '每队至少 2 人，等待房主确认分队'}
       testId={TESTIDS.decryptoTeamDialog}

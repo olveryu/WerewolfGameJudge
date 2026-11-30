@@ -55,7 +55,7 @@ function RankingHarness() {
         controlledSeat={null}
         action={{ label: '总排名', isOpen, onOpen: () => setIsOpen(true) }}
       />
-      {isOpen && <DrawGuessRankingSheet rows={rows} onClose={() => setIsOpen(false)} />}
+      {isOpen && <DrawGuessRankingSheet open rows={rows} onClose={() => setIsOpen(false)} />}
     </>
   );
 }

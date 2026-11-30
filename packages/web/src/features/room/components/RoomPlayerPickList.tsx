@@ -81,6 +81,9 @@ function seatForRadioKey(
 
 /** What both pick shells take: the seats, eligibility and game copy. */
 interface RoomPlayerPickProps {
+  readonly open: boolean;
+  /** After the exit has played (`useOverlayContent`). */
+  readonly onExitComplete?: () => void;
   readonly title: string;
   readonly titleIcon?: RoomPlayerPickTitleIcon;
   /** One line under the title saying what to pick. */
@@ -233,8 +236,10 @@ export function RoomPlayerPickSheet({
   const count = countLabel(props.mode, selection.length);
   return (
     <PickerSheet
+      open={props.open}
       title={props.title}
       onClose={props.onClose}
+      onExitComplete={props.onExitComplete}
       testId={testIds.modal}
       confirm={{
         label: resolveConfirmLabel(props.confirmLabel, selection.length),
@@ -283,8 +288,9 @@ export function RoomPlayerPickDialog({
   const { selection, list } = useRoomPlayerPick({ ...props, rowTestId: testIds.row });
   return (
     <DecisionDialog
-      open
+      open={props.open}
       onClose={props.isSubmitting ? null : props.onClose}
+      onExitComplete={props.onExitComplete}
       title={
         <span className="room-player-pick-dialog-title">
           <TitleMark icon={props.titleIcon} />

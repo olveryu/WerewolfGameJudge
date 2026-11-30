@@ -200,19 +200,14 @@ function DrawGuessRoomContent({ entryController, ...props }: DrawGuessRoomConten
             onClose={() => setInformation(null)}
           />
           {screen.reviewOverlay}
-          {isRankingOpen && (
-            <DrawGuessRankingSheet
-              rows={buildDrawGuessScoreboardRows(
-                screen.viewModel,
-                screen.effectiveSeat,
-                (seat) => ({
-                  roundScore: null,
-                  totalScore: screen.viewModel.scores[seat] ?? 0,
-                }),
-              )}
-              onClose={() => setIsRankingOpen(false)}
-            />
-          )}
+          <DrawGuessRankingSheet
+            open={isRankingOpen}
+            rows={buildDrawGuessScoreboardRows(screen.viewModel, screen.effectiveSeat, (seat) => ({
+              roundScore: null,
+              totalScore: screen.viewModel.scores[seat] ?? 0,
+            }))}
+            onClose={() => setIsRankingOpen(false)}
+          />
         </>
       }
     />

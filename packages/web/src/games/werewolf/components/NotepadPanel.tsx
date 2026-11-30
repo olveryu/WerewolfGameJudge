@@ -13,6 +13,7 @@ import { Chip } from '@/components/Chip';
 import { PickerSheet } from '@/components/PickerSheet';
 import { Pressable } from '@/components/Pressable';
 import { TextArea } from '@/components/TextArea';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { FACTION_COLOR_MAP } from '@/games/werewolf/screens/ConfigScreen/configHelpers';
 import type {
   NotepadSheriffCandidateStatus,
@@ -104,12 +105,16 @@ function NotepadCard({
 }
 
 function RolePickerSheet({
+  open,
+  onExitComplete,
   seat,
   selectedRoleId,
   roleTags,
   onSelect,
   onClose,
 }: {
+  readonly open: boolean;
+  readonly onExitComplete: () => void;
   readonly seat: number;
   readonly selectedRoleId: RoleId | null;
   readonly roleTags: readonly RoleTagInfo[];
@@ -118,8 +123,10 @@ function RolePickerSheet({
 }) {
   return (
     <PickerSheet
+      open={open}
       title={`座位 ${seat} · 角色猜测`}
       onClose={onClose}
+      onExitComplete={onExitComplete}
       header={{ description: null, closeLabel: '关闭角色猜测' }}
     >
       <div className="notepad-role-grid">
@@ -161,6 +168,7 @@ export function NotepadPanel({
   readonly onSetRole: (seat: number, roleId: RoleId | null) => void;
 }) {
   const [pickerSeat, setPickerSeat] = useState<number | null>(null);
+  const picker = useOverlayContent(pickerSeat);
   const seats = Array.from({ length: playerCount }, (_, index) => index + 1);
 
   const findTag = (roleId: RoleId | null): RoleTagInfo | null =>
@@ -183,10 +191,12 @@ export function NotepadPanel({
           />
         ))}
       </ul>
-      {pickerSeat !== null && (
+      {picker.content !== null && (
         <RolePickerSheet
-          seat={pickerSeat}
-          selectedRoleId={state.roleGuesses[pickerSeat] ?? null}
+          open={picker.open}
+          onExitComplete={picker.onExitComplete}
+          seat={picker.content}
+          selectedRoleId={state.roleGuesses[picker.content] ?? null}
           roleTags={roleTags}
           onSelect={(seat, roleId) => {
             onSetRole(seat, roleId);

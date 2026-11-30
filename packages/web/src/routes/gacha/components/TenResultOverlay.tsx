@@ -95,6 +95,9 @@ function ResultCell({ item, index, productUi, sceneHostRef, scrollRootRef }: Res
 }
 
 interface TenResultOverlayProps {
+  open: boolean;
+  /** After the exit has played (`useOverlayContent`); the fixed bench never closes. */
+  onExitComplete?: () => void;
   results: readonly DrawResultItem[];
   drawType: 'normal' | 'golden';
   productUi: ClientProductUi;
@@ -104,6 +107,8 @@ interface TenResultOverlayProps {
 
 /** The multi-draw results, grouped by rarity from mythic down, with the duplicate shard total. */
 export function TenResultOverlay({
+  open,
+  onExitComplete,
   results,
   drawType,
   productUi,
@@ -117,10 +122,11 @@ export function TenResultOverlay({
   const isGolden = drawType === 'golden';
   return (
     <AppDialog.Root
-      open
+      open={open}
       onOpenChange={(details) => {
         if (!details.open) onClose();
       }}
+      onExitComplete={onExitComplete}
       closeOnInteractOutside={false}
       lazyMount
       unmountOnExit
@@ -128,7 +134,11 @@ export function TenResultOverlay({
       <AppDialog.Portal>
         <AppDialog.Backdrop tone="scrim" />
         <AppDialog.Positioner className="gacha-result-positioner" style={GACHA_PALETTE_VARS}>
-          <AppDialog.Content className="ten-result-card" data-testid="gacha-ten-result">
+          <AppDialog.Content
+            className="ten-result-card"
+            motion="pop-exit"
+            data-testid="gacha-ten-result"
+          >
             <ResidentSceneLayer hostRef={sceneHostRef} />
             <span className="ten-result-close">
               <IconButton label="关闭" icon={<IconClose aria-hidden />} onClick={onClose} />

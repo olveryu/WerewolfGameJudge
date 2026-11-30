@@ -103,7 +103,7 @@ describe('NotepadScreen', () => {
             templateRoles: ['wolf', 'seer', 'villager'],
           }),
         }}
-        surface={{ kind: 'dialog', onClose }}
+        surface={{ kind: 'dialog', open: true, onClose, onExitComplete: () => undefined }}
       />,
     );
     const panel = screen.getByRole('dialog', { name: '笔记' });

@@ -14,6 +14,7 @@ import { useRef, useState } from 'react';
 
 import { AppDialog } from '@/components/AppDialog';
 import { BottomSheet } from '@/components/BottomSheet';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
 import IconAdd from '~icons/ion/add';
 import IconArrowBack from '~icons/ion/arrow-back';
@@ -215,7 +216,6 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
   }
   const selectedSwatch = props.palette.find((swatch) => sameColor(swatch.value, props.color));
 
-  const sheetTitle = activePanel === 'tool' ? '绘画工具' : '画笔粗细';
   const closePanel = () => {
     setActivePanel(null);
     setIsColorPickerVisible(false);
@@ -252,6 +252,8 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
   };
 
   const isPanelOpen = activePanel !== null && !disabled;
+  const sheet = useOverlayContent(isPanelOpen && activePanel !== 'color' ? activePanel : null);
+  const sheetTitle = sheet.content === 'tool' ? '绘画工具' : '画笔粗细';
 
   return (
     <div className="drawing-toolbar">
@@ -404,14 +406,19 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
         </AppDialog.Portal>
       </AppDialog.Root>
 
-      {isPanelOpen && activePanel !== 'color' && (
-        <BottomSheet title={sheetTitle} onClose={closePanel}>
+      {sheet.content !== null && (
+        <BottomSheet
+          open={sheet.open}
+          title={sheetTitle}
+          onClose={closePanel}
+          onExitComplete={sheet.onExitComplete}
+        >
           <div className="drawing-toolbar-sheet">
             <div className="drawing-toolbar-panel-header">
               <h2 className="drawing-toolbar-panel-title">{sheetTitle}</h2>
               <PanelCloseButton onClick={closePanel} />
             </div>
-            {activePanel === 'tool' && (
+            {sheet.content === 'tool' && (
               <div className="drawing-toolbar-option-grid">
                 {TOOL_OPTIONS.map((option) => (
                   <ToolButton
@@ -441,7 +448,7 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
                 />
               </div>
             )}
-            {activePanel === 'width' && (
+            {sheet.content === 'width' && (
               <div className="drawing-toolbar-option-grid">
                 {props.widths.map((width) => (
                   <button

@@ -3,6 +3,7 @@ import './RoomTrack.css';
 import { useState } from 'react';
 
 import { InfoSheet } from '@/components/InfoSheet';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import type { RoomTrack, RoomTrackCell } from '@/features/room/model/RoomBoardStatus';
 
 function RoomTrackCellContent({ cell }: { readonly cell: RoomTrackCell }) {
@@ -19,6 +20,7 @@ function RoomTrackCellContent({ cell }: { readonly cell: RoomTrackCell }) {
 /** Public tracks drawn from data; a cell with a detail opens its read-only rule explanation. */
 export function RoomTracks({ tracks }: { readonly tracks: readonly RoomTrack[] }) {
   const [openDetail, setOpenDetail] = useState<NonNullable<RoomTrackCell['detail']> | null>(null);
+  const shownDetail = useOverlayContent(openDetail);
   return (
     <>
       <div className="room-track-group">
@@ -52,13 +54,15 @@ export function RoomTracks({ tracks }: { readonly tracks: readonly RoomTrack[] }
           </div>
         ))}
       </div>
-      {openDetail !== null && (
+      {shownDetail.content !== null && (
         <InfoSheet
-          title={openDetail.title}
+          open={shownDetail.open}
+          title={shownDetail.content.title}
           onClose={() => setOpenDetail(null)}
-          header={{ description: null, closeLabel: `关闭${openDetail.title}` }}
+          onExitComplete={shownDetail.onExitComplete}
+          header={{ description: null, closeLabel: `关闭${shownDetail.content.title}` }}
         >
-          <p className="room-track-detail">{openDetail.body}</p>
+          <p className="room-track-detail">{shownDetail.content.body}</p>
         </InfoSheet>
       )}
     </>

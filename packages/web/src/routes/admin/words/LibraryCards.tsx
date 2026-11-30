@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { Checkbox } from '@/components/Checkbox';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import type {
   GameWordGame,
   WordLibraryItem,
@@ -87,9 +88,14 @@ export function LibraryCards({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [notice, setNotice] = useState('');
   const [drawerItem, setDrawerItem] = useState<WordLibraryItem | null>(null);
+  const drawer = useOverlayContent(drawerItem);
+  const shownDrawerItem = drawer.content;
   const [dialogQueue, setDialogQueue] = useState<
     readonly { batchId: string; totalGroups: number; confirmation: SubmissionConfirmation }[]
   >([]);
+  // The next queued batch replaces the dialog in place; the last one plays its exit.
+  const dialogPresence = useOverlayContent(dialogQueue[0] ?? null);
+  const shownDialog = dialogPresence.content;
   const allRef = useRef<HTMLInputElement>(null);
   const items = data.items;
   const selectedItems = items.filter((item) => selected.has(item.id));
@@ -210,7 +216,6 @@ export function LibraryCards({
     humanApprovable.length > 0 ||
     unendorsable.length > 0 ||
     dismissable.length > 0;
-  const activeDialog = dialogQueue[0];
   return (
     <>
       {noticeElement}
@@ -312,13 +317,15 @@ export function LibraryCards({
         onPrevious={onPrevious}
         onNext={onNext}
       />
-      {drawerItem !== null && (
+      {shownDrawerItem !== null && (
         <SubmissionItemDrawer
-          batchId={drawerItem.batchId}
-          item={drawerItem}
+          open={drawer.open}
+          onExitComplete={drawer.onExitComplete}
+          batchId={shownDrawerItem.batchId}
+          item={shownDrawerItem}
           onClose={() => setDrawerItem(null)}
           onAction={(confirmation) => {
-            const batchId = drawerItem.batchId;
+            const { batchId } = shownDrawerItem;
             setDrawerItem(null);
             queueSubmissionAction(
               confirmation.action,
@@ -327,15 +334,17 @@ export function LibraryCards({
           }}
         />
       )}
-      {activeDialog !== undefined && (
+      {shownDialog !== null && (
         <SubmissionActionDialog
-          key={activeDialog.batchId}
-          batchId={activeDialog.batchId}
-          confirmation={activeDialog.confirmation}
-          multiBatch={activeDialog.totalGroups > 1}
+          key={shownDialog.batchId}
+          open={dialogPresence.open}
+          onExitComplete={dialogPresence.onExitComplete}
+          batchId={shownDialog.batchId}
+          confirmation={shownDialog.confirmation}
+          multiBatch={shownDialog.totalGroups > 1}
           onClose={() => setDialogQueue((current) => current.slice(1))}
           onComplete={() =>
-            completeDialog(activeDialog.confirmation.action, activeDialog.confirmation.items.length)
+            completeDialog(shownDialog.confirmation.action, shownDialog.confirmation.items.length)
           }
         />
       )}

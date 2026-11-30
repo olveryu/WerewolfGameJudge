@@ -278,7 +278,7 @@ it('lets the overdue Secret Hitler host retry public-result settlement', () => {
   }
 });
 
-it('shows a pending private investigation only to its president until explicit acknowledgement', () => {
+it('shows a pending private investigation only to its president until explicit acknowledgement', async () => {
   const state = buildSecrethitlerPhaseStates().get('investigationResult');
   if (state === undefined || state.phase.kind !== 'investigationResult')
     throw new Error('Missing investigation result fixture');
@@ -306,7 +306,9 @@ it('shows a pending private investigation only to its president until explicit a
       screen={{ ...props, viewModel: getSecrethitlerViewModel(state, null) }}
     />,
   );
-  expect(screen.queryByRole('dialog', { name: '私密调查结果' })).not.toBeInTheDocument();
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: '私密调查结果' })).not.toBeInTheDocument(),
+  );
 });
 
 it('allows assigning roles when every occupied seat is a bot', () => {
@@ -427,7 +429,16 @@ it('keeps terminal details behind the shared record dialog and preserves results
   expect(screen.getByText(/获胜/)).toBeInTheDocument();
   expect(screen.queryByText('1 号 · 房主（你）')).not.toBeInTheDocument();
   const onClose = vi.fn();
-  rerender(<SecrethitlerHistoryDialog state={state} view={view} mySeat={0} onClose={onClose} />);
+  rerender(
+    <SecrethitlerHistoryDialog
+      open
+      onExitComplete={() => undefined}
+      state={state}
+      view={view}
+      mySeat={0}
+      onClose={onClose}
+    />,
+  );
   expect(screen.getByRole('dialog', { name: '对局记录' })).toBeInTheDocument();
   expect(screen.getByText('1 号 · 房主（你）')).toBeInTheDocument();
   expect(screen.getAllByText(/（机器人）/)).toHaveLength(6);

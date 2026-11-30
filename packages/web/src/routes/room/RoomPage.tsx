@@ -10,6 +10,7 @@ import { useLocation, useNavigate, useParams, useRouteError } from 'react-router
 
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { PanelDialog } from '@/components/PanelDialog';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { useServices } from '@/contexts/ServiceContext';
 import { RequireUser } from '@/features/auth/RequireUser';
 import { type RoomRecord, UnsupportedRoomGameTypeError } from '@/features/room/model/RoomDirectory';
@@ -42,6 +43,8 @@ function GameRoom({ room }: { readonly room: RoomRecord }) {
   const [isMusicSettingsOpen, setIsMusicSettingsOpen] = useState(false);
   const [isRoomSettingsOpen, setIsRoomSettingsOpen] = useState(false);
   const [isUserSettingsOpen, setIsUserSettingsOpen] = useState(false);
+  // The settings form lives in the dialog's caller-side hooks, so it stays mounted through the exit.
+  const roomSettings = useOverlayContent(isRoomSettingsOpen || null);
   const [entryReason] = useState<RoomEntryReason>(() =>
     isRoomLocationState(location.state) ? 'created' : null,
   );
@@ -61,31 +64,34 @@ function GameRoom({ room }: { readonly room: RoomRecord }) {
         onOpenRoomSettings={() => setIsRoomSettingsOpen(true)}
         onOpenUserSettings={() => setIsUserSettingsOpen(true)}
       />
-      {isRoomSettingsOpen && (
-        <RoomConfigDialog roomCode={room.roomCode} onClose={() => setIsRoomSettingsOpen(false)} />
+      {roomSettings.content !== null && (
+        <RoomConfigDialog
+          roomCode={room.roomCode}
+          open={roomSettings.open}
+          onClose={() => setIsRoomSettingsOpen(false)}
+          onExitComplete={roomSettings.onExitComplete}
+        />
       )}
-      {isMusicSettingsOpen && (
-        <PanelDialog
-          title="音乐设置"
-          onClose={() => setIsMusicSettingsOpen(false)}
-          footer={null}
-          isContentFlush
-          dismissOnEscape
-        >
-          <MusicSettingsContent />
-        </PanelDialog>
-      )}
-      {isUserSettingsOpen && (
-        <PanelDialog
-          title="用户设置"
-          onClose={() => setIsUserSettingsOpen(false)}
-          footer={null}
-          isContentFlush
-          dismissOnEscape
-        >
-          <SettingsContent />
-        </PanelDialog>
-      )}
+      <PanelDialog
+        open={isMusicSettingsOpen}
+        title="音乐设置"
+        onClose={() => setIsMusicSettingsOpen(false)}
+        footer={null}
+        isContentFlush
+        dismissOnEscape
+      >
+        <MusicSettingsContent />
+      </PanelDialog>
+      <PanelDialog
+        open={isUserSettingsOpen}
+        title="用户设置"
+        onClose={() => setIsUserSettingsOpen(false)}
+        footer={null}
+        isContentFlush
+        dismissOnEscape
+      >
+        <SettingsContent />
+      </PanelDialog>
     </>
   );
 }

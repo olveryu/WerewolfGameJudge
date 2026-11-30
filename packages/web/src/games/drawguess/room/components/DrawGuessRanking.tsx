@@ -7,14 +7,17 @@ import { DrawGuessScoreboard, type DrawGuessScoreboardRow } from './DrawGuessSco
  * The bar draws the entry; this sheet is only what it opens.
  */
 export function DrawGuessRankingSheet({
+  open,
   rows,
   onClose,
 }: {
+  readonly open: boolean;
   readonly rows: readonly DrawGuessScoreboardRow[];
   readonly onClose: () => void;
 }) {
   return (
     <InfoSheet
+      open={open}
       title="本局总排名"
       onClose={onClose}
       header={{ description: '累计总分排名 · 同分并列', closeLabel: '关闭总排名' }}

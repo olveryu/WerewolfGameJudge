@@ -55,7 +55,7 @@ function renderDialog() {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={['/room/2468']}>
-        <ConfigScreen session={session} dialog={{ roomCode: '2468', onClose }} />
+        <ConfigScreen session={session} dialog={{ roomCode: '2468', open: true, onClose }} />
       </MemoryRouter>
     </QueryClientProvider>,
   );

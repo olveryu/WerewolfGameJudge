@@ -65,6 +65,7 @@ function renderModal(
   const onClose = vi.fn();
   const utils = render(
     <AvalonTeamPickModal
+      open
       viewModel={nominateViewModel(overrides)}
       kind={kind}
       isSubmitting={isSubmitting}

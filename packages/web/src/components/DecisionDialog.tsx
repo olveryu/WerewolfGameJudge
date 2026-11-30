@@ -33,6 +33,8 @@ interface DecisionDialogProps {
    * itself (a settlement panel that advances on its own), so the user cannot dismiss it.
    */
   onClose: (() => void) | null;
+  /** After the exit has played (`useOverlayContent` releases held content here). */
+  onExitComplete?: () => void;
   /** Dialog heading; also its accessible name. */
   title: ReactNode;
   /** Keeps the heading for assistive technology only (the content shows its own name). */
@@ -82,6 +84,7 @@ interface DecisionDialogProps {
 export function DecisionDialog({
   open,
   onClose,
+  onExitComplete,
   title,
   subtitle,
   subtitleTone = 'secondary',
@@ -111,6 +114,7 @@ export function DecisionDialog({
       onOpenChange={(details) => {
         if (!details.open && isDismissible) onClose();
       }}
+      onExitComplete={onExitComplete}
       lazyMount
       unmountOnExit
     >

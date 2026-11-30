@@ -25,6 +25,7 @@ import { PanelDialog } from '@/components/PanelDialog';
 import { SegmentedChoice } from '@/components/Tabs';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { API_BASE_URL } from '@/config/api';
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
 import { wordSubmissionsApi } from '@/features/admin/services/wordSubmissionsApi';
@@ -60,6 +61,9 @@ export function SubmissionAgentsPage() {
     adminQueryOptions('word-submissions', { kind: 'agents' }, wordSubmissionsApi.agents),
   );
   const [dialog, setDialog] = useState<AgentDialog | null>(null);
+  const closing = useOverlayContent(dialog);
+  const shown = closing.content;
+  const presence = { open: closing.open, onExitComplete: closing.onExitComplete };
   if (!isGameWordGame(game))
     return (
       <div className="admin-content">
@@ -71,8 +75,8 @@ export function SubmissionAgentsPage() {
     );
   const now = query.dataUpdatedAt;
   const selected =
-    dialog?.kind === 'detail' || dialog?.kind === 'edit'
-      ? query.data?.agents.find((agent) => agent.id === dialog.id)
+    shown?.kind === 'detail' || shown?.kind === 'edit'
+      ? query.data?.agents.find((agent) => agent.id === shown.id)
       : undefined;
   return (
     <>
@@ -169,31 +173,34 @@ export function SubmissionAgentsPage() {
         </Panel>
         <ConnectionInstructions />
       </div>
-      {dialog?.kind === 'new' && (
+      {shown?.kind === 'new' && (
         <AgentEditor
+          {...presence}
           onClose={() => setDialog(null)}
           onIssued={(issued) => setDialog({ kind: 'credential', issued })}
           onSaved={() => setDialog(null)}
         />
       )}
-      {selected !== undefined && dialog?.kind === 'detail' && (
+      {selected !== undefined && shown?.kind === 'detail' && (
         <AgentDetails
+          {...presence}
           agent={selected}
           onClose={() => setDialog(null)}
           onIssued={(issued) => setDialog({ kind: 'credential', issued })}
           onEdit={() => setDialog({ kind: 'edit', id: selected.id })}
         />
       )}
-      {selected !== undefined && dialog?.kind === 'edit' && (
+      {selected !== undefined && shown?.kind === 'edit' && (
         <AgentEditor
+          {...presence}
           agent={selected}
           onClose={() => setDialog({ kind: 'detail', id: selected.id })}
           onSaved={() => setDialog({ kind: 'detail', id: selected.id })}
           onIssued={(issued) => setDialog({ kind: 'credential', issued })}
         />
       )}
-      {dialog?.kind === 'credential' && (
-        <OneTimeCredential issued={dialog.issued} onClose={() => setDialog(null)} />
+      {shown?.kind === 'credential' && (
+        <OneTimeCredential {...presence} issued={shown.issued} onClose={() => setDialog(null)} />
       )}
     </>
   );
@@ -250,12 +257,20 @@ function ConnectionInstructions() {
   );
 }
 
+/** Where each dialog is open, and its exit hook; the page holds the closing dialog. */
+interface DialogPresence {
+  readonly open: boolean;
+  readonly onExitComplete: () => void;
+}
+
 function AgentEditor({
+  open,
+  onExitComplete,
   agent,
   onClose,
   onIssued,
   onSaved,
-}: {
+}: DialogPresence & {
   agent?: WordSubmissionAgent;
   onClose: () => void;
   onIssued: (issued: IssuedCredential) => void;
@@ -278,6 +293,8 @@ function AgentEditor({
   });
   return (
     <PanelDialog
+      open={open}
+      onExitComplete={onExitComplete}
       title={agent === undefined ? '新建 Agent 授权' : '修改 Agent 授权'}
       closeLabel="关闭授权表单"
       dismissOnEscape
@@ -422,11 +439,13 @@ function AuthorizationFields({
 }
 
 function AgentDetails({
+  open,
+  onExitComplete,
   agent,
   onClose,
   onIssued,
   onEdit,
-}: {
+}: DialogPresence & {
   agent: WordSubmissionAgent;
   onClose: () => void;
   onIssued: (issued: IssuedCredential) => void;
@@ -452,6 +471,8 @@ function AgentDetails({
   }
   return (
     <PanelDialog
+      open={open}
+      onExitComplete={onExitComplete}
       presentation="side"
       title={agent.name}
       dismissOnEscape
@@ -542,7 +563,12 @@ function AgentDetails({
   );
 }
 
-function OneTimeCredential({ issued, onClose }: { issued: IssuedCredential; onClose: () => void }) {
+function OneTimeCredential({
+  open,
+  onExitComplete,
+  issued,
+  onClose,
+}: DialogPresence & { issued: IssuedCredential; onClose: () => void }) {
   const [feedback, setFeedback] = useState('');
   async function copy() {
     try {
@@ -555,7 +581,8 @@ function OneTimeCredential({ issued, onClose }: { issued: IssuedCredential; onCl
   }
   return (
     <DecisionDialog
-      open
+      open={open}
+      onExitComplete={onExitComplete}
       role="alertdialog"
       title="请立即保存完整凭证"
       onClose={null}

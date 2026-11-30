@@ -4,6 +4,7 @@ import './SecrethitlerRoomScreen.css';
 import {
   getSecrethitlerOccupiedSeatCount,
   getSecrethitlerRoleCounts,
+  getSecrethitlerViewModel,
   type SecrethitlerPolicy,
   type SecrethitlerState,
   type SecrethitlerViewModel,
@@ -14,6 +15,7 @@ import { useNavigate } from 'react-router';
 import { Button } from '@/components/Button';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { PanelDialog } from '@/components/PanelDialog';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
 import { RevealRoleCardModal } from '@/features/room/components/RevealRoleCardModal';
 import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
@@ -105,6 +107,10 @@ function SecrethitlerRoomContent(
   const isLobby = screen.state.phase.kind === 'lobby';
   const isPreGame = isLobby || screen.state.phase.kind === 'viewing';
   const showHistory = screen.viewModel !== null && shouldShowMatchSummary(screen.state);
+  // The view model is derived on every render, so the record holds the opening, not the view.
+  const history = useOverlayContent((historyVisible && showHistory) || null);
+  // The action surface leaves showing the room state it showed, even when the room has moved on.
+  const actionState = useOverlayContent(screen.actionModalOpen ? screen.state : null);
   const { remainingSeconds: voteRemainingSeconds } = useStageDeadline({
     deadlineAt: screen.state.phase.kind === 'voting' ? screen.state.phase.deadlineAt : null,
   });
@@ -195,8 +201,10 @@ function SecrethitlerRoomContent(
             configuration={<SecrethitlerBoardInfo state={screen.state} embedded />}
             onClose={() => setInformation(null)}
           />
-          {historyVisible && screen.viewModel !== null && showHistory && (
+          {history.content !== null && screen.viewModel !== null && (
             <SecrethitlerHistoryDialog
+              open={history.open}
+              onExitComplete={history.onExitComplete}
               state={screen.state}
               view={screen.viewModel}
               mySeat={screen.mySeat}
@@ -218,7 +226,24 @@ function SecrethitlerRoomContent(
             confirmDisabled={screen.roleViewing.isConfirmationDisabled}
             onClose={screen.roleViewing.close}
           />
-          {screen.actionModalOpen && <SecrethitlerActionSheet screen={screen} />}
+          {actionState.content !== null && (
+            <SecrethitlerActionSheet
+              open={actionState.open}
+              onExitComplete={actionState.onExitComplete}
+              screen={
+                actionState.content === screen.state
+                  ? screen
+                  : {
+                      ...screen,
+                      state: actionState.content,
+                      viewModel: getSecrethitlerViewModel(
+                        actionState.content,
+                        screen.effectiveSeat,
+                      ),
+                    }
+              }
+            />
+          )}
           <SecrethitlerInvestigationResult screen={screen} />
           {screen.reviewOverlay}
           <SecrethitlerPublicResult screen={screen} />
@@ -242,11 +267,15 @@ export function SecrethitlerPublicResult({
     | 'submit'
   >;
 }) {
-  const phase = screen.state.phase;
+  // The result leaves showing the settlement it showed when the room moves on.
+  const isOpen = screen.state.phase.kind === 'publicResult' && screen.viewModel !== null;
+  const heldState = useOverlayContent(isOpen ? screen.state : null);
+  const heldView = useOverlayContent(isOpen ? screen.viewModel : null);
+  const phase = (heldState.content ?? screen.state).phase;
   const { remainingSeconds, isOverdue } = useStageDeadline({
     deadlineAt: phase.kind === 'publicResult' ? phase.deadlineAt : null,
   });
-  const view = screen.viewModel;
+  const view = heldView.content;
   if (phase.kind !== 'publicResult' || view === null) return null;
   const previous = phase.previous;
   const voteResult = view.publicVoteResult;
@@ -258,7 +287,11 @@ export function SecrethitlerPublicResult({
     policy === 'liberal' ? '自由派' : '法西斯';
   return (
     <DecisionDialog
-      open
+      open={heldState.open}
+      onExitComplete={() => {
+        heldState.onExitComplete();
+        heldView.onExitComplete();
+      }}
       title="公共结果"
       requireConfirmation
       onClose={() => undefined}
@@ -351,7 +384,12 @@ export function SecrethitlerInvestigationResult({
     'viewModel' | 'submit' | 'controlledSeat' | 'isSubmitting'
   >;
 }) {
-  const view = screen.viewModel;
+  // Acknowledging clears the result; the dialog leaves showing it.
+  const live = screen.viewModel;
+  const hasResult =
+    live !== null && live.myInvestigation !== null && live.myInvestigation !== undefined;
+  const shown = useOverlayContent(hasResult ? live : null);
+  const view = shown.content;
   const result = view?.myInvestigation;
   if (view === null || result === null || result === undefined) return null;
   const acknowledge = () =>
@@ -362,7 +400,8 @@ export function SecrethitlerInvestigationResult({
     );
   return (
     <DecisionDialog
-      open
+      open={shown.open}
+      onExitComplete={shown.onExitComplete}
       title="私密调查结果"
       requireConfirmation
       onClose={acknowledge}
@@ -398,6 +437,7 @@ export function SecrethitlerBoardInfo({
   readonly embedded?: boolean;
 }) {
   const [previewRole, setPreviewRole] = useState<string | null>(null);
+  const rolePreview = useOverlayContent(previewRole);
   const counts = getSecrethitlerRoleCounts(state.config.numberOfPlayers);
   const settings = [
     { label: '投票方式', value: formatSecrethitlerVoteMode(state.config.voteMode) },
@@ -441,8 +481,13 @@ export function SecrethitlerBoardInfo({
           {board}
         </RoomGameSummary>
       )}
-      {previewRole !== null && (
-        <RoleIntroSheet role={toRevealRoleData(previewRole)} onClose={() => setPreviewRole(null)} />
+      {rolePreview.content !== null && (
+        <RoleIntroSheet
+          open={rolePreview.open}
+          onExitComplete={rolePreview.onExitComplete}
+          role={toRevealRoleData(rolePreview.content)}
+          onClose={() => setPreviewRole(null)}
+        />
       )}
     </>
   );
@@ -494,11 +539,15 @@ function getMatchSummary(state: SecrethitlerState): string {
 
 /** Match record dialog, using the same viewer-cropped details as the room. */
 export function SecrethitlerHistoryDialog({
+  open,
+  onExitComplete,
   state,
   view,
   mySeat,
   onClose,
 }: {
+  readonly open: boolean;
+  readonly onExitComplete: () => void;
   readonly state: SecrethitlerState;
   readonly view: SecrethitlerViewModel;
   readonly mySeat: number | null;
@@ -506,6 +555,8 @@ export function SecrethitlerHistoryDialog({
 }) {
   return (
     <PanelDialog
+      open={open}
+      onExitComplete={onExitComplete}
       title="对局记录"
       subtitle={getMatchSummary(state)}
       onClose={onClose}

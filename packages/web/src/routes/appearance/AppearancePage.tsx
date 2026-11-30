@@ -11,6 +11,7 @@ import { InfoSheet } from '@/components/InfoSheet';
 import { ScreenHeader, useScreenBack } from '@/components/ScreenHeader';
 import { Spinner } from '@/components/Spinner';
 import { TabPanel, Tabs } from '@/components/Tabs';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { rarityStarLabel } from '@/config/rarityVisual';
 import { useAuthContext, type User } from '@/contexts/AuthContext';
 import { useUpdateProfile, useUploadAvatar } from '@/features/account/accountMutations';
@@ -52,13 +53,16 @@ function AvatarPreviewSheet({
   readonly productUi: ClientProductUi;
   readonly userId: string;
 }) {
-  const avatarId = state.previewAvatarId;
+  const preview = useOverlayContent(state.previewAvatarId);
+  const avatarId = preview.content;
   if (avatarId === null) return null;
   const name = productUi.getAvatarDisplayName(avatarId);
   return (
     <InfoSheet
+      open={preview.open}
       title={name}
       onClose={() => state.setPreviewAvatarId(null)}
+      onExitComplete={preview.onExitComplete}
       header={{
         description: rarityStarLabel(getItemRarity(avatarId)),
         closeLabel: `关闭${name}预览`,

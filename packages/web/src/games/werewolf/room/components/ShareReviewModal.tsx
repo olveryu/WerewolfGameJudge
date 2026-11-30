@@ -19,11 +19,16 @@ interface SeatInfo {
 }
 
 export function ShareReviewModal({
+  open,
+  onExitComplete,
   seats,
   currentAllowedSeats,
   onConfirm,
   onClose,
 }: {
+  readonly open: boolean;
+  /** After the exit has played (`useOverlayContent`). */
+  readonly onExitComplete?: () => void;
   readonly seats: readonly SeatInfo[];
   /** Authorized seats at open time; seeds the selection draft. */
   readonly currentAllowedSeats: readonly number[];
@@ -48,6 +53,8 @@ export function ShareReviewModal({
 
   return (
     <RoomPlayerPickDialog
+      open={open}
+      onExitComplete={onExitComplete}
       title="授权查看本局复盘"
       hint="选择可以查看「本局复盘」的玩家"
       mode={{ kind: 'any' }}

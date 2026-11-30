@@ -10,6 +10,7 @@ import { useId, useState } from 'react';
 import { Button } from '@/components/Button';
 import { PickerSheet } from '@/components/PickerSheet';
 import { TextField } from '@/components/TextField';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { RoomStagePanel } from '@/features/room/components/RoomStagePanel';
 import { TESTIDS } from '@/testids';
 
@@ -91,6 +92,9 @@ function GuessEntry({
     null,
   ]);
   const [picker, setPicker] = useState<number | null>(null);
+  const shownPicker = useOverlayContent(
+    picker !== null && !screen.isTakeoverLoading ? picker : null,
+  );
   const isOwn = screen.viewModel.myTeam === team;
   const myTeam = screen.viewModel.myTeam;
   const kind = isOwn ? 'decode' : 'intercept';
@@ -164,10 +168,12 @@ function GuessEntry({
           <p className="decrypto-note">出题人暂不参与本轮解码和拦截。</p>
         )
       )}
-      {picker !== null && !screen.isTakeoverLoading && (
+      {shownPicker.content !== null && (
         <PickerSheet
-          title={`第 ${picker + 1} 条线索：选择编号`}
+          open={shownPicker.open}
+          title={`第 ${shownPicker.content + 1} 条线索：选择编号`}
           onClose={() => setPicker(null)}
+          onExitComplete={shownPicker.onExitComplete}
           header={{ description: null, closeLabel: '关闭选择编号' }}
         >
           <div className="decrypto-picker">

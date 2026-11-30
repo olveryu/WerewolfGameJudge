@@ -12,6 +12,7 @@ import {
 import { Button } from '@/components/Button';
 import { ChoiceCard } from '@/components/ChoiceCard';
 import { DecisionDialog } from '@/components/DecisionDialog';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { PendingSeatsRow } from '@/features/room/components/PendingSeatsRow';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { formatSettleCountdown } from '@/features/room/model/formatCountdown';
@@ -37,7 +38,8 @@ export function AvalonVoteModal({
   onRetry,
   onClose,
 }: {
-  readonly viewModel: AvalonViewModel;
+  /** The room while the dialog is open; null closes it (the last one stays while it exits). */
+  readonly viewModel: AvalonViewModel | null;
   readonly remainingSeconds: number | null;
   readonly isOverdue: boolean;
   readonly isHost: boolean;
@@ -46,13 +48,17 @@ export function AvalonVoteModal({
   readonly onRetry: () => void;
   readonly onClose: () => void;
 }) {
-  const instruction = resolveVoteInstruction(viewModel);
-  const proposed = viewModel.proposedSeats ?? [];
+  const shown = useOverlayContent(viewModel);
+  if (shown.content === null) return null;
+  const view = shown.content;
+  const instruction = resolveVoteInstruction(view);
+  const proposed = view.proposedSeats ?? [];
   return (
     <DecisionDialog
-      open
+      open={shown.open}
+      onExitComplete={shown.onExitComplete}
       onClose={onClose}
-      title={`${formatAvalonRoundLabel(viewModel.questResults.length + 1)} · 组队投票`}
+      title={`${formatAvalonRoundLabel(view.questResults.length + 1)} · 组队投票`}
       testId={TESTIDS.avalonVoteModal}
       actions={{
         kind: 'buttons',
@@ -76,7 +82,7 @@ export function AvalonVoteModal({
             className="avalon-stage-team-member"
             data-testid={TESTIDS.avalonVoteTeam(seat)}
           >
-            {formatAvalonSeatName(viewModel, seat)}
+            {formatAvalonSeatName(view, seat)}
           </span>
         ))}
       </div>
@@ -85,10 +91,10 @@ export function AvalonVoteModal({
           {formatSettleCountdown(remainingSeconds, '投票')}
         </p>
       )}
-      {viewModel.pendingVoteSeats !== null && viewModel.pendingVoteSeats.length > 0 && (
+      {view.pendingVoteSeats !== null && view.pendingVoteSeats.length > 0 && (
         <PendingSeatsRow
           label="未投票"
-          seats={viewModel.pendingVoteSeats}
+          seats={view.pendingVoteSeats}
           testId={TESTIDS.avalonVotePendingSeats}
         />
       )}

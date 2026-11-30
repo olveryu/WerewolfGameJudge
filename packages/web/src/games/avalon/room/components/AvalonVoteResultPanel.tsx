@@ -10,6 +10,7 @@ import type {
   AvalonSeatView,
 } from '@game-judge/game-engine/games/avalon/public';
 
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
 
 import { avalonVoteFailImage, avalonVoteSuccessImage } from '../../assets/avalonVoteImages';
@@ -21,7 +22,8 @@ const BALLOT_LABEL: Record<AvalonBallot, string> = {
 };
 
 interface AvalonVoteResultPanelProps {
-  readonly result: AvalonLastVoteResultView;
+  /** The settled vote; null closes the panel (the last one stays while it exits). */
+  readonly result: AvalonLastVoteResultView | null;
   readonly seats: readonly AvalonSeatView[];
   readonly remainingSeconds: number | null;
   readonly isOverdue: boolean;
@@ -40,17 +42,22 @@ export function AvalonVoteResultPanel({
   isSubmitting,
   onRetry,
 }: AvalonVoteResultPanelProps) {
+  const shown = useOverlayContent(result);
+  if (shown.content === null) return null;
+  const settled = shown.content;
   const orderedSeats = seats.toSorted((a, b) => a.seat - b.seat);
-  const banner = result.automatic
+  const banner = settled.automatic
     ? '最后一次组队自动通过'
-    : result.approved
+    : settled.approved
       ? '组队通过'
-      : `组队被否决·第 ${result.rejectStreak} 次`;
+      : `组队被否决·第 ${settled.rejectStreak} 次`;
   return (
     <AvalonResultDialog
+      open={shown.open}
+      onExitComplete={shown.onExitComplete}
       banner={banner}
-      bannerImageSrc={result.approved ? avalonVoteSuccessImage : avalonVoteFailImage}
-      outcome={result.approved ? 'positive' : 'negative'}
+      bannerImageSrc={settled.approved ? avalonVoteSuccessImage : avalonVoteFailImage}
+      outcome={settled.approved ? 'positive' : 'negative'}
       kind="vote"
       remainingSeconds={remainingSeconds}
       isOverdue={isOverdue}
@@ -58,25 +65,25 @@ export function AvalonVoteResultPanel({
       isSubmitting={isSubmitting}
       onRetry={onRetry}
     >
-      {!result.automatic && (
+      {!settled.automatic && (
         <p
           className="avalon-result-summary"
           data-testid={
-            result.ballots === null
+            settled.ballots === null
               ? TESTIDS.avalonVoteResultCounts
               : TESTIDS.avalonVoteResultSummary
           }
         >
-          {result.ballots !== null && '汇总：'}赞成 {result.approveCount} · 反对{' '}
-          {result.rejectCount} · 弃权 {result.abstainCount}
+          {settled.ballots !== null && '汇总：'}赞成 {settled.approveCount} · 反对{' '}
+          {settled.rejectCount} · 弃权 {settled.abstainCount}
         </p>
       )}
-      {!result.automatic && result.ballots !== null && (
+      {!settled.automatic && settled.ballots !== null && (
         <section className="avalon-vote-details" aria-label="投票明细">
           <p className="avalon-vote-section-title">投票明细</p>
           <ul className="avalon-result-list">
             {orderedSeats.map((seatView) => {
-              const ballot = result.ballots?.[seatView.seat];
+              const ballot = settled.ballots?.[seatView.seat];
               return (
                 <li
                   key={seatView.seat}

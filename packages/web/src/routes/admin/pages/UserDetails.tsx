@@ -26,7 +26,17 @@ const DRAW_TYPE_OPTIONS = (['golden', 'normal'] as const).map((value) => ({
 const adminLog = log.extend('AdminDetails');
 
 /** Keep uncertain grant identities intact across closing, logout and later retries. */
-export function UserDetails({ user, onClose }: { user: AdminUser; onClose: () => void }) {
+export function UserDetails({
+  open,
+  onExitComplete,
+  user,
+  onClose,
+}: {
+  open: boolean;
+  onExitComplete: () => void;
+  user: AdminUser;
+  onClose: () => void;
+}) {
   const model = useAdminRewardGrant(user.id);
   const { state, rewards } = model;
   async function copyId() {
@@ -38,6 +48,8 @@ export function UserDetails({ user, onClose }: { user: AdminUser; onClose: () =>
   }
   return (
     <PanelDialog
+      open={open}
+      onExitComplete={onExitComplete}
       presentation="side"
       title={user.displayName ?? '匿名用户'}
       dismissOnEscape

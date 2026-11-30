@@ -19,9 +19,9 @@ import {
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { DecisionDialog } from '@/components/DecisionDialog';
 import { IconButton } from '@/components/IconButton';
 import { PanelDialog } from '@/components/PanelDialog';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
 import { RoomAudioResumeDialog } from '@/features/room/components/RoomAudioResumeDialog';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
@@ -50,8 +50,10 @@ import IconPause from '~icons/ion/pause';
 import { BoardNominationModal } from './components/BoardNominationList';
 import { MvpSelectionModal } from './components/MvpSelectionModal';
 import { ShareReviewModal } from './components/ShareReviewModal';
-import { SheriffElectionDialog } from './components/SheriffElectionDetailsSurfaces';
-import { SheriffElectionPanel } from './components/SheriffElectionPanel';
+import {
+  SheriffElectionDialog,
+  SheriffElectionResultDialog,
+} from './components/SheriffElectionDetailsSurfaces';
 import { WerewolfRoleCardModal } from './components/WerewolfRoleCardModal';
 import { buildSheriffElectionBoardStatus } from './day/sheriffElectionBoardStatus';
 import { useWerewolfRoomState } from './hooks/useWerewolfRoomState';
@@ -102,6 +104,10 @@ function WerewolfRoomContent(
   const [isConfigurationOpen, setIsConfigurationOpen] = useState(false);
   const [isNominationListOpen, setIsNominationListOpen] = useState(false);
   const [nominationEditorTitle, setNominationEditorTitle] = useState<string | null>(null);
+  const configuration = useOverlayContent(isConfigurationOpen || null);
+  const nominationEditor = useOverlayContent(nominationEditorTitle);
+  const nominationList = useOverlayContent(isNominationListOpen || null);
+  const notepad = useOverlayContent(isNotepadOpen || null);
   const isReadingRoomInformation =
     skillPreviewRoleId !== null ||
     strategyBoardName !== null ||
@@ -135,6 +141,7 @@ function WerewolfRoomContent(
     reviewAccess,
     boardNominations,
   } = useWerewolfRoomState(props, isReadingRoomInformation);
+  const reviewGrant = useOverlayContent(reviewAccess.isGrantVisible || null);
   const status = state.status;
   const publicAnnouncements =
     status === GameStatus.Day || status === GameStatus.Ended
@@ -339,40 +346,37 @@ function WerewolfRoomContent(
       profileDetailsRenderer={renderProfileDetails}
       gameOverlays={
         <>
-          {mvpSelection !== null && (
-            <MvpSelectionModal
-              participants={mvpSelection.participants}
-              goldenDraws={mvpSelection.goldenDraws}
-              onSelect={mvpSelection.onSelect}
-              isSubmitting={isHostActionSubmitting}
-              onClose={closeMvpSelection}
-            />
-          )}
-          {sheriffElectionPanel !== null && isSheriffDetailsVisible && (
-            <SheriffElectionDialog model={sheriffElectionPanel} onClose={closeSheriffDetails} />
-          )}
+          <MvpSelectionModal
+            selection={mvpSelection}
+            isSubmitting={isHostActionSubmitting}
+            onClose={closeMvpSelection}
+          />
+          <SheriffElectionDialog
+            model={isSheriffDetailsVisible ? sheriffElectionPanel : null}
+            onClose={closeSheriffDetails}
+          />
 
           <RoomAudioResumeDialog
             visible={audioResume.isDue}
             onContinue={audioResume.continueGame}
           />
 
-          {(roleCard.viewing.isOpen || roleCard.viewing.isPending) && roleCard.roleId !== null && (
-            <WerewolfRoleCardModal
-              isLoading={roleCard.viewing.isPending}
-              roleId={roleCard.roleId}
-              resolvedAnimation={roleCard.resolvedAnimation}
-              shouldPlayAnimation={roleCard.viewing.shouldPlayAnimation}
-              allRoleIds={state.templateRoles}
-              remainingCards={roleCard.viewing.remainingCards}
-              confirmDisabled={roleCard.viewing.isConfirmationDisabled}
-              onClose={roleCard.viewing.close}
-              seerLabelMap={state.seerLabelMap}
-            />
-          )}
+          <WerewolfRoleCardModal
+            isLoading={roleCard.viewing.isPending}
+            roleId={roleCard.viewing.isOpen || roleCard.viewing.isPending ? roleCard.roleId : null}
+            resolvedAnimation={roleCard.resolvedAnimation}
+            shouldPlayAnimation={roleCard.viewing.shouldPlayAnimation}
+            allRoleIds={state.templateRoles}
+            remainingCards={roleCard.viewing.remainingCards}
+            confirmDisabled={roleCard.viewing.isConfirmationDisabled}
+            onClose={roleCard.viewing.close}
+            seerLabelMap={state.seerLabelMap}
+          />
 
-          {isConfigurationOpen && (
+          {configuration.content !== null && (
             <PanelDialog
+              open={configuration.open}
+              onExitComplete={configuration.onExitComplete}
               title="本局配置"
               subtitle={`狼人杀（${seatCount}人）`}
               onClose={() => setIsConfigurationOpen(false)}
@@ -388,12 +392,14 @@ function WerewolfRoomContent(
             </PanelDialog>
           )}
 
-          {!isConfigurationOpen && skillPreview}
+          {configuration.content === null && skillPreview}
 
           {reviewAccess.overlay}
 
-          {reviewAccess.isGrantVisible && (
+          {reviewGrant.content !== null && (
             <ShareReviewModal
+              open={reviewGrant.open}
+              onExitComplete={reviewGrant.onExitComplete}
               seats={reviewAccess.grantSeats}
               currentAllowedSeats={state.nightReviewAllowedSeats ?? []}
               onConfirm={reviewAccess.grantSeatsAccess}
@@ -401,7 +407,7 @@ function WerewolfRoomContent(
             />
           )}
 
-          {nominationEditorTitle !== null && (
+          {nominationEditor.content !== null && (
             <ConfigScreen
               session={props.session}
               params={{ nominateMode: { roomCode } }}
@@ -410,13 +416,17 @@ function WerewolfRoomContent(
               onContinue={() => {}}
               onReturnToRoom={() => setNominationEditorTitle(null)}
               nominationDialog={{
-                title: nominationEditorTitle,
+                open: nominationEditor.open,
+                title: nominationEditor.content,
                 onClose: () => setNominationEditorTitle(null),
+                onExitComplete: nominationEditor.onExitComplete,
               }}
             />
           )}
-          {isNominationListOpen && (
+          {nominationList.content !== null && (
             <BoardNominationModal
+              open={nominationList.open}
+              onExitComplete={nominationList.onExitComplete}
               nominations={nominations}
               myUserId={userId}
               isHost={isHost}
@@ -428,49 +438,36 @@ function WerewolfRoomContent(
             />
           )}
 
-          {night.cardPicker !== null && <StepCardPicker {...night.cardPicker} />}
+          <StepCardPicker model={night.cardPicker} />
 
-          {isGuideOpen && (
-            <PanelDialog
-              title="狼人杀玩法"
-              onClose={() => setIsGuideOpen(false)}
-              dismissOnEscape
-              footer={null}
-            >
-              <WerewolfEncyclopedia gameState={state} isHost={isHost} hasRoomContext />
-            </PanelDialog>
-          )}
-          {isNotepadOpen && (
+          <PanelDialog
+            open={isGuideOpen}
+            title="狼人杀玩法"
+            onClose={() => setIsGuideOpen(false)}
+            dismissOnEscape
+            footer={null}
+          >
+            <WerewolfEncyclopedia gameState={state} isHost={isHost} hasRoomContext />
+          </PanelDialog>
+          {notepad.content !== null && (
             <WerewolfNotepad
               activeNotepadRoom={{ roomId, userId, gameState: state }}
-              surface={{ kind: 'dialog', onClose: () => setIsNotepadOpen(false) }}
+              surface={{
+                kind: 'dialog',
+                open: notepad.open,
+                onClose: () => setIsNotepadOpen(false),
+                onExitComplete: notepad.onExitComplete,
+              }}
             />
           )}
           <BoardStrategyModal
             boardName={strategyBoardName}
             onClose={() => setStrategyBoardName(null)}
           />
-          {state.sheriffElection?.phase === 'result' && sheriffElectionPanel !== null && (
-            <DecisionDialog
-              open
-              onClose={null}
-              title="警长竞选结果"
-              subtitle={sheriffElectionPanel.view.phaseDescription}
-              subtitleTone="lead"
-              testId={TESTIDS.sheriffResultDialog}
-              actions={{
-                kind: 'auto',
-                reason: 'The result advances to the next stage on its countdown.',
-              }}
-            >
-              <SheriffElectionPanel model={sheriffElectionPanel} />
-              <p className="sheriff-result-countdown">
-                {remainingSeconds === null || remainingSeconds === 0
-                  ? '等待进入下一阶段…'
-                  : `${remainingSeconds} 秒后继续`}
-              </p>
-            </DecisionDialog>
-          )}
+          <SheriffElectionResultDialog
+            model={state.sheriffElection?.phase === 'result' ? sheriffElectionPanel : null}
+            remainingSeconds={remainingSeconds}
+          />
         </>
       }
     />

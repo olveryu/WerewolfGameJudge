@@ -75,10 +75,15 @@ function SeatActions({ model }: { readonly model: RoomProfileCardModel }) {
 }
 
 export function PlayerProfileCard({
+  open,
+  onExitComplete,
   model,
   roomCode,
   profileDetailsRenderer,
 }: {
+  readonly open: boolean;
+  /** After the exit has played (`useOverlayContent`). */
+  readonly onExitComplete: () => void;
   readonly model: RoomProfileCardModel;
   /** The room the card opens in; the unlocks page returns to it. */
   readonly roomCode: string;
@@ -236,8 +241,10 @@ export function PlayerProfileCard({
 
   return (
     <InfoSheet
+      open={open}
       title={profileName}
       onClose={model.onClose}
+      onExitComplete={onExitComplete}
       cornerCloseLabel="关闭玩家资料"
       testId={TESTIDS.playerProfileCard}
     >

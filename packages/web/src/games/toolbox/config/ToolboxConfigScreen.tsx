@@ -24,6 +24,7 @@ import { Checkbox } from '@/components/Checkbox';
 import { PanelDialog } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { useAuthContext } from '@/contexts/AuthContext';
 import type { GameConfigDialog } from '@/features/room/config/createGameConfigScreen';
 import { confirmAction } from '@/features/room/confirm';
@@ -181,6 +182,7 @@ function ToolboxConfigPage({
   const [tools, setTools] = useState(initial.config.tools);
   const [identity, setIdentity] = useState(initial.config.identity);
   const [isIdentityDialogOpen, setIsIdentityDialogOpen] = useState(false);
+  const identityDialog = useOverlayContent(isIdentityDialogOpen || null);
   const snapshot = useRoomLinkSnapshot(session);
   const isEditAvailable =
     params.mode !== 'edit' ||
@@ -225,8 +227,10 @@ function ToolboxConfigPage({
           onOpen={() => setIsIdentityDialogOpen(true)}
         />
       )}
-      {isIdentityDialogOpen && (
+      {identityDialog.content !== null && (
         <ToolboxIdentitySetupDialog
+          open={identityDialog.open}
+          onExitComplete={identityDialog.onExitComplete}
           initial={identity}
           requirement={
             seatedCount === null
@@ -281,7 +285,14 @@ function ToolboxConfigPage({
       else dialog.onClose();
     };
     return (
-      <PanelDialog title="房间设置" onClose={requestClose} dismissOnEscape footer={footer}>
+      <PanelDialog
+        open={dialog.open}
+        title="房间设置"
+        onClose={requestClose}
+        onExitComplete={dialog.onExitComplete}
+        dismissOnEscape
+        footer={footer}
+      >
         {body}
       </PanelDialog>
     );

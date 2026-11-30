@@ -52,20 +52,23 @@ const REWARD_TYPE_LABELS: Readonly<Record<RewardType, string>> = {
 };
 
 interface SingleResultRevealProps {
+  open: boolean;
+  /** After the exit has played (`useOverlayContent`). */
+  onExitComplete: () => void;
   item: DrawResultItem;
   productUi: ClientProductUi;
   onDismiss: () => void;
   onGoEquip?: () => void;
-  reducedMotion: boolean;
 }
 
 /** The single-draw result card; its entrance and glow scale with rarity. */
 export function SingleResultReveal({
+  open,
+  onExitComplete,
   item,
   productUi,
   onDismiss,
   onGoEquip,
-  reducedMotion,
 }: SingleResultRevealProps) {
   const sceneHostRef = useRef<HTMLDivElement>(null);
   const scrollRootRef = useRef<HTMLDivElement>(null);
@@ -75,10 +78,11 @@ export function SingleResultReveal({
   const isTopTier = rarity === 'legendary' || rarity === 'mythic';
   return (
     <AppDialog.Root
-      open
+      open={open}
       onOpenChange={(details) => {
         if (!details.open) onDismiss();
       }}
+      onExitComplete={onExitComplete}
       lazyMount
       unmountOnExit
     >
@@ -87,7 +91,6 @@ export function SingleResultReveal({
         <AppDialog.Positioner
           className="gacha-result-positioner"
           data-rarity={rarity}
-          data-reduced-motion={reducedMotion}
           style={{
             ...GACHA_PALETTE_VARS,
             '--rarity-color': visual.color,
@@ -98,6 +101,7 @@ export function SingleResultReveal({
           {isTopTier && <span className="single-reveal-pillar" aria-hidden />}
           <AppDialog.Content
             className="single-reveal-card"
+            motion="pop-exit"
             data-testid="gacha-single-result"
             style={{
               borderWidth: BORDER_WIDTHS[rarity],

@@ -11,6 +11,7 @@ import { IconButton } from '@/components/IconButton';
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
 import { InfoSheet } from '@/components/InfoSheet';
 import { Pressable } from '@/components/Pressable';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { formatCountdownSeconds } from '@/features/room/model/formatCountdown';
 import type { RoomCapability } from '@/features/room/model/RoomCapabilities';
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
@@ -210,12 +211,17 @@ function RosterRow({
 const ROSTER_GROUP_ORDER: readonly RoomStageRosterGroup[] = ['acting', 'pending', 'done'];
 
 function RosterSheet({
+  open,
+  onExitComplete,
   roster,
   seats,
   canTakeOverBots,
   controlledSeat,
   onClose,
 }: {
+  readonly open: boolean;
+  /** After the exit has played (`useOverlayContent`). */
+  readonly onExitComplete?: () => void;
   readonly roster: RoomStageRosterModel;
   readonly seats: RoomSeatDataSource;
   readonly canTakeOverBots: RoomCapability<readonly [seat: number]>;
@@ -231,7 +237,13 @@ function RosterSheet({
         }
       : null;
   return (
-    <InfoSheet title={roster.title} onClose={onClose} testId={TESTIDS.roomStageRosterSheet}>
+    <InfoSheet
+      open={open}
+      onExitComplete={onExitComplete}
+      title={roster.title}
+      onClose={onClose}
+      testId={TESTIDS.roomStageRosterSheet}
+    >
       <header className="room-stage-roster-header">
         <h2 className="room-stage-roster-title">{roster.title}</h2>
         <IconButton
@@ -288,6 +300,7 @@ export function RoomStageHud({
 }) {
   const [isRosterOpen, setIsRosterOpen] = useState(false);
   const roster = hud.roster;
+  const rosterSheet = useOverlayContent(isRosterOpen ? roster : null);
   const hasSecondaryRow =
     hud.secondaryChips.length > 0 || action !== null || controlledSeat !== null;
   const rosterButton =
@@ -354,9 +367,11 @@ export function RoomStageHud({
           )}
         </div>
       </RoomStagePanel>
-      {isRosterOpen && roster !== null && (
+      {rosterSheet.content !== null && (
         <RosterSheet
-          roster={roster}
+          open={rosterSheet.open}
+          onExitComplete={rosterSheet.onExitComplete}
+          roster={rosterSheet.content}
           seats={seats}
           canTakeOverBots={canTakeOverBots}
           controlledSeat={controlledSeat === null ? null : controlledSeat.seat}

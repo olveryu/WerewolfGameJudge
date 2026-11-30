@@ -11,6 +11,7 @@ import { Button } from '@/components/Button';
 import { Pressable } from '@/components/Pressable';
 import { SegmentedChoice } from '@/components/Tabs';
 import { TextField } from '@/components/TextField';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import type { AdminUser } from '@/features/admin/model/adminContracts';
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
 import { fetchUsers } from '@/features/admin/services/adminApi';
@@ -58,6 +59,7 @@ function UserDirectory({
   const [search, setSearch] = useState(parameters.get('q') ?? '');
   const [cursors, setCursors] = useState<string[]>(['']);
   const [selected, setSelected] = useState<AdminUser | null>(null);
+  const details = useOverlayContent(selected);
   const sort = parameters.get('sort') ?? 'created_at';
   const order = parameters.get('order') ?? 'desc';
   const filters = {
@@ -166,8 +168,14 @@ function UserDirectory({
           </AsyncBoundary>
         </Panel>
       </div>
-      {selected !== null && (
-        <UserDetails key={selected.id} user={selected} onClose={() => setSelected(null)} />
+      {details.content !== null && (
+        <UserDetails
+          key={details.content.id}
+          open={details.open}
+          onExitComplete={details.onExitComplete}
+          user={details.content}
+          onClose={() => setSelected(null)}
+        />
       )}
     </>
   );

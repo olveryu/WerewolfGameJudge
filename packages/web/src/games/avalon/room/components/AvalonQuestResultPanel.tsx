@@ -6,6 +6,7 @@
  */
 import type { AvalonQuestHistoryView } from '@game-judge/game-engine/games/avalon/public';
 
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
 
 import { avalonVoteFailImage, avalonVoteSuccessImage } from '../../assets/avalonVoteImages';
@@ -21,17 +22,23 @@ export function AvalonQuestResultPanel({
   isSubmitting,
   onRetry,
 }: {
-  readonly entry: AvalonQuestHistoryView;
+  /** The settled quest; null closes the panel (the last one stays while it exits). */
+  readonly entry: AvalonQuestHistoryView | null;
   readonly remainingSeconds: number | null;
   readonly isOverdue: boolean;
   readonly isHost: boolean;
   readonly isSubmitting: boolean;
   readonly onRetry: () => void;
 }) {
-  const succeeded = entry.result === 'success';
+  const shown = useOverlayContent(entry);
+  if (shown.content === null) return null;
+  const settled = shown.content;
+  const succeeded = settled.result === 'success';
   return (
     <AvalonResultDialog
-      banner={`${formatAvalonRoundLabel(entry.round)} · ${succeeded ? '任务成功' : '任务失败'}`}
+      open={shown.open}
+      onExitComplete={shown.onExitComplete}
+      banner={`${formatAvalonRoundLabel(settled.round)} · ${succeeded ? '任务成功' : '任务失败'}`}
       bannerImageSrc={succeeded ? avalonVoteSuccessImage : avalonVoteFailImage}
       outcome={succeeded ? 'positive' : 'negative'}
       kind="quest"
@@ -42,7 +49,7 @@ export function AvalonQuestResultPanel({
       onRetry={onRetry}
     >
       <p className="avalon-result-counts" data-testid={TESTIDS.avalonQuestResultCounts}>
-        成功牌 {entry.successCount} · 失败牌 {entry.failCount}
+        成功牌 {settled.successCount} · 失败牌 {settled.failCount}
       </p>
     </AvalonResultDialog>
   );

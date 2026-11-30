@@ -12,6 +12,7 @@ import { Chip } from '@/components/Chip';
 import { OptionRow } from '@/components/OptionRow';
 import { PickerSheet } from '@/components/PickerSheet';
 import { TextField } from '@/components/TextField';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
 import { TESTIDS } from '@/testids';
 import IconSearch from '~icons/ion/search';
@@ -45,7 +46,7 @@ export function EncyclopediaRolesContent({
   readonly roleDetailExtra?: EncyclopediaRoleDetailExtra;
 }) {
   const tagCatalog = source.tagCatalog;
-  const selectedEntry = findSelectedEntry(source, state.selectedRoleId);
+  const selectedEntry = useOverlayContent(findSelectedEntry(source, state.selectedRoleId));
 
   return (
     <div className="encyclopedia-segment-body">
@@ -76,8 +77,9 @@ export function EncyclopediaRolesContent({
         ))}
       </div>
 
-      {tagCatalog && state.tagDropdownVisible && (
+      {tagCatalog && (
         <PickerSheet
+          open={state.tagDropdownVisible}
           title="能力筛选"
           onClose={() => state.setTagDropdownVisible(false)}
           header={{ description: null, closeLabel: '关闭能力筛选' }}
@@ -140,9 +142,11 @@ export function EncyclopediaRolesContent({
         </div>
       )}
 
-      {selectedEntry !== null && (
+      {selectedEntry.content !== null && (
         <EncyclopediaRoleIntro
-          entry={selectedEntry}
+          open={selectedEntry.open}
+          onExitComplete={selectedEntry.onExitComplete}
+          entry={selectedEntry.content}
           onClose={state.handleCloseDetail}
           extra={roleDetailExtra}
         />
@@ -153,10 +157,14 @@ export function EncyclopediaRolesContent({
 
 /** An encyclopedia entry in the shared role introduction: ability tags and the English name ride on the card. */
 function EncyclopediaRoleIntro({
+  open,
+  onExitComplete,
   entry,
   onClose,
   extra,
 }: {
+  readonly open: boolean;
+  readonly onExitComplete: () => void;
   readonly entry: EncyclopediaRoleEntry;
   readonly onClose: () => void;
   readonly extra: EncyclopediaRoleDetailExtra | undefined;
@@ -164,6 +172,8 @@ function EncyclopediaRoleIntro({
   const tags = entry.tags ?? [];
   return (
     <RoleIntroSheet
+      open={open}
+      onExitComplete={onExitComplete}
       role={{
         id: entry.id,
         name: entry.displayName,

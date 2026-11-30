@@ -82,7 +82,12 @@ function renderCard(
   };
   const router = createMemoryRouter(
     [
-      { path: '/room/:roomCode', element: <PlayerProfileCard model={model} roomCode="1234" /> },
+      {
+        path: '/room/:roomCode',
+        element: (
+          <PlayerProfileCard open onExitComplete={() => undefined} model={model} roomCode="1234" />
+        ),
+      },
       { path: '/unlocks/:roomCode', element: <CurrentLocation /> },
     ],
     { initialEntries: ['/room/1234'] },

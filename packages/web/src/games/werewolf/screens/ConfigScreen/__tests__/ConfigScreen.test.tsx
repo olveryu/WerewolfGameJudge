@@ -153,7 +153,7 @@ describe('ConfigScreen rendering', () => {
     expect(chipSelected('witch')).toBe(true);
   });
 
-  it('switches a variant without adding an unselected role to the board', () => {
+  it('switches a variant without adding an unselected role to the board', async () => {
     renderConfigScreen({ presetName: '预女猎白' });
     // Start from a board without the witch: deselect by tapping the chip first.
     fireEvent.click(screen.getByTestId(TESTIDS.configRoleChip('witch')));
@@ -169,12 +169,14 @@ describe('ConfigScreen rendering', () => {
 
     // The remembered variant applies when the role is added later.
     fireEvent.click(screen.getByRole('button', { name: '加入板子' }));
-    expect(screen.queryByTestId(TESTIDS.roleCardModal)).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByTestId(TESTIDS.roleCardModal)).not.toBeInTheDocument(),
+    );
     expect(screen.getByText('12人')).toBeInTheDocument();
     expect(screen.getByTestId(TESTIDS.configRoleChip('witch'))).toHaveTextContent('毒师');
   });
 
-  it('opens the role card on a long-press and adds the role from the card', () => {
+  it('opens the role card on a long-press and adds the role from the card', async () => {
     renderConfigScreen({ presetName: '预女猎白' });
     // Start from a board without the witch: deselect by tapping the chip first.
     fireEvent.click(screen.getByTestId(TESTIDS.configRoleChip('witch')));
@@ -183,18 +185,22 @@ describe('ConfigScreen rendering', () => {
     longPressChip('witch');
     fireEvent.click(screen.getByRole('button', { name: '加入板子' }));
 
-    expect(screen.queryByTestId(TESTIDS.roleCardModal)).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByTestId(TESTIDS.roleCardModal)).not.toBeInTheDocument(),
+    );
     expect(screen.getByText('12人')).toBeInTheDocument();
     expect(chipSelected('witch')).toBe(true);
   });
 
-  it('removes the role from the card when it is already selected', () => {
+  it('removes the role from the card when it is already selected', async () => {
     renderConfigScreen({ presetName: '预女猎白' });
 
     longPressChip('witch');
     fireEvent.click(screen.getByRole('button', { name: '移出板子' }));
 
-    expect(screen.queryByTestId(TESTIDS.roleCardModal)).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByTestId(TESTIDS.roleCardModal)).not.toBeInTheDocument(),
+    );
     expect(screen.getByText('11人')).toBeInTheDocument();
     expect(chipSelected('witch')).toBe(false);
   });
@@ -228,7 +234,7 @@ describe('ConfigScreen rendering', () => {
           onPickBoard={vi.fn()}
           onContinue={vi.fn()}
           onReturnToRoom={vi.fn()}
-          nominationDialog={{ title: '建议板子', onClose }}
+          nominationDialog={{ open: true, title: '建议板子', onClose }}
         />
       </MemoryRouter>,
     );

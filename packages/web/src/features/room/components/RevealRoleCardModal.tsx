@@ -1,13 +1,15 @@
 /**
  * Shared identity-card modal every identity-viewing game renders. Games supply their role key and
  * their adapter from that key to RevealRoleData. The first view plays the viewer's equipped reveal
- * effect through RevealAnimationGate, then shows the static card.
+ * effect through RevealAnimationGate, then shows the static card; closing plays the card's exit
+ * (`useRoleCardPresence`).
  */
 import type { RevealRoleData } from '@/features/room/model/RevealRoleData';
 
 import { RoleCardDialog } from './RoleCard';
 import { RevealAnimationGate } from './RoleRevealEffects/RevealAnimationGate';
 import type { RevealEffectType } from './RoleRevealEffects/types';
+import { useRoleCardPresence } from './useRoleCardPresence';
 
 export function RevealRoleCardModal<TKey>({
   visible,
@@ -37,18 +39,22 @@ export function RevealRoleCardModal<TKey>({
   readonly requireConfirmation?: boolean;
   readonly confirmDisabled?: boolean;
 }) {
-  if (!visible || roleKey === null) return null;
-  const role = toRoleData(roleKey);
+  const card = useRoleCardPresence(visible ? roleKey : null, effectType !== null && shouldPlay);
+  if (card.content === null) return null;
+  const role = toRoleData(card.content);
   return (
     <RevealAnimationGate
-      visible
+      visible={card.gateVisible}
       effectType={effectType}
       shouldPlay={shouldPlay}
       role={role}
       allRoles={allRoles}
       remainingCards={remainingCards}
+      onPlayComplete={card.onPlayComplete}
     >
       <RoleCardDialog
+        open={card.cardOpen}
+        onExitComplete={card.onExitComplete}
         role={role}
         onClose={onClose}
         requireConfirmation={requireConfirmation}

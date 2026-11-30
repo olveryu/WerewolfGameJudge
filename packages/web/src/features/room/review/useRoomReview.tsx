@@ -252,36 +252,36 @@ export function useRoomReview<TState>(input: UseRoomReviewInput<TState>): RoomRe
 
   const overlay = (
     <ReviewAssetStoreContext.Provider value={assetStore}>
-      {document !== null && openPageIndex !== null && shareControls !== null && (
-        <RoomReviewDialog
-          document={document}
-          pageIndex={openPageIndex}
-          onPageChange={(pageIndex) => {
-            const page = document.pages[pageIndex];
-            if (page === undefined) throw new Error(`[FAIL-FAST] Review has no page ${pageIndex}`);
-            setOpenState((previous) =>
-              previous === null ? null : { ...previous, pageKey: page.key },
-            );
-          }}
-          shareControls={shareControls}
-          onClose={() => {
-            setOpenState(null);
-            if (openState === null || openState.onClosed === null) return;
-            const { roundKey: closedRoundKey, onClosed: completeReview } = openState;
-            if (completingRounds.current.has(closedRoundKey)) return;
-            completingRounds.current.add(closedRoundKey);
-            void completeReview()
-              .catch((error: unknown) => {
-                handleError(error, {
-                  label: '确认复盘',
-                  logger: roomScreenLog,
-                  alertMessage: '确认复盘失败，请重新查看复盘后重试',
-                });
-              })
-              .finally(() => completingRounds.current.delete(closedRoundKey));
-          }}
-        />
-      )}
+      <RoomReviewDialog
+        view={
+          document !== null && openPageIndex !== null && shareControls !== null
+            ? { document, pageIndex: openPageIndex, shareControls }
+            : null
+        }
+        onPageChange={(pageIndex) => {
+          const page = document?.pages[pageIndex];
+          if (page === undefined) throw new Error(`[FAIL-FAST] Review has no page ${pageIndex}`);
+          setOpenState((previous) =>
+            previous === null ? null : { ...previous, pageKey: page.key },
+          );
+        }}
+        onClose={() => {
+          setOpenState(null);
+          if (openState === null || openState.onClosed === null) return;
+          const { roundKey: closedRoundKey, onClosed: completeReview } = openState;
+          if (completingRounds.current.has(closedRoundKey)) return;
+          completingRounds.current.add(closedRoundKey);
+          void completeReview()
+            .catch((error: unknown) => {
+              handleError(error, {
+                label: '确认复盘',
+                logger: roomScreenLog,
+                alertMessage: '确认复盘失败，请重新查看复盘后重试',
+              });
+            })
+            .finally(() => completingRounds.current.delete(closedRoundKey));
+        }}
+      />
       {exporter.stageRequest !== null && (
         <RoomReviewExportStage
           key={exporter.stageRequest.id}
@@ -289,9 +289,10 @@ export function useRoomReview<TState>(input: UseRoomReviewInput<TState>): RoomRe
           width={exporter.pageWidth}
         />
       )}
-      {exporter.run !== null && openPageIndex === null && (
-        <RoomReviewProgressModal run={exporter.run} onCancel={exporter.cancel} />
-      )}
+      <RoomReviewProgressModal
+        run={openPageIndex === null ? exporter.run : null}
+        onCancel={exporter.cancel}
+      />
     </ReviewAssetStoreContext.Provider>
   );
 

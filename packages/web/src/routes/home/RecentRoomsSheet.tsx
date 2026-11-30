@@ -134,6 +134,7 @@ function RecentRoomList({
 }
 
 interface RecentRoomsSheetProps {
+  open: boolean;
   ownerUserId: string;
   rooms: readonly RecentRoomIdentity[];
   onClose: () => void;
@@ -141,9 +142,16 @@ interface RecentRoomsSheetProps {
 }
 
 /** Recent rooms, newest first, each checked live; only online rooms can be entered. */
-export function RecentRoomsSheet({ ownerUserId, rooms, onClose, onJoin }: RecentRoomsSheetProps) {
+export function RecentRoomsSheet({
+  open,
+  ownerUserId,
+  rooms,
+  onClose,
+  onJoin,
+}: RecentRoomsSheetProps) {
   return (
     <PickerSheet
+      open={open}
       title="最近房间"
       onClose={onClose}
       header={{ description: '按最近进入顺序排列，点击即可进入', closeLabel: '关闭最近房间' }}

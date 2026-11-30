@@ -3,6 +3,7 @@ import type { FibRole, FibState } from '@game-judge/game-engine/games/fibking/pu
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
 import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
@@ -51,6 +52,7 @@ function FibRoomContent(
   const screen = useFibRoomState(props);
   // BoardInfo 角色预览（纯展示状态）：只显示种类说明，不走身份查看协议。
   const [previewRole, setPreviewRole] = useState<FibRole | null>(null);
+  const rolePreview = useOverlayContent(previewRole);
   const [information, setInformation] = useState<RoomInformation>(null);
   const hasStarted = screen.phase === 'ongoing' || screen.phase === 'ended';
   const board = (
@@ -134,31 +136,29 @@ function FibRoomContent(
             }
             onClose={() => setInformation(null)}
           />
-          {screen.roleViewing.isOpen && screen.roundView !== null && (
-            <FibIdentityModal
-              view={screen.roundView}
-              effectType={screen.isBotTakeoverActive ? null : screen.equippedRevealEffect}
-              shouldPlay={screen.roleViewing.shouldPlayAnimation}
-              allRoles={screen.identityAllRoles}
-              remainingCards={screen.roleViewing.remainingCards}
-              requireConfirmation
-              confirmDisabled={screen.roleViewing.isConfirmationDisabled}
-              onClose={screen.roleViewing.close}
-            />
-          )}
-          {screen.isPublicViewOpen && screen.roundView !== null && (
-            <FibIdentityModal
-              view={screen.roundView}
-              effectType={null}
-              shouldPlay={false}
-              allRoles={screen.identityAllRoles}
-              remainingCards={0}
-              onClose={screen.closePublicView}
-            />
-          )}
-          {previewRole !== null && (
+          <FibIdentityModal
+            view={screen.roleViewing.isOpen ? screen.roundView : null}
+            effectType={screen.isBotTakeoverActive ? null : screen.equippedRevealEffect}
+            shouldPlay={screen.roleViewing.shouldPlayAnimation}
+            allRoles={screen.identityAllRoles}
+            remainingCards={screen.roleViewing.remainingCards}
+            requireConfirmation
+            confirmDisabled={screen.roleViewing.isConfirmationDisabled}
+            onClose={screen.roleViewing.close}
+          />
+          <FibIdentityModal
+            view={screen.isPublicViewOpen ? screen.roundView : null}
+            effectType={null}
+            shouldPlay={false}
+            allRoles={screen.identityAllRoles}
+            remainingCards={0}
+            onClose={screen.closePublicView}
+          />
+          {rolePreview.content !== null && (
             <RoleIntroSheet
-              role={toFibRolePreviewData(previewRole)}
+              open={rolePreview.open}
+              onExitComplete={rolePreview.onExitComplete}
+              role={toFibRolePreviewData(rolePreview.content)}
               onClose={() => setPreviewRole(null)}
             />
           )}

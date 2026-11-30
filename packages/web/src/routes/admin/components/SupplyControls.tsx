@@ -4,6 +4,7 @@ import { Button } from '@/components/Button';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { Select } from '@/components/Select';
 import { SegmentedChoice } from '@/components/Tabs';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import IconAddOutline from '~icons/ion/add-outline';
 
 export interface SupplyAction {
@@ -32,14 +33,17 @@ export function SupplyControls({
   onSelect: (action: SupplyAction) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const supply = useOverlayContent(open || null);
   return (
     <>
       <Button disabled={disabled} aria-haspopup="dialog" onClick={() => setOpen(true)}>
         <IconAddOutline aria-hidden />
         {triggering ? '正在触发…' : '补词'}
       </Button>
-      {open && (
+      {supply.content !== null && (
         <SupplyDialog
+          open={supply.open}
+          onExitComplete={supply.onExitComplete}
           categories={categories}
           gameLabel={gameLabel}
           onClose={() => setOpen(false)}
@@ -54,11 +58,15 @@ export function SupplyControls({
 }
 
 function SupplyDialog({
+  open,
+  onExitComplete,
   categories,
   gameLabel,
   onClose,
   onSelect,
 }: {
+  open: boolean;
+  onExitComplete: () => void;
   categories: readonly { id: string; name: string; active: number }[];
   gameLabel: string;
   onClose: () => void;
@@ -68,7 +76,8 @@ function SupplyDialog({
   const [category, setCategory] = useState(categories[0]?.id ?? '');
   return (
     <DecisionDialog
-      open
+      open={open}
+      onExitComplete={onExitComplete}
       onClose={onClose}
       title="补充词库"
       subtitle={`${gameLabel} · 触发新的词库供给任务`}

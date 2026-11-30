@@ -1,36 +1,35 @@
-/** MVP selection view; reports the selection without dispatching room commands. Mounted means open. */
+/**
+ * MVP selection view; reports the selection without dispatching room commands. Always rendered:
+ * open while there is a selection, and it leaves showing the candidates it showed.
+ */
 import './MvpSelectionModal.css';
 
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { RoomPlayerPickDialog } from '@/features/room/components/RoomPlayerPickList';
+import type { MvpSelection } from '@/games/werewolf/room/hooks/useWerewolfHostFlow';
 import { TESTIDS } from '@/testids';
 
-interface Participant {
-  readonly userId: string;
-  readonly seat: number;
-  readonly displayName: string;
-  readonly hasLeft: boolean;
-}
-
 export function MvpSelectionModal({
-  participants,
-  goldenDraws,
+  selection,
   isSubmitting,
-  onSelect,
   onClose,
 }: {
-  readonly participants: readonly Participant[];
-  readonly goldenDraws: number;
+  readonly selection: MvpSelection | null;
   readonly isSubmitting: boolean;
-  readonly onSelect: (userId: string) => Promise<void>;
   readonly onClose: () => void;
 }) {
+  const shown = useOverlayContent(selection);
+  if (shown.content === null) return null;
+  const { participants, goldenDraws, onSelect } = shown.content;
   const userIdBySeat = new Map(
     participants.map((participant) => [participant.seat, participant.userId]),
   );
   return (
     <RoomPlayerPickDialog
+      open={shown.open}
+      onExitComplete={shown.onExitComplete}
       title="本局 MVP"
       titleIcon={{ name: 'trophy-outline', tone: 'warning' }}
       mode={{ kind: 'single' }}

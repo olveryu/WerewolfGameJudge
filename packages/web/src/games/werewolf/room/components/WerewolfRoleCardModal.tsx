@@ -28,8 +28,8 @@ export function WerewolfRoleCardModal({
 }: {
   /** Awaiting server confirmation of the viewed record. */
   readonly isLoading: boolean;
-  /** The effective seat's role (supports takeover). */
-  readonly roleId: RoleId;
+  /** The effective seat's role (supports takeover); null closes the card. */
+  readonly roleId: RoleId | null;
   /** The seated reveal effect ('random' already resolved; 'none' opens the card directly). */
   readonly resolvedAnimation: ResolvedRoleRevealAnimation;
   /** True on the first view of this seat's role. */
@@ -48,7 +48,7 @@ export function WerewolfRoleCardModal({
     if (isLoading && resolvedAnimation !== 'none') prefetchRoleReveal(resolvedAnimation);
   }, [isLoading, resolvedAnimation]);
 
-  if (isLoading) {
+  if (isLoading && roleId !== null) {
     return (
       <AlertDialog
         open
@@ -60,14 +60,13 @@ export function WerewolfRoleCardModal({
       />
     );
   }
-  const seerLabel = seerLabelMap?.[roleId];
   // The pool is the public board composition, so entries keep their real identities; only the
   // owner's own card presents a disguise.
   return (
     <RevealRoleCardModal
-      visible
+      visible={roleId !== null}
       roleKey={roleId}
-      toRoleData={(id: RoleId) => toRevealRoleData(id, { seerLabel })}
+      toRoleData={(id: RoleId) => toRevealRoleData(id, { seerLabel: seerLabelMap?.[id] })}
       onClose={onClose}
       effectType={resolvedAnimation === 'none' ? null : resolvedAnimation}
       shouldPlay={shouldPlayAnimation}

@@ -1,8 +1,10 @@
 /**
- * BoardStrategyModal — one board's strategy in the large panel; hidden when boardName is null.
+ * BoardStrategyModal — one board's strategy in the large panel; open while boardName is set, and
+ * it leaves showing the board it showed.
  * The one strategy surface: the room screen, the board picker and the encyclopedia all open it.
  */
 import { PanelDialog } from '@/components/PanelDialog';
+import { useOverlayContent } from '@/components/useOverlayContent';
 
 import { BoardStrategyContent } from './BoardStrategyContent';
 
@@ -13,16 +15,19 @@ export function BoardStrategyModal({
   readonly boardName: string | null;
   readonly onClose: () => void;
 }) {
-  if (boardName === null) return null;
+  const shown = useOverlayContent(boardName);
+  if (shown.content === null) return null;
   return (
     <PanelDialog
-      title={`${boardName} · 攻略`}
+      open={shown.open}
+      title={`${shown.content} · 攻略`}
       onClose={onClose}
+      onExitComplete={shown.onExitComplete}
       closeLabel="关闭攻略"
       dismissOnEscape
       footer={null}
     >
-      <BoardStrategyContent boardName={boardName} />
+      <BoardStrategyContent boardName={shown.content} />
     </PanelDialog>
   );
 }

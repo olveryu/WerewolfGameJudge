@@ -16,15 +16,17 @@ describe('StepCardPicker', () => {
     const onClose = vi.fn();
     render(
       <StepCardPicker
-        title="选择卡牌"
-        hint="选择一张"
-        cards={[
-          { index: 0, label: '不可用卡牌', unavailableReason: '该卡牌已使用' },
-          { index: 1, label: '可用卡牌', unavailableReason: null },
-        ]}
-        onPick={onPick}
-        onClose={onClose}
-        onAlertShown={vi.fn()}
+        model={{
+          title: '选择卡牌',
+          hint: '选择一张',
+          cards: [
+            { index: 0, label: '不可用卡牌', unavailableReason: '该卡牌已使用' },
+            { index: 1, label: '可用卡牌', unavailableReason: null },
+          ],
+          onPick,
+          onClose,
+          onAlertShown: vi.fn(),
+        }}
       />,
     );
 

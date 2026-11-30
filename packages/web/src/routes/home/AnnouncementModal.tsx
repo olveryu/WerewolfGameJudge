@@ -21,6 +21,9 @@ const CHANGELOG_TAB = 'changelog';
 const FEEDBACK_TAB = 'feedback';
 
 interface AnnouncementModalProps {
+  readonly open: boolean;
+  /** After the exit has played (`useOverlayContent`). */
+  readonly onExitComplete: () => void;
   readonly gameTabs: readonly ClientGameAnnouncementTab[];
   readonly onClose: () => void;
 }
@@ -49,7 +52,12 @@ function ChangelogList() {
 }
 
 /** "公告与反馈" modal: changelog, game-owned tabs, then feedback. */
-export function AnnouncementModal({ gameTabs, onClose }: AnnouncementModalProps) {
+export function AnnouncementModal({
+  open,
+  onExitComplete,
+  gameTabs,
+  onClose,
+}: AnnouncementModalProps) {
   const { user } = useAuthContext();
   const { data: unreadFeedbackCount, setUnreadFeedbackCount } = useUnreadFeedback();
   const hasUnreadFeedback = unreadFeedbackCount !== undefined && unreadFeedbackCount > 0;
@@ -57,8 +65,10 @@ export function AnnouncementModal({ gameTabs, onClose }: AnnouncementModalProps)
 
   return (
     <PanelDialog
+      open={open}
       title="公告与反馈"
       onClose={onClose}
+      onExitComplete={onExitComplete}
       closeLabel="关闭公告"
       closeTestId={TESTIDS.homeAnnouncementCloseButton}
       dismissOnEscape

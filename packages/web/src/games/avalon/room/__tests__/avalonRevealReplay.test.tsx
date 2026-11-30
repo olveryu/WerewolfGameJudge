@@ -234,6 +234,11 @@ function screenElement(session: AvalonRoomSession) {
 
 /** Pushes a snapshot inside an async act so passive effects (panel message
  * animations) flush against the live tree before the next interaction. */
+/** A closed dialog leaves once its presence has run its frames (jsdom plays no exit animation). */
+async function runExitFrames() {
+  await act(() => vi.advanceTimersByTimeAsync(50));
+}
+
 async function pushState(push: (nextState: AvalonState) => void, nextState: AvalonState) {
   await act(async () => {
     push(nextState);
@@ -297,6 +302,7 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
       { type: 'avalon.role.viewed' },
       expect.anything(),
     );
+    await runExitFrames();
     expect(view.queryByTestId(TESTIDS.roleCardModal)).not.toBeInTheDocument();
   });
 
@@ -313,6 +319,7 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     fireEvent.click(record);
     expect(view.getByRole('dialog', { name: '对局记录' })).toBeVisible();
     fireEvent.click(view.getByTestId(TESTIDS.avalonHistoryClose));
+    await runExitFrames();
     expect(view.queryByRole('dialog', { name: '对局记录' })).not.toBeInTheDocument();
   });
 
@@ -404,6 +411,7 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
 
     game.settle();
     await pushState(push, game.state);
+    await runExitFrames();
     expect(queryByTestId('avalon-vote-result-panel')).toBeNull();
 
     rerender(screenElement(session));
@@ -425,6 +433,7 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     expect(getByTestId('avalon-vote-result-panel')).toBeVisible();
     game.settle();
     await pushState(push, game.state);
+    await runExitFrames();
     expect(queryByTestId('avalon-vote-result-panel')).toBeNull();
     expect(getByRole('dialog', { name: '阿瓦隆玩法' })).toBeVisible();
   });
@@ -447,7 +456,7 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     expect(getByRole('dialog', { name: '阿瓦隆玩法' })).toBeVisible();
     expect(queryByTestId(TESTIDS.avalonVoteModal)).toBeNull();
     fireEvent.click(getByTestId(TESTIDS.roomDialogCloseButton));
-    // The guide plays its exit before the room drops it (`useExitThenClose`): run the frames.
+    // Closing the guide releases the deferred dialog at once; run the presence frames.
     await act(() => vi.advanceTimersByTimeAsync(500));
     expect(getByTestId(TESTIDS.avalonVoteModal)).toBeVisible();
   });
@@ -466,7 +475,7 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     expect(getByRole('dialog', { name: '阿瓦隆玩法' })).toBeVisible();
     expect(queryByTestId(TESTIDS.avalonQuestModal)).toBeNull();
     fireEvent.click(getByTestId(TESTIDS.roomDialogCloseButton));
-    // The guide plays its exit before the room drops it (`useExitThenClose`): run the frames.
+    // Closing the guide releases the deferred dialog at once; run the presence frames.
     await act(() => vi.advanceTimersByTimeAsync(500));
     expect(getByTestId(TESTIDS.avalonQuestModal)).toBeVisible();
   });
@@ -486,6 +495,7 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     expect(queryByTestId('avalon-quest-result-panel')).toBeNull();
     settleVoteResult(game);
     await pushState(push, game.state);
+    await runExitFrames();
     expect(queryByTestId('avalon-vote-result-panel')).toBeNull();
     expect(getByTestId('avalon-quest-modal')).toBeVisible();
 
@@ -495,6 +505,7 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     expect(queryByTestId('avalon-vote-result-panel')).toBeNull();
     game.settle();
     await pushState(push, game.state);
+    await runExitFrames();
     expect(queryByTestId('avalon-quest-result-panel')).toBeNull();
     expect(game.state.phase.kind).toBe('nominate');
 
@@ -532,6 +543,7 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     }
     game.settle();
     await pushState(push, game.state);
+    await runExitFrames();
     expect(queryByTestId('avalon-vote-modal')).toBeNull();
     expect(getByTestId('avalon-vote-result-panel')).toBeVisible();
   });
@@ -597,6 +609,7 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     expect(resumed.getByTestId('avalon-lady-result-modal')).toBeVisible();
     game.actAs(holderSeat, { type: 'avalon.lady.acknowledge' });
     await pushState(reconnected.push, game.state);
+    await runExitFrames();
     expect(resumed.queryByTestId('avalon-lady-result-modal')).toBeNull();
   });
 });

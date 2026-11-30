@@ -9,6 +9,7 @@ import './review.css';
 
 import { AlertDialog } from '@/components/AlertDialog';
 import { Spinner } from '@/components/Spinner';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
 
 import type { RoomReviewShareRun } from '../useRoomReviewExport';
@@ -29,13 +30,18 @@ export function RoomReviewProgressModal({
   run,
   onCancel,
 }: {
-  readonly run: RoomReviewShareRun;
+  /** The running share; null closes the dialog (the last state stays while it exits). */
+  readonly run: RoomReviewShareRun | null;
   readonly onCancel: () => void;
 }) {
-  const status = formatReviewShareRun(run);
+  const shown = useOverlayContent(run);
+  if (shown.content === null) return null;
+  const shownRun = shown.content;
+  const status = formatReviewShareRun(shownRun);
   return (
     <AlertDialog
-      open
+      open={shown.open}
+      onExitComplete={shown.onExitComplete}
       title="分享战报"
       titleHidden
       media={<Spinner label={status} size="lg" />}
@@ -53,8 +59,8 @@ export function RoomReviewProgressModal({
       testIds={{ content: TESTIDS.roomReviewProgress }}
     >
       <p className="review-progress-status">{status}</p>
-      {run.phase === 'capturing' && run.total > 0 && (
-        <progress className="review-progress-bar" value={run.done} max={run.total} />
+      {shownRun.phase === 'capturing' && shownRun.total > 0 && (
+        <progress className="review-progress-bar" value={shownRun.done} max={shownRun.total} />
       )}
     </AlertDialog>
   );

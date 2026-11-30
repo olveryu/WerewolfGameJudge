@@ -274,12 +274,17 @@ function ToolboxIdentitySetupFooter({
  * 张数不足不阻止完成：入座人数在开始前仍会变化，开始按钮会按当时人数说明。
  */
 export function ToolboxIdentitySetupDialog({
+  open,
+  onExitComplete,
   initial,
   requirement,
   isAnonymous,
   onDone,
   onClose,
 }: {
+  readonly open: boolean;
+  /** After the exit has played (`useOverlayContent`). */
+  readonly onExitComplete?: () => void;
   readonly initial: ToolboxIdentityConfig;
   readonly requirement: { readonly playerCount: number; readonly label: string } | null;
   readonly isAnonymous: boolean;
@@ -300,6 +305,8 @@ export function ToolboxIdentitySetupDialog({
   };
   return (
     <PanelDialog
+      open={open}
+      onExitComplete={onExitComplete}
       title="配置抽身份"
       dismissOnEscape
       onClose={requestClose}
