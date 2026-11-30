@@ -28,7 +28,7 @@ import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-util
 import { successfulRoomCommand } from '@/test-utils/roomCommand';
 import { TESTIDS } from '@/testids';
 import { alertStore, dismissAlert } from '@/utils/alert';
-import { showErrorToast } from '@/utils/alertPresets';
+import { showNoticeToast } from '@/utils/alertPresets';
 
 import { useAvalonRoomState } from '../useAvalonRoomState';
 
@@ -45,7 +45,7 @@ vi.mock('@/features/gacha/queries/useGachaQuery', () => ({
 vi.mock('@/utils/alertPresets', async () => {
   const actual =
     await vi.importActual<typeof import('@/utils/alertPresets')>('@/utils/alertPresets');
-  return { ...actual, showErrorToast: vi.fn() };
+  return { ...actual, showNoticeToast: vi.fn() };
 });
 
 type CommandContext = Parameters<typeof avalonEngine.decide>[2];
@@ -252,7 +252,7 @@ describe('useAvalonRoomState takeover dispatch discipline', () => {
     act(() => {
       result.current.shellModel.seats.onSeatPress(1);
     });
-    expect(showErrorToast).not.toHaveBeenCalled();
+    expect(showNoticeToast).not.toHaveBeenCalled();
     expect(dispatch).not.toHaveBeenCalled();
   });
 
@@ -261,7 +261,7 @@ describe('useAvalonRoomState takeover dispatch discipline', () => {
     act(() => {
       result.current.shellModel.seats.onSeatPress(1, '游戏进行中不能入座');
     });
-    expect(showErrorToast).toHaveBeenCalledWith('不可选择', '游戏进行中不能入座');
+    expect(showNoticeToast).toHaveBeenCalledWith('不可选择', '游戏进行中不能入座');
     expect(dispatch).not.toHaveBeenCalled();
   });
 });

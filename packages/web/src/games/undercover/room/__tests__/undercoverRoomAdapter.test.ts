@@ -40,7 +40,7 @@ vi.mock('@/features/room/confirm', () => ({
     input.onShown?.(17),
   ),
 }));
-vi.mock('@/utils/alertPresets', () => ({ showErrorToast: vi.fn() }));
+vi.mock('@/utils/alertPresets', () => ({ showErrorToast: vi.fn(), showNoticeToast: vi.fn() }));
 vi.mock('@/utils/alert', () => ({ dismissAlert: vi.fn() }));
 
 /** Sets the page visibility and notifies listeners, as a browser does when the tab is hidden. */

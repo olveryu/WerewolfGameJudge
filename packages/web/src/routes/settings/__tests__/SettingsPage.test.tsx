@@ -66,6 +66,7 @@ vi.mock('@/games/catalog', async () => {
 });
 vi.mock('@/utils/alertPresets', () => ({
   showErrorToast: vi.fn(),
+  showNoticeToast: vi.fn(),
   showDestructiveAlert: vi.fn(),
 }));
 vi.mock('@/components/AppToaster', () => ({

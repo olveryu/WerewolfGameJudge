@@ -562,6 +562,7 @@ it.each([
       phase: { kind: 'executive', presidentSeat: 0, returnToSeat: null, power, preview: [] },
     };
     const error = vi.spyOn(alertPresets, 'showErrorToast').mockImplementation(() => undefined);
+    const notice = vi.spyOn(alertPresets, 'showNoticeToast').mockImplementation(() => undefined);
     const identity = testIdentity('secrethitler');
     const session = createFakeRoomLink<SecrethitlerState, SecrethitlerCommand>(
       readyLinkSnapshot(identity, createRoomSnapshot(state, 1)),
@@ -614,8 +615,9 @@ it.each([
     fireEvent.click(screen.getByRole('button', { name: '取消选座' }));
     await act(async () => confirm());
     expect(session.dispatch).toHaveBeenCalledOnce();
-    expect(error).toHaveBeenCalledWith('选择已失效', '当前行动已改变，请重新选择。');
+    expect(notice).toHaveBeenCalledWith('选择已失效', '当前行动已改变，请重新选择。');
     error.mockRestore();
+    notice.mockRestore();
     const remaining = alertStore.getSnapshot();
     if (remaining !== null) dismissAlert(remaining.generation);
   },

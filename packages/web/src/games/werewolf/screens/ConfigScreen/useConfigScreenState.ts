@@ -27,7 +27,7 @@ import { getRememberedGameConfig } from '@/features/settings/rememberedGameConfi
 import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSession';
 import type { WerewolfConfigParams, WerewolfRulesParams } from '@/games/werewolf/navigation/types';
 import { getWerewolfRoomCommandFailureMessage } from '@/games/werewolf/room/werewolfRoomCommandFailureMessage';
-import { showErrorToast } from '@/utils/alertPresets';
+import { showNoticeToast } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { configLog } from '@/utils/logger';
 
@@ -247,12 +247,12 @@ export function useConfigScreenState({
     if (nominateMode !== undefined && (!canNominate || isWorkflowSubmitting)) return;
     const roles = selectionToRoles(selection, variantOverrides);
     if (roles.length === 0) {
-      showErrorToast('配置有误', '请至少选择一个角色');
+      showNoticeToast('配置有误', '请至少选择一个角色');
       return;
     }
     const validationError = validateTemplateRoles(roles);
     if (validationError) {
-      showErrorToast('配置有误', validationError);
+      showNoticeToast('配置有误', validationError);
       return;
     }
     if (nominateMode === undefined) {

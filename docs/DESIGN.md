@@ -429,9 +429,12 @@ the native `select` inside `Select`.
 the action can be retried in place, or the app retries itself? → a toast (`toast` from
 `components/AppToaster.tsx`, the only importer of sonner; an error through `showErrorToast` or
 `handleError`, whose default feedback is the toast, title above the message, 6 s,
-`ERROR_TOAST_DURATION_MS`). Must the user act before going on? → an alert through the alert queue
+`REASON_TOAST_DURATION_MS`). Something failed → `showErrorToast` (error tone); the app turned the
+action down by its rules and nothing broke (locked, unavailable, too fast, invalid input) →
+`showNoticeToast` (neutral info tone, same card and 6 s). The tone is the call's name; no caller
+passes a colour. Must the user act before going on? → an alert through the alert queue
 whose only key is that action (`showActionAlert`: 返回房间 when an edit went stale, 重新进入 when the
-room's replies no longer make sense, 返回大厅 when the server no longer has the room, decided once
+room's replies no longer make sense, 返回首页 when the server no longer has the room, decided once
 by `presentRoomCommandFailure` for every failed room command, and by `presentRoomGone` for the
 automatic-submission pipelines that throw `RoomGoneError`; a network failure stays a toast). A plain `feedback: 'alert'` stays
 only where the alert is the screen's only way on. The toaster is one region (`containerAriaLabel`

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { act, render } from '@testing-library/react';
 import { toast as sonnerToast } from 'sonner';
 
-import { AppToaster, ERROR_TOAST_DURATION_MS, toast } from '@/components/AppToaster';
+import { AppToaster, REASON_TOAST_DURATION_MS, toast } from '@/components/AppToaster';
 import { contrast } from '@/test-utils/contrast';
 import { TESTIDS } from '@/testids';
 import { colors } from '@/theme/colors';
@@ -53,19 +53,31 @@ describe('toast adapter', () => {
     vi.restoreAllMocks();
   });
 
-  it('holds an error toast for ERROR_TOAST_DURATION_MS unless the caller sets a duration', () => {
+  it('holds an error toast for REASON_TOAST_DURATION_MS unless the caller sets a duration', () => {
     const error = vi.spyOn(sonnerToast, 'error').mockReturnValue(1);
     toast.error('保存失败', { description: '请稍后重试' });
     toast.error('保存失败', { duration: 1_000 });
     expect(error).toHaveBeenNthCalledWith(1, '保存失败', {
       testId: TESTIDS.toast,
-      duration: ERROR_TOAST_DURATION_MS,
+      duration: REASON_TOAST_DURATION_MS,
       description: '请稍后重试',
     });
     expect(error).toHaveBeenNthCalledWith(2, '保存失败', {
       testId: TESTIDS.toast,
       duration: 1_000,
     });
+  });
+
+  it('draws a notice in the neutral info tone for REASON_TOAST_DURATION_MS', () => {
+    const info = vi.spyOn(sonnerToast, 'info').mockReturnValue(1);
+    const error = vi.spyOn(sonnerToast, 'error').mockReturnValue(1);
+    toast.notice('未解锁', { description: '提升等级后随机解锁' });
+    expect(info).toHaveBeenCalledWith('未解锁', {
+      testId: TESTIDS.toast,
+      duration: REASON_TOAST_DURATION_MS,
+      description: '提升等级后随机解锁',
+    });
+    expect(error).not.toHaveBeenCalled();
   });
 
   it('renders one live region as a direct child of the body, so an open modal leaves it audible', async () => {

@@ -13,7 +13,7 @@ import { TextArea } from '@/components/TextArea';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import { TESTIDS } from '@/testids';
-import { showErrorToast } from '@/utils/alertPresets';
+import { showNoticeToast } from '@/utils/alertPresets';
 import IconArrowUndoOutline from '~icons/ion/arrow-undo-outline';
 import IconCheckmarkOutline from '~icons/ion/checkmark-outline';
 
@@ -110,7 +110,7 @@ export function StoryRelayTaskEditor({
   };
   const toggleReady = () => {
     if (!isValid) {
-      showErrorToast('无法准备', '正文超过 512 字符，请缩短后再准备');
+      showNoticeToast('无法准备', '正文超过 512 字符，请缩短后再准备');
       return;
     }
     void submit(

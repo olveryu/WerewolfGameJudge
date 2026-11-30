@@ -1,9 +1,11 @@
 /**
- * The app's two error outlets and the common alert shapes built on `showAlert`.
+ * The app's error and notice outlets and the common alert shapes built on `showAlert`.
  *
  * An error the user can carry on past is a toast (`showErrorToast`): the screen stays as it was and
- * the action can be retried in place. An error the user must act on before going on is an alert
- * whose one key is that action (`showActionAlert`: 返回房间, 重新进入, 返回大厅).
+ * the action can be retried in place. An action the app turned down by its rules, with nothing
+ * broken (locked, unavailable, invalid input), is a notice toast (`showNoticeToast`). An error the
+ * user must act on before going on is an alert whose one key is that action (`showActionAlert`:
+ * 返回房间, 重新进入, 返回首页).
  */
 import { toast } from '@/components/AppToaster';
 
@@ -12,6 +14,11 @@ import { CANCEL_BUTTON, DISMISS_BUTTON, showAlert, showAlertWithGeneration } fro
 /** Error toast titled `title`, with `message` (default 请稍后重试) under it. */
 export function showErrorToast(title: string, message?: string): void {
   toast.error(title, { description: message ?? '请稍后重试' });
+}
+
+/** Neutral notice toast: `title`, with the reason `message` under it. */
+export function showNoticeToast(title: string, message: string): void {
+  toast.notice(title, { description: message });
 }
 
 /** The one action a blocking error asks for, shown as the alert's only key. */
