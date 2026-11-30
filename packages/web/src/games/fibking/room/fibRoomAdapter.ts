@@ -11,7 +11,6 @@ import {
   isFibRoomFull,
 } from '@game-judge/game-engine/games/fibking/public';
 
-import { confirmAction } from '@/features/room/confirm';
 import type { BoardInfoSection } from '@/features/room/model/BoardInfoSection';
 import { createRoomSeatDataSource } from '@/features/room/model/createRoomSeatDataSource';
 import {
@@ -213,19 +212,18 @@ interface FibHostManagementInput {
 
 function buildFibRestartAction(input: FibHostManagementInput): RoomHostAction {
   return buildResetToLobbyAction({
-    onPress: () =>
-      confirmAction({
-        label: '重新开始？',
-        body:
-          input.state.phase === 'ended'
-            ? input.review?.isPending
-              ? '你尚未查看本局复盘。重新开始将保留座位、配置和已用词记录，清除本局；之后可能无法查看复盘，本局已结算，奖励不会撤销。'
-              : '保留座位、配置和已用词记录，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
-            : '保留座位、配置和已用词记录，清除本局并回到准备。本局中止，不结算完成奖励。',
-        tone: 'danger',
-        confirmText: '重新开始',
-        onConfirm: input.restartGame,
-      }),
+    confirmation: {
+      title: '重新开始？',
+      body:
+        input.state.phase === 'ended'
+          ? input.review?.isPending
+            ? '你尚未查看本局复盘。重新开始将保留座位、配置和已用词记录，清除本局；之后可能无法查看复盘，本局已结算，奖励不会撤销。'
+            : '保留座位、配置和已用词记录，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
+          : '保留座位、配置和已用词记录，清除本局并回到准备。本局中止，不结算完成奖励。',
+      tone: 'danger',
+      confirmLabel: '重新开始',
+    },
+    onPress: input.restartGame,
     isEnabled: !input.isCommandSubmitting,
     isLoading: input.isCommandSubmitting || undefined,
   });
@@ -249,12 +247,11 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
       });
       const actions: RoomHostAction[] = [
         buildStartGameAction({
-          onPress: () =>
-            confirmAction({
-              label: HOST_FLOW_CONFIRM.startTitle,
-              body: allViewedConfirmBody('身份', '将开始本轮描述'),
-              onConfirm: input.beginRound,
-            }),
+          confirmation: {
+            title: HOST_FLOW_CONFIRM.startTitle,
+            body: allViewedConfirmBody('身份', '将开始本轮描述'),
+          },
+          onPress: input.beginRound,
           isEnabled: beginGate.isEnabled,
           isLoading: input.isCommandSubmitting || undefined,
           disabledReason: beginGate.disabledReason,
@@ -266,12 +263,8 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
       if (hasUnviewedBot) {
         actions.push(
           buildMarkBotsViewedAction({
-            onPress: () =>
-              confirmAction({
-                label: '标记机器人已查看？',
-                body: '将标记所有未查看身份的机器人。',
-                onConfirm: input.markAllBotsViewed,
-              }),
+            confirmation: { title: '标记机器人已查看？', body: '将标记所有未查看身份的机器人。' },
+            onPress: input.markAllBotsViewed,
             isEnabled: !input.isCommandSubmitting,
             isLoading: input.isCommandSubmitting,
           }),
@@ -282,12 +275,11 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
     case 'lobby': {
       return [
         buildAssignRolesAction({
-          onPress: () =>
-            confirmAction({
-              label: HOST_FLOW_CONFIRM.assignTitle,
-              body: '将为每位玩家分配身份并准备本轮词语',
-              onConfirm: input.startRound,
-            }),
+          confirmation: {
+            title: HOST_FLOW_CONFIRM.assignTitle,
+            body: '将为每位玩家分配身份并准备本轮词语',
+          },
+          onPress: input.startRound,
           isEnabled: !input.isCommandSubmitting && isFibRoomFull(input.state),
           isLoading: input.isCommandSubmitting || undefined,
           disabledReason: input.isCommandSubmitting

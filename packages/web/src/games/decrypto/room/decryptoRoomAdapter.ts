@@ -8,7 +8,6 @@ import {
   getDecryptoOccupiedSeatCount,
 } from '@game-judge/game-engine/games/decrypto/public';
 
-import { confirmAction } from '@/features/room/confirm';
 import type { RoomProfileSelection } from '@/features/room/controllers/useRoomProfileController';
 import type { RoomSeatController } from '@/features/room/controllers/useRoomSeatController';
 import { createControlledSeatModel } from '@/features/room/model/createControlledSeatModel';
@@ -186,23 +185,22 @@ function buildDecryptoRestartAction(input: DecryptoHostManagementInput): RoomHos
   const { state } = input;
   const wasEnded = state.phase.kind === 'ended';
   return buildResetToLobbyAction({
+    confirmation: {
+      title: '重新开始？',
+      body: wasEnded
+        ? input.review?.isPending
+          ? '你尚未查看本局复盘。重新开始将保留座位和配置，清除本局；之后可能无法查看复盘，本局已结算，奖励不会撤销。'
+          : '保留座位和配置，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
+        : '保留座位和配置，清除本局并回到准备。本局中止，不结算完成奖励。',
+      tone: 'danger',
+      confirmLabel: '重新开始',
+    },
     onPress: () =>
-      confirmAction({
-        label: '重新开始？',
-        body: wasEnded
-          ? input.review?.isPending
-            ? '你尚未查看本局复盘。重新开始将保留座位和配置，清除本局；之后可能无法查看复盘，本局已结算，奖励不会撤销。'
-            : '保留座位和配置，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
-          : '保留座位和配置，清除本局并回到准备。本局中止，不结算完成奖励。',
-        tone: 'danger',
-        confirmText: '重新开始',
-        onConfirm: () =>
-          void input.submit(
-            '重新开始',
-            { type: 'decrypto.game.restart', gameSequence: state.gameSequence, wasEnded },
-            { actionKey: HOST_ACTION_KEYS.restart },
-          ),
-      }),
+      void input.submit(
+        '重新开始',
+        { type: 'decrypto.game.restart', gameSequence: state.gameSequence, wasEnded },
+        { actionKey: HOST_ACTION_KEYS.restart },
+      ),
     isEnabled: !input.isSubmitting,
     isLoading: input.isSubmitting,
   });
@@ -234,12 +232,8 @@ export function createDecryptoHostManagement(
         { actionKey: HOST_ACTION_KEYS.startGame },
       );
     const startAction = buildStartGameAction({
-      onPress: () =>
-        confirmAction({
-          label: HOST_FLOW_CONFIRM.startTitle,
-          body: '将开始本局对局',
-          onConfirm: submitStart,
-        }),
+      confirmation: { title: HOST_FLOW_CONFIRM.startTitle, body: '将开始本局对局' },
+      onPress: submitStart,
       isEnabled: !input.isSubmitting && canStart,
       disabledReason: startDisabledReason,
       isLoading: input.isSubmitting,

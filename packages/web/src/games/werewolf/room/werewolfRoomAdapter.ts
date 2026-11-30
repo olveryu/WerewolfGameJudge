@@ -35,7 +35,11 @@ import {
   type RoomShellModelInput,
 } from '@/features/room/model/createRoomShellModel';
 import { type NightStepProgress } from '@/features/room/model/nightProgress';
-import type { RoomPlayerAction, RoomPlayerActionGroup } from '@/features/room/model/RoomAction';
+import type {
+  RoomActionConfirmation,
+  RoomPlayerAction,
+  RoomPlayerActionGroup,
+} from '@/features/room/model/RoomAction';
 import {
   createRoomSetupCapabilities,
   createShareRoomCapability,
@@ -519,6 +523,9 @@ interface WerewolfRoomShellModelInput extends Pick<
   readonly sheriffElectionPanel: SheriffElectionPanelModel | null;
   readonly panelFlow: PanelFlowProgress;
   readonly onHostControl: (action: WerewolfHostControlAction) => void;
+  readonly hostControlConfirmations: Readonly<
+    Record<WerewolfHostControlAction, RoomActionConfirmation>
+  >;
   readonly onMarkAllBotsViewed: () => void;
   readonly onMarkAllBotsGroupConfirmed: () => void;
   readonly onMusicSettings: () => void;
@@ -580,6 +587,7 @@ export function createWerewolfRoomShellModel(input: WerewolfRoomShellModelInput)
       capabilities: input.capabilities,
       sheriffElection: input.sheriffElectionPanel,
       onHostControl: input.onHostControl,
+      hostControlConfirmations: input.hostControlConfirmations,
       onMarkAllBotsViewed: input.onMarkAllBotsViewed,
       onMarkAllBotsGroupConfirmed: input.onMarkAllBotsGroupConfirmed,
       onMusicSettings: input.onMusicSettings,

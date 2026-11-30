@@ -45,7 +45,7 @@ export function useRoomActionZone(zone: RoomActionZoneModel): {
       interaction: {
         kind: 'confirm',
         context: null,
-        title: confirmation.title,
+        title: confirmation.title.endsWith('？') ? confirmation.title : `${confirmation.title}？`,
         body: confirmation.body ?? null,
         tone,
         confirmLabel:

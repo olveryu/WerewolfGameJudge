@@ -436,6 +436,7 @@ export function useWerewolfRoomState(
     sheriffElectionPanel,
     panelFlow,
     onHostControl: hostFlow.onHostControl,
+    hostControlConfirmations: hostFlow.hostControlConfirmations,
     onMarkAllBotsViewed: hostFlow.markAllBotsViewed,
     onMarkAllBotsGroupConfirmed: hostFlow.markAllBotsGroupConfirmed,
     onMusicSettings: () => {

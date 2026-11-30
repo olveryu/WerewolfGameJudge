@@ -139,22 +139,22 @@ function ZoneChoices({
   readonly onPress: (key: RoomZoneKey) => void;
 }) {
   const hasBothOwners = zone.sections.length > 1;
-  const isViewerTurn = (section: RoomZoneSection) =>
-    section.owner === 'player' &&
-    (zone.seatHint !== null || section.keys.some((key) => key.role !== 'secondary'));
+  const hasRequiredKey = (section: RoomZoneSection) =>
+    section.keys.some((key) => key.role !== 'secondary');
+  /** The viewer's turn, whether it is their own move or the one thing the host must do next. */
+  const resolveHeading = (section: RoomZoneSection) => {
+    if (section.owner === 'host') {
+      return hasBothOwners ? '主持' : hasRequiredKey(section) ? '轮到你' : null;
+    }
+    return zone.seatHint !== null || hasRequiredKey(section) ? '轮到你' : null;
+  };
   return (
     <>
       {zone.sections.map((section) => (
         <ZoneSection
           key={section.owner}
           section={section}
-          heading={
-            isViewerTurn(section)
-              ? '轮到你'
-              : hasBothOwners && section.owner === 'host'
-                ? '主持'
-                : null
-          }
+          heading={resolveHeading(section)}
           seatHint={section.owner === 'player' ? zone.seatHint : null}
           onPress={onPress}
         />

@@ -11,7 +11,6 @@ import type {
 } from '@game-judge/game-engine/games/werewolf/public';
 import { useCallback, useMemo, useState } from 'react';
 
-import { confirmAction } from '@/features/room/confirm';
 import type { WerewolfSubmit } from '@/games/werewolf/model/WerewolfRoomSession';
 
 import {
@@ -37,9 +36,7 @@ export interface SheriffElectionPanelModel {
   readonly withdraw: () => Promise<void>;
   readonly vote: (targetSeat: number | null) => Promise<void>;
   readonly advance: () => Promise<void>;
-  /** Host tap on the advance action asks for confirmation. */
-  readonly requestAdvance: () => void;
-  readonly requestEndBySelfDestruct: () => void;
+  readonly endBySelfDestruct: () => Promise<void>;
 }
 
 interface UseSheriffElectionInput {
@@ -121,17 +118,6 @@ export function useSheriffElection(
     () => executeCommand({ kind: 'advance' }, '推进竞选', { type: 'werewolf.sheriff.advance' }),
     [executeCommand],
   );
-  const requestAdvance = useCallback(() => {
-    if (view !== null && view.phase === 'registration') {
-      confirmAction({
-        label: '结束报名',
-        body: '结束后，未报名的玩家不能再参选。',
-        onConfirm: advance,
-      });
-      return;
-    }
-    confirmAction({ label: '结束发言', body: '确认后将推进警长竞选。', onConfirm: advance });
-  }, [advance, view]);
   const endBySelfDestruct = useCallback(
     () =>
       executeCommand({ kind: 'endBySelfDestruct' }, '自爆结束竞选', {
@@ -139,16 +125,6 @@ export function useSheriffElection(
       }),
     [executeCommand],
   );
-  const requestEndBySelfDestruct = useCallback(() => {
-    confirmAction({
-      label: '自爆结束竞选',
-      body: '确认后，本次警长竞选将直接结束且不产生警长。单爆、双爆，以及单爆后是否在下一天退水并直接投票，请按本局规则线下决定；应用不判断或记录自爆次数。',
-      tone: 'danger',
-      confirmText: '结束竞选',
-      onConfirm: endBySelfDestruct,
-    });
-  }, [endBySelfDestruct]);
-
   return useMemo(
     () =>
       view === null
@@ -162,17 +138,15 @@ export function useSheriffElection(
             withdraw,
             vote,
             advance,
-            requestAdvance,
-            requestEndBySelfDestruct,
+            endBySelfDestruct,
           },
     [
       advance,
       cancelRegistration,
+      endBySelfDestruct,
       pendingAction,
       register,
       remainingSeconds,
-      requestAdvance,
-      requestEndBySelfDestruct,
       view,
       vote,
       withdraw,

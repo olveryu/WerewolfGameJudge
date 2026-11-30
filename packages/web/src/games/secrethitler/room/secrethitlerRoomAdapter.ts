@@ -14,7 +14,6 @@ import {
   type SecrethitlerState,
 } from '@game-judge/game-engine/games/secrethitler/public';
 
-import { confirmAction } from '@/features/room/confirm';
 import type { RoomProfileSelection } from '@/features/room/controllers/useRoomProfileController';
 import type { RoomSeatController } from '@/features/room/controllers/useRoomSeatController';
 import { createControlledSeatModel } from '@/features/room/model/createControlledSeatModel';
@@ -213,12 +212,11 @@ export function createSecrethitlerHostManagement(
         { actionKey: HOST_ACTION_KEYS.assignRoles },
       );
     const assignAction = buildAssignRolesAction({
-      onPress: () =>
-        confirmAction({
-          label: HOST_FLOW_CONFIRM.assignTitle,
-          body: '所有座位已满，将为每位玩家分配身份',
-          onConfirm: submitAssign,
-        }),
+      confirmation: {
+        title: HOST_FLOW_CONFIRM.assignTitle,
+        body: '所有座位已满，将为每位玩家分配身份',
+      },
+      onPress: submitAssign,
       isEnabled: !input.isSubmitting && canStart,
       disabledReason: startDisabledReason,
       isLoading: input.isSubmitting,
@@ -246,12 +244,11 @@ export function createSecrethitlerHostManagement(
         { actionKey: HOST_ACTION_KEYS.startGame },
       );
     const beginAction = buildStartGameAction({
-      onPress: () =>
-        confirmAction({
-          label: HOST_FLOW_CONFIRM.startTitle,
-          body: allViewedConfirmBody('身份', '将开始对局'),
-          onConfirm: submitBegin,
-        }),
+      confirmation: {
+        title: HOST_FLOW_CONFIRM.startTitle,
+        body: allViewedConfirmBody('身份', '将开始对局'),
+      },
+      onPress: submitBegin,
       isEnabled: beginGate.isEnabled,
       disabledReason: beginGate.disabledReason,
       isLoading: input.isSubmitting,
@@ -290,29 +287,28 @@ export function createSecrethitlerHostManagement(
 function buildSecrethitlerRestartAction(input: SecrethitlerHostManagementInput): RoomHostAction {
   const { state } = input;
   return buildResetToLobbyAction({
-    onPress: () =>
-      confirmAction({
-        label: '重新开始？',
-        body:
-          state.phase.kind === 'ended'
-            ? input.review?.isPending
-              ? '你尚未查看本局复盘。重新开始将保留座位和配置、清除本局，之后可能无法查看复盘；本局已结算，奖励不会撤销。'
-              : '保留座位和配置，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
-            : '保留座位和配置，清除本局并回到准备。本局中止，不结算完成奖励。',
-        tone: 'danger',
-        confirmText: '重新开始',
-        onConfirm: async () => {
-          await input.submit(
-            '重新开始',
-            {
-              type: 'secrethitler.game.restart',
-              gameSequence: state.gameSequence,
-              wasEnded: state.phase.kind === 'ended',
-            },
-            { actionKey: HOST_ACTION_KEYS.restart },
-          );
+    confirmation: {
+      title: '重新开始？',
+      body:
+        state.phase.kind === 'ended'
+          ? input.review?.isPending
+            ? '你尚未查看本局复盘。重新开始将保留座位和配置、清除本局，之后可能无法查看复盘；本局已结算，奖励不会撤销。'
+            : '保留座位和配置，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
+          : '保留座位和配置，清除本局并回到准备。本局中止，不结算完成奖励。',
+      tone: 'danger',
+      confirmLabel: '重新开始',
+    },
+    onPress: async () => {
+      await input.submit(
+        '重新开始',
+        {
+          type: 'secrethitler.game.restart',
+          gameSequence: state.gameSequence,
+          wasEnded: state.phase.kind === 'ended',
         },
-      }),
+        { actionKey: HOST_ACTION_KEYS.restart },
+      );
+    },
     isEnabled: !input.isSubmitting,
     isLoading: input.isSubmitting,
   });
@@ -330,20 +326,16 @@ function createSecrethitlerHostTools(
     if (hasUnviewedBot)
       actions.push(
         buildMarkBotsViewedAction({
-          onPress: () =>
-            confirmAction({
-              label: '标记机器人已查看？',
-              body: '将标记所有未查看身份的机器人。',
-              onConfirm: () => {
-                void input.submit(
-                  '标记机器人已查看',
-                  {
-                    type: 'secrethitler.bots.markAllBotsViewed',
-                  },
-                  { actionKey: HOST_ACTION_KEYS.markBotsViewed },
-                );
+          confirmation: { title: '标记机器人已查看？', body: '将标记所有未查看身份的机器人。' },
+          onPress: () => {
+            void input.submit(
+              '标记机器人已查看',
+              {
+                type: 'secrethitler.bots.markAllBotsViewed',
               },
-            }),
+              { actionKey: HOST_ACTION_KEYS.markBotsViewed },
+            );
+          },
           isEnabled: !input.isSubmitting,
           isLoading: input.isSubmitting,
         }),
@@ -358,6 +350,7 @@ function createSecrethitlerHostTools(
       actions.push(
         buildPendingAwareHostAction(
           {
+            confirmation: { title: '标记机器人已确认？', body: '将为本阶段的机器人确认信息。' },
             key: 'mark-bots-confirmed',
             label: '标记机器人已确认',
             icon: 'checkmark-done-outline',
@@ -365,20 +358,15 @@ function createSecrethitlerHostTools(
             testID: TESTIDS.roomMarkBotsConfirmedButton,
           },
           input.isSubmitting,
-          () =>
-            confirmAction({
-              label: '标记机器人已确认？',
-              body: '将为本阶段的机器人确认信息。',
-              onConfirm: () => {
-                void input.submit(
-                  '标记机器人已确认',
-                  {
-                    type: 'secrethitler.bots.markAllBotsGroupConfirmed',
-                  },
-                  { actionKey: 'mark-bots-confirmed' },
-                );
+          () => {
+            void input.submit(
+              '标记机器人已确认',
+              {
+                type: 'secrethitler.bots.markAllBotsGroupConfirmed',
               },
-            }),
+              { actionKey: 'mark-bots-confirmed' },
+            );
+          },
         ),
       );
     actions.push(buildSecrethitlerRestartAction(input));

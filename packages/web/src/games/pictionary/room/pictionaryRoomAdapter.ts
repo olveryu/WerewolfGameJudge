@@ -7,7 +7,6 @@ import {
   type PictionaryState,
 } from '@game-judge/game-engine/games/pictionary/public';
 
-import { confirmAction } from '@/features/room/confirm';
 import { createRoomSeatDataSource } from '@/features/room/model/createRoomSeatDataSource';
 import {
   createRoomShellModel,
@@ -154,16 +153,15 @@ export function createPictionaryHostManagement(
     input.state.phase === 'ended' ||
     (input.state.phase === 'transition' && !input.state.revealSettlementPending);
   const restart = buildResetToLobbyAction({
-    onPress: () =>
-      confirmAction({
-        label: '重新开始？',
-        body: isComplete
-          ? '保留座位和配置，清除本局作品并回到准备。本局已结算，请先保存需要保留的内容；之后可能无法查看复盘。'
-          : '保留座位和配置，清除本局作品并回到准备。本局中止，不结算完成奖励。',
-        tone: 'danger',
-        confirmText: '重新开始',
-        onConfirm: input.restartRound,
-      }),
+    confirmation: {
+      title: '重新开始？',
+      body: isComplete
+        ? '保留座位和配置，清除本局作品并回到准备。本局已结算，请先保存需要保留的内容；之后可能无法查看复盘。'
+        : '保留座位和配置，清除本局作品并回到准备。本局中止，不结算完成奖励。',
+      tone: 'danger',
+      confirmLabel: '重新开始',
+    },
+    onPress: input.restartRound,
     isEnabled: !input.isCommandSubmitting,
     isLoading: input.isCommandSubmitting || undefined,
   });
@@ -185,12 +183,8 @@ export function createPictionaryHostManagement(
     };
   }
   const startAction: RoomHostAction = buildStartGameAction({
-    onPress: () =>
-      confirmAction({
-        label: HOST_FLOW_CONFIRM.startTitle,
-        body: '将开始本局绘画接龙',
-        onConfirm: input.startRound,
-      }),
+    confirmation: { title: HOST_FLOW_CONFIRM.startTitle, body: '将开始本局绘画接龙' },
+    onPress: input.startRound,
     isEnabled: !input.isCommandSubmitting && isPictionaryRoomFull(input.state),
     isLoading: input.isCommandSubmitting || undefined,
     disabledReason: input.isCommandSubmitting
