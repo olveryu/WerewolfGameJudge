@@ -1,0 +1,299 @@
+/**
+ * The action zone: the one docked area that holds what the viewer can do in the game right now.
+ *
+ * `buildRoomActionZone` projects the room's action models into it without depending on React
+ * (docs/room-action-zone-design.md §4.3). The rule reads only declared fields, never a game or a
+ * role: every pending action and every game action of the current phase stands in the zone, the
+ * host's current task stands under it, and everything else belongs to the menu.
+ */
+
+import { resolveHostTaskView, type RoomHostTaskView } from './resolveHostTaskView';
+import {
+  resolveCommandActionState,
+  type RoomAction,
+  type RoomActionConfirmation,
+  type RoomActionState,
+  type RoomHostAction,
+  type RoomPlayerAction,
+} from './RoomAction';
+import type { RoomHostManagementModel } from './RoomHostManagement';
+import type { RoomPlayerActionModel } from './RoomPlayerActions';
+
+/** How a key is drawn: what must be done, what may be done, and what cannot be undone. */
+export type RoomZoneKeyRole = 'primary' | 'secondary' | 'danger';
+
+export interface RoomZoneKey {
+  /** Unique in the room: the owner and the action key. Shared with the menu to place an action once. */
+  readonly id: string;
+  readonly label: string;
+  readonly role: RoomZoneKeyRole;
+  readonly state: RoomActionState;
+  readonly opensDialog: boolean;
+  readonly confirmation: RoomActionConfirmation | null;
+  readonly testID: string | undefined;
+}
+
+export interface RoomZoneSection {
+  readonly owner: 'player' | 'host';
+  /** The step or group the keys belong to; null when the keys name themselves. */
+  readonly title: string | null;
+  /** The host task's message; a player's guidance stays in the status bar. */
+  readonly message: string | null;
+  readonly note: string | null;
+  /** Progress of a multi-step host flow. */
+  readonly steps: RoomHostTaskView['steps'];
+  readonly keys: readonly RoomZoneKey[];
+}
+
+/** An interaction in progress. It replaces the zone's choices until it ends. */
+export type RoomZoneInteraction =
+  | {
+      readonly kind: 'confirm';
+      /** The step the question belongs to; null when the question stands alone. */
+      readonly context: string | null;
+      readonly title: string;
+      readonly body: string | null;
+      readonly tone: 'default' | 'danger';
+      readonly confirmLabel: string;
+      readonly isSubmitting: boolean;
+      readonly onConfirm: () => void;
+      readonly onCancel: () => void;
+    }
+  | {
+      readonly kind: 'notice';
+      readonly title: string;
+      readonly text: string;
+      readonly isSubmitting: boolean;
+      readonly onAcknowledge: () => void;
+    }
+  | {
+      readonly kind: 'selecting';
+      readonly context: string | null;
+      readonly title: string;
+      readonly confirmLabel: string;
+      readonly canConfirm: boolean;
+      readonly onConfirm: () => void;
+      /** Null when the selection cannot be left (the step's only action). */
+      readonly onCancel: (() => void) | null;
+    };
+
+export type RoomActionZoneModel =
+  | { readonly kind: 'absent' }
+  | { readonly kind: 'interaction'; readonly interaction: RoomZoneInteraction }
+  | {
+      readonly kind: 'choices';
+      readonly sections: readonly RoomZoneSection[];
+      /** Shown while seats take the tap directly, e.g. 「点座位查验」. */
+      readonly seatHint: string | null;
+    };
+
+export interface RoomActionZoneInput {
+  readonly phase: string;
+  /** Narration plays: nothing can be acted on. */
+  readonly isHidden: boolean;
+  readonly isSubmitting: boolean;
+  readonly pendingActionKey: string | null;
+  readonly playerActions: RoomPlayerActionModel;
+  readonly hostManagement: RoomHostManagementModel | null;
+  readonly interaction: RoomZoneInteraction | null;
+  /** The viewer's current step, used as the title when the actions are not grouped. */
+  readonly stepTitle: string | null;
+  readonly seatHint: string | null;
+}
+
+/** The id a player action carries in the zone and the menu. */
+export function playerZoneKeyId(actionKey: string): string {
+  return `player:${actionKey}`;
+}
+
+/** The id a host action carries in the zone and the menu. */
+export function hostZoneKeyId(actionKey: string): string {
+  return `host:${actionKey}`;
+}
+
+/** Resolves the room's single-flight lock for a command; an action that opens a dialog owns its own. */
+export function resolveRoomActionState(
+  action: RoomAction,
+  submission: { readonly isSubmitting: boolean; readonly pendingActionKey: string | null },
+): RoomActionState {
+  if (action.opensDialog === true) return action.state;
+  return resolveCommandActionState({
+    key: action.key,
+    isSubmitting: submission.isSubmitting,
+    pendingActionKey: submission.pendingActionKey,
+    whenIdle: action.state,
+  });
+}
+
+function toZoneKey(
+  id: string,
+  action: RoomAction,
+  role: RoomZoneKeyRole,
+  input: RoomActionZoneInput,
+): RoomZoneKey {
+  return {
+    id,
+    label: action.label,
+    role: action.category === 'danger' ? 'danger' : role,
+    state: resolveRoomActionState(action, input),
+    opensDialog: action.opensDialog ?? false,
+    confirmation: action.confirmation ?? null,
+    testID: action.testID,
+  };
+}
+
+function assertPlayerGroup(input: RoomActionZoneInput): void {
+  const { group, actions } = input.playerActions;
+  if (group === null) return;
+  if (group.key.trim() === '') {
+    throw new Error(`Room phase "${input.phase}" has a player group with an empty key`);
+  }
+  if (group.actions.length < 2) {
+    throw new Error(
+      `Room phase "${input.phase}" has a player group "${group.key}" with fewer than two actions`,
+    );
+  }
+  if (actions.some((action) => action.key === group.key)) {
+    throw new Error(
+      `Room phase "${input.phase}" uses player action key "${group.key}" for its group`,
+    );
+  }
+}
+
+/** Whether a player action stands in the zone, and how; null sends it to the menu. */
+function resolvePlayerKeyRole(action: RoomPlayerAction): RoomZoneKeyRole | null {
+  if (action.isPending === true) return 'primary';
+  return action.category === 'player' ? 'secondary' : null;
+}
+
+function buildPlayerSection(input: RoomActionZoneInput): RoomZoneSection | null {
+  assertPlayerGroup(input);
+  const { actions, group } = input.playerActions;
+  const keys = actions.flatMap((action) => {
+    const role = resolvePlayerKeyRole(action);
+    return role === null ? [] : [toZoneKey(playerZoneKeyId(action.key), action, role, input)];
+  });
+  const groupKeys =
+    group === null
+      ? []
+      : group.actions.map((action) =>
+          toZoneKey(
+            playerZoneKeyId(action.key),
+            action,
+            group.isPending && action.isSkip !== true ? 'primary' : 'secondary',
+            input,
+          ),
+        );
+  const allKeys = [...groupKeys, ...keys];
+  if (allKeys.length === 0) return null;
+  return {
+    owner: 'player',
+    title: group?.label ?? input.stepTitle,
+    message: null,
+    note: null,
+    steps: null,
+    keys: allKeys,
+  };
+}
+
+/** A task action that opens a group stands for the group's actions: the zone has no sub-level. */
+function expandHostGroup(
+  model: RoomHostManagementModel,
+  action: RoomHostAction,
+): readonly RoomHostAction[] {
+  const group = model.group;
+  if (group === undefined || group.actionKey !== action.key) return [action];
+  return group.actionKeys.map((key) => {
+    const child = model.actions.find((candidate) => candidate.key === key);
+    if (child === undefined) throw new Error(`Host group references missing action "${key}"`);
+    return child;
+  });
+}
+
+function listHostTaskActions(
+  model: RoomHostManagementModel,
+  task: RoomHostTaskView | null,
+): { readonly actions: readonly RoomHostAction[]; readonly escapeKey: string | null } {
+  const body = task?.body;
+  const taskActions =
+    body === undefined
+      ? []
+      : body.kind === 'action'
+        ? [body.action]
+        : body.kind === 'choice'
+          ? body.actions
+          : body.escape === null
+            ? []
+            : [body.escape];
+  const pendingKeys = model.pendingActionKeys ?? [];
+  const pending = pendingKeys.flatMap((key) =>
+    model.actions.filter((action) => action.key === key),
+  );
+  const ordered = [
+    ...pending,
+    ...taskActions.filter((action) => !pendingKeys.includes(action.key)),
+  ];
+  return {
+    actions: ordered.flatMap((action) => expandHostGroup(model, action)),
+    escapeKey: body?.kind === 'message' ? (body.escape?.key ?? null) : null,
+  };
+}
+
+function buildHostSection(input: RoomActionZoneInput): RoomZoneSection | null {
+  const model = input.hostManagement;
+  if (model === null) return null;
+  const task = resolveHostTaskView(model);
+  const { actions, escapeKey } = listHostTaskActions(model, task);
+  const message = task?.body.kind === 'message' ? task.body.text : null;
+  if (actions.length === 0 && message === null) return null;
+  return {
+    owner: 'host',
+    title: null,
+    message,
+    note: task?.note ?? null,
+    steps: task?.steps ?? null,
+    keys: actions.map((action) =>
+      toZoneKey(
+        hostZoneKeyId(action.key),
+        action,
+        action.key === escapeKey ? 'secondary' : 'primary',
+        input,
+      ),
+    ),
+  };
+}
+
+function assertZoneKeys(phase: string, sections: readonly RoomZoneSection[]): void {
+  const ids = new Set<string>();
+  for (const key of sections.flatMap((section) => section.keys)) {
+    if (ids.has(key.id))
+      throw new Error(`Room phase "${phase}" declares zone key "${key.id}" twice`);
+    if (key.state.kind === 'blocked' && key.state.reason?.trim() === '') {
+      throw new Error(`Room phase "${phase}" has an empty blocked reason for zone key "${key.id}"`);
+    }
+    ids.add(key.id);
+  }
+}
+
+/** The sections of the zone's choices: the viewer's own actions first, then the host's task. */
+function buildZoneSections(input: RoomActionZoneInput): readonly RoomZoneSection[] {
+  const sections = [buildPlayerSection(input), buildHostSection(input)].flatMap((section) =>
+    section === null ? [] : [section],
+  );
+  assertZoneKeys(input.phase, sections);
+  return sections;
+}
+
+/** The ids of every action standing in the zone; the menu leaves these out. */
+export function listRoomZoneKeyIds(input: RoomActionZoneInput): ReadonlySet<string> {
+  return new Set(buildZoneSections(input).flatMap((section) => section.keys.map((key) => key.id)));
+}
+
+/** Projects the room's action models into the action zone. */
+export function buildRoomActionZone(input: RoomActionZoneInput): RoomActionZoneModel {
+  if (input.isHidden) return { kind: 'absent' };
+  if (input.interaction !== null) return { kind: 'interaction', interaction: input.interaction };
+  const sections = buildZoneSections(input);
+  if (sections.length === 0 && input.seatHint === null) return { kind: 'absent' };
+  return { kind: 'choices', sections, seatHint: input.seatHint };
+}
