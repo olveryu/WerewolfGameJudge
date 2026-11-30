@@ -101,6 +101,8 @@
   --cell-from: 0.7;
   --cell-peak: 1;
   --cell-rest: 1;
+  /* The rest scale is emphasis, not motion: it holds under reduced motion too. */
+  transform: scale(var(--cell-rest));
 }
 
 @media (prefers-reduced-motion: no-preference) {
