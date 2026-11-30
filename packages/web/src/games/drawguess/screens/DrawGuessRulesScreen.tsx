@@ -85,7 +85,7 @@ export function DrawGuessRules({ embedded = false }: { readonly embedded?: boole
         />
       </GameGuideSection>
       <GameNotice
-        text={`作画倒计时结束后公布答案，结算展示 ${DRAWGUESS_ROUND_END_SECONDS} 秒后自动进入下一轮。房主可在主持管理中中止本局，清除本局画作、猜词记录和比分，保留座位和设置并返回大厅，不发完成奖励。`}
+        text={`作画倒计时结束后公布答案，结算展示 ${DRAWGUESS_ROUND_END_SECONDS} 秒后自动进入下一轮。房主可在菜单中重新开始，清除本局画作、猜词记录和比分，保留座位和设置并返回大厅，不发完成奖励。`}
       />
     </GameGuide>
   );

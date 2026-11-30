@@ -126,7 +126,7 @@ export function createToolboxCapabilities(input: {
   };
 }
 
-/** 使用中参与者手牌里的工具入口：每个已启用的工具打开自己的弹窗。 */
+/** 使用中参与者行动区里的工具入口：每个已启用的工具打开自己的弹窗。 */
 function createParticipantToolActions(
   view: ToolboxView,
   openDialog: (dialog: ToolboxRoomDialog) => void,

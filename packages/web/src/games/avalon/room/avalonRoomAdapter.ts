@@ -101,7 +101,7 @@ function avalonSeatLabel(state: AvalonState, seat: number): string {
 }
 
 /** The assassin's early-strike action, which also leaves its seat selection. */
-export const AVALON_EARLY_STRIKE_ACTION_KEY = 'earlyStrike';
+const AVALON_EARLY_STRIKE_ACTION_KEY = 'earlyStrike';
 
 /** 为共享资料卡控件返回公开的席位身份。 */
 const getAvalonProfileTarget = (state: AvalonState, seat: number): RoomProfileTarget | null =>
@@ -393,7 +393,7 @@ export interface AvalonBottomActionsInput {
   /** 投票/出牌结算倒计时剩余秒数（screen 的 tick 派生）；未武装为 null。 */
   readonly settleCountdownSeconds: number | null;
   readonly onViewRolePress: () => void;
-  /** 夜间查看手牌（共享步骤机制产出）；非本步执行者或已查看时为空。 */
+  /** 夜间查看的键（共享步骤机制产出）；非本步执行者或已查看时为空。 */
   readonly nightActions: readonly RoomPlayerAction[];
   /** 本步执行者的步骤引导句；非执行者为 null。 */
   readonly nightMessage: string | null;
@@ -402,7 +402,7 @@ export interface AvalonBottomActionsInput {
   readonly onPreselectTeamPress: () => void;
   readonly onProposeTeamPress: () => void;
   readonly onEarlyStrikePress: () => void;
-  /** 本局复盘入口（平台 useRoomReview）：终局时存在，底部按钮与主持管理共用；终局前为 null。 */
+  /** 本局复盘入口（平台 useRoomReview）：终局时存在，行动区与菜单共用；终局前为 null。 */
   readonly review: RoomReviewEntry | null;
   /** 提前刺杀选人模式（本地 UI 状态）：开启时底部区独占为座位盘点选提示 + 取消入口。 */
   readonly strikePickMode: boolean;
@@ -410,7 +410,7 @@ export interface AvalonBottomActionsInput {
 
 /**
  * 阿瓦隆底部动作区：全游戏个人动作与个人指令的唯一落点（落点总规则）——
- * 查看身份局内常驻；夜晚信息步走共享步骤手牌（先问 → 内容 → 知道了）；白天各阶段的主按钮
+ * 查看身份局内常驻；夜晚信息步走共享步骤机制（先问 → 内容 → 知道了）；白天各阶段的主按钮
  * （预选队伍 / 最终队伍 / 去投票 / 去出牌 / 查看查验请求）与个人状态走 message；
  * 夜晚步进走底部细进度行、公开阶段状态归摘要条、逐座状态归座位盘、
  * 一次性信息归弹窗。
@@ -456,7 +456,7 @@ function createAvalonPlayerActions(input: AvalonBottomActionsInput): RoomPlayerA
     return { message, progress: null, actions: [...primary, ...secondary, ...ghost], group: null };
   }
   if (phase.kind === 'night') {
-    // 晚上：共享步骤机制的「查看{步骤名}」手牌（先问 → 内容 → 知道了）。
+    // 晚上：共享步骤机制的「查看{步骤名}」键（先问 → 内容 → 知道了）。
     // 查看与播报并行：音频播放中也保持可用（引擎完成评估与查看、ack 的
     // 到达顺序无关，见 E3 §5b）。
     if (input.effectiveSeat !== null) {

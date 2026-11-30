@@ -52,6 +52,3 @@ export interface RoomHostManagementModel {
     readonly actionKeys: readonly string[];
   };
 }
-
-/** Label for the persistent host-management entry. Referenced by hints; do not hardcode. */
-export const HOST_MANAGEMENT_LABEL = '主持管理';

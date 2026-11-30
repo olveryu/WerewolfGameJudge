@@ -68,7 +68,7 @@ import { getSecrethitlerNightStepLabel, secrethitlerInstruction } from './secret
 
 /** 为共享资料卡控件返回公开的席位身份。 */
 /** The phase action, which also leaves the president's seat selection. */
-export const SECRETHITLER_GAME_ACTION_KEY = 'game-action';
+const SECRETHITLER_GAME_ACTION_KEY = 'game-action';
 
 const getSecrethitlerProfileTarget = (
   state: SecrethitlerState,
