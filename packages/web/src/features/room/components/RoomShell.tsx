@@ -10,6 +10,7 @@ import { IconButton } from '@/components/IconButton';
 import type { IoniconName } from '@/components/icons/IonIcon';
 import { Pressable } from '@/components/Pressable';
 import { Spinner } from '@/components/Spinner';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { useLongPress } from '@/features/room/hooks/useLongPress';
 import { useRoomHandNavigation } from '@/features/room/hooks/useRoomHandNavigation';
 import { resolveHostTaskView } from '@/features/room/model/resolveHostTaskView';
@@ -197,6 +198,7 @@ export function RoomShell({
           ? `座位已满，可以${lobbyAction.label}`
           : `座位已满，等待房主${lobbyAction.label}`;
   const share = model.capabilities.canShareRoom;
+  const profile = useOverlayContent(model.profile);
   const navigation = useRoomHandNavigation({
     surface: resolvedActionSurface,
     selection:
@@ -395,10 +397,12 @@ export function RoomShell({
           />
         </RoomBottomActionPanel>
       )}
-      {model.seatConfirmation !== null && <RoomSeatConfirmModal model={model.seatConfirmation} />}
-      {model.profile !== null && (
+      <RoomSeatConfirmModal model={model.seatConfirmation} />
+      {profile.content !== null && (
         <PlayerProfileCard
-          model={model.profile}
+          open={profile.open}
+          onExitComplete={profile.onExitComplete}
+          model={profile.content}
           roomCode={model.roomCode}
           {...(profileDetailsRenderer === undefined ? {} : { profileDetailsRenderer })}
         />

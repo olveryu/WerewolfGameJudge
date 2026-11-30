@@ -24,7 +24,6 @@ import {
   type DialogRootProps,
 } from '@ark-ui/react/dialog';
 import { Portal } from '@ark-ui/react/portal';
-import { useState } from 'react';
 
 import { log } from '@/utils/logger';
 
@@ -110,11 +109,17 @@ function AppDialogPositioner({
 
 /**
  * `pop`: scales in from the centre (cards). `slide-up`: rises from the bottom edge (sheets).
- * `slide-in-end`: slides in from the inline-end edge (side panels).
+ * `slide-in-end`: slides in from the inline-end edge (side panels). `pop-exit`: the surface draws
+ * its own entrance (the gacha results, by rarity) and leaves like a card.
  */
-type Motion = 'pop' | 'slide-up' | 'slide-in-end';
+type Motion = 'pop' | 'slide-up' | 'slide-in-end' | 'pop-exit';
 
-/** The dialog surface; `motion` gives it the shared entrance (the shell's class draws the rest). */
+/**
+ * The dialog surface; `motion` gives it the shared entrance and exit (the shell's class draws the
+ * rest). Every dialog is controlled (`open` on the root, with `lazyMount` and `unmountOnExit`):
+ * the root's presence keeps a closing surface mounted until its exit has played, whoever closed
+ * it. A caller whose content clears on close holds it with `useOverlayContent`.
+ */
 function AppDialogContent({
   motion,
   className,
@@ -127,33 +132,6 @@ function AppDialogContent({
       data-motion={motion}
     />
   );
-}
-
-/** What `useExitThenClose` hands to a mounted-means-open shell. */
-export interface ExitThenClose {
-  /** The root's `open`: true until the shell asks to close. */
-  readonly open: boolean;
-  /** Starts the exit; the caller's close runs once the exit has played. */
-  readonly requestClose: () => void;
-  /** The root's `onExitComplete`. */
-  readonly onExitComplete: () => void;
-}
-
-/**
- * For a shell that is open while mounted (the caller unmounts it to close it): a close from
- * inside the shell (its close key, the backdrop, Escape) first plays the surface's exit, then
- * calls `onClose`, so the caller unmounts a surface that has already left the screen. Without it
- * the unmount removes the surface mid-frame and it vanishes instead of leaving.
- */
-export function useExitThenClose(onClose: (() => void) | null): ExitThenClose {
-  const [open, setOpen] = useState(true);
-  return {
-    open,
-    requestClose: () => setOpen(false),
-    onExitComplete: () => {
-      if (onClose !== null) onClose();
-    },
-  };
 }
 
 /** Dialog parts used by the app; `Root` is the cascade-safe root above. */

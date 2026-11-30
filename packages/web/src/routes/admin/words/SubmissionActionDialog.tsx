@@ -35,12 +35,17 @@ export interface SubmissionConfirmation {
 
 /** Repeated confirmation never manufactures a fresh command after an uncertain network result. */
 export function SubmissionActionDialog({
+  open,
+  onExitComplete,
   batchId,
   confirmation,
   multiBatch = false,
   onClose,
   onComplete,
 }: {
+  open: boolean;
+  /** After the exit has played (`useOverlayContent`). */
+  onExitComplete: () => void;
   batchId: string;
   confirmation: SubmissionConfirmation;
   /** The selection spans several batches; each batch confirms separately. */
@@ -61,7 +66,8 @@ export function SubmissionActionDialog({
   const title = SUBMISSION_ACTION_LABELS[confirmation.action];
   return (
     <DecisionDialog
-      open
+      open={open}
+      onExitComplete={onExitComplete}
       role={isDangerousAction ? 'alertdialog' : 'dialog'}
       title={title}
       onClose={command.isPending ? null : onClose}

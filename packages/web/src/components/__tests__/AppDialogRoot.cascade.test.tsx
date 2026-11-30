@@ -72,7 +72,7 @@ const CASES: readonly Case[] = [
   {
     name: 'PickerSheet',
     render: (onClose) => (
-      <PickerSheet title="详情" onClose={onClose} testId={CONTENT_ID}>
+      <PickerSheet open title="详情" onClose={onClose} testId={CONTENT_ID}>
         内容
       </PickerSheet>
     ),
@@ -82,7 +82,7 @@ const CASES: readonly Case[] = [
   {
     name: 'InfoSheet',
     render: (onClose) => (
-      <InfoSheet title="详情" onClose={onClose} testId={CONTENT_ID}>
+      <InfoSheet open title="详情" onClose={onClose} testId={CONTENT_ID}>
         内容
       </InfoSheet>
     ),
@@ -91,14 +91,29 @@ const CASES: readonly Case[] = [
   },
   {
     name: 'RoleCardDialog',
-    render: (onClose) => <RoleCardDialog role={ROLE} onClose={onClose} testId={CONTENT_ID} />,
+    render: (onClose) => (
+      <RoleCardDialog
+        open
+        onExitComplete={() => undefined}
+        role={ROLE}
+        onClose={onClose}
+        testId={CONTENT_ID}
+      />
+    ),
     escape: true,
     outside: true,
   },
   {
     name: 'PanelDialog',
     render: (onClose) => (
-      <PanelDialog title="详情" testId={CONTENT_ID} onClose={onClose} dismissOnEscape footer={null}>
+      <PanelDialog
+        open
+        title="详情"
+        testId={CONTENT_ID}
+        onClose={onClose}
+        dismissOnEscape
+        footer={null}
+      >
         内容
       </PanelDialog>
     ),
@@ -110,7 +125,7 @@ const CASES: readonly Case[] = [
     // before the fix too, and keep the shared root from regressing what the patch held.
     name: 'PanelDialog without Escape',
     render: (onClose) => (
-      <PanelDialog title="详情" testId={CONTENT_ID} onClose={onClose} footer={null}>
+      <PanelDialog open title="详情" testId={CONTENT_ID} onClose={onClose} footer={null}>
         内容
       </PanelDialog>
     ),
@@ -191,7 +206,7 @@ describe('AppDialog.Root', () => {
     expect(keys).toEqual(['Escape']);
 
     if (dialog.escape) {
-      // A shell open while mounted calls back once its exit has played (`useExitThenClose`).
+      // A controlled shell reports the close request; its presence then plays the exit.
       await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     } else {
       expect(onClose).not.toHaveBeenCalled();

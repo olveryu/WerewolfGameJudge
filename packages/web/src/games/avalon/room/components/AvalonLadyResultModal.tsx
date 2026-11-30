@@ -6,27 +6,31 @@ import './AvalonDialogs.css';
 
 import { Button } from '@/components/Button';
 import { DecisionDialog } from '@/components/DecisionDialog';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
 
 import { getAvalonCheckedFactionDisplayName } from '../../model/avalonRoleDisplay';
 
 /** 查验结果弹窗：只有查验持有人能看到（viewModel 已按持有人裁剪）。 */
 export function AvalonLadyResultModal({
-  targetName,
-  faction,
+  result,
   onClose,
   requireConfirmation = false,
   isSubmitting = false,
 }: {
-  readonly targetName: string;
-  readonly faction: 'good' | 'evil';
+  /** The check shown; null closes the dialog. */
+  readonly result: { readonly targetName: string; readonly faction: 'good' | 'evil' } | null;
   readonly onClose: () => void;
   readonly requireConfirmation?: boolean;
   readonly isSubmitting?: boolean;
 }) {
+  const shown = useOverlayContent(result);
+  if (shown.content === null) return null;
+  const { targetName, faction } = shown.content;
   return (
     <DecisionDialog
-      open
+      open={shown.open}
+      onExitComplete={shown.onExitComplete}
       onClose={onClose}
       title="查验结果"
       testId={TESTIDS.avalonLadyResultModal}

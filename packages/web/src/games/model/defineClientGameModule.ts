@@ -20,6 +20,7 @@ import {
 import {
   createGameConfigDefiner,
   type GameConfigDefiner,
+  type GameConfigDialog,
   type GameConfigScreen,
 } from '@/features/room/config/createGameConfigScreen';
 import { createLinkRoomAccountCapability } from '@/features/room/link/LinkRoomAccountCapability';
@@ -125,10 +126,7 @@ export function defineClientGameModule<
     function BoundConfigScreen() {
       return createElement(ConfigScreen, { session });
     }
-    function BoundRoomConfigDialog(dialog: {
-      readonly roomCode: string;
-      readonly onClose: () => void;
-    }) {
+    function BoundRoomConfigDialog(dialog: GameConfigDialog) {
       return createElement(ConfigScreen, { session, dialog });
     }
     const GuideScreen = definition.GuideScreen;

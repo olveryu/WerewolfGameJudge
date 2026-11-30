@@ -5,6 +5,7 @@
  */
 import { Button } from '@/components/Button';
 import { PanelDialog } from '@/components/PanelDialog';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import {
   DisabledReasonCaption,
   GalleryPagerControls,
@@ -96,19 +97,26 @@ function ShareControls({
   }
 }
 
-export function RoomReviewDialog({
-  document,
-  pageIndex,
-  onPageChange,
-  shareControls,
-  onClose,
-}: {
+/** The page the dialog shows; null while the review is closed. */
+export interface RoomReviewDialogView {
   readonly document: RoomReviewDocument;
   readonly pageIndex: number;
-  readonly onPageChange: (pageIndex: number) => void;
   readonly shareControls: RoomReviewShareControls;
+}
+
+/** Always rendered: open while there is a view, and it leaves showing the page it showed. */
+export function RoomReviewDialog({
+  view,
+  onPageChange,
+  onClose,
+}: {
+  readonly view: RoomReviewDialogView | null;
+  readonly onPageChange: (pageIndex: number) => void;
   readonly onClose: () => void;
 }) {
+  const shown = useOverlayContent(view);
+  if (shown.content === null) return null;
+  const { document, pageIndex, shareControls } = shown.content;
   const pageCount = document.pages.length;
   const page = document.pages[pageIndex];
   if (page === undefined) {
@@ -116,6 +124,8 @@ export function RoomReviewDialog({
   }
   return (
     <PanelDialog
+      open={shown.open}
+      onExitComplete={shown.onExitComplete}
       title={REVIEW_TITLE}
       {...(page.label === null ? {} : { subtitle: page.label })}
       testId={TESTIDS.roomReviewDialog}

@@ -147,42 +147,41 @@ export function BoardsGuideContent({
         </div>
       )}
 
-      {tagFilterDropdownVisible && (
-        <PickerSheet
-          title="特色标签筛选"
-          onClose={closeTagFilter}
-          header={{ description: null, closeLabel: '关闭特色标签筛选' }}
-        >
-          <div className="encyclopedia-option-list">
-            {ALL_BOARD_TAGS.map(({ tag, count }) => {
-              const isActive = tagFilter === tag;
-              return (
-                <OptionRow
-                  key={tag}
-                  label={tag}
-                  count={count}
-                  selected={isActive}
-                  onPress={() => {
-                    setTagFilter(isActive ? null : tag);
-                    closeTagFilter();
-                  }}
-                />
-              );
-            })}
-          </div>
-          {tagFilter !== null && (
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setTagFilter(null);
-                closeTagFilter();
-              }}
-            >
-              清除筛选
-            </Button>
-          )}
-        </PickerSheet>
-      )}
+      <PickerSheet
+        open={tagFilterDropdownVisible}
+        title="特色标签筛选"
+        onClose={closeTagFilter}
+        header={{ description: null, closeLabel: '关闭特色标签筛选' }}
+      >
+        <div className="encyclopedia-option-list">
+          {ALL_BOARD_TAGS.map(({ tag, count }) => {
+            const isActive = tagFilter === tag;
+            return (
+              <OptionRow
+                key={tag}
+                label={tag}
+                count={count}
+                selected={isActive}
+                onPress={() => {
+                  setTagFilter(isActive ? null : tag);
+                  closeTagFilter();
+                }}
+              />
+            );
+          })}
+        </div>
+        {tagFilter !== null && (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setTagFilter(null);
+              closeTagFilter();
+            }}
+          >
+            清除筛选
+          </Button>
+        )}
+      </PickerSheet>
 
       {filteredTemplates.length > 0 ? (
         <div className="encyclopedia-list">

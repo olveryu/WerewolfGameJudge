@@ -10,6 +10,7 @@ import {
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
 import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
@@ -73,6 +74,7 @@ function UndercoverRoomContent(
   } = useUndercoverRoomState(props);
   // BoardInfo 角色预览（纯展示状态）：只显示种类说明，不走身份查看协议。
   const [previewRole, setPreviewRole] = useState<UndercoverRole | null>(null);
+  const rolePreview = useOverlayContent(previewRole);
   const [information, setInformation] = useState<RoomInformation>(null);
   const isPreGame =
     state.phase === 'lobby' ||
@@ -189,37 +191,43 @@ function UndercoverRoomContent(
             }
             onClose={() => setInformation(null)}
           />
-          {controls.card !== null && (
-            <UndercoverWordModal
-              card={controls.card}
-              effectType={isControlled ? null : equippedRevealEffect}
-              shouldPlay={
-                state.round !== null && !state.round.confirmedSeats.includes(controls.card.seat)
-              }
-              allRoles={revealPool}
-              remainingCards={deriveRemainingRevealCards(
-                getUndercoverOccupiedSeatCount(state),
-                state.round?.confirmedSeats.length ?? 0,
-              )}
-              isControlled={isControlled}
-              shouldConfirm={controls.shouldConfirm}
-              isSubmitting={controls.isSubmitting}
-              onClose={controls.closeCard}
-              onConfirm={controls.confirmCard}
-            />
-          )}
-          {controls.selectedSeat !== null && (
-            <UndercoverRevealModal
-              seat={controls.selectedSeat}
-              player={shellModel.seats.source.getSeat(controls.selectedSeat).player!}
-              isSubmitting={controls.isSubmitting}
-              onClose={controls.cancelRevelation}
-              onConfirm={controls.reveal}
-            />
-          )}
-          {previewRole !== null && (
+          <UndercoverWordModal
+            card={controls.card}
+            effectType={isControlled ? null : equippedRevealEffect}
+            shouldPlay={
+              controls.card !== null &&
+              state.round !== null &&
+              !state.round.confirmedSeats.includes(controls.card.seat)
+            }
+            allRoles={revealPool}
+            remainingCards={deriveRemainingRevealCards(
+              getUndercoverOccupiedSeatCount(state),
+              state.round?.confirmedSeats.length ?? 0,
+            )}
+            isControlled={isControlled}
+            shouldConfirm={controls.shouldConfirm}
+            isSubmitting={controls.isSubmitting}
+            onClose={controls.closeCard}
+            onConfirm={controls.confirmCard}
+          />
+          <UndercoverRevealModal
+            target={
+              controls.selectedSeat === null
+                ? null
+                : {
+                    seat: controls.selectedSeat,
+                    player: shellModel.seats.source.getSeat(controls.selectedSeat).player!,
+                  }
+            }
+            isSubmitting={controls.isSubmitting}
+            onClose={controls.cancelRevelation}
+            onConfirm={controls.reveal}
+          />
+          {rolePreview.content !== null && (
             <RoleIntroSheet
-              role={toUndercoverRolePreviewData(previewRole)}
+              open={rolePreview.open}
+              onExitComplete={rolePreview.onExitComplete}
+              role={toUndercoverRolePreviewData(rolePreview.content)}
               onClose={() => setPreviewRole(null)}
             />
           )}

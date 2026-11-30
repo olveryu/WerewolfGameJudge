@@ -26,6 +26,7 @@ const NORMAL_DRAW_PROBS = [30, 35, 20, 10, 5] as const;
 const GOLDEN_DRAW_PROBS = [35, 35, 18, 8, 4] as const;
 
 interface RateDisclosureModalProps {
+  open: boolean;
   onClose: () => void;
 }
 
@@ -43,9 +44,10 @@ function RarityHeaderRow() {
 }
 
 /** The draw rate, shard conversion, ticket source, and pity disclosure. */
-export function RateDisclosureModal({ onClose }: RateDisclosureModalProps) {
+export function RateDisclosureModal({ open, onClose }: RateDisclosureModalProps) {
   return (
     <InfoSheet
+      open={open}
       title="概率公示"
       onClose={onClose}
       size="tall"

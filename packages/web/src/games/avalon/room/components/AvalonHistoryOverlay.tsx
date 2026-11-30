@@ -6,7 +6,7 @@
  * 与本人的一票；湖仙只写“查验了谁”，结果不进记录。浮层手动开关，
  * 不自动消失，终局保留。轨道 / 轮次 / 提案 / 湖仙四件是共享件，
  * 本文件只留浮层壳（头、tab、滚动、关闭）与数据投影。
- * 挂载即打开：每次打开都是新实例，默认 tab 回到当前轮。
+ * 调用方受控打开（useOverlayContent）：每次打开都是新实例，默认 tab 回到当前轮。
  */
 import './AvalonRecord.css';
 import '@/features/room/components/RoomRecord.css';
@@ -29,9 +29,14 @@ import { AvalonRecordTrack } from './AvalonRecordTrack';
 
 /** 对局记录浮层：tab 只含已开始轮次，默认当前轮；只渲染权威记录投影。 */
 export function AvalonHistoryOverlay({
+  open,
+  onExitComplete,
   viewModel,
   onClose,
 }: {
+  readonly open: boolean;
+  /** After the exit has played (`useOverlayContent`). */
+  readonly onExitComplete?: () => void;
   readonly viewModel: AvalonViewModel;
   readonly onClose: () => void;
 }) {
@@ -55,6 +60,8 @@ export function AvalonHistoryOverlay({
   const latestSettledRound = rounds.filter((record) => record.quest !== null).at(-1)?.round;
   return (
     <PanelDialog
+      open={open}
+      onExitComplete={onExitComplete}
       title="对局记录"
       onClose={onClose}
       testId={TESTIDS.avalonHistoryOverlay}

@@ -16,12 +16,17 @@ export type AvalonTeamPickKind = 'preselect' | 'final';
 
 /** 组队选人弹窗：名单多选、满员确认，意图上报调用方；提交中禁用防重复提交。 */
 export function AvalonTeamPickModal({
+  open,
+  onExitComplete,
   viewModel,
   kind,
   isSubmitting,
   onConfirm,
   onClose,
 }: {
+  readonly open: boolean;
+  /** After the exit has played (`useOverlayContent`). */
+  readonly onExitComplete?: () => void;
   readonly viewModel: AvalonViewModel;
   readonly kind: AvalonTeamPickKind;
   readonly isSubmitting: boolean;
@@ -41,6 +46,8 @@ export function AvalonTeamPickModal({
 
   return (
     <RoomPlayerPickSheet
+      open={open}
+      onExitComplete={onExitComplete}
       title={title}
       hint={hint}
       mode={{ kind: 'exact', size: requiredSize }}

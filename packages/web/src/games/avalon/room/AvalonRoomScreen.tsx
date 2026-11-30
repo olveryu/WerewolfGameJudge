@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { IconButton } from '@/components/IconButton';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { RevealRoleCardModal } from '@/features/room/components/RevealRoleCardModal';
 import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
 import { RoomAudioResumeDialog } from '@/features/room/components/RoomAudioResumeDialog';
@@ -79,11 +80,16 @@ function AvalonRoomContent(
   props: AvalonRoomScreenProps & { readonly entryController: RoomEntryController },
 ) {
   const screen = useAvalonRoomState(props);
+  const rolePreview = useOverlayContent(screen.rolePreviewId);
   const config = screen.state.config;
   const isLobby = screen.state.phase.kind === 'lobby';
   const isPreGame = isLobby || screen.state.phase.kind === 'viewing';
   const viewModel = screen.viewModel;
   const [historyVisible, setHistoryVisible] = useState(false);
+  const history = useOverlayContent(historyVisible ? viewModel : null);
+  const teamPick = useOverlayContent(
+    viewModel !== null && viewModel.phase === 'nominate' ? screen.teamPickModal : null,
+  );
   const [information, setInformation] = useState<RoomInformation>(null);
   const isReading = information !== null || historyVisible || screen.rolePreviewId !== null;
   const historySummary = createAvalonHistorySummary(screen.state);
@@ -349,9 +355,11 @@ function AvalonRoomContent(
           />
           {viewModel === null ? null : (
             <>
-              {historyVisible && (
+              {history.content !== null && (
                 <AvalonHistoryOverlay
-                  viewModel={viewModel}
+                  open={history.open}
+                  onExitComplete={history.onExitComplete}
+                  viewModel={history.content}
                   onClose={() => setHistoryVisible(false)}
                 />
               )}
@@ -360,69 +368,67 @@ function AvalonRoomContent(
                 onConfirm={confirmStrike}
                 onClose={closeStrike}
               />
-              {screen.voteModalOpen && viewModel.phase === 'vote' ? (
-                <AvalonVoteModal
-                  viewModel={viewModel}
-                  remainingSeconds={screen.phaseRemainingSeconds}
-                  isOverdue={screen.isOverdue}
-                  isHost={screen.isHost}
-                  isSubmitting={screen.isSubmitting}
-                  onVote={(vote) =>
-                    void screen.submit(
-                      '投票',
-                      { type: 'avalon.team.vote', vote },
-                      {
-                        controlledSeat: screen.controlledSeat,
-                        actionKey: null,
-                      },
-                    )
-                  }
-                  onRetry={() =>
-                    void screen.submit(
-                      '重新推进',
-                      { type: 'avalon.phase.retrySettle' },
-                      { actionKey: null },
-                    )
-                  }
-                  onClose={() => setVoteModalOpen(false)}
-                />
-              ) : null}
-              {screen.teamPickModal !== null && viewModel.phase === 'nominate' ? (
+              <AvalonVoteModal
+                viewModel={screen.voteModalOpen && viewModel.phase === 'vote' ? viewModel : null}
+                remainingSeconds={screen.phaseRemainingSeconds}
+                isOverdue={screen.isOverdue}
+                isHost={screen.isHost}
+                isSubmitting={screen.isSubmitting}
+                onVote={(vote) =>
+                  void screen.submit(
+                    '投票',
+                    { type: 'avalon.team.vote', vote },
+                    {
+                      controlledSeat: screen.controlledSeat,
+                      actionKey: null,
+                    },
+                  )
+                }
+                onRetry={() =>
+                  void screen.submit(
+                    '重新推进',
+                    { type: 'avalon.phase.retrySettle' },
+                    { actionKey: null },
+                  )
+                }
+                onClose={() => setVoteModalOpen(false)}
+              />
+              {teamPick.content !== null ? (
                 <AvalonTeamPickModal
+                  open={teamPick.open}
+                  onExitComplete={teamPick.onExitComplete}
                   viewModel={viewModel}
-                  kind={screen.teamPickModal}
+                  kind={teamPick.content}
                   isSubmitting={screen.isSubmitting}
                   onConfirm={(seats) => void screen.confirmTeamPick(seats)}
                   onClose={() => screen.setTeamPickModal(null)}
                 />
               ) : null}
-              {screen.questModalOpen && viewModel.phase === 'quest' ? (
-                <AvalonQuestModal
-                  viewModel={viewModel}
-                  remainingSeconds={screen.phaseRemainingSeconds}
-                  isOverdue={screen.isOverdue}
-                  isHost={screen.isHost}
-                  isSubmitting={screen.isSubmitting}
-                  onPlay={(play) =>
-                    void screen.submit(
-                      '出牌',
-                      { type: 'avalon.quest.play', play },
-                      {
-                        controlledSeat: screen.controlledSeat,
-                        actionKey: null,
-                      },
-                    )
-                  }
-                  onRetry={() =>
-                    void screen.submit(
-                      '重新推进',
-                      { type: 'avalon.phase.retrySettle' },
-                      { actionKey: null },
-                    )
-                  }
-                  onClose={() => setQuestModalOpen(false)}
-                />
-              ) : null}
+              <AvalonQuestModal
+                viewModel={screen.questModalOpen && viewModel.phase === 'quest' ? viewModel : null}
+                remainingSeconds={screen.phaseRemainingSeconds}
+                isOverdue={screen.isOverdue}
+                isHost={screen.isHost}
+                isSubmitting={screen.isSubmitting}
+                onPlay={(play) =>
+                  void screen.submit(
+                    '出牌',
+                    { type: 'avalon.quest.play', play },
+                    {
+                      controlledSeat: screen.controlledSeat,
+                      actionKey: null,
+                    },
+                  )
+                }
+                onRetry={() =>
+                  void screen.submit(
+                    '重新推进',
+                    { type: 'avalon.phase.retrySettle' },
+                    { actionKey: null },
+                  )
+                }
+                onClose={() => setQuestModalOpen(false)}
+              />
               <AvalonLadyCheckConfirmModal
                 targetSeat={ladyCheckTarget}
                 onConfirm={() => {
@@ -437,21 +443,25 @@ function AvalonRoomContent(
                 }}
                 onClose={() => setLadyCheckTarget(null)}
               />
-              {showLadyResult && ladyResult !== null ? (
-                <AvalonLadyResultModal
-                  targetName={seatDisplayName(ladyResult.targetSeat)}
-                  faction={ladyResult.faction}
-                  requireConfirmation
-                  isSubmitting={screen.isSubmitting}
-                  onClose={() =>
-                    void screen.submit(
-                      '确认查验结果',
-                      { type: 'avalon.lady.acknowledge' },
-                      { controlledSeat: screen.controlledSeat, actionKey: null },
-                    )
-                  }
-                />
-              ) : null}
+              <AvalonLadyResultModal
+                result={
+                  showLadyResult && ladyResult !== null
+                    ? {
+                        targetName: seatDisplayName(ladyResult.targetSeat),
+                        faction: ladyResult.faction,
+                      }
+                    : null
+                }
+                requireConfirmation
+                isSubmitting={screen.isSubmitting}
+                onClose={() =>
+                  void screen.submit(
+                    '确认查验结果',
+                    { type: 'avalon.lady.acknowledge' },
+                    { controlledSeat: screen.controlledSeat, actionKey: null },
+                  )
+                }
+              />
             </>
           )}
           {screen.reviewOverlay}
@@ -471,51 +481,57 @@ function AvalonRoomContent(
             requireConfirmation
             onClose={screen.roleViewing.close}
           />
-          {screen.rolePreviewId !== null && (
+          {rolePreview.content !== null && (
             <RoleIntroSheet
-              role={toRevealRoleData(screen.rolePreviewId)}
+              open={rolePreview.open}
+              onExitComplete={rolePreview.onExitComplete}
+              role={toRevealRoleData(rolePreview.content)}
               onClose={() => screen.setRolePreviewId(null)}
             />
           )}
-          {viewModel !== null &&
-          phase.kind === 'voteResult' &&
-          voteResult !== null &&
-          !screen.voteModalOpen ? (
-            <AvalonVoteResultPanel
-              result={voteResult}
-              seats={viewModel.seats}
-              remainingSeconds={screen.phaseRemainingSeconds}
-              isOverdue={screen.isOverdue}
-              isHost={screen.isHost}
-              isSubmitting={screen.isSubmitting}
-              onRetry={() =>
-                void screen.submit(
-                  '重新推进',
-                  { type: 'avalon.phase.retrySettle' },
-                  { actionKey: null },
-                )
-              }
-            />
-          ) : null}
-          {viewModel !== null &&
-          phase.kind === 'questResult' &&
-          questResultEntry !== undefined &&
-          !screen.questModalOpen ? (
-            <AvalonQuestResultPanel
-              entry={questResultEntry}
-              remainingSeconds={screen.phaseRemainingSeconds}
-              isOverdue={screen.isOverdue}
-              isHost={screen.isHost}
-              isSubmitting={screen.isSubmitting}
-              onRetry={() =>
-                void screen.submit(
-                  '重新推进',
-                  { type: 'avalon.phase.retrySettle' },
-                  { actionKey: null },
-                )
-              }
-            />
-          ) : null}
+          <AvalonVoteResultPanel
+            result={
+              viewModel !== null &&
+              phase.kind === 'voteResult' &&
+              voteResult !== null &&
+              !screen.voteModalOpen
+                ? voteResult
+                : null
+            }
+            seats={viewModel === null ? [] : viewModel.seats}
+            remainingSeconds={screen.phaseRemainingSeconds}
+            isOverdue={screen.isOverdue}
+            isHost={screen.isHost}
+            isSubmitting={screen.isSubmitting}
+            onRetry={() =>
+              void screen.submit(
+                '重新推进',
+                { type: 'avalon.phase.retrySettle' },
+                { actionKey: null },
+              )
+            }
+          />
+          <AvalonQuestResultPanel
+            entry={
+              viewModel !== null &&
+              phase.kind === 'questResult' &&
+              questResultEntry !== undefined &&
+              !screen.questModalOpen
+                ? questResultEntry
+                : null
+            }
+            remainingSeconds={screen.phaseRemainingSeconds}
+            isOverdue={screen.isOverdue}
+            isHost={screen.isHost}
+            isSubmitting={screen.isSubmitting}
+            onRetry={() =>
+              void screen.submit(
+                '重新推进',
+                { type: 'avalon.phase.retrySettle' },
+                { actionKey: null },
+              )
+            }
+          />
         </>
       }
     />

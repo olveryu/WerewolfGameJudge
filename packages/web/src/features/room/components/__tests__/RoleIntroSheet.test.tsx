@@ -14,6 +14,7 @@ describe('RoleIntroSheet', () => {
     const onClose = vi.fn();
     render(
       <RoleIntroSheet
+        open
         role={ROLE}
         onClose={onClose}
         footer={<button type="button">加入板子</button>}
@@ -29,6 +30,7 @@ describe('RoleIntroSheet', () => {
   it('draws the encyclopedia subtitle and tag slots on the card', () => {
     render(
       <RoleIntroSheet
+        open
         role={ROLE}
         onClose={vi.fn()}
         subtitle="Seer"

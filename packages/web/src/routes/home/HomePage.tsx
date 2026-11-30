@@ -8,6 +8,7 @@ import { ACCOUNT_ENTRY_CLASS, AccountAvatar } from '@/components/avatar/AccountA
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import { Pressable } from '@/components/Pressable';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { ANNOUNCEMENTS } from '@/config/announcements';
 import { APP_VERSION } from '@/config/version';
 import { useAuthContext, type User } from '@/contexts/AuthContext';
@@ -69,6 +70,7 @@ export function HomePage() {
     setDialog(kind);
   };
   const [announcementOpen, setAnnouncementOpen] = useState(false);
+  const announcement = useOverlayContent(announcementOpen || null);
   const adminTaps = useRef({ count: 0, lastTapMs: 0 });
   const recentRooms = user === null ? [] : getRecentRooms(user.id);
 
@@ -298,9 +300,14 @@ export function HomePage() {
         </footer>
       </div>
 
-      {announcementOpen && (
+      {announcement.content !== null && (
         <Suspense fallback={null}>
-          <AnnouncementModal gameTabs={GAME_ANNOUNCEMENT_TABS} onClose={closeAnnouncement} />
+          <AnnouncementModal
+            open={announcement.open}
+            onExitComplete={announcement.onExitComplete}
+            gameTabs={GAME_ANNOUNCEMENT_TABS}
+            onClose={closeAnnouncement}
+          />
         </Suspense>
       )}
 
@@ -311,8 +318,9 @@ export function HomePage() {
             onClose={() => setDialog(null)}
             onJoin={joinRoom}
           />
-          {user && dialog === 'recent' && (
+          {user && (
             <RecentRoomsSheet
+              open={dialog === 'recent'}
               ownerUserId={user.id}
               rooms={recentRooms}
               onClose={() => setDialog(null)}

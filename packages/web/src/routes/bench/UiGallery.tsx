@@ -31,6 +31,7 @@ import { Switch } from '@/components/Switch';
 import { SegmentedChoice, TabList, Tabs } from '@/components/Tabs';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { RoomPlayerPickDialog } from '@/features/room/components/RoomPlayerPickList';
 import { TESTIDS } from '@/testids';
 import IconAdd from '~icons/ion/add';
@@ -124,18 +125,23 @@ function GalleryFilterChips() {
   );
 }
 
+/** Every surface is controlled, so closing plays its exit as it does in the app. */
 function GalleryOverlayView({
-  overlay,
+  overlay: value,
   onClose,
 }: {
-  readonly overlay: GalleryOverlay;
+  readonly overlay: GalleryOverlay | null;
   readonly onClose: () => void;
 }) {
+  const shown = useOverlayContent(value);
+  const overlay = shown.content;
+  if (overlay === null) return null;
+  const presence = { open: shown.open, onExitComplete: shown.onExitComplete };
   switch (overlay) {
     case 'decision':
       return (
         <DecisionDialog
-          open
+          {...presence}
           onClose={onClose}
           title="确认离开房间？"
           subtitle="离开后本局座位会让给其他玩家。"
@@ -160,6 +166,7 @@ function GalleryOverlayView({
     case 'decision-icon':
       return (
         <RoomPlayerPickDialog
+          {...presence}
           title="本局 MVP"
           titleIcon={{ name: 'trophy-outline', tone: 'warning' }}
           hint="选出本局表现最好的玩家"
@@ -181,6 +188,7 @@ function GalleryOverlayView({
     case 'picker':
       return (
         <PickerSheet
+          {...presence}
           title="筛选角色"
           onClose={onClose}
           header={{ description: '可多选', closeLabel: null }}
@@ -199,6 +207,7 @@ function GalleryOverlayView({
     case 'info-tall':
       return (
         <InfoSheet
+          {...presence}
           title={overlay === 'info' ? '轨道规则' : '概率公示'}
           onClose={onClose}
           size={overlay === 'info' ? 'auto' : 'tall'}
@@ -211,6 +220,7 @@ function GalleryOverlayView({
     case 'panel':
       return (
         <PanelDialog
+          {...presence}
           title="公告与反馈"
           onClose={onClose}
           dismissOnEscape
@@ -569,9 +579,7 @@ export function UiGallery() {
           ))}
         </div>
       </section>
-      {overlay !== null && (
-        <GalleryOverlayView overlay={overlay} onClose={() => setOverlay(null)} />
-      )}
+      <GalleryOverlayView overlay={overlay} onClose={() => setOverlay(null)} />
     </main>
   );
 }

@@ -61,7 +61,12 @@ export function WerewolfNotepad({
   readonly activeNotepadRoom: ActiveWerewolfNotepadRoom | null;
   readonly surface:
     | { readonly kind: 'page'; readonly roomCode: string }
-    | { readonly kind: 'dialog'; readonly onClose: () => void };
+    | {
+        readonly kind: 'dialog';
+        readonly open: boolean;
+        readonly onClose: () => void;
+        readonly onExitComplete: () => void;
+      };
 }) {
   const notepad = useNotepad(activeNotepadRoom);
   const isAIChatAvailable = useAIChatAvailable();
@@ -169,7 +174,14 @@ export function WerewolfNotepad({
       {editor}
     </div>
   ) : (
-    <PanelDialog title="笔记" onClose={surface.onClose} dismissOnEscape footer={actions}>
+    <PanelDialog
+      open={surface.open}
+      title="笔记"
+      onClose={surface.onClose}
+      onExitComplete={surface.onExitComplete}
+      dismissOnEscape
+      footer={actions}
+    >
       {editor}
     </PanelDialog>
   );

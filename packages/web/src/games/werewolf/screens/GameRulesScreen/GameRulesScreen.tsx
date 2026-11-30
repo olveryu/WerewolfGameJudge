@@ -48,7 +48,13 @@ interface GameRulesScreenProps {
   readonly params: WerewolfRulesParams;
   /** Receives every rules edit so the flow hands them back to ConfigScreen. */
   readonly onRulesChange: (rules: GameRuleOverrides) => void;
-  readonly dialog?: { readonly onBack: () => void; readonly onSaved: () => void };
+  /** Controlled by the caller (`useOverlayContent`), which keeps it mounted through its exit. */
+  readonly dialog?: {
+    readonly open: boolean;
+    readonly onBack: () => void;
+    readonly onSaved: () => void;
+    readonly onExitComplete?: () => void;
+  };
 }
 
 export function GameRulesScreen({ session, params, onRulesChange, dialog }: GameRulesScreenProps) {
@@ -120,10 +126,12 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
   if (dialog !== undefined) {
     return (
       <PanelDialog
+        open={dialog.open}
         title="游戏规则"
         onClose={() => {
           if (!isSubmitting) dialog.onBack();
         }}
+        onExitComplete={dialog.onExitComplete}
         dismissOnEscape
         footer={submitControl}
       >

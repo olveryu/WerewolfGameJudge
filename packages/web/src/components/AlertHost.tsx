@@ -7,8 +7,9 @@ import {
   type AlertDialogTestIds,
 } from '@/components/AlertDialog';
 import { TextField } from '@/components/TextField';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
-import { type AlertConfig, alertStore, dismissAlert } from '@/utils/alert';
+import { alertStore, dismissAlert } from '@/utils/alert';
 
 /**
  * The app's single alert dialog, driven by `showAlert`, rendered by `AlertDialog`. A button
@@ -22,8 +23,9 @@ import { type AlertConfig, alertStore, dismissAlert } from '@/utils/alert';
  * generation: the card's content (`contentKey`, with the actions' pending state) and the input's
  * value.
  *
- * Closing keeps the closed alert's content on the card while its exit plays, so the card fades
- * out as it was instead of emptying first; the content remounts only for another alert. While it
+ * Closing keeps the closed alert's content on the card while its exit plays (`useOverlayContent`;
+ * the surface stays mounted, so the held alert is simply replaced by the next one), so the card
+ * fades out as it was instead of emptying first; the content remounts only for another alert. While it
  * closes, the card holds no open alert: its content drops the alert test ids (the e2e alert driver
  * reads a visible modal with an `alert-title` as an open alert, and one without as an alert
  * closing) and the exiting surface takes no presses (`AppDialog.css`).
@@ -36,9 +38,7 @@ const CLOSING_ALERT_TEST_IDS: AlertDialogTestIds = {
 
 export function AlertHost() {
   const alert = useSyncExternalStore(alertStore.subscribe, alertStore.getSnapshot);
-  const [shown, setShown] = useState<AlertConfig | null>(alert);
-  if (alert !== null && alert !== shown) setShown(alert);
-  const content = alert ?? shown;
+  const { content } = useOverlayContent(alert);
   const [input, setInput] = useState<{ readonly generation: number; readonly value: string }>({
     generation: -1,
     value: '',

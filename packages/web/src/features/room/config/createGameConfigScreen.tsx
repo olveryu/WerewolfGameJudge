@@ -26,9 +26,13 @@ import { describeDefaultSummary } from './gameConfigFormModel';
 import type { GameConfigScreenDefinition } from './GameConfigScreenDefinition';
 import { useGameConfigScreenState } from './useGameConfigScreenState';
 
+/** The room-settings surface: controlled by the caller, which keeps it mounted through its exit. */
 export interface GameConfigDialog {
   readonly roomCode: string;
+  readonly open: boolean;
   readonly onClose: () => void;
+  /** After the exit has played (`useOverlayContent`). */
+  readonly onExitComplete?: () => void;
 }
 
 export type GameConfigScreen<
@@ -134,7 +138,14 @@ function createGameConfigScreen<
         else dialog.onClose();
       };
       return (
-        <PanelDialog title="房间设置" onClose={requestClose} dismissOnEscape footer={submit}>
+        <PanelDialog
+          open={dialog.open}
+          title="房间设置"
+          onClose={requestClose}
+          onExitComplete={dialog.onExitComplete}
+          dismissOnEscape
+          footer={submit}
+        >
           <IconButton
             label="重置配置"
             icon={<IconTrashOutline aria-hidden />}

@@ -1,35 +1,34 @@
 import './StepCardPicker.css';
 
-import { type CardOption, defineCopy } from '@game-judge/game-engine/platform/steps';
+import { defineCopy } from '@game-judge/game-engine/platform/steps';
 
 import { Button } from '@/components/Button';
 import { PickerSheet } from '@/components/PickerSheet';
 import { Pressable } from '@/components/Pressable';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
 import { showDismissAlert } from '@/utils/alertPresets';
+
+import type { StepCardPickerModel } from './useStepInteraction';
 
 const COPY = defineCopy({ unavailable: '暂不可选', cancel: '取消' });
 
 /**
- * Displays generic step card options without depending on a particular game or role.
+ * Displays generic step card options without depending on a particular game or role. Always
+ * rendered: the sheet is open while the step has a picker and leaves showing the cards it showed.
  */
-export function StepCardPicker({
-  title,
-  hint,
-  cards,
-  onPick,
-  onClose,
-  onAlertShown,
-}: {
-  readonly title: string;
-  readonly hint: string | null;
-  readonly cards: readonly CardOption[];
-  readonly onPick: (cardIndex: number) => void;
-  readonly onClose: () => void;
-  readonly onAlertShown: (generation: number | null) => void;
-}) {
+export function StepCardPicker({ model }: { readonly model: StepCardPickerModel | null }) {
+  const shown = useOverlayContent(model);
+  if (shown.content === null) return null;
+  const { title, hint, cards, onPick, onClose, onAlertShown } = shown.content;
   return (
-    <PickerSheet title={title} onClose={onClose} testId={TESTIDS.stepCardPicker}>
+    <PickerSheet
+      open={shown.open}
+      title={title}
+      onClose={onClose}
+      onExitComplete={shown.onExitComplete}
+      testId={TESTIDS.stepCardPicker}
+    >
       <div className="step-card-picker">
         <h2 className="step-card-picker-title">{title}</h2>
         {hint !== null && <p className="step-card-picker-hint">{hint}</p>}

@@ -15,6 +15,7 @@ import { IconButton } from '@/components/IconButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Spinner } from '@/components/Spinner';
 import { TabPanel, Tabs } from '@/components/Tabs';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { userStatsOptions } from '@/features/account/queries/accountQueryOptions';
 import { GUEST_GROWTH_NOTICE } from '@/features/auth/guestPolicy';
@@ -58,18 +59,20 @@ function requestDrawLogin(isGuest: boolean): void {
 }
 
 interface GachaResultsProps {
+  open: boolean;
+  onExitComplete: () => void;
   results: readonly DrawResultItem[];
   drawType: TicketTab;
-  reducedMotion: boolean;
   onDismiss: () => void;
   onGoEquip: () => void;
 }
 
 /** The result dialog for the finished draw; suspends until the product UI modules load. */
 function GachaResults({
+  open,
+  onExitComplete,
   results,
   drawType,
-  reducedMotion,
   onDismiss,
   onGoEquip,
 }: GachaResultsProps) {
@@ -78,16 +81,19 @@ function GachaResults({
   if (results.length === 1 && single) {
     return (
       <SingleResultReveal
+        open={open}
+        onExitComplete={onExitComplete}
         item={single}
         productUi={productUi}
         onDismiss={onDismiss}
         onGoEquip={onGoEquip}
-        reducedMotion={reducedMotion}
       />
     );
   }
   return (
     <TenResultOverlay
+      open={open}
+      onExitComplete={onExitComplete}
       results={results}
       drawType={drawType}
       productUi={productUi}
@@ -128,6 +134,12 @@ function GachaSession() {
   const { presentation, begin, accept, showResults, dismiss, fail } = useDrawPresentation(
     !reducedMotion && isAmbientAnimationActive,
     () => machineRef.current?.cancelAnimation(),
+  );
+  // The results leave showing the finished draw while their exit plays.
+  const shownResults = useOverlayContent(
+    presentation.phase === 'results' && presentation.results.length > 0
+      ? presentation.results
+      : null,
   );
   const [activeTab, setActiveTab] = useState<TicketTab>('normal');
   const [showRates, setShowRates] = useState(false);
@@ -332,19 +344,20 @@ function GachaSession() {
         </Tabs>
       </div>
 
-      {showingResults && (
+      {shownResults.content !== null && (
         <Suspense fallback={null}>
           <GachaResults
-            results={presentation.results}
+            open={shownResults.open}
+            onExitComplete={shownResults.onExitComplete}
+            results={shownResults.content}
             drawType={currentDrawType}
-            reducedMotion={reducedMotion}
             onDismiss={dismiss}
             onGoEquip={goEquip}
           />
         </Suspense>
       )}
 
-      {showRates && <RateDisclosureModal onClose={() => setShowRates(false)} />}
+      <RateDisclosureModal open={showRates} onClose={() => setShowRates(false)} />
     </div>
   );
 }

@@ -8,17 +8,22 @@ import { BottomSheet, type BottomSheetHeader } from '@/components/BottomSheet';
  * needs confirming inside it asks through `confirmAction`, which opens a decision card.
  */
 export function InfoSheet({
+  open,
   title,
   onClose,
+  onExitComplete,
   size = 'auto',
   header,
   cornerCloseLabel,
   testId,
   children,
 }: {
+  readonly open: boolean;
   /** Accessible name; also the visible heading when `header` is set. */
   readonly title: string;
   readonly onClose: () => void;
+  /** After the exit has played (`useOverlayContent` releases held content here). */
+  readonly onExitComplete?: () => void;
   /** `tall`: a fixed tall sheet for a long table. */
   readonly size?: 'auto' | 'tall';
   readonly header?: BottomSheetHeader;
@@ -29,8 +34,10 @@ export function InfoSheet({
 }) {
   return (
     <BottomSheet
+      open={open}
       title={title}
       onClose={onClose}
+      onExitComplete={onExitComplete}
       size={size}
       header={header}
       cornerCloseLabel={cornerCloseLabel}

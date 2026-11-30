@@ -115,6 +115,8 @@ function renderOverlay(
 ) {
   return render(
     <AvalonHistoryOverlay
+      open
+      onExitComplete={() => undefined}
       viewModel={{ ...historyViewModel(roundHistory), ...overrides }}
       onClose={() => undefined}
     />,

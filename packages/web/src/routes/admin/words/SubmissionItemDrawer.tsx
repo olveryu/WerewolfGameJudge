@@ -123,11 +123,15 @@ function MaterialValue({ value }: { value: unknown }) {
 
 /** Contextual actions stay in the panel footer while long source text scrolls. */
 export function SubmissionItemDrawer({
+  open,
+  onExitComplete,
   batchId,
   item,
   onClose,
   onAction,
 }: {
+  open: boolean;
+  onExitComplete: () => void;
   batchId: string;
   item: WordLibraryItem;
   onClose: () => void;
@@ -151,6 +155,8 @@ export function SubmissionItemDrawer({
     onAction({ action, items: [target] });
   return (
     <PanelDialog
+      open={open}
+      onExitComplete={onExitComplete}
       presentation="side"
       title="词条详情"
       dismissOnEscape

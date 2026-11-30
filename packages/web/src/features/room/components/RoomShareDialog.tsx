@@ -118,9 +118,9 @@ function ForwardGuide({ model }: { readonly model: RoomShareModel }) {
 }
 
 export function RoomShareDialog({ model }: { readonly model: RoomShareModel }) {
-  if (!model.isVisible) return null;
   return (
     <InfoSheet
+      open={model.isVisible}
       title="分享房间"
       onClose={model.close}
       header={{ description: null, closeLabel: '关闭分享房间' }}

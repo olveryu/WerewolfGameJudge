@@ -9,6 +9,9 @@ import { PanelDialog } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
 
 export interface ToolboxDrawDialogProps {
+  readonly open: boolean;
+  /** After the exit has played (`useOverlayContent`). */
+  readonly onExitComplete: () => void;
   readonly round: ToolboxIdentityRoundView;
   /** 本人按抽取顺序的手牌，元素是 `round.config.identities` 的下标。 */
   readonly hand: readonly number[];
@@ -19,6 +22,8 @@ export interface ToolboxDrawDialogProps {
 
 /** 本人的抽身份弹窗。 */
 export function ToolboxDrawDialog({
+  open,
+  onExitComplete,
   round,
   hand,
   isLocked,
@@ -34,10 +39,12 @@ export function ToolboxDrawDialog({
   };
   return (
     <PanelDialog
+      open={open}
       title="抽身份"
       subtitle="只有你能看到自己抽到的身份"
       dismissOnEscape
       onClose={onClose}
+      onExitComplete={onExitComplete}
       footer={
         <Button variant="secondary" onClick={onClose}>
           完成

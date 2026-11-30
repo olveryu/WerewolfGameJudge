@@ -68,8 +68,9 @@ function AdminNavigation({ monitoringSearch }: { monitoringSearch: string }) {
       <nav className="admin-navigation" aria-label="管理后台导航">
         {NAVIGATION.map((item) => navigationLink(item))}
       </nav>
-      {switcher?.isOpen && (
+      {switcher !== null && (
         <PickerSheet
+          open={switcher.isOpen}
           title="切换页面"
           header={{ description: null, closeLabel: '关闭切换页面' }}
           onClose={() => switcher.close()}

@@ -54,7 +54,7 @@ function createSession() {
 function renderRules(
   params: WerewolfRulesParams,
   session = createSession(),
-  dialog?: { readonly onBack: () => void; readonly onSaved: () => void },
+  dialog?: { readonly open: boolean; readonly onBack: () => void; readonly onSaved: () => void },
 ) {
   const onRulesChange = vi.fn<(rules: GameRuleOverrides) => void>();
   const router = createMemoryRouter([
@@ -212,7 +212,7 @@ describe('GameRulesScreen', () => {
         createRoomSnapshot(state, 1),
       ),
     );
-    const dialog = { onBack: vi.fn(), onSaved: vi.fn() };
+    const dialog = { open: true, onBack: vi.fn(), onSaved: vi.fn() };
     renderRules({ roles: ROLES, rules: {}, existingRoomCode: '2468' }, session, dialog);
     fireEvent.click(ruleSwitch('witchCanSelfHeal'));
 

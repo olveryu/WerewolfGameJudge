@@ -42,9 +42,9 @@ function renderPicker(
   };
   return render(
     shell.kind === 'sheet' ? (
-      <RoomPlayerPickSheet {...props} />
+      <RoomPlayerPickSheet open {...props} />
     ) : (
-      <RoomPlayerPickDialog {...props} closeLabel={shell.closeLabel} />
+      <RoomPlayerPickDialog open {...props} closeLabel={shell.closeLabel} />
     ),
   );
 }

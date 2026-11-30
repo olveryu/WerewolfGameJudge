@@ -1,5 +1,5 @@
 /** PanelDialog: a dialog opened from a confirmation alert's action outlives that alert. */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 
@@ -21,6 +21,7 @@ function ConfirmedDialog() {
       </button>
       {isOpen && (
         <PanelDialog
+          open
           title="本局复盘"
           testId="panel-dialog"
           onClose={() => setIsOpen(false)}
@@ -49,7 +50,7 @@ describe('PanelDialog side presentation', () => {
   it('docks against the edge from SIDE_PANEL_MIN_VIEWPORT', () => {
     setViewportWidth(SIDE_PANEL_MIN_VIEWPORT);
     render(
-      <PanelDialog title="词条详情" presentation="side" onClose={vi.fn()} footer={null}>
+      <PanelDialog open title="词条详情" presentation="side" onClose={vi.fn()} footer={null}>
         内容
       </PanelDialog>,
     );
@@ -59,7 +60,7 @@ describe('PanelDialog side presentation', () => {
   it('is the centred panel below it', () => {
     setViewportWidth(SIDE_PANEL_MIN_VIEWPORT - 1);
     render(
-      <PanelDialog title="词条详情" presentation="side" onClose={vi.fn()} footer={null}>
+      <PanelDialog open title="词条详情" presentation="side" onClose={vi.fn()} footer={null}>
         内容
       </PanelDialog>,
     );
@@ -72,7 +73,7 @@ describe('PanelDialog side presentation', () => {
   it('stays centred at any width without the side presentation', () => {
     setViewportWidth(1280);
     render(
-      <PanelDialog title="设置" onClose={vi.fn()} footer={null}>
+      <PanelDialog open title="设置" onClose={vi.fn()} footer={null}>
         内容
       </PanelDialog>,
     );
@@ -83,7 +84,7 @@ describe('PanelDialog side presentation', () => {
 describe('PanelDialog', () => {
   it('does not render an empty footer when none is provided', () => {
     render(
-      <PanelDialog title="详情" onClose={vi.fn()} footer={null}>
+      <PanelDialog open title="详情" onClose={vi.fn()} footer={null}>
         内容
       </PanelDialog>,
     );
@@ -94,7 +95,7 @@ describe('PanelDialog', () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     render(
-      <PanelDialog title="设置" onClose={onClose} dismissOnEscape footer={null}>
+      <PanelDialog open title="设置" onClose={onClose} dismissOnEscape footer={null}>
         内容
       </PanelDialog>,
     );
@@ -102,42 +103,95 @@ describe('PanelDialog', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   });
 
-  it('plays the exit before it asks the caller to close', async () => {
+  describe('exit', () => {
     // jsdom loads no stylesheet: give the closed surface a running exit, as `AppDialog.css` does.
-    const computed = window.getComputedStyle.bind(window);
-    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
-      const styles = computed(element, pseudo);
-      if (!(element instanceof HTMLElement) || element.dataset.part !== 'content') return styles;
-      const isExiting = () => element.dataset.state === 'closed';
-      Object.defineProperty(styles, 'animationName', {
-        get: () => (isExiting() ? 'app-dialog-pop-out' : 'none'),
+    beforeEach(() => {
+      const computed = window.getComputedStyle.bind(window);
+      vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+        const styles = computed(element, pseudo);
+        if (!(element instanceof HTMLElement) || element.dataset.part !== 'content') return styles;
+        const isExiting = () => element.dataset.state === 'closed';
+        Object.defineProperty(styles, 'animationName', {
+          get: () => (isExiting() ? 'app-dialog-pop-out' : 'none'),
+        });
+        Object.defineProperty(styles, 'animationDuration', {
+          get: () => (isExiting() ? '100ms' : '0s'),
+        });
+        return styles;
       });
-      Object.defineProperty(styles, 'animationDuration', {
-        get: () => (isExiting() ? '100ms' : '0s'),
-      });
-      return styles;
     });
-    const onClose = vi.fn();
-    render(
-      <PanelDialog title="设置" onClose={onClose} testId="panel-dialog" footer={null}>
-        内容
-      </PanelDialog>,
-    );
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
 
-    fireEvent.click(screen.getByRole('button', { name: '关闭详情' }));
-    const content = await screen.findByTestId('panel-dialog');
-    await waitFor(() => expect(content).toHaveAttribute('data-state', 'closed'));
-    expect(onClose).not.toHaveBeenCalled();
+    /** A caller that owns `open`, as every overlay caller does. */
+    function ControlledPanel({
+      onClose,
+      onExitComplete,
+    }: {
+      readonly onClose: () => void;
+      readonly onExitComplete: () => void;
+    }) {
+      const [isOpen, setIsOpen] = useState(true);
+      return (
+        <>
+          <button type="button" onClick={() => setIsOpen(true)}>
+            重开
+          </button>
+          <PanelDialog
+            open={isOpen}
+            title="设置"
+            onClose={() => {
+              onClose();
+              setIsOpen(false);
+            }}
+            onExitComplete={onExitComplete}
+            testId="panel-dialog"
+            footer={null}
+          >
+            内容
+          </PanelDialog>
+        </>
+      );
+    }
 
-    fireEvent.animationEnd(content, { animationName: 'app-dialog-pop-out' });
-    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
-    vi.restoreAllMocks();
+    it('asks the caller to close at once, then plays the exit before it unmounts', async () => {
+      const onClose = vi.fn();
+      const onExitComplete = vi.fn();
+      render(<ControlledPanel onClose={onClose} onExitComplete={onExitComplete} />);
+
+      fireEvent.click(screen.getByRole('button', { name: '关闭详情' }));
+      expect(onClose).toHaveBeenCalledOnce();
+      const content = screen.getByTestId('panel-dialog');
+      await waitFor(() => expect(content).toHaveAttribute('data-state', 'closed'));
+      // The presence reads the exit a frame after `open` clears, then waits for its end.
+      await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+      expect(onExitComplete).not.toHaveBeenCalled();
+
+      fireEvent.animationEnd(content, { animationName: 'app-dialog-pop-out' });
+      await waitFor(() => expect(screen.queryByTestId('panel-dialog')).toBeNull());
+      expect(onExitComplete).toHaveBeenCalledOnce();
+    });
+
+    it('reopens on the same surface when opened again during its exit', async () => {
+      const onExitComplete = vi.fn();
+      render(<ControlledPanel onClose={vi.fn()} onExitComplete={onExitComplete} />);
+
+      fireEvent.click(screen.getByRole('button', { name: '关闭详情' }));
+      const content = screen.getByTestId('panel-dialog');
+      await waitFor(() => expect(content).toHaveAttribute('data-state', 'closed'));
+      fireEvent.click(screen.getByRole('button', { name: '重开', hidden: true }));
+
+      await waitFor(() => expect(content).toHaveAttribute('data-state', 'open'));
+      expect(onExitComplete).not.toHaveBeenCalled();
+      expect(screen.getByRole('dialog', { name: '设置' })).toBeVisible();
+    });
   });
 
   it('does not close when the backdrop is pressed', () => {
     const onClose = vi.fn();
     render(
-      <PanelDialog title="设置" onClose={onClose} footer={null}>
+      <PanelDialog open title="设置" onClose={onClose} footer={null}>
         内容
       </PanelDialog>,
     );

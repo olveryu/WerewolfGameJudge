@@ -27,8 +27,7 @@ describe('AvalonLadyResultModal', () => {
     const onClose = vi.fn();
     const { getByTestId } = render(
       <AvalonLadyResultModal
-        targetName="3 号 · 玩家3"
-        faction="evil"
+        result={{ targetName: '3 号 · 玩家3', faction: 'evil' }}
         requireConfirmation
         onClose={onClose}
       />,

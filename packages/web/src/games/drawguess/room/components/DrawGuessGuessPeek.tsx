@@ -66,28 +66,27 @@ export function DrawGuessGuessPeek({ messages, viewerSeat }: DrawGuessGuessPeekP
       <p className="visually-hidden" aria-live="polite">
         {newest !== undefined && <GuessMessageContent message={newest} viewerSeat={viewerSeat} />}
       </p>
-      {isLogOpen && (
-        <InfoSheet
-          title={LOG_SHEET_TITLE}
-          onClose={() => setIsLogOpen(false)}
-          testId={TESTIDS.drawGuessGuessLogSheet}
-        >
-          <header className="drawguess-log-sheet-header">
-            <h2 className="drawguess-log-sheet-title">
-              {LOG_SHEET_TITLE}
-              <small className="drawguess-log-sheet-count">{messages.length} 条</small>
-            </h2>
-            <IconButton
-              label={`关闭${LOG_SHEET_TITLE}`}
-              icon={<IconClose aria-hidden />}
-              onClick={() => setIsLogOpen(false)}
-            />
-          </header>
-          <div className="drawguess-log-sheet-body">
-            <DrawGuessGuessLog messages={messages} viewerSeat={viewerSeat} />
-          </div>
-        </InfoSheet>
-      )}
+      <InfoSheet
+        open={isLogOpen}
+        title={LOG_SHEET_TITLE}
+        onClose={() => setIsLogOpen(false)}
+        testId={TESTIDS.drawGuessGuessLogSheet}
+      >
+        <header className="drawguess-log-sheet-header">
+          <h2 className="drawguess-log-sheet-title">
+            {LOG_SHEET_TITLE}
+            <small className="drawguess-log-sheet-count">{messages.length} 条</small>
+          </h2>
+          <IconButton
+            label={`关闭${LOG_SHEET_TITLE}`}
+            icon={<IconClose aria-hidden />}
+            onClick={() => setIsLogOpen(false)}
+          />
+        </header>
+        <div className="drawguess-log-sheet-body">
+          <DrawGuessGuessLog messages={messages} viewerSeat={viewerSeat} />
+        </div>
+      </InfoSheet>
     </>
   );
 }

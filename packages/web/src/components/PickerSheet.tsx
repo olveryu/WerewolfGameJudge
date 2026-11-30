@@ -31,16 +31,21 @@ export interface PickerSheetConfirm {
  * The user can always leave without picking (backdrop, Escape, cancel).
  */
 export function PickerSheet({
+  open,
   title,
   onClose,
+  onExitComplete,
   confirm,
   header,
   testId,
   children,
 }: {
+  readonly open: boolean;
   /** Accessible name; also the visible heading when `header` is set. */
   readonly title: string;
   readonly onClose: () => void;
+  /** After the exit has played (`useOverlayContent` releases held content here). */
+  readonly onExitComplete?: () => void;
   readonly confirm?: PickerSheetConfirm;
   readonly header?: BottomSheetHeader;
   readonly testId?: string;
@@ -48,8 +53,10 @@ export function PickerSheet({
 }) {
   return (
     <BottomSheet
+      open={open}
       title={title}
       onClose={onClose}
+      onExitComplete={onExitComplete}
       header={header}
       testId={testId}
       footer={

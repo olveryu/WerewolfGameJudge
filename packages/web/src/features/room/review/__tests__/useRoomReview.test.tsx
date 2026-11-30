@@ -204,7 +204,7 @@ describe('useRoomReview dialog', () => {
     );
   });
 
-  it('closes when the reviewed round changes', () => {
+  it('closes when the reviewed round changes', async () => {
     const onClosed = vi.fn(async () => true);
     const view = render(
       <Harness
@@ -222,7 +222,8 @@ describe('useRoomReview dialog', () => {
         })}
       />,
     );
-    expect(screen.queryByTestId(TESTIDS.roomReviewDialog)).toBeNull();
+    // The dialog leaves through its exit; the round moving on is not the reader closing it.
+    await waitFor(() => expect(screen.queryByTestId(TESTIDS.roomReviewDialog)).toBeNull());
     expect(onClosed).not.toHaveBeenCalled();
   });
 
@@ -389,6 +390,6 @@ describe('useRoomReview share controls', () => {
       await run;
     });
     expect(mockShare).toHaveBeenCalledTimes(1);
-    expect(screen.queryByTestId(TESTIDS.roomReviewProgress)).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId(TESTIDS.roomReviewProgress)).toBeNull());
   });
 });

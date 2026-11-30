@@ -91,9 +91,17 @@ interface ConfigScreenProps {
   readonly onPickBoard: () => void;
   readonly onContinue: (rulesParams: WerewolfRulesParams) => void;
   readonly onReturnToRoom: (roomCode: string) => void;
-  readonly nominationDialog?: { readonly title: string; readonly onClose: () => void };
-  readonly settingsDialog?: {
+  /** The two dialog surfaces are controlled by the caller, which keeps them mounted through the exit. */
+  readonly nominationDialog?: {
+    readonly open: boolean;
+    readonly title: string;
     readonly onClose: () => void;
+    readonly onExitComplete?: () => void;
+  };
+  readonly settingsDialog?: {
+    readonly open: boolean;
+    readonly onClose: () => void;
+    readonly onExitComplete?: () => void;
     readonly rulesDirty: boolean;
     readonly children: ReactNode;
   };
@@ -263,8 +271,10 @@ export function ConfigScreen({
     };
     return (
       <PanelDialog
+        open={dialog.open}
         title={nominationDialog?.title ?? '房间设置'}
         onClose={requestClose}
+        onExitComplete={dialog.onExitComplete}
         dismissOnEscape
         footer={submit}
       >
@@ -273,23 +283,22 @@ export function ConfigScreen({
           {reset}
         </div>
         {fields}
-        {isPickerOpen && (
-          <PanelDialog
-            title="选择板子"
-            onClose={() => setIsPickerOpen(false)}
-            dismissOnEscape
-            footer={null}
-          >
-            <BoardPickerScreen
-              exitPath={null}
-              onCustom={null}
-              onSelect={(name) => {
-                state.selectPreset(name);
-                setIsPickerOpen(false);
-              }}
-            />
-          </PanelDialog>
-        )}
+        <PanelDialog
+          open={isPickerOpen}
+          title="选择板子"
+          onClose={() => setIsPickerOpen(false)}
+          dismissOnEscape
+          footer={null}
+        >
+          <BoardPickerScreen
+            exitPath={null}
+            onCustom={null}
+            onSelect={(name) => {
+              state.selectPreset(name);
+              setIsPickerOpen(false);
+            }}
+          />
+        </PanelDialog>
         {settingsDialog?.children}
       </PanelDialog>
     );

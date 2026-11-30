@@ -32,6 +32,7 @@ function GachaResultBenchContent() {
   const productUi = use(loadClientProductUi());
   return (
     <TenResultOverlay
+      open
       results={FIXED_TEN_DRAW}
       drawType="golden"
       productUi={productUi}

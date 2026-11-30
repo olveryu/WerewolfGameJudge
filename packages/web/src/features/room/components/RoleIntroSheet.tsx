@@ -16,10 +16,12 @@ import { TESTIDS } from '@/testids';
 
 import { RoleCardContent } from './RoleCard';
 
-/** Mounted means open. */
+/** Controlled by the caller's `open`; a caller whose role clears on close holds it with `useOverlayContent`. */
 export function RoleIntroSheet({
+  open,
   role,
   onClose,
+  onExitComplete,
   footer,
   subtitle,
   tags,
@@ -27,8 +29,11 @@ export function RoleIntroSheet({
   nameTestId = TESTIDS.roleCardName,
   descriptionTitle = '技能介绍',
 }: {
+  readonly open: boolean;
   readonly role: RevealRoleData;
   readonly onClose: () => void;
+  /** After the exit has played (`useOverlayContent`). */
+  readonly onExitComplete?: () => void;
   /** Game-owned content under the card (AI pill, variant bar, board action). */
   readonly footer?: ReactNode;
   /** Encyclopedia slot: a line under the name. */
@@ -42,8 +47,10 @@ export function RoleIntroSheet({
 }) {
   return (
     <InfoSheet
+      open={open}
       title={role.name}
       onClose={onClose}
+      onExitComplete={onExitComplete}
       cornerCloseLabel={`关闭${role.name}介绍`}
       testId={testId}
     >

@@ -12,6 +12,7 @@ import { getRoleCard, type RoleId } from '@game-judge/game-engine/games/werewolf
 
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
 import { askAIAboutRole, useAIChatAvailable } from '@/games/werewolf/services/aiChatBridge';
 import { TESTIDS } from '@/testids';
@@ -55,9 +56,10 @@ export function RoleCardSimple({
   onAskAI,
 }: RoleCardSimpleProps) {
   const isAIChatAvailable = useAIChatAvailable();
-  if (!visible || roleId === null) return null;
-  const displayRoleId = activeVariant ?? roleId;
-  const role = toRevealRoleData(displayRoleId, { showRealIdentity, seerLabel });
+  // The card leaves showing the identity it showed after the caller has cleared it.
+  const shown = useOverlayContent(visible && roleId !== null ? (activeVariant ?? roleId) : null);
+  if (shown.content === null) return null;
+  const role = toRevealRoleData(shown.content, { showRealIdentity, seerLabel });
   const handleAskAI =
     onAskAI ?? (isAIChatAvailable ? (id: RoleId) => askAIAboutRole(id, onClose) : undefined);
   const showVariantBar =
@@ -65,8 +67,10 @@ export function RoleCardSimple({
 
   return (
     <RoleIntroSheet
+      open={shown.open}
       role={role}
       onClose={onClose}
+      onExitComplete={shown.onExitComplete}
       footer={
         <>
           {handleAskAI !== undefined && (

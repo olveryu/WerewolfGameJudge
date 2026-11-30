@@ -1,4 +1,4 @@
-/* What every dialog shares around its surface: backdrop, placement and entrance motion. */
+/* What every dialog shares around its surface: backdrop, placement, entrance and exit motion. */
 .app-dialog-backdrop {
   position: fixed;
   inset: 0;
@@ -70,7 +70,8 @@
     animation: app-dialog-pop-in var(--duration-base) ease-out;
   }
 
-  .app-dialog-content[data-motion='pop'][data-state='closed'] {
+  .app-dialog-content[data-motion='pop'][data-state='closed'],
+  .app-dialog-content[data-motion='pop-exit'][data-state='closed'] {
     animation: app-dialog-pop-out var(--duration-fast) ease-in forwards;
   }
 

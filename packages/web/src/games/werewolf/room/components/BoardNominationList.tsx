@@ -120,6 +120,8 @@ function NominationCard({
 }
 
 export function BoardNominationModal({
+  open,
+  onExitComplete,
   nominations,
   myUserId,
   isHost,
@@ -129,6 +131,9 @@ export function BoardNominationModal({
   onAdopt,
   onClose,
 }: {
+  readonly open: boolean;
+  /** After the exit has played (`useOverlayContent`). */
+  readonly onExitComplete?: () => void;
   /** userId → BoardNomination record */
   readonly nominations: Readonly<Record<string, BoardNomination>>;
   readonly myUserId: string;
@@ -158,6 +163,8 @@ export function BoardNominationModal({
   return (
     <>
       <PanelDialog
+        open={open}
+        onExitComplete={onExitComplete}
         title={`板子建议（${entries.length}）`}
         onClose={onClose}
         dismissOnEscape

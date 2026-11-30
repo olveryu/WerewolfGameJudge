@@ -54,28 +54,27 @@ export function WordChoiceFilter({
         <span className="admin-filter-value">{current?.label ?? value}</span>
         <IconChevronDown aria-hidden />
       </Button>
-      {open && (
-        <PickerSheet
-          title={`选择${label}`}
-          header={{ description: null, closeLabel: `关闭选择${label}` }}
-          onClose={() => setOpen(false)}
-        >
-          <div className="admin-choice-list">
-            {options.map((option) => (
-              <OptionRow
-                key={option.value}
-                label={option.label}
-                count={option.count?.toLocaleString('zh-CN')}
-                selected={option.value === value}
-                onPress={() => {
-                  onChange(option.value);
-                  setOpen(false);
-                }}
-              />
-            ))}
-          </div>
-        </PickerSheet>
-      )}
+      <PickerSheet
+        open={open}
+        title={`选择${label}`}
+        header={{ description: null, closeLabel: `关闭选择${label}` }}
+        onClose={() => setOpen(false)}
+      >
+        <div className="admin-choice-list">
+          {options.map((option) => (
+            <OptionRow
+              key={option.value}
+              label={option.label}
+              count={option.count?.toLocaleString('zh-CN')}
+              selected={option.value === value}
+              onPress={() => {
+                onChange(option.value);
+                setOpen(false);
+              }}
+            />
+          ))}
+        </div>
+      </PickerSheet>
     </>
   );
 }

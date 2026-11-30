@@ -6,6 +6,7 @@ import { type ReactNode, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { Pressable } from '@/components/Pressable';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import {
   ResidentAvatarTile,
   ResidentSceneLayer,
@@ -66,6 +67,7 @@ function ToolboxRoomContent(
   const isPreparing = view.phase.kind === 'preparing';
   const settings = describeToolboxSettings(view.config);
   const identity = view.config.tools.includes('identity') ? view.config.identity : null;
+  const rolePreview = useOverlayContent(identity === null ? null : previewRoleId);
   const board =
     identity === null ? null : (
       <BoardInfoContent
@@ -127,9 +129,11 @@ function ToolboxRoomContent(
             }
             onClose={() => setInformation(null)}
           />
-          {previewRoleId !== null && identity !== null && (
+          {rolePreview.content !== null && identity !== null && (
             <RoleIntroSheet
-              role={toToolboxIdentityPreviewData(identity, previewRoleId)}
+              open={rolePreview.open}
+              onExitComplete={rolePreview.onExitComplete}
+              role={toToolboxIdentityPreviewData(identity, rolePreview.content)}
               onClose={() => setPreviewRoleId(null)}
               descriptionTitle="身份说明"
             />
@@ -204,13 +208,21 @@ function ToolboxPresenceStatus({ screen }: { readonly screen: ToolboxRoomScreenS
   );
 }
 
-/** 手牌与房主面板打开的弹窗；每个弹窗只在对应工具可用时出现。 */
+/**
+ * 手牌与房主面板打开的弹窗；每个弹窗只在对应工具可用时出现。关闭后弹窗带着原内容播完退场；
+ * 本次使用结束时弹窗随之消失（那次使用的内容已不在）。
+ */
 function ToolboxDialogs({ screen }: { readonly screen: ToolboxRoomScreenState }): ReactNode {
-  const { view, submit, isLocked, dialog, closeDialog } = screen;
+  const { view, submit, isLocked, closeDialog } = screen;
+  const shown = useOverlayContent(screen.dialog);
+  const dialog = shown.content;
   if (dialog === null) return null;
-  if (view.phase.kind !== 'active')
+  if (view.phase.kind !== 'active') {
+    if (!shown.open) return null;
     throw new Error(`[FAIL-FAST] toolbox dialog ${dialog} requires the active phase`);
+  }
   const { participation, sessionId } = view.phase;
+  const presence = { open: shown.open, onExitComplete: shown.onExitComplete };
   switch (dialog) {
     case 'dice': {
       if (participation.kind !== 'participant' || participation.dice === null)
@@ -218,6 +230,7 @@ function ToolboxDialogs({ screen }: { readonly screen: ToolboxRoomScreenState })
       const cup = participation.dice;
       return (
         <ToolboxDiceDialog
+          {...presence}
           cup={cup}
           isLocked={isLocked}
           onClose={closeDialog}
@@ -258,6 +271,7 @@ function ToolboxDialogs({ screen }: { readonly screen: ToolboxRoomScreenState })
         throw new Error('[FAIL-FAST] draw dialog requires a participant hand and identity round');
       return (
         <ToolboxDrawDialog
+          {...presence}
           round={round}
           hand={participation.hand}
           isLocked={isLocked}

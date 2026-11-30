@@ -59,8 +59,8 @@ function orderButtons(buttons: readonly AlertDialogButton[]): readonly AlertDial
 /**
  * Declarative alert dialog (`role="alertdialog"` on `DecisionDialog`): a title, an optional
  * message, optional body content and the ordered actions. The backdrop never dismisses it;
- * Escape calls `onDismiss` when one is given. Closing is the caller's job: it unmounts the dialog
- * or clears `open` once an action has done its work.
+ * Escape calls `onDismiss` when one is given. Closing is the caller's job: it clears `open` once an
+ * action has done its work, and keeps the content (`useOverlayContent`) while the exit plays.
  *
  * `contentKey` names the alert being shown: when it changes everything inside the card (title,
  * message, body, actions and their pending state) remounts while the dialog surface stays
@@ -77,6 +77,7 @@ export function AlertDialog({
   size = 'md',
   contentKey,
   testIds = {},
+  onExitComplete,
   children,
 }: {
   readonly open: boolean;
@@ -93,12 +94,15 @@ export function AlertDialog({
   readonly size?: 'sm' | 'md';
   readonly contentKey?: string | number;
   readonly testIds?: AlertDialogTestIds;
+  /** After the exit has played (`useOverlayContent`). */
+  readonly onExitComplete?: () => void;
   /** Between the message and the actions (an input, a progress bar). */
   readonly children?: ReactNode;
 }) {
   return (
     <DecisionDialog
       open={open}
+      onExitComplete={onExitComplete}
       role="alertdialog"
       onClose={onDismiss}
       title={title}

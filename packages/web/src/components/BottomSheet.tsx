@@ -2,7 +2,7 @@ import './BottomSheet.css';
 
 import type { ReactNode } from 'react';
 
-import { AppDialog, useExitThenClose } from '@/components/AppDialog';
+import { AppDialog } from '@/components/AppDialog';
 import { IconButton } from '@/components/IconButton';
 import IconClose from '~icons/ion/close';
 
@@ -19,15 +19,17 @@ export interface BottomSheetHeader {
  * The sheet shell under `PickerSheet` and `InfoSheet` (pages use those, never this): docked to the
  * bottom edge on a phone, lifted off it into a centred card from 600px (`AppDialog.css`,
  * Material 3 large-screen guidance). Always dismissible by the backdrop, Escape or the caller:
- * a sheet never holds the user. Mounted means open; the caller owns visibility, and a close from
- * inside plays the exit before `onClose` (`useExitThenClose`). With `header` the
+ * a sheet never holds the user. Controlled: the caller owns `open`, a close from inside calls
+ * `onClose` at once, and the root's presence plays the exit however it closed. With `header` the
  * sheet draws the title row itself and pads and scrolls the children under it (and `footer`, a
  * row that stays put below them); without it the title is only the accessible name and the
  * children lay out the whole sheet.
  */
 export function BottomSheet({
+  open,
   title,
   onClose,
+  onExitComplete,
   testId,
   size = 'auto',
   header,
@@ -35,9 +37,12 @@ export function BottomSheet({
   footer,
   children,
 }: {
+  readonly open: boolean;
   /** Accessible name; also the visible heading when `header` is set. */
   readonly title: string;
   readonly onClose: () => void;
+  /** After the exit has played (`useOverlayContent` releases held content here). */
+  readonly onExitComplete?: () => void;
   readonly testId?: string;
   /** `tall`: a fixed tall sheet for a long table, so it does not jump while it fills. */
   readonly size?: 'auto' | 'tall';
@@ -50,14 +55,15 @@ export function BottomSheet({
   readonly footer?: ReactNode;
   readonly children: ReactNode;
 }) {
-  const { open, requestClose, onExitComplete } = useExitThenClose(onClose);
   return (
     <AppDialog.Root
       open={open}
       onOpenChange={(details) => {
-        if (!details.open) requestClose();
+        if (!details.open) onClose();
       }}
       onExitComplete={onExitComplete}
+      lazyMount
+      unmountOnExit
     >
       <AppDialog.Portal>
         <AppDialog.Backdrop tone="scrim" />
@@ -75,7 +81,7 @@ export function BottomSheet({
                 <IconButton
                   label={cornerCloseLabel}
                   icon={<IconClose aria-hidden />}
-                  onClick={requestClose}
+                  onClick={onClose}
                 />
               </span>
             )}
@@ -93,7 +99,7 @@ export function BottomSheet({
                   <IconButton
                     label={header.closeLabel}
                     icon={<IconClose aria-hidden />}
-                    onClick={requestClose}
+                    onClick={onClose}
                   />
                 )}
               </header>

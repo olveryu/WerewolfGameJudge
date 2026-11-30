@@ -14,6 +14,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
 //#cap identityViewing
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
 import { RevealRoleCardModal } from '@/features/room/components/RevealRoleCardModal';
 import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
@@ -101,6 +102,7 @@ function __GAME_PASCAL__RoomContent(
 //#cap identityViewing
   const isPreGame = isLobby || screen.state.phase.kind === 'viewing';
   const [previewRole, setPreviewRole] = useState<string | null>(null);
+  const rolePreview = useOverlayContent(previewRole);
   const board = (
     <BoardInfoContent
       sections={create__GAME_PASCAL__BoardInfoSections(config.numberOfPlayers)}
@@ -226,7 +228,7 @@ function __GAME_PASCAL__RoomContent(
       gameOverlays={
         <>
 //#cap sharedSteps
-          {screen.stepInteraction.cardPicker !== null && <StepCardPicker {...screen.stepInteraction.cardPicker} />}
+          <StepCardPicker model={screen.stepInteraction.cardPicker} />
 //#end
           <RoomInformationDialog
             information={information}
@@ -255,8 +257,13 @@ function __GAME_PASCAL__RoomContent(
             remainingCards={screen.roleViewing.remainingCards}
             onClose={screen.roleViewing.close}
           />
-          {previewRole !== null && (
-            <RoleIntroSheet role={toRevealRoleData(previewRole)} onClose={() => setPreviewRole(null)} />
+          {rolePreview.content !== null && (
+            <RoleIntroSheet
+              open={rolePreview.open}
+              onExitComplete={rolePreview.onExitComplete}
+              role={toRevealRoleData(rolePreview.content)}
+              onClose={() => setPreviewRole(null)}
+            />
           )}
 //#end
           {screen.reviewOverlay}

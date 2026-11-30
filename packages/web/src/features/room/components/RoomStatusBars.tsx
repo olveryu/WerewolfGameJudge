@@ -9,6 +9,7 @@ import { memo } from 'react';
 import { Button } from '@/components/Button';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { IndeterminateProgressBar } from '@/components/IndeterminateProgressBar';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { useNowMs } from '@/features/room/hooks/useNowMs';
 import { getLinkCloseMessage } from '@/features/room/model/linkCloseMessages';
 import type { RoomSeatConfirmationModel } from '@/features/room/model/RoomSeatConfirmation';
@@ -145,11 +146,20 @@ function seatConfirmationCopy(model: RoomSeatConfirmationModel) {
 }
 
 /** Confirmation for taking or moving to a seat; cannot be dismissed while submitting. */
-export function RoomSeatConfirmModal({ model }: { readonly model: RoomSeatConfirmationModel }) {
+export function RoomSeatConfirmModal({
+  model: value,
+}: {
+  /** The pending seat action; null closes the dialog (the last one stays while it exits). */
+  readonly model: RoomSeatConfirmationModel | null;
+}) {
+  const shown = useOverlayContent(value);
+  if (shown.content === null) return null;
+  const model = shown.content;
   const copy = seatConfirmationCopy(model);
   return (
     <DecisionDialog
-      open
+      open={shown.open}
+      onExitComplete={shown.onExitComplete}
       onClose={() => {
         if (!model.isSubmitting) model.onCancel();
       }}

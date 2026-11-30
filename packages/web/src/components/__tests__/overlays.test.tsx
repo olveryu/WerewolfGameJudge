@@ -2,7 +2,7 @@
  * The four overlay purpose components (docs/DESIGN.md「浮层」): how each ends, what each lets the
  * user dismiss, and nested overlays closing one layer at a time.
  */
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
 import { useState } from 'react';
 
@@ -105,7 +105,7 @@ describe.each([
   [
     'PickerSheet',
     (onClose: () => void) => (
-      <PickerSheet title="详情" onClose={onClose}>
+      <PickerSheet open title="详情" onClose={onClose}>
         内容
       </PickerSheet>
     ),
@@ -113,7 +113,7 @@ describe.each([
   [
     'InfoSheet',
     (onClose: () => void) => (
-      <InfoSheet title="详情" onClose={onClose}>
+      <InfoSheet open title="详情" onClose={onClose}>
         内容
       </InfoSheet>
     ),
@@ -133,6 +133,7 @@ describe('PickerSheet confirm row', () => {
   it('draws the confirm as the primary key and the secondary as a ghost key', () => {
     render(
       <PickerSheet
+        open
         title="筛选"
         onClose={vi.fn()}
         confirm={{
@@ -155,12 +156,13 @@ describe('PickerSheet confirm row', () => {
   it('takes no dismissal lock and no confirm tone', () => {
     const locked = (
       // @ts-expect-error A pick is always dismissible: there is no requireConfirmation.
-      <PickerSheet title="t" onClose={vi.fn()} requireConfirmation>
+      <PickerSheet open title="t" onClose={vi.fn()} requireConfirmation>
         选项
       </PickerSheet>
     );
     const toned = (
       <PickerSheet
+        open
         title="t"
         onClose={vi.fn()}
         // @ts-expect-error The confirm key is always primary: it takes no tone.
@@ -177,7 +179,7 @@ describe('PickerSheet confirm row', () => {
 function NestedOverlays() {
   const [layer, setLayer] = useState<'none' | 'picker' | 'panel'>('none');
   return (
-    <PanelDialog title="房间设置" onClose={vi.fn()} dismissOnEscape footer={null}>
+    <PanelDialog open title="房间设置" onClose={vi.fn()} dismissOnEscape footer={null}>
       <button type="button" onClick={() => setLayer('picker')}>
         筛选角色
       </button>
@@ -185,12 +187,13 @@ function NestedOverlays() {
         查看攻略
       </button>
       {layer === 'picker' && (
-        <PickerSheet title="筛选角色" onClose={() => setLayer('none')} testId="top">
+        <PickerSheet open title="筛选角色" onClose={() => setLayer('none')} testId="top">
           选项
         </PickerSheet>
       )}
       {layer === 'panel' && (
         <PanelDialog
+          open
           title="攻略"
           onClose={() => setLayer('none')}
           dismissOnEscape
@@ -219,4 +222,118 @@ describe('nested overlays', () => {
       await waitFor(() => expect(screen.getByRole('button', { name: opener })).toHaveFocus());
     },
   );
+});
+
+/** jsdom loads no stylesheet: give a closed surface a running exit, as `AppDialog.css` does. */
+function mockRunningExit() {
+  const computed = window.getComputedStyle.bind(window);
+  vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+    const styles = computed(element, pseudo);
+    if (!(element instanceof HTMLElement) || element.dataset.part !== 'content') return styles;
+    const isExiting = () => element.dataset.state === 'closed';
+    Object.defineProperty(styles, 'animationName', {
+      get: () => (isExiting() ? 'app-dialog-slide-down' : 'none'),
+    });
+    Object.defineProperty(styles, 'animationDuration', {
+      get: () => (isExiting() ? '200ms' : '0s'),
+    });
+    return styles;
+  });
+}
+
+/** A pick the caller owns: confirming closes it the way the user's own dismissal does. */
+function ControlledPicker({ onPicked }: { readonly onPicked: () => void }) {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setIsOpen(true)}>
+        选择座位
+      </button>
+      <PickerSheet
+        open={isOpen}
+        title="选择座位"
+        onClose={() => setIsOpen(false)}
+        testId="picker"
+        confirm={{
+          label: '确认',
+          disabled: false,
+          onConfirm: () => {
+            onPicked();
+            setIsOpen(false);
+          },
+        }}
+      >
+        选项
+      </PickerSheet>
+    </>
+  );
+}
+
+describe('controlled overlays', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('plays the exit when the caller closes a pick on confirm', async () => {
+    mockRunningExit();
+    const onPicked = vi.fn();
+    const user = setup();
+    render(<ControlledPicker onPicked={onPicked} />);
+    expect(screen.queryByTestId('picker')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: '选择座位' }));
+    await user.click(screen.getByRole('button', { name: '确认' }));
+    expect(onPicked).toHaveBeenCalledOnce();
+    const surface = screen.getByTestId('picker');
+    await waitFor(() => expect(surface).toHaveAttribute('data-state', 'closed'));
+    // The presence reads the exit a frame after `open` clears, then waits for its end.
+    await settle();
+    expect(screen.getByTestId('picker')).toBe(surface);
+
+    fireEvent.animationEnd(surface, { animationName: 'app-dialog-slide-down' });
+    await waitFor(() => expect(screen.queryByTestId('picker')).toBeNull());
+  });
+
+  it('returns focus to its trigger after Escape', async () => {
+    const user = setup();
+    render(<ControlledPicker onPicked={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: '选择座位' }));
+    expect(screen.getByRole('dialog', { name: '选择座位' })).toBeInTheDocument();
+    await settle();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('picker')).toBeNull());
+    await waitFor(() => expect(screen.getByRole('button', { name: '选择座位' })).toHaveFocus());
+  });
+
+  it('closes a controlled inner layer alone, leaving the outer one open', async () => {
+    function ControlledNested() {
+      const [isPickerOpen, setIsPickerOpen] = useState(false);
+      return (
+        <PanelDialog open title="房间设置" onClose={vi.fn()} dismissOnEscape footer={null}>
+          <button type="button" onClick={() => setIsPickerOpen(true)}>
+            筛选角色
+          </button>
+          <PickerSheet
+            open={isPickerOpen}
+            title="筛选角色"
+            onClose={() => setIsPickerOpen(false)}
+            testId="top"
+          >
+            选项
+          </PickerSheet>
+        </PanelDialog>
+      );
+    }
+    const user = setup();
+    render(<ControlledNested />);
+    await user.click(screen.getByRole('button', { name: '筛选角色' }));
+    expect(screen.getByTestId('top')).toBeInTheDocument();
+    await settle();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('top')).not.toBeInTheDocument());
+    expect(screen.getByRole('dialog', { name: '房间设置' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: '筛选角色' })).toHaveFocus());
+  });
 });

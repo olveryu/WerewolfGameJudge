@@ -11,6 +11,8 @@ import { TESTIDS } from '@/testids';
 
 /** 结算面板：banner 是对话框标题，outcome 决定横幅颜色；有 bannerImageSrc 时标题上方渲染全宽横幅图。 */
 export function AvalonResultDialog({
+  open,
+  onExitComplete,
   banner,
   bannerImageSrc,
   outcome,
@@ -22,6 +24,9 @@ export function AvalonResultDialog({
   onRetry,
   children,
 }: {
+  readonly open: boolean;
+  /** After the exit has played (`useOverlayContent`). */
+  readonly onExitComplete: () => void;
   readonly banner: string;
   readonly bannerImageSrc?: string;
   readonly outcome: 'positive' | 'negative';
@@ -36,7 +41,8 @@ export function AvalonResultDialog({
 }) {
   return (
     <DecisionDialog
-      open
+      open={open}
+      onExitComplete={onExitComplete}
       onClose={null}
       density={kind === 'vote' ? 'compact' : 'regular'}
       testId={TESTIDS.avalonResultPanel(kind)}

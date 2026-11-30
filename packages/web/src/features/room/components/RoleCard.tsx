@@ -137,10 +137,12 @@ export function RoleCardContent({
 }
 
 /**
- * The identity card of the view-identity flow (overlay class 5): mounted means open, the confirm
- * button wears the faction color. A role introduction opened from a chip uses `RoleIntroSheet`.
+ * The identity card of the view-identity flow (overlay class 5): controlled, its presence plays the
+ * exit (`useRoleCardPresence`); the confirm button wears the faction color. A role introduction opened from a chip uses `RoleIntroSheet`.
  */
 export function RoleCardDialog({
+  open,
+  onExitComplete,
   role,
   onClose,
   confirmText = '知道了',
@@ -152,6 +154,9 @@ export function RoleCardDialog({
   confirmLoading = false,
   confirmDisabled = false,
 }: {
+  readonly open: boolean;
+  /** After the exit has played. */
+  readonly onExitComplete: () => void;
   readonly role: RevealRoleData;
   readonly onClose: () => void;
   readonly confirmText?: string;
@@ -167,7 +172,10 @@ export function RoleCardDialog({
 }) {
   return (
     <AppDialog.Root
-      open
+      open={open}
+      lazyMount
+      unmountOnExit
+      onExitComplete={onExitComplete}
       closeOnEscape={!requireConfirmation}
       closeOnInteractOutside={!requireConfirmation}
       onOpenChange={(details) => {

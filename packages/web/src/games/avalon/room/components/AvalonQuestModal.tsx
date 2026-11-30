@@ -10,6 +10,7 @@ import { type AvalonPlay, type AvalonViewModel } from '@game-judge/game-engine/g
 import { Button } from '@/components/Button';
 import { ChoiceCard } from '@/components/ChoiceCard';
 import { DecisionDialog } from '@/components/DecisionDialog';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import { PendingSeatsRow } from '@/features/room/components/PendingSeatsRow';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { confirmAction } from '@/features/room/confirm';
@@ -36,7 +37,8 @@ export function AvalonQuestModal({
   onRetry,
   onClose,
 }: {
-  readonly viewModel: AvalonViewModel;
+  /** The room while the dialog is open; null closes it (the last one stays while it exits). */
+  readonly viewModel: AvalonViewModel | null;
   readonly remainingSeconds: number | null;
   readonly isOverdue: boolean;
   readonly isHost: boolean;
@@ -45,15 +47,19 @@ export function AvalonQuestModal({
   readonly onRetry: () => void;
   readonly onClose: () => void;
 }) {
-  const instruction = resolveQuestInstruction(viewModel);
-  const teamSeats = viewModel.teamSeats ?? [];
+  const shown = useOverlayContent(viewModel);
+  if (shown.content === null) return null;
+  const view = shown.content;
+  const instruction = resolveQuestInstruction(view);
+  const teamSeats = view.teamSeats ?? [];
   const confirmPlay = (play: AvalonPlay) =>
     confirmAction({ label: `打出${PLAY_COPY[play]}`, onConfirm: () => onPlay(play) });
   return (
     <DecisionDialog
-      open
+      open={shown.open}
+      onExitComplete={shown.onExitComplete}
       onClose={onClose}
-      title={`${formatAvalonRoundLabel(viewModel.questResults.length + 1)} · 任务执行`}
+      title={`${formatAvalonRoundLabel(view.questResults.length + 1)} · 任务执行`}
       testId={TESTIDS.avalonQuestModal}
       requireConfirmation={instruction.isTeamMember && instruction.myPlay === null}
       actions={
@@ -78,7 +84,7 @@ export function AvalonQuestModal({
         <span className="avalon-stage-team-title">本轮队员</span>
         {teamSeats.map((seat) => (
           <span key={seat} className="avalon-stage-team-member">
-            {formatAvalonSeatName(viewModel, seat)}
+            {formatAvalonSeatName(view, seat)}
           </span>
         ))}
       </div>
@@ -87,10 +93,10 @@ export function AvalonQuestModal({
           {formatSettleCountdown(remainingSeconds, '出牌')}
         </p>
       )}
-      {viewModel.pendingPlaySeats !== null && viewModel.pendingPlaySeats.length > 0 && (
+      {view.pendingPlaySeats !== null && view.pendingPlaySeats.length > 0 && (
         <PendingSeatsRow
           label="未出牌"
-          seats={viewModel.pendingPlaySeats}
+          seats={view.pendingPlaySeats}
           testId={TESTIDS.avalonQuestPendingSeats}
         />
       )}

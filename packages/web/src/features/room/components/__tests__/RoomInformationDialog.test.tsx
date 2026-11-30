@@ -34,7 +34,61 @@ describe('RoomInformationDialog', () => {
           onClose={onClose}
         />,
       );
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      // The panel plays its exit (none in jsdom) before it unmounts.
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     },
   );
+
+  function dialogFor(information: 'guide' | 'configuration' | null) {
+    return (
+      <RoomInformationDialog
+        information={information}
+        guideTitle="玩法"
+        guide="规则内容"
+        configuration="配置内容"
+        onClose={vi.fn()}
+      />
+    );
+  }
+
+  it('switches between the guide and the configuration in place', () => {
+    const { rerender } = render(dialogFor('guide'));
+    expect(screen.getByRole('dialog', { name: '玩法' })).toHaveTextContent('规则内容');
+    rerender(dialogFor('configuration'));
+    expect(screen.getByRole('dialog', { name: '本局配置' })).toHaveTextContent('配置内容');
+    expect(screen.queryByRole('dialog', { name: '玩法' })).not.toBeInTheDocument();
+  });
+
+  it('keeps what it showed while it leaves, and shows the other one when reopened then', async () => {
+    // A running exit, as `AppDialog.css` gives the closed surface (jsdom loads no stylesheet).
+    const computed = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const styles = computed(element, pseudo);
+      if (!(element instanceof HTMLElement) || element.dataset.part !== 'content') return styles;
+      const isExiting = () => element.dataset.state === 'closed';
+      Object.defineProperty(styles, 'animationName', {
+        get: () => (isExiting() ? 'app-dialog-pop-out' : 'none'),
+      });
+      Object.defineProperty(styles, 'animationDuration', {
+        get: () => (isExiting() ? '100ms' : '0s'),
+      });
+      return styles;
+    });
+    const { rerender } = render(dialogFor('guide'));
+    const surface = screen.getByRole('dialog', { name: '玩法' });
+
+    rerender(dialogFor(null));
+    await waitFor(() => expect(surface).toHaveAttribute('data-state', 'closed'));
+    expect(surface).toHaveTextContent('规则内容');
+
+    rerender(dialogFor('configuration'));
+    await waitFor(() =>
+      expect(screen.getByRole('dialog', { name: '本局配置' })).toHaveAttribute(
+        'data-state',
+        'open',
+      ),
+    );
+    expect(screen.getByRole('dialog', { name: '本局配置' })).toHaveTextContent('配置内容');
+    vi.restoreAllMocks();
+  });
 });

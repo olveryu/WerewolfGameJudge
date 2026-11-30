@@ -5,6 +5,7 @@
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
 import { ALERT_TEST_IDS, AlertDialog } from '@/components/AlertDialog';
+import { useOverlayContent } from '@/components/useOverlayContent';
 
 export interface AvalonStrikeConfirmation {
   readonly seat: number;
@@ -21,12 +22,14 @@ export function AvalonStrikeConfirmModal({
   readonly onConfirm: () => void;
   readonly onClose: () => void;
 }) {
-  if (confirmation === null) return null;
-  const seat = formatSeat(confirmation.seat);
-  const isEarlyStrike = confirmation.mode === 'earlyStrike';
+  const shown = useOverlayContent(confirmation);
+  if (shown.content === null) return null;
+  const seat = formatSeat(shown.content.seat);
+  const isEarlyStrike = shown.content.mode === 'earlyStrike';
   return (
     <AlertDialog
-      open
+      open={shown.open}
+      onExitComplete={shown.onExitComplete}
       title={isEarlyStrike ? `提前刺杀${seat}？` : `指认${seat}为梅林？`}
       message={isEarlyStrike ? '刺错则好人直接获胜。' : undefined}
       buttons={[

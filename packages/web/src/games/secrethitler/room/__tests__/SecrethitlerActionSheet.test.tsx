@@ -62,7 +62,7 @@ it('preselects an eligible chancellor and explains why the president cannot be s
   const input = props(state, state.phase.presidentSeat);
   const candidate = input.viewModel.eligibleChancellorSeats[0];
   if (candidate === undefined) throw new Error('Missing eligible candidate');
-  render(<SecrethitlerActionSheet screen={input} />);
+  render(<SecrethitlerActionSheet open screen={input} />);
   expect(
     screen.getByTestId(`secrethitler-nomination-row-${state.phase.presidentSeat}`),
   ).toBeDisabled();
@@ -91,7 +91,7 @@ it('starts final nomination with the preselection and preserves a failed submiss
   });
   const input = props(state, president);
   input.submit.mockResolvedValue(false);
-  render(<SecrethitlerActionSheet screen={input} />);
+  render(<SecrethitlerActionSheet open screen={input} />);
   const firstRow = screen.getByTestId(`secrethitler-nomination-row-${first}`);
   const secondRow = screen.getByTestId(`secrethitler-nomination-row-${second}`);
   expect(firstRow).toHaveAttribute('aria-checked', 'true');
@@ -156,7 +156,7 @@ it('shows hands only to their authorized office and submits the actual available
   const state = fixture('legislativePresident');
   if (state.phase.kind !== 'legislativePresident') throw new Error('Expected hand');
   const input = props(state, state.phase.presidentSeat);
-  const rendered = render(<SecrethitlerActionSheet screen={input} />);
+  const rendered = render(<SecrethitlerActionSheet open screen={input} />);
   expect(screen.getByRole('dialog', { name: '查看并弃牌' })).toHaveClass('decision-dialog');
   expect(screen.queryByRole('button', { name: '关闭' })).not.toBeInTheDocument();
   fireEvent.keyDown(document, { key: 'Escape' });
@@ -174,7 +174,9 @@ it('shows hands only to their authorized office and submits the actual available
     { actionKey: null, controlledSeat: state.phase.presidentSeat },
   );
   await waitFor(() => expect(input.closeAction).toHaveBeenCalled());
-  rendered.rerender(<SecrethitlerActionSheet screen={props(state, state.phase.chancellorSeat)} />);
+  rendered.rerender(
+    <SecrethitlerActionSheet open screen={props(state, state.phase.chancellorSeat)} />,
+  );
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
@@ -182,7 +184,7 @@ it('keeps a failed secret ballot submission open for retry', async () => {
   const state = fixture('voting');
   const input = props(state, 1);
   input.submit.mockResolvedValue(false);
-  render(<SecrethitlerActionSheet screen={input} />);
+  render(<SecrethitlerActionSheet open screen={input} />);
   fireEvent.click(screen.getByRole('button', { name: '反对' }));
   await waitFor(() => expect(input.submit).toHaveBeenCalled());
   expect(input.closeAction).not.toHaveBeenCalled();
@@ -191,7 +193,7 @@ it('keeps a failed secret ballot submission open for retry', async () => {
 it('submits a vote directly and closes after success', async () => {
   const state = fixture('voting');
   const input = props(state, 1);
-  render(<SecrethitlerActionSheet screen={input} />);
+  render(<SecrethitlerActionSheet open screen={input} />);
   expect(screen.getByRole('dialog', { name: '秘密投票' })).toHaveClass('decision-dialog');
   fireEvent.click(screen.getByTestId('secrethitler-vote-yes'));
   expect(input.submit).toHaveBeenCalledWith(
@@ -204,7 +206,7 @@ it('submits a vote directly and closes after success', async () => {
 
 it('renders vote choice cards with distinct images and no ballot selected yet', () => {
   const state = fixture('voting');
-  render(<SecrethitlerActionSheet screen={props(state, 1)} />);
+  render(<SecrethitlerActionSheet open screen={props(state, 1)} />);
   const yes = screen.getByTestId('secrethitler-vote-yes');
   const no = screen.getByTestId('secrethitler-vote-no');
   expect(yes).toHaveAttribute('aria-pressed', 'false');
@@ -219,7 +221,7 @@ it('renders vote choice cards with distinct images and no ballot selected yet', 
 it('renders one policy card per policy in the hand, with the matching art and no selection state', () => {
   const state = fixture('legislativePresident');
   if (state.phase.kind !== 'legislativePresident') throw new Error('Expected hand');
-  render(<SecrethitlerActionSheet screen={props(state, state.phase.presidentSeat)} />);
+  render(<SecrethitlerActionSheet open screen={props(state, state.phase.presidentSeat)} />);
   // The sheet renders through a portal, so query the document, not the render container.
   const cards = [...document.querySelectorAll('.choice-card')];
   const hand = state.phase.hand;
@@ -243,7 +245,7 @@ it('maps each policy in a mixed hand to its own art', () => {
     ...base,
     phase: { ...base.phase, hand: ['liberal', 'fascist', 'liberal'] },
   };
-  render(<SecrethitlerActionSheet screen={props(state, presidentSeat)} />);
+  render(<SecrethitlerActionSheet open screen={props(state, presidentSeat)} />);
   const cards = [...document.querySelectorAll('.choice-card')];
   expect(cards).toHaveLength(3);
   const expected = [
@@ -262,7 +264,7 @@ it('submits the chancellor enact command for the tapped policy card', async () =
   const state = fixture('legislativeChancellor');
   if (state.phase.kind !== 'legislativeChancellor') throw new Error('Expected hand');
   const input = props(state, state.phase.chancellorSeat);
-  render(<SecrethitlerActionSheet screen={input} />);
+  render(<SecrethitlerActionSheet open screen={input} />);
   expect(screen.getByRole('dialog', { name: '查看并施政' })).toHaveClass('decision-dialog');
   const policy = state.phase.hand[0];
   if (policy === undefined) throw new Error('Missing policy');
@@ -285,7 +287,7 @@ it.each([
   const state = fixture('vetoResponse');
   if (state.phase.kind !== 'vetoResponse') throw new Error('Expected veto response');
   const input = props(state, state.phase.presidentSeat);
-  render(<SecrethitlerActionSheet screen={input} />);
+  render(<SecrethitlerActionSheet open screen={input} />);
   fireEvent.click(screen.getByRole('button', { name: label }));
   expect(input.submit).not.toHaveBeenCalled();
   await confirmLabeled(label);
@@ -301,7 +303,7 @@ it('confirms a veto request before submitting and keeps the hand after a failed 
   if (state.phase.kind !== 'legislativeChancellor') throw new Error('Expected chancellor hand');
   const input = props({ ...state, fascistPolicies: 5 }, state.phase.chancellorSeat);
   input.submit.mockResolvedValue(false);
-  render(<SecrethitlerActionSheet screen={input} />);
+  render(<SecrethitlerActionSheet open screen={input} />);
   fireEvent.click(screen.getByRole('button', { name: '请求否决' }));
   expect(input.submit).not.toHaveBeenCalled();
   await confirmLabeled('请求否决');
@@ -319,7 +321,7 @@ it('shows the cast ballot as selected and keeps the other card unselected', () =
     type: 'secrethitler.government.castVote',
     vote: 'ja',
   });
-  render(<SecrethitlerActionSheet screen={props(state, 1)} />);
+  render(<SecrethitlerActionSheet open screen={props(state, 1)} />);
   expect(screen.getByTestId('secrethitler-vote-yes')).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByTestId('secrethitler-vote-no')).toHaveAttribute('aria-pressed', 'false');
 });

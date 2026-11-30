@@ -57,27 +57,26 @@ export function InstallMenuItem() {
         <IconDownloadOutline aria-hidden="true" />
         安装到主屏幕
       </Button>
-      {guideOpen && (
-        <InfoSheet
-          title="添加到主屏幕"
-          onClose={() => setGuideOpen(false)}
-          header={{
-            description: '按以下步骤操作，即可像 App 一样使用',
-            closeLabel: '关闭添加到主屏幕',
-          }}
-        >
-          <ol className="install-guide-steps">
-            {steps.map((step, index) => (
-              <li key={STEP_NUMBERS[index]} className="install-guide-step">
-                <span className="install-guide-number" aria-hidden="true">
-                  {STEP_NUMBERS[index]}
-                </span>
-                <span>{step}</span>
-              </li>
-            ))}
-          </ol>
-        </InfoSheet>
-      )}
+      <InfoSheet
+        open={guideOpen}
+        title="添加到主屏幕"
+        onClose={() => setGuideOpen(false)}
+        header={{
+          description: '按以下步骤操作，即可像 App 一样使用',
+          closeLabel: '关闭添加到主屏幕',
+        }}
+      >
+        <ol className="install-guide-steps">
+          {steps.map((step, index) => (
+            <li key={STEP_NUMBERS[index]} className="install-guide-step">
+              <span className="install-guide-number" aria-hidden="true">
+                {STEP_NUMBERS[index]}
+              </span>
+              <span>{step}</span>
+            </li>
+          ))}
+        </ol>
+      </InfoSheet>
     </>
   );
 }

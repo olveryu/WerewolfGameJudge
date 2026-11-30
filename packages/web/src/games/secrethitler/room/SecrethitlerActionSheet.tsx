@@ -21,10 +21,17 @@ import {
 import type { SecrethitlerRoomScreenState } from './hooks/useSecrethitlerRoomState';
 import { secrethitlerInstruction, secrethitlerSeatLabel } from './secrethitlerPresentation';
 
-/** Private action surface for the current government or presidential power. */
+/**
+ * Private action surface for the current government or presidential power. Controlled by the
+ * caller, which hands in the room state it showed while the surface plays its exit.
+ */
 export function SecrethitlerActionSheet({
+  open,
+  onExitComplete,
   screen,
 }: {
+  readonly open: boolean;
+  readonly onExitComplete?: () => void;
   readonly screen: Pick<
     SecrethitlerRoomScreenState,
     'viewModel' | 'state' | 'submit' | 'controlledSeat' | 'closeAction' | 'isSubmitting'
@@ -43,6 +50,8 @@ export function SecrethitlerActionSheet({
     const isFinal = phase.preselectedChancellorSeat !== null;
     return (
       <RoomPlayerPickSheet
+        open={open}
+        onExitComplete={onExitComplete}
         title={isFinal ? '最终提名' : '预选总理'}
         hint={isFinal ? '确认后进入投票，无法再更改。' : '确认后预选将公开，最终提名仍可更改。'}
         mode={{ kind: 'exact', size: 1 }}
@@ -266,9 +275,10 @@ export function SecrethitlerActionSheet({
   }
   return (
     <DecisionDialog
-      open
+      open={open}
       title={instruction.action}
       onClose={screen.closeAction}
+      onExitComplete={onExitComplete}
       requireConfirmation={requireConfirmation}
       testId={
         mustAcknowledgeInformation
