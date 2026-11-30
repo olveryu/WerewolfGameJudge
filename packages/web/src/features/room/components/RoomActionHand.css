@@ -146,8 +146,8 @@
 @media (prefers-reduced-motion: no-preference) {
   .room-action-card-cell .room-hand-card {
     transition:
-      rotate 160ms ease-out,
-      translate 160ms ease-out;
+      rotate var(--duration-base) ease-out,
+      translate var(--duration-base) ease-out;
   }
 }
 

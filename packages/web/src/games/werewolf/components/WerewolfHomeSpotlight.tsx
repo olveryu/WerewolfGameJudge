@@ -17,11 +17,11 @@ import { Button } from '@/components/Button';
 import { gameGuidePath } from '@/features/navigation/model/gamePaths';
 import { getRoleAvatar } from '@/games/werewolf/assets/roleAvatars';
 import { TESTIDS } from '@/testids';
+import { HOME_SPOTLIGHT_FLIP_MS } from '@/theme/motion';
 import IconChevronForward from '~icons/ion/chevron-forward';
 import IconHelpCircleOutline from '~icons/ion/help-circle-outline';
 import IconRefresh from '~icons/ion/refresh';
 
-const FLIP_DURATION = 600;
 const AUTO_FLIP_DELAY = 400;
 const ROLE_IDS = getAllRoleIds();
 
@@ -83,9 +83,9 @@ export function WerewolfHomeSpotlight() {
         timersRef.current.push(
           setTimeout(() => {
             isFlippingRef.current = false;
-          }, FLIP_DURATION / 2),
+          }, HOME_SPOTLIGHT_FLIP_MS / 2),
         );
-      }, FLIP_DURATION / 2),
+      }, HOME_SPOTLIGHT_FLIP_MS / 2),
     );
   };
 

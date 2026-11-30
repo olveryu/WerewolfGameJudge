@@ -19,6 +19,17 @@ describe('shared color contrast', () => {
   });
 });
 
+describe('switch boundary contrast', () => {
+  it('draws every enabled switch state at 3:1 against both shared surfaces (WCAG 1.4.11)', () => {
+    // Off: the field-border ring (`--field-border` is the muted text colour); on: the filled track.
+    for (const background of [colors.background, colors.surface]) {
+      for (const boundary of [colors.textMuted, colors.primary, colors.warning]) {
+        expect(contrast(boundary, background)).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+});
+
 describe('tinted chip text contrast', () => {
   it('reads at AA on its own 12% tint over both shared surfaces, locked hues unchanged', () => {
     expect(colors.villager).toBe('#1A9A4A');

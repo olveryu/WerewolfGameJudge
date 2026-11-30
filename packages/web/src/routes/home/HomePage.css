@@ -86,9 +86,15 @@
   color: var(--color-text-inverse);
   box-shadow: var(--surface-button-shadow-soft);
   text-align: left;
-  transition:
-    transform 100ms ease-out,
-    box-shadow 100ms ease-out;
+  transition: box-shadow var(--duration-fast) ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-hero {
+    transition:
+      transform var(--duration-fast) ease-out,
+      box-shadow var(--duration-fast) ease-out;
+  }
 }
 
 :active:not(:disabled) > .home-hero {
@@ -182,7 +188,12 @@ a.home-card:active,
   background-image: var(--surface-card-texture);
   box-shadow: var(--surface-card-shadow);
   text-align: left;
-  transition: transform 100ms ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-action {
+    transition: transform var(--duration-fast) ease-out;
+  }
 }
 
 :disabled > .home-action {
@@ -221,7 +232,12 @@ a.home-card:active,
   color: var(--color-text-muted);
   box-shadow: var(--surface-card-shadow);
   text-decoration: none;
-  transition: transform 100ms ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-card {
+    transition: transform var(--duration-fast) ease-out;
+  }
 }
 
 span.home-card {

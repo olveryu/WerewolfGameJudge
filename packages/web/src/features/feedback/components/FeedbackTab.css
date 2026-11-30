@@ -59,9 +59,15 @@
   color: var(--color-text);
   box-shadow: var(--surface-card-shadow);
   text-align: start;
-  transition:
-    box-shadow 100ms ease-out,
-    transform 100ms ease-out;
+  transition: box-shadow var(--duration-fast) ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .feedback-history-item {
+    transition:
+      box-shadow var(--duration-fast) ease-out,
+      transform var(--duration-fast) ease-out;
+  }
 }
 
 :enabled:active > .feedback-history-item {

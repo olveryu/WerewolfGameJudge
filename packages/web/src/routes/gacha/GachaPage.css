@@ -144,9 +144,15 @@
   color: inherit;
   box-shadow: var(--surface-button-shadow-light);
   text-decoration: none;
-  transition:
-    transform 100ms ease-out,
-    box-shadow 100ms ease-out;
+  transition: box-shadow var(--duration-fast) ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gacha-shard-row {
+    transition:
+      transform var(--duration-fast) ease-out,
+      box-shadow var(--duration-fast) ease-out;
+  }
 }
 
 .gacha-shard-row:active {

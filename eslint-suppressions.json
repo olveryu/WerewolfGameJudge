@@ -309,18 +309,8 @@
       "count": 2
     }
   },
-  "packages/web/src/features/room/components/RoomActionStatus.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "packages/web/src/features/room/components/RoomShell.tsx": {
     "react/jsx-props-no-spreading": {
-      "count": 1
-    }
-  },
-  "packages/web/src/features/room/components/RoomStageHud.tsx": {
-    "no-restricted-syntax": {
       "count": 1
     }
   },
@@ -460,11 +450,6 @@
     },
     "no-restricted-syntax": {
       "count": 2
-    }
-  },
-  "packages/web/src/routes/gacha/components/PityProgressBar.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
     }
   },
   "packages/web/src/routes/gacha/components/RateDisclosureModal.tsx": {

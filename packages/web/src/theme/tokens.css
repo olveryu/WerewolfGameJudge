@@ -175,6 +175,55 @@
   --surface-drawing-shadow: var(--surface-panel-shadow);
   --surface-sheet-shadow: 0 -2px 0 var(--color-border-light), 0 -5px 12px var(--color-text-a3);
   --surface-inset-shadow: inset 0 2px 4px var(--color-text-a3);
+  /*
+   * Motion. The raw duration scale is read only by this sheet (Stylelint rejects a written time
+   * in any other `animation`/`transition` declaration and any read of `--duration-<n>`);
+   * components name a duration by its speed tier. Reduced motion is handled per animation, never
+   * globally: see docs/DESIGN.md「动效」.
+   */
+  --duration-100: 100ms;
+  --duration-200: 200ms;
+  --duration-300: 300ms;
+  --duration-800: 800ms;
+  --duration-1500: 1500ms;
+  --duration-6000: 6000ms;
+  /* A control's hover, press and selection feedback; a dialog's exit. */
+  --duration-fast: var(--duration-100);
+  /* A small toggle (switch, hand card), a dialog or sheet opening, a short entrance, a progress fill. */
+  --duration-base: var(--duration-200);
+  /* A weightier entrance, a reveal, an emphasis (a shake, a pop). */
+  --duration-slow: var(--duration-300);
+  /* One cycle of a spinner, a typing dot, a blinking cursor, a short pulse. */
+  --duration-loop: var(--duration-800);
+  /* One cycle of a breath, a skeleton, an indeterminate bar, a guiding arrow. */
+  --duration-loop-slow: var(--duration-1500);
+  /* A busy indicator's cycle under reduced motion: slowed, never stopped. */
+  --duration-loop-reduced: var(--duration-6000);
+  /* The step between siblings that enter one after another (`sibling-index()`). */
+  --motion-stagger: 120ms;
+  /*
+   * Choreography: durations that belong to one sequence, so they keep their own values. The ones a
+   * script also times (the dice cup's shake, the home spotlight's flip) are published from
+   * TypeScript by `applyMotionTokens` (theme/motion.ts) instead.
+   */
+  /* Gacha: the rarer the result, the longer its reveal (single draw, then the ten-draw grid). */
+  --duration-gacha-common: 200ms;
+  --duration-gacha-rare: 300ms;
+  --duration-gacha-epic: 500ms;
+  --duration-gacha-mythic: 600ms;
+  --delay-gacha-mythic: 200ms;
+  --duration-gacha-ten-cell: 300ms;
+  --duration-gacha-ten-cell-high: 500ms;
+  /* The gacha draw key's shimmer sweep, faster on the golden ticket. */
+  --duration-gacha-shimmer: 3000ms;
+  --duration-gacha-shimmer-golden: 2200ms;
+  /* Music settings: the equalizer's three bars, deliberately out of step. */
+  --duration-equalizer-1: 400ms;
+  --duration-equalizer-2: 550ms;
+  --duration-equalizer-3: 350ms;
+  /* Boot splash: how long loading may stall before the refresh key shows (a timer, not motion). */
+  --boot-refresh-delay: 8s;
+
   /* Stacking layers, named by what sits there. Inside one component: a part lifted over its
    * siblings (sticky screen header, menu, mark), then a badge or check on a lifted tile. */
   --layer-raised: 1;

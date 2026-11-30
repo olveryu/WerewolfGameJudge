@@ -18,7 +18,7 @@ import { RoomCompactStatus } from './RoomCompactStatus';
 
 /** Progress of the active step sequence: "第n步 / 共m步", an optional label, and a bar. */
 function RoomProgressIndicator({ progress }: { readonly progress: NightStepProgress }) {
-  const percent = progress.total > 0 ? (progress.current / progress.total) * 100 : 0;
+  const ratio = progress.total > 0 ? progress.current / progress.total : 0;
   return (
     <div className="room-progress" data-testid={TESTIDS.roomProgressIndicator}>
       <div className="room-progress-header">
@@ -34,7 +34,7 @@ function RoomProgressIndicator({ progress }: { readonly progress: NightStepProgr
         aria-valuemax={progress.total}
         aria-valuenow={progress.current}
       >
-        <span className="room-progress-fill" style={{ width: `${percent}%` }} />
+        <span className="room-progress-fill" style={{ '--fill-ratio': ratio }} />
       </div>
     </div>
   );

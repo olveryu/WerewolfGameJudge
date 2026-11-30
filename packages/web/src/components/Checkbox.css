@@ -55,11 +55,11 @@
 @media (prefers-reduced-motion: no-preference) {
   .checkbox {
     transition:
-      background-color 120ms ease-out,
-      border-color 120ms ease-out;
+      background-color var(--duration-fast) ease-out,
+      border-color var(--duration-fast) ease-out;
   }
 
   .checkbox::after {
-    transition: transform 120ms ease-out;
+    transition: transform var(--duration-fast) ease-out;
   }
 }

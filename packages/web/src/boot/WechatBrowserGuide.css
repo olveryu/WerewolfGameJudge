@@ -16,7 +16,12 @@
   top: var(--space-medium);
   right: var(--space-large);
   font-size: var(--font-display);
-  animation: wechat-guide-bounce 1.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wechat-guide-arrow {
+    animation: wechat-guide-bounce var(--duration-loop-slow) ease-in-out infinite;
+  }
 }
 
 .wechat-guide-icon {

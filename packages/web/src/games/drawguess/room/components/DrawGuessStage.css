@@ -181,7 +181,7 @@
   white-space: nowrap;
   pointer-events: none;
   transform: translateX(-50%);
-  animation: drawguess-toast-in 0.25s ease-out;
+  animation: drawguess-toast-in var(--duration-slow) ease-out;
 }
 
 @keyframes drawguess-toast-in {
@@ -341,7 +341,7 @@
 }
 
 .drawguess-composer-row[data-shaking] {
-  animation: drawguess-shake 0.32s ease-in-out;
+  animation: drawguess-shake var(--duration-slow) ease-in-out;
 }
 
 @keyframes drawguess-shake {

@@ -140,7 +140,9 @@ describe('RoomStageHud', () => {
     expect(timer).toHaveTextContent('1:16');
     expect(timer).toHaveAccessibleName('作答剩余 76 秒');
     expect(timer).not.toHaveAttribute('data-urgent');
-    expect(document.querySelector('.room-stage-timer-bar-fill')).toHaveStyle({ width: '50%' });
+    expect(document.querySelector('.room-stage-timer-bar-fill')).toHaveStyle({
+      '--fill-ratio': '0.5',
+    });
 
     rerender(
       <RoomStageHud

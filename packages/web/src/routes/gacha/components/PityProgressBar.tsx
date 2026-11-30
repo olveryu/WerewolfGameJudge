@@ -19,10 +19,15 @@ export function PityProgressBar({
 }: PityProgressBarProps) {
   const ratio = pity / threshold;
   const isNear = ratio >= 0.8;
-  const fillPercent = Math.min(ratio * 100, 100);
+  const fillRatio = Math.min(ratio, 1);
   const pulse = isAnimationActive && isNear && !reducedMotion;
   return (
-    <div className="pity-bar" data-golden={golden} data-near={isNear}>
+    <div
+      className="pity-bar"
+      data-golden={golden}
+      data-near={isNear}
+      style={{ '--fill-ratio': fillRatio }}
+    >
       <div
         className="pity-bar-track"
         role="progressbar"
@@ -31,14 +36,10 @@ export function PityProgressBar({
         aria-valuemax={threshold}
         aria-valuenow={pity}
       >
-        <span
-          className="pity-bar-fill"
-          data-testid="pity-bar-fill"
-          data-pulse={pulse}
-          style={{ width: `${fillPercent}%` }}
-        >
-          {isNear && <span className="pity-bar-tip" />}
+        <span className="pity-bar-clip">
+          <span className="pity-bar-fill" data-testid="pity-bar-fill" data-pulse={pulse} />
         </span>
+        {isNear && <span className="pity-bar-tip" />}
       </div>
       <span className="pity-bar-text">
         {pity}/{threshold}

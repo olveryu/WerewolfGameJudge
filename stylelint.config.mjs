@@ -23,7 +23,8 @@ const TOKEN_SHEET = 'packages/web/src/theme/tokens.css';
 
 /**
  * Custom properties the app publishes from TypeScript, read from their sources: on the document
- * root at start-up (`--color-*`, `--report-*`, `--avatar-corner-ratio`) and on the gacha pages'
+ * root at start-up (`--color-*`, `--report-*`, `--avatar-corner-ratio`, the script-timed
+ * `--duration-*`) and on the gacha pages'
  * roots (`--gacha-*`, `GACHA_PALETTE_VARS`).
  */
 async function publishedProperties() {
@@ -33,10 +34,12 @@ async function publishedProperties() {
   });
   const { applyColorTokens } = await jiti.import('./packages/web/src/theme/colors.ts');
   const { applyAvatarShapeTokens } = await jiti.import('./packages/web/src/config/avatarShape.ts');
+  const { applyMotionTokens } = await jiti.import('./packages/web/src/theme/motion.ts');
   const customProperties = {};
   const root = { style: { setProperty: (name, value) => (customProperties[name] = value) } };
   applyColorTokens(root);
   applyAvatarShapeTokens(root);
+  applyMotionTokens(root);
   const { GACHA_PALETTE_VARS } = await jiti.import(
     './packages/web/src/routes/gacha/gachaPalette.ts',
   );
@@ -105,12 +108,17 @@ const AVATAR_RATIO_READ = '/--avatar-corner-ratio/';
  */
 const RAW_RADIUS_READ = '/--radius-\\d/';
 /**
+ * Likewise the raw duration scale (`--duration-100` …): a component names its speed by purpose
+ * (`--duration-fast`, `--duration-loop` …, docs/DESIGN.md「动效」).
+ */
+const RAW_DURATION_READ = '/--duration-\\d/';
+/**
  * The admin console has no theme of its own: it reads the site's semantic tokens like every page
  * (the `--admin-*` aliases are gone, docs/admin-console-redesign.md). Nobody reads `--admin-*`.
  */
 const ADMIN_ALIAS_READ = '/var\\(--admin-/';
 const VALUE_READ_MESSAGE =
-  'Only Avatar.css and avatarConcentric.css read --avatar-corner-ratio; only tokens.css reads the raw --radius-<n> scale (use a purpose token such as --radius-control); nothing reads --admin-* (use the semantic tokens).';
+  'Only Avatar.css and avatarConcentric.css read --avatar-corner-ratio; only tokens.css reads the raw --radius-<n> and --duration-<n> scales (use a purpose token such as --radius-control or --duration-fast); nothing reads --admin-* (use the semantic tokens).';
 const SHAPING = ['/radius$/', 'corner-shape', 'clip-path', '/^mask/', 'all'];
 /**
  * A keyframe block (`from`, `to`, `50%`): an animation outranks every normal declaration, inline
@@ -261,7 +269,9 @@ export default {
     // A sheet's own custom property holds a design value too: `--r: 13px` is a raw length. The
     // strict-value plugin skips custom properties, so their values may carry no unit at all —
     // lengths, angles and times come from tokens (`--r: var(--radius-control)`).
-    'declaration-property-unit-allowed-list': [{ '/^--/': [] }],
+    // Motion is timed by tokens alone (docs/DESIGN.md「动效」): no transition or animation
+    // declaration writes a duration or delay of its own (`var(--duration-fast)`, never `100ms`).
+    'declaration-property-unit-allowed-list': [{ '/^--/': [], '/^(animation|transition)/': [] }],
     // Literal colors anywhere in a value (gradients, text-shadow, filters): colors come from tokens.
     'color-no-hex': true,
     'color-named': 'never',
@@ -314,7 +324,7 @@ export default {
       { message: 'config/avatarShape.ts publishes the avatar corner ratio.' },
     ],
     'declaration-property-value-disallowed-list': [
-      { '/.*/': [AVATAR_RATIO_READ, RAW_RADIUS_READ, ADMIN_ALIAS_READ] },
+      { '/.*/': [AVATAR_RATIO_READ, RAW_RADIUS_READ, RAW_DURATION_READ, ADMIN_ALIAS_READ] },
       { message: VALUE_READ_MESSAGE },
     ],
   },
@@ -357,7 +367,7 @@ export default {
       rules: {
         'rule-selector-property-disallowed-list': null,
         'declaration-property-value-disallowed-list': [
-          { '/.*/': [RAW_RADIUS_READ, ADMIN_ALIAS_READ] },
+          { '/.*/': [RAW_RADIUS_READ, RAW_DURATION_READ, ADMIN_ALIAS_READ] },
           { message: VALUE_READ_MESSAGE },
         ],
       },

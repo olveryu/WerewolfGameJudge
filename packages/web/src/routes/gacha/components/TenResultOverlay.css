@@ -101,13 +101,22 @@
   --cell-from: 0.7;
   --cell-peak: 1;
   --cell-rest: 1;
-  animation: ten-result-cell-in 300ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--cell-delay) both;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ten-result-cell {
+    animation: ten-result-cell-in var(--duration-gacha-ten-cell) cubic-bezier(0.34, 1.56, 0.64, 1)
+      var(--cell-delay) both;
+  }
+
+  .ten-result-cell[data-high='true'] {
+    animation-duration: var(--duration-gacha-ten-cell-high);
+    animation-timing-function: ease-out;
+  }
 }
 
 .ten-result-cell[data-high='true'] {
   --cell-from: 0.5;
-  animation-duration: 500ms;
-  animation-timing-function: ease-out;
 }
 
 .ten-result-cell[data-rarity='epic'] {

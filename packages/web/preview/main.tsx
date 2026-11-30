@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 
 import { applyAvatarShapeTokens } from '@/config/avatarShape';
 import { applyColorTokens } from '@/theme/colors';
+import { applyMotionTokens } from '@/theme/motion';
 
 import { PreviewApp, PreviewScreen, readPreviewScreenParameters } from './PreviewApp';
 
@@ -13,6 +14,7 @@ window.fetch = async () => {
 
 applyColorTokens(document.documentElement);
 applyAvatarShapeTokens(document.documentElement);
+applyMotionTokens(document.documentElement);
 const root = document.getElementById('root');
 if (root === null) throw new Error('预览页面缺少根节点');
 const embedded = new URLSearchParams(window.location.search).has('embedded');

@@ -44,9 +44,17 @@
   box-shadow: var(--surface-button-shadow-light);
   cursor: pointer;
   transition:
-    background-color 100ms ease-out,
-    box-shadow 100ms ease-out,
-    transform 100ms ease-out;
+    background-color var(--duration-fast) ease-out,
+    box-shadow var(--duration-fast) ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .music-random {
+    transition:
+      background-color var(--duration-fast) ease-out,
+      box-shadow var(--duration-fast) ease-out,
+      transform var(--duration-fast) ease-out;
+  }
 }
 
 .music-random svg {
@@ -67,9 +75,15 @@
 
 .music-track-select {
   border-radius: var(--radius-inset);
-  transition:
-    background-color 100ms ease-out,
-    transform 100ms ease-out;
+  transition: background-color var(--duration-fast) ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .music-track-select {
+    transition:
+      background-color var(--duration-fast) ease-out,
+      transform var(--duration-fast) ease-out;
+  }
 }
 
 .music-track-fieldset:disabled .music-random,
@@ -178,15 +192,15 @@
   border-radius: var(--radius-inset);
   background: var(--color-primary);
   transform-origin: bottom;
-  animation: music-equalizer-bar 400ms ease-in-out infinite alternate;
+  animation: music-equalizer-bar var(--duration-equalizer-1) ease-in-out infinite alternate;
 }
 
 .music-equalizer span:nth-child(2) {
-  animation-duration: 550ms;
+  animation-duration: var(--duration-equalizer-2);
 }
 
 .music-equalizer span:nth-child(3) {
-  animation-duration: 350ms;
+  animation-duration: var(--duration-equalizer-3);
 }
 
 @keyframes music-equalizer-bar {
