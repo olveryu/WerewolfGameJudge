@@ -22,6 +22,7 @@ import { useNavigate, useParams } from 'react-router';
 import { Button } from '@/components/Button';
 import { Checkbox } from '@/components/Checkbox';
 import { PanelDialog } from '@/components/PanelDialog';
+import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useAuthContext } from '@/contexts/AuthContext';
 import type { GameConfigDialog } from '@/features/room/config/createGameConfigScreen';
@@ -114,38 +115,40 @@ function IdentityEntryCard({
   const total = countToolboxIdentityCards(identity);
   const required = seatedCount === null ? null : seatedCount * identity.cardsPerPlayer;
   return (
-    <button
-      type="button"
-      className="toolbox-identity-entry"
+    <Pressable
+      fullWidth
+
       disabled={isDisabled}
       onClick={onOpen}
       data-testid={TESTIDS.gameConfigField('toolbox', 'identityConfig')}
     >
-      <span>
-        <strong>身份配置</strong>
-        {isConfigured ? (
-          <>
-            <small>
-              {identity.identities.map(({ name, count }) => `${name}×${count}`).join('、')}
-            </small>
-            <small>
-              共 {total} 张 · 每人抽 {identity.cardsPerPlayer} 张
-              {required !== null && ` · 已入座 ${seatedCount} 人需 ${required} 张`}
-            </small>
-            {required !== null && total < required && (
-              <small className="toolbox-identity-entry-shortage">
-                还差 {required - total} 张，请增加身份牌数量
+      <span className="toolbox-identity-entry">
+        <span>
+          <strong>身份配置</strong>
+          {isConfigured ? (
+            <>
+              <small>
+                {identity.identities.map(({ name, count }) => `${name}×${count}`).join('、')}
               </small>
-            )}
-          </>
-        ) : (
-          <small>还没有配置身份，点击配置</small>
-        )}
+              <small>
+                共 {total} 张 · 每人抽 {identity.cardsPerPlayer} 张
+                {required !== null && ` · 已入座 ${seatedCount} 人需 ${required} 张`}
+              </small>
+              {required !== null && total < required && (
+                <small className="toolbox-identity-entry-shortage">
+                  还差 {required - total} 张，请增加身份牌数量
+                </small>
+              )}
+            </>
+          ) : (
+            <small>还没有配置身份，点击配置</small>
+          )}
+        </span>
+        <span className="toolbox-identity-entry-chevron" aria-hidden="true">
+          ›
+        </span>
       </span>
-      <span className="toolbox-identity-entry-chevron" aria-hidden="true">
-        ›
-      </span>
-    </button>
+    </Pressable>
   );
 }
 

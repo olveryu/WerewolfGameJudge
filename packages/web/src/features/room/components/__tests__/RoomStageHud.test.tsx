@@ -117,7 +117,8 @@ describe('RoomStageHud', () => {
     const icon = entry.querySelector('.room-stage-entry-icon');
     expect(icon).not.toBeNull();
     expect(icon).toHaveAttribute('aria-hidden', 'true');
-    expect(entry.firstElementChild).toBe(icon);
+    // The Pressable's face is the chip; the icon leads it.
+    expect(entry.firstElementChild?.firstElementChild).toBe(icon);
     expect(entry.className).toBe(roster.className);
     expect(roster.querySelector('.room-stage-entry-icon')).toBeNull();
 

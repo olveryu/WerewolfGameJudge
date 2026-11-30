@@ -31,14 +31,6 @@
   width: calc(var(--size-avatar-xl) + var(--space-xlarge));
   margin: var(--space-medium);
   padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.toolbox-room-avatar:focus-visible {
-  outline: var(--border-width-highlight) solid var(--color-primary);
-  outline-offset: var(--space-medium);
 }
 
 .toolbox-room-name {

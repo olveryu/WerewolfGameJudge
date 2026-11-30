@@ -99,44 +99,6 @@
   box-shadow: var(--surface-sheet-shadow);
 }
 
-.board-picker-custom {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-small);
-  width: 100%;
-  min-height: var(--size-button-lg);
-  padding: 0 var(--space-medium);
-  border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  background-image: var(--surface-button-texture);
-  color: var(--color-primary);
-  box-shadow: var(--surface-button-shadow-light);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-  font-weight: var(--weight-semibold);
-  cursor: pointer;
-  transition:
-    transform 100ms ease-out,
-    box-shadow 100ms ease-out;
-}
-
-.board-picker-custom svg {
-  font-size: var(--size-icon-md);
-}
-
-.board-picker-custom:active:not(:disabled) {
-  box-shadow: var(--surface-button-shadow-pressed);
-  transform: translateY(var(--space-micro));
-}
-
-@media (hover: hover) {
-  .board-picker-custom:hover:not(:active, :disabled) {
-    transform: translateY(calc(-1 * var(--space-micro)));
-  }
-}
-
 /* Role filter dialog */
 .board-picker-filter-groups {
   max-height: 50vh;
@@ -147,18 +109,16 @@
 .board-picker-filter-section {
   display: flex;
   align-items: center;
+  flex: 1;
   gap: var(--space-tight);
-  width: 100%;
+  min-width: 0;
   margin-top: var(--space-tight);
   padding: var(--space-small) 0;
-  border: none;
-  background: none;
   color: var(--color-text-muted);
   font-size: var(--size-icon-xs);
-  cursor: pointer;
 }
 
-.board-picker-filter-section:active {
+:enabled:active > .board-picker-filter-section {
   background: var(--color-surface-hover);
   transform: translateY(var(--space-micro));
 }

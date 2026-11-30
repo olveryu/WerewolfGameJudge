@@ -52,9 +52,6 @@
   "packages/web/src/routes/settings/SettingsPage.css": {
     "scale-unlimited/declaration-strict-value": {
       "count": 1
-    },
-    "selector-disallowed-list": {
-      "count": 1
     }
   },
   "packages/web/src/features/gacha/machine/CapsuleMachine.css": {
@@ -129,26 +126,6 @@
   "packages/web/src/features/room/components/RoleCard.css": {
     "color-named": {
       "count": 1
-    }
-  },
-  "packages/web/preview/preview.css": {
-    "selector-disallowed-list": {
-      "count": 1
-    }
-  },
-  "packages/web/src/app/RouteErrorPage.css": {
-    "selector-disallowed-list": {
-      "count": 4
-    }
-  },
-  "packages/web/src/routes/home/HomePage.css": {
-    "selector-disallowed-list": {
-      "count": 1
-    }
-  },
-  "packages/web/src/features/room/components/RoomGameSummary.css": {
-    "selector-disallowed-list": {
-      "count": 3
     }
   }
 }

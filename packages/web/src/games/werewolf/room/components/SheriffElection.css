@@ -155,13 +155,19 @@
   gap: var(--space-small);
 }
 
+/* Each ballot is a Pressable radio; four share a line. */
+.sheriff-candidate-grid > * {
+  flex: 1 0 22%;
+  max-width: var(--size-avatar-xl);
+}
+
 .sheriff-ballot-choice {
   position: relative;
   display: flex;
-  flex: 1 0 22%;
+  flex: 1;
+  align-self: stretch;
   align-items: center;
   justify-content: center;
-  max-width: var(--size-avatar-xl);
   min-height: var(--size-button-md);
   padding: 0 var(--space-small);
   border: var(--border-width) solid var(--color-border);
@@ -173,13 +179,12 @@
   font-size: var(--font-body);
   line-height: var(--line-body);
   font-weight: var(--weight-semibold);
-  cursor: pointer;
   transition:
     transform 120ms ease-out,
     box-shadow 120ms ease-out;
 }
 
-.sheriff-ballot-choice[aria-checked='true'] {
+[aria-checked='true'] > .sheriff-ballot-choice {
   border: calc(var(--border-width) * 3) solid var(--color-primary);
   background: var(--color-primary-a12);
   color: var(--color-primary);
@@ -187,13 +192,13 @@
   transform: translateY(calc(-1 * var(--space-micro)));
 }
 
-.sheriff-ballot-choice:active:not(:disabled) {
+:active:not(:disabled) > .sheriff-ballot-choice {
   background: var(--color-surface-hover);
   box-shadow: var(--surface-button-shadow-pressed);
   transform: translateY(var(--space-tight));
 }
 
-.sheriff-ballot-choice:disabled:not([aria-busy='true']) {
+:disabled:not([aria-busy='true']) > .sheriff-ballot-choice {
   border-style: dashed;
   background: var(--color-surface-hover);
   color: var(--color-text-secondary);

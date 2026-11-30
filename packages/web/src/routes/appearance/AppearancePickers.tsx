@@ -7,6 +7,7 @@ import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { makeBuiltinAvatarUrl } from '@/components/avatar/avatarSources';
 import { IonIcon } from '@/components/icons/IonIcon';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
+import { Pressable } from '@/components/Pressable';
 import { getRarityCellStyle, getRaritySelectedStyle } from '@/config/rarityVisual';
 import { RarityCellBg } from '@/features/product/components/RarityCellBg';
 import { ResidentAvatarTile } from '@/features/product/components/ResidentPreview';
@@ -105,43 +106,46 @@ function PickerCell({
       ? undefined
       : { ...getRarityCellStyle(rarity), ...(isSelected ? getRaritySelectedStyle(rarity) : {}) };
   return (
-    <button
+    <Pressable
       {...longPress.handlers}
-      type="button"
-      className={holdsAvatar ? AVATAR_CELL_CLASS : 'appearance-cell'}
+      fullWidth
       aria-label={label}
       aria-pressed={isSelected}
-      data-active={showActive}
-      style={style}
       onClick={() => {
         if (!longPress.consumeClick()) onPress();
       }}
     >
-      <RarityCellBg rarity={rarity} />
-      <span className="appearance-cell-thumb" data-inset={inset}>
-        {children}
+      <span
+        className={holdsAvatar ? AVATAR_CELL_CLASS : 'appearance-cell'}
+        data-active={showActive}
+        style={style}
+      >
+        <RarityCellBg rarity={rarity} />
+        <span className="appearance-cell-thumb" data-inset={inset}>
+          {children}
+        </span>
+        {caption !== undefined && (
+          <span className="appearance-cell-caption" data-locked={!unlocked}>
+            {unlocked ? caption : '???'}
+          </span>
+        )}
+        {!unlocked && (
+          <span className="appearance-cell-lock">
+            <IconLockClosed aria-hidden />
+          </span>
+        )}
+        {(isSelected || showCheck) && (
+          <span
+            className="appearance-cell-check"
+            data-state={isSelected ? 'selected' : 'active'}
+            aria-hidden
+          >
+            <IconCheckmark aria-hidden />
+            <span>{isSelected ? '已选' : '已装备'}</span>
+          </span>
+        )}
       </span>
-      {caption !== undefined && (
-        <span className="appearance-cell-caption" data-locked={!unlocked}>
-          {unlocked ? caption : '???'}
-        </span>
-      )}
-      {!unlocked && (
-        <span className="appearance-cell-lock">
-          <IconLockClosed aria-hidden />
-        </span>
-      )}
-      {(isSelected || showCheck) && (
-        <span
-          className="appearance-cell-check"
-          data-state={isSelected ? 'selected' : 'active'}
-          aria-hidden
-        >
-          <IconCheckmark aria-hidden />
-          <span>{isSelected ? '已选' : '已装备'}</span>
-        </span>
-      )}
-    </button>
+    </Pressable>
   );
 }
 
@@ -176,19 +180,20 @@ function UploadCell({
   readonly onUpload: () => void;
 }) {
   return (
-    <button
-      type="button"
-      className={AVATAR_CELL_CLASS}
+    <Pressable
+      fullWidth
       aria-label={hasCustomAvatar ? '更换自定义头像' : '上传自定义头像'}
       onClick={onUpload}
     >
-      <span className="appearance-cell-thumb">
-        <span className={`appearance-cell-upload ${AVATAR_CONCENTRIC_CLASS}`}>
-          <IconCameraOutline aria-hidden />
-          <span>{hasCustomAvatar ? '更换' : '上传'}</span>
+      <span className={AVATAR_CELL_CLASS}>
+        <span className="appearance-cell-thumb">
+          <span className={`appearance-cell-upload ${AVATAR_CONCENTRIC_CLASS}`}>
+            <IconCameraOutline aria-hidden />
+            <span>{hasCustomAvatar ? '更换' : '上传'}</span>
+          </span>
         </span>
       </span>
-    </button>
+    </Pressable>
   );
 }
 

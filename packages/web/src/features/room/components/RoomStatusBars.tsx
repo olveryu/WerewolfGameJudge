@@ -73,14 +73,14 @@ function ConnectionStatusBarComponent({
     return (
       <div className="connection-bar" role="status" data-testid={TESTIDS.connectionStatusContainer}>
         <span className="connection-bar-text">{text}</span>
-        <button
-          type="button"
-          className="connection-bar-retry"
+        <Button
+          variant="secondary"
+          size="sm"
           onClick={onRetryNow}
           data-testid={TESTIDS.connectionRetryNowButton}
         >
           立即重连
-        </button>
+        </Button>
       </div>
     );
   }

@@ -4,13 +4,11 @@ import '@/components/HeaderSurface.css';
 
 import { type ReactElement, type ReactNode, useEffect, useRef } from 'react';
 
-import {
-  ACCOUNT_ENTRY_CLASS,
-  AccountAvatar,
-  AccountTicketBadge,
-} from '@/components/avatar/AccountAvatar';
+import { AccountEntryButton, AccountTicketBadge } from '@/components/avatar/AccountAvatar';
+import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import type { IoniconName } from '@/components/icons/IonIcon';
+import { Pressable } from '@/components/Pressable';
 import { Spinner } from '@/components/Spinner';
 import { useLongPress } from '@/features/room/hooks/useLongPress';
 import { useRoomHandNavigation } from '@/features/room/hooks/useRoomHandNavigation';
@@ -110,16 +108,13 @@ function RoomStageContent({
 function RoomUserButton({ action }: { readonly action: RoomHeaderUserAction }) {
   const { user, ticketCount } = action;
   return (
-    <button
-      type="button"
-      className={ACCOUNT_ENTRY_CLASS}
-      onClick={action.onPress}
-      aria-label="设置"
-      data-testid={TESTIDS.roomUserSettingsButton}
+    <AccountEntryButton
+      user={user}
+      onPress={action.onPress}
+      testId={TESTIDS.roomUserSettingsButton}
     >
-      <AccountAvatar user={user} />
       {ticketCount !== null && <AccountTicketBadge count={ticketCount} />}
-    </button>
+    </AccountEntryButton>
   );
 }
 
@@ -128,9 +123,7 @@ function RoomTitle({ model }: { readonly model: RoomShellModel }) {
   return (
     <div className="room-header-center">
       <h1 className="room-header-title">
-        <button
-          type="button"
-          className="room-header-title-button"
+        <Pressable
           data-testid={TESTIDS.roomHeaderTitle}
           aria-describedby="room-title-hint"
           onPointerDown={longPress.onPointerDown}
@@ -142,8 +135,8 @@ function RoomTitle({ model }: { readonly model: RoomShellModel }) {
             if (!longPress.consumeLongPress()) model.header.onTitlePress();
           }}
         >
-          房间 {model.roomCode}
-        </button>
+          <span className="room-header-title-text">房间 {model.roomCode}</span>
+        </Pressable>
       </h1>
       <span id="room-title-hint" className="visually-hidden">
         连续点击四次进入管理后台，长按打开调试日志
@@ -304,10 +297,10 @@ export function RoomShell({
         <div className="room-header-side" data-side="trailing">
           {trailingExtraActions}
           {resolvedActionSurface === 'menu' && (
-            <button
+            <Button
               ref={stageMenuEntryRef}
-              type="button"
-              className="room-header-host-button"
+              variant="outline"
+              size="sm"
               aria-expanded={navigation.isMenuOpen}
               aria-busy={isStageMenuBusy}
               aria-disabled={isStageMenuBusy ? true : undefined}
@@ -316,7 +309,7 @@ export function RoomShell({
             >
               {isStageMenuBusy && <Spinner size="sm" label="提交中" />}
               菜单
-            </button>
+            </Button>
           )}
           {model.header.userAction !== null && <RoomUserButton action={model.header.userAction} />}
         </div>

@@ -15,7 +15,10 @@ import {
 } from '@game-judge/game-engine/games/werewolf/public';
 import { useState } from 'react';
 
+import { Button } from '@/components/Button';
+import { Chip } from '@/components/Chip';
 import { PanelDialog } from '@/components/PanelDialog';
+import { Pressable } from '@/components/Pressable';
 import { FactionRoleList } from '@/games/werewolf/components/FactionRoleList';
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
 import { computeFactionStats } from '@/games/werewolf/screens/ConfigScreen/configHelpers';
@@ -57,28 +60,25 @@ function NominationCard({
 
   return (
     <article className="nomination-card">
-      <button
-        type="button"
-        className="nomination-card-header"
-        aria-expanded={expanded}
-        onClick={onToggle}
-      >
-        <span className="nomination-card-title">
-          <span className="nomination-board-name">{boardName}</span>
-          <span className="nomination-submitter">
-            {nomination.displayName}
-            {isMine && '（我）'}
+      <Pressable fullWidth aria-expanded={expanded} onClick={onToggle}>
+        <span className="nomination-card-header">
+          <span className="nomination-card-title">
+            <span className="nomination-board-name">{boardName}</span>
+            <span className="nomination-submitter">
+              {nomination.displayName}
+              {isMine && '（我）'}
+            </span>
+          </span>
+          <span className="nomination-stats">
+            <span className="nomination-player-badge">{getPlayerCount(roles)}人</span>
+            <span className="nomination-stat-summary">
+              狼{stats.wolfCount} 神{stats.godCount} 民{stats.villagerCount}
+              {stats.thirdCount > 0 ? ` 特${stats.thirdCount}` : ''}
+            </span>
+            {expanded ? <IconChevronUp aria-hidden /> : <IconChevronDown aria-hidden />}
           </span>
         </span>
-        <span className="nomination-stats">
-          <span className="nomination-player-badge">{getPlayerCount(roles)}人</span>
-          <span className="nomination-stat-summary">
-            狼{stats.wolfCount} 神{stats.godCount} 民{stats.villagerCount}
-            {stats.thirdCount > 0 ? ` 特${stats.thirdCount}` : ''}
-          </span>
-          {expanded ? <IconChevronUp aria-hidden /> : <IconChevronDown aria-hidden />}
-        </span>
-      </button>
+      </Pressable>
 
       {expanded && (
         <div className="nomination-roles">
@@ -88,40 +88,30 @@ function NominationCard({
       )}
 
       <div className="nomination-actions">
-        <button
-          type="button"
-          className="nomination-action"
-          data-tone="primary"
-          aria-pressed={hasUpvoted}
+        <Chip
+          pressed={hasUpvoted}
           disabled={isReadOnly}
           onClick={() => onUpvote(nomination.userId)}
         >
           {hasUpvoted ? <IconThumbsUp aria-hidden /> : <IconThumbsUpOutline aria-hidden />}
           {nomination.upvoters.length > 0 ? `${nomination.upvoters.length}` : '点赞'}
-        </button>
+        </Chip>
         {isMine && (
-          <button
-            type="button"
-            className="nomination-action"
-            data-tone="danger"
-            disabled={isReadOnly}
-            onClick={onWithdraw}
-          >
+          <Button variant="danger-outline" size="sm" disabled={isReadOnly} onClick={onWithdraw}>
             <IconCloseCircleOutline aria-hidden />
             撤回
-          </button>
+          </Button>
         )}
         {isHost && (
-          <button
-            type="button"
-            className="nomination-action"
-            data-tone="primary"
+          <Button
+            variant="secondary"
+            size="sm"
             disabled={isReadOnly}
             onClick={() => onAdopt(nomination.roles)}
           >
             <IconCheckmarkCircleOutline aria-hidden />
             采纳
-          </button>
+          </Button>
         )}
       </div>
     </article>

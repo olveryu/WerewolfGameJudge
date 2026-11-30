@@ -10,6 +10,7 @@ import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
 import { InfoSheet } from '@/components/InfoSheet';
+import { Pressable } from '@/components/Pressable';
 import { formatCountdownSeconds } from '@/features/room/model/formatCountdown';
 import type { RoomCapability } from '@/features/room/model/RoomCapabilities';
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
@@ -68,9 +69,7 @@ function StageEntryChip({
   readonly icon?: IoniconName;
 }) {
   return (
-    <button
-      type="button"
-      className="room-stage-chip room-stage-entry-chip"
+    <Pressable
       aria-haspopup="dialog"
       aria-expanded={isOpen}
       aria-label={ariaLabel}
@@ -78,11 +77,13 @@ function StageEntryChip({
       onClick={onOpen}
       data-testid={testId}
     >
-      {leading}
-      {icon !== undefined && <IonIcon name={icon} className="room-stage-entry-icon" />}
-      {label}
-      <IconChevronForward aria-hidden />
-    </button>
+      <span className="room-stage-chip room-stage-entry-chip">
+        {leading}
+        {icon !== undefined && <IonIcon name={icon} className="room-stage-entry-icon" />}
+        {label}
+        <IconChevronForward aria-hidden />
+      </span>
+    </Pressable>
   );
 }
 
@@ -146,15 +147,14 @@ function ControlledSeatChip({ model }: { readonly model: RoomControlledSeatModel
     >
       <IconGameControllerOutline aria-hidden />
       {`代 ${model.seat + 1} 号`}
-      <button
-        type="button"
-        className="room-stage-controlled-release"
+      <Button
+        variant="text"
         onClick={model.onRelease}
         aria-label="退出机器人接管"
         data-testid={TESTIDS.controlledSeatReleaseButton}
       >
         退出
-      </button>
+      </Button>
     </span>
   );
 }

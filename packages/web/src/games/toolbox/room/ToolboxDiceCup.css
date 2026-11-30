@@ -52,18 +52,11 @@
   width: 11rem;
   height: 11rem;
   padding: var(--space-small);
-  border: 0;
-  background: transparent;
-  cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
-.toolbox-dice-cup-button:disabled {
-  cursor: default;
-}
-
-.toolbox-dice-cup-button:focus-visible,
-.toolbox-dice-die:focus-visible {
+/* The cup and the dice are faces of Pressables; on the dark felt their focus ring is light. */
+.toolbox-dice-table :focus-visible {
   outline: var(--border-width-highlight) solid var(--color-text-inverse);
   outline-offset: var(--space-tight);
 }
@@ -184,10 +177,9 @@
   box-shadow:
     0 var(--space-tight) 0 var(--color-border),
     0 var(--space-small) var(--space-small) var(--color-text-muted-a30);
-  cursor: pointer;
 }
 
-.toolbox-dice-die[aria-pressed='true'] {
+[aria-pressed='true'] > .toolbox-dice-die {
   border-color: var(--color-warning);
   box-shadow:
     0 var(--space-tight) 0 var(--color-warning-text),

@@ -11,14 +11,13 @@
   border-color: var(--color-primary);
 }
 
+/* The card's tappable head inside its Pressable. */
 .board-card-header {
   display: block;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   padding: var(--space-medium);
-  border: none;
-  background: none;
   text-align: left;
-  cursor: pointer;
 }
 
 .board-card-title-row {

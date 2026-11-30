@@ -4,6 +4,7 @@ import { type CardOption, defineCopy } from '@game-judge/game-engine/platform/st
 
 import { Button } from '@/components/Button';
 import { PickerSheet } from '@/components/PickerSheet';
+import { Pressable } from '@/components/Pressable';
 import { TESTIDS } from '@/testids';
 import { showDismissAlert } from '@/utils/alertPresets';
 
@@ -37,10 +38,9 @@ export function StepCardPicker({
             const reasonId = `step-card-option-reason-${card.index}`;
             const isUnavailable = card.unavailableReason !== null;
             return (
-              <button
+              <Pressable
                 key={card.index}
-                type="button"
-                className="step-card-picker-option"
+                fullWidth
                 aria-disabled={isUnavailable}
                 aria-describedby={isUnavailable ? reasonId : undefined}
                 data-testid={TESTIDS.stepCardOption(card.index)}
@@ -57,13 +57,15 @@ export function StepCardPicker({
                   onPick(card.index);
                 }}
               >
-                <span className="step-card-picker-label">{card.label}</span>
-                {card.unavailableReason !== null && (
-                  <span id={reasonId} className="step-card-picker-reason">
-                    {card.unavailableReason}
-                  </span>
-                )}
-              </button>
+                <span className="step-card-picker-option">
+                  <span className="step-card-picker-label">{card.label}</span>
+                  {card.unavailableReason !== null && (
+                    <span id={reasonId} className="step-card-picker-reason">
+                      {card.unavailableReason}
+                    </span>
+                  )}
+                </span>
+              </Pressable>
             );
           })}
         </div>

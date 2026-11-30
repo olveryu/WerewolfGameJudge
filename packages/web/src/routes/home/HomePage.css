@@ -21,13 +21,6 @@
   letter-spacing: var(--letter-tight);
 }
 
-.home-title button {
-  padding: 0;
-  border: none;
-  background: none;
-  font-weight: inherit;
-}
-
 .home-top-actions {
   display: flex;
   align-items: center;
@@ -79,8 +72,10 @@
   gap: var(--space-medium);
 }
 
+/* The hero, the two quick actions and the announcement card are faces of full-width Pressables. */
 .home-hero {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--space-medium);
   padding: var(--space-large);
@@ -91,33 +86,31 @@
   color: var(--color-text-inverse);
   box-shadow: var(--surface-button-shadow-soft);
   text-align: left;
-  cursor: pointer;
   transition:
     transform 100ms ease-out,
     box-shadow 100ms ease-out;
 }
 
-.home-hero:active:not(:disabled) {
+:active:not(:disabled) > .home-hero {
   box-shadow: var(--surface-button-shadow-pressed);
   transform: translateY(var(--space-micro));
 }
 
-.home-action:active:not(:disabled),
-.home-card:active {
+:active:not(:disabled) > .home-action,
+a.home-card:active,
+:active > .home-card {
   box-shadow: var(--surface-panel-shadow);
   transform: translateY(var(--space-micro));
 }
 
 @media (hover: hover) {
-  .home-hero:hover:not(:disabled, :active),
-  .home-action:hover:not(:disabled, :active),
-  .home-card:hover:not(:active) {
+  :hover:not(:disabled, :active) > :is(.home-hero, .home-action, .home-card),
+  a.home-card:hover:not(:active) {
     transform: translateY(calc(-1 * var(--space-micro)));
   }
 }
 
-.home-hero:disabled {
-  cursor: default;
+:disabled > .home-hero {
   background: var(--color-surface-hover);
   color: var(--color-text-secondary);
   box-shadow: none;
@@ -178,28 +171,27 @@
 
 .home-action {
   display: flex;
+  flex: 1;
   flex-direction: column;
+  align-self: stretch;
   align-items: flex-start;
   gap: var(--space-tight);
   padding: var(--space-medium);
-  border: none;
   border-radius: var(--radius-card);
   background: var(--color-surface);
   background-image: var(--surface-card-texture);
   box-shadow: var(--surface-card-shadow);
   text-align: left;
-  cursor: pointer;
   transition: transform 100ms ease-out;
 }
 
-.home-action:disabled {
-  cursor: default;
+:disabled > .home-action {
   background: var(--color-surface-hover);
   box-shadow: none;
 }
 
-.home-action:disabled .home-action-icon,
-.home-action:disabled .home-action-title {
+:disabled > .home-action .home-action-icon,
+:disabled > .home-action .home-action-title {
   color: var(--color-text-secondary);
 }
 
@@ -223,7 +215,6 @@
   align-items: center;
   gap: var(--space-medium);
   padding: var(--space-medium);
-  border: none;
   border-radius: var(--radius-card);
   background: var(--color-surface);
   background-image: var(--surface-card-texture);
@@ -233,12 +224,10 @@
   transition: transform 100ms ease-out;
 }
 
-button.home-card {
-  width: 100%;
-  border: none;
-  font: inherit;
+span.home-card {
+  flex: 1;
+  min-width: 0;
   text-align: left;
-  cursor: pointer;
 }
 
 .home-card-icon {
@@ -316,25 +305,21 @@ button.home-card {
 }
 
 .recent-room {
+  flex: 1;
   display: flex;
   align-items: center;
   gap: var(--space-medium);
-  width: 100%;
   padding: var(--space-medium);
   border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-card-nested);
   background: var(--color-surface);
   box-shadow: var(--surface-card-shadow);
   text-align: left;
-  cursor: pointer;
+  min-width: 0;
 }
 
 .recent-room[data-state='online'] {
   border-color: var(--color-success);
-}
-
-.recent-room:disabled {
-  cursor: default;
 }
 
 .recent-room-icon {
@@ -362,7 +347,7 @@ button.home-card {
   letter-spacing: var(--letter-wide);
 }
 
-.recent-room:disabled .recent-room-code {
+:disabled > .recent-room .recent-room-code {
   color: var(--color-text-muted);
 }
 

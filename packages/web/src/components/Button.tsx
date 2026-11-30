@@ -39,6 +39,7 @@ export function Button({
   loading = false,
   disabled,
   type = 'button',
+  'aria-busy': ariaBusy,
   children,
   ...rest
 }: ButtonProps) {
@@ -52,7 +53,8 @@ export function Button({
       data-tone={tone}
       data-full-width={fullWidth || undefined}
       disabled={disabled === true || loading}
-      aria-busy={loading}
+      // A caller marks a key busy without disabling it (it keeps focus); `loading` also disables.
+      aria-busy={loading || ariaBusy}
     >
       {children}
     </button>

@@ -9,6 +9,7 @@ import {
 } from '@game-judge/game-engine/games/werewolf/public';
 
 import { Button } from '@/components/Button';
+import { Pressable } from '@/components/Pressable';
 import { BOARD_STRATEGY } from '@/games/werewolf/components/BoardStrategy/boardStrategyData';
 import { FactionRoleList, FactionStatBadges } from '@/games/werewolf/components/FactionRoleList';
 import {
@@ -57,40 +58,41 @@ export function BoardCard({
 
   return (
     <article className="board-card" data-expanded={isExpanded}>
-      <button
-        type="button"
-        className="board-card-header"
+      <Pressable
+        fullWidth
         aria-expanded={isExpanded}
         data-testid={TESTIDS.boardCardHeader(template.name)}
         onClick={() => onToggleExpand(template.name)}
       >
-        <span className="board-card-title-row">
-          <span className="board-card-title">{template.name}</span>
-          <span className="board-card-players">{getPlayerCount(template.roles)}人</span>
-          {isExpanded ? (
-            <IconChevronUp className="board-card-chevron" aria-hidden />
-          ) : (
-            <IconChevronDown className="board-card-chevron" aria-hidden />
-          )}
-        </span>
-        <FactionStatBadges roles={template.roles} />
-        {!isExpanded && keyRoles.length > 0 && (
-          <span className="board-card-key-roles">
-            {keyRoles.map((item) => (
-              <span
-                key={item.roleId}
-                className="board-card-key-role"
-                data-faction={FACTION_COLOR_MAP[item.faction]}
-              >
-                {item.displayName}
-              </span>
-            ))}
-            {remainingCount > 0 && (
-              <span className="board-card-key-role-more">+{remainingCount}</span>
+        <span className="board-card-header">
+          <span className="board-card-title-row">
+            <span className="board-card-title">{template.name}</span>
+            <span className="board-card-players">{getPlayerCount(template.roles)}人</span>
+            {isExpanded ? (
+              <IconChevronUp className="board-card-chevron" aria-hidden />
+            ) : (
+              <IconChevronDown className="board-card-chevron" aria-hidden />
             )}
           </span>
-        )}
-      </button>
+          <FactionStatBadges roles={template.roles} />
+          {!isExpanded && keyRoles.length > 0 && (
+            <span className="board-card-key-roles">
+              {keyRoles.map((item) => (
+                <span
+                  key={item.roleId}
+                  className="board-card-key-role"
+                  data-faction={FACTION_COLOR_MAP[item.faction]}
+                >
+                  {item.displayName}
+                </span>
+              ))}
+              {remainingCount > 0 && (
+                <span className="board-card-key-role-more">+{remainingCount}</span>
+              )}
+            </span>
+          )}
+        </span>
+      </Pressable>
 
       {isExpanded && (
         <div className="board-card-expanded">

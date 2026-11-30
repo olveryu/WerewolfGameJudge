@@ -19,6 +19,7 @@ import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { Button } from '@/components/Button';
 import { InfoSheet } from '@/components/InfoSheet';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
+import { Pressable } from '@/components/Pressable';
 import { Spinner } from '@/components/Spinner';
 import { userUnlocksOptions } from '@/features/account/queries/accountQueryOptions';
 import { useUserProfileQuery } from '@/features/account/queries/useUserProfileQuery';
@@ -210,14 +211,12 @@ export function PlayerProfileCard({
           <div className="profile-stat">
             <dd>{`${profile.unlockedItemCount}/${TOTAL_UNLOCKABLE_COUNT}`}</dd>
             <dt>
-              <button
-                type="button"
-                className="profile-stat-link"
+              <Pressable
                 onClick={() => viewUnlocks(profile.displayName)}
                 aria-label={`已解锁 ${profile.unlockedItemCount} 件，共 ${TOTAL_UNLOCKABLE_COUNT} 件，查看收藏`}
               >
-                已解锁 ›
-              </button>
+                <span className="profile-stat-link">已解锁 ›</span>
+              </Pressable>
             </dt>
           </div>
         </dl>

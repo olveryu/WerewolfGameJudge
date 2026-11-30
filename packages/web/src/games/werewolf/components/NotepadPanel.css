@@ -41,15 +41,7 @@
   align-items: center;
   gap: var(--space-micro);
   min-height: var(--size-button-sm);
-  padding: 0;
-  border: none;
-  background: transparent;
   color: var(--color-text);
-  cursor: pointer;
-}
-
-.notepad-seat-button:active {
-  opacity: var(--opacity-pressed);
 }
 
 .notepad-seat-number {
@@ -102,7 +94,7 @@
 }
 
 @media (hover: hover) {
-  .notepad-seat-button:hover {
+  :enabled:hover > .notepad-seat-button {
     text-decoration: underline;
   }
 }
@@ -117,49 +109,4 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--space-small);
-}
-
-.notepad-role-option {
-  min-width: var(--size-button-md);
-  min-height: var(--size-button-md);
-  padding: 0 var(--space-small);
-  border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-control);
-  background: var(--color-background);
-  background-image: var(--surface-button-texture);
-  color: var(--faction-color);
-  font-size: var(--font-body);
-  line-height: var(--line-body);
-  box-shadow: var(--surface-button-shadow-light);
-  cursor: pointer;
-  transition:
-    background-color 100ms ease-out,
-    box-shadow 100ms ease-out,
-    transform 100ms ease-out;
-}
-
-/* Clearing only empties the guess (pick again any time): a neutral key, not a danger one. */
-.notepad-role-option[data-clear] {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-text-secondary);
-}
-
-.notepad-role-option[aria-pressed='true'] {
-  border-color: var(--color-primary-light);
-  background: var(--faction-a15);
-  color: var(--color-text);
-  font-weight: var(--weight-bold);
-}
-
-.notepad-role-option:active {
-  box-shadow: var(--surface-button-shadow-pressed);
-  transform: translateY(var(--space-micro));
-}
-
-@media (hover: hover) {
-  .notepad-role-option:hover {
-    transform: translateY(calc(-1 * var(--space-micro)));
-  }
 }

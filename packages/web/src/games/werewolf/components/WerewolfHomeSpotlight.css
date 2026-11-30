@@ -124,34 +124,3 @@
   display: flex;
   justify-content: space-between;
 }
-
-.werewolf-spotlight-action {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-tight);
-  padding: var(--space-tight) 0;
-  border: none;
-  background: none;
-  color: var(--color-primary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-  font-weight: var(--weight-medium);
-  cursor: pointer;
-  transition:
-    color 100ms ease-out,
-    transform 100ms ease-out;
-}
-
-.werewolf-spotlight-action[data-variant='detail'] {
-  color: var(--color-text-secondary);
-}
-
-.werewolf-spotlight-action:active {
-  transform: translateY(var(--space-micro));
-}
-
-@media (hover: hover) {
-  .werewolf-spotlight-action:hover {
-    text-decoration: underline;
-  }
-}

@@ -190,10 +190,14 @@
   }
 }
 
+/* The cell card inside its Pressable, which fills the grid cell. */
 .appearance-cell {
   position: relative;
   display: flex;
+  flex: 1;
   flex-direction: column;
+  align-self: stretch;
+  min-width: 0;
   align-items: center;
   gap: var(--space-tight);
   padding: var(--space-small);
@@ -201,7 +205,6 @@
   background: var(--color-surface);
   color: var(--color-text);
   box-shadow: var(--surface-card-shadow);
-  cursor: pointer;
   user-select: none;
   -webkit-touch-callout: none;
   touch-action: manipulation;
@@ -224,39 +227,34 @@
 }
 
 /* None, random, default and custom have no rarity colour: gold marks the selection. */
-.appearance-cell[aria-pressed='true'] {
+[aria-pressed='true'] > .appearance-cell {
   z-index: var(--layer-appearance-cell-lifted);
   border-color: var(--color-warning);
   box-shadow: var(--surface-card-shadow);
   transform: translateY(calc(-1 * var(--space-tight)));
 }
 
-.appearance-cell:active {
+:active > .appearance-cell {
   box-shadow: var(--surface-panel-shadow);
   transform: translateY(var(--space-tight));
 }
 
-.appearance-cell[aria-pressed='true']:active {
+[aria-pressed='true']:active > .appearance-cell {
   transform: translateY(0);
 }
 
 @media (hover: hover) {
-  .appearance-cell:hover {
+  :hover > .appearance-cell {
     transform: translateY(calc(-1 * var(--space-micro)));
   }
 
-  .appearance-cell[aria-pressed='true']:hover {
+  [aria-pressed='true']:hover > .appearance-cell {
     transform: translateY(calc(-1 * var(--space-small)));
   }
 }
 
 .appearance-cell[data-active='true'] {
   border-color: var(--color-primary-a25);
-}
-
-.appearance-cell:focus-visible {
-  outline: var(--border-width-thick) solid var(--color-primary);
-  outline-offset: var(--border-width-thick);
 }
 
 .appearance-cell-thumb {

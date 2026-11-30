@@ -11,6 +11,7 @@ import { useState } from 'react';
 
 import { Chip } from '@/components/Chip';
 import { PickerSheet } from '@/components/PickerSheet';
+import { Pressable } from '@/components/Pressable';
 import { TextArea } from '@/components/TextArea';
 import { FACTION_COLOR_MAP } from '@/games/werewolf/screens/ConfigScreen/configHelpers';
 import type {
@@ -61,18 +62,18 @@ function NotepadCard({
       data-faction={selectedTag === null ? undefined : FACTION_COLOR_MAP[selectedTag.faction]}
     >
       <div className="notepad-card-header">
-        <button
-          type="button"
-          className="notepad-seat-button"
+        <Pressable
           aria-haspopup="dialog"
           aria-label={`${seat}号 角色猜测：${selectedTag?.shortName ?? '未选择'}`}
           onClick={() => onSeatPress(seat)}
         >
-          <span className="notepad-seat-number">{seat}</span>
-          <span className="notepad-role-badge" data-empty={selectedTag === null}>
-            {selectedTag?.shortName ?? '+'}
+          <span className="notepad-seat-button">
+            <span className="notepad-seat-number">{seat}</span>
+            <span className="notepad-role-badge" data-empty={selectedTag === null}>
+              {selectedTag?.shortName ?? '+'}
+            </span>
           </span>
-        </button>
+        </Pressable>
         {isSheriffCandidateStatusAuthoritative ? (
           <span className="notepad-hand-tag" data-active={isRegistered}>
             {statusLabel}
@@ -123,26 +124,18 @@ function RolePickerSheet({
     >
       <div className="notepad-role-grid">
         {roleTags.map((tag) => (
-          <button
+          <Chip
             key={tag.roleId}
-            type="button"
-            className="notepad-role-option"
-            data-faction={FACTION_COLOR_MAP[tag.faction]}
-            aria-pressed={selectedRoleId === tag.roleId}
+            tone={FACTION_COLOR_MAP[tag.faction]}
+            pressed={selectedRoleId === tag.roleId}
             onClick={() => onSelect(seat, tag.roleId)}
           >
             {tag.shortName}
-          </button>
+          </Chip>
         ))}
-        <button
-          type="button"
-          className="notepad-role-option"
-          data-clear
-          aria-label="清除角色"
-          onClick={() => onSelect(seat, null)}
-        >
+        <Chip aria-label="清除角色" onClick={() => onSelect(seat, null)}>
           <IconCloseCircleOutline aria-hidden />
-        </button>
+        </Chip>
       </div>
     </PickerSheet>
   );

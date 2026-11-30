@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { MediaViewer } from '@/components/MediaViewer';
+import { Pressable } from '@/components/Pressable';
 import { Spinner } from '@/components/Spinner';
 import { pictionaryMediaTransport } from '@/games/pictionary/services/pictionaryMediaTransport';
 import { TESTIDS } from '@/testids';
@@ -73,15 +74,22 @@ export function PictionaryDrawingImage({
       {revealOverlay ??
         (imageState.kind === 'loaded' ? (
           <>
-            <button
-              type="button"
-              className="pictionary-drawing-image-button"
-              aria-label={`${label}，全屏查看`}
-              data-testid={TESTIDS.pictionaryDrawingImageButton}
-              onClick={() => setIsFullscreenOpen(true)}
-            >
-              <img src={imageState.uri} alt={label} data-testid={TESTIDS.pictionaryDrawingImage} />
-            </button>
+            <span className="pictionary-drawing-image-press">
+              <Pressable
+                fullWidth
+                aria-label={`${label}，全屏查看`}
+                data-testid={TESTIDS.pictionaryDrawingImageButton}
+                onClick={() => setIsFullscreenOpen(true)}
+              >
+                <span className="pictionary-drawing-image-face">
+                  <img
+                    src={imageState.uri}
+                    alt={label}
+                    data-testid={TESTIDS.pictionaryDrawingImage}
+                  />
+                </span>
+              </Pressable>
+            </span>
             <span className="pictionary-drawing-expand" aria-hidden>
               <IconExpandOutline />
             </span>

@@ -31,21 +31,14 @@
   color: var(--color-text-muted);
 }
 
+/* A step label inside its Pressable (a done step reopens its task). */
 .host-task-step {
   display: inline-flex;
   align-items: center;
   gap: var(--space-micro);
   min-height: var(--size-button-md);
-  padding: 0;
-  border: none;
-  background: none;
   color: var(--color-text-muted);
   font-size: var(--font-caption);
-  cursor: pointer;
-}
-
-.host-task-step:disabled {
-  cursor: default;
 }
 
 .host-task-step[data-state='complete'] {
@@ -58,7 +51,7 @@
 }
 
 @media (hover: hover) {
-  .host-task-step:not(:disabled):hover {
+  :enabled:hover > .host-task-step {
     text-decoration: underline;
   }
 }

@@ -3,6 +3,7 @@ import './GamePickerPage.css';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
+import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TabList, TabPanel, Tabs } from '@/components/Tabs';
 import { gameConfigCreatePath, gameGuidePath } from '@/features/navigation/model/gamePaths';
@@ -83,37 +84,39 @@ function GameOptionRow({
 }) {
   const { Icon } = option;
   return (
-    <button
-      type="button"
-      className="picker-option"
+    <Pressable
+      fullWidth
+
       data-testid={TESTIDS.gameModePickerOption(option.gameType)}
       onClick={onSelect}
     >
-      <span
-        className="picker-option-art"
-        aria-hidden="true"
-        style={
-          option.artUrl === undefined
-            ? undefined
-            : {
-                background: `linear-gradient(135deg, ${option.gradient[0]}, ${option.gradient[1]})`,
-              }
-        }
-      >
-        {option.artUrl ? (
-          <img src={option.artUrl} alt="" decoding="async" />
-        ) : (
-          <span className="picker-option-icon" style={{ backgroundColor: option.gradient[1] }}>
-            <Icon aria-hidden />
-          </span>
-        )}
+      <span className="picker-option">
+        <span
+          className="picker-option-art"
+          aria-hidden="true"
+          style={
+            option.artUrl === undefined
+              ? undefined
+              : {
+                  background: `linear-gradient(135deg, ${option.gradient[0]}, ${option.gradient[1]})`,
+                }
+          }
+        >
+          {option.artUrl ? (
+            <img src={option.artUrl} alt="" decoding="async" />
+          ) : (
+            <span className="picker-option-icon" style={{ backgroundColor: option.gradient[1] }}>
+              <Icon aria-hidden />
+            </span>
+          )}
+        </span>
+        <span className="picker-option-copy">
+          <span className="picker-option-title">{option.displayName}</span>
+          <span className="picker-option-subtitle">{option.subtitle}</span>
+        </span>
+        <IconChevronForward className="picker-option-chevron" aria-hidden />
       </span>
-      <span className="picker-option-copy">
-        <span className="picker-option-title">{option.displayName}</span>
-        <span className="picker-option-subtitle">{option.subtitle}</span>
-      </span>
-      <IconChevronForward className="picker-option-chevron" aria-hidden />
-    </button>
+    </Pressable>
   );
 }
 

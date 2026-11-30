@@ -1,5 +1,6 @@
 import './RoomHostTaskHeader.css';
 
+import { Pressable } from '@/components/Pressable';
 import { resolveHostTaskView } from '@/features/room/model/resolveHostTaskView';
 import type { RoomHostManagementModel } from '@/features/room/model/RoomHostManagement';
 import { TESTIDS } from '@/testids';
@@ -31,16 +32,15 @@ export function RoomHostTaskHeader({ model }: { readonly model: RoomHostManageme
                     →
                   </span>
                 )}
-                <button
-                  type="button"
-                  className="host-task-step"
-                  data-state={step.state}
+                <Pressable
                   data-testid={actionCovered ? undefined : step.testID}
                   disabled={step.onPress === undefined || actionCovered}
                   onClick={step.onPress === undefined || actionCovered ? undefined : step.onPress}
                 >
-                  {step.label}
-                </button>
+                  <span className="host-task-step" data-state={step.state}>
+                    {step.label}
+                  </span>
+                </Pressable>
               </li>
             );
           })}

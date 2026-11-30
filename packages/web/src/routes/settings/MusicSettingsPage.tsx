@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useParams } from 'react-router';
 
 import { Button } from '@/components/Button';
+import { IconButton } from '@/components/IconButton';
 import { Radio } from '@/components/Radio';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Switch } from '@/components/Switch';
@@ -128,15 +129,13 @@ function TrackRow({
         </span>
       </label>
       {isPreviewing && <EqualizerBars />}
-      <button
-        type="button"
-        className="music-icon-button"
-        data-active={isPreviewing || undefined}
-        aria-label={isPreviewing ? `停止试听 ${track.label}` : `试听 ${track.label}`}
+      <IconButton
+        size="lg"
+        active={isPreviewing}
+        label={isPreviewing ? `停止试听 ${track.label}` : `试听 ${track.label}`}
+        icon={isPreviewing ? <IconStopCircle aria-hidden /> : <IconPlayCircle aria-hidden />}
         onClick={onPreviewToggle}
-      >
-        {isPreviewing ? <IconStopCircle aria-hidden /> : <IconPlayCircle aria-hidden />}
-      </button>
+      />
     </div>
   );
 }
@@ -251,15 +250,13 @@ function BgmSection({
           <div className="music-now-playing">
             <EqualizerBars />
             <span className="music-now-playing-label">{previewingTrack.label}</span>
-            <button
-              type="button"
-              className="music-icon-button"
-              data-active
-              aria-label="停止试听"
+            <IconButton
+              size="lg"
+              active
+              label="停止试听"
+              icon={<IconStopCircle aria-hidden />}
               onClick={stopPreview}
-            >
-              <IconStopCircle aria-hidden />
-            </button>
+            />
           </div>
         )}
         <VolumeSlider
@@ -348,16 +345,15 @@ function GameAudioSection({
       {previews.map((preview) => {
         const isPreviewing = previewingGameType === preview.gameType;
         return (
-          <button
+          <Button
             key={preview.gameType}
-            type="button"
-            className="music-preview-row"
-            data-active={isPreviewing || undefined}
+            variant="secondary"
+            fullWidth
             onClick={() => togglePreview(preview)}
           >
             {isPreviewing ? <IconStopCircle aria-hidden /> : <IconPlayCircle aria-hidden />}
             <span>{isPreviewing ? '停止试听' : preview.label}</span>
-          </button>
+          </Button>
         );
       })}
     </section>

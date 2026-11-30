@@ -442,9 +442,6 @@
   "packages/web/src/routes/appearance/AppearancePickers.tsx": {
     "no-restricted-syntax": {
       "count": 3
-    },
-    "react/jsx-props-no-spreading": {
-      "count": 1
     }
   },
   "packages/web/src/routes/appearance/useAppearanceSave.ts": {

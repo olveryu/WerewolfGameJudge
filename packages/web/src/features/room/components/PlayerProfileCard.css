@@ -171,18 +171,9 @@
   line-height: var(--line-caption);
 }
 
+/* The link text inside its Pressable. */
 .profile-stat-link {
-  padding: 0;
-  border: none;
-  background: none;
   color: var(--color-primary);
-  font: inherit;
-  cursor: pointer;
-  transition: color 100ms ease-out;
-}
-
-.profile-stat-link:active {
-  transform: translateY(var(--space-micro));
 }
 
 @media (hover: hover) {

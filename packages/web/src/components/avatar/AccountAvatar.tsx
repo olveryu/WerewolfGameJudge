@@ -1,5 +1,7 @@
 import './AccountAvatar.css';
 
+import type { ReactNode } from 'react';
+
 import IconPersonCircleOutline from '~icons/ion/person-circle-outline';
 
 import { ticketBadgeText } from '../ticketBadgeCount';
@@ -23,6 +25,34 @@ interface AccountAvatarProps {
 export function AccountAvatar({ user }: AccountAvatarProps) {
   if (user === null) return <IconPersonCircleOutline className="account-placeholder" aria-hidden />;
   return <Avatar userId={user.id} avatarUrl={user.avatarUrl ?? null} size={ACCOUNT_AVATAR_SIZE} />;
+}
+
+/**
+ * The account entry drawn as a button (a room header opens settings in place): the bare touch
+ * target around {@link AccountAvatar}; `children` is the badge laid over it.
+ */
+export function AccountEntryButton({
+  user,
+  onPress,
+  testId,
+  children,
+}: AccountAvatarProps & {
+  readonly onPress: () => void;
+  readonly testId: string;
+  readonly children?: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className={ACCOUNT_ENTRY_CLASS}
+      onClick={onPress}
+      aria-label="设置"
+      data-testid={testId}
+    >
+      <AccountAvatar user={user} />
+      {children}
+    </button>
+  );
 }
 
 /** The gacha ticket count over an account entry; nothing while there are no tickets. */

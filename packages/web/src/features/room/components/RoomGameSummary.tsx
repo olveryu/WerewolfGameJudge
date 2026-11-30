@@ -4,6 +4,7 @@ import '@/components/PaperboardPanel.css';
 
 import { type ReactNode, useId, useState } from 'react';
 
+import { Pressable } from '@/components/Pressable';
 import { TESTIDS } from '@/testids';
 import IconBookOutline from '~icons/ion/book-outline';
 import IconChevronDown from '~icons/ion/chevron-down';
@@ -54,15 +55,14 @@ export function RoomGameSummary({
         <div className="room-game-summary-row">
           <h2 className="room-game-summary-title" data-testid={TESTIDS.roomGameSummaryTitle}>
             {hasContent ? (
-              <button
-                type="button"
-                className="room-game-summary-toggle"
+              <Pressable
+                fullWidth
                 aria-expanded={!isCollapsed}
                 aria-controls={contentId}
                 onClick={toggle}
               >
-                {gameTitle}
-              </button>
+                <span className="room-game-summary-toggle">{gameTitle}</span>
+              </Pressable>
             ) : (
               gameTitle
             )}
@@ -87,16 +87,16 @@ export function RoomGameSummary({
               </RoomGameToolButton>
             )}
             {hasContent && (
-              <button
-                type="button"
-                className="room-game-summary-chevron"
+              <Pressable
                 aria-label={isCollapsed ? '展开配置' : '收起配置'}
                 aria-expanded={!isCollapsed}
                 aria-controls={contentId}
                 onClick={toggle}
               >
-                {isCollapsed ? <IconChevronDown aria-hidden /> : <IconChevronUp aria-hidden />}
-              </button>
+                <span className="room-game-summary-chevron">
+                  {isCollapsed ? <IconChevronDown aria-hidden /> : <IconChevronUp aria-hidden />}
+                </span>
+              </Pressable>
             )}
           </div>
         </div>
@@ -150,14 +150,10 @@ function RoomGameToolButton({
   readonly children: ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      className="room-game-summary-tool"
-      onClick={onPress}
-      aria-label={label}
-      data-testid={testId}
-    >
-      <span className="room-game-summary-tool-content">{children}</span>
-    </button>
+    <Pressable onClick={onPress} aria-label={label} data-testid={testId}>
+      <span className="room-game-summary-tool">
+        <span className="room-game-summary-tool-content">{children}</span>
+      </span>
+    </Pressable>
   );
 }

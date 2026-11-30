@@ -134,15 +134,14 @@ function GuessEntry({
               <strong>{submitted[index]} 号</strong>
             ) : (
               canAnswer && (
-                <button
-                  className="decrypto-number"
-                  type="button"
+                <Button
+                  variant="outline"
                   aria-label={`第${index + 1}条线索 ${clue}，选择编号，当前${choices[index] ?? '未选择'}`}
                   data-testid={TESTIDS.decryptoGuessDigit(kind, index)}
                   onClick={() => setPicker(index)}
                 >
                   {choices[index] ?? '选择'}
-                </button>
+                </Button>
               )
             )}
           </li>

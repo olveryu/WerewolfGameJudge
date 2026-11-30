@@ -10,6 +10,7 @@ import './SheriffElection.css';
 
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
+import { Pressable } from '@/components/Pressable';
 import { Spinner } from '@/components/Spinner';
 import {
   createSheriffElectionPresentationFromView,
@@ -46,10 +47,8 @@ function BallotChoice({
   const isLoading = pendingAction?.kind === 'vote' && pendingAction.targetSeat === targetSeat;
   const label = targetSeat === null ? '弃票' : formatSeat(targetSeat);
   return (
-    <button
-      type="button"
+    <Pressable
       role="radio"
-      className="sheriff-ballot-choice"
       aria-checked={isSelected}
       aria-busy={isLoading}
       aria-label={targetSeat === null ? '弃票' : `投给${label}`}
@@ -57,15 +56,17 @@ function BallotChoice({
       data-testid={testId}
       onClick={() => void onVote(targetSeat)}
     >
-      <span className="sheriff-ballot-indicator">
-        {isLoading ? (
-          <Spinner label="投票提交中" />
-        ) : isSelected ? (
-          <IconCheckmarkCircle aria-hidden />
-        ) : null}
+      <span className="sheriff-ballot-choice">
+        <span className="sheriff-ballot-indicator">
+          {isLoading ? (
+            <Spinner label="投票提交中" />
+          ) : isSelected ? (
+            <IconCheckmarkCircle aria-hidden />
+          ) : null}
+        </span>
+        {label}
       </span>
-      {label}
-    </button>
+    </Pressable>
   );
 }
 

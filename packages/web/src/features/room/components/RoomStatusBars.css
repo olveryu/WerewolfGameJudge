@@ -21,30 +21,6 @@
   font-weight: var(--weight-medium);
 }
 
-.connection-bar-retry {
-  padding: var(--space-tight) var(--space-small);
-  border: none;
-  border-radius: var(--radius-control);
-  background: var(--color-error-a20);
-  background-image: var(--surface-button-texture);
-  color: var(--color-error);
-  box-shadow: var(--surface-button-shadow-light);
-  font-size: var(--font-secondary);
-  font-weight: var(--weight-semibold);
-  cursor: pointer;
-}
-
-.connection-bar-retry:active {
-  box-shadow: var(--surface-button-pressed-offset) var(--color-error);
-  transform: translateY(var(--space-micro));
-}
-
-@media (hover: hover) {
-  .connection-bar-retry:hover:not(:disabled) {
-    transform: translateY(calc(-1 * var(--space-micro)));
-  }
-}
-
 .connection-bar-progress {
   position: absolute;
   right: 0;

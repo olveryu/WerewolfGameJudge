@@ -7,6 +7,7 @@ import { Link, useNavigate } from 'react-router';
 import { ACCOUNT_ENTRY_CLASS, AccountAvatar } from '@/components/avatar/AccountAvatar';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
+import { Pressable } from '@/components/Pressable';
 import { ANNOUNCEMENTS } from '@/config/announcements';
 import { APP_VERSION } from '@/config/version';
 import { useAuthContext, type User } from '@/contexts/AuthContext';
@@ -139,9 +140,7 @@ export function HomePage() {
     <main data-testid={TESTIDS.homeScreenRoot}>
       <header className="home-top-bar page-header-surface">
         <h1 className="home-title">
-          <button type="button" onClick={tapTitle}>
-            狼人面杀电子裁判助手
-          </button>
+          <Pressable onClick={tapTitle}>狼人面杀电子裁判助手</Pressable>
         </h1>
         <div className="home-top-actions">
           <IconButton
@@ -188,61 +187,69 @@ export function HomePage() {
 
         <div className="home-tasks">
           <section className="home-column">
-            <button
-              type="button"
-              className="home-hero"
+            <Pressable
+              fullWidth
+
               disabled={authLoading}
               data-testid={TESTIDS.homeCreateRoomButton}
               onClick={() => void requireAuth(() => void navigate('/games?purpose=create'))}
             >
-              <span className="home-hero-main">
-                <span>
-                  <span className="home-hero-title">创建房间</span>
-                  <span className="home-hero-subtitle">
-                    {`${GAME_MODE_OPTIONS.length} 款游戏 · 点开挑一款`}
+              <span className="home-hero">
+                <span className="home-hero-main">
+                  <span>
+                    <span className="home-hero-title">创建房间</span>
+                    <span className="home-hero-subtitle">
+                      {`${GAME_MODE_OPTIONS.length} 款游戏 · 点开挑一款`}
+                    </span>
                   </span>
+                  <IconChevronForward className="home-hero-arrow" aria-hidden />
                 </span>
-                <IconChevronForward className="home-hero-arrow" aria-hidden />
+                <span className="home-hero-icons" aria-hidden>
+                  {HERO_ICONS.map((option) => (
+                    <span key={option.gameType} className="home-hero-icon">
+                      {option.artUrl ? (
+                        <img src={option.artUrl} alt="" decoding="async" />
+                      ) : (
+                        <option.Icon />
+                      )}
+                    </span>
+                  ))}
+                  {HERO_OVERFLOW > 0 && (
+                    <span className="home-hero-icon">{`+${HERO_OVERFLOW}`}</span>
+                  )}
+                </span>
               </span>
-              <span className="home-hero-icons" aria-hidden>
-                {HERO_ICONS.map((option) => (
-                  <span key={option.gameType} className="home-hero-icon">
-                    {option.artUrl ? (
-                      <img src={option.artUrl} alt="" decoding="async" />
-                    ) : (
-                      <option.Icon />
-                    )}
-                  </span>
-                ))}
-                {HERO_OVERFLOW > 0 && <span className="home-hero-icon">{`+${HERO_OVERFLOW}`}</span>}
-              </span>
-            </button>
+            </Pressable>
 
             <div className="home-actions">
-              <button
-                type="button"
-                className="home-action"
+              <Pressable
+                fullWidth
+
                 disabled={authLoading}
                 data-testid={TESTIDS.homeEnterRoomButton}
                 onClick={() => void requireAuth(() => openDialog('join'))}
               >
-                <IconLogInOutline className="home-action-icon" aria-hidden />
-                <span className="home-action-title">进入房间</span>
-                <span className="home-action-subtitle">输入房间号</span>
-              </button>
-              <button
-                type="button"
-                className="home-action"
+                <span className="home-action">
+                  <IconLogInOutline className="home-action-icon" aria-hidden />
+                  <span className="home-action-title">进入房间</span>
+                  <span className="home-action-subtitle">输入房间号</span>
+                </span>
+              </Pressable>
+              <Pressable
+                fullWidth
+
                 disabled={authLoading || recentRooms.length === 0}
                 data-testid={TESTIDS.homeReturnLastGameButton}
                 onClick={() => void requireAuth(() => openDialog('recent'))}
               >
-                <IconTimeOutline className="home-action-icon" aria-hidden />
-                <span className="home-action-title">最近房间</span>
-                <span className="home-action-subtitle">
-                  {recentRooms.length > 0 ? `${recentRooms.length} 个房间` : '无记录'}
+                <span className="home-action">
+                  <IconTimeOutline className="home-action-icon" aria-hidden />
+                  <span className="home-action-title">最近房间</span>
+                  <span className="home-action-subtitle">
+                    {recentRooms.length > 0 ? `${recentRooms.length} 个房间` : '无记录'}
+                  </span>
                 </span>
-              </button>
+              </Pressable>
             </div>
           </section>
 
@@ -262,18 +269,20 @@ export function HomePage() {
               </Suspense>
             ))}
 
-            <button
-              type="button"
-              className="home-card"
+            <Pressable
+              fullWidth
+
               data-accent="primary"
               onClick={openAnnouncement}
             >
-              <IconMegaphoneOutline className="home-card-icon" aria-hidden />
-              <Suspense fallback={<AnnouncementCardText />}>
-                <AnnouncementCardStatus />
-              </Suspense>
-              <IconChevronForward aria-hidden />
-            </button>
+              <span className="home-card">
+                <IconMegaphoneOutline className="home-card-icon" aria-hidden />
+                <Suspense fallback={<AnnouncementCardText />}>
+                  <AnnouncementCardStatus />
+                </Suspense>
+                <IconChevronForward aria-hidden />
+              </span>
+            </Pressable>
           </section>
         </div>
 

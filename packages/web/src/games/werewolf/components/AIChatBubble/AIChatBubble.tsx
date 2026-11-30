@@ -10,16 +10,19 @@ import './AIChatBubble.css';
 import { useLayoutEffect, useRef, useState } from 'react';
 
 import { AppDialog } from '@/components/AppDialog';
+import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import { Spinner } from '@/components/Spinner';
 import { TextArea } from '@/components/TextArea';
 import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSession';
 import type { RoomIdentity } from '@/platform/realtime/types';
+import IconArrowDown from '~icons/ion/arrow-down';
+import IconArrowUp from '~icons/ion/arrow-up';
 import IconClose from '~icons/ion/close';
 import IconHandLeftOutline from '~icons/ion/hand-left-outline';
-import IconSparklesOutline from '~icons/ion/sparkles-outline';
 import IconTrashOutline from '~icons/ion/trash-outline';
 
+import { AIChatBubbleFab } from './AIChatBubbleFab';
 import { MessageBubble } from './MessageBubble';
 import { TypingIndicator } from './TypingIndicator';
 import { useAIChat } from './useAIChat';
@@ -78,7 +81,7 @@ export function AIChatBubble({ session, identity, triggerPulse }: AIChatBubblePr
   const renderSendContent = () => {
     if (chat.isLoading) return <Spinner size="sm" tone="inverse" label="发送中" />;
     if (chat.cooldownRemaining > 0) return chat.cooldownRemaining;
-    return '↑';
+    return <IconArrowUp aria-hidden />;
   };
 
   return (
@@ -88,19 +91,7 @@ export function AIChatBubble({ session, identity, triggerPulse }: AIChatBubblePr
         style={{ left: chat.bubble.position.x, top: chat.bubble.position.y }}
       >
         {pulseCount > 0 && <span key={pulseCount} className="ai-chat-pulse" aria-hidden />}
-        <button
-          type="button"
-          className="ai-chat-bubble"
-          aria-haspopup="dialog"
-          onPointerDown={chat.bubble.handlePointerDown}
-          onPointerMove={chat.bubble.handlePointerMove}
-          onPointerUp={chat.bubble.handlePointerUp}
-          onPointerCancel={chat.bubble.handlePointerCancel}
-          onClick={chat.bubble.handleClick}
-        >
-          <IconSparklesOutline className="ai-chat-bubble-icon" aria-hidden />
-          <span className="ai-chat-bubble-label">小助手</span>
-        </button>
+        <AIChatBubbleFab drag={chat.bubble} />
       </div>
 
       <AppDialog.Root
@@ -158,33 +149,33 @@ export function AIChatBubble({ session, identity, triggerPulse }: AIChatBubblePr
                 </div>
 
                 {showScrollButton && (
-                  <button
-                    type="button"
-                    className="ai-chat-scroll-bottom"
-                    aria-label="滚动到底部"
-                    onClick={() =>
-                      listRef.current?.scrollTo({
-                        top: listRef.current.scrollHeight,
-                        behavior: 'smooth',
-                      })
-                    }
-                  >
-                    ↓
-                  </button>
+                  <span className="ai-chat-scroll-bottom">
+                    <IconButton
+                      size="sm"
+                      label="滚动到底部"
+                      icon={<IconArrowDown aria-hidden />}
+                      onClick={() =>
+                        listRef.current?.scrollTo({
+                          top: listRef.current.scrollHeight,
+                          behavior: 'smooth',
+                        })
+                      }
+                    />
+                  </span>
                 )}
               </div>
 
               <div className="ai-chat-quick-questions">
                 {chat.contextQuestions.slice(0, MAX_QUICK_QUESTIONS).map((question) => (
-                  <button
+                  <Button
                     key={question}
-                    type="button"
-                    className="ai-chat-quick-question"
+                    variant="secondary"
+                    size="sm"
                     disabled={chat.isLoading}
                     onClick={() => chat.handleQuickQuestion(question)}
                   >
                     {question}
-                  </button>
+                  </Button>
                 ))}
               </div>
 
@@ -199,15 +190,14 @@ export function AIChatBubble({ session, identity, triggerPulse }: AIChatBubblePr
                   rows={1}
                   disabled={chat.isLoading}
                 />
-                <button
-                  type="button"
-                  className="ai-chat-send"
+                <Button
+                  size="sm"
                   aria-label="发送"
                   disabled={isSendDisabled}
                   onClick={() => void chat.handleSend()}
                 >
                   {renderSendContent()}
-                </button>
+                </Button>
               </div>
             </AppDialog.Content>
           </AppDialog.Positioner>

@@ -592,7 +592,6 @@
   align-items: center;
   justify-content: center;
   padding: var(--space-medium);
-  font: inherit;
 }
 
 .review-image-message {

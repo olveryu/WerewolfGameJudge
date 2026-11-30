@@ -1,6 +1,7 @@
 import { useQueries } from '@tanstack/react-query';
 
 import { PickerSheet } from '@/components/PickerSheet';
+import { Pressable } from '@/components/Pressable';
 import { Spinner } from '@/components/Spinner';
 import { useServices } from '@/contexts/ServiceContext';
 import type { RoomDirectory } from '@/features/room/model/RoomDirectory';
@@ -85,32 +86,33 @@ function RecentRoomList({
         const state = online ? 'online' : result?.isError ? 'error' : 'checking';
         return (
           <li key={identity.roomId}>
-            <button
-              type="button"
-              className="recent-room"
-              data-state={state}
+            <Pressable
+              fullWidth
+
               disabled={online === null}
               data-testid={TESTIDS.recentRoomJoin(identity.roomCode)}
               onClick={() => onJoin(identity.roomCode)}
             >
-              <span className="recent-room-icon" aria-hidden>
-                {state === 'online' && <IconGameController />}
-                {state === 'error' && <IconAlertCircle />}
-                {state === 'checking' && <Spinner size="sm" label="检查中" />}
-              </span>
-              <span className="recent-room-body">
-                <span className="recent-room-code">{formatRoomCode(identity.roomCode)}</span>
-                <span className="recent-room-status">
-                  {state === 'online' ? '房间在线' : state === 'error' ? '网络异常' : '检查中...'}
+              <span className="recent-room" data-state={state}>
+                <span className="recent-room-icon" aria-hidden>
+                  {state === 'online' && <IconGameController />}
+                  {state === 'error' && <IconAlertCircle />}
+                  {state === 'checking' && <Spinner size="sm" label="检查中" />}
                 </span>
-              </span>
-              {online && (
-                <span className="recent-room-time">
-                  {formatRelativeTime(online.createdAt)}
-                  <IconChevronForward aria-hidden />
+                <span className="recent-room-body">
+                  <span className="recent-room-code">{formatRoomCode(identity.roomCode)}</span>
+                  <span className="recent-room-status">
+                    {state === 'online' ? '房间在线' : state === 'error' ? '网络异常' : '检查中...'}
+                  </span>
                 </span>
-              )}
-            </button>
+                {online && (
+                  <span className="recent-room-time">
+                    {formatRelativeTime(online.createdAt)}
+                    <IconChevronForward aria-hidden />
+                  </span>
+                )}
+              </span>
+            </Pressable>
           </li>
         );
       })}

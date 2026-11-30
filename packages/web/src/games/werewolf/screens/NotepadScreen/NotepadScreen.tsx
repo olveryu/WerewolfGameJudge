@@ -9,6 +9,7 @@ import '@/games/werewolf/components/faction.css';
 import { getRoleCard } from '@game-judge/game-engine/games/werewolf/public';
 import { useParams } from 'react-router';
 
+import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import { PanelDialog } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -102,10 +103,10 @@ export function WerewolfNotepad({
   const actions = (
     <>
       {isAIChatAvailable && (
-        <button type="button" className="notepad-ai-button" onClick={handleAIAnalysis}>
+        <Button variant="outline" size="sm" onClick={handleAIAnalysis}>
           <IconSparklesOutline aria-hidden />
           AI分析
-        </button>
+        </Button>
       )}
       <IconButton
         label="清除笔记"

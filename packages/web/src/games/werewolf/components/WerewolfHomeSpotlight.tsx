@@ -13,6 +13,7 @@ import { randomIntInclusive } from '@game-judge/game-engine/platform/random';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import { Button } from '@/components/Button';
 import { gameGuidePath } from '@/features/navigation/model/gamePaths';
 import { getRoleAvatar } from '@/games/werewolf/assets/roleAvatars';
 import { TESTIDS } from '@/testids';
@@ -117,14 +118,13 @@ export function WerewolfHomeSpotlight() {
             </div>
           </div>
           <div className="werewolf-spotlight-actions">
-            <button type="button" className="werewolf-spotlight-action" onClick={handleRefresh}>
+            <Button variant="text" size="sm" onClick={handleRefresh}>
               <IconRefresh aria-hidden />
               换一个
-            </button>
-            <button
-              type="button"
-              className="werewolf-spotlight-action"
-              data-variant="detail"
+            </Button>
+            <Button
+              variant="text"
+              size="sm"
               onClick={() =>
                 void navigate(
                   `${gameGuidePath('werewolf', null)}?roleId=${encodeURIComponent(roleId)}`,
@@ -133,7 +133,7 @@ export function WerewolfHomeSpotlight() {
             >
               详情
               <IconChevronForward aria-hidden />
-            </button>
+            </Button>
           </div>
         </div>
       </div>
