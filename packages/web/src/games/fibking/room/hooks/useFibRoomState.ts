@@ -15,7 +15,6 @@ import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { type ReactNode, useCallback, useMemo, useState } from 'react';
 
 import type { RevealEffectType } from '@/features/room/components/RoleRevealEffects/types';
-import { confirmAction } from '@/features/room/confirm';
 import { createRoomSeatPressHandler } from '@/features/room/controllers/createRoomSeatPressHandler';
 import { useBotTakeover } from '@/features/room/controllers/useBotTakeover';
 import { useReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
@@ -25,11 +24,13 @@ import { useRoomPresentationController } from '@/features/room/controllers/useRo
 import { useRoomRosterController } from '@/features/room/controllers/useRoomRosterController';
 import { useRoomImagePreload } from '@/features/room/hooks/useRoomImagePreload';
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
+import { useZoneConfirmation } from '@/features/room/hooks/useZoneConfirmation';
 import { createControlledSeatModel } from '@/features/room/model/createControlledSeatModel';
 import { createRoomProfileCardModel } from '@/features/room/model/createRoomProfileCardModel';
 import { createRoomSeatConfirmationModel } from '@/features/room/model/createRoomSeatConfirmationModel';
 import { resolveEquippedRevealEffect } from '@/features/room/model/resolveEquippedRevealEffect';
 import type { RevealRoleData } from '@/features/room/model/RevealRoleData';
+import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
@@ -76,7 +77,8 @@ export interface FibRoomScreenState {
   readonly identityAllRoles: readonly RevealRoleData[];
   /** 是否正接管机器人座位（接管时不播查看者本人的揭示动画，D-1）。 */
   readonly isBotTakeoverActive: boolean;
-  readonly isGuessing: boolean;
+  /** 大聪明选人的就地确认；没有待确认的指认时为 null。 */
+  readonly zoneInteraction: RoomZoneInteraction | null;
   readonly playerCount: number;
   readonly occupiedSeatCount: number;
   readonly phase: FibPhase;
@@ -189,22 +191,10 @@ export function useFibRoomState({
     );
   };
   const revealRound = () => {
-    confirmAction({
-      label: '公布答案？',
-      body: '公布后本轮结束，所有玩家都能看到真实释义和身份。',
-      onConfirm: async () => {
-        await submit('公布答案', { type: 'fibking.round.reveal' }, { actionKey: 'reveal-round' });
-      },
-    });
+    void submit('公布答案', { type: 'fibking.round.reveal' }, { actionKey: 'reveal-round' });
   };
   const redrawRound = () => {
-    confirmAction({
-      label: '重新抽词？',
-      body: '当前词语和身份将作废，并重新抽取词语、分配身份。已出现的词语不会再次抽到。',
-      onConfirm: async () => {
-        await submit('重新抽词', { type: 'fibking.roles.assign' }, { actionKey: 'redraw-round' });
-      },
-    });
+    void submit('重新抽词', { type: 'fibking.roles.assign' }, { actionKey: 'redraw-round' });
   };
   const restartGame = async () => {
     if (state.phase === 'lobby') throw new Error('Cannot restart FibKing from the lobby');
@@ -225,28 +215,21 @@ export function useFibRoomState({
     );
   };
 
-  // ── 大聪明选人（房主本地模式，按 roundId 锚定）──
-  const [guessRoundId, setGuessRoundId] = useState<string | null>(null);
-  const isGuessing =
-    isHost &&
-    state.phase === 'ongoing' &&
-    state.round !== null &&
-    guessRoundId === state.round.roundId;
-  const toggleGuessMode = useCallback(() => {
-    if (state.phase !== 'ongoing' || state.round === null) return;
-    setGuessRoundId((current) => (current === state.round.roundId ? null : state.round.roundId));
-  }, [state.phase, state.round]);
+  // ── 大聪明选人：对局中房主必须做的事，座位直接可点，确认在行动区就地完成 ──
+  const isGuessing = isHost && state.phase === 'ongoing' && state.round !== null;
+  const guessAnchorKey =
+    state.phase === 'ongoing' && state.round !== null
+      ? `${state.round.roundId}:${state.round.guesses.length}`
+      : 'no-round';
+  const guessConfirmation = useZoneConfirmation(guessAnchorKey);
   const guessSeat = (seat: number) => {
-    confirmAction({
-      label: `指认${formatSeat(seat)}为老实人`,
+    guessConfirmation.ask({
+      context: '大聪明选人',
+      title: `指认${formatSeat(seat)}为老实人？`,
       body: '选择后将公开该座位的身份；选中老实人将直接结束本轮。',
+      confirmLabel: '确认指认',
       onConfirm: async () => {
-        const succeeded = await submit(
-          '大聪明选人',
-          { type: 'fibking.round.guess', seat },
-          { actionKey: null },
-        );
-        if (succeeded) setGuessRoundId(null);
+        await submit('大聪明选人', { type: 'fibking.round.guess', seat }, { actionKey: null });
       },
     });
   };
@@ -263,7 +246,7 @@ export function useFibRoomState({
           )
         : [],
     ineligibleTap: 'swallow',
-    anchorKey: guessRoundId,
+    anchorKey: guessAnchorKey,
     storage: { kind: 'local' },
     onPick: guessSeat,
   });
@@ -331,8 +314,6 @@ export function useFibRoomState({
     startRound,
     markAllBotsViewed,
     beginRound,
-    isGuessing,
-    toggleGuessMode,
     revealRound,
     redrawRound,
     restartGame,
@@ -393,7 +374,7 @@ export function useFibRoomState({
     closePublicView: () => setIsPublicViewOpen(false),
     identityAllRoles,
     isBotTakeoverActive: controlledSeat !== null,
-    isGuessing,
+    zoneInteraction: guessConfirmation.interaction,
     playerCount: state.numberOfPlayers,
     occupiedSeatCount: getFibOccupiedSeatCount(state),
     phase: state.phase,

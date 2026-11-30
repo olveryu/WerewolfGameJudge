@@ -406,7 +406,6 @@ export interface AvalonBottomActionsInput {
   readonly review: RoomReviewEntry | null;
   /** 提前刺杀选人模式（本地 UI 状态）：开启时底部区独占为座位盘点选提示 + 取消入口。 */
   readonly strikePickMode: boolean;
-  readonly onCancelEarlyStrikePress: () => void;
 }
 
 /**
@@ -480,17 +479,8 @@ function createAvalonPlayerActions(input: AvalonBottomActionsInput): RoomPlayerA
   // 提前刺杀：刺客个人常驻动作（不属于房主管理），白天阶段与阶段主按钮并存。
   if (vm.canEarlyStrike) {
     if (input.strikePickMode) {
-      // 选人模式独占底部区（对齐原选人弹窗对其他交互的阻断）：只留取消
-      // 入口与座位盘点选提示；点选由 Screen 的 seatPickHandler 消费，选中
-      // 后开刺杀二次确认。查看身份是局内常驻个人动作，已在上方入列。
-      secondary.push({
-        key: AVALON_EARLY_STRIKE_ACTION_KEY,
-        label: '取消刺杀',
-        audience: 'participant',
-        category: 'player',
-        state: { kind: 'ready', onPress: input.onCancelEarlyStrikePress },
-        testID: TESTIDS.avalonEarlyStrike,
-      });
+      // 选人模式独占行动区：行动区显示「选择中」并提供取消，点选由 Screen 的
+      // seatPickHandler 消费，选中后在行动区就地确认。
       message = '请选择要提前刺杀的玩家。刺中梅林坏人直接获胜，刺错好人直接获胜';
       return {
         message,
@@ -710,7 +700,6 @@ export interface AvalonRoomShellModelInput extends Omit<
   readonly onEarlyStrikePress: () => void;
   readonly review: RoomReviewEntry | null;
   readonly strikePickMode: boolean;
-  readonly onCancelEarlyStrikePress: () => void;
   readonly releaseBot: () => void;
 }
 
@@ -981,7 +970,6 @@ export function createAvalonRoomShellModel(input: AvalonRoomShellModelInput): Ro
       onEarlyStrikePress: input.onEarlyStrikePress,
       review: input.review,
       strikePickMode: input.strikePickMode,
-      onCancelEarlyStrikePress: input.onCancelEarlyStrikePress,
     }),
     controlledSeat: createControlledSeatModel({
       controlledSeat: input.controlledSeat,

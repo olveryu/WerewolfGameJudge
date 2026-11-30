@@ -22,7 +22,6 @@ import {
   allViewedConfirmBody,
   buildAssignRolesAction,
   buildClearSeatsAction,
-  buildEnabledHostAction,
   buildFillBotsAction,
   buildMarkBotsViewedAction,
   buildPendingAwareHostAction,
@@ -360,6 +359,10 @@ export function createUndercoverHostManagement(
               icon: 'repeat-outline',
               category: 'host',
               testID: TESTIDS.undercoverAllowRepeated,
+              confirmation: {
+                title: '允许重复词对？',
+                body: '当前分类没有未使用词对。只对下一局生效，之后各局仍按去重设置。',
+              },
             },
             controls.isSubmitting,
             controls.allowRepeated,
@@ -367,42 +370,9 @@ export function createUndercoverHostManagement(
         );
       break;
     case 'ongoing':
-      // 选人是房主本地模式：进入与退出是一对面板动作；选人中任务卡给
-      // 座位盘指示并以「取消选择」为退出。
-      if (controls.isSelecting) {
-        pendingActionKeys = [];
-        actions.push(
-          buildEnabledHostAction(
-            {
-              key: 'cancel-selection',
-              label: '取消选择',
-              icon: 'close-circle-outline',
-              category: 'host',
-              testID: TESTIDS.undercoverCancelSelection,
-            },
-            controls.cancelSelection,
-          ),
-        );
-        task = hostMessageTask('请选择要出局的玩家', {
-          escapeActionKey: 'cancel-selection',
-        });
-      } else {
-        pendingActionKeys = ['select-player'];
-        actions.push(
-          buildPendingAwareHostAction(
-            {
-              key: 'select-player',
-              label: '选择出局玩家',
-              icon: 'person-remove-outline',
-              category: 'host',
-              testID: TESTIDS.undercoverSelectPlayer,
-            },
-            controls.isSubmitting,
-            controls.beginSelection,
-          ),
-        );
-        task = hostActionTask('select-player');
-      }
+      // 出局是房主此刻必须做的事：座位直接可点，确认在行动区就地完成。
+      pendingActionKeys = [];
+      task = hostMessageTask('点座位选择出局的玩家');
       break;
     case 'ended': {
       pendingActionKeys =
