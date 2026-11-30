@@ -130,7 +130,7 @@ const PACKAGE_ADAPTERS = {
   'pixi.js': null,
   'pixi.js/browser': null,
   'pixi.js/unsafe-eval': null,
-  sonner: null,
+  sonner: 'packages/web/src/components/AppToaster.tsx',
 };
 /**
  * Overlays (docs/DESIGN.md「浮层」): pages pick one of the four purpose components — class 1

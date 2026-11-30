@@ -9,6 +9,7 @@ import {
   returnToActiveRoom,
 } from '@/features/room/navigation/roomFlowNavigation';
 import type { DispatchOutcome } from '@/platform/realtime/types';
+import { showActionAlert } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { configLog } from '@/utils/logger';
 
@@ -23,6 +24,7 @@ interface RoomConfigSubmissionInput<TState extends BaseGameState<string>> {
   readonly createRequest: () => RoomCreationRequest;
   readonly updateConfig: () => Promise<DispatchOutcome<TState>>;
   readonly creationLabel: string;
+  /** Leaves an edit for its room; without it the edit route returns to the room page. */
   readonly onEditSaved?: () => void;
 }
 
@@ -32,22 +34,23 @@ export function useRoomConfigSubmission<TState extends BaseGameState<string>>(
 ) {
   const creation = useRoomCreationController();
   const submission = useRoomCommandSubmission(input.getFailureMessage);
+  const returnToRoom = (roomCode: string) => {
+    if (input.onEditSaved === undefined) returnToActiveRoom(input.navigate, roomCode);
+    else input.onEditSaved();
+  };
   const submit = () => {
-    const { params, navigate } = input;
+    const { params } = input;
     if (params.mode === 'edit') {
       void submission
         .submit('保存设置', input.updateConfig, { actionKey: null })
         .then((success) => {
-          if (success) {
-            if (input.onEditSaved === undefined) returnToActiveRoom(navigate, params.roomCode);
-            else input.onEditSaved();
-          }
+          if (success) returnToRoom(params.roomCode);
         });
       return;
     }
     void creation
       .createRoom(input.createRequest())
-      .then((record) => replaceWithCreatedRoom(navigate, record.roomCode))
+      .then((record) => replaceWithCreatedRoom(input.navigate, record.roomCode))
       .catch((error: unknown) =>
         handleError(error, {
           label: input.creationLabel,
@@ -56,5 +59,23 @@ export function useRoomConfigSubmission<TState extends BaseGameState<string>>(
         }),
       );
   };
-  return { submit, isSubmitting: creation.isCreating || submission.isSubmitting };
+  /**
+   * The edit can no longer be saved (the room left the lobby, or this user is no longer its host):
+   * staying on the form only fails again, so the alert's only key returns to the room.
+   */
+  const rejectStaleEdit = () => {
+    const { params } = input;
+    if (params.mode !== 'edit') {
+      throw new Error('[FAIL-FAST] Only a room edit can become stale');
+    }
+    showActionAlert('无法保存设置', '房间状态或权限已变化，请返回房间查看。', {
+      text: '返回房间',
+      onPress: () => returnToRoom(params.roomCode),
+    });
+  };
+  return {
+    submit,
+    rejectStaleEdit,
+    isSubmitting: creation.isCreating || submission.isSubmitting,
+  };
 }

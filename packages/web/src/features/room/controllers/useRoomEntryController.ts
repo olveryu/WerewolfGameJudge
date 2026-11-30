@@ -126,6 +126,8 @@ export function useRoomEntryController<
         label: '加入房间',
         logger: roomScreenLog,
         alertMessage: '加入房间失败，请重试',
+        // The entry page has no retry or back key for this failure; the alert is its only way on.
+        feedback: 'alert',
       });
     });
 

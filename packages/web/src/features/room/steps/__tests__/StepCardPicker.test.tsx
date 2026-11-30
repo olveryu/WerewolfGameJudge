@@ -1,14 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import { TESTIDS } from '@/testids';
-import { alertStore, dismissAlert } from '@/utils/alert';
+import { showErrorToast } from '@/utils/alertPresets';
 
 import { StepCardPicker } from '../StepCardPicker';
 
-afterEach(() => {
-  const alert = alertStore.getSnapshot();
-  if (alert !== null) dismissAlert(alert.generation);
-});
+vi.mock('@/utils/alertPresets', () => ({ showErrorToast: vi.fn() }));
 
 describe('StepCardPicker', () => {
   it('renders generic cards and reports an unavailable card reason', () => {
@@ -25,7 +22,6 @@ describe('StepCardPicker', () => {
           ],
           onPick,
           onClose,
-          onAlertShown: vi.fn(),
         }}
       />,
     );
@@ -34,7 +30,7 @@ describe('StepCardPicker', () => {
     expect(screen.getByText('选择一张')).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId(TESTIDS.stepCardOption(0)));
-    expect(alertStore.getSnapshot()?.message).toBe('该卡牌已使用');
+    expect(showErrorToast).toHaveBeenCalledWith('暂不可选', '该卡牌已使用');
     expect(onPick).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByTestId(TESTIDS.stepCardOption(1)));

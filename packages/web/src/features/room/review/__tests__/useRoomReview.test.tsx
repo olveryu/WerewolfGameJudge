@@ -6,8 +6,8 @@
  */
 
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { toast } from 'sonner';
 
+import { toast } from '@/components/AppToaster';
 import { confirmView } from '@/features/room/confirm';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import { captureElementPngBase64 } from '@/features/room/services/captureElementPng';
@@ -23,7 +23,7 @@ vi.mock('@/features/room/services/captureElementPng', async (importOriginal) => 
   ...(await importOriginal<typeof import('@/features/room/services/captureElementPng')>()),
   captureElementPngBase64: vi.fn(),
 }));
-vi.mock('sonner', () => ({ toast: { success: vi.fn() } }));
+vi.mock('@/components/AppToaster', () => ({ toast: { success: vi.fn() } }));
 vi.mock('@/features/room/services/shareImage', () => ({
   shareImagesBase64: vi.fn(),
   uploadShareImages: vi.fn(),

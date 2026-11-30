@@ -10,7 +10,7 @@ import { FeedbackTab } from '../FeedbackTab';
 
 vi.mock('@/features/feedback/services/feedbackApi');
 vi.mock('@/utils/errorPipeline', () => ({ handleError: vi.fn() }));
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), info: vi.fn() } }));
+vi.mock('@/components/AppToaster', () => ({ toast: { success: vi.fn(), info: vi.fn() } }));
 
 function createDeferred<Value>() {
   let resolve!: (value: Value) => void;

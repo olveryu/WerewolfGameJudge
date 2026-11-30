@@ -7,7 +7,7 @@ import { PickerSheet } from '@/components/PickerSheet';
 import { Pressable } from '@/components/Pressable';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
-import { showDismissAlert } from '@/utils/alertPresets';
+import { showErrorToast } from '@/utils/alertPresets';
 
 import type { StepCardPickerModel } from './useStepInteraction';
 
@@ -20,7 +20,7 @@ const COPY = defineCopy({ unavailable: '暂不可选', cancel: '取消' });
 export function StepCardPicker({ model }: { readonly model: StepCardPickerModel | null }) {
   const shown = useOverlayContent(model);
   if (shown.content === null) return null;
-  const { title, hint, cards, onPick, onClose, onAlertShown } = shown.content;
+  const { title, hint, cards, onPick, onClose } = shown.content;
   return (
     <PickerSheet
       open={shown.open}
@@ -46,12 +46,7 @@ export function StepCardPicker({ model }: { readonly model: StepCardPickerModel 
                 data-testid={TESTIDS.stepCardOption(card.index)}
                 onClick={() => {
                   if (card.unavailableReason !== null) {
-                    showDismissAlert(
-                      COPY.unavailable,
-                      card.unavailableReason,
-                      undefined,
-                      onAlertShown,
-                    );
+                    showErrorToast(COPY.unavailable, card.unavailableReason);
                     return;
                   }
                   onPick(card.index);

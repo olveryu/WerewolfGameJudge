@@ -3,13 +3,14 @@
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { useCallback, useReducer, useRef } from 'react';
 
+import { presentRoomCommandFailure } from '@/features/room/link/presentRoomCommandFailure';
 import {
   getRoomCommandFailureReason,
   isSuccessfulRoomCommand,
 } from '@/features/room/link/roomCommandResult';
 import type { RoomSeatPendingAction } from '@/features/room/model/RoomSeatConfirmation';
+import { REENTER_ROOM_ACTION } from '@/features/room/navigation/roomFlowNavigation';
 import type { DispatchOutcome } from '@/platform/realtime/types';
-import { showErrorAlert } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { translateReasonCode } from '@/utils/errorUtils';
 import { roomScreenLog } from '@/utils/logger';
@@ -148,6 +149,7 @@ export function useRoomSeatController<TState extends BaseGameState<string>>({
         label,
         logger: roomScreenLog,
         alertMessage: '房间响应异常，请重新进入房间后重试',
+        feedback: REENTER_ROOM_ACTION,
       });
       return;
     }
@@ -161,7 +163,7 @@ export function useRoomSeatController<TState extends BaseGameState<string>>({
         ? `${action.toSeat + 1}号座位已被占用，请选择其他位置。`
         : translateReasonCode(reason);
     roomScreenLog.warn(`${action.kind} seat rejected`, { action, reason });
-    showErrorAlert(`${label}失败`, rejectionMessage);
+    presentRoomCommandFailure(`${label}失败`, result, rejectionMessage);
   }, [state, takeSeat]);
 
   return {

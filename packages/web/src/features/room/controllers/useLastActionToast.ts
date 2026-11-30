@@ -11,7 +11,8 @@
 
 import type { RoomSeatCommand } from '@game-judge/game-engine/platform/protocol/commands';
 import { useEffect, useRef } from 'react';
-import { toast } from 'sonner';
+
+import { toast } from '@/components/AppToaster';
 
 type RoomSeatCommandType = RoomSeatCommand<unknown>['type'];
 const ROOM_SEAT_KICK_COMMAND: RoomSeatCommandType = 'room.seat.kick';

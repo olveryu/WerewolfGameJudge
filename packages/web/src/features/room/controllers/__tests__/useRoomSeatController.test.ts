@@ -8,14 +8,14 @@ import {
   successfulRoomCommand,
   testRoomState,
 } from '@/test-utils/roomCommand';
-import { showAlert } from '@/utils/alert';
+import { showErrorToast } from '@/utils/alertPresets';
 
-vi.mock('@/utils/alert', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/utils/alert')>()),
-  showAlert: vi.fn(),
+vi.mock('@/utils/alertPresets', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/alertPresets')>()),
+  showErrorToast: vi.fn(),
 }));
 
-const mockShowAlert = showAlert as MockedFunction<typeof showAlert>;
+const mockShowErrorToast = showErrorToast as MockedFunction<typeof showErrorToast>;
 const state = testRoomState('werewolf');
 
 function createSuccess(): Promise<DispatchOutcome<typeof state>> {
@@ -64,6 +64,9 @@ describe('useRoomSeatController', () => {
     act(() => result.current.requestTakeSeat(4));
     await act(async () => result.current.confirm());
     await waitFor(() => expect(result.current.pendingAction).toBeNull());
-    expect(mockShowAlert).toHaveBeenCalledWith('入座失败', '5号座位已被占用，请选择其他位置。');
+    expect(mockShowErrorToast).toHaveBeenCalledWith(
+      '入座失败',
+      '5号座位已被占用，请选择其他位置。',
+    );
   });
 });

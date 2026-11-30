@@ -1,0 +1,101 @@
+/*
+ * The toast host (AppToaster.tsx): sonner lays out, stacks and animates the toasts; this sheet
+ * draws each one as the theme's card. Sonner inserts its own sheet at run time, after the app's,
+ * so every rule here leads with the host class to outrank sonner's selector of the same shape.
+ */
+
+/* Under the screen header (its 56px plus the notch inset), clear of the back key and room code. */
+.app-toaster[data-sonner-toaster] {
+  --app-toast-offset-top: calc(env(safe-area-inset-top) + var(--size-header) + var(--space-small));
+  --app-toast-offset-inline: var(--space-medium);
+  font-family: inherit;
+}
+
+.app-toaster .app-toast[data-styled='true'] {
+  gap: var(--space-small);
+  padding: var(--space-medium);
+  padding-inline-end: calc(var(--size-min-touch-target) + var(--space-tight));
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--surface-panel-shadow), var(--shadow-md);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+.app-toaster .app-toast[data-styled='true']:focus-visible {
+  outline: var(--border-width-thick) solid var(--color-primary);
+  outline-offset: var(--space-micro);
+}
+
+.app-toaster .app-toast[data-styled='true'] .app-toast-content {
+  gap: var(--space-micro);
+}
+
+.app-toaster .app-toast[data-styled='true'] .app-toast-title {
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  font-weight: var(--weight-semibold);
+}
+
+.app-toaster .app-toast[data-styled='true'] .app-toast-description {
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  color: var(--color-text-secondary);
+}
+
+.app-toaster .app-toast[data-styled='true'] .app-toast-icon {
+  align-self: flex-start;
+  width: var(--size-icon-md);
+  height: var(--line-body);
+  margin: 0;
+  color: var(--color-primary);
+}
+
+.app-toaster .app-toast[data-styled='true'] .app-toast-icon svg {
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+  margin: 0;
+}
+
+.app-toaster .app-toast[data-type='success'] .app-toast-icon {
+  color: var(--color-success-text);
+}
+
+.app-toaster .app-toast[data-type='warning'] .app-toast-icon {
+  color: var(--color-warning-text);
+}
+
+.app-toaster .app-toast[data-type='error'] .app-toast-icon {
+  color: var(--color-error-text);
+}
+
+/* The close key sits at the card's inline end; its hit area is the 44px touch target. */
+.app-toaster .app-toast[data-styled='true'] .app-toast-close {
+  inset-block-start: 0;
+  inset-inline: auto 0;
+  width: var(--size-min-touch-target);
+  height: var(--size-min-touch-target);
+  border: 0;
+  border-radius: var(--radius-round);
+  background: transparent;
+  color: var(--color-text-secondary);
+  transform: none;
+}
+
+.app-toaster .app-toast[data-styled='true']:hover .app-toast-close:hover {
+  border: 0;
+  background: var(--color-surface-hover);
+}
+
+.app-toaster .app-toast[data-styled='true'] .app-toast-close:focus-visible {
+  outline: var(--border-width-thick) solid var(--color-primary);
+  outline-offset: calc(var(--space-micro) * -1);
+  box-shadow: none;
+}
+
+.app-toaster .app-toast[data-styled='true'] .app-toast-close svg {
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}

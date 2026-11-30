@@ -3,14 +3,15 @@
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { useCallback, useMemo, useRef, useState } from 'react';
 
+import { presentRoomCommandFailure } from '@/features/room/link/presentRoomCommandFailure';
 import {
   getRoomCommandFailureReason,
   isSuccessfulRoomCommand,
 } from '@/features/room/link/roomCommandResult';
 import type { RoomProfileTarget } from '@/features/room/model/RoomCapabilities';
 import { getRoomOccupantUserId } from '@/features/room/model/RoomOccupant';
+import { REENTER_ROOM_ACTION } from '@/features/room/navigation/roomFlowNavigation';
 import type { DispatchOutcome } from '@/platform/realtime/types';
-import { showErrorAlert } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { translateReasonCode } from '@/utils/errorUtils';
 import { roomScreenLog } from '@/utils/logger';
@@ -95,13 +96,14 @@ export function useRoomProfileController<TState extends BaseGameState<string>>({
             if (isSuccessfulRoomCommand(result)) return;
             const reason = getRoomCommandFailureReason(result);
             roomScreenLog.warn(`${command.kind} seat rejected`, { seat: command.seat, reason });
-            showErrorAlert(`${command.label}失败`, translateReasonCode(reason));
+            presentRoomCommandFailure(`${command.label}失败`, result, translateReasonCode(reason));
           },
           (error: unknown) => {
             handleError(error, {
               label: command.label,
               logger: roomScreenLog,
               alertMessage: '房间响应异常，请重新进入房间后重试',
+              feedback: REENTER_ROOM_ACTION,
             });
           },
         )

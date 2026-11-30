@@ -3,8 +3,8 @@ import { NAME_STYLE_IDS } from '@game-judge/game-engine/product/rewards';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { toast } from 'sonner';
 
+import { toast } from '@/components/AppToaster';
 import type { User } from '@/contexts/AuthContext';
 import { loadClientProductUi } from '@/features/product/loadClientProductUi';
 import { NAME_STYLE_NAMES } from '@/features/product/model/cosmeticNames';
@@ -39,7 +39,7 @@ vi.mock('@/features/product/components/ResidentPreview', () => ({
   ResidentSceneLayer: () => null,
   ResidentAvatarTile: () => <span data-testid="resident-tile" />,
 }));
-vi.mock('sonner', () => ({
+vi.mock('@/components/AppToaster', () => ({
   toast: Object.assign(vi.fn(), { success: vi.fn(), warning: vi.fn(), info: vi.fn() }),
 }));
 

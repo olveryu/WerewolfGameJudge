@@ -7,8 +7,8 @@
 
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
-import { toast } from 'sonner';
 
+import { toast } from '@/components/AppToaster';
 import {
   captureElementPngBase64,
   captureElementSegmentedPngBase64,
@@ -39,7 +39,7 @@ vi.mock('@/features/room/services/shareImage', () => ({
   previewUploadedImages: vi.fn(),
 }));
 vi.mock('@/utils/miniProgram', () => ({ isMiniProgram: vi.fn(() => false) }));
-vi.mock('sonner', () => ({ toast: { success: vi.fn() } }));
+vi.mock('@/components/AppToaster', () => ({ toast: { success: vi.fn() } }));
 vi.mock('@/utils/errorPipeline', () => ({ handleError: vi.fn() }));
 
 const mockCapture = vi.mocked(captureElementPngBase64);

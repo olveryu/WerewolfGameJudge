@@ -4,7 +4,7 @@
  * Game code asks for confirmation only through the shared entries
  * `confirmAction` / `confirmView` in `features/room/confirm.ts`, so every
  * game's dialogs follow the same title, body and button rules. Single-button
- * notices (`showErrorAlert`, `showDismissAlert`, `showPrompt`) stay allowed.
+ * notices (`showErrorToast`, `showDismissAlert`, `showPrompt`) stay allowed.
  * The allowlist names each exception with its reason and the exact count.
  */
 

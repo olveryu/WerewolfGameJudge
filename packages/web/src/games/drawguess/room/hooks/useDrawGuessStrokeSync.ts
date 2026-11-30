@@ -15,12 +15,12 @@ import {
   type DrawingWidth,
   isDrawingColor,
 } from '@/features/drawing/model/drawing';
+import { presentRoomCommandFailure } from '@/features/room/link/presentRoomCommandFailure';
 import {
   getRoomCommandFailureReason,
   isSuccessfulRoomCommand,
 } from '@/features/room/link/roomCommandResult';
 import type { DrawGuessRoomSession } from '@/games/drawguess/model/DrawGuessRoomSession';
-import { showErrorAlert } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 
@@ -327,7 +327,7 @@ export function useDrawGuessStrokeSync({
       }
       if (isSuccessfulRoomCommand(result)) return;
       rollback();
-      showErrorAlert('撤销失败', getDrawGuessRoomCommandFailureMessage(result));
+      presentRoomCommandFailure('撤销失败', result, getDrawGuessRoomCommandFailureMessage(result));
     })();
   }, [authoritativeStrokes, flushPending, session]);
 
@@ -365,7 +365,11 @@ export function useDrawGuessStrokeSync({
         return;
       }
       if (!isSuccessfulRoomCommand(result)) {
-        showErrorAlert('清空失败', getDrawGuessRoomCommandFailureMessage(result));
+        presentRoomCommandFailure(
+          '清空失败',
+          result,
+          getDrawGuessRoomCommandFailureMessage(result),
+        );
       }
     })();
   }, [flushPending, session]);

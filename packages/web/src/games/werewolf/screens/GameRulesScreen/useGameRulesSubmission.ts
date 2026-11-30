@@ -16,7 +16,6 @@ import { useRoomConfigSubmission } from '@/features/room/controllers/useRoomConf
 import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
 import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSession';
 import { getWerewolfRoomCommandFailureMessage } from '@/games/werewolf/room/werewolfRoomCommandFailureMessage';
-import { showErrorAlert } from '@/utils/alertPresets';
 
 interface UseGameRulesSubmissionParams {
   readonly session: WerewolfRoomSession;
@@ -89,7 +88,7 @@ export function useGameRulesSubmission({
   return {
     submit: () => {
       if (!canEdit(session.getSnapshot())) {
-        showErrorAlert('无法保存设置', '房间状态或权限已变化，请返回房间查看。');
+        submission.rejectStaleEdit();
         return;
       }
       submission.submit();

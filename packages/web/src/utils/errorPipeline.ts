@@ -1,7 +1,7 @@
 /**
  * errorPipeline — Unified error handling for catch blocks
  *
- * Replaces the repetitive pattern of isAbortError guard → log → Sentry → showAlert
+ * Replaces the repetitive pattern of isAbortError guard → log → Sentry → user feedback
  * with a single `handleError(err, opts)` call. Classifies errors into:
  *   - **abort**: AbortError from fetch/navigation — log.warn only, no Sentry, no UI
  *   - **expected**: User input / rate-limit / known HTTP status — log.warn + UI feedback, no Sentry
@@ -9,19 +9,21 @@
  *
  * Also provides `fireAndForget()` for promise rejections that need the same
  * classification but no UI (background tasks).
- * Does NOT replace `AuthContext.handleAuthError` (which uses `setError` state, not showAlert).
+ * Does NOT replace `AuthContext.handleAuthError` (which uses `setError` state, not a toast).
  */
 
 import * as Sentry from '@sentry/react';
-import { toast } from 'sonner';
 
 import { NETWORK_ERROR } from '@/config/errorMessages';
 import { showAlert } from '@/utils/alert';
+import { type ErrorAlertAction, showActionAlert, showErrorToast } from '@/utils/alertPresets';
 import { getErrorMessage, isAbortError, isNetworkError } from '@/utils/errorUtils';
 
 import type { Logger as ModuleLogger } from './logger';
 
 type Logger = Pick<ModuleLogger, 'error' | 'warn'>;
+
+type Feedback = 'alert' | 'toast' | ErrorAlertAction | false;
 
 /** Options for `handleError()` */
 interface HandleErrorOptions {
@@ -38,15 +40,17 @@ interface HandleErrorOptions {
   expectedCodes?: number[];
 
   /**
-   * UI feedback mode:
-   * - 'alert' (default): show modal alert via showAlert
-   * - 'toast': show toast.error (use when called from within an open AlertModal callback)
-   * - false: suppress UI feedback entirely (background operations)
+   * UI feedback, titled `${label}失败` with the message under it:
+   * - 'toast' (default): an error toast; the user can carry on and retry in place
+   * - 'alert': a modal alert with 确定, only when the toast cannot stand in (the alert is the
+   *   screen's only way on)
+   * - an `ErrorAlertAction`: a modal alert whose only key is the action the message asks for
+   * - false: no UI (background work, or the caller shows the failure in place)
    */
-  feedback?: 'alert' | 'toast' | false;
+  feedback?: Feedback;
 
   /**
-   * Custom alert/toast message. Defaults to `getErrorMessage(err)`.
+   * Custom feedback message. Defaults to `getErrorMessage(err)`.
    */
   alertMessage?: string;
 
@@ -86,7 +90,7 @@ function extractStatusCode(err: unknown): number | undefined {
  */
 export function handleError(err: unknown, opts: HandleErrorOptions): void {
   const { label, logger, expectedCodes, alertMessage, isExpected } = opts;
-  const feedbackMode: 'alert' | 'toast' | false = opts.feedback ?? 'alert';
+  const feedbackMode: Feedback = opts.feedback ?? 'toast';
 
   // ── Abort: log.warn only, no Sentry, no UI ──
   if (isAbortError(err)) {
@@ -97,11 +101,7 @@ export function handleError(err: unknown, opts: HandleErrorOptions): void {
   // ── Network error: log.warn, no Sentry, show network-specific message ──
   if (isNetworkError(err)) {
     logger.warn(`[${label}] network error`, err);
-    if (feedbackMode === 'alert') {
-      showAlert(`${label}失败`, NETWORK_ERROR);
-    } else if (feedbackMode === 'toast') {
-      toast.error(NETWORK_ERROR);
-    }
+    showFeedback(feedbackMode, label, NETWORK_ERROR);
     return;
   }
 
@@ -127,14 +127,13 @@ export function handleError(err: unknown, opts: HandleErrorOptions): void {
     });
   }
 
-  // ── UI feedback ──
-  if (feedbackMode === false) return;
+  showFeedback(feedbackMode, label, alertMessage ?? getErrorMessage(err));
+}
 
-  const message = alertMessage ?? getErrorMessage(err);
-
-  if (feedbackMode === 'toast') {
-    toast.error(message);
-  } else {
-    showAlert(`${label}失败`, message);
-  }
+function showFeedback(mode: Feedback, label: string, message: string): void {
+  if (mode === false) return;
+  const title = `${label}失败`;
+  if (mode === 'toast') showErrorToast(title, message);
+  else if (mode === 'alert') showAlert(title, message);
+  else showActionAlert(title, message, mode);
 }

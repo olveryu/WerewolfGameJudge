@@ -8,8 +8,8 @@ import { PITY_THRESHOLD } from '@game-judge/game-engine/product/rewards';
 import { useQueryClient } from '@tanstack/react-query';
 import { Suspense, use, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { toast } from 'sonner';
 
+import { toast } from '@/components/AppToaster';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import { ScreenHeader } from '@/components/ScreenHeader';

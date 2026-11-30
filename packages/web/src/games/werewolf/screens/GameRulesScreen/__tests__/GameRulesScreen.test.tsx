@@ -31,7 +31,8 @@ import {
 import { successfulRoomCommand } from '@/test-utils/roomCommand';
 import { buildWerewolfTestState } from '@/test-utils/werewolfState';
 import { TESTIDS } from '@/testids';
-import { showAlert, showAlertWithGeneration } from '@/utils/alert';
+import { showAlertWithGeneration } from '@/utils/alert';
+import { showErrorToast } from '@/utils/alertPresets';
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuthContext: vi.fn() }));
 vi.mock('@/contexts/ServiceContext', () => ({ useServices: vi.fn() }));
@@ -39,6 +40,10 @@ vi.mock('@/utils/alert', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/utils/alert')>()),
   showAlert: vi.fn(),
   showAlertWithGeneration: vi.fn(),
+}));
+vi.mock('@/utils/alertPresets', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/alertPresets')>()),
+  showErrorToast: vi.fn(),
 }));
 
 const ROLES: readonly RoleId[] = ['wolf', 'seer', 'villager'];
@@ -147,7 +152,7 @@ describe('GameRulesScreen', () => {
     fireEvent.click(ruleSwitch('isSheriffElectionEnabled'));
 
     await waitFor(() =>
-      expect(showAlert).toHaveBeenCalledWith('保存规则偏好失败', expect.any(String)),
+      expect(showErrorToast).toHaveBeenCalledWith('保存规则偏好失败', expect.any(String)),
     );
     expect(ruleSwitch('isSheriffElectionEnabled')).toBeChecked();
     expect(onRulesChange).toHaveBeenLastCalledWith({ isSheriffElectionEnabled: true });
@@ -177,7 +182,9 @@ describe('GameRulesScreen', () => {
 
     fireEvent.click(screen.getByTestId(TESTIDS.gameRulesSubmitButton));
 
-    await waitFor(() => expect(showAlert).toHaveBeenCalledWith('创建房间失败', expect.any(String)));
+    await waitFor(() =>
+      expect(showErrorToast).toHaveBeenCalledWith('创建房间失败', expect.any(String)),
+    );
     expect(router.state.location.pathname).toBe('/');
   });
 

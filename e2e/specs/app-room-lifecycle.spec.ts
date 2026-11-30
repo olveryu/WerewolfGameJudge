@@ -5,6 +5,7 @@ import { closeAll, createPlayerContexts } from '../fixtures/app.fixture';
 import { confirmAlert } from '../helpers/alerts';
 import { enterRoomCodeViaNumPad, submitJoinRoom } from '../helpers/home';
 import { setupNPlayerGame } from '../helpers/multi-player';
+import { expectToast } from '../helpers/toasts';
 import { HomePage } from '../pages/HomePage';
 
 /**
@@ -118,8 +119,7 @@ test.describe('App — Room Lifecycle', () => {
       // Try to continue — board validation rejects before the Rules step
       await config.pressNext();
 
-      await expect(page.getByTestId(TESTIDS.alertTitle)).toHaveText('配置有误', { timeout: 5000 });
-      await expect(page.getByTestId(TESTIDS.alertMessage)).toHaveText('请至少选择一个角色');
+      await expectToast(page, '配置有误', '请至少选择一个角色');
     } finally {
       await closeAll(fixture);
     }

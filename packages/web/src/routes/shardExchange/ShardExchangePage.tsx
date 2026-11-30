@@ -12,8 +12,8 @@ import {
 } from '@game-judge/game-engine/product/rewards';
 import { type RefObject, Suspense, use, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { toast } from 'sonner';
 
+import { toast } from '@/components/AppToaster';
 import { Button } from '@/components/Button';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Spinner } from '@/components/Spinner';

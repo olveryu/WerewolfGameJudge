@@ -1,5 +1,4 @@
 /** Admin grant orchestration with persisted request identity and explicit uncertain outcomes. */
-import * as Sentry from '@sentry/react';
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 
@@ -15,12 +14,14 @@ import {
   readAdminRewardOperation,
   writeAdminRewardOperation,
 } from '@/features/admin/services/adminRewardOperationStore';
-import { showAlert } from '@/utils/alert';
+import { handleError } from '@/utils/errorPipeline';
 import { log } from '@/utils/logger';
 
 import { adminQueryOptions } from './adminQueryOptions';
 
 const adminLog = log.extend('AdminRewards');
+/** Statuses with which the server refused the grant: nothing was granted. */
+const REJECTED_GRANT_STATUSES: readonly number[] = [400, 401, 403, 404, 409];
 type GrantState =
   | { kind: 'draft' }
   | { kind: 'review'; input: AdminRewardInput }
@@ -72,7 +73,14 @@ export function useAdminRewardGrant(userId: string) {
       setState({ kind: 'success', grant });
       void rewards.refetch();
     } catch (cause) {
-      if (cause instanceof AdminApiError && [400, 401, 403, 404, 409].includes(cause.status)) {
+      // The page shows the failure in place (`error`, and the unresolved notice), so no toast.
+      handleError(cause, {
+        label: '发放奖励',
+        logger: adminLog,
+        feedback: false,
+        expectedCodes: [...REJECTED_GRANT_STATUSES],
+      });
+      if (cause instanceof AdminApiError && REJECTED_GRANT_STATUSES.includes(cause.status)) {
         if (cause.status !== 401 && cause.status !== 403) {
           clearAdminRewardOperation(userId);
           setState({ kind: 'draft' });
@@ -85,14 +93,9 @@ export function useAdminRewardGrant(userId: string) {
               : cause.status === 409
                 ? '发放编号冲突，请核对发放记录'
                 : '发放参数无效，请检查数量和备注';
-        adminLog.warn('Grant rejected', cause);
         setError(message);
-        showAlert('发放失败', message);
       } else {
-        adminLog.error('Grant outcome unconfirmed', cause);
-        Sentry.captureException(cause);
         setError('尚未确认到账结果，请重试本次发放');
-        showAlert('发放结果待确认', '请重试本次发放，不要新建相同奖励');
       }
     } finally {
       isSubmittingRef.current = false;

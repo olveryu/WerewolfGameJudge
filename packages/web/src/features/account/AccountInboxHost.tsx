@@ -5,8 +5,8 @@
  */
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { toast } from 'sonner';
 
+import { toast } from '@/components/AppToaster';
 import { useServices } from '@/contexts/ServiceContext';
 import { gachaStatusOptions } from '@/features/gacha/queries/gachaQueryOptions';
 import { platformEnvironment } from '@/platform/env/PlatformEnvironment';

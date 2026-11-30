@@ -4,11 +4,11 @@ import type {
   RoomSeatTapIntent,
   RoomSeatTapResolverInput,
 } from '@/features/room/model/RoomSeatTap';
-import { showErrorAlert } from '@/utils/alertPresets';
+import { showErrorToast } from '@/utils/alertPresets';
 
 import { createRoomSeatPressHandler } from '../createRoomSeatPressHandler';
 
-vi.mock('@/utils/alertPresets', () => ({ showErrorAlert: vi.fn() }));
+vi.mock('@/utils/alertPresets', () => ({ showErrorToast: vi.fn() }));
 
 const state = { phase: 'lobby' };
 const target = { seat: 2, userId: 'player' };
@@ -66,7 +66,7 @@ describe('createRoomSeatPressHandler', () => {
       currentSeat: 0,
       disabledReason: '不能入座',
     });
-    expect(showErrorAlert).toHaveBeenCalledWith('不可选择', '不能入座');
+    expect(showErrorToast).toHaveBeenCalledWith('不可选择', '不能入座');
     expect(profile.open).not.toHaveBeenCalled();
     expect(seatController.requestTakeSeat).not.toHaveBeenCalled();
     expect(seatController.requestMoveSeat).not.toHaveBeenCalled();
@@ -81,9 +81,9 @@ describe('createRoomSeatPressHandler', () => {
       expect(seatController.requestTakeSeat).not.toHaveBeenCalled();
       expect(seatController.requestMoveSeat).not.toHaveBeenCalled();
       if (disabledReason === undefined) {
-        expect(showErrorAlert).not.toHaveBeenCalled();
+        expect(showErrorToast).not.toHaveBeenCalled();
       } else {
-        expect(showErrorAlert).toHaveBeenCalledWith('不可选择', disabledReason);
+        expect(showErrorToast).toHaveBeenCalledWith('不可选择', disabledReason);
       }
     },
   );

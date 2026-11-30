@@ -1,12 +1,12 @@
 /** Shared room QR visibility, link copy, and image share controller. */
 
 import { useCallback, useMemo, useState } from 'react';
-import { toast } from 'sonner';
 
+import { toast } from '@/components/AppToaster';
 import type { RoomShareModel } from '@/features/room/model/RoomShare';
 import { buildRoomUrl, shareOrCopyRoomLink } from '@/features/room/services/roomShare';
 import { shareRoomQRCode } from '@/features/room/services/shareRoomQRCode';
-import { showErrorAlert } from '@/utils/alertPresets';
+import { showErrorToast } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 
@@ -42,7 +42,7 @@ export function useRoomShareController({
         case 'cancelled':
           return;
         case 'failed':
-          showErrorAlert('链接分享失败', '无法复制链接，请手动分享房间号');
+          showErrorToast('链接分享失败', '无法复制链接，请手动分享房间号');
           return;
       }
     } catch (error) {

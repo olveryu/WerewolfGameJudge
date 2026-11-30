@@ -27,7 +27,7 @@ import {
 } from '@/features/settings/rememberedGameConfigs';
 import { isExpectedStorageError } from '@/features/settings/services/userSettingsStorage';
 import type { RoomLink } from '@/platform/realtime/types';
-import { showErrorAlert } from '@/utils/alertPresets';
+import { showErrorToast } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { configLog } from '@/utils/logger';
 
@@ -192,15 +192,15 @@ export function useGameConfigScreenState<
 
   const submit = useCallback(() => {
     if (!canEditSnapshot(session.getSnapshot())) {
-      showErrorAlert('无法保存设置', '房间状态或权限已变化，请返回房间查看。');
+      submission.rejectStaleEdit();
       return;
     }
     if (issue !== null) {
-      showErrorAlert('设置有误', issue.message);
+      showErrorToast('设置有误', issue.message);
       return;
     }
     if (gate !== undefined && !gate.isReady) {
-      showErrorAlert(gate.blockedTitle, gate.blockedMessage);
+      showErrorToast(gate.blockedTitle, gate.blockedMessage);
       return;
     }
     submission.submit();

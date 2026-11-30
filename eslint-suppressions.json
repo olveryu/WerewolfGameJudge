@@ -24,11 +24,6 @@
       "count": 1
     }
   },
-  "packages/web/src/components/AppToaster.tsx": {
-    "no-restricted-imports": {
-      "count": 2
-    }
-  },
   "packages/web/src/components/GameStatsPanel.tsx": {
     "no-restricted-syntax": {
       "count": 1
@@ -47,32 +42,12 @@
       "count": 2
     }
   },
-  "packages/web/src/features/account/AccountInboxHost.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "packages/web/src/features/admin/queries/useAdminRewardGrant.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "packages/web/src/features/auth/LoginDialog.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "packages/web/src/features/drawing/components/DrawingToolbar.tsx": {
     "@typescript-eslint/no-restricted-types": {
       "count": 1
     },
     "no-restricted-syntax": {
       "count": 8
-    }
-  },
-  "packages/web/src/features/feedback/components/FeedbackTab.tsx": {
-    "no-restricted-imports": {
-      "count": 1
     }
   },
   "packages/web/src/features/gacha/machine/CapsuleMachine.tsx": {
@@ -87,16 +62,6 @@
     }
   },
   "packages/web/src/features/gacha/machine/capsuleMachineRenderer.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "packages/web/src/features/gacha/queries/useAutoClaimDailyReward.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "packages/web/src/features/maintenance/MaintenanceGate.tsx": {
     "no-restricted-imports": {
       "count": 1
     }
@@ -324,26 +289,6 @@
       "count": 2
     }
   },
-  "packages/web/src/features/room/controllers/useLastActionToast.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "packages/web/src/features/room/controllers/useRoleViewing.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "packages/web/src/features/room/controllers/useRoomCommandSubmission.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "packages/web/src/features/room/controllers/useRoomShareController.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "packages/web/src/features/room/review/components/ReviewImageBlock.tsx": {
     "no-restricted-syntax": {
       "count": 4
@@ -351,16 +296,6 @@
   },
   "packages/web/src/features/room/review/components/RoomReviewExportStage.tsx": {
     "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "packages/web/src/features/room/review/useRoomReviewExport.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "packages/web/src/features/room/steps/useStepInteraction.ts": {
-    "no-restricted-imports": {
       "count": 1
     }
   },
@@ -384,11 +319,6 @@
       "count": 1
     }
   },
-  "packages/web/src/games/undercover/room/hooks/useUndercoverRoundControls.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "packages/web/src/games/werewolf/components/AIChatBubble/AIChatBubble.tsx": {
     "no-restricted-syntax": {
       "count": 3
@@ -402,11 +332,6 @@
   "packages/web/src/games/werewolf/room/components/SheriffElectionReadOnly.tsx": {
     "no-restricted-syntax": {
       "count": 2
-    }
-  },
-  "packages/web/src/games/werewolf/screens/ConfigScreen/useConfigScreenState.ts": {
-    "no-restricted-imports": {
-      "count": 1
     }
   },
   "packages/web/src/instrument.ts": {
@@ -434,20 +359,12 @@
       "count": 3
     }
   },
-  "packages/web/src/routes/appearance/useAppearanceSave.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "packages/web/src/routes/bench/SceneBench.tsx": {
     "no-restricted-syntax": {
       "count": 3
     }
   },
   "packages/web/src/routes/gacha/GachaPage.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    },
     "no-restricted-syntax": {
       "count": 2
     }
@@ -485,15 +402,7 @@
       "count": 2
     }
   },
-  "packages/web/src/routes/settings/SettingsPage.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "packages/web/src/routes/shardExchange/ShardExchangePage.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    },
     "no-restricted-syntax": {
       "count": 1
     }
@@ -555,7 +464,7 @@
   },
   "packages/web/src/utils/errorPipeline.ts": {
     "no-restricted-imports": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/web/src/utils/logger.ts": {

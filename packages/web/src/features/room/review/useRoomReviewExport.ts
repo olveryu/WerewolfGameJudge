@@ -20,8 +20,8 @@
 
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { toast } from 'sonner';
 
+import { toast } from '@/components/AppToaster';
 import { resolvePanelDialogWidth } from '@/components/panelDialogSize';
 import {
   captureElementPngBase64,

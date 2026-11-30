@@ -10,7 +10,8 @@ import {
   readAdminCredential,
   writeAdminCredential,
 } from '@/features/admin/services/adminCredentialStore';
-import { showAlert, showPrompt } from '@/utils/alert';
+import { showPrompt } from '@/utils/alert';
+import { showErrorToast } from '@/utils/alertPresets';
 import { debugLogStore } from '@/utils/debugLogStore';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
@@ -31,7 +32,7 @@ export function useRoomTitleActions() {
       if (!valid) {
         clearAdminCredential();
         roomScreenLog.warn('Admin password rejected');
-        showAlert('打开调试日志失败', '管理员密码无效，请重试');
+        showErrorToast('打开调试日志失败', '管理员密码无效，请重试');
         return;
       }
       writeAdminCredential(credential);
