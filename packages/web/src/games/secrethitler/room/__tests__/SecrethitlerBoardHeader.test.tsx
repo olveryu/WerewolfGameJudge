@@ -6,7 +6,7 @@ import {
 } from '@game-judge/game-engine/games/secrethitler/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 
@@ -440,10 +440,10 @@ it('keeps terminal details behind the shared record dialog and preserves results
   await user.click(within(policyDialog).getByRole('button', { name: '关闭自由派政策 1' }));
   expect(screen.getByRole('dialog', { name: '对局记录' })).toBeVisible();
   await user.click(screen.getByRole('button', { name: '关闭详情' }));
-  expect(onClose).toHaveBeenCalledOnce();
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
 });
 
-it('opens the match record from a green hand card only when public records are available', () => {
+it('opens the match record from a green hand card only when public records are available', async () => {
   const states = buildSecrethitlerPhaseStates();
   const viewing = states.get('viewing');
   const election = states.get('election');
@@ -487,7 +487,9 @@ it('opens the match record from a green hand card only when public records are a
   fireEvent.click(record);
   expect(screen.getByRole('dialog', { name: '对局记录' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: '关闭详情' }));
-  expect(screen.queryByRole('dialog', { name: '对局记录' })).not.toBeInTheDocument();
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: '对局记录' })).not.toBeInTheDocument(),
+  );
 });
 
 it('automatically opens the acting president hand when reconnecting', () => {

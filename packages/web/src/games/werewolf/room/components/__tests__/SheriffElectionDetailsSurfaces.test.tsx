@@ -1,6 +1,6 @@
 /** Presentational coverage for sheriff-election details. */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { SheriffElectionDialog } from '@/games/werewolf/room/components/SheriffElectionDetailsSurfaces';
 import { buildSheriffElectionBoardStatus } from '@/games/werewolf/room/day/sheriffElectionBoardStatus';
@@ -48,13 +48,13 @@ describe('sheriff-election details', () => {
     expect(screen.queryByTestId(TESTIDS.sheriffDetailsButton)).not.toBeInTheDocument();
   });
 
-  it('renders and closes the details dialog', () => {
+  it('renders and closes the details dialog', async () => {
     const close = vi.fn();
     render(<SheriffElectionDialog model={model} onClose={close} />);
 
     expect(screen.getByRole('dialog', { name: '警长竞选详情' })).toBeInTheDocument();
     expect(screen.getByTestId(TESTIDS.sheriffElectionPanel)).toBeInTheDocument();
     fireEvent.click(screen.getByTestId(TESTIDS.roomDialogCloseButton));
-    expect(close).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
   });
 });

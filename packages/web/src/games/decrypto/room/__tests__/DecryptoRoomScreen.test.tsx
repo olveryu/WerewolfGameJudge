@@ -194,10 +194,10 @@ it('opens the same guide in the room without navigating', async () => {
   expect(screen.getByRole('dialog', { name: '解码战玩法' })).toBeInTheDocument();
   expect(screen.getByText(/4–8 人分成两队/)).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: '关闭详情' }));
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   await user.click(screen.getByRole('button', { name: '玩法' }));
   await user.keyboard('{Escape}');
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });
 
 it('explains the minimum team size when a blocked move is tapped instead of submitting', async () => {

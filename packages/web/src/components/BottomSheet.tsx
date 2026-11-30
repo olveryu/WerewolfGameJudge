@@ -2,7 +2,7 @@ import './BottomSheet.css';
 
 import type { ReactNode } from 'react';
 
-import { AppDialog } from '@/components/AppDialog';
+import { AppDialog, useExitThenClose } from '@/components/AppDialog';
 import { IconButton } from '@/components/IconButton';
 import IconClose from '~icons/ion/close';
 
@@ -19,7 +19,8 @@ export interface BottomSheetHeader {
  * The sheet shell under `PickerSheet` and `InfoSheet` (pages use those, never this): docked to the
  * bottom edge on a phone, lifted off it into a centred card from 600px (`AppDialog.css`,
  * Material 3 large-screen guidance). Always dismissible by the backdrop, Escape or the caller:
- * a sheet never holds the user. Mounted means open; the caller owns visibility. With `header` the
+ * a sheet never holds the user. Mounted means open; the caller owns visibility, and a close from
+ * inside plays the exit before `onClose` (`useExitThenClose`). With `header` the
  * sheet draws the title row itself and pads and scrolls the children under it (and `footer`, a
  * row that stays put below them); without it the title is only the accessible name and the
  * children lay out the whole sheet.
@@ -49,12 +50,14 @@ export function BottomSheet({
   readonly footer?: ReactNode;
   readonly children: ReactNode;
 }) {
+  const { open, requestClose, onExitComplete } = useExitThenClose(onClose);
   return (
     <AppDialog.Root
-      open
+      open={open}
       onOpenChange={(details) => {
-        if (!details.open) onClose();
+        if (!details.open) requestClose();
       }}
+      onExitComplete={onExitComplete}
     >
       <AppDialog.Portal>
         <AppDialog.Backdrop tone="scrim" />
@@ -72,7 +75,7 @@ export function BottomSheet({
                 <IconButton
                   label={cornerCloseLabel}
                   icon={<IconClose aria-hidden />}
-                  onClick={onClose}
+                  onClick={requestClose}
                 />
               </span>
             )}
@@ -90,7 +93,7 @@ export function BottomSheet({
                   <IconButton
                     label={header.closeLabel}
                     icon={<IconClose aria-hidden />}
-                    onClick={onClose}
+                    onClick={requestClose}
                   />
                 )}
               </header>
