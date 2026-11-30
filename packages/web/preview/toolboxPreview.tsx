@@ -10,6 +10,7 @@ import { useMemo } from 'react';
 import { MemoryRouter, Route, Routes, useNavigate, useParams } from 'react-router';
 
 import { AlertHostSlot } from '@/components/AlertHostSlot';
+import { AppToaster } from '@/components/AppToaster';
 import { AuthProvider, useAuthContext } from '@/contexts/AuthContext';
 import { ServiceProvider } from '@/contexts/ServiceContext';
 import { ToolboxConfigScreen } from '@/games/toolbox/config/ToolboxConfigScreen';
@@ -235,6 +236,7 @@ function ToolboxPreviewScreen({
               <AuthenticatedPreviewRoutes link={link} />
             </div>
             <AlertHostSlot />
+            <AppToaster />
           </AuthProvider>
         </MemoryRouter>
       </ServiceProvider>

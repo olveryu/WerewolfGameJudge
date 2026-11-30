@@ -7,6 +7,7 @@ import { useMemo } from 'react';
 import { MemoryRouter, Route, Routes, useNavigate, useParams } from 'react-router';
 
 import { AlertHostSlot } from '@/components/AlertHostSlot';
+import { AppToaster } from '@/components/AppToaster';
 import { AuthProvider, useAuthContext } from '@/contexts/AuthContext';
 import { ServiceProvider } from '@/contexts/ServiceContext';
 import { createGameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
@@ -161,6 +162,7 @@ function SecrethitlerPreviewScreen({
               <AuthenticatedPreviewRoutes phase={phase} viewerSeat={viewerSeat} />
             </div>
             <AlertHostSlot />
+            <AppToaster />
           </AuthProvider>
         </MemoryRouter>
       </ServiceProvider>
