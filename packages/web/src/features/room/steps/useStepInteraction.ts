@@ -1,4 +1,3 @@
-import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import {
   defineCopy,
   type PresentedAction,
@@ -24,18 +23,15 @@ import { showNoticeToast } from '@/utils/alertPresets';
 
 export type StepSelection = Pick<StepSubmission, 'actionKey' | 'seats' | 'cardIndex'>;
 
-/** How long the reason for an unavailable seat replaces the zone's seat hint. */
-export const STEP_SEAT_NOTICE_DURATION_MS = 5000;
-
 const COPY = defineCopy({
   actionUnavailable: '暂不可操作',
+  seatUnavailable: '暂不可选',
   confirmAction: '确认{action}',
   confirm: '确定',
   view: '查看',
   seatHint: '点座位{action}',
   seatHintWithKeys: '点座位{action}，或选择下方操作',
   selecting: '{action}：已选 {count} 人，最多 {max} 人',
-  seatReason: '{seat}：{reason}',
 });
 
 export interface StepConfirmation {
@@ -150,14 +146,12 @@ export function useStepInteraction(input: UseStepInteractionInput): StepInteract
   const activeAction =
     soleSeatAction ?? findArmedSeatAction(presentation, selectionDraft.draft.actionKey);
   const isSeatTapDirect = soleSeatAction !== null;
-  const seatNotice = useSeatNotice(contextKey);
   const seatPicking = useStepSeatSelection({
     presentation,
     activeAction,
     selectionDraft,
     isSuspended,
     hasPendingCommand,
-    onUnavailableSeat: seatNotice.show,
   });
   useClearStaleStepSelectionDraft(presentation, activeAction, selectionDraft);
   const submitSelection = useStepSubmission({
@@ -225,12 +219,11 @@ export function useStepInteraction(input: UseStepInteractionInput): StepInteract
     }),
     interaction,
     seatHint:
-      seatNotice.text ??
-      (soleSeatAction !== null && !isSuspended && interaction === null
+      soleSeatAction !== null && !isSuspended && interaction === null
         ? renderCopy(actions.length > 0 ? COPY.seatHintWithKeys : COPY.seatHint, {
             action: soleSeatAction.label,
           })
-        : null),
+        : null,
   };
 }
 
@@ -269,30 +262,6 @@ function listZoneActions(
 ): readonly PresentedAction[] {
   if (presentation === null || presentation.pendingResult !== null) return [];
   return presentation.actions.filter((action) => action.key !== soleSeatAction?.key);
-}
-
-/** The reason an unavailable seat gave, held for a few seconds in place of the seat hint. */
-function useSeatNotice(contextKey: string) {
-  const [notice, setNotice] = useState<{
-    readonly contextKey: string;
-    readonly text: string;
-  } | null>(null);
-  const current = notice !== null && notice.contextKey === contextKey ? notice : null;
-  if (notice !== null && current === null) setNotice(null);
-  useEffect(() => {
-    if (current === null) return;
-    const timer = setTimeout(() => setNotice(null), STEP_SEAT_NOTICE_DURATION_MS);
-    return () => clearTimeout(timer);
-  }, [current]);
-  const show = useCallback(
-    (seat: number, reason: string) =>
-      setNotice({
-        contextKey,
-        text: renderCopy(COPY.seatReason, { seat: formatSeat(seat), reason }),
-      }),
-    [contextKey],
-  );
-  return { text: current?.text ?? null, show };
 }
 
 interface StepAsk {
@@ -669,10 +638,8 @@ function useStepSeatSelection(input: {
   readonly selectionDraft: ScopedDraft<StepSelectionDraft>;
   readonly isSuspended: boolean;
   readonly hasPendingCommand: boolean;
-  readonly onUnavailableSeat: (seat: number, reason: string) => void;
 }) {
   const { presentation, activeAction, selectionDraft, isSuspended, hasPendingCommand } = input;
-  const { onUnavailableSeat } = input;
   const picking = useSeatPicking({
     active: activeAction !== null && !isSuspended && !hasPendingCommand,
     mode: activeAction?.max === 1 ? 'replace' : 'toggle',
@@ -726,12 +693,12 @@ function useStepSeatSelection(input: {
       }
       const reason = model.unavailableReasons[seat];
       if (reason !== undefined) {
-        onUnavailableSeat(seat, reason);
+        showNoticeToast(COPY.seatUnavailable, reason);
         return true;
       }
       return handlePickingSeatTap(seat);
     },
-    [activeAction, handlePickingSeatTap, hasPendingCommand, isSuspended, model, onUnavailableSeat],
+    [activeAction, handlePickingSeatTap, hasPendingCommand, isSuspended, model],
   );
   const reset = useCallback(() => {
     if (activeAction === null) {

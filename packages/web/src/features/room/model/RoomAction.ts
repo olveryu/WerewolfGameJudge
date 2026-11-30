@@ -9,6 +9,9 @@ export type RoomActionState =
   | { readonly kind: 'busy' }
   | { readonly kind: 'blocked'; readonly reason: string | null };
 
+/** What a blocked action says when its owner gave no reason. */
+export const ACTION_UNAVAILABLE_FALLBACK_REASON = '当前暂不可用';
+
 export const COMMAND_IN_FLIGHT_REASON = '有操作正在提交，请稍候';
 
 /** Resolves the shared single-flight state for one command-backed action. */
