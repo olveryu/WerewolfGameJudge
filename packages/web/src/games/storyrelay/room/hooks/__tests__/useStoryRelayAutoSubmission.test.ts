@@ -11,13 +11,19 @@ import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/ro
 import { act, renderHook } from '@testing-library/react';
 
 import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
+import { presentRoomGone } from '@/features/room/link/presentRoomCommandFailure';
 import type { StoryRelayRoomSession } from '@/games/storyrelay/model/StoryRelayRoomSession';
 import type { ReadyLinkSnapshot } from '@/platform/realtime/types';
 import { readyLinkSnapshot } from '@/test-utils/linkSnapshot';
+import { handleError } from '@/utils/errorPipeline';
 
 import { useStoryRelayAutoSubmission } from '../useStoryRelayAutoSubmission';
 
 vi.mock('@/utils/errorPipeline', () => ({ handleError: vi.fn() }));
+vi.mock('@/features/room/link/presentRoomCommandFailure', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/room/link/presentRoomCommandFailure')>()),
+  presentRoomGone: vi.fn(),
+}));
 
 function createCollection() {
   let sequence = 0;
@@ -269,4 +275,20 @@ it('lets a non-host player submit only their own seat, never bot seats', async (
     text: '我的稿件',
   });
   expect(dispatch.mock.calls[0]![1]).toMatchObject({ controlledSeat: null });
+});
+
+it('leaves for Home through the room-gone alert when the room no longer exists', async () => {
+  const fixture = createCollection();
+  fixture.dispatch.mockResolvedValueOnce({
+    kind: 'rejected',
+    commandId: 'gone',
+    reason: 'no_state',
+  });
+  const { result } = fixture.mount();
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(result.current.status).toBe('failed');
+  expect(presentRoomGone).toHaveBeenCalledExactlyOnceWith('提交故事稿件失败');
+  expect(handleError).not.toHaveBeenCalled();
 });

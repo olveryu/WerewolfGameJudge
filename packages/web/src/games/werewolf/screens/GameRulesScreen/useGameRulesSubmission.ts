@@ -22,7 +22,7 @@ interface UseGameRulesSubmissionParams {
   readonly roles: readonly RoleId[];
   readonly rules: GameRuleOverrides;
   readonly existingRoomCode: string | undefined;
-  readonly onEditSaved?: () => void;
+  readonly onLeaveEdit?: () => void;
 }
 
 /** Only rules the user has set travel as overrides; absent keys keep the engine defaults. */
@@ -37,7 +37,7 @@ export function useGameRulesSubmission({
   roles,
   rules,
   existingRoomCode,
-  onEditSaved,
+  onLeaveEdit,
 }: UseGameRulesSubmissionParams) {
   const { user } = useAuthContext();
   const navigate = useNavigate();
@@ -58,7 +58,7 @@ export function useGameRulesSubmission({
     navigate,
     getFailureMessage: getWerewolfRoomCommandFailureMessage,
     creationLabel: '创建房间',
-    ...(onEditSaved === undefined ? {} : { onEditSaved }),
+    ...(onLeaveEdit === undefined ? {} : { onLeaveEdit }),
     createRequest: () => {
       if (user === null) {
         throw new Error('[FAIL-FAST] Werewolf room creation requires an authenticated user');

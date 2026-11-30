@@ -64,7 +64,7 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
     roles: params.roles,
     rules,
     existingRoomCode: params.existingRoomCode,
-    ...(dialog === undefined ? {} : { onEditSaved: dialog.onSaved }),
+    ...(dialog === undefined ? {} : { onLeaveEdit: dialog.onSaved }),
   });
 
   const updateRules = (next: GameRuleOverrides) => {

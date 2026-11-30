@@ -101,7 +101,8 @@ export function handleError(err: unknown, opts: HandleErrorOptions): void {
   // ── Network error: log.warn, no Sentry, show network-specific message ──
   if (isNetworkError(err)) {
     logger.warn(`[${label}] network error`, err);
-    showFeedback(feedbackMode, label, NETWORK_ERROR);
+    // An action key (reload / leave) would only strand an offline user; retrying in place is the fix.
+    showFeedback(typeof feedbackMode === 'object' ? 'toast' : feedbackMode, label, NETWORK_ERROR);
     return;
   }
 

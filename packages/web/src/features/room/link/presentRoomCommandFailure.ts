@@ -6,6 +6,7 @@ import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/ro
 import { LEAVE_GONE_ROOM_ACTION } from '@/features/room/navigation/roomFlowNavigation';
 import type { DispatchOutcome } from '@/platform/realtime/types';
 import { showActionAlert, showErrorToast } from '@/utils/alertPresets';
+import { ROOM_CHASSIS_REASON_MESSAGES } from '@/utils/roomChassisReasonMessages';
 
 import { getRoomCommandFailureReason } from './roomCommandResult';
 
@@ -31,4 +32,20 @@ export function presentRoomCommandFailure<TState extends BaseGameState<string>>(
     return;
   }
   showErrorToast(title, message);
+}
+
+/**
+ * Thrown by a multi-command pipeline (automatic submissions) whose command found the room gone, so
+ * its one catch can tell the leave-for-Home failure from a retryable one.
+ */
+export class RoomGoneError extends Error {
+  constructor(label: string) {
+    super(`${label} was rejected: ${REASON_NO_STATE}`);
+    this.name = 'RoomGoneError';
+  }
+}
+
+/** The leave-for-Home alert of a pipeline that caught {@link RoomGoneError}. */
+export function presentRoomGone(title: string): void {
+  showActionAlert(title, ROOM_CHASSIS_REASON_MESSAGES[REASON_NO_STATE]!, LEAVE_GONE_ROOM_ACTION);
 }

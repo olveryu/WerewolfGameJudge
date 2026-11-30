@@ -14,6 +14,11 @@ import { useEffect, useEffectEvent, useState } from 'react';
 
 import type { DrawingDraft } from '@/features/drawing/model/drawing';
 import {
+  isRoomGoneFailure,
+  presentRoomGone,
+  RoomGoneError,
+} from '@/features/room/link/presentRoomCommandFailure';
+import {
   getRoomCommandFailureReason,
   isSuccessfulRoomCommand,
 } from '@/features/room/link/roomCommandResult';
@@ -62,6 +67,7 @@ function isRetryableDeliveryError(error: unknown): boolean {
 function assertDurableSuccess(result: DispatchOutcome<PictionaryState>, label: string): void {
   if (result.kind === 'cancelled') throw new PictionaryLinkCancelledError(label);
   if (!isSuccessfulRoomCommand(result)) {
+    if (isRoomGoneFailure(result)) throw new RoomGoneError(label);
     throw new Error(`${label} was rejected: ${getRoomCommandFailureReason(result)}`);
   }
 }
@@ -330,6 +336,13 @@ export function usePictionaryAutoSubmission(
         } else {
           hasTerminalFailure = true;
           setStatus('failed');
+          if (terminalFailures.some((failure) => failure instanceof RoomGoneError)) {
+            roomScreenLog.warn('Pictionary submission found the room gone', {
+              errors: terminalFailures,
+            });
+            presentRoomGone('发送最终内容失败');
+            return;
+          }
           handleError(
             terminalFailures.length === 1
               ? terminalFailures[0]

@@ -85,7 +85,7 @@ function createGameConfigScreen<
       definition,
       session,
       params,
-      ...(dialog === undefined ? {} : { onEditSaved: dialog.onClose }),
+      ...(dialog === undefined ? {} : { onLeaveEdit: dialog.onClose }),
     });
     const summaryText = summary(state.config);
     const form = (

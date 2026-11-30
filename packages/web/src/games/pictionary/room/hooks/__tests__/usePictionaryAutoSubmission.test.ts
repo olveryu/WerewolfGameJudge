@@ -13,6 +13,7 @@ import {
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { act, renderHook } from '@testing-library/react';
 
+import { presentRoomGone } from '@/features/room/link/presentRoomCommandFailure';
 import type { PictionaryRoomSession } from '@/games/pictionary/model/PictionaryRoomSession';
 import type { LinkStatus, ReadyLinkSnapshot } from '@/platform/realtime/types';
 import { readyLinkSnapshot } from '@/test-utils/linkSnapshot';
@@ -27,6 +28,10 @@ vi.mock('@/games/pictionary/services/renderPictionaryDrawing', () => ({
   renderPictionaryDrawing: vi.fn(),
 }));
 vi.mock('@/utils/errorPipeline', () => ({ handleError: vi.fn() }));
+vi.mock('@/features/room/link/presentRoomCommandFailure', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/room/link/presentRoomCommandFailure')>()),
+  presentRoomGone: vi.fn(),
+}));
 
 function createCollection({ hasBots = false }: { readonly hasBots?: boolean } = {}) {
   let sequence = 0;
@@ -196,6 +201,25 @@ it('reports an explicit domain rejection without retrying indefinitely', async (
   expect(result.current.status).toBe('failed');
   expect(fixture.dispatch).toHaveBeenCalledTimes(1);
   expect(handleError).toHaveBeenCalledTimes(1);
+});
+
+it('leaves for Home through the room-gone alert when the room no longer exists', async () => {
+  const fixture = createCollection();
+  fixture.dispatch.mockResolvedValueOnce({
+    kind: 'rejected',
+    commandId: 'gone',
+    reason: 'no_state',
+  });
+  const { result } = renderHook(() =>
+    usePictionaryAutoSubmission(fixture.collection, 'user-0', fixture.session, fixture.inputs),
+  );
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(30_000);
+  });
+  expect(result.current.status).toBe('failed');
+  expect(fixture.dispatch).toHaveBeenCalledTimes(1);
+  expect(presentRoomGone).toHaveBeenCalledExactlyOnceWith('发送最终内容失败');
+  expect(handleError).not.toHaveBeenCalled();
 });
 
 it('settles every owned seat and fails on a rejection that follows a retryable failure', async () => {
