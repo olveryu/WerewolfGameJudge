@@ -24,10 +24,21 @@
   text-align: end;
 }
 
-.pressable:active:not(:disabled) {
+.pressable[data-press-feedback='opacity']:active:not(:disabled) {
   opacity: var(--opacity-pressed);
 }
 
 .pressable:disabled {
   cursor: default;
+}
+
+/* Inside a frame that clips (a drawing filling its frame), the ring is drawn inward. */
+.pressable[data-focus-ring='inset']:focus-visible {
+  outline-offset: calc(-1 * var(--border-width-thick));
+}
+
+/* On a dark surface (the dice felt) the ring is light, a little further out, for contrast. */
+.pressable[data-focus-ring='inverse']:focus-visible {
+  outline: var(--border-width-highlight) solid var(--color-text-inverse);
+  outline-offset: var(--space-tight);
 }

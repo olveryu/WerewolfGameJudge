@@ -76,6 +76,8 @@ export function PictionaryDrawingImage({
           <>
             <span className="pictionary-drawing-image-press">
               <Pressable
+                pressFeedback="face"
+                focusRing="inset"
                 fullWidth
                 aria-label={`${label}，全屏查看`}
                 data-testid={TESTIDS.pictionaryDrawingImageButton}

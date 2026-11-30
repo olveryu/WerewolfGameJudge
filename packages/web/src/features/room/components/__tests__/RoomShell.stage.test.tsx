@@ -363,12 +363,16 @@ describe('RoomShell stage content', () => {
       />,
     );
     const entry = screen.getByTestId(TESTIDS.roomUserSettingsButton);
-    expect(entry).toHaveClass(ACCOUNT_ENTRY_CLASS);
+    // The press is the shared Pressable (no look of its own) around Home's account-entry face.
+    expect(entry).toHaveClass('pressable');
     expect(entry).not.toHaveClass('icon-button');
+    const face = entry.firstElementChild;
+    expect(face).toHaveClass(ACCOUNT_ENTRY_CLASS);
+    expect(entry.children).toHaveLength(1);
     const avatar = within(entry).getByRole('img', { name: '头像' });
     expect(avatar).toHaveClass('avatar');
-    // No wrapper between the entry and the avatar may re-shape it.
-    expect(avatar.parentElement).toBe(entry);
+    // No wrapper between the face and the avatar may re-shape it.
+    expect(avatar.parentElement).toBe(face);
     expect(within(entry).getByRole('img', { name: '123 张抽奖券' })).toHaveTextContent('99+');
   });
 

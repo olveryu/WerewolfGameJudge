@@ -1,4 +1,5 @@
 .button {
+  position: relative;
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
@@ -49,6 +50,7 @@
 }
 
 .icon-button {
+  position: relative;
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
@@ -106,7 +108,8 @@
 }
 
 .button[data-variant='primary']:active:not(:disabled, [aria-disabled='true']),
-.button[data-variant='danger']:active:not(:disabled, [aria-disabled='true']) {
+.button[data-variant='danger']:active:not(:disabled, [aria-disabled='true']),
+.icon-button[data-variant='primary']:active:not(:disabled) {
   box-shadow: var(--surface-button-pressed-offset) var(--tabletop-key-edge, var(--color-border));
 }
 
@@ -125,7 +128,9 @@
   box-shadow: var(--surface-button-shadow-soft);
 }
 
-.button[data-variant='primary'] {
+/* The filled primary key; the icon key's `primary` (an icon-only send) is the same fill. */
+.button[data-variant='primary'],
+.icon-button[data-variant='primary']:not(:disabled) {
   border-color: var(--color-primary-dark);
   background: var(--color-primary);
   background-image: var(--surface-button-texture);
@@ -278,15 +283,10 @@
   }
 
   /*
-   * On touch the compact floor is 36, not 32: the 44px target then reaches at most 4px past the
-   * key, so two keys a `--space-small` gap apart keep separate targets (form-factor-adaptation).
+   * On touch the compact floor is 36, not 32: the 44px target (below) then reaches at most 4px
+   * past the key, so two keys a `--space-small` gap apart keep separate targets.
    */
   @media (pointer: coarse) {
-    .button,
-    .icon-button {
-      position: relative;
-    }
-
     .button:is([data-size='sm'], [data-size='xs']) {
       min-height: var(--size-control-compact);
     }
@@ -295,17 +295,26 @@
       width: var(--size-control-compact);
       height: var(--size-control-compact);
     }
+  }
+}
 
-    .button::before,
-    .icon-button::before {
-      content: '';
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: max(100%, var(--size-min-touch-target));
-      height: max(100%, var(--size-min-touch-target));
-      translate: -50% -50%;
-    }
+/*
+ * Touch target (form-factor-adaptation: at least 44×44 on touch screens): a key drawn shorter or
+ * narrower than 44px (sm / xs, every compact key) keeps a 44px target through an invisible
+ * `::before` centred on it; the look does not change, and a key 44px or larger is unaffected.
+ * Pages keep neighbouring short keys far enough apart that the targets do not overlap
+ * (DESIGN.md「按键」: a `--space-medium` gap between stacked sm keys).
+ */
+@media (pointer: coarse) {
+  .button::before,
+  .icon-button::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--size-min-touch-target));
+    height: max(100%, var(--size-min-touch-target));
+    translate: -50% -50%;
   }
 }
 

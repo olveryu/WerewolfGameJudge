@@ -100,7 +100,9 @@ describe('RoomStageHud', () => {
 
     const entry = screen.getByRole('button', { name: '总排名' });
     const roster = screen.getByTestId(TESTIDS.roomStageRosterChip);
-    expect(entry.className).toBe(roster.className);
+    // Both are Pressables; the chip skin is the face inside each, and the two faces match.
+    expect(entry.firstElementChild).toHaveClass('room-stage-chip', 'room-stage-entry-chip');
+    expect(entry.firstElementChild?.className).toBe(roster.firstElementChild?.className);
     expect(entry).toHaveAttribute('aria-haspopup', 'dialog');
     expect(entry).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByTestId(TESTIDS.roomStageHud)).toHaveAttribute('data-expanded');
@@ -119,7 +121,8 @@ describe('RoomStageHud', () => {
     expect(icon).toHaveAttribute('aria-hidden', 'true');
     // The Pressable's face is the chip; the icon leads it.
     expect(entry.firstElementChild?.firstElementChild).toBe(icon);
-    expect(entry.className).toBe(roster.className);
+    expect(entry.firstElementChild).toHaveClass('room-stage-chip', 'room-stage-entry-chip');
+    expect(entry.firstElementChild?.className).toBe(roster.firstElementChild?.className);
     expect(roster.querySelector('.room-stage-entry-icon')).toBeNull();
 
     unmount();

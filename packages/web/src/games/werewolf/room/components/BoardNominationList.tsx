@@ -60,7 +60,7 @@ function NominationCard({
 
   return (
     <article className="nomination-card">
-      <Pressable fullWidth aria-expanded={expanded} onClick={onToggle}>
+      <Pressable pressFeedback="face" fullWidth aria-expanded={expanded} onClick={onToggle}>
         <span className="nomination-card-header">
           <span className="nomination-card-title">
             <span className="nomination-board-name">{boardName}</span>
@@ -97,7 +97,7 @@ function NominationCard({
           {nomination.upvoters.length > 0 ? `${nomination.upvoters.length}` : '点赞'}
         </Chip>
         {isMine && (
-          <Button variant="danger-outline" size="sm" disabled={isReadOnly} onClick={onWithdraw}>
+          <Button variant="danger-outline" disabled={isReadOnly} onClick={onWithdraw}>
             <IconCloseCircleOutline aria-hidden />
             撤回
           </Button>
@@ -105,7 +105,6 @@ function NominationCard({
         {isHost && (
           <Button
             variant="secondary"
-            size="sm"
             disabled={isReadOnly}
             onClick={() => onAdopt(nomination.roles)}
           >

@@ -298,9 +298,14 @@ its render probe (`e2e/visual/avatarShapeProbe.ts`) measures every resting avata
   `tokens.css` declares the default `regular`). Button, IconButton, Tabs/SegmentedChoice,
   TextField and Chip answer through `@container style(--density: compact)`: keys md 36px, sm 32px,
   the primary key medium weight, quiet keys normal weight on the surface with the light shadow
-  (texture kept, see Consistency). On a coarse pointer sm keys, icon keys and chips floor at 36px
-  and an invisible `::before` keeps each a 44px target, so neighbours a `--space-small` gap apart
-  never share a target. Overlays render on the body and keep the regular density.
+  (texture kept, see Consistency). On a coarse pointer sm keys, icon keys and chips floor at 36px,
+  so neighbours a `--space-small` gap apart never share a target. Overlays render on the body and
+  keep the regular density.
+- **Touch target.** On a coarse pointer every `Button` and `IconButton` drawn shorter or narrower
+  than 44px (sm and xs at the regular density, every compact key) keeps a 44px target through an
+  invisible `::before` centred on it (`Button.css`); the look is unchanged. A regular sm key is
+  32px, so its target reaches 6px past it: stacked or wrapped sm keys sit at least a
+  `--space-medium` gap apart. A key that replaces a 44px control takes `md`, not `sm`.
 - The home page groups create, enter and recent-room actions before existing product links.
   Keep the room actions, game imagery, announcements and their interaction behavior intact.
 - Configuration controls, room hierarchy and game-owned panels follow
@@ -319,19 +324,30 @@ its render probe (`e2e/visual/avatarShapeProbe.ts`) measures every resting avata
 Every press on a page is drawn by the shared key family; the page never restarts a key skin.
 
 - **Actions** are `Button` (variants and the one-primary rule above); a link drawn as a key is
-  `ButtonLink`; an icon-only key is `IconButton` (`active` for a toggled state).
+  `ButtonLink`; an icon-only key is `IconButton` (`active` for a toggled state), and an icon-only
+  main action (a composer's send) is `IconButton variant="primary"`, the same fill as Button's
+  `primary`. A key with a visible word stays a `Button`.
+- **A suggestion** (a quick question offered above a composer) is an action `Chip` (no `pressed`):
+  it stays below the composer in weight and ends a long label in an ellipsis.
 - **A choice among few** (a filter, a round, a role to mark, a like) is `Chip` with `pressed`.
 - **A card, tile or row that is itself the target** (a game cover, a recent room, a picker cell, a
   ballot) is `Pressable` around the page's own face: the page's CSS draws the face as a `span`
-  child and reads the key's state through it (`:active > .face`, `:disabled > .face`,
-  `[aria-pressed='true'] > .face`, `[aria-checked='true'] > .face`). Pressable carries the
-  semantics (`disabled`, `aria-*`, `role="radio"`, `data-testid`), the global focus ring and the
-  pressed opacity; the face never sets `cursor`, resets a native button or draws its own
-  `:focus-visible`.
+  child and reads the key's state through it (`:enabled:active > .face`, `:disabled > .face`,
+  `[aria-pressed='true'] > .face`, `[aria-checked='true'] > .face`), never through the face's own
+  `:active` (a keyboard Space press would not reach it). Pressable carries the semantics
+  (`disabled`, `aria-*`, `role="radio"`, `data-testid`), the focus ring and the press feedback:
+  its own dimming, or, when the face draws its press, `pressFeedback="face"` so the user sees one
+  feedback and not two. Its ring is the global one; `focusRing="inset"` draws it inside a target
+  that fills a clipping frame (the pictionary drawing) and `focusRing="inverse"` draws the light
+  ring on a dark surface (the dice felt). The face never sets `cursor`, resets a native button or
+  draws its own `:focus-visible`.
 - **A row of a pick or page list** is `OptionRow`; a voting picture card is `ChoiceCard`.
 - A native `<button>` or a `role="button"` element is rejected in production TSX
   (`react/forbid-elements`, `no-restricted-syntax`) except in the files registered with a reason
-  in `BUTTON_PRIMITIVES` in `eslint.config.mjs`: the shared components themselves and the game
+  in `BUTTON_PRIMITIVES` in `eslint.config.mjs`, file by file: the shared key components
+  themselves (Button, IconButton, Pressable, Chip, ChoiceCard, OptionRow), the few shared
+  composites whose native key is part of their own skin (pressable Badge, GameSettings radios,
+  NumPad, the TextField reveal toggle), and the game
   surfaces whose key is the artwork (seat tiles, hand cards, pick rows, track cells, the drawing
   toolbar, the role reveal stage, the Spotmatch card symbols, the AI bubble handle, the config role
   chip). Stylelint rejects a `button` element selector everywhere.

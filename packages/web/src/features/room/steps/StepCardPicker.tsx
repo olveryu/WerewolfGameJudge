@@ -39,6 +39,7 @@ export function StepCardPicker({
             const isUnavailable = card.unavailableReason !== null;
             return (
               <Pressable
+                pressFeedback="face"
                 key={card.index}
                 fullWidth
                 aria-disabled={isUnavailable}

@@ -56,6 +56,7 @@ export function RoomGameSummary({
           <h2 className="room-game-summary-title" data-testid={TESTIDS.roomGameSummaryTitle}>
             {hasContent ? (
               <Pressable
+                pressFeedback="face"
                 fullWidth
                 aria-expanded={!isCollapsed}
                 aria-controls={contentId}
@@ -88,6 +89,7 @@ export function RoomGameSummary({
             )}
             {hasContent && (
               <Pressable
+                pressFeedback="face"
                 aria-label={isCollapsed ? '展开配置' : '收起配置'}
                 aria-expanded={!isCollapsed}
                 aria-controls={contentId}
@@ -150,7 +152,7 @@ function RoomGameToolButton({
   readonly children: ReactNode;
 }) {
   return (
-    <Pressable onClick={onPress} aria-label={label} data-testid={testId}>
+    <Pressable pressFeedback="face" onClick={onPress} aria-label={label} data-testid={testId}>
       <span className="room-game-summary-tool">
         <span className="room-game-summary-tool-content">{children}</span>
       </span>

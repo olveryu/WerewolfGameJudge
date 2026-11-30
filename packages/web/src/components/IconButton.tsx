@@ -14,8 +14,10 @@ interface IconButtonProps extends Omit<
   /**
    * `surface`: the raised round key. `plain`: no border, fill or shadow, the icon in the
    * surrounding text color. `on-media`: over photos and drawings (overlay fill, inverse icon).
+   * `primary`: the filled primary key (Button's `primary` fill) for an icon-only main action
+   * such as a composer's send; at most one per view, like any primary key.
    */
-  variant?: 'surface' | 'plain' | 'on-media';
+  variant?: 'surface' | 'plain' | 'on-media' | 'primary';
   /** Marks a header action whose mode is on (a filter applied, music playing). */
   active?: boolean;
 }

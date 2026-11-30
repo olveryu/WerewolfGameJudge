@@ -30,6 +30,7 @@ export function DrawButton({
   const Icon = golden ? IconStar : IconSparkles;
   return (
     <Pressable
+      pressFeedback="face"
       fullWidth
 
       disabled={disabled}

@@ -84,7 +84,7 @@ export function BoardStrategyContent({ boardName }: { readonly boardName: string
         return (
           <section key={section.key} data-accent={section.accent}>
             <Button
-              variant="secondary"
+              variant="ghost"
               fullWidth
               aria-expanded={isExpanded}
               aria-controls={bodyId}

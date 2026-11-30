@@ -55,12 +55,6 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-/* The cup and the dice are faces of Pressables; on the dark felt their focus ring is light. */
-.toolbox-dice-table :focus-visible {
-  outline: var(--border-width-highlight) solid var(--color-text-inverse);
-  outline-offset: var(--space-tight);
-}
-
 .toolbox-dice-cup-button::before {
   position: absolute;
   right: 4%;

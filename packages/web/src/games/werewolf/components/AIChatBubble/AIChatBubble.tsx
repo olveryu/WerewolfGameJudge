@@ -10,7 +10,7 @@ import './AIChatBubble.css';
 import { useLayoutEffect, useRef, useState } from 'react';
 
 import { AppDialog } from '@/components/AppDialog';
-import { Button } from '@/components/Button';
+import { Chip } from '@/components/Chip';
 import { IconButton } from '@/components/IconButton';
 import { Spinner } from '@/components/Spinner';
 import { TextArea } from '@/components/TextArea';
@@ -79,7 +79,8 @@ export function AIChatBubble({ session, identity, triggerPulse }: AIChatBubblePr
   const isSendDisabled = !chat.inputText.trim() || chat.isLoading || chat.cooldownRemaining > 0;
 
   const renderSendContent = () => {
-    if (chat.isLoading) return <Spinner size="sm" tone="inverse" label="发送中" />;
+    // Loading disables the key, so the spinner draws on the disabled face, not the primary fill.
+    if (chat.isLoading) return <Spinner size="sm" label="发送中" />;
     if (chat.cooldownRemaining > 0) return chat.cooldownRemaining;
     return <IconArrowUp aria-hidden />;
   };
@@ -167,15 +168,13 @@ export function AIChatBubble({ session, identity, triggerPulse }: AIChatBubblePr
 
               <div className="ai-chat-quick-questions">
                 {chat.contextQuestions.slice(0, MAX_QUICK_QUESTIONS).map((question) => (
-                  <Button
+                  <Chip
                     key={question}
-                    variant="secondary"
-                    size="sm"
                     disabled={chat.isLoading}
                     onClick={() => chat.handleQuickQuestion(question)}
                   >
-                    {question}
-                  </Button>
+                    <span className="ai-chat-quick-question-text">{question}</span>
+                  </Chip>
                 ))}
               </div>
 
@@ -190,14 +189,15 @@ export function AIChatBubble({ session, identity, triggerPulse }: AIChatBubblePr
                   rows={1}
                   disabled={chat.isLoading}
                 />
-                <Button
+                <IconButton
+                  variant="primary"
                   size="sm"
-                  aria-label="发送"
+                  label="发送"
+                  icon={renderSendContent()}
                   disabled={isSendDisabled}
+                  aria-busy={chat.isLoading || undefined}
                   onClick={() => void chat.handleSend()}
-                >
-                  {renderSendContent()}
-                </Button>
+                />
               </div>
             </AppDialog.Content>
           </AppDialog.Positioner>
