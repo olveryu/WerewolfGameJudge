@@ -8,7 +8,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 
 import { toast } from '@/components/AppToaster';
-import { confirmAction, confirmView } from '@/features/room/confirm';
+import { confirmView } from '@/features/room/confirm';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import { useScopedAlert } from '@/features/room/hooks/useScopedAlert';
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
@@ -60,9 +60,7 @@ export interface UndercoverRoundControls {
   readonly selectedSeat: number | null;
   readonly reveal: () => void;
   readonly selectSeat: (seat: number) => void;
-  readonly beginSelection: () => void;
   readonly cancelRevelation: () => void;
-  readonly cancelSelection: () => void;
   readonly start: () => void;
   readonly retry: () => void;
   readonly restart: () => Promise<void>;
@@ -86,9 +84,6 @@ export function useUndercoverRoundControls({
   isSubmitting,
 }: UndercoverRoundControlsInput): UndercoverRoundControls {
   const [visibleCardKey, setVisibleCardKey] = useState<string | null>(null);
-  // 选人模式本身（锚定的 roundId）是本家的模式状态；选中的座位经共享
-  // 点选机制持有（replace 模式，锚 = selectionRoundId，换锚自动清空）。
-  const [selectionRoundId, setSelectionRoundId] = useState<string | null>(null);
   const isHost = state.hostUserId === userId;
   const card = getUndercoverWordCard(state, userId, controlledSeat);
   const cardKey =
@@ -97,8 +92,10 @@ export function useUndercoverRoundControls({
   useEffect(() => {
     latestCardKey.current = cardKey;
   }, [cardKey]);
-  const isSelecting =
-    isHost && state.phase === 'ongoing' && selectionRoundId === state.round.roundId;
+  // 出局是房主在对局中必须做的事：座位直接可点，不需要先进入选人。选中的座位经共享
+  // 点选机制持有（replace 模式，锚 = roundId，换锚自动清空）。
+  const isSelecting = isHost && state.phase === 'ongoing';
+  const selectionRoundId = state.phase === 'ongoing' ? state.round.roundId : null;
   // 资格 = 尚未揭晓的座位（与原 selectSeat 的静默守卫同集）：已揭晓座位
   // 的点按被机制吞掉（swallow），不落回默认座位行为。
   const picking = useSeatPicking({
@@ -121,10 +118,7 @@ export function useUndercoverRoundControls({
     !state.round.revelations.some((entry) => entry.seat === pickedSeat)
       ? pickedSeat
       : null;
-  const exitSelection = () => {
-    setSelectionRoundId(null);
-    picking.reset();
-  };
+  const exitSelection = picking.reset;
   const closeCard = () => setVisibleCardKey(null);
   // A new card identity (round, viewer, seat or host) hides the open card.
   const [renderedCardKey, setRenderedCardKey] = useState(cardKey);
@@ -174,23 +168,13 @@ export function useUndercoverRoundControls({
     });
   };
   const allowRepeated = () => {
-    confirmAction({
-      label: '允许重复词对',
-      body: '当前分类没有未使用词对。只对下一局生效，之后各局仍按去重设置。',
-      onShown: trackConfirmationAlert,
-      onConfirm: async () => {
-        if (state.phase !== 'preparationFailed' || state.failureCode !== 'inventoryExhausted')
-          throw new Error('Allowing repeated words requires exhausted inventory');
-        await submit(
-          '允许重复词对',
-          {
-            type: 'undercover.round.allowRepeated',
-            roundId: state.pendingRound.roundId,
-          },
-          { actionKey: 'allow-repeated' },
-        );
-      },
-    });
+    if (state.phase !== 'preparationFailed' || state.failureCode !== 'inventoryExhausted')
+      throw new Error('Allowing repeated words requires exhausted inventory');
+    void submit(
+      '允许重复词对',
+      { type: 'undercover.round.allowRepeated', roundId: state.pendingRound.roundId },
+      { actionKey: 'allow-repeated' },
+    );
   };
   return {
     isSubmitting,
@@ -241,17 +225,9 @@ export function useUndercoverRoundControls({
       // 守卫已编码进机制：active（选人中且未提交中）+ 资格集（未揭晓）。
       picking.handleSeatTap(seat);
     },
-    beginSelection: () => {
-      if (state.phase !== 'ongoing' || !isHost)
-        throw new Error('Only the host can select an elimination');
-      closeCard();
-      setSelectionRoundId(state.round.roundId);
-      picking.reset();
-    },
     cancelRevelation: () => {
       if (!isSubmitting && isSelecting) picking.reset();
     },
-    cancelSelection: exitSelection,
     start: () => {
       void submit(
         '分配角色',

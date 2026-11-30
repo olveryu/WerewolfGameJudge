@@ -7,6 +7,7 @@ import {
   type UndercoverRole,
   type UndercoverState,
 } from '@game-judge/game-engine/games/undercover/public';
+import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -22,6 +23,7 @@ import {
 import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { deriveRemainingRevealCards } from '@/features/room/model/RevealRoleData';
+import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -30,7 +32,6 @@ import { TESTIDS } from '@/testids';
 
 import type { UndercoverRoomSession } from '../model/UndercoverRoomSession';
 import { UndercoverRules } from '../screens/UndercoverRulesScreen';
-import { UndercoverRevealModal } from './components/UndercoverRevealModal';
 import {
   isUndercoverRole,
   toUndercoverRolePreviewData,
@@ -103,9 +104,29 @@ function UndercoverRoomContent(
       footer={null}
     />
   );
+  // 出局确认在行动区就地完成：选中的座位即问题本身，取消就是放下这次选择。
+  const eliminationTarget =
+    controls.selectedSeat === null
+      ? null
+      : shellModel.seats.source.getSeat(controls.selectedSeat).player;
+  const eliminationConfirmation: RoomZoneInteraction | null =
+    controls.selectedSeat === null || eliminationTarget == null
+      ? null
+      : {
+          kind: 'confirm',
+          context: '揭晓并出局',
+          title: `让${formatSeat(controls.selectedSeat)}出局？`,
+          body: `${eliminationTarget.displayName}将被揭晓身份并立即出局。此操作不可撤销。`,
+          tone: 'danger',
+          confirmLabel: '确认出局',
+          isSubmitting: controls.isSubmitting,
+          onCancel: controls.cancelRevelation,
+          onConfirm: controls.reveal,
+        };
   return (
     <RoomShell
       model={shellModel}
+      zoneInteraction={eliminationConfirmation}
       phaseLabel={
         state.phase === 'lobby'
           ? '待开局'
@@ -135,8 +156,7 @@ function UndercoverRoomContent(
             state: { kind: 'ready', onPress: () => setInformation('guide') },
           },
         ],
-        openConfiguration:
-          !isPreGame && !controls.isSelecting ? () => setInformation('configuration') : null,
+        openConfiguration: !isPreGame ? () => setInformation('configuration') : null,
       }}
       leadingExtraActions={null}
       trailingExtraActions={null}
@@ -208,19 +228,6 @@ function UndercoverRoomContent(
             isSubmitting={controls.isSubmitting}
             onClose={controls.closeCard}
             onConfirm={controls.confirmCard}
-          />
-          <UndercoverRevealModal
-            target={
-              controls.selectedSeat === null
-                ? null
-                : {
-                    seat: controls.selectedSeat,
-                    player: shellModel.seats.source.getSeat(controls.selectedSeat).player!,
-                  }
-            }
-            isSubmitting={controls.isSubmitting}
-            onClose={controls.cancelRevelation}
-            onConfirm={controls.reveal}
           />
           {rolePreview.content !== null && (
             <RoleIntroSheet

@@ -201,8 +201,6 @@ interface FibHostManagementInput {
   readonly startRound: () => void;
   readonly markAllBotsViewed: () => void;
   readonly beginRound: () => void;
-  readonly isGuessing: boolean;
-  readonly toggleGuessMode: () => void;
   readonly revealRound: () => void;
   readonly redrawRound: () => void;
   readonly restartGame: () => void | Promise<void>;
@@ -309,22 +307,15 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
       return [
         buildPendingAwareHostAction(
           {
-            key: 'guess-seat',
-            label: input.isGuessing ? '取消选人' : '大聪明选人',
-            icon: 'person-outline',
-            category: 'host',
-            testID: TESTIDS.fibGuessSeatButton,
-          },
-          input.isCommandSubmitting,
-          input.toggleGuessMode,
-        ),
-        buildPendingAwareHostAction(
-          {
             key: 'reveal-round',
             label: '公布答案',
             icon: 'eye-outline',
             category: 'host',
             testID: TESTIDS.fibRevealRoundButton,
+            confirmation: {
+              title: '公布答案？',
+              body: '公布后本轮结束，所有玩家都能看到真实释义和身份。',
+            },
           },
           input.isCommandSubmitting,
           input.revealRound,
@@ -336,6 +327,10 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
             icon: 'refresh-outline',
             category: 'host',
             testID: TESTIDS.fibRedrawRoundButton,
+            confirmation: {
+              title: '重新抽词？',
+              body: '当前词语和身份将作废，并重新抽取词语、分配身份。已出现的词语不会再次抽到。',
+            },
           },
           input.isCommandSubmitting,
           input.redrawRound,
@@ -394,10 +389,8 @@ function createFibHostTask(input: FibHostManagementInput): RoomHostTask | null {
       // Re-preparation is the recovery path out of a failed state.
       return hostActionTask('retry-preparation');
     case 'ongoing':
-      // 大聪明选人中：点座位盘选人，退出走同一个切换动作。
-      return input.isGuessing
-        ? hostMessageTask('请选择大聪明指认的玩家', { escapeActionKey: 'guess-seat' })
-        : hostActionTask('guess-seat');
+      // 大聪明选人：座位直接可点；猜不出时由房主公布答案。
+      return hostMessageTask('点座位选择大聪明指认的玩家', { escapeActionKey: 'reveal-round' });
     case 'ended':
       return { kind: 'choice', actionKeys: [HOST_ACTION_KEYS.review, 'restart'] };
   }
@@ -440,9 +433,7 @@ export function createFibHostManagement(input: FibHostManagementInput): RoomHost
           ? input.review?.isPending
             ? [HOST_ACTION_KEYS.review]
             : []
-          : state.phase === 'ongoing' && !input.isGuessing
-            ? ['guess-seat']
-            : [];
+          : [];
   return {
     task: createFibHostTask(input),
     actions,

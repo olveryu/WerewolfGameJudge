@@ -126,8 +126,9 @@ function SecrethitlerRoomContent(
   return (
     <RoomShell
       model={screen.shellModel}
-      zoneInteraction={screen.nightZone.interaction}
-      stepTitle={screen.nightZone.title}
+      zoneInteraction={screen.zone.interaction}
+      stepTitle={screen.zone.title}
+      seatHint={screen.zone.seatHint}
       phaseLabel={
         isLobby
           ? '待开局'

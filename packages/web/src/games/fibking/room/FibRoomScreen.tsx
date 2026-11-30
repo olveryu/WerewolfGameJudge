@@ -68,6 +68,7 @@ function FibRoomContent(
   return (
     <RoomShell
       model={screen.shellModel}
+      zoneInteraction={screen.zoneInteraction}
       phaseLabel={
         screen.phase === 'lobby'
           ? '待开局'
@@ -97,8 +98,7 @@ function FibRoomContent(
             state: { kind: 'ready', onPress: () => setInformation('guide') },
           },
         ],
-        openConfiguration:
-          hasStarted && !screen.isGuessing ? () => setInformation('configuration') : null,
+        openConfiguration: hasStarted ? () => setInformation('configuration') : null,
       }}
       leadingExtraActions={null}
       trailingExtraActions={null}

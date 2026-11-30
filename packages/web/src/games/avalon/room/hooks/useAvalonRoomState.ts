@@ -107,12 +107,13 @@ export interface AvalonRoomScreenState {
   /** 出牌弹窗开关：同投票。 */
   readonly questModalOpen: boolean;
   readonly setQuestModalOpen: Dispatch<SetStateAction<boolean>>;
-  /** 提前刺杀选人模式：底部「刺杀」按钮开启，座位盘点选由 Screen 的 seatPickHandler 消费并打开刺杀二次确认。 */
+  /** 提前刺杀选人模式：行动区「刺杀」键开启，座位盘点选由 Screen 的 seatPickHandler 消费，选中后在行动区就地确认。 */
   readonly strikePickMode: boolean;
-  /** The night step's confirmation or private notice in progress, and the step's name. */
+  /** The night step's confirmation or private notice in progress, its name and its seat hint. */
   readonly nightZone: {
     readonly interaction: RoomZoneInteraction | null;
     readonly title: string | null;
+    readonly seatHint: string | null;
   };
   readonly setStrikePickMode: Dispatch<SetStateAction<boolean>>;
   /** 对局中的座位盘点选（刺杀 / 湖仙）与其待确认目标。 */
@@ -338,7 +339,6 @@ export function useAvalonRoomState(
     onEarlyStrikePress: () => setStrikePickMode(true),
     review: review.entry,
     strikePickMode,
-    onCancelEarlyStrikePress: () => setStrikePickMode(false),
     buildHostManagement,
     releaseBot: bots.release,
   });
@@ -346,7 +346,11 @@ export function useAvalonRoomState(
     state,
     shellModel,
     viewModel,
-    nightZone: { interaction: nightInteraction.interaction, title: nightInteraction.title },
+    nightZone: {
+      interaction: nightInteraction.interaction,
+      title: nightInteraction.title,
+      seatHint: nightInteraction.seatHint,
+    },
     roomCode: room.roomCode,
     userId: user.id,
     mySeat,

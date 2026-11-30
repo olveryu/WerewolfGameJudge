@@ -402,11 +402,11 @@ export function createSecrethitlerRoomShellModel(
             !state.roleViewedSeats.includes(effectiveSeat),
         });
   const actionButton: RoomPlayerAction | null =
-    instruction.action === null || state.phase.kind === 'night'
+    instruction.action === null || state.phase.kind === 'night' || input.isSelecting
       ? null
       : {
           key: SECRETHITLER_GAME_ACTION_KEY,
-          label: input.isSelecting ? '取消选座' : instruction.action,
+          label: instruction.action,
           testID: TESTIDS.secrethitlerGameAction,
           audience: 'participant',
           category: 'player',
@@ -414,6 +414,9 @@ export function createSecrethitlerRoomShellModel(
           state: input.isSubmitting
             ? { kind: 'blocked', reason: '正在提交' }
             : { kind: 'ready', onPress: input.openAction },
+          ...(state.phase.kind === 'executive' && state.phase.power === 'policyPeek'
+            ? { confirmation: { title: '查看政策预览？', confirmLabel: '查看' } }
+            : {}),
         };
   const seatSource = createSecrethitlerSeatDataSource({
     state,

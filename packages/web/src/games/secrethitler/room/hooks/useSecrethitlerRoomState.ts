@@ -12,13 +12,12 @@ import {
   type SecrethitlerViewModel,
 } from '@game-judge/game-engine/games/secrethitler/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import {
   type RoomBgmControlState,
   useRoomBgmControl,
 } from '@/features/room/audio/useRoomBgmControl';
-import { confirmAction, confirmView } from '@/features/room/confirm';
 import { createRoomSeatPressHandler } from '@/features/room/controllers/createRoomSeatPressHandler';
 import { useBotTakeover } from '@/features/room/controllers/useBotTakeover';
 import {
@@ -34,8 +33,8 @@ import type { RoomEntryController } from '@/features/room/controllers/useRoomEnt
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
 import { useRoomImagePreload } from '@/features/room/hooks/useRoomImagePreload';
-import { useScopedAlert } from '@/features/room/hooks/useScopedAlert';
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
+import { useZoneConfirmation } from '@/features/room/hooks/useZoneConfirmation';
 import { applyAudioPlaybackLock } from '@/features/room/model/audioPlaybackLock';
 import type { RevealRoleData } from '@/features/room/model/RevealRoleData';
 import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
@@ -55,8 +54,8 @@ import { SECRETHITLER_VOTE_IMAGES } from '@/games/secrethitler/assets/secrethitl
 import type { SecrethitlerAudioRuntime } from '@/games/secrethitler/audio/secrethitlerAudioRuntime';
 import { toRevealRoleData } from '@/games/secrethitler/components/SecrethitlerRoleCardAdapter';
 import type { SecrethitlerRoomSession } from '@/games/secrethitler/model/SecrethitlerRoomSession';
-import { showNoticeToast } from '@/utils/alertPresets';
 
+import { SECRETHITLER_POWER_COPY } from '../secrethitlerPresentation';
 import {
   createSecrethitlerHostManagement,
   createSecrethitlerRoomShellModel,
@@ -102,10 +101,11 @@ export interface SecrethitlerRoomScreenState {
   readonly roleCardAllRoles: readonly RevealRoleData[];
   readonly actionModalOpen: boolean;
   readonly isSelecting: boolean;
-  /** The night step's confirmation or private notice in progress, and the step's name. */
-  readonly nightZone: {
+  /** What the action zone shows beyond its keys: the question in progress, the step's name, the seat hint. */
+  readonly zone: {
     readonly interaction: RoomZoneInteraction | null;
     readonly title: string | null;
+    readonly seatHint: string | null;
   };
   readonly closeAction: () => void;
 }
@@ -286,7 +286,11 @@ export function useSecrethitlerRoomState(
     state,
     shellModel,
     viewModel,
-    nightZone: { interaction: nightInteraction.interaction, title: nightInteraction.title },
+    zone: {
+      interaction: nightInteraction.interaction ?? privateActions.zone.interaction,
+      title: nightInteraction.title ?? privateActions.zone.title,
+      seatHint: nightInteraction.seatHint ?? privateActions.zone.seatHint,
+    },
     roomCode: room.roomCode,
     userId: user.id,
     mySeat,
@@ -307,6 +311,18 @@ export function useSecrethitlerRoomState(
   };
 }
 
+const TARGET_CONFIRM_LABEL = {
+  investigate: '确认调查',
+  specialElection: '确认指定',
+  execute: '确认处决',
+} as const;
+
+const TARGET_SEAT_HINT = {
+  investigate: '点座位调查',
+  specialElection: '点座位指定下任总统',
+  execute: '点座位处决',
+} as const;
+
 function useSecrethitlerPrivateActions(
   state: SecrethitlerState,
   submit: SecrethitlerRoomScreenState['submit'],
@@ -323,16 +339,11 @@ function useSecrethitlerPrivateActions(
   const phase = state.phase;
   const targetAction =
     phase.kind === 'executive' && phase.power !== 'policyPeek' ? phase.power : null;
+  // A targeted power must be used, so the president's seats are pickable as soon as it is theirs.
   const isSelecting =
-    targetAction !== null &&
-    phase.kind === 'executive' &&
-    phase.presidentSeat === effectiveSeat &&
-    actionKey === currentActionKey;
-  const trackConfirmationAlert = useScopedAlert(JSON.stringify([currentActionKey, isSelecting]));
-  const selectionContext = useRef({ currentActionKey, isSelecting });
-  useEffect(() => {
-    selectionContext.current = { currentActionKey, isSelecting };
-  }, [currentActionKey, isSelecting]);
+    targetAction !== null && phase.kind === 'executive' && phase.presidentSeat === effectiveSeat;
+  // The question is anchored to the action: a changed action drops it instead of answering late.
+  const confirmation = useZoneConfirmation(currentActionKey);
   const view = getSecrethitlerViewModel(state, effectiveSeat);
   const eligibleSeats =
     targetAction === null
@@ -358,25 +369,18 @@ function useSecrethitlerPrivateActions(
           : targetAction === 'specialElection'
             ? { type: 'secrethitler.action.specialElection', targetSeatId: seat }
             : { type: 'secrethitler.action.execute', targetSeatId: seat };
-      confirmAction({
-        label:
+      confirmation.ask({
+        context: SECRETHITLER_POWER_COPY[targetAction],
+        title:
           targetAction === 'investigate'
-            ? `调查${target}`
+            ? `调查${target}？`
             : targetAction === 'specialElection'
-              ? `指定${target}为下任总统`
-              : `处决${target}`,
-        ...(targetAction === 'execute' ? { body: '处决不可撤销。' } : {}),
-        onShown: trackConfirmationAlert,
+              ? `指定${target}为下任总统？`
+              : `处决${target}？`,
+        ...(targetAction === 'execute' ? { body: '处决不可撤销。', tone: 'danger' as const } : {}),
+        confirmLabel: TARGET_CONFIRM_LABEL[targetAction],
         onConfirm: async () => {
-          if (
-            !selectionContext.current.isSelecting ||
-            selectionContext.current.currentActionKey !== currentActionKey
-          ) {
-            showNoticeToast('选择已失效', '当前行动已改变，请重新选择。');
-            return;
-          }
-          if (await submit('总统行动', command, { controlledSeat, actionKey: null }))
-            setActionKey((previous) => (previous === currentActionKey ? null : previous));
+          await submit('总统行动', command, { controlledSeat, actionKey: null });
         },
       });
     },
@@ -405,22 +409,13 @@ function useSecrethitlerPrivateActions(
         phase.votes[effectiveSeat] === undefined &&
         dismissedVoteKey !== currentActionKey),
     isSelecting,
-    handleSeatTap: seatPicking.handleSeatTap,
-    openAction: () => {
-      if (isSelecting) {
-        setActionKey(null);
-        return;
-      }
-      if (state.phase.kind === 'executive' && state.phase.power === 'policyPeek') {
-        confirmView({
-          label: '查看政策预览',
-          onShown: trackConfirmationAlert,
-          onView: () => setActionKey(currentActionKey),
-        });
-        return;
-      }
-      setActionKey(currentActionKey);
+    zone: {
+      interaction: confirmation.interaction,
+      title: isSelecting && targetAction !== null ? SECRETHITLER_POWER_COPY[targetAction] : null,
+      seatHint: isSelecting && targetAction !== null ? TARGET_SEAT_HINT[targetAction] : null,
     },
+    handleSeatTap: seatPicking.handleSeatTap,
+    openAction: () => setActionKey(currentActionKey),
     closeAction: () => {
       if (phase.kind === 'voting') setDismissedVoteKey(currentActionKey);
       setActionKey(null);

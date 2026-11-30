@@ -6,6 +6,7 @@ import {
   type AvalonState,
   getAvalonOccupiedSeatCount,
 } from '@game-judge/game-engine/games/avalon/public';
+import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -22,6 +23,7 @@ import {
 } from '@/features/room/components/RoomInformationDialog';
 import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
+import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -41,11 +43,9 @@ import { buildAvalonRoomTracks } from './avalonRoomTracks';
 import { createAvalonStatusContext } from './avalonStatusContext';
 import { AvalonBoardInfoContent } from './components/AvalonBoardInfoContent';
 import { AvalonHistoryOverlay } from './components/AvalonHistoryOverlay';
-import { AvalonLadyCheckConfirmModal } from './components/AvalonLadyCheckConfirmModal';
 import { AvalonLadyResultModal } from './components/AvalonLadyResultModal';
 import { AvalonQuestModal } from './components/AvalonQuestModal';
 import { AvalonQuestResultPanel } from './components/AvalonQuestResultPanel';
-import { AvalonStrikeConfirmModal } from './components/AvalonStrikeConfirmModal';
 import { AvalonTeamPickModal } from './components/AvalonTeamPickModal';
 import { AvalonVoteModal } from './components/AvalonVoteModal';
 import { AvalonVoteResultPanel } from './components/AvalonVoteResultPanel';
@@ -145,8 +145,8 @@ function AvalonRoomContent(
             isVoting,
           },
         });
-  // 刺杀二次确认住在 overlays 层：阶段切换不能把它吞掉。
-  // 选人模式（strikePickMode）住在 hook：底部动作区的「刺杀」入口与此处共用。
+  // 刺杀与湖仙查验的二次确认在行动区就地完成（见下方 seatPickInteraction）。
+  // 选人模式（strikePickMode）住在 hook：行动区的「刺杀」键与此处共用。
   const { strikeConfirm, setStrikeConfirm, ladyCheckTarget, setLadyCheckTarget } =
     screen.seatPicking;
   const { setStrikePickMode } = screen;
@@ -173,6 +173,55 @@ function AvalonRoomContent(
       );
     setStrikePickMode(false);
   };
+  const confirmLadyCheck = () => {
+    if (ladyCheckTarget === null) return;
+    const seat = ladyCheckTarget;
+    setLadyCheckTarget(null);
+    void screen.submit(
+      '查验',
+      { type: 'avalon.lady.check', seat },
+      { controlledSeat: screen.controlledSeat, actionKey: null },
+    );
+  };
+  const seatPickInteraction: RoomZoneInteraction | null =
+    strikeConfirm !== null
+      ? {
+          kind: 'confirm',
+          context: strikeConfirm.mode === 'earlyStrike' ? '提前刺杀' : '刺杀',
+          title:
+            strikeConfirm.mode === 'earlyStrike'
+              ? `提前刺杀${formatSeat(strikeConfirm.seat)}？`
+              : `指认${formatSeat(strikeConfirm.seat)}为梅林？`,
+          body: strikeConfirm.mode === 'earlyStrike' ? '刺错则好人直接获胜。' : null,
+          tone: strikeConfirm.mode === 'earlyStrike' ? 'danger' : 'default',
+          confirmLabel: strikeConfirm.mode === 'earlyStrike' ? '确认刺杀' : '确认指认',
+          isSubmitting: false,
+          onCancel: closeStrike,
+          onConfirm: confirmStrike,
+        }
+      : ladyCheckTarget !== null
+        ? {
+            kind: 'confirm',
+            context: '湖中仙女',
+            title: `查验${formatSeat(ladyCheckTarget)}？`,
+            body: null,
+            tone: 'default',
+            confirmLabel: '确认查验',
+            isSubmitting: false,
+            onCancel: () => setLadyCheckTarget(null),
+            onConfirm: confirmLadyCheck,
+          }
+        : screen.strikePickMode
+          ? {
+              kind: 'selecting',
+              context: '提前刺杀',
+              title: '点座位选择刺杀目标',
+              confirmLabel: '确认刺杀',
+              canConfirm: false,
+              onConfirm: () => undefined,
+              onCancel: () => setStrikePickMode(false),
+            }
+          : null;
   // 结果确认是权威阶段，重连也必须显示，直到全员确认。
   const voteResult = viewModel?.lastVoteResult ?? null;
   // 投票/出牌弹窗：每轮自动弹一次（按轮次键去重），关后不重弹，底部按钮可重开。
@@ -266,8 +315,9 @@ function AvalonRoomContent(
           ? { label: '分配角色', occupiedSeats: getAvalonOccupiedSeatCount(screen.state) }
           : null
       }
-      zoneInteraction={screen.nightZone.interaction}
+      zoneInteraction={screen.nightZone.interaction ?? seatPickInteraction}
       stepTitle={screen.nightZone.title}
+      seatHint={screen.nightZone.seatHint ?? screen.seatPicking.seatHint}
       directory={{
         main:
           historySummary !== null && viewModel !== null
@@ -356,11 +406,6 @@ function AvalonRoomContent(
                   onClose={() => setHistoryVisible(false)}
                 />
               )}
-              <AvalonStrikeConfirmModal
-                confirmation={strikeConfirm}
-                onConfirm={confirmStrike}
-                onClose={closeStrike}
-              />
               <AvalonVoteModal
                 viewModel={screen.voteModalOpen && viewModel.phase === 'vote' ? viewModel : null}
                 remainingSeconds={screen.phaseRemainingSeconds}
@@ -421,20 +466,6 @@ function AvalonRoomContent(
                   )
                 }
                 onClose={() => setQuestModalOpen(false)}
-              />
-              <AvalonLadyCheckConfirmModal
-                targetSeat={ladyCheckTarget}
-                onConfirm={() => {
-                  if (ladyCheckTarget === null) return;
-                  const seat = ladyCheckTarget;
-                  setLadyCheckTarget(null);
-                  void screen.submit(
-                    '查验',
-                    { type: 'avalon.lady.check', seat },
-                    { controlledSeat: screen.controlledSeat, actionKey: null },
-                  );
-                }}
-                onClose={() => setLadyCheckTarget(null)}
               />
               <AvalonLadyResultModal
                 result={
