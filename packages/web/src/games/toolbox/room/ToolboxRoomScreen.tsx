@@ -80,7 +80,6 @@ function ToolboxRoomContent(
     <RoomShell
       model={screen.shellModel}
       phaseLabel={isPreparing ? '待开始' : '使用中'}
-      actionSurface="hand"
       directory={{
         main: [],
         manual: [

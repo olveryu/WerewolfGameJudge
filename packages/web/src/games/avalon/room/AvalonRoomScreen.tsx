@@ -36,11 +36,7 @@ import { toRevealRoleData } from '../components/AvalonRoleCardAdapter';
 import { AvalonGuide } from '../screens/AvalonGuideScreen';
 import { buildAvalonBoardStatus } from './avalonBoardStatus';
 import { formatAvalonVoteMode } from './avalonRecordCopy';
-import {
-  AVALON_EARLY_STRIKE_ACTION_KEY,
-  createAvalonCurrentStatus,
-  createAvalonHistorySummary,
-} from './avalonRoomAdapter';
+import { createAvalonCurrentStatus, createAvalonHistorySummary } from './avalonRoomAdapter';
 import { buildAvalonRoomTracks } from './avalonRoomTracks';
 import { createAvalonStatusContext } from './avalonStatusContext';
 import { AvalonBoardInfoContent } from './components/AvalonBoardInfoContent';
@@ -270,11 +266,8 @@ function AvalonRoomContent(
           ? { label: '分配角色', occupiedSeats: getAvalonOccupiedSeatCount(screen.state) }
           : null
       }
-      selectionMode={
-        screen.strikePickMode
-          ? { kind: 'player', escapeActionKey: AVALON_EARLY_STRIKE_ACTION_KEY }
-          : undefined
-      }
+      zoneInteraction={screen.nightZone.interaction}
+      stepTitle={screen.nightZone.title}
       directory={{
         main:
           historySummary !== null && viewModel !== null

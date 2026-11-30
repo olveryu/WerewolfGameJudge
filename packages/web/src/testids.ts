@@ -206,6 +206,7 @@ export const TESTIDS = {
   chooseBottomCardModal: 'choose-bottom-card-modal',
   chooseBottomCardOption: (cardIndex: number) => `choose-bottom-card-option-${cardIndex}`,
   stepCardPicker: 'step-card-picker',
+  stepCardConfirm: 'step-card-confirm',
   stepCardOption: (cardIndex: number) => `step-card-option-${cardIndex}`,
   stepInteractionButton: (actionKey: string) => `step-interaction-button-${actionKey}`,
   bgmToggleButton: 'bgm-toggle-button',

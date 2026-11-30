@@ -55,7 +55,6 @@ function PictionaryRoomContent({ entryController, ...props }: PictionaryRoomCont
   const [information, setInformation] = useState<RoomInformation>(null);
   const config = screen.state.config;
   const isLobby = screen.state.phase === 'lobby';
-  const hasStageMenu = screen.stageHud !== null || screen.state.phase === 'gallery';
   const openGuide = () => setInformation('guide');
   const openConfiguration = () => setInformation('configuration');
   const stage = (
@@ -78,7 +77,6 @@ function PictionaryRoomContent({ entryController, ...props }: PictionaryRoomCont
       model={screen.shellModel}
       phaseLabel={isLobby ? '待开局' : null}
       lobbyAction={isLobby ? { label: '开始游戏', occupiedSeats: screen.occupiedSeatCount } : null}
-      actionSurface={hasStageMenu ? 'menu' : 'hand'}
       directory={{
         main: [],
         manual: [

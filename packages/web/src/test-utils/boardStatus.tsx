@@ -7,7 +7,6 @@ export function BoardStatusPreview({ status }: { readonly status: RoomBoardStatu
     <RoomActionStatus
       model={{ message: null, progress: null, actions: [], group: null }}
       isAudioPlaying={false}
-      hostManagement={null}
       board={{
         phaseLabel: null,
         lobbyTitle: null,

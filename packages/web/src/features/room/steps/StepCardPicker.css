@@ -89,3 +89,9 @@
     transform: translateY(calc(-1 * var(--space-micro)));
   }
 }
+
+/* The picked card, awaiting the sheet's confirm key. */
+.step-card-picker-option[data-selected='true'] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-a25);
+}
