@@ -7,7 +7,12 @@
   position: relative;
   height: 100%;
   transform-style: preserve-3d;
-  transition: transform 600ms ease-in-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .werewolf-spotlight-flipper {
+    transition: transform var(--duration-home-spotlight-flip) ease-in-out;
+  }
 }
 
 .werewolf-spotlight-flipper[data-phase='intro'],
@@ -17,7 +22,7 @@
 
 .werewolf-spotlight-flipper[data-phase='out'],
 .werewolf-spotlight-flipper[data-phase='in'] {
-  transition-duration: 300ms;
+  transition-duration: calc(var(--duration-home-spotlight-flip) / 2);
 }
 
 /* During `out` the card turns back to its back face; `in` turns the new role to the front. */

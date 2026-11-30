@@ -180,11 +180,17 @@
   padding: 0 var(--space-small);
   border-radius: var(--radius-inset);
   color: var(--color-text-secondary);
-  transition:
-    background-color 100ms ease-out,
-    transform 100ms ease-out;
+  transition: background-color var(--duration-fast) ease-out;
   cursor: pointer;
   list-style: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .game-stats-identities > summary {
+    transition:
+      background-color var(--duration-fast) ease-out,
+      transform var(--duration-fast) ease-out;
+  }
 }
 
 .game-stats-identities > summary::-webkit-details-marker {

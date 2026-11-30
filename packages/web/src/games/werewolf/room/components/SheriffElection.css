@@ -179,9 +179,15 @@
   font-size: var(--font-body);
   line-height: var(--line-body);
   font-weight: var(--weight-semibold);
-  transition:
-    transform 120ms ease-out,
-    box-shadow 120ms ease-out;
+  transition: box-shadow var(--duration-fast) ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sheriff-ballot-choice {
+    transition:
+      transform var(--duration-fast) ease-out,
+      box-shadow var(--duration-fast) ease-out;
+  }
 }
 
 [aria-checked='true'] > .sheriff-ballot-choice {

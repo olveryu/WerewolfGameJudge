@@ -83,9 +83,15 @@
   box-shadow: var(--surface-panel-shadow);
   text-align: left;
   cursor: pointer;
-  transition:
-    transform 120ms ease-out,
-    box-shadow 120ms ease-out;
+  transition: box-shadow var(--duration-fast) ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .room-player-pick-row {
+    transition:
+      transform var(--duration-fast) ease-out,
+      box-shadow var(--duration-fast) ease-out;
+  }
 }
 
 .room-player-pick-row[aria-checked='true'] {

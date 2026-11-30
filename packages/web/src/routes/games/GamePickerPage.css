@@ -71,10 +71,18 @@
   box-shadow: var(--surface-card-shadow);
   text-align: left;
   transition:
-    background-color 100ms ease-out,
-    box-shadow 100ms ease-out,
-    transform 100ms ease-out;
+    background-color var(--duration-fast) ease-out,
+    box-shadow var(--duration-fast) ease-out;
   min-width: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .picker-option {
+    transition:
+      background-color var(--duration-fast) ease-out,
+      box-shadow var(--duration-fast) ease-out,
+      transform var(--duration-fast) ease-out;
+  }
 }
 
 :active > .picker-option {

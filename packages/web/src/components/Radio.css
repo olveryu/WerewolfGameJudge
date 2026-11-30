@@ -51,6 +51,6 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .radio::before {
-    transition: transform 100ms ease-out;
+    transition: transform var(--duration-fast) ease-out;
   }
 }

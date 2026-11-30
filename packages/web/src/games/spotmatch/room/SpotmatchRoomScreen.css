@@ -226,13 +226,13 @@ button.spotmatch-symbol:disabled {
 }
 @media (prefers-reduced-motion: no-preference) {
   .spotmatch-stage[data-feedback='success'] .spotmatch-feedback {
-    animation: spotmatch-poster-pop 280ms cubic-bezier(0.16, 1, 0.3, 1);
+    animation: spotmatch-poster-pop var(--duration-slow) cubic-bezier(0.16, 1, 0.3, 1);
   }
   .spotmatch-symbol--matched {
-    animation: spotmatch-match-pop 300ms cubic-bezier(0.16, 1, 0.3, 1);
+    animation: spotmatch-match-pop var(--duration-slow) cubic-bezier(0.16, 1, 0.3, 1);
   }
   .spotmatch-symbol--wrong {
-    animation: spotmatch-wrong-nudge 180ms ease-out;
+    animation: spotmatch-wrong-nudge var(--duration-base) ease-out;
   }
 }
 @keyframes spotmatch-poster-pop {

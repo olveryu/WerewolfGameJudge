@@ -378,9 +378,15 @@
   min-width: 0;
   padding: var(--space-small);
   text-align: start;
-  transition:
-    background-color 100ms ease-out,
-    transform 100ms ease-out;
+  transition: background-color var(--duration-fast) ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .avalon-rejected-header {
+    transition:
+      background-color var(--duration-fast) ease-out,
+      transform var(--duration-fast) ease-out;
+  }
 }
 
 /* The expand head inside its Pressable. */

@@ -206,7 +206,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   [data-urgent] > .room-stage-entry-chip .room-stage-roster-alert {
-    animation: room-stage-alert-pulse 600ms ease-in-out infinite alternate;
+    animation: room-stage-alert-pulse var(--duration-loop) ease-in-out infinite alternate;
   }
 }
 
@@ -242,20 +242,24 @@
 }
 
 .room-stage-timer-bar-fill {
+  /* The remaining share, 0 to 1 (RoomStageHud sets it inline). */
+  --fill-ratio: 1;
+
   display: block;
   height: 100%;
   background: var(--color-primary);
-  transition: width 250ms linear;
+  /* Full width, slid back by the elapsed share: the bar moves on the compositor, never relayouts. */
+  translate: calc((var(--fill-ratio) - 1) * 100%) 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .room-stage-timer-bar-fill {
+    transition: translate var(--duration-base) linear;
+  }
 }
 
 .room-stage-timer-bar-fill[data-urgent] {
   background: var(--color-error);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .room-stage-timer-bar-fill {
-    transition: none;
-  }
 }
 
 /* Roster sheet */

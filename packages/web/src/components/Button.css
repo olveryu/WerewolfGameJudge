@@ -13,10 +13,19 @@
   text-decoration: none;
   cursor: pointer;
   transition:
-    transform 100ms ease-out,
-    box-shadow 100ms ease-out,
-    background-color 100ms ease-out,
-    color 100ms ease-out;
+    box-shadow var(--duration-fast) ease-out,
+    background-color var(--duration-fast) ease-out,
+    color var(--duration-fast) ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button {
+    transition:
+      transform var(--duration-fast) ease-out,
+      box-shadow var(--duration-fast) ease-out,
+      background-color var(--duration-fast) ease-out,
+      color var(--duration-fast) ease-out;
+  }
 }
 
 @media (hover: hover) {
@@ -68,9 +77,17 @@
   cursor: pointer;
   text-decoration: none;
   transition:
-    transform 100ms ease-out,
-    box-shadow 100ms ease-out,
-    background-color 100ms ease-out;
+    box-shadow var(--duration-fast) ease-out,
+    background-color var(--duration-fast) ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .icon-button {
+    transition:
+      transform var(--duration-fast) ease-out,
+      box-shadow var(--duration-fast) ease-out,
+      background-color var(--duration-fast) ease-out;
+  }
 }
 
 .icon-button:focus-visible {
@@ -325,12 +342,8 @@
   }
 }
 
+/* Reduced motion: the key changes colour and depth in place; it never lifts or sinks. */
 @media (prefers-reduced-motion: reduce) {
-  .button,
-  .icon-button {
-    transition: none;
-  }
-
   .button:active:not(:disabled, [aria-disabled='true']),
   .icon-button:active:not(:disabled) {
     transform: none;

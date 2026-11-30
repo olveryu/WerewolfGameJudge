@@ -14,12 +14,16 @@
   background: var(--color-text);
 }
 
+/*
+ * Every exit has its own keyframes, never an entrance played in reverse: the presence machine
+ * keeps a closing surface mounted only while a different animation from its entrance runs.
+ */
 .app-dialog-backdrop[data-state='open'] {
-  animation: app-dialog-fade 150ms ease-out;
+  animation: app-dialog-fade-in var(--duration-base) ease-out;
 }
 
 .app-dialog-backdrop[data-state='closed'] {
-  animation: app-dialog-fade 120ms ease-in reverse;
+  animation: app-dialog-fade-out var(--duration-fast) ease-in forwards;
 }
 
 /* A surface playing its exit is already closed: it shows what it showed, but takes no presses. */
@@ -60,40 +64,76 @@
   align-items: stretch;
 }
 
-/* Spatial entrances run only for users who have not asked for reduced motion. */
+/* Spatial motion runs only for users who have not asked for reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
   .app-dialog-content[data-motion='pop'][data-state='open'] {
-    animation: app-dialog-pop 150ms ease-out;
+    animation: app-dialog-pop-in var(--duration-base) ease-out;
   }
 
   .app-dialog-content[data-motion='pop'][data-state='closed'] {
-    animation: app-dialog-pop 120ms ease-in reverse;
+    animation: app-dialog-pop-out var(--duration-fast) ease-in forwards;
   }
 
   .app-dialog-content[data-motion='slide-up'][data-state='open'] {
-    animation: app-dialog-slide-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    animation: app-dialog-slide-up var(--duration-base) cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .app-dialog-content[data-motion='slide-up'][data-state='closed'] {
+    animation: app-dialog-slide-down var(--duration-fast) ease-in forwards;
   }
 
   .app-dialog-content[data-motion='slide-in-end'][data-state='open'] {
-    animation: app-dialog-slide-in-end 150ms ease-out;
+    animation: app-dialog-slide-in-end var(--duration-base) ease-out;
+  }
+
+  .app-dialog-content[data-motion='slide-in-end'][data-state='closed'] {
+    animation: app-dialog-slide-out-end var(--duration-fast) ease-in forwards;
   }
 }
 
-/* A sheet lifted off the edge enters like the card it now is. */
+/* A sheet lifted off the edge enters and leaves like the card it now is. */
 @media (prefers-reduced-motion: no-preference) and (min-width: 600px) {
   .app-dialog-content[data-motion='slide-up'][data-state='open'] {
-    animation: app-dialog-pop 150ms ease-out;
+    animation: app-dialog-pop-in var(--duration-base) ease-out;
+  }
+
+  .app-dialog-content[data-motion='slide-up'][data-state='closed'] {
+    animation: app-dialog-pop-out var(--duration-fast) ease-in forwards;
   }
 }
 
-@keyframes app-dialog-fade {
+/* Reduced motion: every surface fades in place instead of moving. */
+@media (prefers-reduced-motion: reduce) {
+  .app-dialog-content[data-motion][data-state='open'] {
+    animation: app-dialog-fade-in var(--duration-base) ease-out;
+  }
+
+  .app-dialog-content[data-motion][data-state='closed'] {
+    animation: app-dialog-fade-out var(--duration-fast) ease-in forwards;
+  }
+}
+
+@keyframes app-dialog-fade-in {
   from {
     opacity: 0;
   }
 }
 
-@keyframes app-dialog-pop {
+@keyframes app-dialog-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes app-dialog-pop-in {
   from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes app-dialog-pop-out {
+  to {
     opacity: 0;
     transform: scale(0.96);
   }
@@ -105,8 +145,20 @@
   }
 }
 
+@keyframes app-dialog-slide-out-end {
+  to {
+    transform: translateX(100%);
+  }
+}
+
 @keyframes app-dialog-slide-up {
   from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes app-dialog-slide-down {
+  to {
     transform: translateY(100%);
   }
 }

@@ -23,9 +23,15 @@
   background: var(--color-error-a50);
 }
 
-@media (prefers-reduced-motion: no-preference) {
+.indeterminate-progress-bar {
+  animation: indeterminate-progress-sweep var(--duration-loop-slow)
+    cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite;
+}
+
+/* Reduced motion: the sweep keeps running, slowly, so the wait still reads as progress. */
+@media (prefers-reduced-motion: reduce) {
   .indeterminate-progress-bar {
-    animation: indeterminate-progress-sweep 1.5s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite;
+    animation-duration: var(--duration-loop-reduced);
   }
 }
 

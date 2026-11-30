@@ -130,7 +130,7 @@
 .admin-skeleton span {
   background: var(--color-surface-hover);
   border-radius: var(--radius-inset);
-  animation: admin-pulse 1.5s ease-in-out infinite alternate;
+  animation: admin-pulse var(--duration-loop-slow) ease-in-out infinite alternate;
 }
 
 @keyframes admin-pulse {

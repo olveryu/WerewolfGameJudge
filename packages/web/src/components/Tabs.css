@@ -35,9 +35,17 @@
   font-weight: var(--weight-medium);
   cursor: pointer;
   transition:
-    background-color 100ms ease-out,
-    box-shadow 100ms ease-out,
-    transform 100ms ease-out;
+    background-color var(--duration-fast) ease-out,
+    box-shadow var(--duration-fast) ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tab {
+    transition:
+      background-color var(--duration-fast) ease-out,
+      box-shadow var(--duration-fast) ease-out,
+      transform var(--duration-fast) ease-out;
+  }
 }
 
 .tab:focus-visible,

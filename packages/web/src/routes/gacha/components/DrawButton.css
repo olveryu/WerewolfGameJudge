@@ -40,8 +40,8 @@
 @media (prefers-reduced-motion: no-preference) {
   .draw-button {
     transition:
-      transform 120ms ease-out,
-      box-shadow 120ms ease-out;
+      transform var(--duration-fast) ease-out,
+      box-shadow var(--duration-fast) ease-out;
   }
 }
 
@@ -58,11 +58,11 @@
   width: 60%;
   background: var(--gacha-surface-a12);
   pointer-events: none;
-  animation: draw-button-shimmer 3000ms linear infinite;
+  animation: draw-button-shimmer var(--duration-gacha-shimmer) linear infinite;
 }
 
 .draw-button[data-golden='true'] .draw-button-shimmer {
-  animation-duration: 2200ms;
+  animation-duration: var(--duration-gacha-shimmer-golden);
 }
 
 /* The 1px top highlight. */

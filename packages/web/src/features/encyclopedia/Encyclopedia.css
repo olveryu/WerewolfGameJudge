@@ -182,9 +182,15 @@
   border-radius: var(--radius-card-nested);
   background: var(--color-surface);
   box-shadow: var(--surface-card-shadow);
-  transition:
-    box-shadow 100ms ease-out,
-    transform 100ms ease-out;
+  transition: box-shadow var(--duration-fast) ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .encyclopedia-role-card {
+    transition:
+      box-shadow var(--duration-fast) ease-out,
+      transform var(--duration-fast) ease-out;
+  }
 }
 
 :enabled:active > .encyclopedia-role-card {

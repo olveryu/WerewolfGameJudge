@@ -131,7 +131,7 @@ function TimerBar({ timer }: { readonly timer: RoomStageTimerModel | null }) {
       <span
         className="room-stage-timer-bar-fill"
         data-urgent={timer.remainingSeconds <= ROOM_STAGE_URGENT_SECONDS || undefined}
-        style={{ width: `${remainingRatio * 100}%` }}
+        style={{ '--fill-ratio': remainingRatio }}
       />
     </div>
   );

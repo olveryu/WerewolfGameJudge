@@ -13,9 +13,15 @@
   text-align: start;
   text-decoration: none;
   cursor: pointer;
-  transition:
-    background-color 100ms ease-out,
-    transform 100ms ease-out;
+  transition: background-color var(--duration-fast) ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .option-row {
+    transition:
+      background-color var(--duration-fast) ease-out,
+      transform var(--duration-fast) ease-out;
+  }
 }
 
 .option-row:is([aria-pressed='true'], [aria-current='page']) {

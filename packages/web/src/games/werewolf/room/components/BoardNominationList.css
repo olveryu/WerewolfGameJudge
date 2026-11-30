@@ -23,9 +23,15 @@
   min-width: 0;
   color: var(--color-text-secondary);
   text-align: left;
-  transition:
-    background-color 100ms ease-out,
-    transform 100ms ease-out;
+  transition: background-color var(--duration-fast) ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nomination-card-header {
+    transition:
+      background-color var(--duration-fast) ease-out,
+      transform var(--duration-fast) ease-out;
+  }
 }
 
 :enabled:active > .nomination-card-header {

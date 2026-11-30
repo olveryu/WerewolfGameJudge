@@ -282,6 +282,44 @@ its render probe (`e2e/visual/avatarShapeProbe.ts`) measures every resting avata
 `avatarShape.contract.test.ts` pins the values; the frame geometry tests
 (`packages/web/src/scene/frames/__tests__/frameBox.test.ts`) pin the frames to the same corner.
 
+## 动效
+
+Motion is timed by purpose, from `packages/web/src/theme/tokens.css`:
+
+| Token                     | Value  | For                                                                                                         |
+| ------------------------- | ------ | ----------------------------------------------------------------------------------------------------------- |
+| `--duration-fast`         | 100ms  | Press and hover feedback; a dialog or sheet leaving                                                         |
+| `--duration-base`         | 200ms  | Small state changes (switch, chip), a dialog or sheet entering, entrances up to about 240ms, progress fills |
+| `--duration-slow`         | 300ms  | Larger entrances, reveals, emphasis (a shake, a toast)                                                      |
+| `--duration-loop`         | 800ms  | One cycle of a spinner, typing dots, a cursor, a short pulse                                                |
+| `--duration-loop-slow`    | 1500ms | One cycle of a breath, a skeleton, an indeterminate bar, a guiding arrow                                    |
+| `--duration-loop-reduced` | 6000ms | A busy indicator's cycle under reduced motion                                                               |
+| `--motion-stagger`        | 120ms  | The step between siblings entering in turn (`sibling-index()`)                                              |
+
+A sequence with its own rhythm keeps its own values under a name of its purpose (the gacha
+reveals by rarity, the draw key's shimmer, the equalizer bars). A duration a script also times
+has one source in `packages/web/src/theme/motion.ts`, which `applyMotionTokens` publishes as a
+custom property (the dice cup's shake, the home spotlight's flip). The raw scale
+(`--duration-100` …) is read only by `tokens.css`.
+
+Every dialog exit has its own keyframes (`app-dialog-fade-out`, `app-dialog-pop-out`,
+`app-dialog-slide-down`, `app-dialog-slide-out-end` in `AppDialog.css`), never the entrance in
+reverse: the presence machine keeps a closing surface mounted only while an animation other than
+its entrance runs. A shell that is open while mounted (`PickerSheet`, `InfoSheet`, `PanelDialog`)
+plays its exit before it calls the caller's close (`useExitThenClose` in `AppDialog.tsx`).
+
+Reduced motion follows Modern Web Guidance (`motion`): no global `animation-duration: 0.01ms`.
+Colour, background and shadow transitions always run. Movement (transform, translate, scale,
+rotate), entrances, emphasis and decorative loops run only inside
+`@media (prefers-reduced-motion: no-preference)`; under reduced motion a dialog fades in place
+instead of moving. Busy indicators never stop: the spinner and the indeterminate bar slow to
+`--duration-loop-reduced`. A progress fill slides by `translate` on a full-width bar, never by
+animating `width`.
+
+Stylelint keeps the scale: no `transition*` or `animation*` declaration carries a time unit
+(`declaration-property-unit-allowed-list`), and only `tokens.css` reads the raw scale
+(`declaration-property-value-disallowed-list`).
+
 ## Components
 
 - Reuse the shared `Button` variants for actions, `ScreenHeader` for screen navigation and the

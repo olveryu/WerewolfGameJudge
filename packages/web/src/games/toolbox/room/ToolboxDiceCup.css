@@ -227,11 +227,11 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .toolbox-dice-cup-illustration {
-    transition: transform 320ms ease-out;
+    transition: transform var(--duration-slow) ease-out;
   }
 
   .toolbox-dice-table[data-cup-state='shaking'] .toolbox-dice-cup-illustration {
-    animation: toolbox-dice-shake 1.4s ease-in-out both;
+    animation: toolbox-dice-shake var(--duration-dice-cup-shake) ease-in-out both;
   }
 }
 

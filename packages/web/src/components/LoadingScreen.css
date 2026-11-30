@@ -19,7 +19,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .loading-screen-icon {
-    animation: loading-screen-pulse 1s ease-in-out infinite alternate;
+    animation: loading-screen-pulse var(--duration-loop-slow) ease-in-out infinite alternate;
   }
 }
 

@@ -16,12 +16,12 @@ import { Pressable } from '@/components/Pressable';
 import { Stepper } from '@/components/Stepper';
 import { usePrefersReducedMotion } from '@/scene/usePrefersReducedMotion';
 import { TESTIDS } from '@/testids';
+import { DICE_CUP_SHAKE_MS } from '@/theme/motion';
 import { audioLog } from '@/utils/logger';
 
 import { parseToolboxCountInput } from '../config/toolboxIdentityDraft';
 import { playDiceRattle } from './toolboxDiceSound';
 
-const SHAKE_DURATION_MS = 1400;
 const DICE_PIPS: readonly (readonly number[])[] = [
   [4],
   [0, 8],
@@ -60,7 +60,7 @@ function useDiceRoll(onRoll: () => Promise<boolean>) {
   const [isSoundUnavailable, setIsSoundUnavailable] = useState(false);
   useEffect(() => {
     if (!isShaking) return;
-    const timer = window.setTimeout(() => setIsShaking(false), SHAKE_DURATION_MS);
+    const timer = window.setTimeout(() => setIsShaking(false), DICE_CUP_SHAKE_MS);
     return () => window.clearTimeout(timer);
   }, [isShaking]);
   const roll = async () => {

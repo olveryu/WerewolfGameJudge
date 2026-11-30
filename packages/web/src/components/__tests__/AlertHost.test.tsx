@@ -8,7 +8,7 @@ import { showConfirmAlert } from '@/utils/alertPresets';
 import { AlertHost } from '../AlertHost';
 
 /** The dialog surface's exit animation (`AppDialog.css`); jsdom loads no stylesheet. */
-const EXIT_ANIMATION = 'app-dialog-pop';
+const EXIT_ANIMATION = 'app-dialog-pop-out';
 
 /**
  * Gives the closed dialog surface a running exit animation, so presence holds the closed card

@@ -18,9 +18,15 @@
   background-image: var(--surface-card-texture);
   box-shadow: var(--surface-card-shadow);
   cursor: pointer;
-  transition:
-    transform 120ms ease-out,
-    box-shadow 120ms ease-out;
+  transition: box-shadow var(--duration-fast) ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .choice-card {
+    transition:
+      transform var(--duration-fast) ease-out,
+      box-shadow var(--duration-fast) ease-out;
+  }
 }
 
 .choice-card:active:not(:disabled) {

@@ -17,9 +17,15 @@
   line-height: var(--line-title);
   font-weight: var(--weight-semibold);
   cursor: pointer;
-  transition:
-    transform 100ms ease-out,
-    box-shadow 100ms ease-out;
+  transition: box-shadow var(--duration-fast) ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .numpad-key {
+    transition:
+      transform var(--duration-fast) ease-out,
+      box-shadow var(--duration-fast) ease-out;
+  }
 }
 
 .numpad-key[data-special='true'] {
