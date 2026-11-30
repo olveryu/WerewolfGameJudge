@@ -12,10 +12,9 @@ import { PickerSheet } from '@/components/PickerSheet';
 import { Pressable } from '@/components/Pressable';
 import { Spinner } from '@/components/Spinner';
 import { confirmAction } from '@/features/room/confirm';
+import { ACTION_UNAVAILABLE_FALLBACK_REASON } from '@/features/room/model/RoomAction';
 import type { RoomMenuModel, RoomMenuRow } from '@/features/room/model/RoomMenu';
 import { TESTIDS } from '@/testids';
-
-const UNAVAILABLE_FALLBACK_REASON = '当前暂不可用';
 
 function runMenuRow(row: RoomMenuRow): void {
   if (row.state.kind !== 'ready') return;
@@ -36,7 +35,8 @@ function runMenuRow(row: RoomMenuRow): void {
 function MenuRow({ row, onClose }: { readonly row: RoomMenuRow; readonly onClose: () => void }) {
   const reasonId = useId();
   const { state } = row;
-  const reason = state.kind === 'blocked' ? (state.reason ?? UNAVAILABLE_FALLBACK_REASON) : null;
+  const reason =
+    state.kind === 'blocked' ? (state.reason ?? ACTION_UNAVAILABLE_FALLBACK_REASON) : null;
   const isBusy = state.kind === 'busy';
   return (
     <li className="room-menu-row">

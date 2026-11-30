@@ -1,13 +1,19 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 
 import { alertStore, dismissAlert } from '@/utils/alert';
+import { showNoticeToast } from '@/utils/alertPresets';
 
 import { useRoomActionZone } from '../../hooks/useRoomActionZone';
-import { COMMAND_IN_FLIGHT_REASON, type RoomActionState } from '../../model/RoomAction';
+import type { RoomActionState } from '../../model/RoomAction';
 import type { RoomActionZoneModel, RoomZoneKey } from '../../model/RoomActionZone';
 import type { RoomMenuModel, RoomMenuRow } from '../../model/RoomMenu';
 import { RoomActionZone, ZONE_CONFIRM_ARM_DELAY_MS } from '../RoomActionZone';
 import { RoomMenuSheet } from '../RoomMenuSheet';
+
+vi.mock('@/utils/alertPresets', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/alertPresets')>()),
+  showNoticeToast: vi.fn(),
+}));
 
 const press = vi.fn();
 const ready: RoomActionState = { kind: 'ready', onPress: press };
@@ -47,6 +53,7 @@ function Zone({ model }: { readonly model: RoomActionZoneModel }) {
 describe('RoomActionZone', () => {
   beforeEach(() => {
     press.mockReset();
+    vi.mocked(showNoticeToast).mockReset();
     vi.useFakeTimers();
   });
 
@@ -68,23 +75,23 @@ describe('RoomActionZone', () => {
     expect(press).toHaveBeenCalledOnce();
   });
 
-  it('prints why a key is unavailable under it, except the passing submission lock', () => {
+  it('answers a press on an unavailable key with its reason in a notice, not under the key', () => {
     render(
       <Zone
         model={choices([
           zoneKey('开始游戏', { state: { kind: 'blocked', reason: '3/12 位玩家已查看角色' } }),
           zoneKey('结束发言', { state: { kind: 'blocked', reason: null } }),
-          zoneKey('撤回', { state: { kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON } }),
         ])}
       />,
     );
     const start = screen.getByRole('button', { name: '开始游戏' });
     expect(start).toHaveAttribute('aria-disabled', 'true');
     expect(start).toHaveAccessibleDescription('3/12 位玩家已查看角色');
-    expect(screen.getByText('3/12 位玩家已查看角色')).not.toHaveClass('visually-hidden');
-    expect(screen.getByText('当前暂不可用')).not.toHaveClass('visually-hidden');
-    expect(screen.getByText(COMMAND_IN_FLIGHT_REASON)).toHaveClass('visually-hidden');
+    expect(screen.getByText('3/12 位玩家已查看角色')).toHaveClass('visually-hidden');
     fireEvent.click(start);
+    expect(showNoticeToast).toHaveBeenLastCalledWith('暂不可操作', '3/12 位玩家已查看角色');
+    fireEvent.click(screen.getByRole('button', { name: '结束发言' }));
+    expect(showNoticeToast).toHaveBeenLastCalledWith('暂不可操作', '当前暂不可用');
     expect(press).not.toHaveBeenCalled();
   });
 

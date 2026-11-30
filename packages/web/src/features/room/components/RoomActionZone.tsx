@@ -10,7 +10,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/Button';
 import { IonIcon } from '@/components/icons/IonIcon';
 import { Pressable } from '@/components/Pressable';
-import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
+import { ACTION_UNAVAILABLE_FALLBACK_REASON } from '@/features/room/model/RoomAction';
 import type {
   RoomActionZoneModel,
   RoomZoneInteraction,
@@ -22,7 +22,6 @@ import { TESTIDS } from '@/testids';
 /** A confirm key ignores presses this long after it appears, so a double tap cannot submit. */
 export const ZONE_CONFIRM_ARM_DELAY_MS = 400;
 
-const UNAVAILABLE_FALLBACK_REASON = '当前暂不可用';
 const KEY_VARIANTS = { primary: 'primary', secondary: 'secondary', danger: 'danger' } as const;
 /** A notice no longer than this reads as a headline; a longer one reads as body text. */
 const NOTICE_HEADLINE_MAX_LENGTH = 20;
@@ -38,11 +37,11 @@ function ZoneKey({
 }) {
   const reasonId = useId();
   const { state } = zoneKey;
-  const reason = state.kind === 'blocked' ? (state.reason ?? UNAVAILABLE_FALLBACK_REASON) : null;
-  // The single-flight lock clears by itself: printing it would flash under every other key.
-  const isReasonPrinted = reason !== null && reason !== COMMAND_IN_FLIGHT_REASON;
+  // The reason is read out with the key; sighted players get it in a notice when they press it.
+  const reason =
+    state.kind === 'blocked' ? (state.reason ?? ACTION_UNAVAILABLE_FALLBACK_REASON) : null;
   return (
-    <div className="room-zone-key" data-wide={isWide || isReasonPrinted}>
+    <div className="room-zone-key" data-wide={isWide}>
       <Button
         size="lg"
         fullWidth
@@ -58,7 +57,7 @@ function ZoneKey({
         {zoneKey.label}
       </Button>
       {reason !== null && (
-        <p id={reasonId} className={isReasonPrinted ? 'room-zone-reason' : 'visually-hidden'}>
+        <p id={reasonId} className="visually-hidden">
           {reason}
         </p>
       )}
