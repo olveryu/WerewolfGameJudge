@@ -8,7 +8,7 @@
 
 import type { AvalonPublicCommand, AvalonState } from '@game-judge/game-engine/games/avalon/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import type { RoomRecord } from '@/features/room/model/RoomDirectory';
 import { avalonNightPhase, avalonTestSeatUser, playAvalonTestGame } from '@/test-utils/avalonState';
@@ -121,13 +121,13 @@ describe('AvalonRoomScreen review', () => {
     });
   });
 
-  it('opens the shared dialog on the Avalon document from a seat bottom entry', () => {
+  it('opens the shared dialog on the Avalon document from a seat bottom entry', async () => {
     renderRoom(playAvalonTestGame(3), avalonTestSeatUser(1));
     fireEvent.click(screen.getByTestId(TESTIDS.roomReviewOpenButton));
     expectAvalonReviewDialog();
 
     fireEvent.click(screen.getByLabelText('关闭详情'));
-    expect(screen.queryByTestId(TESTIDS.roomReviewDialog)).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId(TESTIDS.roomReviewDialog)).toBeNull());
   });
 
   it('gives the ended host exactly one review entry, in the host task panel', () => {

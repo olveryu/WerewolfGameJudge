@@ -59,7 +59,7 @@ describe.each([
   },
   { name: 'boards guide', renderScreen: () => renderInRouter(<BoardsGuideHost />) },
 ])('$name role preview', ({ renderScreen }) => {
-  it('opens the selected role and preserves the expanded board after closing', () => {
+  it('opens the selected role and preserves the expanded board after closing', async () => {
     renderScreen();
 
     fireEvent.click(screen.getByText(firstClassicTemplate().name));
@@ -69,7 +69,7 @@ describe.each([
     expect(within(screen.getByTestId(TESTIDS.roleCardModal)).getByText('预言家')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: '关闭预言家介绍' }));
 
-    expect(screen.queryByTestId(TESTIDS.roleCardModal)).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId(TESTIDS.roleCardModal)).toBeNull());
     expect(screen.getByRole('button', { name: '女巫' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: '女巫' }));
     expect(within(screen.getByTestId(TESTIDS.roleCardModal)).getByText('女巫')).toBeVisible();

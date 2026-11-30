@@ -128,7 +128,7 @@ describe('useRoomReview entry', () => {
 });
 
 describe('useRoomReview dialog', () => {
-  it('opens on the entry press and reports the opening', () => {
+  it('opens on the entry press and reports the opening', async () => {
     const onOpened = vi.fn();
     render(
       <Harness
@@ -148,7 +148,7 @@ describe('useRoomReview dialog', () => {
     expect(onOpened).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByLabelText('关闭详情'));
-    expect(screen.queryByTestId(TESTIDS.roomReviewDialog)).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId(TESTIDS.roomReviewDialog)).toBeNull());
   });
 
   it('asks the game confirmation first and opens only once confirmed', () => {
@@ -242,8 +242,11 @@ describe('useRoomReview dialog', () => {
 
     act(() => current().open(null));
     fireEvent.click(screen.getByLabelText('关闭详情'));
+    // The close reaches the hook once the dialog's exit has played.
+    await waitFor(() => expect(onClosed).toHaveBeenCalledTimes(1));
     act(() => current().open(null));
     fireEvent.click(screen.getByLabelText('关闭详情'));
+    await waitFor(() => expect(screen.queryByTestId(TESTIDS.roomReviewDialog)).toBeNull());
 
     expect(onClosed).toHaveBeenCalledTimes(1);
     await act(async () => {
@@ -252,7 +255,7 @@ describe('useRoomReview dialog', () => {
     });
     act(() => current().open(null));
     fireEvent.click(screen.getByLabelText('关闭详情'));
-    expect(onClosed).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(onClosed).toHaveBeenCalledTimes(2));
   });
 
   it('reports an unexpected completion failure and allows a later retry', async () => {
@@ -269,12 +272,13 @@ describe('useRoomReview dialog', () => {
     act(() => current().open(null));
     fireEvent.click(screen.getByLabelText('关闭详情'));
     await waitFor(() => expect(handleError).toHaveBeenCalledWith(error, expect.any(Object)));
+    await waitFor(() => expect(screen.queryByTestId(TESTIDS.roomReviewDialog)).toBeNull());
     act(() => current().open(null));
     fireEvent.click(screen.getByLabelText('关闭详情'));
-    expect(onClosed).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(onClosed).toHaveBeenCalledTimes(2));
   });
 
-  it('only reports an explicit close and preserves the callback captured on open', () => {
+  it('only reports an explicit close and preserves the callback captured on open', async () => {
     const onClosed = vi.fn(async () => true);
     const nextOnClosed = vi.fn(async () => true);
     const state = available(reviewDocument(), {
@@ -286,7 +290,7 @@ describe('useRoomReview dialog', () => {
     expect(onClosed).not.toHaveBeenCalled();
     view.rerender(<Harness state={state} onClosed={nextOnClosed} isPending />);
     fireEvent.click(screen.getByLabelText('关闭详情'));
-    expect(onClosed).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onClosed).toHaveBeenCalledTimes(1));
     expect(nextOnClosed).not.toHaveBeenCalled();
   });
 });
