@@ -97,6 +97,69 @@ async function expectPage(page: Page, name: string, { avatars = false } = {}): P
   });
 }
 
+/**
+ * The suite runs with `reducedMotion: 'reduce'`. Asserts that nothing under `target` moves: no
+ * transition of a spatial property with a duration, and no running animation whose keyframes
+ * touch anything but opacity (colour and fade feedback stay, docs/DESIGN.md「动效」).
+ */
+async function expectNoSpatialMotion(target: Locator): Promise<void> {
+  const moving = await target.evaluate((root) => {
+    const spatial = /^(all|transform|translate|scale|rotate|inset|top|right|bottom|left)$/;
+    const keyframeKeys = new Set(['offset', 'computedOffset', 'easing', 'composite', 'opacity']);
+    const found: string[] = [];
+    for (const element of [root, ...root.querySelectorAll('*')]) {
+      const name = element.getAttribute('class') ?? element.tagName;
+      const style = getComputedStyle(element);
+      const properties = style.transitionProperty.split(',').map((value) => value.trim());
+      const durations = style.transitionDuration.split(',').map((value) => parseFloat(value));
+      properties.forEach((property, index) => {
+        if (spatial.test(property) && (durations[index % durations.length] ?? 0) > 0) {
+          found.push(`${name}: transition ${property}`);
+        }
+      });
+      for (const animation of element.getAnimations()) {
+        if (!(animation.effect instanceof KeyframeEffect)) continue;
+        for (const keyframe of animation.effect.getKeyframes()) {
+          for (const key of Object.keys(keyframe)) {
+            if (!keyframeKeys.has(key)) found.push(`${name}: animation ${key}`);
+          }
+        }
+      }
+    }
+    return found;
+  });
+  expect(moving).toEqual([]);
+}
+
+test.describe('Reduced motion — nothing moves', () => {
+  test('home spotlight swaps its faces in place', async ({ page }) => {
+    await suppressVersionAnnouncement(page);
+    await gotoWithRetry(page, '/');
+    await waitForAppReady(page);
+    await waitForSpotlightFlip(page);
+    const flipper = page.getByTestId(TESTIDS.homeSpotlightFlipper);
+    // Every phase of the turn, each held still while its computed style is read.
+    for (const phase of ['intro', 'out', 'in'] as const) {
+      await flipper.evaluate((element, value) => element.setAttribute('data-phase', value), phase);
+      await expectNoSpatialMotion(flipper);
+    }
+  });
+
+  test('a sheet and a dialog fade in place', async ({ page }) => {
+    await suppressVersionAnnouncement(page);
+    await gotoWithRetry(page, '/__bench/ui');
+    await expect(page.getByTestId(TESTIDS.uiGalleryRoot)).toBeVisible();
+    for (const overlay of ['picker', 'decision'] as const) {
+      await page.getByTestId(TESTIDS.uiGalleryTarget(`overlay-${overlay}`)).click();
+      const surface = page.getByTestId(TESTIDS.uiGalleryOverlay(overlay));
+      await expect(surface).toBeVisible();
+      await expectNoSpatialMotion(surface);
+      await page.keyboard.press('Escape');
+      await expect(surface).toBeHidden();
+    }
+  });
+});
+
 test.describe('Visual — UI gallery', () => {
   test.beforeEach(async ({ page }) => {
     await suppressVersionAnnouncement(page);
