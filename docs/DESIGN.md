@@ -293,6 +293,7 @@ its render probe (`e2e/visual/avatarShapeProbe.ts`) measures every resting avata
   `DecisionDialog`. A link drawn as a key is `ButtonLink`; content that is itself the press target
   (a sortable heading, a metric, a row identity) is `Pressable`; a row of a pick or page list is
   `OptionRow`.
+- See [按键](#按键) for which key draws which press and where a native `<button>` is allowed.
 - **Density.** A dense workspace sets `--density: compact` on its root (the admin console does;
   `tokens.css` declares the default `regular`). Button, IconButton, Tabs/SegmentedChoice,
   TextField and Chip answer through `@container style(--density: compact)`: keys md 36px, sm 32px,
@@ -312,6 +313,28 @@ its render probe (`e2e/visual/avatarShapeProbe.ts`) measures every resting avata
   script sets only custom properties, `CSSProperties` objects and prop spreading onto DOM elements
   are rejected, and a page-writing package (Ark, Sentry, snapdom, Pixi, sonner) is imported only
   in its adapter file (`no-restricted-imports`).
+
+## 按键
+
+Every press on a page is drawn by the shared key family; the page never restarts a key skin.
+
+- **Actions** are `Button` (variants and the one-primary rule above); a link drawn as a key is
+  `ButtonLink`; an icon-only key is `IconButton` (`active` for a toggled state).
+- **A choice among few** (a filter, a round, a role to mark, a like) is `Chip` with `pressed`.
+- **A card, tile or row that is itself the target** (a game cover, a recent room, a picker cell, a
+  ballot) is `Pressable` around the page's own face: the page's CSS draws the face as a `span`
+  child and reads the key's state through it (`:active > .face`, `:disabled > .face`,
+  `[aria-pressed='true'] > .face`, `[aria-checked='true'] > .face`). Pressable carries the
+  semantics (`disabled`, `aria-*`, `role="radio"`, `data-testid`), the global focus ring and the
+  pressed opacity; the face never sets `cursor`, resets a native button or draws its own
+  `:focus-visible`.
+- **A row of a pick or page list** is `OptionRow`; a voting picture card is `ChoiceCard`.
+- A native `<button>` or a `role="button"` element is rejected in production TSX
+  (`react/forbid-elements`, `no-restricted-syntax`) except in the files registered with a reason
+  in `BUTTON_PRIMITIVES` in `eslint.config.mjs`: the shared components themselves and the game
+  surfaces whose key is the artwork (seat tiles, hand cards, pick rows, track cells, the drawing
+  toolbar, the role reveal stage, the Spotmatch card symbols, the AI bubble handle, the config role
+  chip). Stylelint rejects a `button` element selector everywhere.
 
 ## 浮层
 
