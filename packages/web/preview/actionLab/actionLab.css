@@ -1,0 +1,302 @@
+/* Offline comparison of room action surfaces: one phone per variant, the same seats in each. */
+
+.lab-phone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  block-size: 100dvh;
+  overflow: clip;
+  background: var(--color-background);
+  color: var(--color-text);
+}
+
+.lab-meter {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-small);
+  padding: var(--space-micro) var(--space-medium);
+  border-bottom: var(--border-width) dashed var(--color-border);
+  background: var(--color-surface-hover);
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+}
+
+.lab-header {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--space-small);
+  min-block-size: var(--size-header);
+  padding: var(--space-tight) var(--space-medium);
+}
+
+.lab-header-title {
+  margin: 0;
+  font-size: var(--font-subtitle);
+  font-weight: var(--weight-semibold);
+  line-height: var(--line-subtitle);
+}
+
+.lab-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-small);
+}
+
+.lab-status {
+  flex-shrink: 0;
+  padding: var(--space-small) var(--space-medium) 0;
+}
+
+.lab-body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+.lab-board {
+  flex: 1;
+  min-block-size: 0;
+  padding: var(--space-medium);
+  overflow-y: auto;
+}
+
+.lab-seats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-medium) var(--space-small);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lab-seat {
+  position: relative;
+}
+
+.lab-seat-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-tight);
+  inline-size: 100%;
+}
+
+.lab-seat-face {
+  position: relative;
+  inline-size: 100%;
+  aspect-ratio: 1;
+  border: var(--border-width-thick) solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--surface-card-shadow);
+}
+
+.lab-seat-number {
+  position: absolute;
+  inset-block-start: calc(-1 * var(--space-tight));
+  inset-inline-start: calc(-1 * var(--space-tight));
+  display: grid;
+  place-items: center;
+  min-inline-size: var(--size-badge-md);
+  block-size: var(--size-badge-md);
+  border-radius: var(--radius-round);
+  background: var(--color-primary-dark);
+  color: var(--color-text-inverse);
+  font-size: var(--font-caption);
+  font-weight: var(--weight-semibold);
+  line-height: var(--line-caption);
+}
+
+.lab-seat[data-own='true'] .lab-seat-number {
+  background: var(--color-success);
+}
+
+.lab-seat-name {
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+}
+
+/* While seats are being picked, the ones that take a tap carry the colour and the rest recede. */
+.lab-seats[data-picking='true'] .lab-seat[data-eligible='false'] {
+  opacity: 0.45;
+}
+
+.lab-seat[data-eligible='true'] .lab-seat-face {
+  border-color: var(--color-primary);
+  box-shadow:
+    0 0 0 var(--border-width-highlight) var(--color-primary-a25),
+    var(--surface-card-shadow);
+}
+
+.lab-seat[data-selected='true'] .lab-seat-face {
+  background: var(--color-primary-a25);
+}
+
+/* Variant A: the production hand needs the shell's visible-height variable and a sunk dock. */
+.lab-hand-dock {
+  --room-hand-height: calc(
+    var(--space-small) + var(--size-hand-card-visible) + env(safe-area-inset-bottom)
+  );
+  flex-shrink: 0;
+  padding: var(--space-small) var(--space-medium) 0;
+}
+
+/* Variant B: the stacked keys and the small tool row of the October bottom panel. */
+.lab-panel {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: var(--space-small);
+  padding: var(--space-small) var(--space-medium)
+    max(var(--space-medium), env(safe-area-inset-bottom));
+  border-top: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.lab-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}
+
+.lab-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-tight);
+}
+
+/* Variants C and E: the docked zone that exists only while something awaits the player. */
+.lab-zone {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: var(--space-small);
+  padding: var(--space-medium) var(--space-medium)
+    max(var(--space-medium), env(safe-area-inset-bottom));
+  border-top: var(--border-width-thick) solid var(--color-primary);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background: var(--color-surface);
+  box-shadow: var(--surface-sheet-shadow);
+}
+
+.lab-kicker {
+  margin: 0;
+  color: var(--color-primary-dark);
+  font-size: var(--font-caption);
+  font-weight: var(--weight-semibold);
+  line-height: var(--line-caption);
+}
+
+.lab-title {
+  margin: 0;
+  font-size: var(--font-title);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-title);
+  text-wrap: balance;
+}
+
+.lab-hint {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+.lab-confirm-row {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: var(--space-small);
+}
+
+/* Variant D: the controller screen laid over the room for the length of the player's step. */
+.lab-takeover {
+  position: absolute;
+  z-index: var(--layer-raised);
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-medium);
+  padding: var(--space-large) var(--space-medium)
+    max(var(--space-large), env(safe-area-inset-bottom));
+  background: var(--color-background);
+  text-align: center;
+  overflow-y: auto;
+}
+
+.lab-takeover .lab-title {
+  font-size: var(--font-heading);
+  line-height: var(--line-heading);
+}
+
+.lab-target-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-small);
+}
+
+/* Variant E: the action offered on the tapped seat itself, so it never hides a neighbour, and
+   kept inside the board at the edge columns. */
+.lab-bubble {
+  position: absolute;
+  z-index: var(--layer-floating-control);
+  inset-block-start: 30%;
+  inset-inline-start: 50%;
+  padding: var(--space-tight);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  box-shadow: var(--surface-panel-shadow);
+  white-space: nowrap;
+  translate: -50% 0;
+}
+
+.lab-seat[data-edge='start'] .lab-bubble {
+  inset-inline-start: 0;
+  translate: none;
+}
+
+.lab-seat[data-edge='end'] .lab-bubble {
+  inset-inline: auto 0;
+  translate: none;
+}
+
+.lab-pill-bar {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-small);
+  padding: var(--space-small) var(--space-medium)
+    max(var(--space-medium), env(safe-area-inset-bottom));
+}
+
+.lab-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-medium);
+}
+
+.lab-menu-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.lab-menu-heading {
+  margin: 0;
+  padding: 0 var(--space-small) var(--space-tight);
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  font-weight: var(--weight-semibold);
+  line-height: var(--line-caption);
+}

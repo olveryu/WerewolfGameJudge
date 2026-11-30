@@ -21,9 +21,44 @@ function firstOption(options: readonly { readonly id: string }[], label: string)
   return first.id;
 }
 
+/** One frame per viewer over the same phase, so alternatives are judged next to each other. */
+function PreviewComparison({
+  game,
+  phase,
+}: {
+  readonly game: PreviewGame;
+  readonly phase: string;
+}) {
+  return (
+    <div className="preview-compare">
+      {game.viewers(phase).map((option) => {
+        const parameters = new URLSearchParams({
+          embedded: '1',
+          game: game.id,
+          phase,
+          viewer: option.id,
+          page: 'room',
+        });
+        return (
+          <figure key={option.id} className="preview-compare-item">
+            <figcaption>{option.label}</figcaption>
+            <iframe
+              className="preview-compare-screen"
+              title={option.label}
+              src={`?${parameters.toString()}`}
+            />
+          </figure>
+        );
+      })}
+    </div>
+  );
+}
+
 /** Keeps controls outside the frame so production modal dialogs cannot block them. */
 export function PreviewApp() {
-  const initialGame = previewGames[0];
+  const requestedGameId = new URLSearchParams(window.location.search).get('game');
+  const initialGame =
+    previewGames.find((candidate) => candidate.id === requestedGameId) ?? previewGames[0];
   if (initialGame === undefined) throw new Error('No preview games registered');
   const [gameId, setGameId] = useState(initialGame.id);
   const [phase, setPhase] = useState(() => firstOption(initialGame.phases, 'phases'));
@@ -86,15 +121,19 @@ export function PreviewApp() {
             ))}
           </Select>
         </label>
-        <Button variant="secondary" onClick={() => setPage('home')}>
-          首页
-        </Button>
-        <Button variant="secondary" onClick={() => setPage('config')}>
-          配置
-        </Button>
-        <Button variant="secondary" onClick={() => setPage('room')}>
-          房间
-        </Button>
+        {game.compareViewers !== true && (
+          <>
+            <Button variant="secondary" onClick={() => setPage('home')}>
+              首页
+            </Button>
+            <Button variant="secondary" onClick={() => setPage('config')}>
+              配置
+            </Button>
+            <Button variant="secondary" onClick={() => setPage('room')}>
+              房间
+            </Button>
+          </>
+        )}
         <label htmlFor="preview-phase">
           阶段
           <Select
@@ -109,20 +148,22 @@ export function PreviewApp() {
             ))}
           </Select>
         </label>
-        <label htmlFor="preview-viewer">
-          视角
-          <Select
-            id="preview-viewer"
-            value={viewer}
-            onChange={(event) => setViewer(event.target.value)}
-          >
-            {game.viewers(phase).map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
-        </label>
+        {game.compareViewers !== true && (
+          <label htmlFor="preview-viewer">
+            视角
+            <Select
+              id="preview-viewer"
+              value={viewer}
+              onChange={(event) => setViewer(event.target.value)}
+            >
+              {game.viewers(phase).map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          </label>
+        )}
         {game.supportsPopulation && (
           <>
             <label htmlFor="preview-others">
@@ -157,7 +198,11 @@ export function PreviewApp() {
           </>
         )}
       </nav>
-      <iframe className="preview-screen" title="游戏页面预览" src={`?${parameters.toString()}`} />
+      {game.compareViewers === true ? (
+        <PreviewComparison game={game} phase={phase} />
+      ) : (
+        <iframe className="preview-screen" title="游戏页面预览" src={`?${parameters.toString()}`} />
+      )}
     </>
   );
 }

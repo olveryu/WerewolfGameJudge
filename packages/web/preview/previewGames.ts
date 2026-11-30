@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 
+import { actionLabPreview } from './actionLabPreview';
 import { secrethitlerPreview } from './secrethitlerPreview';
 import { toolboxPreview } from './toolboxPreview';
 
@@ -25,6 +26,8 @@ export interface PreviewGame {
   readonly viewers: (phase: string) => readonly PreviewOption[];
   /** Whether the scenario honours the simulated room population controls. */
   readonly supportsPopulation: boolean;
+  /** Shows every viewer at once, side by side, instead of the one selected in the toolbar. */
+  readonly compareViewers?: boolean;
   readonly Screen: ComponentType<{
     readonly phase: string;
     readonly viewer: string;
@@ -33,7 +36,11 @@ export interface PreviewGame {
   }>;
 }
 
-export const previewGames: readonly PreviewGame[] = [secrethitlerPreview, toolboxPreview];
+export const previewGames: readonly PreviewGame[] = [
+  secrethitlerPreview,
+  toolboxPreview,
+  actionLabPreview,
+];
 
 export function getPreviewGame(id: string): PreviewGame {
   const game = previewGames.find((candidate) => candidate.id === id);

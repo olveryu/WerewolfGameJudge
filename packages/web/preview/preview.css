@@ -26,6 +26,39 @@
   border: 0;
 }
 
+.preview-compare {
+  display: flex;
+  flex: 1;
+  gap: var(--space-medium);
+  min-height: 0;
+  padding: var(--space-medium);
+  overflow: auto;
+}
+
+.preview-compare-item {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  /* A common phone viewport: 390 by 844 CSS pixels. */
+  width: 24.375rem;
+  gap: var(--space-tight);
+  margin: 0;
+}
+
+.preview-compare-item > figcaption {
+  font-weight: var(--weight-semibold);
+}
+
+.preview-compare-screen {
+  flex: 1;
+  width: 100%;
+  /* Never squeezed below a usable phone height: a short window scrolls the row instead. */
+  min-height: 36rem;
+  max-height: 52.75rem;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+
 .preview-content {
   height: 100%;
   min-height: 0;
