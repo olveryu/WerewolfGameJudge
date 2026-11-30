@@ -26,7 +26,7 @@ import { avalonViewNightCommand } from '@/test-utils/avalonState';
 import { createFakeBgm } from '@/test-utils/fakeBgm';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
 import { rejectedRoomCommand, successfulRoomCommand } from '@/test-utils/roomCommand';
-import { showErrorToast } from '@/utils/alertPresets';
+import { showNoticeToast } from '@/utils/alertPresets';
 
 import { useAvalonRoomState } from '../useAvalonRoomState';
 
@@ -45,7 +45,7 @@ vi.mock('@/features/gacha/queries/useGachaQuery', () => ({
 vi.mock('@/utils/alertPresets', async () => {
   const actual =
     await vi.importActual<typeof import('@/utils/alertPresets')>('@/utils/alertPresets');
-  return { ...actual, showErrorToast: vi.fn() };
+  return { ...actual, showErrorToast: vi.fn(), showNoticeToast: vi.fn() };
 });
 
 type CommandContext = Parameters<typeof avalonEngine.decide>[2];
@@ -279,7 +279,7 @@ describe('useAvalonRoomState nomination team pick', () => {
     await act(async () => {
       await result.current.confirmTeamPick([state.leaderSeat]);
     });
-    expect(showErrorToast).toHaveBeenCalledWith('提交队伍失败', expect.any(String));
+    expect(showNoticeToast).toHaveBeenCalledWith('提交队伍失败', expect.any(String));
     expect(result.current.teamPickModal).toBeNull();
   });
 });

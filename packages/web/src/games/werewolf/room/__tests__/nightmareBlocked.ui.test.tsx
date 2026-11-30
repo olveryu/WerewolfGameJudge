@@ -42,6 +42,7 @@ describe('Werewolf fear and stale-step feedback', () => {
     harness = new RoomScreenTestHarness();
     detach = recordAlerts(harness);
     vi.spyOn(toast, 'error');
+    vi.spyOn(toast, 'notice');
   });
   afterEach(() => {
     detach();
@@ -99,7 +100,7 @@ describe('Werewolf fear and stale-step feedback', () => {
     await tapSeat(view, 0);
     await harness.pressLastPrimary();
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith(
+      expect(toast.notice).toHaveBeenCalledWith(
         '操作失败',
         expect.objectContaining({ description: '当前行动步骤已变化，请重新选择' }),
       ),

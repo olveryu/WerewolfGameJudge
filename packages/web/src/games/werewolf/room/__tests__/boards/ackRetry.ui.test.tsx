@@ -31,6 +31,7 @@ describe('shared-step retry on transport failure', () => {
     harness = new RoomScreenTestHarness();
     detach = recordAlerts(harness);
     vi.spyOn(toast, 'error');
+    vi.spyOn(toast, 'notice');
   });
   afterEach(() => {
     detach();
@@ -81,10 +82,8 @@ describe('shared-step retry on transport failure', () => {
     expect(toast.error).toHaveBeenCalledOnce();
     expect(harness.events()).toHaveLength(eventsBefore);
     await harness.pressLastPrimary();
-    await waitFor(() =>
-      expect(toast.error).toHaveBeenLastCalledWith('操作失败', expect.anything()),
-    );
-    expect(toast.error).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(toast.notice).toHaveBeenCalledWith('操作失败', expect.anything()));
+    expect(toast.error).toHaveBeenCalledOnce();
     expect(mock.dispatch).toHaveBeenCalledTimes(2);
     expect(mock.dispatch.mock.calls[0]?.[0]).toEqual(mock.dispatch.mock.calls[1]?.[0]);
     expect(mock.dispatch.mock.calls[0]?.[0]).toEqual({

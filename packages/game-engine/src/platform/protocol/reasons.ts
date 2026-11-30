@@ -23,3 +23,37 @@ export const REASON_COMMAND_ID_CONFLICT = 'command_id_conflict' as const;
 export const REASON_ROOM_INITIALIZATION_CONFLICT = 'room_initialization_conflict' as const;
 export const REASON_ROOM_EFFECTS_PENDING = 'room_effects_pending' as const;
 export const REASON_ROOM_INSTANCE_MISMATCH = 'room_instance_mismatch' as const;
+
+/**
+ * Every platform reason above, as one closed list: clients classify each one exhaustively
+ * (`satisfies Record<PlatformRoomReason, …>`), so a new platform code that is not classified fails
+ * to compile. The protocol contract test pins that every `REASON_*` export is listed here.
+ */
+export const PLATFORM_ROOM_REASONS = [
+  REASON_NOT_AUTHENTICATED,
+  REASON_NO_STATE,
+  REASON_INVALID_SEAT,
+  REASON_SEAT_TAKEN,
+  REASON_GAME_IN_PROGRESS,
+  REASON_REVIEW_IDENTITY_MISMATCH,
+  REASON_REVIEW_NOT_ELIGIBLE,
+  REASON_NOT_SEATED,
+  REASON_NOT_HOST,
+  REASON_SEAT_EMPTY,
+  REASON_USER_ACTOR_REQUIRED,
+  REASON_SYSTEM_ACTOR_REQUIRED,
+  REASON_CONTROLLED_SEAT_NOT_ALLOWED,
+  REASON_CONTROLLED_SEAT_NOT_BOT,
+  REASON_COMMAND_ID_CONFLICT,
+  REASON_ROOM_INITIALIZATION_CONFLICT,
+  REASON_ROOM_EFFECTS_PENDING,
+  REASON_ROOM_INSTANCE_MISMATCH,
+] as const;
+
+export type PlatformRoomReason = (typeof PLATFORM_ROOM_REASONS)[number];
+
+const PLATFORM_ROOM_REASON_SET: ReadonlySet<string> = new Set(PLATFORM_ROOM_REASONS);
+
+export function isPlatformRoomReason(reason: string): reason is PlatformRoomReason {
+  return PLATFORM_ROOM_REASON_SET.has(reason);
+}

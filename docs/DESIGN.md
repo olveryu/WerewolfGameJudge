@@ -436,7 +436,15 @@ passes a colour. Must the user act before going on? → an alert through the ale
 whose only key is that action (`showActionAlert`: 返回房间 when an edit went stale, 重新进入 when the
 room's replies no longer make sense, 返回首页 when the server no longer has the room, decided once
 by `presentRoomCommandFailure` for every failed room command, and by `presentRoomGone` for the
-automatic-submission pipelines that throw `RoomGoneError`; a network failure stays a toast). A plain `feedback: 'alert'` stays
+automatic-submission pipelines that throw `RoomGoneError`; a network failure stays a toast). A
+failed room command's tone comes from the protocol fact behind it, never from its copy, in one
+place (`features/room/link/roomCommandFailureTone.ts`): a rule answer from the server (a game
+module's decision, or a platform rule code such as `seat_taken`, `not_host`) is a notice; no answer
+(network, timeout, server error, rate limit, link cancelled) or a platform fault code
+(`command_id_conflict`, actor-kind guards, pending effects) is an error; `no_state` and an
+unavailable room are the 返回首页 alert. Every platform code is classified in
+`PLATFORM_REASON_TONE` (`satisfies Record<PlatformRoomReason, …>` over the engine's
+`PLATFORM_ROOM_REASONS`), so a new platform code does not compile until it is classified. A plain `feedback: 'alert'` stays
 only where the alert is the screen's only way on. The toaster is one region (`containerAriaLabel`
 通知, `aria-live="polite"`), a direct child of the body so an open modal dialog does not hide it from
 assistive technology; it sits under the screen header (`--size-header` plus the notch inset) so

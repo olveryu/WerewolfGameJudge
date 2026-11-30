@@ -11,15 +11,17 @@ import {
   testRoomState,
   undeliveredRoomCommand,
 } from '@/test-utils/roomCommand';
-import { showActionAlert, showErrorToast } from '@/utils/alertPresets';
+import { showActionAlert, showErrorToast, showNoticeToast } from '@/utils/alertPresets';
 
 vi.mock('@/utils/alertPresets', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/utils/alertPresets')>()),
   showErrorToast: vi.fn(),
+  showNoticeToast: vi.fn(),
   showActionAlert: vi.fn(),
 }));
 
 const mockShowErrorToast = showErrorToast as MockedFunction<typeof showErrorToast>;
+const mockShowNoticeToast = showNoticeToast as MockedFunction<typeof showNoticeToast>;
 const state = testRoomState('werewolf');
 
 describe('useRoomCommandSubmission', () => {
@@ -45,7 +47,7 @@ describe('useRoomCommandSubmission', () => {
     expect(mockShowErrorToast).toHaveBeenCalledWith('操作失败', '请重试');
   });
 
-  it('keeps the default error when the inline presenter declines a rejection', async () => {
+  it('keeps the default notice when the inline presenter declines a rejection', async () => {
     const { result } = renderHook(() => useRoomCommandSubmission(() => '权限不足'));
     await act(async () => {
       await result.current.submit('操作', async () => rejectedRoomCommand('forbidden'), {
@@ -53,7 +55,7 @@ describe('useRoomCommandSubmission', () => {
         onRejection: () => false,
       });
     });
-    expect(mockShowErrorToast).toHaveBeenCalledWith('操作失败', '权限不足');
+    expect(mockShowNoticeToast).toHaveBeenCalledWith('操作失败', '权限不足');
   });
 
   beforeEach(() => {
@@ -110,7 +112,8 @@ describe('useRoomCommandSubmission', () => {
 
     expect(succeeded).toBe(false);
     expect(getFailureMessage).toHaveBeenCalledWith(rejection);
-    expect(mockShowErrorToast).toHaveBeenCalledWith('清空座位失败', '当前状态不允许此操作');
+    expect(mockShowNoticeToast).toHaveBeenCalledWith('清空座位失败', '当前状态不允许此操作');
+    expect(mockShowErrorToast).not.toHaveBeenCalled();
   });
 
   it('leaves a committed domain rejection to the game when it presents it from state', async () => {
@@ -129,9 +132,10 @@ describe('useRoomCommandSubmission', () => {
 
     expect(succeeded).toBe(false);
     expect(mockShowErrorToast).not.toHaveBeenCalled();
+    expect(mockShowNoticeToast).not.toHaveBeenCalled();
   });
 
-  it('still alerts a pre-commit rejection when domain rejections are presented from state', async () => {
+  it('still notifies a pre-commit rejection when domain rejections are presented from state', async () => {
     const rejection = rejectedRoomCommand<typeof state>('action_step_changed', 'night-command');
     const getFailureMessage = vi.fn(() => '当前行动步骤已变化，请重新选择');
     const operation = vi.fn(async (): Promise<DispatchOutcome<typeof state>> => rejection);
@@ -141,7 +145,7 @@ describe('useRoomCommandSubmission', () => {
       await result.current.submit('操作', operation, { actionKey: null, domainRejection: 'state' });
     });
 
-    expect(mockShowErrorToast).toHaveBeenCalledWith('操作失败', '当前行动步骤已变化，请重新选择');
+    expect(mockShowNoticeToast).toHaveBeenCalledWith('操作失败', '当前行动步骤已变化，请重新选择');
   });
 
   it('alerts an undelivered command regardless of the rejection presentation', async () => {
@@ -200,7 +204,7 @@ describe('useRoomCommandSubmission', () => {
     );
   });
 
-  it('toastAndRethrow never rethrows a decision: a rejection resolves false and alerts', async () => {
+  it('toastAndRethrow never rethrows a decision: a rejection resolves false and notifies', async () => {
     const rejection = rejectedRoomCommand<typeof state>('action_step_changed', 'night-command');
     const operation = vi.fn(async (): Promise<DispatchOutcome<typeof state>> => rejection);
     const { result } = renderHook(() => useRoomCommandSubmission(() => '当前行动步骤已变化'));
@@ -214,7 +218,7 @@ describe('useRoomCommandSubmission', () => {
     });
 
     expect(succeeded).toBe(false);
-    expect(mockShowErrorToast).toHaveBeenCalledWith('操作失败', '当前行动步骤已变化');
+    expect(mockShowNoticeToast).toHaveBeenCalledWith('操作失败', '当前行动步骤已变化');
   });
 
   it('shows a room the server no longer has as an alert whose only key leaves for Home', async () => {
