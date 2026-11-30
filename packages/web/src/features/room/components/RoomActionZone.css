@@ -1,0 +1,143 @@
+/* The action zone docks under the room content and exists only while it has something to hold. */
+.room-action-zone {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: var(--space-small);
+  inline-size: min(100%, var(--size-max-content-width));
+  max-block-size: 45dvh;
+  margin-inline: auto;
+  padding: var(--space-medium) var(--space-screen-h)
+    max(var(--space-medium), env(safe-area-inset-bottom));
+  border-top: var(--border-width-thick) solid var(--color-primary);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background: var(--color-surface);
+  box-shadow: var(--surface-sheet-shadow);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .room-action-zone {
+    animation: room-zone-in var(--duration-base) ease-out;
+  }
+}
+
+@keyframes room-zone-in {
+  from {
+    translate: 0 var(--space-xlarge);
+    opacity: 0;
+  }
+}
+
+.room-zone-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}
+
+/* The host's task sits under the viewer's own actions, set apart by a rule. */
+.room-zone-section + .room-zone-section {
+  padding-block-start: var(--space-small);
+  border-top: var(--border-width) solid var(--color-border-light);
+}
+
+.room-zone-kicker {
+  margin: 0;
+  color: var(--color-primary-dark);
+  font-size: var(--font-caption);
+  font-weight: var(--weight-semibold);
+  line-height: var(--line-caption);
+}
+
+.room-zone-title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-title);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-title);
+  text-wrap: balance;
+}
+
+.room-zone-message,
+.room-zone-notice-text {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  white-space: pre-line;
+}
+
+.room-zone-hint,
+.room-zone-reason {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+/* Keys that must be pressed stack full width; two or more optional keys share a row. */
+.room-zone-keys {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-small);
+}
+
+.room-zone-key {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
+  min-inline-size: 0;
+}
+
+.room-zone-key[data-wide='true'] {
+  grid-column: 1 / -1;
+}
+
+/* Cancel on the narrow side, the answer on the wide one: a stray second tap meets cancel. */
+.room-zone-answer-row {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: var(--space-small);
+}
+
+.room-zone-answer-row[data-single='true'] {
+  grid-template-columns: 1fr;
+}
+
+.room-zone-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-small);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.room-zone-step-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-small);
+}
+
+.room-zone-step-separator {
+  color: var(--color-text-muted);
+}
+
+.room-zone-step {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--size-button-md);
+  color: var(--color-text-muted);
+  font-size: var(--font-caption);
+}
+
+.room-zone-step[data-state='complete'] {
+  color: var(--color-success);
+}
+
+.room-zone-step[data-state='current'] {
+  color: var(--color-primary);
+  font-weight: var(--weight-bold);
+}
