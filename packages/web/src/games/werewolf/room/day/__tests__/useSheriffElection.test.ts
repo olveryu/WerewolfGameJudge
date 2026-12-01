@@ -8,13 +8,8 @@ import { GameStatus } from '@game-judge/game-engine/games/werewolf/public';
 import { act, renderHook } from '@testing-library/react';
 import type { Mock } from 'vitest';
 
-import { confirmAction } from '@/features/room/confirm';
 import { useSheriffElection } from '@/games/werewolf/room/day/useSheriffElection';
 import { buildWerewolfTestState } from '@/test-utils/werewolfState';
-
-vi.mock('@/features/room/confirm', () => ({ confirmAction: vi.fn() }));
-
-const mockConfirmAction = vi.mocked(confirmAction);
 
 function dayState(sheriffElection: GameState['sheriffElection']): GameState {
   return buildWerewolfTestState({
@@ -123,27 +118,7 @@ describe('useSheriffElection', () => {
     ]);
   });
 
-  it('asks before closing registration and dispatches only on confirm', async () => {
-    const { result, submit } = renderElection(dayState(REGISTRATION));
-    act(() => result.current!.requestAdvance());
-    expect(mockConfirmAction).toHaveBeenCalledWith({
-      label: '结束报名',
-      body: '结束后，未报名的玩家不能再参选。',
-      onConfirm: expect.any(Function) as unknown,
-    });
-    expect(submit).not.toHaveBeenCalled();
-    const { onConfirm } = mockConfirmAction.mock.calls[0]![0];
-    await act(async () => onConfirm());
-    expect(submit).toHaveBeenCalledWith(
-      '推进竞选',
-      { type: 'werewolf.sheriff.advance' },
-      {
-        actionKey: 'sheriff-advance',
-      },
-    );
-  });
-
-  it('asks before ending candidate speeches', async () => {
+  it('advances the election and ends it by self-destruct through their commands', async () => {
     const { result, submit } = renderElection(
       dayState({
         phase: 'candidateSpeech',
@@ -154,52 +129,16 @@ describe('useSheriffElection', () => {
         speakingDirection: 'clockwise',
       }),
     );
-    act(() => result.current!.requestAdvance());
-    expect(submit).not.toHaveBeenCalled();
-    expect(mockConfirmAction).toHaveBeenCalledWith({
-      label: '结束发言',
-      body: '确认后将推进警长竞选。',
-      onConfirm: expect.any(Function) as unknown,
-    });
-    const { onConfirm } = mockConfirmAction.mock.calls[0]![0];
-    await act(async () => onConfirm());
-    expect(submit).toHaveBeenCalledWith(
-      '推进竞选',
-      { type: 'werewolf.sheriff.advance' },
-      {
-        actionKey: 'sheriff-advance',
-      },
-    );
-  });
-
-  it('explains table rules before ending the election by self-destruct', async () => {
-    const { result, submit } = renderElection(
-      dayState({
-        phase: 'candidateSpeech',
-        registeredSeats: [0],
-        withdrawnSeats: [],
-        completedRounds: [],
-        speakingStartSeat: 0,
-        speakingDirection: 'clockwise',
-      }),
-    );
-    act(() => result.current!.requestEndBySelfDestruct());
-    expect(mockConfirmAction).toHaveBeenCalledWith({
-      label: '自爆结束竞选',
-      body: expect.stringContaining('应用不判断或记录自爆次数') as unknown,
-      tone: 'danger',
-      confirmText: '结束竞选',
-      onConfirm: expect.any(Function) as unknown,
-    });
-    const { onConfirm } = mockConfirmAction.mock.calls[0]![0];
-    await act(async () => onConfirm());
-    expect(submit).toHaveBeenCalledWith(
-      '自爆结束竞选',
-      {
-        type: 'werewolf.sheriff.endBySelfDestruct',
-      },
-      { actionKey: 'sheriff-self-destruct' },
-    );
+    await act(() => result.current!.advance());
+    await act(() => result.current!.endBySelfDestruct());
+    expect(submit.mock.calls).toEqual([
+      ['推进竞选', { type: 'werewolf.sheriff.advance' }, { actionKey: 'sheriff-advance' }],
+      [
+        '自爆结束竞选',
+        { type: 'werewolf.sheriff.endBySelfDestruct' },
+        { actionKey: 'sheriff-self-destruct' },
+      ],
+    ]);
   });
 
   it('releases the pending action even when the submit throws', async () => {

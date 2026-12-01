@@ -15,14 +15,12 @@ import {
 import { waitFor } from '@testing-library/react';
 
 import { TESTIDS } from '@/testids';
-import { alertStore } from '@/utils/alert';
 
 import {
   click,
   createWerewolfRoomMockFromState,
   getDispatchOutcome,
   mountWerewolfRoom,
-  openNightActionGroup,
   tapSeat,
 } from './boardTestUtils';
 import { createEngineGame, type EngineGame } from './engineGame';
@@ -320,14 +318,23 @@ export async function mountBoardNightState(state: GameState, seat: number) {
   return { mock, view };
 }
 
-/** Open a projected action, entering its group when necessary. */
+/**
+ * Press a step action's key in the action zone. A step's only seat action has no key: its seats
+ * are live as soon as the step is the viewer's, so there is nothing to press.
+ */
 export async function pressStepAction(
   view: Awaited<ReturnType<typeof mountWerewolfRoom>>,
   actionKey: string,
 ): Promise<void> {
-  const testId = TESTIDS.stepInteractionButton(actionKey);
-  if (view.queryByTestId(testId) === null) await openNightActionGroup(view);
-  await click(await view.findByTestId(testId));
+  const key = view.queryByTestId(TESTIDS.stepInteractionButton(actionKey));
+  if (key !== null) {
+    await click(key);
+    return;
+  }
+  expect(view.getByTestId(TESTIDS.roomActionZone)).toHaveAttribute(
+    'data-zone-state',
+    expect.stringMatching(/^(choices|selecting)$/),
+  );
 }
 
 async function selectActionInput(
@@ -346,14 +353,21 @@ async function selectActionInput(
         'aria-pressed',
         'true',
       );
-      if (index + 1 < action.min) expect(alertStore.getSnapshot()).toBeNull();
+      if (index + 1 < action.min) {
+        expect(view.getByTestId(TESTIDS.roomActionZone)).not.toHaveAttribute(
+          'data-zone-state',
+          'confirm',
+        );
+      }
     }
+    // Fewer seats than the action allows: the player ends the selection themselves.
     if (seats.length < action.max) {
-      await click(view.getByTestId(TESTIDS.stepInteractionButton(action.key)));
+      await click(view.getByTestId(TESTIDS.roomActionZoneConfirm));
     }
   } else if (action.kind === 'pickCard') {
     if (submission.cardIndex === undefined) throw new Error('[TEST] Card action has no card');
     await click(await view.findByTestId(TESTIDS.stepCardOption(submission.cardIndex)));
+    await click(await view.findByTestId(TESTIDS.stepCardConfirm));
   }
 }
 
@@ -364,7 +378,10 @@ export async function assertBoardNightScenario(scenario: BoardNightScenario): Pr
   try {
     const { mock, view } = await mountBoardNightState(scenario.state, scenario.viewerSeat);
     await selectActionInput(view, scenario);
-    await waitFor(() => expect(harness.getLastEvent()).not.toBeNull());
+    // A picked card is confirmed inside its sheet; everything else is answered in the action zone.
+    if (scenario.action?.kind !== 'pickCard') {
+      await waitFor(() => expect(harness.getLastEvent()).not.toBeNull());
+    }
     if (scenario.action?.kind === 'view') {
       await harness.pressLastPrimary();
       await waitFor(() =>
@@ -375,7 +392,7 @@ export async function assertBoardNightScenario(scenario: BoardNightScenario): Pr
     } else if (scenario.action === null) {
       expect(harness.getLastEvent()?.title).toBe(scenario.presentation.pendingResult?.title);
     }
-    await harness.pressLastPrimary();
+    if (scenario.action?.kind !== 'pickCard') await harness.pressLastPrimary();
     await waitFor(() =>
       expect(mock.dispatch).toHaveBeenCalledWith(
         {

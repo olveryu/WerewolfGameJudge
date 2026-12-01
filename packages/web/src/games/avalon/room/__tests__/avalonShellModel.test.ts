@@ -183,7 +183,6 @@ function baseInput(state: AvalonState): AvalonRoomShellModelInput {
     onEarlyStrikePress: vi.fn(),
     review: null,
     strikePickMode: false,
-    onCancelEarlyStrikePress: vi.fn(),
     buildHostManagement: () => null,
     releaseBot: vi.fn(),
   };
@@ -675,21 +674,12 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
     expect(findStageAction(merlinBottom, 'earlyStrike')).toBeUndefined();
   });
 
-  it('early strike pick mode: bottom area is the seat-board pick prompt with only a cancel action', () => {
+  it('early strike pick mode: the message asks for a seat and the strike key leaves the actions', () => {
     const running = daytimeSession();
     const assassin = roleSeat(running, 'assassin');
-    const onCancelEarlyStrikePress = vi.fn();
-    const bottom = shellFor(running, assassin, { strikePickMode: true, onCancelEarlyStrikePress });
+    const bottom = shellFor(running, assassin, { strikePickMode: true });
     expect(bottom.message).toBe('请选择要提前刺杀的玩家。刺中梅林坏人直接获胜，刺错好人直接获胜');
-    expect(bottom.actions.map((action) => action.key)).toEqual(['viewRole', 'earlyStrike']);
-    const cancel = findStageAction(bottom, 'earlyStrike');
-    expect(cancel).toMatchObject({
-      label: '取消刺杀',
-      state: { kind: 'ready' },
-      testID: 'avalon-early-strike',
-    });
-    if (cancel?.state.kind === 'ready') cancel.state.onPress();
-    expect(onCancelEarlyStrikePress).toHaveBeenCalledTimes(1);
+    expect(bottom.actions.map((action) => action.key)).toEqual(['viewRole']);
   });
 
   it('vote: voters get the open button and no sentence until the armed countdown', () => {

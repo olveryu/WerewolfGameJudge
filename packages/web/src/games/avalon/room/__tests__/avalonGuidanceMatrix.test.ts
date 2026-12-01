@@ -261,7 +261,6 @@ function bottomMessage(state: AvalonState, viewer: Viewer, seatedSeat = 2): stri
     // The room hook hands over a review entry once the game ended, none before.
     review: state.phase.kind === 'ended' ? { isEnabled: true, onPress: vi.fn() } : null,
     strikePickMode: false,
-    onCancelEarlyStrikePress: vi.fn(),
     buildHostManagement: () => null,
     releaseBot: vi.fn(),
   };

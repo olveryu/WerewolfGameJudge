@@ -5,16 +5,6 @@ import { createSheriffElectionPlayerActions } from '@/games/werewolf/room/day/sh
 import type { SheriffElectionViewModel } from '@/games/werewolf/room/day/sheriffElectionViewModel';
 import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
 import { TESTIDS } from '@/testids';
-import { alertStore, dismissAlert } from '@/utils/alert';
-
-async function confirmAlert(expected: { title: string; message?: string }): Promise<void> {
-  const alert = alertStore.getSnapshot();
-  expect(alert).toMatchObject({ ...expected, buttons: [{ text: '取消' }, { text: '确定' }] });
-  const onConfirm = alert?.buttons[1]?.onPress;
-  if (alert === null || onConfirm === undefined) throw new Error('Missing confirmation');
-  dismissAlert(alert.generation);
-  await onConfirm();
-}
 
 const BASE_VIEW: SheriffElectionViewModel = {
   phase: 'registration',
@@ -48,8 +38,7 @@ function createElection(
     withdraw: vi.fn(async () => undefined),
     vote: vi.fn(async () => undefined),
     advance: vi.fn(async () => undefined),
-    requestAdvance: vi.fn(),
-    requestEndBySelfDestruct: vi.fn(),
+    endBySelfDestruct: vi.fn(() => Promise.resolve()),
     ...overrides,
   };
 }
@@ -100,7 +89,7 @@ describe('createSheriffElectionPlayerActions', () => {
     expect(identityAction.state.onPress).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the personal action without projecting the host advance command', async () => {
+  it('keeps the personal action without projecting the host advance command', () => {
     const election = createElection({
       canRegister: true,
       canAdvance: true,
@@ -122,32 +111,33 @@ describe('createSheriffElectionPlayerActions', () => {
     expect(dock.actions.map((action) => action.key)).toEqual(['viewRole', 'sheriff-register']);
     if (personalAction?.state.kind !== 'ready')
       throw new Error('Expected executable personal sheriff action');
+    expect(personalAction.confirmation).toEqual({ title: '报名上警？' });
     personalAction.state.onPress();
-    expect(election.register).not.toHaveBeenCalled();
-    await confirmAlert({ title: '报名上警？' });
     expect(election.register).toHaveBeenCalledTimes(1);
     expect(election.advance).not.toHaveBeenCalled();
   });
 
   it.each([
     ['canCancelRegistration', 'cancelRegistration', { title: '撤回报名？' }],
-    ['canWithdraw', 'withdraw', { title: '退水？', message: '退水后将退出本次警长竞选。' }],
-  ] as const)('confirms %s before dispatch', async (availability, action, expected) => {
-    const election = createElection({ [availability]: true });
-    const dock = createSheriffElectionPlayerActions({
-      election,
-      roomTools: ROOM_TOOLS,
-      isHost: false,
-      isAudioPlaying: false,
-      openDetails: vi.fn(),
-    });
-    const personalAction = dock.actions.find((entry) => entry.key !== 'viewRole');
-    if (personalAction?.state.kind !== 'ready') throw new Error('Missing action');
-    personalAction.state.onPress();
-    expect(election[action]).not.toHaveBeenCalled();
-    await confirmAlert(expected);
-    expect(election[action]).toHaveBeenCalledOnce();
-  });
+    ['canWithdraw', 'withdraw', { title: '退水？', body: '退水后将退出本次警长竞选。' }],
+  ] as const)(
+    'declares the %s confirmation and dispatches on press',
+    (availability, action, expected) => {
+      const election = createElection({ [availability]: true });
+      const dock = createSheriffElectionPlayerActions({
+        election,
+        roomTools: ROOM_TOOLS,
+        isHost: false,
+        isAudioPlaying: false,
+        openDetails: vi.fn(),
+      });
+      const personalAction = dock.actions.find((entry) => entry.key !== 'viewRole');
+      if (personalAction?.state.kind !== 'ready') throw new Error('Missing action');
+      expect(personalAction.confirmation).toEqual(expected);
+      personalAction.state.onPress();
+      expect(election[action]).toHaveBeenCalledOnce();
+    },
+  );
 
   it('shows a waiting message when only Host advancement is available', () => {
     const election = createElection({

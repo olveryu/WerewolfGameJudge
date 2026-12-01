@@ -59,6 +59,9 @@ const EMPTY_STEP: StepInteraction = {
   seatSelection: null,
   onSeatTap: () => false,
   cardPicker: null,
+  title: null,
+  interaction: null,
+  seatHint: null,
 };
 
 const ELECTION_VIEW: SheriffElectionViewModel = {
@@ -90,8 +93,7 @@ function createElection(): SheriffElectionPanelModel {
     withdraw: vi.fn(async () => undefined),
     vote: vi.fn(async () => undefined),
     advance: vi.fn(async () => undefined),
-    requestAdvance: vi.fn(),
-    requestEndBySelfDestruct: vi.fn(),
+    endBySelfDestruct: vi.fn(() => Promise.resolve()),
   };
 }
 
@@ -196,6 +198,11 @@ function bottomFor(status: GameStatus, audience: RoomViewerAudience): { message:
     sheriffElectionPanel,
     panelFlow: { lastNightInfoConfirmed: false },
     onHostControl: vi.fn(),
+    hostControlConfirmations: {
+      prepareToFlip: { title: '分配角色？' },
+      startGame: { title: '开始游戏？' },
+      restart: { title: '重新开始？', tone: 'danger' as const },
+    },
     onMarkAllBotsViewed: vi.fn(),
     onMarkAllBotsGroupConfirmed: vi.fn(),
     onMusicSettings: vi.fn(),

@@ -16,12 +16,22 @@ import type {
 } from '@game-judge/game-engine/games/werewolf/public';
 import { getWerewolfNightReview } from '@game-judge/game-engine/games/werewolf/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
-import { render, renderHook } from '@testing-library/react';
+import { act, render, renderHook } from '@testing-library/react';
 import ts from 'typescript';
 
-import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
+import { useRoomActionZone } from '@/features/room/hooks/useRoomActionZone';
+import type { RoomAction, RoomPlayerAction } from '@/features/room/model/RoomAction';
+import {
+  buildRoomActionZone,
+  type RoomActionZoneModel,
+  type RoomZoneKey,
+} from '@/features/room/model/RoomActionZone';
 import { toWerewolfReviewDocument } from '@/games/werewolf/review/toWerewolfReviewDocument';
 import { SheriffElectionPanel } from '@/games/werewolf/room/components/SheriffElectionPanel';
+import {
+  createSheriffAdvanceAction,
+  createSheriffSelfDestructAction,
+} from '@/games/werewolf/room/createWerewolfHostManagement';
 import { buildSheriffElectionBoardStatus } from '@/games/werewolf/room/day/sheriffElectionBoardStatus';
 import { createSheriffElectionPlayerActions } from '@/games/werewolf/room/day/sheriffElectionPlayerActions';
 import {
@@ -29,7 +39,6 @@ import {
   useSheriffElection,
 } from '@/games/werewolf/room/day/useSheriffElection';
 import { BoardStatusPreview } from '@/test-utils/boardStatus';
-import { alertStore, dismissAlert } from '@/utils/alert';
 
 import { verifyCatalogue } from '../../../../../../../../scripts/lib/catalogues/verify.mjs';
 import { playBoardNightGame } from '../../__tests__/harness/boardNightScenarios';
@@ -272,15 +281,45 @@ function renderedText(element: React.ReactElement): string {
   }
 }
 
-/** Run something that opens a confirmation and describe the dialog it opened. */
-function confirmationOf(open: () => void): string {
-  const before = alertStore.getSnapshot()?.generation ?? null;
-  open();
-  const dialog = alertStore.getSnapshot();
-  if (dialog === null || dialog.generation === before) return '（没有确认框）';
-  dismissAlert(dialog.generation);
-  const body = dialog.message === undefined ? '' : dialog.message;
-  return `确认框「${dialog.title}」${body} 按钮：${dialog.buttons.map((button) => button.text).join('／')}`;
+/** Press a key of the action zone and describe what the zone asks in place. */
+function pressOf(key: RoomZoneKey): string {
+  const zone: RoomActionZoneModel = {
+    kind: 'choices',
+    seatHint: null,
+    sections: [
+      { owner: 'player', title: null, message: null, note: null, steps: null, keys: [key] },
+    ],
+  };
+  const hook = renderHook(() => useRoomActionZone(zone));
+  try {
+    act(() => hook.result.current.pressKey(key));
+    const shown = hook.result.current.zone;
+    if (shown.kind !== 'interaction' || shown.interaction.kind !== 'confirm') return '（直接执行）';
+    const { title, body, confirmLabel } = shown.interaction;
+    return `确认「${title}」${body ?? ''} 键：取消／${confirmLabel}`;
+  } finally {
+    hook.unmount();
+  }
+}
+
+function describeKey(key: RoomZoneKey): string {
+  if (key.state.kind !== 'ready') return `${key.label}（不可用）`;
+  return key.opensDialog ? `${key.label} → 打开详情面板` : `${key.label} → ${pressOf(key)}`;
+}
+
+function hostKey(action: RoomAction | null): readonly RoomZoneKey[] {
+  if (action === null) return [];
+  return [
+    {
+      id: `host:${action.key}`,
+      label: action.label,
+      role: action.category === 'danger' ? 'danger' : 'primary',
+      state: action.state,
+      opensDialog: action.opensDialog ?? false,
+      confirmation: action.confirmation ?? null,
+      testID: action.testID,
+    },
+  ];
 }
 
 interface Sighting {
@@ -330,20 +369,31 @@ function observe(state: GameState, moment: string, seat: number | null): Sightin
       isAudioPlaying: false,
       openDetails: () => undefined,
     });
-    const cards = dock.actions.map((action) => {
-      if (action.key === IDENTITY_CARD.key) return action.label;
-      if (action.opensDialog === true) return `${action.label} → 打开详情面板`;
-      return action.state.kind === 'ready'
-        ? `${action.label} → ${confirmationOf(action.state.onPress)}`
-        : `${action.label}（不可用）`;
+    const zone = buildRoomActionZone({
+      phase: model.view.phase,
+      isHidden: false,
+      isSubmitting: false,
+      pendingActionKey: null,
+      playerActions: dock,
+      hostManagement: null,
+      interaction: null,
+      stepTitle: null,
+      seatHint: null,
     });
-    const host: string[] = [];
-    if (isHost && model.view.canAdvance && model.view.advanceLabel !== null) {
-      host.push(`${model.view.advanceLabel} → ${confirmationOf(model.requestAdvance)}`);
-    }
-    if (isHost && isSelfDestructOffered(model.view.phase)) {
-      host.push(`自爆结束竞选 → ${confirmationOf(model.requestEndBySelfDestruct)}`);
-    }
+    const zoneKeys =
+      zone.kind === 'choices' ? zone.sections.flatMap((section) => section.keys) : [];
+    const keys = zoneKeys.map(describeKey);
+    const menu = dock.actions
+      .filter((action) => !zoneKeys.some((key) => key.id === `player:${action.key}`))
+      .map((action) =>
+        action.opensDialog === true ? `${action.label} → 打开详情面板` : action.label,
+      );
+    const host = isHost
+      ? [
+          ...hostKey(createSheriffAdvanceAction(model)),
+          ...hostKey(createSheriffSelfDestructAction(model)),
+        ].map(describeKey)
+      : [];
     return {
       phase: model.view.phase,
       phaseTitle: model.view.phaseTitle,
@@ -354,7 +404,8 @@ function observe(state: GameState, moment: string, seat: number | null): Sightin
           <BoardStatusPreview status={buildSheriffElectionBoardStatus(model, isHost)} />,
         )}`,
         `底部状态栏：${dock.message ?? '（无）'}`,
-        `底部手牌：${cards.length === 0 ? '（无）' : cards.join(SEPARATOR)}`,
+        `行动区：${keys.length === 0 ? '（无）' : keys.join(SEPARATOR)}`,
+        `菜单：${menu.length === 0 ? '（无）' : menu.join(SEPARATOR)}`,
       ],
       host,
       panel: renderedText(<SheriffElectionPanel model={model} />),
@@ -391,16 +442,6 @@ function describeReviewRecord(state: GameState): readonly string[] {
     );
     return [step.title ?? '', ...lines.map((line) => `  ${line}`)].filter((line) => line !== '');
   });
-}
-
-/** The host's self-destruct card is offered while candidates speak or votes are cast. */
-function isSelfDestructOffered(phase: Phase): boolean {
-  return (
-    phase === 'candidateSpeech' ||
-    phase === 'runoffSpeech' ||
-    phase === 'firstVote' ||
-    phase === 'runoffVote'
-  );
 }
 
 function playElections(): Sighting[] {
@@ -498,8 +539,8 @@ function renderCatalogue(sightings: readonly Sighting[]): string {
     '每个时刻都为每个座位和一名观战者渲染真实的界面，记下上面的文字。',
     '',
     '读法：',
-    '- 「顶部状态」是座位盘上方那一栏，「底部状态栏」和「底部手牌」在屏幕下方。',
-    '- 手牌后面的「确认框」是按下这张牌弹出的对话框。',
+    '- 「顶部状态」是座位盘上方那一栏，「底部状态栏」和「行动区」在屏幕下方；「菜单」是页眉「菜单」键里的入口。',
+    '- 行动区的键后面的「确认」是按下这个键后在行动区里就地出现的确认。',
     '- 「详情面板」是点开竞选详情后看到的内容，各块文字用“｜”隔开。',
     '- 结果公布时弹出的窗口固定标题“警长竞选结果”和倒计时“N 秒后继续”写在房间页面里，',
     '  不在本清单内；它的说明文字和详情面板在。',
@@ -528,8 +569,8 @@ function renderCatalogue(sightings: readonly Sighting[]): string {
       `${index + 1}. ${inPhase[0]?.phaseTitle ?? '（没有任何一场竞选走到）'}（${phase}）`,
       RULE,
       '',
-      ...personal.render('每个人自己看到的状态和手牌'),
-      ...host.render('房主在主持管理里的牌'),
+      ...personal.render('每个人自己看到的状态、行动区和菜单'),
+      ...host.render('房主在行动区里的键'),
       ...resultDialog.render('结果弹窗里的说明（弹窗里同时显示详情面板）'),
       ...panel.render('详情面板'),
       ...review.render('复盘里的竞选记录'),
