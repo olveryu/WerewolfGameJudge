@@ -137,7 +137,7 @@ export const FEATURE_TEST_REQUIREMENTS = Object.freeze({
     Object.freeze({
       template: GUIDANCE_TEST,
       testCases: Object.freeze([
-        'binds the shared night hand and removes a viewed action after its authorised acknowledgement',
+        'asks, shows and acknowledges a night view in the action zone, then removes the viewed action',
       ]),
     }),
     Object.freeze({ template: ENGINE_TEST, testCases: AUDIO_ENGINE_TEST_CASES }),

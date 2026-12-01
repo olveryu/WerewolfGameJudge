@@ -62,7 +62,6 @@ import { viewerFor } from '@/test-utils/roomViewer';
 import { finishScaffoldNight } from '../../../../../../game-engine/src/games/__GAME_ID__/__tests__/nightDriver';
 import { useStepInteraction, type StepInteraction } from '@/features/room/steps/useStepInteraction';
 import type { StepSubmission } from '@game-judge/game-engine/platform/steps';
-import { showDismissAlert } from '@/utils/alertPresets';
 //#cap !identityViewing
 import { act, renderHook } from '@testing-library/react';
 //#end
@@ -70,17 +69,9 @@ import { act, renderHook } from '@testing-library/react';
 
 import { __GAME_UPPER___GUIDANCE_MATRIX } from '../__GAME_CAMEL__GuidanceMatrix';
 import { create__GAME_PASCAL__HostManagement, create__GAME_PASCAL__RoomShellModel } from '../__GAME_CAMEL__RoomAdapter';
-import {
-  confirmAction,
 //#cap identityViewing
-  confirmView,
+import { confirmView } from '@/features/room/confirm';
 //#end
-//#cap sharedSteps
-//#cap !identityViewing
-  confirmView,
-//#end
-//#end
-} from '@/features/room/confirm';
 //#cap identityViewing
 import { showErrorToast } from '@/utils/alertPresets';
 //#end
@@ -452,58 +443,50 @@ describe('__GAME_PASCAL__ host controls', () => {
 //#end
 
 //#cap identityViewing
-  it('dispatches the role assignment only after host confirmation', async () => {
+  // The action declares its confirmation; the action zone or the menu asks it, then runs onPress.
+  it('declares the role assignment confirmation and dispatches once confirmed', () => {
     submit.mockClear();
     const action = hostModel(lobbyState()).actions
       .find((entry) => entry.key === HOST_ACTION_KEYS.assignRoles);
     if (action?.state.kind !== 'ready') throw new Error('Missing enabled role assignment');
+    expect(action.confirmation).toMatchObject({ body: '所有座位已满，将为每位玩家分配身份' });
     action.state.onPress();
-    expect(submit).not.toHaveBeenCalled();
-    const confirm = vi.mocked(confirmAction).mock.calls.at(-1)?.[0].onConfirm;
-    if (confirm === undefined) throw new Error('Missing role assignment confirmation');
-    await confirm();
     expect(submit).toHaveBeenCalledWith(
       '分配角色', { type: '__GAME_ID__.roles.assign' }, { actionKey: HOST_ACTION_KEYS.assignRoles },
     );
   });
 //#end
 //#cap !identityViewing
-  it('dispatches game start only after host confirmation', async () => {
+  // The action declares its confirmation; the action zone or the menu asks it, then runs onPress.
+  it('declares the game start confirmation and dispatches once confirmed', () => {
     submit.mockClear();
     const action = hostModel(lobbyState()).actions
       .find((entry) => entry.key === HOST_ACTION_KEYS.startGame);
     if (action?.state.kind !== 'ready') throw new Error('Missing enabled game start');
+    expect(action.confirmation).toMatchObject({ body: '将开始本局对局' });
     action.state.onPress();
-    expect(submit).not.toHaveBeenCalled();
-    const confirm = vi.mocked(confirmAction).mock.calls.at(-1)?.[0].onConfirm;
-    if (confirm === undefined) throw new Error('Missing game start confirmation');
-    await confirm();
     expect(submit).toHaveBeenCalledWith(
       '开始游戏', { type: '__GAME_ID__.game.begin' }, { actionKey: HOST_ACTION_KEYS.startGame },
     );
   });
 //#end
 
-  it('confirms terminal restart before dispatch', async () => {
+  it('declares a dangerous confirmation for terminal restart', () => {
     submit.mockClear();
     const state = stateFor('ended');
     const action = hostModel(state).actions
       .find((entry) => entry.key === HOST_ACTION_KEYS.restart);
     if (action?.state.kind !== 'ready') throw new Error('Missing enabled terminal restart');
+    expect(action.confirmation).toMatchObject({ title: '重新开始？', tone: 'danger', confirmLabel: '重新开始' });
     action.state.onPress();
-    expect(submit).not.toHaveBeenCalled();
-    const confirm = vi.mocked(confirmAction).mock.calls.at(-1)?.[0].onConfirm;
-    if (confirm === undefined) throw new Error('Missing restart confirmation');
-    await confirm();
     expect(submit).toHaveBeenCalledWith('重新开始', {
       type: '__GAME_ID__.game.restart', gameSequence: state.gameSequence, wasEnded: true,
     }, { actionKey: HOST_ACTION_KEYS.restart });
   });
 
 //#cap identityViewing
-  it('marks terminal review pending without blocking confirmed restart', async () => {
+  it('marks terminal review pending without blocking confirmed restart', () => {
     submit.mockClear();
-    vi.mocked(confirmAction).mockClear();
     const state = stateFor('ended');
     const model = hostModel(state);
     expect(model.task).toEqual({
@@ -514,14 +497,9 @@ describe('__GAME_PASCAL__ host controls', () => {
     const restart = model.actions
       .find((entry) => entry.key === HOST_ACTION_KEYS.restart);
     if (restart?.state.kind !== 'ready') throw new Error('Missing enabled terminal restart');
+    expect(restart.confirmation).toMatchObject({ title: '重新开始？', tone: 'danger', confirmLabel: '重新开始' });
+    expect(restart.confirmation?.body).toContain('尚未查看');
     restart.state.onPress();
-    const confirmation = vi.mocked(confirmAction).mock.calls.at(-1)?.[0];
-    expect(confirmation).toMatchObject({ label: '重新开始？', tone: 'danger', confirmText: '重新开始' });
-    expect(confirmation?.body).toContain('尚未查看');
-    expect(submit).not.toHaveBeenCalled();
-    const confirm = confirmation?.onConfirm;
-    if (confirm === undefined) throw new Error('Missing restart confirmation');
-    await confirm();
     expect(submit).toHaveBeenCalledWith('重新开始', {
       type: '__GAME_ID__.game.restart', gameSequence: state.gameSequence, wasEnded: true,
     }, { actionKey: HOST_ACTION_KEYS.restart });
@@ -543,16 +521,14 @@ describe('__GAME_PASCAL__ host controls', () => {
     expect(action?.state.kind).toBe('busy');
   });
 
-  it('submits in-game restart only after confirmation', async () => {
+  // The restart declares its confirmation; the menu asks it and only then runs onPress.
+  it('submits in-game restart only after confirmation', () => {
     submit.mockClear();
     const state = playingState();
     const action = hostModel(state).actions.find((entry) => entry.key === HOST_ACTION_KEYS.restart);
     if (action?.state.kind !== 'ready') throw new Error('Missing restart action');
+    expect(action.confirmation?.body).toContain('不结算完成奖励');
     action.state.onPress();
-    expect(submit).not.toHaveBeenCalled();
-    const confirm = vi.mocked(confirmAction).mock.calls.at(-1)?.[0].onConfirm;
-    if (confirm === undefined) throw new Error('Missing restart confirmation');
-    await confirm();
     expect(submit).toHaveBeenCalledWith('重新开始', {
       type: '__GAME_ID__.game.restart', gameSequence: state.gameSequence, wasEnded: false,
     }, { actionKey: HOST_ACTION_KEYS.restart });
@@ -622,10 +598,13 @@ function shellModel(
         ? { current: state.phase.steps.order.findIndex((id) => id === step.stepId) + 1, total: state.phase.steps.order.length, label: step.title }
         : null,
       completionProgress: step?.progress ?? null,
+      title: step?.title ?? null,
       actions: [],
       seatSelection: null,
       onSeatTap: () => false,
       cardPicker: null,
+      interaction: null,
+      seatHint: null,
     },
 //#end
     roomCode: '1234',
@@ -688,7 +667,7 @@ function bottomMessage(
 }
 
 //#cap sharedSteps
-it('binds the shared night hand and removes a viewed action after its authorised acknowledgement', async () => {
+it('asks, shows and acknowledges a night view in the action zone, then removes the viewed action', async () => {
   let state = startedState();
   const submit = vi.fn(async (submission: StepSubmission) => {
     state = drive(state, { type: '__GAME_ID__.step.submit', gameSequence: state.gameSequence, submission });
@@ -709,18 +688,20 @@ it('binds the shared night hand and removes a viewed action after its authorised
       progress: step === null ? null : { current: 1, total: 1, label: step.title },
     });
   });
-  const hand = shellModel(state, 'host', undefined, { stepInteraction: hook.result.current });
+  const model = shellModel(state, 'host', undefined, { stepInteraction: hook.result.current });
   const action = hook.result.current.actions[0];
   if (action?.state.kind !== 'ready') throw new Error('Expected a ready night view during narration');
-  expect(hand.playerActions.actions).toContainEqual(action);
-  expect(hand.playerActions.progress).not.toBeNull();
+  expect(model.playerActions.actions).toContainEqual(action);
+  expect(model.playerActions.progress).not.toBeNull();
+  // 先问 → 内容 → 知道了, all in place in the action zone; only 知道了 submits the view.
   await act(() => action.state.kind === 'ready' && action.state.onPress());
-  const request = vi.mocked(confirmView).mock.calls.at(-1)?.[0];
-  if (request === undefined) throw new Error('Expected shared view confirmation');
-  await act(() => request.onView());
-  const acknowledge = vi.mocked(showDismissAlert).mock.calls.at(-1)?.[2];
-  if (acknowledge === undefined) throw new Error('Expected acknowledgement on dismiss');
-  await act(async () => { await acknowledge(); });
+  const question = hook.result.current.interaction;
+  if (question?.kind !== 'confirm') throw new Error('Expected the view question in the zone');
+  act(() => question.onConfirm());
+  const notice = hook.result.current.interaction;
+  if (notice?.kind !== 'notice') throw new Error('Expected the private notice in the zone');
+  expect(submit).not.toHaveBeenCalled();
+  await act(async () => { notice.onAcknowledge(); });
   hook.rerender();
   expect(submit).toHaveBeenCalledOnce();
   expect(hook.result.current.actions).toEqual([]);
