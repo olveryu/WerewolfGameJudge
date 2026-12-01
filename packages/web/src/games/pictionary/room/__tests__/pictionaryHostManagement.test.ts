@@ -25,7 +25,6 @@ import {
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
 import { hostTaskBody } from '@/test-utils/hostTask';
 import { playPictionaryTestRound } from '@/test-utils/pictionaryState';
-import { alertStore } from '@/utils/alert';
 
 import { createPictionaryHostManagement } from '../pictionaryRoomAdapter';
 
@@ -118,11 +117,9 @@ describe('createPictionaryHostManagement task body', () => {
       state: { kind: 'ready' },
     });
     if (action.state.kind !== 'ready') throw new Error('expected an enabled restart');
+    expect(action.confirmation).toMatchObject({ tone: 'danger', confirmLabel: '重新开始' });
+    expect(action.confirmation?.body).toContain('不结算完成奖励');
     action.state.onPress();
-    const confirmation = alertStore.getSnapshot();
-    expect(confirmation?.message).toContain('不结算完成奖励');
-    expect(restartRound).not.toHaveBeenCalled();
-    await confirmation?.buttons.find((button) => button.text === '重新开始')?.onPress?.();
     expect(restartRound).toHaveBeenCalledOnce();
   });
 
@@ -130,8 +127,7 @@ describe('createPictionaryHostManagement task body', () => {
     const state = playPictionaryTestRound({ stopAt: { stepIndex: 3, phase: 'transition' } });
     const action = build(state).model.actions[0];
     if (action?.state.kind !== 'ready') throw new Error('expected an enabled restart');
-    action.state.onPress();
-    expect(alertStore.getSnapshot()?.message).toContain('不结算完成奖励');
+    expect(action.confirmation?.body).toContain('不结算完成奖励');
   });
 
   it('blocks game start in a non-full lobby without a remedy action', () => {
@@ -170,8 +166,7 @@ describe('createPictionaryHostManagement task body', () => {
     review.state.onPress();
     expect(openReview).toHaveBeenCalledTimes(1);
     if (restart?.state.kind !== 'ready') throw new Error('expected an enabled restart');
-    restart.state.onPress();
-    expect(alertStore.getSnapshot()?.message).toContain('本局已结算');
+    expect(restart.confirmation?.body).toContain('本局已结算');
   });
 
   it('fails fast when a finished round reaches the host panel without its review entry', () => {

@@ -18,7 +18,6 @@ import {
 } from '@/features/room/model/RoomCapabilities';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
 import { hostTaskBody } from '@/test-utils/hostTask';
-import { alertStore } from '@/utils/alert';
 
 import { createStoryRelayHostManagement } from '../storyRelayRoomAdapter';
 
@@ -207,11 +206,9 @@ describe('createStoryRelayHostManagement', () => {
     });
     if (action.state.kind !== 'ready') throw new Error('expected an enabled restart');
     submit.mockClear();
+    expect(action.confirmation).toMatchObject({ tone: 'danger', confirmLabel: '重新开始' });
+    expect(action.confirmation?.body).toContain('不结算完成奖励');
     action.state.onPress();
-    const confirmation = alertStore.getSnapshot();
-    expect(confirmation?.message).toContain('不结算完成奖励');
-    expect(submit).not.toHaveBeenCalled();
-    await confirmation?.buttons.find((button) => button.text === '重新开始')?.onPress?.();
     expect(submit).toHaveBeenCalledWith(
       '重新开始',
       {
@@ -243,8 +240,7 @@ describe('createStoryRelayHostManagement', () => {
     expect(game.state.completedAt).not.toBeNull();
     const action = build(game.state, false).actions[0];
     if (action?.state.kind !== 'ready') throw new Error('expected an enabled restart');
-    action.state.onPress();
-    expect(alertStore.getSnapshot()?.message).toContain('不结算完成奖励');
+    expect(action.confirmation?.body).toContain('不结算完成奖励');
   });
 
   it('allows restart during the already-settled gallery', () => {
@@ -257,8 +253,7 @@ describe('createStoryRelayHostManagement', () => {
     expect(model.task).toBeNull();
     const action = model.actions[0];
     if (action?.state.kind !== 'ready') throw new Error('expected an enabled restart');
-    action.state.onPress();
-    expect(alertStore.getSnapshot()?.message).toContain('本局已结算');
+    expect(action.confirmation?.body).toContain('本局已结算');
   });
 
   it('pins the ended terminal on the shared builders', () => {

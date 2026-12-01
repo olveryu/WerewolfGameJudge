@@ -15,7 +15,6 @@ import {
 } from '@/games/fibking/room/fibRoomAdapter';
 import { hostTaskBody } from '@/test-utils/hostTask';
 import { TESTIDS } from '@/testids';
-import { alertStore } from '@/utils/alert';
 
 /** The entry the room derives for this state from the real review contribution. */
 function reviewEntryFor(state: FibState): RoomReviewEntry | null {
@@ -516,14 +515,13 @@ describe('FibKing room adapter', () => {
     });
     const ongoingActions = ongoingManagement?.actions;
     expect(ongoingActions).toMatchObject([
-      { label: '大聪明选人', state: { kind: 'ready' } },
       { label: '公布答案', state: { kind: 'ready' } },
       { label: '重新抽词', state: { kind: 'ready' } },
       { label: '重新开始', category: 'danger', state: { kind: 'ready' } },
     ]);
-    const revealAction = ongoingActions?.[1];
-    const redrawAction = ongoingActions?.[2];
-    const abandonAction = ongoingActions?.[3];
+    const revealAction = ongoingActions?.[0];
+    const redrawAction = ongoingActions?.[1];
+    const abandonAction = ongoingActions?.[2];
     if (
       revealAction?.state.kind !== 'ready' ||
       redrawAction?.state.kind !== 'ready' ||
@@ -536,18 +534,10 @@ describe('FibKing room adapter', () => {
     abandonAction.state.onPress();
     expect(revealRound).toHaveBeenCalledTimes(1);
     expect(redrawRound).toHaveBeenCalledTimes(1);
-    expect(restartGame).not.toHaveBeenCalled();
-    expect(alertStore.getSnapshot()?.message).toContain('不结算完成奖励');
-    await alertStore
-      .getSnapshot()
-      ?.buttons.find((button) => button.text === '取消')
-      ?.onPress?.();
-    expect(restartGame).not.toHaveBeenCalled();
-    await alertStore
-      .getSnapshot()
-      ?.buttons.find((button) => button.text === '重新开始')
-      ?.onPress?.();
     expect(restartGame).toHaveBeenCalledTimes(1);
+    expect(revealAction.confirmation).toMatchObject({ title: '公布答案？' });
+    expect(redrawAction.confirmation).toMatchObject({ title: '重新抽词？' });
+    expect(abandonAction.confirmation?.body).toContain('不结算完成奖励');
 
     const ended = { ...ongoing, phase: 'ended' as const };
     const endedCapabilities = createFibRoomCapabilities({
@@ -573,13 +563,9 @@ describe('FibKing room adapter', () => {
     expect(endedManagement.task).toEqual({ kind: 'choice', actionKeys: ['review', 'restart'] });
     const endAction = endedManagement?.actions.find((action) => action.key === 'restart');
     if (endAction?.state.kind !== 'ready') throw new Error('Expected enabled restart action');
+    expect(endAction.confirmation?.body).toContain('本局已结算');
+    expect(endAction.confirmation?.body).toContain('可能无法查看复盘');
     endAction.state.onPress();
-    expect(alertStore.getSnapshot()?.message).toContain('本局已结算');
-    expect(alertStore.getSnapshot()?.message).toContain('可能无法查看复盘');
-    await alertStore
-      .getSnapshot()
-      ?.buttons.find((button) => button.text === '重新开始')
-      ?.onPress?.();
     expect(restartGame).toHaveBeenCalledTimes(2);
   });
 
@@ -664,11 +650,7 @@ describe('FibKing room adapter', () => {
     retryAction.state.onPress();
     returnLobbyAction.state.onPress();
     expect(startRound).toHaveBeenCalledTimes(1);
-    expect(restartGame).not.toHaveBeenCalled();
-    await alertStore
-      .getSnapshot()
-      ?.buttons.find((button) => button.text === '重新开始')
-      ?.onPress?.();
+    expect(returnLobbyAction.confirmation).toMatchObject({ tone: 'danger' });
     expect(restartGame).toHaveBeenCalledTimes(1);
 
     const playerActions = createFibPlayerActions({ state: failed, isHost: false, ...common });

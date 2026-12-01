@@ -15,7 +15,6 @@ import {
   parseAvalonState,
 } from '@game-judge/game-engine/games/avalon/public';
 
-import { confirmAction } from '@/features/room/confirm';
 import {
   createRoomSetupCapabilities,
   type RoomCapabilities,
@@ -25,8 +24,6 @@ import { avalonViewNightCommand } from '@/test-utils/avalonState';
 import { hostTaskBody } from '@/test-utils/hostTask';
 
 import { createAvalonHostManagement } from '../avalonRoomAdapter';
-
-vi.mock('@/features/room/confirm', () => ({ confirmAction: vi.fn() }));
 
 type CommandContext = Parameters<typeof avalonEngine.decide>[2];
 
@@ -432,24 +429,20 @@ describe('createAvalonHostManagement', () => {
     );
   });
 
-  it('dispatches restart only after the host confirms', async () => {
+  it('declares the restart confirmation and dispatches on press', () => {
     const game = session();
     game.seatHost();
     game.fill();
     game.startToNominate();
     const action = build(game.state, false)?.actions.find((entry) => entry.key === 'restart');
     if (action?.state.kind !== 'ready') throw new Error('expected enabled restart');
-    action.state.onPress();
-    expect(submit).not.toHaveBeenCalled();
-    const confirmation = vi.mocked(confirmAction).mock.calls.at(-1)?.[0];
-    if (confirmation === undefined) throw new Error('expected restart confirmation');
-    expect(confirmation).toMatchObject({
-      label: '重新开始？',
+    expect(action.confirmation).toMatchObject({
+      title: '重新开始？',
       tone: 'danger',
-      confirmText: '重新开始',
+      confirmLabel: '重新开始',
     });
-    expect(confirmation.body).toContain('不结算完成奖励');
-    await confirmation.onConfirm();
+    expect(action.confirmation?.body).toContain('不结算完成奖励');
+    action.state.onPress();
     expect(submit).toHaveBeenCalledWith(
       '重新开始',
       {
@@ -473,15 +466,11 @@ describe('createAvalonHostManagement', () => {
       (entry) => entry.key === 'mark-bots-confirmed',
     );
     if (action?.state.kind !== 'ready') throw new Error('expected enabled bot confirmation');
-    action.state.onPress();
-    expect(submit).not.toHaveBeenCalled();
-    const confirmation = vi.mocked(confirmAction).mock.calls.at(-1)?.[0];
-    if (confirmation === undefined) throw new Error('expected bot confirmation dialog');
-    expect(confirmation).toMatchObject({
-      label: '标记机器人已确认？',
+    expect(action.confirmation).toEqual({
+      title: '标记机器人已确认？',
       body: '将为本阶段的机器人确认信息。',
     });
-    void confirmation.onConfirm();
+    action.state.onPress();
     expect(submit).toHaveBeenCalledWith(
       '标记机器人已确认',
       {
@@ -534,13 +523,11 @@ describe('createAvalonHostManagement', () => {
     const restart = actions[1];
     if (restart === undefined || restart.state.kind !== 'ready')
       throw new Error('expected enabled restart');
-    restart.state.onPress();
-    expect(confirmAction).toHaveBeenCalledWith({
-      label: '重新开始？',
+    expect(restart.confirmation).toEqual({
+      title: '重新开始？',
       body: expect.stringContaining('本局已结算') as unknown,
       tone: 'danger',
-      confirmText: '重新开始',
-      onConfirm: expect.any(Function) as unknown,
+      confirmLabel: '重新开始',
     });
   });
 

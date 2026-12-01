@@ -10,7 +10,6 @@ import {
   getDecryptoOccupiedSeatCount,
 } from '@game-judge/game-engine/games/decrypto/public';
 
-import { confirmAction } from '@/features/room/confirm';
 import type { RoomSeatController } from '@/features/room/controllers/useRoomSeatController';
 import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
@@ -25,7 +24,7 @@ import { viewerFor } from '@/test-utils/roomViewer';
 import { DECRYPTO_GUIDANCE_MATRIX } from '../decryptoGuidanceMatrix';
 import { createDecryptoHostManagement, createDecryptoRoomShellModel } from '../decryptoRoomAdapter';
 
-vi.mock('@/features/room/confirm', () => ({ confirmAction: vi.fn(), confirmView: vi.fn() }));
+vi.mock('@/features/room/confirm', () => ({ confirmView: vi.fn() }));
 vi.mock('@/utils/alertPresets', () => ({ showErrorToast: vi.fn(), showDismissAlert: vi.fn() }));
 
 function stateFor(phase: DecryptoPhaseKind): DecryptoState {
@@ -124,11 +123,8 @@ describe('Decrypto host controls', () => {
       (entry) => entry.key === HOST_ACTION_KEYS.startGame,
     );
     if (action?.state.kind !== 'ready') throw new Error('Missing enabled game start');
+    expect(action.confirmation).toBeDefined();
     action.state.onPress();
-    expect(submit).not.toHaveBeenCalled();
-    const confirm = vi.mocked(confirmAction).mock.calls.at(-1)?.[0].onConfirm;
-    if (confirm === undefined) throw new Error('Missing game start confirmation');
-    await confirm();
     expect(submit).toHaveBeenCalledWith(
       '开始游戏',
       { type: 'decrypto.game.begin' },
@@ -141,11 +137,8 @@ describe('Decrypto host controls', () => {
     const state = stateFor('ended');
     const action = hostModel(state).actions.find((entry) => entry.key === HOST_ACTION_KEYS.restart);
     if (action?.state.kind !== 'ready') throw new Error('Missing enabled terminal restart');
+    expect(action.confirmation).toBeDefined();
     action.state.onPress();
-    expect(submit).not.toHaveBeenCalled();
-    const confirm = vi.mocked(confirmAction).mock.calls.at(-1)?.[0].onConfirm;
-    if (confirm === undefined) throw new Error('Missing restart confirmation');
-    await confirm();
     expect(submit).toHaveBeenCalledWith(
       '重新开始',
       {
@@ -168,11 +161,8 @@ describe('Decrypto host controls', () => {
     const state = stateFor('playing');
     const action = hostModel(state).actions.find((entry) => entry.key === HOST_ACTION_KEYS.restart);
     if (action?.state.kind !== 'ready') throw new Error('Missing restart action');
+    expect(action.confirmation).toBeDefined();
     action.state.onPress();
-    expect(submit).not.toHaveBeenCalled();
-    const confirm = vi.mocked(confirmAction).mock.calls.at(-1)?.[0].onConfirm;
-    if (confirm === undefined) throw new Error('Missing restart confirmation');
-    await confirm();
     expect(submit).toHaveBeenCalledWith(
       '重新开始',
       {

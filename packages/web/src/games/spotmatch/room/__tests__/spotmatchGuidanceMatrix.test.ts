@@ -22,7 +22,6 @@ import {
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
 import { viewerFor } from '@/test-utils/roomViewer';
 import { endSpotmatchTestGame } from '@/test-utils/spotmatchState';
-import { alertStore, dismissAlert } from '@/utils/alert';
 
 import { SPOTMATCH_GUIDANCE_MATRIX } from '../spotmatchGuidanceMatrix';
 import {
@@ -216,22 +215,16 @@ describe('SPOTMATCH_GUIDANCE_MATRIX', () => {
       ).toBe(false);
       const restart = actions.find((action) => action.key === 'restart');
       if (restart?.state.kind !== 'ready') throw new Error('Restart is not enabled');
-      restart.state.onPress();
-      expect(submit).not.toHaveBeenCalled();
-      const confirmation = alertStore.getSnapshot();
-      expect(confirmation).toMatchObject({
+      expect(restart.confirmation).toEqual({
         title: '重新开始？',
-        message:
+        body:
           phase === 'ended'
             ? '保留座位和配置，清除本局结果并回到准备。已结算的战绩和奖励保留；之后可能无法查看复盘。'
             : '保留座位和配置，清除本局牌面与进度并回到准备。本局中止，不结算战绩与奖励。',
-        buttons: [{ text: '取消' }, { text: '重新开始', style: 'destructive' }],
+        tone: 'danger',
+        confirmLabel: '重新开始',
       });
-      const handler = confirmation?.buttons[1]?.onPress;
-      if (confirmation === null || handler === undefined)
-        throw new Error('Missing restart confirmation');
-      dismissAlert(confirmation.generation);
-      await handler();
+      restart.state.onPress();
       expect(submit).toHaveBeenCalledWith(
         '重新开始',
         {

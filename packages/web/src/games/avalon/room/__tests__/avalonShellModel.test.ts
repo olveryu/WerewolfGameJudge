@@ -306,7 +306,7 @@ describe('createAvalonRoomShellModel', () => {
     // while the audio is still playing, the hand already holds the
     // enabled view action (no disabled audio-waiting placeholder).
     expect(running.state.isAudioPlaying).toBe(true);
-    const { interaction, submit } = renderNightInteraction(running.state, evilSeat);
+    const { interaction, night, submit } = renderNightInteraction(running.state, evilSeat);
     const nightInput = {
       ...baseInput(running.state),
       isLobby: false,
@@ -340,18 +340,20 @@ describe('createAvalonRoomShellModel', () => {
     if (viewNight?.state.kind !== 'ready') throw new Error('expected a ready view action');
     const { onPress } = viewNight.state;
     act(() => onPress());
-    expect(alertStore.getSnapshot()).toMatchObject({ title: '查看坏人互认？' });
-    act(() => {
-      void alertStore.getSnapshot()?.buttons[1]?.onPress?.();
+    const question = night.current.interaction;
+    expect(question).toMatchObject({
+      kind: 'confirm',
+      title: '查看坏人互认？',
+      confirmLabel: '查看',
     });
-    expect(alertStore.getSnapshot()).toMatchObject({ title: '坏人互认' });
-    expect(alertStore.getSnapshot()?.message).toMatch(/^你看到的坏人同伴：/);
+    if (question?.kind !== 'confirm') throw new Error('expected the view question');
+    act(() => question.onConfirm());
+    const notice = night.current.interaction;
+    expect(notice).toMatchObject({ kind: 'notice', title: '坏人互认' });
+    if (notice?.kind !== 'notice') throw new Error('expected the night notice');
+    expect(notice.text).toMatch(/^你看到的坏人同伴：/);
     expect(submit).not.toHaveBeenCalled();
-    const acknowledge = alertStore.getSnapshot()?.buttons[0];
-    expect(acknowledge?.text).toBe('知道了');
-    act(() => {
-      void acknowledge?.onPress?.();
-    });
+    act(() => notice.onAcknowledge());
     expect(submit).toHaveBeenCalledWith(
       '查看夜间信息',
       avalonViewNightCommand(running.state),
@@ -537,7 +539,7 @@ function renderNightInteraction(state: AvalonState, seat: number) {
       hasPendingCommand: false,
     }),
   );
-  return { interaction: result.current, submit };
+  return { interaction: result.current, night: result, submit };
 }
 
 /** Finds a player action by its stable key. */
