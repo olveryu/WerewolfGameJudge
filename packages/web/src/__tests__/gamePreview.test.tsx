@@ -167,9 +167,8 @@ describe('offline game preview', () => {
     const confirm = await screen.findByRole('alertdialog', { name: '重新开始？' });
     fireEvent.click(within(confirm).getByRole('button', { name: '重新开始' }));
     expect(await screen.findByText('已入座')).toBeInTheDocument();
-    // Leaving the seat is optional once seated: it is a row of the menu, not a key to press.
-    fireEvent.click(await screen.findByRole('button', { name: '菜单' }));
-    expect(await screen.findByRole('button', { name: '取消入座' })).toBeInTheDocument();
+    // Undoing the seat just taken stays in the action zone, like withdrawing a registration.
+    expect(screen.getByRole('button', { name: '取消入座' })).toBeInTheDocument();
   });
 
   it('lets only the host start, and seats join through the action zone', async () => {
@@ -180,8 +179,8 @@ describe('offline game preview', () => {
     expect(await screen.findByText('请入座')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '入座' }));
     expect(await screen.findByText('已入座')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '取消入座' })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: '菜单' }));
-    expect(await screen.findByRole('button', { name: '取消入座' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '清空座位' })).not.toBeInTheDocument();
     unmount();
     render(<PreviewScreen game={game} phase="preparing" viewer="host" page="room" />);
