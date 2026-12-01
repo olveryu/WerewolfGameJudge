@@ -95,13 +95,13 @@ When the user requests a UI mock, follow the mock-to-production flow in
    game's own UI as promotable components (props in, callbacks out, theme
    tokens, accessible names), never as one-off page copies.
 2. **Promote.** Once the user confirms the mock, production moves or reuses
-   those components and their interaction structure (hand card → dialog,
+   those components and their interaction structure (action-zone key → panel,
    dialog titles and button names). Any deviation from the confirmed mock needs
    the user's approval first; do not redraw a confirmed component.
 3. **Shared names and builders.** Use the shared room builders and wording
    rather than game-specific copies: `buildClearSeatsAction` (清空座位),
    `buildResetToLobbyAction` (重新开始), `buildStartGameAction`,
-   `Stepper`, `PanelDialog` opened from the action hand,
+   `Stepper`, `PanelDialog` opened from an action-zone key,
    `RoomGameSummary` / `BoardInfoContent` / `RoleIntroSheet` for public info.
 4. **Preview the real game.** The generator scaffolds
    `packages/web/preview/<camel>Preview.tsx` and registers it in

@@ -247,11 +247,10 @@ The optional `status` text renders after the card, including Pictionary's live
 occupied-seat count. A card without settings or role content keeps its title and
 guide but has no empty disclosure control.
 
-For seat rooms using action hands, the lobby summary can omit its guide button:
-the manual hand opens the same guide body in `PanelDialog` without page navigation.
+In seat rooms the lobby summary can omit its guide button: the menu's manual section
+opens the same guide body in `PanelDialog` without page navigation.
 After dealing, rooms can move the public board into `本局配置`, reusing
-`BoardInfoContent` and `RoomGameSettings`. Keep live status outside that dialog
-and yield the hand during temporary seat selection.
+`BoardInfoContent` and `RoomGameSettings`. Keep live status outside that dialog.
 
 Seat content has exactly one status bar above the seats. Games describe their
 stage status as `boardStatus` data (`RoomBoardStatusModel`) — Werewolf's sheriff
@@ -268,18 +267,33 @@ private results stay behind explicitly authorized actions and overlays.
 ### Room Action Hierarchy
 
 Every action uses the shared `RoomAction` shape: a stable key, label, semantic category, explicit
-state (`ready`, `busy` or `blocked`) and optional icon/test ID. Player actions add an audience
-and pending marker. A player model has one ordered `actions` list, a nullable `group` for a
-multi-action sub-hand, status text and progress; non-group games set `group: null`.
+state (`ready`, `busy` or `blocked`), optional icon/test ID, and an optional declared
+`confirmation` (title, body, tone, confirm label). Player actions add an audience and pending
+marker. A player model has one ordered `actions` list, a nullable `group` for the actions of a
+multi-action step, status text and progress; non-group games set `group: null`.
 
-`buildRoomHand` projects the current model into cards. The main hand contains player actions,
-the group entry when present, then the stable-keyed directory entries for configuration, manual,
-game-specific tools, sharing and host management. The host hand and manual are in-place
-sub-hands with a leading return card. A group sub-hand contains its return card and its actions.
-The stage menu is a separate `actionSurface: 'menu'` projection of the same directory and
-authorized stage actions. Cards are ordered by category and state while preserving ties.
+Two pure projections place those actions ([room-action-zone-design.md](room-action-zone-design.md)):
 
-`RoomActionStatus` is separate from the hand container. Seat content places status above the seat
+- `buildRoomActionZone` projects what the viewer has to do now into the **action zone** at the
+  bottom edge: pending player actions and the current step's actions (a group is laid out flat,
+  with no sub-level), then the host task's actions. The zone is absent when there is nothing to
+  do. Keys are full-width; a blocked key shows a lock and keeps its reason as its accessible
+  description, and pressing it answers with a notice toast.
+- `buildRoomMenu` projects everything else into the **menu** opened from the header's 「菜单」
+  key: queries about the round (本局), the manual, room tools, host tools and danger actions.
+  A row closes the menu before it acts; a blocked row prints its reason inline.
+
+An action stands in exactly one of the two. A game never asks for a confirmation itself: it
+declares `confirmation` on the action, the zone asks it in place (the confirm key ignores
+presses for a moment after it appears) and the menu asks it in a dialog; the
+`ROOM_ACTION_MODELS` block in `eslint.config.mjs` bars action-model files from importing
+`confirmAction`. Seat picking is done on the seats: a step's only seat action is live at once
+and the zone's hint names it, several seat actions are armed by their keys, and the question
+that follows is asked in the zone. Step questions and private notices are zone interactions
+(`RoomZoneInteraction`: `confirm`, `notice`, `selecting`) that the game passes to `RoomShell`
+as `zoneInteraction`, with `stepTitle` and `seatHint`.
+
+`RoomActionStatus` is separate from the action zone. Seat content places status above the seat
 board as exactly one `RoomCompactStatus` (context, one status line carrying `actionMessage`,
 optional progress, pending seats, public notice lines, then score tracks and a footnote below a
 divider). The model holds data only: the icon is an `IoniconName`, tracks are `RoomTrack` cells
@@ -294,9 +308,9 @@ lines themselves: only `RoomActionStatus` imports `RoomCompactStatus` and no oth
 `room-compact-status*` class, pinned by
 `packages/web/src/__tests__/roomBoardStatusOwnership.contract.test.ts`, and the shell's one-bar
 rendering is pinned in `RoomShell.stage.test.tsx`; the web test setup fails any test whose room
-renders more than one bar. Other hand surfaces place status in the bottom panel. Stage content
-keeps its status in the HUD and requires the menu action surface. Dialog and game-workspace
-controls remain game-owned and are not moved into the hand.
+renders more than one bar. Stage content
+keeps its status in the HUD and has no action zone. Dialog and game-workspace
+controls remain game-owned and are not moved into the zone.
 
 ### Action Ownership
 
@@ -310,10 +324,10 @@ effective seat through `resolveEffectiveSeat(viewer, controlledSeat)`; it does n
 identity. `resolveRoomViewerAudience` is the seat-based audience projection used by existing
 adapters and tests.
 
-| Model            | Holds                                                                            | Audience                                                                                                          |
-| ---------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `playerActions`  | The viewer's own participant/spectator actions and an optional grouped sub-hand. | `participant` requires an effective seat or explicit seatless participation; `anyone` is available to spectators. |
-| `hostManagement` | The host task and complete flat inventory of host actions.                       | Built lazily only for `viewer.isHost`; otherwise `null`.                                                          |
+| Model            | Holds                                                                                         | Audience                                                                                                          |
+| ---------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `playerActions`  | The viewer's own participant/spectator actions and an optional group for a multi-action step. | `participant` requires an effective seat or explicit seatless participation; `anyone` is available to spectators. |
+| `hostManagement` | The host task and complete flat inventory of host actions.                                    | Built lazily only for `viewer.isHost`; otherwise `null`.                                                          |
 
 `createRoomShellModel` validates audiences for direct and grouped player actions and rejects
 actions duplicated by the host task. The renderer does not inspect roles. Commands owned by a
@@ -360,21 +374,20 @@ type RoomHostTask =
 
 An action's `state` carries its availability and blocked reason; a message may reference one
 escape action; a choice references at least two actions. `resolveHostTaskView` validates these
-references, unique pending keys and step progress. The task header shows its message, note and
-steps above the host hand. Pending actions are ordered first and marked individually; a required
-alternative decision marks the host entry without marking every choice. Host commands stay in
-the host hand, never in the player's actions.
+references, unique pending keys and step progress. The host section of the action zone shows
+the task's message, note and steps above its keys. Pending actions are ordered first; a
+choice task shows one key per option, with danger options in the danger tone. Host commands
+stay in `hostManagement`, never in the player's actions: the task's actions stand in the zone
+and the rest of the inventory in the menu's room, host and danger sections. A host group
+(for example last-night information with its announcements) is laid out as its child actions;
+neither the zone nor the menu has a sub-level.
 
-The `roomMoreActionsButton` opens host management in place. Host card IDs use the action's
-declared test ID, with task-specific fallbacks for escape, next-step and choice actions. The
-manual and grouped player actions use the same navigation model; entering a sub-hand focuses
-its return card, returning restores focus to its entry, and seat selection temporarily projects
-selection actions without changing the remembered hand. A group key is scoped to the game step;
-when that group disappears, the main hand is shown without discarding its key.
+Zone keys and menu rows use the action's declared test ID. The zone carries
+`data-zone-state` (`choices`, `confirm`, `notice`, `selecting`) for tests.
 
-`stage` content has no bottom panel. It requires the public stage menu; the host task is null
-and every host action in the menu declares `stageMenuRole`. The stage HUD renders status, while
-menu actions are projected from the same directory/action data as the main hand.
+`stage` content has no action zone. The host task is null and every host action declares
+`stageMenuRole`; the stage HUD renders status, and the header menu holds the directory and the
+authorized host actions.
 
 #### Review （本局复盘）
 
@@ -396,7 +409,7 @@ tap reaches the system share sheet at once. Pinned by `src/__tests__/roomReview.
 (every game, every document) and the platform tests under `src/features/room/review/__tests__/`.
 
 `RoomShell` owns the shared header, connection/status ribbon, seat control banner, status,
-action hand, profile, invitation and host-management surface. Game screens provide models and
+action zone, menu, profile and invitation surface. Game screens provide models and
 content, not another copy of those surfaces.
 
 `content` is an explicit discriminated union:
@@ -407,27 +420,16 @@ content, not another copy of those surfaces.
 
 Stage content keeps its game-owned workspace and HUD while using the shared menu surface:
 
-- **Stage menu in the header.** Every viewer can open the shared menu from `roomStageMenuButton`; there is no bottom panel. A stage model must have empty player actions, `hostManagement.task === null` and no narration; `assertRoomStageShellModel` throws otherwise.
-
-`actionSurface: 'menu'` projects a directory-backed menu at the room's bottom edge, outside
-the game element. It uses the current authorized stage actions (for example `abortGame`)
-without duplicating their confirmation or command. Manual and configuration entries come from
-the same directory as the main hand; dialogs open over the menu. Leaving the stage removes the
-menu and restores the normal hand.
-The new-game skeleton follows this hand/manual split: identity games keep the public
-board in the pre-game seat view, while a non-identity game's playing workspace uses
-the stage menu. Its guide page and room dialog share one guide body. Game authors
-must wire their actual phase-specific actions and public configuration when completing
-the generated gameplay; the skeleton does not infer them.
-
+- **Menu in the header.** Every viewer opens the shared menu from `roomMenuButton`, the same key and sheet as in seat rooms; there is no action zone. A stage model must have empty player actions, `hostManagement.task === null` and no narration; `assertRoomStageShellModel` throws otherwise. The menu uses the current authorized stage actions (for example `abortGame`) and their declared confirmations; dialogs open after the menu closes. Leaving the stage brings the action zone back when there is something to do.
+- **Skeleton.** The new-game skeleton follows this split: identity games keep the public board in the pre-game seat view, while a non-identity game's playing workspace is a stage. Its guide page and room dialog share one guide body. Game authors must wire their actual phase-specific actions and public configuration when completing the generated gameplay; the skeleton does not infer them.
 - **Takeover in the information bar.** An active bot takeover renders as the bar's 「代 N 号 · 退出」 chip (`controlledSeatBanner` / `controlledSeatReleaseButton`) instead of the banner. Taking a bot over starts from the roster sheet: bot rows that are not done carry 「接管」 while `canTakeOverBots` is allowed and no seat is controlled.
 - **Roster from the seat source.** `groupRoomStageRoster` groups occupied seats from `RoomSeatDataSource`: the declared acting seat, success-toned status badges as done, everything else pending. Games compute the chip summary from the same grouping and never pass a second seat list.
 
-Werewolf, FibKing and Undercover use `seats`. Pictionary, Story Relay and DrawGuess use `seats` in their lobbies, `stage` in active phases (DrawGuess word select, drawing and round end; Pictionary and Story Relay answering, transition and settling), and `workspace` for gallery and ended screens. Header actions, host management and game overlays remain independent of this choice. The shared host hand is used in place of a sheet or wide-screen inspector.
+Werewolf, FibKing and Undercover use `seats`. Pictionary, Story Relay and DrawGuess use `seats` in their lobbies, `stage` in active phases (DrawGuess word select, drawing and round end; Pictionary and Story Relay answering, transition and settling), and `workspace` for gallery and ended screens. Header actions, host management and game overlays remain independent of this choice. Host actions live in the action zone and the menu at every width; there is no host sheet or wide-screen inspector.
 
 This contract changes no game rules, session lifetime, viewport breakpoints, seat layout, or overlay behavior. It removes the implicit `gameWorkspace === null` mode switch and the redundant lobby props previously passed during Pictionary gameplay.
 
-The union type rejects mixed or incomplete content at compile time; `src/features/room/components/__tests__/RoomShell.stage.test.tsx` pins the stage variant's header entry, missing bottom panel, takeover chip and fail-fast guard. Browser room tests cover the rendered game flows.
+The union type rejects mixed or incomplete content at compile time; `src/features/room/components/__tests__/RoomShell.stage.test.tsx` pins the stage variant's header entry, absent action zone, takeover chip and fail-fast guard. Browser room tests cover the rendered game flows.
 
 Game-owned workspaces are not exempt from the visual contract: toolbars, status, timers,
 selection, waiting, retry and results use the shared hierarchy and theme. Preserve domain

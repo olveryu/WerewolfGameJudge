@@ -106,22 +106,23 @@ framing, and the blue-grey background stays clean and nearly untextured.
 - **Paper-surface follow-up — confirmed:** keep the existing blue-grey and clean visual style.
   Paper character should be clear but restrained, with visible edges and gentle depth and fine
   texture that does not interfere with drawing or reading. This direction includes large drawing
-  surfaces, small cards, headers, and bottom hand cards. The user requested direct implementation
+  surfaces, small cards, headers, and the room's bottom actions. The user requested direct implementation
   without a new mock; exact visual balance remains subject to implementation review.
 - **Drawing-surface follow-up — confirmed:** make the canvas look like a flat sheet of drawing
   paper on the tabletop, with a fine paper edge, soft shadow, nearly white interior, and barely
   visible texture. Do not add lines or decorations over the drawing area.
-- **Hand-card follow-up — confirmed:** use slightly thicker paper cards from the same material
-  family as the canvas, with clearer shadows to communicate interactivity. Preserve the existing
-  fan layout and colors; do not add a heavy button-like base.
+- **Room actions — confirmed 2026-11-30, replaces the hand-card follow-up:** the room's fanned
+  hand of cards is gone. What the viewer has to do stands in the action zone at the bottom edge
+  as flat, full-width keys built from the shared button; everything else is a row of the
+  header menu ([room-action-zone-design.md](room-action-zone-design.md)).
 - **Header follow-up — confirmed:** present the header as a flat paper information strip, with a
-  lighter edge and shadow than hand cards. The whole header must not look clickable; actual
+  lighter edge and shadow than the action keys. The whole header must not look clickable; actual
   controls inside it remain individually identifiable.
 - **Information-card follow-up — confirmed:** use thinner paper pieces with lighter edges and
-  shadows than interactive hand cards. Actual buttons inside remain distinct without a heavy,
+  shadows than interactive keys. Actual buttons inside remain distinct without a heavy,
   raised button treatment.
 - **Buttons follow-up — confirmed:** apply the same paper material to actual action buttons
-  throughout the app, not only to hand cards. Preserve existing button roles, colors, and
+  throughout the app, the room's action keys included. Preserve existing button roles, colors, and
   feedback; do not make titles, status text, or the original room seats look like buttons.
 - **Room status slips — confirmed:** Werewolf, Avalon and Secret Hitler use compact paper
   status strips. Keep long instructions intact and allow them to wrap; voting strips show
@@ -132,13 +133,13 @@ framing, and the blue-grey background stays clean and nearly untextured.
   chronology or reveal individual secret votes.
 - **Role-preview labels — confirmed:** retain the compact faction-colored label shape for
   clickable role previews, with a fine paper texture and shallow edge and shadow. They should
-  remain visually thinner than the hand cards, not become chunky buttons.
+  remain visually thinner than action keys, not become chunky buttons.
 - **Paper-surface implementation:** the shared paper texture and layered edge shadows cover
-  headers, room information surfaces, drawing canvases, hand cards and action buttons, with the
+  headers, room information surfaces, drawing canvases and action buttons, with the
   same material applied to game, role and navigation cards. The drawing texture is visual only
   and is not included in exported artwork.
 - **Surface roles:** `tokens.css` exposes separate texture and shadow tokens for panels, cards,
-  headers, buttons, hand cards and drawing surfaces. Use the role that matches the surface's
+  headers, buttons and drawing surfaces. Use the role that matches the surface's
   purpose, not whether its markup happens to be a button. Existing tabletop shadow tokens map
   to the corresponding surface shadows; pressed, disabled and selected states remain owned by
   components. Theme overrides must be applied at the document root so dependent tokens resolve
@@ -161,7 +162,7 @@ framing, and the blue-grey background stays clean and nearly untextured.
   it; avoid a thick frame around every nested grouping.
 - **Buttons:** ordinary actions use a light tactile construction: a fine edge, short lower edge,
   soft shadow, and shallow press feedback. Keep primary/destructive meaning through semantic
-  colors and sizing, not a heavier button shape. Game hand and selection cards remain visually
+  colors and sizing, not a heavier button shape. Game selection cards remain visually
   cards. Titles with hidden shortcuts and inline information or progress that opens details should
   retain their title, label, or track appearance rather than look like raised standalone buttons.
 - **Other controls:** inputs, switches, tabs, progress indicators, tables, and similar UI also
@@ -206,9 +207,12 @@ framing, and the blue-grey background stays clean and nearly untextured.
   and marker rather than reusing its rarity color.
 - **Unavailable controls:** keep content readable, reduce the tactile emphasis, and make the
   unavailable state or reason clear rather than relying only on fading or color.
-- **Action hand:** preserve the selected fan arrangement, category colors, and game actions.
-  Match the mock's simple card face with an inset highlight, short lower edge, and soft outer
-  shadow; keep action names and states immediately readable.
+- **Action zone:** a paper panel anchored to the bottom edge with a primary-coloured top edge,
+  present only while the viewer has something to do. Its keys are full-width shared buttons:
+  primary for the action to take, secondary for an optional one, the danger tone for a
+  destructive one; a blocked key shows a lock and a dashed edge, with no reason printed under
+  it. A question is asked in place with cancel on the left third and the confirm key on the
+  right. Keep action names and states immediately readable.
 - **Role/identity cards:** explore the appearance of the front and back only; do not explore
   flip animation or change the identity reveal interaction.
 - **Screen priority:** design all pages, including admin, for mobile first; adapt them for
@@ -396,7 +400,7 @@ Every press on a page is drawn by the shared key family; the page never restarts
   themselves (Button, IconButton, Pressable, Chip, ChoiceCard, OptionRow), the few shared
   composites whose native key is part of their own skin (pressable Badge, GameSettings radios,
   NumPad, the TextField reveal toggle), and the game
-  surfaces whose key is the artwork (seat tiles, hand cards, pick rows, track cells, the drawing
+  surfaces whose key is the artwork (seat tiles, pick rows, track cells, the drawing
   toolbar, the role reveal stage, the Spotmatch card symbols, the AI bubble handle, the config role
   chip). Stylelint rejects a `button` element selector everywhere.
 
