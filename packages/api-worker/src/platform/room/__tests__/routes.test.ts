@@ -11,6 +11,7 @@ import { env, runInDurableObject, SELF } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
+import { attemptsThatExhaust, ROOM_LOOKUP_LIMIT } from '../../../../test/rateLimitBudget';
 import type { GameRoomRuntime as GameRoom } from '../GameRoomRuntime';
 
 interface AuthResponse {
@@ -130,8 +131,8 @@ describe('POST /room/create', () => {
   it('throttles room lookups per user so 4-digit codes cannot be enumerated', async () => {
     const auth = await createAnonymousUser();
     let throttled: Response | null = null;
-    // Budget is configured in wrangler.test.toml ([[ratelimits]] ROOM_LOOKUP_LIMITER).
-    for (let attempt = 0; attempt < 40 && throttled === null; attempt += 1) {
+    const attempts = attemptsThatExhaust(ROOM_LOOKUP_LIMIT);
+    for (let attempt = 0; attempt < attempts && throttled === null; attempt += 1) {
       const response = await postJson('/room/get', { roomCode: '1234' }, auth.access_token);
       if (response.status === 429) throttled = response;
       else expect(response.status).toBe(200);

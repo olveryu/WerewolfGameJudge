@@ -8,6 +8,7 @@
 import { env, SELF } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { ANONYMOUS_SIGNUP_LIMIT, attemptsThatExhaust } from '../../../../test/rateLimitBudget';
 import { createRowCountingDb } from '../../../../test/rowCountingDb';
 import { reservePasswordAttemptBudget } from '../passwordAttemptBudget';
 
@@ -118,8 +119,8 @@ describe('POST /auth/anonymous', () => {
         body: '{}',
       });
     let throttled: Response | null = null;
-    // Budget is configured in wrangler.test.toml ([[ratelimits]] ANONYMOUS_SIGNUP_LIMITER).
-    for (let attempt = 0; attempt < 10 && throttled === null; attempt += 1) {
+    const attempts = attemptsThatExhaust(ANONYMOUS_SIGNUP_LIMIT);
+    for (let attempt = 0; attempt < attempts && throttled === null; attempt += 1) {
       const response = await sameIp();
       if (response.status === 429) throttled = response;
       else expect(response.status).toBe(200);

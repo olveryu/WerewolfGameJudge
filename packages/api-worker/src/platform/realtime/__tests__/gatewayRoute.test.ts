@@ -7,6 +7,8 @@ import {
 import { SELF } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 
+import { attemptsThatExhaust, ROOM_LOOKUP_LIMIT } from '../../../../test/rateLimitBudget';
+
 async function connect(query: string): Promise<{ code: number; reason: string }> {
   const response = await SELF.fetch(`https://test.local/ws${query}`, {
     headers: { Upgrade: 'websocket' },
@@ -92,8 +94,8 @@ describe('GET /ws', () => {
     const { access_token: token } = await signup.json<{ access_token: string }>();
 
     let throttled = false;
-    // Budget is configured in wrangler.test.toml ([[ratelimits]] ROOM_LOOKUP_LIMITER).
-    for (let attempt = 0; attempt < 40 && !throttled; attempt += 1) {
+    const attempts = attemptsThatExhaust(ROOM_LOOKUP_LIMIT);
+    for (let attempt = 0; attempt < attempts && !throttled; attempt += 1) {
       const closed = await connect(`?roomCode=9999&roomId=missing-room&token=${token}`);
       if (closed.code === REALTIME_CLOSE_CODE.RATE_LIMITED) {
         expect(closed.reason).toBe('rate_limited');
