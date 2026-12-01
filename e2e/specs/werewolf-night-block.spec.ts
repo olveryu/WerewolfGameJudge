@@ -1,7 +1,5 @@
 import { expect, test } from '@playwright/test';
 
-import { TESTIDS } from '../../packages/web/src/testids';
-import { confirmAlert } from '../helpers/alerts';
 import {
   clickNightButton,
   clickSeatAndConfirm,
@@ -15,6 +13,7 @@ import {
   waitForRoleTurn,
 } from '../helpers/night-driver';
 import { withSetup } from '../helpers/night-setup';
+import { confirmPrompt, expectNoPrompt } from '../helpers/prompts';
 
 /**
  * Night Roles E2E — Block / Skip effect coverage.
@@ -136,7 +135,7 @@ test.describe('Werewolf Night — Block', () => {
           'seerCheck',
           '被噩梦之影恐惧，本夜无法使用技能',
         );
-        await expect(pages[seerIdx]!.getByTestId(TESTIDS.alertModal)).not.toBeVisible();
+        await expectNoPrompt(pages[seerIdx]!);
 
         // Finish night
         await waitForNightEnd(pages);
@@ -191,7 +190,7 @@ test.describe('Werewolf Night — Block', () => {
           'poison',
           '被噩梦之影恐惧，本夜无法使用技能',
         );
-        await expect(pages[witchIdx]!.getByTestId(TESTIDS.alertModal)).not.toBeVisible();
+        await expectNoPrompt(pages[witchIdx]!);
 
         // Finish night — villager dies (witch couldn't save)
         await waitForNightEnd(pages);
@@ -286,11 +285,11 @@ test.describe('Werewolf Night — Block', () => {
           'dreamcatcherDream',
           '被噩梦之影恐惧，本夜无法使用技能',
         );
-        await expect(pages[dcIdx]!.getByTestId(TESTIDS.alertModal)).not.toBeVisible();
+        await expectNoPrompt(pages[dcIdx]!);
 
         // Skip the blocked step on DC's page
         await clickNightButton(pages[dcIdx]!, 'skip', '不用技能');
-        await confirmAlert(pages[dcIdx]!, '不用技能？');
+        await confirmPrompt(pages[dcIdx]!, '不用技能？');
 
         // Wolf kill — nightmare is wolf faction
         const allWolfIndices = [...findAllRolePageIndices(roleMap, '狼人'), nightmareIdx].filter(

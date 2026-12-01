@@ -1,10 +1,10 @@
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { expect, test } from '@playwright/test';
 
-import { TESTIDS } from '../../packages/web/src/testids';
 import {
   clickNightButton,
-  dismissAlert,
+  confirmNightAction,
+  dismissPrompt,
   driveGroupConfirmAck,
   driveMultiSelect,
   driveWolfVote,
@@ -231,15 +231,11 @@ test.describe('Werewolf Night — Piper (吹笛者)', () => {
         await test.step('piper skips with 不用技能', async () => {
           await waitForRoleTurn(pages[piperIdx]!, 'piperHypnotize', pages);
           // Dismiss action prompt alert first
-          await dismissAlert(pages[piperIdx]!);
+          await dismissPrompt(pages[piperIdx]!);
           // Click "不用技能" skip button
           await clickNightButton(pages[piperIdx]!, 'skip', '不用技能');
 
-          // Confirm skip alert ("确认跳过" dialog with "确定" button)
-          await expect(pages[piperIdx]!.getByTestId(TESTIDS.alertModal)).toBeVisible({
-            timeout: 5000,
-          });
-          await dismissAlert(pages[piperIdx]!);
+          await confirmNightAction(pages[piperIdx]!);
         });
 
         // === GroupConfirm: even when skipped, all ack (0 hypnotized) ===

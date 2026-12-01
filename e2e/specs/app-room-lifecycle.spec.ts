@@ -2,9 +2,9 @@ import { expect, test } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
 import { closeAll, createPlayerContexts } from '../fixtures/app.fixture';
-import { confirmAlert } from '../helpers/alerts';
 import { enterRoomCodeViaNumPad, submitJoinRoom } from '../helpers/home';
 import { setupNPlayerGame } from '../helpers/multi-player';
+import { confirmPrompt } from '../helpers/prompts';
 import { expectToast } from '../helpers/toasts';
 import { HomePage } from '../pages/HomePage';
 
@@ -55,7 +55,7 @@ test.describe('App — Room Lifecycle', () => {
       // Click the back button on room header
       await hostPage.getByTestId(TESTIDS.roomBackButton).click();
 
-      await confirmAlert(hostPage, '离开房间？', 5000);
+      await confirmPrompt(hostPage, '离开房间？', 5000);
 
       // Verify redirected to home via URL (web-first assertion auto-retries)
       await expect(hostPage).toHaveURL(/^(?!.*\/room\/)/, { timeout: 15_000 });
@@ -78,7 +78,7 @@ test.describe('App — Room Lifecycle', () => {
       // Click back button
       await joinerPage.getByTestId(TESTIDS.roomBackButton).click();
 
-      await confirmAlert(joinerPage, '离开房间？', 5000);
+      await confirmPrompt(joinerPage, '离开房间？', 5000);
 
       // Verify redirected to home via URL (web-first assertion auto-retries)
       await expect(joinerPage).toHaveURL(/^(?!.*\/room\/)/, { timeout: 15_000 });

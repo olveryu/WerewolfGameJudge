@@ -1,6 +1,5 @@
 import { type Page, type TestInfo } from '@playwright/test';
 
-import { TESTIDS } from '../../packages/web/src/testids';
 import {
   isNightEnded,
   readRoomPhase,
@@ -8,6 +7,7 @@ import {
   tryClickAdvanceButton,
   tryClickNightButton,
 } from '../helpers/night-driver';
+import { isPromptOpen } from '../helpers/prompts';
 
 /**
  * NightFlowPage — the generic night runner.
@@ -52,11 +52,8 @@ async function captureAnchors(pages: Page[]): Promise<string> {
     const page = pages[i]!;
     const phase = await readRoomPhase(page);
     const step = await readRoomStep(page);
-    const hasAlert = await page
-      .getByTestId(TESTIDS.alertModal)
-      .isVisible()
-      .catch(() => false);
-    parts.push(`P${i}=${phase ?? '?'}/${step ?? '-'}${hasAlert ? '+alert' : ''}`);
+    const hasPrompt = await isPromptOpen(page).catch(() => false);
+    parts.push(`P${i}=${phase ?? '?'}/${step ?? '-'}${hasPrompt ? '+prompt' : ''}`);
   }
   return parts.join(' ');
 }

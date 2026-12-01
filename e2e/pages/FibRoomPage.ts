@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
-import { confirmAlert, pressAlertButton } from '../helpers/alerts';
+import { confirmPrompt, pressPromptButton } from '../helpers/prompts';
 import { RoomPage } from './RoomPage';
 
 export type FibWordDetails = {
@@ -50,16 +50,13 @@ export class FibRoomPage extends RoomPage {
 
   async expectOngoing(): Promise<void> {
     // The Ongoing phase has no status ribbon after the guidance redesign;
-    // the host's reveal action in the management panel is the phase mark.
-    const panel = await this.openHostManagement();
-    await expect(panel.getByTestId(TESTIDS.fibRevealRoundButton)).toBeVisible();
-    await this.closeHostManagement();
+    // the host's reveal key in the action zone is the phase mark.
+    await this.expectZoneAction(TESTIDS.fibRevealRoundButton, '公布答案');
   }
 
   async openRules(): Promise<void> {
     const roomUrl = this.page.url();
-    await this.page.getByTestId(TESTIDS.roomManualButton).click();
-    await this.page.getByTestId(TESTIDS.fibRulesButton).click();
+    await this.clickRoomAction(TESTIDS.fibRulesButton);
     await expect(this.page.getByTestId(TESTIDS.fibRulesScreenRoot)).toBeVisible();
     await expect(this.page).toHaveURL(roomUrl);
   }
@@ -67,11 +64,10 @@ export class FibRoomPage extends RoomPage {
   async returnFromRules(): Promise<void> {
     await this.page.getByTestId(TESTIDS.roomDialogCloseButton).click();
     await expect(this.page.getByTestId(TESTIDS.fibRulesScreenRoot)).not.toBeVisible();
-    await expect(this.page.getByTestId(TESTIDS.roomManualButton)).toBeFocused();
   }
 
   async openShare(): Promise<void> {
-    await this.page.getByTestId(TESTIDS.roomShareButton).click();
+    await this.clickRoomAction(TESTIDS.roomShareButton);
     await expect(this.page.getByTestId(TESTIDS.qrCodeModal)).toBeVisible();
   }
 
@@ -83,37 +79,31 @@ export class FibRoomPage extends RoomPage {
   }
 
   async openConfig(): Promise<void> {
-    await this.openHostManagement();
-    await this.page.getByTestId(TESTIDS.roomSettingsButton).click();
+    await this.clickRoomAction(TESTIDS.roomSettingsButton);
     await expect(
       this.page.getByTestId(TESTIDS.gameConfigField('fibking', 'numberOfPlayers')),
     ).toBeVisible();
   }
 
   async startRound(): Promise<void> {
-    await this.openHostManagement();
-    await this.page.getByTestId(TESTIDS.assignRolesButton).click();
-    await this.confirmHostActionDialog('分配角色？');
-    await this.expectHostManagementClosed();
-    await this.expectFocusedRoomActionVisible(TESTIDS.roomViewIdentityButton, '查看身份');
+    await this.clickRoomAction(TESTIDS.assignRolesButton);
+    await this.confirmRoomAction('分配角色？');
+    await this.expectMenuClosed();
+    await this.expectZoneAction(TESTIDS.roomViewIdentityButton, '查看身份');
   }
 
   /** Viewing phase: the host begins play once every seat has viewed. */
   async beginGame(): Promise<void> {
-    await this.openHostManagement();
-    await this.page.getByTestId(TESTIDS.startGameButton).click();
-    await this.confirmHostActionDialog('开始游戏？');
+    await this.clickRoomAction(TESTIDS.startGameButton);
+    await this.confirmRoomAction('开始游戏？');
     await this.expectOngoing();
   }
 
-  /** Ongoing phase: the host guesses a seat through the guess mode. */
+  /** Ongoing phase: the host taps the seat the guesser named and confirms it in the action zone. */
   async guessSeat(seat: number): Promise<void> {
-    await this.openHostManagement();
-    await this.page.getByTestId(TESTIDS.fibGuessSeatButton).click();
-    await this.expectHostManagementClosed();
     await this.getSeatTile(seat).click();
-    await confirmAlert(this.page, `指认${seat + 1}号为老实人？`);
-    await expect(this.page.getByTestId(TESTIDS.alertTitle)).not.toBeVisible();
+    await confirmPrompt(this.page, `指认${seat + 1}号为老实人？`);
+    await expect(this.actionZone).not.toHaveAttribute('data-zone-state', 'confirm');
   }
 
   async expectSeatRoleLabel(seat: number, label: string): Promise<void> {
@@ -123,13 +113,21 @@ export class FibRoomPage extends RoomPage {
 
   async viewIdentity(): Promise<FibIdentity> {
     await (await this.viewIdentityButton()).click();
-    await pressAlertButton(this.page, { title: '查看身份？', buttonIndex: 1, buttonLabel: '查看' });
+    await pressPromptButton(this.page, {
+      title: '查看身份？',
+      buttonIndex: 1,
+      buttonLabel: '查看',
+    });
     return this.readOpenIdentity();
   }
 
   async viewResult(): Promise<FibWordDetails> {
     await this.clickRoomAction(TESTIDS.fibViewResultButton);
-    await pressAlertButton(this.page, { title: '查看身份？', buttonIndex: 1, buttonLabel: '查看' });
+    await pressPromptButton(this.page, {
+      title: '查看身份？',
+      buttonIndex: 1,
+      buttonLabel: '查看',
+    });
     const modal = this.page.getByTestId(TESTIDS.fibIdentityModal);
     await expect(modal).toBeVisible();
     await expect(modal.getByTestId(TESTIDS.fibIdentityRole)).toHaveText('公开结果');
@@ -152,42 +150,38 @@ export class FibRoomPage extends RoomPage {
   }
 
   async revealRound(): Promise<void> {
-    await this.openHostManagement();
-    await this.page.getByTestId(TESTIDS.fibRevealRoundButton).click();
-    await this.confirmHostActionDialog('公布答案？');
-    await this.expectHostManagementClosed();
-    await expect(this.page.getByTestId(TESTIDS.fibViewResultButton)).toBeVisible({
-      timeout: 15_000,
-    });
+    await this.clickRoomAction(TESTIDS.fibRevealRoundButton);
+    await this.confirmRoomAction('公布答案？');
+    await this.expectMenuClosed();
+    // The answer is a query once the round has ended: it is a row of the menu.
+    await this.expectRoomAction(TESTIDS.fibViewResultButton, '查看结果');
   }
 
   async redrawRound(): Promise<void> {
-    await this.openHostManagement();
-    await this.page.getByTestId(TESTIDS.fibRedrawRoundButton).click();
-    await this.confirmHostActionDialog('重新抽词？');
+    await this.clickRoomAction(TESTIDS.fibRedrawRoundButton);
+    await this.confirmRoomAction('重新抽词？');
     await expect(this.page.getByTestId(TESTIDS.fibPreparationStatus)).toBeVisible({
       timeout: 15_000,
     });
-    await this.expectHostManagementClosed();
-    await this.expectFocusedRoomActionVisible(TESTIDS.roomViewIdentityButton, '查看身份');
+    await this.expectMenuClosed();
+    await this.expectZoneAction(TESTIDS.roomViewIdentityButton, '查看身份');
   }
 
   async restartGame(): Promise<void> {
-    await this.openHostManagement();
-    await this.page.getByTestId(TESTIDS.restartButton).click();
-    await pressAlertButton(this.page, {
+    await this.clickRoomAction(TESTIDS.restartButton);
+    await pressPromptButton(this.page, {
       title: '重新开始？',
       buttonIndex: 1,
       buttonLabel: '重新开始',
     });
-    await this.expectHostManagementAction(TESTIDS.assignRolesButton, '分配角色');
+    await this.expectRoomAction(TESTIDS.assignRolesButton, '分配角色');
   }
 
   async expectLobbySeatOperations(): Promise<void> {
-    await this.openHostManagement();
-    await expect(this.page.getByTestId(TESTIDS.roomClearSeatsButton)).toBeVisible();
-    await this.closeHostManagement();
-    await expect(this.page.getByTestId(TESTIDS.roomShareButton)).toBeVisible();
+    const menu = await this.openMenu();
+    await expect(menu.getByTestId(TESTIDS.roomClearSeatsButton)).toBeVisible();
+    await expect(menu.getByTestId(TESTIDS.roomShareButton)).toBeVisible();
+    await this.closeMenu();
   }
 
   private async readOpenIdentity(): Promise<FibIdentity> {

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { closeAll } from '../fixtures/app.fixture';
 import { setupNPlayerGame } from '../helpers/multi-player';
-import { dismissAlert, viewLastNightInfo, waitForHostAudioAck } from '../helpers/night-driver';
+import { dismissPrompt, viewLastNightInfo, waitForHostAudioAck } from '../helpers/night-driver';
 import { runNightFlowLoop } from '../pages/NightFlowPage';
 import { RoomPage } from '../pages/RoomPage';
 import { SheriffElectionPage } from '../pages/SheriffElectionPage';
@@ -37,15 +37,14 @@ test('first-day sheriff election resolves a tie with public authoritative histor
 
     await hostElection.expectDetailsClosed();
     // The phase flip queued the night-end announcement in the same
-    // state write, so it is still playing now — and while audio plays
-    // the host's main action is in its blocked form (no
-    // room-next-step-button), so the registration-actions assertion
-    // below would time out. Wait for the host's audio ack (the
-    // server-side gate lifting) before asserting, like a host who
+    // state write, so it is still playing now — and while narration
+    // plays the action zone is hidden, so the registration-actions
+    // assertion below would time out. Wait for the host's audio ack
+    // (the server-side gate lifting) before asserting, like a host who
     // waits out the announcement.
     await waitForHostAudioAck(setup.hostCommands);
     await viewLastNightInfo(setup.hostPage);
-    await dismissAlert(setup.hostPage);
+    await dismissPrompt(setup.hostPage);
     await hostElection.expectHostRegistrationActions('register');
     await hostRoom.screenshot(testInfo, 'sheriff-election-host-registration-desktop.png');
     const desktopViewport = setup.hostPage.viewportSize();

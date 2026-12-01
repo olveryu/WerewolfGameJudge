@@ -2,19 +2,20 @@ import { expect, type Page, test } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
 import { closeAll, createPlayerContexts } from '../fixtures/app.fixture';
-import { pressAlertButton } from '../helpers/alerts';
 import { gateCommandFrames, type HeldCommand } from '../helpers/command-frames';
 import {
   closeReviewDialog,
   downloadReviewImage,
   REVIEW_CAPTURE_TIMEOUT_MS,
 } from '../helpers/image-sharing';
+import { pressPromptButton, readPromptText } from '../helpers/prompts';
 import { HomePage } from '../pages/HomePage';
 import { RoomPage } from '../pages/RoomPage';
 
 test.setTimeout(300_000);
 
-const VIEWING_PROGRESS_PATTERN = /^(有待处理操作；)?\d+\/6 位玩家已查看词卡，等待剩余玩家$/;
+const ELIMINATION_HINT = '点座位选择出局的玩家';
+const VIEWING_PROGRESS_PATTERN = /^\d+\/6 位玩家已查看词卡，等待剩余玩家$/;
 
 /** Acknowledge the open word card. */
 async function hideWordCard(page: Page): Promise<void> {
@@ -26,7 +27,7 @@ async function hideWordCard(page: Page): Promise<void> {
 
 async function openWordCard(page: Page): Promise<void> {
   await (await new RoomPage(page).viewIdentityButton()).click();
-  await pressAlertButton(page, { title: '查看词卡？', buttonIndex: 1, buttonLabel: '查看' });
+  await pressPromptButton(page, { title: '查看词卡？', buttonIndex: 1, buttonLabel: '查看' });
 }
 
 for (const viewport of [
@@ -72,15 +73,12 @@ for (const viewport of [
       ).not.toContainText('测试模式');
       await hostPage.getByTestId(TESTIDS.gameConfigSubmit('undercover')).click();
       await hostRoom.waitForReady('host');
-      const manualButton = hostPage.getByTestId(TESTIDS.roomManualButton);
-      await expect(manualButton).toBeInViewport();
+      await expect(hostPage.getByTestId(TESTIDS.roomMenuButton)).toBeInViewport();
       await hostPage.screenshot({
         path: testInfo.outputPath(`undercover-lobby-${viewport.width}.png`),
       });
       const roomUrl = hostPage.url();
-      await manualButton.click();
-      const guideButton = hostPage.getByTestId(TESTIDS.roomGuideButton('undercover'));
-      await guideButton.click();
+      await hostRoom.clickRoomAction(TESTIDS.roomGuideButton('undercover'));
       await expect(hostPage.getByTestId(TESTIDS.gameGuideHeading)).toHaveText(
         '描述词语，找出不同的人',
       );
@@ -92,8 +90,7 @@ for (const viewport of [
         path: testInfo.outputPath(`undercover-guide-${viewport.width}.png`),
       });
       await hostPage.keyboard.press('Escape');
-      // The guide is a manual action, so the hand is already back on the main hand.
-      await expect(manualButton).toBeFocused();
+      await expect(hostPage.getByTestId(TESTIDS.gameGuideHeading)).toBeHidden();
       await hostPage.reload();
       await hostRoom.waitForReady('host');
 
@@ -105,32 +102,30 @@ for (const viewport of [
         await joinerRooms[i]!.joinViaCode(roomCode);
         await joinerRooms[i]!.seatAt(i + 1);
       }
-      await hostRoom.expectHostManagementAction(TESTIDS.assignRolesButton, '分配角色');
+      await hostRoom.expectRoomAction(TESTIDS.assignRolesButton, '分配角色');
 
       // Clearing seats unseats everyone but keeps them in the room; all six re-seat.
-      await hostRoom.openHostManagement();
-      await hostPage.getByTestId(TESTIDS.roomClearSeatsButton).click();
+      await hostRoom.clickRoomAction(TESTIDS.roomClearSeatsButton);
       // Destructive alert has [Cancel, 清空座位]; the confirm is alert-button-1.
       await hostPage.getByTestId(TESTIDS.alertButton(1)).click();
       await hostRoom.expectHostTaskBlockedReason(
         TESTIDS.assignRolesButton,
-        '有待处理操作；座位尚未坐满（还差 6 人）',
+        '座位尚未坐满（还差 6 人）',
       );
       await hostRoom.seatAt(0);
       for (let i = 0; i < joinerRooms.length; i += 1) {
         await joinerRooms[i]!.seatAt(i + 1);
       }
-      await hostRoom.expectHostManagementAction(TESTIDS.assignRolesButton, '分配角色');
+      await hostRoom.expectRoomAction(TESTIDS.assignRolesButton, '分配角色');
       // Seated players see the current lobby status above the seats.
       await expect(joinerPages[0]!.getByTestId(TESTIDS.actionMessage)).toHaveText(
         '座位已满，等待房主分配角色',
       );
 
-      await hostRoom.openHostManagement();
-      await hostPage.getByTestId(TESTIDS.assignRolesButton).click();
-      await hostRoom.confirmHostActionDialog('分配角色？');
-      await hostRoom.expectHostManagementClosed();
-      await hostRoom.expectFocusedRoomActionVisible(TESTIDS.roomViewIdentityButton, '查看词卡');
+      await hostRoom.clickRoomAction(TESTIDS.assignRolesButton);
+      await hostRoom.confirmRoomAction('分配角色？');
+      await hostRoom.expectMenuClosed();
+      await hostRoom.expectZoneAction(TESTIDS.roomViewIdentityButton, '查看词卡');
       await expect(hostPage.getByTestId(TESTIDS.undercoverWord)).toHaveCount(0);
       // Every real player views their own word card on their own page.
       const cards: string[] = [];
@@ -144,10 +139,9 @@ for (const viewport of [
       cards.unshift(await hostPage.getByTestId(TESTIDS.undercoverWord).innerText());
       await hideWordCard(hostPage);
       expect(cards.filter((word) => word === '你是白板')).toHaveLength(1);
-      await hostRoom.expectHostManagementAction(TESTIDS.startGameButton, '开始游戏');
-      await hostRoom.openHostManagement();
-      await hostPage.getByTestId(TESTIDS.startGameButton).click();
-      await hostRoom.confirmHostActionDialog('开始游戏？');
+      await hostRoom.expectRoomAction(TESTIDS.startGameButton, '开始游戏');
+      await hostRoom.clickRoomAction(TESTIDS.startGameButton);
+      await hostRoom.confirmRoomAction('开始游戏？');
       // PR-B G-1: the speaking order is resident in the bottom panel
       // for everyone once the round is ongoing (server round state).
       const speakingOrder = hostPage.getByTestId(TESTIDS.actionMessage);
@@ -156,12 +150,9 @@ for (const viewport of [
       await expect(joinerPages[0]!.getByTestId(TESTIDS.actionMessage)).toHaveText(
         speakingOrderText,
       );
-      await expect(
-        (await hostRoom.openHostManagement()).getByTestId(TESTIDS.undercoverSelectPlayer),
-      ).toBeVisible();
-      await hostRoom.closeHostManagement();
+      await hostRoom.expectSeatPickHint(ELIMINATION_HINT);
       await hostRoom.clickRoomAction(TESTIDS.roomViewIdentityButton);
-      await pressAlertButton(hostPage, {
+      await pressPromptButton(hostPage, {
         title: '查看词卡？',
         buttonIndex: 1,
         buttonLabel: '查看',
@@ -183,55 +174,46 @@ for (const viewport of [
         );
       expect(civilians).toHaveLength(4);
       for (const [eliminatedIndex, { seat }] of civilians.entries()) {
-        await hostRoom.openHostManagement();
-        await hostPage.getByTestId(TESTIDS.undercoverSelectPlayer).click();
+        // The elimination is the host's task: the seats are live, and the question is asked and
+        // answered in the action zone.
+        await hostRoom.expectSeatPickHint(ELIMINATION_HINT);
+        const zone = hostRoom.actionZone;
+        const confirmKey = zone.getByTestId(TESTIDS.roomActionZoneConfirm);
+        const cancelKey = zone.getByTestId(TESTIDS.roomActionZoneCancel);
         if (seat !== civilians[0]!.seat) {
           await hostRoom.getSeatTile(civilians[0]!.seat).click();
-          await expect(hostPage.getByTestId(TESTIDS.undercoverRevealModal)).toHaveCount(0);
+          await expect(zone).toHaveAttribute('data-zone-state', 'choices');
         }
         await hostRoom.getSeatTile(seat).click();
-        const modal = hostPage.getByTestId(TESTIDS.undercoverRevealModal);
-        await expect(modal).toBeVisible();
-        await expect(hostPage.getByTestId(TESTIDS.undercoverRevealSeat)).toHaveText(
-          `${seat + 1} 号`,
-        );
-        await expect(hostPage.getByTestId(TESTIDS.undercoverRevealPlayer)).not.toBeEmpty();
-        await expect(modal).not.toContainText(/平民|卧底|白板/);
+        const question = await readPromptText(hostPage, 10_000, `让${seat + 1}号出局？`);
+        expect(question).toContain('将被揭晓身份并立即出局。此操作不可撤销。');
+        expect(question).not.toMatch(/平民|卧底|白板/);
         if (seat === civilians[0]!.seat) {
-          await hostPage.getByTestId(TESTIDS.undercoverRevealCancel).click();
-          await expect(modal).toHaveCount(0);
-          await expect(hostPage.getByTestId(TESTIDS.undercoverCancelSelection)).toHaveText(
-            '取消选择',
-          );
-          await hostPage.getByTestId(TESTIDS.undercoverCancelSelection).click();
-          await hostRoom.openHostManagement();
-          await hostPage.getByTestId(TESTIDS.undercoverSelectPlayer).click();
+          await cancelKey.click();
+          await expect(zone).toHaveAttribute('data-zone-state', 'choices');
+          await expect(hostRoom.getSeatTile(seat)).not.toHaveAttribute('aria-pressed', 'true');
           await hostRoom.getSeatTile(seat).click();
-          await expect(modal).toBeVisible();
-          await expect(async () => {
-            const bounds = await modal.boundingBox();
-            if (bounds === null) throw new Error('Missing confirmation panel');
-            expect(bounds.x).toBeGreaterThanOrEqual(0);
-            expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width);
-            expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height);
-            // An irreversible decision is a centred card at every width (docs/DESIGN.md「浮层」).
-            expect(Math.abs(bounds.y + bounds.height / 2 - viewport.height / 2)).toBeLessThan(2);
-          }).toPass({ timeout: 5000 });
+          await expect(zone).toHaveAttribute('data-zone-state', 'confirm');
+          // The question stays inside the viewport at every width, its keys fully on screen.
+          await expect(cancelKey).toBeInViewport({ ratio: 1 });
+          await expect(confirmKey).toBeInViewport({ ratio: 1 });
           await hostPage.screenshot({
             path: testInfo.outputPath(`undercover-confirm-${viewport.width}.png`),
             animations: 'disabled',
           });
           heldRevealPromise = revealGate.waitForHeld('undercover.round.reveal');
         }
-        await hostPage.getByTestId(TESTIDS.undercoverReveal).click();
+        // The confirm key ignores presses for a moment after it appears.
+        await expect(confirmKey).toHaveAttribute('data-armed', 'true');
+        await confirmKey.click();
         if (heldRevealPromise !== null) {
           const heldReveal = await heldRevealPromise;
           heldRevealPromise = null;
-          await expect(hostPage.getByTestId(TESTIDS.undercoverReveal)).toBeDisabled();
-          await expect(hostPage.getByTestId(TESTIDS.undercoverRevealCancel)).toBeDisabled();
+          await expect(confirmKey).toBeDisabled();
+          await expect(cancelKey).toBeDisabled();
           heldReveal.release();
         }
-        await expect(modal).toHaveCount(0);
+        await expect(zone).not.toHaveAttribute('data-zone-state', 'confirm');
         // Revealed civilians read 「已出局 · 平民」; civilians still in play carry no label.
         for (const [index, civilian] of civilians.entries()) {
           const label = hostPage.getByTestId(TESTIDS.seatSecondaryLabel(civilian.seat));
@@ -240,7 +222,7 @@ for (const viewport of [
         }
         if (seat === 0 && civilians[civilians.length - 1]?.seat !== 0) {
           await hostRoom.clickRoomAction(TESTIDS.roomViewIdentityButton);
-          await pressAlertButton(hostPage, {
+          await pressPromptButton(hostPage, {
             title: '查看词卡？',
             buttonIndex: 1,
             buttonLabel: '查看',
@@ -264,66 +246,52 @@ for (const viewport of [
       await downloadReviewImage(shareButton, `undercover-${roomCode}.png`);
       await closeReviewDialog(reviewPage);
       await expect(reviewDialog).toHaveCount(0);
-      // Open the host panel once and reuse it: on narrow viewports the panel is a
-      // modal sheet that covers the management entry button, so opening it again
-      // while it is already open leaves Playwright retrying the entry click
-      // until the test timeout.
-      const endedManagement = await hostRoom.openHostManagement();
-      await expect(endedManagement.getByTestId(TESTIDS.roomReviewHostAction)).toBeVisible();
-      await expect(endedManagement.getByTestId(TESTIDS.restartButton)).toBeVisible();
+      const endedZone = hostRoom.actionZone;
+      await expect(endedZone.getByTestId(TESTIDS.roomReviewHostAction)).toBeVisible();
+      await expect(endedZone.getByTestId(TESTIDS.restartButton)).toBeVisible();
       await hostPage.screenshot({
         path: testInfo.outputPath(`undercover-ended-${viewport.width}.png`),
       });
       expect(
         await hostPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       ).toBe(true);
-      await endedManagement.getByTestId(TESTIDS.restartButton).click();
-      await pressAlertButton(hostPage, {
+      await endedZone.getByTestId(TESTIDS.restartButton).click();
+      await pressPromptButton(hostPage, {
         title: '重新开始？',
         buttonIndex: 1,
         buttonLabel: '重新开始',
       });
-      await hostRoom.expectHostManagementAction(TESTIDS.assignRolesButton, '分配角色');
+      await hostRoom.expectRoomAction(TESTIDS.assignRolesButton, '分配角色');
       // The review belongs to the concluded round: it is gone after reset.
       await new RoomPage(reviewPage).expectRoomActionAbsent(TESTIDS.roomReviewOpenButton);
       for (const { seat } of civilians) {
         await expect(hostPage.getByTestId(TESTIDS.seatSecondaryLabel(seat))).toHaveCount(0);
       }
-      await hostRoom.openHostManagement();
-      await hostPage.getByTestId(TESTIDS.assignRolesButton).click();
-      await hostRoom.confirmHostActionDialog('分配角色？');
-      await hostRoom.expectHostManagementClosed();
+      await hostRoom.clickRoomAction(TESTIDS.assignRolesButton);
+      await hostRoom.confirmRoomAction('分配角色？');
+      await hostRoom.expectMenuClosed();
       for (const page of allPages) {
         await openWordCard(page);
         await hideWordCard(page);
       }
-      await hostRoom.openHostManagement();
-      await hostPage.getByTestId(TESTIDS.startGameButton).click();
-      await hostRoom.confirmHostActionDialog('开始游戏？');
-      await hostRoom.expectHostManagementClosed();
-      await expect(
-        (await hostRoom.openHostManagement()).getByTestId(TESTIDS.undercoverSelectPlayer),
-      ).toBeVisible();
-      await hostRoom.closeHostManagement();
-      await hostRoom.openHostManagement();
-      await hostPage.getByTestId(TESTIDS.restartButton).click();
-      await pressAlertButton(hostPage, {
+      await hostRoom.clickRoomAction(TESTIDS.startGameButton);
+      await hostRoom.confirmRoomAction('开始游戏？');
+      await hostRoom.expectMenuClosed();
+      await hostRoom.expectSeatPickHint(ELIMINATION_HINT);
+      await hostRoom.clickRoomAction(TESTIDS.restartButton);
+      await pressPromptButton(hostPage, {
         title: '重新开始？',
         buttonIndex: 0,
         buttonLabel: '取消',
       });
-      await expect(
-        (await hostRoom.openHostManagement()).getByTestId(TESTIDS.undercoverSelectPlayer),
-      ).toBeVisible();
-      await hostRoom.closeHostManagement();
-      await hostRoom.openHostManagement();
-      await hostPage.getByTestId(TESTIDS.restartButton).click();
-      await pressAlertButton(hostPage, {
+      await hostRoom.expectSeatPickHint(ELIMINATION_HINT);
+      await hostRoom.clickRoomAction(TESTIDS.restartButton);
+      await pressPromptButton(hostPage, {
         title: '重新开始？',
         buttonIndex: 1,
         buttonLabel: '重新开始',
       });
-      await hostRoom.expectHostManagementAction(TESTIDS.assignRolesButton, '分配角色');
+      await hostRoom.expectRoomAction(TESTIDS.assignRolesButton, '分配角色');
     } finally {
       await revealGate.stop();
       await closeAll(fixture);

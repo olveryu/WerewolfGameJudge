@@ -4,7 +4,6 @@ import { expect, type Page, test } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
 import { closeAll, createColdRoomContext, createPlayerContexts } from '../fixtures/app.fixture';
-import { confirmAlert, pressAlertButton } from '../helpers/alerts';
 import { observeCommandFrames } from '../helpers/command-frames';
 import {
   closeReviewDialog,
@@ -13,6 +12,7 @@ import {
   readPngSize,
   REVIEW_CAPTURE_TIMEOUT_MS,
 } from '../helpers/image-sharing';
+import { confirmPrompt, pressPromptButton } from '../helpers/prompts';
 import { setOffline, setPageHidden } from '../helpers/resilience';
 import { waitForRoomScreenReady } from '../helpers/waits';
 import { HomePage } from '../pages/HomePage';
@@ -236,7 +236,7 @@ test('four humans write four turns without restoring unsubmitted input and revea
     try {
       await fixture.pages[1]!.setViewportSize({ width: 390, height: 844 });
       await fixture.pages[2]!.setViewportSize({ width: 320, height: 640 });
-      await room.clickHostManagementActionAndConfirm(TESTIDS.startGameButton, '开始游戏？');
+      await room.clickRoomActionAndConfirm(TESTIDS.startGameButton, '开始游戏？');
       for (let stepIndex = 0; stepIndex < 4; stepIndex += 1) {
         await test.step(`write and collect turn ${stepIndex + 1}`, async () => {
           for (const page of fixture.pages) {
@@ -328,7 +328,7 @@ test('four humans write four turns without restoring unsubmitted input and revea
       const finish = hostPage.getByTestId(TESTIDS.galleryFinishButton);
       await expect(finish).toHaveText('全部揭晓');
       await finish.click();
-      await confirmAlert(hostPage, '全部揭晓？');
+      await confirmPrompt(hostPage, '全部揭晓？');
       await expect(spectator.page.getByTestId(TESTIDS.storyRelayGalleryShareButton)).toHaveText(
         '分享本篇故事',
       );
@@ -351,13 +351,13 @@ test('four humans write four turns without restoring unsubmitted input and revea
           4,
         );
       });
-      await room.clickHostManagementAction(TESTIDS.restartButton);
-      await pressAlertButton(hostPage, {
+      await room.clickRoomAction(TESTIDS.restartButton);
+      await pressPromptButton(hostPage, {
         title: '重新开始？',
         buttonIndex: 1,
         buttonLabel: '重新开始',
       });
-      await room.clickHostManagementActionAndConfirm(TESTIDS.startGameButton, '开始游戏？');
+      await room.clickRoomActionAndConfirm(TESTIDS.startGameButton, '开始游戏？');
       await expect(hostPage.getByTestId(TESTIDS.storyRelayEditor)).toHaveValue('');
       await expect(hostPage.getByTestId(TESTIDS.storyRelayPreviousEntry)).toHaveCount(0);
     } finally {
@@ -380,7 +380,7 @@ test('no client sends expire across a deadline', async ({ browser }, testInfo) =
       const code = await room.getRoomCode();
       await room.seatAt(0);
       for (let seat = 1; seat < 4; seat += 1) await joinRoom(fixture.pages[seat]!, code, seat);
-      await room.clickHostManagementActionAndConfirm(TESTIDS.startGameButton, '开始游戏？');
+      await room.clickRoomActionAndConfirm(TESTIDS.startGameButton, '开始游戏？');
     });
 
     await test.step('cross the writing deadline with every client idle', async () => {
@@ -429,7 +429,7 @@ test('phase advances past the deadline with zero expire commands while every cli
       const code = await room.getRoomCode();
       await room.seatAt(0);
       for (let seat = 1; seat < 4; seat += 1) await joinRoom(fixture.pages[seat]!, code, seat);
-      await room.clickHostManagementActionAndConfirm(TESTIDS.startGameButton, '开始游戏？');
+      await room.clickRoomActionAndConfirm(TESTIDS.startGameButton, '开始游戏？');
     });
 
     await test.step('start the round, then hold every client offline across the deadline', async () => {

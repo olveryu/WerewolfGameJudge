@@ -139,12 +139,7 @@ export const TESTIDS = {
   gameGuideSectionTitle: 'game-guide-section-title',
   gameGuideBackButton: 'game-guide-back-button',
   roomGuideButton: (gameType: string) => `${gameType}-room-guide-button`,
-  roomManualButton: 'room-manual-button',
-  roomManualBackButton: 'room-manual-back-button',
   roomConfigurationButton: 'room-configuration-button',
-  roomStageMenuButton: 'room-stage-menu-button',
-  roomStageMenuPanel: 'room-stage-menu-panel',
-  roomStageMenuBackButton: 'room-stage-menu-back-button',
   roomGameSummaryTitle: 'room-game-summary-title',
 
   roomScreenRoot: 'room-screen-root',
@@ -160,19 +155,16 @@ export const TESTIDS = {
   roomShareButton: 'room-share-button',
   roomUserSettingsButton: 'room-user-settings-button',
   roomUserSettingsCard: 'room-user-settings-card',
-  roomMoreActionsButton: 'room-more-actions-button',
-  roomHandUnavailableReason: 'room-hand-unavailable-reason',
   roomActionZone: 'room-action-zone',
   roomActionZoneConfirm: 'room-action-zone-confirm',
   roomActionZoneCancel: 'room-action-zone-cancel',
   roomActionZoneAcknowledge: 'room-action-zone-acknowledge',
+  /** The title of the question or notice the zone presents in place (absent while it shows keys). */
+  roomActionZonePromptTitle: 'room-action-zone-prompt-title',
+  roomActionZonePromptMessage: 'room-action-zone-prompt-message',
   roomMenuButton: 'room-menu-button',
   roomMenuSheet: 'room-menu-sheet',
   roomHostTaskCard: 'room-host-task-card',
-  roomHostTaskEscapeButton: 'room-host-task-card-escape',
-  roomHostManagementPanel: 'room-host-management-panel',
-  roomHostManagementCloseButton: 'room-host-management-close-button',
-  roomHostGroupBackButton: 'room-host-group-back-button',
   roomViewIdentityButton: 'room-view-identity-button',
   roomDialogCloseButton: 'room-dialog-close-button',
   playerProfileCard: 'player-profile-card',
@@ -183,7 +175,6 @@ export const TESTIDS = {
   roleCardName: 'role-card-name',
   roleCardConfirmButton: 'role-card-confirm-button',
   roleBadge: 'role-badge',
-  roomNextStepButton: 'room-next-step-button',
   roomSettingsButton: 'room-settings-button',
   roomFillBotsButton: 'room-fill-bots-button',
   roomClearSeatsButton: 'room-clear-seats-button',
@@ -221,9 +212,6 @@ export const TESTIDS = {
   // Werewolf MVP selection (host, ended)
   mvpSelectionModal: 'mvp-selection-modal',
   mvpSelectionCandidate: (seat: number) => `mvp-selection-candidate-${seat}`,
-
-  // Werewolf night step buttons, keyed by the button spec key (skip, wolfEmpty, confirm, ...)
-  werewolfNightButton: (key: string) => `werewolf-night-button-${key}`,
 
   // Avalon night step button
 
@@ -354,7 +342,6 @@ export const TESTIDS = {
   // ActionMessage / BottomActionPanel
   actionMessage: 'action-message',
   audioWaitingMessage: 'audio-waiting-message',
-  bottomActionPanel: 'bottom-action-panel',
 
   // SeatConfirmModal
   seatConfirmModal: 'seat-confirm-modal',
@@ -387,7 +374,6 @@ export const TESTIDS = {
   fibCancelPreparingButton: 'fib-cancel-preparing-button',
   fibRetryPreparationButton: 'fib-retry-preparation-button',
   fibRevealRoundButton: 'fib-reveal-round-button',
-  fibGuessSeatButton: 'fib-guess-seat-button',
   fibRedrawRoundButton: 'fib-redraw-round-button',
   fibViewResultButton: 'fib-view-result-button',
 
@@ -457,15 +443,8 @@ export const TESTIDS = {
   undercoverWordModal: 'undercover-word-modal',
   undercoverWord: 'undercover-word',
   undercoverConfirm: 'undercover-confirm',
-  undercoverSelectPlayer: 'undercover-select-player',
-  undercoverCancelSelection: 'undercover-cancel-selection',
   undercoverRetry: 'undercover-retry',
   undercoverAllowRepeated: 'undercover-allow-repeated',
-  undercoverRevealModal: 'undercover-reveal-modal',
-  undercoverRevealSeat: 'undercover-reveal-seat',
-  undercoverRevealPlayer: 'undercover-reveal-player',
-  undercoverRevealCancel: 'undercover-reveal-cancel',
-  undercoverReveal: 'undercover-reveal',
 
   // DrawGuess
   drawGuessDrawingCanvas: 'drawguess-drawing-canvas',

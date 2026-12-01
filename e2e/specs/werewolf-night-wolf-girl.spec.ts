@@ -3,11 +3,11 @@ import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { expect, type Page, test } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
-import { readAlertText } from '../helpers/alerts';
 import {
   clickNightButton,
   clickSeatAndConfirm,
-  dismissAlert,
+  confirmNightAction,
+  dismissPrompt,
   driveGroupConfirmAck,
   driveWolfDisabledEmptyVote,
   findAllRolePageIndices,
@@ -19,6 +19,7 @@ import {
   waitForRoleTurn,
 } from '../helpers/night-driver';
 import { withSetup } from '../helpers/night-setup';
+import { expectNoPrompt, readPromptText } from '../helpers/prompts';
 
 /**
  * Night Roles E2E — Wolf Girl confession (狼女孩).
@@ -47,7 +48,7 @@ import { withSetup } from '../helpers/night-setup';
 test.setTimeout(300_000);
 
 async function confirmConfession(page: Page, wolfSeat: number, targetSeat: number): Promise<void> {
-  await clickNightButton(page, 'startSeatSelection', '表白');
+  // The confession is the step's only seat action: the seats are live without pressing a key.
   const wolfTile = page.getByTestId(TESTIDS.seatTilePressable(wolfSeat));
   const targetTile = page.getByTestId(TESTIDS.seatTilePressable(targetSeat));
 
@@ -57,12 +58,12 @@ async function confirmConfession(page: Page, wolfSeat: number, targetSeat: numbe
     '不能选择狼人阵营的玩家',
   );
   await wolfTile.press('Enter');
-  await expect(page.getByTestId(TESTIDS.alertModal)).not.toBeVisible();
+  await expectNoPrompt(page);
 
   await targetTile.click();
   await expect(targetTile).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId(TESTIDS.alertTitle)).toContainText(formatSeat(targetSeat));
-  await page.getByTestId(TESTIDS.alertButton(1)).click();
+  expect(await readPromptText(page)).toContain(formatSeat(targetSeat));
+  await confirmNightAction(page);
 }
 
 async function driveGuardProtect(
@@ -98,22 +99,22 @@ async function drivePostConfessNight(
   await test.step('poisoner skips the poison', async () => {
     await test.step('Poisoner turn should become active', () =>
       waitForRoleTurn(pages[poisonerPageIndex]!, 'poisonerPoison', pages));
-    await dismissAlert(pages[poisonerPageIndex]!);
+    await dismissPrompt(pages[poisonerPageIndex]!);
     await clickNightButton(pages[poisonerPageIndex]!, 'skip', '不用技能');
-    await dismissAlert(pages[poisonerPageIndex]!);
+    await dismissPrompt(pages[poisonerPageIndex]!);
   });
 
   await test.step('hunter confirms shoot status', async () => {
     await test.step('Hunter turn should become active', () =>
       waitForRoleTurn(pages[hunterPageIndex]!, 'hunterConfirm', pages));
-    await dismissAlert(pages[hunterPageIndex]!);
+    await dismissPrompt(pages[hunterPageIndex]!);
     await clickNightButton(pages[hunterPageIndex]!, 'confirm', '查看技能状态', {
       revealPrivateStatus: true,
     });
-    const alertText = await readAlertText(pages[hunterPageIndex]!);
+    const alertText = await readPromptText(pages[hunterPageIndex]!);
     expect(alertText).toContain('技能状态');
     expect(alertText).toMatch(/可以发动技能|不能发动技能/);
-    await dismissAlert(pages[hunterPageIndex]!);
+    await dismissPrompt(pages[hunterPageIndex]!);
   });
 
   await test.step('seer checks the target and reads good', async () => {
@@ -121,10 +122,10 @@ async function drivePostConfessNight(
       waitForRoleTurn(pages[seerPageIndex]!, 'seerCheck', pages));
     await test.step('Seer should confirm the check', () =>
       clickSeatAndConfirm(pages[seerPageIndex]!, seerCheckSeat));
-    const revealText = await readAlertText(pages[seerPageIndex]!);
+    const revealText = await readPromptText(pages[seerPageIndex]!);
     expect(revealText).toContain(formatSeat(seerCheckSeat));
     expect(revealText).toContain('好人');
-    await dismissAlert(pages[seerPageIndex]!);
+    await dismissPrompt(pages[seerPageIndex]!);
   });
 }
 
@@ -214,7 +215,7 @@ test.describe('Werewolf Night — Wolf Girl (狼女孩)', () => {
             waitForNightEnd(pages));
 
           await viewLastNightInfo(pages[0]!);
-          expect(await readAlertText(pages[0]!)).toContain('平安夜');
+          expect(await readPromptText(pages[0]!)).toContain('平安夜');
         });
       },
     );
@@ -295,7 +296,7 @@ test.describe('Werewolf Night — Wolf Girl (狼女孩)', () => {
             waitForNightEnd(pages));
 
           await viewLastNightInfo(pages[0]!);
-          expect(await readAlertText(pages[0]!)).toContain('平安夜');
+          expect(await readPromptText(pages[0]!)).toContain('平安夜');
         });
       },
     );

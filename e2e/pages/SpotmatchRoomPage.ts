@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
-import { pressAlertButton } from '../helpers/alerts';
+import { pressPromptButton } from '../helpers/prompts';
 import { HomePage } from './HomePage';
 import { RoomPage } from './RoomPage';
 
@@ -29,13 +29,13 @@ export class SpotmatchRoomPage extends RoomPage {
   }
 
   override async returnToLobby() {
-    await this.clickHostManagementAction(TESTIDS.restartButton);
-    await pressAlertButton(this.page, {
+    await this.clickRoomAction(TESTIDS.restartButton);
+    await pressPromptButton(this.page, {
       title: '重新开始？',
       buttonIndex: 1,
       buttonLabel: '重新开始',
     });
-    await this.expectHostManagementAction(TESTIDS.startGameButton, '开始游戏');
+    await this.expectRoomAction(TESTIDS.startGameButton, '开始游戏');
   }
 
   async playCorrectCard() {
@@ -102,9 +102,16 @@ export class SpotmatchRoomPage extends RoomPage {
     }
   }
 
+  /**
+   * Assert both result rows are fully on screen: inside the viewport, and above the action zone
+   * when the viewer has something to do there.
+   */
   async expectResultsFit() {
-    const bottomPanel = await this.page.getByTestId(TESTIDS.bottomActionPanel).boundingBox();
-    if (bottomPanel === null) throw new Error('Missing standard ended actions');
+    const viewport = this.page.viewportSize();
+    if (viewport === null) throw new Error('Spotmatch result checks require a viewport');
+    const zone = this.actionZone;
+    const zoneBounds = (await zone.isVisible()) ? await zone.boundingBox() : null;
+    const bottomLimit = zoneBounds?.y ?? viewport.height;
     const rows = await this.page.getByTestId(TESTIDS.spotmatchResult).evaluate((element) =>
       Array.from(element.querySelectorAll('li'), (row) => {
         const bounds = row.getBoundingClientRect();
@@ -112,6 +119,6 @@ export class SpotmatchRoomPage extends RoomPage {
       }),
     );
     expect(rows).toHaveLength(2);
-    expect(rows.every((row) => row.top >= 0 && row.bottom <= bottomPanel.y)).toBe(true);
+    expect(rows.every((row) => row.top >= 0 && row.bottom <= bottomLimit)).toBe(true);
   }
 }

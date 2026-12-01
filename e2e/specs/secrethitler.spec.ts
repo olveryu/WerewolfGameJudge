@@ -3,7 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
 import { closeAll, createPlayerContexts } from '../fixtures/app.fixture';
-import { pressAlertButton } from '../helpers/alerts';
+import { pressPromptButton, readPromptText } from '../helpers/prompts';
 import { anySeatTestId } from '../helpers/ui';
 import { HomePage } from '../pages/HomePage';
 import { RoomPage } from '../pages/RoomPage';
@@ -38,15 +38,11 @@ async function confirmNightInfo(page: Page, expectedSeats: readonly number[]): P
   );
   await expect(infoButton).toBeVisible({ timeout: 30_000 });
   await infoButton.click();
-  await expect(page.getByTestId(TESTIDS.alertTitle)).toHaveText('查看夜间信息？');
-  await expect(page.getByTestId(TESTIDS.alertButton(1))).toHaveText('查看');
-  await page.getByTestId(TESTIDS.alertButton(1)).click();
-  await expect(page.getByTestId(TESTIDS.alertTitle)).toHaveText('坏人互认');
-  const message = await page.getByTestId(TESTIDS.alertMessage).innerText();
+  await pressPromptButton(page, { title: '查看夜间信息？', buttonIndex: 1, buttonLabel: '查看' });
+  const info = await readPromptText(page, 10_000, '坏人互认');
+  const message = info.slice(info.indexOf('\n') + 1);
   expect(parseSeatNumbers(message)).toEqual([...expectedSeats].sort((a, b) => a - b));
-  await expect(page.getByTestId(TESTIDS.alertButton(0))).toHaveText('知道了');
-  await page.getByTestId(TESTIDS.alertButton(0)).click();
-  await expect(page.getByTestId(TESTIDS.alertModal)).toBeHidden({ timeout: 10_000 });
+  await pressPromptButton(page, { title: '坏人互认', buttonIndex: 0, buttonLabel: '知道了' });
 }
 
 async function findSeatWithMarker(
@@ -147,16 +143,16 @@ async function handleInvestigation(
 ): Promise<void> {
   const page = pages[presidentSeat]!;
   await waitForPhase(page, 'executive');
-  await openGameAction(page, '调查');
+  // The power must be used: the president's seats are live, with no key to press first.
+  await new SecrethitlerRoomPage(page).expectSeatPickHint('点座位调查');
   const targetSeat = liberalSeats.find(
     (seat) => seat !== presidentSeat && !investigatedSeats.has(seat),
   );
   if (targetSeat === undefined) throw new Error('No eligible Secret Hitler investigation target');
   await page.getByTestId(TESTIDS.seatTilePressable(targetSeat)).click();
-  await pressAlertButton(page, {
+  await pressPromptButton(page, {
     title: `调查${targetSeat + 1}号？`,
     buttonIndex: 1,
-    buttonLabel: '确定',
   });
   const resultDialog = page.getByTestId(TESTIDS.secrethitlerInvestigationResultDialog);
   await expect(resultDialog).toBeVisible();
@@ -182,14 +178,14 @@ async function handleSpecialElection(
 ): Promise<number> {
   const page = pages[presidentSeat]!;
   await waitForPhase(page, 'executive');
-  await openGameAction(page, '特别选举');
+  // The power must be used: the president's seats are live, with no key to press first.
+  await new SecrethitlerRoomPage(page).expectSeatPickHint('点座位指定下任总统');
   const targetSeat = liberalSeats.find((seat) => seat !== presidentSeat);
   if (targetSeat === undefined) throw new Error('No liberal seat for special election');
   await page.getByTestId(TESTIDS.seatTilePressable(targetSeat)).click();
-  await pressAlertButton(page, {
+  await pressPromptButton(page, {
     title: `指定${targetSeat + 1}号为下任总统？`,
     buttonIndex: 1,
-    buttonLabel: '确定',
   });
   return targetSeat;
 }
@@ -203,17 +199,17 @@ async function handleExecution(
 ): Promise<void> {
   const page = pages[presidentSeat]!;
   await waitForPhase(page, 'executive');
-  await openGameAction(page, '处决');
+  // The power must be used: the president's seats are live, with no key to press first.
+  await new SecrethitlerRoomPage(page).expectSeatPickHint('点座位处决');
   const targetSeat = liberalSeats.find(
     (seat) => seat !== presidentSeat && !executedSeats.has(seat),
   );
   if (targetSeat === undefined || targetSeat === hitlerSeat)
     throw new Error('No eligible non-Hitler execution target');
   await page.getByTestId(TESTIDS.seatTilePressable(targetSeat)).click();
-  await pressAlertButton(page, {
+  await pressPromptButton(page, {
     title: `处决${targetSeat + 1}号？`,
     buttonIndex: 1,
-    buttonLabel: '确定',
   });
   executedSeats.add(targetSeat);
 }
@@ -222,7 +218,7 @@ async function handleVetoResponse(page: Page): Promise<void> {
   await waitForPhase(page, 'vetoResponse');
   await openGameAction(page, '回应否决');
   await page.getByTestId(TESTIDS.secrethitlerVetoApprove).click();
-  await pressAlertButton(page, {
+  await pressPromptButton(page, {
     title: '同意否决？',
     buttonIndex: 1,
     buttonLabel: '确定',
@@ -265,7 +261,7 @@ async function createPlayerRoom(
       await rooms[seat]!.joinViaCode(code);
       await rooms[seat]!.seatAt(seat);
     }
-    await rooms[0]!.expectHostManagementAction(TESTIDS.assignRolesButton, '分配角色');
+    await rooms[0]!.expectRoomAction(TESTIDS.assignRolesButton, '分配角色');
   });
 
   return test.step('assign and privately view every role', async () => {
@@ -275,7 +271,7 @@ async function createPlayerRoom(
     expect(roles.filter((role) => role === '自由派')).toHaveLength(playerCount === 5 ? 3 : 6);
     expect(roles.filter((role) => role === '法西斯')).toHaveLength(playerCount === 5 ? 1 : 3);
     expect(roles.filter((role) => role === '希特勒')).toHaveLength(1);
-    await rooms[0]!.expectHostManagementAction(TESTIDS.startGameButton, '开始游戏');
+    await rooms[0]!.expectRoomAction(TESTIDS.startGameButton, '开始游戏');
     return roles;
   });
 }
@@ -396,23 +392,21 @@ async function reviewAndRestart(
   const hostPage = pages[0]!;
   await test.step('verify ended state, review and restart', async () => {
     await waitForPhase(hostPage, 'ended', 30_000);
-    const panel = await rooms[0]!.openHostManagement();
-    await expect(panel.getByTestId(TESTIDS.roomReviewHostAction)).toBeVisible();
-    await panel.getByTestId(TESTIDS.roomReviewHostAction).click();
+    await rooms[0]!.clickRoomAction(TESTIDS.roomReviewHostAction);
     const hostReview = hostPage.getByTestId(TESTIDS.roomReviewDialog);
     await expect(hostReview).toBeVisible();
     // Scoped to the dialog: the review's offscreen export stage renders the same pages.
     await expect(hostReview.getByTestId(TESTIDS.roomReviewRosterRow(hitlerSeat))).toBeVisible();
     await hostPage.getByTestId(TESTIDS.roomDialogCloseButton).click();
 
-    await rooms[0]!.clickHostManagementAction(TESTIDS.restartButton);
-    await pressAlertButton(hostPage, {
+    await rooms[0]!.clickRoomAction(TESTIDS.restartButton);
+    await pressPromptButton(hostPage, {
       title: '重新开始？',
       buttonIndex: 1,
       buttonLabel: '重新开始',
     });
     await waitForPhase(hostPage, 'lobby');
-    await rooms[0]!.expectHostManagementAction(TESTIDS.assignRolesButton, '分配角色');
+    await rooms[0]!.expectRoomAction(TESTIDS.assignRolesButton, '分配角色');
   });
 }
 
@@ -536,7 +530,7 @@ test.describe('Secret Hitler', () => {
             await waitForPhase(pages[0], 'executive', 15_000);
             const presidentPage = pages[presidentSeat]!;
             await openGameAction(presidentPage, '政策预览');
-            await pressAlertButton(presidentPage, {
+            await pressPromptButton(presidentPage, {
               title: '查看政策预览？',
               buttonIndex: 1,
               buttonLabel: '查看',
@@ -605,8 +599,7 @@ test.describe('Secret Hitler', () => {
           'public',
         );
         await waitForPhase(pages[0], 'ended', 15_000);
-        const panel = await rooms[0]!.openHostManagement();
-        await panel.getByTestId(TESTIDS.roomReviewHostAction).click();
+        await rooms[0]!.clickRoomAction(TESTIDS.roomReviewHostAction);
         await expect(pages[0].getByTestId(TESTIDS.roomReviewDialog)).toContainText(
           '法西斯政策达到三张后，希特勒当选总理',
         );

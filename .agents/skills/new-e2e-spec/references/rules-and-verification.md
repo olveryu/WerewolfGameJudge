@@ -66,12 +66,11 @@ the last command in the pipe, not to the run.
 From `e2e/helpers/README.md`, "Required Test Patterns":
 
 - `page.waitForTimeout()` in new specs is polling cadence ≤300 ms only, except resilience duration-holds where the held duration is itself the test condition (see `e2e/specs/resilience-reconnect.spec.ts`).
-- Never `force: true` to bypass actionability for normal user
-  interactions. The one current occurrence in specs is the
-  sanctioned exception shape: `drawguess.spec.ts:181` clicks a
-  _disabled_ button with `force: true` to prove the press fires
-  nothing — a plain click would wait forever for enablement. That
-  disabled-state exception path is the only allowed shape.
+- Never `force: true` to bypass actionability. No spec uses it
+  (`scripts/check-e2e.sh` reports any occurrence). To prove that a
+  blocked key does nothing, focus it and press Enter, as
+  `e2e/specs/drawguess.spec.ts` does for the blocked start key — a
+  plain click would wait forever for enablement.
 - Do not swallow assertion or state-transition failures with
   `.catch(() => {})`. `.catch` for conditional probing,
   retry-polling, and teardown is the established helper usage.
@@ -83,9 +82,10 @@ From `e2e/helpers/README.md`, "Required Test Patterns":
   `forbidOnly`; skip detection by CI was not found.
 - No `.isVisible({ timeout })` — none exists in the suite, and the
   timeout parameter is ignored by the framework.
-- Wait on step/audio state rather than dialog transitions. Read step prompts
-  by expected title. Dismiss only the captured alert body and wait for its
-  closure or replacement; never let a locator retarget a replacement.
+- Wait on step/narration state rather than prompt transitions. Read step prompts
+  by expected title. Press only the captured prompt (alert dialog or action
+  zone) and wait for its closure or replacement; never let a locator retarget
+  a replacement.
   Negative assertions require positive readiness evidence first.
 
 ## Non-determinism rule

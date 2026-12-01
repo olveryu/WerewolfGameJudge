@@ -1,9 +1,9 @@
 import { AVALON_NIGHT_VIEW_ACTION_KEY } from '@game-judge/game-engine/games/avalon/public';
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
 import { closeAll, createPlayerContexts } from '../fixtures/app.fixture';
-import { confirmAlert, pressAlertButton } from '../helpers/alerts';
+import { confirmPrompt, pressPromptButton, readPromptText } from '../helpers/prompts';
 import { anySeatTestId } from '../helpers/ui';
 import { HomePage } from '../pages/HomePage';
 import { RoomPage } from '../pages/RoomPage';
@@ -29,25 +29,6 @@ const VIEWPORT = { width: 1280, height: 900 };
 
 async function waitForBottomActionMessage(page: Page): Promise<void> {
   await expect(page.getByTestId(TESTIDS.audioWaitingMessage)).toHaveCount(0, { timeout: 30_000 });
-}
-
-/** Asserts a hand card's label is fully on screen; the card body itself sinks below the edge. */
-async function expectHandCardLabelInViewport(card: Locator): Promise<void> {
-  await expect
-    .poll(() =>
-      card.evaluate((element) => {
-        const label = element.querySelector(':scope > span:not([class])');
-        if (label === null) return 'missing label';
-        const bounds = label.getBoundingClientRect();
-        return bounds.top >= 0 &&
-          bounds.left >= 0 &&
-          bounds.bottom <= window.innerHeight &&
-          bounds.right <= window.innerWidth
-          ? 'visible'
-          : `outside viewport: ${JSON.stringify(bounds)}`;
-      }),
-    )
-    .toBe('visible');
 }
 
 test('Avalon host tools, real BGM playback and abort preserve the room', async ({
@@ -84,30 +65,23 @@ test('Avalon host tools, real BGM playback and abort preserve the room', async (
       await hostRoom.waitForReady('host');
       await new RoomPage(spectatorPage).joinViaCode(await hostRoom.getRoomCode());
       await expect(spectatorPage.getByTestId(TESTIDS.bgmToggleButton)).toHaveCount(0);
-      await expect(spectatorPage.getByTestId(TESTIDS.roomMoreActionsButton)).toHaveCount(0);
       await new RoomPage(spectatorPage).expectRoomActionAbsent(TESTIDS.roomMusicSettingsButton);
-      await hostRoom.clickHostManagementAction(TESTIDS.roomMusicSettingsButton);
+      await hostRoom.clickRoomAction(TESTIDS.roomMusicSettingsButton);
       const godfatherTrack = hostPage.getByTestId(TESTIDS.musicBgmTrack('theGodfatherWaltz'));
       await expect(godfatherTrack).toContainText('The Godfather Waltz');
       await godfatherTrack.click();
       await hostPage.getByTestId(TESTIDS.roomDialogCloseButton).click();
-      await hostRoom.clickHostManagementActionAndConfirm(
-        TESTIDS.roomFillBotsButton,
-        '填充机器人？',
-      );
+      await hostRoom.clickRoomActionAndConfirm(TESTIDS.roomFillBotsButton, '填充机器人？');
     });
-    let panel = await hostRoom.openHostManagement();
-    await expect(panel.getByTestId(TESTIDS.assignRolesButton)).toBeEnabled();
-    await hostRoom.closeHostManagement();
+    await expect(hostRoom.actionZone.getByTestId(TESTIDS.assignRolesButton)).toBeEnabled();
     const tiles = hostPage.getByTestId(ANY_SEAT_TILE);
     const seatsBefore = await tiles.allTextContents();
-    await hostRoom.clickHostManagementActionAndConfirm(TESTIDS.assignRolesButton, '分配角色？');
-    panel = await hostRoom.openHostManagement();
-    const markBotsViewed = panel.getByTestId(TESTIDS.roomMarkBotsViewedButton);
+    await hostRoom.clickRoomActionAndConfirm(TESTIDS.assignRolesButton, '分配角色？');
+    const markBotsViewed = await hostRoom.roomAction(TESTIDS.roomMarkBotsViewedButton);
     await expect(markBotsViewed).toHaveText('标记机器人已查看');
     await markBotsViewed.click();
-    await confirmAlert(hostPage, '标记机器人已查看？');
-    await hostRoom.expectHostManagementClosed();
+    await confirmPrompt(hostPage, '标记机器人已查看？');
+    await hostRoom.expectMenuClosed();
     await hostRoom.startGame();
 
     await test.step('Auto-play actual music, then preserve a manual pause across a night step', async () => {
@@ -140,15 +114,17 @@ test('Avalon host tools, real BGM playback and abort preserve the room', async (
       await expect
         .poll(() => hostAudio.evaluate((elements) => [...elements].every((audio) => audio.paused)))
         .toBe(true);
-      panel = await hostRoom.openHostManagement();
-      const markBots = panel.getByTestId(TESTIDS.roomMarkBotsConfirmedButton);
+      const markBots = await hostRoom.roomAction(TESTIDS.roomMarkBotsConfirmedButton);
       await expect(markBots).toBeEnabled({ timeout: 45_000 });
       await expect(markBots).toHaveText('标记机器人已确认');
       for (const viewport of [VIEWPORT, { width: 320, height: 640 }]) {
         await hostPage.setViewportSize(viewport);
-        // Hand cards sink below the bottom edge by design; their labels must stay fully visible.
-        await expectHandCardLabelInViewport(markBots);
-        await expectHandCardLabelInViewport(panel.getByTestId(TESTIDS.restartButton));
+        // The host's tools are rows of the menu; each must fit the viewport on a small phone.
+        await expect(markBots).toBeInViewport({ ratio: 1 });
+        const restartRow = hostRoom.menu.getByTestId(TESTIDS.restartButton);
+        await restartRow.scrollIntoViewIfNeeded();
+        await expect(restartRow).toBeInViewport({ ratio: 1 });
+        await markBots.scrollIntoViewIfNeeded();
         expect(
           await hostPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
         ).toBe(true);
@@ -158,8 +134,8 @@ test('Avalon host tools, real BGM playback and abort preserve the room', async (
         });
       }
       await markBots.click();
-      await confirmAlert(hostPage, '标记机器人已确认？');
-      await hostRoom.expectHostManagementClosed();
+      await confirmPrompt(hostPage, '标记机器人已确认？');
+      await hostRoom.expectMenuClosed();
       await expect(hostPage.getByTestId(TESTIDS.roomProgressIndicator)).toContainText(/第2步/);
       await expect(hostPage.getByTestId(TESTIDS.bgmToggleButton)).toHaveAccessibleName('播放音乐');
       await hostPage.getByTestId(TESTIDS.bgmToggleButton).click();
@@ -175,11 +151,10 @@ test('Avalon host tools, real BGM playback and abort preserve the room', async (
     });
 
     await test.step('Restart through confirmation, retaining bots and stopping music', async () => {
-      panel = await hostRoom.openHostManagement();
-      const restart = panel.getByTestId(TESTIDS.restartButton);
+      const restart = await hostRoom.roomAction(TESTIDS.restartButton);
       await expect(restart).toBeEnabled({ timeout: 45_000 });
       await restart.click();
-      await pressAlertButton(hostPage, {
+      await pressPromptButton(hostPage, {
         title: '重新开始？',
         buttonIndex: 1,
         buttonLabel: '重新开始',
@@ -189,10 +164,8 @@ test('Avalon host tools, real BGM playback and abort preserve the room', async (
       await expect
         .poll(() => hostAudio.evaluate((elements) => [...elements].every((audio) => audio.paused)))
         .toBe(true);
-      panel = await hostRoom.openHostManagement();
-      await expect(panel.getByTestId(TESTIDS.assignRolesButton)).toBeEnabled();
-      await expect(panel.getByTestId(TESTIDS.restartButton)).toHaveCount(0);
-      await hostRoom.closeHostManagement();
+      await expect(hostRoom.actionZone.getByTestId(TESTIDS.assignRolesButton)).toBeEnabled();
+      await hostRoom.expectRoomActionAbsent(TESTIDS.restartButton);
       await expect(tiles).toHaveText(seatsBefore);
       await expect(spectatorPage.getByTestId(TESTIDS.bgmToggleButton)).toHaveCount(0);
     });
@@ -298,17 +271,16 @@ async function confirmNightInfo(
   const infoButton = page.getByTestId(NIGHT_INFO_BUTTON);
   await expect(infoButton).toBeVisible({ timeout: 30_000 });
   await infoButton.click();
-  const modal = page.getByTestId(TESTIDS.alertModal);
-  await expect(modal).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByTestId(TESTIDS.alertTitle)).toHaveText(`查看${expectedTitle}？`);
-  await expect(page.getByTestId(TESTIDS.alertButton(1))).toHaveText('查看');
-  await page.getByTestId(TESTIDS.alertButton(1)).click();
-  await expect(page.getByTestId(TESTIDS.alertTitle)).toHaveText(expectedTitle);
-  const message = await page.getByTestId(TESTIDS.alertMessage).innerText();
+  await pressPromptButton(page, {
+    title: `查看${expectedTitle}？`,
+    buttonIndex: 1,
+    buttonLabel: '查看',
+    timeout: 10_000,
+  });
+  const info = await readPromptText(page, 10_000, expectedTitle);
+  const message = info.slice(info.indexOf('\n') + 1);
   expect(parseSeatNumbers(message)).toEqual([...expectedSeats].sort((a, b) => a - b));
-  await expect(page.getByTestId(TESTIDS.alertButton(0))).toHaveText('知道了');
-  await page.getByTestId(TESTIDS.alertButton(0)).click();
-  await expect(modal).toBeHidden({ timeout: 10_000 });
+  await pressPromptButton(page, { title: expectedTitle, buttonIndex: 0, buttonLabel: '知道了' });
 }
 
 // ---------------------------------------------------------------------------
@@ -322,9 +294,7 @@ async function pickTeam(
   shouldCaptureLayout: boolean,
 ) {
   const leaderPage = pages[leaderSeat]!;
-  if (await leaderPage.getByTestId(TESTIDS.roomHostManagementPanel).isVisible()) {
-    await new RoomPage(leaderPage).closeHostManagement();
-  }
+  await new RoomPage(leaderPage).closeMenu();
   // 组队选人只在 modal 里做：板子点选已停用，modal 本地选择在确认前
   // 不落服务端、不向全房显示；确认后服务端回声才是全房可见的阵容。
   const observerSeat = (leaderSeat + 1) % PLAYER_COUNT;
@@ -514,7 +484,7 @@ async function playQuestCard(page: Page, play: Play, role: RoleName): Promise<vo
   await page
     .getByTestId(play === 'success' ? TESTIDS.avalonQuestSuccess : TESTIDS.avalonQuestFail)
     .click();
-  await confirmAlert(page, play === 'success' ? '打出成功？' : '打出失败？');
+  await confirmPrompt(page, play === 'success' ? '打出成功？' : '打出失败？');
   await expect(modal).toContainText('已出牌', { timeout: 10_000 });
   await page.getByTestId(TESTIDS.avalonQuestClose).click();
   await expect(modal).toBeHidden({ timeout: 10_000 });
@@ -689,11 +659,7 @@ async function runLadyCheck(
   );
 
   await new RoomPage(holderPage).getSeatTile(targetSeat).click();
-  const confirmModal = holderPage.getByTestId(TESTIDS.alertModal);
-  await expect(confirmModal).toBeVisible({ timeout: 10_000 });
-  await expect(holderPage.getByTestId(TESTIDS.alertTitle)).toHaveText(`查验${targetSeat + 1}号？`);
-  await holderPage.getByTestId(TESTIDS.alertButton(1)).click();
-  await expect(confirmModal).toBeHidden({ timeout: 10_000 });
+  await confirmPrompt(holderPage, `查验${targetSeat + 1}号？`, 10_000);
   await waitForBottomActionMessage(bystanderPage);
   await expect(bystanderPage.getByTestId(TESTIDS.actionMessage)).toHaveText(
     new RegExp(
@@ -768,15 +734,12 @@ test.describe('Avalon full game', () => {
           await rooms[seat]!.joinViaCode(code);
           await rooms[seat]!.seatAt(seat);
         }
-        await rooms[0]!.expectHostManagementAction(TESTIDS.assignRolesButton, '分配角色');
+        await rooms[0]!.expectRoomAction(TESTIDS.assignRolesButton, '分配角色');
       });
       await hostPage.screenshot({ path: testInfo.outputPath('avalon-lobby.png') });
 
       const roles = await test.step('发牌、全员查看身份并捕获各自角色', async () => {
-        await rooms[0]!.clickHostManagementActionAndConfirm(
-          TESTIDS.assignRolesButton,
-          '分配角色？',
-        );
+        await rooms[0]!.clickRoomActionAndConfirm(TESTIDS.assignRolesButton, '分配角色？');
         await rooms[0]!.expectHostTaskBlockedReason(
           TESTIDS.startGameButton,
           /^\d+\/10 位玩家已查看身份，等待剩余玩家$/,
@@ -786,7 +749,7 @@ test.describe('Avalon full game', () => {
         await expect(hostPage.getByTestId(ANY_LADY_MARKER)).toHaveCount(0);
         await expect(pages[PLAYER_COUNT - 1]!.getByTestId(ANY_LADY_MARKER)).toHaveCount(0);
         for (const room of rooms) captured.push(await viewAndCaptureRole(room));
-        await rooms[0]!.expectHostManagementAction(TESTIDS.startGameButton, '开始游戏');
+        await rooms[0]!.expectRoomAction(TESTIDS.startGameButton, '开始游戏');
         return captured;
       });
 
@@ -951,7 +914,8 @@ test.describe('Avalon full game', () => {
         ));
 
       await test.step('对局记录：按任务分 tab 回看已结算轮次', async () => {
-        await hostPage.getByTestId(TESTIDS.avalonHistoryButton).click();
+        // The match record is a query: a row of the menu, never a key of the action zone.
+        await new RoomPage(hostPage).clickRoomAction(TESTIDS.avalonHistoryButton);
         await expect(hostPage.getByTestId(TESTIDS.avalonHistoryTab(1))).toBeVisible({
           timeout: 10_000,
         });
@@ -1026,20 +990,17 @@ test.describe('Avalon full game', () => {
           '坏人正在商量刺杀目标',
         );
         await new RoomPage(assassinPage).getSeatTile(merlinSeat).click();
-        await expect(assassinPage.getByTestId(TESTIDS.alertTitle)).toHaveText(
-          `指认${merlinSeat + 1}号为梅林？`,
-        );
-        await assassinPage.getByTestId(TESTIDS.alertButton(1)).click();
+        await confirmPrompt(assassinPage, `指认${merlinSeat + 1}号为梅林？`);
       });
 
       await test.step('终局：坏人获胜、全员身份公开、对局记录收束', async () => {
         // 终局结算只在本局复盘里：座位表上方不再有常驻结算区，复盘由
         // 平台统一的复盘对话框呈现；非房主玩家从共享操作入口打开，
-        // 房主走主持管理里的复盘入口。
+        // 房主走行动区里的复盘入口。
         for (const page of [hostPage, pages[assassinSeat]!]) {
           if (page === hostPage) {
-            // 房主的复盘入口在共享操作面板的主持任务里。
-            await rooms[0]!.clickHostManagementAction(TESTIDS.roomReviewHostAction);
+            // 房主的复盘入口是行动区里主持任务的一个选项。
+            await rooms[0]!.clickRoomAction(TESTIDS.roomReviewHostAction);
           } else {
             await new RoomPage(page).clickRoomAction(TESTIDS.roomReviewOpenButton);
           }
@@ -1052,8 +1013,8 @@ test.describe('Avalon full game', () => {
           await closeReview.click();
           await expect(review).toBeHidden();
         }
-        // 房主再次打开复盘，同样走主持管理。
-        await rooms[0]!.clickHostManagementAction(TESTIDS.roomReviewHostAction);
+        // 房主再次打开复盘，同样走行动区。
+        await rooms[0]!.clickRoomAction(TESTIDS.roomReviewHostAction);
         const hostReview = hostPage.getByTestId(TESTIDS.roomReviewDialog);
         await expect(hostReview).toBeVisible({ timeout: 20_000 });
         // 全员身份：身份墙每座一行，写出该座角色与阵营。

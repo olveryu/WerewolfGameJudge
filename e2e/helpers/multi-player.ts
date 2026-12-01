@@ -73,7 +73,7 @@ const SEATS_READY_TIMEOUT_MS = 24_000;
  * once every seat is taken.
  */
 async function waitForSeatsReady(hostPage: Page): Promise<void> {
-  await new RoomPage(hostPage).expectHostManagementAction(
+  await new RoomPage(hostPage).expectRoomAction(
     TESTIDS.assignRolesButton,
     '分配角色',
     SEATS_READY_TIMEOUT_MS,
