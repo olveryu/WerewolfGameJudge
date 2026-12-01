@@ -124,7 +124,7 @@ export class FibRoomPage extends RoomPage {
   async viewResult(): Promise<FibWordDetails> {
     await this.clickRoomAction(TESTIDS.fibViewResultButton);
     await pressPromptButton(this.page, {
-      title: '查看身份？',
+      title: '查看结果？',
       buttonIndex: 1,
       buttonLabel: '查看',
     });
