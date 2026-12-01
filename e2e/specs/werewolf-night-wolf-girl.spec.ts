@@ -12,7 +12,6 @@ import {
   driveWolfDisabledEmptyVote,
   findAllRolePageIndices,
   findRolePageIndex,
-  nightButton,
   viewLastNightInfo,
   waitForGroupConfirmStep,
   waitForNightEnd,
@@ -20,6 +19,7 @@ import {
 } from '../helpers/night-driver';
 import { withSetup } from '../helpers/night-setup';
 import { expectNoPrompt, readPromptText } from '../helpers/prompts';
+import { RoomPage } from '../pages/RoomPage';
 
 /**
  * Night Roles E2E — Wolf Girl confession (狼女孩).
@@ -171,10 +171,8 @@ test.describe('Werewolf Night — Wolf Girl (狼女孩)', () => {
           await test.step('Wolf Girl confess turn should become active', () =>
             waitForRoleTurn(pages[wolfGirlPageIndex]!, 'wolfGirlConfess', pages));
 
-          await expect(
-            nightButton(pages[wolfGirlPageIndex]!, 'wolfGirlConfess'),
-            'Confess step prompt should show the 表白 verb',
-          ).toContainText('表白');
+          // Confessing is the step's only seat action: the seats take it, and the zone names it.
+          await new RoomPage(pages[wolfGirlPageIndex]!).expectSeatPickHint('点座位表白');
 
           await test.step('Wolf Girl cannot select a wolf but can confirm a civilian', () =>
             confirmConfession(pages[wolfGirlPageIndex]!, wolfSeats[0]!, confessTargetSeat));
