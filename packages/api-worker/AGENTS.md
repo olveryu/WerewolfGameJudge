@@ -55,7 +55,7 @@ Scope: `packages/api-worker/**` only. Engine rules live in `packages/game-engine
 - Validate JSON bodies with `jsonBody(schema)` (`platform/http/`). It returns HTTP 400 with `{ success: false, reason: 'VALIDATION_ERROR', detail }`.
 - `callDurableObject` translates Durable Object errors into HTTP errors (503 retryable, 429 overloaded). Central error handling in the entrypoint catches HTTP errors, syntax errors, and generic errors; handlers do not need their own translation for these.
 - `requireAuth` authenticates the current principal and sets `c.var.userId` and `c.var.isAnonymous`. Zod 4 is the schema library (`z.email()` and friends); seat schemas use the established `z.coerce.number().int().min(0)` shape for werewolf seats.
-- The realtime gateway upgrades WebSocket connections to the room Durable Object stub and runs the v2 `SYNC`/`SYNC_RESULT` exchange (see the engine file for the wire protocol).
+- The realtime gateway upgrades WebSocket connections to the room Durable Object stub and runs the v3 exchange: `SYNC`/`SYNC_RESULT` and `COMMAND`/`COMMAND_RESULT` (see the engine file for the wire protocol). It closes a socket as half-open only through the shared `isKeepaliveStale` rule.
 
 ## Scripts, migrations, and gates
 
