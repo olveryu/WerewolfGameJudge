@@ -205,18 +205,38 @@ function finishReveal(game: DecryptoGame): DecryptoGame {
   const marks = updateMarks(game);
   const blueMargin = marks.interceptions.blue - marks.miscommunications.blue;
   const purpleMargin = marks.interceptions.purple - marks.miscommunications.purple;
+  const blueReachedInterceptionLimit = game.interceptions.blue < 2 && marks.interceptions.blue >= 2;
+  const purpleReachedInterceptionLimit =
+    game.interceptions.purple < 2 && marks.interceptions.purple >= 2;
+  const blueReachedMiscommunicationLimit =
+    game.miscommunications.blue < 2 && marks.miscommunications.blue >= 2;
+  const purpleReachedMiscommunicationLimit =
+    game.miscommunications.purple < 2 && marks.miscommunications.purple >= 2;
+  const blueWinsDirectly = marks.interceptions.blue >= 2 || marks.miscommunications.purple >= 2;
+  const purpleWinsDirectly = marks.interceptions.purple >= 2 || marks.miscommunications.blue >= 2;
+  const resolveByPoints =
+    (blueReachedInterceptionLimit && purpleReachedInterceptionLimit) ||
+    (blueReachedMiscommunicationLimit && purpleReachedMiscommunicationLimit) ||
+    (blueReachedInterceptionLimit && blueReachedMiscommunicationLimit) ||
+    (purpleReachedInterceptionLimit && purpleReachedMiscommunicationLimit) ||
+    (game.round === DECRYPTO_MAX_ROUNDS && !blueWinsDirectly && !purpleWinsDirectly);
   const reachedEnd =
     game.round === DECRYPTO_MAX_ROUNDS ||
     marks.interceptions.blue >= 2 ||
     marks.interceptions.purple >= 2 ||
     marks.miscommunications.blue >= 2 ||
     marks.miscommunications.purple >= 2;
-  const resolvedOutcome =
-    reachedEnd && blueMargin !== purpleMargin
-      ? blueMargin > purpleMargin
+  const resolvedOutcome = !reachedEnd
+    ? null
+    : resolveByPoints
+      ? blueMargin === purpleMargin
+        ? null
+        : blueMargin > purpleMargin
+          ? 'blue'
+          : 'purple'
+      : blueWinsDirectly
         ? 'blue'
-        : 'purple'
-      : null;
+        : 'purple';
   return {
     ...game,
     activeTeam: null,

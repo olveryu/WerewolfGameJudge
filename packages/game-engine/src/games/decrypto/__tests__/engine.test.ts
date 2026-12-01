@@ -8,7 +8,9 @@ import { decryptoEngine } from '../engine';
 import { parseDecryptoState } from '../state/parseState';
 import {
   DECRYPTO_REVEAL_INTERVAL_MS,
+  type DecryptoCode,
   type DecryptoConfig,
+  type DecryptoTeam,
   DEFAULT_DECRYPTO_CONFIG,
 } from '../state/types';
 
@@ -83,6 +85,64 @@ function startRevealingGame() {
   return { ...fixture, effect };
 }
 
+function playRound(
+  session: ReturnType<typeof createSession>['session'],
+  userForSeat: ReturnType<typeof createSession>['userForSeat'],
+  options: {
+    readonly miscommunicatingTeams: readonly DecryptoTeam[];
+    readonly interceptingTeams: readonly DecryptoTeam[];
+  },
+) {
+  const incorrectCode = (code: DecryptoCode): DecryptoCode => [code[1], code[0], code[2]];
+  if (session.state.phase.kind !== 'playing') throw new Error('Expected gameplay');
+  const game = session.state.phase.game;
+  for (const team of ['blue', 'purple'] as const) {
+    const encryptor = game.encryptors?.[team];
+    if (encryptor === null || encryptor === undefined) throw new Error('Missing encryptor');
+    session.send(
+      { type: 'decrypto.clues.submit', clues: ['线索甲', '线索乙', '线索丙'] },
+      userForSeat(encryptor),
+    );
+  }
+  for (const team of ['blue', 'purple'] as const) {
+    const currentGame = session.state.phase.kind === 'playing' ? session.state.phase.game : null;
+    if (currentGame === null) throw new Error('Expected gameplay');
+    const encryptor = currentGame.encryptors?.[team];
+    const decoder = Object.entries(currentGame.assignments).find(
+      ([seat, assignedTeam]) =>
+        assignedTeam === team && Number(seat) !== currentGame.encryptors?.[team],
+    )?.[0];
+    if (encryptor === null || encryptor === undefined || decoder === undefined)
+      throw new Error(`Missing ${team} decoder`);
+    const code = currentGame.codes[team];
+    const decoded = options.miscommunicatingTeams.includes(team) ? incorrectCode(code) : code;
+    session.send(
+      { type: 'decrypto.guess.submit', kind: 'decode', guess: decoded },
+      userForSeat(Number(decoder)),
+    );
+    if (currentGame.round > 1) {
+      const opposingTeam = team === 'blue' ? 'purple' : 'blue';
+      const opposingCode = currentGame.codes[opposingTeam];
+      const intercepted = options.interceptingTeams.includes(team)
+        ? opposingCode
+        : incorrectCode(opposingCode);
+      session.send(
+        { type: 'decrypto.guess.submit', kind: 'intercept', guess: intercepted },
+        userForSeat(Number(decoder)),
+      );
+    }
+  }
+  while (session.state.phase.kind === 'playing' && session.state.phase.game.step === 'reveal') {
+    const due = session.effects.filter((effect) => effect.type === 'decrypto.reveal.due').at(-1);
+    if (due?.type !== 'decrypto.reveal.due') throw new Error('Missing reveal timer');
+    session.setNow(due.payload.revealAt);
+    session.sendAs(
+      { type: 'decrypto.reveal.advance', ...due.payload },
+      session.systemContext(`round-${due.payload.round}-reveal-${due.payload.revealIndex}`),
+    );
+  }
+}
+
 describe('Decrypto team setup', () => {
   it('starts with balanced teams and does not allow returning to the lobby', () => {
     const { session } = createSession();
@@ -153,6 +213,72 @@ describe('Decrypto team setup', () => {
 });
 
 describe('Decrypto round flow', () => {
+  it('does not send the opponent to a keyword tiebreak when one team reaches two miscommunications alone', () => {
+    const { session, userForSeat } = startPreparedGame();
+    playRound(session, userForSeat, { miscommunicatingTeams: ['blue'], interceptingTeams: [] });
+    if (session.state.phase.kind !== 'playing') throw new Error('Expected gameplay');
+    session.send({
+      type: 'decrypto.reveal.continue',
+      gameSequence: session.state.gameSequence,
+    });
+    playRound(session, userForSeat, {
+      miscommunicatingTeams: ['blue', 'purple'],
+      interceptingTeams: ['blue'],
+    });
+
+    const finalState = session.state;
+    if (finalState.phase.kind !== 'ended') throw new Error('Expected game to end');
+    expect(finalState.phase.game.outcome).toBe('purple');
+    expect(finalState.phase.game.step).not.toBe('tiebreakSubmit');
+  });
+
+  it('awards a keyword tiebreak 2-to-1 result to the team with more correct guesses', () => {
+    const { session, userForSeat } = startPreparedGame();
+    playRound(session, userForSeat, {
+      miscommunicatingTeams: ['blue', 'purple'],
+      interceptingTeams: [],
+    });
+    if (session.state.phase.kind !== 'playing') throw new Error('Expected gameplay');
+    session.send({
+      type: 'decrypto.reveal.continue',
+      gameSequence: session.state.gameSequence,
+    });
+    playRound(session, userForSeat, {
+      miscommunicatingTeams: ['blue', 'purple'],
+      interceptingTeams: [],
+    });
+    if (session.state.phase.kind !== 'playing') throw new Error('Expected tiebreak');
+    expect(session.state.phase.game.step).toBe('tiebreakSubmit');
+    for (const team of ['blue', 'purple'] as const) {
+      const seatEntry = Object.entries(session.state.phase.game.assignments).find(
+        ([, assignedTeam]) => assignedTeam === team,
+      );
+      if (seatEntry === undefined) throw new Error(`Missing ${team} seat`);
+      session.send(
+        {
+          type: 'decrypto.tiebreak.submit',
+          guesses: ['月亮', '雨伞', '错词甲', '错词乙'],
+        },
+        userForSeat(Number(seatEntry[0])),
+      );
+    }
+
+    session.send({
+      type: 'decrypto.tiebreak.judge',
+      team: 'blue',
+      correct: [true, true, false, false],
+    });
+    session.send({
+      type: 'decrypto.tiebreak.judge',
+      team: 'purple',
+      correct: [true, false, false, false],
+    });
+
+    const finalState = session.state;
+    if (finalState.phase.kind !== 'ended') throw new Error('Expected game to end');
+    expect(finalState.phase.game.outcome).toBe('blue');
+  });
+
   it('keeps submitted clues visible to their own team while hiding them from the opponent', () => {
     const { session, userForSeat } = startPreparedGame();
     if (session.state.phase.kind !== 'playing') throw new Error('Expected gameplay');
