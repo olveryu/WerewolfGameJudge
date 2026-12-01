@@ -299,8 +299,12 @@ function useStepAsk(input: {
   const { action, stage } = current;
   const clear = () => setAsk((latest) => (latest?.action === action ? null : latest));
   const submitThenClear = () => {
+    const stageBefore = stage;
     setAsk({ ...current, stage: 'submitting' });
-    void submitSelection(action.key).finally(clear);
+    // An undelivered command rejects after presenting its failure: the question stays for a retry.
+    void submitSelection(action.key).then(clear, () =>
+      setAsk((latest) => (latest?.action === action ? { ...latest, stage: stageBefore } : latest)),
+    );
   };
   if (action.kind === 'view' && stage !== 'confirm') {
     if (action.content === null) {
@@ -393,14 +397,15 @@ function useSeatInteraction(input: {
       },
       onConfirm: () => {
         setIsSubmitting(true);
-        void submitSelection(activeAction.key, { seats: selectedSeats })
-          .then((accepted) => {
+        // An undelivered command rejects after presenting its failure: the question stays for a retry.
+        void submitSelection(activeAction.key, { seats: selectedSeats }).then(
+          (accepted) => {
             if (!accepted) resetSeatSelection();
-          })
-          .finally(() => {
             setIsSubmitting(false);
             setConfirmRequest(null);
-          });
+          },
+          () => setIsSubmitting(false),
+        );
       },
     };
   }
@@ -444,8 +449,10 @@ function useResultNotice(input: {
     isSubmitting: isLocked || progress?.resultKey === resultKey,
     onAcknowledge: () => {
       setProgress({ resultKey, stage: 'submitting' });
-      void submitSelection(STEP_RESULT_ACK_ACTION_KEY).then((accepted) =>
-        setProgress(accepted ? { resultKey, stage: 'acknowledged' } : null),
+      // An undelivered command rejects after presenting its failure: the notice stays for a retry.
+      void submitSelection(STEP_RESULT_ACK_ACTION_KEY).then(
+        (accepted) => setProgress(accepted ? { resultKey, stage: 'acknowledged' } : null),
+        () => setProgress(null),
       );
     },
   };
@@ -546,9 +553,9 @@ function buildCardPickerModel(input: {
             isSubmitting: state.isSubmitting,
             onConfirm: () => {
               state.setSubmitting(true);
-              void submitSelection(action.key, { cardIndex }).finally(() =>
-                state.setSubmitting(false),
-              );
+              // An undelivered command rejects after presenting its failure: the sheet stays open.
+              const settle = () => state.setSubmitting(false);
+              void submitSelection(action.key, { cardIndex }).then(settle, settle);
             },
           },
   };

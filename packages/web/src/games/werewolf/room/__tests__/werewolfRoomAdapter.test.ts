@@ -28,6 +28,9 @@ const EMPTY_STEP: StepInteraction = {
   seatSelection: null,
   onSeatTap: () => false,
   cardPicker: null,
+  title: null,
+  interaction: null,
+  seatHint: null,
 };
 const STEP_ACTION: RoomPlayerAction = {
   key: 'choose',

@@ -2,12 +2,13 @@
  * RoomScreenTestHarness — WerewolfRoomScreen UI test infrastructure.
  *
  * Responsibilities:
- * - Record every alert the room publishes to the alert store (`recordAlerts`)
+ * - Record every alert the room publishes to the alert store, and every question or notice the
+ *   action zone presents in place (`recordAlerts`); both are dialog events
  * - Verify inline night statuses separately from recorded dialog events
  * - Provide fluent API for event inspection and assertions
  * - Single source of truth for dialog type classification (centralized classification)
  * - Press recorded buttons the way `AlertHost` does (await the callback, close on success,
- *   keep the alert open when the callback rejects)
+ *   keep the alert open when the callback rejects); a zone event's buttons are its real keys
  *
  * Not responsible for:
  * - Automatically clearing gates or skipping assertions
@@ -17,7 +18,7 @@
  * - Only for the Vitest environment; must not be referenced from production code
  */
 
-import { act, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 
 import { TESTIDS } from '@/testids';
 import {
@@ -84,7 +85,9 @@ export interface DialogEvent {
   title: string;
   message: string;
   buttons: string[];
-  /** Alert-store generation; pressing a button closes this alert only. */
+  /** Where the event was presented: an alert dialog, or the action zone in place. */
+  source: 'alert' | 'zone';
+  /** Alert-store generation; pressing a button closes this alert only. Unused by zone events. */
   generation: number;
   /** Raw alert for debugging and style-aware button lookup. */
   raw: { title: string; message?: string; buttons: readonly AlertButton[] };
@@ -203,8 +206,56 @@ function classifyDialog(title: string, message: string): DialogType {
 // Harness Implementation
 // =============================================================================
 
+/** A zone event never matches an alert generation, so closing it through the alert store is a no-op. */
+const ZONE_EVENT_GENERATION = -1;
+
+interface ZoneInteractionReading {
+  readonly signature: string;
+  readonly title: string;
+  readonly message: string;
+  readonly buttons: readonly { readonly text: string; readonly style: 'cancel' | 'default' }[];
+}
+
+function zoneKeyOf(testId: string): HTMLElement | null {
+  return (
+    screen.queryByTestId(TESTIDS.roomActionZone)?.querySelector(`[data-testid="${testId}"]`) ?? null
+  );
+}
+
+/** The question or notice the action zone presents right now; null while it shows keys or nothing. */
+function readZoneInteraction(): ZoneInteractionReading | null {
+  const zone = screen.queryByTestId(TESTIDS.roomActionZone);
+  const state = zone?.getAttribute('data-zone-state');
+  if (zone === null || (state !== 'confirm' && state !== 'notice')) return null;
+  const kicker = zone.querySelector('.room-zone-kicker')?.textContent ?? '';
+  const heading = zone.querySelector('.room-zone-title')?.textContent ?? '';
+  if (state === 'confirm') {
+    const message = zone.querySelector('.room-zone-hint')?.textContent ?? '';
+    const confirm = zoneKeyOf(TESTIDS.roomActionZoneConfirm)?.textContent ?? '';
+    return {
+      signature: `confirm:${kicker}:${heading}:${message}`,
+      title: heading,
+      message,
+      buttons: [
+        { text: '取消', style: 'cancel' },
+        { text: confirm, style: 'default' },
+      ],
+    };
+  }
+  const message = zone.querySelector('.room-zone-notice-text')?.textContent ?? heading;
+  return {
+    signature: `notice:${kicker}:${message}`,
+    title: kicker,
+    message,
+    buttons: [
+      { text: zoneKeyOf(TESTIDS.roomActionZoneAcknowledge)?.textContent ?? '', style: 'default' },
+    ],
+  };
+}
+
 export class RoomScreenTestHarness {
   #events: DialogEvent[] = [];
+  #zoneSignature: string | null = null;
   #inlineStatuses = new Set<'actionPrompt' | 'witchSavePrompt' | 'witchNoKill'>();
 
   /** Verify an ordinary night prompt is visible inline, not presented as a dialog. */
@@ -220,16 +271,19 @@ export class RoomScreenTestHarness {
 
   /** Get all recorded dialog events */
   events(): DialogEvent[] {
+    this.syncZone();
     return [...this.#events];
   }
 
   /** Get events of a specific type */
   eventsOfType(type: DialogType): DialogEvent[] {
+    this.syncZone();
     return this.#events.filter((e) => e.type === type);
   }
 
   /** Check if a dialog type has been seen */
   hasSeen(type: DialogType): boolean {
+    this.syncZone();
     return this.#events.some((e) => e.type === type);
   }
 
@@ -293,11 +347,13 @@ export class RoomScreenTestHarness {
 
   /** The last recorded dialog event, or null when none was recorded. */
   getLastEvent(): DialogEvent | null {
+    this.syncZone();
     return this.#events.at(-1) ?? null;
   }
 
   /** The last recorded dialog event of a type, or null when none matches. */
   getLastEventOfType(type: DialogType): DialogEvent | null {
+    this.syncZone();
     for (let i = this.#events.length - 1; i >= 0; i--) {
       if (this.#events[i]!.type === type) return this.#events[i]!;
     }
@@ -306,7 +362,7 @@ export class RoomScreenTestHarness {
 
   /** Press a button on the last dialog, identified by label. Throws when absent. */
   pressButton(label: string): Promise<void> {
-    const last = this.#events.at(-1);
+    const last = this.getLastEvent();
     if (!last) {
       throw new Error(`[pressButton] No dialog recorded. Cannot press "${label}".`);
     }
@@ -319,9 +375,14 @@ export class RoomScreenTestHarness {
    * until the callback settles). Await the returned promise inside `act` after settling.
    */
   startPressingButton(label: string): Promise<void> {
-    const last = this.#events.at(-1);
+    const last = this.getLastEvent();
     if (!last) {
       throw new Error(`[startPressingButton] No dialog recorded. Cannot press "${label}".`);
+    }
+    if (last.source === 'zone') {
+      throw new Error(
+        '[startPressingButton] A zone key is pressed through the screen; use pressButton and assert the in-flight key instead.',
+      );
     }
     const button = this.#findButton(last, label);
     let callback: Promise<void> | void = undefined;
@@ -333,7 +394,7 @@ export class RoomScreenTestHarness {
 
   /** Press a button by index on the last dialog. Throws on no dialog or out-of-range index. */
   pressButtonByIndex(index: number): Promise<void> {
-    const last = this.#events.at(-1);
+    const last = this.getLastEvent();
     if (!last) {
       throw new Error(
         `[pressButtonByIndex] No dialog recorded. Cannot press button at index ${index}.`,
@@ -418,15 +479,67 @@ export class RoomScreenTestHarness {
   /** Mirrors `AlertHost`: await the callback, then close the alert unless it rejected. */
   async #pressButtonOnEvent(event: DialogEvent, label: string): Promise<void> {
     const button = this.#findButton(event, label);
+    if (event.source === 'zone') {
+      await this.#pressZoneKey(event, label);
+      return;
+    }
     await act(async () => {
       await button.onPress?.();
     });
     dismissAlert(event.generation);
   }
 
+  /** Press a key of the zone's current question or notice, waiting out the confirm key's arm delay. */
+  async #pressZoneKey(event: DialogEvent, label: string): Promise<void> {
+    const current = readZoneInteraction();
+    if (current === null || current.title !== event.title || current.message !== event.message) {
+      throw new Error(
+        `[pressButton] The action zone no longer shows "${event.title}"; cannot press "${label}".`,
+      );
+    }
+    const isCancel = event.raw.buttons.find((button) => button.text === label)?.style === 'cancel';
+    const testId = isCancel
+      ? TESTIDS.roomActionZoneCancel
+      : (zoneKeyOf(TESTIDS.roomActionZoneConfirm) ?? null) !== null
+        ? TESTIDS.roomActionZoneConfirm
+        : TESTIDS.roomActionZoneAcknowledge;
+    const key = zoneKeyOf(testId);
+    if (key === null) throw new Error(`[pressButton] Zone key "${label}" is not on screen.`);
+    if (testId === TESTIDS.roomActionZoneConfirm) {
+      await waitFor(() => expect(key).toHaveAttribute('data-armed', 'true'));
+    }
+    fireEvent.click(key);
+    // Let the key's own async work (the submission) start settling, as awaiting a dialog callback does.
+    await act(async () => {
+      await Promise.resolve();
+    });
+    this.syncZone();
+  }
+
   /** Clear all recorded events */
   clear(): void {
     this.#events = [];
+    this.#zoneSignature = readZoneInteraction()?.signature ?? null;
+  }
+
+  /** Records the zone's question or notice when it differs from the one last seen. */
+  syncZone(): void {
+    const reading = readZoneInteraction();
+    if (reading === null) {
+      this.#zoneSignature = null;
+      return;
+    }
+    if (reading.signature === this.#zoneSignature) return;
+    this.#zoneSignature = reading.signature;
+    this.#events.push({
+      type: classifyDialog(reading.title, reading.message),
+      source: 'zone',
+      title: reading.title,
+      message: reading.message,
+      buttons: reading.buttons.map((button) => button.text),
+      generation: ZONE_EVENT_GENERATION,
+      raw: { title: reading.title, message: reading.message, buttons: reading.buttons },
+    });
   }
 
   /** @internal Called by `recordAlerts` for every newly published alert. */
@@ -434,6 +547,7 @@ export class RoomScreenTestHarness {
     const message = alert.message ?? '';
     this.#events.push({
       type: classifyDialog(alert.title, message),
+      source: 'alert',
       title: alert.title,
       message,
       buttons: alert.buttons.map((b) => b.text),
@@ -448,7 +562,8 @@ export class RoomScreenTestHarness {
 // =============================================================================
 
 /**
- * Records every alert published through `showAlert` / `showPrompt` into the harness. Returns the
+ * Records every alert published through `showAlert` / `showPrompt`, and every question or notice
+ * the action zone presents, into the harness. Returns the
  * detach function, which also closes any alert left open and lifts an alert block so the next
  * test starts from an empty store.
  */
@@ -460,7 +575,18 @@ export function recordAlerts(harness: RoomScreenTestHarness): () => void {
     lastGeneration = alert.generation;
     harness.record(alert);
   });
+  // The zone changes with the screen's renders; reads sync too, so a check right after a press
+  // never depends on the observer's timing.
+  const observer = new MutationObserver(() => harness.syncZone());
+  observer.observe(document.body, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: ['data-zone-state'],
+  });
   return () => {
+    observer.disconnect();
     unsubscribe();
     setAlertBlocked(false);
     const open = alertStore.getSnapshot();

@@ -38,6 +38,11 @@ function createInput(overrides: Record<string, unknown> = {}) {
     },
     sheriffElection: null,
     onHostControl: vi.fn(),
+    hostControlConfirmations: {
+      prepareToFlip: { title: '分配角色？' },
+      startGame: { title: '开始游戏？' },
+      restart: { title: '重新开始？', tone: 'danger' as const },
+    },
     onMarkAllBotsViewed: vi.fn(),
     onMarkAllBotsGroupConfirmed: vi.fn(),
     onMusicSettings: vi.fn(),
@@ -105,9 +110,7 @@ it('prioritizes the host identity and never offers start in plague mode', () => 
 
 function createSheriffElection(
   viewOverrides: Partial<SheriffElectionPanelModel['view']> = {},
-  callbacks: Partial<
-    Pick<SheriffElectionPanelModel, 'advance' | 'requestAdvance' | 'requestEndBySelfDestruct'>
-  > = {},
+  callbacks: Partial<Pick<SheriffElectionPanelModel, 'advance' | 'endBySelfDestruct'>> = {},
 ): SheriffElectionPanelModel {
   return {
     view: {
@@ -136,8 +139,7 @@ function createSheriffElection(
     withdraw: vi.fn().mockResolvedValue(undefined),
     vote: vi.fn().mockResolvedValue(undefined),
     advance: vi.fn().mockResolvedValue(undefined),
-    requestAdvance: vi.fn(),
-    requestEndBySelfDestruct: vi.fn(),
+    endBySelfDestruct: vi.fn(() => Promise.resolve()),
     ...callbacks,
   };
 }
@@ -294,8 +296,8 @@ describe('createWerewolfHostManagement', () => {
   });
 
   it('offers election advance and last-night info as an equal Day choice while both apply', () => {
-    const requestAdvance = vi.fn();
-    const sheriffElection = createSheriffElection({}, { requestAdvance });
+    const advanceElection = vi.fn(() => Promise.resolve());
+    const sheriffElection = createSheriffElection({}, { advance: advanceElection });
     const model = createWerewolfHostManagement(
       createInput({
         roomStatus: GameStatus.Day,
@@ -319,8 +321,12 @@ describe('createWerewolfHostManagement', () => {
     if (body?.kind !== 'choice') throw new Error('Expected a choice task');
     const advance = body.actions[0];
     if (advance?.state.kind !== 'ready') throw new Error('Expected enabled sheriff advancement');
+    expect(advance.confirmation).toEqual({
+      title: '结束报名？',
+      body: '结束后，未报名的玩家不能再参选。',
+    });
     advance.state.onPress();
-    expect(requestAdvance).toHaveBeenCalledTimes(1);
+    expect(advanceElection).toHaveBeenCalledTimes(1);
   });
 
   it('keeps grants beside sheriff advancement once the info is confirmed', () => {
@@ -339,10 +345,10 @@ describe('createWerewolfHostManagement', () => {
   });
 
   it('puts self-destruct on the card during speeches: end speech, self-destruct, last-night info', () => {
-    const requestEndBySelfDestruct = vi.fn();
+    const endBySelfDestruct = vi.fn(() => Promise.resolve());
     const sheriffElection = createSheriffElection(
       { phase: 'candidateSpeech', advanceLabel: '结束发言' },
-      { requestEndBySelfDestruct },
+      { endBySelfDestruct },
     );
     const model = createWerewolfHostManagement(
       createInput({
@@ -360,8 +366,14 @@ describe('createWerewolfHostManagement', () => {
     const selfDestruct = body.actions[1];
     if (selfDestruct?.state.kind !== 'ready') throw new Error('Expected enabled self-destruct');
     expect(selfDestruct.category).toBe('danger');
+    expect(selfDestruct.confirmation).toMatchObject({
+      title: '自爆结束竞选？',
+      body: expect.stringContaining('应用不判断或记录自爆次数') as unknown,
+      tone: 'danger',
+      confirmLabel: '结束竞选',
+    });
     selfDestruct.state.onPress();
-    expect(requestEndBySelfDestruct).toHaveBeenCalledTimes(1);
+    expect(endBySelfDestruct).toHaveBeenCalledTimes(1);
 
     const confirmed = createWerewolfHostManagement(
       createInput({
@@ -395,11 +407,11 @@ describe('createWerewolfHostManagement', () => {
     });
   });
 
-  it('routes advancement through the request entry during speech phases too', () => {
-    const requestAdvance = vi.fn();
+  it('declares the advancement confirmation during speech phases too', () => {
+    const advanceElection = vi.fn(() => Promise.resolve());
     const sheriffElection = createSheriffElection(
       { phase: 'candidateSpeech', advanceLabel: '结束发言' },
-      { requestAdvance },
+      { advance: advanceElection },
     );
     const model = createWerewolfHostManagement(
       createInput({
@@ -412,8 +424,12 @@ describe('createWerewolfHostManagement', () => {
 
     if (advanceAction?.state.kind !== 'ready')
       throw new Error('Expected enabled sheriff advancement');
+    expect(advanceAction.confirmation).toEqual({
+      title: '结束发言？',
+      body: '确认后将推进警长竞选。',
+    });
     advanceAction.state.onPress();
-    expect(requestAdvance).toHaveBeenCalledTimes(1);
+    expect(advanceElection).toHaveBeenCalledTimes(1);
   });
 
   it.each(['firstVote', 'runoffVote'] as const)(
@@ -483,10 +499,10 @@ describe('createWerewolfHostManagement', () => {
     ['runoffVote', true],
     ['result', false],
   ] as const)('shows self-destruct only before the result during %s', (phase, isVisible) => {
-    const requestEndBySelfDestruct = vi.fn();
+    const endBySelfDestruct = vi.fn(() => Promise.resolve());
     const sheriffElection = createSheriffElection(
       { phase, advanceLabel: '推进竞选' },
-      { requestEndBySelfDestruct },
+      { endBySelfDestruct },
     );
     const model = createWerewolfHostManagement(
       createInput({
@@ -507,7 +523,7 @@ describe('createWerewolfHostManagement', () => {
       throw new Error(`Expected enabled self-destruct action during ${phase}`);
     }
     selfDestructAction.state.onPress();
-    expect(requestEndBySelfDestruct).toHaveBeenCalledTimes(1);
+    expect(endBySelfDestruct).toHaveBeenCalledTimes(1);
   });
 
   it('does not invent a start command for plague mode', () => {

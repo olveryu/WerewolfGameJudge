@@ -26,10 +26,11 @@ export type DomainRejectionPresentation = 'toast' | 'state';
  * How a transport failure (thrown error, `undelivered`, `unavailable`) is
  * presented. Both show it as an error toast (`presentRoomCommandFailure`);
  * a rule rejection from the server is a notice toast there instead.
- * `toastAndRethrow` is for a submit issued from an open dialog's button: the
- * promise also rejects, which is the dialog protocol for "keep the dialog
- * open and let the user retry". Decisions (rejections) are never rethrown:
- * the dialog's request was answered, so it closes.
+ * `toastAndRethrow` is for a submit issued from an open question (the action
+ * zone's confirmation or notice, a dialog's button): the promise also rejects,
+ * which tells the asker to keep the question open and let the user retry.
+ * Decisions (rejections) are never rethrown: the request was answered, so the
+ * question closes.
  *
  * A room the server no longer has (`no_state`) is the one failure shown as an
  * alert, whose only key leaves for Home, whatever the presentation asked.

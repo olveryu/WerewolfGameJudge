@@ -202,6 +202,7 @@ function ZoneConfirm({
           size="lg"
           variant={interaction.tone === 'danger' ? 'danger' : 'primary'}
           loading={interaction.isSubmitting}
+          data-armed={isArmed}
           data-testid={TESTIDS.roomActionZoneConfirm}
           onClick={() => {
             if (isArmed) interaction.onConfirm();

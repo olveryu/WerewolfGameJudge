@@ -1,6 +1,5 @@
 import { NIGHT_STEP_ORDER, type RoleId } from '@game-judge/game-engine/games/werewolf/public';
 
-import { openNightActionGroup } from '@/games/werewolf/room/__tests__/harness';
 import {
   collectBoardNightScenarios,
   mountBoardNightState,
@@ -89,9 +88,11 @@ describe('WerewolfRoomScreen shared-step smoke (one per night step)', () => {
         scenario.presentation.message,
       );
     }
-    const actionId = TESTIDS.stepInteractionButton(scenario.action.key);
-    if (view.queryByTestId(actionId) === null) await openNightActionGroup(view);
-    expect(view.getByTestId(actionId)).toHaveTextContent(scenario.action.label);
+    // The step's only seat action has no key: the zone's seat hint names it instead.
+    const key = view.queryByTestId(TESTIDS.stepInteractionButton(scenario.action.key));
+    expect(key ?? view.getByTestId(TESTIDS.roomActionZone)).toHaveTextContent(
+      scenario.action.label,
+    );
     view.unmount();
   });
 });

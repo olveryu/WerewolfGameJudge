@@ -8,7 +8,6 @@ import type { GameState } from '@game-judge/game-engine/games/werewolf/public';
 import { GameStatus } from '@game-judge/game-engine/games/werewolf/public';
 import { act, renderHook } from '@testing-library/react';
 
-import { confirmAction } from '@/features/room/confirm';
 import type { WerewolfAudioRuntime } from '@/games/werewolf/audio/WerewolfAudioPlayer';
 import type { WerewolfSubmit } from '@/games/werewolf/model/WerewolfRoomSession';
 import { createBoardNightState } from '@/games/werewolf/room/__tests__/harness/boardNightScenarios';
@@ -16,8 +15,6 @@ import { createFakeBgm } from '@/test-utils/fakeBgm';
 import { buildWerewolfTestState } from '@/test-utils/werewolfState';
 
 import { useWerewolfHostFlow } from '../useWerewolfHostFlow';
-
-vi.mock('@/features/room/confirm', () => ({ confirmAction: vi.fn() }));
 
 function createAudio(): WerewolfAudioRuntime {
   return {
@@ -51,16 +48,6 @@ function renderFlow(state: GameState) {
   return { ...view, submit, audio };
 }
 
-/** The confirm callback of the last confirmation, after checking its copy. */
-function lastConfirm(
-  expected: Omit<Parameters<typeof confirmAction>[0], 'onConfirm'>,
-): () => void | Promise<void> {
-  const confirm = vi.mocked(confirmAction).mock.calls.at(-1)?.[0];
-  if (confirm === undefined) throw new Error('[TEST] no confirmation');
-  expect(confirm).toEqual({ ...expected, onConfirm: expect.any(Function) as unknown });
-  return confirm.onConfirm;
-}
-
 describe('useWerewolfHostFlow', () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -68,8 +55,11 @@ describe('useWerewolfHostFlow', () => {
     const { result, submit, audio } = renderFlow(
       buildWerewolfTestState({ status: GameStatus.Assigned }),
     );
-    act(() => result.current.onHostControl('startGame'));
-    await act(async () => lastConfirm({ label: '开始游戏？', body: '请将手机音量调到最大' })());
+    expect(result.current.hostControlConfirmations.startGame).toEqual({
+      title: '开始游戏？',
+      body: '请将手机音量调到最大',
+    });
+    await act(async () => result.current.onHostControl('startGame'));
     expect(submit).toHaveBeenCalledWith(
       '开始游戏',
       { type: 'werewolf.game.begin' },
@@ -80,7 +70,7 @@ describe('useWerewolfHostFlow', () => {
     expect(audio.preload).not.toHaveBeenCalled();
   });
 
-  it('confirms bot acknowledgements for the current night step and game', async () => {
+  it('submits bot acknowledgements for the current night step and game', async () => {
     const state = createBoardNightState(
       ['cupid', 'villager'],
       (candidate) => candidate.nightState?.slice.current?.stepId === 'cupidLoversReveal',
@@ -89,11 +79,7 @@ describe('useWerewolfHostFlow', () => {
     if (current == null) throw new Error('[TEST] expected a group reveal step');
     const { result, submit } = renderFlow({ ...state, gameSequence: 4 });
 
-    act(() => result.current.markAllBotsGroupConfirmed());
-    expect(submit).not.toHaveBeenCalled();
-    await act(async () =>
-      lastConfirm({ label: '标记机器人已确认？', body: '将为本阶段的机器人确认信息。' })(),
-    );
+    await act(async () => result.current.markAllBotsGroupConfirmed());
     expect(submit).toHaveBeenCalledWith(
       '机器人确认',
       {
@@ -132,22 +118,19 @@ describe('useWerewolfHostFlow', () => {
   });
 
   it.each([GameStatus.Ongoing, GameStatus.Ended])(
-    'restarts %s only after confirmation and stops audio after success',
+    'declares the %s restart confirmation and stops audio after success',
     async (status) => {
       const { result, submit, audio } = renderFlow(endedState({ status, gameSequence: 3 }));
-      act(() => result.current.onHostControl('restart'));
-      expect(submit).not.toHaveBeenCalled();
-      await act(async () =>
-        lastConfirm({
-          label: '重新开始？',
-          body:
-            status === GameStatus.Ended
-              ? '你尚未确认昨夜信息。重新开始将清除本局并保留座位和板子，之后可能无法查看复盘；本局已结算，奖励不会撤销。'
-              : '保留座位和板子，清除本局并回到准备。本局中止，不结算完成奖励。',
-          tone: 'danger',
-          confirmText: '重新开始',
-        })(),
-      );
+      expect(result.current.hostControlConfirmations.restart).toEqual({
+        title: '重新开始？',
+        body:
+          status === GameStatus.Ended
+            ? '你尚未确认昨夜信息。重新开始将清除本局并保留座位和板子，之后可能无法查看复盘；本局已结算，奖励不会撤销。'
+            : '保留座位和板子，清除本局并回到准备。本局中止，不结算完成奖励。',
+        tone: 'danger',
+        confirmLabel: '重新开始',
+      });
+      await act(async () => result.current.onHostControl('restart'));
       expect(audio.stopNarration).toHaveBeenCalledTimes(1);
       expect(audio.clearPreloaded).toHaveBeenCalledTimes(1);
       expect(submit).toHaveBeenCalledWith(
@@ -169,15 +152,7 @@ describe('useWerewolfHostFlow', () => {
   it('does not stop audio if a stale restart is rejected', async () => {
     const { result, submit, audio } = renderFlow(endedState({ status: GameStatus.Ongoing }));
     submit.mockResolvedValue(false);
-    act(() => result.current.onHostControl('restart'));
-    await act(async () =>
-      lastConfirm({
-        label: '重新开始？',
-        body: '保留座位和板子，清除本局并回到准备。本局中止，不结算完成奖励。',
-        tone: 'danger',
-        confirmText: '重新开始',
-      })(),
-    );
+    await act(async () => result.current.onHostControl('restart'));
     expect(audio.stopNarration).not.toHaveBeenCalled();
     expect(audio.clearPreloaded).not.toHaveBeenCalled();
   });

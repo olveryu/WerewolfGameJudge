@@ -330,7 +330,6 @@ it('selects directly for confirmation, cancels without submission and invalidate
       }),
     { initialProps: { currentState: state } },
   );
-  act(() => result.current.beginSelection());
   act(() => result.current.selectSeat(1));
   expect(result.current.selectedSeat).toBe(1);
   expect(
@@ -527,9 +526,7 @@ describe('createUndercoverRoomShellModel', () => {
     selectedSeat: null,
     reveal: vi.fn(),
     selectSeat: vi.fn(),
-    beginSelection: vi.fn(),
     cancelRevelation: vi.fn(),
-    cancelSelection: vi.fn(),
     start: vi.fn(),
     retry: vi.fn(),
     restart: vi.fn(),
@@ -925,9 +922,7 @@ describe('createUndercoverPlayerActions phase messages (PR-B G-1/G-7/G-9)', () =
     selectedSeat: null,
     reveal: vi.fn(),
     selectSeat: vi.fn(),
-    beginSelection: vi.fn(),
     cancelRevelation: vi.fn(),
-    cancelSelection: vi.fn(),
     start: vi.fn(),
     retry: vi.fn(),
     restart: vi.fn(),

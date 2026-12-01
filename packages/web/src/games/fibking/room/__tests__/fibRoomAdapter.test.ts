@@ -129,8 +129,6 @@ describe('FibKing room adapter', () => {
         startRound: vi.fn(),
         markAllBotsViewed,
         beginRound: vi.fn(),
-        isGuessing: false,
-        toggleGuessMode: vi.fn(),
         revealRound: vi.fn(),
         redrawRound: vi.fn(),
 
@@ -189,8 +187,6 @@ describe('FibKing room adapter', () => {
         startRound: vi.fn(),
         markAllBotsViewed: vi.fn(),
         beginRound: vi.fn(),
-        isGuessing: false,
-        toggleGuessMode: vi.fn(),
         revealRound: vi.fn(),
         redrawRound: vi.fn(),
 
@@ -211,13 +207,11 @@ describe('FibKing room adapter', () => {
     // Ongoing: every pending-aware flow/danger action drops its handler.
     const ongoingActions = build(createOngoing())?.actions ?? [];
     expect(ongoingActions.map((action) => action.key)).toEqual([
-      'guess-seat',
       'reveal-round',
       'redraw-round',
       'restart',
     ]);
     expect(ongoingActions.map((action) => action.state.kind)).toEqual([
-      'blocked',
       'blocked',
       'blocked',
       'busy',
@@ -478,8 +472,6 @@ describe('FibKing room adapter', () => {
       startRound,
       markAllBotsViewed: vi.fn(),
       beginRound: vi.fn(),
-      isGuessing: false,
-      toggleGuessMode: vi.fn(),
       revealRound,
       redrawRound,
 
@@ -517,8 +509,6 @@ describe('FibKing room adapter', () => {
       startRound,
       markAllBotsViewed: vi.fn(),
       beginRound: vi.fn(),
-      isGuessing: false,
-      toggleGuessMode: vi.fn(),
       revealRound,
       redrawRound,
 
@@ -574,8 +564,6 @@ describe('FibKing room adapter', () => {
       startRound,
       markAllBotsViewed: vi.fn(),
       beginRound: vi.fn(),
-      isGuessing: false,
-      toggleGuessMode: vi.fn(),
       revealRound,
       redrawRound,
 
@@ -659,8 +647,6 @@ describe('FibKing room adapter', () => {
       startRound,
       markAllBotsViewed: vi.fn(),
       beginRound: vi.fn(),
-      isGuessing: false,
-      toggleGuessMode: vi.fn(),
       restartGame,
       revealRound: vi.fn(),
       redrawRound: vi.fn(),
@@ -743,7 +729,7 @@ describe('FibKing room adapter', () => {
 describe('createFibHostManagement task body', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  const build = (state: FibState, review = reviewEntryFor(state), isGuessing = false) =>
+  const build = (state: FibState, review = reviewEntryFor(state)) =>
     createFibHostManagement({
       state,
       isCommandSubmitting: false,
@@ -751,8 +737,6 @@ describe('createFibHostManagement task body', () => {
       startRound: vi.fn(),
       markAllBotsViewed: vi.fn(),
       beginRound: vi.fn(),
-      isGuessing,
-      toggleGuessMode: vi.fn(),
       revealRound: vi.fn(),
       redrawRound: vi.fn(),
 
@@ -813,19 +797,13 @@ describe('createFibHostManagement task body', () => {
       throw new Error('expected a ready action task body');
   });
 
-  it('marks guessing as the ongoing task, without marking the selection or optional reveal', () => {
-    const ongoing = createOngoing();
-    const model = build(ongoing);
-    expect(model.pendingActionKeys).toEqual(['guess-seat']);
+  it('sends the host to the seat board for the guess, with the reveal as the way out', () => {
+    const model = build(createOngoing());
+    expect(model.pendingActionKeys).toEqual([]);
     expect(hostTaskBody(model)).toMatchObject({
-      kind: 'action',
-      action: { key: 'guess-seat', label: '大聪明选人' },
-    });
-    const selecting = build(ongoing, null, true);
-    expect(selecting.pendingActionKeys).toEqual([]);
-    expect(hostTaskBody(selecting)).toMatchObject({
       kind: 'message',
-      escape: { key: 'guess-seat', label: '取消选人' },
+      text: '点座位选择大聪明指认的玩家',
+      escape: { key: 'reveal-round', label: '公布答案' },
     });
   });
 

@@ -24,7 +24,7 @@ import {
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { isBotOccupant } from '@game-judge/game-engine/platform/room/seating/roster';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, type RenderResult } from '@testing-library/react';
+import { render, type RenderResult, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
@@ -378,9 +378,16 @@ export async function click(element: Element): Promise<void> {
   await userEvent.setup({ delay: null }).click(element);
 }
 
-export async function openNightActionGroup(view: RenderResult): Promise<void> {
-  const entry = view.queryByTestId(TESTIDS.werewolfNightButton('openActionGroup'));
-  if (entry !== null) await click(entry);
+/** Opens the header's menu and returns queries bound to its sheet. */
+export async function openRoomMenu(view: RenderResult) {
+  await click(view.getByTestId(TESTIDS.roomMenuButton));
+  return within(await view.findByTestId(TESTIDS.roomMenuSheet));
+}
+
+/** Opens the header's menu and presses the row named `name`; the menu closes before the row acts. */
+export async function pressRoomMenuRow(view: RenderResult, name: string | RegExp): Promise<void> {
+  const menu = await openRoomMenu(view);
+  await click(menu.getByRole('button', { name }));
 }
 
 export async function tapSeat(view: RenderResult, seat: number): Promise<void> {

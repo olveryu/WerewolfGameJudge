@@ -86,7 +86,10 @@ interface WerewolfHostManagementInput {
   readonly onAnnouncement: (announcement: WerewolfDaytimeAnnouncement) => void;
 }
 
-function createSheriffAdvanceAction(election: SheriffElectionPanelModel): RoomHostAction | null {
+/** The host's key that closes the election's current phase; null while it cannot be advanced. */
+export function createSheriffAdvanceAction(
+  election: SheriffElectionPanelModel,
+): RoomHostAction | null {
   if (!election.view.canAdvance || election.view.advanceLabel === null) return null;
   const descriptor: RoomHostActionDescriptor = {
     key: 'sheriff-advance',
@@ -104,7 +107,8 @@ function createSheriffAdvanceAction(election: SheriffElectionPanelModel): RoomHo
   });
 }
 
-function createSheriffSelfDestructAction(
+/** The host's key that ends the election by self-destruct, offered while candidates speak or vote. */
+export function createSheriffSelfDestructAction(
   election: SheriffElectionPanelModel,
 ): RoomHostAction | null {
   const canEndBySelfDestruct =

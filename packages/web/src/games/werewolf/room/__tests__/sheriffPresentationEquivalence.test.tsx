@@ -211,8 +211,7 @@ describe('sheriff presentation equivalence', () => {
       withdraw: vi.fn(async () => undefined),
       vote: vi.fn(async () => undefined),
       advance: vi.fn(async () => undefined),
-      requestAdvance: vi.fn(),
-      requestEndBySelfDestruct: vi.fn(),
+      endBySelfDestruct: vi.fn(() => Promise.resolve()),
     };
     render(<SheriffElectionPanel model={model} />);
     // Panel: the banner names 3号, the trophy sits in the runoff tally

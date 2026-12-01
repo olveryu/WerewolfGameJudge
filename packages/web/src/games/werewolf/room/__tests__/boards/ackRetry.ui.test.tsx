@@ -5,7 +5,6 @@ import { act, waitFor } from '@testing-library/react';
 import { toast } from '@/components/AppToaster';
 import {
   getDispatchOutcome,
-  openNightActionGroup,
   recordAlerts,
   RoomScreenTestHarness,
   tapSeat,
@@ -38,7 +37,7 @@ describe('shared-step retry on transport failure', () => {
     vi.restoreAllMocks();
   });
 
-  it('retries a private-result acknowledgement from the same dialog', async () => {
+  it('retries a private-result acknowledgement from the same notice', async () => {
     const scenario = requireBoardNightScenario(scenarios, 'seerCheck', STEP_RESULT_ACK_ACTION_KEY);
     const { mock } = await mountBoardNightState(scenario.state, scenario.viewerSeat);
     mock.dispatch.mockResolvedValueOnce(undeliveredRoomCommand<GameState>('network', 'result-ack'));
@@ -47,10 +46,8 @@ describe('shared-step retry on transport failure', () => {
     );
     const eventsBefore = harness.events().length;
 
-    await expect(harness.pressLastPrimary()).rejects.toMatchObject({
-      name: 'RoomCommandUndeliveredError',
-    });
-    expect(toast.error).toHaveBeenCalledOnce();
+    await harness.pressLastPrimary();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
     expect(harness.events()).toHaveLength(eventsBefore);
     await harness.pressLastPrimary();
     expect(mock.dispatch).toHaveBeenCalledTimes(2);
@@ -76,10 +73,8 @@ describe('shared-step retry on transport failure', () => {
     if (seat === undefined) throw new Error('[TEST] Missing seer target');
     await tapSeat(view, seat);
     const eventsBefore = harness.events().length;
-    await expect(harness.pressLastPrimary()).rejects.toMatchObject({
-      name: 'RoomCommandUndeliveredError',
-    });
-    expect(toast.error).toHaveBeenCalledOnce();
+    await harness.pressLastPrimary();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
     expect(harness.events()).toHaveLength(eventsBefore);
     await harness.pressLastPrimary();
     await waitFor(() => expect(toast.notice).toHaveBeenCalledWith('操作失败', expect.anything()));
@@ -93,7 +88,7 @@ describe('shared-step retry on transport failure', () => {
     });
   });
 
-  it('returns to the hand after an in-flight seat submission fails and is cancelled', async () => {
+  it('returns to the seat pick after an in-flight seat submission fails and is cancelled', async () => {
     const scenario = requireBoardNightScenario(scenarios, 'seerCheck', 'seerCheck');
     const { mock, view } = await mountBoardNightState(scenario.state, scenario.viewerSeat);
     let release: (() => void) | undefined;
@@ -108,18 +103,19 @@ describe('shared-step retry on transport failure', () => {
     const seat = scenario.submission.seats?.[0];
     if (seat === undefined) throw new Error('[TEST] Missing seer target');
     await tapSeat(view, seat);
-    const pending = harness.pressLastPrimary();
+    await harness.pressLastPrimary();
     await waitFor(() => expect(mock.dispatch).toHaveBeenCalledOnce());
     await act(async () => {
       if (release === undefined) throw new Error('[TEST] No pending submission to release');
       release();
       await held;
     });
-    await expect(pending).rejects.toMatchObject({ name: 'RoomCommandUndeliveredError' });
+    await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
     await harness.pressButton('取消');
-    await pressStepAction(view, 'cancelSeatSelection');
-    expect(view.getByTestId(TESTIDS.werewolfNightButton('openActionGroup'))).toBeVisible();
-    await openNightActionGroup(view);
-    expect(view.getByTestId(TESTIDS.stepInteractionButton('seerCheck'))).toBeVisible();
+    expect(view.getByTestId(TESTIDS.roomActionZone)).toHaveAttribute('data-zone-state', 'choices');
+    expect(view.getByTestId(TESTIDS.seatTilePressable(seat))).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
   });
 });
