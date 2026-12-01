@@ -32,10 +32,13 @@ function committedResult(commandId: string, revision: number) {
   } as const;
 }
 
+function commandFramesSent(socket: FakeWebSocket): { type?: string }[] {
+  return (socket.sentFrames as { type?: string }[]).filter((frame) => frame.type === 'COMMAND');
+}
+
 /** The latest COMMAND frame the harness socket sent, validated like the old HTTP body. */
 function commandFrameSent(socket: FakeWebSocket): { commandId: string; command: unknown } {
-  const frames = socket.sent.map((text) => JSON.parse(text) as Record<string, unknown>);
-  const frame = frames.filter((candidate) => candidate.type === 'COMMAND').at(-1);
+  const frame = commandFramesSent(socket).at(-1);
   if (frame === undefined) throw new Error('No COMMAND frame was sent');
   return commandBodySchema.parse(frame);
 }
@@ -59,7 +62,7 @@ describe('RoomLink connect and sync', () => {
 
     const socket = harness.sockets.latest();
     expect(socket.url).toMatch(/^wss:\/\/api\.test\/ws\?roomCode=1234&roomId=room-id-1234&token=/);
-    expect(JSON.parse(socket.sent[0]!)).toMatchObject({ type: 'SYNC', knownRevision: null });
+    expect(socket.sentFrames[0]).toMatchObject({ type: 'SYNC', knownRevision: null });
     const snapshot = harness.link.getSnapshot();
     expect(snapshot.status).toEqual({ kind: 'live' });
     expect(snapshot.room?.revision).toBe(3);
@@ -121,7 +124,7 @@ describe('RoomLink connect and sync', () => {
     await flush();
     const socket = harness.sockets.latest();
     socket.serverOpen();
-    const sync = JSON.parse(socket.sent[0]!) as { requestId: string };
+    const sync = socket.sentFrames[0] as { requestId: string };
     socket.serverSend({
       type: 'SYNC_RESULT',
       requestId: sync.requestId,
@@ -144,7 +147,7 @@ describe('RoomLink connect and sync', () => {
     harness.env.set({ visible: true });
     const socket = harness.sockets.latest();
     expect(harness.link.getSnapshot().status).toEqual({ kind: 'syncing' });
-    const sync = JSON.parse(socket.sent[1]!) as { requestId: string; knownRevision: number };
+    const sync = socket.sentFrames[1] as { requestId: string; knownRevision: number };
     expect(sync.knownRevision).toBe(5);
 
     socket.serverSend({
@@ -277,10 +280,7 @@ describe('RoomLink commands', () => {
       { controlledSeat: null, label: 'b', durable: false },
     );
     await flush();
-    const commandFrames = socket.sent
-      .map((text) => JSON.parse(text) as { type?: string })
-      .filter((frame) => frame.type === 'COMMAND');
-    expect(commandFrames).toHaveLength(1);
+    expect(commandFramesSent(socket)).toHaveLength(1);
     answerCommitted(socket, 2);
 
     const [a, b] = await Promise.all([aPromise, bPromise]);
@@ -309,7 +309,7 @@ describe('RoomLink commands', () => {
       await flush();
       const socket = harness.sockets.latest();
       socket.serverOpen();
-      const sync = JSON.parse(socket.sent[0]!) as { requestId: string };
+      const sync = socket.sentFrames[0] as { requestId: string };
       socket.serverSend({
         type: 'SYNC_RESULT',
         requestId: sync.requestId,
@@ -324,12 +324,7 @@ describe('RoomLink commands', () => {
       await expect(decision).resolves.toMatchObject({ kind: 'committed', commandId: 'cmd-1' });
       expect(harness.link.getSnapshot().pendingDurableCount).toBe(0);
       expect(harness.outboxStorage.load('room-id-1234', 'host-user')).toHaveLength(0);
-      const commandFrames = [firstSocket, socket].flatMap((candidate) =>
-        candidate.sent
-          .map((text) => JSON.parse(text) as { type?: string })
-          .filter((frame) => frame.type === 'COMMAND'),
-      );
-      expect(commandFrames).toHaveLength(2);
+      expect([firstSocket, socket].flatMap(commandFramesSent)).toHaveLength(2);
     } finally {
       vi.useRealTimers();
     }

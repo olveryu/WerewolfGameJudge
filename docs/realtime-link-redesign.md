@@ -326,25 +326,25 @@ POST /api/user/events/ack             { eventIds: string[] } → { acknowledged:
 
 side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_SYNC(requestId, knownRevision) | SEND_PING | ARM_TIMER(kind, atMs) | DISARM_TIMER(kind) | EMIT_SNAPSHOT | EMIT_INBOX_HINT`。
 
-| 当前                                  | 事件                                       | 下一状态                                         | 效果                                               |
-| ------------------------------------- | ------------------------------------------ | ------------------------------------------------ | -------------------------------------------------- |
-| idle                                  | CONNECT                                    | connecting(attempt 0) 或 waiting(offline/hidden) | OPEN_SOCKET 或无                                   |
-| connecting                            | SOCKET_OPEN                                | syncing                                          | SEND_SYNC(knownRevision)、ARM(sync, +5s)           |
-| connecting                            | SOCKET_CLOSED(可重试) / TIMER(connect, 8s) | waiting(backoff)                                 | ARM(retry, nextRetryAt)                            |
-| syncing                               | SYNC_RESULT(匹配 requestId)                | live                                             | DISARM(sync)、ARM(ping, +25s)、`liveSinceMs = now` |
-| syncing                               | SYNC_RESULT(不匹配) / 未知帧               | closed(protocol)                                 | CLOSE_SOCKET(1002)                                 |
-| syncing                               | STATE_UPDATE                               | syncing                                          | 按 revision 规则应用快照，不越过同步屏障           |
-| syncing                               | SYNC_DEADLINE / SOCKET_CLOSED              | waiting(backoff)                                 | CLOSE_SOCKET、ARM(retry)                           |
-| live                                  | PING_DUE                                   | live                                             | SEND_PING、ARM(pong, +10s)                         |
-| live                                  | STATE_UPDATE / pong                        | live                                             | DISARM(pong)、ARM(ping, +25s)                      |
-| live                                  | PONG_DEADLINE / SOCKET_CLOSED(可重试)      | waiting(backoff)                                 | CLOSE_SOCKET、ARM(retry)                           |
-| live                                  | ENV(visible=false)                         | live                                             | DISARM(ping, pong)                                 |
-| live                                  | ENV(visible=true)                          | syncing 或 connecting                            | 见 4.3                                             |
-| live / syncing / connecting           | ENV(online=false)                          | waiting(offline)                                 | CLOSE_SOCKET(1000)、DISARM(all)；计一次失败尝试    |
-| live / syncing / connecting / waiting | SOCKET_CLOSED(终态码)                      | closed(reason)                                   | DISARM(all)                                        |
-| waiting                               | TIMER(retry) / ENV / RETRY_NOW             | connecting 或 waiting                            | `canAttempt = online && visible` 决定              |
-| 非 waiting                            | RETRY_NOW                                  | 不变                                             | 无（按钮与 retry 计时器的竞态，不是编程错误）      |
-| 任意非 closed                         | CLOSE                                      | closed(released)                                 | CLOSE_SOCKET(1000)、DISARM(all)                    |
+| 当前                                  | 事件                                       | 下一状态                                         | 效果                                                 |
+| ------------------------------------- | ------------------------------------------ | ------------------------------------------------ | ---------------------------------------------------- |
+| idle                                  | CONNECT                                    | connecting(attempt 0) 或 waiting(offline/hidden) | OPEN_SOCKET 或无                                     |
+| connecting                            | SOCKET_OPEN                                | syncing                                          | SEND_SYNC(knownRevision)、ARM(sync, +5s)             |
+| connecting                            | SOCKET_CLOSED(可重试) / TIMER(connect, 8s) | waiting(backoff)                                 | ARM(retry, nextRetryAt)                              |
+| syncing                               | SYNC_RESULT(匹配 requestId)                | live                                             | DISARM(sync)、可见时同 PING_DUE、`liveSinceMs = now` |
+| syncing                               | SYNC_RESULT(不匹配) / 未知帧               | closed(protocol)                                 | CLOSE_SOCKET(1002)                                   |
+| syncing                               | STATE_UPDATE                               | syncing                                          | 按 revision 规则应用快照，不越过同步屏障             |
+| syncing                               | SYNC_DEADLINE / SOCKET_CLOSED              | waiting(backoff)                                 | CLOSE_SOCKET、ARM(retry)                             |
+| live                                  | PING_DUE                                   | live                                             | SEND_PING、ARM(pong, +10s)、ARM(ping, +25s)          |
+| live                                  | STATE_UPDATE / pong                        | live                                             | DISARM(pong)（不改动 ping 的节奏，见 §4.4）          |
+| live                                  | PONG_DEADLINE / SOCKET_CLOSED(可重试)      | waiting(backoff)                                 | CLOSE_SOCKET、ARM(retry)                             |
+| live                                  | ENV(visible=false)                         | live                                             | DISARM(ping, pong)                                   |
+| live                                  | ENV(visible=true)                          | syncing 或 connecting                            | 见 4.3                                               |
+| live / syncing / connecting           | ENV(online=false)                          | waiting(offline)                                 | CLOSE_SOCKET(1000)、DISARM(all)；计一次失败尝试      |
+| live / syncing / connecting / waiting | SOCKET_CLOSED(终态码)                      | closed(reason)                                   | DISARM(all)                                          |
+| waiting                               | TIMER(retry) / ENV / RETRY_NOW             | connecting 或 waiting                            | `canAttempt = online && visible` 决定                |
+| 非 waiting                            | RETRY_NOW                                  | 不变                                             | 无（按钮与 retry 计时器的竞态，不是编程错误）        |
+| 任意非 closed                         | CLOSE                                      | closed(released)                                 | CLOSE_SOCKET(1000)、DISARM(all)                      |
 
 - `attempt` 只在 `live` 持续 ≥ 5 秒（`MIN_UPTIME_MS`）后归零；抖动场景不会把退避重置为 0。来源：PartySocket `minUptime: 5000`。
 - 没有最大次数。来源：PartySocket `maxRetries: Infinity`。
@@ -362,9 +362,35 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 
 阈值取错的代价被 5 秒同步截止限定，不影响正确性。
 
-### 4.4 心跳
+### 4.4 心跳（2026-12-01 重做）
 
-`PING_INTERVAL_MS = 25_000`、`PONG_TIMEOUT_MS = 10_000`，只在 `live && visible` 时运行。`ping` 由 DO auto-response 应答，不唤醒 DO。
+心跳回答两个互相独立的问题，证据不同，不能互相替代：
+
+| 问题                     | 谁关心 | 证据                                                           |
+| ------------------------ | ------ | -------------------------------------------------------------- |
+| 我到服务器的连接还通吗？ | 客户端 | 任何入站帧：`STATE_UPDATE`、`pong`                             |
+| 这个客户端还在吗？       | 服务端 | 只有客户端发来的 `ping`（最近一次 auto-response 的时间，§5.2） |
+
+约定只声明一次，在 `packages/game-engine/src/platform/realtime/keepalive.ts`，客户端和 Worker 都从它取值：
+
+- `KEEPALIVE_REQUEST = 'ping'`、`KEEPALIVE_RESPONSE = 'pong'`。`ping` 由 DO auto-response 应答，不唤醒 DO。
+- `KEEPALIVE_INTERVAL_MS = 25_000`：可见的客户端在连接进入 `live` 时**立刻**发一次 `ping`，之后按**自己的时钟**
+  每 25 秒发一次，不管这条连接上还有什么别的流量。入站帧只取消「等 pong」的截止（它已经证明连接是通的），
+  不推迟下一次 `ping`。短暂切到后台再回来会重新走 `SYNC`（§4.3），所以每次回来都会立刻刷新一次；
+  一条仍在使用的连接，两次 `ping` 最多相隔 25 秒可见 + 20 秒后台 + 5 秒同步超时 = 50 秒，小于失效阈值。
+- `KEEPALIVE_RESPONSE_TIMEOUT_MS = 10_000`：发出 `ping` 后 10 秒内没有任何入站帧，客户端判定连接已断并重连。
+- `KEEPALIVE_STALE_AFTER_MS = 2 × 间隔 + 应答超时 = 60_000`：最近一次 `ping`（从未发过则取连接建立时间）
+  早于这个时长，服务端可以关闭连接。判断是纯函数 `isKeepaliveStale`。容许丢一次 `ping`，连丢两次才失效。
+- 页面在后台时不发心跳（定时器在后台不可靠），服务端按上面的规则回收；回到前台走 §4.3。
+
+缺陷记录：2026-12-01 之前，`STATE_UPDATE` 和 `pong` 都会把下一次 `ping` 推迟 25 秒，于是持续有状态更新的房间里
+客户端永远不发 `ping`，服务端在 60–90 秒后把所有连接当作半开连接关掉；重连的约 1 秒空档里发出的非持久命令
+直接失败。间隔和阈值分别写在客户端和 Worker 里，没有任何检查把两半拼起来。证据：PR #537 的 CI run
+`46682178769`，`avalon.spec.ts` 三次重试都在开局后约 97 秒同一时刻全员重连。
+同一次修复里还补了第二个漏洞：进入 `live` 后要等满 25 秒才发第一次 `ping`，而切到后台会取消这个定时器，
+所以每次看页面不到 25 秒就切走的玩家同样永远不发 `ping`。
+`packages/web/src/platform/realtime/__tests__/keepalive.contract.test.ts` 用真实的 reducer 跑时间线、用
+`isKeepaliveStale` 逐秒检查，把两半拼起来验证。
 
 ### 4.5 快照收敛（`RoomLink`）
 
@@ -418,7 +444,7 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 - `ctx.acceptWebSocket(ws, [\`user:${userId}\`])`+`ws.serializeAttachment({ userId, connectedAtMs })`（≤ 16 KB）。
 - `webSocketMessage`：只接受文本帧；解析失败 → `close(1002)`；`SYNC`：`knownRevision === room.revision` → `current`，否则 `snapshot`；房间无快照 → `close(4003)` + Sentry。
 - 广播：`CommandPipeline` 返回 `{ decision, broadcast }`，`RoomGateway.broadcastState()` 是 DO 内唯一的广播入口；`GameRoom` 不再在三处手工调用。
-- 半开清理：对 `getWebSocketAutoResponseTimestamp(ws)` 距今 > 60 秒且 `connectedAtMs` 距今 > 60 秒的 socket 调用 `close(1001)`。有 OPEN socket 期间每 30 秒由 DO alarm 执行一次 `sweep()`（只关半开连接，不广播）；无 OPEN socket 时不续约。DO 的单一 alarm 由 `GameRoomRuntime.#scheduleAlarm()` 取 outbox 下一到期时间与下一次扫描时间的最小值。服务端发起的 `close()` 在对端应答前仍会出现在 `getWebSockets()` 中，所有遍历只看 `readyState === OPEN` 的 socket。
+- 半开清理：对 `isKeepaliveStale`（§4.4；最近一次 `getWebSocketAutoResponseTimestamp(ws)`，从未有过则取 `connectedAtMs`，距今超过 `KEEPALIVE_STALE_AFTER_MS`）为真的 socket 调用 `close(1001)`。有 OPEN socket 期间每 30 秒由 DO alarm 执行一次 `sweep()`（只关半开连接，不广播）；无 OPEN socket 时不续约。DO 的单一 alarm 由 `GameRoomRuntime.#scheduleAlarm()` 取 outbox 下一到期时间与下一次扫描时间的最小值。服务端发起的 `close()` 在对端应答前仍会出现在 `getWebSockets()` 中，所有遍历只看 `readyState === OPEN` 的 socket。
 - `INBOX_HINT`：`publishUserEvent` 写入 D1 成功后，对 `getWebSockets(\`user:${userId}\`)` 发送一帧。无 socket 时静默（客户端其他触发时机覆盖）。
 - 流量记录：所有出入帧经 `recordRealtimeTraffic`。
 
@@ -486,29 +512,31 @@ type CommandDispatch =
 
 ## 8. 测试矩阵
 
-| 层              | 覆盖                                                                                              |
-| --------------- | ------------------------------------------------------------------------------------------------- |
-| reducer         | 每个 (状态, 事件) 组合的输出；退避区间；`MIN_UPTIME` 归零规则；前台双路径；终态码集合             |
-| SocketChannel   | 代次失效；单 socket revision 单调；非文本帧 / 非法 JSON / 多余字段 → 1002                         |
-| CommandOutbox   | 同意图合并；durable 持久化与删除；换代重放一次；epoch 变更 → cancelled                            |
-| RoomLink        | 身份校验；revision 收敛三分支；`connect` 只在终态 reject；`retryNow` 非 waiting 抛错              |
-| ApiClient       | 401 一次 refresh；`idempotent:false` 不重试；contract 错误不是业务错误                            |
-| Worker Gateway  | 升级后 4xxx；SYNC current / snapshot；半开清理（30 秒扫轮关 60 秒无心跳 socket）；INBOX_HINT 定向 |
-| Worker Pipeline | receipt 重放 / 冲突；三类调用点广播由返回值驱动；事务回滚                                         |
-| E2E             | §7 第 10 步                                                                                       |
+| 层              | 覆盖                                                                                                            |
+| --------------- | --------------------------------------------------------------------------------------------------------------- |
+| reducer         | 每个 (状态, 事件) 组合的输出；退避区间；`MIN_UPTIME` 归零规则；前台双路径；终态码集合                           |
+| SocketChannel   | 代次失效；单 socket revision 单调；非文本帧 / 非法 JSON / 多余字段 → 1002                                       |
+| CommandOutbox   | 同意图合并；durable 持久化与删除；换代重放一次；epoch 变更 → cancelled                                          |
+| RoomLink        | 身份校验；revision 收敛三分支；`connect` 只在终态 reject；`retryNow` 非 waiting 抛错                            |
+| ApiClient       | 401 一次 refresh；`idempotent:false` 不重试；contract 错误不是业务错误                                          |
+| Worker Gateway  | 升级后 4xxx；SYNC current / snapshot；半开清理（30 秒扫轮关 60 秒无心跳 socket）；INBOX_HINT 定向               |
+| 心跳约定        | 真实 reducer + `isKeepaliveStale`：房间持续活跃或完全安静、页面常驻前台或前后台来回切，仍在使用的连接始终不失效 |
+| Worker Pipeline | receipt 重放 / 冲突；三类调用点广播由返回值驱动；事务回滚                                                       |
+| E2E             | §7 第 10 步                                                                                                     |
 
 ---
 
 ## 9. 决策记录
 
-| 项                                   | 决定                                                                          |
-| ------------------------------------ | ----------------------------------------------------------------------------- |
-| 对外契约                             | 方案 X：内部与契约都重做，93 个引用点迁移                                     |
-| 命令管线 / cfFetch / 环境源 / 收件箱 | 纳入重做；DO SQLite 与 D1 表结构按新设计重建                                  |
-| 旧房间                               | 不兼容（2026-10-28 用户决定）；部署后旧房间视为不存在，覆盖 2026-09-19 的要求 |
-| 重连上限                             | 无上限；只有终态停止                                                          |
-| 进房超时                             | 取消 15 秒硬失败；`connect()` 只在终态 reject                                 |
-| WS 鉴权                              | query string（Cloudflare Agents 文档做法）+ 升级后 4002                       |
-| compat date                          | 2026-10-01                                                                    |
-| 在线状态 PRESENCE                    | 已删除（2026-11-07）：不广播、不渲染，只留服务端半开清理                      |
-| 账号收件箱                           | 批量 + 触发式，删除轮询                                                       |
+| 项                                   | 决定                                                                                                                                                                                                                                                                                           |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 对外契约                             | 方案 X：内部与契约都重做，93 个引用点迁移                                                                                                                                                                                                                                                      |
+| 命令管线 / cfFetch / 环境源 / 收件箱 | 纳入重做；DO SQLite 与 D1 表结构按新设计重建                                                                                                                                                                                                                                                   |
+| 旧房间                               | 不兼容（2026-10-28 用户决定）；部署后旧房间视为不存在，覆盖 2026-09-19 的要求                                                                                                                                                                                                                  |
+| 重连上限                             | 无上限；只有终态停止                                                                                                                                                                                                                                                                           |
+| 进房超时                             | 取消 15 秒硬失败；`connect()` 只在终态 reject                                                                                                                                                                                                                                                  |
+| WS 鉴权                              | query string（Cloudflare Agents 文档做法）+ 升级后 4002                                                                                                                                                                                                                                        |
+| compat date                          | 2026-10-01                                                                                                                                                                                                                                                                                     |
+| 在线状态 PRESENCE                    | 已删除（2026-11-07）：不广播、不渲染，只留服务端半开清理                                                                                                                                                                                                                                       |
+| 心跳（2026-12-01）                   | 用户确认：按设计缺陷修，允许重构，独立分支。客户端固定节奏发 `ping`；约定集中到引擎的 `keepalive.ts`；加拼合测试（结构由助手提出，用户看过未否决）。进入 `live` 立刻发第一次 `ping` 是实现中助手补的，尚待用户确认。用户同意这次不改：后台不发心跳、断网时非持久命令立即提示未送达、不新增 E2E |
+| 账号收件箱                           | 批量 + 触发式，删除轮询                                                                                                                                                                                                                                                                        |

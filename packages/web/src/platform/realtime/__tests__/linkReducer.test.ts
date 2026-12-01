@@ -1,4 +1,8 @@
 import { REALTIME_CLOSE_CODE } from '@game-judge/game-engine/platform/realtime/closeCodes';
+import {
+  KEEPALIVE_INTERVAL_MS,
+  KEEPALIVE_RESPONSE_TIMEOUT_MS,
+} from '@game-judge/game-engine/platform/realtime/keepalive';
 
 import {
   BACKOFF_CAP_MS,
@@ -9,8 +13,6 @@ import {
   type LinkEffect,
   type LinkEvent,
   MIN_UPTIME_MS,
-  PING_INTERVAL_MS,
-  PONG_TIMEOUT_MS,
   reduceLink,
   SOCKET_OPEN_TIMEOUT_MS,
   SYNC_TIMEOUT_MS,
@@ -119,39 +121,52 @@ describe('linkReducer happy path', () => {
 });
 
 describe('linkReducer keepalive', () => {
-  it('ping timer sends ping and arms pong; pong re-arms ping; pong timeout drops the socket', () => {
-    const live = goLive();
-    const pinged = run(live, [{ type: 'TIMER', kind: 'ping' }], T0 + PING_INTERVAL_MS);
-    expect(pinged.effects).toEqual([
-      { type: 'SEND_PING', generation: 1 },
-      { type: 'ARM_TIMER', kind: 'pong', atMs: T0 + PING_INTERVAL_MS + PONG_TIMEOUT_MS },
+  const PING_AT = T0 + KEEPALIVE_INTERVAL_MS;
+
+  const keepaliveRoundAt = (atMs: number): LinkEffect[] => [
+    { type: 'SEND_PING', generation: 1 },
+    { type: 'ARM_TIMER', kind: 'pong', atMs: atMs + KEEPALIVE_RESPONSE_TIMEOUT_MS },
+    { type: 'ARM_TIMER', kind: 'ping', atMs: atMs + KEEPALIVE_INTERVAL_MS },
+  ];
+
+  it('a socket going live pings at once when visible and stays quiet when hidden', () => {
+    const syncing = run(initial(), [{ type: 'CONNECT' }, { type: 'SOCKET_OPEN', generation: 1 }]);
+    const syncResult: LinkEvent = {
+      type: 'SYNC_RESULT',
+      generation: 1,
+      requestId: syncing.context.pendingSyncRequestId ?? '',
+    };
+    expect(run(syncing.context, [syncResult]).effects).toEqual([
+      { type: 'DISARM_TIMER', kind: 'sync' },
+      ...keepaliveRoundAt(T0),
     ]);
 
-    const ponged = run(
-      pinged.context,
-      [{ type: 'PONG', generation: 1 }],
-      T0 + PING_INTERVAL_MS + 100,
-    );
-    expect(ponged.effects).toContainEqual({
-      type: 'ARM_TIMER',
-      kind: 'ping',
-      atMs: T0 + PING_INTERVAL_MS + 100 + PING_INTERVAL_MS,
+    const hidden = run(syncing.context, [{ type: 'ENV', online: true, visible: false }]);
+    expect(run(hidden.context, [syncResult]).effects).not.toContainEqual({
+      type: 'SEND_PING',
+      generation: 1,
     });
+  });
+
+  it('the ping timer sends a ping, waits for the pong and schedules the next ping itself', () => {
+    const pinged = run(goLive(), [{ type: 'TIMER', kind: 'ping' }], PING_AT);
+    expect(pinged.effects).toEqual(keepaliveRoundAt(PING_AT));
 
     const dropped = run(pinged.context, [{ type: 'TIMER', kind: 'pong' }], T0 + 40_000);
     expect(dropped.effects).toContainEqual({ type: 'CLOSE_SOCKET', generation: 1, code: 1000 });
     expect(dropped.context.status.kind).toBe('waiting');
   });
 
-  it('inbound STATE_UPDATE counts as liveness and re-arms ping', () => {
-    const live = goLive();
-    const { effects } = run(live, [{ type: 'STATE_UPDATE', generation: 1 }], T0 + 5);
-    expect(effects).toContainEqual({
-      type: 'ARM_TIMER',
-      kind: 'ping',
-      atMs: T0 + 5 + PING_INTERVAL_MS,
-    });
-  });
+  // The server reads a client's presence from its pings alone, so inbound frames prove the
+  // path is alive (no more waiting for the pong) and never move the next ping.
+  it.each([{ type: 'STATE_UPDATE' }, { type: 'PONG' }] as const)(
+    'an inbound $type stops the pong wait and leaves the ping schedule alone',
+    ({ type }) => {
+      const { context } = run(goLive(), [{ type: 'TIMER', kind: 'ping' }], PING_AT);
+      const { effects } = run(context, [{ type, generation: 1 }], PING_AT + 100);
+      expect(effects).toEqual([{ type: 'DISARM_TIMER', kind: 'pong' }]);
+    },
+  );
 });
 
 describe('linkReducer reconnection', () => {

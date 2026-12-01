@@ -5,6 +5,7 @@ import type {
   RoomSnapshot,
 } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
+import { KEEPALIVE_RESPONSE } from '@game-judge/game-engine/platform/realtime/keepalive';
 import { parseClientFrame } from '@game-judge/game-engine/platform/realtime/protocol';
 
 import {
@@ -187,6 +188,9 @@ export function createLinkHarness(options?: {
         snapshot: snapshotAt(revision),
       });
       await connected;
+      // A live socket sends its first keepalive at once and the edge answers it; without the
+      // answer the harness socket would look dead to the link ten seconds into every test.
+      socket.serverSend(KEEPALIVE_RESPONSE);
     },
   };
 }
