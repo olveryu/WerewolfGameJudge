@@ -82,8 +82,11 @@ export function renderStepCatalogue(cases: readonly NightCase[]): string {
     '',
     '读法：',
     '- 步骤按夜晚里的先后顺序排列。',
-    '- 「状态栏」是行动者屏幕上方的那一句；「手牌」是他能按的牌，一行一张。',
-    '- 灰掉的牌写作“（不可用：原因）”。原因不印在牌面上，点这张灰牌时才弹出；',
+    '- 「状态栏」是行动者屏幕上方的那一句；「行动区」是他能做的操作，一行一个。',
+    '  写着“（选 N 名）”的操作在座位上点：它是这一步唯一的选座操作时座位直接可点，否则先按它的键。',
+    '- 查看类的操作按下后，界面先问一句“查看……？”，再显示「内容」；这句提问是统一的，清单里不逐条列出。',
+    '  看过即从行动区里消失。',
+    '- 不可用的操作写作“（不可用：原因）”。原因不印在键上，点它时用提示说明；',
     '  行动者睁眼就该知道的原因写在状态栏里。',
     '- 相同的显示只列一次：只有座位号、角色名不同而其余文字相同的，算同一种。',
     '  每一种给出一个实例和它出现在多少个夜晚里。',
@@ -124,8 +127,8 @@ export function renderStepCatalogue(cases: readonly NightCase[]): string {
           [
             `按下：${submission.action}`,
             submission.confirmation === null
-              ? '确认框：（没有，直接显示内容）'
-              : `确认框：${submission.confirmation}`,
+              ? '确认：（没有，直接显示内容）'
+              : `确认：${submission.confirmation}`,
             ...(submission.result === null ? [] : [`结果：${submission.result}`]),
             ...(submission.after.length === 0
               ? []
@@ -169,7 +172,7 @@ export function renderStepCatalogue(cases: readonly NightCase[]): string {
     '',
     ...renderSection('复盘里的说明句（不属于某一步）', explanations, null),
     ...renderSection('次日的公告', announcements, null),
-    ...renderSection('次日个人可以打开的牌', daytimeViews, null),
+    ...renderSection('次日个人可以打开的操作', daytimeViews, null),
   );
   return `${out.join('\n').trimEnd()}\n`;
 }

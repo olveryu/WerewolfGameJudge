@@ -75,7 +75,7 @@ export function renderStatusLine(status: string | null): string {
 }
 
 export function renderHand(hand: readonly string[]): string[] {
-  return ['手牌：', ...hand.map((line) => `  ${line}`)];
+  return ['行动区：', ...hand.map((line) => `  ${line}`)];
 }
 
 /** The actor's hand as printed lines: one card per line, with what each card carries. */
@@ -163,8 +163,9 @@ export function renderViewNightCatalogue(input: {
     '',
     '读法：',
     '- 步骤按夜晚里的先后顺序排列。',
-    '- 「状态栏」是行动者屏幕上方的那一句；「手牌」是他能按的牌，一行一张。',
-    '- 查看类的牌按下后直接显示「内容」，没有确认框；看过即从手牌里消失。',
+    '- 「状态栏」是行动者屏幕上方的那一句；「行动区」是他能做的操作，一行一个。',
+    '- 查看类的操作按下后，界面先问一句“查看……？”，再显示「内容」；这句提问是统一的，清单里不逐条列出。',
+    '  看过即从行动区里消失。',
     '- 相同的显示只列一次：只有座位号、玩家名不同而其余文字相同的，算同一种。',
     '- 进度句（“已查看 3/12”）和非行动者看到的等待提示由网页端生成，不在本清单内。',
     '',
