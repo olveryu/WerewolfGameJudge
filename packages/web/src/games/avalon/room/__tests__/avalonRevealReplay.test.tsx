@@ -18,7 +18,7 @@ import {
   isBotSeat,
 } from '@game-judge/game-engine/games/avalon/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, type RenderResult, within } from '@testing-library/react';
 
 import type { RoomRecord } from '@/features/room/model/RoomDirectory';
 import { avalonViewNightCommand } from '@/test-utils/avalonState';
@@ -245,6 +245,13 @@ async function pushState(push: (nextState: AvalonState) => void, nextState: Aval
   });
 }
 
+/** Opens the header's menu and returns queries bound to its sheet, which mounts a frame later. */
+async function openMenu(view: Pick<RenderResult, 'getByTestId'>) {
+  fireEvent.click(view.getByTestId(TESTIDS.roomMenuButton));
+  await act(() => vi.advanceTimersByTimeAsync(50));
+  return within(view.getByTestId(TESTIDS.roomMenuSheet));
+}
+
 describe('AvalonRoomScreen interactions and reveal replay', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -257,17 +264,18 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     vi.useRealTimers();
   });
 
-  it('moves configuration from the board to the hand only after play begins', async () => {
+  it('moves configuration from the board to the menu only after play begins', async () => {
     const game = drivenGame(5, []);
     const { session, push } = createMutableSession(game.viewingState, 'host');
     const view = render(screenElement(session), { wrapper: AvalonRoomTestProviders });
 
     expect(view.getByTestId(TESTIDS.roomGameSummaryTitle)).toHaveTextContent('阿瓦隆');
-    expect(view.queryByRole('button', { name: '本局配置' })).not.toBeInTheDocument();
+    const menu = await openMenu(view);
+    expect(menu.queryByRole('button', { name: '本局配置' })).not.toBeInTheDocument();
 
     await pushState(push, game.state);
     expect(view.queryByTestId(TESTIDS.roomGameSummaryTitle)).not.toBeInTheDocument();
-    expect(view.getByRole('button', { name: '本局配置' })).toBeVisible();
+    expect(menu.getByRole('button', { name: '本局配置' })).toBeVisible();
   });
 
   it('reveals an identity card only after confirmation and records the view after acknowledgement', async () => {
@@ -306,17 +314,16 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     expect(view.queryByTestId(TESTIDS.roleCardModal)).not.toBeInTheDocument();
   });
 
-  it('opens the public match record from a green hand card only after it becomes available', async () => {
+  it('opens the public match record from the menu only after it becomes available', async () => {
     const game = drivenGame(5, []);
     const { session, push } = createMutableSession(game.viewingState, 'host');
     const view = render(screenElement(session), { wrapper: AvalonRoomTestProviders });
-    expect(view.queryByRole('button', { name: '对局记录' })).not.toBeInTheDocument();
+    const menu = await openMenu(view);
+    expect(menu.queryByRole('button', { name: '对局记录' })).not.toBeInTheDocument();
 
     await pushState(push, game.state);
-    const record = view.getByRole('button', { name: '对局记录' });
-    expect(record).toHaveAttribute('data-card-category', 'resource');
     expect(view.getByTestId(TESTIDS.avalonHistorySummary).tagName).not.toBe('BUTTON');
-    fireEvent.click(record);
+    fireEvent.click(menu.getByRole('button', { name: '对局记录' }));
     expect(view.getByRole('dialog', { name: '对局记录' })).toBeVisible();
     fireEvent.click(view.getByTestId(TESTIDS.avalonHistoryClose));
     await runExitFrames();
@@ -324,8 +331,8 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
   });
 
   it.each(['lady', 'assassin'] as const)(
-    'keeps the information hand available while the %s chooses a player',
-    (selection) => {
+    'keeps the menu’s information entries available while the %s chooses a player',
+    async (selection) => {
       const game = drivenGame(selection === 'lady' ? 9 : 5, []);
       const rounds = selection === 'lady' ? 2 : 3;
       for (let round = 0; round < rounds; round += 1) {
@@ -349,14 +356,15 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
       const { session } = createMutableSession(game.state, mockAuthUserId);
       const view = render(screenElement(session), { wrapper: AvalonRoomTestProviders });
 
-      expect(view.getByRole('button', { name: '对局记录' })).toBeVisible();
-      expect(view.getByTestId(TESTIDS.roomManualButton)).toBeVisible();
-      fireEvent.click(view.getByRole('button', { name: '本局配置' }));
+      const menu = await openMenu(view);
+      expect(menu.getByRole('button', { name: '对局记录' })).toBeVisible();
+      expect(menu.getByTestId(TESTIDS.roomGuideButton('avalon'))).toBeVisible();
+      fireEvent.click(menu.getByRole('button', { name: '本局配置' }));
       expect(view.getByRole('dialog', { name: '本局配置' })).toBeVisible();
     },
   );
 
-  it('keeps host management available while the host acts as the assassin', async () => {
+  it('keeps the host’s menu entries available while the host acts as the assassin', async () => {
     const game = drivenGame(5, [1, 2, 3, 4]);
     for (let round = 0; round < 3; round += 1) {
       proposeAndSettleVote(game, 'approve');
@@ -380,9 +388,9 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
       expect(view.getByTestId(TESTIDS.controlledSeatBanner)).toBeVisible();
     }
 
-    expect(view.getByRole('button', { name: '本局配置' })).toBeVisible();
-    fireEvent.click(view.getByTestId(TESTIDS.roomMoreActionsButton));
-    expect(view.getByTestId(TESTIDS.restartButton)).toBeVisible();
+    const menu = await openMenu(view);
+    expect(menu.getByRole('button', { name: '本局配置' })).toBeVisible();
+    expect(menu.getByTestId(TESTIDS.restartButton)).toBeVisible();
   });
 
   it('does not replay the vote or quest result when entering mid-game', () => {
@@ -424,8 +432,9 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     const { queryByTestId, getByTestId, getByRole } = render(screenElement(session), {
       wrapper: AvalonRoomTestProviders,
     });
-    fireEvent.click(getByTestId(TESTIDS.roomManualButton));
-    fireEvent.click(getByTestId(TESTIDS.roomGuideButton('avalon')));
+    fireEvent.click(
+      (await openMenu({ getByTestId })).getByTestId(TESTIDS.roomGuideButton('avalon')),
+    );
     expect(getByRole('dialog', { name: '阿瓦隆玩法' })).toBeVisible();
 
     proposeAndSettleVote(game, 'reject', false);
@@ -444,8 +453,9 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     const { queryByTestId, getByTestId, getByRole } = render(screenElement(session), {
       wrapper: AvalonRoomTestProviders,
     });
-    fireEvent.click(getByTestId(TESTIDS.roomManualButton));
-    fireEvent.click(getByTestId(TESTIDS.roomGuideButton('avalon')));
+    fireEvent.click(
+      (await openMenu({ getByTestId })).getByTestId(TESTIDS.roomGuideButton('avalon')),
+    );
     const phase = game.state.phase;
     if (phase.kind !== 'nominate') throw new Error('expected nominate');
     const seats = Array.from({ length: phase.requiredSize }, (_, seat) => seat);
@@ -467,8 +477,9 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     const { queryByTestId, getByTestId, getByRole } = render(screenElement(session), {
       wrapper: AvalonRoomTestProviders,
     });
-    fireEvent.click(getByTestId(TESTIDS.roomManualButton));
-    fireEvent.click(getByTestId(TESTIDS.roomGuideButton('avalon')));
+    fireEvent.click(
+      (await openMenu({ getByTestId })).getByTestId(TESTIDS.roomGuideButton('avalon')),
+    );
     proposeAndSettleVote(game, 'approve');
     await pushState(push, game.state);
 

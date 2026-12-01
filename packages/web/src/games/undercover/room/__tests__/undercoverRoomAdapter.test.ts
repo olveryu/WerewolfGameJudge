@@ -9,7 +9,7 @@ import {
 } from '@game-judge/game-engine/games/undercover/public';
 import { act, renderHook } from '@testing-library/react';
 
-import { confirmAction, confirmView } from '@/features/room/confirm';
+import { confirmView } from '@/features/room/confirm';
 import { createBotTakeoverCapability } from '@/features/room/model/RoomCapabilities';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
 import { hostTaskBody } from '@/test-utils/hostTask';
@@ -33,9 +33,6 @@ import {
 } from '../undercoverRoomAdapter';
 
 vi.mock('@/features/room/confirm', () => ({
-  confirmAction: vi.fn((input: { onShown?: (generation: number | null) => void }) =>
-    input.onShown?.(17),
-  ),
   confirmView: vi.fn((input: { onShown?: (generation: number | null) => void }) =>
     input.onShown?.(17),
   ),
@@ -369,25 +366,15 @@ it('selects directly for confirmation, cancels without submission and invalidate
     openProfile: vi.fn(),
     takeOverBots: createBotTakeoverCapability(true, vi.fn()),
   });
-  const pendingSelection = createUndercoverHostManagement({
-    state,
-    capabilities,
-    controls: { ...result.current, isSelecting: false },
-    review: null,
-  });
-  expect(pendingSelection.pendingActionKeys).toEqual(['select-player']);
-  const activeSelection = createUndercoverHostManagement({
+  // The elimination is the host's task: the seats are live, with no key to enter or leave a mode.
+  const selection = createUndercoverHostManagement({
     state,
     capabilities,
     controls: result.current,
     review: null,
   });
-  expect(activeSelection.pendingActionKeys).toEqual([]);
-  expect(activeSelection.task).toEqual({
-    kind: 'message',
-    text: '请选择要出局的玩家',
-    escapeActionKey: 'cancel-selection',
-  });
+  expect(selection.pendingActionKeys).toEqual([]);
+  expect(selection.task).toEqual({ kind: 'message', text: '点座位选择出局的玩家' });
   act(() => result.current.cancelRevelation());
   expect(result.current.isSelecting).toBe(true);
   expect(result.current.selectedSeat).toBeNull();
@@ -460,18 +447,7 @@ it('allows repeated words with one round-bound command after confirmation', asyn
       isSubmitting: false,
     }),
   );
-  vi.mocked(confirmAction).mockClear();
-  act(() => result.current.allowRepeated());
-  expect(session.dispatch).not.toHaveBeenCalled();
-  const confirmation = vi.mocked(confirmAction).mock.calls.at(-1)?.[0];
-  if (confirmation === undefined) throw new Error('Expected confirmation');
-  expect(confirmation).toMatchObject({
-    label: '允许重复词对',
-    body: '当前分类没有未使用词对。只对下一局生效，之后各局仍按去重设置。',
-  });
-  await act(async () => {
-    await confirmation.onConfirm();
-  });
+  await act(async () => result.current.allowRepeated());
   expect(session.dispatch).toHaveBeenCalledTimes(1);
   expect(session.dispatch).toHaveBeenCalledWith(
     { type: 'undercover.round.allowRepeated', roundId: preparing.pendingRound.roundId },
@@ -825,17 +801,14 @@ describe('createUndercoverHostManagement task body', () => {
     expect(startAction.state.reason).not.toContain('机器人');
   });
 
-  it('offers the round start once the room is full and gates its press with a confirm', () => {
-    vi.mocked(confirmAction).mockClear();
+  it('offers the round start once the room is full, with its confirmation declared', () => {
     const { model } = buildFor(lobbyState(true));
     const step = hostTaskBody(model);
     if (step?.kind !== 'action' || step.action.state.kind !== 'ready')
       throw new Error('expected a ready task action');
-    step.action.state.onPress();
-    expect(confirmAction).toHaveBeenCalledWith({
-      label: '分配角色？',
+    expect(step.action.confirmation).toEqual({
+      title: '分配角色？',
       body: '将为每位玩家分配词卡',
-      onConfirm: expect.any(Function) as unknown,
     });
   });
 
@@ -889,13 +862,11 @@ describe('createUndercoverHostManagement task body', () => {
     expect(body.actions.map((action) => action.label)).toEqual(['本局复盘', '重新开始']);
     const restart = body.actions[1];
     if (restart?.state.kind !== 'ready') throw new Error('Expected enabled restart');
-    restart.state.onPress();
-    expect(confirmAction).toHaveBeenCalledWith({
-      label: '重新开始？',
+    expect(restart.confirmation).toEqual({
+      title: '重新开始？',
       body: expect.stringContaining('本局已结算') as unknown,
       tone: 'danger',
-      confirmText: '重新开始',
-      onConfirm: expect.any(Function) as unknown,
+      confirmLabel: '重新开始',
     });
   });
 

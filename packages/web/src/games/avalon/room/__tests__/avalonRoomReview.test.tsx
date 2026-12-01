@@ -72,7 +72,7 @@ function expectAvalonReviewDialog() {
 }
 
 describe('AvalonRoomScreen review', () => {
-  it('keeps room information entries available during mandatory Assassin picking', () => {
+  it('keeps room information entries available during mandatory Assassin picking', async () => {
     const finished = playAvalonTestGame(3);
     const assassin = Object.entries(finished.roles).find(([, role]) => role === 'assassin');
     if (assassin === undefined) throw new Error('Expected the dealt Assassin role');
@@ -84,9 +84,10 @@ describe('AvalonRoomScreen review', () => {
 
     renderRoom(state, avalonTestSeatUser(assassinSeat));
 
-    expect(screen.getByTestId(TESTIDS.avalonHistoryButton)).toBeVisible();
-    fireEvent.click(screen.getByTestId(TESTIDS.roomManualButton));
-    expect(screen.getByTestId(TESTIDS.roomGuideButton('avalon'))).toBeVisible();
+    fireEvent.click(screen.getByTestId(TESTIDS.roomMenuButton));
+    const menu = within(await screen.findByTestId(TESTIDS.roomMenuSheet));
+    expect(menu.getByTestId(TESTIDS.avalonHistoryButton)).toBeVisible();
+    expect(menu.getByTestId(TESTIDS.roomGuideButton('avalon'))).toBeVisible();
   });
 
   it('offers no review while the game runs', () => {
@@ -130,10 +131,13 @@ describe('AvalonRoomScreen review', () => {
     await waitFor(() => expect(screen.queryByTestId(TESTIDS.roomReviewDialog)).toBeNull());
   });
 
-  it('gives the ended host exactly one review entry, in the host task panel', () => {
+  it('gives the ended host exactly one review entry, in the action zone', () => {
     renderRoom(playAvalonTestGame(3), avalonTestSeatUser(0));
-    fireEvent.click(screen.getByTestId(TESTIDS.roomMoreActionsButton));
-    expect(screen.getAllByRole('button', { name: '本局复盘' })).toHaveLength(1);
+    expect(
+      within(screen.getByTestId(TESTIDS.roomActionZone)).getAllByRole('button', {
+        name: '本局复盘',
+      }),
+    ).toHaveLength(1);
     expect(screen.queryByTestId(TESTIDS.roomReviewOpenButton)).toBeNull();
     fireEvent.click(screen.getByTestId(TESTIDS.roomReviewHostAction));
     expectAvalonReviewDialog();
