@@ -339,18 +339,15 @@ it('selects directly for confirmation, cancels without submission and invalidate
       isSelecting: true,
     }).getSeat(1).highlight,
   ).toBe('selected');
-  // The bottom panel stays the host's own participant surface during
-  // selection; the instruction and the cancel live on the host task card.
+  // Choosing who is out runs on the seats for the whole phase; the host keeps their own word card.
   expect(
     createUndercoverPlayerActions(
       result.current,
       state,
       { userId: 'host', isHost: true, seat: getUndercoverUserSeat(state, 'host') },
       null,
-    ),
-  ).toMatchObject({
-    actions: [],
-  });
+    ).actions.map((action) => action.key),
+  ).toEqual(['card']);
   const capabilities = createUndercoverRoomCapabilities({
     state,
     isHost: true,

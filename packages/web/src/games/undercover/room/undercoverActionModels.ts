@@ -87,10 +87,10 @@ export function createUndercoverPlayerActions(
     controls.controlledSeat !== null
       ? `查看${formatSeat(controls.controlledSeat)}词卡`
       : '查看词卡';
-  // 词卡只属于参赛座位
-  // （含被接管座位）。出局选人是房主在座位盘上直接完成的，不占玩家行动。
+  // 词卡只属于参赛座位（含被接管座位）。出局选人是房主在座位盘上直接完成的，
+  // 整个进行阶段都开着，不占玩家行动，也不收起词卡。
   const viewCardAction = resolveViewIdentityAction({
-    isVisible: controls.canViewCard && !controls.isSelecting,
+    isVisible: controls.canViewCard,
     label: cardLabel,
     onPress: controls.openCard,
   });

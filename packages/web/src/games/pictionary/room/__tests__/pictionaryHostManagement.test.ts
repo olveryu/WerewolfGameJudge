@@ -159,7 +159,8 @@ describe('createPictionaryHostManagement task body', () => {
     const openReview = vi.fn();
     const { model } = build(playPictionaryTestRound(), { isEnabled: true, onPress: openReview });
     expect(model.actions.map((action) => action.key)).toEqual(['review', 'restart']);
-    expect(model.task).toBeNull();
+    expect(model.task).toEqual({ kind: 'choice', actionKeys: ['review', 'restart'] });
+    expect(model.pendingActionKeys).toEqual([]);
     const [review, restart] = model.actions;
     if (review?.state.kind !== 'ready') throw new Error('expected an enabled review action');
     expect(review.testID).toBe('room-review-host-action');
