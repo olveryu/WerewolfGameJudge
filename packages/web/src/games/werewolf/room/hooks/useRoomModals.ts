@@ -14,7 +14,6 @@ import type {
 } from '@game-judge/game-engine/games/werewolf/public';
 import { useCallback, useState } from 'react';
 
-import { confirmView } from '@/features/room/confirm';
 import { showDismissAlert } from '@/utils/alertPresets';
 
 interface UseRoomModalsDeps {
@@ -24,12 +23,6 @@ interface UseRoomModalsDeps {
   readonly getLastNightInfo: () => string;
   /** Grants the seats access to the review; resolves true when committed. */
   readonly grantReviewAccess: (allowedSeats: readonly number[]) => Promise<boolean>;
-  /**
-   * Whether the game has ended. Confirmation copy only warns about the
-   * sheriff election while an election can still be affected; at Ended
-   * that warning is meaningless and drops out.
-   */
-  readonly isGameEnded: boolean;
   /**
    * Fired when the viewer confirms viewing the last-night info in its
    * dialog — the panel flow's first step completes on this confirm,
@@ -43,7 +36,7 @@ interface RoomModalsState {
   readonly openGrant: () => void;
   readonly closeGrant: () => void;
   readonly grantSeatsAccess: (allowedSeats: readonly number[]) => Promise<void>;
-  readonly showLastNightInfo: (label?: string) => void;
+  readonly showLastNightInfo: () => void;
   readonly showAnnouncement: (announcement: WerewolfDaytimeAnnouncement) => void;
   readonly showPersonalView: (view: WerewolfPersonalDaytimeView) => void;
 }
@@ -52,7 +45,6 @@ export function useRoomModals({
   gameSequence,
   getLastNightInfo,
   grantReviewAccess,
-  isGameEnded,
   onLastNightInfoConfirmed,
 }: UseRoomModalsDeps): RoomModalsState {
   // The picker belongs to the game it opened in; the sequence only grows,
@@ -74,34 +66,20 @@ export function useRoomModals({
     [gameSequence, grantReviewAccess],
   );
 
-  const showLastNightInfo = useCallback(
-    (label = '查看昨夜信息') => {
-      confirmView({
-        label,
-        body: isGameEnded ? undefined : '昨夜信息可能影响警长竞选。',
-        onView: () => {
-          showDismissAlert('昨夜信息', getLastNightInfo(), async () => {
-            await onLastNightInfoConfirmed();
-          });
-        },
-      });
-    },
-    [getLastNightInfo, isGameEnded, onLastNightInfoConfirmed],
-  );
+  // Each of these shows its content at once: the action that opens it declares the question
+  // (先问再看), and the surface showing the action has already asked it.
+  const showLastNightInfo = useCallback(() => {
+    showDismissAlert('昨夜信息', getLastNightInfo(), async () => {
+      await onLastNightInfoConfirmed();
+    });
+  }, [getLastNightInfo, onLastNightInfoConfirmed]);
 
   const showAnnouncement = useCallback((announcement: WerewolfDaytimeAnnouncement) => {
-    confirmView({
-      label: `查看${announcement.title}`,
-      onView: () => showDismissAlert(announcement.title, announcement.message),
-    });
+    showDismissAlert(announcement.title, announcement.message);
   }, []);
 
   const showPersonalView = useCallback((view: WerewolfPersonalDaytimeView) => {
-    confirmView({
-      label: view.label,
-      body: view.prompt,
-      onView: () => showDismissAlert(view.title, view.text),
-    });
+    showDismissAlert(view.title, view.text);
   }, []);
 
   return {

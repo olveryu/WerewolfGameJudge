@@ -27,7 +27,6 @@ import { createFakeBgm } from '@/test-utils/fakeBgm';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
 import { successfulRoomCommand } from '@/test-utils/roomCommand';
 import { TESTIDS } from '@/testids';
-import { alertStore, dismissAlert } from '@/utils/alert';
 import { showNoticeToast } from '@/utils/alertPresets';
 
 import { useAvalonRoomState } from '../useAvalonRoomState';
@@ -223,15 +222,11 @@ describe('useAvalonRoomState takeover dispatch discipline', () => {
       (action) => action.testID === TESTIDS.roomViewIdentityButton,
     );
     if (viewRole?.state.kind !== 'ready') throw new Error('view-role action missing or disabled');
+    // The action declares 先问再看; its press is what runs once the viewer has agreed.
+    expect(viewRole.confirmation).toMatchObject({ confirmLabel: '查看' });
     const openRole = viewRole.state.onPress;
     await act(async () => {
       openRole();
-    });
-    const confirmation = alertStore.getSnapshot();
-    if (confirmation === null) throw new Error('expected role viewing confirmation');
-    await act(async () => {
-      await confirmation.buttons.find((button) => button.text === '查看')?.onPress?.();
-      dismissAlert(confirmation.generation);
     });
     expect(dispatch).not.toHaveBeenCalled();
     await act(async () => {

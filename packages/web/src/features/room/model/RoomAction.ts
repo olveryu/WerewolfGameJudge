@@ -41,6 +41,21 @@ export interface RoomActionConfirmation {
   readonly confirmLabel?: string;
 }
 
+/**
+ * The confirmation of an action that shows private or spoiling information: ask first, then show
+ * (先问再看). The question is the action's label with a question mark; the confirm key reads 查看.
+ *
+ * @param label the action's label, e.g. 「查看身份」
+ * @param body only an extra consequence of viewing now; omitted when there is none
+ */
+export function viewConfirmation(label: string, body?: string): RoomActionConfirmation {
+  return {
+    title: label.endsWith('？') ? label : `${label}？`,
+    ...(body === undefined ? {} : { body }),
+    confirmLabel: '查看',
+  };
+}
+
 export interface RoomAction {
   readonly key: string;
   readonly label: string;

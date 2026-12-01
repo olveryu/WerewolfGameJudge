@@ -26,7 +26,11 @@ import {
   seatShortageReason,
   viewedProgressReason,
 } from '@/features/room/model/hostManagementActions';
-import type { RoomActionConfirmation, RoomHostAction } from '@/features/room/model/RoomAction';
+import {
+  type RoomActionConfirmation,
+  type RoomHostAction,
+  viewConfirmation,
+} from '@/features/room/model/RoomAction';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
 import type {
   RoomHostManagementModel,
@@ -401,6 +405,9 @@ function createPostGameActions(input: WerewolfHostManagementInput): RoomHostActi
     category: 'host',
     testID: TESTIDS.shareReviewButton,
   } as const;
+  // 先问再看：昨夜信息在竞选还能受影响时提醒一句，终局后这句没有意义。
+  const lastNightBody =
+    input.roomStatus === GameStatus.Ended ? undefined : '昨夜信息可能影响警长竞选。';
   const announcementActions: RoomHostAction[] =
     input.announcements.length === 0
       ? []
@@ -412,6 +419,7 @@ function createPostGameActions(input: WerewolfHostManagementInput): RoomHostActi
               icon: 'moon-outline',
               category: 'resource',
               testID: TESTIDS.lastNightDeathsButton,
+              confirmation: viewConfirmation('查看昨夜死讯', lastNightBody),
             },
             input.onLastNightDeaths,
           ),
@@ -423,6 +431,7 @@ function createPostGameActions(input: WerewolfHostManagementInput): RoomHostActi
                 icon: 'information-circle-outline',
                 category: 'resource',
                 testID: TESTIDS.werewolfAnnouncementButton(announcement.key),
+                confirmation: viewConfirmation(`查看${announcement.title}`),
               },
               () => input.onAnnouncement(announcement),
             ),
@@ -437,6 +446,7 @@ function createPostGameActions(input: WerewolfHostManagementInput): RoomHostActi
         icon: 'moon-outline',
         category: 'resource',
         testID: TESTIDS.lastNightInfoButton,
+        confirmation: viewConfirmation('查看昨夜信息', lastNightBody),
       },
       input.onLastNightInfo,
     ),

@@ -1,9 +1,10 @@
 /**
  * Shared dialog entry contract (docs/step-action-interface.md I7, §9).
  *
- * Game code asks for confirmation only through the shared entries
- * `confirmAction` / `confirmView` in `features/room/confirm.ts`, so every
- * game's dialogs follow the same title, body and button rules. Single-button
+ * Game code asks for confirmation in a dialog only through the shared entry
+ * `confirmAction` in `features/room/confirm.ts` (room actions declare theirs
+ * instead; see `RoomAction.confirmation`), so every game's dialogs follow the
+ * same title, body and button rules. Single-button
  * notices (`showErrorToast`, `showDismissAlert`, `showPrompt`) stay allowed.
  * The allowlist names each exception with its reason and the exact count.
  */
@@ -32,7 +33,7 @@ function listSourceFiles(directory: string): string[] {
 }
 
 describe('Shared dialog entry', () => {
-  it('routes game confirmations through confirmAction / confirmView', () => {
+  it('routes game confirmation dialogs through confirmAction', () => {
     const directCalls: Record<string, number> = {};
     for (const file of listSourceFiles(GAMES_ROOT)) {
       const count = readFileSync(file, 'utf8').match(BANNED_DIALOG_CALL)?.length ?? 0;

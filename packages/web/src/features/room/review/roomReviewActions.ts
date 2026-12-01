@@ -7,7 +7,7 @@
 import { TESTIDS } from '@/testids';
 
 import { HOST_ACTION_KEYS } from '../model/hostManagementActions';
-import type { RoomHostAction, RoomPlayerAction } from '../model/RoomAction';
+import type { RoomActionConfirmation, RoomHostAction, RoomPlayerAction } from '../model/RoomAction';
 import type { RoomViewer } from '../model/RoomViewer';
 import { REVIEW_TITLE } from './reviewCopy';
 
@@ -19,9 +19,21 @@ const REVIEW_ICON = 'document-text-outline';
  * viewer may not read it.
  */
 export type RoomReviewEntry = { readonly isPending?: boolean } & (
-  | { readonly isEnabled: true; readonly onPress: () => void }
+  | {
+      readonly isEnabled: true;
+      /** Opens the review. Runs after the viewer agrees when `confirmation` is declared. */
+      readonly onPress: () => void;
+      /** The game's question before a spoiling review; the surface showing the entry asks it. */
+      readonly confirmation?: RoomActionConfirmation;
+    }
   | { readonly isEnabled: false; readonly disabledReason: string }
 );
+
+function declaredConfirmation(entry: RoomReviewEntry) {
+  return entry.isEnabled && entry.confirmation !== undefined
+    ? { confirmation: entry.confirmation }
+    : {};
+}
 
 /** The review as a bottom button. A review is public to its readers, so the audience is `anyone`. */
 export function buildReviewBottomButton(entry: RoomReviewEntry): RoomPlayerAction {
@@ -33,6 +45,7 @@ export function buildReviewBottomButton(entry: RoomReviewEntry): RoomPlayerActio
     category: 'resource',
     testID: TESTIDS.roomReviewOpenButton,
     opensDialog: true,
+    ...declaredConfirmation(entry),
     state: entry.isEnabled
       ? { kind: 'ready', onPress: entry.onPress }
       : { kind: 'blocked', reason: entry.disabledReason },
@@ -61,6 +74,7 @@ export function buildReviewHostAction(entry: RoomReviewEntry): RoomHostAction {
     category: 'resource',
     testID: TESTIDS.roomReviewHostAction,
     opensDialog: true,
+    ...declaredConfirmation(entry),
     state: entry.isEnabled
       ? { kind: 'ready', onPress: entry.onPress }
       : { kind: 'blocked', reason: entry.disabledReason },

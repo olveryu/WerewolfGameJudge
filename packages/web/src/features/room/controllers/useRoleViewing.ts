@@ -9,7 +9,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { toast } from '@/components/AppToaster';
-import { confirmView } from '@/features/room/confirm';
 import { log } from '@/utils/logger';
 
 import { deriveRemainingRevealCards } from '../model/RevealRoleData';
@@ -138,22 +137,19 @@ export function useRoleViewing({
     // A second tap while the card is open or the confirmation is in flight
     // is the same request already being served; it is not an error.
     if (card !== null || isPending || isSubmitting) return;
-    confirmView({
-      label: '查看身份',
-      onView: () => {
-        if (latestScope.current !== scopeKey) {
-          toast.error('身份已变化，请重新查看。');
-          return;
-        }
-        setView((previous) => ({
-          ...previous,
-          card: {
-            shouldPlayAnimation: !hasViewed,
-            remainingCards: deriveRemainingRevealCards(occupiedSeatCount, viewedSeatCount),
-          },
-        }));
+    // The view-identity action declared its question and the viewer agreed; an identity that
+    // changed while the question was open is not the one they agreed to see.
+    if (latestScope.current !== scopeKey) {
+      toast.error('身份已变化，请重新查看。');
+      return;
+    }
+    setView((previous) => ({
+      ...previous,
+      card: {
+        shouldPlayAnimation: !hasViewed,
+        remainingCards: deriveRemainingRevealCards(occupiedSeatCount, viewedSeatCount),
       },
-    });
+    }));
   }, [
     card,
     effectiveSeat,

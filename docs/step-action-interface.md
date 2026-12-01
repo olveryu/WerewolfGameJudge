@@ -589,7 +589,7 @@ export interface StepInteraction {
 - `pendingResult` 非空时行动区自动显示结果，按钮“知道了”，点了提交确认。刷新后仍会出现，直到确认。
 - 选座草稿跨刷新保留，键为步骤、serial 和动作 key。
 - 确认进行中如果 `presentation` 的 `stepId` 或 `serial` 变了，行动区收起确认并提示 A17 那一句，不提交。提交没有送达（网络失败）时确认留在行动区供重试。
-- 用现有的 `useSeatPicking`、`resolveSeatPickTap`；确认和待读信息是行动区的交互（`RoomZoneInteraction`），不再经过 `confirmAction` / `confirmView` / `showDismissAlert`。
+- 用现有的 `useSeatPicking`、`resolveSeatPickTap`；确认和待读信息是行动区的交互（`RoomZoneInteraction`），不再经过 `confirmAction` / `showDismissAlert`。
 
 检查：客户端步骤渲染目录和狼人杀房间夜间代码里不许出现角色 id 字面量（AST 检查，名单取自引擎的角色 id 列表）。
 
@@ -600,26 +600,19 @@ export interface StepInteraction {
 其他 8 个游戏不用步骤机制，文案仍在客户端。2026-11-30 起，房间操作的确认由操作自己**声明**
 （`RoomAction.confirmation`：标题、正文、语气、确认键文字），行动区就地提问，菜单里的操作弹窗提问；
 行动模型文件不得引入 `confirmAction`（`eslint.config.mjs` 的 `ROOM_ACTION_MODELS`）。
-下面两个共享入口保留给不在行动模型里的提问（如查看身份的先问再看、游戏面板内的确认）：
+查看类操作的「先问再看」同样是声明（`viewConfirmation(label, body?)`：标题是操作文字加问号，确认键「查看」，正文只写额外后果，
+如 B8「昨夜信息可能影响警长竞选。」），原来的共享入口 `confirmView` 已删除（2026-12-01，A22）。
+下面这个共享入口保留给菜单的弹窗提问和游戏面板内的确认：
 
 ```ts
 // packages/web/src/features/room/confirm.ts
-/** 标题固定为“{手牌文字}？”，调用方不能自己传标题。 */
+/** 标题固定为“{操作文字}？”，调用方不能自己传标题。 */
 export function confirmAction(input: {
   readonly label: string;
   readonly body?: string;
   readonly tone?: 'default' | 'danger';
   readonly confirmText?: string;
   readonly onConfirm: () => void | Promise<void>;
-  readonly onCancel?: () => void;
-  readonly onShown?: (generation: number | null) => void;
-}): void;
-
-/** 先问再看：标题固定为“{手牌文字}？”，按钮“取消／查看”。正文只写额外后果（如 B8“昨夜信息可能影响警长竞选。”）。 */
-export function confirmView(input: {
-  readonly label: string;
-  readonly body?: string;
-  readonly onView: () => void | Promise<void>;
   readonly onCancel?: () => void;
   readonly onShown?: (generation: number | null) => void;
 }): void;

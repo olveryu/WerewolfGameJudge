@@ -130,8 +130,29 @@ describe('resolveViewIdentityAction / buildViewIdentityButton', () => {
       icon: 'eye-outline',
       category: 'resource',
       testID: TESTIDS.roomViewIdentityButton,
+      // 先问再看: the question is declared, and the surface showing the action asks it.
+      confirmation: { title: '查看身份？', confirmLabel: '查看' },
       state: { kind: 'ready', onPress },
     });
+  });
+
+  it('carries the extra consequence in the question and asks nothing for public content', () => {
+    const onPress = () => {};
+    const surface = { key: 'view', audience: 'anyone', isSubmitting: false } as const;
+    expect(
+      buildViewIdentityButton(
+        { label: '查看负伤状态', prompt: '请在自己发言结束后再查看', onPress },
+        surface,
+      ).confirmation,
+    ).toEqual({ title: '查看负伤状态？', body: '请在自己发言结束后再查看', confirmLabel: '查看' });
+    const publicAction = resolveViewIdentityAction({
+      isVisible: true,
+      label: '查看题目',
+      onPress,
+      asksFirst: false,
+    });
+    if (publicAction === null) throw new Error('expected a resolved action');
+    expect(buildViewIdentityButton(publicAction, surface).confirmation).toBeUndefined();
   });
 
   it('omits the testID key entirely when the surface has none', () => {

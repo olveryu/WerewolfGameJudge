@@ -14,7 +14,7 @@ import { PanelDialog } from '@/components/PanelDialog';
 import { PickerSheet } from '@/components/PickerSheet';
 import { RoleCardDialog } from '@/features/room/components/RoleCard';
 import { RoleRevealAnimator } from '@/features/room/components/RoleRevealEffects/RoleRevealAnimator';
-import { confirmView } from '@/features/room/confirm';
+import { confirmAction } from '@/features/room/confirm';
 import { TESTIDS } from '@/testids';
 import { alertStore } from '@/utils/alert';
 import { debugLogStore } from '@/utils/debugLogStore';
@@ -139,7 +139,11 @@ function OpenedFromConfirmation({ dialog, onClose }: { dialog: Case; onClose: Cl
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button onClick={() => confirmView({ label: '查看身份', onView: () => setOpen(true) })}>
+      <button
+        onClick={() =>
+          confirmAction({ label: '查看身份', confirmText: '查看', onConfirm: () => setOpen(true) })
+        }
+      >
         ask
       </button>
       {open &&

@@ -1,7 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
 
-import { alertStore, dismissAlert } from '@/utils/alert';
-
 import { useRoleViewing } from '../useRoleViewing';
 
 interface Props {
@@ -19,21 +17,10 @@ function renderViewing(initial: Props) {
   });
 }
 
-async function chooseView() {
-  const alert = alertStore.getSnapshot();
-  const view = alert?.buttons[1]?.onPress;
-  if (alert === null || view === undefined) throw new Error('Missing identity view prompt');
-  await act(async () => view());
-  act(() => dismissAlert(alert.generation));
-}
-
-afterEach(() => {
-  const alert = alertStore.getSnapshot();
-  if (alert !== null) dismissAlert(alert.generation);
-});
-
+// The question before viewing (先问再看) is declared on the view-identity action and asked by
+// the surface showing it; `open` runs once the viewer has agreed.
 describe('useRoleViewing', () => {
-  it('does not disclose or submit on cancellation, and records the first view only after acknowledgement', async () => {
+  it('shows the card on open and records the first view only after acknowledgement', async () => {
     let resolveViewed: (value: boolean) => void = () => undefined;
     const submitViewed = vi.fn(() => new Promise<boolean>((resolve) => (resolveViewed = resolve)));
     const { result } = renderViewing({
@@ -44,16 +31,8 @@ describe('useRoleViewing', () => {
       isSubmitting: false,
       submitViewed,
     });
-    act(() => result.current.open());
-    const alert = alertStore.getSnapshot();
-    expect(alert?.buttons.map((button) => button.text)).toEqual(['取消', '查看']);
-    if (alert === null) throw new Error('Missing identity prompt');
-    act(() => dismissAlert(alert.generation));
     expect(result.current.isOpen).toBe(false);
-    expect(submitViewed).not.toHaveBeenCalled();
-
     act(() => result.current.open());
-    await chooseView();
     expect(result.current.isOpen).toBe(true);
     expect(result.current.shouldPlayAnimation).toBe(true);
     expect(result.current.remainingCards).toBe(4);
@@ -76,13 +55,12 @@ describe('useRoleViewing', () => {
       submitViewed,
     });
     act(() => result.current.open());
-    await chooseView();
     await act(async () => result.current.close());
     expect(result.current.isOpen).toBe(true);
     expect(result.current.isPending).toBe(false);
   });
 
-  it('asks before a repeat view and closes without another submission', async () => {
+  it('reopens a viewed card without the animation and closes without another submission', async () => {
     const submitViewed = vi.fn(async () => true);
     const { result } = renderViewing({
       effectiveSeat: 2,
@@ -93,8 +71,7 @@ describe('useRoleViewing', () => {
       submitViewed,
     });
     act(() => result.current.open());
-    expect(result.current.isOpen).toBe(false);
-    await chooseView();
+    expect(result.current.isOpen).toBe(true);
     expect(result.current.shouldPlayAnimation).toBe(false);
     expect(result.current.remainingCards).toBe(1);
     act(() => result.current.close());
@@ -113,9 +90,10 @@ describe('useRoleViewing', () => {
       submitViewed,
     };
     const { result, rerender } = renderViewing(props);
-    act(() => result.current.open());
+    // The viewer agreed to see seat 2's identity; by the time the answer arrives the seat changed.
+    const openAgreedCard = result.current.open;
     rerender({ ...props, effectiveSeat: 4 });
-    await chooseView();
+    act(() => openAgreedCard());
     expect(result.current.isOpen).toBe(false);
     expect(submitViewed).not.toHaveBeenCalled();
   });
@@ -150,7 +128,6 @@ describe('useRoleViewing', () => {
     const { result, rerender } = renderViewing(props);
 
     act(() => result.current.open());
-    await chooseView();
     expect(result.current.isConfirmationDisabled).toBe(false);
 
     rerender({ ...props, isSubmitting: true });

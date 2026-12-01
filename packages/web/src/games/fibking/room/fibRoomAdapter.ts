@@ -37,10 +37,11 @@ import {
   seatShortageReason,
   viewedProgressReason,
 } from '@/features/room/model/hostManagementActions';
-import type {
-  RoomActionAudience,
-  RoomHostAction,
-  RoomPlayerAction,
+import {
+  type RoomActionAudience,
+  type RoomHostAction,
+  type RoomPlayerAction,
+  viewConfirmation,
 } from '@/features/room/model/RoomAction';
 import {
   createRoomSetupCapabilities,
@@ -493,6 +494,8 @@ export function createFibPlayerActions(input: FibBottomActionsInput): RoomPlayer
         isVisible: true,
         label: input.viewerSeat === null ? '查看题目' : VIEW_IDENTITY_LABEL,
         onPress: input.openIdentity,
+        // 题目对观战者是公开信息，直接打开；在座玩家看的是自己的身份，先问再看。
+        asksFirst: input.viewerSeat !== null,
       });
       if (viewIdentityAction !== null) {
         primary.push(
@@ -516,13 +519,17 @@ export function createFibPlayerActions(input: FibBottomActionsInput): RoomPlayer
         throw new Error('[FAIL-FAST] FibKing ended round has no review entry');
       }
       secondary.push(
-        enabledButton(
-          'view-result',
-          '查看结果',
-          'anyone',
-          TESTIDS.fibViewResultButton,
-          input.openIdentity,
-        ),
+        {
+          ...enabledButton(
+            'view-result',
+            '查看结果',
+            'anyone',
+            TESTIDS.fibViewResultButton,
+            input.openIdentity,
+          ),
+          // 在座玩家的结果卡带着自己的身份，先问再看；观战者看到的是公开结果。
+          ...(input.viewerSeat === null ? {} : { confirmation: viewConfirmation('查看结果') }),
+        },
         ...buildViewerReviewBottomButtons(input.review, { isHost: input.isHost }),
       );
       break;

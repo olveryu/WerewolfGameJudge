@@ -8,9 +8,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 
 import { toast } from '@/components/AppToaster';
-import { confirmView } from '@/features/room/confirm';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
-import { useScopedAlert } from '@/features/room/hooks/useScopedAlert';
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
 
 async function requestUndercoverRestart(
@@ -138,9 +136,6 @@ export function useUndercoverRoundControls({
     state.phase === 'preparing' || state.phase === 'preparationFailed'
       ? state.pendingRound.roundId
       : state.round?.roundId;
-  const trackConfirmationAlert = useScopedAlert(
-    JSON.stringify([cardKey, state.phase, roundId, state.hostUserId]),
-  );
   const confirmCard = () => {
     if (state.phase !== 'viewing' || card === null)
       throw new Error('Card confirmation requires a viewing participant');
@@ -185,17 +180,13 @@ export function useUndercoverRoundControls({
       card !== null && state.phase === 'viewing' && !state.round.confirmedSeats.includes(card.seat),
     openCard: () => {
       if (cardKey === null) throw new Error('No permitted Undercover word card');
-      confirmView({
-        label: '查看词卡',
-        onShown: trackConfirmationAlert,
-        onView: () => {
-          if (latestCardKey.current !== cardKey) {
-            toast.error('词卡已变化，请重新查看。');
-            return;
-          }
-          setVisibleCardKey(cardKey);
-        },
-      });
+      // The word-card action declared its question and the viewer agreed; a card that changed
+      // while the question was open is not the one they agreed to see.
+      if (latestCardKey.current !== cardKey) {
+        toast.error('词卡已变化，请重新查看。');
+        return;
+      }
+      setVisibleCardKey(cardKey);
     },
     closeCard,
     confirmCard,

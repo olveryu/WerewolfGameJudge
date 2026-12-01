@@ -26,7 +26,6 @@ function createDeps(
     grantReviewAccess: async () => {
       throw new Error('Unexpected review grant');
     },
-    isGameEnded: false,
     onLastNightInfoConfirmed: async () => true,
     ...overrides,
   };
@@ -101,21 +100,12 @@ describe('useRoomModals review-access grant picker', () => {
   });
 });
 
-describe('useRoomModals last-night info confirmation', () => {
+// The question before viewing is declared on the host action and asked by the surface showing it;
+// these hooks show the content once the viewer has agreed.
+describe('useRoomModals last-night info', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
-
-  function pressLastNightInfoConfirm() {
-    const confirmCall = mockShowAlertWithGeneration.mock.calls.find(
-      (call) => call[0] === '查看昨夜信息？',
-    );
-    const confirmButton = confirmCall?.[2]?.find(({ text }) => text === '查看');
-    expect(confirmButton).toBeDefined();
-    act(() => {
-      void confirmButton?.onPress?.();
-    });
-  }
 
   it('completes the flow only after the info has been viewed and acknowledged', () => {
     const onLastNightInfoConfirmed = vi.fn(async () => true);
@@ -126,15 +116,6 @@ describe('useRoomModals last-night info confirmation', () => {
     const { result } = renderHook(() => useRoomModals(deps));
 
     act(() => result.current.showLastNightInfo());
-
-    expect(mockShowAlertWithGeneration).toHaveBeenCalledWith(
-      '查看昨夜信息？',
-      '昨夜信息可能影响警长竞选。',
-      [expect.objectContaining({ text: '取消' }), expect.objectContaining({ text: '查看' })],
-    );
-    expect(onLastNightInfoConfirmed).not.toHaveBeenCalled();
-
-    pressLastNightInfoConfirm();
 
     expect(onLastNightInfoConfirmed).not.toHaveBeenCalled();
     expect(mockShowAlertWithGeneration).toHaveBeenCalledWith(
@@ -149,7 +130,7 @@ describe('useRoomModals last-night info confirmation', () => {
     expect(onLastNightInfoConfirmed).toHaveBeenCalledTimes(1);
   });
 
-  it('reveals another announcement independently without acknowledging deaths', async () => {
+  it('reveals another announcement independently without acknowledging deaths', () => {
     const onLastNightInfoConfirmed = vi.fn(async () => true);
     const deps = createDeps({ onLastNightInfoConfirmed });
     const { result } = renderHook(() => useRoomModals(deps));
@@ -163,31 +144,11 @@ describe('useRoomModals last-night info confirmation', () => {
         message: '3号被诅咒（放逐+1票）',
       }),
     );
-    const confirmation = mockShowAlertWithGeneration.mock.calls.find(
-      (call) => call[0] === '查看乌鸦信息？',
-    );
-    expect(onLastNightInfoConfirmed).not.toHaveBeenCalled();
-    await act(async () => {
-      await confirmation?.[2]?.find(({ text }) => text === '查看')?.onPress?.();
-    });
     expect(onLastNightInfoConfirmed).not.toHaveBeenCalled();
     expect(mockShowAlertWithGeneration).toHaveBeenCalledWith(
       '乌鸦信息',
       '3号被诅咒（放逐+1票）',
       expect.anything(),
-    );
-  });
-
-  it('drops the election warning once the game has ended', () => {
-    const deps = createDeps({ isGameEnded: true });
-    const { result } = renderHook(() => useRoomModals(deps));
-
-    act(() => result.current.showLastNightInfo());
-
-    expect(mockShowAlertWithGeneration).toHaveBeenCalledWith(
-      '查看昨夜信息？',
-      '',
-      expect.any(Array),
     );
   });
 });
