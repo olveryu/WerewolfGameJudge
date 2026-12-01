@@ -55,7 +55,10 @@ describe('Werewolf witch antidote', () => {
     const state = witchState(2);
     const { mock, view } = await mountBoardNightState(state, 9);
     expect(view.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('3号被狼人袭击');
+    // A tapped seat is a poison target, never the antidote's.
     await tapSeat(view, 5);
+    expect(harness.getLastEvent()?.title).toContain('6号');
+    await harness.pressButton('取消');
     expect(mock.dispatch).not.toHaveBeenCalled();
     await pressStepAction(view, 'antidote');
     expect(harness.getLastEvent()?.title).toBe('对3号用解药？');
@@ -93,9 +96,7 @@ describe('Werewolf witch antidote', () => {
       if (!witchCanSelfHeal) {
         const save = view.getByTestId(TESTIDS.stepInteractionButton('antidote'));
         expect(save).toHaveAttribute('aria-disabled', 'true');
-        expect(view.getByTestId(TESTIDS.roomHandUnavailableReason)).toHaveTextContent(
-          '本局规则不允许自救',
-        );
+        expect(view.getByTestId(TESTIDS.roomActionZone)).toHaveTextContent('本局规则不允许自救');
         expect(mock.dispatch).not.toHaveBeenCalled();
       } else {
         expect(harness.getLastEvent()?.title).toBe('对10号用解药？');

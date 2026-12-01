@@ -1,4 +1,4 @@
-/** Host sub-hand commands report their submission on the entry that opened them. */
+/** A host command issued from the menu reports its submission on its own row. */
 
 import { GameStatus } from '@game-judge/game-engine/games/werewolf/public';
 import { act } from '@testing-library/react';
@@ -8,6 +8,7 @@ import {
   click,
   createWerewolfRoomMock,
   mountWerewolfRoom,
+  openRoomMenu,
   recordAlerts,
   RoomScreenTestHarness,
 } from '@/games/werewolf/room/__tests__/harness';
@@ -17,7 +18,7 @@ import { TESTIDS } from '@/testids';
 vi.mock('@/contexts/AuthContext', () => import('./harness/testAuthContext'));
 
 describe('Werewolf host entry submission', () => {
-  it('spins the host entry while filling bots and restores it after a failed delivery', async () => {
+  it('spins the menu row while filling bots and restores it after a failed delivery', async () => {
     const harness = new RoomScreenTestHarness();
     const detachAlerts = recordAlerts(harness);
     let settle: ((outcome: WerewolfDispatchOutcome) => void) | null = null;
@@ -43,27 +44,24 @@ describe('Werewolf host entry submission', () => {
       });
       const screen = await mountWerewolfRoom(mock);
 
-      await click(screen.getByTestId(TESTIDS.roomMoreActionsButton));
-      await click(screen.getByTestId(TESTIDS.roomFillBotsButton));
+      await click((await openRoomMenu(screen)).getByTestId(TESTIDS.roomFillBotsButton));
       // The confirmation resolves only once the held delivery settles.
       const confirmation = harness.startPressingButton('确定');
-
-      const entry = screen.getByTestId(TESTIDS.roomMoreActionsButton);
-      expect(entry).toHaveAttribute('aria-busy', 'true');
       expect(mock.dispatch).toHaveBeenCalledWith({ type: 'room.seat.fillBots' }, expect.anything());
-      expect(entry).toHaveAttribute('aria-disabled', 'true');
-      expect(entry).toHaveFocus();
-      await click(entry);
-      expect(screen.queryByTestId(TESTIDS.roomFillBotsButton)).not.toBeInTheDocument();
+
+      const row = (await openRoomMenu(screen)).getByTestId(TESTIDS.roomFillBotsButton);
+      expect(row).toHaveAttribute('aria-busy', 'true');
+      expect(row).toHaveAttribute('aria-disabled', 'true');
+      await click(row);
+      expect(mock.dispatch).toHaveBeenCalledOnce();
 
       await act(async () => {
         settle?.({ kind: 'undelivered', commandId: 'fill-bots', cause: 'network' });
         await confirmation;
       });
-      expect(entry).toHaveAttribute('aria-busy', 'false');
-      expect(entry).not.toHaveAttribute('aria-disabled');
-      await click(entry);
-      expect(screen.getByTestId(TESTIDS.roomFillBotsButton)).toBeInTheDocument();
+      const restored = screen.getByTestId(TESTIDS.roomFillBotsButton);
+      expect(restored).toHaveAttribute('aria-busy', 'false');
+      expect(restored).not.toHaveAttribute('aria-disabled');
     } finally {
       detachAlerts();
     }
