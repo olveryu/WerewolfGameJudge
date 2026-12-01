@@ -160,16 +160,19 @@ describe('offline game preview', () => {
   it('restarts back to preparation keeping the host seat', async () => {
     const game = getPreviewGame('toolbox');
     render(<PreviewScreen game={game} phase="drawn" viewer="host" page="room" />);
-    fireEvent.click(await screen.findByRole('button', { name: /主持管理/ }));
+    fireEvent.click(await screen.findByRole('button', { name: '菜单' }));
+    const restart = await screen.findByRole('button', { name: '重新开始' });
     expect(screen.queryByRole('button', { name: '重开身份牌' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '重新开始' }));
+    fireEvent.click(restart);
     const confirm = await screen.findByRole('alertdialog', { name: '重新开始？' });
     fireEvent.click(within(confirm).getByRole('button', { name: '重新开始' }));
     expect(await screen.findByText('已入座')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '取消入座' })).toBeInTheDocument();
+    // Leaving the seat is optional once seated: it is a row of the menu, not a key to press.
+    fireEvent.click(await screen.findByRole('button', { name: '菜单' }));
+    expect(await screen.findByRole('button', { name: '取消入座' })).toBeInTheDocument();
   });
 
-  it('lets only the host start, and seats join through the shared hand', async () => {
+  it('lets only the host start, and seats join through the action zone', async () => {
     const game = getPreviewGame('toolbox');
     const { unmount } = render(
       <PreviewScreen game={game} phase="preparing" viewer="spectator" page="room" />,
@@ -177,12 +180,13 @@ describe('offline game preview', () => {
     expect(await screen.findByText('请入座')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '入座' }));
     expect(await screen.findByText('已入座')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '取消入座' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /主持管理/ })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: '菜单' }));
+    expect(await screen.findByRole('button', { name: '取消入座' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '清空座位' })).not.toBeInTheDocument();
     unmount();
     render(<PreviewScreen game={game} phase="preparing" viewer="host" page="room" />);
-    fireEvent.click(await screen.findByRole('button', { name: /主持管理/ }));
-    expect(screen.getByRole('button', { name: '清空座位' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: '菜单' }));
+    expect(await screen.findByRole('button', { name: '清空座位' })).toBeInTheDocument();
   });
 
   it('keeps spectators from using tools after the session starts', async () => {

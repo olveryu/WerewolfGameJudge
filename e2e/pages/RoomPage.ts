@@ -339,15 +339,6 @@ export class RoomPage {
     await this.clickRoomAction(TESTIDS.roomSettingsButton);
   }
 
-  /** Whether the Host is offered 昨夜信息 in the action zone (the night has ended). */
-  async isLastNightInfoVisible(): Promise<boolean> {
-    return this.actionZone
-      .getByTestId(TESTIDS.lastNightInfoButton)
-      .waitFor({ state: 'visible', timeout: 3000 })
-      .then(() => true)
-      .catch(() => false);
-  }
-
   /** Take a screenshot and attach to test info. */
   async screenshot(testInfo: TestInfo, name: string) {
     const screenshot = await this.page.screenshot();

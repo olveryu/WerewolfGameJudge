@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import { TESTIDS } from '../../packages/web/src/testids';
 import { closeAll } from '../fixtures/app.fixture';
 import { setupNPlayerGame } from '../helpers/multi-player';
 import { dismissPrompt, viewLastNightInfo, waitForHostAudioAck } from '../helpers/night-driver';
@@ -161,7 +162,8 @@ test('first-day sheriff election resolves a tie with public authoritative histor
     );
 
     await hostElection.closeDetails();
-    expect(await hostRoom.isLastNightInfoVisible()).toBe(true);
+    // The night has ended and the Host has read its information: it stays reachable as a query.
+    await hostRoom.expectRoomAction(TESTIDS.lastNightInfoButton, '查看昨夜信息');
     await hostRoom.screenshot(testInfo, 'sheriff-election-completed.png');
   } finally {
     await closeAll(setup.fixture);
