@@ -6,7 +6,6 @@ import { expect, type Page, test } from '@playwright/test';
 import { FETCH_RETRY_BASE_MS, FETCH_RETRY_COUNT } from '../../packages/web/src/config/networkRetry';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { closeAll, createPlayerContexts } from '../fixtures/app.fixture';
-import { pressAlertButton } from '../helpers/alerts';
 import { observeCommandFrames } from '../helpers/command-frames';
 import {
   closeReviewDialog,
@@ -14,6 +13,7 @@ import {
   expectWeChatImageShare,
   readPngSize,
 } from '../helpers/image-sharing';
+import { pressPromptButton } from '../helpers/prompts';
 import { setOffline } from '../helpers/resilience';
 import { HomePage } from '../pages/HomePage';
 import { PictionaryConfigPage } from '../pages/PictionaryConfigPage';
@@ -153,8 +153,7 @@ test.describe('Pictionary', () => {
         await config.createRoom();
         await hostRoom.waitForReady('host');
 
-        await hostPage.getByTestId(TESTIDS.roomManualButton).click();
-        await hostPage.getByTestId(TESTIDS.roomGuideButton('pictionary')).click();
+        await hostRoom.clickRoomAction(TESTIDS.roomGuideButton('pictionary'));
         const guide = hostPage.getByTestId(TESTIDS.gameGuideScreenRoot('pictionary'));
         await expect(guide.getByTestId(TESTIDS.gameGuideHeading)).toHaveText(
           '画得像不像不重要，传得离谱才有趣',
@@ -162,7 +161,7 @@ test.describe('Pictionary', () => {
         await expect(guide).toContainText('接龙流程');
         await hostPage.screenshot({ path: test.info().outputPath('pictionary-guide.png') });
         await hostPage.getByTestId(TESTIDS.roomDialogCloseButton).click();
-        await expect(hostPage.getByTestId(TESTIDS.roomManualButton)).toBeFocused();
+        await expect(guide).toBeHidden();
         await hostRoom.waitForReady('host');
 
         const roomCode = await hostRoom.getRoomCode();
@@ -486,10 +485,7 @@ test.describe('Pictionary', () => {
       await hostRoom.seatAt(0);
       await guestRoom.joinViaCode(await hostRoom.getRoomCode());
       await guestRoom.seatAt(1);
-      await hostRoom.clickHostManagementActionAndConfirm(
-        TESTIDS.roomFillBotsButton,
-        '填充机器人？',
-      );
+      await hostRoom.clickRoomActionAndConfirm(TESTIDS.roomFillBotsButton, '填充机器人？');
       await hostRoom.startRound();
       await hostPage.getByTestId(TESTIDS.pictionaryTextInput).fill('保留的原始题目');
       // Step 2 never hands a seat its own chain, and every other prompt was empty.
@@ -502,9 +498,8 @@ test.describe('Pictionary', () => {
         guestRoom.expectDrawingStep(2, RELAY_STEP_COUNT),
       ]);
       await hostRoom.drawStroke(1);
-      await hostPage.getByTestId(TESTIDS.roomStageMenuButton).click();
-      await hostPage.getByTestId(TESTIDS.restartButton).click();
-      await pressAlertButton(hostPage, {
+      await hostRoom.clickRoomAction(TESTIDS.restartButton);
+      await pressPromptButton(hostPage, {
         title: '重新开始？',
         buttonIndex: 1,
         buttonLabel: '重新开始',

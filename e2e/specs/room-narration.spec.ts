@@ -9,6 +9,7 @@ import {
   gateCommandFrames,
   observeCommandFrames,
 } from '../helpers/command-frames';
+import { expectNoPrompt, pressPromptButton } from '../helpers/prompts';
 import { BoardPickerPage } from '../pages/BoardPickerPage';
 import { ConfigPage } from '../pages/ConfigPage';
 import { HomePage } from '../pages/HomePage';
@@ -120,11 +121,9 @@ for (const gameId of ['werewolf', 'avalon'] as const) {
           await page
             .getByTestId(TESTIDS.stepInteractionButton(AVALON_NIGHT_VIEW_ACTION_KEY))
             .click();
-          await expect(page.getByTestId(TESTIDS.alertTitle)).toHaveText('查看坏人互认？');
-          await page.getByTestId(TESTIDS.alertButton(1)).click();
-          await expect(page.getByTestId(TESTIDS.alertTitle)).toHaveText('坏人互认');
-          await page.getByTestId(TESTIDS.alertButton(0)).click();
-          await expect(page.getByTestId(TESTIDS.alertModal)).toBeHidden();
+          await pressPromptButton(page, { title: '查看坏人互认？', buttonIndex: 1 });
+          await pressPromptButton(page, { title: '坏人互认', buttonIndex: 0 });
+          await expectNoPrompt(page);
           await expect(page.getByTestId(TESTIDS.actionMessage)).toHaveCount(0);
           await expect(page.getByTestId(TESTIDS.audioWaitingMessage)).toHaveText(
             AUDIO_WAITING_LABEL,

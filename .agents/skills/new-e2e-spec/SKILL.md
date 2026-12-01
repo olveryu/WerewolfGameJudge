@@ -81,7 +81,7 @@ is missing or listed twice. Selectors come from `TESTIDS` in
 
 ### 4. Follow the interaction rules
 
-- No `force: true` for normal interactions; the only exception shape is the disabled-state press in `e2e/specs/drawguess.spec.ts:181` (see `references/rules-and-verification.md`; `.agents/skills/new-e2e-spec/scripts/check-e2e.sh` reports any other occurrence).
+- No `force: true`: no spec uses it, and `.agents/skills/new-e2e-spec/scripts/check-e2e.sh` reports any occurrence. Prove a blocked key does nothing by focusing it and pressing Enter (see `references/rules-and-verification.md`).
 - `page.waitForTimeout()` in new specs is polling cadence ≤300 ms only, except resilience duration-holds where the held duration is itself the test condition (see `e2e/specs/resilience-reconnect.spec.ts`).
 - `console.log` in a spec fails the `no-console` rule in `eslint.config.mjs` (exempted only in `e2e/helpers/diagnostics.ts`); attach evidence with `testInfo.attach()`.
 - Skipped/focused tests are forbidden on CI by `forbidOnly` in `playwright.config.ts` (CI).

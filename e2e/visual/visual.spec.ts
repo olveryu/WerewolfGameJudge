@@ -291,7 +291,7 @@ appTest.describe('Visual — signed-in pages', () => {
     const room = new RoomPage(page);
     await room.seatAt(0);
     // Werewolf is the one game whose specs fill seats with bots (e2e rules).
-    await room.clickHostManagementActionAndConfirm(TESTIDS.roomFillBotsButton, '填充机器人？');
+    await room.clickRoomActionAndConfirm(TESTIDS.roomFillBotsButton, '填充机器人？');
     await room.expectSeatCount(12);
     await room.expectSeatOccupied(11);
     await expectPage(page, 'werewolf-room-lobby-12', { avatars: true });
@@ -375,7 +375,7 @@ appTest.describe('Visual — fixed-state rooms', () => {
 
   appTest('avalon review', async ({ app }) => {
     const room = await enterFixtureRoom(app.page, 'avalon', avalonEndedFixture());
-    await room.clickHostManagementAction(TESTIDS.roomReviewHostAction);
+    await room.clickRoomAction(TESTIDS.roomReviewHostAction);
     await expect(app.page.getByTestId(TESTIDS.roomReviewDialog)).toContainText('坏人获胜');
     await expectPage(app.page, 'avalon-review');
   });

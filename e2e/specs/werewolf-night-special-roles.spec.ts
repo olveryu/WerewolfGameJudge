@@ -2,12 +2,11 @@ import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { expect, test } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
-import { readAlertText } from '../helpers/alerts';
 import {
   chooseFirstEnabledBottomCard,
   clickNightButton,
   clickSeatAndConfirm,
-  dismissAlert,
+  dismissPrompt,
   driveGroupConfirmAck,
   driveMultiSelect,
   driveWolfDisabledEmptyVote,
@@ -21,6 +20,7 @@ import {
   waitForRoleTurn,
 } from '../helpers/night-driver';
 import { withSetup } from '../helpers/night-setup';
+import { readPromptText } from '../helpers/prompts';
 
 /**
  * Werewolf Night E2E — Special roles: bottom cards & lovers.
@@ -79,7 +79,7 @@ test.describe('Werewolf Night — Special Roles: TreasureMaster', () => {
           waitForRoleTurn(pages[tmIdx]!, 'treasureMasterChoose', pages));
 
         // Dismiss the "盗宝大师行动" info alert
-        await dismissAlert(pages[tmIdx]!);
+        await dismissPrompt(pages[tmIdx]!);
 
         // Click "选择底牌" button in bottom action panel
         await clickNightButton(pages[tmIdx]!, 'chooseCard', '选择底牌');
@@ -96,15 +96,15 @@ test.describe('Werewolf Night — Special Roles: TreasureMaster', () => {
         // === Step 3: Poisoner & Seer (if they are players, not bottom cards) ===
         if (poisonerIdx !== -1) {
           await waitForRoleTurn(pages[poisonerIdx]!, 'poisonerPoison', pages, 60_000);
-          await dismissAlert(pages[poisonerIdx]!);
+          await dismissPrompt(pages[poisonerIdx]!);
           await clickNightButton(pages[poisonerIdx]!, 'skip', '不用技能');
-          await dismissAlert(pages[poisonerIdx]!);
+          await dismissPrompt(pages[poisonerIdx]!);
         }
         if (seerIdx !== -1) {
           await waitForRoleTurn(pages[seerIdx]!, 'seerCheck', pages, 60_000);
-          await dismissAlert(pages[seerIdx]!);
+          await dismissPrompt(pages[seerIdx]!);
           await clickNightButton(pages[seerIdx]!, 'skip', '不用技能');
-          await dismissAlert(pages[seerIdx]!);
+          await dismissPrompt(pages[seerIdx]!);
         }
 
         // === Step 4: Night should end ===
@@ -168,7 +168,7 @@ test.describe('Werewolf Night — Special Roles: Thief & Cupid', () => {
           await test.step('Thief turn should be detected', () =>
             waitForRoleTurn(pages[thiefIdx]!, 'thiefChoose', pages));
 
-          await dismissAlert(pages[thiefIdx]!);
+          await dismissPrompt(pages[thiefIdx]!);
 
           // Click "选择底牌" in bottom action panel
           await clickNightButton(pages[thiefIdx]!, 'chooseCard', '选择底牌');
@@ -247,10 +247,10 @@ test.describe('Werewolf Night — Special Roles: Thief & Cupid', () => {
             const thiefSeat = roleMap.get(thiefIdx)!.seat;
             await clickSeatAndConfirm(pages[seerIdx]!, thiefSeat);
 
-            const revealText = await readAlertText(pages[seerIdx]!);
+            const revealText = await readPromptText(pages[seerIdx]!);
             expect(revealText).toContain(formatSeat(thiefSeat));
             expect(revealText).toContain(expectedFaction);
-            await dismissAlert(pages[seerIdx]!);
+            await dismissPrompt(pages[seerIdx]!);
           });
         }
 
@@ -328,15 +328,15 @@ test.describe('Werewolf Night — Special Roles: Poisoner Override Feedback', ()
         // === Step 3: Poisoner & Seer skip their skills ===
         if (poisonerIdx !== -1) {
           await waitForRoleTurn(pages[poisonerIdx]!, 'poisonerPoison', pages, 60_000);
-          await dismissAlert(pages[poisonerIdx]!);
+          await dismissPrompt(pages[poisonerIdx]!);
           await clickNightButton(pages[poisonerIdx]!, 'skip', '不用技能');
-          await dismissAlert(pages[poisonerIdx]!);
+          await dismissPrompt(pages[poisonerIdx]!);
         }
         if (seerIdx !== -1) {
           await waitForRoleTurn(pages[seerIdx]!, 'seerCheck', pages, 60_000);
-          await dismissAlert(pages[seerIdx]!);
+          await dismissPrompt(pages[seerIdx]!);
           await clickNightButton(pages[seerIdx]!, 'skip', '不用技能');
-          await dismissAlert(pages[seerIdx]!);
+          await dismissPrompt(pages[seerIdx]!);
         }
 
         // === Step 4: Night should end ===

@@ -1,10 +1,9 @@
 import { expect, test } from '@playwright/test';
 
-import { TESTIDS } from '../../packages/web/src/testids';
-import { readAlertText } from '../helpers/alerts';
 import {
   clickNightButton,
-  dismissAlert,
+  confirmNightAction,
+  dismissPrompt,
   driveGroupConfirmAck,
   driveWolfVote,
   findAllRolePageIndices,
@@ -15,6 +14,7 @@ import {
   waitForRoleTurn,
 } from '../helpers/night-driver';
 import { withSetup } from '../helpers/night-setup';
+import { readPromptText } from '../helpers/prompts';
 
 /**
  * Night Roles E2E — Seed Wolf infection.
@@ -67,29 +67,24 @@ test.describe('Werewolf Night — Seed Wolf (种狼)', () => {
           await test.step('Seed Wolf infection turn should become active', () =>
             waitForRoleTurn(pages[seedWolfPageIndex]!, 'seedWolfInfect', pages));
 
-          await dismissAlert(pages[seedWolfPageIndex]!);
+          await dismissPrompt(pages[seedWolfPageIndex]!);
           await clickNightButton(
             pages[seedWolfPageIndex]!,
             'confirm',
             `感染${infectionTargetSeat + 1}号`,
           );
 
-          const confirmation = await readAlertText(pages[seedWolfPageIndex]!);
+          const confirmation = await readPromptText(pages[seedWolfPageIndex]!);
           expect(confirmation).toContain(`${infectionTargetSeat + 1}号`);
-          const infectButton = pages[seedWolfPageIndex]!.getByTestId(TESTIDS.alertButton(1));
-          await expect(infectButton).toHaveText('确定');
-          await infectButton.click();
+          await confirmNightAction(pages[seedWolfPageIndex]!);
         });
 
         await test.step('seer finishes the last ordinary role action', async () => {
           await test.step('Seer turn should become active', () =>
             waitForRoleTurn(pages[seerPageIndex]!, 'seerCheck', pages));
-          await dismissAlert(pages[seerPageIndex]!);
+          await dismissPrompt(pages[seerPageIndex]!);
           await clickNightButton(pages[seerPageIndex]!, 'skip', '不用技能');
-          await expect(pages[seerPageIndex]!.getByTestId(TESTIDS.alertModal)).toBeVisible({
-            timeout: 5000,
-          });
-          await dismissAlert(pages[seerPageIndex]!);
+          await confirmNightAction(pages[seerPageIndex]!);
         });
 
         await test.step('every player acknowledges the final infection result', async () => {

@@ -5,7 +5,7 @@ import { TESTIDS } from '../../packages/web/src/testids';
 import {
   clickNightButton,
   clickSeatAndConfirm,
-  dismissAlert,
+  dismissPrompt,
   driveWolfVote,
   findAllRolePageIndices,
   findRolePageIndex,
@@ -86,7 +86,7 @@ test.describe('Werewolf Night — Scarlet Bee', () => {
             ),
           );
           expect(await viewLastNightInfo(setup.hostPage)).toContain(publicMark);
-          await dismissAlert(setup.hostPage);
+          await dismissPrompt(setup.hostPage);
         });
 
         await test.step('The public mark stays visible when sheriff registration begins', async () => {

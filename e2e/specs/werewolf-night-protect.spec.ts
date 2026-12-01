@@ -4,7 +4,8 @@ import { TESTIDS } from '../../packages/web/src/testids';
 import {
   clickNightButton,
   clickSeatAndConfirm,
-  dismissAlert,
+  confirmNightAction,
+  dismissPrompt,
   driveWolfVote,
   expectUnavailableNightAction,
   findAllRolePageIndices,
@@ -14,6 +15,7 @@ import {
   waitForRoleTurn,
 } from '../helpers/night-driver';
 import { withSetup } from '../helpers/night-setup';
+import { expectNoPrompt } from '../helpers/prompts';
 
 /**
  * Night Roles E2E — Protection / Immunity effect coverage.
@@ -114,15 +116,11 @@ test.describe('Werewolf Night — Protection / Immunity', () => {
           waitForRoleTurn(pages[witchIdx]!, 'witchAction', pages));
 
         // Dismiss the witch info alert (shows kill info)
-        await dismissAlert(pages[witchIdx]!);
+        await dismissPrompt(pages[witchIdx]!);
 
         await clickNightButton(pages[witchIdx]!, 'save', `对${killTarget + 1}号用解药`);
 
-        // Confirm the save
-        await expect(pages[witchIdx]!.getByTestId(TESTIDS.alertModal)).toBeVisible({
-          timeout: 5000,
-        });
-        await dismissAlert(pages[witchIdx]!);
+        await confirmNightAction(pages[witchIdx]!);
 
         // Night should end with peaceful night
         await waitForNightEnd(pages);
@@ -259,11 +257,11 @@ test.describe('Werewolf Night — Protection / Immunity', () => {
           '你被狼人袭击，本局规则不允许自救',
         );
         await expectUnavailableNightAction(pages[witchIdx]!, 'antidote', '本局规则不允许自救');
-        await expect(pages[witchIdx]!.getByTestId(TESTIDS.alertModal)).not.toBeVisible();
+        await expectNoPrompt(pages[witchIdx]!);
 
         // Witch skips (no save, no poison)
         await clickNightButton(pages[witchIdx]!, 'skip', '不用技能');
-        await dismissAlert(pages[witchIdx]!);
+        await dismissPrompt(pages[witchIdx]!);
 
         // Night ends — witch dies
         await waitForNightEnd(pages);
@@ -304,7 +302,7 @@ test.describe('Werewolf Night — Protection / Immunity', () => {
           for (const wolfIndex of wolfIndices) {
             const wolfPage = pages[wolfIndex]!;
             await waitForRoleTurn(wolfPage, 'wolfKill', pages);
-            await clickNightButton(wolfPage, 'wolfKill', '袭击');
+            // The attack is the step's only seat action: the seats are live at once.
             const restrictedSeat = wolfPage.getByTestId(TESTIDS.seatTilePressable(skSeat));
             const reason = '该角色不能被狼人直接袭击';
             await expect(restrictedSeat).toHaveAttribute('aria-disabled', 'true');
@@ -312,7 +310,6 @@ test.describe('Werewolf Night — Protection / Immunity', () => {
             await expect(wolfPage.getByTestId(TESTIDS.seatSelectionReason(skSeat))).toHaveText(
               reason,
             );
-            await clickNightButton(wolfPage, 'cancelSeatSelection', '取消选座');
           }
         });
 
@@ -364,7 +361,7 @@ test.describe('Werewolf Night — Protection / Immunity', () => {
 
         // Witch's turn — dismiss save info, then poison spiritKnight
         await waitForRoleTurn(pages[witchIdx]!, 'witchAction', pages);
-        await dismissAlert(pages[witchIdx]!);
+        await dismissPrompt(pages[witchIdx]!);
         await clickSeatAndConfirm(pages[witchIdx]!, skSeat);
 
         // Night ends
@@ -414,9 +411,9 @@ test.describe('Werewolf Night — Protection / Immunity', () => {
 
         // Witch skips (don't save DC)
         await waitForRoleTurn(pages[witchIdx]!, 'witchAction', pages);
-        await dismissAlert(pages[witchIdx]!);
+        await dismissPrompt(pages[witchIdx]!);
         await clickNightButton(pages[witchIdx]!, 'skip', '不用技能');
-        await dismissAlert(pages[witchIdx]!);
+        await dismissPrompt(pages[witchIdx]!);
 
         // Night ends — both DC and dream target should be dead (link death)
         await waitForNightEnd(pages);

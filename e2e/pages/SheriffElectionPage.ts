@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
-import { confirmAlert } from '../helpers/alerts';
+import { confirmPrompt } from '../helpers/prompts';
 import { anySeatTestId } from '../helpers/ui';
 import { RoomPage } from './RoomPage';
 
@@ -35,9 +35,8 @@ export class SheriffElectionPage {
   async openDetails(): Promise<void> {
     const hud = this.page.getByTestId(TESTIDS.sheriffElectionHud);
     await expect(hud).toBeVisible();
-    const detailsCard = this.page.getByTestId(TESTIDS.sheriffDetailsButton);
-    await expect(detailsCard).toHaveAttribute('data-card-category', 'resource');
-    await detailsCard.click();
+    // The details are a query: they live in the menu, never among the keys of the action zone.
+    await new RoomPage(this.page).clickRoomAction(TESTIDS.sheriffDetailsButton);
     await expect(this.page.getByTestId(TESTIDS.sheriffElectionDialog)).toBeVisible();
   }
 
@@ -53,36 +52,39 @@ export class SheriffElectionPage {
     }
   }
 
-  /** Assert the Host's personal registration action and distinct phase-advance command. */
+  /**
+   * Assert the Host's action zone during registration: the personal registration key, then the
+   * Host's own keys (close registration, review grant), each a full touch target inside the
+   * viewport and reachable by keyboard. The identity card is not a key here, and neither is the
+   * last-night info once the Host has read it: both are rows of the menu.
+   */
   async expectHostRegistrationActions(personalAction: 'register' | 'cancel'): Promise<void> {
     await this.closeDetails();
+    const room = new RoomPage(this.page);
+    const zone = room.actionZone;
     const personalLabel = personalAction === 'register' ? '报名上警' : '撤回报名';
-    const personalButton = this.page.getByTestId(
+    const personalButton = zone.getByTestId(
       personalAction === 'register'
         ? TESTIDS.sheriffRegisterButton
         : TESTIDS.sheriffCancelRegistrationButton,
     );
-    const advanceLabel = '结束报名';
-    const hostManagementButton = this.page.getByTestId(TESTIDS.roomMoreActionsButton);
+    const advanceButton = zone.getByTestId(TESTIDS.sheriffAdvanceButton);
+    const grantButton = zone.getByTestId(TESTIDS.shareReviewButton);
     await expect(personalButton).toHaveText(personalLabel, { timeout: 15_000 });
     await expect(personalButton).toBeEnabled();
-    await expect(hostManagementButton).toContainText(/更多操作|主持管理/);
-    const identityButton = this.page.getByTestId(TESTIDS.roomViewIdentityButton);
-    await expect(identityButton).toHaveAttribute('data-card-category', 'resource');
-    const personalBounds = await personalButton.boundingBox();
-    const identityBounds = await identityButton.boundingBox();
-    if (personalBounds === null || identityBounds === null) {
-      throw new Error('Sheriff action and identity cards must have layout bounds');
-    }
-    expect(personalBounds.x).toBeLessThan(identityBounds.x);
+    await expect(zone.getByTestId(TESTIDS.roomViewIdentityButton)).toHaveCount(0);
     await this.expectVisibleButtonLabel(personalButton, personalLabel);
-    await this.expectVisibleButtonLabel(hostManagementButton, '主持管理');
+    await expect(advanceButton).toHaveAccessibleName('结束报名');
+    await expect(advanceButton).toBeEnabled();
+    await expect(grantButton).toHaveAccessibleName('授权玩家查看');
+    await expect(zone.getByTestId(TESTIDS.lastNightInfoButton)).toHaveCount(0);
 
     const viewport = this.page.viewportSize();
     if (viewport === null) throw new Error('Room action checks require a viewport');
-    for (const button of [personalButton, hostManagementButton]) {
+    for (const button of [personalButton, advanceButton, grantButton]) {
+      await button.scrollIntoViewIfNeeded();
       const bounds = await button.boundingBox();
-      if (bounds === null) throw new Error('Room action button must have layout bounds');
+      if (bounds === null) throw new Error('Room action key must have layout bounds');
       expect(bounds.height).toBeGreaterThanOrEqual(44);
       expect(bounds.width).toBeGreaterThanOrEqual(44);
       expect(bounds.x).toBeGreaterThanOrEqual(0);
@@ -93,38 +95,15 @@ export class SheriffElectionPage {
     }
 
     await personalButton.focus();
-    await this.expectReachableByTab(hostManagementButton);
-    const room = new RoomPage(this.page);
-    const hostManagementPanel = await room.openHostManagement();
-    const advanceButton = hostManagementPanel.getByTestId(TESTIDS.sheriffAdvanceButton);
-    const grantButton = hostManagementPanel.getByTestId(TESTIDS.shareReviewButton);
-    const infoButton = hostManagementPanel.getByTestId(TESTIDS.lastNightInfoButton);
-    await expect(advanceButton).toHaveAccessibleName(advanceLabel);
-    await expect(advanceButton).toBeEnabled();
-    await expect(grantButton).toHaveAccessibleName('授权玩家查看');
-    await expect(grantButton).toBeEnabled();
-    await expect(infoButton).toHaveAccessibleName('查看昨夜信息');
-    for (const button of [advanceButton, grantButton, infoButton]) {
-      const bounds = await button.boundingBox();
-      if (bounds === null) throw new Error('Host action must have layout bounds');
-      expect(bounds.height).toBeGreaterThanOrEqual(44);
-      expect(bounds.width).toBeGreaterThanOrEqual(44);
-      expect(bounds.x).toBeGreaterThanOrEqual(0);
-      expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width);
-      expect(
-        Math.min(bounds.y + bounds.height, viewport.height) - Math.max(bounds.y, 0),
-      ).toBeGreaterThanOrEqual(44);
+    for (const button of [advanceButton, grantButton]) {
+      await personalButton.focus();
+      await this.expectReachableByTab(button);
     }
-
-    await advanceButton.focus();
-    await this.expectReachableByTab(infoButton);
-    const outlineStyle = await infoButton.evaluate(
+    const outlineStyle = await grantButton.evaluate(
       (element) => getComputedStyle(element).outlineStyle,
     );
     expect(outlineStyle).not.toBe('none');
-    await this.expectReachableByTab(grantButton);
-
-    await room.closeHostManagement();
+    await room.expectRoomAction(TESTIDS.lastNightInfoButton, '查看昨夜信息');
   }
 
   private async expectReachableByTab(target: Locator): Promise<void> {
@@ -169,7 +148,7 @@ export class SheriffElectionPage {
     await this.closeDetails();
     const button = this.page.getByTestId(TESTIDS.sheriffRegisterButton);
     await button.click();
-    await confirmAlert(this.page, '报名上警？');
+    await confirmPrompt(this.page, '报名上警？');
     await expect(button).not.toBeVisible({ timeout: 15_000 });
   }
 
@@ -177,23 +156,23 @@ export class SheriffElectionPage {
     await this.closeDetails();
     const button = this.page.getByTestId(TESTIDS.sheriffWithdrawButton);
     await button.click();
-    await confirmAlert(this.page, '退水？');
+    await confirmPrompt(this.page, '退水？');
     await expect(button).not.toBeVisible({ timeout: 15_000 });
   }
 
   async advance(): Promise<void> {
     await this.closeDetails();
     const room = new RoomPage(this.page);
-    await room.clickHostManagementActionAndConfirm(TESTIDS.sheriffAdvanceButton, '结束发言？');
-    await room.expectHostManagementClosed();
+    await room.clickRoomActionAndConfirm(TESTIDS.sheriffAdvanceButton, '结束发言？');
+    await room.expectMenuClosed();
   }
 
   /** Close registration; the advance action asks the Host to confirm first. */
   async endRegistration(): Promise<void> {
     await this.closeDetails();
     const room = new RoomPage(this.page);
-    await room.clickHostManagementActionAndConfirm(TESTIDS.sheriffAdvanceButton, '结束报名？');
-    await room.expectHostManagementClosed();
+    await room.clickRoomActionAndConfirm(TESTIDS.sheriffAdvanceButton, '结束报名？');
+    await room.expectMenuClosed();
   }
 
   async voteFor(candidateSeat: number): Promise<void> {
@@ -339,15 +318,14 @@ export class SheriffElectionPage {
   /** Keep an unsubmitted note open across a public result. */
   async openNoteDraft(text: string): Promise<void> {
     await this.closeDetails();
-    await this.page.getByTestId(TESTIDS.roomManualButton).click();
-    await this.page.getByTestId(TESTIDS.werewolfNotepadButton).click();
+    await new RoomPage(this.page).clickRoomAction(TESTIDS.werewolfNotepadButton);
     await this.page.getByTestId(TESTIDS.werewolfNotepadVoteNotes).fill(text);
   }
 
   async expectNoteDraftAndClose(text: string): Promise<void> {
     await expect(this.page.getByTestId(TESTIDS.werewolfNotepadVoteNotes)).toHaveValue(text);
     await this.page.getByTestId(TESTIDS.roomDialogCloseButton).click();
-    await expect(this.page.getByTestId(TESTIDS.roomManualButton)).toBeFocused();
+    await expect(this.page.getByTestId(TESTIDS.werewolfNotepadVoteNotes)).toBeHidden();
   }
 
   async expectCanVote(canVote: boolean): Promise<void> {

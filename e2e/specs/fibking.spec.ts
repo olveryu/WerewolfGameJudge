@@ -139,14 +139,14 @@ test.describe('FibKing', () => {
       await hostRoom.waitForReady('host');
 
       // Seat-readiness gate: all 4 real players seated, no bots involved.
-      await hostRoom.expectHostManagementAction(TESTIDS.assignRolesButton, '分配角色');
+      await hostRoom.expectRoomAction(TESTIDS.assignRolesButton, '分配角色');
 
       // Kicking one seated player must not remove the others.
       await hostRoom.kickPlayer(2);
       await hostRoom.expectSeatOccupied(3);
       await firstBatchRooms[1]!.expectNotSeated();
       await firstBatchRooms[1]!.seatAt(2);
-      await hostRoom.expectHostManagementAction(TESTIDS.assignRolesButton, '分配角色');
+      await hostRoom.expectRoomAction(TESTIDS.assignRolesButton, '分配角色');
 
       await hostRoom.screenshot(testInfo, 'fibking-lobby-four-player.png');
       await hostRoom.startRound();

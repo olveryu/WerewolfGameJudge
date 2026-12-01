@@ -3,9 +3,9 @@ import { expect, test, type TestInfo } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
 import { closeAll } from '../fixtures/app.fixture';
-import { pressAlertButton } from '../helpers/alerts';
 import { ensureAnonLogin } from '../helpers/home';
 import { setupNPlayerGame } from '../helpers/multi-player';
+import { pressPromptButton } from '../helpers/prompts';
 import { gotoWithRetry } from '../helpers/ui';
 import { waitForRoomScreenReady } from '../helpers/waits';
 import { runNightFlowFor, runNightFlowLoop } from '../pages/NightFlowPage';
@@ -50,7 +50,7 @@ async function dismissContinueOverlayIfVisible(page: Page): Promise<boolean> {
       () => false,
     );
   if (!isVisible) return false;
-  await pressAlertButton(page, { title: '游戏已恢复', buttonIndex: 0, buttonLabel: '继续游戏' });
+  await pressPromptButton(page, { title: '游戏已恢复', buttonIndex: 0, buttonLabel: '继续游戏' });
   return true;
 }
 

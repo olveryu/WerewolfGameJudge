@@ -186,8 +186,14 @@ function ZoneConfirm({
   return (
     <>
       {interaction.context !== null && <p className="room-zone-kicker">{interaction.context}</p>}
-      <h2 className="room-zone-title">{interaction.title}</h2>
-      {interaction.body !== null && <p className="room-zone-hint">{interaction.body}</p>}
+      <h2 className="room-zone-title" data-testid={TESTIDS.roomActionZonePromptTitle}>
+        {interaction.title}
+      </h2>
+      {interaction.body !== null && (
+        <p className="room-zone-hint" data-testid={TESTIDS.roomActionZonePromptMessage}>
+          {interaction.body}
+        </p>
+      )}
       <div className="room-zone-answer-row">
         <Button
           variant="secondary"
@@ -226,11 +232,17 @@ function ZoneNotice({
     interaction.text.length <= NOTICE_HEADLINE_MAX_LENGTH && !interaction.text.includes('\n');
   return (
     <>
-      <p className="room-zone-kicker">{interaction.title}</p>
+      <p className="room-zone-kicker" data-testid={TESTIDS.roomActionZonePromptTitle}>
+        {interaction.title}
+      </p>
       {isHeadline ? (
-        <h2 className="room-zone-title">{interaction.text}</h2>
+        <h2 className="room-zone-title" data-testid={TESTIDS.roomActionZonePromptMessage}>
+          {interaction.text}
+        </h2>
       ) : (
-        <p className="room-zone-notice-text">{interaction.text}</p>
+        <p className="room-zone-notice-text" data-testid={TESTIDS.roomActionZonePromptMessage}>
+          {interaction.text}
+        </p>
       )}
       <Button
         ref={acknowledgeRef}

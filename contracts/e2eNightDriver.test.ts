@@ -1,49 +1,60 @@
 /// <reference lib="dom" />
 
+import { STEP_SKIP_ACTION_KEY } from '@game-judge/game-engine/platform/steps';
 import { errors, type Page } from '@playwright/test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { alertPrimaryButton, pressCurrentAlertPrimary, readAlertText } from '../e2e/helpers/alerts';
 import {
   clickSeatAndConfirm,
   tryClickNightButton,
   waitForRoleTurn,
   waitForStepAndSettle,
 } from '../e2e/helpers/night-driver';
+import {
+  pressCurrentPromptPrimary,
+  promptPrimaryButton,
+  readPromptText,
+} from '../e2e/helpers/prompts';
 import { TESTIDS } from '../packages/web/src/testids';
 
 vi.mock('../e2e/helpers/waits', () => ({ ensureConnected: vi.fn() }));
 
+/**
+ * A room page as the driver reads it: the header carries the phase, the step and the narration
+ * lock; `isHeaderRendered` false is a room whose shell has not rendered yet.
+ */
 function roomPage() {
   const state = {
     step: 'guardProtect',
     phase: 'Ongoing',
-    audio: true,
-    panel: true,
-    modal: true,
+    isNarrating: true,
+    isHeaderRendered: true,
     title: '开始游戏？',
   };
   const click = vi.fn();
   const tick = vi.fn(async () => {
     vi.advanceTimersByTime(300);
   });
+  const header = {
+    getAttribute: (name: string) => {
+      if (name === 'data-step') return state.step;
+      if (name === 'data-phase') return state.phase;
+      return state.isNarrating ? 'playing' : 'idle';
+    },
+  };
   const page = {
     url: () => 'http://example.test/room',
     waitForTimeout: tick,
     getByTestId: (testId: string) => ({
-      getAttribute: async (name: string) => (name === 'data-step' ? state.step : state.phase),
+      getAttribute: async (name: string) => header.getAttribute(name),
+      evaluateAll: async (read: (elements: readonly unknown[]) => unknown) =>
+        read(testId === TESTIDS.roomHeader && state.isHeaderRendered ? [header] : []),
       count: async () => {
-        if (testId === TESTIDS.audioWaitingMessage) return Number(state.audio);
-        if (testId === TESTIDS.alertTitle) return Number(state.title.length > 0);
+        if (testId === TESTIDS.audioWaitingMessage) return Number(state.isNarrating);
         return 0;
       },
-      isVisible: async () => {
-        if (testId === TESTIDS.bottomActionPanel) return state.panel;
-        if (testId === TESTIDS.alertModal) return state.modal;
-        return false;
-      },
-      allTextContents: async () => (state.title ? [state.title] : []),
-      textContent: async () => state.title,
+      allTextContents: async () =>
+        testId === TESTIDS.alertTitle && state.title.length > 0 ? [state.title] : [],
       click,
     }),
   } as unknown as Page;
@@ -56,28 +67,25 @@ afterEach(() => {
 });
 
 describe('night driver readiness', () => {
-  it('does not mistake the host start dialog exit for an unlocked guard step', async () => {
+  it('waits for the narration lock and ignores a prompt that is still open', async () => {
     vi.useFakeTimers();
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     const { page, state, tick } = roomPage();
     tick.mockImplementation(async () => {
       vi.advanceTimersByTime(300);
-      if (tick.mock.calls.length === 1) state.title = '';
-      if (tick.mock.calls.length === 2) state.modal = false;
-      if (tick.mock.calls.length === 3) state.audio = false;
+      if (tick.mock.calls.length === 3) state.isNarrating = false;
     });
 
     await waitForRoleTurn(page, 'guardProtect', [page], 1500);
 
     expect(tick).toHaveBeenCalledTimes(3);
-    expect(state.audio).toBe(false);
+    expect(state.title).toBe('开始游戏？');
   });
 
   it('returns immediately when already unlocked, without waiting for another prompt', async () => {
     vi.useFakeTimers();
     const { page, state, tick } = roomPage();
-    state.audio = false;
-    state.modal = false;
+    state.isNarrating = false;
 
     await waitForStepAndSettle(page, 'guardProtect', 1500);
 
@@ -87,12 +95,12 @@ describe('night driver readiness', () => {
   it('does not reuse readiness from a previous night on the same page', async () => {
     vi.useFakeTimers();
     const { page, state, tick } = roomPage();
-    state.audio = false;
+    state.isNarrating = false;
     await waitForStepAndSettle(page, 'guardProtect', 1500);
-    state.audio = true;
+    state.isNarrating = true;
     tick.mockImplementation(async () => {
       vi.advanceTimersByTime(300);
-      state.audio = false;
+      state.isNarrating = false;
     });
 
     await waitForStepAndSettle(page, 'guardProtect', 1500);
@@ -100,14 +108,14 @@ describe('night driver readiness', () => {
     expect(tick).toHaveBeenCalledTimes(1);
   });
 
-  it('requires the action panel rather than interpreting an unmounted panel as unlocked', async () => {
+  it('treats a room whose header is not rendered as locked', async () => {
     vi.useFakeTimers();
     const { page, state, tick } = roomPage();
-    state.audio = false;
-    state.panel = false;
+    state.isNarrating = false;
+    state.isHeaderRendered = false;
     tick.mockImplementation(async () => {
       vi.advanceTimersByTime(300);
-      state.panel = true;
+      state.isHeaderRendered = true;
     });
 
     await waitForStepAndSettle(page, 'guardProtect', 1500);
@@ -154,13 +162,13 @@ describe('night driver readiness', () => {
   });
 });
 
-describe('night driver alert identity', () => {
+describe('night driver prompt identity', () => {
   it('has no primary button while the alert body is unmounted', async () => {
     const page = {
       getByTestId: () => ({ count: async () => 0 }),
     } as unknown as Page;
 
-    expect(await alertPrimaryButton(page)).toBeNull();
+    expect(await promptPrimaryButton(page)).toBeNull();
   });
 
   it.each([false, true])(
@@ -188,7 +196,7 @@ describe('night driver alert identity', () => {
         }),
       } as unknown as Page;
 
-      await pressCurrentAlertPrimary(page);
+      await pressCurrentPromptPrimary(page);
 
       expect(button.click).toHaveBeenCalledTimes(1);
       expect(replacementClick).not.toHaveBeenCalled();
@@ -196,6 +204,53 @@ describe('night driver alert identity', () => {
       expect(button.dispose).toHaveBeenCalledTimes(1);
     },
   );
+});
+
+describe('night driver zone confirmation', () => {
+  it('presses the confirm key only after it has armed', async () => {
+    class FakeElement {
+      constructor(private readonly attributes: () => Record<string, string>) {}
+      isConnected = true;
+      getAttribute(name: string) {
+        return this.attributes()[name] ?? null;
+      }
+    }
+    vi.stubGlobal('Element', FakeElement);
+    let armedReads = 0;
+    const titleNode = new FakeElement(() => ({}));
+    const keyNode = new FakeElement(() => {
+      armedReads += 1;
+      return { 'data-armed': armedReads > 1 ? 'true' : 'false' };
+    });
+    const handleOf = (node: FakeElement) => ({
+      evaluate: async (callback: (element: FakeElement) => unknown) => callback(node),
+      dispose: vi.fn(),
+    });
+    const key = {
+      ...handleOf(keyNode),
+      click: vi.fn(async () => {
+        expect(keyNode.getAttribute('data-armed')).toBe('true');
+        titleNode.isConnected = false;
+      }),
+    };
+    const zoneTestIds: readonly string[] = [
+      TESTIDS.roomActionZonePromptTitle,
+      TESTIDS.roomActionZoneConfirm,
+    ];
+    const page = {
+      getByTestId: (testId: string) => ({
+        isVisible: async () => false,
+        count: async () => Number(zoneTestIds.includes(testId)),
+        elementHandles: async () =>
+          testId === TESTIDS.roomActionZonePromptTitle ? [handleOf(titleNode)] : [key],
+      }),
+    } as unknown as Page;
+
+    await expect(pressCurrentPromptPrimary(page)).resolves.toBe(true);
+
+    expect(key.click).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
 });
 
 interface FakeAlert {
@@ -229,7 +284,7 @@ function pageWithAlertSequence(sequence: readonly (FakeAlert | null)[]): Page {
   } as unknown as Page;
 }
 
-describe('night driver alert reading', () => {
+describe('night driver prompt reading', () => {
   const confirmation: FakeAlert = { title: '查验2号？', message: null };
   const result: FakeAlert = { title: '查验结果', message: '2号是狼人' };
 
@@ -238,99 +293,108 @@ describe('night driver alert reading', () => {
 
     // Each call is one read of the page: the first lands on the confirmation, the second on
     // the result. Neither can return the result's title with the confirmation's empty message.
-    expect(await readAlertText(page)).toBe('查验2号？\n');
-    expect(await readAlertText(page)).toBe('查验结果\n2号是狼人');
+    expect(await readPromptText(page)).toBe('查验2号？\n');
+    expect(await readPromptText(page)).toBe('查验结果\n2号是狼人');
+  });
+
+  it('reads the alert when one stands over a question asked in the action zone', async () => {
+    const rootOf = (testIds: Record<string, string>) => ({
+      querySelector: (selector: string) => {
+        const [, testId] = /"(.+)"/.exec(selector) ?? [];
+        const text = testId === undefined ? undefined : testIds[testId];
+        return text === undefined ? null : { textContent: text };
+      },
+    });
+    const zone = rootOf({
+      [TESTIDS.roomActionZonePromptTitle]: '让3号出局？',
+      [TESTIDS.roomActionZonePromptMessage]: '此操作不可撤销。',
+    });
+    const alert = rootOf({ [TESTIDS.alertTitle]: '连接已断开', [TESTIDS.alertMessage]: '请重试' });
+    const pageShowing = (roots: readonly unknown[]) =>
+      ({
+        getByTestId: () => ({
+          evaluateAll: async (
+            read: (roots: readonly unknown[], testIds: unknown) => unknown,
+            testIds: unknown,
+          ) => read(roots, testIds),
+        }),
+      }) as unknown as Page;
+
+    expect(await readPromptText(pageShowing([zone]))).toBe('让3号出局？\n此操作不可撤销。');
+    expect(await readPromptText(pageShowing([zone, alert]))).toBe('连接已断开\n请重试');
   });
 
   it('waits past other alerts for the one that carries the expected title', async () => {
     const page = pageWithAlertSequence([confirmation, null, result]);
 
-    expect(await readAlertText(page, 5000, '查验结果')).toBe('查验结果\n2号是狼人');
+    expect(await readPromptText(page, 5000, '查验结果')).toBe('查验结果\n2号是狼人');
   });
 });
 
 describe('night driver sweep', () => {
-  const groupCard = TESTIDS.werewolfNightButton('openActionGroup');
-  const foldedIds = `${TESTIDS.stepInteractionButton('wolfKill')} ${TESTIDS.stepInteractionButton('$skip')}`;
+  const skipKey = TESTIDS.stepInteractionButton(STEP_SKIP_ACTION_KEY);
 
-  interface FoldedCard {
-    isOnHand: boolean;
+  interface ZoneKey {
+    isInZone: boolean;
+    readonly isBlocked?: boolean;
     readonly press: () => Promise<void>;
-    /** Runs after a visibility read, to move the step on between two reads. */
-    readonly onSeen?: () => void;
   }
 
-  /** A wolf's hand during the wolf step, with the group card folding the skip action. */
-  function sweptPage(card: FoldedCard): Page {
+  /** A wolf's page during the wolf step, narration finished, with the skip key in its zone. */
+  function sweptPage(key: ZoneKey): Page {
+    const header = {
+      getAttribute: (name: string) => {
+        if (name === 'data-step') return 'wolfKill';
+        return name === 'data-phase' ? 'Ongoing' : 'idle';
+      },
+    };
+    const keyElement = { getAttribute: () => (key.isBlocked === true ? 'true' : null) };
     return {
       getByTestId: (testId: string) => ({
-        getAttribute: async (name: string) => {
-          if (testId !== groupCard) return name === 'data-step' ? 'wolfKill' : 'Ongoing';
-          if (card.isOnHand) return foldedIds;
-          // A waiting read of a card that has left the hand runs out its timeout.
-          throw new errors.TimeoutError('locator.getAttribute: Timeout 10000ms exceeded.');
+        getAttribute: async (name: string) => header.getAttribute(name),
+        isVisible: async () => testId === skipKey && key.isInZone,
+        evaluateAll: async (read: (elements: readonly unknown[], argument: unknown) => unknown) => {
+          if (testId === TESTIDS.roomHeader) return read([header], undefined);
+          return read(testId === skipKey && key.isInZone ? [keyElement] : [], 'aria-disabled');
         },
-        count: async () => 0,
-        isVisible: async () => {
-          if (testId === TESTIDS.bottomActionPanel) return true;
-          if (testId !== groupCard) return false;
-          const wasOnHand = card.isOnHand;
-          card.onSeen?.();
-          return wasOnHand;
-        },
-        evaluateAll: async () => (testId === groupCard && card.isOnHand ? [foldedIds] : []),
-        click: card.press,
+        click: key.press,
       }),
     } as unknown as Page;
   }
-  const pressTimesOut = (): never => {
-    throw new errors.TimeoutError('locator.click: Timeout 1000ms exceeded.');
-  };
 
-  // The step moves on while a sweep is looking at another player's hand. The trace of the
-  // failure this pins shows the group card visible, then gone three milliseconds later.
-  it('reports a miss when the group card leaves the hand right after it was seen', async () => {
+  // The step moves on while a sweep is looking at another player's page: the key it saw is gone
+  // by the time it is pressed. That is a miss for this round, never a failure of the night.
+  it('reports a miss when the key leaves the zone while it is being pressed', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
-    const card: FoldedCard = {
-      isOnHand: true,
-      press: vi.fn(async () => pressTimesOut()),
-      onSeen: () => {
-        card.isOnHand = false;
-      },
-    };
-
-    await expect(tryClickNightButton(sweptPage(card), 'skip')).resolves.toBe(false);
-    expect(card.press).not.toHaveBeenCalled();
-  });
-
-  it('reports a miss when the declaration is withdrawn while the card is being pressed', async () => {
-    vi.spyOn(console, 'log').mockImplementation(() => undefined);
-    const card: FoldedCard = {
-      isOnHand: true,
+    const key: ZoneKey = {
+      isInZone: true,
       press: vi.fn(async () => {
-        card.isOnHand = false;
-        pressTimesOut();
+        key.isInZone = false;
+        throw new errors.TimeoutError('locator.click: Timeout 1000ms exceeded.');
       }),
     };
 
-    await expect(tryClickNightButton(sweptPage(card), 'skip')).resolves.toBe(false);
-    expect(card.press).toHaveBeenCalledTimes(1);
+    await expect(tryClickNightButton(sweptPage(key), 'skip')).resolves.toBe(false);
+    expect(key.press).toHaveBeenCalledTimes(1);
   });
 
-  it('fails with the press timeout when the card still declares the action', async () => {
-    vi.useFakeTimers();
-    vi.spyOn(console, 'log').mockImplementation(() => undefined);
-    const card: FoldedCard = {
-      isOnHand: true,
+  it('does not press a key the zone shows as blocked', async () => {
+    const key: ZoneKey = { isInZone: true, isBlocked: true, press: vi.fn() };
+
+    await expect(tryClickNightButton(sweptPage(key), 'skip')).resolves.toBe(false);
+    expect(key.press).not.toHaveBeenCalled();
+  });
+
+  it('propagates a press failure that is not an actionability timeout', async () => {
+    const key: ZoneKey = {
+      isInZone: true,
       press: vi.fn(async () => {
-        vi.advanceTimersByTime(1000);
-        pressTimesOut();
+        throw new Error('Target page has been closed');
       }),
     };
 
-    await expect(tryClickNightButton(sweptPage(card), 'skip')).rejects.toThrow(
-      'locator.click: Timeout 1000ms exceeded.',
+    await expect(tryClickNightButton(sweptPage(key), 'skip')).rejects.toThrow(
+      'Target page has been closed',
     );
-    expect(card.press).toHaveBeenCalledTimes(5);
   });
 });

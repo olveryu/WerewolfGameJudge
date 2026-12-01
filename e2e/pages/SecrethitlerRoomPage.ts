@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
-import { pressAlertButton } from '../helpers/alerts';
+import { pressPromptButton } from '../helpers/prompts';
 import { RoomPage } from './RoomPage';
 
 type Policy = 'liberal' | 'fascist';
@@ -82,7 +82,7 @@ export class SecrethitlerRoomPage extends RoomPage {
       if ((await locator.count()) === 0) continue;
       await expect(locator).toBeVisible();
       await locator.click();
-      await pressAlertButton(this.page, {
+      await pressPromptButton(this.page, {
         title: `${action === 'discard' ? '弃置' : '施行'}${policy === 'fascist' ? '法西斯' : '自由派'}政策？`,
         buttonIndex: 1,
         buttonLabel: '确定',
@@ -113,7 +113,7 @@ export class SecrethitlerRoomPage extends RoomPage {
       const vetoButton = this.page.getByTestId(TESTIDS.secrethitlerVetoRequest);
       await expect(vetoButton).toBeVisible();
       await vetoButton.click();
-      await pressAlertButton(this.page, {
+      await pressPromptButton(this.page, {
         title: '请求否决？',
         buttonIndex: 1,
         buttonLabel: '确定',

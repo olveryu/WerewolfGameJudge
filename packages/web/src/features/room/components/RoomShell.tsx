@@ -260,6 +260,7 @@ export function RoomShell({
         data-testid={TESTIDS.roomHeader}
         data-phase={model.phase}
         {...(model.step === null ? {} : { 'data-step': model.step })}
+        data-narration={model.isAudioPlaying ? 'playing' : 'idle'}
       >
         <div className="room-header-side" data-side="leading">
           <IconButton

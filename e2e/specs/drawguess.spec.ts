@@ -4,9 +4,10 @@ import { expect, type Page, test } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
 import { closeAll, createPlayerContexts } from '../fixtures/app.fixture';
-import { pressAlertButton } from '../helpers/alerts';
 import { observeCommandFrames } from '../helpers/command-frames';
+import { pressPromptButton, readPromptText } from '../helpers/prompts';
 import { setOffline } from '../helpers/resilience';
+import { expectToast } from '../helpers/toasts';
 import { waitForRoomScreenReady } from '../helpers/waits';
 import { HomePage } from '../pages/HomePage';
 import { RoomPage } from '../pages/RoomPage';
@@ -148,13 +149,11 @@ test('create, guess, cancel or confirm restart without losing seats', async ({ b
     const room = await createDrawGuessRoom(hostPage);
 
     await test.step('guide opens from the room', async () => {
-      await hostPage.getByTestId(TESTIDS.roomManualButton).click();
-      const guideButton = hostPage.getByTestId(TESTIDS.roomGuideButton('drawguess'));
-      await guideButton.click();
+      await room.clickRoomAction(TESTIDS.roomGuideButton('drawguess'));
       await expect(hostPage.getByTestId(TESTIDS.gameGuideScreenRoot('drawguess'))).toBeVisible();
       await expect(hostPage.getByTestId(TESTIDS.gameGuideHeading)).toHaveText('一人作画，其余人猜');
       await hostPage.getByTestId(TESTIDS.roomDialogCloseButton).click();
-      await expect(hostPage.getByTestId(TESTIDS.roomManualButton)).toBeFocused();
+      await expect(hostPage.getByTestId(TESTIDS.gameGuideScreenRoot('drawguess'))).toBeHidden();
       await room.waitForReady();
     });
 
@@ -163,29 +162,25 @@ test('create, guess, cancel or confirm restart without losing seats', async ({ b
     await joinRoom(joinerPage, code, 1);
 
     await test.step('start is gated until the room is full', async () => {
-      const panel = await room.openHostManagement();
-      const startButton = panel.getByTestId(TESTIDS.startGameButton);
+      const startButton = room.actionZone.getByTestId(TESTIDS.startGameButton);
       await expect(startButton).toBeDisabled();
-      await expect(startButton).toHaveAccessibleDescription(
-        '有待处理操作；座位尚未坐满（还差 2 人）',
-      );
+      await expect(startButton).toHaveAccessibleDescription('座位尚未坐满（还差 2 人）');
+      // Pressing the blocked key starts nothing and answers with the reason in a notice.
       await startButton.focus();
       await hostPage.keyboard.press('Enter');
-      await expect(panel.getByTestId(TESTIDS.roomHandUnavailableReason)).toHaveText(
-        '座位尚未坐满（还差 2 人）',
-      );
-      await expect(panel.getByTestId(TESTIDS.startGameButton)).toBeDisabled();
-      await room.closeHostManagement();
+      await expectToast(hostPage, '暂不可操作');
+      await expectToast(hostPage, '座位尚未坐满（还差 2 人）');
+      await expect(startButton).toBeDisabled();
     });
 
     await test.step('real players join to reach a full room', async () => {
       await joinRoom(secondJoinerPage, code, 2);
       await joinRoom(thirdJoinerPage, code, 3);
-      await room.expectHostManagementAction(TESTIDS.startGameButton, '开始游戏');
+      await room.expectRoomAction(TESTIDS.startGameButton, '开始游戏');
     });
 
     await test.step('start the game and reach wordSelect', async () => {
-      await room.clickHostManagementActionAndConfirm(TESTIDS.startGameButton, '开始游戏？');
+      await room.clickRoomActionAndConfirm(TESTIDS.startGameButton, '开始游戏？');
       // Host (seat 0) is the first drawer.
       const wordSelectTitle = hostPage.getByTestId(TESTIDS.drawGuessWordSelectTitle);
       await expect(wordSelectTitle).toContainText('请选择本轮题目');
@@ -218,14 +213,13 @@ test('create, guess, cancel or confirm restart without losing seats', async ({ b
       const guessInput = joinerPage.getByTestId(TESTIDS.drawGuessGuessInput);
       await expect(guessInput).toHaveAccessibleName('猜词输入框');
       await guessInput.fill(word);
-      await joinerPage.getByTestId(TESTIDS.roomStageMenuButton).click();
-      const menu = joinerPage.getByTestId(TESTIDS.roomStageMenuPanel);
+      // A stage has no action zone: the menu holds the configuration, and nothing of the host's.
+      const menu = await joinerRoom.openMenu();
       await expect(menu.getByTestId(TESTIDS.restartButton)).toHaveCount(0);
       await menu.getByTestId(TESTIDS.roomConfigurationButton).click();
-      // Opening the configuration closes the stage menu at once.
-      await expect(menu).toHaveCount(0);
+      // A row closes the menu before it acts.
+      await joinerRoom.expectMenuClosed();
       await joinerPage.getByTestId(TESTIDS.roomDialogCloseButton).click();
-      await expect(joinerPage.getByTestId(TESTIDS.roomStageMenuButton)).toBeFocused();
       await expect(guessInput).toHaveValue(word);
       const sendGuess = joinerPage.getByTestId(TESTIDS.drawGuessGuessSendButton);
       await expect(sendGuess).toHaveAccessibleName('发送猜词');
@@ -236,10 +230,9 @@ test('create, guess, cancel or confirm restart without losing seats', async ({ b
     });
 
     await test.step('cancel keeps the current game and confirmation returns everyone to the lobby', async () => {
-      await hostPage.getByTestId(TESTIDS.roomStageMenuButton).click();
-      await hostPage.getByTestId(TESTIDS.restartButton).click();
-      await expect(hostPage.getByTestId(TESTIDS.alertModal)).toContainText('不结算战绩与奖励');
-      await pressAlertButton(hostPage, {
+      await room.clickRoomAction(TESTIDS.restartButton);
+      expect(await readPromptText(hostPage, 10_000, '重新开始？')).toContain('不结算战绩与奖励');
+      await pressPromptButton(hostPage, {
         title: '重新开始？',
         buttonIndex: 0,
         buttonLabel: '取消',
@@ -249,9 +242,8 @@ test('create, guess, cancel or confirm restart without losing seats', async ({ b
         '已猜中，等待本轮结束',
       );
 
-      await hostPage.getByTestId(TESTIDS.roomStageMenuButton).click();
-      await hostPage.getByTestId(TESTIDS.restartButton).click();
-      await pressAlertButton(hostPage, {
+      await room.clickRoomAction(TESTIDS.restartButton);
+      await pressPromptButton(hostPage, {
         title: '重新开始？',
         buttonIndex: 1,
         buttonLabel: '重新开始',
@@ -264,7 +256,7 @@ test('create, guess, cancel or confirm restart without losing seats', async ({ b
       }
       expect(await room.getRoomCode()).toBe(code);
       await room.expectSeatCount(4);
-      await room.expectHostManagementAction(TESTIDS.startGameButton, '开始游戏');
+      await room.expectRoomAction(TESTIDS.startGameButton, '开始游戏');
       await joinerPage.reload();
       await waitForRoomScreenReady(joinerPage, { role: 'joiner' });
       await expectLobbySummary(joinerPage);
@@ -272,14 +264,13 @@ test('create, guess, cancel or confirm restart without losing seats', async ({ b
     });
 
     await test.step('the preserved room starts again and can restart during word selection', async () => {
-      await room.clickHostManagementActionAndConfirm(TESTIDS.startGameButton, '开始游戏？');
+      await room.clickRoomActionAndConfirm(TESTIDS.startGameButton, '开始游戏？');
       await expect(hostPage.getByTestId(TESTIDS.drawGuessWordSelectTitle)).toHaveText(
         '请选择本轮题目（3 选 1）',
         { timeout: 30_000 },
       );
-      await hostPage.getByTestId(TESTIDS.roomStageMenuButton).click();
-      await hostPage.getByTestId(TESTIDS.restartButton).click();
-      await pressAlertButton(hostPage, {
+      await room.clickRoomAction(TESTIDS.restartButton);
+      await pressPromptButton(hostPage, {
         title: '重新开始？',
         buttonIndex: 1,
         buttonLabel: '重新开始',
@@ -303,7 +294,7 @@ test('no client sends expire across a deadline', async ({ browser }, testInfo) =
       const code = await room.getRoomCode();
       await room.seatAt(0);
       for (let seat = 1; seat < 4; seat += 1) await joinRoom(fixture.pages[seat]!, code, seat);
-      await room.clickHostManagementActionAndConfirm(TESTIDS.startGameButton, '开始游戏？');
+      await room.clickRoomActionAndConfirm(TESTIDS.startGameButton, '开始游戏？');
       // Host (seat 0) is the first drawer.
       await expect(hostPage.getByTestId(TESTIDS.drawGuessWordSelectTitle)).toHaveText(
         '请选择本轮题目（3 选 1）',
@@ -352,7 +343,7 @@ test('phase advances past the deadline with zero expire commands while every cli
       const code = await room.getRoomCode();
       await room.seatAt(0);
       for (let seat = 1; seat < 4; seat += 1) await joinRoom(fixture.pages[seat]!, code, seat);
-      await room.clickHostManagementActionAndConfirm(TESTIDS.startGameButton, '开始游戏？');
+      await room.clickRoomActionAndConfirm(TESTIDS.startGameButton, '开始游戏？');
       await expect(hostPage.getByTestId(TESTIDS.drawGuessWordSelectTitle)).toHaveText(
         '请选择本轮题目（3 选 1）',
         { timeout: 30_000 },

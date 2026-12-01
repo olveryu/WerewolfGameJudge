@@ -87,10 +87,10 @@ test('FibKing config, room, rules, and identity fit the small-mobile viewport', 
       await joinerRooms[i]!.joinViaCode(roomCode);
       await joinerRooms[i]!.seatAt(i + 1);
     }
-    await hostRoom.expectHostManagementAction(TESTIDS.assignRolesButton, '分配角色');
+    await hostRoom.expectRoomAction(TESTIDS.assignRolesButton, '分配角色');
     await expectNoHorizontalOverflow(hostPage);
     await expectInsideViewport(hostPage, TESTIDS.roomHeader);
-    await expectInsideViewport(hostPage, TESTIDS.bottomActionPanel);
+    await expectInsideViewport(hostPage, TESTIDS.roomActionZone);
     await testInfo.attach('fibking-mobile-lobby.png', {
       body: await hostPage.screenshot(),
       contentType: 'image/png',
@@ -125,7 +125,7 @@ test('FibKing config, room, rules, and identity fit the small-mobile viewport', 
     // With every seat viewed, the host begins play from the panel.
     await hostRoom.beginGame();
     await expectNoHorizontalOverflow(hostPage);
-    await expectInsideViewport(hostPage, TESTIDS.bottomActionPanel);
+    await expectInsideViewport(hostPage, TESTIDS.roomActionZone);
     await testInfo.attach('fibking-mobile-ongoing.png', {
       body: await hostPage.screenshot(),
       contentType: 'image/png',

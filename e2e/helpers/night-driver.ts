@@ -2,10 +2,14 @@ import { STEP_SKIP_ACTION_KEY } from '@game-judge/game-engine/platform/steps';
 import { errors, expect, type Locator, type Page } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
-import { RoomPage } from '../pages/RoomPage';
-import { pressAlertButton, pressCurrentAlertPrimary, readAlertText } from './alerts';
 import type { CommandFrameObservation } from './command-frames';
 import type { CapturedRole } from './multi-player';
+import {
+  isPromptOpen,
+  pressCurrentPromptPrimary,
+  pressPromptButton,
+  readPromptText,
+} from './prompts';
 import { ensureConnected } from './waits';
 
 /**
@@ -71,13 +75,14 @@ async function roomDiagnostics(pages: Page[]): Promise<string> {
   return (
     await Promise.all(
       pages.map(async (page, index) => {
-        const [phase, step, audio, title] = await Promise.all([
+        const [phase, step, audio, alertTitle, zoneTitle] = await Promise.all([
           readRoomPhase(page),
           readRoomStep(page),
           page.getByTestId(TESTIDS.audioWaitingMessage).count(),
           page.getByTestId(TESTIDS.alertTitle).allTextContents(),
+          page.getByTestId(TESTIDS.roomActionZonePromptTitle).allTextContents(),
         ]);
-        return `P${index}=${phase ?? '?'}/${step ?? '-'} audio=${audio > 0} alert=${JSON.stringify(title)}`;
+        return `P${index}=${phase ?? '?'}/${step ?? '-'} audio=${audio > 0} alert=${JSON.stringify(alertTitle)} zone=${JSON.stringify(zoneTitle)}`;
       }),
     )
   ).join('\n');
@@ -191,8 +196,8 @@ export function nightButton(page: Page, key: string): Locator {
 
 /**
  * Read an attribute of whatever the locator matches at this instant. Unlike `getAttribute`,
- * this never waits for an element to appear: a sweep reads cards that may have left the hand
- * since its last check, and waiting for one would stall the night it is trying to advance.
+ * this never waits for an element to appear: a sweep reads keys that may have left the action
+ * zone since its last check, and waiting for one would stall the night it is trying to advance.
  *
  * @returns one entry per matching element; empty when nothing matches
  */
@@ -204,52 +209,6 @@ async function readAttributeNow(
     (elements, attribute) => elements.map((element) => element.getAttribute(attribute)),
     name,
   );
-}
-
-/** The hand's group card, which folds several step actions behind one card. */
-function actionGroupCard(page: Page): Locator {
-  return page.getByTestId(TESTIDS.werewolfNightButton('openActionGroup'));
-}
-
-/** Whether the group card is on the hand right now and folds the given action. Never waits. */
-async function isActionFolded(page: Page, actionKey: string): Promise<boolean> {
-  const card = actionGroupCard(page);
-  if (!(await card.isVisible())) return false;
-  const [foldedIds] = await readAttributeNow(card, 'data-player-action-ids');
-  return foldedIds?.split(' ').includes(TESTIDS.stepInteractionButton(actionKey)) === true;
-}
-
-/** Unfold the group card that holds a required action, when the hand shows one. */
-async function openActionGroupFor(page: Page, actionKey: string): Promise<void> {
-  if (await isActionFolded(page, actionKey)) {
-    await actionGroupCard(page).click({ timeout: CLICK_TIMEOUT_MS });
-  }
-}
-
-/**
- * The sweep's way to unfold the group card that declares an action. A declared action is
- * required, so a press that cannot land is a failure, with one exception: the declaration was
- * withdrawn, because the step moved on while the sweep was looking at this page.
- *
- * @returns false when the declaration was withdrawn before the card could be pressed
- * @throws the press's own timeout when the card still declares the action after the click budget
- */
-async function tryOpenActionGroupFor(page: Page, actionKey: string): Promise<boolean> {
-  if (!(await isActionFolded(page, actionKey))) return true;
-  const deadline = Date.now() + CLICK_TIMEOUT_MS;
-  for (;;) {
-    try {
-      await actionGroupCard(page).click({ timeout: SWEEP_CLICK_TIMEOUT_MS });
-      return true;
-    } catch (error) {
-      if (!(error instanceof errors.TimeoutError)) throw error;
-      if (!(await isActionFolded(page, actionKey))) {
-        log(`sweep deferred — the group card stopped declaring ${actionKey} before it was pressed`);
-        return false;
-      }
-      if (Date.now() >= deadline) throw error;
-    }
-  }
 }
 
 async function actionKeyFor(page: Page, key: string): Promise<string> {
@@ -271,21 +230,20 @@ async function actionKeyFor(page: Page, key: string): Promise<string> {
   return key === 'startSeatSelection' && step === 'witchAction' ? 'poison' : step;
 }
 
-/** The open alert dialog. */
-function alertModal(page: Page): Locator {
-  return page.getByTestId(TESTIDS.alertModal);
-}
-
 /**
- * Wait for a two-button confirm alert, press its 确定 button, and wait until that confirmation
- * has closed or been replaced. The confirmation stays open while its command is in flight;
- * returning earlier lets the caller's next read land on it instead of on what follows.
+ * Wait for the confirmation an action opened, press its confirm key, and wait until that
+ * confirmation has closed or been replaced. The confirmation stays open while its command is in
+ * flight; returning earlier lets the caller's next read land on it instead of on what follows.
  */
-async function pressConfirm(page: Page): Promise<void> {
-  const confirm = page.getByTestId(TESTIDS.alertButton(1));
-  await expect(confirm).toHaveText('确定', { timeout: CONFIRM_TIMEOUT_MS });
-  if (!(await pressCurrentAlertPrimary(page, CONFIRM_TIMEOUT_MS))) {
-    throw new Error('The confirmation was gone before 确定 was pressed');
+export async function confirmNightAction(page: Page): Promise<void> {
+  await expect
+    .poll(() => isPromptOpen(page), {
+      timeout: CONFIRM_TIMEOUT_MS,
+      message: 'The action should ask for confirmation',
+    })
+    .toBe(true);
+  if (!(await pressCurrentPromptPrimary(page, CONFIRM_TIMEOUT_MS))) {
+    throw new Error('The confirmation was gone before its confirm key was pressed');
   }
 }
 
@@ -294,8 +252,9 @@ async function pressConfirm(page: Page): Promise<void> {
 // ---------------------------------------------------------------------------
 
 /**
- * Enter selection mode and confirm the chosen target(s). Fixed-size
- * selections open confirmation immediately; variable-size selections use a button.
+ * Pick the target seat(s) and confirm. A step's only seat action is live on the seats; when a
+ * step has several, the action's key arms it first. A full pick asks for confirmation at once;
+ * a pick below the maximum is ended with the zone's own confirm key.
  */
 export async function clickSeatAndConfirm(page: Page, seatIdx: number): Promise<void> {
   await selectAndSubmitSeats(page, [seatIdx]);
@@ -314,33 +273,31 @@ async function selectAndSubmitSeats(
   try {
     if (stepBefore === null) throw new Error('No active step before seat selection');
     await waitForStepAndSettle(page, stepBefore);
-    await dismissAlert(page);
-    const actionKey = await actionKeyFor(page, 'startSeatSelection');
-    await openActionGroupFor(page, actionKey);
-    await nightButton(page, actionKey).click({ timeout: CLICK_TIMEOUT_MS });
+    await dismissPrompt(page);
+    const zone = page.getByTestId(TESTIDS.roomActionZone);
+    await expect(zone).toBeVisible({ timeout: CONFIRM_TIMEOUT_MS });
+    const armingKey = nightButton(page, await actionKeyFor(page, 'startSeatSelection'));
+    if (await armingKey.isVisible()) await armingKey.click({ timeout: CLICK_TIMEOUT_MS });
     for (const seat of seats) {
       const tile = page.getByTestId(TESTIDS.seatTilePressable(seat));
       await expect(tile).toHaveAttribute('data-inert', 'false');
       await tile.click({ timeout: CLICK_TIMEOUT_MS });
       await expect(tile).toHaveAttribute('aria-pressed', 'true');
     }
-    const confirmationDialog = alertModal(page);
     if (expectation?.requiresManualConfirmation === true) {
-      const selectionButton = nightButton(page, actionKey);
-      await expect(selectionButton).toContainText(expectation.actionLabel);
-      await selectionButton.click({ timeout: CLICK_TIMEOUT_MS });
+      await expect(zone).toHaveAttribute('data-zone-state', 'selecting');
+      const endSelection = zone.getByTestId(TESTIDS.roomActionZoneConfirm);
+      await expect(endSelection).toHaveText(expectation.actionLabel);
+      await endSelection.click({ timeout: CLICK_TIMEOUT_MS });
     }
-    await expect(confirmationDialog).toBeVisible({ timeout: CONFIRM_TIMEOUT_MS });
-    if (expectation !== undefined) {
-      await expect(confirmationDialog.getByTestId(TESTIDS.alertTitle)).toHaveText(
-        expectation.confirmationTitle,
-      );
-    }
+    const confirmation = await readPromptText(
+      page,
+      CONFIRM_TIMEOUT_MS,
+      expectation?.confirmationTitle,
+    );
     await expect(page.getByTestId(TESTIDS.roomHeader)).toHaveAttribute('data-step', stepBefore);
-    for (const seat of seats) {
-      await expect(page.getByTestId(TESTIDS.alertTitle)).toContainText(`${seat + 1}号`);
-    }
-    await pressConfirm(page);
+    for (const seat of seats) expect(confirmation).toContain(`${seat + 1}号`);
+    await confirmNightAction(page);
     log(`seat selection submitted — step=${stepBefore} seats=${seats.join(',')}`);
   } catch (error) {
     return failNightAction(`Seat selection [${seats}] failed in ${stepBefore}`, [page], error);
@@ -362,7 +319,7 @@ export async function driveMultiSelect(
   });
 }
 
-/** Select and confirm the first enabled card inside the bottom-card modal. */
+/** Select the first enabled card inside the bottom-card sheet and confirm it there. */
 export async function chooseFirstEnabledBottomCard(page: Page): Promise<string> {
   const modal = page.getByTestId(TESTIDS.stepCardPicker);
   await modal.waitFor({ state: 'visible', timeout: 5000 });
@@ -378,7 +335,10 @@ export async function chooseFirstEnabledBottomCard(page: Page): Promise<string> 
     }
     const selectedName = selectedText.trim();
     await option.click({ timeout: CLICK_TIMEOUT_MS });
-    await pressConfirm(page);
+    await expect(option).toHaveAttribute('aria-pressed', 'true');
+    await modal.getByTestId(TESTIDS.stepCardConfirm).click({ timeout: CLICK_TIMEOUT_MS });
+    // The sheet stays open while the pick is in flight and closes once it is accepted.
+    await expect(modal).toBeHidden({ timeout: CONFIRM_TIMEOUT_MS });
     return selectedName;
   }
 
@@ -406,19 +366,15 @@ const VIEW_STEP_IDS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Try to advance one page by one click: the open alert's primary button
+ * Try to advance one page by one click: the open prompt's primary button
  * first, then the first visible advance night button.
  * Returns true if a button was clicked.
  */
 export async function tryClickAdvanceButton(page: Page, label?: string): Promise<boolean> {
   const tag = label ?? '';
-  if (
-    await alertModal(page)
-      .isVisible()
-      .catch(() => false)
-  ) {
-    if (await tryDismissAlert(page)) {
-      log(`tryClickAdvanceButton${tag} — alert primary clicked`);
+  if (await isPromptOpen(page)) {
+    if (await tryDismissPrompt(page)) {
+      log(`tryClickAdvanceButton${tag} — prompt primary clicked`);
       return true;
     }
     return false;
@@ -445,15 +401,8 @@ export async function tryClickNightButton(page: Page, key: string, label = ''): 
   const actionKey = await actionKeyFor(page, key);
   const bottomButton = nightButton(page, actionKey);
   // A sweep runs on pages whose step can move on at any moment. Every read below returns at
-  // once: a card that has left the hand since the last read makes this round a miss, to be
-  // retried on the next one, instead of a wait for it to come back.
-  if (
-    !(await bottomButton.isVisible()) &&
-    !(await alertModal(page).isVisible()) &&
-    !(await tryOpenActionGroupFor(page, actionKey))
-  ) {
-    return false;
-  }
+  // once: a key that has left the action zone since the last read makes this round a miss, to
+  // be retried on the next one, instead of a wait for it to come back.
   if (!(await bottomButton.isVisible())) return false;
   const [disabledMark] = await readAttributeNow(bottomButton, 'aria-disabled');
   if (
@@ -517,12 +466,25 @@ export async function waitForRoomStep(
   }
 }
 
+/**
+ * Whether the page's room is in `stepId` with its narration finished. The header carries the
+ * phase, the step and the narration lock of one snapshot; they are read in one page evaluation,
+ * so a step change between reads can never pair one step's lock with another step's id. A room
+ * whose header is not rendered is not unlocked.
+ */
 async function isStepUnlocked(page: Page, stepId: string): Promise<boolean> {
+  const [anchors] = await page.getByTestId(TESTIDS.roomHeader).evaluateAll((headers) =>
+    headers.map((header) => ({
+      phase: header.getAttribute('data-phase'),
+      step: header.getAttribute('data-step'),
+      narration: header.getAttribute('data-narration'),
+    })),
+  );
   return (
-    (await page.getByTestId(TESTIDS.audioWaitingMessage).count()) === 0 &&
-    (await page.getByTestId(TESTIDS.bottomActionPanel).isVisible()) &&
-    (await readRoomPhase(page)) === 'Ongoing' &&
-    (await readRoomStep(page)) === stepId
+    anchors !== undefined &&
+    anchors.narration === 'idle' &&
+    anchors.phase === 'Ongoing' &&
+    anchors.step === stepId
   );
 }
 
@@ -698,38 +660,31 @@ export async function waitForNightEnd(
 }
 
 /**
- * After night ends, open 昨夜信息 through host management, confirm the
- * confirmation dialog with 查看, assert the 昨夜信息 title, and return the
- * death message. When other information exists, enter the death card first.
- * The alert stays open.
+ * After night ends, press 昨夜信息 in the host's action zone, confirm the question with 查看,
+ * assert the 昨夜信息 title, and return the death message. When the night left other
+ * announcements, the zone lists the death key beside them instead of the single 昨夜信息 key.
+ * The prompt stays open.
  *
- * The action is disabled while the night-end narration plays (audio
+ * The key is disabled while the night-end narration plays (audio
  * playback lock), so wait for the lock to lift before clicking: the
- * button itself is the gate, which holds whether the audio ack
+ * key itself is the gate, which holds whether the audio ack
  * already landed or is still in flight.
  */
 export async function viewLastNightInfo(hostPage: Page): Promise<string> {
-  await dismissAlert(hostPage);
-  const panel = await new RoomPage(hostPage).openHostManagement();
-  const action = panel.getByTestId(TESTIDS.lastNightInfoButton);
-  await expect(action).toBeEnabled({ timeout: AUDIO_ACK_WAIT_MS });
-  await action.click();
-  await expect(panel).not.toBeVisible();
-  const deathAction = hostPage.getByTestId(TESTIDS.lastNightDeathsButton);
-  const confirmationTitle = hostPage.getByTestId(TESTIDS.alertTitle);
-  await expect(deathAction.or(confirmationTitle)).toBeVisible({ timeout: CONFIRM_TIMEOUT_MS });
-  const grouped = await deathAction.isVisible();
-  if (grouped) await deathAction.click();
-  await pressAlertButton(hostPage, {
+  await dismissPrompt(hostPage);
+  const single = hostPage.getByTestId(TESTIDS.lastNightInfoButton);
+  const deaths = hostPage.getByTestId(TESTIDS.lastNightDeathsButton);
+  await expect(single.or(deaths)).toBeEnabled({ timeout: AUDIO_ACK_WAIT_MS });
+  const grouped = await deaths.isVisible();
+  await (grouped ? deaths : single).click();
+  await pressPromptButton(hostPage, {
     title: grouped ? '查看昨夜死讯？' : '查看昨夜信息？',
     buttonIndex: 1,
     buttonLabel: '查看',
     timeout: CONFIRM_TIMEOUT_MS,
   });
-  await expect(hostPage.getByTestId(TESTIDS.alertTitle)).toHaveText('昨夜信息');
-  const message = hostPage.getByTestId(TESTIDS.alertMessage);
-  await expect(message).toBeVisible();
-  return message.innerText();
+  const info = await readPromptText(hostPage, CONFIRM_TIMEOUT_MS, '昨夜信息');
+  return info.slice(info.indexOf('\n') + 1);
 }
 
 // ---------------------------------------------------------------------------
@@ -762,7 +717,7 @@ export async function driveWolfVote(
 
 /**
  * Drive all wolves to vote skip attack (empty kill).
- * Clicks the "放弃袭击" button in the shared action hand for each wolf.
+ * Clicks the "放弃袭击" key in the action zone for each wolf.
  */
 export async function driveWolfEmptyVote(pages: Page[], wolfIndices: number[]): Promise<void> {
   log(`driveWolfEmptyVote wolfIndices=[${wolfIndices}]`);
@@ -770,10 +725,10 @@ export async function driveWolfEmptyVote(pages: Page[], wolfIndices: number[]): 
     const wPage = pages[wIdx]!;
     log(`driveWolfEmptyVote — P${wIdx} waiting for step wolfKill`);
     await waitForStepAndSettle(wPage, 'wolfKill');
-    await dismissAlert(wPage);
+    await dismissPrompt(wPage);
 
     await clickNightButton(wPage, 'wolfEmpty', '放弃袭击');
-    await pressConfirm(wPage);
+    await confirmNightAction(wPage);
     log(`driveWolfEmptyVote — P${wIdx} confirmed 放弃袭击`);
   }
 }
@@ -782,7 +737,7 @@ export async function driveWolfEmptyVote(pages: Page[], wolfIndices: number[]): 
  * Drive all wolves to confirm the kill-disabled empty vote.
  *
  * When the wolf kill is disabled (poisoner override on Night 1, or a
- * nightmare block), the attack card shows the reason and the wolves
+ * nightmare block), the attack key carries the reason and the wolves
  * can still confirm "放弃袭击". Callers must run
  * waitForRoleTurn for 'wolfKill' first, as with the other wolf-vote
  * drivers: this helper assumes the step is active on every page.
@@ -795,7 +750,7 @@ export async function driveWolfDisabledEmptyVote(
   for (const wIdx of wolfIndices) {
     const wPage = pages[wIdx]!;
     await clickNightButton(wPage, 'wolfEmpty', '放弃袭击');
-    await pressConfirm(wPage);
+    await confirmNightAction(wPage);
     log(`driveWolfDisabledEmptyVote — P${wIdx} confirmed 放弃袭击`);
   }
 }
@@ -805,39 +760,26 @@ export async function driveWolfDisabledEmptyVote(
 // ---------------------------------------------------------------------------
 
 /**
- * Dismiss the captured alert and wait for its body to close or be replaced.
+ * Dismiss the captured prompt and wait for its body to close or be replaced.
  * Required actions fail with room diagnostics; a replacement is never clicked.
  */
-export async function dismissAlert(page: Page): Promise<void> {
+export async function dismissPrompt(page: Page): Promise<void> {
   try {
-    if (await pressCurrentAlertPrimary(page, CLICK_TIMEOUT_MS)) {
-      log('dismissAlert — captured primary clicked');
+    if (await pressCurrentPromptPrimary(page, CLICK_TIMEOUT_MS)) {
+      log('dismissPrompt — captured primary clicked');
     }
   } catch (error) {
-    return failNightAction('Could not dismiss the current alert', [page], error);
+    return failNightAction('Could not dismiss the current prompt', [page], error);
   }
 }
 
 /** A scan may defer a blocked click, but never a non-actionability error. */
-async function tryDismissAlert(page: Page): Promise<boolean> {
+async function tryDismissPrompt(page: Page): Promise<boolean> {
   try {
-    return await pressCurrentAlertPrimary(page, SWEEP_CLICK_TIMEOUT_MS, false);
+    return await pressCurrentPromptPrimary(page, SWEEP_CLICK_TIMEOUT_MS, false);
   } catch (error) {
     if (!(error instanceof errors.TimeoutError)) throw error;
-    const buttons = await Promise.all(
-      [0, 1, 2].map(async (index) => {
-        const button = page.getByTestId(TESTIDS.alertButton(index));
-        return button.evaluateAll((elements) =>
-          elements.map((element) => ({
-            disabled: element.hasAttribute('disabled'),
-            text: element.textContent,
-          })),
-        );
-      }),
-    );
-    log(
-      `alert sweep deferred — ${await roomDiagnostics([page])} buttons=${JSON.stringify(buttons)}`,
-    );
+    log(`prompt sweep deferred — ${await roomDiagnostics([page])}`);
     return false;
   }
 }
@@ -847,8 +789,8 @@ async function tryDismissAlert(page: Page): Promise<boolean> {
  * status button becoming visible on any page; its accessible name must
  * be `statusButtonText` (e.g. '查看情侣信息', '查看表白信息').
  *
- * While polling, only dismiss blocking alert modals. Never click
- * bottom-panel action buttons: a click (e.g. '不用技能') would submit
+ * While polling, only dismiss blocking prompts. Never click
+ * the zone's action keys: a click (e.g. '不用技能') would submit
  * a game action on a page whose current step the waiter has not
  * verified. This is the single implementation for groupConfirm
  * reveal waits; the cupid, piper, and wolf-girl specs all use it.
@@ -864,13 +806,13 @@ export async function waitForGroupConfirmStep(
       if (!(await isStepUnlocked(page, stepId))) continue;
       const statusButton = nightButton(page, stepId);
       if (await statusButton.isVisible()) {
-        await dismissAlert(page);
+        await dismissPrompt(page);
         await expect(statusButton).toHaveAccessibleName(statusButtonText);
         return;
       }
     }
     for (const page of pages) {
-      await tryDismissAlert(page);
+      await tryDismissPrompt(page);
     }
     await pages[0]!.waitForTimeout(POLL_INTERVAL_MS);
   }
@@ -895,29 +837,28 @@ export async function driveGroupConfirmAck(
   ackButtonText: string,
 ): Promise<string> {
   await clickNightButton(page, 'groupConfirmAck', statusButtonText);
-  await pressAlertButton(page, {
+  await pressPromptButton(page, {
     title: `${statusButtonText}？`,
     buttonIndex: 1,
     buttonLabel: '查看',
   });
-  const message = await readAlertText(page, 5000);
-  await expect(page.getByTestId(TESTIDS.alertButton(0))).toHaveText(ackButtonText);
-  // The acknowledgement is a command: wait until its alert has closed before returning.
-  if (!(await pressCurrentAlertPrimary(page, CONFIRM_TIMEOUT_MS))) {
-    throw new Error(
-      `The "${statusButtonText}" content was gone before ${ackButtonText} was pressed`,
-    );
-  }
+  const message = await readPromptText(page, 5000);
+  // The acknowledgement is a command: wait until its notice has closed before returning.
+  await pressPromptButton(page, {
+    title: message.slice(0, message.indexOf('\n')),
+    buttonIndex: 0,
+    buttonLabel: ackButtonText,
+  });
   return message;
 }
 
 // ---------------------------------------------------------------------------
-// Bottom action panel
+// Action zone keys
 // ---------------------------------------------------------------------------
 
 /**
- * Dismiss the step prompt, then press a night button after asserting its
- * label after dismissing its step prompt.
+ * Dismiss whatever prompt is open, then press a step action's key in the action zone after
+ * asserting its label.
  */
 export async function clickNightButton(
   page: Page,
@@ -927,31 +868,28 @@ export async function clickNightButton(
 ): Promise<void> {
   const actionKey = await actionKeyFor(page, key);
   const button = nightButton(page, actionKey);
-  if (!(await button.isVisible())) {
-    await dismissAlert(page);
-    await openActionGroupFor(page, actionKey);
-  }
-  await dismissAlert(page);
+  await dismissPrompt(page);
   await expect(button).toHaveAccessibleName(label, { timeout: 10_000 });
   await expect(button).toBeEnabled({ timeout: 10_000 });
   await button.click({ timeout: CLICK_TIMEOUT_MS });
   if (options?.revealPrivateStatus === true) {
-    await pressAlertButton(page, { title: `${label}？`, buttonIndex: 1, buttonLabel: '查看' });
+    await pressPromptButton(page, { title: `${label}？`, buttonIndex: 1, buttonLabel: '查看' });
   }
   log(`clickNightButton — ${key} "${label}" clicked`);
 }
 
-/** Assert the reason on a blocked step action without attempting to submit it. */
+/**
+ * Assert a blocked step action without attempting to submit it. The key stays in the zone with
+ * its reason as its description; the reason is shown as a notice only when the key is pressed.
+ */
 export async function expectUnavailableNightAction(
   page: Page,
   actionKey: string,
   reason: string,
 ): Promise<void> {
-  await openActionGroupFor(page, actionKey);
   const action = nightButton(page, actionKey);
   await expect(action).toHaveAttribute('aria-disabled', 'true');
   await expect(action).toHaveAccessibleDescription(reason);
-  await expect(action).toContainText(reason);
 }
 
 // ---------------------------------------------------------------------------

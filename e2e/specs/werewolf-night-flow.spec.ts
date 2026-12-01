@@ -3,7 +3,6 @@ import { expect, test } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
 import { closeAll } from '../fixtures/app.fixture';
-import { pressAlertButton, readAlertText } from '../helpers/alerts';
 import { downloadReviewImage, REVIEW_CAPTURE_TIMEOUT_MS } from '../helpers/image-sharing';
 import {
   type GameSetupWithRolesResult,
@@ -12,7 +11,7 @@ import {
 } from '../helpers/multi-player';
 import {
   clickSeatAndConfirm,
-  dismissAlert,
+  dismissPrompt,
   driveWolfVote,
   findAllRolePageIndices,
   findRolePageIndex,
@@ -21,6 +20,7 @@ import {
   waitForRoleTurn,
   waitForStepAndSettle,
 } from '../helpers/night-driver';
+import { pressPromptButton, readPromptText } from '../helpers/prompts';
 import { runNightFlowLoop } from '../pages/NightFlowPage';
 import { RoomPage } from '../pages/RoomPage';
 
@@ -135,8 +135,8 @@ test.describe('Werewolf Night — Flow Verification', () => {
         );
 
       await test.step('host grants the review to the other player', async () => {
-        await dismissAlert(hostPage);
-        await new RoomPage(hostPage).clickHostManagementAction(TESTIDS.shareReviewButton);
+        await dismissPrompt(hostPage);
+        await new RoomPage(hostPage).clickRoomAction(TESTIDS.shareReviewButton);
         const shareModal = hostPage.getByTestId(TESTIDS.shareReviewModal);
         await expect(shareModal).toBeVisible();
         const recipientOption = shareModal.getByTestId(
@@ -151,8 +151,8 @@ test.describe('Werewolf Night — Flow Verification', () => {
       await test.step('host opens the night review and exports the report image', async () => {
         // The night report is the room's review （本局复盘）: the host opens it from host
         // management, passes the spoiler confirmation, and shares it from the dialog itself.
-        await new RoomPage(hostPage).clickHostManagementAction(TESTIDS.roomReviewHostAction);
-        await pressAlertButton(hostPage, {
+        await new RoomPage(hostPage).clickRoomAction(TESTIDS.roomReviewHostAction);
+        await pressPromptButton(hostPage, {
           title: '查看本局复盘？',
           buttonIndex: 1,
           buttonLabel: '查看',
@@ -225,14 +225,14 @@ test.describe('Werewolf Night — Flow Verification', () => {
 
       const expectedRevealSeat = formatSeat(targetWolfSeat);
       // Wait for the reveal, not the preceding confirmation dialog.
-      const revealText = await readAlertText(seerPage, 10_000, '查验结果');
+      const revealText = await readPromptText(seerPage, 10_000, '查验结果');
 
       // The reveal should mention the checked seat number and "狼人"
       expect(revealText, 'Reveal should contain seat number').toContain(expectedRevealSeat);
       expect(revealText, 'Reveal should say 狼人').toContain('狼人');
 
       // Dismiss the reveal
-      await dismissAlert(seerPage);
+      await dismissPrompt(seerPage);
 
       // --- Phase 4: Wait for night to complete ---
       await test.step('Night should have ended', () => waitForNightEnd(pages, 90_000));

@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import {
   clickNightButton,
   clickSeatAndConfirm,
-  dismissAlert,
+  dismissPrompt,
   driveMagicianSwap,
   driveWolfVote,
   findRolePageIndex,
@@ -146,11 +146,11 @@ test.describe('Werewolf Night — Completion', () => {
 
         // Seer's turn — skip via "不用技能"
         await waitForRoleTurn(pages[seerIdx]!, 'seerCheck', pages);
-        await dismissAlert(pages[seerIdx]!);
+        await dismissPrompt(pages[seerIdx]!);
         await clickNightButton(pages[seerIdx]!, 'skip', '不用技能');
 
         // Confirm skip if alert appears
-        await dismissAlert(pages[seerIdx]!);
+        await dismissPrompt(pages[seerIdx]!);
 
         // Night should end
         await waitForNightEnd(pages, 90_000);
@@ -181,9 +181,9 @@ test.describe('Werewolf Night — Completion', () => {
 
         // Guard's turn — skip via "不用技能"
         await waitForRoleTurn(pages[guardIdx]!, 'guardProtect', pages);
-        await dismissAlert(pages[guardIdx]!);
+        await dismissPrompt(pages[guardIdx]!);
         await clickNightButton(pages[guardIdx]!, 'skip', '不用技能');
-        await dismissAlert(pages[guardIdx]!);
+        await dismissPrompt(pages[guardIdx]!);
 
         // Drive wolf kill
         const killTarget = [...roleMap.entries()].find(([, info]) => info.displayName === '平民');

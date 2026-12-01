@@ -1,11 +1,10 @@
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { expect, test } from '@playwright/test';
 
-import { readAlertText } from '../helpers/alerts';
 import {
   clickNightButton,
   clickSeatAndConfirm,
-  dismissAlert,
+  dismissPrompt,
   driveWolfEmptyVote,
   driveWolfVote,
   findAllRolePageIndices,
@@ -15,6 +14,7 @@ import {
   waitForRoleTurn,
 } from '../helpers/night-driver';
 import { withSetup } from '../helpers/night-setup';
+import { readPromptText } from '../helpers/prompts';
 
 /**
  * Night Roles E2E — Kill / Status effect coverage.
@@ -72,7 +72,7 @@ test.describe('Werewolf Night — Kill', () => {
         await waitForRoleTurn(pages[witchIdx]!, 'witchAction', pages);
 
         // Dismiss the witch info alert before interacting with seat tiles
-        await dismissAlert(pages[witchIdx]!);
+        await dismissPrompt(pages[witchIdx]!);
 
         // In the witch compound step, save/poison/skip are all available
         // simultaneously. Tapping a seat = poison selection (triggers confirm).
@@ -204,23 +204,23 @@ test.describe('Werewolf Night — Kill', () => {
           waitForRoleTurn(pages[shadowIdx]!, 'shadowChooseMimic', pages));
         await clickSeatAndConfirm(pages[shadowIdx]!, avengerSeat);
         // Dismiss the shadow reveal dialog (shows mimic result)
-        await dismissAlert(pages[shadowIdx]!);
+        await dismissPrompt(pages[shadowIdx]!);
 
         // Avenger's turn: click "查看阵营" to view faction info, then dismiss
         await test.step('Avenger turn should be detected', () =>
           waitForRoleTurn(pages[avengerIdx]!, 'avengerConfirm', pages));
 
         // Dismiss the initial action prompt ("复仇者行动") before clicking bottom button
-        await dismissAlert(pages[avengerIdx]!);
+        await dismissPrompt(pages[avengerIdx]!);
 
         await clickNightButton(pages[avengerIdx]!, 'confirm', '查看阵营', {
           revealPrivateStatus: true,
         });
 
         // Read the faction status dialog, then dismiss
-        const factionText = await readAlertText(pages[avengerIdx]!);
+        const factionText = await readPromptText(pages[avengerIdx]!);
         expect(factionText).toContain('阵营');
-        await dismissAlert(pages[avengerIdx]!);
+        await dismissPrompt(pages[avengerIdx]!);
 
         // Wolf kills shadow
         await waitForRoleTurn(pages[wolfIdx]!, 'wolfKill', pages);

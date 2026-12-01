@@ -1,13 +1,13 @@
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
-import { confirmAlert, pressAlertButton } from '../helpers/alerts';
 import {
   enterRoomCodeViaNumPad,
   extractRoomCode,
   openJoinRoomDialog,
   submitJoinRoom,
 } from '../helpers/home';
+import { confirmPrompt, pressPromptButton } from '../helpers/prompts';
 import { waitForRoomScreenReady } from '../helpers/waits';
 
 /** How long a seat change takes to reach every client. */
@@ -145,139 +145,113 @@ export class RoomPage {
   }
 
   // ---------------------------------------------------------------------------
-  // Host Management
+  // Room actions: the action zone and the header menu
   // ---------------------------------------------------------------------------
 
-  /** Open the shared actions surface and return its visible panel. */
-  async openHostManagement(): Promise<Locator> {
-    const panel = this.page.getByTestId(TESTIDS.roomHostManagementPanel);
-    if (await panel.isVisible()) return panel;
-    const entry = this.page.getByTestId(TESTIDS.roomMoreActionsButton);
+  /** The action zone at the bottom of the room: what the viewer has to do right now. */
+  get actionZone(): Locator {
+    return this.page.getByTestId(TESTIDS.roomActionZone);
+  }
+
+  /** The header menu's sheet. */
+  get menu(): Locator {
+    return this.page.getByTestId(TESTIDS.roomMenuSheet);
+  }
+
+  /** Open the header menu (a no-op when it is open) and return its sheet. */
+  async openMenu(): Promise<Locator> {
+    if (await this.menu.isVisible()) return this.menu;
+    const entry = this.page.getByTestId(TESTIDS.roomMenuButton);
     await expect(entry).toBeVisible({ timeout: 15_000 });
     await entry.click();
-    await expect(panel).toBeVisible();
-    return panel;
+    await expect(this.menu).toBeVisible();
+    return this.menu;
   }
 
-  /** Close the shared actions surface. */
-  async closeHostManagement(): Promise<void> {
-    const close = this.page.getByTestId(TESTIDS.roomHostManagementCloseButton);
-    await expect(close).toHaveAccessibleName('返回');
-    await close.click();
-    await this.expectHostManagementClosed();
+  /** Close the header menu without choosing a row. */
+  async closeMenu(): Promise<void> {
+    if (!(await this.menu.isVisible())) return;
+    await this.page.keyboard.press('Escape');
+    await this.expectMenuClosed();
   }
 
-  /** Assert every host action has already returned the hand to the main hand. */
-  async expectHostManagementClosed(): Promise<void> {
-    await expect(this.page.getByTestId(TESTIDS.roomHostManagementPanel)).not.toBeVisible();
+  /** Assert the menu is closed: a pressed row closes it before it acts. */
+  async expectMenuClosed(): Promise<void> {
+    await expect(this.menu).toBeHidden();
   }
 
-  /** Assert a host action in the shared surface, then leave the surface closed. */
-  async expectHostManagementAction(
-    actionTestID: string,
-    label: string,
-    timeoutMs = 15_000,
-  ): Promise<void> {
-    const panel = await this.openHostManagement();
-    await expect(panel.getByTestId(actionTestID)).toHaveAccessibleName(label, {
-      timeout: timeoutMs,
-    });
-    await this.closeHostManagement();
+  /**
+   * Bring a room action's control on screen and return it. An action the viewer has to take
+   * stands in the action zone; every other one is a row of the header menu, which this opens.
+   * The caller presses or inspects the control, and closes the menu when it only inspected.
+   */
+  async roomAction(actionTestID: string, timeoutMs = 15_000): Promise<Locator> {
+    const inZone = this.actionZone.getByTestId(actionTestID);
+    const inMenu = this.menu.getByTestId(actionTestID);
+    await expect(async () => {
+      if (await inZone.isVisible()) return;
+      await this.openMenu();
+      if (await inMenu.isVisible()) return;
+      await this.closeMenu();
+      throw new Error(`Room action "${actionTestID}" is neither in the action zone nor the menu`);
+    }).toPass({ timeout: timeoutMs });
+    return (await inZone.isVisible()) ? inZone : inMenu;
   }
 
-  /** Assert an action in the focused bottom row without opening shared actions. */
-  async expectFocusedRoomActionVisible(
-    actionTestID: string,
-    label: string,
-    timeoutMs = 15_000,
-  ): Promise<void> {
-    const action = this.page.getByTestId(actionTestID);
+  /** Assert a room action's label, wherever it stands, and leave the menu closed. */
+  async expectRoomAction(actionTestID: string, label: string, timeoutMs = 15_000): Promise<void> {
+    const action = await this.roomAction(actionTestID, timeoutMs);
+    await expect(action).toHaveAccessibleName(label, { timeout: timeoutMs });
+    await this.closeMenu();
+  }
+
+  /** Assert an action stands in the action zone, where the viewer is asked to take it. */
+  async expectZoneAction(actionTestID: string, label: string, timeoutMs = 15_000): Promise<void> {
+    const action = this.actionZone.getByTestId(actionTestID);
     await expect(action).toBeVisible({ timeout: timeoutMs });
     await expect(action).toHaveAccessibleName(label, { timeout: timeoutMs });
   }
 
-  /** Assert the current host-task gate inside the shared surface, then close it. */
+  /**
+   * Assert the action zone asks for a seat directly: its hint names the action, and no key has to
+   * be pressed before a seat is tapped.
+   */
+  async expectSeatPickHint(hint: string, timeoutMs = 30_000): Promise<void> {
+    await expect(this.actionZone).toContainText(hint, { timeout: timeoutMs });
+  }
+
+  /** Assert the host's current task is blocked in the action zone, with its reason. */
   async expectHostTaskBlockedReason(actionTestID: string, reason: string | RegExp): Promise<void> {
-    const panel = await this.openHostManagement();
-    const action = panel.getByTestId(actionTestID);
+    const action = this.actionZone.getByTestId(actionTestID);
     await expect(action).toHaveAttribute('aria-disabled', 'true');
     await expect(action).toHaveAccessibleDescription(reason);
-    await this.closeHostManagement();
   }
 
-  /** Assert a room action is absent from both focused and expanded actions. */
+  /** Assert a room action is in neither the action zone nor the menu. */
   async expectRoomActionAbsent(actionTestID: string): Promise<void> {
-    const bottomAction = this.page.getByTestId(actionTestID);
-    await expect(bottomAction).toHaveCount(0);
-    const moreActionsEntry = this.page.getByTestId(TESTIDS.roomMoreActionsButton);
-    if (await moreActionsEntry.isVisible()) {
-      const panel = await this.openHostManagement();
-      await expect(panel.getByTestId(actionTestID)).toHaveCount(0);
-      await this.closeHostManagement();
+    await expect(this.actionZone.getByTestId(actionTestID)).toHaveCount(0);
+    if (await this.page.getByTestId(TESTIDS.roomMenuButton).isVisible()) {
+      const menu = await this.openMenu();
+      await expect(menu.getByTestId(actionTestID)).toHaveCount(0);
+      await this.closeMenu();
     }
   }
 
-  /** Click a viewer action whether it is focused at the bottom or expanded in the shared surface. */
+  /** Press a room action, wherever it stands. */
   async clickRoomAction(actionTestID: string): Promise<void> {
-    const bottomAction = this.page.getByTestId(actionTestID);
-    if ((await bottomAction.count()) > 0) {
-      await bottomAction.click();
-      return;
-    }
-    const panel = await this.openHostManagement();
-    const action = panel.getByTestId(actionTestID);
-    await expect(action).toBeVisible({ timeout: 15_000 });
+    const action = await this.roomAction(actionTestID);
     await action.click();
   }
 
-  /** Run an enabled Host action without changing the management surface. */
-  async clickHostManagementAction(actionTestID: string): Promise<void> {
-    const panel = await this.openHostManagement();
-    const action = panel.getByTestId(actionTestID);
-    await expect(action).toBeVisible({ timeout: 15_000 });
-    await action.click();
+  /** Confirm the question a room action asks: wait for its title, then press its confirm key. */
+  async confirmRoomAction(title: string): Promise<void> {
+    await confirmPrompt(this.page, title);
   }
 
-  /** Confirm the dialog a Host action opens: wait for its title, then press 确定. */
-  async confirmHostActionDialog(dialogTitle: string): Promise<void> {
-    await confirmAlert(this.page, dialogTitle);
-  }
-
-  /** Run a Host action that asks for confirmation, and confirm its dialog. */
-  async clickHostManagementActionAndConfirm(
-    actionTestID: string,
-    dialogTitle: string,
-  ): Promise<void> {
-    await this.clickHostManagementAction(actionTestID);
-    await this.confirmHostActionDialog(dialogTitle);
-  }
-
-  /** Probe whether a Host action is currently exposed, then close the management surface. */
-  async isHostManagementActionVisible(actionTestID: string): Promise<boolean> {
-    const panel = await this.openHostManagement();
-    const isVisible = await panel
-      .getByTestId(actionTestID)
-      .waitFor({ state: 'visible', timeout: 3000 })
-      .then(() => true)
-      .catch(() => false);
-    await this.closeHostManagement();
-    return isVisible;
-  }
-
-  /** Click a Host action when available, closing the management surface when absent. */
-  async tryClickHostManagementAction(actionTestID: string): Promise<boolean> {
-    const panel = await this.openHostManagement();
-    const action = panel.getByTestId(actionTestID);
-    const isVisible = await action
-      .waitFor({ state: 'visible', timeout: 2000 })
-      .then(() => true)
-      .catch(() => false);
-    if (!isVisible) {
-      await this.closeHostManagement();
-      return false;
-    }
-    await action.click();
-    return true;
+  /** Press a room action that asks for confirmation, and confirm it. */
+  async clickRoomActionAndConfirm(actionTestID: string, title: string): Promise<void> {
+    await this.clickRoomAction(actionTestID);
+    await this.confirmRoomAction(title);
   }
 
   // ---------------------------------------------------------------------------
@@ -286,16 +260,16 @@ export class RoomPage {
 
   /** Click "分配角色" and confirm the dialog. Wait for role assignment to propagate. */
   async prepareRoles() {
-    await this.clickHostManagementActionAndConfirm(TESTIDS.assignRolesButton, '分配角色？');
-    if (await this.page.getByTestId(TESTIDS.roomHostManagementPanel).isVisible()) {
-      await this.closeHostManagement();
-    }
-    await this.expectFocusedRoomActionVisible(TESTIDS.roomViewIdentityButton, '查看身份');
+    await this.clickRoomActionAndConfirm(TESTIDS.assignRolesButton, '分配角色？');
+    await this.expectZoneAction(TESTIDS.roomViewIdentityButton, '查看身份');
   }
 
-  /** Locate the focused identity action during the role-viewing phase. */
+  /**
+   * Bring the identity action on screen: a key of the action zone until the viewer has seen
+   * the card, the menu's first row afterwards.
+   */
   async viewIdentityButton(): Promise<Locator> {
-    return this.page.getByTestId(TESTIDS.roomViewIdentityButton);
+    return this.roomAction(TESTIDS.roomViewIdentityButton);
   }
 
   /** Open the own role card through 查看身份 and return the dialog. */
@@ -303,7 +277,11 @@ export class RoomPage {
     const viewButton = await this.viewIdentityButton();
     await expect(viewButton).toHaveAccessibleName('查看身份', { timeout: 15_000 });
     await viewButton.click();
-    await pressAlertButton(this.page, { title: '查看身份？', buttonIndex: 1, buttonLabel: '查看' });
+    await pressPromptButton(this.page, {
+      title: '查看身份？',
+      buttonIndex: 1,
+      buttonLabel: '查看',
+    });
     const modal = this.page.getByTestId(TESTIDS.roleCardModal);
     // The first view may play the viewer's reveal effect before the card shows.
     await expect(modal).toBeVisible({ timeout: 15_000 });
@@ -340,31 +318,34 @@ export class RoomPage {
     const header = this.page.getByTestId(TESTIDS.roomHeader);
     const previousPhase = await header.getAttribute('data-phase');
     if (previousPhase === null) throw new Error('Room header has no current phase');
-    await this.clickHostManagementActionAndConfirm(TESTIDS.startGameButton, '开始游戏？');
+    await this.clickRoomActionAndConfirm(TESTIDS.startGameButton, '开始游戏？');
     await expect(header).not.toHaveAttribute('data-phase', previousPhase, { timeout: 15_000 });
-    await this.expectHostManagementClosed();
   }
 
   /** Confirm restart and wait for the role-assignment action. */
   async returnToLobby() {
-    await this.clickHostManagementAction(TESTIDS.restartButton);
-    await pressAlertButton(this.page, {
+    await this.clickRoomAction(TESTIDS.restartButton);
+    await pressPromptButton(this.page, {
       title: '重新开始？',
       buttonIndex: 1,
       buttonLabel: '重新开始',
     });
     // Wait for restart broadcast — the host task returns to role assignment.
-    await this.expectHostManagementAction(TESTIDS.assignRolesButton, '分配角色');
+    await this.expectZoneAction(TESTIDS.assignRolesButton, '分配角色');
   }
 
   /** Click the settings button to open config in edit mode. */
   async openSettings() {
-    await this.clickHostManagementAction(TESTIDS.roomSettingsButton);
+    await this.clickRoomAction(TESTIDS.roomSettingsButton);
   }
 
-  /** Check if "昨夜信息" button is visible (night ended indicator). */
+  /** Whether the Host is offered 昨夜信息 in the action zone (the night has ended). */
   async isLastNightInfoVisible(): Promise<boolean> {
-    return this.isHostManagementActionVisible(TESTIDS.lastNightInfoButton);
+    return this.actionZone
+      .getByTestId(TESTIDS.lastNightInfoButton)
+      .waitFor({ state: 'visible', timeout: 3000 })
+      .then(() => true)
+      .catch(() => false);
   }
 
   /** Take a screenshot and attach to test info. */
