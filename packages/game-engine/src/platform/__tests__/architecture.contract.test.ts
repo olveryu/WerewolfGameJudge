@@ -67,6 +67,7 @@ const EXPECTED_PACKAGE_EXPORTS = [
   './platform/protocol/roomSnapshot',
   './platform/random',
   './platform/realtime/closeCodes',
+  './platform/realtime/keepalive',
   './platform/realtime/protocol',
   './platform/room/formatSeat',
   './platform/room/getBotDisplayName',

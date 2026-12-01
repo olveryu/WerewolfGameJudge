@@ -8,7 +8,8 @@
  *
  * Stale sockets are closed by a periodic sweep driven from the DO alarm: keepalive pings are
  * answered by the runtime without waking the object, so only the sweep can notice a peer that
- * vanished without a Close frame (airplane mode, killed process).
+ * vanished without a Close frame (airplane mode, killed process). The keepalive contract, shared
+ * with the client, lives in the engine's `platform/realtime/keepalive`.
  */
 
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
@@ -17,6 +18,11 @@ import type {
   RoomSnapshot,
 } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { REALTIME_CLOSE_CODE } from '@game-judge/game-engine/platform/realtime/closeCodes';
+import {
+  isKeepaliveStale,
+  KEEPALIVE_REQUEST,
+  KEEPALIVE_RESPONSE,
+} from '@game-judge/game-engine/platform/realtime/keepalive';
 import {
   type CommandFrame,
   createCommandDecidedFrame,
@@ -43,8 +49,6 @@ import {
 } from '../telemetry/realtimeTraffic';
 
 const USER_SOCKET_TAG_PREFIX = 'user:';
-/** A socket with no keepalive for this long is treated as half-open and closed. */
-const STALE_SOCKET_MS = 60_000;
 /** Alarm cadence for the half-open sweep while at least one socket is attached. */
 export const STALE_SOCKET_SWEEP_INTERVAL_MS = 30_000;
 /**
@@ -54,8 +58,6 @@ export const STALE_SOCKET_SWEEP_INTERVAL_MS = 30_000;
  * the socket: closing would trigger a reconnect plus durable replay and amplify the flood.
  */
 export const MAX_PENDING_COMMANDS_PER_SOCKET = 16;
-const KEEPALIVE_REQUEST = 'ping';
-const KEEPALIVE_RESPONSE = 'pong';
 
 const log = createLogger('RoomGateway');
 
@@ -307,13 +309,12 @@ export class RoomGateway {
   /** Close sockets whose keepalive went stale; the rest stay open. */
   #closeStaleSockets(nowMs: number): void {
     for (const socket of this.#openSockets()) {
-      const attachment = readAttachment(socket);
-      const lastKeepaliveAt = this.#ctx.getWebSocketAutoResponseTimestamp(socket);
-      const lastSeenMs =
-        lastKeepaliveAt === null ? attachment.connectedAtMs : lastKeepaliveAt.getTime();
-      if (nowMs - lastSeenMs > STALE_SOCKET_MS) {
-        socket.close(1001, 'keepalive_timeout');
-      }
+      const isStale = isKeepaliveStale({
+        connectedAtMs: readAttachment(socket).connectedAtMs,
+        lastKeepaliveAtMs: this.#ctx.getWebSocketAutoResponseTimestamp(socket)?.getTime() ?? null,
+        nowMs,
+      });
+      if (isStale) socket.close(1001, 'keepalive_timeout');
     }
   }
 

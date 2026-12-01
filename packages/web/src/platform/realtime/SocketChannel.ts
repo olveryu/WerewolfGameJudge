@@ -13,6 +13,10 @@ import type {
 } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { REALTIME_CLOSE_CODE } from '@game-judge/game-engine/platform/realtime/closeCodes';
 import {
+  KEEPALIVE_REQUEST,
+  KEEPALIVE_RESPONSE,
+} from '@game-judge/game-engine/platform/realtime/keepalive';
+import {
   type ClientFrame,
   parseServerFrame,
   type ServerFrame,
@@ -57,9 +61,6 @@ export interface SocketChannelOptions<TState extends BaseGameState<string>> {
   readonly createSocket: (url: string) => RealtimeSocket;
   readonly events: SocketChannelEvents<TState>;
 }
-
-const PING_TEXT = 'ping';
-const PONG_TEXT = 'pong';
 
 interface ActiveSocket {
   readonly generation: number;
@@ -130,7 +131,7 @@ export class SocketChannel<TState extends BaseGameState<string>> {
   }
 
   ping(generation: number): boolean {
-    return this.#sendText(generation, PING_TEXT);
+    return this.#sendText(generation, KEEPALIVE_REQUEST);
   }
 
   /** Close the socket of `generation` if it is still the active one. */
@@ -160,7 +161,7 @@ export class SocketChannel<TState extends BaseGameState<string>> {
   }
 
   #receive(active: ActiveSocket, data: unknown): void {
-    if (data === PONG_TEXT) {
+    if (data === KEEPALIVE_RESPONSE) {
       this.#options.events.onPong(active.generation);
       return;
     }

@@ -1,5 +1,7 @@
 /** Scriptable WebSocket double for realtime tests. */
 
+import { KEEPALIVE_REQUEST } from '@game-judge/game-engine/platform/realtime/keepalive';
+
 import type { RealtimeSocket } from '@/platform/realtime/SocketChannel';
 
 const CONNECTING = 0;
@@ -23,6 +25,13 @@ export class FakeWebSocket implements RealtimeSocket {
   send(data: string): void {
     if (this.readyState !== OPEN) throw new Error('send on non-open socket');
     this.sent.push(data);
+  }
+
+  /** The protocol frames sent so far, parsed. The keepalive is a bare text, not a frame. */
+  get sentFrames(): unknown[] {
+    return this.sent
+      .filter((text) => text !== KEEPALIVE_REQUEST)
+      .map((text): unknown => JSON.parse(text));
   }
 
   close(code = 1000, reason = ''): void {

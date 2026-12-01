@@ -1,8 +1,8 @@
 /**
  * Realtime wire protocol v3 shared by the Worker room gateway and room clients.
  *
- * Client → server frames: `SYNC`, `COMMAND`. The keepalive is the literal text `ping`, answered at the
- * edge by the Durable Object auto-response and never parsed here.
+ * Client → server frames: `SYNC`, `COMMAND`. The keepalive is a literal text answered at the edge by
+ * the Durable Object auto-response and never parsed here; its contract lives in `./keepalive`.
  * Server → client frames: `SYNC_RESULT`, `STATE_UPDATE`, `COMMAND_RESULT`, `INBOX_HINT`.
  *
  * Every parser is fail-fast: unknown fields, wrong types and unsupported discriminators throw

@@ -9,6 +9,10 @@
  * Effects are data; `LinkRuntime` executes them. No I/O, no timers, no Date here.
  */
 import { readTerminalCloseReason } from '@game-judge/game-engine/platform/realtime/closeCodes';
+import {
+  KEEPALIVE_INTERVAL_MS,
+  KEEPALIVE_RESPONSE_TIMEOUT_MS,
+} from '@game-judge/game-engine/platform/realtime/keepalive';
 
 import type { LinkStatus } from './types';
 
@@ -22,8 +26,6 @@ export const BACKOFF_CAP_MS = 10_000;
 export const MIN_UPTIME_MS = 5_000;
 export const SOCKET_OPEN_TIMEOUT_MS = 8_000;
 export const SYNC_TIMEOUT_MS = 5_000;
-export const PING_INTERVAL_MS = 25_000;
-export const PONG_TIMEOUT_MS = 10_000;
 /** Hidden for less than this → resync on the existing socket; longer → open a new one. */
 export const FAST_RESUME_MAX_HIDDEN_MS = 20_000;
 
@@ -289,17 +291,36 @@ function startSync(context: LinkContext, input: ReducerInput): Transition {
   };
 }
 
-function armPing(context: LinkContext, nowMs: number): readonly LinkEffect[] {
+/**
+ * One keepalive round: send the ping, wait for any inbound frame, and schedule the next round.
+ * The round schedules its own successor: the server reads the client's presence from its pings
+ * alone, so no inbound frame may postpone one (see the keepalive contract in the engine's
+ * `platform/realtime/keepalive`).
+ */
+function keepaliveRound(context: LinkContext, nowMs: number): readonly LinkEffect[] {
+  return [
+    { type: 'SEND_PING', generation: context.socketGeneration },
+    { type: 'ARM_TIMER', kind: 'pong', atMs: nowMs + KEEPALIVE_RESPONSE_TIMEOUT_MS },
+    { type: 'ARM_TIMER', kind: 'ping', atMs: nowMs + KEEPALIVE_INTERVAL_MS },
+  ];
+}
+
+/**
+ * Start the keepalive of a socket that just went live. The first round runs at once, so a page
+ * that keeps coming back from short hidden spells refreshes its presence on every return instead
+ * of waiting out an interval it may never stay visible for.
+ */
+function startKeepalive(context: LinkContext, nowMs: number): readonly LinkEffect[] {
   if (!context.visible)
     return [
       { type: 'DISARM_TIMER', kind: 'ping' },
       { type: 'DISARM_TIMER', kind: 'pong' },
     ];
-  return [
-    { type: 'DISARM_TIMER', kind: 'pong' },
-    { type: 'ARM_TIMER', kind: 'ping', atMs: nowMs + PING_INTERVAL_MS },
-  ];
+  return keepaliveRound(context, nowMs);
 }
+
+/** Any inbound frame proves the path to the server is alive: stop waiting for the pong. */
+const LIVENESS_PROVEN: readonly LinkEffect[] = [{ type: 'DISARM_TIMER', kind: 'pong' }];
 
 function socketEvent(
   context: LinkContext,
@@ -355,18 +376,15 @@ function socketEvent(
           liveSinceMs: input.nowMs,
           pendingSyncRequestId: null,
         },
-        effects: [{ type: 'DISARM_TIMER', kind: 'sync' }, ...armPing(context, input.nowMs)],
+        effects: [{ type: 'DISARM_TIMER', kind: 'sync' }, ...startKeepalive(context, input.nowMs)],
       };
     }
 
     case 'STATE_UPDATE':
-      // Inbound traffic proves liveness; a sync barrier is not crossed by broadcasts.
-      if (status.kind !== 'live') return { context, effects: [] };
-      return { context, effects: armPing(context, input.nowMs) };
-
     case 'PONG':
+      // A sync barrier is not crossed by broadcasts.
       if (status.kind !== 'live') return { context, effects: [] };
-      return { context, effects: armPing(context, input.nowMs) };
+      return { context, effects: LIVENESS_PROVEN };
   }
 }
 
@@ -384,13 +402,7 @@ function timer(context: LinkContext, kind: TimerKind, input: ReducerInput): Tran
       return failAttempt(context, input, 1000);
     case 'ping':
       if (status.kind !== 'live' || !context.visible) return { context, effects: [] };
-      return {
-        context,
-        effects: [
-          { type: 'SEND_PING', generation: context.socketGeneration },
-          { type: 'ARM_TIMER', kind: 'pong', atMs: input.nowMs + PONG_TIMEOUT_MS },
-        ],
-      };
+      return { context, effects: keepaliveRound(context, input.nowMs) };
     case 'pong':
       if (status.kind !== 'live') return { context, effects: [] };
       return failAttempt(context, input, 1000);
