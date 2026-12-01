@@ -32,6 +32,10 @@ Date: 2026-11-30
 - Decision: 「菜单」是页眉右侧头像左边的文字键，房主工具是菜单分区；房主夜间的背景音乐开关留在页眉。Reason: 助手先误报页眉有两个按钮、空间不够，核实后是一个按钮、空间足够，用户据此改为留在页眉。Alternative considered: 音乐开关进菜单。
 - Decision: 行动区里不可用的键下方不写原因，点它时出 main 的顶部提示；菜单里不可用的行保持行内写原因。Reason: 用户看到「开始游戏」下方常显一行原因的截图后认为不好看。Alternative considered: 键下方常显原因（追问时的结论，实施中被取代）；main 手牌的原样（点了在上方出现一行字、5 秒消失）；菜单行也改成提示。
 - Decision: 收尾时旧手牌文档归档、有效规则搬进新文档，五方案对比 mock 删除。Alternative considered: 旧文档直接删除；mock 保留行动区一栏接真实组件。
+- Decision（2026-12-01 停点 2）: 行动区里的「查看身份／词卡」和狼人杀房主的「查看昨夜信息」保持弹窗提问，不改成行动区就地提问。Alternative considered: 提问改到行动区就地进行、内容仍在卡片或对话框里显示。
+- Decision（2026-12-01 停点 2）: 舞台类五个游戏结束页，房主的行动区放「本局复盘／重新开始」两个键，复盘仍不标待办。Alternative considered: 行动区留空，两者只在菜单里。
+- Decision（2026-12-01 停点 2）: 警长竞选清单的全部差异逐行确认，更新基准。
+- Decision（2026-12-01 停点 2）: 文档收尾做完后再停一次，由用户自己合并。Alternative considered: CI 全绿后由助手直接合并。
 - Decision: 文档整理完直接开工，冻结从 2026-11-30 算。Alternative considered: 文档整理完等用户说开工（助手建议）。
 
 ## Surfaced assumptions
