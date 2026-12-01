@@ -139,7 +139,6 @@
   --surface-card-texture: var(--paper-texture);
   --surface-header-texture: var(--paper-texture);
   --surface-button-texture: var(--paper-texture);
-  --surface-hand-texture: var(--paper-texture);
   --surface-drawing-texture: var(--paper-texture);
 
   /* Shadows */
@@ -152,9 +151,6 @@
   --surface-card-shadow:
     inset 0 1px var(--color-text-inverse-a65), 0 2px 0 var(--color-border-light),
     0 5px 12px var(--color-text-a3);
-  --surface-hand-shadow:
-    inset 0 1px var(--color-text-inverse-a65), 0 var(--space-micro) 0 var(--color-border),
-    0 var(--space-small) calc(var(--space-small) + var(--space-micro)) var(--color-text-a3);
   --surface-button-shadow-soft:
     inset 0 1px var(--color-text-inverse-a65), 0 1px 0 var(--color-border-light),
     0 var(--space-tight) var(--space-small) var(--color-text-a3);
@@ -188,7 +184,7 @@
   --duration-6000: 6000ms;
   /* A control's hover, press and selection feedback; a dialog's exit. */
   --duration-fast: var(--duration-100);
-  /* A small toggle (switch, hand card), a dialog or sheet opening, a short entrance, a progress fill. */
+  /* A small toggle (switch), a dialog or sheet opening, a short entrance, a progress fill. */
   --duration-base: var(--duration-200);
   /* A weightier entrance, a reveal, an emphasis (a shake, a pop). */
   --duration-slow: var(--duration-300);
@@ -243,10 +239,7 @@
   /* Pictionary's full-screen drawing view, over every room layer. */
   --layer-fullscreen-backdrop: 1000;
   --layer-fullscreen: 1000;
-  /* The room hand's raised card and its blocked-reason bubble, then floating
-   * controls (the werewolf assistant bubble) that must stay above the hand when dragged over it. */
-  --layer-hand-raised: 100;
-  --layer-hand-reason: 101;
+  /* Floating controls (the werewolf assistant bubble) that stay above the room content when dragged. */
   --layer-floating-control: 110;
   /* Appearance page: a lifted (selected) picker cell, then the page's scene canvas over every
    * cell, so a cell never hides the frame or flair drawn on its own avatar. */
