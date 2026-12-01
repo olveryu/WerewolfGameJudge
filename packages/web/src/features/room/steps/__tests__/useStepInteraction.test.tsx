@@ -8,11 +8,13 @@ import { act, renderHook } from '@testing-library/react';
 
 import { toast } from '@/components/AppToaster';
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
-import { alertStore, dismissAlert, showAlert } from '@/utils/alert';
+import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
+import { showNoticeToast } from '@/utils/alertPresets';
 
-import { useStepInteraction } from '../useStepInteraction';
+import { type StepInteraction, useStepInteraction } from '../useStepInteraction';
 
 vi.mock('@/components/AppToaster', () => ({ toast: { error: vi.fn() } }));
+vi.mock('@/utils/alertPresets', () => ({ showNoticeToast: vi.fn() }));
 
 const EMPTY_PRESENTATION: StepPresentation = {
   stepId: 'first',
@@ -26,15 +28,43 @@ const EMPTY_PRESENTATION: StepPresentation = {
   deadlineMs: null,
 };
 
-function clearAlert(): void {
-  const alert = alertStore.getSnapshot();
-  if (alert !== null) dismissAlert(alert.generation);
+const DIRECT: PresentedAction = {
+  kind: 'direct',
+  key: 'confirm',
+  label: '执行',
+  availability: { kind: 'available' },
+};
+
+function pickSeats(key: string, label: string, max: number): PresentedAction {
+  return {
+    kind: 'pickSeats',
+    key,
+    label,
+    availability: { kind: 'available' },
+    min: 1,
+    max,
+    seats: [
+      { seat: 0, unavailableReason: null },
+      { seat: 1, unavailableReason: null },
+      { seat: 2, unavailableReason: null },
+      { seat: 3, unavailableReason: '不可选' },
+    ],
+    committed: null,
+  };
 }
 
-async function pressButton(index: number): Promise<void> {
-  const button = alertStore.getSnapshot()?.buttons[index];
-  if (button === undefined) throw new Error(`Missing alert button ${index}`);
-  await act(async () => button.onPress?.());
+type Kind = RoomZoneInteraction['kind'];
+
+/** The zone interaction of `kind` the hook presents right now. */
+function interactionOf<TKind extends Kind>(
+  result: { readonly current: StepInteraction },
+  kind: TKind,
+): Extract<RoomZoneInteraction, { readonly kind: TKind }> {
+  const { interaction } = result.current;
+  if (interaction === null || interaction.kind !== kind) {
+    throw new Error(`Expected a ${kind} interaction, got ${interaction?.kind ?? 'none'}`);
+  }
+  return interaction as Extract<RoomZoneInteraction, { readonly kind: TKind }>;
 }
 
 function pressRoomAction(action: RoomPlayerAction | undefined): void {
@@ -48,11 +78,10 @@ function pressRoomAction(action: RoomPlayerAction | undefined): void {
 }
 
 function renderStepInteraction(
-  action: PresentedAction,
+  actions: PresentedAction | readonly PresentedAction[],
   options: {
     readonly presentation?: StepPresentation;
     readonly isSuspended?: boolean;
-    readonly hasPendingCommand?: boolean;
     readonly draftIdentity?: { readonly userId: string; readonly roomId: string };
   } = {},
 ) {
@@ -63,7 +92,10 @@ function renderStepInteraction(
     tone: 'default' as const,
   }));
   const base = options.presentation ?? EMPTY_PRESENTATION;
-  const presentation = { ...base, actions: [action] };
+  const list: readonly PresentedAction[] = Array.isArray(actions)
+    ? actions
+    : [actions as PresentedAction];
+  const presentation = { ...base, actions: list };
   const hook = renderHook(
     ({ currentPresentation }: { readonly currentPresentation: StepPresentation }) =>
       useStepInteraction({
@@ -72,205 +104,157 @@ function renderStepInteraction(
         describeConfirmation,
         submit,
         isSuspended: options.isSuspended ?? false,
-        hasPendingCommand: options.hasPendingCommand ?? false,
+        hasPendingCommand: false,
       }),
     { initialProps: { currentPresentation: presentation } },
   );
   return { ...hook, submit, describeConfirmation, presentation };
 }
 
+const NEXT_STEP = { ...EMPTY_PRESENTATION, stepId: 'second', serial: 2 };
+
 beforeEach(() => {
-  clearAlert();
+  vi.clearAllMocks();
   localStorage.clear();
 });
-afterEach(() => {
-  clearAlert();
-  localStorage.clear();
-});
+afterEach(() => localStorage.clear());
 
 describe('useStepInteraction', () => {
-  it('confirms a direct action before submitting it', async () => {
-    const action: PresentedAction = {
-      kind: 'direct',
-      key: 'confirm',
-      label: '执行',
-      availability: { kind: 'available' },
-    };
-    const { result, submit } = renderStepInteraction(action);
+  it('asks a direct action in the zone and submits it on confirm', async () => {
+    const { result, submit } = renderStepInteraction(DIRECT);
+    expect(result.current.title).toBe('行动');
     pressRoomAction(result.current.actions[0]);
-    expect(alertStore.getSnapshot()?.title).toBe('确认行动？');
-    expect(alertStore.getSnapshot()?.buttons[1]?.text).toBe('确定');
-    await pressButton(1);
+    const question = interactionOf(result, 'confirm');
+    expect(question).toMatchObject({ context: '行动', title: '确认行动？', confirmLabel: '确定' });
+    await act(async () => question.onConfirm());
 
-    expect(submit).toHaveBeenCalledWith({
-      stepId: 'first',
-      serial: 1,
-      actionKey: 'confirm',
-    });
+    expect(submit).toHaveBeenCalledWith({ stepId: 'first', serial: 1, actionKey: 'confirm' });
+    expect(result.current.interaction).toBeNull();
   });
 
-  it('auto-confirms a single selected seat and submits its draft', async () => {
-    const action: PresentedAction = {
-      kind: 'pickSeats',
-      key: 'choose',
-      label: '选择座位',
-      availability: { kind: 'available' },
-      min: 1,
-      max: 1,
-      seats: [
-        { seat: 2, unavailableReason: null },
-        { seat: 3, unavailableReason: '不可选' },
-      ],
-      committed: null,
-    };
-    const { result, submit } = renderStepInteraction(action);
-    pressRoomAction(result.current.actions[0]);
+  it('takes seat taps for the step’s only seat action without a key and asks at a full pick', async () => {
+    const { result, submit } = renderStepInteraction(pickSeats('choose', '选择座位', 1));
+    expect(result.current.actions).toEqual([]);
+    expect(result.current.seatHint).toBe('点座位选择座位');
+    let consumed = false;
     act(() => {
-      result.current.onSeatTap(2);
+      consumed = result.current.onSeatTap(2);
     });
-
+    expect(consumed).toBe(true);
     expect(result.current.seatSelection?.selected).toEqual([2]);
-    expect(alertStore.getSnapshot()?.title).toBe('确认行动？');
-    await pressButton(1);
+    const question = interactionOf(result, 'confirm');
+    expect(question.confirmLabel).toBe('确认选择座位');
+    await act(async () => question.onConfirm());
+
     expect(submit).toHaveBeenCalledWith({
       stepId: 'first',
       serial: 1,
       actionKey: 'choose',
       seats: [2],
     });
-    expect(result.current.seatSelection).toBeNull();
+    expect(result.current.interaction).toBeNull();
   });
 
-  it('does not consume seat taps before a selection has started', () => {
-    const action: PresentedAction = {
-      kind: 'pickSeats',
-      key: 'choose',
-      label: '选择座位',
-      availability: { kind: 'available' },
-      min: 1,
-      max: 1,
-      seats: [{ seat: 2, unavailableReason: null }],
-      committed: null,
-    };
-    const { result, submit } = renderStepInteraction(action);
-    expect(result.current.onSeatTap(2)).toBe(false);
+  it('names the other keys in the seat hint when the step also offers some', () => {
+    const { result } = renderStepInteraction([pickSeats('choose', '选择座位', 1), DIRECT]);
+    expect(result.current.actions.map((action) => action.key)).toEqual(['confirm']);
+    expect(result.current.seatHint).toBe('点座位选择座位，或选择下方操作');
+  });
+
+  it('answers a tap on an unavailable seat with its reason in a notice toast', () => {
+    const { result, submit } = renderStepInteraction(pickSeats('choose', '选择座位', 1));
+    act(() => {
+      result.current.onSeatTap(3);
+    });
+    expect(showNoticeToast).toHaveBeenCalledWith('暂不可选', '不可选');
+    expect(result.current.seatSelection?.selected).toEqual([]);
+    expect(result.current.interaction).toBeNull();
     expect(submit).not.toHaveBeenCalled();
   });
 
+  it('arms one of several seat actions through its key and leaves it through cancel', () => {
+    const { result } = renderStepInteraction([
+      pickSeats('first', '选择甲', 1),
+      pickSeats('second', '选择乙', 1),
+    ]);
+    expect(result.current.actions.map((action) => action.key)).toEqual(['first', 'second']);
+    expect(result.current.seatHint).toBeNull();
+    expect(result.current.onSeatTap(2)).toBe(false);
+
+    pressRoomAction(result.current.actions[1]);
+    const selecting = interactionOf(result, 'selecting');
+    expect(selecting.title).toBe('点座位选择乙');
+    expect(selecting.onCancel).not.toBeNull();
+    act(() => selecting.onCancel?.());
+    expect(result.current.interaction).toBeNull();
+    expect(result.current.onSeatTap(2)).toBe(false);
+  });
+
   it('presents the engine-provided reason when an action is unavailable', () => {
-    const action: PresentedAction = {
-      kind: 'direct',
-      key: 'action',
-      label: '执行',
+    const { result, submit } = renderStepInteraction({
+      ...DIRECT,
       availability: { kind: 'unavailable', reason: '本夜无法行动' },
-    };
-    const { result, submit } = renderStepInteraction(action);
+    });
     expect(result.current.actions[0]?.state).toEqual({ kind: 'blocked', reason: '本夜无法行动' });
     expect(submit).not.toHaveBeenCalled();
   });
 
-  it('clears a multi-seat draft when its confirmation is cancelled', async () => {
-    const action: PresentedAction = {
-      kind: 'pickSeats',
-      key: 'chooseMany',
-      label: '选择玩家',
-      availability: { kind: 'available' },
-      min: 1,
-      max: 2,
-      seats: [
-        { seat: 0, unavailableReason: null },
-        { seat: 1, unavailableReason: null },
-      ],
-      committed: null,
-    };
-    const { result } = renderStepInteraction(action);
-    pressRoomAction(result.current.actions[0]);
+  it('counts a variable pick with its own confirm key and clears the draft when cancelled', () => {
+    const { result } = renderStepInteraction(pickSeats('chooseMany', '选择玩家', 2));
     act(() => {
       result.current.onSeatTap(0);
     });
-    pressRoomAction(result.current.actions[0]);
-
+    const selecting = interactionOf(result, 'selecting');
+    expect(selecting).toMatchObject({
+      title: '选择玩家：已选 1 人，最多 2 人',
+      confirmLabel: '确认选择玩家',
+      canConfirm: true,
+    });
+    act(() => selecting.onConfirm());
+    const question = interactionOf(result, 'confirm');
     expect(result.current.seatSelection?.selected).toEqual([0]);
-    await pressButton(0);
+    act(() => question.onCancel());
     expect(result.current.seatSelection?.selected).toEqual([]);
+    expect(result.current.interaction).toBeNull();
   });
 
   it('restores a seat draft after remount for the same room, user and step', () => {
-    const action: PresentedAction = {
-      kind: 'pickSeats',
-      key: 'choose',
-      label: '选择玩家',
-      availability: { kind: 'available' },
-      min: 1,
-      max: 2,
-      seats: [
-        { seat: 0, unavailableReason: null },
-        { seat: 1, unavailableReason: null },
-      ],
-      committed: null,
-    };
+    const action = pickSeats('choose', '选择玩家', 2);
     const first = renderStepInteraction(action);
-    pressRoomAction(first.result.current.actions[0]);
     act(() => {
       first.result.current.onSeatTap(0);
     });
     first.unmount();
-    clearAlert();
 
     const second = renderStepInteraction(action);
     expect(second.result.current.seatSelection?.selected).toEqual([0]);
+    expect(interactionOf(second.result, 'selecting').canConfirm).toBe(true);
   });
 
   it('does not restore a seat draft for another user', () => {
-    const action: PresentedAction = {
-      kind: 'pickSeats',
-      key: 'choose',
-      label: '选择玩家',
-      availability: { kind: 'available' },
-      min: 1,
-      max: 2,
-      seats: [
-        { seat: 0, unavailableReason: null },
-        { seat: 1, unavailableReason: null },
-      ],
-      committed: null,
-    };
+    const action = pickSeats('choose', '选择玩家', 2);
     const first = renderStepInteraction(action);
-    pressRoomAction(first.result.current.actions[0]);
     act(() => {
       first.result.current.onSeatTap(0);
     });
     first.unmount();
-    clearAlert();
 
     const second = renderStepInteraction(action, {
       draftIdentity: { userId: 'user-2', roomId: 'room-1' },
     });
-    pressRoomAction(second.result.current.actions[0]);
     expect(second.result.current.seatSelection?.selected).toEqual([]);
   });
 
-  it('shows a private result automatically and acknowledges it on dismissal', async () => {
-    const presentation: StepPresentation = {
-      ...EMPTY_PRESENTATION,
-      pendingResult: { title: '结果', text: '你看到了结果' },
-    };
-    const submit = vi
-      .fn<(submission: StepSubmission) => Promise<boolean>>()
-      .mockResolvedValue(true);
-    renderHook(() =>
-      useStepInteraction({
-        presentation,
-        draftIdentity: { userId: 'user-1', roomId: 'room-1' },
-        describeConfirmation: () => ({ title: '', body: null, tone: 'default' }),
-        submit,
-        isSuspended: false,
-        hasPendingCommand: false,
-      }),
-    );
-
-    expect(alertStore.getSnapshot()?.title).toBe('结果');
-    await pressButton(0);
+  it('shows a private result as a notice and acknowledges it', async () => {
+    const { result, submit } = renderStepInteraction([], {
+      presentation: {
+        ...EMPTY_PRESENTATION,
+        pendingResult: { title: '结果', text: '你看到了结果' },
+      },
+    });
+    const notice = interactionOf(result, 'notice');
+    expect(notice).toMatchObject({ title: '结果', text: '你看到了结果', isSubmitting: false });
+    await act(async () => notice.onAcknowledge());
     expect(submit).toHaveBeenCalledWith({
       stepId: 'first',
       serial: 1,
@@ -278,30 +262,28 @@ describe('useStepInteraction', () => {
     });
   });
 
-  it('asks before showing view content and submits only after the result is acknowledged', async () => {
-    const action: PresentedAction = {
+  it('asks before showing view content and submits only after it is acknowledged', async () => {
+    const { result, submit } = renderStepInteraction({
       kind: 'view',
       key: 'view',
       label: '查看结果',
       availability: { kind: 'available' },
       content: { title: '秘密结果', text: '内容' },
-    };
-    const { result, submit } = renderStepInteraction(action);
+    });
     pressRoomAction(result.current.actions[0]);
-    expect(alertStore.getSnapshot()?.title).toBe('查看结果？');
-    await pressButton(1);
-    expect(alertStore.getSnapshot()?.title).toBe('秘密结果');
+    const question = interactionOf(result, 'confirm');
+    expect(question).toMatchObject({ title: '查看结果？', confirmLabel: '查看' });
+    act(() => question.onConfirm());
+    const notice = interactionOf(result, 'notice');
+    expect(notice).toMatchObject({ title: '秘密结果', text: '内容' });
     expect(submit).not.toHaveBeenCalled();
 
-    await pressButton(0);
-    expect(submit).toHaveBeenCalledWith({
-      stepId: 'first',
-      serial: 1,
-      actionKey: 'view',
-    });
+    await act(async () => notice.onAcknowledge());
+    expect(submit).toHaveBeenCalledWith({ stepId: 'first', serial: 1, actionKey: 'view' });
+    expect(result.current.interaction).toBeNull();
   });
 
-  it('opens the generic card picker and confirms the selected card index', async () => {
+  it('opens the card picker and confirms the selected card inside it', async () => {
     const action: PresentedAction = {
       kind: 'pickCard',
       key: 'pick',
@@ -313,8 +295,11 @@ describe('useStepInteraction', () => {
     const { result, submit } = renderStepInteraction(action);
     pressRoomAction(result.current.actions[0]);
     expect(result.current.cardPicker?.cards).toEqual(action.cards);
-    act(() => result.current.cardPicker?.onPick(4));
-    await pressButton(1);
+    expect(result.current.cardPicker?.confirm).toBeNull();
+    act(() => result.current.cardPicker?.onSelect(4));
+    expect(result.current.cardPicker?.selectedIndex).toBe(4);
+    expect(result.current.interaction).toBeNull();
+    await act(async () => result.current.cardPicker?.confirm?.onConfirm());
 
     expect(submit).toHaveBeenCalledWith({
       stepId: 'first',
@@ -338,126 +323,61 @@ describe('useStepInteraction', () => {
     pressRoomAction(result.current.actions[0]);
     expect(result.current.cardPicker).not.toBeNull();
 
-    rerender({
-      currentPresentation: {
-        ...EMPTY_PRESENTATION,
-        stepId: 'second',
-        serial: 2,
-        actions: [action],
-      },
-    });
+    rerender({ currentPresentation: { ...NEXT_STEP, actions: [action] } });
     expect(result.current.cardPicker).toBeNull();
   });
 
-  it('does not show private results while interaction is suspended', () => {
-    const presentation: StepPresentation = {
-      ...EMPTY_PRESENTATION,
-      pendingResult: { title: '结果', text: '你看到了结果' },
-    };
-    renderHook(() =>
-      useStepInteraction({
-        presentation,
-        draftIdentity: { userId: 'user-1', roomId: 'room-1' },
-        describeConfirmation: () => ({ title: '', body: null, tone: 'default' }),
-        submit: vi.fn().mockResolvedValue(true),
-        isSuspended: true,
-        hasPendingCommand: false,
-      }),
-    );
-
-    expect(alertStore.getSnapshot()).toBeNull();
-  });
-
-  it('shows a pending private result after an unrelated alert closes', () => {
-    showAlert('其他提示');
-    const presentation: StepPresentation = {
-      ...EMPTY_PRESENTATION,
-      pendingResult: { title: '结果', text: '私密信息' },
-    };
-    renderHook(() =>
-      useStepInteraction({
-        presentation,
-        draftIdentity: { userId: 'user-1', roomId: 'room-1' },
-        describeConfirmation: () => ({ title: '', body: null, tone: 'default' }),
-        submit: vi.fn().mockResolvedValue(true),
-        isSuspended: false,
-        hasPendingCommand: false,
-      }),
-    );
-    expect(alertStore.getSnapshot()?.title).toBe('其他提示');
-
-    act(clearAlert);
-    expect(alertStore.getSnapshot()?.title).toBe('结果');
-  });
-
-  it('reopens a private result after its acknowledgement is rejected', async () => {
-    const presentation: StepPresentation = {
-      ...EMPTY_PRESENTATION,
-      pendingResult: { title: '结果', text: '私密信息' },
-    };
-    const submit = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-    renderHook(() =>
-      useStepInteraction({
-        presentation,
-        draftIdentity: { userId: 'user-1', roomId: 'room-1' },
-        describeConfirmation: () => ({ title: '', body: null, tone: 'default' }),
-        submit,
-        isSuspended: false,
-        hasPendingCommand: false,
-      }),
-    );
-    await pressButton(0);
-    act(clearAlert);
-
-    expect(alertStore.getSnapshot()?.title).toBe('结果');
-    await pressButton(0);
-    expect(submit).toHaveBeenCalledTimes(2);
-  });
-
-  it('reports a stale confirmation when the active step changes', () => {
-    const action: PresentedAction = {
-      kind: 'direct',
-      key: 'confirm',
-      label: '执行',
-      availability: { kind: 'available' },
-    };
-    const { result, rerender } = renderStepInteraction(action);
-    pressRoomAction(result.current.actions[0]);
-    expect(alertStore.getSnapshot()).not.toBeNull();
-
-    rerender({
-      currentPresentation: {
-        ...EMPTY_PRESENTATION,
-        stepId: 'second',
-        serial: 2,
-        actions: [action],
-      },
+  it('presents nothing while interaction is suspended', () => {
+    const { result } = renderStepInteraction(pickSeats('choose', '选择座位', 1), {
+      presentation: { ...EMPTY_PRESENTATION, pendingResult: { title: '结果', text: '私密信息' } },
+      isSuspended: true,
     });
-    expect(alertStore.getSnapshot()).toBeNull();
+    expect(result.current.interaction).toBeNull();
+    expect(result.current.seatHint).toBeNull();
+  });
+
+  it('keeps a private result open after its acknowledgement is rejected', async () => {
+    const { result, submit } = renderStepInteraction([], {
+      presentation: { ...EMPTY_PRESENTATION, pendingResult: { title: '结果', text: '私密信息' } },
+    });
+    submit.mockResolvedValueOnce(false);
+    await act(async () => interactionOf(result, 'notice').onAcknowledge());
+    const again = interactionOf(result, 'notice');
+    expect(again.isSubmitting).toBe(false);
+    await act(async () => again.onAcknowledge());
+    expect(submit).toHaveBeenCalledTimes(2);
+    expect(result.current.interaction).toBeNull();
+  });
+
+  it('keeps the question for a retry when its submission is undelivered', async () => {
+    const { result, submit } = renderStepInteraction(DIRECT);
+    submit.mockRejectedValueOnce(new Error('undelivered'));
+    pressRoomAction(result.current.actions[0]);
+    await act(async () => interactionOf(result, 'confirm').onConfirm());
+    const retry = interactionOf(result, 'confirm');
+    expect(retry.isSubmitting).toBe(false);
+    await act(async () => retry.onConfirm());
+    expect(submit).toHaveBeenCalledTimes(2);
+    expect(result.current.interaction).toBeNull();
+  });
+
+  it('drops an open question and reports it when the active step changes', () => {
+    const { result, rerender } = renderStepInteraction(DIRECT);
+    pressRoomAction(result.current.actions[0]);
+    expect(result.current.interaction).not.toBeNull();
+
+    rerender({ currentPresentation: { ...NEXT_STEP, actions: [DIRECT] } });
+    expect(result.current.interaction).toBeNull();
     expect(toast.error).toHaveBeenCalledWith('当前行动步骤已变化，请重新选择');
   });
 
-  it('does not report a stale confirmation after its action was submitted', async () => {
-    const action: PresentedAction = {
-      kind: 'direct',
-      key: 'confirm',
-      label: '执行',
-      availability: { kind: 'available' },
-    };
-    const { result, rerender, submit } = renderStepInteraction(action);
+  it('does not report a stale question after its action was submitted', async () => {
+    const { result, rerender, submit } = renderStepInteraction(DIRECT);
     pressRoomAction(result.current.actions[0]);
-    await pressButton(1);
+    await act(async () => interactionOf(result, 'confirm').onConfirm());
 
-    rerender({
-      currentPresentation: {
-        ...EMPTY_PRESENTATION,
-        stepId: 'second',
-        serial: 2,
-        actions: [action],
-      },
-    });
-
+    rerender({ currentPresentation: { ...NEXT_STEP, actions: [DIRECT] } });
     expect(submit).toHaveBeenCalledOnce();
-    expect(alertStore.getSnapshot()).toBeNull();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });
