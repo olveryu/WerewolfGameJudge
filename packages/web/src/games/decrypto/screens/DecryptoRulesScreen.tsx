@@ -38,7 +38,7 @@ export function DecryptoRules({ embedded = false }: { readonly embedded?: boolea
         <RuleItem
           icon="trophy-outline"
           title="达成胜负条件"
-          description="成功拦截两次获胜；本队密码连续错两次则负。最多进行八轮，达到条件时比较“拦截数－误传数”。"
+          description="本队累计成功拦截两次获胜，累计误传两次则负。一队同时达到胜负条件、双方同轮各拿到第二枚拦截标记、双方同轮各拿到第二枚误传标记，或第八轮仍无人胜负时，比较“拦截数－误传数”；同分猜词决胜。"
         />
         <RuleItem
           icon="help-circle-outline"
