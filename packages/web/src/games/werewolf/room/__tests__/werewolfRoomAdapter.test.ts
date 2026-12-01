@@ -206,10 +206,12 @@ describe('Werewolf step actions', () => {
       actions: [STEP_ACTION],
       seatSelection: { eligible: [0], selected: [], unavailableReasons: {} },
     };
-    expect(actionsFor(activeNight, 4, false, { step })).toEqual({
-      actions: [STEP_ACTION],
-      group: null,
-    });
+    const projected = actionsFor(activeNight, 4, false, { step });
+    expect(projected.actions.map((action) => [action.key, action.isPending === true])).toEqual([
+      [STEP_ACTION.key, true],
+      ['viewRole', false],
+    ]);
+    expect(projected.group).toBeNull();
   });
 
   it('preserves host, player, and spectator review access after the night', () => {

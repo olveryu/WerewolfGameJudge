@@ -3,7 +3,6 @@ import { STEP_SKIP_ACTION_KEY } from '@game-judge/game-engine/platform/steps';
 import { waitFor } from '@testing-library/react';
 
 import {
-  click,
   recordAlerts,
   RoomScreenTestHarness,
   tapSeat,
@@ -57,20 +56,14 @@ describe('Werewolf witch shared actions', () => {
   });
   afterEach(() => detach());
 
-  it('groups the pending choices and restores focus after cancelling seat selection', async () => {
+  it('lists the choices flat in the action zone, with the poison live on the seats', async () => {
     const { view } = await mountBoardNightState(witchState(1), 9);
-    const entry = view.getByTestId(TESTIDS.werewolfNightButton('openActionGroup'));
-    expect(entry).toHaveAccessibleDescription('有待处理操作');
     expect(view.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('2号被狼人袭击');
-    await click(entry);
-    expect(view.getByTestId(TESTIDS.werewolfNightButton('closeActionGroup'))).toHaveFocus();
     expect(view.getByTestId(TESTIDS.stepInteractionButton('antidote'))).toHaveTextContent(
       '对2号用解药',
     );
-    await pressStepAction(view, 'poison');
-    expect(view.getByTestId(TESTIDS.stepInteractionButton('cancelSeatSelection'))).toHaveFocus();
-    await pressStepAction(view, 'cancelSeatSelection');
-    expect(view.getByTestId(TESTIDS.werewolfNightButton('openActionGroup'))).toHaveFocus();
+    expect(view.queryByTestId(TESTIDS.stepInteractionButton('poison'))).not.toBeInTheDocument();
+    expect(view.getByTestId(TESTIDS.roomActionZone)).toHaveTextContent(/点座位.*毒/);
   });
 
   it('explains why self-save is unavailable while allowing poison', async () => {
@@ -80,9 +73,7 @@ describe('Werewolf witch shared actions', () => {
       'aria-disabled',
       'true',
     );
-    expect(view.getByTestId(TESTIDS.roomHandUnavailableReason)).toHaveTextContent(
-      '本局规则不允许自救',
-    );
+    expect(view.getByTestId(TESTIDS.roomActionZone)).toHaveTextContent('本局规则不允许自救');
     expect(mock.dispatch).not.toHaveBeenCalled();
     await pressStepAction(view, 'poison');
     await tapSeat(view, 2);

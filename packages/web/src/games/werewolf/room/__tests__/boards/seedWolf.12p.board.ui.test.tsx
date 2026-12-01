@@ -70,7 +70,7 @@ describe('WerewolfRoomScreen UI: 种狼骑士', () => {
         'aria-disabled',
         'true',
       );
-      expect(view.getByTestId(TESTIDS.roomHandUnavailableReason)).toHaveTextContent(
+      expect(view.getByTestId(TESTIDS.roomActionZone)).toHaveTextContent(
         '本夜没有可感染的狼人袭击目标',
       );
       expect(mock.dispatch).not.toHaveBeenCalled();

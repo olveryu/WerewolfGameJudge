@@ -204,39 +204,36 @@ describe('Audio Guard (isAudioPlaying=true)', () => {
     });
   });
 
-  describe('bottom action buttons hidden during audio', () => {
-    it('hides the entire hand, including host and resource cards, while narration plays', async () => {
+  describe('action zone hidden during audio', () => {
+    it('hides the action zone and keeps the menu key while narration plays', async () => {
       const view = await mount({ ...seerStep(true), isHost: true });
 
-      expect(view.queryByTestId(TESTIDS.bottomActionPanel)).not.toBeInTheDocument();
-      expect(view.queryByTestId(TESTIDS.roomMoreActionsButton)).not.toBeInTheDocument();
+      expect(view.queryByTestId(TESTIDS.roomActionZone)).not.toBeInTheDocument();
+      expect(view.getByTestId(TESTIDS.roomMenuButton)).toBeInTheDocument();
     });
 
-    it('closes the host hand on narration and restores the player hand afterward', async () => {
-      const { mock, view } = await mountBoardNightState(seerState, 0);
-      await click(view.getByTestId(TESTIDS.roomMoreActionsButton));
-      expect(view.getByTestId(TESTIDS.roomHostManagementPanel)).toBeInTheDocument();
-
-      act(() => mock.session.publishRoom(createRoomSnapshot(withAudio(mock.state, true), 2)));
-      expect(view.queryByTestId(TESTIDS.bottomActionPanel)).not.toBeInTheDocument();
-      expect(view.queryByTestId(TESTIDS.roomHostManagementPanel)).not.toBeInTheDocument();
-
-      act(() => mock.session.publishRoom(createRoomSnapshot(withAudio(mock.state, false), 3)));
-      expect(view.getByTestId(TESTIDS.roomMoreActionsButton)).toBeInTheDocument();
-      expect(view.queryByTestId(TESTIDS.roomHostManagementPanel)).not.toBeInTheDocument();
-    });
-
-    it('restores an open role hand after narration without losing its selection context', async () => {
+    it('restores the open question after narration without losing its selection', async () => {
       const mock = createWerewolfRoomMockFromState(seerState, 8);
       const view = await mountWerewolfRoom(mock);
-      await click(view.getByTestId(TESTIDS.werewolfNightButton('openActionGroup')));
-      expect(view.getByTestId(TESTIDS.werewolfNightButton('closeActionGroup'))).toBeVisible();
+      await tapSeat(view, 1);
+      expect(view.getByTestId(TESTIDS.roomActionZone)).toHaveAttribute(
+        'data-zone-state',
+        'confirm',
+      );
 
       act(() => mock.session.publishRoom(createRoomSnapshot(withAudio(mock.state, true), 2)));
-      expect(view.queryByTestId(TESTIDS.bottomActionPanel)).not.toBeInTheDocument();
+      expect(view.queryByTestId(TESTIDS.roomActionZone)).not.toBeInTheDocument();
+      expect(view.getByTestId(TESTIDS.roomMenuButton)).toBeInTheDocument();
 
       act(() => mock.session.publishRoom(createRoomSnapshot(withAudio(mock.state, false), 3)));
-      expect(view.getByTestId(TESTIDS.werewolfNightButton('closeActionGroup'))).toBeVisible();
+      expect(view.getByTestId(TESTIDS.roomActionZone)).toHaveAttribute(
+        'data-zone-state',
+        'confirm',
+      );
+      expect(view.getByTestId(TESTIDS.seatTilePressable(1))).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
     });
 
     it('seer skip button is not visible when isAudioPlaying=true', async () => {

@@ -71,7 +71,7 @@ describe('Werewolf fear and stale-step feedback', () => {
         'aria-disabled',
         'true',
       );
-      expect(view.getByTestId(TESTIDS.roomHandUnavailableReason)).toHaveTextContent(
+      expect(view.getByTestId(TESTIDS.roomActionZone)).toHaveTextContent(
         '被噩梦之影恐惧，本夜无法使用技能',
       );
       expect(mock.dispatch).not.toHaveBeenCalled();
