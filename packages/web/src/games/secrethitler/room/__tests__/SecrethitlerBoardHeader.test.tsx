@@ -454,7 +454,7 @@ it('keeps terminal details behind the shared record dialog and preserves results
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
 });
 
-it('opens the match record from a green hand card only when public records are available', async () => {
+it('opens the match record from the menu only when public records are available', async () => {
   const states = buildSecrethitlerPhaseStates();
   const viewing = states.get('viewing');
   const election = states.get('election');
@@ -491,11 +491,11 @@ it('opens the match record from a green hand card only when public records are a
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  expect(screen.queryByRole('button', { name: '对局记录' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByTestId(TESTIDS.roomMenuButton));
+  const menu = within(await screen.findByTestId(TESTIDS.roomMenuSheet));
+  expect(menu.queryByRole('button', { name: '对局记录' })).not.toBeInTheDocument();
   act(() => session.publishRoom(createRoomSnapshot(election, 2)));
-  const record = screen.getByRole('button', { name: '对局记录' });
-  expect(record).toHaveAttribute('data-card-category', 'resource');
-  fireEvent.click(record);
+  fireEvent.click(menu.getByRole('button', { name: '对局记录' }));
   expect(screen.getByRole('dialog', { name: '对局记录' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: '关闭详情' }));
   await waitFor(() =>
@@ -591,31 +591,31 @@ it.each([
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    fireEvent.click(screen.getByRole('button', { name: action }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    // The power must be used, so the seats are live without pressing a key first.
+    expect(screen.queryByRole('button', { name: action })).not.toBeInTheDocument();
+    const zone = screen.getByTestId(TESTIDS.roomActionZone);
     fireEvent.click(screen.getByTestId(TESTIDS.seatTilePressable(0)));
-    expect(alertStore.getSnapshot()).toBeNull();
+    expect(zone).toHaveAttribute('data-zone-state', 'choices');
     fireEvent.click(screen.getByTestId(TESTIDS.seatTilePressable(1)));
-    const confirmationAlert = alertStore.getSnapshot();
-    expect(confirmationAlert).toMatchObject({
-      title,
-      buttons: [{ text: '取消' }, { text: '确定' }],
-    });
-    expect(confirmationAlert?.message ?? '').toBe(body);
-    const confirm = confirmationAlert?.buttons[1]?.onPress;
-    if (confirm === undefined) throw new Error('Missing target confirmation');
+    expect(zone).toHaveAttribute('data-zone-state', 'confirm');
+    expect(within(zone).getByRole('heading', { name: title })).toBeVisible();
+    if (body !== '') expect(zone).toHaveTextContent(body);
     expect(session.dispatch).not.toHaveBeenCalled();
     session.dispatch.mockResolvedValueOnce({
       kind: 'undelivered',
       commandId: 'target',
       cause: 'network',
     });
-    await act(async () => confirm());
-    expect(session.dispatch).toHaveBeenCalledWith({ type, targetSeatId: 1 }, expect.anything());
-    fireEvent.click(screen.getByRole('button', { name: '取消选座' }));
-    await act(async () => confirm());
-    expect(session.dispatch).toHaveBeenCalledOnce();
-    expect(notice).toHaveBeenCalledWith('选择已失效', '当前行动已改变，请重新选择。');
+    const confirm = within(zone).getByTestId(TESTIDS.roomActionZoneConfirm);
+    await waitFor(() => expect(confirm).toHaveAttribute('data-armed', 'true'));
+    fireEvent.click(confirm);
+    await waitFor(() =>
+      expect(session.dispatch).toHaveBeenCalledWith({ type, targetSeatId: 1 }, expect.anything()),
+    );
+    // The failed delivery is reported and the seats are live again for another try.
+    await waitFor(() => expect(error).toHaveBeenCalled());
+    await waitFor(() => expect(zone).toHaveAttribute('data-zone-state', 'choices'));
+    expect(notice).not.toHaveBeenCalled();
     error.mockRestore();
     notice.mockRestore();
     const remaining = alertStore.getSnapshot();
@@ -623,7 +623,7 @@ it.each([
   },
 );
 
-it('shows private night recognition through the shared view action', () => {
+it('shows private night recognition through the shared view action', async () => {
   const night = buildSecrethitlerPhaseStates().get('night');
   if (night === undefined) throw new Error('Missing night fixture');
   const fascistSeat = Object.entries(night.identities).find(([, role]) => role === 'fascist')?.[0];
@@ -664,14 +664,14 @@ it('shows private night recognition through the shared view action', () => {
     </QueryClientProvider>,
   );
   fireEvent.click(screen.getByRole('button', { name: '查看夜间信息' }));
-  expect(alertStore.getSnapshot()).toMatchObject({ title: '查看夜间信息？' });
-  act(() => {
-    void alertStore.getSnapshot()?.buttons[1]?.onPress?.();
-  });
-  expect(alertStore.getSnapshot()).toMatchObject({ title: '坏人互认' });
-  expect(alertStore.getSnapshot()?.message).toContain('仅你获准查看');
-  const alert = alertStore.getSnapshot();
-  if (alert !== null) dismissAlert(alert.generation);
+  const zone = screen.getByTestId(TESTIDS.roomActionZone);
+  expect(within(zone).getByRole('heading', { name: '查看夜间信息？' })).toBeVisible();
+  const view = within(zone).getByTestId(TESTIDS.roomActionZoneConfirm);
+  await waitFor(() => expect(view).toHaveAttribute('data-armed', 'true'));
+  fireEvent.click(view);
+  expect(zone).toHaveAttribute('data-zone-state', 'notice');
+  expect(zone).toHaveTextContent('坏人互认');
+  expect(zone).toHaveTextContent('仅你获准查看');
 });
 
 it('shows public composition in the room dialog without revealing seat identities', async () => {

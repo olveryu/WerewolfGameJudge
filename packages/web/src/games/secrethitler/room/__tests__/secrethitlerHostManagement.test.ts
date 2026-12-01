@@ -3,7 +3,6 @@ import {
   type SecrethitlerState,
 } from '@game-judge/game-engine/games/secrethitler/public';
 
-import { confirmAction } from '@/features/room/confirm';
 import { applyAudioPlaybackLock } from '@/features/room/model/audioPlaybackLock';
 import {
   buildSecrethitlerPhaseStates,
@@ -13,14 +12,6 @@ import {
 } from '@/test-utils/secrethitlerState';
 
 import { createSecrethitlerHostManagement } from '../secrethitlerRoomAdapter';
-
-vi.mock('@/features/room/confirm', () => ({ confirmAction: vi.fn() }));
-
-function lastConfirmation() {
-  const confirmation = vi.mocked(confirmAction).mock.calls.at(-1)?.[0];
-  if (confirmation === undefined) throw new Error('Missing confirmation');
-  return confirmation;
-}
 
 const submit = vi.fn(async () => true);
 const music = vi.fn();
@@ -62,16 +53,13 @@ it('dispatches restart only after confirmation', async () => {
   const state = stateFor('election');
   const restart = model(state).actions.find((action) => action.key === 'restart');
   if (restart?.state.kind !== 'ready') throw new Error('Missing restart');
-  restart.state.onPress();
-  expect(submit).not.toHaveBeenCalled();
-  const confirmation = lastConfirmation();
-  expect(confirmation).toMatchObject({
-    label: '重新开始？',
+  expect(restart.confirmation).toMatchObject({
+    title: '重新开始？',
     tone: 'danger',
-    confirmText: '重新开始',
+    confirmLabel: '重新开始',
   });
-  expect(confirmation.body).toContain('不结算完成奖励');
-  await confirmation.onConfirm();
+  expect(restart.confirmation?.body).toContain('不结算完成奖励');
+  restart.state.onPress();
   expect(submit).toHaveBeenCalledWith(
     '重新开始',
     {
@@ -88,13 +76,10 @@ it('warns about the settled round and review before restarting an ended game', a
   const state = stateFor('ended');
   const restart = model(state).actions.find((action) => action.key === 'restart');
   if (restart?.state.kind !== 'ready') throw new Error('Missing restart');
+  expect(restart.confirmation).toMatchObject({ title: '重新开始？', tone: 'danger' });
+  expect(restart.confirmation?.body).toContain('本局已结算');
+  expect(restart.confirmation?.body).toContain('复盘');
   restart.state.onPress();
-  expect(submit).not.toHaveBeenCalled();
-  const confirmation = lastConfirmation();
-  expect(confirmation).toMatchObject({ label: '重新开始？', tone: 'danger' });
-  expect(confirmation.body).toContain('本局已结算');
-  expect(confirmation.body).toContain('复盘');
-  await confirmation.onConfirm();
   expect(submit).toHaveBeenCalledWith(
     '重新开始',
     {
@@ -112,11 +97,8 @@ it('keeps the blocked start task separate from bulk viewing and removes viewing 
   const panel = model(state);
   const action = panel.actions.find((entry) => entry.key === 'mark-bots-viewed');
   if (action?.state.kind !== 'ready') throw new Error('Missing bulk viewing');
+  expect(action.confirmation?.title).toBe('标记机器人已查看？');
   action.state.onPress();
-  expect(submit).not.toHaveBeenCalled();
-  const confirmation = lastConfirmation();
-  expect(confirmation.label).toBe('标记机器人已查看？');
-  void confirmation.onConfirm();
   expect(submit).toHaveBeenCalledWith(
     '标记机器人已查看',
     {
@@ -167,11 +149,8 @@ it('dispatches night bot confirmation and disables mutating tools while submitti
   const state = stateFor('night');
   const action = model(state).actions.find((entry) => entry.key === 'mark-bots-confirmed');
   if (action?.state.kind !== 'ready') throw new Error('Missing bot confirmation');
+  expect(action.confirmation?.title).toBe('标记机器人已确认？');
   action.state.onPress();
-  expect(submit).not.toHaveBeenCalled();
-  const confirmation = lastConfirmation();
-  expect(confirmation.label).toBe('标记机器人已确认？');
-  void confirmation.onConfirm();
   expect(submit).toHaveBeenCalledWith(
     '标记机器人已确认',
     {

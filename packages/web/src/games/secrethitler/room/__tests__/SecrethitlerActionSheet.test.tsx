@@ -135,13 +135,20 @@ it('views first-night information through the shared confirmation and acknowledg
   expect(viewAction.label).toBe('查看夜间信息');
   const pressView = viewAction.state.onPress;
   act(() => pressView());
-  expect(alertStore.getSnapshot()).toMatchObject({ title: '查看夜间信息？' });
-  await pressAlertButton(1);
-  const contentAlert = alertStore.getSnapshot();
-  expect(contentAlert?.title).toBe('坏人互认');
-  expect(contentAlert?.message).toContain('仅你获准查看');
+  const question = result.current.interaction;
+  expect(question).toMatchObject({
+    kind: 'confirm',
+    title: '查看夜间信息？',
+    confirmLabel: '查看',
+  });
+  if (question?.kind !== 'confirm') throw new Error('Expected the view question');
+  act(() => question.onConfirm());
+  const notice = result.current.interaction;
+  expect(notice).toMatchObject({ kind: 'notice', title: '坏人互认' });
+  if (notice?.kind !== 'notice') throw new Error('Expected the night notice');
+  expect(notice.text).toContain('仅你获准查看');
   expect(submit).not.toHaveBeenCalled();
-  await pressAlertButton(0);
+  await act(async () => notice.onAcknowledge());
   expect(submit).toHaveBeenCalledWith(
     '查看夜间信息',
     expect.objectContaining({

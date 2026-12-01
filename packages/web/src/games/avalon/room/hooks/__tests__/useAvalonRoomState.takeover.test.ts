@@ -207,14 +207,10 @@ describe('useAvalonRoomState takeover dispatch discipline', () => {
     // seat, or the platform host gate rejects it as "not the host".
     const markAction = findHostAction(result.current.shellModel.hostManagement, '标记机器人已查看');
     if (markAction.state.kind !== 'ready') throw new Error('expected ready host action');
+    expect(markAction.confirmation).toBeDefined();
     const markBots = markAction.state.onPress;
     await act(async () => {
       markBots();
-      expect(dispatch).not.toHaveBeenCalled();
-      const confirmation = alertStore.getSnapshot();
-      if (confirmation === null) throw new Error('expected bot confirmation');
-      await confirmation.buttons.find((button) => button.text === '确定')?.onPress?.();
-      dismissAlert(confirmation.generation);
     });
     expect(dispatch).toHaveBeenCalledWith(
       { type: 'avalon.bots.markAllBotsViewed' },
