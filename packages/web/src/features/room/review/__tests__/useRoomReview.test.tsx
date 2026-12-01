@@ -8,7 +8,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import { toast } from '@/components/AppToaster';
-import { confirmView } from '@/features/room/confirm';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import { captureElementPngBase64 } from '@/features/room/services/captureElementPng';
 import { shareImagesBase64 } from '@/features/room/services/shareImage';
@@ -30,12 +29,10 @@ vi.mock('@/features/room/services/shareImage', () => ({
   previewUploadedImages: vi.fn(),
 }));
 vi.mock('@/utils/miniProgram', () => ({ isMiniProgram: () => false }));
-vi.mock('@/features/room/confirm', () => ({ confirmView: vi.fn() }));
 vi.mock('@/utils/errorPipeline', () => ({ handleError: vi.fn() }));
 
 const mockCapture = vi.mocked(captureElementPngBase64);
 const mockShare = vi.mocked(shareImagesBase64);
-const mockConfirm = vi.mocked(confirmView);
 
 const VIEWER: RoomViewer = { userId: 'user-1', isHost: false, seat: 2 };
 
@@ -151,7 +148,7 @@ describe('useRoomReview dialog', () => {
     await waitFor(() => expect(screen.queryByTestId(TESTIDS.roomReviewDialog)).toBeNull());
   });
 
-  it('asks the game confirmation first and opens only once confirmed', () => {
+  it('declares the game confirmation on the entry and opens once the viewer has agreed', () => {
     const onOpened = vi.fn();
     render(
       <Harness
@@ -165,19 +162,19 @@ describe('useRoomReview dialog', () => {
         onOpened={onOpened}
       />,
     );
-    act(() => current().open(null));
-    expect(mockConfirm).toHaveBeenCalledWith({
-      label: '查看本局复盘',
+    // The surface showing the entry asks this question: in place in the zone, in a dialog from
+    // the menu. Nothing opens until the entry is pressed.
+    const entry = current().entry;
+    if (entry?.isEnabled !== true) throw new Error('expected an enabled review entry');
+    expect(entry.confirmation).toEqual({
+      title: '查看本局复盘？',
       body: '包含全员身份',
-      onView: expect.any(Function) as unknown,
+      confirmLabel: '查看',
     });
     expect(screen.queryByTestId(TESTIDS.roomReviewDialog)).toBeNull();
     expect(onOpened).not.toHaveBeenCalled();
 
-    const confirm = mockConfirm.mock.calls[0]?.[0].onView;
-    act(() => {
-      void confirm?.();
-    });
+    act(() => entry.onPress());
     expect(screen.getByTestId(TESTIDS.roomReviewDialog)).toBeTruthy();
     expect(onOpened).toHaveBeenCalledTimes(1);
   });

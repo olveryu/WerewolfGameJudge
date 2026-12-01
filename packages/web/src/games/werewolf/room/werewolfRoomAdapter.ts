@@ -345,7 +345,7 @@ export function createWerewolfStepActionList(input: {
           ...roleAction,
           ...viewModel.personalDaytimeViews.map((view) =>
             buildViewIdentityButton(
-              { label: view.label, onPress: () => input.onPersonalView(view) },
+              { label: view.label, prompt: view.prompt, onPress: () => input.onPersonalView(view) },
               {
                 key: `personalDaytimeView:${view.key}`,
                 audience: 'participant',

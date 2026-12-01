@@ -24,7 +24,6 @@ import { viewerFor } from '@/test-utils/roomViewer';
 import { DECRYPTO_GUIDANCE_MATRIX } from '../decryptoGuidanceMatrix';
 import { createDecryptoHostManagement, createDecryptoRoomShellModel } from '../decryptoRoomAdapter';
 
-vi.mock('@/features/room/confirm', () => ({ confirmView: vi.fn() }));
 vi.mock('@/utils/alertPresets', () => ({ showErrorToast: vi.fn(), showDismissAlert: vi.fn() }));
 
 function stateFor(phase: DecryptoPhaseKind): DecryptoState {

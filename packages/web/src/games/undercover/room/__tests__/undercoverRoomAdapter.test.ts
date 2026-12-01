@@ -9,13 +9,11 @@ import {
 } from '@game-judge/game-engine/games/undercover/public';
 import { act, renderHook } from '@testing-library/react';
 
-import { confirmView } from '@/features/room/confirm';
 import { createBotTakeoverCapability } from '@/features/room/model/RoomCapabilities';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
 import { hostTaskBody } from '@/test-utils/hostTask';
 import { playUndercoverTestRound } from '@/test-utils/undercoverState';
 import { TESTIDS } from '@/testids';
-import { dismissAlert } from '@/utils/alert';
 
 import type { UndercoverRoomSession } from '../../model/UndercoverRoomSession';
 import { undercoverReview } from '../../review/undercoverReview';
@@ -32,13 +30,7 @@ import {
   createUndercoverSeatDataSource,
 } from '../undercoverRoomAdapter';
 
-vi.mock('@/features/room/confirm', () => ({
-  confirmView: vi.fn((input: { onShown?: (generation: number | null) => void }) =>
-    input.onShown?.(17),
-  ),
-}));
 vi.mock('@/utils/alertPresets', () => ({ showErrorToast: vi.fn(), showNoticeToast: vi.fn() }));
-vi.mock('@/utils/alert', () => ({ dismissAlert: vi.fn() }));
 
 /** Sets the page visibility and notifies listeners, as a browser does when the tab is hidden. */
 function setDocumentVisibility(visibility: DocumentVisibilityState) {
@@ -182,14 +174,8 @@ it('conceals cards on control changes, backgrounding and remount', () => {
       }),
     { initialProps: { currentState: state, controlledSeat: null } },
   );
-  const revealCard = () => {
-    act(() => result.current.openCard());
-    const confirmation = vi.mocked(confirmView).mock.calls.at(-1)?.[0];
-    if (confirmation === undefined) throw new Error('Missing word-card view confirmation');
-    expect(confirmation.label).toBe('查看词卡');
-    const reveal = confirmation.onView;
-    act(() => void reveal());
-  };
+  // The word-card action declares 先问再看; `openCard` runs once the viewer has agreed.
+  const revealCard = () => act(() => result.current.openCard());
   expect(result.current.card).toBeNull();
   revealCard();
   expect(result.current.card).toMatchObject({ seat: 0 });
@@ -218,7 +204,7 @@ it('conceals cards on control changes, backgrounding and remount', () => {
   remounted.unmount();
 });
 
-it('dismisses a pending card confirmation when the permitted card changes', () => {
+it('does not show a card the viewer agreed to before the permitted card changed', () => {
   const state = createViewingState();
   const session = { dispatch: vi.fn() } as unknown as UndercoverRoomSession;
   const { result, rerender } = renderHook<
@@ -235,11 +221,12 @@ it('dismisses a pending card confirmation when the permitted card changes', () =
       }),
     { initialProps: { currentState: state, controlledSeat: null } },
   );
-  act(() => result.current.openCard());
+  const openAgreedCard = result.current.openCard;
 
   rerender({ currentState: state, controlledSeat: 1 });
+  act(() => openAgreedCard());
 
-  expect(dismissAlert).toHaveBeenCalledWith(17);
+  expect(result.current.card).toBeNull();
 });
 
 it('offers unseated host bot filling and bulk viewing only while bots remain unconfirmed', () => {

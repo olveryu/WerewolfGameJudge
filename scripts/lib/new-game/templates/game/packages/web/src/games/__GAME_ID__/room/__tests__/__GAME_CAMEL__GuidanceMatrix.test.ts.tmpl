@@ -70,16 +70,12 @@ import { act, renderHook } from '@testing-library/react';
 import { __GAME_UPPER___GUIDANCE_MATRIX } from '../__GAME_CAMEL__GuidanceMatrix';
 import { create__GAME_PASCAL__HostManagement, create__GAME_PASCAL__RoomShellModel } from '../__GAME_CAMEL__RoomAdapter';
 //#cap identityViewing
-import { confirmView } from '@/features/room/confirm';
-//#end
-//#cap identityViewing
 import { showErrorToast } from '@/utils/alertPresets';
 //#end
 //#cap audioOrchestration
 import { applyAudioPlaybackLock } from '@/features/room/model/audioPlaybackLock';
 //#end
 
-vi.mock('@/features/room/confirm', () => ({ confirmAction: vi.fn(), confirmView: vi.fn() }));
 vi.mock('@/utils/alertPresets', () => ({ showErrorToast: vi.fn(), showDismissAlert: vi.fn() }));
 //#cap identityViewing
 const testAuth = vi.hoisted(() => ({ userId: 'host' }));
@@ -790,15 +786,11 @@ describe('__GAME_PASCAL__ identity action', () => {
     const buttons = result.current.shellModel.playerActions.actions;
     const button = buttons.find((entry) => entry.key === 'view-identity');
     if (button?.state.kind !== 'ready') throw new Error('missing identity action');
+    // 先问再看: the action declares the question; the action zone asks it in place and the menu
+    // in a dialog. Its press is what runs once the viewer has agreed.
+    expect(button.confirmation).toEqual({ title: '查看身份？', confirmLabel: '查看' });
     const openIdentity = button.state.onPress;
-    vi.mocked(confirmView).mockClear();
     act(() => openIdentity());
-    const confirmation = vi.mocked(confirmView).mock.calls.at(-1)?.[0];
-    expect(confirmation).toMatchObject({ label: '查看身份' });
-    expect(confirmation?.body).toBeUndefined();
-    const confirm = confirmation?.onView;
-    if (confirm === undefined) throw new Error('missing identity confirmation');
-    act(() => { void confirm(); });
     expect(result.current.roleViewing.isOpen).toBe(true);
     expect(session.dispatch).not.toHaveBeenCalled();
     await act(async () => result.current.roleViewing.close());

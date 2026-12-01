@@ -20,12 +20,13 @@ import {
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { act, fireEvent, render, type RenderResult, within } from '@testing-library/react';
 
+import { ZONE_CONFIRM_ARM_DELAY_MS } from '@/features/room/components/RoomActionZone';
 import type { RoomRecord } from '@/features/room/model/RoomDirectory';
 import { avalonViewNightCommand } from '@/test-utils/avalonState';
 import { createFakeRoomLink, readyLinkSnapshot } from '@/test-utils/linkSnapshot';
 import { successfulRoomCommand } from '@/test-utils/roomCommand';
 import { TESTIDS } from '@/testids';
-import { alertStore, dismissAlert } from '@/utils/alert';
+import { alertStore } from '@/utils/alert';
 
 import type { AvalonRoomSession } from '../../model/AvalonRoomSession';
 import {
@@ -278,7 +279,7 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     expect(menu.getByRole('button', { name: '本局配置' })).toBeVisible();
   });
 
-  it('reveals an identity card only after confirmation and records the view after acknowledgement', async () => {
+  it('asks in the action zone before revealing an identity card and records the view after acknowledgement', async () => {
     const game = drivenGame(5, []);
     const { session } = createMutableSession(game.viewingState, 'host');
     session.dispatch.mockResolvedValueOnce(
@@ -289,16 +290,16 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     expect(view.queryByTestId(TESTIDS.roleCardModal)).not.toBeInTheDocument();
     fireEvent.click(view.getByRole('button', { name: '查看身份' }));
 
-    const prompt = alertStore.getSnapshot();
-    const revealButton = prompt?.buttons.find((button) => button.text === '查看');
-    expect(prompt?.title).toBe('查看身份？');
+    // 先问再看, asked in place: the action zone puts the question where the key was.
+    expect(view.getByTestId(TESTIDS.roomActionZonePromptTitle)).toHaveTextContent('查看身份？');
+    expect(alertStore.getSnapshot()).toBeNull();
     expect(view.queryByTestId(TESTIDS.roleCardModal)).not.toBeInTheDocument();
-    if (prompt === null || revealButton?.onPress === undefined) {
-      throw new Error('Missing identity reveal confirmation');
-    }
-
-    await act(async () => revealButton.onPress?.());
-    act(() => dismissAlert(prompt.generation));
+    const reveal = view.getByTestId(TESTIDS.roomActionZoneConfirm);
+    expect(reveal).toHaveTextContent('查看');
+    // The confirm key ignores presses for a moment after it appears.
+    await act(() => vi.advanceTimersByTimeAsync(ZONE_CONFIRM_ARM_DELAY_MS));
+    expect(reveal).toHaveAttribute('data-armed', 'true');
+    fireEvent.click(reveal);
     expect(view.getByTestId(TESTIDS.roleCardModal)).toBeVisible();
     expect(session.dispatch).not.toHaveBeenCalled();
 

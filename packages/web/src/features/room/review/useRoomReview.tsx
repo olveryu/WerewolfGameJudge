@@ -3,7 +3,7 @@
  *
  * Resolves the game's contribution for this viewer (validating the
  * document), and returns the entry every surface renders through the
- * shared builders, `open` (the game's confirmation first, then the
+ * shared builders (carrying the game's confirmation as a declared question), `open` (the
  * dialog at a page), `shareAll` (a dialog-less export for host closing
  * flows), and the overlay — dialog, hidden export stage and share
  * progress — for the room's game overlays. While the dialog is open and
@@ -21,10 +21,10 @@ import {
   useSyncExternalStore,
 } from 'react';
 
-import { confirmView } from '@/features/room/confirm';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 
+import { viewConfirmation } from '../model/RoomAction';
 import type { RoomViewer } from '../model/RoomViewer';
 import { assertReviewDocument } from './assertReviewDocument';
 import { RoomReviewDialog, type RoomReviewShareControls } from './components/RoomReviewDialog';
@@ -59,7 +59,7 @@ export interface UseRoomReviewInput<TState> {
 export interface RoomReviewController {
   /** The entry for this viewer; null while there is nothing to review. */
   readonly entry: RoomReviewEntry | null;
-  /** Opens the dialog at a page (the first when null), after the game's confirmation. */
+  /** Opens the dialog at a page (the first when null). The entry declares the game's question; the surface showing it asks first. */
   readonly open: (pageKey: string | null) => void;
   /** Exports every page to the platform without the dialog; requires a document this viewer may share. */
   readonly shareAll: () => Promise<void>;
@@ -190,24 +190,17 @@ export function useRoomReview<TState>(input: UseRoomReviewInput<TState>): RoomRe
       if (availability.kind !== 'available') {
         throw new Error(`[FAIL-FAST] Review opened while ${availability.kind}`);
       }
-      const { document: openedDocument, confirmation } = availability;
+      const { document: openedDocument } = availability;
       const [firstPage] = openedDocument.pages;
       if (firstPage === undefined) throw new Error('[FAIL-FAST] Review document has no pages');
       const targetKey = pageKey ?? firstPage.key;
       pageIndexOf(openedDocument, targetKey);
-      const show = () => {
-        setOpenState({
-          roundKey: openedDocument.roundKey,
-          pageKey: targetKey,
-          onClosed: onClosed ?? null,
-        });
-        if (onOpened !== null) onOpened();
-      };
-      if (confirmation === null) {
-        show();
-        return;
-      }
-      confirmView({ label: confirmation.label, body: confirmation.body, onView: show });
+      setOpenState({
+        roundKey: openedDocument.roundKey,
+        pageKey: targetKey,
+        onClosed: onClosed ?? null,
+      });
+      if (onOpened !== null) onOpened();
     },
     [availability, onOpened, onClosed],
   );
@@ -248,7 +241,21 @@ export function useRoomReview<TState>(input: UseRoomReviewInput<TState>): RoomRe
             disabledReason: availability.reason,
             ...(isPending ? { isPending } : {}),
           }
-        : { isEnabled: true, onPress: () => open(null), ...(isPending ? { isPending } : {}) };
+        : {
+            isEnabled: true,
+            onPress: () => open(null),
+            // The game's question before a spoiling review is declared on the entry: the action
+            // zone asks it in place, the menu in a dialog.
+            ...(availability.confirmation === null
+              ? {}
+              : {
+                  confirmation: viewConfirmation(
+                    availability.confirmation.label,
+                    availability.confirmation.body,
+                  ),
+                }),
+            ...(isPending ? { isPending } : {}),
+          };
 
   const overlay = (
     <ReviewAssetStoreContext.Provider value={assetStore}>

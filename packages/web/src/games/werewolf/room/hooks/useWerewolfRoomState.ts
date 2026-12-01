@@ -318,7 +318,6 @@ export function useWerewolfRoomState(
     getLastNightInfo: () => buildLastNightInfo(state),
     grantReviewAccess: (allowedSeats) =>
       submit('授权查看复盘', { type: 'werewolf.review.share', allowedSeats }, { actionKey: null }),
-    isGameEnded: status === GameStatus.Ended,
     onLastNightInfoConfirmed: () =>
       state.lastNightInfoConfirmed === true
         ? Promise.resolve(true)
@@ -445,8 +444,8 @@ export function useWerewolfRoomState(
     },
     review: review.entry,
     onGrantReviewAccess: modals.openGrant,
-    onLastNightInfo: () => modals.showLastNightInfo(),
-    onLastNightDeaths: () => modals.showLastNightInfo('查看昨夜死讯'),
+    onLastNightInfo: modals.showLastNightInfo,
+    onLastNightDeaths: modals.showLastNightInfo,
     announcements:
       isHost && (status === GameStatus.Day || status === GameStatus.Ended)
         ? getWerewolfDaytimeAnnouncements(state).filter(

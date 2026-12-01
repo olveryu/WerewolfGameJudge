@@ -1,7 +1,12 @@
 /** Game-neutral player action models and shared player-facing copy. */
 
 import type { NightStepProgress } from './nightProgress';
-import type { RoomActionAudience, RoomPlayerAction, RoomPlayerActionGroup } from './RoomAction';
+import {
+  type RoomActionAudience,
+  type RoomPlayerAction,
+  type RoomPlayerActionGroup,
+  viewConfirmation,
+} from './RoomAction';
 import { isEffectiveRoomParticipant, type RoomViewer } from './RoomViewer';
 
 /** Status message shown while narration audio plays. */
@@ -78,15 +83,26 @@ export const VIEW_IDENTITY_LABEL = '查看身份';
  */
 export interface RoomViewIdentityAction {
   readonly label: string;
+  /** Shows the content. The action declares its question; this runs once the viewer agrees. */
   readonly onPress: () => void;
+  /** Only an extra consequence of viewing now, shown under the question. */
+  readonly prompt?: string;
+  /** False for public content, which opens without a question. Defaults to true. */
+  readonly asksFirst?: boolean;
 }
 
 export function resolveViewIdentityAction(input: {
   readonly isVisible: boolean;
   readonly label: string;
   readonly onPress: () => void;
+  readonly asksFirst?: boolean;
 }): RoomViewIdentityAction | null {
-  return input.isVisible ? { label: input.label, onPress: input.onPress } : null;
+  if (!input.isVisible) return null;
+  return {
+    label: input.label,
+    onPress: input.onPress,
+    ...(input.asksFirst === undefined ? {} : { asksFirst: input.asksFirst }),
+  };
 }
 
 /**
@@ -110,6 +126,11 @@ export function buildViewIdentityButton(
     audience: surface.audience,
     icon: 'eye-outline',
     category: 'resource',
+    // 先问再看: the surface showing the action asks — in place in the action zone, in a dialog
+    // from the menu.
+    ...(action.asksFirst === false
+      ? {}
+      : { confirmation: viewConfirmation(action.label, action.prompt) }),
     ...(surface.isPending === undefined ? {} : { isPending: surface.isPending }),
     ...(surface.testID !== undefined ? { testID: surface.testID } : {}),
   } as const;

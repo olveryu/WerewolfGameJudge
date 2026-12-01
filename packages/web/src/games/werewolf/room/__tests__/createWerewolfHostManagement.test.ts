@@ -407,6 +407,24 @@ describe('createWerewolfHostManagement', () => {
     });
   });
 
+  // 先问再看: the host action declares the question; the action zone asks it in place and the
+  // menu in a dialog. The election warning only applies while an election can be affected.
+  it('declares the last-night info question, with the election warning until the game ends', () => {
+    const confirmationIn = (roomStatus: GameStatus) =>
+      createWerewolfHostManagement(
+        createInput({ roomStatus, capabilities: deniedRoomCapabilities }),
+      ).actions.find((action) => action.key === 'last-night-info')?.confirmation;
+    expect(confirmationIn(GameStatus.Day)).toEqual({
+      title: '查看昨夜信息？',
+      body: '昨夜信息可能影响警长竞选。',
+      confirmLabel: '查看',
+    });
+    expect(confirmationIn(GameStatus.Ended)).toEqual({
+      title: '查看昨夜信息？',
+      confirmLabel: '查看',
+    });
+  });
+
   it('declares the advancement confirmation during speech phases too', () => {
     const advanceElection = vi.fn(() => Promise.resolve());
     const sheriffElection = createSheriffElection(
