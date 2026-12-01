@@ -1,6 +1,7 @@
 /**
- * Stage content requires a menu, renders no bottom panel or takeover banner, and rejects models
- * carrying bottom content.
+ * The shell's status, action zone, header menu and stage content: a stage has no action zone or
+ * takeover banner, reaches everything else through the header's menu, and rejects models carrying
+ * bottom content.
  */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -14,7 +15,7 @@ import {
 import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
 import type { RoomBoardStatusModel } from '@/features/room/model/RoomBoardStatus';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
-import type { RoomHandDirectory, RoomSelectionMode } from '@/features/room/model/RoomHand';
+import type { RoomMenuDirectory } from '@/features/room/model/RoomMenu';
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
 import type { RoomStageHudModel } from '@/features/room/model/RoomStage';
 import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
@@ -45,14 +46,14 @@ const EMPTY_STACK: RoomPlayerActionModel = {
   group: null,
 };
 
-const EMPTY_DIRECTORY: RoomHandDirectory = {
+const EMPTY_DIRECTORY: RoomMenuDirectory = {
   main: [],
   manual: [],
   openConfiguration: null,
 };
 
 type TestRoomShellProps = Omit<ComponentProps<typeof RoomShell>, 'directory'> & {
-  readonly directory?: RoomHandDirectory;
+  readonly directory?: RoomMenuDirectory;
 };
 
 function TestRoomShell({ directory = EMPTY_DIRECTORY, ...props }: TestRoomShellProps) {
@@ -130,7 +131,6 @@ function renderStage(overrides: Partial<RoomShellModelInput> = {}, hudAction?: R
       }}
       leadingExtraActions={null}
       trailingExtraActions={null}
-      actionSurface="menu"
       directory={EMPTY_DIRECTORY}
       gameOverlays={null}
     />,
@@ -170,7 +170,7 @@ describe('RoomShell stage content', () => {
     }
   });
 
-  it('places hand-room status, progress and game status content above the seats rather than in the hand', () => {
+  it('places status, progress and game status content above the seats rather than in the action zone', () => {
     const { container } = render(
       <TestRoomShell
         model={createRoomShellModel(
@@ -227,9 +227,7 @@ describe('RoomShell stage content', () => {
       screen.getByText('座位说明'),
     );
     expect(status.closest('.room-board-scroll')).toBeNull();
-    expect(
-      within(screen.getByTestId(TESTIDS.bottomActionPanel)).queryByText('等待下一阶段'),
-    ).toBeNull();
+    expect(screen.queryByTestId(TESTIDS.roomActionZone)).not.toBeInTheDocument();
     expect(screen.getAllByText('本局记录')).toHaveLength(1);
     expect(status.closest('.room-compact-status')).toContainElement(summary);
   });
@@ -255,7 +253,6 @@ describe('RoomShell stage content', () => {
       readonly name: string;
       readonly input: Partial<RoomShellModelInput>;
       readonly boardStatus: RoomBoardStatusModel | null;
-      readonly selectionMode?: RoomSelectionMode;
       readonly lobbyAction?: { readonly label: string; readonly occupiedSeats: number };
     }[] = [
       { name: 'game status', input: {}, boardStatus: gameStatus },
@@ -278,7 +275,6 @@ describe('RoomShell stage content', () => {
           },
         },
         boardStatus: gameStatus,
-        selectionMode: { kind: 'player', escapeActionKey: 'cancel' },
       },
       {
         name: 'lobby',
@@ -304,9 +300,6 @@ describe('RoomShell stage content', () => {
             afterSeatBoard: null,
           }}
           phaseLabel="白天"
-          {...(testCase.selectionMode === undefined
-            ? {}
-            : { selectionMode: testCase.selectionMode })}
           {...(testCase.lobbyAction === undefined ? {} : { lobbyAction: testCase.lobbyAction })}
           leadingExtraActions={null}
           trailingExtraActions={null}
@@ -321,7 +314,7 @@ describe('RoomShell stage content', () => {
     }
   });
 
-  it('keeps settings in the header without adding a settings card to the hand', () => {
+  it('keeps settings in the header without adding a settings key to the action zone', () => {
     const onUserActionPress = vi.fn();
     render(
       <TestRoomShell
@@ -376,19 +369,19 @@ describe('RoomShell stage content', () => {
     expect(within(entry).getByRole('img', { name: '123 张抽奖券' })).toHaveTextContent('99+');
   });
 
-  it('keeps settings in the header and out of the stage menu', () => {
+  it('keeps settings in the header and out of the menu', async () => {
     const onUserActionPress = vi.fn();
     render(
       <TestRoomShell
         model={createRoomShellModel(shellInput({ onUserActionPress }))}
         content={{ kind: 'stage', hud: HUD, element: <p>舞台内容</p> }}
-        actionSurface="menu"
         leadingExtraActions={null}
         trailingExtraActions={null}
         gameOverlays={null}
       />,
     );
-    fireEvent.click(screen.getByTestId(TESTIDS.roomStageMenuButton));
+    fireEvent.click(screen.getByTestId(TESTIDS.roomMenuButton));
+    await screen.findByTestId(TESTIDS.roomMenuSheet);
     expect(screen.queryByTestId(TESTIDS.roomUserSettingsCard)).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId(TESTIDS.roomUserSettingsButton));
     expect(onUserActionPress).toHaveBeenCalledOnce();
@@ -453,7 +446,7 @@ describe('RoomShell stage content', () => {
     );
   });
 
-  it('keeps host selection and narration guidance above the seats', () => {
+  it('shows the host’s seat task in the action zone and hides the zone during narration', () => {
     const model = (isAudioPlaying: boolean) =>
       createRoomShellModel(
         shellInput({
@@ -482,30 +475,30 @@ describe('RoomShell stage content', () => {
           beforeSeatBoard: <></>,
           afterSeatBoard: null,
         }}
-        selectionMode={{ kind: 'host-task' }}
-        actionSurface={isAudioPlaying ? 'hidden' : 'hand'}
+        isActionZoneHidden={isAudioPlaying}
         leadingExtraActions={null}
         trailingExtraActions={null}
         gameOverlays={null}
       />
     );
     const { rerender } = render(room(false));
-    expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('请选择座位');
+    const zone = within(screen.getByTestId(TESTIDS.roomActionZone));
+    expect(zone.getByText('请选择座位')).toBeVisible();
+    expect(zone.getByRole('button', { name: '取消选择' })).toBeVisible();
     expect(
       screen.getByTestId(TESTIDS.actionMessage).closest('.room-board-information'),
     ).not.toBeNull();
-    expect(screen.getByRole('button', { name: '取消选择' })).toBeVisible();
     rerender(room(true));
     expect(
       screen.getByTestId(TESTIDS.audioWaitingMessage).closest('.room-board-information'),
     ).not.toBeNull();
     expect(screen.queryByTestId(TESTIDS.actionMessage)).toBeNull();
-    expect(screen.queryByRole('button', { name: '取消选择' })).toBeNull();
+    expect(screen.queryByTestId(TESTIDS.roomActionZone)).not.toBeInTheDocument();
   });
 
   it.each(['host', 'seated'] as const)(
-    'keeps room sharing in the %s hand, not beside the room code or in host management',
-    (viewerRole) => {
+    'keeps room sharing in the %s menu, not beside the room code or in the action zone',
+    async (viewerRole) => {
       const shareRoom = vi.fn();
       render(
         <TestRoomShell
@@ -538,54 +531,23 @@ describe('RoomShell stage content', () => {
           name: '分享房间',
         }),
       ).not.toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: '分享房间' }));
-      expect(shareRoom).toHaveBeenCalledOnce();
-      if (viewerRole === 'host') {
-        fireEvent.click(screen.getByTestId(TESTIDS.roomMoreActionsButton));
-        expect(screen.queryByRole('button', { name: '分享房间' })).not.toBeInTheDocument();
-      }
-    },
-  );
-
-  it.each(['seat selection', 'stage'] as const)(
-    'closes the host hand only when entering %s',
-    (transition) => {
-      const model = createRoomShellModel(shellInput());
-      const room = (afterTransition: boolean) => (
-        <TestRoomShell
-          model={model}
-          content={
-            afterTransition && transition === 'stage'
-              ? { kind: 'stage', hud: HUD, element: <p>舞台内容</p> }
-              : {
-                  kind: 'seats',
-                  contextHeader: null,
-                  beforeSeatBoard: <></>,
-                  afterSeatBoard: null,
-                }
-          }
-          actionSurface={afterTransition && transition === 'stage' ? 'menu' : 'hand'}
-          selectionMode={
-            afterTransition && transition === 'seat selection' ? { kind: 'host-task' } : undefined
-          }
-          leadingExtraActions={null}
-          trailingExtraActions={null}
-          gameOverlays={null}
-        />
+      expect(screen.queryByTestId(TESTIDS.roomActionZone)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId(TESTIDS.roomMenuButton));
+      const menu = within(await screen.findByTestId(TESTIDS.roomMenuSheet));
+      fireEvent.click(
+        within(menu.getByRole('region', { name: '房间' })).getByRole('button', {
+          name: '分享房间',
+        }),
       );
-      const view = render(room(false));
-      fireEvent.click(screen.getByTestId(TESTIDS.roomMoreActionsButton));
-      expect(screen.getByTestId(TESTIDS.roomHostManagementPanel)).toBeInTheDocument();
-      view.rerender(room(true));
-      expect(screen.queryByTestId(TESTIDS.roomHostManagementPanel)).not.toBeInTheDocument();
+      expect(shareRoom).toHaveBeenCalledOnce();
     },
   );
 
-  it('renders the information bar over the element with no bottom panel', () => {
+  it('renders the information bar over the element with no action zone', () => {
     renderStage();
     expect(screen.getByTestId(TESTIDS.roomStageHud)).toHaveTextContent('第 2/5 棒');
     expect(screen.getByText('舞台内容')).toBeInTheDocument();
-    expect(screen.queryByTestId(TESTIDS.bottomActionPanel)).not.toBeInTheDocument();
+    expect(screen.queryByTestId(TESTIDS.roomActionZone)).not.toBeInTheDocument();
   });
 
   it('passes a game-owned ranking entry into the information bar', () => {
@@ -625,7 +587,6 @@ describe('RoomShell stage content', () => {
         }}
         leadingExtraActions={null}
         trailingExtraActions={null}
-        actionSurface="menu"
         gameOverlays={null}
       />,
     );
@@ -643,22 +604,27 @@ describe('RoomShell stage content', () => {
     expect(onRelease).toHaveBeenCalledOnce();
   });
 
-  it('requires a menu instead of a host-management header entry', () => {
+  it('rejects a stage whose host action is not declared for the menu', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(() =>
-      render(
-        <TestRoomShell
-          model={createRoomShellModel(shellInput())}
-          content={{ kind: 'stage', hud: HUD, element: <p>舞台内容</p> }}
-          leadingExtraActions={null}
-          trailingExtraActions={null}
-          gameOverlays={null}
-        />,
-      ),
-    ).toThrow('Stage content requires a stage menu');
+      renderStage({
+        buildHostManagement: () => ({
+          task: null,
+          actions: [
+            {
+              key: 'reveal',
+              label: '公布答案',
+              icon: 'eye-outline',
+              category: 'host',
+              state: { kind: 'ready', onPress: vi.fn() },
+            },
+          ],
+        }),
+      }),
+    ).toThrow('has host action "reveal" outside the stage menu');
   });
 
-  it('switches the stage hand without remounting the stage or trapping it in a dialog', async () => {
+  it('opens the guide and the configuration from the stage’s menu without remounting the stage', async () => {
     const user = userEvent.setup();
     const onOpenGuide = vi.fn();
     const onOpenConfiguration = vi.fn();
@@ -672,7 +638,6 @@ describe('RoomShell stage content', () => {
         }}
         leadingExtraActions={null}
         trailingExtraActions={null}
-        actionSurface="menu"
         directory={{
           main: [],
           manual: [
@@ -694,34 +659,29 @@ describe('RoomShell stage content', () => {
     const view = render(stage);
     const input = screen.getByRole('textbox', { name: '舞台输入' });
     await user.type(input, '草稿');
-    const entry = screen.getByTestId(TESTIDS.roomStageMenuButton);
+    const entry = screen.getByTestId(TESTIDS.roomMenuButton);
     await user.click(entry);
-
-    const hand = screen.getByRole('group', { name: '菜单' });
-    expect(hand).not.toHaveAttribute('role', 'dialog');
-    expect(screen.getByTestId(TESTIDS.roomStageMenuBackButton)).toHaveFocus();
-    await user.click(within(hand).getByTestId(TESTIDS.roomManualButton));
-    expect(screen.getByTestId(TESTIDS.roomStageMenuBackButton)).toHaveFocus();
-    await user.keyboard('{Escape}');
-    expect(screen.getByTestId(TESTIDS.roomManualButton)).toHaveFocus();
-    await user.click(screen.getByTestId(TESTIDS.roomManualButton));
-    // A dialog action closes the menu at once.
-    await user.click(screen.getByTestId(TESTIDS.roomGuideButton('drawguess')));
+    await user.click(
+      within(await screen.findByTestId(TESTIDS.roomMenuSheet)).getByTestId(
+        TESTIDS.roomGuideButton('drawguess'),
+      ),
+    );
+    // A row closes the menu before it acts.
     expect(onOpenGuide).toHaveBeenCalledOnce();
-    expect(screen.queryByTestId(TESTIDS.roomStageMenuPanel)).not.toBeInTheDocument();
-    expect(entry).toHaveFocus();
     await user.click(entry);
-    await user.click(screen.getByTestId(TESTIDS.roomConfigurationButton));
+    await user.click(
+      within(await screen.findByTestId(TESTIDS.roomMenuSheet)).getByRole('button', {
+        name: '本局配置',
+      }),
+    );
     expect(onOpenConfiguration).toHaveBeenCalledOnce();
     view.rerender(stage);
 
-    expect(entry).toHaveFocus();
     expect(screen.getByRole('textbox', { name: '舞台输入' })).toBe(input);
     expect(input).toHaveValue('草稿');
-    expect(screen.queryByTestId(TESTIDS.roomStageMenuPanel)).not.toBeInTheDocument();
   });
 
-  it('uses the action declared for the stage menu abort entry and spins the menu while it submits', async () => {
+  it('runs the stage’s restart from the menu and spins the menu key while it submits', async () => {
     const user = userEvent.setup();
     const onAbort = vi.fn();
     const shell = (isSubmitting: boolean) => (
@@ -749,58 +709,21 @@ describe('RoomShell stage content', () => {
         content={{ kind: 'stage', hud: HUD, element: <p>舞台内容</p> }}
         leadingExtraActions={null}
         trailingExtraActions={null}
-        actionSurface="menu"
         gameOverlays={null}
       />
     );
     const { rerender } = render(shell(false));
-    await user.click(screen.getByTestId(TESTIDS.roomStageMenuButton));
-    await user.click(screen.getByTestId(TESTIDS.restartButton));
+    const trigger = screen.getByTestId(TESTIDS.roomMenuButton);
+    await user.click(trigger);
+    await user.click(
+      within(await screen.findByTestId(TESTIDS.roomMenuSheet)).getByTestId(TESTIDS.restartButton),
+    );
     expect(onAbort).toHaveBeenCalledOnce();
-    expect(screen.queryByTestId(TESTIDS.roomStageMenuPanel)).not.toBeInTheDocument();
 
     rerender(shell(true));
-    const trigger = screen.getByTestId(TESTIDS.roomStageMenuButton);
-    expect(trigger).toHaveFocus();
     expect(trigger).toHaveAttribute('aria-busy', 'true');
-    expect(trigger).toHaveAttribute('aria-disabled', 'true');
-    await user.click(trigger);
-    expect(screen.queryByTestId(TESTIDS.roomStageMenuPanel)).not.toBeInTheDocument();
-
     rerender(shell(false));
     expect(trigger).toHaveAttribute('aria-busy', 'false');
-    await user.click(trigger);
-    expect(screen.getByTestId(TESTIDS.restartButton)).toBeInTheDocument();
-  });
-
-  it('does not reopen the host-management hand when actions become available again', async () => {
-    const user = userEvent.setup();
-    const shell = (hasActions: boolean) => (
-      <TestRoomShell
-        model={createRoomShellModel(
-          shellInput(hasActions ? {} : { buildHostManagement: () => null }),
-        )}
-        content={{
-          kind: 'seats',
-          contextHeader: null,
-          beforeSeatBoard: <p>座位说明</p>,
-          afterSeatBoard: null,
-        }}
-        leadingExtraActions={null}
-        trailingExtraActions={null}
-        gameOverlays={null}
-      />
-    );
-    const view = render(shell(true));
-    await user.click(screen.getByTestId(TESTIDS.roomMoreActionsButton));
-    expect(screen.getByTestId(TESTIDS.roomHostManagementPanel)).toBeInTheDocument();
-
-    view.rerender(shell(false));
-    expect(screen.queryByTestId(TESTIDS.roomHostManagementPanel)).not.toBeInTheDocument();
-    view.rerender(shell(true));
-
-    expect(screen.getByTestId(TESTIDS.roomMoreActionsButton)).toBeInTheDocument();
-    expect(screen.queryByTestId(TESTIDS.roomHostManagementPanel)).not.toBeInTheDocument();
   });
 
   it('reports a takeover as an information bar chip instead of the banner', () => {
