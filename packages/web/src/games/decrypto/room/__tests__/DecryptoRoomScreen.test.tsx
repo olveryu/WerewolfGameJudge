@@ -60,7 +60,6 @@ vi.mock('@/features/room/components/RoomShell', () => ({
     content,
     gameOverlays,
     directory,
-    actionSurface = 'hand',
     phaseLabel,
     lobbyAction,
   }: {
@@ -75,11 +74,10 @@ vi.mock('@/features/room/components/RoomShell', () => ({
       manual: readonly { label: string; state: { kind: 'ready'; onPress: () => void } }[];
       openConfiguration: (() => void) | null;
     };
-    actionSurface?: 'hand' | 'menu' | 'hidden';
     phaseLabel: string | null;
     lobbyAction: { label: string; occupiedSeats: number } | null;
   }) => (
-    <section aria-label="房间内容" data-kind={content.kind} data-action-surface={actionSurface}>
+    <section aria-label="房间内容" data-kind={content.kind}>
       {phaseLabel && <span data-testid="phase-label">{phaseLabel}</span>}
       {lobbyAction && (
         <span data-testid="lobby-action">{`${lobbyAction.label} · ${lobbyAction.occupiedSeats}`}</span>
@@ -94,12 +92,6 @@ vi.mock('@/features/room/components/RoomShell', () => ({
       ))}
       {directory.openConfiguration && (
         <button onClick={directory.openConfiguration}>本局配置</button>
-      )}
-      {actionSurface === 'menu' && (
-        <button onClick={directory.manual[0]?.state.onPress}>舞台玩法</button>
-      )}
-      {actionSurface === 'menu' && directory.openConfiguration && (
-        <button onClick={directory.openConfiguration}>舞台配置</button>
       )}
       {gameOverlays}
     </section>
@@ -213,21 +205,20 @@ it('explains the minimum team size when a blocked move is tapped instead of subm
   expect(submit).not.toHaveBeenCalled();
 });
 
-it('offers the stage menu while playing and the bottom configuration after ending', async () => {
+it('hands the shell’s menu the guide and the configuration while playing and after ending', async () => {
   const user = userEvent.setup();
   const lobby = buildDecryptoTestLobby();
   state = prepareDecryptoTestGame(startDecryptoTestGame(lobby));
   const view = renderRoom();
   expect(screen.getByRole('region', { name: '房间内容' })).toHaveAttribute('data-kind', 'stage');
-  await user.click(screen.getByRole('button', { name: '舞台配置' }));
+  await user.click(screen.getByRole('button', { name: '本局配置' }));
   expect(screen.getByRole('dialog', { name: '本局配置' })).toHaveTextContent('解码战');
   await user.click(screen.getByRole('button', { name: '关闭详情' }));
-  await user.click(screen.getByRole('button', { name: '舞台玩法' }));
+  await user.click(screen.getByRole('button', { name: '玩法' }));
   expect(screen.getByRole('dialog', { name: '解码战玩法' })).toBeInTheDocument();
   state = endDecryptoTestGame(state);
   view.unmount();
   renderRoom();
-  expect(screen.queryByRole('button', { name: '舞台玩法' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: '本局配置' })).toBeInTheDocument();
 });
 

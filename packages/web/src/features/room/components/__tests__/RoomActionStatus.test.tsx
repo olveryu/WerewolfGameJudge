@@ -44,7 +44,6 @@ it('renders the shell phase status as the one compact status', () => {
   const props = {
     model: { ...EMPTY_ACTIONS, message: '轮到你描述' },
     isAudioPlaying: false,
-    hostManagement: null,
     board: SHELL_BOARD,
   };
   const { container, rerender } = render(<RoomActionStatus {...props} />);
@@ -81,7 +80,6 @@ it('shows a status message and progress outside the board', () => {
         progress: { current: 1, total: 3, label: '夜晚' },
       }}
       isAudioPlaying={false}
-      hostManagement={null}
     />,
   );
   expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('等待下一阶段');
@@ -93,7 +91,6 @@ it('falls back to the shell phase label and icon when the game status leaves the
     <RoomActionStatus
       model={EMPTY_ACTIONS}
       isAudioPlaying={false}
-      hostManagement={null}
       board={{
         ...SHELL_BOARD,
         phaseLabel: '本局结束',
@@ -108,7 +105,7 @@ it('falls back to the shell phase label and icon when the game status leaves the
   expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('卧底获胜');
 });
 
-it('replaces only the game message line during audio and selection, keeping context and tracks', () => {
+it('replaces only the game message line during audio, keeping context and tracks', () => {
   const props = {
     model: {
       ...EMPTY_ACTIONS,
@@ -116,7 +113,6 @@ it('replaces only the game message line during audio and selection, keeping cont
       progress: { current: 1, total: 3, label: '夜晚' },
     },
     isAudioPlaying: false,
-    hostManagement: null,
     board: { ...SHELL_BOARD, gameStatus: GAME_STATUS },
   };
   const { container, rerender } = render(<RoomActionStatus {...props} />);
@@ -125,19 +121,6 @@ it('replaces only the game message line during audio and selection, keeping cont
   expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('已投 1/5');
   expect(screen.getByTestId('pending')).toHaveTextContent('未投票：2号 3号');
   expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1');
-
-  rerender(
-    <RoomActionStatus {...props} selectionMode={{ kind: 'player', escapeActionKey: 'cancel' }} />,
-  );
-  expect(container.querySelectorAll('.room-compact-status')).toHaveLength(1);
-  expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent(
-    '请选择玩家，如不使用请点击「不用技能」',
-  );
-  expect(screen.getByText('任务二 · 投票中')).toBeInTheDocument();
-  expect(screen.getByText('任务轨道')).toBeInTheDocument();
-  expect(screen.getByText('任务一 · 成功')).toBeInTheDocument();
-  expect(screen.queryByText('已投 1/5')).not.toBeInTheDocument();
-  expect(screen.queryByTestId('pending')).not.toBeInTheDocument();
 
   rerender(<RoomActionStatus {...props} isAudioPlaying />);
   expect(container.querySelectorAll('.room-compact-status')).toHaveLength(1);
@@ -151,7 +134,6 @@ it('keeps notices inside the one bar with or without a game status, through audi
   const props = {
     model: { ...EMPTY_ACTIONS, message: '等待发言' },
     isAudioPlaying: false,
-    hostManagement: null,
     board: { ...SHELL_BOARD, phaseLabel: '白天', notices },
   };
   const { container, rerender } = render(<RoomActionStatus {...props} />);
