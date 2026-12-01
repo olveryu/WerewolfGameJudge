@@ -248,7 +248,8 @@ describe('createDrawGuessHostManagement', () => {
     expect(game.state.phase.kind).toBe('ended');
     const openReview = vi.fn();
     const model = build(game.state, false, false, { isEnabled: true, onPress: openReview });
-    expect(model.task).toBeNull();
+    expect(model.task).toEqual({ kind: 'choice', actionKeys: ['review', 'restart'] });
+    expect(model.pendingActionKeys).toEqual([]);
     const actions = model?.actions ?? [];
     expect(actions.map((action) => action.key)).toEqual(['review', 'restart']);
     expect(actions.map((action) => action.testID)).toEqual([

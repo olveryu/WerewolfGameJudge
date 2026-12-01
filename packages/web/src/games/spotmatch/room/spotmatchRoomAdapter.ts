@@ -201,7 +201,8 @@ export function createSpotmatchHostManagement(
     if (input.review === null)
       throw new Error('[FAIL-FAST] Spotmatch ended without a review entry');
     return {
-      task: null,
+      // 结束页是二选一：看复盘，或者重新开始。复盘在这些游戏里是可选查询，不列入待办键。
+      task: { kind: 'choice', actionKeys: [HOST_ACTION_KEYS.review, HOST_ACTION_KEYS.restart] },
       pendingActionKeys: [],
       actions: [buildReviewHostAction(input.review), restart],
     };

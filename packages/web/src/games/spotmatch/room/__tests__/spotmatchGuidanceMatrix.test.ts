@@ -195,7 +195,7 @@ describe('SPOTMATCH_GUIDANCE_MATRIX', () => {
     expect(host.actions[0]?.state.kind).toBe('blocked');
   });
   it.each(['playing', 'ended'] as const)(
-    'offers one confirmed restart in %s without marking review as a task',
+    'offers one confirmed restart in %s without marking review as pending',
     async (phase) => {
       const state = stateFor(phase);
       const submit = vi.fn(async () => true);
@@ -207,7 +207,11 @@ describe('SPOTMATCH_GUIDANCE_MATRIX', () => {
         submit,
         review: phase === 'ended' ? { isEnabled: true, onPress: vi.fn() } : null,
       });
-      expect(host.task).toBeNull();
+      // Playing is a stage with no task; the ended page offers review or restart in the zone.
+      expect(host.task).toEqual(
+        phase === 'ended' ? { kind: 'choice', actionKeys: ['review', 'restart'] } : null,
+      );
+      expect(host.pendingActionKeys).toEqual([]);
       const actions = host.actions;
       expect(actions.filter((action) => action.key === 'restart')).toHaveLength(1);
       expect(
