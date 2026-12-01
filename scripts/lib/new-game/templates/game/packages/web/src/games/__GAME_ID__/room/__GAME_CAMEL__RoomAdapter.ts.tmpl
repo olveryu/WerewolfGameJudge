@@ -17,7 +17,6 @@ import {
   type __GAME_PASCAL__State,
 } from '@game-judge/game-engine/games/__GAME_ID__/public';
 
-import { confirmAction } from '@/features/room/confirm';
 import type { RoomProfileSelection } from '@/features/room/controllers/useRoomProfileController';
 import type { RoomSeatController } from '@/features/room/controllers/useRoomSeatController';
 import { createRoomShellModel, type RoomShellModelInput } from '@/features/room/model/createRoomShellModel';
@@ -218,27 +217,28 @@ function build__GAME_PASCAL__RestartAction(input: __GAME_PASCAL__HostManagementI
   const { state } = input;
   const wasEnded = state.phase.kind === 'ended';
   return buildResetToLobbyAction({
-    onPress: () => confirmAction({
-      label: '重新开始？',
+    // The action declares its confirmation; the surface presenting it (action zone or menu) asks.
+    confirmation: {
+      title: '重新开始？',
       body: wasEnded
         ? input.review?.isPending
           ? '你尚未查看本局复盘。重新开始将保留座位和配置，清除本局；之后可能无法查看复盘，本局已结算，奖励不会撤销。'
           : '保留座位和配置，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
         : '保留座位和配置，清除本局并回到准备。本局中止，不结算完成奖励。',
       tone: 'danger',
-      confirmText: '重新开始',
-      onConfirm: () => void input.submit(
-        '重新开始',
-        { type: '__GAME_ID__.game.restart', gameSequence: state.gameSequence, wasEnded },
-        { actionKey: HOST_ACTION_KEYS.restart },
-      ),
-    }),
+      confirmLabel: '重新开始',
+    },
+    onPress: () => void input.submit(
+      '重新开始',
+      { type: '__GAME_ID__.game.restart', gameSequence: state.gameSequence, wasEnded },
+      { actionKey: HOST_ACTION_KEYS.restart },
+    ),
     isEnabled: !input.isSubmitting,
     isLoading: input.isSubmitting,
   });
 }
 
-/** Assembles the __GAME_PASCAL__ host panel for the current phase. Host gating belongs to the shell factory. */
+/** Assembles the __GAME_PASCAL__ host actions for the current phase: the task stands in the action zone, the rest in the menu. Host gating belongs to the shell factory. */
 export function create__GAME_PASCAL__HostManagement(
   input: __GAME_PASCAL__HostManagementInput,
 ): RoomHostManagementModel {
@@ -268,12 +268,11 @@ export function create__GAME_PASCAL__HostManagement(
         { actionKey: HOST_ACTION_KEYS.assignRoles },
       );
     const assignAction = buildAssignRolesAction({
-      onPress: () =>
-        confirmAction({
-          label: HOST_FLOW_CONFIRM.assignTitle,
-          body: '所有座位已满，将为每位玩家分配身份',
-          onConfirm: submitAssign,
-        }),
+      confirmation: {
+        title: HOST_FLOW_CONFIRM.assignTitle,
+        body: '所有座位已满，将为每位玩家分配身份',
+      },
+      onPress: submitAssign,
       isEnabled: !input.isSubmitting && canStart,
       disabledReason: startDisabledReason,
       isLoading: input.isSubmitting,
@@ -298,12 +297,8 @@ export function create__GAME_PASCAL__HostManagement(
         { actionKey: HOST_ACTION_KEYS.startGame },
       );
     const startAction = buildStartGameAction({
-      onPress: () =>
-        confirmAction({
-          label: HOST_FLOW_CONFIRM.startTitle,
-          body: '将开始本局对局',
-          onConfirm: submitStart,
-        }),
+      confirmation: { title: HOST_FLOW_CONFIRM.startTitle, body: '将开始本局对局' },
+      onPress: submitStart,
       isEnabled: !input.isSubmitting && canStart,
       disabledReason: startDisabledReason,
       isLoading: input.isSubmitting,
@@ -333,12 +328,11 @@ export function create__GAME_PASCAL__HostManagement(
         { actionKey: HOST_ACTION_KEYS.startGame },
       );
     const beginAction = buildStartGameAction({
-      onPress: () =>
-        confirmAction({
-          label: HOST_FLOW_CONFIRM.startTitle,
-          body: allViewedConfirmBody('身份', '将开始对局'),
-          onConfirm: submitBegin,
-        }),
+      confirmation: {
+        title: HOST_FLOW_CONFIRM.startTitle,
+        body: allViewedConfirmBody('身份', '将开始对局'),
+      },
+      onPress: submitBegin,
       isEnabled: beginGate.isEnabled,
       disabledReason: beginGate.disabledReason,
       isLoading: input.isSubmitting,
@@ -375,12 +369,13 @@ export function create__GAME_PASCAL__HostManagement(
   if (state.phase.kind === 'ended') {
     if (input.review === null) throw new Error('[FAIL-FAST] __GAME_PASCAL__ ended without a review entry');
     return {
-//#cap identityViewing
+      // The ended page offers review or restart in the action zone.
       task: { kind: 'choice', actionKeys: [HOST_ACTION_KEYS.review, HOST_ACTION_KEYS.restart] },
+//#cap identityViewing
       pendingActionKeys: input.review.isPending ? [HOST_ACTION_KEYS.review] : [],
 //#end
 //#cap !identityViewing
-      task: null,
+      // Review is an optional query here: it is offered, never marked pending.
       pendingActionKeys: [],
 //#end
       actions: [buildReviewHostAction(input.review), build__GAME_PASCAL__RestartAction(input), ...tools],
@@ -449,7 +444,7 @@ export function create__GAME_PASCAL__RoomShellModel(
       onLeaveSeat: input.onProfileLeaveSeat,
     }),
     playerActions: {
-      // 底部按钮必须声明 audience（participant / host / anyone），壳工厂按 viewer 校验。
+      // 玩家行动必须声明 audience（participant / host / anyone），壳工厂按 viewer 校验。
       message:
 //#cap sharedSteps
         state.phase.kind === 'night'
@@ -478,7 +473,7 @@ export function create__GAME_PASCAL__RoomShellModel(
 //#cap !sharedSteps
       progress: null,
 //#end
-      // 本局复盘对玩家与观战开放（次级档）；房主从任务卡进入。
+      // 本局复盘对玩家与观战开放（菜单「本局」里的查询）；房主的入口是终局任务的键。
       actions: [
 //#cap sharedSteps
         ...input.stepInteraction.actions,
