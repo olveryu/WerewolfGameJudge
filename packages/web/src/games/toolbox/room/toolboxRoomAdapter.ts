@@ -178,7 +178,8 @@ export function createToolboxPlayerActions(input: {
     {
       key,
       label,
-      category: isSeated ? 'resource' : 'player',
+      // 入座和它的反悔都是行动区里的键（A25）：刚做的选择的反悔不进菜单。
+      category: 'player',
       icon: isSeated ? 'person-remove-outline' : 'person-add-outline',
       audience: isSeated ? 'participant' : 'anyone',
       state: resolveCommandActionState({
