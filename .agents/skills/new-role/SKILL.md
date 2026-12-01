@@ -153,7 +153,7 @@ corepack pnpm --filter @game-judge/web run typecheck
 6. Regenerating the step-by-step list with `-u` and committing it
    unread. The test only knows the text changed, not whether the change
    is right; the diff is what the user reviews.
-7. Writing the reason a card is unavailable where the actor cannot see
-   it. A hand card prints no reason: put it in the status line. When
+7. Writing the reason an action is unavailable where the actor cannot see
+   it. A blocked action key prints no reason: put it in the status line. When
    every skill is locked the mechanism writes that line from the lock;
-   a step that greys its own cards writes it with `renderBlockedPrompt`.
+   a step that blocks its own actions writes it with `renderBlockedPrompt`.
