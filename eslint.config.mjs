@@ -172,15 +172,28 @@ const AVATAR_MODULES = [
 ];
 
 /**
+ * Modules that build a room's actions. An action declares its confirmation
+ * (`RoomAction.confirmation`) and the surface showing it presents the question: the action zone in
+ * place, the menu in a dialog. Asking from inside `onPress` would always open a dialog.
+ */
+const ROOM_ACTION_MODELS = [
+  'packages/web/src/games/*/room/*RoomAdapter.ts',
+  'packages/web/src/games/*/room/*ActionModels.ts',
+  'packages/web/src/games/*/room/**/*PlayerActions.ts',
+  'packages/web/src/games/*/room/create*HostManagement.ts',
+];
+
+/**
  * `no-restricted-imports` for a web file, letting through its own adapted package, avatar sources
  * in an avatar module, `AppDialog` in a dialog shell or registered primitive and `BottomSheet` in
- * a sheet host.
+ * a sheet host; a room action model may not ask for a confirmation itself.
  */
 function restrictedImports({
   adapted = [],
   avatarModule = false,
   dialogPrimitive = false,
   sheetHost = false,
+  roomActionModel = false,
 } = {}) {
   return [
     'error',
@@ -228,6 +241,16 @@ function restrictedImports({
                 message: '挑选用 PickerSheet，看一眼用 InfoSheet，见 docs/DESIGN.md#浮层',
               },
             ]),
+        ...(roomActionModel
+          ? [
+              {
+                group: ['**/features/room/confirm'],
+                importNames: ['confirmAction'],
+                message:
+                  'A room action declares its confirmation (RoomAction.confirmation); the action zone or the menu presents it (docs/room-action-zone-design.md).',
+              },
+            ]
+          : []),
         ...(avatarModule
           ? []
           : [
@@ -307,8 +330,6 @@ const BUTTON_PRIMITIVES = {
     'canvas tool palette: tool, swatch and panel keys sized and inked from the drawing palette',
   'packages/web/src/features/room/components/RoomSeatTile.tsx':
     'seat board tile: avatar, frame and seat states are the tile itself',
-  'packages/web/src/features/room/components/RoomHandCardButton.tsx':
-    'hand card: the card face carries the action category and the reveal flip',
   'packages/web/src/features/room/components/RoomPlayerPickList.tsx':
     'player pick row: role radio / checkbox with roving focus over the seat list',
   'packages/web/src/features/room/components/RoomTracks.tsx':
@@ -706,6 +727,11 @@ export default tseslint.config(
     files: AVATAR_MODULES,
     ignores: WEB_PRODUCTION.ignores,
     rules: { 'no-restricted-imports': restrictedImports({ avatarModule: true }) },
+  },
+  {
+    files: ROOM_ACTION_MODELS,
+    ignores: WEB_PRODUCTION.ignores,
+    rules: { 'no-restricted-imports': restrictedImports({ roomActionModel: true }) },
   },
   {
     files: ['packages/web/src/config/avatarShape.ts'],

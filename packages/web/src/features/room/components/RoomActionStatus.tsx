@@ -1,4 +1,4 @@
-import './RoomBottomActionPanel.css';
+import './RoomActionStatus.css';
 
 import type { NightStepProgress } from '@/features/room/model/nightProgress';
 import {
