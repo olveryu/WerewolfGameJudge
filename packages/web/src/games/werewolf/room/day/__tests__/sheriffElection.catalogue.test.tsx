@@ -26,6 +26,10 @@ import {
   type RoomActionZoneModel,
   type RoomZoneKey,
 } from '@/features/room/model/RoomActionZone';
+import {
+  buildViewIdentityButton,
+  VIEW_IDENTITY_LABEL,
+} from '@/features/room/model/RoomPlayerActions';
 import { toWerewolfReviewDocument } from '@/games/werewolf/review/toWerewolfReviewDocument';
 import { SheriffElectionPanel } from '@/games/werewolf/room/components/SheriffElectionPanel';
 import {
@@ -68,14 +72,14 @@ const HOST_SEAT = 0;
 const RULE = '='.repeat(72);
 const SEPARATOR = ' ｜ ';
 const REVIEW_SECTION_TITLE = '警长竞选';
-/** The room's own identity card, which the election dock keeps as its leading card. */
-const IDENTITY_CARD: RoomPlayerAction = {
-  key: 'viewRole',
-  label: 'identity',
-  category: 'player',
-  audience: 'participant',
-  state: { kind: 'ready', onPress: () => undefined },
-};
+/**
+ * The room's own identity action, built as the room builds it. By day every seat has viewed its
+ * identity, so the action is no longer pending: a row of the menu, not a key of the action zone.
+ */
+const IDENTITY_CARD: RoomPlayerAction = buildViewIdentityButton(
+  { label: VIEW_IDENTITY_LABEL, onPress: () => undefined },
+  { key: 'viewRole', audience: 'participant', isSubmitting: false, isPending: false },
+);
 
 // ---------------------------------------------------------------------------
 // Playing an election
