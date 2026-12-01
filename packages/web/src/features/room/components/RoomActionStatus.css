@@ -1,9 +1,4 @@
-.bottom-action-panel {
-  flex-shrink: 0;
-  padding: var(--space-small) var(--space-medium) 0;
-  border-top: 0;
-  background: transparent;
-}
+/* The room's status line and step progress, shown above the seats or above the action zone. */
 
 .bottom-action-message {
   margin: 0 0 var(--space-small);
@@ -18,22 +13,6 @@
   .bottom-action-message[data-animate='true'] {
     animation: bottom-message-in var(--duration-base) ease-out;
   }
-}
-
-.bottom-action-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: stretch;
-  gap: var(--space-small);
-}
-
-.bottom-action-row > .bottom-action-slot {
-  flex: 1 1 45%;
-}
-
-.bottom-action-slot {
-  display: flex;
-  flex-direction: column;
 }
 
 /* Progress */
@@ -97,10 +76,6 @@
 }
 
 @media (max-height: 560px) {
-  .bottom-action-panel {
-    padding-top: var(--space-small);
-  }
-
   .bottom-action-message {
     margin-bottom: var(--space-tight);
   }

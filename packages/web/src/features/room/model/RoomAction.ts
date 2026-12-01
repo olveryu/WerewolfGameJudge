@@ -66,12 +66,10 @@ export interface RoomPlayerAction extends RoomAction {
 export interface RoomPlayerActionGroup {
   /** Scoped by the game to the step it belongs to; a new scope is a new group. */
   readonly key: string;
+  /** The zone's title while the group's actions stand in it. */
   readonly label: string;
-  readonly icon?: IoniconName;
   readonly audience: RoomActionAudience;
   readonly isPending: boolean;
-  readonly testID?: string;
-  readonly backTestID?: string;
   readonly actions: readonly RoomPlayerAction[];
 }
 

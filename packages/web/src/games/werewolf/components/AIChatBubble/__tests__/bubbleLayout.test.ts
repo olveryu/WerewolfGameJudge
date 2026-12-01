@@ -7,7 +7,6 @@ import {
   BUBBLE_WIDTH,
   clampBubblePosition,
   getDefaultPosition,
-  ROOM_HAND_REACH,
 } from '../bubbleLayout';
 
 describe('AIChatBubble layout', () => {
@@ -20,11 +19,14 @@ describe('AIChatBubble layout', () => {
     expect(position.x + BUBBLE_WIDTH + BUBBLE_PULSE_OVERHANG).toBeLessThanOrEqual(viewportWidth);
   });
 
-  it('places the default bubble above the room hand and its raised 「待行动」 badge', () => {
-    const viewportHeight = 844;
-    const position = getDefaultPosition(390, viewportHeight);
+  it('lifts the bubble clear of the action zone and lets it back down once the zone leaves', () => {
+    const viewport = { width: 390, height: 844 };
+    const placed = getDefaultPosition(viewport.width, viewport.height);
+    const zoneReach = 260;
 
-    expect(position.y + BUBBLE_HEIGHT).toBeLessThanOrEqual(viewportHeight - ROOM_HAND_REACH);
+    const lifted = clampBubblePosition(placed, viewport, zoneReach);
+    expect(lifted.y + BUBBLE_HEIGHT).toBe(viewport.height - zoneReach - BUBBLE_MARGIN);
+    expect(clampBubblePosition(placed, viewport, 0)).toEqual(placed);
   });
 
   it('derives pulse overhang from the same scale used by the animation', () => {
@@ -33,7 +35,7 @@ describe('AIChatBubble layout', () => {
   });
 
   it('clamps a saved position from a larger viewport back on screen', () => {
-    const clamped = clampBubblePosition({ x: 900, y: 2000 }, { width: 320, height: 640 });
+    const clamped = clampBubblePosition({ x: 900, y: 2000 }, { width: 320, height: 640 }, 0);
 
     expect(clamped).toEqual({
       x: 320 - BUBBLE_WIDTH - BUBBLE_HORIZONTAL_MARGIN,

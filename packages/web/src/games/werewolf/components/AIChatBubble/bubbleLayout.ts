@@ -8,15 +8,6 @@ export const BUBBLE_PULSE_OVERHANG = (BUBBLE_WIDTH * (BUBBLE_PULSE_MAX_SCALE - 1
 export const BUBBLE_HORIZONTAL_MARGIN = Math.ceil(Math.max(BUBBLE_MARGIN, BUBBLE_PULSE_OVERHANG));
 /** Keeps the bubble clear of the page header. */
 const BUBBLE_TOP_INSET = BUBBLE_MARGIN + 50;
-/**
- * Height the room hand can reach above the viewport bottom, mirrored from tokens.css and
- * RoomShell.css: top padding (--space-small) + visible card (--size-hand-card-visible) + a
- * safe-area inset, then a raised card (--space-medium), the 「待行动」 badge (--line-caption) and
- * one extra wrapped label line (--line-secondary).
- */
-export const ROOM_HAND_REACH = 8 + 92 + 34 + 16 + 16 + 20;
-/** The default spot sits a margin above the hand so the bubble never covers or hides behind it. */
-const DEFAULT_BOTTOM_INSET = ROOM_HAND_REACH + BUBBLE_MARGIN;
 
 export interface BubblePosition {
   readonly x: number;
@@ -28,18 +19,26 @@ export interface BubbleViewport {
   readonly height: number;
 }
 
-/** Default bubble position (bottom right) for the given viewport. */
+/** The tallest bottom safe-area inset (a phone's home indicator) the default spot stays clear of. */
+const HOME_INDICATOR_INSET = 34;
+
+/** Default bubble position: the bottom right corner, a margin above the home indicator. */
 export function getDefaultPosition(screenWidth: number, screenHeight: number): BubblePosition {
   return {
     x: screenWidth - BUBBLE_WIDTH - BUBBLE_HORIZONTAL_MARGIN,
-    y: screenHeight - BUBBLE_HEIGHT - DEFAULT_BOTTOM_INSET,
+    y: screenHeight - BUBBLE_HEIGHT - BUBBLE_MARGIN - HOME_INDICATOR_INSET,
   };
 }
 
-/** Keeps the bubble (and its pulse ring) inside the viewport. */
+/**
+ * Keeps the bubble (and its pulse ring) inside the viewport and above the room's action zone:
+ * `bottomReach` is how far the zone reaches above the viewport bottom (0 while it is absent), so
+ * the bubble never covers a key the player has to press.
+ */
 export function clampBubblePosition(
   position: BubblePosition,
   viewport: BubbleViewport,
+  bottomReach: number,
 ): BubblePosition {
   return {
     x: Math.max(
@@ -48,7 +47,7 @@ export function clampBubblePosition(
     ),
     y: Math.max(
       BUBBLE_TOP_INSET,
-      Math.min(viewport.height - BUBBLE_HEIGHT - BUBBLE_MARGIN, position.y),
+      Math.min(viewport.height - bottomReach - BUBBLE_HEIGHT - BUBBLE_MARGIN, position.y),
     ),
   };
 }

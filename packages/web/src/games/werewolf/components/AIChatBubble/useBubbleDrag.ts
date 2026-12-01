@@ -9,6 +9,10 @@
 import { type PointerEvent, useRef, useState, useSyncExternalStore } from 'react';
 
 import {
+  getRoomActionZoneReach,
+  subscribeRoomActionZoneReach,
+} from '@/features/room/model/roomActionZoneReach';
+import {
   type AIChatBubblePosition,
   readAIChatBubblePosition,
   writeAIChatBubblePosition,
@@ -68,9 +72,13 @@ export function useBubbleDrag(onOpen: () => void, userId: string): UseBubbleDrag
   // The saved or dragged position; null keeps the default corner. Clamped to the viewport on
   // every render, so a rotation re-clamps it.
   const [placedPosition, setPlacedPosition] = useState(() => readAIChatBubblePosition(userId));
+  // The action zone comes and goes with the player's turn; the bubble steps up out of its way and
+  // returns to where it was placed once the zone leaves.
+  const zoneReach = useSyncExternalStore(subscribeRoomActionZoneReach, getRoomActionZoneReach);
   const position = clampBubblePosition(
     placedPosition ?? getDefaultPosition(viewport.width, viewport.height),
     viewport,
+    zoneReach,
   );
   const dragStartRef = useRef<DragStart | null>(null);
   const isDraggingRef = useRef(false);
@@ -96,7 +104,7 @@ export function useBubbleDrag(onOpen: () => void, userId: string): UseBubbleDrag
     if (Math.abs(dx) > DRAG_THRESHOLD || Math.abs(dy) > DRAG_THRESHOLD) {
       isDraggingRef.current = true;
       setPlacedPosition(
-        clampBubblePosition({ x: start.origin.x + dx, y: start.origin.y + dy }, viewport),
+        clampBubblePosition({ x: start.origin.x + dx, y: start.origin.y + dy }, viewport, 0),
       );
     }
   };
@@ -116,6 +124,7 @@ export function useBubbleDrag(onOpen: () => void, userId: string): UseBubbleDrag
           y: start.origin.y + event.clientY - start.y,
         },
         viewport,
+        0,
       ),
     );
   };
