@@ -21,6 +21,10 @@ import { TESTIDS } from '@/testids';
 const SCOUT_TAG = { key: 'scout', label: '侦查', colorKey: 'info' } as const;
 const STRIKE_TAG = { key: 'strike', label: '击杀', colorKey: 'error' } as const;
 
+function portrait(name: string) {
+  return { gameType: 'werewolf', roleId: name, url: `/avatars/${name}.webp` } as const;
+}
+
 function entry(
   id: string,
   displayName: string,
@@ -37,8 +41,8 @@ function entry(
     searchText: `${displayName}${id}`,
     structuredFields: [],
     tags,
-    listPortrait: null,
-    detailPortrait: null,
+    listPortrait: portrait(`${id}-badge`),
+    detailPortrait: portrait(id),
   };
 }
 
@@ -77,6 +81,11 @@ describe('EncyclopediaRolesContent', () => {
 
     expect(screen.getByRole('heading', { name: '光明 · 2' })).toBeVisible();
     expect(screen.getByRole('heading', { name: '黑暗 · 1' })).toBeVisible();
+    const card = screen.getByTestId(TESTIDS.encyclopediaRoleItem('shade'));
+    expect(card.querySelector('img.role-portrait')).toHaveAttribute(
+      'src',
+      '/avatars/shade-badge.webp',
+    );
 
     fireEvent.click(screen.getByTestId(TESTIDS.encyclopediaFactionTab('dark')));
     expect(visibleRoleIds()).toEqual(['shade']);
@@ -125,6 +134,7 @@ describe('EncyclopediaRolesContent', () => {
     const sheet = screen.getByRole('dialog', { name: '骑士' });
     expect(within(sheet).getByText('光明阵营')).toBeVisible();
     expect(within(sheet).getByText('骑士的介绍')).toBeVisible();
+    expect(sheet.querySelector('img.role-portrait')).toHaveAttribute('src', '/avatars/knight.webp');
 
     fireEvent.click(within(sheet).getByRole('button', { name: '关闭骑士介绍' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '骑士' })).toBeNull());
