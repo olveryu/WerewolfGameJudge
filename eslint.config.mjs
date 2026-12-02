@@ -97,7 +97,7 @@ const UI_STYLE_SELECTORS = [
 const PANEL_TAB_BAR_SELECTORS = [
   {
     selector:
-      "JSXElement[openingElement.name.name='PanelDialog'] JSXOpeningElement[name.name='TabList']:not(:has(JSXAttribute[name.name='scope']))",
+      "JSXElement[openingElement.name.name='PanelDialog'] JSXOpeningElement[name.name='TabList']:not(:has(> JSXAttribute[name.name='scope']))",
     message:
       'A panel\'s own tab bar is PanelDialogTabBar (components/PanelDialog.tsx): it sits in the panel\'s fixed tab row, outside the scrolling body. Tabs of one section of the content pass scope="section".',
   },

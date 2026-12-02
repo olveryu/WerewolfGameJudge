@@ -138,7 +138,10 @@ function IdentityRoleEditor({
   );
 }
 
-/** 编辑区主体：方案折叠区、每种身份一个标签（固定在弹窗标题下）与「添加身份」。 */
+/**
+ * 编辑区主体：每种身份一个标签（页签固定在弹窗标题下）；正文末尾是整套身份的操作——「添加身份」
+ * 与方案折叠区，不落在某个身份的页签下。
+ */
 function ToolboxIdentitySetup({
   setup,
   isAnonymous,
@@ -152,7 +155,6 @@ function ToolboxIdentitySetup({
   const isFull = draft.roles.length >= TOOLBOX_IDENTITY_LIMITS.maxIdentityTypes;
   return (
     <div className="toolbox-identity-setup">
-      <ToolboxPresetSection setup={setup} isAnonymous={isAnonymous} isDisabled={isDisabled} />
       <Tabs value={setup.activeRoleId} onValueChange={setup.selectRole}>
         <PanelDialogTabBar
           label="身份"
@@ -202,6 +204,7 @@ function ToolboxIdentitySetup({
       >
         {isFull ? `最多 ${TOOLBOX_IDENTITY_LIMITS.maxIdentityTypes} 种身份` : '添加身份'}
       </Button>
+      <ToolboxPresetSection setup={setup} isAnonymous={isAnonymous} isDisabled={isDisabled} />
     </div>
   );
 }
