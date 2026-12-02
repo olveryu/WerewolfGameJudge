@@ -9,6 +9,7 @@ import {
   type StepSubmission,
 } from '@game-judge/game-engine/platform/steps';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { z } from 'zod';
 
 import { toast } from '@/components/AppToaster';
 import type { RolePortraitImage } from '@/components/RolePortrait';
@@ -110,24 +111,12 @@ interface StepSelectionDraft {
 
 const EMPTY_STEP_SELECTION_DRAFT: StepSelectionDraft = { actionKey: null, seats: [] };
 
-function parseStepSelectionDraft(value: unknown): StepSelectionDraft {
-  if (
-    typeof value !== 'object' ||
-    value === null ||
-    !('actionKey' in value) ||
-    !(
-      value.actionKey === null ||
-      (typeof value.actionKey === 'string' && value.actionKey !== '')
-    ) ||
-    !('seats' in value) ||
-    !Array.isArray(value.seats) ||
-    value.seats.some((seat) => !Number.isInteger(seat) || seat < 0) ||
-    new Set(value.seats).size !== value.seats.length
-  ) {
-    throw new Error('Stored step selection draft is invalid');
-  }
-  return { actionKey: value.actionKey, seats: value.seats };
-}
+const stepSelectionDraftSchema: z.ZodType<StepSelectionDraft> = z.strictObject({
+  actionKey: z.string().min(1).nullable(),
+  seats: z
+    .array(z.number().int().nonnegative())
+    .refine((seats) => new Set(seats).size === seats.length, 'duplicate seat'),
+});
 
 type SubmitSelection = (
   actionKey: string,
@@ -660,7 +649,7 @@ function useStepSelectionDraft(
     roomId: draftIdentity.roomId,
     scope,
     initial: EMPTY_STEP_SELECTION_DRAFT,
-    parse: parseStepSelectionDraft,
+    schema: stepSelectionDraftSchema,
   });
 }
 

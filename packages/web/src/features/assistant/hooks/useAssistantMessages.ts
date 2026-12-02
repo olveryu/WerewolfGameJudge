@@ -7,6 +7,9 @@
  *
  * `messages` is the settled conversation, the only thing persisted and cut into the next ask's
  * history; the reply being streamed is `pendingReply` and joins it only when it settles with text.
+ * Clearing the history ends the ask in flight the way closing the window does — its request is
+ * aborted, so the answer never settles, and its pending reply is removed, so a cancel has no
+ * shown text to keep: nothing of it enters the cleared conversation.
  */
 
 import {
@@ -39,7 +42,8 @@ import { log } from '@/utils/logger';
 const assistantLog = log.extend('Assistant');
 
 const COOLDOWN_SECONDS = 5;
-const SAVE_DEBOUNCE_MS = 500;
+/** Settled messages are written this long after the last change (and on unmount). */
+export const ASSISTANT_SAVE_DEBOUNCE_MS = 500;
 /** Typewriter: minimum ms between flushing buffered tokens to UI */
 const TYPEWRITER_INTERVAL_MS = 30;
 /** Typewriter: characters to release per tick */
@@ -112,7 +116,7 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
       saveTimerRef.current = setTimeout(() => {
         writeAssistantMessages(owner, messages);
         saveTimerRef.current = null;
-      }, SAVE_DEBOUNCE_MS);
+      }, ASSISTANT_SAVE_DEBOUNCE_MS);
     }
   }, [messages, owner]);
 
@@ -230,7 +234,8 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
     setMessages((prev) => [...prev, userMessage]);
     showPendingReply(pending);
     const showReplyText = (content: string) => showPendingReply({ ...pending, content });
-    // Read the shown text now: `finally` clears the pending reply before the update runs.
+    // Keep the current pending reply's shown text (none once cleared). Read it now: `finally`
+    // clears the pending reply before the update runs.
     const keepShownText = () => {
       const shown = pendingRef.current;
       setMessages((prev) => withShownReply(prev, shown));
@@ -346,6 +351,16 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
 
   const handleClearHistory = () => {
     showDestructiveAlert('清除聊天记录？', '此操作不可恢复。', '清除', () => {
+      // End the ask in flight (its `finally` still releases loading; the cooldown runs out): the
+      // aborted request never settles an answer, and with its pending reply removed a cancel
+      // keeps no text. The typewriter stops so no tick shows the reply again.
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+      if (typewriterTimerRef.current) {
+        clearInterval(typewriterTimerRef.current);
+        typewriterTimerRef.current = null;
+      }
+      showPendingReply(null);
       if (saveTimerRef.current) {
         clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;

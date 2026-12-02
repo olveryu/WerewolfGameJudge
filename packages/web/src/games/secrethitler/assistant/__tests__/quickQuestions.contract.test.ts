@@ -9,9 +9,9 @@ import {
   type SecrethitlerAssistantContext,
   secrethitlerAssistantContextSchema,
 } from '@game-judge/game-engine/games/secrethitler/public';
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
 
-import { ASSISTANT_QUICK_QUESTION_MAX_LENGTH } from '@/features/assistant/model/GameAssistant';
+import { expectQuickQuestionsFit } from '@/test-utils/assistantQuickQuestions';
 
 import {
   generateSecrethitlerQuickQuestions,
@@ -55,14 +55,10 @@ describe('Secret Hitler quick questions', () => {
   it.each(SECRETHITLER_PHASES)('the %s phase has questions for every viewer', (phase) => {
     for (const identity of [null, ...SECRETHITLER_ROLES]) {
       for (const office of OFFICES) {
-        const questions = generateSecrethitlerQuickQuestions(context(phase, identity, office));
-        expect(questions.length).toBeGreaterThan(0);
-        expect(questions.length).toBeLessThanOrEqual(SECRETHITLER_QUICK_QUESTION_COUNT);
-        expect(new Set(questions).size).toBe(questions.length);
-        // Each reads whole on its chip at the phone width.
-        for (const question of questions) {
-          expect(question.length).toBeLessThanOrEqual(ASSISTANT_QUICK_QUESTION_MAX_LENGTH);
-        }
+        expectQuickQuestionsFit(
+          generateSecrethitlerQuickQuestions(context(phase, identity, office)),
+          SECRETHITLER_QUICK_QUESTION_COUNT,
+        );
       }
     }
   });

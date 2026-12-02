@@ -17,13 +17,13 @@ const SECRETHITLER_PHASE_QUESTIONS: Readonly<Record<SecrethitlerPhaseKind, reado
   lobby: ['秘密希特勒规则？', '两个阵营怎么获胜？', '各身份能看到什么？'],
   viewing: ['我的身份能做什么？', '看完身份注意什么？'],
   night: ['法西斯怎么配合？', '第一轮怎么发言？'],
-  election: ['该提名谁当总理？', '选举失败会怎样？'],
+  election: ['总统该提名谁？', '选举失败会怎样？'],
   voting: ['该投赞成还是反对？', '选举三连败会怎样？'],
-  legislativePresident: ['总统怎么报牌？', '总统有没有说谎？'],
-  legislativeChancellor: ['总理该出哪张政策？', '总理有没有说谎？'],
+  legislativePresident: ['总统怎么报牌？', '怎么判断总统说谎？'],
+  legislativeChancellor: ['总理该出哪张政策？', '怎么判断总理说谎？'],
   vetoResponse: ['否决权何时该用？', '总统该同意否决吗？'],
   publicResult: ['怎么从政策推身份？', '法西斯领先怎么办？'],
-  executive: ['行政权该怎么用？', '这次行政权该对谁？'],
+  executive: ['行政权该怎么用？', '总统用权说明什么？'],
   investigationResult: ['调查结果该公开吗？', '公布的调查能信吗？'],
   ended: ['这局关键转折在哪？', '下局怎么打得更好？'],
 };
@@ -47,7 +47,7 @@ const OFFICE_QUESTIONS: Readonly<
     questions: ['拿到两张法西斯呢？', '施行后怎么解释？'],
   },
   vetoResponse: { office: 'president', questions: ['我该同意否决吗？'] },
-  executive: { office: 'president', questions: ['我的行政权用在谁？'] },
+  executive: { office: 'president', questions: ['我该对谁用行政权？'] },
   investigationResult: { office: 'president', questions: ['调查结果该怎么说？'] },
 };
 

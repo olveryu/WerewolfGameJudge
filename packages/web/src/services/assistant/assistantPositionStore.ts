@@ -1,16 +1,12 @@
 /**
  * Local persistence for the assistant bubble position: one position per user, app-wide. A read
  * discards a corrupt or outdated entry (the default position shows); a write of a non-finite
- * position fails fast (`discardableEntry.ts`).
+ * position fails fast (`services/infra/discardableEntry.ts`).
  */
 
 import { z } from 'zod';
 
-import {
-  discardStoredEntry,
-  parseStoredJson,
-  summarizeIssues,
-} from '@/services/assistant/discardableEntry';
+import { decodeWithSchema, readDiscardableEntry } from '@/services/infra/discardableEntry';
 import { storage } from '@/services/infra/localStorage';
 import { log } from '@/utils/logger';
 
@@ -38,25 +34,15 @@ function getStorageKey(userId: string): string {
 
 /** The user's placed position, or null for the default one (none stored, or discarded). */
 export function readAssistantBubblePosition(userId: string): AssistantBubblePosition | null {
-  const key = getStorageKey(userId);
-  const raw = storage.getString(key);
-  if (raw === undefined) return null;
-  const json = parseStoredJson(raw);
-  if (!('value' in json)) {
-    discardStoredEntry(key, 'Stored assistant bubble position discarded', json, {});
-    return null;
-  }
-  const parsed = storedPositionSchema.safeParse(json.value);
-  if (!parsed.success) {
-    discardStoredEntry(
-      key,
-      'Stored assistant bubble position discarded',
-      { kind: 'invalid_schema', issues: summarizeIssues(parsed.error) },
-      {},
-    );
-    return null;
-  }
-  return { x: parsed.data.x, y: parsed.data.y };
+  const stored = readDiscardableEntry({
+    storage,
+    key: getStorageKey(userId),
+    decode: (json) => decodeWithSchema(storedPositionSchema, json),
+    logger: positionLog,
+    message: 'Stored assistant bubble position discarded',
+    fields: {},
+  });
+  return stored === null ? null : { x: stored.value.x, y: stored.value.y };
 }
 
 export function writeAssistantBubblePosition(
