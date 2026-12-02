@@ -1,9 +1,9 @@
 /** 解码战 client module, on the shared room infrastructure. */
 import {
   DECRYPTO_CONFIG_SCHEMA,
-  DECRYPTO_STATE_CODEC,
+  DECRYPTO_VIEW_CODEC,
   type DecryptoCommand,
-  type DecryptoState,
+  type DecryptoView,
   getDecryptoUserSeat,
 } from '@game-judge/game-engine/games/decrypto/public';
 
@@ -20,12 +20,12 @@ import { DecryptoRulesScreen } from './screens/DecryptoRulesScreen';
 
 export const createDecryptoClientModule = defineClientGameModule<
   'decrypto',
-  DecryptoState,
+  DecryptoView,
   DecryptoCommand
 >({
   gameType: 'decrypto',
   displayName: '解码战',
-  stateCodec: DECRYPTO_STATE_CODEC,
+  stateCodec: DECRYPTO_VIEW_CODEC,
   navigation: decryptoGameNavigation,
   RoomScreen: DecryptoRoomScreen,
   config: (define) =>

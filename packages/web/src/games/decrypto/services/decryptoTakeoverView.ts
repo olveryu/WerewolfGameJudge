@@ -1,12 +1,12 @@
 /** Read the seat-scoped state for a host-authorized bot takeover. */
-import { parseDecryptoState } from '@game-judge/game-engine/games/decrypto/public';
+import { parseDecryptoView } from '@game-judge/game-engine/games/decrypto/public';
 import { z } from 'zod';
 
 import { apiClient } from '@/platform/http/client';
 
 const takeoverViewSchema = z.strictObject({
   seat: z.number().int().nonnegative(),
-  state: z.unknown().transform((value) => parseDecryptoState(value)),
+  state: z.unknown().transform((value) => parseDecryptoView(value)),
 });
 
 export type DecryptoTakeoverView = z.infer<typeof takeoverViewSchema>;

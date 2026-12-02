@@ -32,7 +32,7 @@ test('six real players finish eight fixed-encryptor rounds, adjudicate a tie and
     }
     if (lastRound === undefined) throw new Error('Eight rounds must be played');
     const words = lastRound.words;
-    await test.step('eight rounds remain selectable behind one record table per team', async () => {
+    await test.step('every seat reaches the tiebreak, which names each number by its past clues', async () => {
       await Promise.all(
         fixture.pages.map((page) =>
           expect(page.getByTestId(TESTIDS.decryptoTiebreakInput(0))).toBeVisible({
@@ -40,11 +40,8 @@ test('six real players finish eight fixed-encryptor rounds, adjudicate a tie and
           }),
         ),
       );
-      for (const team of ['blue', 'purple'] as const) {
-        await host.expectHistory(team, 8);
-        await host.expectHistory(team, 1);
-        await host.expectHistory(team, 8);
-      }
+      const hostOpponent = members.blue.includes(0) ? 'purple' : 'blue';
+      await host.expectTiebreakClues([`${hostOpponent}-1-0`, `${hostOpponent}-8-2`]);
     });
     await test.step('teams submit their guesses and only the host adjudicates', async () => {
       await Promise.all([
@@ -52,7 +49,11 @@ test('six real players finish eight fixed-encryptor rounds, adjudicate a tie and
         rooms[members.purple[0]!]!.submitTiebreak(words.blue),
       ]);
       await expect(fixture.pages[0].getByTestId(TESTIDS.decryptoSubmitJudgement)).toBeVisible();
-      await Promise.all(rooms.slice(1).map((room) => room.expectAwaitingHostJudgement()));
+      await Promise.all(
+        rooms
+          .slice(1)
+          .map((room) => room.expectAwaitingHostJudgement([...words.blue, ...words.purple])),
+      );
       await host.judge('blue', true);
       await host.judge('purple', true);
       await Promise.all(
@@ -67,7 +68,7 @@ test('six real players finish eight fixed-encryptor rounds, adjudicate a tie and
       await expect(review).toBeVisible();
       for (const word of [...words.blue, ...words.purple]) await expect(review).toContainText(word);
       await closeReviewDialog(fixture.pages[0]);
-      await fixture.pages[0].getByTestId(TESTIDS.decryptoReturnToLobby).click();
+      await host.restart();
       await Promise.all(rooms.map((room, seat) => room.expectPreservedSeats(seat, 6)));
     });
   } finally {

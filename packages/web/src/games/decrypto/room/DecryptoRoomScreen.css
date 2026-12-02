@@ -1,97 +1,190 @@
+/* Stage: the step wizard inside the shared RoomTaskFrame. */
 .decrypto-stage {
+  --team-accent: var(--color-primary);
+  --team-tint: var(--color-primary-a8);
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-medium);
   min-width: 0;
-  overflow-y: auto;
-  padding: var(--space-small) var(--space-medium) var(--space-xxlarge);
+  min-height: 0;
 }
 
 .decrypto-stage :is(h2, h3, p) {
   margin: 0;
 }
-.decrypto-stage :is(h2, h3) {
-  font-size: var(--font-body);
-  line-height: var(--line-body);
+
+[data-team='purple'],
+[data-tint='purple'] {
+  --team-accent: var(--color-hand-host-ink);
+  --team-tint: var(--color-hand-host-paper);
 }
-.decrypto-status,
-.decrypto-current,
-.decrypto-form {
+
+[data-team='blue'],
+[data-tint='blue'] {
+  --team-accent: var(--color-primary);
+  --team-tint: var(--color-primary-a8);
+}
+
+.decrypto-stage-header {
   display: grid;
   gap: var(--space-small);
 }
-.decrypto-status-title {
+
+.decrypto-stage-body {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-tight);
-}
-.decrypto-status-title h2,
-.decrypto-note {
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  font-weight: var(--weight-normal);
-}
-.decrypto-scores {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: 1;
+  flex-direction: column;
   gap: var(--space-small);
-  font-size: var(--font-secondary);
+  min-height: 0;
 }
-.decrypto-score {
-  --score-accent: var(--color-primary);
-  --score-tint: var(--color-primary-a8);
+
+/* Screens without a text field scroll their body; the header and the key stay pinned. */
+.decrypto-stage-body[data-scroll] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Step bar: circles joined by a line; done shows a tick, the current step is filled. */
+.decrypto-steps {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.decrypto-step {
+  position: relative;
   display: grid;
-  align-content: start;
-  gap: var(--space-tight);
+  flex: 1;
+  justify-items: center;
+  gap: var(--space-micro);
   min-width: 0;
-  padding: var(--space-small);
-  border-radius: var(--radius-inset);
-  background: var(--score-tint);
-  overflow-wrap: anywhere;
-}
-.decrypto-score-purple {
-  --score-accent: var(--color-hand-host-ink);
-  --score-tint: var(--color-hand-host-paper);
-}
-.decrypto-score > strong {
-  color: var(--score-accent);
-  font-size: var(--font-body);
-}
-.decrypto-score > span,
-.decrypto-score-metrics span {
   color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
 }
-.decrypto-score-encryptor {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+
+.decrypto-step + .decrypto-step::before {
+  position: absolute;
+  top: calc(var(--size-avatar-xs) / 2);
+  right: 50%;
+  width: 100%;
+  border-top: var(--border-width) solid var(--color-border);
+  content: '';
 }
-.decrypto-score-metrics {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-tight) var(--space-small);
-}
-.decrypto-score-metrics b {
-  color: var(--color-text);
-}
-.decrypto-words {
+
+.decrypto-step-mark {
+  position: relative;
   display: grid;
-  gap: var(--space-small);
+  place-items: center;
+  width: var(--size-avatar-xs);
+  height: var(--size-avatar-xs);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-round);
+  background: var(--color-surface);
+  font-weight: var(--weight-bold);
 }
-.decrypto-word-grid {
+
+.decrypto-step[data-status='done'] .decrypto-step-mark {
+  border-color: var(--color-success);
+  color: var(--color-success-text);
+}
+
+.decrypto-step[data-status='current'] {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.decrypto-step[data-status='current'] .decrypto-step-mark {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+}
+
+/* Task card: the small line, the one bold sentence, and its hint. */
+.decrypto-task {
+  display: grid;
+  gap: var(--space-tight);
+  padding: var(--space-small) var(--space-medium);
+  border-left: var(--border-width-thick) solid var(--team-accent);
+  border-radius: var(--radius-inset);
+  background: var(--team-tint);
+}
+
+.decrypto-task:not([data-tint]) {
+  border-left-color: var(--color-border);
+  background: var(--color-surface);
+}
+
+.decrypto-task-eyebrow,
+.decrypto-task-hint,
+.decrypto-next,
+.decrypto-footer-note,
+.decrypto-reference-empty {
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+.decrypto-task-sentence {
+  color: var(--color-text);
+  font-size: var(--font-subtitle);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-subtitle);
+}
+
+.decrypto-task-tip {
+  padding-top: var(--space-tight);
+  border-top: var(--border-width) dashed var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+}
+
+.decrypto-next {
+  margin-top: auto;
+  padding-top: var(--space-tight);
+}
+
+.decrypto-next::before {
+  content: '→ ';
+}
+
+.decrypto-footer {
+  display: grid;
+  gap: var(--space-tight);
+}
+
+.decrypto-footer-note {
+  text-align: center;
+}
+
+/* Shared small number badge (a word, a clue, a field). */
+.decrypto-number-badge {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--size-avatar-xs);
+  height: var(--size-avatar-xs);
+  border-radius: var(--radius-round);
+  background: var(--team-tint);
+  color: var(--team-accent);
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-bold);
+}
+
+/* Our four words while waiting. */
+.decrypto-keywords {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-tight);
 }
-.decrypto-word {
+
+.decrypto-keyword {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-micro);
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-tight);
   padding: var(--space-small) var(--space-tight);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-card-nested);
@@ -100,336 +193,461 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
-.decrypto-keyword-number {
-  display: grid;
-  place-items: center;
-  width: var(--size-avatar-xs);
-  height: var(--size-avatar-xs);
-  border-radius: var(--radius-round);
-  background: var(--color-primary-a8);
-  color: var(--color-primary);
-  font-size: var(--font-secondary);
-  font-weight: var(--weight-bold);
-}
-.decrypto-private-code {
+
+/* Step 1: the private code and the three clue fields. */
+.decrypto-code-line {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-medium);
+  gap: var(--space-small);
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
 }
-.decrypto-private-code h3 {
-  font-size: var(--font-title);
-  line-height: var(--line-title);
+
+.decrypto-clue-fields {
+  display: grid;
+  gap: var(--space-small);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.decrypto-clue-field {
+  display: grid;
+  gap: var(--space-tight);
+}
+
+.decrypto-clue-field label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  min-width: 0;
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-semibold);
+}
+
+.decrypto-clue-field-word {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Steps 2–3: three clue cells over four number keys. */
+.decrypto-cells {
+  display: grid;
+  gap: var(--space-tight);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.decrypto-cell-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-small);
+  padding: var(--space-tight) var(--space-tight) var(--space-tight) var(--space-small);
+  border-radius: var(--radius-inset);
+  background: var(--color-surface);
+}
+
+.decrypto-cell-clue {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.decrypto-cell-order {
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+}
+
+.decrypto-cell {
+  display: grid;
+  place-items: center;
+  width: var(--size-button-lg);
+  height: var(--size-button-lg);
+  border: var(--border-width) dashed var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--font-heading);
   font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  transition: border-color var(--duration-fast) ease-out;
+}
+
+.decrypto-cell[data-filled='true'] {
+  border-style: solid;
+  color: var(--team-accent);
+}
+
+[aria-pressed='true'] > .decrypto-cell {
+  border: var(--border-width-thick) solid var(--team-accent);
+  background: var(--team-tint);
+}
+
+:enabled:active > .decrypto-cell,
+:enabled:active > .decrypto-key,
+:enabled:active > .decrypto-judge-row {
+  background: var(--color-surface-hover);
+}
+
+.decrypto-keys {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-tight);
+}
+
+.decrypto-key {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-micro);
+  width: 100%;
+  min-height: calc(var(--size-min-touch-target) * 1.5);
+  padding: var(--space-tight);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  box-shadow: var(--surface-button-shadow-soft);
+  text-align: center;
+}
+
+.decrypto-key-number {
+  color: var(--team-accent);
+  font-size: var(--font-heading);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-heading);
+}
+
+.decrypto-key-caption {
+  max-width: 100%;
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+  overflow-wrap: anywhere;
+}
+
+/* A used number stays readable but loses its lift and shows a dashed edge. */
+[aria-disabled='true'] > .decrypto-key {
+  border-style: dashed;
+  background: var(--color-surface-hover);
+  box-shadow: none;
+}
+
+[aria-disabled='true'] > .decrypto-key .decrypto-key-number {
+  color: var(--color-text-muted);
+}
+
+:disabled > :is(.decrypto-key, .decrypto-cell) {
+  opacity: var(--opacity-disabled);
+}
+
+/* Folded areas: reference and per-clue check. */
+.decrypto-fold {
+  flex-shrink: 0;
+  border: var(--border-width) solid var(--color-border-light);
+  border-radius: var(--radius-card-nested);
+  background: var(--color-surface);
+}
+
+.decrypto-stage-body:not([data-scroll]) .decrypto-fold[open] {
+  min-height: 0;
+  max-height: 40%;
+  overflow-y: auto;
+  flex-shrink: 1;
+}
+
+.decrypto-fold-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-small);
+  min-height: var(--size-min-touch-target);
+  padding: 0 var(--space-medium);
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  list-style: none;
+  cursor: pointer;
+}
+
+.decrypto-fold-summary::-webkit-details-marker {
+  display: none;
+}
+
+.decrypto-fold-summary:active {
+  background: var(--color-surface-hover);
+}
+
+.decrypto-fold-toggle {
+  color: var(--color-primary);
+}
+
+.decrypto-fold-body {
+  display: grid;
+  gap: var(--space-small);
+  padding: 0 var(--space-medium) var(--space-small);
+}
+
+.decrypto-reference-numbers,
+.decrypto-reference-rounds,
+.decrypto-clue-check-list {
+  display: grid;
+  gap: var(--space-tight);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-secondary);
+}
+
+.decrypto-reference-numbers li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  overflow-wrap: anywhere;
+}
+
+.decrypto-reference-rounds li,
+.decrypto-clue-check-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-tight) var(--space-small);
+  padding-top: var(--space-tight);
+  border-top: var(--border-width) solid var(--color-border-light);
+  overflow-wrap: anywhere;
+}
+
+.decrypto-reference-round,
+.decrypto-reference-code {
+  color: var(--color-text-secondary);
+}
+
+/* Step 4: per-team result cards. */
+.decrypto-results {
+  display: grid;
+  gap: var(--space-small);
+}
+
+.decrypto-team-result {
+  display: grid;
+  gap: var(--space-small);
+  padding: var(--space-small) var(--space-medium);
+  border: var(--border-width) solid var(--color-border);
+  border-left: var(--border-width-thick) solid var(--team-accent);
+  border-radius: var(--radius-card-nested);
+  background: var(--color-surface);
+}
+
+.decrypto-team-result-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-tight) var(--space-small);
+}
+
+.decrypto-team-result-head h3 {
+  margin-right: auto;
+  color: var(--team-accent);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+}
+
+.decrypto-mark {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-micro) var(--space-small);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-hover);
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  font-weight: var(--weight-semibold);
   white-space: nowrap;
 }
+
+.decrypto-mark[data-tone='right'] {
+  background: var(--color-success-a12);
+  color: var(--color-success-text);
+}
+
+.decrypto-mark[data-tone='wrong'] {
+  background: var(--color-error-a10);
+  color: var(--color-error-text);
+}
+
+.decrypto-answers {
+  display: grid;
+  gap: var(--space-tight);
+}
+
+.decrypto-answer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-small);
+  font-size: var(--font-secondary);
+}
+
+.decrypto-answer-label,
+.decrypto-answer-pending {
+  color: var(--color-text-secondary);
+}
+
 .decrypto-code-display {
   display: flex;
-  justify-content: center;
   gap: var(--space-tight);
   margin: 0;
   padding: 0;
   font-variant-numeric: tabular-nums;
 }
+
 .decrypto-code-digit {
   display: grid;
   place-items: center;
   width: var(--size-avatar-xs);
-  min-height: var(--size-button-sm);
-  font-size: var(--font-heading);
+  min-height: var(--size-avatar-xs);
+  border-radius: var(--radius-inset);
+  background: var(--team-tint);
+  color: var(--team-accent);
+  font-size: var(--font-subtitle);
   font-weight: var(--weight-bold);
 }
-.decrypto-private-code .decrypto-code-display {
-  gap: var(--space-small);
-}
-.decrypto-private-code .decrypto-code-digit {
-  width: var(--size-button-md);
-  min-height: var(--size-button-lg);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  box-shadow: var(--surface-card-shadow);
-  font-size: var(--font-hero);
-  line-height: var(--line-hero);
-}
-.decrypto-reveal-results {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-small);
-}
-.decrypto-reveal-results[data-first-round] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.decrypto-reveal-result {
-  min-width: 0;
-  display: grid;
-  gap: var(--space-small);
-  padding: var(--space-small) var(--space-tight);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-card-nested);
-  background: var(--color-surface);
-}
-.decrypto-reveal-result h4 {
-  margin: 0;
-  text-align: center;
-  font-size: var(--font-secondary);
-  font-weight: var(--weight-medium);
-}
-.decrypto-reveal-decode {
-  grid-column: -3 / -2;
-}
-.decrypto-reveal-code {
-  grid-column: -2 / -1;
-  border-color: var(--color-primary);
-  background: var(--color-primary-a8);
-  color: var(--color-primary);
-}
+
 /* The latest result fades in for everyone; only its rise is motion. */
-.decrypto-reveal-result[data-latest] {
+.decrypto-answer[data-latest] {
   transition: opacity var(--duration-base) ease-out;
 }
+
 @starting-style {
-  .decrypto-reveal-result[data-latest] {
+  .decrypto-answer[data-latest] {
     opacity: 0;
   }
 }
+
 @media (prefers-reduced-motion: no-preference) {
-  .decrypto-reveal-result[data-latest] {
+  .decrypto-answer[data-latest] {
     transition:
       opacity var(--duration-base) ease-out,
       translate var(--duration-base) ease-out;
   }
+
   @starting-style {
-    .decrypto-reveal-result[data-latest] {
+    .decrypto-answer[data-latest] {
       translate: 0 var(--space-small);
     }
   }
+
   /* The digits turn over one after another, a stagger step apart (the first without delay). */
   .decrypto-code-display[data-animated] > span {
     animation: decrypto-digit-reveal var(--duration-slow) ease-out both;
     animation-delay: calc((sibling-index() - 1) * var(--motion-stagger));
   }
 }
+
 @keyframes decrypto-digit-reveal {
   from {
     opacity: 0;
     transform: perspective(var(--size-hand-card-width)) rotateX(-80deg)
       translateY(var(--space-tight));
   }
+
   to {
     opacity: 1;
     transform: perspective(var(--size-hand-card-width)) rotateX(0) translateY(0);
   }
 }
-.decrypto-board {
-  display: grid;
-  gap: var(--space-medium);
-  padding-top: var(--space-medium);
-}
-.decrypto-clue-field {
+
+/* Tiebreak judging: one row per guess, tapped to toggle right and wrong. */
+.decrypto-judge-list {
   display: grid;
   gap: var(--space-tight);
-}
-.decrypto-action-fields {
-  display: grid;
-  gap: var(--space-small);
-  min-width: 0;
   margin: 0;
   padding: 0;
-  border: 0;
-}
-.decrypto-action-fields[hidden] {
-  display: none;
-}
-.decrypto-clue-field label {
-  font-size: var(--font-secondary);
-  font-weight: var(--weight-semibold);
-}
-.decrypto-current-clues {
-  display: grid;
-  gap: var(--space-tight);
   list-style: none;
-  margin: 0;
-  padding: 0;
 }
-.decrypto-current-clues li {
+
+.decrypto-judge-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-small);
+  width: 100%;
   min-height: var(--size-min-touch-target);
   padding: var(--space-tight) var(--space-small);
-  border-radius: var(--radius-inset);
-  background: var(--color-surface);
-  overflow-wrap: anywhere;
-}
-.decrypto-current-clues b {
-  color: var(--color-primary);
-}
-.decrypto-history-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-small);
-  margin-top: var(--space-small);
-}
-.decrypto-history-card {
-  min-width: 0;
-  min-height: calc(var(--size-min-touch-target) * 2);
-  padding: var(--space-small);
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-inset);
   background: var(--color-surface);
-  box-shadow: var(--surface-card-shadow);
+}
+
+[aria-pressed='true'] > .decrypto-judge-row {
+  border-color: var(--color-success);
+}
+
+.decrypto-judge-words {
+  display: grid;
+  flex: 1;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
-.decrypto-history-card h4 {
-  display: flex;
-  align-items: center;
-  gap: var(--space-small);
-  margin: 0 0 var(--space-small);
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  font-weight: var(--weight-medium);
-}
-.decrypto-history-number {
-  display: grid;
-  place-items: center;
-  width: var(--size-avatar-sm);
-  height: var(--size-avatar-sm);
-  border-radius: var(--radius-inset);
-  background: var(--color-primary-a8);
-  color: var(--color-primary);
-  font-size: var(--font-subtitle);
-  font-weight: var(--weight-bold);
-}
-.decrypto-history-card p,
-.decrypto-history-card li span {
+
+.decrypto-judge-words span {
   color: var(--color-text-secondary);
   font-size: var(--font-secondary);
 }
-.decrypto-history-card ul {
+
+/* The end: the result headline, its reason, then both teams' words. */
+.decrypto-ended {
   display: grid;
-  gap: var(--space-small);
-  list-style: none;
-  margin: 0;
-  padding: 0;
+  gap: var(--space-medium);
+  padding: var(--space-medium);
 }
-.decrypto-history-card li {
+
+.decrypto-ended-card {
   display: grid;
-  gap: var(--space-micro);
-  padding-top: var(--space-tight);
-  border-top: var(--border-width) solid var(--color-border-light);
-}
-.decrypto-round-history {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-small);
-  min-width: 0;
-  padding-top: var(--space-small);
-}
-.decrypto-round-selector {
-  display: flex;
+  justify-items: center;
   gap: var(--space-tight);
-  min-width: 0;
-  max-width: 100%;
-  padding: var(--space-tight);
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-}
-.decrypto-empty-history {
-  padding: var(--space-medium);
-  border: var(--border-width) dashed var(--color-border);
-  border-radius: var(--radius-card-nested);
-  color: var(--color-text-secondary);
-  background: var(--color-surface);
-}
-.decrypto-round-entry {
-  min-width: 0;
-  padding: var(--space-medium);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-card-nested);
-  background: var(--color-surface);
-  box-shadow: var(--surface-card-shadow);
-}
-.decrypto-round-entry table {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: collapse;
-}
-.decrypto-round-entry caption {
-  padding-bottom: var(--space-small);
-  color: var(--color-text);
-  font-weight: var(--weight-bold);
-  text-align: left;
-}
-.decrypto-round-entry th,
-.decrypto-round-entry td {
-  padding: var(--space-small) var(--space-tight);
-  border-bottom: var(--border-width) solid var(--color-border-light);
-  overflow-wrap: anywhere;
-}
-.decrypto-round-entry thead th {
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  font-weight: var(--weight-medium);
-}
-.decrypto-round-entry th:first-child {
-  width: 48%;
-  text-align: left;
-}
-.decrypto-round-entry th:not(:first-child),
-.decrypto-round-entry td {
-  width: 26%;
+  padding: var(--space-large) var(--space-medium);
+  border-radius: var(--radius-card);
+  background: var(--team-tint);
   text-align: center;
 }
-.decrypto-round-entry tbody th {
-  font-weight: var(--weight-medium);
+
+.decrypto-ended-card:not([data-tint]) {
+  background: var(--color-surface);
 }
-.decrypto-round-entry td strong {
-  color: var(--color-primary);
-}
-.decrypto-clue-order {
-  display: inline-grid;
-  place-items: center;
-  width: var(--size-avatar-xs);
-  height: var(--size-avatar-xs);
-  border-radius: var(--radius-round);
-  background: var(--color-primary-a8);
-  color: var(--color-primary);
-  font-size: var(--font-secondary);
+
+.decrypto-ended-headline {
+  color: var(--team-accent);
+  font-size: var(--font-hero);
   font-weight: var(--weight-bold);
+  line-height: var(--line-hero);
 }
-.decrypto-round-answers {
+
+.decrypto-ended-card:not([data-tint]) .decrypto-ended-headline {
+  color: var(--color-text);
+}
+
+.decrypto-ended-words {
+  display: grid;
+  gap: var(--space-small);
+}
+
+.decrypto-ended-words h3 {
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+}
+
+.decrypto-ended-words p {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-tight) var(--space-medium);
-  padding-top: var(--space-small);
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-}
-.decrypto-round-answers b {
-  color: var(--color-text);
-}
-.decrypto-picker {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-small);
+  overflow-wrap: anywhere;
 }
-.decrypto-judgement-list {
-  display: grid;
-  gap: var(--space-small);
+
+.decrypto-ended-words strong {
+  color: var(--team-accent);
 }
-.decrypto-judgement-list label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-small);
-  min-height: var(--size-min-touch-target);
-}
-.decrypto-outcome {
-  text-align: center;
-  font-size: var(--font-subtitle);
-  font-weight: var(--weight-bold);
-}
+
 .decrypto-preparing {
   padding: var(--space-medium);
 }

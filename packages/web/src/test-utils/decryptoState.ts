@@ -9,7 +9,9 @@ import {
   type DecryptoInternalCommand,
   type DecryptoState,
   type DecryptoTeam,
+  type DecryptoView,
   DEFAULT_DECRYPTO_CONFIG,
+  getDecryptoSubmissions,
 } from '@game-judge/game-engine/games/decrypto/public';
 
 import type { ReviewTestRounds } from './reviewTestRounds';
@@ -276,6 +278,11 @@ export function buildDecryptoStateForPhase(phase: DecryptoState['phase']['kind']
   }
   if (phase === 'playing') return prepared;
   return endDecryptoTestGame(prepared);
+}
+
+/** The unprojected room view: full state plus the derived per-team submission flags. */
+export function toDecryptoTestView(state: DecryptoState): DecryptoView {
+  return { ...state, submissions: getDecryptoSubmissions(state) };
 }
 
 export const DECRYPTO_REVIEW_ROUNDS: ReviewTestRounds<DecryptoState> = {

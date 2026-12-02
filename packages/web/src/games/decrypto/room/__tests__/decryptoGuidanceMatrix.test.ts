@@ -6,7 +6,7 @@
 import {
   DECRYPTO_PHASES,
   type DecryptoPhaseKind,
-  type DecryptoState,
+  type DecryptoView,
   getDecryptoOccupiedSeatCount,
 } from '@game-judge/game-engine/games/decrypto/public';
 
@@ -18,7 +18,7 @@ import {
   createRoomSetupCapabilities,
 } from '@/features/room/model/RoomCapabilities';
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
-import { buildDecryptoStateForPhase } from '@/test-utils/decryptoState';
+import { buildDecryptoStateForPhase, toDecryptoTestView } from '@/test-utils/decryptoState';
 import { viewerFor } from '@/test-utils/roomViewer';
 
 import { DECRYPTO_GUIDANCE_MATRIX } from '../decryptoGuidanceMatrix';
@@ -26,8 +26,8 @@ import { createDecryptoHostManagement, createDecryptoRoomShellModel } from '../d
 
 vi.mock('@/utils/alertPresets', () => ({ showErrorToast: vi.fn(), showDismissAlert: vi.fn() }));
 
-function stateFor(phase: DecryptoPhaseKind): DecryptoState {
-  return buildDecryptoStateForPhase(phase);
+function stateFor(phase: DecryptoPhaseKind): DecryptoView {
+  return toDecryptoTestView(buildDecryptoStateForPhase(phase));
 }
 
 function capabilities(isSetup = true, isRoomFull = true): RoomCapabilities {
@@ -56,7 +56,7 @@ function capabilities(isSetup = true, isRoomFull = true): RoomCapabilities {
 describe('Decrypto host controls', () => {
   const submit = vi.fn(async () => true);
   function hostModel(
-    state: DecryptoState,
+    state: DecryptoView,
     isSubmitting = false,
     roomCapabilities = capabilities(
       state.phase.kind === 'lobby',
@@ -184,7 +184,7 @@ const seatController: RoomSeatController = {
 };
 
 function shellModel(
-  state: DecryptoState,
+  state: DecryptoView,
   audience: RoomViewerAudience,
   buildHostManagement = () => ({ task: null, actions: [] }),
   options: {
@@ -238,7 +238,7 @@ function shellModel(
 }
 
 function bottomMessage(
-  state: DecryptoState,
+  state: DecryptoView,
   audience: RoomViewerAudience,
   buildHostManagement = () => ({ task: null, actions: [] }),
 ): string | null {

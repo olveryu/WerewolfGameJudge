@@ -2,7 +2,8 @@
 import './DecryptoRoomScreen.css';
 
 import {
-  type DecryptoState,
+  DECRYPTO_MAX_ROUNDS,
+  type DecryptoView,
   getDecryptoOccupiedSeatCount,
 } from '@game-judge/game-engine/games/decrypto/public';
 import { useState } from 'react';
@@ -16,6 +17,7 @@ import {
 } from '@/features/room/components/RoomInformationDialog';
 import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
+import type { RoomStageChip } from '@/features/room/model/RoomStage';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -23,14 +25,35 @@ import type { DecryptoRoomSession } from '@/games/decrypto/model/DecryptoRoomSes
 import { TESTIDS } from '@/testids';
 
 import { DecryptoStatsPanel } from '../components/DecryptoStatsPanel';
+import { DECRYPTO_TEAM_NAMES } from '../model/decryptoTask';
 import { DecryptoRules } from '../screens/DecryptoRulesScreen';
 import { DecryptoStage } from './DecryptoStage';
 import { type DecryptoRoomScreenState, useDecryptoRoomState } from './hooks/useDecryptoRoomState';
 
 type DecryptoRoomScreenProps = GameRoomScreenProps<'decrypto'> & {
   readonly session: DecryptoRoomSession;
-  readonly review: RoomReviewContribution<DecryptoState>;
+  readonly review: RoomReviewContribution<DecryptoView>;
 };
+
+/** HUD: the round, then each team's interceptions and miscommunications. */
+function buildHudChips(screen: DecryptoRoomScreenState): readonly RoomStageChip[] {
+  const game = screen.viewModel.game;
+  if (game === null) return [];
+  return [
+    {
+      key: 'round',
+      label: `第 ${game.round}/${DECRYPTO_MAX_ROUNDS} 轮`,
+      detail: null,
+      tone: 'accent',
+    },
+    ...(['blue', 'purple'] as const).map((team) => ({
+      key: team,
+      label: `${screen.viewModel.myTeam === team ? '我方' : ''}${DECRYPTO_TEAM_NAMES[team]}`,
+      detail: `拦${game.interceptions[team]} 误${game.miscommunications[team]}`,
+      tone: 'neutral' as const,
+    })),
+  ];
+}
 
 /** Uses the shared room-entry lifecycle for deep links, joining, and reconnects. */
 export function DecryptoRoomScreen(props: DecryptoRoomScreenProps) {
@@ -109,15 +132,15 @@ function DecryptoRoomContent(
                 kind: 'stage',
                 hud: {
                   rosterPlacement: 'primary',
-                  chips: [{ key: 'game', label: '解码战', detail: null, tone: 'accent' }],
+                  chips: buildHudChips(screen),
                   secondaryChips: [],
                   timer: null,
                   roster: {
                     chipLabel: `名单 ${screen.viewModel.seats.length} 人`,
                     title: '本局玩家',
-                    groupTitles: { acting: '行动中', pending: '参与中', done: '已提交' },
+                    groupTitles: { acting: '行动中', pending: '待提交', done: '已提交' },
                     actingSeat: null,
-                    pendingLabel: '参与中',
+                    pendingLabel: '待提交',
                     isUrgent: false,
                   },
                 },

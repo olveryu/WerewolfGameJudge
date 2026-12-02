@@ -44,21 +44,31 @@ export class DecryptoRoomPage extends RoomPage {
   /** Confirm setup only when both teams meet the public gates. */
   async confirmTeams() {
     await this.page.getByTestId(TESTIDS.decryptoConfirmTeams).click();
-    await expect(this.page.getByTestId(TESTIDS.decryptoHeading)).toHaveText('填写线索');
+    await this.expectStep(1, '写线索');
   }
 
-  /** Read the visible seat label rather than a random seed or authority state. */
-  async encryptor(team: DecryptoTeam): Promise<number> {
-    const text = await this.page.getByTestId(TESTIDS.decryptoEncryptor(team)).innerText();
-    const match = /出题：(\d+)号/.exec(text);
-    if (match === null) throw new Error(`Missing visible ${team} encryptor: ${text}`);
-    return Number(match[1]) - 1;
+  /** Whether this viewer is shown the encryptor's private code (the visible encryptor mark). */
+  async isEncryptor(): Promise<boolean> {
+    await expect(this.page.getByTestId(TESTIDS.decryptoTaskSentence)).toBeVisible();
+    return (await this.page.getByTestId(TESTIDS.decryptoPrivateCode).count()) > 0;
   }
 
-  /** Require the current round and phase before inspecting private controls. */
-  async expectRound(round: number, heading = '填写线索', timeout = 5_000) {
-    await expect(this.page.getByTestId(TESTIDS.decryptoRound)).toHaveText(`第 ${round} / 8 轮`);
-    await expect(this.page.getByTestId(TESTIDS.decryptoHeading)).toHaveText(heading, { timeout });
+  /** Require the round in the HUD and the current step named in the task card. */
+  async expectStep(round: number, step: '写线索' | '解码' | '拦截' | '揭晓', timeout = 5_000) {
+    await expect(this.page.getByTestId(TESTIDS.roomStageChip('round'))).toContainText(
+      `第 ${round}/8 轮`,
+    );
+    await expect(this.page.getByTestId(TESTIDS.decryptoHeading)).toContainText(` · ${step}`, {
+      timeout,
+    });
+  }
+
+  /** The round is finished and waits for the host: every reveal is visible. */
+  async expectRoundComplete(round: number, isHost: boolean, timeout = 20_000) {
+    await this.expectStep(round, '揭晓', timeout);
+    if (isHost) await expect(this.page.getByTestId(TESTIDS.decryptoContinue)).toBeVisible();
+    else
+      await expect(this.page.getByTestId(TESTIDS.decryptoStage)).toContainText('等房主进入下一轮');
   }
 
   /** Read this viewer's four word cards. */
@@ -70,13 +80,22 @@ export class DecryptoRoomPage extends RoomPage {
     );
   }
 
-  /** Assert teammate word synchronization and encryptor-only password access. */
-  async expectPrivateView(words: readonly string[], isEncryptor: boolean) {
-    for (const [index, word] of words.entries())
-      await expect(this.page.getByTestId(TESTIDS.decryptoKeyword(index))).toHaveText(word);
-    const code = this.page.getByTestId(TESTIDS.decryptoPrivateCode);
-    if (isEncryptor) await expect(code).toBeVisible();
-    else await expect(code).toHaveCount(0);
+  /**
+   * Teammates see the same four words and no code; the encryptor sees the code with the word of
+   * each of its numbers beside the clue fields.
+   */
+  async expectPrivateView(words: readonly string[], code: DecryptoCode | null) {
+    const privateCode = this.page.getByTestId(TESTIDS.decryptoPrivateCode);
+    if (code === null) {
+      for (const [index, word] of words.entries())
+        await expect(this.page.getByTestId(TESTIDS.decryptoKeyword(index))).toHaveText(word);
+      await expect(privateCode).toHaveCount(0);
+      return;
+    }
+    await expect(privateCode).toBeVisible();
+    const stage = this.page.getByTestId(TESTIDS.decryptoStage);
+    for (const [index, number] of code.entries())
+      await expect(stage).toContainText(`第 ${index + 1} 条 · ${words[number - 1]}`);
   }
 
   /** Read the three digits only from the encryptor's authorized password display. */
@@ -99,35 +118,29 @@ export class DecryptoRoomPage extends RoomPage {
     await expect(this.page.getByTestId(TESTIDS.decryptoSubmitClues)).toHaveCount(0);
   }
 
-  /** Select a team's sheet with the shared tabs. */
-  async showTeam(team: DecryptoTeam) {
-    await this.page.getByTestId(TESTIDS.decryptoHistoryTeam(team)).click();
-    await expect(this.page.getByTestId(TESTIDS.decryptoTeamPanel(team))).toBeVisible();
-  }
-
-  /** Pick numbers through the actual clue picker, never through an API command. */
-  async submitGuess(team: DecryptoTeam, kind: 'decode' | 'intercept', guess: DecryptoCode) {
-    await this.showTeam(team);
-    const panel = this.page.getByTestId(TESTIDS.decryptoTeamPanel(team));
+  /** Pick numbers on the real number keys, never through an API command. */
+  async submitGuess(kind: 'decode' | 'intercept', guess: DecryptoCode) {
     for (const [index, number] of guess.entries()) {
-      await panel.getByTestId(TESTIDS.decryptoGuessDigit(kind, index)).click();
+      await this.page.getByTestId(TESTIDS.decryptoGuessDigit(kind, index)).click();
       await this.page.getByTestId(TESTIDS.decryptoNumberOption(number)).click();
+      await expect(this.page.getByTestId(TESTIDS.decryptoGuessDigit(kind, index))).toHaveText(
+        String(number),
+      );
     }
-    await panel.getByTestId(TESTIDS.decryptoSubmitGuess(kind)).click();
-    await expect(panel.getByTestId(TESTIDS.decryptoSubmitGuess(kind))).toHaveCount(0);
+    await this.page.getByTestId(TESTIDS.decryptoSubmitGuess(kind)).click();
+    await expect(this.page.getByTestId(TESTIDS.decryptoSubmitGuess(kind))).toHaveCount(0);
   }
 
-  /** Prove the first-round restriction after positively selecting the opposing sheet. */
-  async expectNoFirstRoundIntercept(team: DecryptoTeam) {
-    await this.showTeam(team);
-    const panel = this.page.getByTestId(TESTIDS.decryptoTeamPanel(team));
-    await expect(panel).toContainText('第一轮不拦截');
-    await expect(panel.getByTestId(TESTIDS.decryptoSubmitGuess('intercept'))).toHaveCount(0);
+  /** Prove the first-round restriction: no intercept step and no intercept key. */
+  async expectNoFirstRoundIntercept() {
+    const steps = this.page.getByTestId(TESTIDS.decryptoSteps);
+    await expect(steps).toBeVisible();
+    await expect(steps).not.toContainText('拦截');
+    await expect(this.page.getByTestId(TESTIDS.decryptoSubmitGuess('intercept'))).toHaveCount(0);
   }
 
-  /** Require the completed public password on the selected sheet. */
+  /** Require the completed public password on a team's result card. */
   async expectPublicCode(team: DecryptoTeam, code: DecryptoCode) {
-    await this.showTeam(team);
     await expect(this.page.getByTestId(TESTIDS.decryptoRevealedAnswer(team, 'code'))).toContainText(
       code.join(''),
     );
@@ -135,21 +148,13 @@ export class DecryptoRoomPage extends RoomPage {
 
   /** Advance the completed round with the host's visible control. */
   async continueRound() {
-    await this.showTeam('purple');
-    await this.page
-      .getByTestId(TESTIDS.decryptoTeamPanel('purple'))
-      .getByTestId(TESTIDS.decryptoContinue)
-      .click();
+    await this.page.getByTestId(TESTIDS.decryptoContinue).click();
   }
 
-  /** Verify bounded round history, selecting an older entry without stacking tables. */
-  async expectHistory(team: DecryptoTeam, round: number) {
-    await this.showTeam(team);
-    const panel = this.page.getByTestId(TESTIDS.decryptoTeamPanel(team));
-    await panel.getByTestId(TESTIDS.decryptoHistoryRounds).click();
-    await expect(panel.getByTestId(TESTIDS.decryptoHistoryEntry)).toHaveCount(1);
-    await panel.getByTestId(TESTIDS.decryptoHistoryRoundButton(round)).click();
-    await expect(panel.getByTestId(TESTIDS.decryptoHistoryCaption)).toContainText(`第 ${round} 轮`);
+  /** The tiebreak fields name each opponent number by its past clues. */
+  async expectTiebreakClues(clues: readonly string[]) {
+    const stage = this.page.getByTestId(TESTIDS.decryptoStage);
+    for (const clue of clues) await expect(stage).toContainText(clue);
   }
 
   /** Submit the four guesses from one team's own browser context. */
@@ -160,22 +165,33 @@ export class DecryptoRoomPage extends RoomPage {
     await expect(this.page.getByTestId(TESTIDS.decryptoTiebreakSubmit)).toHaveCount(0);
   }
 
-  /** Adjudicate the visible team's answers through the host-only controls. */
+  /** Adjudicate one team's answers through the host-only toggles. */
   async judge(team: DecryptoTeam, correct: boolean) {
+    const step = team === 'blue' ? 1 : 2;
     const submit = this.page.getByTestId(TESTIDS.decryptoSubmitJudgement);
-    await expect(submit).toHaveText(`提交${team === 'blue' ? '蓝队' : '紫队'}判定`);
-    for (let index = 0; index < 4; index++)
-      await this.page.getByTestId(TESTIDS.decryptoJudgement(index)).setChecked(correct);
+    await expect(submit).toHaveText(`完成第 ${step} 步（判对 0 个）`);
+    for (let index = 0; index < 4; index++) {
+      const row = this.page.getByTestId(TESTIDS.decryptoJudgement(index));
+      if (correct) await row.click();
+      await expect(row).toHaveAttribute('aria-pressed', String(correct));
+    }
     await submit.click();
-    if (team === 'blue') await expect(submit).toHaveText('提交紫队判定');
+    if (team === 'blue') await expect(submit).toHaveText('完成第 2 步（判对 0 个）');
     else await expect(this.page.getByTestId(TESTIDS.decryptoOutcome)).toBeVisible();
   }
 
-  /** Check permission only after this viewer receives the adjudication phase. */
-  async expectAwaitingHostJudgement() {
+  /** Everyone else sees the public judging without the host's controls. */
+  async expectAwaitingHostJudgement(words: readonly string[]) {
     const stage = this.page.getByTestId(TESTIDS.decryptoStage);
-    await expect(stage).toContainText('房主正在核对双方加赛答案。');
+    await expect(stage).toContainText('房主在核对加赛答案（双方答案公开显示）');
+    const board = stage.getByTestId(TESTIDS.decryptoPublicJudgement);
+    for (const word of words) await expect(board).toContainText(`正确词：${word}`);
     await expect(stage.getByTestId(TESTIDS.decryptoSubmitJudgement)).toHaveCount(0);
+  }
+
+  /** Restart from the shared host task and its confirmation. */
+  async restart() {
+    await this.clickRoomActionAndConfirm(TESTIDS.restartButton, '重新开始？');
   }
 
   /** Require every seat to survive restart and this identity to keep its original seat. */

@@ -1,178 +1,245 @@
-import {
-  DECRYPTO_TEAMS,
-  type DecryptoGame,
-  type DecryptoTeam,
-} from '@game-judge/game-engine/games/decrypto/public';
+/**
+ * The tiebreak: each team writes the opponent's four words once, then the host marks them in
+ * public. During judging every viewer sees both teams' real words and guesses (the projection
+ * opens them); only the host has the judge key.
+ */
+
+import type { DecryptoGame, DecryptoTeam } from '@game-judge/game-engine/games/decrypto/public';
 import { useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
-import { Checkbox } from '@/components/Checkbox';
+import { Pressable } from '@/components/Pressable';
 import { TextField } from '@/components/TextField';
-import { RoomStagePanel } from '@/features/room/components/RoomStagePanel';
 import { TESTIDS } from '@/testids';
+import { showNoticeToast } from '@/utils/alertPresets';
 
+import { DECRYPTO_TEAM_NAMES, type DecryptoTask, otherTeam } from '../model/decryptoTask';
+import { pastCluesByNumber } from './DecryptoReference';
+import { DecryptoFooter, DecryptoTaskFrame } from './DecryptoTaskFrame';
 import type { DecryptoRoomScreenState } from './hooks/useDecryptoRoomState';
 
-const teamNames = { blue: '蓝队', purple: '紫队' } as const;
+const WORD_MAX_LENGTH = 60;
 
-function TiebreakSubmit({
+type Four<T> = readonly [T, T, T, T];
+
+function withItem<T>(items: Four<T>, index: number, value: T): Four<T> {
+  return [
+    index === 0 ? value : items[0],
+    index === 1 ? value : items[1],
+    index === 2 ? value : items[2],
+    index === 3 ? value : items[3],
+  ];
+}
+
+export function DecryptoTiebreakSubmit({
   screen,
   game,
+  team,
+  task,
 }: {
   readonly screen: DecryptoRoomScreenState;
   readonly game: DecryptoGame;
+  readonly team: DecryptoTeam;
+  readonly task: DecryptoTask;
 }) {
-  const [guesses, setGuesses] = useState<[string, string, string, string]>(['', '', '', '']);
+  const [guesses, setGuesses] = useState<Four<string>>(['', '', '', '']);
   const fieldId = useId();
-  const team = screen.viewModel.myTeam;
-  if (team === null) return <p>两队正在提交加赛答案。</p>;
-  if (game.tiebreakGuesses[team] !== null) return <p>本队答案已提交，等待对方。</p>;
+  const opponent = otherTeam(team);
+  const pastClues = pastCluesByNumber(game.history[opponent]);
+  const missing = guesses.filter((word) => word.trim() === '').length;
+  const isBusy = screen.isSubmitting || screen.isTakeoverLoading;
   return (
-    <form
-      className="decrypto-form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void screen.submit(
-          '提交加赛答案',
-          { type: 'decrypto.tiebreak.submit', guesses },
-          { controlledSeat: screen.controlledSeat, actionKey: 'tiebreak-submit' },
-        );
-      }}
-    >
-      {guesses.map((word, index) => (
-        <div className="decrypto-clue-field" key={index}>
-          <label htmlFor={`${fieldId}-${index}`}>对方 {index + 1} 号词</label>
-          <TextField
-            id={`${fieldId}-${index}`}
-            required
-            maxLength={60}
-            value={word}
-            data-testid={TESTIDS.decryptoTiebreakInput(index)}
-            onChange={(event) => {
-              const value = event.target.value;
-              setGuesses((current) => [
-                index === 0 ? value : current[0],
-                index === 1 ? value : current[1],
-                index === 2 ? value : current[2],
-                index === 3 ? value : current[3],
-              ]);
+    <DecryptoTaskFrame
+      task={task}
+      hasTextInput
+      footer={
+        <DecryptoFooter note="全队只交一次，谁先交算谁的">
+          <Button
+            fullWidth
+            size="lg"
+            data-testid={TESTIDS.decryptoTiebreakSubmit}
+            aria-disabled={missing > 0 || isBusy || undefined}
+            onClick={() => {
+              if (isBusy) return;
+              if (missing > 0) {
+                showNoticeToast('还不能提交', `还差 ${missing} 个词没写`);
+                return;
+              }
+              void screen.submit(
+                '提交加赛答案',
+                { type: 'decrypto.tiebreak.submit', guesses: [...guesses] },
+                { controlledSeat: screen.controlledSeat, actionKey: 'tiebreak-submit' },
+              );
             }}
-          />
-        </div>
-      ))}
-      <Button
-        type="submit"
-        data-testid={TESTIDS.decryptoTiebreakSubmit}
-        disabled={screen.isSubmitting || guesses.some((word) => !word.trim())}
-      >
-        提交加赛答案
-      </Button>
-    </form>
-  );
-}
-
-function TiebreakJudge({
-  screen,
-  game,
-}: {
-  readonly screen: DecryptoRoomScreenState;
-  readonly game: DecryptoGame;
-}) {
-  const [selectedTeam, setSelectedTeam] = useState<DecryptoTeam>('blue');
-  const [correctByTeam, setCorrectByTeam] = useState<
-    Readonly<Record<DecryptoTeam, readonly [boolean, boolean, boolean, boolean]>>
-  >({ blue: [false, false, false, false], purple: [false, false, false, false] });
-  if (!screen.isHost || screen.controlledSeat !== null) return <p>房主正在核对双方加赛答案。</p>;
-  const team =
-    game.tiebreakJudgements[selectedTeam] === null
-      ? selectedTeam
-      : DECRYPTO_TEAMS.find((candidate) => game.tiebreakJudgements[candidate] === null);
-  if (team === undefined) return <p>双方答案判定完成。</p>;
-  const targetTeam = team === 'blue' ? 'purple' : 'blue';
-  const guesses = game.tiebreakGuesses[team];
-  const correct = correctByTeam[team];
-  return (
-    <div className="decrypto-form">
-      <h3>{teamNames[team]}加赛答案</h3>
-      <div className="decrypto-judgement-list">
-        {guesses?.map((guess, index) => (
-          <label key={index}>
-            <Checkbox
-              checked={correct[index] ?? false}
-              data-testid={TESTIDS.decryptoJudgement(index)}
-              onChange={(event) => {
-                const checked = event.target.checked;
-                setCorrectByTeam((current) => {
-                  const previous = current[team];
-                  return {
-                    ...current,
-                    [team]: [
-                      index === 0 ? checked : previous[0],
-                      index === 1 ? checked : previous[1],
-                      index === 2 ? checked : previous[2],
-                      index === 3 ? checked : previous[3],
-                    ],
-                  };
-                });
-              }}
+          >
+            提交加赛答案
+          </Button>
+        </DecryptoFooter>
+      }
+    >
+      <ol className="decrypto-clue-fields">
+        {guesses.map((word, index) => (
+          <li className="decrypto-clue-field" key={index}>
+            <label htmlFor={`${fieldId}-${index}`}>
+              <span className="decrypto-number-badge" data-team={opponent}>
+                {index + 1}
+              </span>
+              <span className="decrypto-clue-field-word">
+                {DECRYPTO_TEAM_NAMES[opponent]} {index + 1} 号词 · 以前：
+                {pastClues[index + 1]?.join('、') || '暂无'}
+              </span>
+            </label>
+            <TextField
+              id={`${fieldId}-${index}`}
+              maxLength={WORD_MAX_LENGTH}
+              value={word}
+              placeholder="写出这个词"
+              data-testid={TESTIDS.decryptoTiebreakInput(index)}
+              onChange={(event) => setGuesses(withItem(guesses, index, event.target.value))}
             />
-            <span>
-              {guess}（正确词：{game.keywords?.[targetTeam][index]}）
-            </span>
-          </label>
+          </li>
         ))}
-      </div>
-      <Button
-        data-testid={TESTIDS.decryptoSubmitJudgement}
-        disabled={screen.isSubmitting || guesses === null}
-        onClick={() =>
-          void screen.submit(
-            '提交加赛判定',
-            { type: 'decrypto.tiebreak.judge', team, correct },
-            { actionKey: `tiebreak-judge:${team}` },
-          )
-        }
-      >
-        提交{teamNames[team]}判定
-      </Button>
-      {game.tiebreakJudgements[targetTeam] === null && (
-        <Button
-          variant="secondary"
-          data-testid={TESTIDS.decryptoSwitchJudgement}
-          onClick={() => setSelectedTeam(targetTeam)}
-        >
-          切换到{teamNames[targetTeam]}
-        </Button>
-      )}
-    </div>
+      </ol>
+    </DecryptoTaskFrame>
   );
 }
 
-/** Team-private guesses followed by the host's shared tiebreak adjudication. */
-export function DecryptoTiebreak({
+function JudgeMark({ correct }: { readonly correct: boolean }) {
+  return (
+    <span className="decrypto-mark" data-tone={correct ? 'right' : 'wrong'}>
+      {correct ? '✓ 对' : '✕ 错'}
+    </span>
+  );
+}
+
+export function DecryptoTiebreakJudge({
   screen,
   game,
+  team,
+  task,
 }: {
   readonly screen: DecryptoRoomScreenState;
   readonly game: DecryptoGame;
+  readonly team: DecryptoTeam;
+  readonly task: DecryptoTask;
+}) {
+  const [correct, setCorrect] = useState<Four<boolean>>([false, false, false, false]);
+  const target = otherTeam(team);
+  const guesses = game.tiebreakGuesses[team];
+  const words = game.keywords?.[target];
+  const step = team === 'blue' ? 1 : 2;
+  const count = correct.filter(Boolean).length;
+  return (
+    <DecryptoTaskFrame
+      task={task}
+      footer={
+        <DecryptoFooter note="点一个词就在对和错之间切换">
+          <Button
+            fullWidth
+            size="lg"
+            data-testid={TESTIDS.decryptoSubmitJudgement}
+            aria-disabled={screen.isSubmitting || guesses === null || undefined}
+            onClick={() => {
+              if (screen.isSubmitting || guesses === null) return;
+              void screen.submit(
+                '提交加赛判定',
+                { type: 'decrypto.tiebreak.judge', team, correct: [...correct] },
+                { actionKey: `tiebreak-judge:${team}` },
+              );
+            }}
+          >
+            完成第 {step} 步（判对 {count} 个）
+          </Button>
+        </DecryptoFooter>
+      }
+    >
+      <ol className="decrypto-judge-list" aria-label={`${DECRYPTO_TEAM_NAMES[team]}的加赛答案`}>
+        {(guesses ?? ['', '', '', '']).map((guess, index) => (
+          <li key={index}>
+            <Pressable
+              pressFeedback="face"
+              fullWidth
+              aria-pressed={correct[index]}
+              aria-label={`${index + 1} 号：猜「${guess}」，正确词「${words?.[index] ?? ''}」，${
+                correct[index] ? '判为对' : '判为错'
+              }`}
+              data-testid={TESTIDS.decryptoJudgement(index)}
+              onClick={() => setCorrect(withItem(correct, index, !correct[index]))}
+            >
+              <span className="decrypto-judge-row" data-team={target}>
+                <span className="decrypto-number-badge" data-team={target}>
+                  {index + 1}
+                </span>
+                <span className="decrypto-judge-words">
+                  <strong>{guess}</strong>
+                  <span>正确词：{words?.[index] ?? ''}</span>
+                </span>
+                <JudgeMark correct={correct[index] === true} />
+              </span>
+            </Pressable>
+          </li>
+        ))}
+      </ol>
+    </DecryptoTaskFrame>
+  );
+}
+
+function PublicTeamAnswers({
+  game,
+  team,
+}: {
+  readonly game: DecryptoGame;
+  readonly team: DecryptoTeam;
+}) {
+  const target = otherTeam(team);
+  const guesses = game.tiebreakGuesses[team];
+  const judgement = game.tiebreakJudgements[team];
+  return (
+    <article className="decrypto-team-result" data-team={team}>
+      <header className="decrypto-team-result-head">
+        <h3>
+          {DECRYPTO_TEAM_NAMES[team]}猜{DECRYPTO_TEAM_NAMES[target]}
+        </h3>
+        {judgement !== null && (
+          <span className="decrypto-mark" data-tone="neutral">
+            判对 {judgement.filter(Boolean).length} 个
+          </span>
+        )}
+      </header>
+      <ol className="decrypto-judge-list">
+        {(guesses ?? ['', '', '', '']).map((guess, index) => (
+          <li key={index}>
+            <span className="decrypto-judge-row" data-static>
+              <span className="decrypto-number-badge" data-team={target}>
+                {index + 1}
+              </span>
+              <span className="decrypto-judge-words">
+                <strong>{guess}</strong>
+                <span>正确词：{game.keywords?.[target][index] ?? ''}</span>
+              </span>
+              {judgement !== null && <JudgeMark correct={judgement[index] ?? false} />}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </article>
+  );
+}
+
+/** Everyone but the acting host watches the public judging here. */
+export function DecryptoTiebreakPublic({
+  game,
+  task,
+}: {
+  readonly game: DecryptoGame;
+  readonly task: DecryptoTask;
 }) {
   return (
-    <RoomStagePanel>
-      <div className="decrypto-current">
-        <h2>{game.step === 'tiebreakSubmit' ? '加赛：猜出对方四个词' : '加赛判定'}</h2>
-        {screen.isTakeoverLoading && <p>正在读取接管席位的游戏信息…</p>}
-        <fieldset
-          className="decrypto-action-fields"
-          hidden={screen.isTakeoverLoading}
-          disabled={screen.isTakeoverLoading}
-        >
-          {game.step === 'tiebreakSubmit' ? (
-            <TiebreakSubmit screen={screen} game={game} />
-          ) : (
-            <TiebreakJudge screen={screen} game={game} />
-          )}
-        </fieldset>
+    <DecryptoTaskFrame task={task} footer={null}>
+      <div className="decrypto-results" data-testid={TESTIDS.decryptoPublicJudgement}>
+        <PublicTeamAnswers game={game} team="blue" />
+        <PublicTeamAnswers game={game} team="purple" />
       </div>
-    </RoomStagePanel>
+    </DecryptoTaskFrame>
   );
 }

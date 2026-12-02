@@ -5,6 +5,7 @@ import {
   buildDecryptoTestLobby,
   prepareDecryptoTestGame,
   startDecryptoTestGame,
+  toDecryptoTestView,
 } from '@/test-utils/decryptoState';
 import { handleError } from '@/utils/errorPipeline';
 
@@ -33,7 +34,9 @@ function deferredView() {
 }
 
 it('aborts the old seat request and never renders its late private response', async () => {
-  const state = prepareDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby()));
+  const state = toDecryptoTestView(
+    prepareDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby())),
+  );
   const first = deferredView();
   const second = deferredView();
   vi.mocked(readDecryptoTakeoverView)
@@ -60,7 +63,9 @@ it('aborts the old seat request and never renders its late private response', as
 });
 
 it('discards the previous revision while refreshing and waits for a matching authoritative state', async () => {
-  const state = prepareDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby()));
+  const state = toDecryptoTestView(
+    prepareDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby())),
+  );
   const next = { ...state, phaseRevision: state.phaseRevision + 1 };
   vi.mocked(readDecryptoTakeoverView)
     .mockResolvedValueOnce({ seat: 2, state })
@@ -83,7 +88,9 @@ it('discards the previous revision while refreshing and waits for a matching aut
 });
 
 it('reports a private-view read error and lets the user retry instead of using hidden placeholders', async () => {
-  const state = prepareDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby()));
+  const state = toDecryptoTestView(
+    prepareDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby())),
+  );
   const error = new Error('unavailable');
   vi.mocked(readDecryptoTakeoverView)
     .mockRejectedValueOnce(error)

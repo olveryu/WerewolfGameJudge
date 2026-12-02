@@ -4,7 +4,7 @@
 
 import {
   type DecryptoCommand,
-  type DecryptoState,
+  type DecryptoView,
   type DecryptoViewModel,
   getDecryptoOccupiedSeatCount,
   getDecryptoUserSeat,
@@ -44,7 +44,7 @@ import { useDecryptoTakeoverView } from './useDecryptoTakeoverView';
  * 全部在本 hook 内组装，Screen 只消费本接口渲染。末尾 return 不许 spread。
  */
 export interface DecryptoRoomScreenState {
-  readonly state: DecryptoState;
+  readonly state: DecryptoView;
   readonly shellModel: RoomShellModel;
   /** 当前视角的视图模型（按有效席位裁剪）。 */
   readonly viewModel: DecryptoViewModel;
@@ -55,7 +55,7 @@ export interface DecryptoRoomScreenState {
   readonly controlledSeat: number | null;
   readonly isHost: boolean;
   /** 平台单飞提交：座位动作由调用点显式传 `{ controlledSeat }`，房主命令不传。 */
-  readonly submit: ReadyRoomSession<DecryptoState, DecryptoCommand>['submit'];
+  readonly submit: ReadyRoomSession<DecryptoView, DecryptoCommand>['submit'];
   readonly isSubmitting: boolean;
   readonly isTakeoverLoading: boolean;
   readonly hasTakeoverError: boolean;
@@ -69,7 +69,7 @@ export interface DecryptoRoomScreenState {
 export function useDecryptoRoomState(
   props: GameRoomScreenProps<'decrypto'> & {
     readonly session: DecryptoRoomSession;
-    readonly review: RoomReviewContribution<DecryptoState>;
+    readonly review: RoomReviewContribution<DecryptoView>;
     readonly entryController: RoomEntryController;
   },
 ): DecryptoRoomScreenState {
@@ -118,11 +118,7 @@ export function useDecryptoRoomState(
   });
   const gameDetails = useGameProfileDetails(profile.selection, '解码战战绩', '本游戏局数');
   const viewState = takeover.view ?? state;
-  const viewModel = getDecryptoViewModel(
-    viewState,
-    effectiveSeat,
-    isHost && controlledSeat === null,
-  );
+  const viewModel = getDecryptoViewModel(viewState, effectiveSeat);
   // 本局复盘：入口、弹窗与图片分享归平台，复盘文档由模块声明的 review 给出。
   const review = useRoomReview({
     contribution: props.review,

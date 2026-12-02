@@ -30,9 +30,9 @@ export const DECRYPTO_GUIDANCE_MATRIX: RoomGuidanceMatrix<DecryptoPhaseKind> = {
     spectator: guidanceExempt('舞台阶段界面在 stage 区'),
   },
   playing: {
-    host: guidanceExempt('舞台阶段界面在 stage 区'),
-    seated: guidanceExempt('舞台阶段界面在 stage 区'),
-    spectator: guidanceExempt('舞台阶段界面在 stage 区'),
+    host: guidanceExempt('stage 区任务卡承载每步唯一任务句（deriveDecryptoTask）'),
+    seated: guidanceExempt('stage 区任务卡承载每步唯一任务句（deriveDecryptoTask）'),
+    spectator: guidanceExempt('stage 区任务卡承载每步唯一任务句（deriveDecryptoTask）'),
   },
   ended: {
     host: guidanceExempt('房主由房主面板承载本局复盘和重新开始'),
