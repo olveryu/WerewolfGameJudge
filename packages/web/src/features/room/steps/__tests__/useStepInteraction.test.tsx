@@ -214,7 +214,7 @@ describe('useStepInteraction', () => {
     });
     const selecting = interactionOf(result, 'selecting');
     expect(selecting).toMatchObject({
-      title: '选择玩家：已选 1 人，最多 2 人',
+      title: '已选 1 人，最多 2 人',
       confirmLabel: '确认选择玩家',
       canConfirm: true,
     });
