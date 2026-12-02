@@ -77,6 +77,13 @@
 
 .room-zone-portrait-slot {
   flex-shrink: 0;
+  scale: 1;
+}
+
+/* The identity the motion below scales from (individual transform properties). */
+.room-zone-head .room-zone-title,
+.room-zone-head .room-zone-notice-text {
+  scale: 1;
 }
 
 @keyframes room-zone-portrait-in {
