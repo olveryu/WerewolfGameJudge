@@ -63,12 +63,16 @@ export class DecryptoRoomPage extends RoomPage {
     });
   }
 
-  /** The round is finished and waits for the host: every reveal is visible. */
+  /** The round is finished and waits for the host: the reveal has played out for every team. */
   async expectRoundComplete(round: number, isHost: boolean, timeout = 20_000) {
     await this.expectStep(round, '揭晓', timeout);
-    if (isHost) await expect(this.page.getByTestId(TESTIDS.decryptoContinue)).toBeVisible();
+    // The reveal step is current while the answers play out; the host key follows it.
+    if (isHost)
+      await expect(this.page.getByTestId(TESTIDS.decryptoContinue)).toBeVisible({ timeout });
     else
-      await expect(this.page.getByTestId(TESTIDS.decryptoStage)).toContainText('等房主进入下一轮');
+      await expect(this.page.getByTestId(TESTIDS.decryptoStage)).toContainText('等房主进入下一轮', {
+        timeout,
+      });
   }
 
   /** Read this viewer's four word cards. */

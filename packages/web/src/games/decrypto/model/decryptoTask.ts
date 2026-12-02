@@ -74,7 +74,7 @@ export interface DecryptoTaskInput {
   /** The seat this client acts for (its own, or the bot it controls). */
   readonly seat: number | null;
   /** The real host acting for themselves (not through a taken-over bot). */
-  readonly isHostActing: boolean;
+  readonly isHost: boolean;
 }
 
 function seatLabel(seat: number): string {
@@ -92,10 +92,7 @@ export function sameDecryptoCode(left: DecryptoCode | null, right: DecryptoCode 
 }
 
 /** The latest revealed round of one team, when it belongs to the current round. */
-function latestDecryptoEntry(
-  game: DecryptoGame,
-  team: DecryptoTeam,
-): DecryptoHistoryEntry | null {
+function latestDecryptoEntry(game: DecryptoGame, team: DecryptoTeam): DecryptoHistoryEntry | null {
   const entry = game.history[team].at(-1);
   return entry !== undefined && entry.round === game.round ? entry : null;
 }
@@ -417,11 +414,11 @@ function deriveRevealOrResult(input: DecryptoTaskInput): DecryptoTask {
     eyebrow: eyebrowFor(steps, null),
     sentence: summary,
     // The host's line sits over the continue key in the footer; it is not repeated here.
-    hint: input.isHostActing ? null : '等房主进入下一轮',
+    hint: input.isHost ? null : '等房主进入下一轮',
     tip: game.round === 1 ? '第 1 轮没有拦截，所以只有 3 步。' : null,
-    waitingFor: input.isHostActing ? null : '房主',
+    waitingFor: input.isHost ? null : '房主',
     next: `下一步：第 ${game.round + 1} 轮`,
-    work: { kind: 'result', canContinue: input.isHostActing },
+    work: { kind: 'result', canContinue: input.isHost },
     tint: myTeam,
   };
 }
@@ -497,7 +494,7 @@ function deriveTiebreakJudge(input: DecryptoTaskInput): DecryptoTask {
   const index = JUDGE_ORDER.indexOf(pending);
   const target = otherTeam(pending);
   const eyebrow = `加赛 · 第 ${index + 1} 步 / 共 ${steps.length} 步`;
-  if (!input.isHostActing)
+  if (!input.isHost)
     return {
       steps,
       eyebrow,

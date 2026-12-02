@@ -169,7 +169,8 @@ function GameStage({
     isEnded: screen.state.phase.kind === 'ended',
     myTeam: screen.viewModel.myTeam,
     seat: screen.effectiveSeat,
-    isHostActing: screen.isHost && screen.controlledSeat === null,
+    // Continuing and judging are host commands, whichever seat the host is answering for.
+    isHost: screen.isHost,
   });
   const { work } = task;
   if ((screen.hasTakeoverError || screen.isTakeoverLoading) && needsPrivateView(work))

@@ -11,6 +11,7 @@ import { MemoryRouter } from 'react-router';
 
 import type { DecryptoRoomSession } from '@/games/decrypto/model/DecryptoRoomSession';
 import {
+  buildDecryptoRoundCompleteTestGame,
   buildDecryptoTestLobby,
   buildDecryptoTiebreakTestGame,
   driveDecryptoTestCommand,
@@ -444,9 +445,12 @@ it('fills the clue cells from the number keys, explains a used key and submits t
   renderRoom();
   const key = (number: number) => screen.getByTestId(TESTIDS.decryptoNumberOption(number));
   const cell = (index: number) => screen.getByTestId(TESTIDS.decryptoGuessDigit('decode', index));
+  expect(cell(0)).toHaveAttribute('aria-current', 'true');
   await user.click(key(1));
   expect(cell(0)).toHaveTextContent('1');
   expect(cell(1)).toHaveFocus();
+  expect(cell(1)).toHaveAttribute('aria-current', 'true');
+  expect(cell(0)).not.toHaveAttribute('aria-current');
   expect(key(1)).toHaveAttribute('aria-disabled', 'true');
   await user.click(key(1));
   expect(showNoticeToast).toHaveBeenCalledWith(
@@ -468,6 +472,23 @@ it('fills the clue cells from the number keys, explains a used key and submits t
     { type: 'decrypto.guess.submit', kind: 'decode', guess: [4, 2, 3] },
     { controlledSeat, actionKey: 'guess:decode' },
   );
+});
+
+it('keeps the continue key with the host while the host answers for another seat', () => {
+  state = buildDecryptoRoundCompleteTestGame(buildDecryptoTestLobby());
+  viewerSeat = 2;
+  controlledSeat = 2;
+  const view = renderRoom();
+  expect(screen.getByTestId(TESTIDS.decryptoContinue)).toBeVisible();
+  expect(screen.getByTestId(TESTIDS.decryptoStage)).not.toHaveTextContent('等房主进入下一轮');
+  view.unmount();
+
+  isHost = false;
+  viewerSeat = 1;
+  controlledSeat = null;
+  renderRoom();
+  expect(screen.queryByTestId(TESTIDS.decryptoContinue)).not.toBeInTheDocument();
+  expect(screen.getByTestId(TESTIDS.decryptoStage)).toHaveTextContent('等房主进入下一轮');
 });
 
 it('lets every viewer follow the tiebreak judging while only the host marks answers', async () => {

@@ -78,7 +78,13 @@ export function DecryptoCodeEntry({
   const opponentNote =
     opponent === null || opponentSubmission === null
       ? null
-      : `${DECRYPTO_TEAM_NAMES[opponent]}：解码${opponentSubmission.decode ? '已交' : '待交'}`;
+      : `${DECRYPTO_TEAM_NAMES[opponent]}：${
+          opponentSubmission.decode && opponentSubmission.intercept
+            ? '已交齐'
+            : opponentSubmission.decode
+              ? '解码已交，拦截待交'
+              : '还没交'
+        }`;
 
   const pressCell = (index: number) => {
     const current = choices[index];
@@ -160,7 +166,7 @@ export function DecryptoCodeEntry({
                 ref={(element) => {
                   cellRefs.current[index] = element;
                 }}
-                aria-pressed={active === index}
+                aria-current={active === index ? 'true' : undefined}
                 aria-label={`第 ${index + 1} 条线索 ${clue}：${
                   choice === null ? '未选，按号码键填入' : `已选 ${choice} 号，点按清空重选`
                 }`}

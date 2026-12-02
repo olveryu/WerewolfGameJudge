@@ -227,16 +227,22 @@ function submitTiebreak(state: DecryptoState): DecryptoState {
 }
 
 /** Plays two rounds and stops at the host's tiebreak judgement. */
-export function buildDecryptoTiebreakTestGame(from: DecryptoState): DecryptoState {
-  let state =
+/** Plays the first round to its completed reveal, where the host continues. */
+export function buildDecryptoRoundCompleteTestGame(from: DecryptoState): DecryptoState {
+  const state = submitRoundActions(
     from.phase.kind === 'playing'
       ? from
       : from.phase.kind === 'preparing'
         ? completeWordSelection(from)
-        : prepareDecryptoTestGame(from.phase.kind === 'teams' ? from : startDecryptoTestGame(from));
-  state = submitRoundActions(state);
+        : prepareDecryptoTestGame(from.phase.kind === 'teams' ? from : startDecryptoTestGame(from)),
+  );
   if (state.phase.kind !== 'playing' || state.phase.game.step !== 'continue')
     throw new Error('Expected the first round to continue');
+  return state;
+}
+
+export function buildDecryptoTiebreakTestGame(from: DecryptoState): DecryptoState {
+  let state = buildDecryptoRoundCompleteTestGame(from);
   state = driveDecryptoTestCommand(state, {
     type: 'decrypto.reveal.continue',
     gameSequence: state.gameSequence,
