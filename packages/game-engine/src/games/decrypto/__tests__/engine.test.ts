@@ -3,6 +3,7 @@
 import { createEngineSession } from '../../../platform/engine/__tests__/engineSession';
 import { REASON_SYSTEM_ACTOR_REQUIRED } from '../../../platform/protocol/reasons';
 import { DECRYPTO_REASONS } from '../domain/decision';
+import { getDecryptoEnding } from '../domain/ending';
 import {
   getDecryptoViewModel,
   projectDecryptoStateForUser,
@@ -234,6 +235,53 @@ describe('Decrypto round flow', () => {
     if (finalState.phase.kind !== 'ended') throw new Error('Expected game to end');
     expect(finalState.phase.game.outcome).toBe('purple');
     expect(finalState.phase.game.step).not.toBe('tiebreakSubmit');
+  });
+
+  it('re-judges the last round from public history: direct wins and simultaneous points', () => {
+    const direct = startPreparedGame();
+    playRound(direct.session, direct.userForSeat, {
+      miscommunicatingTeams: ['blue'],
+      interceptingTeams: [],
+    });
+    expect(
+      direct.session.state.phase.kind === 'playing'
+        ? getDecryptoEnding(direct.session.state.phase.game)
+        : null,
+    ).toEqual({ reachedEnd: false, byPoints: false, outcome: null });
+    direct.session.send({
+      type: 'decrypto.reveal.continue',
+      gameSequence: direct.session.state.gameSequence,
+    });
+    playRound(direct.session, direct.userForSeat, {
+      miscommunicatingTeams: ['blue', 'purple'],
+      interceptingTeams: ['blue'],
+    });
+    if (direct.session.state.phase.kind !== 'ended') throw new Error('Expected game to end');
+    // Margins are level (-1 each); the win comes from blue's second miscommunication alone.
+    expect(getDecryptoEnding(direct.session.state.phase.game)).toEqual({
+      reachedEnd: true,
+      byPoints: false,
+      outcome: 'purple',
+    });
+
+    const tied = startPreparedGame();
+    for (let round = 0; round < 2; round += 1) {
+      if (round > 0)
+        tied.session.send({
+          type: 'decrypto.reveal.continue',
+          gameSequence: tied.session.state.gameSequence,
+        });
+      playRound(tied.session, tied.userForSeat, {
+        miscommunicatingTeams: ['blue', 'purple'],
+        interceptingTeams: [],
+      });
+    }
+    if (tied.session.state.phase.kind !== 'playing') throw new Error('Expected tiebreak');
+    expect(getDecryptoEnding(tied.session.state.phase.game)).toEqual({
+      reachedEnd: true,
+      byPoints: true,
+      outcome: null,
+    });
   });
 
   it('awards a keyword tiebreak 2-to-1 result to the team with more correct guesses', () => {

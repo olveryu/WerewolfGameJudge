@@ -195,6 +195,23 @@ const SCRIPTS = {
       { decodes: { blue: false, purple: true }, intercepts: both(false) },
     ],
   },
+  /** Blue's second miscommunication alone ends it for purple although the margins are level. */
+  directLevelMargin: {
+    name: 'directLevelMargin',
+    rounds: [
+      { decodes: { blue: false, purple: true }, intercepts: both(false) },
+      { decodes: both(false), intercepts: { blue: true, purple: false } },
+    ],
+  },
+  /** Both teams reach a second interception in round 3, so points decide for purple. */
+  pointsDecided: {
+    name: 'pointsDecided',
+    rounds: [
+      { decodes: { blue: false, purple: true }, intercepts: both(false) },
+      { decodes: both(true), intercepts: both(true) },
+      { decodes: both(true), intercepts: both(true) },
+    ],
+  },
   /** Eight quiet rounds end level, and an even tiebreak is a shared win. */
   eightRounds: {
     name: 'eightRounds',
@@ -377,11 +394,19 @@ it('says who won and how once the match settles, for every way a match ends', ()
   ]);
   expect([endedTask('interceptions').sentence, endedTask('interceptions').hint]).toEqual([
     '蓝队获胜',
-    '蓝队拦截满 2 次；拦截数减误解数：蓝队 2，紫队 0',
+    '蓝队拦截满 2 次',
   ]);
   expect([endedTask('miscommunications').sentence, endedTask('miscommunications').hint]).toEqual([
     '紫队获胜',
-    '蓝队误解满 2 次；拦截数减误解数：蓝队 -2，紫队 0',
+    '蓝队误解满 2 次',
+  ]);
+  expect([endedTask('directLevelMargin').sentence, endedTask('directLevelMargin').hint]).toEqual([
+    '紫队获胜',
+    '蓝队误解满 2 次',
+  ]);
+  expect([endedTask('pointsDecided').sentence, endedTask('pointsDecided').hint]).toEqual([
+    '紫队获胜',
+    '蓝队拦截满 2 次，紫队拦截满 2 次；按拦截数减误解数：蓝队 1，紫队 2',
   ]);
   expect([endedTask('eightRounds').sentence, endedTask('eightRounds').hint]).toEqual([
     '平局：双方共同获胜',

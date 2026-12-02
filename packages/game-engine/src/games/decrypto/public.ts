@@ -12,6 +12,7 @@ export {
   type DecryptoEffect,
   type DecryptoEvent,
 } from './domain/decision';
+export { type DecryptoEnding, type DecryptoMarkTally, getDecryptoEnding } from './domain/ending';
 export {
   type DecryptoSeatView,
   type DecryptoViewModel,
