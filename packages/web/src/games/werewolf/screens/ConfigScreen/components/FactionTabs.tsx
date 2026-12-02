@@ -20,6 +20,7 @@ export function FactionTabs({ tabs }: { readonly tabs: readonly FactionTabItem[]
     <TabList
       label="阵营"
       variant="underline"
+      scope="section"
       items={tabs.map((tab) => ({
         value: tab.key,
         label: `${tab.title} · ${tab.count}`,

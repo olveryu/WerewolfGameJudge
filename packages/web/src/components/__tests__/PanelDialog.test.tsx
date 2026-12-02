@@ -1,4 +1,7 @@
-/** PanelDialog: a dialog opened from a confirmation alert's action outlives that alert. */
+/**
+ * PanelDialog: a dialog opened from a confirmation alert's action outlives that alert; the side
+ * presentation; a panel's own tab bar sits in the fixed tab row outside the scrolling body.
+ */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -6,8 +9,10 @@ import { useState } from 'react';
 import { AlertHost } from '@/components/AlertHost';
 import { showConfirmAlert } from '@/utils/alertPresets';
 
-import { PanelDialog } from '../PanelDialog';
+import { InfoSheet } from '../InfoSheet';
+import { PanelDialog, PanelDialogTabBar } from '../PanelDialog';
 import { SIDE_PANEL_MIN_VIEWPORT } from '../panelDialogSize';
+import { TabList, TabPanel, Tabs } from '../Tabs';
 
 function ConfirmedDialog() {
   const [isOpen, setIsOpen] = useState(false);
@@ -215,5 +220,138 @@ describe('PanelDialog', () => {
 
     await waitFor(() => expect(screen.queryByText('查看本局复盘？')).toBeNull());
     expect(screen.getByTestId('panel-dialog')).toBeInTheDocument();
+  });
+});
+
+function TabbedPanel() {
+  const [tab, setTab] = useState('log');
+  return (
+    <PanelDialog open title="公告与反馈" onClose={vi.fn()} footer={null}>
+      <Tabs value={tab} onValueChange={setTab}>
+        <PanelDialogTabBar
+          label="公告与反馈"
+          variant="underline"
+          items={[
+            { value: 'log', label: '更新日志' },
+            { value: 'feedback', label: '意见反馈' },
+          ]}
+        />
+        <TabPanel value="log">日志正文</TabPanel>
+        <TabPanel value="feedback">反馈正文</TabPanel>
+      </Tabs>
+    </PanelDialog>
+  );
+}
+
+describe('PanelDialogTabBar', () => {
+  it('places the tab bar in the tab row under the heading, outside the scrolling body', () => {
+    render(<TabbedPanel />);
+    const tabList = screen.getByRole('tablist', { name: '公告与反馈' });
+    const row = tabList.closest('.panel-dialog-tabs');
+    expect(row).not.toBeNull();
+    expect(tabList.closest('.panel-dialog-body')).toBeNull();
+    // Heading, then the tab row, then the body: the bar never scrolls with the content.
+    expect(row?.previousElementSibling).toHaveClass('panel-dialog-header');
+    expect(row?.nextElementSibling).toHaveClass('panel-dialog-body');
+    expect(screen.getByText('日志正文').closest('.panel-dialog-body')).not.toBeNull();
+  });
+
+  it('keeps the tabs root driving the panels in the body', async () => {
+    render(<TabbedPanel />);
+    await userEvent.click(screen.getByRole('tab', { name: '意见反馈' }));
+    expect(screen.getByRole('tab', { name: '意见反馈' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('反馈正文')).toBeVisible();
+    expect(screen.getByText('日志正文')).not.toBeVisible();
+  });
+
+  it('leaves the tab row empty when the panel has no tab bar', () => {
+    render(
+      <PanelDialog open title="设置" testId="panel-dialog" onClose={vi.fn()} footer={null}>
+        内容
+      </PanelDialog>,
+    );
+    expect(
+      screen.getByTestId('panel-dialog').querySelector('.panel-dialog-tabs'),
+    ).toBeEmptyDOMElement();
+  });
+
+  it('fails fast outside a PanelDialog', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() =>
+      render(
+        <Tabs value="log" onValueChange={vi.fn()}>
+          <PanelDialogTabBar
+            label="分类"
+            variant="underline"
+            items={[{ value: 'log', label: '日志' }]}
+          />
+        </Tabs>,
+      ),
+    ).toThrow('PanelDialogTabBar renders only inside a PanelDialog');
+  });
+
+  it('fails fast in a dialog opened from a panel body: the outer panel row is not its own', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() =>
+      render(
+        <PanelDialog open title="对局记录" onClose={vi.fn()} footer={null}>
+          <InfoSheet open title="详情" onClose={vi.fn()}>
+            <Tabs value="log" onValueChange={vi.fn()}>
+              <PanelDialogTabBar
+                label="分类"
+                variant="underline"
+                items={[{ value: 'log', label: '日志' }]}
+              />
+            </Tabs>
+          </InfoSheet>
+        </PanelDialog>,
+      ),
+    ).toThrow('PanelDialogTabBar renders only inside a PanelDialog');
+  });
+});
+
+describe('TabList in a panel body', () => {
+  it('fails fast unless it declares one section of the content', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() =>
+      render(
+        <PanelDialog open title="设置" onClose={vi.fn()} footer={null}>
+          <Tabs value="a" onValueChange={vi.fn()}>
+            <TabList label="分类" variant="underline" items={[{ value: 'a', label: '甲' }]} />
+          </Tabs>
+        </PanelDialog>,
+      ),
+    ).toThrow('TabList "分类" is in a PanelDialog body');
+  });
+
+  it('stays in place in the body with scope="section"', () => {
+    render(
+      <PanelDialog open title="设置" onClose={vi.fn()} footer={null}>
+        <Tabs value="a" onValueChange={vi.fn()}>
+          <TabList
+            scope="section"
+            label="阵营"
+            variant="underline"
+            items={[{ value: 'a', label: '甲' }]}
+          />
+        </Tabs>
+      </PanelDialog>,
+    );
+    expect(
+      screen.getByRole('tablist', { name: '阵营' }).closest('.panel-dialog-body'),
+    ).not.toBeNull();
+  });
+
+  it('is free again in a dialog opened from the panel body', () => {
+    render(
+      <PanelDialog open title="设置" onClose={vi.fn()} footer={null}>
+        <InfoSheet open title="详情" onClose={vi.fn()}>
+          <Tabs value="a" onValueChange={vi.fn()}>
+            <TabList label="分类" variant="underline" items={[{ value: 'a', label: '甲' }]} />
+          </Tabs>
+        </InfoSheet>
+      </PanelDialog>,
+    );
+    expect(screen.getByRole('tablist', { name: '分类' })).toBeInTheDocument();
   });
 });

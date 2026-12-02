@@ -7,9 +7,9 @@ import './AnnouncementModal.css';
 
 import { Suspense, useState } from 'react';
 
-import { PanelDialog } from '@/components/PanelDialog';
+import { PanelDialog, PanelDialogTabBar } from '@/components/PanelDialog';
 import { Spinner } from '@/components/Spinner';
-import { TabList, TabPanel, Tabs } from '@/components/Tabs';
+import { TabPanel, Tabs } from '@/components/Tabs';
 import { ANNOUNCEMENT_VERSIONS, ANNOUNCEMENTS } from '@/config/announcements';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { FeedbackTab } from '@/features/feedback/components/FeedbackTab';
@@ -30,7 +30,7 @@ interface AnnouncementModalProps {
 
 function ChangelogList() {
   return (
-    <div className="announcement-scroll">
+    <>
       {ANNOUNCEMENT_VERSIONS.map((version) => {
         const announcement = ANNOUNCEMENTS[version];
         if (announcement === undefined) {
@@ -47,7 +47,7 @@ function ChangelogList() {
           </section>
         );
       })}
-    </div>
+    </>
   );
 }
 
@@ -75,45 +75,39 @@ export function AnnouncementModal({
       footer={null}
     >
       <Tabs value={activeTab} onValueChange={setActiveTab} lazy>
-        <div className="announcement-tabs">
-          <TabList
-            label="公告与反馈"
-            variant="underline"
-            layout="scroll"
-            items={[
-              { value: CHANGELOG_TAB, label: '更新日志' },
-              ...gameTabs.map((tab) => ({ value: tab.key, label: tab.label })),
-              {
-                value: FEEDBACK_TAB,
-                label: '意见反馈',
-                trailing: hasUnreadFeedback ? (
-                  <span className="announcement-tab-dot" aria-label="有新回复" role="img" />
-                ) : undefined,
-              },
-            ]}
-          />
-        </div>
+        <PanelDialogTabBar
+          label="公告与反馈"
+          variant="underline"
+          layout="scroll"
+          items={[
+            { value: CHANGELOG_TAB, label: '更新日志' },
+            ...gameTabs.map((tab) => ({ value: tab.key, label: tab.label })),
+            {
+              value: FEEDBACK_TAB,
+              label: '意见反馈',
+              trailing: hasUnreadFeedback ? (
+                <span className="announcement-tab-dot" aria-label="有新回复" role="img" />
+              ) : undefined,
+            },
+          ]}
+        />
 
         <TabPanel value={CHANGELOG_TAB}>
           <ChangelogList />
         </TabPanel>
         {gameTabs.map((tab) => (
           <TabPanel key={tab.key} value={tab.key}>
-            <div className="announcement-scroll">
-              <Suspense fallback={<Spinner label={`加载${tab.label}`} />}>
-                <tab.Content />
-              </Suspense>
-            </div>
+            <Suspense fallback={<Spinner label={`加载${tab.label}`} />}>
+              <tab.Content />
+            </Suspense>
           </TabPanel>
         ))}
         <TabPanel value={FEEDBACK_TAB}>
-          <div className="announcement-scroll">
-            <FeedbackTab
-              key={user?.id ?? 'signed-out'}
-              userId={user?.id ?? null}
-              onUnreadChange={setUnreadFeedbackCount}
-            />
-          </div>
+          <FeedbackTab
+            key={user?.id ?? 'signed-out'}
+            userId={user?.id ?? null}
+            onUnreadChange={setUnreadFeedbackCount}
+          />
         </TabPanel>
       </Tabs>
     </PanelDialog>

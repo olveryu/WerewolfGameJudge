@@ -190,6 +190,7 @@ export function SecrethitlerMatchDetails({
         <TabList
           label="记录分类"
           variant="segmented"
+          scope="section"
           items={SECTIONS.map((item) => ({ value: item.key, label: item.label }))}
         />
         <TabPanel value={section}>
