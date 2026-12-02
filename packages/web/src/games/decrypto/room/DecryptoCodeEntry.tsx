@@ -154,7 +154,11 @@ export function DecryptoCodeEntry({
         </DecryptoFooter>
       }
     >
-      <ol className="decrypto-cells" aria-label={`${DECRYPTO_TEAM_NAMES[team]}本轮线索`}>
+      <ol
+        role="list"
+        className="decrypto-cells"
+        aria-label={`${DECRYPTO_TEAM_NAMES[team]}本轮线索`}
+      >
         {(clues ?? ['', '', '']).map((clue, index) => {
           const choice = choices[index] ?? null;
           return (

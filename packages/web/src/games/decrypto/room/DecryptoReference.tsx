@@ -63,7 +63,7 @@ export function DecryptoReference({
   if (count === 0) return <p className="decrypto-reference-empty">参考：{label} · 第 1 轮暂无</p>;
   return (
     <DecryptoFold summary={`参考：${label} · ${count} 条`}>
-      <ul className="decrypto-reference-numbers" aria-label="按号码">
+      <ul role="list" className="decrypto-reference-numbers" aria-label="按号码">
         {DECRYPTO_CODES.map((number) => (
           <li key={number}>
             <span className="decrypto-number-badge">{number}</span>
@@ -71,7 +71,7 @@ export function DecryptoReference({
           </li>
         ))}
       </ul>
-      <ol className="decrypto-reference-rounds" aria-label="按轮次">
+      <ol role="list" className="decrypto-reference-rounds" aria-label="按轮次">
         {entries.map((entry) => (
           <li key={entry.round} data-testid={TESTIDS.decryptoHistoryEntry}>
             <span className="decrypto-reference-round">第 {entry.round} 轮</span>
@@ -93,7 +93,7 @@ export function DecryptoKeywordStrip({
   readonly isLoading: boolean;
 }) {
   return (
-    <ol className="decrypto-keywords" aria-label="我方关键词" aria-busy={isLoading}>
+    <ol role="list" className="decrypto-keywords" aria-label="我方关键词" aria-busy={isLoading}>
       {words.map((word, index) => (
         <li className="decrypto-keyword" key={index}>
           <span className="decrypto-number-badge">{index + 1}</span>
