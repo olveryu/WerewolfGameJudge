@@ -232,7 +232,9 @@ test.describe('Visual — startup progress', () => {
       appEntryIntercepted = true;
       return route.fulfill({
         contentType: 'text/javascript',
-        body: "window.dispatchEvent(new CustomEvent('boot-progress', { detail: 'environment-ready' }));",
+        body: `document.documentElement.style.setProperty('--color-text-inverse', '#FFFFFF');
+document.documentElement.style.setProperty('--color-text-inverse-a20', 'rgb(255 255 255 / 20%)');
+window.dispatchEvent(new CustomEvent('boot-progress', { detail: 'environment-ready' }));`,
       });
     });
     await gotoWithRetry(page, '/');
