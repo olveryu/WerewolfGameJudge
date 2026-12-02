@@ -111,3 +111,11 @@ namespace_id = "1003"
 [ratelimits.simple]
 limit = 10000
 period = 60
+
+# Same budget as production so the route test exhausts it (test/rateLimitBudget.ts).
+[[ratelimits]]
+name = "AI_ASSISTANT_LIMITER"
+namespace_id = "1004"
+[ratelimits.simple]
+limit = 10
+period = 60

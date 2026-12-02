@@ -617,6 +617,8 @@ describe('step copy contract', () => {
       'werewolf/domain/models/Template.ts':
         'preset board names, board validation messages, and room rule options',
       'avalon/state/types.ts': 'room rule options shown on the config screen',
+      'avalon/state/roleNames.ts':
+        'role display names shared by the client and the assistant prompt',
       'secrethitler/state/types.ts': 'room rule options shown on the config screen',
     };
     const violations: string[] = [];

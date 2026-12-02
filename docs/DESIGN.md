@@ -434,8 +434,12 @@ nested settings? → class 4.
 
 **Class 5, registered exceptions** (each a surface no class draws; listed in `DIALOG_PRIMITIVES`):
 the view-identity card (`RoleCardDialog`), the role reveal effects (end only when the effect
-completes), the gacha results, `MediaViewer`, the AI chat window, the drawing colour panel, and
-the native `select` inside `Select`.
+completes), the gacha results, `MediaViewer`, the assistant window (one shared window for every
+game with an assistant), the drawing colour panel, and the native `select` inside `Select`.
+
+**The assistant bubble** goes wherever the user drags it (pointer or arrow keys) and stays there,
+app-wide, until moved again (user ruling 2026-12-02). Its only bound is the screen's safe area;
+no other surface (the action zone, the keyboard, a sheet) moves it.
 
 **Errors and notices.** Can the user carry on without reading it — the screen stays as it was and
 the action can be retried in place, or the app retries itself? → a toast (`toast` from

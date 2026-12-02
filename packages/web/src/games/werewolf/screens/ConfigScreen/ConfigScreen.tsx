@@ -25,11 +25,12 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { Stepper } from '@/components/Stepper';
 import { TabPanel, Tabs } from '@/components/Tabs';
 import { confirmAction } from '@/features/room/confirm';
+import { askWerewolfAssistantAboutRole } from '@/games/werewolf/assistant/werewolfAssistant';
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
 import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSession';
 import type { WerewolfConfigParams, WerewolfRulesParams } from '@/games/werewolf/navigation/types';
 import { BoardPickerScreen } from '@/games/werewolf/screens/BoardPickerScreen/BoardPickerScreen';
-import { askAIAboutRole, useAIChatAvailable } from '@/games/werewolf/services/aiChatBridge';
+import { useAssistantAvailable } from '@/services/assistant/assistantBridge';
 import { TESTIDS } from '@/testids';
 import IconChevronDown from '~icons/ion/chevron-down';
 import IconTrashOutline from '~icons/ion/trash-outline';
@@ -131,7 +132,7 @@ export function ConfigScreen({
     keepNominationOpen: nominationDialog !== undefined,
   });
   const { activeGroup } = state;
-  const isAIChatAvailable = useAIChatAvailable();
+  const isAssistantAvailable = useAssistantAvailable('werewolf');
 
   const templateControl = (
     <span className="config-header-center">
@@ -224,8 +225,8 @@ export function ConfigScreen({
         isBoardSelected={state.roleInfoSelected}
         onBoardAction={state.handleRoleInfoToggle}
         onAskAI={
-          isAIChatAvailable
-            ? (roleId) => askAIAboutRole(roleId, state.handleCloseRoleInfo)
+          isAssistantAvailable
+            ? (roleId) => askWerewolfAssistantAboutRole(roleId, state.handleCloseRoleInfo)
             : undefined
         }
       />

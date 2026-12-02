@@ -6,6 +6,8 @@
  * 角色介绍只在角色段由共享图鉴消费 avalonRoleMeta。
  * 文案数字全部取自引擎常量与板子数据。
  */
+
+import { getAvalonRoleDisplayName } from '@game-judge/game-engine/games/avalon/public';
 import {
   AVALON_BOARDS,
   AVALON_DEFAULT_VETO_LIMIT,
@@ -28,8 +30,6 @@ import {
 import { SETTLE_COUNTDOWN_MS } from '@game-judge/game-engine/platform/room/settleCountdown';
 
 import { GameGuideSection, GameNotice, RuleItem } from '@/components/GameGuide';
-
-import { getAvalonRoleDisplayName } from '../model/avalonRoleDisplay';
 
 /** 结算揭晓倒计时（秒）：全平台唯一的结算口径，毫秒常量换算。 */
 const SETTLE_COUNTDOWN_SECONDS = SETTLE_COUNTDOWN_MS / 1000;

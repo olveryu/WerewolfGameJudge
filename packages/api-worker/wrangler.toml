@@ -160,6 +160,14 @@ namespace_id = "1003"
 limit = 30
 period = 60
 
+# Assistant asks per authenticated user (every game's /api/games/<game>/assistant).
+[[ratelimits]]
+name = "AI_ASSISTANT_LIMITER"
+namespace_id = "1004"
+[ratelimits.simple]
+limit = 10
+period = 60
+
 # ── Local Dev Server ─────────────────────────────────────────────────────────
 # Bind to localhost so Expo Web (localhost:8081) and wrangler share the same
 # hostname, avoiding cross-origin preflight issues in the browser.

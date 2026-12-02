@@ -241,10 +241,41 @@
   /* Pictionary's full-screen drawing view, over every room layer. */
   --layer-fullscreen-backdrop: 1000;
   --layer-fullscreen: 1000;
-  /* Floating controls (the werewolf assistant bubble) that stay above the room content when dragged. */
+  /* Floating controls (the assistant bubble) that stay above the room content when dragged. */
   --layer-floating-control: 110;
   /* Appearance page: a lifted (selected) picker cell, then the page's scene canvas over every
    * cell, so a cell never hides the frame or flair drawn on its own avatar. */
   --layer-appearance-cell-lifted: 1;
   --layer-resident-scene: 2;
+}
+
+/*
+ * The four safe-area insets as registered lengths, so `getComputedStyle` resolves `env()` to px:
+ * the assistant bubble reads them as its only bound (features/assistant/hooks/useScreenBounds.ts).
+ */
+@property --assistant-safe-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --assistant-safe-right {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --assistant-safe-bottom {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --assistant-safe-left {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+:root {
+  --assistant-safe-top: env(safe-area-inset-top);
+  --assistant-safe-right: env(safe-area-inset-right);
+  --assistant-safe-bottom: env(safe-area-inset-bottom);
+  --assistant-safe-left: env(safe-area-inset-left);
 }

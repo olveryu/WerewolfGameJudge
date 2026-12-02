@@ -10,6 +10,7 @@ import {
 
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
+import { avalonAssistant } from './assistant/avalonAssistant';
 import { AvalonAudioPlayer } from './audio/AvalonAudioPlayer';
 import {
   avalonGameNavigation,
@@ -43,6 +44,7 @@ export const createAvalonClientModule = defineClientGameModule<
       Extra: AvalonBoardPreview,
     }),
   GuideScreen: AvalonGuideScreen,
+  assistant: avalonAssistant,
   review: avalonReview,
   isUserSeated: (state, userId) => getAvalonUserSeat(state, userId) !== null,
   canSwitchAccount: (state) => state.phase.kind === 'lobby',

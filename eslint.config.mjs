@@ -201,8 +201,8 @@ const DIALOG_PRIMITIVES = {
     'class 5: the view-identity card face is the dialog surface itself (V6-18)',
   'packages/web/src/features/room/components/RoleRevealEffects/RoleRevealAnimator.tsx':
     'class 5: role reveal artwork, ends only when the effect completes, translucent stage (V6-19)',
-  'packages/web/src/games/werewolf/components/AIChatBubble/AIChatBubble.tsx':
-    'class 5: AI chat window docked above the bubble, follows the on-screen keyboard (V6-10)',
+  'packages/web/src/features/assistant/components/AssistantWindow.tsx':
+    'class 5: assistant window docked above the bubble, follows the on-screen keyboard (V6-10)',
   'packages/web/src/routes/gacha/components/SingleResultReveal.tsx':
     'class 5: gacha reveal artwork, rarity glow, light pillar and border scale (V6-13)',
   'packages/web/src/routes/gacha/components/TenResultOverlay.tsx':
@@ -234,7 +234,8 @@ const ROOM_ACTION_MODELS = [
 /**
  * `no-restricted-imports` for a web file, letting through its own adapted package, avatar sources
  * in an avatar module, `AppDialog` in a dialog shell or registered primitive and `BottomSheet` in
- * a sheet host; a room action model may not ask for a confirmation itself.
+ * a sheet host; a room action model may not ask for a confirmation itself, and the shared
+ * assistant reads neither room UI nor any game.
  */
 function restrictedImports({
   adapted = [],
@@ -242,6 +243,7 @@ function restrictedImports({
   dialogPrimitive = false,
   sheetHost = false,
   roomActionModel = false,
+  assistantModule = false,
 } = {}) {
   return [
     'error',
@@ -296,6 +298,15 @@ function restrictedImports({
                 importNames: ['confirmAction'],
                 message:
                   'A room action declares its confirmation (RoomAction.confirmation); the action zone or the menu presents it (docs/room-action-zone-design.md).',
+              },
+            ]
+          : []),
+        ...(assistantModule
+          ? [
+              {
+                group: ['@/features/room/**', '@/games/**', '@game-judge/game-engine/games/**'],
+                message:
+                  'The shared assistant knows no room UI and no game: a game supplies its GameAssistant through defineClientGameModule (packages/web/AGENTS.md).',
               },
             ]
           : []),
@@ -386,8 +397,8 @@ const BUTTON_PRIMITIVES = {
     'role reveal artwork: the tap targets are parts of the effect stage (ends only when it completes)',
   'packages/web/src/games/spotmatch/room/SpotmatchPlayBoard.tsx':
     'card symbol: absolutely placed, rotated and scaled per symbol on the round card',
-  'packages/web/src/games/werewolf/components/AIChatBubble/AIChatBubbleFab.tsx':
-    'floating bubble: a dragged, edge-snapped handle with its own pointer gestures',
+  'packages/web/src/features/assistant/components/AssistantBubbleFab.tsx':
+    'floating bubble: placed anywhere inside the safe area by its own pointer and arrow-key gestures',
   'packages/web/src/games/werewolf/screens/ConfigScreen/components/RoleChip.tsx':
     'config role chip: kept as is by the #491 ruling (tap to pick, long press for the intro)',
 };
@@ -398,6 +409,9 @@ const ROLE_BUTTON_SELECTOR = {
   selector: "JSXAttribute[name.name='role'][value.value='button']",
   message: BUTTON_KEY_MESSAGE,
 };
+
+/** The shared assistant (bubble, window, messages): game-agnostic, never reads room UI. */
+const ASSISTANT_MODULE_DIR = 'packages/web/src/features/assistant/';
 
 const WEB_PRODUCTION = {
   files: ['packages/web/{src,preview}/**/*.{ts,tsx}'],
@@ -807,6 +821,7 @@ export default tseslint.config(
         'no-restricted-imports': restrictedImports({
           dialogPrimitive: true,
           sheetHost: SHEET_HOSTS.includes(file),
+          assistantModule: file.startsWith(ASSISTANT_MODULE_DIR),
         }),
       },
     })),
@@ -823,6 +838,11 @@ export default tseslint.config(
     files: ROOM_ACTION_MODELS,
     ignores: WEB_PRODUCTION.ignores,
     rules: { 'no-restricted-imports': restrictedImports({ roomActionModel: true }) },
+  },
+  {
+    files: [`${ASSISTANT_MODULE_DIR}**/*.{ts,tsx}`],
+    ignores: [...WEB_PRODUCTION.ignores, ...Object.keys(DIALOG_PRIMITIVES)],
+    rules: { 'no-restricted-imports': restrictedImports({ assistantModule: true }) },
   },
   {
     files: ['packages/web/src/config/avatarShape.ts'],

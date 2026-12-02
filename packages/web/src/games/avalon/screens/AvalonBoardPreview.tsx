@@ -1,6 +1,8 @@
 /** Read-only board for the selected player count: roles grouped as shipped, quest sizes, Lady note. */
+
 import './AvalonBoardPreview.css';
 
+import { getAvalonRoleDisplayName } from '@game-judge/game-engine/games/avalon/public';
 import {
   AVALON_BOARDS,
   AVALON_LADY_MIN_PLAYERS,
@@ -9,8 +11,6 @@ import {
   type AvalonRoleId,
   isAvalonPlayerCount,
 } from '@game-judge/game-engine/games/avalon/public';
-
-import { getAvalonRoleDisplayName } from '../model/avalonRoleDisplay';
 
 /** Renders nothing while the typed count is outside the supported boards (inline issue covers it). */
 export function AvalonBoardPreview({ config }: { readonly config: AvalonConfig }) {

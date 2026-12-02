@@ -1,16 +1,17 @@
 /**
  * 阿瓦隆角色技能介绍：复用现有展示名/阵营，描述为结构化字段。
- * 展示名统一用 model/avalonRoleDisplay.ts（忠臣/爪牙），不另起一套。
+ * 展示名统一用引擎 getAvalonRoleDisplayName（忠臣/爪牙），阵营名用 model/avalonRoleDisplay.ts，不另起一套。
  * 结构化字段与狼人杀 RoleDescription 对齐：skill/passive/trigger/restriction/special/winCondition。
  */
 
 import {
   AVALON_QUESTS_TO_WIN,
   type AvalonRoleId,
+  getAvalonRoleDisplayName,
   isAvalonEvilRole,
 } from '@game-judge/game-engine/games/avalon/public';
 
-import { getAvalonFactionDisplayName, getAvalonRoleDisplayName } from './avalonRoleDisplay';
+import { getAvalonFactionDisplayName } from './avalonRoleDisplay';
 
 /** 结构化角色描述字段（与狼人杀 RoleDescription 对齐）。 */
 export interface AvalonRoleDescription {

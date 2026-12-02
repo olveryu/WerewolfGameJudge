@@ -116,6 +116,10 @@
       "types": "./src/platform/engine/index.ts",
       "default": "./dist/platform/engine/index.js"
     },
+    "./platform/assistant": {
+      "types": "./src/platform/assistant/index.ts",
+      "default": "./dist/platform/assistant/index.js"
+    },
     "./platform/audio": {
       "types": "./src/platform/audio/index.ts",
       "default": "./dist/platform/audio/index.js"

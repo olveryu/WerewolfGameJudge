@@ -5,7 +5,7 @@
  */
 import './RoomActionZone.css';
 
-import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { IonIcon } from '@/components/icons/IonIcon';
@@ -18,7 +18,6 @@ import type {
   RoomZoneKey,
   RoomZoneSection,
 } from '@/features/room/model/RoomActionZone';
-import { reportRoomActionZoneReach } from '@/features/room/model/roomActionZoneReach';
 import { TESTIDS } from '@/testids';
 
 /** A confirm key ignores presses this long after it appears, so a double tap cannot submit. */
@@ -359,30 +358,8 @@ export function RoomActionZone({
   readonly onKeyPress: (key: RoomZoneKey) => void;
 }) {
   if (zone.kind === 'absent') return null;
-  return <ZoneFrame zone={zone} onKeyPress={onKeyPress} />;
-}
-
-/** The zone on screen. It reports its height so floating UI can stay clear of its keys. */
-function ZoneFrame({
-  zone,
-  onKeyPress,
-}: {
-  readonly zone: Exclude<RoomActionZoneModel, { readonly kind: 'absent' }>;
-  readonly onKeyPress: (key: RoomZoneKey) => void;
-}) {
-  const frame = useRef<HTMLElement>(null);
-  // The height follows the content, so it is read after every render and on a viewport resize.
-  useLayoutEffect(() => {
-    const measure = () =>
-      reportRoomActionZoneReach(frame.current?.getBoundingClientRect().height ?? 0);
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  });
-  useEffect(() => () => reportRoomActionZoneReach(0), []);
   return (
     <section
-      ref={frame}
       className="room-action-zone"
       aria-label="你的行动"
       aria-live="polite"

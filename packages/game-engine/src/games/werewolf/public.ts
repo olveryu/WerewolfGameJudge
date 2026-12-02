@@ -2,6 +2,15 @@
 
 export type { AudioEffect } from '../../platform/audio';
 export { getBotSeats, isBotOccupant, isBotSeat } from '../../platform/room/seating';
+export {
+  buildWerewolfAssistantContext,
+  WEREWOLF_ASSISTANT_NOTEPAD_MAX_LENGTH,
+  type WerewolfAssistantAsk,
+  werewolfAssistantAskSchema,
+  type WerewolfAssistantContext,
+  werewolfAssistantContextSchema,
+  werewolfAssistantRequestSchema,
+} from './assistant/context';
 export type {
   WerewolfCommand,
   WerewolfInternalCommand,

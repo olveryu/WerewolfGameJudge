@@ -74,3 +74,11 @@ namespace_id = "1003"
 [ratelimits.simple]
 limit = 10000
 period = 60
+
+# E2E drives whole boards from one host; the budget exists for binding parity, not enforcement.
+[[ratelimits]]
+name = "AI_ASSISTANT_LIMITER"
+namespace_id = "1004"
+[ratelimits.simple]
+limit = 10000
+period = 60

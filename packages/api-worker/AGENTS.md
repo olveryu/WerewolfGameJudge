@@ -11,7 +11,7 @@ Scope: `packages/api-worker/**` only. Engine rules live in `packages/game-engine
 ## Runtime bindings (`wrangler.toml`)
 
 - D1 database `DB` (`werewolf-db`); Durable Object bindings `GAME_ROOM` (`GameRoom`) and `WECHAT_AUTH` (`WeChatAuthProxy`); R2 buckets `AVATARS` (`werewolf-avatars`) and `GAME_MEDIA` (`werewolf-game-media`).
-- Rate limits `ROOM_LOOKUP_LIMITER`, `ANONYMOUS_SIGNUP_LIMITER`, and `WORD_SUBMISSION_LIMITER`; Analytics Engine datasets `LOAD_TIMING`, `AI_USAGE`, `REQUEST_TRAFFIC`; five workflow bindings (`fib-word-supply`, `undercover-word-supply`, `drawguess-word-supply`, `decrypto-word-supply`, `word-submission-review`); cron triggers every 5 minutes and at 03:00 (saga reconciliation, expiry/cleanup). The 04:00 automatic word-supply dispatch was removed; the manual `POST /games/words/trigger-supply` still dispatches the same workflows. External submissions are isolated in `features/wordSubmissions`; their review workflow never publishes. See `docs/agent-word-submissions.md`.
+- Rate limits `ROOM_LOOKUP_LIMITER`, `ANONYMOUS_SIGNUP_LIMITER`, `WORD_SUBMISSION_LIMITER`, and `AI_ASSISTANT_LIMITER`; Analytics Engine datasets `LOAD_TIMING`, `AI_USAGE`, `REQUEST_TRAFFIC`; five workflow bindings (`fib-word-supply`, `undercover-word-supply`, `drawguess-word-supply`, `decrypto-word-supply`, `word-submission-review`); cron triggers every 5 minutes and at 03:00 (saga reconciliation, expiry/cleanup). The 04:00 automatic word-supply dispatch was removed; the manual `POST /games/words/trigger-supply` still dispatches the same workflows. External submissions are isolated in `features/wordSubmissions`; their review workflow never publishes. See `docs/agent-word-submissions.md`.
 - `compatibility_date` is `2026-10-01`.
 
 ## Room authority: Durable Object and its SQLite storage
@@ -52,6 +52,7 @@ Scope: `packages/api-worker/**` only. Engine rules live in `packages/game-engine
 
 ## HTTP patterns
 
+- Game assistants are one factory, `createAssistantRoute` in `platform/ai/assistantRoute.ts`, at `/api/games/<game>/assistant`: the body is the engine's strict request schema (viewer context, history without `system`, ask), the Worker builds every prompt in `games/<game>/assistant/prompt.ts`, and `AI_ASSISTANT_LIMITER` budgets each user. Pinned in `platform/ai/__tests__/assistantRoute.test.ts`.
 - Validate JSON bodies with `jsonBody(schema)` (`platform/http/`). It returns HTTP 400 with `{ success: false, reason: 'VALIDATION_ERROR', detail }`.
 - `callDurableObject` translates Durable Object errors into HTTP errors (503 retryable, 429 overloaded). Central error handling in the entrypoint catches HTTP errors, syntax errors, and generic errors; handlers do not need their own translation for these.
 - `requireAuth` authenticates the current principal and sets `c.var.userId` and `c.var.isAnonymous`. Zod 4 is the schema library (`z.email()` and friends); seat schemas use the established `z.coerce.number().int().min(0)` shape for werewolf seats.

@@ -6,7 +6,6 @@
 import './NotepadScreen.css';
 import '@/games/werewolf/components/faction.css';
 
-import { getRoleCard } from '@game-judge/game-engine/games/werewolf/public';
 import { useParams } from 'react-router';
 
 import { Button } from '@/components/Button';
@@ -14,16 +13,15 @@ import { IconButton } from '@/components/IconButton';
 import { PanelDialog } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextArea } from '@/components/TextArea';
-import { confirmAction } from '@/features/room/confirm';
 import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
 import { roomPath } from '@/features/room/navigation/roomFlowNavigation';
-import { buildNotepadSummary } from '@/games/werewolf/components/AIChatBubble/notepadSummary';
+import { buildNotepadSummary } from '@/games/werewolf/assistant/notepadSummary';
+import { askWerewolfAssistantToAnalyseNotes } from '@/games/werewolf/assistant/werewolfAssistant';
 import { NotepadPanel } from '@/games/werewolf/components/NotepadPanel';
 import { type ActiveWerewolfNotepadRoom, useNotepad } from '@/games/werewolf/hooks/useNotepad';
 import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSession';
 import { parseWerewolfNotepadRouteParams } from '@/games/werewolf/navigation/werewolfGameNavigation';
-import { requestAIChatMessage, useAIChatAvailable } from '@/games/werewolf/services/aiChatBridge';
-import { getWerewolfUserSeat } from '@/games/werewolf/state/getWerewolfUserSeat';
+import { useAssistantAvailable } from '@/services/assistant/assistantBridge';
 import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
 import IconClipboardOutline from '~icons/ion/clipboard-outline';
@@ -69,45 +67,24 @@ export function WerewolfNotepad({
       };
 }) {
   const notepad = useNotepad(activeNotepadRoom);
-  const isAIChatAvailable = useAIChatAvailable();
+  const isAssistantAvailable = useAssistantAvailable('werewolf');
 
   const handleAIAnalysis = () => {
-    const gameState = activeNotepadRoom?.gameState ?? null;
-    // The recorder's own identity, from their seat.
-    const mySeat = getWerewolfUserSeat(gameState, activeNotepadRoom?.userId ?? null);
-    const myRole = mySeat !== null ? gameState?.players[mySeat]?.role : undefined;
-    const myRoleInfo =
-      mySeat !== null && myRole
-        ? { seat: mySeat + 1, roleName: getRoleCard(myRole).displayName }
-        : undefined;
-
-    const summary = buildNotepadSummary(
+    const notes = buildNotepadSummary(
       notepad.state,
       notepad.playerCount,
-      myRoleInfo,
       notepad.sheriffCandidateStatuses,
     );
-    if (!summary) {
+    if (notes === null) {
       showNoticeToast('笔记为空', '请先记录一些笔记再进行分析');
       return;
     }
-
-    confirmAction({
-      label: '让 AI 分析笔记',
-      body: '笔记将发送给 AI。',
-      onConfirm: () => {
-        requestAIChatMessage({
-          fullText: summary,
-          displayText: '分析我的笔记',
-          maxTokens: 10000,
-        });
-      },
-    });
+    askWerewolfAssistantToAnalyseNotes(notes);
   };
 
   const actions = (
     <>
-      {isAIChatAvailable && (
+      {isAssistantAvailable && (
         <Button variant="outline" size="sm" onClick={handleAIAnalysis}>
           <IconSparklesOutline aria-hidden />
           AI分析

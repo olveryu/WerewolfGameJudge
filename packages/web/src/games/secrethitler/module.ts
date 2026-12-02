@@ -10,6 +10,7 @@ import {
 import type { GameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
+import { secrethitlerAssistant } from './assistant/secrethitlerAssistant';
 import { SecrethitlerAudioPlayer } from './audio/secrethitlerAudioRuntime';
 import {
   parseSecrethitlerConfigRouteParams,
@@ -46,6 +47,7 @@ export const createSecrethitlerClientModule = defineClientGameModule<
   RoomScreen: SecrethitlerRoomScreen,
   config: defineSecrethitlerConfig,
   GuideScreen: SecrethitlerRulesScreen,
+  assistant: secrethitlerAssistant,
   review: secrethitlerReview,
   isUserSeated: (state, userId) => getSecrethitlerUserSeat(state, userId) !== null,
   canSwitchAccount: (state) => state.phase.kind === 'lobby',

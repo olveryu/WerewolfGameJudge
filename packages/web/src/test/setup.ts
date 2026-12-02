@@ -18,6 +18,34 @@ window.matchMedia = (query: string): MediaQueryList => ({
   dispatchEvent: () => false,
 });
 
+// jsdom has no visual viewport; tests run with no on-screen keyboard (the visual viewport is the
+// whole window). Tests that need a keyboard stub their own.
+Object.defineProperty(window, 'visualViewport', {
+  configurable: true,
+  value: Object.assign(new EventTarget(), {
+    get width() {
+      return window.innerWidth;
+    },
+    get height() {
+      return window.innerHeight;
+    },
+    offsetTop: 0,
+    offsetLeft: 0,
+    pageTop: 0,
+    pageLeft: 0,
+    scale: 1,
+    onresize: null,
+    onscroll: null,
+    onscrollend: null,
+  }),
+});
+
+// jsdom resolves neither `@property` nor `env()`: the safe-area insets the assistant bubble reads
+// (`theme/tokens.css`) are set to the no-inset value a desktop browser computes.
+for (const side of ['top', 'right', 'bottom', 'left']) {
+  document.documentElement.style.setProperty(`--assistant-safe-${side}`, '0px');
+}
+
 // The room shell owns the one status bar above the seat board; any render that stacks a second one
 // fails the test that produced it.
 function findRoomWithStackedStatusBars(): Element | undefined {

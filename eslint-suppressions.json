@@ -314,11 +314,6 @@
       "count": 1
     }
   },
-  "packages/web/src/games/werewolf/components/AIChatBubble/AIChatBubble.tsx": {
-    "no-restricted-syntax": {
-      "count": 3
-    }
-  },
   "packages/web/src/games/werewolf/components/CampDistributionBar.tsx": {
     "no-restricted-syntax": {
       "count": 1

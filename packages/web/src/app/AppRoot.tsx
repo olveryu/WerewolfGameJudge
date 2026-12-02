@@ -13,7 +13,7 @@ import { LoginDialogSlot } from '@/features/auth/LoginDialogSlot';
 import { WechatLoginEntry } from '@/features/auth/WechatLoginEntry';
 import { DailyRewardHost } from '@/features/gacha/DailyRewardHost';
 import { MaintenanceGate } from '@/features/maintenance/MaintenanceGate';
-import { ClientGameModulesProvider, ClientGameOverlays } from '@/games/clientModules';
+import { ClientGameAssistants, ClientGameModulesProvider } from '@/games/clientModules';
 
 /**
  * Root route element: app-wide providers around the active page, the loaded games' overlays, plus
@@ -43,7 +43,7 @@ function PlayerAppRoot() {
           <AccountInboxHost />
           <DailyRewardHost />
           <AppContent />
-          <ClientGameOverlays />
+          <ClientGameAssistants />
         </ClientGameModulesProvider>
         <AlertHostSlot />
         <LoginDialogSlot />

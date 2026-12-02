@@ -153,14 +153,14 @@ export function useActiveRoomAccount(): ActiveRoomAccountSnapshot {
 }
 
 /**
- * The overlays of initialized games. Each mounts only once a page has initialized that game;
- * it decides from its session when to show anything.
+ * The assistants of initialized games. Each mounts only once a page has initialized that game;
+ * it decides from its session when to show anything (one room link at a time, so one bubble).
  */
-export function ClientGameOverlays() {
+export function ClientGameAssistants() {
   const { loaded, subscribeLoaded } = useClientGameModules();
   const modules = useSyncExternalStore(subscribeLoaded, loaded);
   return modules.map((module) => {
-    const Overlay = module.appOverlay;
+    const Overlay = module.assistantOverlay;
     return Overlay === null ? null : <Overlay key={module.gameType} />;
   });
 }

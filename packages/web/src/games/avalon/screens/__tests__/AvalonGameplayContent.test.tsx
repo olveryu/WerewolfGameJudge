@@ -5,6 +5,7 @@
  * helper, so a helper bug fails the test.
  */
 
+import { getAvalonRoleDisplayName } from '@game-judge/game-engine/games/avalon/public';
 import {
   AVALON_BOARDS,
   AVALON_DEFAULT_VETO_LIMIT,
@@ -27,7 +28,6 @@ import {
 import { SETTLE_COUNTDOWN_MS } from '@game-judge/game-engine/platform/room/settleCountdown';
 import { render } from '@testing-library/react';
 
-import { getAvalonRoleDisplayName } from '../../model/avalonRoleDisplay';
 import { AvalonGameplayContent } from '../AvalonGameplayContent';
 
 function expectedBoardDescription(): string {

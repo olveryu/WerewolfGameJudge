@@ -8,6 +8,7 @@ import {
 
 import { settleDueBusinessKey, settleDueDeliveryAt } from '../../platform/gameModules/settleDue';
 import { defineWorkerGameModule } from '../../platform/gameModules/workerModule';
+import { avalonAssistantRoute } from './assistant/routes';
 import { avalonEffectSchema, handleAvalonEffect } from './effects';
 import { getAvalonPublicUserStats } from './publicUserStats';
 import {
@@ -24,7 +25,7 @@ export const avalonWorkerModule = defineWorkerGameModule({
   publicCommandSchema: avalonPublicCommandSchema,
   internalCommandSchema: avalonInternalCommandSchema,
   effectSchema: avalonEffectSchema,
-  httpRoutes: [],
+  httpRoutes: [avalonAssistantRoute],
   parsePublicUserStats: parseAvalonPublicStats,
   getPublicUserStats: getAvalonPublicUserStats,
   getEffectBusinessKey: (effect) =>
