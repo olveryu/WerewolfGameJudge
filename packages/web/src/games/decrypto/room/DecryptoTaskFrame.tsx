@@ -17,7 +17,12 @@ const STEP_STATUS_TEXT = { done: '已完成', current: '当前', upcoming: '未�
 
 function DecryptoStepBar({ steps }: { readonly steps: readonly DecryptoTaskStep[] }) {
   return (
-    <ol className="decrypto-steps" aria-label="本轮步骤" data-testid={TESTIDS.decryptoSteps}>
+    <ol
+      role="list"
+      className="decrypto-steps"
+      aria-label="本轮步骤"
+      data-testid={TESTIDS.decryptoSteps}
+    >
       {steps.map((step, index) => (
         <li
           key={step.key}

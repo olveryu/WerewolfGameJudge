@@ -1,4 +1,4 @@
-import type { DecryptoView } from '@game-judge/game-engine/games/decrypto/public';
+import type { DecryptoGame, DecryptoView } from '@game-judge/game-engine/games/decrypto/public';
 import { useEffect, useState } from 'react';
 
 import { readDecryptoTakeoverView } from '@/games/decrypto/services/decryptoTakeoverView';
@@ -9,9 +9,10 @@ import { roomScreenLog } from '@/utils/logger';
  * Keeps bot-private information bound to the exact seat and authoritative state revision.
  *
  * While a newer revision is being read, the last view of the same seat stays on screen (marked
- * loading) only if it is still at the same round and step as the public state, so a half-written
- * answer survives someone else's submission without an older step covering a newer one. Otherwise
- * the public state is shown, and private work waits behind the reading status.
+ * loading) only during a step that needs the seat's private words and only while the public state
+ * is still at that round and step, so a half-written answer survives someone else's submission
+ * without an older step covering a newer one. Public steps (reveal, results, judging) always show
+ * the current public state, so a slow or failed read never holds the host's keys.
  */
 export function useDecryptoTakeoverView({
   state,
@@ -75,10 +76,18 @@ export function useDecryptoTakeoverView({
   };
 }
 
-/** Whether two views of one game sit at the same round and step. */
+/** Steps whose work needs the controlled seat's private words. */
+const PRIVATE_STEPS: ReadonlySet<DecryptoGame['step']> = new Set([
+  'encrypt',
+  'guess',
+  'tiebreakSubmit',
+]);
+
+/** Whether an older view may stand in: same round and same private step as the public state. */
 function isSameStep(left: DecryptoView, right: DecryptoView): boolean {
   if (left.phase.kind !== 'playing' || right.phase.kind !== 'playing') return false;
   return (
+    PRIVATE_STEPS.has(right.phase.game.step) &&
     left.phase.game.round === right.phase.game.round &&
     left.phase.game.step === right.phase.game.step
   );

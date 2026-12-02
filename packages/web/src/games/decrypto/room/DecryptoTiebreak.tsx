@@ -77,7 +77,7 @@ export function DecryptoTiebreakSubmit({
         </DecryptoFooter>
       }
     >
-      <ol className="decrypto-clue-fields">
+      <ol role="list" className="decrypto-clue-fields">
         {guesses.map((word, index) => (
           <li className="decrypto-clue-field" key={index}>
             <label htmlFor={`${fieldId}-${index}`}>
@@ -138,11 +138,9 @@ export function DecryptoTiebreakJudge({
             fullWidth
             size="lg"
             data-testid={TESTIDS.decryptoSubmitJudgement}
-            aria-disabled={
-              screen.isSubmitting || screen.isTakeoverLoading || guesses === null || undefined
-            }
+            aria-disabled={screen.isSubmitting || guesses === null || undefined}
             onClick={() => {
-              if (screen.isSubmitting || screen.isTakeoverLoading || guesses === null) return;
+              if (screen.isSubmitting || guesses === null) return;
               void screen.submit(
                 '提交加赛判定',
                 { type: 'decrypto.tiebreak.judge', team, correct: [...correct] },
@@ -155,7 +153,11 @@ export function DecryptoTiebreakJudge({
         </DecryptoFooter>
       }
     >
-      <ol className="decrypto-judge-list" aria-label={`${DECRYPTO_TEAM_NAMES[team]}的加赛答案`}>
+      <ol
+        role="list"
+        className="decrypto-judge-list"
+        aria-label={`${DECRYPTO_TEAM_NAMES[team]}的加赛答案`}
+      >
         {(guesses ?? ['', '', '', '']).map((guess, index) => (
           <li key={index}>
             <Pressable
@@ -208,7 +210,7 @@ function PublicTeamAnswers({
           </span>
         )}
       </header>
-      <ol className="decrypto-judge-list">
+      <ol role="list" className="decrypto-judge-list">
         {(guesses ?? ['', '', '', '']).map((guess, index) => (
           <li key={index}>
             <span className="decrypto-judge-row" data-static>

@@ -36,6 +36,7 @@ let viewerSeat: number | null = 0;
 let controlledSeat: number | null = null;
 let isTakeoverLoading = false;
 let isTakeoverMissing = false;
+let hasTakeoverError = false;
 let isHost = true;
 const submit = vi.fn();
 const dispatch = vi.fn(async () => {
@@ -57,6 +58,7 @@ beforeEach(() => {
   controlledSeat = null;
   isTakeoverLoading = false;
   isTakeoverMissing = false;
+  hasTakeoverError = false;
   isHost = true;
   submit.mockClear();
   vi.mocked(showNoticeToast).mockClear();
@@ -128,7 +130,7 @@ vi.mock('../hooks/useDecryptoRoomState', () => ({
     controlledSeat,
     isTakeoverLoading,
     isTakeoverMissing,
-    hasTakeoverError: false,
+    hasTakeoverError,
     retryTakeover: vi.fn(),
     submit,
   }),
@@ -534,17 +536,23 @@ it('keeps the continue key with the host while the host answers for another seat
   expect(screen.getByTestId(TESTIDS.decryptoStage)).toHaveTextContent('等房主进入下一轮');
 });
 
-it('holds the continue key while a takeover refresh is still reading the current state', async () => {
+it('keeps the host’s continue key usable while a takeover read is slow or has failed', async () => {
   const user = userEvent.setup();
   state = buildDecryptoRoundCompleteTestGame(buildDecryptoTestLobby());
   viewerSeat = 2;
   controlledSeat = 2;
   isTakeoverLoading = true;
+  isTakeoverMissing = true;
+  hasTakeoverError = true;
   renderRoom();
   const continueKey = screen.getByTestId(TESTIDS.decryptoContinue);
-  expect(continueKey).toHaveAttribute('aria-disabled', 'true');
+  expect(continueKey).not.toHaveAttribute('aria-disabled');
   await user.click(continueKey);
-  expect(submit).not.toHaveBeenCalled();
+  expect(submit).toHaveBeenCalledWith(
+    '进入下一轮',
+    { type: 'decrypto.reveal.continue', gameSequence: state.gameSequence },
+    { actionKey: 'round-continue' },
+  );
 });
 
 it('lets every viewer follow the tiebreak judging while only the host marks answers', async () => {

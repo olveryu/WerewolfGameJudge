@@ -117,6 +117,27 @@ it('drops the seat’s last view once the public state has moved to another step
   expect(result.current.isMissing).toBe(true);
 });
 
+it('never stands an older view in for a public step such as the round result', async () => {
+  const result = toDecryptoTestView(buildDecryptoRoundCompleteTestGame(buildDecryptoTestLobby()));
+  const next = { ...result, phaseRevision: result.phaseRevision + 1 };
+  vi.mocked(readDecryptoTakeoverView)
+    .mockResolvedValueOnce({ seat: 2, state: result })
+    .mockReturnValueOnce(new Promise(() => undefined));
+  const hook = renderHook(
+    ({ revision, currentState }) =>
+      useDecryptoTakeoverView({
+        state: currentState,
+        revision,
+        roomCode: '1234',
+        controlledSeat: 2,
+      }),
+    { initialProps: { revision: 1, currentState: result } },
+  );
+  await waitFor(() => expect(hook.result.current.view).toBe(result));
+  hook.rerender({ revision: 2, currentState: next });
+  expect(hook.result.current.view).toBeNull();
+});
+
 it('never carries one seat’s private view over to another seat', async () => {
   const state = toDecryptoTestView(
     prepareDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby())),

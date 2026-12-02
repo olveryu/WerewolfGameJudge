@@ -115,7 +115,7 @@ function TeamResult({ game, team }: { readonly game: DecryptoGame; readonly team
       </div>
       {code !== null && clues !== null && (
         <DecryptoFold summary="看每条线索的对错">
-          <ol className="decrypto-clue-check-list">
+          <ol role="list" className="decrypto-clue-check-list">
             {clues.map((clue, index) => {
               const right = decode?.[index] === code[index];
               return (
@@ -147,8 +147,6 @@ export function DecryptoRoundResult({
   readonly task: DecryptoTask;
 }) {
   const canContinue = task.work.kind === 'result' && task.work.canContinue;
-  // A takeover refresh may still show an older snapshot; wait for the current one.
-  const isBusy = screen.isSubmitting || screen.isTakeoverLoading;
   return (
     <DecryptoTaskFrame
       task={task}
@@ -159,9 +157,9 @@ export function DecryptoRoundResult({
               fullWidth
               size="lg"
               data-testid={TESTIDS.decryptoContinue}
-              aria-disabled={isBusy || undefined}
+              aria-disabled={screen.isSubmitting || undefined}
               onClick={() => {
-                if (isBusy) return;
+                if (screen.isSubmitting) return;
                 void screen.submit(
                   '进入下一轮',
                   { type: 'decrypto.reveal.continue', gameSequence: screen.state.gameSequence },

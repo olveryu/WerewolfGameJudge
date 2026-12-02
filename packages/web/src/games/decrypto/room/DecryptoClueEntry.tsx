@@ -69,7 +69,7 @@ export function DecryptoClueEntry({
         <span>本轮密码</span>
         <DecryptoCodeDisplay code={code} label="本轮密码" testId={TESTIDS.decryptoPrivateCode} />
       </div>
-      <ol className="decrypto-clue-fields">
+      <ol role="list" className="decrypto-clue-fields">
         {code.map((number, index) => (
           <li className="decrypto-clue-field" key={index}>
             <label htmlFor={`${inputId}-${index}`}>
