@@ -142,14 +142,19 @@ function werewolfSeerFixture(stage: 'choosing' | 'result'): RoomFixture {
   const state = createBoardNightState(
     '预女猎白',
     (candidate) => {
+      // The drive walks day and night states alike; only the night's seer check is a stop.
       if (candidate.nightState?.slice.current?.stepId !== 'seerCheck') return false;
       const step = getWerewolfViewModel(candidate, { seat: 0, isHost: true }).step;
-      return (step?.pendingResult !== null) === (stage === 'result');
+      if (step === null) throw new Error('[FAIL-FAST] Seat 0 holds the seer but has no seer step');
+      return (step.pendingResult !== null) === (stage === 'result');
     },
     {},
     werewolfSeerHostAssignment(),
   );
-  if (state.nightState?.slice.deadlineMs != null) {
+  if (state.nightState === null) {
+    throw new Error('[FAIL-FAST] Werewolf seer fixture is not at night');
+  }
+  if (state.nightState.slice.deadlineMs != null) {
     throw new Error('[FAIL-FAST] Werewolf seer fixture has a countdown');
   }
   return {

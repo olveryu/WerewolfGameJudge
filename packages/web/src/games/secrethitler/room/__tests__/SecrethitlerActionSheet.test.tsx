@@ -357,11 +357,14 @@ describe('first-night portrait for the host controlling a seat', () => {
 
   it('shows a fascist’s recognition with the fascist portrait', () => {
     const { result } = controlling('fascist');
-    expect(result.current.heading?.portrait).toEqual(getRolePortrait('fascist'));
+    expect(result.current.heading).toEqual({
+      title: '坏人互认',
+      portrait: getRolePortrait('fascist'),
+    });
   });
 
   it('shows no portrait for a liberal, who takes no part', () => {
     const { result } = controlling('liberal');
-    expect(result.current.heading?.portrait ?? null).toBeNull();
+    expect(result.current.heading).toEqual({ title: '坏人互认', portrait: null });
   });
 });

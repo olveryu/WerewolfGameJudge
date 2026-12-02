@@ -160,7 +160,7 @@ mock 里并排做了五个方案：A 现行手牌、B 10 月版（座位直点 +
 实施中与原方案写法不同、由实施者选择的做法（停点 2 时已请用户过目，未被否决）：
 
 - 行动区的交互（确认、待读信息、选择中）和座位提示由各游戏作为 `RoomShell` 的属性传入
-  （`zoneInteraction`、`seatHint`、`stepTitle`），没有放进 `RoomShellModel`。
+  （`zoneInteraction`、`seatHint`、必填的 `stepHeading`），没有放进 `RoomShellModel`。
 - 狼人杀小助手气泡不按固定高度避让：行动区把自己的实际高度报给气泡，气泡出现在行动区上方，
   行动区消失后回到原位。
 - 步骤提交没有送达（网络失败）时，确认或待读信息留在行动区供重试。
@@ -704,7 +704,7 @@ export interface RoomShellModel {
 4. 组玩家段：
    - 主键：`playerActions.actions` 里 `isPending === true` 的；`group.isPending` 为真时组内全部（声明为跳过的画次键）。
    - 次键：`playerActions.actions` 里 `category === 'player'` 且非待办的；`group.isPending` 为假时组内全部。
-   - 标题：有 `group` 用 `group.label`；否则用 `input.stepTitle`（游戏传入，可为 null）。
+   - 标题：有 `group` 用 `group.label`；否则用 `input.step.title`（`input.step` 来自游戏必传的 `stepHeading`，没有当前步骤时显式为 null）；该段立绘为 `input.step.portrait`。房主段的标题与立绘恒为 null。
 5. 组房主段（`hostManagement !== null`）：
    - `resolveHostTaskView` 的结果：`action` → 一个键；`choice` → 每个选项一个键；`message` → 消息加可选的逃生次键。
    - 再加 `pendingActionKeys` 里不在任务中的操作，排在任务操作之前（沿用现在 `buildHostCards` 的顺序）。
@@ -767,7 +767,7 @@ export interface RoomShellModel {
 **狼人杀**（[werewolfRoomAdapter.ts](../packages/web/src/games/werewolf/room/werewolfRoomAdapter.ts)）：
 
 - `GameStatus.Ongoing` 分支里按动作数量分三种情况的逻辑简化成一种：始终返回 `group`（一个动作时返回 `actions`），不再判断 `step.seatSelection`。
-- `WerewolfRoomScreen.tsx` 删除 `selectionMode`、`actionSurface` 的传参，改传隐藏开关和 `stepTitle`。
+- `WerewolfRoomScreen.tsx` 删除 `selectionMode`、`actionSurface` 的传参，改传隐藏开关和 `stepHeading`。
 - 警长竞选（`sheriffElectionPlayerActions.ts`）里三处 `confirmAction` 改成声明 `confirmation`。
 
 **所有游戏的房主操作：** 共享构造函数（`buildAssignRolesAction`、`buildStartGameAction`、`buildResetToLobbyAction`、
@@ -798,7 +798,7 @@ export interface RoomShellModel {
   - `selectionMode` → 删除。原来它做两件事：手牌换成逃生牌（由「选择中」交互取代）；
     状态栏消息换成房主任务消息（改成 `RoomActionStatus` 直接读「选择中」交互的标题）。
   - `directory` 保留（改名后的类型）。
-  - 新增可选的 `stepTitle`。
+  - 新增必填的 `stepHeading: RoomStepHeading | null`（标题与立绘成对，无默认值；没有夜晚步骤的游戏显式传 null）。
 - 舞台内容的断言保留：没有玩家行动、没有房主任务。原来「舞台必须用菜单表面」的断言删除。
 - 布局属性 `data-hand-layout` 和 `--room-hand-height` 删除；座位盘不再给底部留手牌高度。
 

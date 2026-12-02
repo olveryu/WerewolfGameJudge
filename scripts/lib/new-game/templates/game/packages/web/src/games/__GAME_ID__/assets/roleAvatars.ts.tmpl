@@ -6,14 +6,19 @@
  * `getBoardRolePortraits` 只返回公开板子上可能出现的身份，绝不读玩家的秘密分配。
  * 进房间时由共享 `useRoomImagePreload` 一次预加载（见 `use__GAME_PASCAL__RoomState`）。
  */
+//#cap identityViewing
 import {
 //#cap sharedSteps
   __GAME_UPPER___TODO_NIGHT_ROLE,
 //#end
-//#cap identityViewing
   __GAME_UPPER___TODO_IDENTITY,
-//#end
 } from '@game-judge/game-engine/games/__GAME_ID__/public';
+//#end
+//#cap !identityViewing
+//#cap sharedSteps
+import { __GAME_UPPER___TODO_NIGHT_ROLE } from '@game-judge/game-engine/games/__GAME_ID__/public';
+//#end
+//#end
 
 import type { RolePortraitImage } from '@/components/RolePortrait';
 

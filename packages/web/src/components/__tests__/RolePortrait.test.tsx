@@ -21,11 +21,11 @@ describe('RolePortrait', () => {
     expect(image).toHaveClass('role-portrait');
   });
 
-  it('writes the loading attribute only for a lazy portrait', () => {
+  it('writes the loading attribute it is given', () => {
     const { rerender } = render(
       <RolePortrait image={SEER} size="md" loading="eager" testId="portrait" />,
     );
-    expect(screen.getByTestId('portrait')).not.toHaveAttribute('loading');
+    expect(screen.getByTestId('portrait')).toHaveAttribute('loading', 'eager');
     rerender(<RolePortrait image={SEER} size="md" loading="lazy" testId="portrait" />);
     expect(screen.getByTestId('portrait')).toHaveAttribute('loading', 'lazy');
   });

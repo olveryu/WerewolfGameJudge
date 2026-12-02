@@ -1,5 +1,6 @@
 import { type CSSProperties, useEffect, useRef } from 'react';
 
+import { logRolePortraitFailure } from '@/components/RolePortrait';
 import { Easing, withDelay, withSequence, withTiming } from '@/scene/timeline';
 import { TESTIDS } from '@/testids';
 
@@ -191,6 +192,7 @@ export function RevealCardFace({
     flexShrink: 0,
     transform: `scale(${hidden})`,
   };
+  const { portrait } = role;
   return (
     <div
       ref={cardRef}
@@ -217,13 +219,14 @@ export function RevealCardFace({
         ...style,
       }}
     >
-      {role.portrait !== null ? (
+      {portrait !== null ? (
         <img
           ref={(element) => {
             portraitRef.current = element;
           }}
-          src={role.portrait.url}
+          src={portrait.url}
           alt=""
+          onError={() => logRolePortraitFailure(portrait)}
           style={{ ...portraitStyle, objectFit: 'contain' }}
         />
       ) : (
