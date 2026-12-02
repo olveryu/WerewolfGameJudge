@@ -58,6 +58,8 @@ export interface DecryptoRoomScreenState {
   readonly submit: ReadyRoomSession<DecryptoView, DecryptoCommand>['submit'];
   readonly isSubmitting: boolean;
   readonly isTakeoverLoading: boolean;
+  /** The controlled seat has no private view yet (first read or a switched seat). */
+  readonly isTakeoverMissing: boolean;
   readonly hasTakeoverError: boolean;
   readonly retryTakeover: () => void;
   readonly session: DecryptoRoomSession;
@@ -195,6 +197,7 @@ export function useDecryptoRoomState(
     submit,
     isSubmitting,
     isTakeoverLoading: takeover.isLoading,
+    isTakeoverMissing: takeover.isMissing,
     hasTakeoverError: takeover.hasError,
     retryTakeover: takeover.retry,
     session,

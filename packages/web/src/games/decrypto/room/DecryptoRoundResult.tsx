@@ -86,7 +86,7 @@ function TeamResult({ game, team }: { readonly game: DecryptoGame; readonly team
         {code !== null && game.round > 1 && intercept !== null && (
           <Mark tone={wasIntercepted ? 'wrong' : 'neutral'}>
             {wasIntercepted
-              ? `✓ ${DECRYPTO_TEAM_NAMES[opponent]}拦截 +1`
+              ? `✕ 被${DECRYPTO_TEAM_NAMES[opponent]}拦截 +1`
               : `${DECRYPTO_TEAM_NAMES[opponent]}没拦到`}
           </Mark>
         )}

@@ -73,7 +73,7 @@ export interface DecryptoTaskInput {
   readonly myTeam: DecryptoTeam | null;
   /** The seat this client acts for (its own, or the bot it controls). */
   readonly seat: number | null;
-  /** The real host acting for themselves (not through a taken-over bot). */
+  /** Whether the viewer is the room host, whichever seat they are answering for. */
   readonly isHost: boolean;
 }
 
@@ -400,10 +400,8 @@ function deriveRevealOrResult(input: DecryptoTaskInput): DecryptoTask {
       hint: `现在揭晓${DECRYPTO_TEAM_NAMES[active]}`,
       tip: null,
       waitingFor: null,
-      next:
-        game.round === DECRYPTO_MAX_ROUNDS
-          ? '下一步：看结果'
-          : `下一步：本轮结果，然后进入第 ${game.round + 1} 轮`,
+      // Whether this round ends the game is unknown until every code is shown, so promise nothing.
+      next: '下一步：看本轮结果',
       work: { kind: 'reveal' },
       tint: myTeam,
     };

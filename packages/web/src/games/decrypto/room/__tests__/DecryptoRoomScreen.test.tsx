@@ -35,6 +35,7 @@ let state: DecryptoState = buildDecryptoTestLobby();
 let viewerSeat: number | null = 0;
 let controlledSeat: number | null = null;
 let isTakeoverLoading = false;
+let isTakeoverMissing = false;
 let isHost = true;
 const submit = vi.fn();
 const dispatch = vi.fn(async () => {
@@ -55,6 +56,7 @@ beforeEach(() => {
   viewerSeat = 0;
   controlledSeat = null;
   isTakeoverLoading = false;
+  isTakeoverMissing = false;
   isHost = true;
   submit.mockClear();
   vi.mocked(showNoticeToast).mockClear();
@@ -125,6 +127,7 @@ vi.mock('../hooks/useDecryptoRoomState', () => ({
     effectiveSeat: viewerSeat,
     controlledSeat,
     isTakeoverLoading,
+    isTakeoverMissing,
     hasTakeoverError: false,
     retryTakeover: vi.fn(),
     submit,
@@ -323,6 +326,46 @@ it('submits the controlled encryptor’s clues and clears drafts when changing s
   view.rerender(roomElement());
   expect(screen.queryByDisplayValue('线索1')).not.toBeInTheDocument();
   expect(screen.queryByRole('group', { name: /^本轮密码：/ })).not.toBeInTheDocument();
+});
+
+it('keeps a half-written takeover answer while a newer revision is read, and holds the submit', async () => {
+  const user = userEvent.setup();
+  state = prepareDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby(6)));
+  if (state.phase.kind !== 'playing') throw new Error('Expected gameplay');
+  const botEncryptor = Object.values(state.phase.game.encryptors ?? {}).find((seat) => seat > 1);
+  if (botEncryptor === undefined) throw new Error('Expected a bot encryptor');
+  viewerSeat = botEncryptor;
+  controlledSeat = botEncryptor;
+  const view = renderRoom();
+  const inputs = screen.getAllByRole('textbox');
+  for (const [index, input] of inputs.entries()) await user.type(input, `线索${index + 1}`);
+  isTakeoverLoading = true;
+  view.rerender(roomElement());
+  expect(screen.getByDisplayValue('线索1')).toBeInTheDocument();
+  expect(screen.queryByText('正在读取接管席位的游戏信息…')).not.toBeInTheDocument();
+  const submitClues = screen.getByRole('button', { name: '提交线索' });
+  expect(submitClues).toHaveAttribute('aria-disabled', 'true');
+  await user.click(submitClues);
+  expect(submit).not.toHaveBeenCalled();
+  isTakeoverLoading = false;
+  view.rerender(roomElement());
+  expect(screen.getByDisplayValue('线索3')).toBeInTheDocument();
+  await user.click(submitClues);
+  expect(submit).toHaveBeenCalledOnce();
+});
+
+it('shows the reading status instead of the work while a newly taken seat has no private view', () => {
+  state = prepareDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby(6)));
+  if (state.phase.kind !== 'playing') throw new Error('Expected gameplay');
+  const botEncryptor = Object.values(state.phase.game.encryptors ?? {}).find((seat) => seat > 1);
+  if (botEncryptor === undefined) throw new Error('Expected a bot encryptor');
+  viewerSeat = botEncryptor;
+  controlledSeat = botEncryptor;
+  isTakeoverLoading = true;
+  isTakeoverMissing = true;
+  renderRoom();
+  expect(screen.getByRole('status')).toHaveTextContent('正在读取接管席位的游戏信息…');
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 });
 
 function advanceReveal() {

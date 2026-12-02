@@ -173,7 +173,7 @@ function GameStage({
     isHost: screen.isHost,
   });
   const { work } = task;
-  if ((screen.hasTakeoverError || screen.isTakeoverLoading) && needsPrivateView(work))
+  if ((screen.hasTakeoverError || screen.isTakeoverMissing) && needsPrivateView(work))
     return <TakeoverStatus screen={screen} task={task} />;
   // Each surface is keyed by its round and kind so a finished step never leaks its local picks.
   const key = `${game.round}:${work.kind}`;

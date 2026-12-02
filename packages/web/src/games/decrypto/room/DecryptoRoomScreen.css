@@ -75,6 +75,8 @@
 
 .decrypto-step-mark {
   position: relative;
+  /* Above the connector line that the next step draws back to this one. */
+  z-index: var(--layer-raised);
   display: grid;
   place-items: center;
   width: var(--size-avatar-xs);
@@ -173,24 +175,20 @@
   font-weight: var(--weight-bold);
 }
 
-/* Our four words while waiting. */
+/* Our four words while waiting: plain information, never shaped like the number keys. */
 .decrypto-keywords {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-tight);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-micro) var(--space-small);
 }
 
 .decrypto-keyword {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-micro);
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
   min-width: 0;
-  padding: var(--space-small) var(--space-tight);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-card-nested);
-  background: var(--color-surface);
-  box-shadow: var(--surface-card-shadow);
-  text-align: center;
+  padding-block: var(--space-tight);
+  border-block-end: var(--border-width) solid var(--color-border-light);
   overflow-wrap: anywhere;
 }
 
