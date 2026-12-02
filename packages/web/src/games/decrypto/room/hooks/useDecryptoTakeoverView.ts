@@ -8,9 +8,10 @@ import { roomScreenLog } from '@/utils/logger';
 /**
  * Keeps bot-private information bound to the exact seat and authoritative state revision.
  *
- * While a newer revision is being read, the last view of the same seat in the same game stays on
- * screen (marked loading) so a half-written answer is not wiped by someone else's submission;
- * only a seat that has never been read shows the loading status instead of the work surface.
+ * While a newer revision is being read, the last view of the same seat stays on screen (marked
+ * loading) only if it is still at the same round and step as the public state, so a half-written
+ * answer survives someone else's submission without an older step covering a newer one. Otherwise
+ * the public state is shown, and private work waits behind the reading status.
  */
 export function useDecryptoTakeoverView({
   state,
@@ -61,7 +62,8 @@ export function useDecryptoTakeoverView({
     isControlling && result?.key === key && result.state.phaseRevision === phaseRevision
       ? result.state
       : null;
-  const view = fresh ?? (isControlling && result?.seatKey === seatKey ? result.state : null);
+  const stale = isControlling && result?.seatKey === seatKey ? result.state : null;
+  const view = fresh ?? (stale !== null && isSameStep(stale, state) ? stale : null);
   return {
     view,
     /** A newer revision is still being read; submissions wait for it. */
@@ -71,4 +73,13 @@ export function useDecryptoTakeoverView({
     hasError: failedRequest === key,
     retry: () => setAttempt((current) => current + 1),
   };
+}
+
+/** Whether two views of one game sit at the same round and step. */
+function isSameStep(left: DecryptoView, right: DecryptoView): boolean {
+  if (left.phase.kind !== 'playing' || right.phase.kind !== 'playing') return false;
+  return (
+    left.phase.game.round === right.phase.game.round &&
+    left.phase.game.step === right.phase.game.step
+  );
 }

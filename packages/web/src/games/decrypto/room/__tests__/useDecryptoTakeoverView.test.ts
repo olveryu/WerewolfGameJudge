@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 
 import { readDecryptoTakeoverView } from '@/games/decrypto/services/decryptoTakeoverView';
 import {
+  buildDecryptoRoundCompleteTestGame,
   buildDecryptoTestLobby,
   prepareDecryptoTestGame,
   startDecryptoTestGame,
@@ -90,6 +91,30 @@ it('keeps the same seat’s last view while refreshing and swaps in the matching
   await act(async () => refreshed.resolve({ seat: 2, state: next }));
   expect(result.current.view).toBe(next);
   expect(result.current.isLoading).toBe(false);
+});
+
+it('drops the seat’s last view once the public state has moved to another step', async () => {
+  const lobby = prepareDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby()));
+  const state = toDecryptoTestView(lobby);
+  const later = toDecryptoTestView(buildDecryptoRoundCompleteTestGame(buildDecryptoTestLobby()));
+  vi.mocked(readDecryptoTakeoverView)
+    .mockResolvedValueOnce({ seat: 2, state })
+    .mockReturnValueOnce(new Promise(() => undefined));
+  const { result, rerender } = renderHook(
+    ({ revision, currentState }) =>
+      useDecryptoTakeoverView({
+        state: currentState,
+        revision,
+        roomCode: '1234',
+        controlledSeat: 2,
+      }),
+    { initialProps: { revision: 1, currentState: state } },
+  );
+  await waitFor(() => expect(result.current.view).toBe(state));
+  rerender({ revision: 2, currentState: { ...later, gameSequence: state.gameSequence } });
+  expect(result.current.view).toBeNull();
+  expect(result.current.isLoading).toBe(true);
+  expect(result.current.isMissing).toBe(true);
 });
 
 it('never carries one seat’s private view over to another seat', async () => {

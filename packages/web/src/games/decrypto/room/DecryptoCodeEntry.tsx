@@ -87,6 +87,7 @@ export function DecryptoCodeEntry({
         }`;
 
   const pressCell = (index: number) => {
+    if (screen.isSubmitting) return;
     const current = choices[index];
     setActive(index);
     if (current === null) {
@@ -97,6 +98,7 @@ export function DecryptoCodeEntry({
     setAnnouncement(`第 ${index + 1} 条已清空，${current} 号可以再选`);
   };
   const pressKey = (number: number) => {
+    if (screen.isSubmitting) return;
     const usedAt = choices.indexOf(number);
     if (usedAt >= 0) {
       const reason = `${number} 号已用于第 ${usedAt + 1} 条；点那一格可清空重选`;
@@ -167,11 +169,11 @@ export function DecryptoCodeEntry({
                   cellRefs.current[index] = element;
                 }}
                 aria-current={active === index ? 'true' : undefined}
+                aria-disabled={screen.isSubmitting || undefined}
                 aria-label={`第 ${index + 1} 条线索 ${clue}：${
                   choice === null ? '未选，按号码键填入' : `已选 ${choice} 号，点按清空重选`
                 }`}
                 data-testid={TESTIDS.decryptoGuessDigit(kind, index)}
-                disabled={isBusy}
                 onClick={() => pressCell(index)}
               >
                 <span className="decrypto-cell" data-team={team} data-filled={choice !== null}>
@@ -191,7 +193,7 @@ export function DecryptoCodeEntry({
               key={number}
               pressFeedback="face"
               fullWidth
-              aria-disabled={usedAt >= 0 || undefined}
+              aria-disabled={usedAt >= 0 || screen.isSubmitting || undefined}
               aria-label={
                 kind === 'decode'
                   ? `${number} 号 ${caption}`
@@ -199,7 +201,6 @@ export function DecryptoCodeEntry({
               }
               aria-describedby={usedAt >= 0 ? `${reasonId}-${number}` : undefined}
               data-testid={TESTIDS.decryptoNumberOption(number)}
-              disabled={isBusy}
               onClick={() => pressKey(number)}
             >
               <span className="decrypto-key" data-team={team} data-used={usedAt >= 0}>
