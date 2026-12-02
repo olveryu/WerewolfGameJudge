@@ -91,14 +91,21 @@ export type PresentedAction =
       readonly hint: string | null;
     });
 
-export interface StepPresentation {
+interface StepPresentationBase {
   readonly stepId: string;
   readonly serial: number;
   readonly title: string;
-  readonly isActor: boolean;
   readonly message: string | null;
   readonly actions: readonly PresentedAction[];
   readonly pendingResult: { readonly title: string; readonly text: string } | null;
   readonly progress: { readonly done: number; readonly total: number } | null;
   readonly deadlineMs: number | null;
 }
+
+/**
+ * One viewer's view of the current step. Only an acting viewer is shown the role the step
+ * belongs to (`portraitRoleId`); everyone else gets null.
+ */
+export type StepPresentation =
+  | (StepPresentationBase & { readonly isActor: true; readonly portraitRoleId: string })
+  | (StepPresentationBase & { readonly isActor: false; readonly portraitRoleId: null });

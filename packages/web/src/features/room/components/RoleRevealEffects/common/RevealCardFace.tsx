@@ -217,12 +217,12 @@ export function RevealCardFace({
         ...style,
       }}
     >
-      {role.imageUrl !== undefined ? (
+      {role.portrait !== null ? (
         <img
           ref={(element) => {
             portraitRef.current = element;
           }}
-          src={role.imageUrl}
+          src={role.portrait.url}
           alt=""
           style={{ ...portraitStyle, objectFit: 'contain' }}
         />

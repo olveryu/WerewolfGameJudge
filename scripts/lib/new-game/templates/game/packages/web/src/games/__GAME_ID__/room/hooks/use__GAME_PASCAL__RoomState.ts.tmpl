@@ -59,7 +59,12 @@ import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import type { RoomReviewContribution } from '@/features/room/review/types';
 import { useRoomReview } from '@/features/room/review/useRoomReview';
-import { getBoardRolePortraits } from '@/games/__GAME_ID__/assets/roleAvatars';
+import {
+  getBoardRolePortraits,
+//#cap sharedSteps
+  getRolePortrait,
+//#end
+} from '@/games/__GAME_ID__/assets/roleAvatars';
 //#cap identityViewing
 import { create__GAME_PASCAL__BoardInfoSections, toRevealRoleData } from '@/games/__GAME_ID__/components/__GAME_PASCAL__RoleCardAdapter';
 //#end
@@ -240,6 +245,7 @@ export function use__GAME_PASCAL__RoomState(
     }, { controlledSeat, actionKey: submission.actionKey }),
     isSuspended: false,
     hasPendingCommand: isSubmitting,
+    resolvePortrait: getRolePortrait,
     progress: state.phase.kind === 'night' && viewModel.step !== null
       ? { current: state.phase.steps.order.findIndex((id) => id === viewModel.step?.stepId) + 1, total: state.phase.steps.order.length, label: viewModel.step.title }
       : null,

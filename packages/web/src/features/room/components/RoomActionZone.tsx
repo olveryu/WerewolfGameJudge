@@ -5,11 +5,12 @@
  */
 import './RoomActionZone.css';
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { IonIcon } from '@/components/icons/IonIcon';
 import { Pressable } from '@/components/Pressable';
+import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
 import { ACTION_UNAVAILABLE_FALLBACK_REASON } from '@/features/room/model/RoomAction';
 import type {
   RoomActionZoneModel,
@@ -66,6 +67,36 @@ function ZoneKey({
   );
 }
 
+/**
+ * The kicker and title of a step's zone, with the role the step is shown as at the end of the
+ * row. Without a portrait the heading renders exactly as it always has.
+ */
+function ZoneHead({
+  portrait,
+  motion,
+  children,
+}: {
+  readonly portrait: RolePortraitImage | null;
+  /** `result`: a step's result is announced; `submitting`: the answer is on its way. */
+  readonly motion: 'enter' | 'result' | 'submitting';
+  readonly children: ReactNode;
+}) {
+  if (portrait === null) return <>{children}</>;
+  return (
+    <div className="room-zone-head" data-motion={motion}>
+      <div className="room-zone-head-text">{children}</div>
+      <span className="room-zone-portrait-slot">
+        <RolePortrait
+          image={portrait}
+          size="lg"
+          loading="eager"
+          testId={TESTIDS.roomActionZonePortrait}
+        />
+      </span>
+    </div>
+  );
+}
+
 function ZoneHostSteps({ steps }: { readonly steps: NonNullable<RoomZoneSection['steps']> }) {
   return (
     <ol className="room-zone-steps">
@@ -109,8 +140,10 @@ function ZoneSection({
       data-owner={section.owner}
       data-testid={section.owner === 'host' ? TESTIDS.roomHostTaskCard : undefined}
     >
-      {heading !== null && <p className="room-zone-kicker">{heading}</p>}
-      {section.title !== null && <h2 className="room-zone-title">{section.title}</h2>}
+      <ZoneHead portrait={section.portrait} motion="enter">
+        {heading !== null && <p className="room-zone-kicker">{heading}</p>}
+        {section.title !== null && <h2 className="room-zone-title">{section.title}</h2>}
+      </ZoneHead>
       {section.steps !== null && <ZoneHostSteps steps={section.steps} />}
       {section.message !== null && <p className="room-zone-message">{section.message}</p>}
       {section.note !== null && <p className="room-zone-hint">{section.note}</p>}
@@ -185,10 +218,15 @@ function ZoneConfirm({
   }, []);
   return (
     <>
-      {interaction.context !== null && <p className="room-zone-kicker">{interaction.context}</p>}
-      <h2 className="room-zone-title" data-testid={TESTIDS.roomActionZonePromptTitle}>
-        {interaction.title}
-      </h2>
+      <ZoneHead
+        portrait={interaction.portrait}
+        motion={interaction.isSubmitting ? 'submitting' : 'enter'}
+      >
+        {interaction.context !== null && <p className="room-zone-kicker">{interaction.context}</p>}
+        <h2 className="room-zone-title" data-testid={TESTIDS.roomActionZonePromptTitle}>
+          {interaction.title}
+        </h2>
+      </ZoneHead>
       {interaction.body !== null && (
         <p className="room-zone-hint" data-testid={TESTIDS.roomActionZonePromptMessage}>
           {interaction.body}
@@ -232,18 +270,20 @@ function ZoneNotice({
     interaction.text.length <= NOTICE_HEADLINE_MAX_LENGTH && !interaction.text.includes('\n');
   return (
     <>
-      <p className="room-zone-kicker" data-testid={TESTIDS.roomActionZonePromptTitle}>
-        {interaction.title}
-      </p>
-      {isHeadline ? (
-        <h2 className="room-zone-title" data-testid={TESTIDS.roomActionZonePromptMessage}>
-          {interaction.text}
-        </h2>
-      ) : (
-        <p className="room-zone-notice-text" data-testid={TESTIDS.roomActionZonePromptMessage}>
-          {interaction.text}
+      <ZoneHead portrait={interaction.portrait} motion={interaction.isResult ? 'result' : 'enter'}>
+        <p className="room-zone-kicker" data-testid={TESTIDS.roomActionZonePromptTitle}>
+          {interaction.title}
         </p>
-      )}
+        {isHeadline ? (
+          <h2 className="room-zone-title" data-testid={TESTIDS.roomActionZonePromptMessage}>
+            {interaction.text}
+          </h2>
+        ) : (
+          <p className="room-zone-notice-text" data-testid={TESTIDS.roomActionZonePromptMessage}>
+            {interaction.text}
+          </p>
+        )}
+      </ZoneHead>
       <Button
         ref={acknowledgeRef}
         size="lg"
@@ -266,8 +306,10 @@ function ZoneSelecting({
   const { onCancel } = interaction;
   return (
     <>
-      {interaction.context !== null && <p className="room-zone-kicker">{interaction.context}</p>}
-      <h2 className="room-zone-title">{interaction.title}</h2>
+      <ZoneHead portrait={interaction.portrait} motion="enter">
+        {interaction.context !== null && <p className="room-zone-kicker">{interaction.context}</p>}
+        <h2 className="room-zone-title">{interaction.title}</h2>
+      </ZoneHead>
       <div className="room-zone-answer-row" data-single={onCancel === null}>
         {onCancel !== null && (
           <Button

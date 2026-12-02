@@ -14,8 +14,8 @@ import type {
   EncyclopediaFactionColorKey,
   EncyclopediaRoleSource,
 } from '@/features/encyclopedia/encyclopediaSource';
-import { getRoleAvatar } from '@/games/werewolf/assets/roleAvatars';
-import { getRoleBadge } from '@/games/werewolf/assets/roleBadges';
+import { getRolePortrait } from '@/games/werewolf/assets/roleAvatars';
+import { getRoleBadgePortrait } from '@/games/werewolf/assets/roleBadges';
 import { getFactionName } from '@/games/werewolf/components/roleDisplayUtils';
 import { toWerewolfDescriptionFields } from '@/games/werewolf/components/WerewolfRoleCardAdapter';
 
@@ -55,8 +55,8 @@ export const WEREWOLF_ENCYCLOPEDIA_SOURCE: EncyclopediaRoleSource = {
         label: TAG_LABELS[tag],
         colorKey: TAG_COLOR_KEY[tag],
       })),
-      listImage: getRoleBadge(roleId),
-      detailImage: getRoleAvatar(roleId),
+      listPortrait: getRoleBadgePortrait(roleId),
+      detailPortrait: getRolePortrait(roleId),
     };
   }),
   factionGroups: FACTION_SECTIONS.map((config) => ({

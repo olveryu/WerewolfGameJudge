@@ -38,7 +38,7 @@ function menuOf(overrides: Partial<RoomMenuInput> = {}) {
     playerActions: base.playerActions,
     hostManagement: base.hostManagement,
     interaction: null,
-    stepTitle: null,
+    step: null,
     seatHint: null,
   };
   return buildRoomMenu({ ...base, zoneKeyIds: listRoomZoneKeyIds(zoneInput) });

@@ -152,6 +152,7 @@ export const TESTIDS = {
   roomActionZoneConfirm: 'room-action-zone-confirm',
   roomActionZoneCancel: 'room-action-zone-cancel',
   roomActionZoneAcknowledge: 'room-action-zone-acknowledge',
+  roomActionZonePortrait: 'room-action-zone-portrait',
   /** The title of the question or notice the zone presents in place (absent while it shows keys). */
   roomActionZonePromptTitle: 'room-action-zone-prompt-title',
   roomActionZonePromptMessage: 'room-action-zone-prompt-message',

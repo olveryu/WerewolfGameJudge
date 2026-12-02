@@ -57,6 +57,13 @@ export const AVALON_ROLES = [
 ] as const;
 export type AvalonRoleId = (typeof AVALON_ROLES)[number];
 
+/** Narrows a role id read from outside the engine; an id no Avalon role has is a broken input. */
+export function parseAvalonRoleId(value: string): AvalonRoleId {
+  const roleId = AVALON_ROLES.find((role) => role === value);
+  if (roleId === undefined) throw new Error(`[FAIL-FAST] Unknown Avalon role: ${value}`);
+  return roleId;
+}
+
 const AVALON_EVIL_ROLES: readonly AvalonRoleId[] = [
   'morgana',
   'assassin',

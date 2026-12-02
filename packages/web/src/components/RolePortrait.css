@@ -1,0 +1,22 @@
+/* A role's hand-drawn art. The source is a square with transparent corners: no rounding, no crop. */
+.role-portrait {
+  display: block;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.role-portrait[data-size='md'] {
+  inline-size: var(--size-avatar-md);
+  block-size: var(--size-avatar-md);
+}
+
+.role-portrait[data-size='lg'] {
+  inline-size: var(--size-avatar-lg);
+  block-size: var(--size-avatar-lg);
+}
+
+/* Height follows from the width/height attributes' square ratio. */
+.role-portrait[data-size='card'] {
+  inline-size: var(--size-role-portrait-card);
+  block-size: auto;
+}

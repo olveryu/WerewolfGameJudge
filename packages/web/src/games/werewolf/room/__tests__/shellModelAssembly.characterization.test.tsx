@@ -17,7 +17,7 @@ import {
   type WerewolfRoomMock,
   type WerewolfRoomMockOptions,
 } from '@/games/werewolf/room/__tests__/harness';
-import { createBoardNightState } from '@/games/werewolf/room/__tests__/harness/boardNightScenarios';
+import { createBoardNightState } from '@/games/werewolf/room/__tests__/harness/engineNight';
 import { TESTIDS } from '@/testids';
 
 const shellProbe = vi.hoisted(() => ({ model: null as RoomShellModel | null }));

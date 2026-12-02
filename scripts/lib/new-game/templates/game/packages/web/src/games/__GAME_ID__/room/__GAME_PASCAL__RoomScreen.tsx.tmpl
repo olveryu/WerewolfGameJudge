@@ -144,8 +144,12 @@ function __GAME_PASCAL__RoomContent(
 //#cap sharedSteps
       // The step's question, private notice and seat hint are shown by the action zone in place.
       zoneInteraction={screen.stepInteraction.interaction}
-      stepTitle={screen.stepInteraction.title}
+      stepHeading={screen.stepInteraction.heading}
       seatHint={screen.stepInteraction.seatHint}
+//#end
+//#cap !sharedSteps
+      // No shared night steps in this game.
+      stepHeading={null}
 //#end
       directory={{
         main: [],

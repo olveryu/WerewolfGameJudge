@@ -30,7 +30,7 @@ function input(overrides: Partial<RoomActionZoneInput> = {}): RoomActionZoneInpu
     playerActions: { message: null, progress: null, actions: [], group: null },
     hostManagement: null,
     interaction: null,
-    stepTitle: null,
+    step: null,
     seatHint: null,
     ...overrides,
   };
@@ -81,7 +81,7 @@ describe('buildRoomActionZone', () => {
 
   it('lays a pending group out flat under its label, with the declining action quieter', () => {
     const zoneInput = input({
-      stepTitle: '不会用到',
+      step: { title: '不会用到', portrait: null },
       playerActions: {
         message: null,
         progress: null,
@@ -104,12 +104,14 @@ describe('buildRoomActionZone', () => {
   });
 
   it('titles ungrouped actions with the step and shows only the seat hint when seats take the tap', () => {
-    const zone = choices(input({ stepTitle: '预言家行动', seatHint: '点座位查验' }));
+    const zone = choices(
+      input({ step: { title: '预言家行动', portrait: null }, seatHint: '点座位查验' }),
+    );
     expect(zone.sections).toMatchObject([{ owner: 'player', title: '预言家行动', keys: [] }]);
     expect(zone.seatHint).toBe('点座位查验');
     const titled = choices(
       input({
-        stepTitle: '猎人行动',
+        step: { title: '猎人行动', portrait: null },
         playerActions: {
           message: null,
           progress: null,
@@ -174,6 +176,8 @@ describe('buildRoomActionZone', () => {
   it('shows an interaction in place of the choices and nothing while narration plays', () => {
     const interaction: RoomZoneInteraction = {
       kind: 'notice',
+      portrait: null,
+      isResult: true,
       title: '查验结果',
       text: '5号是好人',
       isSubmitting: false,

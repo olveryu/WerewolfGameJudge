@@ -7,10 +7,10 @@ import {
   tapSeat,
 } from '@/games/werewolf/room/__tests__/harness';
 import {
-  createBoardNightState,
   mountBoardNightState,
   pressStepAction,
 } from '@/games/werewolf/room/__tests__/harness/boardNightScenarios';
+import { createBoardNightState } from '@/games/werewolf/room/__tests__/harness/engineNight';
 import { TESTIDS } from '@/testids';
 
 vi.mock('@/contexts/AuthContext', () => import('./harness/testAuthContext'));

@@ -34,7 +34,7 @@ import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { isAudioPlaybackLocked } from '@/features/room/model/audioPlaybackLock';
 import { resolveEquippedRevealEffect } from '@/features/room/model/resolveEquippedRevealEffect';
 import type { RevealRoleData } from '@/features/room/model/RevealRoleData';
-import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
+import type { RoomStepHeading, RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
 import {
   createShareRoomCapability,
   type RoomCapabilities,
@@ -109,10 +109,10 @@ export interface AvalonRoomScreenState {
   readonly setQuestModalOpen: Dispatch<SetStateAction<boolean>>;
   /** 提前刺杀选人模式：行动区「刺杀」键开启，座位盘点选由 Screen 的 seatPickHandler 消费，选中后在行动区就地确认。 */
   readonly strikePickMode: boolean;
-  /** The night step's confirmation or private notice in progress, its name and its seat hint. */
+  /** The night step's confirmation or private notice in progress, its heading and seat hint. */
   readonly nightZone: {
     readonly interaction: RoomZoneInteraction | null;
-    readonly title: string | null;
+    readonly heading: RoomStepHeading | null;
     readonly seatHint: string | null;
   };
   readonly setStrikePickMode: Dispatch<SetStateAction<boolean>>;
@@ -348,7 +348,7 @@ export function useAvalonRoomState(
     viewModel,
     nightZone: {
       interaction: nightInteraction.interaction,
-      title: nightInteraction.title,
+      heading: nightInteraction.heading,
       seatHint: nightInteraction.seatHint,
     },
     roomCode: room.roomCode,

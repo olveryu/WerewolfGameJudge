@@ -186,9 +186,13 @@ export interface WerewolfRoleStepContext extends StepContextBase<
   readonly bottomCardsOf: (seat: number, roleId: string) => readonly WerewolfBottomCard[];
 }
 
+/**
+ * A step as a role module writes it. It names no portrait: the role a step is shown as follows
+ * from the role that owns it, so `nightPlan` attaches it once for every step (`WerewolfRoleStep`).
+ */
 export type WerewolfRoleStepDefinition = Omit<
   StepDefinition<string, WerewolfRoleStepContext, WerewolfNightFacts, WerewolfRoleStepResult>,
-  'audio'
+  'audio' | 'portrait'
 > & {
   readonly audio: WerewolfStepAudio<WerewolfRoleStepContext>;
   /** What this step did stays in force when its actor is converted later the same night. */

@@ -19,6 +19,11 @@ import {
   drawGuessEngine,
   type DrawGuessState,
 } from '../../packages/game-engine/src/games/drawguess/public';
+import {
+  getWerewolfViewModel,
+  PRESET_TEMPLATES,
+  type RoleId,
+} from '../../packages/game-engine/src/games/werewolf/public';
 import type { BaseGameState } from '../../packages/game-engine/src/platform/protocol/roomSnapshot';
 import {
   createRoomSnapshot,
@@ -32,6 +37,7 @@ import {
   parseClientFrame,
 } from '../../packages/game-engine/src/platform/realtime/protocol';
 import { createEngineGame } from '../../packages/web/src/games/werewolf/room/__tests__/harness/engineGame';
+import { createBoardNightState } from '../../packages/web/src/games/werewolf/room/__tests__/harness/engineNight';
 import { playAvalonTestGame } from '../../packages/web/src/test-utils/avalonState';
 
 /** The room identity a fixture was built for, rebound to the real room on the page. */
@@ -118,6 +124,49 @@ export function werewolfTwelveSeatNightFixture(): RoomFixture {
     identity: { roomCode: '1234', hostUserId: 'host-uid' },
     countdownCaptureAtMs: null,
   };
+}
+
+/** The 预女猎白 deal with the seer at seat 0, the host's seat, so the host's view is the seer's. */
+function werewolfSeerHostAssignment(): ReadonlyMap<number, RoleId> {
+  const preset = PRESET_TEMPLATES.find((template) => template.name === '预女猎白');
+  if (preset === undefined) throw new Error('[FAIL-FAST] Missing 预女猎白 preset');
+  const seerSeat = preset.roles.indexOf('seer');
+  if (seerSeat < 0) throw new Error('[FAIL-FAST] 预女猎白 has no seer');
+  const roles = [...preset.roles];
+  [roles[0], roles[seerSeat]] = [roles[seerSeat]!, roles[0]!];
+  return new Map(roles.map((role, seat) => [seat, role]));
+}
+
+/** The first night parked on the seer's check, before (`choosing`) or after (`result`) it. */
+function werewolfSeerFixture(stage: 'choosing' | 'result'): RoomFixture {
+  const state = createBoardNightState(
+    '预女猎白',
+    (candidate) => {
+      if (candidate.nightState?.slice.current?.stepId !== 'seerCheck') return false;
+      const step = getWerewolfViewModel(candidate, { seat: 0, isHost: true }).step;
+      return (step?.pendingResult !== null) === (stage === 'result');
+    },
+    {},
+    werewolfSeerHostAssignment(),
+  );
+  if (state.nightState?.slice.deadlineMs != null) {
+    throw new Error('[FAIL-FAST] Werewolf seer fixture has a countdown');
+  }
+  return {
+    state,
+    identity: { roomCode: '1234', hostUserId: 'host-uid' },
+    countdownCaptureAtMs: null,
+  };
+}
+
+/** Werewolf 预女猎白, twelve seats: the host is the seer, choosing whom to check. */
+export function werewolfSeerChoosingFixture(): RoomFixture {
+  return werewolfSeerFixture('choosing');
+}
+
+/** Werewolf 预女猎白, twelve seats: the host is the seer, reading the check's result. */
+export function werewolfSeerResultFixture(): RoomFixture {
+  return werewolfSeerFixture('result');
 }
 
 function drawingCaptureAt(deadlineAt: number | null): number {

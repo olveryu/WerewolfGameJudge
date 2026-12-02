@@ -106,4 +106,5 @@ export {
   isAvalonQuestRound,
   isAvalonVetoLimit,
   isValidAvalonConfig,
+  parseAvalonRoleId,
 } from './state/types';

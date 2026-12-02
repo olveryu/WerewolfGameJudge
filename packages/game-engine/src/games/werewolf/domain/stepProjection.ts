@@ -7,6 +7,7 @@ import {
   type StepPresentation,
   type StepSubmission,
 } from '../../../platform/steps';
+import { getWerewolfShownRoleId } from '../roles/catalog';
 import {
   getWerewolfRoleDefinition,
   getWerewolfStepOwnerRoleId,
@@ -53,9 +54,8 @@ export function getWerewolfNightProgress(state: GameState): WerewolfNightProgres
   if (ownerRoleId === null) {
     throw new Error(`[FAIL-FAST] Night step ${current.stepId} has no role on this board`);
   }
-  const owner = getWerewolfRoleDefinition(ownerRoleId);
   // A disguised role is announced under the name it is disguised as.
-  const name = getWerewolfRoleDefinition(owner.traits.displayAs ?? ownerRoleId).card.name;
+  const name = getWerewolfRoleDefinition(getWerewolfShownRoleId(ownerRoleId)).card.name;
   const number = state.seerLabelMap?.[ownerRoleId];
   return {
     current: current.serial,

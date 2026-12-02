@@ -14,8 +14,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { Button } from '@/components/Button';
+import { RolePortrait } from '@/components/RolePortrait';
 import { gameGuidePath } from '@/features/navigation/model/gamePaths';
-import { getRoleAvatar } from '@/games/werewolf/assets/roleAvatars';
+import { getRolePortrait } from '@/games/werewolf/assets/roleAvatars';
 import { TESTIDS } from '@/testids';
 import { HOME_SPOTLIGHT_FLIP_MS } from '@/theme/motion';
 import IconChevronForward from '~icons/ion/chevron-forward';
@@ -110,7 +111,7 @@ export function WerewolfHomeSpotlight() {
           inert={!showsFront}
         >
           <div className="werewolf-spotlight-row" data-testid={TESTIDS.homeSpotlightRole}>
-            <img className="werewolf-spotlight-avatar" src={getRoleAvatar(roleId)} alt="" />
+            <RolePortrait image={getRolePortrait(roleId)} size="lg" loading="eager" />
             <div className="werewolf-spotlight-info">
               <div className="werewolf-spotlight-name-row">
                 <span className="werewolf-spotlight-name">{role.displayName}</span>

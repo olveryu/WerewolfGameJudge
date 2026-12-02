@@ -20,6 +20,11 @@ export interface StepLock {
 export interface StepDefinition<TStepId extends string, TContext, TFacts, TResult> {
   readonly id: TStepId;
   readonly title: string;
+  /**
+   * The role id (of the game's own role catalogue) this step is shown as to an acting viewer.
+   * Read only for actors (presentation.ts); a step that cannot name its actor's role throws.
+   */
+  readonly portrait: (context: TContext) => string;
   readonly audio: (context: TContext) => {
     readonly begin: string | null;
     readonly end: string | null;

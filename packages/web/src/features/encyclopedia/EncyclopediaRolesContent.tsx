@@ -178,7 +178,7 @@ function EncyclopediaRoleIntro({
         id: entry.id,
         name: entry.displayName,
         alignment: entry.factionColorKey,
-        imageUrl: entry.detailImage,
+        portrait: entry.detailPortrait,
         factionName: entry.factionLabel,
         description: entry.structuredFields.length > 0 ? entry.structuredFields : entry.description,
       }}

@@ -21,7 +21,7 @@ import type {
   RevealAlignment,
   RevealRoleData,
 } from '@/features/room/model/RevealRoleData';
-import { getRoleAvatar } from '@/games/werewolf/assets/roleAvatars';
+import { getRolePortrait } from '@/games/werewolf/assets/roleAvatars';
 import { getFactionName } from '@/games/werewolf/components/roleDisplayUtils';
 
 /** 阵营映射：按 faction 直接映射（隐狼 faction=Wolf，显示狼红色）。 */
@@ -122,7 +122,7 @@ export function toRevealRoleData(
     displayId,
     name,
     alignment: getAlignment(displayId),
-    imageUrl: getRoleAvatar(displayId),
+    portrait: getRolePortrait(displayId),
     description: fields.length > 0 ? fields : undefined,
     factionName: getFactionName(displayId),
   };

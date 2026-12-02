@@ -286,6 +286,13 @@ its render probe (`e2e/visual/avatarShapeProbe.ts`) measures every resting avata
 `avatarShape.contract.test.ts` pins the values; the frame geometry tests
 (`packages/web/src/scene/frames/__tests__/frameBox.test.ts`) pin the frames to the same corner.
 
+Role portraits (a role's art, never a user's avatar) render only through
+`components/RolePortrait.tsx` (`RolePortrait`, sizes `md`, `lg` and `card`), fed a
+`RolePortraitImage` from the game's `getRolePortrait`; `--size-role-portrait-card` is the
+portrait's width on a role card. Its sheet is locked (`SHARED_COMPONENT_CLASSES`) and ESLint
+rejects an `<img>` whose source is a `getRoleAvatar` / `getRoleBadge` call. A failed load is a
+warning in the `Asset` log, with no substitute image.
+
 ## 动效
 
 Motion is timed by purpose, from `packages/web/src/theme/tokens.css`:

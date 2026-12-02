@@ -45,6 +45,7 @@ const copy = defineCopy({ resultTitle: 'Result' });
 const definition: StepDefinition<TestStepId, TestContext, TestFacts, string> = {
   id: 'pick',
   title: 'Test',
+  portrait: () => 'seer',
   audio: () => ({ begin: 'seer', end: 'seer' }),
   actors: () => [0],
   actions: [
@@ -170,6 +171,32 @@ describe('platform step runtime', () => {
         audio: [{ audioKey: 'seer', isEndAudio: true }, { audioKey: NIGHT_END_AUDIO_KEY }],
       },
     ]);
+  });
+
+  it('shows the step as its portrait role only to an actor', () => {
+    const state = createState();
+    const seen: Array<number | null> = [];
+    const portraitRuntime = runtimeWithDefinition({
+      ...definition,
+      portrait: ({ seat }) => {
+        seen.push(seat);
+        return seat === 0 ? 'seer' : 'drunkSeer';
+      },
+    });
+    expect(presentStep(portraitRuntime, state, 0)).toMatchObject({
+      isActor: true,
+      portraitRoleId: 'seer',
+    });
+    expect(presentStep(portraitRuntime, state, 1)).toMatchObject({
+      isActor: false,
+      portraitRoleId: null,
+    });
+    expect(presentStep(portraitRuntime, state, null)).toMatchObject({
+      isActor: false,
+      portraitRoleId: null,
+    });
+    // A non-actor's view never asks the step who it is shown as.
+    expect(seen).toEqual([0]);
   });
 
   it('rejects stale step serials and invalid seat counts', () => {

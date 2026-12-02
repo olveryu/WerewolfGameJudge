@@ -79,6 +79,8 @@ function ToolboxRoomContent(
   return (
     <RoomShell
       model={screen.shellModel}
+      // No shared night steps in this game.
+      stepHeading={null}
       phaseLabel={isPreparing ? '待开始' : '使用中'}
       directory={{
         main: [],

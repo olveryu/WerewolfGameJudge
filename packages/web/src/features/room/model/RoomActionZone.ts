@@ -7,6 +7,8 @@
  * host's current task stands under it, and everything else belongs to the menu.
  */
 
+import type { RolePortraitImage } from '@/components/RolePortrait';
+
 import { resolveHostTaskView, type RoomHostTaskView } from './resolveHostTaskView';
 import {
   resolveCommandActionState,
@@ -37,6 +39,8 @@ export interface RoomZoneSection {
   readonly owner: 'player' | 'host';
   /** The step or group the keys belong to; null when the keys name themselves. */
   readonly title: string | null;
+  /** The role the viewer's step is shown as; null for the host's task and outside a step. */
+  readonly portrait: RolePortraitImage | null;
   /** The host task's message; a player's guidance stays in the status bar. */
   readonly message: string | null;
   readonly note: string | null;
@@ -45,10 +49,22 @@ export interface RoomZoneSection {
   readonly keys: readonly RoomZoneKey[];
 }
 
-/** An interaction in progress. It replaces the zone's choices until it ends. */
+/** The viewer's current step as the zone heads it: its title and the role it is shown as. */
+export interface RoomStepHeading {
+  readonly title: string;
+  /** Null when the viewer is not this step's actor, or the step is not a role's (a day power). */
+  readonly portrait: RolePortraitImage | null;
+}
+
+/**
+ * An interaction in progress. It replaces the zone's choices until it ends. `portrait` is the
+ * role whose step asks it; null when the interaction is not a role's night step (a room key's
+ * confirmation, a day power, an endgame choice).
+ */
 export type RoomZoneInteraction =
   | {
       readonly kind: 'confirm';
+      readonly portrait: RolePortraitImage | null;
       /** The step the question belongs to; null when the question stands alone. */
       readonly context: string | null;
       readonly title: string;
@@ -61,6 +77,9 @@ export type RoomZoneInteraction =
     }
   | {
       readonly kind: 'notice';
+      readonly portrait: RolePortraitImage | null;
+      /** A step's result being announced, rather than information to read. */
+      readonly isResult: boolean;
       readonly title: string;
       readonly text: string;
       readonly isSubmitting: boolean;
@@ -68,6 +87,7 @@ export type RoomZoneInteraction =
     }
   | {
       readonly kind: 'selecting';
+      readonly portrait: RolePortraitImage | null;
       readonly context: string | null;
       readonly title: string;
       readonly confirmLabel: string;
@@ -96,8 +116,8 @@ export interface RoomActionZoneInput {
   readonly playerActions: RoomPlayerActionModel;
   readonly hostManagement: RoomHostManagementModel | null;
   readonly interaction: RoomZoneInteraction | null;
-  /** The viewer's current step, used as the title when the actions are not grouped. */
-  readonly stepTitle: string | null;
+  /** The viewer's current step: the title when the actions are not grouped, and its portrait. */
+  readonly step: RoomStepHeading | null;
   readonly seatHint: string | null;
 }
 
@@ -188,7 +208,8 @@ function buildPlayerSection(input: RoomActionZoneInput): RoomZoneSection | null 
   if (allKeys.length === 0 && input.seatHint === null) return null;
   return {
     owner: 'player',
-    title: group?.label ?? input.stepTitle,
+    title: group?.label ?? (input.step === null ? null : input.step.title),
+    portrait: input.step === null ? null : input.step.portrait,
     message: null,
     note: null,
     steps: null,
@@ -249,6 +270,7 @@ function buildHostSection(input: RoomActionZoneInput): RoomZoneSection | null {
   return {
     owner: 'host',
     title: null,
+    portrait: null,
     message,
     note: task?.note ?? null,
     steps: task?.steps ?? null,

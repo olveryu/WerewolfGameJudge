@@ -143,14 +143,24 @@ function requireViewerSeat(context: AvalonNightStepContext): number {
   return context.seat;
 }
 
+function requireViewerRole(context: AvalonNightStepContext): AvalonRoleId {
+  const seat = requireViewerSeat(context);
+  const role = context.state.roles[seat];
+  if (role === undefined) throw new Error(`[FAIL-FAST] Avalon night viewer ${seat} has no role`);
+  return role;
+}
+
 function defineRevealStep(input: {
   readonly id: AvalonNightStep;
   readonly title: string;
+  /** The role this step is shown as to its viewer. */
+  readonly portrait: (context: AvalonNightStepContext) => AvalonRoleId;
   readonly content: (context: AvalonNightStepContext) => string;
 }): AvalonNightStepDefinition {
   return {
     id: input.id,
     title: input.title,
+    portrait: input.portrait,
     audio: (context) => getAvalonNightStepAudio(input.id, context.state.roles),
     actors: (context) => getAvalonNightParticipants(context.state.roles, input.id),
     actions: [
@@ -173,6 +183,8 @@ export const AVALON_NIGHT_STEP_DEFINITIONS: Readonly<
   evilReveal: defineRevealStep({
     id: 'evilReveal',
     title: COPY.evilRevealTitle,
+    // Each evil viewer sees their own role; the step names no one else's.
+    portrait: requireViewerRole,
     content: (context) =>
       renderCopy(COPY.evilPeers, {
         seats: formatSeatList(
@@ -184,6 +196,7 @@ export const AVALON_NIGHT_STEP_DEFINITIONS: Readonly<
   merlinReveal: defineRevealStep({
     id: 'merlinReveal',
     title: COPY.merlinRevealTitle,
+    portrait: () => 'merlin',
     content: (context) =>
       renderCopy(COPY.merlinSees, {
         seats: formatSeatList(context.state, context.state.nightInfo.merlinSees),
@@ -192,6 +205,7 @@ export const AVALON_NIGHT_STEP_DEFINITIONS: Readonly<
   percivalReveal: defineRevealStep({
     id: 'percivalReveal',
     title: COPY.percivalRevealTitle,
+    portrait: () => 'percival',
     content: (context) =>
       renderCopy(COPY.percivalSees, {
         seats: formatSeatList(context.state, context.state.nightInfo.percivalSees),

@@ -10,7 +10,7 @@ import { act, renderHook } from '@testing-library/react';
 
 import type { WerewolfAudioRuntime } from '@/games/werewolf/audio/WerewolfAudioPlayer';
 import type { WerewolfSubmit } from '@/games/werewolf/model/WerewolfRoomSession';
-import { createBoardNightState } from '@/games/werewolf/room/__tests__/harness/boardNightScenarios';
+import { createBoardNightState } from '@/games/werewolf/room/__tests__/harness/engineNight';
 import { createFakeBgm } from '@/test-utils/fakeBgm';
 import { buildWerewolfTestState } from '@/test-utils/werewolfState';
 

@@ -6,7 +6,13 @@ import { TESTIDS } from '@/testids';
 
 import { RoleIntroSheet } from '../RoleIntroSheet';
 
-const ROLE = { id: 'seer', name: '预言家', alignment: 'god', description: '每晚查验一人' } as const;
+const ROLE = {
+  id: 'seer',
+  name: '预言家',
+  alignment: 'god',
+  portrait: null,
+  description: '每晚查验一人',
+} as const;
 
 describe('RoleIntroSheet', () => {
   it('shows the card with the game footer and closes from its corner key', async () => {

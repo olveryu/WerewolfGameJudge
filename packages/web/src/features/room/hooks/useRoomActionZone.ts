@@ -56,6 +56,8 @@ export function useRoomActionZone(zone: RoomActionZoneModel): {
       kind: 'interaction',
       interaction: {
         kind: 'confirm',
+        // A key's confirmation is not a role's step, even when a host key is pressed at night.
+        portrait: null,
         context: null,
         title: confirmation.title.endsWith('？') ? confirmation.title : `${confirmation.title}？`,
         body: confirmation.body ?? null,

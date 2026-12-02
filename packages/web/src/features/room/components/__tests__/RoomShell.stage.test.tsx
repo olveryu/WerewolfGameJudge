@@ -52,12 +52,18 @@ const EMPTY_DIRECTORY: RoomMenuDirectory = {
   openConfiguration: null,
 };
 
-type TestRoomShellProps = Omit<ComponentProps<typeof RoomShell>, 'directory'> & {
+type TestRoomShellProps = Omit<ComponentProps<typeof RoomShell>, 'directory' | 'stepHeading'> & {
   readonly directory?: RoomMenuDirectory;
+  readonly stepHeading?: ComponentProps<typeof RoomShell>['stepHeading'];
 };
 
-function TestRoomShell({ directory = EMPTY_DIRECTORY, ...props }: TestRoomShellProps) {
-  return <RoomShell {...props} directory={directory} />;
+/** These cases exercise the shell without a shared step unless one says otherwise. */
+function TestRoomShell({
+  directory = EMPTY_DIRECTORY,
+  stepHeading = null,
+  ...props
+}: TestRoomShellProps) {
+  return <RoomShell {...props} directory={directory} stepHeading={stepHeading} />;
 }
 
 const HUD: RoomStageHudModel = {

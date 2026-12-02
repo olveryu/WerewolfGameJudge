@@ -45,8 +45,8 @@ import {
 import { BoardStatusPreview } from '@/test-utils/boardStatus';
 
 import { verifyCatalogue } from '../../../../../../../../scripts/lib/catalogues/verify.mjs';
-import { playBoardNightGame } from '../../__tests__/harness/boardNightScenarios';
 import type { EngineGame } from '../../__tests__/harness/engineGame';
+import { playBoardNightGame } from '../../__tests__/harness/engineNight';
 
 type Phase = SheriffElectionState['phase'];
 
@@ -291,7 +291,15 @@ function pressOf(key: RoomZoneKey): string {
     kind: 'choices',
     seatHint: null,
     sections: [
-      { owner: 'player', title: null, message: null, note: null, steps: null, keys: [key] },
+      {
+        owner: 'player',
+        title: null,
+        portrait: null,
+        message: null,
+        note: null,
+        steps: null,
+        keys: [key],
+      },
     ],
   };
   const hook = renderHook(() => useRoomActionZone(zone));
@@ -381,7 +389,7 @@ function observe(state: GameState, moment: string, seat: number | null): Sightin
       playerActions: dock,
       hostManagement: null,
       interaction: null,
-      stepTitle: null,
+      step: null,
       seatHint: null,
     });
     const zoneKeys =

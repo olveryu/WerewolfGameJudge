@@ -1,3 +1,5 @@
+import type { RolePortraitImage } from '@/components/RolePortrait';
+
 import fascist from '../../../../../../assets/avatars/web/fascist.webp';
 import hitler from '../../../../../../assets/avatars/web/hitler.webp';
 import liberal from '../../../../../../assets/avatars/web/liberal.webp';
@@ -16,6 +18,11 @@ export function getRoleAvatar(roleId: string): string {
   if (image === undefined)
     throw new Error(`[FAIL-FAST] Missing Secret Hitler portrait for ${roleId}`);
   return image;
+}
+
+/** The one way a Secret Hitler identity becomes a portrait. */
+export function getRolePortrait(roleId: string): RolePortraitImage {
+  return { gameType: 'secrethitler', roleId, url: getRoleAvatar(roleId) };
 }
 
 /** The public board can display any of the game's role portraits. */

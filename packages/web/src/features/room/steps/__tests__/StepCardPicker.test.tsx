@@ -16,6 +16,7 @@ const CARDS = [
 function model(overrides: Partial<StepCardPickerModel> = {}): StepCardPickerModel {
   return {
     title: '选择卡牌',
+    portrait: { gameType: 'werewolf', roleId: 'thief', url: '/portraits/thief.webp' },
     hint: '选择一张',
     cards: CARDS,
     selectedIndex: null,

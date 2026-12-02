@@ -17,7 +17,7 @@ import type {
 import { formatRoomSeat } from '@/features/room/model/RoomSeatDataSource';
 import { TESTIDS } from '@/testids';
 
-import { getRoleAvatar } from '../../assets/roleAvatars';
+import { getRolePortrait } from '../../assets/roleAvatars';
 import { FIB_DEFINITION_LABELS, getFibRoleName } from '../fibRoomAdapter';
 import { formatFibWordPinyin } from '../formatFibWordPinyin';
 
@@ -73,7 +73,7 @@ export function toFibRolePreviewData(role: FibRole): RevealRoleData {
     id: `fibking-${role}`,
     name: getFibRoleName(role),
     alignment: getFibRoleAlignment(role),
-    imageUrl: getRoleAvatar(role),
+    portrait: getRolePortrait(role),
     description: [
       {
         label: '角色说明',
@@ -138,7 +138,7 @@ export function toFibRevealRoleData(view: FibRoundView): RevealRoleData {
     id: 'fibking-identity',
     name: roleName,
     alignment: getAlignment(view),
-    ...(view.viewerRole === null ? {} : { imageUrl: getRoleAvatar(view.viewerRole) }),
+    portrait: view.viewerRole === null ? null : getRolePortrait(view.viewerRole),
     factionName: eyebrow,
     description: fields,
   };
@@ -154,13 +154,13 @@ export function getFibRevealRolePool(playerCount: number): readonly RevealRoleDa
       id: 'fibking-guesser',
       name: getFibRoleName('guesser'),
       alignment: 'god',
-      imageUrl: getRoleAvatar('guesser'),
+      portrait: getRolePortrait('guesser'),
     },
     {
       id: 'fibking-honest',
       name: getFibRoleName('honest'),
       alignment: 'villager',
-      imageUrl: getRoleAvatar('honest'),
+      portrait: getRolePortrait('honest'),
     },
   ];
   for (let index = 0; index < playerCount - 2; index += 1) {
@@ -168,7 +168,7 @@ export function getFibRevealRolePool(playerCount: number): readonly RevealRoleDa
       id: 'fibking-fibber',
       name: getFibRoleName('fibber'),
       alignment: 'wolf',
-      imageUrl: getRoleAvatar('fibber'),
+      portrait: getRolePortrait('fibber'),
     });
   }
   return pool;

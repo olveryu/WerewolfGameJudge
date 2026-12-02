@@ -114,6 +114,8 @@ function UndercoverRoomContent(
       ? null
       : {
           kind: 'confirm',
+          // Undercover has no night steps.
+          portrait: null,
           context: '揭晓并出局',
           title: `让${formatSeat(controls.selectedSeat)}出局？`,
           body: `${eliminationTarget.displayName}将被揭晓身份并立即出局。此操作不可撤销。`,
@@ -126,6 +128,8 @@ function UndercoverRoomContent(
   return (
     <RoomShell
       model={shellModel}
+      // No shared night steps in this game.
+      stepHeading={null}
       zoneInteraction={eliminationConfirmation}
       phaseLabel={
         state.phase === 'lobby'

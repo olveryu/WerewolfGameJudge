@@ -20,7 +20,7 @@ vi.mock('../RoleRevealAnimator', () => ({
   },
 }));
 
-const role: RevealRoleData = { id: 'seer', name: '预言家', alignment: 'god' };
+const role: RevealRoleData = { id: 'seer', name: '预言家', alignment: 'god', portrait: null };
 
 function gate(overrides: Partial<ComponentProps<typeof RevealAnimationGate>> = {}) {
   return (

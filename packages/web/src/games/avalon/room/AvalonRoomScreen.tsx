@@ -187,6 +187,8 @@ function AvalonRoomContent(
     strikeConfirm !== null
       ? {
           kind: 'confirm',
+          // The endgame strike, the lady and the early strike are not night steps.
+          portrait: null,
           context: strikeConfirm.mode === 'earlyStrike' ? '提前刺杀' : '刺杀',
           title:
             strikeConfirm.mode === 'earlyStrike'
@@ -202,6 +204,7 @@ function AvalonRoomContent(
       : ladyCheckTarget !== null
         ? {
             kind: 'confirm',
+            portrait: null,
             context: '湖中仙女',
             title: `查验${formatSeat(ladyCheckTarget)}？`,
             body: null,
@@ -214,6 +217,7 @@ function AvalonRoomContent(
         : screen.strikePickMode
           ? {
               kind: 'selecting',
+              portrait: null,
               context: '提前刺杀',
               title: '点座位选择刺杀目标',
               confirmLabel: '确认刺杀',
@@ -316,7 +320,7 @@ function AvalonRoomContent(
           : null
       }
       zoneInteraction={screen.nightZone.interaction ?? seatPickInteraction}
-      stepTitle={screen.nightZone.title}
+      stepHeading={screen.nightZone.heading}
       seatHint={screen.nightZone.seatHint ?? screen.seatPicking.seatHint}
       directory={{
         main:

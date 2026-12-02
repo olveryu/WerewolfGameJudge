@@ -23,6 +23,8 @@ import {
   drawGuessAnsweringFixture,
   type RoomFixture,
   serveRoomFixture,
+  werewolfSeerChoosingFixture,
+  werewolfSeerResultFixture,
   werewolfTwelveSeatNightFixture,
 } from './room-fixtures';
 
@@ -337,6 +339,25 @@ async function enterFixtureRoom(
   return room;
 }
 
+/** Create a 12-seat werewolf room through the real flow, its socket answered by a night fixture. */
+async function enterWerewolfNightFixtureRoom(page: Page, fixture: RoomFixture): Promise<void> {
+  await serveRoomFixture(page, fixture);
+  await startRoomCreation(page, 'werewolf');
+  const boardPicker = new BoardPickerPage(page);
+  await boardPicker.waitForReady();
+  await boardPicker.selectDefaultTemplate();
+  const config = new ConfigPage(page);
+  await config.waitForReady();
+  await config.clickCreate();
+  await waitForRoomScreenReady(page, { role: 'host' });
+  // A room entered mid-game asks for the tap that resumes its audio (游戏已恢复).
+  const resume = page.getByTestId(TESTIDS.alertModal);
+  await expect(resume.getByTestId(TESTIDS.alertTitle)).toHaveText('游戏已恢复');
+  await resume.getByTestId(TESTIDS.alertButton(0)).click();
+  await expect(resume).toBeHidden();
+  await new RoomPage(page).expectSeatCount(12);
+}
+
 test.describe('Visual — fixed-data screens', () => {
   test('gacha ten-draw result', async ({ page }) => {
     await suppressVersionAnnouncement(page);
@@ -348,24 +369,20 @@ test.describe('Visual — fixed-data screens', () => {
 
 appTest.describe('Visual — fixed-state rooms', () => {
   appTest('werewolf 12-seat night', async ({ app }) => {
-    const { page } = app;
-    const fixture = werewolfTwelveSeatNightFixture();
-    await serveRoomFixture(page, fixture);
-    await startRoomCreation(page, 'werewolf');
-    const boardPicker = new BoardPickerPage(page);
-    await boardPicker.waitForReady();
-    await boardPicker.selectDefaultTemplate();
-    const config = new ConfigPage(page);
-    await config.waitForReady();
-    await config.clickCreate();
-    await waitForRoomScreenReady(page, { role: 'host' });
-    // A room entered mid-game asks for the tap that resumes its audio (游戏已恢复).
-    const resume = page.getByTestId(TESTIDS.alertModal);
-    await expect(resume.getByTestId(TESTIDS.alertTitle)).toHaveText('游戏已恢复');
-    await resume.getByTestId(TESTIDS.alertButton(0)).click();
-    await expect(resume).toBeHidden();
-    await new RoomPage(page).expectSeatCount(12);
-    await expectPage(page, 'werewolf-night-12', { avatars: true });
+    await enterWerewolfNightFixtureRoom(app.page, werewolfTwelveSeatNightFixture());
+    await expectPage(app.page, 'werewolf-night-12', { avatars: true });
+  });
+
+  appTest('werewolf seer choosing', async ({ app }) => {
+    await enterWerewolfNightFixtureRoom(app.page, werewolfSeerChoosingFixture());
+    await expect(app.page.getByTestId(TESTIDS.roomActionZonePortrait)).toBeVisible();
+    await expectPage(app.page, 'werewolf-night-seer-choosing', { avatars: true });
+  });
+
+  appTest('werewolf seer result', async ({ app }) => {
+    await enterWerewolfNightFixtureRoom(app.page, werewolfSeerResultFixture());
+    await expect(app.page.getByTestId(TESTIDS.roomActionZoneAcknowledge)).toBeVisible();
+    await expectPage(app.page, 'werewolf-night-seer-result', { avatars: true });
   });
 
   appTest('avalon room', async ({ app }) => {

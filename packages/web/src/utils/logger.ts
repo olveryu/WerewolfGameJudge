@@ -98,3 +98,5 @@ export const statsLog = createLogger('Stats');
 export const gachaLog = createLogger('Gacha');
 /** Review sharing. */
 export const shareLog = createLogger('Share');
+/** Static image assets (role portraits) that failed to load or decode. */
+export const assetLog = createLogger('Asset');

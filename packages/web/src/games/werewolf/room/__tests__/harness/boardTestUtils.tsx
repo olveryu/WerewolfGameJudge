@@ -47,7 +47,7 @@ import {
 import { buildWerewolfTestState } from '@/test-utils/werewolfState';
 import { TESTIDS } from '@/testids';
 
-import { playBoardNight } from './boardNightScenarios';
+import { playBoardNight } from './engineNight';
 import { TEST_USER_ID } from './testAuthContext';
 
 const OTHER_HOST_USER_ID = 'host-uid';

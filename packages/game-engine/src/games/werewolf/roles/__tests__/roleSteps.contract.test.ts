@@ -16,11 +16,13 @@ import {
   WEREWOLF_ROLE_DEFINITIONS,
   WEREWOLF_SHARED_STEPS,
 } from '..';
+import { WEREWOLF_STEP_DEFINITIONS } from '../nightPlan';
 import type {
   WerewolfNightFacts,
   WerewolfRoleDefinition,
   WerewolfRoleState,
   WerewolfRoleStepContext,
+  WerewolfRoleStepDefinition,
   WerewolfRoleStepResult,
 } from '../role';
 import { wolfKillStep } from '../wolfKill';
@@ -955,7 +957,7 @@ function createRuntime(
 }
 
 function createRuntimeForStep(
-  step: StepDefinition<string, WerewolfRoleStepContext, WerewolfNightFacts, WerewolfRoleStepResult>,
+  authored: WerewolfRoleStepDefinition,
   state: WerewolfRoleState,
   record: StepRecord<WerewolfRoleStepResult> = { bySeat: {} },
   facts: WerewolfNightFacts = EMPTY_FACTS,
@@ -966,6 +968,10 @@ function createRuntimeForStep(
   WerewolfNightFacts,
   WerewolfRoleStepResult
 > {
+  // The step as written by its role, with the portrait the night plan gives it.
+  const registered = WEREWOLF_STEP_DEFINITIONS[authored.id];
+  if (registered === undefined) throw new Error(`[FAIL-FAST] ${authored.id} is not registered`);
+  const step = { ...authored, portrait: registered.portrait };
   const definitions: Record<
     string,
     StepDefinition<string, WerewolfRoleStepContext, WerewolfNightFacts, WerewolfRoleStepResult>

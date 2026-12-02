@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 
+import type { RolePortraitImage } from '@/components/RolePortrait';
 import { alertStore, dismissAlert } from '@/utils/alert';
 import { showNoticeToast } from '@/utils/alertPresets';
 
@@ -39,7 +40,15 @@ function choices(
     kind: 'choices',
     seatHint,
     sections: [
-      { owner: 'player', title: '女巫行动', message: null, note: null, steps: null, keys },
+      {
+        owner: 'player',
+        title: '女巫行动',
+        portrait: null,
+        message: null,
+        note: null,
+        steps: null,
+        keys,
+      },
     ],
   };
 }
@@ -154,6 +163,8 @@ describe('RoomActionZone', () => {
           kind: 'interaction',
           interaction: {
             kind: 'notice',
+            portrait: null,
+            isResult: true,
             title: '查验结果',
             text: '5号是好人',
             isSubmitting: false,
@@ -175,6 +186,7 @@ describe('RoomActionZone', () => {
           kind: 'interaction',
           interaction: {
             kind: 'selecting',
+            portrait: null,
             context: '吹笛者行动',
             title: '催眠：已选 0 人，最多 2 人',
             confirmLabel: '确认催眠',
@@ -208,6 +220,186 @@ function menuRow(label: string, extra: Partial<RoomMenuRow> = {}): RoomMenuRow {
 function menu(rows: readonly RoomMenuRow[]): RoomMenuModel {
   return { sections: [{ id: 'host', title: '主持', groups: [{ title: null, rows }] }] };
 }
+
+describe('RoomActionZone step portrait', () => {
+  const SEER: RolePortraitImage = { gameType: 'werewolf', roleId: 'seer', url: '/art/seer.webp' };
+
+  function playerSection(portrait: RolePortraitImage | null): RoomActionZoneModel {
+    return {
+      kind: 'choices',
+      seatHint: '点座位查验',
+      sections: [
+        {
+          owner: 'player',
+          title: '预言家行动',
+          portrait,
+          message: null,
+          note: null,
+          steps: null,
+          keys: [],
+        },
+      ],
+    };
+  }
+
+  /** The heading row: the text block first, the portrait last, in reading order. */
+  function headOf(container: HTMLElement): HTMLElement {
+    const head = container.querySelector<HTMLElement>('.room-zone-head');
+    if (head === null) throw new Error('Expected a step heading row');
+    return head;
+  }
+
+  function expectPortraitAtRowEnd(container: HTMLElement, motion: string) {
+    const head = headOf(container);
+    expect(head).toHaveAttribute('data-motion', motion);
+    const [text, slot] = Array.from(head.children);
+    expect(text).toHaveClass('room-zone-head-text');
+    expect(slot).toHaveClass('room-zone-portrait-slot');
+    expect(slot?.querySelector('img.role-portrait')).toHaveAttribute('src', SEER.url);
+    expect(slot?.querySelector('img')).toHaveAttribute('data-size', 'lg');
+  }
+
+  it('ends the player section’s heading row with the step portrait', () => {
+    const { container } = render(<Zone model={playerSection(SEER)} />);
+    expectPortraitAtRowEnd(container, 'enter');
+    expect(screen.getByRole('heading', { name: '预言家行动' })).toBeInTheDocument();
+  });
+
+  it('ends a confirm’s heading row with the portrait, and marks it while submitting', () => {
+    const confirm = (isSubmitting: boolean): RoomActionZoneModel => ({
+      kind: 'interaction',
+      interaction: {
+        kind: 'confirm',
+        portrait: SEER,
+        context: '预言家行动',
+        title: '查验5号？',
+        body: null,
+        tone: 'default',
+        confirmLabel: '确认查验',
+        isSubmitting,
+        onCancel: vi.fn(),
+        onConfirm: vi.fn(),
+      },
+    });
+    const { container, rerender } = render(<Zone model={confirm(false)} />);
+    expectPortraitAtRowEnd(container, 'enter');
+    rerender(<Zone model={confirm(true)} />);
+    expectPortraitAtRowEnd(container, 'submitting');
+  });
+
+  it('lands a submitted result on its own text, and enters view content plainly', () => {
+    const notice = (isResult: boolean): RoomActionZoneModel => ({
+      kind: 'interaction',
+      interaction: {
+        kind: 'notice',
+        portrait: SEER,
+        isResult,
+        title: '查验结果',
+        text: '5号是好人',
+        isSubmitting: false,
+        onAcknowledge: vi.fn(),
+      },
+    });
+    const result = render(<Zone model={notice(true)} />);
+    expectPortraitAtRowEnd(result.container, 'result');
+    expect(headOf(result.container)).toContainElement(
+      screen.getByRole('heading', { name: '5号是好人' }),
+    );
+    result.unmount();
+    const view = render(<Zone model={notice(false)} />);
+    expectPortraitAtRowEnd(view.container, 'enter');
+  });
+
+  it('ends a variable pick’s heading row with the portrait', () => {
+    const { container } = render(
+      <Zone
+        model={{
+          kind: 'interaction',
+          interaction: {
+            kind: 'selecting',
+            portrait: SEER,
+            context: '吹笛者行动',
+            title: '催眠：已选 1 人，最多 2 人',
+            confirmLabel: '确认催眠',
+            canConfirm: true,
+            onConfirm: vi.fn(),
+            onCancel: vi.fn(),
+          },
+        }}
+      />,
+    );
+    expectPortraitAtRowEnd(container, 'enter');
+  });
+
+  it('draws no portrait on the host’s section', () => {
+    const { container } = render(
+      <Zone
+        model={{
+          kind: 'choices',
+          seatHint: null,
+          sections: [
+            {
+              owner: 'host',
+              title: null,
+              portrait: null,
+              message: '昨夜信息',
+              note: null,
+              steps: null,
+              keys: [zoneKey('公布')],
+            },
+          ],
+        }}
+      />,
+    );
+    expect(container.querySelector('.room-zone-head')).toBeNull();
+    expect(container.querySelector('img')).toBeNull();
+  });
+
+  it('renders a heading without a portrait exactly as before', () => {
+    const { container } = render(<Zone model={playerSection(null)} />);
+    expect(container.querySelector('.room-zone-head')).toBeNull();
+    const section = container.querySelector('[data-owner="player"]');
+    const title = screen.getByRole('heading', { name: '预言家行动' });
+    // Kicker-less title sits directly in the section, as on main.
+    expect(title.parentElement).toBe(section);
+  });
+
+  it('asks a host key’s confirmation at night without the step’s portrait', () => {
+    render(
+      <Zone
+        model={{
+          kind: 'choices',
+          seatHint: null,
+          sections: [
+            {
+              owner: 'player',
+              title: '预言家行动',
+              portrait: SEER,
+              message: null,
+              note: null,
+              steps: null,
+              keys: [],
+            },
+            {
+              owner: 'host',
+              title: null,
+              portrait: null,
+              message: null,
+              note: null,
+              steps: null,
+              keys: [zoneKey('重新播报', { confirmation: { title: '重新播报？' } })],
+            },
+          ],
+        }}
+      />,
+    );
+    expect(document.querySelectorAll('img.role-portrait')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: '重新播报' }));
+    expect(screen.getByRole('heading', { name: '重新播报？' })).toBeInTheDocument();
+    expect(document.querySelector('.room-zone-head')).toBeNull();
+    expect(document.querySelector('img.role-portrait')).toBeNull();
+  });
+});
 
 describe('RoomMenuSheet', () => {
   beforeEach(() => {

@@ -7,6 +7,7 @@
  */
 
 import type { IoniconName } from '@/components/icons/IonIcon';
+import type { RolePortraitImage } from '@/components/RolePortrait';
 
 /**
  * 角色阵营（用于视觉主题：辉光/粒子/渐变色）
@@ -65,8 +66,8 @@ export interface RevealRoleData {
   readonly name: string;
   /** 阵营（用于视觉主题） */
   readonly alignment: RevealAlignment;
-  /** 立绘 URL（可选，无图时显示阵营色卡背） */
-  readonly imageUrl?: string;
+  /** 立绘；null 表示这个角色没有立绘，卡面显示占位块。 */
+  readonly portrait: RolePortraitImage | null;
   /** 无立绘时的占位文字，缺省为显示名的首字。 */
   readonly placeholderText?: string;
   /**

@@ -44,6 +44,8 @@ export function useZoneConfirmation(anchorKey: string): {
     clear,
     interaction: {
       kind: 'confirm',
+      // Its callers (a day power, the guesser's pick) are not a role's night step.
+      portrait: null,
       context: request.context ?? null,
       title: request.title,
       body: request.body ?? null,

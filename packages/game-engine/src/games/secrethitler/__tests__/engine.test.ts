@@ -553,6 +553,32 @@ describe('Secret Hitler setup, role knowledge, and first night', () => {
     expect([...presidents].sort()).toEqual([0, 1, 2, 3, 4]);
   });
 
+  it.each([5, 6, 7])(
+    'shows the first night to each %i-player participant as their own identity',
+    (numberOfPlayers) => {
+      const current = game(numberOfPlayers);
+      assignAndViewAll(current);
+      current.send({ type: 'secrethitler.game.begin' });
+      acknowledgeAudio(current);
+      const state = current.session.state;
+      const participants = new Set(getSecrethitlerNightParticipants(state));
+      const shown = Object.entries(state.identities).map(([seatKey, identity]) => {
+        const step = getSecrethitlerViewModel(state, Number(seatKey)).step;
+        return { identity, isActor: step?.isActor, portraitRoleId: step?.portraitRoleId };
+      });
+      for (const view of shown) {
+        expect(view.isActor ? view.portraitRoleId : null).toBe(view.isActor ? view.identity : null);
+        if (!view.isActor) expect(view.portraitRoleId).toBeNull();
+      }
+      expect(shown.filter((view) => view.isActor)).toHaveLength(participants.size);
+      // Hitler knows the fascists only on 5 and 6 players.
+      const hitler = shown.find((view) => view.identity === 'hitler');
+      expect(hitler?.portraitRoleId).toBe(numberOfPlayers <= 6 ? 'hitler' : null);
+      expect(shown.find((view) => view.identity === 'liberal')?.portraitRoleId).toBeNull();
+      expect(getSecrethitlerViewModel(state, null).step?.portraitRoleId ?? null).toBeNull();
+    },
+  );
+
   it('automatically advances the electronic audio sequence and crops first-night knowledge', () => {
     const current = game(5);
     assignAndViewAll(current);

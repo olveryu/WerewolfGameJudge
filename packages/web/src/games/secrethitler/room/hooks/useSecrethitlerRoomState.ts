@@ -37,7 +37,7 @@ import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
 import { useZoneConfirmation } from '@/features/room/hooks/useZoneConfirmation';
 import { applyAudioPlaybackLock } from '@/features/room/model/audioPlaybackLock';
 import type { RevealRoleData } from '@/features/room/model/RevealRoleData';
-import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
+import type { RoomStepHeading, RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
 import {
   createShareRoomCapability,
   type RoomCapabilities,
@@ -104,7 +104,7 @@ export interface SecrethitlerRoomScreenState {
   /** What the action zone shows beyond its keys: the question in progress, the step's name, the seat hint. */
   readonly zone: {
     readonly interaction: RoomZoneInteraction | null;
-    readonly title: string | null;
+    readonly heading: RoomStepHeading | null;
     readonly seatHint: string | null;
   };
   readonly closeAction: () => void;
@@ -288,7 +288,7 @@ export function useSecrethitlerRoomState(
     viewModel,
     zone: {
       interaction: nightInteraction.interaction ?? privateActions.zone.interaction,
-      title: nightInteraction.title ?? privateActions.zone.title,
+      heading: resolveZoneHeading(nightInteraction.heading, privateActions.zone.title),
       seatHint: nightInteraction.seatHint ?? privateActions.zone.seatHint,
     },
     roomCode: room.roomCode,
@@ -421,4 +421,16 @@ function useSecrethitlerPrivateActions(
       setActionKey(null);
     },
   };
+}
+
+/**
+ * The zone's heading: the night step's, or a day power's title. A day power is not a role's
+ * step, so it is headed without a portrait.
+ */
+function resolveZoneHeading(
+  nightHeading: RoomStepHeading | null,
+  powerTitle: string | null,
+): RoomStepHeading | null {
+  if (nightHeading !== null) return nightHeading;
+  return powerTitle === null ? null : { title: powerTitle, portrait: null };
 }
