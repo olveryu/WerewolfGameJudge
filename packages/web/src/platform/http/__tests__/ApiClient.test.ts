@@ -276,6 +276,46 @@ describe('ApiClient', () => {
       expect(cancel).toHaveBeenCalledTimes(1);
     });
 
+    it('refreshes once on 401 and resends the stream request with the rotated token', async () => {
+      const { client, tokens, network } = createTestApiClient();
+      tokens.saveTokens(createUnsignedAccessToken('u1', FRESH_EXP), 'old-refresh');
+      const rotated = createUnsignedAccessToken('u1', FRESH_EXP + 10);
+      const encoder = new TextEncoder();
+      network.respond(() => jsonResponse(401, { reason: 'TOKEN_EXPIRED' }));
+      network.respond(() =>
+        jsonResponse(200, { access_token: rotated, refresh_token: 'new-refresh' }),
+      );
+      network.respond(() =>
+        eventStream((controller) => {
+          controller.enqueue(encoder.encode('data: 好\n'));
+          controller.close();
+        }),
+      );
+
+      const text = await client.stream({
+        method: 'POST',
+        path: '/stream',
+        auth: 'required',
+        idempotent: false,
+        body: { ask: 1 },
+        consume: async (chunks) => {
+          let received = '';
+          for await (const chunk of chunks) received += chunk;
+          return received;
+        },
+      });
+
+      expect(text).toBe('data: 好\n');
+      expect(network.requests.map((r) => r.url)).toEqual([
+        'https://api.test/stream',
+        'https://api.test/auth/refresh',
+        'https://api.test/stream',
+      ]);
+      expect(network.requests[2]?.body).toBe('{"ask":1}');
+      expect(network.requests[2]?.headers.authorization).toBe(`Bearer ${rotated}`);
+      expect(tokens.refreshToken).toBe('new-refresh');
+    });
+
     it('rejects a 2xx that is not an event stream as a contract error', async () => {
       const { client, tokens, network } = createTestApiClient();
       tokens.saveTokens(createUnsignedAccessToken('u1', FRESH_EXP), 'refresh');

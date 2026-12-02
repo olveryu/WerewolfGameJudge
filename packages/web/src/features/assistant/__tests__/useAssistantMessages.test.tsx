@@ -15,7 +15,11 @@ import {
   type AssistantAskOutcome,
   type AssistantRequestBody,
 } from '@/services/assistant/assistantChatService';
-import { writeAssistantMessages } from '@/services/assistant/assistantMessageStore';
+import {
+  readAssistantMessages,
+  writeAssistantMessages,
+} from '@/services/assistant/assistantMessageStore';
+import { storage } from '@/services/infra/localStorage';
 import { idleLinkSnapshot, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
 import { showErrorToast, showNoticeToast } from '@/utils/alertPresets';
 
@@ -59,12 +63,23 @@ function answerWith(outcome: AssistantAskOutcome, deltas: readonly string[] = []
   });
 }
 
+/** An ask that streams `deltas`, then stays open until the request is aborted. */
+function answerUntilAborted(deltas: readonly string[] = []) {
+  vi.mocked(askAssistant).mockImplementationOnce(
+    (_scope, _body, signal, onDelta) =>
+      new Promise<AssistantAskOutcome>((resolve) => {
+        for (const delta of deltas) onDelta(delta);
+        signal.addEventListener('abort', () => resolve({ kind: 'cancelled' }));
+      }),
+  );
+}
+
 function renderReadyHook() {
   return renderHook(() => useAssistantMessages(readySource, fakeAssistant, true, OWNER, vi.fn()));
 }
 
-function sentBody(): AssistantRequestBody {
-  const call = vi.mocked(askAssistant).mock.calls[0];
+function sentBody(index = 0): AssistantRequestBody {
+  const call = vi.mocked(askAssistant).mock.calls[index];
   if (call === undefined) throw new Error('No ask was sent');
   return call[1];
 }
@@ -75,6 +90,7 @@ describe('useAssistantMessages', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.mocked(askAssistant).mockReset();
     vi.mocked(showErrorToast).mockClear();
@@ -191,5 +207,66 @@ describe('useAssistantMessages', () => {
     expect(result.current.cooldownRemaining).toBe(0);
     expect(localStorage.length).toBe(0);
     expect(onReplySettled).not.toHaveBeenCalled();
+  });
+
+  it('stores no empty reply when the window goes before the first characters, so the next ask goes out', async () => {
+    answerUntilAborted();
+    const first = renderReadyHook();
+    act(() => first.result.current.setInputText('你好'));
+    act(() => void first.result.current.handleSend());
+    expect(first.result.current.pendingReply?.content).toBe('');
+
+    first.unmount();
+
+    expect(readAssistantMessages(OWNER).map(({ role, content }) => ({ role, content }))).toEqual([
+      { role: 'user', content: '你好' },
+    ]);
+    answerWith({ kind: 'answered' }, ['在']);
+    const second = renderReadyHook();
+    act(() => second.result.current.setInputText('还在吗'));
+    await act(() => second.result.current.handleSend());
+
+    expect(askAssistant).toHaveBeenCalledTimes(2);
+    expect(sentBody(1).history).toEqual([{ role: 'user', content: '你好' }]);
+  });
+
+  it('keeps the text already shown when the window goes mid-reply', async () => {
+    vi.useFakeTimers();
+    answerUntilAborted(['一二三四']);
+    const { result, unmount } = renderReadyHook();
+    act(() => result.current.setInputText('你好'));
+    act(() => void result.current.handleSend());
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(result.current.pendingReply?.content).toBe('一二三四');
+    expect(result.current.messages.map(({ role }) => role)).toEqual(['user']);
+
+    unmount();
+
+    expect(readAssistantMessages(OWNER).map(({ role, content }) => ({ role, content }))).toEqual([
+      { role: 'user', content: '你好' },
+      { role: 'assistant', content: '一二三四' },
+    ]);
+  });
+
+  it('opens a corrupt stored conversation empty and sends the next ask', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    storage.set(
+      '@assistant:messages:avalon:user-1:room-1',
+      JSON.stringify({
+        version: 1,
+        messages: [{ id: 'm1', role: 'assistant', content: '', timestamp: 1 }],
+      }),
+    );
+    answerWith({ kind: 'answered' }, ['在']);
+    const { result } = renderReadyHook();
+    expect(result.current.messages).toEqual([]);
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    errorSpy.mockRestore();
+
+    act(() => result.current.setInputText('你好'));
+    await act(() => result.current.handleSend());
+
+    expect(askAssistant).toHaveBeenCalledTimes(1);
+    expect(sentBody().history).toEqual([]);
   });
 });
