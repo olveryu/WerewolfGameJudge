@@ -6,12 +6,9 @@
   },
   "packages/web/src/boot/bootSplash.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 3
+      "count": 1
     },
     "color-no-hex": {
-      "count": 2
-    },
-    "function-disallowed-list": {
       "count": 1
     }
   },
