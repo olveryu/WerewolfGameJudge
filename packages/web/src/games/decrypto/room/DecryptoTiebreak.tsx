@@ -5,7 +5,7 @@
  */
 
 import type { DecryptoGame, DecryptoTeam } from '@game-judge/game-engine/games/decrypto/public';
-import { useId, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { Pressable } from '@/components/Pressable';
@@ -36,11 +36,14 @@ export function DecryptoTiebreakSubmit({
   game,
   team,
   task,
+  notice,
 }: {
   readonly screen: DecryptoRoomScreenState;
   readonly game: DecryptoGame;
   readonly team: DecryptoTeam;
   readonly task: DecryptoTask;
+  /** The retry line of a failed takeover refresh, shown under the task card. */
+  readonly notice: ReactNode;
 }) {
   const [guesses, setGuesses] = useState<Four<string>>(['', '', '', '']);
   const fieldId = useId();
@@ -51,6 +54,7 @@ export function DecryptoTiebreakSubmit({
   return (
     <DecryptoTaskFrame
       task={task}
+      notice={notice}
       hasTextInput
       footer={
         <DecryptoFooter note="全队只交一次，谁先交算谁的">
