@@ -6,6 +6,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { z } from 'zod';
 
+import { readScopedDraft } from '../../services/scopedDraftStore';
 import { type ScopedDraftStorage, useScopedDraft } from '../useScopedDraft';
 
 interface Draft {
@@ -27,7 +28,11 @@ function memoryStorage(): ScopedDraftStorage & { readonly map: Map<string, strin
 
 const KEY = '@room:draft:test:u1:room-1';
 
-function renderDraft(draftStorage: ScopedDraftStorage, scope: Record<string, string | number>) {
+function renderDraft(
+  draftStorage: ScopedDraftStorage,
+  scope: Record<string, string | number>,
+  options: { readonly strict?: boolean } = {},
+) {
   return renderHook(
     (props: { scope: Record<string, string | number> }) =>
       useScopedDraft<Draft>({
@@ -39,9 +44,16 @@ function renderDraft(draftStorage: ScopedDraftStorage, scope: Record<string, str
         schema,
         draftStorage,
       }),
-    { initialProps: { scope } },
+    {
+      initialProps: { scope },
+      // As main.tsx renders the app: Strict Mode at the root (a wrapper component would not
+      // replay the hook's effects).
+      reactStrictMode: options.strict === true,
+    },
   );
 }
+
+const BAD_SLOT = '{"version":1,"scopeKey":';
 
 describe('useScopedDraft', () => {
   it('persists edits under the scope and reads them back on remount', () => {
@@ -134,5 +146,80 @@ describe('useScopedDraft', () => {
     act(() => result.current.clear());
     expect(result.current.draft).toEqual(INITIAL);
     expect(draftStorage.map.has(KEY)).toBe(false);
+  });
+
+  // Render must be pure (react.dev "Components and Hooks must be pure"; the React Compiler is on):
+  // the read only reads and returns the removal, the hook runs it in an Effect.
+  it('reads without side effects; the returned discard logs and removes a bad slot', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const draftStorage = memoryStorage();
+    draftStorage.set(KEY, BAD_SLOT);
+    const slot = { namespace: 'test', userId: 'u1', roomId: 'room-1' };
+
+    const loaded = readScopedDraft(draftStorage, slot, '{"actor":2}', INITIAL, schema);
+    expect(loaded.value).toEqual(INITIAL);
+    expect(draftStorage.map.get(KEY)).toBe(BAD_SLOT);
+    expect(errorSpy).not.toHaveBeenCalled();
+
+    loaded.discard?.();
+    expect(draftStorage.map.has(KEY)).toBe(false);
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(readScopedDraft(draftStorage, slot, '{"actor":2}', INITIAL, schema)).toEqual({
+      value: INITIAL,
+      discard: null,
+    });
+    errorSpy.mockRestore();
+  });
+
+  it('reads a stale scope without side effects; its discard removes the slot without a log', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const draftStorage = memoryStorage();
+    const stale = JSON.stringify({ version: 1, scopeKey: '{"actor":5}', value: { seats: [1] } });
+    draftStorage.set(KEY, stale);
+    const slot = { namespace: 'test', userId: 'u1', roomId: 'room-1' };
+
+    const loaded = readScopedDraft(draftStorage, slot, '{"actor":2}', INITIAL, schema);
+    expect(loaded.value).toEqual(INITIAL);
+    expect(draftStorage.map.get(KEY)).toBe(stale);
+
+    loaded.discard?.();
+    expect(draftStorage.map.has(KEY)).toBe(false);
+    expect(errorSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  // Strict Mode replays the mount Effect in development: the discard logs twice there (once in
+  // production, above); the second removal finds nothing.
+  it('under Strict Mode discards a bad slot after mounting and logs it twice', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const draftStorage = memoryStorage();
+    draftStorage.set(KEY, BAD_SLOT);
+    const { result } = renderDraft(draftStorage, { step: 'wolfKill', actor: 2 }, { strict: true });
+    expect(result.current.draft).toEqual(INITIAL);
+    expect(draftStorage.map.has(KEY)).toBe(false);
+    expect(errorSpy).toHaveBeenCalledTimes(2);
+    errorSpy.mockRestore();
+  });
+
+  // Writing is not discardable: the app writes only values its schema accepts, so a value the
+  // schema rejects is a bug — logged with the slot's scope and thrown, nothing stored.
+  it('fails fast on writing a value the schema rejects', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const draftStorage = memoryStorage();
+    const { result } = renderDraft(draftStorage, { step: 'wolfKill', actor: 2 });
+    const invalid = { seats: [1], extra: true };
+    expect(() => act(() => result.current.setDraft(invalid))).toThrow(
+      '[FAIL-FAST] Scoped draft to persist is invalid',
+    );
+    expect(draftStorage.map.has(KEY)).toBe(false);
+    expect(errorSpy).toHaveBeenCalledWith(
+      '[ScopedDraft] Scoped draft to persist is invalid',
+      expect.objectContaining({
+        namespace: 'test',
+        roomId: 'room-1',
+        reason: 'draft_write_failed',
+      }),
+    );
+    errorSpy.mockRestore();
   });
 });

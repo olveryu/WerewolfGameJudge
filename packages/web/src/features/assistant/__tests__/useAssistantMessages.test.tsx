@@ -241,9 +241,9 @@ describe('useAssistantMessages', () => {
 
     first.unmount();
 
-    expect(readAssistantMessages(OWNER).map(({ role, content }) => ({ role, content }))).toEqual([
-      { role: 'user', content: '你好' },
-    ]);
+    expect(
+      readAssistantMessages(OWNER).messages.map(({ role, content }) => ({ role, content })),
+    ).toEqual([{ role: 'user', content: '你好' }]);
     answerWith({ kind: 'answered' }, ['在']);
     const second = renderReadyHook();
     act(() => second.result.current.setInputText('还在吗'));
@@ -262,13 +262,15 @@ describe('useAssistantMessages', () => {
     // Past the save debounce: the question is already stored, so only the shown reply text makes
     // the unmount write (the case of leaving while a long answer is still typing).
     await act(() => vi.advanceTimersByTimeAsync(ASSISTANT_SAVE_DEBOUNCE_MS + 100));
-    expect(readAssistantMessages(OWNER).map(({ role }) => role)).toEqual(['user']);
+    expect(readAssistantMessages(OWNER).messages.map(({ role }) => role)).toEqual(['user']);
     expect(result.current.pendingReply?.content).toBe('一二三四');
     expect(result.current.messages.map(({ role }) => role)).toEqual(['user']);
 
     unmount();
 
-    expect(readAssistantMessages(OWNER).map(({ role, content }) => ({ role, content }))).toEqual([
+    expect(
+      readAssistantMessages(OWNER).messages.map(({ role, content }) => ({ role, content })),
+    ).toEqual([
       { role: 'user', content: '你好' },
       { role: 'assistant', content: '一二三四' },
     ]);
@@ -292,7 +294,7 @@ describe('useAssistantMessages', () => {
     act(() => result.current.setInputText('你好'));
     act(() => void result.current.handleSend());
     await act(() => vi.advanceTimersByTimeAsync(ASSISTANT_SAVE_DEBOUNCE_MS + 100));
-    expect(readAssistantMessages(OWNER).map(({ role }) => role)).toEqual(['user']);
+    expect(readAssistantMessages(OWNER).messages.map(({ role }) => role)).toEqual(['user']);
     expect(result.current.pendingReply?.content).not.toBe('');
 
     act(() => result.current.handleClearHistory());
@@ -304,9 +306,9 @@ describe('useAssistantMessages', () => {
     expect(result.current.messages).toEqual([]);
     expect(result.current.pendingReply).toBeNull();
     expect(result.current.isLoading).toBe(false);
-    expect(readAssistantMessages(OWNER)).toEqual([]);
+    expect(readAssistantMessages(OWNER).messages).toEqual([]);
     unmount();
-    expect(readAssistantMessages(OWNER)).toEqual([]);
+    expect(readAssistantMessages(OWNER).messages).toEqual([]);
     expect(showErrorToast).not.toHaveBeenCalled();
   });
 
@@ -331,4 +333,32 @@ describe('useAssistantMessages', () => {
     expect(askAssistant).toHaveBeenCalledTimes(1);
     expect(sentBody().history).toEqual([]);
   });
+
+  // The read runs in a useState initializer (render), so it only reads; the corrupt entry is
+  // logged and removed in an Effect. Strict Mode replays that Effect in development: two logs
+  // there, one in production; the second removal finds nothing.
+  it.each([
+    ['without Strict Mode', false, 1],
+    ['under Strict Mode', true, 2],
+  ])(
+    'discards a corrupt stored conversation after mounting (%s)',
+    (_case, strict, expectedLogs) => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const key = '@assistant:messages:avalon:user-1:room-1';
+      storage.set(key, '{"version":1,"messages":[{"content":"私聊内容"');
+      const { result } = renderHook(
+        () => useAssistantMessages(readySource, fakeAssistant, true, OWNER, vi.fn()),
+        { reactStrictMode: strict },
+      );
+
+      expect(result.current.messages).toEqual([]);
+      expect(storage.getString(key)).toBeUndefined();
+      expect(errorSpy).toHaveBeenCalledTimes(expectedLogs);
+      expect(errorSpy).toHaveBeenCalledWith(
+        '[Assistant] Stored assistant messages discarded',
+        expect.objectContaining({ kind: 'invalid_json', roomId: 'room-1' }),
+      );
+      errorSpy.mockRestore();
+    },
+  );
 });

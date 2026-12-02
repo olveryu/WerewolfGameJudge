@@ -5,6 +5,7 @@ import type {
 } from '@game-judge/game-engine/platform/steps';
 import { STEP_RESULT_ACK_ACTION_KEY } from '@game-judge/game-engine/platform/steps';
 import { act, renderHook } from '@testing-library/react';
+import { z } from 'zod';
 
 import { toast } from '@/components/AppToaster';
 import type { RolePortraitImage } from '@/components/RolePortrait';
@@ -251,6 +252,47 @@ describe('useStepInteraction', () => {
       draftIdentity: { userId: 'user-2', roomId: 'room-1' },
     });
     expect(second.result.current.seatSelection?.selected).toEqual([]);
+  });
+
+  // A stored seat draft is discardable UI state: a slot this build would not write (the schema in
+  // useStepInteraction) restores nothing, is logged once with its scope and removed.
+  it.each([
+    ['a duplicate seat', { actionKey: 'choose', seats: [0, 0] }],
+    ['an empty action key', { actionKey: '', seats: [0] }],
+    ['a negative seat', { actionKey: 'choose', seats: [-1] }],
+    ['a fractional seat', { actionKey: 'choose', seats: [0.5] }],
+    ['an extra key', { actionKey: 'choose', seats: [0], extra: true }],
+  ])('discards a stored seat draft with %s', (_case, value) => {
+    const action = pickSeats('choose', '选择玩家', 2);
+    const first = renderStepInteraction(action);
+    act(() => {
+      first.result.current.onSeatTap(0);
+    });
+    first.unmount();
+    const key = Object.keys(localStorage).find((k) =>
+      k.includes('@room:draft:step-action-selection:'),
+    );
+    if (key === undefined) throw new Error('Expected the stored seat draft');
+    const { version, scopeKey } = z
+      .object({ version: z.number(), scopeKey: z.string() })
+      .parse(JSON.parse(localStorage.getItem(key) ?? 'null'));
+    localStorage.setItem(key, JSON.stringify({ version, scopeKey, value }));
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const second = renderStepInteraction(action);
+
+    expect(second.result.current.seatSelection?.selected).toEqual([]);
+    expect(localStorage.getItem(key)).toBeNull();
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(errorSpy).toHaveBeenCalledWith(
+      '[ScopedDraft] Stored scoped draft discarded',
+      expect.objectContaining({
+        namespace: 'step-action-selection',
+        reason: 'stored_entry_discarded',
+        kind: 'invalid_schema',
+      }),
+    );
+    errorSpy.mockRestore();
   });
 
   it('shows a private result as a notice and acknowledges it', async () => {

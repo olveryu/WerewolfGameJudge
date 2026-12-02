@@ -8,7 +8,7 @@
  * swallowed. Contains no game business logic.
  */
 
-import { type PointerEvent, useRef, useState } from 'react';
+import { type PointerEvent, useEffect, useRef, useState } from 'react';
 
 import {
   type BubblePosition,
@@ -55,7 +55,13 @@ export function useBubbleDrag(onOpen: () => void, userId: string): UseBubbleDrag
   const screen = useScreenBounds();
   // The saved or moved position; null keeps the default corner. Clamped to the screen on every
   // render, so a rotation re-clamps it without saving (rotating back restores the spot).
-  const [placedPosition, setPlacedPosition] = useState(() => readAssistantBubblePosition(userId));
+  // The read is pure (a useState initializer runs in render); a bad entry is discarded in the
+  // Effect below.
+  const [loaded] = useState(() => readAssistantBubblePosition(userId));
+  const [placedPosition, setPlacedPosition] = useState(loaded.position);
+  useEffect(() => {
+    if (loaded.discard !== null) loaded.discard();
+  }, [loaded]);
   const position = clampToScreen(placedPosition ?? getDefaultPosition(screen), screen);
   const [isDragging, setIsDragging] = useState(false);
   const dragStartRef = useRef<DragStart | null>(null);

@@ -1,12 +1,13 @@
 /**
- * Local persistence for the assistant bubble position: one position per user, app-wide. A read
- * discards a corrupt or outdated entry (the default position shows); a write of a non-finite
- * position fails fast (`services/infra/discardableEntry.ts`).
+ * Local persistence for the assistant bubble position: one position per user, app-wide. A read is
+ * pure and returns the discard of a corrupt or outdated entry for the caller's Effect (the default
+ * position shows); a write of a non-finite position fails fast
+ * (`services/infra/discardableEntry.ts`).
  */
 
 import { z } from 'zod';
 
-import { decodeWithSchema, readDiscardableEntry } from '@/services/infra/discardableEntry';
+import { decodeWithSchema, loadDiscardableEntry } from '@/services/infra/discardableEntry';
 import { storage } from '@/services/infra/localStorage';
 import { log } from '@/utils/logger';
 
@@ -32,9 +33,16 @@ function getStorageKey(userId: string): string {
   return `${STORAGE_KEY_PREFIX}${encodeURIComponent(userId)}`;
 }
 
-/** The user's placed position, or null for the default one (none stored, or discarded). */
-export function readAssistantBubblePosition(userId: string): AssistantBubblePosition | null {
-  const stored = readDiscardableEntry({
+export interface LoadedAssistantBubblePosition {
+  /** The user's placed position, or null for the default one (none stored, or discarded). */
+  readonly position: AssistantBubblePosition | null;
+  /** Logs and removes a corrupt or outdated entry; run it in an Effect (`discardableEntry.ts`). */
+  readonly discard: (() => void) | null;
+}
+
+/** The user's placed position, read without side effects. */
+export function readAssistantBubblePosition(userId: string): LoadedAssistantBubblePosition {
+  const loaded = loadDiscardableEntry({
     storage,
     key: getStorageKey(userId),
     decode: (json) => decodeWithSchema(storedPositionSchema, json),
@@ -42,7 +50,11 @@ export function readAssistantBubblePosition(userId: string): AssistantBubblePosi
     message: 'Stored assistant bubble position discarded',
     fields: {},
   });
-  return stored === null ? null : { x: stored.value.x, y: stored.value.y };
+  return {
+    position:
+      loaded.stored === null ? null : { x: loaded.stored.value.x, y: loaded.stored.value.y },
+    discard: loaded.discard,
+  };
 }
 
 export function writeAssistantBubblePosition(

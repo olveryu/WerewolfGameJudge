@@ -89,7 +89,10 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
   owner: AssistantStorageOwner,
   onReplySettled: () => void,
 ): UseAssistantMessagesReturn {
-  const [messages, setMessages] = useState<AssistantMessage[]>(() => readAssistantMessages(owner));
+  // The read is pure (a useState initializer runs in render); a bad entry is discarded in the
+  // Effect below.
+  const [loaded] = useState(() => readAssistantMessages(owner));
+  const [messages, setMessages] = useState<AssistantMessage[]>(loaded.messages);
   const [inputText, setInputText] = useState('');
   const [pendingReply, setPendingReply] = useState<PendingAssistantReply | null>(null);
   const [cooldownRemaining, setCooldownRemaining] = useState(0);
@@ -103,6 +106,10 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
   // Latest messages and pending reply for callbacks and the unmount flush, without stale closures.
   const messagesRef = useRef(messages);
   const pendingRef = useRef<PendingAssistantReply | null>(null);
+
+  useEffect(() => {
+    if (loaded.discard !== null) loaded.discard();
+  }, [loaded]);
 
   useEffect(() => {
     cooldownRef.current = cooldownRemaining;
