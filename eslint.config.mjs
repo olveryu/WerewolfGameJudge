@@ -410,7 +410,7 @@ const BUTTON_PRIMITIVES = {
   'packages/web/src/games/spotmatch/room/SpotmatchPlayBoard.tsx':
     'card symbol: absolutely placed, rotated and scaled per symbol on the round card',
   'packages/web/src/features/assistant/components/AssistantBubbleFab.tsx':
-    'floating bubble: placed anywhere inside the safe area by its own pointer and arrow-key gestures',
+    'floating bubble: placed anywhere inside the safe area by its own pointer drag',
   'packages/web/src/games/werewolf/screens/ConfigScreen/components/RoleChip.tsx':
     'config role chip: kept as is by the #491 ruling (tap to pick, long press for the intro)',
 };

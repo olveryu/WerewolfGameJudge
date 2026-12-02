@@ -1,19 +1,18 @@
 /**
- * useBubbleDrag - the bubble's placement: pointer drag, arrow keys and the saved position.
+ * useBubbleDrag - the bubble's placement: pointer drag and the saved position.
  *
- * The bubble goes wherever the user puts it (user ruling 2026-12-02): drag, keys, the saved spot
+ * The bubble goes wherever the user drags it (user ruling 2026-12-02): the drag, the saved spot
  * and the rendered spot all pass the one `clampToScreen` with the same bounds, and nothing else
- * in the app moves it. A plain press is a click (opens the window); the click ending a drag is
+ * in the app moves it. Dragging is the only way to move it (user ruling 2026-12-02 14:57: main's
+ * interaction, no keyboard or other alternative). A plain press is a click (opens the window); the click ending a drag is
  * swallowed. Contains no game business logic.
  */
 
-import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from 'react';
+import { type PointerEvent, useRef, useState } from 'react';
 
 import {
-  BUBBLE_MARGIN,
   type BubblePosition,
   clampToScreen,
-  describeBubblePlace,
   getDefaultPosition,
 } from '@/features/assistant/model/bubbleLayout';
 import {
@@ -25,15 +24,6 @@ import { useScreenBounds } from './useScreenBounds';
 
 /** A press that moves less than this is a tap, not a drag (phone taps jitter a few px). */
 const DRAG_THRESHOLD = 10;
-/** How long the screen-reader place announcement stays before it is cleared. */
-const ANNOUNCEMENT_MS = 1000;
-
-const ARROW_STEPS: Readonly<Record<string, BubblePosition>> = {
-  ArrowLeft: { x: -BUBBLE_MARGIN, y: 0 },
-  ArrowRight: { x: BUBBLE_MARGIN, y: 0 },
-  ArrowUp: { x: 0, y: -BUBBLE_MARGIN },
-  ArrowDown: { x: 0, y: BUBBLE_MARGIN },
-};
 
 interface DragStart {
   readonly pointerId: number;
@@ -50,15 +40,12 @@ export interface BubbleDragHandlers {
   readonly handlePointerUp: (event: PointerEvent<HTMLElement>) => void;
   readonly handlePointerCancel: () => void;
   readonly handleLostPointerCapture: () => void;
-  readonly handleKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
   /** The bubble's click: opens the window unless the click ends a drag. */
   readonly handleClick: () => void;
 }
 
 interface UseBubbleDragReturn extends BubbleDragHandlers {
   readonly position: BubblePosition;
-  /** The polite live-region text after a move, e.g.「小助手已移到左上方」; empty otherwise. */
-  readonly announcement: string;
 }
 
 /**
@@ -71,24 +58,14 @@ export function useBubbleDrag(onOpen: () => void, userId: string): UseBubbleDrag
   const [placedPosition, setPlacedPosition] = useState(() => readAssistantBubblePosition(userId));
   const position = clampToScreen(placedPosition ?? getDefaultPosition(screen), screen);
   const [isDragging, setIsDragging] = useState(false);
-  const [announcement, setAnnouncement] = useState('');
   const dragStartRef = useRef<DragStart | null>(null);
   const isDraggingRef = useRef(false);
   const suppressClickRef = useRef(false);
 
-  useEffect(() => {
-    if (announcement === '') return;
-    const timer = setTimeout(() => setAnnouncement(''), ANNOUNCEMENT_MS);
-    return () => clearTimeout(timer);
-  }, [announcement]);
-
   const place = (next: BubblePosition, save: boolean) => {
     const clamped = clampToScreen(next, screen);
     setPlacedPosition(clamped);
-    if (save) {
-      writeAssistantBubblePosition(userId, clamped);
-      setAnnouncement(`小助手已移到${describeBubblePlace(clamped, screen)}`);
-    }
+    if (save) writeAssistantBubblePosition(userId, clamped);
   };
 
   const endDrag = () => {
@@ -154,13 +131,6 @@ export function useBubbleDrag(onOpen: () => void, userId: string): UseBubbleDrag
     if (dragStartRef.current !== null) endDrag();
   };
 
-  const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    const step = ARROW_STEPS[event.key];
-    if (step === undefined) return;
-    event.preventDefault();
-    place({ x: position.x + step.x, y: position.y + step.y }, true);
-  };
-
   const handleClick = () => {
     if (suppressClickRef.current) {
       suppressClickRef.current = false;
@@ -171,14 +141,12 @@ export function useBubbleDrag(onOpen: () => void, userId: string): UseBubbleDrag
 
   return {
     position,
-    announcement,
     isDragging,
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,
     handlePointerCancel,
     handleLostPointerCapture,
-    handleKeyDown,
     handleClick,
   };
 }

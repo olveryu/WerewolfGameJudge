@@ -7,7 +7,7 @@
 
 /** The bubble's side: the anchor's size comes from it (`--assistant-bubble-size`). */
 export const BUBBLE_SIZE = 56;
-/** The default spot's distance from the safe area, and one arrow-key step. */
+/** The default spot's distance from the safe area. */
 export const BUBBLE_MARGIN = 16;
 
 export interface BubblePosition {
@@ -33,7 +33,7 @@ export function getDefaultPosition(screen: ScreenBounds): BubblePosition {
   };
 }
 
-/** The only bound: the whole bubble inside the safe area. Drag, keys, save and render use it. */
+/** The only bound: the whole bubble inside the safe area. Drag, save and render use it. */
 export function clampToScreen(position: BubblePosition, screen: ScreenBounds): BubblePosition {
   return {
     x: Math.min(
@@ -45,24 +45,4 @@ export function clampToScreen(position: BubblePosition, screen: ScreenBounds): B
       screen.height - screen.safeBottom - BUBBLE_SIZE,
     ),
   };
-}
-
-const COLUMNS = ['左', '中', '右'] as const;
-const ROWS = ['上', '中', '下'] as const;
-
-function third(offset: number, span: number): 0 | 1 | 2 {
-  if (offset < span / 3) return 0;
-  return offset < (span * 2) / 3 ? 1 : 2;
-}
-
-/** Where the bubble sits on a 3×3 grid of the safe area, for the screen-reader announcement. */
-export function describeBubblePlace(position: BubblePosition, screen: ScreenBounds): string {
-  const centerX = position.x + BUBBLE_SIZE / 2 - screen.safeLeft;
-  const centerY = position.y + BUBBLE_SIZE / 2 - screen.safeTop;
-  const column = COLUMNS[third(centerX, screen.width - screen.safeLeft - screen.safeRight)];
-  const row = ROWS[third(centerY, screen.height - screen.safeTop - screen.safeBottom)];
-  if (column === '中' && row === '中') return '中间';
-  if (row === '中') return `${column}侧中间`;
-  if (column === '中') return `${row}方中间`;
-  return `${column}${row}方`;
 }

@@ -113,9 +113,6 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
         {pulseCount > 0 && <span key={pulseCount} className="assistant-pulse" aria-hidden />}
         <AssistantBubbleFab drag={chat.bubble} />
       </div>
-      <p className="visually-hidden" aria-live="polite">
-        {chat.bubble.announcement}
-      </p>
 
       <AppDialog.Root
         open={chat.isOpen}

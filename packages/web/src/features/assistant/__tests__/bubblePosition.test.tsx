@@ -127,7 +127,7 @@ function renderWerewolf(zone: boolean, roomId = 'room-1') {
 
 /** `hidden`: while the window is open the page behind it, the bubble included, is inert. */
 function bubble(): HTMLElement {
-  return screen.getByRole('button', { name: '小助手，可用方向键移动', hidden: true });
+  return screen.getByRole('button', { name: '小助手', hidden: true });
 }
 
 /** The rendered spot: the anchor's custom properties the stylesheet places it by. */
@@ -313,17 +313,7 @@ describe('assistant bubble position', () => {
     expect(placed()).toEqual(saved);
   });
 
-  it('8. an arrow key moves it one step, saves it and announces the place', () => {
-    renderWerewolf(false);
-    fireEvent.keyDown(bubble(), { key: 'ArrowUp' });
-
-    const moved = { x: DEFAULT_SPOT.x, y: DEFAULT_SPOT.y - BUBBLE_MARGIN };
-    expect(placed()).toEqual(moved);
-    expect(readAssistantBubblePosition(USER)).toEqual(moved);
-    expect(screen.getByText('小助手已移到右下方')).toBeInTheDocument();
-  });
-
-  it('9. a cancelled gesture saves nothing; a lost capture ends the drag', () => {
+  it('8. a cancelled gesture saves nothing; a lost capture ends the drag', () => {
     renderWerewolf(false);
     fireEvent.pointerDown(bubble(), {
       pointerId: 1,
