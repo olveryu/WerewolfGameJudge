@@ -437,7 +437,7 @@ the view-identity card (`RoleCardDialog`), the role reveal effects (end only whe
 completes), the gacha results, `MediaViewer`, the assistant window (one shared window for every
 game with an assistant), the drawing colour panel, and the native `select` inside `Select`.
 
-**The assistant bubble** goes wherever the user drags it (pointer or arrow keys) and stays there,
+**The assistant bubble** goes wherever the user drags it (dragging is its only move) and stays there,
 app-wide, until moved again (user ruling 2026-12-02). Its only bound is the screen's safe area;
 no other surface (the action zone, the keyboard, a sheet) moves it.
 

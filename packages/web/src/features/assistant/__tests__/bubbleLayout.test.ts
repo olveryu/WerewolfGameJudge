@@ -2,7 +2,6 @@ import {
   BUBBLE_MARGIN,
   BUBBLE_SIZE,
   clampToScreen,
-  describeBubblePlace,
   getDefaultPosition,
   type ScreenBounds,
 } from '../model/bubbleLayout';
@@ -48,13 +47,5 @@ describe('assistant bubble layout', () => {
     ]) {
       expect(clampToScreen(position, phone)).toEqual(position);
     }
-  });
-
-  it('names the place on a 3×3 grid for the announcement', () => {
-    expect(describeBubblePlace(getDefaultPosition(phone), phone)).toBe('右下方');
-    expect(describeBubblePlace({ x: 0, y: 47 }, phone)).toBe('左上方');
-    expect(describeBubblePlace({ x: 167, y: 420 }, phone)).toBe('中间');
-    expect(describeBubblePlace({ x: 0, y: 420 }, phone)).toBe('左侧中间');
-    expect(describeBubblePlace({ x: 167, y: 47 }, phone)).toBe('上方中间');
   });
 });
