@@ -1,9 +1,10 @@
 // @vitest-environment-options {"url": "https://werewolfgamer.com/"}
+import { reportBootProgress } from '@/boot/bootProgress';
 import { dismissBootSplash } from '@/boot/dismissBootSplash';
 
 const SPLASH_MARKUP = `
   <div id="boot-splash">
-    <div id="boot-progress"><span id="boot-progress-bar"></span></div>
+    <progress id="boot-progress" max="100" aria-label="加载进度"></progress>
     <p id="boot-status">加载中…</p>
     <p id="boot-hint" hidden></p>
   </div>`;
@@ -73,15 +74,34 @@ describe('boot splash', () => {
       ['https://werewolfgamer.com/assets/vendor.js', 'https://werewolfgamer.com/other.png'],
     );
 
-    expect(element('boot-status').textContent).toBe('加载中… 25%');
-    expect(element('boot-progress').getAttribute('aria-valuenow')).toBe('25');
+    expect(element('boot-status').textContent).toBe('加载中… 22%');
+    expect(element('boot-progress').getAttribute('value')).toBe('22');
 
     emit('https://werewolfgamer.com/assets/vendor.js', 'https://werewolfgamer.com/assets/index.js');
 
-    expect(element('boot-status').textContent).toBe('正在启动…');
-    expect(element('boot-progress').getAttribute('aria-valuenow')).toBe('100');
-    expect(element('boot-progress-bar').style.transform).toBe('scaleX(1)');
+    expect(element('boot-status').textContent).toBe('正在启动… 90%');
+    expect(element('boot-progress').getAttribute('value')).toBe('90');
     expect(disconnect).toHaveBeenCalled();
+  });
+
+  it('reserves the final progress for real startup milestones without moving backwards', async () => {
+    await startSplash([
+      { url: '/assets/index.js', bytes: 300 },
+      { url: '/assets/vendor.js', bytes: 100 },
+    ]);
+
+    emit('https://werewolfgamer.com/assets/index.js');
+    expect(element('boot-status').textContent).toBe('加载中… 67%');
+
+    reportBootProgress('environment-ready');
+    expect(element('boot-status').textContent).toBe('正在启动… 95%');
+
+    emit('https://werewolfgamer.com/assets/vendor.js');
+    expect(element('boot-status').textContent).toBe('正在启动… 95%');
+
+    reportBootProgress('app-ready');
+    expect(element('boot-status').textContent).toBe('正在启动… 100%');
+    expect(element('boot-progress').getAttribute('value')).toBe('100');
   });
 
   it('shows no progress without the build asset list', async () => {
@@ -137,7 +157,7 @@ describe('boot splash', () => {
     dismissBootSplash();
     expect(splash.classList.contains('boot-splash-leaving')).toBe(true);
 
-    element('boot-progress-bar').dispatchEvent(new Event('transitionend', { bubbles: true }));
+    element('boot-progress').dispatchEvent(new Event('transitionend', { bubbles: true }));
     expect(splash.isConnected).toBe(true);
 
     splash.dispatchEvent(new Event('transitionend'));

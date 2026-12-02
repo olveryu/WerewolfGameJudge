@@ -19,11 +19,6 @@
       "count": 1
     }
   },
-  "packages/web/src/boot/bootSplash.ts": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "packages/web/src/components/GameStatsPanel.tsx": {
     "no-restricted-syntax": {
       "count": 1
