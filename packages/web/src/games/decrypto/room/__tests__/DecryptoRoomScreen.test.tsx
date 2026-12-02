@@ -372,7 +372,7 @@ it('keeps the half-written answer under a retry line when refreshing the taken s
   hasTakeoverError = true;
   view.rerender(roomElement());
   expect(screen.getByDisplayValue('线索1')).toBeInTheDocument();
-  expect(screen.getByRole('alert')).toHaveTextContent('无法读取接管席位的最新信息');
+  expect(screen.getByRole('alert')).toHaveTextContent('无法读取接管席位的最新信息，请重试。');
   expect(screen.getByRole('button', { name: '提交线索' })).toHaveAttribute('aria-disabled', 'true');
   await user.click(within(screen.getByRole('alert')).getByRole('button', { name: '重试' }));
   expect(retryTakeover).toHaveBeenCalledOnce();

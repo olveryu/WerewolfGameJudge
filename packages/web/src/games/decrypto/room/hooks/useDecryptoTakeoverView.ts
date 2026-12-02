@@ -63,7 +63,8 @@ export function useDecryptoTakeoverView({
         handleError(error, {
           label: '读取接管席位的游戏信息',
           logger: roomScreenLog,
-          feedback: 'toast',
+          // The stage shows the failure in place with a retry key.
+          feedback: false,
         });
       });
     return () => controller.abort();
