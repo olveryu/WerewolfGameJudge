@@ -62,14 +62,15 @@ it('aborts the old seat request and never renders its late private response', as
   expect(result.current.isLoading).toBe(false);
 });
 
-it('discards the previous revision while refreshing and waits for a matching authoritative state', async () => {
+it('keeps the same seat’s last view while refreshing and swaps in the matching authoritative state', async () => {
   const state = toDecryptoTestView(
     prepareDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby())),
   );
   const next = { ...state, phaseRevision: state.phaseRevision + 1 };
+  const refreshed = deferredView();
   vi.mocked(readDecryptoTakeoverView)
     .mockResolvedValueOnce({ seat: 2, state })
-    .mockResolvedValueOnce({ seat: 2, state: next });
+    .mockReturnValueOnce(refreshed.promise);
   const { result, rerender } = renderHook(
     ({ revision, currentState }) =>
       useDecryptoTakeoverView({
@@ -81,10 +82,35 @@ it('discards the previous revision while refreshing and waits for a matching aut
     { initialProps: { revision: 1, currentState: state } },
   );
   await waitFor(() => expect(result.current.view).toBe(state));
+  expect(result.current.isLoading).toBe(false);
   rerender({ revision: 2, currentState: next });
-  expect(result.current.view).toBeNull();
+  expect(result.current.view).toBe(state);
   expect(result.current.isLoading).toBe(true);
-  await waitFor(() => expect(result.current.view).toBe(next));
+  expect(result.current.isMissing).toBe(false);
+  await act(async () => refreshed.resolve({ seat: 2, state: next }));
+  expect(result.current.view).toBe(next);
+  expect(result.current.isLoading).toBe(false);
+});
+
+it('never carries one seat’s private view over to another seat', async () => {
+  const state = toDecryptoTestView(
+    prepareDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby())),
+  );
+  const other = deferredView();
+  vi.mocked(readDecryptoTakeoverView)
+    .mockResolvedValueOnce({ seat: 2, state })
+    .mockReturnValueOnce(other.promise);
+  const { result, rerender } = renderHook(
+    (controlledSeat: number) =>
+      useDecryptoTakeoverView({ state, revision: 1, roomCode: '1234', controlledSeat }),
+    { initialProps: 2 },
+  );
+  await waitFor(() => expect(result.current.view).toBe(state));
+  rerender(3);
+  expect(result.current.view).toBeNull();
+  expect(result.current.isMissing).toBe(true);
+  await act(async () => other.resolve({ seat: 3, state }));
+  expect(result.current.isMissing).toBe(false);
 });
 
 it('reports a private-view read error and lets the user retry instead of using hidden placeholders', async () => {

@@ -31,6 +31,7 @@ export function DecryptoClueEntry({
   const inputId = useId();
   const missing = clues.filter((clue) => clue.trim() === '').length;
   const code = game.codes[team];
+  const isBusy = screen.isSubmitting || screen.isTakeoverLoading;
   const submit = () => {
     if (missing > 0) {
       showNoticeToast('还不能提交', `还差 ${missing} 条提示没写`);
@@ -54,9 +55,9 @@ export function DecryptoClueEntry({
             fullWidth
             size="lg"
             data-testid={TESTIDS.decryptoSubmitClues}
-            aria-disabled={missing > 0 || screen.isSubmitting || undefined}
+            aria-disabled={missing > 0 || isBusy || undefined}
             onClick={() => {
-              if (!screen.isSubmitting) submit();
+              if (!isBusy) submit();
             }}
           >
             提交线索
