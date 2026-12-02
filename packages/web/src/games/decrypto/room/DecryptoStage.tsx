@@ -4,6 +4,7 @@
  */
 
 import type { DecryptoGame } from '@game-judge/game-engine/games/decrypto/public';
+import type { ReactNode } from 'react';
 
 import { Button } from '@/components/Button';
 import { RoomStagePanel } from '@/features/room/components/RoomStagePanel';
@@ -20,7 +21,7 @@ import { DecryptoClueEntry } from './DecryptoClueEntry';
 import { DecryptoCodeEntry } from './DecryptoCodeEntry';
 import { DecryptoKeywordStrip, DecryptoReference } from './DecryptoReference';
 import { DecryptoRoundResult } from './DecryptoRoundResult';
-import { DecryptoFrameNotice, DecryptoTaskFrame } from './DecryptoTaskFrame';
+import { DecryptoTaskFrame } from './DecryptoTaskFrame';
 import { DecryptoTeamSetup } from './DecryptoTeamSetup';
 import {
   DecryptoTiebreakJudge,
@@ -71,14 +72,16 @@ function Waiting({
   screen,
   game,
   task,
+  notice,
 }: {
   readonly screen: DecryptoRoomScreenState;
   readonly game: DecryptoGame;
   readonly task: DecryptoTask;
+  readonly notice: ReactNode;
 }) {
   const team = screen.viewModel.myTeam;
   return (
-    <DecryptoTaskFrame task={task} footer={null}>
+    <DecryptoTaskFrame task={task} footer={null} notice={notice}>
       {team !== null && game.keywords !== null && (
         <>
           <DecryptoKeywordStrip words={game.keywords[team]} isLoading={false} />
@@ -188,24 +191,23 @@ function GameStage({
   if (screen.isTakeoverMissing && needsPrivateView(work))
     return <TakeoverStatus screen={screen} task={task} />;
   // A failed refresh keeps the last view (and any half-written answer) on screen, with a retry
-  // line inside the frame; the provider always wraps the surface, so it is never remounted.
-  const retry =
+  // line inside the frame; only the notice prop changes, so the surface is never remounted.
+  const notice =
     screen.hasTakeoverError && needsPrivateView(work) ? <TakeoverRetry screen={screen} /> : null;
-  return (
-    <DecryptoFrameNotice.Provider value={retry}>
-      <GameSurface screen={screen} game={game} task={task} />
-    </DecryptoFrameNotice.Provider>
-  );
+  return <GameSurface screen={screen} game={game} task={task} notice={notice} />;
 }
 
 function GameSurface({
   screen,
   game,
   task,
+  notice,
 }: {
   readonly screen: DecryptoRoomScreenState;
   readonly game: DecryptoGame;
   readonly task: DecryptoTask;
+  /** The retry line of a failed takeover refresh; only the private-view surfaces carry it. */
+  readonly notice: ReactNode;
 }) {
   const { work } = task;
   // Each surface is keyed by its round and kind so a finished step never leaks its local picks.
@@ -213,7 +215,14 @@ function GameSurface({
   switch (work.kind) {
     case 'clues':
       return (
-        <DecryptoClueEntry key={key} screen={screen} game={game} team={work.team} task={task} />
+        <DecryptoClueEntry
+          key={key}
+          screen={screen}
+          game={game}
+          team={work.team}
+          task={task}
+          notice={notice}
+        />
       );
     case 'decode':
     case 'intercept':
@@ -225,13 +234,22 @@ function GameSurface({
           kind={work.kind}
           team={work.team}
           task={task}
+          notice={notice}
         />
       );
     case 'reveal':
     case 'result':
       return <DecryptoRoundResult screen={screen} game={game} task={task} />;
     case 'tiebreakSubmit':
-      return <DecryptoTiebreakSubmit screen={screen} game={game} team={work.team} task={task} />;
+      return (
+        <DecryptoTiebreakSubmit
+          screen={screen}
+          game={game}
+          team={work.team}
+          task={task}
+          notice={notice}
+        />
+      );
     case 'tiebreakJudge':
       return (
         <DecryptoTiebreakJudge
@@ -247,7 +265,7 @@ function GameSurface({
     case 'ended':
       return <Ended game={game} task={task} />;
     case 'waiting':
-      return <Waiting screen={screen} game={game} task={task} />;
+      return <Waiting screen={screen} game={game} task={task} notice={notice} />;
   }
 }
 

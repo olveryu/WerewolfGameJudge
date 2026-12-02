@@ -1,7 +1,7 @@
 /** Step 1 for the encryptor: three clue fields in code order, each beside its word. */
 
 import type { DecryptoGame, DecryptoTeam } from '@game-judge/game-engine/games/decrypto/public';
-import { useId, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { TextField } from '@/components/TextField';
@@ -21,11 +21,14 @@ export function DecryptoClueEntry({
   game,
   team,
   task,
+  notice,
 }: {
   readonly screen: DecryptoRoomScreenState;
   readonly game: DecryptoGame;
   readonly team: DecryptoTeam;
   readonly task: DecryptoTask;
+  /** The retry line of a failed takeover refresh, shown under the task card. */
+  readonly notice: ReactNode;
 }) {
   const [clues, setClues] = useState<readonly [string, string, string]>(['', '', '']);
   const inputId = useId();
@@ -46,6 +49,7 @@ export function DecryptoClueEntry({
   return (
     <DecryptoTaskFrame
       task={task}
+      notice={notice}
       hasTextInput
       footer={
         <DecryptoFooter

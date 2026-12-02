@@ -10,7 +10,7 @@ import {
   type DecryptoGame,
   type DecryptoTeam,
 } from '@game-judge/game-engine/games/decrypto/public';
-import { useId, useRef, useState } from 'react';
+import { type ReactNode, useId, useRef, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { Pressable } from '@/components/Pressable';
@@ -49,6 +49,7 @@ export function DecryptoCodeEntry({
   kind,
   team,
   task,
+  notice,
 }: {
   readonly screen: DecryptoRoomScreenState;
   readonly game: DecryptoGame;
@@ -56,6 +57,8 @@ export function DecryptoCodeEntry({
   /** The team whose clues are being answered: our team decoding, the opponent intercepting. */
   readonly team: DecryptoTeam;
   readonly task: DecryptoTask;
+  /** The retry line of a failed takeover refresh, shown under the task card. */
+  readonly notice: ReactNode;
 }) {
   const [choices, setChoices] = useState<Choices>(EMPTY_CHOICES);
   const [active, setActive] = useState(0);
@@ -134,6 +137,7 @@ export function DecryptoCodeEntry({
   return (
     <DecryptoTaskFrame
       task={task}
+      notice={notice}
       footer={
         <DecryptoFooter
           note={['全队只交一次，谁先交算谁的', kind === 'intercept' ? opponentNote : null]
