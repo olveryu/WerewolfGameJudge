@@ -96,6 +96,21 @@ describe('assistant local stores', () => {
     errorSpy.mockRestore();
   });
 
+  // The discard is a compare-and-delete (discardableEntry.ts): a conversation written after the
+  // read has replaced the bad entry, so the discard leaves it and logs nothing.
+  it('keeps stored messages written after reading a bad entry', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    storage.set(MESSAGES_KEY, '{"version":1,"messages":[');
+
+    const loaded = readAssistantMessages(owner);
+    writeAssistantMessages(owner, [message]);
+    expect(loaded.discard).not.toBeNull();
+    loaded.discard?.();
+    expect(readAssistantMessages(owner)).toEqual({ messages: [message], discard: null });
+    expect(errorSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
   // Writes fail fast: the app writes only settled messages, so an invalid one is a bug.
   it('refuses to persist an empty or duplicate message', () => {
     expect(() =>

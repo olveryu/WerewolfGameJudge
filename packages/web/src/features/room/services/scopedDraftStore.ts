@@ -11,7 +11,8 @@
  * repaired — a draft is unconfirmed UI state.
  *
  * The read is pure (it runs in `useScopedDraft`'s render); it returns the
- * removal as `discard`, which the hook runs in an Effect. A write of a
+ * removal as `discard`, which the hook runs in an Effect. Both removals are
+ * the shared compare-and-delete: a slot already rewritten is left alone. A write of a
  * value the schema rejects is a bug: logged and thrown.
  */
 
@@ -19,6 +20,7 @@ import { z } from 'zod';
 
 import {
   decodeWithSchema,
+  type EntryDecoding,
   loadDiscardableEntry,
   summarizeIssues,
 } from '@/services/infra/discardableEntry';
@@ -53,7 +55,10 @@ export function scopedDraftStorageKey({ namespace, userId, roomId }: ScopedDraft
 
 export interface LoadedScopedDraft<T> {
   readonly value: T;
-  /** Removes a stale or discarded slot (a discarded one is logged); run it in an Effect. */
+  /**
+   * Removes a stale or discarded slot (a discarded one is logged) unless it was rewritten since
+   * the read; run it in an Effect.
+   */
   readonly discard: (() => void) | null;
 }
 
@@ -73,21 +78,22 @@ export function readScopedDraft<T>(
   initial: T,
   schema: z.ZodType<T>,
 ): LoadedScopedDraft<T> {
-  const storageKey = scopedDraftStorageKey(slot);
   const decoder = envelopeSchema(schema);
   const loaded = loadDiscardableEntry({
     storage: draftStorage,
-    key: storageKey,
-    decode: (json) => decodeWithSchema(decoder, json),
+    key: scopedDraftStorageKey(slot),
+    decode: (json): EntryDecoding<T> => {
+      const envelope = decodeWithSchema(decoder, json);
+      if (!('value' in envelope)) return envelope;
+      return envelope.value.scopeKey === scopeKey
+        ? { value: envelope.value.value }
+        : { kind: 'stale' };
+    },
     logger: draftLog,
     message: 'Stored scoped draft discarded',
     fields: { namespace: slot.namespace, roomId: slot.roomId },
   });
-  if (loaded.stored === null) return { value: initial, discard: loaded.discard };
-  if (loaded.stored.value.scopeKey !== scopeKey) {
-    return { value: initial, discard: () => draftStorage.remove(storageKey) };
-  }
-  return { value: loaded.stored.value.value, discard: null };
+  return { value: loaded.stored === null ? initial : loaded.stored.value, discard: loaded.discard };
 }
 
 /** Writes the draft for `scopeKey`; a value the schema rejects is a bug and fails fast. */
