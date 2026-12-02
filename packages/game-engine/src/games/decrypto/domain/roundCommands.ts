@@ -4,7 +4,6 @@ import { reject, requireHost, resolveSystemActorEffectId } from '../../../platfo
 import { resolveActingSeat } from '../../../platform/room/actingSeat';
 import type { DecryptoCommand } from '../commands/types';
 import {
-  DECRYPTO_MAX_ROUNDS,
   DECRYPTO_REVEAL_INTERVAL_MS,
   DECRYPTO_TEAMS,
   type DecryptoClues,
@@ -24,11 +23,8 @@ import {
   type DecryptoEffect,
   type DecryptoEvent,
 } from './decision';
+import { isSameDecryptoCode, resolveDecryptoEnding } from './ending';
 import { createDecryptoRound, nextDecryptoEncryptors, otherDecryptoTeam } from './rules';
-
-function sameCode(left: DecryptoCode, right: DecryptoCode): boolean {
-  return left.every((value, index) => value === right[index]);
-}
 
 function currentTeam(
   state: DecryptoState,
@@ -193,8 +189,11 @@ function updateMarks(game: DecryptoGame): {
   const interceptions = { ...game.interceptions };
   const miscommunications = { ...game.miscommunications };
   for (const team of DECRYPTO_TEAMS) {
-    if (!sameCode(game.decoded[team]!, game.codes[team])) miscommunications[team] += 1;
-    if (game.round > 1 && sameCode(game.intercepted[team]!, game.codes[otherDecryptoTeam(team)]))
+    if (!isSameDecryptoCode(game.decoded[team]!, game.codes[team])) miscommunications[team] += 1;
+    if (
+      game.round > 1 &&
+      isSameDecryptoCode(game.intercepted[team]!, game.codes[otherDecryptoTeam(team)])
+    )
       interceptions[team] += 1;
   }
   return { interceptions, miscommunications };
@@ -203,40 +202,7 @@ function updateMarks(game: DecryptoGame): {
 function finishReveal(game: DecryptoGame): DecryptoGame {
   const history = buildHistory(game);
   const marks = updateMarks(game);
-  const blueMargin = marks.interceptions.blue - marks.miscommunications.blue;
-  const purpleMargin = marks.interceptions.purple - marks.miscommunications.purple;
-  const blueReachedInterceptionLimit = game.interceptions.blue < 2 && marks.interceptions.blue >= 2;
-  const purpleReachedInterceptionLimit =
-    game.interceptions.purple < 2 && marks.interceptions.purple >= 2;
-  const blueReachedMiscommunicationLimit =
-    game.miscommunications.blue < 2 && marks.miscommunications.blue >= 2;
-  const purpleReachedMiscommunicationLimit =
-    game.miscommunications.purple < 2 && marks.miscommunications.purple >= 2;
-  const blueWinsDirectly = marks.interceptions.blue >= 2 || marks.miscommunications.purple >= 2;
-  const purpleWinsDirectly = marks.interceptions.purple >= 2 || marks.miscommunications.blue >= 2;
-  const resolveByPoints =
-    (blueReachedInterceptionLimit && purpleReachedInterceptionLimit) ||
-    (blueReachedMiscommunicationLimit && purpleReachedMiscommunicationLimit) ||
-    (blueReachedInterceptionLimit && blueReachedMiscommunicationLimit) ||
-    (purpleReachedInterceptionLimit && purpleReachedMiscommunicationLimit) ||
-    (game.round === DECRYPTO_MAX_ROUNDS && !blueWinsDirectly && !purpleWinsDirectly);
-  const reachedEnd =
-    game.round === DECRYPTO_MAX_ROUNDS ||
-    marks.interceptions.blue >= 2 ||
-    marks.interceptions.purple >= 2 ||
-    marks.miscommunications.blue >= 2 ||
-    marks.miscommunications.purple >= 2;
-  const resolvedOutcome = !reachedEnd
-    ? null
-    : resolveByPoints
-      ? blueMargin === purpleMargin
-        ? null
-        : blueMargin > purpleMargin
-          ? 'blue'
-          : 'purple'
-      : blueWinsDirectly
-        ? 'blue'
-        : 'purple';
+  const { reachedEnd, outcome: resolvedOutcome } = resolveDecryptoEnding(game.round, game, marks);
   return {
     ...game,
     activeTeam: null,

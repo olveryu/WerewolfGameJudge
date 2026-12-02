@@ -14,6 +14,7 @@ import {
   type DecryptoHistoryEntry,
   type DecryptoSubmissions,
   type DecryptoTeam,
+  getDecryptoEnding,
 } from '@game-judge/game-engine/games/decrypto/public';
 
 export const DECRYPTO_TEAM_NAMES: Readonly<Record<DecryptoTeam, string>> = {
@@ -164,10 +165,12 @@ function describeDecryptoOutcome(game: DecryptoGame): {
     if (game.miscommunications[team] >= 2) triggers.push(`${DECRYPTO_TEAM_NAMES[team]}误解满 2 次`);
   }
   if (triggers.length === 0) triggers.push(`${DECRYPTO_MAX_ROUNDS} 轮打完`);
+  // Only a points decision explains itself with the margin; a direct win names its condition.
+  if (getDecryptoEnding(game)?.byPoints !== true) return { headline, reason: triggers.join('，') };
   const margin = (team: DecryptoTeam) => game.interceptions[team] - game.miscommunications[team];
   return {
     headline,
-    reason: `${triggers.join('，')}；拦截数减误解数：蓝队 ${margin('blue')}，紫队 ${margin('purple')}`,
+    reason: `${triggers.join('，')}；按拦截数减误解数：蓝队 ${margin('blue')}，紫队 ${margin('purple')}`,
   };
 }
 
