@@ -39,6 +39,7 @@ let isTakeoverMissing = false;
 let hasTakeoverError = false;
 let isHost = true;
 const submit = vi.fn();
+const retryTakeover = vi.fn();
 const dispatch = vi.fn(async () => {
   throw new Error('Public preview must not submit commands');
 });
@@ -61,6 +62,7 @@ beforeEach(() => {
   hasTakeoverError = false;
   isHost = true;
   submit.mockClear();
+  retryTakeover.mockClear();
   vi.mocked(showNoticeToast).mockClear();
 });
 
@@ -131,7 +133,7 @@ vi.mock('../hooks/useDecryptoRoomState', () => ({
     isTakeoverLoading,
     isTakeoverMissing,
     hasTakeoverError,
-    retryTakeover: vi.fn(),
+    retryTakeover,
     submit,
   }),
 }));
@@ -356,6 +358,27 @@ it('keeps a half-written takeover answer while a newer revision is read, and hol
   expect(submit).toHaveBeenCalledOnce();
 });
 
+it('keeps the half-written answer under a retry line when refreshing the taken seat fails', async () => {
+  const user = userEvent.setup();
+  state = prepareDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby(6)));
+  if (state.phase.kind !== 'playing') throw new Error('Expected gameplay');
+  const botEncryptor = Object.values(state.phase.game.encryptors ?? {}).find((seat) => seat > 1);
+  if (botEncryptor === undefined) throw new Error('Expected a bot encryptor');
+  viewerSeat = botEncryptor;
+  controlledSeat = botEncryptor;
+  const view = renderRoom();
+  await user.type(screen.getAllByRole('textbox')[0]!, '线索1');
+  isTakeoverLoading = true;
+  hasTakeoverError = true;
+  view.rerender(roomElement());
+  expect(screen.getByDisplayValue('线索1')).toBeInTheDocument();
+  expect(screen.getByRole('alert')).toHaveTextContent('无法读取接管席位的最新信息');
+  expect(screen.getByRole('button', { name: '提交线索' })).toHaveAttribute('aria-disabled', 'true');
+  await user.click(within(screen.getByRole('alert')).getByRole('button', { name: '重试' }));
+  expect(retryTakeover).toHaveBeenCalledOnce();
+  expect(screen.getByDisplayValue('线索1')).toBeInTheDocument();
+});
+
 it('shows the reading status instead of the work while a newly taken seat has no private view', () => {
   state = prepareDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby(6)));
   if (state.phase.kind !== 'playing') throw new Error('Expected gameplay');
@@ -552,6 +575,25 @@ it('keeps the host’s continue key usable while a takeover read is slow or has 
     '进入下一轮',
     { type: 'decrypto.reveal.continue', gameSequence: state.gameSequence },
     { actionKey: 'round-continue' },
+  );
+});
+
+it('keeps the host’s judge key usable while a takeover read is slow or has failed', async () => {
+  const user = userEvent.setup();
+  state = buildDecryptoTiebreakTestGame(buildDecryptoTestLobby());
+  viewerSeat = 2;
+  controlledSeat = 2;
+  isTakeoverLoading = true;
+  isTakeoverMissing = true;
+  hasTakeoverError = true;
+  renderRoom();
+  const judgeKey = screen.getByTestId(TESTIDS.decryptoSubmitJudgement);
+  expect(judgeKey).not.toHaveAttribute('aria-disabled');
+  await user.click(judgeKey);
+  expect(submit).toHaveBeenCalledWith(
+    '提交加赛判定',
+    { type: 'decrypto.tiebreak.judge', team: 'blue', correct: [false, false, false, false] },
+    { actionKey: 'tiebreak-judge:blue' },
   );
 });
 

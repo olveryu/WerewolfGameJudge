@@ -657,6 +657,20 @@
   gap: var(--space-medium);
 }
 
+.decrypto-takeover-retry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-small);
+  align-items: center;
+  justify-content: space-between;
+  margin-block-end: var(--space-small);
+  color: var(--color-text-secondary);
+}
+
+.decrypto-takeover-retry p {
+  margin: 0;
+}
+
 .decrypto-team-body {
   display: grid;
   gap: var(--space-small);

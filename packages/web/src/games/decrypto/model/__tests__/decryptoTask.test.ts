@@ -9,6 +9,7 @@ import {
   decryptoEngine,
   type DecryptoState,
   type DecryptoTeam,
+  getDecryptoEnding,
   getDecryptoSubmissions,
   getDecryptoViewModel,
 } from '@game-judge/game-engine/games/decrypto/public';
@@ -412,6 +413,20 @@ it('says who won and how once the match settles, for every way a match ends', ()
     '平局：双方共同获胜',
     '比分持平，加赛两队都猜对 2 个',
   ]);
+});
+
+it('explains every ending with the same judgement the engine used to decide it', () => {
+  for (const [match, states] of Object.entries(MATCHES)) {
+    const final = states.at(-1);
+    if (final === undefined || final.phase.kind !== 'ended') throw new Error(`${match}: not ended`);
+    const ended = final.phase.game;
+    const ending = getDecryptoEnding(ended);
+    const wentToTiebreak = ended.tiebreakJudgements.blue !== null;
+    expect(ending?.reachedEnd, match).toBe(true);
+    // A tiebreak only follows a level points decision; otherwise the copy's judgement is the result.
+    expect(ending?.outcome ?? null, match).toBe(wentToTiebreak ? null : ended.outcome);
+    if (wentToTiebreak) expect(ending?.byPoints, match).toBe(true);
+  }
 });
 
 it('sums up what each round scored', () => {

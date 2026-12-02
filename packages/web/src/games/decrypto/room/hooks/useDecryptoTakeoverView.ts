@@ -5,14 +5,23 @@ import { readDecryptoTakeoverView } from '@/games/decrypto/services/decryptoTake
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 
+/** Steps whose work needs the controlled seat's private words. */
+const PRIVATE_STEPS: ReadonlySet<DecryptoGame['step']> = new Set([
+  'encrypt',
+  'guess',
+  'tiebreakSubmit',
+]);
+
 /**
  * Keeps bot-private information bound to the exact seat and authoritative state revision.
  *
- * While a newer revision is being read, the last view of the same seat stays on screen (marked
- * loading) only during a step that needs the seat's private words and only while the public state
- * is still at that round and step, so a half-written answer survives someone else's submission
- * without an older step covering a newer one. Public steps (reveal, results, judging) always show
- * the current public state, so a slow or failed read never holds the host's keys.
+ * Only steps that need the seat's private words (writing clues, decoding or intercepting, the
+ * tiebreak guess) read the controlled seat. While a newer revision is being read, the last view of
+ * the same seat stays on screen (marked loading) only while the public state is still at that round
+ * and step, so a half-written answer survives someone else's submission without an older step
+ * covering a newer one. Public steps (reveal, results, judging) never read the seat and show the
+ * current public state, so a slow or failed read can neither hold the host's keys nor raise an
+ * error there.
  */
 export function useDecryptoTakeoverView({
   state,
@@ -32,12 +41,13 @@ export function useDecryptoTakeoverView({
     state: DecryptoView;
   } | null>(null);
   const [failedRequest, setFailedRequest] = useState<string | null>(null);
-  const isPlaying = state.phase.kind === 'playing';
+  const needsPrivateRead =
+    state.phase.kind === 'playing' && PRIVATE_STEPS.has(state.phase.game.step);
   const { gameSequence, phaseRevision } = state;
   const seatKey = `${roomCode}:${gameSequence}:${controlledSeat}`;
   const key = `${seatKey}:${revision}:${attempt}`;
   useEffect(() => {
-    if (controlledSeat === null || !isPlaying) return;
+    if (controlledSeat === null || !needsPrivateRead) return;
     const controller = new AbortController();
     void readDecryptoTakeoverView(roomCode, controlledSeat, controller.signal)
       .then((response) => {
@@ -57,8 +67,8 @@ export function useDecryptoTakeoverView({
         });
       });
     return () => controller.abort();
-  }, [controlledSeat, gameSequence, isPlaying, key, roomCode, seatKey]);
-  const isControlling = isPlaying && controlledSeat !== null;
+  }, [controlledSeat, gameSequence, key, needsPrivateRead, roomCode, seatKey]);
+  const isControlling = needsPrivateRead && controlledSeat !== null;
   const fresh =
     isControlling && result?.key === key && result.state.phaseRevision === phaseRevision
       ? result.state
@@ -67,7 +77,7 @@ export function useDecryptoTakeoverView({
   const view = fresh ?? (stale !== null && isSameStep(stale, state) ? stale : null);
   return {
     view,
-    /** A newer revision is still being read; submissions wait for it. */
+    /** A private step's newer revision is still being read; its submit key waits for it. */
     isLoading: isControlling && fresh === null,
     /** No view of this seat has been read yet, so its private work cannot be shown. */
     isMissing: isControlling && view === null,
@@ -76,18 +86,10 @@ export function useDecryptoTakeoverView({
   };
 }
 
-/** Steps whose work needs the controlled seat's private words. */
-const PRIVATE_STEPS: ReadonlySet<DecryptoGame['step']> = new Set([
-  'encrypt',
-  'guess',
-  'tiebreakSubmit',
-]);
-
-/** Whether an older view may stand in: same round and same private step as the public state. */
+/** Whether an older view may stand in: same round and same step as the public state. */
 function isSameStep(left: DecryptoView, right: DecryptoView): boolean {
   if (left.phase.kind !== 'playing' || right.phase.kind !== 'playing') return false;
   return (
-    PRIVATE_STEPS.has(right.phase.game.step) &&
     left.phase.game.round === right.phase.game.round &&
     left.phase.game.step === right.phase.game.step
   );

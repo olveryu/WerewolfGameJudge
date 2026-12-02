@@ -97,9 +97,7 @@ it('drops the seat’s last view once the public state has moved to another step
   const lobby = prepareDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby()));
   const state = toDecryptoTestView(lobby);
   const later = toDecryptoTestView(buildDecryptoRoundCompleteTestGame(buildDecryptoTestLobby()));
-  vi.mocked(readDecryptoTakeoverView)
-    .mockResolvedValueOnce({ seat: 2, state })
-    .mockReturnValueOnce(new Promise(() => undefined));
+  vi.mocked(readDecryptoTakeoverView).mockResolvedValueOnce({ seat: 2, state });
   const { result, rerender } = renderHook(
     ({ revision, currentState }) =>
       useDecryptoTakeoverView({
@@ -112,30 +110,25 @@ it('drops the seat’s last view once the public state has moved to another step
   );
   await waitFor(() => expect(result.current.view).toBe(state));
   rerender({ revision: 2, currentState: { ...later, gameSequence: state.gameSequence } });
+  // The round result is a public step: the old clue-writing view is dropped and nothing is read.
   expect(result.current.view).toBeNull();
-  expect(result.current.isLoading).toBe(true);
-  expect(result.current.isMissing).toBe(true);
+  expect(result.current.isLoading).toBe(false);
+  expect(result.current.isMissing).toBe(false);
+  expect(readDecryptoTakeoverView).toHaveBeenCalledOnce();
 });
 
-it('never stands an older view in for a public step such as the round result', async () => {
+it('never reads the seat on a public step such as the round result', () => {
   const result = toDecryptoTestView(buildDecryptoRoundCompleteTestGame(buildDecryptoTestLobby()));
-  const next = { ...result, phaseRevision: result.phaseRevision + 1 };
-  vi.mocked(readDecryptoTakeoverView)
-    .mockResolvedValueOnce({ seat: 2, state: result })
-    .mockReturnValueOnce(new Promise(() => undefined));
-  const hook = renderHook(
-    ({ revision, currentState }) =>
-      useDecryptoTakeoverView({
-        state: currentState,
-        revision,
-        roomCode: '1234',
-        controlledSeat: 2,
-      }),
-    { initialProps: { revision: 1, currentState: result } },
+  const hook = renderHook(() =>
+    useDecryptoTakeoverView({ state: result, revision: 1, roomCode: '1234', controlledSeat: 2 }),
   );
-  await waitFor(() => expect(hook.result.current.view).toBe(result));
-  hook.rerender({ revision: 2, currentState: next });
-  expect(hook.result.current.view).toBeNull();
+  expect(readDecryptoTakeoverView).not.toHaveBeenCalled();
+  expect(hook.result.current).toMatchObject({
+    view: null,
+    isLoading: false,
+    isMissing: false,
+    hasError: false,
+  });
 });
 
 it('never carries one seat’s private view over to another seat', async () => {
