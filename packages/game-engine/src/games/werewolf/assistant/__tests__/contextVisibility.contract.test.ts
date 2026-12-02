@@ -1,17 +1,22 @@
 /**
- * Contract: the Werewolf assistant context is a projection of the viewer's own view model, for
- * every played status and every seat. A disguised seer (drunk, mirror) is told it is the seer,
- * so its context names the shown role, never the real one.
+ * Contract: the Werewolf assistant context carries exactly what the viewer knows: the public board,
+ * their own seat and the role they were shown. A disguised seer (drunk, mirror) is shown the seer
+ * (`roles/drunkSeer.ts:35`, `roles/mirrorSeer.ts:34`), so its context names the seer, never the
+ * real role. Expectations are derived here from the dealt roles and that written disguise table,
+ * never from the engine's own display code.
  */
 
-import { expectContextProjectsViewModel } from '../../../../platform/assistant/__tests__/contextProjection';
 import { createGame } from '../../__tests__/boards/gameFactory';
 import { driveNight } from '../../__tests__/boards/nightDriver';
 import { GameStatus } from '../../domain/models/GameStatus';
-import { getWerewolfShownRoleId, type RoleId } from '../../domain/models/roles';
+import type { RoleId } from '../../domain/models/roles';
 import { getWerewolfViewModel } from '../../domain/visibility';
 import type { GameState } from '../../public';
-import { buildWerewolfAssistantContext, werewolfAssistantContextSchema } from '../context';
+import {
+  buildWerewolfAssistantContext,
+  type WerewolfAssistantContext,
+  werewolfAssistantContextSchema,
+} from '../context';
 
 const DISGUISED_BOARD = [
   'villager',
@@ -27,7 +32,11 @@ const DISGUISED_BOARD = [
   'witch',
   'guard',
 ] as const satisfies readonly RoleId[];
-const DISGUISED_ROLES: readonly RoleId[] = ['mirrorSeer', 'drunkSeer'];
+/** The rules' disguises: what the holder of each role is told they are. */
+const SHOWN_AS: Readonly<Partial<Record<RoleId, RoleId>>> = {
+  mirrorSeer: 'seer',
+  drunkSeer: 'seer',
+};
 
 function playedStates(): GameState[] {
   const game = createGame([...DISGUISED_BOARD]);
@@ -39,35 +48,38 @@ function playedStates(): GameState[] {
 
 const states = playedStates();
 
-describe('Werewolf assistant context visibility', () => {
-  it('the fixture covers the dealt night and its end', () => {
-    expect(states.map((state) => state.status)).toEqual([GameStatus.Ongoing, GameStatus.Ended]);
-  });
+function expectedContext(state: GameState, seat: number): WerewolfAssistantContext {
+  const role = state.players[seat]?.role;
+  if (role === undefined || role === null) throw new Error(`Seat ${seat} has no dealt role`);
+  return {
+    status: state.status,
+    mySeat: seat,
+    myRoleId: SHOWN_AS[role] ?? role,
+    playerCount: DISGUISED_BOARD.length,
+    // The public board is a set of roles; its order carries nothing.
+    boardRoleIds: [...new Set(DISGUISED_BOARD)].sort(),
+  };
+}
 
-  it('the fixture deals both disguised seers', () => {
+describe('Werewolf assistant context visibility', () => {
+  it('the fixture covers the dealt night and its end, with both disguised seers dealt', () => {
+    expect(states.map((state) => state.status)).toEqual([GameStatus.Ongoing, GameStatus.Ended]);
     const [dealt] = states;
     if (dealt === undefined) throw new Error('No dealt state');
     const dealtRoles = Object.values(dealt.players).map((player) => player?.role);
-    for (const role of DISGUISED_ROLES) expect(dealtRoles).toContain(role);
+    for (const role of Object.keys(SHOWN_AS)) expect(dealtRoles).toContain(role);
   });
 
-  it('projects only the viewer’s own view model, naming the shown role', () => {
+  it('gives each seat the public board, its own seat and the role it was shown', () => {
     for (const state of states) {
       for (const seatText of Object.keys(state.players)) {
         const seat = Number(seatText);
-        const viewModel = getWerewolfViewModel(state, { seat, isHost: false });
-        if (viewModel.myRole === null) throw new Error(`Seat ${seat} has no dealt role`);
-        const shownRole = getWerewolfShownRoleId(viewModel.myRole);
         const context = werewolfAssistantContextSchema.parse(
-          buildWerewolfAssistantContext(viewModel),
+          buildWerewolfAssistantContext(getWerewolfViewModel(state, { seat, isHost: false })),
         );
-        expectContextProjectsViewModel(context, viewModel, { derived: [shownRole] });
-        expect(context.myRoleId).toBe(shownRole);
-        if (DISGUISED_ROLES.includes(viewModel.myRole)) {
-          expect(context.myRoleId).toBe('seer');
-          const { boardRoleIds: _publicBoard, ...personal } = context;
-          for (const role of DISGUISED_ROLES) expect(JSON.stringify(personal)).not.toContain(role);
-        }
+        expect({ ...context, boardRoleIds: [...context.boardRoleIds].sort() }).toEqual(
+          expectedContext(state, seat),
+        );
       }
     }
   });

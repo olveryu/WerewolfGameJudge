@@ -2,13 +2,14 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { ASSISTANT_CHAT_MAX_TOKENS } from '../../../../platform/ai/assistantRoute';
 import { buildWerewolfTurn } from '../prompt';
 
 describe('buildWerewolfTurn', () => {
   it('sends a chat question as written', () => {
     expect(buildWerewolfTurn({ kind: 'chat', text: '女巫第一晚救不救？' })).toEqual({
       text: '女巫第一晚救不救？',
-      maxTokens: 2048,
+      maxTokens: ASSISTANT_CHAT_MAX_TOKENS,
     });
   });
 

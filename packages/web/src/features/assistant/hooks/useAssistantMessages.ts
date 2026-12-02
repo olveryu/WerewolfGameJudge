@@ -7,19 +7,18 @@
  */
 
 import {
-  ASSISTANT_MAX_HISTORY_MESSAGES,
   type AssistantChatAsk,
   type AssistantHistoryMessage,
+  toAssistantHistory,
 } from '@game-judge/game-engine/platform/assistant';
 import { newRequestId } from '@game-judge/game-engine/platform/identifiers';
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { useEffect, useRef, useState } from 'react';
 
-import { NETWORK_ERROR } from '@/config/errorMessages';
 import type { AssistantMessage } from '@/features/assistant/model/AssistantMessage';
 import type { GameAssistant } from '@/features/assistant/model/GameAssistant';
 import type { LinkSnapshot } from '@/platform/realtime/types';
-import { streamAssistantReply } from '@/services/assistant/assistantChatService';
+import { askAssistant } from '@/services/assistant/assistantChatService';
 import {
   type AssistantStorageOwner,
   clearAssistantMessages,
@@ -28,7 +27,6 @@ import {
 } from '@/services/assistant/assistantMessageStore';
 import { showDestructiveAlert, showErrorToast, showNoticeToast } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
-import { getUserFacingMessage, isNetworkError } from '@/utils/errorUtils';
 import { log } from '@/utils/logger';
 
 const assistantLog = log.extend('Assistant');
@@ -163,12 +161,8 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
     ) {
       throw new Error('[FAIL-FAST] Assistant owner does not match the active room session');
     }
-    const context = assistant.buildContext(room.room.state, owner.userId);
     // The bubble shows only for a seated viewer, and leaving the seat unmounts it.
-    if (context === null) {
-      throw new Error('[FAIL-FAST] Assistant ask from a viewer without a seat');
-    }
-    return context;
+    return assistant.buildContext(room.room.state, owner.userId);
   };
 
   // ── Send one ask (streaming) ───────────────────────
@@ -208,9 +202,7 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
       timestamp: Date.now(),
     };
     const history: AssistantHistoryMessage[] = withHistory
-      ? messagesRef.current
-          .slice(-ASSISTANT_MAX_HISTORY_MESSAGES)
-          .map(({ role, content }) => ({ role, content }))
+      ? toAssistantHistory(messagesRef.current)
       : [];
     setInputText('');
     setIsLoading(true);
@@ -249,30 +241,29 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
         typewriterTimerRef.current = null;
       };
 
-      for await (const chunk of streamAssistantReply(
+      const outcome = await askAssistant(
         scope,
         { context, history, ask },
         controller.signal,
-      )) {
-        if (controller.signal.aborted) {
-          stopTypewriter();
-          return;
-        }
-        if (chunk.type === 'delta') {
-          fullContent += chunk.content;
-        } else if (chunk.type === 'failed') {
-          stopTypewriter();
-          removeMessage(assistantId);
-          const { failure } = chunk;
-          if (failure.tone === 'notice') showNoticeToast(failure.title, failure.message);
-          else showErrorToast(failure.title, failure.message);
-          return;
-        }
-        // 'done' — streaming finished, let typewriter drain remaining buffer
+        (text) => {
+          fullContent += text;
+        },
+      );
+      stopTypewriter();
+      if (outcome.kind === 'cancelled') {
+        // A cancelled ask keeps whatever text already arrived; an empty placeholder goes.
+        setMessages((prev) => prev.filter((m) => m.id !== assistantId || m.content !== ''));
+        return;
+      }
+      if (outcome.kind === 'failed') {
+        removeMessage(assistantId);
+        const { failure } = outcome;
+        if (failure.tone === 'notice') showNoticeToast(failure.title, failure.message);
+        else showErrorToast(failure.title, failure.message);
+        return;
       }
 
-      // Drain remaining buffer via typewriter (don't show final content instantly)
-      stopTypewriter();
+      // Answered: drain the remaining buffer via typewriter (don't show final content instantly)
       const finalContent = fullContent.replaceAll(THINK_BLOCK, '').trim();
       if (finalContent.length === 0) {
         assistantLog.error('Assistant reply is empty', { ...scope, reason: 'reply_empty' });
@@ -304,28 +295,18 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
         drainTimerRef.current = drainTimer;
       });
     } catch (err: unknown) {
+      // The service resolves every request failure; only a programming error reaches here.
       if (typewriterTimerRef.current) {
         clearInterval(typewriterTimerRef.current);
         typewriterTimerRef.current = null;
       }
-      if (err instanceof Error && err.name === 'AbortError') {
-        // An aborted ask keeps whatever text already arrived; an empty placeholder goes.
-        setMessages((prev) => prev.filter((m) => m.id !== assistantId || m.content !== ''));
-        return;
-      }
       removeMessage(assistantId);
-      if (err instanceof Error && err.name === 'AssistantStreamError') {
-        showErrorToast('回答中断', '请稍后重试');
-        return;
-      }
-      // Network errors: log.warn + UI feedback, no Sentry
-      if (isNetworkError(err)) {
-        assistantLog.warn('Assistant ask network error', { ...scope, reason: 'network' }, err);
-        showErrorToast(SEND_FAILED, NETWORK_ERROR);
-        return;
-      }
-      handleError(err, { label: '发送消息', logger: assistantLog, feedback: false });
-      showErrorToast(SEND_FAILED, getUserFacingMessage(err));
+      handleError(err, {
+        label: `[${scope.gameType}] 小助手发送`,
+        logger: assistantLog,
+        feedback: false,
+      });
+      showErrorToast(SEND_FAILED, '小助手暂时用不了，请稍后重试');
     } finally {
       setIsLoading(false);
       loadingRef.current = false;

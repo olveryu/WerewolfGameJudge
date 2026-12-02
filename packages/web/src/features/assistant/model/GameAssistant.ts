@@ -15,11 +15,13 @@ export interface GameAssistant<TState extends BaseGameState<string>, TContext> {
   readonly title: string;
   /** The empty conversation's line under「你好！我是{title}」. */
   readonly greeting: string;
+  /** Whether the viewer holds a seat; the bubble shows only while they do. */
+  readonly isSeated: (state: TState, userId: string) => boolean;
   /**
-   * The viewer's context for the Worker (the engine's `build<Game>AssistantContext` over the
-   * viewer's own view model). Null while the viewer has no seat: then no bubble shows.
+   * The seated viewer's context for the Worker (the engine's `build<Game>AssistantContext` over
+   * the viewer's own view model). Read only while `isSeated`; an unseated viewer fails fast.
    */
-  readonly buildContext: (state: TState, userId: string) => TContext | null;
+  readonly buildContext: (state: TState, userId: string) => TContext;
   /** Quick questions for the current situation (at most six are shown). */
   readonly quickQuestions: (state: TState, userId: string) => readonly string[];
   /** The bubble pulses when this turns from false to true. */

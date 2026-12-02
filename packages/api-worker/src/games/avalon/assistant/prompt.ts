@@ -17,9 +17,8 @@ import {
 } from '@game-judge/game-engine/games/avalon/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
-import type { AssistantTurn } from '../../../platform/ai/assistantRoute';
+import { ASSISTANT_CHAT_MAX_TOKENS, type AssistantTurn } from '../../../platform/ai/assistantRoute';
 
-const CHAT_MAX_TOKENS = 2048;
 const QUEST_ROUNDS = [1, 2, 3, 4, 5] as const satisfies readonly AvalonQuestRound[];
 
 const RULES_PROMPT = `你是阿瓦隆游戏助手。职责：规则解答、策略建议。
@@ -106,5 +105,5 @@ export function buildAvalonSystemPrompt(context: AvalonAssistantContext): string
 }
 
 export function buildAvalonTurn(ask: AvalonAssistantAsk): AssistantTurn {
-  return { text: ask.text, maxTokens: CHAT_MAX_TOKENS };
+  return { text: ask.text, maxTokens: ASSISTANT_CHAT_MAX_TOKENS };
 }

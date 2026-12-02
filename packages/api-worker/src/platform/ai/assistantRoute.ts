@@ -14,6 +14,7 @@
  */
 
 import {
+  type AssistantFailureReason,
   type AssistantRequest,
   getAssistantRoutePath,
 } from '@game-judge/game-engine/platform/assistant';
@@ -36,6 +37,14 @@ const GEMINI_OPENAI_BASE = 'https://generativelanguage.googleapis.com/v1beta/ope
 const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const GEMINI_TIMEOUT_MS = 15_000;
 const GEMINI_TEMPERATURE = 0.7;
+
+/** Reply budget for a free chat ask; a game's longer asks set their own in `buildTurn`. */
+export const ASSISTANT_CHAT_MAX_TOKENS = 2048;
+
+/** The one failure body an assistant route answers with (besides the platform's 401/400/404). */
+function failureBody(reason: AssistantFailureReason) {
+  return { success: false, reason } as const;
+}
 
 /** The user turn the Worker builds from one ask, and the reply budget for it. */
 export interface AssistantTurn {
@@ -75,7 +84,7 @@ export function createAssistantRoute<
           userId: c.var.userId,
           reason: REASON_RATE_LIMITED,
         });
-        return c.json({ success: false, reason: REASON_RATE_LIMITED }, 429);
+        return c.json(failureBody(REASON_RATE_LIMITED), 429);
       }
       await next();
     },
@@ -155,7 +164,7 @@ export function createAssistantRoute<
           if (status === 503 && attempt === 0) continue;
           writeUsage('error');
           if (status === 429) {
-            return c.json({ success: false, reason: 'QUOTA_EXHAUSTED' }, 429);
+            return c.json(failureBody('QUOTA_EXHAUSTED'), 429);
           }
           if (status === undefined || status >= 500) {
             if (!(error instanceof AiProviderError))
@@ -166,9 +175,9 @@ export function createAssistantRoute<
                 attempt: attempt + 1,
                 errorType: error instanceof Error ? error.constructor.name : typeof error,
               });
-            return c.json({ success: false, reason: 'AI_UNAVAILABLE' }, 503);
+            return c.json(failureBody('AI_UNAVAILABLE'), 503);
           }
-          return c.json({ success: false, reason: 'GEMINI_REQUEST_REJECTED' }, 400);
+          return c.json(failureBody('GEMINI_REQUEST_REJECTED'), 400);
         }
       }
 

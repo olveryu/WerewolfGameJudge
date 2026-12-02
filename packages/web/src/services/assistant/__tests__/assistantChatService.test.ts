@@ -1,116 +1,99 @@
 /**
- * assistantChatService.test - streamAssistantReply with a mocked fetch: the route per game, the
- * structured body, failure reasons, cancellation and SSE parsing.
+ * assistantChatService.test - askAssistant over the real ApiClient with a fake network: the route
+ * per game, the structured body, the 401 refresh, every failure body the Worker answers with,
+ * cancellation and SSE parsing.
  */
 import type { AssistantChatAsk } from '@game-judge/game-engine/platform/assistant';
-import type { Mock } from 'vitest';
 
-import { API_BASE_URL } from '@/config/api';
 import {
-  assistantEndpoint,
+  askAssistant,
+  type AssistantAskOutcome,
   type AssistantRequestBody,
-  AssistantStreamError,
-  streamAssistantReply,
+  assistantRoutePath,
 } from '@/services/assistant/assistantChatService';
+import { createUnsignedAccessToken, jsonResponse, requestJson } from '@/test-utils/httpClient';
 
-vi.mock('@/platform/http/client', () => ({
-  apiClient: { currentAccessToken: () => 'test-jwt-token' },
-}));
+const harness = await vi.hoisted(async () => {
+  const { createTestApiClient } = await import('@/test-utils/httpClient');
+  const assistantLog = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  return { http: createTestApiClient(), assistantLog };
+});
 
-type FetchMock = Mock<typeof fetch>;
+vi.mock('@/platform/http/client', () => ({ apiClient: harness.http.client }));
+vi.mock('@/utils/logger', () => ({ log: { extend: () => harness.assistantLog } }));
+
+const { network, tokens } = harness.http;
+const { assistantLog } = harness;
 
 const scope = { gameType: 'werewolf', roomId: 'room-1' } as const;
 const chatAsk: AssistantChatAsk = { kind: 'chat', text: '你好' };
+const ROUTE_URL = 'https://api.test/api/games/werewolf/assistant';
+const UNAVAILABLE = { tone: 'error', title: '发送失败', message: 'AI 服务暂时不可用，请稍后重试' };
+const STREAM_CUT = { tone: 'error', title: '回答中断', message: '请稍后重试' };
 
 function chatBody(overrides: Partial<AssistantRequestBody> = {}): AssistantRequestBody {
-  return {
-    context: { status: 'ongoing' },
-    history: [],
-    ask: chatAsk,
-    ...overrides,
-  };
+  return { context: { status: 'ongoing' }, history: [], ask: chatAsk, ...overrides };
 }
 
-function stubFetch(implementation: (input: RequestInfo | URL, init?: RequestInit) => unknown) {
-  const fetchMock: FetchMock = vi.fn(
-    async (input, init) => implementation(input, init) as Response,
-  );
-  vi.stubGlobal('fetch', fetchMock);
-  return fetchMock;
-}
-
-/** A 200 response whose body reader yields `chunks` (encoded) and then ends. */
-function stubStreamingFetch(chunks: readonly string[]) {
+function sse(chunks: readonly string[]): Response {
   const encoder = new TextEncoder();
-  let chunkIndex = 0;
-  const reader = {
-    read: vi.fn(() => {
-      const chunk = chunks[chunkIndex];
-      chunkIndex += 1;
-      return Promise.resolve(
-        chunk === undefined
-          ? { done: true, value: undefined }
-          : { done: false, value: encoder.encode(chunk) },
-      );
+  return new Response(
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+        controller.close();
+      },
     }),
-    releaseLock: vi.fn(),
-  };
-  return stubFetch(() => ({ ok: true, status: 200, body: { getReader: () => reader } }));
+    { status: 200, headers: { 'content-type': 'text/event-stream' } },
+  );
 }
 
-async function collect(generator: AsyncGenerator<unknown>): Promise<unknown[]> {
-  const results: unknown[] = [];
-  for await (const chunk of generator) results.push(chunk);
-  return results;
+async function ask(body = chatBody(), signal = new AbortController().signal) {
+  const deltas: string[] = [];
+  const outcome: AssistantAskOutcome = await askAssistant(scope, body, signal, (text) => {
+    deltas.push(text);
+  });
+  return { outcome, deltas };
 }
 
-function sentBody(fetchMock: FetchMock): unknown {
-  const body = fetchMock.mock.calls[0]?.[1]?.body;
-  if (typeof body !== 'string') throw new Error('Expected a JSON request body');
-  return JSON.parse(body);
-}
-
-function failingFetch(status: number, body: unknown) {
-  return stubFetch(() => ({ ok: false, status, json: () => Promise.resolve(body) }));
+function signIn(): string {
+  const token = createUnsignedAccessToken('u1', Date.now() / 1000 + 3600);
+  tokens.saveTokens(token, 'refresh-1');
+  return token;
 }
 
 describe('assistantChatService', () => {
-  const originalAbortSignalAny = AbortSignal.any;
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    Object.defineProperty(AbortSignal, 'any', {
-      configurable: true,
-      writable: true,
-      value: originalAbortSignalAny,
-    });
+  beforeEach(() => {
+    network.requests.length = 0;
+    vi.clearAllMocks();
+    signIn();
   });
 
   it.each(['werewolf', 'avalon', 'secrethitler'] as const)(
-    "posts %s asks to that game's declared assistant route",
+    "asks %s at that game's declared assistant route",
     (gameType) => {
-      expect(assistantEndpoint(gameType)).toBe(`${API_BASE_URL}/api/games/${gameType}/assistant`);
+      expect(assistantRoutePath(gameType)).toBe(`/api/games/${gameType}/assistant`);
     },
   );
 
   it('fails fast for a game that declares no assistant route', () => {
-    expect(() => assistantEndpoint('pictionary')).toThrow('pictionary declares no assistant route');
+    expect(() => assistantRoutePath('pictionary')).toThrow(
+      'pictionary declares no assistant route',
+    );
   });
 
-  it('sends exactly context, history and ask, never a system prompt', async () => {
-    const fetchMock = stubStreamingFetch(['data: [DONE]\n\n']);
+  it('sends exactly context, history and ask with the bearer, never a system prompt', async () => {
+    const token = signIn();
+    network.respond(() => sse(['data: [DONE]\n\n']));
     const body = chatBody({ history: [{ role: 'user', content: '上一句' }] });
 
-    await collect(streamAssistantReply(scope, body, new AbortController().signal));
+    expect((await ask(body)).outcome).toEqual({ kind: 'answered' });
 
-    expect(sentBody(fetchMock)).toEqual(body);
-    expect(fetchMock).toHaveBeenCalledWith(
-      `${API_BASE_URL}/api/games/werewolf/assistant`,
-      expect.objectContaining<RequestInit>({ method: 'POST' }),
-    );
-    expect(fetchMock.mock.calls[0]?.[1]?.headers).toMatchObject({
-      Authorization: 'Bearer test-jwt-token',
-    });
+    const [request] = network.requests;
+    expect(request?.url).toBe(ROUTE_URL);
+    expect(request?.method).toBe('POST');
+    expect(request?.headers['authorization']).toBe(`Bearer ${token}`);
+    expect(requestJson(request)).toEqual(body);
   });
 
   it('fails fast on a history longer than the shared limit', async () => {
@@ -118,94 +101,41 @@ describe('assistantChatService', () => {
       role: index % 2 === 0 ? ('user' as const) : ('assistant' as const),
       content: `message ${index}`,
     }));
-    await expect(
-      streamAssistantReply(scope, chatBody({ history }), new AbortController().signal).next(),
-    ).rejects.toThrow('Assistant history exceeds the shared limit');
+    await expect(ask(chatBody({ history }))).rejects.toThrow(
+      'Assistant history exceeds the shared limit',
+    );
+    expect(network.requests).toEqual([]);
   });
 
-  it('yields a network failure', async () => {
-    stubFetch(() => {
-      throw new TypeError('network error');
-    });
-    const result = await streamAssistantReply(
-      scope,
-      chatBody(),
-      new AbortController().signal,
-    ).next();
-    expect(result.value).toEqual({
-      type: 'failed',
-      failure: { tone: 'error', title: '发送失败', message: '网络异常，请检查网络后重试' },
-    });
+  it('refreshes an expired access token once and asks again', async () => {
+    const fresh = createUnsignedAccessToken('u1', Date.now() / 1000 + 7200);
+    network.respond(() => jsonResponse(401, { error: 'unauthorized' }));
+    network.respond(() => jsonResponse(200, { access_token: fresh, refresh_token: 'refresh-2' }));
+    network.respond(() =>
+      sse(['data: {"choices":[{"delta":{"content":"好"}}]}\n\n', 'data: [DONE]\n\n']),
+    );
+
+    expect(await ask()).toEqual({ outcome: { kind: 'answered' }, deltas: ['好'] });
+    expect(network.requests.map((request) => request.url)).toEqual([
+      ROUTE_URL,
+      'https://api.test/auth/refresh',
+      ROUTE_URL,
+    ]);
+    expect(network.requests[2]?.headers['authorization']).toBe(`Bearer ${fresh}`);
   });
 
-  it('re-throws AbortError', async () => {
-    const abortErr = new Error('AbortError');
-    abortErr.name = 'AbortError';
-    stubFetch(() => {
-      throw abortErr;
-    });
-    await expect(
-      streamAssistantReply(scope, chatBody(), new AbortController().signal).next(),
-    ).rejects.toThrow('AbortError');
-  });
+  it('tells the player the sign-in is gone when the refresh is rejected', async () => {
+    network.respond(() => jsonResponse(401, { error: 'token_revoked' }));
+    network.respond(() => jsonResponse(401, { reason: 'INVALID_REFRESH_TOKEN' }));
 
-  it('keeps caller cancellation attached while reading the SSE stream', async () => {
-    Object.defineProperty(AbortSignal, 'any', {
-      configurable: true,
-      writable: true,
-      value: undefined,
+    expect((await ask()).outcome).toEqual({
+      kind: 'failed',
+      failure: { tone: 'error', title: '发送失败', message: '登录已过期，请重新登录' },
     });
-    const controller = new AbortController();
-    const releaseDetachedRead = new AbortController();
-    const abortError = new DOMException('Streaming request cancelled', 'AbortError');
-    let notifyStreamReadStarted: (() => void) | null = null;
-    const streamReadStarted = new Promise<void>((resolve) => {
-      notifyStreamReadStarted = resolve;
-    });
-    const releaseLock = vi.fn();
-
-    const fetchMock = stubFetch((_input, init) => {
-      const signal = init?.signal;
-      if (signal === null || signal === undefined) {
-        throw new Error('Expected streaming fetch to receive an AbortSignal');
-      }
-      return {
-        ok: true,
-        status: 200,
-        body: {
-          getReader: () => ({
-            read: () =>
-              new Promise((_resolve, reject) => {
-                if (notifyStreamReadStarted === null) {
-                  throw new Error('Expected stream read observer');
-                }
-                notifyStreamReadStarted();
-                signal.addEventListener('abort', () => reject(abortError), { once: true });
-                releaseDetachedRead.signal.addEventListener('abort', () => reject(abortError), {
-                  once: true,
-                });
-              }),
-            releaseLock,
-          }),
-        },
-      };
-    });
-
-    const generator = streamAssistantReply(scope, chatBody(), controller.signal);
-    const next = generator.next();
-    void next.catch(() => undefined);
-    await streamReadStarted;
-    controller.abort(abortError);
-
-    const requestSignal = fetchMock.mock.calls[0]?.[1]?.signal;
-    if (requestSignal === null || requestSignal === undefined) {
-      throw new Error('Expected the streaming request signal');
-    }
-    const didRequestAbort = requestSignal.aborted;
-    if (!didRequestAbort) releaseDetachedRead.abort();
-    expect(didRequestAbort).toBe(true);
-    await expect(next).rejects.toMatchObject({ name: 'AbortError' });
-    expect(releaseLock).toHaveBeenCalledTimes(1);
+    expect(assistantLog.warn).toHaveBeenCalledWith(
+      'Assistant ask unauthorized',
+      expect.objectContaining({ status: 401, reason: 'AUTH_EXPIRED' }),
+    );
   });
 
   it.each([
@@ -215,72 +145,169 @@ describe('assistantChatService', () => {
       'QUOTA_EXHAUSTED',
       { tone: 'notice', title: '今天的额度用完了', message: '明天再来问吧' },
     ],
-    [
-      502,
-      'AI_UNAVAILABLE',
-      { tone: 'error', title: '发送失败', message: 'AI 服务暂时不可用，请稍后重试' },
-    ],
-    [
-      500,
-      'INTERNAL',
-      { tone: 'error', title: '发送失败', message: 'AI 服务暂时不可用，请稍后重试' },
-    ],
-  ])('maps HTTP %i %s to what the player sees', async (status, reason, failure) => {
-    failingFetch(status, { success: false, reason });
-    const result = await streamAssistantReply(
-      scope,
-      chatBody(),
-      new AbortController().signal,
-    ).next();
-    expect(result.value).toEqual({ type: 'failed', failure });
+    [503, 'AI_UNAVAILABLE', UNAVAILABLE],
+    [400, 'GEMINI_REQUEST_REJECTED', UNAVAILABLE],
+  ])('maps the route failure %i %s to what the player sees', async (status, reason, failure) => {
+    network.respond(() => jsonResponse(status, { success: false, reason }));
+    expect((await ask()).outcome).toEqual({ kind: 'failed', failure });
+    const level = failure.tone === 'notice' ? assistantLog.warn : assistantLog.error;
+    expect(level).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ reason }));
   });
 
-  it('treats a failure body without a reason as a generic error', async () => {
-    failingFetch(404, { error: 'not found' });
-    const result = await streamAssistantReply(
-      scope,
-      chatBody(),
-      new AbortController().signal,
-    ).next();
-    expect(result.value).toMatchObject({ type: 'failed', failure: { tone: 'error' } });
-  });
-
-  it('fails fast when a 200 response has no body', async () => {
-    stubFetch(() => ({ ok: true, status: 200, body: null }));
-    await expect(
-      streamAssistantReply(scope, chatBody(), new AbortController().signal).next(),
-    ).rejects.toThrow('Assistant stream response has no body');
-  });
-
-  it('parses the SSE stream into deltas', async () => {
-    stubStreamingFetch([
-      'data: {"choices":[{"delta":{"content":"你"}}]}\n\n',
-      ': keep-alive\n',
-      'data: {"choices":[{"delta":{"content":"好"}}]}\n\n',
-      'data: [DONE]\n\n',
-    ]);
-    const results = await collect(
-      streamAssistantReply(scope, chatBody(), new AbortController().signal),
+  it('logs the schema detail of a rejected request body', async () => {
+    network.respond(() =>
+      jsonResponse(400, {
+        success: false,
+        reason: 'VALIDATION_ERROR',
+        detail: 'history.1.content: Too big',
+      }),
     );
-    expect(results).toEqual([
-      { type: 'delta', content: '你' },
-      { type: 'delta', content: '好' },
-      { type: 'done' },
-    ]);
-  });
-
-  it('stops the reply on an unreadable frame instead of skipping it', async () => {
-    stubStreamingFetch(['data: {invalid json}\n\n']);
-    await expect(
-      collect(streamAssistantReply(scope, chatBody(), new AbortController().signal)),
-    ).rejects.toBeInstanceOf(AssistantStreamError);
-  });
-
-  it('ends with done when the stream closes without [DONE]', async () => {
-    stubStreamingFetch(['data: {"choices":[{"delta":{"content":"test"}}]}\n\n']);
-    const results = await collect(
-      streamAssistantReply(scope, chatBody(), new AbortController().signal),
+    expect((await ask()).outcome).toEqual({ kind: 'failed', failure: UNAVAILABLE });
+    expect(assistantLog.error).toHaveBeenCalledWith(
+      'Assistant ask failed with an unexpected response',
+      expect.objectContaining({
+        status: 400,
+        reason: 'VALIDATION_ERROR',
+        detail: 'history.1.content: Too big',
+      }),
+      expect.anything(),
     );
-    expect(results).toEqual([{ type: 'delta', content: 'test' }, { type: 'done' }]);
+  });
+
+  it('logs the Worker 404 of an undeployed route with its status and reason', async () => {
+    network.respond(() => jsonResponse(404, { error: 'not found' }));
+    expect((await ask()).outcome).toEqual({ kind: 'failed', failure: UNAVAILABLE });
+    expect(assistantLog.error).toHaveBeenCalledWith(
+      'Assistant ask failed with an unexpected response',
+      expect.objectContaining({ status: 404, reason: 'not found', detail: null }),
+      expect.anything(),
+    );
+  });
+
+  it('logs a non-JSON failure page as an invalid response', async () => {
+    network.respond(
+      () =>
+        new Response('<html>Bad Gateway</html>', {
+          status: 502,
+          headers: { 'content-type': 'text/html' },
+        }),
+    );
+    expect((await ask()).outcome).toEqual({ kind: 'failed', failure: UNAVAILABLE });
+    expect(assistantLog.error).toHaveBeenCalledWith(
+      'Assistant ask failed with an unexpected response',
+      expect.objectContaining({ status: 502, reason: 'response_invalid' }),
+      expect.anything(),
+    );
+  });
+
+  it('logs a 2xx that is not an event stream as an invalid response', async () => {
+    network.respond(() => jsonResponse(200, { ok: true }));
+    expect((await ask()).outcome).toEqual({ kind: 'failed', failure: UNAVAILABLE });
+    expect(assistantLog.error).toHaveBeenCalledWith(
+      'Assistant reply is not an event stream',
+      expect.objectContaining({ status: 200, reason: 'response_invalid' }),
+      expect.anything(),
+    );
+  });
+
+  it('reports a network failure', async () => {
+    network.respond(() => new TypeError('Failed to fetch'));
+    expect((await ask()).outcome).toEqual({
+      kind: 'failed',
+      failure: { tone: 'error', title: '发送失败', message: '网络异常，请检查网络后重试' },
+    });
+    expect(assistantLog.warn).toHaveBeenCalledWith(
+      'Assistant request failed (network)',
+      expect.objectContaining({ reason: 'network' }),
+      expect.anything(),
+    );
+  });
+
+  it('resolves cancelled when the caller aborts, keeping the text already delivered', async () => {
+    const controller = new AbortController();
+    const encoder = new TextEncoder();
+    network.respond(
+      () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(stream) {
+              stream.enqueue(
+                encoder.encode('data: {"choices":[{"delta":{"content":"一半"}}]}\n\n'),
+              );
+              // fetch errors the body of an aborted request with the abort reason.
+              controller.signal.addEventListener(
+                'abort',
+                () => stream.error(controller.signal.reason),
+                {
+                  once: true,
+                },
+              );
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'text/event-stream' } },
+        ),
+    );
+    const deltas: string[] = [];
+    const outcome = await askAssistant(scope, chatBody(), controller.signal, (text) => {
+      deltas.push(text);
+      controller.abort();
+    });
+    expect({ outcome, deltas }).toEqual({ outcome: { kind: 'cancelled' }, deltas: ['一半'] });
+  });
+
+  it('parses the SSE stream into deltas until [DONE]', async () => {
+    network.respond(() =>
+      sse([
+        'data: {"choices":[{"delta":{"content":"你"}}]}\n\n',
+        ': keep-alive\n',
+        'data: {"choices":[{"delta":{"con',
+        'tent":"好"}}]}\n\n',
+        'data: [DONE]\n\n',
+      ]),
+    );
+    expect(await ask()).toEqual({ outcome: { kind: 'answered' }, deltas: ['你', '好'] });
+  });
+
+  it('cuts the reply off on an unreadable frame instead of skipping it', async () => {
+    network.respond(() => sse(['data: {invalid json}\n\n', 'data: [DONE]\n\n']));
+    expect((await ask()).outcome).toEqual({ kind: 'failed', failure: STREAM_CUT });
+    expect(assistantLog.error).toHaveBeenCalledWith(
+      'Assistant stream frame is invalid',
+      expect.objectContaining({ reason: 'stream_frame_invalid', frame: '{invalid json}' }),
+    );
+  });
+
+  it('reports a stream that ends before [DONE] as a cut-off reply', async () => {
+    network.respond(() => sse(['data: {"choices":[{"delta":{"content":"一半"}}]}\n\n']));
+    expect(await ask()).toEqual({
+      outcome: { kind: 'failed', failure: STREAM_CUT },
+      deltas: ['一半'],
+    });
+    expect(assistantLog.error).toHaveBeenCalledWith(
+      'Assistant stream ended before [DONE]',
+      expect.objectContaining({ ...scope, reason: 'stream_interrupted' }),
+    );
+  });
+
+  it('reports a connection that breaks mid-stream as a cut-off reply', async () => {
+    const encoder = new TextEncoder();
+    network.respond(
+      () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(stream) {
+              stream.enqueue(encoder.encode('data: {"choices":[{"delta":{"content":"一"}}]}\n\n'));
+              stream.error(new TypeError('network connection lost'));
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'text/event-stream' } },
+        ),
+    );
+    expect((await ask()).outcome).toEqual({ kind: 'failed', failure: STREAM_CUT });
+    expect(assistantLog.warn).toHaveBeenCalledWith(
+      'Assistant stream broke',
+      expect.objectContaining({ reason: 'stream_interrupted', status: 200 }),
+      expect.anything(),
+    );
   });
 });

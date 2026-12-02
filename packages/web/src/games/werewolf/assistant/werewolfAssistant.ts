@@ -24,24 +24,18 @@ import { requestAssistantAsk } from '@/services/assistant/assistantBridge';
 import { generateQuickQuestions } from './quickQuestions';
 
 /** The viewer's own view model; null while the viewer has no seat. */
-function viewerViewModel(state: GameState, userId: string): WerewolfViewModel | null {
+function viewerViewModel(state: GameState, userId: string): WerewolfViewModel {
   const seat = getWerewolfUserSeat(state, userId);
-  if (seat === null) return null;
+  if (seat === null) throw new Error('[FAIL-FAST] Werewolf assistant needs a seated viewer');
   return getWerewolfViewModel(state, { seat, isHost: false });
 }
 
 export const werewolfAssistant: GameAssistant<GameState, WerewolfAssistantContext> = {
   title: '狼人杀助手',
   greeting: '可以问我游戏规则、策略建议等',
-  buildContext: (state, userId) => {
-    const viewModel = viewerViewModel(state, userId);
-    return viewModel === null ? null : buildWerewolfAssistantContext(viewModel);
-  },
-  quickQuestions: (state, userId) => {
-    const viewModel = viewerViewModel(state, userId);
-    if (viewModel === null) throw new Error('[FAIL-FAST] Werewolf quick questions need a seat');
-    return generateQuickQuestions(viewModel);
-  },
+  isSeated: (state, userId) => getWerewolfUserSeat(state, userId) !== null,
+  buildContext: (state, userId) => buildWerewolfAssistantContext(viewerViewModel(state, userId)),
+  quickQuestions: (state, userId) => generateQuickQuestions(viewerViewModel(state, userId)),
   // The bubble pulses once seats are settled and roles are dealt.
   shouldPulse: (state) =>
     state.status !== GameStatus.Unseated && state.status !== GameStatus.Seated,

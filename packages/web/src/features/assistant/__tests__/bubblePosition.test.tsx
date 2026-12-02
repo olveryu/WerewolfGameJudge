@@ -171,8 +171,9 @@ beforeEach(() => {
 
 afterEach(() => {
   Reflect.deleteProperty(HTMLElement.prototype, 'setPointerCapture');
-  document.documentElement.style.setProperty('--assistant-safe-top', '0px');
-  document.documentElement.style.setProperty('--assistant-safe-bottom', '0px');
+  for (const side of ['top', 'right', 'bottom', 'left']) {
+    document.documentElement.style.setProperty(`--assistant-safe-${side}`, '0px');
+  }
   vi.unstubAllGlobals();
 });
 
@@ -278,6 +279,24 @@ describe('assistant bubble position', () => {
     const top = placed();
     drag({ x: top.x + 10, y: top.y + 10 }, { x: 2000, y: 2000 });
     expect(placed()).toEqual({ x: WIDTH - BUBBLE_SIZE, y: HEIGHT - 34 - BUBBLE_SIZE });
+  });
+
+  it('6b. in landscape the side insets (notch, rounded corners) bound it left and right', () => {
+    document.documentElement.style.setProperty('--assistant-safe-left', '44px');
+    document.documentElement.style.setProperty('--assistant-safe-right', '48px');
+    renderWerewolf(false);
+    const start = placed();
+    expect(start).toEqual({
+      x: WIDTH - 48 - BUBBLE_SIZE - BUBBLE_MARGIN,
+      y: HEIGHT - BUBBLE_SIZE - BUBBLE_MARGIN,
+    });
+
+    drag({ x: start.x + 10, y: start.y + 10 }, { x: -200, y: start.y + 10 });
+    expect(placed()).toEqual({ x: 44, y: start.y });
+
+    const left = placed();
+    drag({ x: left.x + 10, y: left.y + 10 }, { x: 2000, y: left.y + 10 });
+    expect(placed()).toEqual({ x: WIDTH - 48 - BUBBLE_SIZE, y: start.y });
   });
 
   it('7. a rotation re-clamps the drawn spot without saving; rotating back restores it', () => {

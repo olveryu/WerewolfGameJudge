@@ -1,6 +1,7 @@
 /** Exhaustive Worker game catalog and game-owned HTTP route projection. */
 
 import { GAME_ENGINE_CATALOG } from '@game-judge/game-engine/games/catalog';
+import { GAME_REGISTRY } from '@game-judge/game-engine/games/registry';
 import { GAME_TYPES, type GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import type { Hono } from 'hono';
 
@@ -68,12 +69,35 @@ export interface RegisteredWorkerGameHttpRoute {
   readonly router: Hono<AppEnv>;
 }
 
+/**
+ * The registry declares every game-owned route (the client resolves endpoints from it): a served
+ * route it does not declare, or a declared one nothing serves, fails the Worker start.
+ */
+export function assertWorkerRoutesMatchRegistry(
+  gameType: GameType,
+  served: readonly string[],
+  declared: readonly string[],
+): void {
+  const undeclared = served.filter((path) => !declared.includes(path));
+  const unserved = declared.filter((path) => !served.includes(path));
+  if (undeclared.length > 0 || unserved.length > 0) {
+    throw new Error(
+      `[FAIL-FAST] ${gameType} Worker routes differ from the registry: undeclared [${undeclared.join(', ')}], unserved [${unserved.join(', ')}]`,
+    );
+  }
+}
+
 function collectWorkerGameHttpRoutes(): readonly RegisteredWorkerGameHttpRoute[] {
   const registrations: RegisteredWorkerGameHttpRoute[] = [];
   const registeredPaths = new Set<string>();
 
   for (const gameType of GAME_TYPES) {
     const module = WORKER_GAME_CATALOG[gameType];
+    assertWorkerRoutesMatchRegistry(
+      gameType,
+      module.httpRoutes.map((route) => route.path),
+      GAME_REGISTRY[gameType].httpRoutes,
+    );
     for (const route of module.httpRoutes) {
       if (registeredPaths.has(route.path)) {
         throw new Error(`[FAIL-FAST] Duplicate Worker game HTTP route ${route.path}`);

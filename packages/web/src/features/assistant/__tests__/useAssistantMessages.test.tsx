@@ -1,17 +1,73 @@
 import type { GameState } from '@game-judge/game-engine/games/werewolf/public';
-import { act, renderHook } from '@testing-library/react';
+import {
+  ASSISTANT_MAX_HISTORY_CONTENT_LENGTH,
+  type AssistantHistoryMessage,
+} from '@game-judge/game-engine/platform/assistant';
+import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
+import { act, renderHook, waitFor } from '@testing-library/react';
 
 import { useAssistantMessages } from '@/features/assistant/hooks/useAssistantMessages';
+import type { GameAssistant } from '@/features/assistant/model/GameAssistant';
 import { werewolfAssistant } from '@/games/werewolf/assistant/werewolfAssistant';
 import type { LinkSnapshot } from '@/platform/realtime/types';
-import { idleLinkSnapshot } from '@/test-utils/linkSnapshot';
-import { showErrorToast } from '@/utils/alertPresets';
+import {
+  askAssistant,
+  type AssistantAskOutcome,
+  type AssistantRequestBody,
+} from '@/services/assistant/assistantChatService';
+import { writeAssistantMessages } from '@/services/assistant/assistantMessageStore';
+import { idleLinkSnapshot, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
+import { showErrorToast, showNoticeToast } from '@/utils/alertPresets';
 
 vi.mock('@/utils/alertPresets', () => ({
   showDestructiveAlert: vi.fn(),
   showErrorToast: vi.fn(),
   showNoticeToast: vi.fn(),
 }));
+
+vi.mock('@/services/assistant/assistantChatService', () => ({ askAssistant: vi.fn() }));
+
+interface FakeState {
+  readonly gameType: 'avalon';
+  readonly roomCode: string;
+  readonly hostUserId: string;
+}
+
+const USER = 'user-1';
+const OWNER = { gameType: 'avalon', userId: USER, roomId: 'room-1' } as const;
+const STATE: FakeState = { gameType: 'avalon', roomCode: '1234', hostUserId: 'host' };
+const fakeAssistant: GameAssistant<FakeState, { readonly seat: number }> = {
+  title: '测试助手',
+  greeting: '你好',
+  isSeated: () => true,
+  buildContext: () => ({ seat: 0 }),
+  quickQuestions: () => [],
+  shouldPulse: () => false,
+};
+const readySource = {
+  getSnapshot: (): LinkSnapshot<FakeState> =>
+    readyLinkSnapshot(
+      testIdentity('avalon', { userId: USER, roomId: OWNER.roomId }),
+      createRoomSnapshot(STATE, 1),
+    ),
+};
+
+function answerWith(outcome: AssistantAskOutcome, deltas: readonly string[] = []) {
+  vi.mocked(askAssistant).mockImplementationOnce(async (_scope, _body, _signal, onDelta) => {
+    for (const delta of deltas) onDelta(delta);
+    return outcome;
+  });
+}
+
+function renderReadyHook() {
+  return renderHook(() => useAssistantMessages(readySource, fakeAssistant, true, OWNER, vi.fn()));
+}
+
+function sentBody(): AssistantRequestBody {
+  const call = vi.mocked(askAssistant).mock.calls[0];
+  if (call === undefined) throw new Error('No ask was sent');
+  return call[1];
+}
 
 describe('useAssistantMessages', () => {
   beforeEach(() => {
@@ -20,6 +76,91 @@ describe('useAssistantMessages', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.mocked(askAssistant).mockReset();
+    vi.mocked(showErrorToast).mockClear();
+    vi.mocked(showNoticeToast).mockClear();
+  });
+
+  it('sends an earlier reply longer than the history limit cut to the shared length', async () => {
+    const longReply = '长'.repeat(ASSISTANT_MAX_HISTORY_CONTENT_LENGTH + 500);
+    writeAssistantMessages(OWNER, [
+      { id: 'm1', role: 'user', content: '分析我的笔记', timestamp: 1 },
+      { id: 'm2', role: 'assistant', content: longReply, timestamp: 2 },
+    ]);
+    answerWith({
+      kind: 'failed',
+      failure: { tone: 'notice', title: '问得太快了', message: '稍等' },
+    });
+    const { result } = renderReadyHook();
+
+    act(() => result.current.setInputText('接着说'));
+    await act(() => result.current.handleSend());
+
+    const expected: AssistantHistoryMessage[] = [
+      { role: 'user', content: '分析我的笔记' },
+      { role: 'assistant', content: longReply.slice(0, ASSISTANT_MAX_HISTORY_CONTENT_LENGTH) },
+    ];
+    expect(sentBody()).toEqual({
+      context: { seat: 0 },
+      history: expected,
+      ask: { kind: 'chat', text: '接着说' },
+    });
+  });
+
+  it('removes the placeholder and shows a rule refusal as a notice', async () => {
+    answerWith({
+      kind: 'failed',
+      failure: { tone: 'notice', title: '问得太快了', message: '稍等' },
+    });
+    const { result } = renderReadyHook();
+
+    act(() => result.current.setInputText('你好'));
+    await act(() => result.current.handleSend());
+
+    expect(showNoticeToast).toHaveBeenCalledWith('问得太快了', '稍等');
+    expect(result.current.messages.map(({ role, content }) => ({ role, content }))).toEqual([
+      { role: 'user', content: '你好' },
+    ]);
+  });
+
+  it('drops a reply cut off before [DONE] and tells the player', async () => {
+    answerWith(
+      { kind: 'failed', failure: { tone: 'error', title: '回答中断', message: '请稍后重试' } },
+      ['说了一半'],
+    );
+    const { result } = renderReadyHook();
+
+    act(() => result.current.setInputText('你好'));
+    await act(() => result.current.handleSend());
+
+    expect(showErrorToast).toHaveBeenCalledWith('回答中断', '请稍后重试');
+    expect(result.current.messages.map(({ role }) => role)).toEqual(['user']);
+  });
+
+  it('keeps the text already shown when the ask is cancelled', async () => {
+    answerWith({ kind: 'cancelled' }, ['一']);
+    const { result } = renderReadyHook();
+
+    act(() => result.current.setInputText('你好'));
+    await act(() => result.current.handleSend());
+
+    expect(showErrorToast).not.toHaveBeenCalled();
+    expect(result.current.messages.map(({ role }) => role)).toEqual(['user']);
+  });
+
+  it('shows a completed reply in full', async () => {
+    answerWith({ kind: 'answered' }, ['你', '好']);
+    const { result } = renderReadyHook();
+
+    act(() => result.current.setInputText('你好'));
+    await act(() => result.current.handleSend());
+
+    await waitFor(() =>
+      expect(result.current.messages.map(({ role, content }) => ({ role, content }))).toEqual([
+        { role: 'user', content: '你好' },
+        { role: 'assistant', content: '你好' },
+      ]),
+    );
   });
 
   it('refuses an ask from a stale room owner before changing chat or persistence state', async () => {

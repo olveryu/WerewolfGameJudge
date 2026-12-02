@@ -304,9 +304,21 @@ function restrictedImports({
         ...(assistantModule
           ? [
               {
-                group: ['@/features/room/**', '@/games/**', '@game-judge/game-engine/games/**'],
+                group: [
+                  '@/features/room/**',
+                  '@/games/**',
+                  '@game-judge/game-engine/games/**',
+                  // The registry is the game-agnostic table of every game's declared routes.
+                  '!@game-judge/game-engine/games/registry',
+                ],
                 message:
                   'The shared assistant knows no room UI and no game: a game supplies its GameAssistant through defineClientGameModule (packages/web/AGENTS.md).',
+              },
+              {
+                // A `..` step leaves the assistant's own folder; outside code is named by alias.
+                regex: '(^|/)\\.\\.(/|$)',
+                message:
+                  'The shared assistant reaches outside its folder only through @/ or package aliases, so the room and game bans see every import (packages/web/AGENTS.md).',
               },
             ]
           : []),
@@ -410,8 +422,12 @@ const ROLE_BUTTON_SELECTOR = {
   message: BUTTON_KEY_MESSAGE,
 };
 
-/** The shared assistant (bubble, window, messages): game-agnostic, never reads room UI. */
-const ASSISTANT_MODULE_DIR = 'packages/web/src/features/assistant/';
+/** The shared assistant (bubble, window, messages, its services): game-agnostic, no room UI. */
+const ASSISTANT_MODULE_DIRS = [
+  'packages/web/src/features/assistant/',
+  'packages/web/src/services/assistant/',
+];
+const isAssistantModule = (file) => ASSISTANT_MODULE_DIRS.some((dir) => file.startsWith(dir));
 
 const WEB_PRODUCTION = {
   files: ['packages/web/{src,preview}/**/*.{ts,tsx}'],
@@ -821,7 +837,7 @@ export default tseslint.config(
         'no-restricted-imports': restrictedImports({
           dialogPrimitive: true,
           sheetHost: SHEET_HOSTS.includes(file),
-          assistantModule: file.startsWith(ASSISTANT_MODULE_DIR),
+          assistantModule: isAssistantModule(file),
         }),
       },
     })),
@@ -840,7 +856,7 @@ export default tseslint.config(
     rules: { 'no-restricted-imports': restrictedImports({ roomActionModel: true }) },
   },
   {
-    files: [`${ASSISTANT_MODULE_DIR}**/*.{ts,tsx}`],
+    files: ASSISTANT_MODULE_DIRS.map((dir) => `${dir}**/*.{ts,tsx}`),
     ignores: [...WEB_PRODUCTION.ignores, ...Object.keys(DIALOG_PRIMITIVES)],
     rules: { 'no-restricted-imports': restrictedImports({ assistantModule: true }) },
   },

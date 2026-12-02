@@ -13,9 +13,8 @@ import {
 } from '@game-judge/game-engine/games/werewolf/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
-import type { AssistantTurn } from '../../../platform/ai/assistantRoute';
+import { ASSISTANT_CHAT_MAX_TOKENS, type AssistantTurn } from '../../../platform/ai/assistantRoute';
 
-const CHAT_MAX_TOKENS = 2048;
 const ROLE_INTRO_MAX_TOKENS = 1024;
 /** A notepad analysis runs long by design (the analyst prompt sets no length limit). */
 const NOTEPAD_ANALYSIS_MAX_TOKENS = 10_000;
@@ -113,7 +112,7 @@ const NOTEPAD_ANALYST_PROMPT = [
 export function buildWerewolfTurn(ask: WerewolfAssistantAsk): AssistantTurn {
   switch (ask.kind) {
     case 'chat':
-      return { text: ask.text, maxTokens: CHAT_MAX_TOKENS };
+      return { text: ask.text, maxTokens: ASSISTANT_CHAT_MAX_TOKENS };
     case 'roleIntro':
       return { text: buildRolePlayGuidePrompt(ask.roleId), maxTokens: ROLE_INTRO_MAX_TOKENS };
     case 'notepadAnalysis':

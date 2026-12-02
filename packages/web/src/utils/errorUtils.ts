@@ -7,6 +7,7 @@
 
 import { REASON_STEP_STALE, STEP_STALE_MESSAGE } from '@game-judge/game-engine/platform/steps';
 
+import { SESSION_EXPIRED } from '@/config/errorMessages';
 import { ApiError } from '@/platform/http/ApiError';
 
 import { ROOM_CHASSIS_REASON_MESSAGES } from './roomChassisReasonMessages';
@@ -170,7 +171,7 @@ const REASON_CODE_MAP: Record<string, string> = {
   TOO_MANY_ATTEMPTS: '登录尝试过于频繁，请稍后重试',
   UNAUTHORIZED: '身份验证失败',
   USER_NOT_FOUND: '用户不存在',
-  TOKEN_REVOKED: '登录已过期，请重新登录',
+  TOKEN_REVOKED: SESSION_EXPIRED,
   ITEM_NOT_UNLOCKED: '物品尚未解锁',
   NO_PASSWORD: '该账户未设置密码',
   INVALID_OLD_PASSWORD: '原密码错误',
@@ -178,7 +179,7 @@ const REASON_CODE_MAP: Record<string, string> = {
   INVALID_OR_EXPIRED_CODE: '验证码无效或已过期',
   WECHAT_TIMEOUT: '微信服务超时，请重试',
   WECHAT_AUTH_FAILED: '微信认证失败',
-  INVALID_REFRESH_TOKEN: '登录已过期，请重新登录',
+  INVALID_REFRESH_TOKEN: SESSION_EXPIRED,
   WECHAT_ALREADY_BOUND: '该微信已绑定其他账号',
   // ── Room / Avatar / Share ─────────────────────────────────────────────────
   FILE_REQUIRED: '请选择文件',
