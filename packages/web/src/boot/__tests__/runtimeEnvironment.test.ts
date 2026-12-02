@@ -12,6 +12,7 @@ describe('resolveRuntimeEnvironment', () => {
     vi.restoreAllMocks();
     vi.useRealTimers();
     delete window.__wxjs_environment;
+    delete window.wx;
     document.head.querySelectorAll('script').forEach((script) => script.remove());
   });
 
@@ -23,9 +24,10 @@ describe('resolveRuntimeEnvironment', () => {
   it('recognises the mini-program from the user agent and loads the JSSDK', async () => {
     useUserAgent(`${WECHAT_UA} miniProgram`);
     await expect(resolveRuntimeEnvironment()).resolves.toBe('miniProgram');
-    expect(document.head.querySelector('script')?.src).toBe(
-      'https://res.wx.qq.com/open/js/jweixin-1.3.2.js',
-    );
+    const script = document.head.querySelector('script');
+    expect(script?.src).toBe('https://res.wx.qq.com/open/js/jweixin-1.3.2.js');
+    window.wx = { miniProgram: { reLaunch: vi.fn() } };
+    script?.dispatchEvent(new Event('load'));
   });
 
   it('confirms the mini-program once the WeChat bridge is ready', async () => {

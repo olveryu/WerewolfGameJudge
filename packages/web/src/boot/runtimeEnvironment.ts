@@ -8,22 +8,18 @@
  * `WeixinJSBridgeReady` fires; no bridge within 1 s means the in-app browser.
  */
 
+import { log } from '@/utils/logger';
+import { ensureMiniProgramSdk } from '@/utils/miniProgram';
+
 declare global {
   interface Window {
     WeixinJSBridge?: unknown;
   }
 }
 
-const JSSDK_URL = 'https://res.wx.qq.com/open/js/jweixin-1.3.2.js';
 const BRIDGE_TIMEOUT_MS = 1000;
 
 export type RuntimeEnvironment = 'browser' | 'miniProgram' | 'wechatBrowser';
-
-function loadJssdk(): void {
-  const script = document.createElement('script');
-  script.src = JSSDK_URL;
-  document.head.append(script);
-}
 
 function waitForBridge(): Promise<RuntimeEnvironment> {
   return new Promise((resolve) => {
@@ -43,6 +39,10 @@ export async function resolveRuntimeEnvironment(): Promise<RuntimeEnvironment> {
   const userAgent = navigator.userAgent;
   if (!/MicroMessenger/i.test(userAgent) || location.hostname === 'localhost') return 'browser';
   const environment = /miniProgram/i.test(userAgent) ? 'miniProgram' : await waitForBridge();
-  if (environment === 'miniProgram') loadJssdk();
+  if (environment === 'miniProgram') {
+    void ensureMiniProgramSdk().catch((error: unknown) => {
+      log.extend('RuntimeEnvironment').error('Failed to load the WeChat JSSDK', error);
+    });
+  }
   return environment;
 }
