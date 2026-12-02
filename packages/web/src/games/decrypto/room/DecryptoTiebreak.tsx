@@ -138,9 +138,11 @@ export function DecryptoTiebreakJudge({
             fullWidth
             size="lg"
             data-testid={TESTIDS.decryptoSubmitJudgement}
-            aria-disabled={screen.isSubmitting || guesses === null || undefined}
+            aria-disabled={
+              screen.isSubmitting || screen.isTakeoverLoading || guesses === null || undefined
+            }
             onClick={() => {
-              if (screen.isSubmitting || guesses === null) return;
+              if (screen.isSubmitting || screen.isTakeoverLoading || guesses === null) return;
               void screen.submit(
                 '提交加赛判定',
                 { type: 'decrypto.tiebreak.judge', team, correct: [...correct] },

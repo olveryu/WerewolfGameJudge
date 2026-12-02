@@ -534,6 +534,19 @@ it('keeps the continue key with the host while the host answers for another seat
   expect(screen.getByTestId(TESTIDS.decryptoStage)).toHaveTextContent('等房主进入下一轮');
 });
 
+it('holds the continue key while a takeover refresh is still reading the current state', async () => {
+  const user = userEvent.setup();
+  state = buildDecryptoRoundCompleteTestGame(buildDecryptoTestLobby());
+  viewerSeat = 2;
+  controlledSeat = 2;
+  isTakeoverLoading = true;
+  renderRoom();
+  const continueKey = screen.getByTestId(TESTIDS.decryptoContinue);
+  expect(continueKey).toHaveAttribute('aria-disabled', 'true');
+  await user.click(continueKey);
+  expect(submit).not.toHaveBeenCalled();
+});
+
 it('lets every viewer follow the tiebreak judging while only the host marks answers', async () => {
   const user = userEvent.setup();
   state = buildDecryptoTiebreakTestGame(buildDecryptoTestLobby());

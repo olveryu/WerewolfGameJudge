@@ -147,6 +147,8 @@ export function DecryptoRoundResult({
   readonly task: DecryptoTask;
 }) {
   const canContinue = task.work.kind === 'result' && task.work.canContinue;
+  // A takeover refresh may still show an older snapshot; wait for the current one.
+  const isBusy = screen.isSubmitting || screen.isTakeoverLoading;
   return (
     <DecryptoTaskFrame
       task={task}
@@ -157,9 +159,9 @@ export function DecryptoRoundResult({
               fullWidth
               size="lg"
               data-testid={TESTIDS.decryptoContinue}
-              aria-disabled={screen.isSubmitting || undefined}
+              aria-disabled={isBusy || undefined}
               onClick={() => {
-                if (screen.isSubmitting) return;
+                if (isBusy) return;
                 void screen.submit(
                   '进入下一轮',
                   { type: 'decrypto.reveal.continue', gameSequence: screen.state.gameSequence },

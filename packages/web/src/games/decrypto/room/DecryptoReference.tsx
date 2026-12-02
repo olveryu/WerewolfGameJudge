@@ -93,13 +93,13 @@ export function DecryptoKeywordStrip({
   readonly isLoading: boolean;
 }) {
   return (
-    <section className="decrypto-keywords" aria-label="我方关键词" aria-busy={isLoading}>
+    <ol className="decrypto-keywords" aria-label="我方关键词" aria-busy={isLoading}>
       {words.map((word, index) => (
-        <span className="decrypto-keyword" key={index}>
+        <li className="decrypto-keyword" key={index}>
           <span className="decrypto-number-badge">{index + 1}</span>
           <strong data-testid={TESTIDS.decryptoKeyword(index)}>{isLoading ? '…' : word}</strong>
-        </span>
+        </li>
       ))}
-    </section>
+    </ol>
   );
 }
