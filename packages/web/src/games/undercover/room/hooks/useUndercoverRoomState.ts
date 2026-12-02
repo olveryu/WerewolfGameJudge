@@ -176,6 +176,7 @@ export function useUndercoverRoomState({
         id: kind.id,
         name: kind.name,
         alignment: 'neutral' as const,
+        portrait: null,
       })),
     );
   }, [roleCounts]);

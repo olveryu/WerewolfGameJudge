@@ -8,7 +8,7 @@ import type { AvalonRoleId } from '@game-judge/game-engine/games/avalon/public';
 
 import type { RevealRoleData } from '@/features/room/model/RevealRoleData';
 
-import { getRoleAvatar } from '../assets/roleAvatars';
+import { getRolePortrait } from '../assets/roleAvatars';
 import { toAvalonRoleDescriptionFields } from '../model/avalonRoleDescriptionFields';
 import { getAvalonRoleMeta } from '../model/avalonRoleMeta';
 
@@ -20,7 +20,7 @@ export function toRevealRoleData(roleId: AvalonRoleId): RevealRoleData {
     name: meta.displayName,
     // 坏人 → wolf（红），好人 → god（蓝）
     alignment: meta.isEvil ? 'wolf' : 'god',
-    imageUrl: getRoleAvatar(roleId),
+    portrait: getRolePortrait(roleId),
     description: toAvalonRoleDescriptionFields(meta.description),
     factionName: meta.factionName,
   };

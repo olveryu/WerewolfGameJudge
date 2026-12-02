@@ -5,7 +5,7 @@
  */
 import type { DescriptionField } from '@/features/room/model/RevealRoleData';
 
-import { getRoleAvatar } from '../../../assets/roleAvatars';
+import { getRolePortrait } from '../../../assets/roleAvatars';
 import { getFibRoleInstruction, isFibRole, toFibRolePreviewData } from '../FibRoleCardAdapter';
 
 function previewFields(role: 'guesser' | 'honest' | 'fibber'): readonly DescriptionField[] {
@@ -21,7 +21,7 @@ describe('toFibRolePreviewData', () => {
       id: 'fibking-guesser',
       name: '大聪明',
       alignment: 'god',
-      imageUrl: getRoleAvatar('guesser'),
+      portrait: getRolePortrait('guesser'),
       description: [
         {
           label: '角色说明',
@@ -34,7 +34,7 @@ describe('toFibRolePreviewData', () => {
       id: 'fibking-honest',
       name: '老实人',
       alignment: 'villager',
-      imageUrl: getRoleAvatar('honest'),
+      portrait: getRolePortrait('honest'),
       description: [
         {
           label: '角色说明',
@@ -47,7 +47,7 @@ describe('toFibRolePreviewData', () => {
       id: 'fibking-fibber',
       name: '瞎掰王',
       alignment: 'wolf',
-      imageUrl: getRoleAvatar('fibber'),
+      portrait: getRolePortrait('fibber'),
       description: [
         {
           label: '角色说明',

@@ -10,6 +10,7 @@ import {
 import { isBotSeat } from '../../../platform/room/seating';
 import { REASON_STEP_STALE } from '../../../platform/steps';
 import type { AvalonCommand } from '../commands/types';
+import { AVALON_NIGHT_STEP_DEFINITIONS } from '../domain/nightSteps';
 import { getAvalonViewModel } from '../domain/visibility';
 import { avalonEngine } from '../engine';
 import { normalizeAvalonState } from '../state/normalize';
@@ -568,6 +569,57 @@ describe('Avalon engine', () => {
       expect(session.state.phase.round).toBe(1);
       expect(session.state.phase.requiredSize).toBe(AVALON_QUEST_SIZES[7][0]);
     }
+  });
+
+  it('shows each reveal to its viewer as the role the step is about', () => {
+    // 8 deals minion, 9 deals mordred, 7 deals oberon: every evil role across the boards.
+    for (const numberOfPlayers of [7, 8, 9] as const) {
+      const session = game({ numberOfPlayers });
+      session.startGame();
+      const evil = session.evilSeats();
+      for (const seat of evil) {
+        const role = session.state.roles[seat];
+        const step = getAvalonViewModel(session.state, seat).step;
+        // Oberon keeps his eyes shut: he is no actor and is shown no portrait.
+        expect({
+          role,
+          step: { isActor: step?.isActor, portraitRoleId: step?.portraitRoleId },
+        }).toEqual(
+          role === 'oberon'
+            ? { role, step: { isActor: false, portraitRoleId: null } }
+            : { role, step: { isActor: true, portraitRoleId: role } },
+        );
+      }
+      const loyal = session
+        .goodSeats()
+        .find((seat) => session.state.roles[seat] === 'loyalServant')!;
+      expect(getAvalonViewModel(session.state, loyal).step?.portraitRoleId).toBeNull();
+      for (const seat of currentNightActors(session.state)) {
+        session.send(viewNight(session.state), session.seatUser(seat));
+      }
+      session.ackAudio();
+      const merlin = session.seatOfRole('merlin');
+      expect(getAvalonViewModel(session.state, merlin).step?.portraitRoleId).toBe('merlin');
+      session.send(viewNight(session.state), session.seatUser(merlin));
+      session.ackAudio();
+      const percival = session.seatOfRole('percival');
+      expect(getAvalonViewModel(session.state, percival).step?.portraitRoleId).toBe('percival');
+    }
+  });
+
+  it('fails fast when an evil viewer has no dealt role', () => {
+    const session = game({ numberOfPlayers: 7 });
+    session.startGame();
+    const morgana = session.seatOfRole('morgana');
+    const { [morgana]: _dropped, ...roles } = session.state.roles;
+    expect(() =>
+      AVALON_NIGHT_STEP_DEFINITIONS.evilReveal.portrait({
+        state: { ...session.state, roles },
+        facts: {},
+        seat: morgana,
+        record: undefined,
+      } as unknown as Parameters<typeof AVALON_NIGHT_STEP_DEFINITIONS.evilReveal.portrait>[0]),
+    ).toThrow('[FAIL-FAST]');
   });
 
   it('presents each reveal as viewing its own step information', () => {

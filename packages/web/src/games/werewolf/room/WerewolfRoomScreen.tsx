@@ -198,7 +198,7 @@ function WerewolfRoomContent(
       isActionZoneHidden={shellModel.isAudioPlaying}
       zoneInteraction={night.interaction}
       seatHint={night.seatHint}
-      stepTitle={night.title}
+      stepHeading={night.heading}
       phaseLabel={phaseLabel}
       lobbyAction={isSetup ? { label: '分配角色', occupiedSeats: viewModel.seats.length } : null}
       directory={{

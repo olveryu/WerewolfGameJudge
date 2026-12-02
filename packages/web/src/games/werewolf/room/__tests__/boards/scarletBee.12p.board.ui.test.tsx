@@ -4,17 +4,19 @@ import { act, waitFor, within } from '@testing-library/react';
 import { getRequiredUiDialogTypes } from '@/games/werewolf/room/__tests__/harness/boardDialogCoverage';
 import {
   assertBoardNightScenario,
-  collectBoardNightScenarios,
   mountBoardNightState,
-  playBoardNightGame,
   pressStepAction,
-  requireBoardNightScenario,
 } from '@/games/werewolf/room/__tests__/harness/boardNightScenarios';
 import {
   createWerewolfRoomMock,
   mountWerewolfRoom,
   tapSeat,
 } from '@/games/werewolf/room/__tests__/harness/boardTestUtils';
+import {
+  collectBoardNightScenarios,
+  playBoardNightGame,
+  requireBoardNightScenario,
+} from '@/games/werewolf/room/__tests__/harness/engineNight';
 import {
   recordAlerts,
   RoomScreenTestHarness,

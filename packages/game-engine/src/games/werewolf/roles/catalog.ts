@@ -118,6 +118,15 @@ export function getRoleDisplayName(roleId: string): string {
   return requireDefinition(roleId).card.name;
 }
 
+/** The role a role's own holder is shown as: its disguise, or the role itself. */
+export function getWerewolfShownRoleId(roleId: string): RoleId {
+  const shown = requireDefinition(roleId).traits.displayAs ?? roleId;
+  if (!isValidRoleId(shown)) {
+    throw new Error(`[FAIL-FAST] Werewolf role ${roleId} is shown as unknown role ${shown}`);
+  }
+  return shown;
+}
+
 /** The role shown in place of this one, when it is disguised. */
 export function getRoleDisplayAs(roleId: RoleId): RoleId | undefined {
   return getRoleCard(roleId).displayAs;

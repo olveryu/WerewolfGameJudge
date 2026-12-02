@@ -75,6 +75,8 @@ function PictionaryRoomContent({ entryController, ...props }: PictionaryRoomCont
   return (
     <RoomShell
       model={screen.shellModel}
+      // No shared night steps in this game.
+      stepHeading={null}
       phaseLabel={isLobby ? '待开局' : null}
       lobbyAction={isLobby ? { label: '开始游戏', occupiedSeats: screen.occupiedSeatCount } : null}
       directory={{

@@ -10,6 +10,7 @@ import {
 } from '@/test-utils/secrethitlerState';
 import { alertStore, dismissAlert } from '@/utils/alert';
 
+import { getRolePortrait } from '../../assets/roleAvatars';
 import {
   secrethitlerPolicyFascistImage,
   secrethitlerPolicyLiberalImage,
@@ -331,4 +332,36 @@ it('shows the cast ballot as selected and keeps the other card unselected', () =
   render(<SecrethitlerActionSheet open screen={props(state, 1)} />);
   expect(screen.getByTestId('secrethitler-vote-yes')).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByTestId('secrethitler-vote-no')).toHaveAttribute('aria-pressed', 'false');
+});
+
+describe('first-night portrait for the host controlling a seat', () => {
+  // The step is projected for one seat only: the controlled seat's view is that seat's view.
+  function controlling(identity: 'fascist' | 'liberal') {
+    const state = fixture('night');
+    const seatKey = Object.entries(state.identities).find(([, value]) => value === identity)?.[0];
+    if (seatKey === undefined) throw new Error(`[FAIL-FAST] Missing ${identity}`);
+    const seat = Number(seatKey);
+    return renderHook(() =>
+      useSecrethitlerNightInteraction({
+        state,
+        viewModel: getSecrethitlerViewModel(state, seat),
+        userId: 'host',
+        roomId: 'room',
+        effectiveSeat: seat,
+        controlledSeat: seat,
+        submit: vi.fn(async () => true),
+        hasPendingCommand: false,
+      }),
+    );
+  }
+
+  it('shows a fascist’s recognition with the fascist portrait', () => {
+    const { result } = controlling('fascist');
+    expect(result.current.heading?.portrait).toEqual(getRolePortrait('fascist'));
+  });
+
+  it('shows no portrait for a liberal, who takes no part', () => {
+    const { result } = controlling('liberal');
+    expect(result.current.heading?.portrait ?? null).toBeNull();
+  });
 });

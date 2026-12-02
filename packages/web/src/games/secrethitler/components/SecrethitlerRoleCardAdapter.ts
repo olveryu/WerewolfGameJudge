@@ -3,7 +3,7 @@
  */
 import type { DescriptionField, RevealRoleData } from '@/features/room/model/RevealRoleData';
 
-import { getRoleAvatar } from '../assets/roleAvatars';
+import { getRolePortrait } from '../assets/roleAvatars';
 
 export interface SecrethitlerRoleDetails {
   readonly id: string;
@@ -74,7 +74,7 @@ export function toRevealRoleData(identity: string): RevealRoleData {
     id: role.id,
     name: role.name,
     alignment: role.alignment,
-    imageUrl: getRoleAvatar(identity),
+    portrait: getRolePortrait(identity),
     factionName: role.factionName,
     description: role.description,
   };

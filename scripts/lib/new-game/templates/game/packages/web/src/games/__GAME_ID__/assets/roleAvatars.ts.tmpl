@@ -6,10 +6,24 @@
  * `getBoardRolePortraits` 只返回公开板子上可能出现的身份，绝不读玩家的秘密分配。
  * 进房间时由共享 `useRoomImagePreload` 一次预加载（见 `use__GAME_PASCAL__RoomState`）。
  */
+import {
+//#cap sharedSteps
+  __GAME_UPPER___TODO_NIGHT_ROLE,
+//#end
 //#cap identityViewing
-import { __GAME_UPPER___TODO_IDENTITY } from '@game-judge/game-engine/games/__GAME_ID__/public';
+  __GAME_UPPER___TODO_IDENTITY,
+//#end
+} from '@game-judge/game-engine/games/__GAME_ID__/public';
 
+import type { RolePortraitImage } from '@/components/RolePortrait';
+
+//#cap identityViewing
 import placeholder from '../../../../../../assets/avatars/web/blank.webp';
+//#end
+//#cap !identityViewing
+//#cap sharedSteps
+import placeholder from '../../../../../../assets/avatars/web/blank.webp';
+//#end
 //#end
 
 /** Resolve known role IDs to registered portraits; the skeleton uses the shared blank asset. */
@@ -17,6 +31,11 @@ export function getRoleAvatar(roleId: string): string {
   const url = __GAME_UPPER___ROLE_IMAGE_MAP[roleId];
   if (url === undefined) throw new Error(`Missing portrait for role ${roleId}`);
   return url;
+}
+
+/** The one way a role id becomes a portrait: role cards and night steps both read it. */
+export function getRolePortrait(roleId: string): RolePortraitImage {
+  return { gameType: '__GAME_ID__', roleId, url: getRoleAvatar(roleId) };
 }
 
 /** Portraits for the public board: every public role kind. */
@@ -28,5 +47,9 @@ export function getBoardRolePortraits(): readonly string[] {
 const __GAME_UPPER___ROLE_IMAGE_MAP: Readonly<Record<string, string>> = {
 //#cap identityViewing
   [__GAME_UPPER___TODO_IDENTITY]: placeholder,
+//#end
+//#cap sharedSteps
+  // TODO(gameplay): the scaffold night step's portrait; register the approved step roles' art.
+  [__GAME_UPPER___TODO_NIGHT_ROLE]: placeholder,
 //#end
 };

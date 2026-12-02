@@ -62,12 +62,16 @@ function requireViewerSeat(context: SecrethitlerNightStepContext): number {
   return context.seat;
 }
 
-function getIdentityName(state: SecrethitlerState, seat: number): string {
+/** A first-night participant's identity: a fascist or Hitler, never a liberal. */
+function requireRecognizedIdentity(state: SecrethitlerState, seat: number): 'fascist' | 'hitler' {
   const identity = state.identities[seat];
   if (identity === undefined) throw new Error('[FAIL-FAST] Night participant has no identity');
-  if (identity === 'hitler') return COPY.hitler;
-  if (identity === 'fascist') return COPY.fascist;
-  throw new Error('[FAIL-FAST] The first night never names a liberal');
+  if (identity === 'liberal') throw new Error('[FAIL-FAST] The first night never names a liberal');
+  return identity;
+}
+
+function getIdentityName(state: SecrethitlerState, seat: number): string {
+  return requireRecognizedIdentity(state, seat) === 'hitler' ? COPY.hitler : COPY.fascist;
 }
 
 function renderRecognition(context: SecrethitlerNightStepContext): string {
@@ -90,6 +94,8 @@ const SECRETHITLER_NIGHT_STEP_DEFINITIONS: Readonly<
   fascistRecognition: {
     id: 'fascistRecognition',
     title: COPY.stepTitle,
+    // The viewer sees their own identity: fascist, or Hitler on a board where Hitler knows.
+    portrait: (context) => requireRecognizedIdentity(context.state, requireViewerSeat(context)),
     audio: () => ({ begin: null, end: null }),
     actors: (context) => getSecrethitlerNightParticipants(context.state),
     actions: [

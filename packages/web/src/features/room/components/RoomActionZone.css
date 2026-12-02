@@ -59,6 +59,59 @@
   text-wrap: balance;
 }
 
+/* A step's heading: kicker and title first, the role it is shown as at the end of the row. */
+.room-zone-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-medium);
+  min-inline-size: 0;
+}
+
+.room-zone-head-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-tight);
+  min-inline-size: 0;
+}
+
+.room-zone-portrait-slot {
+  flex-shrink: 0;
+}
+
+@keyframes room-zone-portrait-in {
+  from {
+    opacity: 0;
+    scale: 0.88;
+  }
+}
+
+@keyframes room-zone-result-in {
+  from {
+    opacity: 0;
+    scale: 1.18;
+  }
+}
+
+/* Opt-in motion only: with reduced motion the heading is simply there in its final state. */
+@media (prefers-reduced-motion: no-preference) {
+  .room-zone-head[data-motion='enter'] .room-zone-portrait-slot {
+    animation: room-zone-portrait-in var(--duration-slow) ease-out;
+  }
+
+  /* The result lands on its own text after the portrait settles: 100ms delay + 200ms. */
+  .room-zone-head[data-motion='result'] .room-zone-title,
+  .room-zone-head[data-motion='result'] .room-zone-notice-text {
+    transform-origin: left center;
+    animation: room-zone-result-in var(--duration-base) ease-out var(--duration-fast) backwards;
+  }
+
+  .room-zone-head[data-motion='submitting'] .room-zone-portrait-slot {
+    scale: 0.94;
+    transition: scale var(--duration-fast) ease-out;
+  }
+}
+
 .room-zone-message,
 .room-zone-notice-text {
   margin: 0;

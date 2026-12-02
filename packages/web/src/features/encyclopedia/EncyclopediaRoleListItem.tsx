@@ -2,6 +2,7 @@
 import './Encyclopedia.css';
 
 import { Pressable } from '@/components/Pressable';
+import { RolePortrait } from '@/components/RolePortrait';
 import { TESTIDS } from '@/testids';
 
 import type { EncyclopediaRoleEntry } from './encyclopediaSource';
@@ -24,8 +25,11 @@ export function EncyclopediaRoleListItem({
     >
       <span className="encyclopedia-role-card" data-color-key={entry.factionColorKey}>
         <span className="encyclopedia-role-accent" aria-hidden />
-        {entry.listImage !== undefined && (
-          <img className="encyclopedia-role-badge" src={entry.listImage} alt="" />
+        {entry.listPortrait !== null && (
+          <span className="encyclopedia-role-badge-slot">
+            {/* The list is long; most cards start below the fold. */}
+            <RolePortrait image={entry.listPortrait} size="md" loading="lazy" />
+          </span>
         )}
         <span className="encyclopedia-role-name">{entry.displayName}</span>
         {tags.length > 0 && (

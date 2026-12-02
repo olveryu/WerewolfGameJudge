@@ -1,7 +1,5 @@
-import {
-  assertBoardNightScenario,
-  collectBoardNightScenarios,
-} from '@/games/werewolf/room/__tests__/harness/boardNightScenarios';
+import { assertBoardNightScenario } from '@/games/werewolf/room/__tests__/harness/boardNightScenarios';
+import { collectBoardNightScenarios } from '@/games/werewolf/room/__tests__/harness/engineNight';
 
 vi.mock('@/contexts/AuthContext', () => import('../harness/testAuthContext'));
 

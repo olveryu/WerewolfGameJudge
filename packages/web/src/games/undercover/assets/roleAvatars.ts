@@ -1,6 +1,8 @@
 /** Undercover role-card image registry: the compressed 512px WebP portraits. */
 import type { UndercoverRole } from '@game-judge/game-engine/games/undercover/public';
 
+import type { RolePortraitImage } from '@/components/RolePortrait';
+
 import blank from '../../../../../../assets/avatars/web/blank.webp';
 import civilian from '../../../../../../assets/avatars/web/civilian.webp';
 import undercover from '../../../../../../assets/avatars/web/undercover.webp';
@@ -14,6 +16,11 @@ const UNDERCOVER_ROLE_IMAGE_MAP: Readonly<Record<UndercoverRole, string>> = {
 /** Resolve Undercover role IDs to the game's hand-drawn role-card asset URLs. */
 export function getRoleAvatar(roleId: UndercoverRole): string {
   return UNDERCOVER_ROLE_IMAGE_MAP[roleId];
+}
+
+/** An Undercover role's portrait. */
+export function getRolePortrait(roleId: UndercoverRole): RolePortraitImage {
+  return { gameType: 'undercover', roleId, url: getRoleAvatar(roleId) };
 }
 
 /** The public blank-card setting determines which portrait kinds can appear. */

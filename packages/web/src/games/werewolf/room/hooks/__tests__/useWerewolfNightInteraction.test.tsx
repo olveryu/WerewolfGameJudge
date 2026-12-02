@@ -1,9 +1,15 @@
-import { getWerewolfViewModel } from '@game-judge/game-engine/games/werewolf/public';
+import {
+  type GameState,
+  getWerewolfViewModel,
+  PRESET_TEMPLATES,
+} from '@game-judge/game-engine/games/werewolf/public';
 import type { StepPresentation } from '@game-judge/game-engine/platform/steps';
 import { renderHook } from '@testing-library/react';
 
 import { buildWerewolfTestState } from '@/test-utils/werewolfState';
 
+import { getRolePortrait } from '../../../assets/roleAvatars';
+import { createEngineGame } from '../../__tests__/harness/engineGame';
 import { useWerewolfNightInteraction } from '../useWerewolfNightInteraction';
 
 const STATE = buildWerewolfTestState();
@@ -12,6 +18,7 @@ const STEP: StepPresentation = {
   serial: 1,
   title: '投票',
   isActor: true,
+  portraitRoleId: 'wolf',
   message: null,
   actions: [],
   pendingResult: null,
@@ -52,8 +59,51 @@ describe('Werewolf step progress', () => {
   });
 
   it('does not disclose vote progress to a non-actor', () => {
-    const result = renderNight({ ...STEP, isActor: false });
+    const result = renderNight({ ...STEP, isActor: false, portraitRoleId: null });
     expect(result.result.current.actionMessage).toBeNull();
     expect(result.result.current.nightStatusLine).toBeNull();
+  });
+});
+
+describe('Werewolf step portrait for the host controlling a seat', () => {
+  // The step is projected for one seat only: the controlled seat's view is that seat's view.
+  function controlling(state: GameState, seat: number) {
+    return renderHook(() =>
+      useWerewolfNightInteraction({
+        state,
+        viewModel: getWerewolfViewModel(state, { seat, isHost: true }),
+        userId: 'host-uid',
+        roomId: 'room',
+        effectiveSeat: seat,
+        controlledSeat: seat,
+        submit: vi.fn().mockResolvedValue(true),
+        isSuspended: false,
+        hasPendingCommand: false,
+        nowMs: 10_000,
+      }),
+    );
+  }
+
+  function seatOf(state: GameState, role: string): number {
+    const player = Object.values(state.players).find((candidate) => candidate?.role === role);
+    if (player == null) throw new Error(`[FAIL-FAST] Missing ${role} seat`);
+    return player.seat;
+  }
+
+  const preset = PRESET_TEMPLATES.find((candidate) => candidate.name === '预女猎白');
+  if (preset === undefined) throw new Error('[FAIL-FAST] Missing takeover preset');
+  const night = createEngineGame(
+    preset.name,
+    new Map(preset.roles.map((role, seat) => [seat, role])),
+  ).getGameState();
+
+  it('shows the wolves’ attack as the wolf portrait when the controlled seat is a wolf', () => {
+    const { result } = controlling(night, seatOf(night, 'wolf'));
+    expect(result.current.interaction.heading?.portrait).toEqual(getRolePortrait('wolf'));
+  });
+
+  it('shows no portrait when the controlled seat does not act in the step', () => {
+    const { result } = controlling(night, seatOf(night, 'seer'));
+    expect(result.current.interaction.heading).toMatchObject({ portrait: null });
   });
 });

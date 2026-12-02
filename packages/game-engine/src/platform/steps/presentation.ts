@@ -60,17 +60,19 @@ export function presentStep<TStepId extends string, TState, TContext, TFacts, TR
         )
       : buildLockedMessage(lock, actions);
   const progress = getStepProgress(runtime, state, definition, record);
-  return {
+  const base = {
     stepId: definition.id,
     serial: slice.current.serial,
     title: definition.title,
-    isActor,
     message,
     actions,
     pendingResult,
     progress,
     deadlineMs: slice.deadlineMs,
   };
+  return isActor
+    ? { ...base, isActor: true, portraitRoleId: definition.portrait(context) }
+    : { ...base, isActor: false, portraitRoleId: null };
 }
 
 function presentActions<TContext, TFacts, TResult>(

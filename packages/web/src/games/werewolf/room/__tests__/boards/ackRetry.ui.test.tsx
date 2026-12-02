@@ -10,11 +10,13 @@ import {
   tapSeat,
 } from '@/games/werewolf/room/__tests__/harness';
 import {
-  collectBoardNightScenarios,
   mountBoardNightState,
   pressStepAction,
-  requireBoardNightScenario,
 } from '@/games/werewolf/room/__tests__/harness/boardNightScenarios';
+import {
+  collectBoardNightScenarios,
+  requireBoardNightScenario,
+} from '@/games/werewolf/room/__tests__/harness/engineNight';
 import { rejectedRoomCommand, undeliveredRoomCommand } from '@/test-utils/roomCommand';
 import { TESTIDS } from '@/testids';
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { getRoleAvatar } from '../../assets/roleAvatars';
+import { getRolePortrait } from '../../assets/roleAvatars';
 import {
   getSecrethitlerIdentityName,
   SECRETHITLER_ROLE_DETAILS,
@@ -21,7 +21,7 @@ describe('Secret Hitler role presentation', () => {
         id: role.id,
         name: role.name,
         alignment: role.alignment,
-        imageUrl: getRoleAvatar(role.id),
+        portrait: getRolePortrait(role.id),
         factionName: role.factionName,
         description: role.description,
       });

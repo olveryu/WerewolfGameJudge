@@ -37,6 +37,8 @@ function entry(
     searchText: `${displayName}${id}`,
     structuredFields: [],
     tags,
+    listPortrait: null,
+    detailPortrait: null,
   };
 }
 

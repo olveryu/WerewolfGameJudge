@@ -16,12 +16,12 @@ import { loadRevealEffect } from '../registry';
 import { RevealScene, RevealSceneContext } from '../runtime';
 import type { RevealEffectProps } from '../types';
 
-const role = { id: 'seer', name: '预言家', alignment: 'god' } as const;
+const role = { id: 'seer', name: '预言家', alignment: 'god', portrait: null } as const;
 const otherRoles = [
   role,
-  { id: 'wolf', name: '狼人', alignment: 'wolf' },
-  { id: 'villager', name: '村民', alignment: 'villager' },
-  { id: 'witch', name: '女巫', alignment: 'god' },
+  { id: 'wolf', name: '狼人', alignment: 'wolf', portrait: null },
+  { id: 'villager', name: '村民', alignment: 'villager', portrait: null },
+  { id: 'witch', name: '女巫', alignment: 'god', portrait: null },
 ] as const;
 const FRAME_MS = 16;
 
@@ -82,7 +82,13 @@ describe('reveal effect registry', () => {
     render(
       <RevealSceneContext value={scene}>
         <RevealCardFace
-          role={{ id: 'word', name: '苹果', alignment: 'neutral', placeholderText: '?' }}
+          role={{
+            id: 'word',
+            name: '苹果',
+            alignment: 'neutral',
+            portrait: null,
+            placeholderText: '?',
+          }}
           width={200}
           height={300}
           revealGradient={['#000000', '#000000', '#000000']}

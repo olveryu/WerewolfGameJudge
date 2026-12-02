@@ -26,7 +26,7 @@ vi.mock('@/features/room/components/RoleRevealEffects/RevealEffectStage', () => 
   prefetchRevealEffect: vi.fn(),
 }));
 
-const ROLE = { id: 'seer', name: '预言家', alignment: 'god' } as const;
+const ROLE = { id: 'seer', name: '预言家', alignment: 'god', portrait: null } as const;
 /** RoleRevealAnimator names its content `${testIDPrefix}-modal`; the others take this id. */
 const CONTENT_ID = 'cascade-modal';
 

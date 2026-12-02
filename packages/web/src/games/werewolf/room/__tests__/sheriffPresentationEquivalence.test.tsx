@@ -26,7 +26,7 @@ import { render, screen } from '@testing-library/react';
 
 import type { ReviewBlock } from '@/features/room/review/types';
 import { toWerewolfReviewDocument } from '@/games/werewolf/review/toWerewolfReviewDocument';
-import { playBoardNight } from '@/games/werewolf/room/__tests__/harness/boardNightScenarios';
+import { playBoardNight } from '@/games/werewolf/room/__tests__/harness/engineNight';
 import { SheriffElectionPanel } from '@/games/werewolf/room/components/SheriffElectionPanel';
 import {
   createSheriffElectionPresentationFromSection,

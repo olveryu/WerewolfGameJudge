@@ -13,6 +13,7 @@ import {
 import { formatSeat } from '../../../platform/room/formatSeat';
 import {
   __GAME_UPPER___NIGHT_STEP_IDS,
+  __GAME_UPPER___TODO_NIGHT_ROLE,
   type __GAME_PASCAL__NightStepId,
   type __GAME_PASCAL__State,
 } from '../state/types';
@@ -35,6 +36,11 @@ export const __GAME_UPPER___NIGHT_DEFINITIONS: Readonly<Record<__GAME_PASCAL__Ni
   todoNight: {
     id: 'todoNight',
     title: COPY.exampleTitle,
+    // TODO(gameplay): the role id this step is shown as to its actor; register its art in web assets/roleAvatars.ts.
+    portrait: ({ seat }) => {
+      if (seat === null) throw new Error('[FAIL-FAST] __GAME_PASCAL__ night portrait needs an actor');
+      return __GAME_UPPER___TODO_NIGHT_ROLE;
+    },
     audio: () => ({ begin: '__GAME_ID__.TODO_NIGHT_BEGIN', end: '__GAME_ID__.TODO_NIGHT_END' }),
     actors: ({ state }) => occupiedSeats(state),
     actions: [{

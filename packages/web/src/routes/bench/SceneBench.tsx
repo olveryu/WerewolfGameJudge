@@ -33,14 +33,19 @@ const DEFAULT_FLAIRS = 'fireRing,goldenShine,snowfall';
 const NOTHING_SUSPENDED: ReadonlySet<DecorationSpec> = new Set();
 
 /** The roles the previous client's reveal-effect preview played, so frames compare 1:1. */
-const BENCH_REVEAL_ROLE: RevealRoleData = { id: 'villager', name: '村民', alignment: 'villager' };
+const BENCH_REVEAL_ROLE: RevealRoleData = {
+  id: 'villager',
+  name: '村民',
+  alignment: 'villager',
+  portrait: null,
+};
 const BENCH_REVEAL_ROLES: readonly RevealRoleData[] = [
   BENCH_REVEAL_ROLE,
-  { id: 'wolf', name: '狼人', alignment: 'wolf' },
-  { id: 'seer', name: '预言家', alignment: 'god' },
-  { id: 'witch', name: '女巫', alignment: 'god' },
-  { id: 'hunter', name: '猎人', alignment: 'god' },
-  { id: 'guard', name: '守卫', alignment: 'god' },
+  { id: 'wolf', name: '狼人', alignment: 'wolf', portrait: null },
+  { id: 'seer', name: '预言家', alignment: 'god', portrait: null },
+  { id: 'witch', name: '女巫', alignment: 'god', portrait: null },
+  { id: 'hunter', name: '猎人', alignment: 'god', portrait: null },
+  { id: 'guard', name: '守卫', alignment: 'god', portrait: null },
 ];
 const REVEAL_EFFECT_ID_SET: ReadonlySet<string> = new Set(ROLE_REVEAL_EFFECT_IDS);
 

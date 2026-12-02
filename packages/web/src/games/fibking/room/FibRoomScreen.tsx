@@ -68,6 +68,8 @@ function FibRoomContent(
   return (
     <RoomShell
       model={screen.shellModel}
+      // No shared night steps in this game.
+      stepHeading={null}
       zoneInteraction={screen.zoneInteraction}
       phaseLabel={
         screen.phase === 'lobby'

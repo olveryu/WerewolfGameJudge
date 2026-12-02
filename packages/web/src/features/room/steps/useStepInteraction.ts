@@ -11,12 +11,13 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { toast } from '@/components/AppToaster';
+import type { RolePortraitImage } from '@/components/RolePortrait';
 import { type ScopedDraft, useScopedDraft } from '@/features/room/hooks/useScopedDraft';
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
 import type { NightStepProgress } from '@/features/room/model/nightProgress';
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
 import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
-import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
+import type { RoomStepHeading, RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
 import { AUDIO_WAITING_LABEL } from '@/features/room/model/RoomPlayerActions';
 import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
@@ -51,6 +52,8 @@ type AskedAction = Extract<PresentedAction, { readonly kind: 'direct' | 'view' }
 
 export interface StepCardPickerModel {
   readonly title: string;
+  /** Only the step's actor opens the picker, so it always has the step's portrait. */
+  readonly portrait: RolePortraitImage;
   readonly hint: string | null;
   readonly cards: CardAction['cards'];
   readonly selectedIndex: number | null;
@@ -73,6 +76,8 @@ export interface UseStepInteractionInput {
   readonly submit: (submission: StepSubmission) => Promise<boolean>;
   readonly isSuspended: boolean;
   readonly hasPendingCommand: boolean;
+  /** The game's one way from the role id the engine shows a step as to its portrait. */
+  readonly resolvePortrait: (roleId: string) => RolePortraitImage;
   /** Game-level step position; engine progress counts actors, not night steps. */
   readonly progress?: NightStepProgress | null;
 }
@@ -81,8 +86,8 @@ export interface StepInteraction {
   readonly message: string | null;
   readonly progress: NightStepProgress | null;
   readonly completionProgress: StepPresentation['progress'];
-  /** The step's name, for the action zone's title. */
-  readonly title: string | null;
+  /** The step's name and, for its actor, portrait: the action zone's heading. Null between steps. */
+  readonly heading: RoomStepHeading | null;
   /** The step's actions as zone keys, without the seat action the seats themselves take. */
   readonly actions: readonly RoomPlayerAction[];
   readonly seatSelection: {
@@ -136,7 +141,7 @@ type SubmitSelection = (
  */
 export function useStepInteraction(input: UseStepInteractionInput): StepInteraction {
   const { presentation, draftIdentity, describeConfirmation, submit, isSuspended } = input;
-  const { hasPendingCommand, progress = null } = input;
+  const { hasPendingCommand, resolvePortrait, progress = null } = input;
   const contextKey =
     presentation === null ? 'inactive' : `${presentation.stepId}:${presentation.serial}`;
   const isLocked = isSuspended || hasPendingCommand;
@@ -162,10 +167,19 @@ export function useStepInteraction(input: UseStepInteractionInput): StepInteract
     submit,
     closeCardPicker: cardPickerState.close,
   });
-  const stepTitle = presentation?.title ?? null;
+  const heading: RoomStepHeading | null =
+    presentation === null
+      ? null
+      : {
+          title: presentation.title,
+          portrait: presentation.isActor ? resolvePortrait(presentation.portraitRoleId) : null,
+        };
+  const stepTitle = heading === null ? null : heading.title;
+  const portrait = heading === null ? null : heading.portrait;
   const ask = useStepAsk({
     contextKey,
     stepTitle,
+    portrait,
     isLocked,
     describeConfirmation,
     submitSelection,
@@ -173,6 +187,7 @@ export function useStepInteraction(input: UseStepInteractionInput): StepInteract
   const seatInteraction = useSeatInteraction({
     contextKey,
     stepTitle,
+    portrait,
     activeAction,
     isSeatTapDirect,
     selectedSeats: seatPicking.selection,
@@ -182,7 +197,13 @@ export function useStepInteraction(input: UseStepInteractionInput): StepInteract
     resetSeatSelection: seatPicking.reset,
     disarm: selectionDraft.clear,
   });
-  const resultNotice = useResultNotice({ presentation, contextKey, isLocked, submitSelection });
+  const resultNotice = useResultNotice({
+    presentation,
+    portrait,
+    contextKey,
+    isLocked,
+    submitSelection,
+  });
   const interaction = isSuspended ? null : (resultNotice ?? ask.interaction ?? seatInteraction);
   useStaleInteractionToast(contextKey, interaction);
 
@@ -207,12 +228,13 @@ export function useStepInteraction(input: UseStepInteractionInput): StepInteract
     message: presentation?.message ?? null,
     progress,
     completionProgress: presentation?.progress ?? null,
-    title: stepTitle,
+    heading,
     actions,
     seatSelection: seatPicking.model,
     onSeatTap: seatPicking.onSeatTap,
     cardPicker: buildCardPickerModel({
       presentation,
+      portrait,
       state: cardPickerState,
       describeConfirmation,
       submitSelection,
@@ -274,6 +296,7 @@ interface StepAsk {
 function useStepAsk(input: {
   readonly contextKey: string;
   readonly stepTitle: string | null;
+  readonly portrait: RolePortraitImage | null;
   readonly isLocked: boolean;
   readonly describeConfirmation: UseStepInteractionInput['describeConfirmation'];
   readonly submitSelection: SubmitSelection;
@@ -281,7 +304,8 @@ function useStepAsk(input: {
   readonly interaction: RoomZoneInteraction | null;
   readonly request: (action: AskedAction) => void;
 } {
-  const { contextKey, stepTitle, isLocked, describeConfirmation, submitSelection } = input;
+  const { contextKey, stepTitle, portrait, isLocked, describeConfirmation, submitSelection } =
+    input;
   const [ask, setAsk] = useState<StepAsk | null>(null);
   const current = ask !== null && ask.contextKey === contextKey ? ask : null;
   if (ask !== null && current === null) setAsk(null);
@@ -314,6 +338,8 @@ function useStepAsk(input: {
       request,
       interaction: {
         kind: 'notice',
+        portrait,
+        isResult: false,
         title: action.content.title,
         text: action.content.text,
         isSubmitting: stage === 'submitting',
@@ -326,6 +352,7 @@ function useStepAsk(input: {
       request,
       interaction: {
         kind: 'confirm',
+        portrait,
         context: stepTitle,
         title: action.label.endsWith('？') ? action.label : `${action.label}？`,
         body: null,
@@ -342,6 +369,7 @@ function useStepAsk(input: {
     request,
     interaction: {
       kind: 'confirm',
+      portrait,
       context: stepTitle,
       title: described.title,
       body: described.body,
@@ -361,6 +389,7 @@ function useStepAsk(input: {
 function useSeatInteraction(input: {
   readonly contextKey: string;
   readonly stepTitle: string | null;
+  readonly portrait: RolePortraitImage | null;
   readonly activeAction: SeatAction | null;
   readonly isSeatTapDirect: boolean;
   readonly selectedSeats: readonly number[];
@@ -385,6 +414,7 @@ function useSeatInteraction(input: {
     });
     return {
       kind: 'confirm',
+      portrait: input.portrait,
       context: input.stepTitle,
       title: described.title,
       body: described.body,
@@ -413,6 +443,7 @@ function useSeatInteraction(input: {
   if (input.isSeatTapDirect && (activeAction.max === 1 || count === 0)) return null;
   return {
     kind: 'selecting',
+    portrait: input.portrait,
     context: input.stepTitle,
     title:
       activeAction.max === 1
@@ -428,11 +459,12 @@ function useSeatInteraction(input: {
 /** The result a submitted action returned, shown until the viewer acknowledges it. */
 function useResultNotice(input: {
   readonly presentation: StepPresentation | null;
+  readonly portrait: RolePortraitImage | null;
   readonly contextKey: string;
   readonly isLocked: boolean;
   readonly submitSelection: SubmitSelection;
 }): RoomZoneInteraction | null {
-  const { presentation, contextKey, isLocked, submitSelection } = input;
+  const { presentation, portrait, contextKey, isLocked, submitSelection } = input;
   const [progress, setProgress] = useState<{
     readonly resultKey: string;
     readonly stage: 'submitting' | 'acknowledged';
@@ -444,6 +476,8 @@ function useResultNotice(input: {
   if (progress?.resultKey === resultKey && progress.stage === 'acknowledged') return null;
   return {
     kind: 'notice',
+    portrait,
+    isResult: true,
     title: result.title,
     text: result.text,
     isSubmitting: isLocked || progress?.resultKey === resultKey,
@@ -522,6 +556,7 @@ function useStepCardPickerState(contextKey: string): StepCardPickerState {
 
 function buildCardPickerModel(input: {
   readonly presentation: StepPresentation | null;
+  readonly portrait: RolePortraitImage | null;
   readonly state: StepCardPickerState;
   readonly describeConfirmation: UseStepInteractionInput['describeConfirmation'];
   readonly submitSelection: SubmitSelection;
@@ -533,11 +568,17 @@ function buildCardPickerModel(input: {
         candidate.kind === 'pickCard' && candidate.key === state.actionKey,
     ) ?? null;
   if (action === null) return null;
+  if (input.portrait === null) {
+    throw new Error(
+      `[FAIL-FAST] Card action ${action.key} is open for a viewer who is not its actor`,
+    );
+  }
   const { cardIndex } = state;
   const described =
     cardIndex === null ? null : input.describeConfirmation({ actionKey: action.key, cardIndex });
   return {
     title: action.label,
+    portrait: input.portrait,
     hint: action.hint,
     cards: action.cards,
     selectedIndex: cardIndex,

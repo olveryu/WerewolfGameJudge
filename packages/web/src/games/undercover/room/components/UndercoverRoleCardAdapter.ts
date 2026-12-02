@@ -13,7 +13,7 @@ import {
 
 import type { RevealAlignment, RevealRoleData } from '@/features/room/model/RevealRoleData';
 
-import { getRoleAvatar } from '../../assets/roleAvatars';
+import { getRolePortrait } from '../../assets/roleAvatars';
 
 const ROLE_ALIGNMENTS: Readonly<Record<UndercoverRole, RevealAlignment>> = {
   civilian: 'villager',
@@ -54,7 +54,7 @@ export function toUndercoverRolePreviewData(role: UndercoverRole): RevealRoleDat
     id: `undercover-${role}`,
     name: UNDERCOVER_ROLE_NAMES[role],
     alignment: ROLE_ALIGNMENTS[role],
-    imageUrl: getRoleAvatar(role),
+    portrait: getRolePortrait(role),
     description: [
       {
         label: '角色说明',

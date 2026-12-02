@@ -7,6 +7,7 @@ import { STEP_RESULT_ACK_ACTION_KEY } from '@game-judge/game-engine/platform/ste
 import { act, renderHook } from '@testing-library/react';
 
 import { toast } from '@/components/AppToaster';
+import type { RolePortraitImage } from '@/components/RolePortrait';
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
 import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
 import { showNoticeToast } from '@/utils/alertPresets';
@@ -21,12 +22,18 @@ const EMPTY_PRESENTATION: StepPresentation = {
   serial: 1,
   title: '行动',
   isActor: true,
+  portraitRoleId: 'seer',
   message: '请选择',
   actions: [],
   pendingResult: null,
   progress: null,
   deadlineMs: null,
 };
+
+/** A stand-in for a game's portrait resolver: one image per role id. */
+function portraitOf(roleId: string): RolePortraitImage {
+  return { gameType: 'werewolf', roleId, url: `/portraits/${roleId}.webp` };
+}
 
 const DIRECT: PresentedAction = {
   kind: 'direct',
@@ -105,6 +112,7 @@ function renderStepInteraction(
         submit,
         isSuspended: options.isSuspended ?? false,
         hasPendingCommand: false,
+        resolvePortrait: portraitOf,
       }),
     { initialProps: { currentPresentation: presentation } },
   );
@@ -122,7 +130,7 @@ afterEach(() => localStorage.clear());
 describe('useStepInteraction', () => {
   it('asks a direct action in the zone and submits it on confirm', async () => {
     const { result, submit } = renderStepInteraction(DIRECT);
-    expect(result.current.title).toBe('行动');
+    expect(result.current.heading).toEqual({ title: '行动', portrait: portraitOf('seer') });
     pressRoomAction(result.current.actions[0]);
     const question = interactionOf(result, 'confirm');
     expect(question).toMatchObject({ context: '行动', title: '确认行动？', confirmLabel: '确定' });
@@ -379,5 +387,90 @@ describe('useStepInteraction', () => {
     rerender({ currentPresentation: { ...NEXT_STEP, actions: [DIRECT] } });
     expect(submit).toHaveBeenCalledOnce();
     expect(toast.error).not.toHaveBeenCalled();
+  });
+});
+
+describe('useStepInteraction step portrait', () => {
+  const SEER = portraitOf('seer');
+
+  it('heads the actor’s step with the portrait of the role the engine shows it as', () => {
+    const { result } = renderStepInteraction(DIRECT);
+    expect(result.current.heading).toEqual({ title: '行动', portrait: SEER });
+  });
+
+  it('heads a non-actor’s step with its name and no portrait', () => {
+    const { result } = renderStepInteraction([], {
+      presentation: { ...EMPTY_PRESENTATION, isActor: false, portraitRoleId: null },
+    });
+    expect(result.current.heading).toEqual({ title: '行动', portrait: null });
+  });
+
+  it('has no heading between steps', () => {
+    const hook = renderHook(() =>
+      useStepInteraction({
+        presentation: null,
+        draftIdentity: { userId: 'user-1', roomId: 'room-1' },
+        describeConfirmation: () => ({ title: '确认？', body: null, tone: 'default' }),
+        submit: vi.fn().mockResolvedValue(true),
+        isSuspended: false,
+        hasPendingCommand: false,
+        resolvePortrait: portraitOf,
+      }),
+    );
+    expect(hook.result.current.heading).toBeNull();
+  });
+
+  it('carries the step portrait on the direct confirm', () => {
+    const { result } = renderStepInteraction(DIRECT);
+    pressRoomAction(result.current.actions[0]);
+    expect(interactionOf(result, 'confirm').portrait).toEqual(SEER);
+  });
+
+  it('carries the step portrait on a seat pick’s confirm and on a variable pick', () => {
+    const single = renderStepInteraction(pickSeats('choose', '选择座位', 1));
+    act(() => {
+      single.result.current.onSeatTap(2);
+    });
+    expect(interactionOf(single.result, 'confirm').portrait).toEqual(SEER);
+
+    const many = renderStepInteraction(pickSeats('chooseMany', '选择玩家', 2));
+    act(() => {
+      many.result.current.onSeatTap(0);
+    });
+    expect(interactionOf(many.result, 'selecting').portrait).toEqual(SEER);
+  });
+
+  it('carries the step portrait on view content, marking it as no result', () => {
+    const { result } = renderStepInteraction({
+      kind: 'view',
+      key: 'view',
+      label: '查看结果',
+      availability: { kind: 'available' },
+      content: { title: '秘密结果', text: '内容' },
+    });
+    pressRoomAction(result.current.actions[0]);
+    expect(interactionOf(result, 'confirm').portrait).toEqual(SEER);
+    act(() => interactionOf(result, 'confirm').onConfirm());
+    expect(interactionOf(result, 'notice')).toMatchObject({ portrait: SEER, isResult: false });
+  });
+
+  it('carries the step portrait on a submitted result, marking it as the result', () => {
+    const { result } = renderStepInteraction([], {
+      presentation: { ...EMPTY_PRESENTATION, pendingResult: { title: '结果', text: '5号是好人' } },
+    });
+    expect(interactionOf(result, 'notice')).toMatchObject({ portrait: SEER, isResult: true });
+  });
+
+  it('heads the card picker with the step portrait', () => {
+    const { result } = renderStepInteraction({
+      kind: 'pickCard',
+      key: 'pick',
+      label: '选择卡牌',
+      availability: { kind: 'available' },
+      cards: [{ index: 4, label: '一张卡牌', unavailableReason: null }],
+      hint: null,
+    });
+    pressRoomAction(result.current.actions[0]);
+    expect(result.current.cardPicker?.portrait).toEqual(SEER);
   });
 });

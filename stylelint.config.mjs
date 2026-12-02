@@ -163,6 +163,7 @@ const SHARED_COMPONENT_CLASSES = {
   'packages/web/src/components/PaperboardPanel.css': ['paperboard-panel'],
   'packages/web/src/components/Pressable.css': ['pressable'],
   'packages/web/src/components/Radio.css': ['radio'],
+  'packages/web/src/components/RolePortrait.css': ['role-portrait'],
   'packages/web/src/components/ScreenHeader.css': ['screen-header[\\w-]*'],
   'packages/web/src/components/SeatDot.css': ['seat-dot[\\w-]*'],
   'packages/web/src/components/Spinner.css': ['spinner'],

@@ -79,15 +79,18 @@
   text-align: center;
 }
 
-.role-card-portrait {
+.role-card-portrait-slot {
+  display: flex;
   flex-shrink: 0;
-  width: 38%;
-  aspect-ratio: 1;
+  justify-content: center;
+  align-self: stretch;
   margin: var(--space-xlarge) 0 var(--space-small);
-  object-fit: contain;
 }
 
+/* The no-art stand-in takes the same box as the portrait it replaces. */
 .role-card-placeholder {
+  inline-size: var(--size-role-portrait-card);
+  aspect-ratio: 1;
   display: flex;
   align-items: center;
   justify-content: center;

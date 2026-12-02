@@ -10,10 +10,12 @@ import {
 } from '@/games/werewolf/room/__tests__/harness';
 import {
   assertBoardNightScenario,
-  collectBoardNightScenarios,
-  createBoardNightState,
   pressStepAction,
 } from '@/games/werewolf/room/__tests__/harness/boardNightScenarios';
+import {
+  collectBoardNightScenarios,
+  createBoardNightState,
+} from '@/games/werewolf/room/__tests__/harness/engineNight';
 import { TESTIDS } from '@/testids';
 
 vi.mock('@/contexts/AuthContext', () => import('../harness/testAuthContext'));

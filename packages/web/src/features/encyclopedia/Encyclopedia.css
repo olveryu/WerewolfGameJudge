@@ -210,11 +210,8 @@
   background: var(--key-color);
 }
 
-.encyclopedia-role-badge {
-  width: var(--size-avatar-md);
-  height: var(--size-avatar-md);
+.encyclopedia-role-badge-slot {
   margin-top: var(--space-small);
-  object-fit: contain;
 }
 
 .encyclopedia-role-name {

@@ -3,9 +3,12 @@
  * role card and the pictorial night review draw a portrait for every role, so a missing entry
  * would render a broken image instead of failing loudly anywhere else.
  */
-import { getAllRoleIds } from '@game-judge/game-engine/games/werewolf/public';
+import {
+  getAllRoleIds,
+  getWerewolfBoardPortraitRoleIds,
+} from '@game-judge/game-engine/games/werewolf/public';
 
-import { getBoardRolePortraits, getRoleAvatar } from '../roleAvatars';
+import { getBoardRolePortraits, getRoleAvatar, getRolePortrait } from '../roleAvatars';
 
 describe('getRoleAvatar', () => {
   it('resolves an avatar for every role in the spec', () => {
@@ -30,5 +33,26 @@ describe('getRoleAvatar', () => {
         ]);
       },
     );
+  });
+
+  describe('getRolePortrait', () => {
+    it('resolves every role a night step or the board can show as', () => {
+      // The board set of every role is each raw id plus the id it is shown as.
+      for (const roleId of getWerewolfBoardPortraitRoleIds(getAllRoleIds())) {
+        expect(getRolePortrait(roleId)).toEqual({
+          gameType: 'werewolf',
+          roleId,
+          url: getRoleAvatar(roleId),
+        });
+      }
+    });
+
+    it('fails fast for an id no role has', () => {
+      expect(() => getRolePortrait('notARole')).toThrow('[FAIL-FAST] Unknown werewolf role');
+    });
+  });
+
+  it('warms the wolf portrait for the wolves’ attack on a board without a plain wolf', () => {
+    expect(getBoardRolePortraits(['nightmare', 'seer'])).toContain(getRoleAvatar('wolf'));
   });
 });

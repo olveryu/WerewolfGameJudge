@@ -75,15 +75,6 @@
   min-height: 0;
 }
 
-.werewolf-spotlight-avatar {
-  flex-shrink: 0;
-  width: var(--size-avatar-lg);
-  height: var(--size-avatar-lg);
-  /* stylelint-disable-next-line rule-selector-property-disallowed-list -- a role portrait, not a user Avatar */
-  border-radius: var(--radius-card-nested);
-  object-fit: cover;
-}
-
 .werewolf-spotlight-info {
   display: flex;
   flex: 1;

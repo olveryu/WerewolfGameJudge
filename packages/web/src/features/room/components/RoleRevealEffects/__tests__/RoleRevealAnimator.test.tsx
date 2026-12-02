@@ -21,7 +21,7 @@ it('offers a focused way to view the role while the scene is unavailable', async
   render(
     <RoleRevealAnimator
       effectType="tarot"
-      role={{ id: 'seer', name: '预言家', alignment: 'god' }}
+      role={{ id: 'seer', name: '预言家', alignment: 'god', portrait: null }}
       onComplete={onComplete}
     />,
   );

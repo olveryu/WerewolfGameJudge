@@ -18,6 +18,7 @@ import {
   buildRoomActionZone,
   listRoomZoneKeyIds,
   type RoomActionZoneInput,
+  type RoomStepHeading,
   type RoomZoneInteraction,
 } from '@/features/room/model/RoomActionZone';
 import type { RoomBoardStatusModel, RoomStatusNotice } from '@/features/room/model/RoomBoardStatus';
@@ -166,7 +167,7 @@ export function RoomShell({
   isActionZoneHidden = false,
   zoneInteraction = null,
   seatHint = null,
-  stepTitle = null,
+  stepHeading,
   phaseLabel = null,
   lobbyAction = null,
   gameOverlays,
@@ -183,8 +184,11 @@ export function RoomShell({
   readonly zoneInteraction?: RoomZoneInteraction | null;
   /** What the seats do while they take the tap directly. */
   readonly seatHint?: string | null;
-  /** The viewer's current step, titling their ungrouped actions. */
-  readonly stepTitle?: string | null;
+  /**
+   * The viewer's current step: it titles their ungrouped actions and carries the role it is
+   * shown as. Null in a game without shared steps, or between steps.
+   */
+  readonly stepHeading: RoomStepHeading | null;
   readonly phaseLabel?: string | null;
   readonly lobbyAction?: { readonly label: string; readonly occupiedSeats: number } | null;
   readonly gameOverlays: ReactNode;
@@ -238,7 +242,7 @@ export function RoomShell({
     playerActions: model.playerActions,
     hostManagement,
     interaction: zoneInteraction,
-    stepTitle,
+    step: stepHeading,
     seatHint,
   };
   const { zone, pressKey } = useRoomActionZone(buildRoomActionZone(zoneInput));

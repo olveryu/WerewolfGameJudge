@@ -16,10 +16,7 @@ import {
   openRoomMenu,
   pressRoomMenuRow,
 } from './harness';
-import {
-  collectBoardNightScenarios,
-  requireBoardNightScenario,
-} from './harness/boardNightScenarios';
+import { collectBoardNightScenarios, requireBoardNightScenario } from './harness/engineNight';
 
 vi.mock('@/contexts/AuthContext', () => import('./harness/testAuthContext'));
 

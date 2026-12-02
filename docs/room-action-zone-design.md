@@ -281,6 +281,17 @@ mock 里并排做了五个方案：A 现行手牌、B 10 月版（座位直点 +
 
 行动区同一时刻只处于一种状态。优先级从高到低：待读信息 → 确认 → 选择中 → 选项。
 
+#### 步骤立绘
+
+夜晚共享步骤的行动者，在行动区头部看到该步骤展示为的角色立绘。
+
+- 数据：引擎 `StepDefinition.portrait` 给出角色 id，`presentStep` 只交给行动者（`isActor: true` 时 `portraitRoleId: string`，否则 `null`）；web 由各游戏 `assets/roleAvatars.ts` 的 `getRolePortrait` 换成 `RolePortraitImage`（`useStepInteraction` 的必填 `resolvePortrait`）。
+- 挂法：每个交互（确认、待读信息、选择中）和每个区段各带必填 `portrait: RolePortraitImage | null`，不挂在整个行动区上。`RoomShell` 的 `stepHeading: RoomStepHeading | null` 必填、无默认值，标题与立绘成对给出。
+- null 是语义，不是缺省：非行动者、旁观者、房主区段、按键确认（`useRoomActionZone`）、通用区内确认（`useZoneConfirmation`）、阿瓦隆刺杀与湖中仙女、卧底出局、白天权力，以及没有共享步骤的游戏，都是 null。null 时头部 DOM 与没有立绘时完全一致。
+- 位置：立绘 `RolePortrait size="lg"` 放在 kicker＋标题这一行的行尾，与文字块垂直居中、间距 `--space-medium`；标题仍是第一阅读点，立绘无边框、无底色、不加阵营色。选底牌面板（`StepCardPicker`）立绘用 `md`，居中放在标题上方。
+- 动效（只在 `prefers-reduced-motion: no-preference` 里声明）：头部 `data-motion="enter"` 时立绘淡入并轻微放大（`--duration-slow`）；`result`（提交后的结果）时结果文字落章（`--duration-base`，延迟 `--duration-fast`）；`submitting` 时立绘轻微缩小。只用现有时长 token，不加 easing token、不加回弹。
+- 立绘加载失败只记 `Asset` warn（`gameType`、`roleId`、`url`），不画替代图、不抛错。
+
 #### 状态 1：选项
 
 ```text

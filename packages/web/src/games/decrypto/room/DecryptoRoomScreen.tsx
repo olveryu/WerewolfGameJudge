@@ -81,6 +81,8 @@ function DecryptoRoomContent(
   return (
     <RoomShell
       model={screen.shellModel}
+      // No shared night steps in this game.
+      stepHeading={null}
       phaseLabel={
         isLobby ? '待开局' : screen.state.phase.kind === 'ended' ? '本局结束' : '游戏进行中'
       }

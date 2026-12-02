@@ -4,6 +4,7 @@ import { defineCopy } from '@game-judge/game-engine/platform/steps';
 
 import { PickerSheet } from '@/components/PickerSheet';
 import { Pressable } from '@/components/Pressable';
+import { RolePortrait } from '@/components/RolePortrait';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
@@ -19,7 +20,7 @@ const COPY = defineCopy({ unavailable: '暂不可选', cancel: '取消', confirm
 export function StepCardPicker({ model }: { readonly model: StepCardPickerModel | null }) {
   const shown = useOverlayContent(model);
   if (shown.content === null) return null;
-  const { title, hint, cards, selectedIndex, onSelect, onClose, confirm } = shown.content;
+  const { title, portrait, hint, cards, selectedIndex, onSelect, onClose, confirm } = shown.content;
   return (
     <PickerSheet
       open={shown.open}
@@ -38,7 +39,11 @@ export function StepCardPicker({ model }: { readonly model: StepCardPickerModel 
       }}
     >
       <div className="step-card-picker">
-        <h2 className="step-card-picker-title">{title}</h2>
+        {/* A size smaller than the zone's: stacked above the title, it must not outweigh it. */}
+        <div className="step-card-picker-head">
+          <RolePortrait image={portrait} size="md" loading="eager" />
+          <h2 className="step-card-picker-title">{title}</h2>
+        </div>
         {hint !== null && <p className="step-card-picker-hint">{hint}</p>}
         <div className="step-card-picker-options" role="group" aria-label={title}>
           {cards.map((card) => {

@@ -7,6 +7,7 @@ import { defineCopy } from '@game-judge/game-engine/platform/steps';
 
 import { formatStepCompletion } from '@/features/room/steps/formatStepCompletion';
 import { useStepInteraction } from '@/features/room/steps/useStepInteraction';
+import { getRolePortrait } from '@/games/werewolf/assets/roleAvatars';
 import type { WerewolfSubmit } from '@/games/werewolf/model/WerewolfRoomSession';
 
 import { deriveWerewolfBottomProgress } from '../werewolfRoomAdapter';
@@ -33,6 +34,7 @@ export function useWerewolfNightInteraction(input: {
       userId: input.userId,
       roomId: `${input.roomId}:${state.gameSequence}:${effectiveSeat ?? 'spectator'}`,
     },
+    resolvePortrait: getRolePortrait,
     describeConfirmation: (selection) => {
       if (effectiveSeat === null) throw new Error('[FAIL-FAST] Step confirmation without a seat');
       return describeWerewolfStepConfirmation(state, effectiveSeat, selection);

@@ -1110,7 +1110,7 @@ for (const scenario of FEATURE_SCENARIOS) {
         readFixture(
           root,
           'packages/web/src/games/demoproto/components/DemoprotoRoleCardAdapter.ts',
-        ).includes('imageUrl: getRoleAvatar(identity)'),
+        ).includes('portrait: getRolePortrait(identity)'),
         'identity cards use the preloaded portrait registry',
       );
       assert.ok(!screenSource.includes("kind: 'workspace'"), 'identity games keep the seat board');

@@ -90,6 +90,8 @@
   --size-avatar-md: 40px;
   --size-avatar-lg: 56px;
   --size-avatar-xl: 80px;
+  /* A role card's portrait (and its no-art placeholder): a share of the card's width. */
+  --size-role-portrait-card: 38%;
   --size-icon-xs: 12px;
   --size-icon-sm: 16px;
   --size-icon-md: 20px;

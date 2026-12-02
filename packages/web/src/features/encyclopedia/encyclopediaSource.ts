@@ -5,6 +5,7 @@
  * `tags` and `tagCatalog` are optional: without a `tagCatalog` the encyclopedia shows no ability
  * filter and entries show no tag chips.
  */
+import type { RolePortraitImage } from '@/components/RolePortrait';
 import type { DescriptionField } from '@/features/room/model/RevealRoleData';
 
 /** Faction palette key; `Encyclopedia.css` maps it to the color and its tints. */
@@ -52,10 +53,10 @@ export interface EncyclopediaRoleEntry {
   readonly searchText: string;
   readonly structuredFields: readonly DescriptionField[];
   readonly tags?: readonly EncyclopediaRoleTag[];
-  /** List card image URL. */
-  readonly listImage?: string;
-  /** Detail hero image URL. */
-  readonly detailImage?: string;
+  /** List card art; null when the role has none. */
+  readonly listPortrait: RolePortraitImage | null;
+  /** Detail hero art; null when the role has none. */
+  readonly detailPortrait: RolePortraitImage | null;
 }
 
 /** One game's complete encyclopedia data source. */

@@ -7,6 +7,13 @@
   overflow-y: auto;
 }
 
+.step-card-picker-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-small);
+}
+
 .step-card-picker-title {
   margin: 0;
   color: var(--color-text);

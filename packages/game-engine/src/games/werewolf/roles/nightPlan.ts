@@ -7,13 +7,18 @@ import {
   type WerewolfNightFacts,
   type WerewolfRoleDefinition,
   type WerewolfRoleState,
+  type WerewolfRoleStepContext,
   type WerewolfRoleStepDefinition,
 } from '.';
+import { getWerewolfShownRoleId } from './catalog';
 import { withConversionLock } from './conversion';
 import { grantBorrowedAbility, replaceCurrentRole } from './identity';
 import { NIGHT_STEP_ORDER } from './nightStepOrder';
 
-export type WerewolfRoleStep = WerewolfRoleStepDefinition;
+/** A runtime step: a role module's step with the role it is shown as to its actor. */
+export type WerewolfRoleStep = WerewolfRoleStepDefinition & {
+  readonly portrait: (context: WerewolfRoleStepContext) => string;
+};
 
 export interface WerewolfNightDeal {
   readonly seats: readonly { readonly seat: number; readonly role: RoleId }[];
@@ -74,16 +79,25 @@ function createWerewolfStepDefinitions(): Readonly<Record<string, WerewolfRoleSt
       if (definitions[step.id] !== undefined) {
         throw new Error(`[FAIL-FAST] Duplicate new step ${step.id}`);
       }
-      definitions[step.id] = withConversionLock(step, role.id, getWerewolfConversionDeclaration);
+      definitions[step.id] = withPortrait(
+        withConversionLock(step, role.id, getWerewolfConversionDeclaration),
+        role.id,
+      );
     }
   }
   for (const step of WEREWOLF_SHARED_STEPS) {
     if (definitions[step.id] !== undefined) {
       throw new Error(`[FAIL-FAST] Duplicate new step ${step.id}`);
     }
-    definitions[step.id] = step;
+    definitions[step.id] = withPortrait(step, WEREWOLF_SHARED_STEP_OWNER_ROLE_ID);
   }
   return definitions;
+}
+
+/** A step is shown as the role that owns it, under that role's disguise. */
+function withPortrait(step: WerewolfRoleStepDefinition, ownerRoleId: string): WerewolfRoleStep {
+  const shownRoleId = getWerewolfShownRoleId(ownerRoleId);
+  return { ...step, portrait: () => shownRoleId };
 }
 
 export const WEREWOLF_STEP_DEFINITIONS = createWerewolfStepDefinitions();
@@ -121,16 +135,19 @@ export function getWerewolfStepOwnerRoleId(
   );
 }
 
-export function createWerewolfNightPlan(deal: WerewolfNightDeal): readonly PlannedWerewolfStep[] {
+/** Every step this board plays, with the role that owns it, in no particular order. */
+function getWerewolfPlannedStepOwners(
+  templateRoles: readonly RoleId[],
+): ReadonlyMap<string, PlannedWerewolfStep> {
   const stepsById = new Map<string, PlannedWerewolfStep>();
-  for (const roleId of new Set(deal.templateRoles)) {
+  for (const roleId of new Set(templateRoles)) {
     for (const step of getWerewolfRoleDefinition(roleId).steps) {
       if (stepsById.has(step.id)) throw new Error(`[FAIL-FAST] Duplicate new step ${step.id}`);
       stepsById.set(step.id, { roleId, stepId: step.id });
     }
   }
   if (
-    deal.templateRoles.some(
+    templateRoles.some(
       (roleId) =>
         getWerewolfRoleDefinition(roleId).traits.recognition?.participatesInWolfVote === true,
     )
@@ -139,6 +156,28 @@ export function createWerewolfNightPlan(deal: WerewolfNightDeal): readonly Plann
       stepsById.set(step.id, { roleId: WEREWOLF_SHARED_STEP_OWNER_ROLE_ID, stepId: step.id });
     }
   }
+  return stepsById;
+}
+
+/**
+ * Every role portrait this board can show: each card, the identity a disguised card shows its
+ * holder, and the role every planned night step is shown as (the wolf attack's wolf even when
+ * the board holds no plain wolf card).
+ */
+export function getWerewolfBoardPortraitRoleIds(
+  templateRoles: readonly RoleId[],
+): readonly RoleId[] {
+  // The same rule `withPortrait` gives every step: its owner, under the owner's disguise.
+  const stepRoles = [...getWerewolfPlannedStepOwners(templateRoles).values()].map(({ roleId }) =>
+    getWerewolfShownRoleId(roleId),
+  );
+  return [
+    ...new Set([...templateRoles, ...templateRoles.map(getWerewolfShownRoleId), ...stepRoles]),
+  ];
+}
+
+export function createWerewolfNightPlan(deal: WerewolfNightDeal): readonly PlannedWerewolfStep[] {
+  const stepsById = getWerewolfPlannedStepOwners(deal.templateRoles);
   const ordered = NIGHT_STEP_ORDER.flatMap((stepId) => {
     const step = stepsById.get(stepId);
     return step === undefined ? [] : [step];

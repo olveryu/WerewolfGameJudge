@@ -1,9 +1,7 @@
 import { NIGHT_STEP_ORDER, type RoleId } from '@game-judge/game-engine/games/werewolf/public';
 
-import {
-  collectBoardNightScenarios,
-  mountBoardNightState,
-} from '@/games/werewolf/room/__tests__/harness/boardNightScenarios';
+import { mountBoardNightState } from '@/games/werewolf/room/__tests__/harness/boardNightScenarios';
+import { collectBoardNightScenarios } from '@/games/werewolf/room/__tests__/harness/engineNight';
 import { TESTIDS } from '@/testids';
 
 vi.mock('@/contexts/AuthContext', () => import('./harness/testAuthContext'));

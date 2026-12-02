@@ -74,6 +74,8 @@ function StoryRelayRoomContent(
   return (
     <RoomShell
       model={screen.shellModel}
+      // No shared night steps in this game.
+      stepHeading={null}
       phaseLabel={isLobby ? '待开局' : null}
       lobbyAction={
         isLobby

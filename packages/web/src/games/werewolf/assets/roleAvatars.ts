@@ -1,19 +1,27 @@
 /** Resolve Werewolf role IDs to the product's hand-drawn avatar assets. */
 
-import { getRoleDisplayAs, type RoleId } from '@game-judge/game-engine/games/werewolf/public';
+import {
+  getWerewolfBoardPortraitRoleIds,
+  isValidRoleId,
+  type RoleId,
+} from '@game-judge/game-engine/games/werewolf/public';
 
 import { getHandDrawnPortraitUrl } from '@/components/avatar/avatarSources';
+import type { RolePortraitImage } from '@/components/RolePortrait';
 
 export function getRoleAvatar(roleId: RoleId): string {
   return getHandDrawnPortraitUrl(roleId);
 }
 
-/** Portraits for the public board, including identities a disguised role can display. */
+/** The one way a Werewolf role id becomes a portrait; an id no role has is a broken input. */
+export function getRolePortrait(roleId: string): RolePortraitImage {
+  if (!isValidRoleId(roleId)) throw new Error(`[FAIL-FAST] Unknown werewolf role ${roleId}`);
+  return { gameType: 'werewolf', roleId, url: getRoleAvatar(roleId) };
+}
+
+/** Portraits for the public board: the engine lists every role this board can show. */
 export function getBoardRolePortraits(templateRoles: readonly RoleId[]): readonly string[] {
-  const candidates = new Set(templateRoles);
-  for (const roleId of templateRoles) {
-    const displayAs = getRoleDisplayAs(roleId);
-    if (displayAs !== undefined) candidates.add(displayAs);
-  }
-  return [...candidates].map(getRoleAvatar);
+  return getWerewolfBoardPortraitRoleIds(templateRoles).map(
+    (roleId) => getRolePortrait(roleId).url,
+  );
 }

@@ -7,6 +7,7 @@ import {
 
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import { type StepInteraction, useStepInteraction } from '@/features/room/steps/useStepInteraction';
+import { getRolePortrait } from '@/games/secrethitler/assets/roleAvatars';
 
 const NIGHT_SUBMIT_LABEL = '查看夜间信息';
 
@@ -28,6 +29,7 @@ export function useSecrethitlerNightInteraction(input: {
       userId: input.userId,
       roomId: `${input.roomId}:${state.gameSequence}:${effectiveSeat ?? 'spectator'}`,
     },
+    resolvePortrait: getRolePortrait,
     describeConfirmation: (selection) => {
       if (effectiveSeat === null)
         throw new Error('[FAIL-FAST] Secret Hitler step confirmation without a seat');

@@ -9,7 +9,7 @@ import { AVALON_ROLES } from '@game-judge/game-engine/games/avalon/public';
 
 import type { EncyclopediaRoleSource } from '@/features/encyclopedia/encyclopediaSource';
 
-import { getRoleAvatar } from '../assets/roleAvatars';
+import { getRolePortrait } from '../assets/roleAvatars';
 import { toAvalonRoleDescriptionFields } from '../model/avalonRoleDescriptionFields';
 import { getAvalonRoleMeta } from '../model/avalonRoleMeta';
 
@@ -30,8 +30,8 @@ export const AVALON_ENCYCLOPEDIA_SOURCE: EncyclopediaRoleSource = {
         ...fields.map((field) => field.content),
       ].join(''),
       structuredFields: fields,
-      listImage: getRoleAvatar(roleId),
-      detailImage: getRoleAvatar(roleId),
+      listPortrait: getRolePortrait(roleId),
+      detailPortrait: getRolePortrait(roleId),
     };
   }),
   factionGroups: [

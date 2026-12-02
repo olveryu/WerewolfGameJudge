@@ -28,7 +28,7 @@ const EMPTY_STEP: StepInteraction = {
   seatSelection: null,
   onSeatTap: () => false,
   cardPicker: null,
-  title: null,
+  heading: null,
   interaction: null,
   seatHint: null,
 };

@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 import { AppDialog } from '@/components/AppDialog';
 import { Button } from '@/components/Button';
 import { IonIcon } from '@/components/icons/IonIcon';
+import { RolePortrait } from '@/components/RolePortrait';
 import type { DescriptionField, RevealRoleData } from '@/features/room/model/RevealRoleData';
 import { TESTIDS } from '@/testids';
 
@@ -105,18 +106,20 @@ export function RoleCardContent({
       {role.factionName !== undefined && role.factionName.length > 0 && (
         <span className="role-card-faction">{role.factionName}</span>
       )}
-      {role.imageUrl !== undefined ? (
-        <img
-          className="role-card-portrait"
-          src={role.imageUrl}
-          alt=""
-          data-testid={TESTIDS.roleBadge}
-        />
-      ) : (
-        <span className="role-card-portrait role-card-placeholder" data-testid={TESTIDS.roleBadge}>
-          {role.placeholderText ?? role.name.charAt(0)}
-        </span>
-      )}
+      <span className="role-card-portrait-slot">
+        {role.portrait !== null ? (
+          <RolePortrait
+            image={role.portrait}
+            size="card"
+            loading="eager"
+            testId={TESTIDS.roleBadge}
+          />
+        ) : (
+          <span className="role-card-placeholder" data-testid={TESTIDS.roleBadge}>
+            {role.placeholderText ?? role.name.charAt(0)}
+          </span>
+        )}
+      </span>
       <h2 className="role-card-name" data-testid={nameTestId}>
         {role.name}
       </h2>

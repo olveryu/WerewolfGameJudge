@@ -9,7 +9,7 @@ import type { GameState, RoleId } from '@game-judge/game-engine/games/werewolf/p
 import { GameStatus } from '@game-judge/game-engine/games/werewolf/public';
 import { STEP_SKIP_ACTION_KEY } from '@game-judge/game-engine/platform/steps';
 
-import { playBoardNight } from '@/games/werewolf/room/__tests__/harness/boardNightScenarios';
+import { playBoardNight } from '@/games/werewolf/room/__tests__/harness/engineNight';
 
 import type { ReviewTestRounds } from './reviewTestRounds';
 import { buildWerewolfTestState } from './werewolfState';

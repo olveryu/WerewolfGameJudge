@@ -113,6 +113,16 @@ const AVATAR_DRAWING_SELECTORS = [
   },
 ];
 
+/** A role's portrait reaches the page only through <RolePortrait> (components/RolePortrait.tsx). */
+const ROLE_PORTRAIT_SELECTORS = [
+  {
+    selector:
+      "JSXOpeningElement[name.name='img'] > JSXAttribute[name.name=/^(src|srcSet)$/] CallExpression[callee.name=/^getRole(Avatar|Badge)$/]",
+    message:
+      "Role portraits reach the page only through <RolePortrait>; pass it the game's getRolePortrait() result.",
+  },
+];
+
 /**
  * Packages that write the page from values we hand them, each reachable only through its
  * adapter module (`null`: no adapter yet, every import is recorded debt).
@@ -609,6 +619,7 @@ export default tseslint.config(
         ...UI_STYLE_SELECTORS,
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
+        ...ROLE_PORTRAIT_SELECTORS,
         ROLE_BUTTON_SELECTOR,
       ],
       '@typescript-eslint/no-restricted-types': [
@@ -648,6 +659,7 @@ export default tseslint.config(
         ...UI_STYLE_SELECTORS,
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
+        ...ROLE_PORTRAIT_SELECTORS,
       ],
     },
   },
@@ -687,6 +699,7 @@ export default tseslint.config(
         ...UI_STYLE_SELECTORS,
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
+        ...ROLE_PORTRAIT_SELECTORS,
         {
           selector: "JSXAttribute[name.name='role'][value.value='button']",
           message: ADMIN_KEY_MESSAGE,

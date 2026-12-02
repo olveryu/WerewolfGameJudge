@@ -3,7 +3,10 @@ import {
   AVALON_BOARDS,
   type AvalonRoleId,
   isAvalonPlayerCount,
+  parseAvalonRoleId,
 } from '@game-judge/game-engine/games/avalon/public';
+
+import type { RolePortraitImage } from '@/components/RolePortrait';
 
 import assassin from '../../../../../../assets/avatars/web/assassin.webp';
 import loyal from '../../../../../../assets/avatars/web/loyal.webp';
@@ -28,6 +31,12 @@ const AVALON_ROLE_IMAGE_MAP: Readonly<Record<AvalonRoleId, string>> = {
 /** Resolve Avalon role IDs to the game's hand-drawn role-card asset URLs. */
 export function getRoleAvatar(roleId: AvalonRoleId): string {
   return AVALON_ROLE_IMAGE_MAP[roleId];
+}
+
+/** The one way an Avalon role id becomes a portrait; an id no role has is a broken input. */
+export function getRolePortrait(roleId: string): RolePortraitImage {
+  const role = parseAvalonRoleId(roleId);
+  return { gameType: 'avalon', roleId: role, url: getRoleAvatar(role) };
 }
 
 /** Portrait candidates come from the public player-count board, never the dealt identities. */

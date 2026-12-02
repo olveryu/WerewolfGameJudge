@@ -46,6 +46,7 @@ export function toToolboxIdentityPreviewData(
     id: `toolbox-identity-${roleId}`,
     name: definition.name,
     alignment: 'neutral',
+    portrait: null,
     description,
   };
 }
