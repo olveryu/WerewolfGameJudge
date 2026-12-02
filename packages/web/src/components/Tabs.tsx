@@ -12,8 +12,10 @@ import './Tabs.css';
 
 import { SegmentGroup } from '@ark-ui/react/segment-group';
 import { Tabs as ArkTabs, useTabsContext } from '@ark-ui/react/tabs';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, use, useEffect, useRef } from 'react';
 import { Link } from 'react-router';
+
+import { PanelTabRowContext } from './panelTabRow';
 
 /** Accent of an underline tab: a faction, or the primary color when omitted. */
 export type TabTone = 'wolf' | 'god' | 'villager' | 'third';
@@ -82,18 +84,31 @@ function useSelectedTabInView(isScrolling: boolean) {
  * `underline`: tabs with a bar under the selected one (categories inside a card).
  * `layout`: `fill` shares the row between the tabs; `scroll` keeps each tab at its own width
  * (long names end in an ellipsis) and scrolls the row sideways, keeping the selected tab in view.
+ *
+ * In a PanelDialog body a tab list is either the panel's own tabs, drawn by `PanelDialogTabBar` in
+ * the panel's fixed tab row, or `scope="section"`: tabs that switch one section of the content (a
+ * card's categories, a titled section's views) and stay in place. Anything else fails fast.
  */
 export function TabList({
   label,
   variant,
   layout = 'fill',
+  scope,
   items,
 }: {
   readonly label: string;
   readonly variant: 'segmented' | 'underline';
   readonly layout?: 'fill' | 'scroll';
+  /** Tabs that switch one section of a panel's content, in place (see above). */
+  readonly scope?: 'section';
   readonly items: readonly TabItem[];
 }) {
+  const panelTabRow = use(PanelTabRowContext);
+  if (panelTabRow !== null && scope !== 'section') {
+    throw new Error(
+      `[FAIL-FAST] TabList "${label}" is in a PanelDialog body: a panel's own tabs are PanelDialogTabBar; tabs of one section pass scope="section"`,
+    );
+  }
   const listRef = useSelectedTabInView(layout === 'scroll');
   return (
     <ArkTabs.List

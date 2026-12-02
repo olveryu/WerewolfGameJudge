@@ -91,14 +91,15 @@ const UI_STYLE_SELECTORS = [
 /**
  * A panel's own tabs draw their bar with PanelDialogTabBar, in the panel's fixed tab row under the
  * heading (docs/DESIGN.md「浮层」): a TabList written inside a PanelDialog's content scrolls with
- * the body, or needs a sticky patch that leaves a gap above it.
+ * the body, or needs a sticky patch that leaves a gap above it. This catches it in the panel's own
+ * file at lint time; TabList itself fails fast at render wherever it sits in a panel body.
  */
 const PANEL_TAB_BAR_SELECTORS = [
   {
     selector:
-      "JSXElement[openingElement.name.name='PanelDialog'] JSXOpeningElement[name.name='TabList']",
+      "JSXElement[openingElement.name.name='PanelDialog'] JSXOpeningElement[name.name='TabList']:not(:has(JSXAttribute[name.name='scope']))",
     message:
-      "A panel's own tab bar is PanelDialogTabBar (components/PanelDialog.tsx): it sits in the panel's fixed tab row, outside the scrolling body.",
+      'A panel\'s own tab bar is PanelDialogTabBar (components/PanelDialog.tsx): it sits in the panel\'s fixed tab row, outside the scrolling body. Tabs of one section of the content pass scope="section".',
   },
 ];
 

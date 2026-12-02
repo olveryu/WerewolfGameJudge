@@ -7,9 +7,8 @@ import type {
 } from '@game-judge/game-engine/games/secrethitler/public';
 import { useState } from 'react';
 
-import { PanelDialogTabBar } from '@/components/PanelDialog';
 import { SeatDot } from '@/components/SeatDot';
-import { TabPanel, Tabs } from '@/components/Tabs';
+import { TabList, TabPanel, Tabs } from '@/components/Tabs';
 import { formatPendingSeats } from '@/features/room/components/PendingSeatsRow';
 import { RoomTracks } from '@/features/room/components/RoomTracks';
 import IconCheckmark from '~icons/ion/checkmark';
@@ -188,9 +187,10 @@ export function SecrethitlerMatchDetails({
       )}
       <h2 className="secrethitler-record-section-title">公开对局记录</h2>
       <Tabs value={section} onValueChange={(value) => setSection(parseRecordSection(value))}>
-        <PanelDialogTabBar
+        <TabList
           label="记录分类"
           variant="segmented"
+          scope="section"
           items={SECTIONS.map((item) => ({ value: item.key, label: item.label }))}
         />
         <TabPanel value={section}>

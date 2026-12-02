@@ -27,6 +27,8 @@ import { Portal } from '@ark-ui/react/portal';
 
 import { log } from '@/utils/logger';
 
+import { PanelTabRowContext } from './panelTabRow';
+
 const dialogLog = log.extend('Dialog');
 
 type LayerDismissEvent = Parameters<NonNullable<DialogRootProps['onRequestDismiss']>>[0];
@@ -118,11 +120,13 @@ type Motion = 'pop' | 'slide-up' | 'slide-in-end' | 'pop-exit';
  * The dialog surface; `motion` gives it the shared entrance and exit (the shell's class draws the
  * rest). Every dialog is controlled (`open` on the root, with `lazyMount` and `unmountOnExit`):
  * the root's presence keeps a closing surface mounted until its exit has played, whoever closed
- * it. A caller whose content clears on close holds it with `useOverlayContent`.
+ * it. A caller whose content clears on close holds it with `useOverlayContent`. A dialog starts
+ * outside any panel's tab row (`panelTabRow.ts`), even when opened from inside a panel.
  */
 function AppDialogContent({
   motion,
   className,
+  children,
   ...rest
 }: DialogContentProps & { readonly motion?: Motion }) {
   return (
@@ -130,7 +134,9 @@ function AppDialogContent({
       {...rest}
       className={motion === undefined ? className : `app-dialog-content ${className ?? ''}`}
       data-motion={motion}
-    />
+    >
+      <PanelTabRowContext value={null}>{children}</PanelTabRowContext>
+    </Dialog.Content>
   );
 }
 

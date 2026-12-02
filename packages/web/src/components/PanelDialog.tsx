@@ -1,13 +1,6 @@
 import './PanelDialog.css';
 
-import {
-  type ComponentProps,
-  createContext,
-  type ReactNode,
-  use,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { type ComponentProps, type ReactNode, use, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 
 import { AppDialog } from '@/components/AppDialog';
@@ -18,36 +11,7 @@ import { useViewportWidth } from '@/utils/useViewportWidth';
 import IconClose from '~icons/ion/close';
 
 import { resolvePanelDialogWidth, SIDE_PANEL_MIN_VIEWPORT } from './panelDialogSize';
-
-/**
- * The panel's tab row element, for `PanelDialogTabBar`'s portal. A store rather than state: the
- * row mounting re-renders only the tab bar (in the same commit, before the first paint), never the
- * panel and its dialog root.
- */
-interface TabRow {
-  readonly attach: (element: HTMLDivElement | null) => void;
-  readonly subscribe: (onChange: () => void) => () => void;
-  readonly getElement: () => HTMLDivElement | null;
-}
-
-function createTabRow(): TabRow {
-  let element: HTMLDivElement | null = null;
-  const listeners = new Set<() => void>();
-  return {
-    attach: (next) => {
-      element = next;
-      for (const listener of listeners) listener();
-    },
-    subscribe: (onChange) => {
-      listeners.add(onChange);
-      return () => listeners.delete(onChange);
-    },
-    getElement: () => element,
-  };
-}
-
-/** Inside a PanelDialog body: its tab row; outside: `null`. */
-const PanelTabRowContext = createContext<TabRow | null>(null);
+import { createTabRow, PanelTabRowContext, type TabRow } from './panelTabRow';
 
 const noTabRowOnServer = () => null;
 
@@ -64,7 +28,8 @@ const noTabRowOnServer = () => null;
  *
  * A panel's own tabs draw their bar with `PanelDialogTabBar`: it lands in the panel's tab row
  * under the heading, outside the scrolling body, so the bar never scrolls and nothing passes above
- * it (`docs/DESIGN.md`「浮层」).
+ * it (`docs/DESIGN.md`「浮层」). A plain `TabList` in the body fails fast unless it declares
+ * `scope="section"` (tabs that switch one section of the content).
  */
 export function PanelDialog({
   open,
@@ -163,14 +128,17 @@ export function PanelDialog({
   );
 }
 
+type PanelTabBarProps = Omit<ComponentProps<typeof TabList>, 'scope'>;
+
 /**
- * The tab bar of a panel's own tabs (the tabs that split the panel's content: the update log and
- * feedback, the rounds of a record, the identities being edited). Same props as `TabList`; it
+ * The tab bar of a panel's own tabs (the tabs that split the whole panel content: the update log
+ * and feedback, the rounds of a record, the identities being edited). Same props as `TabList`; it
  * renders inside the caller's `Tabs` (state stays with the content that owns it) and is placed in
- * the panel's fixed tab row under the heading. Tabs that are content of their own (categories
- * inside a card) stay a `TabList` in place. Throws outside a `PanelDialog`.
+ * the panel's fixed tab row under the heading. Tabs that switch one section of the content (a
+ * card's categories, a titled section's views) stay a `TabList scope="section"` in place. Throws
+ * outside a PanelDialog body, including inside a dialog opened from one.
  */
-export function PanelDialogTabBar(props: ComponentProps<typeof TabList>) {
+export function PanelDialogTabBar(props: PanelTabBarProps) {
   const row = use(PanelTabRowContext);
   if (row === null) {
     throw new Error('[FAIL-FAST] PanelDialogTabBar renders only inside a PanelDialog');
@@ -183,13 +151,15 @@ function PlacedTabBar({
   tabList,
 }: {
   readonly row: TabRow;
-  readonly tabList: ComponentProps<typeof TabList>;
+  readonly tabList: PanelTabBarProps;
 }) {
   const element = useSyncExternalStore(row.subscribe, row.getElement, noTabRowOnServer);
   if (element === null) return null;
   return createPortal(
     <div className="panel-dialog-tab-bar" data-variant={tabList.variant}>
-      <TabList {...tabList} />
+      <PanelTabRowContext value={null}>
+        <TabList {...tabList} />
+      </PanelTabRowContext>
     </div>,
     element,
   );

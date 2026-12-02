@@ -9,9 +9,10 @@ import { useState } from 'react';
 import { AlertHost } from '@/components/AlertHost';
 import { showConfirmAlert } from '@/utils/alertPresets';
 
+import { InfoSheet } from '../InfoSheet';
 import { PanelDialog, PanelDialogTabBar } from '../PanelDialog';
 import { SIDE_PANEL_MIN_VIEWPORT } from '../panelDialogSize';
-import { TabPanel, Tabs } from '../Tabs';
+import { TabList, TabPanel, Tabs } from '../Tabs';
 
 function ConfirmedDialog() {
   const [isOpen, setIsOpen] = useState(false);
@@ -287,5 +288,70 @@ describe('PanelDialogTabBar', () => {
         </Tabs>,
       ),
     ).toThrow('PanelDialogTabBar renders only inside a PanelDialog');
+  });
+
+  it('fails fast in a dialog opened from a panel body: the outer panel row is not its own', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() =>
+      render(
+        <PanelDialog open title="对局记录" onClose={vi.fn()} footer={null}>
+          <InfoSheet open title="详情" onClose={vi.fn()}>
+            <Tabs value="log" onValueChange={vi.fn()}>
+              <PanelDialogTabBar
+                label="分类"
+                variant="underline"
+                items={[{ value: 'log', label: '日志' }]}
+              />
+            </Tabs>
+          </InfoSheet>
+        </PanelDialog>,
+      ),
+    ).toThrow('PanelDialogTabBar renders only inside a PanelDialog');
+  });
+});
+
+describe('TabList in a panel body', () => {
+  it('fails fast unless it declares one section of the content', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() =>
+      render(
+        <PanelDialog open title="设置" onClose={vi.fn()} footer={null}>
+          <Tabs value="a" onValueChange={vi.fn()}>
+            <TabList label="分类" variant="underline" items={[{ value: 'a', label: '甲' }]} />
+          </Tabs>
+        </PanelDialog>,
+      ),
+    ).toThrow('TabList "分类" is in a PanelDialog body');
+  });
+
+  it('stays in place in the body with scope="section"', () => {
+    render(
+      <PanelDialog open title="设置" onClose={vi.fn()} footer={null}>
+        <Tabs value="a" onValueChange={vi.fn()}>
+          <TabList
+            scope="section"
+            label="阵营"
+            variant="underline"
+            items={[{ value: 'a', label: '甲' }]}
+          />
+        </Tabs>
+      </PanelDialog>,
+    );
+    expect(
+      screen.getByRole('tablist', { name: '阵营' }).closest('.panel-dialog-body'),
+    ).not.toBeNull();
+  });
+
+  it('is free again in a dialog opened from the panel body', () => {
+    render(
+      <PanelDialog open title="设置" onClose={vi.fn()} footer={null}>
+        <InfoSheet open title="详情" onClose={vi.fn()}>
+          <Tabs value="a" onValueChange={vi.fn()}>
+            <TabList label="分类" variant="underline" items={[{ value: 'a', label: '甲' }]} />
+          </Tabs>
+        </InfoSheet>
+      </PanelDialog>,
+    );
+    expect(screen.getByRole('tablist', { name: '分类' })).toBeInTheDocument();
   });
 });
