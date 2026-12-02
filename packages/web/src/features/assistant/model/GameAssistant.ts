@@ -14,8 +14,13 @@ import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/ro
  * Longest quick question, in characters. A quick question is a suggestion `Chip`, two to a line,
  * that ends a longer label in an ellipsis (docs/DESIGN.md 按键); at the 390px phone width the
  * window's chip shows nine CJK characters in full and cuts the tenth (measured on the visual-390
- * project, 2026-12-02). Avalon's and Secret Hitler's quick-question contracts pin their questions
- * to it so each reads whole.
+ * project, 2026-12-02). At 360px a chip shows fewer, so a nine-character question is cut there;
+ * a tap still sends it in full and the chat shows it whole (known limit of the shared one-line
+ * chip, not overridden here).
+ *
+ * Pinned only for Avalon and Secret Hitler, by their quick-question contracts through
+ * `test-utils/assistantQuickQuestions`. Werewolf's pool is main's and is not held to it yet:
+ * 68 of its 518 questions are longer, and shortening them is the user's call (PR #544).
  */
 export const ASSISTANT_QUICK_QUESTION_MAX_LENGTH = 9;
 
@@ -32,8 +37,9 @@ export interface GameAssistant<TState extends BaseGameState<string>, TContext> {
    */
   readonly buildContext: (state: TState, userId: string) => TContext;
   /**
-   * Quick questions for the current situation (at most six are shown), each at most
-   * `ASSISTANT_QUICK_QUESTION_MAX_LENGTH` characters.
+   * Quick questions for the current situation (at most six are shown). Each should fit
+   * `ASSISTANT_QUICK_QUESTION_MAX_LENGTH` to read whole on its chip; see that constant for
+   * which games are pinned to it.
    */
   readonly quickQuestions: (state: TState, userId: string) => readonly string[];
   /** The bubble pulses when this turns from false to true. */

@@ -1,6 +1,7 @@
 /**
  * Local persistence for assistant messages, per game, user and room instance: a read discards a
- * corrupt or outdated entry, a write of an invalid conversation fails fast (`discardableEntry.ts`).
+ * corrupt or outdated entry, a write of an invalid conversation fails fast
+ * (`services/infra/discardableEntry.ts`).
  */
 
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
@@ -12,11 +13,11 @@ import {
   assistantMessageSchema,
 } from '@/features/assistant/model/AssistantMessage';
 import {
-  type DiscardedEntry,
-  discardStoredEntry,
-  parseStoredJson,
+  decodeWithSchema,
+  type EntryDecoding,
+  readDiscardableEntry,
   summarizeIssues,
-} from '@/services/assistant/discardableEntry';
+} from '@/services/infra/discardableEntry';
 import { storage } from '@/services/infra/localStorage';
 import { log } from '@/utils/logger';
 
@@ -60,31 +61,26 @@ function hasDuplicateIds(messages: readonly AssistantMessage[]): boolean {
   return new Set(messages.map(({ id }) => id)).size !== messages.length;
 }
 
-function decodeStoredMessages(
-  raw: string,
-): { readonly messages: AssistantMessage[] } | DiscardedEntry {
-  const json = parseStoredJson(raw);
-  if (!('value' in json)) return json;
-  const parsed = storedAssistantMessagesSchema.safeParse(json.value);
-  if (!parsed.success) return { kind: 'invalid_schema', issues: summarizeIssues(parsed.error) };
-  if (hasDuplicateIds(parsed.data.messages)) {
+function decodeStoredMessages(json: unknown): EntryDecoding<AssistantMessage[]> {
+  const decoded = decodeWithSchema(storedAssistantMessagesSchema, json);
+  if (!('value' in decoded)) return decoded;
+  if (hasDuplicateIds(decoded.value.messages)) {
     return { kind: 'duplicate_id', issues: 'messages: duplicate id' };
   }
-  return { messages: parsed.data.messages };
+  return { value: decoded.value.messages };
 }
 
 /** The room's conversation; a corrupt or outdated entry is discarded (`discardableEntry.ts`). */
 export function readAssistantMessages(owner: AssistantStorageOwner): AssistantMessage[] {
-  const key = getStorageKey(owner);
-  const raw = storage.getString(key);
-  if (raw === undefined) return [];
-  const decoded = decodeStoredMessages(raw);
-  if ('messages' in decoded) return decoded.messages;
-  discardStoredEntry(key, 'Stored assistant messages discarded', decoded, {
-    gameType: owner.gameType,
-    roomId: owner.roomId,
+  const stored = readDiscardableEntry({
+    storage,
+    key: getStorageKey(owner),
+    decode: decodeStoredMessages,
+    logger: storeLog,
+    message: 'Stored assistant messages discarded',
+    fields: { gameType: owner.gameType, roomId: owner.roomId },
   });
-  return [];
+  return stored === null ? [] : stored.value;
 }
 
 export function writeAssistantMessages(

@@ -6,20 +6,22 @@
  * the scope as a flat record (step id, actor seat, round nonce, seat
  * count…); when any field changes, the stored draft is stale and is
  * cleared, never carried over. A stored envelope that fails the caller's
- * `parse` is cleared the same way — the draft is unconfirmed UI state,
- * so a corrupt or older-format value is discarded, not repaired.
+ * `schema` is logged and cleared (`services/infra/discardableEntry`) — the
+ * draft is unconfirmed UI state, so a corrupt or older-format value is
+ * discarded, not repaired.
  *
  * One storage slot per (namespace, user, room): a newer scope in the
  * same room overwrites the older draft, so a room never accumulates
  * stale slots. A draft equal to `initial` removes the slot. Storage
  * access lives in `services/scopedDraftStore`.
  *
- * `parse` and `initial` are part of the read identity: pass stable
+ * `schema` and `initial` are part of the read identity: pass stable
  * references (module constants), not inline literals.
  */
 
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { z } from 'zod';
 
 import {
   defaultScopedDraftStorage,
@@ -42,8 +44,8 @@ export interface ScopedDraftOptions<T> {
   readonly scope: ScopedDraftScope;
   /** The empty draft; a draft equal to it removes the slot. */
   readonly initial: T;
-  /** Strict decoder for a stored value; throws on anything this build would not write. */
-  readonly parse: (value: unknown) => T;
+  /** Strict schema for a stored value: rejects anything this build would not write. */
+  readonly schema: z.ZodType<T>;
   /** Storage override for tests. */
   readonly draftStorage?: ScopedDraftStorage;
 }
@@ -59,15 +61,17 @@ export interface ScopedDraft<T> {
 }
 
 export function useScopedDraft<T>(options: ScopedDraftOptions<T>): ScopedDraft<T> {
-  const { namespace, userId, roomId, scope, initial, parse } = options;
+  const { namespace, userId, roomId, scope, initial, schema } = options;
   const draftStorage = options.draftStorage ?? defaultScopedDraftStorage;
   const storageKey = scopedDraftStorageKey({ namespace, userId, roomId });
   const scopeKey = canonicalJson(scope);
   const initialKey = canonicalJson(initial);
 
+  // The read removes a stale or discarded slot itself, so repeating it (a
+  // re-render, Strict Mode) reads the same initial draft.
   const loaded = useMemo(
-    () => readScopedDraft(draftStorage, storageKey, scopeKey, initial, parse),
-    [draftStorage, storageKey, scopeKey, initial, parse],
+    () => readScopedDraft(draftStorage, { namespace, userId, roomId }, scopeKey, initial, schema),
+    [draftStorage, namespace, userId, roomId, scopeKey, initial, schema],
   );
   // The in-memory edit belongs to one scope; a scope change drops it so the
   // storage slot (already cleared as stale) is the only truth for the new
@@ -76,11 +80,7 @@ export function useScopedDraft<T>(options: ScopedDraftOptions<T>): ScopedDraft<T
     null,
   );
   if (edited !== null && edited.scopeKey !== scopeKey) setEdited(null);
-  const draft = edited !== null && edited.scopeKey === scopeKey ? edited.value : loaded.value;
-
-  useEffect(() => {
-    if (loaded.shouldClear) draftStorage.remove(storageKey);
-  }, [draftStorage, loaded.shouldClear, storageKey]);
+  const draft = edited !== null && edited.scopeKey === scopeKey ? edited.value : loaded;
 
   useEffect(() => {
     if (edited === null || edited.scopeKey !== scopeKey) return;
@@ -94,12 +94,11 @@ export function useScopedDraft<T>(options: ScopedDraftOptions<T>): ScopedDraft<T
   const updateDraft = useCallback(
     (update: (current: T) => T) => {
       setEdited((current) => {
-        const base =
-          current !== null && current.scopeKey === scopeKey ? current.value : loaded.value;
+        const base = current !== null && current.scopeKey === scopeKey ? current.value : loaded;
         return { scopeKey, value: update(base) };
       });
     },
-    [loaded.value, scopeKey],
+    [loaded, scopeKey],
   );
 
   const setDraft = useCallback((value: T) => setEdited({ scopeKey, value }), [scopeKey]);

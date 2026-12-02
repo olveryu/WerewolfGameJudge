@@ -6,7 +6,10 @@ import {
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { act, renderHook, waitFor } from '@testing-library/react';
 
-import { useAssistantMessages } from '@/features/assistant/hooks/useAssistantMessages';
+import {
+  ASSISTANT_SAVE_DEBOUNCE_MS,
+  useAssistantMessages,
+} from '@/features/assistant/hooks/useAssistantMessages';
 import type { GameAssistant } from '@/features/assistant/model/GameAssistant';
 import { werewolfAssistant } from '@/games/werewolf/assistant/werewolfAssistant';
 import type { LinkSnapshot } from '@/platform/realtime/types';
@@ -21,7 +24,7 @@ import {
 } from '@/services/assistant/assistantMessageStore';
 import { storage } from '@/services/infra/localStorage';
 import { idleLinkSnapshot, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
-import { showErrorToast, showNoticeToast } from '@/utils/alertPresets';
+import { showDestructiveAlert, showErrorToast, showNoticeToast } from '@/utils/alertPresets';
 
 vi.mock('@/utils/alertPresets', () => ({
   showDestructiveAlert: vi.fn(),
@@ -63,19 +66,38 @@ function answerWith(outcome: AssistantAskOutcome, deltas: readonly string[] = []
   });
 }
 
-/** An ask that streams `deltas`, then stays open until the request is aborted. */
-function answerUntilAborted(deltas: readonly string[] = []) {
+/**
+ * An ask that streams `deltas`, then stays open until the request is aborted; it reports the
+ * cancel `settleDelayMs` after the abort (a network read can end a moment later).
+ */
+function answerUntilAborted(deltas: readonly string[] = [], settleDelayMs = 0) {
   vi.mocked(askAssistant).mockImplementationOnce(
     (_scope, _body, signal, onDelta) =>
       new Promise<AssistantAskOutcome>((resolve) => {
         for (const delta of deltas) onDelta(delta);
-        signal.addEventListener('abort', () => resolve({ kind: 'cancelled' }));
+        signal.addEventListener('abort', () => {
+          if (settleDelayMs === 0) resolve({ kind: 'cancelled' });
+          else setTimeout(() => resolve({ kind: 'cancelled' }), settleDelayMs);
+        });
       }),
   );
 }
 
 function renderReadyHook() {
   return renderHook(() => useAssistantMessages(readySource, fakeAssistant, true, OWNER, vi.fn()));
+}
+
+function sentSignal(index = 0): AbortSignal {
+  const call = vi.mocked(askAssistant).mock.calls[index];
+  if (call === undefined) throw new Error('No ask was sent');
+  return call[2];
+}
+
+/** Confirm the「清除聊天记录」alert the last handleClearHistory opened. */
+function confirmClearHistory() {
+  const onConfirm = vi.mocked(showDestructiveAlert).mock.lastCall?.[3];
+  if (onConfirm === undefined) throw new Error('No clear-history alert was opened');
+  void onConfirm();
 }
 
 function sentBody(index = 0): AssistantRequestBody {
@@ -95,6 +117,7 @@ describe('useAssistantMessages', () => {
     vi.mocked(askAssistant).mockReset();
     vi.mocked(showErrorToast).mockClear();
     vi.mocked(showNoticeToast).mockClear();
+    vi.mocked(showDestructiveAlert).mockClear();
   });
 
   it('sends an earlier reply longer than the history limit cut to the shared length', async () => {
@@ -236,7 +259,10 @@ describe('useAssistantMessages', () => {
     const { result, unmount } = renderReadyHook();
     act(() => result.current.setInputText('你好'));
     act(() => void result.current.handleSend());
-    await act(() => vi.advanceTimersByTimeAsync(100));
+    // Past the save debounce: the question is already stored, so only the shown reply text makes
+    // the unmount write (the case of leaving while a long answer is still typing).
+    await act(() => vi.advanceTimersByTimeAsync(ASSISTANT_SAVE_DEBOUNCE_MS + 100));
+    expect(readAssistantMessages(OWNER).map(({ role }) => role)).toEqual(['user']);
     expect(result.current.pendingReply?.content).toBe('一二三四');
     expect(result.current.messages.map(({ role }) => role)).toEqual(['user']);
 
@@ -246,6 +272,42 @@ describe('useAssistantMessages', () => {
       { role: 'user', content: '你好' },
       { role: 'assistant', content: '一二三四' },
     ]);
+  });
+
+  // Clearing the history ends the ask in flight; its reply belongs to the cleared conversation.
+  it.each([
+    ['while the answer streams', () => answerUntilAborted(['一二三四'])],
+    [
+      'while the answer streams and the request ends a moment after the abort',
+      () => answerUntilAborted(['一二三四五六七八九十'.repeat(20)], 100),
+    ],
+    [
+      'while the finished answer is still typing out',
+      () => answerWith({ kind: 'answered' }, ['一二三四五六七八九十'.repeat(20)]),
+    ],
+  ])('keeps nothing of a reply when the history is cleared %s', async (_case, answer) => {
+    vi.useFakeTimers();
+    answer();
+    const { result, unmount } = renderReadyHook();
+    act(() => result.current.setInputText('你好'));
+    act(() => void result.current.handleSend());
+    await act(() => vi.advanceTimersByTimeAsync(ASSISTANT_SAVE_DEBOUNCE_MS + 100));
+    expect(readAssistantMessages(OWNER).map(({ role }) => role)).toEqual(['user']);
+    expect(result.current.pendingReply?.content).not.toBe('');
+
+    act(() => result.current.handleClearHistory());
+    act(() => confirmClearHistory());
+
+    expect(sentSignal().aborted).toBe(true);
+    expect(result.current.pendingReply).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(ASSISTANT_SAVE_DEBOUNCE_MS * 4));
+    expect(result.current.messages).toEqual([]);
+    expect(result.current.pendingReply).toBeNull();
+    expect(result.current.isLoading).toBe(false);
+    expect(readAssistantMessages(OWNER)).toEqual([]);
+    unmount();
+    expect(readAssistantMessages(OWNER)).toEqual([]);
+    expect(showErrorToast).not.toHaveBeenCalled();
   });
 
   it('opens a corrupt stored conversation empty and sends the next ask', async () => {

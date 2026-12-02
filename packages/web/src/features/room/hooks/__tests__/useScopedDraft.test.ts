@@ -1,9 +1,10 @@
 /**
  * useScopedDraft: a draft survives only for the exact scope that wrote
- * it; a changed scope or an undecodable slot is cleared, never carried
- * over; an empty draft removes the slot.
+ * it; a changed scope is cleared silently, an undecodable slot is logged
+ * and cleared, neither is carried over; an empty draft removes the slot.
  */
 import { act, renderHook } from '@testing-library/react';
+import { z } from 'zod';
 
 import { type ScopedDraftStorage, useScopedDraft } from '../useScopedDraft';
 
@@ -12,18 +13,7 @@ interface Draft {
 }
 
 const INITIAL: Draft = { seats: [] };
-function parse(value: unknown): Draft {
-  if (
-    typeof value !== 'object' ||
-    value === null ||
-    !('seats' in value) ||
-    !Array.isArray(value.seats) ||
-    value.seats.some((seat) => typeof seat !== 'number')
-  ) {
-    throw new Error('bad draft');
-  }
-  return { seats: value.seats.map((seat: number) => seat) };
-}
+const schema: z.ZodType<Draft> = z.strictObject({ seats: z.array(z.number()) });
 
 function memoryStorage(): ScopedDraftStorage & { readonly map: Map<string, string> } {
   const map = new Map<string, string>();
@@ -46,7 +36,7 @@ function renderDraft(draftStorage: ScopedDraftStorage, scope: Record<string, str
         roomId: 'room-1',
         scope: props.scope,
         initial: INITIAL,
-        parse,
+        schema,
         draftStorage,
       }),
     { initialProps: { scope } },
@@ -69,12 +59,16 @@ describe('useScopedDraft', () => {
   });
 
   it('clears the slot when any scope field changes', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const draftStorage = memoryStorage();
     const { result, rerender } = renderDraft(draftStorage, { step: 'wolfKill', actor: 2 });
     act(() => result.current.setDraft({ seats: [1, 2] }));
     rerender({ scope: { step: 'witchAction', actor: 2 } });
     expect(result.current.draft).toEqual(INITIAL);
     expect(draftStorage.map.has(KEY)).toBe(false);
+    // A stale scope is the normal end of a draft, not bad data: no log.
+    expect(errorSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
   });
 
   it('does not carry an edit across a scope round-trip (A → B → A reads the slot, which was cleared)', () => {
@@ -89,20 +83,48 @@ describe('useScopedDraft', () => {
     expect(draftStorage.map.has(KEY)).toBe(false);
   });
 
-  it('clears an undecodable slot instead of falling back to a partial value', () => {
-    const draftStorage = memoryStorage();
-    draftStorage.set(
-      KEY,
+  // Discardable UI state (packages/web/AGENTS.md): a bad slot is logged with its scope (paths and
+  // codes, never the value), removed and read as the initial draft.
+  it.each([
+    ['not JSON', '{"version":1,"scopeKey":'],
+    [
+      'a value the schema rejects',
       JSON.stringify({
         version: 1,
         scopeKey: '{"actor":2,"step":"wolfKill"}',
         value: { seats: ['x'] },
       }),
-    );
-    const { result } = renderDraft(draftStorage, { step: 'wolfKill', actor: 2 });
-    expect(result.current.draft).toEqual(INITIAL);
-    expect(draftStorage.map.has(KEY)).toBe(false);
-  });
+    ],
+    [
+      'another envelope version',
+      JSON.stringify({
+        version: 2,
+        scopeKey: '{"actor":2,"step":"wolfKill"}',
+        value: { seats: [1] },
+      }),
+    ],
+  ])(
+    'logs and clears an undecodable slot (%s) instead of falling back to a partial value',
+    (_case, raw) => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const draftStorage = memoryStorage();
+      draftStorage.set(KEY, raw);
+      const { result } = renderDraft(draftStorage, { step: 'wolfKill', actor: 2 });
+      expect(result.current.draft).toEqual(INITIAL);
+      expect(draftStorage.map.has(KEY)).toBe(false);
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(errorSpy).toHaveBeenCalledWith(
+        '[ScopedDraft] Stored scoped draft discarded',
+        expect.objectContaining({
+          namespace: 'test',
+          roomId: 'room-1',
+          reason: 'stored_entry_discarded',
+        }),
+      );
+      expect(JSON.stringify(errorSpy.mock.calls[0]?.[1])).not.toContain('"x"');
+      errorSpy.mockRestore();
+    },
+  );
 
   it('removes the slot when the draft returns to its initial value', () => {
     const draftStorage = memoryStorage();
