@@ -32,7 +32,7 @@ const COPY = defineCopy({
   view: '查看',
   seatHint: '点座位{action}',
   seatHintWithKeys: '点座位{action}，或选择下方操作',
-  selecting: '{action}：已选 {count} 人，最多 {max} 人',
+  selecting: '已选 {count} 人，最多 {max} 人',
 });
 
 export interface StepConfirmation {
@@ -448,7 +448,7 @@ function useSeatInteraction(input: {
     title:
       activeAction.max === 1
         ? renderCopy(COPY.seatHint, { action: activeAction.label })
-        : renderCopy(COPY.selecting, { action: activeAction.label, count, max: activeAction.max }),
+        : renderCopy(COPY.selecting, { count, max: activeAction.max }),
     confirmLabel,
     canConfirm: !input.isLocked && count >= activeAction.min,
     onConfirm: () => setConfirmRequest(requestKey),
