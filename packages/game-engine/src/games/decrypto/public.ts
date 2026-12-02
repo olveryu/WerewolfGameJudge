@@ -18,6 +18,7 @@ export {
   getDecryptoViewModel,
   isDecryptoResultRevealed,
   projectDecryptoStateForUser,
+  projectDecryptoViewForSeat,
 } from './domain/visibility';
 export { decideDecryptoCommand, decryptoEngine, getDecryptoLifecycle } from './engine';
 export {
@@ -26,7 +27,7 @@ export {
   type DecryptoPublicStats,
   parseDecryptoPublicStats,
 } from './publicStats';
-export { DECRYPTO_STATE_CODEC } from './state/codec';
+export { DECRYPTO_STATE_CODEC, DECRYPTO_VIEW_CODEC } from './state/codec';
 export { parseDecryptoConfig, parseDecryptoState } from './state/parseState';
 export {
   DECRYPTO_CODES,
@@ -60,4 +61,11 @@ export {
   isDecryptoOccupiedSeat,
   isValidDecryptoConfig,
 } from './state/types';
+export {
+  type DecryptoSubmissions,
+  type DecryptoTeamSubmission,
+  type DecryptoView,
+  getDecryptoSubmissions,
+  parseDecryptoView,
+} from './state/view';
 export { DECRYPTO_WORD_CATEGORY_CATALOG, type DecryptoWordCategory } from './wordCategories';

@@ -2,6 +2,7 @@
 
 import {
   DECRYPTO_STATE_CODEC,
+  DECRYPTO_VIEW_CODEC,
   decryptoEngine,
   parseDecryptoPublicStats,
   projectDecryptoStateForUser,
@@ -21,6 +22,7 @@ export const decryptoWorkerModule = defineWorkerGameModule({
   gameType: 'decrypto',
   engine: decryptoEngine,
   stateCodec: DECRYPTO_STATE_CODEC,
+  viewCodec: DECRYPTO_VIEW_CODEC,
   projectStateForUser: projectDecryptoStateForUser,
   createConfigSchema: decryptoCreateConfigSchema,
   publicCommandSchema: decryptoPublicCommandSchema,

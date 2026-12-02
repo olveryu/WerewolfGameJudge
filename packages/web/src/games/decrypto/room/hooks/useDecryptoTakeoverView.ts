@@ -1,4 +1,4 @@
-import type { DecryptoState } from '@game-judge/game-engine/games/decrypto/public';
+import type { DecryptoView } from '@game-judge/game-engine/games/decrypto/public';
 import { useEffect, useState } from 'react';
 
 import { readDecryptoTakeoverView } from '@/games/decrypto/services/decryptoTakeoverView';
@@ -12,13 +12,13 @@ export function useDecryptoTakeoverView({
   roomCode,
   controlledSeat,
 }: {
-  readonly state: DecryptoState;
+  readonly state: DecryptoView;
   readonly revision: number;
   readonly roomCode: string;
   readonly controlledSeat: number | null;
 }) {
   const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<{ key: string; state: DecryptoState } | null>(null);
+  const [result, setResult] = useState<{ key: string; state: DecryptoView } | null>(null);
   const [failedRequest, setFailedRequest] = useState<string | null>(null);
   const isPlaying = state.phase.kind === 'playing';
   const { gameSequence, phaseRevision } = state;

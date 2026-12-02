@@ -109,27 +109,16 @@ describe('decryptoReview', () => {
     },
   );
 
-  it('reveals both keyword sets only to the host during tiebreak judgement', () => {
+  it('reveals both keyword sets to every viewer during tiebreak judgement', () => {
     const state = buildDecryptoTiebreakTestGame(buildDecryptoStateForPhase('lobby'));
     if (state.phase.kind !== 'playing') throw new Error('Expected the tiebreak phase');
     const originalKeywords = state.phase.game.keywords;
     if (originalKeywords === null) throw new Error('Expected prepared keywords');
-    const hostSnapshot = projectDecryptoStateForUser(state, 'host');
-    if (hostSnapshot.phase.kind !== 'playing') throw new Error('Expected host gameplay projection');
-    expect(hostSnapshot.phase.game.keywords).toEqual(originalKeywords);
-    expect(getDecryptoViewModel(hostSnapshot, 0, true).game?.keywords).toEqual(originalKeywords);
-
-    const humanSeat = Object.entries(state.phase.game.assignments).find(
-      ([seat]) => Number(seat) === 1,
-    );
-    if (humanSeat === undefined) throw new Error('Expected the second human seat');
-    const userSnapshot = projectDecryptoStateForUser(state, 'u1');
-    if (userSnapshot.phase.kind !== 'playing')
-      throw new Error('Expected player gameplay projection');
-    const team = humanSeat[1];
-    expect(userSnapshot.phase.game.keywords?.[team]).toEqual(originalKeywords[team]);
-    expect(userSnapshot.phase.game.keywords?.[team === 'blue' ? 'purple' : 'blue']).not.toEqual(
-      originalKeywords[team === 'blue' ? 'purple' : 'blue'],
-    );
+    for (const userId of ['host', 'u1', 'spectator']) {
+      const snapshot = projectDecryptoStateForUser(state, userId);
+      if (snapshot.phase.kind !== 'playing') throw new Error('Expected gameplay projection');
+      expect(snapshot.phase.game.keywords).toEqual(originalKeywords);
+      expect(getDecryptoViewModel(snapshot, null).game?.keywords).toEqual(originalKeywords);
+    }
   });
 });

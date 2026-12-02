@@ -26,19 +26,19 @@ export function DecryptoRules({ embedded = false }: { readonly embedded?: boolea
         <RuleItem
           icon="play-outline"
           title="编码与破解"
-          description="出题人按自己队伍的四个词和三位密码写三条线索。队友提交本队密码；第二轮起，两队还要各自猜对手密码。出题人不参与解码。"
+          description="出题人按自己队伍的四个词和三位密码写三条线索；两队都写好后，线索同时公开。队友先猜本队密码，第二轮起再猜对手密码（拦截）。出题人不参与解码，这时也不能说话或提示。每项全队只交一次，谁先交算谁的。"
         />
         <RuleItem
           icon="layers-outline"
           title="逐步揭晓"
-          description="双方提交后，系统依次揭晓拦截、解码和正确密码。每轮结束由房主继续；随机轮换会在队内轮换出题人，固定模式则整局不变。"
+          description="双方提交后，先揭晓蓝队、再揭晓紫队：依次亮出对手的拦截、本队的解码和正确密码（第一轮没有拦截），并标出对错。每轮结束由房主进入下一轮；随机轮换会在队内轮换出题人，固定模式则整局不变。"
         />
       </GameGuideSection>
       <GameGuideSection title="胜负与加赛">
         <RuleItem
           icon="trophy-outline"
           title="达成胜负条件"
-          description="本队累计成功拦截两次获胜，累计误传两次则负。一队同时达到胜负条件、双方同轮各拿到第二枚拦截标记、双方同轮各拿到第二枚误传标记，或第八轮仍无人胜负时，比较“拦截数－误传数”；同分猜词决胜。"
+          description="本队累计成功拦截两次获胜，累计误解两次则负。一队同时达到胜负条件、双方同轮各拿到第二枚拦截标记、双方同轮各拿到第二枚误解标记，或第八轮仍无人胜负时，比较“拦截数－误解数”；同分猜词决胜。"
         />
         <RuleItem
           icon="help-circle-outline"

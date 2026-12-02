@@ -10,6 +10,7 @@ import {
   getDecryptoUserSeat,
   isDecryptoOccupiedSeat,
 } from '../state/types';
+import { type DecryptoView, getDecryptoSubmissions } from '../state/view';
 
 export interface DecryptoSeatView {
   readonly seat: number;
@@ -44,9 +45,10 @@ function projectGame(
   viewerSeat: number | null,
   viewerTeam: DecryptoTeam | null,
   isEnded: boolean,
-  viewerIsHost: boolean,
 ): DecryptoGame {
-  const revealAll = isEnded || (game.step === 'tiebreakJudge' && viewerIsHost);
+  // Host judging of the tiebreak is public: every viewer sees both teams' real words and guesses
+  // while the host marks them; only the host may submit the judgement (roundCommands).
+  const revealAll = isEnded || game.step === 'tiebreakJudge';
   const keywords =
     game.keywords === null
       ? null
@@ -123,7 +125,6 @@ function projectGame(
 export function getDecryptoViewModel(
   state: DecryptoState,
   viewerSeat: number | null,
-  viewerIsHost = false,
 ): DecryptoViewModel {
   const seats: DecryptoSeatView[] = [];
   for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
@@ -136,13 +137,7 @@ export function getDecryptoViewModel(
       : (state.phase.game.assignments[viewerSeat] ?? null);
   const game =
     state.phase.kind === 'playing' || state.phase.kind === 'ended'
-      ? projectGame(
-          state.phase.game,
-          viewerSeat,
-          myTeam,
-          state.phase.kind === 'ended',
-          viewerIsHost,
-        )
+      ? projectGame(state.phase.game, viewerSeat, myTeam, state.phase.kind === 'ended')
       : null;
   return {
     phase: state.phase.kind,
@@ -153,24 +148,30 @@ export function getDecryptoViewModel(
   };
 }
 
-/** Transport projection applied to every user snapshot, including the host. */
-export function projectDecryptoStateForUser(state: DecryptoState, userId: string): DecryptoState {
-  if (state.phase.kind !== 'playing' && state.phase.kind !== 'ended') return state;
-  const viewerSeat = getDecryptoUserSeat(state, userId);
+/**
+ * The network view of one seat: the masked state plus both teams' submission flags, which come
+ * from the authoritative game before masking. Spectators pass a null seat.
+ */
+export function projectDecryptoViewForSeat(
+  state: DecryptoState,
+  viewerSeat: number | null,
+): DecryptoView {
+  const submissions = getDecryptoSubmissions(state);
+  if (state.phase.kind !== 'playing' && state.phase.kind !== 'ended')
+    return { ...state, submissions };
   const viewerTeam =
     viewerSeat === null ? null : (state.phase.game.assignments[viewerSeat] ?? null);
-  const viewerIsHost = userId === state.hostUserId;
   return {
     ...state,
     phase: {
       kind: state.phase.kind,
-      game: projectGame(
-        state.phase.game,
-        viewerSeat,
-        viewerTeam,
-        state.phase.kind === 'ended',
-        viewerIsHost,
-      ),
+      game: projectGame(state.phase.game, viewerSeat, viewerTeam, state.phase.kind === 'ended'),
     },
+    submissions,
   };
+}
+
+/** Transport projection applied to every user snapshot, including the host. */
+export function projectDecryptoStateForUser(state: DecryptoState, userId: string): DecryptoView {
+  return projectDecryptoViewForSeat(state, getDecryptoUserSeat(state, userId));
 }

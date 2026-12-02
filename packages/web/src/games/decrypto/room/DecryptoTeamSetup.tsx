@@ -13,9 +13,13 @@ import { Select } from '@/components/Select';
 import { TESTIDS } from '@/testids';
 import IconSwapHorizontal from '~icons/ion/swap-horizontal';
 
+import { DECRYPTO_TEAM_NAMES as teamNames } from '../model/decryptoTask';
 import type { DecryptoRoomScreenState } from './hooks/useDecryptoRoomState';
 
-const teamNames = { blue: '蓝队', purple: '紫队' } as const;
+/** A filled seat is named by its number alone; a person by number and name. */
+function seatLabel(player: DecryptoSeatView): string {
+  return player.isBot ? `${player.seat + 1}号` : `${player.seat + 1}号 · ${player.displayName}`;
+}
 
 function TeamMember({
   screen,
@@ -40,9 +44,8 @@ function TeamMember({
     >
       <div className="decrypto-player-choice">
         <span className="decrypto-seat-number">{player.seat + 1}</span>
-        {player.isBot ? (
-          <span className="decrypto-player-name">机器人</span>
-        ) : (
+        {/* A filled seat has no name worth showing: the seat number is the whole label. */}
+        {!player.isBot && (
           <span className="decrypto-player-name-slot">
             <Pressable
               fullWidth
@@ -61,7 +64,7 @@ function TeamMember({
         <span className="decrypto-team-move">
           <IconButton
             variant="plain"
-            label={`将 ${player.displayName} 移到另一队`}
+            label={`将 ${seatLabel(player)} 移到另一队`}
             icon={<IconSwapHorizontal aria-hidden />}
             disabled={screen.isSubmitting}
             aria-disabled={!canMove || undefined}
@@ -128,11 +131,7 @@ function TeamColumn({
             data-testid={TESTIDS.decryptoEncryptorSelect(team)}
             value={phase.encryptors[team] ?? ''}
             disabled={!screen.isHost || screen.isSubmitting}
-            title={
-              encryptor === undefined
-                ? '待选择'
-                : `${encryptor.seat + 1}号 · ${encryptor.displayName}`
-            }
+            title={encryptor === undefined ? '待选择' : seatLabel(encryptor)}
             onChange={(event) =>
               void screen.submit(
                 '选择出题人',
@@ -146,7 +145,7 @@ function TeamColumn({
             </option>
             {members.map((player) => (
               <option key={player.seat} value={player.seat}>
-                {player.seat + 1}号 · {player.isBot ? '机器人' : player.displayName}
+                {seatLabel(player)}
               </option>
             ))}
           </Select>

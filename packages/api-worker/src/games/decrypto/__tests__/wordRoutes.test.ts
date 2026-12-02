@@ -4,7 +4,7 @@ import {
   type DecryptoState,
   type DecryptoTeam,
   DEFAULT_DECRYPTO_CONFIG,
-  parseDecryptoState,
+  parseDecryptoView,
 } from '@game-judge/game-engine/games/decrypto/public';
 import { describe, expect, it } from 'vitest';
 
@@ -95,7 +95,7 @@ describe('Decrypto takeover private view access', () => {
       const response = buildTakeoverViewResponse(state, botSeat);
       expect(response.headers.get('Cache-Control')).toBe('private, no-store');
       const body = await response.json<{ seat: number; state: unknown }>();
-      const projected = parseDecryptoState(body.state);
+      const projected = parseDecryptoView(body.state);
       if (projected.phase.kind !== 'playing') throw new Error('Expected bot playing view');
       expect(body.seat).toBe(botSeat);
       expect(projected.phaseRevision).toBe(state.phaseRevision);
@@ -105,6 +105,7 @@ describe('Decrypto takeover private view access', () => {
         game.encryptors?.[team] === botSeat ? game.codes[team] : [1, 1, 1],
       );
       expect(projected.phase.game.codes[otherTeam]).toEqual([1, 1, 1]);
+      expect(projected.submissions?.[otherTeam].clues).toBe(game.clues[otherTeam] !== null);
     }
   });
 

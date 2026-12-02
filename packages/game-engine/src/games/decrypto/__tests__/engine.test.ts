@@ -3,7 +3,11 @@
 import { createEngineSession } from '../../../platform/engine/__tests__/engineSession';
 import { REASON_SYSTEM_ACTOR_REQUIRED } from '../../../platform/protocol/reasons';
 import { DECRYPTO_REASONS } from '../domain/decision';
-import { getDecryptoViewModel, projectDecryptoStateForUser } from '../domain/visibility';
+import {
+  getDecryptoViewModel,
+  projectDecryptoStateForUser,
+  projectDecryptoViewForSeat,
+} from '../domain/visibility';
 import { decryptoEngine } from '../engine';
 import { parseDecryptoState } from '../state/parseState';
 import {
@@ -433,6 +437,59 @@ describe('Decrypto round flow', () => {
     expect(projected.phase.game.keywords?.blue).toEqual(['苹果', '桥梁', '火山', '钢琴']);
     expect(projected.phase.game.keywords?.purple).not.toEqual(['月亮', '雨伞', '沙漠', '冰箱']);
     expect(projected.phase.game.codes).toEqual({ blue: [1, 1, 1], purple: [1, 1, 1] });
+  });
+
+  it('tells every viewer which team has submitted, never what it submitted', () => {
+    const { session, userForSeat } = startPreparedGame();
+    if (session.state.phase.kind !== 'playing') throw new Error('Expected gameplay');
+    const game = session.state.phase.game;
+    const blueEncryptor = game.encryptors?.blue;
+    if (blueEncryptor === undefined) throw new Error('Missing blue encryptor');
+    const purpleSeat = Number(
+      Object.entries(game.assignments).find(([, team]) => team === 'purple')?.[0],
+    );
+    const purpleUser = purpleSeat === 0 ? 'host' : `user-${purpleSeat}`;
+    expect(projectDecryptoStateForUser(session.state, purpleUser).submissions).toEqual({
+      blue: { clues: false, decode: false, intercept: false, tiebreak: false },
+      purple: { clues: false, decode: false, intercept: false, tiebreak: false },
+    });
+    session.send(
+      { type: 'decrypto.clues.submit', clues: ['红果', '跨河', '喷发'] },
+      userForSeat(blueEncryptor),
+    );
+    const view = projectDecryptoStateForUser(session.state, purpleUser);
+    if (view.phase.kind !== 'playing') throw new Error('Expected projected gameplay');
+    expect(view.submissions?.blue.clues).toBe(true);
+    expect(view.phase.game.clues.blue).toBeNull();
+    expect(projectDecryptoViewForSeat(session.state, null).submissions?.blue.clues).toBe(true);
+  });
+
+  it('opens both teams’ words and tiebreak guesses to every viewer during host judging', () => {
+    const { session } = startPreparedGame();
+    if (session.state.phase.kind !== 'playing') throw new Error('Expected gameplay');
+    const guesses = {
+      blue: ['甲', '乙', '丙', '丁'],
+      purple: ['子', '丑', '寅', '卯'],
+    } as const;
+    const state = {
+      ...session.state,
+      phase: {
+        kind: 'playing',
+        game: { ...session.state.phase.game, step: 'tiebreakJudge', tiebreakGuesses: guesses },
+      },
+    } as const;
+    const judging = getDecryptoViewModel(state, null).game;
+    expect(judging?.keywords).toEqual(session.state.phase.game.keywords);
+    expect(judging?.tiebreakGuesses).toEqual(guesses);
+    const submitting = getDecryptoViewModel(
+      {
+        ...state,
+        phase: { kind: 'playing', game: { ...state.phase.game, step: 'tiebreakSubmit' } },
+      },
+      null,
+    ).game;
+    expect(submitting?.tiebreakGuesses).toEqual({ blue: null, purple: null });
+    expect(submitting?.keywords?.blue).not.toEqual(session.state.phase.game.keywords?.blue);
   });
 
   it('rotates each team encryptor between rounds in rotating mode', () => {

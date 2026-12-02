@@ -3,8 +3,8 @@ import {
   DECRYPTO_STATE_CODEC,
   type DecryptoState,
   getDecryptoUserSeat,
-  getDecryptoViewModel,
   isBotSeat,
+  projectDecryptoViewForSeat,
 } from '@game-judge/game-engine/games/decrypto/public';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
@@ -56,13 +56,8 @@ export function buildTakeoverViewResponse(state: DecryptoState, seat: number) {
   }
   const team = state.phase.game.assignments[seat];
   if (team === undefined) throw new HTTPException(403, { message: 'DECRYPTO_SEAT_NOT_ASSIGNED' });
-  const game = getDecryptoViewModel(state, seat).game;
-  if (game === null) throw new Error('Decrypto takeover projection is missing its game');
   return Response.json(
-    {
-      seat,
-      state: { ...state, phase: { kind: 'playing', game } },
-    },
+    { seat, state: projectDecryptoViewForSeat(state, seat) },
     { headers: { 'Cache-Control': 'private, no-store' } },
   );
 }

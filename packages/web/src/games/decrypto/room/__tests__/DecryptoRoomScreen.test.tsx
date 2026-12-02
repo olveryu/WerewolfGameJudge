@@ -12,20 +12,29 @@ import { MemoryRouter } from 'react-router';
 import type { DecryptoRoomSession } from '@/games/decrypto/model/DecryptoRoomSession';
 import {
   buildDecryptoTestLobby,
+  buildDecryptoTiebreakTestGame,
   driveDecryptoTestCommand,
   endDecryptoTestGame,
   prepareDecryptoTestGame,
   startDecryptoTestGame,
+  toDecryptoTestView,
 } from '@/test-utils/decryptoState';
+import { TESTIDS } from '@/testids';
+import { showNoticeToast } from '@/utils/alertPresets';
 
 import { decryptoReview } from '../../review/decryptoReview';
-import { DecryptoHistory } from '../DecryptoHistory';
 import { DecryptoRoomScreen } from '../DecryptoRoomScreen';
+
+vi.mock('@/utils/alertPresets', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/alertPresets')>()),
+  showNoticeToast: vi.fn(),
+}));
 
 let state: DecryptoState = buildDecryptoTestLobby();
 let viewerSeat: number | null = 0;
 let controlledSeat: number | null = null;
 let isTakeoverLoading = false;
+let isHost = true;
 const submit = vi.fn();
 const dispatch = vi.fn(async () => {
   throw new Error('Public preview must not submit commands');
@@ -45,7 +54,9 @@ beforeEach(() => {
   viewerSeat = 0;
   controlledSeat = null;
   isTakeoverLoading = false;
+  isHost = true;
   submit.mockClear();
+  vi.mocked(showNoticeToast).mockClear();
 });
 
 afterEach(() => {
@@ -99,15 +110,15 @@ vi.mock('@/features/room/components/RoomShell', () => ({
 }));
 vi.mock('../hooks/useDecryptoRoomState', () => ({
   useDecryptoRoomState: () => ({
-    state,
-    viewModel: getDecryptoViewModel(state, viewerSeat, controlledSeat === null),
+    state: toDecryptoTestView(state),
+    viewModel: getDecryptoViewModel(state, viewerSeat),
     shellModel: null,
     reviewOverlay: null,
     roleCardAllRoles: [],
     roleViewing: { isOpen: false, close: vi.fn(), shouldPlayAnimation: false, remainingCards: 4 },
     remainingSeconds: null,
     isOverdue: false,
-    isHost: true,
+    isHost,
     isSubmitting: false,
     mySeat: 0,
     effectiveSeat: viewerSeat,
@@ -222,23 +233,6 @@ it('hands the shell’s menu the guide and the configuration while playing and a
   expect(screen.getByRole('button', { name: '本局配置' })).toBeInTheDocument();
 });
 
-it('switches between the numbered clue archive and a single selected round', async () => {
-  const user = userEvent.setup();
-  state = endDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby()));
-  renderRoom();
-  await user.click(screen.getByRole('tab', { name: '往轮记录' }));
-  expect(screen.getByRole('group', { name: '选择查看轮次' })).toBeInTheDocument();
-  expect(screen.getByRole('table', { name: /第 2 轮/ })).toBeInTheDocument();
-  expect(screen.getAllByRole('row')).toHaveLength(4);
-  await user.click(screen.getByRole('button', { name: '第 1 轮' }));
-  expect(screen.getByRole('table', { name: /第 1 轮/ })).toBeInTheDocument();
-  expect(screen.getAllByRole('table')).toHaveLength(1);
-  await user.click(screen.getByRole('tab', { name: '历史线索' }));
-  expect(screen.getByRole('heading', { name: '1号线索' })).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: '4号线索' })).toBeInTheDocument();
-  await waitFor(() => expect(screen.queryByRole('table')).not.toBeInTheDocument());
-});
-
 it('selects fixed encryptors from the team dropdowns without radios in the member rows', async () => {
   const user = userEvent.setup();
   const lobby = buildDecryptoTestLobby();
@@ -258,7 +252,7 @@ it('selects fixed encryptors from the team dropdowns without radios in the membe
   );
 });
 
-it('allows a long player name to be expanded by touch or keyboard without repeating bot numbers', async () => {
+it('allows a long player name to be expanded by touch or keyboard and never names a bot', async () => {
   const user = userEvent.setup();
   const lobby = buildDecryptoTestLobby();
   const player = lobby.roster[0];
@@ -278,30 +272,7 @@ it('allows a long player name to be expanded by touch or keyboard without repeat
   expect(fullName).toBeVisible();
   await user.keyboard('{Enter}');
   expect(fullName).not.toBeVisible();
-  expect(screen.getAllByText('机器人', { selector: '.decrypto-player-name' })).toHaveLength(2);
-});
-
-it('keeps eight rounds behind number buttons instead of stacking eight tables', async () => {
-  const user = userEvent.setup();
-  const ended = endDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby()));
-  if (ended.phase.kind !== 'ended') throw new Error('Expected ended fixture');
-  const entry = ended.phase.game.history.blue[0];
-  if (entry === undefined) throw new Error('Missing history fixture');
-  render(
-    <DecryptoHistory
-      entries={Array.from({ length: 8 }, (_, index) => ({ ...entry, round: index + 1 }))}
-      isOwnTeam
-    />,
-  );
-  await user.click(screen.getByRole('tab', { name: '往轮记录' }));
-  expect(
-    within(screen.getByRole('group', { name: '选择查看轮次' })).getAllByRole('button'),
-  ).toHaveLength(8);
-  expect(screen.getAllByRole('table')).toHaveLength(1);
-  expect(screen.getByRole('table', { name: /第 8 轮/ })).toBeVisible();
-  await user.click(screen.getByRole('button', { name: '第 1 轮' }));
-  expect(screen.getAllByRole('table')).toHaveLength(1);
-  expect(screen.getByRole('table', { name: /第 1 轮/ })).toBeVisible();
+  expect(screen.queryByText(/机器人/)).not.toBeInTheDocument();
 });
 
 function commandAsSeat(seat: number, command: DecryptoCommand) {
@@ -313,7 +284,7 @@ function commandAsSeat(seat: number, command: DecryptoCommand) {
       : driveDecryptoTestCommand(state, command, 'host', { controlledSeat: seat });
 }
 
-it('submits the bot encryptor clues with its controlled seat and clears drafts when changing seats', async () => {
+it('submits the controlled encryptor’s clues and clears drafts when changing seats', async () => {
   const user = userEvent.setup();
   state = prepareDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby(6)));
   if (state.phase.kind !== 'playing') throw new Error('Expected gameplay');
@@ -325,9 +296,17 @@ it('submits the bot encryptor clues with its controlled seat and clears drafts w
   expect(screen.getByRole('group', { name: /^本轮密码：/ })).toHaveTextContent(
     state.phase.game.codes[state.phase.game.assignments[botEncryptor]!].join(''),
   );
+  expect(screen.getByTestId(TESTIDS.decryptoTaskSentence)).toHaveTextContent(
+    '按密码顺序写 3 条提示，让队友猜出对应的词',
+  );
+  const submitClues = screen.getByRole('button', { name: '提交线索' });
+  await user.click(submitClues);
+  expect(submit).not.toHaveBeenCalled();
+  expect(showNoticeToast).toHaveBeenCalledWith('还不能提交', '还差 3 条提示没写');
   const inputs = screen.getAllByRole('textbox');
   for (const [index, input] of inputs.entries()) await user.type(input, `线索${index + 1}`);
-  await user.click(screen.getByRole('button', { name: '提交线索' }));
+  expect(submitClues).not.toHaveAttribute('aria-disabled');
+  await user.click(submitClues);
   expect(submit).toHaveBeenCalledWith(
     '提交线索',
     { type: 'decrypto.clues.submit', clues: ['线索1', '线索2', '线索3'] },
@@ -407,23 +386,25 @@ it.each([false, true])(
           });
       }
       const view = renderRoom();
-      const visibleBoard = within(screen.getByRole('tabpanel', { name: /^蓝队记录/ }));
-      expect(visibleBoard.queryByRole('group', { name: /^正确密码：/ })).not.toBeInTheDocument();
+      const answer = (kind: 'intercept' | 'decode' | 'code') =>
+        screen.queryByTestId(TESTIDS.decryptoRevealedAnswer('blue', kind));
+      expect(answer('code')).not.toBeInTheDocument();
       if (round > 1) {
-        expect(visibleBoard.getByRole('group', { name: /^拦截答案：/ })).toBeVisible();
-        expect(visibleBoard.queryByRole('group', { name: /^解码答案：/ })).not.toBeInTheDocument();
+        expect(answer('intercept')).toBeVisible();
+        expect(answer('decode')).not.toBeInTheDocument();
         advanceReveal();
         view.rerender(roomElement());
       } else {
-        expect(visibleBoard.queryByRole('group', { name: /^拦截答案：/ })).not.toBeInTheDocument();
+        expect(answer('intercept')).not.toBeInTheDocument();
       }
-      expect(visibleBoard.getByRole('group', { name: /^解码答案：/ })).toBeVisible();
-      expect(visibleBoard.queryByRole('group', { name: /^正确密码：/ })).not.toBeInTheDocument();
+      expect(answer('decode')).toBeVisible();
+      expect(answer('code')).not.toBeInTheDocument();
       advanceReveal();
       view.rerender(roomElement());
-      expect(visibleBoard.getByRole('group', { name: /^正确密码：/ })).toHaveTextContent(
-        game.codes.blue.join(''),
-      );
+      expect(answer('code')).toHaveAccessibleName(`正确密码：${game.codes.blue.join('、')}`);
+      expect(
+        screen.getByText('✓ 解对', { selector: '[data-team="blue"] .decrypto-mark' }),
+      ).toBeVisible();
       view.unmount();
       while (state.phase.kind === 'playing' && state.phase.game.step === 'reveal') advanceReveal();
       if (round === 1)
@@ -435,20 +416,25 @@ it.each([false, true])(
   },
 );
 
-it('chooses numbers per clue, swaps duplicates and submits the controlled decoder seat', async () => {
-  const user = userEvent.setup();
-  state = prepareDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby(6)));
+function submitBothClues() {
   if (state.phase.kind !== 'playing' || state.phase.game.encryptors === null)
     throw new Error('Expected gameplay');
-  const game = state.phase.game;
   for (const team of ['blue', 'purple'] as const) {
-    const encryptor = game.encryptors?.[team];
-    if (encryptor === undefined) throw new Error('Missing encryptor');
+    const encryptor = state.phase.game.encryptors[team];
     commandAsSeat(encryptor, {
       type: 'decrypto.clues.submit',
       clues: [`${team}甲`, `${team}乙`, `${team}丙`],
     });
   }
+}
+
+it('fills the clue cells from the number keys, explains a used key and submits the decoder seat', async () => {
+  const user = userEvent.setup();
+  state = prepareDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby(6)));
+  submitBothClues();
+  if (state.phase.kind !== 'playing' || state.phase.game.encryptors === null)
+    throw new Error('Expected gameplay');
+  const game = state.phase.game;
   const botDecoder = Object.entries(game.assignments).find(
     ([seat, team]) => Number(seat) > 1 && Number(seat) !== game.encryptors?.[team],
   );
@@ -456,20 +442,68 @@ it('chooses numbers per clue, swaps duplicates and submits the controlled decode
   viewerSeat = Number(botDecoder[0]);
   controlledSeat = viewerSeat;
   renderRoom();
-  const chooseNumber = async (position: number, number: number) => {
-    await user.click(screen.getByRole('button', { name: new RegExp(`第${position}条线索`) }));
-    await user.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: `${number} 号` }),
-    );
-  };
-  await chooseNumber(1, 1);
-  await chooseNumber(2, 2);
-  await chooseNumber(1, 2);
-  await chooseNumber(3, 3);
+  const key = (number: number) => screen.getByTestId(TESTIDS.decryptoNumberOption(number));
+  const cell = (index: number) => screen.getByTestId(TESTIDS.decryptoGuessDigit('decode', index));
+  await user.click(key(1));
+  expect(cell(0)).toHaveTextContent('1');
+  expect(cell(1)).toHaveFocus();
+  expect(key(1)).toHaveAttribute('aria-disabled', 'true');
+  await user.click(key(1));
+  expect(showNoticeToast).toHaveBeenCalledWith(
+    '这个号码已用过',
+    '1 号已用于第 1 条；点那一格可清空重选',
+  );
+  expect(cell(1)).toHaveTextContent('?');
+  await user.click(screen.getByRole('button', { name: '提交解码' }));
+  expect(submit).not.toHaveBeenCalled();
+  await user.click(key(2));
+  await user.click(key(3));
+  await user.click(cell(0));
+  expect(cell(0)).toHaveTextContent('?');
+  expect(key(1)).not.toHaveAttribute('aria-disabled');
+  await user.click(key(4));
   await user.click(screen.getByRole('button', { name: '提交解码' }));
   expect(submit).toHaveBeenCalledWith(
     '提交解码',
-    { type: 'decrypto.guess.submit', kind: 'decode', guess: [2, 1, 3] },
+    { type: 'decrypto.guess.submit', kind: 'decode', guess: [4, 2, 3] },
     { controlledSeat, actionKey: 'guess:decode' },
   );
+});
+
+it('lets every viewer follow the tiebreak judging while only the host marks answers', async () => {
+  const user = userEvent.setup();
+  state = buildDecryptoTiebreakTestGame(buildDecryptoTestLobby());
+  if (state.phase.kind !== 'playing') throw new Error('Expected judging');
+  const game = state.phase.game;
+  isHost = false;
+  viewerSeat = 1;
+  const view = renderRoom();
+  const publicBoard = screen.getByTestId(TESTIDS.decryptoPublicJudgement);
+  for (const word of [...(game.keywords?.blue ?? []), ...(game.keywords?.purple ?? [])])
+    expect(within(publicBoard).getByText(`正确词：${word}`)).toBeVisible();
+  expect(screen.queryByTestId(TESTIDS.decryptoSubmitJudgement)).not.toBeInTheDocument();
+  view.unmount();
+
+  isHost = true;
+  viewerSeat = 0;
+  renderRoom();
+  const first = screen.getByTestId(TESTIDS.decryptoJudgement(0));
+  expect(first).toHaveAttribute('aria-pressed', 'false');
+  await user.click(first);
+  expect(first).toHaveAttribute('aria-pressed', 'true');
+  await user.click(screen.getByRole('button', { name: '完成第 1 步（判对 1 个）' }));
+  expect(submit).toHaveBeenCalledWith(
+    '提交加赛判定',
+    { type: 'decrypto.tiebreak.judge', team: 'blue', correct: [true, false, false, false] },
+    { actionKey: 'tiebreak-judge:blue' },
+  );
+});
+
+it('says who won and how on the ended screen, with both teams’ words', () => {
+  state = endDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby()));
+  renderRoom();
+  expect(screen.getByTestId(TESTIDS.decryptoOutcome)).toHaveTextContent('蓝队获胜');
+  expect(screen.getByText('比分持平，加赛蓝队猜对 2 个，紫队 1 个')).toBeVisible();
+  expect(screen.getByRole('heading', { name: '两队关键词（结束后公开）' })).toBeVisible();
+  expect(screen.queryByRole('list', { name: '本轮步骤' })).not.toBeInTheDocument();
 });

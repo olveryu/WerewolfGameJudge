@@ -48,6 +48,22 @@ function wrongCode(code: DecryptoCode): DecryptoCode {
   return [unused, code[1], code[2]];
 }
 
+/** The team seat whose own screen shows the private code: what the encryptor really sees. */
+async function findEncryptor(
+  rooms: readonly DecryptoRoomPage[],
+  seats: readonly number[],
+  context: string,
+): Promise<number> {
+  const shown: number[] = [];
+  for (const seat of seats)
+    if (await playerAtSeat(rooms, seat, context).isEncryptor()) shown.push(seat);
+  if (shown.length !== 1)
+    throw new Error(
+      `${context}: expected exactly one encryptor screen, saw seats ${shown.join(',')}`,
+    );
+  return shown[0]!;
+}
+
 function playerAtSeat(
   rooms: readonly DecryptoRoomPage[],
   seat: number,
@@ -65,21 +81,28 @@ export async function playDecryptoRound(
   members: DecryptoTeams,
   round: number,
 ) {
-  const host = playerAtSeat(rooms, 0, `Round ${round} host`);
-  await Promise.all(rooms.map((room) => room.expectRound(round)));
-  const encryptors = { blue: await host.encryptor('blue'), purple: await host.encryptor('purple') };
-  for (const team of teams)
-    if (!members[team].includes(encryptors[team]))
-      throw new Error(
-        `Round ${round} ${team}: encryptor seat ${encryptors[team] + 1} is not a team member`,
-      );
+  await Promise.all(rooms.map((room) => room.expectStep(round, '写线索')));
+  const encryptors = {
+    blue: await findEncryptor(rooms, members.blue, `Round ${round} blue`),
+    purple: await findEncryptor(rooms, members.purple, `Round ${round} purple`),
+  };
   const encryptorPlayers = {
     blue: playerAtSeat(rooms, encryptors.blue, `Round ${round} blue encryptor`),
     purple: playerAtSeat(rooms, encryptors.purple, `Round ${round} purple encryptor`),
   };
+  function decoderFor(team: DecryptoTeam): DecryptoRoomPage {
+    const seat = members[team].find((candidate) => candidate !== encryptors[team]);
+    if (seat === undefined)
+      throw new Error(
+        `Round ${round} ${team}: no decoder distinct from encryptor seat ${encryptors[team] + 1}`,
+      );
+    return playerAtSeat(rooms, seat, `Round ${round} ${team} decoder`);
+  }
+  const decoders = { blue: decoderFor('blue'), purple: decoderFor('purple') };
+  // Teammates waiting for the clues see the team's four words; the encryptor sees the code.
   const words = {
-    blue: await encryptorPlayers.blue.keywords(),
-    purple: await encryptorPlayers.purple.keywords(),
+    blue: await decoders.blue.keywords(),
+    purple: await decoders.purple.keywords(),
   };
   expect(new Set([...words.blue, ...words.purple]).size).toBe(8);
   const codes = {
@@ -91,40 +114,29 @@ export async function playDecryptoRound(
       members[team].map((seat) =>
         playerAtSeat(rooms, seat, `Round ${round} ${team} private view`).expectPrivateView(
           words[team],
-          seat === encryptors[team],
+          seat === encryptors[team] ? codes[team] : null,
         ),
       ),
     ),
   );
   await Promise.all(teams.map((team) => encryptorPlayers[team].submitClues(team, round)));
-  await Promise.all(rooms.map((room) => room.expectRound(round, '解码与拦截')));
-  function decoderFor(team: DecryptoTeam): DecryptoRoomPage {
-    const seat = members[team].find((candidate) => candidate !== encryptors[team]);
-    if (seat === undefined)
-      throw new Error(
-        `Round ${round} ${team}: no decoder distinct from encryptor seat ${encryptors[team] + 1}`,
-      );
-    return playerAtSeat(rooms, seat, `Round ${round} ${team} decoder`);
-  }
-  const decoders = { blue: decoderFor('blue'), purple: decoderFor('purple') };
+  await Promise.all(rooms.map((room) => room.expectStep(round, '解码')));
   if (round === 1)
-    await Promise.all(
-      teams.map((team) =>
-        decoders[team].expectNoFirstRoundIntercept(team === 'blue' ? 'purple' : 'blue'),
-      ),
-    );
+    await Promise.all(teams.map((team) => decoders[team].expectNoFirstRoundIntercept()));
   await Promise.all(
     teams.map(async (team) => {
       const decoder = decoders[team];
-      await decoder.submitGuess(team, 'decode', codes[team]);
+      await decoder.submitGuess('decode', codes[team]);
       if (round > 1) {
+        // Our decode is in, so the screen has moved on to intercepting by itself.
+        await decoder.expectStep(round, '拦截');
         const opponent = team === 'blue' ? 'purple' : 'blue';
-        await decoder.submitGuess(opponent, 'intercept', wrongCode(codes[opponent]));
+        await decoder.submitGuess('intercept', wrongCode(codes[opponent]));
       }
     }),
   );
   if (round < 8) {
-    await Promise.all(rooms.map((room) => room.expectRound(round, '本轮完成', 20_000)));
+    await Promise.all(rooms.map((room, seat) => room.expectRoundComplete(round, seat === 0)));
     await Promise.all(
       rooms.map(async (room) => {
         for (const team of teams) await room.expectPublicCode(team, codes[team]);

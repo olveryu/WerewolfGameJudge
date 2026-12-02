@@ -5,6 +5,7 @@
 import {
   type DecryptoCommand,
   type DecryptoState,
+  type DecryptoView,
   getDecryptoOccupiedSeatCount,
 } from '@game-judge/game-engine/games/decrypto/public';
 
@@ -52,7 +53,7 @@ const getDecryptoProfileTarget = (state: DecryptoState, seat: number): RoomProfi
   getRoomProfileTarget(state.roster, seat);
 
 export interface DecryptoSeatSourceInput {
-  readonly state: DecryptoState;
+  readonly state: DecryptoView;
   readonly revision: number;
   readonly userId: string;
   readonly controlledSeat: number | null;
@@ -65,7 +66,7 @@ function teamName(team: 'blue' | 'purple'): string {
   return team === 'blue' ? '蓝队' : '紫队';
 }
 
-function getSeatStatusBadge(state: DecryptoState, seat: number): RoomSeatStatusBadge | null {
+function getSeatStatusBadge(state: DecryptoView, seat: number): RoomSeatStatusBadge | null {
   if (state.phase.kind === 'teams') {
     const team = state.phase.assignments[seat];
     return team === undefined ? null : { label: teamName(team), tone: 'info' };
@@ -75,21 +76,24 @@ function getSeatStatusBadge(state: DecryptoState, seat: number): RoomSeatStatusB
   const team = game.assignments[seat];
   if (team === undefined) return null;
   const isEncryptor = game.encryptors?.[team] === seat;
+  // Submission flags come from the authoritative view, so an opponent's hidden answers still
+  // show as handed in.
+  const submitted = state.submissions?.[team] ?? null;
   switch (game.step) {
     case 'encrypt':
       if (isEncryptor)
         return {
-          label: game.clues[team] === null ? '待提交线索' : '线索已提交',
-          tone: game.clues[team] === null ? 'primary' : 'success',
+          label: submitted?.clues === true ? '线索已提交' : '待提交线索',
+          tone: submitted?.clues === true ? 'success' : 'primary',
         };
       return { label: '等待出题', tone: 'muted' };
     case 'guess': {
       if (isEncryptor) return { label: '本队出题人', tone: 'muted' };
-      const submitted =
-        game.decoded[team] !== null && (game.round === 1 || game.intercepted[team] !== null);
+      const done =
+        submitted !== null && submitted.decode && (game.round === 1 || submitted.intercept);
       return {
-        label: submitted ? '已提交答案' : '待提交答案',
-        tone: submitted ? 'success' : 'warning',
+        label: done ? '已提交答案' : '待提交答案',
+        tone: done ? 'success' : 'warning',
       };
     }
     case 'reveal':
@@ -102,8 +106,8 @@ function getSeatStatusBadge(state: DecryptoState, seat: number): RoomSeatStatusB
         : { label: '对方获胜', tone: 'danger' };
     case 'tiebreakSubmit':
       return {
-        label: game.tiebreakGuesses[team] === null ? '待提交加赛答案' : '加赛答案已交',
-        tone: game.tiebreakGuesses[team] === null ? 'warning' : 'success',
+        label: submitted?.tiebreak === true ? '加赛答案已交' : '待提交加赛答案',
+        tone: submitted?.tiebreak === true ? 'success' : 'warning',
       };
     case 'tiebreakJudge':
       return { label: '房主判定中', tone: 'info' };
@@ -142,7 +146,7 @@ export interface DecryptoRoomShellModelInput extends Omit<
   | 'playerActions'
   | 'controlledSeat'
 > {
-  readonly state: DecryptoState;
+  readonly state: DecryptoView;
   readonly revision: number;
   readonly controlledSeat: number | null;
   readonly seatController: RoomSeatController;
