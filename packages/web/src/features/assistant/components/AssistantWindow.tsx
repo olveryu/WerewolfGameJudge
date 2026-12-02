@@ -17,6 +17,7 @@ import { IconButton } from '@/components/IconButton';
 import { Spinner } from '@/components/Spinner';
 import { TextArea } from '@/components/TextArea';
 import { useAssistant } from '@/features/assistant/hooks/useAssistant';
+import { withShownReply } from '@/features/assistant/model/AssistantMessage';
 import { BUBBLE_SIZE } from '@/features/assistant/model/bubbleLayout';
 import type { GameAssistant } from '@/features/assistant/model/GameAssistant';
 import type { RoomLink } from '@/platform/realtime/types';
@@ -53,7 +54,9 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
   triggerPulse,
 }: AssistantWindowProps<TState, TContext>) {
   const chat = useAssistant(session, assistant, { gameType, userId, roomId });
-  const { messages } = chat;
+  const { messages, pendingReply } = chat;
+  // One list, so the streaming reply keeps its row (same id) when it settles.
+  const shownMessages = withShownReply(messages, pendingReply);
 
   // ── Pulse after roles are assigned (a false → true edge, not the initial value) ──
   const [previousTrigger, setPreviousTrigger] = useState(triggerPulse);
@@ -81,14 +84,13 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
     const list = listRef.current;
     if (list === null || showScrollButton) return;
     list.scrollTop = list.scrollHeight;
-  }, [messages, showScrollButton, chat.isStreaming]);
+  }, [messages, pendingReply, showScrollButton]);
 
   const attachList = (list: HTMLDivElement | null) => {
     listRef.current = list;
     if (list !== null) list.scrollTop = list.scrollHeight;
   };
 
-  const lastMessage = messages.at(-1);
   const isSendDisabled = !chat.inputText.trim() || chat.isLoading || chat.cooldownRemaining > 0;
 
   const renderSendContent = () => {
@@ -148,7 +150,7 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
                   className="assistant-messages"
                   role="log"
                   aria-label="聊天记录"
-                  aria-busy={chat.isStreaming}
+                  aria-busy={chat.isLoading}
                   onScroll={handleScroll}
                 >
                   {messages.length === 0 ? (
@@ -158,15 +160,15 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
                       {assistant.greeting}
                     </p>
                   ) : (
-                    messages.map((message) => (
+                    shownMessages.map((message) => (
                       <MessageBubble
                         key={message.id}
                         message={message}
-                        isStreaming={chat.isStreaming && message.id === lastMessage?.id}
+                        isStreaming={message.id === pendingReply?.id}
                       />
                     ))
                   )}
-                  {chat.isStreaming && lastMessage?.content === '' && <TypingIndicator />}
+                  {pendingReply?.content === '' && <TypingIndicator />}
                 </div>
 
                 {showScrollButton && (

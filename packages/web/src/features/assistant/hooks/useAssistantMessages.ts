@@ -4,6 +4,9 @@
  *
  * Owns message CRUD and the chat service call. No UI rendering, no gesture handling and no game
  * knowledge: the viewer's context comes from the game's `GameAssistant.buildContext`.
+ *
+ * `messages` is the settled conversation, the only thing persisted and cut into the next ask's
+ * history; the reply being streamed is `pendingReply` and joins it only when it settles with text.
  */
 
 import {
@@ -15,7 +18,11 @@ import { newRequestId } from '@game-judge/game-engine/platform/identifiers';
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { useEffect, useRef, useState } from 'react';
 
-import type { AssistantMessage } from '@/features/assistant/model/AssistantMessage';
+import {
+  type AssistantMessage,
+  type PendingAssistantReply,
+  withShownReply,
+} from '@/features/assistant/model/AssistantMessage';
 import type { GameAssistant } from '@/features/assistant/model/GameAssistant';
 import type { LinkSnapshot } from '@/platform/realtime/types';
 import { askAssistant } from '@/services/assistant/assistantChatService';
@@ -42,11 +49,14 @@ const THINK_BLOCK = /<think>[\s\S]*?<\/think>/g;
 const SEND_FAILED = '发送失败';
 
 export interface UseAssistantMessagesReturn {
+  /** The settled conversation. */
   readonly messages: AssistantMessage[];
+  /** The reply being streamed, or null when no ask is in flight. */
+  readonly pendingReply: PendingAssistantReply | null;
   readonly inputText: string;
   readonly setInputText: (text: string) => void;
+  /** An ask is in flight (`pendingReply` is set). */
   readonly isLoading: boolean;
-  readonly isStreaming: boolean;
   readonly cooldownRemaining: number;
   readonly handleSend: () => Promise<void>;
   readonly handleQuickQuestion: (question: string) => void;
@@ -77,8 +87,7 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
 ): UseAssistantMessagesReturn {
   const [messages, setMessages] = useState<AssistantMessage[]>(() => readAssistantMessages(owner));
   const [inputText, setInputText] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [isStreaming, setIsStreaming] = useState(false);
+  const [pendingReply, setPendingReply] = useState<PendingAssistantReply | null>(null);
   const [cooldownRemaining, setCooldownRemaining] = useState(0);
 
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -87,8 +96,9 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
   const typewriterTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cooldownRef = useRef(cooldownRemaining);
-  // Latest messages for callbacks and the unmount flush, without stale closures.
+  // Latest messages and pending reply for callbacks and the unmount flush, without stale closures.
   const messagesRef = useRef(messages);
+  const pendingRef = useRef<PendingAssistantReply | null>(null);
 
   useEffect(() => {
     cooldownRef.current = cooldownRemaining;
@@ -126,8 +136,13 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
         clearInterval(typewriterTimerRef.current);
         typewriterTimerRef.current = null;
       }
-      if (saveTimerRef.current) {
-        writeAssistantMessages(owner, messagesRef.current);
+      // Unmounting mid-stream ends the ask like a cancel: the text already shown is kept.
+      const pending = pendingRef.current;
+      const keepsReplyText = pending !== null && pending.content.length > 0;
+      if (saveTimerRef.current !== null || keepsReplyText) {
+        writeAssistantMessages(owner, withShownReply(messagesRef.current, pending));
+      }
+      if (saveTimerRef.current !== null) {
         clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;
       }
@@ -143,12 +158,9 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
     return () => clearTimeout(timer);
   }, [cooldownRemaining]);
 
-  const replaceAssistantContent = (assistantId: string, content: string) => {
-    setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, content } : m)));
-  };
-
-  const removeMessage = (messageId: string) => {
-    setMessages((prev) => prev.filter((m) => m.id !== messageId));
+  const showPendingReply = (next: PendingAssistantReply | null) => {
+    pendingRef.current = next;
+    setPendingReply(next);
   };
 
   /** The viewer's context at send time; a failure is shown and the ask is not sent. */
@@ -175,12 +187,15 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
     if (cooldownRef.current > 0) return;
     const scope = { gameType: owner.gameType, roomId: owner.roomId };
     let context: TContext;
+    let history: AssistantHistoryMessage[];
     try {
       context = readContext();
+      history = withHistory ? toAssistantHistory(messagesRef.current) : [];
     } catch (error: unknown) {
-      // A context that cannot be built is a bug: logged with Sentry, and the ask is not sent.
+      // A request that cannot be built is a bug: logged with Sentry, told to the player, not sent,
+      // and nothing changes (no cooldown, no message).
       handleError(error, {
-        label: `[${scope.gameType}] 小助手上下文`,
+        label: `[${scope.gameType}] 小助手请求`,
         logger: assistantLog,
         feedback: false,
       });
@@ -201,25 +216,25 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
       content: displayText,
       timestamp: Date.now(),
     };
-    const history: AssistantHistoryMessage[] = withHistory
-      ? toAssistantHistory(messagesRef.current)
-      : [];
     setInputText('');
-    setIsLoading(true);
     loadingRef.current = true;
-    setIsStreaming(true);
 
     dismissKeyboard();
 
-    // Placeholder assistant message filled by the stream
-    const assistantId = newRequestId();
-    const assistantMessage: AssistantMessage = {
-      id: assistantId,
-      role: 'assistant',
+    // The reply is pending until it settles; only then does it join the conversation.
+    const pending: PendingAssistantReply = {
+      id: newRequestId(),
       content: '',
       timestamp: Date.now(),
     };
-    setMessages((prev) => [...prev, userMessage, assistantMessage]);
+    setMessages((prev) => [...prev, userMessage]);
+    showPendingReply(pending);
+    const showReplyText = (content: string) => showPendingReply({ ...pending, content });
+    // Read the shown text now: `finally` clears the pending reply before the update runs.
+    const keepShownText = () => {
+      const shown = pendingRef.current;
+      setMessages((prev) => withShownReply(prev, shown));
+    };
 
     try {
       let fullContent = '';
@@ -230,7 +245,7 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
         const cleaned = fullContent.replaceAll(THINK_BLOCK, '').trim();
         if (cleaned.length > displayedLength) {
           displayedLength = Math.min(displayedLength + TYPEWRITER_CHARS_PER_TICK, cleaned.length);
-          replaceAssistantContent(assistantId, cleaned.slice(0, displayedLength));
+          showReplyText(cleaned.slice(0, displayedLength));
         }
       };
 
@@ -251,12 +266,10 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
       );
       stopTypewriter();
       if (outcome.kind === 'cancelled') {
-        // A cancelled ask keeps whatever text already arrived; an empty placeholder goes.
-        setMessages((prev) => prev.filter((m) => m.id !== assistantId || m.content !== ''));
+        keepShownText();
         return;
       }
       if (outcome.kind === 'failed') {
-        removeMessage(assistantId);
         const { failure } = outcome;
         if (failure.tone === 'notice') showNoticeToast(failure.title, failure.message);
         else showErrorToast(failure.title, failure.message);
@@ -267,40 +280,49 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
       const finalContent = fullContent.replaceAll(THINK_BLOCK, '').trim();
       if (finalContent.length === 0) {
         assistantLog.error('Assistant reply is empty', { ...scope, reason: 'reply_empty' });
-        removeMessage(assistantId);
         showErrorToast(SEND_FAILED, 'AI 没有回答，请换个问法再试');
         return;
       }
-      await new Promise<void>((resolve) => {
+      const drained = await new Promise<boolean>((resolve) => {
         const drainTimer = setInterval(() => {
           if (controller.signal.aborted) {
             clearInterval(drainTimer);
             drainTimerRef.current = null;
-            resolve();
+            resolve(false);
             return;
           }
           if (displayedLength >= finalContent.length) {
             clearInterval(drainTimer);
             drainTimerRef.current = null;
-            replaceAssistantContent(assistantId, finalContent);
-            resolve();
+            resolve(true);
           } else {
             displayedLength = Math.min(
               displayedLength + TYPEWRITER_CHARS_PER_TICK,
               finalContent.length,
             );
-            replaceAssistantContent(assistantId, finalContent.slice(0, displayedLength));
+            showReplyText(finalContent.slice(0, displayedLength));
           }
         }, TYPEWRITER_INTERVAL_MS);
         drainTimerRef.current = drainTimer;
       });
+      if (!drained) {
+        // Closed while the answer was still being typed out: keep what was shown, like a cancel.
+        keepShownText();
+        return;
+      }
+      const reply: AssistantMessage = {
+        id: pending.id,
+        role: 'assistant',
+        content: finalContent,
+        timestamp: pending.timestamp,
+      };
+      setMessages((prev) => [...prev, reply]);
     } catch (err: unknown) {
       // The service resolves every request failure; only a programming error reaches here.
       if (typewriterTimerRef.current) {
         clearInterval(typewriterTimerRef.current);
         typewriterTimerRef.current = null;
       }
-      removeMessage(assistantId);
       handleError(err, {
         label: `[${scope.gameType}] 小助手发送`,
         logger: assistantLog,
@@ -308,9 +330,8 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
       });
       showErrorToast(SEND_FAILED, '小助手暂时用不了，请稍后重试');
     } finally {
-      setIsLoading(false);
+      showPendingReply(null);
       loadingRef.current = false;
-      setIsStreaming(false);
       onReplySettled();
     }
   };
@@ -336,10 +357,10 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
 
   return {
     messages,
+    pendingReply,
     inputText,
     setInputText,
-    isLoading,
-    isStreaming,
+    isLoading: pendingReply !== null,
     cooldownRemaining,
     handleSend: () => sendChat(inputText.trim()),
     handleQuickQuestion: (question) => void sendChat(question),

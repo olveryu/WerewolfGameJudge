@@ -1,4 +1,7 @@
-/** Contract: every Avalon phase × viewer role has quick questions, at most the shown count. */
+/**
+ * Contract: every Avalon phase × viewer role has quick questions, at most the shown count, each
+ * short enough to read whole on its chip.
+ */
 
 import {
   AVALON_PHASES,
@@ -7,6 +10,8 @@ import {
   avalonAssistantContextSchema,
 } from '@game-judge/game-engine/games/avalon/public';
 import { describe, expect, it } from 'vitest';
+
+import { ASSISTANT_QUICK_QUESTION_MAX_LENGTH } from '@/features/assistant/model/GameAssistant';
 
 import { AVALON_QUICK_QUESTION_COUNT, generateAvalonQuickQuestions } from '../quickQuestions';
 
@@ -42,6 +47,10 @@ describe('Avalon quick questions', () => {
       expect(questions.length).toBeGreaterThan(0);
       expect(questions.length).toBeLessThanOrEqual(AVALON_QUICK_QUESTION_COUNT);
       expect(new Set(questions).size).toBe(questions.length);
+      // Each reads whole on its chip at the phone width.
+      for (const question of questions) {
+        expect(question.length).toBeLessThanOrEqual(ASSISTANT_QUICK_QUESTION_MAX_LENGTH);
+      }
     }
   });
 });

@@ -22,9 +22,17 @@ export const ASSISTANT_MAX_CHAT_TEXT_LENGTH = 500;
  */
 export const ASSISTANT_MAX_HISTORY_CONTENT_LENGTH = 8000;
 
+/** Who said a conversation message; there is no `system` role. */
+export const assistantMessageRoleSchema = z.enum(['user', 'assistant']);
+/**
+ * A conversation message's text, never empty: a reply still streaming is not a message until it
+ * settles with text. The client's stored conversation and the history an ask sends share this.
+ */
+export const assistantMessageContentSchema = z.string().min(1);
+
 export const assistantHistoryMessageSchema = z.strictObject({
-  role: z.enum(['user', 'assistant']),
-  content: z.string().min(1).max(ASSISTANT_MAX_HISTORY_CONTENT_LENGTH),
+  role: assistantMessageRoleSchema,
+  content: assistantMessageContentSchema.max(ASSISTANT_MAX_HISTORY_CONTENT_LENGTH),
 });
 export type AssistantHistoryMessage = z.infer<typeof assistantHistoryMessageSchema>;
 

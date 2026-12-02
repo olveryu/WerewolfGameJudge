@@ -40,17 +40,66 @@ describe('assistant local stores', () => {
     expect(storage.getString('@assistant:messages:werewolf:user-1:room-1')).toBeDefined();
   });
 
+  const MESSAGES_KEY = '@assistant:messages:werewolf:user-1:room-1';
+  const POSITION_KEY = '@assistant:bubble-position:user-1';
+  const message = { id: '1', role: 'user', content: 'x', timestamp: 1 } as const;
+
+  // Discardable UI state: a bad entry is logged (paths and codes, never the text), removed and read
+  // as the default, so the next read starts clean (discardableEntry.ts).
   it.each([
-    [{ id: '', role: 'user', content: 'x', timestamp: 1 }],
-    [{ id: '1', role: 'system', content: 'x', timestamp: 1 }],
-    [{ id: '1', role: 'user', content: 'x', timestamp: -1 }],
-    [{ id: '1', role: 'user', content: 'x', timestamp: 1, extra: true }],
-  ])('rejects malformed stored messages', (message) => {
-    storage.set(
-      '@assistant:messages:werewolf:user-1:room-1',
-      JSON.stringify({ version: 1, messages: [message] }),
+    ['not JSON', '{"version":1,"messages":[{"content":"私聊内容"', 'invalid_json'],
+    [
+      'an empty reply',
+      { version: 1, messages: [{ ...message, role: 'assistant', content: '' }] },
+      'invalid_schema',
+    ],
+    ['an empty ID', { version: 1, messages: [{ ...message, id: '' }] }, 'invalid_schema'],
+    ['a system role', { version: 1, messages: [{ ...message, role: 'system' }] }, 'invalid_schema'],
+    [
+      'a negative timestamp',
+      { version: 1, messages: [{ ...message, timestamp: -1 }] },
+      'invalid_schema',
+    ],
+    ['an extra field', { version: 1, messages: [{ ...message, extra: true }] }, 'invalid_schema'],
+    ['another version', { version: 2, messages: [message] }, 'invalid_schema'],
+    [
+      'duplicate IDs',
+      { version: 1, messages: [message, { ...message, content: 'y' }] },
+      'duplicate_id',
+    ],
+  ])('discards stored messages with %s', (_case, stored, kind) => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    storage.set(MESSAGES_KEY, typeof stored === 'string' ? stored : JSON.stringify(stored));
+
+    expect(readAssistantMessages(owner)).toEqual([]);
+
+    expect(storage.getString(MESSAGES_KEY)).toBeUndefined();
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(errorSpy).toHaveBeenCalledWith(
+      '[Assistant] Stored assistant messages discarded',
+      expect.objectContaining({ kind }),
     );
-    expect(() => readAssistantMessages(owner)).toThrow();
+    const fields: unknown = errorSpy.mock.calls[0]?.[1];
+    expect(fields).toMatchObject({
+      gameType: 'werewolf',
+      roomId: 'room-1',
+      reason: 'stored_entry_discarded',
+      kind,
+    });
+    expect(JSON.stringify(fields)).not.toContain('私聊内容');
+    errorSpy.mockClear();
+    expect(readAssistantMessages(owner)).toEqual([]);
+    expect(errorSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  // Writes fail fast: the app writes only settled messages, so an invalid one is a bug.
+  it('refuses to persist an empty or duplicate message', () => {
+    expect(() =>
+      writeAssistantMessages(owner, [{ ...message, role: 'assistant', content: '' }]),
+    ).toThrow('[FAIL-FAST] Assistant messages to persist are invalid');
+    expect(() => writeAssistantMessages(owner, [message, message])).toThrow('[FAIL-FAST]');
+    expect(storage.getString(MESSAGES_KEY)).toBeUndefined();
   });
 
   it('does not read the old werewolf keys (no migration)', () => {
@@ -77,15 +126,29 @@ describe('assistant local stores', () => {
   });
 
   it.each([
-    { x: Number.NaN, y: 1 },
-    { x: 1, y: Number.POSITIVE_INFINITY },
-    { x: 1, y: 2, extra: true },
-  ])('rejects malformed bubble coordinates', (position) => {
-    storage.set('@assistant:bubble-position:user-1', JSON.stringify({ version: 1, ...position }));
-    expect(() => readAssistantBubblePosition('user-1')).toThrow();
+    ['not JSON', '{"version":1,"x":'],
+    ['a non-finite coordinate', JSON.stringify({ version: 1, x: Number.NaN, y: 1 })],
+    ['an extra field', JSON.stringify({ version: 1, x: 1, y: 2, extra: true })],
+    ['another version', JSON.stringify({ version: 2, x: 1, y: 2 })],
+  ])('discards a stored bubble position with %s', (_case, raw) => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    storage.set(POSITION_KEY, raw);
+
+    expect(readAssistantBubblePosition('user-1')).toBeNull();
+
+    expect(storage.getString(POSITION_KEY)).toBeUndefined();
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(errorSpy.mock.calls[0]?.[1]).toMatchObject({ reason: 'stored_entry_discarded' });
+    errorSpy.mockClear();
+    expect(readAssistantBubblePosition('user-1')).toBeNull();
+    expect(errorSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
   });
 
   it('rejects a position write that is not finite', () => {
-    expect(() => writeAssistantBubblePosition('user-1', { x: Number.NaN, y: 0 })).toThrow();
+    expect(() => writeAssistantBubblePosition('user-1', { x: Number.NaN, y: 0 })).toThrow(
+      '[FAIL-FAST]',
+    );
+    expect(storage.getString(POSITION_KEY)).toBeUndefined();
   });
 });

@@ -1,10 +1,26 @@
-/** Strict local persistence for assistant messages, per game, user and room instance. */
+/**
+ * Local persistence for assistant messages, per game, user and room instance: a read discards a
+ * corrupt or outdated entry, a write of an invalid conversation fails fast (`discardableEntry.ts`).
+ */
 
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import { parseRoomId } from '@game-judge/game-engine/platform/protocol/roomLocator';
+import { z } from 'zod';
 
-import type { AssistantMessage } from '@/features/assistant/model/AssistantMessage';
+import {
+  type AssistantMessage,
+  assistantMessageSchema,
+} from '@/features/assistant/model/AssistantMessage';
+import {
+  type DiscardedEntry,
+  discardStoredEntry,
+  parseStoredJson,
+  summarizeIssues,
+} from '@/services/assistant/discardableEntry';
 import { storage } from '@/services/infra/localStorage';
+import { log } from '@/utils/logger';
+
+const storeLog = log.extend('Assistant');
 
 const STORAGE_KEY_PREFIX = '@assistant:messages:';
 const STORAGE_VERSION = 1;
@@ -16,88 +32,71 @@ export interface AssistantStorageOwner {
   readonly roomId: string;
 }
 
-type JsonObject = Record<string, unknown>;
-
-interface StoredAssistantMessages {
-  readonly version: 1;
-  readonly messages: readonly AssistantMessage[];
-}
-
-function isJsonObject(value: unknown): value is JsonObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function parseMessage(value: unknown, index: number): AssistantMessage {
-  if (!isJsonObject(value)) throw new Error(`Stored assistant message ${index} must be an object`);
-  const keys = Object.keys(value).sort();
-  if (keys.join(',') !== 'content,id,role,timestamp') {
-    throw new Error(`Stored assistant message ${index} has unsupported fields`);
-  }
-  if (typeof value.id !== 'string' || value.id.length === 0) {
-    throw new Error(`Stored assistant message ${index} has an invalid ID`);
-  }
-  if (value.role !== 'user' && value.role !== 'assistant') {
-    throw new Error(`Stored assistant message ${index} has an invalid role`);
-  }
-  if (typeof value.content !== 'string') {
-    throw new Error(`Stored assistant message ${index} has invalid content`);
-  }
-  const timestamp = value.timestamp;
-  if (typeof timestamp !== 'number' || !Number.isSafeInteger(timestamp) || timestamp < 0) {
-    throw new Error(`Stored assistant message ${index} has an invalid timestamp`);
-  }
-  return {
-    id: value.id,
-    role: value.role,
-    content: value.content,
-    timestamp,
-  };
-}
-
 function getStorageKey(owner: AssistantStorageOwner): string {
   if (owner.userId.length === 0) throw new Error('Assistant user ID must not be empty');
   const roomId = parseRoomId(owner.roomId);
   return `${STORAGE_KEY_PREFIX}${owner.gameType}:${encodeURIComponent(owner.userId)}:${encodeURIComponent(roomId)}`;
 }
 
-function parseStoredMessages(value: unknown): StoredAssistantMessages {
-  if (!isJsonObject(value)) throw new Error('Stored assistant state must be an object');
-  const keys = Object.keys(value).sort();
-  if (keys.join(',') !== 'messages,version') {
-    throw new Error('Stored assistant state has unsupported fields');
-  }
-  if (value.version !== STORAGE_VERSION || !Array.isArray(value.messages)) {
-    throw new Error('Stored assistant state has an unsupported version or message list');
-  }
-  if (value.messages.length > MAX_PERSISTED_ASSISTANT_MESSAGES) {
-    throw new Error('Stored assistant messages exceed the persistence limit');
-  }
-  const messages = value.messages.map(parseMessage);
-  if (new Set(messages.map(({ id }) => id)).size !== messages.length) {
-    throw new Error('Stored assistant messages contain duplicate IDs');
-  }
-  return { version: STORAGE_VERSION, messages };
+const storedAssistantMessagesSchema = z.strictObject({
+  version: z.literal(STORAGE_VERSION),
+  messages: z.array(assistantMessageSchema).max(MAX_PERSISTED_ASSISTANT_MESSAGES),
+});
+type StoredAssistantMessages = z.infer<typeof storedAssistantMessagesSchema>;
+
+/** Persisting an invalid conversation is a bug (only settled messages are ever written): fail fast. */
+function invalidWrite(owner: AssistantStorageOwner, issues: string): never {
+  const message = 'Assistant messages to persist are invalid';
+  storeLog.error(message, {
+    gameType: owner.gameType,
+    roomId: owner.roomId,
+    reason: 'messages_write_failed',
+    issues,
+  });
+  throw new Error(`[FAIL-FAST] ${message}: ${issues}`);
 }
 
+function hasDuplicateIds(messages: readonly AssistantMessage[]): boolean {
+  return new Set(messages.map(({ id }) => id)).size !== messages.length;
+}
+
+function decodeStoredMessages(
+  raw: string,
+): { readonly messages: AssistantMessage[] } | DiscardedEntry {
+  const json = parseStoredJson(raw);
+  if (!('value' in json)) return json;
+  const parsed = storedAssistantMessagesSchema.safeParse(json.value);
+  if (!parsed.success) return { kind: 'invalid_schema', issues: summarizeIssues(parsed.error) };
+  if (hasDuplicateIds(parsed.data.messages)) {
+    return { kind: 'duplicate_id', issues: 'messages: duplicate id' };
+  }
+  return { messages: parsed.data.messages };
+}
+
+/** The room's conversation; a corrupt or outdated entry is discarded (`discardableEntry.ts`). */
 export function readAssistantMessages(owner: AssistantStorageOwner): AssistantMessage[] {
-  const raw = storage.getString(getStorageKey(owner));
+  const key = getStorageKey(owner);
+  const raw = storage.getString(key);
   if (raw === undefined) return [];
-  const parsed: unknown = JSON.parse(raw);
-  return [...parseStoredMessages(parsed).messages];
+  const decoded = decodeStoredMessages(raw);
+  if ('messages' in decoded) return decoded.messages;
+  discardStoredEntry(key, 'Stored assistant messages discarded', decoded, {
+    gameType: owner.gameType,
+    roomId: owner.roomId,
+  });
+  return [];
 }
 
 export function writeAssistantMessages(
   owner: AssistantStorageOwner,
   messages: readonly AssistantMessage[],
 ): void {
-  const parsedMessages = messages.slice(-MAX_PERSISTED_ASSISTANT_MESSAGES).map(parseMessage);
-  if (new Set(parsedMessages.map(({ id }) => id)).size !== parsedMessages.length) {
-    throw new Error('Assistant messages contain duplicate IDs');
-  }
-  const persisted: StoredAssistantMessages = {
-    version: STORAGE_VERSION,
-    messages: parsedMessages,
-  };
+  const parsed = z
+    .array(assistantMessageSchema)
+    .safeParse(messages.slice(-MAX_PERSISTED_ASSISTANT_MESSAGES));
+  if (!parsed.success) return invalidWrite(owner, summarizeIssues(parsed.error));
+  if (hasDuplicateIds(parsed.data)) return invalidWrite(owner, 'duplicate id');
+  const persisted: StoredAssistantMessages = { version: STORAGE_VERSION, messages: parsed.data };
   storage.set(getStorageKey(owner), JSON.stringify(persisted));
 }
 
