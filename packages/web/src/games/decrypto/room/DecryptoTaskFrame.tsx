@@ -3,7 +3,7 @@
  * top, the screen's work in the body, 「下一步」 under it, and the one primary key pinned below.
  */
 
-import type { ReactNode } from 'react';
+import { createContext, type ReactNode, useContext } from 'react';
 
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { TESTIDS } from '@/testids';
@@ -12,6 +12,12 @@ import type { DecryptoTask, DecryptoTaskStep } from '../model/decryptoTask';
 
 /** The stage column cap: three clue rows and four number keys stay readable without stretching. */
 const DECRYPTO_STAGE_MAX_WIDTH = 640;
+
+/**
+ * A one-line notice the stage puts inside every frame (under the task card) without threading it
+ * through each screen, such as the retry line after a failed takeover refresh.
+ */
+export const DecryptoFrameNotice = createContext<ReactNode>(null);
 
 const STEP_STATUS_TEXT = { done: '已完成', current: '当前', upcoming: '未开始' } as const;
 
@@ -72,6 +78,7 @@ export function DecryptoTaskFrame({
   readonly footer: ReactNode;
   readonly hasTextInput?: boolean;
 }) {
+  const notice = useContext(DecryptoFrameNotice);
   return (
     <section className="decrypto-stage" data-testid={TESTIDS.decryptoStage} aria-label="解码战舞台">
       <RoomTaskFrame
@@ -80,6 +87,7 @@ export function DecryptoTaskFrame({
           <div className="decrypto-stage-header">
             {task.steps !== null && <DecryptoStepBar steps={task.steps} />}
             <DecryptoTaskCard task={task} />
+            {notice}
           </div>
         }
         footer={footer}

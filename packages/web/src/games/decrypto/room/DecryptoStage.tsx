@@ -20,7 +20,7 @@ import { DecryptoClueEntry } from './DecryptoClueEntry';
 import { DecryptoCodeEntry } from './DecryptoCodeEntry';
 import { DecryptoKeywordStrip, DecryptoReference } from './DecryptoReference';
 import { DecryptoRoundResult } from './DecryptoRoundResult';
-import { DecryptoTaskFrame } from './DecryptoTaskFrame';
+import { DecryptoFrameNotice, DecryptoTaskFrame } from './DecryptoTaskFrame';
 import { DecryptoTeamSetup } from './DecryptoTeamSetup';
 import {
   DecryptoTiebreakJudge,
@@ -116,7 +116,7 @@ function TakeoverStatus({
 function TakeoverRetry({ screen }: { readonly screen: DecryptoRoomScreenState }) {
   return (
     <div className="decrypto-takeover-retry" role="alert">
-      <p>无法读取接管席位的最新信息，提交前请重试。</p>
+      <p>无法读取接管席位的最新信息，请重试。</p>
       <Button variant="secondary" onClick={screen.retryTakeover}>
         重试
       </Button>
@@ -187,15 +187,14 @@ function GameStage({
   const { work } = task;
   if (screen.isTakeoverMissing && needsPrivateView(work))
     return <TakeoverStatus screen={screen} task={task} />;
-  // A failed refresh keeps the last view (and any half-written answer) on screen under a retry
-  // line; the fragment shape never changes, so the surface below is not remounted.
+  // A failed refresh keeps the last view (and any half-written answer) on screen, with a retry
+  // line inside the frame; the provider always wraps the surface, so it is never remounted.
   const retry =
     screen.hasTakeoverError && needsPrivateView(work) ? <TakeoverRetry screen={screen} /> : null;
   return (
-    <>
-      {retry}
+    <DecryptoFrameNotice.Provider value={retry}>
       <GameSurface screen={screen} game={game} task={task} />
-    </>
+    </DecryptoFrameNotice.Provider>
   );
 }
 

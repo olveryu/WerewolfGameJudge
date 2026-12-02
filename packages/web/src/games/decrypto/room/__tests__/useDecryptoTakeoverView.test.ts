@@ -165,7 +165,7 @@ it('reports a private-view read error and lets the user retry instead of using h
   );
   await waitFor(() => expect(result.current.hasError).toBe(true));
   expect(result.current.view).toBeNull();
-  expect(handleError).toHaveBeenCalledWith(error, expect.objectContaining({ feedback: 'toast' }));
+  expect(handleError).toHaveBeenCalledWith(error, expect.objectContaining({ feedback: false }));
   act(() => result.current.retry());
   await waitFor(() => expect(result.current.view).toBe(state));
   expect(result.current.hasError).toBe(false);
