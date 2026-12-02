@@ -9,11 +9,19 @@
  * discardable UI state gone bad: it is logged, removed and read as the
  * initial draft through the shared `services/infra/discardableEntry`, never
  * repaired — a draft is unconfirmed UI state.
+ *
+ * The read is pure (it runs in `useScopedDraft`'s render); it returns the
+ * removal as `discard`, which the hook runs in an Effect. A write of a
+ * value the schema rejects is a bug: logged and thrown.
  */
 
 import { z } from 'zod';
 
-import { decodeWithSchema, readDiscardableEntry } from '@/services/infra/discardableEntry';
+import {
+  decodeWithSchema,
+  loadDiscardableEntry,
+  summarizeIssues,
+} from '@/services/infra/discardableEntry';
 import { storage } from '@/services/infra/localStorage';
 import { log } from '@/utils/logger';
 
@@ -43,6 +51,20 @@ export function scopedDraftStorageKey({ namespace, userId, roomId }: ScopedDraft
   return `${STORAGE_KEY_PREFIX}${namespace}:${encodeURIComponent(userId)}:${encodeURIComponent(roomId)}`;
 }
 
+export interface LoadedScopedDraft<T> {
+  readonly value: T;
+  /** Removes a stale or discarded slot (a discarded one is logged); run it in an Effect. */
+  readonly discard: (() => void) | null;
+}
+
+function envelopeSchema<T>(schema: z.ZodType<T>) {
+  return z.strictObject({
+    version: z.literal(ENVELOPE_VERSION),
+    scopeKey: z.string(),
+    value: schema,
+  });
+}
+
 /** The slot's draft for `scopeKey`, or `initial` when there is none, it is stale or discarded. */
 export function readScopedDraft<T>(
   draftStorage: ScopedDraftStorage,
@@ -50,34 +72,46 @@ export function readScopedDraft<T>(
   scopeKey: string,
   initial: T,
   schema: z.ZodType<T>,
-): T {
+): LoadedScopedDraft<T> {
   const storageKey = scopedDraftStorageKey(slot);
-  const envelopeSchema = z.strictObject({
-    version: z.literal(ENVELOPE_VERSION),
-    scopeKey: z.string(),
-    value: schema,
-  });
-  const stored = readDiscardableEntry({
+  const decoder = envelopeSchema(schema);
+  const loaded = loadDiscardableEntry({
     storage: draftStorage,
     key: storageKey,
-    decode: (json) => decodeWithSchema(envelopeSchema, json),
+    decode: (json) => decodeWithSchema(decoder, json),
     logger: draftLog,
     message: 'Stored scoped draft discarded',
     fields: { namespace: slot.namespace, roomId: slot.roomId },
   });
-  if (stored === null) return initial;
-  if (stored.value.scopeKey !== scopeKey) {
-    draftStorage.remove(storageKey);
-    return initial;
+  if (loaded.stored === null) return { value: initial, discard: loaded.discard };
+  if (loaded.stored.value.scopeKey !== scopeKey) {
+    return { value: initial, discard: () => draftStorage.remove(storageKey) };
   }
-  return stored.value.value;
+  return { value: loaded.stored.value.value, discard: null };
 }
 
+/** Writes the draft for `scopeKey`; a value the schema rejects is a bug and fails fast. */
 export function writeScopedDraft<T>(
   draftStorage: ScopedDraftStorage,
-  storageKey: string,
+  slot: ScopedDraftSlot,
   scopeKey: string,
   value: T,
+  schema: z.ZodType<T>,
 ): void {
-  draftStorage.set(storageKey, JSON.stringify({ version: ENVELOPE_VERSION, scopeKey, value }));
+  const parsed = schema.safeParse(value);
+  if (!parsed.success) {
+    const message = 'Scoped draft to persist is invalid';
+    const issues = summarizeIssues(parsed.error);
+    draftLog.error(message, {
+      namespace: slot.namespace,
+      roomId: slot.roomId,
+      reason: 'draft_write_failed',
+      issues,
+    });
+    throw new Error(`[FAIL-FAST] ${message}: ${issues}`);
+  }
+  draftStorage.set(
+    scopedDraftStorageKey(slot),
+    JSON.stringify({ version: ENVELOPE_VERSION, scopeKey, value: parsed.data }),
+  );
 }

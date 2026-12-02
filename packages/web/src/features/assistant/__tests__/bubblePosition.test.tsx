@@ -23,6 +23,7 @@ import { avalonAssistant } from '@/games/avalon/assistant/avalonAssistant';
 import { werewolfAssistant } from '@/games/werewolf/assistant/werewolfAssistant';
 import type { RoomLink } from '@/platform/realtime/types';
 import { readAssistantBubblePosition } from '@/services/assistant/assistantPositionStore';
+import { storage } from '@/services/infra/localStorage';
 import { playAvalonTestGame } from '@/test-utils/avalonState';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
 import { buildWerewolfTestState } from '@/test-utils/werewolfState';
@@ -217,7 +218,7 @@ describe('assistant bubble position', () => {
     );
 
     expect(placed()).toEqual(target);
-    expect(readAssistantBubblePosition(USER)).toEqual(target);
+    expect(readAssistantBubblePosition(USER).position).toEqual(target);
 
     view.rerender(
       <Room gameType="werewolf" session={session} assistant={werewolfAssistant} zone={false} />,
@@ -307,7 +308,7 @@ describe('assistant bubble position', () => {
 
     resizeWindow(HEIGHT, WIDTH);
     expect(placed()).toEqual({ x: 300, y: WIDTH - BUBBLE_SIZE });
-    expect(readAssistantBubblePosition(USER)).toEqual(saved);
+    expect(readAssistantBubblePosition(USER).position).toEqual(saved);
 
     resizeWindow(WIDTH, HEIGHT);
     expect(placed()).toEqual(saved);
@@ -326,13 +327,31 @@ describe('assistant bubble position', () => {
     fireEvent.pointerCancel(bubble(), { pointerId: 1 });
 
     expect(bubble()).toHaveAttribute('data-dragging', 'false');
-    expect(readAssistantBubblePosition(USER)).toBeNull();
+    expect(readAssistantBubblePosition(USER).position).toBeNull();
 
     fireEvent.pointerDown(bubble(), { pointerId: 2, button: 0, clientX: 100, clientY: 400 });
     fireEvent.pointerMove(bubble(), { pointerId: 2, clientX: 200, clientY: 500 });
     expect(bubble()).toHaveAttribute('data-dragging', 'true');
     fireEvent.lostPointerCapture(bubble(), { pointerId: 2 });
     expect(bubble()).toHaveAttribute('data-dragging', 'false');
-    expect(readAssistantBubblePosition(USER)).toBeNull();
+    expect(readAssistantBubblePosition(USER).position).toBeNull();
+  });
+
+  // The saved spot is read in a useState initializer (render), so the read only reads; a corrupt
+  // entry is logged and removed in an Effect after mounting and the default corner shows.
+  it('9. a corrupt saved spot shows the default corner and is discarded after mounting', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    storage.set(`@assistant:bubble-position:${USER}`, '{"version":1,"x":');
+
+    renderWerewolf(false);
+
+    expect(placed()).toEqual(DEFAULT_SPOT);
+    expect(storage.getString(`@assistant:bubble-position:${USER}`)).toBeUndefined();
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(errorSpy).toHaveBeenCalledWith(
+      '[Assistant] Stored assistant bubble position discarded',
+      expect.objectContaining({ reason: 'stored_entry_discarded', kind: 'invalid_json' }),
+    );
+    errorSpy.mockRestore();
   });
 });

@@ -1,7 +1,7 @@
 /**
- * Local persistence for assistant messages, per game, user and room instance: a read discards a
- * corrupt or outdated entry, a write of an invalid conversation fails fast
- * (`services/infra/discardableEntry.ts`).
+ * Local persistence for assistant messages, per game, user and room instance: a read is pure and
+ * returns the discard of a corrupt or outdated entry for the caller's Effect, a write of an
+ * invalid conversation fails fast (`services/infra/discardableEntry.ts`).
  */
 
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
@@ -15,7 +15,7 @@ import {
 import {
   decodeWithSchema,
   type EntryDecoding,
-  readDiscardableEntry,
+  loadDiscardableEntry,
   summarizeIssues,
 } from '@/services/infra/discardableEntry';
 import { storage } from '@/services/infra/localStorage';
@@ -70,9 +70,15 @@ function decodeStoredMessages(json: unknown): EntryDecoding<AssistantMessage[]> 
   return { value: decoded.value.messages };
 }
 
-/** The room's conversation; a corrupt or outdated entry is discarded (`discardableEntry.ts`). */
-export function readAssistantMessages(owner: AssistantStorageOwner): AssistantMessage[] {
-  const stored = readDiscardableEntry({
+export interface LoadedAssistantMessages {
+  readonly messages: AssistantMessage[];
+  /** Logs and removes a corrupt or outdated entry; run it in an Effect (`discardableEntry.ts`). */
+  readonly discard: (() => void) | null;
+}
+
+/** The room's conversation, read without side effects (a bad entry reads as empty). */
+export function readAssistantMessages(owner: AssistantStorageOwner): LoadedAssistantMessages {
+  const loaded = loadDiscardableEntry({
     storage,
     key: getStorageKey(owner),
     decode: decodeStoredMessages,
@@ -80,7 +86,7 @@ export function readAssistantMessages(owner: AssistantStorageOwner): AssistantMe
     message: 'Stored assistant messages discarded',
     fields: { gameType: owner.gameType, roomId: owner.roomId },
   });
-  return stored === null ? [] : stored.value;
+  return { messages: loaded.stored === null ? [] : loaded.stored.value, discard: loaded.discard };
 }
 
 export function writeAssistantMessages(

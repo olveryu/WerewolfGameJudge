@@ -26,17 +26,17 @@ describe('assistant local stores', () => {
 
     writeAssistantMessages(owner, messages);
 
-    expect(readAssistantMessages(owner)).toEqual(messages.slice(1));
+    expect(readAssistantMessages(owner)).toEqual({ messages: messages.slice(1), discard: null });
     clearAssistantMessages(owner);
-    expect(readAssistantMessages(owner)).toEqual([]);
+    expect(readAssistantMessages(owner)).toEqual({ messages: [], discard: null });
   });
 
   it('isolates messages by game, user and room instance', () => {
     writeAssistantMessages(owner, [{ id: '1', role: 'user', content: 'room one', timestamp: 1 }]);
 
-    expect(readAssistantMessages({ ...owner, userId: 'user-2' })).toEqual([]);
-    expect(readAssistantMessages({ ...owner, roomId: 'room-2' })).toEqual([]);
-    expect(readAssistantMessages({ ...owner, gameType: 'avalon' })).toEqual([]);
+    expect(readAssistantMessages({ ...owner, userId: 'user-2' }).messages).toEqual([]);
+    expect(readAssistantMessages({ ...owner, roomId: 'room-2' }).messages).toEqual([]);
+    expect(readAssistantMessages({ ...owner, gameType: 'avalon' }).messages).toEqual([]);
     expect(storage.getString('@assistant:messages:werewolf:user-1:room-1')).toBeDefined();
   });
 
@@ -44,8 +44,9 @@ describe('assistant local stores', () => {
   const POSITION_KEY = '@assistant:bubble-position:user-1';
   const message = { id: '1', role: 'user', content: 'x', timestamp: 1 } as const;
 
-  // Discardable UI state: a bad entry is logged (paths and codes, never the text), removed and read
-  // as the default, so the next read starts clean (discardableEntry.ts).
+  // Discardable UI state: a bad entry reads as the default without side effects (the read runs in
+  // render); its discard logs it (paths and codes, never the text) and removes it, so the next read
+  // starts clean (discardableEntry.ts).
   it.each([
     ['not JSON', '{"version":1,"messages":[{"content":"私聊内容"', 'invalid_json'],
     [
@@ -71,8 +72,12 @@ describe('assistant local stores', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     storage.set(MESSAGES_KEY, typeof stored === 'string' ? stored : JSON.stringify(stored));
 
-    expect(readAssistantMessages(owner)).toEqual([]);
+    const loaded = readAssistantMessages(owner);
+    expect(loaded.messages).toEqual([]);
+    expect(storage.getString(MESSAGES_KEY)).toBeDefined();
+    expect(errorSpy).not.toHaveBeenCalled();
 
+    loaded.discard?.();
     expect(storage.getString(MESSAGES_KEY)).toBeUndefined();
     expect(errorSpy).toHaveBeenCalledTimes(1);
     expect(errorSpy).toHaveBeenCalledWith(
@@ -87,9 +92,7 @@ describe('assistant local stores', () => {
       kind,
     });
     expect(JSON.stringify(fields)).not.toContain('私聊内容');
-    errorSpy.mockClear();
-    expect(readAssistantMessages(owner)).toEqual([]);
-    expect(errorSpy).not.toHaveBeenCalled();
+    expect(readAssistantMessages(owner)).toEqual({ messages: [], discard: null });
     errorSpy.mockRestore();
   });
 
@@ -114,14 +117,17 @@ describe('assistant local stores', () => {
       '@werewolf:ai-chat:bubble-position:user-1',
       JSON.stringify({ version: 1, x: 1, y: 2 }),
     );
-    expect(readAssistantMessages(owner)).toEqual([]);
-    expect(readAssistantBubblePosition('user-1')).toBeNull();
+    expect(readAssistantMessages(owner)).toEqual({ messages: [], discard: null });
+    expect(readAssistantBubblePosition('user-1')).toEqual({ position: null, discard: null });
   });
 
   it('persists one finite bubble position per user, app-wide', () => {
     writeAssistantBubblePosition('user-1', { x: 12.5, y: 30 });
-    expect(readAssistantBubblePosition('user-1')).toEqual({ x: 12.5, y: 30 });
-    expect(readAssistantBubblePosition('user-2')).toBeNull();
+    expect(readAssistantBubblePosition('user-1')).toEqual({
+      position: { x: 12.5, y: 30 },
+      discard: null,
+    });
+    expect(readAssistantBubblePosition('user-2').position).toBeNull();
     expect(storage.getString('@assistant:bubble-position:user-1')).toBeDefined();
   });
 
@@ -134,14 +140,16 @@ describe('assistant local stores', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     storage.set(POSITION_KEY, raw);
 
-    expect(readAssistantBubblePosition('user-1')).toBeNull();
+    const loaded = readAssistantBubblePosition('user-1');
+    expect(loaded.position).toBeNull();
+    expect(storage.getString(POSITION_KEY)).toBe(raw);
+    expect(errorSpy).not.toHaveBeenCalled();
 
+    loaded.discard?.();
     expect(storage.getString(POSITION_KEY)).toBeUndefined();
     expect(errorSpy).toHaveBeenCalledTimes(1);
     expect(errorSpy.mock.calls[0]?.[1]).toMatchObject({ reason: 'stored_entry_discarded' });
-    errorSpy.mockClear();
-    expect(readAssistantBubblePosition('user-1')).toBeNull();
-    expect(errorSpy).not.toHaveBeenCalled();
+    expect(readAssistantBubblePosition('user-1')).toEqual({ position: null, discard: null });
     errorSpy.mockRestore();
   });
 

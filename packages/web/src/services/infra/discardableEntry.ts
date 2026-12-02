@@ -3,12 +3,19 @@
  * position, a room's assistant conversation).
  *
  * A corrupt or outdated entry (not JSON, a schema or version mismatch, a rule the decoder checks
- * such as unique message IDs) is logged, removed and read as absent, so the next read starts
- * clean — the way TanStack Query's persister removes a client it cannot restore and Zustand's
- * persist keeps its defaults. The log names the entry's scope and the failing paths and codes,
- * never the stored text. Writing is different: the app writes only valid values, so an invalid
- * write is a bug and the writer fails fast. A record the app must not lose
+ * such as unique message IDs) reads as absent and is then logged and removed, so the next read
+ * starts clean — the way TanStack Query's persister removes a client it cannot restore and
+ * Zustand's persist keeps its defaults. The log names the entry's scope and the failing paths and
+ * codes, never the stored text. Writing is different: the app writes only valid values, so an
+ * invalid write is a bug and the writer fails fast. A record the app must not lose
  * (`GachaOperationStore`) does not use this and throws on a bad read.
+ *
+ * Reading and discarding are two steps because every reader runs during a React render (a
+ * `useMemo` or a `useState` initializer), and render must be pure (react.dev, "Components and
+ * Hooks must be pure"; the repo builds with the React Compiler). `loadDiscardableEntry` only
+ * reads and decodes; the `discard` it returns logs and removes the entry, and the caller runs it
+ * in an Effect. Strict Mode runs that Effect twice in development, so a discard is logged twice
+ * there and once in production; the second removal finds nothing.
  *
  * This is the only implementation of the rule (packages/web/AGENTS.md, Layer boundaries).
  */
@@ -69,24 +76,33 @@ export interface DiscardableEntryRead<T> {
   readonly fields: Readonly<Record<string, string>>;
 }
 
+export interface DiscardableEntryLoad<T> {
+  /** The stored value, or null when there is none or it is to be discarded. */
+  readonly stored: { readonly value: T } | null;
+  /** Logs and removes a bad entry; null when there is nothing to discard. Run it in an Effect. */
+  readonly discard: (() => void) | null;
+}
+
 /**
- * The stored value, or null when there is none or it was discarded (logged, then removed so the
- * next read starts clean). The caller reads null as its default.
+ * Reads and decodes the entry without side effects. The caller reads `stored === null` as its
+ * default and runs `discard` (when set) outside render.
  */
-export function readDiscardableEntry<T>(
-  read: DiscardableEntryRead<T>,
-): { readonly value: T } | null {
+export function loadDiscardableEntry<T>(read: DiscardableEntryRead<T>): DiscardableEntryLoad<T> {
   const raw = read.storage.getString(read.key);
-  if (raw === undefined) return null;
+  if (raw === undefined) return { stored: null, discard: null };
   const json = parseStoredJson(raw);
   const decoded = 'value' in json ? read.decode(json.value) : json;
-  if ('value' in decoded) return decoded;
-  read.logger.error(read.message, {
-    ...read.fields,
-    reason: 'stored_entry_discarded',
-    kind: decoded.kind,
-    issues: decoded.issues,
-  });
-  read.storage.remove(read.key);
-  return null;
+  if ('value' in decoded) return { stored: decoded, discard: null };
+  return {
+    stored: null,
+    discard: () => {
+      read.logger.error(read.message, {
+        ...read.fields,
+        reason: 'stored_entry_discarded',
+        kind: decoded.kind,
+        issues: decoded.issues,
+      });
+      read.storage.remove(read.key);
+    },
+  };
 }

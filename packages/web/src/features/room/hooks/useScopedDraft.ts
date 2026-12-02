@@ -8,7 +8,8 @@
  * cleared, never carried over. A stored envelope that fails the caller's
  * `schema` is logged and cleared (`services/infra/discardableEntry`) — the
  * draft is unconfirmed UI state, so a corrupt or older-format value is
- * discarded, not repaired.
+ * discarded, not repaired. Both removals run in an Effect after a pure
+ * read. Writing a value the `schema` rejects is a bug and throws.
  *
  * One storage slot per (namespace, user, room): a newer scope in the
  * same room overwrites the older draft, so a room never accumulates
@@ -67,8 +68,8 @@ export function useScopedDraft<T>(options: ScopedDraftOptions<T>): ScopedDraft<T
   const scopeKey = canonicalJson(scope);
   const initialKey = canonicalJson(initial);
 
-  // The read removes a stale or discarded slot itself, so repeating it (a
-  // re-render, Strict Mode) reads the same initial draft.
+  // The read is pure (render must be); removing a stale or discarded slot is
+  // a side effect and runs in the Effect below, as on main.
   const loaded = useMemo(
     () => readScopedDraft(draftStorage, { namespace, userId, roomId }, scopeKey, initial, schema),
     [draftStorage, namespace, userId, roomId, scopeKey, initial, schema],
@@ -80,7 +81,11 @@ export function useScopedDraft<T>(options: ScopedDraftOptions<T>): ScopedDraft<T
     null,
   );
   if (edited !== null && edited.scopeKey !== scopeKey) setEdited(null);
-  const draft = edited !== null && edited.scopeKey === scopeKey ? edited.value : loaded;
+  const draft = edited !== null && edited.scopeKey === scopeKey ? edited.value : loaded.value;
+
+  useEffect(() => {
+    if (loaded.discard !== null) loaded.discard();
+  }, [loaded]);
 
   useEffect(() => {
     if (edited === null || edited.scopeKey !== scopeKey) return;
@@ -88,17 +93,18 @@ export function useScopedDraft<T>(options: ScopedDraftOptions<T>): ScopedDraft<T
       draftStorage.remove(storageKey);
       return;
     }
-    writeScopedDraft(draftStorage, storageKey, scopeKey, edited.value);
-  }, [draftStorage, edited, initialKey, scopeKey, storageKey]);
+    writeScopedDraft(draftStorage, { namespace, userId, roomId }, scopeKey, edited.value, schema);
+  }, [draftStorage, edited, initialKey, namespace, roomId, schema, scopeKey, storageKey, userId]);
 
   const updateDraft = useCallback(
     (update: (current: T) => T) => {
       setEdited((current) => {
-        const base = current !== null && current.scopeKey === scopeKey ? current.value : loaded;
+        const base =
+          current !== null && current.scopeKey === scopeKey ? current.value : loaded.value;
         return { scopeKey, value: update(base) };
       });
     },
-    [loaded, scopeKey],
+    [loaded.value, scopeKey],
   );
 
   const setDraft = useCallback((value: T) => setEdited({ scopeKey, value }), [scopeKey]);
