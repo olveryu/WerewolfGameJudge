@@ -231,4 +231,92 @@ describe('ApiClient', () => {
       }),
     ).rejects.toMatchObject({ kind: 'timeout' });
   });
+
+  describe('stream', () => {
+    function eventStream(
+      start: (controller: ReadableStreamDefaultController<Uint8Array>) => void,
+      cancel?: () => void,
+    ) {
+      return new Response(new ReadableStream<Uint8Array>({ start, cancel }), {
+        status: 200,
+        headers: { 'content-type': 'text/event-stream' },
+      });
+    }
+
+    it('hands the decoded text to the consumer and cancels the body when it stops early', async () => {
+      const { client, tokens, network } = createTestApiClient();
+      tokens.saveTokens(createUnsignedAccessToken('u1', FRESH_EXP), 'refresh');
+      const cancel = vi.fn();
+      const encoder = new TextEncoder();
+      network.respond(() =>
+        eventStream((controller) => {
+          // A character split across chunks decodes whole.
+          const bytes = encoder.encode('data: 你好\n');
+          controller.enqueue(bytes.slice(0, 7));
+          controller.enqueue(bytes.slice(7));
+        }, cancel),
+      );
+
+      const text = await client.stream({
+        method: 'POST',
+        path: '/stream',
+        auth: 'required',
+        idempotent: false,
+        consume: async (chunks) => {
+          let received = '';
+          for await (const chunk of chunks) {
+            received += chunk;
+            if (received.endsWith('\n')) return received;
+          }
+          throw new Error('stream ended');
+        },
+      });
+
+      expect(text).toBe('data: 你好\n');
+      expect(cancel).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects a 2xx that is not an event stream as a contract error', async () => {
+      const { client, tokens, network } = createTestApiClient();
+      tokens.saveTokens(createUnsignedAccessToken('u1', FRESH_EXP), 'refresh');
+      network.respond(() => jsonResponse(200, { ok: true }));
+      const consume = vi.fn();
+
+      await expect(
+        client.stream({
+          method: 'POST',
+          path: '/stream',
+          auth: 'required',
+          idempotent: false,
+          consume,
+        }),
+      ).rejects.toMatchObject({ kind: 'contract', status: 200 });
+      expect(consume).not.toHaveBeenCalled();
+    });
+
+    it('turns a body that breaks mid-stream into a network error with the status', async () => {
+      const { client, tokens, network } = createTestApiClient();
+      tokens.saveTokens(createUnsignedAccessToken('u1', FRESH_EXP), 'refresh');
+      network.respond(() =>
+        eventStream((controller) => {
+          controller.error(new TypeError('connection lost'));
+        }),
+      );
+
+      const error = await client
+        .stream({
+          method: 'POST',
+          path: '/stream',
+          auth: 'required',
+          idempotent: false,
+          consume: async (chunks) => {
+            for await (const chunk of chunks) return chunk;
+            return '';
+          },
+        })
+        .catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(ApiError);
+      expect(error).toMatchObject({ kind: 'network', status: 200 });
+    });
+  });
 });

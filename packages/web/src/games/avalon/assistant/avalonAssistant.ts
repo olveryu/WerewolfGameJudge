@@ -16,20 +16,18 @@ import type { GameAssistant } from '@/features/assistant/model/GameAssistant';
 
 import { generateAvalonQuickQuestions } from './quickQuestions';
 
-function buildContext(state: AvalonState, userId: string): AvalonAssistantContext | null {
+function buildContext(state: AvalonState, userId: string): AvalonAssistantContext {
   const seat = getAvalonUserSeat(state, userId);
-  return seat === null ? null : buildAvalonAssistantContext(getAvalonViewModel(state, seat));
+  if (seat === null) throw new Error('[FAIL-FAST] Avalon assistant context needs a seat');
+  return buildAvalonAssistantContext(getAvalonViewModel(state, seat));
 }
 
 export const avalonAssistant: GameAssistant<AvalonState, AvalonAssistantContext> = {
   title: '阿瓦隆助手',
   greeting: '可以问我规则、组队和投票的思路等',
+  isSeated: (state, userId) => getAvalonUserSeat(state, userId) !== null,
   buildContext,
-  quickQuestions: (state, userId) => {
-    const context = buildContext(state, userId);
-    if (context === null) throw new Error('[FAIL-FAST] Avalon quick questions need a seat');
-    return generateAvalonQuickQuestions(context);
-  },
+  quickQuestions: (state, userId) => generateAvalonQuickQuestions(buildContext(state, userId)),
   // The bubble pulses once roles are dealt.
   shouldPulse: (state) => state.phase.kind !== 'lobby',
 };

@@ -28,7 +28,7 @@ export function AssistantOverlay<TState extends BaseGameState<string>, TContext>
 }: AssistantOverlayProps<TState, TContext>) {
   if (room.phase !== 'ready') return null;
   const { userId } = room.identity;
-  if (assistant.buildContext(room.room.state, userId) === null) return null;
+  if (!assistant.isSeated(room.room.state, userId)) return null;
   const { roomId } = room.identity.room;
 
   return (

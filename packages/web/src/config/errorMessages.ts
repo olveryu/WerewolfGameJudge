@@ -9,3 +9,7 @@
 // ── Network & server errors ──────────────────────────────────────
 /** User-facing message for network unreachable / fetch errors. */
 export const NETWORK_ERROR = '网络异常，请检查网络后重试';
+
+// ── Session ──────────────────────────────────────────────────────
+/** User-facing message when the sign-in is gone (token revoked, refresh rejected). */
+export const SESSION_EXPIRED = '登录已过期，请重新登录';

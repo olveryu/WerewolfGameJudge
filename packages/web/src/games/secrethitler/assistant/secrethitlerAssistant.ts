@@ -16,28 +16,20 @@ import type { GameAssistant } from '@/features/assistant/model/GameAssistant';
 
 import { generateSecrethitlerQuickQuestions } from './quickQuestions';
 
-function buildContext(
-  state: SecrethitlerState,
-  userId: string,
-): SecrethitlerAssistantContext | null {
+function buildContext(state: SecrethitlerState, userId: string): SecrethitlerAssistantContext {
   const seat = getSecrethitlerUserSeat(state, userId);
-  return seat === null
-    ? null
-    : buildSecrethitlerAssistantContext(getSecrethitlerViewModel(state, seat));
+  if (seat === null) throw new Error('[FAIL-FAST] Secret Hitler assistant context needs a seat');
+  return buildSecrethitlerAssistantContext(getSecrethitlerViewModel(state, seat));
 }
 
 export const secrethitlerAssistant: GameAssistant<SecrethitlerState, SecrethitlerAssistantContext> =
   {
     title: '秘密希特勒助手',
     greeting: '可以问我规则、法案和身份推理的思路等',
+    isSeated: (state, userId) => getSecrethitlerUserSeat(state, userId) !== null,
     buildContext,
-    quickQuestions: (state, userId) => {
-      const context = buildContext(state, userId);
-      if (context === null) {
-        throw new Error('[FAIL-FAST] Secret Hitler quick questions need a seat');
-      }
-      return generateSecrethitlerQuickQuestions(context);
-    },
+    quickQuestions: (state, userId) =>
+      generateSecrethitlerQuickQuestions(buildContext(state, userId)),
     // The bubble pulses once identities are dealt.
     shouldPulse: (state) => state.phase.kind !== 'lobby',
   };

@@ -12,9 +12,8 @@ import {
 } from '@game-judge/game-engine/games/secrethitler/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
-import type { AssistantTurn } from '../../../platform/ai/assistantRoute';
+import { ASSISTANT_CHAT_MAX_TOKENS, type AssistantTurn } from '../../../platform/ai/assistantRoute';
 
-const CHAT_MAX_TOKENS = 2048;
 const FASCIST_POLICY_NUMBERS = [1, 2, 3, 4, 5, 6] as const;
 
 const RULES_PROMPT = `你是秘密希特勒游戏助手。职责：规则解答、策略建议。
@@ -106,5 +105,5 @@ export function buildSecrethitlerSystemPrompt(context: SecrethitlerAssistantCont
 }
 
 export function buildSecrethitlerTurn(ask: SecrethitlerAssistantAsk): AssistantTurn {
-  return { text: ask.text, maxTokens: CHAT_MAX_TOKENS };
+  return { text: ask.text, maxTokens: ASSISTANT_CHAT_MAX_TOKENS };
 }

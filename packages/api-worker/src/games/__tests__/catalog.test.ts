@@ -17,6 +17,7 @@ import { describe, expect, it } from 'vitest';
 import { avalonAssistantRoute } from '../avalon/assistant/routes';
 import { avalonPublicCommandSchema } from '../avalon/schemas';
 import {
+  assertWorkerRoutesMatchRegistry,
   type RegisteredWorkerGameHttpRoute,
   WORKER_GAME_CATALOG,
   WORKER_GAME_HTTP_ROUTES,
@@ -201,6 +202,23 @@ describe('Worker game catalog', () => {
         ...GAME_REGISTRY[gameType].httpRoutes,
       ]);
     }
+  });
+
+  it('fails the Worker start when served routes and registry routes differ', () => {
+    const declared = ['/api/games/avalon/assistant'];
+    expect(() =>
+      assertWorkerRoutesMatchRegistry('avalon', ['/api/games/avalon/assistant'], declared),
+    ).not.toThrow();
+    expect(() => assertWorkerRoutesMatchRegistry('avalon', [], declared)).toThrow(
+      'avalon Worker routes differ from the registry: undeclared [], unserved [/api/games/avalon/assistant]',
+    );
+    expect(() =>
+      assertWorkerRoutesMatchRegistry(
+        'avalon',
+        ['/api/games/avalon/assistant', '/api/games/avalon/extra'],
+        declared,
+      ),
+    ).toThrow('undeclared [/api/games/avalon/extra], unserved []');
   });
 
   it('binds the concrete Werewolf engine, codec, and schemas', () => {

@@ -2,6 +2,8 @@
  * Assistant chat service: posts one structured ask to the game's assistant route on the API Worker
  * and streams the reply (OpenAI-compatible SSE from Gemini).
  *
+ * The request goes through `ApiClient.stream` (bearer, 401 refresh, deadline, error envelope), so
+ * every failure arrives as an `ApiError` and is mapped here exactly once to what the player sees.
  * The client sends the viewer's context, the recent history and the ask; the Worker builds every
  * prompt. This module never sees a system prompt, an API key or game state.
  */
@@ -9,31 +11,33 @@
 import { GAME_REGISTRY } from '@game-judge/game-engine/games/registry';
 import {
   ASSISTANT_MAX_HISTORY_MESSAGES,
+  type AssistantFailureReason,
   type AssistantHistoryMessage,
   getAssistantRoutePath,
+  isAssistantFailureReason,
 } from '@game-judge/game-engine/platform/assistant';
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import { z } from 'zod';
 
-import { API_BASE_URL } from '@/config/api';
-import { NETWORK_ERROR } from '@/config/errorMessages';
+import { NETWORK_ERROR, SESSION_EXPIRED } from '@/config/errorMessages';
+import { ApiError } from '@/platform/http/ApiError';
 import { apiClient } from '@/platform/http/client';
-import { composeAbortSignals, createTimeoutSignal } from '@/utils/abortSignal';
 import { log } from '@/utils/logger';
 
 const serviceLog = log.extend('Assistant');
 
 const REQUEST_TIMEOUT_MS = 30_000;
 const LOGGED_FRAME_LENGTH = 200;
+const DONE_FRAME = '[DONE]';
 
-/** Where a game's assistant lives; a game without the declared route cannot ask. */
-export function assistantEndpoint(gameType: GameType): string {
+/** The route path of a game's assistant; a game without the declared route cannot ask. */
+export function assistantRoutePath(gameType: GameType): string {
   const path = getAssistantRoutePath(gameType);
   const declared: readonly string[] = GAME_REGISTRY[gameType].httpRoutes;
   if (!declared.includes(path)) {
     throw new Error(`[FAIL-FAST] ${gameType} declares no assistant route`);
   }
-  return `${API_BASE_URL}${path}`;
+  return path;
 }
 
 /** Where the ask was made: the log fields every failure carries (never the player's words). */
@@ -56,26 +60,30 @@ export interface AssistantFailure {
   readonly message: string;
 }
 
-export type AssistantStreamChunk =
-  | { readonly type: 'delta'; readonly content: string }
-  | { readonly type: 'done' }
-  | { readonly type: 'failed'; readonly failure: AssistantFailure };
-
-const failureBodySchema = z.strictObject({ success: z.literal(false), reason: z.string() });
+/**
+ * How one ask ended. `cancelled` is the caller's own abort (closing the window, a newer ask);
+ * the text already delivered through `onDelta` is the caller's to keep.
+ */
+export type AssistantAskOutcome =
+  | { readonly kind: 'answered' }
+  | { readonly kind: 'failed'; readonly failure: AssistantFailure }
+  | { readonly kind: 'cancelled' };
 
 const SEND_FAILED = '发送失败';
-const UNAVAILABLE_MESSAGE = 'AI 服务暂时不可用，请稍后重试';
 
-/** The reasons the Worker answers with (`platform/ai/assistantRoute.ts`, `http/rateLimit.ts`). */
-const FAILURES: Readonly<Record<string, AssistantFailure>> = {
-  RATE_LIMITED: { tone: 'notice', title: '问得太快了', message: '稍等一会儿再问' },
-  QUOTA_EXHAUSTED: { tone: 'notice', title: '今天的额度用完了', message: '明天再来问吧' },
-  AI_UNAVAILABLE: { tone: 'error', title: SEND_FAILED, message: UNAVAILABLE_MESSAGE },
-};
-const GENERIC_FAILURE: AssistantFailure = {
+const UNAVAILABLE: AssistantFailure = {
   tone: 'error',
   title: SEND_FAILED,
-  message: UNAVAILABLE_MESSAGE,
+  message: 'AI 服务暂时不可用，请稍后重试',
+};
+const STREAM_CUT: AssistantFailure = { tone: 'error', title: '回答中断', message: '请稍后重试' };
+
+/** Every reason the assistant route answers with (`ASSISTANT_FAILURE_REASONS`). */
+const ROUTE_FAILURES: Readonly<Record<AssistantFailureReason, AssistantFailure>> = {
+  RATE_LIMITED: { tone: 'notice', title: '问得太快了', message: '稍等一会儿再问' },
+  QUOTA_EXHAUSTED: { tone: 'notice', title: '今天的额度用完了', message: '明天再来问吧' },
+  AI_UNAVAILABLE: UNAVAILABLE,
+  GEMINI_REQUEST_REJECTED: UNAVAILABLE,
 };
 
 /** One SSE data frame of the OpenAI-compatible stream (external provider payload). */
@@ -83,139 +91,163 @@ const streamFrameSchema = z.object({
   choices: z.array(z.object({ delta: z.object({ content: z.string().optional() }) })),
 });
 
-/** A frame the stream cannot be read past: the reply is cut off. */
-export class AssistantStreamError extends Error {
-  override readonly name = 'AssistantStreamError';
-}
+/** jsonBody's 400 (`platform/http/jsonBody.ts`): `detail` says what the schema rejected. */
+const validationDetailSchema = z.object({ detail: z.string() });
 
-async function readFailure(
-  response: Response,
-  scope: AssistantAskScope,
-): Promise<AssistantFailure> {
-  const parsed = failureBodySchema.safeParse(await response.json());
-  if (!parsed.success) {
-    serviceLog.error('Assistant failure body carries no reason', {
-      ...scope,
-      reason: 'response_invalid',
-      status: response.status,
-    });
-    return GENERIC_FAILURE;
+/** The reply text of one data frame, or null when the frame cannot be read. */
+function readDelta(data: string): string | null {
+  let value: unknown;
+  try {
+    value = JSON.parse(data);
+  } catch (error) {
+    if (error instanceof SyntaxError) return null;
+    throw error;
   }
-  const { reason } = parsed.data;
-  const failure = FAILURES[reason];
-  if (failure === undefined) {
-    serviceLog.error('Assistant request failed', { ...scope, reason, status: response.status });
-    return GENERIC_FAILURE;
-  }
-  serviceLog.warn('Assistant request refused', { ...scope, reason, status: response.status });
-  return failure;
-}
-
-function readDelta(data: string, scope: AssistantAskScope): string {
-  const frame = (() => {
-    try {
-      return streamFrameSchema.safeParse(JSON.parse(data));
-    } catch (error) {
-      if (error instanceof SyntaxError) return null;
-      throw error;
-    }
-  })();
-  if (frame === null || !frame.success) {
-    serviceLog.error('Assistant stream frame is invalid', {
-      ...scope,
-      reason: 'stream_frame_invalid',
-      frame: data.slice(0, LOGGED_FRAME_LENGTH),
-    });
-    throw new AssistantStreamError('Assistant stream frame is invalid');
-  }
+  const frame = streamFrameSchema.safeParse(value);
+  if (!frame.success) return null;
   return frame.data.choices.map((choice) => choice.delta.content ?? '').join('');
 }
 
+/** Reads the SSE body until `[DONE]`; a bad frame or an end before it is a cut-off reply. */
+async function consumeReply(
+  chunks: AsyncIterable<string>,
+  scope: AssistantAskScope,
+  onDelta: (text: string) => void,
+): Promise<AssistantAskOutcome> {
+  let buffer = '';
+  for await (const chunk of chunks) {
+    buffer += chunk;
+    const lines = buffer.split('\n');
+    // The last line may be incomplete; it waits for the next chunk.
+    buffer = lines.pop() ?? '';
+    for (const line of lines) {
+      const trimmed = line.trim();
+      // SSE blank separators, comments and non-data fields carry no reply text.
+      if (!trimmed.startsWith('data: ')) continue;
+      const data = trimmed.slice('data: '.length);
+      if (data === DONE_FRAME) return { kind: 'answered' };
+      const delta = readDelta(data);
+      if (delta === null) {
+        serviceLog.error('Assistant stream frame is invalid', {
+          ...scope,
+          reason: 'stream_frame_invalid',
+          frame: data.slice(0, LOGGED_FRAME_LENGTH),
+        });
+        return { kind: 'failed', failure: STREAM_CUT };
+      }
+      if (delta.length > 0) onDelta(delta);
+    }
+  }
+  serviceLog.error('Assistant stream ended before [DONE]', {
+    ...scope,
+    reason: 'stream_interrupted',
+    pending: buffer.slice(0, LOGGED_FRAME_LENGTH),
+  });
+  return { kind: 'failed', failure: STREAM_CUT };
+}
+
+function classifyHttpFailure(error: ApiError, scope: AssistantAskScope): AssistantAskOutcome {
+  const fields = { ...scope, status: error.status, reason: error.reason };
+  // requireAuth's 401 survived the refresh retry: the session is gone.
+  if (error.status === 401) {
+    serviceLog.warn('Assistant ask unauthorized', fields);
+    return {
+      kind: 'failed',
+      failure: { tone: 'error', title: SEND_FAILED, message: SESSION_EXPIRED },
+    };
+  }
+  const { reason } = error;
+  if (reason !== null && isAssistantFailureReason(reason)) {
+    const failure = ROUTE_FAILURES[reason];
+    if (failure.tone === 'notice') serviceLog.warn('Assistant ask refused', fields);
+    else serviceLog.error('Assistant ask failed', fields);
+    return { kind: 'failed', failure };
+  }
+  // A body the route itself never answers: jsonBody's VALIDATION_ERROR (the client sent what the
+  // schema rejects), the Worker's 404 (route not deployed), or a non-JSON body (an edge 502 page,
+  // which ApiClient reads as SERVER_ERROR with no body).
+  const detail = validationDetailSchema.safeParse(error.body);
+  serviceLog.error(
+    'Assistant ask failed with an unexpected response',
+    {
+      ...fields,
+      reason: error.body === null ? 'response_invalid' : reason,
+      detail: detail.success ? detail.data.detail : null,
+    },
+    error,
+  );
+  return { kind: 'failed', failure: UNAVAILABLE };
+}
+
+/** The one mapping from a request failure to what the player sees, with its log line. */
+function classifyFailure(error: ApiError, scope: AssistantAskScope): AssistantAskOutcome {
+  const fields = { ...scope, status: error.status };
+  switch (error.kind) {
+    case 'aborted':
+      return { kind: 'cancelled' };
+    case 'timeout':
+      serviceLog.warn('Assistant request timed out', { ...fields, reason: 'timeout' });
+      return {
+        kind: 'failed',
+        failure: { tone: 'error', title: SEND_FAILED, message: 'AI 响应超时，请稍后重试' },
+      };
+    case 'network':
+      // A status means the reply had started: the connection broke mid-stream.
+      if (error.status !== null) {
+        serviceLog.warn(
+          'Assistant stream broke',
+          { ...fields, reason: 'stream_interrupted' },
+          error,
+        );
+        return { kind: 'failed', failure: STREAM_CUT };
+      }
+      serviceLog.warn(
+        'Assistant request failed (network)',
+        { ...fields, reason: 'network' },
+        error,
+      );
+      return {
+        kind: 'failed',
+        failure: { tone: 'error', title: SEND_FAILED, message: NETWORK_ERROR },
+      };
+    case 'contract':
+      serviceLog.error(
+        'Assistant reply is not an event stream',
+        { ...fields, reason: 'response_invalid', body: error.body },
+        error,
+      );
+      return { kind: 'failed', failure: UNAVAILABLE };
+    case 'http':
+      return classifyHttpFailure(error, scope);
+  }
+}
+
 /**
- * Streams the reply to one ask. Callers consume with `for await`; an abort from `signal`
- * propagates as an `AbortError`, an unreadable frame as `AssistantStreamError`.
+ * Asks once and streams the reply text into `onDelta`. Resolves with how the ask ended; only a
+ * programming error rejects.
  */
-export async function* streamAssistantReply(
+export async function askAssistant(
   scope: AssistantAskScope,
   body: AssistantRequestBody,
   signal: AbortSignal,
-): AsyncGenerator<AssistantStreamChunk> {
+  onDelta: (text: string) => void,
+): Promise<AssistantAskOutcome> {
   if (body.history.length > ASSISTANT_MAX_HISTORY_MESSAGES) {
     throw new Error('[FAIL-FAST] Assistant history exceeds the shared limit');
   }
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  // A stream cannot be replayed after a 401 refresh, so it sends the current token as-is.
-  const token = apiClient.currentAccessToken();
-  if (token) headers['Authorization'] = `Bearer ${token}`;
-
-  const signalComposition = composeAbortSignals([signal, createTimeoutSignal(REQUEST_TIMEOUT_MS)]);
-  let response: Response;
   try {
-    response = await fetch(assistantEndpoint(scope.gameType), {
+    return await apiClient.stream({
       method: 'POST',
-      headers,
-      body: JSON.stringify(body),
-      signal: signalComposition.signal,
+      path: assistantRoutePath(scope.gameType),
+      auth: 'required',
+      idempotent: false,
+      body: { context: body.context, history: body.history, ask: body.ask },
+      timeoutMs: REQUEST_TIMEOUT_MS,
+      signal,
+      consume: (chunks) => consumeReply(chunks, scope, onDelta),
     });
   } catch (error) {
-    signalComposition.dispose();
-    if (error instanceof Error && error.name === 'AbortError') throw error;
-    if (error instanceof Error && error.name === 'TimeoutError') {
-      serviceLog.warn('Assistant request timed out', { ...scope, reason: 'timeout' });
-      yield {
-        type: 'failed',
-        failure: { tone: 'error', title: SEND_FAILED, message: 'AI 响应超时，请稍后重试' },
-      };
-      return;
-    }
-    serviceLog.warn('Assistant request failed (network)', { ...scope, reason: 'network' }, error);
-    yield {
-      type: 'failed',
-      failure: { tone: 'error', title: SEND_FAILED, message: NETWORK_ERROR },
-    };
-    return;
+    if (error instanceof ApiError) return classifyFailure(error, scope);
+    throw error;
   }
-
-  if (!response.ok) {
-    try {
-      yield { type: 'failed', failure: await readFailure(response, scope) };
-    } finally {
-      signalComposition.dispose();
-    }
-    return;
-  }
-
-  if (response.body === null) {
-    signalComposition.dispose();
-    throw new Error('[FAIL-FAST] Assistant stream response has no body');
-  }
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      // The last line may be incomplete; it waits for the next chunk.
-      buffer = lines.pop() ?? '';
-      for (const line of lines) {
-        const trimmed = line.trim();
-        // SSE blank separators, comments and non-data fields carry no reply text.
-        if (trimmed.length === 0 || !trimmed.startsWith('data: ')) continue;
-        const data = trimmed.slice('data: '.length);
-        if (data === '[DONE]') {
-          yield { type: 'done' };
-          return;
-        }
-        const delta = readDelta(data, scope);
-        if (delta.length > 0) yield { type: 'delta', content: delta };
-      }
-    }
-  } finally {
-    reader.releaseLock();
-    signalComposition.dispose();
-  }
-  yield { type: 'done' };
 }

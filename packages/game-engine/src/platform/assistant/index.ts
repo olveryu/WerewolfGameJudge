@@ -14,7 +14,12 @@ import type { GameType } from '../protocol/gameTypes';
 export const ASSISTANT_MAX_HISTORY_MESSAGES = 6;
 /** Longest chat message a player can type (the input's `maxLength`). */
 export const ASSISTANT_MAX_CHAT_TEXT_LENGTH = 500;
-/** Longest history entry: an earlier reply, bounded by the largest reply budget. */
+/**
+ * Longest history entry the Worker accepts. A reply's budget is in tokens, which bound no character
+ * count, so a reply can be longer than this: the history is context for the next answer, not a
+ * transcript, and `toAssistantHistory` sends each earlier message cut to this length. This bounds
+ * what one ask can make the Worker forward upstream (OWASP LLM10, unbounded consumption).
+ */
 export const ASSISTANT_MAX_HISTORY_CONTENT_LENGTH = 8000;
 
 export const assistantHistoryMessageSchema = z.strictObject({
@@ -22,6 +27,38 @@ export const assistantHistoryMessageSchema = z.strictObject({
   content: z.string().min(1).max(ASSISTANT_MAX_HISTORY_CONTENT_LENGTH),
 });
 export type AssistantHistoryMessage = z.infer<typeof assistantHistoryMessageSchema>;
+
+/**
+ * The history one ask sends: the most recent messages, each cut to the length the Worker accepts.
+ * The client builds it only here, so an earlier reply of any length never invalidates the next ask.
+ */
+export function toAssistantHistory(
+  messages: readonly { readonly role: AssistantHistoryMessage['role']; readonly content: string }[],
+): AssistantHistoryMessage[] {
+  return messages.slice(-ASSISTANT_MAX_HISTORY_MESSAGES).map(({ role, content }) => {
+    if (content.length === 0) {
+      throw new Error('[FAIL-FAST] Assistant history message is empty');
+    }
+    return { role, content: content.slice(0, ASSISTANT_MAX_HISTORY_CONTENT_LENGTH) };
+  });
+}
+
+/**
+ * The failure reasons an assistant route answers with besides the platform's own (`requireAuth`
+ * 401, `jsonBody` 400 `VALIDATION_ERROR`, the 404 for an undeclared route). The Worker answers
+ * only these and the client maps every one of them.
+ */
+export const ASSISTANT_FAILURE_REASONS = [
+  'RATE_LIMITED',
+  'QUOTA_EXHAUSTED',
+  'AI_UNAVAILABLE',
+  'GEMINI_REQUEST_REJECTED',
+] as const;
+export type AssistantFailureReason = (typeof ASSISTANT_FAILURE_REASONS)[number];
+
+export function isAssistantFailureReason(reason: string): reason is AssistantFailureReason {
+  return ASSISTANT_FAILURE_REASONS.some((candidate) => candidate === reason);
+}
 
 /** The ask every assistant accepts: what the player typed or tapped. */
 export const assistantChatAskSchema = z.strictObject({

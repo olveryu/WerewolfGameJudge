@@ -3,8 +3,8 @@
  *
  * One instance, constructed once with its dependencies; no module-level mutable state.
  * Responsibilities: bearer injection, deadline, network retry for idempotent requests,
- * strict JSON/binary response decoding, single-flight refresh on 401, and token freshness
- * for non-HTTP consumers (WebSocket upgrade). Every failure is an `ApiError`.
+ * strict JSON/binary/event-stream response decoding, single-flight refresh on 401, and token
+ * freshness for non-HTTP consumers (WebSocket upgrade). Every failure is an `ApiError`.
  */
 import {
   isAccessTokenClaimsExpired,
@@ -40,6 +40,17 @@ interface BaseRequestSpec {
 
 export interface JsonRequestSpec<T> extends BaseRequestSpec {
   readonly decode: (value: unknown) => T;
+}
+
+/**
+ * A POST whose 2xx body is a server-sent event stream. `consume` reads the decoded text chunks
+ * under the same deadline and signal; the request goes through the same bearer, 401 refresh and
+ * error envelope as every other request (the stream is only read once the final response is a
+ * 2xx). A body that breaks mid-stream is a `network` ApiError; returning early cancels the body.
+ */
+export interface StreamRequestSpec<T> extends BaseRequestSpec {
+  readonly method: 'POST';
+  readonly consume: (chunks: AsyncIterable<string>) => Promise<T>;
 }
 
 export interface BinaryRequestSpec extends BaseRequestSpec {
@@ -88,6 +99,39 @@ function readErrorReason(body: unknown): string | null {
   return reason ?? middlewareError;
 }
 
+/** The body's decoded text; a read failure is a `network` ApiError (#send reclassifies aborts). */
+async function* readTextChunks(
+  body: ReadableStream<Uint8Array>,
+  path: string,
+  status: number,
+): AsyncGenerator<string> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let finished = false;
+  try {
+    while (true) {
+      let result: ReadableStreamReadResult<Uint8Array>;
+      try {
+        result = await reader.read();
+      } catch (cause) {
+        finished = true;
+        throw new ApiError({ kind: 'network', path, status, cause });
+      }
+      if (result.done) {
+        finished = true;
+        const tail = decoder.decode();
+        if (tail.length > 0) yield tail;
+        return;
+      }
+      yield decoder.decode(result.value, { stream: true });
+    }
+  } finally {
+    // A consumer that stops early (the reply ended) releases the connection.
+    if (!finished) await reader.cancel();
+    reader.releaseLock();
+  }
+}
+
 function wait(delayMs: number, signal: AbortSignal, path: string): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) {
@@ -130,9 +174,9 @@ export class ApiClient {
     );
   }
 
-  /** Current access token without freshness guarantees (streaming endpoints that cannot refresh). */
-  currentAccessToken(): string | null {
-    return this.#options.tokens.accessToken;
+  /** Send a request whose 2xx body is an event stream read by `spec.consume`. */
+  async stream<T>(spec: StreamRequestSpec<T>): Promise<T> {
+    return this.#execute(spec, (response) => this.#readStream(response, spec.path, spec.consume));
   }
 
   /**
@@ -333,6 +377,24 @@ export class ApiClient {
     } catch (cause) {
       throw new ApiError({ kind: 'contract', path, status: response.status, body: value, cause });
     }
+  }
+
+  async #readStream<T>(
+    response: Response,
+    path: string,
+    consume: (chunks: AsyncIterable<string>) => Promise<T>,
+  ): Promise<T> {
+    const contentType = response.headers.get('content-type') ?? '';
+    if (!contentType.startsWith('text/event-stream') || response.body === null) {
+      throw new ApiError({
+        kind: 'contract',
+        path,
+        status: response.status,
+        body: { contentType, hasBody: response.body !== null },
+        cause: new Error('Successful response is not an event stream'),
+      });
+    }
+    return consume(readTextChunks(response.body, path, response.status));
   }
 
   async #readBinary(response: Response, path: string, contentType: string): Promise<ArrayBuffer> {

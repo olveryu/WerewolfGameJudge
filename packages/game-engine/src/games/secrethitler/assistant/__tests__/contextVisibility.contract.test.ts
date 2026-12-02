@@ -1,11 +1,18 @@
 /**
- * Contract: the Secret Hitler assistant context is a projection of the viewer's own view model,
- * for every reachable phase and every seat. It never carries another seat's identity the view
- * model does not show that viewer (night teammates only for the fascists, the investigation
- * result only for its president).
+ * Contract: the Secret Hitler assistant context carries exactly what the rules let the viewer
+ * know. Expectations are derived here from the dealt identities and the written rules, never from
+ * the engine's own visibility code, so a leak in the engine or the context builder fails this test.
+ *
+ * Rules (each cited at the engine source that implements it):
+ * - At night, fascists know every other fascist and Hitler; Hitler knows them only at 5–6 players;
+ *   liberals know no one (`domain/rules.ts:111-123`, night only `domain/visibility.ts:210-213`).
+ * - The president holds the 3-card hand, the chancellor the 2-card hand, also while answering a
+ *   veto (`domain/visibility.ts:120-134`).
+ * - A policy peek goes only to its president (`domain/visibility.ts:234-239`).
+ * - An investigation result goes only to the investigating president
+ *   (`domain/visibility.ts:202-209`).
  */
 
-import { expectContextProjectsViewModel } from '../../../../platform/assistant/__tests__/contextProjection';
 import {
   confirmResult,
   currentPhase,
@@ -20,7 +27,11 @@ import {
 import { getSecrethitlerViewModel } from '../../domain/visibility';
 import type { SecrethitlerState } from '../../state/types';
 import { SECRETHITLER_PHASES } from '../../state/types';
-import { buildSecrethitlerAssistantContext, secrethitlerAssistantContextSchema } from '../context';
+import {
+  buildSecrethitlerAssistantContext,
+  type SecrethitlerAssistantContext,
+  secrethitlerAssistantContextSchema,
+} from '../context';
 
 const PLAYERS = 7;
 
@@ -85,9 +96,10 @@ function governByHand(current: SecrethitlerTestGame): void {
   enactPolicy(current, 'fascist');
 }
 
-function playedStates(): SecrethitlerState[] {
-  const states: SecrethitlerState[] = [];
-
+function playedGames(): {
+  readonly small: SecrethitlerState[];
+  readonly large: SecrethitlerState[];
+} {
   // Veto: five fascist policies unlock it, then the chancellor asks the president.
   const veto = recordedGame(5, 'veto-seed');
   enterElection(veto.current);
@@ -113,39 +125,105 @@ function playedStates(): SecrethitlerState[] {
     chancellor.userId,
     chancellor.controlledSeat,
   );
-  states.push(...veto.states);
 
   // Setup, night, a recorded government, powers and the fascist win.
   const first = recordedGame(PLAYERS, 'assistant-context');
   enterElection(first.current);
   governByHand(first.current);
   driveToPolicyCount(first.current, 'fascist', 6);
-  states.push(...first.states);
-
-  return states;
+  return { small: veto.states, large: first.states };
 }
 
-const states = playedStates();
+const games = playedGames();
+const states = [...games.small, ...games.large];
+
+type Secrets = Pick<
+  SecrethitlerAssistantContext,
+  'myIdentity' | 'knownFascists' | 'myHand' | 'policyPreview' | 'myInvestigation'
+>;
+
+/** What the rules let `seat` know in `state`, from the dealt identities alone. */
+function expectedSecrets(state: SecrethitlerState, seat: number): Secrets {
+  const { phase, identities } = state;
+  const identity = identities[seat] ?? null;
+  const hitlerSeesTeam = state.config.numberOfPlayers <= 6;
+  const knows =
+    phase.kind === 'night' && (identity === 'fascist' || (identity === 'hitler' && hitlerSeesTeam));
+  const knownFascists = knows
+    ? Object.entries(identities).flatMap(([other, role]) =>
+        Number(other) !== seat && role !== 'liberal'
+          ? [{ seat: Number(other), identity: role }]
+          : [],
+      )
+    : [];
+  let myHand: Secrets['myHand'] = null;
+  if (phase.kind === 'legislativePresident' && phase.presidentSeat === seat)
+    myHand = [...phase.hand];
+  if (
+    (phase.kind === 'legislativeChancellor' || phase.kind === 'vetoResponse') &&
+    phase.chancellorSeat === seat
+  ) {
+    myHand = [...phase.hand];
+  }
+  const policyPreview =
+    phase.kind === 'executive' && phase.power === 'policyPeek' && phase.presidentSeat === seat
+      ? [...phase.preview]
+      : null;
+  let myInvestigation: Secrets['myInvestigation'] = null;
+  if (phase.kind === 'investigationResult' && phase.presidentSeat === seat) {
+    const target = state.lastInvestigation?.targetSeat;
+    const targetRole = target === undefined ? undefined : identities[target];
+    if (target === undefined || targetRole === undefined) throw new Error('No investigated seat');
+    myInvestigation = {
+      targetSeat: target,
+      faction: targetRole === 'liberal' ? 'liberal' : 'fascist',
+    };
+  }
+  return { myIdentity: identity, knownFascists, myHand, policyPreview, myInvestigation };
+}
+
+function contextOf(state: SecrethitlerState, seat: number): SecrethitlerAssistantContext {
+  return secrethitlerAssistantContextSchema.parse(
+    buildSecrethitlerAssistantContext(getSecrethitlerViewModel(state, seat)),
+  );
+}
+
+function hitlerAtNight(played: readonly SecrethitlerState[]) {
+  const night = played.find((state) => state.phase.kind === 'night');
+  if (night === undefined) throw new Error('The fixture skipped the night');
+  const hitler = Object.entries(night.identities).find(([, role]) => role === 'hitler');
+  if (hitler === undefined) throw new Error('No Hitler dealt');
+  return contextOf(night, Number(hitler[0]));
+}
 
 describe('Secret Hitler assistant context visibility', () => {
-  it('the played fixtures reach every phase', () => {
+  it('the played fixtures reach every phase, a policy peek and an investigation', () => {
     expect(new Set(states.map((state) => state.phase.kind))).toEqual(new Set(SECRETHITLER_PHASES));
+    expect(
+      states.some(
+        (state) => state.phase.kind === 'executive' && state.phase.power === 'policyPeek',
+      ),
+    ).toBe(true);
+    expect(games.small[0]?.config.numberOfPlayers).toBe(5);
+    expect(games.large[0]?.config.numberOfPlayers).toBe(PLAYERS);
   });
 
-  it('projects only the viewer’s own view model, for every phase and seat', () => {
+  it('gives each seat exactly the secrets the rules allow, in every played state', () => {
     for (const state of states) {
       for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
-        const viewModel = getSecrethitlerViewModel(state, seat);
-        const context = secrethitlerAssistantContextSchema.parse(
-          buildSecrethitlerAssistantContext(viewModel),
+        const { myIdentity, knownFascists, myHand, policyPreview, myInvestigation } = contextOf(
+          state,
+          seat,
         );
-        expectContextProjectsViewModel(context, viewModel, {
-          derived: [state.config.numberOfPlayers],
-        });
-        for (const known of context.knownFascists) {
-          expect(viewModel.knownFascists).toContainEqual(expect.objectContaining(known));
-        }
+        expect({ myIdentity, knownFascists, myHand, policyPreview, myInvestigation }).toEqual(
+          expectedSecrets(state, seat),
+        );
       }
     }
+  });
+
+  it('lets Hitler know his team at 5 players and not at 7', () => {
+    expect(hitlerAtNight(games.small).knownFascists).not.toEqual([]);
+    expect(hitlerAtNight(games.large).knownFascists).toEqual([]);
   });
 });
