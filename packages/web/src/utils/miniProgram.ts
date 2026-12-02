@@ -22,13 +22,54 @@ declare global {
   }
 }
 
+const JSSDK_URL = 'https://res.wx.qq.com/open/js/jweixin-1.3.2.js';
+const WX_AUTO_LOGIN_ATTEMPT_KEY = 'wx_auto_login_attempt_at';
+const WX_AUTO_LOGIN_RETRY_DELAY_MS = 120_000;
+
 let cachedIsMiniProgram: boolean | null = null;
+let miniProgramSdkLoad: Promise<void> | null = null;
 
 /** Whether the page runs inside a WeChat mini-program web-view. */
 export function isMiniProgram(): boolean {
   cachedIsMiniProgram ??=
     /miniProgram/i.test(navigator.userAgent) || window.__wxjs_environment === 'miniprogram';
   return cachedIsMiniProgram;
+}
+
+/** Loads the WeChat JSSDK once and waits until its mini-program bridge is available. */
+export function ensureMiniProgramSdk(): Promise<void> {
+  if (window.wx?.miniProgram) return Promise.resolve();
+  if (miniProgramSdkLoad !== null) return miniProgramSdkLoad;
+
+  const script = document.createElement('script');
+  script.src = JSSDK_URL;
+  miniProgramSdkLoad = new Promise((resolve, reject) => {
+    script.addEventListener(
+      'load',
+      () => {
+        if (window.wx?.miniProgram) {
+          miniProgramSdkLoad = null;
+          resolve();
+          return;
+        }
+        script.remove();
+        miniProgramSdkLoad = null;
+        reject(new Error('WeChat JSSDK loaded without the mini-program bridge'));
+      },
+      { once: true },
+    );
+    script.addEventListener(
+      'error',
+      () => {
+        script.remove();
+        miniProgramSdkLoad = null;
+        reject(new Error('Failed to load the WeChat JSSDK'));
+      },
+      { once: true },
+    );
+    document.head.append(script);
+  });
+  return miniProgramSdkLoad;
 }
 
 /** Relaunches the mini-program at `url`; needs the JSSDK, which the entry loads inside it. */
@@ -46,12 +87,33 @@ export function wxReLaunch(): void {
 const WX_CLAIM_NONCE_KEY = 'wx_claim_nonce';
 
 /** Returns the stored claim nonce, creating one on first call. */
-export function getOrCreateClaimNonce(): string {
+function getOrCreateClaimNonce(): string {
   const existing = localStorage.getItem(WX_CLAIM_NONCE_KEY);
   if (existing) return existing;
   const nonce = crypto.randomUUID();
   localStorage.setItem(WX_CLAIM_NONCE_KEY, nonce);
   return nonce;
+}
+
+/** Starts automatic login once per retry window, preventing failed claims from relaunching forever. */
+export function beginAutomaticWechatLoginAttempt(): boolean {
+  const lastAttemptAt = Number(localStorage.getItem(WX_AUTO_LOGIN_ATTEMPT_KEY));
+  const elapsed = Date.now() - lastAttemptAt;
+  if (
+    Number.isSafeInteger(lastAttemptAt) &&
+    lastAttemptAt > 0 &&
+    elapsed >= 0 &&
+    elapsed < WX_AUTO_LOGIN_RETRY_DELAY_MS
+  ) {
+    return false;
+  }
+  localStorage.setItem(WX_AUTO_LOGIN_ATTEMPT_KEY, String(Date.now()));
+  return true;
+}
+
+/** Allows a fresh automatic attempt after a successful login or an explicit retry. */
+export function clearAutomaticWechatLoginAttempt(): void {
+  localStorage.removeItem(WX_AUTO_LOGIN_ATTEMPT_KEY);
 }
 
 /**
@@ -61,6 +123,12 @@ export function getOrCreateClaimNonce(): string {
 export function wxReLaunchWithNonce(nonce: string): void {
   const url = encodeURIComponent(window.location.href);
   reLaunchMiniProgram(`/pages/index/index?nonce=${encodeURIComponent(nonce)}&url=${url}`);
+}
+
+/** Waits for the native bridge before starting the existing claim flow. */
+export async function relaunchWithWechatLogin(): Promise<void> {
+  await ensureMiniProgramSdk();
+  wxReLaunchWithNonce(getOrCreateClaimNonce());
 }
 
 /** Reads the claim nonce the mini-program login flow left behind. */

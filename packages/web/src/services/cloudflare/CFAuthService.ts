@@ -28,7 +28,12 @@ import type {
 import { handleError } from '@/utils/errorPipeline';
 import { isAbortError, isNetworkError } from '@/utils/errorUtils';
 import { authLog } from '@/utils/logger';
-import { clearClaimNonce, isMiniProgram, readClaimNonce } from '@/utils/miniProgram';
+import {
+  clearAutomaticWechatLoginAttempt,
+  clearClaimNonce,
+  isMiniProgram,
+  readClaimNonce,
+} from '@/utils/miniProgram';
 import { withTimeout } from '@/utils/withTimeout';
 
 import {
@@ -409,6 +414,7 @@ export class CFAuthService implements IAuthService {
     this.#isAnonymous = user.is_anonymous;
     this.#hasWechat = user.has_wechat;
     this.#needsWechatLogin = false;
+    if (isMiniProgram()) clearAutomaticWechatLoginAttempt();
     storage.set(AUTH_USER_ID_KEY, user.id);
     storage.set(AUTH_IS_ANONYMOUS_KEY, user.is_anonymous);
     storage.set(AUTH_HAS_WECHAT_KEY, user.has_wechat);
