@@ -14,6 +14,7 @@ import {
 import { GAME_TYPES } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import { describe, expect, it } from 'vitest';
 
+import { avalonAssistantRoute } from '../avalon/assistant/routes';
 import { avalonPublicCommandSchema } from '../avalon/schemas';
 import {
   type RegisteredWorkerGameHttpRoute,
@@ -29,11 +30,12 @@ import {
   fibPublicCommandSchema,
 } from '../fibking/schemas';
 import { pictionaryMediaRoutes } from '../pictionary/mediaRoutes';
+import { secrethitlerAssistantRoute } from '../secrethitler/assistant/routes';
 import { secrethitlerPublicCommandSchema } from '../secrethitler/schemas';
 import { toolboxPresetRoutes } from '../toolbox/routes';
 import { undercoverInventoryRoutes } from '../undercover/routes';
 import { undercoverPublicCommandSchema } from '../undercover/schemas';
-import { werewolfAiChatRoutes } from '../werewolf/aiChat/routes';
+import { werewolfAssistantRoute } from '../werewolf/assistant/routes';
 import { werewolfEffectSchema } from '../werewolf/effects';
 import {
   werewolfCreateConfigSchema,
@@ -173,7 +175,9 @@ describe('Worker game catalog', () => {
 
   it('projects game-owned HTTP routes from the same catalog', () => {
     const routerByPath: Readonly<Record<string, RegisteredWorkerGameHttpRoute['router']>> = {
-      '/api/games/werewolf/ai-chat': werewolfAiChatRoutes,
+      '/api/games/werewolf/assistant': werewolfAssistantRoute.router,
+      '/api/games/avalon/assistant': avalonAssistantRoute.router,
+      '/api/games/secrethitler/assistant': secrethitlerAssistantRoute.router,
       '/api/games/pictionary/rooms': pictionaryMediaRoutes,
       '/api/games/undercover/inventory': undercoverInventoryRoutes,
       '/api/games/drawguess/rooms': drawGuessMediaRoutes,

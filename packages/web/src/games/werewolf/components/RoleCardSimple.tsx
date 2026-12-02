@@ -14,7 +14,8 @@ import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
-import { askAIAboutRole, useAIChatAvailable } from '@/games/werewolf/services/aiChatBridge';
+import { askWerewolfAssistantAboutRole } from '@/games/werewolf/assistant/werewolfAssistant';
+import { useAssistantAvailable } from '@/services/assistant/assistantBridge';
 import { TESTIDS } from '@/testids';
 import IconSparklesOutline from '~icons/ion/sparkles-outline';
 
@@ -55,13 +56,14 @@ export function RoleCardSimple({
   onBoardAction,
   onAskAI,
 }: RoleCardSimpleProps) {
-  const isAIChatAvailable = useAIChatAvailable();
+  const isAssistantAvailable = useAssistantAvailable('werewolf');
   // The card leaves showing the identity it showed after the caller has cleared it.
   const shown = useOverlayContent(visible && roleId !== null ? (activeVariant ?? roleId) : null);
   if (shown.content === null) return null;
   const role = toRevealRoleData(shown.content, { showRealIdentity, seerLabel });
   const handleAskAI =
-    onAskAI ?? (isAIChatAvailable ? (id: RoleId) => askAIAboutRole(id, onClose) : undefined);
+    onAskAI ??
+    (isAssistantAvailable ? (id: RoleId) => askWerewolfAssistantAboutRole(id, onClose) : undefined);
   const showVariantBar =
     variantIds !== undefined && variantIds.length > 1 && onVariantSelect !== undefined;
 

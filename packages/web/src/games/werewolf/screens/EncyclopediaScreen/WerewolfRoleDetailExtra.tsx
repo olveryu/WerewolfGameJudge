@@ -8,7 +8,8 @@ import { isValidRoleId } from '@game-judge/game-engine/games/werewolf/public';
 
 import { Chip } from '@/components/Chip';
 import type { EncyclopediaRoleEntry } from '@/features/encyclopedia/encyclopediaSource';
-import { askAIAboutRole, useAIChatAvailable } from '@/games/werewolf/services/aiChatBridge';
+import { askWerewolfAssistantAboutRole } from '@/games/werewolf/assistant/werewolfAssistant';
+import { useAssistantAvailable } from '@/services/assistant/assistantBridge';
 import IconSparklesOutline from '~icons/ion/sparkles-outline';
 
 export function WerewolfRoleDetailExtra({
@@ -18,16 +19,19 @@ export function WerewolfRoleDetailExtra({
   readonly entry: EncyclopediaRoleEntry;
   readonly onClose: () => void;
 }) {
-  const isAIChatAvailable = useAIChatAvailable();
+  const isAssistantAvailable = useAssistantAvailable('werewolf');
   const roleId = entry.id;
   if (!isValidRoleId(roleId)) {
     throw new Error(`[FAIL-FAST] Werewolf encyclopedia entry is not a role: ${roleId}`);
   }
-  if (!isAIChatAvailable) return null;
+  if (!isAssistantAvailable) return null;
 
   return (
     <span className="role-ai-anchor">
-      <Chip tone={entry.factionColorKey} onClick={() => askAIAboutRole(roleId, onClose)}>
+      <Chip
+        tone={entry.factionColorKey}
+        onClick={() => askWerewolfAssistantAboutRole(roleId, onClose)}
+      >
         <IconSparklesOutline aria-hidden />
         AI 攻略
       </Chip>

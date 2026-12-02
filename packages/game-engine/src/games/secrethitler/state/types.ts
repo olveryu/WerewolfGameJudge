@@ -66,7 +66,8 @@ export function isValidSecrethitlerConfig(config: SecrethitlerConfig): boolean {
   return isValidConfig(SECRETHITLER_CONFIG_SCHEMA, config);
 }
 
-export type SecrethitlerRole = 'liberal' | 'fascist' | 'hitler';
+export const SECRETHITLER_ROLES = ['liberal', 'fascist', 'hitler'] as const;
+export type SecrethitlerRole = (typeof SECRETHITLER_ROLES)[number];
 export type SecrethitlerFaction = 'liberal' | 'fascist';
 export type SecrethitlerPolicy = SecrethitlerFaction;
 export type SecrethitlerVote = 'ja' | 'nein';

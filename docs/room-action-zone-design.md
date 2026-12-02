@@ -161,8 +161,8 @@ mock 里并排做了五个方案：A 现行手牌、B 10 月版（座位直点 +
 
 - 行动区的交互（确认、待读信息、选择中）和座位提示由各游戏作为 `RoomShell` 的属性传入
   （`zoneInteraction`、`seatHint`、必填的 `stepHeading`），没有放进 `RoomShellModel`。
-- 狼人杀小助手气泡不按固定高度避让：行动区把自己的实际高度报给气泡，气泡出现在行动区上方，
-  行动区消失后回到原位。
+- 小助手浮钮不避让行动区（用户 2026-12-02 裁决，取代 c7af52ce6 的避让做法）：浮钮拖到哪停在哪，
+  唯一边界是屏幕安全区，行动区不上报高度、浮钮也不读任何房间界面。
 - 步骤提交没有送达（网络失败）时，确认或待读信息留在行动区供重试。
 - 瞎掰王对局中，房主的行动区写「点座位选择大聪明指认的玩家」，下面带一个次键「公布答案」；
   「重新抽词」在菜单的「主持」分区。结束后「查看结果」是菜单「本局」里的查询。
@@ -812,8 +812,8 @@ export interface RoomShellModel {
   `--size-hand-card-width`、`--size-hand-card-visible`、`--surface-hand-texture`、`--surface-hand-shadow`、
   `--layer-hand-raised`、`--layer-hand-reason`，以及 `colors.ts` 的 `handResourceInk`、`handResourcePaper`、
   `handHostInk`、`handHostPaper`、`handDangerInk`、`handDangerPaper`、`handDisabledVeil`。
-- 狼人杀小助手气泡（[bubbleLayout.ts](../packages/web/src/games/werewolf/components/AIChatBubble/bubbleLayout.ts)）
-  用常量 `ROOM_HAND_REACH` 避开手牌。行动区高度是变化的，改成避开行动区的实际高度（或固定在行动区上方的容器里）。
+- 小助手浮钮（[bubbleLayout.ts](../packages/web/src/features/assistant/model/bubbleLayout.ts)）原先按固定常量避开
+  手牌；现已不避让任何界面，只夹在屏幕安全区内（用户 2026-12-02 裁决）。
 
 ---
 
@@ -826,7 +826,6 @@ export interface RoomShellModel {
 | 行动区投影与交互类型                       | `model/RoomActionZone.ts`（`buildRoomActionZone`、`RoomZoneInteraction`） |
 | 菜单投影                                   | `model/RoomMenu.ts`（`buildRoomMenu`）                                    |
 | 操作形状与声明式确认                       | `model/RoomAction.ts`（`confirmation`）                                   |
-| 行动区高度上报（小助手气泡避让）           | `model/roomActionZoneReach.ts`                                            |
 | 行动区、菜单组件                           | `components/RoomActionZone.tsx`、`components/RoomMenuSheet.tsx`           |
 | 行动区的按键、就地确认、不可用提示         | `hooks/useRoomActionZone.ts`、`hooks/useZoneConfirmation.ts`              |
 | 步骤流程（座位即操作、就地确认、待读信息） | `steps/useStepInteraction.ts`                                             |

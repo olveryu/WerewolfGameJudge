@@ -14,6 +14,9 @@ export const ROOM_LOOKUP_LIMIT = 30;
 /** `ANONYMOUS_SIGNUP_LIMITER`: anonymous sign-ups per client address. */
 export const ANONYMOUS_SIGNUP_LIMIT = 5;
 
+/** `AI_ASSISTANT_LIMITER`: assistant asks per user, across every game. */
+export const AI_ASSISTANT_LIMIT = 10;
+
 /** Attempts guaranteed to be refused at least once for a budget of `limit` per window. */
 export function attemptsThatExhaust(limit: number): number {
   return 2 * limit + 1;

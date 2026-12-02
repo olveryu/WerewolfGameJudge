@@ -8,7 +8,7 @@ import {
 
 import { settleDueBusinessKey, settleDueDeliveryAt } from '../../platform/gameModules/settleDue';
 import { defineWorkerGameModule } from '../../platform/gameModules/workerModule';
-import { werewolfAiChatRoutes } from './aiChat/routes';
+import { werewolfAssistantRoute } from './assistant/routes';
 import { handleWerewolfEffect, werewolfEffectSchema } from './effects';
 import { getWerewolfPublicUserStats } from './publicUserStats';
 import {
@@ -25,12 +25,7 @@ export const werewolfWorkerModule = defineWorkerGameModule({
   publicCommandSchema: werewolfPublicCommandSchema,
   internalCommandSchema: werewolfInternalCommandSchema,
   effectSchema: werewolfEffectSchema,
-  httpRoutes: [
-    {
-      path: '/api/games/werewolf/ai-chat',
-      router: werewolfAiChatRoutes,
-    },
-  ],
+  httpRoutes: [werewolfAssistantRoute],
   parsePublicUserStats: parseWerewolfPublicStats,
   getPublicUserStats: getWerewolfPublicUserStats,
   getEffectBusinessKey: (effect, context) => {

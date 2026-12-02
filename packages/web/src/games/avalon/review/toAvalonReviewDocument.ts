@@ -12,6 +12,7 @@
  * it must have throws.
  */
 
+import { getAvalonRoleDisplayName } from '@game-judge/game-engine/games/avalon/public';
 import {
   AVALON_LADY_MIN_PLAYERS,
   AVALON_LADY_ROUNDS,
@@ -39,7 +40,7 @@ import type {
   RoomReviewDocument,
 } from '@/features/room/review/types';
 
-import { getAvalonFactionDisplayName, getAvalonRoleDisplayName } from '../model/avalonRoleDisplay';
+import { getAvalonFactionDisplayName } from '../model/avalonRoleDisplay';
 import {
   AVALON_INTERRUPTED_LABEL,
   AVALON_INTERRUPTED_NOTE,

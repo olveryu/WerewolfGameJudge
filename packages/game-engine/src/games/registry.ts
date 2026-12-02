@@ -80,7 +80,7 @@ export const GAME_REGISTRY = {
       settlementExportName: 'settleGameResults',
     },
     workerWorkflows: [],
-    httpRoutes: ['/api/games/werewolf/ai-chat'],
+    httpRoutes: ['/api/games/werewolf/assistant'],
   },
   avalon: {
     gameType: 'avalon',
@@ -89,7 +89,7 @@ export const GAME_REGISTRY = {
     isProduction: true,
     rewards: { policy: 'flat', ...GAME_COMPLETION_REWARDS.avalon },
     workerWorkflows: [],
-    httpRoutes: [],
+    httpRoutes: ['/api/games/avalon/assistant'],
   },
   drawguess: {
     gameType: 'drawguess',
@@ -173,7 +173,7 @@ export const GAME_REGISTRY = {
     isProduction: true,
     rewards: { policy: 'flat', ...GAME_COMPLETION_REWARDS.secrethitler },
     workerWorkflows: [],
-    httpRoutes: [],
+    httpRoutes: ['/api/games/secrethitler/assistant'],
   },
   decrypto: {
     gameType: 'decrypto',

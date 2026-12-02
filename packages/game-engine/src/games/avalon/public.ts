@@ -2,6 +2,14 @@
 
 export type { AudioEffect } from '../../platform/audio';
 export { getBotSeats, isBotOccupant, isBotSeat } from '../../platform/room/seating';
+export {
+  type AvalonAssistantAsk,
+  avalonAssistantAskSchema,
+  type AvalonAssistantContext,
+  avalonAssistantContextSchema,
+  avalonAssistantRequestSchema,
+  buildAvalonAssistantContext,
+} from './assistant/context';
 export type { AvalonCommand, AvalonInternalCommand, AvalonPublicCommand } from './commands/types';
 export {
   AVALON_REASONS,
@@ -49,6 +57,7 @@ export {
 } from './publicStats';
 export { AVALON_STATE_CODEC } from './state/codec';
 export { parseAvalonConfig, parseAvalonState } from './state/parseState';
+export { getAvalonRoleDisplayName } from './state/roleNames';
 export {
   AVALON_BOARDS,
   AVALON_CONFIG_SCHEMA,

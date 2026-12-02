@@ -2,12 +2,13 @@
 import type { RoleId } from '@game-judge/game-engine/games/werewolf/public';
 import { useState } from 'react';
 
-import { askAIAboutRole, useAIChatAvailable } from '@/games/werewolf/services/aiChatBridge';
+import { askWerewolfAssistantAboutRole } from '@/games/werewolf/assistant/werewolfAssistant';
+import { useAssistantAvailable } from '@/services/assistant/assistantBridge';
 
 /** Provides board role selection and the complete props for RoleCardSimple. */
 export function useBoardRolePreview() {
   const [previewRoleId, setPreviewRoleId] = useState<RoleId | null>(null);
-  const isAIChatAvailable = useAIChatAvailable();
+  const isAssistantAvailable = useAssistantAvailable('werewolf');
   const handlePreviewClose = () => setPreviewRoleId(null);
 
   return {
@@ -17,8 +18,8 @@ export function useBoardRolePreview() {
       roleId: previewRoleId,
       onClose: handlePreviewClose,
       showRealIdentity: true,
-      onAskAI: isAIChatAvailable
-        ? (roleId: RoleId) => askAIAboutRole(roleId, handlePreviewClose)
+      onAskAI: isAssistantAvailable
+        ? (roleId: RoleId) => askWerewolfAssistantAboutRole(roleId, handlePreviewClose)
         : undefined,
     },
   };

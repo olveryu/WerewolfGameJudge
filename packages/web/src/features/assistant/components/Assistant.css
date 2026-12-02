@@ -1,0 +1,402 @@
+/*
+ * Set inline by AssistantWindow on the element that reads them: the bubble's place and side
+ * (useBubbleDrag, bubbleLayout.ts) and the on-screen keyboard's height (useKeyboardHeight).
+ */
+@property --assistant-bubble-x {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --assistant-bubble-y {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --assistant-bubble-size {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --assistant-keyboard-height {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* Floating bubble */
+/* Placed by useBubbleDrag: the position and size come from bubbleLayout.ts as custom props. */
+.assistant-bubble-anchor {
+  position: fixed;
+  top: var(--assistant-bubble-y);
+  left: var(--assistant-bubble-x);
+  z-index: var(--layer-floating-control);
+  width: var(--assistant-bubble-size);
+  height: var(--assistant-bubble-size);
+}
+
+.assistant-bubble {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-micro);
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: var(--border-width) solid var(--color-border-light);
+  border-radius: var(--radius-round);
+  background: var(--color-surface);
+  background-image: var(--surface-button-texture);
+  box-shadow: var(--surface-button-shadow-light);
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.assistant-bubble[data-dragging='true'] {
+  cursor: grabbing;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .assistant-bubble {
+    transition: transform var(--duration-fast) ease-out;
+  }
+}
+
+.assistant-bubble:active {
+  box-shadow: var(--surface-button-shadow-pressed);
+  transform: translateY(var(--space-micro));
+}
+
+.assistant-bubble-icon {
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+  color: var(--color-primary);
+}
+
+.assistant-bubble-label {
+  color: var(--color-text-muted);
+  font-size: var(--font-caption-small);
+  line-height: var(--line-caption-small);
+  font-weight: var(--weight-semibold);
+}
+
+.assistant-pulse {
+  position: absolute;
+  inset: 0;
+  border: var(--border-width-thick) solid var(--color-primary);
+  border-radius: var(--radius-round);
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .assistant-pulse {
+    animation: assistant-pulse var(--duration-loop-slow) ease-out 3;
+  }
+}
+
+@keyframes assistant-pulse {
+  from {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+
+/* Chat dialog */
+.assistant-positioner {
+  position: fixed;
+  inset: 0;
+  padding-bottom: calc(var(--assistant-keyboard-height) + var(--space-small));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.assistant-window {
+  display: flex;
+  flex-direction: column;
+  width: min(calc(100vw - var(--space-xlarge)), 380px);
+  height: clamp(320px, 55vh, 600px);
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--surface-panel-shadow);
+}
+
+.assistant-window[data-state='open'] {
+  animation: assistant-fade var(--duration-base) ease-out;
+}
+
+@keyframes assistant-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.assistant-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-tight) var(--space-tight) var(--space-tight) var(--space-medium);
+  border-bottom: var(--border-width) solid var(--color-border);
+  background: var(--color-background);
+}
+
+.assistant-title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  font-weight: var(--weight-semibold);
+}
+
+.assistant-header-buttons {
+  display: flex;
+}
+
+/* Messages */
+.assistant-messages-wrapper {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.assistant-messages {
+  height: 100%;
+  padding: var(--space-small);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.assistant-message-row {
+  display: flex;
+  margin-bottom: var(--space-tight);
+}
+
+.assistant-message-row[data-role='user'] {
+  justify-content: flex-end;
+}
+
+.assistant-message {
+  max-width: 85%;
+  padding: var(--space-tight) var(--space-small);
+  border-radius: var(--radius-card-nested);
+  color: var(--color-text);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.assistant-message-row[data-role='user'] .assistant-message {
+  border-bottom-right-radius: var(--radius-tight);
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+}
+
+.assistant-message-row[data-role='assistant'] .assistant-message {
+  border-bottom-left-radius: var(--radius-tight);
+  background: var(--color-background);
+}
+
+.assistant-message-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.assistant-cursor {
+  display: inline-block;
+  margin-top: var(--space-micro);
+  color: var(--color-text-muted);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .assistant-cursor {
+    animation: assistant-blink var(--duration-loop) step-end infinite;
+  }
+}
+
+@keyframes assistant-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.assistant-typing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
+  padding: var(--space-small) var(--space-medium);
+  border-radius: var(--radius-card-nested);
+  border-bottom-left-radius: var(--radius-tight);
+  background: var(--color-background);
+}
+
+.assistant-typing-dot {
+  width: var(--space-small);
+  height: var(--space-small);
+  border-radius: var(--radius-round);
+  background: var(--color-text-muted);
+}
+
+/* The dots bob one after another, a stagger step apart (the first without delay). */
+@media (prefers-reduced-motion: no-preference) {
+  .assistant-typing-dot {
+    animation: assistant-typing var(--duration-loop) ease-in-out infinite;
+    animation-delay: calc((sibling-index() - 1) * var(--motion-stagger));
+  }
+}
+
+@keyframes assistant-typing {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: translateY(0);
+  }
+
+  50% {
+    opacity: 1;
+    transform: translateY(calc(-1 * var(--space-tight)));
+  }
+}
+
+.assistant-empty {
+  margin: 0;
+  padding: var(--space-large);
+  color: var(--color-text-muted);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  text-align: center;
+}
+
+/* Places the shared round key over the message list's corner. */
+.assistant-scroll-bottom {
+  position: absolute;
+  right: var(--space-small);
+  bottom: var(--space-small);
+}
+
+/* Markdown */
+.assistant-md-paragraph,
+.assistant-md-heading {
+  margin: 0;
+}
+
+.assistant-md-heading {
+  margin: var(--space-tight) 0 var(--space-micro);
+  font-weight: var(--weight-bold);
+}
+
+.assistant-md-heading[data-level='1'] {
+  font-size: var(--font-title);
+  line-height: var(--line-title);
+}
+
+.assistant-md-heading[data-level='2'] {
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
+}
+
+.assistant-md-heading[data-level='3'] {
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+}
+
+.assistant-md-empty-line {
+  height: var(--space-small);
+}
+
+.assistant-md-list-item {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: var(--space-micro);
+  padding-left: var(--space-tight);
+}
+
+.assistant-md-bullet {
+  flex-shrink: 0;
+  margin-right: var(--space-tight);
+}
+
+.assistant-md-list-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.assistant-md-code,
+.assistant-md-code-block {
+  background: var(--color-surface-hover);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-caption);
+}
+
+.assistant-md-code {
+  padding: 0 var(--space-micro);
+  border-radius: var(--radius-tight);
+}
+
+.assistant-md-code-block {
+  margin: var(--space-tight) 0;
+  padding: var(--space-small);
+  overflow-x: auto;
+  border-radius: var(--radius-inset);
+  line-height: var(--line-caption);
+  white-space: pre-wrap;
+}
+
+/* Quick questions */
+.assistant-quick-questions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-small);
+  min-height: 0;
+  max-height: 30%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-small);
+  border-top: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.assistant-quick-questions:empty {
+  display: none;
+}
+
+/* Suggestion chips, two per line; a long question stays on one line and ends in an ellipsis. */
+.assistant-quick-questions > * {
+  flex: 0 1 calc(50% - var(--space-small) / 2);
+  min-width: 0;
+}
+
+.assistant-quick-question-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Input */
+.assistant-input-row {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-end;
+  gap: var(--space-tight);
+  padding: var(--space-small);
+  border-top: var(--border-width) solid var(--color-border);
+  background: var(--color-background);
+}

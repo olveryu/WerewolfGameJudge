@@ -2,6 +2,7 @@
  * 把阿瓦隆权威状态投影到共享座位表与房间壳模型，不暴露私密信息。
  */
 
+import { getAvalonRoleDisplayName } from '@game-judge/game-engine/games/avalon/public';
 import {
   AVALON_BOARDS,
   AVALON_NIGHT_STEP_DEFINITIONS,
@@ -83,7 +84,6 @@ import {
 } from '@/features/room/review/roomReviewActions';
 import { TESTIDS } from '@/testids';
 
-import { getAvalonRoleDisplayName } from '../model/avalonRoleDisplay';
 import { getAvalonRoleMeta } from '../model/avalonRoleMeta';
 import {
   formatAvalonQuestLabel,

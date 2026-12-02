@@ -15,8 +15,11 @@ export interface ClientGameModule<
   readonly navigation: GameNavigationContribution<TGameType>;
   readonly roomAccount: RoomAccountCapability<TGameType>;
   readonly roomConfigDialog: ComponentType<GameConfigDialog>;
-  /** App-wide overlay bound to the module session, mounted by the app root once loaded. */
-  readonly appOverlay: ComponentType | null;
+  /**
+   * The shared assistant bound to the module session, mounted by the app root once loaded; null
+   * for a game without an assistant.
+   */
+  readonly assistantOverlay: ComponentType | null;
 }
 
 export interface ClientGameModuleDependencies {

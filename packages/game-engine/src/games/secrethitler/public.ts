@@ -2,6 +2,14 @@
 
 export type { AudioEffect } from '../../platform/audio';
 export { getBotSeats, isBotOccupant, isBotSeat } from '../../platform/room/seating';
+export {
+  buildSecrethitlerAssistantContext,
+  type SecrethitlerAssistantAsk,
+  secrethitlerAssistantAskSchema,
+  type SecrethitlerAssistantContext,
+  secrethitlerAssistantContextSchema,
+  secrethitlerAssistantRequestSchema,
+} from './assistant/context';
 export type {
   SecrethitlerCommand,
   SecrethitlerInternalCommand,
@@ -54,6 +62,7 @@ export {
   SECRETHITLER_MIN_PLAYERS,
   SECRETHITLER_NIGHT_STEP_IDS,
   SECRETHITLER_PHASES,
+  SECRETHITLER_ROLES,
   SECRETHITLER_VOTE_MODES,
   type SecrethitlerConfig,
   type SecrethitlerEndReason,

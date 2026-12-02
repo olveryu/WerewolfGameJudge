@@ -8,6 +8,7 @@ import {
 
 import { settleDueBusinessKey, settleDueDeliveryAt } from '../../platform/gameModules/settleDue';
 import { defineWorkerGameModule } from '../../platform/gameModules/workerModule';
+import { secrethitlerAssistantRoute } from './assistant/routes';
 import { handleSecrethitlerEffect, secrethitlerEffectSchema } from './effects';
 import { getSecrethitlerPublicUserStats } from './publicUserStats';
 import {
@@ -26,7 +27,7 @@ export const secrethitlerWorkerModule = defineWorkerGameModule({
   effectSchema: secrethitlerEffectSchema,
   parsePublicUserStats: parseSecrethitlerPublicStats,
   getPublicUserStats: getSecrethitlerPublicUserStats,
-  httpRoutes: [],
+  httpRoutes: [secrethitlerAssistantRoute],
   getEffectBusinessKey: (effect, context) =>
     effect.type === 'secrethitler.settle.due'
       ? settleDueBusinessKey('secrethitler:settle', effect.payload)

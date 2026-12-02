@@ -1,0 +1,329 @@
+/**
+ * The assistant bubble goes wherever the user puts it and stays there (user ruling 2026-12-02:
+ * 「我的小助手，不需要被限制，永远不会被挤开。我想放哪里就哪里。」). The real overlay and the real
+ * action zone render together; nothing but the safe area bounds the bubble.
+ */
+import type { AvalonState } from '@game-judge/game-engine/games/avalon/public';
+import {
+  type GameState,
+  GameStatus,
+  type WerewolfPublicCommand,
+} from '@game-judge/game-engine/games/werewolf/public';
+import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
+import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+
+import { AssistantOverlay } from '@/features/assistant/components/AssistantOverlay';
+import { BUBBLE_MARGIN, BUBBLE_SIZE } from '@/features/assistant/model/bubbleLayout';
+import type { GameAssistant } from '@/features/assistant/model/GameAssistant';
+import { RoomActionZone } from '@/features/room/components/RoomActionZone';
+import { useRoomActionZone } from '@/features/room/hooks/useRoomActionZone';
+import type { RoomActionZoneModel } from '@/features/room/model/RoomActionZone';
+import { avalonAssistant } from '@/games/avalon/assistant/avalonAssistant';
+import { werewolfAssistant } from '@/games/werewolf/assistant/werewolfAssistant';
+import type { RoomLink } from '@/platform/realtime/types';
+import { readAssistantBubblePosition } from '@/services/assistant/assistantPositionStore';
+import { playAvalonTestGame } from '@/test-utils/avalonState';
+import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
+import { buildWerewolfTestState } from '@/test-utils/werewolfState';
+
+const USER = 'host-1';
+const WIDTH = 390;
+const HEIGHT = 844;
+
+const ZONE: RoomActionZoneModel = {
+  kind: 'choices',
+  seatHint: null,
+  sections: [
+    {
+      owner: 'player',
+      title: '女巫行动',
+      portrait: null,
+      message: null,
+      note: null,
+      steps: null,
+      keys: [
+        {
+          id: 'player:use-antidote',
+          label: '对3号用解药',
+          role: 'primary',
+          state: { kind: 'ready', onPress: () => {} },
+          opensDialog: false,
+          confirmation: null,
+          testID: undefined,
+        },
+      ],
+    },
+  ],
+};
+
+function Zone({ model }: { readonly model: RoomActionZoneModel }) {
+  const { zone, pressKey } = useRoomActionZone(model);
+  return <RoomActionZone zone={zone} onKeyPress={pressKey} />;
+}
+
+function werewolfSession(roomId: string) {
+  return createFakeRoomLink<GameState, WerewolfPublicCommand>(
+    readyLinkSnapshot<GameState>(testIdentity('werewolf', { userId: USER, roomId }), {
+      gameType: 'werewolf',
+      revision: 1,
+      state: buildWerewolfTestState({
+        status: GameStatus.Ongoing,
+        templateRoles: ['witch'],
+        roster: { 0: { seat: 0, userId: USER, profile: { displayName: '我' } } },
+        players: { 0: { seat: 0, role: 'witch' } },
+      }),
+    }),
+  );
+}
+
+function avalonSession() {
+  return createFakeRoomLink<AvalonState, object>(
+    readyLinkSnapshot<AvalonState>(
+      testIdentity('avalon', { userId: USER, roomId: 'room-avalon' }),
+      {
+        gameType: 'avalon',
+        revision: 1,
+        state: playAvalonTestGame(0),
+      },
+    ),
+  );
+}
+
+function Room<TState extends BaseGameState<string>>({
+  gameType,
+  session,
+  assistant,
+  zone,
+}: {
+  readonly gameType: GameType;
+  readonly session: RoomLink<TState, object>;
+  readonly assistant: GameAssistant<TState, unknown>;
+  readonly zone: boolean;
+}) {
+  return (
+    <>
+      <AssistantOverlay
+        gameType={gameType}
+        session={session}
+        room={session.getSnapshot()}
+        assistant={assistant}
+      />
+      <Zone model={zone ? ZONE : { kind: 'absent' }} />
+    </>
+  );
+}
+
+function renderWerewolf(zone: boolean, roomId = 'room-1') {
+  return render(
+    <Room
+      gameType="werewolf"
+      session={werewolfSession(roomId)}
+      assistant={werewolfAssistant}
+      zone={zone}
+    />,
+  );
+}
+
+/** `hidden`: while the window is open the page behind it, the bubble included, is inert. */
+function bubble(): HTMLElement {
+  return screen.getByRole('button', { name: '小助手，可用方向键移动', hidden: true });
+}
+
+/** The rendered spot: the anchor's custom properties the stylesheet places it by. */
+function placed(): { x: number; y: number } {
+  const anchor = bubble().parentElement;
+  if (anchor === null) throw new Error('Expected the bubble anchor');
+  return {
+    x: Number.parseFloat(anchor.style.getPropertyValue('--assistant-bubble-x')),
+    y: Number.parseFloat(anchor.style.getPropertyValue('--assistant-bubble-y')),
+  };
+}
+
+function drag(from: { x: number; y: number }, to: { x: number; y: number }) {
+  fireEvent.pointerDown(bubble(), { pointerId: 1, button: 0, clientX: from.x, clientY: from.y });
+  fireEvent.pointerMove(bubble(), { pointerId: 1, clientX: to.x, clientY: to.y });
+  fireEvent.pointerUp(bubble(), { pointerId: 1, clientX: to.x, clientY: to.y });
+}
+
+function resizeWindow(width: number, height: number) {
+  act(() => {
+    vi.stubGlobal('innerWidth', width);
+    vi.stubGlobal('innerHeight', height);
+    window.dispatchEvent(new Event('resize'));
+  });
+}
+
+const DEFAULT_SPOT = {
+  x: WIDTH - BUBBLE_SIZE - BUBBLE_MARGIN,
+  y: HEIGHT - BUBBLE_SIZE - BUBBLE_MARGIN,
+};
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.stubGlobal('innerWidth', WIDTH);
+  vi.stubGlobal('innerHeight', HEIGHT);
+  Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', {
+    configurable: true,
+    value: vi.fn(),
+  });
+});
+
+afterEach(() => {
+  Reflect.deleteProperty(HTMLElement.prototype, 'setPointerCapture');
+  document.documentElement.style.setProperty('--assistant-safe-top', '0px');
+  document.documentElement.style.setProperty('--assistant-safe-bottom', '0px');
+  vi.unstubAllGlobals();
+});
+
+describe('assistant bubble position', () => {
+  it('1. stays put when the action zone appears under it', () => {
+    const view = renderWerewolf(false);
+    expect(placed()).toEqual(DEFAULT_SPOT);
+
+    view.rerender(
+      <Room
+        gameType="werewolf"
+        session={werewolfSession('room-1')}
+        assistant={werewolfAssistant}
+        zone
+      />,
+    );
+    expect(screen.getByRole('button', { name: '对3号用解药' })).toBeInTheDocument();
+    expect(placed()).toEqual(DEFAULT_SPOT);
+  });
+
+  it('2. stays put when the action zone leaves', () => {
+    const session = werewolfSession('room-1');
+    const view = render(
+      <Room gameType="werewolf" session={session} assistant={werewolfAssistant} zone />,
+    );
+    view.rerender(
+      <Room gameType="werewolf" session={session} assistant={werewolfAssistant} zone={false} />,
+    );
+    expect(placed()).toEqual(DEFAULT_SPOT);
+  });
+
+  it('3. stops where it is released, even over the zone, and the zone never moves it', () => {
+    const session = werewolfSession('room-1');
+    const view = render(
+      <Room gameType="werewolf" session={session} assistant={werewolfAssistant} zone />,
+    );
+    const target = { x: 150, y: 760 };
+    drag(
+      { x: DEFAULT_SPOT.x + 10, y: DEFAULT_SPOT.y + 10 },
+      { x: target.x + 10, y: target.y + 10 },
+    );
+
+    expect(placed()).toEqual(target);
+    expect(readAssistantBubblePosition(USER)).toEqual(target);
+
+    view.rerender(
+      <Room gameType="werewolf" session={session} assistant={werewolfAssistant} zone={false} />,
+    );
+    expect(placed()).toEqual(target);
+    view.rerender(
+      <Room gameType="werewolf" session={session} assistant={werewolfAssistant} zone />,
+    );
+    expect(placed()).toEqual(target);
+  });
+
+  it('4. the keyboard never moves the bubble; the window pads for it', async () => {
+    const visualViewport = Object.assign(new EventTarget(), { height: HEIGHT, offsetTop: 0 });
+    vi.stubGlobal('visualViewport', visualViewport);
+    renderWerewolf(false);
+    fireEvent.click(bubble());
+    await screen.findByRole('dialog', { name: '狼人杀助手' });
+
+    // The keyboard covers the visual viewport; the window pads by its height.
+    act(() => {
+      visualViewport.height = 500;
+      visualViewport.dispatchEvent(new Event('resize'));
+    });
+    const positioner = document.querySelector<HTMLElement>('.assistant-positioner');
+    if (positioner === null) throw new Error('Expected the open assistant window');
+    expect(positioner.style.getPropertyValue('--assistant-keyboard-height')).toBe('344px');
+    expect(placed()).toEqual(DEFAULT_SPOT);
+
+    // A web-view that shrinks the layout viewport for the keyboard does not shrink the screen.
+    resizeWindow(WIDTH, 500);
+    expect(placed()).toEqual(DEFAULT_SPOT);
+  });
+
+  it('5. keeps one spot per user across rooms and games', () => {
+    const first = renderWerewolf(false, 'room-1');
+    drag({ x: DEFAULT_SPOT.x + 10, y: DEFAULT_SPOT.y + 10 }, { x: 40, y: 300 });
+    const spot = placed();
+    first.unmount();
+
+    const second = renderWerewolf(false, 'room-2');
+    expect(placed()).toEqual(spot);
+    second.unmount();
+
+    render(
+      <Room gameType="avalon" session={avalonSession()} assistant={avalonAssistant} zone={false} />,
+    );
+    expect(placed()).toEqual(spot);
+  });
+
+  it('6. sits flush with the safe area and never leaves it', () => {
+    document.documentElement.style.setProperty('--assistant-safe-top', '47px');
+    document.documentElement.style.setProperty('--assistant-safe-bottom', '34px');
+    renderWerewolf(false);
+    const start = placed();
+
+    drag({ x: start.x + 10, y: start.y + 10 }, { x: start.x + 10, y: -200 });
+    expect(placed()).toEqual({ x: start.x, y: 47 });
+
+    const top = placed();
+    drag({ x: top.x + 10, y: top.y + 10 }, { x: 2000, y: 2000 });
+    expect(placed()).toEqual({ x: WIDTH - BUBBLE_SIZE, y: HEIGHT - 34 - BUBBLE_SIZE });
+  });
+
+  it('7. a rotation re-clamps the drawn spot without saving; rotating back restores it', () => {
+    renderWerewolf(false);
+    const saved = { x: 300, y: 700 };
+    drag({ x: DEFAULT_SPOT.x + 10, y: DEFAULT_SPOT.y + 10 }, { x: saved.x + 10, y: saved.y + 10 });
+    expect(placed()).toEqual(saved);
+
+    resizeWindow(HEIGHT, WIDTH);
+    expect(placed()).toEqual({ x: 300, y: WIDTH - BUBBLE_SIZE });
+    expect(readAssistantBubblePosition(USER)).toEqual(saved);
+
+    resizeWindow(WIDTH, HEIGHT);
+    expect(placed()).toEqual(saved);
+  });
+
+  it('8. an arrow key moves it one step, saves it and announces the place', () => {
+    renderWerewolf(false);
+    fireEvent.keyDown(bubble(), { key: 'ArrowUp' });
+
+    const moved = { x: DEFAULT_SPOT.x, y: DEFAULT_SPOT.y - BUBBLE_MARGIN };
+    expect(placed()).toEqual(moved);
+    expect(readAssistantBubblePosition(USER)).toEqual(moved);
+    expect(screen.getByText('小助手已移到右下方')).toBeInTheDocument();
+  });
+
+  it('9. a cancelled gesture saves nothing; a lost capture ends the drag', () => {
+    renderWerewolf(false);
+    fireEvent.pointerDown(bubble(), {
+      pointerId: 1,
+      button: 0,
+      clientX: DEFAULT_SPOT.x + 10,
+      clientY: DEFAULT_SPOT.y + 10,
+    });
+    fireEvent.pointerMove(bubble(), { pointerId: 1, clientX: 100, clientY: 400 });
+    expect(bubble()).toHaveAttribute('data-dragging', 'true');
+    fireEvent.pointerCancel(bubble(), { pointerId: 1 });
+
+    expect(bubble()).toHaveAttribute('data-dragging', 'false');
+    expect(readAssistantBubblePosition(USER)).toBeNull();
+
+    fireEvent.pointerDown(bubble(), { pointerId: 2, button: 0, clientX: 100, clientY: 400 });
+    fireEvent.pointerMove(bubble(), { pointerId: 2, clientX: 200, clientY: 500 });
+    expect(bubble()).toHaveAttribute('data-dragging', 'true');
+    fireEvent.lostPointerCapture(bubble(), { pointerId: 2 });
+    expect(bubble()).toHaveAttribute('data-dragging', 'false');
+    expect(readAssistantBubblePosition(USER)).toBeNull();
+  });
+});

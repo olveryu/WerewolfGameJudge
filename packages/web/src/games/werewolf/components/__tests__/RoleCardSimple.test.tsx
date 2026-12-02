@@ -4,7 +4,10 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 import { confirmAction } from '@/features/room/confirm';
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
-import { setAIChatBridgeListener } from '@/games/werewolf/services/aiChatBridge';
+import {
+  type AssistantBridgeAsk,
+  registerAssistantBridge,
+} from '@/services/assistant/assistantBridge';
 import { TESTIDS } from '@/testids';
 
 vi.mock('@/features/room/confirm', () => ({ confirmAction: vi.fn() }));
@@ -19,10 +22,12 @@ function confirmAIGuide(roleName: string): void {
   act(() => void confirm());
 }
 
-interface AIChatPayload {
-  readonly fullText: string;
-  readonly displayText: string;
-  readonly maxTokens?: number;
+let unregisterAssistant: (() => void) | null = null;
+
+function mountWerewolfAssistant(listener: (request: AssistantBridgeAsk) => void): void {
+  act(() => {
+    unregisterAssistant = registerAssistantBridge('werewolf', listener);
+  });
 }
 
 const defaultProps: {
@@ -37,7 +42,8 @@ const defaultProps: {
 
 describe('RoleCardSimple', () => {
   afterEach(() => {
-    act(() => setAIChatBridgeListener(null));
+    if (unregisterAssistant !== null) act(() => unregisterAssistant?.());
+    unregisterAssistant = null;
     vi.mocked(confirmAction).mockClear();
   });
 
@@ -139,9 +145,9 @@ describe('RoleCardSimple', () => {
   });
 
   it('offers the AI guide when a room chat is available, even without caller wiring', () => {
-    const listener = vi.fn<(payload: AIChatPayload) => void>();
+    const listener = vi.fn<(request: AssistantBridgeAsk) => void>();
     const onClose = vi.fn();
-    act(() => setAIChatBridgeListener(listener));
+    mountWerewolfAssistant(listener);
     render(<RoleCardSimple {...defaultProps} onClose={onClose} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'AI 攻略' }));
@@ -149,24 +155,25 @@ describe('RoleCardSimple', () => {
     confirmAIGuide('狼人');
 
     expect(onClose).toHaveBeenCalledTimes(1);
-    expect(listener).toHaveBeenCalledWith(
-      expect.objectContaining({ displayText: '狼人 攻略', maxTokens: 1024 }),
-    );
+    expect(listener).toHaveBeenCalledWith({
+      ask: { kind: 'roleIntro', roleId: 'wolf' },
+      displayText: '狼人 攻略',
+    });
   });
 
-  it('uses the presented identity for the AI prompt when the role is disguised', () => {
-    const listener = vi.fn<(payload: AIChatPayload) => void>();
-    act(() => setAIChatBridgeListener(listener));
+  it('asks about the presented identity when the role is disguised', () => {
+    const listener = vi.fn<(request: AssistantBridgeAsk) => void>();
+    mountWerewolfAssistant(listener);
     render(<RoleCardSimple {...defaultProps} roleId="mirrorSeer" />);
 
     expect(screen.getByRole('heading', { name: '预言家' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'AI 攻略' }));
     confirmAIGuide('预言家');
 
-    const payload = listener.mock.calls[0]?.[0];
-    expect(payload?.displayText).toBe('预言家 攻略');
-    expect(payload?.fullText).toContain('名称：预言家');
-    expect(payload?.fullText).not.toContain('灯影预言家');
+    expect(listener).toHaveBeenCalledWith({
+      ask: { kind: 'roleIntro', roleId: 'seer' },
+      displayText: '预言家 攻略',
+    });
   });
 
   it.each([

@@ -11,6 +11,8 @@ import type {
 } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { type ComponentType, createElement } from 'react';
 
+import { AssistantOverlay } from '@/features/assistant/components/AssistantOverlay';
+import type { GameAssistant } from '@/features/assistant/model/GameAssistant';
 import {
   bindGameNavigation,
   type GameNavigationDefinition,
@@ -23,6 +25,7 @@ import {
   type GameConfigDialog,
   type GameConfigScreen,
 } from '@/features/room/config/createGameConfigScreen';
+import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
 import { createLinkRoomAccountCapability } from '@/features/room/link/LinkRoomAccountCapability';
 import { type GameRoomScreenProps, registerRoomUiModule } from '@/features/room/model/RoomUiModule';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -70,8 +73,12 @@ interface ClientGameModuleDefinitionBase<
   readonly GuideScreen: ComponentType<{ readonly session: RoomLink<TState, TCommand> }>;
   /** The notepad page; `bindGameNavigation` fails fast unless the navigation declares it. */
   readonly NotepadScreen?: ComponentType<{ readonly session: RoomLink<TState, TCommand> }>;
-  /** App-wide overlay over every page (werewolf: the AI chat bubble), bound to the session. */
-  readonly AppOverlay?: ComponentType<{ readonly session: RoomLink<TState, TCommand> }>;
+  /**
+   * The game's assistant content (title, greeting, the viewer's context, quick questions): the
+   * shared assistant bubble then shows over every page while the viewer is seated in its room.
+   * Its route must be declared in the engine registry (`/api/games/<game>/assistant`).
+   */
+  readonly assistant?: GameAssistant<TState, unknown>;
   /** The game's review: the room renders exactly this one. */
   readonly review: RoomReviewContribution<TState>;
   readonly isUserSeated: (state: TState, userId: string) => boolean;
@@ -140,12 +147,18 @@ export function defineClientGameModule<
       }
       return createElement(NotepadScreen, { session });
     }
-    const { AppOverlay } = definition;
-    const appOverlay =
-      AppOverlay === undefined
+    const { assistant } = definition;
+    const assistantOverlay =
+      assistant === undefined
         ? null
-        : function BoundAppOverlay() {
-            return createElement(AppOverlay, { session });
+        : function BoundAssistantOverlay() {
+            const room = useRoomLinkSnapshot(session);
+            return createElement(AssistantOverlay<TState, unknown>, {
+              gameType: definition.gameType,
+              session,
+              room,
+              assistant,
+            });
           };
     const { review } = definition;
     let roomScreen: ComponentType<GameRoomScreenProps<TGameType>>;
@@ -170,7 +183,7 @@ export function defineClientGameModule<
       }),
       roomAccount,
       roomConfigDialog: BoundRoomConfigDialog,
-      appOverlay,
+      assistantOverlay,
     };
   };
 }

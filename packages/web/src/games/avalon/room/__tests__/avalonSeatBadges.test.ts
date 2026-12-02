@@ -4,6 +4,8 @@
  * the history-summary bar, the bottom message and the quest modal. States
  * come from the real engine.
  */
+
+import { getAvalonRoleDisplayName } from '@game-judge/game-engine/games/avalon/public';
 import {
   type AvalonCommand,
   avalonEngine,
@@ -19,7 +21,6 @@ import {
 
 import { avalonCurrentNightStep, avalonViewNightCommand } from '@/test-utils/avalonState';
 
-import { getAvalonRoleDisplayName } from '../../model/avalonRoleDisplay';
 import { createAvalonSeatDataSource } from '../avalonRoomAdapter';
 
 type CommandContext = Parameters<typeof avalonEngine.decide>[2];
