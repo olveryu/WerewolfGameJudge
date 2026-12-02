@@ -28,7 +28,7 @@ export function EncyclopediaRoleListItem({
         {entry.listPortrait !== null && (
           <span className="encyclopedia-role-badge-slot">
             {/* The list is long; most cards start below the fold. */}
-            <RolePortrait image={entry.listPortrait} size="md" loading="lazy" />
+            <RolePortrait image={entry.listPortrait} size="md" />
           </span>
         )}
         <span className="encyclopedia-role-name">{entry.displayName}</span>

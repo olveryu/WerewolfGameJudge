@@ -41,7 +41,7 @@ export function StepCardPicker({ model }: { readonly model: StepCardPickerModel 
       <div className="step-card-picker">
         {/* A size smaller than the zone's: stacked above the title, it must not outweigh it. */}
         <div className="step-card-picker-head">
-          <RolePortrait image={portrait} size="md" loading="eager" />
+          <RolePortrait image={portrait} size="md" />
           <h2 className="step-card-picker-title">{title}</h2>
         </div>
         {hint !== null && <p className="step-card-picker-hint">{hint}</p>}

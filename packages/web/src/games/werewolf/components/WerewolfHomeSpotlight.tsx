@@ -111,7 +111,7 @@ export function WerewolfHomeSpotlight() {
           inert={!showsFront}
         >
           <div className="werewolf-spotlight-row" data-testid={TESTIDS.homeSpotlightRole}>
-            <RolePortrait image={getRolePortrait(roleId)} size="lg" loading="eager" />
+            <RolePortrait image={getRolePortrait(roleId)} size="lg" />
             <div className="werewolf-spotlight-info">
               <div className="werewolf-spotlight-name-row">
                 <span className="werewolf-spotlight-name">{role.displayName}</span>

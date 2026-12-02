@@ -27,17 +27,15 @@ const PORTRAIT_INTRINSIC_PX = 512;
 /**
  * A decorative portrait (`alt=""`): the role's name is always written beside it. A failed load
  * is logged and leaves the reserved box empty; the text around it carries the information.
+ * Portraits load eagerly (the browser default): they are small and most start in view.
  */
 export function RolePortrait({
   image,
   size,
-  loading,
   testId,
 }: {
   readonly image: RolePortraitImage;
   readonly size: 'md' | 'lg' | 'card';
-  /** `lazy` only for images that usually start below the fold; eager is the browser default. */
-  readonly loading: 'eager' | 'lazy';
   readonly testId?: string;
 }) {
   return (
@@ -49,7 +47,6 @@ export function RolePortrait({
       width={PORTRAIT_INTRINSIC_PX}
       height={PORTRAIT_INTRINSIC_PX}
       decoding="async"
-      loading={loading}
       data-testid={testId}
       onError={() => logRolePortraitFailure(image)}
     />
