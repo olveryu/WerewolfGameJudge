@@ -53,10 +53,10 @@ export interface EncyclopediaRoleEntry {
   readonly searchText: string;
   readonly structuredFields: readonly DescriptionField[];
   readonly tags?: readonly EncyclopediaRoleTag[];
-  /** List card art; null when the role has none. */
-  readonly listPortrait: RolePortraitImage | null;
-  /** Detail hero art; null when the role has none. */
-  readonly detailPortrait: RolePortraitImage | null;
+  /** List card art: every role in an encyclopedia has its art. */
+  readonly listPortrait: RolePortraitImage;
+  /** Detail hero art. */
+  readonly detailPortrait: RolePortraitImage;
 }
 
 /** One game's complete encyclopedia data source. */

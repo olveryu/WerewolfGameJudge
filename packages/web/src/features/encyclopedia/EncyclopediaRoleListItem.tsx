@@ -25,11 +25,9 @@ export function EncyclopediaRoleListItem({
     >
       <span className="encyclopedia-role-card" data-color-key={entry.factionColorKey}>
         <span className="encyclopedia-role-accent" aria-hidden />
-        {entry.listPortrait !== null && (
-          <span className="encyclopedia-role-badge-slot">
-            <RolePortrait image={entry.listPortrait} size="md" />
-          </span>
-        )}
+        <span className="encyclopedia-role-badge-slot">
+          <RolePortrait image={entry.listPortrait} size="md" />
+        </span>
         <span className="encyclopedia-role-name">{entry.displayName}</span>
         {tags.length > 0 && (
           <span className="encyclopedia-tag-row">
