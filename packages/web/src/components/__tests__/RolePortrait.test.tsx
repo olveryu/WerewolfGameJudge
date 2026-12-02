@@ -10,7 +10,7 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('RolePortrait', () => {
   it('draws a decorative image that reserves its box', () => {
-    render(<RolePortrait image={SEER} size="lg" loading="eager" testId="portrait" />);
+    render(<RolePortrait image={SEER} size="lg" testId="portrait" />);
     const image = screen.getByTestId('portrait');
     expect(image).toHaveAttribute('src', '/art/seer.webp');
     expect(image).toHaveAttribute('alt', '');
@@ -21,18 +21,14 @@ describe('RolePortrait', () => {
     expect(image).toHaveClass('role-portrait');
   });
 
-  it('writes the loading attribute it is given', () => {
-    const { rerender } = render(
-      <RolePortrait image={SEER} size="md" loading="eager" testId="portrait" />,
-    );
-    expect(screen.getByTestId('portrait')).toHaveAttribute('loading', 'eager');
-    rerender(<RolePortrait image={SEER} size="md" loading="lazy" testId="portrait" />);
-    expect(screen.getByTestId('portrait')).toHaveAttribute('loading', 'lazy');
+  it('loads eagerly, never lazily', () => {
+    render(<RolePortrait image={SEER} size="md" testId="portrait" />);
+    expect(screen.getByTestId('portrait')).not.toHaveAttribute('loading');
   });
 
   it('logs a failed load with its game, role and url, and leaves the image as it is', () => {
     const warn = vi.spyOn(assetLog, 'warn').mockImplementation(() => undefined);
-    render(<RolePortrait image={SEER} size="card" loading="eager" testId="portrait" />);
+    render(<RolePortrait image={SEER} size="card" testId="portrait" />);
     const image = screen.getByTestId('portrait');
     expect(() => fireEvent.error(image)).not.toThrow();
     expect(warn).toHaveBeenCalledOnce();

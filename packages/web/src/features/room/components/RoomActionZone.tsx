@@ -86,12 +86,7 @@ function ZoneHead({
     <div className="room-zone-head" data-motion={motion}>
       <div className="room-zone-head-text">{children}</div>
       <span className="room-zone-portrait-slot">
-        <RolePortrait
-          image={portrait}
-          size="lg"
-          loading="eager"
-          testId={TESTIDS.roomActionZonePortrait}
-        />
+        <RolePortrait image={portrait} size="lg" testId={TESTIDS.roomActionZonePortrait} />
       </span>
     </div>
   );

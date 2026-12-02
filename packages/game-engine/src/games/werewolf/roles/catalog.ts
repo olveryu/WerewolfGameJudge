@@ -42,8 +42,6 @@ export interface RoleCard {
   readonly tags?: readonly RoleAbilityTag[];
   readonly faction: Faction;
   readonly team: Team;
-  /** The role this one is shown as to its holder and in public labels. */
-  readonly displayAs?: RoleId;
   /** The night steps this role owns, in the order it declares them. */
   readonly nightStepIds: readonly string[];
 }
@@ -87,7 +85,6 @@ function createRoleCard(role: WerewolfRoleDefinition): RoleCard {
     ...(role.card.tags === undefined ? {} : { tags: role.card.tags }),
     faction: FACTIONS[role.traits.faction],
     team: TEAMS[role.traits.team],
-    ...(displayAs === undefined ? {} : { displayAs }),
     nightStepIds: role.steps.map((step) => step.id),
   };
 }

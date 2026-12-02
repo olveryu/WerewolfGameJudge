@@ -108,12 +108,7 @@ export function RoleCardContent({
       )}
       <span className="role-card-portrait-slot">
         {role.portrait !== null ? (
-          <RolePortrait
-            image={role.portrait}
-            size="card"
-            loading="eager"
-            testId={TESTIDS.roleBadge}
-          />
+          <RolePortrait image={role.portrait} size="card" testId={TESTIDS.roleBadge} />
         ) : (
           <span className="role-card-placeholder" data-testid={TESTIDS.roleBadge}>
             {role.placeholderText ?? role.name.charAt(0)}

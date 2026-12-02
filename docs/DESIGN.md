@@ -289,9 +289,10 @@ its render probe (`e2e/visual/avatarShapeProbe.ts`) measures every resting avata
 Role portraits (a role's art, never a user's avatar) render only through
 `components/RolePortrait.tsx` (`RolePortrait`, sizes `md`, `lg` and `card`), fed a
 `RolePortraitImage` from the game's `getRolePortrait`; `--size-role-portrait-card` is the
-portrait's width on a role card. Its sheet is locked (`SHARED_COMPONENT_CLASSES`) and ESLint
-rejects an `<img>` whose source is a `getRoleAvatar` / `getRoleBadge` call. A failed load is a
-warning in the `Asset` log, with no substitute image.
+portrait's width on a role card. Its sheet is locked (`SHARED_COMPONENT_CLASSES`). Web production code draws no native `<img>`
+(`react/forbid-elements`) except in the files registered in `IMAGE_OWNERS` (`eslint.config.mjs`),
+each with what it draws. A failed load is a warning in the `Asset` log
+(`logRolePortraitFailure`, shared with the reveal card face), with no substitute image.
 
 ## 动效
 
