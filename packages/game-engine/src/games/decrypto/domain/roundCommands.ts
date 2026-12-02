@@ -12,7 +12,6 @@ import {
   type DecryptoGame,
   type DecryptoHistory,
   type DecryptoHistoryEntry,
-  type DecryptoMarks,
   type DecryptoState,
   type DecryptoTeam,
 } from '../state/types';
@@ -23,7 +22,12 @@ import {
   type DecryptoEffect,
   type DecryptoEvent,
 } from './decision';
-import { isSameDecryptoCode, resolveDecryptoEnding } from './ending';
+import {
+  getLastSettledDecryptoRound,
+  resolveDecryptoEnding,
+  scoreDecryptoRound,
+  shiftDecryptoMarks,
+} from './ending';
 import { createDecryptoRound, nextDecryptoEncryptors, otherDecryptoTeam } from './rules';
 
 function currentTeam(
@@ -182,26 +186,11 @@ function buildHistory(game: DecryptoGame): DecryptoHistory {
   return history;
 }
 
-function updateMarks(game: DecryptoGame): {
-  readonly interceptions: DecryptoMarks;
-  readonly miscommunications: DecryptoMarks;
-} {
-  const interceptions = { ...game.interceptions };
-  const miscommunications = { ...game.miscommunications };
-  for (const team of DECRYPTO_TEAMS) {
-    if (!isSameDecryptoCode(game.decoded[team]!, game.codes[team])) miscommunications[team] += 1;
-    if (
-      game.round > 1 &&
-      isSameDecryptoCode(game.intercepted[team]!, game.codes[otherDecryptoTeam(team)])
-    )
-      interceptions[team] += 1;
-  }
-  return { interceptions, miscommunications };
-}
-
 function finishReveal(game: DecryptoGame): DecryptoGame {
   const history = buildHistory(game);
-  const marks = updateMarks(game);
+  const settled = getLastSettledDecryptoRound(history);
+  if (settled === null) throw new Error('Decrypto reveal did not settle both teams');
+  const marks = shiftDecryptoMarks(game, scoreDecryptoRound(settled), 1);
   const { reachedEnd, outcome: resolvedOutcome } = resolveDecryptoEnding(game.round, game, marks);
   return {
     ...game,

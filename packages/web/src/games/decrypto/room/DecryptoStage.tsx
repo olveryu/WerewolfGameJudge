@@ -112,6 +112,18 @@ function TakeoverStatus({
   );
 }
 
+/** One line above a kept surface when refreshing the controlled seat failed. */
+function TakeoverRetry({ screen }: { readonly screen: DecryptoRoomScreenState }) {
+  return (
+    <div className="decrypto-takeover-retry" role="alert">
+      <p>无法读取接管席位的最新信息，提交前请重试。</p>
+      <Button variant="secondary" onClick={screen.retryTakeover}>
+        重试
+      </Button>
+    </div>
+  );
+}
+
 function Ended({ game, task }: { readonly game: DecryptoGame; readonly task: DecryptoTask }) {
   return (
     <section className="decrypto-stage" data-testid={TESTIDS.decryptoStage} aria-label="解码战舞台">
@@ -173,8 +185,30 @@ function GameStage({
     isHost: screen.isHost,
   });
   const { work } = task;
-  if ((screen.hasTakeoverError || screen.isTakeoverMissing) && needsPrivateView(work))
+  if (screen.isTakeoverMissing && needsPrivateView(work))
     return <TakeoverStatus screen={screen} task={task} />;
+  // A failed refresh keeps the last view (and any half-written answer) on screen under a retry
+  // line; the fragment shape never changes, so the surface below is not remounted.
+  const retry =
+    screen.hasTakeoverError && needsPrivateView(work) ? <TakeoverRetry screen={screen} /> : null;
+  return (
+    <>
+      {retry}
+      <GameSurface screen={screen} game={game} task={task} />
+    </>
+  );
+}
+
+function GameSurface({
+  screen,
+  game,
+  task,
+}: {
+  readonly screen: DecryptoRoomScreenState;
+  readonly game: DecryptoGame;
+  readonly task: DecryptoTask;
+}) {
+  const { work } = task;
   // Each surface is keyed by its round and kind so a finished step never leaks its local picks.
   const key = `${game.round}:${work.kind}`;
   switch (work.kind) {

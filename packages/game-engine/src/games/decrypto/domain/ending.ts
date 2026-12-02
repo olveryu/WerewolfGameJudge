@@ -5,6 +5,7 @@ import {
   DECRYPTO_TEAMS,
   type DecryptoCode,
   type DecryptoGame,
+  type DecryptoHistory,
   type DecryptoHistoryEntry,
   type DecryptoMarks,
   type DecryptoTeam,
@@ -27,7 +28,7 @@ export interface DecryptoEnding {
 }
 
 /** Whether two codes have the same digits in the same order. */
-export function isSameDecryptoCode(left: DecryptoCode, right: DecryptoCode): boolean {
+function isSameDecryptoCode(left: DecryptoCode, right: DecryptoCode): boolean {
   return left.every((value, index) => value === right[index]);
 }
 
@@ -79,28 +80,63 @@ export function resolveDecryptoEnding(
   return { reachedEnd, byPoints: reachedEnd && resolveByPoints, outcome };
 }
 
+/** One settled round: each team's history entry for it. */
+export type DecryptoSettledRound = Readonly<Record<DecryptoTeam, DecryptoHistoryEntry>>;
+
+/** The last settled round of a history, or null before both teams have one for the same round. */
+export function getLastSettledDecryptoRound(history: DecryptoHistory): DecryptoSettledRound | null {
+  const blue = history.blue.at(-1);
+  const purple = history.purple.at(-1);
+  if (blue === undefined || purple === undefined || blue.round !== purple.round) return null;
+  return { blue, purple };
+}
+
+/**
+ * The single marking rule: a team that misreads its own code earns a miscommunication, and a team
+ * whose interception matches the opponent's code earns an interception (none in round 1, where the
+ * entry has no interception).
+ */
+export function scoreDecryptoRound(round: DecryptoSettledRound): DecryptoMarkTally {
+  const interceptions = { blue: 0, purple: 0 };
+  const miscommunications = { blue: 0, purple: 0 };
+  for (const team of DECRYPTO_TEAMS) {
+    const own = round[team];
+    const opponent = round[team === 'blue' ? 'purple' : 'blue'];
+    if (!isSameDecryptoCode(own.decode, own.code)) miscommunications[team] = 1;
+    if (opponent.intercept !== null && isSameDecryptoCode(opponent.intercept, opponent.code))
+      interceptions[team] = 1;
+  }
+  return { interceptions, miscommunications };
+}
+
+/** Adds (or, with -1, removes) one round's marks. */
+export function shiftDecryptoMarks(
+  base: DecryptoMarkTally,
+  round: DecryptoMarkTally,
+  sign: 1 | -1,
+): DecryptoMarkTally {
+  const shift = (left: DecryptoMarks, right: DecryptoMarks): DecryptoMarks => ({
+    blue: left.blue + sign * right.blue,
+    purple: left.purple + sign * right.purple,
+  });
+  return {
+    interceptions: shift(base.interceptions, round.interceptions),
+    miscommunications: shift(base.miscommunications, round.miscommunications),
+  };
+}
+
 /**
  * Re-judges the last settled round of a game from its public history, so ended copy can say
  * whether the result came from a direct win or from points. Returns null before any round is
  * settled.
  */
 export function getDecryptoEnding(game: DecryptoGame): DecryptoEnding | null {
-  const blue = game.history.blue.at(-1);
-  const purple = game.history.purple.at(-1);
-  if (blue === undefined || purple === undefined || blue.round !== purple.round) return null;
-  const last: Readonly<Record<DecryptoTeam, DecryptoHistoryEntry>> = { blue, purple };
-  const interceptions = { ...game.interceptions };
-  const miscommunications = { ...game.miscommunications };
-  for (const team of DECRYPTO_TEAMS) {
-    const own = last[team];
-    const opponent = last[team === 'blue' ? 'purple' : 'blue'];
-    if (!isSameDecryptoCode(own.decode, own.code)) miscommunications[team] -= 1;
-    if (opponent.intercept !== null && isSameDecryptoCode(opponent.intercept, opponent.code))
-      interceptions[team] -= 1;
-  }
+  const last = getLastSettledDecryptoRound(game.history);
+  if (last === null) return null;
+  const marks = { interceptions: game.interceptions, miscommunications: game.miscommunications };
   return resolveDecryptoEnding(
-    blue.round,
-    { interceptions, miscommunications },
-    { interceptions: game.interceptions, miscommunications: game.miscommunications },
+    last.blue.round,
+    shiftDecryptoMarks(marks, scoreDecryptoRound(last), -1),
+    marks,
   );
 }
