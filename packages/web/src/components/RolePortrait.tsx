@@ -12,6 +12,15 @@ export interface RolePortraitImage {
   readonly url: string;
 }
 
+/** Logs a role portrait that failed to load: the one failure record for every portrait image. */
+export function logRolePortraitFailure(image: RolePortraitImage): void {
+  assetLog.warn('角色立绘加载失败', {
+    gameType: image.gameType,
+    roleId: image.roleId,
+    url: image.url,
+  });
+}
+
 /** Source art is 512×512 (assets/avatars/web); the attributes reserve the box (no CLS). */
 const PORTRAIT_INTRINSIC_PX = 512;
 
@@ -40,15 +49,9 @@ export function RolePortrait({
       width={PORTRAIT_INTRINSIC_PX}
       height={PORTRAIT_INTRINSIC_PX}
       decoding="async"
-      loading={loading === 'lazy' ? 'lazy' : undefined}
+      loading={loading}
       data-testid={testId}
-      onError={() => {
-        assetLog.warn('角色立绘加载失败', {
-          gameType: image.gameType,
-          roleId: image.roleId,
-          url: image.url,
-        });
-      }}
+      onError={() => logRolePortraitFailure(image)}
     />
   );
 }

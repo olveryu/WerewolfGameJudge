@@ -1,3 +1,5 @@
+import path from 'node:path';
+
 import js from '@eslint/js';
 import reactPlugin from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
@@ -113,15 +115,36 @@ const AVATAR_DRAWING_SELECTORS = [
   },
 ];
 
-/** A role's portrait reaches the page only through <RolePortrait> (components/RolePortrait.tsx). */
-const ROLE_PORTRAIT_SELECTORS = [
-  {
-    selector:
-      "JSXOpeningElement[name.name='img'] > JSXAttribute[name.name=/^(src|srcSet)$/] CallExpression[callee.name=/^getRole(Avatar|Badge)$/]",
-    message:
-      "Role portraits reach the page only through <RolePortrait>; pass it the game's getRolePortrait() result.",
-  },
-];
+/**
+ * Images: a role's portrait reaches the page only through <RolePortrait>
+ * (components/RolePortrait.tsx). Every other native <img> is registered here with what it draws,
+ * so a new one is a reviewed decision rather than a second portrait implementation.
+ */
+const IMAGE_OWNERS = {
+  'packages/web/src/components/RolePortrait.tsx': 'the one role-portrait image',
+  'packages/web/src/components/avatar/Avatar.tsx': "a player's profile avatar",
+  'packages/web/src/components/ChoiceCard.tsx': "a choice card's own illustration",
+  'packages/web/src/components/LoadingScreen.tsx': 'the app icon on the loading screen',
+  'packages/web/src/components/MediaViewer.tsx': 'a full-screen image the user opened',
+  'packages/web/src/features/auth/WechatLoginEntry.tsx': 'the WeChat sign-in splash art',
+  'packages/web/src/features/room/components/RoleRevealEffects/common/RevealCardFace.tsx':
+    'the reveal animation card face: an animated object, its failure logged as RolePortrait does',
+  'packages/web/src/features/room/components/RoomShareDialog.tsx': "the room's share QR image",
+  'packages/web/src/features/room/review/components/ReviewImageBlock.tsx': 'a review drawing',
+  'packages/web/src/games/avalon/room/components/AvalonResultDialog.tsx': 'the result banner art',
+  'packages/web/src/games/drawguess/room/DrawGuessRoomScreen.tsx': "the round's final drawing",
+  'packages/web/src/games/pictionary/room/components/PictionaryDrawingImage.tsx': 'a drawing',
+  'packages/web/src/games/secrethitler/room/SecrethitlerActionSheet.tsx': 'policy card art',
+  'packages/web/src/games/secrethitler/room/SecrethitlerRoomScreen.tsx': 'vote and policy art',
+  'packages/web/src/games/spotmatch/room/SpotmatchPlayBoard.tsx': 'card symbol art',
+  'packages/web/src/routes/games/GamePickerPage.tsx': "a game's cover art",
+  'packages/web/src/routes/home/HomePage.tsx': "a game's cover art",
+};
+const FORBIDDEN_IMG_ELEMENT = {
+  element: 'img',
+  message:
+    'Role portraits are <RolePortrait image={getRolePortrait(roleId)} />; any other image belongs in IMAGE_OWNERS (eslint.config.mjs) with what it draws.',
+};
 
 /**
  * Packages that write the page from values we hand them, each reachable only through its
@@ -365,6 +388,11 @@ const WEB_PRODUCTION = {
   files: ['packages/web/{src,preview}/**/*.{ts,tsx}'],
   ignores: ['**/__tests__/**', '**/*.test.{ts,tsx}'],
 };
+
+/** Whether a file is a registered button primitive (a BUTTON_PRIMITIVES glob matches it). */
+function isButtonPrimitive(file) {
+  return Object.keys(BUTTON_PRIMITIVES).some((pattern) => path.matchesGlob(file, pattern));
+}
 
 const ADMIN_KEY_MESSAGE =
   'Admin keys and links are the shared Button, ButtonLink, IconButton, Pressable or OptionRow (docs/DESIGN.md density); they own the look.';
@@ -619,7 +647,6 @@ export default tseslint.config(
         ...UI_STYLE_SELECTORS,
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
-        ...ROLE_PORTRAIT_SELECTORS,
         ROLE_BUTTON_SELECTOR,
       ],
       '@typescript-eslint/no-restricted-types': [
@@ -639,7 +666,12 @@ export default tseslint.config(
       'react/forbid-elements': [
         'error',
         {
-          forbid: [...FORBIDDEN_FIELD_ELEMENTS, FORBIDDEN_DIALOG_ELEMENT, FORBIDDEN_BUTTON_ELEMENT],
+          forbid: [
+            ...FORBIDDEN_FIELD_ELEMENTS,
+            FORBIDDEN_DIALOG_ELEMENT,
+            FORBIDDEN_BUTTON_ELEMENT,
+            FORBIDDEN_IMG_ELEMENT,
+          ],
         },
       ],
     },
@@ -651,7 +683,7 @@ export default tseslint.config(
     rules: {
       'react/forbid-elements': [
         'error',
-        { forbid: [...FORBIDDEN_FIELD_ELEMENTS, FORBIDDEN_DIALOG_ELEMENT] },
+        { forbid: [...FORBIDDEN_FIELD_ELEMENTS, FORBIDDEN_DIALOG_ELEMENT, FORBIDDEN_IMG_ELEMENT] },
       ],
       'no-restricted-syntax': [
         'error',
@@ -659,7 +691,6 @@ export default tseslint.config(
         ...UI_STYLE_SELECTORS,
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
-        ...ROLE_PORTRAIT_SELECTORS,
       ],
     },
   },
@@ -667,7 +698,36 @@ export default tseslint.config(
   // shared Stepper owns its editable count the same way (its look is Stepper.css, locked).
   {
     files: [...FIELD_COMPONENT_FILES, 'packages/web/src/components/Stepper.tsx'],
-    rules: { 'react/forbid-elements': ['error', { forbid: [FORBIDDEN_DIALOG_ELEMENT] }] },
+    rules: {
+      'react/forbid-elements': [
+        'error',
+        { forbid: [FORBIDDEN_DIALOG_ELEMENT, FORBIDDEN_IMG_ELEMENT] },
+      ],
+    },
+  },
+  // Registered image owners draw their own <img> (what each draws in IMAGE_OWNERS); a button
+  // primitive among them keeps its native key.
+  {
+    files: Object.keys(IMAGE_OWNERS).filter((file) => !isButtonPrimitive(file)),
+    ignores: WEB_PRODUCTION.ignores,
+    rules: {
+      'react/forbid-elements': [
+        'error',
+        {
+          forbid: [...FORBIDDEN_FIELD_ELEMENTS, FORBIDDEN_DIALOG_ELEMENT, FORBIDDEN_BUTTON_ELEMENT],
+        },
+      ],
+    },
+  },
+  {
+    files: Object.keys(IMAGE_OWNERS).filter(isButtonPrimitive),
+    ignores: WEB_PRODUCTION.ignores,
+    rules: {
+      'react/forbid-elements': [
+        'error',
+        { forbid: [...FORBIDDEN_FIELD_ELEMENTS, FORBIDDEN_DIALOG_ELEMENT] },
+      ],
+    },
   },
   {
     files: NATIVE_ELEMENT_WRAPPER_FILES,
@@ -686,6 +746,7 @@ export default tseslint.config(
           forbid: [
             ...FORBIDDEN_FIELD_ELEMENTS,
             FORBIDDEN_DIALOG_ELEMENT,
+            FORBIDDEN_IMG_ELEMENT,
             ...['button', 'a', 'Link', 'NavLink'].map((element) => ({
               element,
               message: ADMIN_KEY_MESSAGE,
@@ -699,7 +760,6 @@ export default tseslint.config(
         ...UI_STYLE_SELECTORS,
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
-        ...ROLE_PORTRAIT_SELECTORS,
         {
           selector: "JSXAttribute[name.name='role'][value.value='button']",
           message: ADMIN_KEY_MESSAGE,

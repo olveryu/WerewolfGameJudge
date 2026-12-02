@@ -291,7 +291,8 @@ presses for a moment after it appears) and the menu asks it in a dialog; the
 and the zone's hint names it, several seat actions are armed by their keys, and the question
 that follows is asked in the zone. Step questions and private notices are zone interactions
 (`RoomZoneInteraction`: `confirm`, `notice`, `selecting`) that the game passes to `RoomShell`
-as `zoneInteraction`, with `stepTitle` and `seatHint`.
+as `zoneInteraction`, with `seatHint` and the required `stepHeading` (the step's title and
+portrait as one value, or an explicit `null`).
 
 `RoomActionStatus` is separate from the action zone. Seat content places status above the seat
 board as exactly one `RoomCompactStatus` (context, one status line carrying `actionMessage`,

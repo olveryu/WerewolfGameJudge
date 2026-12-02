@@ -10,9 +10,9 @@
 import {
   Faction,
   getRoleCard,
-  getRoleDisplayAs,
   getRoleDisplayName,
   getRoleStructuredDescription,
+  getWerewolfShownRoleId,
   type RoleId,
 } from '@game-judge/game-engine/games/werewolf/public';
 
@@ -110,7 +110,7 @@ export function toRevealRoleData(
 ): WerewolfRevealRoleData {
   const showRealIdentity = opts?.showRealIdentity ?? false;
   // displayAs 伪装：翻牌时玩家看到伪装身份，法官视角看真实身份
-  const displayId = showRealIdentity ? roleId : (getRoleDisplayAs(roleId) ?? roleId);
+  const displayId = showRealIdentity ? roleId : getWerewolfShownRoleId(roleId);
 
   const name =
     opts?.seerLabel !== undefined ? `${opts.seerLabel}号预言家` : getRoleDisplayName(displayId);

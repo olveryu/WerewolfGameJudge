@@ -127,11 +127,6 @@ export function getWerewolfShownRoleId(roleId: string): RoleId {
   return shown;
 }
 
-/** The role shown in place of this one, when it is disguised. */
-export function getRoleDisplayAs(roleId: RoleId): RoleId | undefined {
-  return getRoleCard(roleId).displayAs;
-}
-
 export function getRoleStructuredDescription(roleId: RoleId): RoleDescription {
   return getRoleCard(roleId).structuredDescription;
 }

@@ -564,7 +564,8 @@ describe('Secret Hitler setup, role knowledge, and first night', () => {
       const participants = new Set(getSecrethitlerNightParticipants(state));
       const shown = Object.entries(state.identities).map(([seatKey, identity]) => {
         const step = getSecrethitlerViewModel(state, Number(seatKey)).step;
-        return { identity, isActor: step?.isActor, portraitRoleId: step?.portraitRoleId };
+        if (step === null) throw new Error(`[FAIL-FAST] No first-night step for seat ${seatKey}`);
+        return { identity, isActor: step.isActor, portraitRoleId: step.portraitRoleId };
       });
       for (const view of shown) {
         expect(view.isActor ? view.portraitRoleId : null).toBe(view.isActor ? view.identity : null);
@@ -572,10 +573,17 @@ describe('Secret Hitler setup, role knowledge, and first night', () => {
       }
       expect(shown.filter((view) => view.isActor)).toHaveLength(participants.size);
       // Hitler knows the fascists only on 5 and 6 players.
-      const hitler = shown.find((view) => view.identity === 'hitler');
-      expect(hitler?.portraitRoleId).toBe(numberOfPlayers <= 6 ? 'hitler' : null);
-      expect(shown.find((view) => view.identity === 'liberal')?.portraitRoleId).toBeNull();
-      expect(getSecrethitlerViewModel(state, null).step?.portraitRoleId ?? null).toBeNull();
+      const portraitOf = (identity: string) => {
+        const view = shown.find((candidate) => candidate.identity === identity);
+        if (view === undefined) throw new Error(`[FAIL-FAST] No ${identity} seat`);
+        return view.portraitRoleId;
+      };
+      expect(portraitOf('hitler')).toBe(numberOfPlayers <= 6 ? 'hitler' : null);
+      expect(portraitOf('liberal')).toBeNull();
+      expect(getSecrethitlerViewModel(state, null).step).toMatchObject({
+        isActor: false,
+        portraitRoleId: null,
+      });
     },
   );
 

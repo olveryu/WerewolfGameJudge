@@ -152,6 +152,30 @@ describe('buildRoomActionZone', () => {
     ]);
   });
 
+  it('gives the step portrait to the viewer’s own section only, never to the host task', () => {
+    const seer = { url: '/avatars/seer.webp', roleId: 'seer', gameType: 'werewolf' } as const;
+    const zone = choices(
+      input({
+        step: { title: '预言家行动', portrait: seer },
+        playerActions: {
+          message: null,
+          progress: null,
+          actions: [player('不用技能', { isPending: true })],
+          group: null,
+        },
+        hostManagement: {
+          task: { kind: 'message', text: '等待玩家行动' },
+          pendingActionKeys: ['mark-bots'],
+          actions: [host('mark-bots')],
+        },
+      }),
+    );
+    expect(zone.sections.map((section) => [section.owner, section.portrait])).toEqual([
+      ['player', seer],
+      ['host', null],
+    ]);
+  });
+
   it('offers every option of a host choice and draws the destructive one as danger', () => {
     const zoneInput = input({
       hostManagement: {
