@@ -14,8 +14,15 @@
  * `useMemo` or a `useState` initializer), and render must be pure (react.dev, "Components and
  * Hooks must be pure"; the repo builds with the React Compiler). `loadDiscardableEntry` only
  * reads and decodes; the `discard` it returns logs and removes the entry, and the caller runs it
- * in an Effect. Strict Mode runs that Effect twice in development, so a discard is logged twice
- * there and once in production; the second removal finds nothing.
+ * in an Effect.
+ *
+ * The discard is a compare-and-delete: it acts only while the key still holds the exact string
+ * that was read. Between the render that read the entry and the Effect that discards it, the app
+ * may already have written a new value under the same key (the bubble saves its position in the
+ * pointerup handler, which can run before the mount Effect is flushed); that write has replaced
+ * the bad entry, so there is nothing left to discard and deleting would lose the user's new
+ * value. The same comparison makes Strict Mode's replayed mount Effect a no-op, so a discard is
+ * logged once in development and in production.
  *
  * This is the only implementation of the rule (packages/web/AGENTS.md, Layer boundaries).
  */
@@ -36,8 +43,16 @@ export interface DiscardedEntry {
   readonly issues: string;
 }
 
+/**
+ * An entry that is valid but no longer the caller's (a draft written for another scope): the
+ * normal end of an entry, removed without a log.
+ */
+export interface StaleEntry {
+  readonly kind: 'stale';
+}
+
 /** A decoder's verdict on the parsed JSON: the value, or why the entry is discarded. */
-export type EntryDecoding<T> = { readonly value: T } | DiscardedEntry;
+export type EntryDecoding<T> = { readonly value: T } | DiscardedEntry | StaleEntry;
 
 /** The issue paths and codes of a failed parse, without the values (no stored text in logs). */
 export function summarizeIssues(error: z.ZodError): string {
@@ -79,7 +94,10 @@ export interface DiscardableEntryRead<T> {
 export interface DiscardableEntryLoad<T> {
   /** The stored value, or null when there is none or it is to be discarded. */
   readonly stored: { readonly value: T } | null;
-  /** Logs and removes a bad entry; null when there is nothing to discard. Run it in an Effect. */
+  /**
+   * Removes a bad or stale entry (a bad one is logged) if the key still holds the string that was
+   * read; null when there is nothing to discard. Run it in an Effect.
+   */
   readonly discard: (() => void) | null;
 }
 
@@ -96,12 +114,16 @@ export function loadDiscardableEntry<T>(read: DiscardableEntryRead<T>): Discarda
   return {
     stored: null,
     discard: () => {
-      read.logger.error(read.message, {
-        ...read.fields,
-        reason: 'stored_entry_discarded',
-        kind: decoded.kind,
-        issues: decoded.issues,
-      });
+      // Compare-and-delete (see the module comment): a newer write has replaced what was read.
+      if (read.storage.getString(read.key) !== raw) return;
+      if (decoded.kind !== 'stale') {
+        read.logger.error(read.message, {
+          ...read.fields,
+          reason: 'stored_entry_discarded',
+          kind: decoded.kind,
+          issues: decoded.issues,
+        });
+      }
       read.storage.remove(read.key);
     },
   };

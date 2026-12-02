@@ -188,16 +188,44 @@ describe('useScopedDraft', () => {
     errorSpy.mockRestore();
   });
 
-  // Strict Mode replays the mount Effect in development: the discard logs twice there (once in
-  // production, above); the second removal finds nothing.
-  it('under Strict Mode discards a bad slot after mounting and logs it twice', () => {
+  // The discard is a compare-and-delete (discardableEntry.ts): a slot rewritten after the read
+  // replaced the bad or stale one, so the discard leaves it and logs nothing.
+  it.each([
+    ['a bad slot', BAD_SLOT],
+    [
+      'a stale scope',
+      JSON.stringify({ version: 1, scopeKey: '{"actor":5}', value: { seats: [1] } }),
+    ],
+  ])('keeps a slot rewritten after reading %s', (_case, raw) => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const draftStorage = memoryStorage();
+    draftStorage.set(KEY, raw);
+    const slot = { namespace: 'test', userId: 'u1', roomId: 'room-1' };
+
+    const loaded = readScopedDraft(draftStorage, slot, '{"actor":2}', INITIAL, schema);
+    const rewritten = JSON.stringify({
+      version: 1,
+      scopeKey: '{"actor":2}',
+      value: { seats: [3] },
+    });
+    draftStorage.set(KEY, rewritten);
+    loaded.discard?.();
+    expect(loaded.discard).not.toBeNull();
+    expect(draftStorage.map.get(KEY)).toBe(rewritten);
+    expect(errorSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  // Strict Mode replays the mount Effect in development; the replayed discard finds the slot
+  // already removed (compare-and-delete), so it logs once there as in production.
+  it('under Strict Mode discards a bad slot after mounting and logs it once', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const draftStorage = memoryStorage();
     draftStorage.set(KEY, BAD_SLOT);
     const { result } = renderDraft(draftStorage, { step: 'wolfKill', actor: 2 }, { strict: true });
     expect(result.current.draft).toEqual(INITIAL);
     expect(draftStorage.map.has(KEY)).toBe(false);
-    expect(errorSpy).toHaveBeenCalledTimes(2);
+    expect(errorSpy).toHaveBeenCalledTimes(1);
     errorSpy.mockRestore();
   });
 

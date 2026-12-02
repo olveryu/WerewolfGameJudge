@@ -335,11 +335,12 @@ describe('useAssistantMessages', () => {
   });
 
   // The read runs in a useState initializer (render), so it only reads; the corrupt entry is
-  // logged and removed in an Effect. Strict Mode replays that Effect in development: two logs
-  // there, one in production; the second removal finds nothing.
+  // logged and removed in an Effect. Strict Mode replays that Effect in development; the replay
+  // finds the entry already removed (compare-and-delete, discardableEntry.ts) and logs nothing, so
+  // there is one log in both.
   it.each([
     ['without Strict Mode', false, 1],
-    ['under Strict Mode', true, 2],
+    ['under Strict Mode', true, 1],
   ])(
     'discards a corrupt stored conversation after mounting (%s)',
     (_case, strict, expectedLogs) => {
