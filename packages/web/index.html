@@ -36,16 +36,12 @@
         <span class="night-art-subtitle">电 子 裁 判</span>
       </div>
       <div class="night-art-bottom">
-        <div
+        <progress
           id="boot-progress"
           class="boot-progress"
-          role="progressbar"
           aria-label="加载进度"
-          aria-valuemin="0"
-          aria-valuemax="100"
-        >
-          <span id="boot-progress-bar" class="boot-progress-bar"></span>
-        </div>
+          max="100"
+        ></progress>
         <p id="boot-status" class="boot-status" aria-live="polite">加载中…</p>
         <p id="boot-hint" class="boot-hint" role="alert" hidden></p>
         <a class="boot-refresh" href="">刷新页面</a>

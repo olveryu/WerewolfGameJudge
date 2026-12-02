@@ -9,24 +9,67 @@
 }
 
 .boot-progress {
-  width: 60%;
-  height: 4px;
-  overflow: hidden;
-  border-radius: var(--radius-pill);
-  background: rgb(255 255 255 / 20%);
-}
-
-.boot-progress-bar {
+  appearance: none;
   display: block;
-  height: 100%;
-  background: #ffffff;
-  transform: scaleX(0);
-  transform-origin: left;
+  width: 60%;
+  height: var(--space-tight);
+  overflow: clip;
+  border: 0 solid;
+  border-radius: var(--radius-pill);
+  background: var(--color-text-inverse-a20);
+  container-type: inline-size;
+  --boot-progress-indeterminate-duration: var(--duration-loop-slow);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .boot-progress-bar {
-    transition: transform var(--duration-base) ease-out;
+.boot-progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+.boot-progress::-webkit-progress-value {
+  border-radius: var(--radius-pill);
+  background: var(--color-text-inverse);
+  transition: inline-size var(--duration-base) ease-out;
+  animation: var(--boot-progress-animation, none);
+}
+
+.boot-progress::-moz-progress-bar {
+  border-radius: var(--radius-pill);
+  background: var(--color-text-inverse);
+  transition: inline-size var(--duration-base) ease-out;
+  animation: var(--boot-progress-animation, none);
+}
+
+.boot-progress:indeterminate {
+  --boot-progress-animation: var(
+    --boot-progress-indeterminate-animation,
+    boot-progress-indeterminate var(--boot-progress-indeterminate-duration) infinite linear
+  );
+}
+
+.boot-progress:dir(rtl) {
+  --boot-progress-indeterminate-animation: boot-progress-indeterminate
+    var(--boot-progress-indeterminate-duration) infinite linear reverse;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-progress {
+    --boot-progress-indeterminate-duration: var(--duration-loop-reduced);
+  }
+}
+
+@keyframes boot-progress-indeterminate {
+  from,
+  to {
+    inline-size: 30%;
+    margin-right: auto;
+  }
+
+  from {
+    translate: -100%;
+  }
+
+  to {
+    translate: 100cqi;
   }
 }
 

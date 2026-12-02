@@ -225,6 +225,24 @@ test.describe('Visual — UI gallery, wide window', () => {
   });
 });
 
+test.describe('Visual — startup progress', () => {
+  test('shows the environment-ready milestone before the app replaces the splash', async ({
+    page,
+  }) => {
+    let appEntryIntercepted = false;
+    await page.route(/\/(?:src\/main\.tsx|assets\/index-[^/]+\.js)(?:\?.*)?$/, (route) => {
+      appEntryIntercepted = true;
+      return route.fulfill({
+        contentType: 'text/javascript',
+        body: "window.dispatchEvent(new CustomEvent('boot-progress', { detail: 'environment-ready' }));",
+      });
+    });
+    await gotoWithRetry(page, '/');
+    expect(appEntryIntercepted).toBe(true);
+    await expect(page).toHaveScreenshot('boot-splash-startup.png', { fullPage: true });
+  });
+});
+
 test.describe('Visual — signed-out entry', () => {
   test('home and login dialog', async ({ page }) => {
     await suppressVersionAnnouncement(page);

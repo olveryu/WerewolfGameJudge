@@ -12,6 +12,7 @@ import { RouterProvider } from 'react-router/dom';
 
 import { queryClient } from '@/app/queryClient';
 import { router } from '@/app/router';
+import { reportBootProgress } from '@/boot/bootProgress';
 import { dismissBootSplash } from '@/boot/dismissBootSplash';
 import { reportLoadTiming } from '@/boot/loadTiming';
 import { capturePwaInstallPrompt } from '@/boot/pwaInstallPrompt';
@@ -40,12 +41,14 @@ capturePwaInstallPrompt();
 /** The router renders its first route once the matched lazy route modules have loaded. */
 function dismissBootSplashOnceRouted(): void {
   if (router.state.initialized) {
+    reportBootProgress('app-ready');
     requestAnimationFrame(dismissBootSplash);
     return;
   }
   const unsubscribe = router.subscribe((state) => {
     if (!state.initialized) return;
     unsubscribe();
+    reportBootProgress('app-ready');
     requestAnimationFrame(dismissBootSplash);
   });
 }
@@ -71,6 +74,7 @@ async function startApplication(): Promise<void> {
   }
 
   const environment = await resolveRuntimeEnvironment();
+  reportBootProgress('environment-ready');
   root.render(
     <StrictMode>
       {environment === 'wechatBrowser' ? (
@@ -86,7 +90,10 @@ async function startApplication(): Promise<void> {
   );
   performance.mark('app:registered');
   if (environment === 'wechatBrowser') {
-    requestAnimationFrame(dismissBootSplash);
+    requestAnimationFrame(() => {
+      reportBootProgress('app-ready');
+      dismissBootSplash();
+    });
   } else {
     dismissBootSplashOnceRouted();
   }
