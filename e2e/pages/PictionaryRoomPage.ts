@@ -253,10 +253,9 @@ export class PictionaryRoomPage extends RoomPage {
     if (bounds === null) throw new Error('Pictionary canvas has no browser layout box');
 
     const verticalOffset = strokeVariant * 0.04;
-    await this.page.mouse.move(
-      bounds.x + bounds.width * 0.2,
-      bounds.y + bounds.height * (0.2 + verticalOffset),
-    );
+    await canvas.hover({
+      position: { x: bounds.width * 0.2, y: bounds.height * (0.2 + verticalOffset) },
+    });
     await this.page.mouse.down();
     try {
       await this.page.mouse.move(
@@ -297,7 +296,7 @@ export class PictionaryRoomPage extends RoomPage {
     await canvas.scrollIntoViewIfNeeded();
     const bounds = await canvas.boundingBox();
     if (bounds === null) throw new Error('Pictionary canvas has no browser layout box');
-    await this.page.mouse.click(bounds.x + bounds.width * 0.05, bounds.y + bounds.height * 0.05);
+    await canvas.click({ position: { x: bounds.width * 0.05, y: bounds.height * 0.05 } });
     await expect(this.page.getByTestId(TESTIDS.pictionaryDrawingSubmitButton)).toBeEnabled();
     await toolButton.click();
     await this.page.getByTestId(TESTIDS.drawingToolbarClearButton).click();
