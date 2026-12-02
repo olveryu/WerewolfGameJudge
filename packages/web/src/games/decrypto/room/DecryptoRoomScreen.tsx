@@ -138,9 +138,9 @@ function DecryptoRoomContent(
                   roster: {
                     chipLabel: `名单 ${screen.viewModel.seats.length} 人`,
                     title: '本局玩家',
-                    groupTitles: { acting: '行动中', pending: '待提交', done: '已提交' },
+                    groupTitles: { acting: '行动中', pending: '参与中', done: '已提交' },
                     actingSeat: null,
-                    pendingLabel: '待提交',
+                    pendingLabel: '参与中',
                     isUrgent: false,
                   },
                 },

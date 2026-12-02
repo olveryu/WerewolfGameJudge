@@ -281,7 +281,7 @@
   color: var(--team-accent);
 }
 
-[aria-pressed='true'] > .decrypto-cell {
+[aria-current='true'] > .decrypto-cell {
   border: var(--border-width-thick) solid var(--team-accent);
   background: var(--team-tint);
 }
