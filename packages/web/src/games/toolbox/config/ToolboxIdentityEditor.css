@@ -63,10 +63,6 @@
   display: block;
 }
 
-.toolbox-identity-tabs {
-  margin-bottom: var(--space-small);
-}
-
 .toolbox-identity-footer {
   display: grid;
   gap: var(--space-small);

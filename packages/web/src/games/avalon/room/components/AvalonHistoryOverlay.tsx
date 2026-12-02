@@ -1,6 +1,7 @@
 /**
- * 阿瓦隆对局记录：任务轨道与分轮 tab 在前，结论横幅居中，提案与表决
- * 时间线在后，湖仙节在每轮末。只用座位号，不显示玩家名。
+ * 阿瓦隆对局记录：分轮 tab 固定在面板标题下（PanelDialogTabBar，不随正文滚动），正文先是
+ * 比分、配置与任务轨道，再是该轮的结论横幅、提案与表决时间线，湖仙节在每轮末。
+ * 只用座位号，不显示玩家名。
  *
  * 公投记个人票，暗投只记数量；任务出牌人不揭晓；未结算提案只露进度
  * 与本人的一票；湖仙只写“查验了谁”，结果不进记录。浮层手动开关，
@@ -18,8 +19,8 @@ import {
 import { useState } from 'react';
 
 import { Button } from '@/components/Button';
-import { PanelDialog } from '@/components/PanelDialog';
-import { TabList, TabPanel, Tabs } from '@/components/Tabs';
+import { PanelDialog, PanelDialogTabBar } from '@/components/PanelDialog';
+import { TabPanel, Tabs } from '@/components/Tabs';
 import { TESTIDS } from '@/testids';
 
 import { formatAvalonQuestSizes, formatAvalonVoteMode } from '../avalonRecordCopy';
@@ -99,15 +100,13 @@ export function AvalonHistoryOverlay({
           ended={ended}
         />
         {active === undefined ? (
-          <div className="avalon-history-scroll">
-            <p className="room-record-empty">暂无对局记录。</p>
-          </div>
+          <p className="room-record-empty">暂无对局记录。</p>
         ) : (
           <Tabs
             value={String(active.round)}
             onValueChange={(value) => setSelectedRound(Number(value))}
           >
-            <TabList
+            <PanelDialogTabBar
               label="轮次"
               variant="segmented"
               items={rounds.map((record) => ({
@@ -116,8 +115,8 @@ export function AvalonHistoryOverlay({
                 testId: TESTIDS.avalonHistoryTab(record.round),
               }))}
             />
-            <TabPanel value={String(active.round)} fill>
-              <div className="avalon-history-scroll">
+            <TabPanel value={String(active.round)}>
+              <div className="avalon-history-round">
                 <AvalonRecordRound
                   key={active.round}
                   record={active}

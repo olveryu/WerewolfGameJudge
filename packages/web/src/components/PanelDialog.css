@@ -38,6 +38,32 @@
   border-bottom: var(--border-width) solid var(--color-border);
 }
 
+/*
+ * The tab row (PanelDialogTabBar): its own row under the heading, outside the scrolling body, so
+ * the bar never scrolls and nothing passes above it. Absent while no tab bar is placed in it; the
+ * panel's one divider then sits under the bar instead of under the heading.
+ */
+.panel-dialog-tabs {
+  flex-shrink: 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.panel-dialog-tabs:empty {
+  display: none;
+}
+
+.panel-dialog:has(> .panel-dialog-tabs:not(:empty)) > .panel-dialog-header {
+  border-bottom: none;
+}
+
+.panel-dialog-tab-bar {
+  padding-inline: var(--space-large);
+}
+
+.panel-dialog-tab-bar[data-variant='segmented'] {
+  padding-block-end: var(--space-small);
+}
+
 .panel-dialog-heading {
   display: flex;
   flex: 1;

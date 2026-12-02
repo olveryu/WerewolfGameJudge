@@ -11,9 +11,9 @@ import {
 import { type ReactNode, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
-import { PanelDialog } from '@/components/PanelDialog';
+import { PanelDialog, PanelDialogTabBar } from '@/components/PanelDialog';
 import { Stepper } from '@/components/Stepper';
-import { TabList, TabPanel, Tabs } from '@/components/Tabs';
+import { TabPanel, Tabs } from '@/components/Tabs';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
 import { confirmAction } from '@/features/room/confirm';
@@ -138,7 +138,7 @@ function IdentityRoleEditor({
   );
 }
 
-/** 编辑区主体：方案折叠区、每种身份一个标签与「添加身份」。 */
+/** 编辑区主体：方案折叠区、每种身份一个标签（固定在弹窗标题下）与「添加身份」。 */
 function ToolboxIdentitySetup({
   setup,
   isAnonymous,
@@ -154,17 +154,15 @@ function ToolboxIdentitySetup({
     <div className="toolbox-identity-setup">
       <ToolboxPresetSection setup={setup} isAnonymous={isAnonymous} isDisabled={isDisabled} />
       <Tabs value={setup.activeRoleId} onValueChange={setup.selectRole}>
-        <div className="toolbox-identity-tabs">
-          <TabList
-            label="身份"
-            variant="underline"
-            layout="scroll"
-            items={draft.roles.map((role, index) => ({
-              value: String(role.id),
-              label: role.name.trim() || `身份 ${index + 1}`,
-            }))}
-          />
-        </div>
+        <PanelDialogTabBar
+          label="身份"
+          variant="underline"
+          layout="scroll"
+          items={draft.roles.map((role, index) => ({
+            value: String(role.id),
+            label: role.name.trim() || `身份 ${index + 1}`,
+          }))}
+        />
         {draft.roles.map((role, index) => (
           <TabPanel key={role.id} value={String(role.id)}>
             <IdentityRoleEditor

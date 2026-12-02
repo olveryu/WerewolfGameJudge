@@ -88,6 +88,20 @@ const UI_STYLE_SELECTORS = [
   },
 ];
 
+/**
+ * A panel's own tabs draw their bar with PanelDialogTabBar, in the panel's fixed tab row under the
+ * heading (docs/DESIGN.md「浮层」): a TabList written inside a PanelDialog's content scrolls with
+ * the body, or needs a sticky patch that leaves a gap above it.
+ */
+const PANEL_TAB_BAR_SELECTORS = [
+  {
+    selector:
+      "JSXElement[openingElement.name.name='PanelDialog'] JSXOpeningElement[name.name='TabList']",
+    message:
+      "A panel's own tab bar is PanelDialogTabBar (components/PanelDialog.tsx): it sits in the panel's fixed tab row, outside the scrolling body.",
+  },
+];
+
 /** The avatar's shape has one source (config/avatarShape.ts); see plan §3 P9. */
 const AVATAR_RATIO_SELECTORS = [
   {
@@ -647,6 +661,7 @@ export default tseslint.config(
         ...UI_STYLE_SELECTORS,
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
+        ...PANEL_TAB_BAR_SELECTORS,
         ROLE_BUTTON_SELECTOR,
       ],
       '@typescript-eslint/no-restricted-types': [
@@ -691,6 +706,7 @@ export default tseslint.config(
         ...UI_STYLE_SELECTORS,
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
+        ...PANEL_TAB_BAR_SELECTORS,
       ],
     },
   },
@@ -760,6 +776,7 @@ export default tseslint.config(
         ...UI_STYLE_SELECTORS,
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
+        ...PANEL_TAB_BAR_SELECTORS,
         {
           selector: "JSXAttribute[name.name='role'][value.value='button']",
           message: ADMIN_KEY_MESSAGE,

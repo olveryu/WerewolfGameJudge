@@ -8,6 +8,7 @@ import './Encyclopedia.css';
 
 import { type ReactNode, useState } from 'react';
 
+import { PanelDialogTabBar } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TabList, TabPanel, Tabs } from '@/components/Tabs';
 
@@ -20,7 +21,10 @@ interface EncyclopediaShellProps {
   /** Header title (e.g. 「狼人杀玩法」). */
   readonly title: string;
   readonly testId?: string;
-  /** Where Back goes when the page was opened directly. */
+  /**
+   * Where Back goes when the page was opened directly; `null`: the page is the content of a room's
+   * `PanelDialog`, whose fixed tab row carries the segment tabs (`PanelDialogTabBar`).
+   */
   readonly parentPath: string | null;
   /** Segments in order. */
   readonly segments: readonly EncyclopediaSegment[];
@@ -42,6 +46,7 @@ export function EncyclopediaShell({
   segmentHeaderActions,
 }: EncyclopediaShellProps) {
   const [activeTab, setActiveTab] = useState(initialTab);
+  const segmentItems = segments.map((segment) => ({ value: segment.key, label: segment.label }));
 
   return (
     <div className={parentPath === null ? undefined : 'encyclopedia-page'} data-testid={testId}>
@@ -52,13 +57,13 @@ export function EncyclopediaShell({
       )}
       <div className="encyclopedia-tabs">
         <Tabs value={activeTab} onValueChange={setActiveTab} fill>
-          <div className="encyclopedia-segments">
-            <TabList
-              label={title}
-              variant="segmented"
-              items={segments.map((segment) => ({ value: segment.key, label: segment.label }))}
-            />
-          </div>
+          {parentPath === null ? (
+            <PanelDialogTabBar label={title} variant="segmented" items={segmentItems} />
+          ) : (
+            <div className="encyclopedia-segments">
+              <TabList label={title} variant="segmented" items={segmentItems} />
+            </div>
+          )}
           {parentPath === null && segmentHeaderActions?.[activeTab] !== undefined && (
             <div className="encyclopedia-header-actions">{segmentHeaderActions[activeTab]}</div>
           )}

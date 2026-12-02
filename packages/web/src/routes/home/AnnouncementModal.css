@@ -1,20 +1,8 @@
-/* The tab bar stays at the top of the panel while a long log scrolls under it. */
-.announcement-tabs {
-  position: sticky;
-  top: 0;
-  background: var(--color-surface);
-  border-bottom: var(--border-width) solid var(--color-border);
-}
-
 .announcement-tab-dot {
   width: var(--size-badge-dot);
   height: var(--size-badge-dot);
   border-radius: var(--radius-round);
   background: var(--color-error);
-}
-
-.announcement-scroll {
-  padding-top: var(--space-small);
 }
 
 .announcement-section + .announcement-section {
