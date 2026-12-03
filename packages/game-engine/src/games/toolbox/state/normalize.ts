@@ -37,8 +37,12 @@ export function buildToolboxSessionId(sequence: number): string {
   return `toolbox:session:${sequence}`;
 }
 
+export function buildToolboxDiceId(sequence: number): string {
+  return `toolbox:dice:${sequence}`;
+}
+
 /** 结构比较两份身份配置（含顺序）。 */
-function isSameToolboxIdentityConfig(
+export function isSameToolboxIdentityConfig(
   left: ToolboxIdentityConfig,
   right: ToolboxIdentityConfig,
 ): boolean {
@@ -57,7 +61,7 @@ function isSameToolboxIdentityConfig(
   );
 }
 
-function assertCup(cup: ToolboxDiceCup, path: string): void {
+export function assertToolboxDiceCup(cup: ToolboxDiceCup, path: string): void {
   invariant(
     Number.isSafeInteger(cup.targetCount) &&
       cup.targetCount >= TOOLBOX_DICE_MIN_COUNT &&
@@ -110,7 +114,7 @@ function assertIdentityRound(
   );
   const drawn = identities.map(() => 0);
   for (const hand of round.hands) {
-    invariant(hand.identityIndexes.length <= cardsPerPlayer, 'identity hand quota');
+    invariant(hand.identityIndexes.length === cardsPerPlayer, 'identity hand quota');
     for (const identityIndex of hand.identityIndexes) {
       invariant(
         Number.isSafeInteger(identityIndex) &&
@@ -138,30 +142,38 @@ function assertActivePhase(state: ToolboxState, phase: ToolboxActivePhase): void
     'participants',
   );
   invariant(state.config.tools.length > 0, 'active tools');
-  invariant((phase.dice !== null) === state.config.tools.includes('dice'), 'dice tool state');
-  invariant(
-    (phase.identity !== null) === state.config.tools.includes('identity'),
-    'identity tool state',
-  );
-  if (phase.dice !== null) {
-    invariant(
-      phase.dice.length === phase.participantUserIds.length &&
-        phase.dice.every((entry, index) => entry.userId === phase.participantUserIds[index]),
-      'dice cups order',
-    );
-    phase.dice.forEach((entry, index) => assertCup(entry.cup, `dice cup ${index}`));
-  }
-  if (phase.identity !== null) {
-    assertIdentityRound(phase.identity, phase, state.config.identity);
-  }
+  invariant(state.config.tools.includes('identity'), 'identity tool state');
+  assertIdentityRound(phase.identity, phase, state.config.identity);
 }
 
 /** 校验权威状态，不补默认值、不丢弃提交内容。 */
 export function normalizeToolboxState(state: ToolboxState): ToolboxState {
   assertStateIdentity(state, TOOLBOX_GAME_TYPE, 'Toolbox');
   invariant(isUniqueUserList(state.memberUserIds), 'members');
+  const seated =
+    state.phase.kind === 'preparing' ? state.phase.seatedUserIds : state.phase.participantUserIds;
+  const rosterIds = new Set([...state.memberUserIds, ...seated]);
+  invariant(isUniqueUserList(state.profiles.map((entry) => entry.userId)), 'profile users');
+  invariant(
+    state.profiles.length === rosterIds.size &&
+      state.profiles.every((entry) => rosterIds.has(entry.userId)),
+    'roster profiles',
+  );
   invariant(isStorableToolboxConfig(state.config), 'configuration');
   invariant(isNonNegativeInteger(state.configVersion), 'configuration version');
+  invariant(isNonNegativeInteger(state.diceSequence), 'dice sequence');
+  invariant((state.dice !== null) === state.config.tools.includes('dice'), 'dice tool state');
+  if (state.dice !== null) {
+    invariant(state.diceSequence > 0, 'dice sequence');
+    invariant(state.dice.instanceId === buildToolboxDiceId(state.diceSequence), 'dice instance');
+    const users = state.dice.cups.map((entry) => entry.userId);
+    invariant(isUniqueUserList(users), 'dice cup users');
+    invariant(
+      state.memberUserIds.every((userId) => users.includes(userId)),
+      'member dice cups',
+    );
+    state.dice.cups.forEach((entry, index) => assertToolboxDiceCup(entry.cup, `dice cup ${index}`));
+  }
   invariant(isNonNegativeInteger(state.sessionSequence), 'session sequence');
   if (state.phase.kind === 'preparing') {
     invariant(isUniqueUserList(state.phase.seatedUserIds), 'seated users');

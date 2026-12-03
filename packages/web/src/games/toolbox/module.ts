@@ -27,7 +27,8 @@ export const createToolboxClientModule = defineClientGameModule<
   config: () => ToolboxConfigScreen,
   GuideScreen: ToolboxGuideScreen,
   review: toolboxReview,
-  // 账号能力只用于同步座位资料与切换前离座；工具箱无座位命令，入座与参与由视图表达。
+  // 工具箱没有编号座位，但所有成员都能同步公开名单资料。
   isUserSeated: () => false,
+  canSyncProfile: (view, userId) => view.isViewerMember && view.viewerUserId === userId,
   canSwitchAccount: (view) => view.phase.kind === 'preparing' && !view.phase.isViewerSeated,
 });

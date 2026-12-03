@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
 
 import { secrethitlerPreview } from './secrethitlerPreview';
-import { toolboxPreview } from './toolboxPreview';
+import { independentToolboxPreview, toolboxPreview } from './toolboxPreview';
 
 export type PreviewPage = 'home' | 'config' | 'room';
 
@@ -33,7 +33,11 @@ export interface PreviewGame {
   }>;
 }
 
-export const previewGames: readonly PreviewGame[] = [secrethitlerPreview, toolboxPreview];
+export const previewGames: readonly PreviewGame[] = [
+  secrethitlerPreview,
+  toolboxPreview,
+  independentToolboxPreview,
+];
 
 export function getPreviewGame(id: string): PreviewGame {
   const game = previewGames.find((candidate) => candidate.id === id);

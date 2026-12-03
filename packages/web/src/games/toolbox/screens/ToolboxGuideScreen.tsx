@@ -12,29 +12,29 @@ export function ToolboxGuide({ embedded = false }: { readonly embedded?: boolean
   return (
     <GameGuide
       title="聚会工具用法"
-      heading="摇骰子、抽身份，聚会道具随手用"
-      intro="线下聚会时代替实体骰子和身份牌。房主选好工具，想参与的人入座，房主开始后每人在自己的手机上使用。"
+      heading="摇骰子、看身份，聚会道具随手用"
+      intro="线下聚会时代替实体骰子和身份牌。房主选择工具，房间成员即可使用骰子。"
       testId={TESTIDS.gameGuideScreenRoot('toolbox')}
       embedded={embedded}
     >
       <GameGuideSection title="怎么用">
         <RuleItem
           icon="people-outline"
-          title="入座再开始"
-          description="进入房间后点「入座」。房间不限人数；房主开始时已入座的人成为本次参与者，之后进入的人只能观看。"
+          title="参与名单"
+          description="进入房间时自动入座。身份未开始时可以离座或重新入座；身份进行中加入的人可以继续使用骰子，结束后可自行入座。"
         />
         <RuleItem
           icon="game-controller-outline"
           title="骰子"
-          description="参与者点「骰子」打开自己的骰盅，普通六面骰 1–20 颗。摇好后自己掀开，只有你能看到点数；可以固定部分骰子，再摇时保留它们的点数。"
+          description="房间成员点「骰子」打开自己的骰盅，普通六面骰 1–20 颗。摇好后自己掀开，只有你能看到点数；可以固定部分骰子，再摇时保留它们的点数。"
         />
         <RuleItem
           icon="albums-outline"
           title="身份牌"
-          description="房主在房间设置中配置身份和每人抽牌数。参与者点「抽牌」打开弹窗，所有人从同一个牌堆随机抽，抽走不放回；只公开牌堆总剩余张数。"
+          description="房主配置身份后开始游戏，系统为已入座者随机分配身份。参与者点「查看身份」，只有自己能看到结果。"
         />
       </GameGuideSection>
-      <GameNotice text="本工具不判断胜负，不计战绩和奖励。房主可以重新开始：保留座位和配置，清空本次骰子和身份结果并回到准备，要更换身份牌可在准备时调整房间设置。" />
+      <GameNotice text="本工具不判断胜负，不计战绩和奖励。房主可以结束身份并调整名单和配置；骰子不受影响。" />
     </GameGuide>
   );
 }

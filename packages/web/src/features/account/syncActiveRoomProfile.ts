@@ -12,7 +12,7 @@ import { createLogger } from '@/utils/logger';
 const syncLog = createLogger('RoomProfileSync');
 
 /**
- * Applies `patch` to the active room's seat. True when there is no room to update (idle or the
+ * Applies `patch` to the active room's profile. True when there is no room to update (idle or the
  * game cannot sync profiles) or the room accepted it; false when the room rejected it or the
  * command failed — the account write already succeeded, so the caller only warns.
  */

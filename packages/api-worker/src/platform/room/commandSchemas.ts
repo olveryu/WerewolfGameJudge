@@ -11,7 +11,7 @@ import { z } from 'zod';
 // zod emits parsed keys in schema declaration order, and room state is
 // byte-compared with JSON.stringify after a parseState rebuild, so any
 // divergence makes a later rejected command look state-changing.
-const roomSeatProfileSchema: z.ZodType<RoomSeatProfile> = z.strictObject({
+export const roomSeatProfileSchema: z.ZodType<RoomSeatProfile> = z.strictObject({
   displayName: z.string().min(1),
   avatarUrl: z.string().optional(),
   avatarFrame: z.string().optional(),
@@ -22,7 +22,7 @@ const roomSeatProfileSchema: z.ZodType<RoomSeatProfile> = z.strictObject({
   level: z.number().int().nonnegative().optional(),
 });
 
-const roomProfileUpdateSchema: z.ZodType<RoomProfileUpdate> = z.strictObject({
+export const roomProfileUpdateSchema: z.ZodType<RoomProfileUpdate> = z.strictObject({
   displayName: z.string().min(1).optional(),
   avatarUrl: z.string().optional(),
   avatarFrame: z.string().optional(),

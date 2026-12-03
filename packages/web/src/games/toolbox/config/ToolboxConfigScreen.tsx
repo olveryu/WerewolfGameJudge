@@ -30,6 +30,7 @@ import type { GameConfigDialog } from '@/features/room/config/createGameConfigSc
 import { confirmAction } from '@/features/room/confirm';
 import { useRoomConfigSubmission } from '@/features/room/controllers/useRoomConfigSubmission';
 import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
+import { createPublicRoomProfile } from '@/features/room/model/createSeatProfile';
 import { roomPath } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomLink } from '@/platform/realtime/types';
 import { TESTIDS } from '@/testids';
@@ -43,7 +44,7 @@ const TOOL_OPTIONS: Readonly<
   Record<ToolboxTool, { readonly title: string; readonly detail: string }>
 > = {
   dice: { title: '骰子', detail: '摇骰并固定点数' },
-  identity: { title: '身份牌', detail: '配置身份牌，玩家自行抽取' },
+  identity: { title: '身份牌', detail: '配置身份，开始时自动分配' },
 };
 
 /** 按规范顺序切换一项工具。 */
@@ -59,8 +60,6 @@ function readEditableConfig(session: ToolboxRoomSession, roomCode: string): Tool
   const snapshot = session.getSnapshot();
   if (snapshot.phase !== 'ready' || snapshot.identity.room.roomCode !== roomCode)
     throw new Error('[FAIL-FAST] toolbox config edit requires its active room session');
-  if (snapshot.room.state.phase.kind !== 'preparing')
-    throw new Error('[FAIL-FAST] toolbox config can only be edited while preparing');
   return snapshot.room.state;
 }
 
@@ -74,10 +73,12 @@ function requireSignedInUser<TUser>(user: TUser | null): TUser {
 function ToolOptions({
   tools,
   isDisabled,
+  isIdentityLocked,
   onChange,
 }: {
   readonly tools: readonly ToolboxTool[];
   readonly isDisabled: boolean;
+  readonly isIdentityLocked: boolean;
   readonly onChange: (tools: ToolboxTool[]) => void;
 }) {
   return (
@@ -87,12 +88,17 @@ function ToolOptions({
         <label key={tool} className="toolbox-tool-option">
           <Checkbox
             checked={tools.includes(tool)}
+            disabled={tool === 'identity' && isIdentityLocked}
             onChange={() => onChange(toggleTool(tools, tool))}
             data-testid={TESTIDS.gameConfigField('toolbox', tool)}
           />
           <span>
             <strong>{TOOL_OPTIONS[tool].title}</strong>
-            <small>{TOOL_OPTIONS[tool].detail}</small>
+            <small>
+              {tool === 'identity' && isIdentityLocked
+                ? '身份进行中不能修改'
+                : TOOL_OPTIONS[tool].detail}
+            </small>
           </span>
         </label>
       ))}
@@ -132,7 +138,7 @@ function IdentityEntryCard({
                 {identity.identities.map(({ name, count }) => `${name}×${count}`).join('、')}
               </small>
               <small>
-                共 {total} 张 · 每人抽 {identity.cardsPerPlayer} 张
+                共 {total} 张 · 每人 {identity.cardsPerPlayer} 张
                 {required !== null && ` · 已入座 ${seatedCount} 人需 ${required} 张`}
               </small>
               {required !== null && total < required && (
@@ -171,12 +177,15 @@ function ToolboxConfigPage({
   const [initial] = useState<{
     readonly config: ToolboxConfig;
     readonly seatedCount: number | null;
+    readonly configVersion: number | null;
   }>(() => {
-    if (params.mode === 'create') return { config: DEFAULT_TOOLBOX_CONFIG, seatedCount: null };
+    if (params.mode === 'create')
+      return { config: DEFAULT_TOOLBOX_CONFIG, seatedCount: null, configVersion: null };
     const view = readEditableConfig(session, params.roomCode);
     return {
       config: view.config,
       seatedCount: view.phase.kind === 'preparing' ? view.phase.seatedCount : null,
+      configVersion: view.configVersion,
     };
   });
   const [tools, setTools] = useState(initial.config.tools);
@@ -188,8 +197,11 @@ function ToolboxConfigPage({
     params.mode !== 'edit' ||
     (snapshot.phase === 'ready' &&
       snapshot.identity.room.roomCode === params.roomCode &&
-      snapshot.room.state.hostUserId === user.id &&
-      snapshot.room.state.phase.kind === 'preparing');
+      snapshot.room.state.hostUserId === user.id);
+  const isIdentityLocked =
+    params.mode === 'edit' &&
+    snapshot.phase === 'ready' &&
+    snapshot.room.state.phase.kind === 'active';
   const seatedCount =
     snapshot.phase === 'ready' && snapshot.room.state.phase.kind === 'preparing'
       ? snapshot.room.state.phase.seatedCount
@@ -204,13 +216,20 @@ function ToolboxConfigPage({
     createRequest: () => ({
       expectedHostUserId: user.id,
       gameType: 'toolbox',
-      config: { tools, identity },
+      config: { config: { tools, identity }, hostProfile: createPublicRoomProfile(user) },
     }),
-    updateConfig: () =>
-      session.dispatch(
-        { type: 'toolbox.config.update', config: submittedConfig() },
+    updateConfig: () => {
+      if (initial.configVersion === null)
+        throw new Error('[FAIL-FAST] missing toolbox config version');
+      return session.dispatch(
+        {
+          type: 'toolbox.config.update',
+          config: submittedConfig(),
+          configVersion: initial.configVersion,
+        },
         { controlledSeat: null, label: '保存设置', durable: false },
-      ),
+      );
+    },
     creationLabel: '创建聚会工具房间',
     ...(dialog === undefined ? {} : { onLeaveEdit: dialog.onClose }),
   });
@@ -218,12 +237,17 @@ function ToolboxConfigPage({
   const isLocked = submission.isSubmitting || !isEditAvailable;
   const body = (
     <div className="toolbox-config">
-      <ToolOptions tools={tools} isDisabled={isLocked} onChange={setTools} />
+      <ToolOptions
+        tools={tools}
+        isDisabled={isLocked}
+        isIdentityLocked={isIdentityLocked}
+        onChange={setTools}
+      />
       {isIdentityEnabled && (
         <IdentityEntryCard
           identity={identity}
           seatedCount={seatedCount}
-          isDisabled={isLocked}
+          isDisabled={isLocked || isIdentityLocked}
           onOpen={() => setIsIdentityDialogOpen(true)}
         />
       )}
@@ -250,7 +274,7 @@ function ToolboxConfigPage({
   const actions = (
     <>
       {!isEditAvailable && <p role="status">房间状态或权限已变化，不能保存设置。</p>}
-      {tools.length === 0 && (
+      {params.mode === 'create' && tools.length === 0 && (
         <p className="toolbox-config-blocker" role="status">
           请至少选择一个工具
         </p>
@@ -263,7 +287,9 @@ function ToolboxConfigPage({
       <Button
         size="lg"
         fullWidth
-        disabled={tools.length === 0 || isIdentityMissing || !isEditAvailable}
+        disabled={
+          (params.mode === 'create' && tools.length === 0) || isIdentityMissing || !isEditAvailable
+        }
         loading={submission.isSubmitting}
         onClick={submission.submit}
         data-testid={TESTIDS.gameConfigSubmit('toolbox')}

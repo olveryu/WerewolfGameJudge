@@ -93,7 +93,7 @@ export function findToolboxIdentityDraftProblem(
     switch (issue.kind) {
       case 'cardsPerPlayerInvalid':
         return {
-          message: `每人抽牌数需为 1–${TOOLBOX_IDENTITY_LIMITS.maxCardsPerPlayer} 的整数。`,
+          message: `每人身份牌数需为 1–${TOOLBOX_IDENTITY_LIMITS.maxCardsPerPlayer} 的整数。`,
           roleId: null,
         };
       case 'tooManyIdentities':
