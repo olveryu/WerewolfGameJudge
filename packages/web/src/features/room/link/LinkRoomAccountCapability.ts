@@ -44,6 +44,7 @@ interface LinkRoomAccountCapabilityDeps<
   readonly gameType: TGameType;
   readonly link: RoomAccountLink<TState>;
   readonly isUserSeated: (state: TState, userId: string) => boolean;
+  readonly canSyncProfile?: (state: TState, userId: string) => boolean;
   readonly canSwitchAccount: (state: TState) => boolean;
   readonly updateProfile: (patch: RoomProfilePatch) => Promise<DispatchOutcome<TState>>;
   readonly leaveSeat: () => Promise<DispatchOutcome<TState>>;
@@ -56,6 +57,7 @@ interface CreateLinkRoomAccountCapabilityParams<
   readonly gameType: TGameType;
   readonly link: RoomAccountCommandLink<TState>;
   readonly isUserSeated: (state: TState, userId: string) => boolean;
+  readonly canSyncProfile?: (state: TState, userId: string) => boolean;
   readonly canSwitchAccount: (state: TState) => boolean;
 }
 
@@ -102,7 +104,8 @@ export class LinkRoomAccountCapability<
       phase: 'ready',
       isSeated,
       canSwitchAccount: this.#deps.canSwitchAccount(link.room.state),
-      canSyncProfile: isSeated,
+      canSyncProfile:
+        this.#deps.canSyncProfile?.(link.room.state, link.identity.userId) ?? isSeated,
     });
     return this.#lastSnapshot;
   }
@@ -113,7 +116,7 @@ export class LinkRoomAccountCapability<
 
   readonly updateProfile = async (patch: RoomProfilePatch): Promise<DispatchOutcome<TState>> => {
     if (!this.getSnapshot().canSyncProfile) {
-      throw new Error('[FAIL-FAST] Active room profile sync requires a seated player');
+      throw new Error('[FAIL-FAST] Active room profile sync is unavailable');
     }
     return this.#deps.updateProfile(patch);
   };
@@ -133,6 +136,7 @@ export function createLinkRoomAccountCapability<
   gameType,
   link,
   isUserSeated,
+  canSyncProfile,
   canSwitchAccount,
 }: CreateLinkRoomAccountCapabilityParams<TGameType, TState>): LinkRoomAccountCapability<
   TGameType,
@@ -149,6 +153,7 @@ export function createLinkRoomAccountCapability<
     gameType,
     link,
     isUserSeated,
+    canSyncProfile,
     canSwitchAccount,
     updateProfile: (patch) => {
       const snapshot = link.getSnapshot();

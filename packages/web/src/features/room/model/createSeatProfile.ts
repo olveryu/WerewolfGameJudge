@@ -7,6 +7,7 @@
  */
 
 import type { RoomSeatProfile } from '@game-judge/game-engine/platform/room/roster';
+import { buildRoomSeatProfile } from '@game-judge/game-engine/platform/room/roster';
 import type { QueryClient } from '@tanstack/react-query';
 
 import { userStatsOptions } from '@/features/account/queries/accountQueryOptions';
@@ -25,6 +26,15 @@ interface SeatProfileUser {
   readonly isAnonymous: boolean;
 }
 
+export function createPublicRoomProfile(
+  user: Pick<SeatProfileUser, 'displayName' | 'avatarUrl'>,
+): RoomSeatProfile {
+  return buildRoomSeatProfile({
+    displayName: user.displayName ?? '匿名玩家',
+    avatarUrl: user.avatarUrl ?? undefined,
+  });
+}
+
 export function createSeatProfile(
   user: SeatProfileUser,
   queryClient: QueryClient,
@@ -35,14 +45,13 @@ export function createSeatProfile(
   // into the roster profile; the other games resolve at view time.
   // Same resolver, same inputs - registered equivalent divergence.
   const revealEffect = resolveEquippedRevealEffect(user.equippedEffect, roomCode, user.id);
-  return {
-    displayName: user.displayName ?? '匿名玩家',
-    avatarUrl: user.avatarUrl ?? undefined,
+  return buildRoomSeatProfile({
+    ...createPublicRoomProfile(user),
     avatarFrame: user.avatarFrame ?? undefined,
     seatFlair: user.seatFlair ?? undefined,
     seatAnimation: user.seatAnimation ?? undefined,
     nameStyle: user.nameStyle ?? undefined,
     revealEffect: revealEffect ?? undefined,
     level: user.isAnonymous ? undefined : cachedStats?.level,
-  };
+  });
 }

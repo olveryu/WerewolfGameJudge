@@ -16,9 +16,11 @@ import {
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomProfileController } from '@/features/room/controllers/useRoomProfileController';
+import { createPublicRoomProfile } from '@/features/room/model/createSeatProfile';
 import { createViewProfilesCapability } from '@/features/room/model/RoomCapabilities';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
+import { showNoticeToast } from '@/utils/alertPresets';
 
 import type { ToolboxRoomSession } from '../model/ToolboxRoomSession';
 import {
@@ -38,45 +40,84 @@ export interface ToolboxRoomScreenState {
   readonly submit: ReadyRoomSession<ToolboxView, ToolboxPublicCommand>['submit'];
   /** 有命令在途或连接不可提交时为 true。 */
   readonly isLocked: boolean;
+  readonly membershipFailed: boolean;
+  readonly retryMembership: () => void;
   readonly openOwnProfile: () => void;
-  /** 本次使用中打开的工具箱弹窗；准备阶段恒为 null。 */
+  /** 当前打开的工具弹窗。 */
   readonly dialog: ToolboxRoomDialog | null;
+  readonly isDialogExpired: boolean;
   readonly openDialog: (dialog: ToolboxRoomDialog) => void;
   readonly closeDialog: () => void;
 }
 
-/** 弹窗绑定打开它的那次使用；结束或重新开始后旧弹窗不会再出现。 */
+/** 弹窗绑定工具实例；工具关闭或重新启用时旧弹窗不会再出现。 */
 function useToolboxDialog(view: ToolboxView) {
   const [opened, setOpened] = useState<{
-    readonly sessionId: string;
+    readonly instanceId: string;
     readonly dialog: ToolboxRoomDialog;
   } | null>(null);
-  const sessionId = view.phase.kind === 'active' ? view.phase.sessionId : null;
-  const dialog = opened !== null && opened.sessionId === sessionId ? opened.dialog : null;
+  const notifiedRef = useRef<typeof opened>(null);
+  const diceId = view.dice?.instanceId ?? null;
+  const identityId = view.phase.kind === 'active' ? view.phase.sessionId : null;
+  const currentId = opened?.dialog === 'dice' ? diceId : identityId;
+  const dialog = opened !== null && opened.instanceId === currentId ? opened.dialog : null;
+  useEffect(() => {
+    if (opened === null || opened.instanceId === currentId || notifiedRef.current === opened)
+      return;
+    notifiedRef.current = opened;
+    showNoticeToast(
+      opened.dialog === 'dice' ? '骰子已关闭' : '身份已结束',
+      opened.dialog === 'dice' ? '房主已取消选择骰子。' : '本次身份已清空。',
+    );
+  }, [opened, currentId]);
   const openDialog = (next: ToolboxRoomDialog) => {
-    if (sessionId === null)
-      throw new Error(`[FAIL-FAST] toolbox dialog ${next} requires an active session`);
-    setOpened({ sessionId, dialog: next });
+    const instanceId = next === 'dice' ? diceId : identityId;
+    if (instanceId === null)
+      throw new Error(`[FAIL-FAST] toolbox dialog ${next} requires an active tool`);
+    setOpened({ instanceId, dialog: next });
   };
-  return { dialog, openDialog, closeDialog: () => setOpened(null) };
+  return {
+    dialog,
+    isDialogExpired: opened !== null && opened.instanceId !== currentId,
+    openDialog,
+    closeDialog: () => setOpened(null),
+  };
 }
 
 /** 进入房间即以账号成为成员；成员身份决定能否入座。 */
 function useToolboxMembership(
   view: ToolboxView,
+  user: User,
   isLive: boolean,
   submit: ToolboxRoomScreenState['submit'],
-): void {
+  isExiting: boolean,
+  isSubmitting: boolean,
+): { readonly membershipFailed: boolean; readonly retryMembership: () => void } {
   const joinRequestedRef = useRef(false);
+  const [membershipFailed, setMembershipFailed] = useState(false);
+  const [retryGeneration, setRetryGeneration] = useState(0);
+  if (view.viewerUserId !== user.id)
+    throw new Error('[FAIL-FAST] Auth profile does not match the active room identity');
   useEffect(() => {
-    if (view.isViewerMember || !isLive || joinRequestedRef.current) return;
+    if (!isLive) {
+      joinRequestedRef.current = false;
+      return;
+    }
+    if (view.isViewerMember || isExiting || isSubmitting || joinRequestedRef.current) return;
     joinRequestedRef.current = true;
-    void submit('进入房间', { type: 'toolbox.member.join' }, { actionKey: null }).then(
-      (isJoined) => {
-        if (!isJoined) joinRequestedRef.current = false;
-      },
-    );
-  }, [isLive, submit, view.isViewerMember]);
+    void submit(
+      '进入房间',
+      { type: 'toolbox.member.join', profile: createPublicRoomProfile(user) },
+      { actionKey: null },
+    ).then((success) => setMembershipFailed(!success));
+  }, [isExiting, isLive, isSubmitting, retryGeneration, submit, user, view.isViewerMember]);
+  return {
+    membershipFailed: membershipFailed && !view.isViewerMember,
+    retryMembership: () => {
+      joinRequestedRef.current = false;
+      setRetryGeneration((generation) => generation + 1);
+    },
+  };
 }
 
 /** 把当前就绪 session 绑定到房间壳控制器与命令上。 */
@@ -94,7 +135,8 @@ export function useToolboxRoomState(
   const dialogs = useToolboxDialog(state);
   const isHost = state.hostUserId === user.id;
   const isLive = entryController.connection.status.kind === 'live';
-  useToolboxMembership(state, isLive, submit);
+  const [isExiting, setIsExiting] = useState(false);
+  const membership = useToolboxMembership(state, user, isLive, submit, isExiting, isSubmitting);
   const { share, titleActions, gachaStatus } = useRoomPresentationController({
     roomCode: room.roomCode,
     gameDisplayName: '聚会工具',
@@ -109,13 +151,16 @@ export function useToolboxRoomState(
     shareRoom: share.open,
   });
   const leaveRoom = () => {
-    if (!state.isViewerMember || isSubmitting) {
+    if (isSubmitting) return;
+    if (!state.isViewerMember) {
       entryController.requestExit(false);
       return;
     }
+    setIsExiting(true);
     void submit('离开房间', { type: 'toolbox.member.leave' }, { actionKey: null }).then(
       (isLeft) => {
         if (isLeft) entryController.requestExit(false);
+        else setIsExiting(false);
       },
     );
   };
@@ -157,7 +202,8 @@ export function useToolboxRoomState(
     user,
     shellModel,
     submit,
-    isLocked: isSubmitting || !isLive,
+    isLocked: isSubmitting || !isLive || !state.isViewerMember,
+    ...membership,
     openOwnProfile: () =>
       profile.open({
         seat: null,

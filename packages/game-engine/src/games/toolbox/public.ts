@@ -32,6 +32,7 @@ export {
   TOOLBOX_IDENTITY_LIMITS,
   TOOLBOX_TOOLS,
   type ToolboxConfig,
+  type ToolboxCreateConfig,
   type ToolboxDiceCup,
   type ToolboxDiceCupStage,
   type ToolboxDie,

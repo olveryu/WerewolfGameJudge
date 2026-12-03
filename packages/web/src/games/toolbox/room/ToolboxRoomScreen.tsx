@@ -1,16 +1,11 @@
-/** 聚会工具房间：准备时按账号入座，开始后参与者从行动区打开骰子与抽牌弹窗。 */
+/** 聚会工具房间：独立骰盅、身份轮次和共用入座名单。 */
 import './ToolboxRoomScreen.css';
 
 import type { ToolboxView } from '@game-judge/game-engine/games/toolbox/public';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { Pressable } from '@/components/Pressable';
 import { useOverlayContent } from '@/components/useOverlayContent';
-import {
-  ResidentAvatarTile,
-  ResidentSceneLayer,
-} from '@/features/product/components/ResidentPreview';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
 import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
@@ -24,7 +19,6 @@ import type { RoomEntryController } from '@/features/room/controllers/useRoomEnt
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
-import { resolveResidentDecorations } from '@/scene/residentDecorations';
 import { TESTIDS } from '@/testids';
 
 import type { ToolboxRoomSession } from '../model/ToolboxRoomSession';
@@ -34,8 +28,9 @@ import {
   createToolboxIdentityBoardSections,
   toToolboxIdentityPreviewData,
 } from './toolboxIdentityBoard';
-import { ToolboxDrawDialog } from './ToolboxIdentityPanel';
+import { ToolboxIdentityViewDialog } from './ToolboxIdentityPanel';
 import { describeToolboxSettings } from './toolboxRoomAdapter';
+import { ToolboxRoster } from './ToolboxRoster';
 import { type ToolboxRoomScreenState, useToolboxRoomState } from './useToolboxRoomState';
 
 type ToolboxRoomScreenProps = GameRoomScreenProps<'toolbox'> & {
@@ -81,7 +76,7 @@ function ToolboxRoomContent(
       model={screen.shellModel}
       // No shared night steps in this game.
       stepHeading={null}
-      phaseLabel={isPreparing ? '待开始' : '使用中'}
+      phaseLabel="工具可用"
       directory={{
         main: [],
         manual: [
@@ -110,7 +105,13 @@ function ToolboxRoomContent(
             >
               {board}
             </RoomGameSummary>
-            <ToolboxPresenceStatus screen={screen} />
+            {screen.membershipFailed && (
+              <div role="alert">
+                <p>进入房间未成功，请重试。</p>
+                <Button onClick={screen.retryMembership}>重试进入</Button>
+              </div>
+            )}
+            <ToolboxLiveRoster screen={screen} />
           </div>
         ),
       }}
@@ -146,66 +147,26 @@ function ToolboxRoomContent(
   );
 }
 
-type PresenceState = 'joining' | 'unseated' | 'seated' | 'participating' | 'watching';
-
-const PRESENCE_COPY: Readonly<
-  Record<PresenceState, { readonly label: string; readonly detail: string }>
-> = {
-  joining: { label: '正在进入房间', detail: '连接后即可入座' },
-  unseated: { label: '请入座', detail: '点下方「入座」参与本次使用' },
-  seated: { label: '已入座', detail: '等待房主开始' },
-  participating: { label: '本次参与中', detail: '从下方打开本次工具' },
-  watching: { label: '观看中', detail: '本次已开始，你可以观看公开信息' },
-};
-
-function resolvePresenceState(view: ToolboxView): PresenceState {
-  if (!view.isViewerMember) return 'joining';
-  if (view.phase.kind === 'active')
-    return view.phase.participation.kind === 'participant' ? 'participating' : 'watching';
-  return view.phase.isViewerSeated ? 'seated' : 'unseated';
-}
-
-/** 所有人都看到的中央状态：阶段、本人头像与名字、本人状态和人数。 */
-function ToolboxPresenceStatus({ screen }: { readonly screen: ToolboxRoomScreenState }) {
-  const { view, user } = screen;
-  const sceneHostRef = useRef<HTMLDivElement>(null);
-  const presence = resolvePresenceState(view);
-  const copy = PRESENCE_COPY[presence];
-  const residents = resolveResidentDecorations({
-    ...(user.avatarFrame === null ? {} : { avatarFrame: user.avatarFrame }),
-    ...(user.seatFlair === null ? {} : { seatFlair: user.seatFlair }),
-    ...(user.seatAnimation === null ? {} : { seatAnimation: user.seatAnimation }),
+function ToolboxLiveRoster({ screen }: { readonly screen: ToolboxRoomScreenState }) {
+  const { view } = screen;
+  const members = view.roster.map((member) => {
+    return {
+      id: member.userId,
+      name: member.profile.displayName,
+      avatarUrl: member.profile.avatarUrl || null,
+      seated: member.isSeated,
+    };
   });
-  const countLabel =
-    view.phase.kind === 'preparing'
-      ? `已入座 ${view.phase.seatedCount} 人`
-      : `本次参与 ${view.phase.participantCount} 人`;
   return (
-    <section className="toolbox-room-status" data-state={presence} aria-live="polite">
-      <ResidentSceneLayer hostRef={sceneHostRef} />
-      <p className="toolbox-room-phase">
-        {view.phase.kind === 'preparing' ? '等待开始' : '使用中'}
-      </p>
-      <Pressable onClick={screen.openOwnProfile} aria-label="查看我的资料">
-        <span className="toolbox-room-avatar">
-          <ResidentAvatarTile
-            userId={user.id}
-            avatarUrl={user.avatarUrl}
-            residents={residents}
-            sceneHostRef={sceneHostRef}
-          />
-        </span>
-      </Pressable>
-      <p className="toolbox-room-name">{user.displayName ?? '匿名玩家'}（你）</p>
-      <p className="toolbox-room-status-label" role="status">
-        {copy.label}
-      </p>
-      <p className="toolbox-room-status-detail">{copy.detail}</p>
-      <p className="toolbox-room-counts">
-        <span>{countLabel}</span>
-        <span>房间共 {view.memberCount} 人</span>
-      </p>
-    </section>
+    <ToolboxRoster
+      members={members}
+      viewerId={view.viewerUserId}
+      isHost={view.hostUserId === view.viewerUserId}
+      isLocked={view.phase.kind === 'active' || screen.isLocked}
+      onRemove={(userId) =>
+        void screen.submit('移出座位', { type: 'toolbox.seat.remove', userId }, { actionKey: null })
+      }
+    />
   );
 }
 
@@ -217,18 +178,15 @@ function ToolboxDialogs({ screen }: { readonly screen: ToolboxRoomScreenState })
   const { view, submit, isLocked, closeDialog } = screen;
   const shown = useOverlayContent(screen.dialog);
   const dialog = shown.content;
-  if (dialog === null) return null;
-  if (view.phase.kind !== 'active') {
-    if (!shown.open) return null;
-    throw new Error(`[FAIL-FAST] toolbox dialog ${dialog} requires the active phase`);
-  }
-  const { participation, sessionId } = view.phase;
+  if (dialog === null || screen.isDialogExpired) return null;
   const presence = { open: shown.open, onExitComplete: shown.onExitComplete };
   switch (dialog) {
     case 'dice': {
-      if (participation.kind !== 'participant' || participation.dice === null)
-        throw new Error('[FAIL-FAST] dice dialog requires a participant cup');
-      const cup = participation.dice;
+      if (view.dice === null) {
+        if (!shown.open) return null;
+        throw new Error('[FAIL-FAST] dice dialog requires an enabled dice tool');
+      }
+      const { cup, instanceId } = view.dice;
       return (
         <ToolboxDiceDialog
           {...presence}
@@ -238,28 +196,28 @@ function ToolboxDialogs({ screen }: { readonly screen: ToolboxRoomScreenState })
           onRoll={() =>
             submit(
               '摇骰',
-              { type: 'toolbox.dice.roll', cupVersion: cup.version },
+              { type: 'toolbox.dice.roll', instanceId, cupVersion: cup.version },
               { actionKey: null },
             )
           }
           onReveal={() =>
             void submit(
               '掀开骰盅',
-              { type: 'toolbox.dice.reveal', cupVersion: cup.version },
+              { type: 'toolbox.dice.reveal', instanceId, cupVersion: cup.version },
               { actionKey: null },
             )
           }
           onSetCount={(count) =>
             submit(
               '调整骰子数量',
-              { type: 'toolbox.dice.setCount', count, cupVersion: cup.version },
+              { type: 'toolbox.dice.setCount', instanceId, count, cupVersion: cup.version },
               { actionKey: null },
             )
           }
           onToggleHold={(dieId) =>
             void submit(
               '固定骰子',
-              { type: 'toolbox.dice.toggleHold', dieId, cupVersion: cup.version },
+              { type: 'toolbox.dice.toggleHold', instanceId, dieId, cupVersion: cup.version },
               { actionKey: null },
             )
           }
@@ -267,21 +225,19 @@ function ToolboxDialogs({ screen }: { readonly screen: ToolboxRoomScreenState })
       );
     }
     case 'draw': {
-      const round = view.phase.identity;
-      if (participation.kind !== 'participant' || participation.hand === null || round === null)
-        throw new Error('[FAIL-FAST] draw dialog requires a participant hand and identity round');
+      if (view.phase.kind !== 'active' || view.phase.participation.kind !== 'participant') {
+        if (!shown.open) return null;
+        throw new Error('[FAIL-FAST] identity dialog requires a participant hand');
+      }
       return (
-        <ToolboxDrawDialog
+        <ToolboxIdentityViewDialog
           {...presence}
-          round={round}
-          hand={participation.hand}
-          isLocked={isLocked}
+          config={view.phase.identity.config}
+          hand={view.phase.participation.hand}
           onClose={closeDialog}
-          onDraw={() =>
-            submit('抽身份', { type: 'toolbox.identity.draw', sessionId }, { actionKey: null })
-          }
         />
       );
     }
   }
 }
+import { Button } from '@/components/Button';

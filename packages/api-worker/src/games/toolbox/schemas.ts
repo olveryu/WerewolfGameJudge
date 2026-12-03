@@ -6,6 +6,7 @@ import {
   TOOLBOX_TOOLS,
   type ToolboxCommand,
   type ToolboxConfig,
+  type ToolboxCreateConfig,
   type ToolboxEffect,
   type ToolboxIdentityConfig,
   type ToolboxPublicCommand,
@@ -13,6 +14,7 @@ import {
 import { z } from 'zod';
 
 import { definePublicCommandOptions } from '../../platform/room/commandOptions';
+import { roomProfileUpdateSchema, roomSeatProfileSchema } from '../../platform/room/commandSchemas';
 
 // 字段顺序与引擎解析结果一致：房间状态会在重新解析后按 JSON 字节比较。
 export const toolboxIdentityConfigSchema: z.ZodType<ToolboxIdentityConfig> = z.strictObject({
@@ -43,20 +45,33 @@ function isCreatableToolboxConfig(config: ToolboxConfig): boolean {
 }
 
 /** 建房配置：至少一个规范顺序的工具，身份配置可存储；启用身份时须可用。 */
-export const toolboxCreateConfigSchema: z.ZodType<ToolboxConfig> = toolboxConfigSchema.refine(
-  isCreatableToolboxConfig,
-  { message: 'Invalid toolbox config' },
-);
+export const toolboxCreateConfigSchema: z.ZodType<ToolboxCreateConfig> = z.strictObject({
+  config: toolboxConfigSchema.refine(isCreatableToolboxConfig, {
+    message: 'Invalid toolbox config',
+  }),
+  hostProfile: roomSeatProfileSchema.refine((profile) => profile.displayName.trim().length > 0, {
+    message: 'Invalid host profile',
+  }),
+});
 
 const cupVersionSchema = z.int().nonnegative();
 
 const toolboxPublicCommandOptions = definePublicCommandOptions<ToolboxPublicCommand>()([
-  z.strictObject({ type: z.literal('toolbox.member.join') }),
+  z.strictObject({ type: z.literal('room.profile.update'), profile: roomProfileUpdateSchema }),
+  z.strictObject({
+    type: z.literal('toolbox.member.join'),
+    profile: roomSeatProfileSchema,
+  }),
   z.strictObject({ type: z.literal('toolbox.member.leave') }),
   z.strictObject({ type: z.literal('toolbox.seat.take') }),
   z.strictObject({ type: z.literal('toolbox.seat.release') }),
+  z.strictObject({ type: z.literal('toolbox.seat.remove'), userId: z.string().min(1) }),
   z.strictObject({ type: z.literal('toolbox.seats.clear') }),
-  z.strictObject({ type: z.literal('toolbox.config.update'), config: toolboxConfigSchema }),
+  z.strictObject({
+    type: z.literal('toolbox.config.update'),
+    config: toolboxConfigSchema,
+    configVersion: z.int().nonnegative(),
+  }),
   z.strictObject({
     type: z.literal('toolbox.session.begin'),
     configVersion: z.int().nonnegative(),
@@ -65,16 +80,25 @@ const toolboxPublicCommandOptions = definePublicCommandOptions<ToolboxPublicComm
   z.strictObject({
     type: z.literal('toolbox.dice.setCount'),
     count: z.int(),
+    instanceId: z.string().min(1),
     cupVersion: cupVersionSchema,
   }),
-  z.strictObject({ type: z.literal('toolbox.dice.roll'), cupVersion: cupVersionSchema }),
-  z.strictObject({ type: z.literal('toolbox.dice.reveal'), cupVersion: cupVersionSchema }),
+  z.strictObject({
+    type: z.literal('toolbox.dice.roll'),
+    instanceId: z.string().min(1),
+    cupVersion: cupVersionSchema,
+  }),
+  z.strictObject({
+    type: z.literal('toolbox.dice.reveal'),
+    instanceId: z.string().min(1),
+    cupVersion: cupVersionSchema,
+  }),
   z.strictObject({
     type: z.literal('toolbox.dice.toggleHold'),
     dieId: z.int().nonnegative(),
+    instanceId: z.string().min(1),
     cupVersion: cupVersionSchema,
   }),
-  z.strictObject({ type: z.literal('toolbox.identity.draw'), sessionId: z.string().min(1) }),
 ]);
 
 export const toolboxPublicCommandSchema: z.ZodType<ToolboxPublicCommand> = z.discriminatedUnion(

@@ -1,12 +1,13 @@
 /**
  * 聚会工具（toolbox）权威状态：无座位、无终局、无奖励的现场道具房间。
  *
- * 成员、准备入座和锁定参与者是三个独立的账号集合；骰子与身份牌是
- * 按开始时启用的工具建立的子状态。权威状态只在 Durable Object 内
+ * 成员、准备入座和锁定参与者是三个独立的账号集合；骰子实例与身份轮次
+ * 分别独立运行。权威状态只在 Durable Object 内
  * 持久化，网络上只发送 `ToolboxView`（见 `view.ts`）。
  */
 
 import type { BaseGameState } from '../../../platform/protocol/roomSnapshot';
+import type { RoomSeatProfile } from '../../../platform/room/roster';
 
 export const TOOLBOX_GAME_TYPE = 'toolbox' as const;
 
@@ -38,10 +39,15 @@ export interface ToolboxIdentityConfig {
   readonly cardsPerPlayer: number;
 }
 
-/** 本局公开配置；`tools` 为空只出现在结束返回准备之后，开始前须重新选择。 */
+/** 房主选择的公开工具及身份配置。 */
 export interface ToolboxConfig {
   readonly tools: readonly ToolboxTool[];
   readonly identity: ToolboxIdentityConfig;
+}
+
+export interface ToolboxCreateConfig {
+  readonly config: ToolboxConfig;
+  readonly hostProfile: RoomSeatProfile;
 }
 
 export const DEFAULT_TOOLBOX_IDENTITY_CONFIG: ToolboxIdentityConfig = {
@@ -80,6 +86,11 @@ export interface ToolboxParticipantCup {
   readonly cup: ToolboxDiceCup;
 }
 
+export interface ToolboxDiceTool {
+  readonly instanceId: string;
+  readonly cups: readonly ToolboxParticipantCup[];
+}
+
 export interface ToolboxHand {
   readonly userId: string;
   /** 按抽取顺序记录的身份下标，指向本轮配置的 `identities`。 */
@@ -106,18 +117,25 @@ export interface ToolboxActivePhase {
   readonly sessionId: string;
   /** 开始瞬间冻结的参与者；成员离开或断线都不改变它。 */
   readonly participantUserIds: readonly string[];
-  readonly dice: readonly ToolboxParticipantCup[] | null;
-  readonly identity: ToolboxIdentityRound | null;
+  readonly identity: ToolboxIdentityRound;
 }
 
 export type ToolboxPhase = ToolboxPreparingPhase | ToolboxActivePhase;
 
+export interface ToolboxRosterProfileEntry {
+  readonly userId: string;
+  readonly profile: RoomSeatProfile;
+}
+
 export interface ToolboxState extends BaseGameState<typeof TOOLBOX_GAME_TYPE> {
   /** 按进入先后排列的房间成员；只有明确离开才移除。 */
   readonly memberUserIds: readonly string[];
+  readonly profiles: readonly ToolboxRosterProfileEntry[];
   readonly config: ToolboxConfig;
   /** 配置每次变更都递增，开始命令带预期版本。 */
   readonly configVersion: number;
+  readonly diceSequence: number;
+  readonly dice: ToolboxDiceTool | null;
   readonly sessionSequence: number;
   readonly phase: ToolboxPhase;
 }

@@ -1,10 +1,25 @@
 import { secrethitlerEngine } from '@game-judge/game-engine/games/secrethitler/public';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  projectToolboxStateForUser,
+  toolboxEngine,
+} from '@game-judge/game-engine/games/toolbox/public';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 
 import { createPreviewRoomLink, createPreviewServices } from '../../preview/offlineServices';
 import { PreviewApp, PreviewScreen, readPreviewScreenParameters } from '../../preview/PreviewApp';
 import { getPreviewGame } from '../../preview/previewGames';
+import { buildScenario, toolboxPreviewRoom } from '../../preview/toolboxPreview';
+import { AuthProvider, useAuthContext } from '../contexts/AuthContext';
+import { ServiceProvider } from '../contexts/ServiceContext';
+import * as accountApi from '../features/account/services/accountApi';
+import { LinkRoomAccountCapability } from '../features/room/link/LinkRoomAccountCapability';
+import type { ToolboxRoomSession } from '../games/toolbox/model/ToolboxRoomSession';
+import { toolboxReview } from '../games/toolbox/review/toolboxReview';
+import { ToolboxRoomScreen } from '../games/toolbox/room/ToolboxRoomScreen';
 import { buildSecrethitlerTestLobby } from '../test-utils/secrethitlerState';
+import * as alertPresets from '../utils/alertPresets';
 
 vi.mock('@/features/product/components/ResidentPreview', () => ({
   ResidentAvatarTile: () => null,
@@ -19,7 +34,141 @@ const room = {
   createdAt: new Date('2026-01-01T00:00:00Z'),
 } as const;
 
+function ReadyToolboxRoom({ session }: { readonly session: ToolboxRoomSession }) {
+  const { user, loading } = useAuthContext();
+  if (loading) return null;
+  if (user === null) throw new Error('preview user is missing');
+  return (
+    <ToolboxRoomScreen
+      room={toolboxPreviewRoom}
+      entryReason={null}
+      session={session}
+      review={toolboxReview}
+      onOpenMusicSettings={() => undefined}
+      onOpenRoomSettings={() => undefined}
+      onOpenUserSettings={() => undefined}
+    />
+  );
+}
+
+function renderLiveToolbox(otherPlayers = 0) {
+  const initialState = buildScenario('active', 'host', { otherPlayers, seatedOthers: 0 });
+  const session = createPreviewRoomLink({
+    initialState,
+    identity: { room: toolboxPreviewRoom, userId: 'host' },
+    engine: toolboxEngine,
+    project: (state) => projectToolboxStateForUser(state, 'host'),
+  });
+  renderToolboxSession(session);
+  return { session, initialState };
+}
+
+function renderToolboxSession(session: ToolboxRoomSession) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <ServiceProvider services={createPreviewServices('host')}>
+        <MemoryRouter>
+          <AuthProvider>
+            <ReadyToolboxRoom session={session} />
+          </AuthProvider>
+        </MemoryRouter>
+      </ServiceProvider>
+    </QueryClientProvider>,
+  );
+}
+
 describe('offline game preview', () => {
+  it('lets a member retry a failed join without reconnecting', async () => {
+    const state = buildScenario('active', 'host', { otherPlayers: 0, seatedOthers: 0 });
+    const decision = toolboxEngine.decide(
+      state,
+      { type: 'toolbox.member.leave' },
+      {
+        actor: { kind: 'user', userId: 'host' },
+        controlledSeat: null,
+        commandId: 'preview-leave',
+        randomSeed: 'preview-leave',
+        nowMs: 0,
+      },
+    );
+    if (decision.kind !== 'commit') throw new Error('expected member leave');
+    const initialState = decision.events.reduce(toolboxEngine.evolve, state);
+    const session = createPreviewRoomLink({
+      initialState,
+      identity: { room: toolboxPreviewRoom, userId: 'host' },
+      engine: toolboxEngine,
+      project: (current) => projectToolboxStateForUser(current, 'host'),
+    });
+    const dispatch = vi.spyOn(session, 'dispatch').mockResolvedValueOnce({
+      kind: 'rejected',
+      commandId: 'failed-join',
+      reason: 'VALIDATION_ERROR',
+    });
+    renderToolboxSession(session);
+    fireEvent.click(await screen.findByRole('button', { name: '重试进入' }));
+    await waitFor(() => expect(session.getSnapshot().room?.state.isViewerMember).toBe(true));
+    expect(dispatch).toHaveBeenCalledTimes(2);
+  });
+
+  it('renders and resynchronizes a large roster without per-member profile requests', async () => {
+    const fetchProfile = vi.spyOn(accountApi, 'fetchUserProfile');
+    const { session } = renderLiveToolbox(50);
+    expect(await screen.findByText('玩家 50')).toBeInTheDocument();
+    expect(screen.getByText('房主（你）')).toBeInTheDocument();
+    await act(async () => {
+      await session.dispatch(
+        { type: 'toolbox.member.join', profile: { displayName: '房主' } },
+        { controlledSeat: null, label: '重新同步', durable: false },
+      );
+    });
+    expect(fetchProfile).not.toHaveBeenCalled();
+    fetchProfile.mockRestore();
+  });
+
+  it('shows the default avatar after a room profile clears its avatar', async () => {
+    const { session } = renderLiveToolbox();
+    const host = (await screen.findByText('房主（你）')).closest('li');
+    if (host === null) throw new Error('Expected host roster entry');
+    await act(async () => {
+      await session.dispatch(
+        { type: 'room.profile.update', profile: { avatarUrl: '' } },
+        { controlledSeat: null, label: '更新头像', durable: false },
+      );
+    });
+    expect(host.querySelector('.avatar-fallback')).not.toBeNull();
+    expect(host.querySelector('img')).toBeNull();
+  });
+
+  it('allows profile sync for an unnumbered member without changing the seated default', async () => {
+    const { session } = renderLiveToolbox();
+    const updateProfile = vi.fn(async () =>
+      session.dispatch(
+        { type: 'room.profile.update', profile: { displayName: '新名字' } },
+        { controlledSeat: null, label: '更新资料', durable: false },
+      ),
+    );
+    const deps = {
+      gameType: 'toolbox' as const,
+      link: session,
+      isUserSeated: () => false,
+      canSwitchAccount: () => false,
+      updateProfile,
+      leaveSeat: updateProfile,
+    };
+    const defaultCapability = new LinkRoomAccountCapability(deps);
+    const memberCapability = new LinkRoomAccountCapability({
+      ...deps,
+      canSyncProfile: (view, userId) => view.isViewerMember && view.viewerUserId === userId,
+    });
+    expect(defaultCapability.getSnapshot().canSyncProfile).toBe(false);
+    expect(memberCapability.getSnapshot()).toMatchObject({ isSeated: false, canSyncProfile: true });
+    await act(async () => {
+      await memberCapability.updateProfile({ displayName: '新名字' });
+    });
+    expect(await screen.findByText('新名字（你）')).toBeInTheDocument();
+  });
+
   it('updates only its in-memory room and rejects an unauthorized command', async () => {
     const fetchSpy = vi.spyOn(window, 'fetch');
     const hostLink = createPreviewRoomLink({
@@ -106,8 +255,7 @@ describe('offline game preview', () => {
   it('renders the real toolbox dice dialog against engine-applied commands', async () => {
     const game = getPreviewGame('toolbox');
     render(<PreviewScreen game={game} phase="active" viewer="u1" page="room" />);
-    expect(await screen.findByText('本次参与中')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '骰子' }));
+    fireEvent.click(await screen.findByRole('button', { name: '骰子' }));
     const dialog = await screen.findByRole('dialog', { name: '我的骰盅' });
     expect(within(dialog).getByLabelText('骰子数量')).toHaveValue('5');
     expect(within(dialog).getByText('还没有摇骰')).toBeInTheDocument();
@@ -145,30 +293,74 @@ describe('offline game preview', () => {
     expect(within(dialog).getByText('取消固定后可继续减少数量')).toBeInTheDocument();
   });
 
-  it('draws private identity cards from the shared deck', async () => {
+  it('shows the automatically dealt identity without drawing', async () => {
     const game = getPreviewGame('toolbox');
     render(<PreviewScreen game={game} phase="active" viewer="u1" page="room" />);
-    fireEvent.click(await screen.findByRole('button', { name: '抽牌' }));
-    const dialog = await screen.findByRole('dialog', { name: '抽身份' });
-    expect(within(dialog).getByText('已抽 0 / 1 张 · 牌堆剩余 6 张')).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole('button', { name: '抽一张身份牌' }));
-    expect(await within(dialog).findByText('已抽完你的身份牌')).toBeInTheDocument();
-    expect(within(dialog).getByText('已抽 1 / 1 张 · 牌堆剩余 5 张')).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: '抽一张身份牌' })).toBeDisabled();
+    fireEvent.click(await screen.findByRole('button', { name: '查看身份' }));
+    const dialog = await screen.findByRole('dialog', { name: '我的身份' });
+    expect(within(dialog).getByRole('list', { name: '我的身份牌' }).children).toHaveLength(1);
+    expect(within(dialog).queryByRole('button', { name: '抽一张身份牌' })).not.toBeInTheDocument();
   });
 
-  it('restarts back to preparation keeping the host seat', async () => {
+  it('starts identity in the real room and hides seat controls', async () => {
+    const game = getPreviewGame('toolbox');
+    render(<PreviewScreen game={game} phase="preparing" viewer="host" page="room" />);
+    fireEvent.click(await screen.findByRole('button', { name: '开始游戏' }));
+    fireEvent.click(await screen.findByRole('button', { name: '查看身份' }));
+    const dialog = await screen.findByRole('dialog', { name: '我的身份' });
+    expect(within(dialog).getByRole('list', { name: '我的身份牌' }).children).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: '离座' })).not.toBeInTheDocument();
+  });
+
+  it('closes the dice dialog when another host device disables the tool', async () => {
+    const notice = vi.spyOn(alertPresets, 'showNoticeToast');
+    const { session, initialState } = renderLiveToolbox();
+    expect(await screen.findByText('房主（你）')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: '骰子' }));
+    expect(await screen.findByRole('dialog', { name: '我的骰盅' })).toBeInTheDocument();
+    await act(async () => {
+      await session.dispatch(
+        {
+          type: 'toolbox.config.update',
+          config: { ...initialState.config, tools: ['identity'] },
+          configVersion: 0,
+        },
+        { controlledSeat: null, label: '设置工具', durable: false },
+      );
+    });
+    expect(screen.queryByRole('dialog', { name: '我的骰盅' })).not.toBeInTheDocument();
+    expect(notice).toHaveBeenCalledWith('骰子已关闭', '房主已取消选择骰子。');
+    notice.mockRestore();
+  });
+
+  it('closes the identity dialog when another host device ends the round', async () => {
+    const notice = vi.spyOn(alertPresets, 'showNoticeToast');
+    const { session, initialState } = renderLiveToolbox();
+    if (initialState.phase.kind !== 'active') throw new Error('expected active identity');
+    const { sessionId } = initialState.phase;
+    fireEvent.click(await screen.findByRole('button', { name: '查看身份' }));
+    expect(await screen.findByRole('dialog', { name: '我的身份' })).toBeInTheDocument();
+    await act(async () => {
+      await session.dispatch(
+        { type: 'toolbox.session.end', sessionId },
+        { controlledSeat: null, label: '结束身份', durable: false },
+      );
+    });
+    expect(screen.queryByRole('dialog', { name: '我的身份' })).not.toBeInTheDocument();
+    expect(notice).toHaveBeenCalledWith('身份已结束', '本次身份已清空。');
+    expect(screen.getByRole('button', { name: '骰子' })).toBeInTheDocument();
+    notice.mockRestore();
+  });
+
+  it('ends identity while retaining the host seat and dice', async () => {
     const game = getPreviewGame('toolbox');
     render(<PreviewScreen game={game} phase="drawn" viewer="host" page="room" />);
     fireEvent.click(await screen.findByRole('button', { name: '菜单' }));
-    const restart = await screen.findByRole('button', { name: '重新开始' });
-    expect(screen.queryByRole('button', { name: '重开身份牌' })).not.toBeInTheDocument();
-    fireEvent.click(restart);
-    const confirm = await screen.findByRole('alertdialog', { name: '重新开始？' });
-    fireEvent.click(within(confirm).getByRole('button', { name: '重新开始' }));
-    expect(await screen.findByText('已入座')).toBeInTheDocument();
-    // Undoing the seat just taken stays in the action zone, like withdrawing a registration.
-    expect(screen.getByRole('button', { name: '取消入座' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: '结束身份' }));
+    const confirm = await screen.findByRole('alertdialog', { name: '结束身份？' });
+    fireEvent.click(within(confirm).getByRole('button', { name: '结束身份' }));
+    expect(await screen.findByRole('button', { name: '离座' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '骰子' })).toBeInTheDocument();
   });
 
   it('lets only the host start, and seats join through the action zone', async () => {
@@ -176,24 +368,22 @@ describe('offline game preview', () => {
     const { unmount } = render(
       <PreviewScreen game={game} phase="preparing" viewer="spectator" page="room" />,
     );
-    expect(await screen.findByText('请入座')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '入座' }));
-    expect(await screen.findByText('已入座')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '取消入座' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: '入座' }));
+    expect(await screen.findByRole('button', { name: '离座' })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: '菜单' }));
     expect(screen.queryByRole('button', { name: '清空座位' })).not.toBeInTheDocument();
     unmount();
     render(<PreviewScreen game={game} phase="preparing" viewer="host" page="room" />);
-    fireEvent.click(await screen.findByRole('button', { name: '菜单' }));
-    expect(await screen.findByRole('button', { name: '清空座位' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: '移除 小明 的入座' }));
+    const unseated = await screen.findByRole('list', { name: '未入座' });
+    expect(within(unseated).getByText('小明')).toBeInTheDocument();
   });
 
-  it('keeps spectators from using tools after the session starts', async () => {
+  it('lets late members use dice but not identity during a round', async () => {
     const game = getPreviewGame('toolbox');
     render(<PreviewScreen game={game} phase="drawn" viewer="spectator" page="room" />);
-    expect(await screen.findByText('观看中')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '骰子' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '抽牌' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: '骰子' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '查看身份' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '入座' })).not.toBeInTheDocument();
   });
 
@@ -213,7 +403,7 @@ describe('offline game preview', () => {
     expect(screen.getByRole('button', { name: '创建房间' })).toBeDisabled();
     expect(screen.queryByLabelText('身份名称')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /身份配置/ }));
-    const dialog = await screen.findByRole('dialog', { name: '配置抽身份' });
+    const dialog = await screen.findByRole('dialog', { name: '配置身份牌' });
     fireEvent.change(within(dialog).getByLabelText('身份名称'), { target: { value: '侦探' } });
     fireEvent.click(within(dialog).getByRole('button', { name: '完成' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -233,7 +423,175 @@ describe('offline game preview', () => {
         population={{ otherPlayers: 120, seatedOthers: 95 }}
       />,
     );
-    expect(await screen.findByText('已入座 97 人')).toBeInTheDocument();
+    const seated = await screen.findByRole('list', { name: '已入座' });
+    expect(within(seated).getAllByRole('listitem')).toHaveLength(97);
     expect(screen.getByText('聚会工具（123人）')).toBeInTheDocument();
+  });
+
+  it('lets an unseated member use dice before identity starts', async () => {
+    const game = getPreviewGame('toolbox-independent');
+    render(<PreviewScreen game={game} phase="preparing" viewer="spectator" page="room" />);
+    fireEvent.click(await screen.findByRole('button', { name: '骰子' }));
+    const dialog = await screen.findByRole('dialog', { name: '我的骰盅' });
+    expect(within(dialog).getByText('还没有摇骰')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '查看身份' })).not.toBeInTheDocument();
+  });
+
+  it('locks the roster only while the host runs identity', async () => {
+    const game = getPreviewGame('toolbox-independent');
+    render(<PreviewScreen game={game} phase="preparing" viewer="host" page="room" />);
+    expect(await screen.findByRole('button', { name: '骰子' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '离座' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: '查看身份' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '发放身份' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '开始游戏' }));
+    expect(screen.queryByRole('button', { name: '离座' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '身份牌' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '移除 小明 的入座' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '骰子' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '查看身份' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: '查看身份' }));
+    let identityView = await screen.findByRole('dialog', { name: '我的身份' });
+    expect(within(identityView).getByRole('list', { name: '我的身份牌' }).children).toHaveLength(1);
+    expect(
+      within(identityView).queryByRole('button', { name: '抽一张身份牌' }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(within(identityView).getByRole('button', { name: '完成' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: '我的身份' })).not.toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: '菜单' }));
+    fireEvent.click(await screen.findByRole('button', { name: '结束身份' }));
+    const confirm = await screen.findByRole('alertdialog', { name: '结束身份？' });
+    fireEvent.click(within(confirm).getByRole('button', { name: '结束身份' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: '移除 小明 的入座' })).toBeEnabled(),
+    );
+    expect(screen.getByRole('button', { name: '离座' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: '查看身份' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '开始游戏' }));
+    fireEvent.click(screen.getByRole('button', { name: '查看身份' }));
+    identityView = await screen.findByRole('dialog', { name: '我的身份' });
+    expect(within(identityView).getByRole('list', { name: '我的身份牌' }).children).toHaveLength(1);
+  });
+
+  it('blocks late members from joining the identity round while keeping dice available', async () => {
+    const game = getPreviewGame('toolbox-independent');
+    render(<PreviewScreen game={game} phase="active" viewer="spectator" page="room" />);
+    expect(await screen.findByRole('list', { name: '未入座' })).toBeInTheDocument();
+    expect(screen.queryByText('身份进行中，名单已锁定。')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '骰子' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: '入座' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '查看身份' })).not.toBeInTheDocument();
+  });
+
+  it('resets dice when disabled and re-enabled without stopping identity', async () => {
+    const game = getPreviewGame('toolbox-independent');
+    render(<PreviewScreen game={game} phase="revealed" viewer="host" page="room" />);
+    fireEvent.click(await screen.findByRole('button', { name: '菜单' }));
+    fireEvent.click(await screen.findByRole('button', { name: '设置工具' }));
+    const settings = await screen.findByRole('dialog', { name: '设置工具' });
+    expect(within(settings).getByRole('checkbox', { name: /身份牌/ })).toBeDisabled();
+    fireEvent.click(within(settings).getByRole('checkbox', { name: /骰子/ }));
+    fireEvent.click(within(settings).getByRole('checkbox', { name: /骰子/ }));
+    fireEvent.click(within(settings).getByRole('button', { name: '完成' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: '设置工具' })).not.toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: '骰子' }));
+    const dice = await screen.findByRole('dialog', { name: '我的骰盅' });
+    expect(within(dice).getByText('还没有摇骰')).toBeInTheDocument();
+    expect(screen.queryByText('身份进行中，名单已锁定。')).not.toBeInTheDocument();
+  });
+
+  it('moves a removed member into the unseated group without leaving the room', async () => {
+    const game = getPreviewGame('toolbox-independent');
+    render(<PreviewScreen game={game} phase="preparing" viewer="host" page="room" />);
+    const remove = await screen.findByRole('button', { name: '移除 小明 的入座' });
+    expect(
+      within(screen.getByRole('list', { name: '已入座' })).getByText('小明'),
+    ).toBeInTheDocument();
+    fireEvent.click(remove);
+    expect(
+      within(screen.getByRole('list', { name: '未入座' })).getByText('小明'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('聚会工具（6人）')).toBeInTheDocument();
+  });
+
+  it('prevents identity from starting when the configured deck is too small', async () => {
+    const game = getPreviewGame('toolbox-independent');
+    render(<PreviewScreen game={game} phase="preparing" viewer="host" page="room" />);
+    fireEvent.click(await screen.findByRole('button', { name: '菜单' }));
+    fireEvent.click(await screen.findByRole('button', { name: '设置工具' }));
+    let settings = await screen.findByRole('dialog', { name: '设置工具' });
+    fireEvent.click(within(settings).getByRole('button', { name: '配置身份牌' }));
+    const editor = await screen.findByRole('dialog', { name: '配置身份牌' });
+    fireEvent.click(within(editor).getByRole('tab', { name: '旅人' }));
+    await waitFor(() =>
+      expect(within(within(editor).getByRole('tabpanel')).getByLabelText('身份名称')).toHaveValue(
+        '旅人',
+      ),
+    );
+    const rolePanel = within(editor).getByRole('tabpanel');
+    fireEvent.change(within(rolePanel).getByLabelText('数量', { exact: true }), {
+      target: { value: '1' },
+    });
+    expect(within(editor).getByText(/共 2 张/)).toBeInTheDocument();
+    fireEvent.click(within(editor).getByRole('button', { name: '完成' }));
+    settings = await screen.findByRole('dialog', { name: '设置工具' });
+    fireEvent.click(within(settings).getByRole('button', { name: '完成' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: '设置工具' })).not.toBeInTheDocument(),
+    );
+    const start = screen.getByRole('button', { name: '开始游戏' });
+    expect(start).toHaveAttribute('aria-disabled', 'true');
+    expect(start).toHaveAccessibleDescription('身份牌还差 3 张');
+    fireEvent.click(start);
+    expect(await screen.findByText('身份牌还差 3 张')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '查看身份' })).not.toBeInTheDocument();
+  });
+
+  it('lets a seated player see the identity already distributed to them', async () => {
+    const game = getPreviewGame('toolbox-independent');
+    render(<PreviewScreen game={game} phase="active" viewer="u1" page="room" />);
+    fireEvent.click(await screen.findByRole('button', { name: '查看身份' }));
+    const identity = await screen.findByRole('dialog', { name: '我的身份' });
+    expect(within(identity).getByRole('list', { name: '我的身份牌' }).children).toHaveLength(1);
+    expect(
+      within(identity).queryByRole('button', { name: '抽一张身份牌' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('distributes the configured number of cards to each participant', async () => {
+    const game = getPreviewGame('toolbox-independent');
+    render(<PreviewScreen game={game} phase="preparing" viewer="host" page="room" />);
+    fireEvent.click(await screen.findByRole('button', { name: '菜单' }));
+    fireEvent.click(await screen.findByRole('button', { name: '设置工具' }));
+    let settings = await screen.findByRole('dialog', { name: '设置工具' });
+    fireEvent.click(within(settings).getByRole('button', { name: '配置身份牌' }));
+    const editor = await screen.findByRole('dialog', { name: '配置身份牌' });
+    fireEvent.click(within(editor).getByRole('tab', { name: '旅人' }));
+    await waitFor(() =>
+      expect(within(within(editor).getByRole('tabpanel')).getByLabelText('身份名称')).toHaveValue(
+        '旅人',
+      ),
+    );
+    fireEvent.change(
+      within(within(editor).getByRole('tabpanel')).getByLabelText('数量', { exact: true }),
+      {
+        target: { value: '9' },
+      },
+    );
+    fireEvent.click(within(editor).getByRole('button', { name: '增加每人身份牌数量' }));
+    fireEvent.click(within(editor).getByRole('button', { name: '完成' }));
+    settings = await screen.findByRole('dialog', { name: '设置工具' });
+    fireEvent.click(within(settings).getByRole('button', { name: '完成' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: '设置工具' })).not.toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: '开始游戏' }));
+    fireEvent.click(screen.getByRole('button', { name: '查看身份' }));
+    const identity = await screen.findByRole('dialog', { name: '我的身份' });
+    expect(within(identity).getByRole('list', { name: '我的身份牌' }).children).toHaveLength(2);
   });
 });

@@ -6,17 +6,7 @@
 import type { ToolboxActivePhase, ToolboxState } from '../state/types';
 import type { ToolboxParticipationView, ToolboxPhaseView, ToolboxView } from '../state/view';
 
-function findOwnCup(phase: ToolboxActivePhase, userId: string) {
-  if (phase.dice === null) return null;
-  const entry = phase.dice.find((candidate) => candidate.userId === userId);
-  if (entry === undefined) {
-    throw new Error(`Toolbox invariant broken: participant ${userId} has no dice cup`);
-  }
-  return entry.cup;
-}
-
 function findOwnHand(phase: ToolboxActivePhase, userId: string) {
-  if (phase.identity === null) return null;
   const hand = phase.identity.hands.find((candidate) => candidate.userId === userId);
   if (hand === undefined) {
     throw new Error(`Toolbox invariant broken: participant ${userId} has no identity hand`);
@@ -33,15 +23,12 @@ function projectPhase(state: ToolboxState, userId: string): ToolboxPhaseView {
       isViewerSeated: phase.seatedUserIds.includes(userId),
     };
   }
-  const identity =
-    phase.identity === null
-      ? null
-      : {
-          config: phase.identity.config,
-          remainingTotal: phase.identity.remaining.reduce((sum, count) => sum + count, 0),
-        };
+  const identity = {
+    config: phase.identity.config,
+    remainingTotal: phase.identity.remaining.reduce((sum, count) => sum + count, 0),
+  };
   const participation: ToolboxParticipationView = phase.participantUserIds.includes(userId)
-    ? { kind: 'participant', dice: findOwnCup(phase, userId), hand: findOwnHand(phase, userId) }
+    ? { kind: 'participant', hand: findOwnHand(phase, userId) }
     : { kind: 'spectator' };
   return {
     kind: 'active',
@@ -54,15 +41,35 @@ function projectPhase(state: ToolboxState, userId: string): ToolboxPhaseView {
 
 /** 按用户投影权威状态；只含公开配置、计数和该用户本人的骰盅与手牌。 */
 export function projectToolboxStateForUser(state: ToolboxState, userId: string): ToolboxView {
+  const seated =
+    state.phase.kind === 'preparing' ? state.phase.seatedUserIds : state.phase.participantUserIds;
+  const memberIds = new Set(state.memberUserIds);
+  const seatedIds = new Set(seated);
+  const profiles = new Map(state.profiles.map((entry) => [entry.userId, entry]));
+  const rosterIds = [...state.memberUserIds, ...seated.filter((id) => !memberIds.has(id))];
+  const isViewerMember = memberIds.has(userId);
+  const ownCup = state.dice?.cups.find((entry) => entry.userId === userId);
+  if (state.dice !== null && isViewerMember && ownCup === undefined)
+    throw new Error('Toolbox invariant broken: member has no dice cup');
   return {
     gameType: state.gameType,
     roomCode: state.roomCode,
     hostUserId: state.hostUserId,
     viewerUserId: userId,
-    isViewerMember: state.memberUserIds.includes(userId),
+    isViewerMember,
     memberCount: state.memberUserIds.length,
+    roster: rosterIds.map((id) => {
+      const entry = profiles.get(id);
+      if (entry === undefined)
+        throw new Error('Toolbox invariant broken: roster profile is missing');
+      return { userId: id, isSeated: seatedIds.has(id), profile: entry.profile };
+    }),
     config: state.config,
     configVersion: state.configVersion,
+    dice:
+      state.dice !== null && isViewerMember && ownCup !== undefined
+        ? { instanceId: state.dice.instanceId, cup: ownCup.cup }
+        : null,
     phase: projectPhase(state, userId),
   };
 }

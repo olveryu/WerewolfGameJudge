@@ -19,10 +19,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-import {
-  DEFAULT_TOOLBOX_CONFIG,
-  type ToolboxView,
-} from '@game-judge/game-engine/games/toolbox/public';
+import type { ToolboxView } from '@game-judge/game-engine/games/toolbox/public';
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 
@@ -67,14 +64,25 @@ const TOOLBOX_ACTIVE_VIEW: ToolboxView = {
   viewerUserId: HOST_USER_ID,
   isViewerMember: true,
   memberCount: 2,
-  config: DEFAULT_TOOLBOX_CONFIG,
+  roster: [
+    { userId: HOST_USER_ID, isSeated: true, profile: { displayName: '房主' } },
+    { userId: 'guest', isSeated: true, profile: { displayName: '玩家' } },
+  ],
+  config: {
+    tools: ['identity'],
+    identity: { identities: [{ name: '身份', description: '', count: 2 }], cardsPerPlayer: 1 },
+  },
   configVersion: 1,
+  dice: null,
   phase: {
     kind: 'active',
     sessionId: 'session',
     participantCount: 2,
-    identity: null,
-    participation: { kind: 'participant', dice: null, hand: null },
+    identity: {
+      config: { identities: [{ name: '身份', description: '', count: 2 }], cardsPerPlayer: 1 },
+      remainingTotal: 0,
+    },
+    participation: { kind: 'participant', hand: [0] },
   },
 };
 

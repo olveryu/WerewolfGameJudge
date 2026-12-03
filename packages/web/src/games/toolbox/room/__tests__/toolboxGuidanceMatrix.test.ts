@@ -13,7 +13,7 @@ import { TOOLBOX_GUIDANCE_MATRIX } from '../toolboxGuidanceMatrix';
 import { createToolboxCapabilities, createToolboxRoomShellModel } from '../toolboxRoomAdapter';
 
 function viewFor(phase: ToolboxView['phase']['kind'], audience: RoomViewerAudience): ToolboxView {
-  const viewerUserId = audience === 'host' ? 'host' : 'guest';
+  const viewerUserId = audience === 'host' ? 'host' : audience === 'seated' ? 'guest' : 'spectator';
   const isParticipant = audience !== 'spectator';
   const base = {
     gameType: 'toolbox' as const,
@@ -22,8 +22,17 @@ function viewFor(phase: ToolboxView['phase']['kind'], audience: RoomViewerAudien
     viewerUserId,
     isViewerMember: true,
     memberCount: 3,
+    roster: [
+      { userId: 'host', isSeated: true, profile: { displayName: '房主' } },
+      { userId: 'guest', isSeated: true, profile: { displayName: '玩家' } },
+      { userId: 'spectator', isSeated: false, profile: { displayName: '观众' } },
+    ],
     config: DEFAULT_TOOLBOX_CONFIG,
     configVersion: 1,
+    dice: {
+      instanceId: 'toolbox:dice:1',
+      cup: { targetCount: 5, stage: 'unrolled' as const, dice: [], nextDieId: 0, version: 0 },
+    },
   };
   if (phase === 'preparing') {
     return {
@@ -33,14 +42,19 @@ function viewFor(phase: ToolboxView['phase']['kind'], audience: RoomViewerAudien
   }
   return {
     ...base,
+    config: {
+      tools: ['dice', 'identity'],
+      identity: { identities: [{ name: '身份', description: '', count: 2 }], cardsPerPlayer: 1 },
+    },
     phase: {
       kind: 'active',
       sessionId: 'session',
       participantCount: 2,
-      identity: null,
-      participation: isParticipant
-        ? { kind: 'participant', dice: null, hand: null }
-        : { kind: 'spectator' },
+      identity: {
+        config: { identities: [{ name: '身份', description: '', count: 2 }], cardsPerPlayer: 1 },
+        remainingTotal: 0,
+      },
+      participation: isParticipant ? { kind: 'participant', hand: [0] } : { kind: 'spectator' },
     },
   };
 }

@@ -5,16 +5,12 @@
  */
 import type { ToolboxView } from '@game-judge/game-engine/games/toolbox/public';
 
-import {
-  GUIDANCE_MESSAGE,
-  guidanceExempt,
-  type RoomGuidanceMatrix,
-} from '@/features/room/model/RoomGuidanceMatrix';
+import { guidanceExempt, type RoomGuidanceMatrix } from '@/features/room/model/RoomGuidanceMatrix';
 
 export const TOOLBOX_GUIDANCE_MATRIX: RoomGuidanceMatrix<ToolboxView['phase']['kind']> = {
   preparing: {
     host: guidanceExempt('房主由房主面板承载开始动作'),
-    seated: GUIDANCE_MESSAGE,
+    seated: guidanceExempt('骰子不等待房主开始'),
     spectator: guidanceExempt('入座引导由工作区中央的入座状态卡与底部入座按钮承载'),
   },
   active: {

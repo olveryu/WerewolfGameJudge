@@ -1,4 +1,4 @@
-/** Canonical profile-update command client shared by every seated room game. */
+/** Canonical profile-update command client shared by room games. */
 
 import type { RoomProfileUpdateCommand } from '@game-judge/game-engine/platform/protocol/commands';
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';

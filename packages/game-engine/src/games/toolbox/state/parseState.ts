@@ -11,6 +11,7 @@ import {
   parseObject,
   parseString,
 } from '../../../platform/protocol/runtimeDecoder';
+import { parseRoomSeatProfile } from '../../../platform/room/roster';
 import { normalizeToolboxState } from './normalize';
 import {
   TOOLBOX_DICE_CUP_STAGES,
@@ -18,6 +19,7 @@ import {
   TOOLBOX_TOOLS,
   type ToolboxConfig,
   type ToolboxDiceCup,
+  type ToolboxDiceTool,
   type ToolboxDie,
   type ToolboxHand,
   type ToolboxIdentityConfig,
@@ -25,6 +27,7 @@ import {
   type ToolboxIdentityRound,
   type ToolboxParticipantCup,
   type ToolboxPhase,
+  type ToolboxRosterProfileEntry,
   type ToolboxState,
 } from './types';
 
@@ -99,6 +102,18 @@ function parseUserIds(value: unknown, path: string): string[] {
   return parseArray(value, path, parseNonEmptyString);
 }
 
+function parseProfileEntry(value: unknown, path: string): ToolboxRosterProfileEntry {
+  const raw = parseObject(value, path);
+  return finishObject(
+    raw,
+    {
+      userId: parseNonEmptyString(raw.userId, `${path}.userId`),
+      profile: parseRoomSeatProfile(raw.profile, `${path}.profile`),
+    },
+    path,
+  );
+}
+
 function parseParticipantCup(value: unknown, path: string): ToolboxParticipantCup {
   const raw = parseObject(value, path);
   return finishObject(
@@ -106,6 +121,18 @@ function parseParticipantCup(value: unknown, path: string): ToolboxParticipantCu
     {
       userId: parseNonEmptyString(raw.userId, `${path}.userId`),
       cup: parseToolboxDiceCup(raw.cup, `${path}.cup`),
+    },
+    path,
+  );
+}
+
+function parseDiceTool(value: unknown, path: string): ToolboxDiceTool {
+  const raw = parseObject(value, path);
+  return finishObject(
+    raw,
+    {
+      instanceId: parseNonEmptyString(raw.instanceId, `${path}.instanceId`),
+      cups: parseArray(raw.cups, `${path}.cups`, parseParticipantCup),
     },
     path,
   );
@@ -152,10 +179,7 @@ function parsePhase(value: unknown, path: string): ToolboxPhase {
       kind,
       sessionId: parseNonEmptyString(raw.sessionId, `${path}.sessionId`),
       participantUserIds: parseUserIds(raw.participantUserIds, `${path}.participantUserIds`),
-      dice: parseNullable(raw.dice, `${path}.dice`, (dice, dicePath) =>
-        parseArray(dice, dicePath, parseParticipantCup),
-      ),
-      identity: parseNullable(raw.identity, `${path}.identity`, parseIdentityRound),
+      identity: parseIdentityRound(raw.identity, `${path}.identity`),
     },
     path,
   );
@@ -172,8 +196,11 @@ export function parseToolboxState(value: unknown): ToolboxState {
         roomCode: parseNonEmptyString(raw.roomCode, 'state.roomCode'),
         hostUserId: parseNonEmptyString(raw.hostUserId, 'state.hostUserId'),
         memberUserIds: parseUserIds(raw.memberUserIds, 'state.memberUserIds'),
+        profiles: parseArray(raw.profiles, 'state.profiles', parseProfileEntry),
         config: parseToolboxConfig(raw.config, 'state.config'),
         configVersion: parseInteger(raw.configVersion, 'state.configVersion'),
+        diceSequence: parseInteger(raw.diceSequence, 'state.diceSequence'),
+        dice: parseNullable(raw.dice, 'state.dice', parseDiceTool),
         sessionSequence: parseInteger(raw.sessionSequence, 'state.sessionSequence'),
         phase: parsePhase(raw.phase, 'state.phase'),
       },

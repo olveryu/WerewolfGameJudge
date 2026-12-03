@@ -3,311 +3,279 @@ import { TOOLBOX_REASONS } from '../domain/decision';
 import { projectToolboxStateForUser } from '../domain/visibility';
 import { toolboxEngine } from '../engine';
 import { parseToolboxState } from '../state/parseState';
-import {
-  DEFAULT_TOOLBOX_CONFIG,
-  type ToolboxConfig,
-  type ToolboxIdentityConfig,
-  type ToolboxState,
-} from '../state/types';
+import { DEFAULT_TOOLBOX_CONFIG, type ToolboxConfig, type ToolboxState } from '../state/types';
 import { parseToolboxView } from '../state/view';
 
-const IDENTITY: ToolboxIdentityConfig = {
+const IDENTITY = {
   identities: [
     { name: '狼人', description: '夜里睁眼', count: 2 },
     { name: '村民', description: '', count: 3 },
   ],
   cardsPerPlayer: 1,
 };
+const CONFIG: ToolboxConfig = { tools: ['dice', 'identity'], identity: IDENTITY };
+const JOIN = { type: 'toolbox.member.join', profile: { displayName: '玩家' } } as const;
 
-function session(config: ToolboxConfig = DEFAULT_TOOLBOX_CONFIG) {
-  return createEngineSession(toolboxEngine, { config, parse: parseToolboxState });
+function session(config: ToolboxConfig = CONFIG) {
+  return createEngineSession(toolboxEngine, {
+    config: { config, hostProfile: { displayName: '房主' } },
+    parse: parseToolboxState,
+  });
 }
 
-function startWith(config: ToolboxConfig, users: readonly string[]): ReturnType<typeof session> {
-  const game = session(config);
-  for (const user of users) {
-    game.send({ type: 'toolbox.member.join' }, user);
-    game.send({ type: 'toolbox.seat.take' }, user);
-  }
-  game.send({ type: 'toolbox.session.begin', configVersion: game.state.configVersion });
-  return game;
-}
-
-function activePhase(state: ToolboxState) {
-  if (state.phase.kind !== 'active') throw new Error('expected active phase');
+function active(state: ToolboxState) {
+  if (state.phase.kind !== 'active') throw new Error('expected active identity');
   return state.phase;
 }
 
-function cupOf(state: ToolboxState, userId: string) {
-  const cup = activePhase(state).dice?.find((entry) => entry.userId === userId)?.cup;
-  if (cup === undefined) throw new Error(`missing cup for ${userId}`);
-  return cup;
+function dice(state: ToolboxState, userId: string) {
+  if (state.dice === null) throw new Error('expected dice');
+  const entry = state.dice.cups.find((item) => item.userId === userId);
+  if (entry === undefined) throw new Error('expected dice cup');
+  return { instanceId: state.dice.instanceId, cup: entry.cup };
 }
 
-describe('toolbox membership and preparation', () => {
-  it('counts members by account and keeps seats when a member leaves', () => {
+describe('toolbox independent tools', () => {
+  it('shares and updates profiles, retains departed seats, and prunes removed profiles', () => {
     const game = session();
-    expect(game.state.memberUserIds).toEqual(['host']);
-    game.send({ type: 'toolbox.member.join' }, 'a');
-    game.send({ type: 'toolbox.member.join' }, 'a');
-    game.send({ type: 'toolbox.seat.take' }, 'a');
-    expect(game.state.memberUserIds).toEqual(['host', 'a']);
-    game.send({ type: 'toolbox.member.leave' }, 'a');
-    expect(game.state.memberUserIds).toEqual(['host']);
-    expect(game.state.phase).toEqual({ kind: 'preparing', seatedUserIds: ['a'] });
-    game.expectReject({ type: 'toolbox.seat.release' }, TOOLBOX_REASONS.notMember, 'a');
-  });
-
-  it('lets only the host clear seats, and only when someone is seated', () => {
-    const game = session();
-    game.expectReject({ type: 'toolbox.seats.clear' }, TOOLBOX_REASONS.noSeated);
-    game.send({ type: 'toolbox.member.join' }, 'a');
-    game.send({ type: 'toolbox.seat.take' }, 'a');
-    game.send({ type: 'toolbox.seat.take' });
-    game.expectReject({ type: 'toolbox.seats.clear' }, TOOLBOX_REASONS.notHost, 'a');
-    game.send({ type: 'toolbox.seats.clear' });
-    expect(game.state.phase).toEqual({ kind: 'preparing', seatedUserIds: [] });
-    expect(game.state.memberUserIds).toEqual(['host', 'a']);
-  });
-
-  it('rejects duplicate identity names and an enabled identity tool without identities', () => {
-    const game = session();
-    game.expectReject(
-      {
-        type: 'toolbox.config.update',
-        config: {
-          tools: ['identity'],
-          identity: {
-            identities: [
-              { name: '狼人', description: '', count: 1 },
-              { name: '狼人', description: '', count: 1 },
-            ],
-            cardsPerPlayer: 1,
-          },
-        },
-      },
-      TOOLBOX_REASONS.identityNameDuplicate,
+    expect(projectToolboxStateForUser(game.state, 'host').roster[0]?.profile.displayName).toBe(
+      '房主',
     );
+    const profile = { displayName: '小明', avatarUrl: '/avatar.png' };
+    game.send({ type: 'toolbox.member.join', profile }, 'a');
+    game.send({ type: 'room.profile.update', profile: { displayName: '小红' } }, 'a');
     game.expectReject(
-      {
-        type: 'toolbox.config.update',
-        config: { tools: ['identity'], identity: { identities: [], cardsPerPlayer: 1 } },
-      },
+      { type: 'room.profile.update', profile: { displayName: '   ' } },
       TOOLBOX_REASONS.configInvalid,
+      'a',
     );
-    game.expectReject(
-      { type: 'toolbox.config.update', config: { ...DEFAULT_TOOLBOX_CONFIG, tools: [] } },
-      TOOLBOX_REASONS.noTools,
+    game.send({ type: 'toolbox.session.begin', configVersion: 0 });
+    game.send({ type: 'room.profile.update', profile: { avatarUrl: '' } }, 'a');
+    game.send({ type: 'toolbox.session.end', sessionId: active(game.state).sessionId });
+    game.send({ type: 'toolbox.member.leave' }, 'a');
+    const departed = projectToolboxStateForUser(game.state, 'host').roster.find(
+      (member) => member.userId === 'a',
     );
+    expect(departed?.isSeated).toBe(true);
+    expect(departed?.profile).toMatchObject({ displayName: '小红', avatarUrl: '' });
+    game.send({ type: 'toolbox.member.join', profile }, 'a');
+    expect(game.state.memberUserIds.filter((id) => id === 'a')).toHaveLength(1);
+    game.send({ type: 'toolbox.member.leave' }, 'a');
+    game.send({ type: 'toolbox.seat.remove', userId: 'a' });
+    expect(game.state.profiles.some((entry) => entry.userId === 'a')).toBe(false);
+    expect(() => parseToolboxState({ ...game.state, profiles: [] })).toThrow(/roster profiles/);
   });
 
-  it('begins only with seated users, the current config version and enough cards', () => {
-    const game = session({ tools: ['identity'], identity: { ...IDENTITY, cardsPerPlayer: 3 } });
+  it('auto-seats members, retains departed seats, and lets the host remove one', () => {
+    const game = session();
+    expect(game.state.phase).toEqual({ kind: 'preparing', seatedUserIds: ['host'] });
+    game.send(JOIN, 'a');
+    game.send(JOIN, 'a');
+    game.send(JOIN, 'b');
+    game.send({ type: 'toolbox.member.leave' }, 'a');
+    expect(game.state.phase).toEqual({ kind: 'preparing', seatedUserIds: ['host', 'a', 'b'] });
+    game.expectReject({ type: 'toolbox.seat.remove', userId: 'b' }, TOOLBOX_REASONS.notHost, 'b');
+    game.send({ type: 'toolbox.seat.remove', userId: 'a' });
+    expect(game.state.phase).toEqual({ kind: 'preparing', seatedUserIds: ['host', 'b'] });
+    game.send(JOIN, 'a');
+    expect(game.state.phase).toEqual({ kind: 'preparing', seatedUserIds: ['host', 'b', 'a'] });
+  });
+
+  it('deals every hand at start without replacement and locks the roster', () => {
+    const game = session({ tools: ['identity'], identity: IDENTITY });
+    for (const userId of ['a', 'b', 'c', 'd']) game.send(JOIN, userId);
+    game.send({ type: 'toolbox.session.begin', configVersion: 0 });
+    const round = active(game.state);
+    expect(round.identity.remaining).toEqual([0, 0]);
+    expect(round.identity.hands.flatMap((hand) => hand.identityIndexes).sort()).toEqual([
+      0, 0, 1, 1, 1,
+    ]);
+    game.send(JOIN, 'late');
+    game.expectReject({ type: 'toolbox.seat.take' }, TOOLBOX_REASONS.alreadyStarted, 'late');
+    game.expectReject({ type: 'toolbox.seat.release' }, TOOLBOX_REASONS.alreadyStarted, 'a');
+    game.expectReject({ type: 'toolbox.seat.remove', userId: 'a' }, TOOLBOX_REASONS.alreadyStarted);
+    game.send({ type: 'toolbox.member.leave' }, 'a');
+    game.send({ type: 'toolbox.session.end', sessionId: round.sessionId });
+    expect(game.state.phase).toEqual({
+      kind: 'preparing',
+      seatedUserIds: ['host', 'a', 'b', 'c', 'd'],
+    });
+    game.send({ type: 'toolbox.seat.take' }, 'late');
+  });
+
+  it('validates identity configuration, capacity, version, and active settings', () => {
+    const game = session();
+    game.send(JOIN, 'a');
     game.expectReject(
-      { type: 'toolbox.session.begin', configVersion: 0 },
-      TOOLBOX_REASONS.noSeated,
-    );
-    for (const user of ['host', 'a']) {
-      if (user !== 'host') game.send({ type: 'toolbox.member.join' }, user);
-      game.send({ type: 'toolbox.seat.take' }, user);
-    }
-    game.expectReject(
-      { type: 'toolbox.session.begin', configVersion: 0 },
-      TOOLBOX_REASONS.notEnoughCards,
+      { type: 'toolbox.session.begin', configVersion: 1 },
+      TOOLBOX_REASONS.configChanged,
     );
     game.send({
       type: 'toolbox.config.update',
-      config: { tools: ['identity'], identity: IDENTITY },
+      config: { ...CONFIG, identity: { ...IDENTITY, cardsPerPlayer: 3 } },
+      configVersion: 0,
     });
     game.expectReject(
-      { type: 'toolbox.session.begin', configVersion: 0 },
-      TOOLBOX_REASONS.configChanged,
+      { type: 'toolbox.session.begin', configVersion: 1 },
+      TOOLBOX_REASONS.notEnoughCards,
     );
-    game.send({ type: 'toolbox.session.begin', configVersion: 1 });
-    expect(activePhase(game.state).participantUserIds).toEqual(['host', 'a']);
-    game.send({ type: 'toolbox.member.join' }, 'late');
-    game.expectReject({ type: 'toolbox.seat.take' }, TOOLBOX_REASONS.alreadyStarted, 'late');
+    game.send({ type: 'toolbox.config.update', config: CONFIG, configVersion: 1 });
+    game.send({ type: 'toolbox.session.begin', configVersion: 2 });
+    game.expectReject(
+      { type: 'toolbox.config.update', config: { ...CONFIG, tools: ['dice'] }, configVersion: 2 },
+      TOOLBOX_REASONS.alreadyStarted,
+    );
+    game.expectReject(
+      {
+        type: 'toolbox.config.update',
+        config: { ...CONFIG, identity: { ...IDENTITY, cardsPerPlayer: 2 } },
+        configVersion: 2,
+      },
+      TOOLBOX_REASONS.alreadyStarted,
+    );
+    game.send({
+      type: 'toolbox.config.update',
+      config: { ...CONFIG, tools: ['identity'] },
+      configVersion: 2,
+    });
   });
 
-  it('returns to preparation on end, keeping seats of present members and the config', () => {
-    const config: ToolboxConfig = { tools: ['dice', 'identity'], identity: IDENTITY };
-    const game = startWith(config, ['a', 'b']);
-    const { sessionId } = activePhase(game.state);
-    const { configVersion } = game.state;
-    game.send({ type: 'toolbox.identity.draw', sessionId }, 'a');
-    game.send({ type: 'toolbox.member.leave' }, 'b');
-    game.expectReject(
-      { type: 'toolbox.session.end', sessionId: 'stale' },
-      TOOLBOX_REASONS.sessionStale,
-    );
-    game.send({ type: 'toolbox.session.end', sessionId });
-    expect(game.state.phase).toEqual({ kind: 'preparing', seatedUserIds: ['a'] });
-    expect(game.state.config).toEqual(config);
-    expect(game.state.configVersion).toBe(configVersion);
-    expect(game.effects).toEqual([]);
-    expect(toolboxEngine.getLifecycle(game.state)).toBe('setup');
-
-    game.send({ type: 'toolbox.session.begin', configVersion });
-    const next = activePhase(game.state);
-    expect(next.sessionId).not.toBe(sessionId);
-    expect(next.identity!.hands).toEqual([{ userId: 'a', identityIndexes: [] }]);
-    game.expectReject(
-      { type: 'toolbox.identity.draw', sessionId },
-      TOOLBOX_REASONS.sessionStale,
-      'a',
-    );
-  });
-});
-
-describe('toolbox dice', () => {
-  it('rolls the target count, then reveals, holds and keeps held values on reroll', () => {
-    const game = startWith(DEFAULT_TOOLBOX_CONFIG, ['a']);
-    let cup = cupOf(game.state, 'a');
-    game.expectReject(
-      { type: 'toolbox.dice.toggleHold', dieId: 0, cupVersion: cup.version },
-      TOOLBOX_REASONS.notRolled,
-      'a',
-    );
-    game.send({ type: 'toolbox.dice.roll', cupVersion: cup.version }, 'a');
-    cup = cupOf(game.state, 'a');
-    expect(cup.stage).toBe('rolled');
-    expect(cup.dice).toHaveLength(5);
-    expect(cup.dice.every((die) => die.value >= 1 && die.value <= 6)).toBe(true);
-    game.expectReject(
-      { type: 'toolbox.dice.roll', cupVersion: cup.version },
-      TOOLBOX_REASONS.rollBeforeReveal,
-      'a',
-    );
-    game.send({ type: 'toolbox.dice.reveal', cupVersion: cup.version }, 'a');
-    cup = cupOf(game.state, 'a');
-    game.send({ type: 'toolbox.dice.toggleHold', dieId: 1, cupVersion: cup.version }, 'a');
-    cup = cupOf(game.state, 'a');
-    const heldValue = cup.dice[1]!.value;
-    game.send({ type: 'toolbox.dice.roll', cupVersion: cup.version }, 'a');
-    cup = cupOf(game.state, 'a');
-    expect(cup.dice[1]).toEqual({ id: 1, value: heldValue, held: true });
+  it('deals multiple cards to each participant while conserving the deck', () => {
+    const game = session({ tools: ['identity'], identity: { ...IDENTITY, cardsPerPlayer: 2 } });
+    game.send(JOIN, 'a');
+    game.send({ type: 'toolbox.session.begin', configVersion: 0 });
+    const round = active(game.state).identity;
+    expect(round.hands.map((hand) => hand.identityIndexes.length)).toEqual([2, 2]);
+    for (const [index, identity] of IDENTITY.identities.entries()) {
+      const dealt = round.hands
+        .flatMap((hand) => hand.identityIndexes)
+        .filter((value) => value === index).length;
+      expect(dealt + round.remaining[index]!).toBe(identity.count);
+    }
   });
 
-  it('applies a new count on the next roll, removing unheld dice right to left', () => {
-    const game = startWith(DEFAULT_TOOLBOX_CONFIG, ['a']);
-    const version = () => cupOf(game.state, 'a').version;
-    game.send({ type: 'toolbox.dice.roll', cupVersion: version() }, 'a');
-    game.send({ type: 'toolbox.dice.reveal', cupVersion: version() }, 'a');
-    game.send({ type: 'toolbox.dice.toggleHold', dieId: 4, cupVersion: version() }, 'a');
-    game.send({ type: 'toolbox.dice.setCount', count: 3, cupVersion: version() }, 'a');
-    expect(cupOf(game.state, 'a').dice).toHaveLength(5);
-    game.send({ type: 'toolbox.dice.roll', cupVersion: version() }, 'a');
-    expect(cupOf(game.state, 'a').dice.map((die) => die.id)).toEqual([0, 1, 4]);
-    game.send({ type: 'toolbox.dice.setCount', count: 4, cupVersion: version() }, 'a');
-    game.send({ type: 'toolbox.dice.reveal', cupVersion: version() }, 'a');
-    game.send({ type: 'toolbox.dice.roll', cupVersion: version() }, 'a');
-    expect(cupOf(game.state, 'a').dice.map((die) => die.id)).toEqual([0, 1, 4, 5]);
-  });
-
-  it('refuses count and hold conflicts instead of adjusting them', () => {
-    const game = startWith(DEFAULT_TOOLBOX_CONFIG, ['a']);
-    const version = () => cupOf(game.state, 'a').version;
-    game.send({ type: 'toolbox.dice.roll', cupVersion: version() }, 'a');
-    game.send({ type: 'toolbox.dice.reveal', cupVersion: version() }, 'a');
-    game.send({ type: 'toolbox.dice.toggleHold', dieId: 0, cupVersion: version() }, 'a');
-    game.send({ type: 'toolbox.dice.toggleHold', dieId: 1, cupVersion: version() }, 'a');
-    game.expectReject(
-      { type: 'toolbox.dice.setCount', count: 1, cupVersion: version() },
-      TOOLBOX_REASONS.heldExceedsCount,
-      'a',
+  it('keeps dice independent of seats and identity and rejects old instances', () => {
+    const game = session();
+    game.send(JOIN, 'a');
+    game.send({ type: 'toolbox.seat.release' }, 'a');
+    const first = dice(game.state, 'a');
+    game.send({ type: 'toolbox.dice.roll', instanceId: first.instanceId, cupVersion: 0 }, 'a');
+    game.send({ type: 'toolbox.session.begin', configVersion: 0 });
+    game.send(JOIN, 'late');
+    const lateDice = dice(game.state, 'late');
+    game.send(
+      { type: 'toolbox.dice.roll', instanceId: lateDice.instanceId, cupVersion: 0 },
+      'late',
     );
-    game.send({ type: 'toolbox.dice.setCount', count: 2, cupVersion: version() }, 'a');
+    const identityId = active(game.state).sessionId;
+    game.send({ type: 'toolbox.session.end', sessionId: identityId });
+    expect(dice(game.state, 'a').cup.stage).toBe('rolled');
+    game.send({
+      type: 'toolbox.config.update',
+      config: { ...CONFIG, tools: ['identity'] },
+      configVersion: 0,
+    });
+    game.send({ type: 'toolbox.config.update', config: CONFIG, configVersion: 1 });
+    const second = dice(game.state, 'a');
+    expect(second.instanceId).not.toBe(first.instanceId);
+    expect(second.cup.stage).toBe('unrolled');
     game.expectReject(
-      { type: 'toolbox.dice.toggleHold', dieId: 2, cupVersion: version() },
-      TOOLBOX_REASONS.holdLimit,
-      'a',
-    );
-    game.expectReject(
-      { type: 'toolbox.dice.setCount', count: 21, cupVersion: version() },
-      TOOLBOX_REASONS.diceCountInvalid,
-      'a',
-    );
-    game.expectReject(
-      { type: 'toolbox.dice.roll', cupVersion: version() - 1 },
+      { type: 'toolbox.dice.roll', instanceId: first.instanceId, cupVersion: 0 },
       TOOLBOX_REASONS.cupStale,
       'a',
     );
-  });
-
-  it('keeps spectators and identity-only sessions away from dice', () => {
-    const game = startWith({ tools: ['identity'], identity: IDENTITY }, ['a']);
     game.expectReject(
-      { type: 'toolbox.dice.roll', cupVersion: 0 },
-      TOOLBOX_REASONS.diceDisabled,
-      'a',
-    );
-    game.send({ type: 'toolbox.member.join' }, 'late');
-    game.expectReject(
-      { type: 'toolbox.dice.roll', cupVersion: 0 },
-      TOOLBOX_REASONS.notParticipant,
-      'late',
+      { type: 'toolbox.session.end', sessionId: identityId },
+      TOOLBOX_REASONS.sessionStale,
     );
   });
-});
 
-describe('toolbox identity deck', () => {
-  it('draws from one shared deck without replacement until every quota is full', () => {
-    const users = ['a', 'b', 'c', 'd', 'e'];
-    const game = startWith({ tools: ['identity'], identity: IDENTITY }, users);
-    const { sessionId } = activePhase(game.state);
-    for (const user of users) game.send({ type: 'toolbox.identity.draw', sessionId }, user);
-    const round = activePhase(game.state).identity!;
-    expect(round.remaining).toEqual([0, 0]);
-    expect(round.hands.flatMap((hand) => hand.identityIndexes).sort()).toEqual([0, 0, 1, 1, 1]);
-    game.expectReject({ type: 'toolbox.identity.draw', sessionId }, TOOLBOX_REASONS.handFull, 'a');
+  it('rolls, reveals, holds, and changes count without losing held dice', () => {
+    const game = session(DEFAULT_TOOLBOX_CONFIG);
+    const version = () => dice(game.state, 'host').cup.version;
+    const instanceId = dice(game.state, 'host').instanceId;
+    game.expectReject(
+      { type: 'toolbox.dice.toggleHold', instanceId, dieId: 0, cupVersion: version() },
+      TOOLBOX_REASONS.notRolled,
+    );
+    game.send({ type: 'toolbox.dice.roll', instanceId, cupVersion: version() });
+    game.expectReject(
+      { type: 'toolbox.dice.roll', instanceId, cupVersion: version() },
+      TOOLBOX_REASONS.rollBeforeReveal,
+    );
+    game.send({ type: 'toolbox.dice.reveal', instanceId, cupVersion: version() });
+    game.send({ type: 'toolbox.dice.toggleHold', instanceId, dieId: 4, cupVersion: version() });
+    const held = dice(game.state, 'host').cup.dice[4];
+    game.send({ type: 'toolbox.dice.setCount', instanceId, count: 3, cupVersion: version() });
+    game.send({ type: 'toolbox.dice.roll', instanceId, cupVersion: version() });
+    const cup = dice(game.state, 'host').cup;
+    expect(cup.dice.map((die) => die.id)).toEqual([0, 1, 4]);
+    expect(cup.dice[2]).toEqual(held);
+    game.expectReject(
+      { type: 'toolbox.dice.roll', instanceId, cupVersion: 0 },
+      TOOLBOX_REASONS.cupStale,
+    );
   });
-});
 
-describe('toolbox per-user view', () => {
-  it('projects only public counts and the viewer own private state', () => {
-    const game = startWith({ tools: ['dice', 'identity'], identity: IDENTITY }, ['a', 'b']);
-    game.send({ type: 'toolbox.dice.roll', cupVersion: 0 }, 'a');
-    game.send({ type: 'toolbox.identity.draw', sessionId: activePhase(game.state).sessionId }, 'a');
-    game.send({ type: 'toolbox.member.join' }, 'late');
+  it('refuses invalid dice counts and hold conflicts', () => {
+    const game = session(DEFAULT_TOOLBOX_CONFIG);
+    const instanceId = dice(game.state, 'host').instanceId;
+    const version = () => dice(game.state, 'host').cup.version;
+    game.send({ type: 'toolbox.dice.roll', instanceId, cupVersion: version() });
+    game.send({ type: 'toolbox.dice.reveal', instanceId, cupVersion: version() });
+    game.send({ type: 'toolbox.dice.toggleHold', instanceId, dieId: 0, cupVersion: version() });
+    game.send({ type: 'toolbox.dice.toggleHold', instanceId, dieId: 1, cupVersion: version() });
+    game.expectReject(
+      { type: 'toolbox.dice.setCount', instanceId, count: 1, cupVersion: version() },
+      TOOLBOX_REASONS.heldExceedsCount,
+    );
+    game.send({ type: 'toolbox.dice.setCount', instanceId, count: 2, cupVersion: version() });
+    game.expectReject(
+      { type: 'toolbox.dice.toggleHold', instanceId, dieId: 2, cupVersion: version() },
+      TOOLBOX_REASONS.holdLimit,
+    );
+    game.expectReject(
+      { type: 'toolbox.dice.setCount', instanceId, count: 21, cupVersion: version() },
+      TOOLBOX_REASONS.diceCountInvalid,
+    );
+  });
 
-    const own = parseToolboxView(
+  it('rejects stale configuration edits rather than restoring disabled tools', () => {
+    const game = session();
+    game.send({
+      type: 'toolbox.config.update',
+      config: { ...CONFIG, tools: ['identity'] },
+      configVersion: 0,
+    });
+    game.expectReject(
+      { type: 'toolbox.config.update', config: CONFIG, configVersion: 0 },
+      TOOLBOX_REASONS.configChanged,
+    );
+    expect(game.state.dice).toBeNull();
+  });
+
+  it('projects only the viewer’s hand and cup and validates the projected shape', () => {
+    const game = session();
+    game.send(JOIN, 'a');
+    game.send({ type: 'toolbox.session.begin', configVersion: 0 });
+    game.send(JOIN, 'late');
+    const hostDice = dice(game.state, 'host');
+    game.send({ type: 'toolbox.dice.roll', instanceId: hostDice.instanceId, cupVersion: 0 });
+    const host = parseToolboxView(
+      JSON.parse(JSON.stringify(projectToolboxStateForUser(game.state, 'host'))),
+    );
+    const other = parseToolboxView(
       JSON.parse(JSON.stringify(projectToolboxStateForUser(game.state, 'a'))),
     );
-    if (own.phase.kind !== 'active' || own.phase.participation.kind !== 'participant') {
-      throw new Error('expected participant view');
-    }
-    expect(own.phase.participation.dice?.stage).toBe('rolled');
-    expect(own.phase.participation.hand).toHaveLength(1);
-    expect(own.phase.identity?.remainingTotal).toBe(4);
-    expect(own.memberCount).toBe(4);
-
-    const other = projectToolboxStateForUser(game.state, 'b');
-    if (other.phase.kind !== 'active' || other.phase.participation.kind !== 'participant') {
-      throw new Error('expected participant view');
-    }
-    expect(other.phase.participation.dice?.stage).toBe('unrolled');
-    expect(other.phase.participation.hand).toEqual([]);
-
-    const spectator = projectToolboxStateForUser(game.state, 'late');
-    expect(spectator.phase).toMatchObject({ participation: { kind: 'spectator' } });
-    const serialized = JSON.stringify(spectator);
-    expect(serialized).not.toContain('"remaining"');
-    expect(serialized).not.toContain('"a"');
-    expect(serialized).not.toContain('identityIndexes');
-  });
-
-  it('rejects a view that pretends a disabled tool has private state', () => {
-    const game = startWith({ tools: ['identity'], identity: IDENTITY }, ['a']);
-    const view = projectToolboxStateForUser(game.state, 'a');
-    if (view.phase.kind !== 'active') throw new Error('expected active');
-    expect(() =>
-      parseToolboxView({
-        ...view,
-        phase: {
-          ...view.phase,
-          participation: { kind: 'participant', dice: null, hand: null },
-        },
-      }),
-    ).toThrow(/hand/);
+    const late = parseToolboxView(
+      JSON.parse(JSON.stringify(projectToolboxStateForUser(game.state, 'late'))),
+    );
+    expect(host.dice?.cup.stage).toBe('rolled');
+    expect(other.dice?.cup.stage).toBe('unrolled');
+    expect(late.phase).toMatchObject({ participation: { kind: 'spectator' } });
+    expect(late.dice?.cup.stage).toBe('unrolled');
+    expect(JSON.stringify(late)).not.toContain('identityIndexes');
+    expect(JSON.stringify(late)).not.toContain('"remaining"');
+    expect(() => parseToolboxView({ ...host, dice: null })).toThrow(/dice/);
   });
 });

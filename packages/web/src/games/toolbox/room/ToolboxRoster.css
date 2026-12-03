@@ -1,0 +1,73 @@
+.toolbox-roster {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-medium);
+  padding: var(--space-large);
+}
+
+.toolbox-roster-heading {
+  display: flex;
+  align-items: center;
+}
+
+.toolbox-roster h2 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-subtitle);
+}
+
+.toolbox-roster-group h3 {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-small);
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  font-weight: var(--weight-semibold);
+}
+
+.toolbox-roster-group h3 span {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-normal);
+}
+
+.toolbox-roster ul {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.toolbox-roster li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  min-width: 0;
+  min-height: var(--size-min-touch-target);
+  color: var(--color-error-text);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+}
+
+.toolbox-roster-group[data-seated='true'] li {
+  color: var(--color-success-text);
+}
+
+.toolbox-roster-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.toolbox-roster-portrait,
+.toolbox-roster-remove {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+.toolbox-roster-remove {
+  color: var(--color-text-secondary);
+}

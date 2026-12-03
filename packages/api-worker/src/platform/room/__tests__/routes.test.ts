@@ -1,5 +1,6 @@
 /** Generic room HTTP authentication, saga creation, command, and deletion contracts. */
 
+import { parseToolboxState } from '@game-judge/game-engine/games/toolbox/public';
 import { WEREWOLF_STATE_CODEC } from '@game-judge/game-engine/games/werewolf/public';
 import { parseRoomCommandResult } from '@game-judge/game-engine/platform/protocol/commandResult';
 import {
@@ -94,6 +95,74 @@ beforeEach(async () => {
 afterEach(deleteCurrentRoomAlarms);
 
 describe('POST /room/create', () => {
+  it('creates and replays a toolbox room with the host profile', async () => {
+    const auth = await createAnonymousUser();
+    const payload = {
+      gameType: 'toolbox',
+      creationId: 'toolbox-create-profile',
+      config: {
+        config: {
+          tools: ['dice'],
+          identity: { identities: [], cardsPerPlayer: 1 },
+        },
+        hostProfile: { displayName: '房主', avatarUrl: '/avatar.png' },
+      },
+    };
+    const response = await postJson('/room/create', payload, auth.access_token);
+    expect(response.status).toBe(200);
+    const body = await response.json<{ room: { roomId: string; roomCode: string } }>();
+    const replay = await postJson('/room/create', payload, auth.access_token);
+    expect(replay.status).toBe(200);
+    expect(await replay.json()).toEqual(body);
+    const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromString(body.room.roomId));
+    const snapshot = await stub.getSnapshot({
+      roomId: body.room.roomId,
+      roomCode: body.room.roomCode,
+      creationId: payload.creationId,
+    });
+    if (snapshot === null) throw new Error('Expected initialized toolbox room');
+    expect(parseToolboxState(snapshot.state)).toMatchObject({
+      hostUserId: auth.user.id,
+      memberUserIds: [auth.user.id],
+      profiles: [{ userId: auth.user.id, profile: payload.config.hostProfile }],
+      phase: { kind: 'preparing', seatedUserIds: [auth.user.id] },
+    });
+    const update = await postJson(
+      '/room/command',
+      {
+        roomId: body.room.roomId,
+        roomCode: body.room.roomCode,
+        commandId: 'toolbox-clear-avatar',
+        controlledSeat: null,
+        command: {
+          type: 'room.profile.update',
+          profile: { displayName: undefined, avatarUrl: '' },
+        },
+      },
+      auth.access_token,
+    );
+    expect(update.status).toBe(200);
+    const updated = await stub.getSnapshot({
+      roomId: body.room.roomId,
+      roomCode: body.room.roomCode,
+      creationId: payload.creationId,
+    });
+    if (updated === null) throw new Error('Expected updated toolbox room');
+    expect(parseToolboxState(updated.state).profiles).toMatchObject([
+      { userId: auth.user.id, profile: { displayName: '房主', avatarUrl: '' } },
+    ]);
+    const invalid = await postJson(
+      '/room/create',
+      {
+        ...payload,
+        creationId: 'toolbox-invalid-profile',
+        config: { ...payload.config, hostProfile: { displayName: '  ' } },
+      },
+      auth.access_token,
+    );
+    expect(invalid.status).toBe(400);
+  });
+
   it('allocates the public code and creates server-authored state', async () => {
     const auth = await createAnonymousUser();
     const body = await createActiveRoom(auth, 'create-generic-1');

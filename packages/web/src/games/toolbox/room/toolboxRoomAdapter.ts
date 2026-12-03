@@ -16,12 +16,9 @@ import {
   type RoomShellModelInput,
 } from '@/features/room/model/createRoomShellModel';
 import {
-  buildClearSeatsAction,
-  buildResetToLobbyAction,
   buildRoomConfigAction,
   buildStartGameAction,
   HOST_ACTION_KEYS,
-  HOST_FLOW_CONFIRM,
   hostActionTask,
 } from '@/features/room/model/hostManagementActions';
 import {
@@ -31,7 +28,6 @@ import {
 } from '@/features/room/model/RoomAction';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
 import type { RoomHostManagementModel } from '@/features/room/model/RoomHostManagement';
-import { buildLobbyHostStartMessage } from '@/features/room/model/RoomPlayerActions';
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
@@ -79,7 +75,7 @@ export function describeToolboxSettings(
       : config.tools.map((tool) => TOOL_LABELS[tool]).join('、');
   const settings = [{ label: '本次工具', value: tools }];
   if (!config.tools.includes('identity')) return settings;
-  return [...settings, { label: '每人抽', value: `${config.identity.cardsPerPlayer} 张` }];
+  return [...settings, { label: '每人身份', value: `${config.identity.cardsPerPlayer} 张` }];
 }
 
 /** 开始按钮不可用时的唯一原因；与引擎的开始校验同序。 */
@@ -92,7 +88,7 @@ function findToolboxStartBlocker(view: ToolboxView): string | null {
     view.config.tools.includes('identity') &&
     !hasEnoughToolboxCards(view.config.identity, view.phase.seatedCount)
   )
-    return '身份牌不够每人抽，请在房间设置中调整';
+    return '身份牌不够分配，请在房间设置中调整';
   return null;
 }
 
@@ -104,7 +100,6 @@ export function createToolboxCapabilities(input: {
   readonly shareRoom: () => void;
 }): RoomCapabilities {
   const noSeats = { isAllowed: false, reason: '聚会工具没有编号座位' } as const;
-  const isPreparing = input.view.phase.kind === 'preparing';
   const isHost = input.view.hostUserId === input.view.viewerUserId;
   return {
     canTakeSeat: noSeats,
@@ -114,14 +109,11 @@ export function createToolboxCapabilities(input: {
     canClearSeats: noSeats,
     canFillBots: { isAllowed: false, reason: '聚会工具没有机器人' },
     canTakeOverBots: { isAllowed: false, reason: '聚会工具没有机器人' },
-    canConfigureGame:
-      isHost && isPreparing
-        ? { isAllowed: true, execute: input.configureGame }
-        : { isAllowed: false, reason: '只有房主可以在开始前修改设置' },
+    canConfigureGame: isHost
+      ? { isAllowed: true, execute: input.configureGame }
+      : { isAllowed: false, reason: '只有房主可以修改设置' },
     canViewProfiles: input.canViewProfiles,
-    canShareRoom: isPreparing
-      ? { isAllowed: true, execute: input.shareRoom }
-      : { isAllowed: false, reason: '当前阶段不能分享房间' },
+    canShareRoom: { isAllowed: true, execute: input.shareRoom },
     shouldConfirmExit: false,
   };
 }
@@ -131,23 +123,22 @@ function createParticipantToolActions(
   view: ToolboxView,
   openDialog: (dialog: ToolboxRoomDialog) => void,
 ): readonly RoomPlayerAction[] {
-  if (view.phase.kind !== 'active' || view.phase.participation.kind !== 'participant') return [];
-  const { dice, hand } = view.phase.participation;
+  if (!view.isViewerMember) return [];
   const actions: RoomPlayerAction[] = [];
-  if (dice !== null)
+  if (view.dice !== null)
     actions.push({
       key: TOOLBOX_ACTION_KEYS.openDice,
       label: '骰子',
       category: 'player',
-      audience: 'participant',
+      audience: 'anyone',
       icon: 'game-controller-outline',
       opensDialog: true,
       state: { kind: 'ready', onPress: () => openDialog('dice') },
     });
-  if (hand !== null)
+  if (view.phase.kind === 'active' && view.phase.participation.kind === 'participant')
     actions.push({
       key: TOOLBOX_ACTION_KEYS.openDraw,
-      label: '抽牌',
+      label: '查看身份',
       category: 'player',
       audience: 'participant',
       icon: 'albums-outline',
@@ -166,11 +157,12 @@ export function createToolboxPlayerActions(input: {
   readonly openDialog: (dialog: ToolboxRoomDialog) => void;
 }): readonly RoomPlayerAction[] {
   const { view } = input;
-  if (view.phase.kind === 'active') return createParticipantToolActions(view, input.openDialog);
+  const toolActions = createParticipantToolActions(view, input.openDialog);
+  if (view.phase.kind === 'active') return toolActions;
   if (!view.isViewerMember) return [];
   const isSeated = view.phase.isViewerSeated;
   const key = isSeated ? TOOLBOX_ACTION_KEYS.releaseSeat : TOOLBOX_ACTION_KEYS.takeSeat;
-  const label = isSeated ? '取消入座' : '入座';
+  const label = isSeated ? '离座' : '入座';
   const command: ToolboxPublicCommand = isSeated
     ? { type: 'toolbox.seat.release' }
     : { type: 'toolbox.seat.take' };
@@ -192,6 +184,7 @@ export function createToolboxPlayerActions(input: {
         },
       }),
     },
+    ...toolActions,
   ];
 }
 
@@ -209,47 +202,27 @@ function createPreparingHostManagement(input: ToolboxHostManagementInput): RoomH
   if (view.phase.kind !== 'preparing') throw new Error('[FAIL-FAST] expected preparing phase');
   const startBlocker = findToolboxStartBlocker(view);
   const configVersion = view.configVersion;
-  const seatedCount = view.phase.seatedCount;
-  const actions: RoomHostAction[] = [
-    buildStartGameAction({
-      confirmation: {
-        title: HOST_FLOW_CONFIRM.startTitle,
-        body: `按当前已入座的 ${seatedCount} 人开始；之后进入房间的人只能观看。`,
-      },
-      onPress: () =>
-        void input.submit(
-          '开始使用',
-          { type: 'toolbox.session.begin', configVersion },
-          { actionKey: HOST_ACTION_KEYS.startGame },
-        ),
-      isEnabled: !input.isSubmitting && startBlocker === null,
-      disabledReason: startBlocker,
-      isLoading: input.isSubmitting && input.pendingActionKey === HOST_ACTION_KEYS.startGame,
-    }),
-  ];
+  const usesIdentity = view.config.tools.includes('identity');
+  const actions: RoomHostAction[] = usesIdentity
+    ? [
+        buildStartGameAction({
+          onPress: () =>
+            void input.submit(
+              '开始游戏',
+              { type: 'toolbox.session.begin', configVersion },
+              { actionKey: HOST_ACTION_KEYS.startGame },
+            ),
+          isEnabled: !input.isSubmitting && startBlocker === null,
+          disabledReason: startBlocker,
+          isLoading: input.isSubmitting && input.pendingActionKey === HOST_ACTION_KEYS.startGame,
+        }),
+      ]
+    : [];
   if (input.capabilities.canConfigureGame.isAllowed)
     actions.push(buildRoomConfigAction({ onPress: input.capabilities.canConfigureGame.execute }));
-  if (seatedCount > 0)
-    actions.push(
-      buildClearSeatsAction({
-        confirmation: {
-          title: '清空座位',
-          body: '所有人会离开座位，房间成员不会退出。',
-          tone: 'danger',
-        },
-        onPress: () =>
-          void input.submit(
-            '清空座位',
-            { type: 'toolbox.seats.clear' },
-            { actionKey: HOST_ACTION_KEYS.clearSeats },
-          ),
-        isEnabled: !input.isSubmitting,
-        isLoading: input.isSubmitting && input.pendingActionKey === HOST_ACTION_KEYS.clearSeats,
-      }),
-    );
   return {
-    task: hostActionTask(HOST_ACTION_KEYS.startGame),
-    pendingActionKeys: [HOST_ACTION_KEYS.startGame],
+    task: usesIdentity ? hostActionTask(HOST_ACTION_KEYS.startGame) : null,
+    pendingActionKeys: usesIdentity ? [HOST_ACTION_KEYS.startGame] : [],
     actions,
   };
 }
@@ -259,23 +232,35 @@ function createActiveHostManagement(input: ToolboxHostManagementInput): RoomHost
   if (view.phase.kind !== 'active') throw new Error('[FAIL-FAST] expected active phase');
   const sessionId = view.phase.sessionId;
   const actions: RoomHostAction[] = [
-    buildResetToLobbyAction({
+    {
+      key: 'endIdentity',
+      label: '结束身份',
+      category: 'danger',
+      icon: 'stop-circle-outline',
       confirmation: {
-        title: '重新开始？',
-        body: '保留座位和配置，清空本次骰子和身份结果并回到准备。要更换身份牌，可在准备时打开房间设置调整。',
+        title: '结束身份？',
+        body: '结束后将清空本次身份。',
         tone: 'danger',
-        confirmLabel: '重新开始',
+        confirmLabel: '结束身份',
       },
-      onPress: () =>
-        void input.submit(
-          '重新开始',
-          { type: 'toolbox.session.end', sessionId },
-          { actionKey: HOST_ACTION_KEYS.restart },
-        ),
-      isEnabled: !input.isSubmitting,
-      isLoading: input.isSubmitting && input.pendingActionKey === HOST_ACTION_KEYS.restart,
-    }),
+      state: resolveCommandActionState({
+        key: 'endIdentity',
+        isSubmitting: input.isSubmitting,
+        pendingActionKey: input.pendingActionKey,
+        whenIdle: {
+          kind: 'ready',
+          onPress: () =>
+            void input.submit(
+              '结束身份',
+              { type: 'toolbox.session.end', sessionId },
+              { actionKey: 'endIdentity' },
+            ),
+        },
+      }),
+    },
   ];
+  if (input.capabilities.canConfigureGame.isAllowed)
+    actions.push(buildRoomConfigAction({ onPress: input.capabilities.canConfigureGame.execute }));
   return { task: null, pendingActionKeys: [], actions };
 }
 
@@ -351,10 +336,7 @@ export function createToolboxRoomShellModel(input: ToolboxRoomShellModelInput): 
     }),
     share: input.share,
     playerActions: {
-      message: buildLobbyHostStartMessage({
-        isLobby: input.view.phase.kind === 'preparing',
-        viewer,
-      }),
+      message: null,
       progress: null,
       group: null,
       actions: input.playerActions,

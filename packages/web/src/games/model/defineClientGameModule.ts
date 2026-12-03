@@ -75,6 +75,7 @@ interface ClientGameModuleDefinitionBase<
   /** The game's review: the room renders exactly this one. */
   readonly review: RoomReviewContribution<TState>;
   readonly isUserSeated: (state: TState, userId: string) => boolean;
+  readonly canSyncProfile?: (state: TState, userId: string) => boolean;
   readonly canSwitchAccount: (state: TState) => boolean;
 }
 
@@ -118,6 +119,7 @@ export function defineClientGameModule<
       gameType: definition.gameType,
       link: session,
       isUserSeated: definition.isUserSeated,
+      canSyncProfile: definition.canSyncProfile,
       canSwitchAccount: definition.canSwitchAccount,
     });
     const ConfigScreen = definition.config(

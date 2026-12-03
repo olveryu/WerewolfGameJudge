@@ -17,7 +17,7 @@ import { afterEach, expect, it } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
 import type { GameRoomRuntime } from '../../../platform/room/GameRoomRuntime';
-import { toolboxCreateConfigSchema } from '../schemas';
+import { toolboxCreateConfigSchema, toolboxPublicCommandSchema } from '../schemas';
 
 afterEach(deleteCurrentRoomAlarms);
 
@@ -41,8 +41,7 @@ function ownPrivate(state: ToolboxState, userId: string) {
   const phase = active(state);
   return {
     kind: 'participant',
-    dice: phase.dice!.find((entry) => entry.userId === userId)!.cup,
-    hand: phase.identity!.hands.find((entry) => entry.userId === userId)!.identityIndexes,
+    hand: phase.identity.hands.find((entry) => entry.userId === userId)!.identityIndexes,
   };
 }
 
@@ -61,7 +60,7 @@ it('projects HTTP receipts, SYNC_RESULT and STATE_UPDATE to the viewer only', as
     ...identity,
     gameType: 'toolbox',
     hostUserId: 'tb-host',
-    config: CONFIG,
+    config: { config: CONFIG, hostProfile: { displayName: '房主' } },
   });
   let serial = 0;
   const dispatch = async (command: ToolboxCommand, actorUserId = 'tb-host') => {
@@ -84,27 +83,31 @@ it('projects HTTP receipts, SYNC_RESULT and STATE_UPDATE to the viewer only', as
     return parseToolboxState(snapshot.state);
   };
 
-  await dispatch({ type: 'toolbox.member.join' }, 'tb-player');
-  await dispatch({ type: 'toolbox.member.join' }, 'tb-watcher');
-  await dispatch({ type: 'toolbox.seat.take' });
-  await dispatch({ type: 'toolbox.seat.take' }, 'tb-player');
+  await dispatch({ type: 'toolbox.member.join', profile: { displayName: '玩家' } }, 'tb-player');
+  await dispatch({ type: 'toolbox.member.join', profile: { displayName: '观众' } }, 'tb-watcher');
+  await dispatch({ type: 'room.profile.update', profile: { displayName: '新名字' } }, 'tb-player');
+  await dispatch({ type: 'toolbox.seat.release' }, 'tb-watcher');
   await dispatch({ type: 'toolbox.session.begin', configVersion: 0 });
-  const { sessionId } = active(await authority());
-  await dispatch({ type: 'toolbox.dice.roll', cupVersion: 0 });
-  const hostReceipt = await dispatch({ type: 'toolbox.identity.draw', sessionId });
+  const instanceId = (await authority()).dice!.instanceId;
+  const hostReceipt = await dispatch({ type: 'toolbox.dice.roll', instanceId, cupVersion: 0 });
 
   const state = await authority();
   expect(hostReceipt.viewerUserId).toBe('tb-host');
   if (hostReceipt.phase.kind !== 'active') throw new Error('Receipt not active');
   expect(hostReceipt.phase.participation).toEqual(ownPrivate(state, 'tb-host'));
   expect(ownPrivate(state, 'tb-host').hand).toHaveLength(1);
-  expect(ownPrivate(state, 'tb-host').dice.stage).toBe('rolled');
+  expect(hostReceipt.dice?.cup.stage).toBe('rolled');
 
   const assertPlayerView = (view: ToolboxView) => {
     expect(view.viewerUserId).toBe('tb-player');
     if (view.phase.kind !== 'active') throw new Error('View not active');
     expect(view.phase.participation).toEqual(ownPrivate(state, 'tb-player'));
-    expect(view.phase.participation).toMatchObject({ dice: { stage: 'unrolled' }, hand: [] });
+    if (view.phase.participation.kind !== 'participant') throw new Error('Expected participant');
+    expect(view.phase.participation.hand).toHaveLength(1);
+    expect(view.dice?.cup.stage).toBe('unrolled');
+    expect(view.roster.find((member) => member.userId === 'tb-player')?.profile).toMatchObject({
+      displayName: '新名字',
+    });
     // 视图 codec 严格解析；权威 codec 必须拒绝它，证明输出不是权威状态。
     expect(() => parseToolboxState(view)).toThrow();
   };
@@ -143,7 +146,7 @@ it('projects HTTP receipts, SYNC_RESULT and STATE_UPDATE to the viewer only', as
         commandId: `toolbox:${serial++}`,
         actorUserId: 'tb-host',
         controlledSeat: null,
-        command: { type: 'toolbox.dice.reveal', cupVersion: 1 },
+        command: { type: 'toolbox.dice.reveal', instanceId, cupVersion: 1 },
       });
       await new Promise((resolve) => setTimeout(resolve, 0));
       const update = parseServerFrame(playerMessages.at(-1), TOOLBOX_VIEW_CODEC);
@@ -156,15 +159,36 @@ it('projects HTTP receipts, SYNC_RESULT and STATE_UPDATE to the viewer only', as
         participantCount: 2,
         participation: { kind: 'spectator' },
       });
+      expect(watcherUpdate.snapshot.state.dice?.cup.stage).toBe('unrolled');
     } finally {
       playerSocket[0].close();
       watcherSocket[0].close();
     }
   });
+
+  await dispatch({
+    type: 'toolbox.config.update',
+    config: { ...CONFIG, tools: ['identity'] },
+    configVersion: 0,
+  });
+  await dispatch({ type: 'toolbox.config.update', config: CONFIG, configVersion: 1 });
+  const stale = await stub.dispatchUserCommand({
+    ...identity,
+    commandId: `toolbox:${serial++}`,
+    actorUserId: 'tb-watcher',
+    controlledSeat: null,
+    command: { type: 'toolbox.dice.roll', instanceId, cupVersion: 0 },
+  });
+  expect(stale.kind).toBe('decided');
+  if (stale.kind !== 'decided') throw new Error('No command decision');
+  expect(stale.result).toMatchObject({ kind: 'rejected', reason: 'toolbox_cup_stale' });
 });
 
 it('rejects create configs the engine could not start from', () => {
-  expect(toolboxCreateConfigSchema.safeParse(CONFIG).success).toBe(true);
+  expect(
+    toolboxCreateConfigSchema.safeParse({ config: CONFIG, hostProfile: { displayName: '房主' } })
+      .success,
+  ).toBe(true);
   for (const config of [
     { ...CONFIG, tools: [] },
     { ...CONFIG, tools: ['identity', 'dice'] },
@@ -179,6 +203,35 @@ it('rejects create configs the engine could not start from', () => {
     },
     { ...CONFIG, extra: true },
   ]) {
-    expect(toolboxCreateConfigSchema.safeParse(config).success).toBe(false);
+    expect(
+      toolboxCreateConfigSchema.safeParse({ config, hostProfile: { displayName: '房主' } }).success,
+    ).toBe(false);
   }
+});
+
+it('validates roster profile commands at the worker boundary', () => {
+  expect(
+    toolboxCreateConfigSchema.safeParse({
+      config: CONFIG,
+      hostProfile: { displayName: '   ' },
+    }).success,
+  ).toBe(false);
+  expect(
+    toolboxPublicCommandSchema.safeParse({
+      type: 'toolbox.member.join',
+      profile: { displayName: '玩家' },
+    }).success,
+  ).toBe(true);
+  expect(
+    toolboxPublicCommandSchema.safeParse({
+      type: 'toolbox.member.join',
+      profile: { displayName: '' },
+    }).success,
+  ).toBe(false);
+  expect(
+    toolboxPublicCommandSchema.safeParse({
+      type: 'toolbox.member.join',
+      profile: { displayName: '玩家', extra: true },
+    }).success,
+  ).toBe(false);
 });

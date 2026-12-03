@@ -214,12 +214,14 @@ function ToolboxIdentitySetupFooter({
   setup,
   requirement,
   isDisabled,
+  cardCountLabel,
   children,
 }: {
   readonly setup: ToolboxIdentitySetupState;
   /** 准备阶段按已入座人数；建房时尚无人入座为 null。 */
   readonly requirement: { readonly playerCount: number; readonly label: string } | null;
   readonly isDisabled: boolean;
+  readonly cardCountLabel: string;
   readonly children: ReactNode;
 }) {
   const { draft } = setup;
@@ -233,7 +235,7 @@ function ToolboxIdentitySetupFooter({
   return (
     <div className="toolbox-identity-footer">
       <Stepper
-        label="每人抽牌数量"
+        label={cardCountLabel}
         entry={{
           kind: 'text',
           value: draft.cardsPerPlayer,
@@ -245,8 +247,8 @@ function ToolboxIdentitySetupFooter({
         isIncrementDisabled={
           isDisabled || !isPerPlayerValid || perPlayer >= TOOLBOX_IDENTITY_LIMITS.maxCardsPerPlayer
         }
-        decrementLabel="减少每人抽牌数量"
-        incrementLabel="增加每人抽牌数量"
+        decrementLabel={`减少${cardCountLabel}`}
+        incrementLabel={`增加${cardCountLabel}`}
         testId={TESTIDS.gameConfigField('toolbox', 'cardsPerPlayer')}
         decrementTestId={TESTIDS.gameConfigFieldDecrement('toolbox', 'cardsPerPlayer')}
         incrementTestId={TESTIDS.gameConfigFieldIncrement('toolbox', 'cardsPerPlayer')}
@@ -280,6 +282,8 @@ export function ToolboxIdentitySetupDialog({
   initial,
   requirement,
   isAnonymous,
+  title = '配置身份牌',
+  cardCountLabel = '每人身份牌数量',
   onDone,
   onClose,
 }: {
@@ -289,6 +293,8 @@ export function ToolboxIdentitySetupDialog({
   readonly initial: ToolboxIdentityConfig;
   readonly requirement: { readonly playerCount: number; readonly label: string } | null;
   readonly isAnonymous: boolean;
+  readonly title?: string;
+  readonly cardCountLabel?: string;
   readonly onDone: (identity: ToolboxIdentityConfig) => void;
   readonly onClose: () => void;
 }) {
@@ -308,11 +314,16 @@ export function ToolboxIdentitySetupDialog({
     <PanelDialog
       open={open}
       onExitComplete={onExitComplete}
-      title="配置抽身份"
+      title={title}
       dismissOnEscape
       onClose={requestClose}
       footer={
-        <ToolboxIdentitySetupFooter setup={setup} requirement={requirement} isDisabled={false}>
+        <ToolboxIdentitySetupFooter
+          setup={setup}
+          requirement={requirement}
+          isDisabled={false}
+          cardCountLabel={cardCountLabel}
+        >
           <div className="toolbox-identity-footer-actions">
             <Button onClick={done} data-testid={TESTIDS.gameConfigSubmit('toolbox-identity')}>
               完成
