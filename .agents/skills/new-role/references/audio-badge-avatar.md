@@ -30,15 +30,14 @@ Source: `scripts/generate_audio_edge_tts.py`.
 
 ## Badge
 
-Source: `scripts/badge-config.mjs`.
-
-- Add one `EMOJI_MAP` entry: `[folder, file, hasSkinTone]`. Export
-  parameters are `EXPORT_SIZES = [128]` and `DEFAULT_OUTDIR =
-'assets/badges'`.
-- Gap found at drafting time: `cursedFox` has no `EMOJI_MAP` entry.
-  Check the map for the new role id and for every existing id you touch.
-  Badge output filenames and the generation command were not verified
-  for this draft.
+Badges are derived from the role's raw portrait by
+`scripts/process_avatars.py`, which reads every `assets/avatars/raw/*.png`
+and writes `assets/badges/web/role_<id>.webp` (128px) and
+`assets/badges/png/512/role_<id>.png` alongside the web avatar. The
+werewolf encyclopedia list reads the 128px badge through
+`packages/web/src/games/werewolf/assets/roleBadges.ts`, which throws when
+a role has no badge. `scripts/badge-config.mjs` is a legacy emoji map and
+is not part of the current pipeline.
 
 ## Avatar and role art
 
@@ -53,6 +52,7 @@ Source: `scripts/badge-config.mjs`.
   avatar source files live under `assets/avatars/raw/`. In-game role
   badge art belongs to the werewolf web client. Update its current role
   presentation mapping and tests when the new role needs custom art.
-  The art-production workflow (prompts, approval, processing script
-  options) is project-specific; follow the current scripts in
-  `scripts/` at run time.
+  Write the new role's prompt in `docs/portrait-prompts.md` (style
+  rules, references and the shared prefix live there), generate on pure
+  white, cut out to a transparent 512px RGBA PNG in
+  `assets/avatars/raw/<id>.png`, then run `scripts/process_avatars.py`.

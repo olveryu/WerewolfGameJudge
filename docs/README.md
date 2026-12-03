@@ -77,11 +77,9 @@
 
 ## 6. 美术素材 Prompt
 
-| 文档                                                                                 | 说明                                                   |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------ |
-| [avatar-generation-prompts.md](avatar-generation-prompts.md)                         | 狼人杀 48 角色立绘 prompt（中文，当前使用）            |
-| [avatar-generation-prompts.en.md](avatar-generation-prompts.en.md)                   | 同上的英文版（Gemini / Imagen 适配）                   |
-| [avatar-generation-prompts-other-games.md](avatar-generation-prompts-other-games.md) | 阿瓦隆 / 瞎掰王 / 谁是卧底角色立绘 prompt（v3 风格锁） |
+| 文档                                       | 说明                                                          |
+| ------------------------------------------ | ------------------------------------------------------------- |
+| [portrait-prompts.md](portrait-prompts.md) | 全部 71 个角色立绘 prompt（网易经典版画风，含生成与抠图方法） |
 
 ## 7. 预览页面
 
