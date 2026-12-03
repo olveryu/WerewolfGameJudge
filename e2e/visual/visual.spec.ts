@@ -39,7 +39,7 @@ import {
  *
  * Anything drawn from random data is hidden: avatars (seeded by a random
  * anonymous user id) and toasts by the screenshot stylesheet, the room title
- * (random room code) and the Home spotlight role (random pick) by masks. Screens whose
+ * (random room code) by a mask. Screens whose
  * content is random in a real game (dealt roles, words, draws) are drawn from
  * fixed fixtures instead: the gacha result on its bench page, room screens from
  * engine-built states served over the room socket (`room-fixtures.ts`).
@@ -68,23 +68,14 @@ const GALLERY_BLOCKS = [
 ] as const;
 
 /**
- * Masks for every value drawn from random data on an app page: the room title carries the
- * code, the Home spotlight shows a randomly picked role.
+ * Masks for values drawn from random data on an app page: the room title carries the code.
  */
 function randomRegions(page: Page): Locator[] {
-  return [page.getByTestId(TESTIDS.roomHeaderTitle), page.getByTestId(TESTIDS.homeSpotlightRole)];
+  return [page.getByTestId(TESTIDS.roomHeaderTitle)];
 }
 
 /** Hides what varies run to run on app pages: avatars and transient toasts (see the file). */
 const APP_PAGE_SCREENSHOT_STYLE = path.join(__dirname, 'app-page-screenshot.css');
-
-/** Home's spotlight flips its front in on a timer after mount; the capture waits for it. */
-async function waitForSpotlightFlip(page: Page): Promise<void> {
-  await expect(page.getByTestId(TESTIDS.homeSpotlightFront)).toHaveAttribute(
-    'aria-hidden',
-    'false',
-  );
-}
 
 /**
  * Captures an app page, after the avatar render probe has measured every avatar on it
@@ -134,19 +125,6 @@ async function expectNoSpatialMotion(target: Locator): Promise<void> {
 }
 
 test.describe('Reduced motion — nothing moves', () => {
-  test('home spotlight swaps its faces in place', async ({ page }) => {
-    await suppressVersionAnnouncement(page);
-    await gotoWithRetry(page, '/');
-    await waitForAppReady(page);
-    await waitForSpotlightFlip(page);
-    const flipper = page.getByTestId(TESTIDS.homeSpotlightFlipper);
-    // Every phase of the turn, each held still while its computed style is read.
-    for (const phase of ['intro', 'out', 'in'] as const) {
-      await flipper.evaluate((element, value) => element.setAttribute('data-phase', value), phase);
-      await expectNoSpatialMotion(flipper);
-    }
-  });
-
   test('a sheet and a dialog fade in place', async ({ page }) => {
     await suppressVersionAnnouncement(page);
     await gotoWithRetry(page, '/__bench/ui');
@@ -250,7 +228,6 @@ test.describe('Visual — signed-out entry', () => {
     await suppressVersionAnnouncement(page);
     await gotoWithRetry(page, '/');
     await waitForAppReady(page);
-    await waitForSpotlightFlip(page);
     await expectPage(page, 'home-signed-out');
     await page.getByTestId(TESTIDS.homeEnterRoomButton).click();
     await expect(page.getByTestId(TESTIDS.loginDialog)).toHaveAccessibleName('登录');
@@ -268,7 +245,6 @@ test.describe('Visual — signed-out entry', () => {
 appTest.describe('Visual — signed-in pages', () => {
   appTest('home, join dialog and settings', async ({ app }) => {
     const { page } = app;
-    await waitForSpotlightFlip(page);
     await expectPage(page, 'home', { avatars: true });
     await openJoinRoomDialog(page);
     await expectPage(page, 'join-room-dialog');

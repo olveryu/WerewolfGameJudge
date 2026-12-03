@@ -22,7 +22,18 @@ const mocks = vi.hoisted(() => ({
         gradient: ['#818CF8', '#4F46E5'],
       },
     ] as ClientGameModeOption[],
-    GAME_HOME_SPOTLIGHTS: [],
+    GAME_CREATE_OPTIONS: [] as ClientGameModeOption[],
+    GAME_HOME_CREATE_OPTIONS: [
+      {
+        gameType: 'toolbox',
+        displayName: '聚会工具',
+        subtitle: '摇骰子、看身份',
+        Icon: () => null,
+        tier: 'mini',
+        createPlacement: 'home',
+        gradient: ['#818CF8', '#4F46E5'],
+      },
+    ] as ClientGameModeOption[],
     GAME_ANNOUNCEMENT_TABS: [],
   },
   version: { APP_VERSION: 'v2.9.0' },
@@ -79,6 +90,7 @@ function modeOption(index: number): ClientGameModeOption {
 
 function setModeOptionCount(count: number) {
   mocks.catalog.GAME_MODE_OPTIONS = Array.from({ length: count }, (_, index) => modeOption(index));
+  mocks.catalog.GAME_CREATE_OPTIONS = mocks.catalog.GAME_MODE_OPTIONS;
 }
 
 function LocationProbe() {
@@ -159,6 +171,33 @@ describe('HomePage', () => {
       await userEvent.click(screen.getByText('创建房间'));
 
       expect(await screen.findByTestId('location')).toHaveTextContent('/games?purpose=create');
+    });
+
+    it('opens party tools below create room through the authenticated creation flow', async () => {
+      mocks.useAuthContext.mockReturnValue(SIGNED_IN);
+      renderHome();
+
+      const createRoom = screen.getByTestId(TESTIDS.homeCreateRoomButton);
+      const tools = screen.getByRole('button', { name: /聚会工具/ });
+      expect(
+        createRoom.compareDocumentPosition(tools) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(screen.queryByRole('region', { name: '今日角色' })).not.toBeInTheDocument();
+      await userEvent.click(tools);
+      expect(await screen.findByTestId('location')).toHaveTextContent(
+        '/game/toolbox/config/create',
+      );
+    });
+
+    it('requires login before opening party tools', async () => {
+      mocks.requestLogin.mockResolvedValue('signedIn');
+      renderHome();
+
+      await userEvent.click(screen.getByRole('button', { name: /聚会工具/ }));
+      expect(mocks.requestLogin).toHaveBeenCalledOnce();
+      expect(await screen.findByTestId('location')).toHaveTextContent(
+        '/game/toolbox/config/create',
+      );
     });
 
     it('navigates to settings when the settings entry is pressed', async () => {

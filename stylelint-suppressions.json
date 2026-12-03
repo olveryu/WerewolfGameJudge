@@ -82,11 +82,6 @@
       "count": 1
     }
   },
-  "packages/web/src/games/toolbox/room/ToolboxIdentityPanel.css": {
-    "scale-unlimited/declaration-strict-value": {
-      "count": 1
-    }
-  },
   "packages/web/src/games/werewolf/components/NotepadPanel.css": {
     "scale-unlimited/declaration-strict-value": {
       "count": 1

@@ -24,6 +24,8 @@ export interface GameModePresentation {
   /** Ionicons glyph from `~icons/ion/*`. */
   readonly Icon: ComponentType<SVGProps<SVGSVGElement>>;
   readonly tier: GameHomeTier;
+  /** Creation entry lives directly on Home rather than in the game picker. */
+  readonly createPlacement?: 'home';
   /** Family this game belongs to, when it shares a mechanic with sibling games. */
   readonly family?: GameModeFamily;
   /** Theme gradient stops (light → dark) owned by the game for its shared presentation. */
@@ -42,8 +44,6 @@ export interface GameAnnouncementTabContribution {
 
 export interface GameHomeContribution {
   readonly mode: GameModePresentation;
-  /** The game's Home spotlight card, available at start-up. */
-  readonly Spotlight?: ComponentType;
   /** Game-owned tabs of the Home announcement modal, after the shared changelog tab. */
   readonly announcementTabs?: readonly GameAnnouncementTabContribution[];
 }

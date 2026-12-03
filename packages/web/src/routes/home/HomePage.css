@@ -246,6 +246,16 @@ span.home-card {
   text-align: left;
 }
 
+:disabled > .home-card {
+  background: var(--color-surface-hover);
+  box-shadow: none;
+}
+
+:disabled > .home-card .home-card-title,
+:disabled > .home-card .home-card-icon {
+  color: var(--color-text-secondary);
+}
+
 .home-card-icon {
   color: var(--color-primary);
   font-size: var(--size-icon-md);

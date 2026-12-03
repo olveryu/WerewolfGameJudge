@@ -1,4 +1,4 @@
-/** The one role-portrait image: role cards, the encyclopedia, the home spotlight and night steps. */
+/** The one role-portrait image: role cards, the encyclopedia and night steps. */
 import './RolePortrait.css';
 
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';

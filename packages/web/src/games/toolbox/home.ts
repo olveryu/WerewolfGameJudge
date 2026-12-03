@@ -11,6 +11,7 @@ export const toolboxHome = {
     subtitle: '摇骰子、看身份，聚会道具随手用',
     Icon: IconDiceOutline,
     tier: 'mini',
+    createPlacement: 'home',
     gradient: [lighten(colors.handResourceInk, 0.5), colors.handResourceInk],
     artUrl: toolboxArt,
   },

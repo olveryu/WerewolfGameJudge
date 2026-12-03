@@ -7,7 +7,7 @@ import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TabList, TabPanel, Tabs } from '@/components/Tabs';
 import { gameConfigCreatePath, gameGuidePath } from '@/features/navigation/model/gamePaths';
-import { type ClientGameModeOption, GAME_MODE_OPTIONS } from '@/games/catalog';
+import { type ClientGameModeOption, GAME_CREATE_OPTIONS, GAME_MODE_OPTIONS } from '@/games/catalog';
 import type { GameHomeTier, GameModeFamily } from '@/games/model/GameHome';
 import { TESTIDS } from '@/testids';
 import IconChevronForward from '~icons/ion/chevron-forward';
@@ -140,7 +140,8 @@ export function GamePickerPage() {
     );
   };
 
-  const blocks = groupPickerOptions(GAME_MODE_OPTIONS.filter((option) => option.tier === tier));
+  const options = purpose === 'create' ? GAME_CREATE_OPTIONS : GAME_MODE_OPTIONS;
+  const blocks = groupPickerOptions(options.filter((option) => option.tier === tier));
 
   return (
     <main className="picker" data-testid={TESTIDS.gameModePickerModal}>

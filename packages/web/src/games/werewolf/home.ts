@@ -5,7 +5,6 @@ import { colors } from '@/theme/colors';
 import IconMoonOutline from '~icons/ion/moon-outline';
 
 import { WerewolfBoardAnnouncementTab } from './components/WerewolfBoardAnnouncementTab';
-import { WerewolfHomeSpotlight } from './components/WerewolfHomeSpotlight';
 
 export const werewolfHome = {
   mode: {
@@ -16,7 +15,6 @@ export const werewolfHome = {
     gradient: [colors.primaryLight, colors.primary],
     artUrl: werewolfArt,
   },
-  Spotlight: WerewolfHomeSpotlight,
   announcementTabs: [
     {
       id: 'boards',
