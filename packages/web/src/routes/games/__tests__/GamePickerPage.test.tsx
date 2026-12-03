@@ -88,6 +88,7 @@ describe('GamePickerPage', () => {
         'true',
       );
       expect(screen.getByTestId(TESTIDS.gameModePickerOption('fibking'))).toBeInTheDocument();
+      expect(screen.queryByTestId(TESTIDS.gameModePickerOption('toolbox'))).not.toBeInTheDocument();
       expect(
         screen.queryByTestId(TESTIDS.gameModePickerOption('werewolf')),
       ).not.toBeInTheDocument();
@@ -173,6 +174,14 @@ describe('GamePickerPage', () => {
       await userEvent.click(screen.getByTestId(TESTIDS.gameModePickerOption('storyrelay')));
 
       expect(screen.getByTestId('location')).toHaveTextContent('/game/storyrelay/guide');
+    });
+
+    it('keeps party tools in the guide picker', async () => {
+      renderPicker({ purpose: 'guide' });
+      await openMiniTab();
+
+      await userEvent.click(screen.getByTestId(TESTIDS.gameModePickerOption('toolbox')));
+      expect(screen.getByTestId('location')).toHaveTextContent('/game/toolbox/guide');
     });
   });
 });

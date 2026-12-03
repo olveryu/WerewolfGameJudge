@@ -200,7 +200,7 @@
   --motion-stagger: 120ms;
   /*
    * Choreography: durations that belong to one sequence, so they keep their own values. The ones a
-   * script also times (the dice cup's shake, the home spotlight's flip) are published from
+   * script also times (the dice cup's shake) are published from
    * TypeScript by `applyMotionTokens` (theme/motion.ts) instead.
    */
   /* Gacha: the rarer the result, the longer its reveal (single draw, then the ten-draw grid). */

@@ -84,18 +84,12 @@ export const GAME_MODE_OPTIONS: readonly ClientGameModeOption[] = GAME_TYPES.fil
   (gameType) => GAME_REGISTRY[gameType].isProduction,
 ).map((gameType) => ({ gameType, ...CLIENT_GAMES[gameType].home.mode }));
 
-export interface ClientGameHomeSpotlight {
-  readonly gameType: GameType;
-  readonly Spotlight: ComponentType;
-}
-
-/** Game-owned Home spotlight cards, available at start-up. */
-export const GAME_HOME_SPOTLIGHTS: readonly ClientGameHomeSpotlight[] = GAME_TYPES.flatMap(
-  (gameType) => {
-    const { Spotlight } = CLIENT_GAMES[gameType].home;
-    if (!GAME_REGISTRY[gameType].isProduction || Spotlight === undefined) return [];
-    return [{ gameType, Spotlight }];
-  },
+/** Creation options are either in the game picker or directly on Home. */
+export const GAME_CREATE_OPTIONS = GAME_MODE_OPTIONS.filter(
+  (option) => option.createPlacement !== 'home',
+);
+export const GAME_HOME_CREATE_OPTIONS = GAME_MODE_OPTIONS.filter(
+  (option) => option.createPlacement === 'home',
 );
 
 export interface ClientGameAnnouncementTab {

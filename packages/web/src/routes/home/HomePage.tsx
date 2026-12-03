@@ -17,9 +17,14 @@ import {
   hasSeenAnnouncement,
   markAnnouncementSeen,
 } from '@/features/home/services/announcementReceiptStore';
-import { gameGuidePath } from '@/features/navigation/model/gamePaths';
+import { gameConfigCreatePath, gameGuidePath } from '@/features/navigation/model/gamePaths';
 import { getRecentRooms } from '@/features/room/services/recentRooms';
-import { GAME_ANNOUNCEMENT_TABS, GAME_HOME_SPOTLIGHTS, GAME_MODE_OPTIONS } from '@/games/catalog';
+import {
+  GAME_ANNOUNCEMENT_TABS,
+  GAME_CREATE_OPTIONS,
+  GAME_HOME_CREATE_OPTIONS,
+  GAME_MODE_OPTIONS,
+} from '@/games/catalog';
 import { TESTIDS } from '@/testids';
 import { homeLog } from '@/utils/logger';
 import { isMiniProgram, wxReLaunch } from '@/utils/miniProgram';
@@ -41,10 +46,10 @@ import { TicketBadge } from './TicketBadge';
 /** Max icon chips on the create-room card; past this the tail folds into a +N chip. */
 const HERO_ICON_LIMIT = 8;
 const HERO_ICONS =
-  GAME_MODE_OPTIONS.length > HERO_ICON_LIMIT
-    ? GAME_MODE_OPTIONS.slice(0, HERO_ICON_LIMIT - 1)
-    : GAME_MODE_OPTIONS;
-const HERO_OVERFLOW = GAME_MODE_OPTIONS.length - HERO_ICONS.length;
+  GAME_CREATE_OPTIONS.length > HERO_ICON_LIMIT
+    ? GAME_CREATE_OPTIONS.slice(0, HERO_ICON_LIMIT - 1)
+    : GAME_CREATE_OPTIONS;
+const HERO_OVERFLOW = GAME_CREATE_OPTIONS.length - HERO_ICONS.length;
 const ADMIN_TAP_COUNT = 5;
 const ADMIN_TAP_WINDOW_MS = 3000;
 
@@ -56,7 +61,7 @@ function displayNameOf(user: User): string {
 }
 
 /**
- * Home: create or join a room, recent rooms, game guide, gacha entry, game spotlights,
+ * Home: create or join a room, recent rooms, game guide, gacha entry,
  * announcements and feedback, PWA install, and account.
  */
 export function HomePage() {
@@ -202,7 +207,7 @@ export function HomePage() {
                   <span>
                     <span className="home-hero-title">创建房间</span>
                     <span className="home-hero-subtitle">
-                      {`${GAME_MODE_OPTIONS.length} 款游戏 · 点开挑一款`}
+                      {`${GAME_CREATE_OPTIONS.length} 款游戏 · 点开挑一款`}
                     </span>
                   </span>
                   <IconChevronForward className="home-hero-arrow" aria-hidden />
@@ -223,6 +228,27 @@ export function HomePage() {
                 </span>
               </span>
             </Pressable>
+
+            {GAME_HOME_CREATE_OPTIONS.map((option) => (
+              <Pressable
+                key={option.gameType}
+                pressFeedback="face"
+                fullWidth
+                disabled={authLoading}
+                onClick={() =>
+                  void requireAuth(() => void navigate(gameConfigCreatePath(option.gameType)))
+                }
+              >
+                <span className="home-card">
+                  <option.Icon className="home-card-icon" aria-hidden />
+                  <span className="home-card-text">
+                    <span className="home-card-title">{option.displayName}</span>
+                    <span className="home-card-subtitle">{option.subtitle}</span>
+                  </span>
+                  <IconChevronForward aria-hidden />
+                </span>
+              </Pressable>
+            ))}
 
             <div className="home-actions">
               <Pressable
@@ -267,12 +293,6 @@ export function HomePage() {
               </span>
               <IconChevronForward aria-hidden />
             </Link>
-
-            {GAME_HOME_SPOTLIGHTS.map((spotlight) => (
-              <Suspense key={spotlight.gameType} fallback={null}>
-                <spotlight.Spotlight />
-              </Suspense>
-            ))}
 
             <Pressable
               pressFeedback="face"

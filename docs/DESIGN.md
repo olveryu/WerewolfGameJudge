@@ -311,7 +311,7 @@ Motion is timed by purpose, from `packages/web/src/theme/tokens.css`:
 A sequence with its own rhythm keeps its own values under a name of its purpose (the gacha
 reveals by rarity, the draw key's shimmer, the equalizer bars). A duration a script also times
 has one source in `packages/web/src/theme/motion.ts`, which `applyMotionTokens` publishes as a
-custom property (the dice cup's shake, the home spotlight's flip). The raw scale
+custom property (the dice cup's shake). The raw scale
 (`--duration-100` …) is read only by `tokens.css`.
 
 Every dialog exit has its own keyframes (`app-dialog-fade-out`, `app-dialog-pop-out`,
