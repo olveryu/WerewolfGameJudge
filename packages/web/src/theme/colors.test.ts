@@ -34,9 +34,13 @@ describe('tinted chip text contrast', () => {
   it('reads at AA on its own 12% tint over both shared surfaces, locked hues unchanged', () => {
     expect(colors.villager).toBe('#1A9A4A');
     expect(colors.third).toBe('#B87D08');
+    expect(colors.wolf).toBe('#C82828');
+    expect(colors.god).toBe('#7B3FBF');
     for (const [text, hue] of [
       [colors.villagerText, colors.villager],
       [colors.thirdText, colors.third],
+      [colors.wolfText, colors.wolf],
+      [colors.godText, colors.god],
       [colors.warningText, colors.warning],
     ] as const) {
       for (const background of [colors.background, colors.surface]) {

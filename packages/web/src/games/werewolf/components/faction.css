@@ -1,7 +1,7 @@
 /* Faction palette for werewolf surfaces: `data-faction` sets the color and its tints. */
 [data-faction='wolf'] {
   --faction-color: var(--color-wolf);
-  --faction-text: var(--color-wolf);
+  --faction-text: var(--color-wolf-text);
   --faction-a6: var(--color-wolf-a6);
   --faction-a12: var(--color-wolf-a12);
   --faction-a15: var(--color-wolf-a15);
@@ -11,7 +11,7 @@
 
 [data-faction='god'] {
   --faction-color: var(--color-god);
-  --faction-text: var(--color-god);
+  --faction-text: var(--color-god-text);
   --faction-a6: var(--color-god-a6);
   --faction-a12: var(--color-god-a12);
   --faction-a15: var(--color-god-a15);

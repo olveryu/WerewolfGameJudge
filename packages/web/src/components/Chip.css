@@ -1,8 +1,9 @@
 .chip {
-  /* Border of a toned chip, and the ink: its text, and the fill behind white text when pressed.
-     The ink is the AA variant of the hue (`--color-*-text`) where the hue itself misses 4.5:1. */
+  /* Border of a toned chip; the ink, its text; the tint, the pressed chip's container. The ink is
+     the AA variant of the hue (`--color-*-text`) where the hue misses 4.5:1 on its own tint. */
   --chip-accent: var(--color-primary);
   --chip-ink: var(--color-primary);
+  --chip-tint: var(--color-primary-a12);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -36,32 +37,40 @@
 
 .chip[data-tone='wolf'] {
   --chip-accent: var(--color-wolf);
-  --chip-ink: var(--color-wolf);
+  --chip-ink: var(--color-wolf-text);
+  --chip-tint: var(--color-wolf-a12);
 }
 
 .chip[data-tone='god'] {
   --chip-accent: var(--color-god);
-  --chip-ink: var(--color-god);
+  --chip-ink: var(--color-god-text);
+  --chip-tint: var(--color-god-a12);
 }
 
 .chip[data-tone='villager'] {
   --chip-accent: var(--color-villager);
   --chip-ink: var(--color-villager-text);
+  --chip-tint: var(--color-villager-a12);
 }
 
 .chip[data-tone='third'] {
   --chip-accent: var(--color-third);
   --chip-ink: var(--color-third-text);
+  --chip-tint: var(--color-third-a12);
 }
 
 .chip[data-tone='neutral'] {
+  /* Secondary text reads only 4.45:1 on its own tint over the page background: the ink is the
+     primary text colour, the AA variant of the neutral hue. */
   --chip-accent: var(--color-text-secondary);
-  --chip-ink: var(--color-text-secondary);
+  --chip-ink: var(--color-text);
+  --chip-tint: var(--color-text-secondary-a12);
 }
 
 .chip[data-tone='success'] {
   --chip-accent: var(--color-success);
   --chip-ink: var(--color-success-text);
+  --chip-tint: var(--color-success-a12);
 }
 
 .chip[data-tone] {
@@ -69,12 +78,15 @@
   color: var(--chip-ink);
 }
 
+/* Selected (filter, toggle): the hue's own 12% tint, the AA ink and edge — never a fill, so the
+   page's one filled key stays its primary action (M3 filter chip: a tonal container). */
 .chip[aria-pressed='true'] {
   border-color: var(--chip-ink);
-  background: var(--chip-ink);
+  background: var(--chip-tint);
   background-image: var(--surface-button-texture);
-  color: var(--color-text-inverse);
-  box-shadow: var(--surface-button-shadow-soft);
+  color: var(--chip-ink);
+  font-weight: var(--weight-semibold);
+  box-shadow: var(--surface-button-shadow-light);
 }
 
 .chip:focus-visible {

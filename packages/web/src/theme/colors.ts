@@ -49,10 +49,13 @@ export const colors = {
   third: '#B87D08',
   /**
    * Faction text on a faction tint where the locked faction colour misses AA (villager and third
-   * reach only ~3.2:1 on their own a12 tint): darker text variants, the locked colours untouched.
+   * reach only ~3.2:1 on their own a12 tint, wolf 4.09:1 and god 4.75:1 over the page background):
+   * darker text variants, the locked colours untouched.
    */
   villagerText: '#0F6E34',
   thirdText: '#7F5605',
+  wolfText: '#9E1F1F',
+  godText: '#62309A',
 
   overlay: 'rgba(26, 49, 73, 0.6)',
   overlayLight: 'rgba(26, 49, 73, 0.25)',

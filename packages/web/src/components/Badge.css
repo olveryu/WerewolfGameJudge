@@ -12,12 +12,12 @@
 
 .badge[data-tone='wolf'] {
   --badge-color: var(--color-wolf);
-  --badge-text: var(--color-wolf);
+  --badge-text: var(--color-wolf-text);
 }
 
 .badge[data-tone='god'] {
   --badge-color: var(--color-god);
-  --badge-text: var(--color-god);
+  --badge-text: var(--color-god-text);
 }
 
 .badge[data-tone='villager'] {
