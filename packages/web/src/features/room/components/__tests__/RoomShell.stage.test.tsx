@@ -77,6 +77,7 @@ function shellInput(overrides: Partial<RoomShellModelInput> = {}): RoomShellMode
   const viewer = viewerFor('host');
   return {
     roomCode: '1234',
+    gameType: 'werewolf',
     isSubmitting: false,
     pendingActionKey: null,
     viewer,

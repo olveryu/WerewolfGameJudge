@@ -153,7 +153,7 @@ export function create__GAME_PASCAL__SeatDataSource(
 }
 
 export interface __GAME_PASCAL__RoomShellModelInput extends Omit<
-  RoomShellModelInput, 'phase' | 'step' | 'isAudioPlaying' | 'seatSource' | 'seatConfirmation' | 'profile' | 'playerActions' | 'controlledSeat'
+  RoomShellModelInput, 'gameType' | 'phase' | 'step' | 'isAudioPlaying' | 'seatSource' | 'seatConfirmation' | 'profile' | 'playerActions' | 'controlledSeat'
 > {
 //#cap sharedSteps
   readonly stepInteraction: StepInteraction;
@@ -419,6 +419,7 @@ export function create__GAME_PASCAL__RoomShellModel(
 //#end
   return createRoomShellModel({
     ...input,
+    gameType: '__GAME_ID__',
 //#cap audioOrchestration
     isAudioPlaying: state.isAudioPlaying,
 //#end

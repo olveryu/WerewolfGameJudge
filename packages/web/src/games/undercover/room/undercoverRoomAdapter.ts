@@ -189,6 +189,7 @@ export function createUndercoverBoardInfoSections(
 
 export interface UndercoverRoomShellModelInput extends Omit<
   RoomShellModelInput,
+  | 'gameType'
   | 'phase'
   | 'step'
   | 'isAudioPlaying'
@@ -411,6 +412,7 @@ export function createUndercoverRoomShellModel(
   });
   return createRoomShellModel({
     ...input,
+    gameType: 'undercover',
     isAudioPlaying: false,
     seatSource,
     phase: state.phase,

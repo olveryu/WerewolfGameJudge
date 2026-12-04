@@ -18,6 +18,7 @@ import { NETWORK_ERROR } from '@/config/errorMessages';
 import { showAlert } from '@/utils/alert';
 import { type ErrorAlertAction, showActionAlert, showErrorToast } from '@/utils/alertPresets';
 import { getErrorMessage, isAbortError, isNetworkError } from '@/utils/errorUtils';
+import { InvariantError } from '@/utils/invariantError';
 
 import type { Logger as ModuleLogger } from './logger';
 
@@ -119,10 +120,18 @@ export function handleError(err: unknown, opts: HandleErrorOptions): void {
   if (expected) {
     logger.warn(`[${label}] expected error`, err);
   } else {
-    logger.error(`[${label}] unexpected error`, err);
+    // A broken invariant carries its own filterable context: a plain object, so the logger
+    // forwards it as Structured Logs attributes, and the Sentry event carries it too.
+    const invariant = err instanceof InvariantError ? err.context : null;
+    if (invariant === null) logger.error(`[${label}] unexpected error`, err);
+    else logger.error(`[${label}] unexpected error`, err, invariant);
     Sentry.withScope((scope) => {
       scope.setTag('handler', label);
       if (statusCode !== undefined) scope.setTag('http.status_code', statusCode);
+      if (invariant !== null) {
+        scope.setContext('invariant', invariant);
+        if (typeof invariant.game === 'string') scope.setTag('game', invariant.game);
+      }
       scope.setFingerprint([label, getErrorMessage(err)]);
       Sentry.captureException(err);
     });

@@ -587,7 +587,7 @@ export function createFibBoardInfoSections(playerCount: number): readonly BoardI
 
 export interface FibRoomShellModelInput extends Omit<
   RoomShellModelInput,
-  'phase' | 'step' | 'isAudioPlaying'
+  'gameType' | 'phase' | 'step' | 'isAudioPlaying'
 > {
   readonly state: FibState;
 }
@@ -596,6 +596,7 @@ export interface FibRoomShellModelInput extends Omit<
 export function createFibRoomShellModel(input: FibRoomShellModelInput): RoomShellModel {
   return createRoomShellModel({
     ...input,
+    gameType: 'fibking',
     isAudioPlaying: false,
     phase: input.state.phase,
     step: null,

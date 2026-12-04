@@ -183,6 +183,7 @@ describe('createPictionaryRoomShellModel', () => {
       'capabilities',
       'connection',
       'controlledSeat',
+      'gameType',
       'header',
       'hostManagement',
       'isAudioPlaying',

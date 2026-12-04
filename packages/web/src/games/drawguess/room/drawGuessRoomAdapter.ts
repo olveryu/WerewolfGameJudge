@@ -102,6 +102,7 @@ function createDrawGuessSeatDataSource(input: DrawGuessSeatSourceInput): RoomSea
 
 export interface DrawGuessRoomShellModelInput extends Omit<
   RoomShellModelInput,
+  | 'gameType'
   | 'phase'
   | 'step'
   | 'isAudioPlaying'
@@ -246,6 +247,7 @@ export function createDrawGuessRoomShellModel(input: DrawGuessRoomShellModelInpu
   });
   return createRoomShellModel({
     ...input,
+    gameType: 'drawguess',
     isAudioPlaying: false,
     seatSource,
     phase: state.phase.kind,

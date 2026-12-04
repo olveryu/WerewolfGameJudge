@@ -601,6 +601,7 @@ export function createWerewolfRoomShellModel(input: WerewolfRoomShellModelInput)
 
   const controlledBot = controlledSeat === null ? null : state.roster[controlledSeat];
   return createRoomShellModel({
+    gameType: 'werewolf',
     roomCode: input.roomCode,
     viewer: input.viewer,
     capabilities: input.capabilities,

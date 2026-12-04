@@ -31,7 +31,9 @@ function menuOf(overrides: Partial<RoomMenuInput> = {}) {
     ...overrides,
   } satisfies Omit<RoomMenuInput, 'zoneKeyIds'>;
   const zoneInput: RoomActionZoneInput = {
+    gameType: 'werewolf',
     phase: 'playing',
+    stepId: null,
     isHidden: false,
     isSubmitting: base.isSubmitting,
     pendingActionKey: base.pendingActionKey,

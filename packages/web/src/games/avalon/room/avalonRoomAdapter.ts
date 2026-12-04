@@ -669,6 +669,7 @@ function createAvalonPlayerActions(input: AvalonBottomActionsInput): RoomPlayerA
 
 export interface AvalonRoomShellModelInput extends Omit<
   RoomShellModelInput,
+  | 'gameType'
   | 'phase'
   | 'step'
   | 'isAudioPlaying'
@@ -937,6 +938,7 @@ export function createAvalonRoomShellModel(input: AvalonRoomShellModelInput): Ro
   });
   return createRoomShellModel({
     ...input,
+    gameType: 'avalon',
     isAudioPlaying: state.isAudioPlaying,
     seatSource,
     phase: state.phase.kind,

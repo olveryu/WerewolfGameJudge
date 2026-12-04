@@ -137,6 +137,7 @@ function createDecryptoSeatDataSource(input: DecryptoSeatSourceInput): RoomSeatD
 
 export interface DecryptoRoomShellModelInput extends Omit<
   RoomShellModelInput,
+  | 'gameType'
   | 'phase'
   | 'step'
   | 'isAudioPlaying'
@@ -275,6 +276,7 @@ export function createDecryptoRoomShellModel(input: DecryptoRoomShellModelInput)
   });
   return createRoomShellModel({
     ...input,
+    gameType: 'decrypto',
     isAudioPlaying: false,
     seatSource,
     phase: state.phase.kind,

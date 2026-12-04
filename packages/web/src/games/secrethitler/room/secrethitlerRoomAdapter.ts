@@ -137,6 +137,7 @@ export function createSecrethitlerSeatDataSource(
 
 export interface SecrethitlerRoomShellModelInput extends Omit<
   RoomShellModelInput,
+  | 'gameType'
   | 'phase'
   | 'step'
   | 'isAudioPlaying'
@@ -426,6 +427,7 @@ export function createSecrethitlerRoomShellModel(
   });
   return createRoomShellModel({
     ...input,
+    gameType: 'secrethitler',
     isAudioPlaying: state.isAudioPlaying,
     seatSource,
     phase: state.phase.kind,

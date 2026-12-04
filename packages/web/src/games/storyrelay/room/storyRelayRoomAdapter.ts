@@ -129,6 +129,7 @@ function createStoryRelayReviewButtons(
 
 export interface StoryRelayRoomShellModelInput extends Omit<
   RoomShellModelInput,
+  | 'gameType'
   | 'phase'
   | 'step'
   | 'isAudioPlaying'
@@ -264,6 +265,7 @@ export function createStoryRelayRoomShellModel(
   });
   return createRoomShellModel({
     ...input,
+    gameType: 'storyrelay',
     isAudioPlaying: false,
     seatSource,
     phase: state.phase,

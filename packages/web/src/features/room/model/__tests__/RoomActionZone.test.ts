@@ -23,7 +23,9 @@ function host(key: string, extra: Partial<RoomHostAction> = {}): RoomHostAction 
 
 function input(overrides: Partial<RoomActionZoneInput> = {}): RoomActionZoneInput {
   return {
+    gameType: 'werewolf',
     phase: 'playing',
+    stepId: null,
     isHidden: false,
     isSubmitting: false,
     pendingActionKey: null,

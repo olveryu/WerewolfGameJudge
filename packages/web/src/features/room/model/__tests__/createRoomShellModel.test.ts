@@ -66,6 +66,7 @@ function input(
 ): RoomShellModelInput {
   return {
     roomCode: '1234',
+    gameType: 'werewolf',
     isSubmitting: false,
     pendingActionKey: null,
     viewer,
@@ -239,7 +240,7 @@ describe('createRoomShellModel ownership', () => {
       };
       expect(() =>
         createRoomShellModel(input(viewerFor('host'), { buildHostManagement: () => model })),
-      ).toThrow('Host task action references action "missing" missing from the sheet');
+      ).toThrow('Host task references an action missing from the sheet');
       expect(() =>
         createRoomShellModel(input(viewerFor('seated'), { buildHostManagement: () => model })),
       ).not.toThrow();
