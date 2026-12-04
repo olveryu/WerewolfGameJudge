@@ -103,11 +103,19 @@ export function createRoomShellModel(
   );
   const hostManagement = input.viewer.isHost ? input.buildHostManagement() : null;
   // Validate task references at assembly so a dangling key fails here, not in render.
-  const hostTaskView = hostManagement === null ? null : resolveHostTaskView(hostManagement);
+  const hostTaskView =
+    hostManagement === null
+      ? null
+      : resolveHostTaskView(hostManagement, {
+          gameType: input.gameType,
+          phase: input.phase,
+          step: input.step,
+        });
   if (hostTaskView !== null)
     assertBottomActionsOutsideHostTask(hostTaskView.body, input.playerActions);
   return {
     roomCode: input.roomCode,
+    gameType: input.gameType,
     viewer: input.viewer,
     phase: input.phase,
     step: input.step,

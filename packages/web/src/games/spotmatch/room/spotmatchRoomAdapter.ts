@@ -94,6 +94,7 @@ function createSpotmatchSeatDataSource(input: SpotmatchSeatSourceInput): RoomSea
 
 export interface SpotmatchRoomShellModelInput extends Omit<
   RoomShellModelInput,
+  | 'gameType'
   | 'phase'
   | 'step'
   | 'isAudioPlaying'
@@ -226,6 +227,7 @@ export function createSpotmatchRoomShellModel(input: SpotmatchRoomShellModelInpu
   });
   return createRoomShellModel({
     ...input,
+    gameType: 'spotmatch',
     isAudioPlaying: false,
     seatSource,
     phase: state.phase.kind,

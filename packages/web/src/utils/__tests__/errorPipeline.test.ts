@@ -1,7 +1,10 @@
+import * as Sentry from '@sentry/react';
+
 import { NETWORK_ERROR } from '@/config/errorMessages';
 import { showAlert } from '@/utils/alert';
 import { showActionAlert, showErrorToast } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
+import { InvariantError } from '@/utils/invariantError';
 
 vi.mock('@sentry/react', () => ({ withScope: vi.fn() }));
 vi.mock('@/utils/alert', () => ({ showAlert: vi.fn() }));
@@ -40,5 +43,27 @@ describe('handleError feedback', () => {
     expect(showAlert).toHaveBeenCalledWith('加入房间失败', 'boom');
     expect(showActionAlert).toHaveBeenCalledWith('离座失败', 'm', action);
     expect(showErrorToast).not.toHaveBeenCalled();
+  });
+});
+
+describe('handleError invariant context', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('logs and reports an InvariantError with its context as filterable fields', () => {
+    const scope = { setTag: vi.fn(), setContext: vi.fn(), setFingerprint: vi.fn() };
+    vi.mocked(Sentry.withScope).mockImplementation(((
+      callback: (current: typeof scope) => unknown,
+    ) => callback(scope)) as typeof Sentry.withScope);
+    const context = { game: 'avalon', phase: 'ended', step: null, rule: 'r', keys: ['a', 'a'] };
+    const error = new InvariantError('Zone repeats a key', context);
+
+    handleError(error, { label: '进入房间', logger, feedback: false });
+
+    expect(logger.error).toHaveBeenCalledWith('[进入房间] unexpected error', error, context);
+    expect(scope.setContext).toHaveBeenCalledWith('invariant', context);
+    expect(scope.setTag).toHaveBeenCalledWith('game', 'avalon');
+    expect(scope.setFingerprint).toHaveBeenCalledWith(['进入房间', 'Zone repeats a key']);
   });
 });

@@ -204,7 +204,13 @@ export function RoomShell({
   const seatsMissing =
     lobbyAction === null ? 0 : model.seats.source.count - lobbyAction.occupiedSeats;
   const lobbyTask =
-    lobbyAction === null || hostManagement === null ? null : resolveHostTaskView(hostManagement);
+    lobbyAction === null || hostManagement === null
+      ? null
+      : resolveHostTaskView(hostManagement, {
+          gameType: model.gameType,
+          phase: model.phase,
+          step: model.step,
+        });
   const lobbyTitle =
     lobbyAction === null
       ? null
@@ -235,7 +241,9 @@ export function RoomShell({
     }
   }
   const zoneInput: RoomActionZoneInput = {
+    gameType: model.gameType,
     phase: model.phase,
+    stepId: model.step,
     isHidden: isActionZoneHidden || isStage,
     isSubmitting: model.isSubmitting,
     pendingActionKey: model.pendingActionKey,

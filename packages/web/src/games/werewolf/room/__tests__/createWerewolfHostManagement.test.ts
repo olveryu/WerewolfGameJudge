@@ -4,7 +4,7 @@ import { resolveHostTaskView } from '@/features/room/model/resolveHostTaskView';
 import type { RoomCapability } from '@/features/room/model/RoomCapabilities';
 import { createWerewolfHostManagement } from '@/games/werewolf/room/createWerewolfHostManagement';
 import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
-import { hostTaskBody } from '@/test-utils/hostTask';
+import { hostTaskBody, TEST_ROOM_SCOPE } from '@/test-utils/hostTask';
 
 const deniedCapability: RoomCapability = { isAllowed: false, reason: '不可用' };
 const deniedRoomCapabilities = {
@@ -627,7 +627,7 @@ describe('createWerewolfHostManagement', () => {
         });
         expect(action?.state).not.toHaveProperty('onPress');
       }
-      const view = resolveHostTaskView(model);
+      const view = resolveHostTaskView(model, TEST_ROOM_SCOPE);
       if (view === null) {
         throw new Error(`Expected a host task during ${roomStatus} audio`);
       }
@@ -667,7 +667,7 @@ describe('createWerewolfHostManagement', () => {
       });
       expect(action.state).not.toHaveProperty('onPress');
     }
-    const view = resolveHostTaskView(model);
+    const view = resolveHostTaskView(model, TEST_ROOM_SCOPE);
     if (view === null) {
       throw new Error('Expected a host task view during Day audio');
     }
@@ -740,7 +740,7 @@ describe('createWerewolfHostManagement', () => {
       kind: 'choice',
       actionKeys: ['grant-review', 'review', 'restart'],
     });
-    const view = resolveHostTaskView(model);
+    const view = resolveHostTaskView(model, TEST_ROOM_SCOPE);
     if (view?.body.kind !== 'choice') throw new Error('Expected the post-game choices');
     const [grantAction] = view.body.actions;
     if (grantAction?.state.kind !== 'ready') throw new Error('Expected enabled post-game grant');
@@ -764,7 +764,7 @@ describe('createWerewolfHostManagement', () => {
     });
     // The task only references sheet actions: a misspelled key must fail
     // here, not at render time when the card resolves the view.
-    const view = resolveHostTaskView(model);
+    const view = resolveHostTaskView(model, TEST_ROOM_SCOPE);
     if (view?.body.kind !== 'choice') throw new Error('Expected a choice closing task');
     expect(view.body.actions.map((action) => action.key)).toEqual([
       'grant-review',
@@ -788,7 +788,7 @@ describe('createWerewolfHostManagement', () => {
         capabilities: deniedRoomCapabilities,
       }),
     );
-    const view = resolveHostTaskView(model);
+    const view = resolveHostTaskView(model, TEST_ROOM_SCOPE);
     if (view?.body.kind !== 'choice') throw new Error('Expected a choice closing task');
     expect(view.body.actions).toHaveLength(3);
     for (const action of view.body.actions) {

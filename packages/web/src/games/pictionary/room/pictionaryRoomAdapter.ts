@@ -226,7 +226,7 @@ export function createPictionaryHostManagement(
 
 export interface PictionaryRoomShellModelInput extends Omit<
   RoomShellModelInput,
-  'phase' | 'step' | 'isAudioPlaying' | 'playerActions'
+  'gameType' | 'phase' | 'step' | 'isAudioPlaying' | 'playerActions'
 > {
   readonly state: PictionaryState;
   /** The shared review entry; present once the round ended. */
@@ -240,6 +240,7 @@ export function createPictionaryRoomShellModel(
   const { state, review, ...shell } = input;
   return createRoomShellModel({
     ...shell,
+    gameType: 'pictionary',
     isAudioPlaying: false,
     phase: state.phase,
     step: null,

@@ -307,6 +307,7 @@ export interface ToolboxRoomShellModelInput extends Pick<
 export function createToolboxRoomShellModel(input: ToolboxRoomShellModelInput): RoomShellModel {
   const viewer = createToolboxViewer(input.view);
   return createRoomShellModel({
+    gameType: 'toolbox',
     roomCode: input.roomCode,
     viewer,
     phase: input.view.phase.kind,

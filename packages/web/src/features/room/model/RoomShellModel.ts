@@ -1,5 +1,7 @@
 /** Complete game-neutral model rendered by RoomShell. */
 
+import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
+
 import type { LinkStatus } from '@/platform/realtime/types';
 
 import type { RoomCapabilities } from './RoomCapabilities';
@@ -48,6 +50,8 @@ export interface RoomControlledSeatModel {
 
 export interface RoomShellModel {
   readonly roomCode: string;
+  /** Which game this room plays; the context a broken model invariant reports under. */
+  readonly gameType: GameType;
   /**
    * Who is looking at this shell. The one identity declaration the
    * shell's ownership checks read: host management exists only for

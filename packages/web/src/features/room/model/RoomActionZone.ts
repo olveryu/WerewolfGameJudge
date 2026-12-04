@@ -7,6 +7,8 @@
  * host's current task stands under it, and everything else belongs to the menu.
  */
 
+import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
+
 import type { RolePortraitImage } from '@/components/RolePortrait';
 
 import { resolveHostTaskView, type RoomHostTaskView } from './resolveHostTaskView';
@@ -19,6 +21,7 @@ import {
   type RoomPlayerAction,
 } from './RoomAction';
 import type { RoomHostManagementModel } from './RoomHostManagement';
+import { roomInvariantError, type RoomInvariantScope } from './roomInvariant';
 import type { RoomPlayerActionModel } from './RoomPlayerActions';
 
 /** How a key is drawn: what must be done, what may be done, and what cannot be undone. */
@@ -108,7 +111,11 @@ export type RoomActionZoneModel =
     };
 
 export interface RoomActionZoneInput {
+  /** The room's game: with `phase` and `stepId`, the scope a broken invariant reports under. */
+  readonly gameType: GameType;
   readonly phase: string;
+  /** The game's step inside its phase, verbatim (`RoomShellModel.step`). */
+  readonly stepId: string | null;
   /** Narration plays: nothing can be acted on. */
   readonly isHidden: boolean;
   readonly isSubmitting: boolean;
@@ -162,20 +169,36 @@ function toZoneKey(
   };
 }
 
+function zoneScope(input: RoomActionZoneInput): RoomInvariantScope {
+  return { gameType: input.gameType, phase: input.phase, step: input.stepId };
+}
+
 function assertPlayerGroup(input: RoomActionZoneInput): void {
   const { group, actions } = input.playerActions;
   if (group === null) return;
+  const groupKeys = group.actions.map((action) => action.key);
   if (group.key.trim() === '') {
-    throw new Error(`Room phase "${input.phase}" has a player group with an empty key`);
+    throw roomInvariantError(
+      'Player group has an empty key',
+      zoneScope(input),
+      'player-group-empty-key',
+      groupKeys,
+    );
   }
   if (group.actions.length < 2) {
-    throw new Error(
-      `Room phase "${input.phase}" has a player group "${group.key}" with fewer than two actions`,
+    throw roomInvariantError(
+      'Player group has fewer than two actions',
+      zoneScope(input),
+      'player-group-too-few',
+      [group.key, ...groupKeys],
     );
   }
   if (actions.some((action) => action.key === group.key)) {
-    throw new Error(
-      `Room phase "${input.phase}" uses player action key "${group.key}" for its group`,
+    throw roomInvariantError(
+      'Player group reuses a player action key',
+      zoneScope(input),
+      'player-group-key-collision',
+      [group.key],
     );
   }
 }
@@ -221,12 +244,20 @@ function buildPlayerSection(input: RoomActionZoneInput): RoomZoneSection | null 
 function expandHostGroup(
   model: RoomHostManagementModel,
   action: RoomHostAction,
+  scope: RoomInvariantScope,
 ): readonly RoomHostAction[] {
   const group = model.group;
   if (group === undefined || group.actionKey !== action.key) return [action];
   return group.actionKeys.map((key) => {
     const child = model.actions.find((candidate) => candidate.key === key);
-    if (child === undefined) throw new Error(`Host group references missing action "${key}"`);
+    if (child === undefined) {
+      throw roomInvariantError(
+        'Host group references a missing action',
+        scope,
+        'host-group-missing-action',
+        [group.actionKey, key],
+      );
+    }
     return child;
   });
 }
@@ -234,6 +265,7 @@ function expandHostGroup(
 function listHostTaskActions(
   model: RoomHostManagementModel,
   task: RoomHostTaskView | null,
+  scope: RoomInvariantScope,
 ): { readonly actions: readonly RoomHostAction[]; readonly escapeKey: string | null } {
   const body = task?.body;
   const taskActions =
@@ -255,7 +287,7 @@ function listHostTaskActions(
     ...taskActions.filter((action) => !pendingKeys.includes(action.key)),
   ];
   return {
-    actions: ordered.flatMap((action) => expandHostGroup(model, action)),
+    actions: ordered.flatMap((action) => expandHostGroup(model, action, scope)),
     escapeKey: body?.kind === 'message' ? (body.escape?.key ?? null) : null,
   };
 }
@@ -263,8 +295,9 @@ function listHostTaskActions(
 function buildHostSection(input: RoomActionZoneInput): RoomZoneSection | null {
   const model = input.hostManagement;
   if (model === null) return null;
-  const task = resolveHostTaskView(model);
-  const { actions, escapeKey } = listHostTaskActions(model, task);
+  const scope = zoneScope(input);
+  const task = resolveHostTaskView(model, scope);
+  const { actions, escapeKey } = listHostTaskActions(model, task, scope);
   const message = task?.body.kind === 'message' ? task.body.text : null;
   if (actions.length === 0 && message === null) return null;
   return {
@@ -285,13 +318,19 @@ function buildHostSection(input: RoomActionZoneInput): RoomZoneSection | null {
   };
 }
 
-function assertZoneKeys(phase: string, sections: readonly RoomZoneSection[]): void {
+function assertZoneKeys(scope: RoomInvariantScope, sections: readonly RoomZoneSection[]): void {
   const ids = new Set<string>();
   for (const key of sections.flatMap((section) => section.keys)) {
-    if (ids.has(key.id))
-      throw new Error(`Room phase "${phase}" declares zone key "${key.id}" twice`);
+    if (ids.has(key.id)) {
+      throw roomInvariantError('Zone declares a key twice', scope, 'zone-key-duplicate', [key.id]);
+    }
     if (key.state.kind === 'blocked' && key.state.reason?.trim() === '') {
-      throw new Error(`Room phase "${phase}" has an empty blocked reason for zone key "${key.id}"`);
+      throw roomInvariantError(
+        'Zone key has an empty blocked reason',
+        scope,
+        'zone-key-empty-reason',
+        [key.id],
+      );
     }
     ids.add(key.id);
   }
@@ -302,7 +341,7 @@ function buildZoneSections(input: RoomActionZoneInput): readonly RoomZoneSection
   const sections = [buildPlayerSection(input), buildHostSection(input)].flatMap((section) =>
     section === null ? [] : [section],
   );
-  assertZoneKeys(input.phase, sections);
+  assertZoneKeys(zoneScope(input), sections);
   return sections;
 }
 

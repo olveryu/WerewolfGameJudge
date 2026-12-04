@@ -3,6 +3,9 @@
  * view resolves them to the sheet's own handlers and availability, and
  * malformed tasks fail at assembly.
  */
+import { TEST_ROOM_SCOPE } from '@/test-utils/hostTask';
+import { InvariantError } from '@/utils/invariantError';
+
 import { resolveHostTaskView } from '../resolveHostTaskView';
 import type { RoomHostAction } from '../RoomAction';
 import type { RoomHostManagementModel, RoomHostTask } from '../RoomHostManagement';
@@ -34,31 +37,34 @@ function model(
   return { task, actions };
 }
 
+const resolve = (hostModel: RoomHostManagementModel) =>
+  resolveHostTaskView(hostModel, TEST_ROOM_SCOPE);
+
 describe('resolveHostTaskView', () => {
   it('rejects a pending action missing from the sheet even without a task card', () => {
-    expect(() =>
-      resolveHostTaskView({ ...model(null, []), pendingActionKeys: ['missing'] }),
-    ).toThrow('Host task pending references action "missing" missing from the sheet');
+    expect(() => resolve({ ...model(null, []), pendingActionKeys: ['missing'] })).toThrow(
+      'Host task references an action missing from the sheet',
+    );
   });
 
   it('rejects inconsistent or duplicate pending declarations', () => {
-    expect(() => resolveHostTaskView({ ...model(null, []), hasPendingDecision: true })).toThrow(
+    expect(() => resolve({ ...model(null, []), hasPendingDecision: true })).toThrow(
       'Host pending decisions require explicit pending action keys',
     );
     expect(() =>
-      resolveHostTaskView({
+      resolve({
         ...model(null, [enabled('start')]),
         pendingActionKeys: ['start', 'start'],
       }),
     ).toThrow('Host pending action keys must be unique');
   });
   it('returns null when nothing awaits the host', () => {
-    expect(resolveHostTaskView(model(null, [enabled('start-game')]))).toBeNull();
+    expect(resolve(model(null, [enabled('start-game')]))).toBeNull();
   });
 
   it('resolves an action task to the sheet action and its own onPress', () => {
     const onPress = vi.fn();
-    const view = resolveHostTaskView(
+    const view = resolve(
       model({ kind: 'action', actionKey: 'start-game' }, [enabled('start-game', onPress)]),
     );
     if (view?.body.kind !== 'action') throw new Error('expected action');
@@ -68,7 +74,7 @@ describe('resolveHostTaskView', () => {
   });
 
   it('keeps the blocked action state on the task body', () => {
-    const view = resolveHostTaskView(
+    const view = resolve(
       model({ kind: 'action', actionKey: 'start-game' }, [
         disabled('start-game', '座位尚未坐满（还差 2 人）'),
       ]),
@@ -81,7 +87,7 @@ describe('resolveHostTaskView', () => {
   });
 
   it('resolves a choice to its actions in order', () => {
-    const view = resolveHostTaskView(
+    const view = resolve(
       model({ kind: 'choice', actionKeys: ['next-round', 'return-lobby'] }, [
         enabled('return-lobby'),
         enabled('next-round'),
@@ -92,7 +98,7 @@ describe('resolveHostTaskView', () => {
   });
 
   it('resolves a message with an optional escape action', () => {
-    const view = resolveHostTaskView(
+    const view = resolve(
       model({ kind: 'message', text: '等待玩家', escapeActionKey: 'mark-bots-viewed' }, [
         enabled('mark-bots-viewed'),
       ]),
@@ -100,7 +106,7 @@ describe('resolveHostTaskView', () => {
     if (view?.body.kind !== 'message') throw new Error('expected message');
     expect(view.body.text).toBe('等待玩家');
     expect(view.body.escape?.key).toBe('mark-bots-viewed');
-    const bare = resolveHostTaskView(model({ kind: 'message', text: '等待' }, []));
+    const bare = resolve(model({ kind: 'message', text: '等待' }, []));
     if (bare?.body.kind !== 'message') throw new Error('expected message');
     expect(bare.body.escape).toBeNull();
   });
@@ -108,7 +114,7 @@ describe('resolveHostTaskView', () => {
   it('binds completed and current steps to their sheet actions, leaves upcoming inert', () => {
     const info = vi.fn();
     const review = vi.fn();
-    const view = resolveHostTaskView(
+    const view = resolve(
       model(
         {
           kind: 'action',
@@ -129,15 +135,13 @@ describe('resolveHostTaskView', () => {
 
   it('fails fast on a dangling reference, a one-option choice, two current steps, duplicate keys', () => {
     expect(() =>
-      resolveHostTaskView(model({ kind: 'action', actionKey: 'nope' }, [enabled('start-game')])),
-    ).toThrow('Host task action references action "nope" missing from the sheet');
+      resolve(model({ kind: 'action', actionKey: 'nope' }, [enabled('start-game')])),
+    ).toThrow('Host task references an action missing from the sheet');
     expect(() =>
-      resolveHostTaskView(
-        model({ kind: 'choice', actionKeys: ['start-game'] }, [enabled('start-game')]),
-      ),
+      resolve(model({ kind: 'choice', actionKeys: ['start-game'] }, [enabled('start-game')])),
     ).toThrow('Host choice task needs at least two actions');
     expect(() =>
-      resolveHostTaskView(
+      resolve(
         model(
           {
             kind: 'action',
@@ -152,7 +156,30 @@ describe('resolveHostTaskView', () => {
       ),
     ).toThrow('more than one current step');
     expect(() =>
-      resolveHostTaskView(model({ kind: 'action', actionKey: 'x' }, [enabled('x'), enabled('x')])),
-    ).toThrow('declares action "x" twice');
+      resolve(model({ kind: 'action', actionKey: 'x' }, [enabled('x'), enabled('x')])),
+    ).toThrow('Host management declares an action twice');
+  });
+});
+
+describe('resolveHostTaskView invariant context', () => {
+  it('reports a broken reference with the room scope, the rule and the key', () => {
+    const error = (() => {
+      try {
+        resolve(model({ kind: 'action', actionKey: 'nope' }, [enabled('start-game')]));
+      } catch (caught) {
+        return caught;
+      }
+      return null;
+    })();
+    expect(error).toBeInstanceOf(InvariantError);
+    expect(error).toMatchObject({
+      context: {
+        game: 'werewolf',
+        phase: 'test',
+        step: null,
+        rule: 'host-task-missing-action',
+        keys: ['nope'],
+      },
+    });
   });
 });
