@@ -3,13 +3,9 @@
  * arc is static tile-sized art spun about the tile centre by a layer; the glow is a dot.
  */
 import { svgPath } from '@/scene/art';
-import type {
-  DecorationNode,
-  DecorationSpec,
-  DotSampler,
-  LayerSampler,
-  StaticArt,
-} from '@/scene/decoration';
+import type { DecorationNode, DotSampler, LayerSampler, StaticArt } from '@/scene/decoration';
+
+import type { FlairSpec } from './flairSpec';
 
 const LOOP_MS = 6000;
 const ARC_COUNT = 3;
@@ -83,4 +79,9 @@ const nodes = ARC_SEEDS.flatMap(({ index, angle0 }): DecorationNode[] => [
   { kind: 'dot', sample: glowSampler(index), durationMs: LOOP_MS, color: 'rgb(200,220,255)' },
 ]);
 
-export const lunarHaloFlair: DecorationSpec = { id: 'lunarHalo', nodes };
+export const lunarHaloFlair: FlairSpec = {
+  id: 'lunarHalo',
+  nodes,
+  // The effect has faded by half the loop; this is where it still shows (2026-12-04 candidates).
+  thumbFraction: 0.6,
+};

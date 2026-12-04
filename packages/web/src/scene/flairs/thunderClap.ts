@@ -3,13 +3,9 @@
  * scattered sparks; quick flash, afterglow, dark, repeat.
  */
 import { svgPath } from '@/scene/art';
-import type {
-  DecorationNode,
-  DecorationSpec,
-  DotSampler,
-  PathArt,
-  PathSampler,
-} from '@/scene/decoration';
+import type { DecorationNode, DotSampler, PathArt, PathSampler } from '@/scene/decoration';
+
+import type { FlairSpec } from './flairSpec';
 
 const LOOP_MS = 3000;
 
@@ -71,4 +67,9 @@ const nodes: DecorationNode[] = [
   })),
 ];
 
-export const thunderClapFlair: DecorationSpec = { id: 'thunderClap', nodes };
+export const thunderClapFlair: FlairSpec = {
+  id: 'thunderClap',
+  nodes,
+  // The effect has faded by half the loop; this is where it still shows (2026-12-04 candidates).
+  thumbFraction: 0.25,
+};

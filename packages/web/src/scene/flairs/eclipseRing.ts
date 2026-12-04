@@ -1,5 +1,7 @@
 /** Eclipse Ring: a breathing corona of 3 concentric rings around the avatar edge, with sparks. */
-import type { DecorationNode, DecorationSpec, DotSampler, RingSampler } from '@/scene/decoration';
+import type { DecorationNode, DotSampler, RingSampler } from '@/scene/decoration';
+
+import type { FlairSpec } from './flairSpec';
 
 const LOOP_MS = 4000;
 const SPARK_COUNT = 5;
@@ -54,4 +56,9 @@ const nodes: DecorationNode[] = [
   })),
 ];
 
-export const eclipseRingFlair: DecorationSpec = { id: 'eclipseRing', nodes };
+export const eclipseRingFlair: FlairSpec = {
+  id: 'eclipseRing',
+  nodes,
+  // The effect has faded by half the loop; this is where it still shows (2026-12-04 candidates).
+  thumbFraction: 0.35,
+};

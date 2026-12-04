@@ -1,5 +1,7 @@
 /** Aura Burst: 3 concentric ring pairs expand from the centre in turn and fade at the edge. */
-import type { DecorationNode, DecorationSpec, RingSampler } from '@/scene/decoration';
+import type { DecorationNode, RingSampler } from '@/scene/decoration';
+
+import type { FlairSpec } from './flairSpec';
 
 const LOOP_MS = 4000;
 const RING_COUNT = 3;
@@ -42,4 +44,9 @@ const nodes = Array.from({ length: RING_COUNT }, (_, i): DecorationNode[] => [
   },
 ]).flat();
 
-export const auraBurstFlair: DecorationSpec = { id: 'auraBurst', nodes };
+export const auraBurstFlair: FlairSpec = {
+  id: 'auraBurst',
+  nodes,
+  // The effect has faded by half the loop; this is where it still shows (2026-12-04 candidates).
+  thumbFraction: 0.4,
+};

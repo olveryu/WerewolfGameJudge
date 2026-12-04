@@ -4,13 +4,9 @@
  * their own layers (separate envelopes); the vertex spark is a dot.
  */
 import { svgPath } from '@/scene/art';
-import type {
-  DecorationNode,
-  DecorationSpec,
-  DotSampler,
-  LayerSampler,
-  StaticArt,
-} from '@/scene/decoration';
+import type { DecorationNode, DotSampler, LayerSampler, StaticArt } from '@/scene/decoration';
+
+import type { FlairSpec } from './flairSpec';
 
 const LOOP_MS = 6000;
 const SHARD_COUNT = 6;
@@ -102,4 +98,9 @@ const nodes = SHARD_SEEDS.flatMap((seed, i): DecorationNode[] => [
   },
 ]);
 
-export const crystalShardFlair: DecorationSpec = { id: 'crystalShard', nodes };
+export const crystalShardFlair: FlairSpec = {
+  id: 'crystalShard',
+  nodes,
+  // The effect has faded by half the loop; this is where it still shows (2026-12-04 candidates).
+  thumbFraction: 0.4,
+};

@@ -1,5 +1,7 @@
 /** Dawn Light: 4 golden bands sweep upward from the bottom with glimmer particles. */
-import type { DecorationNode, DecorationSpec, DotSampler, LineSampler } from '@/scene/decoration';
+import type { DecorationNode, DotSampler, LineSampler } from '@/scene/decoration';
+
+import type { FlairSpec } from './flairSpec';
 
 const LOOP_MS = 6000;
 const BAND_COUNT = 4;
@@ -47,4 +49,9 @@ const nodes = BAND_SEEDS.flatMap((seed, i): DecorationNode[] => [
   },
 ]);
 
-export const dawnLightFlair: DecorationSpec = { id: 'dawnLight', nodes };
+export const dawnLightFlair: FlairSpec = {
+  id: 'dawnLight',
+  nodes,
+  // The effect has faded by half the loop; this is where it still shows (2026-12-04 candidates).
+  thumbFraction: 0.4,
+};

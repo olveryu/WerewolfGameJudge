@@ -78,7 +78,10 @@ async function thumbTimeline(target: ThumbTarget): Promise<ThumbTimeline> {
   }
   const spec = FLAIR_SPECS.get(target.id);
   if (!spec) throw new Error(`Missing seat flair spec "${target.id}"`);
-  return { timelineMs: longestLoopMs(spec.nodes), fraction: FLAIR_THUMB_FRACTION };
+  return {
+    timelineMs: longestLoopMs(spec.nodes),
+    fraction: spec.thumbFraction ?? FLAIR_THUMB_FRACTION,
+  };
 }
 
 const timelineByKey = new Map<string, Promise<ThumbTimeline>>();

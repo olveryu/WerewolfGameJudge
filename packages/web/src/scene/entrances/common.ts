@@ -468,6 +468,8 @@ const THUMB_FRACTION_BY_PATTERN: Readonly<Record<string, number>> = {
   bounce: 0.5,
   pop: 0.5,
   portal: 0.5,
+  // The user asked for about 70% (2026-12-04); at 70% the bolt has mostly gone, 65% keeps it.
+  lightning: 0.65,
 };
 
 /** `<pattern><Colour>Enter`, e.g. `slideUpTealEnter`. */
