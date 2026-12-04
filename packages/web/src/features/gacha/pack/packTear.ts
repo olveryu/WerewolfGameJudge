@@ -192,8 +192,3 @@ export function tearFrame(geometry: PackGeometry, p: number): TearFrame {
     },
   };
 }
-
-/** The tip's x for progress `p`, for the shreds that fall from it. */
-export function tearTipX(geometry: PackGeometry, p: number): number {
-  return p * geometry.width;
-}

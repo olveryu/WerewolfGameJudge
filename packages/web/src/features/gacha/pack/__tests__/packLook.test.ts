@@ -1,6 +1,6 @@
 /** The pack's random look comes from the game catalog's own portraits; card colours are fixed by item. */
-import { GAME_ROLE_PORTRAITS } from '@/games/catalog';
 import { AVALON_ROLE_PORTRAIT_IMAGES } from '@/games/avalon/assets/roleAvatars';
+import { GAME_ROLE_PORTRAITS } from '@/games/catalog';
 import { FIBKING_ROLE_PORTRAIT_IMAGES } from '@/games/fibking/assets/roleAvatars';
 import { SECRETHITLER_ROLE_PORTRAIT_IMAGES } from '@/games/secrethitler/assets/roleAvatars';
 import { UNDERCOVER_ROLE_PORTRAIT_IMAGES } from '@/games/undercover/assets/roleAvatars';

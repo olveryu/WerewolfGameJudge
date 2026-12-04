@@ -1,5 +1,6 @@
 /** Persists one unresolved asset operation per account; never replaces uncertain delivery. */
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
+import { LEGACY_MULTI_DRAW } from '@game-judge/game-engine/product/rewards';
 import * as z from 'zod/mini';
 
 import { GACHA_OPERATION_KEY } from '@/config/storageKeys';
@@ -11,8 +12,8 @@ const requestSchema = z.discriminatedUnion('operation', [
     operation: z.literal('draw'),
     drawType: z.enum(['normal', 'golden']),
     // A ten-draw an older client left pending still replays (the worker accepts it in phase 1);
-    // new draws are at most `MAX_MULTI_DRAW`. Tightened with the worker in phase 2.
-    count: z.int().check(z.minimum(1), z.maximum(10)),
+    // new draws are at most `PITY_THRESHOLD`. Tightened with the worker in phase 2.
+    count: z.int().check(z.minimum(1), z.maximum(LEGACY_MULTI_DRAW)),
   }),
   z.strictObject({ operation: z.literal('exchange'), rewardId: z.string().check(z.minLength(1)) }),
 ]);

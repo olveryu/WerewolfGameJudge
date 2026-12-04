@@ -8,15 +8,16 @@ import { AppDialog } from '@/components/AppDialog';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import { RARITY_VISUAL } from '@/config/rarityVisual';
+import { GACHA_PALETTE_VARS } from '@/features/gacha/gachaPalette';
+import { REWARD_TYPE_LABELS } from '@/features/gacha/rewardTypeLabels';
 import type { DrawResultItem } from '@/features/gacha/services/gachaApi';
 import { ResidentSceneLayer } from '@/features/product/components/ResidentPreview';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
+import { getRewardDisplayName } from '@/features/product/model/rewardDisplayName';
 import { withAlpha } from '@/theme/colorUtils';
 import IconClose from '~icons/ion/close';
 
-import { GACHA_PALETTE_VARS } from '../gachaPalette';
-import { REWARD_TYPE_LABELS } from '../rewardTypeLabels';
-import { getRewardDisplayName, RewardPreview } from './RewardPreview';
+import { RewardPreview } from './RewardPreview';
 
 const PREVIEW_SIZES: Readonly<Record<Rarity, number>> = {
   mythic: 140,

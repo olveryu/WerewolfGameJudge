@@ -5,6 +5,7 @@
  */
 import type { CSSProperties } from 'react';
 
+import { PACK_SPRING } from '@/features/gacha/pack/packEasing';
 import { colors } from '@/theme/colors';
 import { withAlpha } from '@/theme/colorUtils';
 
@@ -253,6 +254,8 @@ function packVars(): Record<string, string> {
     'card-mythic-plate-a82': withAlpha(MYTHIC_PLATE, 0.82),
     'card-glare-a0': withAlpha(PACK_IVORY, 0),
     'card-glare-a45': withAlpha(PACK_IVORY, 0.45),
+    // The card settle's spring, sampled once in TS: a `linear()` the CSS transition reads.
+    'pack-spring': PACK_SPRING,
   };
   PACK_ASH.forEach((color, index) => (vars[`pack-ash-${index + 1}`] = color));
   PACK_FOIL.forEach((color, index) => (vars[`card-foil-${index + 1}`] = color));
@@ -280,8 +283,8 @@ function packVars(): Record<string, string> {
 }
 
 /**
- * Publishes the pack opening's colours on `root` (the opening's own dialog, which portals out of
- * the page) as `--gacha-*` custom properties.
+ * Publishes the pack opening's colours and spring on `root` as `--gacha-*` custom properties.
+ * Only the opening's own dialog (which portals out of the page) carries them.
  */
 export function applyPackPalette(root: HTMLElement): void {
   for (const [name, value] of Object.entries(PACK_VARS)) {
@@ -289,15 +292,8 @@ export function applyPackPalette(root: HTMLElement): void {
   }
 }
 
-function prefixed(vars: Readonly<Record<string, string>>): Record<`--${string}`, string> {
-  const out: Record<`--${string}`, string> = {};
-  for (const [name, value] of Object.entries(vars)) out[`--gacha-${name}`] = value;
-  return out;
-}
-
-/** Inline style for a gacha root element. */
+/** Inline style for a gacha page or result root (the ticket and machine colours). */
 export const GACHA_PALETTE_VARS: CSSProperties = {
-  ...prefixed(PACK_VARS),
   '--gacha-gold': GACHA_GOLD,
   '--gacha-gold-deep': GACHA_GOLD_DEEP,
   '--gacha-gold-bright': GACHA_GOLD_BRIGHT,

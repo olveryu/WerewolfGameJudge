@@ -45,6 +45,7 @@ export function bloodMoonRise(): EntranceSpec {
   const reveal = revealTrack(LEGENDARY_DURATION * 0.53, LEGENDARY_DURATION * 0.47);
   return {
     id: 'bloodMoonRise',
+    thumbFraction: 0.62,
     completeMs: reveal.endMs,
     settleMs: settleMs(moonY, eclipse, mist, reveal),
     clip: 'square',
@@ -92,7 +93,7 @@ export function cardReveal(): EntranceSpec {
     id: 'cardReveal',
     completeMs: reveal.endMs,
     // Baked still: the avatar shows inside the turning card.
-    thumbFraction: 0.7,
+    thumbFraction: 0.64,
     settleMs: settleMs(flip, sparkle, cardFade, reveal),
     clip: 'square',
     avatar: (ms) => [pose({ opacity: reveal.at(ms) })],
@@ -155,6 +156,7 @@ export function dawnBreak(): EntranceSpec {
   const reveal = revealTrack(LEGENDARY_DURATION * 0.47, LEGENDARY_DURATION * 0.53);
   return {
     id: 'dawnBreak',
+    thumbFraction: 0.54,
     completeMs: reveal.endMs,
     settleMs: settleMs(rays, glow, reveal),
     clip: 'square',
@@ -205,7 +207,7 @@ export function guardShield(): EntranceSpec {
     id: 'guardShield',
     completeMs: reveal.endMs,
     // Baked still: the shield is opening around the avatar.
-    thumbFraction: 0.7,
+    thumbFraction: 0.66,
     settleMs: settleMs(assemble, glow, shatter, reveal),
     clip: 'square',
     avatar: (ms) => {
@@ -279,7 +281,7 @@ export function hunterShot(): EntranceSpec {
     id: 'hunterShot',
     completeMs: reveal.endMs,
     // Baked still: the avatar shows through the fading shot.
-    thumbFraction: 0.7,
+    thumbFraction: 0.66,
     settleMs: settleMs(aim, flash, wave, reveal),
     clip: 'square',
     avatar: (ms) => {
@@ -390,7 +392,7 @@ export function seerVision(): EntranceSpec {
     id: 'seerVision',
     completeMs: reveal.endMs,
     // Baked still: the avatar shows inside the eye.
-    thumbFraction: 0.7,
+    thumbFraction: 0.74,
     settleMs: settleMs(eyeOpen, iris, ripple, reveal),
     clip: 'square',
     avatar: (ms) => {
@@ -440,7 +442,7 @@ export function spiritSummon(): EntranceSpec {
     id: 'spiritSummon',
     completeMs: reveal.endMs,
     // Baked still: the avatar shows inside the summoning circle.
-    thumbFraction: 0.7,
+    thumbFraction: 0.62,
     settleMs: settleMs(wisps, glow, reveal),
     clip: 'square',
     avatar: (ms) => {

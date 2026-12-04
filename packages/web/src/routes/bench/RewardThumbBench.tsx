@@ -1,33 +1,17 @@
 import './RewardThumbBench.css';
 
-import {
-  SEAT_ANIMATION_IDS,
-  SEAT_FLAIR_IDS,
-  type SeatAnimationId,
-} from '@game-judge/game-engine/product/rewards';
+import { SEAT_ANIMATION_IDS, SEAT_FLAIR_IDS } from '@game-judge/game-engine/product/rewards';
 import { use, useRef } from 'react';
 
 import {
   ResidentAvatarTile,
   ResidentSceneLayer,
 } from '@/features/product/components/ResidentPreview';
-import type { DecorationNode } from '@/scene/decoration';
-import { ENTRANCE_THUMB_FRACTION, FLAIR_THUMB_FRACTION } from '@/scene/entrance';
-import { loadEntranceSpec } from '@/scene/entrances/registry';
-import { FLAIR_SPECS } from '@/scene/flairs/registry';
 import { resolveResidentDecorations } from '@/scene/residentDecorations';
+import { type ThumbTarget, type ThumbTimeline, thumbTimeline } from '@/scene/rewardStillFrame';
 
 /** The wolf-paw default the gacha previews wear (see `RewardPreview`). */
 const PREVIEW_USER_ID = 'preview';
-
-type FlairId = (typeof SEAT_FLAIR_IDS)[number];
-
-/**
- * One reward whose still is baked: seat flairs and seat entrances are Pixi-only, so the reward
- * card shows a baked picture of them (frames and pets draw their own SVG instead).
- */
-export type ThumbTarget =
-  { kind: 'seatFlair'; id: FlairId } | { kind: 'seatAnimation'; id: SeatAnimationId };
 
 function catalogGuard<T extends string>(ids: readonly T[]): (id: string) => id is T {
   const known: ReadonlySet<string> = new Set(ids);
@@ -38,7 +22,7 @@ const isFlairId = catalogGuard(SEAT_FLAIR_IDS);
 const isEntranceId = catalogGuard(SEAT_ANIMATION_IDS);
 
 /** `?thumb=<kind>:<id>`; an unknown kind or id fails fast with the offending value. */
-export function parseThumbTarget(value: string): ThumbTarget {
+function parseThumbTarget(value: string): ThumbTarget {
   const separator = value.indexOf(':');
   const kind = value.slice(0, separator);
   const id = value.slice(separator + 1);
@@ -47,41 +31,6 @@ export function parseThumbTarget(value: string): ThumbTarget {
     if (kind === 'seatAnimation' && isEntranceId(id)) return { kind, id };
   }
   throw new Error(`Unknown thumb "${value}"; use <seatFlair|seatAnimation>:<catalog id>`);
-}
-
-/** The longest loop in a decoration: one full cycle of its slowest node. */
-function longestLoopMs(nodes: readonly DecorationNode[]): number {
-  let longest = 0;
-  for (const node of nodes) {
-    if ('durationMs' in node) longest = Math.max(longest, node.durationMs);
-    if ('children' in node && node.children !== undefined) {
-      longest = Math.max(longest, longestLoopMs(node.children));
-    }
-  }
-  return longest;
-}
-
-interface ThumbTimeline {
-  /** The span a baker samples: an entrance's play time to completion, or a flair's loop. */
-  timelineMs: number;
-  /** Where in that span the baked still is taken. */
-  fraction: number;
-}
-
-async function thumbTimeline(target: ThumbTarget): Promise<ThumbTimeline> {
-  if (target.kind === 'seatAnimation') {
-    const spec = await loadEntranceSpec(target.id);
-    return {
-      timelineMs: spec.completeMs,
-      fraction: spec.thumbFraction ?? ENTRANCE_THUMB_FRACTION,
-    };
-  }
-  const spec = FLAIR_SPECS.get(target.id);
-  if (!spec) throw new Error(`Missing seat flair spec "${target.id}"`);
-  return {
-    timelineMs: longestLoopMs(spec.nodes),
-    fraction: spec.thumbFraction ?? FLAIR_THUMB_FRACTION,
-  };
 }
 
 const timelineByKey = new Map<string, Promise<ThumbTimeline>>();

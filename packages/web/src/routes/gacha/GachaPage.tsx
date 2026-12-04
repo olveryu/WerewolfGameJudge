@@ -5,7 +5,7 @@
  */
 import './GachaPage.css';
 
-import { MAX_MULTI_DRAW, PITY_THRESHOLD } from '@game-judge/game-engine/product/rewards';
+import { PITY_THRESHOLD } from '@game-judge/game-engine/product/rewards';
 import { useQueryClient } from '@tanstack/react-query';
 import { Suspense, use, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -21,6 +21,7 @@ import { useAuthContext } from '@/contexts/AuthContext';
 import { userStatsOptions } from '@/features/account/queries/accountQueryOptions';
 import { GUEST_GROWTH_NOTICE } from '@/features/auth/guestPolicy';
 import { requestLogin } from '@/features/auth/loginRequests';
+import { GACHA_PALETTE_VARS } from '@/features/gacha/gachaPalette';
 import CapsuleMachine, { type CapsuleMachineHandle } from '@/features/gacha/machine/CapsuleMachine';
 import { PHASE } from '@/features/gacha/machine/gachaConstants';
 import { PackReveal } from '@/features/gacha/pack/PackReveal';
@@ -42,7 +43,6 @@ import { PityProgressBar } from './components/PityProgressBar';
 import { RateDisclosureModal } from './components/RateDisclosureModal';
 import { SingleResultReveal } from './components/SingleResultReveal';
 import { parseTicketTab, type TicketTab, TicketTabList } from './components/TicketTabBar';
-import { GACHA_PALETTE_VARS } from './gachaPalette';
 import { type PackOpening, useDrawPresentation } from './useDrawPresentation';
 
 function withRoomCode(path: string, roomCode: string | undefined): string {
@@ -138,10 +138,13 @@ function GachaSession() {
     !reducedMotion && isAmbientAnimationActive,
     () => machineRef.current?.cancelAnimation(),
   );
-  const isMultiDraw = presentation.count > 1;
+  const opening = presentation.phase === 'idle' ? null : presentation.opening;
+  const isMultiDraw = opening !== null && opening.count > 1;
   // The single result leaves showing the finished draw while its exit plays.
   const singleResult = useOverlayContent(
-    !isMultiDraw && presentation.phase === 'results' ? (presentation.results[0] ?? null) : null,
+    !isMultiDraw && presentation.phase === 'results'
+      ? (presentation.opening.results[0] ?? null)
+      : null,
   );
   // The pack is up from the request until 收下; it is the same opening until then.
   const packOpen =
@@ -149,7 +152,7 @@ function GachaSession() {
     (presentation.phase === 'requesting' ||
       presentation.phase === 'animating' ||
       presentation.phase === 'results');
-  const packOpening = useOverlayContent(packOpen ? presentation.opening : null);
+  const packOpening = useOverlayContent(packOpen ? opening : null);
   const [activeTab, setActiveTab] = useState<TicketTab>('normal');
   const [showRates, setShowRates] = useState(false);
 
@@ -249,7 +252,7 @@ function GachaSession() {
   const isGoldenTab = activeTab === 'golden';
   const activeDraws = isGoldenTab ? goldenDraws : normalDraws;
   const activePity = isGoldenTab ? goldenPity : normalPity;
-  const multiCount = Math.min(MAX_MULTI_DRAW, activeDraws || MAX_MULTI_DRAW);
+  const multiCount = Math.min(PITY_THRESHOLD, activeDraws || PITY_THRESHOLD);
   const showingResults = singleResult.open;
   const goEquip = () => {
     dismiss();
@@ -281,7 +284,9 @@ function GachaSession() {
       </div>
 
       <div className="gacha-panel">
-        {(presentation.phase === 'animating' || presentation.phase === 'dismissed') && (
+        {/* While a pack is open it is the whole screen; this key is for the machine's draw. */}
+        {((presentation.phase === 'animating' && !isMultiDraw) ||
+          presentation.phase === 'dismissed') && (
           <Button variant="soft" onClick={showResults}>
             查看抽奖结果
           </Button>

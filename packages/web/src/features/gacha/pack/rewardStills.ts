@@ -18,9 +18,12 @@ import { loadPetSpec } from '@/scene/pets/registry';
 
 export type BakedRewardKind = 'seatFlair' | 'seatAnimation';
 
+// `?no-inline`: every still stays its own file, fetched when its card shows; under Vite's 4 KB
+// inline limit about a hundred would otherwise ride inside this chunk as base64.
 const thumbFiles = import.meta.glob<string>('../../../../../../assets/reward-thumbs/*/*.webp', {
   eager: true,
   import: 'default',
+  query: '?no-inline',
 });
 
 const BAKED_IDS: Readonly<Record<BakedRewardKind, readonly string[]>> = {

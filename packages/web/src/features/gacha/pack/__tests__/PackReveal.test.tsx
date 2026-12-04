@@ -1,11 +1,13 @@
 /** The card pack: opened by a tap or the keyboard, skippable, and announcing exactly what it dealt. */
 import { REWARD_POOL } from '@game-judge/game-engine/product/rewards';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import type { DrawResultItem } from '@/features/gacha/services/gachaApi';
-import { type ClientProductUi, loadClientProductUi } from '@/features/product/loadClientProductUi';
+import { loadClientProductUi } from '@/features/product/loadClientProductUi';
+import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
 import { usePrefersReducedMotion } from '@/scene/usePrefersReducedMotion';
+import { TESTIDS } from '@/testids';
 
 import { PackReveal } from '../PackReveal';
 
@@ -95,17 +97,17 @@ describe('PackReveal', () => {
     expect(screen.getByRole('button', { name: '打开黄金卡包：3 张' })).toBeInTheDocument();
   });
 
-  it('opens on a tap and lands the cards, announcing each one', async () => {
+  it('opens on a tap and lands the cards, each one labelled, announced once', async () => {
     const onLanded = vi.fn();
     render(pack({ onLanded }));
 
     await userEvent.click(screen.getByRole('button', { name: /^打开卡包/ }));
 
     await waitFor(() => expect(onLanded).toHaveBeenCalledTimes(1));
-    expect(screen.getByTestId('gacha-pack-reveal')).toHaveAttribute('data-stage', 'landed');
+    expect(screen.getByTestId(TESTIDS.gachaPackReveal)).toHaveAttribute('data-stage', 'landed');
     expect(screen.getAllByRole('img', { name: /，(新获得|已拥有)/ })).toHaveLength(5);
-    expect(screen.getByText(/^开包完成：/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '收下' })).toBeInTheDocument();
+    expect(screen.getByText(/^开包完成，5 张卡已展开$/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '收下' })).toHaveFocus();
   });
 
   it('opens from the keyboard', async () => {
@@ -160,9 +162,7 @@ describe('PackReveal', () => {
     const onClose = vi.fn();
     render(pack({ reopened: true, onClose }));
 
-    await act(async () => {
-      await userEvent.click(screen.getByRole('button', { name: '收下' }));
-    });
+    await userEvent.click(screen.getByRole('button', { name: '收下' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
@@ -170,7 +170,7 @@ describe('PackReveal', () => {
     const onLanded = vi.fn();
     render(pack({ reopened: true, onLanded }));
 
-    expect(screen.getByTestId('gacha-pack-reveal')).toHaveAttribute('data-stage', 'landed');
+    expect(screen.getByTestId(TESTIDS.gachaPackReveal)).toHaveAttribute('data-stage', 'landed');
     expect(screen.queryByRole('button', { name: /^打开卡包/ })).toBeNull();
   });
 });

@@ -8,6 +8,11 @@ import { useDrawPresentation } from '../useDrawPresentation';
 const results = [{ rewardId: 'reward', rarity: 'rare' }] as unknown as DrawResultItem[];
 const five = Array.from({ length: 5 }, () => results[0]) as DrawResultItem[];
 
+function openingOf(presentation: ReturnType<typeof useDrawPresentation>['presentation']) {
+  if (presentation.phase === 'idle') throw new Error('Expected a draw in progress');
+  return presentation.opening;
+}
+
 it('opens confirmed results without completion and can reopen after dismissal', () => {
   const cancel = vi.fn();
   const { result } = renderHook(() => useDrawPresentation(true, cancel));
@@ -17,10 +22,13 @@ it('opens confirmed results without completion and can reopen after dismissal', 
   });
   expect(result.current.presentation.phase).toBe('animating');
   act(() => result.current.showResults());
-  expect(result.current.presentation).toMatchObject({ phase: 'results', results, count: 1 });
+  expect(result.current.presentation).toMatchObject({
+    phase: 'results',
+    opening: { results, count: 1 },
+  });
   act(() => result.current.dismiss());
   act(() => result.current.showResults());
-  expect(result.current.presentation).toMatchObject({ phase: 'results', results });
+  expect(result.current.presentation).toMatchObject({ phase: 'results', opening: { results } });
 });
 
 it('shows a single draw’s confirmed result when backgrounded or animation is disabled', () => {
@@ -52,14 +60,15 @@ it('uses current visibility when an earlier request completes in the background'
   act(() => result.current.begin('normal', 1));
   rerender({ shouldAnimate: false });
   act(() => accept(results));
-  expect(result.current.presentation).toMatchObject({ phase: 'results', results });
+  expect(result.current.presentation).toMatchObject({ phase: 'results', opening: { results } });
 });
 
 it('keeps a multi-draw’s pack waiting for its opener, even with animation off', () => {
   const cancel = vi.fn();
   const { result } = renderHook(() => useDrawPresentation(false, cancel));
   act(() => result.current.begin('golden', 5));
-  expect(result.current.presentation.opening).toEqual({
+  expect(result.current.presentation).toMatchObject({ phase: 'requesting' });
+  expect(openingOf(result.current.presentation)).toEqual({
     drawType: 'golden',
     count: 5,
     results: null,
@@ -67,13 +76,18 @@ it('keeps a multi-draw’s pack waiting for its opener, even with animation off'
   });
   act(() => result.current.accept(five));
   expect(result.current.presentation.phase).toBe('animating');
-  expect(result.current.presentation.opening.results).toBe(five);
+  expect(openingOf(result.current.presentation).results).toBe(five);
 
   act(() => result.current.showResults());
-  expect(result.current.presentation.opening.reopened).toBe(false);
+  expect(openingOf(result.current.presentation).reopened).toBe(false);
   act(() => result.current.dismiss());
   act(() => result.current.showResults());
-  expect(result.current.presentation.opening.reopened).toBe(true);
+  expect(openingOf(result.current.presentation).reopened).toBe(true);
+});
+
+it('fails fast on a confirmation with no draw requested', () => {
+  const { result } = renderHook(() => useDrawPresentation(true, vi.fn()));
+  expect(() => act(() => result.current.accept(results))).toThrow(/FAIL-FAST/);
 });
 
 it('fails fast on a draw of no cards', () => {

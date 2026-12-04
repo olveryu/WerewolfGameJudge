@@ -1,9 +1,9 @@
 import { RARITIES, REWARD_POOL } from '@game-judge/game-engine/product/rewards';
 import { Suspense, use } from 'react';
 
+import { PackReveal } from '@/features/gacha/pack/PackReveal';
 import type { DrawResultItem } from '@/features/gacha/services/gachaApi';
 import { loadClientProductUi } from '@/features/product/loadClientProductUi';
-import { PackReveal } from '@/features/gacha/pack/PackReveal';
 import { TESTIDS } from '@/testids';
 
 /** Shards a duplicate awards in the fixture (any fixed number would do). */

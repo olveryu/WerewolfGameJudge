@@ -44,7 +44,7 @@ export {
 export {
   type DrawType,
   GOLDEN_RATES,
-  MAX_MULTI_DRAW,
+  LEGACY_MULTI_DRAW,
   NORMAL_RATES,
   PITY_THRESHOLD,
   rollRarity,

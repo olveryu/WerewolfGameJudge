@@ -24,6 +24,8 @@ const outQuad = Easing.out(Easing.quad);
 
 interface ParticleBurstConfig {
   archetype: 'particleBurst';
+  /** Where the baked still is taken: the avatar out, the effect still on (scripts/reward-thumbs). */
+  thumbFraction: number;
   color: string;
   accentColor: string;
   particleCount: number;
@@ -33,6 +35,8 @@ interface ParticleBurstConfig {
 
 interface SlashRevealConfig {
   archetype: 'slashReveal';
+  /** Where the baked still is taken: the avatar out, the effect still on (scripts/reward-thumbs). */
+  thumbFraction: number;
   color: string;
   accentColor: string;
   slashCount: number;
@@ -42,6 +46,8 @@ interface SlashRevealConfig {
 
 interface RingPortalConfig {
   archetype: 'ringPortal';
+  /** Where the baked still is taken: the avatar out, the effect still on (scripts/reward-thumbs). */
+  thumbFraction: number;
   color: string;
   glowColor: string;
   ringCount: number;
@@ -50,6 +56,8 @@ interface RingPortalConfig {
 
 interface RisingElementConfig {
   archetype: 'risingElement';
+  /** Where the baked still is taken: the avatar out, the effect still on (scripts/reward-thumbs). */
+  thumbFraction: number;
   color: string;
   accentColor: string;
   elementCount: number;
@@ -59,6 +67,8 @@ interface RisingElementConfig {
 
 interface VortexSwirlConfig {
   archetype: 'vortexSwirl';
+  /** Where the baked still is taken: the avatar out, the effect still on (scripts/reward-thumbs). */
+  thumbFraction: number;
   color: string;
   accentColor: string;
   particleCount: number;
@@ -68,6 +78,8 @@ interface VortexSwirlConfig {
 
 interface FlameEnvelopeConfig {
   archetype: 'flameEnvelope';
+  /** Where the baked still is taken: the avatar out, the effect still on (scripts/reward-thumbs). */
+  thumbFraction: number;
   color: string;
   accentColor: string;
   flameCount: number;
@@ -76,6 +88,8 @@ interface FlameEnvelopeConfig {
 
 interface CreatureSwarmConfig {
   archetype: 'creatureSwarm';
+  /** Where the baked still is taken: the avatar out, the effect still on (scripts/reward-thumbs). */
+  thumbFraction: number;
   color: string;
   accentColor: string;
   creatureCount: number;
@@ -84,6 +98,8 @@ interface CreatureSwarmConfig {
 
 interface PhaseShiftConfig {
   archetype: 'phaseShift';
+  /** Where the baked still is taken: the avatar out, the effect still on (scripts/reward-thumbs). */
+  thumbFraction: number;
   color: string;
   accentColor: string;
   pattern: 'horizontal' | 'vertical' | 'radial';
@@ -101,46 +117,46 @@ type EpicConfig =
 
 // prettier-ignore
 const EPIC_CONFIGS: Readonly<Record<string, EpicConfig>> = {
-  bloodMistEnter: { archetype: 'particleBurst', color: 'rgb(180,30,30)', accentColor: 'rgb(255,100,100)', particleCount: 12, shape: 'circle', spiral: false },
-  poisonDripEnter: { archetype: 'particleBurst', color: 'rgb(80,180,50)', accentColor: 'rgb(180,255,100)', particleCount: 10, shape: 'circle', spiral: true },
-  inkSplashEnter: { archetype: 'particleBurst', color: 'rgb(30,30,40)', accentColor: 'rgb(100,100,120)', particleCount: 14, shape: 'shard', spiral: false },
-  sandstormEnter: { archetype: 'particleBurst', color: 'rgb(194,154,88)', accentColor: 'rgb(230,200,130)', particleCount: 16, shape: 'shard', spiral: true },
-  petalStormEnter: { archetype: 'particleBurst', color: 'rgb(230,130,170)', accentColor: 'rgb(255,200,220)', particleCount: 12, shape: 'circle', spiral: true },
-  phoenixAshEnter: { archetype: 'particleBurst', color: 'rgb(255,120,30)', accentColor: 'rgb(255,200,50)', particleCount: 14, shape: 'shard', spiral: false },
-  prismRefractEnter: { archetype: 'particleBurst', color: 'rgb(100,200,255)', accentColor: 'rgb(255,150,200)', particleCount: 10, shape: 'shard', spiral: true },
-  wolfClawEnter: { archetype: 'slashReveal', color: 'rgb(200,50,50)', accentColor: 'rgb(255,150,150)', slashCount: 3, baseAngle: 30 },
-  shadowStepEnter: { archetype: 'slashReveal', color: 'rgb(60,0,80)', accentColor: 'rgb(150,80,200)', slashCount: 4, baseAngle: -20 },
-  chainBreakEnter: { archetype: 'slashReveal', color: 'rgb(160,160,170)', accentColor: 'rgb(220,220,230)', slashCount: 5, baseAngle: 0 },
-  mirrorCrackEnter: { archetype: 'slashReveal', color: 'rgb(180,220,255)', accentColor: 'rgb(255,255,255)', slashCount: 5, baseAngle: 45 },
-  serpentCoilEnter: { archetype: 'slashReveal', color: 'rgb(50,130,50)', accentColor: 'rgb(100,200,80)', slashCount: 3, baseAngle: 60 },
-  darkPortalEnter: { archetype: 'ringPortal', color: 'rgb(80,0,120)', glowColor: 'rgba(120,0,180,0.3)', ringCount: 3, pulse: true },
-  mysticSealEnter: { archetype: 'ringPortal', color: 'rgb(200,180,50)', glowColor: 'rgba(255,230,100,0.3)', ringCount: 4, pulse: false },
-  runeActivateEnter: { archetype: 'ringPortal', color: 'rgb(50,150,255)', glowColor: 'rgba(80,180,255,0.3)', ringCount: 3, pulse: true },
-  gravityWellEnter: { archetype: 'ringPortal', color: 'rgb(100,50,150)', glowColor: 'rgba(150,80,200,0.2)', ringCount: 4, pulse: false },
-  sonicBoomEnter: { archetype: 'ringPortal', color: 'rgb(200,200,220)', glowColor: 'rgba(220,220,240,0.2)', ringCount: 3, pulse: false },
-  moonriseEnter: { archetype: 'risingElement', color: 'rgb(200,210,255)', accentColor: 'rgb(150,160,220)', elementCount: 6, direction: 'up', shape: 'circle' },
-  tombRiseEnter: { archetype: 'risingElement', color: 'rgb(100,100,110)', accentColor: 'rgb(60,60,70)', elementCount: 5, direction: 'up', shape: 'diamond' },
-  starfallEnter: { archetype: 'risingElement', color: 'rgb(255,230,100)', accentColor: 'rgb(255,200,50)', elementCount: 8, direction: 'down', shape: 'diamond' },
-  vineGrowEnter: { archetype: 'risingElement', color: 'rgb(60,150,60)', accentColor: 'rgb(100,200,80)', elementCount: 6, direction: 'up', shape: 'leaf' },
-  crystalFormEnter: { archetype: 'risingElement', color: 'rgb(150,220,255)', accentColor: 'rgb(200,240,255)', elementCount: 7, direction: 'up', shape: 'diamond' },
-  oceanSurgeEnter: { archetype: 'risingElement', color: 'rgb(30,100,180)', accentColor: 'rgb(80,180,255)', elementCount: 8, direction: 'up', shape: 'circle' },
-  shadowVortexEnter: { archetype: 'vortexSwirl', color: 'rgb(40,0,60)', accentColor: 'rgb(100,50,150)', particleCount: 10, direction: -1, rotations: 2 },
-  auroraWaveEnter: { archetype: 'vortexSwirl', color: 'rgb(50,200,150)', accentColor: 'rgb(100,150,255)', particleCount: 12, direction: 1, rotations: 1.5 },
-  stormEyeEnter: { archetype: 'vortexSwirl', color: 'rgb(150,160,180)', accentColor: 'rgb(100,120,160)', particleCount: 10, direction: 1, rotations: 2.5 },
-  frostShatterEnter: { archetype: 'vortexSwirl', color: 'rgb(180,220,255)', accentColor: 'rgb(220,240,255)', particleCount: 8, direction: -1, rotations: 1 },
-  lavaCrackEnter: { archetype: 'vortexSwirl', color: 'rgb(255,80,20)', accentColor: 'rgb(255,180,50)', particleCount: 8, direction: 1, rotations: 1 },
-  fireRebirthEnter: { archetype: 'flameEnvelope', color: 'rgb(255,100,20)', accentColor: 'rgb(255,200,50)', flameCount: 10, direction: 'inward' },
-  witchFireEnter: { archetype: 'flameEnvelope', color: 'rgb(80,200,80)', accentColor: 'rgb(150,255,100)', flameCount: 8, direction: 'outward' },
-  emberTrailEnter: { archetype: 'flameEnvelope', color: 'rgb(200,80,30)', accentColor: 'rgb(255,150,50)', flameCount: 8, direction: 'outward' },
-  thunderStrikeEnter: { archetype: 'flameEnvelope', color: 'rgb(200,200,255)', accentColor: 'rgb(255,255,200)', flameCount: 6, direction: 'inward' },
-  duskFadeEnter: { archetype: 'flameEnvelope', color: 'rgb(150,80,40)', accentColor: 'rgb(200,130,80)', flameCount: 8, direction: 'outward' },
-  batSwarmEnter: { archetype: 'creatureSwarm', color: 'rgb(40,30,50)', accentColor: 'rgb(80,60,100)', creatureCount: 6, shape: 'bat' },
-  crowFlockEnter: { archetype: 'creatureSwarm', color: 'rgb(20,20,30)', accentColor: 'rgb(60,60,80)', creatureCount: 5, shape: 'bird' },
-  spiritChainEnter: { archetype: 'creatureSwarm', color: 'rgb(150,200,255)', accentColor: 'rgb(200,230,255)', creatureCount: 6, shape: 'wisp' },
-  clockworkEnter: { archetype: 'creatureSwarm', color: 'rgb(180,150,80)', accentColor: 'rgb(220,200,120)', creatureCount: 8, shape: 'wisp' },
-  mirageFadeEnter: { archetype: 'phaseShift', color: 'rgb(200,180,150)', accentColor: 'rgba(200,180,150,0.3)', pattern: 'horizontal' },
-  ghostPhaseEnter: { archetype: 'phaseShift', color: 'rgb(180,200,255)', accentColor: 'rgba(180,200,255,0.3)', pattern: 'vertical' },
-  voidTearEnter: { archetype: 'phaseShift', color: 'rgb(60,0,80)', accentColor: 'rgba(120,0,200,0.3)', pattern: 'radial' },
+  bloodMistEnter: { archetype: 'particleBurst', color: 'rgb(180,30,30)', accentColor: 'rgb(255,100,100)', particleCount: 12, shape: 'circle', spiral: false, thumbFraction: 0.46 },
+  poisonDripEnter: { archetype: 'particleBurst', color: 'rgb(80,180,50)', accentColor: 'rgb(180,255,100)', particleCount: 10, shape: 'circle', spiral: true, thumbFraction: 0.4 },
+  inkSplashEnter: { archetype: 'particleBurst', color: 'rgb(30,30,40)', accentColor: 'rgb(100,100,120)', particleCount: 14, shape: 'shard', spiral: false, thumbFraction: 0.46 },
+  sandstormEnter: { archetype: 'particleBurst', color: 'rgb(194,154,88)', accentColor: 'rgb(230,200,130)', particleCount: 16, shape: 'shard', spiral: true, thumbFraction: 0.4 },
+  petalStormEnter: { archetype: 'particleBurst', color: 'rgb(230,130,170)', accentColor: 'rgb(255,200,220)', particleCount: 12, shape: 'circle', spiral: true, thumbFraction: 0.4 },
+  phoenixAshEnter: { archetype: 'particleBurst', color: 'rgb(255,120,30)', accentColor: 'rgb(255,200,50)', particleCount: 14, shape: 'shard', spiral: false, thumbFraction: 0.4 },
+  prismRefractEnter: { archetype: 'particleBurst', color: 'rgb(100,200,255)', accentColor: 'rgb(255,150,200)', particleCount: 10, shape: 'shard', spiral: true, thumbFraction: 0.4 },
+  wolfClawEnter: { archetype: 'slashReveal', color: 'rgb(200,50,50)', accentColor: 'rgb(255,150,150)', slashCount: 3, baseAngle: 30, thumbFraction: 0.5 },
+  shadowStepEnter: { archetype: 'slashReveal', color: 'rgb(60,0,80)', accentColor: 'rgb(150,80,200)', slashCount: 4, baseAngle: -20, thumbFraction: 0.4 },
+  chainBreakEnter: { archetype: 'slashReveal', color: 'rgb(160,160,170)', accentColor: 'rgb(220,220,230)', slashCount: 5, baseAngle: 0, thumbFraction: 0.46 },
+  mirrorCrackEnter: { archetype: 'slashReveal', color: 'rgb(180,220,255)', accentColor: 'rgb(255,255,255)', slashCount: 5, baseAngle: 45, thumbFraction: 0.4 },
+  serpentCoilEnter: { archetype: 'slashReveal', color: 'rgb(50,130,50)', accentColor: 'rgb(100,200,80)', slashCount: 3, baseAngle: 60, thumbFraction: 0.46 },
+  darkPortalEnter: { archetype: 'ringPortal', color: 'rgb(80,0,120)', glowColor: 'rgba(120,0,180,0.3)', ringCount: 3, pulse: true, thumbFraction: 0.46 },
+  mysticSealEnter: { archetype: 'ringPortal', color: 'rgb(200,180,50)', glowColor: 'rgba(255,230,100,0.3)', ringCount: 4, pulse: false, thumbFraction: 0.46 },
+  runeActivateEnter: { archetype: 'ringPortal', color: 'rgb(50,150,255)', glowColor: 'rgba(80,180,255,0.3)', ringCount: 3, pulse: true, thumbFraction: 0.46 },
+  gravityWellEnter: { archetype: 'ringPortal', color: 'rgb(100,50,150)', glowColor: 'rgba(150,80,200,0.2)', ringCount: 4, pulse: false, thumbFraction: 0.46 },
+  sonicBoomEnter: { archetype: 'ringPortal', color: 'rgb(200,200,220)', glowColor: 'rgba(220,220,240,0.2)', ringCount: 3, pulse: false, thumbFraction: 0.46 },
+  moonriseEnter: { archetype: 'risingElement', color: 'rgb(200,210,255)', accentColor: 'rgb(150,160,220)', elementCount: 6, direction: 'up', shape: 'circle', thumbFraction: 0.46 },
+  tombRiseEnter: { archetype: 'risingElement', color: 'rgb(100,100,110)', accentColor: 'rgb(60,60,70)', elementCount: 5, direction: 'up', shape: 'diamond', thumbFraction: 0.4 },
+  starfallEnter: { archetype: 'risingElement', color: 'rgb(255,230,100)', accentColor: 'rgb(255,200,50)', elementCount: 8, direction: 'down', shape: 'diamond', thumbFraction: 0.4 },
+  vineGrowEnter: { archetype: 'risingElement', color: 'rgb(60,150,60)', accentColor: 'rgb(100,200,80)', elementCount: 6, direction: 'up', shape: 'leaf', thumbFraction: 0.4 },
+  crystalFormEnter: { archetype: 'risingElement', color: 'rgb(150,220,255)', accentColor: 'rgb(200,240,255)', elementCount: 7, direction: 'up', shape: 'diamond', thumbFraction: 0.4 },
+  oceanSurgeEnter: { archetype: 'risingElement', color: 'rgb(30,100,180)', accentColor: 'rgb(80,180,255)', elementCount: 8, direction: 'up', shape: 'circle', thumbFraction: 0.4 },
+  shadowVortexEnter: { archetype: 'vortexSwirl', color: 'rgb(40,0,60)', accentColor: 'rgb(100,50,150)', particleCount: 10, direction: -1, rotations: 2, thumbFraction: 0.54 },
+  auroraWaveEnter: { archetype: 'vortexSwirl', color: 'rgb(50,200,150)', accentColor: 'rgb(100,150,255)', particleCount: 12, direction: 1, rotations: 1.5, thumbFraction: 0.54 },
+  stormEyeEnter: { archetype: 'vortexSwirl', color: 'rgb(150,160,180)', accentColor: 'rgb(100,120,160)', particleCount: 10, direction: 1, rotations: 2.5, thumbFraction: 0.54 },
+  frostShatterEnter: { archetype: 'vortexSwirl', color: 'rgb(180,220,255)', accentColor: 'rgb(220,240,255)', particleCount: 8, direction: -1, rotations: 1, thumbFraction: 0.54 },
+  lavaCrackEnter: { archetype: 'vortexSwirl', color: 'rgb(255,80,20)', accentColor: 'rgb(255,180,50)', particleCount: 8, direction: 1, rotations: 1, thumbFraction: 0.54 },
+  fireRebirthEnter: { archetype: 'flameEnvelope', color: 'rgb(255,100,20)', accentColor: 'rgb(255,200,50)', flameCount: 10, direction: 'inward', thumbFraction: 0.46 },
+  witchFireEnter: { archetype: 'flameEnvelope', color: 'rgb(80,200,80)', accentColor: 'rgb(150,255,100)', flameCount: 8, direction: 'outward', thumbFraction: 0.46 },
+  emberTrailEnter: { archetype: 'flameEnvelope', color: 'rgb(200,80,30)', accentColor: 'rgb(255,150,50)', flameCount: 8, direction: 'outward', thumbFraction: 0.46 },
+  thunderStrikeEnter: { archetype: 'flameEnvelope', color: 'rgb(200,200,255)', accentColor: 'rgb(255,255,200)', flameCount: 6, direction: 'inward', thumbFraction: 0.46 },
+  duskFadeEnter: { archetype: 'flameEnvelope', color: 'rgb(150,80,40)', accentColor: 'rgb(200,130,80)', flameCount: 8, direction: 'outward', thumbFraction: 0.46 },
+  batSwarmEnter: { archetype: 'creatureSwarm', color: 'rgb(40,30,50)', accentColor: 'rgb(80,60,100)', creatureCount: 6, shape: 'bat', thumbFraction: 0.64 },
+  crowFlockEnter: { archetype: 'creatureSwarm', color: 'rgb(20,20,30)', accentColor: 'rgb(60,60,80)', creatureCount: 5, shape: 'bird', thumbFraction: 0.64 },
+  spiritChainEnter: { archetype: 'creatureSwarm', color: 'rgb(150,200,255)', accentColor: 'rgb(200,230,255)', creatureCount: 6, shape: 'wisp', thumbFraction: 0.62 },
+  clockworkEnter: { archetype: 'creatureSwarm', color: 'rgb(180,150,80)', accentColor: 'rgb(220,200,120)', creatureCount: 8, shape: 'wisp', thumbFraction: 0.62 },
+  mirageFadeEnter: { archetype: 'phaseShift', color: 'rgb(200,180,150)', accentColor: 'rgba(200,180,150,0.3)', pattern: 'horizontal', thumbFraction: 0.3 },
+  ghostPhaseEnter: { archetype: 'phaseShift', color: 'rgb(180,200,255)', accentColor: 'rgba(180,200,255,0.3)', pattern: 'vertical', thumbFraction: 0.3 },
+  voidTearEnter: { archetype: 'phaseShift', color: 'rgb(60,0,80)', accentColor: 'rgba(120,0,200,0.3)', pattern: 'radial', thumbFraction: 0.3 },
 };
 
 /** The avatar's shared epic reveal: opacity after `delayMs`, scale springing from `initialScale`. */
@@ -473,27 +489,6 @@ function phaseShift(id: string, config: PhaseShiftConfig): EntranceSpec {
   };
 }
 
-/**
- * Where each archetype's baked still is taken (`EntranceSpec.thumbFraction`): the frame where the
- * avatar shows and the effect is still on, picked from the 10–90% candidate sheets. `undefined`
- * keeps `ENTRANCE_THUMB_FRACTION`.
- */
-const EPIC_THUMB_FRACTION: Readonly<Record<EpicConfig['archetype'], number | undefined>> = {
-  // The avatar is out while the particles are still mid flight.
-  particleBurst: 0.5,
-  // The slashes are still on the avatar (wolfClawEnter at 30% shows no avatar yet).
-  slashReveal: 0.5,
-  ringPortal: 0.5,
-  risingElement: 0.5,
-  // The avatar is still spinning in from the swirl; at 60% it is only half drawn.
-  vortexSwirl: 0.65,
-  flameEnvelope: 0.5,
-  // The swarm clears off the avatar late; at 60% the avatar is not out yet.
-  creatureSwarm: 0.7,
-  // The phase shift is the effect: past 30% the avatar is plain.
-  phaseShift: 0.2,
-};
-
 function buildEpicSpec(id: string, config: EpicConfig): EntranceSpec {
   switch (config.archetype) {
     case 'particleBurst':
@@ -525,11 +520,7 @@ export function epicEntrance(id: string): EntranceSpec {
     if (!config) {
       throw new Error(`"${id}" is not an epic seat entrance`);
     }
-    const thumbFraction = EPIC_THUMB_FRACTION[config.archetype];
-    spec = {
-      ...buildEpicSpec(id, config),
-      ...(thumbFraction === undefined ? {} : { thumbFraction }),
-    };
+    spec = { ...buildEpicSpec(id, config), thumbFraction: config.thumbFraction };
     built.set(id, spec);
   }
   return spec;

@@ -1,0 +1,2092 @@
+{
+  "seatFlair:amberDrop": {
+    "timelineMs": 4500,
+    "fraction": 0.5,
+    "frame": "68dd172b"
+  },
+  "seatFlair:arcticWind": {
+    "timelineMs": 3000,
+    "fraction": 0.5,
+    "frame": "dd380d5b"
+  },
+  "seatFlair:ashCloud": {
+    "timelineMs": 6000,
+    "fraction": 0.5,
+    "frame": "f756acb3"
+  },
+  "seatFlair:auraBurst": {
+    "timelineMs": 4000,
+    "fraction": 0.4,
+    "frame": "0a07d82c"
+  },
+  "seatFlair:auroraAmber": {
+    "timelineMs": 6000,
+    "fraction": 0.5,
+    "frame": "5b51d1cb"
+  },
+  "seatFlair:auroraBlue": {
+    "timelineMs": 6000,
+    "fraction": 0.5,
+    "frame": "5b51d1cb"
+  },
+  "seatFlair:auroraGray": {
+    "timelineMs": 6000,
+    "fraction": 0.5,
+    "frame": "5b51d1cb"
+  },
+  "seatFlair:auroraGreen": {
+    "timelineMs": 6000,
+    "fraction": 0.5,
+    "frame": "5b51d1cb"
+  },
+  "seatFlair:auroraIndigo": {
+    "timelineMs": 6000,
+    "fraction": 0.5,
+    "frame": "5b51d1cb"
+  },
+  "seatFlair:auroraOrange": {
+    "timelineMs": 6000,
+    "fraction": 0.5,
+    "frame": "5b51d1cb"
+  },
+  "seatFlair:auroraPink": {
+    "timelineMs": 6000,
+    "fraction": 0.5,
+    "frame": "5b51d1cb"
+  },
+  "seatFlair:auroraPurple": {
+    "timelineMs": 6000,
+    "fraction": 0.5,
+    "frame": "5b51d1cb"
+  },
+  "seatFlair:auroraRed": {
+    "timelineMs": 6000,
+    "fraction": 0.5,
+    "frame": "5b51d1cb"
+  },
+  "seatFlair:auroraTeal": {
+    "timelineMs": 6000,
+    "fraction": 0.5,
+    "frame": "5b51d1cb"
+  },
+  "seatFlair:blazeTrail": {
+    "timelineMs": 3500,
+    "fraction": 0.5,
+    "frame": "572a0f03"
+  },
+  "seatFlair:bloodMark": {
+    "timelineMs": 3500,
+    "fraction": 0.5,
+    "frame": "9498f53b"
+  },
+  "seatFlair:breatheAmber": {
+    "timelineMs": 3200,
+    "fraction": 0.4,
+    "frame": "a02ddee2"
+  },
+  "seatFlair:breatheBlue": {
+    "timelineMs": 3200,
+    "fraction": 0.4,
+    "frame": "2d006928"
+  },
+  "seatFlair:breatheGray": {
+    "timelineMs": 3200,
+    "fraction": 0.4,
+    "frame": "19740e98"
+  },
+  "seatFlair:breatheGreen": {
+    "timelineMs": 3200,
+    "fraction": 0.4,
+    "frame": "b70d907a"
+  },
+  "seatFlair:breatheIndigo": {
+    "timelineMs": 3200,
+    "fraction": 0.4,
+    "frame": "f886298c"
+  },
+  "seatFlair:breatheOrange": {
+    "timelineMs": 3200,
+    "fraction": 0.4,
+    "frame": "bfa220e3"
+  },
+  "seatFlair:breathePink": {
+    "timelineMs": 3200,
+    "fraction": 0.4,
+    "frame": "3c1bb15e"
+  },
+  "seatFlair:breathePurple": {
+    "timelineMs": 3200,
+    "fraction": 0.4,
+    "frame": "e90936ea"
+  },
+  "seatFlair:breatheRed": {
+    "timelineMs": 3200,
+    "fraction": 0.4,
+    "frame": "6538e96d"
+  },
+  "seatFlair:breatheTeal": {
+    "timelineMs": 3200,
+    "fraction": 0.4,
+    "frame": "4221f152"
+  },
+  "seatFlair:butterfly": {
+    "timelineMs": 6000,
+    "fraction": 0.5,
+    "frame": "ebe94243"
+  },
+  "seatFlair:cascadeAmber": {
+    "timelineMs": 3200,
+    "fraction": 0.5,
+    "frame": "938dcdfe"
+  },
+  "seatFlair:cascadeBlue": {
+    "timelineMs": 3200,
+    "fraction": 0.5,
+    "frame": "c8c23db0"
+  },
+  "seatFlair:cascadeGray": {
+    "timelineMs": 3200,
+    "fraction": 0.5,
+    "frame": "038dd0e0"
+  },
+  "seatFlair:cascadeGreen": {
+    "timelineMs": 3200,
+    "fraction": 0.5,
+    "frame": "1c0ffe9e"
+  },
+  "seatFlair:cascadeIndigo": {
+    "timelineMs": 3200,
+    "fraction": 0.5,
+    "frame": "20cc5078"
+  },
+  "seatFlair:cascadeOrange": {
+    "timelineMs": 3200,
+    "fraction": 0.5,
+    "frame": "c3575a37"
+  },
+  "seatFlair:cascadePink": {
+    "timelineMs": 3200,
+    "fraction": 0.5,
+    "frame": "95c2455a"
+  },
+  "seatFlair:cascadePurple": {
+    "timelineMs": 3200,
+    "fraction": 0.5,
+    "frame": "f40cc9da"
+  },
+  "seatFlair:cascadeRed": {
+    "timelineMs": 3200,
+    "fraction": 0.5,
+    "frame": "98170b71"
+  },
+  "seatFlair:cascadeTeal": {
+    "timelineMs": 3200,
+    "fraction": 0.5,
+    "frame": "87e36932"
+  },
+  "seatFlair:cometTail": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "723da071"
+  },
+  "seatFlair:constellationAmber": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "1c2b1095"
+  },
+  "seatFlair:constellationBlue": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "f065dc69"
+  },
+  "seatFlair:constellationGray": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "bbf09d3d"
+  },
+  "seatFlair:constellationGreen": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "c0cb407d"
+  },
+  "seatFlair:constellationIndigo": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "08627fc5"
+  },
+  "seatFlair:constellationOrange": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "5fff9c99"
+  },
+  "seatFlair:constellationPink": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "420faf9d"
+  },
+  "seatFlair:constellationPurple": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "6ef826e5"
+  },
+  "seatFlair:constellationRed": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "bb640b01"
+  },
+  "seatFlair:constellationTeal": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "a41ab26d"
+  },
+  "seatFlair:coralGlow": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "ffb63173"
+  },
+  "seatFlair:crystalShard": {
+    "timelineMs": 6000,
+    "fraction": 0.4,
+    "frame": "378e643b"
+  },
+  "seatFlair:darkSmoke": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "e2bb1394"
+  },
+  "seatFlair:dawnLight": {
+    "timelineMs": 6000,
+    "fraction": 0.4,
+    "frame": "90ee76b7"
+  },
+  "seatFlair:driftAmber": {
+    "timelineMs": 4200,
+    "fraction": 0.5,
+    "frame": "afbc11c6"
+  },
+  "seatFlair:driftBlue": {
+    "timelineMs": 4200,
+    "fraction": 0.5,
+    "frame": "b13f7f7c"
+  },
+  "seatFlair:driftGray": {
+    "timelineMs": 4200,
+    "fraction": 0.5,
+    "frame": "71355ccb"
+  },
+  "seatFlair:driftGreen": {
+    "timelineMs": 4200,
+    "fraction": 0.5,
+    "frame": "744f7ebe"
+  },
+  "seatFlair:driftIndigo": {
+    "timelineMs": 4200,
+    "fraction": 0.5,
+    "frame": "51d1e445"
+  },
+  "seatFlair:driftOrange": {
+    "timelineMs": 4200,
+    "fraction": 0.5,
+    "frame": "c928fac1"
+  },
+  "seatFlair:driftPink": {
+    "timelineMs": 4200,
+    "fraction": 0.5,
+    "frame": "6f10e2d1"
+  },
+  "seatFlair:driftPurple": {
+    "timelineMs": 4200,
+    "fraction": 0.5,
+    "frame": "a857bb4b"
+  },
+  "seatFlair:driftRed": {
+    "timelineMs": 4200,
+    "fraction": 0.5,
+    "frame": "a9cbbf68"
+  },
+  "seatFlair:driftTeal": {
+    "timelineMs": 4200,
+    "fraction": 0.5,
+    "frame": "f884f249"
+  },
+  "seatFlair:eclipseRing": {
+    "timelineMs": 4000,
+    "fraction": 0.35,
+    "frame": "8604a2db"
+  },
+  "seatFlair:emberGlow": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "1391b069"
+  },
+  "seatFlair:fireRing": {
+    "timelineMs": 3000,
+    "fraction": 0.5,
+    "frame": "46958cb9"
+  },
+  "seatFlair:firefly": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "db29a105"
+  },
+  "seatFlair:fireflyAmber": {
+    "timelineMs": 7000,
+    "fraction": 0.5,
+    "frame": "db716cc0"
+  },
+  "seatFlair:fireflyBlue": {
+    "timelineMs": 7000,
+    "fraction": 0.5,
+    "frame": "d6bf1b52"
+  },
+  "seatFlair:fireflyGray": {
+    "timelineMs": 7000,
+    "fraction": 0.5,
+    "frame": "1659f7fc"
+  },
+  "seatFlair:fireflyGreen": {
+    "timelineMs": 7000,
+    "fraction": 0.5,
+    "frame": "4fd16bb8"
+  },
+  "seatFlair:fireflyIndigo": {
+    "timelineMs": 7000,
+    "fraction": 0.5,
+    "frame": "9ce6fcd4"
+  },
+  "seatFlair:fireflyOrange": {
+    "timelineMs": 7000,
+    "fraction": 0.5,
+    "frame": "c4895fed"
+  },
+  "seatFlair:fireflyPink": {
+    "timelineMs": 7000,
+    "fraction": 0.5,
+    "frame": "ecde151a"
+  },
+  "seatFlair:fireflyPurple": {
+    "timelineMs": 7000,
+    "fraction": 0.5,
+    "frame": "74db8fee"
+  },
+  "seatFlair:fireflyRed": {
+    "timelineMs": 7000,
+    "fraction": 0.5,
+    "frame": "8e472945"
+  },
+  "seatFlair:fireflyTeal": {
+    "timelineMs": 7000,
+    "fraction": 0.5,
+    "frame": "e4275f02"
+  },
+  "seatFlair:flickerAmber": {
+    "timelineMs": 1800,
+    "fraction": 0.35,
+    "frame": "e3c60594"
+  },
+  "seatFlair:flickerBlue": {
+    "timelineMs": 1800,
+    "fraction": 0.35,
+    "frame": "189f845a"
+  },
+  "seatFlair:flickerGray": {
+    "timelineMs": 1800,
+    "fraction": 0.35,
+    "frame": "7d1a7990"
+  },
+  "seatFlair:flickerGreen": {
+    "timelineMs": 1800,
+    "fraction": 0.35,
+    "frame": "6680598c"
+  },
+  "seatFlair:flickerIndigo": {
+    "timelineMs": 1800,
+    "fraction": 0.35,
+    "frame": "280db922"
+  },
+  "seatFlair:flickerOrange": {
+    "timelineMs": 1800,
+    "fraction": 0.35,
+    "frame": "6d3ac643"
+  },
+  "seatFlair:flickerPink": {
+    "timelineMs": 1800,
+    "fraction": 0.35,
+    "frame": "d5f09518"
+  },
+  "seatFlair:flickerPurple": {
+    "timelineMs": 1800,
+    "fraction": 0.35,
+    "frame": "196b3778"
+  },
+  "seatFlair:flickerRed": {
+    "timelineMs": 1800,
+    "fraction": 0.35,
+    "frame": "f87ed9f5"
+  },
+  "seatFlair:flickerTeal": {
+    "timelineMs": 1800,
+    "fraction": 0.35,
+    "frame": "b704d398"
+  },
+  "seatFlair:floatAmber": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "adc4f3d4"
+  },
+  "seatFlair:floatBlue": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "42bbd2e6"
+  },
+  "seatFlair:floatGray": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "e884a7ec"
+  },
+  "seatFlair:floatGreen": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "54545b64"
+  },
+  "seatFlair:floatIndigo": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "9945b936"
+  },
+  "seatFlair:floatOrange": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "8c99633f"
+  },
+  "seatFlair:floatPink": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "98aa6198"
+  },
+  "seatFlair:floatPurple": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "efc779b4"
+  },
+  "seatFlair:floatRed": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "259ebcd5"
+  },
+  "seatFlair:floatTeal": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "add44cc4"
+  },
+  "seatFlair:flowerBloom": {
+    "timelineMs": 6000,
+    "fraction": 0.5,
+    "frame": "266ed9b1"
+  },
+  "seatFlair:forestLeaf": {
+    "timelineMs": 6000,
+    "fraction": 0.5,
+    "frame": "eedfd69b"
+  },
+  "seatFlair:frostAura": {
+    "timelineMs": 6000,
+    "fraction": 0.5,
+    "frame": "0644e61d"
+  },
+  "seatFlair:ghostWisp": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "92dffc64"
+  },
+  "seatFlair:glowAmber": {
+    "timelineMs": 3000,
+    "fraction": 0.5,
+    "frame": "8c4a3f89"
+  },
+  "seatFlair:glowBlue": {
+    "timelineMs": 3000,
+    "fraction": 0.5,
+    "frame": "6c56ea45"
+  },
+  "seatFlair:glowGray": {
+    "timelineMs": 3000,
+    "fraction": 0.5,
+    "frame": "f6e6f251"
+  },
+  "seatFlair:glowGreen": {
+    "timelineMs": 3000,
+    "fraction": 0.5,
+    "frame": "1ced8779"
+  },
+  "seatFlair:glowIndigo": {
+    "timelineMs": 3000,
+    "fraction": 0.5,
+    "frame": "8c08f799"
+  },
+  "seatFlair:glowOrange": {
+    "timelineMs": 3000,
+    "fraction": 0.5,
+    "frame": "94f9106d"
+  },
+  "seatFlair:glowPink": {
+    "timelineMs": 3000,
+    "fraction": 0.5,
+    "frame": "33653d85"
+  },
+  "seatFlair:glowPurple": {
+    "timelineMs": 3000,
+    "fraction": 0.5,
+    "frame": "e07ddb61"
+  },
+  "seatFlair:glowRed": {
+    "timelineMs": 3000,
+    "fraction": 0.5,
+    "frame": "8b9d5e1d"
+  },
+  "seatFlair:glowTeal": {
+    "timelineMs": 3000,
+    "fraction": 0.5,
+    "frame": "81800049"
+  },
+  "seatFlair:goldSpark": {
+    "timelineMs": 3500,
+    "fraction": 0.5,
+    "frame": "b41b873d"
+  },
+  "seatFlair:goldenShine": {
+    "timelineMs": 3000,
+    "fraction": 0.5,
+    "frame": "7ee77e9d"
+  },
+  "seatFlair:iceCrystal": {
+    "timelineMs": 8000,
+    "fraction": 0.5,
+    "frame": "2d06cad9"
+  },
+  "seatFlair:jadeMist": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "a49c2ac7"
+  },
+  "seatFlair:lavaBurst": {
+    "timelineMs": 3500,
+    "fraction": 0.5,
+    "frame": "3f8aadc9"
+  },
+  "seatFlair:lightPillar": {
+    "timelineMs": 8000,
+    "fraction": 0.5,
+    "frame": "3b38a0f1"
+  },
+  "seatFlair:lunarFrost": {
+    "timelineMs": 6000,
+    "fraction": 0.5,
+    "frame": "0fc10993"
+  },
+  "seatFlair:lunarHalo": {
+    "timelineMs": 6000,
+    "fraction": 0.6,
+    "frame": "82653580"
+  },
+  "seatFlair:magmaFloat": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "ce7418dd"
+  },
+  "seatFlair:mirageHeat": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "cdd70165"
+  },
+  "seatFlair:mistVeil": {
+    "timelineMs": 7000,
+    "fraction": 0.5,
+    "frame": "7be8e4ca"
+  },
+  "seatFlair:moonBeam": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "09dc1248"
+  },
+  "seatFlair:moonTides": {
+    "timelineMs": 7000,
+    "fraction": 0.5,
+    "frame": "7c5249da"
+  },
+  "seatFlair:nightGlow": {
+    "timelineMs": 6000,
+    "fraction": 0.5,
+    "frame": "b7cfe737"
+  },
+  "seatFlair:nightSanctum": {
+    "timelineMs": 7000,
+    "fraction": 0.5,
+    "frame": "7545a211"
+  },
+  "seatFlair:obsidianPulse": {
+    "timelineMs": 3500,
+    "fraction": 0.5,
+    "frame": "9498f53b"
+  },
+  "seatFlair:oceanWave": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "6d4d2e02"
+  },
+  "seatFlair:orbitAmber": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "da7ae78a"
+  },
+  "seatFlair:orbitBlue": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "ffe69da4"
+  },
+  "seatFlair:orbitGray": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "d5aa3b4c"
+  },
+  "seatFlair:orbitGreen": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "75f62482"
+  },
+  "seatFlair:orbitIndigo": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "0debc1d6"
+  },
+  "seatFlair:orbitOrange": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "53904bcd"
+  },
+  "seatFlair:orbitPink": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "6508308c"
+  },
+  "seatFlair:orbitPurple": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "8b0841ac"
+  },
+  "seatFlair:orbitRed": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "4dc761ed"
+  },
+  "seatFlair:orbitTeal": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "a73d7d00"
+  },
+  "seatFlair:paintedMountains": {
+    "timelineMs": 7000,
+    "fraction": 0.5,
+    "frame": "fdfb14bd"
+  },
+  "seatFlair:petalDance": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "594ceea1"
+  },
+  "seatFlair:phoenixFeather": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "594ceea1"
+  },
+  "seatFlair:poisonBubble": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "3de23495"
+  },
+  "seatFlair:prismShard": {
+    "timelineMs": 7000,
+    "fraction": 0.5,
+    "frame": "39f454a5"
+  },
+  "seatFlair:pulseAmber": {
+    "timelineMs": 2500,
+    "fraction": 0.4,
+    "frame": "2bb6f0c0"
+  },
+  "seatFlair:pulseBlue": {
+    "timelineMs": 2500,
+    "fraction": 0.4,
+    "frame": "3576d486"
+  },
+  "seatFlair:pulseGray": {
+    "timelineMs": 2500,
+    "fraction": 0.4,
+    "frame": "f0d414d7"
+  },
+  "seatFlair:pulseGreen": {
+    "timelineMs": 2500,
+    "fraction": 0.4,
+    "frame": "fb3471d8"
+  },
+  "seatFlair:pulseIndigo": {
+    "timelineMs": 2500,
+    "fraction": 0.4,
+    "frame": "cb15b915"
+  },
+  "seatFlair:pulseOrange": {
+    "timelineMs": 2500,
+    "fraction": 0.4,
+    "frame": "c84f0179"
+  },
+  "seatFlair:pulsePink": {
+    "timelineMs": 2500,
+    "fraction": 0.4,
+    "frame": "d88a48ed"
+  },
+  "seatFlair:pulsePurple": {
+    "timelineMs": 2500,
+    "fraction": 0.4,
+    "frame": "8a5d9217"
+  },
+  "seatFlair:pulseRed": {
+    "timelineMs": 2500,
+    "fraction": 0.4,
+    "frame": "04efcf60"
+  },
+  "seatFlair:pulseTeal": {
+    "timelineMs": 2500,
+    "fraction": 0.4,
+    "frame": "6e94ce3d"
+  },
+  "seatFlair:purpleMist": {
+    "timelineMs": 6000,
+    "fraction": 0.5,
+    "frame": "2e1be920"
+  },
+  "seatFlair:rainDrop": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "15af2a6b"
+  },
+  "seatFlair:rippleAmber": {
+    "timelineMs": 2800,
+    "fraction": 0.5,
+    "frame": "2237bd20"
+  },
+  "seatFlair:rippleBlue": {
+    "timelineMs": 2800,
+    "fraction": 0.5,
+    "frame": "5ea038c2"
+  },
+  "seatFlair:rippleGray": {
+    "timelineMs": 2800,
+    "fraction": 0.5,
+    "frame": "d7cfd098"
+  },
+  "seatFlair:rippleGreen": {
+    "timelineMs": 2800,
+    "fraction": 0.5,
+    "frame": "e8487f90"
+  },
+  "seatFlair:rippleIndigo": {
+    "timelineMs": 2800,
+    "fraction": 0.5,
+    "frame": "5e9b0a92"
+  },
+  "seatFlair:rippleOrange": {
+    "timelineMs": 2800,
+    "fraction": 0.5,
+    "frame": "885c7d21"
+  },
+  "seatFlair:ripplePink": {
+    "timelineMs": 2800,
+    "fraction": 0.5,
+    "frame": "3e7d516c"
+  },
+  "seatFlair:ripplePurple": {
+    "timelineMs": 2800,
+    "fraction": 0.5,
+    "frame": "a75ff7ec"
+  },
+  "seatFlair:rippleRed": {
+    "timelineMs": 2800,
+    "fraction": 0.5,
+    "frame": "30ba2903"
+  },
+  "seatFlair:rippleTeal": {
+    "timelineMs": 2800,
+    "fraction": 0.5,
+    "frame": "7f4bc1d0"
+  },
+  "seatFlair:runeCircle": {
+    "timelineMs": 10000,
+    "fraction": 0.5,
+    "frame": "06809619"
+  },
+  "seatFlair:sakura": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "fac01113"
+  },
+  "seatFlair:sandStormFlair": {
+    "timelineMs": 3000,
+    "fraction": 0.5,
+    "frame": "2e8ac851"
+  },
+  "seatFlair:shadowClaw": {
+    "timelineMs": 3500,
+    "fraction": 0.5,
+    "frame": "5fea1195"
+  },
+  "seatFlair:shadowMist": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "697328ba"
+  },
+  "seatFlair:silverStream": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "54306977"
+  },
+  "seatFlair:snowfall": {
+    "timelineMs": 6000,
+    "fraction": 0.5,
+    "frame": "e49d438d"
+  },
+  "seatFlair:solarFlare": {
+    "timelineMs": 4500,
+    "fraction": 0.5,
+    "frame": "7df76be1"
+  },
+  "seatFlair:sonicWave": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "c234cbe7"
+  },
+  "seatFlair:sparkleAmber": {
+    "timelineMs": 2800,
+    "fraction": 0.5,
+    "frame": "f0ac3aa3"
+  },
+  "seatFlair:sparkleBlue": {
+    "timelineMs": 2800,
+    "fraction": 0.5,
+    "frame": "56d47c6f"
+  },
+  "seatFlair:sparkleGray": {
+    "timelineMs": 2800,
+    "fraction": 0.5,
+    "frame": "91d13a1f"
+  },
+  "seatFlair:sparkleGreen": {
+    "timelineMs": 2800,
+    "fraction": 0.5,
+    "frame": "da7fa6fb"
+  },
+  "seatFlair:sparkleIndigo": {
+    "timelineMs": 2800,
+    "fraction": 0.5,
+    "frame": "f03a6083"
+  },
+  "seatFlair:sparkleOrange": {
+    "timelineMs": 2800,
+    "fraction": 0.5,
+    "frame": "a97916df"
+  },
+  "seatFlair:sparklePink": {
+    "timelineMs": 2800,
+    "fraction": 0.5,
+    "frame": "986f4263"
+  },
+  "seatFlair:sparklePurple": {
+    "timelineMs": 2800,
+    "fraction": 0.5,
+    "frame": "800d9463"
+  },
+  "seatFlair:sparkleRed": {
+    "timelineMs": 2800,
+    "fraction": 0.5,
+    "frame": "feb4b4af"
+  },
+  "seatFlair:sparkleTeal": {
+    "timelineMs": 2800,
+    "fraction": 0.5,
+    "frame": "0cddd8f7"
+  },
+  "seatFlair:starDust": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "cc32ffc1"
+  },
+  "seatFlair:starWeave": {
+    "timelineMs": 7000,
+    "fraction": 0.5,
+    "frame": "90aaf959"
+  },
+  "seatFlair:starlight": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "ce7418dd"
+  },
+  "seatFlair:stormSurge": {
+    "timelineMs": 3000,
+    "fraction": 0.5,
+    "frame": "5b34d40f"
+  },
+  "seatFlair:thornVine": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "8caff955"
+  },
+  "seatFlair:thunderBolt": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "3534edcd"
+  },
+  "seatFlair:thunderClap": {
+    "timelineMs": 3000,
+    "fraction": 0.25,
+    "frame": "b40d4027"
+  },
+  "seatFlair:tidePool": {
+    "timelineMs": 3500,
+    "fraction": 0.5,
+    "frame": "2c1a767e"
+  },
+  "seatFlair:venomDrip": {
+    "timelineMs": 3500,
+    "fraction": 0.5,
+    "frame": "fa6b308d"
+  },
+  "seatFlair:vortexAmber": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "bb4b1911"
+  },
+  "seatFlair:vortexBlue": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "10e410c1"
+  },
+  "seatFlair:vortexGray": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "444906b5"
+  },
+  "seatFlair:vortexGreen": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "82abbe99"
+  },
+  "seatFlair:vortexIndigo": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "79cbdd05"
+  },
+  "seatFlair:vortexOrange": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "a6ee1b79"
+  },
+  "seatFlair:vortexPink": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "4db76475"
+  },
+  "seatFlair:vortexPurple": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "2fbfaf41"
+  },
+  "seatFlair:vortexRed": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "0b4fa305"
+  },
+  "seatFlair:vortexTeal": {
+    "timelineMs": 4000,
+    "fraction": 0.5,
+    "frame": "a8bcd859"
+  },
+  "seatFlair:waveAmber": {
+    "timelineMs": 4200,
+    "fraction": 0.5,
+    "frame": "a6080113"
+  },
+  "seatFlair:waveBlue": {
+    "timelineMs": 4200,
+    "fraction": 0.5,
+    "frame": "cfeb70a5"
+  },
+  "seatFlair:waveGray": {
+    "timelineMs": 4200,
+    "fraction": 0.5,
+    "frame": "8e5e6964"
+  },
+  "seatFlair:waveGreen": {
+    "timelineMs": 4200,
+    "fraction": 0.5,
+    "frame": "9136a64b"
+  },
+  "seatFlair:waveIndigo": {
+    "timelineMs": 4200,
+    "fraction": 0.5,
+    "frame": "e0b716a0"
+  },
+  "seatFlair:waveOrange": {
+    "timelineMs": 4200,
+    "fraction": 0.5,
+    "frame": "4cbefb20"
+  },
+  "seatFlair:wavePink": {
+    "timelineMs": 4200,
+    "fraction": 0.5,
+    "frame": "3e87eba0"
+  },
+  "seatFlair:wavePurple": {
+    "timelineMs": 4200,
+    "fraction": 0.5,
+    "frame": "47e6b6fa"
+  },
+  "seatFlair:waveRed": {
+    "timelineMs": 4200,
+    "fraction": 0.5,
+    "frame": "4577d90f"
+  },
+  "seatFlair:waveTeal": {
+    "timelineMs": 4200,
+    "fraction": 0.5,
+    "frame": "05a12c6c"
+  },
+  "seatFlair:willowWisp": {
+    "timelineMs": 5000,
+    "fraction": 0.5,
+    "frame": "2764fe33"
+  },
+  "seatFlair:windGust": {
+    "timelineMs": 3000,
+    "fraction": 0.5,
+    "frame": "9fd127fd"
+  },
+  "seatAnimation:auroraWaveEnter": {
+    "timelineMs": 2400,
+    "fraction": 0.54,
+    "frame": "1955d7e4"
+  },
+  "seatAnimation:batSwarmEnter": {
+    "timelineMs": 2550,
+    "fraction": 0.64,
+    "frame": "cbf3cdd8"
+  },
+  "seatAnimation:bloodMistEnter": {
+    "timelineMs": 1320,
+    "fraction": 0.46,
+    "frame": "d3dfc5fe"
+  },
+  "seatAnimation:bloodMoonRise": {
+    "timelineMs": 4000,
+    "fraction": 0.62,
+    "frame": "6092e312"
+  },
+  "seatAnimation:bloomAmberEnter": {
+    "timelineMs": 2500,
+    "fraction": 0.6,
+    "frame": "0e885d35"
+  },
+  "seatAnimation:bloomBlueEnter": {
+    "timelineMs": 2500,
+    "fraction": 0.6,
+    "frame": "0e885d35"
+  },
+  "seatAnimation:bloomGrayEnter": {
+    "timelineMs": 2500,
+    "fraction": 0.6,
+    "frame": "0e885d35"
+  },
+  "seatAnimation:bloomGreenEnter": {
+    "timelineMs": 2500,
+    "fraction": 0.6,
+    "frame": "0e885d35"
+  },
+  "seatAnimation:bloomIndigoEnter": {
+    "timelineMs": 2500,
+    "fraction": 0.6,
+    "frame": "0e885d35"
+  },
+  "seatAnimation:bloomOrangeEnter": {
+    "timelineMs": 2500,
+    "fraction": 0.6,
+    "frame": "0e885d35"
+  },
+  "seatAnimation:bloomPinkEnter": {
+    "timelineMs": 2500,
+    "fraction": 0.6,
+    "frame": "0e885d35"
+  },
+  "seatAnimation:bloomPurpleEnter": {
+    "timelineMs": 2500,
+    "fraction": 0.6,
+    "frame": "0e885d35"
+  },
+  "seatAnimation:bloomRedEnter": {
+    "timelineMs": 2500,
+    "fraction": 0.6,
+    "frame": "0e885d35"
+  },
+  "seatAnimation:bloomTealEnter": {
+    "timelineMs": 2500,
+    "fraction": 0.6,
+    "frame": "0e885d35"
+  },
+  "seatAnimation:blurAmberEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "79db5e31"
+  },
+  "seatAnimation:blurBlueEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "79db5e31"
+  },
+  "seatAnimation:blurGrayEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "79db5e31"
+  },
+  "seatAnimation:blurGreenEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "79db5e31"
+  },
+  "seatAnimation:blurIndigoEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "79db5e31"
+  },
+  "seatAnimation:blurOrangeEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "79db5e31"
+  },
+  "seatAnimation:blurPinkEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "79db5e31"
+  },
+  "seatAnimation:blurPurpleEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "79db5e31"
+  },
+  "seatAnimation:blurRedEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "79db5e31"
+  },
+  "seatAnimation:blurTealEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "79db5e31"
+  },
+  "seatAnimation:bounceAmberEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.5,
+    "frame": "80b311a0"
+  },
+  "seatAnimation:bounceBlueEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.5,
+    "frame": "80b311a0"
+  },
+  "seatAnimation:bounceGrayEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.5,
+    "frame": "80b311a0"
+  },
+  "seatAnimation:bounceGreenEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.5,
+    "frame": "80b311a0"
+  },
+  "seatAnimation:bounceIndigoEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.5,
+    "frame": "80b311a0"
+  },
+  "seatAnimation:bounceOrangeEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.5,
+    "frame": "80b311a0"
+  },
+  "seatAnimation:bouncePinkEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.5,
+    "frame": "80b311a0"
+  },
+  "seatAnimation:bouncePurpleEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.5,
+    "frame": "80b311a0"
+  },
+  "seatAnimation:bounceRedEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.5,
+    "frame": "80b311a0"
+  },
+  "seatAnimation:bounceTealEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.5,
+    "frame": "80b311a0"
+  },
+  "seatAnimation:cardReveal": {
+    "timelineMs": 4000,
+    "fraction": 0.64,
+    "frame": "935a5ca6"
+  },
+  "seatAnimation:chainBreakEnter": {
+    "timelineMs": 2400,
+    "fraction": 0.46,
+    "frame": "352aec73"
+  },
+  "seatAnimation:clockworkEnter": {
+    "timelineMs": 2550,
+    "fraction": 0.62,
+    "frame": "b2e2457f"
+  },
+  "seatAnimation:crowFlockEnter": {
+    "timelineMs": 2550,
+    "fraction": 0.64,
+    "frame": "cbf3cdd8"
+  },
+  "seatAnimation:crystalFormEnter": {
+    "timelineMs": 2250,
+    "fraction": 0.4,
+    "frame": "0c8e4bdd"
+  },
+  "seatAnimation:darkPortalEnter": {
+    "timelineMs": 2400,
+    "fraction": 0.46,
+    "frame": "4448eec0"
+  },
+  "seatAnimation:dawnBreak": {
+    "timelineMs": 4000,
+    "fraction": 0.54,
+    "frame": "15f309a0"
+  },
+  "seatAnimation:duskFadeEnter": {
+    "timelineMs": 2400,
+    "fraction": 0.46,
+    "frame": "02546dd5"
+  },
+  "seatAnimation:emberTrailEnter": {
+    "timelineMs": 2400,
+    "fraction": 0.46,
+    "frame": "02546dd5"
+  },
+  "seatAnimation:fadeAmberEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "7fe916b1"
+  },
+  "seatAnimation:fadeBlueEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "7fe916b1"
+  },
+  "seatAnimation:fadeGrayEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "7fe916b1"
+  },
+  "seatAnimation:fadeGreenEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "7fe916b1"
+  },
+  "seatAnimation:fadeIndigoEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "7fe916b1"
+  },
+  "seatAnimation:fadeOrangeEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "7fe916b1"
+  },
+  "seatAnimation:fadePinkEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "7fe916b1"
+  },
+  "seatAnimation:fadePurpleEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "7fe916b1"
+  },
+  "seatAnimation:fadeRedEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "7fe916b1"
+  },
+  "seatAnimation:fadeTealEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "7fe916b1"
+  },
+  "seatAnimation:fireRebirthEnter": {
+    "timelineMs": 2400,
+    "fraction": 0.46,
+    "frame": "02546dd5"
+  },
+  "seatAnimation:flipAmberEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "63eed186"
+  },
+  "seatAnimation:flipBlueEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "63eed186"
+  },
+  "seatAnimation:flipGrayEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "63eed186"
+  },
+  "seatAnimation:flipGreenEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "63eed186"
+  },
+  "seatAnimation:flipIndigoEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "63eed186"
+  },
+  "seatAnimation:flipOrangeEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "63eed186"
+  },
+  "seatAnimation:flipPinkEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "63eed186"
+  },
+  "seatAnimation:flipPurpleEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "63eed186"
+  },
+  "seatAnimation:flipRedEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "63eed186"
+  },
+  "seatAnimation:flipTealEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "63eed186"
+  },
+  "seatAnimation:frostShatterEnter": {
+    "timelineMs": 2400,
+    "fraction": 0.54,
+    "frame": "0bb7f881"
+  },
+  "seatAnimation:ghostPhaseEnter": {
+    "timelineMs": 3000,
+    "fraction": 0.3,
+    "frame": "88da66fd"
+  },
+  "seatAnimation:gravityWellEnter": {
+    "timelineMs": 2400,
+    "fraction": 0.46,
+    "frame": "4448eec0"
+  },
+  "seatAnimation:guardShield": {
+    "timelineMs": 4000,
+    "fraction": 0.66,
+    "frame": "a27cc760"
+  },
+  "seatAnimation:hunterShot": {
+    "timelineMs": 4000,
+    "fraction": 0.66,
+    "frame": "02f88d9b"
+  },
+  "seatAnimation:inkArrival": {
+    "timelineMs": 2800,
+    "fraction": 0.54,
+    "frame": "7412a6bf"
+  },
+  "seatAnimation:inkSplashEnter": {
+    "timelineMs": 1320,
+    "fraction": 0.46,
+    "frame": "d3dfc5fe"
+  },
+  "seatAnimation:lavaCrackEnter": {
+    "timelineMs": 2400,
+    "fraction": 0.54,
+    "frame": "1955d7e4"
+  },
+  "seatAnimation:lightningAmberEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.65,
+    "frame": "2677438e"
+  },
+  "seatAnimation:lightningBlueEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.65,
+    "frame": "2677438e"
+  },
+  "seatAnimation:lightningGrayEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.65,
+    "frame": "2677438e"
+  },
+  "seatAnimation:lightningGreenEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.65,
+    "frame": "2677438e"
+  },
+  "seatAnimation:lightningIndigoEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.65,
+    "frame": "2677438e"
+  },
+  "seatAnimation:lightningOrangeEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.65,
+    "frame": "2677438e"
+  },
+  "seatAnimation:lightningPinkEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.65,
+    "frame": "2677438e"
+  },
+  "seatAnimation:lightningPurpleEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.65,
+    "frame": "2677438e"
+  },
+  "seatAnimation:lightningRedEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.65,
+    "frame": "2677438e"
+  },
+  "seatAnimation:lightningTealEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.65,
+    "frame": "2677438e"
+  },
+  "seatAnimation:mirageFadeEnter": {
+    "timelineMs": 3000,
+    "fraction": 0.3,
+    "frame": "5bd5c9f1"
+  },
+  "seatAnimation:mirrorCrackEnter": {
+    "timelineMs": 2400,
+    "fraction": 0.4,
+    "frame": "57d5bf88"
+  },
+  "seatAnimation:moonriseEnter": {
+    "timelineMs": 2250,
+    "fraction": 0.46,
+    "frame": "483db0a7"
+  },
+  "seatAnimation:mysticSealEnter": {
+    "timelineMs": 2400,
+    "fraction": 0.46,
+    "frame": "4448eec0"
+  },
+  "seatAnimation:nightFall": {
+    "timelineMs": 4000,
+    "fraction": 0.7,
+    "frame": "144dbe10"
+  },
+  "seatAnimation:oceanSurgeEnter": {
+    "timelineMs": 2250,
+    "fraction": 0.4,
+    "frame": "0c8e4bdd"
+  },
+  "seatAnimation:petalStormEnter": {
+    "timelineMs": 1320,
+    "fraction": 0.4,
+    "frame": "d5006420"
+  },
+  "seatAnimation:phoenixAshEnter": {
+    "timelineMs": 1320,
+    "fraction": 0.4,
+    "frame": "d5006420"
+  },
+  "seatAnimation:poisonDripEnter": {
+    "timelineMs": 1320,
+    "fraction": 0.4,
+    "frame": "d5006420"
+  },
+  "seatAnimation:popAmberEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.5,
+    "frame": "2c83cb26"
+  },
+  "seatAnimation:popBlueEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.5,
+    "frame": "2c83cb26"
+  },
+  "seatAnimation:popGrayEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.5,
+    "frame": "2c83cb26"
+  },
+  "seatAnimation:popGreenEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.5,
+    "frame": "2c83cb26"
+  },
+  "seatAnimation:popIndigoEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.5,
+    "frame": "2c83cb26"
+  },
+  "seatAnimation:popOrangeEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.5,
+    "frame": "2c83cb26"
+  },
+  "seatAnimation:popPinkEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.5,
+    "frame": "2c83cb26"
+  },
+  "seatAnimation:popPurpleEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.5,
+    "frame": "2c83cb26"
+  },
+  "seatAnimation:popRedEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.5,
+    "frame": "2c83cb26"
+  },
+  "seatAnimation:popTealEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.5,
+    "frame": "2c83cb26"
+  },
+  "seatAnimation:portalAmberEnter": {
+    "timelineMs": 1875,
+    "fraction": 0.5,
+    "frame": "5f6a50d9"
+  },
+  "seatAnimation:portalBlueEnter": {
+    "timelineMs": 1875,
+    "fraction": 0.5,
+    "frame": "5f6a50d9"
+  },
+  "seatAnimation:portalGrayEnter": {
+    "timelineMs": 1875,
+    "fraction": 0.5,
+    "frame": "5f6a50d9"
+  },
+  "seatAnimation:portalGreenEnter": {
+    "timelineMs": 1875,
+    "fraction": 0.5,
+    "frame": "5f6a50d9"
+  },
+  "seatAnimation:portalIndigoEnter": {
+    "timelineMs": 1875,
+    "fraction": 0.5,
+    "frame": "5f6a50d9"
+  },
+  "seatAnimation:portalOrangeEnter": {
+    "timelineMs": 1875,
+    "fraction": 0.5,
+    "frame": "5f6a50d9"
+  },
+  "seatAnimation:portalPinkEnter": {
+    "timelineMs": 1875,
+    "fraction": 0.5,
+    "frame": "5f6a50d9"
+  },
+  "seatAnimation:portalPurpleEnter": {
+    "timelineMs": 1875,
+    "fraction": 0.5,
+    "frame": "5f6a50d9"
+  },
+  "seatAnimation:portalRedEnter": {
+    "timelineMs": 1875,
+    "fraction": 0.5,
+    "frame": "5f6a50d9"
+  },
+  "seatAnimation:portalTealEnter": {
+    "timelineMs": 1875,
+    "fraction": 0.5,
+    "frame": "5f6a50d9"
+  },
+  "seatAnimation:prismRefractEnter": {
+    "timelineMs": 1320,
+    "fraction": 0.4,
+    "frame": "d5006420"
+  },
+  "seatAnimation:runeActivateEnter": {
+    "timelineMs": 2400,
+    "fraction": 0.46,
+    "frame": "4448eec0"
+  },
+  "seatAnimation:sandstormEnter": {
+    "timelineMs": 1320,
+    "fraction": 0.4,
+    "frame": "d5006420"
+  },
+  "seatAnimation:seerVision": {
+    "timelineMs": 3400,
+    "fraction": 0.74,
+    "frame": "f0e07750"
+  },
+  "seatAnimation:serpentCoilEnter": {
+    "timelineMs": 2400,
+    "fraction": 0.46,
+    "frame": "352aec73"
+  },
+  "seatAnimation:shadowStepEnter": {
+    "timelineMs": 2400,
+    "fraction": 0.4,
+    "frame": "57d5bf88"
+  },
+  "seatAnimation:shadowVortexEnter": {
+    "timelineMs": 2400,
+    "fraction": 0.54,
+    "frame": "0bb7f881"
+  },
+  "seatAnimation:shatterAmberEnter": {
+    "timelineMs": 1662.5,
+    "fraction": 0.4,
+    "frame": "b927deea"
+  },
+  "seatAnimation:shatterBlueEnter": {
+    "timelineMs": 1662.5,
+    "fraction": 0.4,
+    "frame": "b927deea"
+  },
+  "seatAnimation:shatterGrayEnter": {
+    "timelineMs": 1662.5,
+    "fraction": 0.4,
+    "frame": "b927deea"
+  },
+  "seatAnimation:shatterGreenEnter": {
+    "timelineMs": 1662.5,
+    "fraction": 0.4,
+    "frame": "b927deea"
+  },
+  "seatAnimation:shatterIndigoEnter": {
+    "timelineMs": 1662.5,
+    "fraction": 0.4,
+    "frame": "b927deea"
+  },
+  "seatAnimation:shatterOrangeEnter": {
+    "timelineMs": 1662.5,
+    "fraction": 0.4,
+    "frame": "b927deea"
+  },
+  "seatAnimation:shatterPinkEnter": {
+    "timelineMs": 1662.5,
+    "fraction": 0.4,
+    "frame": "b927deea"
+  },
+  "seatAnimation:shatterPurpleEnter": {
+    "timelineMs": 1662.5,
+    "fraction": 0.4,
+    "frame": "b927deea"
+  },
+  "seatAnimation:shatterRedEnter": {
+    "timelineMs": 1662.5,
+    "fraction": 0.4,
+    "frame": "b927deea"
+  },
+  "seatAnimation:shatterTealEnter": {
+    "timelineMs": 1662.5,
+    "fraction": 0.4,
+    "frame": "b927deea"
+  },
+  "seatAnimation:slideDownAmberEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "cc601f9d"
+  },
+  "seatAnimation:slideDownBlueEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "cc601f9d"
+  },
+  "seatAnimation:slideDownGrayEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "cc601f9d"
+  },
+  "seatAnimation:slideDownGreenEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "cc601f9d"
+  },
+  "seatAnimation:slideDownIndigoEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "cc601f9d"
+  },
+  "seatAnimation:slideDownOrangeEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "cc601f9d"
+  },
+  "seatAnimation:slideDownPinkEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "cc601f9d"
+  },
+  "seatAnimation:slideDownPurpleEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "cc601f9d"
+  },
+  "seatAnimation:slideDownRedEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "cc601f9d"
+  },
+  "seatAnimation:slideDownTealEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "cc601f9d"
+  },
+  "seatAnimation:slideUpAmberEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "b73ca875"
+  },
+  "seatAnimation:slideUpBlueEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "b73ca875"
+  },
+  "seatAnimation:slideUpGrayEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "b73ca875"
+  },
+  "seatAnimation:slideUpGreenEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "b73ca875"
+  },
+  "seatAnimation:slideUpIndigoEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "b73ca875"
+  },
+  "seatAnimation:slideUpOrangeEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "b73ca875"
+  },
+  "seatAnimation:slideUpPinkEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "b73ca875"
+  },
+  "seatAnimation:slideUpPurpleEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "b73ca875"
+  },
+  "seatAnimation:slideUpRedEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "b73ca875"
+  },
+  "seatAnimation:slideUpTealEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "b73ca875"
+  },
+  "seatAnimation:sonicBoomEnter": {
+    "timelineMs": 2400,
+    "fraction": 0.46,
+    "frame": "4448eec0"
+  },
+  "seatAnimation:spinAmberEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "f15e6742"
+  },
+  "seatAnimation:spinBlueEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "f15e6742"
+  },
+  "seatAnimation:spinGrayEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "f15e6742"
+  },
+  "seatAnimation:spinGreenEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "f15e6742"
+  },
+  "seatAnimation:spinIndigoEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "f15e6742"
+  },
+  "seatAnimation:spinOrangeEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "f15e6742"
+  },
+  "seatAnimation:spinPinkEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "f15e6742"
+  },
+  "seatAnimation:spinPurpleEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "f15e6742"
+  },
+  "seatAnimation:spinRedEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "f15e6742"
+  },
+  "seatAnimation:spinTealEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.3,
+    "frame": "f15e6742"
+  },
+  "seatAnimation:spiralAmberEnter": {
+    "timelineMs": 2500,
+    "fraction": 0.3,
+    "frame": "0e6ca625"
+  },
+  "seatAnimation:spiralBlueEnter": {
+    "timelineMs": 2500,
+    "fraction": 0.3,
+    "frame": "0e6ca625"
+  },
+  "seatAnimation:spiralGrayEnter": {
+    "timelineMs": 2500,
+    "fraction": 0.3,
+    "frame": "0e6ca625"
+  },
+  "seatAnimation:spiralGreenEnter": {
+    "timelineMs": 2500,
+    "fraction": 0.3,
+    "frame": "0e6ca625"
+  },
+  "seatAnimation:spiralIndigoEnter": {
+    "timelineMs": 2500,
+    "fraction": 0.3,
+    "frame": "0e6ca625"
+  },
+  "seatAnimation:spiralOrangeEnter": {
+    "timelineMs": 2500,
+    "fraction": 0.3,
+    "frame": "0e6ca625"
+  },
+  "seatAnimation:spiralPinkEnter": {
+    "timelineMs": 2500,
+    "fraction": 0.3,
+    "frame": "0e6ca625"
+  },
+  "seatAnimation:spiralPurpleEnter": {
+    "timelineMs": 2500,
+    "fraction": 0.3,
+    "frame": "0e6ca625"
+  },
+  "seatAnimation:spiralRedEnter": {
+    "timelineMs": 2500,
+    "fraction": 0.3,
+    "frame": "0e6ca625"
+  },
+  "seatAnimation:spiralTealEnter": {
+    "timelineMs": 2500,
+    "fraction": 0.3,
+    "frame": "0e6ca625"
+  },
+  "seatAnimation:spiritChainEnter": {
+    "timelineMs": 2550,
+    "fraction": 0.62,
+    "frame": "b2e2457f"
+  },
+  "seatAnimation:spiritSummon": {
+    "timelineMs": 4000,
+    "fraction": 0.62,
+    "frame": "bab372f0"
+  },
+  "seatAnimation:starfallEnter": {
+    "timelineMs": 2250,
+    "fraction": 0.4,
+    "frame": "fcab2e92"
+  },
+  "seatAnimation:stormEyeEnter": {
+    "timelineMs": 2400,
+    "fraction": 0.54,
+    "frame": "1955d7e4"
+  },
+  "seatAnimation:throneArrival": {
+    "timelineMs": 2800,
+    "fraction": 0.64,
+    "frame": "a386d733"
+  },
+  "seatAnimation:thunderStrikeEnter": {
+    "timelineMs": 2400,
+    "fraction": 0.46,
+    "frame": "02546dd5"
+  },
+  "seatAnimation:tidalArrival": {
+    "timelineMs": 2800,
+    "fraction": 0.54,
+    "frame": "24266463"
+  },
+  "seatAnimation:tombRiseEnter": {
+    "timelineMs": 2250,
+    "fraction": 0.4,
+    "frame": "0c8e4bdd"
+  },
+  "seatAnimation:vineGrowEnter": {
+    "timelineMs": 2250,
+    "fraction": 0.4,
+    "frame": "0c8e4bdd"
+  },
+  "seatAnimation:voidTearEnter": {
+    "timelineMs": 3000,
+    "fraction": 0.3,
+    "frame": "30324a1a"
+  },
+  "seatAnimation:witchBrew": {
+    "timelineMs": 3600,
+    "fraction": 0.5,
+    "frame": "9ffbde66"
+  },
+  "seatAnimation:witchFireEnter": {
+    "timelineMs": 2400,
+    "fraction": 0.46,
+    "frame": "02546dd5"
+  },
+  "seatAnimation:wolfClawEnter": {
+    "timelineMs": 2400,
+    "fraction": 0.5,
+    "frame": "7279a0e9"
+  },
+  "seatAnimation:wolfKingEntry": {
+    "timelineMs": 3360,
+    "fraction": 0.7,
+    "frame": "db8cc20e"
+  },
+  "seatAnimation:wovenArrival": {
+    "timelineMs": 2800,
+    "fraction": 0.5,
+    "frame": "b2ba9749"
+  },
+  "seatAnimation:zoomInAmberEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "6095739e"
+  },
+  "seatAnimation:zoomInBlueEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "6095739e"
+  },
+  "seatAnimation:zoomInGrayEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "6095739e"
+  },
+  "seatAnimation:zoomInGreenEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "6095739e"
+  },
+  "seatAnimation:zoomInIndigoEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "6095739e"
+  },
+  "seatAnimation:zoomInOrangeEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "6095739e"
+  },
+  "seatAnimation:zoomInPinkEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "6095739e"
+  },
+  "seatAnimation:zoomInPurpleEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "6095739e"
+  },
+  "seatAnimation:zoomInRedEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "6095739e"
+  },
+  "seatAnimation:zoomInTealEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.2,
+    "frame": "6095739e"
+  },
+  "seatAnimation:zoomOutAmberEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.15,
+    "frame": "4f7e3a5a"
+  },
+  "seatAnimation:zoomOutBlueEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.15,
+    "frame": "4f7e3a5a"
+  },
+  "seatAnimation:zoomOutGrayEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.15,
+    "frame": "4f7e3a5a"
+  },
+  "seatAnimation:zoomOutGreenEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.15,
+    "frame": "4f7e3a5a"
+  },
+  "seatAnimation:zoomOutIndigoEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.15,
+    "frame": "4f7e3a5a"
+  },
+  "seatAnimation:zoomOutOrangeEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.15,
+    "frame": "4f7e3a5a"
+  },
+  "seatAnimation:zoomOutPinkEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.15,
+    "frame": "4f7e3a5a"
+  },
+  "seatAnimation:zoomOutPurpleEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.15,
+    "frame": "4f7e3a5a"
+  },
+  "seatAnimation:zoomOutRedEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.15,
+    "frame": "4f7e3a5a"
+  },
+  "seatAnimation:zoomOutTealEnter": {
+    "timelineMs": 2000,
+    "fraction": 0.15,
+    "frame": "4f7e3a5a"
+  }
+}

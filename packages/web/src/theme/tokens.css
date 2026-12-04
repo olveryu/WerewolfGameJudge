@@ -239,8 +239,8 @@
   --duration-gacha-epic: 500ms;
   --duration-gacha-mythic: 600ms;
   --delay-gacha-mythic: 200ms;
-  /* The multi-draw pack: the sealed bag's sway, a landed card's bob, a card settling back after
-   * a tilt, and the opening's fade out when it closes. */
+  /* The multi-draw pack: the sealed bag's sway, a landed card's bob and a card settling back
+   * after a tilt (the opening's close is the shared dialog's exit). */
   --duration-gacha-pack-sway: 5200ms;
   --duration-gacha-card-bob: 5600ms;
   /* How far apart in their bob neighbouring landed cards are (so they never bob in step). */

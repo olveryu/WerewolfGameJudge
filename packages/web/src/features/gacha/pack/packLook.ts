@@ -7,13 +7,13 @@
 import type { Rarity } from '@game-judge/game-engine/product/rewards';
 
 import type { RolePortraitImage } from '@/components/RolePortrait';
-import { GAME_ROLE_PORTRAITS } from '@/games/catalog';
 import {
   type CommonCardColorId,
   GOLDEN_PACK_PALETTES,
   NORMAL_PACK_PALETTES,
   type PackPaletteId,
-} from '@/routes/gacha/gachaPalette';
+} from '@/features/gacha/gachaPalette';
+import { GAME_ROLE_PORTRAITS } from '@/games/catalog';
 
 export type PackPool = 'normal' | 'golden';
 

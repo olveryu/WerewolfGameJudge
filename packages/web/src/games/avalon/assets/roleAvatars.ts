@@ -6,7 +6,7 @@ import {
   parseAvalonRoleId,
 } from '@game-judge/game-engine/games/avalon/public';
 
-import type { RolePortraitImage } from '@/components/RolePortrait';
+import { type RolePortraitImage, rolePortraitPool } from '@/components/RolePortrait';
 
 import assassin from '../../../../../../assets/avatars/web/assassin.webp';
 import loyal from '../../../../../../assets/avatars/web/loyal.webp';
@@ -29,9 +29,7 @@ const AVALON_ROLE_IMAGE_MAP: Readonly<Record<AvalonRoleId, string>> = {
 };
 
 /** Every Avalon role portrait: the pool a gacha pack's cover is drawn from. */
-export const AVALON_ROLE_PORTRAIT_IMAGES: readonly RolePortraitImage[] = Object.entries(
-  AVALON_ROLE_IMAGE_MAP,
-).map(([roleId, url]): RolePortraitImage => ({ gameType: 'avalon', roleId, url }));
+export const AVALON_ROLE_PORTRAIT_IMAGES = rolePortraitPool('avalon', AVALON_ROLE_IMAGE_MAP);
 
 /** Resolve Avalon role IDs to the game's hand-drawn role-card asset URLs. */
 export function getRoleAvatar(roleId: AvalonRoleId): string {

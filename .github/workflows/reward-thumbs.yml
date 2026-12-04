@@ -1,0 +1,66 @@
+name: Reward Thumbs Bake
+
+# Bakes the gacha reward cards' stills of seat flairs and seat entrances (scripts/reward-thumbs/).
+# Run it after a spec change fails the stills' drift gate
+# (packages/web/src/features/gacha/pack/__tests__/rewardStills.contract.test.ts); copy the
+# artifact's `assets/reward-thumbs/` files into the repository and update the manifest with `-u`.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'final (the committed 288px WebP) or candidates (192px PNG frames)'
+        required: true
+        default: final
+        type: choice
+        options: [final, candidates]
+      targets:
+        description: 'Comma list of <seatFlair|seatAnimation>:<id>; empty = every reward'
+        required: false
+        default: ''
+      fractions:
+        description: 'candidates mode: comma list of frame fractions in (0, 1)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  bake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Build web
+        run: |
+          VITE_CF_API_URL=http://127.0.0.1:8787 \
+          VITE_SENTRY_DSN='' \
+          pnpm --filter @game-judge/web run build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: node scripts/setup-d1-migrations.mjs
+      - name: Bake
+        env:
+          THUMB_MODE: ${{ inputs.mode }}
+          THUMB_TARGETS: ${{ inputs.targets }}
+          THUMB_FRACTIONS: ${{ inputs.fractions }}
+          THUMB_WORKERS: '3'
+        run: >
+          pnpm exec playwright test --config scripts/reward-thumbs/playwright.thumbs.config.ts
+          --shard=${{ matrix.shard }}/4 --pass-with-no-tests
+      - uses: actions/upload-artifact@v7
+        with:
+          name: reward-thumbs-${{ inputs.mode }}-${{ matrix.shard }}
+          path: |
+            assets/reward-thumbs/
+            reward-thumbs-out/
+          if-no-files-found: error

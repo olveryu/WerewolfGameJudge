@@ -386,8 +386,8 @@ export function editClientCatalog(content, { gameId, camel, pascal, features }) 
     /^@\/games\//,
   );
   const entry = hasStats
-    ? `{ home: ${camel}Home, AccountStats: ${pascal}StatsPanel }`
-    : `{ home: ${camel}Home }`;
+    ? `{ home: ${camel}Home, AccountStats: ${pascal}StatsPanel, rolePortraits: [] }`
+    : `{ home: ${camel}Home, rolePortraits: [] }`;
   return replaceOnce(
     file,
     withImport,

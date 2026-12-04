@@ -16,14 +16,19 @@ import { REWARD_POOL, SHARD_VALUES } from './catalog';
 /** Draw type: normal / golden. */
 export type DrawType = 'normal' | 'golden';
 
-/** How many consecutive draws without triggering high rarity before forced pity */
+/**
+ * How many consecutive draws without triggering high rarity before forced pity. It is also the
+ * size of a multi-draw: a pack is one pity window, so a full pack always holds a pity-tier card
+ * (「5 张 · 至少 1 张稀有以上」).
+ */
 export const PITY_THRESHOLD = 5;
 
 /**
- * A multi-draw opens one pack of this many cards: the pity window, so every pack holds a
- * pity-tier card (「5 张 · 至少 1 张稀有以上」).
+ * The ten-draw older clients can still send or replay while phase 1 is deployed: the worker
+ * serves it, the web client replays a pending one. Phase 2 deletes it once the worker's
+ * `legacy multi-draw count` log has stayed empty for 24h.
  */
-export const MAX_MULTI_DRAW = PITY_THRESHOLD;
+export const LEGACY_MULTI_DRAW = 10;
 
 /** Normal draw probabilities (%), total = 100 */
 export const NORMAL_RATES: Readonly<Record<Rarity, number>> = {

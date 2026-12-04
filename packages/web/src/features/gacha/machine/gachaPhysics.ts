@@ -398,14 +398,14 @@ export class GachaPhysics {
     this.enterPhase(PHASE.GATE_OPEN);
   }
 
-  /** Forces the lowest dome ball (optionally skipping floor balls) through the gate. */
-  private forceOut(data: number[], skipFloor: boolean): number {
+  /** Forces the lowest dome ball through the gate. */
+  private forceOut(data: number[]): number {
     let lowest = -1;
     let lowestY = -9999;
     for (let i = 0; i < NUM_BALLS; i++) {
       const base = i * BALL_STRIDE;
       const flags = at(data, base + 5);
-      if (hasFlag(flags, F_ESCAPED) || (skipFloor && hasFlag(flags, F_ON_FLOOR))) continue;
+      if (hasFlag(flags, F_ESCAPED)) continue;
       if (at(data, base + 1) > lowestY) {
         lowestY = at(data, base + 1);
         lowest = i;
@@ -424,7 +424,7 @@ export class GachaPhysics {
       }
     }
     if (found < 0 && this.phaseTimer > 2.5) {
-      found = this.forceOut(data, false);
+      found = this.forceOut(data);
       if (found >= 0) {
         const base = found * BALL_STRIDE;
         data[base] = HOLE_CX;

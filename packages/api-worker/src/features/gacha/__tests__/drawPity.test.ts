@@ -1,7 +1,7 @@
 /** Five-pull pity on the draw route: the stored count, the 「保底」 tag and the history row. */
 
 import {
-  MAX_MULTI_DRAW,
+  LEGACY_MULTI_DRAW,
   parseGachaDrawResponse,
   PITY_THRESHOLD,
 } from '@game-judge/game-engine/product/rewards';
@@ -21,24 +21,24 @@ async function mintToken(userId: string): Promise<string> {
     .sign(new TextEncoder().encode(env.JWT_SECRET));
 }
 
-async function drawFive(token: string): Promise<Response> {
+async function draw(token: string, count: number): Promise<Response> {
   return SELF.fetch('https://test.local/api/gacha/draw', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({
       drawType: 'normal',
-      count: MAX_MULTI_DRAW,
+      count,
       idempotencyKey: crypto.randomUUID(),
     }),
   });
 }
 
-async function seedStats(normalPity: number): Promise<void> {
+async function seedStats(normalPity: number, normalDraws = PITY_THRESHOLD): Promise<void> {
   await env.DB.prepare(
     `INSERT INTO user_stats (user_id, normal_draws, normal_pity, updated_at)
      VALUES (?, ?, ?, datetime('now'))`,
   )
-    .bind(USER_ID, MAX_MULTI_DRAW, normalPity)
+    .bind(USER_ID, normalDraws, normalPity)
     .run();
 }
 
@@ -82,10 +82,10 @@ describe('gacha draw pity', () => {
     'a five-pull from stored count %i holds a rare+ card and tags only floor-raised cards',
     async (startPity) => {
       await seedStats(startPity);
-      const response = await drawFive(await mintToken(USER_ID));
+      const response = await draw(await mintToken(USER_ID), PITY_THRESHOLD);
       expect(response.status).toBe(200);
       const { results } = parseGachaDrawResponse(await response.json());
-      expect(results).toHaveLength(MAX_MULTI_DRAW);
+      expect(results).toHaveLength(PITY_THRESHOLD);
       expect(results.some((result) => result.rarity !== 'common')).toBe(true);
       if (startPity >= PITY_THRESHOLD - 1) {
         expect(results[0]?.rarity).not.toBe('common');
@@ -96,7 +96,7 @@ describe('gacha draw pity', () => {
       }
 
       const history = await readHistory();
-      expect(history).toHaveLength(MAX_MULTI_DRAW);
+      expect(history).toHaveLength(PITY_THRESHOLD);
       expect(history.map((row) => row.is_pity_triggered)).toEqual(
         results.map((result) => (result.isPityTriggered ? 1 : 0)),
       );
@@ -104,4 +104,20 @@ describe('gacha draw pity', () => {
       expect(await readPity()).toBeLessThan(PITY_THRESHOLD);
     },
   );
+
+  // Phase 1 still serves a ten-draw an older client sends or replays: every pity window in it
+  // holds its rare+ card, and the stored count stays in the new range.
+  it('serves a legacy ten-draw with one rare+ card per pity window', async () => {
+    await seedStats(0, LEGACY_MULTI_DRAW);
+    const response = await draw(await mintToken(USER_ID), LEGACY_MULTI_DRAW);
+    expect(response.status).toBe(200);
+    const { results } = parseGachaDrawResponse(await response.json());
+    expect(results).toHaveLength(LEGACY_MULTI_DRAW);
+    for (let start = 0; start < LEGACY_MULTI_DRAW; start += PITY_THRESHOLD) {
+      const window = results.slice(start, start + PITY_THRESHOLD);
+      expect(window.some((result) => result.rarity !== 'common')).toBe(true);
+    }
+    expect(await readHistory()).toHaveLength(LEGACY_MULTI_DRAW);
+    expect(await readPity()).toBeLessThan(PITY_THRESHOLD);
+  });
 });

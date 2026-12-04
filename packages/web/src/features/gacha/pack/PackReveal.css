@@ -22,7 +22,6 @@
 }
 
 .pack-stage {
-  --pack-spring: ease-out;
   --pack-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --pack-h: var(--size-pack-height);
   --pack-w: calc(var(--pack-h) * 0.69);
@@ -562,7 +561,7 @@
 
   .pack-card-tilt,
   .pack-card-pop {
-    transition: transform var(--duration-gacha-card-settle) var(--pack-spring);
+    transition: transform var(--duration-gacha-card-settle) var(--gacha-pack-spring);
   }
 
   .pack-card[data-dragging='true'] .pack-card-tilt {
@@ -608,11 +607,6 @@
     var(--shadow-pack-ring-thin) var(--card-edge),
     var(--shadow-pack-card) var(--gacha-pack-black-a45),
     var(--shadow-pack-card-near) var(--gacha-pack-black-a18);
-}
-
-.pack-card:focus-visible .pack-card-face {
-  outline: 2px solid var(--gacha-pack-ivory);
-  outline-offset: 3px;
 }
 
 .pack-card-window {
@@ -677,6 +671,11 @@
   font-size: var(--font-pack-label);
   font-weight: var(--weight-bold);
   color: var(--card-ink-muted);
+}
+
+/* A right-hand card keeps NEW / ◆ on its outer (right) edge; the middle card covers its left. */
+.pack-card[data-side='right'] .pack-card-meta {
+  flex-direction: row-reverse;
 }
 
 .pack-card-new {
@@ -754,6 +753,12 @@
   font-weight: var(--weight-bold);
   color: var(--gacha-pack-ink);
   transform: translateZ(calc(var(--card-w) * 0.14));
+}
+
+/* A left-hand card's top right is under the middle card: its 保底 moves to the outer corner. */
+.pack-card[data-side='left'] .pack-card-pity {
+  right: auto;
+  left: var(--space-medium);
 }
 
 /* Sheen: every card has one diagonal glint; foil and glitter grow with the tier. */

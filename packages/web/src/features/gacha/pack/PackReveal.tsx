@@ -11,39 +11,39 @@
  */
 import './PackReveal.css';
 
-import { MAX_MULTI_DRAW } from '@game-judge/game-engine/product/rewards';
+import { PITY_THRESHOLD } from '@game-judge/game-engine/product/rewards';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { AppDialog } from '@/components/AppDialog';
 import { Button } from '@/components/Button';
 import { RolePortrait } from '@/components/RolePortrait';
-import { rarityStarLabel, RARITY_VISUAL } from '@/config/rarityVisual';
+import { RARITY_VISUAL, rarityStarLabel } from '@/config/rarityVisual';
+import { applyPackPalette } from '@/features/gacha/gachaPalette';
+import { REWARD_TYPE_LABELS } from '@/features/gacha/rewardTypeLabels';
 import type { DrawResultItem } from '@/features/gacha/services/gachaApi';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
-import { getRewardDisplayName } from '@/routes/gacha/components/RewardPreview';
-import { applyPackPalette } from '@/routes/gacha/gachaPalette';
-import { REWARD_TYPE_LABELS } from '@/routes/gacha/rewardTypeLabels';
+import { getRewardDisplayName } from '@/features/product/model/rewardDisplayName';
 import { usePrefersReducedMotion } from '@/scene/usePrefersReducedMotion';
+import { TESTIDS } from '@/testids';
 import { gachaLog } from '@/utils/logger';
 
-import { PackCardArt } from './PackCardArt';
 import { dropShreds, scatterAsh } from './packAsh';
+import { PackCardArt } from './PackCardArt';
 import {
   dealEndMs,
-  PACK_EASE_OUT,
-  PACK_SPRING,
   PACK_TIMELINE,
   type PackPlacement,
   placeCards,
   rarityRank,
 } from './packChoreography';
+import { PACK_EASE_OUT, PACK_SPRING } from './packEasing';
 import { cardColorOf, type PackLook, type PackPool, pickPackLook } from './packLook';
 import { playPackSound } from './packSound';
 import { type PackGeometry, packGeometry, tearFrame } from './packTear';
 import { useCardTilt } from './useCardTilt';
 
-/** Only the seal's band (the top quarter) tears under a drag. */
+/** Only the seal's band (the top 26% of the bag, down to just under its seal) tears under a drag. */
 const TEAR_BAND = 0.26;
 /** A drag counts once it has moved this far; less is a tap. */
 const DRAG_SLOP_PX = 6;
@@ -54,7 +54,9 @@ const SHRED_STEP = 0.14;
 const LEGENDARY_RANK = rarityRank('legendary');
 
 type OpenVia = 'tear' | 'tap' | 'key' | 'skip';
-type Stage = 'sealed' | 'tearing' | 'torn' | 'dealing' | 'landed';
+/** What the player has done to the pack; dealing and landing also wait on the draw. */
+type HeldStage = 'sealed' | 'tearing' | 'torn' | 'landed';
+type Stage = HeldStage | 'dealing';
 
 interface PackRevealProps {
   readonly open: boolean;
@@ -74,13 +76,22 @@ interface PackRevealProps {
 }
 
 /**
- * The pack's spoken name. Only a full pack (`MAX_MULTI_DRAW` draws, one pity cycle) is sure to
+ * The pack's spoken name. Only a full pack (`PITY_THRESHOLD` draws, one pity cycle) is sure to
  * hold a pity-tier card; a smaller pack, drawn with the last few tickets, promises nothing.
  */
 function packLabel(pool: PackPool, count: number): string {
   const name = pool === 'golden' ? '打开黄金卡包' : '打开卡包';
-  if (count !== MAX_MULTI_DRAW) return `${name}：${count} 张`;
+  if (count !== PITY_THRESHOLD) return `${name}：${count} 张`;
   return `${name}：${count} 张，至少 1 张${pool === 'golden' ? '史诗' : '稀有'}以上`;
+}
+
+/**
+ * Which side of the spread a card lies on. The cards overlap toward the middle, so a card's own
+ * marks (保底, NEW / ◆) sit on its outer edge, where no neighbour covers them.
+ */
+function slotSide(x: number): 'left' | 'centre' | 'right' {
+  if (x < 0) return 'left';
+  return x > 0 ? 'right' : 'centre';
 }
 
 function cardLabel(item: DrawResultItem, name: string): string {
@@ -124,10 +135,13 @@ export function PackReveal({
   const reducedMotion = usePrefersReducedMotion();
   // Picked once, when the pack appears and before the draw returns; it never changes after.
   const [look] = useState<PackLook>(() => pickPackLook(pool));
-  const [stage, setStage] = useState<Stage>(() =>
+  const [held, setStage] = useState<HeldStage>(() =>
     reopened && results !== null ? 'landed' : 'sealed',
   );
   const [skipRequested, setSkipRequested] = useState(false);
+  // A torn pack deals once the draw is confirmed; a skipped one lands then instead.
+  const stage: Stage =
+    held === 'torn' && results !== null ? (skipRequested ? 'landed' : 'dealing') : held;
 
   const rootRef = useRef<HTMLDivElement>(null);
   const packRef = useRef<HTMLDivElement>(null);
@@ -162,8 +176,9 @@ export function PackReveal({
   // The tear's frame loop and the landing timer; both stop when the cards land or the pack leaves.
   const frameRef = useRef<number | null>(null);
   const timerRef = useRef<number | null>(null);
-  const openedAtRef = useRef(performance.now());
+  const openedAtRef = useRef<number | null>(null);
   const viaRef = useRef<OpenVia>('tap');
+  const takeRef = useRef<HTMLButtonElement>(null);
 
   const placement = results === null ? null : placeCards(results.map((item) => item.rarity));
   const nameOf = (item: DrawResultItem): string =>
@@ -233,7 +248,6 @@ export function PackReveal({
   useLayoutEffect(() => {
     const stageRoot = element(rootRef, 'stage');
     applyPackPalette(stageRoot);
-    stageRoot.style.setProperty('--pack-spring', PACK_SPRING);
     if (stage === 'landed') return;
     const pack = element(packRef, 'pack');
     geometryRef.current = packGeometry(pack.offsetWidth, pack.offsetHeight);
@@ -245,8 +259,9 @@ export function PackReveal({
     setStage('tearing');
     const from = tearPeakRef.current;
     const duration = PACK_TIMELINE.tearBase + (1 - from) * PACK_TIMELINE.tearSpan;
-    const startedAt = performance.now();
+    let startedAt: number | null = null;
     const step = (now: number) => {
+      startedAt ??= now;
       const k = Math.min((now - startedAt) / duration, 1);
       const eased = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
       advanceTear(from + (1 - from) * eased);
@@ -297,7 +312,10 @@ export function PackReveal({
     timerRef.current = null;
   };
 
-  useEffect(() => stopRunning, []);
+  useEffect(() => {
+    openedAtRef.current = performance.now();
+    return stopRunning;
+  }, []);
 
   const land = (): void => {
     stopRunning();
@@ -310,26 +328,31 @@ export function PackReveal({
   /** 跳过: the cards land as soon as the draw is confirmed (at once when it already is). */
   const skip = (): void => {
     if (stage === 'landed') return;
+    if (stage === 'dealing') {
+      land();
+      return;
+    }
     if (stage === 'sealed') viaRef.current = 'skip';
     stopRunning();
     setSkipRequested(true);
     setStage('torn');
   };
 
-  // Torn and confirmed: deal the cards (or land them when skipping).
+  // Torn and confirmed: deal the cards (a skipped pack has landed already).
   useEffect(() => {
-    if (stage !== 'torn' || results === null || placement === null) return;
+    if (held !== 'torn' || results === null || placement === null) return;
+    const openedAt = openedAtRef.current;
+    if (openedAt === null) throw new Error('[FAIL-FAST] The pack opened before it appeared');
     gachaLog.info('pack opened', {
       drawType: pool,
       count: results.length,
       via: viaRef.current,
-      msToOpen: Math.round(performance.now() - openedAtRef.current),
+      msToOpen: Math.round(performance.now() - openedAt),
     });
     if (skipRequested) {
-      land();
+      onLanded();
       return;
     }
-    setStage('dealing');
     const pack = element(packRef, 'pack');
     const cards = element(cardsRef, 'cards');
     if (reducedMotion) {
@@ -465,12 +488,14 @@ export function PackReveal({
     for (const animation of scatterAsh(element(rootRef, 'stage'), PACK_TIMELINE.ashAt))
       track(animation);
     timerRef.current = window.setTimeout(land, dealEndMs(results.length));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per opening: it moves `stage` on to dealing, and the handlers it reads are this render's
-  }, [stage, results]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per opening, when the torn pack's draw is confirmed; the handlers it reads are this render's
+  }, [held, results]);
 
   // Landed: the key comes in, the top card (legendary and above) shines once with a chime.
   useEffect(() => {
     if (stage !== 'landed' || placement === null || results === null) return;
+    // The opener is gone once the cards land: focus moves to the dialog's one action.
+    element(takeRef, '收下').focus();
     if (reducedMotion || reopened) return;
     track(
       element(keyRef, 'key').animate(
@@ -531,32 +556,32 @@ export function PackReveal({
     const drag = dragRef.current;
     dragRef.current = null;
     if (drag === null || stage !== 'sealed') return;
-    if (drag.moved && drag.inBand && !reducedMotion) {
-      if (tearPeakRef.current >= TEAR_FINISH_AT) {
-        viaRef.current = 'tear';
-        finishTear();
-      } else {
-        element(swayRef, 'sway').dataset['paused'] = 'false';
-      }
+    if (!drag.moved) {
+      startOpen('tap');
       return;
     }
-    startOpen('tap');
+    // A swipe opens the pack only along the tear band, and only once torn far enough.
+    if (drag.inBand && !reducedMotion && tearPeakRef.current >= TEAR_FINISH_AT) {
+      viaRef.current = 'tear';
+      finishTear();
+      return;
+    }
+    element(swayRef, 'sway').dataset['paused'] = 'false';
   };
   const onPackKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
     startOpen('key');
   };
+  /** A drag the browser took away (pointercancel, or capture lost without a pointerup). */
   const onPackPointerCancel = () => {
+    if (dragRef.current === null) return;
     dragRef.current = null;
     if (stage === 'sealed') element(swayRef, 'sway').dataset['paused'] = 'false';
   };
 
   const landed = stage === 'landed';
-  const announcement =
-    landed && results !== null
-      ? `开包完成：${results.map((item) => `${nameOf(item)}，${RARITY_VISUAL[item.rarity].label}`).join('；')}`
-      : '';
+  const announcement = landed && results !== null ? `开包完成，${results.length} 张卡已展开` : '';
   const golden = look.pool === 'golden';
   const variant = golden ? '黄金' : '月夜';
   const packName = golden ? '黄金卡包' : '卡包';
@@ -578,7 +603,7 @@ export function PackReveal({
         <AppDialog.Positioner placement="fill">
           <AppDialog.Content
             className="pack-reveal"
-            data-testid="gacha-pack-reveal"
+            data-testid={TESTIDS.gachaPackReveal}
             data-stage={stage}
           >
             <div ref={rootRef} className="pack-stage">
@@ -694,6 +719,7 @@ export function PackReveal({
                     onPointerMove={onPackPointerMove}
                     onPointerUp={onPackPointerUp}
                     onPointerCancel={onPackPointerCancel}
+                    onLostPointerCapture={onPackPointerCancel}
                     onKeyDown={onPackKeyDown}
                   />
                 </div>
@@ -721,9 +747,9 @@ export function PackReveal({
                         data-color={cardColorOf(item.rarity, item.rewardId) ?? undefined}
                         data-landed={landed}
                         data-dragging="false"
+                        data-side={slotSide(slot.x)}
                         role="img"
                         aria-label={cardLabel(item, name)}
-                        tabIndex={landed ? 0 : -1}
                         style={{
                           '--slot-x': String(slot.x),
                           '--slot-y': String(slot.y),
@@ -735,6 +761,7 @@ export function PackReveal({
                         onPointerMove={tilt.onPointerMove}
                         onPointerUp={tilt.onPointerUp}
                         onPointerCancel={tilt.onPointerCancel}
+                        onLostPointerCapture={tilt.onPointerCancel}
                       >
                         <div className="pack-card-bob">
                           <div className="pack-card-tilt">
@@ -782,12 +809,13 @@ export function PackReveal({
                   })}
               </div>
               <div ref={keyRef} className="pack-key">
+                {/* Distinct keys: a held Enter on 跳过 cannot carry over to 收下 and close the pack. */}
                 {landed ? (
-                  <Button size="lg" onClick={onClose}>
+                  <Button key="take" ref={takeRef} size="lg" onClick={onClose}>
                     收下
                   </Button>
                 ) : (
-                  <Button size="lg" variant="secondary" onClick={skip}>
+                  <Button key="skip" size="lg" variant="secondary" onClick={skip}>
                     跳过
                   </Button>
                 )}

@@ -12,6 +12,14 @@ export interface RolePortraitImage {
   readonly url: string;
 }
 
+/** Every portrait in a game's role → art map: the game's pool for the gacha pack's cover. */
+export function rolePortraitPool(
+  gameType: GameType,
+  imageByRole: Readonly<Record<string, string>>,
+): readonly RolePortraitImage[] {
+  return Object.entries(imageByRole).map(([roleId, url]) => ({ gameType, roleId, url }));
+}
+
 /** Logs a role portrait that failed to load: the one failure record for every portrait image. */
 export function logRolePortraitFailure(image: RolePortraitImage): void {
   assetLog.warn('角色立绘加载失败', {

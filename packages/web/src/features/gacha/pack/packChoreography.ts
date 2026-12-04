@@ -2,7 +2,11 @@
  * The pack opening's timeline, spring and card layout (approved prototype v4): one
  * source for every script-timed duration of the opening, read by `PackReveal` and its tests.
  */
-import type { Rarity } from '@game-judge/game-engine/product/rewards';
+import {
+  LEGACY_MULTI_DRAW,
+  PITY_THRESHOLD,
+  type Rarity,
+} from '@game-judge/game-engine/product/rewards';
 
 /** Opening timeline in ms, from the moment the bag opens (CI frame-by-frame of the reference). */
 export const PACK_TIMELINE = {
@@ -40,25 +44,6 @@ export const PACK_TIMELINE = {
 export function dealEndMs(count: number): number {
   return PACK_TIMELINE.dealAt + (count - 1) * PACK_TIMELINE.dealGap + PACK_TIMELINE.deal;
 }
-
-/** Damped spring (ζ 0.42, about 20% overshoot) sampled into a CSS `linear()` easing. */
-function springEasing(zeta = 0.42, points = 40): string {
-  const omega = 2 * Math.PI * 1.55;
-  const damped = omega * Math.sqrt(1 - zeta * zeta);
-  const stops: string[] = [];
-  for (let index = 0; index <= points; index++) {
-    const t = index / points;
-    const x =
-      1 -
-      Math.exp(-zeta * omega * t) *
-        (Math.cos(damped * t) + ((zeta * omega) / damped) * Math.sin(damped * t));
-    stops.push(index === points ? '1' : x.toFixed(3));
-  }
-  return `linear(${stops.join(',')})`;
-}
-
-export const PACK_SPRING = springEasing();
-export const PACK_EASE_OUT = 'cubic-bezier(.22,1,.36,1)';
 
 /** A landing slot in card widths and heights from the stage centre, with its tilt in degrees. */
 export interface PackSlot {
@@ -122,8 +107,6 @@ const PACK_LAYOUTS: Readonly<Record<number, PackLayout>> = {
   },
 };
 
-/** The most cards a replayed legacy draw holds (phase 1 still accepts the old ten-draw). */
-const LEGACY_MAX_CARDS = 10;
 /** A legacy draw's cards, shrunk to fit two columns on a phone. */
 const LEGACY_CARD_SCALE = 0.5;
 
@@ -148,7 +131,7 @@ function legacyLayout(count: number): PackLayout {
 function layoutFor(count: number): PackLayout {
   const layout = PACK_LAYOUTS[count];
   if (layout !== undefined) return layout;
-  if (count > 5 && count <= LEGACY_MAX_CARDS) return legacyLayout(count);
+  if (count > PITY_THRESHOLD && count <= LEGACY_MULTI_DRAW) return legacyLayout(count);
   throw new Error(`[FAIL-FAST] No pack layout for ${count} cards`);
 }
 

@@ -3,7 +3,6 @@
  * `${prefix}${Colour}` like the reward catalog (e.g. `pulseRed`, `auroraTeal`).
  */
 import type { FlairSpec } from '../flairSpec';
-
 import {
   breatheTemplate,
   driftTemplate,

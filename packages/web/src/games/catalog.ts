@@ -48,8 +48,11 @@ interface ClientGameModule {
   readonly AccountStats?: ComponentType<GameStatsProps>;
   /** The initial game selected by the account statistics picker. */
   readonly defaultAccountStats?: true;
-  /** Every role portrait the game owns: the pool a gacha card pack's cover is drawn from. */
-  readonly rolePortraits?: readonly RolePortraitImage[];
+  /**
+   * Every role portrait the game owns: the pool a gacha card pack's cover is drawn from. Required,
+   * so a new game decides it: `[]` while it has no final role art (placeholders never reach a pack).
+   */
+  readonly rolePortraits: readonly RolePortraitImage[];
 }
 
 const CLIENT_GAMES: { readonly [TGameType in GameType]: ClientGameModule } = {
@@ -65,28 +68,28 @@ const CLIENT_GAMES: { readonly [TGameType in GameType]: ClientGameModule } = {
     AccountStats: FibStatsPanel,
     rolePortraits: FIBKING_ROLE_PORTRAIT_IMAGES,
   },
-  pictionary: { home: pictionaryHome, AccountStats: PictionaryStatsPanel },
+  pictionary: { home: pictionaryHome, AccountStats: PictionaryStatsPanel, rolePortraits: [] },
   undercover: {
     home: undercoverHome,
     AccountStats: UndercoverStatsPanel,
     rolePortraits: UNDERCOVER_ROLE_PORTRAIT_IMAGES,
   },
-  drawguess: { home: drawGuessHome, AccountStats: DrawGuessStatsPanel },
-  storyrelay: { home: storyRelayHome, AccountStats: StoryRelayStatsPanel },
+  drawguess: { home: drawGuessHome, AccountStats: DrawGuessStatsPanel, rolePortraits: [] },
+  storyrelay: { home: storyRelayHome, AccountStats: StoryRelayStatsPanel, rolePortraits: [] },
   avalon: {
     home: avalonHome,
     loadAudioPreview: async () => createAvalonAudioPreview,
     AccountStats: AvalonStatsPanel,
     rolePortraits: AVALON_ROLE_PORTRAIT_IMAGES,
   },
-  spotmatch: { home: spotmatchHome, AccountStats: SpotmatchStatsPanel },
+  spotmatch: { home: spotmatchHome, AccountStats: SpotmatchStatsPanel, rolePortraits: [] },
   secrethitler: {
     home: secrethitlerHome,
     AccountStats: SecrethitlerStatsPanel,
     rolePortraits: SECRETHITLER_ROLE_PORTRAIT_IMAGES,
   },
-  decrypto: { home: decryptoHome, AccountStats: DecryptoStatsPanel },
-  toolbox: { home: toolboxHome },
+  decrypto: { home: decryptoHome, AccountStats: DecryptoStatsPanel, rolePortraits: [] },
+  toolbox: { home: toolboxHome, rolePortraits: [] },
 };
 
 export interface ClientGameModeOption extends GameModePresentation {
@@ -196,7 +199,7 @@ export interface ClientGameRolePortrait {
 /** Every game-owned role portrait with its game, in catalog order. */
 export const GAME_ROLE_PORTRAITS: readonly ClientGameRolePortrait[] = GAME_TYPES.flatMap(
   (gameType) =>
-    (CLIENT_GAMES[gameType].rolePortraits ?? []).map((image) => ({
+    CLIENT_GAMES[gameType].rolePortraits.map((image) => ({
       displayName: CLIENT_GAMES[gameType].home.mode.displayName,
       image,
     })),

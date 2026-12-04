@@ -1,7 +1,7 @@
 /** FibKing role-card image registry: the compressed 512px WebP portraits. */
 import type { FibRole } from '@game-judge/game-engine/games/fibking/public';
 
-import type { RolePortraitImage } from '@/components/RolePortrait';
+import { type RolePortraitImage, rolePortraitPool } from '@/components/RolePortrait';
 
 import fibber from '../../../../../../assets/avatars/web/fibber.webp';
 import guesser from '../../../../../../assets/avatars/web/guesser.webp';
@@ -27,6 +27,4 @@ export function getRolePortrait(roleId: FibRole): RolePortraitImage {
 export const FIBKING_ROLE_PORTRAITS: readonly string[] = Object.values(FIBKING_ROLE_IMAGE_MAP);
 
 /** Every Fibking role portrait: the pool a gacha pack's cover is drawn from. */
-export const FIBKING_ROLE_PORTRAIT_IMAGES: readonly RolePortraitImage[] = Object.entries(
-  FIBKING_ROLE_IMAGE_MAP,
-).map(([roleId, url]): RolePortraitImage => ({ gameType: 'fibking', roleId, url }));
+export const FIBKING_ROLE_PORTRAIT_IMAGES = rolePortraitPool('fibking', FIBKING_ROLE_IMAGE_MAP);

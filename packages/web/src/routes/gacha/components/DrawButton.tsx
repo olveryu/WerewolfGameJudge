@@ -1,6 +1,6 @@
 import './DrawButton.css';
 
-import { MAX_MULTI_DRAW } from '@game-judge/game-engine/product/rewards';
+import { PITY_THRESHOLD } from '@game-judge/game-engine/product/rewards';
 
 import { Pressable } from '@/components/Pressable';
 import IconSparkles from '~icons/ion/sparkles';
@@ -50,7 +50,7 @@ export function DrawButton({
           <span className="draw-button-note">券不足</span>
         ) : (
           multiPullCount !== undefined &&
-          multiPullCount < MAX_MULTI_DRAW && (
+          multiPullCount < PITY_THRESHOLD && (
             <span className="draw-button-note" data-partial="true">
               仅剩 {multiPullCount} 抽
             </span>

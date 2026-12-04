@@ -542,4 +542,6 @@ export const TESTIDS = {
   uiGalleryOverlay: (overlay: string) => `ui-gallery-overlay-${overlay}`,
   /** The fixed-data gacha result bench (/__bench/gacha-result), drawn under the result dialog. */
   gachaResultBenchRoot: 'gacha-result-bench-root',
+  /** The multi-draw card pack opening; its `data-stage` is sealed → tearing → dealing → landed. */
+  gachaPackReveal: 'gacha-pack-reveal',
 } as const;

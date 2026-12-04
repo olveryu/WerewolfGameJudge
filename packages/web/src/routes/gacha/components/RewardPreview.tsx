@@ -9,39 +9,11 @@ import { IonIcon } from '@/components/icons/IonIcon';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { ResidentAvatarTile } from '@/features/product/components/ResidentPreview';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
-import {
-  cosmeticName,
-  FLAIR_NAMES,
-  FRAME_NAMES,
-  NAME_STYLE_NAMES,
-  SEAT_ANIMATION_NAMES,
-} from '@/features/product/model/cosmeticNames';
+import { getRewardDisplayName } from '@/features/product/model/rewardDisplayName';
 import { type ResidentDecorations, resolveResidentDecorations } from '@/scene/residentDecorations';
 
 /** Built-in previews wear the wolf-paw default, keyed like the previous client. */
 const PREVIEW_USER_ID = 'preview';
-
-/** The display name of a drawn reward. */
-export function getRewardDisplayName(
-  productUi: ClientProductUi,
-  rewardType: RewardType,
-  rewardId: string,
-): string {
-  switch (rewardType) {
-    case 'avatar':
-      return productUi.getAvatarDisplayName(rewardId);
-    case 'frame':
-      return cosmeticName(FRAME_NAMES, rewardId);
-    case 'seatFlair':
-      return cosmeticName(FLAIR_NAMES, rewardId);
-    case 'nameStyle':
-      return cosmeticName(NAME_STYLE_NAMES, rewardId);
-    case 'seatAnimation':
-      return cosmeticName(SEAT_ANIMATION_NAMES, rewardId);
-    case 'roleRevealEffect':
-      return productUi.getRevealEffectPresentation(rewardId).label;
-  }
-}
 
 function residentsOf(
   productUi: ClientProductUi,

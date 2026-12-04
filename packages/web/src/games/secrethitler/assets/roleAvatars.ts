@@ -1,4 +1,4 @@
-import type { RolePortraitImage } from '@/components/RolePortrait';
+import { type RolePortraitImage, rolePortraitPool } from '@/components/RolePortrait';
 
 import fascist from '../../../../../../assets/avatars/web/fascist.webp';
 import hitler from '../../../../../../assets/avatars/web/hitler.webp';
@@ -31,6 +31,7 @@ export function getBoardRolePortraits(): readonly string[] {
 }
 
 /** Every Secret Hitler role portrait: the pool a gacha pack's cover is drawn from. */
-export const SECRETHITLER_ROLE_PORTRAIT_IMAGES: readonly RolePortraitImage[] = Object.entries(
+export const SECRETHITLER_ROLE_PORTRAIT_IMAGES = rolePortraitPool(
+  'secrethitler',
   SECRETHITLER_ROLE_IMAGE_MAP,
-).map(([roleId, url]): RolePortraitImage => ({ gameType: 'secrethitler', roleId, url }));
+);

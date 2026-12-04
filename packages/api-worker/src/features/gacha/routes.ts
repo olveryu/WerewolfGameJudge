@@ -23,12 +23,12 @@ import {
   type GachaDrawResponse,
   type GachaDrawResultItem,
   type GachaExchangeResponse,
-  MAX_MULTI_DRAW,
   parseGachaDailyRewardResponse,
   parseGachaDrawResponse,
   parseGachaExchangeResponse,
   parseGachaStatus,
   parseUnlockedRewardIds,
+  PITY_THRESHOLD,
   type Rarity,
   REWARD_POOL_BY_ID,
   rollNormalDraws,
@@ -124,7 +124,7 @@ gachaRoutes.post('/gacha/draw', ...mutationAuth, jsonBody(gachaDrawSchema), asyn
   const { drawType, count, idempotencyKey } = c.req.valid('json');
   const requestJson = JSON.stringify({ drawType, count });
   log.info('draw request', { userId, drawType, count });
-  if (count > MAX_MULTI_DRAW) {
+  if (count > PITY_THRESHOLD) {
     // Phase 1 still serves the ten-draws of old clients and their replays; phase 2
     // tightens the schema once this has logged nothing for 24h.
     log.warn('legacy multi-draw count', { userId, drawType, count });

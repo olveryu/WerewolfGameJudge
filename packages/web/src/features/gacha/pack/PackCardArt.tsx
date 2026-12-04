@@ -6,9 +6,9 @@
 import {
   FRAME_IDS,
   type FrameId,
+  type RewardType,
   ROLE_REVEAL_EFFECT_IDS,
   type RoleRevealEffectId,
-  type RewardType,
 } from '@game-judge/game-engine/product/rewards';
 import { Suspense, use } from 'react';
 
@@ -16,7 +16,7 @@ import { Avatar } from '@/components/avatar/Avatar';
 import { makeBuiltinAvatarUrl } from '@/components/avatar/avatarSources';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
-import { getRewardDisplayName } from '@/routes/gacha/components/RewardPreview';
+import { getRewardDisplayName } from '@/features/product/model/rewardDisplayName';
 import { gachaLog } from '@/utils/logger';
 
 import { getBakedRewardStillUrl, loadFrameStillUrl, loadPetStillUrl } from './rewardStills';
