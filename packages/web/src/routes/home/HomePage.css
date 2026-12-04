@@ -308,10 +308,16 @@ span.home-card {
   justify-content: center;
   width: var(--size-button-lg);
   height: var(--size-button-lg);
-  border: var(--border-width-thick) solid var(--color-border);
+  border: var(--border-width-thick) solid var(--field-border);
   border-radius: var(--radius-card-nested);
   font-size: var(--font-heading);
   font-weight: var(--weight-bold);
+}
+
+/* The box the next digit goes into. */
+.join-code-digit[data-active] {
+  border-width: var(--border-width-highlight);
+  border-color: var(--color-primary);
 }
 
 .join-error {

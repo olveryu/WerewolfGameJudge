@@ -1,0 +1,56 @@
+/**
+ * The room-code entry (hierarchy plan A6 decision 5, A7): the box the next digit goes into is
+ * marked, and 加入 reads as unavailable until four digits are in, yet still says why when pressed.
+ */
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import { TESTIDS } from '@/testids';
+
+import { JoinRoomDialog } from '../JoinRoomDialog';
+
+function digitBoxes(): HTMLElement[] {
+  return [
+    ...screen.getByTestId(TESTIDS.joinRoomDialog).querySelectorAll<HTMLElement>('.join-code-digit'),
+  ];
+}
+
+function activeBoxes(): number[] {
+  return digitBoxes().flatMap((box, index) => (box.hasAttribute('data-active') ? [index] : []));
+}
+
+describe('JoinRoomDialog', () => {
+  it('marks the box the next digit goes into, and none once all four are in', async () => {
+    const user = userEvent.setup();
+    render(<JoinRoomDialog open onClose={vi.fn()} onJoin={vi.fn()} />);
+
+    expect(activeBoxes()).toEqual([0]);
+    await user.click(screen.getByTestId(TESTIDS.numpadKey('5')));
+    expect(activeBoxes()).toEqual([1]);
+    for (const digit of ['7', '1', '9']) {
+      await user.click(screen.getByTestId(TESTIDS.numpadKey(digit)));
+    }
+    expect(activeBoxes()).toEqual([]);
+  });
+
+  it('keeps 加入 aria-disabled but pressable until the code is complete', async () => {
+    const user = userEvent.setup();
+    const onJoin = vi.fn();
+    render(<JoinRoomDialog open onClose={vi.fn()} onJoin={onJoin} />);
+    const join = screen.getByTestId(TESTIDS.joinRoomSubmitButton);
+
+    await user.click(screen.getByTestId(TESTIDS.numpadKey('5')));
+    expect(join).toHaveAttribute('aria-disabled', 'true');
+    expect(join).toBeEnabled();
+    await user.click(join);
+    expect(screen.getByTestId(TESTIDS.joinRoomError)).toHaveTextContent('请输入4位数字房间号');
+    expect(onJoin).not.toHaveBeenCalled();
+
+    for (const digit of ['7', '1', '9']) {
+      await user.click(screen.getByTestId(TESTIDS.numpadKey(digit)));
+    }
+    expect(join).toHaveAttribute('aria-disabled', 'false');
+    await user.click(join);
+    expect(onJoin).toHaveBeenCalledWith('5719');
+  });
+});

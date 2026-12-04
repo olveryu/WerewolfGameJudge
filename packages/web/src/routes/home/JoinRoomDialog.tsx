@@ -1,11 +1,10 @@
-import { isRoomCode } from '@game-judge/game-engine/platform/protocol/roomCode';
+import { isRoomCode, ROOM_CODE_LENGTH } from '@game-judge/game-engine/platform/protocol/roomCode';
 import { useState } from 'react';
 
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { NumPad } from '@/components/NumPad';
 import { TESTIDS } from '@/testids';
 
-const ROOM_CODE_LENGTH = 4;
 const DIGIT_SLOTS = Array.from({ length: ROOM_CODE_LENGTH }, (_, index) => index);
 
 interface JoinRoomDialogProps {
@@ -51,6 +50,8 @@ export function JoinRoomDialog({ open, onClose, onJoin }: JoinRoomDialogProps) {
           confirm: {
             label: '加入',
             tone: 'default',
+            // Drawn unavailable until four digits are in; still pressable so `join` can say why.
+            'aria-disabled': roomCode.length < ROOM_CODE_LENGTH,
             onPress: join,
             'data-testid': TESTIDS.joinRoomSubmitButton,
           },
@@ -59,7 +60,11 @@ export function JoinRoomDialog({ open, onClose, onJoin }: JoinRoomDialogProps) {
     >
       <div className="join-code" aria-label={`房间号 ${roomCode}`}>
         {DIGIT_SLOTS.map((slot) => (
-          <span key={slot} className="join-code-digit">
+          <span
+            key={slot}
+            className="join-code-digit"
+            data-active={slot === roomCode.length || undefined}
+          >
             {roomCode[slot] ?? ''}
           </span>
         ))}
