@@ -1,0 +1,11 @@
+/* The baker shoots the host: a quarter tile of room on each side for effects past the tile. */
+.thumb-bench-host {
+  position: relative;
+  display: inline-block;
+  padding: calc(var(--thumb-size) / 4);
+}
+
+.thumb-bench-box {
+  width: var(--thumb-size);
+  height: var(--thumb-size);
+}

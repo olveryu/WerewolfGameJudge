@@ -28,6 +28,8 @@ import { SeatDecoration } from '@/scene/SeatDecoration';
 import type { SceneFrameRate } from '@/scene/stage';
 import { usePrefersReducedMotion } from '@/scene/usePrefersReducedMotion';
 
+import { RewardThumbBench } from './RewardThumbBench';
+
 const SEAT_COUNT = 12;
 const DEFAULT_FLAIRS = 'fireRing,goldenShine,snowfall';
 const NOTHING_SUSPENDED: ReadonlySet<DecorationSpec> = new Set();
@@ -137,6 +139,16 @@ function seatDecorationsFor(
   return seats;
 }
 
+/** `&size=<px>` of a `?thumb` tile: a whole number of CSS px, 48 by default. */
+function parseThumbSize(value: string | null): number {
+  if (value === null) return 48;
+  const size = Number(value);
+  if (!Number.isInteger(size) || size <= 0) {
+    throw new Error(`Unsupported thumb size "${value}"; use a positive whole number of px`);
+  }
+  return size;
+}
+
 function parseFrameRate(value: string | null): SceneFrameRate {
   if (value === null || value === '60') return 60;
   if (value === '30') return 30;
@@ -238,12 +250,21 @@ function BenchSeatBoard({ searchParams }: { searchParams: URLSearchParams }) {
  * Scene-layer benchmark: a 12-seat board with DOM seats and PixiJS decorations, used by
  * `scripts/scene-bench.mjs` and for side-by-side checks on devices. `?fps=30` caps the stage;
  * `?frames=id1,id2` and `?flairs=id3,id4` pick the decorations; `?board` shows one real room
- * seat instead (see `BenchSeatBoard`); `?reveal=<id>` plays one reveal effect (see `BenchReveal`).
+ * seat instead (see `BenchSeatBoard`); `?reveal=<id>` plays one reveal effect (see `BenchReveal`);
+ * `?thumb=<kind>:<id>&size=<px>` shows one reward preview tile to bake (see `RewardThumbBench`).
  */
 export function SceneBench() {
   const [searchParams] = useSearchParams();
   const revealEffectId = searchParams.get('reveal');
   if (revealEffectId !== null) return <BenchReveal effectId={revealEffectId} />;
+  const thumb = searchParams.get('thumb');
+  if (thumb !== null) {
+    return (
+      <Suspense fallback={null}>
+        <RewardThumbBench value={thumb} size={parseThumbSize(searchParams.get('size'))} />
+      </Suspense>
+    );
+  }
   if (searchParams.has('board')) return <BenchSeatBoard searchParams={searchParams} />;
   return <SceneBenchBoard searchParams={searchParams} />;
 }
