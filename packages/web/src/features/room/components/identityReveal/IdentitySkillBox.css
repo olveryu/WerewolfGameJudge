@@ -1,0 +1,188 @@
+/*
+ * The identity reveal's skill box (IdentitySkillBox.tsx): one fixed height for every role, the
+ * content scrolling inside it. The bottom fade and the hint follow the scroller's own scroll
+ * timeline (Modern Web Guidance「scrollability-affordance-hints」, Fades): when the content fits,
+ * the timeline is inactive and neither shows; at the end of the content both are gone. The
+ * scrollbar stays visible, so a WebView without scroll-driven animations still shows that the
+ * box scrolls.
+ */
+@property --identity-skill-fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+.identity-skill-box {
+  position: relative;
+  block-size: var(--size-identity-reveal-skill-height);
+  margin-inline: var(--space-medium);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-inset);
+  timeline-scope: --identity-skill-scroll;
+}
+
+/* The outline: paper at low opacity, drawn under the content so it never fades with it. */
+.identity-skill-box::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--border-width));
+  border: var(--border-width) solid var(--reveal-paper);
+  border-radius: var(--radius-inset);
+  background: var(--reveal-paper);
+  opacity: 0.08;
+  pointer-events: none;
+}
+
+/* The mask clips the scroller's own focus ring, so the ring is drawn on this unmasked parent. */
+.identity-skill-box:has(.identity-skill-scroll:focus-visible) {
+  outline: var(--border-width-thick) solid var(--reveal-muted);
+  outline-offset: var(--space-micro);
+}
+
+.identity-skill-scroll {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+  block-size: 100%;
+  padding: var(--space-small) var(--space-medium) var(--space-small) var(--space-small);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  outline: none;
+  scroll-timeline: --identity-skill-scroll block;
+  mask:
+    linear-gradient(var(--reveal-ink), var(--reveal-ink)) no-clip subtract,
+    linear-gradient(to bottom, transparent, var(--reveal-ink)) 0 100% / 100%
+      var(--identity-skill-fade-end) no-repeat no-clip;
+  animation: identity-skill-hide-fade-end linear both;
+  animation-timeline: --identity-skill-scroll;
+  animation-range: var(--range-identity-reveal-skill-end);
+}
+
+@keyframes identity-skill-hide-fade-end {
+  from {
+    --identity-skill-fade-end: var(--size-identity-reveal-skill-fade);
+  }
+}
+
+.identity-skill-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-micro);
+}
+
+.identity-skill-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
+  margin: 0;
+  color: var(--reveal-muted);
+  font-size: var(--font-caption);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-caption);
+  letter-spacing: 0.1em;
+}
+
+.identity-skill-heading:not([data-mark])::before {
+  content: '';
+  inline-size: var(--border-width-highlight);
+  block-size: var(--size-icon-xs);
+  background: currentColor;
+}
+
+/* 限制条件: an outlined tag in the reveal's lifted warning colour. */
+.identity-skill-heading[data-mark='warning'] {
+  color: var(--reveal-warn-text);
+}
+
+.identity-skill-badge {
+  padding-inline: var(--space-tight);
+  border: var(--border-width) solid currentColor;
+  border-radius: var(--radius-tight);
+}
+
+/* 胜利条件: the label keeps the grey; only the trophy takes the lifted success colour. */
+.identity-skill-trophy {
+  flex: none;
+  inline-size: var(--size-icon-xs);
+  block-size: var(--size-icon-xs);
+  color: var(--reveal-win-icon);
+}
+
+.identity-skill-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-micro);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.identity-skill-items > li {
+  position: relative;
+  padding-inline-start: var(--space-medium);
+}
+
+.identity-skill-items > li::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0.7em;
+  inset-inline-start: var(--space-tight);
+  inline-size: var(--space-tight);
+  block-size: var(--space-tight);
+  border-radius: var(--radius-round);
+  background: currentColor;
+}
+
+/* The first section is the main one, whatever its label: the brightest, largest text. */
+.identity-skill-section[data-rank='main'] .identity-skill-items {
+  color: var(--reveal-paper);
+  font-size: var(--font-reveal-skill-main);
+  font-weight: var(--weight-semibold);
+  line-height: var(--line-reveal-skill-main);
+}
+
+.identity-skill-section[data-rank='detail'] .identity-skill-items {
+  color: var(--reveal-muted);
+  font-size: var(--font-reveal-skill);
+  font-weight: var(--weight-normal);
+  line-height: var(--line-secondary);
+}
+
+/* 「下滑看全部」: shown while more content lies below; hidden when it fits or at the end. */
+.identity-skill-hint {
+  position: absolute;
+  inset-block-end: var(--space-tight);
+  inset-inline-end: var(--space-small);
+  opacity: 0;
+  pointer-events: none;
+  animation: identity-skill-hint-hide linear both;
+  animation-timeline: --identity-skill-scroll;
+  animation-range: var(--range-identity-reveal-skill-end);
+}
+
+@keyframes identity-skill-hint-hide {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+.identity-skill-hint-label {
+  display: block;
+  padding: var(--space-micro) var(--space-small);
+  border: var(--border-width) solid var(--reveal-muted);
+  border-radius: var(--radius-pill);
+  background: var(--reveal-ink);
+  color: var(--reveal-muted);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+}
+
+.identity-skill-hint-label::after {
+  content: ' ↓';
+}

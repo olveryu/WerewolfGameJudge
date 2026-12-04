@@ -43,8 +43,11 @@ export function RolePortrait({
   testId,
 }: {
   readonly image: RolePortraitImage;
-  /** `fill`: the width of the box the caller places it in (the gacha pack's cover). */
-  readonly size: 'md' | 'lg' | 'card' | 'fill';
+  /**
+   * `fill`: the width of the box the caller places it in (the gacha pack's cover).
+   * `reveal`: the identity reveal's dealt card, filling its height.
+   */
+  readonly size: 'md' | 'lg' | 'card' | 'fill' | 'reveal';
   readonly testId?: string;
 }) {
   return (

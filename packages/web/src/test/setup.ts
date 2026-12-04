@@ -6,6 +6,17 @@ import { afterEach } from 'vitest';
 // jsdom does not fetch or decode images.
 HTMLImageElement.prototype.decode = async () => {};
 
+// jsdom has no animation timeline; the document timeline's clock is the page's high-resolution
+// time, as in a browser.
+Object.defineProperty(document, 'timeline', {
+  configurable: true,
+  value: {
+    get currentTime() {
+      return performance.now();
+    },
+  },
+});
+
 // jsdom has no media queries; tests run as a device with no motion preference.
 window.matchMedia = (query: string): MediaQueryList => ({
   matches: false,

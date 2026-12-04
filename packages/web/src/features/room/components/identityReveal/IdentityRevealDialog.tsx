@@ -1,0 +1,346 @@
+/**
+ * The one identity reveal: every game's own view of its identity, first and on review.
+ *
+ * `first` plays the fixed ~5 s sequence (ink blooms on paper, ink closes in, the card is dealt and
+ * flipped, the details slide in) and cannot be skipped: no Escape, no outside press, and 「知道了」
+ * stays `aria-disabled` until its own entrance keyframe ends. `review` fades the same dwell frame
+ * in and the key works at once. Every role and game shares one palette and one timeline
+ * (`theme/motion.ts` IDENTITY_REVEAL_TIMELINE, `theme/colors.ts` revealColors): the faction is
+ * written, never coloured. The exit is the shared dialog exit (`motion="pop-exit"`).
+ *
+ * Motion is CSS alone (IdentityRevealDialog.css); the script writes only custom properties and
+ * reads `animationend` to unlock the key, never a timer.
+ */
+import './IdentityRevealDialog.css';
+
+import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
+import { type AnimationEvent, type RefObject, useEffect, useRef, useState } from 'react';
+
+import { AppDialog } from '@/components/AppDialog';
+import { Button } from '@/components/Button';
+import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
+import { TESTIDS } from '@/testids';
+import { assetLog, log } from '@/utils/logger';
+
+import type { DescriptionField, RevealRoleData } from '../../model/RevealRoleData';
+import { IdentitySkillBox } from './IdentitySkillBox';
+import type { RevealArt, RevealAssetImage } from './revealAssets';
+
+const revealLog = log.extend('IdentityReveal');
+
+/** How the reveal opens: frozen when it opens (`first` until the view is on record). */
+export type RevealEntrance = 'first' | 'review';
+
+/**
+ * The card face and left column: a role card, or the undercover word card (a civilian and the
+ * undercover see the same card; the blank knows it is blank). `takeover` is the undercover card's
+ * one extra row, shown while the viewer drives a bot's seat.
+ */
+export type RevealFace =
+  | { readonly kind: 'role'; readonly portrait: RolePortraitImage }
+  | { readonly kind: 'undercoverWord'; readonly word: string; readonly takeover: boolean }
+  | { readonly kind: 'undercoverBlank'; readonly takeover: boolean };
+
+/** The identity as the reveal draws it: the shared role data, its sections and faction required. */
+export type IdentityRevealRole = RevealRoleData & {
+  readonly description: readonly DescriptionField[];
+  readonly factionName: string;
+};
+
+export interface IdentityRevealDialogProps {
+  readonly open: boolean;
+  readonly entrance: RevealEntrance;
+  readonly role: IdentityRevealRole;
+  readonly art: RevealArt;
+  readonly face: RevealFace;
+  /** Log context, the same as RolePortraitImage's. */
+  readonly gameType: GameType;
+  /** The effective seat (0-based): log context and the undercover takeover row. */
+  readonly seat: number;
+  /** The view is being recorded: the card stays and the key shows it is busy. */
+  readonly acknowledgeBlocked: boolean;
+  readonly onAcknowledge: () => void;
+  readonly onExitComplete: () => void;
+  /** The e2e handles each game already uses: the dialog surface and the name plate. */
+  readonly testIds: { readonly dialog: string; readonly name: string };
+}
+
+/** The blank's word: it has none, and knows it. */
+const BLANK_WORD = '你是白板';
+
+/** A word longer than this takes the smaller size in the 142px left column. */
+const LONG_WORD_LENGTH = 3;
+
+interface FaceText {
+  /** The name plate on the card, the dialog's name. */
+  readonly plate: string;
+  /** The ink title over the bloom. */
+  readonly title: string;
+  /** The no-art glyph on an undercover card. */
+  readonly glyph: string | null;
+  readonly rows: readonly InfoRow[];
+}
+
+interface InfoRow {
+  readonly label: string;
+  readonly value: string;
+  readonly emphasis: 'plain' | 'word' | 'long-word';
+}
+
+function wordEmphasis(word: string): InfoRow['emphasis'] {
+  return [...word].length > LONG_WORD_LENGTH ? 'long-word' : 'word';
+}
+
+function takeoverRow(takeover: boolean, seat: number): readonly InfoRow[] {
+  return takeover
+    ? [{ label: '接管提示', value: `正在接管 ${seat + 1} 号 · 机器人`, emphasis: 'plain' }]
+    : [];
+}
+
+function toFaceText(face: RevealFace, role: IdentityRevealRole, seat: number): FaceText {
+  switch (face.kind) {
+    case 'role':
+      return {
+        plate: role.name,
+        title: role.name,
+        glyph: null,
+        rows: [{ label: '阵营', value: role.factionName, emphasis: 'plain' }],
+      };
+    case 'undercoverWord':
+      return {
+        plate: face.word,
+        title: '你的词',
+        glyph: '?',
+        rows: [
+          { label: '身份', value: '?', emphasis: 'plain' },
+          { label: '你的词', value: face.word, emphasis: wordEmphasis(face.word) },
+          ...takeoverRow(face.takeover, seat),
+        ],
+      };
+    case 'undercoverBlank':
+      return {
+        plate: BLANK_WORD,
+        title: '你的词',
+        glyph: '白',
+        rows: [
+          { label: '身份', value: '白板', emphasis: 'plain' },
+          { label: '你的词', value: BLANK_WORD, emphasis: 'long-word' },
+          ...takeoverRow(face.takeover, seat),
+        ],
+      };
+    default: {
+      const unreachable: never = face;
+      throw new Error(`[FAIL-FAST] Unknown reveal face ${JSON.stringify(unreachable)}`);
+    }
+  }
+}
+
+/** The CSS animation clock, so logged times line up with the keyframes. */
+function timelineNow(): number {
+  const time = document.timeline.currentTime;
+  if (typeof time !== 'number') {
+    throw new Error('[FAIL-FAST] IdentityReveal: the document timeline is inactive');
+  }
+  return time;
+}
+
+type ArtKind = 'lineart' | 'background';
+
+/**
+ * Decodes the reveal's two images (the CSS draws them; these probes report what CSS cannot): a
+ * failure is logged and that layer stays empty. `first` waits for both before it plays.
+ */
+function useRevealArtReady(
+  art: RevealArt,
+  entrance: RevealEntrance,
+  gameType: GameType,
+  roleId: string,
+): boolean {
+  const [ready, setReady] = useState(entrance === 'review');
+  useEffect(() => {
+    let current = true;
+    const images: readonly (readonly [ArtKind, RevealAssetImage])[] = [
+      ['lineart', art.lineart],
+      ['background', art.background],
+    ];
+    const decodes = images.map(([kind, image]) => {
+      const probe = new Image();
+      probe.src = image.url;
+      if (entrance === 'first' && !probe.complete) {
+        revealLog.info('开牌等待图片解码', { gameType, roleId, kind, url: image.url, entrance });
+      }
+      return probe.decode().catch((error: unknown) => {
+        assetLog.warn('开牌图片加载失败', {
+          gameType,
+          assetId: image.assetId,
+          kind,
+          url: image.url,
+          entrance,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      });
+    });
+    void Promise.all(decodes).then(() => {
+      if (current) setReady(true);
+    });
+    return () => {
+      current = false;
+    };
+  }, [art, entrance, gameType, roleId]);
+  return ready;
+}
+
+function IdentityRevealScene({
+  open,
+  entrance,
+  role,
+  art,
+  face,
+  gameType,
+  seat,
+  acknowledgeBlocked,
+  onAcknowledge,
+  testIds,
+  confirmRef,
+}: Omit<IdentityRevealDialogProps, 'onExitComplete'> & {
+  readonly confirmRef: RefObject<HTMLButtonElement | null>;
+}) {
+  const ready = useRevealArtReady(art, entrance, gameType, role.id);
+  const [confirmEnabled, setConfirmEnabled] = useState(entrance === 'review');
+  const [openedAt] = useState(timelineNow);
+  const acknowledgedRef = useRef(false);
+  const text = toFaceText(face, role, seat);
+
+  // A first reveal closed before 「知道了」 (the seat or the game changed under it).
+  useEffect(() => {
+    if (!open && entrance === 'first' && !acknowledgedRef.current) {
+      revealLog.info('首次开牌在确认前关闭', {
+        gameType,
+        seat,
+        elapsedMs: Math.round(timelineNow() - openedAt),
+      });
+    }
+  }, [open, entrance, gameType, seat, openedAt]);
+
+  const handleConfirmEntered = (event: AnimationEvent<HTMLDivElement>) => {
+    if (event.target === event.currentTarget) setConfirmEnabled(true);
+  };
+
+  const acknowledge = () => {
+    if (!confirmEnabled) return;
+    acknowledgedRef.current = true;
+    onAcknowledge();
+  };
+
+  return (
+    <div
+      className="identity-reveal-scene"
+      data-entrance={entrance}
+      data-ready={ready}
+      style={{
+        '--identity-reveal-lineart': `url("${art.lineart.url}")`,
+        '--identity-reveal-background': `url("${art.background.url}")`,
+      }}
+    >
+      <div className="identity-reveal-ink" aria-hidden />
+      <div className="identity-reveal-band" aria-hidden />
+      <div className="identity-reveal-band-rule" aria-hidden />
+      <div className="identity-reveal-stage">
+        <div className="identity-reveal-top">
+          <dl className="identity-reveal-info">
+            {text.rows.map((row, index) => (
+              <div key={row.label} className="identity-reveal-info-row">
+                <dt style={{ '--identity-reveal-order': index * 2 }}>{row.label}</dt>
+                <dd
+                  data-emphasis={row.emphasis}
+                  style={{ '--identity-reveal-order': index * 2 + 1 }}
+                >
+                  {row.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <div className="identity-reveal-card">
+            <div className="identity-reveal-flip">
+              <div className="identity-reveal-front">
+                <div className="identity-reveal-art">
+                  {face.kind === 'role' ? (
+                    <RolePortrait image={face.portrait} size="reveal" />
+                  ) : (
+                    <span className="identity-reveal-glyph" aria-hidden>
+                      {text.glyph}
+                    </span>
+                  )}
+                  <span className="identity-reveal-glint" aria-hidden />
+                </div>
+                <AppDialog.Title asChild>
+                  <h1
+                    className="identity-reveal-plate"
+                    data-face={face.kind === 'role' ? 'role' : 'word'}
+                    data-testid={testIds.name}
+                  >
+                    {text.plate}
+                  </h1>
+                </AppDialog.Title>
+              </div>
+              <div className="identity-reveal-back" aria-hidden />
+            </div>
+          </div>
+        </div>
+        <IdentitySkillBox fields={role.description} />
+        <div className="identity-reveal-confirm" onAnimationEnd={handleConfirmEntered}>
+          <span className="identity-reveal-confirm-key">
+            <Button
+              ref={confirmRef}
+              fullWidth
+              loading={acknowledgeBlocked}
+              aria-disabled={!confirmEnabled}
+              onClick={acknowledge}
+              data-testid={TESTIDS.roleCardConfirmButton}
+            >
+              知道了
+            </Button>
+          </span>
+        </div>
+        <div className="identity-reveal-deck" aria-hidden>
+          <span className="identity-reveal-back" />
+          <span className="identity-reveal-back" />
+          <span className="identity-reveal-back" />
+        </div>
+      </div>
+      <div className="identity-reveal-paper" aria-hidden>
+        <div className="identity-reveal-lineart" />
+        <div className="identity-reveal-flood" />
+        <p className="identity-reveal-title">{text.title}</p>
+      </div>
+    </div>
+  );
+}
+
+export function IdentityRevealDialog({ onExitComplete, ...sceneProps }: IdentityRevealDialogProps) {
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  return (
+    <AppDialog.Root
+      open={sceneProps.open}
+      lazyMount
+      unmountOnExit
+      onExitComplete={onExitComplete}
+      closeOnEscape={false}
+      closeOnInteractOutside={false}
+      initialFocusEl={() => confirmRef.current}
+    >
+      <AppDialog.Portal>
+        <AppDialog.Backdrop tone="scrim" />
+        <AppDialog.Positioner placement="fill">
+          <AppDialog.Content
+            className="identity-reveal"
+            motion="pop-exit"
+            data-testid={sceneProps.testIds.dialog}
+          >
+            <IdentityRevealScene {...sceneProps} confirmRef={confirmRef} />
+          </AppDialog.Content>
+        </AppDialog.Positioner>
+      </AppDialog.Portal>
+    </AppDialog.Root>
+  );
+}

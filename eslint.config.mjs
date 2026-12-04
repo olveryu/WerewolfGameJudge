@@ -199,6 +199,8 @@ const DIALOG_PRIMITIVES = {
     'shell: class 4 large panel with a fixed header and footer, sized from the viewport (V6-17)',
   'packages/web/src/features/drawing/components/DrawingToolbar.tsx':
     'class 5: the colour panel anchors to its toolbar button; no class anchors (V6-16)',
+  'packages/web/src/features/room/components/identityReveal/IdentityRevealDialog.tsx':
+    "class 5: identity reveal, first and review in one component, ends only on the player's own confirm",
   'packages/web/src/features/room/components/RoleCard.tsx':
     'class 5: the view-identity card face is the dialog surface itself (V6-18)',
   'packages/web/src/features/room/components/RoleRevealEffects/RoleRevealAnimator.tsx':

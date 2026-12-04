@@ -1,0 +1,714 @@
+/*
+ * The identity reveal (IdentityRevealDialog.tsx). Every role and every game: one palette
+ * (`--reveal-*`), one layout (`--size-identity-reveal-*`) and one timeline (`--identity-reveal-*`,
+ * theme/motion.ts). Nothing here reads a faction.
+ *
+ * The rules outside any media query draw the dwell frame, the state every entrance ends in:
+ * `review` and reduced motion fade it in; the full sequence is written only for
+ * `prefers-reduced-motion: no-preference` and only once the art is decoded (`data-ready`).
+ * Entrance keyframes run on the scene and its parts, never on the dialog surface, so the shared
+ * `pop-exit` (components/AppDialog.css) stays the surface's only exit.
+ */
+@property --identity-reveal-order {
+  syntax: '<integer>';
+  inherits: false;
+  initial-value: 0;
+}
+
+/* The line art and the card scene, set inline from the reveal's art. */
+@property --identity-reveal-lineart {
+  syntax: '*';
+  inherits: true;
+}
+
+@property --identity-reveal-background {
+  syntax: '*';
+  inherits: true;
+}
+
+/* How far the ink has bloomed, and how far the closing ink's hole still reaches (percent). */
+@property --identity-reveal-ink-reach {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --identity-reveal-hole-reach {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 100;
+}
+
+.identity-reveal {
+  position: relative;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: hidden;
+  color: var(--reveal-paper);
+}
+
+.identity-reveal-scene {
+  position: absolute;
+  inset: 0;
+}
+
+/* A first reveal waits for its art; the key stays in the focus order meanwhile. */
+.identity-reveal-scene[data-ready='false'] {
+  opacity: 0;
+}
+
+/* The ink ground the card sits on. */
+.identity-reveal-ink {
+  position: absolute;
+  inset: 0;
+  background: var(--reveal-ink);
+}
+
+/* The accent band behind the card and the thin rule beside it. */
+.identity-reveal-band,
+.identity-reveal-band-rule {
+  position: absolute;
+  inset-block: 0;
+  transform-origin: top;
+  pointer-events: none;
+}
+
+.identity-reveal-band {
+  inset-inline-start: 60%;
+  inline-size: 21%;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    var(--color-primary) 30%,
+    var(--color-primary) 70%,
+    transparent
+  );
+  opacity: 0.4;
+}
+
+.identity-reveal-band-rule {
+  inset-inline-start: 84%;
+  inline-size: var(--border-width-thick);
+  background: var(--reveal-muted);
+  opacity: 0.35;
+}
+
+/* The fixed layout: the 390px design, centred, shrinking on a narrower screen. */
+.identity-reveal-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-large);
+  inline-size: min(100%, var(--size-identity-reveal-stage-width));
+  block-size: 100%;
+  margin-inline: auto;
+  padding-block: var(--space-large);
+}
+
+.identity-reveal-top {
+  position: relative;
+  flex: none;
+  block-size: var(--size-identity-reveal-card-height);
+}
+
+/* The left column: small text beside the card. */
+.identity-reveal-info {
+  position: absolute;
+  inset-block-start: var(--space-small);
+  inset-inline-start: var(--space-medium);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+  inline-size: var(--size-identity-reveal-info-width);
+  margin: 0;
+}
+
+.identity-reveal-info-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
+}
+
+.identity-reveal-info-row > dt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  color: var(--reveal-paper);
+  font-size: var(--font-body);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-body);
+}
+
+.identity-reveal-info-row > dt::before {
+  content: '';
+  inline-size: var(--space-tight);
+  block-size: var(--size-icon-sm);
+  background: var(--reveal-muted);
+}
+
+.identity-reveal-info-row > dd {
+  margin: 0;
+  margin-inline-start: var(--space-medium);
+  color: var(--reveal-muted);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+.identity-reveal-info-row > dd[data-emphasis='word'],
+.identity-reveal-info-row > dd[data-emphasis='long-word'] {
+  color: var(--reveal-paper);
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.identity-reveal-info-row > dd[data-emphasis='word'] {
+  font-size: var(--font-reveal-word);
+  line-height: var(--line-heading);
+}
+
+.identity-reveal-info-row > dd[data-emphasis='long-word'] {
+  font-size: var(--font-reveal-title);
+  line-height: var(--line-title);
+}
+
+/* The dealt card. Its shadow sits on the faces: a filter on the flip parent flattens the 3D. */
+.identity-reveal-card {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: var(--space-medium);
+  inline-size: var(--size-identity-reveal-card-width);
+  block-size: var(--size-identity-reveal-card-height);
+  perspective: 900px;
+}
+
+.identity-reveal-flip {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+.identity-reveal-front,
+.identity-reveal-flip > .identity-reveal-back {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+
+.identity-reveal-front {
+  padding: var(--space-small);
+  border-radius: var(--radius-identity-reveal-card);
+  background: var(--reveal-ink);
+  box-shadow: var(--shadow-identity-reveal-card);
+}
+
+/* The frame's inner rule. */
+.identity-reveal-front::before {
+  content: '';
+  position: absolute;
+  inset: var(--space-tight);
+  border: var(--border-width) solid var(--reveal-muted);
+  border-radius: var(--radius-tight);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.identity-reveal-flip > .identity-reveal-back {
+  transform: rotateY(180deg);
+}
+
+/* The card back: the same ink and pattern on every card, and on the deck. */
+.identity-reveal-back {
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-identity-reveal-card);
+  background-color: var(--reveal-ink);
+  background-image: var(--paper-texture);
+  box-shadow: var(--shadow-identity-reveal-deck);
+}
+
+.identity-reveal-back::after {
+  content: '';
+  inline-size: 46%;
+  aspect-ratio: 1;
+  border: var(--border-width-thick) solid var(--reveal-muted);
+  opacity: 0.55;
+  transform: rotate(45deg);
+}
+
+/* The card's scene: the background, then the art filling the card's height. */
+.identity-reveal-art {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  block-size: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-tight);
+  background-color: var(--reveal-ink);
+  background-image: var(--identity-reveal-background);
+  background-position: center;
+  background-size: cover;
+}
+
+.identity-reveal-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--paper-texture);
+  mix-blend-mode: overlay;
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.identity-reveal-glyph {
+  align-self: center;
+  padding-block-end: var(--space-xlarge);
+  color: var(--reveal-muted);
+  font-size: var(--font-reveal-glyph);
+  font-weight: var(--weight-bold);
+  line-height: normal;
+  opacity: 0.5;
+}
+
+/* The one sweep of light across the card as its name lands. */
+.identity-reveal-glint {
+  position: absolute;
+  inset-block: -20%;
+  inset-inline-start: 0;
+  inline-size: 40%;
+  background: linear-gradient(100deg, transparent, var(--reveal-paper), transparent);
+  opacity: 0;
+  transform: translateX(-150%) skewX(-12deg);
+  pointer-events: none;
+}
+
+/* The name plate: the dialog's name. */
+.identity-reveal-plate {
+  position: absolute;
+  inset-block-end: var(--space-medium);
+  inset-inline-start: 50%;
+  min-inline-size: 46%;
+  margin: 0;
+  padding: var(--space-tight) var(--space-medium);
+  border: var(--border-width-thick) solid var(--reveal-ink);
+  border-radius: var(--radius-tight);
+  background-color: var(--reveal-paper);
+  background-image: var(--paper-texture);
+  box-shadow: var(--shadow-identity-reveal-plate);
+  color: var(--reveal-ink);
+  font-size: var(--font-title);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-title);
+  letter-spacing: 0.12em;
+  text-align: center;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.identity-reveal-plate[data-face='word'] {
+  font-size: var(--font-heading);
+  line-height: var(--line-heading);
+}
+
+/* The one action: the shared primary key, with a rule on either side. */
+.identity-reveal-confirm {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-small);
+}
+
+.identity-reveal-confirm::before,
+.identity-reveal-confirm::after {
+  content: '';
+  inline-size: var(--size-identity-reveal-confirm-rule);
+  block-size: var(--size-hairline);
+  background: var(--reveal-muted);
+}
+
+.identity-reveal-confirm-key {
+  inline-size: var(--size-identity-reveal-confirm-width);
+}
+
+/* The face-down deck the card is dealt from: drawn only while the deal plays. */
+.identity-reveal-deck {
+  position: absolute;
+  inset-block-start: calc(
+    var(--space-large) + var(--size-identity-reveal-card-height) / 2 +
+      var(--size-identity-reveal-deal-drop) - var(--size-identity-reveal-deck-height) / 2
+  );
+  inset-inline-start: calc(50% - var(--size-identity-reveal-deck-width) / 2);
+  inline-size: var(--size-identity-reveal-deck-width);
+  block-size: var(--size-identity-reveal-deck-height);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.identity-reveal-deck > .identity-reveal-back {
+  position: absolute;
+  inset: 0;
+}
+
+.identity-reveal-deck > .identity-reveal-back:nth-child(1) {
+  transform: translate(-6px, 6px) rotate(-4deg);
+}
+
+.identity-reveal-deck > .identity-reveal-back:nth-child(2) {
+  transform: translate(5px, 3px) rotate(3deg);
+}
+
+/* The paper the ink blooms on: drawn only while the sequence plays. */
+.identity-reveal-paper {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background-color: var(--reveal-paper);
+  background-image: var(--paper-texture);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The line art is an ink mask: the ink is coloured here, the art file holds only where it lies. */
+.identity-reveal-lineart {
+  position: absolute;
+  inset: 0;
+  background: var(--reveal-ink);
+  mask-image:
+    var(--identity-reveal-lineart),
+    radial-gradient(
+      circle at 50% 46%,
+      var(--reveal-ink) calc(var(--identity-reveal-ink-reach) * 1%),
+      transparent calc(var(--identity-reveal-ink-reach) * 1% + 12%)
+    );
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size:
+    cover,
+    100% 100%;
+  mask-composite: intersect;
+}
+
+/* The ink closing in from the edges: a hole that shrinks to nothing. */
+.identity-reveal-flood {
+  position: absolute;
+  inset: 0;
+  background: var(--reveal-ink);
+  mask-image: radial-gradient(
+    circle at 50% 46%,
+    transparent calc(var(--identity-reveal-hole-reach) * 1%),
+    var(--reveal-ink) calc(var(--identity-reveal-hole-reach) * 1% + 10%)
+  );
+}
+
+.identity-reveal-title {
+  position: absolute;
+  inset-block-start: 7%;
+  inset-inline: 0;
+  margin: 0;
+  color: var(--reveal-ink);
+  font-size: var(--font-reveal-title);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-title);
+  letter-spacing: 0.3em;
+  text-align: center;
+  text-shadow:
+    0 0 6px var(--reveal-paper),
+    0 0 12px var(--reveal-paper);
+  opacity: 0;
+}
+
+/* Review: the dwell frame fades in and the key works at once. */
+.identity-reveal-scene[data-entrance='review'] {
+  animation: identity-reveal-fade-in var(--duration-base) ease-out both;
+}
+
+/* Reduced motion: the first reveal fades the dwell frame in like review; the key's own fade ends
+   with it, so its animationend still unlocks the key. */
+@media (prefers-reduced-motion: reduce) {
+  .identity-reveal-scene[data-entrance='first'][data-ready='true'] {
+    animation: identity-reveal-fade-in var(--duration-base) ease-out both;
+  }
+
+  .identity-reveal-scene[data-entrance='first'][data-ready='true'] .identity-reveal-confirm {
+    animation: identity-reveal-fade-in var(--duration-base) ease-out both;
+  }
+}
+
+/* The full sequence: ink blooms on paper, closes in, the card is dealt and flipped. */
+@media (prefers-reduced-motion: no-preference) {
+  .identity-reveal-scene[data-entrance='first'][data-ready='true'] .identity-reveal-paper {
+    animation:
+      identity-reveal-fade-in var(--identity-reveal-paper-in) ease-out both,
+      identity-reveal-hide var(--duration-fast) steps(1, jump-start)
+        calc(var(--identity-reveal-flood-start) + var(--identity-reveal-flood)) forwards;
+  }
+
+  .identity-reveal-scene[data-entrance='first'][data-ready='true'] .identity-reveal-lineart {
+    animation:
+      identity-reveal-bloom var(--identity-reveal-bloom) cubic-bezier(0.45, 0.05, 0.35, 1)
+        var(--identity-reveal-bloom-start) both,
+      identity-reveal-drift
+        calc(var(--identity-reveal-flood-start) - var(--identity-reveal-bloom-start)) ease-out
+        var(--identity-reveal-bloom-start) both;
+  }
+
+  .identity-reveal-scene[data-entrance='first'][data-ready='true'] .identity-reveal-title {
+    animation:
+      identity-reveal-title-in var(--identity-reveal-title-in) ease-out
+        var(--identity-reveal-title-start) forwards,
+      identity-reveal-title-out var(--identity-reveal-title-out) ease-in
+        calc(var(--identity-reveal-flood-start) + var(--identity-reveal-title-out-delay)) forwards;
+  }
+
+  .identity-reveal-scene[data-entrance='first'][data-ready='true'] .identity-reveal-flood {
+    animation: identity-reveal-close-in var(--identity-reveal-flood) cubic-bezier(0.35, 0, 0.55, 1)
+      var(--identity-reveal-flood-start) both;
+  }
+
+  .identity-reveal-scene[data-entrance='first'][data-ready='true'] .identity-reveal-ink {
+    animation: identity-reveal-fade-in var(--duration-fast) steps(1, jump-start)
+      calc(var(--identity-reveal-flood-start) + var(--identity-reveal-flood)) both;
+  }
+
+  .identity-reveal-scene[data-entrance='first'][data-ready='true'] .identity-reveal-band {
+    animation: identity-reveal-band-in var(--identity-reveal-band) cubic-bezier(0.2, 0.8, 0.2, 1)
+      var(--identity-reveal-band-start) both;
+  }
+
+  .identity-reveal-scene[data-entrance='first'][data-ready='true'] .identity-reveal-band-rule {
+    animation: identity-reveal-band-in var(--identity-reveal-band) cubic-bezier(0.2, 0.8, 0.2, 1)
+      calc(var(--identity-reveal-band-start) + var(--identity-reveal-band-rule-delay)) both;
+  }
+
+  .identity-reveal-scene[data-entrance='first'][data-ready='true'] .identity-reveal-deck {
+    animation: identity-reveal-deck var(--identity-reveal-deck) ease-out
+      var(--identity-reveal-band-start) both;
+  }
+
+  .identity-reveal-scene[data-entrance='first'][data-ready='true'] .identity-reveal-card {
+    animation:
+      identity-reveal-show var(--duration-fast) steps(1, jump-start)
+        var(--identity-reveal-deal-start) both,
+      identity-reveal-deal var(--identity-reveal-deal) cubic-bezier(0.2, 0.8, 0.25, 1)
+        var(--identity-reveal-deal-start) both;
+  }
+
+  .identity-reveal-scene[data-entrance='first'][data-ready='true'] .identity-reveal-flip {
+    animation: identity-reveal-flip var(--identity-reveal-flip) cubic-bezier(0.3, 0.1, 0.2, 1)
+      var(--identity-reveal-flip-start) both;
+  }
+
+  .identity-reveal-scene[data-entrance='first'][data-ready='true'] .identity-reveal-plate {
+    animation: identity-reveal-plate var(--duration-base) cubic-bezier(0.3, 1.4, 0.5, 1)
+      var(--identity-reveal-plate) both;
+  }
+
+  .identity-reveal-scene[data-entrance='first'][data-ready='true'] .identity-reveal-glint {
+    animation: identity-reveal-glint var(--identity-reveal-glint) ease-in-out
+      calc(var(--identity-reveal-plate) + var(--identity-reveal-glint-delay)) both;
+  }
+
+  .identity-reveal-scene[data-entrance='first'][data-ready='true'] .identity-reveal-info-row > dt,
+  .identity-reveal-scene[data-entrance='first'][data-ready='true'] .identity-reveal-info-row > dd {
+    animation: identity-reveal-slide-in var(--duration-base) ease-out
+      calc(
+        var(--identity-reveal-info) + var(--identity-reveal-order) *
+          var(--identity-reveal-info-stagger)
+      )
+      both;
+  }
+
+  .identity-reveal-scene[data-entrance='first'][data-ready='true'] .identity-skill-section {
+    animation: identity-reveal-slide-in var(--duration-slow) ease-out
+      calc(
+        var(--identity-reveal-info) + var(--identity-reveal-sections-delay) +
+          var(--identity-reveal-order) * var(--identity-reveal-section-stagger)
+      )
+      both;
+  }
+
+  .identity-reveal-scene[data-entrance='first'][data-ready='true'] .identity-skill-hint-label {
+    animation: identity-reveal-fade-in var(--duration-base) ease-out
+      calc(var(--identity-reveal-info) + var(--identity-reveal-hint-delay)) both;
+  }
+
+  /* Ends exactly at confirmEnabled: its animationend unlocks the key. */
+  .identity-reveal-scene[data-entrance='first'][data-ready='true'] .identity-reveal-confirm {
+    animation: identity-reveal-fade-in var(--duration-base) ease-out
+      calc(var(--identity-reveal-confirm-enabled) - var(--duration-base)) both;
+  }
+}
+
+@keyframes identity-reveal-fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes identity-reveal-show {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes identity-reveal-hide {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes identity-reveal-bloom {
+  0% {
+    --identity-reveal-ink-reach: 0;
+  }
+
+  15% {
+    --identity-reveal-ink-reach: 12;
+  }
+
+  100% {
+    --identity-reveal-ink-reach: 100;
+  }
+}
+
+@keyframes identity-reveal-drift {
+  from {
+    transform: scale(1.06);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+@keyframes identity-reveal-close-in {
+  from {
+    --identity-reveal-hole-reach: 100;
+  }
+
+  to {
+    --identity-reveal-hole-reach: -12;
+  }
+}
+
+@keyframes identity-reveal-title-in {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+  }
+
+  to {
+    opacity: 0.65;
+    filter: blur(0);
+  }
+}
+
+@keyframes identity-reveal-title-out {
+  from {
+    opacity: 0.65;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes identity-reveal-band-in {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes identity-reveal-deck {
+  0% {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+
+  20% {
+    opacity: 1;
+    transform: none;
+  }
+
+  70% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* From the deck's centre to the card's place: the card is the deck card's size, turned a little. */
+@keyframes identity-reveal-deal {
+  from {
+    transform: translate(
+        calc(
+          var(--space-medium) + var(--size-identity-reveal-card-width) / 2 -
+            var(--size-identity-reveal-stage-width) / 2
+        ),
+        var(--size-identity-reveal-deal-drop)
+      )
+      rotate(-10deg) scale(0.5);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+@keyframes identity-reveal-flip {
+  0% {
+    transform: rotateY(180deg);
+  }
+
+  50% {
+    transform: rotateY(90deg) scale(1.06);
+  }
+
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes identity-reveal-plate {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.6);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes identity-reveal-glint {
+  0% {
+    opacity: 0.35;
+    transform: translateX(-150%) skewX(-12deg);
+  }
+
+  100% {
+    opacity: 0.35;
+    transform: translateX(325%) skewX(-12deg);
+  }
+}
+
+@keyframes identity-reveal-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
