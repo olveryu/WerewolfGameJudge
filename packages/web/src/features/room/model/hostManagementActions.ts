@@ -123,16 +123,23 @@ export function buildAssignRolesAction(input: ConfirmableActionInput): RoomHostA
   );
 }
 
-/** Reset the current round to preparation without starting another round. */
+/**
+ * Reset the current round to preparation without starting another round. The caller says what
+ * the reset is where it stands: mid-round it aborts the round (`danger`, the red entry); once the
+ * round has ended it is the next step (`host`), not a destructive one.
+ */
 export function buildResetToLobbyAction(
-  input: ActionInput & { readonly confirmation: RoomActionConfirmation },
+  input: ActionInput & {
+    readonly confirmation: RoomActionConfirmation;
+    readonly category: 'danger' | 'host';
+  },
 ): RoomHostAction {
   return {
     ...buildAction(
       'restart',
       '重新开始',
       'refresh-outline',
-      { category: 'danger', confirmation: input.confirmation },
+      { category: input.category, confirmation: input.confirmation },
       TESTIDS.restartButton,
       input,
     ),

@@ -229,6 +229,7 @@ export function createUndercoverHostManagement(
   if (state.phase !== 'lobby')
     actions.push(
       buildResetToLobbyAction({
+        category: state.phase === 'ended' ? 'host' : 'danger',
         confirmation: {
           title: '重新开始？',
           body:

@@ -195,6 +195,7 @@ function createCurrentFlowActions(input: WerewolfHostManagementInput): RoomHostA
           input.onSelectMvp,
         ),
         buildResetToLobbyAction({
+          category: 'host',
           confirmation: input.hostControlConfirmations.restart,
           onPress: () => input.onHostControl('restart'),
           isEnabled: !input.isHostActionSubmitting,
@@ -472,6 +473,7 @@ function createDangerActions(input: WerewolfHostManagementInput): RoomHostAction
   if (!canRestart) return [];
   return [
     buildResetToLobbyAction({
+      category: 'danger',
       confirmation: input.hostControlConfirmations.restart,
       onPress: () => input.onHostControl('restart'),
       isEnabled: !input.isHostActionSubmitting,

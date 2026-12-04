@@ -245,7 +245,11 @@ export function ToolboxPresetSection({
             <Button variant="secondary" disabled={isBusy} onClick={() => updateSelected(selected)}>
               更新已选方案
             </Button>
-            <Button variant="ghost" disabled={isBusy} onClick={() => deleteSelected(selected)}>
+            <Button
+              variant="danger-outline"
+              disabled={isBusy}
+              onClick={() => deleteSelected(selected)}
+            >
               删除已选方案
             </Button>
           </>

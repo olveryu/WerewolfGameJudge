@@ -187,6 +187,7 @@ export function createDrawGuessHostManagement(
   }
   const expectedPhase = state.phase.kind === 'ended' ? 'ended' : 'playing';
   const restart = buildResetToLobbyAction({
+    category: expectedPhase === 'ended' ? 'host' : 'danger',
     confirmation: {
       title: '重新开始？',
       body:

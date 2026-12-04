@@ -153,6 +153,7 @@ export function createPictionaryHostManagement(
     input.state.phase === 'ended' ||
     (input.state.phase === 'transition' && !input.state.revealSettlementPending);
   const restart = buildResetToLobbyAction({
+    category: isComplete ? 'host' : 'danger',
     confirmation: {
       title: '重新开始？',
       body: isComplete

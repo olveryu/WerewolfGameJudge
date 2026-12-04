@@ -38,7 +38,7 @@ function Preparing({ screen }: { readonly screen: DecryptoRoomScreenState }) {
           <h2>正在准备双方词卡</h2>
           {screen.isHost && (
             <Button
-              variant="ghost"
+              variant="danger-outline"
               onClick={() =>
                 confirmAction({
                   label: '中止本局？',

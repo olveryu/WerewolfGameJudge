@@ -190,6 +190,7 @@ function buildDecryptoRestartAction(input: DecryptoHostManagementInput): RoomHos
   const { state } = input;
   const wasEnded = state.phase.kind === 'ended';
   return buildResetToLobbyAction({
+    category: wasEnded ? 'host' : 'danger',
     confirmation: {
       title: '重新开始？',
       body: wasEnded

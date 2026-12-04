@@ -108,7 +108,7 @@ export function PetHeroPreview({
         <p className="appearance-hero-description">{presentation.description}</p>
         <div className="appearance-hero-actions">
           <Button
-            variant={state.heroEffectIsEquipped ? 'secondary' : 'primary'}
+            variant={state.heroEffectIsEquipped ? 'secondary' : 'soft'}
             size="sm"
             loading={saving}
             aria-disabled={!canEquip}
