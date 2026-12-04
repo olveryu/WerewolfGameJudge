@@ -1,56 +1,68 @@
 /**
- * BoardStrategyContent — accordion content for board strategy guides.
+ * BoardStrategyContent — accordion content for one preset board's strategy guide.
  *
- * Shows the core gameplay description + collapsible strategy sections
- * (good faction / wolf faction / third party / first night / pitfalls).
- * Receives boardName via props and looks up data from BOARD_STRATEGY.
+ * Shows the core gameplay description, the board's role rules (rendered from each role's own copy,
+ * the one rule source), the collapsible strategy sections (good faction / wolf faction / third
+ * party or one role / first night / pitfalls) and the qualitative overview.
  */
 import './BoardStrategy.css';
 
+import {
+  getPresetBoard,
+  getRoleCard,
+  type PresetName,
+  type RoleId,
+} from '@game-judge/game-engine/games/werewolf/public';
 import { useState } from 'react';
 
 import { Button } from '@/components/Button';
 import IconChevronDown from '~icons/ion/chevron-down';
 import IconChevronUp from '~icons/ion/chevron-up';
 
-import { BOARD_STRATEGY, type BoardStrategy } from './boardStrategyData';
+import { BOARD_STRATEGY, type BoardStrategy, type ExtraStrategy } from './boardStrategyData';
 
-type StrategyAccent = 'villager' | 'wolf' | 'third' | 'warning' | 'muted';
+/** Base cards every player knows; the rule section lists the board's other roles. */
+const BASE_ROLE_IDS: ReadonlySet<RoleId> = new Set<RoleId>(['wolf', 'villager']);
 
 interface StrategySection {
   readonly key: string;
   readonly title: string;
-  readonly accent: StrategyAccent;
   readonly items: readonly string[];
 }
 
-function buildSections(data: BoardStrategy): StrategySection[] {
-  const sections: StrategySection[] = [
-    { key: 'good', title: '好人方策略', accent: 'villager', items: data.goodStrategy },
-    { key: 'wolf', title: '狼人方策略', accent: 'wolf', items: data.wolfStrategy },
-  ];
-  if (data.thirdStrategy && data.thirdStrategy.length > 0) {
-    sections.push({
-      key: 'third',
-      title: '第三方策略',
-      accent: 'third',
-      items: data.thirdStrategy,
+/** Each special role of the board once, in board order, with its own rule copy. */
+function buildRoleRules(roles: readonly RoleId[]): readonly string[] {
+  return [...new Set(roles)]
+    .filter((roleId) => !BASE_ROLE_IDS.has(roleId))
+    .map((roleId) => {
+      const card = getRoleCard(roleId);
+      return `${card.displayName}：${card.description}`;
     });
-  }
+}
+
+function buildExtraSection(extra: ExtraStrategy): StrategySection {
+  const title =
+    extra.kind === 'thirdParty' ? '第三方策略' : `${getRoleCard(extra.roleId).displayName}策略`;
+  return { key: 'extra', title, items: extra.items.map((line) => line.text) };
+}
+
+function buildSections(boardName: PresetName, data: BoardStrategy): StrategySection[] {
+  const sections: StrategySection[] = [
+    { key: 'roles', title: '本板角色规则', items: buildRoleRules(getPresetBoard(boardName).roles) },
+    { key: 'good', title: '好人方策略', items: data.goodStrategy.map((line) => line.text) },
+    { key: 'wolf', title: '狼人方策略', items: data.wolfStrategy.map((line) => line.text) },
+  ];
+  if (data.extraStrategy !== undefined) sections.push(buildExtraSection(data.extraStrategy));
   sections.push(
-    { key: 'firstNight', title: '首夜关键决策', accent: 'warning', items: data.firstNight },
-    { key: 'pitfalls', title: '常见翻车', accent: 'muted', items: data.pitfalls },
+    { key: 'firstNight', title: '首夜关键决策', items: data.firstNight.map((line) => line.text) },
+    { key: 'pitfalls', title: '常见翻车', items: data.pitfalls.map((line) => line.text) },
   );
   return sections;
 }
 
-export function BoardStrategyContent({ boardName }: { readonly boardName: string }) {
+export function BoardStrategyContent({ boardName }: { readonly boardName: PresetName }) {
   const data = BOARD_STRATEGY[boardName];
   const [expandedKeys, setExpandedKeys] = useState<ReadonlySet<string>>(new Set());
-
-  if (data === undefined) {
-    return <p className="board-strategy-empty">暂无攻略数据</p>;
-  }
 
   const toggleSection = (key: string) => {
     setExpandedKeys((prev) => {
@@ -75,14 +87,14 @@ export function BoardStrategyContent({ boardName }: { readonly boardName: string
 
       <section className="board-strategy-summary">
         <h3 className="board-strategy-section-title">核心博弈</h3>
-        <p className="board-strategy-summary-text">{data.summary}</p>
+        <p className="board-strategy-summary-text">{data.summary.text}</p>
       </section>
 
-      {buildSections(data).map((section) => {
+      {buildSections(boardName, data).map((section) => {
         const isExpanded = expandedKeys.has(section.key);
         const bodyId = `board-strategy-${section.key}`;
         return (
-          <section key={section.key} data-accent={section.accent}>
+          <section key={section.key}>
             <Button
               variant="ghost"
               fullWidth
@@ -90,7 +102,6 @@ export function BoardStrategyContent({ boardName }: { readonly boardName: string
               aria-controls={bodyId}
               onClick={() => toggleSection(section.key)}
             >
-              <span className="board-strategy-accent" aria-hidden />
               <span className="board-strategy-accordion-title">{section.title}</span>
               {isExpanded ? <IconChevronUp aria-hidden /> : <IconChevronDown aria-hidden />}
             </Button>
@@ -106,8 +117,8 @@ export function BoardStrategyContent({ boardName }: { readonly boardName: string
       })}
 
       <div className="board-strategy-meta-analysis">
-        <span className="board-strategy-meta-label">Meta</span>
-        <p className="board-strategy-meta-value">{data.meta}</p>
+        <span className="board-strategy-meta-label">主流</span>
+        <p className="board-strategy-meta-value">{data.overview.text}</p>
       </div>
     </div>
   );

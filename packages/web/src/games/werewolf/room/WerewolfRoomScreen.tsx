@@ -9,11 +9,12 @@
 import './WerewolfRoomScreen.css';
 
 import {
-  findClosestPresetName,
+  findMatchingPresetName,
   type GameState,
   GameStatus,
   getWerewolfDaytimeAnnouncements,
   isValidRoleId,
+  type PresetName,
   type RoleId,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { useState } from 'react';
@@ -34,7 +35,6 @@ import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
 import { StepCardPicker } from '@/features/room/steps/StepCardPicker';
 import type { WerewolfAudioRuntime } from '@/games/werewolf/audio/WerewolfAudioPlayer';
-import { BOARD_STRATEGY } from '@/games/werewolf/components/BoardStrategy/boardStrategyData';
 import { BoardStrategyModal } from '@/games/werewolf/components/BoardStrategy/BoardStrategyModal';
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
 import { WerewolfProfileDetails } from '@/games/werewolf/components/WerewolfProfileDetails';
@@ -57,9 +57,6 @@ import { WerewolfRoleCardModal } from './components/WerewolfRoleCardModal';
 import { buildSheriffElectionBoardStatus } from './day/sheriffElectionBoardStatus';
 import { useWerewolfRoomState } from './hooks/useWerewolfRoomState';
 import { createWerewolfBoardInfoSections, isWerewolfSetup } from './werewolfRoomAdapter';
-
-const BOARD_STRATEGY_KEYS = new Set(Object.keys(BOARD_STRATEGY));
-const STRATEGY_MATCH_THRESHOLD = 0.1;
 
 const renderProfileDetails = (
   statsUserId: string,
@@ -87,17 +84,11 @@ export function WerewolfRoomScreen(props: WerewolfRoomScreenProps) {
   );
 }
 
-function matchStrategyBoard(templateRoles: GameState['templateRoles']): string | null {
-  const presetName = findClosestPresetName(templateRoles);
-  if (presetName !== null && BOARD_STRATEGY_KEYS.has(presetName)) return presetName;
-  return findClosestPresetName(templateRoles, STRATEGY_MATCH_THRESHOLD, BOARD_STRATEGY_KEYS);
-}
-
 function WerewolfRoomContent(
   props: WerewolfRoomScreenProps & { readonly entryController: RoomEntryController },
 ) {
   const [skillPreviewRoleId, setSkillPreviewRoleId] = useState<RoleId | null>(null);
-  const [strategyBoardName, setStrategyBoardName] = useState<string | null>(null);
+  const [strategyBoardName, setStrategyBoardName] = useState<PresetName | null>(null);
   const [isGuideOpen, setIsGuideOpen] = useState(false);
   const [isNotepadOpen, setIsNotepadOpen] = useState(false);
   const [isConfigurationOpen, setIsConfigurationOpen] = useState(false);
@@ -161,7 +152,8 @@ function WerewolfRoomContent(
   const nominationCount = Object.keys(nominations).length;
   const hasMyNomination = userId in nominations;
   const nominationLabel = hasMyNomination ? '修改建议' : '我来建议';
-  const matchedStrategyName = matchStrategyBoard(state.templateRoles);
+  // Only the exact preset has a strategy; a custom board shows none rather than a near preset's.
+  const matchedStrategyName = findMatchingPresetName(state.templateRoles);
 
   const seatCount = viewModel.template.numberOfPlayers;
   const useConfigurationDialog =

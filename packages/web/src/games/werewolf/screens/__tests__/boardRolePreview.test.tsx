@@ -104,7 +104,7 @@ describe('BoardsGuideContent', () => {
     const taggedClassics = PRESET_TEMPLATES.filter(
       (template) =>
         template.category === TemplateCategory.Classic &&
-        BOARD_STRATEGY[template.name]?.tags.includes(tag),
+        BOARD_STRATEGY[template.name].tags.includes(tag),
     ).length;
     fireEvent.click(screen.getByRole('button', { name: '标签筛选' }));
     const dialog = await screen.findByRole('dialog', { name: '特色标签筛选' });
@@ -114,5 +114,20 @@ describe('BoardsGuideContent', () => {
     expect(screen.getAllByRole('article')).toHaveLength(taggedClassics);
     fireEvent.click(screen.getByRole('button', { name: `清除标签筛选：${tag}` }));
     expect(screen.getAllByRole('article')).toHaveLength(classicCount);
+  });
+
+  // Regression: a tag filter over every category used to throw on the board without a strategy.
+  it('filters every board by a strategy tag', async () => {
+    renderInRouter(<BoardsGuideHost />);
+    const tag = '强控制';
+    const tagged = PRESET_TEMPLATES.filter((template) =>
+      BOARD_STRATEGY[template.name].tags.includes(tag),
+    ).length;
+    fireEvent.click(screen.getByRole('button', { name: '标签筛选' }));
+    const dialog = await screen.findByRole('dialog', { name: '特色标签筛选' });
+    fireEvent.click(within(dialog).getByRole('button', { name: new RegExp(`^${tag}（\\d+）$`) }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    expect(screen.getAllByRole('article')).toHaveLength(tagged);
   });
 });

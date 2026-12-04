@@ -10,6 +10,7 @@ import '@/games/werewolf/components/faction.css';
 import './BoardPickerScreen.css';
 
 import {
+  type PresetName,
   TEMPLATE_CATEGORY_LABELS,
   TemplateCategory,
 } from '@game-judge/game-engine/games/werewolf/public';
@@ -58,7 +59,7 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
   const maxChips = estimateMaxChips(useViewportWidth());
   const { handleRolePress, roleCardProps } = useBoardRolePreview();
   const state = useBoardPickerScreenState();
-  const [strategyBoardName, setStrategyBoardName] = useState<string | null>(null);
+  const [strategyBoardName, setStrategyBoardName] = useState<PresetName | null>(null);
   const filterCount = state.selectedRoleIds.size;
 
   const actions = (

@@ -11,6 +11,7 @@ import {
   getPlayerCount,
   getRoleCard,
   isValidRoleId,
+  type PresetBoard,
   type PresetTemplate,
   type RoleId,
   TEMPLATE_CATEGORY_LABELS,
@@ -297,7 +298,7 @@ export const groupRolesByFaction = (
 export interface TemplateSectionData {
   category: TemplateCategory;
   title: string;
-  data: PresetTemplate[];
+  data: PresetBoard[];
 }
 
 /**
@@ -305,7 +306,7 @@ export interface TemplateSectionData {
  * Order: Classic → Advanced → Special → ThirdParty.
  */
 export const groupTemplatesByCategory = (
-  templates: readonly PresetTemplate[],
+  templates: readonly PresetBoard[],
 ): TemplateSectionData[] => {
   const order: TemplateCategory[] = [
     TemplateCategory.Classic,
@@ -314,7 +315,7 @@ export const groupTemplatesByCategory = (
     TemplateCategory.ThirdParty,
   ];
 
-  const grouped = new Map<TemplateCategory, PresetTemplate[]>();
+  const grouped = new Map<TemplateCategory, PresetBoard[]>();
   for (const template of templates) {
     const list = grouped.get(template.category) ?? [];
     list.push(template);
@@ -341,9 +342,9 @@ export const groupTemplatesByCategory = (
  * Matches template name and role displayNames.
  */
 export const filterTemplates = (
-  templates: readonly PresetTemplate[],
+  templates: readonly PresetBoard[],
   query: string,
-): readonly PresetTemplate[] => {
+): readonly PresetBoard[] => {
   if (!query.trim()) return templates;
   const q = query.trim().toLowerCase();
 
