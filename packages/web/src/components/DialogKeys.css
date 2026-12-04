@@ -1,0 +1,30 @@
+.dialog-keys {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}
+
+.dialog-keys-note {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+}
+
+.dialog-keys-row {
+  display: flex;
+  gap: var(--space-small);
+}
+
+.dialog-keys-row > * {
+  flex: 1;
+}
+
+/* Only a way out: text-sized and centred, under what it closes. */
+.dialog-keys-row[data-layout='quiet'] {
+  justify-content: center;
+}
+
+.dialog-keys-row[data-layout='quiet'] > * {
+  flex: none;
+}

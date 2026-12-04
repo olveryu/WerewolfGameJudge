@@ -399,16 +399,18 @@ export function SecrethitlerInvestigationResult({
       testId={TESTIDS.secrethitlerInvestigationResultDialog}
       titleTestId={TESTIDS.secrethitlerInvestigationResultTitle}
       actions={{
-        kind: 'buttons',
-        node: (
-          <Button
-            disabled={screen.isSubmitting}
-            data-testid={TESTIDS.secrethitlerInvestigationAcknowledge}
-            onClick={acknowledge}
-          >
-            知道了
-          </Button>
-        ),
+        kind: 'keys',
+        keys: {
+          kind: 'confirm',
+          size: 'md',
+          confirm: {
+            label: '知道了',
+            tone: 'default',
+            disabled: screen.isSubmitting,
+            onPress: acknowledge,
+            'data-testid': TESTIDS.secrethitlerInvestigationAcknowledge,
+          },
+        },
       }}
     >
       <p data-testid={TESTIDS.secrethitlerInvestigationResultFaction}>

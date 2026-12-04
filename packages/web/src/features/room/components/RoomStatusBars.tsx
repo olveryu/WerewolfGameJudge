@@ -167,26 +167,24 @@ export function RoomSeatConfirmModal({
       titleTestId={TESTIDS.seatConfirmTitle}
       testId={TESTIDS.seatConfirmModal}
       actions={{
-        kind: 'buttons',
-        node: (
-          <>
-            <Button
-              variant="secondary"
-              disabled={model.isSubmitting}
-              onClick={model.onCancel}
-              data-testid={TESTIDS.seatConfirmCancel}
-            >
-              取消
-            </Button>
-            <Button
-              loading={model.isSubmitting}
-              onClick={() => void model.onConfirm()}
-              data-testid={TESTIDS.seatConfirmOk}
-            >
-              {model.isSubmitting ? copy.submittingText : copy.confirmText}
-            </Button>
-          </>
-        ),
+        kind: 'keys',
+        keys: {
+          kind: 'confirm',
+          size: 'md',
+          dismiss: {
+            label: '取消',
+            disabled: model.isSubmitting,
+            onPress: model.onCancel,
+            'data-testid': TESTIDS.seatConfirmCancel,
+          },
+          confirm: {
+            label: model.isSubmitting ? copy.submittingText : copy.confirmText,
+            tone: 'default',
+            loading: model.isSubmitting,
+            onPress: () => void model.onConfirm(),
+            'data-testid': TESTIDS.seatConfirmOk,
+          },
+        },
       }}
     >
       <p className="seat-confirm-message" data-testid={TESTIDS.seatConfirmMessage}>

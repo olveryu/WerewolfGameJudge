@@ -33,8 +33,8 @@ vi.mock('@/features/admin/services/wordSubmissionsApi', async (importOriginal) =
     dispatch: vi.fn(),
   },
 }));
-vi.mock('@/utils/alert', () => ({
-  CANCEL_BUTTON: { text: '取消', style: 'cancel' },
+vi.mock('@/utils/alert', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/alert')>()),
   showAlert: vi.fn(),
   showPrompt: vi.fn((_title: string, options: { onConfirm: (value: string) => void }) => {
     options.onConfirm('词太常见，不用审了。');

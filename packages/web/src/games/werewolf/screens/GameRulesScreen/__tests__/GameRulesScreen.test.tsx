@@ -122,8 +122,8 @@ describe('GameRulesScreen', () => {
     fireEvent.click(ruleSwitch('isPlagueMode'));
     const alertCall = vi.mocked(showAlertWithGeneration).mock.lastCall;
     expect(alertCall?.[0]).toBe('开启黑死病模式？');
-    const confirm = alertCall?.[2]?.find((button) => button.text === '开启');
-    if (confirm?.onPress === undefined) throw new Error('Missing plague confirm button');
+    const confirm = alertCall?.[2]?.confirm;
+    if (confirm?.label !== '开启') throw new Error('Missing plague confirm key');
     void confirm.onPress();
 
     await waitFor(() => expect(ruleSwitch('isPlagueMode')).toBeChecked());

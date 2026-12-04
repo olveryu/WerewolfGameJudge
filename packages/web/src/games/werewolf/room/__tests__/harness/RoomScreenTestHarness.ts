@@ -22,7 +22,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 
 import { TESTIDS } from '@/testids';
 import {
-  type AlertButton,
+  type AlertBody,
   type AlertConfig,
   alertStore,
   dismissAlert,
@@ -90,7 +90,33 @@ export interface DialogEvent {
   /** Alert-store generation; pressing a button closes this alert only. Unused by zone events. */
   generation: number;
   /** Raw alert for debugging and style-aware button lookup. */
-  raw: { title: string; message?: string; buttons: readonly AlertButton[] };
+  raw: { title: string; message?: string; buttons: readonly HarnessKey[] };
+}
+
+/** One key the event offers, in screen order: the way out (`cancel`) first, the step last. */
+export interface HarnessKey {
+  readonly text: string;
+  readonly style: 'cancel' | 'default';
+  readonly onPress?: () => void | Promise<void>;
+}
+
+/** An alert's keys as `AlertHost` draws them: dismiss before confirm; a prompt's 取消 / 确定. */
+function alertKeysOf(body: AlertBody): readonly HarnessKey[] {
+  if (body.kind === 'prompt') {
+    return [
+      { text: '取消', style: 'cancel' },
+      { text: '确定', style: 'default', onPress: () => body.onConfirm(body.defaultValue.trim()) },
+    ];
+  }
+  const { dismiss, confirm } = body.keys;
+  return [
+    ...(dismiss === undefined
+      ? []
+      : [{ text: dismiss.label, style: 'cancel' as const, onPress: dismiss.onPress }]),
+    ...(confirm === undefined
+      ? []
+      : [{ text: confirm.label, style: 'default' as const, onPress: confirm.onPress }]),
+  ];
 }
 
 // =============================================================================
@@ -545,14 +571,15 @@ export class RoomScreenTestHarness {
   /** @internal Called by `recordAlerts` for every newly published alert. */
   record(alert: AlertConfig): void {
     const message = alert.message ?? '';
+    const keys = alertKeysOf(alert.body);
     this.#events.push({
       type: classifyDialog(alert.title, message),
       source: 'alert',
       title: alert.title,
       message,
-      buttons: alert.buttons.map((b) => b.text),
+      buttons: keys.map((key) => key.text),
       generation: alert.generation,
-      raw: { title: alert.title, message: alert.message, buttons: alert.buttons },
+      raw: { title: alert.title, message: alert.message, buttons: keys },
     });
   }
 }

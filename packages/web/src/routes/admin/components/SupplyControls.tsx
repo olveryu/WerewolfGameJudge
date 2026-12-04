@@ -82,18 +82,19 @@ function SupplyDialog({
       title="补充词库"
       subtitle={`${gameLabel} · 触发新的词库供给任务`}
       actions={{
-        kind: 'buttons',
-        note: '触发后生成并入队等待审核，不自动审核发布。完成后请手动刷新。',
-        node: (
-          <>
-            <Button variant="secondary" onClick={onClose}>
-              取消
-            </Button>
-            <Button disabled={category === ''} onClick={() => onSelect({ count, category })}>
-              提交 {count} 次任务
-            </Button>
-          </>
-        ),
+        kind: 'keys',
+        keys: {
+          kind: 'confirm',
+          size: 'md',
+          note: '触发后生成并入队等待审核，不自动审核发布。完成后请手动刷新。',
+          dismiss: { label: '取消', onPress: onClose },
+          confirm: {
+            label: `提交 ${count} 次任务`,
+            tone: 'default',
+            disabled: category === '',
+            onPress: () => onSelect({ count, category }),
+          },
+        },
       }}
     >
       <label className="admin-supply-category">

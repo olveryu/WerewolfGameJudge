@@ -38,7 +38,7 @@ import {
   writeAdminCredential,
 } from '@/features/admin/services/adminCredentialStore';
 import { wordSubmissionsApi } from '@/features/admin/services/wordSubmissionsApi';
-import { showAlert } from '@/utils/alert';
+import { ACKNOWLEDGE_KEYS, showAlert } from '@/utils/alert';
 
 import { AdminPage } from '../AdminPage';
 import { StatTile } from '../components/Primitives';
@@ -870,7 +870,7 @@ describe('admin workspace', () => {
     const button = screen.getByRole('button', { name: `测量：${value}，查看完整数值` });
     expect(button).toHaveTextContent(compact);
     fireEvent.click(button);
-    expect(showAlert).toHaveBeenCalledWith('测量', value, [{ text: '知道了' }]);
+    expect(showAlert).toHaveBeenCalledWith('测量', value, ACKNOWLEDGE_KEYS);
   });
 
   it('opens maintenance controls without mounting any D1-backed report', async () => {
@@ -1028,9 +1028,7 @@ describe('admin workspace', () => {
     expect(hostCell).not.toHaveClass('admin-secondary-column');
     expect(hostButton).toBeVisible();
     await userEvent.click(hostButton);
-    expect(showAlert).toHaveBeenCalledWith('房主', identity, [
-      { text: '知道了', style: 'default' },
-    ]);
+    expect(showAlert).toHaveBeenCalledWith('房主', identity, ACKNOWLEDGE_KEYS);
     expect(fetchRoomPlayers).not.toHaveBeenCalled();
     view.unmount();
     view.client.clear();
@@ -1185,8 +1183,8 @@ describe('admin workspace', () => {
     expect(within(sheet).getByRole('radio', { name: '1 次' })).toBeChecked();
     expect(within(sheet).queryByRole('switch', { name: '强制补词' })).not.toBeInTheDocument();
     await userEvent.click(within(sheet).getByRole('button', { name: '提交 1 次任务' }));
-    const buttons = vi.mocked(showAlert).mock.calls.at(-1)?.[2];
-    await act(async () => buttons?.find((button) => button.text === '确定')?.onPress?.());
+    const keys = vi.mocked(showAlert).mock.calls.at(-1)?.[2];
+    await act(async () => keys?.confirm?.onPress());
     await screen.findByText('已触发 1 次，工作流需要几分钟，稍后手动刷新。');
     expect(triggerGameWordSupply).toHaveBeenCalledExactlyOnceWith('fibking', 'food');
     expect(fetchGameWordsStats).toHaveBeenCalledOnce();
@@ -1218,8 +1216,8 @@ describe('admin workspace', () => {
     const sheet = await screen.findByRole('dialog', { name: '补充词库' });
     await userEvent.click(within(sheet).getByRole('radio', { name: '10 次' }));
     await userEvent.click(within(sheet).getByRole('button', { name: '提交 10 次任务' }));
-    const buttons = vi.mocked(showAlert).mock.calls.at(-1)?.[2];
-    await act(async () => buttons?.find((button) => button.text === '确定')?.onPress?.());
+    const keys = vi.mocked(showAlert).mock.calls.at(-1)?.[2];
+    await act(async () => keys?.confirm?.onPress());
     expect(await screen.findByRole('alert')).toHaveTextContent('已确认触发 1 次');
     expect(triggerGameWordSupply).toHaveBeenCalledTimes(2);
     view.unmount();
@@ -1242,11 +1240,11 @@ describe('admin workspace', () => {
       await userEvent.click(within(sheet).getByRole('button', { name: `提交 ${count} 次任务` }));
       await waitFor(() => expect(showAlert).toHaveBeenCalled());
       expect(triggerGameWordSupply).not.toHaveBeenCalled();
-      const buttons = vi.mocked(showAlert).mock.calls.at(-1)?.[2];
+      const keys = vi.mocked(showAlert).mock.calls.at(-1)?.[2];
       const confirmation = vi.mocked(showAlert).mock.calls.at(-1)?.[1];
       expect(confirmation).toContain(`触发 ${count} 次补词`);
       expect(confirmation).not.toContain('突破');
-      await act(async () => buttons?.find((button) => button.text === '确定')?.onPress?.());
+      await act(async () => keys?.confirm?.onPress());
       await screen.findByText(`已触发 ${count} 次，工作流需要几分钟，稍后手动刷新。`);
       expect(triggerGameWordSupply).toHaveBeenCalledTimes(count);
       expect(triggerGameWordSupply).toHaveBeenLastCalledWith('fibking', 'food');

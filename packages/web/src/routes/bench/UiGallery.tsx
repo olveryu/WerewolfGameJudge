@@ -147,17 +147,13 @@ function GalleryOverlayView({
           subtitle="离开后本局座位会让给其他玩家。"
           testId={TESTIDS.uiGalleryOverlay(overlay)}
           actions={{
-            kind: 'buttons',
-            node: (
-              <>
-                <Button variant="secondary" onClick={onClose}>
-                  取消
-                </Button>
-                <Button variant="danger" onClick={onClose}>
-                  离开
-                </Button>
-              </>
-            ),
+            kind: 'keys',
+            keys: {
+              kind: 'confirm',
+              size: 'md',
+              dismiss: { label: '取消', onPress: onClose },
+              confirm: { label: '离开', tone: 'danger', onPress: onClose },
+            },
           }}
         >
           {null}

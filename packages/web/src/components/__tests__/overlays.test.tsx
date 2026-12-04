@@ -33,21 +33,29 @@ async function pressOutside(user: ReturnType<typeof setup>) {
 }
 
 describe('DecisionDialog', () => {
-  it('draws the answer keys of a buttons ending as its last row', () => {
+  it('draws its keys as the last row', () => {
     render(
       <DecisionDialog
         open
         onClose={vi.fn()}
         title="确认离开？"
         testId="decision"
-        actions={{ kind: 'buttons', node: <button type="button">离开</button> }}
+        actions={{
+          kind: 'keys',
+          keys: {
+            kind: 'confirm',
+            size: 'md',
+            dismiss: { label: '取消', onPress: vi.fn() },
+            confirm: { label: '离开', tone: 'danger', onPress: vi.fn() },
+          },
+        }}
       >
         <p>内容</p>
       </DecisionDialog>,
     );
     const card = screen.getByTestId('decision');
-    expect(card).toHaveAttribute('data-ends', 'buttons');
-    expect(card.lastElementChild).toHaveTextContent('离开');
+    expect(card).toHaveAttribute('data-ends', 'keys');
+    expect(card.lastElementChild).toHaveTextContent('取消离开');
   });
 
   it('draws no keys for an ending that comes on its own', () => {
@@ -92,8 +100,13 @@ describe('DecisionDialog', () => {
       </DecisionDialog>
     );
     const empty = (
-      // @ts-expect-error A buttons ending needs the keys themselves, not an empty slot.
-      <DecisionDialog open onClose={null} title="t" actions={{ kind: 'buttons', node: null }}>
+      <DecisionDialog
+        open
+        onClose={null}
+        title="t"
+        // @ts-expect-error A keys ending names its keys: no spec without a confirm or a dismiss.
+        actions={{ kind: 'keys', keys: { size: 'md' } }}
+      >
         {null}
       </DecisionDialog>
     );

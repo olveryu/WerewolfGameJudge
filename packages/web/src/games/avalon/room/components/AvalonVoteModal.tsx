@@ -9,7 +9,6 @@ import {
   type AvalonViewModel,
 } from '@game-judge/game-engine/games/avalon/public';
 
-import { Button } from '@/components/Button';
 import { ChoiceCard } from '@/components/ChoiceCard';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { useOverlayContent } from '@/components/useOverlayContent';
@@ -61,17 +60,12 @@ export function AvalonVoteModal({
       title={`${formatAvalonRoundLabel(view.questResults.length + 1)} · 组队投票`}
       testId={TESTIDS.avalonVoteModal}
       actions={{
-        kind: 'buttons',
-        node: (
-          <Button
-            variant="secondary"
-            size="lg"
-            onClick={onClose}
-            data-testid={TESTIDS.avalonVoteClose}
-          >
-            关闭
-          </Button>
-        ),
+        kind: 'keys',
+        keys: {
+          kind: 'dismiss',
+          size: 'lg',
+          dismiss: { label: '关闭', onPress: onClose, 'data-testid': TESTIDS.avalonVoteClose },
+        },
       }}
     >
       <div className="avalon-stage-team">

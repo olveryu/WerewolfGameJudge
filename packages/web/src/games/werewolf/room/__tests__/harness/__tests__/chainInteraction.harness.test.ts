@@ -35,16 +35,18 @@ describe('RoomScreenTestHarness enhanced button API', () => {
     const cb2 = vi.fn();
 
     // Dialog 1
-    showAlert('狼人投票', '1号狼人 确定袭击3号？', [
-      { text: '取消', style: 'cancel' },
-      { text: '确定', onPress: cb1 },
-    ]);
+    showAlert('狼人投票', '1号狼人 确定袭击3号？', {
+      kind: 'confirm',
+      dismiss: { label: '取消', onPress: () => undefined },
+      confirm: { label: '确定', tone: 'default', onPress: cb1 },
+    });
 
     // Dialog 2
-    showAlert('跳过本次行动？', '确定不使用技能吗？', [
-      { text: '取消', style: 'cancel' },
-      { text: '确定', onPress: cb2 },
-    ]);
+    showAlert('跳过本次行动？', '确定不使用技能吗？', {
+      kind: 'confirm',
+      dismiss: { label: '取消', onPress: () => undefined },
+      confirm: { label: '确定', tone: 'default', onPress: cb2 },
+    });
 
     // Press confirm on the wolfVote dialog (not the last one)
     await harness.pressButtonOnType('wolfVote', '确定');
@@ -62,7 +64,11 @@ describe('RoomScreenTestHarness enhanced button API', () => {
 
   it('pressButton succeeds when button exists', async () => {
     const cb = vi.fn();
-    showAlert('狼人投票', '确定袭击吗？', [{ text: '取消' }, { text: '确定', onPress: cb }]);
+    showAlert('狼人投票', '确定袭击吗？', {
+      kind: 'confirm',
+      dismiss: { label: '取消', onPress: () => undefined },
+      confirm: { label: '确定', tone: 'default', onPress: cb },
+    });
 
     await harness.pressButton('确定');
     expect(cb).toHaveBeenCalledTimes(1);
@@ -73,7 +79,11 @@ describe('RoomScreenTestHarness enhanced button API', () => {
   });
 
   it('pressButton rejects when button label not found', async () => {
-    showAlert('狼人投票', '确定袭击吗？', [{ text: '取消' }, { text: '确定' }]);
+    showAlert('狼人投票', '确定袭击吗？', {
+      kind: 'confirm',
+      dismiss: { label: '取消', onPress: () => undefined },
+      confirm: { label: '确定', tone: 'default', onPress: () => undefined },
+    });
 
     await expect(harness.pressButton('不存在的按钮')).rejects.toThrow(
       /Button "不存在的按钮" not found.*狼人投票/,
@@ -87,10 +97,11 @@ describe('RoomScreenTestHarness enhanced button API', () => {
   it('pressButtonByIndex presses the correct button', async () => {
     const confirmCb = vi.fn();
     const cancelCb = vi.fn();
-    showAlert('确认行动', '是否对3号使用技能？', [
-      { text: '取消', onPress: cancelCb },
-      { text: '确定', onPress: confirmCb },
-    ]);
+    showAlert('确认行动', '是否对3号使用技能？', {
+      kind: 'confirm',
+      dismiss: { label: '取消', onPress: cancelCb },
+      confirm: { label: '确定', tone: 'default', onPress: confirmCb },
+    });
 
     await harness.pressButtonByIndex(0); // "取消"
     expect(cancelCb).toHaveBeenCalledTimes(1);
@@ -98,7 +109,10 @@ describe('RoomScreenTestHarness enhanced button API', () => {
   });
 
   it('pressButtonByIndex throws on out-of-range index', () => {
-    showAlert('提示', '消息', [{ text: '知道了' }]);
+    showAlert('提示', '消息', {
+      kind: 'confirm',
+      confirm: { label: '知道了', tone: 'default', onPress: () => undefined },
+    });
     expect(() => harness.pressButtonByIndex(5)).toThrow(/out of range/);
   });
 
@@ -114,11 +128,16 @@ describe('RoomScreenTestHarness enhanced button API', () => {
     const wolfCb = vi.fn();
     const skipCb = vi.fn();
 
-    showAlert('狼人投票', '确定袭击5号吗？', [{ text: '取消' }, { text: '确定', onPress: wolfCb }]);
-    showAlert('跳过本次行动？', '确定不使用技能吗？', [
-      { text: '取消' },
-      { text: '确定', onPress: skipCb },
-    ]);
+    showAlert('狼人投票', '确定袭击5号吗？', {
+      kind: 'confirm',
+      dismiss: { label: '取消', onPress: () => undefined },
+      confirm: { label: '确定', tone: 'default', onPress: wolfCb },
+    });
+    showAlert('跳过本次行动？', '确定不使用技能吗？', {
+      kind: 'confirm',
+      dismiss: { label: '取消', onPress: () => undefined },
+      confirm: { label: '确定', tone: 'default', onPress: skipCb },
+    });
 
     await harness.pressButtonOnType('wolfVote', '确定');
     expect(wolfCb).toHaveBeenCalledTimes(1);
@@ -126,7 +145,10 @@ describe('RoomScreenTestHarness enhanced button API', () => {
   });
 
   it('pressButtonOnType throws when type not seen', () => {
-    showAlert('预言家行动', '请预言家行动', [{ text: '知道了' }]);
+    showAlert('预言家行动', '请预言家行动', {
+      kind: 'confirm',
+      confirm: { label: '知道了', tone: 'default', onPress: () => undefined },
+    });
     expect(() => harness.pressButtonOnType('wolfVote', '确定')).toThrow(
       /No dialog of type 'wolfVote' found/,
     );
@@ -138,10 +160,11 @@ describe('RoomScreenTestHarness enhanced button API', () => {
 
   it('pressPrimaryOnType presses the primary (non-cancel) button of matching type', async () => {
     const cb = vi.fn();
-    showAlert('狼人投票', '确定袭击5号？', [
-      { text: '取消', style: 'cancel' },
-      { text: '确定', onPress: cb },
-    ]);
+    showAlert('狼人投票', '确定袭击5号？', {
+      kind: 'confirm',
+      dismiss: { label: '取消', onPress: () => undefined },
+      confirm: { label: '确定', tone: 'default', onPress: cb },
+    });
 
     await harness.pressPrimaryOnType('wolfVote');
     expect(cb).toHaveBeenCalledTimes(1);
@@ -153,10 +176,11 @@ describe('RoomScreenTestHarness enhanced button API', () => {
 
   it('pressLastPrimary presses the primary (non-cancel) button of the last dialog', async () => {
     const cb = vi.fn();
-    showAlert('确认行动', '是否使用技能？', [
-      { text: '取消', style: 'cancel' },
-      { text: '确定', onPress: cb },
-    ]);
+    showAlert('确认行动', '是否使用技能？', {
+      kind: 'confirm',
+      dismiss: { label: '取消', onPress: () => undefined },
+      confirm: { label: '确定', tone: 'default', onPress: cb },
+    });
 
     await harness.pressLastPrimary();
     expect(cb).toHaveBeenCalledTimes(1);
@@ -167,13 +191,15 @@ describe('RoomScreenTestHarness enhanced button API', () => {
   // ─────────────────────────────────────────────────────────────────────────
 
   it('closes the alert after a settled press and keeps it open after a rejected one', async () => {
-    showAlert('确认行动', '是否使用技能？', [
-      { text: '取消', style: 'cancel' },
-      {
-        text: '确定',
+    showAlert('确认行动', '是否使用技能？', {
+      kind: 'confirm',
+      dismiss: { label: '取消', onPress: () => undefined },
+      confirm: {
+        label: '确定',
+        tone: 'default',
         onPress: () => Promise.reject(new Error('transport')),
       },
-    ]);
+    });
 
     await expect(harness.pressAndSettle('actionConfirm', '确定')).rejects.toThrow('transport');
     expect(alertStore.getSnapshot()?.title).toBe('确认行动');
@@ -191,8 +217,14 @@ describe('RoomScreenTestHarness enhanced button API', () => {
   });
 
   it('getLastEvent returns the most recent event', () => {
-    showAlert('狼人投票', '消息1', [{ text: '确定' }]);
-    showAlert('跳过本次行动？', '消息2', [{ text: '确定' }]);
+    showAlert('狼人投票', '消息1', {
+      kind: 'confirm',
+      confirm: { label: '确定', tone: 'default', onPress: () => undefined },
+    });
+    showAlert('跳过本次行动？', '消息2', {
+      kind: 'confirm',
+      confirm: { label: '确定', tone: 'default', onPress: () => undefined },
+    });
 
     const last = harness.getLastEvent();
     expect(last).not.toBeNull();
@@ -200,9 +232,18 @@ describe('RoomScreenTestHarness enhanced button API', () => {
   });
 
   it('getLastEventOfType finds the last event of a specific type', () => {
-    showAlert('狼人投票', '第一次', [{ text: '确定' }]);
-    showAlert('跳过本次行动？', '跳过', [{ text: '确定' }]);
-    showAlert('狼人投票', '第二次', [{ text: '确定' }]);
+    showAlert('狼人投票', '第一次', {
+      kind: 'confirm',
+      confirm: { label: '确定', tone: 'default', onPress: () => undefined },
+    });
+    showAlert('跳过本次行动？', '跳过', {
+      kind: 'confirm',
+      confirm: { label: '确定', tone: 'default', onPress: () => undefined },
+    });
+    showAlert('狼人投票', '第二次', {
+      kind: 'confirm',
+      confirm: { label: '确定', tone: 'default', onPress: () => undefined },
+    });
 
     const last = harness.getLastEventOfType('wolfVote');
     expect(last).not.toBeNull();
@@ -210,7 +251,10 @@ describe('RoomScreenTestHarness enhanced button API', () => {
   });
 
   it('getLastEventOfType returns null when type not found', () => {
-    showAlert('跳过本次行动？', '跳过', [{ text: '确定' }]);
+    showAlert('跳过本次行动？', '跳过', {
+      kind: 'confirm',
+      confirm: { label: '确定', tone: 'default', onPress: () => undefined },
+    });
     expect(harness.getLastEventOfType('wolfVote')).toBeNull();
   });
 
@@ -222,15 +266,17 @@ describe('RoomScreenTestHarness enhanced button API', () => {
     const submitAction = vi.fn();
 
     // Simulate: wolfVote dialog appears
-    showAlert('狼人投票', '1号狼人 确定袭击3号？', [
-      { text: '取消', style: 'cancel' },
-      {
-        text: '确定',
+    showAlert('狼人投票', '1号狼人 确定袭击3号？', {
+      kind: 'confirm',
+      dismiss: { label: '取消', onPress: () => undefined },
+      confirm: {
+        label: '确定',
+        tone: 'default',
         onPress: () => {
           submitAction({ kind: 'target', target: 2 });
         },
       },
-    ]);
+    });
 
     await harness.pressButtonOnType('wolfVote', '确定');
 
@@ -241,16 +287,22 @@ describe('RoomScreenTestHarness enhanced button API', () => {
     let dismissed = false;
 
     // Witch save prompt (title contains '女巫', message '被狼人袭击' → witchSavePrompt)
-    showAlert('女巫请行动（可救人、用毒或跳过）', '3号被狼人袭击，是否使用解药？', [
-      {
-        text: '知道了',
+    showAlert('女巫请行动（可救人、用毒或跳过）', '3号被狼人袭击，是否使用解药？', {
+      kind: 'confirm',
+      confirm: {
+        label: '知道了',
+        tone: 'default',
         onPress: () => {
           dismissed = true;
           // After dismiss, a second dialog appears (action confirm)
-          showAlert('确认行动', '确定对5号使用技能吗？', [{ text: '取消' }, { text: '确定' }]);
+          showAlert('确认行动', '确定对5号使用技能吗？', {
+            kind: 'confirm',
+            dismiss: { label: '取消', onPress: () => undefined },
+            confirm: { label: '确定', tone: 'default', onPress: () => undefined },
+          });
         },
       },
-    ]);
+    });
 
     expect(harness.events().length).toBe(1);
     expect(harness.hasSeen('witchSavePrompt')).toBe(true);

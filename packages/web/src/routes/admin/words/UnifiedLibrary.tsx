@@ -34,7 +34,7 @@ import {
   triggerGameWordSupply,
 } from '@/features/admin/services/adminApi';
 import { gameDisplayName } from '@/games/catalog';
-import { CANCEL_BUTTON, showAlert } from '@/utils/alert';
+import { CANCEL_KEY, showAlert } from '@/utils/alert';
 import { handleError } from '@/utils/errorPipeline';
 import { log } from '@/utils/logger';
 
@@ -202,14 +202,11 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
     void showAlert(
       '确认补词',
       `将为「${gameDisplayName(game)}」的「${stats.data?.categories.find((item) => item.id === action.category)?.name ?? action.category}」类别触发 ${action.count} 次补词，确定吗？`,
-      [
-        CANCEL_BUTTON,
-        {
-          text: '确定',
-          style: 'default',
-          onPress: () => void trigger(action),
-        },
-      ],
+      {
+        kind: 'confirm',
+        confirm: { label: '确定', tone: 'default', onPress: () => void trigger(action) },
+        dismiss: CANCEL_KEY,
+      },
     );
   }
 

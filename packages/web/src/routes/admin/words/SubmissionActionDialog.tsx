@@ -5,7 +5,6 @@ import './wordSubmissions.css';
 import type { WordSubmissionAction } from '@game-judge/game-engine/product/wordSupply';
 import { useId, useState } from 'react';
 
-import { Button } from '@/components/Button';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { TextArea } from '@/components/TextArea';
 import { wordSubmissionsApi } from '@/features/admin/services/wordSubmissionsApi';
@@ -72,26 +71,25 @@ export function SubmissionActionDialog({
       title={title}
       onClose={command.isPending ? null : onClose}
       actions={{
-        kind: 'buttons',
-        node: (
-          <>
-            <Button variant="secondary" disabled={command.isPending} onClick={onClose}>
-              取消
-            </Button>
-            <Button
-              type="submit"
-              form={formId}
-              variant={isDangerousAction ? 'danger' : 'primary'}
-              loading={command.isPending}
-            >
-              {command.isPending
-                ? '正在处理…'
-                : request !== null && command.error !== null
-                  ? '重试同一请求'
-                  : `${title} (${confirmation.items.length})`}
-            </Button>
-          </>
-        ),
+        kind: 'keys',
+        keys: {
+          kind: 'confirm',
+          size: 'md',
+          dismiss: { label: '取消', disabled: command.isPending, onPress: onClose },
+          confirm: {
+            label: command.isPending
+              ? '正在处理…'
+              : request !== null && command.error !== null
+                ? '重试同一请求'
+                : `${title} (${confirmation.items.length})`,
+            tone: isDangerousAction ? 'danger' : 'default',
+            type: 'submit',
+            form: formId,
+            loading: command.isPending,
+            // The key submits the form above (`form`); the form's onSubmit sends the request.
+            onPress: () => undefined,
+          },
+        },
       }}
     >
       <form

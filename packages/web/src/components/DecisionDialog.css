@@ -77,38 +77,3 @@
   line-height: var(--line-subtitle);
   font-weight: var(--weight-semibold);
 }
-
-.decision-dialog-footer {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-small);
-}
-
-.decision-dialog-note {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-}
-
-.decision-dialog-actions {
-  display: flex;
-  gap: var(--space-small);
-}
-
-.decision-dialog-actions > * {
-  flex: 1;
-}
-
-.decision-dialog-actions[data-layout='stacked'] {
-  flex-direction: column;
-}
-
-/* Only auxiliary actions (cancelling a progress): text-sized and centred, under what they act on. */
-.decision-dialog-actions[data-layout='quiet'] {
-  justify-content: center;
-}
-
-.decision-dialog-actions[data-layout='quiet'] > * {
-  flex: none;
-}

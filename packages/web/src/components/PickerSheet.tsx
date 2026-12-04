@@ -3,10 +3,10 @@ import './PickerSheet.css';
 import type { ReactNode } from 'react';
 
 import { BottomSheet, type BottomSheetHeader } from '@/components/BottomSheet';
-import { Button } from '@/components/Button';
+import { DialogKeys } from '@/components/DialogKeys';
 
 /**
- * The optional confirm row of a pick. The confirm key is always the primary key and the one
+ * The optional confirm row of a pick, drawn by `DialogKeys`. The confirm key is always the primary key and the one
  * secondary key is always a quiet ghost key (cancel, clear the filter): a pick never carries a
  * destructive confirmation (that is a decision card).
  */
@@ -62,29 +62,30 @@ export function PickerSheet({
       footer={
         confirm === undefined ? undefined : (
           <footer className="picker-sheet-footer">
-            {confirm.note !== undefined && <p className="picker-sheet-note">{confirm.note}</p>}
-            <div className="picker-sheet-actions">
-              {confirm.secondary !== undefined && (
-                <Button
-                  variant="ghost"
-                  size="lg"
-                  disabled={confirm.loading === true}
-                  onClick={confirm.secondary.onClick}
-                  data-testid={confirm.secondary.testId}
-                >
-                  {confirm.secondary.label}
-                </Button>
-              )}
-              <Button
-                size="lg"
-                loading={confirm.loading === true}
-                disabled={confirm.disabled}
-                onClick={confirm.onConfirm}
-                data-testid={confirm.testId}
-              >
-                {confirm.label}
-              </Button>
-            </div>
+            <DialogKeys
+              keys={{
+                kind: 'confirm',
+                size: 'lg',
+                note: confirm.note,
+                confirm: {
+                  label: confirm.label,
+                  tone: 'default',
+                  disabled: confirm.disabled,
+                  loading: confirm.loading,
+                  onPress: confirm.onConfirm,
+                  'data-testid': confirm.testId,
+                },
+                dismiss:
+                  confirm.secondary === undefined
+                    ? undefined
+                    : {
+                        label: confirm.secondary.label,
+                        disabled: confirm.loading,
+                        onPress: confirm.secondary.onClick,
+                        'data-testid': confirm.secondary.testId,
+                      },
+              }}
+            />
           </footer>
         )
       }

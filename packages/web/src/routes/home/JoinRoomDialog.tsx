@@ -1,7 +1,6 @@
 import { isRoomCode } from '@game-judge/game-engine/platform/protocol/roomCode';
 import { useState } from 'react';
 
-import { Button } from '@/components/Button';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { NumPad } from '@/components/NumPad';
 import { TESTIDS } from '@/testids';
@@ -44,17 +43,18 @@ export function JoinRoomDialog({ open, onClose, onJoin }: JoinRoomDialogProps) {
       subtitle="输入4位房间号码"
       testId={TESTIDS.joinRoomDialog}
       actions={{
-        kind: 'buttons',
-        node: (
-          <>
-            <Button variant="secondary" onClick={close} data-testid={TESTIDS.joinRoomCancelButton}>
-              取消
-            </Button>
-            <Button onClick={join} data-testid={TESTIDS.joinRoomSubmitButton}>
-              加入
-            </Button>
-          </>
-        ),
+        kind: 'keys',
+        keys: {
+          kind: 'confirm',
+          size: 'md',
+          dismiss: { label: '取消', onPress: close, 'data-testid': TESTIDS.joinRoomCancelButton },
+          confirm: {
+            label: '加入',
+            tone: 'default',
+            onPress: join,
+            'data-testid': TESTIDS.joinRoomSubmitButton,
+          },
+        },
       }}
     >
       <div className="join-code" aria-label={`房间号 ${roomCode}`}>

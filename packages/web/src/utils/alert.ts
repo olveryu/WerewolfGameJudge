@@ -6,32 +6,35 @@
  * alert was replaced while it ran.
  */
 
-export interface AlertButton {
-  text: string;
-  onPress?: (inputValue?: string) => void | Promise<void>;
-  style?: 'default' | 'cancel' | 'destructive';
-  loading?: boolean;
-  disabled?: boolean;
-}
+import type { DialogKey, DialogKeysChoice } from '@/components/DialogKeys';
 
 /** 「知道了」: acknowledges an informational alert. */
-export const DISMISS_BUTTON: AlertButton = { text: '知道了', style: 'default' };
+export const ACKNOWLEDGE_KEYS: DialogKeysChoice = {
+  kind: 'confirm',
+  confirm: { label: '知道了', tone: 'default', onPress: () => undefined },
+};
 /** 「取消」: closes the alert without acting. */
-export const CANCEL_BUTTON: AlertButton = { text: '取消', style: 'cancel' };
+export const CANCEL_KEY: DialogKey = { label: '取消', onPress: () => undefined };
 
-/** Optional text input inside an alert. */
-export interface AlertInputConfig {
-  placeholder?: string;
-  defaultValue?: string;
-}
+/**
+ * What the alert asks: its keys (`DialogKeys`; every key closes the alert once its press settles),
+ * or a prompt, whose 取消 / 确定 keys the host draws around a text input.
+ */
+export type AlertBody =
+  | { readonly kind: 'keys'; readonly keys: DialogKeysChoice }
+  | {
+      readonly kind: 'prompt';
+      readonly placeholder?: string;
+      readonly defaultValue: string;
+      readonly onConfirm: (value: string) => void;
+    };
 
 export interface AlertConfig {
   /** Identity of this alert; a replacement alert carries a new generation. */
-  generation: number;
-  title: string;
-  message?: string;
-  buttons: AlertButton[];
-  input?: AlertInputConfig;
+  readonly generation: number;
+  readonly title: string;
+  readonly message?: string;
+  readonly body: AlertBody;
 }
 
 let current: AlertConfig | null = null;
@@ -67,20 +70,26 @@ export function dismissAlert(expectedGeneration: number): void {
   publish(null);
 }
 
-/** Shows an alert; defaults to a single "确定" button. Dropped while alerts are blocked. */
-export function showAlert(title: string, message?: string, buttons?: AlertButton[]): void {
-  showAlertWithGeneration(title, message, buttons);
+/** The default keys: a single 确定. */
+const OK_KEYS: DialogKeysChoice = {
+  kind: 'confirm',
+  confirm: { label: '确定', tone: 'default', onPress: () => undefined },
+};
+
+/** Shows an alert; defaults to a single 确定 key. Dropped while alerts are blocked. */
+export function showAlert(title: string, message?: string, keys?: DialogKeysChoice): void {
+  showAlertWithGeneration(title, message, keys);
 }
 
 /** Shows an alert and returns its identity for state-scoped dismissal. */
 export function showAlertWithGeneration(
   title: string,
   message?: string,
-  buttons?: AlertButton[],
+  keys: DialogKeysChoice = OK_KEYS,
 ): number | null {
   if (blocked) return null;
   generation += 1;
-  publish({ generation, title, message, buttons: buttons ?? [{ text: '确定' }] });
+  publish({ generation, title, message, body: { kind: 'keys', keys } });
   return generation;
 }
 
@@ -92,13 +101,5 @@ export function showPrompt(
   const { placeholder, defaultValue = '', onConfirm } = options;
   if (blocked) return;
   generation += 1;
-  publish({
-    generation,
-    title,
-    buttons: [
-      { text: '取消', style: 'cancel' },
-      { text: '确定', onPress: (inputValue) => onConfirm(inputValue ?? defaultValue) },
-    ],
-    input: { placeholder, defaultValue },
-  });
+  publish({ generation, title, body: { kind: 'prompt', placeholder, defaultValue, onConfirm } });
 }

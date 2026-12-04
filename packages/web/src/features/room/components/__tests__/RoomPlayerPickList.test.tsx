@@ -143,7 +143,7 @@ describe('RoomPlayerPickList shells', () => {
     expect(dialog).not.toHaveClass('bottom-sheet');
     expect(dialog).toHaveAccessibleDescription('选择一名玩家');
     expect(dialog.querySelector('.room-player-pick')).toHaveAttribute('data-shell', 'dialog');
-    expect(dialog).toHaveAttribute('data-ends', 'buttons');
+    expect(dialog).toHaveAttribute('data-ends', 'keys');
     const title = dialog.querySelector('.decision-dialog-title');
     const icon = title?.querySelector('.room-player-pick-title-icon');
     expect(icon).toHaveAttribute('data-tone', 'warning');

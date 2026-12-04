@@ -6,7 +6,7 @@ import { useId } from 'react';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { Pressable } from '@/components/Pressable';
-import { showAlert } from '@/utils/alert';
+import { ACKNOWLEDGE_KEYS, showAlert } from '@/utils/alert';
 
 import { formatCompactNumber, formatNumber } from './Primitives';
 
@@ -39,9 +39,7 @@ export function Meter({ label, value, limit }: { label: string; value: number; l
           align="end"
           aria-label={`${label}：${formatNumber(value)} / ${formatNumber(limit)}，查看完整数值`}
           onClick={() =>
-            showAlert(label, `${formatNumber(value)} / ${formatNumber(limit)}`, [
-              { text: '知道了' },
-            ])
+            showAlert(label, `${formatNumber(value)} / ${formatNumber(limit)}`, ACKNOWLEDGE_KEYS)
           }
         >
           <span className="admin-numeric-detail">
