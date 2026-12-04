@@ -5,7 +5,16 @@
  * the timeline is inactive and neither shows; at the end of the content both are gone. The
  * scrollbar stays visible, so a WebView without scroll-driven animations still shows that the
  * box scrolls.
+ *
+ * On a first reveal (`data-entrance='play'`, set by the dialog once its art is decoded) the
+ * sections slide in one after another and the hint fades in, on the reveal's own timeline.
  */
+@property --identity-reveal-section-order {
+  syntax: '<integer>';
+  inherits: false;
+  initial-value: 0;
+}
+
 @property --identity-skill-fade-end {
   syntax: '<length>';
   inherits: false;
@@ -15,22 +24,12 @@
 .identity-skill-box {
   position: relative;
   block-size: var(--size-identity-reveal-skill-height);
+  overflow: hidden;
   margin-inline: var(--space-medium);
-  border: var(--border-width) solid transparent;
+  border: var(--border-width) solid color-mix(in srgb, var(--reveal-paper) 30%, transparent);
   border-radius: var(--radius-inset);
+  background: color-mix(in srgb, var(--reveal-paper) 4%, transparent);
   timeline-scope: --identity-skill-scroll;
-}
-
-/* The outline: paper at low opacity, drawn under the content so it never fades with it. */
-.identity-skill-box::before {
-  content: '';
-  position: absolute;
-  inset: calc(-1 * var(--border-width));
-  border: var(--border-width) solid var(--reveal-paper);
-  border-radius: var(--radius-inset);
-  background: var(--reveal-paper);
-  opacity: 0.08;
-  pointer-events: none;
 }
 
 /* The mask clips the scroller's own focus ring, so the ring is drawn on this unmasked parent. */
@@ -175,7 +174,7 @@
 .identity-skill-hint-label {
   display: block;
   padding: var(--space-micro) var(--space-small);
-  border: var(--border-width) solid var(--reveal-muted);
+  border: var(--border-width) solid color-mix(in srgb, var(--reveal-paper) 30%, transparent);
   border-radius: var(--radius-pill);
   background: var(--reveal-ink);
   color: var(--reveal-muted);
@@ -185,4 +184,33 @@
 
 .identity-skill-hint-label::after {
   content: ' ↓';
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .identity-skill-box[data-entrance='play'] .identity-skill-section {
+    animation: identity-skill-section-in var(--duration-slow) ease-out
+      calc(
+        var(--identity-reveal-info) + var(--identity-reveal-sections-delay) +
+          var(--identity-reveal-section-order) * var(--identity-reveal-section-stagger)
+      )
+      both;
+  }
+
+  .identity-skill-box[data-entrance='play'] .identity-skill-hint-label {
+    animation: identity-skill-fade-in var(--duration-base) ease-out
+      calc(var(--identity-reveal-info) + var(--identity-reveal-hint-delay)) both;
+  }
+}
+
+@keyframes identity-skill-section-in {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+
+@keyframes identity-skill-fade-in {
+  from {
+    opacity: 0;
+  }
 }

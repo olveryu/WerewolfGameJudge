@@ -138,11 +138,21 @@
   /* The skill box's bottom fade: how far it reaches, and the scroll range it hides over. */
   --size-identity-reveal-skill-fade: 44px;
   --range-identity-reveal-skill-end: calc(100% - var(--size-identity-reveal-skill-fade)) 100%;
-  /* The dealt card's corners, its shadow, the name plate's ring and the deck's shadow. */
+  /* The dealt card's corners, its shadow, the scene's inner rule and vignette, the name plate's
+     ring, and the card back's paper rings and drop (the back's diamond carries its own pair). */
   --radius-identity-reveal-card: 6px;
   --shadow-identity-reveal-card: 0 14px 28px rgb(0 0 0 / 55%);
+  --shadow-identity-reveal-art:
+    inset 0 0 0 1px color-mix(in srgb, var(--reveal-muted) 60%, transparent),
+    inset 0 0 24px rgb(0 0 0 / 55%);
   --shadow-identity-reveal-plate: 0 0 0 1px var(--reveal-muted), 0 4px 10px rgb(0 0 0 / 50%);
-  --shadow-identity-reveal-deck: 0 6px 14px rgb(0 0 0 / 45%);
+  --shadow-identity-reveal-back:
+    inset 0 0 0 6px var(--reveal-ink),
+    inset 0 0 0 7px color-mix(in srgb, var(--reveal-paper) 55%, var(--reveal-ink)),
+    0 6px 14px rgb(0 0 0 / 45%);
+  --shadow-identity-reveal-back-mark:
+    inset 0 0 0 6px var(--reveal-ink),
+    inset 0 0 0 8px color-mix(in srgb, var(--reveal-paper) 35%, var(--reveal-ink));
   /* The reveal's own type: the ink title, the undercover word and its no-art glyph, and the
      skill box's main and detail sections (the approved v6 design). */
   --font-reveal-title: 28px;

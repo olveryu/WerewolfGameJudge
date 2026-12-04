@@ -30,7 +30,7 @@ describe('IdentitySkillBox', () => {
   });
 
   it('draws the first section as the main one even when it is not the active skill', () => {
-    render(<IdentitySkillBox fields={FIELDS} />);
+    render(<IdentitySkillBox fields={FIELDS} playsEntrance={false} />);
     expect(sections().map((section) => section.dataset.rank)).toEqual(['main', 'detail', 'detail']);
     expect(
       within(at(sections(), 0))
@@ -40,7 +40,7 @@ describe('IdentitySkillBox', () => {
   });
 
   it('gives every section an h2 and marks the restriction and the win condition by tone', () => {
-    render(<IdentitySkillBox fields={FIELDS} />);
+    render(<IdentitySkillBox fields={FIELDS} playsEntrance={false} />);
     const headings = screen.getAllByRole('heading', { level: 2 });
     expect(headings.map((heading) => heading.textContent)).toEqual([
       '被动特性',
@@ -54,7 +54,7 @@ describe('IdentitySkillBox', () => {
   });
 
   it('scrolls in a named, focusable region and keeps the hint out of the accessibility tree', () => {
-    render(<IdentitySkillBox fields={FIELDS} />);
+    render(<IdentitySkillBox fields={FIELDS} playsEntrance={false} />);
     const region = screen.getByRole('region', { name: '角色说明' });
     expect(region).toHaveAttribute('tabindex', '0');
     expect(within(region).getAllByRole('heading', { level: 2 })).toHaveLength(3);
@@ -63,6 +63,8 @@ describe('IdentitySkillBox', () => {
 
   it('fails fast on an identity without sections', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(() => render(<IdentitySkillBox fields={[]} />)).toThrow('[FAIL-FAST]');
+    expect(() => render(<IdentitySkillBox fields={[]} playsEntrance={false} />)).toThrow(
+      '[FAIL-FAST]',
+    );
   });
 });

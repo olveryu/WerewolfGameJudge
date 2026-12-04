@@ -15,28 +15,10 @@
   initial-value: 0;
 }
 
-/* The line art and the card scene, set inline from the reveal's art. */
-@property --identity-reveal-lineart {
-  syntax: '*';
-  inherits: true;
-}
-
+/* The card scene, set inline from the reveal's art. */
 @property --identity-reveal-background {
   syntax: '*';
   inherits: true;
-}
-
-/* How far the ink has bloomed, and how far the closing ink's hole still reaches (percent). */
-@property --identity-reveal-ink-reach {
-  syntax: '<number>';
-  inherits: false;
-  initial-value: 0;
-}
-
-@property --identity-reveal-hole-reach {
-  syntax: '<number>';
-  inherits: false;
-  initial-value: 100;
 }
 
 .identity-reveal {
@@ -79,11 +61,11 @@
   background: linear-gradient(
     to bottom,
     transparent,
-    var(--color-primary) 30%,
-    var(--color-primary) 70%,
+    color-mix(in srgb, var(--color-primary) 70%, var(--reveal-ink)) 30%,
+    color-mix(in srgb, var(--color-primary) 70%, var(--reveal-ink)) 70%,
     transparent
   );
-  opacity: 0.4;
+  opacity: 0.55;
 }
 
 .identity-reveal-band-rule {
@@ -225,15 +207,16 @@
   border-radius: var(--radius-identity-reveal-card);
   background-color: var(--reveal-ink);
   background-image: var(--paper-texture);
-  box-shadow: var(--shadow-identity-reveal-deck);
+  box-shadow: var(--shadow-identity-reveal-back);
 }
 
 .identity-reveal-back::after {
   content: '';
   inline-size: 46%;
   aspect-ratio: 1;
-  border: var(--border-width-thick) solid var(--reveal-muted);
-  opacity: 0.55;
+  border: var(--border-width-thick) solid
+    color-mix(in srgb, var(--reveal-paper) 55%, var(--reveal-ink));
+  box-shadow: var(--shadow-identity-reveal-back-mark);
   transform: rotate(45deg);
 }
 
@@ -249,6 +232,7 @@
   background-image: var(--identity-reveal-background);
   background-position: center;
   background-size: cover;
+  box-shadow: var(--shadow-identity-reveal-art);
 }
 
 .identity-reveal-art::after {
@@ -370,36 +354,41 @@
   pointer-events: none;
 }
 
-/* The line art is an ink mask: the ink is coloured here, the art file holds only where it lies. */
-.identity-reveal-lineart {
+/*
+ * The ink (IdentityRevealInk): an SVG drawn over the paper. The line art file is an alpha mask, so
+ * its ink is the reveal ink here; it shows through a circle whose edge a turbulence displacement
+ * frays like ink soaking into paper, and the closing ink is a full sheet with a frayed hole that
+ * shrinks to nothing. Both circles scale about their own centre, the drift about the drawing's.
+ */
+.identity-reveal-ink-art {
   position: absolute;
   inset: 0;
-  background: var(--reveal-ink);
-  mask-image:
-    var(--identity-reveal-lineart),
-    radial-gradient(
-      circle at 50% 46%,
-      var(--reveal-ink) calc(var(--identity-reveal-ink-reach) * 1%),
-      transparent calc(var(--identity-reveal-ink-reach) * 1% + 12%)
-    );
-  mask-position: center;
-  mask-repeat: no-repeat;
-  mask-size:
-    cover,
-    100% 100%;
-  mask-composite: intersect;
+  inline-size: 100%;
+  block-size: 100%;
 }
 
-/* The ink closing in from the edges: a hole that shrinks to nothing. */
+.identity-reveal-lineart-mask {
+  mask-type: alpha;
+}
+
+.identity-reveal-lineart,
 .identity-reveal-flood {
-  position: absolute;
-  inset: 0;
-  background: var(--reveal-ink);
-  mask-image: radial-gradient(
-    circle at 50% 46%,
-    transparent calc(var(--identity-reveal-hole-reach) * 1%),
-    var(--reveal-ink) calc(var(--identity-reveal-hole-reach) * 1% + 10%)
-  );
+  fill: var(--reveal-ink);
+}
+
+.identity-reveal-bloom-dot,
+.identity-reveal-flood-hole {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.identity-reveal-bloom-dot {
+  transform: scale(0);
+}
+
+.identity-reveal-drift {
+  transform-box: view-box;
+  transform-origin: center;
 }
 
 .identity-reveal-title {
@@ -445,13 +434,15 @@
         calc(var(--identity-reveal-flood-start) + var(--identity-reveal-flood)) forwards;
   }
 
-  .identity-reveal-scene[data-entrance='first'][data-ready='true'] .identity-reveal-lineart {
-    animation:
-      identity-reveal-bloom var(--identity-reveal-bloom) cubic-bezier(0.45, 0.05, 0.35, 1)
-        var(--identity-reveal-bloom-start) both,
-      identity-reveal-drift
-        calc(var(--identity-reveal-flood-start) - var(--identity-reveal-bloom-start)) ease-out
-        var(--identity-reveal-bloom-start) both;
+  .identity-reveal-scene[data-entrance='first'][data-ready='true'] .identity-reveal-bloom-dot {
+    animation: identity-reveal-bloom var(--identity-reveal-bloom) cubic-bezier(0.45, 0.05, 0.35, 1)
+      var(--identity-reveal-bloom-start) both;
+  }
+
+  .identity-reveal-scene[data-entrance='first'][data-ready='true'] .identity-reveal-drift {
+    animation: identity-reveal-drift
+      calc(var(--identity-reveal-flood-start) - var(--identity-reveal-bloom-start)) ease-out
+      var(--identity-reveal-bloom-start) both;
   }
 
   .identity-reveal-scene[data-entrance='first'][data-ready='true'] .identity-reveal-title {
@@ -462,7 +453,7 @@
         calc(var(--identity-reveal-flood-start) + var(--identity-reveal-title-out-delay)) forwards;
   }
 
-  .identity-reveal-scene[data-entrance='first'][data-ready='true'] .identity-reveal-flood {
+  .identity-reveal-scene[data-entrance='first'][data-ready='true'] .identity-reveal-flood-hole {
     animation: identity-reveal-close-in var(--identity-reveal-flood) cubic-bezier(0.35, 0, 0.55, 1)
       var(--identity-reveal-flood-start) both;
   }
@@ -520,20 +511,6 @@
       both;
   }
 
-  .identity-reveal-scene[data-entrance='first'][data-ready='true'] .identity-skill-section {
-    animation: identity-reveal-slide-in var(--duration-slow) ease-out
-      calc(
-        var(--identity-reveal-info) + var(--identity-reveal-sections-delay) +
-          var(--identity-reveal-order) * var(--identity-reveal-section-stagger)
-      )
-      both;
-  }
-
-  .identity-reveal-scene[data-entrance='first'][data-ready='true'] .identity-skill-hint-label {
-    animation: identity-reveal-fade-in var(--duration-base) ease-out
-      calc(var(--identity-reveal-info) + var(--identity-reveal-hint-delay)) both;
-  }
-
   /* Ends exactly at confirmEnabled: its animationend unlocks the key. */
   .identity-reveal-scene[data-entrance='first'][data-ready='true'] .identity-reveal-confirm {
     animation: identity-reveal-fade-in var(--duration-base) ease-out
@@ -569,15 +546,15 @@
 
 @keyframes identity-reveal-bloom {
   0% {
-    --identity-reveal-ink-reach: 0;
+    transform: scale(0);
   }
 
   15% {
-    --identity-reveal-ink-reach: 12;
+    transform: scale(0.12);
   }
 
   100% {
-    --identity-reveal-ink-reach: 100;
+    transform: scale(1);
   }
 }
 
@@ -593,11 +570,11 @@
 
 @keyframes identity-reveal-close-in {
   from {
-    --identity-reveal-hole-reach: 100;
+    transform: scale(1);
   }
 
   to {
-    --identity-reveal-hole-reach: -12;
+    transform: scale(0);
   }
 }
 

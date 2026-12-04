@@ -167,13 +167,41 @@ describe('first entrance', () => {
     vi.spyOn(HTMLImageElement.prototype, 'decode').mockReturnValue(pending);
     render(<IdentityRevealDialog {...props()} />);
     const scene = document.querySelector('.identity-reveal-scene');
+    const skillBox = document.querySelector('.identity-skill-box');
     expect(scene).toHaveAttribute('data-ready', 'false');
+    expect(skillBox).toHaveAttribute('data-entrance', 'still');
 
     await act(async () => {
       finishDecode();
       await pending;
     });
     expect(scene).toHaveAttribute('data-ready', 'true');
+    expect(skillBox).toHaveAttribute('data-entrance', 'play');
+  });
+
+  it('draws the line art through frayed ink masks with ids of its own', async () => {
+    render(
+      <>
+        <IdentityRevealDialog {...props()} />
+        <IdentityRevealDialog {...props()} />
+      </>,
+    );
+    await waitForReady();
+    const layers = Array.from(document.querySelectorAll('.identity-reveal-ink-art'));
+    expect(layers).toHaveLength(2);
+    const ids = layers.flatMap((layer) =>
+      Array.from(layer.querySelectorAll('filter, mask')).map((element) => element.id),
+    );
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const layer of layers) {
+      expect(layer.querySelector('image')).toHaveAttribute('href', '/lineart/seer.webp');
+      for (const user of layer.querySelectorAll('[mask], [filter]')) {
+        const reference = user.getAttribute('mask') ?? user.getAttribute('filter');
+        const target = reference?.match(/^url\(#(.+)\)$/)?.[1];
+        expect(target).toBeDefined();
+        expect(layer.querySelector(`[id="${target}"]`)).not.toBeNull();
+      }
+    }
   });
 
   it('logs the wait with its context when the art is not decoded yet', async () => {
@@ -261,7 +289,7 @@ describe('review entrance', () => {
     expect(onAcknowledge).toHaveBeenCalledOnce();
   });
 
-  it('renders the same dwell frame as first, differing only in data-entrance', async () => {
+  it('renders the same dwell frame as first, differing only in its entrance attributes', async () => {
     const { unmount } = render(<IdentityRevealDialog {...props()} />);
     await waitForReady();
     endAnimation(confirmEntrance());
@@ -270,11 +298,13 @@ describe('review entrance', () => {
 
     render(<IdentityRevealDialog {...props({ entrance: 'review' })} />);
     const review = screen.getByTestId(TEST_IDS.dialog).innerHTML;
-    // Ark's generated ids differ per mount.
-    const normalise = (html: string) => html.replaceAll(/dialog:_r_\w+_/g, 'dialog:id');
-    expect(normalise(review).replace('data-entrance="review"', 'data-entrance="first"')).toBe(
-      normalise(first),
-    );
+    // React's generated ids (Ark's dialog parts, the ink's masks) differ per mount.
+    const normalise = (html: string) => html.replaceAll(/_r_\w+_/g, 'id');
+    expect(
+      normalise(review)
+        .replace('data-entrance="review"', 'data-entrance="first"')
+        .replace('data-entrance="still"', 'data-entrance="play"'),
+    ).toBe(normalise(first));
   });
 
   it('does not log a close before 「知道了」', async () => {

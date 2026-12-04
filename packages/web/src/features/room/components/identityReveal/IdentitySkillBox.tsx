@@ -3,7 +3,9 @@
  * the left column and the confirm key never move. Sections come from the shared field table
  * (`model/roleDescriptionFields.ts`); the first is always the main section, the rest are small
  * grey details. Content longer than the box scrolls inside it; the bottom fade and the
- * 「下滑看全部」 hint are scroll-driven CSS (IdentitySkillBox.css), no scroll listener.
+ * 「下滑看全部」 hint are scroll-driven CSS (IdentitySkillBox.css), no scroll listener. On a first
+ * reveal the dialog sets `playsEntrance` once its art is decoded, and the sections slide in on the
+ * reveal's timeline; on review and under reduced motion they are simply there.
  */
 import './IdentitySkillBox.css';
 
@@ -37,19 +39,25 @@ function SkillHeading({ field }: { readonly field: DescriptionField }) {
   }
 }
 
-export function IdentitySkillBox({ fields }: { readonly fields: readonly DescriptionField[] }) {
+export function IdentitySkillBox({
+  fields,
+  playsEntrance,
+}: {
+  readonly fields: readonly DescriptionField[];
+  readonly playsEntrance: boolean;
+}) {
   if (fields.length === 0) {
     throw new Error('[FAIL-FAST] IdentitySkillBox: an identity shows at least one section');
   }
   return (
-    <div className="identity-skill-box">
+    <div className="identity-skill-box" data-entrance={playsEntrance ? 'play' : 'still'}>
       <div className="identity-skill-scroll" role="region" aria-label="角色说明" tabIndex={0}>
         {fields.map((field, index) => (
           <div
             key={field.label}
             className="identity-skill-section"
             data-rank={index === 0 ? 'main' : 'detail'}
-            style={{ '--identity-reveal-order': index }}
+            style={{ '--identity-reveal-section-order': index }}
           >
             <SkillHeading field={field} />
             <ul className="identity-skill-items">
