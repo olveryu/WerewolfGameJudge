@@ -24,14 +24,22 @@ python3 scripts/reveal-art/post-lineart.py \
   - `grid-a.webp`（2×2）：wolf、god、villager、special
   - `grid-b.webp`（2×2）：avalon-good、avalon-evil、fibking、neutral
   - `grid-c-secrethitler.webp`（1×2）：secrethitler-liberal、secrethitler-fascist
-- 处理：`post-bg.py` 找到分隔线后切格，每格居中裁 2:3，缩到 400×600，存 WebP q80（彩色，压暗在 CSS 里做）。
+- 彩色场景：`assets/reveal/raw/bg/scenes/<backgroundId>.webp`（400×600，从拼图切出的中间图，归档以便复现）。
+- 入库成品：`packages/web/src/assets/reveal/bg/<backgroundId>.webp`，416×624 **墨灰版**（= 第 6 版原型 `prototype/art/r4/bg-*.webp`；用户 2026-12-04 18:19 定，彩色版阵营色隔桌可见，违背防偷看）。
+- 处理分两步，都在 `post-bg.py`：
+  1. `cut`：找到分隔线后切格，每格居中裁 2:3，缩到 400×600，存 WebP q80 → 彩色场景。
+  2. `ink`：灰度 → 1%/99% 分位拉伸 → 从墨色到「纸色×0.63」线性映射 → 416×624，WebP q80。墨、纸两色从 `packages/web/src/theme/colors.ts` 的 `revealColors` 读，读不到即报错，颜色只有一份来源。
 
 ```sh
-python3 scripts/reveal-art/post-bg.py assets/reveal/raw/bg/grid-c-secrethitler.webp 1x2 \
-  packages/web/src/assets/reveal/bg secrethitler-liberal secrethitler-fascist
-# 只比对、不覆盖：
-python3 scripts/reveal-art/post-bg.py verify assets/reveal/raw/bg/grid-a.webp 2x2 \
-  packages/web/src/assets/reveal/bg wolf god villager special
+# 从拼图切彩色场景（例：秘密希特勒）
+python3 scripts/reveal-art/post-bg.py cut assets/reveal/raw/bg/grid-c-secrethitler.webp 1x2 \
+  assets/reveal/raw/bg/scenes secrethitler-liberal secrethitler-fascist
+# 彩色场景 → 入库墨灰版
+python3 scripts/reveal-art/post-bg.py ink assets/reveal/raw/bg/scenes packages/web/src/assets/reveal/bg \
+  wolf god villager special avalon-good avalon-evil fibking neutral secrethitler-liberal secrethitler-fascist
+# 只比对、不覆盖（把 ink 换成 verify）
 ```
 
-- 已知：grid-c 两张用本脚本逐像素复现（平均误差约 3/255，仅 WebP 有损噪声）；grid-a、grid-b 的 8 张是在留脚本之前切的，当时裁切框没有记录，本脚本切出来与入库文件平均差约 14–27/255（构图相同、框略有偏移）。入库文件是用户看过的那一版，保持原样；以后重切这 8 张以本脚本为准。
+- 已知：
+  - `verify` 对全部 10 张入库文件复算，平均绝对误差 2.3–2.7/255（WebP 有损噪声）。
+  - grid-a、grid-b 的 8 张彩色场景是在留脚本之前切的，裁切框没有记录，`cut` 重切与归档场景平均差约 14–27/255（构图相同、框略有偏移）；归档场景是用户看过的那一版，`ink` 以它为输入。以后重切这 8 张以本脚本为准。
