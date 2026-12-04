@@ -96,14 +96,14 @@ function toCustomPropertyName(prefix: string, token: string): string {
  * The review report's own flat palette (white "verdict ticket"): flat colors only, because the
  * mini-program capture stitches bands and a gradient would seam.
  */
-const reportColors = {
+export const reportColors = {
   background: '#FFFFFF',
   cardBorder: '#E4E4EC',
   divider: '#ECECF2',
   text: '#17171F',
   textSecondary: '#55566B',
-  textMuted: '#8A8A99',
-  textFaint: '#A5A5B5',
+  /** The one auxiliary grey: AA on white (4.60:1) and still apart from textSecondary (7.17:1). */
+  textMuted: '#747483',
   danger: '#D92D20',
   outMedalBg: '#FDECEA',
   outMedalBorder: '#EFA9A3',

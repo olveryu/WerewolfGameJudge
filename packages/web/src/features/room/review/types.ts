@@ -19,7 +19,17 @@ import type { RoomViewer } from '../model/RoomViewer';
  * `evil`, a blank card `special`); only the platform turns a tone into a
  * color, so no game word ever reaches the shared layer.
  */
-export type ReviewTone = 'neutral' | 'good' | 'evil' | 'special' | 'out' | 'highlight' | 'muted';
+export type ReviewTone =
+  | 'neutral'
+  | 'good'
+  | 'evil'
+  | 'special'
+  | 'out'
+  | 'highlight'
+  | 'muted'
+  /** The two sides of a team game (decrypto's blue and purple), drawn in the room's team ink. */
+  | 'teamA'
+  | 'teamB';
 
 /**
  * One inline element of a line. Consecutive `text` inlines flow as one

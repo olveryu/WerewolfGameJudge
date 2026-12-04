@@ -30,7 +30,7 @@ function outcomeText(outcome: NonNullable<DecryptoGame['outcome']>): string {
 }
 
 function teamTone(team: DecryptoTeam): ReviewTone {
-  return team === 'blue' ? 'good' : 'special';
+  return team === 'blue' ? 'teamA' : 'teamB';
 }
 
 function participantRows(state: DecryptoState, game: DecryptoGame): readonly ReviewRosterRow[] {

@@ -1,6 +1,6 @@
 import { contrast, flatten } from '@/test-utils/contrast';
 
-import { colors, revealColors } from './colors';
+import { colors, reportColors, revealColors } from './colors';
 import { withAlpha } from './colorUtils';
 
 describe('shared color contrast', () => {
@@ -65,5 +65,52 @@ describe('identity reveal palette contrast', () => {
     }
     expect(contrast(revealColors.winIcon, revealColors.ink)).toBeGreaterThanOrEqual(3);
     expect(contrast(revealColors.paper, colors.primary)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe('selected role chip contrast', () => {
+  it('reads each faction ink at AA on its 15% tint over both shared surfaces', () => {
+    for (const [text, hue] of [
+      [colors.villagerText, colors.villager],
+      [colors.thirdText, colors.third],
+      [colors.wolfText, colors.wolf],
+      [colors.godText, colors.god],
+    ] as const) {
+      for (const background of [colors.background, colors.surface]) {
+        const chip = flatten(withAlpha(hue, 0.15), background);
+        expect(contrast(text, chip)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+});
+
+describe('white text on filled marks', () => {
+  it('reads at AA on the seat badges, the role band and the faction keys', () => {
+    for (const fill of [
+      colors.successText,
+      colors.warningText,
+      colors.villagerText,
+      colors.thirdText,
+      colors.wolfText,
+      colors.godText,
+    ]) {
+      expect(contrast(colors.textInverse, fill)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+describe('report palette tiers', () => {
+  it('keeps the auxiliary grey at AA on the report', () => {
+    expect(contrast(reportColors.textMuted, reportColors.background)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('keeps the auxiliary grey clearly apart from the secondary grey', () => {
+    const secondary = contrast(reportColors.textSecondary, reportColors.background);
+    const muted = contrast(reportColors.textMuted, reportColors.background);
+    expect(secondary - muted).toBeGreaterThanOrEqual(2);
+  });
+
+  it('has one auxiliary grey only', () => {
+    expect(reportColors).not.toHaveProperty('textFaint');
   });
 });

@@ -23,7 +23,7 @@
 }
 
 .profile-card [data-tier='regular'] {
-  --tier-color: var(--color-success);
+  --tier-color: var(--color-success-text);
 }
 
 .profile-card [data-tier='veteran'] {
@@ -35,7 +35,7 @@
 }
 
 .profile-card [data-tier='legend'] {
-  --tier-color: var(--color-warning);
+  --tier-color: var(--color-warning-text);
 }
 
 .profile-header-band {

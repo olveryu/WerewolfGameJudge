@@ -3,7 +3,7 @@
 }
 
 .admin-library-stat-hot strong {
-  color: var(--color-warning);
+  color: var(--color-warning-text);
 }
 
 .admin-library-scope-note {
