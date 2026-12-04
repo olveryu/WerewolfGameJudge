@@ -5,8 +5,8 @@
  *       selectReward() randomly picks an item from the target rarity pool (duplicates allowed).
  * Random values are injected by callers; functions themselves have no side effects.
  *
- * @remarks pityCount forces an upgrade on the 10th attempt (>=9). Owned items can still be
- *   rolled and are converted to shard compensation.
+ * @remarks pityCount forces an upgrade on the 5th attempt (>= PITY_THRESHOLD - 1). Owned items
+ *   can still be rolled and are converted to shard compensation.
  */
 
 import { randomPick, type Rng } from '../../platform/random';
@@ -17,24 +17,30 @@ import { REWARD_POOL, SHARD_VALUES } from './catalog';
 export type DrawType = 'normal' | 'golden';
 
 /** How many consecutive draws without triggering high rarity before forced pity */
-export const PITY_THRESHOLD = 10;
+export const PITY_THRESHOLD = 5;
+
+/**
+ * A multi-draw opens one pack of this many cards: the pity window, so every pack holds a
+ * pity-tier card (「5 张 · 至少 1 张稀有以上」).
+ */
+export const MAX_MULTI_DRAW = PITY_THRESHOLD;
 
 /** Normal draw probabilities (%), total = 100 */
 export const NORMAL_RATES: Readonly<Record<Rarity, number>> = {
-  mythic: 0.2,
-  legendary: 2.5,
-  epic: 4,
-  rare: 10,
-  common: 83.3,
+  mythic: 0.15,
+  legendary: 2,
+  epic: 3.5,
+  rare: 8,
+  common: 86.35,
 };
 
 /** Golden draw probabilities (%), total = 100 */
 export const GOLDEN_RATES: Readonly<Record<Rarity, number>> = {
-  mythic: 0.5,
-  legendary: 5,
-  epic: 8,
-  rare: 20,
-  common: 66.5,
+  mythic: 0.4,
+  legendary: 4,
+  epic: 6.5,
+  rare: 18,
+  common: 71.1,
 };
 
 /** Rarity order used to enforce the pity floor. */
@@ -58,19 +64,22 @@ for (const [rarity, pool] of Object.entries(REWARD_POOLS_BY_RARITY)) {
  * Roll rarity based on draw type and pity count.
  *
  * Pity rules:
- * - Normal draw: 10 consecutive draws without Rare+ -> guaranteed Rare+
- * - Golden draw: 10 consecutive draws without Epic+ -> guaranteed Epic+
+ * - Normal draw: 5 consecutive draws without Rare+ -> guaranteed Rare+
+ * - Golden draw: 5 consecutive draws without Epic+ -> guaranteed Epic+
+ * - A stored count at or past the threshold (written before 0098 capped it, or by the old worker
+ *   during the deploy window) is a pity draw too, so it converges on the next draw.
  *
  * @param drawType - 'normal' | 'golden'
- * @param pityCount - current pity count (0-9)
+ * @param pityCount - current pity count (0-4)
  * @param randomValue - random float in [0, 100)
- * @returns { rarity, pityReset } — pityReset=true means pity is reset to 0
+ * @returns { rarity, pityReset, pityForced } — pityReset: the count goes back to 0;
+ *   pityForced: this was a pity draw and the floor raised the roll (the 「保底」 tag)
  */
 export function rollRarity(
   drawType: DrawType,
   pityCount: number,
   randomValue: number,
-): { rarity: Rarity; pityReset: boolean } {
+): { rarity: Rarity; pityReset: boolean; pityForced: boolean } {
   if (!Number.isSafeInteger(pityCount) || pityCount < 0) {
     throw new Error(`[FAIL-FAST] Pity count must be a non-negative integer: ${pityCount}`);
   }
@@ -78,18 +87,16 @@ export function rollRarity(
     throw new Error(`[FAIL-FAST] Rarity roll must be in [0, 100): ${randomValue}`);
   }
   const rates = drawType === 'golden' ? GOLDEN_RATES : NORMAL_RATES;
-  const isPityTrigger = pityCount >= PITY_THRESHOLD - 1; // pityCount=9 -> 10th attempt
+  const isPityTrigger = pityCount >= PITY_THRESHOLD - 1; // pityCount=4 -> 5th attempt
 
   // Normal roll (pity also uses same probability table, only clamps lower bound)
-  let rarity: Rarity = rollFromRates(rates, randomValue);
+  const rarity: Rarity = rollFromRates(rates, randomValue);
 
   if (isPityTrigger) {
     // Pity triggered: results below pity floor clamp to floor; high rarity probabilities unchanged
     const pityFloor: Rarity = drawType === 'golden' ? 'epic' : 'rare';
-    if (RARITY_ORDER.indexOf(rarity) < RARITY_ORDER.indexOf(pityFloor)) {
-      rarity = pityFloor;
-    }
-    return { rarity, pityReset: true };
+    const pityForced = RARITY_ORDER.indexOf(rarity) < RARITY_ORDER.indexOf(pityFloor);
+    return { rarity: pityForced ? pityFloor : rarity, pityReset: true, pityForced };
   }
 
   // Determine whether to reset pity
@@ -97,7 +104,7 @@ export function rollRarity(
   const resetsGoldenPity = RARITY_ORDER.indexOf(rarity) >= RARITY_ORDER.indexOf('epic');
   const pityReset = drawType === 'golden' ? resetsGoldenPity : resetsNormalPity;
 
-  return { rarity, pityReset };
+  return { rarity, pityReset, pityForced: false };
 }
 
 /** selectReward return result */

@@ -23,6 +23,7 @@ import {
   type GachaDrawResponse,
   type GachaDrawResultItem,
   type GachaExchangeResponse,
+  MAX_MULTI_DRAW,
   parseGachaDailyRewardResponse,
   parseGachaDrawResponse,
   parseGachaExchangeResponse,
@@ -123,6 +124,11 @@ gachaRoutes.post('/gacha/draw', ...mutationAuth, jsonBody(gachaDrawSchema), asyn
   const { drawType, count, idempotencyKey } = c.req.valid('json');
   const requestJson = JSON.stringify({ drawType, count });
   log.info('draw request', { userId, drawType, count });
+  if (count > MAX_MULTI_DRAW) {
+    // Phase 1 still serves the ten-draws of old clients and their replays (plan §1.4); phase 2
+    // tightens the schema once this has logged nothing for 24h.
+    log.warn('legacy multi-draw count', { userId, drawType, count });
+  }
 
   const cached = await readGachaReplay(c.env.DB, {
     userId,
@@ -185,7 +191,7 @@ gachaRoutes.post('/gacha/draw', ...mutationAuth, jsonBody(gachaDrawSchema), asyn
     // 4. Execute draws
     for (let i = 0; i < count; i++) {
       const randomValue = secureRng() * 100;
-      const { rarity, pityReset } = rollRarity(drawType, currentPity, randomValue);
+      const { rarity, pityReset, pityForced } = rollRarity(drawType, currentPity, randomValue);
 
       const result = selectReward(rarity, unlockedSet, secureRng);
       const { reward, isDuplicate, shardsAwarded } = result;
@@ -200,7 +206,7 @@ gachaRoutes.post('/gacha/draw', ...mutationAuth, jsonBody(gachaDrawSchema), asyn
         rewardType: reward.type,
         rewardId: reward.id,
         isNew: !isDuplicate,
-        isPityTriggered: pityReset,
+        isPityTriggered: pityForced,
         isDuplicate,
         shardsAwarded,
       });
@@ -212,7 +218,7 @@ gachaRoutes.post('/gacha/draw', ...mutationAuth, jsonBody(gachaDrawSchema), asyn
         rewardType: reward.type,
         rewardId: reward.id,
         pityCount: currentPity,
-        isPityTriggered: pityReset ? 1 : 0,
+        isPityTriggered: pityForced ? 1 : 0,
         isDuplicate: isDuplicate ? 1 : 0,
         shardsAwarded,
         createdAt: now,
@@ -257,6 +263,7 @@ gachaRoutes.post('/gacha/draw', ...mutationAuth, jsonBody(gachaDrawSchema), asyn
       drawType,
       count,
       rarities,
+      pityForcedCount: committed.response.results.filter((result) => result.isPityTriggered).length,
       totalShardsAwarded: committed.response.totalShardsAwarded,
     });
     return c.json(committed.response);
