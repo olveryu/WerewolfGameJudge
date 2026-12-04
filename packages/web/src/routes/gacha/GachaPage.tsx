@@ -282,10 +282,13 @@ function GachaSession() {
 
       <div className="gacha-panel">
         {(presentation.phase === 'animating' || presentation.phase === 'dismissed') && (
-          <Button onClick={showResults}>查看抽奖结果</Button>
+          <Button variant="soft" onClick={showResults}>
+            查看抽奖结果
+          </Button>
         )}
         {pendingOperation !== null && (
           <Button
+            variant="soft"
             onClick={() => {
               if (!confirmRecovery()) return;
               const { request } = pendingOperation;
