@@ -6,7 +6,7 @@ import { Fragment, type ReactNode, useEffect, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { Pressable } from '@/components/Pressable';
-import { showAlert } from '@/utils/alert';
+import { ACKNOWLEDGE_KEYS, showAlert } from '@/utils/alert';
 import { handleError } from '@/utils/errorPipeline';
 import { log } from '@/utils/logger';
 import IconChevronDown from '~icons/ion/chevron-down';
@@ -144,7 +144,7 @@ export function StatTile({
       <span>{label}</span>
       <Pressable
         aria-label={`${label}：${value}，查看完整数值`}
-        onClick={() => showAlert(label, `${value}`, [{ text: '知道了' }])}
+        onClick={() => showAlert(label, `${value}`, ACKNOWLEDGE_KEYS)}
       >
         <strong className="admin-stat-value">{compactMetric(value)}</strong>
       </Pressable>

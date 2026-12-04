@@ -41,8 +41,8 @@ vi.mock('@/features/admin/services/wordSubmissionsApi', () => ({
   },
 }));
 vi.mock('@/utils/errorPipeline', () => ({ handleError: vi.fn() }));
-vi.mock('@/utils/alert', () => ({
-  CANCEL_BUTTON: { text: '取消', style: 'cancel' },
+vi.mock('@/utils/alert', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/alert')>()),
   showAlert: vi.fn(),
 }));
 
@@ -282,12 +282,9 @@ it('confirms deletion of revoked authorizations and removes them from the refres
   expect(within(details).queryByRole('button', { name: '修改授权参数' })).not.toBeInTheDocument();
   await user.click(within(details).getByRole('button', { name: '删除授权…' }));
   expect(wordSubmissionsApi.deleteAgent).not.toHaveBeenCalled();
-  const confirmation = vi
-    .mocked(showAlert)
-    .mock.calls.at(-1)?.[2]
-    ?.find((button) => button.text === '删除');
-  if (confirmation?.onPress === undefined) throw new Error('Expected delete confirmation');
-  await act(() => confirmation.onPress?.());
+  const confirmation = vi.mocked(showAlert).mock.calls.at(-1)?.[2]?.confirm;
+  if (confirmation?.label !== '删除') throw new Error('Expected delete confirmation');
+  await act(() => confirmation.onPress());
   await waitFor(() =>
     expect(wordSubmissionsApi.deleteAgent).toHaveBeenCalledWith(authorization.id),
   );

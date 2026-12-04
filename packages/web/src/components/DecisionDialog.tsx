@@ -1,28 +1,21 @@
 import './DecisionDialog.css';
 
-import { Fragment, type Key, type ReactElement, type ReactNode } from 'react';
+import { Fragment, type Key, type ReactNode } from 'react';
 
 import { AppDialog } from '@/components/AppDialog';
+import { DialogKeys, type DialogKeysSpec } from '@/components/DialogKeys';
 import { IconButton } from '@/components/IconButton';
 import IconClose from '~icons/ion/close';
 
 /**
- * How a decision ends; every decision states it. `buttons`: the keys the user answers with
- * (confirm and cancel, yes and no, got it), drawn as the card's last row. `form`: a short form
- * whose submit key lives inside it, so it can submit on Enter (sign in). `auto`: a result or a
- * status that ends on its own (`reason` says what ends it: a countdown, the work finishing), so
- * the card has no keys.
+ * How a decision ends; every decision states it. `keys`: the keys the user answers with (confirm
+ * and its way out, got it), drawn by `DialogKeys` as the card's last row; equal answers and forms
+ * go in the children, never in the row. `form`: a short form whose submit key lives inside it, so
+ * it can submit on Enter (sign in). `auto`: a result or a status that ends on its own (`reason`
+ * says what ends it: a countdown, the work finishing), so the card has no keys.
  */
 export type DecisionActions =
-  | {
-      readonly kind: 'buttons';
-      /** The keys; the dialog lays them out as its last row. */
-      readonly node: ReactElement;
-      /** `stacked`: three or more keys, one per line. `quiet`: only auxiliary keys, centred. */
-      readonly layout?: 'row' | 'stacked' | 'quiet';
-      /** A caption above the keys (what confirming does). */
-      readonly note?: ReactNode;
-    }
+  | { readonly kind: 'keys'; readonly keys: DialogKeysSpec }
   | { readonly kind: 'form' }
   | { readonly kind: 'auto'; readonly reason: string };
 
@@ -160,16 +153,7 @@ export function DecisionDialog({
                 </AppDialog.Description>
               )}
               {children}
-              {actions.kind === 'buttons' && (
-                <div className="decision-dialog-footer">
-                  {actions.note !== undefined && (
-                    <p className="decision-dialog-note">{actions.note}</p>
-                  )}
-                  <div className="decision-dialog-actions" data-layout={actions.layout ?? 'row'}>
-                    {actions.node}
-                  </div>
-                </div>
-              )}
+              {actions.kind === 'keys' && <DialogKeys keys={actions.keys} />}
             </Fragment>
           </AppDialog.Content>
         </AppDialog.Positioner>

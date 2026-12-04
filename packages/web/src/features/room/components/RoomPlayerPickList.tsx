@@ -3,7 +3,6 @@ import './RoomPlayerPickList.css';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { useState } from 'react';
 
-import { Button } from '@/components/Button';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
 import { PickerSheet } from '@/components/PickerSheet';
@@ -301,28 +300,26 @@ export function RoomPlayerPickDialog({
       closeButtonLabel={closeLabel}
       testId={testIds.modal}
       actions={{
-        kind: 'buttons',
-        note: props.footerNote,
-        node: (
-          <>
-            <Button
-              variant="ghost"
-              disabled={props.isSubmitting}
-              onClick={props.onClose}
-              data-testid={testIds.cancel}
-            >
-              {cancelLabel}
-            </Button>
-            <Button
-              loading={props.isSubmitting}
-              disabled={!canConfirm(props.mode, selection.length)}
-              onClick={() => props.onConfirm(selection)}
-              data-testid={testIds.confirm}
-            >
-              {resolveConfirmLabel(props.confirmLabel, selection.length)}
-            </Button>
-          </>
-        ),
+        kind: 'keys',
+        keys: {
+          kind: 'confirm',
+          size: 'md',
+          note: props.footerNote,
+          dismiss: {
+            label: cancelLabel,
+            disabled: props.isSubmitting,
+            onPress: props.onClose,
+            'data-testid': testIds.cancel,
+          },
+          confirm: {
+            label: resolveConfirmLabel(props.confirmLabel, selection.length),
+            tone: 'default',
+            loading: props.isSubmitting,
+            disabled: !canConfirm(props.mode, selection.length),
+            onPress: () => props.onConfirm(selection),
+            'data-testid': testIds.confirm,
+          },
+        },
       }}
     >
       <div className="room-player-pick" data-shell="dialog">

@@ -3,16 +3,17 @@ import { useState, useSyncExternalStore } from 'react';
 import {
   ALERT_TEST_IDS,
   AlertDialog,
-  type AlertDialogButton,
+  type AlertDialogActions,
   type AlertDialogTestIds,
 } from '@/components/AlertDialog';
+import type { DialogKey, DialogKeysChoice } from '@/components/DialogKeys';
 import { TextField } from '@/components/TextField';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
-import { alertStore, dismissAlert } from '@/utils/alert';
+import { type AlertConfig, alertStore, CANCEL_KEY, dismissAlert } from '@/utils/alert';
 
 /**
- * The app's single alert dialog, driven by `showAlert`, rendered by `AlertDialog`. A button
+ * The app's single alert dialog, driven by `showAlert`, rendered by `AlertDialog`. A key
  * closes the alert once its `onPress` settles unless a newer alert replaced it meanwhile. A
  * rejected `onPress` keeps the alert open so the press can be retried (the callback presented its
  * own failure).
@@ -44,37 +45,30 @@ export function AlertHost() {
     value: '',
   });
   const inputValue =
-    content !== null && input.generation === content.generation
-      ? input.value
-      : (content?.input?.defaultValue ?? '');
+    content?.body.kind !== 'prompt'
+      ? ''
+      : input.generation === content.generation
+        ? input.value
+        : content.body.defaultValue;
 
-  const buttons: readonly AlertDialogButton[] =
+  const actions: AlertDialogActions =
     content === null
-      ? []
-      : content.buttons.map((button) => ({
-          text: button.text,
-          style: button.style,
-          disabled: button.disabled,
-          loading: button.loading,
-          onPress: async () => {
-            await button.onPress?.(content.input ? inputValue.trim() : undefined);
-            dismissAlert(content.generation);
-          },
-        }));
+      ? { kind: 'auto', reason: 'The closing card holds no alert.' }
+      : { kind: 'keys', keys: { size: 'md', ...closingKeys(content, inputValue) } };
 
   return (
     <AlertDialog
       open={alert !== null}
       title={content?.title ?? ''}
       message={content?.message}
-      buttons={buttons}
+      actions={actions}
       contentKey={content?.generation}
       testIds={alert === null ? CLOSING_ALERT_TEST_IDS : ALERT_TEST_IDS}
     >
-      {content?.input && (
+      {content?.body.kind === 'prompt' && (
         <TextField
           value={inputValue}
-          placeholder={content.input.placeholder}
+          placeholder={content.body.placeholder}
           onChange={(event) =>
             setInput({ generation: content.generation, value: event.target.value })
           }
@@ -83,4 +77,34 @@ export function AlertHost() {
       )}
     </AlertDialog>
   );
+}
+
+/** The alert's keys, each closing the alert once its press settles; a prompt's are 取消 / 确定. */
+function closingKeys(alert: AlertConfig, inputValue: string): DialogKeysChoice {
+  const closing = <K extends DialogKey>(key: K): K => ({
+    ...key,
+    onPress: async () => {
+      await key.onPress();
+      dismissAlert(alert.generation);
+    },
+  });
+  const { body } = alert;
+  if (body.kind === 'prompt') {
+    return {
+      kind: 'confirm',
+      dismiss: closing(CANCEL_KEY),
+      confirm: closing({
+        label: '确定',
+        tone: 'default',
+        onPress: () => body.onConfirm(inputValue.trim()),
+      }),
+    };
+  }
+  const { keys } = body;
+  if (keys.kind === 'dismiss') return { kind: 'dismiss', dismiss: closing(keys.dismiss) };
+  return {
+    kind: 'confirm',
+    confirm: closing(keys.confirm),
+    dismiss: keys.dismiss === undefined ? undefined : closing(keys.dismiss),
+  };
 }

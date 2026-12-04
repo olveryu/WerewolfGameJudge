@@ -22,7 +22,14 @@ export function RoomAudioResumeDialog({
       open={visible}
       title={ROOM_AUDIO_RESUME_TITLE}
       message={ROOM_AUDIO_RESUME_MESSAGE}
-      buttons={[{ text: ROOM_AUDIO_RESUME_BUTTON, onPress: onContinue }]}
+      actions={{
+        kind: 'keys',
+        keys: {
+          kind: 'confirm',
+          size: 'md',
+          confirm: { label: ROOM_AUDIO_RESUME_BUTTON, tone: 'default', onPress: onContinue },
+        },
+      }}
       onDismiss={onContinue}
       testIds={ALERT_TEST_IDS}
     />

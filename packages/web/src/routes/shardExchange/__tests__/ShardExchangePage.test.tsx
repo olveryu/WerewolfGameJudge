@@ -9,7 +9,10 @@ import { showAlert } from '@/utils/alert';
 
 const mocks = vi.hoisted(() => ({ exchange: vi.fn() }));
 
-vi.mock('@/utils/alert', () => ({ showAlert: vi.fn() }));
+vi.mock('@/utils/alert', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/alert')>()),
+  showAlert: vi.fn(),
+}));
 vi.mock('@/features/account/queries/useUserStatsQuery', () => ({
   useUserStatsQuery: () => ({ data: { unlockedItems: [] }, isLoading: false }),
 }));
@@ -49,10 +52,14 @@ it('opens the shared confirmation and exchanges only after approval', async () =
   if (firstExchange === undefined) throw new Error('No exchange button rendered');
   await userEvent.click(firstExchange);
 
-  expect(showAlert).toHaveBeenCalledWith('确认兑换', expect.any(String), expect.any(Array));
+  expect(showAlert).toHaveBeenCalledWith(
+    '确认兑换',
+    expect.any(String),
+    expect.objectContaining({ kind: 'confirm' }),
+  );
   expect(mocks.exchange).not.toHaveBeenCalled();
-  const confirm = vi.mocked(showAlert).mock.calls[0]?.[2]?.find((button) => button.text === '兑换');
-  if (confirm?.onPress === undefined) throw new Error('Missing 兑换 confirmation button');
+  const confirm = vi.mocked(showAlert).mock.calls[0]?.[2]?.confirm;
+  if (confirm?.label !== '兑换') throw new Error('Missing 兑换 confirmation key');
   const { onPress } = confirm;
   // The confirmation runs outside React.
   await act(async () => {

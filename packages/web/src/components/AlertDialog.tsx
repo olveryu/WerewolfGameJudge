@@ -1,31 +1,18 @@
 import './AlertDialog.css';
 
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 
-import { Button } from '@/components/Button';
 import { DecisionDialog } from '@/components/DecisionDialog';
+import type { DialogKey, DialogKeysSpec } from '@/components/DialogKeys';
 import { TESTIDS } from '@/testids';
-import { log } from '@/utils/logger';
 
-const alertLog = log.extend('Alert');
-
-const BUTTON_VARIANT = { default: 'primary', cancel: 'secondary', destructive: 'danger' } as const;
-
-/** One alert action. A promise keeps the button loading (and the others disabled) until it settles. */
-export interface AlertDialogButton {
-  readonly text: string;
-  readonly style?: 'default' | 'cancel' | 'destructive';
-  readonly onPress: () => void | Promise<void>;
-  readonly disabled?: boolean;
-  readonly loading?: boolean;
-  /**
-   * An auxiliary action that must not compete with what the dialog reports (cancelling a running
-   * share under its progress): drawn as a quiet text button instead of a filled one.
-   */
-  readonly quiet?: boolean;
-  /** Accessible name when the visible text needs its context (「取消」 → 「取消分享」). */
-  readonly accessibilityLabel?: string;
-}
+/**
+ * How an alert ends: its keys (`DialogKeys`, at most one filled key and one way out) or, for a
+ * status without keys (a progress), `auto` with what closes it.
+ */
+export type AlertDialogActions =
+  | { readonly kind: 'keys'; readonly keys: DialogKeysSpec }
+  | { readonly kind: 'auto'; readonly reason: string };
 
 /** Test ids of the dialog's parts; `ALERT_TEST_IDS` is the app alert's set. */
 export interface AlertDialogTestIds {
@@ -45,20 +32,26 @@ export const ALERT_TEST_IDS: AlertDialogTestIds = {
   button: TESTIDS.alertButton,
 };
 
-/**
- * iOS alert order: two buttons sit in a row with cancel on the left; three or more stack with
- * cancel at the bottom.
- */
-function orderButtons(buttons: readonly AlertDialogButton[]): readonly AlertDialogButton[] {
-  const cancel = buttons.filter((button) => button.style === 'cancel');
-  if (cancel.length === 0) return buttons;
-  const rest = buttons.filter((button) => button.style !== 'cancel');
-  return buttons.length === 2 ? [...cancel, ...rest] : [...rest, ...cancel];
+/** Puts the alert's positional test ids on its keys: the way out first, the filled key after it. */
+function withKeyTestIds(
+  keys: DialogKeysSpec,
+  buttonTestId: ((index: number) => string) | undefined,
+): DialogKeysSpec {
+  if (buttonTestId === undefined) return keys;
+  const tag = <K extends DialogKey>(key: K, index: number): K => ({
+    ...key,
+    'data-testid': buttonTestId(index),
+  });
+  if (keys.kind === 'dismiss') return { ...keys, dismiss: tag(keys.dismiss, 0) };
+  const { dismiss } = keys;
+  return dismiss === undefined
+    ? { ...keys, confirm: tag(keys.confirm, 0) }
+    : { ...keys, dismiss: tag(dismiss, 0), confirm: tag(keys.confirm, 1) };
 }
 
 /**
  * Declarative alert dialog (`role="alertdialog"` on `DecisionDialog`): a title, an optional
- * message, optional body content and the ordered actions. The backdrop never dismisses it;
+ * message, optional body content and its keys. The backdrop never dismisses it;
  * Escape calls `onDismiss` when one is given. Closing is the caller's job: it clears `open` once an
  * action has done its work, and keeps the content (`useOverlayContent`) while the exit plays.
  *
@@ -72,7 +65,7 @@ export function AlertDialog({
   titleHidden = false,
   message,
   media,
-  buttons,
+  actions,
   onDismiss = null,
   size = 'md',
   contentKey,
@@ -88,7 +81,7 @@ export function AlertDialog({
   readonly message?: string;
   /** Centered above the heading (a progress spinner). */
   readonly media?: ReactNode;
-  readonly buttons: readonly AlertDialogButton[];
+  readonly actions: AlertDialogActions;
   /** Escape; `null`: the alert can only be answered by its actions. */
   readonly onDismiss?: (() => void) | null;
   readonly size?: 'sm' | 'md';
@@ -118,59 +111,12 @@ export function AlertDialog({
       subtitleTestId={testIds.message}
       contentKey={contentKey}
       actions={
-        buttons.length > 0
-          ? {
-              kind: 'buttons',
-              node: <AlertDialogActions buttons={buttons} buttonTestId={testIds.button} />,
-              layout: buttons.every((button) => button.quiet === true)
-                ? 'quiet'
-                : buttons.length > 2
-                  ? 'stacked'
-                  : 'row',
-            }
-          : { kind: 'auto', reason: 'A status without keys; its caller closes it when done.' }
+        actions.kind === 'keys'
+          ? { kind: 'keys', keys: withKeyTestIds(actions.keys, testIds.button) }
+          : actions
       }
     >
       {children}
     </DecisionDialog>
-  );
-}
-
-function AlertDialogActions({
-  buttons,
-  buttonTestId,
-}: {
-  readonly buttons: readonly AlertDialogButton[];
-  readonly buttonTestId: ((index: number) => string) | undefined;
-}) {
-  const [pendingIndex, setPendingIndex] = useState<number | null>(null);
-
-  const press = async (button: AlertDialogButton, index: number) => {
-    setPendingIndex(index);
-    try {
-      await button.onPress();
-    } catch (error) {
-      alertLog.warn(`Alert button "${button.text}" rejected; keeping the alert open`, error);
-    } finally {
-      setPendingIndex(null);
-    }
-  };
-
-  return (
-    <>
-      {orderButtons(buttons).map((button, index) => (
-        <Button
-          key={button.text}
-          variant={button.quiet === true ? 'ghost' : BUTTON_VARIANT[button.style ?? 'default']}
-          disabled={button.disabled === true || (pendingIndex !== null && pendingIndex !== index)}
-          loading={button.loading === true || pendingIndex === index}
-          onClick={() => void press(button, index)}
-          aria-label={button.accessibilityLabel}
-          data-testid={buttonTestId?.(index)}
-        >
-          {button.text}
-        </Button>
-      ))}
-    </>
   );
 }

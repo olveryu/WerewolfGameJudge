@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 import { Button } from '@/components/Button';
 import { ChoiceCard } from '@/components/ChoiceCard';
-import { DecisionDialog } from '@/components/DecisionDialog';
+import { type DecisionActions, DecisionDialog } from '@/components/DecisionDialog';
 import { RoomPlayerPickSheet } from '@/features/room/components/RoomPlayerPickList';
 import { confirmAction } from '@/features/room/confirm';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
@@ -119,19 +119,20 @@ export function SecrethitlerActionSheet({
   };
   const confirm = (label: string, command: SecrethitlerCommand) =>
     confirmAction({ label, onConfirm: () => send(label, command) });
-  const button = (label: string, command: SecrethitlerCommand, testId?: string) => (
-    <Button
-      variant="secondary"
-      disabled={screen.isSubmitting}
-      data-testid={testId}
-      onClick={() => void send(label, command)}
-    >
-      {label}
-    </Button>
-  );
-  /** What the card says, then the keys or cards the user answers with. */
+  /** What the card says, then the cards the user answers with; both are the dialog's body. */
   let content: ReactNode = null;
   let answer: ReactNode = null;
+  /** The keys row: 关闭 where the dialog may be left, the one acknowledgement where it may not. */
+  let actions: DecisionActions = requireConfirmation
+    ? { kind: 'auto', reason: 'The hand is answered with its cards; the dialog closes on it.' }
+    : {
+        kind: 'keys',
+        keys: {
+          kind: 'dismiss',
+          size: 'lg',
+          dismiss: { label: '关闭', onPress: screen.closeAction },
+        },
+      };
   switch (screen.state.phase.kind) {
     case 'voting':
       content = (
@@ -217,29 +218,28 @@ export function SecrethitlerActionSheet({
     }
     case 'vetoResponse':
       content = <p>同意将弃置两张政策并增加一次选举失败；拒绝后总理必须施行一张。</p>;
+      // The same two cards as the vote: approving and rejecting are equal answers, not keys.
       answer = (
-        <>
-          <Button
-            variant="secondary"
-            disabled={screen.isSubmitting}
-            data-testid={TESTIDS.secrethitlerVetoApprove}
+        <div className="choice-row">
+          <ChoiceCard
+            label="同意否决"
+            imageSrc={secrethitlerVoteYesImage}
+            isDisabled={screen.isSubmitting}
+            testId={TESTIDS.secrethitlerVetoApprove}
             onClick={() =>
               confirm('同意否决', { type: 'secrethitler.policy.vetoRespond', approve: true })
             }
-          >
-            同意否决
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={screen.isSubmitting}
-            data-testid={TESTIDS.secrethitlerVetoReject}
+          />
+          <ChoiceCard
+            label="拒绝否决"
+            imageSrc={secrethitlerVoteNoImage}
+            isDisabled={screen.isSubmitting}
+            testId={TESTIDS.secrethitlerVetoReject}
             onClick={() =>
               confirm('拒绝否决', { type: 'secrethitler.policy.vetoRespond', approve: false })
             }
-          >
-            拒绝否决
-          </Button>
-        </>
+          />
+        </div>
       );
       break;
     case 'executive': {
@@ -265,11 +265,20 @@ export function SecrethitlerActionSheet({
           </div>
         </>
       );
-      answer = button(
-        '知道了',
-        { type: 'secrethitler.action.acknowledgePolicyPeek' },
-        TESTIDS.secrethitlerPolicyPeekAcknowledge,
-      );
+      actions = {
+        kind: 'keys',
+        keys: {
+          kind: 'confirm',
+          size: 'lg',
+          confirm: {
+            label: '知道了',
+            tone: 'default',
+            disabled: screen.isSubmitting,
+            onPress: () => send('知道了', { type: 'secrethitler.action.acknowledgePolicyPeek' }),
+            'data-testid': TESTIDS.secrethitlerPolicyPeekAcknowledge,
+          },
+        },
+      };
       break;
     }
   }
@@ -285,21 +294,10 @@ export function SecrethitlerActionSheet({
           ? TESTIDS.secrethitlerPolicyPeekModal
           : TESTIDS.secrethitlerActionModal
       }
-      actions={{
-        kind: 'buttons',
-        node: (
-          <>
-            {answer}
-            {!requireConfirmation && (
-              <Button variant="secondary" size="lg" onClick={screen.closeAction}>
-                关闭
-              </Button>
-            )}
-          </>
-        ),
-      }}
+      actions={actions}
     >
       {content}
+      {answer}
     </DecisionDialog>
   );
 }

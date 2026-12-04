@@ -7,7 +7,6 @@ import './AvalonStageModal.css';
 
 import { type AvalonPlay, type AvalonViewModel } from '@game-judge/game-engine/games/avalon/public';
 
-import { Button } from '@/components/Button';
 import { ChoiceCard } from '@/components/ChoiceCard';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { useOverlayContent } from '@/components/useOverlayContent';
@@ -66,17 +65,16 @@ export function AvalonQuestModal({
         instruction.myPlay === null
           ? { kind: 'auto', reason: 'Members answer with the cards; the quest settles on its own.' }
           : {
-              kind: 'buttons',
-              node: (
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  onClick={onClose}
-                  data-testid={TESTIDS.avalonQuestClose}
-                >
-                  关闭
-                </Button>
-              ),
+              kind: 'keys',
+              keys: {
+                kind: 'dismiss',
+                size: 'lg',
+                dismiss: {
+                  label: '关闭',
+                  onPress: onClose,
+                  'data-testid': TESTIDS.avalonQuestClose,
+                },
+              },
             }
       }
     >

@@ -39,7 +39,12 @@ async function openThenDismiss(title: string): Promise<{
   readonly content: HTMLElement;
   readonly title: HTMLElement;
 }> {
-  act(() => showAlert(title, '说明', [{ text: '知道了' }]));
+  act(() =>
+    showAlert(title, '说明', {
+      kind: 'confirm',
+      confirm: { label: '知道了', tone: 'default', onPress: () => undefined },
+    }),
+  );
   const content = await screen.findByTestId(TESTIDS.alertModal);
   const titleNode = screen.getByTestId(TESTIDS.alertTitle);
   const generation = alertStore.getSnapshot()?.generation;
@@ -75,13 +80,21 @@ describe('AlertHost', () => {
 
   it('keeps the dialog content node when a newer alert replaces an open one', async () => {
     render(<AlertHost />);
-    act(() => showAlert('确认查验', '查验 1号？', [{ text: '确定' }]));
+    act(() =>
+      showAlert('确认查验', '查验 1号？', {
+        kind: 'confirm',
+        confirm: { label: '确定', tone: 'default', onPress: () => undefined },
+      }),
+    );
     const firstContent = await screen.findByTestId(TESTIDS.alertModal);
     const firstTitle = screen.getByTestId(TESTIDS.alertTitle);
 
     const onAcknowledge = vi.fn();
     act(() =>
-      showAlert('查验结果：1号是好人', '好人', [{ text: '知道了', onPress: onAcknowledge }]),
+      showAlert('查验结果：1号是好人', '好人', {
+        kind: 'confirm',
+        confirm: { label: '知道了', tone: 'default', onPress: onAcknowledge },
+      }),
     );
 
     // The open dialog registered this node as its pointer-interactive layer; a remounted node
@@ -126,7 +139,12 @@ describe('AlertHost', () => {
     const { content, title } = await openThenDismiss('第一条');
     expect(title.isConnected).toBe(true);
 
-    act(() => showAlert('第二条', undefined, [{ text: '确定' }]));
+    act(() =>
+      showAlert('第二条', undefined, {
+        kind: 'confirm',
+        confirm: { label: '确定', tone: 'default', onPress: () => undefined },
+      }),
+    );
 
     expect(screen.getByTestId(TESTIDS.alertModal)).toBe(content);
     expect(title.isConnected).toBe(false);

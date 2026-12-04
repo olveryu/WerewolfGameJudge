@@ -68,10 +68,11 @@
   }
 }
 
+/* The card art is square (every vote and policy image is 960×960): drawn whole at any width. */
 .choice-image {
   display: block;
   width: 100%;
-  height: calc(var(--size-button-lg) * 4);
+  aspect-ratio: 1;
   object-fit: cover;
 }
 

@@ -14,7 +14,7 @@ type ButtonVariant =
 /** Paints a filled button in a faction's color (role cards, encyclopedia detail). */
 export type ButtonTone = 'wolf' | 'god' | 'villager' | 'third' | 'neutral';
 
-interface ButtonBaseProps extends Omit<
+export interface ButtonBaseProps extends Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
   'className' | 'style' | 'aria-pressed'
 > {

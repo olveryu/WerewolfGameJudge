@@ -19,20 +19,23 @@ import { useSecrethitlerNightInteraction } from '../hooks/useSecrethitlerNightIn
 import { SecrethitlerActionSheet } from '../SecrethitlerActionSheet';
 
 const states = buildSecrethitlerPhaseStates();
-async function pressAlertButton(index: number): Promise<void> {
-  const button = alertStore.getSnapshot()?.buttons[index];
-  if (button === undefined) throw new Error(`Missing alert button ${index}`);
+async function pressAlertConfirm(): Promise<void> {
+  const body = alertStore.getSnapshot()?.body;
+  if (body?.kind !== 'keys' || body.keys.confirm === undefined) {
+    throw new Error('Missing alert confirm key');
+  }
+  const { confirm } = body.keys;
   await act(async () => {
-    await button.onPress?.();
+    await confirm.onPress();
   });
 }
 
 async function confirmLabeled(label: string): Promise<void> {
   expect(alertStore.getSnapshot()).toMatchObject({
     title: `${label}？`,
-    buttons: [{ text: '取消' }, { text: '确定' }],
+    body: { kind: 'keys', keys: { dismiss: { label: '取消' }, confirm: { label: '确定' } } },
   });
-  await pressAlertButton(1);
+  await pressAlertConfirm();
 }
 
 afterEach(() => {
@@ -224,6 +227,43 @@ it('renders vote choice cards with distinct images and no ballot selected yet', 
   expect(yesSrc).toBeTruthy();
   expect(noSrc).toBeTruthy();
   expect(yesSrc).not.toBe(noSrc);
+});
+
+it.each([
+  ['voting', 1, ['secrethitler-vote-yes', 'secrethitler-vote-no']],
+  ['vetoResponse', null, ['secrethitler-veto-approve', 'secrethitler-veto-reject']],
+] as const)(
+  'draws the %s answers as cards in the body and only 关闭 in the keys row',
+  (phase, fixedSeat, cardIds) => {
+    const state = fixture(phase);
+    const seat =
+      fixedSeat ?? (state.phase.kind === 'vetoResponse' ? state.phase.presidentSeat : null);
+    render(<SecrethitlerActionSheet open screen={props(state, seat)} />);
+    const row = document.querySelector('.dialog-keys-row');
+    expect(row).toHaveAttribute('data-layout', 'quiet');
+    expect(row?.querySelectorAll('button')).toHaveLength(1);
+    expect(row).toHaveTextContent('关闭');
+    for (const cardId of cardIds) {
+      const card = screen.getByTestId(cardId);
+      expect(card).toHaveClass('choice-card');
+      expect(row?.contains(card)).toBe(false);
+    }
+  },
+);
+
+it('acknowledges a policy peek with the one filled key', () => {
+  const base = fixture('executive');
+  if (base.phase.kind !== 'executive') throw new Error('Expected an executive power');
+  // The fixture's first power may not be the peek; the dialog reads only the power and preview.
+  const state: SecrethitlerState = {
+    ...base,
+    phase: { ...base.phase, power: 'policyPeek', preview: ['liberal', 'fascist', 'fascist'] },
+  };
+  if (state.phase.kind !== 'executive') throw new Error('Expected an executive power');
+  render(<SecrethitlerActionSheet open screen={props(state, state.phase.presidentSeat)} />);
+  const acknowledge = screen.getByTestId('secrethitler-policy-peek-acknowledge');
+  expect(acknowledge).toHaveTextContent('知道了');
+  expect(acknowledge).toHaveAttribute('data-variant', 'primary');
 });
 
 it('renders one policy card per policy in the hand, with the matching art and no selection state', () => {

@@ -4,7 +4,6 @@
  */
 import './AvalonDialogs.css';
 
-import { Button } from '@/components/Button';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
@@ -36,17 +35,18 @@ export function AvalonLadyResultModal({
       testId={TESTIDS.avalonLadyResultModal}
       requireConfirmation={requireConfirmation}
       actions={{
-        kind: 'buttons',
-        node: (
-          <Button
-            size="lg"
-            onClick={onClose}
-            loading={isSubmitting}
-            data-testid={TESTIDS.avalonLadyResultClose}
-          >
-            知道了
-          </Button>
-        ),
+        kind: 'keys',
+        keys: {
+          kind: 'confirm',
+          size: 'lg',
+          confirm: {
+            label: '知道了',
+            tone: 'default',
+            loading: isSubmitting,
+            onPress: onClose,
+            'data-testid': TESTIDS.avalonLadyResultClose,
+          },
+        },
       }}
     >
       <p className="avalon-dialog-body" data-testid={TESTIDS.avalonLadyResultText}>

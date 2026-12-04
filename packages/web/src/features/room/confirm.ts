@@ -1,4 +1,4 @@
-import { CANCEL_BUTTON, showAlertWithGeneration } from '@/utils/alert';
+import { CANCEL_KEY, showAlertWithGeneration } from '@/utils/alert';
 
 /**
  * Presents a confirmation whose title is derived from the action label.
@@ -14,13 +14,15 @@ export function confirmAction(input: {
 }): void {
   const title = input.label.endsWith('？') ? input.label : `${input.label}？`;
   const actionText = input.confirmText ?? input.label.replace(/？$/, '');
-  const generation = showAlertWithGeneration(title, input.body, [
-    { ...CANCEL_BUTTON, onPress: input.onCancel },
-    {
-      text: input.tone === 'danger' ? actionText : (input.confirmText ?? '确定'),
-      style: input.tone === 'danger' ? 'destructive' : 'default',
+  const { onCancel } = input;
+  const generation = showAlertWithGeneration(title, input.body, {
+    kind: 'confirm',
+    confirm: {
+      label: input.tone === 'danger' ? actionText : (input.confirmText ?? '确定'),
+      tone: input.tone ?? 'default',
       onPress: input.onConfirm,
     },
-  ]);
+    dismiss: onCancel === undefined ? CANCEL_KEY : { ...CANCEL_KEY, onPress: onCancel },
+  });
   input.onShown?.(generation);
 }

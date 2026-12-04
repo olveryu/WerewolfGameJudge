@@ -10,7 +10,7 @@ import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
 import { fetchRoomPlayers, fetchRooms } from '@/features/admin/services/adminApi';
 import { enterRoomFromAdmin } from '@/features/room/navigation/roomFlowNavigation';
 import { gameDisplayName } from '@/games/catalog';
-import { DISMISS_BUTTON, showAlert } from '@/utils/alert';
+import { ACKNOWLEDGE_KEYS, showAlert } from '@/utils/alert';
 
 import {
   AsyncBoundary,
@@ -71,7 +71,7 @@ export function RoomsPage() {
             size="sm"
             aria-label={`房主：${identity}，查看完整名字`}
             title={identity}
-            onClick={() => showAlert('房主', identity, [DISMISS_BUTTON])}
+            onClick={() => showAlert('房主', identity, ACKNOWLEDGE_KEYS)}
           >
             <span className="admin-room-host">{identity}</span>
           </Button>

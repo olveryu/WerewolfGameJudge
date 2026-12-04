@@ -9,7 +9,7 @@
  */
 import { toast } from '@/components/AppToaster';
 
-import { CANCEL_BUTTON, DISMISS_BUTTON, showAlert, showAlertWithGeneration } from './alert';
+import { ACKNOWLEDGE_KEYS, CANCEL_KEY, showAlert, showAlertWithGeneration } from './alert';
 
 /** Error toast titled `title`, with `message` (default 请稍后重试) under it. */
 export function showErrorToast(title: string, message?: string): void {
@@ -29,23 +29,30 @@ export interface ErrorAlertAction {
 
 /** Error alert whose only key performs the action the message asks for. */
 export function showActionAlert(title: string, message: string, action: ErrorAlertAction): void {
-  showAlert(title, message, [{ text: action.text, onPress: action.onPress }]);
+  showAlert(title, message, {
+    kind: 'confirm',
+    confirm: { label: action.text, tone: 'default', onPress: action.onPress },
+  });
 }
 
-/** A single 知道了 button, optionally running `onDismiss` when pressed. */
+/** A single 知道了 key, optionally running `onDismiss` when pressed. */
 export function showDismissAlert(
   title: string,
   message: string,
   onDismiss?: () => void | Promise<void>,
   onShown?: (generation: number | null) => void,
 ): void {
-  const generation = showAlertWithGeneration(title, message, [
-    onDismiss === undefined ? DISMISS_BUTTON : { ...DISMISS_BUTTON, onPress: onDismiss },
-  ]);
+  const generation = showAlertWithGeneration(
+    title,
+    message,
+    onDismiss === undefined
+      ? ACKNOWLEDGE_KEYS
+      : { kind: 'confirm', confirm: { label: '知道了', tone: 'default', onPress: onDismiss } },
+  );
   onShown?.(generation);
 }
 
-/** 取消 plus a confirm button (确定 unless `confirmText` is given). */
+/** 取消 plus a confirm key (确定 unless `confirmText` is given). */
 export function showConfirmAlert(
   title: string,
   message: string,
@@ -56,22 +63,25 @@ export function showConfirmAlert(
     onShown?: (generation: number | null) => void;
   },
 ): void {
-  const generation = showAlertWithGeneration(title, message, [
-    { ...CANCEL_BUTTON, onPress: options?.onCancel },
-    { text: options?.confirmText ?? '确定', onPress: onConfirm },
-  ]);
+  const onCancel = options?.onCancel;
+  const generation = showAlertWithGeneration(title, message, {
+    kind: 'confirm',
+    confirm: { label: options?.confirmText ?? '确定', tone: 'default', onPress: onConfirm },
+    dismiss: onCancel === undefined ? CANCEL_KEY : { ...CANCEL_KEY, onPress: onCancel },
+  });
   options?.onShown?.(generation);
 }
 
-/** 取消 plus a destructive action button. */
+/** 取消 plus a destructive action key. */
 export function showDestructiveAlert(
   title: string,
   message: string,
   actionText: string,
   onConfirm: () => void | Promise<void>,
 ): void {
-  showAlert(title, message, [
-    CANCEL_BUTTON,
-    { text: actionText, style: 'destructive', onPress: onConfirm },
-  ]);
+  showAlert(title, message, {
+    kind: 'confirm',
+    confirm: { label: actionText, tone: 'danger', onPress: onConfirm },
+    dismiss: CANCEL_KEY,
+  });
 }

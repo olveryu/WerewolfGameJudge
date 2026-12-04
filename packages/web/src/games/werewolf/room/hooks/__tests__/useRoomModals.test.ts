@@ -125,7 +125,9 @@ describe('useRoomModals last-night info', () => {
     );
     const infoCall = mockShowAlertWithGeneration.mock.calls.find((call) => call[0] === '昨夜信息');
     act(() => {
-      void infoCall?.[2]?.find(({ text }) => text === '知道了')?.onPress?.();
+      const acknowledge = infoCall?.[2]?.confirm;
+      expect(acknowledge?.label).toBe('知道了');
+      void acknowledge?.onPress();
     });
     expect(onLastNightInfoConfirmed).toHaveBeenCalledTimes(1);
   });

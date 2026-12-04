@@ -23,10 +23,14 @@ describe('shared room confirmation entry points', () => {
     expect(alertStore.getSnapshot()).toMatchObject({
       title: '放逐3号？',
       message: '该行动无法撤销',
-      buttons: [
-        { text: '取消', style: 'cancel' },
-        { text: '放逐3号', style: 'destructive' },
-      ],
+      body: {
+        kind: 'keys',
+        keys: {
+          kind: 'confirm',
+          dismiss: { label: '取消' },
+          confirm: { label: '放逐3号', tone: 'danger' },
+        },
+      },
     });
   });
 

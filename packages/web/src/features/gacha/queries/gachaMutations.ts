@@ -97,10 +97,12 @@ export function usePendingGachaOperation() {
     showAlert(
       '操作已超过恢复期限',
       `无法确认原操作是否成功，不再重发。请核对余额与收藏，必要时通过反馈提供操作号：${pendingOperation.idempotencyKey}`,
-      [
-        { text: '保留待核对', style: 'cancel' },
-        {
-          text: '结束等待',
+      {
+        kind: 'confirm',
+        dismiss: { label: '保留待核对', onPress: () => undefined },
+        confirm: {
+          label: '结束等待',
+          tone: 'default',
           onPress: () => {
             if (
               session === null ||
@@ -121,7 +123,7 @@ export function usePendingGachaOperation() {
             });
           },
         },
-      ],
+      },
     );
     return false;
   };

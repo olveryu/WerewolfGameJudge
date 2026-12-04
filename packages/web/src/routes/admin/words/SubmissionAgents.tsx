@@ -30,7 +30,7 @@ import { API_BASE_URL } from '@/config/api';
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
 import { wordSubmissionsApi } from '@/features/admin/services/wordSubmissionsApi';
 import { gameDisplayName } from '@/games/catalog';
-import { CANCEL_BUTTON, showAlert } from '@/utils/alert';
+import { CANCEL_KEY, showAlert } from '@/utils/alert';
 import { handleError } from '@/utils/errorPipeline';
 import { log } from '@/utils/logger';
 
@@ -464,10 +464,11 @@ function AgentDetails({
   });
   const busy = update.isPending || rotate.isPending || remove.isPending;
   function confirmRevoke() {
-    showAlert('撤销授权', `永久撤销 ${agent.name} 的请求权限，已有批次和审核记录仍保留。`, [
-      CANCEL_BUTTON,
-      { text: '撤销', style: 'destructive', onPress: () => update.mutate('revoked') },
-    ]);
+    showAlert('撤销授权', `永久撤销 ${agent.name} 的请求权限，已有批次和审核记录仍保留。`, {
+      kind: 'confirm',
+      confirm: { label: '撤销', tone: 'danger', onPress: () => update.mutate('revoked') },
+      dismiss: CANCEL_KEY,
+    });
   }
   return (
     <PanelDialog
@@ -494,10 +495,11 @@ function AgentDetails({
               variant="danger-outline"
               disabled={busy}
               onClick={() =>
-                showAlert('删除授权', `将 ${agent.name} 从授权列表移除，已有投稿和审核历史保留。`, [
-                  CANCEL_BUTTON,
-                  { text: '删除', style: 'destructive', onPress: () => remove.mutate() },
-                ])
+                showAlert('删除授权', `将 ${agent.name} 从授权列表移除，已有投稿和审核历史保留。`, {
+                  kind: 'confirm',
+                  confirm: { label: '删除', tone: 'danger', onPress: () => remove.mutate() },
+                  dismiss: CANCEL_KEY,
+                })
               }
             >
               删除授权…
@@ -546,7 +548,15 @@ function AgentDetails({
               showAlert(
                 '更换凭证',
                 '旧凭证立即失效，新凭证有效期为 30 天。Agent 身份及额度不会重置。',
-                [CANCEL_BUTTON, { text: '更换并显示新凭证', onPress: () => rotate.mutate() }],
+                {
+                  kind: 'confirm',
+                  confirm: {
+                    label: '更换并显示新凭证',
+                    tone: 'default',
+                    onPress: () => rotate.mutate(),
+                  },
+                  dismiss: CANCEL_KEY,
+                },
               )
             }
           >
@@ -587,15 +597,12 @@ function OneTimeCredential({
       title="请立即保存完整凭证"
       onClose={null}
       actions={{
-        kind: 'buttons',
-        node: (
-          <>
-            <Button variant="secondary" onClick={() => void copy()}>
-              复制凭证
-            </Button>
-            <Button onClick={onClose}>我已保存，关闭</Button>
-          </>
-        ),
+        kind: 'keys',
+        keys: {
+          kind: 'confirm',
+          size: 'md',
+          confirm: { label: '我已保存，关闭', tone: 'default', onPress: onClose },
+        },
       }}
     >
       <p>{issued.agent.name} 的完整 Token 只显示这一次，关闭后无法找回；丢失时请更换凭证。</p>
@@ -603,6 +610,9 @@ function OneTimeCredential({
         完整投稿凭证
         <TextArea readOnly rows={3} value={issued.token} />
       </label>
+      <Button variant="soft" onClick={() => void copy()}>
+        复制凭证
+      </Button>
       <p className="admin-submission-note">只交给对应 Agent。不要放进公开仓库、截图或共享聊天。</p>
       <p role="status">{feedback}</p>
     </DecisionDialog>

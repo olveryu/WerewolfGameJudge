@@ -36,7 +36,7 @@ import { ResidentSceneLayer } from '@/features/product/components/ResidentPrevie
 import { loadClientProductUi } from '@/features/product/loadClientProductUi';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
 import { getRewardDisplayName } from '@/features/product/model/rewardDisplayName';
-import { showAlert } from '@/utils/alert';
+import { CANCEL_KEY, showAlert } from '@/utils/alert';
 import { getUserFacingMessage, isExpectedError } from '@/utils/errorUtils';
 import { gachaLog } from '@/utils/logger';
 import IconCheckmarkCircle from '~icons/ion/checkmark-circle';
@@ -224,10 +224,12 @@ export function ShardExchangePage() {
   const shards = gachaStatus.data?.shards ?? 0;
 
   const handleExchange = (item: ExchangeItem, displayName: string) => {
-    showAlert('确认兑换', `消耗 ✦ ${item.cost} 碎片兑换「${displayName}」？`, [
-      { text: '取消', style: 'cancel' },
-      {
-        text: '兑换',
+    showAlert('确认兑换', `消耗 ✦ ${item.cost} 碎片兑换「${displayName}」？`, {
+      kind: 'confirm',
+      dismiss: CANCEL_KEY,
+      confirm: {
+        label: '兑换',
+        tone: 'default',
         onPress: () => {
           exchange(item.id, {
             onSuccess: () => {
@@ -240,7 +242,7 @@ export function ShardExchangePage() {
           });
         },
       },
-    ]);
+    });
   };
 
   const recoverPendingOperation = () => {
