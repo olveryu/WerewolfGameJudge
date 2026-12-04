@@ -14,7 +14,7 @@
 import './IdentityRevealDialog.css';
 
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
-import { type AnimationEvent, type RefObject, useEffect, useRef, useState } from 'react';
+import { type AnimationEvent, type RefObject, useEffect, useId, useRef, useState } from 'react';
 
 import { AppDialog } from '@/components/AppDialog';
 import { Button } from '@/components/Button';
@@ -135,6 +135,150 @@ function toFaceText(face: RevealFace, role: IdentityRevealRole, seat: number): F
   }
 }
 
+/**
+ * The ink's drawing space (the 390×780 design, sliced to cover any screen): where the ink blooms
+ * and closes, the reach of the bloom and of the closing hole, and the line art's box.
+ */
+const INK_VIEW = { width: 390, height: 780 } as const;
+const INK_FOCUS = { x: 195, y: 360 } as const;
+const INK_BLOOM_RADIUS = 560;
+const INK_HOLE_RADIUS = 500;
+const INK_LINEART = { x: -25, y: 0, width: 440, height: 782 } as const;
+
+/**
+ * The ink layer: the line art blooming through a frayed circle, then the ink closing in through a
+ * frayed hole. The fraying is an SVG turbulence displacement (the approved v6 design); the motion
+ * is CSS on the two circles and the drift group (IdentityRevealDialog.css). Ids are per instance.
+ */
+function IdentityRevealInk({ lineartUrl }: { readonly lineartUrl: string }) {
+  const id = useId();
+  const edge = `${id}-edge`;
+  const edgeHard = `${id}-edge-hard`;
+  const bloom = `${id}-bloom`;
+  const lineart = `${id}-lineart`;
+  const flood = `${id}-flood`;
+  return (
+    <svg
+      className="identity-reveal-ink-art"
+      viewBox={`0 0 ${INK_VIEW.width} ${INK_VIEW.height}`}
+      preserveAspectRatio="xMidYMid slice"
+    >
+      <defs>
+        <filter id={edge} x="-30%" y="-30%" width="160%" height="160%">
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency="0.018"
+            numOctaves={4}
+            seed={7}
+            result="noise"
+          />
+          <feDisplacementMap
+            in="SourceGraphic"
+            in2="noise"
+            scale={70}
+            xChannelSelector="R"
+            yChannelSelector="G"
+            result="frayed"
+          />
+          <feGaussianBlur in="frayed" stdDeviation={6} />
+        </filter>
+        <filter id={edgeHard} x="-30%" y="-30%" width="160%" height="160%">
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency="0.025"
+            numOctaves={4}
+            seed={3}
+            result="noise"
+          />
+          <feDisplacementMap
+            in="SourceGraphic"
+            in2="noise"
+            scale={60}
+            xChannelSelector="R"
+            yChannelSelector="G"
+            result="frayed"
+          />
+          <feGaussianBlur in="frayed" stdDeviation={2} />
+        </filter>
+        {/* Luminance masks: white keeps, black cuts. */}
+        <mask
+          id={bloom}
+          maskUnits="userSpaceOnUse"
+          x={0}
+          y={0}
+          width={INK_VIEW.width}
+          height={INK_VIEW.height}
+        >
+          <rect width={INK_VIEW.width} height={INK_VIEW.height} fill="black" />
+          <circle
+            className="identity-reveal-bloom-dot"
+            cx={INK_FOCUS.x}
+            cy={INK_FOCUS.y}
+            r={INK_BLOOM_RADIUS}
+            fill="white"
+            filter={`url(#${edge})`}
+          />
+        </mask>
+        {/* The line art file's alpha is where its ink lies. */}
+        <mask
+          id={lineart}
+          className="identity-reveal-lineart-mask"
+          maskUnits="userSpaceOnUse"
+          x={INK_LINEART.x}
+          y={INK_LINEART.y}
+          width={INK_LINEART.width}
+          height={INK_LINEART.height}
+        >
+          <image
+            href={lineartUrl}
+            x={INK_LINEART.x}
+            y={INK_LINEART.y}
+            width={INK_LINEART.width}
+            height={INK_LINEART.height}
+            preserveAspectRatio="xMidYMid slice"
+          />
+        </mask>
+        <mask
+          id={flood}
+          maskUnits="userSpaceOnUse"
+          x={0}
+          y={0}
+          width={INK_VIEW.width}
+          height={INK_VIEW.height}
+        >
+          <rect width={INK_VIEW.width} height={INK_VIEW.height} fill="white" />
+          <circle
+            className="identity-reveal-flood-hole"
+            cx={INK_FOCUS.x}
+            cy={INK_FOCUS.y}
+            r={INK_HOLE_RADIUS}
+            fill="black"
+            filter={`url(#${edgeHard})`}
+          />
+        </mask>
+      </defs>
+      <g mask={`url(#${bloom})`}>
+        <g className="identity-reveal-drift">
+          <rect
+            className="identity-reveal-lineart"
+            x={INK_LINEART.x}
+            y={INK_LINEART.y}
+            width={INK_LINEART.width}
+            height={INK_LINEART.height}
+            mask={`url(#${lineart})`}
+          />
+        </g>
+      </g>
+      <rect
+        className="identity-reveal-flood"
+        width={INK_VIEW.width}
+        height={INK_VIEW.height}
+        mask={`url(#${flood})`}
+      />
+    </svg>
+  );
+}
+
 /** The CSS animation clock, so logged times line up with the keyframes. */
 function timelineNow(): number {
   const time = document.timeline.currentTime;
@@ -238,7 +382,6 @@ function IdentityRevealScene({
       data-entrance={entrance}
       data-ready={ready}
       style={{
-        '--identity-reveal-lineart': `url("${art.lineart.url}")`,
         '--identity-reveal-background': `url("${art.background.url}")`,
       }}
     >
@@ -287,7 +430,7 @@ function IdentityRevealScene({
             </div>
           </div>
         </div>
-        <IdentitySkillBox fields={role.description} />
+        <IdentitySkillBox fields={role.description} playsEntrance={entrance === 'first' && ready} />
         <div className="identity-reveal-confirm" onAnimationEnd={handleConfirmEntered}>
           <span className="identity-reveal-confirm-key">
             <Button
@@ -309,8 +452,7 @@ function IdentityRevealScene({
         </div>
       </div>
       <div className="identity-reveal-paper" aria-hidden>
-        <div className="identity-reveal-lineart" />
-        <div className="identity-reveal-flood" />
+        <IdentityRevealInk lineartUrl={art.lineart.url} />
         <p className="identity-reveal-title">{text.title}</p>
       </div>
     </div>
