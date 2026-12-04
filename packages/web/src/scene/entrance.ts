@@ -78,7 +78,19 @@ export interface EntranceSpec {
   above?: EntranceLayer;
   /** The animation box clips everything to the square, or to the tile's rounded corners. */
   clip: 'square' | 'rounded';
+  /**
+   * Where in `completeMs` the reward card's baked still is taken (`scripts/reward-thumbs/`):
+   * the frame where the avatar shows and the effect is still on. Declared only where
+   * `ENTRANCE_THUMB_FRACTION` misses that frame.
+   */
+  thumbFraction?: number;
 }
+
+/** The baked still's default place in an entrance's `completeMs` (user ruling 2026-12-04). */
+export const ENTRANCE_THUMB_FRACTION = 0.6;
+
+/** A seat flair's baked still: half way through its longest loop (user ruling 2026-12-04). */
+export const FLAIR_THUMB_FRACTION = 0.5;
 
 /** Gap between a finished entrance and its replay, as in the previous room seat tile. */
 export const ENTRANCE_REPLAY_DELAY_MS = 10_000;

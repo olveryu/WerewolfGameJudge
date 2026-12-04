@@ -1,11 +1,18 @@
+/* Set inline by RewardThumbBench from `?size=`: the preview tile's side. */
+@property --thumb-bench-size {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
 /* The baker shoots the host: a quarter tile of room on each side for effects past the tile. */
 .thumb-bench-host {
   position: relative;
   display: inline-block;
-  padding: calc(var(--thumb-size) / 4);
+  padding: calc(var(--thumb-bench-size) / 4);
 }
 
 .thumb-bench-box {
-  width: var(--thumb-size);
-  height: var(--thumb-size);
+  width: var(--thumb-bench-size);
+  height: var(--thumb-bench-size);
 }

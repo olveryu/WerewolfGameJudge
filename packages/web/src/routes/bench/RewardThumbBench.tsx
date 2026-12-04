@@ -1,10 +1,6 @@
 import './RewardThumbBench.css';
 
 import {
-  FRAME_IDS,
-  type FrameId,
-  ROLE_REVEAL_EFFECT_IDS,
-  type RoleRevealEffectId,
   SEAT_ANIMATION_IDS,
   SEAT_FLAIR_IDS,
   type SeatAnimationId,
@@ -15,11 +11,10 @@ import {
   ResidentAvatarTile,
   ResidentSceneLayer,
 } from '@/features/product/components/ResidentPreview';
-import type { DecorationNode, DecorationSpec } from '@/scene/decoration';
+import type { DecorationNode } from '@/scene/decoration';
+import { ENTRANCE_THUMB_FRACTION, FLAIR_THUMB_FRACTION } from '@/scene/entrance';
 import { loadEntranceSpec } from '@/scene/entrances/registry';
 import { FLAIR_SPECS } from '@/scene/flairs/registry';
-import { loadFrameSpec } from '@/scene/frames/registry';
-import { loadPetSpec } from '@/scene/pets/registry';
 import { resolveResidentDecorations } from '@/scene/residentDecorations';
 
 /** The wolf-paw default the gacha previews wear (see `RewardPreview`). */
@@ -27,21 +22,19 @@ const PREVIEW_USER_ID = 'preview';
 
 type FlairId = (typeof SEAT_FLAIR_IDS)[number];
 
-/** One reward a baker can shoot, its id narrowed to its catalog. */
+/**
+ * One reward whose still is baked: seat flairs and seat entrances are Pixi-only, so the reward
+ * card shows a baked picture of them (frames and pets draw their own SVG instead).
+ */
 export type ThumbTarget =
-  | { kind: 'frame'; id: FrameId }
-  | { kind: 'seatFlair'; id: FlairId }
-  | { kind: 'roleRevealEffect'; id: RoleRevealEffectId }
-  | { kind: 'seatAnimation'; id: SeatAnimationId };
+  { kind: 'seatFlair'; id: FlairId } | { kind: 'seatAnimation'; id: SeatAnimationId };
 
 function catalogGuard<T extends string>(ids: readonly T[]): (id: string) => id is T {
   const known: ReadonlySet<string> = new Set(ids);
   return (id): id is T => known.has(id);
 }
 
-const isFrameId = catalogGuard(FRAME_IDS);
 const isFlairId = catalogGuard(SEAT_FLAIR_IDS);
-const isPetId = catalogGuard(ROLE_REVEAL_EFFECT_IDS);
 const isEntranceId = catalogGuard(SEAT_ANIMATION_IDS);
 
 /** `?thumb=<kind>:<id>`; an unknown kind or id fails fast with the offending value. */
@@ -50,14 +43,10 @@ export function parseThumbTarget(value: string): ThumbTarget {
   const kind = value.slice(0, separator);
   const id = value.slice(separator + 1);
   if (separator > 0) {
-    if (kind === 'frame' && isFrameId(id)) return { kind, id };
     if (kind === 'seatFlair' && isFlairId(id)) return { kind, id };
-    if (kind === 'roleRevealEffect' && isPetId(id)) return { kind, id };
     if (kind === 'seatAnimation' && isEntranceId(id)) return { kind, id };
   }
-  throw new Error(
-    `Unknown thumb "${value}"; use <frame|seatFlair|roleRevealEffect|seatAnimation>:<catalog id>`,
-  );
+  throw new Error(`Unknown thumb "${value}"; use <seatFlair|seatAnimation>:<catalog id>`);
 }
 
 /** The longest loop in a decoration: one full cycle of its slowest node. */
@@ -72,36 +61,33 @@ function longestLoopMs(nodes: readonly DecorationNode[]): number {
   return longest;
 }
 
-function flairSpec(id: FlairId): DecorationSpec {
-  const spec = FLAIR_SPECS.get(id);
-  if (!spec) throw new Error(`Missing seat flair spec "${id}"`);
-  return spec;
+interface ThumbTimeline {
+  /** The span a baker samples: an entrance's play time to completion, or a flair's loop. */
+  timelineMs: number;
+  /** Where in that span the baked still is taken. */
+  fraction: number;
 }
 
-/**
- * The timeline a baker samples: an entrance's play time up to completion, or a decoration's
- * longest loop (0 for a still one).
- */
-async function timelineMs(target: ThumbTarget): Promise<number> {
-  switch (target.kind) {
-    case 'seatAnimation':
-      return (await loadEntranceSpec(target.id)).completeMs;
-    case 'frame':
-      return longestLoopMs((await loadFrameSpec(target.id)).nodes);
-    case 'roleRevealEffect':
-      return longestLoopMs((await loadPetSpec(target.id)).nodes);
-    case 'seatFlair':
-      return longestLoopMs(flairSpec(target.id).nodes);
+async function thumbTimeline(target: ThumbTarget): Promise<ThumbTimeline> {
+  if (target.kind === 'seatAnimation') {
+    const spec = await loadEntranceSpec(target.id);
+    return {
+      timelineMs: spec.completeMs,
+      fraction: spec.thumbFraction ?? ENTRANCE_THUMB_FRACTION,
+    };
   }
+  const spec = FLAIR_SPECS.get(target.id);
+  if (!spec) throw new Error(`Missing seat flair spec "${target.id}"`);
+  return { timelineMs: longestLoopMs(spec.nodes), fraction: FLAIR_THUMB_FRACTION };
 }
 
-const timelineByKey = new Map<string, Promise<number>>();
+const timelineByKey = new Map<string, Promise<ThumbTimeline>>();
 
-function timelineFor(target: ThumbTarget): Promise<number> {
+function timelineFor(target: ThumbTarget): Promise<ThumbTimeline> {
   const key = `${target.kind}:${target.id}`;
   let timeline = timelineByKey.get(key);
   if (!timeline) {
-    timeline = timelineMs(target);
+    timeline = thumbTimeline(target);
     timelineByKey.set(key, timeline);
   }
   return timeline;
@@ -109,26 +95,25 @@ function timelineFor(target: ThumbTarget): Promise<number> {
 
 /**
  * `?thumb=<kind>:<id>&size=<px>`: one gacha reward preview tile (the same `ResidentAvatarTile`
- * the draw results show), on a transparent page, for `scripts/reward-thumbs/` to bake a still.
- * The tile's box carries `data-thumb-timeline-ms`, the span a baker samples frames from.
+ * the reward previews show), on a transparent page, for `scripts/reward-thumbs/` to bake a
+ * still. The tile's box carries `data-thumb-timeline-ms` and `data-thumb-fraction`.
  */
 export function RewardThumbBench({ value, size }: { value: string; size: number }) {
   const target = parseThumbTarget(value);
-  const timeline = use(timelineFor(target));
+  const { timelineMs, fraction } = use(timelineFor(target));
   const sceneHostRef = useRef<HTMLDivElement>(null);
   const residents = resolveResidentDecorations({
-    avatarFrame: target.kind === 'frame' ? target.id : undefined,
     seatFlair: target.kind === 'seatFlair' ? target.id : undefined,
-    seatPetId: target.kind === 'roleRevealEffect' ? target.id : undefined,
     seatAnimation: target.kind === 'seatAnimation' ? target.id : undefined,
   });
   return (
     <main className="thumb-bench">
-      <div className="thumb-bench-host" style={{ '--thumb-size': `${size}px` }}>
+      <div className="thumb-bench-host" style={{ '--thumb-bench-size': `${size}px` }}>
         <div
           className="thumb-bench-box"
           data-testid="reward-thumb"
-          data-thumb-timeline-ms={timeline}
+          data-thumb-timeline-ms={timelineMs}
+          data-thumb-fraction={fraction}
         >
           <ResidentAvatarTile
             userId={PREVIEW_USER_ID}

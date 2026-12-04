@@ -3,124 +3,163 @@ import path from 'node:path';
 
 import { expect, type Page, test } from '@playwright/test';
 
-/** One tile frame per screenshot; `frame time` is ms since the tile's scene first drew. */
+import {
+  SEAT_ANIMATION_IDS,
+  SEAT_FLAIR_IDS,
+} from '../../packages/game-engine/src/product/rewards/catalog';
+
+/**
+ * Bakes the reward cards' stills of seat flairs and seat entrances (the Pixi-only rewards) from
+ * `/__bench/scene?thumb=<kind>:<id>`, the gacha preview tile with its white plate, on a faked
+ * clock: a frame at a given time is the same on every run.
+ *
+ * - `THUMB_MODE=final` (default): one still per id at the frame its spec declares
+ *   (`thumbFraction` ?? `ENTRANCE_THUMB_FRACTION`, `FLAIR_THUMB_FRACTION`), 288×288 WebP q85,
+ *   into `assets/reward-thumbs/<kind>/<id>.webp`.
+ * - `THUMB_MODE=candidates`: 192px PNG frames at `THUMB_FRACTIONS` for every entrance (flairs at
+ *   their declared frame) into `reward-thumbs-out/`, to pick `thumbFraction` overrides from.
+ *
+ * `THUMB_TARGETS` (comma list of `<kind>:<id>`) limits the run.
+ */
 const TILE_SIZE = 64;
-const SCALE = 4;
+/** The shot is the tile plus a quarter tile each side: 96 CSS px × 3 = the 288px still. */
+const FINAL_SCALE = 3;
+const CANDIDATE_SCALE = 2;
 const STEP_MS = 16;
-const OUT = path.resolve(__dirname, '../../reward-thumbs-out');
+const WEBP_QUALITY = 0.85;
+const ROOT = path.resolve(__dirname, '../..');
+const FINAL_DIR = path.join(ROOT, 'assets/reward-thumbs');
+const CANDIDATE_DIR = path.join(ROOT, 'reward-thumbs-out');
 
-const DEFAULT_TARGETS = [
-  'seatFlair:pulseTeal',
-  'seatFlair:orbitAmber',
-  'seatFlair:constellationBlue',
-  'seatFlair:emberGlow',
-  'seatFlair:fireRing',
-  'seatFlair:nightSanctum',
-  'seatAnimation:fadeBlueEnter',
-  'seatAnimation:spinPurpleEnter',
-  'seatAnimation:lightningGreenEnter',
-  'seatAnimation:wolfClawEnter',
-  'seatAnimation:wolfKingEntry',
-  'seatAnimation:throneArrival',
-  'frame:starNebula',
-  'roleRevealEffect:roulette',
-];
-const DEFAULT_FRACTIONS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
-
-function listEnv(name: string, fallback: readonly string[]): readonly string[] {
-  const value = process.env[name];
-  return value === undefined || value === '' ? fallback : value.split(',');
+const mode = process.env.THUMB_MODE ?? 'final';
+if (mode !== 'final' && mode !== 'candidates') {
+  throw new Error(`THUMB_MODE: "${mode}"; use final or candidates`);
 }
 
-const targets = listEnv('THUMB_TARGETS', DEFAULT_TARGETS);
-const fractions = listEnv('THUMB_FRACTIONS', DEFAULT_FRACTIONS.map(String)).map((value) => {
-  const fraction = Number(value);
-  if (!(fraction >= 0 && fraction < 1)) throw new Error(`THUMB_FRACTIONS: bad "${value}"`);
-  return fraction;
-});
+function listEnv(name: string): readonly string[] | null {
+  const value = process.env[name];
+  return value === undefined || value === '' ? null : value.split(',');
+}
+
+const targets = listEnv('THUMB_TARGETS') ?? [
+  ...SEAT_FLAIR_IDS.map((id) => `seatFlair:${id}`),
+  ...SEAT_ANIMATION_IDS.map((id) => `seatAnimation:${id}`),
+];
+const candidateFractions = (
+  listEnv('THUMB_FRACTIONS') ?? ['0.1', '0.2', '0.3', '0.4', '0.5', '0.6', '0.7', '0.8', '0.9']
+)
+  .map((value) => {
+    const fraction = Number(value);
+    if (!(fraction > 0 && fraction < 1)) throw new Error(`THUMB_FRACTIONS: bad "${value}"`);
+    return fraction;
+  })
+  .sort((a, b) => a - b);
 
 /**
  * Advances the paused clock one frame at a time until `ready` holds in the page, so the scene's
  * first tick lands on a known frame. Fails with the target named when it never does.
  */
-async function stepUntil(page: Page, target: string, ready: () => boolean): Promise<number> {
+async function stepUntil(page: Page, target: string, ready: () => boolean): Promise<void> {
   for (let frames = 0; frames < 2000; frames += 1) {
-    if (await page.evaluate(ready)) return frames;
+    if (await page.evaluate(ready)) return;
     await page.clock.runFor(STEP_MS);
   }
   throw new Error(`[reward-thumbs] ${target}: tile never became ready`);
 }
 
+/** PNG bytes → WebP at `quality` through the browser's own encoder (no image dependency). */
+async function toWebp(page: Page, png: Buffer): Promise<Buffer> {
+  const base64 = await page.evaluate(
+    async ({ data, quality }) => {
+      const blob = await (await fetch(`data:image/png;base64,${data}`)).blob();
+      const bitmap = await createImageBitmap(blob);
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext('2d');
+      if (context === null) throw new Error('no 2d context');
+      context.drawImage(bitmap, 0, 0);
+      const webp = await canvas.convertToBlob({ type: 'image/webp', quality });
+      const bytes = new Uint8Array(await webp.arrayBuffer());
+      let binary = '';
+      for (const byte of bytes) binary += String.fromCharCode(byte);
+      return btoa(binary);
+    },
+    { data: png.toString('base64'), quality: WEBP_QUALITY },
+  );
+  return Buffer.from(base64, 'base64');
+}
+
 const log: Record<string, unknown>[] = [];
 
 test.afterAll(() => {
-  mkdirSync(OUT, { recursive: true });
-  writeFileSync(path.join(OUT, 'bake-log.json'), JSON.stringify(log, null, 1));
+  mkdirSync(CANDIDATE_DIR, { recursive: true });
+  writeFileSync(
+    path.join(CANDIDATE_DIR, `bake-log-${mode}-${process.pid}.json`),
+    JSON.stringify(log, null, 1),
+  );
 });
 
-/**
- * `tile`: the preview tile as the product shows it (surface + border). `bare`: the same scene with
- * the tile's own surface and border cleared, for a reward card's dark art window.
- */
-const SURFACES = ['tile', 'bare'] as const;
-const BARE_TILE_CSS =
-  '.resident-tile{background:transparent!important;border-color:transparent!important}';
+test.describe.configure({ mode: 'parallel' });
 
-for (const surface of SURFACES)
-  for (const target of targets) {
-    test(`${surface} ${target}`, async ({ browser }) => {
-      const context = await browser.newContext({
-        viewport: { width: 390, height: 844 },
-        deviceScaleFactor: SCALE,
-      });
-      const page = await context.newPage();
-      const errors: string[] = [];
-      page.on('pageerror', (error) => errors.push(error.message));
-      await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-      await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
-      await page.goto(`/__bench/scene?thumb=${encodeURIComponent(target)}&size=${TILE_SIZE}`);
-      await page.addStyleTag({
-        content: 'html,body,#root,main{background:transparent!important}',
-      });
-      if (surface === 'bare') await page.addStyleTag({ content: BARE_TILE_CSS });
-      const box = page.getByTestId('reward-thumb');
-      const host = page.locator('.thumb-bench-host');
-      // The tile is mounted and the stage canvas attached: the next frame is the scene's first.
-      const waitFrames = await stepUntil(
+for (const target of targets) {
+  test(target, async ({ browser }) => {
+    const [kind, id] = target.split(':');
+    if (kind === undefined || id === undefined) throw new Error(`bad target "${target}"`);
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      deviceScaleFactor: mode === 'final' ? FINAL_SCALE : CANDIDATE_SCALE,
+    });
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+    await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
+    await page.goto(`/__bench/scene?thumb=${encodeURIComponent(target)}&size=${TILE_SIZE}`);
+    await page.addStyleTag({ content: 'html,body,#root,main{background:transparent!important}' });
+    const box = page.getByTestId('reward-thumb');
+    const host = page.locator('.thumb-bench-host');
+    // The tile is mounted and the stage canvas attached: the next frame is the scene's first.
+    await stepUntil(
+      page,
+      target,
+      () =>
+        document.querySelector('.thumb-bench-host canvas') !== null &&
+        document.querySelector('[data-testid="reward-thumb"]') !== null,
+    );
+    if (kind === 'seatAnimation') {
+      // An entrance's first frame poses the avatar: frame time 0 is that tick.
+      await stepUntil(
         page,
         target,
-        () =>
-          document.querySelector('.thumb-bench-host canvas') !== null &&
-          document.querySelector('[data-testid="reward-thumb"]') !== null,
+        () => document.querySelector('.resident-tile-avatar[data-entrance-pose]') !== null,
       );
-      const isEntrance = target.startsWith('seatAnimation:');
-      if (isEntrance) {
-        // An entrance's first frame poses the avatar: frame time 0 is that tick.
-        await stepUntil(
-          page,
-          target,
-          () => document.querySelector('.resident-tile-avatar[data-entrance-pose]') !== null,
-        );
+    }
+    const timelineMs = Number(await box.getAttribute('data-thumb-timeline-ms'));
+    const declared = Number(await box.getAttribute('data-thumb-fraction'));
+    expect(timelineMs > 0, `${target}: timeline ${timelineMs}`).toBe(true);
+    expect(declared > 0 && declared < 1, `${target}: fraction ${declared}`).toBe(true);
+    const fractions =
+      mode === 'final' || kind !== 'seatAnimation' ? [declared] : candidateFractions;
+    let atMs = 0;
+    for (const fraction of fractions) {
+      const wantMs = Math.round(fraction * timelineMs);
+      if (wantMs > atMs) {
+        await page.clock.runFor(wantMs - atMs);
+        atMs = wantMs;
       }
-      const timelineMs = Number(await box.getAttribute('data-thumb-timeline-ms'));
-      expect(Number.isFinite(timelineMs), `${target}: timeline`).toBe(true);
-      const [kind, id] = target.split(':');
-      const dir = path.join(OUT, surface, kind ?? 'unknown');
-      mkdirSync(dir, { recursive: true });
-      let atMs = 0;
-      const shots: { fraction: number; atMs: number; file: string }[] = [];
-      for (const fraction of [...fractions].sort((a, b) => a - b)) {
-        const wantMs = Math.round(fraction * timelineMs);
-        if (wantMs > atMs) {
-          await page.clock.runFor(wantMs - atMs);
-          atMs = wantMs;
-        }
-        const file = `${id}@${String(Math.round(fraction * 100)).padStart(2, '0')}.png`;
-        await host.screenshot({ path: path.join(dir, file), omitBackground: true });
-        shots.push({ fraction, atMs, file });
+      const png = await host.screenshot({ omitBackground: true });
+      if (mode === 'final') {
+        const dir = path.join(FINAL_DIR, kind);
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(path.join(dir, `${id}.webp`), await toWebp(page, png));
+      } else {
+        const dir = path.join(CANDIDATE_DIR, kind);
+        mkdirSync(dir, { recursive: true });
+        const pct = String(Math.round(fraction * 100)).padStart(2, '0');
+        writeFileSync(path.join(dir, `${id}@${pct}.png`), png);
       }
-      log.push({ surface, target, timelineMs, waitFrames, shots, errors });
-      expect(errors, `${target}: page errors`).toEqual([]);
-      await context.close();
-    });
-  }
+    }
+    log.push({ target, timelineMs, declared, errors });
+    expect(errors, `${target}: page errors`).toEqual([]);
+    await context.close();
+  });
+}
