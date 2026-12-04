@@ -38,6 +38,7 @@ function portraitOf(roleId: string): RolePortraitImage {
 
 const DIRECT: PresentedAction = {
   kind: 'direct',
+  stance: 'commit',
   key: 'confirm',
   label: '执行',
   availability: { kind: 'available' },
@@ -46,6 +47,7 @@ const DIRECT: PresentedAction = {
 function pickSeats(key: string, label: string, max: number): PresentedAction {
   return {
     kind: 'pickSeats',
+    stance: 'commit',
     key,
     label,
     availability: { kind: 'available' },
@@ -315,6 +317,7 @@ describe('useStepInteraction', () => {
   it('asks before showing view content and submits only after it is acknowledged', async () => {
     const { result, submit } = renderStepInteraction({
       kind: 'view',
+      stance: 'commit',
       key: 'view',
       label: '查看结果',
       availability: { kind: 'available' },
@@ -336,6 +339,7 @@ describe('useStepInteraction', () => {
   it('opens the card picker and confirms the selected card inside it', async () => {
     const action: PresentedAction = {
       kind: 'pickCard',
+      stance: 'commit',
       key: 'pick',
       label: '选择卡牌',
       availability: { kind: 'available' },
@@ -363,6 +367,7 @@ describe('useStepInteraction', () => {
   it('closes the card picker when the active step changes', () => {
     const action: PresentedAction = {
       kind: 'pickCard',
+      stance: 'commit',
       key: 'pick',
       label: '选择卡牌',
       availability: { kind: 'available' },
@@ -485,6 +490,7 @@ describe('useStepInteraction step portrait', () => {
   it('carries the step portrait on view content, marking it as no result', () => {
     const { result } = renderStepInteraction({
       kind: 'view',
+      stance: 'commit',
       key: 'view',
       label: '查看结果',
       availability: { kind: 'available' },
@@ -506,6 +512,7 @@ describe('useStepInteraction step portrait', () => {
   it('heads the card picker with the step portrait', () => {
     const { result } = renderStepInteraction({
       kind: 'pickCard',
+      stance: 'commit',
       key: 'pick',
       label: '选择卡牌',
       availability: { kind: 'available' },

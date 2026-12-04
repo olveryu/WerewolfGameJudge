@@ -16,6 +16,7 @@ import type {
   RoomActionConfirmation,
   RoomActionState,
   RoomPlayerAction,
+  RoomPlayerStanding,
 } from '@/features/room/model/RoomAction';
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
 import { REVIEW_TITLE } from '@/features/room/review/reviewCopy';
@@ -40,7 +41,7 @@ interface SheriffElectionAction {
   readonly execute: () => void | Promise<void>;
   /** Asked before `execute`; the surface showing the action presents it. */
   readonly confirmation?: RoomActionConfirmation;
-  readonly isPending?: boolean;
+  readonly standing: RoomPlayerStanding;
 }
 
 function findRoomTool(actions: readonly RoomPlayerAction[], key: string): RoomPlayerAction | null {
@@ -74,7 +75,7 @@ function createCommandButton(
     audience: 'participant' as const,
     category: 'player',
     testID: action.testID,
-    ...(action.isPending === true ? { isPending: true } : {}),
+    standing: action.standing,
     ...(action.key === 'sheriff-open-vote' ? { opensDialog: true } : {}),
     ...(action.confirmation === undefined ? {} : { confirmation: action.confirmation }),
     state,
@@ -97,6 +98,7 @@ function getPersonalAction(input: SheriffElectionPlayerActionsInput): SheriffEle
       testID: TESTIDS.sheriffRegisterButton,
       pendingKind: 'register',
       confirmation: { title: '报名上警？' },
+      standing: 'available',
       execute: election.register,
     };
   }
@@ -107,6 +109,7 @@ function getPersonalAction(input: SheriffElectionPlayerActionsInput): SheriffEle
       testID: TESTIDS.sheriffCancelRegistrationButton,
       pendingKind: 'cancelRegistration',
       confirmation: { title: '撤回报名？' },
+      standing: 'available',
       execute: election.cancelRegistration,
     };
   }
@@ -117,6 +120,7 @@ function getPersonalAction(input: SheriffElectionPlayerActionsInput): SheriffEle
       testID: TESTIDS.sheriffWithdrawButton,
       pendingKind: 'withdraw',
       confirmation: { title: '退水？', body: '退水后将退出本次警长竞选。' },
+      standing: 'available',
       execute: election.withdraw,
     };
   }
@@ -126,7 +130,7 @@ function getPersonalAction(input: SheriffElectionPlayerActionsInput): SheriffEle
       label: getSheriffVoteButtonLabel(election),
       testID: TESTIDS.sheriffOpenVoteButton,
       pendingKind: null,
-      isPending: election.view.myBallot?.kind === 'notSubmitted',
+      standing: election.view.myBallot?.kind === 'notSubmitted' ? 'awaited' : 'available',
       execute: input.openDetails,
     };
   }

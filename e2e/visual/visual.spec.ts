@@ -29,9 +29,11 @@ import {
   serveRoomFixture,
   undercoverViewingFixture,
   werewolfAvengerViewingFixture,
+  werewolfEndedFixture,
   werewolfSeerChoosingFixture,
   werewolfSeerResultFixture,
   werewolfTwelveSeatNightFixture,
+  werewolfWitchFixture,
 } from './room-fixtures';
 
 /**
@@ -361,17 +363,16 @@ async function enterWerewolfFixtureRoom(page: Page, fixture: RoomFixture): Promi
   await config.waitForReady();
   await config.clickCreate();
   await waitForRoomScreenReady(page, { role: 'host' });
+  await new RoomPage(page).expectSeatCount(12);
 }
 
-/** As `enterWerewolfFixtureRoom`, for a night fixture: the room is entered mid-game. */
+/** A werewolf room entered mid-night, past the tap that resumes its audio (游戏已恢复). */
 async function enterWerewolfNightFixtureRoom(page: Page, fixture: RoomFixture): Promise<void> {
   await enterWerewolfFixtureRoom(page, fixture);
-  // A room entered mid-game asks for the tap that resumes its audio (游戏已恢复).
   const resume = page.getByTestId(TESTIDS.alertModal);
   await expect(resume.getByTestId(TESTIDS.alertTitle)).toHaveText('游戏已恢复');
   await resume.getByTestId(TESTIDS.alertButton(0)).click();
   await expect(resume).toBeHidden();
-  await new RoomPage(page).expectSeatCount(12);
 }
 
 test.describe('Visual — fixed-data screens', () => {
@@ -401,6 +402,18 @@ appTest.describe('Visual — fixed-state rooms', () => {
     await expectPage(app.page, 'werewolf-night-seer-result', { avatars: true });
   });
 
+  appTest('werewolf witch', async ({ app }) => {
+    await enterWerewolfNightFixtureRoom(app.page, werewolfWitchFixture());
+    await expect(app.page.getByTestId(TESTIDS.roomActionZonePortrait)).toBeVisible();
+    await expectPage(app.page, 'werewolf-night-witch', { avatars: true });
+  });
+
+  appTest('werewolf ended', async ({ app }) => {
+    await enterWerewolfFixtureRoom(app.page, werewolfEndedFixture());
+    await expect(app.page.getByTestId(TESTIDS.roomReviewHostAction)).toBeVisible();
+    await expectPage(app.page, 'werewolf-ended', { avatars: true });
+  });
+
   appTest('avalon room', async ({ app }) => {
     await enterFixtureRoom(app.page, 'avalon', avalonNominationFixture());
     await expectPage(app.page, 'avalon-room', { avatars: true });
@@ -408,6 +421,7 @@ appTest.describe('Visual — fixed-state rooms', () => {
 
   appTest('avalon review', async ({ app }) => {
     const room = await enterFixtureRoom(app.page, 'avalon', avalonEndedFixture());
+    await expectPage(app.page, 'avalon-ended', { avatars: true });
     await room.clickRoomAction(TESTIDS.roomReviewHostAction);
     await expect(app.page.getByTestId(TESTIDS.roomReviewDialog)).toContainText('坏人获胜');
     await expectPage(app.page, 'avalon-review');

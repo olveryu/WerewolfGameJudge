@@ -440,10 +440,12 @@ function createAvalonPlayerActions(input: AvalonBottomActionsInput): RoomPlayerA
         key: 'viewRole',
         audience: 'participant',
         testID: TESTIDS.roomViewIdentityButton,
-        isPending:
+        standing:
           isViewingStep &&
           input.effectiveSeat !== null &&
-          !state.roleViewedSeats.includes(input.effectiveSeat),
+          !state.roleViewedSeats.includes(input.effectiveSeat)
+            ? 'awaited'
+            : 'available',
       }),
     );
   }
@@ -494,6 +496,7 @@ function createAvalonPlayerActions(input: AvalonBottomActionsInput): RoomPlayerA
       label: '刺杀',
       audience: 'participant',
       category: 'player',
+      standing: 'available',
       state: { kind: 'ready', onPress: input.onEarlyStrikePress },
       testID: TESTIDS.avalonEarlyStrike,
     });
@@ -515,7 +518,7 @@ function createAvalonPlayerActions(input: AvalonBottomActionsInput): RoomPlayerA
               label: '预选队伍',
               audience: 'participant',
               category: 'player',
-              isPending: true,
+              standing: 'awaited',
               state: { kind: 'ready', onPress: input.onPreselectTeamPress },
               testID: TESTIDS.avalonNominatePreselect,
             });
@@ -525,7 +528,7 @@ function createAvalonPlayerActions(input: AvalonBottomActionsInput): RoomPlayerA
               label: '预选队伍',
               audience: 'participant',
               category: 'player',
-              isPending: true,
+              standing: 'awaited',
               state: { kind: 'busy' },
               testID: TESTIDS.avalonNominatePreselect,
             });
@@ -538,7 +541,7 @@ function createAvalonPlayerActions(input: AvalonBottomActionsInput): RoomPlayerA
               label: '最终队伍',
               audience: 'participant',
               category: 'player',
-              isPending: true,
+              standing: 'awaited',
               state: { kind: 'ready', onPress: input.onProposeTeamPress },
               testID: TESTIDS.avalonNominateSubmit,
             });
@@ -548,7 +551,7 @@ function createAvalonPlayerActions(input: AvalonBottomActionsInput): RoomPlayerA
               label: '最终队伍',
               audience: 'participant',
               category: 'player',
-              isPending: true,
+              standing: 'awaited',
               state: { kind: 'busy' },
               testID: TESTIDS.avalonNominateSubmit,
             });
@@ -569,7 +572,7 @@ function createAvalonPlayerActions(input: AvalonBottomActionsInput): RoomPlayerA
           label: instruction.myBallot === null ? '去投票' : '修改投票',
           audience: 'participant',
           category: 'player',
-          isPending: instruction.myBallot === null,
+          standing: instruction.myBallot === null ? 'awaited' : 'available',
           state: { kind: 'ready', onPress: input.onOpenVotePress },
           testID: TESTIDS.avalonVoteOpen,
         });
@@ -604,7 +607,7 @@ function createAvalonPlayerActions(input: AvalonBottomActionsInput): RoomPlayerA
           label: instruction.myPlay === null ? '去出牌' : '修改出牌',
           audience: 'participant',
           category: 'player',
-          isPending: instruction.myPlay === null,
+          standing: instruction.myPlay === null ? 'awaited' : 'available',
           state: { kind: 'ready', onPress: input.onOpenQuestPress },
           testID: TESTIDS.avalonQuestOpen,
         });
@@ -769,7 +772,7 @@ function createAvalonHostTools(input: AvalonHostManagementInput): RoomHostAction
   )
     actions.push(
       buildMarkBotsViewedAction({
-        confirmation: { title: '标记机器人已查看？', body: '将标记所有未查看身份的机器人。' },
+        viewedNoun: '身份',
         onPress: () => {
           void input.submit(
             '标记机器人已查看',
@@ -914,7 +917,7 @@ export function createAvalonHostManagement(
   }
   if (state.phase.kind === 'ended') {
     return applyLock({
-      task: { kind: 'choice', actionKeys: [HOST_ACTION_KEYS.review, 'restart'] },
+      task: { kind: 'choice', primaryKey: HOST_ACTION_KEYS.review, secondaryKeys: ['restart'] },
       pendingActionKeys: input.review?.isPending ? [HOST_ACTION_KEYS.review] : [],
       actions: createAvalonEndedActions(input),
     });

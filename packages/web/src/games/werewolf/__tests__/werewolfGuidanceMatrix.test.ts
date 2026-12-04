@@ -23,6 +23,7 @@ import {
   createWerewolfRoomShellModel,
   createWerewolfStepActionList,
 } from '@/games/werewolf/room/werewolfRoomAdapter';
+import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
 import { viewerFor } from '@/test-utils/roomViewer';
 
 import { WEREWOLF_GUIDANCE_MATRIX } from '../room/werewolfGuidanceMatrix';
@@ -214,6 +215,7 @@ function bottomFor(status: GameStatus, audience: RoomViewerAudience): { message:
     onAnnouncement: vi.fn(),
     onSelectMvp: vi.fn(),
   });
+  expectZoneHierarchy(model, `${model.phase}/${model.step ?? '-'}`);
   return { message: model.playerActions.message };
 }
 

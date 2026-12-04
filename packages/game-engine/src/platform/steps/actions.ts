@@ -1,8 +1,9 @@
-import type { Availability, CardOption, Resolution, SeatOption } from './types';
+import type { Availability, CardOption, Resolution, SeatOption, StepActionStance } from './types';
 
 interface ActionBase<TContext> {
   readonly key: string;
   readonly name: string;
+  readonly stance: StepActionStance;
   readonly availability?: (context: TContext) => Availability;
   readonly staysWhenLocked?: boolean;
   readonly commit?: 'final' | 'revisable';

@@ -50,6 +50,7 @@ const ROOM_TOOLS: readonly RoomPlayerAction[] = [
     audience: 'participant',
     icon: 'eye-outline',
     category: 'resource',
+    standing: 'available',
     state: { kind: 'ready', onPress: vi.fn() },
   },
   {
@@ -57,6 +58,7 @@ const ROOM_TOOLS: readonly RoomPlayerAction[] = [
     label: '重新开始',
     audience: 'participant',
     category: 'player',
+    standing: 'available',
     state: { kind: 'ready', onPress: vi.fn() },
   },
 ];
@@ -253,7 +255,7 @@ describe('createSheriffElectionPlayerActions', () => {
     expect(voteAction).toMatchObject({
       key: 'sheriff-open-vote',
       label: '选择投票',
-      isPending: true,
+      standing: 'awaited',
     });
     if (voteAction?.state.kind !== 'ready')
       throw new Error('Expected an enabled ballot details action');
@@ -272,8 +274,8 @@ describe('createSheriffElectionPlayerActions', () => {
         isAudioPlaying: false,
         openDetails: vi.fn(),
       });
-      expect(dock.actions.find((action) => action.key === 'sheriff-open-vote')?.isPending).not.toBe(
-        true,
+      expect(dock.actions.find((action) => action.key === 'sheriff-open-vote')?.standing).toBe(
+        'available',
       );
     },
   );
@@ -333,6 +335,7 @@ describe('createSheriffElectionPlayerActions', () => {
       audience: 'anyone',
       icon: 'document-text-outline',
       category: 'resource',
+      standing: 'available',
       testID: TESTIDS.roomReviewOpenButton,
       opensDialog: true,
       state: { kind: 'blocked', reason: '房主尚未向你开放复盘' },
@@ -484,6 +487,7 @@ describe('createSheriffElectionPlayerActions', () => {
           label: '查看身份',
           audience: 'participant',
           category: 'resource',
+          standing: 'available',
           state: { kind: 'ready', onPress: onViewRole },
         },
       ],

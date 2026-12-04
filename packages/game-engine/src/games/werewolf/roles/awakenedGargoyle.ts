@@ -42,6 +42,7 @@ const convertStep: WerewolfRoleStepDefinition = {
   actions: [
     {
       kind: 'pickSeats',
+      stance: 'commit',
       key: 'awakenedGargoyleConvert',
       name: COPY.action,
       count: { min: 1, max: 1 },

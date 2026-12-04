@@ -195,7 +195,7 @@ function RosterRow({
       </span>
       {takeOver !== null && (
         <Button
-          variant="soft"
+          variant="secondary"
           size="sm"
           onClick={takeOver}
           aria-label={`接管 ${entry.seat + 1} 号位（${entry.displayName}）`}

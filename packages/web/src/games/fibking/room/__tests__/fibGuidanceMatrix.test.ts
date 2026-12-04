@@ -10,6 +10,8 @@ import {
   type FibState,
 } from '@game-judge/game-engine/games/fibking/public';
 
+import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
+
 import { FIBKING_GUIDANCE_MATRIX } from '../fibGuidanceMatrix';
 import { createFibPlayerActions } from '../fibRoomAdapter';
 
@@ -104,14 +106,27 @@ function stateFor(phase: FibPhase): FibState {
 type Viewer = 'host' | 'seated' | 'spectator';
 
 function bottomMessage(state: FibState, viewer: Viewer): string | null {
-  return createFibPlayerActions({
+  const playerActions = createFibPlayerActions({
     state,
     isHost: viewer === 'host',
     viewerSeat: viewer === 'host' ? 0 : viewer === 'seated' ? 1 : null,
     openIdentity: vi.fn(),
     isSubmitting: false,
     review: state.phase === 'ended' ? { isEnabled: true, onPress: vi.fn() } : null,
-  }).message;
+  });
+  expectZoneHierarchy(
+    {
+      gameType: 'fibking',
+      phase: state.phase,
+      step: null,
+      isSubmitting: false,
+      pendingActionKey: null,
+      playerActions,
+      hostManagement: null,
+    },
+    `${state.phase} x ${viewer}`,
+  );
+  return playerActions.message;
 }
 
 describe('FIBKING_GUIDANCE_MATRIX', () => {

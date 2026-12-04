@@ -18,6 +18,7 @@ import {
   createRoomSetupCapabilities,
 } from '@/features/room/model/RoomCapabilities';
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
+import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
 import { viewerFor } from '@/test-utils/roomViewer';
 import {
   buildSecrethitlerPhaseStates,
@@ -69,7 +70,7 @@ function roomShellModel(
   controlledSeat: number | null = null,
 ) {
   const viewer = viewerFor(audience);
-  return createSecrethitlerRoomShellModel({
+  const model = createSecrethitlerRoomShellModel({
     roomCode: '1234',
     pendingActionKey: null,
     viewer,
@@ -116,6 +117,8 @@ function roomShellModel(
     isSelecting: false,
     isSubmitting: false,
   });
+  expectZoneHierarchy(model, `${model.phase} x ${audience}`);
+  return model;
 }
 
 describe('SECRETHITLER_GUIDANCE_MATRIX', () => {
@@ -243,7 +246,7 @@ describe('SECRETHITLER_GUIDANCE_MATRIX', () => {
     const before = roomShellModel(voting, 'host').playerActions;
     expect(before.actions.find((button) => button.key === 'game-action')).toMatchObject({
       label: '秘密投票',
-      isPending: true,
+      standing: 'awaited',
     });
     const voted = sendSecrethitlerSeatCommand(voting, 0, {
       type: 'secrethitler.government.castVote',
@@ -252,7 +255,7 @@ describe('SECRETHITLER_GUIDANCE_MATRIX', () => {
     const after = roomShellModel(voted, 'host').playerActions;
     expect(after.actions.find((button) => button.key === 'game-action')).toMatchObject({
       label: '修改选票',
-      isPending: false,
+      standing: 'available',
     });
   });
 

@@ -259,7 +259,7 @@ describe('createAvalonRoomShellModel', () => {
     const before = createAvalonRoomShellModel(input);
     expect(before.playerActions.message).toBe('请点击「查看身份」');
     expect(before.playerActions.actions.find((action) => action.key === 'viewRole')).toMatchObject({
-      isPending: true,
+      standing: 'awaited',
       category: 'resource',
     });
 
@@ -267,7 +267,7 @@ describe('createAvalonRoomShellModel', () => {
     const after = createAvalonRoomShellModel({ ...input, state: running.state });
     expect(after.playerActions.message).toBeNull();
     expect(after.playerActions.actions.find((action) => action.key === 'viewRole')).toMatchObject({
-      isPending: false,
+      standing: 'available',
     });
   });
 
@@ -613,7 +613,7 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
     expect(preselect).toMatchObject({
       label: '预选队伍',
       state: { kind: 'ready' },
-      isPending: true,
+      standing: 'awaited',
       testID: 'avalon-nominate-preselect',
     });
     expect(findStageAction(empty, 'proposeTeam')).toBeUndefined();
@@ -632,7 +632,7 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
     expect(final).toMatchObject({
       label: '最终队伍',
       state: { kind: 'ready' },
-      isPending: true,
+      standing: 'awaited',
       testID: 'avalon-nominate-submit',
     });
     if (final?.state.kind === 'ready') final.state.onPress();
@@ -697,7 +697,7 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
     expect(open).toMatchObject({
       label: '去投票',
       state: { kind: 'ready' },
-      isPending: true,
+      standing: 'awaited',
       testID: 'avalon-vote-open',
     });
     if (open?.state.kind === 'ready') open.state.onPress();
@@ -706,7 +706,7 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
     const cast = shellFor(running, voter);
     expect(findStageAction(cast, 'openVote')).toMatchObject({
       label: '修改投票',
-      isPending: false,
+      standing: 'available',
     });
     // The cast count is the summary bar's progress, not the voter's sentence.
     expect(cast.message).toBeNull();
@@ -745,14 +745,14 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
     const memberBottom = shellFor(running, evil);
     expect(findStageAction(memberBottom, 'openQuest')).toMatchObject({
       label: '去出牌',
-      isPending: true,
+      standing: 'awaited',
       testID: 'avalon-quest-open',
     });
     running.send({ type: 'avalon.quest.play', play: 'fail' }, seatUser(evil));
     const played = shellFor(running, evil);
     expect(findStageAction(played, 'openQuest')).toMatchObject({
       label: '修改出牌',
-      isPending: false,
+      standing: 'available',
     });
     expect(played.message).toBeNull();
     running.send({ type: 'avalon.quest.play', play: 'success' }, seatUser(leader));

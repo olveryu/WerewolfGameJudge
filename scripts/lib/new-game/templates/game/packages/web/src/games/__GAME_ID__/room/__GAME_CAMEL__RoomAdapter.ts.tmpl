@@ -345,6 +345,7 @@ export function create__GAME_PASCAL__HostManagement(
     if (hasUnviewedBot)
       actions.push(
           buildMarkBotsViewedAction({
+            viewedNoun: '身份',
             onPress: () =>
               void input.submit(
                 '标记机器人已查看',
@@ -370,7 +371,11 @@ export function create__GAME_PASCAL__HostManagement(
     if (input.review === null) throw new Error('[FAIL-FAST] __GAME_PASCAL__ ended without a review entry');
     return {
       // The ended page offers review or restart in the action zone.
-      task: { kind: 'choice', actionKeys: [HOST_ACTION_KEYS.review, HOST_ACTION_KEYS.restart] },
+      task: {
+        kind: 'choice',
+        primaryKey: HOST_ACTION_KEYS.review,
+        secondaryKeys: [HOST_ACTION_KEYS.restart],
+      },
 //#cap identityViewing
       pendingActionKeys: input.review.isPending ? [HOST_ACTION_KEYS.review] : [],
 //#end
@@ -413,8 +418,8 @@ export function create__GAME_PASCAL__RoomShellModel(
     audience: 'participant',
     testID: TESTIDS.roomViewIdentityButton,
     isSubmitting: input.isSubmitting,
-    isPending: state.phase.kind === 'viewing' && input.effectiveSeat !== null &&
-      !state.roleViewedSeats.includes(input.effectiveSeat),
+    standing: state.phase.kind === 'viewing' && input.effectiveSeat !== null &&
+      !state.roleViewedSeats.includes(input.effectiveSeat) ? 'awaited' : 'available',
   });
 //#end
   return createRoomShellModel({
@@ -492,7 +497,7 @@ export function create__GAME_PASCAL__RoomShellModel(
             key: `night:${state.phase.steps.current?.stepId}:${state.phase.steps.current?.serial}`,
             label: input.stepInteraction.progress.label,
             audience: 'participant',
-            isPending: input.stepInteraction.actions.some((action) => action.isPending === true),
+            isPending: input.stepInteraction.actions.some((action) => action.standing === 'awaited'),
             actions: input.stepInteraction.actions,
           }
         : null,

@@ -11,6 +11,7 @@ import {
 } from '@game-judge/game-engine/games/undercover/public';
 
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
+import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
 import { viewerFor } from '@/test-utils/roomViewer';
 
 import { undercoverReview } from '../../review/undercoverReview';
@@ -188,8 +189,25 @@ function bottomMessage(state: UndercoverState, audience: RoomViewerAudience): st
     undercoverReview.resolve({ state, viewer, roomCode: '1234' }).kind === 'available'
       ? { isEnabled: true as const, onPress: vi.fn() }
       : null;
-  return createUndercoverPlayerActions(controlsFor(state, viewer.seat), state, viewer, review)
-    .message;
+  const playerActions = createUndercoverPlayerActions(
+    controlsFor(state, viewer.seat),
+    state,
+    viewer,
+    review,
+  );
+  expectZoneHierarchy(
+    {
+      gameType: 'undercover',
+      phase: state.phase,
+      step: null,
+      isSubmitting: false,
+      pendingActionKey: null,
+      playerActions,
+      hostManagement: null,
+    },
+    `${state.phase} x ${audience}`,
+  );
+  return playerActions.message;
 }
 
 describe('UNDERCOVER_GUIDANCE_MATRIX', () => {

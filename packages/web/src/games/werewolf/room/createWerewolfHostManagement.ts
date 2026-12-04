@@ -294,14 +294,12 @@ function createHostTask(input: WerewolfHostManagementInput): RoomHostTask | null
       if (election !== null && election.view.phase !== 'completed') {
         moves.push(PANEL_FLOW_ACTION_KEYS.grantReview);
       }
-      if (moves.length > 1) {
-        return { kind: 'choice', actionKeys: moves };
-      }
-      const [onlyMove] = moves;
-      if (onlyMove !== undefined) {
-        return hostActionTask(onlyMove);
-      }
-      return null;
+      // The election's own advance comes first, so it is the filled key (moves[0]); the rest are
+      // equal moves beside it.
+      const [primaryKey, firstSecondary, ...others] = moves;
+      if (primaryKey === undefined) return null;
+      if (firstSecondary === undefined) return hostActionTask(primaryKey);
+      return { kind: 'choice', primaryKey, secondaryKeys: [firstSecondary, ...others] };
     }
     case GameStatus.Ended: {
       const flow = {
@@ -312,12 +310,20 @@ function createHostTask(input: WerewolfHostManagementInput): RoomHostTask | null
       switch (resolvePanelFlowCurrentStep(flow)) {
         case 'lastNightInfo':
           return hostActionTask(PANEL_FLOW_ACTION_KEYS.lastNightInfo);
+        // The filled key follows the closing flow: grant first (the review stays blocked until a
+        // seat is granted), then the review itself.
         case 'grantReview':
+          return {
+            kind: 'choice',
+            primaryKey: PANEL_FLOW_ACTION_KEYS.grantReview,
+            secondaryKeys: [HOST_ACTION_KEYS.review, 'restart'],
+          };
         case 'closing':
         case null:
           return {
             kind: 'choice',
-            actionKeys: [PANEL_FLOW_ACTION_KEYS.grantReview, HOST_ACTION_KEYS.review, 'restart'],
+            primaryKey: HOST_ACTION_KEYS.review,
+            secondaryKeys: [PANEL_FLOW_ACTION_KEYS.grantReview, 'restart'],
           };
       }
     }
@@ -365,7 +371,7 @@ function createToolActions(input: WerewolfHostManagementInput): RoomHostAction[]
   if (input.canMarkAllBotsViewed) {
     actions.push(
       buildMarkBotsViewedAction({
-        confirmation: { title: '标记机器人已查看？', body: '将标记所有未查看身份的机器人。' },
+        viewedNoun: '身份',
         onPress: input.onMarkAllBotsViewed,
       }),
     );

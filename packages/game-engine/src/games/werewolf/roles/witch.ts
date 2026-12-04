@@ -65,6 +65,7 @@ const witchActionStep: WerewolfRoleStepDefinition = {
   actions: [
     {
       kind: 'direct',
+      stance: 'commit',
       key: 'antidote',
       name: COPY.antidote,
       reviewWhenUnused: true,
@@ -98,6 +99,7 @@ const witchActionStep: WerewolfRoleStepDefinition = {
     },
     {
       kind: 'pickSeats',
+      stance: 'commit',
       key: 'poison',
       name: COPY.poison,
       reviewWhenUnused: true,

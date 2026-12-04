@@ -39,6 +39,7 @@ export const wolfKillStep: WerewolfRoleStepDefinition = {
   actions: [
     {
       kind: 'pickSeats',
+      stance: 'commit',
       key: 'wolfKill',
       name: COPY.title,
       count: { min: 1, max: 1 },
@@ -71,6 +72,7 @@ export const wolfKillStep: WerewolfRoleStepDefinition = {
     },
     {
       kind: 'direct',
+      stance: 'decline',
       key: 'wolfKillAbstain',
       name: COPY.abstain,
       commit: 'revisable',
@@ -83,6 +85,7 @@ export const wolfKillStep: WerewolfRoleStepDefinition = {
     },
     {
       kind: 'direct',
+      stance: 'decline',
       key: 'wolfKillWithdraw',
       name: COPY.withdraw,
       availability: (context) =>

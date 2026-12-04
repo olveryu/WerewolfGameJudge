@@ -360,7 +360,10 @@ type RoomHostTask =
     }
   | {
       readonly kind: 'choice';
-      readonly actionKeys: readonly string[];
+      /** The zone's one filled key. */
+      readonly primaryKey: string;
+      /** The other moves, drawn as secondary keys; at least one, or it is an action task. */
+      readonly secondaryKeys: readonly [string, ...string[]];
       readonly steps?: readonly RoomHostTaskStep[];
       readonly note?: string;
     }
@@ -374,10 +377,14 @@ type RoomHostTask =
 ```
 
 An action's `state` carries its availability and blocked reason; a message may reference one
-escape action; a choice references at least two actions. `resolveHostTaskView` validates these
-references, unique pending keys and step progress. The host section of the action zone shows
-the task's message, note and steps above its keys. Pending actions are ordered first; a
-choice task shows one key per option, with danger options in the danger tone. Host commands
+escape action; a choice declares its one primary key and at least one secondary key (the type
+requires both). `resolveHostTaskView` validates these references, a choice that repeats its
+primary key, unique pending keys and step progress, and throws `InvariantError` with the game,
+phase, step, rule and keys. The host section of the action zone shows the task's message, note
+and steps above its keys. Pending actions are ordered first as secondary keys; a choice task
+draws its primary key filled and the rest secondary, and a destructive action (which must carry
+its confirmation) as a danger entry. When the viewer's own actions hold an awaited key, the
+host's filled key steps down to secondary, so the zone has one filled key. Host commands
 stay in `hostManagement`, never in the player's actions: the task's actions stand in the zone
 and the rest of the inventory in the menu's room, host and danger sections. A host group
 (for example last-night information with its announcements) is laid out as its child actions;

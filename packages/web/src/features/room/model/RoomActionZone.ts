@@ -19,13 +19,17 @@ import {
   type RoomActionState,
   type RoomHostAction,
   type RoomPlayerAction,
+  type RoomPlayerStanding,
 } from './RoomAction';
 import type { RoomHostManagementModel } from './RoomHostManagement';
 import { roomInvariantError, type RoomInvariantScope } from './roomInvariant';
 import type { RoomPlayerActionModel } from './RoomPlayerActions';
 
-/** How a key is drawn: what must be done, what may be done, and what cannot be undone. */
-export type RoomZoneKeyRole = 'primary' | 'secondary' | 'danger';
+/**
+ * How a key is drawn: the one thing to do now, what else may be done, and the entry to a step that
+ * cannot be undone (asked again in place before it runs).
+ */
+export type RoomZoneKeyRole = 'primary' | 'secondary' | 'danger-entry';
 
 export interface RoomZoneKey {
   /** Unique in the room: the owner and the action key. Shared with the menu to place an action once. */
@@ -161,7 +165,7 @@ function toZoneKey(
   return {
     id,
     label: action.label,
-    role: action.category === 'danger' ? 'danger' : role,
+    role: action.category === 'danger' ? 'danger-entry' : role,
     state: resolveRoomActionState(action, input),
     opensDialog: action.opensDialog ?? false,
     confirmation: action.confirmation ?? null,
@@ -203,10 +207,20 @@ function assertPlayerGroup(input: RoomActionZoneInput): void {
   }
 }
 
+/**
+ * A player key's weight is what its action declares, looked up, never counted: the awaited action
+ * is the zone's filled key; declining and the always-pressable stand beside it.
+ */
+const ROLE_OF_STANDING = {
+  awaited: 'primary',
+  decline: 'secondary',
+  available: 'secondary',
+} as const satisfies Record<RoomPlayerStanding, RoomZoneKeyRole>;
+
 /** Whether a player action stands in the zone, and how; null sends it to the menu. */
 function resolvePlayerKeyRole(action: RoomPlayerAction): RoomZoneKeyRole | null {
-  if (action.isPending === true) return 'primary';
-  return action.category === 'player' ? 'secondary' : null;
+  if (action.standing !== 'awaited' && action.category !== 'player') return null;
+  return ROLE_OF_STANDING[action.standing];
 }
 
 function buildPlayerSection(input: RoomActionZoneInput): RoomZoneSection | null {
@@ -220,12 +234,7 @@ function buildPlayerSection(input: RoomActionZoneInput): RoomZoneSection | null 
     group === null
       ? []
       : group.actions.map((action) =>
-          toZoneKey(
-            playerZoneKeyId(action.key),
-            action,
-            group.isPending && action.isSkip !== true ? 'primary' : 'secondary',
-            input,
-          ),
+          toZoneKey(playerZoneKeyId(action.key), action, ROLE_OF_STANDING[action.standing], input),
         );
   const allKeys = [...groupKeys, ...keys];
   if (allKeys.length === 0 && input.seatHint === null) return null;
@@ -240,15 +249,19 @@ function buildPlayerSection(input: RoomActionZoneInput): RoomZoneSection | null 
   };
 }
 
-/** A task action that opens a group stands for the group's actions: the zone has no sub-level. */
+/**
+ * A task action that opens a group stands for the group's actions: the zone has no sub-level. Its
+ * first action takes the task action's weight (the night's deaths, which must be read); the rest
+ * are reading material beside it (用户 2026-12-04).
+ */
 function expandHostGroup(
   model: RoomHostManagementModel,
-  action: RoomHostAction,
+  entry: HostZoneEntry,
   scope: RoomInvariantScope,
-): readonly RoomHostAction[] {
+): readonly HostZoneEntry[] {
   const group = model.group;
-  if (group === undefined || group.actionKey !== action.key) return [action];
-  return group.actionKeys.map((key) => {
+  if (group === undefined || group.actionKey !== entry.action.key) return [entry];
+  return group.actionKeys.map((key, index) => {
     const child = model.actions.find((candidate) => candidate.key === key);
     if (child === undefined) {
       throw roomInvariantError(
@@ -258,38 +271,53 @@ function expandHostGroup(
         [group.actionKey, key],
       );
     }
-    return child;
+    return { action: child, role: index === 0 ? entry.role : 'secondary' };
   });
 }
 
+interface HostZoneEntry {
+  readonly action: RoomHostAction;
+  readonly role: RoomZoneKeyRole;
+}
+
+/**
+ * The host's keys: only the task's declared action (an action task's action, a choice's
+ * `primary`) is filled; a choice's other moves, the outstanding keys and a message's escape are
+ * secondary.
+ */
 function listHostTaskActions(
   model: RoomHostManagementModel,
   task: RoomHostTaskView | null,
   scope: RoomInvariantScope,
-): { readonly actions: readonly RoomHostAction[]; readonly escapeKey: string | null } {
+): readonly HostZoneEntry[] {
   const body = task?.body;
-  const taskActions =
+  const taskEntries: readonly HostZoneEntry[] =
     body === undefined
       ? []
       : body.kind === 'action'
-        ? [body.action]
+        ? [{ action: body.action, role: 'primary' }]
         : body.kind === 'choice'
-          ? body.actions
+          ? [
+              { action: body.primary, role: 'primary' },
+              ...body.secondaries.map((action) => ({ action, role: 'secondary' as const })),
+            ]
           : body.escape === null
             ? []
-            : [body.escape];
+            : [{ action: body.escape, role: 'secondary' }];
   const pendingKeys = model.pendingActionKeys ?? [];
   const pending = pendingKeys.flatMap((key) =>
-    model.actions.filter((action) => action.key === key),
+    model.actions
+      .filter((action) => action.key === key)
+      .map(
+        (action): HostZoneEntry =>
+          taskEntries.find((entry) => entry.action.key === key) ?? { action, role: 'secondary' },
+      ),
   );
   const ordered = [
     ...pending,
-    ...taskActions.filter((action) => !pendingKeys.includes(action.key)),
+    ...taskEntries.filter((entry) => !pendingKeys.includes(entry.action.key)),
   ];
-  return {
-    actions: ordered.flatMap((action) => expandHostGroup(model, action, scope)),
-    escapeKey: body?.kind === 'message' ? (body.escape?.key ?? null) : null,
-  };
+  return ordered.flatMap((entry) => expandHostGroup(model, entry, scope));
 }
 
 function buildHostSection(input: RoomActionZoneInput): RoomZoneSection | null {
@@ -297,9 +325,9 @@ function buildHostSection(input: RoomActionZoneInput): RoomZoneSection | null {
   if (model === null) return null;
   const scope = zoneScope(input);
   const task = resolveHostTaskView(model, scope);
-  const { actions, escapeKey } = listHostTaskActions(model, task, scope);
+  const entries = listHostTaskActions(model, task, scope);
   const message = task?.body.kind === 'message' ? task.body.text : null;
-  if (actions.length === 0 && message === null) return null;
+  if (entries.length === 0 && message === null) return null;
   return {
     owner: 'host',
     title: null,
@@ -307,13 +335,8 @@ function buildHostSection(input: RoomActionZoneInput): RoomZoneSection | null {
     message,
     note: task?.note ?? null,
     steps: task?.steps ?? null,
-    keys: actions.map((action) =>
-      toZoneKey(
-        hostZoneKeyId(action.key),
-        action,
-        action.key === escapeKey ? 'secondary' : 'primary',
-        input,
-      ),
+    keys: entries.map(({ action, role }) =>
+      toZoneKey(hostZoneKeyId(action.key), action, role, input),
     ),
   };
 }
@@ -336,10 +359,25 @@ function assertZoneKeys(scope: RoomInvariantScope, sections: readonly RoomZoneSe
   }
 }
 
-/** The sections of the zone's choices: the viewer's own actions first, then the host's task. */
+/** A host key steps down beside the viewer's own awaited action: the zone has one filled key. */
+function yieldPrimary(section: RoomZoneSection): RoomZoneSection {
+  return {
+    ...section,
+    keys: section.keys.map((key) => (key.role === 'primary' ? { ...key, role: 'secondary' } : key)),
+  };
+}
+
+/**
+ * The sections of the zone's choices: the viewer's own actions first, then the host's task. When
+ * the viewer's own section has a filled key, the host's filled key becomes secondary; it stays
+ * visible and pressable.
+ */
 function buildZoneSections(input: RoomActionZoneInput): readonly RoomZoneSection[] {
-  const sections = [buildPlayerSection(input), buildHostSection(input)].flatMap((section) =>
-    section === null ? [] : [section],
+  const player = buildPlayerSection(input);
+  const host = buildHostSection(input);
+  const playerHasPrimary = player?.keys.some((key) => key.role === 'primary') === true;
+  const sections = [player, host === null || !playerHasPrimary ? host : yieldPrimary(host)].flatMap(
+    (section) => (section === null ? [] : [section]),
   );
   assertZoneKeys(zoneScope(input), sections);
   return sections;

@@ -269,7 +269,7 @@ export function createSecrethitlerHostManagement(
     if (input.review === null)
       throw new Error('[FAIL-FAST] Secrethitler ended without a review entry');
     return {
-      task: { kind: 'choice', actionKeys: [HOST_ACTION_KEYS.review, 'restart'] },
+      task: { kind: 'choice', primaryKey: HOST_ACTION_KEYS.review, secondaryKeys: ['restart'] },
       pendingActionKeys: input.review.isPending ? [HOST_ACTION_KEYS.review] : [],
       actions: [
         buildReviewHostAction(input.review),
@@ -327,7 +327,7 @@ function createSecrethitlerHostTools(
     if (hasUnviewedBot)
       actions.push(
         buildMarkBotsViewedAction({
-          confirmation: { title: '标记机器人已查看？', body: '将标记所有未查看身份的机器人。' },
+          viewedNoun: '身份',
           onPress: () => {
             void input.submit(
               '标记机器人已查看',
@@ -397,10 +397,12 @@ export function createSecrethitlerRoomShellModel(
           audience: 'participant',
           testID: TESTIDS.roomViewIdentityButton,
           isSubmitting: input.isSubmitting,
-          isPending:
+          standing:
             state.phase.kind === 'viewing' &&
             effectiveSeat !== null &&
-            !state.roleViewedSeats.includes(effectiveSeat),
+            !state.roleViewedSeats.includes(effectiveSeat)
+              ? 'awaited'
+              : 'available',
         });
   const actionButton: RoomPlayerAction | null =
     instruction.action === null || state.phase.kind === 'night' || input.isSelecting
@@ -411,7 +413,7 @@ export function createSecrethitlerRoomShellModel(
           testID: TESTIDS.secrethitlerGameAction,
           audience: 'participant',
           category: 'player',
-          isPending: state.phase.kind !== 'voting' || view.myVote === null,
+          standing: state.phase.kind !== 'voting' || view.myVote === null ? 'awaited' : 'available',
           state: input.isSubmitting
             ? { kind: 'blocked', reason: '正在提交' }
             : { kind: 'ready', onPress: input.openAction },

@@ -101,6 +101,7 @@ const SECRETHITLER_NIGHT_STEP_DEFINITIONS: Readonly<
     actions: [
       {
         kind: 'view',
+        stance: 'commit',
         key: SECRETHITLER_NIGHT_VIEW_ACTION_KEY,
         name: COPY.actionTitle,
         title: COPY.actionTitle,

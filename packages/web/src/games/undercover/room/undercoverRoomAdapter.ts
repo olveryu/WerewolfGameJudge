@@ -319,7 +319,7 @@ export function createUndercoverHostManagement(
       if (hasUnviewedBot)
         actions.push(
           buildMarkBotsViewedAction({
-            confirmation: { title: '标记机器人已查看？', body: '将标记所有未查看词卡的机器人。' },
+            viewedNoun: '词卡',
             onPress: controls.markAllBotsViewed,
             isEnabled: !controls.isSubmitting,
             isLoading: controls.isSubmitting,
@@ -382,7 +382,7 @@ export function createUndercoverHostManagement(
         throw new Error('[FAIL-FAST] Undercover ended host has no review entry');
       if (input.review !== null) {
         actions.unshift(buildReviewHostAction(input.review));
-        task = { kind: 'choice', actionKeys: [HOST_ACTION_KEYS.review, 'restart'] };
+        task = { kind: 'choice', primaryKey: HOST_ACTION_KEYS.review, secondaryKeys: ['restart'] };
       } else {
         task = hostActionTask('restart');
       }

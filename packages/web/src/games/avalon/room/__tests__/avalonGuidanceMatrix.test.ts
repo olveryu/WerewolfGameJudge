@@ -21,6 +21,7 @@ import {
   createRoomSetupCapabilities,
 } from '@/features/room/model/RoomCapabilities';
 import { avalonViewNightCommand } from '@/test-utils/avalonState';
+import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
 
 import { AVALON_GUIDANCE_MATRIX } from '../avalonGuidanceMatrix';
 import { type AvalonRoomShellModelInput, createAvalonRoomShellModel } from '../avalonRoomAdapter';
@@ -284,7 +285,9 @@ function bottomMessage(state: AvalonState, viewer: Viewer, seatedSeat = 2): stri
               canTakeOverBots: createBotTakeoverCapability(false, vi.fn()),
             },
           };
-  return createAvalonRoomShellModel({ ...base, ...overrides }).playerActions.message;
+  const model = createAvalonRoomShellModel({ ...base, ...overrides });
+  expectZoneHierarchy(model, `${state.phase.kind} x ${viewer}`);
+  return model.playerActions.message;
 }
 
 function expectCell(phase: keyof typeof AVALON_GUIDANCE_MATRIX, state: AvalonState) {

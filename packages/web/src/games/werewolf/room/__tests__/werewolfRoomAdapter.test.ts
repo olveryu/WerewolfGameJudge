@@ -37,6 +37,7 @@ const STEP_ACTION: RoomPlayerAction = {
   label: '选择',
   audience: 'participant',
   category: 'player',
+  standing: 'awaited',
   state: { kind: 'ready', onPress: () => {} },
 };
 
@@ -207,9 +208,9 @@ describe('Werewolf step actions', () => {
       seatSelection: { eligible: [0], selected: [], unavailableReasons: {} },
     };
     const projected = actionsFor(activeNight, 4, false, { step });
-    expect(projected.actions.map((action) => [action.key, action.isPending === true])).toEqual([
-      [STEP_ACTION.key, true],
-      ['viewRole', false],
+    expect(projected.actions.map((action) => [action.key, action.standing])).toEqual([
+      [STEP_ACTION.key, 'awaited'],
+      ['viewRole', 'available'],
     ]);
     expect(projected.group).toBeNull();
   });

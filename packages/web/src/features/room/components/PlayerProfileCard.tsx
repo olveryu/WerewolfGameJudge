@@ -54,7 +54,7 @@ function SeatActions({ model }: { readonly model: RoomProfileCardModel }) {
     <div className="profile-seat-actions">
       {model.isSelf && model.onLeaveSeat !== null && (
         <Button
-          variant="soft"
+          variant="secondary"
           onClick={model.onLeaveSeat}
           data-testid={TESTIDS.playerProfileLeaveSeatButton}
         >

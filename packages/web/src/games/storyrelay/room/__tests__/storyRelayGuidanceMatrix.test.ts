@@ -22,6 +22,7 @@ import {
 } from '@/features/room/model/RoomCapabilities';
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
+import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
 import { viewerFor } from '@/test-utils/roomViewer';
 
 import { storyRelayReview } from '../../review/storyRelayReview';
@@ -265,6 +266,7 @@ function bottomMessage(state: StoryRelayState, audience: RoomViewerAudience): st
     buildHostManagement: () => ({ task: null, actions: [] }),
     releaseBot: vi.fn(),
   });
+  expectZoneHierarchy(model, `${model.phase} x ${audience}`);
   return model.playerActions.message;
 }
 

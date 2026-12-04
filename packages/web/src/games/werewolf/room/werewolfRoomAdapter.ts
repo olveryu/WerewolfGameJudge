@@ -295,9 +295,11 @@ export function createWerewolfStepActionList(input: {
               audience: 'participant',
               testID: TESTIDS.roomViewIdentityButton,
               isSubmitting: false,
-              isPending:
+              standing:
                 viewModel.status === GameStatus.Assigned &&
-                !viewModel.viewedSeats.includes(effectiveSeat),
+                !viewModel.viewedSeats.includes(effectiveSeat)
+                  ? 'awaited'
+                  : 'available',
             },
           ),
         ];
@@ -312,24 +314,27 @@ export function createWerewolfStepActionList(input: {
       if (isAudioPlaybackLocked(input.isAudioPlaying)) return EMPTY_ACTIONS;
       if (step.actions.length <= 1) {
         return {
-          actions: [
-            ...step.actions.map((action) => ({ ...action, isPending: true })),
-            ...roleAction,
-          ],
+          actions: [...step.actions, ...roleAction],
           group: null,
         };
       }
-      return {
-        actions: roleAction,
-        group: {
-          key: `${viewModel.step?.stepId ?? 'inactive'}:${viewModel.step?.serial ?? 0}`,
-          label: viewModel.step?.title ?? '本步行动',
-          audience: 'participant',
-          isPending:
-            effectiveSeat === null || viewModel.stepSeatStatuses[effectiveSeat]?.kind !== 'vote',
-          actions: step.actions,
-        },
-      };
+      {
+        const isPending =
+          effectiveSeat === null || viewModel.stepSeatStatuses[effectiveSeat]?.kind !== 'vote';
+        return {
+          actions: roleAction,
+          group: {
+            key: `${viewModel.step?.stepId ?? 'inactive'}:${viewModel.step?.serial ?? 0}`,
+            label: viewModel.step?.title ?? '本步行动',
+            audience: 'participant',
+            isPending,
+            // After the vote the group stays to revise, but the game waits on no one here.
+            actions: isPending
+              ? step.actions
+              : step.actions.map((action) => ({ ...action, standing: 'available' as const })),
+          },
+        };
+      }
     case GameStatus.Day:
     case GameStatus.Ended: {
       if (isAudioPlaybackLocked(input.isAudioPlaying)) return EMPTY_ACTIONS;
@@ -351,6 +356,7 @@ export function createWerewolfStepActionList(input: {
                 audience: 'participant',
                 testID: TESTIDS.personalDaytimeViewButton(view.key),
                 isSubmitting: false,
+                standing: 'available',
               },
             ),
           ),

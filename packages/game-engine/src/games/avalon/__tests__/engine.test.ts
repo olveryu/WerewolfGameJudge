@@ -423,6 +423,7 @@ describe('Avalon engine', () => {
       actions: [
         {
           kind: 'view',
+          stance: 'commit',
           key: 'viewNightInfo',
           label: '查看坏人互认',
           content: {

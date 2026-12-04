@@ -51,6 +51,7 @@ const infectStep: WerewolfRoleStepDefinition = {
   actions: [
     {
       kind: 'direct',
+      stance: 'commit',
       key: 'seedWolfInfect',
       name: COPY.action,
       target: getInfectionTarget,

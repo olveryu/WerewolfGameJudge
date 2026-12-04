@@ -174,15 +174,15 @@ mock 里并排做了五个方案：A 现行手牌、B 10 月版（座位直点 +
 
 ## 3. 术语
 
-| 术语       | 含义                                                                                      |
-| ---------- | ----------------------------------------------------------------------------------------- |
-| 行动区     | 房间底部的停靠区域，只在有事等你做时出现。组件名建议 `RoomActionZone`。                   |
-| 键         | 行动区里的一个通栏按钮，对应一个 `RoomAction`。                                           |
-| 主键／次键 | 主键是必须做的（待办），次键是可选的。对应共享 `Button` 的 `primary` / `secondary`。      |
-| 菜单       | 页眉「菜单」键打开的底部面板，放所有非行动入口。                                          |
-| 就地确认   | 行动区内容替换成「问题 + 取消 + 确认」，不打开弹窗。                                      |
-| 自动可选   | 步骤开始时座位直接可点，不需要先按一个键进入选座。                                        |
-| 待办       | 现有概念不变：`RoomPlayerAction.isPending`、`RoomHostManagementModel.pendingActionKeys`。 |
+| 术语       | 含义                                                                                                                                |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| 行动区     | 房间底部的停靠区域，只在有事等你做时出现。组件名建议 `RoomActionZone`。                                                             |
+| 键         | 行动区里的一个通栏按钮，对应一个 `RoomAction`。                                                                                     |
+| 主键／次键 | 主键是必须做的（待办），次键是可选的。对应共享 `Button` 的 `primary` / `secondary`。                                                |
+| 菜单       | 页眉「菜单」键打开的底部面板，放所有非行动入口。                                                                                    |
+| 就地确认   | 行动区内容替换成「问题 + 取消 + 确认」，不打开弹窗。                                                                                |
+| 自动可选   | 步骤开始时座位直接可点，不需要先按一个键进入选座。                                                                                  |
+| 待办       | `RoomPlayerAction.standing`（`awaited` / `decline` / `available`，游戏在声明处给出）、`RoomHostManagementModel.pendingActionKeys`。 |
 
 ---
 
@@ -256,18 +256,19 @@ mock 里并排做了五个方案：A 现行手牌、B 10 月版（座位直点 +
 
 **进行动区：**
 
-| 来源                                                              | 画成       | 例子                                               |
-| ----------------------------------------------------------------- | ---------- | -------------------------------------------------- |
-| 玩家行动里 `isPending === true` 的（不论类别）                    | 主键       | 首次查看身份、选择投票、去出牌、终局查看复盘       |
-| 玩家行动分组 `group` 里的全部行动（分组摊平，分组名作行动区标题） | 主键／次键 | 女巫：对 3 号用解药、用毒药、不用技能              |
-| 玩家行动里 `category: 'player'` 且非待办的                        | 次键       | 报名上警、撤回报名、退水、修改投票、聚会工具的骰子 |
-| 房主当前任务 `hostManagement.task` 引用的操作                     | 主键       | 分配角色、开始游戏、结束报名                       |
-| `hostManagement.pendingActionKeys` 里、但不在当前任务里的操作     | 主键       | 待处理但被排在后面的事项                           |
+| 来源                                                                    | 画成               | 例子                                               |
+| ----------------------------------------------------------------------- | ------------------ | -------------------------------------------------- |
+| 玩家行动里 `standing === 'awaited'` 的（不论类别）                      | 主键               | 首次查看身份、选择投票、去出牌、终局查看复盘       |
+| 玩家行动分组 `group` 里的全部行动（分组摊平，分组名作行动区标题）       | 按 `standing` 查表 | 女巫：对 3 号用解药（主键）、不用技能（次键）      |
+| 玩家行动里 `category: 'player'` 且非 `awaited` 的                       | 次键               | 报名上警、撤回报名、退水、修改投票、聚会工具的骰子 |
+| 房主当前任务的声明主键（`action` 任务的操作、`choice` 的 `primaryKey`） | 主键               | 分配角色、开始游戏、结束报名                       |
+| 房主 `choice` 任务的 `secondaryKeys`、消息的逃生操作                    | 次键               | 终局的再来一局                                     |
+| `hostManagement.pendingActionKeys` 里、但不在当前任务里的操作           | 次键               | 待处理但被排在后面的事项                           |
+| `category: 'danger'` 的操作（类型要求必带 `confirmation`）              | 危险入口           | 自爆                                               |
 
 **进菜单：** 其余全部。即非待办的查询类行动、`directory` 的全部入口、分享、房主清单里没进行动区的操作、危险操作。
 
-**分组内的主次。** 分组 `isPending` 为真时，组内行动都是主键，但引擎声明为「跳过／不使用」的那个画成次键。
-现在的 `PresentedAction` 没有这个标记，需要加一个（§6.5）。在加之前，全部画成主键也可以接受。
+**主次只查表，不计数。** 引擎每个步骤动作在定义处声明 `stance`（`commit` 决定这一步 / `decline` 不做这一步），`useStepInteraction` 把它映射成 `standing`（`commit` → `awaited`，`decline` → `decline`）；行动区按 `standing` 查表定角色（`awaited` → 主键，其余 → 次键）。玩家段有主键时，房主段的主键降为次键：全区只有一个实心键。「最多一个实心键」不在运行时断言，由各游戏 GuidanceMatrix 测试的 `expectZoneHierarchy` 在每个格子上检查。
 
 **房主兼玩家。** 行动区分两段：「你的行动」在上，「主持」在下。只有两段都有内容时才显示段标题。
 例如狼人杀发牌后的房主：上段「查看身份」，下段「开始游戏」（不可用，原因「3/12 位玩家已查看角色，等待剩余玩家」）。
@@ -583,7 +584,7 @@ export interface RoomAction {
 ```ts
 // features/room/model/RoomActionZone.ts（新）
 
-export type RoomZoneKeyRole = 'primary' | 'secondary' | 'danger';
+export type RoomZoneKeyRole = 'primary' | 'secondary' | 'danger-entry';
 
 export interface RoomZoneKey {
   readonly id: string;
@@ -702,17 +703,17 @@ export interface RoomShellModel {
 2. `input.zoneInteraction !== null` → `interaction`。
 3. 本地确认（某个带 `confirmation` 的键被按下，见 §6.4）→ `interaction`（confirm）。
 4. 组玩家段：
-   - 主键：`playerActions.actions` 里 `isPending === true` 的；`group.isPending` 为真时组内全部（声明为跳过的画次键）。
-   - 次键：`playerActions.actions` 里 `category === 'player'` 且非待办的；`group.isPending` 为假时组内全部。
+   - 主键：`playerActions.actions` 里 `standing === 'awaited'` 的；组内行动同样按 `standing` 查表。
+   - 次键：`playerActions.actions` 里 `category === 'player'` 且 `standing` 不是 `awaited` 的。
    - 标题：有 `group` 用 `group.label`；否则用 `input.step.title`（`input.step` 来自游戏必传的 `stepHeading`，没有当前步骤时显式为 null）；该段立绘为 `input.step.portrait`。房主段的标题与立绘恒为 null。
 5. 组房主段（`hostManagement !== null`）：
-   - `resolveHostTaskView` 的结果：`action` → 一个键；`choice` → 每个选项一个键；`message` → 消息加可选的逃生次键。
-   - 再加 `pendingActionKeys` 里不在任务中的操作，排在任务操作之前（沿用现在 `buildHostCards` 的顺序）。
-   - 键的角色：`category === 'danger'` → `danger`；逃生操作 → `secondary`；其余 → `primary`。
+   - `resolveHostTaskView` 的结果：`action` → 一个主键；`choice` → `primary` 一个主键加 `secondaries` 各一个次键；`message` → 消息加可选的逃生次键。
+   - 再加 `pendingActionKeys` 里不在任务中的操作（次键），排在任务操作之前（沿用现在 `buildHostCards` 的顺序）。
+   - 任务操作展开分组时，第一个子键继承任务操作的角色，其余为次键。
+   - 键的角色：`category === 'danger'` → `danger-entry`；其余按上面声明。玩家段有主键时房主段主键降为次键。
 6. 两段都没有键、没有消息，且 `seatHint` 为 null → `absent`。
 7. 命令在途（`isSubmitting`）：用现有的 `resolveCommandActionState` 处理每个键的状态。
-8. 校验（构造错误直接抛）：键 id 重复；不可用原因是空字符串；`group.actions` 少于两个；分组 key 与行动 key 冲突。
-   这些是现在 `buildRoomHand` 里已有的校验，原样搬过来。
+8. 校验（构造错误抛 `InvariantError`，带游戏、阶段、步骤、规则名和相关 key）：键 id 重复；不可用原因是空字符串；`group.actions` 少于两个；分组 key 与行动 key 冲突；房主分组引用了不存在的操作。
 
 **`buildRoomMenu(input)`：** 按 §4.2 的表生成分区。
 

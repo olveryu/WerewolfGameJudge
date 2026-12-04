@@ -166,6 +166,7 @@ function defineRevealStep(input: {
     actions: [
       {
         kind: 'view',
+        stance: 'commit',
         key: AVALON_NIGHT_VIEW_ACTION_KEY,
         name: input.title,
         title: input.title,

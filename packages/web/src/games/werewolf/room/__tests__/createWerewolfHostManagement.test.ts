@@ -4,7 +4,7 @@ import { resolveHostTaskView } from '@/features/room/model/resolveHostTaskView';
 import type { RoomCapability } from '@/features/room/model/RoomCapabilities';
 import { createWerewolfHostManagement } from '@/games/werewolf/room/createWerewolfHostManagement';
 import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
-import { hostTaskBody, TEST_ROOM_SCOPE } from '@/test-utils/hostTask';
+import { hostChoiceActions, hostTaskBody, TEST_ROOM_SCOPE } from '@/test-utils/hostTask';
 
 const deniedCapability: RoomCapability = { isAllowed: false, reason: '不可用' };
 const deniedRoomCapabilities = {
@@ -315,11 +315,12 @@ describe('createWerewolfHostManagement', () => {
     ]);
     expect(model.task).toMatchObject({
       kind: 'choice',
-      actionKeys: ['sheriff-advance', 'last-night-info', 'grant-review'],
+      primaryKey: 'sheriff-advance',
+      secondaryKeys: ['last-night-info', 'grant-review'],
     });
     const body = hostTaskBody(model);
     if (body?.kind !== 'choice') throw new Error('Expected a choice task');
-    const advance = body.actions[0];
+    const advance = body.primary;
     if (advance?.state.kind !== 'ready') throw new Error('Expected enabled sheriff advancement');
     expect(advance.confirmation).toEqual({
       title: '结束报名？',
@@ -340,7 +341,8 @@ describe('createWerewolfHostManagement', () => {
     );
     expect(model.task).toEqual({
       kind: 'choice',
-      actionKeys: ['sheriff-advance', 'grant-review'],
+      primaryKey: 'sheriff-advance',
+      secondaryKeys: ['grant-review'],
     });
   });
 
@@ -359,11 +361,12 @@ describe('createWerewolfHostManagement', () => {
     );
     expect(model.task).toMatchObject({
       kind: 'choice',
-      actionKeys: ['sheriff-advance', 'sheriff-self-destruct', 'last-night-info', 'grant-review'],
+      primaryKey: 'sheriff-advance',
+      secondaryKeys: ['sheriff-self-destruct', 'last-night-info', 'grant-review'],
     });
     const body = hostTaskBody(model);
     if (body?.kind !== 'choice') throw new Error('Expected a choice task');
-    const selfDestruct = body.actions[1];
+    const [selfDestruct] = body.secondaries;
     if (selfDestruct?.state.kind !== 'ready') throw new Error('Expected enabled self-destruct');
     expect(selfDestruct.category).toBe('danger');
     expect(selfDestruct.confirmation).toMatchObject({
@@ -385,7 +388,8 @@ describe('createWerewolfHostManagement', () => {
     );
     expect(confirmed.task).toEqual({
       kind: 'choice',
-      actionKeys: ['sheriff-advance', 'sheriff-self-destruct', 'grant-review'],
+      primaryKey: 'sheriff-advance',
+      secondaryKeys: ['sheriff-self-destruct', 'grant-review'],
     });
   });
 
@@ -471,7 +475,8 @@ describe('createWerewolfHostManagement', () => {
       expect(actions.find((action) => action.key === 'sheriff-advance')).toBeUndefined();
       expect(model.task).toMatchObject({
         kind: 'choice',
-        actionKeys: ['sheriff-self-destruct', 'last-night-info', 'grant-review'],
+        primaryKey: 'sheriff-self-destruct',
+        secondaryKeys: ['last-night-info', 'grant-review'],
       });
       expect(model.task).not.toHaveProperty('note');
       const confirmed = createWerewolfHostManagement(
@@ -484,7 +489,8 @@ describe('createWerewolfHostManagement', () => {
       );
       expect(confirmed.task).toEqual({
         kind: 'choice',
-        actionKeys: ['sheriff-self-destruct', 'grant-review'],
+        primaryKey: 'sheriff-self-destruct',
+        secondaryKeys: ['grant-review'],
       });
     },
   );
@@ -503,7 +509,7 @@ describe('createWerewolfHostManagement', () => {
       );
       const body = hostTaskBody(model);
       if (body?.kind !== 'choice') throw new Error('Expected the active election choices');
-      const grantAction = body.actions.find((action) => action.key === 'grant-review');
+      const grantAction = hostChoiceActions(body).find((action) => action.key === 'grant-review');
       if (grantAction?.state.kind !== 'ready') throw new Error('Expected enabled election grant');
       grantAction.state.onPress();
       expect(onGrantReviewAccess).toHaveBeenCalledTimes(1);
@@ -658,7 +664,7 @@ describe('createWerewolfHostManagement', () => {
     if (body?.kind !== 'choice') {
       throw new Error('Expected a choice task during Day audio');
     }
-    for (const action of body.actions) {
+    for (const action of hostChoiceActions(body)) {
       expect(action).toMatchObject({
         state: {
           kind: 'blocked',
@@ -726,7 +732,7 @@ describe('createWerewolfHostManagement', () => {
     expect(onGrantReviewAccess).toHaveBeenCalledTimes(1);
   });
 
-  it('offers grant and review before the exits after the Ended info step', () => {
+  it('makes the grant the filled key on the grant step', () => {
     const onGrantReviewAccess = vi.fn();
     const model = createWerewolfHostManagement(
       createInput({
@@ -738,18 +744,19 @@ describe('createWerewolfHostManagement', () => {
     );
     expect(model.task).toMatchObject({
       kind: 'choice',
-      actionKeys: ['grant-review', 'review', 'restart'],
+      primaryKey: 'grant-review',
+      secondaryKeys: ['review', 'restart'],
     });
     const view = resolveHostTaskView(model, TEST_ROOM_SCOPE);
     if (view?.body.kind !== 'choice') throw new Error('Expected the post-game choices');
-    const [grantAction] = view.body.actions;
+    const grantAction = view.body.primary;
     if (grantAction?.state.kind !== 'ready') throw new Error('Expected enabled post-game grant');
     grantAction.state.onPress();
     expect(onGrantReviewAccess).toHaveBeenCalledTimes(1);
     expect(view.steps).toBeNull();
   });
 
-  it('keeps both tools above the exits after authorization, with the grant step revisitable', () => {
+  it('makes the review the filled key on the closing step, with the grant step revisitable', () => {
     const model = createWerewolfHostManagement(
       createInput({
         roomStatus: GameStatus.Ended,
@@ -760,18 +767,19 @@ describe('createWerewolfHostManagement', () => {
     );
     expect(model.task).toMatchObject({
       kind: 'choice',
-      actionKeys: ['grant-review', 'review', 'restart'],
+      primaryKey: 'review',
+      secondaryKeys: ['grant-review', 'restart'],
     });
     // The task only references sheet actions: a misspelled key must fail
     // here, not at render time when the card resolves the view.
     const view = resolveHostTaskView(model, TEST_ROOM_SCOPE);
     if (view?.body.kind !== 'choice') throw new Error('Expected a choice closing task');
-    expect(view.body.actions.map((action) => action.key)).toEqual([
-      'grant-review',
+    expect(hostChoiceActions(view.body).map((action) => action.key)).toEqual([
       'review',
+      'grant-review',
       'restart',
     ]);
-    for (const action of view.body.actions) {
+    for (const action of hostChoiceActions(view.body)) {
       expect(action.state.kind).toBe('ready');
       expect(action.state).toHaveProperty('onPress');
     }
@@ -790,8 +798,8 @@ describe('createWerewolfHostManagement', () => {
     );
     const view = resolveHostTaskView(model, TEST_ROOM_SCOPE);
     if (view?.body.kind !== 'choice') throw new Error('Expected a choice closing task');
-    expect(view.body.actions).toHaveLength(3);
-    for (const action of view.body.actions) {
+    expect(hostChoiceActions(view.body)).toHaveLength(3);
+    for (const action of hostChoiceActions(view.body)) {
       expect(action).toMatchObject({
         state: { kind: 'blocked', reason: '语音播报中，请稍候' },
       });

@@ -262,7 +262,7 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
       if (hasUnviewedBot) {
         actions.push(
           buildMarkBotsViewedAction({
-            confirmation: { title: '标记机器人已查看？', body: '将标记所有未查看身份的机器人。' },
+            viewedNoun: '身份',
             onPress: input.markAllBotsViewed,
             isEnabled: !input.isCommandSubmitting,
             isLoading: input.isCommandSubmitting,
@@ -393,7 +393,7 @@ function createFibHostTask(input: FibHostManagementInput): RoomHostTask | null {
       // 大聪明选人：座位直接可点；猜不出时由房主公布答案。
       return hostMessageTask('点座位选择大聪明指认的玩家', { escapeActionKey: 'reveal-round' });
     case 'ended':
-      return { kind: 'choice', actionKeys: [HOST_ACTION_KEYS.review, 'restart'] };
+      return { kind: 'choice', primaryKey: HOST_ACTION_KEYS.review, secondaryKeys: ['restart'] };
   }
 }
 
@@ -455,6 +455,7 @@ function enabledButton(
     label,
     audience,
     category: 'resource',
+    standing: 'available',
     testID,
     state: { kind: 'ready', onPress },
   };
@@ -504,11 +505,13 @@ export function createFibPlayerActions(input: FibBottomActionsInput): RoomPlayer
             key: 'view-identity',
             audience: 'anyone',
             testID: TESTIDS.roomViewIdentityButton,
-            isPending:
+            standing:
               input.state.phase === 'viewing' &&
               input.viewerSeat !== null &&
               input.state.round !== null &&
-              !input.state.round.viewedSeats.includes(input.viewerSeat),
+              !input.state.round.viewedSeats.includes(input.viewerSeat)
+                ? 'awaited'
+                : 'available',
           }),
         );
       }

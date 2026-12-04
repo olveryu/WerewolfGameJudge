@@ -4,7 +4,7 @@
  * The task references sheet actions by key; this is the one place those
  * references are looked up, so the card renders the sheet action's own
  * onPress, enabled state and disabled reason. Dangling references, a
- * choice with fewer than two options and more than one current step are
+ * choice repeating its primary key and more than one current step are
  * model construction errors and fail fast with an `InvariantError` scoped
  * to the room (`roomInvariantError`).
  */
@@ -20,7 +20,9 @@ export type RoomHostTaskBody =
     }
   | {
       readonly kind: 'choice';
-      readonly actions: readonly RoomHostAction[];
+      /** The task's one primary key; the others stand beside it as secondary keys. */
+      readonly primary: RoomHostAction;
+      readonly secondaries: readonly RoomHostAction[];
     }
   | {
       readonly kind: 'message';
@@ -138,12 +140,12 @@ export function resolveHostTaskView(
       return { steps, note, body: { kind: 'action', action } };
     }
     case 'choice': {
-      if (task.actionKeys.length < 2) {
+      if (task.secondaryKeys.includes(task.primaryKey)) {
         throw roomInvariantError(
-          'Host choice task needs at least two actions',
+          'Host choice task repeats its primary key',
           scope,
-          'host-choice-too-few',
-          task.actionKeys,
+          'host-choice-duplicate-key',
+          [task.primaryKey, ...task.secondaryKeys],
         );
       }
       return {
@@ -151,7 +153,10 @@ export function resolveHostTaskView(
         note,
         body: {
           kind: 'choice',
-          actions: task.actionKeys.map((key) => requireAction(actionIndex, key, 'choice', scope)),
+          primary: requireAction(actionIndex, task.primaryKey, 'choice', scope),
+          secondaries: task.secondaryKeys.map((key) =>
+            requireAction(actionIndex, key, 'choice', scope),
+          ),
         },
       };
     }

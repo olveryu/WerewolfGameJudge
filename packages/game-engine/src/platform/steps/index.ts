@@ -34,6 +34,7 @@ export type {
   SeatOption,
   SeatRecord,
   SeatSubmission,
+  StepActionStance,
   StepPosition,
   StepPresentation,
   StepRecord,

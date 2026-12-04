@@ -22,6 +22,7 @@ import {
   createRoomSetupCapabilities,
 } from '@/features/room/model/RoomCapabilities';
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
+import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
 import { viewerFor } from '@/test-utils/roomViewer';
 
 import { DRAWGUESS_GUIDANCE_MATRIX } from '../drawGuessGuidanceMatrix';
@@ -261,6 +262,7 @@ function bottomMessage(state: DrawGuessState, audience: RoomViewerAudience): str
     // The review exists exactly once the game has ended.
     review: state.phase.kind === 'ended' ? { isEnabled: true, onPress: vi.fn() } : null,
   });
+  expectZoneHierarchy(model, `${model.phase} x ${audience}`);
   return model.playerActions.message;
 }
 

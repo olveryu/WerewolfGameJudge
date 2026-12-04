@@ -13,7 +13,7 @@ import {
   getFibProfileTarget,
   getFibSeatTapIntent,
 } from '@/games/fibking/room/fibRoomAdapter';
-import { hostTaskBody } from '@/test-utils/hostTask';
+import { hostChoiceActions, hostTaskBody } from '@/test-utils/hostTask';
 import { TESTIDS } from '@/testids';
 
 /** The entry the room derives for this state from the real review contribution. */
@@ -167,9 +167,9 @@ describe('FibKing room adapter', () => {
         openIdentity: vi.fn(),
         review: null,
       }).actions[0];
-    expect(make(1)?.isPending).toBe(true);
-    expect(make(2)?.isPending).toBe(false);
-    expect(make(null)?.isPending).toBe(false);
+    expect(make(1)?.standing).toBe('awaited');
+    expect(make(2)?.standing).toBe('available');
+    expect(make(null)?.standing).toBe('available');
   });
 
   it('locks host actions while a command is submitting', () => {
@@ -560,7 +560,11 @@ describe('FibKing room adapter', () => {
       restartGame,
     });
     expect(endedManagement.actions.map((action) => action.key)).toEqual(['review', 'restart']);
-    expect(endedManagement.task).toEqual({ kind: 'choice', actionKeys: ['review', 'restart'] });
+    expect(endedManagement.task).toEqual({
+      kind: 'choice',
+      primaryKey: 'review',
+      secondaryKeys: ['restart'],
+    });
     const endAction = endedManagement?.actions.find((action) => action.key === 'restart');
     if (endAction?.state.kind !== 'ready') throw new Error('Expected enabled restart action');
     expect(endAction.confirmation?.body).toContain('本局已结算');
@@ -792,7 +796,7 @@ describe('createFibHostManagement task body', () => {
   it('closes an ended round on the review and restart actions', () => {
     const body = hostTaskBody(build({ ...createOngoing(), phase: 'ended' }));
     if (body?.kind !== 'choice') throw new Error('expected a choice task body');
-    expect(body.actions.map((action) => action.label)).toEqual(['本局复盘', '重新开始']);
+    expect(hostChoiceActions(body).map((action) => action.label)).toEqual(['本局复盘', '重新开始']);
   });
 
   it('fails fast when an ended round reaches the host panel without its review', () => {

@@ -37,6 +37,7 @@ const hypnotizeStep: WerewolfRoleStepDefinition = {
   actions: [
     {
       kind: 'pickSeats',
+      stance: 'commit',
       key: 'piperHypnotize',
       name: COPY.action,
       count: { min: 1, max: 2 },
