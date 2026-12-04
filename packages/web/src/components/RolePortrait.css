@@ -26,3 +26,9 @@
   inline-size: 100%;
   block-size: auto;
 }
+
+/* The identity reveal's dealt card: the art fills the card's height, centred, its sides cropped. */
+.role-portrait[data-size='reveal'] {
+  inline-size: auto;
+  block-size: 100%;
+}
