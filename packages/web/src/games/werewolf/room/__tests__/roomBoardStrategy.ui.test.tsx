@@ -4,24 +4,24 @@
  */
 import {
   findMatchingPresetName,
+  GameStatus,
+  getPlayerCount,
   getPresetBoard,
   type PresetName,
   type RoleId,
 } from '@game-judge/game-engine/games/werewolf/public';
 
-import {
-  createWerewolfRoomMockFromState,
-  mountWerewolfRoom,
-  openRoomMenu,
-  pressRoomMenuRow,
-} from './harness';
-import { createEngineGame } from './harness/engineGame';
+import { actorStep, mountRoomFor, openRoomMenu, pressRoomMenuRow } from './harness';
 
 vi.mock('@/contexts/AuthContext', () => import('./harness/testAuthContext'));
 
-async function mountBoard(roles: PresetName | readonly RoleId[]) {
-  const state = createEngineGame(roles).getGameState();
-  return mountWerewolfRoom(createWerewolfRoomMockFromState(state, 0));
+/** A seated room, before dealing, configured with `templateRoles`. */
+function mountBoard(templateRoles: readonly RoleId[]) {
+  return mountRoomFor({
+    ...actorStep('seerCheck', 'seer', 0),
+    numberOfPlayers: getPlayerCount(templateRoles),
+    gameStateOverrides: { status: GameStatus.Seated, templateRoles: [...templateRoles] },
+  });
 }
 
 describe('Werewolf room board strategy', () => {
@@ -29,7 +29,7 @@ describe('Werewolf room board strategy', () => {
   it.each<PresetName>(['预女猎白', '猩红蜂舞', '盗贼丘比特'])(
     'opens the strategy of the exact preset %s',
     async (presetName) => {
-      const view = await mountBoard(presetName);
+      const view = await mountBoard(getPresetBoard(presetName).roles);
       await pressRoomMenuRow(view, '攻略');
       expect(await view.findByRole('dialog', { name: `${presetName} · 攻略` })).toBeVisible();
     },

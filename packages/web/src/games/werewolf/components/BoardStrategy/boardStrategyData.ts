@@ -439,7 +439,7 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
       s`${'dancer'}选3人分属不同阵营时少数方出局，利用此机制精确淘汰狼人`,
       s`${'witch'}毒药对${'masquerade'}和${'dancer'}均无效（两者免疫毒药），需用在普通狼身上`,
       s`${'idiot'}被投票放逐时可翻牌免死，但翻牌后失去投票权，好人要把之后少的一票算进去`,
-      s`${'seer'}可优先验疑似${'masquerade'}的位置：${'masquerade'}免疫女巫毒药，先靠查验锁定，再用投票或${'dancer'}共舞淘汰`,
+      s`${'seer'}可优先验疑似${'masquerade'}的位置：${'masquerade'}免疫${'witch'}毒药，先靠查验锁定，再用投票或${'dancer'}共舞淘汰`,
     ],
     wolfStrategy: [
       s`${'masquerade'}与其他狼互不相认，需通过发言辨认队友`,
