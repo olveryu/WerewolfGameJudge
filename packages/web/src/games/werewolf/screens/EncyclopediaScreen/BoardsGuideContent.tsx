@@ -8,7 +8,8 @@ import './BoardsGuideContent.css';
 import {
   getRoleCard,
   PRESET_TEMPLATES,
-  type PresetTemplate,
+  type PresetBoard,
+  type PresetName,
   TEMPLATE_CATEGORY_LABELS,
   TemplateCategory,
 } from '@game-judge/game-engine/games/werewolf/public';
@@ -43,12 +44,6 @@ const CATEGORY_TABS: readonly { readonly key: TemplateCategory; readonly label: 
     }`,
   }));
 
-function getBoardStrategy(name: string) {
-  const strategy = BOARD_STRATEGY[name];
-  if (strategy === undefined) throw new Error(`[FAIL-FAST] Board ${name} has no strategy`);
-  return strategy;
-}
-
 /** Every strategy tag, by frequency (desc) then name. */
 const ALL_BOARD_TAGS: readonly { readonly tag: string; readonly count: number }[] = (() => {
   const countMap = new Map<string, number>();
@@ -62,7 +57,7 @@ const ALL_BOARD_TAGS: readonly { readonly tag: string; readonly count: number }[
     .map(([tag, count]) => ({ tag, count }));
 })();
 
-function matchesSearchQuery(template: PresetTemplate, query: string): boolean {
+function matchesSearchQuery(template: PresetBoard, query: string): boolean {
   if (query === '') return true;
   const lowerQuery = query.toLowerCase();
   if (template.name.toLowerCase().includes(lowerQuery)) return true;
@@ -94,14 +89,14 @@ export function BoardsGuideContent({
   const maxChips = estimateMaxChips(useViewportWidth());
   const [activeCategory, setActiveCategory] = useState<TemplateCategory | null>(null);
   const [expandedName, setExpandedName] = useState<string | null>(null);
-  const [strategyBoardName, setStrategyBoardName] = useState<string | null>(null);
+  const [strategyBoardName, setStrategyBoardName] = useState<PresetName | null>(null);
   const { handleRolePress, roleCardProps } = useBoardRolePreview();
 
   const filteredTemplates = PRESET_TEMPLATES.filter(
     (template) =>
       (activeCategory === null || template.category === activeCategory) &&
       matchesSearchQuery(template, searchQuery) &&
-      (tagFilter === null || getBoardStrategy(template.name).tags.includes(tagFilter)),
+      (tagFilter === null || BOARD_STRATEGY[template.name].tags.includes(tagFilter)),
   );
 
   const closeTagFilter = () => setTagFilterDropdownVisible(false);

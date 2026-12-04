@@ -40,8 +40,8 @@ export const TEMPLATE_CATEGORY_LABELS: Record<TemplateCategory, string> = {
 };
 
 /** Preset board structure (name + role list + category). */
-export interface PresetTemplate {
-  name: string;
+export interface PresetTemplate<Name extends string = string> {
+  name: Name;
   roles: RoleId[];
   category: TemplateCategory;
 }
@@ -198,81 +198,35 @@ export const createTemplateFromRoles = (roles: RoleId[]): GameTemplate => ({
   roles,
 });
 
-/**
- * Find matching preset name for given roles.
- * Returns the preset name if roles match exactly (sorted), otherwise null.
- */
-export const findMatchingPresetName = (roles: readonly RoleId[]): string | null => {
+/** Name of the preset whose roles match exactly (as a multiset), or null. */
+export const findMatchingPresetName = (roles: readonly RoleId[]): PresetName | null => {
   const sortedRoles = roles.toSorted((a, b) => a.localeCompare(b));
-  for (const preset of PRESET_TEMPLATES) {
-    const sortedPreset = preset.roles.toSorted((a, b) => a.localeCompare(b));
-    if (
+  const preset = PRESET_TEMPLATES.find((template) => {
+    const sortedPreset = template.roles.toSorted((a, b) => a.localeCompare(b));
+    return (
       sortedPreset.length === sortedRoles.length &&
       sortedPreset.every((r, i) => r === sortedRoles[i])
-    ) {
-      return preset.name;
-    }
-  }
-  return null;
+    );
+  });
+  return preset === undefined ? null : preset.name;
 };
 
-/**
- * Find the closest matching preset by multiset similarity.
- *
- * Similarity = |multiset intersection| / max(|A|, |B|).
- * Only considers presets whose names appear in `candidateNames` (if provided).
- * Returns the best match name if similarity >= threshold, otherwise null.
- */
-export const findClosestPresetName = (
-  roles: RoleId[],
-  threshold = 0.7,
-  candidateNames?: ReadonlySet<string>,
-): string | null => {
-  const roleCounts = toMultiset(roles);
-  let bestName: string | null = null;
-  let bestScore = threshold; // only beat threshold to qualify
+/** The preset with this name; every `PresetName` names exactly one preset. */
+export function getPresetBoard(name: PresetName): PresetBoard {
+  const preset = PRESET_TEMPLATES.find((template) => template.name === name);
+  if (preset === undefined) throw new Error(`[FAIL-FAST] No preset board named ${name}`);
+  return preset;
+}
 
-  for (const preset of PRESET_TEMPLATES) {
-    if (candidateNames && !candidateNames.has(preset.name)) continue;
-
-    const presetCounts = toMultiset(preset.roles);
-    const intersection = multisetIntersectionSize(roleCounts, presetCounts);
-    const maxLen = Math.max(roles.length, preset.roles.length);
-    if (maxLen === 0) continue;
-
-    const score = intersection / maxLen;
-    if (score > bestScore) {
-      bestScore = score;
-      bestName = preset.name;
-    }
-  }
-
-  return bestName;
-};
-
-/** Convert array to multiset (Map<element, count>) */
-const toMultiset = (arr: readonly string[]): Map<string, number> => {
-  const map = new Map<string, number>();
-  for (const item of arr) {
-    map.set(item, (map.get(item) ?? 0) + 1);
-  }
-  return map;
-};
-
-/** Compute |A ∩ B| for two multisets (min-count intersection) */
-const multisetIntersectionSize = (a: Map<string, number>, b: Map<string, number>): number => {
-  let count = 0;
-  for (const [key, countA] of a) {
-    const countB = b.get(key);
-    if (countB !== undefined) {
-      count += Math.min(countA, countB);
-    }
-  }
-  return count;
-};
+/** Keeps each preset's name as a literal so `PresetName` is the exact union of preset names. */
+function definePresetTemplates<Name extends string>(
+  templates: PresetTemplate<Name>[],
+): PresetTemplate<Name>[] {
+  return templates;
+}
 
 /** Registry of all preset boards. */
-export const PRESET_TEMPLATES: PresetTemplate[] = [
+export const PRESET_TEMPLATES = definePresetTemplates([
   {
     name: '预女猎白',
     category: TemplateCategory.Classic,
@@ -782,4 +736,10 @@ export const PRESET_TEMPLATES: PresetTemplate[] = [
       'guard',
     ],
   },
-];
+]);
+
+/** Name of a preset board. */
+export type PresetName = (typeof PRESET_TEMPLATES)[number]['name'];
+
+/** A preset board with its literal name. */
+export type PresetBoard = (typeof PRESET_TEMPLATES)[number];

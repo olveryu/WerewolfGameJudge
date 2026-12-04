@@ -4,13 +4,13 @@ import './BoardCard.css';
 
 import {
   getPlayerCount,
-  type PresetTemplate,
+  type PresetBoard,
+  type PresetName,
   type RoleId,
 } from '@game-judge/game-engine/games/werewolf/public';
 
 import { Button } from '@/components/Button';
 import { Pressable } from '@/components/Pressable';
-import { BOARD_STRATEGY } from '@/games/werewolf/components/BoardStrategy/boardStrategyData';
 import { FactionRoleList, FactionStatBadges } from '@/games/werewolf/components/FactionRoleList';
 import {
   FACTION_COLOR_MAP,
@@ -31,13 +31,13 @@ export const estimateMaxChips = (viewportWidth: number): number =>
   Math.max(2, Math.floor((viewportWidth - CARD_HORIZONTAL_INSET_PX) / KEY_ROLE_CHIP_WIDTH_PX));
 
 interface BoardCardProps {
-  readonly template: PresetTemplate;
+  readonly template: PresetBoard;
   readonly isExpanded: boolean;
   readonly onToggleExpand: (name: string) => void;
   /** Omitted in the guide, which only browses boards: no select button. */
   readonly onSelect?: (name: string) => void;
   readonly onRolePress: (roleId: RoleId) => void;
-  readonly onStrategyPress: (name: string) => void;
+  readonly onStrategyPress: (name: PresetName) => void;
   readonly maxChips: number;
 }
 
@@ -54,7 +54,6 @@ export function BoardCard({
   const keyRoles = getKeyRoles(template.roles, maxChips);
   const totalSpecial = template.roles.filter((r) => r !== 'wolf' && r !== 'villager').length;
   const remainingCount = Math.max(0, totalSpecial - keyRoles.length);
-  const hasStrategy = template.name in BOARD_STRATEGY;
 
   return (
     <article className="board-card" data-expanded={isExpanded}>
@@ -105,18 +104,16 @@ export function BoardCard({
           />
           <div
             className="board-card-actions"
-            data-layout={onSelect === undefined ? 'guide' : hasStrategy ? 'pair' : 'select'}
+            data-layout={onSelect === undefined ? 'guide' : 'pair'}
           >
-            {hasStrategy && (
-              <Button
-                variant={onSelect === undefined ? 'primary' : 'secondary'}
-                size="sm"
-                onClick={() => onStrategyPress(template.name)}
-              >
-                <IconBookOutline aria-hidden />
-                查看攻略
-              </Button>
-            )}
+            <Button
+              variant={onSelect === undefined ? 'primary' : 'secondary'}
+              size="sm"
+              onClick={() => onStrategyPress(template.name)}
+            >
+              <IconBookOutline aria-hidden />
+              查看攻略
+            </Button>
             {onSelect !== undefined && (
               <Button
                 variant="primary"

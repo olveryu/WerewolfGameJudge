@@ -3,6 +3,8 @@
  * it leaves showing the board it showed.
  * The one strategy surface: the room screen, the board picker and the encyclopedia all open it.
  */
+import type { PresetName } from '@game-judge/game-engine/games/werewolf/public';
+
 import { PanelDialog } from '@/components/PanelDialog';
 import { useOverlayContent } from '@/components/useOverlayContent';
 
@@ -12,7 +14,7 @@ export function BoardStrategyModal({
   boardName,
   onClose,
 }: {
-  readonly boardName: string | null;
+  readonly boardName: PresetName | null;
   readonly onClose: () => void;
 }) {
   const shown = useOverlayContent(boardName);
