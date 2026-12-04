@@ -133,8 +133,7 @@ function GachaSession() {
   const { pendingOperation, confirmRecovery } = usePendingGachaOperation();
 
   const machineRef = useRef<CapsuleMachineHandle>(null);
-  const [currentDrawType, setCurrentDrawType] = useState<TicketTab>('normal');
-  const { presentation, begin, accept, showResults, dismiss, fail } = useDrawPresentation(
+  const { presentation, begin, accept, land, reopen, dismiss, fail } = useDrawPresentation(
     !reducedMotion && isAmbientAnimationActive,
     () => machineRef.current?.cancelAnimation(),
   );
@@ -159,6 +158,9 @@ function GachaSession() {
   const appearancePath = withRoomCode('/appearance', roomCode);
   const shardExchangePath = withRoomCode('/shard-exchange', roomCode);
   const isAnimating = presentation.phase === 'animating' || presentation.phase === 'requesting';
+  // The machine wears the current draw's pool; between draws, the normal one.
+  const machineDrawType: TicketTab =
+    presentation.phase === 'idle' ? 'normal' : presentation.opening.drawType;
   const busy = isAnimating || isDrawPending;
 
   const prefetchStatsAndGo = (path: string) => {
@@ -167,7 +169,7 @@ function GachaSession() {
   };
 
   const handlePhaseChange = (phase: number) => {
-    if (phase === PHASE.DONE) showResults();
+    if (phase === PHASE.DONE) land();
   };
 
   const handleDraw = (drawType: TicketTab, count: number) => {
@@ -176,7 +178,6 @@ function GachaSession() {
       return;
     }
     if (busy) return;
-    setCurrentDrawType(drawType);
     begin(drawType, count);
     // The machine plays only the single draw; a multi-draw is the pack's.
     const playsMachine = count === 1 && !reducedMotion;
@@ -276,7 +277,7 @@ function GachaSession() {
         <Suspense fallback={<Spinner label="正在加载扭蛋机" />}>
           <CapsuleMachine
             ref={machineRef}
-            drawType={currentDrawType}
+            drawType={machineDrawType}
             onPhaseChange={handlePhaseChange}
             released={showingResults}
           />
@@ -287,7 +288,7 @@ function GachaSession() {
         {/* While a pack is open it is the whole screen; this key is for the machine's draw. */}
         {((presentation.phase === 'animating' && !isMultiDraw) ||
           presentation.phase === 'dismissed') && (
-          <Button variant="soft" onClick={showResults}>
+          <Button variant="soft" onClick={presentation.phase === 'dismissed' ? reopen : land}>
             查看抽奖结果
           </Button>
         )}
@@ -380,7 +381,7 @@ function GachaSession() {
             open={packOpening.open}
             onExitComplete={packOpening.onExitComplete}
             opening={packOpening.content}
-            onLanded={showResults}
+            onLanded={land}
             onClose={dismiss}
           />
         </Suspense>

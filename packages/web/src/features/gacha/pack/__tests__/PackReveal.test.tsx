@@ -107,8 +107,7 @@ describe('PackReveal', () => {
     expect(screen.getByTestId(TESTIDS.gachaPackReveal)).toHaveAttribute('data-stage', 'landed');
     expect(screen.getAllByRole('img', { name: /，(新获得|已拥有)/ })).toHaveLength(5);
     expect(screen.getByText(/^开包完成，5 张卡已展开$/)).toBeInTheDocument();
-    // Focus moves in the landed commit's effect, after onLanded has already fired.
-    await waitFor(() => expect(screen.getByRole('button', { name: '收下' })).toHaveFocus());
+    expect(screen.getByRole('button', { name: '收下' })).toHaveFocus();
   });
 
   it('opens from the keyboard', async () => {

@@ -16,7 +16,8 @@ tile with its white plate), loaded by `packages/web/src/features/gacha/pack/rewa
 
 `rewardStills.contract.test.ts` pins every still's frame in `assets/reward-thumbs/manifest.json`:
 the fraction, the timeline, and a digest of what decides the picture there (an entrance's avatar
-pose at that moment, a flair's node tree). When a spec change fails it:
+pose and both effect layers' recorded graphics instructions at that moment, a flair's node
+tree). When a spec change fails it:
 
 1. Run the **Reward Thumbs Bake** workflow (`.github/workflows/reward-thumbs.yml`) with
    `mode=final` and `targets` set to the failing ids (`seatAnimation:<id>,seatFlair:<id>`).
@@ -26,8 +27,9 @@ pose at that moment, a flair's node tree). When a spec change fails it:
 3. Update the manifest: `npx vitest run src/features/gacha/pack/__tests__/rewardStills.contract.test.ts -u`
    (from `packages/web`).
 
-The digest does not see a change confined to an entrance's effect layers (`beneath`/`above`
-drawing code); re-bake those ids by hand when such a spec changes.
+The digest covers what the spec draws at the baked moment, not the renderer: a change to the
+shared Pixi stage (filters, blend, the avatar's own rendering) is re-baked by hand. A shard
+with no target in it uploads nothing; the artifacts hold only that run's stills.
 
 ## Locally
 

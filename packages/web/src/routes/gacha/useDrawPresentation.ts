@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 
 import type { DrawResultItem } from '@/features/gacha/services/gachaApi';
+import { gachaLog } from '@/utils/logger';
 
 import type { TicketTab } from './components/TicketTabBar';
 
@@ -39,7 +40,9 @@ const IDLE: DrawPresentation = { phase: 'idle' };
  * When animation stops being allowed (backgrounded, reduced motion) an animating single draw
  * shows its result at once, including a draw accepted by a callback captured before the change.
  * A multi-draw's pack waits for the user's own gesture in every case (`PackReveal` fades instead
- * of flying under reduced motion) and lands through `showResults`.
+ * of flying under reduced motion) and lands through `land`. Landing (the animation finished or
+ * was skipped) and reopening (the user asks to see a dismissed draw again) are separate
+ * transitions, so a late landing can never reopen a pack the user has closed.
  */
 export function useDrawPresentation(shouldAnimate: boolean, cancelAnimation: () => void) {
   const [presentation, setPresentation] = useState<DrawPresentation>(IDLE);
@@ -70,16 +73,26 @@ export function useDrawPresentation(shouldAnimate: boolean, cancelAnimation: () 
       };
     });
   }
-  function showResults() {
+  /** The animation finished or was skipped: the confirmed draw's results show. */
+  function land() {
     cancelAnimation();
     setPresentation((current) => {
-      if (current.phase === 'idle' || current.phase === 'requesting') return current;
-      if (current.phase === 'results') return current;
-      return {
-        phase: 'results',
-        opening:
-          current.phase === 'dismissed' ? { ...current.opening, reopened: true } : current.opening,
-      };
+      if (current.phase === 'animating') return { ...current, phase: 'results' };
+      if (current.phase === 'results') {
+        // The skip key and the animation's own end can both report one landing.
+        gachaLog.warn('draw landed twice', { count: current.opening.count });
+        return current;
+      }
+      throw new Error(`[FAIL-FAST] A draw landed while ${current.phase}`);
+    });
+  }
+  /** The user asks to see a dismissed draw again: its cards are landed from the start. */
+  function reopen() {
+    setPresentation((current) => {
+      if (current.phase !== 'dismissed') {
+        throw new Error(`[FAIL-FAST] Only a dismissed draw reopens, not one ${current.phase}`);
+      }
+      return { phase: 'results', opening: { ...current.opening, reopened: true } };
     });
   }
   function dismiss() {
@@ -95,5 +108,5 @@ export function useDrawPresentation(shouldAnimate: boolean, cancelAnimation: () 
     setPresentation(IDLE);
   }
 
-  return { presentation, begin, accept, showResults, dismiss, fail };
+  return { presentation, begin, accept, land, reopen, dismiss, fail };
 }

@@ -37,7 +37,7 @@ import {
   placeCards,
   rarityRank,
 } from './packChoreography';
-import { PACK_EASE_OUT, PACK_SPRING } from './packEasing';
+import { PACK_EASE_DROP, PACK_EASE_OUT, PACK_EASE_STRIP, PACK_SPRING } from './packEasing';
 import { cardColorOf, type PackLook, type PackPool, pickPackLook } from './packLook';
 import { playPackSound } from './packSound';
 import { type PackGeometry, packGeometry, tearFrame } from './packTear';
@@ -169,6 +169,7 @@ export function PackReveal({
     left: number;
     width: number;
     x0: number;
+    y0: number;
     moved: boolean;
     sounded: boolean;
   } | null>(null);
@@ -178,7 +179,6 @@ export function PackReveal({
   const timerRef = useRef<number | null>(null);
   const openedAtRef = useRef<number | null>(null);
   const viaRef = useRef<OpenVia>('tap');
-  const takeRef = useRef<HTMLButtonElement>(null);
 
   const placement = results === null ? null : placeCards(results.map((item) => item.rarity));
   const nameOf = (item: DrawResultItem): string =>
@@ -288,7 +288,7 @@ export function PackReveal({
           },
           { transform: `translate(-120px, -240px) rotate(-60deg) ${turned}`, opacity: 0 },
         ],
-        { duration: PACK_TIMELINE.strip, easing: 'cubic-bezier(.25,.7,.4,1)', fill: 'both' },
+        { duration: PACK_TIMELINE.strip, easing: PACK_EASE_STRIP, fill: 'both' },
       ),
     );
     setStage('torn');
@@ -316,6 +316,11 @@ export function PackReveal({
     openedAtRef.current = performance.now();
     return stopRunning;
   }, []);
+
+  // Closing (收下 / Esc) stops the deal timer, so nothing lands while the dialog fades out.
+  useEffect(() => {
+    if (!open) stopRunning();
+  }, [open]);
 
   const land = (): void => {
     stopRunning();
@@ -402,7 +407,7 @@ export function PackReveal({
         {
           duration: PACK_TIMELINE.packDrop,
           delay: PACK_TIMELINE.packDropAt,
-          easing: 'cubic-bezier(.5,0,.75,0)',
+          easing: PACK_EASE_DROP,
           fill: 'both',
         },
       ),
@@ -494,8 +499,6 @@ export function PackReveal({
   // Landed: the key comes in, the top card (legendary and above) shines once with a chime.
   useEffect(() => {
     if (stage !== 'landed' || placement === null || results === null) return;
-    // The opener is gone once the cards land: focus moves to the dialog's one action.
-    element(takeRef, '收下').focus();
     if (reducedMotion || reopened) return;
     track(
       element(keyRef, 'key').animate(
@@ -530,6 +533,7 @@ export function PackReveal({
       left: box.left,
       width: box.width,
       x0: event.clientX,
+      y0: event.clientY,
       moved: false,
       sounded: false,
     };
@@ -539,7 +543,10 @@ export function PackReveal({
   const onPackPointerMove = (event: PointerEvent<HTMLButtonElement>) => {
     const drag = dragRef.current;
     if (drag === null || stage !== 'sealed' || reducedMotion) return;
-    if (Math.abs(event.clientX - drag.x0) > DRAG_SLOP_PX) drag.moved = true;
+    // Any direction counts as moving (a vertical swipe is not a tap); only a sideways drag tears.
+    if (Math.hypot(event.clientX - drag.x0, event.clientY - drag.y0) > DRAG_SLOP_PX) {
+      drag.moved = true;
+    }
     if (!drag.inBand || !drag.moved) return;
     if (!drag.sounded) {
       drag.sounded = true;
@@ -810,8 +817,9 @@ export function PackReveal({
               </div>
               <div ref={keyRef} className="pack-key">
                 {/* Distinct keys: a held Enter on 跳过 cannot carry over to 收下 and close the pack. */}
+                {/* The opener is gone once the cards land: 收下 takes focus as it mounts. */}
                 {landed ? (
-                  <Button key="take" ref={takeRef} size="lg" onClick={onClose}>
+                  <Button key="take" autoFocus size="lg" onClick={onClose}>
                     收下
                   </Button>
                 ) : (

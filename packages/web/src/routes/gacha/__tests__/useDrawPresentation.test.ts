@@ -21,13 +21,13 @@ it('opens confirmed results without completion and can reopen after dismissal', 
     result.current.accept(results);
   });
   expect(result.current.presentation.phase).toBe('animating');
-  act(() => result.current.showResults());
+  act(() => result.current.land());
   expect(result.current.presentation).toMatchObject({
     phase: 'results',
     opening: { results, count: 1 },
   });
   act(() => result.current.dismiss());
-  act(() => result.current.showResults());
+  act(() => result.current.reopen());
   expect(result.current.presentation).toMatchObject({ phase: 'results', opening: { results } });
 });
 
@@ -78,11 +78,32 @@ it('keeps a multi-draw’s pack waiting for its opener, even with animation off'
   expect(result.current.presentation.phase).toBe('animating');
   expect(openingOf(result.current.presentation).results).toBe(five);
 
-  act(() => result.current.showResults());
+  act(() => result.current.land());
   expect(openingOf(result.current.presentation).reopened).toBe(false);
   act(() => result.current.dismiss());
-  act(() => result.current.showResults());
+  act(() => result.current.reopen());
   expect(openingOf(result.current.presentation).reopened).toBe(true);
+});
+
+it('never reopens a dismissed pack from a late landing', () => {
+  const { result } = renderHook(() => useDrawPresentation(true, vi.fn()));
+  act(() => {
+    result.current.begin('normal', 5);
+    result.current.accept(five);
+  });
+  act(() => result.current.land());
+  act(() => result.current.dismiss());
+  expect(() => act(() => result.current.land())).toThrow(/FAIL-FAST/);
+  expect(result.current.presentation.phase).toBe('dismissed');
+});
+
+it('only reopens a dismissed draw', () => {
+  const { result } = renderHook(() => useDrawPresentation(true, vi.fn()));
+  act(() => {
+    result.current.begin('normal', 5);
+    result.current.accept(five);
+  });
+  expect(() => act(() => result.current.reopen())).toThrow(/FAIL-FAST/);
 });
 
 it('fails fast on a confirmation with no draw requested', () => {

@@ -4,6 +4,7 @@
  * Each is one absolutely placed element animated on transform and opacity only, removed when its
  * animation ends; sizes and colours go through custom properties read by `PackReveal.css`.
  */
+import { PACK_EASE_ASH, PACK_EASE_SHRED } from './packEasing';
 
 const ASH_COUNT = 18;
 const ASH_COLORS = 4;
@@ -59,7 +60,7 @@ export function scatterAsh(host: HTMLElement, delay: number): Animation[] {
       {
         duration: 2200 + Math.random() * 900,
         delay,
-        easing: 'cubic-bezier(.15,.6,.35,1)',
+        easing: PACK_EASE_ASH,
         fill: 'both',
       },
     );
@@ -92,7 +93,7 @@ export function dropShreds(host: HTMLElement, x: number, y: number, count: numbe
             transform: `translate(${x0 + dx}px, ${y + 70 + Math.random() * 60}px) rotate(${Math.random() * 520}deg)`,
           },
         ],
-        { duration: 900 + Math.random() * 500, easing: 'cubic-bezier(.3,.6,.5,1)', fill: 'both' },
+        { duration: 900 + Math.random() * 500, easing: PACK_EASE_SHRED, fill: 'both' },
       ),
       piece,
     );

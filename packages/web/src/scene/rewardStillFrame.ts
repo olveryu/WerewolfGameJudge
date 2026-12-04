@@ -8,6 +8,7 @@ import type { DecorationNode } from '@/scene/decoration';
 import { ENTRANCE_THUMB_FRACTION, FLAIR_THUMB_FRACTION } from '@/scene/entrance';
 import { loadEntranceSpec } from '@/scene/entrances/registry';
 import { FLAIR_SPECS } from '@/scene/flairs/registry';
+import { recordEntranceLayer } from '@/scene/stageEntrance';
 
 type FlairId = (typeof SEAT_FLAIR_IDS)[number];
 
@@ -73,8 +74,8 @@ function fnv1a(text: string): string {
 
 /**
  * The still's frame as data: where it is taken, plus a digest of what decides the picture there
- * (an entrance's avatar pose at that moment, a flair's whole node tree). Any change to it means
- * the committed still is stale and must be re-baked.
+ * (an entrance's avatar pose and both effect layers' drawing at that moment, a flair's whole node
+ * tree). Any change to it means the committed still is stale and must be re-baked.
  */
 export async function rewardStillFingerprint(
   target: ThumbTarget,
@@ -83,7 +84,12 @@ export async function rewardStillFingerprint(
   if (target.kind === 'seatAnimation') {
     const spec = await loadEntranceSpec(target.id);
     const atMs = Math.round(timeline.fraction * timeline.timelineMs);
-    return { ...timeline, frame: fnv1a(JSON.stringify(spec.avatar(atMs, THUMB_TILE_SIZE))) };
+    const picture = {
+      avatar: spec.avatar(atMs, THUMB_TILE_SIZE),
+      beneath: recordEntranceLayer(spec.beneath, atMs, THUMB_TILE_SIZE),
+      above: recordEntranceLayer(spec.above, atMs, THUMB_TILE_SIZE),
+    };
+    return { ...timeline, frame: fnv1a(JSON.stringify(picture)) };
   }
   return { ...timeline, frame: fnv1a(JSON.stringify(flairSpec(target.id).nodes)) };
 }

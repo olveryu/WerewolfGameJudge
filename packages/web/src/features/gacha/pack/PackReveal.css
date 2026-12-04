@@ -22,7 +22,6 @@
 }
 
 .pack-stage {
-  --pack-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --pack-h: var(--size-pack-height);
   --pack-w: calc(var(--pack-h) * 0.69);
   --pack-crimp: calc(var(--pack-h) * 0.066);
@@ -673,9 +672,17 @@
   color: var(--card-ink-muted);
 }
 
-/* A right-hand card keeps NEW / ◆ on its outer (right) edge; the middle card covers its left. */
+/*
+ * A side card's inner half is under the middle card: its NEW / ◆ and rarity stack on the outer
+ * edge, so both stay readable.
+ */
+.pack-card:is([data-side='left'], [data-side='right']) .pack-card-meta {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-micro);
+}
 .pack-card[data-side='right'] .pack-card-meta {
-  flex-direction: row-reverse;
+  align-items: flex-end;
 }
 
 .pack-card-new {

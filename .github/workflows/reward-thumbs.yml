@@ -48,6 +48,9 @@ jobs:
           pnpm --filter @game-judge/web run build
       - run: pnpm exec playwright install --with-deps chromium
       - run: node scripts/setup-d1-migrations.mjs
+      # The artifact must carry only this run's stills: clear the checked-out ones (the build has
+      # already bundled them; the bench draws the specs live), so no shard ships stale files.
+      - run: rm -rf assets/reward-thumbs/seatFlair assets/reward-thumbs/seatAnimation
       - name: Bake
         env:
           THUMB_MODE: ${{ inputs.mode }}
@@ -61,6 +64,7 @@ jobs:
         with:
           name: reward-thumbs-${{ inputs.mode }}-${{ matrix.shard }}
           path: |
-            assets/reward-thumbs/
+            assets/reward-thumbs/seatFlair/
+            assets/reward-thumbs/seatAnimation/
             reward-thumbs-out/
-          if-no-files-found: error
+          if-no-files-found: ignore

@@ -1,7 +1,7 @@
 /** Undercover role-card image registry: the compressed 512px WebP portraits. */
 import type { UndercoverRole } from '@game-judge/game-engine/games/undercover/public';
 
-import type { RolePortraitImage } from '@/components/RolePortrait';
+import { type RolePortraitImage, rolePortraitPool } from '@/components/RolePortrait';
 
 import blank from '../../../../../../assets/avatars/web/blank.webp';
 import civilian from '../../../../../../assets/avatars/web/civilian.webp';
@@ -32,6 +32,7 @@ export function getBoardRolePortraits(hasBlank: boolean): readonly string[] {
  * The characters' portraits, the pool a gacha pack's cover is drawn from: the blank card's art is
  * the empty placeholder card, not a character, so the cover never shows it.
  */
-export const UNDERCOVER_ROLE_PORTRAIT_IMAGES: readonly RolePortraitImage[] = (
-  ['civilian', 'undercover'] as const
-).map(getRolePortrait);
+export const UNDERCOVER_ROLE_PORTRAIT_IMAGES: readonly RolePortraitImage[] = rolePortraitPool(
+  'undercover',
+  { civilian, undercover },
+);

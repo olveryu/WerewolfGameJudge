@@ -20,3 +20,12 @@ function springEasing(zeta = 0.42, points = 40): string {
 
 export const PACK_SPRING = springEasing();
 export const PACK_EASE_OUT = 'cubic-bezier(.22,1,.36,1)';
+
+/** Ash drifting down after the tear: a slow settle. */
+export const PACK_EASE_ASH = 'cubic-bezier(.15,.6,.35,1)';
+/** Shreds falling from the torn edge: quicker than the ash. */
+export const PACK_EASE_SHRED = 'cubic-bezier(.3,.6,.5,1)';
+/** The seal strip curling away. */
+export const PACK_EASE_STRIP = 'cubic-bezier(.25,.7,.4,1)';
+/** The empty pack falling out of frame: gathers speed (ease-in). */
+export const PACK_EASE_DROP = 'cubic-bezier(.5,0,.75,0)';
