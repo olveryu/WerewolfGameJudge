@@ -45,6 +45,7 @@ export const __GAME_UPPER___NIGHT_DEFINITIONS: Readonly<Record<__GAME_PASCAL__Ni
     actors: ({ state }) => occupiedSeats(state),
     actions: [{
       kind: 'view',
+      stance: 'commit',
       key: 'viewExample',
       name: COPY.exampleTitle,
       title: COPY.exampleTitle,
