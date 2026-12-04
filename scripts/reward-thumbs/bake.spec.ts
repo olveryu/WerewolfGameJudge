@@ -16,8 +16,8 @@ import {
  * - `THUMB_MODE=final` (default): one still per id at the frame its spec declares
  *   (`thumbFraction` ?? `ENTRANCE_THUMB_FRACTION`, `FLAIR_THUMB_FRACTION`), 288×288 WebP q85,
  *   into `assets/reward-thumbs/<kind>/<id>.webp`.
- * - `THUMB_MODE=candidates`: 192px PNG frames at `THUMB_FRACTIONS` for every entrance (flairs at
- *   their declared frame) into `reward-thumbs-out/`, to pick `thumbFraction` overrides from.
+ * - `THUMB_MODE=candidates`: 192px PNG frames at `THUMB_FRACTIONS` for every target into
+ *   `reward-thumbs-out/`, to pick `thumbFraction` overrides from.
  *
  * `THUMB_TARGETS` (comma list of `<kind>:<id>`) limits the run.
  */
@@ -137,8 +137,7 @@ for (const target of targets) {
     const declared = Number(await box.getAttribute('data-thumb-fraction'));
     expect(timelineMs > 0, `${target}: timeline ${timelineMs}`).toBe(true);
     expect(declared > 0 && declared < 1, `${target}: fraction ${declared}`).toBe(true);
-    const fractions =
-      mode === 'final' || kind !== 'seatAnimation' ? [declared] : candidateFractions;
+    const fractions = mode === 'final' ? [declared] : candidateFractions;
     let atMs = 0;
     for (const fraction of fractions) {
       const wantMs = Math.round(fraction * timelineMs);
