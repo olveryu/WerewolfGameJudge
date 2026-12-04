@@ -121,6 +121,25 @@ const reportColors = {
 } as const;
 
 /**
+ * The identity reveal's own palette: ink and paper, the same for every role and every game so no
+ * colour gives a faction away (the faction is written, never coloured). Only for the reveal's
+ * dark ground: the warning and success hues are lifted there (the theme's `warning` reaches only
+ * ~3.6:1 on the ink). The reveal's accent is the theme `primary`, not a copy.
+ */
+export const revealColors = {
+  /** The ink: line art, the backdrop the card sits on. */
+  ink: '#16191F',
+  /** The paper: the sheet the ink blooms on, and the main text on the ink. */
+  paper: '#EEE7D7',
+  /** Secondary text on the ink. */
+  muted: '#B7C2CC',
+  /** The "limits" section label on the ink. */
+  warnText: '#D9A13A',
+  /** The "win condition" trophy on the ink (an icon: 3:1). */
+  winIcon: '#4CBF73',
+} as const;
+
+/**
  * Translucent variants published as `--color-<token>-a<percent>` (e.g. `--color-primary-a25`).
  * CSS cannot derive them: `color-mix()` with variables needs Safari 16.2 and Chrome 111, above
  * the build target.
@@ -162,7 +181,10 @@ const ALPHA_VARIANTS: readonly (readonly [keyof typeof colors, number])[] = [
   ),
 ];
 
-/** Publishes the palettes as `--color-*` and `--report-*` custom properties on the document root. */
+/**
+ * Publishes the palettes as `--color-*`, `--report-*` and `--reveal-*` custom properties on the
+ * document root.
+ */
 export function applyColorTokens(root: HTMLElement): void {
   /* eslint-disable no-restricted-syntax -- the palette's one publisher; every name is a custom property. */
   for (const [token, value] of Object.entries(colors)) {
@@ -176,6 +198,9 @@ export function applyColorTokens(root: HTMLElement): void {
   }
   for (const [token, value] of Object.entries(reportColors)) {
     root.style.setProperty(toCustomPropertyName('report', token), value);
+  }
+  for (const [token, value] of Object.entries(revealColors)) {
+    root.style.setProperty(toCustomPropertyName('reveal', token), value);
   }
   /* eslint-enable no-restricted-syntax */
 }

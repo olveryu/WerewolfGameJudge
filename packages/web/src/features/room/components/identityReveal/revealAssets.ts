@@ -1,0 +1,80 @@
+/**
+ * The identity reveal's art: the ink line art the bloom draws and the scene behind the dealt card.
+ *
+ * The globs keep only URL strings in the bundle; the bytes load on demand (the room preload warms
+ * the public board's art). Line art lives at `assets/reveal/lineart/<gameType>/<assetId>.webp` (an
+ * alpha-only ink mask: CSS colours it with `--reveal-ink`; a drawn figure may be `.svg`), backgrounds at
+ * `assets/reveal/bg/<backgroundId>.webp`. Each game's `assets/revealArt.ts` resolves every identity
+ * it can show when it loads, so a missing file throws on start-up, not in a player's reveal.
+ */
+import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
+
+/** One reveal image, with the game and asset it belongs to for the failure log. */
+export interface RevealAssetImage {
+  readonly gameType: GameType;
+  readonly assetId: string;
+  readonly url: string;
+}
+
+/** What one identity's reveal draws: the line art and the card's background scene. */
+export interface RevealArt {
+  readonly lineart: RevealAssetImage;
+  readonly background: RevealAssetImage;
+}
+
+const lineartFiles = import.meta.glob<string>('../../../../assets/reveal/lineart/*/*.{webp,svg}', {
+  eager: true,
+  import: 'default',
+});
+
+const backgroundFiles = import.meta.glob<string>('../../../../assets/reveal/bg/*.webp', {
+  eager: true,
+  import: 'default',
+});
+
+/** URL by the path's last `segments` parts without the extension (`werewolf/seer`, `wolf`). */
+function indexBySuffix(
+  files: Record<string, string>,
+  segments: number,
+): ReadonlyMap<string, string> {
+  const byKey = new Map<string, string>();
+  for (const [path, url] of Object.entries(files)) {
+    byKey.set(
+      path
+        .split('/')
+        .slice(-segments)
+        .join('/')
+        .replace(/\.[a-z]+$/, ''),
+      url,
+    );
+  }
+  return byKey;
+}
+
+const LINEART_URLS = indexBySuffix(lineartFiles, 2);
+const BACKGROUND_URLS = indexBySuffix(backgroundFiles, 1);
+
+/** One shown identity's line art; a game with no file for it is a broken asset set. */
+export function getRevealLineart(gameType: GameType, shownRoleId: string): RevealAssetImage {
+  const url = LINEART_URLS.get(`${gameType}/${shownRoleId}`);
+  if (url === undefined) {
+    throw new Error(
+      `[FAIL-FAST] Missing reveal line art assets/reveal/lineart/${gameType}/${shownRoleId}`,
+    );
+  }
+  return { gameType, assetId: shownRoleId, url };
+}
+
+/** One card background scene, drawn for `gameType`; a missing file is a broken asset set. */
+export function getRevealBackground(gameType: GameType, backgroundId: string): RevealAssetImage {
+  const url = BACKGROUND_URLS.get(backgroundId);
+  if (url === undefined) {
+    throw new Error(`[FAIL-FAST] Missing reveal background assets/reveal/bg/${backgroundId}.webp`);
+  }
+  return { gameType, assetId: backgroundId, url };
+}
+
+/** The distinct URLs a set of reveals draws (line art and backgrounds), for the room preload. */
+export function toRevealArtUrls(arts: readonly RevealArt[]): readonly string[] {
+  return [...new Set(arts.flatMap((art) => [art.lineart.url, art.background.url]))];
+}

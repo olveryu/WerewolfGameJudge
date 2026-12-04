@@ -3,7 +3,17 @@
  * (displayId). A disguised role's card face must never leak the real role, while the public
  * pool (showRealIdentity) keeps real names.
  */
-import { toRevealRoleData } from '../WerewolfRoleCardAdapter';
+import {
+  getAllRoleIds,
+  getRoleStructuredDescription,
+} from '@game-judge/game-engine/games/werewolf/public';
+
+import {
+  ROLE_DESCRIPTION_LABELS,
+  ROLE_DESCRIPTION_ORDER,
+} from '@/features/room/model/roleDescriptionFields';
+
+import { toRevealRoleData, toWerewolfDescriptionFields } from '../WerewolfRoleCardAdapter';
 
 describe('toRevealRoleData display identity', () => {
   it('presents mirrorSeer as the seer while keeping the real id for matching', () => {
@@ -39,5 +49,22 @@ describe('toRevealRoleData display identity', () => {
     const data = toRevealRoleData('wolf');
     expect(data.id).toBe('wolf');
     expect(data.displayId).toBe('wolf');
+  });
+});
+
+describe('toWerewolfDescriptionFields', () => {
+  it('renders every non-empty engine section once, in the shared section order', () => {
+    for (const roleId of getAllRoleIds()) {
+      const sections = getRoleStructuredDescription(roleId);
+      const expected = ROLE_DESCRIPTION_ORDER.flatMap((key) => {
+        const content = sections[key];
+        return content === undefined || content.length === 0
+          ? []
+          : [{ label: ROLE_DESCRIPTION_LABELS[key], content }];
+      });
+      expect(
+        toWerewolfDescriptionFields(roleId).map(({ label, content }) => ({ label, content })),
+      ).toEqual(expected);
+    }
   });
 });

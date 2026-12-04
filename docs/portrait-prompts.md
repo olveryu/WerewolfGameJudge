@@ -615,3 +615,7 @@
 ```
 执笔谪仙：白衣古风谪仙，黑发挽髻插一支毛笔，手执一支大毛笔，笔尖的墨迹在身旁化作飞白游龙与远山，衣袖飘逸、带墨点晕染，神情洒脱
 ```
+
+## 开牌墨线稿与卡内背景
+
+开牌动画的墨线稿（`packages/web/src/assets/reveal/lineart/`）与卡内场景背景（`packages/web/src/assets/reveal/bg/`）另有一套 prompt 和处理脚本，见 `scripts/reveal-art/prompts.md` 与 `scripts/reveal-art/README.md`；线稿的角色设定逐字取本文件各角色描述。

@@ -1,0 +1,30 @@
+import { getBoardRevealArtUrls, getRevealArt } from '../revealArt';
+
+describe('werewolf reveal art', () => {
+  it('reveals a disguised seer exactly as the seer', () => {
+    expect(() => getRevealArt('mirrorSeer')).toThrow('[FAIL-FAST]');
+    expect(getBoardRevealArtUrls(['mirrorSeer'])).toEqual(getBoardRevealArtUrls(['seer']));
+    expect(getBoardRevealArtUrls(['drunkSeer'])).toEqual(getBoardRevealArtUrls(['seer']));
+  });
+
+  it('sets the card on the shown identity’s faction scene', () => {
+    expect(getRevealArt('wolf').background.assetId).toBe('wolf');
+    expect(getRevealArt('seer').background.assetId).toBe('god');
+    expect(getRevealArt('villager').background.assetId).toBe('villager');
+  });
+
+  it('warms only the public board’s art, once each', () => {
+    const wolf = getRevealArt('wolf');
+    const seer = getRevealArt('seer');
+    expect(getBoardRevealArtUrls(['wolf', 'seer', 'wolf'])).toEqual([
+      wolf.lineart.url,
+      wolf.background.url,
+      seer.lineart.url,
+      seer.background.url,
+    ]);
+  });
+
+  it('fails fast for an id no role has', () => {
+    expect(() => getRevealArt('notARole')).toThrow('[FAIL-FAST]');
+  });
+});

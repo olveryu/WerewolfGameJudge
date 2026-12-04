@@ -1,6 +1,6 @@
 import { contrast, flatten } from '@/test-utils/contrast';
 
-import { colors } from './colors';
+import { colors, revealColors } from './colors';
 import { withAlpha } from './colorUtils';
 
 describe('shared color contrast', () => {
@@ -51,5 +51,15 @@ describe('tinted chip text contrast', () => {
       const chip = flatten(withAlpha(colors.error, 0.1), background);
       expect(contrast(colors.errorText, chip)).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+describe('identity reveal palette contrast', () => {
+  it('reads its text at AA and its trophy icon at 3:1 on the ink', () => {
+    for (const text of [revealColors.paper, revealColors.muted, revealColors.warnText]) {
+      expect(contrast(text, revealColors.ink)).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(contrast(revealColors.winIcon, revealColors.ink)).toBeGreaterThanOrEqual(3);
+    expect(contrast(revealColors.paper, colors.primary)).toBeGreaterThanOrEqual(4.5);
   });
 });

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 780">
+  <!-- 谁是卧底「你的词」：中性图形（对折纸条＋问号），代替角色线稿。只用作 mask：颜色无关、只取 alpha，墨色由 --reveal-ink 上色。出处：第 6 版原型 prototype/index.html #ucWord。 -->
+    <g fill="none" stroke="#000" stroke-linejoin="round" stroke-linecap="round">
+      <circle cx="195" cy="430" r="160" stroke="#000" stroke-opacity=".10" stroke-width="40"/>
+      <path d="M95 300 L195 270 L295 300 L295 560 L195 590 L95 560 Z" fill="#000" fill-opacity=".08" stroke-width="5"/>
+      <path d="M195 270 V590" stroke-width="3" opacity=".7"/>
+      <path d="M115 330 H175 M115 360 H170 M115 390 H178 M215 330 H275 M215 360 H268" stroke-width="3" opacity=".4"/>
+      <path d="M170 440 q0 -34 28 -34 q28 0 28 26 q0 18 -22 28 q-8 4 -8 18 v8" stroke-width="9"/>
+      <circle cx="196" cy="514" r="6" fill="#000"/>
+    </g>
+    <g fill="#000" opacity=".35"><circle cx="60" cy="210" r="4"/><circle cx="330" cy="250" r="3"/><circle cx="300" cy="660" r="5"/><circle cx="80" cy="620" r="3"/><circle cx="350" cy="420" r="2.5"/><circle cx="40" cy="460" r="3.5"/></g>
+</svg>
