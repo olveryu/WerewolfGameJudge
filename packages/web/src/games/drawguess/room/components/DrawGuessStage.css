@@ -99,7 +99,7 @@
   color: var(--color-error);
 }
 
-/* A sent reaction fills with the accent; its icon follows the inverse label colour. */
+/* A sent reaction takes the chip's tint; its icon follows the chip's ink like the label. */
 .drawguess-reaction-controls > [aria-pressed='true'] svg {
   color: inherit;
 }
