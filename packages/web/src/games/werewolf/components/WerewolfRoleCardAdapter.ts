@@ -21,6 +21,7 @@ import type {
   RevealAlignment,
   RevealRoleData,
 } from '@/features/room/model/RevealRoleData';
+import { toRoleDescriptionFields } from '@/features/room/model/roleDescriptionFields';
 import { getRolePortrait } from '@/games/werewolf/assets/roleAvatars';
 import { getFactionName } from '@/games/werewolf/components/roleDisplayUtils';
 
@@ -56,51 +57,9 @@ type WerewolfRevealRoleData = RevealRoleData & {
   readonly displayId: RoleId;
 };
 
-/**
- * 把狼人杀结构化介绍转成共享 DescriptionField[]（卡链与图鉴共用一份字段表）。
- * 6 字段完整保留（含胜利条件），带中文标签、图标、语义色调。
- */
+/** 把狼人杀角色的结构化介绍转成共享 DescriptionField[]（卡链与图鉴共用共享层那一份字段表）。 */
 export function toWerewolfDescriptionFields(roleId: RoleId): readonly DescriptionField[] {
-  const desc = getRoleStructuredDescription(roleId);
-  const fields: DescriptionField[] = [];
-  if (desc?.skill)
-    fields.push({ label: '主动技能', content: desc.skill, icon: 'flash-outline', tone: 'default' });
-  if (desc?.passive)
-    fields.push({
-      label: '被动特性',
-      content: desc.passive,
-      icon: 'shield-outline',
-      tone: 'default',
-    });
-  if (desc?.trigger)
-    fields.push({
-      label: '触发效果',
-      content: desc.trigger,
-      icon: 'locate-outline',
-      tone: 'default',
-    });
-  if (desc?.restriction)
-    fields.push({
-      label: '限制条件',
-      content: desc.restriction,
-      icon: 'close-circle-outline',
-      tone: 'warning',
-    });
-  if (desc?.special)
-    fields.push({
-      label: '特殊规则',
-      content: desc.special,
-      icon: 'star-outline',
-      tone: 'default',
-    });
-  if (desc?.winCondition)
-    fields.push({
-      label: '胜利条件',
-      content: desc.winCondition,
-      icon: 'trophy-outline',
-      tone: 'success',
-    });
-  return fields;
+  return toRoleDescriptionFields(getRoleStructuredDescription(roleId));
 }
 
 /** 将狼人杀 RoleId 转为通用 RevealRoleData。 */

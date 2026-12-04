@@ -17,7 +17,12 @@ import {
 import { existsSync, readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 
-import { toAvalonRoleDescriptionFields } from '../avalonRoleDescriptionFields';
+import {
+  ROLE_DESCRIPTION_LABELS,
+  ROLE_DESCRIPTION_ORDER,
+  toRoleDescriptionFields,
+} from '@/features/room/model/roleDescriptionFields';
+
 import { type AvalonRoleDescription, getAvalonRoleMeta } from '../avalonRoleMeta';
 
 const SRC_ROOT = join(__dirname, '..', '..', '..', '..');
@@ -82,15 +87,27 @@ describe('avalon role meta completeness', () => {
 describe('avalon role meta quest counts derive from the engine constant', () => {
   it('rendered win-condition and trigger fields state the constant quest count', () => {
     for (const roleId of AVALON_ROLES) {
-      const fields = toAvalonRoleDescriptionFields(getAvalonRoleMeta(roleId).description);
+      const fields = toRoleDescriptionFields(getAvalonRoleMeta(roleId).description);
       const winField = fields.find((field) => field.label === '胜利条件');
       expect(winField).toBeDefined();
       expect(winField?.content ?? '').toContain(`${AVALON_QUESTS_TO_WIN} 个任务`);
     }
-    const assassinFields = toAvalonRoleDescriptionFields(getAvalonRoleMeta('assassin').description);
+    const assassinFields = toRoleDescriptionFields(getAvalonRoleMeta('assassin').description);
     const triggerField = assassinFields.find((field) => field.label === '触发效果');
     expect(triggerField).toBeDefined();
     expect(triggerField?.content ?? '').toContain(`好人完成 ${AVALON_QUESTS_TO_WIN} 个任务后`);
+  });
+});
+
+describe('avalon role introductions render through the shared section table', () => {
+  it('labels every role in the shared section order', () => {
+    const sharedOrder = ROLE_DESCRIPTION_ORDER.map((key) => ROLE_DESCRIPTION_LABELS[key]);
+    for (const roleId of AVALON_ROLES) {
+      const labels = toRoleDescriptionFields(getAvalonRoleMeta(roleId).description).map(
+        (field) => field.label,
+      );
+      expect(labels).toEqual(sharedOrder.filter((label) => labels.includes(label)));
+    }
   });
 });
 
@@ -105,7 +122,7 @@ describe('avalon role introduction single source (source pins)', () => {
     expect(guideScreen).toMatch(/AVALON_ENCYCLOPEDIA_SOURCE/);
     const dataSource = readSource('games/avalon/screens/avalonEncyclopediaSource.ts');
     expect(dataSource).toMatch(/getAvalonRoleMeta/);
-    expect(dataSource).toMatch(/toAvalonRoleDescriptionFields/);
+    expect(dataSource).toMatch(/toRoleDescriptionFields/);
     const rolesSource = readSource('features/encyclopedia/EncyclopediaRolesContent.tsx');
     expect(rolesSource).toMatch(/RoleIntroSheet/);
   });

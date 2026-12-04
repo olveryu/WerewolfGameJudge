@@ -118,6 +118,13 @@
   --size-profile-card-width: 300px;
   /* The role card face: the view-identity card and the role introduction sheet. */
   --size-role-card-width: min(82vw, 360px);
+  /* The identity reveal's fixed layout, the same for every role (the 390px design, centred on
+     wider screens): the dealt card, the skill box's height (its width is the screen less the
+     page margins) and the confirm key's width (its height is --size-button-md). */
+  --size-identity-reveal-card-width: 208px;
+  --size-identity-reveal-card-height: 312px;
+  --size-identity-reveal-skill-height: 154px;
+  --size-identity-reveal-confirm-width: 200px;
   --size-drawing-color-popover: 320px;
   --size-profile-equipment-preview: 28px;
   --size-appearance-cell-min: 88px;

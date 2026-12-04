@@ -27,6 +27,7 @@ export {
   SECRETHITLER_NIGHT_VIEW_ACTION_KEY,
 } from './domain/nightSteps';
 export {
+  getSecrethitlerFaction,
   getSecrethitlerNightParticipants,
   getSecrethitlerPolicyPower,
   getSecrethitlerRoleCounts,

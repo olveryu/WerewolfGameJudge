@@ -79,6 +79,11 @@ faction colors retain their semantic meanings rather than serving as decoration.
 Text and primary actions on the shared background and surface must maintain at least 4.5:1
 contrast. The focused palette is verified in `packages/web/src/theme/colors.test.ts`.
 
+The identity reveal has its own scoped palette, `revealColors` (`--reveal-ink`, `--reveal-paper`,
+`--reveal-muted`, `--reveal-warn-text`, `--reveal-win-icon`): ink and paper, the same for every role
+and game so no colour gives a faction away, used only on the reveal's dark ground (the lifted warning
+and success hues are not for any other surface).
+
 ## Typography
 
 The interface uses the system sans-serif stack with Chinese platform fallbacks. Headings,
