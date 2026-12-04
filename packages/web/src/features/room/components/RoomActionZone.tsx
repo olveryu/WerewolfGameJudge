@@ -38,11 +38,9 @@ const NOTICE_HEADLINE_MAX_LENGTH = 20;
 
 function ZoneKey({
   zoneKey,
-  isWide,
   onPress,
 }: {
   readonly zoneKey: RoomZoneKey;
-  readonly isWide: boolean;
   readonly onPress: (key: RoomZoneKey) => void;
 }) {
   const reasonId = useId();
@@ -51,7 +49,7 @@ function ZoneKey({
   const reason =
     state.kind === 'blocked' ? (state.reason ?? ACTION_UNAVAILABLE_FALLBACK_REASON) : null;
   return (
-    <div className="room-zone-key" data-wide={isWide}>
+    <div className="room-zone-key">
       <Button
         size="lg"
         fullWidth
@@ -136,7 +134,6 @@ function ZoneSection({
   readonly seatHint: string | null;
   readonly onPress: (key: RoomZoneKey) => void;
 }) {
-  const secondaryCount = section.keys.filter((key) => key.role === 'secondary').length;
   return (
     <div
       className="room-zone-section"
@@ -154,12 +151,7 @@ function ZoneSection({
       {section.keys.length > 0 && (
         <div className="room-zone-keys">
           {section.keys.map((key) => (
-            <ZoneKey
-              key={key.id}
-              zoneKey={key}
-              isWide={key.role !== 'secondary' || secondaryCount < 2}
-              onPress={onPress}
-            />
+            <ZoneKey key={key.id} zoneKey={key} onPress={onPress} />
           ))}
         </div>
       )}
