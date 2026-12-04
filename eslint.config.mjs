@@ -152,6 +152,8 @@ const IMAGE_OWNERS = {
   'packages/web/src/games/secrethitler/room/SecrethitlerActionSheet.tsx': 'policy card art',
   'packages/web/src/games/secrethitler/room/SecrethitlerRoomScreen.tsx': 'vote and policy art',
   'packages/web/src/games/spotmatch/room/SpotmatchPlayBoard.tsx': 'card symbol art',
+  'packages/web/src/features/gacha/pack/PackCardArt.tsx':
+    "a dealt card's reward still (seat flair, entrance, frame, pet), its failure logged",
   'packages/web/src/routes/games/GamePickerPage.tsx': "a game's cover art",
   'packages/web/src/routes/home/HomePage.tsx': "a game's cover art",
 };
@@ -205,8 +207,8 @@ const DIALOG_PRIMITIVES = {
     'class 5: assistant window docked above the bubble, follows the on-screen keyboard (V6-10)',
   'packages/web/src/routes/gacha/components/SingleResultReveal.tsx':
     'class 5: gacha reveal artwork, rarity glow, light pillar and border scale (V6-13)',
-  'packages/web/src/routes/gacha/components/TenResultOverlay.tsx':
-    'class 5: gacha reveal artwork, rarity palette and resident scene layer (V6-14)',
+  'packages/web/src/features/gacha/pack/PackReveal.tsx':
+    'class 5: gacha card pack artwork, the full-screen tear and deal stage over its own palette',
 };
 /** The sheet shell's only users: the two sheet classes and the drawing colour panel. */
 const SHEET_HOSTS = [
@@ -413,6 +415,8 @@ const BUTTON_PRIMITIVES = {
     'floating bubble: placed anywhere inside the safe area by its own pointer drag',
   'packages/web/src/games/werewolf/screens/ConfigScreen/components/RoleChip.tsx':
     'config role chip: kept as is by the #491 ruling (tap to pick, long press for the intro)',
+  'packages/web/src/features/gacha/pack/PackReveal.tsx':
+    'card pack tear handle: a transparent press over the drawn seal, dragged to tear or tapped',
 };
 const BUTTON_KEY_MESSAGE =
   'Keys are the shared Button, ButtonLink, IconButton, Pressable, Chip, OptionRow or ChoiceCard (docs/DESIGN.md#按键); a native one belongs in BUTTON_PRIMITIVES with its reason.';

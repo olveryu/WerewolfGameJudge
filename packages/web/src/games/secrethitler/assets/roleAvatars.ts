@@ -29,3 +29,8 @@ export function getRolePortrait(roleId: string): RolePortraitImage {
 export function getBoardRolePortraits(): readonly string[] {
   return SECRETHITLER_BOARD_ROLE_PORTRAITS;
 }
+
+/** Every Secret Hitler role portrait: the pool a gacha pack's cover is drawn from. */
+export const SECRETHITLER_ROLE_PORTRAIT_IMAGES: readonly RolePortraitImage[] = Object.entries(
+  SECRETHITLER_ROLE_IMAGE_MAP,
+).map(([roleId, url]): RolePortraitImage => ({ gameType: 'secrethitler', roleId, url }));

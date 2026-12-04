@@ -83,7 +83,7 @@ describe('GachaPage query states', () => {
     render(page());
 
     expect(screen.getByText('碎片')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '抽 ×10' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '抽 ×5' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: '重新读取' })).toBeNull();
   });
 });

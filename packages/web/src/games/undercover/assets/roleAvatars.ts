@@ -27,3 +27,11 @@ export function getRolePortrait(roleId: UndercoverRole): RolePortraitImage {
 export function getBoardRolePortraits(hasBlank: boolean): readonly string[] {
   return hasBlank ? [civilian, undercover, blank] : [civilian, undercover];
 }
+
+/**
+ * The characters' portraits, the pool a gacha pack's cover is drawn from: the blank card's art is
+ * the empty placeholder card, not a character, so the cover never shows it.
+ */
+export const UNDERCOVER_ROLE_PORTRAIT_IMAGES: readonly RolePortraitImage[] = (
+  ['civilian', 'undercover'] as const
+).map(getRolePortrait);

@@ -10,6 +10,8 @@ const requestSchema = z.discriminatedUnion('operation', [
   z.strictObject({
     operation: z.literal('draw'),
     drawType: z.enum(['normal', 'golden']),
+    // A ten-draw an older client left pending still replays (the worker accepts it in phase 1);
+    // new draws are at most `MAX_MULTI_DRAW`. Tightened with the worker in phase 2.
     count: z.int().check(z.minimum(1), z.maximum(10)),
   }),
   z.strictObject({ operation: z.literal('exchange'), rewardId: z.string().check(z.minLength(1)) }),

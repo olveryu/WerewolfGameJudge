@@ -1,0 +1,1047 @@
+/*
+ * The multi-draw pack opening (PackReveal.tsx, approved prototype v4). Colours are the gacha
+ * palette's `--gacha-pack-*` / `--gacha-card-*` (gachaPalette.ts, published on the stage by
+ * `applyPackPalette`); sizes, type, shadows and timings are tokens (tokens.css). Only transform
+ * and opacity move; every loop stops under reduced motion.
+ */
+
+.pack-reveal {
+  position: fixed;
+  inset: 0;
+  outline: none;
+}
+
+.pack-reveal[data-state='closed'] {
+  animation: pack-reveal-out var(--duration-base) ease-in forwards;
+}
+
+@keyframes pack-reveal-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.pack-stage {
+  --pack-spring: ease-out;
+  --pack-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --pack-h: var(--size-pack-height);
+  --pack-w: calc(var(--pack-h) * 0.69);
+  --pack-crimp: calc(var(--pack-h) * 0.066);
+  --pack-seal: calc(var(--pack-h) * 0.12);
+
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  perspective: var(--size-pack-perspective);
+  perspective-origin: 50% 40%;
+  color: var(--gacha-pack-ivory);
+  user-select: none;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .85 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(
+      110% 65% at 50% 40%,
+      var(--gacha-pack-ink-raised) 0%,
+      var(--gacha-pack-ink) 60%,
+      var(--gacha-pack-ink-edge) 100%
+    );
+}
+
+.pack-sr {
+  position: absolute;
+  width: var(--size-hairline);
+  height: var(--size-hairline);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ───────── The bag ───────── */
+
+.pack {
+  --pack-skin: var(--gacha-pack-inkBlue-skin);
+  --pack-deep: var(--gacha-pack-inkBlue-deep);
+  --pack-accent: var(--gacha-pack-inkBlue-accent);
+  --pack-moon-1: var(--gacha-pack-inkBlue-moon-1);
+  --pack-moon-2: var(--gacha-pack-inkBlue-moon-2);
+  --pack-moon-3: var(--gacha-pack-inkBlue-moon-3);
+  --pack-wordmark-chars: 3;
+  --pack-bag-clip: none;
+
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  z-index: var(--layer-badge);
+  width: var(--pack-w);
+  height: var(--pack-h);
+  translate: -50% -50%;
+  transform-style: preserve-3d;
+}
+
+.pack-sway {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
+.pack-floor {
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  top: calc(100% + var(--space-large));
+  height: var(--space-xlarge);
+  border-radius: var(--radius-ellipse);
+  background: radial-gradient(closest-side, var(--gacha-pack-black-a60), transparent);
+  filter: blur(4px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pack-sway {
+    animation: pack-sway var(--duration-gacha-pack-sway) ease-in-out infinite;
+  }
+
+  .pack-sway[data-paused='true'] {
+    animation-play-state: paused;
+  }
+
+  .pack-floor {
+    animation: pack-floor var(--duration-gacha-pack-sway) ease-in-out infinite;
+  }
+}
+
+@keyframes pack-sway {
+  0%,
+  100% {
+    transform: rotateY(-7deg) rotateX(3deg) rotateZ(-1.2deg);
+  }
+
+  50% {
+    transform: rotateY(7deg) rotateX(-2deg) rotateZ(1.2deg);
+  }
+}
+
+@keyframes pack-floor {
+  50% {
+    transform: scaleX(0.9);
+    opacity: 0.8;
+  }
+}
+
+/* The bag's outline (crimped top and bottom, sides drawn in a little) is the tear's clip-path. */
+.pack-bag,
+.pack-strip {
+  position: absolute;
+  inset: 0;
+  background-color: var(--pack-skin);
+}
+
+.pack-bag {
+  clip-path: var(--pack-bag-clip);
+}
+
+/* The torn strip: the same skin, clipped to the torn length, curling about the tear's tip. */
+.pack-strip {
+  --pack-strip-clip: none;
+  --pack-strip-origin: 0 0;
+  --pack-strip-transform: none;
+  --pack-strip-brightness: 1;
+
+  z-index: var(--layer-badge);
+  visibility: hidden;
+  pointer-events: none;
+  clip-path: var(--pack-strip-clip);
+  transform-origin: var(--pack-strip-origin);
+  transform: var(--pack-strip-transform);
+  filter: brightness(var(--pack-strip-brightness));
+}
+
+.pack-strip[data-torn='true'] {
+  visibility: visible;
+}
+
+.pack-strip-edge {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.pack-strip-edge polyline {
+  fill: none;
+  stroke: var(--gacha-pack-flap-edge-a75);
+  stroke-width: 1.2;
+}
+
+.pack-tear {
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-raised);
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.pack-tear[data-torn='false'] {
+  visibility: hidden;
+}
+
+.pack-slit-stop-1 {
+  stop-color: var(--gacha-pack-slit-1);
+}
+
+.pack-slit-stop-2 {
+  stop-color: var(--gacha-pack-slit-2);
+}
+
+.pack-slit-stop-3 {
+  stop-color: var(--gacha-pack-slit-3);
+}
+
+.pack-leak-stop {
+  stop-color: var(--gacha-pack-light-a55);
+}
+
+.pack-slit-back,
+.pack-slit-front {
+  fill: none;
+  stroke-linejoin: round;
+}
+
+.pack-slit-back {
+  stroke: var(--gacha-pack-black-a45);
+  stroke-width: 1;
+}
+
+.pack-slit-front {
+  stroke: var(--gacha-pack-flap-edge-a75);
+  stroke-width: 1.2;
+}
+
+.pack-print {
+  position: absolute;
+  inset: var(--pack-crimp) 0;
+  opacity: 0.2;
+  background-color: var(--pack-accent);
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64' fill='white'%3E%3Cpath d='M14 6a8 8 0 1 0 8 11 6 6 0 1 1-8-11z'/%3E%3Cpath d='M46 8l1.6 4.4L52 14l-4.4 1.6L46 20l-1.6-4.4L40 14l4.4-1.6z'/%3E%3Cg stroke='white' stroke-width='2.2' stroke-linecap='round' fill='none'%3E%3Cpath d='M34 52l10-16M40 55l10-16M46 58l10-16'/%3E%3C/g%3E%3Ccircle cx='10' cy='48' r='1.6'/%3E%3C/svg%3E");
+  mask-size: 58px 58px;
+}
+
+.pack-crimp {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--pack-crimp);
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      var(--gacha-pack-white-a18) 0 1.5px,
+      var(--gacha-pack-black-a16) 1.5px 3px,
+      transparent 3px 5px
+    ),
+    linear-gradient(
+      180deg,
+      var(--gacha-pack-black-a12),
+      var(--gacha-pack-white-a10) 45%,
+      var(--gacha-pack-black-a16)
+    );
+}
+
+.pack-crimp[data-edge='top'] {
+  top: 0;
+}
+
+.pack-crimp[data-edge='bottom'] {
+  bottom: 0;
+}
+
+.pack-gloss {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(
+      90deg,
+      transparent 3%,
+      var(--gacha-pack-white-a60) 4%,
+      var(--gacha-pack-white-a20) 6.5%,
+      transparent 10%
+    ),
+    linear-gradient(90deg, transparent 86%, var(--gacha-pack-white-a20) 92%, transparent 96%),
+    radial-gradient(90% 55% at 32% 28%, var(--gacha-pack-white-a18), transparent 62%),
+    linear-gradient(180deg, transparent 55%, var(--gacha-pack-black-a16) 92%);
+}
+
+.pack-gold-frame {
+  display: none;
+  position: absolute;
+  inset: calc(var(--pack-seal) + 7px) 5.5% calc(var(--pack-crimp) + 6px);
+  border: 1.5px solid var(--gacha-pack-gold);
+  border-radius: var(--radius-tight);
+  box-shadow:
+    var(--shadow-pack-ring-wide) var(--gacha-pack-black-a18),
+    var(--shadow-pack-ring-bold) var(--gacha-pack-gold-a35);
+}
+
+.pack[data-pool='golden'] .pack-gold-frame {
+  display: block;
+}
+
+.pack[data-pool='golden'] .pack-crimp {
+  background-color: var(--gacha-pack-gold-a62);
+}
+
+.pack-tearmark {
+  position: absolute;
+  left: 12%;
+  top: calc(var(--pack-crimp) + 5px);
+  z-index: var(--layer-raised);
+  font-size: var(--font-pack-label);
+  font-weight: var(--weight-bold);
+  letter-spacing: 2.5px;
+  color: var(--gacha-pack-white-a88);
+}
+
+.pack-wordmark {
+  position: absolute;
+  left: 11%;
+  top: calc(var(--pack-crimp) + 10%);
+  font-family: var(--font-family-pack-serif);
+  font-size: min(
+    calc(var(--pack-w) * 0.15),
+    calc((var(--pack-w) * 0.79 - 62px) / var(--pack-wordmark-chars) - 3px)
+  );
+  font-weight: var(--weight-bold);
+  line-height: var(--line-pack-wordmark);
+  letter-spacing: 3px;
+  white-space: nowrap;
+  color: var(--gacha-pack-ivory);
+  text-shadow: 0 2px 0 var(--pack-deep);
+}
+
+.pack-variant {
+  position: absolute;
+  right: 10%;
+  top: calc(var(--pack-crimp) + 11.6%);
+  font-size: var(--font-caption);
+  font-weight: var(--weight-bold);
+  letter-spacing: 3px;
+  color: var(--gacha-pack-white-a88);
+}
+
+.pack[data-pool='golden'] .pack-wordmark {
+  color: var(--gacha-pack-gold-text);
+}
+
+.pack[data-pool='golden'] .pack-variant {
+  top: calc(var(--pack-crimp) + 10.6%);
+  padding: var(--space-micro) var(--space-tight);
+  border: 1px solid var(--gacha-pack-gold-text-a80);
+  border-radius: var(--radius-pill);
+  color: var(--gacha-pack-gold-text);
+}
+
+.pack-mascot {
+  position: absolute;
+  left: 13%;
+  right: 13%;
+  top: 30%;
+  aspect-ratio: 1;
+  filter: drop-shadow(var(--shadow-pack-art) var(--gacha-pack-black-a45));
+}
+
+.pack-moon {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.pack-moon-stop-1 {
+  stop-color: var(--pack-moon-1);
+}
+
+.pack-moon-stop-2 {
+  stop-color: var(--pack-moon-2);
+}
+
+.pack-moon-stop-3 {
+  stop-color: var(--pack-moon-3);
+}
+
+.pack-halo-stop {
+  stop-color: var(--pack-moon-1);
+}
+
+.pack-moon-craters {
+  fill: var(--pack-moon-3);
+  opacity: 0.35;
+}
+
+.pack-portrait {
+  position: absolute;
+  left: 4%;
+  bottom: -6%;
+  width: 92%;
+  filter: drop-shadow(var(--shadow-pack-portrait) var(--gacha-pack-black-a60));
+}
+
+.pack-foot {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: calc(var(--pack-crimp) + 3.4%);
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--font-secondary);
+  color: var(--gacha-pack-white-a88);
+}
+
+/* The light out of the slit. */
+.pack-light {
+  position: absolute;
+  left: -14%;
+  right: -14%;
+  bottom: calc(100% - var(--pack-crimp) - var(--pack-h) * 0.03);
+  height: calc(var(--pack-h) * 0.95);
+  opacity: 0;
+  transform-origin: 50% 100%;
+  pointer-events: none;
+  background: radial-gradient(
+    closest-side at 50% 82%,
+    var(--gacha-pack-light-a55),
+    var(--gacha-pack-light-a12) 55%,
+    var(--gacha-pack-light-a0)
+  );
+}
+
+/* The press: over the whole bag (and a margin), in front of its 3D layers. */
+.pack-hit {
+  position: absolute;
+  inset: -20px -14px -10px;
+  z-index: var(--layer-dialog-close);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+  transform: translateZ(80px);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pack-hit:focus-visible {
+  outline: 2px solid var(--gacha-pack-ivory);
+  outline-offset: 4px;
+}
+
+.pack-ash,
+.pack-shred {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: var(--layer-dialog-close);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.pack-ash {
+  --ash-color: var(--gacha-pack-ash-1);
+  --ash-width: 6;
+  --ash-height: 4;
+
+  left: 50%;
+  top: 40%;
+  width: calc(var(--ash-width) * 1px);
+  height: calc(var(--ash-height) * 1px);
+  border-radius: var(--radius-ellipse);
+  background: var(--ash-color);
+}
+
+.pack-ash-ember {
+  background: var(--gacha-pack-ember);
+  box-shadow: var(--shadow-pack-ember) var(--gacha-pack-ember-a80);
+}
+
+.pack-shred {
+  --shred-width: 6;
+  --shred-height: 3;
+
+  width: calc(var(--shred-width) * 1px);
+  height: calc(var(--shred-height) * 1px);
+  background: var(--pack-skin);
+}
+
+.pack-shred-dust {
+  border-radius: var(--radius-round);
+  background: var(--gacha-pack-ivory-a55);
+}
+
+/* ───────── The cards ───────── */
+
+.pack-cards {
+  --pack-card-scale: 1;
+  --card-w: calc(var(--size-pack-card-width) * var(--pack-card-scale));
+  --card-h: calc(var(--card-w) * 1.38);
+
+  position: absolute;
+  left: 50%;
+  top: calc(50% - 30px);
+  z-index: var(--layer-raised);
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+}
+
+.pack-card {
+  --slot-x: 0;
+  --slot-y: 0;
+  --slot-rot: 0;
+  --card-layer: 1;
+  --card-index: 0;
+  --rx: 0;
+  --ry: 0;
+  --px: 50;
+  --py: 50;
+  --hyp: 0;
+  --lift: 1;
+  --holo: 0;
+  --sparkle: 0;
+  --card-ink: var(--gacha-pack-ivory);
+  --card-ink-muted: var(--gacha-pack-ivory-muted);
+  --card-chip: var(--gacha-pack-ivory-a14);
+  --card-rule: var(--gacha-pack-ivory-a20);
+  --card-face: var(--gacha-card-moss-face);
+  --card-edge: var(--gacha-card-moss-edge);
+  --card-edge-dark: var(--gacha-card-moss-edge-dark);
+
+  position: absolute;
+  left: calc(var(--card-w) / -2);
+  top: calc(var(--card-h) / -2);
+  z-index: var(--card-layer);
+  width: var(--card-w);
+  height: var(--card-h);
+  opacity: 0;
+  transform-style: preserve-3d;
+  transform: translate(calc(var(--slot-x) * var(--card-w)), calc(var(--slot-y) * var(--card-h)))
+    rotate(calc(var(--slot-rot) * 1deg));
+  touch-action: none;
+  outline: none;
+}
+
+.pack-card .pack-card-window {
+  background: radial-gradient(
+    90% 80% at 50% 35%,
+    var(--gacha-card-moss-art-light),
+    var(--gacha-card-moss-art-dark)
+  );
+}
+
+.pack-card[data-landed='true'] {
+  opacity: 1;
+}
+
+.pack-card-bob,
+.pack-card-tilt {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+.pack-card-tilt {
+  transform: rotateX(calc(var(--rx) * 1deg)) rotateY(calc(var(--ry) * 1deg)) scale(var(--lift));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pack-card[data-landed='true'] .pack-card-bob {
+    animation: pack-card-bob var(--duration-gacha-card-bob) ease-in-out infinite;
+    animation-delay: calc(var(--card-index) * var(--duration-gacha-card-bob-offset) * -1);
+  }
+
+  .pack-card-tilt,
+  .pack-card-pop {
+    transition: transform var(--duration-gacha-card-settle) var(--pack-spring);
+  }
+
+  .pack-card[data-dragging='true'] .pack-card-tilt {
+    transition: transform var(--duration-fast) linear;
+  }
+}
+
+@keyframes pack-card-bob {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+
+  50% {
+    translate: 0 -4px;
+  }
+}
+
+.pack-card-face,
+.pack-card-slab,
+.pack-card-gloss,
+.pack-card-foil,
+.pack-card-glare,
+.pack-card-glitter {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-card);
+}
+
+.pack-card-slab {
+  background: var(--card-edge-dark);
+  transform: translateZ(-3px);
+}
+
+.pack-card-face {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: var(--space-small) var(--space-small) 0;
+  background: var(--card-face);
+  box-shadow:
+    var(--shadow-pack-rim-top) var(--gacha-pack-white-a34),
+    var(--shadow-pack-ring-thin) var(--card-edge),
+    var(--shadow-pack-card) var(--gacha-pack-black-a45),
+    var(--shadow-pack-card-near) var(--gacha-pack-black-a18);
+}
+
+.pack-card:focus-visible .pack-card-face {
+  outline: 2px solid var(--gacha-pack-ivory);
+  outline-offset: 3px;
+}
+
+.pack-card-window {
+  position: relative;
+  flex: none;
+  height: var(--size-pack-card-window);
+  overflow: hidden;
+  border-radius: var(--radius-card-nested);
+  box-shadow:
+    var(--shadow-pack-ring-hair) var(--gacha-pack-black-a12),
+    var(--shadow-pack-window-inner) var(--gacha-pack-black-a16);
+}
+
+.pack-card-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-tight);
+  margin-top: var(--space-small);
+}
+
+.pack-card-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-family-pack-serif);
+  font-size: var(--font-pack-card-name);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-subtitle);
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  color: var(--card-ink);
+}
+
+.pack-card-kind {
+  flex: none;
+  padding: var(--space-micro) var(--space-small);
+  border-radius: var(--radius-pill);
+  background: var(--card-chip);
+  font-size: var(--font-caption-small);
+  font-weight: var(--weight-bold);
+  letter-spacing: 1px;
+  color: var(--card-ink);
+}
+
+.pack-card-rule {
+  position: relative;
+  flex: none;
+  height: 1px;
+  margin-top: var(--space-small);
+  background: var(--card-rule);
+}
+
+.pack-card-meta {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  padding: 0 var(--space-micro) var(--space-small);
+  font-size: var(--font-pack-label);
+  font-weight: var(--weight-bold);
+  color: var(--card-ink-muted);
+}
+
+.pack-card-new {
+  letter-spacing: 0.5px;
+  color: var(--gacha-pack-new-text);
+}
+
+/* The art pops out of its window once landed; seat art and stills sit centred in the window. */
+.pack-card-pop {
+  position: absolute;
+  left: var(--space-small);
+  right: var(--space-small);
+  top: var(--space-small);
+  height: calc((var(--card-h) - var(--space-small)) * 0.57);
+  pointer-events: none;
+  transform: translateZ(0.5px);
+  clip-path: inset(-14% 0 0 0 round 12px);
+}
+
+.pack-card[data-landed='true'] .pack-card-pop {
+  transform: translateZ(calc(var(--card-w) * 0.13));
+}
+
+.pack-card-art {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.pack-card-art[data-art='avatar'] > * {
+  width: 62%;
+  aspect-ratio: 1;
+}
+
+.pack-card-art[data-art='name'] {
+  padding: 0 var(--space-small);
+  font-size: var(--font-title);
+  font-weight: var(--weight-bold);
+  text-align: center;
+}
+
+.pack-card-still {
+  width: auto;
+  height: 96%;
+  max-width: 96%;
+  object-fit: contain;
+  filter: drop-shadow(var(--shadow-pack-card-near) var(--gacha-pack-black-a30));
+}
+
+.pack-card-art[data-art='frame'] {
+  grid-template-areas: 'stack';
+}
+
+.pack-card-framed,
+.pack-card-frame {
+  grid-area: stack;
+  width: 56%;
+  aspect-ratio: 1;
+}
+
+.pack-card-frame {
+  overflow: visible;
+}
+
+.pack-card-pity {
+  position: absolute;
+  right: var(--space-medium);
+  top: var(--space-medium);
+  z-index: var(--layer-badge);
+  padding: var(--space-micro) var(--space-small);
+  border-radius: var(--radius-pill);
+  background: var(--gacha-pack-ivory);
+  font-size: var(--font-pack-label);
+  font-weight: var(--weight-bold);
+  color: var(--gacha-pack-ink);
+  transform: translateZ(calc(var(--card-w) * 0.14));
+}
+
+/* Sheen: every card has one diagonal glint; foil and glitter grow with the tier. */
+.pack-card-gloss,
+.pack-card-foil,
+.pack-card-glare,
+.pack-card-glitter {
+  pointer-events: none;
+  transform: translateZ(1px);
+}
+
+.pack-card-gloss {
+  mix-blend-mode: soft-light;
+  background: linear-gradient(
+    115deg,
+    transparent calc(var(--px) * 0.6% + 8%),
+    var(--gacha-pack-white-a34) calc(var(--px) * 0.6% + 16%),
+    transparent calc(var(--px) * 0.6% + 26%)
+  );
+}
+
+.pack-card-foil {
+  opacity: calc(var(--holo) * (0.3 + var(--hyp) * 0.7));
+  mix-blend-mode: color-dodge;
+  background: repeating-linear-gradient(
+    110deg,
+    var(--gacha-card-foil-1) 0%,
+    var(--gacha-card-foil-2) 4%,
+    var(--gacha-card-foil-3) 8%,
+    var(--gacha-card-foil-4) 12%,
+    var(--gacha-card-foil-5) 16%,
+    var(--gacha-card-foil-1) 20%
+  );
+  background-size: 300% 300%;
+  background-position: calc(var(--px) * 1%) calc(var(--py) * 1%);
+  mask-image: radial-gradient(
+    120% 90% at calc(var(--px) * 1%) calc(var(--py) * 1%),
+    var(--gacha-pack-white) 10%,
+    var(--gacha-pack-white-a34) 60%,
+    var(--gacha-pack-white-a18)
+  );
+}
+
+.pack-card-glare {
+  opacity: calc(0.1 + var(--hyp) * 0.5);
+  mix-blend-mode: overlay;
+  background: radial-gradient(
+    farthest-corner circle at calc(var(--px) * 1%) calc(var(--py) * 1%),
+    var(--gacha-card-glare-a45),
+    var(--gacha-card-glare-a0) 42%
+  );
+}
+
+.pack-card-glitter {
+  opacity: calc(var(--sparkle) * (0.4 + var(--hyp) * 0.6));
+  mix-blend-mode: screen;
+  background-image:
+    radial-gradient(1.2px 1.2px at 12% 18%, var(--gacha-pack-white) 50%, transparent),
+    radial-gradient(1px 1px at 33% 72%, var(--gacha-pack-white) 50%, transparent),
+    radial-gradient(1.4px 1.4px at 58% 30%, var(--gacha-pack-white) 50%, transparent),
+    radial-gradient(1px 1px at 80% 64%, var(--gacha-pack-white) 50%, transparent),
+    radial-gradient(1.2px 1.2px at 90% 12%, var(--gacha-pack-white) 50%, transparent),
+    radial-gradient(1px 1px at 22% 90%, var(--gacha-pack-white) 50%, transparent);
+  background-size: 46px 46px;
+}
+
+/* Holo stays still except under the finger and on landed legendary and mythic cards. */
+.pack-card[data-dragging='false']:not([data-rarity='legendary'], [data-rarity='mythic'])
+  .pack-card-foil,
+.pack-card[data-dragging='false']:not([data-rarity='legendary'], [data-rarity='mythic'])
+  .pack-card-glitter {
+  --hyp: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pack-card-foil,
+  .pack-card-glare {
+    transition: opacity var(--duration-slow);
+  }
+}
+
+/* Common cards take their item's colour family; the higher tiers their tier's own face. */
+.pack-card[data-color='wine'] {
+  --card-face: var(--gacha-card-wine-face);
+  --card-edge: var(--gacha-card-wine-edge);
+  --card-edge-dark: var(--gacha-card-wine-edge-dark);
+}
+
+.pack-card[data-color='wine'] .pack-card-window {
+  background: radial-gradient(
+    90% 80% at 50% 35%,
+    var(--gacha-card-wine-art-light),
+    var(--gacha-card-wine-art-dark)
+  );
+}
+
+.pack-card[data-color='indigo'] {
+  --card-face: var(--gacha-card-indigo-face);
+  --card-edge: var(--gacha-card-indigo-edge);
+  --card-edge-dark: var(--gacha-card-indigo-edge-dark);
+}
+
+.pack-card[data-color='indigo'] .pack-card-window {
+  background: radial-gradient(
+    90% 80% at 50% 35%,
+    var(--gacha-card-indigo-art-light),
+    var(--gacha-card-indigo-art-dark)
+  );
+}
+
+.pack-card[data-color='ochre'] {
+  --card-face: var(--gacha-card-ochre-face);
+  --card-edge: var(--gacha-card-ochre-edge);
+  --card-edge-dark: var(--gacha-card-ochre-edge-dark);
+}
+
+.pack-card[data-color='ochre'] .pack-card-window {
+  background: radial-gradient(
+    90% 80% at 50% 35%,
+    var(--gacha-card-ochre-art-light),
+    var(--gacha-card-ochre-art-dark)
+  );
+}
+
+.pack-card[data-color='teal'] {
+  --card-face: var(--gacha-card-teal-face);
+  --card-edge: var(--gacha-card-teal-edge);
+  --card-edge-dark: var(--gacha-card-teal-edge-dark);
+}
+
+.pack-card[data-color='teal'] .pack-card-window {
+  background: radial-gradient(
+    90% 80% at 50% 35%,
+    var(--gacha-card-teal-art-light),
+    var(--gacha-card-teal-art-dark)
+  );
+}
+
+.pack-card[data-rarity='rare'] {
+  --holo: 0.28;
+  --card-edge: var(--gacha-card-rare-edge);
+  --card-edge-dark: var(--gacha-card-rare-edge-dark);
+}
+
+.pack-card[data-rarity='rare'] .pack-card-face {
+  background: linear-gradient(
+    160deg,
+    var(--gacha-card-rare-face-1) 0%,
+    var(--gacha-card-rare-face-2) 55%,
+    var(--gacha-card-rare-face-3) 100%
+  );
+}
+
+.pack-card[data-rarity='rare'] .pack-card-window {
+  background: radial-gradient(
+    100% 85% at 50% 30%,
+    var(--gacha-card-rare-art-1),
+    var(--gacha-card-rare-art-2) 80%
+  );
+}
+
+.pack-card[data-rarity='epic'] {
+  --holo: 0.38;
+  --sparkle: 0.15;
+  --card-edge: var(--gacha-card-epic-edge);
+  --card-edge-dark: var(--gacha-card-epic-edge-dark);
+}
+
+.pack-card[data-rarity='epic'] .pack-card-face {
+  background: linear-gradient(
+    160deg,
+    var(--gacha-card-epic-face-1) 0%,
+    var(--gacha-card-epic-face-2) 50%,
+    var(--gacha-card-epic-face-3) 100%
+  );
+}
+
+.pack-card[data-rarity='epic'] .pack-card-window {
+  background: radial-gradient(
+    100% 85% at 50% 30%,
+    var(--gacha-card-epic-art-1),
+    var(--gacha-card-epic-art-2) 80%
+  );
+}
+
+.pack-card[data-rarity='legendary'] {
+  --holo: 0.5;
+  --sparkle: 0.6;
+  --card-ink-muted: var(--gacha-card-legendary-caption);
+  --card-chip: var(--gacha-pack-gold-a35);
+  --card-rule: var(--gacha-pack-gold-a40);
+  --card-edge: var(--gacha-card-legendary-edge);
+  --card-edge-dark: var(--gacha-card-legendary-edge-dark);
+}
+
+.pack-card[data-rarity='legendary'] .pack-card-face {
+  background: linear-gradient(
+    165deg,
+    var(--gacha-card-legendary-face-1) 0%,
+    var(--gacha-card-legendary-face-2) 50%,
+    var(--gacha-card-legendary-face-3) 100%
+  );
+  box-shadow:
+    var(--shadow-pack-ring) var(--card-edge),
+    var(--shadow-pack-ring-wide) var(--gacha-pack-gold-a35),
+    var(--shadow-pack-card) var(--gacha-pack-black-a60),
+    var(--shadow-pack-card-near) var(--gacha-pack-black-a30);
+}
+
+.pack-card[data-rarity='legendary'] .pack-card-window {
+  background: radial-gradient(
+    110% 90% at 50% 30%,
+    var(--gacha-card-legendary-art-1),
+    var(--gacha-card-legendary-art-2) 80%
+  );
+}
+
+.pack-card[data-rarity='mythic'] {
+  --holo: 0.7;
+  --sparkle: 0.8;
+  --card-ink: var(--gacha-card-mythic-text);
+  --card-ink-muted: var(--gacha-card-mythic-caption);
+  --card-chip: var(--gacha-pack-ivory-a14);
+  --card-rule: var(--gacha-pack-ivory-a28);
+  --card-edge: var(--gacha-card-mythic-edge);
+  --card-edge-dark: var(--gacha-card-mythic-edge-dark);
+}
+
+.pack-card[data-rarity='mythic'] .pack-card-face {
+  background-color: var(--gacha-card-mythic-face-3);
+  background-image:
+    radial-gradient(
+      65% 45% at 50% 30%,
+      var(--gacha-card-mythic-glow-a55),
+      var(--gacha-card-mythic-glow-a0) 70%
+    ),
+    repeating-conic-gradient(
+      from 0deg at 50% 30%,
+      var(--gacha-card-mythic-face-1) 0deg 6deg,
+      var(--gacha-card-mythic-face-2) 6deg 12deg
+    );
+  box-shadow:
+    var(--shadow-pack-ring-mid) var(--card-edge),
+    var(--shadow-pack-ring-bold) var(--gacha-pack-ivory-a28),
+    var(--glow-pack-mythic) var(--gacha-card-mythic-glow-a35),
+    var(--shadow-pack-card) var(--gacha-pack-black-a60);
+}
+
+.pack-card[data-rarity='mythic'] .pack-card-window {
+  background-image:
+    radial-gradient(
+      55% 55% at 50% 42%,
+      var(--gacha-card-mythic-art-glow-a70),
+      var(--gacha-card-mythic-art-glow-a0) 70%
+    ),
+    repeating-conic-gradient(
+      from 4deg at 50% 45%,
+      var(--gacha-card-mythic-art-1) 0 7deg,
+      var(--gacha-card-mythic-art-2) 7deg 14deg
+    );
+}
+
+.pack-card-plate {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 44%;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    var(--gacha-card-mythic-plate-a0),
+    var(--gacha-card-mythic-plate-a82) 28%,
+    var(--gacha-card-mythic-plate)
+  );
+}
+
+/* ───────── The key ───────── */
+
+.pack-key {
+  position: absolute;
+  left: 50%;
+  bottom: max(var(--space-large), 4.5svh, env(safe-area-inset-bottom));
+  z-index: var(--layer-dialog-close);
+  translate: -50% 0;
+  min-width: 132px;
+}
+
+.pack-key > * {
+  width: 100%;
+}

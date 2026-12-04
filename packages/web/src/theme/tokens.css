@@ -23,6 +23,12 @@
 
   /* Code, ids and copied values: the one monospace stack. */
   --font-family-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* The gacha pack's printed type: its wordmark and card names (ink-on-paper). */
+  --font-family-pack-serif: 'Songti SC', 'Noto Serif CJK SC', 'Source Han Serif SC', serif;
+  --font-pack-card-name: clamp(17px, calc(var(--size-pack-card-width) * 0.115), 21px);
+  --font-pack-label: 11px;
+  /* The pack wordmark's line box is its own glyph height (the size is fitted to the bag). */
+  --line-pack-wordmark: 1;
 
   /* Typography: size / line height pairs */
   --font-caption-small: 10px;
@@ -92,6 +98,13 @@
   --size-avatar-xl: 80px;
   /* A role card's portrait (and its no-art placeholder): a share of the card's width. */
   --size-role-portrait-card: 38%;
+  /* Gacha pack opening (features/gacha/pack): the bag by the viewport height, the cards by its
+   * width (390px → 176px), seen from one perspective; the bag's crimp and seal bands. */
+  --size-pack-height: min(420px, 56svh, 118vw);
+  --size-pack-card-width: min(176px, 45vw);
+  --size-pack-perspective: 1400px;
+  /* A pack card's art window: its share of the card height. */
+  --size-pack-card-window: 57%;
   --size-icon-xs: 12px;
   --size-icon-sm: 16px;
   --size-icon-md: 20px;
@@ -167,6 +180,23 @@
   --glow-seat-ring: 0 0 8px;
   --glow-seat-ring-framed: 0 0 10px;
   --glow-badge: 0 0 6px;
+  /* Gacha pack opening: drop shadows under the bag's art and the cards (colour at the use site). */
+  --shadow-pack-art: 0 8px 16px;
+  --shadow-pack-portrait: 0 6px 10px;
+  --shadow-pack-card: 0 14px 26px -8px;
+  --shadow-pack-card-near: 0 2px 6px;
+  --shadow-pack-key: 0 6px 20px;
+  --shadow-pack-ember: 0 0 6px 1px;
+  --glow-pack-mythic: 0 0 22px;
+  /* The pack cards' printed edges and the art window's inner shade (inset rings, widest last). */
+  --shadow-pack-rim-top: inset 0 1px 0;
+  --shadow-pack-ring-hair: inset 0 0 0 1px;
+  --shadow-pack-ring-thin: inset 0 0 0 1.5px;
+  --shadow-pack-ring: inset 0 0 0 2px;
+  --shadow-pack-ring-mid: inset 0 0 0 2.5px;
+  --shadow-pack-ring-wide: inset 0 0 0 3px;
+  --shadow-pack-ring-bold: inset 0 0 0 4px;
+  --shadow-pack-window-inner: inset 0 2px 8px;
   --surface-button-shadow-pressed: var(--surface-button-pressed-offset) var(--color-border);
   --surface-header-shadow: var(--surface-panel-shadow);
   --surface-drawing-shadow: var(--surface-panel-shadow);
@@ -203,14 +233,19 @@
    * script also times (the dice cup's shake) are published from
    * TypeScript by `applyMotionTokens` (theme/motion.ts) instead.
    */
-  /* Gacha: the rarer the result, the longer its reveal (single draw, then the ten-draw grid). */
+  /* Gacha: the rarer the result, the longer its reveal (the single draw). */
   --duration-gacha-common: 200ms;
   --duration-gacha-rare: 300ms;
   --duration-gacha-epic: 500ms;
   --duration-gacha-mythic: 600ms;
   --delay-gacha-mythic: 200ms;
-  --duration-gacha-ten-cell: 300ms;
-  --duration-gacha-ten-cell-high: 500ms;
+  /* The multi-draw pack: the sealed bag's sway, a landed card's bob, a card settling back after
+   * a tilt, and the opening's fade out when it closes. */
+  --duration-gacha-pack-sway: 5200ms;
+  --duration-gacha-card-bob: 5600ms;
+  /* How far apart in their bob neighbouring landed cards are (so they never bob in step). */
+  --duration-gacha-card-bob-offset: 1100ms;
+  --duration-gacha-card-settle: 700ms;
   /* The gacha draw key's shimmer sweep, faster on the golden ticket. */
   --duration-gacha-shimmer: 3000ms;
   --duration-gacha-shimmer-golden: 2200ms;

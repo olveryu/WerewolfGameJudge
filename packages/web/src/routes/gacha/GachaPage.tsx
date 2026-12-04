@@ -1,10 +1,11 @@
 /**
  * Gacha: the capsule machine on top, the ticket tabs, counts, pity and draw
- * button below. A single draw reveals one card; a multi-draw shows the grouped results.
+ * button below. A single draw plays the machine and reveals one card; a multi-draw opens a card
+ * pack (`features/gacha/pack`) the moment it is asked for, whose dealt cards are its results.
  */
 import './GachaPage.css';
 
-import { PITY_THRESHOLD } from '@game-judge/game-engine/product/rewards';
+import { MAX_MULTI_DRAW, PITY_THRESHOLD } from '@game-judge/game-engine/product/rewards';
 import { useQueryClient } from '@tanstack/react-query';
 import { Suspense, use, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -22,6 +23,7 @@ import { GUEST_GROWTH_NOTICE } from '@/features/auth/guestPolicy';
 import { requestLogin } from '@/features/auth/loginRequests';
 import CapsuleMachine, { type CapsuleMachineHandle } from '@/features/gacha/machine/CapsuleMachine';
 import { PHASE } from '@/features/gacha/machine/gachaConstants';
+import { PackReveal } from '@/features/gacha/pack/PackReveal';
 import { useDrawMutation, usePendingGachaOperation } from '@/features/gacha/queries/gachaMutations';
 import { useGachaStatusQuery } from '@/features/gacha/queries/useGachaQuery';
 import type { DrawResultItem } from '@/features/gacha/services/gachaApi';
@@ -39,12 +41,9 @@ import { DrawButton } from './components/DrawButton';
 import { PityProgressBar } from './components/PityProgressBar';
 import { RateDisclosureModal } from './components/RateDisclosureModal';
 import { SingleResultReveal } from './components/SingleResultReveal';
-import { TenResultOverlay } from './components/TenResultOverlay';
 import { parseTicketTab, type TicketTab, TicketTabList } from './components/TicketTabBar';
 import { GACHA_PALETTE_VARS } from './gachaPalette';
-import { useDrawPresentation } from './useDrawPresentation';
-
-const MAX_MULTI_DRAW = 10;
+import { type PackOpening, useDrawPresentation } from './useDrawPresentation';
 
 function withRoomCode(path: string, roomCode: string | undefined): string {
   return roomCode === undefined ? path : `${path}/${roomCode}`;
@@ -58,47 +57,51 @@ function requestDrawLogin(isGuest: boolean): void {
   );
 }
 
-interface GachaResultsProps {
+interface SingleResultProps {
   open: boolean;
   onExitComplete: () => void;
-  results: readonly DrawResultItem[];
-  drawType: TicketTab;
+  item: DrawResultItem;
   onDismiss: () => void;
   onGoEquip: () => void;
 }
 
-/** The result dialog for the finished draw; suspends until the product UI modules load. */
-function GachaResults({
-  open,
-  onExitComplete,
-  results,
-  drawType,
-  onDismiss,
-  onGoEquip,
-}: GachaResultsProps) {
+/** The single draw's result card; suspends until the product UI modules load. */
+function SingleResult({ open, onExitComplete, item, onDismiss, onGoEquip }: SingleResultProps) {
   const productUi = use(loadClientProductUi());
-  const [single] = results;
-  if (results.length === 1 && single) {
-    return (
-      <SingleResultReveal
-        open={open}
-        onExitComplete={onExitComplete}
-        item={single}
-        productUi={productUi}
-        onDismiss={onDismiss}
-        onGoEquip={onGoEquip}
-      />
-    );
-  }
   return (
-    <TenResultOverlay
+    <SingleResultReveal
       open={open}
       onExitComplete={onExitComplete}
-      results={results}
-      drawType={drawType}
+      item={item}
       productUi={productUi}
-      onClose={onDismiss}
+      onDismiss={onDismiss}
       onGoEquip={onGoEquip}
+    />
+  );
+}
+
+interface MultiResultProps {
+  open: boolean;
+  onExitComplete: () => void;
+  opening: PackOpening;
+  onLanded: () => void;
+  onClose: () => void;
+}
+
+/** The multi-draw's pack; suspends until the product UI modules load. */
+function MultiResult({ open, onExitComplete, opening, onLanded, onClose }: MultiResultProps) {
+  const productUi = use(loadClientProductUi());
+  return (
+    <PackReveal
+      open={open}
+      onExitComplete={onExitComplete}
+      pool={opening.drawType}
+      count={opening.count}
+      results={opening.results}
+      reopened={opening.reopened}
+      productUi={productUi}
+      onLanded={onLanded}
+      onClose={onClose}
     />
   );
 }
@@ -135,12 +138,18 @@ function GachaSession() {
     !reducedMotion && isAmbientAnimationActive,
     () => machineRef.current?.cancelAnimation(),
   );
-  // The results leave showing the finished draw while their exit plays.
-  const shownResults = useOverlayContent(
-    presentation.phase === 'results' && presentation.results.length > 0
-      ? presentation.results
-      : null,
+  const isMultiDraw = presentation.count > 1;
+  // The single result leaves showing the finished draw while its exit plays.
+  const singleResult = useOverlayContent(
+    !isMultiDraw && presentation.phase === 'results' ? (presentation.results[0] ?? null) : null,
   );
+  // The pack is up from the request until 收下; it is the same opening until then.
+  const packOpen =
+    isMultiDraw &&
+    (presentation.phase === 'requesting' ||
+      presentation.phase === 'animating' ||
+      presentation.phase === 'results');
+  const packOpening = useOverlayContent(packOpen ? presentation.opening : null);
   const [activeTab, setActiveTab] = useState<TicketTab>('normal');
   const [showRates, setShowRates] = useState(false);
 
@@ -165,14 +174,16 @@ function GachaSession() {
     }
     if (busy) return;
     setCurrentDrawType(drawType);
-    begin();
-    if (!reducedMotion) machineRef.current?.startAnimation(count);
+    begin(drawType, count);
+    // The machine plays only the single draw; a multi-draw is the pack's.
+    const playsMachine = count === 1 && !reducedMotion;
+    if (playsMachine) machineRef.current?.startAnimation();
     draw(
       { drawType, count },
       {
         onSuccess: (data) => {
           accept(data.results);
-          if (!reducedMotion) machineRef.current?.setResults(data.results.map((r) => r.rarity));
+          if (playsMachine) machineRef.current?.setResults(data.results.map((r) => r.rarity));
         },
         onError: (error) => {
           fail();
@@ -239,7 +250,7 @@ function GachaSession() {
   const activeDraws = isGoldenTab ? goldenDraws : normalDraws;
   const activePity = isGoldenTab ? goldenPity : normalPity;
   const multiCount = Math.min(MAX_MULTI_DRAW, activeDraws || MAX_MULTI_DRAW);
-  const showingResults = presentation.phase === 'results' && presentation.results.length > 0;
+  const showingResults = singleResult.open;
   const goEquip = () => {
     dismiss();
     prefetchStatsAndGo(appearancePath);
@@ -344,15 +355,25 @@ function GachaSession() {
         </Tabs>
       </div>
 
-      {shownResults.content !== null && (
+      {singleResult.content !== null && (
         <Suspense fallback={null}>
-          <GachaResults
-            open={shownResults.open}
-            onExitComplete={shownResults.onExitComplete}
-            results={shownResults.content}
-            drawType={currentDrawType}
+          <SingleResult
+            open={singleResult.open}
+            onExitComplete={singleResult.onExitComplete}
+            item={singleResult.content}
             onDismiss={dismiss}
             onGoEquip={goEquip}
+          />
+        </Suspense>
+      )}
+      {packOpening.content !== null && (
+        <Suspense fallback={null}>
+          <MultiResult
+            open={packOpening.open}
+            onExitComplete={packOpening.onExitComplete}
+            opening={packOpening.content}
+            onLanded={showResults}
+            onClose={dismiss}
           />
         </Suspense>
       )}

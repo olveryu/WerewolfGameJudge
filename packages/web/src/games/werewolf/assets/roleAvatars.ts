@@ -1,6 +1,7 @@
 /** Resolve Werewolf role IDs to the product's hand-drawn avatar assets. */
 
 import {
+  getAllRoleIds,
   getWerewolfBoardPortraitRoleIds,
   isValidRoleId,
   type RoleId,
@@ -25,3 +26,7 @@ export function getBoardRolePortraits(templateRoles: readonly RoleId[]): readonl
     (roleId) => getRolePortrait(roleId).url,
   );
 }
+
+/** Every Werewolf role portrait, one per engine role: the pool a gacha pack's cover is drawn from. */
+export const WEREWOLF_ROLE_PORTRAIT_IMAGES: readonly RolePortraitImage[] =
+  getAllRoleIds().map(getRolePortrait);

@@ -26,7 +26,8 @@ import { GachaPhysics } from './gachaPhysics';
 
 /** Controls the page drives; `startAnimation` is never called under reduced motion. */
 export interface CapsuleMachineHandle {
-  startAnimation(count: number): void;
+  /** Plays a single draw (a multi-draw opens a card pack instead). */
+  startAnimation(): void;
   setResults(rarities: readonly Rarity[]): void;
   cancelAnimation(): void;
 }
@@ -138,8 +139,8 @@ export default function CapsuleMachine({
   useImperativeHandle(
     ref,
     () => ({
-      startAnimation(count) {
-        controller.physics.start(count);
+      startAnimation() {
+        controller.physics.start();
         controller.syncTicker();
       },
       setResults(rarities) {

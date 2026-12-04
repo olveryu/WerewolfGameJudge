@@ -8,7 +8,6 @@ import type { Rarity } from '@game-judge/game-engine/product/rewards';
 import {
   BALL_COLORS,
   BALL_R,
-  BALL_R_MULTI,
   BALL_R_SINGLE,
   CHUTE_BOT,
   COLLISION_PASSES,
@@ -128,13 +127,7 @@ function ballCollision(data: number[], a: number, b: number): void {
   }
 }
 
-function physicsTick(
-  data: number[],
-  dt: number,
-  gateOpen: boolean,
-  applyGravity: boolean,
-  chuteHalfWidth: number,
-): void {
+function physicsTick(data: number[], dt: number, gateOpen: boolean, applyGravity: boolean): void {
   for (let i = 0; i < NUM_BALLS; i++) {
     const base = i * BALL_STRIDE;
     if (hasFlag(at(data, base + 5), F_ON_FLOOR)) continue;
@@ -169,12 +162,12 @@ function physicsTick(
     const r = at(data, base + 4);
 
     if (by < CHUTE_BOT + r && by > HOLE_Y) {
-      if (bx < HOLE_CX - chuteHalfWidth + r) {
-        data[base] = HOLE_CX - chuteHalfWidth + r;
+      if (bx < HOLE_CX - HOLE_HALF_W + r) {
+        data[base] = HOLE_CX - HOLE_HALF_W + r;
         data[base + 2] = Math.abs(at(data, base + 2)) * 0.3;
       }
-      if (bx > HOLE_CX + chuteHalfWidth - r) {
-        data[base] = HOLE_CX + chuteHalfWidth - r;
+      if (bx > HOLE_CX + HOLE_HALF_W - r) {
+        data[base] = HOLE_CX + HOLE_HALF_W - r;
         data[base + 2] = -Math.abs(at(data, base + 2)) * 0.3;
       }
     }
@@ -215,7 +208,7 @@ function settledBalls(): number[] {
     data[base + 4] = BALL_R;
   }
   for (let frame = 0; frame < 300; frame++) {
-    physicsTick(data, 1 / 60, false, true, HOLE_HALF_W);
+    physicsTick(data, 1 / 60, false, true);
     for (let i = 0; i < NUM_BALLS; i++) {
       constrainToDome(data, i, false);
       data[i * BALL_STRIDE + 5] = 0;
@@ -239,11 +232,6 @@ export class GachaPhysics {
   sparkles: number[] = [];
 
   private phaseTimer = 0;
-  private multiMode = false;
-  private multiCount = 0;
-  private droppedBallIndices: number[] = [];
-  private multiOpenIndex = 0;
-  private multiOpenTimer = 0;
   private capsuleBallIndex = -1;
   private autoOpenTimer = 0;
   private revealTimer = 0;
@@ -258,14 +246,9 @@ export class GachaPhysics {
     return this.phase !== PHASE.IDLE && this.phase !== PHASE.DONE;
   }
 
-  /** Re-settles the dome and starts the tumble for a draw of `count` capsules. */
-  start(count: number): void {
+  /** Re-settles the dome and starts the tumble for a single draw (a multi-draw is the pack's). */
+  start(): void {
     this.balls = settledBalls();
-    this.multiMode = count > 1;
-    this.multiCount = count;
-    this.droppedBallIndices = [];
-    this.multiOpenIndex = 0;
-    this.multiOpenTimer = 0;
     this.capsuleBallIndex = -1;
     this.autoOpenTimer = 0;
     this.revealTimer = 0;
@@ -332,22 +315,7 @@ export class GachaPhysics {
       this.revealTimer += dt;
       if (this.revealTimer > 2.0) this.setPhase(PHASE.DONE);
     }
-    if (phase === PHASE.MULTI_GATE_OPEN) this.releaseMulti(data, dt);
-    if (phase === PHASE.MULTI_DROPPING) {
-      const allLanded = this.droppedBallIndices.every((index) => {
-        const flags = at(data, index * BALL_STRIDE + 5);
-        return hasFlag(flags, F_ON_FLOOR) || hasFlag(flags, F_OPENED);
-      });
-      if (allLanded) {
-        this.multiOpenIndex = 0;
-        this.multiOpenTimer = 0;
-        this.enterPhase(PHASE.MULTI_OPENING);
-      }
-    }
-    if (phase === PHASE.MULTI_OPENING) this.openNextCapsule(data, dt);
-
-    const chuteHalfWidth = this.multiMode && this.multiCount > 1 ? 40 : HOLE_HALF_W;
-    physicsTick(data, dt, this.gateOpen, phase !== PHASE.TUMBLING, chuteHalfWidth);
+    physicsTick(data, dt, this.gateOpen, phase !== PHASE.TUMBLING);
 
     this.shakeX *= 0.88;
     this.shakeY *= 0.88;
@@ -422,22 +390,12 @@ export class GachaPhysics {
   private goToGatePhase(data: number[]): void {
     this.gateOpen = true;
     const sorted = this.ballsByDepth(data);
-    if (this.multiMode) {
-      for (const index of sorted.slice(0, this.multiCount + 2)) {
-        const base = index * BALL_STRIDE;
-        data[base + 3] = at(data, base + 3) + 40 + Math.random() * 30;
-        data[base] = at(data, base) + (HOLE_CX - at(data, base)) * 0.3;
-        data[base + 2] = at(data, base + 2) + (Math.random() - 0.5) * 30;
-      }
-      this.enterPhase(PHASE.MULTI_GATE_OPEN);
-    } else {
-      for (const index of sorted.slice(0, 3)) {
-        const base = index * BALL_STRIDE;
-        data[base + 3] = at(data, base + 3) + 50;
-        data[base] = at(data, base) + (HOLE_CX - at(data, base)) * 0.4;
-      }
-      this.enterPhase(PHASE.GATE_OPEN);
+    for (const index of sorted.slice(0, 3)) {
+      const base = index * BALL_STRIDE;
+      data[base + 3] = at(data, base + 3) + 50;
+      data[base] = at(data, base) + (HOLE_CX - at(data, base)) * 0.4;
     }
+    this.enterPhase(PHASE.GATE_OPEN);
   }
 
   /** Forces the lowest dome ball (optionally skipping floor balls) through the gate. */
@@ -482,65 +440,6 @@ export class GachaPhysics {
     }
   }
 
-  private releaseMulti(data: number[], dt: number): void {
-    const indices = this.droppedBallIndices;
-    for (let i = 0; i < NUM_BALLS && indices.length < this.multiCount; i++) {
-      const base = i * BALL_STRIDE;
-      if (hasFlag(at(data, base + 5), F_ESCAPED) && !indices.includes(i)) {
-        data[base + 4] = BALL_R_MULTI;
-        data[base + 2] = at(data, base + 2) + (Math.random() - 0.5) * 200;
-        indices.push(i);
-      }
-    }
-    if (indices.length >= this.multiCount) {
-      this.gateOpen = false;
-      this.enterPhase(PHASE.MULTI_DROPPING);
-      return;
-    }
-    if (this.phaseTimer > 4) {
-      while (indices.length < this.multiCount) {
-        const lowest = this.forceOut(data, true);
-        if (lowest < 0) break;
-        const base = lowest * BALL_STRIDE;
-        data[base] = HOLE_CX + (Math.random() - 0.5) * 20;
-        data[base + 3] = 120;
-        data[base + 5] = at(data, base + 5) | F_ESCAPED;
-        data[base + 4] = BALL_R_MULTI;
-        data[base + 2] = (Math.random() - 0.5) * 200;
-        indices.push(lowest);
-      }
-      this.gateOpen = false;
-      this.enterPhase(PHASE.MULTI_DROPPING);
-      return;
-    }
-    if (this.phaseTimer > 0.5) {
-      for (let i = 0; i < NUM_BALLS; i++) {
-        const base = i * BALL_STRIDE;
-        const flags = at(data, base + 5);
-        if (!hasFlag(flags, F_ESCAPED) && !hasFlag(flags, F_ON_FLOOR)) {
-          data[base] = at(data, base) + (HOLE_CX - at(data, base)) * 0.02;
-          data[base + 3] = at(data, base + 3) + 10 * dt * 60;
-        }
-      }
-    }
-  }
-
-  private openNextCapsule(data: number[], dt: number): void {
-    this.multiOpenTimer += dt;
-    const indices = this.droppedBallIndices;
-    if (this.multiOpenTimer > 0.25 && this.multiOpenIndex < indices.length) {
-      const index = indices[this.multiOpenIndex];
-      if (index !== undefined && !hasFlag(at(data, index * BALL_STRIDE + 5), F_OPENED)) {
-        this.triggerOpen(data, index);
-      }
-      this.multiOpenIndex += 1;
-      this.multiOpenTimer = 0;
-    }
-    if (this.multiOpenIndex >= indices.length && this.multiOpenTimer > 0.6) {
-      this.setPhase(PHASE.DONE);
-    }
-  }
-
   private triggerOpen(data: number[], index: number): void {
     if (index < 0) return;
     const base = index * BALL_STRIDE;
@@ -549,9 +448,9 @@ export class GachaPhysics {
     const radius = at(data, base + 4);
     data[base + 5] = at(data, base + 5) | F_OPENED;
 
-    this.flashAlpha = this.multiMode ? 0.25 : 0.6;
-    this.shakeX += (Math.random() - 0.5) * (this.multiMode ? 4 : 12);
-    this.shakeY += (Math.random() - 0.5) * (this.multiMode ? 4 : 12);
+    this.flashAlpha = 0.6;
+    this.shakeX += (Math.random() - 0.5) * 12;
+    this.shakeY += (Math.random() - 0.5) * 12;
 
     const rarity = this.resultRarities[this.openedCount] ?? 0;
     this.openedCount += 1;
@@ -572,7 +471,7 @@ export class GachaPhysics {
         i < 5 ? -1 : colorIndex,
       );
     }
-    const sparkleCount = this.multiMode ? 10 : 28;
+    const sparkleCount = 28;
     for (let i = 0; i < sparkleCount; i++) {
       const angle = Math.random() * Math.PI * 2;
       const speed = 40 + Math.random() * 120;

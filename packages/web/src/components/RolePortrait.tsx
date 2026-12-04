@@ -1,4 +1,4 @@
-/** The one role-portrait image: role cards, the encyclopedia and night steps. */
+/** The one role-portrait image: role cards, the encyclopedia, night steps and the gacha pack. */
 import './RolePortrait.css';
 
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
@@ -35,7 +35,8 @@ export function RolePortrait({
   testId,
 }: {
   readonly image: RolePortraitImage;
-  readonly size: 'md' | 'lg' | 'card';
+  /** `fill`: the width of the box the caller places it in (the gacha pack's cover). */
+  readonly size: 'md' | 'lg' | 'card' | 'fill';
   readonly testId?: string;
 }) {
   return (

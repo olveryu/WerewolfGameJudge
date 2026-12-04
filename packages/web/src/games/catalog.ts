@@ -6,6 +6,8 @@ import { GAME_REGISTRY } from '@game-judge/game-engine/games/registry';
 import { GAME_TYPES, type GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import type { ComponentType } from 'react';
 
+import type { RolePortraitImage } from '@/components/RolePortrait';
+import { AVALON_ROLE_PORTRAIT_IMAGES } from '@/games/avalon/assets/roleAvatars';
 import { createAvalonAudioPreview } from '@/games/avalon/audio/audioPreview';
 import { AvalonStatsPanel } from '@/games/avalon/components/AvalonStatsPanel';
 import { avalonHome } from '@/games/avalon/home';
@@ -13,6 +15,7 @@ import { DecryptoStatsPanel } from '@/games/decrypto/components/DecryptoStatsPan
 import { decryptoHome } from '@/games/decrypto/home';
 import { DrawGuessStatsPanel } from '@/games/drawguess/components/DrawGuessStatsPanel';
 import { drawGuessHome } from '@/games/drawguess/home';
+import { FIBKING_ROLE_PORTRAIT_IMAGES } from '@/games/fibking/assets/roleAvatars';
 import { FibStatsPanel } from '@/games/fibking/components/FibStatsPanel';
 import { fibHome } from '@/games/fibking/home';
 import type { GameAudioPreview, GameAudioPreviewFactory } from '@/games/model/GameAudioPreview';
@@ -20,6 +23,7 @@ import type { GameHomeContribution, GameModePresentation } from '@/games/model/G
 import type { GameStatsProps } from '@/games/model/GameStatsProps';
 import { PictionaryStatsPanel } from '@/games/pictionary/components/PictionaryStatsPanel';
 import { pictionaryHome } from '@/games/pictionary/home';
+import { SECRETHITLER_ROLE_PORTRAIT_IMAGES } from '@/games/secrethitler/assets/roleAvatars';
 import { SecrethitlerStatsPanel } from '@/games/secrethitler/components/SecrethitlerStatsPanel';
 import { secrethitlerHome } from '@/games/secrethitler/home';
 import { SpotmatchStatsPanel } from '@/games/spotmatch/components/SpotmatchStatsPanel';
@@ -27,8 +31,10 @@ import { spotmatchHome } from '@/games/spotmatch/home';
 import { StoryRelayStatsPanel } from '@/games/storyrelay/components/StoryRelayStatsPanel';
 import { storyRelayHome } from '@/games/storyrelay/home';
 import { toolboxHome } from '@/games/toolbox/home';
+import { UNDERCOVER_ROLE_PORTRAIT_IMAGES } from '@/games/undercover/assets/roleAvatars';
 import { UndercoverStatsPanel } from '@/games/undercover/components/UndercoverStatsPanel';
 import { undercoverHome } from '@/games/undercover/home';
+import { WEREWOLF_ROLE_PORTRAIT_IMAGES } from '@/games/werewolf/assets/roleAvatars';
 import { createWerewolfAudioPreview } from '@/games/werewolf/audio/audioPreview';
 import { WerewolfAccountStatsSection } from '@/games/werewolf/components/WerewolfAccountStatsSection';
 import { werewolfHome } from '@/games/werewolf/home';
@@ -42,6 +48,8 @@ interface ClientGameModule {
   readonly AccountStats?: ComponentType<GameStatsProps>;
   /** The initial game selected by the account statistics picker. */
   readonly defaultAccountStats?: true;
+  /** Every role portrait the game owns: the pool a gacha card pack's cover is drawn from. */
+  readonly rolePortraits?: readonly RolePortraitImage[];
 }
 
 const CLIENT_GAMES: { readonly [TGameType in GameType]: ClientGameModule } = {
@@ -50,19 +58,33 @@ const CLIENT_GAMES: { readonly [TGameType in GameType]: ClientGameModule } = {
     loadAudioPreview: async () => createWerewolfAudioPreview,
     AccountStats: WerewolfAccountStatsSection,
     defaultAccountStats: true,
+    rolePortraits: WEREWOLF_ROLE_PORTRAIT_IMAGES,
   },
-  fibking: { home: fibHome, AccountStats: FibStatsPanel },
+  fibking: {
+    home: fibHome,
+    AccountStats: FibStatsPanel,
+    rolePortraits: FIBKING_ROLE_PORTRAIT_IMAGES,
+  },
   pictionary: { home: pictionaryHome, AccountStats: PictionaryStatsPanel },
-  undercover: { home: undercoverHome, AccountStats: UndercoverStatsPanel },
+  undercover: {
+    home: undercoverHome,
+    AccountStats: UndercoverStatsPanel,
+    rolePortraits: UNDERCOVER_ROLE_PORTRAIT_IMAGES,
+  },
   drawguess: { home: drawGuessHome, AccountStats: DrawGuessStatsPanel },
   storyrelay: { home: storyRelayHome, AccountStats: StoryRelayStatsPanel },
   avalon: {
     home: avalonHome,
     loadAudioPreview: async () => createAvalonAudioPreview,
     AccountStats: AvalonStatsPanel,
+    rolePortraits: AVALON_ROLE_PORTRAIT_IMAGES,
   },
   spotmatch: { home: spotmatchHome, AccountStats: SpotmatchStatsPanel },
-  secrethitler: { home: secrethitlerHome, AccountStats: SecrethitlerStatsPanel },
+  secrethitler: {
+    home: secrethitlerHome,
+    AccountStats: SecrethitlerStatsPanel,
+    rolePortraits: SECRETHITLER_ROLE_PORTRAIT_IMAGES,
+  },
   decrypto: { home: decryptoHome, AccountStats: DecryptoStatsPanel },
   toolbox: { home: toolboxHome },
 };
@@ -163,4 +185,22 @@ export async function loadClientGameAudioPreviews(
     }),
   );
   return previews.filter((preview) => preview !== null);
+}
+
+export interface ClientGameRolePortrait {
+  /** The owning game's name: a card pack's wordmark. */
+  readonly displayName: string;
+  readonly image: RolePortraitImage;
+}
+
+/** Every game-owned role portrait with its game, in catalog order. */
+export const GAME_ROLE_PORTRAITS: readonly ClientGameRolePortrait[] = GAME_TYPES.flatMap(
+  (gameType) =>
+    (CLIENT_GAMES[gameType].rolePortraits ?? []).map((image) => ({
+      displayName: CLIENT_GAMES[gameType].home.mode.displayName,
+      image,
+    })),
+);
+if (GAME_ROLE_PORTRAITS.length === 0) {
+  throw new Error('[FAIL-FAST] The game catalog declares no role portraits');
 }

@@ -20,3 +20,9 @@
   inline-size: var(--size-role-portrait-card);
   block-size: auto;
 }
+
+/* The width of the caller's box; height follows from the square ratio. */
+.role-portrait[data-size='fill'] {
+  inline-size: 100%;
+  block-size: auto;
+}

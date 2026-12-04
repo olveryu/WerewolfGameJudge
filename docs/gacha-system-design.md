@@ -38,7 +38,7 @@ the server-authoritative gacha API.
 Introduce gacha mechanism:
 
 - Each valid game earns 1 **Normal Ticket**, each level-up earns 1 **Golden Ticket**
-- Players actively spend tickets on the gacha page, supporting single and 10-pull
+- Players actively spend tickets on the gacha page, supporting a single draw and a five-card pack (`MAX_MULTI_DRAW` = `PITY_THRESHOLD` = 5)
 - Build a controlled collection experience through probability table + pity + deduplication
 - Gacha machine animation provides ceremony
 - Daily login reward of 1 normal ticket increases daily active retention
@@ -267,28 +267,31 @@ export interface WerewolfSettlementEvent {
 
 | Rarity    | Probability | Description     |
 | --------- | ----------- | --------------- |
-| Common    | 83.3%       | Basic items     |
-| Rare      | 10%         | Mid quality     |
-| Epic      | 4%          | High quality    |
-| Legendary | 2.5%        | Legendary items |
-| Mythic    | 0.2%        | Highest quality |
+| Common    | 86.35%      | Basic items     |
+| Rare      | 8%          | Mid quality     |
+| Epic      | 3.5%        | High quality    |
+| Legendary | 2%          | Legendary items |
+| Mythic    | 0.15%       | Highest quality |
 
 **Golden Draw** (source: 1 ticket per level-up):
 
 | Rarity    | Probability | Description     |
 | --------- | ----------- | --------------- |
-| Common    | 66.5%       | Basic items     |
-| Rare      | 20%         | Mid quality     |
-| Epic      | 8%          | High quality    |
-| Legendary | 5%          | Legendary items |
-| Mythic    | 0.5%        | Highest quality |
+| Common    | 71.1%       | Basic items     |
+| Rare      | 18%         | Mid quality     |
+| Epic      | 6.5%        | High quality    |
+| Legendary | 4%          | Legendary items |
+| Mythic    | 0.4%        | Highest quality |
+
+These are the five-pull rates (2026-12-04): with pity every 5 draws instead of 10, the base rates
+of every tier above common come down slightly.
 
 ### 4.2 Pity Mechanism
 
-| Draw Type   | Pity Threshold                              | Pity Content                                                 |
-| ----------- | ------------------------------------------- | ------------------------------------------------------------ |
-| Normal Draw | 10 consecutive draws without Rare or higher | 10th draw guarantees Rare+ (re-roll excluding Common only)   |
-| Golden Draw | 10 consecutive draws without Epic or higher | 10th draw guarantees Epic+ (re-roll excluding Common + Rare) |
+| Draw Type   | Pity Threshold                             | Pity Content                                                |
+| ----------- | ------------------------------------------ | ----------------------------------------------------------- |
+| Normal Draw | 5 consecutive draws without Rare or higher | 5th draw guarantees Rare+ (re-roll excluding Common only)   |
+| Golden Draw | 5 consecutive draws without Epic or higher | 5th draw guarantees Epic+ (re-roll excluding Common + Rare) |
 
 **Pity Count Rules**:
 
@@ -297,8 +300,10 @@ export interface WerewolfSettlementEvent {
 - Normal draw: drawing Rare/Epic/Legendary/Mythic → reset
 - Golden draw: drawing Epic/Legendary/Mythic → reset
 - Mythic has no independent pity counter; its probability is deducted only from Common.
-- When reaching 10, pity forcibly triggers (this draw doesn't consume count, directly resets to 0)
-- **10-pull calculates pity independently per draw** (multi-pull is not rolling 10 results at once then settling together)
+- When reaching 5, pity forcibly triggers (this draw doesn't consume count, directly resets to 0)
+- A result is marked `isPityTriggered` only when the pity floor actually raised it (`pityForced`); a natural high roll on the 5th draw is not a pity hit
+- **A pack calculates pity independently per draw** (a multi-draw is not rolling 5 results at once then settling together), so a full pack of `MAX_MULTI_DRAW` always holds one pity-tier card
+- Migration `0098_gacha_pity_five.sql` clamps stored counters above 4 to 4, so an account mid-way through the old 10-draw window gets its pity on its next draw
 
 ### 4.3 Duplicate and Shard Mechanism
 
@@ -315,7 +320,8 @@ export interface WerewolfSettlementEvent {
 
 ```typescript
 // ── Constants ──
-export const PITY_THRESHOLD = 10;
+export const PITY_THRESHOLD = 5;
+export const MAX_MULTI_DRAW = PITY_THRESHOLD;
 
 export const NORMAL_RATES: Record<Rarity, number> = {
   mythic: 0.2,
@@ -339,7 +345,7 @@ export const GOLDEN_RATES: Record<Rarity, number> = {
  * Roll rarity based on draw type and pity count.
  *
  * @param drawType - 'normal' | 'golden'
- * @param pityCount - current pity count (0–9)
+ * @param pityCount - current pity count (0–4)
  * @param randomValue - random number in [0, 100) (caller provides, server uses crypto)
  * @returns { rarity, pityReset } — pityReset: true means pity was reset
  */
@@ -380,8 +386,8 @@ Scenarios to cover:
 | -------------------------------------------- | ------------------------------------------------ |
 | `rollRarity` normal probability distribution | 100K simulations, each rarity deviation < 1%     |
 | `rollRarity` golden probability distribution | Same as above                                    |
-| Normal pity triggers on 10th draw            | When pityCount=9, must not return Common         |
-| Golden pity triggers on 10th draw            | When pityCount=9, must not return Common or Rare |
+| Normal pity triggers on 5th draw             | When pityCount=4, must not return Common         |
+| Golden pity triggers on 5th draw             | When pityCount=4, must not return Common or Rare |
 | Pity resets on natural high-rarity draw      | pityCount=5 draws Rare → pityReset=true          |
 | `selectReward` exact-rarity selection        | Returned item has the requested rarity           |
 | `selectReward` duplicate conversion          | Owned item returns the configured shard amount   |
@@ -756,14 +762,23 @@ GachaScreen
 │   └── Landing area (opening animation)
 ├── Status bar
 │   ├── Normal ticket count + Golden ticket count
-│   └── Pity countdown "Pity in {10-pity} draws"
+│   └── Pity countdown "Pity in {5-pity} draws"
 ├── Action button area
-│   ├── Normal ×1 / ×10
-│   └── Golden ×1 / ×10 (disabled when tickets are insufficient)
+│   ├── Normal ×1 / ×5
+│   └── Golden ×1 / ×5 (×n with the last n < 5 tickets; disabled when there are none)
 └── Recent results display (last draw results, emoji + name + rarity color)
 ```
 
-**10-pull Result Overlay**: Full-screen modal, 5×2 grid, cards sorted by rarity fly in sequentially (consistent with prototype V6).
+**Card pack** (`features/gacha/pack/PackReveal.tsx`): a multi-draw does not play the
+machine. The pack appears full screen the moment the draw is asked for (its look — palette and a
+role portrait from the game catalog's own portraits, named after that portrait's game — is random
+and says nothing about the result). The player tears it open (drag along the top, or tap / Enter /
+Space); the cards are dealt lowest first and the highest lands last on top in the 2-1-2 layout,
+which is the result page itself. 跳过 lands at once; reduced motion fades instead of flying.
+Stage-drawn rewards (seat flairs, seat entrances) show a baked still
+(`assets/reward-thumbs/`, `scripts/reward-thumbs/`), avatar frames and seat pets an SVG still
+of their own spec. A replayed pending ten-draw from an older client lays out in two half-size
+columns until phase 2 removes it.
 
 ### 7.7 Query Invalidation Chain
 
@@ -825,15 +840,15 @@ No need to invalidate `['userStats']` XP/level data (draws don't affect those). 
 
 ### 8.3 Physics Parameters
 
-| Parameter            | Value                                                     | Notes                     |
-| -------------------- | --------------------------------------------------------- | ------------------------- |
-| Gravity              | 500 px/s²                                                 |                           |
-| Collision elasticity | 0.7                                                       | Ball-ball, ball-wall      |
-| Friction coefficient | 0.985/frame                                               | Velocity decay            |
-| Ball radius          | 14px (in dome) / 18px (single drop) / 16px (10-pull drop) |                           |
-| Collision solver     | 3-pass per frame                                          | Handle dense stacking     |
-| Dome radius          | 125px                                                     |                           |
-| Stirring force       | 3000 × strength                                           | strength rises then falls |
+| Parameter            | Value                               | Notes                                  |
+| -------------------- | ----------------------------------- | -------------------------------------- |
+| Gravity              | 500 px/s²                           |                                        |
+| Collision elasticity | 0.7                                 | Ball-ball, ball-wall                   |
+| Friction coefficient | 0.985/frame                         | Velocity decay                         |
+| Ball radius          | 14px (in dome) / 18px (single drop) | The machine plays the single draw only |
+| Collision solver     | 3-pass per frame                    | Handle dense stacking                  |
+| Dome radius          | 125px                               |                                        |
+| Stirring force       | 3000 × strength                     | strength rises then falls              |
 
 ### 8.4 Rarity Visual Mapping
 
@@ -937,7 +952,7 @@ No need to invalidate `['userStats']` XP/level data (draws don't affect those). 
 
 - `src/screens/GachaScreen/GachaScreen.tsx`
 - `src/screens/GachaScreen/components/CapsuleMachine.tsx` — Skia animation component
-- `src/screens/GachaScreen/components/TenResultOverlay.tsx` — 10-pull result panel
+- `features/gacha/pack/PackReveal.tsx` — the multi-draw's card pack (replaced the 10-pull result panel)
 - `src/screens/GachaScreen/hooks/useGachaPhysics.ts` — Physics simulation hook
 
 **Changed files**:
@@ -961,7 +976,7 @@ No need to invalidate `['userStats']` XP/level data (draws don't affect those). 
 
 | Scenario                       | Handling                                                                                             |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| 10-pull but only 3 tickets     | API returns `INSUFFICIENT_DRAWS`; client controls are disabled when balance is insufficient          |
+| ×5 but only 3 tickets          | API returns `INSUFFICIENT_DRAWS`; client controls are disabled when balance is insufficient          |
 | Complete collection            | Draws continue with duplicate-to-shard conversion; deterministic exchange remains available          |
 | Missing account stats          | API returns `NO_STATS`; no ticket deduction occurs                                                   |
 | Offline / disconnected         | `cfPost` reports the request failure and the client presents the draw error                          |
@@ -974,6 +989,6 @@ No need to invalidate `['userStats']` XP/level data (draws don't affect those). 
 | -------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------- |
 | D1 concurrency race (two draws reading same balance)     | Low    | One D1 batch owns the claim, verifies OCC version, writes history, updates stats, and commits the replay atomically |
 | Invalid RNG or empty rarity catalog                      | Low    | Shared random contracts and module-initialization checks fail fast before an invalid result can be persisted        |
-| Partial failure mid-10-pull                              | Low    | D1 rolls back the claim, all history rows, applied marker, and stats mutation as one batch transaction              |
+| Partial failure mid-pack                                 | Low    | D1 rolls back the claim, all history rows, applied marker, and stats mutation as one batch transaction              |
 | Skia animation performance (28 ball physics + particles) | Medium | HTML prototype verified smooth. Skia's GPU acceleration should be better. If needed, reduce ball count to 20        |
 | Probability engine bug                                   | Medium | §4.5 test coverage + 100K Monte Carlo verification                                                                  |

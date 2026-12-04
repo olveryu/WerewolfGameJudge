@@ -355,11 +355,11 @@ async function enterWerewolfNightFixtureRoom(page: Page, fixture: RoomFixture): 
 }
 
 test.describe('Visual — fixed-data screens', () => {
-  test('gacha ten-draw result', async ({ page }) => {
+  test('gacha five-draw pack', async ({ page }) => {
     await suppressVersionAnnouncement(page);
     await gotoWithRetry(page, '/__bench/gacha-result');
     await expect(page.getByTestId(TESTIDS.gachaResultBenchRoot)).toBeAttached();
-    await expect(page).toHaveScreenshot('gacha-ten-result.png');
+    await expect(page).toHaveScreenshot('gacha-five-pack.png');
   });
 });
 

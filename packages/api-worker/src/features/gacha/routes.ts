@@ -125,7 +125,7 @@ gachaRoutes.post('/gacha/draw', ...mutationAuth, jsonBody(gachaDrawSchema), asyn
   const requestJson = JSON.stringify({ drawType, count });
   log.info('draw request', { userId, drawType, count });
   if (count > MAX_MULTI_DRAW) {
-    // Phase 1 still serves the ten-draws of old clients and their replays (plan §1.4); phase 2
+    // Phase 1 still serves the ten-draws of old clients and their replays; phase 2
     // tightens the schema once this has logged nothing for 24h.
     log.warn('legacy multi-draw count', { userId, drawType, count });
   }

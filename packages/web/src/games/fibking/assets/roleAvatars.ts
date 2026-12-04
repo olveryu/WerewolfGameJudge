@@ -25,3 +25,8 @@ export function getRolePortrait(roleId: FibRole): RolePortraitImage {
 
 /** Every FibKing board can deal all three public role kinds. */
 export const FIBKING_ROLE_PORTRAITS: readonly string[] = Object.values(FIBKING_ROLE_IMAGE_MAP);
+
+/** Every Fibking role portrait: the pool a gacha pack's cover is drawn from. */
+export const FIBKING_ROLE_PORTRAIT_IMAGES: readonly RolePortraitImage[] = Object.entries(
+  FIBKING_ROLE_IMAGE_MAP,
+).map(([roleId, url]): RolePortraitImage => ({ gameType: 'fibking', roleId, url }));

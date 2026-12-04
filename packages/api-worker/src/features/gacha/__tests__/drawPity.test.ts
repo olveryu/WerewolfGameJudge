@@ -77,7 +77,7 @@ beforeEach(async () => {
 
 describe('gacha draw pity', () => {
   // A count at or past the threshold is what the old worker could still write during the deploy
-  // window (plan §1.4): the route treats it as a pity draw and the count converges.
+  // window: the route treats it as a pity draw and the count converges.
   it.each([0, PITY_THRESHOLD - 1, 9])(
     'a five-pull from stored count %i holds a rare+ card and tags only floor-raised cards',
     async (startPity) => {

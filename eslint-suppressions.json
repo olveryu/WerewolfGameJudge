@@ -374,14 +374,6 @@
       "count": 3
     }
   },
-  "packages/web/src/routes/gacha/components/TenResultOverlay.tsx": {
-    "@typescript-eslint/no-restricted-types": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 8
-    }
-  },
   "packages/web/src/routes/gacha/gachaPalette.ts": {
     "@typescript-eslint/no-restricted-types": {
       "count": 1
