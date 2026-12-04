@@ -88,7 +88,7 @@ export function BoardsGuideContent({
 }: BoardsGuideContentProps) {
   const maxChips = estimateMaxChips(useViewportWidth());
   const [activeCategory, setActiveCategory] = useState<TemplateCategory | null>(null);
-  const [expandedName, setExpandedName] = useState<string | null>(null);
+  const [expandedName, setExpandedName] = useState<PresetName | null>(null);
   const [strategyBoardName, setStrategyBoardName] = useState<PresetName | null>(null);
   const { handleRolePress, roleCardProps } = useBoardRolePreview();
 

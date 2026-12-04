@@ -33,9 +33,9 @@ export const estimateMaxChips = (viewportWidth: number): number =>
 interface BoardCardProps {
   readonly template: PresetBoard;
   readonly isExpanded: boolean;
-  readonly onToggleExpand: (name: string) => void;
+  readonly onToggleExpand: (name: PresetName) => void;
   /** Omitted in the guide, which only browses boards: no select button. */
-  readonly onSelect?: (name: string) => void;
+  readonly onSelect?: (name: PresetName) => void;
   readonly onRolePress: (roleId: RoleId) => void;
   readonly onStrategyPress: (name: PresetName) => void;
   readonly maxChips: number;

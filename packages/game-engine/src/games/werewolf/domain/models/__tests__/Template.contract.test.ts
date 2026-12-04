@@ -19,6 +19,7 @@ import {
   createTemplateFromRoles,
   getPlayerCount,
   PRESET_TEMPLATES,
+  type PresetName,
 } from '@game-judge/game-engine/games/werewolf/domain/models/Template';
 import { createWerewolfNightPlan } from '@game-judge/game-engine/games/werewolf/roles/nightPlan';
 
@@ -166,7 +167,7 @@ describe('PRESET_TEMPLATES - 模板列表完整性', () => {
     '永序之轮',
     '隐狼乌鸦',
     '种狼骑士',
-  ];
+  ] as const satisfies readonly PresetName[];
 
   it('应该包含所有预期的模板', () => {
     const templateNames = PRESET_TEMPLATES.map((t) => t.name);

@@ -1,6 +1,7 @@
 /**
  * The strategy guide stays true to the boards: every role it names is on the board, every special
- * role of the board is named, role names are never typed by hand, and no unsourced win rates.
+ * role of the board is named, role names (full or shortened) are never typed by hand, and no
+ * unsourced win rates.
  * Coverage of the preset names themselves is a compile-time guarantee (`Record<PresetName, …>`).
  */
 import {
@@ -50,14 +51,34 @@ function mentionedRoles(strategy: BoardStrategy): ReadonlySet<RoleId> {
   return mentioned;
 }
 
-/** Role display names written into the authored text instead of interpolated as role ids. */
+/**
+ * Short forms of the special role names (every leading part of two or more characters, longest
+ * first), so an abbreviation such as 纯白 or 灯影 is caught like the full name.
+ */
+const SPECIAL_ROLE_SHORT_FORMS = [
+  ...new Set(
+    SPECIAL_ROLE_NAMES.flatMap((name) =>
+      Array.from({ length: name.length - 2 }, (_, index) => name.slice(0, name.length - 1 - index)),
+    ),
+  ),
+]
+  .filter((shortForm) => !SPECIAL_ROLE_NAMES.includes(shortForm))
+  .toSorted((a, b) => b.length - a.length);
+
+/**
+ * Game terms that start like a role name but are not one: the scarlet wolf king's marked players
+ * (猩红之子) and the dreamcatcher's action (摄梦, the role copy's own verb).
+ */
+const NON_ROLE_TERMS: readonly string[] = ['猩红之子', '摄梦'];
+
+/** Role names, full or shortened, written into the authored text instead of as role ids. */
 function handTypedRoleNames(line: StrategyLine): readonly string[] {
   return line.literals.flatMap((literal) => {
     const found: string[] = [];
     let rest = literal;
-    for (const name of SPECIAL_ROLE_NAMES) {
+    for (const name of [...SPECIAL_ROLE_NAMES, ...NON_ROLE_TERMS, ...SPECIAL_ROLE_SHORT_FORMS]) {
       if (!rest.includes(name)) continue;
-      found.push(name);
+      if (!NON_ROLE_TERMS.includes(name)) found.push(name);
       rest = rest.replaceAll(name, ' ');
     }
     return found;
