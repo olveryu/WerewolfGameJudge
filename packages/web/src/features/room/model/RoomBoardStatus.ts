@@ -1,30 +1,51 @@
 import type { IoniconName } from '@/components/icons/IonIcon';
 
-/** How a track cell reads: settled, the one in play, or still ahead. */
+/**
+ * How a track space reads: settled for the good side (`success`) or the bad side (`fail`), the
+ * one in play, or still ahead. The settled states fill the space with the side's tone (primary /
+ * danger), so the fill is derived from the state and can never disagree with it.
+ */
 export type RoomTrackCellState = 'success' | 'fail' | 'current' | 'upcoming';
 
-/** One cell of a public track, e.g. a mission or an enacted policy. */
+/** A read-only rule explanation the shell opens when a track space is pressed. */
+export interface RoomTrackDetail {
+  readonly title: string;
+  readonly body: string;
+}
+
+/** One round space of a public track, e.g. a mission or a policy slot. */
 export interface RoomTrackCell {
   readonly key: string;
   readonly state: RoomTrackCellState;
-  /** Bold first line, e.g. "任务1"; null when the cell is a single plain line. */
-  readonly title: string | null;
-  readonly lines: readonly string[];
-  /** A read-only rule explanation the shell opens when the cell is pressed. */
-  readonly detail?: {
-    readonly accessibleLabel: string;
-    readonly title: string;
-    readonly body: string;
-  };
+  /** The one value inside the circle: Avalon's team size, Hitler's slot number. */
+  readonly value: string;
+  /** A rule fact under the circle (e.g. "需2败", "调查"), never the state; null when there is none. */
+  readonly caption: string | null;
+  /** The whole space for a screen reader, state included, e.g. "任务1，2人，失败". */
+  readonly accessibleLabel: string;
+  /** Null when the space has no rule to explain; otherwise it is drawn as a button. */
+  readonly detail: RoomTrackDetail | null;
 }
 
-/** A public track: a heading over a row of cells. */
-export interface RoomTrack {
+/** One progress dot, e.g. a proposal attempt or a failed election. */
+export interface RoomTrackDot {
+  readonly key: string;
+  readonly state: RoomTrackCellState;
+  readonly accessibleLabel: string;
+}
+
+/**
+ * A public track: a heading over a row of round spaces, or a row of progress dots with one
+ * summary line ("第 2 / 5 次 · 第 5 次自动通过").
+ */
+export type RoomTrack = {
   readonly key: string;
   readonly heading: string;
   readonly accessibleLabel: string;
-  readonly cells: readonly RoomTrackCell[];
-}
+} & (
+  | { readonly layout: 'cells'; readonly cells: readonly RoomTrackCell[] }
+  | { readonly layout: 'dots'; readonly dots: readonly RoomTrackDot[]; readonly summary: string }
+);
 
 /**
  * A game's status for the one status bar above the seat board, as data only: no React content,

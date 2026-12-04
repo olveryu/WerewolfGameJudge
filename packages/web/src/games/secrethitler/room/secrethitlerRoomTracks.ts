@@ -6,7 +6,7 @@ import {
 
 import type { RoomTrack } from '@/features/room/model/RoomBoardStatus';
 
-import { SECRETHITLER_POWER_COPY } from './secrethitlerPresentation';
+import { SECRETHITLER_POWER_COPY, SECRETHITLER_POWER_SHORT_COPY } from './secrethitlerPresentation';
 
 type PolicyKind = 'liberal' | 'fascist';
 
@@ -40,6 +40,7 @@ function buildPolicyTrack(
   const label = POLICY_LABELS[kind];
   return {
     key: kind,
+    layout: 'cells',
     heading: `${label}政策 ${enacted}/${count}`,
     accessibleLabel: `${label}政策轨道`,
     cells: Array.from({ length: count }, (_, index) => {
@@ -49,15 +50,18 @@ function buildPolicyTrack(
           ? getSecrethitlerPolicyPower(state.config.numberOfPlayers, number)
           : null;
       const effect =
-        number === count ? '胜利' : power === null ? '政策' : SECRETHITLER_POWER_COPY[power];
+        number === count ? '胜利' : power === null ? null : SECRETHITLER_POWER_COPY[power];
+      const caption =
+        number === count ? '胜利' : power === null ? null : SECRETHITLER_POWER_SHORT_COPY[power];
+      // State source: view.liberalPolicies / view.fascistPolicies (engine public view).
       const isEnacted = number <= enacted;
       return {
         key: String(number),
         state: isEnacted ? (kind === 'liberal' ? 'success' : 'fail') : 'upcoming',
-        title: String(number),
-        lines: [effect],
+        value: String(number),
+        caption,
+        accessibleLabel: `${label}政策第${number}张${effect === null ? '' : `，${effect}`}，${isEnacted ? '已施行' : '未施行'}`,
         detail: {
-          accessibleLabel: `${label}政策第${number}张，${effect}，${isEnacted ? '已施行' : '未施行'}，查看规则`,
           title: `${label}政策 ${number}`,
           body: explainPolicyCell(state, kind, number),
         },
@@ -76,14 +80,19 @@ export function buildSecrethitlerRoomTracks(
     buildPolicyTrack(state, view, 'fascist'),
     {
       key: 'election',
-      heading: `选举失败 ${view.electionTracker}/3`,
+      layout: 'dots',
+      heading: '选举失败',
       accessibleLabel: '选举失败轨道',
-      cells: [1, 2, 3].map((number) => ({
-        key: String(number),
-        state: number <= view.electionTracker ? 'fail' : 'upcoming',
-        title: null,
-        lines: [number === 3 ? '混乱' : `第${number}次`],
-      })),
+      // State source: view.electionTracker.
+      summary: `已失败 ${view.electionTracker} / 3 次 · 第 3 次混乱`,
+      dots: [1, 2, 3].map((number) => {
+        const failed = number <= view.electionTracker;
+        return {
+          key: String(number),
+          state: failed ? 'fail' : 'upcoming',
+          accessibleLabel: `选举失败第${number}次${number === 3 ? '，混乱' : ''}，${failed ? '已发生' : '未发生'}`,
+        };
+      }),
     },
   ];
 }

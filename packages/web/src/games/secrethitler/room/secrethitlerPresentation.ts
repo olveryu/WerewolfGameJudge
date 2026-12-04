@@ -36,6 +36,14 @@ export const SECRETHITLER_POWER_COPY = {
   policyPeek: '政策预览',
 } as const;
 
+/** The same powers in at most two characters, for the caption under a 32px policy space. */
+export const SECRETHITLER_POWER_SHORT_COPY = {
+  investigate: '调查',
+  specialElection: '特选',
+  execute: '处决',
+  policyPeek: '预览',
+} as const satisfies Record<keyof typeof SECRETHITLER_POWER_COPY, string>;
+
 /** Formats the public election-result policy selected when the room is created. */
 export function formatSecrethitlerVoteMode(voteMode: SecrethitlerVoteMode): string {
   return voteMode === 'public' ? '公投' : '暗投';

@@ -17,15 +17,18 @@ it('marks the first and next mission even before a proposal is recorded', () => 
   const first = playAvalonTestGame(0);
   const { rerender } = render(<AvalonTracks view={getAvalonViewModel(first, 0)} />);
   const firstTrack = screen.getByRole('list', { name: '任务轨道' });
-  expect(within(firstTrack).getByText('任务1').parentElement).toHaveAttribute(
+  expect(within(firstTrack).getByRole('img', { name: /^任务1，/ })).toHaveAttribute(
     'data-state',
     'current',
   );
   const next = playAvalonTestGame(1);
   rerender(<AvalonTracks view={getAvalonViewModel(next, 0)} />);
   const nextTrack = screen.getByRole('list', { name: '任务轨道' });
-  expect(within(nextTrack).getByText('任务1').parentElement).toHaveAttribute('data-state', 'fail');
-  expect(within(nextTrack).getByText('任务2').parentElement).toHaveAttribute(
+  expect(within(nextTrack).getByRole('img', { name: /^任务1，.*失败$/ })).toHaveAttribute(
+    'data-state',
+    'fail',
+  );
+  expect(within(nextTrack).getByRole('img', { name: /^任务2，/ })).toHaveAttribute(
     'data-state',
     'current',
   );
@@ -35,8 +38,11 @@ it('keeps the final proposal track without a current attempt after the game ends
   const state = playAvalonTestGame(3);
   render(<AvalonTracks view={getAvalonViewModel(state, 0)} />);
   const track = screen.getByRole('list', { name: '组队次数' });
-  expect(within(track).queryByText('当前')).not.toBeInTheDocument();
-  expect(within(track).getByText('已通过')).toBeVisible();
+  expect(within(track).queryByRole('img', { name: /当前/ })).not.toBeInTheDocument();
+  expect(within(track).getByRole('img', { name: /已通过/ })).toHaveAttribute(
+    'data-state',
+    'success',
+  );
 });
 
 it('shows the last automatic proposal after a migrated final rejection', () => {
@@ -57,6 +63,30 @@ it('shows the last automatic proposal after a migrated final rejection', () => {
     />,
   );
   const track = screen.getByRole('list', { name: '组队次数' });
-  expect(within(track).getAllByText('已否决')).toHaveLength(2);
-  expect(within(track).getByText('已通过')).toBeVisible();
+  expect(within(track).getAllByRole('img', { name: /已否决/ })).toHaveLength(2);
+  expect(within(track).getByRole('img', { name: /已通过/ })).toHaveAttribute(
+    'data-state',
+    'success',
+  );
+});
+
+it('draws each mission as one number in a circle with its rule underneath', () => {
+  const view = getAvalonViewModel(playAvalonTestGame(0), 0);
+  const track = buildAvalonRoomTracks(view)[0];
+  if (track?.layout !== 'cells') throw new Error('Expected the mission track to be cells');
+  render(<AvalonTracks view={view} />);
+  const list = screen.getByRole('list', { name: '任务轨道' });
+  for (const cell of track.cells) {
+    const space = within(list).getByRole('img', { name: cell.accessibleLabel });
+    expect(space).toHaveTextContent(new RegExp(`^${cell.value}$`));
+  }
+  expect(within(list).queryByText(/任务\d/)).not.toBeInTheDocument();
+});
+
+it('sums up the proposal attempts in one line under the dots', () => {
+  const view = getAvalonViewModel(playAvalonTestGame(0), 0);
+  render(<AvalonTracks view={view} />);
+  expect(
+    screen.getByText(`第 1 / ${view.vetoLimit} 次 · 第 ${view.vetoLimit} 次自动通过`),
+  ).toBeVisible();
 });

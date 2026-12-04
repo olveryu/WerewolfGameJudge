@@ -119,7 +119,7 @@ export function createSecrethitlerSeatDataSource(
     resolveIndicators: (seat) => ({
       markers: [
         ...(view.presidentSeat === seat
-          ? [{ key: 'president', label: '总统', tone: 'warning' as const }]
+          ? [{ key: 'president', label: '总统', tone: 'lead' as const }]
           : []),
         ...(view.chancellorSeat === seat
           ? [{ key: 'chancellor', label: '总理', tone: 'info' as const }]

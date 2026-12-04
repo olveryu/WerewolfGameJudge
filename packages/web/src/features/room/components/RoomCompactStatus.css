@@ -1,11 +1,9 @@
 .room-compact-status {
   min-width: 0;
   padding: var(--space-small) var(--space-medium);
-  border: var(--border-width) solid var(--color-border);
-  border-inline-start: var(--border-width-highlight) solid var(--color-primary-a25);
+  border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-card);
-  background-color: var(--color-background);
-  background-image: var(--surface-panel-texture);
+  background-color: var(--color-surface);
   box-shadow: var(--surface-panel-shadow);
   text-align: start;
 }
@@ -45,7 +43,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-tight) var(--space-small);
-  border-inline-start-width: var(--border-width);
 }
 
 .room-compact-status[data-inline='true'] .room-compact-status-message {
@@ -65,19 +62,17 @@
 .room-compact-status-message {
   margin: var(--space-tight) 0 0;
   color: var(--color-text);
-  font-size: var(--font-secondary);
+  font-size: var(--font-body);
   font-weight: var(--weight-semibold);
-  line-height: var(--line-secondary);
+  line-height: var(--line-body);
   overflow-wrap: anywhere;
 }
 
 .room-compact-status-tracks {
   display: grid;
-  gap: var(--space-small);
+  gap: var(--space-tight);
   min-width: 0;
   margin-top: var(--space-small);
-  padding-top: var(--space-small);
-  border-top: var(--border-width) solid var(--color-border);
 }
 
 .room-compact-status-footnote {

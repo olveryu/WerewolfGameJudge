@@ -39,13 +39,13 @@
 }
 
 .room-progress-label {
-  color: var(--color-primary);
+  color: var(--color-text-secondary);
   font-weight: var(--weight-semibold);
 }
 
 .room-progress-track {
   overflow: hidden;
-  height: var(--border-width);
+  height: var(--border-width-highlight);
   border-radius: var(--radius-pill);
   background: var(--color-border-light);
 }

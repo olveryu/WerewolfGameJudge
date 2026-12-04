@@ -13,7 +13,11 @@ export interface RoomSeatStatusBadge {
 export interface RoomSeatMarker {
   readonly key: string;
   readonly label: string;
-  readonly tone: 'warning' | 'info';
+  /**
+   * `lead` marks the seat that leads this turn (Avalon's leader, Hitler's president): the marker
+   * reads in the warning ink and the seat is outlined in it. `info` is a plain role tag.
+   */
+  readonly tone: 'lead' | 'info';
 }
 
 /** Opt-in layered presentation; null retains the game's existing seat presentation. */

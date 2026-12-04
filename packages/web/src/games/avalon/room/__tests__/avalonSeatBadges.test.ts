@@ -189,7 +189,7 @@ describe('createAvalonSeatDataSource — quest played badge removed', () => {
           {
             key: 'leader',
             label: '组队者',
-            tone: 'warning',
+            tone: 'lead',
           },
         ],
         progressLabel: null,
@@ -208,7 +208,7 @@ describe('createAvalonSeatDataSource — quest played badge removed', () => {
         {
           key: 'leader',
           label: '组队者',
-          tone: 'warning',
+          tone: 'lead',
         },
       ],
       progressLabel: null,

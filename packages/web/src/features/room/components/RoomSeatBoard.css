@@ -96,6 +96,11 @@
   box-shadow: none;
 }
 
+/* The seat that leads this turn; a highlight ring (selection, target) still wins. */
+.seat-tile-button[data-leads='true'] {
+  border-color: var(--color-warning-text);
+}
+
 .seat-tile-button[data-highlight='danger'] {
   --seat-ring: var(--color-error);
   --seat-ring-glow: var(--color-error-a40);
@@ -286,7 +291,7 @@
   line-height: var(--line-caption-small);
 }
 
-.seat-marker[data-tone='warning'] {
+.seat-marker[data-tone='lead'] {
   color: var(--color-warning-text);
 }
 
