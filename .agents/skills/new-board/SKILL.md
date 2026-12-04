@@ -78,6 +78,17 @@ actor last):
 },
 ```
 
+### 3b. Add the strategy entry
+
+`BOARD_STRATEGY` (`packages/web/src/games/werewolf/components/BoardStrategy/boardStrategyData.ts`)
+is a `Record<PresetName, …>`, so the web typecheck fails until the new
+board has an entry. Write play advice only — the panel renders each
+role's own copy as the rules — and name roles through the `s` tag's
+role ids. Check every sentence against the role copy; state no win
+rates. `boardStrategyData.contract.test.ts` requires every special role
+of the board to be named and no role off the board. New strategy copy
+is user-facing and needs the user's review.
+
 ### 4. Update the cited preset count
 
 Derive the new total from `PRESET_TEMPLATES.length` (one more than
@@ -136,7 +147,7 @@ skill; ordinary-night coverage alone does not prove every interaction.
 
 ```sh
 pnpm --filter @game-judge/game-engine exec vitest run Template.contract night1.scenarios night1.catalogue
-pnpm --filter @game-judge/web exec vitest run boardUICoverage.contract <key>.12p.board.ui
+pnpm --filter @game-judge/web exec vitest run boardUICoverage.contract boardStrategyData.contract <key>.12p.board.ui
 ```
 
 Then run the read-only count check beside this skill:
