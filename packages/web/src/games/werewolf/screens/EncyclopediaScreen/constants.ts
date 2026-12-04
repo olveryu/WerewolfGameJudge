@@ -1,10 +1,7 @@
 /** Werewolf encyclopedia constants: ability tag labels and palette keys, faction group order. */
 import { Faction, type RoleAbilityTag } from '@game-judge/game-engine/games/werewolf/public';
 
-import type {
-  EncyclopediaFactionColorKey,
-  EncyclopediaTagColorKey,
-} from '@/features/encyclopedia/encyclopediaSource';
+import type { EncyclopediaTagColorKey } from '@/features/encyclopedia/encyclopediaSource';
 
 /** Ability tag Chinese labels (encyclopedia filter and card chips). */
 export const TAG_LABELS: Record<RoleAbilityTag, string> = {
@@ -53,13 +50,12 @@ export const ALL_TAGS: readonly RoleAbilityTag[] = [
 interface FactionConfig {
   readonly faction: Faction;
   readonly label: string;
-  readonly colorKey: EncyclopediaFactionColorKey;
 }
 
 /** Faction group order. */
 export const FACTION_SECTIONS: readonly FactionConfig[] = [
-  { faction: Faction.God, label: '神职', colorKey: 'god' },
-  { faction: Faction.Wolf, label: '狼人', colorKey: 'wolf' },
-  { faction: Faction.Villager, label: '村民', colorKey: 'villager' },
-  { faction: Faction.Special, label: '第三方', colorKey: 'third' },
+  { faction: Faction.God, label: '神职' },
+  { faction: Faction.Wolf, label: '狼人' },
+  { faction: Faction.Villager, label: '村民' },
+  { faction: Faction.Special, label: '第三方' },
 ];

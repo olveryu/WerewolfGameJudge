@@ -22,6 +22,7 @@ import { IconButton } from '@/components/IconButton';
 import { PickerSheet } from '@/components/PickerSheet';
 import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { SectionHeading } from '@/components/SectionHeading';
 import { TextField } from '@/components/TextField';
 import { BoardStrategyModal } from '@/games/werewolf/components/BoardStrategy/BoardStrategyModal';
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
@@ -135,14 +136,13 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
             </Button>
           </div>
         ) : (
-          state.sections.map((section, index) => (
+          state.sections.map((section) => (
             <section key={section.category} aria-label={section.title}>
-              <h2
-                className="board-picker-section-header"
-                data-tone={index % 2 === 0 ? 'god' : 'warning'}
-              >
-                {section.title}
-              </h2>
+              {state.showSectionHeadings && (
+                <div className="board-picker-section-head">
+                  <SectionHeading level={2}>{section.title}</SectionHeading>
+                </div>
+              )}
               {section.data.map((template) => (
                 <BoardCard
                   key={template.name}

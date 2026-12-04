@@ -89,6 +89,13 @@ and success hues are not for any other surface).
 The interface uses the system sans-serif stack with Chinese platform fallbacks. Headings,
 body text and secondary text follow the fixed token scale; avoid copying sizes into components.
 
+Tiers are told apart by size, not by grey: the secondary ink (`textSecondary`) and the muted
+ink (`textMuted`) are nearly the same colour (contrast between them about 1.1), so the
+auxiliary tier uses `--font-caption` and smaller and the secondary tier `--font-secondary` and
+larger. A group heading is the shared `SectionHeading` (secondary size, semibold, secondary
+ink, no colour bar); the tier under it (a stats subheading, a fold header) is caption semibold,
+and its rows caption normal. The report theme keeps its own two tiers apart by colour.
+
 ## Layout
 
 Use the shared spacing tokens. The home task area becomes two columns at 720px; game screens,

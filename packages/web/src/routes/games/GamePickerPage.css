@@ -10,8 +10,9 @@
 
 .picker-intro {
   margin: 0 0 var(--space-medium);
-  font-size: var(--font-body);
-  line-height: var(--line-body);
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .picker-tabs {
@@ -31,22 +32,7 @@
 }
 
 .picker-family-header {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-small);
   padding: 0 var(--space-small);
-}
-
-.picker-family-title {
-  font-size: var(--font-body);
-  line-height: var(--line-body);
-  font-weight: var(--weight-semibold);
-}
-
-.picker-family-count {
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
 }
 
 .picker-option-list {

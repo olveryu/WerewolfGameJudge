@@ -11,6 +11,7 @@ import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { OptionRow } from '@/components/OptionRow';
 import { PickerSheet } from '@/components/PickerSheet';
+import { SectionHeading } from '@/components/SectionHeading';
 import { TextField } from '@/components/TextField';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
@@ -119,9 +120,9 @@ export function EncyclopediaRolesContent({
         <div className="encyclopedia-list">
           {state.sections.map((section) => (
             <section key={section.key} aria-label={section.title}>
-              <h2 className="encyclopedia-section-header" data-color-key={section.colorKey}>
-                {section.title}
-              </h2>
+              <div className="encyclopedia-section-head">
+                <SectionHeading level={2}>{section.title}</SectionHeading>
+              </div>
               <div className="encyclopedia-grid">
                 {section.entries.map((entry) => (
                   <EncyclopediaRoleListItem

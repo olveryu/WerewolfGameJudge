@@ -5,11 +5,7 @@
  */
 import { useState } from 'react';
 
-import type {
-  EncyclopediaFactionColorKey,
-  EncyclopediaRoleEntry,
-  EncyclopediaRoleSource,
-} from './encyclopediaSource';
+import type { EncyclopediaRoleEntry, EncyclopediaRoleSource } from './encyclopediaSource';
 
 /** Faction filter: `'all'` or one `factionGroups` key. */
 type EncyclopediaFactionFilterKey = string;
@@ -18,7 +14,6 @@ type EncyclopediaFactionFilterKey = string;
 export interface EncyclopediaRoleSection {
   readonly key: string;
   readonly title: string;
-  readonly colorKey: EncyclopediaFactionColorKey;
   readonly entries: readonly EncyclopediaRoleEntry[];
 }
 
@@ -56,7 +51,6 @@ function buildSections(
           {
             key: group.key,
             title: `${group.label} · ${filtered.length}`,
-            colorKey: group.colorKey,
             entries: filtered,
           },
         ]
@@ -69,7 +63,6 @@ function buildSections(
       return {
         key: group.key,
         title: `${group.label} · ${entries.length}`,
-        colorKey: group.colorKey,
         entries,
       };
     })

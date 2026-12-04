@@ -53,8 +53,8 @@ const SOURCE: EncyclopediaRoleSource = {
     entry('shade', '暗影', 'dark', [STRIKE_TAG]),
   ],
   factionGroups: [
-    { key: 'light', label: '光明', colorKey: 'god' },
-    { key: 'dark', label: '黑暗', colorKey: 'wolf' },
+    { key: 'light', label: '光明' },
+    { key: 'dark', label: '黑暗' },
   ],
   tagCatalog: [SCOUT_TAG, STRIKE_TAG],
 };

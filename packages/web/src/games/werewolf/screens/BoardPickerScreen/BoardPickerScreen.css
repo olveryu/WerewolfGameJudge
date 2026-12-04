@@ -53,28 +53,8 @@
   overscroll-behavior-y: var(--in-panel-overscroll, contain);
 }
 
-.board-picker-section-header {
-  display: flex;
-  align-items: center;
-  margin: 0;
+.board-picker-section-head {
   padding: var(--space-large) var(--space-screen-h) var(--space-small);
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-  font-weight: var(--weight-semibold);
-}
-
-.board-picker-section-header::before {
-  content: '';
-  width: var(--space-tight);
-  height: var(--font-secondary);
-  margin-right: var(--space-small);
-  border-radius: var(--radius-pill);
-  background: var(--color-god);
-}
-
-.board-picker-section-header[data-tone='warning']::before {
-  background: var(--color-warning);
 }
 
 .board-picker-empty {

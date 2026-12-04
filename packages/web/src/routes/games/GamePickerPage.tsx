@@ -5,6 +5,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 
 import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { SectionHeading } from '@/components/SectionHeading';
 import { TabList, TabPanel, Tabs } from '@/components/Tabs';
 import { gameConfigCreatePath, gameGuidePath } from '@/features/navigation/model/gamePaths';
 import { type ClientGameModeOption, GAME_CREATE_OPTIONS, GAME_MODE_OPTIONS } from '@/games/catalog';
@@ -170,8 +171,9 @@ export function GamePickerPage() {
                     data-testid={TESTIDS.gameModePickerFamilyGroup(block.family.id)}
                   >
                     <div className="picker-family-header">
-                      <span className="picker-family-title">{block.family.displayName}</span>
-                      <span className="picker-family-count">{`${block.options.length} 个玩法`}</span>
+                      <SectionHeading level={2} aside={`${block.options.length} 个玩法`}>
+                        {block.family.displayName}
+                      </SectionHeading>
                     </div>
                     {block.options.map((option) => (
                       <GameOptionRow

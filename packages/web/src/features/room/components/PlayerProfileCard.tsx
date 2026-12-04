@@ -20,6 +20,7 @@ import { Button } from '@/components/Button';
 import { InfoSheet } from '@/components/InfoSheet';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { Pressable } from '@/components/Pressable';
+import { SectionHeading } from '@/components/SectionHeading';
 import { Spinner } from '@/components/Spinner';
 import { userUnlocksOptions } from '@/features/account/queries/accountQueryOptions';
 import { useUserProfileQuery } from '@/features/account/queries/useUserProfileQuery';
@@ -227,7 +228,7 @@ export function PlayerProfileCard({
         </dl>
         {model.gameDetails !== null && (
           <section className="profile-game-details">
-            <h3 className="profile-section-title">{model.gameDetails.title}</h3>
+            <SectionHeading level={3}>{model.gameDetails.title}</SectionHeading>
             {profileDetailsRenderer?.(model.gameDetails.statsUserId, handleGameCountChange)}
           </section>
         )}

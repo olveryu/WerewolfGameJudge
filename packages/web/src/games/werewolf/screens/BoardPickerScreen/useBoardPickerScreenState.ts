@@ -93,6 +93,11 @@ export function useBoardPickerScreenState() {
     filterGroups: FILTER_GROUPS,
     categoryCounts,
     sections,
+    /**
+     * Category headings show where several categories are listed: 全部 (no tab pressed) and
+     * search results; under one pressed tab the heading would repeat the chip.
+     */
+    showSectionHeadings: activeCategory === null || searchVisible,
     // Handlers
     toggleSearch: () => {
       if (searchVisible) setSearchQuery('');

@@ -182,28 +182,11 @@
   }
 }
 
-.profile-section-title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-small);
-  margin: 0 0 var(--space-small);
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
-  font-weight: var(--weight-semibold);
-  text-align: center;
-}
-
-.profile-section-title::before,
-.profile-section-title::after {
-  flex: 1;
-  height: 1px;
-  background: var(--color-border-light);
-  content: '';
-}
-
 .profile-game-details,
 .profile-equip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
   margin: var(--space-medium) var(--space-medium) 0;
 }
 
