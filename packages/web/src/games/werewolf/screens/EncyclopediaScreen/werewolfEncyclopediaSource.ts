@@ -62,7 +62,6 @@ export const WEREWOLF_ENCYCLOPEDIA_SOURCE: EncyclopediaRoleSource = {
   factionGroups: FACTION_SECTIONS.map((config) => ({
     key: FACTION_GROUP_KEY[config.faction],
     label: config.label,
-    colorKey: config.colorKey,
   })),
   tagCatalog: ALL_TAGS.map((tag) => ({
     key: tag,

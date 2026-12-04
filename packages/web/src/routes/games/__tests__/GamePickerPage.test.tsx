@@ -111,7 +111,7 @@ describe('GamePickerPage', () => {
 
       const family = screen.getByTestId(TESTIDS.gameModePickerFamilyGroup('drawguess'));
       expect(
-        within(family).getByText('你画我猜', { selector: '.picker-family-title' }),
+        within(family).getByRole('heading', { level: 2, name: '你画我猜' }),
       ).toBeInTheDocument();
       expect(within(family).getByText('2 个玩法')).toBeInTheDocument();
       expect(

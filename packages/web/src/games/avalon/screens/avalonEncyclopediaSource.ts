@@ -35,7 +35,7 @@ export const AVALON_ENCYCLOPEDIA_SOURCE: EncyclopediaRoleSource = {
     };
   }),
   factionGroups: [
-    { key: 'good', label: '好人', colorKey: 'god' },
-    { key: 'evil', label: '坏人', colorKey: 'wolf' },
+    { key: 'good', label: '好人' },
+    { key: 'evil', label: '坏人' },
   ],
 };

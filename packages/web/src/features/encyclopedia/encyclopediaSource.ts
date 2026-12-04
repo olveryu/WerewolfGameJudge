@@ -33,7 +33,6 @@ export interface EncyclopediaRoleTag {
 export interface EncyclopediaFactionGroup {
   readonly key: string;
   readonly label: string;
-  readonly colorKey: EncyclopediaFactionColorKey;
 }
 
 /** One role entry; the binding prepares every display field up front. */

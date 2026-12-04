@@ -58,9 +58,12 @@
   border-top: var(--border-width) solid var(--color-border-light);
 }
 
+/* Inside a panel under a SectionHeading: the subheading and the fold header share one tier. */
 .game-stats-subheading {
   margin: var(--space-small) 0 var(--space-tight);
   color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
   font-weight: var(--weight-semibold);
 }
 
@@ -180,6 +183,7 @@
   padding: 0 var(--space-small);
   border-radius: var(--radius-inset);
   color: var(--color-text-secondary);
+  font-weight: var(--weight-semibold);
   transition: background-color var(--duration-fast) ease-out;
   cursor: pointer;
   list-style: none;

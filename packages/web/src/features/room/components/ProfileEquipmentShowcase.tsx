@@ -12,6 +12,7 @@ import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { parseBuiltinAvatarId } from '@/components/avatar/avatarSources';
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
+import { SectionHeading } from '@/components/SectionHeading';
 import { RARITY_VISUAL } from '@/config/rarityVisual';
 import type { UserPublicProfile } from '@/features/account/services/accountApi';
 import { loadClientProductUi } from '@/features/product/loadClientProductUi';
@@ -139,7 +140,7 @@ export function ProfileEquipmentShowcase({
   ];
   return (
     <section className="profile-equip" data-testid={TESTIDS.playerProfileEquipment}>
-      <h3 className="profile-section-title">当前装备</h3>
+      <SectionHeading level={3}>当前装备</SectionHeading>
       <ul className="profile-equip-grid">
         {slots.map((slot) => (
           <EquipmentSlot key={slot.typeLabel} slot={slot} />

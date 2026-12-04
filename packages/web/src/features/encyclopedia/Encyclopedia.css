@@ -1,28 +1,24 @@
 /* Palette keys: `data-color-key` sets the color and the tints the encyclopedia uses. */
 [data-color-key='wolf'] {
   --key-color: var(--color-wolf);
-  --key-a6: var(--color-wolf-a6);
   --key-a12: var(--color-wolf-a12);
   --key-a15: var(--color-wolf-a15);
 }
 
 [data-color-key='god'] {
   --key-color: var(--color-god);
-  --key-a6: var(--color-god-a6);
   --key-a12: var(--color-god-a12);
   --key-a15: var(--color-god-a15);
 }
 
 [data-color-key='villager'] {
   --key-color: var(--color-villager);
-  --key-a6: var(--color-villager-a6);
   --key-a12: var(--color-villager-a12);
   --key-a15: var(--color-villager-a15);
 }
 
 [data-color-key='third'] {
   --key-color: var(--color-third);
-  --key-a6: var(--color-third-a6);
   --key-a12: var(--color-third-a12);
   --key-a15: var(--color-third-a15);
 }
@@ -140,25 +136,8 @@
   overscroll-behavior-y: var(--in-panel-overscroll, contain);
 }
 
-.encyclopedia-section-header {
-  display: flex;
-  align-items: center;
-  margin: 0;
+.encyclopedia-section-head {
   padding: var(--space-small) var(--space-screen-h);
-  background: var(--key-a6);
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-  font-weight: var(--weight-semibold);
-}
-
-.encyclopedia-section-header::before {
-  content: '';
-  width: var(--space-tight);
-  height: var(--font-secondary);
-  margin-right: var(--space-small);
-  border-radius: var(--radius-pill);
-  background: var(--key-color);
 }
 
 .encyclopedia-grid {
