@@ -91,6 +91,8 @@ export function cardReveal(): EntranceSpec {
   return {
     id: 'cardReveal',
     completeMs: reveal.endMs,
+    // Baked still: the avatar shows inside the turning card.
+    thumbFraction: 0.7,
     settleMs: settleMs(flip, sparkle, cardFade, reveal),
     clip: 'square',
     avatar: (ms) => [pose({ opacity: reveal.at(ms) })],
@@ -202,6 +204,8 @@ export function guardShield(): EntranceSpec {
   return {
     id: 'guardShield',
     completeMs: reveal.endMs,
+    // Baked still: the shield is opening around the avatar.
+    thumbFraction: 0.7,
     settleMs: settleMs(assemble, glow, shatter, reveal),
     clip: 'square',
     avatar: (ms) => {
@@ -274,6 +278,8 @@ export function hunterShot(): EntranceSpec {
   return {
     id: 'hunterShot',
     completeMs: reveal.endMs,
+    // Baked still: the avatar shows through the fading shot.
+    thumbFraction: 0.7,
     settleMs: settleMs(aim, flash, wave, reveal),
     clip: 'square',
     avatar: (ms) => {
@@ -321,6 +327,8 @@ export function nightFall(): EntranceSpec {
   return {
     id: 'nightFall',
     completeMs: reveal.endMs,
+    // Baked still: the avatar shows under the night sky.
+    thumbFraction: 0.7,
     settleMs: settleMs(darkness, stars, moon, reveal),
     clip: 'square',
     avatar: (ms) => {
@@ -381,6 +389,8 @@ export function seerVision(): EntranceSpec {
   return {
     id: 'seerVision',
     completeMs: reveal.endMs,
+    // Baked still: the avatar shows inside the eye.
+    thumbFraction: 0.7,
     settleMs: settleMs(eyeOpen, iris, ripple, reveal),
     clip: 'square',
     avatar: (ms) => {
@@ -429,6 +439,8 @@ export function spiritSummon(): EntranceSpec {
   return {
     id: 'spiritSummon',
     completeMs: reveal.endMs,
+    // Baked still: the avatar shows inside the summoning circle.
+    thumbFraction: 0.7,
     settleMs: settleMs(wisps, glow, reveal),
     clip: 'square',
     avatar: (ms) => {
@@ -475,6 +487,8 @@ export function witchBrew(): EntranceSpec {
   return {
     id: 'witchBrew',
     completeMs: reveal.endMs,
+    // Baked still: the avatar sits in the brew.
+    thumbFraction: 0.5,
     settleMs: settleMs(bubbles, glow, reveal),
     clip: 'square',
     avatar: (ms, size) => {
@@ -530,6 +544,8 @@ export function wolfKingEntry(): EntranceSpec {
   return {
     id: 'wolfKingEntry',
     completeMs: reveal.endMs,
+    // Baked still: the avatar shows under the claw cross.
+    thumbFraction: 0.7,
     settleMs: settleMs(eyes, slash, wave, reveal),
     clip: 'square',
     avatar: (ms) => {

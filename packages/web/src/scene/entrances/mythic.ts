@@ -51,6 +51,8 @@ export function throneArrival(): EntranceSpec {
   return {
     id: 'throneArrival',
     completeMs: progress.endMs,
+    // Baked still: the avatar sits on the fading throne.
+    thumbFraction: 0.8,
     settleMs: progress.endMs,
     clip: 'rounded',
     avatar: (ms, size) => {

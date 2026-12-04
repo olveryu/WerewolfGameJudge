@@ -473,7 +473,28 @@ function phaseShift(id: string, config: PhaseShiftConfig): EntranceSpec {
   };
 }
 
-function buildEpic(id: string, config: EpicConfig): EntranceSpec {
+/**
+ * Where each archetype's baked still is taken (`EntranceSpec.thumbFraction`): the frame where the
+ * avatar shows and the effect is still on, picked from the 10–90% candidate sheets. `undefined`
+ * keeps `ENTRANCE_THUMB_FRACTION`.
+ */
+const EPIC_THUMB_FRACTION: Readonly<Record<EpicConfig['archetype'], number | undefined>> = {
+  // The avatar is out while the particles are still mid flight.
+  particleBurst: 0.5,
+  // The slashes are still on the avatar (wolfClawEnter at 30% shows no avatar yet).
+  slashReveal: 0.5,
+  ringPortal: 0.5,
+  risingElement: 0.5,
+  // The avatar is still spinning in from the swirl; at 60% it is only half drawn.
+  vortexSwirl: 0.65,
+  flameEnvelope: 0.5,
+  // The swarm clears off the avatar late; at 60% the avatar is not out yet.
+  creatureSwarm: 0.7,
+  // The phase shift is the effect: past 30% the avatar is plain.
+  phaseShift: 0.2,
+};
+
+function buildEpicSpec(id: string, config: EpicConfig): EntranceSpec {
   switch (config.archetype) {
     case 'particleBurst':
       return particleBurst(id, config);
@@ -504,7 +525,11 @@ export function epicEntrance(id: string): EntranceSpec {
     if (!config) {
       throw new Error(`"${id}" is not an epic seat entrance`);
     }
-    spec = buildEpic(id, config);
+    const thumbFraction = EPIC_THUMB_FRACTION[config.archetype];
+    spec = {
+      ...buildEpicSpec(id, config),
+      ...(thumbFraction === undefined ? {} : { thumbFraction }),
+    };
     built.set(id, spec);
   }
   return spec;
