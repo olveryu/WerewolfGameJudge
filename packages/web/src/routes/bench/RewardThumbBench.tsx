@@ -124,12 +124,11 @@ export function RewardThumbBench({ value, size }: { value: string; size: number 
   });
   return (
     <main className="thumb-bench">
-      <div className="thumb-bench-host">
+      <div className="thumb-bench-host" style={{ '--thumb-size': `${size}px` }}>
         <div
           className="thumb-bench-box"
           data-testid="reward-thumb"
           data-thumb-timeline-ms={timeline}
-          style={{ '--thumb-size': `${size}px` }}
         >
           <ResidentAvatarTile
             userId={PREVIEW_USER_ID}

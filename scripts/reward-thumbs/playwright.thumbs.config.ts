@@ -1,3 +1,5 @@
+import path from 'node:path';
+
 import { defineConfig } from '@playwright/test';
 
 import base from '../../playwright.config';
@@ -12,8 +14,13 @@ import base from '../../playwright.config';
  * `THUMB_TARGETS` (comma list of `<kind>:<id>`) and `THUMB_FRACTIONS` (comma list of fractions
  * of each item's timeline) pick what to shoot; output goes to `reward-thumbs-out/`.
  */
+const ROOT = path.resolve(__dirname, '../..');
+const servers = base.webServer === undefined ? [] : [base.webServer].flat();
+
 export default defineConfig({
   ...base,
+  // The e2e servers' commands are written from the repository root.
+  webServer: servers.map((server) => ({ ...server, cwd: ROOT })),
   testDir: '.',
   testMatch: /bake\.spec\.ts$/,
   retries: 0,
