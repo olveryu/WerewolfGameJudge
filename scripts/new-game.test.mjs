@@ -1081,7 +1081,7 @@ for (const scenario of FEATURE_SCENARIOS) {
     assert.ok(adapterSource.includes('buildReviewHostAction(input.review)'));
     assert.ok(!adapterSource.includes('hostReviewClosingTask()'));
     if (capabilities.identityViewing) {
-      assert.ok(adapterSource.includes("task: { kind: 'choice', actionKeys:"));
+      assert.ok(adapterSource.includes('primaryKey: HOST_ACTION_KEYS.review,'));
       assert.ok(adapterSource.includes('pendingActionKeys: input.review.isPending'));
       assert.ok(
         adapterSource.includes('resolveHighlight 返回 danger'),

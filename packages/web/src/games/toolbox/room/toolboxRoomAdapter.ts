@@ -133,6 +133,7 @@ function createParticipantToolActions(
       audience: 'anyone',
       icon: 'game-controller-outline',
       opensDialog: true,
+      standing: 'available',
       state: { kind: 'ready', onPress: () => openDialog('dice') },
     });
   if (view.phase.kind === 'active' && view.phase.participation.kind === 'participant')
@@ -143,6 +144,7 @@ function createParticipantToolActions(
       audience: 'participant',
       icon: 'albums-outline',
       opensDialog: true,
+      standing: 'available',
       state: { kind: 'ready', onPress: () => openDialog('draw') },
     });
   return actions;
@@ -174,6 +176,7 @@ export function createToolboxPlayerActions(input: {
       category: 'player',
       icon: isSeated ? 'person-remove-outline' : 'person-add-outline',
       audience: isSeated ? 'participant' : 'anyone',
+      standing: 'available',
       state: resolveCommandActionState({
         key,
         isSubmitting: input.isSubmitting,

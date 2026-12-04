@@ -122,6 +122,7 @@ describe('resolveViewIdentityAction / buildViewIdentityButton', () => {
         audience: 'participant',
         testID: TESTIDS.roomViewIdentityButton,
         isSubmitting: false,
+        standing: 'available',
       }),
     ).toEqual({
       key: 'viewRole',
@@ -129,6 +130,7 @@ describe('resolveViewIdentityAction / buildViewIdentityButton', () => {
       audience: 'participant',
       icon: 'eye-outline',
       category: 'resource',
+      standing: 'available',
       testID: TESTIDS.roomViewIdentityButton,
       // 先问再看: the question is declared, and the surface showing the action asks it.
       confirmation: { title: '查看身份？', confirmLabel: '查看' },
@@ -138,7 +140,12 @@ describe('resolveViewIdentityAction / buildViewIdentityButton', () => {
 
   it('carries the extra consequence in the question and asks nothing for public content', () => {
     const onPress = () => {};
-    const surface = { key: 'view', audience: 'anyone', isSubmitting: false } as const;
+    const surface = {
+      key: 'view',
+      audience: 'anyone',
+      isSubmitting: false,
+      standing: 'available',
+    } as const;
     expect(
       buildViewIdentityButton(
         { label: '查看负伤状态', prompt: '请在自己发言结束后再查看', onPress },
@@ -166,6 +173,7 @@ describe('resolveViewIdentityAction / buildViewIdentityButton', () => {
       key: 'view-identity',
       audience: 'anyone',
       isSubmitting: false,
+      standing: 'available',
     });
     expect('testID' in button).toBe(false);
     expect(button.audience).toBe('anyone');
@@ -182,6 +190,7 @@ describe('resolveViewIdentityAction / buildViewIdentityButton', () => {
       key: 'view-identity',
       audience: 'participant',
       isSubmitting: true,
+      standing: 'available',
     });
     expect(button.state).toEqual({ kind: 'blocked', reason: null });
   });

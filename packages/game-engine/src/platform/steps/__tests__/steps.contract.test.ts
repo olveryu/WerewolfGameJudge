@@ -51,6 +51,7 @@ const definition: StepDefinition<TestStepId, TestContext, TestFacts, string> = {
   actions: [
     {
       kind: 'pickSeats',
+      stance: 'commit',
       key: 'inspect',
       name: 'inspect',
       count: { min: 1, max: 1 },
@@ -263,6 +264,7 @@ describe('platform step runtime', () => {
       actions: [
         {
           kind: 'direct',
+          stance: 'commit',
           key: 'rescue',
           name: 'rescue',
           target: (context) => context.facts.selectedSeat,
@@ -278,6 +280,8 @@ describe('platform step runtime', () => {
 
     const open = presentStep(runtimeWithDefinition(aimed), withTarget, 0);
     expect(open?.actions.map((action) => action.label)).toEqual(['rescue2号', '不用技能']);
+    // Each card carries its declared stance; the appended skip declines the step.
+    expect(open?.actions.map((action) => action.stance)).toEqual(['commit', 'decline']);
     expect(presentStep(runtimeWithDefinition(aimed), createState(), 0)?.actions).toEqual([
       expect.objectContaining({ key: STEP_SKIP_ACTION_KEY }),
     ]);
@@ -291,7 +295,8 @@ describe('platform step runtime', () => {
           label: 'rescue',
           availability: { kind: 'unavailable', reason: 'locked' },
         }),
-        expect.objectContaining({ key: STEP_SKIP_ACTION_KEY }),
+        // Locked, skipping is the one move that finishes the step.
+        expect.objectContaining({ key: STEP_SKIP_ACTION_KEY, stance: 'commit' }),
       ]);
     }
   });
@@ -312,6 +317,7 @@ describe('platform step runtime', () => {
         },
         {
           kind: 'direct',
+          stance: 'decline',
           key: 'abstain',
           name: 'abstain',
           commit: 'revisable',
@@ -320,6 +326,7 @@ describe('platform step runtime', () => {
         },
         {
           kind: 'direct',
+          stance: 'decline',
           key: 'withdraw',
           name: 'withdraw',
           availability: (context) =>
@@ -419,6 +426,7 @@ describe('platform step runtime', () => {
       actions: [
         {
           kind: 'direct',
+          stance: 'commit',
           key: 'activate',
           name: 'activate',
           resolve: () => ({}),
@@ -443,6 +451,7 @@ describe('platform step runtime', () => {
       actions: [
         {
           kind: 'direct',
+          stance: 'commit',
           key: 'protect',
           name: 'protect',
           target: () => 1,
@@ -486,6 +495,7 @@ describe('platform step runtime', () => {
       actions: [
         {
           kind: 'view',
+          stance: 'commit',
           key: 'view',
           name: 'view',
           title: 'Night information',
@@ -510,6 +520,7 @@ describe('platform step runtime', () => {
       actions: [
         {
           kind: 'view',
+          stance: 'commit',
           key: 'view',
           name: 'view',
           title: 'Partner',
@@ -536,7 +547,14 @@ describe('platform step runtime', () => {
     const viewDefinition: StepDefinition<TestStepId, TestContext, TestFacts, string> = {
       ...definition,
       actions: [
-        { kind: 'view', key: 'view', name: 'view', title: 'Partner', content: () => 'private' },
+        {
+          kind: 'view',
+          stance: 'commit',
+          key: 'view',
+          name: 'view',
+          title: 'Partner',
+          content: () => 'private',
+        },
       ],
       skippable: () => false,
     };
@@ -563,6 +581,7 @@ describe('platform step runtime', () => {
       actions: [
         {
           kind: 'pickCard',
+          stance: 'commit',
           key: 'card',
           name: 'choose',
           cards: () => [
@@ -600,6 +619,67 @@ describe('platform step runtime', () => {
       kind: 'accept',
       events: [{ type: 'submitted', submission: { cardIndex: 3 } }],
     });
+  });
+  it('carries the declared stance of every action kind into the presentation', () => {
+    const stanceDefinition: StepDefinition<TestStepId, TestContext, TestFacts, string> = {
+      ...definition,
+      actions: [
+        definition.actions[0]!,
+        {
+          kind: 'direct',
+          stance: 'decline',
+          key: 'pass',
+          name: 'pass',
+          resolve: () => ({ facts: { selectedSeat: null }, result: 'passed' }),
+        },
+        {
+          kind: 'view',
+          stance: 'commit',
+          key: 'view',
+          name: 'view',
+          title: 'Partner',
+          content: () => 'private',
+        },
+        {
+          kind: 'pickCard',
+          stance: 'decline',
+          key: 'card',
+          name: 'choose',
+          cards: () => [{ index: 0, label: 'first', unavailableReason: null }],
+          phrase: (card) => `choose ${card.label}`,
+          resolve: (_context, cardIndex) => ({ facts: { selectedSeat: cardIndex }, result: 'c' }),
+        },
+      ],
+    };
+    const actions = presentStep(runtimeWithDefinition(stanceDefinition), createState(), 0)?.actions;
+    expect(actions?.map((action) => [action.kind, action.key, action.stance])).toEqual([
+      ['pickSeats', 'inspect', 'commit'],
+      ['direct', 'pass', 'decline'],
+      ['view', 'view', 'commit'],
+      ['pickCard', 'card', 'decline'],
+      ['direct', STEP_SKIP_ACTION_KEY, 'decline'],
+    ]);
+  });
+
+  it('does not compile an action without a stance or with an undeclared one', () => {
+    const unweighed: StepDefinition<TestStepId, TestContext, TestFacts, string>['actions'] = [
+      // @ts-expect-error every step action declares whether it commits or declines the step
+      {
+        kind: 'direct',
+        key: 'pass',
+        name: 'pass',
+        resolve: () => ({ facts: { selectedSeat: null }, result: 'passed' }),
+      },
+      {
+        kind: 'direct',
+        // @ts-expect-error there is no third stance: no step offers equal answers
+        stance: 'option',
+        key: 'either',
+        name: 'either',
+        resolve: () => ({ facts: { selectedSeat: null }, result: 'either' }),
+      },
+    ];
+    expect(unweighed).toHaveLength(2);
   });
 });
 

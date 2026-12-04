@@ -28,6 +28,7 @@ import {
 } from '@/features/room/model/RoomCapabilities';
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
+import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
 import { viewerFor } from '@/test-utils/roomViewer';
 
 import { pictionaryReview } from '../../review/pictionaryReview';
@@ -250,6 +251,7 @@ function bottomMessage(state: PictionaryState, audience: RoomViewerAudience): st
     buildHostManagement: () => null,
     controlledSeat: null,
   });
+  expectZoneHierarchy(model, `${model.phase} x ${audience}`);
   return model.playerActions.message;
 }
 

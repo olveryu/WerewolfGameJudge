@@ -271,7 +271,11 @@ describe('createStoryRelayHostManagement', () => {
       'room-review-host-action',
       'restart-button',
     ]);
-    expect(model.task).toEqual({ kind: 'choice', actionKeys: ['review', 'restart'] });
+    expect(model.task).toEqual({
+      kind: 'choice',
+      primaryKey: 'review',
+      secondaryKeys: ['restart'],
+    });
     expect(model.pendingActionKeys).toEqual([]);
     const [review] = actions;
     if (review?.state.kind !== 'ready') throw new Error('expected an enabled review action');

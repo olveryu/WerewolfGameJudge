@@ -11,24 +11,26 @@
 
 import { TESTIDS } from '@/testids';
 
-import type { RoomActionConfirmation, RoomHostAction } from './RoomAction';
+import type { RoomActionConfirmation, RoomActionKind, RoomHostAction } from './RoomAction';
 import type { RoomHostTask, RoomHostTaskStep } from './RoomHostManagement';
 
 interface ActionInput {
-  /** Runs the action; after the user confirms when `confirmation` is declared. */
+  /** Runs the action; after the user confirms when the action declares a confirmation. */
   readonly onPress: () => void | Promise<void>;
-  readonly confirmation?: RoomActionConfirmation;
   readonly isEnabled?: boolean;
   readonly disabledReason?: string | null;
   readonly isLoading?: boolean;
   readonly opensDialog?: boolean;
 }
 
+/** A non-destructive builder lets its caller declare the confirmation, if any. */
+type ConfirmableActionInput = ActionInput & { readonly confirmation?: RoomActionConfirmation };
+
 function buildAction(
   key: string,
   label: string,
   icon: RoomHostAction['icon'],
-  category: RoomHostAction['category'],
+  kind: RoomActionKind,
   testID: string | undefined,
   input: ActionInput,
 ): RoomHostAction {
@@ -47,12 +49,17 @@ function buildAction(
     key,
     label,
     icon,
-    category,
+    ...kind,
     ...(testID === undefined ? {} : { testID }),
     ...(input.opensDialog === true ? { opensDialog: true } : {}),
-    ...(input.confirmation === undefined ? {} : { confirmation: input.confirmation }),
     state,
   };
+}
+
+function hostKind(input: ConfirmableActionInput): RoomActionKind {
+  return input.confirmation === undefined
+    ? { category: 'host' }
+    : { category: 'host', confirmation: input.confirmation };
 }
 
 /**
@@ -61,14 +68,12 @@ function buildAction(
  * own `isLoading` declaration; the marshal below only flips
  * availability around it.
  */
-export interface RoomHostActionDescriptor {
+export type RoomHostActionDescriptor = RoomActionKind & {
   readonly key: string;
   readonly label: string;
   readonly icon: RoomHostAction['icon'];
-  readonly category: RoomHostAction['category'];
   readonly testID?: string;
-  readonly confirmation?: RoomActionConfirmation;
-}
+};
 
 /** Bind a descriptor to its press handler as an enabled action. */
 export function buildEnabledHostAction(
@@ -95,37 +100,39 @@ export function buildPendingAwareHostAction(
 }
 
 /** "开始游戏" — every game has it. The label is chassis vocabulary: no per-game override. */
-export function buildStartGameAction(input: ActionInput): RoomHostAction {
+export function buildStartGameAction(input: ConfirmableActionInput): RoomHostAction {
   return buildAction(
     'start-game',
     '开始游戏',
     'play-outline',
-    'host',
+    hostKind(input),
     TESTIDS.startGameButton,
     input,
   );
 }
 
 /** "分配角色" — the deal step: seats are full, roles/words get dealt. */
-export function buildAssignRolesAction(input: ActionInput): RoomHostAction {
+export function buildAssignRolesAction(input: ConfirmableActionInput): RoomHostAction {
   return buildAction(
     'assign-roles',
     '分配角色',
     'layers-outline',
-    'host',
+    hostKind(input),
     TESTIDS.assignRolesButton,
     input,
   );
 }
 
 /** Reset the current round to preparation without starting another round. */
-export function buildResetToLobbyAction(input: ActionInput): RoomHostAction {
+export function buildResetToLobbyAction(
+  input: ActionInput & { readonly confirmation: RoomActionConfirmation },
+): RoomHostAction {
   return {
     ...buildAction(
       'restart',
       '重新开始',
       'refresh-outline',
-      'danger',
+      { category: 'danger', confirmation: input.confirmation },
       TESTIDS.restartButton,
       input,
     ),
@@ -216,13 +223,16 @@ export function createViewingBeginGate(input: ViewingBeginGateInput): ViewingBeg
   };
 }
 
-/** "填充机器人" — secondary action for filling empty seats with bots. */
+/** "填充机器人" — secondary action for filling empty seats with bots; asks first. */
 export function buildFillBotsAction(input: ActionInput): RoomHostAction {
   return buildAction(
     'fill-bots',
     '填充机器人',
     'people-outline',
-    'host',
+    {
+      category: 'host',
+      confirmation: { title: '填充机器人？', body: '机器人会补满当前所有空位。' },
+    },
     TESTIDS.roomFillBotsButton,
     input,
   );
@@ -232,26 +242,45 @@ export function buildFillBotsAction(input: ActionInput): RoomHostAction {
  * "标记机器人已查看" — the host scaffold action of the Identity
  * Viewing Protocol: fills every unviewed bot seat's view record so
  * the begin checkpoint can pass. Every identity game shows it with
- * this exact descriptor; engines never mark bot seats themselves.
+ * this exact descriptor and confirmation, naming what is viewed;
+ * engines never mark bot seats themselves.
  */
-export function buildMarkBotsViewedAction(input: ActionInput): RoomHostAction {
+export function buildMarkBotsViewedAction(
+  input: ActionInput & {
+    /** What the bots have not viewed: 身份, or 词卡 for a word game. */
+    readonly viewedNoun: string;
+  },
+): RoomHostAction {
   return buildAction(
     'mark-bots-viewed',
     '标记机器人已查看',
     'eye-outline',
-    'host',
+    {
+      category: 'host',
+      confirmation: {
+        title: '标记机器人已查看？',
+        body: `将标记所有未查看${input.viewedNoun}的机器人。`,
+      },
+    },
     TESTIDS.roomMarkBotsViewedButton,
     input,
   );
 }
 
-/** "清空座位" — danger action for clearing all seats. */
+/** "清空座位" — danger action for clearing all seats; its confirmation is part of the action. */
 export function buildClearSeatsAction(input: ActionInput): RoomHostAction {
   return buildAction(
     'clear-seats',
     '清空座位',
     'trash-outline',
-    'danger',
+    {
+      category: 'danger',
+      confirmation: {
+        title: '清空座位？',
+        body: '所有玩家会离开座位，机器人填充也会关闭。',
+        tone: 'danger',
+      },
+    },
     TESTIDS.roomClearSeatsButton,
     input,
   );
@@ -263,7 +292,7 @@ export function buildRoomConfigAction(input: ActionInput): RoomHostAction {
     'configure-game',
     '房间设置',
     'options-outline',
-    'resource',
+    { category: 'resource' },
     TESTIDS.roomSettingsButton,
     { ...input, opensDialog: true },
   );
@@ -275,7 +304,7 @@ export function buildMusicSettingsAction(input: ActionInput): RoomHostAction {
     HOST_ACTION_KEYS.musicSettings,
     '音乐设置',
     'musical-notes-outline',
-    'resource',
+    { category: 'resource' },
     TESTIDS.roomMusicSettingsButton,
     { ...input, opensDialog: true },
   );

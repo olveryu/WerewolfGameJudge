@@ -5,6 +5,7 @@ import {
   type RoomActionAudience,
   type RoomPlayerAction,
   type RoomPlayerActionGroup,
+  type RoomPlayerStanding,
   viewConfirmation,
 } from './RoomAction';
 import { isEffectiveRoomParticipant, type RoomViewer } from './RoomViewer';
@@ -117,7 +118,8 @@ export function buildViewIdentityButton(
     readonly audience: RoomActionAudience;
     readonly testID?: string;
     readonly isSubmitting: boolean;
-    readonly isPending?: boolean;
+    /** `awaited` while the game waits for the viewer to look (the viewing stage). */
+    readonly standing: RoomPlayerStanding;
   },
 ): RoomPlayerAction {
   const base = {
@@ -131,7 +133,7 @@ export function buildViewIdentityButton(
     ...(action.asksFirst === false
       ? {}
       : { confirmation: viewConfirmation(action.label, action.prompt) }),
-    ...(surface.isPending === undefined ? {} : { isPending: surface.isPending }),
+    standing: surface.standing,
     ...(surface.testID !== undefined ? { testID: surface.testID } : {}),
   } as const;
   if (surface.isSubmitting) return { ...base, state: { kind: 'blocked', reason: null } };

@@ -78,7 +78,7 @@ const REVIEW_SECTION_TITLE = '警长竞选';
  */
 const IDENTITY_CARD: RoomPlayerAction = buildViewIdentityButton(
   { label: VIEW_IDENTITY_LABEL, onPress: () => undefined },
-  { key: 'viewRole', audience: 'participant', isSubmitting: false, isPending: false },
+  { key: 'viewRole', audience: 'participant', isSubmitting: false, standing: 'available' },
 );
 
 // ---------------------------------------------------------------------------
@@ -325,7 +325,7 @@ function hostKey(action: RoomAction | null): readonly RoomZoneKey[] {
     {
       id: `host:${action.key}`,
       label: action.label,
-      role: action.category === 'danger' ? 'danger' : 'primary',
+      role: action.category === 'danger' ? 'danger-entry' : 'primary',
       state: action.state,
       opensDialog: action.opensDialog ?? false,
       confirmation: action.confirmation ?? null,
@@ -382,7 +382,9 @@ function observe(state: GameState, moment: string, seat: number | null): Sightin
       openDetails: () => undefined,
     });
     const zone = buildRoomActionZone({
+      gameType: 'werewolf',
       phase: model.view.phase,
+      stepId: null,
       isHidden: false,
       isSubmitting: false,
       pendingActionKey: null,

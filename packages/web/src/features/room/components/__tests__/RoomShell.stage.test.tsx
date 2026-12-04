@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 
 import { ACCOUNT_ENTRY_CLASS } from '@/components/avatar/AccountAvatar';
+import { confirmAction } from '@/features/room/confirm';
 import {
   createRoomShellModel,
   type RoomShellModelInput,
@@ -24,6 +25,11 @@ import { TESTIDS } from '@/testids';
 
 import { RoomShell } from '../RoomShell';
 import type { RoomStageHudEntry } from '../RoomStageHud';
+
+// A menu row's confirmation asks in a dialog; the stand-in answers yes so the row's action runs.
+vi.mock('@/features/room/confirm', () => ({
+  confirmAction: vi.fn(({ onConfirm }: { readonly onConfirm: () => void }) => onConfirm()),
+}));
 
 const deniedCapabilities: RoomCapabilities = {
   canTakeSeat: { isAllowed: false, reason: null },
@@ -116,6 +122,7 @@ function shellInput(overrides: Partial<RoomShellModelInput> = {}): RoomShellMode
           label: '结束本局',
           icon: 'stop-circle-outline',
           category: 'danger',
+          confirmation: { title: '结束本局？', tone: 'danger' },
           stageMenuRole: 'abort',
           state: { kind: 'ready', onPress: vi.fn() },
         },
@@ -276,6 +283,7 @@ describe('RoomShell stage content', () => {
                 label: '取消',
                 audience: 'participant',
                 category: 'player',
+                standing: 'available',
                 state: { kind: 'ready', onPress: vi.fn() },
               },
             ],
@@ -705,6 +713,7 @@ describe('RoomShell stage content', () => {
                   label: '重新开始',
                   icon: 'stop-circle-outline',
                   category: 'danger',
+                  confirmation: { title: '重新开始？', tone: 'danger' },
                   stageMenuRole: 'abort',
                   state: { kind: 'ready', onPress: onAbort },
                   testID: TESTIDS.restartButton,
@@ -724,6 +733,9 @@ describe('RoomShell stage content', () => {
     await user.click(trigger);
     await user.click(
       within(await screen.findByTestId(TESTIDS.roomMenuSheet)).getByTestId(TESTIDS.restartButton),
+    );
+    expect(confirmAction).toHaveBeenCalledWith(
+      expect.objectContaining({ label: '重新开始？', tone: 'danger' }),
     );
     expect(onAbort).toHaveBeenCalledOnce();
 

@@ -102,9 +102,10 @@ describe('WerewolfRoomScreen shell model assembly (characterization)', () => {
 
     expect(model.playerActions.message).toContain('查验');
     expect(model.playerActions.message).toContain('不用技能');
-    // The check is the step's only seat action: it is live on the seats, so the skip is the one key.
+    // The check is the step's only seat action: it is live on the seats, so the skip is the one key,
+    // declared as declining: the zone draws it secondary.
     expect(model.playerActions.actions).toEqual([
-      expect.objectContaining({ key: '$skip', isPending: true }),
+      expect.objectContaining({ key: '$skip', standing: 'decline' }),
       expect.objectContaining({ key: 'viewRole', label: '查看身份' }),
     ]);
     expect(model.playerActions.group).toBeNull();

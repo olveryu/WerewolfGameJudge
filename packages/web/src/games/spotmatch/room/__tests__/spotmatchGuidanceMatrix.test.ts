@@ -20,6 +20,7 @@ import {
   createRoomSetupCapabilities,
 } from '@/features/room/model/RoomCapabilities';
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
+import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
 import { viewerFor } from '@/test-utils/roomViewer';
 import { endSpotmatchTestGame } from '@/test-utils/spotmatchState';
 
@@ -176,6 +177,7 @@ function bottomMessage(state: SpotmatchState, audience: RoomViewerAudience): str
     releaseBot: vi.fn(),
     review: state.phase.kind === 'ended' ? { isEnabled: true, onPress: vi.fn() } : null,
   });
+  expectZoneHierarchy(model, `${model.phase} x ${audience}`);
   return model.playerActions.message;
 }
 
@@ -209,7 +211,9 @@ describe('SPOTMATCH_GUIDANCE_MATRIX', () => {
       });
       // Playing is a stage with no task; the ended page offers review or restart in the zone.
       expect(host.task).toEqual(
-        phase === 'ended' ? { kind: 'choice', actionKeys: ['review', 'restart'] } : null,
+        phase === 'ended'
+          ? { kind: 'choice', primaryKey: 'review', secondaryKeys: ['restart'] }
+          : null,
       );
       expect(host.pendingActionKeys).toEqual([]);
       const actions = host.actions;

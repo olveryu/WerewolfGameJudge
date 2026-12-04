@@ -11,7 +11,7 @@ import { act, renderHook } from '@testing-library/react';
 
 import { createBotTakeoverCapability } from '@/features/room/model/RoomCapabilities';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
-import { hostTaskBody } from '@/test-utils/hostTask';
+import { hostChoiceActions, hostTaskBody } from '@/test-utils/hostTask';
 import { playUndercoverTestRound } from '@/test-utils/undercoverState';
 import { TESTIDS } from '@/testids';
 
@@ -706,7 +706,7 @@ it('clears the self-hint once every seat has viewed', () => {
       label: '查看词卡',
       testID: TESTIDS.roomViewIdentityButton,
       state: { kind: 'ready' },
-      isPending: true,
+      standing: 'awaited',
     },
   ]);
   let state = dispatch(viewing, { type: 'undercover.role.viewed', roundId });
@@ -840,12 +840,16 @@ describe('createUndercoverHostManagement task body', () => {
 
   it('offers review and a destructive restart after a completed round', () => {
     const { model } = buildFor(createEndedState());
-    expect(model.task).toEqual({ kind: 'choice', actionKeys: ['review', 'restart'] });
+    expect(model.task).toEqual({
+      kind: 'choice',
+      primaryKey: 'review',
+      secondaryKeys: ['restart'],
+    });
     expect(model.actions.map((action) => action.key)).toEqual(['review', 'restart']);
     const body = hostTaskBody(model);
     if (body?.kind !== 'choice') throw new Error('expected a choice task body');
-    expect(body.actions.map((action) => action.label)).toEqual(['本局复盘', '重新开始']);
-    const restart = body.actions[1];
+    expect(hostChoiceActions(body).map((action) => action.label)).toEqual(['本局复盘', '重新开始']);
+    const [restart] = body.secondaries;
     if (restart?.state.kind !== 'ready') throw new Error('Expected enabled restart');
     expect(restart.confirmation).toEqual({
       title: '重新开始？',

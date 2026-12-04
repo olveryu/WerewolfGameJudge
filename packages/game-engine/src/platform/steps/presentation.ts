@@ -95,6 +95,7 @@ function presentActions<TContext, TFacts, TResult>(
         {
           kind: action.kind,
           key: action.key,
+          stance: action.stance,
           label: action.name,
           availability,
           min: action.count.min,
@@ -112,6 +113,7 @@ function presentActions<TContext, TFacts, TResult>(
         {
           kind: action.kind,
           key: action.key,
+          stance: action.stance,
           label:
             target === null
               ? action.name
@@ -125,6 +127,7 @@ function presentActions<TContext, TFacts, TResult>(
         {
           kind: action.kind,
           key: action.key,
+          stance: action.stance,
           label: renderCopy(STEP_COPY.viewAction, { title: action.title }),
           availability,
           content:
@@ -138,6 +141,7 @@ function presentActions<TContext, TFacts, TResult>(
       {
         kind: action.kind,
         key: action.key,
+        stance: action.stance,
         label: action.name,
         availability,
         cards: action.cards(context),
@@ -150,6 +154,9 @@ function presentActions<TContext, TFacts, TResult>(
     const skipAction: PresentedAction = {
       kind: 'direct',
       key: STEP_SKIP_ACTION_KEY,
+      // Skipping declines the step. A locked actor's other cards are all unavailable (availability.ts;
+      // no action stays when locked), so for them skipping is the move that finishes the step.
+      stance: lockReason === null ? 'decline' : 'commit',
       label: STEP_COPY.skip,
       availability: { kind: 'available' },
     };

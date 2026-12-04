@@ -1,5 +1,6 @@
 import {
   COMMAND_IN_FLIGHT_REASON,
+  type RoomActionKind,
   type RoomHostAction,
   type RoomPlayerAction,
 } from '../RoomAction';
@@ -13,12 +14,30 @@ import {
 const press = vi.fn();
 const ready = { kind: 'ready', onPress: press } as const;
 
-function player(key: string, extra: Partial<RoomPlayerAction> = {}): RoomPlayerAction {
-  return { key, label: key, category: 'player', audience: 'participant', state: ready, ...extra };
+type ActionExtra<T> = Partial<Omit<T, keyof RoomActionKind>>;
+
+function player(
+  key: string,
+  extra: ActionExtra<RoomPlayerAction> = {},
+  kind: RoomActionKind = { category: 'player' },
+): RoomPlayerAction {
+  return {
+    key,
+    label: key,
+    audience: 'participant',
+    standing: 'available',
+    state: ready,
+    ...extra,
+    ...kind,
+  };
 }
 
-function host(key: string, extra: Partial<RoomHostAction> = {}): RoomHostAction {
-  return { key, label: key, category: 'host', icon: 'options-outline', state: ready, ...extra };
+function host(
+  key: string,
+  extra: ActionExtra<RoomHostAction> = {},
+  kind: RoomActionKind = { category: 'host' },
+): RoomHostAction {
+  return { key, label: key, icon: 'options-outline', state: ready, ...extra, ...kind };
 }
 
 function input(overrides: Partial<RoomActionZoneInput> = {}): RoomActionZoneInput {
@@ -57,22 +76,22 @@ describe('buildRoomActionZone', () => {
       playerActions: {
         message: null,
         progress: null,
-        actions: [player('查看身份', { category: 'resource' })],
+        actions: [player('查看身份', {}, { category: 'resource' })],
         group: null,
       },
     });
     expect(buildRoomActionZone(onlyTools)).toEqual({ kind: 'absent' });
   });
 
-  it('keeps pending actions as primary keys, optional game actions as secondary, tools out', () => {
+  it('draws an awaited action as the primary key, optional game actions as secondary, tools out', () => {
     const zoneInput = input({
       playerActions: {
         message: null,
         progress: null,
         actions: [
-          player('查看身份', { category: 'resource', isPending: true }),
+          player('查看身份', { standing: 'awaited' }, { category: 'resource' }),
           player('报名上警'),
-          player('警长详情', { category: 'resource' }),
+          player('警长详情', {}, { category: 'resource' }),
         ],
         group: null,
       },
@@ -81,7 +100,7 @@ describe('buildRoomActionZone', () => {
     expect([...listRoomZoneKeyIds(zoneInput)]).toEqual(['player:查看身份', 'player:报名上警']);
   });
 
-  it('lays a pending group out flat under its label, with the declining action quieter', () => {
+  it('lays a pending group out flat under its label, weighing each action by its standing', () => {
     const zoneInput = input({
       step: { title: '不会用到', portrait: null },
       playerActions: {
@@ -93,16 +112,15 @@ describe('buildRoomActionZone', () => {
           label: '女巫行动',
           audience: 'participant',
           isPending: true,
-          actions: [player('对3号用解药'), player('用毒药'), player('不用技能', { isSkip: true })],
+          actions: [
+            player('对3号用解药', { standing: 'awaited' }),
+            player('不用技能', { standing: 'decline' }),
+          ],
         },
       },
     });
     expect(choices(zoneInput).sections[0]?.title).toBe('女巫行动');
-    expect(keysOf(zoneInput)).toEqual([
-      'player:对3号用解药:primary',
-      'player:用毒药:primary',
-      'player:不用技能:secondary',
-    ]);
+    expect(keysOf(zoneInput)).toEqual(['player:对3号用解药:primary', 'player:不用技能:secondary']);
   });
 
   it('titles ungrouped actions with the step and shows only the seat hint when seats take the tap', () => {
@@ -117,7 +135,7 @@ describe('buildRoomActionZone', () => {
         playerActions: {
           message: null,
           progress: null,
-          actions: [player('查看开枪状态', { isPending: true })],
+          actions: [player('查看开枪状态', { standing: 'awaited' })],
           group: null,
         },
       }),
@@ -125,12 +143,12 @@ describe('buildRoomActionZone', () => {
     expect(titled.sections[0]?.title).toBe('猎人行动');
   });
 
-  it('puts the host task under the viewer’s own actions, pending first, escape quieter', () => {
+  it('puts the host task under the viewer’s own actions, outstanding keys and escape secondary', () => {
     const zoneInput = input({
       playerActions: {
         message: null,
         progress: null,
-        actions: [player('查看身份', { category: 'resource', isPending: true })],
+        actions: [player('查看身份', { standing: 'awaited' }, { category: 'resource' })],
         group: null,
       },
       hostManagement: {
@@ -149,7 +167,7 @@ describe('buildRoomActionZone', () => {
     expect(zone.sections[1]).toMatchObject({ message: '请选择要出局的玩家', note: '备注' });
     expect(keysOf(zoneInput)).toEqual([
       'player:查看身份:primary',
-      'host:start:primary',
+      'host:start:secondary',
       'host:cancel:secondary',
     ]);
   });
@@ -162,7 +180,7 @@ describe('buildRoomActionZone', () => {
         playerActions: {
           message: null,
           progress: null,
-          actions: [player('不用技能', { isPending: true })],
+          actions: [player('不用技能', { standing: 'decline' })],
           group: null,
         },
         hostManagement: {
@@ -178,17 +196,78 @@ describe('buildRoomActionZone', () => {
     ]);
   });
 
-  it('offers every option of a host choice and draws the destructive one as danger', () => {
+  it('fills only the choice primary and draws the destructive option as a danger entry', () => {
     const zoneInput = input({
       hostManagement: {
-        task: { kind: 'choice', actionKeys: ['review', 'restart'] },
-        actions: [host('review'), host('restart', { category: 'danger' })],
+        task: { kind: 'choice', primaryKey: 'review', secondaryKeys: ['grant', 'restart'] },
+        actions: [
+          host('grant'),
+          host('review'),
+          host('restart', {}, { category: 'danger', confirmation: { title: '重新开始？' } }),
+        ],
       },
     });
-    expect(keysOf(zoneInput)).toEqual(['host:review:primary', 'host:restart:danger']);
+    expect(keysOf(zoneInput)).toEqual([
+      'host:review:primary',
+      'host:grant:secondary',
+      'host:restart:danger-entry',
+    ]);
   });
 
-  it('replaces a host task that opens a group with the group’s actions', () => {
+  it('steps the host primary down when the viewer has an awaited action of their own', () => {
+    const zoneInput = input({
+      playerActions: {
+        message: null,
+        progress: null,
+        actions: [player('去投票', { standing: 'awaited' })],
+        group: null,
+      },
+      hostManagement: {
+        task: { kind: 'action', actionKey: 'advance' },
+        actions: [host('advance')],
+      },
+    });
+    expect(keysOf(zoneInput)).toEqual(['player:去投票:primary', 'host:advance:secondary']);
+  });
+
+  it.each([
+    ['awaited', 'primary'],
+    ['decline', 'secondary'],
+    ['available', 'secondary'],
+  ] as const)('draws a %s player action as %s', (standing, role) => {
+    const zoneInput = input({
+      playerActions: {
+        message: null,
+        progress: null,
+        actions: [player('key', { standing })],
+        group: null,
+      },
+    });
+    expect(keysOf(zoneInput)).toEqual([`player:key:${role}`]);
+  });
+
+  it('draws a voted group as secondary keys only', () => {
+    const zoneInput = input({
+      playerActions: {
+        message: null,
+        progress: null,
+        actions: [],
+        group: {
+          key: 'wolf:1',
+          label: '狼人行动',
+          audience: 'participant',
+          isPending: false,
+          actions: [
+            player('改投', { standing: 'available' }),
+            player('放弃袭击', { standing: 'decline' }),
+          ],
+        },
+      },
+    });
+    expect(keysOf(zoneInput)).toEqual(['player:改投:secondary', 'player:放弃袭击:secondary']);
+  });
+
+  it('replaces a host task that opens a group with its actions, the first one filled', () => {
     const zoneInput = input({
       hostManagement: {
         task: { kind: 'action', actionKey: 'last-night' },
@@ -196,7 +275,7 @@ describe('buildRoomActionZone', () => {
         group: { actionKey: 'last-night', actionKeys: ['deaths', 'details'] },
       },
     });
-    expect(keysOf(zoneInput)).toEqual(['host:deaths:primary', 'host:details:primary']);
+    expect(keysOf(zoneInput)).toEqual(['host:deaths:primary', 'host:details:secondary']);
   });
 
   it('shows an interaction in place of the choices and nothing while narration plays', () => {
@@ -214,7 +293,7 @@ describe('buildRoomActionZone', () => {
       playerActions: {
         message: null,
         progress: null,
-        actions: [player('查验', { isPending: true })],
+        actions: [player('查验', { standing: 'awaited' })],
         group: null,
       },
     });
@@ -231,7 +310,7 @@ describe('buildRoomActionZone', () => {
           message: null,
           progress: null,
           actions: [
-            player('vote', { isPending: true }),
+            player('vote', { standing: 'awaited' }),
             player('skip'),
             player('open-panel', { opensDialog: true }),
           ],
@@ -266,7 +345,7 @@ describe('buildRoomActionZone', () => {
       playerActions: {
         message: null,
         progress: null,
-        actions: [player('a', { isPending: true, state: { kind: 'blocked', reason: ' ' } })],
+        actions: [player('a', { standing: 'awaited', state: { kind: 'blocked', reason: ' ' } })],
         group: null,
       },
     });

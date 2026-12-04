@@ -38,7 +38,12 @@ describe('host management action builders', () => {
   });
 
   it('marks reset-to-lobby as the explicit stage-menu abort action', () => {
-    expect(buildResetToLobbyAction({ onPress: () => undefined })).toMatchObject({
+    expect(
+      buildResetToLobbyAction({
+        onPress: () => undefined,
+        confirmation: { title: '重新开始？', tone: 'danger' },
+      }),
+    ).toMatchObject({
       key: 'restart',
       category: 'danger',
       stageMenuRole: 'abort',

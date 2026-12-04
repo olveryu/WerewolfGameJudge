@@ -1,18 +1,36 @@
 import { TESTIDS } from '@/testids';
 
-import type { RoomAction, RoomHostAction, RoomPlayerAction } from '../RoomAction';
+import type { RoomAction, RoomActionKind, RoomHostAction, RoomPlayerAction } from '../RoomAction';
 import { listRoomZoneKeyIds, type RoomActionZoneInput } from '../RoomActionZone';
 import { buildRoomMenu, isRoomMenuEmpty, type RoomMenuInput } from '../RoomMenu';
 
 const press = vi.fn();
 const ready = { kind: 'ready', onPress: press } as const;
 
-function player(key: string, extra: Partial<RoomPlayerAction> = {}): RoomPlayerAction {
-  return { key, label: key, category: 'player', audience: 'participant', state: ready, ...extra };
+type ActionExtra<T> = Partial<Omit<T, keyof RoomActionKind>>;
+
+function player(
+  key: string,
+  extra: ActionExtra<RoomPlayerAction> = {},
+  kind: RoomActionKind = { category: 'player' },
+): RoomPlayerAction {
+  return {
+    key,
+    label: key,
+    audience: 'participant',
+    standing: 'available',
+    state: ready,
+    ...extra,
+    ...kind,
+  };
 }
 
-function host(key: string, extra: Partial<RoomHostAction> = {}): RoomHostAction {
-  return { key, label: key, category: 'host', icon: 'options-outline', state: ready, ...extra };
+function host(
+  key: string,
+  extra: ActionExtra<RoomHostAction> = {},
+  kind: RoomActionKind = { category: 'host' },
+): RoomHostAction {
+  return { key, label: key, icon: 'options-outline', state: ready, ...extra, ...kind };
 }
 
 function entry(key: string): RoomAction {
@@ -66,8 +84,8 @@ describe('buildRoomMenu', () => {
         message: null,
         progress: null,
         actions: [
-          player('查看身份', { category: 'resource' }),
-          player('警长详情', { category: 'resource' }),
+          player('查看身份', {}, { category: 'resource' }),
+          player('警长详情', {}, { category: 'resource' }),
         ],
         group: null,
       },
@@ -79,7 +97,10 @@ describe('buildRoomMenu', () => {
       share: { isAllowed: true, execute: press },
       hostManagement: {
         task: null,
-        actions: [host('音乐设置'), host('重新开始', { category: 'danger' })],
+        actions: [
+          host('音乐设置'),
+          host('重新开始', {}, { category: 'danger', confirmation: { title: '重新开始？' } }),
+        ],
       },
     });
     expect(outline(menu)).toEqual([
@@ -102,14 +123,18 @@ describe('buildRoomMenu', () => {
         message: null,
         progress: null,
         actions: [
-          player('查看身份', { category: 'resource', isPending: true }),
+          player('查看身份', { standing: 'awaited' }, { category: 'resource' }),
           player('报名上警'),
         ],
         group: null,
       },
       hostManagement: {
-        task: { kind: 'choice', actionKeys: ['review', 'restart'] },
-        actions: [host('review'), host('restart', { category: 'danger' }), host('音乐设置')],
+        task: { kind: 'choice', primaryKey: 'review', secondaryKeys: ['restart'] },
+        actions: [
+          host('review'),
+          host('restart', {}, { category: 'danger', confirmation: { title: '重新开始？' } }),
+          host('音乐设置'),
+        ],
       },
     });
     expect(outline(menu)).toEqual(['host: -[音乐设置]']);

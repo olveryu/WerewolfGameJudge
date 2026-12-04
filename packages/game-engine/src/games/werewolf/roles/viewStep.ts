@@ -24,6 +24,7 @@ export function createViewStep(options: ViewStepOptions): WerewolfRoleStepDefini
     actions: [
       {
         kind: 'view',
+        stance: 'commit',
         key: options.id,
         name: options.viewTitle,
         title: options.viewTitle,

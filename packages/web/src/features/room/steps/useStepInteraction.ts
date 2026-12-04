@@ -3,7 +3,6 @@ import {
   type PresentedAction,
   renderCopy,
   STEP_RESULT_ACK_ACTION_KEY,
-  STEP_SKIP_ACTION_KEY,
   STEP_STALE_MESSAGE,
   type StepPresentation,
   type StepSubmission,
@@ -747,6 +746,12 @@ function useStepSeatSelection(input: {
   return { ...picking, model, onSeatTap, reset };
 }
 
+/** A step action's declared stance is what the zone weighs it by (the engine decides, not a key). */
+const STANDING_OF_STANCE = {
+  commit: 'awaited',
+  decline: 'decline',
+} as const satisfies Record<PresentedAction['stance'], RoomPlayerAction['standing']>;
+
 function projectActions(input: {
   readonly actions: readonly PresentedAction[];
   readonly isSuspended: boolean;
@@ -768,9 +773,7 @@ function projectActions(input: {
       category: 'player',
       icon: getActionIcon(action),
       opensDialog: action.kind === 'pickCard',
-      // What a step offers its actor is what the game is waiting for.
-      isPending: true,
-      isSkip: action.key === STEP_SKIP_ACTION_KEY,
+      standing: STANDING_OF_STANCE[action.stance],
       testID: TESTIDS.stepInteractionButton(action.key),
       state:
         reason === null

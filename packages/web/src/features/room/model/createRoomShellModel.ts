@@ -69,7 +69,7 @@ function hostTaskActionKeys(taskBody: RoomHostTaskBody): readonly string[] {
     case 'action':
       return [taskBody.action.key];
     case 'choice':
-      return taskBody.actions.map((action) => action.key);
+      return [taskBody.primary.key, ...taskBody.secondaries.map((action) => action.key)];
     case 'message':
       return taskBody.escape === null ? [] : [taskBody.escape.key];
   }

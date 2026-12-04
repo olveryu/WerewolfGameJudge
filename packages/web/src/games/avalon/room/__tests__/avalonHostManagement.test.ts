@@ -516,10 +516,11 @@ describe('createAvalonHostManagement', () => {
       'room-review-host-action',
       'restart-button',
     ]);
-    // The closing task offers the review as an equal option beside the terminal pair.
+    // The closing task fills the review and keeps the restart beside it as a secondary key.
     const task = hostTaskBody(model);
     if (task?.kind !== 'choice') throw new Error('expected a choice task body');
-    expect(task.actions.map((action) => action.key)).toEqual(['review', 'restart']);
+    expect(task.primary.key).toBe('review');
+    expect(task.secondaries.map((action) => action.key)).toEqual(['restart']);
     const restart = actions[1];
     if (restart === undefined || restart.state.kind !== 'ready')
       throw new Error('expected enabled restart');

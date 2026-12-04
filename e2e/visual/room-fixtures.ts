@@ -21,6 +21,8 @@ import {
 } from '../../packages/game-engine/src/games/drawguess/public';
 import type { UndercoverRole } from '../../packages/game-engine/src/games/undercover/public';
 import {
+  type GameState,
+  GameStatus,
   getWerewolfViewModel,
   PRESET_TEMPLATES,
   type RoleId,
@@ -41,7 +43,10 @@ import {
   createAssignedEngineGame,
   createEngineGame,
 } from '../../packages/web/src/games/werewolf/room/__tests__/harness/engineGame';
-import { createBoardNightState } from '../../packages/web/src/games/werewolf/room/__tests__/harness/engineNight';
+import {
+  createBoardNightState,
+  playBoardNight,
+} from '../../packages/web/src/games/werewolf/room/__tests__/harness/engineNight';
 import { playAvalonTestGame } from '../../packages/web/src/test-utils/avalonState';
 import { playFibkingTestRound } from '../../packages/web/src/test-utils/fibkingState';
 import { buildSecrethitlerPhaseStates } from '../../packages/web/src/test-utils/secrethitlerState';
@@ -70,6 +75,9 @@ const CAPTURE_REMAINING_MS = 25_000;
 
 /** The room code and host user id `playAvalonTestGame` uses (see its source). */
 const AVALON_IDENTITY: FixtureIdentity = { roomCode: 'ABCD', hostUserId: 'host-1' };
+
+/** The room code and host user id `createEngineGame` uses (see its source). */
+const WEREWOLF_IDENTITY: FixtureIdentity = { roomCode: '1234', hostUserId: 'host-uid' };
 
 /**
  * Runs `play` with `crypto.getRandomValues` answered from a seeded generator. The Avalon engine
@@ -131,20 +139,20 @@ export function werewolfTwelveSeatNightFixture(): RoomFixture {
   if (state.nightState?.slice.deadlineMs != null) {
     throw new Error('[FAIL-FAST] Werewolf fixture night step has a countdown');
   }
-  return {
-    state,
-    identity: { roomCode: '1234', hostUserId: 'host-uid' },
-    countdownCaptureAtMs: null,
-  };
+  return { state, identity: WEREWOLF_IDENTITY, countdownCaptureAtMs: null };
+}
+
+function werewolfPresetRoles(presetName: string): readonly RoleId[] {
+  const preset = PRESET_TEMPLATES.find((template) => template.name === presetName);
+  if (preset === undefined) throw new Error(`[FAIL-FAST] Missing ${presetName} preset`);
+  return preset.roles;
 }
 
 /** The `presetName` deal with `role` at seat 0, the host's seat, so the host's view is its. */
 function werewolfHostAssignment(presetName: string, role: RoleId): ReadonlyMap<number, RoleId> {
-  const preset = PRESET_TEMPLATES.find((template) => template.name === presetName);
-  if (preset === undefined) throw new Error(`[FAIL-FAST] Missing ${presetName} preset`);
-  const roleSeat = preset.roles.indexOf(role);
+  const roles = [...werewolfPresetRoles(presetName)];
+  const roleSeat = roles.indexOf(role);
   if (roleSeat < 0) throw new Error(`[FAIL-FAST] ${presetName} has no ${role}`);
-  const roles = [...preset.roles];
   [roles[0], roles[roleSeat]] = [roles[roleSeat]!, roles[0]!];
   return new Map(roles.map((assigned, seat) => [seat, assigned]));
 }
@@ -169,11 +177,7 @@ function werewolfSeerFixture(stage: 'choosing' | 'result'): RoomFixture {
   if (state.nightState.slice.deadlineMs != null) {
     throw new Error('[FAIL-FAST] Werewolf seer fixture has a countdown');
   }
-  return {
-    state,
-    identity: { roomCode: '1234', hostUserId: 'host-uid' },
-    countdownCaptureAtMs: null,
-  };
+  return { state, identity: WEREWOLF_IDENTITY, countdownCaptureAtMs: null };
 }
 
 /** Werewolf 预女猎白, twelve seats: the host is the seer, choosing whom to check. */
@@ -199,11 +203,7 @@ export function werewolfAvengerViewingFixture(entrance: 'first' | 'review'): Roo
   if (entrance === 'review') {
     game.dispatchAsSeatOrThrow(0, { type: 'werewolf.role.viewed' }, 'host views the avenger');
   }
-  return {
-    state: game.getGameState(),
-    identity: { roomCode: '1234', hostUserId: 'host-uid' },
-    countdownCaptureAtMs: null,
-  };
+  return { state: game.getGameState(), identity: WEREWOLF_IDENTITY, countdownCaptureAtMs: null };
 }
 
 /** Fibking, four seats (the host and three bots), the word 山谷 dealt, nobody has viewed yet. */
@@ -245,6 +245,46 @@ export function undercoverViewingFixture(role: UndercoverRole): RoomFixture {
     identity: { roomCode: '1234', hostUserId: 'host' },
     countdownCaptureAtMs: null,
   };
+}
+
+/** Werewolf 预女猎白, twelve seats: the host is the witch, deciding on the night's potions. */
+export function werewolfWitchFixture(): RoomFixture {
+  const state = createBoardNightState(
+    '预女猎白',
+    (candidate) => candidate.nightState?.slice.current?.stepId === 'witchAction',
+    {},
+    werewolfHostAssignment('预女猎白', 'witch'),
+  );
+  if (state.nightState?.slice.deadlineMs != null) {
+    throw new Error('[FAIL-FAST] Werewolf witch fixture has a countdown');
+  }
+  return { state, identity: WEREWOLF_IDENTITY, countdownCaptureAtMs: null };
+}
+
+/**
+ * Werewolf 预女猎白, twelve seats, ended after a real first night, at the closing step of the
+ * host's panel flow: last night's info confirmed and the review granted to 2号, so the review is
+ * the filled key (the room's closing flow, `createWerewolfHostManagement`). The ending itself is
+ * set on the settled state the way the client review fixtures do (`werewolfNightReview.ts`), with
+ * its announcements played.
+ */
+export function werewolfEndedFixture(): RoomFixture {
+  const roles = werewolfPresetRoles('预女猎白');
+  const settled = playBoardNight(roles);
+  if (settled.roster[1] === undefined) {
+    throw new Error('[FAIL-FAST] Werewolf ended fixture has no player at 2号 to grant');
+  }
+  const state: GameState = {
+    ...settled,
+    status: GameStatus.Ended,
+    lastNightInfoConfirmed: true,
+    nightReviewAllowedSeats: [1],
+    // The ending's announcements have played; an ended room with a queued batch would open on
+    // the audio-resume prompt instead of the closing panel.
+    isAudioPlaying: false,
+    pendingAudioEffects: [],
+  };
+  return { state, identity: WEREWOLF_IDENTITY, countdownCaptureAtMs: null };
 }
 
 function drawingCaptureAt(deadlineAt: number | null): number {

@@ -49,6 +49,7 @@ const wolfRobotLearnStep: WerewolfRoleStepDefinition = {
   actions: [
     {
       kind: 'pickSeats',
+      stance: 'commit',
       key: LEARN_ACTION_KEY,
       name: COPY.stepTitle,
       count: { min: 1, max: 1 },
@@ -82,6 +83,7 @@ const wolfRobotLearnStep: WerewolfRoleStepDefinition = {
     },
     {
       kind: 'view',
+      stance: 'commit',
       key: COPY.viewKey,
       name: COPY.viewTitle,
       title: COPY.viewTitle,

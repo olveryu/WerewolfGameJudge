@@ -58,6 +58,7 @@ import { createFakeBgm } from '@/test-utils/fakeBgm';
 //#end
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
 import { viewerFor } from '@/test-utils/roomViewer';
+import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
 //#cap sharedSteps
 import { finishScaffoldNight } from '../../../../../../game-engine/src/games/__GAME_ID__/__tests__/nightDriver';
 import { useStepInteraction, type StepInteraction } from '@/features/room/steps/useStepInteraction';
@@ -488,7 +489,8 @@ describe('__GAME_PASCAL__ host controls', () => {
     const model = hostModel(state);
     expect(model.task).toEqual({
       kind: 'choice',
-      actionKeys: [HOST_ACTION_KEYS.review, HOST_ACTION_KEYS.restart],
+      primaryKey: HOST_ACTION_KEYS.review,
+      secondaryKeys: [HOST_ACTION_KEYS.restart],
     });
     expect(model.pendingActionKeys).toEqual([HOST_ACTION_KEYS.review]);
     const restart = model.actions
@@ -587,7 +589,7 @@ function shellModel(
 //#cap sharedSteps
   const step = get__GAME_PASCAL__ViewModel(state, options.controlledSeat ?? viewer.seat).step;
 //#end
-  return create__GAME_PASCAL__RoomShellModel({
+  const model = create__GAME_PASCAL__RoomShellModel({
 //#cap sharedSteps
     stepInteraction: options.stepInteraction ?? {
       message: step?.message ?? null,
@@ -656,6 +658,8 @@ function shellModel(
 //#end
     review: state.phase.kind === 'ended' ? { isEnabled: true, onPress: vi.fn() } : null,
   });
+  expectZoneHierarchy(model, `${model.phase} x ${audience}`);
+  return model;
 }
 
 function bottomMessage(
@@ -773,7 +777,7 @@ function reviewAction(room: ReturnType<typeof use__GAME_PASCAL__RoomState>) {
     .find((entry) => entry.key === HOST_ACTION_KEYS.review);
   return action === undefined
     ? null
-    : { action, isPending: action.isPending === true };
+    : { action, isPending: action.standing === 'awaited' };
 }
 
 describe('__GAME_PASCAL__ identity action', () => {
@@ -814,7 +818,7 @@ describe('__GAME_PASCAL__ identity action', () => {
     const onViewRolePress = vi.fn();
     const model = shellModel(viewingState(), 'seated', undefined, { onViewRolePress });
     const button = model.playerActions.actions.find((action) => action.key === 'view-identity');
-    expect(button).toMatchObject({ label: '查看身份', audience: 'participant', isPending: true, state: { kind: 'ready' } });
+    expect(button).toMatchObject({ label: '查看身份', audience: 'participant', standing: 'awaited', state: { kind: 'ready' } });
     if (button?.state.kind !== 'ready') throw new Error('missing identity action');
     button.state.onPress();
     expect(onViewRolePress).toHaveBeenCalledOnce();
@@ -828,24 +832,24 @@ describe('__GAME_PASCAL__ identity action', () => {
 //#end
     const viewed = drive(viewingState(), { type: '__GAME_ID__.role.viewed' }, { userId: 'u1' });
     const playerButtons = shellModel(viewed, 'seated').playerActions.actions;
-    expect(playerButtons.find((button) => button.key === 'view-identity')).toMatchObject({ isPending: false });
+    expect(playerButtons.find((button) => button.key === 'view-identity')).toMatchObject({ standing: 'available' });
 //#cap !botsAndTakeover
     expect(shellModel(viewed, 'host').playerActions.actions.find((button) => button.key === 'view-identity'))
-      .toMatchObject({ isPending: true });
+      .toMatchObject({ standing: 'awaited' });
     const hostViewed = drive(viewed, { type: '__GAME_ID__.role.viewed' });
     expect(shellModel(hostViewed, 'host').playerActions.actions.find((button) => button.key === 'view-identity'))
-      .toMatchObject({ isPending: false });
+      .toMatchObject({ standing: 'available' });
 //#end
 //#cap botsAndTakeover
 
     const hostViewed = drive(viewed, { type: '__GAME_ID__.role.viewed' });
     const botModel = shellModel(hostViewed, 'host', undefined, { controlledSeat: 2 });
     expect(botModel.playerActions.actions.find((button) => button.key === 'view-identity'))
-      .toMatchObject({ isPending: true });
+      .toMatchObject({ standing: 'awaited' });
     const botViewed = drive(hostViewed, { type: '__GAME_ID__.role.viewed' }, { controlledSeat: 2 });
     const viewedBotModel = shellModel(botViewed, 'host', undefined, { controlledSeat: 2 });
     expect(viewedBotModel.playerActions.actions.find((button) => button.key === 'view-identity'))
-      .toMatchObject({ isPending: false });
+      .toMatchObject({ standing: 'available' });
 //#end
   });
 

@@ -3,6 +3,12 @@ export type Availability =
   | { readonly kind: 'unavailable'; readonly reason: string }
   | { readonly kind: 'hidden' };
 
+/**
+ * What an action means for its step: a decisive move (`commit`), or not acting (`decline`:
+ * abstaining, withdrawing). Step semantics, not looks; the web maps it to a key's weight.
+ */
+export type StepActionStance = 'commit' | 'decline';
+
 export interface SeatOption {
   readonly seat: number;
   readonly unavailableReason: string | null;
@@ -68,6 +74,7 @@ export interface StepReviewLine {
 export interface PresentedActionBase {
   readonly key: string;
   readonly label: string;
+  readonly stance: StepActionStance;
   readonly availability: Availability;
 }
 

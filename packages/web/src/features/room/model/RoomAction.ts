@@ -56,27 +56,41 @@ export function viewConfirmation(label: string, body?: string): RoomActionConfir
   };
 }
 
-export interface RoomAction {
+interface RoomActionBase {
   readonly key: string;
   readonly label: string;
-  readonly category: RoomActionCategory;
   readonly icon?: IoniconName;
   readonly testID?: string;
   readonly opensDialog?: boolean;
-  /**
-   * Declared confirmation. When present, `state.onPress` is what runs after the user confirms:
-   * the action never presents a confirmation of its own.
-   */
-  readonly confirmation?: RoomActionConfirmation;
   readonly state: RoomActionState;
 }
 
-export interface RoomPlayerAction extends RoomAction {
+/**
+ * What an action is, with its declared confirmation. When a confirmation is present,
+ * `state.onPress` is what runs after the user confirms: the action never presents a confirmation
+ * of its own. A destructive action is the entry to a confirmed step, so its confirmation is part
+ * of its type.
+ */
+export type RoomActionKind =
+  | {
+      readonly category: Exclude<RoomActionCategory, 'danger'>;
+      readonly confirmation?: RoomActionConfirmation;
+    }
+  | { readonly category: 'danger'; readonly confirmation: RoomActionConfirmation };
+
+export type RoomAction = RoomActionBase & RoomActionKind;
+
+/**
+ * What the game asks of the viewer with an action: `awaited`, the one thing it waits for;
+ * `decline`, not acting (不用技能, 放弃袭击); `available`, pressable any time without the game
+ * waiting (查看身份, 本局复盘). The action zone draws it by a table, never by counting keys.
+ */
+export type RoomPlayerStanding = 'awaited' | 'decline' | 'available';
+
+export type RoomPlayerAction = RoomAction & {
   readonly audience: RoomActionAudience;
-  readonly isPending?: boolean;
-  /** Declines the step (不用技能): one of its choices, drawn as the quieter key. */
-  readonly isSkip?: boolean;
-}
+  readonly standing: RoomPlayerStanding;
+};
 
 export interface RoomPlayerActionGroup {
   /** Scoped by the game to the step it belongs to; a new scope is a new group. */
@@ -88,7 +102,7 @@ export interface RoomPlayerActionGroup {
   readonly actions: readonly RoomPlayerAction[];
 }
 
-export interface RoomHostAction extends RoomAction {
+export type RoomHostAction = RoomAction & {
   readonly icon: IoniconName;
   readonly stageMenuRole?: 'abort';
-}
+};

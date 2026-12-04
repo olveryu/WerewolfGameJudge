@@ -23,7 +23,16 @@ import { TESTIDS } from '@/testids';
 /** A confirm key ignores presses this long after it appears, so a double tap cannot submit. */
 export const ZONE_CONFIRM_ARM_DELAY_MS = 400;
 
-const KEY_VARIANTS = { primary: 'primary', secondary: 'secondary', danger: 'danger' } as const;
+/**
+ * Key role → Button variant (M3 emphasis: filled primary, outlined secondary). A destructive key is
+ * only the entry to its in-place confirmation, so it is outlined red; the confirm key there is the
+ * filled red one.
+ */
+const KEY_VARIANTS = {
+  primary: 'primary',
+  secondary: 'secondary',
+  'danger-entry': 'danger-outline',
+} as const satisfies Record<RoomZoneKey['role'], string>;
 /** A notice no longer than this reads as a headline; a longer one reads as body text. */
 const NOTICE_HEADLINE_MAX_LENGTH = 20;
 

@@ -41,6 +41,7 @@ const chooseLoversStep: WerewolfRoleStepDefinition = {
   actions: [
     {
       kind: 'pickSeats',
+      stance: 'commit',
       key: 'cupidChooseLovers',
       name: COPY.action,
       count: { min: 2, max: 2 },

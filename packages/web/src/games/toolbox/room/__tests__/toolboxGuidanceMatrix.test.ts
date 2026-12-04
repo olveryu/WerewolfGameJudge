@@ -8,6 +8,7 @@ import {
 } from '@game-judge/game-engine/games/toolbox/public';
 
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
+import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
 
 import { TOOLBOX_GUIDANCE_MATRIX } from '../toolboxGuidanceMatrix';
 import { createToolboxCapabilities, createToolboxRoomShellModel } from '../toolboxRoomAdapter';
@@ -93,6 +94,7 @@ function bottomMessage(view: ToolboxView): string | null {
     onProfileClose: vi.fn(),
     buildHostManagement: () => ({ task: null, actions: [] }),
   });
+  expectZoneHierarchy(model, model.phase);
   return model.playerActions.message;
 }
 

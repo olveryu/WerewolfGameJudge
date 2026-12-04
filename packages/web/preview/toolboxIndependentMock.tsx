@@ -186,6 +186,7 @@ function IndependentToolboxContent(
             label: me.seated ? '离座' : '入座',
             category: 'player' as const,
             audience: 'anyone' as const,
+            standing: 'available' as const,
             state: { kind: 'ready' as const, onPress: () => changeSeat(me.id, !me.seated) },
           },
         ]
@@ -197,6 +198,7 @@ function IndependentToolboxContent(
             label: '骰子',
             category: 'player' as const,
             audience: 'anyone' as const,
+            standing: 'available' as const,
             state: { kind: 'ready' as const, onPress: () => setDialog('dice') },
           },
         ]
@@ -208,6 +210,7 @@ function IndependentToolboxContent(
             label: '查看身份',
             category: 'player' as const,
             audience: 'anyone' as const,
+            standing: 'available' as const,
             state: { kind: 'ready' as const, onPress: () => setDialog('viewIdentity') },
           },
         ]

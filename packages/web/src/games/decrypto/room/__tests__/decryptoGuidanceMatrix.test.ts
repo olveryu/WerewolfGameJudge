@@ -19,6 +19,7 @@ import {
 } from '@/features/room/model/RoomCapabilities';
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
 import { buildDecryptoStateForPhase, toDecryptoTestView } from '@/test-utils/decryptoState';
+import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
 import { viewerFor } from '@/test-utils/roomViewer';
 
 import { DECRYPTO_GUIDANCE_MATRIX } from '../decryptoGuidanceMatrix';
@@ -242,7 +243,9 @@ function bottomMessage(
   audience: RoomViewerAudience,
   buildHostManagement = () => ({ task: null, actions: [] }),
 ): string | null {
-  return shellModel(state, audience, buildHostManagement).playerActions.message;
+  const model = shellModel(state, audience, buildHostManagement);
+  expectZoneHierarchy(model, `${model.phase} x ${audience}`);
+  return model.playerActions.message;
 }
 
 describe('DECRYPTO_GUIDANCE_MATRIX', () => {

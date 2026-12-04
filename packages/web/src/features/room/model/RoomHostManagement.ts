@@ -33,7 +33,13 @@ interface RoomHostTaskBase {
 export type RoomHostTask = RoomHostTaskBase &
   (
     | { readonly kind: 'action'; readonly actionKey: string }
-    | { readonly kind: 'choice'; readonly actionKeys: readonly string[] }
+    | {
+        readonly kind: 'choice';
+        /** The zone's one filled key. */
+        readonly primaryKey: string;
+        /** The other equal-standing moves, drawn as secondary keys; at least one, or it is an action task. */
+        readonly secondaryKeys: readonly [string, ...string[]];
+      }
     | { readonly kind: 'message'; readonly text: string; readonly escapeActionKey?: string }
   );
 

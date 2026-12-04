@@ -3,7 +3,7 @@
  * view resolves them to the sheet's own handlers and availability, and
  * malformed tasks fail at assembly.
  */
-import { TEST_ROOM_SCOPE } from '@/test-utils/hostTask';
+import { hostChoiceActions, TEST_ROOM_SCOPE } from '@/test-utils/hostTask';
 import { InvariantError } from '@/utils/invariantError';
 
 import { resolveHostTaskView } from '../resolveHostTaskView';
@@ -88,13 +88,16 @@ describe('resolveHostTaskView', () => {
 
   it('resolves a choice to its actions in order', () => {
     const view = resolve(
-      model({ kind: 'choice', actionKeys: ['next-round', 'return-lobby'] }, [
+      model({ kind: 'choice', primaryKey: 'next-round', secondaryKeys: ['return-lobby'] }, [
         enabled('return-lobby'),
         enabled('next-round'),
       ]),
     );
     if (view?.body.kind !== 'choice') throw new Error('expected choice');
-    expect(view.body.actions.map((action) => action.key)).toEqual(['next-round', 'return-lobby']);
+    expect(hostChoiceActions(view.body).map((action) => action.key)).toEqual([
+      'next-round',
+      'return-lobby',
+    ]);
   });
 
   it('resolves a message with an optional escape action', () => {
@@ -133,13 +136,22 @@ describe('resolveHostTaskView', () => {
     expect(view?.steps?.map((step) => step.onPress)).toEqual([info, review, undefined]);
   });
 
-  it('fails fast on a dangling reference, a one-option choice, two current steps, duplicate keys', () => {
+  it('fails fast on a dangling reference, a repeated primary, two current steps, duplicate keys', () => {
     expect(() =>
       resolve(model({ kind: 'action', actionKey: 'nope' }, [enabled('start-game')])),
     ).toThrow('Host task references an action missing from the sheet');
-    expect(() =>
-      resolve(model({ kind: 'choice', actionKeys: ['start-game'] }, [enabled('start-game')])),
-    ).toThrow('Host choice task needs at least two actions');
+    const repeated = model(
+      { kind: 'choice', primaryKey: 'start-game', secondaryKeys: ['start-game'] },
+      [enabled('start-game')],
+    );
+    let repeatedError: unknown = null;
+    try {
+      resolve(repeated);
+    } catch (error) {
+      repeatedError = error;
+    }
+    expect(repeatedError).toBeInstanceOf(InvariantError);
+    expect(repeatedError).toMatchObject({ context: { rule: 'host-choice-duplicate-key' } });
     expect(() =>
       resolve(
         model(

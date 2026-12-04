@@ -40,6 +40,7 @@ export const magician = defineRole({
       actions: [
         {
           kind: 'pickSeats',
+          stance: 'commit',
           key: 'magicianSwap',
           name: COPY.stepTitle,
           count: { min: 2, max: 2 },

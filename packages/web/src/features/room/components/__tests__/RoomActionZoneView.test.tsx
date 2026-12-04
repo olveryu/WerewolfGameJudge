@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 
 import type { RolePortraitImage } from '@/components/RolePortrait';
+import { TESTIDS } from '@/testids';
 import { alertStore, dismissAlert } from '@/utils/alert';
 import { showNoticeToast } from '@/utils/alertPresets';
 
@@ -133,13 +134,22 @@ describe('RoomActionZone', () => {
       <Zone
         model={choices([
           zoneKey('重新开始', {
-            role: 'danger',
+            role: 'danger-entry',
             confirmation: { title: '重新开始？', tone: 'danger' },
           }),
         ])}
       />,
     );
+    // The destructive key is only the entry, outlined; the filled red key is the confirm key.
+    expect(screen.getByRole('button', { name: '重新开始' })).toHaveAttribute(
+      'data-variant',
+      'danger-outline',
+    );
     fireEvent.click(screen.getByRole('button', { name: '重新开始' }));
+    expect(screen.getByTestId(TESTIDS.roomActionZoneConfirm)).toHaveAttribute(
+      'data-variant',
+      'danger',
+    );
     expect(screen.getByRole('heading', { name: '重新开始？' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '取消' }));
     expect(screen.queryByRole('heading', { name: '重新开始？' })).toBeNull();

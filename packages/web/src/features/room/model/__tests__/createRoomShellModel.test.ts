@@ -39,6 +39,7 @@ function button(key: string, audience: RoomPlayerAction['audience']): RoomPlayer
     label: key,
     audience,
     category: 'player',
+    standing: 'available',
     state: { kind: 'ready', onPress: vi.fn() },
   };
 }
@@ -255,7 +256,7 @@ describe('createRoomShellModel ownership', () => {
         state: { kind: 'ready', onPress: vi.fn() },
       });
       const model: RoomHostManagementModel = {
-        task: { kind: 'choice', actionKeys: ['review', 'next-round'] },
+        task: { kind: 'choice', primaryKey: 'review', secondaryKeys: ['next-round'] },
         actions: [sheetAction('review'), sheetAction('next-round')],
       };
       const playerActionsModel = playerActions(button('review', 'anyone'));

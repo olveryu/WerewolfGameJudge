@@ -114,7 +114,7 @@ export function ControlledSeatBanner({ model }: { readonly model: RoomControlled
       </span>
       <Button
         type="button"
-        variant="soft"
+        variant="secondary"
         size="sm"
         onClick={model.onRelease}
         data-testid={TESTIDS.controlledSeatReleaseButton}

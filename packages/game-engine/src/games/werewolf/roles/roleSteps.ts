@@ -253,6 +253,7 @@ export function createSingleTargetStep(
     actions: [
       {
         kind: 'pickSeats',
+        stance: 'commit',
         key: options.id,
         name: options.actionName,
         count: { min: 1, max: 1 },
@@ -341,6 +342,7 @@ export function createGroupConfirmStep(
     actions: [
       {
         kind: 'view',
+        stance: 'commit',
         key: options.id,
         name: options.title,
         title: options.title,
@@ -385,6 +387,7 @@ export function createCardSelectionStep(
     actions: [
       {
         kind: 'pickCard',
+        stance: 'commit',
         key: options.id,
         name: options.actionName,
         cards: (context) => {

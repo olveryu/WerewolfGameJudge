@@ -101,7 +101,7 @@ export function createUndercoverPlayerActions(
         audience: 'participant',
         testID: TESTIDS.roomViewIdentityButton,
         isSubmitting: controls.isSubmitting,
-        isPending: controls.shouldConfirm,
+        standing: controls.shouldConfirm ? 'awaited' : 'available',
       }),
     );
   if (state.phase === 'ended' && review === null) {
