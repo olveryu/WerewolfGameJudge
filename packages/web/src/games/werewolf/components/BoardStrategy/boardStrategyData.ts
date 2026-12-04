@@ -496,7 +496,7 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
     difficulty: 3,
     recommendLevel: '进阶',
     tags: [],
-    summary: s`${'slacker'}首夜选择一名榜样，与榜样同阵营。好人需分辨${'slacker'}阵营，狼人可利用${'slacker'}混淆好人视线。`,
+    summary: s`${'slacker'}首夜选择一名榜样，与榜样同阵营。好人需从发言分辨${'slacker'}站哪边。`,
     goodStrategy: [
       s`优先找狼，同时留意${'slacker'}的发言`,
       s`${'witch'}首夜优先救刀口，毒药用在明狼身上`,
@@ -513,7 +513,7 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
       roleId: 'slacker',
       items: [
         s`${'slacker'}首夜选榜样时不知道对方身份，选定后与其同阵营`,
-        s`隐藏自己的阵营，从榜样的发言判断自己站哪边`,
+        s`先别暴露自己是${'slacker'}，从榜样的发言判断自己站哪边`,
         s`关键轮次帮助自己的阵营获胜`,
       ],
     },
@@ -853,7 +853,7 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
       s`${'poisoner'}开毒前先排除${'hunter'}：被毒杀的${'hunter'}不能开枪`,
     ],
     wolfStrategy: [
-      s`${'wolfGirl'}表白时优先选发言强、难被抗推的平民，狼伴侣白天能替狼队带票`,
+      s`${'wolfGirl'}表白时优先选发言强、难被抗推的玩家：若是平民就成为狼伴侣，白天能替狼队带票`,
       s`${'wolfGirl'}自爆带走被表白者是白天底牌，投票被动时可直接带走关键好人`,
     ],
     firstNight: [
