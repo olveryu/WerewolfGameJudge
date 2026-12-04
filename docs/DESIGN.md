@@ -215,8 +215,8 @@ framing, and the blue-grey background stays clean and nearly untextured.
 - **Action zone:** a paper panel anchored to the bottom edge with a primary-coloured top edge,
   present only while the viewer has something to do. Its keys are full-width shared buttons:
   primary for the action to take, secondary for an optional one, the danger tone for a
-  destructive one; a blocked key shows a lock and a dashed edge, with no reason printed under
-  it. A question is asked in place with cancel on the left third and the confirm key on the
+  destructive one; a blocked key shows a lock and keeps its own fill, dimmed to
+  `--opacity-disabled` (every disabled key, `Button.css`), with no reason printed under it. A question is asked in place with cancel on the left third and the confirm key on the
   right. Keep action names and states immediately readable.
 - **Role/identity cards:** explore the appearance of the front and back only; do not explore
   flip animation or change the identity reveal interaction.

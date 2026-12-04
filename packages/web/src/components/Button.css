@@ -108,11 +108,6 @@
 }
 
 .icon-button:disabled {
-  border-color: var(--color-text-muted);
-  border-style: dashed;
-  background: var(--color-background);
-  color: var(--color-text-muted);
-  box-shadow: none;
   cursor: default;
 }
 
@@ -157,7 +152,7 @@
 
 /* The filled primary key; the icon key's `primary` (an icon-only send) is the same fill. */
 .button[data-variant='primary'],
-.icon-button[data-variant='primary']:not(:disabled) {
+.icon-button[data-variant='primary'] {
   border-color: var(--color-primary-dark);
   background: var(--color-primary);
   background-image: var(--surface-button-texture);
@@ -361,16 +356,6 @@
   }
 }
 
-/* Reduced motion: the key changes colour and depth in place; it never lifts or sinks. */
-.button:disabled,
-.button[aria-disabled='true'] {
-  border-color: var(--color-text-muted);
-  border-style: dashed;
-  background: var(--color-background);
-  color: var(--color-text-secondary);
-  box-shadow: none;
-}
-
 /* Faction tone: a filled key in the faction's AA ink (white text 4.5:1+), its hue kept. */
 .button[data-tone='wolf'] {
   --button-tone: var(--color-wolf-text);
@@ -392,10 +377,23 @@
   --button-tone: var(--color-text-secondary);
 }
 
-.button[data-tone]:not(:disabled, [aria-disabled='true']) {
+.button[data-tone] {
   --tabletop-key-edge: var(--button-tone);
 
   background: var(--button-tone);
+}
+
+/*
+ * Disabled (M3): a key keeps its own fill and shape, dimmed as a whole, flat and untextured, so a
+ * disabled primary still reads as the primary key that is not available yet, never as a
+ * placeholder outline. `aria-disabled` keeps the button pressable so it can say why.
+ */
+.button:disabled,
+.button[aria-disabled='true'],
+.icon-button:disabled {
+  background-image: none;
+  box-shadow: none;
+  opacity: var(--opacity-disabled);
 }
 
 .icon-button[data-size='sm'] {
