@@ -59,8 +59,12 @@ export const nightRavenPet: DecorationSpec = {
       variantCount: WING_VARIANTS,
       mode: 'stacked',
       art: (context, k, size) => {
-        wingArt(context, k, size);
-        featherArt(context, k, size);
+        wingArt.art(context, k, size);
+        featherArt.art(context, k, size);
+      },
+      still: (size) => {
+        const wing = wingArt.still(size);
+        return { ...wing, body: wing.body + featherArt.still(size).body };
       },
     },
     { kind: 'svg', art: headArt },

@@ -76,7 +76,7 @@ export const vortexEyePet: DecorationSpec = {
         durationMs: WOBBLE_LOOP_MS,
         variantCount: TENTACLE_VARIANTS,
         mode: 'stacked',
-        art: tentacleArt,
+        ...tentacleArt,
       },
       { kind: 'svg', art: eyeArt },
       boxLayer(irisSampler, SPIN_LOOP_MS, IRIS_BOX_UNITS, irisArt),
