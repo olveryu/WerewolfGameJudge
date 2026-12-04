@@ -121,6 +121,7 @@ function RoomSeatTileComponent({
         data-empty={player === null}
         data-framed={wearsFrame(residents)}
         data-highlight={model.highlight}
+        data-leads={indicators?.markers.some((marker) => marker.tone === 'lead') === true}
         data-inert={isBoardDisabled || model.disabledReason !== undefined}
         aria-label={describeSeat(model)}
         aria-disabled={model.isSelectionUnavailable || undefined}

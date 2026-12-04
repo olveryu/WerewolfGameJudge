@@ -1,6 +1,6 @@
 .room-track-group {
   display: grid;
-  gap: var(--space-small);
+  gap: var(--space-tight);
   width: 100%;
   min-width: 0;
   text-align: left;
@@ -8,7 +8,7 @@
 
 .room-track {
   display: grid;
-  gap: var(--space-tight);
+  gap: var(--space-micro);
   min-width: 0;
 }
 
@@ -19,8 +19,10 @@
   font-weight: var(--weight-semibold);
 }
 
+/* A track reads like a tabletop board: one row of round spaces, a rule fact under each. */
 .room-track-cells {
   display: flex;
+  justify-content: space-between;
   gap: var(--space-tight);
   min-width: 0;
   margin: 0;
@@ -28,48 +30,64 @@
   list-style: none;
 }
 
-.room-track-cell {
+.room-track-slot {
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  gap: var(--space-micro);
   min-width: 0;
-  min-height: var(--size-button-md);
-  padding: var(--space-tight);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-control);
+}
+
+.room-track-cell {
+  display: grid;
+  place-items: center;
+  width: var(--size-button-sm);
+  height: var(--size-button-sm);
+  padding: 0;
+  border: var(--border-width) solid var(--field-border);
+  border-radius: var(--radius-round);
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
-  font-size: var(--font-caption-small);
-  text-align: center;
+  font-size: var(--font-body);
+  font-weight: var(--weight-semibold);
+  line-height: var(--line-body);
 }
 
 .room-track-cell[data-state='current'] {
-  border-color: var(--color-primary);
-  background: var(--color-primary-a10);
+  border: var(--border-width-thick) solid var(--color-primary);
+  background: var(--color-primary-a15);
+  color: var(--color-primary-dark);
+  font-weight: var(--weight-bold);
+}
+
+/* A settled space is covered by its side's token: the tone fills the circle, the value stays. */
+.room-track-cell[data-state='success'],
+.room-track-cell[data-state='fail'] {
+  border-color: transparent;
+  color: var(--color-text-inverse);
 }
 
 .room-track-cell[data-state='success'] {
-  border-color: var(--color-success);
-  background: var(--color-success-a12);
+  background: var(--color-primary);
 }
 
 .room-track-cell[data-state='fail'] {
-  border-color: var(--color-error);
-  background: var(--color-error-a10);
+  background: var(--color-error);
+}
+
+.room-track-caption {
+  max-width: 100%;
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+  text-align: center;
+  white-space: nowrap;
 }
 
 button.room-track-cell {
-  width: 100%;
   cursor: pointer;
-}
-
-@media (hover: hover) {
-  button.room-track-cell:hover:not(:disabled) {
-    text-decoration: underline;
-  }
 }
 
 button.room-track-cell:focus-visible {
@@ -77,10 +95,45 @@ button.room-track-cell:focus-visible {
   outline-offset: var(--space-micro);
 }
 
-.room-track-cells > li {
+.room-track-dots {
   display: flex;
-  flex: 1 1 0;
-  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-small);
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+}
+
+.room-track-dot-list {
+  display: flex;
+  gap: var(--space-tight);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.room-track-dot {
+  width: var(--size-icon-xs);
+  height: var(--size-icon-xs);
+  border: var(--border-width) solid var(--field-border);
+  border-radius: var(--radius-round);
+}
+
+.room-track-dot[data-state='current'] {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+
+.room-track-dot[data-state='fail'] {
+  border-color: var(--color-error);
+  background: var(--color-error);
+}
+
+/* A dot that passed (the approved proposal) reads green, apart from the blue one in play. */
+.room-track-dot[data-state='success'] {
+  border-color: var(--color-success-text);
+  background: var(--color-success-text);
 }
 
 .room-track-detail {

@@ -104,15 +104,25 @@ describe('buildAvalonBoardStatus', () => {
   });
 
   it('renders compact progress and the full pending list alongside the tracks and result', () => {
-    const { getByText, getByTestId } = render(
+    const { getByText, getByTestId, getByRole } = render(
       <BoardStatusPreview
         status={buildAvalonBoardStatus({
           tracks: [
             {
               key: 'quests',
+              layout: 'cells',
               heading: '任务轨道',
               accessibleLabel: '任务轨道',
-              cells: [{ key: '1', state: 'success', title: '任务1', lines: ['成功'] }],
+              cells: [
+                {
+                  key: '1',
+                  state: 'success',
+                  value: '2',
+                  caption: null,
+                  accessibleLabel: '任务1，2人，成功',
+                  detail: null,
+                },
+              ],
             },
           ],
           latestResult: '任务一 · 成功',
@@ -133,7 +143,7 @@ describe('buildAvalonBoardStatus', () => {
       '未出牌：2号 5号',
     );
     expect(getByText('任务轨道')).toBeTruthy();
-    expect(getByText('任务1').parentElement).toHaveAttribute('data-state', 'success');
+    expect(getByRole('img', { name: '任务1，2人，成功' })).toHaveAttribute('data-state', 'success');
     expect(getByText('任务一 · 成功')).toBeTruthy();
   });
 });

@@ -31,9 +31,19 @@ const GAME_STATUS: RoomBoardStatusModel = {
   tracks: [
     {
       key: 'quests',
+      layout: 'cells',
       heading: '任务轨道',
       accessibleLabel: '任务轨道',
-      cells: [{ key: '1', state: 'current', title: '任务1', lines: [] }],
+      cells: [
+        {
+          key: '1',
+          state: 'current',
+          value: '2',
+          caption: null,
+          accessibleLabel: '任务1，2人，进行中',
+          detail: null,
+        },
+      ],
     },
   ],
   footnote: '任务一 · 成功',

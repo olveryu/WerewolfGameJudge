@@ -208,9 +208,19 @@ describe('RoomShell stage content', () => {
             tracks: [
               {
                 key: 'record',
+                layout: 'cells',
                 heading: '本局记录',
                 accessibleLabel: '本局记录',
-                cells: [{ key: '1', state: 'current', title: '第1格', lines: [] }],
+                cells: [
+                  {
+                    key: '1',
+                    state: 'current',
+                    value: '1',
+                    caption: null,
+                    accessibleLabel: '第1格',
+                    detail: null,
+                  },
+                ],
               },
             ],
             footnote: null,
@@ -256,9 +266,19 @@ describe('RoomShell stage content', () => {
       tracks: [
         {
           key: 'election',
+          layout: 'cells',
           heading: '竞选轨道',
           accessibleLabel: '竞选轨道',
-          cells: [{ key: '1', state: 'current', title: '第1格', lines: [] }],
+          cells: [
+            {
+              key: '1',
+              state: 'current',
+              value: '1',
+              caption: null,
+              accessibleLabel: '第1格',
+              detail: null,
+            },
+          ],
         },
       ],
       footnote: null,

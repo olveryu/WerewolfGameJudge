@@ -146,7 +146,7 @@ function avalonSeatIndicators(
     markers.push({
       key: 'leader',
       label: '组队者',
-      tone: 'warning',
+      tone: 'lead',
     });
   if (isDay && state.ladyHolderSeat === seat)
     markers.push({
