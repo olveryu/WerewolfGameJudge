@@ -12,7 +12,7 @@
 }
 
 [data-tone='good'] {
-  --tone-text: var(--color-villager);
+  --tone-text: var(--color-villager-text);
   --tone-swatch-bg: var(--report-good-medal-bg);
   --tone-swatch-border: var(--report-good-medal-border);
   --tone-swatch-text: var(--report-good-medal-text);
@@ -20,7 +20,7 @@
 }
 
 [data-tone='evil'] {
-  --tone-text: var(--color-wolf);
+  --tone-text: var(--color-wolf-text);
   --tone-swatch-bg: var(--report-evil-medal-bg);
   --tone-swatch-border: var(--report-evil-medal-border);
   --tone-swatch-text: var(--report-evil-medal-text);
@@ -28,7 +28,7 @@
 }
 
 [data-tone='special'] {
-  --tone-text: var(--color-god);
+  --tone-text: var(--color-god-text);
   --tone-swatch-bg: var(--report-special-medal-bg);
   --tone-swatch-border: var(--report-special-medal-border);
   --tone-swatch-text: var(--report-special-medal-text);
@@ -36,7 +36,7 @@
 }
 
 [data-tone='highlight'] {
-  --tone-text: var(--color-third);
+  --tone-text: var(--color-third-text);
   --tone-swatch-bg: var(--report-highlight-medal-bg);
   --tone-swatch-border: var(--report-highlight-medal-border);
   --tone-swatch-text: var(--report-highlight-medal-text);
@@ -51,12 +51,29 @@
   --tone-accent: var(--report-danger);
 }
 
+/* The two sides of a team game, in the ink the room gives them (decrypto's blue and purple). */
+[data-tone='teamA'] {
+  --tone-text: var(--color-primary);
+  --tone-swatch-bg: var(--color-primary-a8);
+  --tone-swatch-border: var(--color-primary-a25);
+  --tone-swatch-text: var(--color-primary);
+  --tone-accent: var(--color-primary);
+}
+
+[data-tone='teamB'] {
+  --tone-text: var(--color-hand-host-ink);
+  --tone-swatch-bg: var(--color-hand-host-paper);
+  --tone-swatch-border: var(--color-hand-host-ink);
+  --tone-swatch-text: var(--color-hand-host-ink);
+  --tone-accent: var(--color-hand-host-ink);
+}
+
 [data-tone='muted'] {
   --tone-text: var(--report-text-muted);
   --tone-swatch-bg: var(--report-neutral-medal-bg);
   --tone-swatch-border: var(--report-neutral-medal-border);
   --tone-swatch-text: var(--report-text-muted);
-  --tone-accent: var(--report-text-faint);
+  --tone-accent: var(--report-text-muted);
 }
 
 .review-page {
@@ -126,7 +143,7 @@
 }
 
 .review-footer {
-  color: var(--report-text-faint);
+  color: var(--report-text-muted);
   font-size: var(--font-caption-small);
   line-height: var(--line-caption-small);
   text-align: center;
@@ -467,12 +484,8 @@
 }
 
 .review-roster-status {
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
-  font-weight: var(--weight-semibold);
-}
-
-.review-roster-row[data-out='true'] .review-roster-status {
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
   font-weight: var(--weight-bold);
 }
 

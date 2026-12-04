@@ -136,9 +136,9 @@
 
 .config-role-chip[data-selected='true'] .config-role-chip-body {
   border-color: var(--faction-color);
-  background: var(--faction-a30);
+  background: var(--faction-a15);
   background-image: var(--surface-button-texture);
-  color: var(--faction-color);
+  color: var(--faction-text);
   box-shadow: var(--surface-button-shadow-light);
   transform: translateY(calc(-1 * var(--space-micro)));
   font-weight: var(--weight-semibold);

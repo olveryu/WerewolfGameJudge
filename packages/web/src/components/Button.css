@@ -371,21 +371,21 @@
   box-shadow: none;
 }
 
-/* Faction tone: a filled key in the faction's color (role cards, encyclopedia detail). */
+/* Faction tone: a filled key in the faction's AA ink (white text 4.5:1+), its hue kept. */
 .button[data-tone='wolf'] {
-  --button-tone: var(--color-wolf);
+  --button-tone: var(--color-wolf-text);
 }
 
 .button[data-tone='god'] {
-  --button-tone: var(--color-god);
+  --button-tone: var(--color-god-text);
 }
 
 .button[data-tone='villager'] {
-  --button-tone: var(--color-villager);
+  --button-tone: var(--color-villager-text);
 }
 
 .button[data-tone='third'] {
-  --button-tone: var(--color-third);
+  --button-tone: var(--color-third-text);
 }
 
 .button[data-tone='neutral'] {
