@@ -135,10 +135,10 @@
   line-height: var(--line-secondary);
 }
 
-/* Keys that must be pressed stack full width; two or more optional keys share a row. */
+/* Every key takes a full row: a half-width key wraps its label and sits under the helper bubble. */
 .room-zone-keys {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-small);
 }
 
@@ -147,10 +147,6 @@
   flex-direction: column;
   gap: var(--space-tight);
   min-inline-size: 0;
-}
-
-.room-zone-key[data-wide='true'] {
-  grid-column: 1 / -1;
 }
 
 /* Cancel on the narrow side, the answer on the wide one: a stray second tap meets cancel. */
