@@ -450,7 +450,7 @@ const PATTERNS: Readonly<Record<string, Template>> = {
 /**
  * Where each pattern's baked still is taken (`EntranceSpec.thumbFraction`): the frame where the
  * avatar shows and the effect is still on, picked from the 10–90% candidate sheets. A pattern
- * absent here keeps `ENTRANCE_THUMB_FRACTION` (lightning and bloom are on at 60%).
+ * absent here keeps `ENTRANCE_THUMB_FRACTION` (bloom is on at 60%).
  */
 const THUMB_FRACTION_BY_PATTERN: Readonly<Record<string, number>> = {
   // Motion and glow patterns finish early: by 60% the avatar sits plain on the plate.
