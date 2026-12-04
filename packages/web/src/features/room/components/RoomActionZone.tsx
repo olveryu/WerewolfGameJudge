@@ -24,12 +24,13 @@ import { TESTIDS } from '@/testids';
 export const ZONE_CONFIRM_ARM_DELAY_MS = 400;
 
 /**
- * Key role → Button variant (M3 emphasis: filled primary, outlined secondary). A destructive key is
- * only the entry to its in-place confirmation, so it is outlined red; the confirm key there is the
- * filled red one.
+ * Key role → Button variant (M3 emphasis: filled primary, tonal, outlined secondary). A destructive
+ * key is only the entry to its in-place confirmation, so it is outlined red; the confirm key there
+ * is the filled red one.
  */
 const KEY_VARIANTS = {
   primary: 'primary',
+  tonal: 'soft',
   secondary: 'secondary',
   'danger-entry': 'danger-outline',
 } as const satisfies Record<RoomZoneKey['role'], string>;
@@ -168,7 +169,7 @@ function ZoneChoices({
 }) {
   const hasBothOwners = zone.sections.length > 1;
   const hasRequiredKey = (section: RoomZoneSection) =>
-    section.keys.some((key) => key.role !== 'secondary');
+    section.keys.some((key) => key.role === 'primary' || key.role === 'danger-entry');
   /** The viewer's turn, whether it is their own move or the one thing the host must do next. */
   const resolveHeading = (section: RoomZoneSection) => {
     if (section.owner === 'host') {

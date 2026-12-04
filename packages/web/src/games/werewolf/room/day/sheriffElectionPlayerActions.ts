@@ -98,7 +98,7 @@ function getPersonalAction(input: SheriffElectionPlayerActionsInput): SheriffEle
       testID: TESTIDS.sheriffRegisterButton,
       pendingKind: 'register',
       confirmation: { title: '报名上警？' },
-      standing: 'available',
+      standing: 'emphasized',
       execute: election.register,
     };
   }

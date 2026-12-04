@@ -217,6 +217,8 @@ function build__GAME_PASCAL__RestartAction(input: __GAME_PASCAL__HostManagementI
   const { state } = input;
   const wasEnded = state.phase.kind === 'ended';
   return buildResetToLobbyAction({
+    // Mid-round a reset aborts the round (red entry); after the round it is the next step.
+    category: wasEnded ? 'host' : 'danger',
     // The action declares its confirmation; the surface presenting it (action zone or menu) asks.
     confirmation: {
       title: '重新开始？',

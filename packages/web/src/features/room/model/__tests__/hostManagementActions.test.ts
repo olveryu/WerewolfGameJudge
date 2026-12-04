@@ -40,6 +40,7 @@ describe('host management action builders', () => {
   it('marks reset-to-lobby as the explicit stage-menu abort action', () => {
     expect(
       buildResetToLobbyAction({
+        category: 'danger',
         onPress: () => undefined,
         confirmation: { title: '重新开始？', tone: 'danger' },
       }),
@@ -48,6 +49,13 @@ describe('host management action builders', () => {
       category: 'danger',
       stageMenuRole: 'abort',
     });
+  });
+
+  it('takes its category from the caller: an abort mid-round, the next step after the round', () => {
+    const confirmation = { title: '重新开始？', tone: 'danger' } as const;
+    expect(
+      buildResetToLobbyAction({ category: 'host', onPress: () => undefined, confirmation }),
+    ).toMatchObject({ key: 'restart', category: 'host', confirmation, stageMenuRole: 'abort' });
   });
 
   it('carries the reason into the blocked state', () => {

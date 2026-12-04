@@ -732,6 +732,7 @@ const AVALON_AUDIO_LOCK_EXEMPT_ACTION_KEYS: ReadonlySet<string> = new Set();
 function buildAvalonRestartAction(input: AvalonHostManagementInput): RoomHostAction {
   const { state } = input;
   return buildResetToLobbyAction({
+    category: state.phase.kind === 'ended' ? 'host' : 'danger',
     confirmation: {
       title: '重新开始？',
       body:

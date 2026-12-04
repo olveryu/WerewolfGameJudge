@@ -207,17 +207,18 @@ export function createStoryRelayHostManagement(
     };
   }
   const isTerminal = state.phase === 'ended';
+  /** The story is told and settled: resetting is the next step, not an abort. */
+  const isComplete =
+    state.phase === 'gallery' ||
+    state.phase === 'ended' ||
+    (state.phase === 'transition' && state.completedAt !== null && !state.revealSettlementPending);
   const restart = buildResetToLobbyAction({
+    category: isComplete ? 'host' : 'danger',
     confirmation: {
       title: '重新开始？',
-      body:
-        state.phase === 'gallery' ||
-        state.phase === 'ended' ||
-        (state.phase === 'transition' &&
-          state.completedAt !== null &&
-          !state.revealSettlementPending)
-          ? '保留座位和配置，清除当前故事并回到准备。本局已结算，请先保存需要保留的内容；之后可能无法查看复盘。'
-          : '保留座位和配置，清除当前故事并回到准备。本局中止，不结算完成奖励。',
+      body: isComplete
+        ? '保留座位和配置，清除当前故事并回到准备。本局已结算，请先保存需要保留的内容；之后可能无法查看复盘。'
+        : '保留座位和配置，清除当前故事并回到准备。本局中止，不结算完成奖励。',
       tone: 'danger',
       confirmLabel: '重新开始',
     },

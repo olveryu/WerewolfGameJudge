@@ -318,7 +318,7 @@ function DrawGuessWordSelectView({
             viewModel.choices.map((word, index) => (
               <Button
                 key={word}
-                variant="secondary"
+                variant="soft"
                 size="lg"
                 data-testid={TESTIDS.drawGuessWordChoice(index)}
                 onClick={() => choose(word)}

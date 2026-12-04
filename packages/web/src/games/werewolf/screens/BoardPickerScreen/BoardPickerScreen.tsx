@@ -162,7 +162,7 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
 
       {onCustom !== null && (
         <footer className="board-picker-bottom">
-          <Button variant="ghost" fullWidth onClick={onCustom}>
+          <Button variant="soft" fullWidth onClick={onCustom}>
             <IconCreateOutline aria-hidden />
             从零开始自定义配置
           </Button>

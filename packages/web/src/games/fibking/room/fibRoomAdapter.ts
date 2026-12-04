@@ -211,6 +211,7 @@ interface FibHostManagementInput {
 
 function buildFibRestartAction(input: FibHostManagementInput): RoomHostAction {
   return buildResetToLobbyAction({
+    category: input.state.phase === 'ended' ? 'host' : 'danger',
     confirmation: {
       title: '重新开始？',
       body:

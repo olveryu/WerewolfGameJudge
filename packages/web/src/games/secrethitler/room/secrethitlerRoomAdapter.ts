@@ -288,6 +288,7 @@ export function createSecrethitlerHostManagement(
 function buildSecrethitlerRestartAction(input: SecrethitlerHostManagementInput): RoomHostAction {
   const { state } = input;
   return buildResetToLobbyAction({
+    category: state.phase.kind === 'ended' ? 'host' : 'danger',
     confirmation: {
       title: '重新开始？',
       body:

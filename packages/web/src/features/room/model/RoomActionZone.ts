@@ -26,10 +26,11 @@ import { roomInvariantError, type RoomInvariantScope } from './roomInvariant';
 import type { RoomPlayerActionModel } from './RoomPlayerActions';
 
 /**
- * How a key is drawn: the one thing to do now, what else may be done, and the entry to a step that
- * cannot be undone (asked again in place before it runs).
+ * How a key is drawn: the one thing to do now, an important move that is not the thing to do now
+ * (`tonal`), what else may be done, and the entry to a step that cannot be undone (asked again in
+ * place before it runs).
  */
-export type RoomZoneKeyRole = 'primary' | 'secondary' | 'danger-entry';
+export type RoomZoneKeyRole = 'primary' | 'tonal' | 'secondary' | 'danger-entry';
 
 export interface RoomZoneKey {
   /** Unique in the room: the owner and the action key. Shared with the menu to place an action once. */
@@ -213,6 +214,7 @@ function assertPlayerGroup(input: RoomActionZoneInput): void {
  */
 const ROLE_OF_STANDING = {
   awaited: 'primary',
+  emphasized: 'tonal',
   decline: 'secondary',
   available: 'secondary',
 } as const satisfies Record<RoomPlayerStanding, RoomZoneKeyRole>;
