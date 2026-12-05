@@ -8,10 +8,10 @@
 成长与奖励是产品能力，不属于狼人杀或瞎掰王规则：
 
 - `packages/game-engine/src/product/growth/` 拥有 XP、等级阈值与等级展示算法。
-- `packages/game-engine/src/product/rewards/` 拥有奖励目录、收藏查询、抽卡概率、票券产出与翻牌动画选择。
+- `packages/game-engine/src/product/rewards/` 拥有奖励目录、收藏查询、开包概率、卡包产出与翻牌动画选择。
 - `packages/game-engine/src/platform/random/` 提供可注入 `Rng`、安全随机数和确定性随机数。
 - 具体游戏自行决定结算时点：狼人杀保留原首夜结束结算；瞎掰王揭晓答案结算；画画接龙进入画廊结算。
-  狼人杀整局结束后的 MVP 是独立票券奖励，不追加 XP 或对局数。
+  狼人杀整局结束后的 MVP 是独立黄金包奖励，不追加 XP 或对局数。
 
 产品模块是纯 TypeScript，不访问 D1、网络、React 或 Cloudflare binding。Worker game module 负责把 game event
 翻译为产品奖励，客户端只展示服务端已提交的结果。
@@ -22,7 +22,7 @@
 
 1. Engine 已提交 ended state，并产生唯一 `werewolf.game.ended` effect。
 2. Effect 中至少有 6 个真人参与者；匿名玩家计入人数，bot 不计入。重复 `userId` 是无效名单并报错，不以去重掩盖。
-3. 只有 `users.is_anonymous = 0` 的注册用户获得 XP 和票券。
+3. 只有 `users.is_anonymous = 0` 的注册用户获得 XP 和卡包。
 4. Participant fingerprint 必须和同一 effect 已提交的 ledger 一致，否则重试直接失败。
 
 房主只是 UI 标记，不得到额外奖励。胜负、角色和阵营不影响 XP；阵营只写入狼人杀公开统计表。
@@ -56,38 +56,39 @@ rollXp(level) = 50 + randomIntInclusive(0, 20 + level)
 随机数由调用方注入。狼人杀 settlement 使用 `effectId + userId + "xp"` 生成确定性 seed，因此 effect 重放不会
 重新抽取结果。默认 `secureRng` 只供没有幂等重放要求的产品调用。
 
-## 4. 票券产出
+## 4. 卡包产出
 
-`packages/game-engine/src/product/rewards/earnings.ts` 定义两种独立分布：
+`packages/game-engine/src/product/rewards/earnings.ts` 定义每个来源送的包数（固定数量，不再随机抽票数）：
 
-| 普通券 | 概率 | 金券 | 概率 |
-| ------ | ---- | ---- | ---- |
-| 1      | 30%  | 1    | 35%  |
-| 2      | 35%  | 2    | 35%  |
-| 3      | 20%  | 3    | 18%  |
-| 4      | 10%  | 4    | 8%   |
-| 5      | 5%   | 5    | 4%   |
+| 来源                     | 卡包                                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------ |
+| 每局结束（所有游戏）     | 1 个普通包（`GAME_COMPLETION_REWARDS[*].packsEarned`、`WEREWOLF_GAME_NORMAL_PACKS`） |
+| 每日登录                 | 1 个普通包（`DAILY_LOGIN_NORMAL_PACKS`），不送黄金                                   |
+| 升级                     | 每升一级 1 个黄金包（`LEVEL_UP_GOLDEN_PACKS`）                                       |
+| 当天打满某游戏的完成局数 | 1 个黄金包（`DAILY_COMPLETION_GOLDEN_PACKS`）                                        |
+| 狼人杀 MVP               | `getMvpGoldenPacks`：不足 6 名真人 0，6–9 人 1 个，≥10 人 2 个                       |
+| 新账号                   | 1 个普通包 + 1 个黄金包（`WELCOME_PACKS`）                                           |
 
-- 每个有效狼人杀对局产生一次普通券抽取。
-- 只有 `newLevel > previousLevel` 时才采用一次金券候选抽取。
-- 每日登录奖励复用普通券分布，但由 auth/gacha handler 的产品流程触发，不属于游戏结算。
-- 权重或注入 RNG 不覆盖合法区间时直接 `[FAIL-FAST]`，不会返回默认票数。
+- 每日登录由 gacha handler 的产品流程触发，不属于游戏结算。
+- 一包 5 张，开包与包内保底见 [卡包系统设计](gacha-system-design.md)。
 
 ## 5. 奖励与收藏
 
 ### 多游戏完成奖励
 
-| 游戏     | 结算时点               | XP             | 普通抽        | 每日黄金抽                   |
-| -------- | ---------------------- | -------------- | ------------- | ---------------------------- |
-| 狼人杀   | 原首夜 / 警长竞选结束  | 原随机公式不变 | 原随机 1–5 次 | 无新增                       |
-| 瞎掰王   | 房主揭晓本轮答案       | 5              | 1             | 当日第 5 轮额外 2 次，仅一次 |
-| 画画接龙 | 全部作品收齐，进入画廊 | 15             | 3             | 当日首次额外 2 次            |
+| 游戏     | 结算时点               | XP             | 普通包 | 每日黄金包                   |
+| -------- | ---------------------- | -------------- | ------ | ---------------------------- |
+| 狼人杀   | 原首夜 / 警长竞选结束  | 原随机公式不变 | 1      | 无                           |
+| 瞎掰王   | 房主揭晓本轮答案       | 5              | 1      | 当日第 5 轮额外 1 个，仅一次 |
+| 画画接龙 | 全部作品收齐，进入画廊 | 15             | 1      | 当日首次额外 1 个            |
+
+其余游戏的数值见 `GAME_COMPLETION_REWARDS`：每局都是 1 个普通包，打满 `dailyCompletionTarget` 局额外 1 个黄金包。
 
 每日按服务端完成时间的北京时间（UTC+8）日期计算。三款游戏共用账户 XP 和等级；任一完成结算升级，
-只抽取一次原有 1–5 次黄金抽奖励，可与每日奖励叠加。只有注册真人参与者领奖，bot、旁观者及匿名账号不领奖。
+每升一级送 1 个黄金包，可与每日奖励叠加。只有注册真人参与者领奖，bot、旁观者及匿名账号不领奖。
 画画接龙整局全部为空白 / 缺交的玩家不结算。
 
-新增统计上线后，所有正式游戏的完成经验、票券、战绩及计入的局数共用真人门槛：狼人杀 6 人、阿瓦隆 5 人，你画我猜、瞎掰王、你画我猜接龙、谁是卧底和故事接龙各 4 人。六款非狼人杀游戏由引擎在完成事件装配前判定，真人计数在接龙的实际作者过滤之前进行；中止或未完成不结算。部署前已入队的旧完成事件保留原奖励结算，不凭空补新增统计。
+新增统计上线后，所有正式游戏的完成经验、卡包、战绩及计入的局数共用真人门槛：狼人杀 6 人、阿瓦隆 5 人，你画我猜、瞎掰王、你画我猜接龙、谁是卧底和故事接龙各 4 人。六款非狼人杀游戏由引擎在完成事件装配前判定，真人计数在接龙的实际作者过滤之前进行；中止或未完成不结算。部署前已入队的旧完成事件保留原奖励结算，不凭空补新增统计。
 
 各游戏战绩归属各自累计表，与奖励账本在同一 D1 batch 内幂等更新。狼人杀仍延迟两小时：公开读取由已归并累计值加上到期未归并记录组成，定时归并不能提前公开或让满两小时的记录额外等待；原始阵营凭据不因归并而删除。详细结构与读写验证见 [统计方案](non-werewolf-game-stats-proposal.md) §5.2。
 
@@ -96,16 +97,16 @@ rollXp(level) = 50 + randomIntInclusive(0, 20 + level)
 房主通过独立的「评选 MVP」入口，在确认线下整局已结束后选择一位开局真人。评选不重开，保留本局详情和复盘。
 取消或暂不评选仅关闭弹窗，不消耗机会；确认后本局不可改选，刷新或换设备仍保留结果。「重新开始」为独立按钮，保留分享战报入口。
 开局真人名单在开始首夜时冻结，离房不减少人数或取消资格；bot 和旁观者不计入。匿名真人计入人数，但不能获得奖励。
-黄金抽次数为 `min(开局真人数 × 2, 30)`；不足 6 名真人可评选但奖励为 0。每局最多奖励一个注册账号一次。
+黄金包数量由 `getMvpGoldenPacks` 按开局真人数决定：6–9 人 1 个，10 人及以上 2 个；不足 6 名真人可评选但奖励为 0。每局最多奖励一个注册账号一次。
 选择绑定局次 nonce，服务端在写入本局 `mvpUserId` 的同一次提交内登记奖励 outbox；不足 6 人也锁定评选结果。
 旧局次确认不能作用于新局；重新开始清除本局 MVP，新一局可重新评选。直接重开不发 MVP 奖励。
 
 `packages/game-engine/src/product/rewards/catalog.ts` 是奖励 ID、类型和稀有度的唯一来源。当前类型包括头像、
 头像框、座位特效、名字样式、宠物和入座动画（宠物的奖励类型 ID 仍是 `roleRevealEffect`，存储不迁移）。
 
-`packages/game-engine/src/product/rewards/gacha.ts` 先按普通/金券概率和保底计数决定稀有度，再从该稀有度的
-静态 pool 选择奖励。每个稀有度在模块初始化时必须有可选项；selector 返回越界索引会直接失败，不能静默降级到
-另一个稀有度或少执行一次抽卡。重复物品按 `SHARD_VALUES` 转为碎片。
+`packages/game-engine/src/product/rewards/gacha.ts` 的 `openPack` 一次开 5 张：每张按普通/黄金包概率决定稀有度，
+前 4 张都没到包的下限时第 5 张抬到下限，再从该稀有度的静态 pool 选择奖励。每个稀有度在模块初始化时必须有可选项；
+selector 返回越界索引会直接失败，不能静默降级到另一个稀有度或少发一张卡。重复物品按 `SHARD_VALUES` 转为碎片。
 
 `packages/game-engine/src/product/rewards/unlocks.ts` 只负责从服务端已持久化的 `unlockedItems` 投影各类收藏。
 旧的“升级时直接按等级类型赠送物品”API 已删除，不保留兼容 export。
@@ -115,7 +116,7 @@ rollXp(level) = 50 + randomIntInclusive(0, 20 + level)
 入口：`packages/api-worker/src/games/werewolf/settlement/settleGameResults.ts`。
 
 1. `werewolf.game.ended` 由 generic outbox 在 room state 提交后执行。
-2. Settlement 计算 canonical participant fingerprint，并为每个注册用户构造确定性 XP/票券。
+2. Settlement 计算 canonical participant fingerprint，并为每个注册用户构造确定性 XP/卡包。
 3. `game_settlement_results` 以 `(effect_id, user_id)` 保存不可变结果和 `stats_applied`。
 4. 一个 D1 batch 写入 result ledger、`user_stats` 与 `camp_settlements`。
 5. 重试先校验 ledger，再返回相同结果；不会重新随机或重复增加 stats。
@@ -143,10 +144,10 @@ Werewolf effect
 
 - `src/screens/SettingsScreen/components/GrowthSection.tsx` 展示等级进度、对局数和收藏进度。
 - `src/screens/AppearanceScreen/` 展示并装备服务端确认已解锁的外观。
-- `src/screens/GachaScreen/` 消费票券并展示服务端抽卡结果。
+- `packages/web/src/routes/gacha/` 开卡包并展示服务端开出的结果。
 - `src/screens/UnlocksScreen/` 展示完整奖励目录和解锁状态。
 
-客户端不计算票券余额、不决定稀有度，也不在 settlement toast 中自行增加本地统计。
+客户端不计算卡包余额、不决定稀有度，也不在 settlement toast 中自行增加本地统计。
 
 账户消费者在前台每 30 秒检查一次空收件箱，返回前台立即检查。切换账户或进入后台取消
 旧消费。ACK 响应丢失时，同一消费者不重复展示通知；刷新整个页面后可能再次展示尚未确认
@@ -156,9 +157,9 @@ Werewolf effect
 
 `packages/api-worker/src/db/applicationSchema.ts` 中：
 
-- `user_stats`：`xp`、`level`、`games_played`、`unlocked_items`、普通/金券余额、两种 pity、碎片、OCC
+- `user_stats`：`xp`、`level`、`games_played`、`unlocked_items`、普通/黄金包余额、碎片、OCC
   `version`、每日奖励时间和最近结算时间。
-- `draw_history`：每次抽取的类型、稀有度、奖励、pity、重复标记和碎片补偿。
+- `draw_history`：每张卡的包类型、所属包 `pack_id`、包内位置、稀有度、奖励、保底标记、重复标记和碎片补偿（票券时代的行 `pack_id` 为空）。
 
 历史 Lv.51 封顶用户不通过版本化 migration 自动修改。无限等级代码部署完成后，由一次性生产运维操作按累计
 XP 回算受影响用户的等级，并根据历史 settlement ledger 与确定性奖励算法补发黄金券；操作必须使用旧值条件，

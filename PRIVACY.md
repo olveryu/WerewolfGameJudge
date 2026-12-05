@@ -14,7 +14,7 @@
 | 类别           | 数据示例                                                                                                                                   | 用途                                               |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
 | 账号与认证     | 用户 ID、邮箱、密码哈希、昵称、微信 OpenID、会话令牌、账号创建和更新时间、最近访问的国家/地区代码及 Cloudflare 数据中心代码                | 注册、登录、找回密码、微信登录、会话安全和账号管理 |
-| 个人资料与成长 | 头像及自定义头像、外观配置、XP、等级、对局数、抽奖券、碎片、已解锁物品和奖励时间                                                           | 展示个人资料、保存成长进度并发放游戏奖励           |
+| 个人资料与成长 | 头像及自定义头像、外观配置、XP、等级、对局数、卡包、碎片、已解锁物品和奖励时间                                                             | 展示个人资料、保存成长进度并发放游戏奖励           |
 | 房间与游戏     | 房间 ID 和房间码、参与者、玩家昵称及头像、板子配置、游戏状态、操作、结算结果和连接事件                                                     | 创建和加入房间、同步实时状态、恢复连接并结算游戏   |
 | 用户提供的内容 | 自定义头像、临时分享图片、AI 对话、反馈及追问                                                                                              | 提供用户主动选择的上传、AI、分享和支持功能         |
 | 诊断与使用数据 | 请求方法和路由标签、状态码、耗时、浏览器或设备信息、资源 URL 和加载性能、国家/地区、Cloudflare 数据中心、网络运营商/ASN、AI 模型和调用状态 | 诊断故障、监控可用性、分析性能、限制滥用并改善服务 |
@@ -77,7 +77,7 @@ Gemini API 的当前条款要求用户年满 18 岁。未满 18 岁的用户不�
 | 密码重置验证码                             | 15 分钟后不可使用；记录不会据此承诺在 15 分钟时立即删除                                                                   |
 | 微信临时登录 claim                         | 可兑换 2 分钟，兑换时删除；超过 5 分钟的未兑换记录会被维护任务选中清理                                                    |
 | 登录限流记录                               | 超过 1 小时后进入每日清理                                                                                                 |
-| 抽奖幂等记录                               | 超过 24 小时后进入每日清理                                                                                                |
+| 开包幂等记录                               | 超过 24 小时后进入每日清理                                                                                                |
 | Analytics Engine 遥测                      | Cloudflare 当前提供 3 个月保留期                                                                                          |
 | 本地数据                                   | 保留到应用主动覆盖/清除、用户清除站点数据或卸载应用；AI 对话限制为每个用户/房间最多 50 条，但没有按时间自动过期           |
 | 注册账号、资料、成长数据、自定义头像和反馈 | 当前没有统一的自动删除期限；在提供服务所需期间保留，或在核实删除请求后按适用法律、第三方平台能力及必要的安全/法律例外处理 |
@@ -124,7 +124,7 @@ The project does not sell personal data or use it for targeted advertising. The 
 | Category                   | Examples                                                                                                                                                                                          | Purpose                                                                                                      |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | Account and authentication | User ID, email, password hash, display name, WeChat OpenID, session tokens, account timestamps, last country code, and Cloudflare data-center code                                                | Registration, sign-in, password recovery, WeChat sign-in, session security, and account management           |
-| Profile and progression    | Avatars and custom avatars, appearance settings, XP, level, games played, draw tickets, shards, unlocked items, and reward timestamps                                                             | Displaying profiles, preserving progression, and issuing game rewards                                        |
+| Profile and progression    | Avatars and custom avatars, appearance settings, XP, level, games played, card packs, shards, unlocked items, and reward timestamps                                                               | Displaying profiles, preserving progression, and issuing game rewards                                        |
 | Rooms and games            | Room ID and code, participants, player names and avatars, board configuration, game state, actions, results, and connection events                                                                | Creating and joining rooms, real-time synchronization, reconnection, and settlement                          |
 | Content you provide        | Custom avatars, temporary share images, AI conversations, feedback, and follow-up messages                                                                                                        | Optional upload, AI, sharing, and support features                                                           |
 | Diagnostics and usage      | Request method and route label, status, duration, browser or device details, resource URLs and load performance, country, Cloudflare data center, network provider/ASN, AI model, and call status | Diagnosing faults, monitoring availability, measuring performance, limiting abuse, and improving the service |
