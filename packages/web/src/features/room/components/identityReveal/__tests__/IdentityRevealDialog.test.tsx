@@ -10,6 +10,7 @@ import type { ComponentProps } from 'react';
 import { TESTIDS } from '@/testids';
 
 import { IdentityRevealDialog, type RevealFace } from '../IdentityRevealDialog';
+import { REVEAL_INK_EDGES } from '../revealAssets';
 
 const logs = vi.hoisted(() => ({
   revealInfo: vi.fn<(message: string, fields: Record<string, number | string>) => void>(),
@@ -170,6 +171,8 @@ describe('first entrance', () => {
     const skillBox = document.querySelector('.identity-skill-box');
     expect(scene).toHaveAttribute('data-ready', 'false');
     expect(skillBox).toHaveAttribute('data-entrance', 'still');
+    // The ink's masks first paint with their pictures decoded (see IdentityRevealInk).
+    expect(document.querySelector('.identity-reveal-ink-art')).toBeNull();
 
     await act(async () => {
       finishDecode();
@@ -177,9 +180,10 @@ describe('first entrance', () => {
     });
     expect(scene).toHaveAttribute('data-ready', 'true');
     expect(skillBox).toHaveAttribute('data-entrance', 'play');
+    expect(document.querySelector('.identity-reveal-ink-art')).not.toBeNull();
   });
 
-  it('draws the line art through frayed ink masks with ids of its own', async () => {
+  it('draws the line art through the baked frayed discs, masks with ids of its own', async () => {
     render(
       <>
         <IdentityRevealDialog {...props()} />
@@ -190,13 +194,26 @@ describe('first entrance', () => {
     const layers = Array.from(document.querySelectorAll('.identity-reveal-ink-art'));
     expect(layers).toHaveLength(2);
     const ids = layers.flatMap((layer) =>
-      Array.from(layer.querySelectorAll('filter, mask')).map((element) => element.id),
+      Array.from(layer.querySelectorAll('mask')).map((element) => element.id),
     );
     expect(new Set(ids).size).toBe(ids.length);
     for (const layer of layers) {
-      expect(layer.querySelector('image')).toHaveAttribute('href', '/lineart/seer.webp');
-      for (const user of layer.querySelectorAll('[mask], [filter]')) {
-        const reference = user.getAttribute('mask') ?? user.getAttribute('filter');
+      expect(layer.querySelector('.identity-reveal-lineart-mask image')).toHaveAttribute(
+        'href',
+        '/lineart/seer.webp',
+      );
+      expect(layer.querySelector('.identity-reveal-bloom-dot')).toHaveAttribute(
+        'href',
+        REVEAL_INK_EDGES.bloom.url,
+      );
+      expect(layer.querySelector('.identity-reveal-flood-hole')).toHaveAttribute(
+        'href',
+        REVEAL_INK_EDGES.hole.url,
+      );
+      // A live SVG filter on the screen-sized discs was not painted by iOS WebKit at DPR 3.
+      expect(layer.querySelector('filter')).toBeNull();
+      for (const user of layer.querySelectorAll('[mask]')) {
+        const reference = user.getAttribute('mask');
         const target = reference?.match(/^url\(#(.+)\)$/)?.[1];
         expect(target).toBeDefined();
         expect(layer.querySelector(`[id="${target}"]`)).not.toBeNull();

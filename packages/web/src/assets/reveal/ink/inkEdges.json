@@ -1,0 +1,22 @@
+{
+  "focus": { "x": 195, "y": 360 },
+  "size": 2048,
+  "discs": {
+    "bloom": {
+      "fill": "white",
+      "radius": 560,
+      "reach": 620,
+      "turbulence": { "baseFrequency": 0.018, "numOctaves": 4, "seed": 7 },
+      "displacement": 70,
+      "blur": 6
+    },
+    "hole": {
+      "fill": "black",
+      "radius": 500,
+      "reach": 545,
+      "turbulence": { "baseFrequency": 0.025, "numOctaves": 4, "seed": 3 },
+      "displacement": 60,
+      "blur": 2
+    }
+  }
+}

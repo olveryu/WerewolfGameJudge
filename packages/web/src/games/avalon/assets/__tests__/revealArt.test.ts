@@ -1,5 +1,7 @@
 import { AVALON_BOARDS } from '@game-judge/game-engine/games/avalon/public';
 
+import { REVEAL_INK_EDGES } from '@/features/room/components/identityReveal/revealAssets';
+
 import { getBoardRevealArtUrls, getRevealArt } from '../revealArt';
 
 describe('avalon reveal art', () => {
@@ -8,7 +10,7 @@ describe('avalon reveal art', () => {
     expect(getRevealArt('assassin').background.assetId).toBe('avalon-evil');
   });
 
-  it('warms only the player-count board’s art, once each', () => {
+  it('warms only the player-count board’s art and the shared ink discs, once each', () => {
     const roles = [...new Set(AVALON_BOARDS[5])];
     const urls = getBoardRevealArtUrls(5);
     expect(urls).toEqual([
@@ -18,6 +20,8 @@ describe('avalon reveal art', () => {
           getRevealArt(role).background.url,
         ]),
       ),
+      REVEAL_INK_EDGES.bloom.url,
+      REVEAL_INK_EDGES.hole.url,
     ]);
     expect(urls).not.toContain(getRevealArt('oberon').lineart.url);
   });

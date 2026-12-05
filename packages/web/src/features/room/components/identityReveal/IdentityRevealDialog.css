@@ -383,9 +383,10 @@
 
 /*
  * The ink (IdentityRevealInk): an SVG drawn over the paper. The line art file is an alpha mask, so
- * its ink is the reveal ink here; it shows through a circle whose edge a turbulence displacement
- * frays like ink soaking into paper, and the closing ink is a full sheet with a frayed hole that
- * shrinks to nothing. Both circles scale about their own centre, the drift about the drawing's.
+ * its ink is the reveal ink here; it shows through a disc whose edge is frayed like ink soaking
+ * into paper, and the closing ink is a full sheet with a frayed hole that shrinks to nothing. The
+ * two discs are baked pictures (assets/reveal/ink), not live SVG filters. Both discs scale about
+ * their own centre, the drift about the drawing's.
  */
 .identity-reveal-ink-art {
   position: absolute;

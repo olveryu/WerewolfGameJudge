@@ -82,7 +82,16 @@ describe('identity reveal art coverage', () => {
     expect(drawn).toHaveLength(10);
   });
 
+  it('keeps exactly the two baked ink discs and their spec', () => {
+    expect(listFiles(join(REVEAL_DIR, 'ink'))).toEqual([
+      'bloom.webp',
+      'hole.webp',
+      'inkEdges.json',
+    ]);
+  });
+
   it('gives the fibking board all three roles on the one scene', () => {
-    expect(getFibBoardUrls()).toHaveLength(4);
+    // Three line art files, the one scene and the two shared ink discs.
+    expect(getFibBoardUrls()).toHaveLength(6);
   });
 });
