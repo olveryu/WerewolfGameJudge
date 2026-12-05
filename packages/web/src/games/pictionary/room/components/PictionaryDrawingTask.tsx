@@ -109,7 +109,7 @@ export function PictionaryDrawingTask({
     throw new Error('[FAIL-FAST] Pictionary drawing task requires a text or missed context');
   }
   const canEdit = !isReady && !isSubmitting && !isExpired;
-  const canComplete = draft.elements.length > 0 && !isSubmitting && !isExpired;
+  const canComplete = draft.elements.length > 0 && !isExpired;
 
   return (
     <RoomTaskFrame
@@ -142,7 +142,7 @@ export function PictionaryDrawingTask({
           <Button
             variant={isReady ? 'secondary' : 'primary'}
             onClick={toggleReady}
-            disabled={isReady ? isExpired || isSubmitting : !canComplete}
+            disabled={isReady ? isExpired : !canComplete}
             loading={isSubmitting}
             data-testid={TESTIDS.pictionaryDrawingSubmitButton}
           >

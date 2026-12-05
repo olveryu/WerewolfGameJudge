@@ -3,7 +3,7 @@
  *
  * Builds the `RoomSeatProfile` for a player joining a seat, from their
  * user object and cached stats. Used by all games to ensure consistent
- * profile fields (displayName, avatar, decorations, reveal effect, level).
+ * profile fields (displayName, avatar, decorations, seat pet, level).
  */
 
 import type { RoomSeatProfile } from '@game-judge/game-engine/platform/room/roster';

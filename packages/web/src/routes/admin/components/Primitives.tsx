@@ -178,7 +178,7 @@ export function AsyncBoundary<T>({
           <Button
             variant="secondary"
             size="sm"
-            disabled={query.isFetching}
+            loading={query.isFetching}
             onClick={() => void query.refetch()}
           >
             重试

@@ -93,7 +93,14 @@ it('reuses the operation after a lost response, shows uncertainty, and reconcile
   await user.click(syncButton);
   expect(feedbackApi.syncFeedbackDelivery).toHaveBeenCalledWith(item.id);
   expect(getHistory).toHaveBeenCalledTimes(2);
-  expect(screen.getByRole('button', { name: '核对反馈同步状态' })).toBeDisabled();
+  // Busy, not disabled: the key keeps focus while its own check runs and swallows a second press.
+  const busySyncButton = screen.getByRole('button', { name: '核对反馈同步状态' });
+  expect(busySyncButton).toBeEnabled();
+  expect(busySyncButton).toHaveAttribute('aria-disabled', 'true');
+  expect(busySyncButton).toHaveAttribute('aria-busy', 'true');
+  expect(busySyncButton).toHaveFocus();
+  await user.click(busySyncButton);
+  expect(feedbackApi.syncFeedbackDelivery).toHaveBeenCalledTimes(1);
 
   await act(async () => {
     synchronization.resolve({ success: true, syncStatus: 'synced' });
@@ -109,4 +116,83 @@ it('reuses the operation after a lost response, shows uncertainty, and reconcile
   expect(screen.queryByText('远端结果待核对')).toBeNull();
   expect(screen.getByTestId(TESTIDS.feedbackResolveButton)).toBeEnabled();
   expect(submit).toHaveBeenCalledTimes(2);
+});
+
+it('keeps the submit key focused and busy, not disabled, while its own submission runs', async () => {
+  const user = userEvent.setup();
+  vi.mocked(feedbackApi.getFeedbackHistory).mockResolvedValue([]);
+  const submission = createDeferred<Awaited<ReturnType<typeof feedbackApi.submitFeedback>>>();
+  const submit = vi.mocked(feedbackApi.submitFeedback).mockReturnValueOnce(submission.promise);
+  renderFeedbackTab();
+
+  await user.click(await screen.findByTestId(TESTIDS.feedbackNewButton));
+  await user.type(screen.getByTestId(TESTIDS.feedbackInput), '反馈内容');
+  await user.click(screen.getByTestId(TESTIDS.feedbackSubmitButton));
+
+  const submitKey = screen.getByTestId(TESTIDS.feedbackSubmitButton);
+  expect(submitKey).toBeEnabled();
+  expect(submitKey).toHaveAttribute('aria-disabled', 'true');
+  expect(submitKey).toHaveAttribute('aria-busy', 'true');
+  expect(submitKey).toHaveFocus();
+  await user.click(submitKey);
+  expect(submit).toHaveBeenCalledTimes(1);
+
+  await act(async () => {
+    submission.resolve({ feedbackId: 'stored-id', syncStatus: 'synced' });
+    await submission.promise;
+  });
+});
+
+it('marks only the checking row busy while a sync runs, not the reply key', async () => {
+  const user = userEvent.setup();
+  const item: feedbackApi.FeedbackItem = {
+    id: 'stored-id',
+    content: '反馈内容',
+    appVersion: '1.0',
+    githubIssueNumber: 42,
+    status: 'open',
+    syncStatus: 'synced',
+    createdAt: '2026-09-17T00:00:00.000Z',
+    replies: [
+      {
+        id: 'reply-id',
+        body: '追问内容',
+        isAdmin: 0,
+        isRead: 1,
+        syncStatus: 'uncertain',
+        createdAt: '2026-09-17T01:00:00.000Z',
+      },
+    ],
+  };
+  vi.mocked(feedbackApi.getFeedbackHistory).mockResolvedValue([item]);
+  const synchronization =
+    createDeferred<Awaited<ReturnType<typeof feedbackApi.syncFeedbackDelivery>>>();
+  vi.mocked(feedbackApi.syncFeedbackDelivery).mockReturnValueOnce(synchronization.promise);
+  renderFeedbackTab();
+
+  await user.click(await screen.findByTestId(TESTIDS.feedbackHistoryItem(item.id)));
+  await user.click(screen.getByRole('button', { name: '核对反馈同步状态' }));
+  expect(feedbackApi.syncFeedbackDelivery).toHaveBeenCalledWith('reply-id');
+
+  expect(screen.getByRole('button', { name: '核对反馈同步状态' })).toHaveAttribute(
+    'aria-busy',
+    'true',
+  );
+  const replyKey = screen.getByTestId(TESTIDS.feedbackReplySendButton);
+  expect(replyKey).toBeDisabled();
+  expect(replyKey).not.toHaveAttribute('aria-busy', 'true');
+  expect(screen.queryByRole('status', { name: '发送中' })).toBeNull();
+
+  // The submit key, reachable during the check, waits on it without claiming to submit.
+  await user.click(screen.getByTestId(TESTIDS.feedbackBackButton));
+  await user.click(screen.getByTestId(TESTIDS.feedbackNewButton));
+  const submitKey = screen.getByTestId(TESTIDS.feedbackSubmitButton);
+  expect(submitKey).toBeDisabled();
+  expect(submitKey).not.toHaveAttribute('aria-busy', 'true');
+  expect(screen.queryByRole('status', { name: '提交中' })).toBeNull();
+
+  await act(async () => {
+    synchronization.resolve({ success: true, syncStatus: 'synced' });
+    await synchronization.promise;
+  });
 });

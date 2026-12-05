@@ -43,7 +43,7 @@ describe('unlock items', () => {
     expect(lockedRanks).toEqual([...lockedRanks].sort((a, b) => a - b));
   });
 
-  it('names avatars and reveal effects through the product UI', async () => {
+  it('names avatars and seat pets through the product UI', async () => {
     const productUi = await loadClientProductUi();
     const owned = buildUnlockedSet([]);
 

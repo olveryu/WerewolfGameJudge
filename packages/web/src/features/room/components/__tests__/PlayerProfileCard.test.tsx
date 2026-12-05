@@ -37,7 +37,7 @@ vi.mock('@/features/account/services/accountApi', () => ({
 }));
 vi.mock('@/features/product/loadClientProductUi', () => {
   const unused = () => {
-    throw new Error('The profile has no avatar or reveal effect to resolve');
+    throw new Error('The profile has no avatar or seat pet to resolve');
   };
   const productUi = Promise.resolve({
     getAvatarDisplayName: unused,

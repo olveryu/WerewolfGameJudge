@@ -55,7 +55,7 @@ export function MaintenancePage({
         </div>
         <p className="maintenance-note">让每一次相聚，都有更好的游戏体验。</p>
         {onRefresh !== undefined && (
-          <Button onClick={onRefresh} disabled={refreshing}>
+          <Button onClick={onRefresh} loading={refreshing}>
             {refreshing ? '正在检查…' : '检查是否恢复'}
           </Button>
         )}

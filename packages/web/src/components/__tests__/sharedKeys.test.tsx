@@ -43,11 +43,12 @@ describe('Button', () => {
     },
   );
 
-  it('is busy and inert while loading', () => {
+  it('is busy and unavailable while loading, without the native disabled state', () => {
     render(<Button loading>确认发放</Button>);
     const key = screen.getByRole('button', { name: '确认发放' });
-    expect(key).toBeDisabled();
     expect(key).toHaveAttribute('aria-busy', 'true');
+    expect(key).toHaveAttribute('aria-disabled', 'true');
+    expect(key).toBeEnabled();
   });
 });
 
