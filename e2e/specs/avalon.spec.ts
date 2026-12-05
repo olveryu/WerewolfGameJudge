@@ -1002,7 +1002,7 @@ test.describe('Avalon full game', () => {
         for (const page of [hostPage, pages[assassinSeat]!]) {
           if (page === hostPage) {
             // 房主的复盘入口是行动区里主持任务的一个选项。
-            await rooms[0]!.clickRoomAction(TESTIDS.roomReviewHostAction);
+            await rooms[0]!.clickRoomAction(TESTIDS.roomReviewOpenButton);
           } else {
             await new RoomPage(page).clickRoomAction(TESTIDS.roomReviewOpenButton);
           }
@@ -1016,7 +1016,7 @@ test.describe('Avalon full game', () => {
           await expect(review).toBeHidden();
         }
         // 房主再次打开复盘，同样走行动区。
-        await rooms[0]!.clickRoomAction(TESTIDS.roomReviewHostAction);
+        await rooms[0]!.clickRoomAction(TESTIDS.roomReviewOpenButton);
         const hostReview = hostPage.getByTestId(TESTIDS.roomReviewDialog);
         await expect(hostReview).toBeVisible({ timeout: 20_000 });
         // 全员身份：身份墙每座一行，写出该座角色与阵营。

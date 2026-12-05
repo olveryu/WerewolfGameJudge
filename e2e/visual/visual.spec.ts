@@ -449,7 +449,7 @@ appTest.describe('Visual — fixed-state rooms', () => {
 
   appTest('werewolf ended', async ({ app }) => {
     await enterWerewolfFixtureRoom(app.page, werewolfEndedFixture());
-    await expect(app.page.getByTestId(TESTIDS.roomReviewHostAction)).toBeVisible();
+    await expect(app.page.getByTestId(TESTIDS.roomReviewOpenButton)).toBeVisible();
     await expectPage(app.page, 'werewolf-ended', { avatars: true });
   });
 
@@ -457,7 +457,7 @@ appTest.describe('Visual — fixed-state rooms', () => {
   appTest('werewolf ended at 360px', async ({ app }) => {
     await app.page.setViewportSize({ width: 360, height: 780 });
     await enterWerewolfFixtureRoom(app.page, werewolfEndedFixture());
-    await expect(app.page.getByTestId(TESTIDS.roomReviewHostAction)).toBeVisible();
+    await expect(app.page.getByTestId(TESTIDS.roomReviewOpenButton)).toBeVisible();
     await expectPage(app.page, 'werewolf-ended-360', { avatars: true });
   });
 
@@ -469,7 +469,7 @@ appTest.describe('Visual — fixed-state rooms', () => {
   appTest('avalon review', async ({ app }) => {
     const room = await enterFixtureRoom(app.page, 'avalon', avalonEndedFixture());
     await expectPage(app.page, 'avalon-ended', { avatars: true });
-    await room.clickRoomAction(TESTIDS.roomReviewHostAction);
+    await room.clickRoomAction(TESTIDS.roomReviewOpenButton);
     await expect(app.page.getByTestId(TESTIDS.roomReviewDialog)).toContainText('坏人获胜');
     await expectPage(app.page, 'avalon-review');
   });

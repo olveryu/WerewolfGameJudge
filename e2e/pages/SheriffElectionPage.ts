@@ -7,12 +7,25 @@ import { RoomPage } from './RoomPage';
 
 const REGISTERED_SEAT_DOT = anySeatTestId(TESTIDS.sheriffRegisteredSeatDot);
 
-/** Page Object for the server-authoritative sheriff-election panel. */
+/**
+ * Page Object for the server-authoritative sheriff election. While the election runs, its public
+ * facts are on the HUD and the seat badges and a voter votes in the vote dialog; the read-only
+ * details (警长详情) are the round's record, a lookup only once the election is completed
+ * (rule v3, 用户 2026-12-05).
+ */
 export class SheriffElectionPage {
   constructor(private readonly page: Page) {}
 
   private get panel() {
     return this.page.getByTestId(TESTIDS.sheriffElectionPanel);
+  }
+
+  private get hud() {
+    return this.page.getByTestId(TESTIDS.sheriffElectionHud);
+  }
+
+  private get voteDialog() {
+    return this.page.getByTestId(TESTIDS.sheriffVoteDialog);
   }
 
   async waitForPhase(phaseTitle: string): Promise<void> {
@@ -35,7 +48,7 @@ export class SheriffElectionPage {
   async openDetails(): Promise<void> {
     const hud = this.page.getByTestId(TESTIDS.sheriffElectionHud);
     await expect(hud).toBeVisible();
-    // The details are the round's record: a standing key of the action zone (用户 2026-12-05).
+    // The details are the round's record: a lookup once the election is completed (rule v3).
     const room = new RoomPage(this.page);
     await room.expectZoneAction(TESTIDS.sheriffDetailsButton, '警长详情');
     await room.actionZone.getByTestId(TESTIDS.sheriffDetailsButton).click();
@@ -54,11 +67,17 @@ export class SheriffElectionPage {
     }
   }
 
+  /** No details key while the election runs: the details are the completed round's record. */
+  async expectDetailsUnavailable(): Promise<void> {
+    await expect(this.hud).toBeVisible();
+    await expect(this.page.getByTestId(TESTIDS.sheriffDetailsButton)).toHaveCount(0);
+  }
+
   /**
    * Assert the Host's action zone during registration: the personal registration key, then the
    * Host's own keys (close registration, review grant), each a full touch target inside the
-   * viewport and reachable by keyboard. The identity card is not a key here, and neither is the
-   * last-night info once the Host has read it: both are rows of the menu.
+   * viewport and reachable by keyboard. The viewed identity card and the read last-night info
+   * stand in the lookup bar below them.
    */
   async expectHostRegistrationActions(personalAction: 'register' | 'cancel'): Promise<void> {
     await this.closeDetails();
@@ -79,8 +98,7 @@ export class SheriffElectionPage {
     await this.expectVisibleButtonLabel(personalButton, personalLabel);
     await expect(advanceButton).toHaveAccessibleName('结束报名');
     await expect(advanceButton).toBeEnabled();
-    await expect(grantButton).toHaveAccessibleName('授权玩家查看');
-    await expect(zone.getByTestId(TESTIDS.lastNightInfoButton)).toHaveCount(0);
+    await expect(grantButton).toHaveAccessibleName('授权查看复盘');
 
     const viewport = this.page.viewportSize();
     if (viewport === null) throw new Error('Room action checks require a viewport');
@@ -106,7 +124,8 @@ export class SheriffElectionPage {
       (element) => getComputedStyle(element).outlineStyle,
     );
     expect(outlineStyle).not.toBe('none');
-    await room.expectRoomAction(TESTIDS.lastNightInfoButton, '查看昨夜信息');
+    // Read once, the last-night info is the Host's record lookup (rule v3 §4).
+    await room.expectZoneAction(TESTIDS.lastNightInfoButton, '昨夜信息');
   }
 
   private async expectReachableByTab(target: Locator): Promise<void> {
@@ -178,19 +197,25 @@ export class SheriffElectionPage {
     await room.expectMenuClosed();
   }
 
+  /** Vote in the vote dialog (选择投票 / 修改投票), then close it; the key reads 修改投票 after. */
   async voteFor(candidateSeat: number): Promise<void> {
-    await this.ensureDetailsOpen();
-    const candidateButton = this.page.getByTestId(TESTIDS.sheriffCandidateButton(candidateSeat));
+    await this.closeDetails();
+    const room = new RoomPage(this.page);
+    await room.actionZone.getByTestId(TESTIDS.sheriffOpenVoteButton).click();
+    await expect(this.voteDialog).toBeVisible();
+    const candidateButton = this.voteDialog.getByTestId(
+      TESTIDS.sheriffCandidateButton(candidateSeat),
+    );
     await candidateButton.click();
     await expect(candidateButton).toHaveAttribute('aria-checked', 'true', { timeout: 15_000 });
-    await expect(this.panel).toContainText(`已投给 ${candidateSeat + 1}号`, {
-      timeout: 15_000,
-    });
+    await this.voteDialog.getByTestId(TESTIDS.sheriffVoteClose).click();
+    await expect(this.voteDialog).toBeHidden();
+    await room.expectZoneAction(TESTIDS.sheriffOpenVoteButton, '修改投票');
   }
 
   /** Assert that candidate identities remain private while registration is open. */
   async expectCandidateRecordsHidden(): Promise<void> {
-    await this.ensureDetailsOpen();
+    await this.expectDetailsUnavailable();
     await expect(this.page.getByTestId(TESTIDS.sheriffRegisteredSeats)).not.toBeVisible();
     await expect(this.page.getByTestId(TESTIDS.sheriffWithdrawnSeats)).not.toBeVisible();
     await expect(this.page.getByTestId(TESTIDS.sheriffActiveCandidateSeats)).not.toBeVisible();
@@ -253,52 +278,52 @@ export class SheriffElectionPage {
     }
   }
 
+  /** While the election runs a withdrawn seat carries the 退水 badge (display seat number). */
   async expectWithdrawnSeat(displaySeat: number): Promise<void> {
-    await this.ensureDetailsOpen();
-    await expect(this.page.getByTestId(TESTIDS.sheriffWithdrawnSeats)).toContainText(
-      `${displaySeat}号`,
+    await expect(this.page.getByTestId(TESTIDS.seatStatusBadge(displaySeat - 1))).toHaveText(
+      '退水',
       { timeout: 15_000 },
     );
   }
 
-  /** Read the displayed authoritative speaking instruction. */
+  /** Read the authoritative speaking instruction from the HUD. */
   async getSpeakingInstruction(): Promise<string> {
-    await this.ensureDetailsOpen();
-    const instruction = this.page.getByTestId(TESTIDS.sheriffSpeakingInstruction);
-    await expect(instruction).toBeVisible({ timeout: 15_000 });
-    return instruction.innerText();
+    await expect(this.hud).toContainText('发言顺序：', { timeout: 15_000 });
+    const instruction = /发言顺序：(\S+)/.exec(await this.hud.innerText())?.[1];
+    if (instruction === undefined) throw new Error('Sheriff HUD shows no speaking instruction');
+    return instruction;
   }
 
-  /** Assert that this client displays the same authoritative speaking instruction. */
+  /** Assert that this client's HUD shows the same authoritative speaking instruction. */
   async expectSpeakingInstruction(instruction: string): Promise<void> {
-    await this.ensureDetailsOpen();
-    await expect(this.page.getByTestId(TESTIDS.sheriffSpeakingInstruction)).toHaveText(
-      instruction,
+    await expect(this.hud).toContainText(`发言顺序：${instruction}`, { timeout: 15_000 });
+  }
+
+  /**
+   * Assert the public tally (`'1/2 已提交'`): the HUD counts submissions while some are missing
+   * and counts down once all are in.
+   */
+  async expectVoteProgress(progress: string): Promise<void> {
+    const match = /^(\d+)\/(\d+) 已提交$/.exec(progress);
+    if (match === null) throw new Error(`Unexpected sheriff vote progress: ${progress}`);
+    const [, submitted, eligible] = match;
+    if (submitted === eligible) {
+      await expect(this.hud).toContainText('已全部投票', { timeout: 15_000 });
+      return;
+    }
+    await expect(this.hud).toContainText(`已投 ${submitted}/${eligible}`, { timeout: 15_000 });
+  }
+
+  /** Assert the HUD names a seat that has not voted yet (0-based seat). */
+  async expectPendingSeatVisible(seat: number): Promise<void> {
+    await expect(this.page.getByTestId(TESTIDS.sheriffHudPendingSeats)).toContainText(
+      `${seat + 1}号`,
       { timeout: 15_000 },
     );
-  }
-
-  async expectVoteProgress(progress: string): Promise<void> {
-    await this.ensureDetailsOpen();
-    await expect(this.page.getByTestId(TESTIDS.sheriffVoteProgress)).toHaveText(progress, {
-      timeout: 15_000,
-    });
-  }
-
-  /** Assert the election details name a seat that has not voted yet (0-based seat). */
-  async expectPendingSeatVisible(seat: number): Promise<void> {
-    await this.ensureDetailsOpen();
-    await expect(this.page.getByTestId(TESTIDS.sheriffVoteProgressPendingSeats)).toBeVisible({
-      timeout: 15_000,
-    });
-    await expect(
-      this.page.getByTestId(`${TESTIDS.sheriffVoteProgressPendingSeats}-seat-${seat}`),
-    ).toBeVisible({ timeout: 15_000 });
   }
 
   async expectPendingSeatsHidden(): Promise<void> {
-    await this.ensureDetailsOpen();
-    await expect(this.page.getByTestId(TESTIDS.sheriffVoteProgressPendingSeats)).not.toBeVisible();
+    await expect(this.page.getByTestId(TESTIDS.sheriffHudPendingSeats)).not.toBeVisible();
   }
 
   /** Assert the HUD counts down the armed settle countdown; seconds tick, so match the range. */
@@ -331,19 +356,25 @@ export class SheriffElectionPage {
     await expect(this.page.getByTestId(TESTIDS.werewolfNotepadVoteNotes)).toBeHidden();
   }
 
+  /** A voter has the 选择投票 key, and its dialog offers 弃票; anyone else has neither. */
   async expectCanVote(canVote: boolean): Promise<void> {
-    await this.ensureDetailsOpen();
-    const abstainButton = this.page.getByTestId(TESTIDS.sheriffAbstainButton);
-    if (canVote) {
-      await expect(abstainButton).toBeVisible({ timeout: 15_000 });
+    await this.closeDetails();
+    const voteKey = new RoomPage(this.page).actionZone.getByTestId(TESTIDS.sheriffOpenVoteButton);
+    if (!canVote) {
+      await expect(voteKey).toHaveCount(0);
       return;
     }
-    await expect(abstainButton).not.toBeVisible();
+    await expect(voteKey).toHaveText('选择投票', { timeout: 15_000 });
+    await voteKey.click();
+    await expect(this.voteDialog.getByTestId(TESTIDS.sheriffAbstainButton)).toBeVisible();
+    await this.voteDialog.getByTestId(TESTIDS.sheriffVoteClose).click();
+    await expect(this.voteDialog).toBeHidden();
   }
 
+  /** Open ballots never show: no tally arrows on the HUD and no round record before the result. */
   async expectOpenBallotsHidden(): Promise<void> {
-    await this.ensureDetailsOpen();
-    await expect(this.panel).not.toContainText('→');
+    await this.expectDetailsUnavailable();
+    await expect(this.hud).not.toContainText('→');
     await expect(this.page.getByTestId(TESTIDS.sheriffCompletedRound('first'))).not.toBeVisible();
   }
 
