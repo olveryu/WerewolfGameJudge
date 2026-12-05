@@ -114,6 +114,7 @@ export function toSecrethitlerIdentityReveal(
       details: role.revealsFactionRow
         ? [{ label: '阵营', value: role.factionName, valueTestId: null }]
         : [],
+      news: null,
     },
   };
 }

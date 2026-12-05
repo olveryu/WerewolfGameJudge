@@ -37,7 +37,7 @@ const revealLog = log.extend('IdentityReveal');
 /** How the reveal opens: frozen when it opens (`first` until the view is on record). */
 export type RevealEntrance = 'first' | 'review';
 
-/** The role card's one left-column row: its faction, or the round's word where that is the news. */
+/** A left-column row beside a role card: its faction, or the round's word. */
 export interface RevealDetail {
   readonly label: string;
   readonly value: string;
@@ -56,6 +56,11 @@ export type RevealFace =
       readonly portrait: RolePortraitImage;
       /** The left column's rows beside the card, as the game declares them (none, or a faction). */
       readonly details: readonly RevealDetail[];
+      /**
+       * The row the plate does not say and the dialog announces (its description): the round's
+       * word on a fibking card, or none. It follows `details`; one slot, so one row at most.
+       */
+      readonly news: RevealDetail | null;
     }
   | { readonly kind: 'undercoverWord'; readonly word: string; readonly takeover: boolean }
   | { readonly kind: 'undercoverBlank'; readonly takeover: boolean };
@@ -110,7 +115,13 @@ interface FaceText {
   readonly title: string;
   /** The no-art glyph on an undercover card. */
   readonly glyph: string | null;
-  readonly rows: readonly InfoRow[];
+  /**
+   * The left column top to bottom: `lead`, then `description` (the one row that describes the
+   * dialog, aria-describedby, when the plate does not say it), then `trail`.
+   */
+  readonly lead: readonly InfoRow[];
+  readonly description: InfoRow | null;
+  readonly trail: readonly InfoRow[];
 }
 
 interface InfoRow {
@@ -118,8 +129,6 @@ interface InfoRow {
   readonly value: string;
   readonly emphasis: 'plain' | 'word' | 'long-word';
   readonly testId: string | null;
-  /** The row that describes the dialog (aria-describedby) when the plate does not say it. */
-  readonly describesDialog: boolean;
 }
 
 function wordEmphasis(word: string): InfoRow['emphasis'] {
@@ -134,10 +143,18 @@ function takeoverRow(takeover: boolean, seat: number): readonly InfoRow[] {
           value: `正在接管 ${seat + 1} 号 · 机器人`,
           emphasis: 'plain',
           testId: null,
-          describesDialog: false,
         },
       ]
     : [];
+}
+
+function detailRow(detail: RevealDetail): InfoRow {
+  return {
+    label: detail.label,
+    value: detail.value,
+    emphasis: 'plain',
+    testId: detail.valueTestId,
+  };
 }
 
 function toFaceText(
@@ -153,13 +170,9 @@ function toFaceText(
         plateTestId: nameTestId,
         title: role.name,
         glyph: null,
-        rows: face.details.map((detail) => ({
-          label: detail.label,
-          value: detail.value,
-          emphasis: 'plain',
-          testId: detail.valueTestId,
-          describesDialog: false,
-        })),
+        lead: face.details.map(detailRow),
+        description: face.news === null ? null : detailRow(face.news),
+        trail: [],
       };
     case 'undercoverWord':
       return {
@@ -167,18 +180,15 @@ function toFaceText(
         plateTestId: null,
         title: '你的词',
         glyph: '?',
-        rows: [
-          { label: '身份', value: '?', emphasis: 'plain', testId: null, describesDialog: false },
-          {
-            label: '你的词',
-            value: face.word,
-            emphasis: wordEmphasis(face.word),
-            testId: nameTestId,
-            // The plate only names the card; the word is what the dialog tells.
-            describesDialog: true,
-          },
-          ...takeoverRow(face.takeover, seat),
-        ],
+        lead: [{ label: '身份', value: '?', emphasis: 'plain', testId: null }],
+        // The plate only names the card; the word is what the dialog tells.
+        description: {
+          label: '你的词',
+          value: face.word,
+          emphasis: wordEmphasis(face.word),
+          testId: nameTestId,
+        },
+        trail: takeoverRow(face.takeover, seat),
       };
     case 'undercoverBlank':
       return {
@@ -186,23 +196,30 @@ function toFaceText(
         plateTestId: null,
         title: '你的词',
         glyph: '白',
-        rows: [
-          { label: '身份', value: '白板', emphasis: 'plain', testId: null, describesDialog: false },
-          {
-            label: '你的词',
-            value: BLANK_WORD,
-            emphasis: 'long-word',
-            testId: nameTestId,
-            describesDialog: false,
-          },
-          ...takeoverRow(face.takeover, seat),
+        lead: [
+          { label: '身份', value: '白板', emphasis: 'plain', testId: null },
+          { label: '你的词', value: BLANK_WORD, emphasis: 'long-word', testId: nameTestId },
         ],
+        // The plate already says 「你是白板」.
+        description: null,
+        trail: takeoverRow(face.takeover, seat),
       };
     default: {
       const unreachable: never = face;
       throw new Error(`[FAIL-FAST] Unknown reveal face ${JSON.stringify(unreachable)}`);
     }
   }
+}
+
+/** The left column in order, the description row marked: at most one, from its one slot. */
+function infoRows(
+  text: FaceText,
+): readonly { readonly row: InfoRow; readonly describesDialog: boolean }[] {
+  return [
+    ...text.lead.map((row) => ({ row, describesDialog: false })),
+    ...(text.description === null ? [] : [{ row: text.description, describesDialog: true }]),
+    ...text.trail.map((row) => ({ row, describesDialog: false })),
+  ];
 }
 
 /**
@@ -484,7 +501,7 @@ function IdentityRevealScene({
       <div className="identity-reveal-stage">
         <div className="identity-reveal-top">
           <dl className="identity-reveal-info">
-            {text.rows.map((row, index) => {
+            {infoRows(text).map(({ row, describesDialog }, index) => {
               const value = (
                 <dd
                   data-emphasis={row.emphasis}
@@ -497,7 +514,7 @@ function IdentityRevealScene({
               return (
                 <div key={row.label} className="identity-reveal-info-row">
                   <dt style={{ '--identity-reveal-order': index * 2 }}>{row.label}</dt>
-                  {row.describesDialog ? (
+                  {describesDialog ? (
                     <AppDialog.Description asChild>{value}</AppDialog.Description>
                   ) : (
                     value
