@@ -77,14 +77,23 @@ export function DialogKeys({ keys }: { readonly keys: DialogKeysSpec }) {
   };
 
   const { confirm, dismiss } = keys;
+  // `tone` names the confirm's variant here; Button's own `tone` (a faction fill) must not get it.
+  const confirmKey = confirm === undefined ? undefined : withoutTone(confirm);
   return (
     <div className="dialog-keys">
       {keys.note !== undefined && <p className="dialog-keys-note">{keys.note}</p>}
       <div className="dialog-keys-row" data-layout={confirm === undefined ? 'quiet' : 'row'}>
         {dismiss !== undefined && render('dismiss', dismiss, 'ghost')}
-        {confirm !== undefined &&
-          render('confirm', confirm, confirm.tone === 'danger' ? 'danger' : 'primary')}
+        {confirmKey !== undefined &&
+          render('confirm', confirmKey.key, confirmKey.tone === 'danger' ? 'danger' : 'primary')}
       </div>
     </div>
   );
+}
+
+function withoutTone({ tone, ...key }: DialogConfirm): {
+  readonly tone: DialogConfirm['tone'];
+  readonly key: DialogKey;
+} {
+  return { tone, key };
 }
