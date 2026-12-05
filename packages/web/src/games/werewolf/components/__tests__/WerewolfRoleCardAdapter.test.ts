@@ -58,7 +58,8 @@ describe('toWerewolfRoleIntro display identity', () => {
     const intro = toWerewolfRoleIntro('wolf', false);
     const reveal = toWerewolfIdentityReveal('wolf', undefined);
     expect(intro.role).toEqual(reveal.role);
-    expect(intro.face).toEqual(reveal.face);
+    // The same face, with the 512px portrait (the reveal card alone ships the 1024px set).
+    expect(intro.face).toEqual({ ...reveal.face, portrait: getRolePortrait('wolf') });
     expect(intro.background).toEqual(reveal.art.background);
   });
 });
@@ -82,7 +83,9 @@ describe('toWerewolfIdentityReveal portrait', () => {
       if (face.kind !== 'role') throw new Error(`Expected a role face for ${roleId}`);
       expect(face.portrait).toEqual(getRevealCardPortrait(shownId));
       expect(face.portrait.url).not.toBe(getRolePortrait(shownId).url);
-      expect(toWerewolfRoleIntro(roleId).face).toMatchObject({ portrait: getRolePortrait(shownId) });
+      expect(toWerewolfRoleIntro(roleId, false).face).toMatchObject({
+        portrait: getRolePortrait(shownId),
+      });
     }
   });
 });

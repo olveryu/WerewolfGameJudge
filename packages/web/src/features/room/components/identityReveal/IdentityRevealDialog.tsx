@@ -608,7 +608,7 @@ function useRevealArtReady(
       const probe = new Image();
       probe.src = image.url;
       if (kind !== 'review' && !probe.complete) {
-        revealLog.info(kind === 'first' ? '开牌等待图片解码' : '角色介绍等待背景解码', {
+        revealLog.info(kind === 'first' ? '开牌等待图片解码' : '角色介绍等待图片解码', {
           gameType,
           name,
           assetId: image.assetId,

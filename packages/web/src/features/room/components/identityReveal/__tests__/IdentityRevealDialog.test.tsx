@@ -281,6 +281,7 @@ describe('first entrance', () => {
     });
     expect(info).toHaveBeenCalledWith('开牌等待图片解码', {
       gameType: 'werewolf',
+      name: '预言家',
       assetId: 'seer',
       kind: 'portrait',
       url: '/portrait/seer.webp',
@@ -303,6 +304,7 @@ describe('first entrance', () => {
 
     expect(info).toHaveBeenCalledWith('开牌卡面立绘未解码，照常开牌', {
       gameType: 'werewolf',
+      name: '预言家',
       assetId: 'seer',
       kind: 'portrait',
       url: '/portrait/seer.webp',
@@ -619,7 +621,7 @@ describe('intro entrance (a role introduction)', () => {
     const scene = document.querySelector('.identity-reveal-scene');
     expect(scene).toHaveAttribute('data-entrance', 'intro');
     await waitForReady();
-    expect(info).toHaveBeenCalledWith('角色介绍等待背景解码', {
+    expect(info).toHaveBeenCalledWith('角色介绍等待图片解码', {
       gameType: 'werewolf',
       name: '预言家',
       assetId: 'god',
@@ -627,24 +629,51 @@ describe('intro entrance (a role introduction)', () => {
       url: '/bg/god.webp',
       entrance: 'intro',
     });
-    // Only the scene is decoded: an introduction has no line art and no ink.
-    expect(info).toHaveBeenCalledTimes(1);
+    expect(info).toHaveBeenCalledWith('角色介绍等待图片解码', {
+      gameType: 'werewolf',
+      name: '预言家',
+      assetId: 'seer',
+      kind: 'portrait',
+      url: '/portrait/seer.webp',
+      entrance: 'intro',
+    });
+    // Only the scene and the portrait are decoded: an introduction has no line art and no ink.
+    expect(info).toHaveBeenCalledTimes(2);
     expect(document.querySelector('.identity-reveal-paper')).toBeNull();
     expect(screen.queryByTestId(TESTIDS.roleCardConfirmButton)).toBeNull();
+  });
+
+  it('notes a failed portrait without a warning of its own and still shows the card', async () => {
+    vi.spyOn(HTMLImageElement.prototype, 'decode').mockImplementation(function (
+      this: HTMLImageElement,
+    ) {
+      return this.src.endsWith('/portrait/seer.webp')
+        ? Promise.reject(new Error('EncodingError'))
+        : Promise.resolve();
+    });
+    render(<IdentityRevealDialog {...introProps(NO_INTRO_ACTIONS)} />);
+    await waitForReady();
+
+    expect(logs.revealInfo).toHaveBeenCalledWith('角色介绍卡面立绘未解码，照常显示', {
+      gameType: 'werewolf',
+      name: '预言家',
+      assetId: 'seer',
+      kind: 'portrait',
+      url: '/portrait/seer.webp',
+      entrance: 'intro',
+      error: 'EncodingError',
+    });
+    expect(logs.assetWarn).not.toHaveBeenCalled();
   });
 
   it('waits again when its scene changes (a variant of another faction)', async () => {
     const { rerender } = render(<IdentityRevealDialog {...introProps(NO_INTRO_ACTIONS)} />);
     await waitForReady();
 
-    let decodeVillager: () => void = () => {
-      throw new Error('The new scene was never decoded');
-    };
+    // The new scene and the card's portrait decode again, held until the test settles them.
+    const pending: Array<() => void> = [];
     vi.spyOn(HTMLImageElement.prototype, 'decode').mockImplementation(
-      () =>
-        new Promise<void>((resolve) => {
-          decodeVillager = resolve;
-        }),
+      () => new Promise<void>((resolve) => pending.push(resolve)),
     );
     const villager = {
       gameType: 'werewolf',
@@ -659,8 +688,9 @@ describe('intro entrance (a role introduction)', () => {
     );
     const scene = document.querySelector('.identity-reveal-scene');
     expect(scene).toHaveAttribute('data-ready', 'false');
+    expect(pending).toHaveLength(2);
     await act(async () => {
-      decodeVillager();
+      for (const resolve of pending) resolve();
       await Promise.resolve();
     });
     await waitForReady();
