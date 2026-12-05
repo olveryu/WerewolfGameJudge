@@ -21,7 +21,8 @@ dependency: `SHARED_EDITS` performs none.
 5. `[G][C]` Contract-test whitelists that enumerate games, edited by
    the generator: engine architecture, engine skeleton,
    phase-deadline variants, capabilities, engine contracts,
-   bot-dispatch discipline, room-guidance matrix. Read each file's
+   bot-dispatch discipline, room-guidance matrix, identity reveal art
+   coverage (private-identity games). Read each file's
    expectations; several derive from `GAME_TYPES` / `GAME_REGISTRY`
    and fail naming the game when wiring is missing.
 6. `[G][C]` Worker module in `WORKER_GAME_CATALOG`

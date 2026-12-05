@@ -14,6 +14,27 @@ import { wordLibraryRowsSql } from './migration.mjs';
 
 export const REPORT_STEP_COUNT = 9;
 
+/**
+ * The art files the scaffold identities draw, by the ids the engine template gives them
+ * (`TODO_IDENTITY = 'todo'`, `TODO_NIGHT_ROLE = 'todoNightRole'`) and the paths the web templates
+ * import. The generator never borrows another game's files, so the generated `revealArt.ts` /
+ * `roleAvatars.ts` fail to load until every one exists. `kind` tells a line art mask (`.webp` or
+ * `.svg`) from a 512px role portrait.
+ */
+export function scaffoldArtFiles(gameId, capabilities) {
+  return [
+    ...(capabilities.identityViewing
+      ? [
+          { kind: 'lineart', file: `packages/web/src/assets/reveal/lineart/${gameId}/todo.webp` },
+          { kind: 'portrait', file: `assets/avatars/web/${gameId}-todo.webp` },
+        ]
+      : []),
+    ...(capabilities.nightPhase
+      ? [{ kind: 'portrait', file: `assets/avatars/web/${gameId}-todoNightRole.webp` }]
+      : []),
+  ];
+}
+
 export function buildIntegrationReport({
   gameId,
   names,
@@ -63,6 +84,11 @@ export function buildIntegrationReport({
   const catalogueNote = capabilities.nightPhase
     ? ` 共享步骤、客户端交互和清单登记已接通，但 TODO 示例不是批准玩法。补齐 \`nightScenarios.ts\` 的正式命令场景及步骤/文案覆盖，缺场景或未完成文案必须失败；按 [清单审批流程](docs/catalogues/README.md) 报告差异，确认后显式运行 \`catalogue:update --reviewed ${gameId}-night\`。不自动创建基准、不用 \`-u\` 批准。`
     : '';
+  const requiredArt = scaffoldArtFiles(gameId, capabilities);
+  const artNote =
+    requiredArt.length === 0
+      ? ''
+      : ` **必须先补本游戏自己的图**（生成器不借别家素材，缺任一文件时开牌/立绘模块加载即失败，tsc 拦不住）：${requiredArt.map(({ file }) => `\`${file}\``).join('、')}（线稿也可以是 \`.svg\`）；身份定稿后按真实身份 id 换名并在 \`assets/revealArt.ts\`、\`assets/roleAvatars.ts\` 登记。`;
   const wordSupplyMode = features.wordSupply;
   const requiredTestRows = resolveFeatureTestRequirements(features, {
     gameId,
@@ -118,7 +144,7 @@ ${edited}
 ## 还差的人工步骤（按顺序）
 
 1. **设计定稿**：完成 \`docs/${gameId}-game-design.md\` 的 11 项需求表并取得批准。占位人数、展示名、副标题和图标不是最终设计。限制开局、参与、身份分配或目录可见性时，注明规则来源、合同依据或用户确认；奖励/战绩门槛不是玩法门槛。特征声明为：${formatFeatureSummary(features)}。${identityNote}
-2. **玩法实现**：在 engine、worker、web 的 \`${gameId}\` 目录处理所有 \`TODO(gameplay)\`。在 engine \`__tests__/engine.test.ts\` 为每个批准的状态转移、边界和拒绝路径补行为断言；示例命令的 \`notImplemented\` 测试必须保留到玩法真正实现，不能以骨架通过冒充完成。按 [骨架与接线清单](.agents/skills/new-game/references/skeleton-and-wiring.md) 复用房间组件，验证阶段操作、隐私投影、房主控件、素材预加载、身份/机器人变体与终局界面。${audioNote}${catalogueNote}
+2. **玩法实现**：在 engine、worker、web 的 \`${gameId}\` 目录处理所有 \`TODO(gameplay)\`。在 engine \`__tests__/engine.test.ts\` 为每个批准的状态转移、边界和拒绝路径补行为断言；示例命令的 \`notImplemented\` 测试必须保留到玩法真正实现，不能以骨架通过冒充完成。按 [骨架与接线清单](.agents/skills/new-game/references/skeleton-and-wiring.md) 复用房间组件，验证阶段操作、隐私投影、房主控件、素材预加载、身份/机器人变体与终局界面。${artNote}${audioNote}${catalogueNote}
 3. **本局复盘填空**：实现 \`packages/web/src/games/${gameId}/review/to${names.pascal}ReviewDocument.ts\` 和 \`review/${names.camel}Review.ts\`，补齐 \`review/__tests__/${names.camel}Review.test.ts\`。只用 \`packages/web/src/features/room/review/types.ts\` 的封闭 block vocabulary；需要新表达时先扩展平台。按批准玩法断言终局事实、参与者/身份/成绩归属、轮次标识、阶段可用性和观战者内容，不要只保留生成器的通用名单示例。局面 fixture \`${names.upper}_REVIEW_ROUNDS\` 已注册，玩法变化时同步维护。
 ${rewardsAndStatsStep}
 5. **审 migration**：生成器先在 node:sqlite 里按顺序重放现有全部迁移、按得到的实际 schema 做前置检查，再生成并试跑；它的产物只是起点，不是模板。提交前对照当前 schema 与本游戏需求手工审 \`packages/api-worker/migrations/${migrationName}\`：只插 \`game_types\` 一行（\`sort_order\` 追加在末尾，与 \`GAME_TYPES\` 一致），不插词库行（词库游戏的 \`word_games\`/\`word_categories\` 行在第 7 步随供词迁移落地），不重建任何表；改了这份迁移就同步改 \`contracts/d1MigrationManifest.json\` 里它的 sha256；新增累计表的约束与外键按 [注册清单](.agents/skills/new-game/references/registration-checklist.md) 审。迁移规则见 \`packages/api-worker/AGENTS.md\`。

@@ -53,6 +53,7 @@ import {
   deriveGameNames,
   renderTemplateFile,
 } from './lib/new-game/render.mjs';
+import { scaffoldArtFiles } from './lib/new-game/report.mjs';
 
 const REPO_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -151,6 +152,84 @@ function makeRealRepoCopy() {
   return root;
 }
 
+/**
+ * Turn the symlinked path `relativeDir` of a makeRealRepoCopy tree into real directories, one
+ * level at a time, whose entries link back to the real repository's. A file written there then
+ * lands in the private copy only — never in the shared tree the whole `assets` link points at.
+ */
+function unshareLinkedDir(root, relativeDir) {
+  let current = root;
+  for (const segment of relativeDir.split('/')) {
+    current = path.join(current, segment);
+    if (!fs.lstatSync(current).isSymbolicLink()) continue;
+    const target = fs.realpathSync(current);
+    fs.unlinkSync(current);
+    fs.mkdirSync(current);
+    for (const name of fs.readdirSync(target)) {
+      fs.symlinkSync(path.join(target, name), path.join(current, name));
+    }
+  }
+  return current;
+}
+
+/** A 1×1 lossless WebP: the fixture portrait. */
+const FIXTURE_PORTRAIT_WEBP = Buffer.from(
+  'UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==',
+  'base64',
+);
+/** A one-line ink mask: the fixture line art. */
+const FIXTURE_LINEART_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="M0 0h1v1H0z"/></svg>\n';
+
+/**
+ * Write the scaffold art a generated game must supply itself (the generator borrows no other
+ * game's files) as clearly named test fixtures, only inside the private repository copy: line
+ * art as `.svg`, portraits as a 1×1 WebP. `kinds` limits which kinds are written.
+ */
+function writeScaffoldArtFixtures(root, gameId, capabilities, kinds = ['lineart', 'portrait']) {
+  for (const { kind, file } of scaffoldArtFiles(gameId, capabilities)) {
+    if (!kinds.includes(kind)) continue;
+    const target =
+      kind === 'lineart'
+        ? path.join(root, file.replace(/\.webp$/, '.svg'))
+        : path.join(unshareLinkedDir(root, path.dirname(file)), path.basename(file));
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, kind === 'lineart' ? FIXTURE_LINEART_SVG : FIXTURE_PORTRAIT_WEBP);
+  }
+}
+
+/**
+ * Run web vitest over `testPaths` in a generated copy that still lacks some of its own art, and
+ * require every file to fail with its expected message: the skeleton never falls back to another
+ * game's file.
+ */
+function expectMissingArtFailures(root, expectations) {
+  const run = spawnSync(
+    process.execPath,
+    [
+      resolveVitestBin(root, 'packages/web'),
+      'run',
+      ...expectations.map(({ testPath }) => testPath),
+      '--reporter=json',
+    ],
+    { cwd: path.join(root, 'packages/web'), encoding: 'utf8' },
+  );
+  if (run.error !== undefined) throw run.error;
+  assert.equal(run.status, 1, `Missing art must fail:\n${run.stdout}\n${run.stderr}`);
+  const results = JSON.parse(run.stdout);
+  assert.equal(results.numFailedTestSuites, expectations.length, run.stdout);
+  for (const { testPath, message } of expectations) {
+    const result = results.testResults.find(({ name }) => name.endsWith(testPath));
+    assert.ok(result !== undefined, `no result for ${testPath}:\n${run.stdout}`);
+    assert.equal(result.status, 'failed', testPath);
+    const failure = [
+      result.message,
+      ...result.assertionResults.flatMap(({ failureMessages }) => failureMessages),
+    ].join('\n');
+    assert.ok(failure.includes(message), `${testPath} must fail with "${message}":\n${failure}`);
+  }
+}
+
 /** The vitest CLI a workspace package of `root` resolves. */
 function resolveVitestBin(root, packageDir) {
   const vitestPackageJson = createRequire(path.join(root, packageDir, 'package.json')).resolve(
@@ -208,6 +287,7 @@ const CAPABILITY_FILE_ADDITIONS = [
       `${engine}/__tests__/identityViewingProtocol.contract.test.ts`,
       `${client}/components/${pascal}RoleCardAdapter.ts`,
       `${client}/assets/revealArt.ts`,
+      `${client}/assets/__tests__/revealArt.test.ts`,
       `${client}/room/components/${pascal}IdentityReveal.tsx`,
     ],
   },
@@ -1786,6 +1866,34 @@ it.skipIf(!fs.existsSync(path.join(REPO_ROOT, 'node_modules', 'prettier')))(
         stdio: 'pipe',
       });
 
+      // A generated game draws only its own art. Before it exists, the reveal module fails at
+      // load naming the missing line art, and with line art but no portraits the portrait import
+      // fails to resolve — never a silent borrow. Then the clearly named fixtures go in.
+      const identityProbe = generatedGames.find(({ features }) => features.identity === 'private');
+      const nightProbe = generatedGames.find(
+        ({ features }) => features.night === 'narrated' && features.identity !== 'private',
+      );
+      assert.ok(identityProbe !== undefined && nightProbe !== undefined);
+      expectMissingArtFailures(root, [
+        {
+          testPath: `src/games/${identityProbe.gameId}/assets/__tests__/revealArt.test.ts`,
+          message: `[FAIL-FAST] Missing reveal line art assets/reveal/lineart/${identityProbe.gameId}/todo`,
+        },
+      ]);
+      for (const { gameId, features } of generatedGames) {
+        writeScaffoldArtFixtures(root, gameId, deriveCapabilities(features), ['lineart']);
+      }
+      expectMissingArtFailures(
+        root,
+        [identityProbe, nightProbe].map(({ gameId, features }) => ({
+          testPath: `src/games/${gameId}/room/__tests__/${gameId}GuidanceMatrix.test.ts`,
+          message: `assets/avatars/web/${gameId}-${features.identity === 'private' ? 'todo' : 'todoNightRole'}.webp`,
+        })),
+      );
+      for (const { gameId, features } of generatedGames) {
+        writeScaffoldArtFixtures(root, gameId, deriveCapabilities(features), ['portrait']);
+      }
+
       const webTestPaths = [
         ...generatedGames.map(({ gameId }) => `src/games/${gameId}`),
         'src/__tests__',
@@ -1849,6 +1957,7 @@ it.skipIf(!fs.existsSync(path.join(REPO_ROOT, 'node_modules', 'prettier')))(
           'run',
           'contracts/d1Catalog.contract.test.ts',
           'contracts/d1MigrationRules.contract.test.ts',
+          'contracts/revealArtOwnership.contract.test.ts',
         ],
         { cwd: root, stdio: 'inherit' },
       );

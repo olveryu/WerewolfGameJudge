@@ -1,0 +1,113 @@
+/**
+ * Contract: every game draws only its own identity art, and the new-game templates borrow none.
+ *
+ * - Line art: a game (`packages/web/src/games/<game>/`) names only its own folder — a
+ *   `reveal/lineart/<game>/` path, or `getRevealLineart('<game>', …)` with the game id as a
+ *   string literal. A template names only `__GAME_ID__`.
+ * - Role portraits (`assets/avatars/web/`, one flat folder shared by every game): each file a game
+ *   imports is imported by that game alone, and a template imports only `__GAME_ID__-…` files.
+ *
+ * A generated skeleton that borrowed another game's file (Undercover's `word.svg` line art and
+ * `blank.webp` portrait, before) compiled and ran while showing someone else's art; this contract
+ * turns that into a red test naming the file and line. Lives in the root project because it reads
+ * the web package and the generator templates together.
+ */
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+
+import { glob } from 'glob';
+
+const REPO_ROOT = path.resolve(import.meta.dirname, '..');
+const GAMES_DIR = 'packages/web/src/games';
+const TEMPLATES_DIR = 'scripts/lib/new-game/templates';
+const TEMPLATE_GAME_ID = '__GAME_ID__';
+
+const LINEART_PATH = /reveal\/lineart\/([^/'"`]+)\//g;
+const LINEART_CALL = /getRevealLineart\(\s*([^,)]*)/g;
+const PORTRAIT_PATH = /assets\/avatars\/web\/([^/'"`]+\.webp)/g;
+
+interface Reference {
+  readonly file: string;
+  readonly line: number;
+  readonly value: string;
+}
+
+function references(file: string, pattern: RegExp): Reference[] {
+  const lines = fs.readFileSync(path.join(REPO_ROOT, file), 'utf8').split('\n');
+  return lines.flatMap((text, index) =>
+    [...text.matchAll(pattern)].map(([, value]) => {
+      if (value === undefined) throw new Error(`[FAIL-FAST] ${pattern} captured nothing`);
+      return { file, line: index + 1, value: value.trim() };
+    }),
+  );
+}
+
+function at({ file, line }: Reference): string {
+  return `${file}:${line}`;
+}
+
+/** Each scanned source with the game id it belongs to. */
+function ownedSources(): readonly { readonly file: string; readonly owner: string }[] {
+  const games = glob.sync(`${GAMES_DIR}/*/**/*.{ts,tsx,css}`, { cwd: REPO_ROOT }).map((file) => {
+    const owner = file.slice(GAMES_DIR.length + 1).split('/', 1)[0];
+    if (owner === undefined) throw new Error(`[FAIL-FAST] No game folder in ${file}`);
+    return { file, owner };
+  });
+  const templates = glob
+    .sync(`${TEMPLATES_DIR}/**/*.tmpl`, { cwd: REPO_ROOT })
+    .map((file) => ({ file, owner: TEMPLATE_GAME_ID }));
+  return [...games, ...templates].toSorted((a, b) => a.file.localeCompare(b.file));
+}
+
+describe('identity art ownership', () => {
+  it('scans every game and the templates', () => {
+    const owners = new Set(ownedSources().map(({ owner }) => owner));
+    expect(owners).toContain(TEMPLATE_GAME_ID);
+    expect(owners).toContain('werewolf');
+    expect(owners).toContain('undercover');
+  });
+
+  it('names only the owning game’s line art folder', () => {
+    const violations = ownedSources().flatMap(({ file, owner }) => [
+      ...references(file, LINEART_PATH)
+        .filter((ref) => ref.value !== owner)
+        .map((ref) => `${at(ref)} reads line art folder "${ref.value}", owner is "${owner}"`),
+      ...references(file, LINEART_CALL)
+        .filter((ref) => ref.value !== `'${owner}'`)
+        .map(
+          (ref) =>
+            `${at(ref)} calls getRevealLineart(${ref.value}, …); pass the literal '${owner}'`,
+        ),
+    ]);
+    expect(violations).toEqual([]);
+  });
+
+  it('imports each role portrait from one game only, and none from a template but its own', () => {
+    const importers = new Map<string, Reference[]>();
+    const violations: string[] = [];
+    for (const { file, owner } of ownedSources()) {
+      for (const ref of references(file, PORTRAIT_PATH)) {
+        if (owner === TEMPLATE_GAME_ID) {
+          if (!ref.value.startsWith(`${TEMPLATE_GAME_ID}-`)) {
+            violations.push(
+              `${at(ref)} imports portrait ${ref.value}; a template imports only ${TEMPLATE_GAME_ID}-… files`,
+            );
+          }
+          continue;
+        }
+        const games = importers.get(ref.value) ?? [];
+        games.push({ ...ref, value: owner });
+        importers.set(ref.value, games);
+      }
+    }
+    for (const [portrait, refs] of importers) {
+      const games = new Set(refs.map(({ value }) => value));
+      if (games.size > 1) {
+        violations.push(
+          `portrait ${portrait} is imported by ${[...games].join(', ')}: ${refs.map(at).join(', ')}`,
+        );
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+});

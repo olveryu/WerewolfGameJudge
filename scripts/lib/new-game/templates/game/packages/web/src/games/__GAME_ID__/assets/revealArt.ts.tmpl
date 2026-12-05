@@ -1,31 +1,29 @@
 /**
  * __GAME_DISPLAY_NAME__ identities → the identity reveal's line art and card background.
  *
- * TODO(gameplay): 身份构成定稿后，按 `scripts/reveal-art/` 的流程为每个身份画线稿，放进
- * `packages/web/src/assets/reveal/lineart/__GAME_ID__/<身份 id>.webp`，按阵营选好背景，
- * 在这里改用 `getRevealLineart('__GAME_ID__', roleId)` 逐个登记；骨架先借用共享的中性线稿和背景。
- * `getBoardRevealArtUrls` 只返回公开板子上可能出现的身份，绝不读玩家的秘密分配；
+ * Every identity draws this game's own line art through the shared `getRevealLineart`: the file
+ * `packages/web/src/assets/reveal/lineart/__GAME_ID__/<身份 id>.webp`（或 `.svg`）不存在时，
+ * 本模块加载即抛 `[FAIL-FAST] Missing reveal line art …`，不会静默借别家的图。
+ * TODO(gameplay): 身份构成定稿后，按 `scripts/reveal-art/` 的流程为每个身份画线稿、按阵营选好背景，
+ * 在下表逐个登记。`getBoardRevealArtUrls` 只返回公开板子上可能出现的身份，绝不读玩家的秘密分配；
  * 进房间时由共享 `useRoomImagePreload` 一次预加载（见 `use__GAME_PASCAL__RoomState`）。
  */
 import { __GAME_UPPER___TODO_IDENTITY } from '@game-judge/game-engine/games/__GAME_ID__/public';
 
-import placeholderLineart from '@/assets/reveal/lineart/undercover/word.svg';
 import {
   getRevealBackground,
+  getRevealLineart,
   type RevealArt,
   toRevealArtUrls,
 } from '@/features/room/components/identityReveal/revealAssets';
 
-/** TODO(gameplay): 身份构成定稿后登记每个身份的线稿与背景。 */
+/** Resolved at load, so a missing file throws on start-up, not in a player's reveal. */
 const REVEAL_ART: ReadonlyMap<string, RevealArt> = new Map([
   [
     __GAME_UPPER___TODO_IDENTITY,
     {
-      lineart: {
-        gameType: '__GAME_ID__',
-        assetId: __GAME_UPPER___TODO_IDENTITY,
-        url: placeholderLineart,
-      },
+      lineart: getRevealLineart('__GAME_ID__', __GAME_UPPER___TODO_IDENTITY),
+      // TODO(gameplay): 选本身份阵营的背景（`assets/reveal/bg/` 里的共享场景或本游戏新画的）。
       background: getRevealBackground('__GAME_ID__', 'neutral'),
     },
   ],

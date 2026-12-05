@@ -1,0 +1,36 @@
+import { __GAME_UPPER___TODO_IDENTITY } from '@game-judge/game-engine/games/__GAME_ID__/public';
+
+import { REVEAL_INK_EDGES } from '@/features/room/components/identityReveal/revealAssets';
+
+import { getBoardRevealArtUrls, getRevealArt } from '../revealArt';
+
+/** TODO(gameplay): 身份构成定稿后，列出本游戏能展示的每个身份。 */
+const SHOWN_IDENTITIES = [__GAME_UPPER___TODO_IDENTITY] as const;
+
+describe('__GAME_ID__ reveal art', () => {
+  it('draws each shown identity from this game’s own line art file', () => {
+    for (const identity of SHOWN_IDENTITIES) {
+      const { lineart, background } = getRevealArt(identity);
+      expect({ gameType: lineart.gameType, assetId: lineart.assetId }).toEqual({
+        gameType: '__GAME_ID__',
+        assetId: identity,
+      });
+      expect(background.gameType).toBe('__GAME_ID__');
+    }
+  });
+
+  it('warms only the public board’s art and the shared ink discs, once each', () => {
+    const art = SHOWN_IDENTITIES.map((identity) => getRevealArt(identity));
+    expect(getBoardRevealArtUrls()).toEqual([
+      ...new Set([
+        ...art.flatMap(({ lineart, background }) => [lineart.url, background.url]),
+        REVEAL_INK_EDGES.bloom.url,
+        REVEAL_INK_EDGES.hole.url,
+      ]),
+    ]);
+  });
+
+  it('fails fast for an id no identity has', () => {
+    expect(() => getRevealArt('notAnIdentity')).toThrow('[FAIL-FAST]');
+  });
+});
