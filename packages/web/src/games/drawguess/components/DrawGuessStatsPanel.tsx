@@ -5,6 +5,7 @@ import {
   GameStatsPanel,
   GameStatsReactionIcon,
   GameStatsRow,
+  GameStatsSection,
 } from '@/components/GameStatsPanel';
 import type { GameStatsProps } from '@/games/model/GameStatsProps';
 
@@ -52,8 +53,7 @@ export function DrawGuessStatsPanel({ userId, onGamesPlayedChange }: GameStatsPr
             <GameStatsRow label="平均猜中用时" value={averageGuessTime} />
             <GameStatsRow label="累计得分" value={`${data.totalScore}分`} />
           </GameStatsGroup>
-          <section aria-label="累计收到的互动">
-            <h4 className="game-stats-subheading">累计收到</h4>
+          <GameStatsSection label="累计收到的互动" heading="累计收到">
             <div className="game-stats-reactions">
               <div className="game-stats-reaction" data-reaction="flower">
                 <GameStatsReactionIcon kind="flower" />
@@ -71,7 +71,7 @@ export function DrawGuessStatsPanel({ userId, onGamesPlayedChange }: GameStatsPr
                 <strong>{data.tomatoesReceived}</strong>
               </div>
             </div>
-          </section>
+          </GameStatsSection>
           <GameStatsNote>猜中率按回合计算；用时从作画开始计，仅统计猜中回合。</GameStatsNote>
         </>
       )}

@@ -2,6 +2,7 @@ import './GameStatsPanel.css';
 
 import { type ReactNode, useEffect } from 'react';
 
+import { SectionHeading } from './SectionHeading';
 import { Spinner } from './Spinner';
 
 export interface GameStatsPanelProps {
@@ -22,6 +23,24 @@ export function GameStatsRow({ label, value }: { readonly label: string; readonl
       <span>{label}</span>
       <strong>{value}</strong>
     </div>
+  );
+}
+
+/** A titled section of a stats panel: `label` names the region, `heading` is the visible title. */
+export function GameStatsSection({
+  label,
+  heading,
+  children,
+}: {
+  readonly label: string;
+  readonly heading: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <section className="game-stats-section" aria-label={label}>
+      <SectionHeading level={4}>{heading}</SectionHeading>
+      {children}
+    </section>
   );
 }
 

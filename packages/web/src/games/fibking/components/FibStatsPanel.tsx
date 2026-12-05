@@ -4,6 +4,7 @@ import {
   GameStatsNote,
   GameStatsPanel,
   GameStatsRow,
+  GameStatsSection,
 } from '@/components/GameStatsPanel';
 import type { GameStatsProps } from '@/games/model/GameStatsProps';
 
@@ -25,8 +26,7 @@ export function FibStatsPanel({ userId, onGamesPlayedChange }: GameStatsProps) {
     >
       {data !== undefined && (
         <>
-          <section aria-label="身份轮数分布">
-            <h4 className="game-stats-subheading">身份轮数分布</h4>
+          <GameStatsSection label="身份轮数分布" heading="身份轮数分布">
             <div className="game-stats-bars">
               <GameStatsBar
                 label="大聪明"
@@ -49,7 +49,7 @@ export function FibStatsPanel({ userId, onGamesPlayedChange }: GameStatsProps) {
                 tone="special"
               />
             </div>
-          </section>
+          </GameStatsSection>
           <GameStatsGroup>
             <GameStatsRow label="大聪明 · 找到老实人" value={`${data.honestFoundRounds}轮`} />
             <GameStatsRow label="老实人 · 被找出" value={`${data.honestRevealedRounds}轮`} />

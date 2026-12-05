@@ -93,6 +93,9 @@ describe('game-owned account statistics panels', () => {
 
     render(<AvalonStatsPanel userId="user-1" />);
     const factions = screen.getByRole('region', { name: '阿瓦隆阵营胜率' });
+    expect(
+      within(factions).getByRole('heading', { level: 4, name: '阵营胜率' }),
+    ).toBeInTheDocument();
     expect(within(factions).getByText('好人')).toBeInTheDocument();
     expect(within(factions).getByText('1胜/1局')).toBeInTheDocument();
     fireEvent.click(screen.getByText(/各身份胜率/));
@@ -157,7 +160,7 @@ describe('game-owned account statistics panels', () => {
     expect(screen.getByText('猜词次数')).toBeInTheDocument();
     expect(screen.getByText('5次')).toBeInTheDocument();
     expect(screen.getByText('12.0秒')).toBeInTheDocument();
-    expect(screen.getByText('累计收到')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 4, name: '累计收到' })).toBeInTheDocument();
     expect(screen.getByText('2')).toBeInTheDocument();
   });
 

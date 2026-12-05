@@ -3,7 +3,12 @@ import {
   type UndercoverRole,
 } from '@game-judge/game-engine/games/undercover/public';
 
-import { GameStatsBar, GameStatsNote, GameStatsPanel } from '@/components/GameStatsPanel';
+import {
+  GameStatsBar,
+  GameStatsNote,
+  GameStatsPanel,
+  GameStatsSection,
+} from '@/components/GameStatsPanel';
 import type { GameStatsProps } from '@/games/model/GameStatsProps';
 
 import { useUndercoverPublicStats } from '../hooks/useUndercoverPublicStats';
@@ -31,8 +36,7 @@ export function UndercoverStatsPanel({ userId, onGamesPlayedChange }: GameStatsP
     >
       {data !== undefined && (
         <>
-          <section aria-label="谁是卧底各身份胜率">
-            <h4 className="game-stats-subheading">各身份胜率</h4>
+          <GameStatsSection label="谁是卧底各身份胜率" heading="各身份胜率">
             <div className="game-stats-bars">
               {UNDERCOVER_ROLE_ORDER.map((role) => {
                 const stats = data.roles.find((entry) => entry.role === role);
@@ -50,7 +54,7 @@ export function UndercoverStatsPanel({ userId, onGamesPlayedChange }: GameStatsP
                 );
               })}
             </div>
-          </section>
+          </GameStatsSection>
           <GameStatsNote>胜率按身份分别计算。</GameStatsNote>
         </>
       )}

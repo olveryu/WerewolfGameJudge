@@ -12,7 +12,7 @@ import { SectionHeading } from '../SectionHeading';
 const sheet = readFileSync(join(import.meta.dirname, '../SectionHeading.css'), 'utf8');
 
 describe('SectionHeading', () => {
-  it.each([2, 3] as const)('renders level %i as that heading', (level) => {
+  it.each([2, 3, 4] as const)('renders level %i as that heading', (level) => {
     render(<SectionHeading level={level}>经典板子</SectionHeading>);
     expect(screen.getByRole('heading', { level, name: '经典板子' })).toBeInTheDocument();
   });
@@ -30,6 +30,10 @@ describe('SectionHeading', () => {
   it('draws the second tier with no decoration', () => {
     expect(sheet).toMatch(
       /\.section-heading\s*\{[^}]*font-size:\s*var\(--font-secondary\);[^}]*font-weight:\s*var\(--weight-semibold\);/,
+    );
+    // A sub-group heading (level 4) is one step down, at caption size.
+    expect(sheet).toMatch(
+      /\.section-heading\[data-level='4'\]\s*\{[^}]*font-size:\s*var\(--font-caption\);/,
     );
     expect(sheet).not.toMatch(/::(before|after)/);
     expect(sheet).not.toMatch(/background/);
