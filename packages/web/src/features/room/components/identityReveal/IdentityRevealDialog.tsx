@@ -288,9 +288,10 @@ function IdentityRevealCorners() {
  * (`scripts/reveal-art/bake-ink-edges.mjs`, revealAssets REVEAL_INK_EDGES): the motion only
  * scales it (IdentityRevealDialog.css). The discs reach past the screen by design; a live SVG
  * filter on them was not painted at all by iOS WebKit at DPR 3 (scripts/reveal-art/README.md
- * 「墨晕边缘」). Mounted once the art has decoded (`ready`): a mask's pictures are painted when the
- * mask first paints, and WebKit did not repaint a mask whose cached picture finished decoding
- * later. Ids are per instance.
+ * 「墨晕边缘」). Mounted once `ready`: a first view's entrance starts there, after the art has
+ * decoded; a review is `ready` from the start and plays no entrance, so the layer is mounted but
+ * its paper stays undrawn (opacity 0), as it does for a first view under reduced motion. Ids are
+ * per instance.
  */
 function IdentityRevealInk({ lineartUrl }: { readonly lineartUrl: string }) {
   const id = useId();

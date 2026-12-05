@@ -4,6 +4,7 @@ import { expect, type Locator, type Page, test as baseTest } from '@playwright/t
 
 import { UNDERCOVER_TEST_WORD_PAIR } from '../../packages/web/src/test-utils/undercoverState';
 import { TESTIDS } from '../../packages/web/src/testids';
+import { IDENTITY_REVEAL_TIMELINE } from '../../packages/web/src/theme/motion';
 import { test as baseAppTest } from '../fixtures/app.fixture';
 import {
   openJoinRoomDialog,
@@ -114,25 +115,29 @@ const APP_PAGE_SCREENSHOT_STYLE = path.join(__dirname, 'app-page-screenshot.css'
  * and 「下滑看全部」). Playwright's default `animations: 'disabled'` calls `finish()` on every
  * finite animation, which would jump a scroll-driven one to its end (scrolled to the bottom);
  * such a page is captured with animations allowed, once its entrance has settled.
+ * `frozen`: the test has paused the page's animations at a chosen moment itself
+ * (`freezeRevealEntrance`); finishing them would jump past that moment, so they are left as they
+ * are.
  */
 async function expectPage(
   page: Page,
   name: string,
-  { avatars = false, scrollDriven = false } = {},
+  { avatars = false, scrollDriven = false, frozen = false } = {},
 ): Promise<void> {
   await expectAvatarShapes(page, avatars);
   await expect(page).toHaveScreenshot(`${name}.png`, {
     fullPage: true,
     mask: randomRegions(page),
     stylePath: APP_PAGE_SCREENSHOT_STYLE,
-    animations: scrollDriven ? 'allow' : 'disabled',
+    animations: scrollDriven || frozen ? 'allow' : 'disabled',
   });
 }
 
 /**
- * The suite runs with `reducedMotion: 'reduce'`. Asserts that nothing under `target` moves: no
- * transition of a spatial property with a duration, and no running animation whose keyframes
- * touch anything but opacity (colour and fade feedback stay, docs/DESIGN.md「动效」).
+ * The `visual-390` project runs with `reducedMotion: 'reduce'`. Asserts that nothing under
+ * `target` moves: no transition of a spatial property with a duration, and no running animation
+ * whose keyframes touch anything but opacity (colour and fade feedback stay, docs/DESIGN.md
+ * 「动效」).
  */
 async function expectNoSpatialMotion(target: Locator): Promise<void> {
   const moving = await target.evaluate((root) => {
@@ -495,6 +500,22 @@ appTest.describe('Visual — fixed-state rooms', () => {
  */
 const FULL_MOTION_REVEAL_UNLOCK_TIMEOUT_MS = 15_000;
 
+type RevealQuestion = '查看身份？' | '查看词卡？';
+
+/**
+ * Taps 查看身份 (or 查看词卡) and its question's 查看: the reveal dialog opens and its entrance
+ * starts.
+ */
+async function startIdentityReveal(
+  page: Page,
+  question: RevealQuestion,
+  dialogTestId: string,
+): Promise<void> {
+  await (await new RoomPage(page).viewIdentityButton()).click();
+  await pressPromptButton(page, { title: question, buttonIndex: 1, buttonLabel: '查看' });
+  await expect(page.getByTestId(dialogTestId)).toBeVisible();
+}
+
 /**
  * Opens the host's own identity reveal through 查看身份 and its question, and waits for its dwell
  * frame: 知道了 unlocks once the entrance has played (under reduced motion, the 200ms fade; at full
@@ -502,13 +523,11 @@ const FULL_MOTION_REVEAL_UNLOCK_TIMEOUT_MS = 15_000;
  */
 async function openIdentityReveal(
   page: Page,
-  question: '查看身份？' | '查看词卡？',
+  question: RevealQuestion,
   dialogTestId: string,
   { unlockTimeout }: { readonly unlockTimeout?: number } = {},
 ): Promise<void> {
-  await (await new RoomPage(page).viewIdentityButton()).click();
-  await pressPromptButton(page, { title: question, buttonIndex: 1, buttonLabel: '查看' });
-  await expect(page.getByTestId(dialogTestId)).toBeVisible();
+  await startIdentityReveal(page, question, dialogTestId);
   const confirm = page.getByTestId(TESTIDS.roleCardConfirmButton);
   await expect(confirm).toHaveText('知道了');
   await expect(confirm).not.toHaveAttribute('aria-disabled', 'true', { timeout: unlockTimeout });
@@ -547,7 +566,8 @@ appTest.describe('Visual — identity reveal dwell frames', () => {
     await expectPage(app.page, 'reveal-werewolf-avenger-first', { scrollDriven: true });
   });
 
-  // The suite runs with reduced motion; this frame is where the full-motion sequence comes to rest.
+  // `visual-390` runs with reduced motion; this frame is where the full-motion sequence comes to
+  // rest.
   appTest('werewolf avenger, first view at full motion', async ({ app }) => {
     await app.page.emulateMedia({ reducedMotion: 'no-preference' });
     await enterWerewolfFixtureRoom(app.page, werewolfAvengerViewingFixture('first'));
@@ -603,6 +623,67 @@ appTest.describe('Visual — identity reveal dwell frames', () => {
       );
       await openIdentityReveal(app.page, '查看词卡？', TESTIDS.undercoverWordModal);
       await expectPage(app.page, `reveal-undercover-word-${length}`, { scrollDriven: true });
+    });
+  }
+});
+
+/**
+ * Moments of the reveal's ink stage, in ms from the entrance start (theme/motion.ts):
+ * - `bloom`: early in the bloom, the line art inside a small frayed disc (its edge on screen);
+ * - `hold`: the disc at full size, the whole drawing under its name (the frame iOS WebKit once
+ *   left without any line art, PR #556);
+ * - `flood`: the ink half closed in, the drawing inside the frayed hole.
+ * Only the ink stage is shot this way: from the flip on, Linux Playwright WebKit shows the card's
+ * back where Chromium shows its face, frozen or not, and also in a review (no animation) and in a
+ * bare textbook flip card (preserve-3d with backface-visibility: hidden and its -webkit- form;
+ * CI runs 47552335111, 47552937558, 47553614927). That is Linux WebKit's 3D rendering under this
+ * project's settings (only run with the iPhone 13 description), not the freezing and not the
+ * component, so a frame with the card in it would not be a trustworthy
+ * baseline here; whether iOS WebKit shows the face is checked on a real iPhone.
+ */
+const T = IDENTITY_REVEAL_TIMELINE;
+const REVEAL_INK_MOMENTS = [
+  ['bloom', T.bloomStart + T.bloom * 0.3],
+  ['hold', (T.bloomStart + T.bloom + T.floodStart) / 2],
+  ['flood', T.floodStart + T.flood / 2],
+] as const;
+
+/**
+ * Stops the full-motion entrance at `ms` from its start. The entrance starts when the art has
+ * decoded (`data-ready`); every animation of it is a CSS animation on the document timeline started
+ * then. Once `data-ready` is seen, every document-timeline animation on the page is paused and
+ * seeked to `ms`: the entrance's land on that moment, and the rest (the dialog's own ≤ 200 ms
+ * entrance, earlier transitions) on their finished state, so the frame is one moment. Scroll-driven
+ * animations (the skill box) run on their own timeline and are left alone: seeking one throws.
+ */
+async function freezeRevealEntrance(page: Page, ms: number): Promise<void> {
+  // `data-ready` marks the start of the entrance; no test ID carries it, so it is read inside the
+  // dialog (a measurement exception like the avatar probe's class).
+  const dialog = page.getByTestId(TESTIDS.roleCardModal);
+  await expect
+    .poll(() => dialog.evaluate((root) => root.querySelector('[data-ready="true"]') !== null))
+    .toBe(true);
+  const frozen = await page.evaluate((at) => {
+    const running = document
+      .getAnimations()
+      .filter((animation) => animation.timeline === document.timeline);
+    for (const animation of running) {
+      animation.pause();
+      animation.currentTime = at;
+    }
+    return running.length;
+  }, ms);
+  expect(frozen, 'reveal entrance animations to freeze').toBeGreaterThan(0);
+}
+
+appTest.describe('Visual — identity reveal ink, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
+  for (const [moment, ms] of REVEAL_INK_MOMENTS) {
+    appTest(`werewolf avenger, ink ${moment}`, async ({ app }) => {
+      await enterWerewolfFixtureRoom(app.page, werewolfAvengerViewingFixture('first'));
+      await startIdentityReveal(app.page, '查看身份？', TESTIDS.roleCardModal);
+      await freezeRevealEntrance(app.page, ms);
+      await app.page.mouse.move(0, 0);
+      await expectPage(app.page, `reveal-webkit-iphone-ink-${moment}`, { frozen: true });
     });
   }
 });
