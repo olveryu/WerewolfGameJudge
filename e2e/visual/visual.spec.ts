@@ -4,6 +4,7 @@ import { expect, type Locator, type Page, test as baseTest } from '@playwright/t
 
 import { UNDERCOVER_TEST_WORD_PAIR } from '../../packages/web/src/test-utils/undercoverState';
 import { TESTIDS } from '../../packages/web/src/testids';
+import { IDENTITY_REVEAL_TIMELINE } from '../../packages/web/src/theme/motion';
 import { test as baseAppTest } from '../fixtures/app.fixture';
 import {
   openJoinRoomDialog,
@@ -114,18 +115,20 @@ const APP_PAGE_SCREENSHOT_STYLE = path.join(__dirname, 'app-page-screenshot.css'
  * and 「下滑看全部」). Playwright's default `animations: 'disabled'` calls `finish()` on every
  * finite animation, which would jump a scroll-driven one to its end (scrolled to the bottom);
  * such a page is captured with animations allowed, once its entrance has settled.
+ * `frozen`: the test has paused the page's animations at a chosen moment itself
+ * (`freezeRevealEntrance`); finishing them would jump past that moment, so they are left as they are.
  */
 async function expectPage(
   page: Page,
   name: string,
-  { avatars = false, scrollDriven = false } = {},
+  { avatars = false, scrollDriven = false, frozen = false } = {},
 ): Promise<void> {
   await expectAvatarShapes(page, avatars);
   await expect(page).toHaveScreenshot(`${name}.png`, {
     fullPage: true,
     mask: randomRegions(page),
     stylePath: APP_PAGE_SCREENSHOT_STYLE,
-    animations: scrollDriven ? 'allow' : 'disabled',
+    animations: scrollDriven || frozen ? 'allow' : 'disabled',
   });
 }
 
@@ -603,6 +606,64 @@ appTest.describe('Visual — identity reveal dwell frames', () => {
       );
       await openIdentityReveal(app.page, '查看词卡？', TESTIDS.undercoverWordModal);
       await expectPage(app.page, `reveal-undercover-word-${length}`, { scrollDriven: true });
+    });
+  }
+});
+
+/**
+ * Moments of the reveal's ink stage, in ms from the entrance start (theme/motion.ts):
+ * - `bloom`: early in the bloom, the line art inside a small frayed disc (its edge on screen);
+ * - `hold`: the disc at full size, the whole drawing under its name (the frame iOS WebKit once
+ *   left without any line art, PR #556);
+ * - `flood`: the ink half closed in, the drawing inside the frayed hole.
+ */
+const T = IDENTITY_REVEAL_TIMELINE;
+const REVEAL_INK_MOMENTS = [
+  ['bloom', T.bloomStart + T.bloom * 0.3],
+  ['hold', (T.bloomStart + T.bloom + T.floodStart) / 2],
+  ['flood', T.floodStart + T.flood / 2],
+] as const;
+
+/**
+ * Stops the full-motion entrance at `ms` from its start. The entrance starts when the art has
+ * decoded (`data-ready`); every animation of it is a CSS animation on the document timeline started
+ * then, so pausing them all and seeking each to `ms` freezes one moment of it. Scroll-driven
+ * animations (the skill box) run on their own timeline and are left alone: seeking one throws.
+ */
+async function freezeRevealEntrance(page: Page, ms: number): Promise<void> {
+  // `data-ready` marks the start of the entrance; no test ID carries it, so it is read inside the
+  // dialog (a measurement exception like the avatar probe's class).
+  const dialog = page.getByTestId(TESTIDS.roleCardModal);
+  await expect
+    .poll(() => dialog.evaluate((root) => root.querySelector('[data-ready="true"]') !== null))
+    .toBe(true);
+  const frozen = await page.evaluate((at) => {
+    const running = document
+      .getAnimations()
+      .filter((animation) => animation.timeline === document.timeline);
+    for (const animation of running) {
+      animation.pause();
+      animation.currentTime = at;
+    }
+    return running.length;
+  }, ms);
+  expect(frozen, 'reveal entrance animations to freeze').toBeGreaterThan(0);
+}
+
+appTest.describe('Visual — identity reveal ink, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
+  for (const [moment, ms] of REVEAL_INK_MOMENTS) {
+    appTest(`werewolf avenger, ink ${moment}`, async ({ app }) => {
+      await app.page.emulateMedia({ reducedMotion: 'no-preference' });
+      await enterWerewolfFixtureRoom(app.page, werewolfAvengerViewingFixture('first'));
+      await (await new RoomPage(app.page).viewIdentityButton()).click();
+      await pressPromptButton(app.page, {
+        title: '查看身份？',
+        buttonIndex: 1,
+        buttonLabel: '查看',
+      });
+      await freezeRevealEntrance(app.page, ms);
+      await app.page.mouse.move(0, 0);
+      await expectPage(app.page, `reveal-webkit-iphone-ink-${moment}`, { frozen: true });
     });
   }
 });

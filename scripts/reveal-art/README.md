@@ -52,7 +52,7 @@ python3 scripts/reveal-art/post-bg.py ink assets/reveal/raw/bg/scenes packages/w
   - 线上写法（两个圆各挂 feTurbulence＋feDisplacementMap 滤镜，滤镜区域 -30%/160%）：线稿整块不画，开头整屏墨色只剩暗色标题。同一页面去掉滤镜就正常，把滤镜区域收小也能画出来。所以是「带滤镜的元素渲染尺寸过大时 WebKit 不画」。
   - WebKit 内部的上限数值和源码位置未核实。
   - 把滤镜区域收紧到圆本身＋位移＋模糊，真机 iPhone 上能画；但 Linux Playwright WebKit 下大屏（iPad Pro 11）和两个圆同时满尺寸的帧仍不画——收紧只是压低面积，没去掉这一类问题。烘焙后运行时没有 SVG 滤镜，结构上不碰这个上限；真机上烘焙版各帧都正常。
-- 开牌组件在图片解码完（`ready`）后才挂上墨迹层：Linux Playwright WebKit 下，遮罩里的图片若在遮罩首次绘制时还没解码完，之后不会重绘（同一页面在解码后重新插入就正常）。iOS 上未复现，但先解码再挂对所有浏览器都成立。
+- 开牌组件在图片解码完（`ready`）后才挂上墨迹层：入场动画本来就从 `ready` 开始（`data-ready`），墨迹层跟入场同生同灭。曾在手写诊断页（不含 React）上见过 Linux Playwright WebKit「同一页面再次导航、图片已在缓存时遮罩全黑，解码后重插整段就正常」（CI run 47490437910），推测是遮罩不随图片解码重绘；2026-12-05 用真实开牌组件在 Linux WebKit（iPhone 13 设备描述，DPR 3）复核（CI run 47540521571、47540526321、47541464852）：墨迹层等 `ready` 再挂、先挂但场景透明、先挂且解码前就可见三种写法，进房首开和刷新后再开、冻结帧和实时帧全部正常，没有复现。所以诊断页上的全黑原因未查清，不能当成组件必须先解码再挂的依据。
 
 ```sh
 node scripts/reveal-art/bake-ink-edges.mjs   # Playwright Chromium 渲染 v6 的同一滤镜；重跑输出逐字节一致

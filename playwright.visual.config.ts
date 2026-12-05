@@ -2,6 +2,9 @@ import { defineConfig, devices } from '@playwright/test';
 
 import base from './playwright.config';
 
+/** Tag of the tests the WebKit iPhone project runs (and only those). */
+const WEBKIT_IPHONE_TAG = /@webkit-iphone/;
+
 /**
  * Visual gate (UI drift lock P2): screenshots of the shared-component gallery
  * (`/__bench/ui`) and the key pages, compared with the baselines committed in
@@ -45,6 +48,8 @@ export default defineConfig({
   projects: [
     {
       name: 'visual-390',
+      // The WebKit iPhone project owns the tests tagged for it; everything else is shot here.
+      grepInvert: WEBKIT_IPHONE_TAG,
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 390, height: 844 },
@@ -69,6 +74,24 @@ export default defineConfig({
             '--disable-lcd-text',
           ],
         },
+      },
+    },
+    {
+      // iOS draws the page with WebKit (WeChat, Safari, the Muse app's web view) at device pixel
+      // ratio 3. The identity reveal's ink once rendered on Chromium and not at all there (a
+      // runtime SVG filter on a large masked disc, PR #556), so the reveal's ink frames are also
+      // shot with Playwright's WebKit under the iPhone 13 description (390×664 viewport, DPR 3,
+      // touch). Only the tests tagged `@webkit-iphone` run here. Linux WebKit is not iOS WebKit
+      // (scripts/reveal-art/README.md 「墨晕边缘」): this catches what Linux WebKit reproduces, and
+      // a real iPhone remains the verdict.
+      name: 'visual-webkit-iphone',
+      grep: WEBKIT_IPHONE_TAG,
+      use: {
+        ...devices['iPhone 13'],
+        locale: 'zh-CN',
+        timezoneId: 'Asia/Shanghai',
+        colorScheme: 'light',
+        reducedMotion: 'reduce',
       },
     },
   ],
