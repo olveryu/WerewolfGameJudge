@@ -9,6 +9,7 @@ import { IconButton } from '@/components/IconButton';
 import { OptionRow } from '@/components/OptionRow';
 import { PickerSheet } from '@/components/PickerSheet';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { useKeyGroup } from '@/components/useKeyGroup';
 import IconBarChartOutline from '~icons/ion/bar-chart-outline';
 import IconConstructOutline from '~icons/ion/construct-outline';
 import IconGridOutline from '~icons/ion/grid-outline';
@@ -98,7 +99,12 @@ function AdminNavigation({ monitoringSearch }: { monitoringSearch: string }) {
 export function AdminShell({ onBack }: { readonly onBack: () => void }) {
   const localMockMode = import.meta.env.DEV && import.meta.env.MODE === 'admin-mock';
   const client = useQueryClient();
+  // A read the page started itself (no key) holds the refresh key too (keyPress.ts).
   const fetching = useIsFetching({ queryKey: ['admin'] });
+  const keys = useKeyGroup<'refresh'>('管理后台', { heldBy: fetching > 0 });
+  const refresh = keys.key('refresh', '刷新当前页面', () =>
+    client.refetchQueries({ queryKey: ['admin'], type: 'active' }),
+  );
   const location = useLocation();
   const monitoring = MONITORING_PATHS.includes(location.pathname);
   const [monitoringSearch, setMonitoringSearch] = useState(monitoring ? location.search : '');
@@ -140,8 +146,7 @@ export function AdminShell({ onBack }: { readonly onBack: () => void }) {
               variant="plain"
               label="刷新当前页面"
               icon={<IconRefreshOutline aria-hidden />}
-              disabled={fetching > 0}
-              onClick={() => void client.refetchQueries({ queryKey: ['admin'], type: 'active' })}
+              {...refresh}
             />
           </ScreenHeader>
           {localMockMode && (

@@ -66,8 +66,10 @@ export interface DrawGuessRoomScreenState {
   readonly remainingSeconds: number | null;
   /** 截止已过且宽限期已过：结算逾期，房主可见自救重试。 */
   readonly isOverdue: boolean;
-  /** 房间单飞提交进行中：自救按钮的加载态。 */
+  /** 房间单飞提交进行中；与 pendingActionKey 一起供 commandKeyPress 绑定各键。 */
   readonly isSubmitting: boolean;
+  /** 在途命令的 actionKey（commandKeyPress 据此区分 busy 键与被锁住的键）。 */
+  readonly pendingActionKey: string | null;
   readonly roomCode: string;
   readonly userId: string;
   readonly mySeat: number | null;
@@ -167,7 +169,7 @@ export function useDrawGuessRoomState({
     createDrawGuessHostManagement({
       state,
       capabilities,
-      isSubmitting,
+      flight: { isSubmitting, pendingActionKey },
       submit,
       review: review.entry,
     });
@@ -218,6 +220,7 @@ export function useDrawGuessRoomState({
     remainingSeconds,
     isOverdue,
     isSubmitting,
+    pendingActionKey,
     roomCode: room.roomCode,
     userId: user.id,
     mySeat,

@@ -12,12 +12,15 @@ import { Button } from '@/components/Button';
 import { TextArea } from '@/components/TextArea';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
+import { commandKeyPress } from '@/features/room/model/commandKeyPress';
 import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
 import IconArrowUndoOutline from '~icons/ion/arrow-undo-outline';
 import IconCheckmarkOutline from '~icons/ion/checkmark-outline';
 
 import type { StoryRelayFinalizationStatus } from '../hooks/useStoryRelayAutoSubmission';
+import type { StoryRelayCommandSubmission } from '../hooks/useStoryRelayRoomState';
+import { STORY_RELAY_ACTION_KEYS } from '../storyRelayActionKeys';
 
 /** Width cap (px) of the Story Relay task column. */
 const STORY_RELAY_CONTENT_MAX_WIDTH = 800;
@@ -80,7 +83,7 @@ export function StoryRelayTaskEditor({
   inputs,
   controlledSeat,
   submit,
-  isSubmitting,
+  submission,
   finalization,
   isExpired,
 }: {
@@ -89,7 +92,7 @@ export function StoryRelayTaskEditor({
   readonly inputs: Map<number, string>;
   readonly controlledSeat: number | null;
   readonly submit: ReadyRoomSession<StoryRelayState, StoryRelayCommand>['submit'];
-  readonly isSubmitting: boolean;
+  readonly submission: StoryRelayCommandSubmission;
   readonly finalization: StoryRelayFinalizationStatus;
   readonly isExpired: boolean;
 }) {
@@ -108,12 +111,12 @@ export function StoryRelayTaskEditor({
     inputs.set(task.authorSeat, value);
     setText(value);
   };
-  const toggleReady = () => {
+  const readyKey = commandKeyPress(submission, STORY_RELAY_ACTION_KEYS.taskReady, async () => {
     if (!isValid) {
       showNoticeToast('无法准备', '正文超过 512 字符，请缩短后再准备');
       return;
     }
-    void submit(
+    await submit(
       '更新准备状态',
       {
         type: 'storyrelay.task.ready.set',
@@ -122,9 +125,9 @@ export function StoryRelayTaskEditor({
         chainId: task.chainId,
         isReady: !isReady,
       },
-      { controlledSeat, actionKey: null },
+      { controlledSeat, actionKey: STORY_RELAY_ACTION_KEYS.taskReady },
     );
-  };
+  });
   const previous = task.previousEntry;
   const statusText = getSubmissionStatusText(state, task, entry?.kind, finalization);
   return (
@@ -138,9 +141,9 @@ export function StoryRelayTaskEditor({
           {statusText !== '' && <p className="storyrelay-status">{statusText}</p>}
           {state.phase === 'answering' && (
             <Button
-              disabled={isExpired || isSubmitting}
+              {...readyKey}
+              disabled={isExpired || readyKey.disabled}
               data-testid={TESTIDS.storyRelayReady}
-              onClick={toggleReady}
             >
               {isReady ? (
                 <IconArrowUndoOutline aria-hidden />

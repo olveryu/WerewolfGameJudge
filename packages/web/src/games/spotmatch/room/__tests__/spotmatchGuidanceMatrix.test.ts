@@ -188,7 +188,7 @@ describe('SPOTMATCH_GUIDANCE_MATRIX', () => {
     const host = createSpotmatchHostManagement({
       state,
       capabilities: capabilities(),
-      isSubmitting: false,
+      flight: { isSubmitting: false, pendingActionKey: null },
       isScorePause: false,
       submit: vi.fn(async () => true),
       review: null,
@@ -204,7 +204,7 @@ describe('SPOTMATCH_GUIDANCE_MATRIX', () => {
       const host = createSpotmatchHostManagement({
         state,
         capabilities: capabilities(),
-        isSubmitting: false,
+        flight: { isSubmitting: false, pendingActionKey: null },
         isScorePause: false,
         submit,
         review: phase === 'ended' ? { isEnabled: true, onPress: vi.fn() } : null,
@@ -249,7 +249,7 @@ describe('SPOTMATCH_GUIDANCE_MATRIX', () => {
     const host = createSpotmatchHostManagement({
       state: playingState(),
       capabilities: capabilities(),
-      isSubmitting: false,
+      flight: { isSubmitting: false, pendingActionKey: null },
       isScorePause: true,
       submit: vi.fn(async () => true),
       review: null,

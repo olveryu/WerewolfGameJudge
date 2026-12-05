@@ -85,6 +85,8 @@ export interface AvalonRoomScreenState {
   /** 组队选人 modal 确认：按当前 modal 段发 preselect / propose（队伍随命令）；确认即关闭 modal。 */
   readonly confirmTeamPick: (seats: readonly number[]) => Promise<void>;
   readonly isSubmitting: boolean;
+  /** The `actionKey` of the command in flight (`commandKeyPress`). */
+  readonly pendingActionKey: string | null;
   readonly session: AvalonRoomSession;
   /** 身份卡：先落查看记录、确认后再弹卡（平台 useRoleViewing）。 */
   readonly roleViewing: RoleViewing;
@@ -271,7 +273,7 @@ export function useAvalonRoomState(
     createAvalonHostManagement({
       state,
       capabilities,
-      isSubmitting,
+      flight: { isSubmitting, pendingActionKey },
       controlledSeat,
       releaseBot: bots.release,
       review: review.entry,
@@ -365,6 +367,7 @@ export function useAvalonRoomState(
     setTeamPickModal,
     confirmTeamPick,
     isSubmitting,
+    pendingActionKey,
     session,
     roleViewing,
     rolePreviewId,

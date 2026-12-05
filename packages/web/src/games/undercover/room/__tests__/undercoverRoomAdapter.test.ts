@@ -9,6 +9,8 @@ import {
 } from '@game-judge/game-engine/games/undercover/public';
 import { act, renderHook } from '@testing-library/react';
 
+import type { RoomCommandFlight } from '@/features/room/model/hostManagementActions';
+import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
 import { createBotTakeoverCapability } from '@/features/room/model/RoomCapabilities';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
 import { hostChoiceActions, hostTaskBody } from '@/test-utils/hostTask';
@@ -33,6 +35,8 @@ import {
 vi.mock('@/utils/alertPresets', () => ({ showErrorToast: vi.fn(), showNoticeToast: vi.fn() }));
 
 /** Sets the page visibility and notifies listeners, as a browser does when the tab is hidden. */
+const IDLE_FLIGHT: RoomCommandFlight = { isSubmitting: false, pendingActionKey: null };
+
 function setDocumentVisibility(visibility: DocumentVisibilityState) {
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: visibility });
   document.dispatchEvent(new Event('visibilitychange'));
@@ -279,8 +283,13 @@ it('offers unseated host bot filling and bulk viewing only while bots remain unc
   });
   expect(unseatedCapabilities.canFillBots.isAllowed).toBe(true);
   expect(
-    createUndercoverHostManagement({ state, capabilities, controls: result.current, review: null })
-      ?.actions,
+    createUndercoverHostManagement({
+      state,
+      capabilities,
+      controls: result.current,
+      flight: IDLE_FLIGHT,
+      review: null,
+    })?.actions,
   ).toEqual(expect.arrayContaining([expect.objectContaining({ key: 'mark-bots-viewed' })]));
   const confirmed = dispatch(state, {
     type: 'undercover.bots.markAllBotsViewed',
@@ -291,6 +300,7 @@ it('offers unseated host bot filling and bulk viewing only while bots remain unc
       state: confirmed,
       capabilities,
       controls: result.current,
+      flight: IDLE_FLIGHT,
       review: null,
     })?.actions,
   ).not.toEqual(expect.arrayContaining([expect.objectContaining({ key: 'mark-bots-viewed' })]));
@@ -355,6 +365,7 @@ it('selects directly for confirmation, cancels without submission and invalidate
     state,
     capabilities,
     controls: result.current,
+    flight: IDLE_FLIGHT,
     review: null,
   });
   expect(selection.pendingActionKeys).toEqual([]);
@@ -578,7 +589,7 @@ describe('createUndercoverRoomShellModel', () => {
     expect(model.phase).toBe('lobby');
   });
 
-  it('locks the lobby start action while a command is submitting', () => {
+  it('draws the lobby start busy while its own deal is in flight, held by any other', () => {
     const state = createLobbyState();
     const capabilities = createUndercoverRoomCapabilities({
       state,
@@ -595,17 +606,22 @@ describe('createUndercoverRoomShellModel', () => {
       openProfile: vi.fn(),
       takeOverBots: createBotTakeoverCapability(true, vi.fn()),
     });
-    const model = createUndercoverHostManagement({
-      state,
-      capabilities,
-      controls: { ...controls, isSubmitting: true },
-      review: null,
+    const startWhile = (pendingActionKey: string) =>
+      createUndercoverHostManagement({
+        state,
+        capabilities,
+        controls: { ...controls, isSubmitting: true },
+        flight: { isSubmitting: true, pendingActionKey },
+        review: null,
+      }).actions.find((action) => action.key === 'assign-roles');
+    // The room IS full — the flight, not a seat shortage, is what holds it; no handler either way.
+    const ownFlight = startWhile('assign-roles');
+    expect(ownFlight).toMatchObject({ label: '分配角色', state: { kind: 'busy' } });
+    expect(ownFlight?.state).not.toHaveProperty('onPress');
+    expect(startWhile('fill-bots')?.state).toEqual({
+      kind: 'blocked',
+      reason: COMMAND_IN_FLIGHT_REASON,
     });
-    const start = model.actions.find((action) => action.key === 'assign-roles');
-    // Submitting marshal: disabled with no reason (the room IS full —
-    // the lock, not a seat shortage, is what blocks it) and no handler.
-    expect(start).toMatchObject({ label: '分配角色', state: { kind: 'blocked', reason: null } });
-    expect(start?.state).not.toHaveProperty('onPress');
   });
 
   it('exposes the viewing phase on the shell model', () => {
@@ -756,6 +772,7 @@ describe('createUndercoverHostManagement task body', () => {
       state,
       capabilities,
       controls: result.current,
+      flight: IDLE_FLIGHT,
       review,
     });
     return { model, shareRoom };

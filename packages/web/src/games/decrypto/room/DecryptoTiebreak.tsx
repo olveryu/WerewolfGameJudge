@@ -10,10 +10,12 @@ import { type ReactNode, useId, useState } from 'react';
 import { Button } from '@/components/Button';
 import { Pressable } from '@/components/Pressable';
 import { TextField } from '@/components/TextField';
+import { commandKeyPress } from '@/features/room/model/commandKeyPress';
 import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
 
 import { DECRYPTO_TEAM_NAMES, type DecryptoTask, otherTeam } from '../model/decryptoTask';
+import { DECRYPTO_ACTION_KEYS } from './decryptoActionKeys';
 import { pastCluesByNumber } from './DecryptoReference';
 import { DecryptoFooter, DecryptoTaskFrame } from './DecryptoTaskFrame';
 import type { DecryptoRoomScreenState } from './hooks/useDecryptoRoomState';
@@ -50,7 +52,13 @@ export function DecryptoTiebreakSubmit({
   const opponent = otherTeam(team);
   const pastClues = pastCluesByNumber(game.history[opponent]);
   const missing = guesses.filter((word) => word.trim() === '').length;
-  const isBusy = screen.isSubmitting || screen.isTakeoverLoading;
+  const send = commandKeyPress(screen, DECRYPTO_ACTION_KEYS.tiebreakSubmit, () =>
+    screen.submit(
+      '提交加赛答案',
+      { type: 'decrypto.tiebreak.submit', guesses: [...guesses] },
+      { controlledSeat: screen.controlledSeat, actionKey: DECRYPTO_ACTION_KEYS.tiebreakSubmit },
+    ),
+  );
   return (
     <DecryptoTaskFrame
       task={task}
@@ -62,19 +70,15 @@ export function DecryptoTiebreakSubmit({
             fullWidth
             size="lg"
             data-testid={TESTIDS.decryptoTiebreakSubmit}
-            aria-disabled={missing > 0 || isBusy || undefined}
-            onClick={() => {
-              if (isBusy) return;
-              if (missing > 0) {
-                showNoticeToast('还不能提交', `还差 ${missing} 个词没写`);
-                return;
-              }
-              void screen.submit(
-                '提交加赛答案',
-                { type: 'decrypto.tiebreak.submit', guesses: [...guesses] },
-                { controlledSeat: screen.controlledSeat, actionKey: 'tiebreak-submit' },
-              );
-            }}
+            {...send}
+            disabled={screen.isTakeoverLoading || send.disabled}
+            // Empty words keep the key focusable: its press says what is still missing.
+            aria-disabled={missing > 0 || undefined}
+            onClick={
+              missing > 0
+                ? () => showNoticeToast('还不能提交', `还差 ${missing} 个词没写`)
+                : send.onClick
+            }
           >
             提交加赛答案
           </Button>
@@ -133,6 +137,15 @@ export function DecryptoTiebreakJudge({
   const words = game.keywords?.[target];
   const step = team === 'blue' ? 1 : 2;
   const count = correct.filter(Boolean).length;
+  const judge = commandKeyPress(screen, DECRYPTO_ACTION_KEYS.tiebreakJudge(team), () =>
+    screen.submit(
+      '提交加赛判定',
+      { type: 'decrypto.tiebreak.judge', team, correct: [...correct] },
+      { actionKey: DECRYPTO_ACTION_KEYS.tiebreakJudge(team) },
+    ),
+  );
+  // The marks edit what the judgement key sends: held while any command runs.
+  const isHeld = judge.loading || judge.disabled;
   return (
     <DecryptoTaskFrame
       task={task}
@@ -142,15 +155,8 @@ export function DecryptoTiebreakJudge({
             fullWidth
             size="lg"
             data-testid={TESTIDS.decryptoSubmitJudgement}
-            aria-disabled={screen.isSubmitting || guesses === null || undefined}
-            onClick={() => {
-              if (screen.isSubmitting || guesses === null) return;
-              void screen.submit(
-                '提交加赛判定',
-                { type: 'decrypto.tiebreak.judge', team, correct: [...correct] },
-                { actionKey: `tiebreak-judge:${team}` },
-              );
-            }}
+            {...judge}
+            disabled={guesses === null || judge.disabled}
           >
             完成第 {step} 步（判对 {count} 个）
           </Button>
@@ -172,6 +178,7 @@ export function DecryptoTiebreakJudge({
                 correct[index] ? '判为对' : '判为错'
               }`}
               data-testid={TESTIDS.decryptoJudgement(index)}
+              disabled={isHeld}
               onClick={() => setCorrect(withItem(correct, index, !correct[index]))}
             >
               <span className="decrypto-judge-row" data-team={target}>

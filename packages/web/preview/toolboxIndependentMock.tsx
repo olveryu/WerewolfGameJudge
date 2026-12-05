@@ -241,6 +241,8 @@ function IndependentToolboxContent(
                 onPress: startRound,
                 isEnabled: startReason === null,
                 disabledReason: startReason,
+                // The mock applies changes locally and at once: nothing is ever in flight.
+                flight: { isSubmitting: false, pendingActionKey: null },
               }),
             ]
           : []),
@@ -300,7 +302,12 @@ function IndependentToolboxContent(
               viewerId={me.id}
               isHost={isHost}
               isLocked={isActive}
-              onRemove={(id) => changeSeat(id, false)}
+              // The mock applies changes locally and at once: nothing is ever in flight.
+              removeKey={(id) => ({
+                loading: false,
+                disabled: false,
+                onClick: () => changeSeat(id, false),
+              })}
             />
           </div>
         ),
@@ -314,14 +321,16 @@ function IndependentToolboxContent(
               {...overlay}
               cup={cup}
               isLocked={false}
+              submission={{ isSubmitting: false, pendingActionKey: null }}
               onClose={() => setDialog(null)}
               onRoll={async () => {
                 updateDice({ type: 'toolbox.dice.roll', instanceId, cupVersion: cup.version });
                 return true;
               }}
-              onReveal={() =>
-                updateDice({ type: 'toolbox.dice.reveal', instanceId, cupVersion: cup.version })
-              }
+              onReveal={async () => {
+                updateDice({ type: 'toolbox.dice.reveal', instanceId, cupVersion: cup.version });
+                return true;
+              }}
               onSetCount={async (count) => {
                 updateDice({
                   type: 'toolbox.dice.setCount',
@@ -331,14 +340,15 @@ function IndependentToolboxContent(
                 });
                 return true;
               }}
-              onToggleHold={(dieId) =>
+              onToggleHold={async (dieId) => {
                 updateDice({
                   type: 'toolbox.dice.toggleHold',
                   instanceId,
                   dieId,
                   cupVersion: cup.version,
-                })
-              }
+                });
+                return true;
+              }}
             />
           )}
           {shown.content === 'viewIdentity' && round !== null && hand !== null && (

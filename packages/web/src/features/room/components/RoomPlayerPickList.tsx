@@ -90,6 +90,7 @@ interface RoomPlayerPickProps {
   readonly mode: RoomPlayerPickMode;
   readonly initialSelection: readonly number[];
   readonly players: readonly RoomPlayerPickOption[];
+  /** A room command is in flight: the rows and both keys are held (the pick's own stays busy). */
   readonly isSubmitting: boolean;
   /** Confirm key copy; a function receives the current selection size. */
   readonly confirmLabel: string | ((picked: number) => string);
@@ -98,7 +99,8 @@ interface RoomPlayerPickProps {
   readonly intro?: ReactNode;
   /** One line of caller copy above the keys. */
   readonly footerNote?: string;
-  readonly onConfirm: (seats: readonly number[]) => void;
+  /** The submission's promise keeps the confirm key busy until it settles (DialogKeys). */
+  readonly onConfirm: (seats: readonly number[]) => Promise<unknown>;
   readonly onClose: () => void;
 }
 
@@ -243,7 +245,7 @@ export function RoomPlayerPickSheet({
       confirm={{
         label: resolveConfirmLabel(props.confirmLabel, selection.length),
         disabled: !canConfirm(props.mode, selection.length),
-        loading: props.isSubmitting,
+        heldBy: props.isSubmitting,
         onConfirm: () => props.onConfirm(selection),
         secondary: { label: cancelLabel, onClick: props.onClose, testId: testIds.cancel },
         note: props.footerNote,
@@ -305,17 +307,18 @@ export function RoomPlayerPickDialog({
           kind: 'confirm',
           size: 'md',
           note: props.footerNote,
+          heldBy: props.isSubmitting,
           dismiss: {
             label: cancelLabel,
-            disabled: props.isSubmitting,
             onPress: props.onClose,
             'data-testid': testIds.cancel,
           },
           confirm: {
             label: resolveConfirmLabel(props.confirmLabel, selection.length),
-            loading: props.isSubmitting,
             disabled: !canConfirm(props.mode, selection.length),
-            onPress: () => props.onConfirm(selection),
+            onPress: async () => {
+              await props.onConfirm(selection);
+            },
             'data-testid': testIds.confirm,
           },
         },

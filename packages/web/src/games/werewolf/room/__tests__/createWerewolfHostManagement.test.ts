@@ -1,6 +1,8 @@
 import { GameStatus } from '@game-judge/game-engine/games/werewolf/public';
 
+import type { RoomCommandFlight } from '@/features/room/model/hostManagementActions';
 import { resolveHostTaskView } from '@/features/room/model/resolveHostTaskView';
+import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
 import type { RoomCapability } from '@/features/room/model/RoomCapabilities';
 import { createWerewolfHostManagement } from '@/games/werewolf/room/createWerewolfHostManagement';
 import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
@@ -14,6 +16,8 @@ const deniedRoomCapabilities = {
   canShareRoom: deniedCapability,
 };
 
+const IDLE_FLIGHT: RoomCommandFlight = { isSubmitting: false, pendingActionKey: null };
+
 function createInput(overrides: Record<string, unknown> = {}) {
   return {
     roomStatus: GameStatus.Unseated,
@@ -25,7 +29,7 @@ function createInput(overrides: Record<string, unknown> = {}) {
     viewedCount: 0,
     totalSeats: 9,
     isAudioPlaying: false,
-    isHostActionSubmitting: false,
+    flight: IDLE_FLIGHT,
     mvpSeat: null,
     onSelectMvp: vi.fn(),
     canMarkAllBotsViewed: false,
@@ -111,6 +115,7 @@ it('prioritizes the host identity and never offers start in plague mode', () => 
 function createSheriffElection(
   viewOverrides: Partial<SheriffElectionPanelModel['view']> = {},
   callbacks: Partial<Pick<SheriffElectionPanelModel, 'advance' | 'endBySelfDestruct'>> = {},
+  flight: RoomCommandFlight = IDLE_FLIGHT,
 ): SheriffElectionPanelModel {
   return {
     view: {
@@ -133,11 +138,12 @@ function createSheriffElection(
       ...viewOverrides,
     },
     remainingSeconds: null,
-    pendingAction: null,
+    flight,
     register: vi.fn().mockResolvedValue(undefined),
     cancelRegistration: vi.fn().mockResolvedValue(undefined),
     withdraw: vi.fn().mockResolvedValue(undefined),
     vote: vi.fn().mockResolvedValue(undefined),
+    voteKey: () => ({ loading: false, disabled: false, onClick: vi.fn() }),
     advance: vi.fn().mockResolvedValue(undefined),
     endBySelfDestruct: vi.fn(() => Promise.resolve()),
     ...callbacks,
@@ -682,6 +688,39 @@ describe('createWerewolfHostManagement', () => {
     }
   });
 
+  it('draws the in-flight sheriff key busy and holds the other one', () => {
+    const flight = { isSubmitting: true, pendingActionKey: 'sheriff-advance' };
+    const model = createWerewolfHostManagement(
+      createInput({
+        roomStatus: GameStatus.Day,
+        flight,
+        sheriffElection: createSheriffElection({ phase: 'candidateSpeech' }, {}, flight),
+        capabilities: deniedRoomCapabilities,
+      }),
+    );
+    expect(model.actions.find((entry) => entry.key === 'sheriff-advance')?.state).toEqual({
+      kind: 'busy',
+    });
+    expect(model.actions.find((entry) => entry.key === 'sheriff-self-destruct')?.state).toEqual({
+      kind: 'blocked',
+      reason: COMMAND_IN_FLIGHT_REASON,
+    });
+  });
+
+  it('draws 评选 MVP busy while the pick is in flight and holds restart', () => {
+    const flight = { isSubmitting: true, pendingActionKey: 'select-mvp' };
+    const model = createWerewolfHostManagement(
+      createInput({ roomStatus: GameStatus.Ended, flight, capabilities: deniedRoomCapabilities }),
+    );
+    expect(model.actions.find((entry) => entry.key === 'select-mvp')?.state).toEqual({
+      kind: 'busy',
+    });
+    expect(model.actions.find((entry) => entry.key === 'restart')?.state).toEqual({
+      kind: 'blocked',
+      reason: COMMAND_IN_FLIGHT_REASON,
+    });
+  });
+
   it('disables the sheriff flow actions during audio playback in Day', () => {
     const sheriffElection = createSheriffElection({ phase: 'candidateSpeech' });
     const model = createWerewolfHostManagement(
@@ -923,17 +962,34 @@ describe('createWerewolfHostManagement', () => {
       expect(input.onHostControl).toHaveBeenCalledWith('startGame');
     });
 
-    it('renders the task busy while a host action is submitting', () => {
+    it('renders the task busy while its own deal is in flight', () => {
       const model = createWerewolfHostManagement(
         createInput({
           roomStatus: GameStatus.Seated,
           seatedCount: 9,
-          isHostActionSubmitting: true,
+          flight: { isSubmitting: true, pendingActionKey: 'assign-roles' },
         }),
       );
       expect(hostTaskBody(model)).toMatchObject({
         kind: 'action',
-        action: { state: { kind: 'busy' } },
+        action: { key: 'assign-roles', state: { kind: 'busy' } },
+      });
+    });
+
+    it('holds the deal while another room command is in flight', () => {
+      const model = createWerewolfHostManagement(
+        createInput({
+          roomStatus: GameStatus.Seated,
+          seatedCount: 9,
+          flight: { isSubmitting: true, pendingActionKey: 'fill-bots' },
+        }),
+      );
+      expect(hostTaskBody(model)).toMatchObject({
+        kind: 'action',
+        action: {
+          key: 'assign-roles',
+          state: { kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON },
+        },
       });
     });
   });

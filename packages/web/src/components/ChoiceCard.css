@@ -29,23 +29,23 @@
   }
 }
 
-.choice-card:active:not(:disabled) {
+.choice-card:active:not(:disabled, [aria-busy='true'][aria-disabled='true']) {
   box-shadow: var(--surface-panel-shadow);
   transform: translateY(var(--space-tight));
 }
 
-.choice-card[aria-pressed='true']:active:not(:disabled) {
+.choice-card[aria-pressed='true']:active:not(:disabled, [aria-busy='true'][aria-disabled='true']) {
   transform: translateY(0);
 }
 
-.choice-card:disabled {
+.choice-card:is(:disabled, [aria-busy='true'][aria-disabled='true']) {
   border-color: var(--color-border);
   background: var(--color-surface-hover);
   box-shadow: var(--surface-panel-shadow);
   cursor: default;
 }
 
-.choice-card:disabled .choice-label {
+.choice-card:is(:disabled, [aria-busy='true'][aria-disabled='true']) .choice-label {
   color: var(--color-text-secondary);
 }
 
@@ -59,11 +59,11 @@
 }
 
 @media (hover: hover) {
-  .choice-card:not(:disabled):hover {
+  .choice-card:not(:disabled, [aria-busy='true'][aria-disabled='true']):hover {
     transform: translateY(calc(-1 * var(--space-micro)));
   }
 
-  .choice-card[aria-pressed='true']:not(:disabled):hover {
+  .choice-card[aria-pressed='true']:not(:disabled, [aria-busy='true'][aria-disabled='true']):hover {
     transform: translateY(calc(-1 * var(--space-small)));
   }
 }

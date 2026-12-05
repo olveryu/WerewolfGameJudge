@@ -5,6 +5,7 @@
 import './AvalonDialogs.css';
 
 import { DecisionDialog } from '@/components/DecisionDialog';
+import type { KeyPress } from '@/components/keyPress';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
 
@@ -13,15 +14,14 @@ import { getAvalonCheckedFactionDisplayName } from '../../model/avalonRoleDispla
 /** 查验结果弹窗：只有查验持有人能看到（viewModel 已按持有人裁剪）。 */
 export function AvalonLadyResultModal({
   result,
-  onClose,
+  acknowledgeKey,
   requireConfirmation = false,
-  isSubmitting = false,
 }: {
   /** The check shown; null closes the dialog. */
   readonly result: { readonly targetName: string; readonly faction: 'good' | 'evil' } | null;
-  readonly onClose: () => void;
+  /** 「知道了」: acknowledges the check (a room command key); also what closing the dialog does. */
+  readonly acknowledgeKey: KeyPress;
   readonly requireConfirmation?: boolean;
-  readonly isSubmitting?: boolean;
 }) {
   const shown = useOverlayContent(result);
   if (shown.content === null) return null;
@@ -30,7 +30,7 @@ export function AvalonLadyResultModal({
     <DecisionDialog
       open={shown.open}
       onExitComplete={shown.onExitComplete}
-      onClose={onClose}
+      onClose={acknowledgeKey.onClick}
       title="查验结果"
       testId={TESTIDS.avalonLadyResultModal}
       requireConfirmation={requireConfirmation}
@@ -41,8 +41,9 @@ export function AvalonLadyResultModal({
           size: 'lg',
           confirm: {
             label: '知道了',
-            loading: isSubmitting,
-            onPress: onClose,
+            loading: acknowledgeKey.loading,
+            disabled: acknowledgeKey.disabled,
+            onPress: acknowledgeKey.onClick,
             'data-testid': TESTIDS.avalonLadyResultClose,
           },
         },

@@ -1,11 +1,9 @@
 import './DialogKeys.css';
 
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 
 import { Button, type ButtonBaseProps } from '@/components/Button';
-import { log } from '@/utils/logger';
-
-const dialogKeysLog = log.extend('DialogKeys');
+import { useKeyGroup } from '@/components/useKeyGroup';
 
 /** One key of a dialog's last row: the native button surface, minus what the row decides. */
 export type DialogKey = Omit<
@@ -14,7 +12,7 @@ export type DialogKey = Omit<
 > & {
   readonly label: string;
   /** A promise keeps this key loading (and the other one disabled) until it settles. */
-  readonly onPress: () => void | Promise<void>;
+  readonly onPress: () => void | Promise<unknown>;
   /** `data-testid` and other data attributes (React's DOM types leave them out). */
   readonly [dataAttribute: `data-${string}`]: string | undefined;
   /**
@@ -50,6 +48,11 @@ export type DialogKeysSpec = {
   readonly size: 'md' | 'lg';
   /** A caption above the keys (what confirming does). */
   readonly note?: ReactNode;
+  /**
+   * Work this row did not start is in flight (a room command another key submitted): both keys
+   * are held. A key whose own press is running stays busy (useKeyGroup `heldBy`).
+   */
+  readonly heldBy?: boolean;
 } & DialogKeysChoice;
 
 type KeySlot = 'confirm' | 'dismiss';
@@ -61,29 +64,21 @@ type KeySlot = 'confirm' | 'dismiss';
  * open so the press can be retried (the callback presented its own failure).
  */
 export function DialogKeys({ keys }: { readonly keys: DialogKeysSpec }) {
-  const [pending, setPending] = useState<KeySlot | null>(null);
-
-  const press = async (slot: KeySlot, label: string, onPress: DialogKey['onPress']) => {
-    setPending(slot);
-    try {
-      await onPress();
-    } catch (error) {
-      dialogKeysLog.warn(`Dialog key "${label}" rejected; keeping the dialog open`, error);
-    } finally {
-      setPending(null);
-    }
-  };
+  const group = useKeyGroup<KeySlot>('DialogKeys', { heldBy: keys.heldBy === true });
 
   const render = (slot: KeySlot, key: DialogKey, variant: 'ghost' | 'primary' | 'danger') => {
     const { label, onPress, disabled, loading, ...rest } = key;
+    const press = group.key(slot, label, async () => {
+      await onPress();
+    });
     return (
       <Button
         {...rest}
         variant={variant}
         size={keys.size}
-        disabled={disabled === true || (pending !== null && pending !== slot)}
-        loading={loading === true || pending === slot}
-        onClick={() => void press(slot, label, onPress)}
+        disabled={disabled === true || press.disabled}
+        loading={loading === true || press.loading}
+        onClick={press.onClick}
       >
         {label}
       </Button>

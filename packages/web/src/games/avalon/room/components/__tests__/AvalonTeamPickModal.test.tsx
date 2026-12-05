@@ -61,7 +61,7 @@ function renderModal(
   overrides: Partial<AvalonViewModel> = {},
   isSubmitting = false,
 ) {
-  const onConfirm = vi.fn();
+  const onConfirm = vi.fn((_seats: readonly number[]) => Promise.resolve());
   const onClose = vi.fn();
   const utils = render(
     <AvalonTeamPickModal

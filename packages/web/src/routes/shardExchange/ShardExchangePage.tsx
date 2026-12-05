@@ -18,6 +18,7 @@ import { Button } from '@/components/Button';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Spinner } from '@/components/Spinner';
 import { TabPanel, Tabs } from '@/components/Tabs';
+import { useKeyGroup } from '@/components/useKeyGroup';
 import { RARITY_ORDER, RARITY_VISUAL } from '@/config/rarityVisual';
 import { useUserStatsQuery } from '@/features/account/queries/useUserStatsQuery';
 import {
@@ -85,7 +86,7 @@ function buildExchangeItems(
     });
 }
 
-function logExchangeFailure(label: string, error: Error): void {
+function logExchangeFailure(label: string, error: unknown): void {
   if (isExpectedError(error)) gachaLog.warn(`${label} rejected`, { error });
   else gachaLog.error(`${label} failed`, { error });
 }
@@ -218,8 +219,10 @@ export function ShardExchangePage() {
   const gachaPath = roomCode === undefined ? '/gacha' : `/gacha/${roomCode}`;
   const gachaStatus = useGachaStatusQuery();
   const userStats = useUserStatsQuery();
-  const { mutate: exchange, isPending: isExchanging } = useExchangeShardMutation();
+  const { mutateAsync: exchange, isPending: isExchanging } = useExchangeShardMutation();
   const { pendingOperation, confirmRecovery } = usePendingGachaOperation();
+  // The page's own requests, one at a time; an exchange (its alert's 兑换 key) holds them all.
+  const keys = useKeyGroup<'recover' | 'retry'>('碎片兑换', { heldBy: isExchanging });
 
   const shards = gachaStatus.data?.shards ?? 0;
 
@@ -229,36 +232,34 @@ export function ShardExchangePage() {
       dismiss: CANCEL_KEY,
       confirm: {
         label: '兑换',
-        onPress: () => {
-          exchange(item.id, {
-            onSuccess: () => {
-              toast.success('兑换成功', { description: `获得「${displayName}」` });
-            },
-            onError: (error) => {
-              logExchangeFailure('Exchange', error);
-              toast.error(getUserFacingMessage(error, '兑换失败，请稍后重试'));
-            },
-          });
+        // The alert's key stays busy until the exchange settles (DialogKeys).
+        onPress: async () => {
+          try {
+            await exchange(item.id);
+            toast.success('兑换成功', { description: `获得「${displayName}」` });
+          } catch (error: unknown) {
+            logExchangeFailure('Exchange', error);
+            toast.error(getUserFacingMessage(error, '兑换失败，请稍后重试'));
+          }
         },
       },
     });
   };
 
-  const recoverPendingOperation = () => {
-    if (pendingOperation === null || isExchanging) return;
-    if (!confirmRecovery()) return;
+  const recoverPendingOperation = async () => {
+    if (pendingOperation === null || !confirmRecovery()) return;
     const { request } = pendingOperation;
     if (request.operation !== 'exchange') {
       void navigate(gachaPath);
       return;
     }
-    exchange(request.rewardId, {
-      onSuccess: () => toast.success('兑换成功'),
-      onError: (error) => {
-        logExchangeFailure('Exchange recovery', error);
-        toast.error(getUserFacingMessage(error, '兑换失败，请稍后重试'));
-      },
-    });
+    try {
+      await exchange(request.rewardId);
+      toast.success('兑换成功');
+    } catch (error: unknown) {
+      logExchangeFailure('Exchange recovery', error);
+      toast.error(getUserFacingMessage(error, '兑换失败，请稍后重试'));
+    }
   };
 
   const queryFailed =
@@ -281,7 +282,9 @@ export function ShardExchangePage() {
 
       {pendingOperation !== null && (
         <div className="shard-exchange-recovery">
-          <Button onClick={recoverPendingOperation}>恢复待确认操作</Button>
+          <Button {...keys.key('recover', '恢复待确认操作', recoverPendingOperation)}>
+            恢复待确认操作
+          </Button>
         </div>
       )}
 
@@ -289,11 +292,9 @@ export function ShardExchangePage() {
         <div className="shard-exchange-status">
           <p role="alert">加载失败</p>
           <Button
-            loading={gachaStatus.isFetching || userStats.isFetching}
-            onClick={() => {
-              void gachaStatus.refetch();
-              void userStats.refetch();
-            }}
+            {...keys.key('retry', '重试加载兑换列表', () =>
+              Promise.all([gachaStatus.refetch(), userStats.refetch()]),
+            )}
           >
             重试
           </Button>

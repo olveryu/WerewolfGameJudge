@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
     data: undefined as { unlockedItems: readonly string[] } | undefined,
     isError: false,
     isFetching: false,
-    refetch: vi.fn(),
+    refetch: vi.fn(() => Promise.resolve()),
   },
   updateProfile: vi.fn(),
 }));
@@ -82,7 +82,12 @@ beforeAll(async () => {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.auth.user = REGISTERED_USER;
-  mocks.stats = { data: undefined, isError: false, isFetching: false, refetch: vi.fn() };
+  mocks.stats = {
+    data: undefined,
+    isError: false,
+    isFetching: false,
+    refetch: vi.fn(() => Promise.resolve()),
+  };
   mocks.updateProfile.mockResolvedValue(undefined);
 });
 

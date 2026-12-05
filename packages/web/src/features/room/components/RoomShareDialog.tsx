@@ -6,10 +6,11 @@
 import './RoomShareDialog.css';
 
 import { QrCode } from '@ark-ui/react/qr-code';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { InfoSheet } from '@/components/InfoSheet';
+import { useKeyGroup } from '@/components/useKeyGroup';
 import type { RoomShareModel } from '@/features/room/model/RoomShare';
 import { captureElementPngBase64 } from '@/features/room/services/captureElementPng';
 import { TESTIDS } from '@/testids';
@@ -20,13 +21,13 @@ import IconPaperPlaneOutline from '~icons/ion/paper-plane-outline';
 import appLogoUrl from '../../../../../../assets/pwa/icon-192.png';
 
 function ShareCard({ model }: { readonly model: RoomShareModel }) {
-  const cardRef = useRef<HTMLDivElement>(null);
+  // The card element as state (a callback ref), so the share key's callback reads no ref.
+  const [card, setCard] = useState<HTMLDivElement | null>(null);
   const [isLogoLoaded, setIsLogoLoaded] = useState(false);
   const [capture, setCapture] = useState<{ readonly base64: string | null } | null>(null);
-  const [isSharing, setIsSharing] = useState(false);
+  const keys = useKeyGroup<'copy' | 'share'>('分享房间');
 
   useEffect(() => {
-    const card = cardRef.current;
     if (!isLogoLoaded || card === null) return;
     let isCancelled = false;
     const frame = requestAnimationFrame(() => {
@@ -47,27 +48,20 @@ function ShareCard({ model }: { readonly model: RoomShareModel }) {
       isCancelled = true;
       cancelAnimationFrame(frame);
     };
-  }, [isLogoLoaded]);
+  }, [isLogoLoaded, card]);
 
   const getBase64 = useCallback(async () => {
-    const card = cardRef.current;
     if (capture?.base64 != null) return capture.base64;
     if (card === null) throw new Error('[FAIL-FAST] Share card is not mounted');
     return captureElementPngBase64(card);
-  }, [capture]);
+  }, [capture, card]);
 
-  const share = async () => {
-    setIsSharing(true);
-    try {
-      await model.shareImage(getBase64);
-    } finally {
-      setIsSharing(false);
-    }
-  };
+  const copyKey = keys.key('copy', '复制链接', model.copyLink);
+  const shareKey = keys.key('share', '分享图片', () => model.shareImage(getBase64));
 
   return (
     <>
-      <div ref={cardRef} className="room-share-card">
+      <div ref={setCard} className="room-share-card">
         <QrCode.Root value={model.roomUrl} encoding={{ ecc: 'H' }} className="room-share-qr">
           <QrCode.Frame className="room-share-qr-frame">
             <QrCode.Pattern className="room-share-qr-pattern" />
@@ -86,11 +80,12 @@ function ShareCard({ model }: { readonly model: RoomShareModel }) {
         <p className="room-share-hint">扫一扫二维码，加入房间</p>
       </div>
       <div className="room-share-actions">
-        <Button onClick={() => void model.copyLink()}>复制链接（推荐）</Button>
+        <Button {...copyKey}>复制链接（推荐）</Button>
         <Button
           variant="secondary"
-          loading={isSharing || capture === null}
-          onClick={() => void share()}
+          {...shareKey}
+          // Busy too while the card is still being captured, so a tap hands the image over at once.
+          loading={shareKey.loading || capture === null}
           data-testid={TESTIDS.qrCodeShareButton}
         >
           分享图片

@@ -24,6 +24,7 @@ import type { WerewolfSubmit } from '@/games/werewolf/model/WerewolfRoomSession'
 import { showDismissAlert } from '@/utils/alertPresets';
 
 import type { WerewolfHostControlAction } from '../createWerewolfHostManagement';
+import { WEREWOLF_ACTION_KEYS } from '../werewolfActionKeys';
 
 interface MvpParticipant {
   readonly userId: string;
@@ -182,7 +183,7 @@ export function useWerewolfHostFlow(input: UseWerewolfHostFlowInput): WerewolfHo
         const ok = await submit(
           '评选 MVP',
           { type: 'werewolf.mvp.select', selection: { roleRevealRandomNonce, mvpUserId } },
-          { durable: true, actionKey: 'select-mvp' },
+          { durable: true, actionKey: WEREWOLF_ACTION_KEYS.selectMvp },
         );
         if (ok) setMvpOpenNonce(null);
       },

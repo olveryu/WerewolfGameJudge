@@ -88,11 +88,12 @@ function createElection(): SheriffElectionPanelModel {
   return {
     view: ELECTION_VIEW,
     remainingSeconds: null,
-    pendingAction: null,
+    flight: { isSubmitting: false, pendingActionKey: null },
     register: vi.fn(async () => undefined),
     cancelRegistration: vi.fn(async () => undefined),
     withdraw: vi.fn(async () => undefined),
     vote: vi.fn(async () => undefined),
+    voteKey: () => ({ loading: false, disabled: false, onClick: vi.fn() }),
     advance: vi.fn(async () => undefined),
     endBySelfDestruct: vi.fn(() => Promise.resolve()),
   };
@@ -194,7 +195,6 @@ function bottomFor(status: GameStatus, audience: RoomViewerAudience): { message:
     isSubmitting: false,
     pendingActionKey: null,
     isActionSubmitting: false,
-    isHostActionSubmitting: false,
     playerActions,
     sheriffElectionPanel,
     panelFlow: { lastNightInfoConfirmed: false },

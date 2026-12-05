@@ -30,7 +30,8 @@ export function AvalonTeamPickModal({
   readonly viewModel: AvalonViewModel;
   readonly kind: AvalonTeamPickKind;
   readonly isSubmitting: boolean;
-  readonly onConfirm: (seats: readonly number[]) => void;
+  /** Submits the team; the sheet closes as the command starts (`confirmTeamPick`). */
+  readonly onConfirm: (seats: readonly number[]) => Promise<void>;
   readonly onClose: () => void;
 }) {
   const requiredSize = viewModel.requiredSize ?? 0;

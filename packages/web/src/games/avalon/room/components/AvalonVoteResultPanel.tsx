@@ -10,6 +10,7 @@ import type {
   AvalonSeatView,
 } from '@game-judge/game-engine/games/avalon/public';
 
+import type { KeyPress } from '@/components/keyPress';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
 
@@ -28,8 +29,8 @@ interface AvalonVoteResultPanelProps {
   readonly remainingSeconds: number | null;
   readonly isOverdue: boolean;
   readonly isHost: boolean;
-  readonly isSubmitting: boolean;
-  readonly onRetry: () => void;
+  /** The host's overdue-settle retry key (a room command key). */
+  readonly retryKey: KeyPress;
 }
 
 /** 投票结算面板，展示确认进度并等待全员确认。 */
@@ -39,8 +40,7 @@ export function AvalonVoteResultPanel({
   remainingSeconds,
   isOverdue,
   isHost,
-  isSubmitting,
-  onRetry,
+  retryKey,
 }: AvalonVoteResultPanelProps) {
   const shown = useOverlayContent(result);
   if (shown.content === null) return null;
@@ -62,8 +62,7 @@ export function AvalonVoteResultPanel({
       remainingSeconds={remainingSeconds}
       isOverdue={isOverdue}
       isHost={isHost}
-      isSubmitting={isSubmitting}
-      onRetry={onRetry}
+      retryKey={retryKey}
     >
       {!settled.automatic && (
         <p

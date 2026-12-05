@@ -22,9 +22,9 @@ import {
   allViewedConfirmBody,
   buildAssignRolesAction,
   buildClearSeatsAction,
+  buildCommandHostAction,
   buildFillBotsAction,
   buildMarkBotsViewedAction,
-  buildPendingAwareHostAction,
   buildResetToLobbyAction,
   buildRoomConfigAction,
   buildStartGameAction,
@@ -34,6 +34,7 @@ import {
   hostActionTask,
   hostMessageTask,
   projectViewingProgress,
+  type RoomCommandFlight,
   seatShortageReason,
   viewedProgressReason,
 } from '@/features/room/model/hostManagementActions';
@@ -194,7 +195,8 @@ export function createFibSeatDataSource(input: FibSeatSourceInput): RoomSeatData
 
 interface FibHostManagementInput {
   readonly state: FibState;
-  readonly isCommandSubmitting: boolean;
+  /** The room's command in flight: every host command key reads it (busy / blocked / idle). */
+  readonly flight: RoomCommandFlight;
   readonly capabilities: Pick<
     RoomCapabilities,
     'canConfigureGame' | 'canClearSeats' | 'canFillBots' | 'canShareRoom'
@@ -204,7 +206,7 @@ interface FibHostManagementInput {
   readonly beginRound: () => void;
   readonly revealRound: () => void;
   readonly redrawRound: () => void;
-  readonly restartGame: () => void | Promise<void>;
+  readonly restartGame: () => void;
   /** The review （本局复盘） entry; null until the round ended. */
   readonly review: RoomReviewEntry | null;
 }
@@ -224,8 +226,7 @@ function buildFibRestartAction(input: FibHostManagementInput): RoomHostAction {
       confirmLabel: '重新开始',
     },
     onPress: input.restartGame,
-    isEnabled: !input.isCommandSubmitting,
-    isLoading: input.isCommandSubmitting || undefined,
+    flight: input.flight,
   });
 }
 
@@ -242,7 +243,6 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
       const progress = projectViewingProgress(participants, round.viewedSeats);
       const beginGate = createViewingBeginGate({
         ...progress,
-        submitting: input.isCommandSubmitting,
         notViewedCopy: viewedProgressReason(progress.viewedCount, progress.totalSeats, '身份'),
       });
       const actions: RoomHostAction[] = [
@@ -253,8 +253,8 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
           },
           onPress: input.beginRound,
           isEnabled: beginGate.isEnabled,
-          isLoading: input.isCommandSubmitting || undefined,
           disabledReason: beginGate.disabledReason,
+          flight: input.flight,
         }),
       ];
       const hasUnviewedBot = participants.some(
@@ -265,8 +265,7 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
           buildMarkBotsViewedAction({
             viewedNoun: '身份',
             onPress: input.markAllBotsViewed,
-            isEnabled: !input.isCommandSubmitting,
-            isLoading: input.isCommandSubmitting,
+            flight: input.flight,
           }),
         );
       }
@@ -280,11 +279,12 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
             body: '将为每位玩家分配身份并准备本轮词语',
           },
           onPress: input.startRound,
-          isEnabled: !input.isCommandSubmitting && isFibRoomFull(input.state),
-          isLoading: input.isCommandSubmitting || undefined,
-          disabledReason: input.isCommandSubmitting
-            ? null
-            : seatShortageReason(input.state.numberOfPlayers, getFibOccupiedSeatCount(input.state)),
+          isEnabled: isFibRoomFull(input.state),
+          disabledReason: seatShortageReason(
+            input.state.numberOfPlayers,
+            getFibOccupiedSeatCount(input.state),
+          ),
+          flight: input.flight,
         }),
       ];
     }
@@ -292,7 +292,7 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
       return [];
     case 'preparationFailed':
       return [
-        buildPendingAwareHostAction(
+        buildCommandHostAction(
           {
             key: 'retry-preparation',
             label: '重新准备',
@@ -300,14 +300,14 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
             category: 'host',
             testID: TESTIDS.fibRetryPreparationButton,
           },
-          input.isCommandSubmitting,
+          input.flight,
           input.startRound,
         ),
         buildFibRestartAction(input),
       ];
     case 'ongoing':
       return [
-        buildPendingAwareHostAction(
+        buildCommandHostAction(
           {
             key: 'reveal-round',
             label: '公布答案',
@@ -319,10 +319,10 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
               body: '公布后本轮结束，所有玩家都能看到真实释义和身份。',
             },
           },
-          input.isCommandSubmitting,
+          input.flight,
           input.revealRound,
         ),
-        buildPendingAwareHostAction(
+        buildCommandHostAction(
           {
             key: 'redraw-round',
             label: '重新抽词',
@@ -334,7 +334,7 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
               body: '当前词语和身份将作废，并重新抽取词语、分配身份。已出现的词语不会再次抽到。',
             },
           },
-          input.isCommandSubmitting,
+          input.flight,
           input.redrawRound,
         ),
       ];
@@ -359,6 +359,7 @@ function createFibRoomManagementActions(input: FibHostManagementInput): RoomHost
     actions.push(
       buildFillBotsAction({
         onPress: input.capabilities.canFillBots.execute,
+        flight: input.flight,
       }),
     );
   }
@@ -366,6 +367,7 @@ function createFibRoomManagementActions(input: FibHostManagementInput): RoomHost
     actions.push(
       buildClearSeatsAction({
         onPress: input.capabilities.canClearSeats.execute,
+        flight: input.flight,
       }),
     );
   }

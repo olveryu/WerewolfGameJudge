@@ -91,6 +91,30 @@ export interface RoomReviewController {
   readonly overlay: ReactNode;
 }
 
+/**
+ * Sends the acknowledgement a closed review owes. Closing is not a key that waits: the dialog is
+ * already gone, and the durable channel delivers the intent in the background, so nothing on the
+ * page shows it in flight. Same intent, same promise (CommandOutbox); the engine answers a repeat
+ * with alreadyCompleted, so a second close needs no guard here.
+ */
+function sendReviewAcknowledgement<TCommand extends ReviewCompleteCommand>(
+  { command, acknowledge }: RoomReviewCompletion<TCommand>,
+  roomCode: string,
+  roundKey: string,
+): void {
+  void acknowledge(REVIEW_ACKNOWLEDGEMENT_LABEL, command)
+    .then((outcome) => {
+      reportReviewAcknowledgement(outcome, { roomCode, roundKey, commandType: command.type });
+    })
+    .catch((error: unknown) => {
+      handleError(error, {
+        label: REVIEW_ACKNOWLEDGEMENT_LABEL,
+        logger: roomScreenLog,
+        feedback: false,
+      });
+    });
+}
+
 function pageIndexOf(document: RoomReviewDocument, pageKey: string): number {
   const index = document.pages.findIndex((page) => page.key === pageKey);
   if (index < 0) {
@@ -301,25 +325,7 @@ export function useRoomReview<
         onClose={() => {
           setOpenState(null);
           if (openState === null || openState.completion === null) return;
-          const { roundKey: closedRoundKey, completion: closedCompletion } = openState;
-          const { command, acknowledge } = closedCompletion;
-          // Same intent, same promise (CommandOutbox); the engine answers a repeat with
-          // alreadyCompleted, so a second close needs no guard here.
-          void acknowledge(REVIEW_ACKNOWLEDGEMENT_LABEL, command)
-            .then((outcome) => {
-              reportReviewAcknowledgement(outcome, {
-                roomCode,
-                roundKey: closedRoundKey,
-                commandType: command.type,
-              });
-            })
-            .catch((error: unknown) => {
-              handleError(error, {
-                label: REVIEW_ACKNOWLEDGEMENT_LABEL,
-                logger: roomScreenLog,
-                feedback: false,
-              });
-            });
+          sendReviewAcknowledgement(openState.completion, roomCode, openState.roundKey);
         }}
       />
       {exporter.stageRequest !== null && (

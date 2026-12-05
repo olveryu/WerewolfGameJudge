@@ -14,10 +14,12 @@ import { type ReactNode, useId, useRef, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { Pressable } from '@/components/Pressable';
+import { commandKeyPress } from '@/features/room/model/commandKeyPress';
 import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
 
 import { DECRYPTO_TEAM_NAMES, type DecryptoTask } from '../model/decryptoTask';
+import { DECRYPTO_ACTION_KEYS } from './decryptoActionKeys';
 import { DecryptoReference, pastCluesByNumber } from './DecryptoReference';
 import { DecryptoFooter, DecryptoTaskFrame } from './DecryptoTaskFrame';
 import type { DecryptoRoomScreenState } from './hooks/useDecryptoRoomState';
@@ -74,7 +76,18 @@ export function DecryptoCodeEntry({
     return past.length === 0 ? '—' : past.slice(-2).join('、');
   };
   const missing = choices.filter((choice) => choice === null).length;
-  const isBusy = screen.isSubmitting || screen.isTakeoverLoading;
+  const send = commandKeyPress(screen, DECRYPTO_ACTION_KEYS.guess(kind), () => {
+    const [first, second, third] = choices;
+    if (first === null || second === null || third === null)
+      throw new Error('[FAIL-FAST] Decrypto guess sent with an empty cell');
+    return screen.submit(
+      kind === 'decode' ? '提交解码' : '提交拦截',
+      { type: 'decrypto.guess.submit', kind, guess: [first, second, third] },
+      { controlledSeat: screen.controlledSeat, actionKey: DECRYPTO_ACTION_KEYS.guess(kind) },
+    );
+  });
+  // The cells and number keys edit what the guess key sends: held while any command runs.
+  const isHeld = send.loading || send.disabled;
   const opponent = myTeam === null ? null : myTeam === 'blue' ? 'purple' : 'blue';
   const opponentSubmission =
     opponent === null ? null : (screen.state.submissions?.[opponent] ?? null);
@@ -90,7 +103,6 @@ export function DecryptoCodeEntry({
         }`;
 
   const pressCell = (index: number) => {
-    if (screen.isSubmitting) return;
     const current = choices[index];
     setActive(index);
     if (current === null) {
@@ -101,7 +113,6 @@ export function DecryptoCodeEntry({
     setAnnouncement(`第 ${index + 1} 条已清空，${current} 号可以再选`);
   };
   const pressKey = (number: number) => {
-    if (screen.isSubmitting) return;
     const usedAt = choices.indexOf(number);
     if (usedAt >= 0) {
       const reason = `${number} 号已用于第 ${usedAt + 1} 条；点那一格可清空重选`;
@@ -120,18 +131,6 @@ export function DecryptoCodeEntry({
     );
     cellRefs.current[next]?.focus();
   };
-  const submit = () => {
-    const [first, second, third] = choices;
-    if (first === null || second === null || third === null) {
-      showNoticeToast('还不能提交', `还差 ${missing} 条没选号码`);
-      return;
-    }
-    void screen.submit(
-      kind === 'decode' ? '提交解码' : '提交拦截',
-      { type: 'decrypto.guess.submit', kind, guess: [first, second, third] },
-      { controlledSeat: screen.controlledSeat, actionKey: `guess:${kind}` },
-    );
-  };
   const submitLabel =
     kind === 'intercept' ? '完成拦截' : game.round === 1 ? '提交解码' : '完成解码，去拦截';
   return (
@@ -148,10 +147,15 @@ export function DecryptoCodeEntry({
             fullWidth
             size="lg"
             data-testid={TESTIDS.decryptoSubmitGuess(kind)}
-            aria-disabled={missing > 0 || isBusy || undefined}
-            onClick={() => {
-              if (!isBusy) submit();
-            }}
+            {...send}
+            disabled={screen.isTakeoverLoading || send.disabled}
+            // Empty cells keep the key focusable: its press says what is still missing.
+            aria-disabled={missing > 0 || undefined}
+            onClick={
+              missing > 0
+                ? () => showNoticeToast('还不能提交', `还差 ${missing} 条没选号码`)
+                : send.onClick
+            }
           >
             {submitLabel}
           </Button>
@@ -177,7 +181,7 @@ export function DecryptoCodeEntry({
                   cellRefs.current[index] = element;
                 }}
                 aria-current={active === index ? 'true' : undefined}
-                aria-disabled={screen.isSubmitting || undefined}
+                disabled={isHeld}
                 aria-label={`第 ${index + 1} 条线索 ${clue}：${
                   choice === null ? '未选，按号码键填入' : `已选 ${choice} 号，点按清空重选`
                 }`}
@@ -201,7 +205,8 @@ export function DecryptoCodeEntry({
               key={number}
               pressFeedback="face"
               fullWidth
-              aria-disabled={usedAt >= 0 || screen.isSubmitting || undefined}
+              disabled={isHeld}
+              aria-disabled={usedAt >= 0 || undefined}
               aria-label={
                 kind === 'decode'
                   ? `${number} 号 ${caption}`

@@ -1,5 +1,6 @@
 import { FIB_MAX_PLAYERS, type FibState } from '@game-judge/game-engine/games/fibking/public';
 
+import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
 import { createBotTakeoverCapability } from '@/features/room/model/RoomCapabilities';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
 import { fibReview } from '@/games/fibking/review/fibReview';
@@ -118,7 +119,7 @@ describe('FibKing room adapter', () => {
     const build = (state: FibState) =>
       createFibHostManagement({
         state,
-        isCommandSubmitting: false,
+        flight: { isSubmitting: false, pendingActionKey: null },
         capabilities: createFibRoomCapabilities({
           state,
           isHost: true,
@@ -172,11 +173,11 @@ describe('FibKing room adapter', () => {
     expect(make(null)?.standing).toBe('available');
   });
 
-  it('locks host actions while a command is submitting', () => {
-    const build = (state: FibState) =>
+  it('draws the in-flight key busy and holds every other host command', () => {
+    const build = (state: FibState, pendingActionKey: string) =>
       createFibHostManagement({
         state,
-        isCommandSubmitting: true,
+        flight: { isSubmitting: true, pendingActionKey },
         capabilities: createFibRoomCapabilities({
           state,
           isHost: true,
@@ -193,27 +194,28 @@ describe('FibKing room adapter', () => {
         review: reviewEntryFor(state),
       });
 
-    // Full lobby: the start action is lock-disabled with no reason and
-    // a loading state (the room IS full — the lock blocks it, not seats).
+    // Full lobby, its own deal in flight: busy (the room IS full — the flight holds it, not seats).
     const fullLobby = withBotSeats(createLobby(4), [1, 2, 3]);
-    const lobbyStart = build(fullLobby)?.actions.find((action) => action.key === 'assign-roles');
+    const lobbyStart = build(fullLobby, 'assign-roles')?.actions.find(
+      (action) => action.key === 'assign-roles',
+    );
     expect(lobbyStart).toMatchObject({
       label: '分配角色',
       state: { kind: 'busy' },
     });
     expect(lobbyStart?.state).not.toHaveProperty('onPress');
 
-    // Ongoing: every pending-aware flow/danger action drops its handler.
-    const ongoingActions = build(createOngoing())?.actions ?? [];
+    // Ongoing, restart in flight: restart busy, the other round commands held with the reason.
+    const ongoingActions = build(createOngoing(), 'restart')?.actions ?? [];
     expect(ongoingActions.map((action) => action.key)).toEqual([
       'reveal-round',
       'redraw-round',
       'restart',
     ]);
-    expect(ongoingActions.map((action) => action.state.kind)).toEqual([
-      'blocked',
-      'blocked',
-      'busy',
+    expect(ongoingActions.map((action) => action.state)).toEqual([
+      { kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON },
+      { kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON },
+      { kind: 'busy' },
     ]);
   });
 
@@ -466,7 +468,7 @@ describe('FibKing room adapter', () => {
     const lobbyManagement = createFibHostManagement({
       review: null,
       state: lobby,
-      isCommandSubmitting: false,
+      flight: { isSubmitting: false, pendingActionKey: null },
       capabilities: lobbyCapabilities,
       startRound,
       markAllBotsViewed: vi.fn(),
@@ -503,7 +505,7 @@ describe('FibKing room adapter', () => {
     const ongoingManagement = createFibHostManagement({
       review: null,
       state: ongoing,
-      isCommandSubmitting: false,
+      flight: { isSubmitting: false, pendingActionKey: null },
       capabilities: ongoingCapabilities,
       startRound,
       markAllBotsViewed: vi.fn(),
@@ -549,7 +551,7 @@ describe('FibKing room adapter', () => {
     const endedManagement = createFibHostManagement({
       review: reviewEntryFor(ended),
       state: ended,
-      isCommandSubmitting: false,
+      flight: { isSubmitting: false, pendingActionKey: null },
       capabilities: endedCapabilities,
       startRound,
       markAllBotsViewed: vi.fn(),
@@ -632,7 +634,7 @@ describe('FibKing room adapter', () => {
     });
     const hostManagement = createFibHostManagement({
       state: failed,
-      isCommandSubmitting: false,
+      flight: { isSubmitting: false, pendingActionKey: null },
       capabilities,
       startRound,
       markAllBotsViewed: vi.fn(),
@@ -718,7 +720,7 @@ describe('createFibHostManagement task body', () => {
   const build = (state: FibState, review = reviewEntryFor(state)) =>
     createFibHostManagement({
       state,
-      isCommandSubmitting: false,
+      flight: { isSubmitting: false, pendingActionKey: null },
       capabilities: createFibRoomCapabilities({ state, isHost: true, mySeat: 0, ...callbacks }),
       startRound: vi.fn(),
       markAllBotsViewed: vi.fn(),

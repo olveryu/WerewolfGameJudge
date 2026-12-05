@@ -115,6 +115,7 @@ it('shows public vote results without allowing dismissal or confirmation', () =>
     controlledSeat: null,
     isHost: false,
     isSubmitting: false,
+    pendingActionKey: null,
     submit,
   };
   const { rerender } = render(<SecrethitlerPublicResult screen={props} />);
@@ -205,6 +206,7 @@ it('shows the enacted policy image for chaos without revealing secret ballots', 
         controlledSeat: null,
         isHost: false,
         isSubmitting: false,
+        pendingActionKey: null,
         submit: vi.fn(async () => true),
       }}
     />,
@@ -260,6 +262,7 @@ it('lets the overdue Secret Hitler host retry public-result settlement', () => {
     controlledSeat: null,
     isHost: true,
     isSubmitting: false,
+    pendingActionKey: null,
     submit,
   };
   const rendered = render(<SecrethitlerPublicResult screen={props} />);
@@ -270,7 +273,7 @@ it('lets the overdue Secret Hitler host retry public-result settlement', () => {
       {
         type: 'secrethitler.phase.retrySettle',
       },
-      { actionKey: null },
+      { actionKey: 'secrethitler-retry-settle' },
     );
   } finally {
     rendered.unmount();
@@ -288,6 +291,7 @@ it('shows a pending private investigation only to its president until explicit a
     viewModel: getSecrethitlerViewModel(state, seat),
     controlledSeat: seat,
     isSubmitting: false,
+    pendingActionKey: null,
     submit,
   };
   const { rerender } = render(<SecrethitlerInvestigationResult screen={props} />);
@@ -298,7 +302,7 @@ it('shows a pending private investigation only to its president until explicit a
   expect(submit).toHaveBeenCalledWith(
     '确认调查结果',
     { type: 'secrethitler.action.acknowledgeInvestigation' },
-    { actionKey: null, controlledSeat: seat },
+    { actionKey: 'secrethitler-acknowledge-investigation', controlledSeat: seat },
   );
   expect(screen.getByRole('dialog', { name: '私密调查结果' })).toBeVisible();
   rerender(
@@ -332,7 +336,7 @@ it('allows assigning roles when every occupied seat is a bot', () => {
   const denied = { isAllowed: false, reason: null } as const;
   const panel = createSecrethitlerHostManagement({
     state,
-    isSubmitting: false,
+    flight: { isSubmitting: false, pendingActionKey: null },
     submit: vi.fn(async () => true),
     review: null,
     onMusicSettings: vi.fn(),
@@ -394,7 +398,7 @@ it('uses electronic first-night guidance without manual progression controls', (
   const denied = { isAllowed: false, reason: null } as const;
   const panel = createSecrethitlerHostManagement({
     state,
-    isSubmitting: false,
+    flight: { isSubmitting: false, pendingActionKey: null },
     submit: vi.fn(async () => true),
     review: null,
     onMusicSettings: vi.fn(),

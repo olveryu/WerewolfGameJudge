@@ -2,11 +2,13 @@
 
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
+import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import type { RoomCommandFlight } from '@/features/room/model/hostManagementActions';
 import { SheriffElectionPanel } from '@/games/werewolf/room/components/SheriffElectionPanel';
 import type { SheriffElectionViewModel } from '@/games/werewolf/room/day/sheriffElectionViewModel';
-import type {
-  SheriffElectionPanelModel,
-  SheriffElectionPendingAction,
+import {
+  sheriffActionKey,
+  type SheriffElectionPanelModel,
 } from '@/games/werewolf/room/day/useSheriffElection';
 import { TESTIDS } from '@/testids';
 
@@ -29,19 +31,26 @@ const BASE_VIEW: SheriffElectionViewModel = {
   advanceLabel: null,
 };
 
+const IDLE_FLIGHT: RoomCommandFlight = { isSubmitting: false, pendingActionKey: null };
+
 function createModel(
   viewOverrides: Partial<SheriffElectionViewModel> = {},
-  pendingAction: SheriffElectionPendingAction | null = null,
+  flight: RoomCommandFlight = IDLE_FLIGHT,
   remainingSeconds: number | null = null,
 ): SheriffElectionPanelModel {
+  const vote = vi.fn(async (_targetSeat: number | null) => undefined);
   return {
     view: { ...BASE_VIEW, ...viewOverrides },
     remainingSeconds,
-    pendingAction,
+    flight,
     register: vi.fn(async () => undefined),
     cancelRegistration: vi.fn(async () => undefined),
     withdraw: vi.fn(async () => undefined),
-    vote: vi.fn(async () => undefined),
+    vote,
+    voteKey: (targetSeat) =>
+      commandKeyPress(flight, sheriffActionKey({ kind: 'vote', targetSeat }), () =>
+        vote(targetSeat),
+      ),
     advance: vi.fn(async () => undefined),
     endBySelfDestruct: vi.fn(() => Promise.resolve()),
   };
@@ -79,7 +88,7 @@ describe('SheriffElectionPanel', () => {
     const selected = screen.getByTestId(TESTIDS.sheriffCandidateButton(1));
     expect(selected).toBeEnabled();
     expect(selected).toBeChecked();
-    expect(selected).toHaveAttribute('aria-busy', 'false');
+    expect(selected).not.toHaveAttribute('aria-busy');
     expect(screen.queryByText(/Alice|Bob/)).toBeNull();
     expect(screen.queryByTestId(TESTIDS.sheriffActiveCandidateSeats)).toBeNull();
 
@@ -104,7 +113,7 @@ describe('SheriffElectionPanel', () => {
         canVote: false,
         candidateOptions: [],
       },
-      null,
+      IDLE_FLIGHT,
       5,
     );
     render(<SheriffElectionPanel model={model} />);
@@ -131,7 +140,7 @@ describe('SheriffElectionPanel', () => {
         canVote: false,
         candidateOptions: [],
       },
-      null,
+      IDLE_FLIGHT,
       0,
     );
     render(<SheriffElectionPanel model={model} />);
@@ -247,7 +256,7 @@ describe('SheriffElectionPanel', () => {
     expect(within(activeRow).queryByTestId(TESTIDS.sheriffActiveCandidateSeatDot(2))).toBeNull();
   });
 
-  it('disables every visible action while a vote command is pending', () => {
+  it('keeps the pending ballot busy and focusable and holds the other ballots', () => {
     const model = createModel(
       {
         phase: 'firstVote',
@@ -267,18 +276,19 @@ describe('SheriffElectionPanel', () => {
         myBallot: { kind: 'notSubmitted' },
         candidateOptions: [{ seat: 0, isSelected: false }],
       },
-      { kind: 'vote', targetSeat: 0 },
+      { isSubmitting: true, pendingActionKey: sheriffActionKey({ kind: 'vote', targetSeat: 0 }) },
     );
     render(<SheriffElectionPanel model={model} />);
 
     const candidateButton = screen.getByTestId(TESTIDS.sheriffCandidateButton(0));
     const abstainButton = screen.getByTestId(TESTIDS.sheriffAbstainButton);
-    expect(candidateButton).toBeDisabled();
+    expect(candidateButton).not.toBeDisabled();
     expect(candidateButton).not.toBeChecked();
     expect(candidateButton).toHaveAttribute('aria-busy', 'true');
+    expect(candidateButton).toHaveAttribute('aria-disabled', 'true');
     expect(abstainButton).toBeDisabled();
     expect(abstainButton).not.toBeChecked();
-    expect(abstainButton).toHaveAttribute('aria-busy', 'false');
+    expect(abstainButton).not.toHaveAttribute('aria-busy');
     fireEvent.click(candidateButton);
     fireEvent.click(abstainButton);
     expect(model.vote).not.toHaveBeenCalled();

@@ -28,6 +28,7 @@ import {
   HOST_ACTION_KEYS,
   HOST_FLOW_CONFIRM,
   hostActionTask,
+  type RoomCommandFlight,
   seatShortageReason,
 } from '@/features/room/model/hostManagementActions';
 import type { RoomHostAction, RoomPlayerAction } from '@/features/room/model/RoomAction';
@@ -132,7 +133,8 @@ export interface DrawGuessHostManagementInput {
     RoomCapabilities,
     'canConfigureGame' | 'canFillBots' | 'canClearSeats'
   >;
-  readonly isSubmitting: boolean;
+  /** The room's command in flight: every host command key reads it (busy / blocked / idle). */
+  readonly flight: RoomCommandFlight;
   readonly submit: (
     label: string,
     command: DrawGuessCommand,
@@ -157,9 +159,13 @@ export function createDrawGuessHostManagement(
   if (capabilities.canConfigureGame.isAllowed)
     roomActions.push(buildRoomConfigAction({ onPress: capabilities.canConfigureGame.execute }));
   if (capabilities.canFillBots.isAllowed)
-    roomActions.push(buildFillBotsAction({ onPress: capabilities.canFillBots.execute }));
+    roomActions.push(
+      buildFillBotsAction({ onPress: capabilities.canFillBots.execute, flight: input.flight }),
+    );
   if (capabilities.canClearSeats.isAllowed)
-    roomActions.push(buildClearSeatsAction({ onPress: capabilities.canClearSeats.execute }));
+    roomActions.push(
+      buildClearSeatsAction({ onPress: capabilities.canClearSeats.execute, flight: input.flight }),
+    );
   const occupiedSeatCount = getDrawGuessOccupiedSeatCount(state);
   if (state.phase.kind === 'lobby') {
     const canStart = occupiedSeatCount === state.config.numberOfPlayers;
@@ -175,9 +181,9 @@ export function createDrawGuessHostManagement(
     const startAction = buildStartGameAction({
       confirmation: { title: HOST_FLOW_CONFIRM.startTitle, body: '将开始本局绘画猜词' },
       onPress: submitStart,
-      isEnabled: !input.isSubmitting && canStart,
+      isEnabled: canStart,
       disabledReason: startDisabledReason,
-      isLoading: input.isSubmitting,
+      flight: input.flight,
     });
     return {
       task: hostActionTask(HOST_ACTION_KEYS.startGame),
@@ -197,8 +203,8 @@ export function createDrawGuessHostManagement(
       tone: 'danger',
       confirmLabel: '重新开始',
     },
-    onPress: async () => {
-      await input.submit(
+    onPress: () => {
+      void input.submit(
         '重新开始',
         {
           type: 'drawguess.game.restart',
@@ -208,8 +214,7 @@ export function createDrawGuessHostManagement(
         { actionKey: HOST_ACTION_KEYS.restart },
       );
     },
-    isEnabled: !input.isSubmitting,
-    isLoading: input.isSubmitting,
+    flight: input.flight,
   });
   if (state.phase.kind === 'ended') {
     return {

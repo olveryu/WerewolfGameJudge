@@ -21,7 +21,13 @@ describe('LoadingScreen', () => {
   it('keeps the icon and offers retry and an outlined back action on error', () => {
     const handleRetry = vi.fn();
     const handleBack = vi.fn();
-    render(<LoadingScreen error="加载失败" onRetry={handleRetry} onBack={handleBack} />);
+    render(
+      <LoadingScreen
+        error="加载失败"
+        retryKey={{ loading: false, disabled: false, onClick: handleRetry }}
+        onBack={handleBack}
+      />,
+    );
 
     expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'false');
     expect(screen.getByRole('presentation')).toHaveClass('loading-screen-icon');
@@ -35,5 +41,20 @@ describe('LoadingScreen', () => {
 
     expect(handleRetry).toHaveBeenCalledOnce();
     expect(handleBack).toHaveBeenCalledOnce();
+  });
+
+  it('draws a retry in flight as a busy key that keeps focus', () => {
+    const handleRetry = vi.fn();
+    render(
+      <LoadingScreen
+        error="加载失败"
+        retryKey={{ loading: true, disabled: false, onClick: handleRetry }}
+      />,
+    );
+    const retry = screen.getByRole('button', { name: '重试' });
+    expect(retry).toBeEnabled();
+    expect(retry).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(retry);
+    expect(handleRetry).not.toHaveBeenCalled();
   });
 });

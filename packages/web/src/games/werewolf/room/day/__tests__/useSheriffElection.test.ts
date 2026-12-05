@@ -8,6 +8,7 @@ import { GameStatus } from '@game-judge/game-engine/games/werewolf/public';
 import { act, renderHook } from '@testing-library/react';
 import type { Mock } from 'vitest';
 
+import type { RoomCommandFlight } from '@/features/room/model/hostManagementActions';
 import { useSheriffElection } from '@/games/werewolf/room/day/useSheriffElection';
 import { buildWerewolfTestState } from '@/test-utils/werewolfState';
 
@@ -36,6 +37,16 @@ const REGISTRATION: GameState['sheriffElection'] = {
   completedRounds: [],
 };
 
+const FIRST_VOTE: GameState['sheriffElection'] = {
+  phase: 'firstVote',
+  registeredSeats: [0],
+  withdrawnSeats: [],
+  completedRounds: [],
+  candidateSeats: [0],
+  eligibleVoterSeats: [1],
+  ballots: {},
+};
+
 function createDeferred() {
   let resolvePromise!: (value: boolean) => void;
   const promise = new Promise<boolean>((resolve) => {
@@ -50,7 +61,13 @@ function submitMock(impl: () => Promise<boolean> = () => Promise.resolve(true)):
   return vi.fn<(label: string, command: WerewolfPublicCommand) => Promise<boolean>>(impl);
 }
 
-function renderElection(gameState: GameState, submit: SubmitMock = submitMock()) {
+const IDLE_FLIGHT: RoomCommandFlight = { isSubmitting: false, pendingActionKey: null };
+
+function renderElection(
+  gameState: GameState,
+  submit: SubmitMock = submitMock(),
+  flight: RoomCommandFlight = IDLE_FLIGHT,
+) {
   const hook = renderHook(() =>
     useSheriffElection({
       gameState,
@@ -58,6 +75,7 @@ function renderElection(gameState: GameState, submit: SubmitMock = submitMock())
       isHost: true,
       remainingSeconds: null,
       submit,
+      flight,
     }),
   );
   return { ...hook, submit };
@@ -71,39 +89,49 @@ describe('useSheriffElection', () => {
     expect(result.current).toBeNull();
   });
 
-  it('tracks the exact pending vote and clears it after the submit settles', async () => {
+  it('submits each ballot under its own key and settles with the submit', async () => {
     const deferred = createDeferred();
     const submit = submitMock(() => deferred.promise);
-    const { result } = renderElection(
-      dayState({
-        phase: 'firstVote',
-        registeredSeats: [0],
-        withdrawnSeats: [],
-        completedRounds: [],
-        candidateSeats: [0],
-        eligibleVoterSeats: [1],
-        ballots: {},
-      }),
-      submit,
-    );
+    const { result } = renderElection(dayState(FIRST_VOTE), submit);
 
     let votePromise!: Promise<void>;
     act(() => {
       votePromise = result.current!.vote(0);
     });
-    expect(result.current?.pendingAction).toEqual({ kind: 'vote', targetSeat: 0 });
     expect(submit).toHaveBeenCalledWith(
       '竞选投票',
       {
         type: 'werewolf.sheriff.vote',
         targetSeat: 0,
       },
-      { actionKey: null },
+      { actionKey: 'sheriff-vote:0' },
     );
 
     deferred.resolve(true);
     await act(async () => votePromise);
-    expect(result.current?.pendingAction).toBeNull();
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the room flight for its ballots: own vote busy, every other ballot held', () => {
+    const { result } = renderElection(dayState(FIRST_VOTE), submitMock(), {
+      isSubmitting: true,
+      pendingActionKey: 'sheriff-vote:0',
+    });
+    expect(result.current!.flight).toEqual({
+      isSubmitting: true,
+      pendingActionKey: 'sheriff-vote:0',
+    });
+    expect(result.current!.voteKey(0)).toMatchObject({ loading: true, disabled: false });
+    expect(result.current!.voteKey(null)).toMatchObject({ loading: false, disabled: true });
+  });
+
+  it('holds every ballot while a non-election room command is in flight', () => {
+    const { result } = renderElection(dayState(FIRST_VOTE), submitMock(), {
+      isSubmitting: true,
+      pendingActionKey: 'restart',
+    });
+    expect(result.current!.voteKey(0)).toMatchObject({ loading: false, disabled: true });
+    expect(result.current!.voteKey(null)).toMatchObject({ loading: false, disabled: true });
   });
 
   it('routes each action to its command', async () => {
@@ -141,12 +169,16 @@ describe('useSheriffElection', () => {
     ]);
   });
 
-  it('releases the pending action even when the submit throws', async () => {
+  it('propagates a submit rejection instead of swallowing it', async () => {
     const submit = submitMock(() => Promise.reject(new Error('session closed')));
     const { result } = renderElection(dayState(REGISTRATION), submit);
     await act(async () => {
       await expect(result.current!.register()).rejects.toThrow('session closed');
     });
-    expect(result.current?.pendingAction).toBeNull();
+    expect(submit).toHaveBeenCalledWith(
+      '报名上警',
+      { type: 'werewolf.sheriff.register' },
+      { actionKey: 'sheriff-register' },
+    );
   });
 });

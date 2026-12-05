@@ -205,11 +205,12 @@ describe('sheriff presentation equivalence', () => {
     const model: SheriffElectionPanelModel = {
       view,
       remainingSeconds: null,
-      pendingAction: null,
+      flight: { isSubmitting: false, pendingActionKey: null },
       register: vi.fn(async () => undefined),
       cancelRegistration: vi.fn(async () => undefined),
       withdraw: vi.fn(async () => undefined),
       vote: vi.fn(async () => undefined),
+      voteKey: () => ({ loading: false, disabled: false, onClick: vi.fn() }),
       advance: vi.fn(async () => undefined),
       endBySelfDestruct: vi.fn(() => Promise.resolve()),
     };

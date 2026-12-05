@@ -38,8 +38,10 @@ export interface ToolboxRoomScreenState {
   readonly user: User;
   readonly shellModel: RoomShellModel;
   readonly submit: ReadyRoomSession<ToolboxView, ToolboxPublicCommand>['submit'];
-  /** 有命令在途或连接不可提交时为 true。 */
+  /** 连接不可提交或本人不在房间时为 true（命令在途由各键的 commandKeyPress 处理）。 */
   readonly isLocked: boolean;
+  /** 房间单飞提交的在途状态，供 commandKeyPress 区分 busy 键与被锁住的键。 */
+  readonly submission: { readonly isSubmitting: boolean; readonly pendingActionKey: string | null };
   readonly membershipFailed: boolean;
   readonly retryMembership: () => void;
   readonly openOwnProfile: () => void;
@@ -191,8 +193,7 @@ export function useToolboxRoomState(
       createToolboxHostManagement({
         view: state,
         capabilities,
-        isSubmitting,
-        pendingActionKey,
+        flight: { isSubmitting, pendingActionKey },
         submit,
         openDialog: dialogs.openDialog,
       }),
@@ -202,7 +203,8 @@ export function useToolboxRoomState(
     user,
     shellModel,
     submit,
-    isLocked: isSubmitting || !isLive || !state.isViewerMember,
+    isLocked: !isLive || !state.isViewerMember,
+    submission: { isSubmitting, pendingActionKey },
     ...membership,
     openOwnProfile: () =>
       profile.open({

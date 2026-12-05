@@ -1,6 +1,7 @@
 import './Stepper.css';
 
 import { IconButton } from '@/components/IconButton';
+import type { KeyPress } from '@/components/keyPress';
 import IconAdd from '~icons/ion/add';
 import IconRemove from '~icons/ion/remove';
 
@@ -16,17 +17,19 @@ export type StepperEntry =
     }
   | { readonly kind: 'readonly'; readonly value: number };
 
-/** A labelled count with −/+ buttons; callers own the value, the bounds and validation. */
+/**
+ * A labelled count with −/+ buttons; callers own the value, the bounds and validation. Each step
+ * key is a `KeyPress`: a step that sends a request is busy until it settles (docs/DESIGN.md「按键」),
+ * a local step is `{ loading: false, disabled: <at the bound>, onClick }`.
+ */
 export function Stepper({
   label,
   entry,
   testId,
   decrementTestId,
   incrementTestId,
-  onDecrement,
-  onIncrement,
-  isDecrementDisabled,
-  isIncrementDisabled,
+  decrementKey,
+  incrementKey,
   decrementLabel = '减少人数',
   incrementLabel = '增加人数',
 }: {
@@ -35,10 +38,8 @@ export function Stepper({
   readonly testId: string;
   readonly decrementTestId: string;
   readonly incrementTestId: string;
-  readonly onDecrement: () => void;
-  readonly onIncrement: () => void;
-  readonly isDecrementDisabled: boolean;
-  readonly isIncrementDisabled: boolean;
+  readonly decrementKey: KeyPress;
+  readonly incrementKey: KeyPress;
   /** Accessible names of the step buttons; player-count fields keep the defaults. */
   readonly decrementLabel?: string;
   readonly incrementLabel?: string;
@@ -50,8 +51,7 @@ export function Stepper({
         <IconButton
           label={decrementLabel}
           icon={<IconRemove aria-hidden />}
-          disabled={isDecrementDisabled}
-          onClick={onDecrement}
+          {...decrementKey}
           data-testid={decrementTestId}
         />
         {entry.kind === 'text' ? (
@@ -72,8 +72,7 @@ export function Stepper({
         <IconButton
           label={incrementLabel}
           icon={<IconAdd aria-hidden />}
-          disabled={isIncrementDisabled}
-          onClick={onIncrement}
+          {...incrementKey}
           data-testid={incrementTestId}
         />
       </span>

@@ -32,8 +32,12 @@ export function StepCardPicker({ model }: { readonly model: StepCardPickerModel 
         label: confirm?.label ?? COPY.confirm,
         note: confirm?.note,
         disabled: confirm === null,
-        loading: confirm?.isSubmitting === true,
-        onConfirm: () => confirm?.onConfirm(),
+        heldBy: confirm?.isSubmitting === true,
+        onConfirm: () => {
+          // The key is disabled until a card is picked; a press without one is a bug.
+          if (confirm === null) throw new Error('[FAIL-FAST] card picker confirmed with no card');
+          return confirm.onConfirm();
+        },
         testId: TESTIDS.stepCardConfirm,
         secondary: { label: COPY.cancel, onClick: onClose },
       }}

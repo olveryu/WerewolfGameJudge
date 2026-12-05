@@ -7,6 +7,7 @@ import { useId, useState } from 'react';
 
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { TextArea } from '@/components/TextArea';
+import { useKeyGroup } from '@/components/useKeyGroup';
 import { wordSubmissionsApi } from '@/features/admin/services/wordSubmissionsApi';
 
 import { useSubmissionCommand } from './useSubmissionCommand';
@@ -59,6 +60,23 @@ export function SubmissionActionDialog({
     await wordSubmissionsApi.action(batchId, input);
     onComplete();
   });
+  const keys = useKeyGroup<'confirm'>('词条操作确认');
+  // A failure is shown in place (`command.error`); the mutation already reported it.
+  const submit = keys.form('confirm', SUBMISSION_ACTION_LABELS[confirmation.action], async () => {
+    const input = request ?? {
+      id: crypto.randomUUID(),
+      action: confirmation.action,
+      reason: reason.trim(),
+      items: confirmation.items.map((item) => ({
+        id: item.id,
+        contentHash: item.contentHash,
+        revision: item.revision,
+      })),
+    };
+    setRequest(input);
+    await command.mutateAsync(input);
+  });
+  const sending = submit.state.loading;
   // Dismiss and unpublish are destructive: an alert dialog with the danger key.
   // The reason is optional for every action.
   const isDangerousAction = ['dismiss', 'unpublish'].includes(confirmation.action);
@@ -69,48 +87,30 @@ export function SubmissionActionDialog({
       onExitComplete={onExitComplete}
       role={isDangerousAction ? 'alertdialog' : 'dialog'}
       title={title}
-      onClose={command.isPending ? null : onClose}
+      onClose={sending ? null : onClose}
       actions={{
         kind: 'keys',
         keys: {
           kind: 'confirm',
           size: 'md',
           danger: isDangerousAction,
-          dismiss: { label: '取消', disabled: command.isPending, onPress: onClose },
+          dismiss: { label: '取消', disabled: sending, onPress: onClose },
           confirm: {
-            label: command.isPending
+            label: sending
               ? '正在处理…'
               : request !== null && command.error !== null
                 ? '重试同一请求'
                 : `${title} (${confirmation.items.length})`,
             type: 'submit',
             form: formId,
-            loading: command.isPending,
+            loading: sending,
             // The key submits the form above (`form`); the form's onSubmit sends the request.
             onPress: () => undefined,
           },
         },
       }}
     >
-      <form
-        id={formId}
-        className="admin-submission-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const input = request ?? {
-            id: crypto.randomUUID(),
-            action: confirmation.action,
-            reason: reason.trim(),
-            items: confirmation.items.map((item) => ({
-              id: item.id,
-              contentHash: item.contentHash,
-              revision: item.revision,
-            })),
-          };
-          setRequest(input);
-          command.mutate(input);
-        }}
-      >
+      <form id={formId} className="admin-submission-form" onSubmit={submit.onSubmit}>
         <p>
           {confirmation.action === 'review'
             ? '按分类分组调用现有独立审核器，不受应用模型或资料检索额度限制，调用仍记账且可能产生费用。供应商限制和内容校验不变，审核不会自动发布；服务故障可能使部分候选失败，请刷新查看。'

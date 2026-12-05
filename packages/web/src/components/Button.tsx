@@ -1,7 +1,9 @@
 import './Button.css';
 
-import type { ButtonHTMLAttributes, MouseEvent, ReactNode, Ref } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import { Link } from 'react-router';
+
+import { busyKeyAttributes } from './keyPress';
 
 /**
  * `danger-outline`: the entry to a destructive step that a decision card then confirms (reject,
@@ -67,6 +69,7 @@ export function Button({
   children,
   ...rest
 }: ButtonProps) {
+  const busy = busyKeyAttributes({ loading, onClick, ariaBusy, ariaDisabled });
   return (
     <button
       {...rest}
@@ -77,22 +80,14 @@ export function Button({
       data-full-width={fullWidth || undefined}
       aria-pressed={pressed}
       disabled={disabled}
-      // Busy, not disabled: a native `disabled` would drop focus mid-command.
-      aria-busy={loading || ariaBusy}
-      aria-disabled={loading || ariaDisabled}
-      onClick={loading ? swallowPress : onClick}
+      // Busy, not disabled: a native `disabled` would drop focus mid-command (keyPress.ts).
+      aria-busy={busy.ariaBusy}
+      aria-disabled={busy.ariaDisabled}
+      onClick={busy.onClick}
     >
       {children}
     </button>
   );
-}
-
-/**
- * A busy key's press does nothing; cancelling it also stops a `type="submit"` key, and the form's
- * implicit (Enter) submission, which dispatches its click at that key.
- */
-function swallowPress(event: MouseEvent<HTMLButtonElement>) {
-  event.preventDefault();
 }
 
 /**

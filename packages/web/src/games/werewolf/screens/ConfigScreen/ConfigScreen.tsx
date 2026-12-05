@@ -58,10 +58,16 @@ function BulkRoleStepper({
       <Stepper
         label={label}
         entry={{ kind: 'readonly', value: count }}
-        onDecrement={() => onCountChange(roleId, count - 1)}
-        onIncrement={() => onCountChange(roleId, count + 1)}
-        isDecrementDisabled={count <= 0}
-        isIncrementDisabled={count >= maxCount}
+        decrementKey={{
+          loading: false,
+          disabled: count <= 0,
+          onClick: () => onCountChange(roleId, count - 1),
+        }}
+        incrementKey={{
+          loading: false,
+          disabled: count >= maxCount,
+          onClick: () => onCountChange(roleId, count + 1),
+        }}
         decrementLabel={`减少${label}`}
         incrementLabel={`增加${label}`}
         testId={TESTIDS.configStepperCount(roleId)}
@@ -234,11 +240,11 @@ export function ConfigScreen({
       <Button
         size="lg"
         fullWidth
-        onClick={state.handleContinue}
-        loading={state.isSubmitting}
+        {...state.continueKey}
         disabled={
           (state.isNominateMode && !state.canNominate) ||
-          (settingsDialog !== undefined && !state.canEdit)
+          (settingsDialog !== undefined && !state.canEdit) ||
+          state.continueKey.disabled
         }
         data-testid={TESTIDS.configNextButton}
       >

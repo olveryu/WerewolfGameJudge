@@ -59,4 +59,36 @@ describe('useZoneConfirmation', () => {
     rerender({ anchor: 'round-1' });
     expect(result.current.interaction).toBeNull();
   });
+
+  it('holds the question busy while its answer runs, and keeps it for a retry when it rejects', async () => {
+    let settle: (ok: boolean) => void = () => undefined;
+    const confirm = vi.fn(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          settle = (ok) => (ok ? resolve() : reject(new Error('rejected')));
+        }),
+    );
+    const { result } = renderHook(() => useZoneConfirmation('round-1'));
+    act(() => {
+      result.current.ask({ title: '放逐3号？', confirmLabel: '确认放逐', onConfirm: confirm });
+    });
+    act(() => {
+      if (result.current.interaction?.kind === 'confirm') result.current.interaction.onConfirm();
+    });
+    expect(result.current.interaction).toMatchObject({ kind: 'confirm', isSubmitting: true });
+    await act(async () => {
+      settle(false);
+      await Promise.resolve();
+    });
+    expect(result.current.interaction).toMatchObject({ kind: 'confirm', isSubmitting: false });
+    act(() => {
+      if (result.current.interaction?.kind === 'confirm') result.current.interaction.onConfirm();
+    });
+    await act(async () => {
+      settle(true);
+      await Promise.resolve();
+    });
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(result.current.interaction).toBeNull();
+  });
 });

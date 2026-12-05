@@ -2,6 +2,8 @@ import './Pressable.css';
 
 import type { ButtonHTMLAttributes, Ref } from 'react';
 
+import { busyKeyAttributes } from './keyPress';
+
 interface PressableProps extends Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
   'className' | 'style'
@@ -23,6 +25,11 @@ interface PressableProps extends Omit<
    * target on a dark surface (the dice felt), where the primary ring misses the contrast.
    */
   focusRing?: 'outset' | 'inset' | 'inverse';
+  /**
+   * The target's own work is in flight: busy, focusable, presses swallowed (keyPress.ts); the
+   * face reads it as unavailable through `[aria-busy='true'][aria-disabled='true'] > .face`.
+   */
+  loading?: boolean;
 }
 
 /**
@@ -36,10 +43,15 @@ export function Pressable({
   align = 'start',
   pressFeedback = 'opacity',
   focusRing = 'outset',
+  loading = false,
   type = 'button',
+  'aria-busy': ariaBusy,
+  'aria-disabled': ariaDisabled,
+  onClick,
   children,
   ...rest
 }: PressableProps) {
+  const busy = busyKeyAttributes({ loading, onClick, ariaBusy, ariaDisabled });
   return (
     <button
       {...rest}
@@ -49,6 +61,9 @@ export function Pressable({
       data-align={align}
       data-press-feedback={pressFeedback}
       data-focus-ring={focusRing === 'outset' ? undefined : focusRing}
+      aria-busy={busy.ariaBusy}
+      aria-disabled={busy.ariaDisabled}
+      onClick={busy.onClick}
     >
       {children}
     </button>

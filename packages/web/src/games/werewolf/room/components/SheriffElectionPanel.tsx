@@ -10,6 +10,7 @@ import './SheriffElection.css';
 
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
+import type { KeyPress } from '@/components/keyPress';
 import { Pressable } from '@/components/Pressable';
 import { Spinner } from '@/components/Spinner';
 import {
@@ -17,10 +18,7 @@ import {
   type SheriffElectionPresentationRow,
 } from '@/games/werewolf/room/day/sheriffElectionPresentation';
 import type { SheriffBallotSelectionViewModel } from '@/games/werewolf/room/day/sheriffElectionViewModel';
-import type {
-  SheriffElectionPanelModel,
-  SheriffElectionPendingAction,
-} from '@/games/werewolf/room/day/useSheriffElection';
+import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
 import { TESTIDS } from '@/testids';
 import IconCheckmarkCircle from '~icons/ion/checkmark-circle';
 
@@ -34,27 +32,23 @@ import {
 function BallotChoice({
   targetSeat,
   isSelected,
-  pendingAction,
-  onVote,
+  ballotKey,
   testId,
 }: {
   readonly targetSeat: number | null;
   readonly isSelected: boolean;
-  readonly pendingAction: SheriffElectionPendingAction | null;
-  readonly onVote: (targetSeat: number | null) => Promise<void>;
+  readonly ballotKey: KeyPress;
   readonly testId: string;
 }) {
-  const isLoading = pendingAction?.kind === 'vote' && pendingAction.targetSeat === targetSeat;
+  const isLoading = ballotKey.loading;
   const label = targetSeat === null ? '弃票' : formatSeat(targetSeat);
   return (
     <Pressable
       role="radio"
       aria-checked={isSelected}
-      aria-busy={isLoading}
       aria-label={targetSeat === null ? '弃票' : `投给${label}`}
-      disabled={pendingAction !== null}
+      {...ballotKey}
       data-testid={testId}
-      onClick={() => void onVote(targetSeat)}
     >
       <span className="sheriff-ballot-choice">
         <span className="sheriff-ballot-indicator">
@@ -83,7 +77,7 @@ function getMyBallotText(selection: SheriffBallotSelectionViewModel | null): str
 }
 
 export function SheriffElectionPanel({ model }: { readonly model: SheriffElectionPanelModel }) {
-  const { view, pendingAction } = model;
+  const { view } = model;
   const myBallotText = getMyBallotText(view.myBallot);
   // The panel renders the projection, not the view model fields directly: every presentation
   // decision (rows, order, winner) is made once in the projection. Ballot interaction still reads
@@ -131,16 +125,14 @@ export function SheriffElectionPanel({ model }: { readonly model: SheriffElectio
                     key={option.seat}
                     targetSeat={option.seat}
                     isSelected={option.isSelected}
-                    pendingAction={pendingAction}
-                    onVote={model.vote}
+                    ballotKey={model.voteKey(option.seat)}
                     testId={TESTIDS.sheriffCandidateButton(option.seat)}
                   />
                 ))}
                 <BallotChoice
                   targetSeat={null}
                   isSelected={view.myBallot?.kind === 'abstained'}
-                  pendingAction={pendingAction}
-                  onVote={model.vote}
+                  ballotKey={model.voteKey(null)}
                   testId={TESTIDS.sheriffAbstainButton}
                 />
               </div>

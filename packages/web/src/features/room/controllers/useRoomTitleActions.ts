@@ -55,7 +55,7 @@ export function useRoomTitleActions() {
       placeholder: '请输入管理员密码',
       onConfirm: (value: string) => {
         const credential = value.trim();
-        if (credential) void verifyAndToggle(credential);
+        return credential ? verifyAndToggle(credential) : undefined;
       },
     });
   }, [resetAdminShortcut, verifyAndToggle]);

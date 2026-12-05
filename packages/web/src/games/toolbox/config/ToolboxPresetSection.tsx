@@ -12,6 +12,7 @@ import { useEffect, useId, useState } from 'react';
 import { Button } from '@/components/Button';
 import { Select } from '@/components/Select';
 import { TextField } from '@/components/TextField';
+import { useKeyGroup } from '@/components/useKeyGroup';
 import { confirmAction } from '@/features/room/confirm';
 import { handleError } from '@/utils/errorPipeline';
 import { configLog } from '@/utils/logger';
@@ -100,6 +101,7 @@ export function ToolboxPresetSection({
   const presets = useQuery({ ...toolboxPresetListOptions, enabled: !isAnonymous });
   const [selectedId, setSelectedId] = useState('');
   const [name, setName] = useState('');
+  const keys = useKeyGroup<'retry' | 'save'>('身份方案');
   const mutation = useMutation({
     mutationFn: runPresetMutation,
     onSuccess: (saved, request) => {
@@ -118,7 +120,10 @@ export function ToolboxPresetSection({
 
   const saved = presets.data ?? [];
   const selected = saved.find((preset) => preset.id === selectedId) ?? null;
-  const isBusy = isDisabled || mutation.isPending;
+  // Update and delete run inside their confirmation's key (the alert holds the page while they
+  // run); saving runs from its own key here. Either way the mutation has settled before the page's
+  // keys are reachable again, so the group's pending key is the page's only in-flight state.
+  const isHeld = isDisabled || keys.pending !== null;
   const summaryCount = saved.length > 0 ? `（${saved.length} 套）` : '（可选）';
 
   const load = (preset: ToolboxPreset) => {
@@ -155,9 +160,9 @@ export function ToolboxPresetSection({
     }
     return { name: trimmed, identity };
   };
-  const saveNew = () => {
+  const saveNew = async () => {
     const submission = readSubmission();
-    if (submission !== null) mutation.mutate({ kind: 'create', ...submission });
+    if (submission !== null) await mutation.mutateAsync({ kind: 'create', ...submission });
   };
   const updateSelected = (preset: ToolboxPreset) => {
     const submission = readSubmission();
@@ -169,7 +174,9 @@ export function ToolboxPresetSection({
           ? `将用当前编辑的身份覆盖「${preset.name}」。`
           : `将用当前编辑的身份覆盖「${preset.name}」，并改名为「${submission.name}」。`,
       confirmText: '更新',
-      onConfirm: () => mutation.mutate({ kind: 'update', preset, ...submission }),
+      onConfirm: async () => {
+        await mutation.mutateAsync({ kind: 'update', preset, ...submission });
+      },
     });
   };
   const deleteSelected = (preset: ToolboxPreset) =>
@@ -178,8 +185,21 @@ export function ToolboxPresetSection({
       body: `删除「${preset.name}」后无法恢复，当前编辑的身份不受影响。`,
       tone: 'danger',
       confirmText: '删除',
-      onConfirm: () => mutation.mutate({ kind: 'delete', preset }),
+      onConfirm: async () => {
+        await mutation.mutateAsync({ kind: 'delete', preset });
+      },
     });
+
+  const save = keys.key('save', MUTATION_LABELS.create, saveNew);
+  // Update and delete open their confirmation first; its key runs the request (AlertHost).
+  const update = keys.step(() => {
+    if (selected === null) throw new Error('[FAIL-FAST] No toolbox preset selected to update');
+    updateSelected(selected);
+  });
+  const remove = keys.step(() => {
+    if (selected === null) throw new Error('[FAIL-FAST] No toolbox preset selected to delete');
+    deleteSelected(selected);
+  });
 
   if (isAnonymous)
     return (
@@ -196,7 +216,10 @@ export function ToolboxPresetSection({
       ) : presets.isError ? (
         <div role="alert">
           <p>方案列表加载失败</p>
-          <Button variant="secondary" onClick={() => void presets.refetch()}>
+          <Button
+            variant="secondary"
+            {...keys.key('retry', '重试加载身份方案', () => presets.refetch())}
+          >
             重试
           </Button>
         </div>
@@ -207,7 +230,7 @@ export function ToolboxPresetSection({
             <Select
               id={choiceId}
               value={selectedId}
-              disabled={isBusy}
+              disabled={isHeld}
               onChange={(event) => {
                 const preset = saved.find((item) => item.id === event.currentTarget.value);
                 if (preset === undefined) {
@@ -233,23 +256,19 @@ export function ToolboxPresetSection({
         value={name}
         maxLength={TOOLBOX_IDENTITY_LIMITS.nameMaxLength}
         autoComplete="off"
-        disabled={isBusy}
+        disabled={isHeld}
         onChange={(event) => setName(event.currentTarget.value)}
       />
       <div className="toolbox-identity-inline-actions">
-        <Button variant="secondary" disabled={isBusy} onClick={saveNew}>
+        <Button variant="secondary" {...save} disabled={isDisabled || save.disabled}>
           保存新方案
         </Button>
         {selected !== null && (
           <>
-            <Button variant="secondary" disabled={isBusy} onClick={() => updateSelected(selected)}>
+            <Button variant="secondary" {...update} disabled={isDisabled || update.disabled}>
               更新已选方案
             </Button>
-            <Button
-              variant="danger-outline"
-              disabled={isBusy}
-              onClick={() => deleteSelected(selected)}
-            >
+            <Button variant="danger-outline" {...remove} disabled={isDisabled || remove.disabled}>
               删除已选方案
             </Button>
           </>

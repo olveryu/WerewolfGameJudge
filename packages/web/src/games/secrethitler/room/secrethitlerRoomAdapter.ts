@@ -29,10 +29,10 @@ import {
   allViewedConfirmBody,
   buildAssignRolesAction,
   buildClearSeatsAction,
+  buildCommandHostAction,
   buildFillBotsAction,
   buildMarkBotsViewedAction,
   buildMusicSettingsAction,
-  buildPendingAwareHostAction,
   buildResetToLobbyAction,
   buildRoomConfigAction,
   buildStartGameAction,
@@ -41,6 +41,7 @@ import {
   HOST_FLOW_CONFIRM,
   hostActionTask,
   projectViewingProgress,
+  type RoomCommandFlight,
   seatShortageReason,
   viewedProgressReason,
 } from '@/features/room/model/hostManagementActions';
@@ -173,7 +174,8 @@ export interface SecrethitlerHostManagementInput {
     RoomCapabilities,
     'canConfigureGame' | 'canFillBots' | 'canClearSeats' | 'canShareRoom'
   >;
-  readonly isSubmitting: boolean;
+  /** The room's command in flight: every host command key reads it (busy / blocked / idle). */
+  readonly flight: RoomCommandFlight;
   readonly submit: (
     label: string,
     command: SecrethitlerCommand,
@@ -197,9 +199,13 @@ export function createSecrethitlerHostManagement(
   if (capabilities.canConfigureGame.isAllowed)
     roomActions.push(buildRoomConfigAction({ onPress: capabilities.canConfigureGame.execute }));
   if (capabilities.canFillBots.isAllowed)
-    roomActions.push(buildFillBotsAction({ onPress: capabilities.canFillBots.execute }));
+    roomActions.push(
+      buildFillBotsAction({ onPress: capabilities.canFillBots.execute, flight: input.flight }),
+    );
   if (capabilities.canClearSeats.isAllowed)
-    roomActions.push(buildClearSeatsAction({ onPress: capabilities.canClearSeats.execute }));
+    roomActions.push(
+      buildClearSeatsAction({ onPress: capabilities.canClearSeats.execute, flight: input.flight }),
+    );
   if (state.phase.kind === 'lobby') {
     const occupiedSeatCount = getSecrethitlerOccupiedSeatCount(state);
     const canStart = occupiedSeatCount === state.config.numberOfPlayers;
@@ -218,9 +224,9 @@ export function createSecrethitlerHostManagement(
         body: '所有座位已满，将为每位玩家分配身份',
       },
       onPress: submitAssign,
-      isEnabled: !input.isSubmitting && canStart,
+      isEnabled: canStart,
       disabledReason: startDisabledReason,
-      isLoading: input.isSubmitting,
+      flight: input.flight,
     });
     return {
       task: hostActionTask(HOST_ACTION_KEYS.assignRoles),
@@ -235,7 +241,6 @@ export function createSecrethitlerHostManagement(
     const progress = projectViewingProgress(participants, state.roleViewedSeats);
     const beginGate = createViewingBeginGate({
       ...progress,
-      submitting: input.isSubmitting,
       notViewedCopy: viewedProgressReason(progress.viewedCount, progress.totalSeats, '身份'),
     });
     const submitBegin = () =>
@@ -252,7 +257,7 @@ export function createSecrethitlerHostManagement(
       onPress: submitBegin,
       isEnabled: beginGate.isEnabled,
       disabledReason: beginGate.disabledReason,
-      isLoading: input.isSubmitting,
+      flight: input.flight,
     });
     const task = hostActionTask(HOST_ACTION_KEYS.startGame);
     const hostSeat = getSecrethitlerUserSeat(state, state.hostUserId);
@@ -300,8 +305,8 @@ function buildSecrethitlerRestartAction(input: SecrethitlerHostManagementInput):
       tone: 'danger',
       confirmLabel: '重新开始',
     },
-    onPress: async () => {
-      await input.submit(
+    onPress: () => {
+      void input.submit(
         '重新开始',
         {
           type: 'secrethitler.game.restart',
@@ -311,8 +316,7 @@ function buildSecrethitlerRestartAction(input: SecrethitlerHostManagementInput):
         { actionKey: HOST_ACTION_KEYS.restart },
       );
     },
-    isEnabled: !input.isSubmitting,
-    isLoading: input.isSubmitting,
+    flight: input.flight,
   });
 }
 
@@ -338,8 +342,7 @@ function createSecrethitlerHostTools(
               { actionKey: HOST_ACTION_KEYS.markBotsViewed },
             );
           },
-          isEnabled: !input.isSubmitting,
-          isLoading: input.isSubmitting,
+          flight: input.flight,
         }),
       );
     const phase = state.phase;
@@ -350,7 +353,7 @@ function createSecrethitlerHostTools(
       )
     )
       actions.push(
-        buildPendingAwareHostAction(
+        buildCommandHostAction(
           {
             confirmation: { title: '标记机器人已确认？', body: '将为本阶段的机器人确认信息。' },
             key: 'mark-bots-confirmed',
@@ -359,7 +362,7 @@ function createSecrethitlerHostTools(
             category: 'host',
             testID: TESTIDS.roomMarkBotsConfirmedButton,
           },
-          input.isSubmitting,
+          input.flight,
           () => {
             void input.submit(
               '标记机器人已确认',

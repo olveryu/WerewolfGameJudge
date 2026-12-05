@@ -41,10 +41,10 @@ import {
   allViewedConfirmBody,
   buildAssignRolesAction,
   buildClearSeatsAction,
+  buildCommandHostAction,
   buildFillBotsAction,
   buildMarkBotsViewedAction,
   buildMusicSettingsAction,
-  buildPendingAwareHostAction,
   buildResetToLobbyAction,
   buildRoomConfigAction,
   buildStartGameAction,
@@ -53,6 +53,7 @@ import {
   HOST_FLOW_CONFIRM,
   hostActionTask,
   projectViewingProgress,
+  type RoomCommandFlight,
   seatShortageReason,
   viewedProgressReason,
 } from '@/features/room/model/hostManagementActions';
@@ -713,7 +714,8 @@ export interface AvalonHostManagementInput {
     RoomCapabilities,
     'canConfigureGame' | 'canFillBots' | 'canClearSeats' | 'canShareRoom'
   >;
-  readonly isSubmitting: boolean;
+  /** The room's command in flight: every host command key reads it (busy / blocked / idle). */
+  readonly flight: RoomCommandFlight;
   readonly controlledSeat: number | null;
   readonly releaseBot: () => void;
   /** 本局复盘入口（平台 useRoomReview）：与底部按钮同一入口；终局前为 null。 */
@@ -744,8 +746,8 @@ function buildAvalonRestartAction(input: AvalonHostManagementInput): RoomHostAct
       tone: 'danger',
       confirmLabel: '重新开始',
     },
-    onPress: async () => {
-      await input.submit(
+    onPress: () => {
+      void input.submit(
         '重新开始',
         {
           type: 'avalon.game.restart',
@@ -755,8 +757,7 @@ function buildAvalonRestartAction(input: AvalonHostManagementInput): RoomHostAct
         { actionKey: HOST_ACTION_KEYS.restart },
       );
     },
-    isEnabled: !input.isSubmitting,
-    isLoading: input.isSubmitting,
+    flight: input.flight,
   });
 }
 
@@ -781,8 +782,7 @@ function createAvalonHostTools(input: AvalonHostManagementInput): RoomHostAction
             { actionKey: HOST_ACTION_KEYS.markBotsViewed },
           );
         },
-        isEnabled: !input.isSubmitting,
-        isLoading: input.isSubmitting,
+        flight: input.flight,
       }),
     );
   const nightStep = state.phase.kind === 'night' ? state.phase.steps.current?.stepId : undefined;
@@ -793,7 +793,7 @@ function createAvalonHostTools(input: AvalonHostManagementInput): RoomHostAction
     )
   )
     actions.push(
-      buildPendingAwareHostAction(
+      buildCommandHostAction(
         {
           confirmation: { title: '标记机器人已确认？', body: '将为本阶段的机器人确认信息。' },
           key: 'mark-bots-confirmed',
@@ -802,7 +802,7 @@ function createAvalonHostTools(input: AvalonHostManagementInput): RoomHostAction
           category: 'host',
           testID: TESTIDS.roomMarkBotsConfirmedButton,
         },
-        input.isSubmitting,
+        input.flight,
         () => {
           void input.submit(
             '标记机器人已确认',
@@ -847,9 +847,13 @@ export function createAvalonHostManagement(
   if (capabilities.canConfigureGame.isAllowed)
     roomActions.push(buildRoomConfigAction({ onPress: capabilities.canConfigureGame.execute }));
   if (capabilities.canFillBots.isAllowed)
-    roomActions.push(buildFillBotsAction({ onPress: capabilities.canFillBots.execute }));
+    roomActions.push(
+      buildFillBotsAction({ onPress: capabilities.canFillBots.execute, flight: input.flight }),
+    );
   if (capabilities.canClearSeats.isAllowed)
-    roomActions.push(buildClearSeatsAction({ onPress: capabilities.canClearSeats.execute }));
+    roomActions.push(
+      buildClearSeatsAction({ onPress: capabilities.canClearSeats.execute, flight: input.flight }),
+    );
   if (state.phase.kind === 'lobby') {
     const occupiedSeatCount = getAvalonOccupiedSeatCount(state);
     const canStart = occupiedSeatCount === state.config.numberOfPlayers;
@@ -868,9 +872,9 @@ export function createAvalonHostManagement(
         body: '所有座位已满，将洗牌并分配角色',
       },
       onPress: submitAssign,
-      isEnabled: !input.isSubmitting && canStart,
+      isEnabled: canStart,
       disabledReason: startDisabledReason,
-      isLoading: input.isSubmitting,
+      flight: input.flight,
     });
     return applyLock({
       task: hostActionTask(HOST_ACTION_KEYS.assignRoles),
@@ -885,7 +889,6 @@ export function createAvalonHostManagement(
     const progress = projectViewingProgress(participants, state.roleViewedSeats);
     const beginGate = createViewingBeginGate({
       ...progress,
-      submitting: input.isSubmitting,
       notViewedCopy: viewedProgressReason(progress.viewedCount, progress.totalSeats, '身份'),
     });
     const submitBegin = () =>
@@ -902,7 +905,7 @@ export function createAvalonHostManagement(
       onPress: submitBegin,
       isEnabled: beginGate.isEnabled,
       disabledReason: beginGate.disabledReason,
-      isLoading: input.isSubmitting,
+      flight: input.flight,
     });
     const hostSeat = getAvalonUserSeat(state, state.hostUserId);
     // The task is the start; until every seat viewed it is blocked by

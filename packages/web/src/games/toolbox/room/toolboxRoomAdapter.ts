@@ -16,10 +16,12 @@ import {
   type RoomShellModelInput,
 } from '@/features/room/model/createRoomShellModel';
 import {
+  buildCommandHostAction,
   buildRoomConfigAction,
   buildStartGameAction,
   HOST_ACTION_KEYS,
   hostActionTask,
+  type RoomCommandFlight,
 } from '@/features/room/model/hostManagementActions';
 import {
   resolveCommandActionState,
@@ -194,8 +196,8 @@ export function createToolboxPlayerActions(input: {
 export interface ToolboxHostManagementInput {
   readonly view: ToolboxView;
   readonly capabilities: Pick<RoomCapabilities, 'canConfigureGame'>;
-  readonly isSubmitting: boolean;
-  readonly pendingActionKey: string | null;
+  /** The room's command in flight: every host command key reads it (busy / blocked / idle). */
+  readonly flight: RoomCommandFlight;
   readonly submit: ToolboxSubmit;
   readonly openDialog: (dialog: ToolboxRoomDialog) => void;
 }
@@ -215,9 +217,9 @@ function createPreparingHostManagement(input: ToolboxHostManagementInput): RoomH
               { type: 'toolbox.session.begin', configVersion },
               { actionKey: HOST_ACTION_KEYS.startGame },
             ),
-          isEnabled: !input.isSubmitting && startBlocker === null,
+          isEnabled: startBlocker === null,
           disabledReason: startBlocker,
-          isLoading: input.isSubmitting && input.pendingActionKey === HOST_ACTION_KEYS.startGame,
+          flight: input.flight,
         }),
       ]
     : [];
@@ -235,32 +237,27 @@ function createActiveHostManagement(input: ToolboxHostManagementInput): RoomHost
   if (view.phase.kind !== 'active') throw new Error('[FAIL-FAST] expected active phase');
   const sessionId = view.phase.sessionId;
   const actions: RoomHostAction[] = [
-    {
-      key: 'endIdentity',
-      label: '结束身份',
-      category: 'danger',
-      icon: 'stop-circle-outline',
-      confirmation: {
-        title: '结束身份？',
-        body: '结束后将清空本次身份。',
-        tone: 'danger',
-        confirmLabel: '结束身份',
-      },
-      state: resolveCommandActionState({
+    buildCommandHostAction(
+      {
         key: 'endIdentity',
-        isSubmitting: input.isSubmitting,
-        pendingActionKey: input.pendingActionKey,
-        whenIdle: {
-          kind: 'ready',
-          onPress: () =>
-            void input.submit(
-              '结束身份',
-              { type: 'toolbox.session.end', sessionId },
-              { actionKey: 'endIdentity' },
-            ),
+        label: '结束身份',
+        category: 'danger',
+        icon: 'stop-circle-outline',
+        confirmation: {
+          title: '结束身份？',
+          body: '结束后将清空本次身份。',
+          tone: 'danger',
+          confirmLabel: '结束身份',
         },
-      }),
-    },
+      },
+      input.flight,
+      () =>
+        void input.submit(
+          '结束身份',
+          { type: 'toolbox.session.end', sessionId },
+          { actionKey: 'endIdentity' },
+        ),
+    ),
   ];
   if (input.capabilities.canConfigureGame.isAllowed)
     actions.push(buildRoomConfigAction({ onPress: input.capabilities.canConfigureGame.execute }));

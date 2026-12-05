@@ -19,6 +19,7 @@ import { Button } from '@/components/Button';
 import { GameSettingsSummary } from '@/components/GameSettings';
 import { PanelDialog } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { useKeyGroup } from '@/components/useKeyGroup';
 import { GameConfigForm } from '@/features/room/config/GameConfigForm';
 import { setRememberedGameConfigField } from '@/features/settings/rememberedGameConfigs';
 import { isExpectedStorageError } from '@/features/settings/services/userSettingsStorage';
@@ -59,7 +60,7 @@ interface GameRulesScreenProps {
 
 export function GameRulesScreen({ session, params, onRulesChange, dialog }: GameRulesScreenProps) {
   const [rules, setRules] = useState<GameRuleOverrides>(params.rules);
-  const { submit, isSubmitting, isEditMode, isEditAvailable } = useGameRulesSubmission({
+  const { submit, isEditMode, isEditAvailable } = useGameRulesSubmission({
     session,
     roles: params.roles,
     rules,
@@ -71,6 +72,8 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
     setRules(next);
     onRulesChange(next);
   };
+  const keys = useKeyGroup<'submit'>('游戏规则');
+  const submitKey = keys.key('submit', isEditMode ? '保存配置' : '创建房间', submit);
 
   const applyRule = (key: keyof WerewolfRules, value: ConfigFieldValue) => {
     if (typeof value !== 'boolean') {
@@ -114,9 +117,8 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
       <Button
         size="lg"
         fullWidth
-        onClick={submit}
-        loading={isSubmitting}
-        disabled={!isEditAvailable}
+        {...submitKey}
+        disabled={!isEditAvailable || submitKey.disabled}
         data-testid={TESTIDS.gameRulesSubmitButton}
       >
         {isEditMode ? '保存配置' : '创建房间'}
@@ -129,7 +131,8 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
         open={dialog.open}
         title="游戏规则"
         onClose={() => {
-          if (!isSubmitting) dialog.onBack();
+          // Leaving mid-save would drop the save's outcome; the dialog stays until it settles.
+          if (keys.pending === null) dialog.onBack();
         }}
         onExitComplete={dialog.onExitComplete}
         dismissOnEscape

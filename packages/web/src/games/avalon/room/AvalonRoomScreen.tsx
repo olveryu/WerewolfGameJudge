@@ -26,6 +26,7 @@ import {
 } from '@/features/room/components/RoomInformationDialog';
 import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
+import { commandKeyPress } from '@/features/room/model/commandKeyPress';
 import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
@@ -39,6 +40,7 @@ import IconPause from '~icons/ion/pause';
 
 import { toAvalonRoleIntro } from '../components/AvalonRoleCardAdapter';
 import { AvalonGuide } from '../screens/AvalonGuideScreen';
+import { AVALON_ACTION_KEYS } from './avalonActionKeys';
 import { buildAvalonBoardStatus } from './avalonBoardStatus';
 import { formatAvalonVoteMode } from './avalonRecordCopy';
 import { createAvalonCurrentStatus, createAvalonHistorySummary } from './avalonRoomAdapter';
@@ -95,6 +97,14 @@ function AvalonRoomContent(
   const historySummary = createAvalonHistorySummary(screen.state);
   const currentStatus = createAvalonCurrentStatus(screen.state);
   const phase = screen.state.phase;
+  // The one overdue-settle retry key, shared by the vote, quest and result dialogs.
+  const retryKey = commandKeyPress(screen, AVALON_ACTION_KEYS.retrySettle, () =>
+    screen.submit(
+      '重新推进',
+      { type: 'avalon.phase.retrySettle' },
+      { actionKey: AVALON_ACTION_KEYS.retrySettle },
+    ),
+  );
   const statusContext = createAvalonStatusContext(screen.state);
   if (historyVisible && (historySummary === null || viewModel === null)) {
     setHistoryVisible(false);
@@ -419,24 +429,19 @@ function AvalonRoomContent(
                 remainingSeconds={screen.phaseRemainingSeconds}
                 isOverdue={screen.isOverdue}
                 isHost={screen.isHost}
-                isSubmitting={screen.isSubmitting}
-                onVote={(vote) =>
-                  void screen.submit(
-                    '投票',
-                    { type: 'avalon.team.vote', vote },
-                    {
-                      controlledSeat: screen.controlledSeat,
-                      actionKey: null,
-                    },
+                voteKey={(vote) =>
+                  commandKeyPress(screen, AVALON_ACTION_KEYS.vote(vote), () =>
+                    screen.submit(
+                      '投票',
+                      { type: 'avalon.team.vote', vote },
+                      {
+                        controlledSeat: screen.controlledSeat,
+                        actionKey: AVALON_ACTION_KEYS.vote(vote),
+                      },
+                    ),
                   )
                 }
-                onRetry={() =>
-                  void screen.submit(
-                    '重新推进',
-                    { type: 'avalon.phase.retrySettle' },
-                    { actionKey: null },
-                  )
-                }
+                retryKey={retryKey}
                 onClose={() => setVoteModalOpen(false)}
               />
               {teamPick.content !== null ? (
@@ -446,7 +451,7 @@ function AvalonRoomContent(
                   viewModel={viewModel}
                   kind={teamPick.content}
                   isSubmitting={screen.isSubmitting}
-                  onConfirm={(seats) => void screen.confirmTeamPick(seats)}
+                  onConfirm={screen.confirmTeamPick}
                   onClose={() => screen.setTeamPickModal(null)}
                 />
               ) : null}
@@ -455,24 +460,19 @@ function AvalonRoomContent(
                 remainingSeconds={screen.phaseRemainingSeconds}
                 isOverdue={screen.isOverdue}
                 isHost={screen.isHost}
-                isSubmitting={screen.isSubmitting}
-                onPlay={(play) =>
-                  void screen.submit(
-                    '出牌',
-                    { type: 'avalon.quest.play', play },
-                    {
-                      controlledSeat: screen.controlledSeat,
-                      actionKey: null,
-                    },
+                playKey={(play) =>
+                  commandKeyPress(screen, AVALON_ACTION_KEYS.questPlay(play), () =>
+                    screen.submit(
+                      '出牌',
+                      { type: 'avalon.quest.play', play },
+                      {
+                        controlledSeat: screen.controlledSeat,
+                        actionKey: AVALON_ACTION_KEYS.questPlay(play),
+                      },
+                    ),
                   )
                 }
-                onRetry={() =>
-                  void screen.submit(
-                    '重新推进',
-                    { type: 'avalon.phase.retrySettle' },
-                    { actionKey: null },
-                  )
-                }
+                retryKey={retryKey}
                 onClose={() => setQuestModalOpen(false)}
               />
               <AvalonLadyResultModal
@@ -485,14 +485,16 @@ function AvalonRoomContent(
                     : null
                 }
                 requireConfirmation
-                isSubmitting={screen.isSubmitting}
-                onClose={() =>
-                  void screen.submit(
+                acknowledgeKey={commandKeyPress(screen, AVALON_ACTION_KEYS.ladyAcknowledge, () =>
+                  screen.submit(
                     '确认查验结果',
                     { type: 'avalon.lady.acknowledge' },
-                    { controlledSeat: screen.controlledSeat, actionKey: null },
-                  )
-                }
+                    {
+                      controlledSeat: screen.controlledSeat,
+                      actionKey: AVALON_ACTION_KEYS.ladyAcknowledge,
+                    },
+                  ),
+                )}
               />
             </>
           )}
@@ -530,14 +532,7 @@ function AvalonRoomContent(
             remainingSeconds={screen.phaseRemainingSeconds}
             isOverdue={screen.isOverdue}
             isHost={screen.isHost}
-            isSubmitting={screen.isSubmitting}
-            onRetry={() =>
-              void screen.submit(
-                '重新推进',
-                { type: 'avalon.phase.retrySettle' },
-                { actionKey: null },
-              )
-            }
+            retryKey={retryKey}
           />
           <AvalonQuestResultPanel
             entry={
@@ -551,14 +546,7 @@ function AvalonRoomContent(
             remainingSeconds={screen.phaseRemainingSeconds}
             isOverdue={screen.isOverdue}
             isHost={screen.isHost}
-            isSubmitting={screen.isSubmitting}
-            onRetry={() =>
-              void screen.submit(
-                '重新推进',
-                { type: 'avalon.phase.retrySettle' },
-                { actionKey: null },
-              )
-            }
+            retryKey={retryKey}
           />
         </>
       }

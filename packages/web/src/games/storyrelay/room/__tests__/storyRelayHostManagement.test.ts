@@ -50,7 +50,7 @@ function build(state: StoryRelayState, isSetup: boolean, review: RoomReviewEntry
   return createStoryRelayHostManagement({
     state,
     capabilities: capabilities(isSetup),
-    isSubmitting: false,
+    flight: { isSubmitting: false, pendingActionKey: null },
     submit,
     review,
   });

@@ -45,11 +45,11 @@ const renderGallery = (state: StoryRelayState, isHost: boolean, remainingSeconds
       state={state}
       isHost={isHost}
       submit={vi.fn(async () => true)}
-      isSubmitting={false}
+      submission={{ isSubmitting: false, pendingActionKey: null }}
       openReview={vi.fn()}
       remainingSeconds={remainingSeconds}
       isOverdue={false}
-      onRetrySettle={vi.fn()}
+      retryKey={{ loading: false, disabled: false, onClick: vi.fn() }}
     />,
   );
 

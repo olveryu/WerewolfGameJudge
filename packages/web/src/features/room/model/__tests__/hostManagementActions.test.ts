@@ -1,7 +1,10 @@
 import {
   buildAssignRolesAction,
+  buildClearSeatsAction,
+  buildCommandHostAction,
   buildEnabledHostAction,
-  buildPendingAwareHostAction,
+  buildFillBotsAction,
+  buildMarkBotsViewedAction,
   buildResetToLobbyAction,
   buildStartGameAction,
   createViewingBeginGate,
@@ -9,13 +12,21 @@ import {
   hostActionTask,
   hostMessageTask,
   projectViewingProgress,
+  type RoomCommandFlight,
   type RoomHostActionDescriptor,
 } from '../hostManagementActions';
+import { COMMAND_IN_FLIGHT_REASON } from '../RoomAction';
+
+const IDLE: RoomCommandFlight = { isSubmitting: false, pendingActionKey: null };
+const inFlight = (pendingActionKey: string | null): RoomCommandFlight => ({
+  isSubmitting: true,
+  pendingActionKey,
+});
 
 describe('host management action builders', () => {
   it('builds the unified start action with the shared key and testID', () => {
     const onPress = vi.fn();
-    const action = buildStartGameAction({ onPress });
+    const action = buildStartGameAction({ onPress, flight: IDLE });
     expect(action).toMatchObject({
       key: 'start-game',
       label: '开始游戏',
@@ -29,7 +40,7 @@ describe('host management action builders', () => {
   });
 
   it('builds the chassis assign action with the fixed vocabulary', () => {
-    const action = buildAssignRolesAction({ onPress: () => undefined });
+    const action = buildAssignRolesAction({ onPress: () => undefined, flight: IDLE });
     expect(action).toMatchObject({
       key: 'assign-roles',
       label: '分配角色',
@@ -43,6 +54,7 @@ describe('host management action builders', () => {
         category: 'danger',
         onPress: () => undefined,
         confirmation: { title: '重新开始？', tone: 'danger' },
+        flight: IDLE,
       }),
     ).toMatchObject({
       key: 'restart',
@@ -54,7 +66,12 @@ describe('host management action builders', () => {
   it('takes its category from the caller: an abort mid-round, the next step after the round', () => {
     const confirmation = { title: '重新开始？', tone: 'danger' } as const;
     expect(
-      buildResetToLobbyAction({ category: 'host', onPress: () => undefined, confirmation }),
+      buildResetToLobbyAction({
+        category: 'host',
+        onPress: () => undefined,
+        confirmation,
+        flight: IDLE,
+      }),
     ).toMatchObject({ key: 'restart', category: 'host', confirmation, stageMenuRole: 'abort' });
   });
 
@@ -63,6 +80,7 @@ describe('host management action builders', () => {
       onPress: () => undefined,
       isEnabled: false,
       disabledReason: '座位尚未坐满',
+      flight: IDLE,
     });
     expect(action).toMatchObject({
       key: 'start-game',
@@ -72,7 +90,11 @@ describe('host management action builders', () => {
   });
 
   it('defaults the disabled reason to null', () => {
-    const action = buildStartGameAction({ onPress: () => undefined, isEnabled: false });
+    const action = buildStartGameAction({
+      onPress: () => undefined,
+      isEnabled: false,
+      flight: IDLE,
+    });
     expect(action.state).toEqual({ kind: 'blocked', reason: null });
   });
 
@@ -94,7 +116,63 @@ describe('host management action builders', () => {
   });
 });
 
-describe('host action pending marshal', () => {
+describe('room command keys read the room flight', () => {
+  const commandBuilders = [
+    ['start-game', buildStartGameAction],
+    ['assign-roles', buildAssignRolesAction],
+    ['fill-bots', buildFillBotsAction],
+    ['clear-seats', buildClearSeatsAction],
+  ] as const;
+
+  it.each(commandBuilders)('%s is busy while its own command is in flight', (key, build) => {
+    const action = build({ onPress: () => undefined, flight: inFlight(key) });
+    expect(action.key).toBe(key);
+    expect(action.state).toEqual({ kind: 'busy' });
+  });
+
+  it.each(commandBuilders)('%s is held while another command is in flight', (key, build) => {
+    const action = build({ onPress: () => undefined, flight: inFlight('some-other-key') });
+    expect(action.key).toBe(key);
+    expect(action.state).toEqual({ kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON });
+  });
+
+  it('holds every key for a command submitted with no action key', () => {
+    const action = buildStartGameAction({ onPress: () => undefined, flight: inFlight(null) });
+    expect(action.state).toEqual({ kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON });
+  });
+
+  it('lets the flight win over a business block, and the business block decide when idle', () => {
+    const blocked = { onPress: () => undefined, isEnabled: false, disabledReason: '座位尚未坐满' };
+    expect(buildStartGameAction({ ...blocked, flight: inFlight('start-game') }).state).toEqual({
+      kind: 'busy',
+    });
+    expect(buildStartGameAction({ ...blocked, flight: IDLE }).state).toEqual({
+      kind: 'blocked',
+      reason: '座位尚未坐满',
+    });
+  });
+
+  it('keys reset-to-lobby and the bot shortcut by their fixed keys', () => {
+    const confirmation = { title: '重新开始？', tone: 'danger' } as const;
+    expect(
+      buildResetToLobbyAction({
+        category: 'host',
+        onPress: () => undefined,
+        confirmation,
+        flight: inFlight('restart'),
+      }).state,
+    ).toEqual({ kind: 'busy' });
+    expect(
+      buildMarkBotsViewedAction({
+        viewedNoun: '身份',
+        onPress: () => undefined,
+        flight: inFlight('mark-bots-viewed'),
+      }).state,
+    ).toEqual({ kind: 'busy' });
+  });
+});
+
+describe('command host action', () => {
   const descriptor: RoomHostActionDescriptor = {
     key: 'sample-action',
     label: '示例操作',
@@ -103,19 +181,25 @@ describe('host action pending marshal', () => {
     testID: 'sample-action-button',
   };
 
-  it('binds the press handler when not pending', () => {
+  it('binds the press handler while no command is in flight', () => {
     const onPress = vi.fn();
-    const action = buildPendingAwareHostAction(descriptor, false, onPress);
+    const action = buildCommandHostAction(descriptor, IDLE, onPress);
     expect(action).toMatchObject({ ...descriptor, state: { kind: 'ready' } });
     if (action.state.kind === 'ready') action.state.onPress();
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
-  it('drops the press handler and nulls the reason while pending', () => {
-    const action = buildPendingAwareHostAction(descriptor, true, () => undefined);
+  it('is busy while its own key is in flight, with no handler', () => {
+    const action = buildCommandHostAction(descriptor, inFlight('sample-action'), () => undefined);
+    expect(action).toMatchObject({ ...descriptor, state: { kind: 'busy' } });
+    expect(action.state).not.toHaveProperty('onPress');
+  });
+
+  it('is held with the in-flight reason while another key is in flight', () => {
+    const action = buildCommandHostAction(descriptor, inFlight('other-action'), () => undefined);
     expect(action).toMatchObject({
       ...descriptor,
-      state: { kind: 'blocked', reason: null },
+      state: { kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON },
     });
     expect(action.state).not.toHaveProperty('onPress');
   });
@@ -150,7 +234,6 @@ describe('viewing begin gate', () => {
       createViewingBeginGate({
         viewedCount: 3,
         totalSeats: 3,
-        submitting: false,
         notViewedCopy: '还有玩家未查看',
       }),
     ).toEqual({ allViewed: true, isEnabled: true, disabledReason: null });
@@ -158,21 +241,30 @@ describe('viewing begin gate', () => {
       createViewingBeginGate({
         viewedCount: 2,
         totalSeats: 3,
-        submitting: false,
         notViewedCopy: '还有玩家未查看',
       }),
     ).toEqual({ allViewed: false, isEnabled: false, disabledReason: '还有玩家未查看' });
   });
 
-  it('stays closed while submitting even when everyone has viewed', () => {
-    expect(
-      createViewingBeginGate({
-        viewedCount: 3,
-        totalSeats: 3,
-        submitting: true,
-        notViewedCopy: '还有玩家未查看',
-      }),
-    ).toEqual({ allViewed: true, isEnabled: false, disabledReason: null });
+  it('leaves the in-flight lock to the begin key reading the room flight', () => {
+    const gate = createViewingBeginGate({
+      viewedCount: 3,
+      totalSeats: 3,
+      notViewedCopy: '还有玩家未查看',
+    });
+    expect(gate).toEqual({ allViewed: true, isEnabled: true, disabledReason: null });
+    const begin = (flight: RoomCommandFlight) =>
+      buildStartGameAction({
+        onPress: () => undefined,
+        isEnabled: gate.isEnabled,
+        disabledReason: gate.disabledReason,
+        flight,
+      }).state;
+    expect(begin(inFlight('start-game'))).toEqual({ kind: 'busy' });
+    expect(begin(inFlight('mark-bots-viewed'))).toEqual({
+      kind: 'blocked',
+      reason: COMMAND_IN_FLIGHT_REASON,
+    });
   });
 
   it('never opens for an empty participant set', () => {
@@ -180,7 +272,6 @@ describe('viewing begin gate', () => {
       createViewingBeginGate({
         viewedCount: 0,
         totalSeats: 0,
-        submitting: false,
         notViewedCopy: '还有玩家未查看',
       }),
     ).toEqual({ allViewed: false, isEnabled: false, disabledReason: '还有玩家未查看' });

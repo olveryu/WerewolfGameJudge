@@ -2,6 +2,7 @@ import './LoadingScreen.css';
 
 import { Button } from '@/components/Button';
 import { IndeterminateProgressBar } from '@/components/IndeterminateProgressBar';
+import type { KeyPress } from '@/components/keyPress';
 
 import appIconUrl from '../../../../assets/pwa/icon-192.png';
 
@@ -13,12 +14,13 @@ import appIconUrl from '../../../../assets/pwa/icon-192.png';
 export function LoadingScreen({
   message = '加载中',
   error,
-  onRetry,
+  retryKey,
   onBack,
 }: {
   readonly message?: string;
   readonly error?: string;
-  readonly onRetry?: () => void;
+  /** 重试: a key bound to its retry (keyPress.ts), busy while an async retry runs. */
+  readonly retryKey?: KeyPress;
   readonly onBack?: () => void;
 }) {
   return (
@@ -40,7 +42,7 @@ export function LoadingScreen({
             {error}
           </p>
           <div className="loading-screen-actions">
-            {onRetry !== undefined && <Button onClick={onRetry}>重试</Button>}
+            {retryKey !== undefined && <Button {...retryKey}>重试</Button>}
             {onBack !== undefined && (
               <Button variant="outline" onClick={onBack}>
                 返回首页

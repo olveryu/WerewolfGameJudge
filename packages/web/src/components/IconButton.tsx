@@ -2,6 +2,8 @@ import './Button.css';
 
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
+import { busyKeyAttributes } from './keyPress';
+
 interface IconButtonProps extends Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
   'children' | 'className' | 'style'
@@ -20,6 +22,8 @@ interface IconButtonProps extends Omit<
   variant?: 'surface' | 'plain' | 'on-media' | 'primary';
   /** Marks a header action whose mode is on (a filter applied, music playing). */
   active?: boolean;
+  /** The key's own work is in flight: busy, focusable, presses swallowed (keyPress.ts). */
+  loading?: boolean;
 }
 
 /** A square icon-only button sized to the minimum touch target; styled only by its props. */
@@ -29,9 +33,14 @@ export function IconButton({
   size = 'md',
   variant = 'surface',
   active = false,
+  loading = false,
   type = 'button',
+  'aria-busy': ariaBusy,
+  'aria-disabled': ariaDisabled,
+  onClick,
   ...rest
 }: IconButtonProps) {
+  const busy = busyKeyAttributes({ loading, onClick, ariaBusy, ariaDisabled });
   return (
     <button
       {...rest}
@@ -41,6 +50,9 @@ export function IconButton({
       data-variant={variant}
       data-active={active || undefined}
       aria-label={label}
+      aria-busy={busy.ariaBusy}
+      aria-disabled={busy.ariaDisabled}
+      onClick={busy.onClick}
     >
       {icon}
     </button>

@@ -22,6 +22,7 @@ import {
   HOST_ACTION_KEYS,
   HOST_FLOW_CONFIRM,
   hostActionTask,
+  type RoomCommandFlight,
   seatShortageReason,
 } from '@/features/room/model/hostManagementActions';
 import type { RoomHostAction, RoomPlayerAction } from '@/features/room/model/RoomAction';
@@ -133,7 +134,8 @@ function createPictionaryPlayerActions(
 
 interface PictionaryHostManagementInput {
   readonly state: PictionaryState;
-  readonly isCommandSubmitting: boolean;
+  /** The room's command in flight: every host command key reads it (busy / blocked / idle). */
+  readonly flight: RoomCommandFlight;
   readonly capabilities: Pick<
     RoomCapabilities,
     'canConfigureGame' | 'canClearSeats' | 'canFillBots'
@@ -163,8 +165,7 @@ export function createPictionaryHostManagement(
       confirmLabel: '重新开始',
     },
     onPress: input.restartRound,
-    isEnabled: !input.isCommandSubmitting,
-    isLoading: input.isCommandSubmitting || undefined,
+    flight: input.flight,
   });
   if (input.state.phase === 'ended') {
     if (input.review === null) {
@@ -191,14 +192,12 @@ export function createPictionaryHostManagement(
   const startAction: RoomHostAction = buildStartGameAction({
     confirmation: { title: HOST_FLOW_CONFIRM.startTitle, body: '将开始本局绘画接龙' },
     onPress: input.startRound,
-    isEnabled: !input.isCommandSubmitting && isPictionaryRoomFull(input.state),
-    isLoading: input.isCommandSubmitting || undefined,
-    disabledReason: input.isCommandSubmitting
-      ? null
-      : seatShortageReason(
-          input.state.config.numberOfPlayers,
-          getPictionaryOccupiedSeatCount(input.state),
-        ),
+    isEnabled: isPictionaryRoomFull(input.state),
+    disabledReason: seatShortageReason(
+      input.state.config.numberOfPlayers,
+      getPictionaryOccupiedSeatCount(input.state),
+    ),
+    flight: input.flight,
   });
   const roomActions: RoomHostAction[] = [];
   if (input.capabilities.canConfigureGame.isAllowed) {
@@ -212,6 +211,7 @@ export function createPictionaryHostManagement(
     roomActions.push(
       buildFillBotsAction({
         onPress: input.capabilities.canFillBots.execute,
+        flight: input.flight,
       }),
     );
   }
@@ -219,6 +219,7 @@ export function createPictionaryHostManagement(
     roomActions.push(
       buildClearSeatsAction({
         onPress: input.capabilities.canClearSeats.execute,
+        flight: input.flight,
       }),
     );
   }

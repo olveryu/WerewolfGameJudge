@@ -52,6 +52,12 @@ const TYPEWRITER_CHARS_PER_TICK = 2;
 const THINK_BLOCK = /<think>[\s\S]*?<\/think>/g;
 const SEND_FAILED = '发送失败';
 
+/**
+ * What started the ask in flight: the window's 发送 key, one of its quick-question chips (by
+ * question text), or an ask from outside the window (`sendAsk`).
+ */
+export type AssistantAskKey = 'send' | `quick:${string}` | 'bridge';
+
 export interface UseAssistantMessagesReturn {
   /** The settled conversation. */
   readonly messages: AssistantMessage[];
@@ -62,8 +68,18 @@ export interface UseAssistantMessagesReturn {
   /** An ask is in flight (`pendingReply` is set). */
   readonly isLoading: boolean;
   readonly cooldownRemaining: number;
+  /**
+   * The one in-flight truth of the window's keys: which key started the ask that is running, from
+   * its start until it settles (null when none). Keys project it with `resolveKeyPressState`.
+   */
+  readonly inFlightKey: AssistantAskKey | null;
+  /** Sends the typed text as the 发送 key's ask; resolves when it settles. */
   readonly handleSend: () => Promise<void>;
-  readonly handleQuickQuestion: (question: string) => void;
+  /**
+   * Presses a window key: the ask runs in the background and its failure is presented inside it
+   * (toast + log), so the press itself never rejects.
+   */
+  readonly pressKey: (key: Exclude<AssistantAskKey, 'bridge'>) => void;
   /** Send a game ask from outside the window; the bubble shows `displayText`, with no history. */
   readonly sendAsk: (ask: { readonly kind: string }, displayText: string) => void;
   readonly handleClearHistory: () => void;
@@ -96,6 +112,7 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
   const [inputText, setInputText] = useState('');
   const [pendingReply, setPendingReply] = useState<PendingAssistantReply | null>(null);
   const [cooldownRemaining, setCooldownRemaining] = useState(0);
+  const [inFlightKey, setInFlightKey] = useState<AssistantAskKey | null>(null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const loadingRef = useRef(false);
@@ -193,8 +210,17 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
     ask: { readonly kind: string },
     displayText: string,
     withHistory: boolean,
+    key: AssistantAskKey,
   ) => {
-    if (loadingRef.current) return;
+    // Only an ask from outside the window can land here while another runs or cools down: the
+    // window's keys are busy/held (inFlightKey) or disabled by the cooldown. Such an ask is dropped.
+    if (loadingRef.current) {
+      if (key !== 'bridge') {
+        throw new Error(`[FAIL-FAST] Assistant key "${key}" pressed while an ask is in flight`);
+      }
+      assistantLog.warn('Bridge ask dropped: another ask is in flight', { kind: ask.kind });
+      return;
+    }
     if (cooldownRef.current > 0) return;
     const scope = { gameType: owner.gameType, roomId: owner.roomId };
     let context: TContext;
@@ -229,6 +255,7 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
     };
     setInputText('');
     loadingRef.current = true;
+    setInFlightKey(key);
 
     dismissKeyboard();
 
@@ -344,17 +371,20 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
     } finally {
       showPendingReply(null);
       loadingRef.current = false;
+      setInFlightKey(null);
       onReplySettled();
     }
   };
 
   // ── Public actions ─────────────────────────────────
 
-  const sendChat = async (text: string) => {
+  const sendChat = async (text: string, key: Exclude<AssistantAskKey, 'bridge'>) => {
     if (text.length === 0) return;
     const ask: AssistantChatAsk = { kind: 'chat', text };
-    await sendAsk(ask, text, true);
+    await sendAsk(ask, text, true, key);
   };
+
+  const handleSend = () => sendChat(inputText.trim(), 'send');
 
   const handleClearHistory = () => {
     showDestructiveAlert('清除聊天记录？', '此操作不可恢复。', '清除', () => {
@@ -384,9 +414,13 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
     setInputText,
     isLoading: pendingReply !== null,
     cooldownRemaining,
-    handleSend: () => sendChat(inputText.trim()),
-    handleQuickQuestion: (question) => void sendChat(question),
-    sendAsk: (ask, displayText) => void sendAsk(ask, displayText, false),
+    inFlightKey,
+    handleSend,
+    pressKey: (key) => {
+      // sendAsk presents every failure itself; nothing awaits a press.
+      void (key === 'send' ? handleSend() : sendChat(key.slice('quick:'.length), key));
+    },
+    sendAsk: (ask, displayText) => void sendAsk(ask, displayText, false, 'bridge'),
     handleClearHistory,
   };
 }

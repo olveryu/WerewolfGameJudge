@@ -28,6 +28,7 @@ import {
   HOST_ACTION_KEYS,
   HOST_FLOW_CONFIRM,
   hostActionTask,
+  type RoomCommandFlight,
   seatShortageReason,
 } from '@/features/room/model/hostManagementActions';
 import type { RoomHostAction } from '@/features/room/model/RoomAction';
@@ -124,7 +125,8 @@ export interface SpotmatchHostManagementInput {
     RoomCapabilities,
     'canConfigureGame' | 'canFillBots' | 'canClearSeats'
   >;
-  readonly isSubmitting: boolean;
+  /** The room's command in flight: every host command key reads it (busy / blocked / idle). */
+  readonly flight: RoomCommandFlight;
   readonly isScorePause: boolean;
   readonly submit: (
     label: string,
@@ -144,9 +146,13 @@ export function createSpotmatchHostManagement(
   if (capabilities.canConfigureGame.isAllowed)
     roomActions.push(buildRoomConfigAction({ onPress: capabilities.canConfigureGame.execute }));
   if (capabilities.canFillBots.isAllowed)
-    roomActions.push(buildFillBotsAction({ onPress: capabilities.canFillBots.execute }));
+    roomActions.push(
+      buildFillBotsAction({ onPress: capabilities.canFillBots.execute, flight: input.flight }),
+    );
   if (capabilities.canClearSeats.isAllowed)
-    roomActions.push(buildClearSeatsAction({ onPress: capabilities.canClearSeats.execute }));
+    roomActions.push(
+      buildClearSeatsAction({ onPress: capabilities.canClearSeats.execute, flight: input.flight }),
+    );
   const occupiedSeatCount = getSpotmatchOccupiedSeatCount(state);
   if (state.phase.kind === 'lobby') {
     const canStart = occupiedSeatCount === state.config.numberOfPlayers;
@@ -162,9 +168,9 @@ export function createSpotmatchHostManagement(
     const startAction = buildStartGameAction({
       confirmation: { title: HOST_FLOW_CONFIRM.startTitle, body: '将开始本局对局' },
       onPress: submitStart,
-      isEnabled: !input.isSubmitting && canStart,
+      isEnabled: canStart,
       disabledReason: startDisabledReason,
-      isLoading: input.isSubmitting,
+      flight: input.flight,
     });
     // 分享房间常驻大厅房间区（禁用时带原因），是座位不满时任务卡的补救。
     return {
@@ -185,8 +191,8 @@ export function createSpotmatchHostManagement(
       tone: 'danger',
       confirmLabel: '重新开始',
     },
-    onPress: async () => {
-      await input.submit(
+    onPress: () => {
+      void input.submit(
         '重新开始',
         {
           type: 'spotmatch.game.restart',
@@ -196,8 +202,8 @@ export function createSpotmatchHostManagement(
         { actionKey: HOST_ACTION_KEYS.restart },
       );
     },
-    isEnabled: !input.isSubmitting && !input.isScorePause,
-    isLoading: input.isSubmitting,
+    isEnabled: !input.isScorePause,
+    flight: input.flight,
   });
   if (expectedPhase === 'ended') {
     if (input.review === null)

@@ -57,7 +57,8 @@ export interface StoryRelayRoomScreenState {
   readonly isHost: boolean;
   /** 平台单飞提交：座位动作由调用点显式传 `{ controlledSeat }`，房主命令不传。 */
   readonly submit: ReadyRoomSession<StoryRelayState, StoryRelayCommand>['submit'];
-  readonly isSubmitting: boolean;
+  /** submit 的在途状态，各键经 commandKeyPress 读取。 */
+  readonly submission: StoryRelayCommandSubmission;
   /** 本局复盘的对话框 / 导出舞台，挂在房间的 gameOverlays。 */
   readonly reviewOverlay: ReactNode;
   /** 在某一篇故事所在页打开本局复盘（回看「分享本篇故事」）。 */
@@ -65,6 +66,12 @@ export interface StoryRelayRoomScreenState {
 }
 
 /** Binds the current ready session to the room-shell controllers and commands. */
+/** The room submission's in-flight state a Story Relay key reads (commandKeyPress). */
+export type StoryRelayCommandSubmission = Pick<
+  ReadyRoomSession<StoryRelayState, StoryRelayCommand>,
+  'isSubmitting' | 'pendingActionKey'
+>;
+
 export function useStoryRelayRoomState(
   props: GameRoomScreenProps<'storyrelay'> & {
     readonly session: StoryRelayRoomSession;
@@ -137,7 +144,7 @@ export function useStoryRelayRoomState(
     createStoryRelayHostManagement({
       state,
       capabilities,
-      isSubmitting,
+      flight: { isSubmitting, pendingActionKey },
       submit,
       review: review.entry,
     });
@@ -187,7 +194,7 @@ export function useStoryRelayRoomState(
     controlledSeat,
     isHost,
     submit,
-    isSubmitting,
+    submission: { isSubmitting, pendingActionKey },
     reviewOverlay: review.overlay,
     openReview: review.open,
   };

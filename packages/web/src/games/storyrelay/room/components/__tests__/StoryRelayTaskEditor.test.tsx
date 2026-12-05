@@ -8,9 +8,13 @@
 
 import {
   getStoryRelayTaskForSeat,
+  type StoryRelayCommand,
   type StoryRelayState,
 } from '@game-judge/game-engine/games/storyrelay/public';
 import { fireEvent, render, screen } from '@testing-library/react';
+
+import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
+import { TESTIDS } from '@/testids';
 
 import { StoryRelayStage } from '../StoryRelayStage';
 import { StoryRelayTaskEditor } from '../StoryRelayTaskEditor';
@@ -37,7 +41,7 @@ describe('StoryRelayStage bot drafts', () => {
         isOverdue={false}
         session={session}
         submit={submit}
-        isSubmitting={false}
+        submission={{ isSubmitting: false, pendingActionKey: null }}
         openReview={vi.fn()}
       />
     );
@@ -86,12 +90,48 @@ describe('StoryRelayTaskEditor final step', () => {
         inputs={new Map()}
         controlledSeat={null}
         submit={vi.fn(async () => true)}
-        isSubmitting={false}
+        submission={{ isSubmitting: false, pendingActionKey: null }}
         finalization="idle"
         isExpired={false}
       />,
     );
     expect(editor()).toHaveAttribute('placeholder', placeholder);
     expect(editor()).toHaveAccessibleName(label);
+  });
+});
+
+describe('StoryRelayTaskEditor ready key', () => {
+  it('submits with its own action key and stays busy, not disabled, while that command runs', () => {
+    const state = answeringStateAtStep(0);
+    const task = getStoryRelayTaskForSeat(state, 0);
+    if (task === null) throw new Error('seat 0 has no task');
+    const submit = vi.fn<ReadyRoomSession<StoryRelayState, StoryRelayCommand>['submit']>(
+      async () => true,
+    );
+    const element = (submission: { isSubmitting: boolean; pendingActionKey: string | null }) => (
+      <StoryRelayTaskEditor
+        state={state}
+        task={task}
+        inputs={new Map()}
+        controlledSeat={null}
+        submit={submit}
+        submission={submission}
+        finalization="idle"
+        isExpired={false}
+      />
+    );
+    const view = render(element({ isSubmitting: false, pendingActionKey: null }));
+    fireEvent.click(screen.getByTestId(TESTIDS.storyRelayReady));
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(submit.mock.calls[0]?.[2]?.actionKey).toBe('storyrelay-task-ready');
+    view.rerender(element({ isSubmitting: true, pendingActionKey: 'storyrelay-task-ready' }));
+    const ready = screen.getByTestId(TESTIDS.storyRelayReady);
+    expect(ready).toHaveAttribute('aria-busy', 'true');
+    expect(ready).toHaveAttribute('aria-disabled', 'true');
+    expect(ready).not.toBeDisabled();
+    fireEvent.click(ready);
+    expect(submit).toHaveBeenCalledTimes(1);
+    view.rerender(element({ isSubmitting: true, pendingActionKey: null }));
+    expect(screen.getByTestId(TESTIDS.storyRelayReady)).toBeDisabled();
   });
 });

@@ -6,6 +6,7 @@
  */
 import type { AvalonQuestHistoryView } from '@game-judge/game-engine/games/avalon/public';
 
+import type { KeyPress } from '@/components/keyPress';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
 
@@ -19,16 +20,15 @@ export function AvalonQuestResultPanel({
   remainingSeconds,
   isOverdue,
   isHost,
-  isSubmitting,
-  onRetry,
+  retryKey,
 }: {
   /** The settled quest; null closes the panel (the last one stays while it exits). */
   readonly entry: AvalonQuestHistoryView | null;
   readonly remainingSeconds: number | null;
   readonly isOverdue: boolean;
   readonly isHost: boolean;
-  readonly isSubmitting: boolean;
-  readonly onRetry: () => void;
+  /** The host's overdue-settle retry key (a room command key). */
+  readonly retryKey: KeyPress;
 }) {
   const shown = useOverlayContent(entry);
   if (shown.content === null) return null;
@@ -45,8 +45,7 @@ export function AvalonQuestResultPanel({
       remainingSeconds={remainingSeconds}
       isOverdue={isOverdue}
       isHost={isHost}
-      isSubmitting={isSubmitting}
-      onRetry={onRetry}
+      retryKey={retryKey}
     >
       <p className="avalon-result-counts" data-testid={TESTIDS.avalonQuestResultCounts}>
         成功牌 {settled.successCount} · 失败牌 {settled.failCount}

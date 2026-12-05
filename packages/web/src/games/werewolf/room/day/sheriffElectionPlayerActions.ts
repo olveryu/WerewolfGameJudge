@@ -12,17 +12,22 @@ import {
   isAudioPlaybackLocked,
 } from '@/features/room/model/audioPlaybackLock';
 import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
-import type {
-  RoomActionConfirmation,
-  RoomActionState,
-  RoomPlayerAction,
-  RoomPlayerStanding,
+import {
+  resolveCommandActionState,
+  type RoomActionConfirmation,
+  type RoomActionState,
+  type RoomPlayerAction,
+  type RoomPlayerStanding,
 } from '@/features/room/model/RoomAction';
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
 import { REVIEW_TITLE } from '@/features/room/review/reviewCopy';
 import { TESTIDS } from '@/testids';
 
-import type { SheriffElectionPanelModel, SheriffElectionPendingAction } from './useSheriffElection';
+import {
+  sheriffActionKey,
+  type SheriffElectionCommand,
+  type SheriffElectionPanelModel,
+} from './useSheriffElection';
 
 interface SheriffElectionPlayerActionsInput {
   readonly election: SheriffElectionPanelModel;
@@ -37,7 +42,8 @@ interface SheriffElectionAction {
   readonly key: string;
   readonly label: string;
   readonly testID: string;
-  readonly pendingKind: SheriffElectionPendingAction['kind'] | null;
+  /** The election command this key submits; null for a key that only opens the ballot. */
+  readonly command: SheriffElectionCommand | null;
   readonly execute: () => void | Promise<void>;
   /** Asked before `execute`; the surface showing the action presents it. */
   readonly confirmation?: RoomActionConfirmation;
@@ -53,21 +59,21 @@ function createCommandButton(
   model: SheriffElectionPanelModel,
   isAudioLocked: boolean,
 ): RoomPlayerAction {
-  let state: RoomActionState;
-  if (model.pendingAction?.kind === action.pendingKind) {
-    state = { kind: 'busy' };
-  } else if (model.pendingAction !== null) {
-    state = { kind: 'blocked', reason: null };
-  } else if (isAudioLocked) {
-    state = { kind: 'blocked', reason: AUDIO_PLAYBACK_LOCK_REASON };
-  } else {
-    state = {
-      kind: 'ready',
-      onPress: () => {
-        void action.execute();
-      },
-    };
-  }
+  const whenIdle: RoomActionState = isAudioLocked
+    ? { kind: 'blocked', reason: AUDIO_PLAYBACK_LOCK_REASON }
+    : {
+        kind: 'ready',
+        onPress: () => {
+          void action.execute();
+        },
+      };
+  // A command key is busy while its own command is in flight; the ballot opener submits nothing,
+  // so it reads the flight under its own key and is only ever held by another command.
+  const state = resolveCommandActionState({
+    key: action.command === null ? action.key : sheriffActionKey(action.command),
+    ...model.flight,
+    whenIdle,
+  });
   return {
     key: action.key,
     label: action.label,
@@ -96,7 +102,7 @@ function getPersonalAction(input: SheriffElectionPlayerActionsInput): SheriffEle
       key: 'sheriff-register',
       label: '报名上警',
       testID: TESTIDS.sheriffRegisterButton,
-      pendingKind: 'register',
+      command: { kind: 'register' },
       confirmation: { title: '报名上警？' },
       standing: 'emphasized',
       execute: election.register,
@@ -107,7 +113,7 @@ function getPersonalAction(input: SheriffElectionPlayerActionsInput): SheriffEle
       key: 'sheriff-cancel-registration',
       label: '撤回报名',
       testID: TESTIDS.sheriffCancelRegistrationButton,
-      pendingKind: 'cancelRegistration',
+      command: { kind: 'cancelRegistration' },
       confirmation: { title: '撤回报名？' },
       standing: 'available',
       execute: election.cancelRegistration,
@@ -118,7 +124,7 @@ function getPersonalAction(input: SheriffElectionPlayerActionsInput): SheriffEle
       key: 'sheriff-withdraw',
       label: '退水',
       testID: TESTIDS.sheriffWithdrawButton,
-      pendingKind: 'withdraw',
+      command: { kind: 'withdraw' },
       confirmation: { title: '退水？', body: '退水后将退出本次警长竞选。' },
       standing: 'available',
       execute: election.withdraw,
@@ -129,7 +135,7 @@ function getPersonalAction(input: SheriffElectionPlayerActionsInput): SheriffEle
       key: 'sheriff-open-vote',
       label: getSheriffVoteButtonLabel(election),
       testID: TESTIDS.sheriffOpenVoteButton,
-      pendingKind: null,
+      command: null,
       standing: election.view.myBallot?.kind === 'notSubmitted' ? 'awaited' : 'available',
       execute: input.openDetails,
     };

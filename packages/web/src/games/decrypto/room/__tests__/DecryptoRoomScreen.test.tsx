@@ -346,7 +346,8 @@ it('keeps a half-written takeover answer while a newer revision is read, and hol
   expect(screen.getByDisplayValue('线索1')).toBeInTheDocument();
   expect(screen.queryByText('正在读取接管席位的游戏信息…')).not.toBeInTheDocument();
   const submitClues = screen.getByRole('button', { name: '提交线索' });
-  expect(submitClues).toHaveAttribute('aria-disabled', 'true');
+  // Reading the taken seat holds the key (it is not this key's own command).
+  expect(submitClues).toBeDisabled();
   await user.click(submitClues);
   expect(submit).not.toHaveBeenCalled();
   isTakeoverLoading = false;

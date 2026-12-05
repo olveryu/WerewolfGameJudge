@@ -196,3 +196,44 @@ it('marks only the checking row busy while a sync runs, not the reply key', asyn
     await synchronization.promise;
   });
 });
+
+it('takes one status change per press: the resolve keys hold while the request runs', async () => {
+  const user = userEvent.setup();
+  const item: feedbackApi.FeedbackItem = {
+    id: 'fb-1',
+    content: '反馈内容',
+    appVersion: '1.0',
+    githubIssueNumber: null,
+    status: 'open',
+    syncStatus: 'synced',
+    createdAt: '2026-09-17T00:00:00.000Z',
+    replies: [
+      {
+        id: 'r-1',
+        body: '已修复',
+        isAdmin: 1,
+        isRead: 1,
+        syncStatus: 'synced',
+        createdAt: '2026-09-18T00:00:00.000Z',
+      },
+    ],
+  };
+  vi.mocked(feedbackApi.getFeedbackHistory).mockResolvedValue([item]);
+  const resolved = createDeferred<void>();
+  const resolve = vi.mocked(feedbackApi.resolveFeedback).mockReturnValue(resolved.promise);
+  renderFeedbackTab();
+
+  await user.click(await screen.findByText('反馈内容'));
+  const chip = screen.getByTestId(TESTIDS.feedbackResolveButton);
+  const answer = screen.getByRole('button', { name: /问题解决了/ });
+  await user.click(chip);
+  await user.click(chip);
+  expect(chip).toHaveAttribute('aria-busy', 'true');
+  expect(chip).toHaveFocus();
+  expect(answer).toBeDisabled();
+  await user.click(answer);
+
+  expect(resolve).toHaveBeenCalledTimes(1);
+  await act(async () => resolved.resolve());
+  expect(chip).not.toHaveAttribute('aria-busy');
+});

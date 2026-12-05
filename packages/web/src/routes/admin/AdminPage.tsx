@@ -3,11 +3,12 @@ import './admin.css';
 import './AdminPage.css';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import { Button } from '@/components/Button';
 import { TextField } from '@/components/TextField';
+import { useKeyGroup } from '@/components/useKeyGroup';
 import { verifyAdminPassword } from '@/features/admin/services/adminAuth';
 import {
   ADMIN_SESSION_EXPIRED_EVENT,
@@ -38,7 +39,9 @@ export function AdminPage() {
   };
   const [cached] = useState(readAdminCredential);
   const [authenticated, setAuthenticated] = useState(false);
-  const [verifying, setVerifying] = useState(cached !== null);
+  // The cached credential is verified on mount, by no key; it holds the login form meanwhile.
+  const [verifyingCached, setVerifyingCached] = useState(cached !== null);
+  const keys = useKeyGroup<'login'>('管理后台登录');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -57,7 +60,7 @@ export function AdminPage() {
         setError('验证失败，请重新输入密码重试');
       })
       .finally(() => {
-        if (active) setVerifying(false);
+        if (active) setVerifyingCached(false);
       });
     return () => {
       active = false;
@@ -76,9 +79,7 @@ export function AdminPage() {
     return () => window.removeEventListener(ADMIN_SESSION_EXPIRED_EVENT, expired);
   }, [client]);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setVerifying(true);
+  async function submit() {
     setError(null);
     try {
       const credential = password.trim();
@@ -90,10 +91,10 @@ export function AdminPage() {
     } catch (cause: unknown) {
       handleError(cause, { label: '验证管理员身份', logger: adminLog, feedback: false });
       setError('无法验证管理员身份，请重试');
-    } finally {
-      setVerifying(false);
     }
   }
+  const login = keys.form('login', '进入工作台', submit);
+  const verifying = verifyingCached || login.state.loading;
 
   return (
     <div className="admin-console">
@@ -103,7 +104,7 @@ export function AdminPage() {
         <>
           <ScreenHeader title="管理后台" onBack={goBack} tone="admin" />
           <main className="admin-login" data-testid={TESTIDS.adminLoginScreen}>
-            <form className="admin-login-panel" onSubmit={(event) => void submit(event)}>
+            <form className="admin-login-panel" onSubmit={login.onSubmit}>
               <div className="admin-brand-mark">
                 <IconLockClosedOutline aria-hidden />
               </div>
@@ -129,7 +130,12 @@ export function AdminPage() {
                   {error}
                 </p>
               )}
-              <Button type="submit" fullWidth loading={verifying} disabled={!password.trim()}>
+              <Button
+                type="submit"
+                fullWidth
+                {...login.state}
+                disabled={verifyingCached || !password.trim() || login.state.disabled}
+              >
                 {verifying ? '正在验证…' : '进入工作台'}
               </Button>
             </form>

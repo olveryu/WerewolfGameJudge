@@ -94,6 +94,26 @@ const UI_STYLE_SELECTORS = [
  * the body, or needs a sticky patch that leaves a gap above it. This catches it in the panel's own
  * file at lint time; TabList itself fails fast at render wherever it sits in a panel body.
  */
+// A press that starts async work goes through the key family's one in-flight rule
+// (packages/web/src/components/keyPress.ts): `useKeyGroup` for a screen's own requests,
+// `commandKeyPress` for a room command. A handler that fires the promise and forgets it
+// (`void work()`) leaves the key pressable mid-request (double submissions) or drops focus.
+const KEY_PRESS_MESSAGE =
+  'A press that starts async work binds its key through useKeyGroup (components/useKeyGroup.ts) or commandKeyPress (features/room/model/commandKeyPress.ts): the key is busy while its own work runs and the group is held (docs/DESIGN.md「按键」). Navigation (`void navigate(...)`) is exempt.';
+const VOIDED_WORK =
+  "UnaryExpression[operator='void'][argument.type='CallExpression']:not([argument.callee.name='navigate'])";
+const KEY_PRESS_SELECTORS = [
+  { selector: `JSXAttribute[name.name=/^on[A-Z]/] ${VOIDED_WORK}`, message: KEY_PRESS_MESSAGE },
+  {
+    selector: `VariableDeclarator[id.name=/^(handle|on)[A-Z]/] > :function ${VOIDED_WORK}`,
+    message: KEY_PRESS_MESSAGE,
+  },
+  {
+    selector: `FunctionDeclaration[id.name=/^(handle|on)[A-Z]/] ${VOIDED_WORK}`,
+    message: KEY_PRESS_MESSAGE,
+  },
+];
+
 const PANEL_TAB_BAR_SELECTORS = [
   {
     selector:
@@ -703,6 +723,7 @@ export default tseslint.config(
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
         ...PANEL_TAB_BAR_SELECTORS,
+        ...KEY_PRESS_SELECTORS,
         ROLE_BUTTON_SELECTOR,
       ],
       '@typescript-eslint/no-restricted-types': [
@@ -747,6 +768,7 @@ export default tseslint.config(
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
         ...PANEL_TAB_BAR_SELECTORS,
+        ...KEY_PRESS_SELECTORS,
         ROLE_BUTTON_SELECTOR,
         ...SCENE_IMAGE_SELECTORS,
       ],
@@ -768,6 +790,7 @@ export default tseslint.config(
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
         ...PANEL_TAB_BAR_SELECTORS,
+        ...KEY_PRESS_SELECTORS,
       ],
     },
   },
@@ -838,6 +861,7 @@ export default tseslint.config(
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
         ...PANEL_TAB_BAR_SELECTORS,
+        ...KEY_PRESS_SELECTORS,
         {
           selector: "JSXAttribute[name.name='role'][value.value='button']",
           message: ADMIN_KEY_MESSAGE,

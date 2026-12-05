@@ -86,6 +86,11 @@ describe('DialogKeys', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: '确定' }));
     expect(screen.getByRole('button', { name: '取消' })).toBeDisabled();
+    // The pressed key stays focusable and busy; a second press is swallowed.
+    const confirm = screen.getByRole('button', { name: '确定' });
+    expect(confirm).toBeEnabled();
+    expect(confirm).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(confirm);
     await act(async () => settle());
     expect(screen.getByRole('button', { name: '取消' })).toBeEnabled();
     expect(onConfirm).toHaveBeenCalledTimes(1);
@@ -104,7 +109,10 @@ describe('DialogKeys', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: '提交' }));
     await waitFor(() =>
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('提交'), failure),
+      expect(warn).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ scope: 'DialogKeys', label: '提交', error: failure }),
+      ),
     );
     expect(screen.getByRole('button', { name: '提交' })).toBeEnabled();
   });

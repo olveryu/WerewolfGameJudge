@@ -522,7 +522,6 @@ interface WerewolfRoomShellModelInput extends Pick<
   readonly onReleaseBot: () => void;
   readonly onBotSeatLongPress: ((seat: number) => void) | null;
   readonly isActionSubmitting: boolean;
-  readonly isHostActionSubmitting: boolean;
   readonly isSubmitting: boolean;
   readonly pendingActionKey: string | null;
   readonly playerActions: RoomPlayerActionModel;
@@ -578,7 +577,7 @@ export function createWerewolfRoomShellModel(input: WerewolfRoomShellModelInput)
         input.viewer.seat !== null && !viewModel.viewedSeats.includes(input.viewer.seat),
       ...counts,
       isAudioPlaying: state.isAudioPlaying,
-      isHostActionSubmitting: input.isHostActionSubmitting,
+      flight: { isSubmitting: input.isSubmitting, pendingActionKey: input.pendingActionKey },
       mvpSeat: viewModel.day.mvpSeat,
       onSelectMvp: input.onSelectMvp,
       canMarkAllBotsViewed:

@@ -1,4 +1,5 @@
 import type { IoniconName } from '@/components/icons/IonIcon';
+import { resolveKeyPressState } from '@/components/keyPress';
 
 export type RoomActionAudience = 'participant' | 'anyone';
 
@@ -21,10 +22,13 @@ export function resolveCommandActionState(input: {
   readonly pendingActionKey: string | null;
   readonly whenIdle: RoomActionState;
 }): RoomActionState {
-  if (!input.isSubmitting) return input.whenIdle;
-  return input.pendingActionKey === input.key
-    ? { kind: 'busy' }
-    : { kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON };
+  const press = resolveKeyPressState(
+    { inFlight: input.isSubmitting, pendingKey: input.pendingActionKey },
+    input.key,
+  );
+  if (press.loading) return { kind: 'busy' };
+  if (press.disabled) return { kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON };
+  return input.whenIdle;
 }
 
 /**

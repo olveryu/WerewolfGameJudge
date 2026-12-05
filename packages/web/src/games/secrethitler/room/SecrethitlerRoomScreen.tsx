@@ -34,6 +34,7 @@ import { RoomShell } from '@/features/room/components/RoomShell';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
+import { commandKeyPress } from '@/features/room/model/commandKeyPress';
 import { formatSettleCountdown } from '@/features/room/model/formatCountdown';
 import type { RoomBoardStatusModel } from '@/features/room/model/RoomBoardStatus';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
@@ -59,6 +60,7 @@ import {
   type SecrethitlerRoomScreenState,
   useSecrethitlerRoomState,
 } from './hooks/useSecrethitlerRoomState';
+import { SECRETHITLER_ACTION_KEYS } from './secrethitlerActionKeys';
 import { SecrethitlerActionSheet } from './SecrethitlerActionSheet';
 import { SecrethitlerMatchDetails } from './SecrethitlerHistory';
 import {
@@ -259,6 +261,7 @@ export function SecrethitlerPublicResult({
     | 'controlledSeat'
     | 'isHost'
     | 'isSubmitting'
+    | 'pendingActionKey'
     | 'submit'
   >;
 }) {
@@ -278,6 +281,13 @@ export function SecrethitlerPublicResult({
     throw new Error('Secret Hitler public vote result is missing from the view model');
   if (view.voteMode === 'public' && voteResult?.votes === null)
     throw new Error('Secret Hitler public ballots are missing from the view model');
+  const retryKey = commandKeyPress(screen, SECRETHITLER_ACTION_KEYS.retrySettle, () =>
+    screen.submit(
+      '重新推进',
+      { type: 'secrethitler.phase.retrySettle' },
+      { actionKey: SECRETHITLER_ACTION_KEYS.retrySettle },
+    ),
+  );
   const policyLabel = (policy: 'liberal' | 'fascist') =>
     policy === 'liberal' ? '自由派' : '法西斯';
   return (
@@ -344,14 +354,7 @@ export function SecrethitlerPublicResult({
         remainingSeconds={remainingSeconds}
         isOverdue={isOverdue}
         isHost={screen.isHost}
-        isRetrying={screen.isSubmitting}
-        onRetry={() =>
-          void screen.submit(
-            '重新推进',
-            { type: 'secrethitler.phase.retrySettle' },
-            { actionKey: null },
-          )
-        }
+        retryKey={retryKey}
         waitingLabel="等待进入下一阶段…"
       />
     </DecisionDialog>
@@ -376,7 +379,7 @@ export function SecrethitlerInvestigationResult({
 }: {
   readonly screen: Pick<
     SecrethitlerRoomScreenState,
-    'viewModel' | 'submit' | 'controlledSeat' | 'isSubmitting'
+    'viewModel' | 'submit' | 'controlledSeat' | 'isSubmitting' | 'pendingActionKey'
   >;
 }) {
   // Acknowledging clears the result; the dialog leaves showing it.
@@ -387,19 +390,26 @@ export function SecrethitlerInvestigationResult({
   const view = shown.content;
   const result = view?.myInvestigation;
   if (view === null || result === null || result === undefined) return null;
-  const acknowledge = () =>
-    void screen.submit(
-      '确认调查结果',
-      { type: 'secrethitler.action.acknowledgeInvestigation' },
-      { controlledSeat: screen.controlledSeat, actionKey: null },
-    );
+  const acknowledge = commandKeyPress(
+    screen,
+    SECRETHITLER_ACTION_KEYS.acknowledgeInvestigation,
+    () =>
+      screen.submit(
+        '确认调查结果',
+        { type: 'secrethitler.action.acknowledgeInvestigation' },
+        {
+          controlledSeat: screen.controlledSeat,
+          actionKey: SECRETHITLER_ACTION_KEYS.acknowledgeInvestigation,
+        },
+      ),
+  );
   return (
     <DecisionDialog
       open={shown.open}
       onExitComplete={shown.onExitComplete}
       title="私密调查结果"
       requireConfirmation
-      onClose={acknowledge}
+      onClose={acknowledge.onClick}
       testId={TESTIDS.secrethitlerInvestigationResultDialog}
       titleTestId={TESTIDS.secrethitlerInvestigationResultTitle}
       actions={{
@@ -409,8 +419,9 @@ export function SecrethitlerInvestigationResult({
           size: 'md',
           confirm: {
             label: '知道了',
-            disabled: screen.isSubmitting,
-            onPress: acknowledge,
+            loading: acknowledge.loading,
+            disabled: acknowledge.disabled,
+            onPress: acknowledge.onClick,
             'data-testid': TESTIDS.secrethitlerInvestigationAcknowledge,
           },
         },

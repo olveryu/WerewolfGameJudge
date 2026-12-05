@@ -77,12 +77,19 @@ export interface PictionaryRoomScreenState {
   readonly session: PictionaryRoomSession;
   /** 平台单飞漏斗：阶段组件的玩家 / 房主命令都经此发出。 */
   readonly submit: ReadyRoomSession<PictionaryState, PictionaryPublicCommand>['submit'];
-  readonly isSubmitting: boolean;
+  /** The submit's in-flight state, read by each key through commandKeyPress. */
+  readonly submission: PictionaryCommandSubmission;
   /** 本局复盘的对话框 / 导出舞台，挂在房间的 gameOverlays。 */
   readonly reviewOverlay: ReactNode;
   /** 在某一册所在页打开本局复盘（画廊「分享本篇画册」）。 */
   readonly openReview: RoomReviewController['open'];
 }
+
+/** The room submission's in-flight state a Pictionary key reads (commandKeyPress). */
+export type PictionaryCommandSubmission = Pick<
+  ReadyRoomSession<PictionaryState, PictionaryPublicCommand>,
+  'isSubmitting' | 'pendingActionKey'
+>;
 
 export function usePictionaryRoomState({
   room,
@@ -208,7 +215,7 @@ export function usePictionaryRoomState({
     buildHostManagement: () =>
       createPictionaryHostManagement({
         state,
-        isCommandSubmitting: isSubmitting,
+        flight: { isSubmitting, pendingActionKey },
         capabilities,
         review: review.entry,
         startRound,
@@ -242,7 +249,7 @@ export function usePictionaryRoomState({
     isHost,
     session,
     submit,
-    isSubmitting,
+    submission: { isSubmitting, pendingActionKey },
     reviewOverlay: review.overlay,
     openReview: review.open,
   };

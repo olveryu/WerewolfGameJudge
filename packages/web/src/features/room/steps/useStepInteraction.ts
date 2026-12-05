@@ -64,7 +64,8 @@ export interface StepCardPickerModel {
     readonly label: string;
     readonly note: string;
     readonly isSubmitting: boolean;
-    readonly onConfirm: () => void;
+    /** Its promise keeps the sheet's confirm key busy until the command settles (DialogKeys). */
+    readonly onConfirm: () => Promise<unknown>;
   } | null;
 }
 
@@ -582,9 +583,11 @@ function buildCardPickerModel(input: {
             isSubmitting: state.isSubmitting,
             onConfirm: () => {
               state.setSubmitting(true);
-              // An undelivered command rejects after presenting its failure: the sheet stays open.
-              const settle = () => state.setSubmitting(false);
-              void submitSelection(action.key, { cardIndex }).then(settle, settle);
+              // An undelivered command rejects after presenting its failure: the sheet stays open
+              // and DialogKeys logs the rejection.
+              return submitSelection(action.key, { cardIndex }).finally(() =>
+                state.setSubmitting(false),
+              );
             },
           },
   };

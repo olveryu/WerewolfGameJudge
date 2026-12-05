@@ -5,10 +5,12 @@ import { type ReactNode, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { TextField } from '@/components/TextField';
+import { commandKeyPress } from '@/features/room/model/commandKeyPress';
 import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
 
 import type { DecryptoTask } from '../model/decryptoTask';
+import { DECRYPTO_ACTION_KEYS } from './decryptoActionKeys';
 import { DecryptoCodeDisplay } from './DecryptoCodeDisplay';
 import { DecryptoReference } from './DecryptoReference';
 import { DecryptoFooter, DecryptoTaskFrame } from './DecryptoTaskFrame';
@@ -34,18 +36,13 @@ export function DecryptoClueEntry({
   const inputId = useId();
   const missing = clues.filter((clue) => clue.trim() === '').length;
   const code = game.codes[team];
-  const isBusy = screen.isSubmitting || screen.isTakeoverLoading;
-  const submit = () => {
-    if (missing > 0) {
-      showNoticeToast('还不能提交', `还差 ${missing} 条提示没写`);
-      return;
-    }
-    void screen.submit(
+  const send = commandKeyPress(screen, DECRYPTO_ACTION_KEYS.cluesSubmit, () =>
+    screen.submit(
       '提交线索',
       { type: 'decrypto.clues.submit', clues: [clues[0], clues[1], clues[2]] },
-      { controlledSeat: screen.controlledSeat, actionKey: 'clues-submit' },
-    );
-  };
+      { controlledSeat: screen.controlledSeat, actionKey: DECRYPTO_ACTION_KEYS.cluesSubmit },
+    ),
+  );
   return (
     <DecryptoTaskFrame
       task={task}
@@ -59,10 +56,15 @@ export function DecryptoClueEntry({
             fullWidth
             size="lg"
             data-testid={TESTIDS.decryptoSubmitClues}
-            aria-disabled={missing > 0 || isBusy || undefined}
-            onClick={() => {
-              if (!isBusy) submit();
-            }}
+            {...send}
+            disabled={screen.isTakeoverLoading || send.disabled}
+            // Missing clues keep the key focusable: its press says what is still missing.
+            aria-disabled={missing > 0 || undefined}
+            onClick={
+              missing > 0
+                ? () => showNoticeToast('还不能提交', `还差 ${missing} 条提示没写`)
+                : send.onClick
+            }
           >
             提交线索
           </Button>

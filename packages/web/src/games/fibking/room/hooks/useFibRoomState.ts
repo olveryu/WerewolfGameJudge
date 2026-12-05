@@ -200,7 +200,7 @@ export function useFibRoomState({
   const redrawRound = () => {
     void submit('重新抽词', { type: 'fibking.roles.assign' }, { actionKey: 'redraw-round' });
   };
-  const restartGame = async () => {
+  const restartGame = () => {
     if (state.phase === 'lobby') throw new Error('Cannot restart FibKing from the lobby');
     const roundId =
       state.phase === 'preparing'
@@ -208,7 +208,7 @@ export function useFibRoomState({
         : state.phase === 'preparationFailed'
           ? state.preparationFailure.roundId
           : state.round.roundId;
-    await submit(
+    void submit(
       '重新开始',
       {
         type: 'fibking.game.restart',
@@ -308,7 +308,7 @@ export function useFibRoomState({
   });
   const hostManagement = createFibHostManagement({
     state,
-    isCommandSubmitting: isSubmitting,
+    flight: { isSubmitting, pendingActionKey },
     capabilities,
     startRound,
     markAllBotsViewed,

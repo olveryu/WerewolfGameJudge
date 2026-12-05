@@ -93,6 +93,8 @@ export interface SecrethitlerRoomScreenState {
   /** 平台单飞提交：座位动作由调用点显式传 `{ controlledSeat }`，房主命令不传。 */
   readonly submit: ReadyRoomSession<SecrethitlerState, SecrethitlerCommand>['submit'];
   readonly isSubmitting: boolean;
+  /** The `actionKey` of the command in flight (`commandKeyPress`). */
+  readonly pendingActionKey: string | null;
   readonly session: SecrethitlerRoomSession;
   /** 本局复盘弹窗、导出舞台与分享进度（平台 useRoomReview），放进房间 gameOverlays。 */
   readonly reviewOverlay: ReactNode;
@@ -238,7 +240,7 @@ export function useSecrethitlerRoomState(
       createSecrethitlerHostManagement({
         state,
         capabilities,
-        isSubmitting,
+        flight: { isSubmitting, pendingActionKey },
         submit,
         review: review.entry,
         onMusicSettings: () => {
@@ -306,6 +308,7 @@ export function useSecrethitlerRoomState(
     audioResume,
     submit,
     isSubmitting,
+    pendingActionKey,
     session,
     reviewOverlay: review.overlay,
     roleViewing: privateActions.roleViewing,

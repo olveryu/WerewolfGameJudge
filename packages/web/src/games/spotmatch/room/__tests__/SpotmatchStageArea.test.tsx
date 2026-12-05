@@ -60,7 +60,11 @@ function fixture() {
   const submit = vi.fn(
     async (_label: string, _command: SpotmatchCommand, _options?: ReadyRoomSubmitOptions) => true,
   );
-  const model = (current: SpotmatchState = state, isSubmitting = false) =>
+  const model = (
+    current: SpotmatchState = state,
+    isSubmitting = false,
+    pendingActionKey: string | null = null,
+  ) =>
     ({
       state: current,
       viewModel: getSpotmatchViewModel(current, 0),
@@ -68,6 +72,7 @@ function fixture() {
       controlledSeat: null,
       submit,
       isSubmitting,
+      pendingActionKey,
       shellModel: { connection: { status: { kind: 'live' } } },
     }) as unknown as SpotmatchRoomScreenState;
   const command = (wrongSide?: 'central' | 'own') => {
@@ -98,7 +103,9 @@ it.each([TESTIDS.spotmatchCentralCard, TESTIDS.spotmatchOwnCard])(
   'submits the same identity-bound match from %s with immediate single flight',
   (id) => {
     const game = fixture();
-    render(<SpotmatchStageArea screen={game.model()} assetsReady assetError={false} />);
+    const view = render(
+      <SpotmatchStageArea screen={game.model()} assetsReady assetError={false} />,
+    );
     expect(screen.getByRole('heading', { name: '桌面公共牌' })).toBeVisible();
     expect(screen.getByRole('heading', { name: '你的手牌' })).toBeVisible();
     const command = game.command();
@@ -106,6 +113,28 @@ it.each([TESTIDS.spotmatchCentralCard, TESTIDS.spotmatchOwnCard])(
       TESTIDS.spotmatchSymbol(command.symbolId),
     );
     fireEvent.click(button);
+    expect(game.submit).toHaveBeenCalledTimes(1);
+    expect(game.submit.mock.calls[0]?.[1]).toEqual(command);
+    const actionKey = game.submit.mock.calls[0]?.[2]?.actionKey;
+    expect(actionKey).toBe(`spotmatch-claim-${command.symbolId}`);
+    // The room submission now reports the claim in flight under that key.
+    view.rerender(
+      <SpotmatchStageArea
+        screen={game.model(undefined, true, actionKey)}
+        assetsReady
+        assetError={false}
+      />,
+    );
+    const sameSymbol = screen.getAllByTestId(TESTIDS.spotmatchSymbol(command.symbolId));
+    expect(sameSymbol).toHaveLength(2);
+    for (const target of sameSymbol) {
+      expect(target).toHaveAttribute('aria-busy', 'true');
+      expect(target).toHaveAttribute('aria-disabled', 'true');
+      expect(target).not.toBeDisabled();
+    }
+    const others = screen.getAllByRole('button').filter((target) => !sameSymbol.includes(target));
+    expect(others.length).toBeGreaterThan(0);
+    for (const target of others) expect(target).toBeDisabled();
     fireEvent.click(
       within(
         screen.getByTestId(
@@ -114,7 +143,6 @@ it.each([TESTIDS.spotmatchCentralCard, TESTIDS.spotmatchOwnCard])(
       ).getByTestId(TESTIDS.spotmatchSymbol(command.symbolId)),
     );
     expect(game.submit).toHaveBeenCalledTimes(1);
-    expect(game.submit.mock.calls[0]?.[1]).toEqual(command);
   },
 );
 

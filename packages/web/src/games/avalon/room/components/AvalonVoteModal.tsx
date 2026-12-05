@@ -11,6 +11,7 @@ import {
 
 import { ChoiceCard } from '@/components/ChoiceCard';
 import { DecisionDialog } from '@/components/DecisionDialog';
+import type { KeyPress } from '@/components/keyPress';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { PendingSeatsRow } from '@/features/room/components/PendingSeatsRow';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
@@ -26,15 +27,14 @@ const BALLOT_COPY: Readonly<Record<AvalonBallot, string>> = {
   reject: '反对',
 };
 
-/** 投票弹窗：大卡片点选/改票，意图上报调用方；提交中禁用防重复提交。 */
+/** 投票弹窗：大卡片点选/改票；每张卡与重新推进键都是房间命令键（commandKeyPress），在途时互锁。 */
 export function AvalonVoteModal({
   viewModel,
   remainingSeconds,
   isOverdue,
   isHost,
-  isSubmitting,
-  onVote,
-  onRetry,
+  voteKey,
+  retryKey,
   onClose,
 }: {
   /** The room while the dialog is open; null closes it (the last one stays while it exits). */
@@ -42,9 +42,10 @@ export function AvalonVoteModal({
   readonly remainingSeconds: number | null;
   readonly isOverdue: boolean;
   readonly isHost: boolean;
-  readonly isSubmitting: boolean;
-  readonly onVote: (vote: AvalonBallot) => void;
-  readonly onRetry: () => void;
+  /** The key that casts (or changes to) `vote`. */
+  readonly voteKey: (vote: AvalonBallot) => KeyPress;
+  /** The host's overdue-settle retry key. */
+  readonly retryKey: KeyPress;
   readonly onClose: () => void;
 }) {
   const shown = useOverlayContent(viewModel);
@@ -96,8 +97,7 @@ export function AvalonVoteModal({
         remainingSeconds={remainingSeconds}
         isOverdue={isOverdue}
         isHost={isHost}
-        isRetrying={isSubmitting}
-        onRetry={onRetry}
+        retryKey={retryKey}
         waitingLabel="等待推进…"
       />
       {instruction.canVote && (
@@ -106,17 +106,15 @@ export function AvalonVoteModal({
             label="赞成"
             imageSrc={avalonVoteApproveImage}
             isSelected={instruction.myBallot === 'approve'}
-            isDisabled={isSubmitting}
+            {...voteKey('approve')}
             testId={TESTIDS.avalonVoteApprove}
-            onClick={() => onVote('approve')}
           />
           <ChoiceCard
             label="反对"
             imageSrc={avalonVoteRejectImage}
             isSelected={instruction.myBallot === 'reject'}
-            isDisabled={isSubmitting}
+            {...voteKey('reject')}
             testId={TESTIDS.avalonVoteReject}
-            onClick={() => onVote('reject')}
           />
         </div>
       )}

@@ -15,6 +15,7 @@
 import './StageSettleRescue.css';
 
 import { Button } from '@/components/Button';
+import type { KeyPress } from '@/components/keyPress';
 import { TESTIDS } from '@/testids';
 import IconRefreshOutline from '~icons/ion/refresh-outline';
 
@@ -25,10 +26,11 @@ interface StageSettleRescueProps {
   readonly isOverdue: boolean;
   /** Only the host sees the retry button. */
   readonly isHost: boolean;
-  /** The room session's in-flight flag: the retry button shows busy while it is set. */
-  readonly isRetrying: boolean;
-  /** Submits the game's `<game>.phase.retrySettle` command. */
-  readonly onRetry: () => void;
+  /**
+   * The retry key, submitting the game's `<game>.phase.retrySettle` command through
+   * `commandKeyPress`: busy while its own command runs, held while another one does.
+   */
+  readonly retryKey: KeyPress;
   /** Per-game sentence shown once the countdown reaches zero. */
   readonly waitingLabel: string;
   readonly retryLabel?: string;
@@ -40,8 +42,7 @@ export function StageSettleRescue({
   remainingSeconds,
   isOverdue,
   isHost,
-  isRetrying,
-  onRetry,
+  retryKey,
   waitingLabel,
   retryLabel = '重新推进',
   waitingForHostLabel = '等待房主处理',
@@ -55,8 +56,7 @@ export function StageSettleRescue({
           <Button
             variant="soft"
             size="sm"
-            loading={isRetrying}
-            onClick={onRetry}
+            {...retryKey}
             data-testid={TESTIDS.stageSettleRescueRetryButton}
           >
             <IconRefreshOutline aria-hidden />

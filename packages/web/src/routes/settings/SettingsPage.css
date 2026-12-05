@@ -225,17 +225,17 @@
 }
 
 a.settings-entry:active,
-:active:not(:disabled) > .settings-entry {
+:active:not(:disabled, [aria-busy='true'][aria-disabled='true']) > .settings-entry {
   background: var(--color-surface-hover);
   box-shadow: var(--surface-inset-shadow);
   transform: translateY(var(--space-micro));
 }
 
-:disabled > .settings-entry {
+:is(:disabled, [aria-busy='true'][aria-disabled='true']) > .settings-entry {
   color: var(--color-text-secondary);
 }
 
-:disabled > .settings-entry .settings-entry-icon {
+:is(:disabled, [aria-busy='true'][aria-disabled='true']) > .settings-entry .settings-entry-icon {
   color: var(--color-text-muted);
 }
 

@@ -313,7 +313,7 @@ describe('createStoryRelayRoomShellModel', () => {
       const hostManagement = createStoryRelayHostManagement({
         state,
         capabilities: capabilities(),
-        isSubmitting: false,
+        flight: { isSubmitting: false, pendingActionKey: null },
         submit: vi.fn(),
         review: null,
       });

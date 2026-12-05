@@ -116,7 +116,6 @@ function WerewolfRoomContent(
     isHost,
     remainingSeconds,
     isOverdue,
-    submit,
     bgm,
     roleCard,
     audioResume,
@@ -128,6 +127,7 @@ function WerewolfRoomContent(
     mvpSelection,
     closeMvpSelection,
     isHostActionSubmitting,
+    retrySettleKey,
     reviewAccess,
     boardNominations,
   } = useWerewolfRoomState(props, isReadingRoomInformation);
@@ -296,10 +296,7 @@ function WerewolfRoomContent(
               remainingSeconds={remainingSeconds}
               isOverdue={isOverdue}
               isHost={isHost}
-              isRetrying={isHostActionSubmitting}
-              onRetry={() =>
-                void submit('重新推进', { type: 'werewolf.phase.retrySettle' }, { actionKey: null })
-              }
+              retryKey={retrySettleKey}
               waitingLabel="等待推进…"
             />
           ),
@@ -385,6 +382,7 @@ function WerewolfRoomContent(
               onExitComplete={reviewGrant.onExitComplete}
               seats={reviewAccess.grantSeats}
               currentAllowedSeats={state.nightReviewAllowedSeats ?? []}
+              isSubmitting={isHostActionSubmitting}
               onConfirm={reviewAccess.grantSeatsAccess}
               onClose={reviewAccess.closeGrant}
             />
@@ -414,9 +412,9 @@ function WerewolfRoomContent(
               myUserId={userId}
               isHost={isHost}
               isReadOnly={!isSetup}
-              onUpvote={boardNominations.upvote}
-              onWithdraw={boardNominations.withdraw}
-              onAdopt={boardNominations.adopt}
+              upvoteKey={boardNominations.upvoteKey}
+              withdrawKey={boardNominations.withdrawKey}
+              adoptKey={boardNominations.adoptKey}
               onClose={() => setIsNominationListOpen(false)}
             />
           )}

@@ -36,7 +36,7 @@ function renderPicker(
     players,
     isSubmitting: false,
     confirmLabel: '确认',
-    onConfirm: () => undefined,
+    onConfirm: () => Promise.resolve(),
     onClose: shell.onClose ?? (() => undefined),
     testIds: { modal: 'pick', row: (seat: number) => `pick-${seat}` },
   };

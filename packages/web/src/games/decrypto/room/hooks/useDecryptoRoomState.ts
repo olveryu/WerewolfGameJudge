@@ -57,6 +57,8 @@ export interface DecryptoRoomScreenState {
   /** 平台单飞提交：座位动作由调用点显式传 `{ controlledSeat }`，房主命令不传。 */
   readonly submit: ReadyRoomSession<DecryptoView, DecryptoCommand>['submit'];
   readonly isSubmitting: boolean;
+  /** The `actionKey` of the command in flight (`commandKeyPress`). */
+  readonly pendingActionKey: string | null;
   readonly isTakeoverLoading: boolean;
   /** The controlled seat has no private view yet (first read or a switched seat). */
   readonly isTakeoverMissing: boolean;
@@ -149,7 +151,7 @@ export function useDecryptoRoomState(
     createDecryptoHostManagement({
       state,
       capabilities,
-      isSubmitting,
+      flight: { isSubmitting, pendingActionKey },
       submit,
       review: review.entry,
     });
@@ -196,6 +198,7 @@ export function useDecryptoRoomState(
     isHost,
     submit,
     isSubmitting,
+    pendingActionKey,
     isTakeoverLoading: takeover.isLoading,
     isTakeoverMissing: takeover.isMissing,
     hasTakeoverError: takeover.hasError,

@@ -14,6 +14,7 @@ import { Button } from '@/components/Button';
 import { GameSettingsSection, GameSettingsSummary } from '@/components/GameSettings';
 import { PanelDialog } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { useKeyGroup } from '@/components/useKeyGroup';
 import { confirmAction } from '@/features/room/confirm';
 import { roomPath } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomLink } from '@/platform/realtime/types';
@@ -87,6 +88,9 @@ function createGameConfigScreen<
       ...(dialog === undefined ? {} : { onLeaveEdit: dialog.onClose }),
     });
     const summaryText = summary(state.config);
+    const keys = useKeyGroup<'submit'>('房间设置');
+    const submitKey = keys.key('submit', state.isEditMode ? '保存设置' : '创建房间', state.submit);
+    const resetKey = keys.step(state.reset);
     const form = (
       <>
         <GameConfigForm
@@ -116,9 +120,8 @@ function createGameConfigScreen<
         <Button
           size="lg"
           fullWidth
-          disabled={!state.canSubmit}
-          loading={state.isSubmitting}
-          onClick={state.submit}
+          {...submitKey}
+          disabled={!state.canSubmit || submitKey.disabled}
           data-testid={TESTIDS.gameConfigSubmit(gameType)}
         >
           {state.isEditMode ? '保存设置' : '创建房间'}
@@ -127,7 +130,8 @@ function createGameConfigScreen<
     );
     if (dialog !== undefined) {
       const requestClose = () => {
-        if (state.isSubmitting) return;
+        // Leaving mid-save would drop the save's outcome; the dialog stays until it settles.
+        if (keys.pending !== null) return;
         if (state.isDirty)
           confirmAction({
             label: '放弃修改？',
@@ -147,8 +151,8 @@ function createGameConfigScreen<
         >
           <div className="game-config-dialog-tools">
             <ConfigResetButton
-              onClick={state.reset}
-              disabled={!state.isEditAvailable || state.isSubmitting}
+              {...resetKey}
+              disabled={!state.isEditAvailable || resetKey.disabled}
               data-testid={TESTIDS.gameConfigReset(gameType)}
             />
           </div>

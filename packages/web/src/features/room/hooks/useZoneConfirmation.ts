@@ -1,6 +1,8 @@
 /** In-place confirmation for game flows that confirm a choice they just collected (a picked seat). */
 import { useCallback, useState } from 'react';
 
+import { useKeyGroup } from '@/components/useKeyGroup';
+
 import type { RoomZoneInteraction } from '../model/RoomActionZone';
 
 export interface ZoneConfirmationRequest {
@@ -17,12 +19,12 @@ export interface ZoneConfirmationRequest {
 interface PendingConfirmation {
   readonly anchorKey: string;
   readonly request: ZoneConfirmationRequest;
-  readonly isSubmitting: boolean;
 }
 
 /**
  * Holds one confirmation for the action zone. `anchorKey` names the context the question was asked
- * in (a round, a step): once it changes the question is dropped, never answered late.
+ * in (a round, a step): once it changes the question is dropped, never answered late. Its confirm
+ * key is a shared key group's (useKeyGroup): busy while the answer runs, cancel held meanwhile.
  */
 export function useZoneConfirmation(anchorKey: string): {
   readonly interaction: RoomZoneInteraction | null;
@@ -30,15 +32,20 @@ export function useZoneConfirmation(anchorKey: string): {
   readonly clear: () => void;
 } {
   const [pending, setPending] = useState<PendingConfirmation | null>(null);
+  const keys = useKeyGroup<'confirm'>('区域确认');
   const current = pending !== null && pending.anchorKey === anchorKey ? pending : null;
   if (pending !== null && current === null) setPending(null);
   const clear = useCallback(() => setPending(null), []);
   const ask = useCallback(
-    (request: ZoneConfirmationRequest) => setPending({ anchorKey, request, isSubmitting: false }),
+    (request: ZoneConfirmationRequest) => setPending({ anchorKey, request }),
     [anchorKey],
   );
   if (current === null) return { interaction: null, ask, clear };
   const { request } = current;
+  const confirmKey = keys.key('confirm', request.confirmLabel, async () => {
+    await request.onConfirm();
+    setPending((latest) => (latest?.request === request ? null : latest));
+  });
   return {
     ask,
     clear,
@@ -51,17 +58,12 @@ export function useZoneConfirmation(anchorKey: string): {
       body: request.body ?? null,
       tone: request.tone ?? 'default',
       confirmLabel: request.confirmLabel,
-      isSubmitting: current.isSubmitting,
+      isSubmitting: keys.pending !== null,
       onCancel: () => {
         setPending(null);
         request.onCancel?.();
       },
-      onConfirm: () => {
-        setPending({ ...current, isSubmitting: true });
-        void Promise.resolve(request.onConfirm()).finally(() =>
-          setPending((latest) => (latest?.request === request ? null : latest)),
-        );
-      },
+      onConfirm: confirmKey.onClick,
     },
   };
 }

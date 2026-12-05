@@ -26,7 +26,7 @@ export type AlertBody =
       readonly kind: 'prompt';
       readonly placeholder?: string;
       readonly defaultValue: string;
-      readonly onConfirm: (value: string) => void;
+      readonly onConfirm: (value: string) => void | Promise<unknown>;
     };
 
 export interface AlertConfig {
@@ -96,7 +96,12 @@ export function showAlertWithGeneration(
 /** Shows a prompt with a text input; `onConfirm` receives the trimmed value. */
 export function showPrompt(
   title: string,
-  options: { placeholder?: string; defaultValue?: string; onConfirm: (value: string) => void },
+  options: {
+    placeholder?: string;
+    defaultValue?: string;
+    /** A promise keeps 确定 busy and the prompt open until it settles (DialogKeys). */
+    onConfirm: (value: string) => void | Promise<unknown>;
+  },
 ): void {
   const { placeholder, defaultValue = '', onConfirm } = options;
   if (blocked) return;

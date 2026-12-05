@@ -8,6 +8,7 @@ import { ACCOUNT_ENTRY_CLASS, AccountAvatar } from '@/components/avatar/AccountA
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import { Pressable } from '@/components/Pressable';
+import { useKeyGroup } from '@/components/useKeyGroup';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { ANNOUNCEMENTS } from '@/config/announcements';
 import { APP_VERSION } from '@/config/version';
@@ -52,6 +53,8 @@ const HERO_ICONS =
 const HERO_OVERFLOW = GAME_CREATE_OPTIONS.length - HERO_ICONS.length;
 const ADMIN_TAP_COUNT = 5;
 const ADMIN_TAP_WINDOW_MS = 3000;
+/** The home keys that wait for sign-in: one at a time (useKeyGroup). */
+type HomeKey = 'create' | `create:${string}` | 'join' | 'recent';
 
 function displayNameOf(user: User): string {
   if (user.isAnonymous) return '匿名用户';
@@ -111,6 +114,17 @@ export function HomePage() {
     if (outcome === 'signedUp') void navigate('/settings');
     else if (outcome === 'signedIn') action();
   };
+
+  const keys = useKeyGroup<HomeKey>('首页');
+  /** A home key that runs `action` behind `requireAuth`: busy while the login dialog is open. */
+  const authKey = (key: HomeKey, label: string, action: () => void) =>
+    keys.key(key, label, () => requireAuth(action));
+
+  const createKey = authKey('create', '创建房间', () => {
+    void navigate('/games?purpose=create');
+  });
+  const joinKey = authKey('join', '进入房间', () => openDialog('join'));
+  const recentKey = authKey('recent', '最近房间', () => openDialog('recent'));
 
   const joinRoom = (roomCode: string) => {
     homeLog.info('Join room', { roomCode });
@@ -198,9 +212,9 @@ export function HomePage() {
               pressFeedback="face"
               fullWidth
 
-              disabled={authLoading}
+              {...createKey}
+              disabled={authLoading || createKey.disabled}
               data-testid={TESTIDS.homeCreateRoomButton}
-              onClick={() => void requireAuth(() => void navigate('/games?purpose=create'))}
             >
               <span className="home-hero">
                 <span className="home-hero-main">
@@ -229,35 +243,38 @@ export function HomePage() {
               </span>
             </Pressable>
 
-            {GAME_HOME_CREATE_OPTIONS.map((option) => (
-              <Pressable
-                key={option.gameType}
-                pressFeedback="face"
-                fullWidth
-                disabled={authLoading}
-                onClick={() =>
-                  void requireAuth(() => void navigate(gameConfigCreatePath(option.gameType)))
-                }
-              >
-                <span className="home-card">
-                  <option.Icon className="home-card-icon" aria-hidden />
-                  <span className="home-card-text">
-                    <span className="home-card-title">{option.displayName}</span>
-                    <span className="home-card-subtitle">{option.subtitle}</span>
+            {GAME_HOME_CREATE_OPTIONS.map((option) => {
+              const optionKey = authKey(`create:${option.gameType}`, option.displayName, () => {
+                void navigate(gameConfigCreatePath(option.gameType));
+              });
+              return (
+                <Pressable
+                  key={option.gameType}
+                  pressFeedback="face"
+                  fullWidth
+                  {...optionKey}
+                  disabled={authLoading || optionKey.disabled}
+                >
+                  <span className="home-card">
+                    <option.Icon className="home-card-icon" aria-hidden />
+                    <span className="home-card-text">
+                      <span className="home-card-title">{option.displayName}</span>
+                      <span className="home-card-subtitle">{option.subtitle}</span>
+                    </span>
+                    <IconChevronForward aria-hidden />
                   </span>
-                  <IconChevronForward aria-hidden />
-                </span>
-              </Pressable>
-            ))}
+                </Pressable>
+              );
+            })}
 
             <div className="home-actions">
               <Pressable
                 pressFeedback="face"
                 fullWidth
 
-                disabled={authLoading}
+                {...joinKey}
+                disabled={authLoading || joinKey.disabled}
                 data-testid={TESTIDS.homeEnterRoomButton}
-                onClick={() => void requireAuth(() => openDialog('join'))}
               >
                 <span className="home-action">
                   <IconLogInOutline className="home-action-icon" aria-hidden />
@@ -269,9 +286,9 @@ export function HomePage() {
                 pressFeedback="face"
                 fullWidth
 
-                disabled={authLoading || recentRooms.length === 0}
+                {...recentKey}
+                disabled={authLoading || recentRooms.length === 0 || recentKey.disabled}
                 data-testid={TESTIDS.homeReturnLastGameButton}
-                onClick={() => void requireAuth(() => openDialog('recent'))}
               >
                 <span className="home-action">
                   <IconTimeOutline className="home-action-icon" aria-hidden />

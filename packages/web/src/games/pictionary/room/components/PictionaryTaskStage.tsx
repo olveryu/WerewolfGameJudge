@@ -87,7 +87,7 @@ export function PictionaryTaskStage({
   controlledSeat,
   userId,
   submit,
-  isSubmitting,
+  submission,
   isExpired,
   autoSubmission,
 }: Omit<PictionaryTaskViewProps, 'task' | 'effectiveSeat'> & {
@@ -144,7 +144,7 @@ export function PictionaryTaskStage({
       task={task}
       effectiveSeat={effectiveSeat}
       submit={submit}
-      isSubmitting={isSubmitting}
+      submission={submission}
       controlledSeat={controlledSeat}
       isExpired={isExpired}
     />

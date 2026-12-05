@@ -1,16 +1,20 @@
 /**
  * Sheriff-election room orchestrator.
  *
- * Combines the pure authoritative-state projection with command callbacks and
- * one local submission mutex. It never predicts or mutates election state.
+ * Combines the pure authoritative-state projection with command callbacks. Every election command
+ * goes through the room's single-flight submission under its own `actionKey`; what is in flight is
+ * read back from that submission (`flight`), never tracked here a second time.
  */
 
 import type {
   GameState,
   WerewolfPublicCommand,
 } from '@game-judge/game-engine/games/werewolf/public';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 
+import type { KeyPress } from '@/components/keyPress';
+import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import type { RoomCommandFlight } from '@/features/room/model/hostManagementActions';
 import type { WerewolfSubmit } from '@/games/werewolf/model/WerewolfRoomSession';
 
 import {
@@ -18,7 +22,8 @@ import {
   type SheriffElectionViewModel,
 } from './sheriffElectionViewModel';
 
-export type SheriffElectionPendingAction =
+/** One election command, as far as its key is concerned (the ballot names its target). */
+export type SheriffElectionCommand =
   | { readonly kind: 'register' }
   | { readonly kind: 'cancelRegistration' }
   | { readonly kind: 'withdraw' }
@@ -26,15 +31,37 @@ export type SheriffElectionPendingAction =
   | { readonly kind: 'advance' }
   | { readonly kind: 'endBySelfDestruct' };
 
+/** The `actionKey` each election command submits with; its key reads the room flight by it. */
+export function sheriffActionKey(command: SheriffElectionCommand): string {
+  switch (command.kind) {
+    case 'vote':
+      return `sheriff-vote:${command.targetSeat ?? 'abstain'}`;
+    case 'cancelRegistration':
+      return 'sheriff-cancel-registration';
+    case 'endBySelfDestruct':
+      return 'sheriff-self-destruct';
+    case 'register':
+    case 'withdraw':
+    case 'advance':
+      return `sheriff-${command.kind}`;
+  }
+}
+
 export interface SheriffElectionPanelModel {
   readonly view: SheriffElectionViewModel;
   /** Remaining seconds of the armed settle countdown, or null when unarmed. */
   readonly remainingSeconds: number | null;
-  readonly pendingAction: SheriffElectionPendingAction | null;
+  /** The room's command in flight; every election key reads it (busy / blocked / idle). */
+  readonly flight: RoomCommandFlight;
   readonly register: () => Promise<void>;
   readonly cancelRegistration: () => Promise<void>;
   readonly withdraw: () => Promise<void>;
   readonly vote: (targetSeat: number | null) => Promise<void>;
+  /**
+   * The ballot key for `targetSeat` (null = abstain), bound to the room's flight: busy while its
+   * own vote runs, held while any other room command runs.
+   */
+  readonly voteKey: (targetSeat: number | null) => KeyPress;
   readonly advance: () => Promise<void>;
   readonly endBySelfDestruct: () => Promise<void>;
 }
@@ -50,13 +77,20 @@ interface UseSheriffElectionInput {
    * caller; failures are presented by the submission itself.
    */
   readonly submit: WerewolfSubmit;
+  /** The room's command in flight (`useReadyRoomSession`'s `isSubmitting` / `pendingActionKey`). */
+  readonly flight: RoomCommandFlight;
 }
 
 export function useSheriffElection(
   input: UseSheriffElectionInput,
 ): SheriffElectionPanelModel | null {
   const { effectiveSeat, gameState, isHost, remainingSeconds, submit } = input;
-  const [pendingAction, setPendingAction] = useState<SheriffElectionPendingAction | null>(null);
+  const { isSubmitting, pendingActionKey } = input.flight;
+  // Keyed on the two values, not the caller's object, so the model is stable between renders.
+  const flight = useMemo(
+    () => ({ isSubmitting, pendingActionKey }),
+    [isSubmitting, pendingActionKey],
+  );
   const view = useMemo(
     () =>
       createSheriffElectionViewModel({
@@ -69,24 +103,11 @@ export function useSheriffElection(
 
   const executeCommand = useCallback(
     async (
-      action: SheriffElectionPendingAction,
+      action: SheriffElectionCommand,
       label: string,
       command: WerewolfPublicCommand,
     ): Promise<void> => {
-      setPendingAction(action);
-      try {
-        const actionKey =
-          action.kind === 'vote'
-            ? null
-            : action.kind === 'cancelRegistration'
-              ? 'sheriff-cancel-registration'
-              : action.kind === 'endBySelfDestruct'
-                ? 'sheriff-self-destruct'
-                : `sheriff-${action.kind}`;
-        await submit(label, command, { actionKey });
-      } finally {
-        setPendingAction(null);
-      }
+      await submit(label, command, { actionKey: sheriffActionKey(action) });
     },
     [submit],
   );
@@ -125,6 +146,13 @@ export function useSheriffElection(
       }),
     [executeCommand],
   );
+  const voteKey = useCallback(
+    (targetSeat: number | null): KeyPress =>
+      commandKeyPress(flight, sheriffActionKey({ kind: 'vote', targetSeat }), () =>
+        vote(targetSeat),
+      ),
+    [flight, vote],
+  );
   return useMemo(
     () =>
       view === null
@@ -132,11 +160,12 @@ export function useSheriffElection(
         : {
             view,
             remainingSeconds,
-            pendingAction,
+            flight,
             register,
             cancelRegistration,
             withdraw,
             vote,
+            voteKey,
             advance,
             endBySelfDestruct,
           },
@@ -144,11 +173,12 @@ export function useSheriffElection(
       advance,
       cancelRegistration,
       endBySelfDestruct,
-      pendingAction,
+      flight,
       register,
       remainingSeconds,
       view,
       vote,
+      voteKey,
       withdraw,
     ],
   );

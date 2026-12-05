@@ -7,7 +7,7 @@ import { loadClientProductUi } from '@/features/product/loadClientProductUi';
 import { ShardExchangePage } from '@/routes/shardExchange/ShardExchangePage';
 import { showAlert } from '@/utils/alert';
 
-const mocks = vi.hoisted(() => ({ exchange: vi.fn() }));
+const mocks = vi.hoisted(() => ({ exchange: vi.fn(() => Promise.resolve()) }));
 
 vi.mock('@/utils/alert', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/utils/alert')>()),
@@ -20,7 +20,7 @@ vi.mock('@/features/gacha/queries/useGachaQuery', () => ({
   useGachaStatusQuery: () => ({ data: { shards: 100_000 }, isLoading: false }),
 }));
 vi.mock('@/features/gacha/queries/gachaMutations', () => ({
-  useExchangeShardMutation: () => ({ mutate: mocks.exchange, isPending: false }),
+  useExchangeShardMutation: () => ({ mutateAsync: mocks.exchange, isPending: false }),
   usePendingGachaOperation: () => ({ pendingOperation: null, confirmRecovery: vi.fn() }),
 }));
 vi.mock('@/features/product/components/ResidentPreview', () => ({

@@ -4,6 +4,7 @@ import {
 } from '@game-judge/game-engine/games/spotmatch/public';
 import { useMemo } from 'react';
 
+import { busyKeyAttributes, type KeyPress } from '@/components/keyPress';
 import type { RoomStageHudRenderer } from '@/features/room/components/RoomStageHud';
 import { RoomStagePanel } from '@/features/room/components/RoomStagePanel';
 import { usePrefersReducedMotion } from '@/scene/usePrefersReducedMotion';
@@ -26,7 +27,8 @@ interface SpotmatchPlayBoardProps {
   readonly playedCard: SpotmatchCard | null;
   readonly isOwnSuccess: boolean;
   readonly feedback: SpotmatchBoardFeedback;
-  readonly onSymbol: (symbolId: number) => void;
+  /** A symbol's key, bound to the claim command it submits (commandKeyPress). */
+  readonly symbolKey: (symbolId: number) => KeyPress;
   readonly disabled: boolean;
   readonly wrongSymbol: number | null;
   readonly matchedSymbol: number | null;
@@ -98,7 +100,7 @@ export function SpotmatchPlayBoard(props: SpotmatchPlayBoardProps) {
         <SymbolCard
           card={central}
           kind="central"
-          onSymbol={top === null ? null : props.onSymbol}
+          symbolKey={top === null ? null : props.symbolKey}
           disabled={props.disabled}
           wrongSymbol={props.wrongSymbol}
           matchedSymbol={props.matchedSymbol}
@@ -121,7 +123,7 @@ export function SpotmatchPlayBoard(props: SpotmatchPlayBoardProps) {
           <SymbolCard
             card={top}
             kind="own"
-            onSymbol={props.onSymbol}
+            symbolKey={props.symbolKey}
             disabled={props.disabled}
             wrongSymbol={props.wrongSymbol}
             matchedSymbol={null}
@@ -133,7 +135,7 @@ export function SpotmatchPlayBoard(props: SpotmatchPlayBoardProps) {
           <SymbolCard
             card={playedCard}
             kind="effect"
-            onSymbol={null}
+            symbolKey={null}
             disabled
             wrongSymbol={null}
             matchedSymbol={props.matchedSymbol}
@@ -146,14 +148,14 @@ export function SpotmatchPlayBoard(props: SpotmatchPlayBoardProps) {
 
 function SymbolCard({
   card,
-  onSymbol,
+  symbolKey,
   disabled,
   kind,
   wrongSymbol,
   matchedSymbol,
 }: {
   readonly card: SpotmatchCard;
-  readonly onSymbol: ((symbolId: number) => void) | null;
+  readonly symbolKey: ((symbolId: number) => KeyPress) | null;
   readonly disabled: boolean;
   readonly kind: 'central' | 'own' | 'effect';
   readonly wrongSymbol: number | null;
@@ -190,7 +192,7 @@ function SymbolCard({
           const art = (
             <img
               src={symbol.url}
-              alt={onSymbol === null ? symbol.name : ''}
+              alt={symbolKey === null ? symbol.name : ''}
               style={{ width: `${layout.scale}%`, transform: `rotate(${layout.rotation}deg)` }}
               draggable={false}
             />
@@ -200,11 +202,21 @@ function SymbolCard({
             top: `${layout.y}%`,
           };
           const className = `spotmatch-symbol${wrongSymbol === symbolId ? ' spotmatch-symbol--wrong' : ''}${matchedSymbol === symbolId ? ' spotmatch-symbol--matched' : ''}`;
-          return onSymbol === null ? (
-            <span key={symbolId} className={className} style={style} data-symbol-id={symbolId}>
-              {art}
-            </span>
-          ) : (
+          if (symbolKey === null) {
+            return (
+              <span key={symbolId} className={className} style={style} data-symbol-id={symbolId}>
+                {art}
+              </span>
+            );
+          }
+          const press = symbolKey(symbolId);
+          const busy = busyKeyAttributes({
+            loading: press.loading,
+            onClick: press.onClick,
+            ariaBusy: undefined,
+            ariaDisabled: undefined,
+          });
+          return (
             <button
               key={symbolId}
               type="button"
@@ -213,8 +225,10 @@ function SymbolCard({
               data-testid={TESTIDS.spotmatchSymbol(symbolId)}
               aria-label={symbol.name}
               data-symbol-id={symbolId}
-              disabled={disabled}
-              onClick={() => onSymbol(symbolId)}
+              disabled={disabled || press.disabled}
+              aria-busy={busy.ariaBusy}
+              aria-disabled={busy.ariaDisabled}
+              onClick={busy.onClick}
             >
               {art}
             </button>

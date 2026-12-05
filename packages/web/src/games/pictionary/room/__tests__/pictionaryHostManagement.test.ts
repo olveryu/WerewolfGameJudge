@@ -93,7 +93,7 @@ function build(state: PictionaryState, review: RoomReviewEntry | null = null) {
   const model = createPictionaryHostManagement({
     state,
     capabilities,
-    isCommandSubmitting: false,
+    flight: { isSubmitting: false, pendingActionKey: null },
     review,
     startRound: vi.fn(),
     restartRound,

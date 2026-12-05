@@ -24,6 +24,7 @@ import { Checkbox } from '@/components/Checkbox';
 import { PanelDialog } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { useKeyGroup } from '@/components/useKeyGroup';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { useAuthContext } from '@/contexts/AuthContext';
 import type { GameConfigDialog } from '@/features/room/config/createGameConfigScreen';
@@ -234,7 +235,13 @@ function ToolboxConfigPage({
     ...(dialog === undefined ? {} : { onLeaveEdit: dialog.onClose }),
   });
   const isDirty = JSON.stringify(submittedConfig()) !== JSON.stringify(initial.config);
-  const isLocked = submission.isSubmitting || !isEditAvailable;
+  const keys = useKeyGroup<'submit'>('房间设置');
+  const submitKey = keys.key(
+    'submit',
+    params.mode === 'edit' ? '保存设置' : '创建房间',
+    submission.submit,
+  );
+  const isLocked = keys.pending !== null || !isEditAvailable;
   const body = (
     <div className="toolbox-config">
       <ToolOptions
@@ -287,11 +294,13 @@ function ToolboxConfigPage({
       <Button
         size="lg"
         fullWidth
+        {...submitKey}
         disabled={
-          (params.mode === 'create' && tools.length === 0) || isIdentityMissing || !isEditAvailable
+          (params.mode === 'create' && tools.length === 0) ||
+          isIdentityMissing ||
+          !isEditAvailable ||
+          submitKey.disabled
         }
-        loading={submission.isSubmitting}
-        onClick={submission.submit}
         data-testid={TESTIDS.gameConfigSubmit('toolbox')}
       >
         {params.mode === 'edit' ? '保存设置' : '创建房间'}
@@ -301,7 +310,8 @@ function ToolboxConfigPage({
   const footer = <div className="toolbox-config-footer">{actions}</div>;
   if (dialog !== undefined) {
     const requestClose = () => {
-      if (submission.isSubmitting) return;
+      // Leaving mid-save would drop the save's outcome; the dialog stays until it settles.
+      if (keys.pending !== null) return;
       if (isDirty)
         confirmAction({
           label: '放弃修改？',

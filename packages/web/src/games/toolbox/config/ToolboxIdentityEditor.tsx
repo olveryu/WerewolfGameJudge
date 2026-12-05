@@ -241,12 +241,19 @@ function ToolboxIdentitySetupFooter({
           value: draft.cardsPerPlayer,
           onChangeText: (cardsPerPlayer) => setup.update({ ...draft, cardsPerPlayer }),
         }}
-        onDecrement={() => step(-1)}
-        onIncrement={() => step(1)}
-        isDecrementDisabled={isDisabled || !isPerPlayerValid || perPlayer <= 1}
-        isIncrementDisabled={
-          isDisabled || !isPerPlayerValid || perPlayer >= TOOLBOX_IDENTITY_LIMITS.maxCardsPerPlayer
-        }
+        decrementKey={{
+          loading: false,
+          disabled: isDisabled || !isPerPlayerValid || perPlayer <= 1,
+          onClick: () => step(-1),
+        }}
+        incrementKey={{
+          loading: false,
+          disabled:
+            isDisabled ||
+            !isPerPlayerValid ||
+            perPlayer >= TOOLBOX_IDENTITY_LIMITS.maxCardsPerPlayer,
+          onClick: () => step(1),
+        }}
         decrementLabel={`减少${cardCountLabel}`}
         incrementLabel={`增加${cardCountLabel}`}
         testId={TESTIDS.gameConfigField('toolbox', 'cardsPerPlayer')}
