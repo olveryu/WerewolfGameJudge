@@ -2,9 +2,10 @@
  * Contract test: players are told about card packs, never about the retired tickets.
  *
  * Every finished game now gives one normal card pack (`GAME_NORMAL_PACKS`), the daily target and
- * level-ups give golden packs. The ticket wording (「n 次普通抽奖」「金色抽奖」「抽奖券」) must not
- * come back on any player-facing surface — rules screens, results, toasts, the generator templates
- * that distribute those surfaces — nor in the design docs those surfaces are written from. Copy
+ * level-ups give golden packs. The ticket wording (「n 次普通抽奖」「金色抽奖」「抽奖券」, and any
+ * 「抽奖」 but the old-draw replay's 「上次的抽奖」) must not come back on any player-facing
+ * surface — rules screens, results, toasts, the generator templates that distribute those
+ * surfaces — nor in the design docs those surfaces are written from. Copy
  * that states a reward count interpolates it from the engine (`features/gacha/packRewardCopy.ts`).
  *
  * Exempt: the release history (`config/announcements.ts`), which records what each past version
@@ -26,7 +27,7 @@ const SCAN_ROOTS = [
 const EXEMPT_PATHS = new Set(['packages/web/src/config/announcements.ts']);
 const EXEMPT_DIRECTORIES = ['docs/archive'];
 
-const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.ts.tmpl', '.tsx.tmpl', '.md'];
+const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.ts.tmpl', '.tsx.tmpl', '.md', '.md.tmpl'];
 
 const FORBIDDEN_PATTERNS: readonly { readonly pattern: RegExp; readonly label: string }[] = [
   {
@@ -36,6 +37,9 @@ const FORBIDDEN_PATTERNS: readonly { readonly pattern: RegExp; readonly label: s
   { pattern: /(普通|金色|黄金)(抽奖|扭蛋)/, label: 'normal/golden ticket draw' },
   { pattern: /次普通/, label: '「次普通」 ticket count' },
   { pattern: /(抽奖|抽卡|扭蛋)(券|机会)/, label: 'draw ticket or chance' },
+  // The one draw left is the retired one: the gacha page's replay of an unfinished old draw
+  // (「上次的抽奖」) and its docs. Any other 「抽奖」 is the old reward speaking.
+  { pattern: /(?<!上次的)抽奖/, label: 'bare 「抽奖」 outside the old-draw replay' },
 ];
 
 function isTestFile(path: string): boolean {
