@@ -49,7 +49,7 @@
 | 入口 JS     | 生产 `index-5f658738….js`：8,460,150 字节，gzip 后 2,083,744 字节；CDN 返回 `Cache-Control: max-age=86400`                                                                                                        | 2026-11-08 实测生产 CDN                                         |
 | 启动包构成  | 应用代码 37.3%；Reanimated + worklets + gesture-handler 10.1%；Sentry 7.0%；拼音库 pinyin-pro 5.7%（只有瞎掰王用）；Skia JS 4.5%；react-native-web 3.3%；React + react-dom 2.4%；html2canvas 2.4%（只在分享时用） | 本地构建的入口包按源码映射统计                                  |
 | WASM        | `canvaskit.wasm.gz` 3,246,373 字节（解压后约 8 MB）                                                                                                                                                               | 同上；[ci.yml](../.github/workflows/ci.yml) 的发布步骤          |
-| Skia 使用面 | 24 个生产文件：翻牌特效（14 种中 11 种直接用 Skia）与阵营通用特效、画板、扭蛋机、着色器预热                                                                                                                       | `@shopify/react-native-skia` 引用                               |
+| Skia 使用面 | 24 个生产文件：旧客户端翻牌特效（14 种中 11 种直接用 Skia；#552 已删）与阵营通用特效、画板、扭蛋机、着色器预热                                                                                                    | `@shopify/react-native-skia` 引用                               |
 | 常驻装饰    | 已迁到 CSS `@keyframes`：312 个动画节点的主线程占用从 49% 降到 16%，剩余成本是 Blink 在每个迭代边界的记账                                                                                                         | [loop-motion-design.md](archive/loop-motion-design.md) §7       |
 | 动画线程    | Reanimated 在 web 没有 UI 线程，shared value 动画在主线程逐帧执行                                                                                                                                                 | [loop-motion-design.md](archive/loop-motion-design.md) §1       |
 | 客户端规模  | 非测试代码约 14.4 万行：纯 TS 3.35 万行，只依赖 React 0.99 万行，依赖 React Native 10.1 万行（§7）                                                                                                                | 2026-11-08 统计                                                 |
@@ -296,9 +296,9 @@ flowchart TB
 
 **P0 基线与技术验证**（旧客户端仍在分支上；结束时做继续 / 停止判断）
 
-- 基线：从 `load_timing` 取分平台启动时间；在 iOS、中低端 Android、鸿蒙真机的微信里测现客户端的启动时间、INP、房间空闲主线程占用和翻牌特效帧时间。
+- 基线：从 `load_timing` 取分平台启动时间；在 iOS、中低端 Android、鸿蒙真机的微信里测现客户端的启动时间、INP、房间空闲主线程占用和翻牌特效帧时间（翻牌特效已由 #552 删除，开牌改为唯一的 CSS 开牌组件）。
 - 用遥测里的 UA 分布确定构建目标和最低支持版本。
-- Spike（Vite + React + PixiJS）：12 个 DOM 座位 + 场景层（移植 3 个最重的光效、1 个头像框、1 个宠物、1 个翻牌特效），在同一批真机上对比；同时确定 §5.3 的层级方案、图片 CORS，以及 SnapDOM 在 iOS 微信里的截图效果。
+- Spike（Vite + React + PixiJS）：12 个 DOM 座位 + 场景层（移植 3 个最重的光效、1 个头像框、1 个宠物、1 个翻牌特效；翻牌特效后已由 #552 删除），在同一批真机上对比；同时确定 §5.3 的层级方案、图片 CORS，以及 SnapDOM 在 iOS 微信里的截图效果。
 - 确定分支预览的业务域名和真机打开方式（§5.10）。
 - 继续条件：房间空闲主线程占用不超过基线的 1/3；场景层 p95 帧时间不超过 16.7 ms；INP p75 ≤ 200 ms；切后台和锁屏恢复后一切正常。
 
@@ -321,7 +321,7 @@ flowchart TB
 
 **P3 场景层 + 狼人杀**
 
-- 场景层正式版、装饰管线、翻牌特效、入座动画；狼人杀全部界面（夜晚流程、警长竞选、笔记、AI 聊天、复盘分享、旁白音频）。
+- 场景层正式版、装饰管线、翻牌特效（已由 #552 删除，开牌见 §5.3）、入座动画；狼人杀全部界面（夜晚流程、警长竞选、笔记、AI 聊天、复盘分享、旁白音频）。
 - 验收：17 个 `werewolf-*` 和 `room-narration`。
 
 **P4 其他游戏 + 产品页**
