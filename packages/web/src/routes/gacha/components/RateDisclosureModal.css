@@ -73,17 +73,3 @@
   line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
 }
-
-.rate-rule {
-  display: flex;
-  gap: var(--space-tight);
-  margin: 0 0 var(--space-small);
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-}
-
-.rate-rule-icon {
-  flex-shrink: 0;
-  color: var(--color-info);
-}

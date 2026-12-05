@@ -2,7 +2,9 @@ import type {
   SpotmatchState,
   SpotmatchViewModel,
 } from '@game-judge/game-engine/games/spotmatch/public';
+import { GAME_COMPLETION_REWARDS } from '@game-judge/game-engine/product/rewards';
 
+import { GAME_PACK_REWARD_TEXT } from '@/features/gacha/packRewardCopy';
 import { RoomRanking } from '@/features/room/components/RoomRanking';
 import { RoomStagePanel } from '@/features/room/components/RoomStagePanel';
 import { TESTIDS } from '@/testids';
@@ -50,7 +52,7 @@ export function SpotmatchResults({
       <p className="spotmatch-result-note">
         {state.round?.isTest
           ? '含机器人，不计战绩与奖励'
-          : '符合条件的玩家获得 5 XP 和 1 次普通抽奖'}
+          : `符合条件的玩家获得 ${GAME_COMPLETION_REWARDS.spotmatch.xpEarned} XP 和 ${GAME_PACK_REWARD_TEXT}`}
       </p>
     </section>
   );
