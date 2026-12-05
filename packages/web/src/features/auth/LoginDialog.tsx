@@ -225,9 +225,11 @@ export function LoginOptions({
       )}
 
       {onCancel && (
-        <Button variant="text" onClick={onCancel}>
-          取消
-        </Button>
+        <div className="login-text-keys">
+          <Button variant="text" onClick={onCancel}>
+            取消
+          </Button>
+        </div>
       )}
     </div>
   );
@@ -334,18 +336,22 @@ function EmailForm({
       <Button type="submit" loading={busy}>
         {busy ? '处理中' : isSignUp ? (request.signUpLabel ?? '注册') : '登录'}
       </Button>
-      {request.showToggleMode !== false && (
-        <Button
-          variant="text"
-          onClick={() => onStep({ kind: 'email', isSignUp: !isSignUp, email })}
-        >
-          {isSignUp ? '已有账号？去登录' : '没有账号？去注册'}
-        </Button>
-      )}
-      {!isSignUp && (
-        <Button variant="text" onClick={() => onStep({ kind: 'forgot', email })}>
-          忘记密码？
-        </Button>
+      {(request.showToggleMode !== false || !isSignUp) && (
+        <div className="login-text-keys">
+          {request.showToggleMode !== false && (
+            <Button
+              variant="text"
+              onClick={() => onStep({ kind: 'email', isSignUp: !isSignUp, email })}
+            >
+              {isSignUp ? '已有账号？去登录' : '没有账号？去注册'}
+            </Button>
+          )}
+          {!isSignUp && (
+            <Button variant="text" onClick={() => onStep({ kind: 'forgot', email })}>
+              忘记密码？
+            </Button>
+          )}
+        </div>
       )}
       <Button
         variant="secondary"
@@ -479,14 +485,16 @@ function ResetPasswordForm({ email, onStep }: { email: string; onStep: (step: St
       <Button type="submit" loading={resetPassword.isPending}>
         {resetPassword.isPending ? '重置中…' : '重置密码'}
       </Button>
-      <Button
-        variant="text"
-        disabled={resetPassword.isPending}
-        loading={forgotPassword.isPending}
-        onClick={() => void resend()}
-      >
-        没收到？重新发送
-      </Button>
+      <div className="login-text-keys">
+        <Button
+          variant="text"
+          disabled={resetPassword.isPending}
+          loading={forgotPassword.isPending}
+          onClick={() => void resend()}
+        >
+          没收到？重新发送
+        </Button>
+      </div>
       <Button variant="secondary" onClick={() => onStep({ kind: 'email', isSignUp: false, email })}>
         返回登录
       </Button>

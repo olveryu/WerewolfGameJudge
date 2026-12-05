@@ -1,0 +1,51 @@
+import { act, render, screen } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+
+import { LoginDialog } from '@/features/auth/LoginDialog';
+import { type LoginRequest, requestLogin } from '@/features/auth/loginRequests';
+
+vi.mock('@/contexts/AuthContext', () => ({
+  useAuthContext: () => ({ user: null, loading: false, error: null }),
+}));
+vi.mock('@/features/auth/authMutations', () => {
+  const mutation = () => ({ mutateAsync: vi.fn(), isPending: false });
+  return {
+    useSignOut: mutation,
+    useSignInAnonymously: mutation,
+    useSignInWithEmail: mutation,
+    useSignUpWithEmail: mutation,
+    useForgotPassword: mutation,
+    useResetPassword: mutation,
+  };
+});
+
+function openLogin(request: LoginRequest) {
+  const router = createMemoryRouter([{ path: '/', element: <LoginDialog /> }]);
+  render(<RouterProvider router={router} />);
+  act(() => {
+    void requestLogin(request);
+  });
+}
+
+describe('LoginDialog email form', () => {
+  it('opened straight into one fixed form, names the form only in the dialog title', async () => {
+    openLogin({
+      title: '绑定邮箱',
+      startWith: 'emailSignUp',
+      signUpLabel: '绑定',
+      showToggleMode: false,
+    });
+
+    expect(await screen.findByRole('dialog', { name: '绑定邮箱' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
+    expect(screen.getByRole('button', { name: '绑定' })).toBeInTheDocument();
+  });
+
+  it('keeps the form heading and the default label when the form can switch mode', async () => {
+    openLogin({ title: '登录', startWith: 'emailSignUp' });
+
+    expect(await screen.findByRole('heading', { level: 3, name: '注册账号' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '注册' })).toBeInTheDocument();
+  });
+});
