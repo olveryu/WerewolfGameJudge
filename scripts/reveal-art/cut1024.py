@@ -5,7 +5,8 @@
 and only then downscaled to the committed 512px; this is that pipeline line for line minus the
 final downscale, so a 1024px card portrait is the same painting as its 512px portrait. See README.
 Usage: cut1024.py <src> <out1024.webp|.png> [thr=238]
-(.webp: the shipped encoding, WebP quality 80 as scripts/process_avatars.py; .png: lossless, the
+(Byte-identical output needs the pinned versions in README (Pillow 13.0.0 / libwebp 1.6.0).
+.webp: the shipped encoding, WebP quality 80 as scripts/process_avatars.py; .png: lossless, the
 input of transfer1024.py.)"""
 import sys
 import numpy as np
