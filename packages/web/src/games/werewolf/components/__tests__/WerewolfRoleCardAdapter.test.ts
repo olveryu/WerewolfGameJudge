@@ -11,6 +11,7 @@ import {
 import {
   ROLE_DESCRIPTION_LABELS,
   ROLE_DESCRIPTION_ORDER,
+  type RoleDescriptionKey,
 } from '@/features/room/model/roleDescriptionFields';
 
 import {
@@ -70,7 +71,9 @@ describe('toWerewolfIdentityReveal disguise', () => {
 describe('toWerewolfDescriptionFields', () => {
   it('renders every non-empty engine section once, in the shared section order', () => {
     for (const roleId of getAllRoleIds()) {
-      const sections = getRoleStructuredDescription(roleId);
+      // Widened to the shared table's keys: werewolf has no 首夜信息 section, so that key reads empty.
+      const sections: Readonly<Partial<Record<RoleDescriptionKey, string>>> =
+        getRoleStructuredDescription(roleId);
       const expected = ROLE_DESCRIPTION_ORDER.flatMap((key) => {
         const content = sections[key];
         return content === undefined || content.length === 0

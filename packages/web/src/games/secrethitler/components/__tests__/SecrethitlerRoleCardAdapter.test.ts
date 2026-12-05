@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import { toRoleDescriptionFields } from '@/features/room/model/roleDescriptionFields';
+
 import { getRolePortrait } from '../../assets/roleAvatars';
 import {
   getSecrethitlerIdentityName,
   SECRETHITLER_ROLE_DETAILS,
   toRevealRoleData,
+  toSecrethitlerIdentityReveal,
 } from '../SecrethitlerRoleCardAdapter';
 
 describe('Secret Hitler role presentation', () => {
@@ -26,6 +29,30 @@ describe('Secret Hitler role presentation', () => {
         description: role.description,
       });
       expect(role.guideDescription).not.toBe('');
+    }
+  });
+
+  it('introduces every role through the shared section table, the win condition first', () => {
+    const copy = [
+      ['施行 5 张自由派政策，或处决希特勒。', '只知道自己的身份，不会获知其他玩家的身份。'],
+      [
+        '施行 6 张法西斯政策，或让希特勒在法西斯政策达到 3 张后当选总理。',
+        '互认范围由人数决定；应用会私下显示获准知道的法西斯阵营座位。',
+      ],
+      [
+        '施行 6 张法西斯政策，或在法西斯政策达到 3 张后当选总理。',
+        '5–6 人局能识别普通法西斯；7–10 人局不会获知其他法西斯玩家身份。',
+      ],
+    ];
+    expect(SECRETHITLER_ROLE_DETAILS.map((role) => role.description)).toEqual(
+      copy.map(([win, night]) => [
+        { label: '胜利条件', content: win, icon: 'trophy-outline', tone: 'success' },
+        { label: '首夜信息', content: night, icon: 'moon-outline', tone: 'default' },
+      ]),
+    );
+    for (const role of SECRETHITLER_ROLE_DETAILS) {
+      expect(role.description).toEqual(toRoleDescriptionFields(role.sections));
+      expect(toSecrethitlerIdentityReveal(role.id).role.description).toBe(role.description);
     }
   });
 
