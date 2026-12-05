@@ -328,8 +328,9 @@ its entrance runs. Every overlay shell (`DecisionDialog`, `AlertDialog`, `Picker
 (`lazyMount unmountOnExit`) plays the exit before it unmounts the content. A caller that shows
 data keeps the last value through the exit with `useOverlayContent` (`components/useOverlayContent.ts`:
 `open` is the value being non-null, `content` the held value, `onExitComplete` drops it), so
-closing, confirming and a phase moving on all play the same exit. A role card behind the reveal
-gate opens with `useRoleCardPresence` (`features/room/components/useRoleCardPresence.ts`).
+closing, confirming and a phase moving on all play the same exit. The identity reveal holds the
+revealed identity and seat through its exit with `useRevealHold`
+(`features/room/components/identityReveal/useRevealHold.ts`).
 
 Reduced motion follows Modern Web Guidance (`motion`): no global `animation-duration: 0.01ms`.
 Colour, background and shadow transitions always run. Movement (transform, translate, scale,
@@ -438,8 +439,8 @@ nested settings? → class 4.
 | 4 Panel  | `PanelDialog`    | long scrolling content, tabs, a form, nested settings                                                  | large centred panel with a fixed heading, a fixed tab row for tabs that split the whole panel (`PanelDialogTabBar`; tabs of one section stay in place as `TabList scope="section"`) and optional fixed footer; `presentation="side"` docks it full height against the inline-end edge from 840px (`SIDE_PANEL_MIN_VIEWPORT`) for a record's details | the close key (Escape with `dismissOnEscape`); `onClose: null` for a required step the room finishes itself                      |
 
 **Class 5, registered exceptions** (each a surface no class draws; listed in `DIALOG_PRIMITIVES`):
-the view-identity card (`RoleCardDialog`), the role reveal effects (end only when the effect
-completes), the gacha results, `MediaViewer`, the assistant window (one shared window for every
+the identity reveal (`IdentityRevealDialog`, one component for every game: a fixed sequence that
+cannot be skipped and ends only on 知道了), the gacha results, `MediaViewer`, the assistant window (one shared window for every
 game with an assistant), the drawing colour panel, and the native `select` inside `Select`.
 
 **The assistant bubble** goes wherever the user drags it (dragging is its only move) and stays there,
