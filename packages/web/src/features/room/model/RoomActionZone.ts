@@ -217,11 +217,13 @@ const ROLE_OF_STANDING = {
   emphasized: 'tonal',
   decline: 'secondary',
   available: 'secondary',
+  record: 'secondary',
 } as const satisfies Record<RoomPlayerStanding, RoomZoneKeyRole>;
 
 /** Whether a player action stands in the zone, and how; null sends it to the menu. */
 function resolvePlayerKeyRole(action: RoomPlayerAction): RoomZoneKeyRole | null {
-  if (action.standing !== 'awaited' && action.category !== 'player') return null;
+  if (action.standing !== 'awaited' && action.standing !== 'record' && action.category !== 'player')
+    return null;
   return ROLE_OF_STANDING[action.standing];
 }
 
@@ -385,9 +387,20 @@ function buildZoneSections(input: RoomActionZoneInput): readonly RoomZoneSection
   return sections;
 }
 
-/** The ids of every action standing in the zone; the menu leaves these out. */
+/**
+ * The ids of every action standing in the zone; the menu leaves these out. While the zone is hidden
+ * or an interaction holds it, the round's record (`standing: 'record'`) is not shown there, so the
+ * menu carries it instead.
+ */
 export function listRoomZoneKeyIds(input: RoomActionZoneInput): ReadonlySet<string> {
-  return new Set(buildZoneSections(input).flatMap((section) => section.keys.map((key) => key.id)));
+  const ids = buildZoneSections(input).flatMap((section) => section.keys.map((key) => key.id));
+  if (!input.isHidden && input.interaction === null) return new Set(ids);
+  const recordIds = new Set(
+    [...input.playerActions.actions, ...(input.playerActions.group?.actions ?? [])]
+      .filter((action) => action.standing === 'record')
+      .map((action) => playerZoneKeyId(action.key)),
+  );
+  return new Set(ids.filter((id) => !recordIds.has(id)));
 }
 
 /** Projects the room's action models into the action zone. */

@@ -162,3 +162,13 @@ export function secrethitlerInstruction(
       return { message: SECRETHITLER_END_COPY[state.phase.reason], action: null };
   }
 }
+
+/** The public match status and tracks wait until roles are viewed and first-night narration ends. */
+export function shouldShowMatchSummary(state: SecrethitlerState): boolean {
+  return (
+    state.phase.kind !== 'lobby' &&
+    state.phase.kind !== 'viewing' &&
+    state.phase.kind !== 'night' &&
+    !state.isAudioPlaying
+  );
+}

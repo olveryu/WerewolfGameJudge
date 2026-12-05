@@ -110,7 +110,11 @@ describe('createSheriffElectionPlayerActions', () => {
       key: 'sheriff-register',
       label: '报名上警',
     });
-    expect(dock.actions.map((action) => action.key)).toEqual(['viewRole', 'sheriff-register']);
+    expect(dock.actions.map((action) => action.key)).toEqual([
+      'viewRole',
+      'sheriff-register',
+      'sheriff-details',
+    ]);
     if (personalAction?.state.kind !== 'ready')
       throw new Error('Expected executable personal sheriff action');
     expect(personalAction.confirmation).toEqual({ title: '报名上警？' });
@@ -155,7 +159,7 @@ describe('createSheriffElectionPlayerActions', () => {
       openDetails: vi.fn(),
     });
 
-    expect(dock.actions.map((action) => action.key)).toEqual(['viewRole']);
+    expect(dock.actions.map((action) => action.key)).toEqual(['viewRole', 'sheriff-details']);
     expect(dock.message).toBe('按顺序发言中');
   });
 
@@ -197,7 +201,7 @@ describe('createSheriffElectionPlayerActions', () => {
       openDetails: vi.fn(),
     });
 
-    expect(dock.actions.map((action) => action.key)).toEqual(['viewRole']);
+    expect(dock.actions.map((action) => action.key)).toEqual(['viewRole', 'sheriff-details']);
     expect(dock.message).toBe('报名进行中');
   });
 
@@ -334,8 +338,8 @@ describe('createSheriffElectionPlayerActions', () => {
       label: '本局复盘',
       audience: 'anyone',
       icon: 'document-text-outline',
-      category: 'resource',
-      standing: 'available',
+      category: 'player',
+      standing: 'record',
       testID: TESTIDS.roomReviewOpenButton,
       opensDialog: true,
       state: { kind: 'blocked', reason: '房主尚未向你开放复盘' },
@@ -506,5 +510,28 @@ describe('createSheriffElectionPlayerActions', () => {
     }
     identity.state.onPress();
     expect(onViewRole).toHaveBeenCalledTimes(1);
+  });
+
+  it('stands the election’s details beside the personal action as a record that opens them', () => {
+    const openDetails = vi.fn();
+    const dock = createSheriffElectionPlayerActions({
+      election: createElection(),
+      roomTools: ROOM_TOOLS,
+      isHost: false,
+      isAudioPlaying: false,
+      openDetails,
+    });
+    const details = dock.actions.find((action) => action.key === 'sheriff-details');
+    expect(details).toMatchObject({
+      label: '警长详情',
+      audience: 'anyone',
+      category: 'player',
+      standing: 'record',
+      opensDialog: true,
+      testID: TESTIDS.sheriffDetailsButton,
+    });
+    if (details?.state.kind !== 'ready') throw new Error('Expected the details key to be ready');
+    details.state.onPress();
+    expect(openDetails).toHaveBeenCalledTimes(1);
   });
 });

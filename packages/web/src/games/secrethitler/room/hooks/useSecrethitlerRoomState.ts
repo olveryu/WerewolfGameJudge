@@ -54,7 +54,7 @@ import { SECRETHITLER_VOTE_IMAGES } from '@/games/secrethitler/assets/secrethitl
 import type { SecrethitlerAudioRuntime } from '@/games/secrethitler/audio/secrethitlerAudioRuntime';
 import type { SecrethitlerRoomSession } from '@/games/secrethitler/model/SecrethitlerRoomSession';
 
-import { SECRETHITLER_POWER_COPY } from '../secrethitlerPresentation';
+import { SECRETHITLER_POWER_COPY, shouldShowMatchSummary } from '../secrethitlerPresentation';
 import {
   createSecrethitlerHostManagement,
   createSecrethitlerRoomShellModel,
@@ -107,6 +107,11 @@ export interface SecrethitlerRoomScreenState {
     readonly seatHint: string | null;
   };
   readonly closeAction: () => void;
+  /** 公开对局信息（状态条、轨道、对局记录）是否已出现。 */
+  readonly showHistory: boolean;
+  /** 对局记录面板是否打开（行动区「对局记录」键打开）；公开信息收起时自动关闭。 */
+  readonly historyVisible: boolean;
+  readonly closeHistory: () => void;
 }
 
 /** 把当前就绪 session 绑定到房间壳控制器与命令上。 */
@@ -142,6 +147,9 @@ export function useSecrethitlerRoomState(
   });
   const { controlledSeat, effectiveSeat } = bots;
   const viewModel = isLobby ? null : getSecrethitlerViewModel(state, effectiveSeat);
+  const showHistory = viewModel !== null && shouldShowMatchSummary(state);
+  const [historyVisible, setHistoryVisible] = useState(false);
+  if (historyVisible && !showHistory) setHistoryVisible(false);
   const nightInteraction = useSecrethitlerNightInteraction({
     state,
     viewModel,
@@ -286,6 +294,7 @@ export function useSecrethitlerRoomState(
     nightMessage: nightInteraction.message,
     isSelecting: privateActions.isSelecting,
     isSubmitting,
+    onOpenHistoryPress: showHistory ? () => setHistoryVisible(true) : null,
   });
   return {
     state,
@@ -312,6 +321,9 @@ export function useSecrethitlerRoomState(
     actionModalOpen: privateActions.actionModalOpen,
     isSelecting: privateActions.isSelecting,
     closeAction: privateActions.closeAction,
+    showHistory,
+    historyVisible,
+    closeHistory: () => setHistoryVisible(false),
   };
 }
 

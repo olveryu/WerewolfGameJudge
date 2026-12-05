@@ -56,6 +56,7 @@ import {
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatTap';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
+import { buildRoundRecordAction } from '@/features/room/model/roundRecordAction';
 import {
   buildReviewHostAction,
   buildViewerReviewBottomButtons,
@@ -165,6 +166,8 @@ export interface SecrethitlerRoomShellModelInput extends Omit<
   readonly nightMessage: string | null;
   readonly isSelecting: boolean;
   readonly isSubmitting: boolean;
+  /** 打开对局记录；公开对局信息出现前（大厅、查看身份、首夜播报）为 null。 */
+  readonly onOpenHistoryPress: (() => void) | null;
 }
 
 export interface SecrethitlerHostManagementInput {
@@ -471,6 +474,17 @@ export function createSecrethitlerRoomShellModel(
         ...(input.review === null
           ? []
           : buildViewerReviewBottomButtons(input.review, input.viewer)),
+        // 对局记录：局中/终局的对局信息，行动区常驻次键（用户 2026-12-05）；选座时行动区独占。
+        ...(input.onOpenHistoryPress === null || input.isSelecting
+          ? []
+          : [
+              buildRoundRecordAction({
+                key: 'history',
+                label: '对局记录',
+                testID: TESTIDS.secrethitlerHistoryButton,
+                onPress: input.onOpenHistoryPress,
+              }),
+            ]),
       ],
     },
     controlledSeat: createControlledSeatModel({

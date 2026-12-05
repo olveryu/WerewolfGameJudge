@@ -423,7 +423,7 @@ describe('FibKing room adapter', () => {
           key: 'review',
           label: '本局复盘',
           audience: 'anyone',
-          category: 'resource',
+          category: 'player',
           testID: TESTIDS.roomReviewOpenButton,
           state: { kind: 'ready' },
         },

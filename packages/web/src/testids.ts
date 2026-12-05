@@ -271,6 +271,7 @@ export const TESTIDS = {
 
   // Secret Hitler vote / policy cards
   secrethitlerGameAction: 'secrethitler-game-action',
+  secrethitlerHistoryButton: 'secrethitler-history-button',
   secrethitlerActionModal: 'secrethitler-action-modal',
   secrethitlerVoteYes: 'secrethitler-vote-yes',
   secrethitlerNominationModal: 'secrethitler-nomination-modal',

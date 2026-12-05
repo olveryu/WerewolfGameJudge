@@ -24,7 +24,11 @@ import { avalonViewNightCommand } from '@/test-utils/avalonState';
 import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
 
 import { AVALON_GUIDANCE_MATRIX } from '../avalonGuidanceMatrix';
-import { type AvalonRoomShellModelInput, createAvalonRoomShellModel } from '../avalonRoomAdapter';
+import {
+  type AvalonRoomShellModelInput,
+  createAvalonHistorySummary,
+  createAvalonRoomShellModel,
+} from '../avalonRoomAdapter';
 
 type CommandContext = Parameters<typeof avalonEngine.decide>[2];
 
@@ -262,6 +266,8 @@ function bottomMessage(state: AvalonState, viewer: Viewer, seatedSeat = 2): stri
     // The room hook hands over a review entry once the game ended, none before.
     review: state.phase.kind === 'ended' ? { isEnabled: true, onPress: vi.fn() } : null,
     strikePickMode: false,
+    // The room hook hands over the round record once there is one to read.
+    onOpenHistoryPress: createAvalonHistorySummary(state) === null || isLobby ? null : vi.fn(),
     buildHostManagement: () => null,
     releaseBot: vi.fn(),
   };
