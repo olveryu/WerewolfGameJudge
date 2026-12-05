@@ -213,7 +213,7 @@ opened. Rewards never depend on an animation callback.
 
 Shown after a run of two or more packs (sample B3), with no entrance animation: title 「3 包 · 15
 张」 and 「新获得 n 件 · 碎片 +N」; the best two cards enlarged; then one row per rarity, highest
-first: name and count, up to six thumbnails then 「+n」, and 「新 n · ◆+N」. Keys 「收下」 (primary)
+first: name and count, up to five thumbnails then 「+n」, and 「新 n · ◆+N」. Keys 「收下」 (primary)
 and 「去装扮」. Log on every run's end: `pack chain finished` `{ packType, opened, planned, newCount,
 shards }` (taking the rest later reports `opened < planned`).
 

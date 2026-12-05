@@ -25,7 +25,7 @@ import { cardColorOf } from './packLook';
 /** The enlarged cards on top: the run's best, at most two. */
 const FEATURED_MAX = 2;
 /** Thumbnails a rarity row shows before folding the rest into 「+n」. */
-const ROW_THUMBS_MAX = 6;
+const ROW_THUMBS_MAX = 5;
 /** The two enlarged cards lie side by side, tilted apart (sample B3). */
 const FEATURED_SLOTS = [
   { x: -0.52, rot: -3 },

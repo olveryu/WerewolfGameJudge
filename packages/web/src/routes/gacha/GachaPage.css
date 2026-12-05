@@ -41,7 +41,8 @@
   max-width: var(--size-max-content-width);
   min-height: 0;
   margin: 0 auto;
-  padding: 0 var(--space-screen-h) calc(var(--space-large) + env(safe-area-inset-bottom));
+  padding: var(--space-medium) var(--space-screen-h)
+    calc(var(--space-large) + env(safe-area-inset-bottom));
   overflow-y: auto;
 }
 

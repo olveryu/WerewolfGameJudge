@@ -88,7 +88,7 @@ describe('PackSummary', () => {
     expect(rows.map((row) => row.dataset.rarity)).toEqual(['rare', 'common']);
     const [rareRow, commonRow] = rows;
     expect(rareRow).toHaveTextContent('◆+25');
-    expect(commonRow).toHaveTextContent('+6');
+    expect(commonRow).toHaveTextContent('+7');
     expect(commonRow).toHaveTextContent('新 8 · ◆+20');
   });
 
