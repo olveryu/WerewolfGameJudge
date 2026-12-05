@@ -125,10 +125,16 @@
   --size-identity-reveal-card-height: 312px;
   --size-identity-reveal-skill-height: 154px;
   --size-identity-reveal-confirm-width: 200px;
-  /* The reveal's design width (390px phone); a narrower screen shrinks the stage to fit. */
+  /* The reveal's design width (390px phone). A narrower screen narrows the stage to the screen;
+     nothing is scaled: the card, the type and the keys keep their sizes (small phones are not a
+     design target, packages/web/AGENTS.md), and only the left column gives up width. */
   --size-identity-reveal-stage-width: 390px;
-  /* The left column's width (the stage less the card, the page margin and the gap to the card). */
-  --size-identity-reveal-info-width: 142px;
+  /* The left column's width: what the card row leaves (read on the row's column, whose container
+     is the row: `cqi` is the row's width) less the card, the page margin either side and the gap
+     to the card. 142px on the 390px design; narrower, its text wraps inside it. */
+  --size-identity-reveal-info-width: calc(
+    100cqi - var(--size-identity-reveal-card-width) - var(--space-medium) * 2 - var(--space-small)
+  );
   /* The face-down deck the card is dealt from, and where its centre sits from the card's: the
      drop below it, and across to the middle of the card's row (read where it is used, on the
      row's card and deck, whose container is the row: `cqi` is the row's width). The deck is
