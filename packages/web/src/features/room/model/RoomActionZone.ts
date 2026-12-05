@@ -210,6 +210,16 @@ function assertPlayerGroup(input: RoomActionZoneInput): void {
       [group.key],
     );
   }
+  // A group is one step's choices; what the viewer looks up stands in the zone's last section.
+  const references = group.actions.filter((action) => action.standing === 'reference');
+  if (references.length > 0) {
+    throw roomInvariantError(
+      'Player group holds a reference action',
+      zoneScope(input),
+      'player-group-reference',
+      references.map((action) => action.key),
+    );
+  }
 }
 
 /**

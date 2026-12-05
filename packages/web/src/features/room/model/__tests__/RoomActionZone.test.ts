@@ -344,6 +344,21 @@ describe('buildRoomActionZone', () => {
       },
     });
     expect(() => buildRoomActionZone(single)).toThrow('fewer than two actions');
+    const referenceInGroup = input({
+      playerActions: {
+        message: null,
+        progress: null,
+        actions: [],
+        group: {
+          key: 'g',
+          label: '分组',
+          audience: 'participant',
+          isPending: true,
+          actions: [player('a'), player('b', { standing: 'reference' })],
+        },
+      },
+    });
+    expect(() => buildRoomActionZone(referenceInGroup)).toThrow('holds a reference action');
     const emptyReason = input({
       playerActions: {
         message: null,

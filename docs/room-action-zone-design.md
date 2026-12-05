@@ -707,16 +707,17 @@ export interface RoomShellModel {
 3. 本地确认（某个带 `confirmation` 的键被按下，见 §6.4）→ `interaction`（confirm）。
 4. 组玩家段：
    - 主键：`playerActions.actions` 里 `standing === 'awaited'` 的；组内行动同样按 `standing` 查表。
-   - 次键：`playerActions.actions` 里 `category === 'player'` 且 `standing` 不是 `awaited` 的。
+   - 次键：`playerActions.actions` 里 `category === 'player'` 且 `standing` 不是 `awaited`、也不是 `reference` 的。
    - 标题：有 `group` 用 `group.label`；否则用 `input.step.title`（`input.step` 来自游戏必传的 `stepHeading`，没有当前步骤时显式为 null）；该段立绘为 `input.step.portrait`。房主段的标题与立绘恒为 null。
 5. 组房主段（`hostManagement !== null`）：
    - `resolveHostTaskView` 的结果：`action` → 一个主键；`choice` → `primary` 一个主键加 `secondaries` 各一个次键；`message` → 消息加可选的逃生次键。
    - 再加 `pendingActionKeys` 里不在任务中的操作（次键），排在任务操作之前（沿用现在 `buildHostCards` 的顺序）。
    - 任务操作展开分组时，第一个子键继承任务操作的角色，其余为次键。
    - 键的角色：`category === 'danger'` → `danger-entry`；其余按上面声明。玩家段有主键时房主段主键降为次键。
-6. 两段都没有键、没有消息，且 `seatHint` 为 null → `absent`。
-7. 命令在途（`isSubmitting`）：用现有的 `resolveCommandActionState` 处理每个键的状态。
-8. 校验（构造错误抛 `InvariantError`，带游戏、阶段、步骤、规则名和相关 key）：键 id 重复；不可用原因是空字符串；`group.actions` 少于两个；分组 key 与行动 key 冲突；房主分组引用了不存在的操作。
+6. 组查阅段：`playerActions.actions` 里 `standing === 'reference'` 的（看过的身份卡、本局复盘、警长详情、对局记录），全部次键，排在最后，无标题；分组里不许出现 `reference`（`player-group-reference` 不变量）。
+7. 三段都没有键、没有消息，且 `seatHint` 为 null → `absent`。
+8. 命令在途（`isSubmitting`）：用现有的 `resolveCommandActionState` 处理每个键的状态。
+9. 校验（构造错误抛 `InvariantError`，带游戏、阶段、步骤、规则名和相关 key）：键 id 重复；不可用原因是空字符串；`group.actions` 少于两个；分组 key 与行动 key 冲突；房主分组引用了不存在的操作。
 
 **`buildRoomMenu(input)`：** 按 §4.2 的表生成分区。
 
