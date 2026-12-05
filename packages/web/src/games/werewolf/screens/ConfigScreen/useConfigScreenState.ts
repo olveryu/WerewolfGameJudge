@@ -141,6 +141,26 @@ interface UseConfigScreenStateParams {
   readonly keepNominationOpen?: boolean;
 }
 
+/** A slot's shown role: its chosen variant, or the base role when none was chosen. */
+function activeVariantOf(baseId: RoleId, variantOverrides: VariantOverrides): RoleId {
+  return variantOverrides[baseId] ?? baseId;
+}
+
+/** The role card's variant switch for a slot, or null when the slot has no variants. */
+function buildRoleInfoVariant(
+  baseId: RoleId,
+  variantOverrides: VariantOverrides,
+  onSelect: (variantId: RoleId) => void,
+): RoleCardVariant | null {
+  const { variants } = findRoleSlot(baseId);
+  if (variants === undefined || variants.length === 0) return null;
+  return {
+    ids: [baseId, ...variants],
+    active: activeVariantOf(baseId, variantOverrides),
+    onSelect,
+  };
+}
+
 export function useConfigScreenState({
   params,
   session,
@@ -265,10 +285,9 @@ export function useConfigScreenState({
 
   // ── Role info card (long-press any chip → RoleCardSimple with variant bar) ──
   const [roleInfoBaseId, setRoleInfoBaseId] = useState<RoleId | null>(null);
-  const roleInfoVariants =
-    roleInfoBaseId === null ? undefined : findRoleSlot(roleInfoBaseId).variants;
-  const roleInfoActiveVariant =
-    roleInfoBaseId === null ? undefined : (variantOverrides[roleInfoBaseId] ?? roleInfoBaseId);
+  /** The role the open card shows: the slot's chosen variant, or the base role itself. */
+  const roleInfoActiveVariant: RoleId | null =
+    roleInfoBaseId === null ? null : activeVariantOf(roleInfoBaseId, variantOverrides);
 
   /** Switch variant from within the RoleCardSimple pill bar. Variant choice only: board
    * membership is decided by the badge or the card's 加入板子 / 移出板子 button, never by
@@ -287,16 +306,9 @@ export function useConfigScreenState({
 
   /** The card's variant switch: the slot's base role and its variants, while the card is open. */
   const roleInfoVariant: RoleCardVariant | null =
-    roleInfoBaseId !== null &&
-    roleInfoActiveVariant !== undefined &&
-    roleInfoVariants !== undefined &&
-    roleInfoVariants.length > 0
-      ? {
-          ids: [roleInfoBaseId, ...roleInfoVariants],
-          active: roleInfoActiveVariant,
-          onSelect: handleRoleInfoVariantSelect,
-        }
-      : null;
+    roleInfoBaseId === null
+      ? null
+      : buildRoleInfoVariant(roleInfoBaseId, variantOverrides, handleRoleInfoVariantSelect);
 
   /**
    * Whether the role shown in the info card is on the board. Chip slots hold one copy
@@ -346,7 +358,7 @@ export function useConfigScreenState({
     handleClearSelection,
     selectedTemplateLabel,
     // Role info (with variant switching)
-    roleInfoId: roleInfoActiveVariant ?? null,
+    roleInfoId: roleInfoActiveVariant,
     roleInfoVariant,
     handleChipInfoPress: (key: string) => setRoleInfoBaseId(selectionKeyToRoleId(key)),
     handleCloseRoleInfo: () => setRoleInfoBaseId(null),
