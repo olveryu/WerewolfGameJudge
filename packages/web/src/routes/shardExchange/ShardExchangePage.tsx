@@ -248,7 +248,7 @@ export function ShardExchangePage() {
     if (pendingOperation === null || isExchanging) return;
     if (!confirmRecovery()) return;
     const { request } = pendingOperation;
-    if (request.operation === 'draw') {
+    if (request.operation !== 'exchange') {
       void navigate(gachaPath);
       return;
     }

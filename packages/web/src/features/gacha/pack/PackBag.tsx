@@ -14,18 +14,17 @@ import type { PackLook } from './packLook';
 export function applyPackLook(pack: HTMLElement, look: PackLook): void {
   const golden = look.packType === 'golden';
   const moon = golden ? 'gold-moon' : `${look.palette}-moon`;
+  /** Each entry publishes `--pack-<name>`. */
   const vars: Readonly<Record<string, string>> = {
-    '--pack-skin': `var(--gacha-pack-${look.palette}-skin)`,
-    '--pack-deep': `var(--gacha-pack-${look.palette}-deep)`,
-    '--pack-accent': golden
-      ? 'var(--gacha-pack-gold-text)'
-      : `var(--gacha-pack-${look.palette}-accent)`,
-    '--pack-moon-1': `var(--gacha-pack-${moon}-1)`,
-    '--pack-moon-2': `var(--gacha-pack-${moon}-2)`,
-    '--pack-moon-3': `var(--gacha-pack-${moon}-3)`,
-    '--pack-wordmark-chars': String([...look.gameName].length),
+    skin: `var(--gacha-pack-${look.palette}-skin)`,
+    deep: `var(--gacha-pack-${look.palette}-deep)`,
+    accent: golden ? 'var(--gacha-pack-gold-text)' : `var(--gacha-pack-${look.palette}-accent)`,
+    'moon-1': `var(--gacha-pack-${moon}-1)`,
+    'moon-2': `var(--gacha-pack-${moon}-2)`,
+    'moon-3': `var(--gacha-pack-${moon}-3)`,
+    'wordmark-chars': String([...look.gameName].length),
   };
-  for (const [name, value] of Object.entries(vars)) pack.style.setProperty(name, value);
+  for (const [name, value] of Object.entries(vars)) pack.style.setProperty(`--pack-${name}`, value);
 }
 
 /** The pack's spoken and printed name. */

@@ -32,7 +32,9 @@ export type PackChainView =
       readonly pack: GachaOpenResponse | null;
       readonly landed: boolean;
     }
-  | { readonly phase: 'summary' | 'review' | 'dismissed'; readonly chain: PackChain };
+  | { readonly phase: 'summary'; readonly chain: PackChain }
+  | { readonly phase: 'review'; readonly chain: PackChain }
+  | { readonly phase: 'dismissed'; readonly chain: PackChain };
 
 const IDLE: PackChainView = { phase: 'idle' };
 
@@ -41,7 +43,7 @@ function misuse(action: string, view: PackChainView): never {
 }
 
 /** Totals a run reports when it ends, and the summary shows. */
-export function chainTotals(chain: PackChain): {
+function chainTotals(chain: PackChain): {
   readonly newCount: number;
   readonly shards: number;
 } {
