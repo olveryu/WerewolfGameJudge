@@ -452,6 +452,8 @@ appTest.describe('Visual — fixed-state rooms', () => {
     await page.getByTestId(TESTIDS.secrethitlerGameAction).click();
     const view = page.getByTestId(TESTIDS.roomActionZoneConfirm);
     await expect(view).toHaveText('查看');
+    // The zone's confirm key ignores presses until it arms (e2e/helpers/README.md, undercover.spec.ts).
+    await expect(view).toHaveAttribute('data-armed', 'true');
     await view.click();
     await expect(page.getByTestId(TESTIDS.secrethitlerPolicyPeekModal)).toBeVisible();
     await expectPage(page, 'secrethitler-peek-dialog', { avatars: true });
