@@ -35,6 +35,7 @@ describe('DialogKeys', () => {
     expect(first).toHaveAttribute('data-variant', 'ghost');
     expect(second).toHaveTextContent('离开');
     expect(second).toHaveAttribute('data-variant', 'danger');
+    expect(second).not.toHaveAttribute('data-tone');
     expect(keyRow()).toHaveAttribute('data-layout', 'row');
   });
 
@@ -48,10 +49,10 @@ describe('DialogKeys', () => {
         }}
       />,
     );
-    expect(screen.getByRole('button', { name: '知道了' })).toHaveAttribute(
-      'data-variant',
-      'primary',
-    );
+    const key = screen.getByRole('button', { name: '知道了' });
+    expect(key).toHaveAttribute('data-variant', 'primary');
+    // The confirm's tone picks the variant; it is not Button's faction tone (which repaints the fill).
+    expect(key).not.toHaveAttribute('data-tone');
   });
 
   it('centres a lone way out', () => {
