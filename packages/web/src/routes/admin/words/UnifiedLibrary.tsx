@@ -204,7 +204,7 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
       `将为「${gameDisplayName(game)}」的「${stats.data?.categories.find((item) => item.id === action.category)?.name ?? action.category}」类别触发 ${action.count} 次补词，确定吗？`,
       {
         kind: 'confirm',
-        confirm: { label: '确定', tone: 'default', onPress: () => void trigger(action) },
+        confirm: { label: '确定', onPress: () => void trigger(action) },
         dismiss: CANCEL_KEY,
       },
     );

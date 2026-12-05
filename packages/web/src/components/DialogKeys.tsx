@@ -17,10 +17,12 @@ export type DialogKey = Omit<
   readonly onPress: () => void | Promise<void>;
   /** `data-testid` and other data attributes (React's DOM types leave them out). */
   readonly [dataAttribute: `data-${string}`]: string | undefined;
+  /**
+   * Button's `tone` is a faction fill; a dialog key never takes it. How the confirm key is drawn is
+   * the row's decision (`DialogKeysChoice.danger`), so no key object can carry it into Button.
+   */
+  readonly tone?: never;
 };
-
-/** The one filled key: the step itself (`danger`: a step that cannot be undone, drawn red). */
-export type DialogConfirm = DialogKey & { readonly tone: 'default' | 'danger' };
 
 /**
  * Which keys end a dialog: at most one filled key and one quiet way out, by type. Equal answers
@@ -28,8 +30,20 @@ export type DialogConfirm = DialogKey & { readonly tone: 'default' | 'danger' };
  * use this row (`DecisionActions` `auto`).
  */
 export type DialogKeysChoice =
-  | { readonly kind: 'confirm'; readonly confirm: DialogConfirm; readonly dismiss?: DialogKey }
-  | { readonly kind: 'dismiss'; readonly dismiss: DialogKey; readonly confirm?: never };
+  | {
+      readonly kind: 'confirm';
+      /** The one filled key: the step itself. */
+      readonly confirm: DialogKey;
+      readonly dismiss?: DialogKey;
+      /** A step that cannot be undone: the filled key is drawn red. */
+      readonly danger?: boolean;
+    }
+  | {
+      readonly kind: 'dismiss';
+      readonly dismiss: DialogKey;
+      readonly confirm?: never;
+      readonly danger?: never;
+    };
 
 /** A dialog's last row: the keys, their size and an optional caption above them. */
 export type DialogKeysSpec = {
@@ -77,23 +91,14 @@ export function DialogKeys({ keys }: { readonly keys: DialogKeysSpec }) {
   };
 
   const { confirm, dismiss } = keys;
-  // `tone` names the confirm's variant here; Button's own `tone` (a faction fill) must not get it.
-  const confirmKey = confirm === undefined ? undefined : withoutTone(confirm);
   return (
     <div className="dialog-keys">
       {keys.note !== undefined && <p className="dialog-keys-note">{keys.note}</p>}
       <div className="dialog-keys-row" data-layout={confirm === undefined ? 'quiet' : 'row'}>
         {dismiss !== undefined && render('dismiss', dismiss, 'ghost')}
-        {confirmKey !== undefined &&
-          render('confirm', confirmKey.key, confirmKey.tone === 'danger' ? 'danger' : 'primary')}
+        {confirm !== undefined &&
+          render('confirm', confirm, keys.danger === true ? 'danger' : 'primary')}
       </div>
     </div>
   );
-}
-
-function withoutTone({ tone, ...key }: DialogConfirm): {
-  readonly tone: DialogConfirm['tone'];
-  readonly key: DialogKey;
-} {
-  return { tone, key };
 }

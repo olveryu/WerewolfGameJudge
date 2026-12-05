@@ -405,7 +405,6 @@ export function SecrethitlerInvestigationResult({
           size: 'md',
           confirm: {
             label: '知道了',
-            tone: 'default',
             disabled: screen.isSubmitting,
             onPress: acknowledge,
             'data-testid': TESTIDS.secrethitlerInvestigationAcknowledge,

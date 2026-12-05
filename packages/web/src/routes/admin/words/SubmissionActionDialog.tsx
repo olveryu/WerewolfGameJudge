@@ -75,6 +75,7 @@ export function SubmissionActionDialog({
         keys: {
           kind: 'confirm',
           size: 'md',
+          danger: isDangerousAction,
           dismiss: { label: '取消', disabled: command.isPending, onPress: onClose },
           confirm: {
             label: command.isPending
@@ -82,7 +83,6 @@ export function SubmissionActionDialog({
               : request !== null && command.error !== null
                 ? '重试同一请求'
                 : `${title} (${confirmation.items.length})`,
-            tone: isDangerousAction ? 'danger' : 'default',
             type: 'submit',
             form: formId,
             loading: command.isPending,

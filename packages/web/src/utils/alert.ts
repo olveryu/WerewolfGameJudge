@@ -11,7 +11,7 @@ import type { DialogKey, DialogKeysChoice } from '@/components/DialogKeys';
 /** 「知道了」: acknowledges an informational alert. */
 export const ACKNOWLEDGE_KEYS: DialogKeysChoice = {
   kind: 'confirm',
-  confirm: { label: '知道了', tone: 'default', onPress: () => undefined },
+  confirm: { label: '知道了', onPress: () => undefined },
 };
 /** 「取消」: closes the alert without acting. */
 export const CANCEL_KEY: DialogKey = { label: '取消', onPress: () => undefined };
@@ -73,7 +73,7 @@ export function dismissAlert(expectedGeneration: number): void {
 /** The default keys: a single 确定. */
 const OK_KEYS: DialogKeysChoice = {
   kind: 'confirm',
-  confirm: { label: '确定', tone: 'default', onPress: () => undefined },
+  confirm: { label: '确定', onPress: () => undefined },
 };
 
 /** Shows an alert; defaults to a single 确定 key. Dropped while alerts are blocked. */

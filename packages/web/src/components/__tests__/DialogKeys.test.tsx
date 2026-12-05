@@ -1,7 +1,7 @@
 /** DialogKeys: a dialog's last row — the quiet way out first, the one filled step last. */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-import { DialogKeys, type DialogKeysSpec } from '../DialogKeys';
+import { type DialogKey, DialogKeys, type DialogKeysSpec } from '../DialogKeys';
 
 const { warn } = vi.hoisted(() => ({ warn: vi.fn() }));
 vi.mock('@/utils/logger', async (importOriginal) => {
@@ -25,8 +25,9 @@ describe('DialogKeys', () => {
         keys={{
           kind: 'confirm',
           size: 'md',
+          danger: true,
           dismiss: { label: '取消', onPress: vi.fn() },
-          confirm: { label: '离开', tone: 'danger', onPress: vi.fn() },
+          confirm: { label: '离开', onPress: vi.fn() },
         }}
       />,
     );
@@ -45,13 +46,13 @@ describe('DialogKeys', () => {
         keys={{
           kind: 'confirm',
           size: 'lg',
-          confirm: { label: '知道了', tone: 'default', onPress: vi.fn() },
+          confirm: { label: '知道了', onPress: vi.fn() },
         }}
       />,
     );
     const key = screen.getByRole('button', { name: '知道了' });
     expect(key).toHaveAttribute('data-variant', 'primary');
-    // The confirm's tone picks the variant; it is not Button's faction tone (which repaints the fill).
+    // The row's `danger` picks the variant; Button's faction tone (which repaints the fill) stays off.
     expect(key).not.toHaveAttribute('data-tone');
   });
 
@@ -79,7 +80,7 @@ describe('DialogKeys', () => {
           kind: 'confirm',
           size: 'md',
           dismiss: { label: '取消', onPress: vi.fn() },
-          confirm: { label: '确定', tone: 'default', onPress: onConfirm },
+          confirm: { label: '确定', onPress: onConfirm },
         }}
       />,
     );
@@ -97,7 +98,7 @@ describe('DialogKeys', () => {
         keys={{
           kind: 'confirm',
           size: 'md',
-          confirm: { label: '提交', tone: 'default', onPress: () => Promise.reject(failure) },
+          confirm: { label: '提交', onPress: () => Promise.reject(failure) },
         }}
       />,
     );
@@ -111,13 +112,36 @@ describe('DialogKeys', () => {
   it('cannot be written without a key, nor with a confirm on a dismiss-only row', () => {
     // @ts-expect-error A keys row names at least one key.
     const empty: DialogKeysSpec = { size: 'md' };
+    // @ts-expect-error A dismiss-only row has no filled key.
     const dismissOnly: DialogKeysSpec = {
       kind: 'dismiss',
       size: 'md',
       dismiss: { label: '关闭', onPress: vi.fn() },
-      // @ts-expect-error A dismiss-only row has no filled key.
-      confirm: { label: '确定', tone: 'default', onPress: vi.fn() },
+      confirm: { label: '确定', onPress: vi.fn() },
     };
     expect([empty, dismissOnly]).toHaveLength(2);
+  });
+
+  it("cannot hand Button's faction tone to a key, nor mark a dismiss-only row dangerous", () => {
+    const toned: DialogKeysSpec = {
+      kind: 'confirm',
+      size: 'md',
+      // @ts-expect-error A key has no tone: the row's `danger` decides how the confirm is drawn.
+      confirm: { label: '离开', tone: 'danger', onPress: vi.fn() },
+    };
+    const dismissToned: DialogKey = {
+      label: '取消',
+      // @ts-expect-error Button's faction tone never reaches a dialog key.
+      tone: 'wolf',
+      onPress: vi.fn(),
+    };
+    // @ts-expect-error Only a filled key can be dangerous.
+    const dangerousDismiss: DialogKeysSpec = {
+      kind: 'dismiss',
+      size: 'md',
+      danger: true,
+      dismiss: { label: '关闭', onPress: vi.fn() },
+    };
+    expect([toned, dismissToned, dangerousDismiss]).toHaveLength(3);
   });
 });

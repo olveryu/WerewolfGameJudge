@@ -45,8 +45,9 @@ describe('DecisionDialog', () => {
           keys: {
             kind: 'confirm',
             size: 'md',
+            danger: true,
             dismiss: { label: '取消', onPress: vi.fn() },
-            confirm: { label: '离开', tone: 'danger', onPress: vi.fn() },
+            confirm: { label: '离开', onPress: vi.fn() },
           },
         }}
       >

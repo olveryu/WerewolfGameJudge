@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 import { TESTIDS } from '@/testids';
 import { alertStore, dismissAlert, showAlert } from '@/utils/alert';
-import { showConfirmAlert } from '@/utils/alertPresets';
+import { showConfirmAlert, showDestructiveAlert } from '@/utils/alertPresets';
 
 import { AlertHost } from '../AlertHost';
 
@@ -42,7 +42,7 @@ async function openThenDismiss(title: string): Promise<{
   act(() =>
     showAlert(title, '说明', {
       kind: 'confirm',
-      confirm: { label: '知道了', tone: 'default', onPress: () => undefined },
+      confirm: { label: '知道了', onPress: () => undefined },
     }),
   );
   const content = await screen.findByTestId(TESTIDS.alertModal);
@@ -78,12 +78,20 @@ describe('AlertHost', () => {
     expect(alertStore.getSnapshot()).toBeNull();
   });
 
+  it('keeps a destructive alert red through the closing wrapper', async () => {
+    render(<AlertHost />);
+    act(() => showDestructiveAlert('删除授权', '不可撤销。', '删除', vi.fn()));
+    const key = await screen.findByRole('button', { name: '删除' });
+    expect(key).toHaveAttribute('data-variant', 'danger');
+    expect(key).not.toHaveAttribute('data-tone');
+  });
+
   it('keeps the dialog content node when a newer alert replaces an open one', async () => {
     render(<AlertHost />);
     act(() =>
       showAlert('确认查验', '查验 1号？', {
         kind: 'confirm',
-        confirm: { label: '确定', tone: 'default', onPress: () => undefined },
+        confirm: { label: '确定', onPress: () => undefined },
       }),
     );
     const firstContent = await screen.findByTestId(TESTIDS.alertModal);
@@ -93,7 +101,7 @@ describe('AlertHost', () => {
     act(() =>
       showAlert('查验结果：1号是好人', '好人', {
         kind: 'confirm',
-        confirm: { label: '知道了', tone: 'default', onPress: onAcknowledge },
+        confirm: { label: '知道了', onPress: onAcknowledge },
       }),
     );
 
@@ -142,7 +150,7 @@ describe('AlertHost', () => {
     act(() =>
       showAlert('第二条', undefined, {
         kind: 'confirm',
-        confirm: { label: '确定', tone: 'default', onPress: () => undefined },
+        confirm: { label: '确定', onPress: () => undefined },
       }),
     );
 

@@ -31,7 +31,7 @@ export interface ErrorAlertAction {
 export function showActionAlert(title: string, message: string, action: ErrorAlertAction): void {
   showAlert(title, message, {
     kind: 'confirm',
-    confirm: { label: action.text, tone: 'default', onPress: action.onPress },
+    confirm: { label: action.text, onPress: action.onPress },
   });
 }
 
@@ -47,7 +47,7 @@ export function showDismissAlert(
     message,
     onDismiss === undefined
       ? ACKNOWLEDGE_KEYS
-      : { kind: 'confirm', confirm: { label: '知道了', tone: 'default', onPress: onDismiss } },
+      : { kind: 'confirm', confirm: { label: '知道了', onPress: onDismiss } },
   );
   onShown?.(generation);
 }
@@ -66,7 +66,7 @@ export function showConfirmAlert(
   const onCancel = options?.onCancel;
   const generation = showAlertWithGeneration(title, message, {
     kind: 'confirm',
-    confirm: { label: options?.confirmText ?? '确定', tone: 'default', onPress: onConfirm },
+    confirm: { label: options?.confirmText ?? '确定', onPress: onConfirm },
     dismiss: onCancel === undefined ? CANCEL_KEY : { ...CANCEL_KEY, onPress: onCancel },
   });
   options?.onShown?.(generation);
@@ -81,7 +81,8 @@ export function showDestructiveAlert(
 ): void {
   showAlert(title, message, {
     kind: 'confirm',
-    confirm: { label: actionText, tone: 'danger', onPress: onConfirm },
+    danger: true,
+    confirm: { label: actionText, onPress: onConfirm },
     dismiss: CANCEL_KEY,
   });
 }

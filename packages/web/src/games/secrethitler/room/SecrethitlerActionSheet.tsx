@@ -272,7 +272,6 @@ export function SecrethitlerActionSheet({
           size: 'lg',
           confirm: {
             label: '知道了',
-            tone: 'default',
             disabled: screen.isSubmitting,
             onPress: () => send('知道了', { type: 'secrethitler.action.acknowledgePolicyPeek' }),
             'data-testid': TESTIDS.secrethitlerPolicyPeekAcknowledge,

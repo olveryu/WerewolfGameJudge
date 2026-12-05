@@ -95,7 +95,6 @@ function closingKeys(alert: AlertConfig, inputValue: string): DialogKeysChoice {
       dismiss: closing(CANCEL_KEY),
       confirm: closing({
         label: '确定',
-        tone: 'default',
         onPress: () => body.onConfirm(inputValue.trim()),
       }),
     };
@@ -103,7 +102,7 @@ function closingKeys(alert: AlertConfig, inputValue: string): DialogKeysChoice {
   const { keys } = body;
   if (keys.kind === 'dismiss') return { kind: 'dismiss', dismiss: closing(keys.dismiss) };
   return {
-    kind: 'confirm',
+    ...keys,
     confirm: closing(keys.confirm),
     dismiss: keys.dismiss === undefined ? undefined : closing(keys.dismiss),
   };
