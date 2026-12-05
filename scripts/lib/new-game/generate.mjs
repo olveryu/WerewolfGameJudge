@@ -13,6 +13,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { SCAFFOLD_ID_TOKENS } from './scaffoldIds.mjs';
 import {
   editClientCatalog,
   editClientModuleLoaders,
@@ -424,6 +425,7 @@ function createGenerationContext(options) {
   };
   const home = { displayName, subtitle, iconName, tier };
   const extraTokens = {
+    ...SCAFFOLD_ID_TOKENS,
     __GAME_DISPLAY_NAME__: displayName,
     __GAME_SUBTITLE__: subtitle,
     __GAME_ICON_NAME__: iconName,

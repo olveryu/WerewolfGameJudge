@@ -54,6 +54,11 @@ import {
   renderTemplateFile,
 } from './lib/new-game/render.mjs';
 import { scaffoldArtFiles } from './lib/new-game/report.mjs';
+import {
+  SCAFFOLD_ID_TOKENS,
+  SCAFFOLD_IDENTITY_ID,
+  SCAFFOLD_NIGHT_ROLE_ID,
+} from './lib/new-game/scaffoldIds.mjs';
 
 const REPO_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -1380,6 +1385,7 @@ it('night narration derives audio orchestration and renders its full wiring', ()
   // destination rendering.
   const names = deriveGameNames('demoproto');
   const extraTokens = {
+    ...SCAFFOLD_ID_TOKENS,
     __GAME_DISPLAY_NAME__: '演示原型',
     __GAME_SUBTITLE__: '生成器自证用临时游戏',
     __GAME_ICON_NAME__: 'game-controller-outline',
@@ -1873,7 +1879,7 @@ it.skipIf(!fs.existsSync(path.join(REPO_ROOT, 'node_modules', 'prettier')))(
       expectMissingArtFailures(root, [
         {
           testPath: `src/games/${identityProbe.gameId}/assets/__tests__/revealArt.test.ts`,
-          message: `[FAIL-FAST] Missing reveal line art assets/reveal/lineart/${identityProbe.gameId}/todo`,
+          message: `[FAIL-FAST] Missing reveal line art assets/reveal/lineart/${identityProbe.gameId}/${SCAFFOLD_IDENTITY_ID}`,
         },
       ]);
       for (const { gameId, features } of generatedGames) {
@@ -1883,7 +1889,7 @@ it.skipIf(!fs.existsSync(path.join(REPO_ROOT, 'node_modules', 'prettier')))(
         root,
         [identityProbe, nightProbe].map(({ gameId, features }) => ({
           testPath: `src/games/${gameId}/room/__tests__/${gameId}GuidanceMatrix.test.ts`,
-          message: `assets/avatars/web/${gameId}-${features.identity === 'private' ? 'todo' : 'todoNightRole'}.webp`,
+          message: `assets/avatars/web/${gameId}-${features.identity === 'private' ? SCAFFOLD_IDENTITY_ID : SCAFFOLD_NIGHT_ROLE_ID}.webp`,
         })),
       );
       for (const { gameId, features } of generatedGames) {

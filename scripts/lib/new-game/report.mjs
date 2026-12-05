@@ -4,6 +4,7 @@ import {
   resolveFeatureTestRequirements,
 } from './features.mjs';
 import { wordLibraryRowsSql } from './migration.mjs';
+import { SCAFFOLD_IDENTITY_ID, SCAFFOLD_NIGHT_ROLE_ID } from './scaffoldIds.mjs';
 
 /**
  * 接入报告 (integration report) builder: after a generation run the
@@ -15,8 +16,8 @@ import { wordLibraryRowsSql } from './migration.mjs';
 export const REPORT_STEP_COUNT = 9;
 
 /**
- * The art files the scaffold identities draw, by the ids the engine template gives them
- * (`TODO_IDENTITY = 'todo'`, `TODO_NIGHT_ROLE = 'todoNightRole'`) and the paths the web templates
+ * The art files the scaffold identities draw, by the scaffold ids (`scaffoldIds.mjs`, the
+ * same source the templates' `__SCAFFOLD_*_ID__` tokens render from) and the paths the web templates
  * import. The generator never borrows another game's files, so the generated `revealArt.ts` /
  * `roleAvatars.ts` fail to load until every one exists. `kind` tells a line art mask (`.webp` or
  * `.svg`) from a 512px role portrait.
@@ -25,12 +26,15 @@ export function scaffoldArtFiles(gameId, capabilities) {
   return [
     ...(capabilities.identityViewing
       ? [
-          { kind: 'lineart', file: `packages/web/src/assets/reveal/lineart/${gameId}/todo.webp` },
-          { kind: 'portrait', file: `assets/avatars/web/${gameId}-todo.webp` },
+          {
+            kind: 'lineart',
+            file: `packages/web/src/assets/reveal/lineart/${gameId}/${SCAFFOLD_IDENTITY_ID}.webp`,
+          },
+          { kind: 'portrait', file: `assets/avatars/web/${gameId}-${SCAFFOLD_IDENTITY_ID}.webp` },
         ]
       : []),
     ...(capabilities.nightPhase
-      ? [{ kind: 'portrait', file: `assets/avatars/web/${gameId}-todoNightRole.webp` }]
+      ? [{ kind: 'portrait', file: `assets/avatars/web/${gameId}-${SCAFFOLD_NIGHT_ROLE_ID}.webp` }]
       : []),
   ];
 }
