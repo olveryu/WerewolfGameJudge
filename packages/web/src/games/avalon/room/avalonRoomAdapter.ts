@@ -52,6 +52,7 @@ import {
   HOST_ACTION_KEYS,
   HOST_FLOW_CONFIRM,
   hostActionTask,
+  hostMovesTask,
   projectViewingProgress,
   seatShortageReason,
   viewedProgressReason,
@@ -79,8 +80,7 @@ import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import { buildRoundRecordAction } from '@/features/room/model/roundRecordAction';
 import {
-  buildReviewHostAction,
-  buildViewerReviewBottomButtons,
+  buildReviewBottomButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 import { TESTIDS } from '@/testids';
@@ -407,8 +407,18 @@ export interface AvalonBottomActionsInput {
   readonly review: RoomReviewEntry | null;
   /** 提前刺杀选人模式（本地 UI 状态）：开启时底部区独占为座位盘点选提示 + 取消入口。 */
   readonly strikePickMode: boolean;
-  /** 打开对局记录；本局还没有可记的内容（大厅、查看身份前）时为 null。 */
-  readonly onOpenHistoryPress: (() => void) | null;
+  /** 对局记录：首条组队提案结算后才有公开记录（`hasSettledRecord`），共享层据此决定出不出现。 */
+  readonly history: AvalonRoundRecordInput;
+}
+
+export interface AvalonRoundRecordInput {
+  readonly hasSettledRecord: boolean;
+  readonly onPress: () => void;
+}
+
+/** 首条组队提案结算后，本局才有公开的对局记录。 */
+export function hasAvalonSettledRecord(state: AvalonState): boolean {
+  return state.roundHistory.some((round) => round.proposals.length > 0);
 }
 
 /**
@@ -420,9 +430,7 @@ export interface AvalonBottomActionsInput {
  */
 function createAvalonPlayerActions(input: AvalonBottomActionsInput): RoomPlayerActionModel {
   const model = createAvalonStepActions(input);
-  // 对局记录是局中/终局都要看的对局信息：行动区常驻次键（用户 2026-12-05）；
-  // 提前刺杀选人模式独占行动区，此时不加。
-  if (input.onOpenHistoryPress === null || input.strikePickMode) return model;
+  // 对局记录：局中/终局的对局信息，住查阅栏的记录位（用户 2026-12-05）。
   return {
     ...model,
     actions: [
@@ -431,7 +439,8 @@ function createAvalonPlayerActions(input: AvalonBottomActionsInput): RoomPlayerA
         key: 'history',
         label: '对局记录',
         testID: TESTIDS.avalonHistoryButton,
-        onPress: input.onOpenHistoryPress,
+        hasSettledRecord: input.history.hasSettledRecord,
+        onPress: input.history.onPress,
       }),
     ],
   };
@@ -678,11 +687,10 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
       break;
     }
     case 'ended': {
-      // 终局结算只在本局复盘里；底部区只留复盘入口（玩家与观看者同款），
-      // 房主的复盘入口与再来一局 / 返回大厅并列在房主任务卡。
+      // 终局结算只在本局复盘里；复盘入口对所有人（房主在内）住查阅栏。
       const { review } = input;
       if (review === null) throw new Error('[FAIL-FAST] Avalon ended has no review entry');
-      secondary.push(...buildViewerReviewBottomButtons(review, input.viewer));
+      secondary.push(buildReviewBottomButton(review));
       message = buildEndedWaitingMessage({ isEnded: true, viewer: input.viewer });
       break;
     }
@@ -726,7 +734,7 @@ export interface AvalonRoomShellModelInput extends Omit<
   readonly onEarlyStrikePress: () => void;
   readonly review: RoomReviewEntry | null;
   readonly strikePickMode: boolean;
-  readonly onOpenHistoryPress: (() => void) | null;
+  readonly history: AvalonRoundRecordInput;
   readonly releaseBot: () => void;
 }
 
@@ -739,8 +747,6 @@ export interface AvalonHostManagementInput {
   readonly isSubmitting: boolean;
   readonly controlledSeat: number | null;
   readonly releaseBot: () => void;
-  /** 本局复盘入口（平台 useRoomReview）：与底部按钮同一入口；终局前为 null。 */
-  readonly review: RoomReviewEntry | null;
   readonly onMusicSettings: () => void;
   readonly submit: (
     label: string,
@@ -839,9 +845,7 @@ function createAvalonHostTools(input: AvalonHostManagementInput): RoomHostAction
 }
 
 function createAvalonEndedActions(input: AvalonHostManagementInput): RoomHostAction[] {
-  const { review } = input;
-  if (review === null) throw new Error('[FAIL-FAST] Avalon ended host has no review entry');
-  return [buildReviewHostAction(review), buildAvalonRestartAction(input)];
+  return [buildAvalonRestartAction(input)];
 }
 
 /** Assembles the Avalon host panel for the current phase. Host gating belongs to the shell factory. */
@@ -939,7 +943,7 @@ export function createAvalonHostManagement(
   }
   if (state.phase.kind === 'ended') {
     return applyLock({
-      task: { kind: 'choice', primaryKey: HOST_ACTION_KEYS.review, secondaryKeys: ['restart'] },
+      task: hostMovesTask([{ actionKey: 'restart', standing: 'available' }]),
       pendingActionKeys: [],
       actions: createAvalonEndedActions(input),
     });
@@ -997,7 +1001,7 @@ export function createAvalonRoomShellModel(input: AvalonRoomShellModelInput): Ro
       onEarlyStrikePress: input.onEarlyStrikePress,
       review: input.review,
       strikePickMode: input.strikePickMode,
-      onOpenHistoryPress: input.onOpenHistoryPress,
+      history: input.history,
     }),
     controlledSeat: createControlledSeatModel({
       controlledSeat: input.controlledSeat,

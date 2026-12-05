@@ -23,7 +23,7 @@ import { RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { createRoomShellModel } from '@/features/room/model/createRoomShellModel';
-import { buildStartGameAction } from '@/features/room/model/hostManagementActions';
+import { buildStartGameAction, hostActionTask } from '@/features/room/model/hostManagementActions';
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
 import type { RoomRecord } from '@/features/room/model/RoomDirectory';
 import { ToolboxIdentitySetupDialog } from '@/games/toolbox/config/ToolboxIdentityEditor';
@@ -230,10 +230,7 @@ function IndependentToolboxContent(
     onBotSeatLongPress: base.seats.onBotSeatLongPress,
     playerActions: { actions, group: null, message: null, progress: null },
     buildHostManagement: () => ({
-      task:
-        config.tools.includes('identity') && !isActive
-          ? { kind: 'action', actionKey: 'start-game' }
-          : null,
+      task: config.tools.includes('identity') && !isActive ? hostActionTask('start-game') : null,
       actions: [
         ...(config.tools.includes('identity') && !isActive
           ? [

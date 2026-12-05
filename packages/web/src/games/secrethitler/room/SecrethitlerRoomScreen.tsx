@@ -100,7 +100,7 @@ function SecrethitlerRoomContent(
   const isPreGame = isLobby || screen.state.phase.kind === 'viewing';
   const { historyVisible, showHistory } = screen;
   // The view model is derived on every render, so the record holds the opening, not the view.
-  const history = useOverlayContent((historyVisible && showHistory) || null);
+  const history = useOverlayContent(historyVisible || null);
   // The action surface leaves showing the room state it showed, even when the room has moved on.
   const actionState = useOverlayContent(screen.actionModalOpen ? screen.state : null);
   const { remainingSeconds: voteRemainingSeconds } = useStageDeadline({

@@ -33,6 +33,7 @@ import {
   HOST_FLOW_CONFIRM,
   hostActionTask,
   hostMessageTask,
+  hostMovesTask,
   projectViewingProgress,
   seatShortageReason,
   viewedProgressReason,
@@ -54,10 +55,7 @@ import type {
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatTap';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
-import {
-  buildReviewHostAction,
-  type RoomReviewEntry,
-} from '@/features/room/review/roomReviewActions';
+import { type RoomReviewEntry } from '@/features/room/review/roomReviewActions';
 import { TESTIDS } from '@/testids';
 
 import type { UndercoverRoundControls } from './hooks/useUndercoverRoundControls';
@@ -379,8 +377,7 @@ export function createUndercoverHostManagement(
       if (input.review === null && state.phase === 'ended')
         throw new Error('[FAIL-FAST] Undercover ended host has no review entry');
       if (input.review !== null) {
-        actions.unshift(buildReviewHostAction(input.review));
-        task = { kind: 'choice', primaryKey: HOST_ACTION_KEYS.review, secondaryKeys: ['restart'] };
+        task = hostMovesTask([{ actionKey: HOST_ACTION_KEYS.restart, standing: 'available' }]);
       } else {
         task = hostActionTask('restart');
       }

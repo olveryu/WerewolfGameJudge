@@ -33,6 +33,7 @@ import type { RoomEntryController } from '@/features/room/controllers/useRoomEnt
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
 import { useRoomImagePreload } from '@/features/room/hooks/useRoomImagePreload';
+import { useRoundRecordPanel } from '@/features/room/hooks/useRoundRecordPanel';
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
 import { useZoneConfirmation } from '@/features/room/hooks/useZoneConfirmation';
 import { applyAudioPlaybackLock } from '@/features/room/model/audioPlaybackLock';
@@ -59,6 +60,7 @@ import {
   createSecrethitlerHostManagement,
   createSecrethitlerRoomShellModel,
   getSecrethitlerSeatTapIntent,
+  hasSecrethitlerSettledRecord,
 } from '../secrethitlerRoomAdapter';
 import { getSecrethitlerRoomCommandFailureMessage } from '../secrethitlerRoomCommandFailureMessage';
 import { useSecrethitlerAudioOrchestration } from './useSecrethitlerAudioOrchestration';
@@ -140,8 +142,12 @@ export function useSecrethitlerRoomState(
   const { controlledSeat, effectiveSeat } = bots;
   const viewModel = isLobby ? null : getSecrethitlerViewModel(state, effectiveSeat);
   const showHistory = viewModel !== null && shouldShowMatchSummary(state);
-  const [historyVisible, setHistoryVisible] = useState(false);
-  if (historyVisible && !showHistory) setHistoryVisible(false);
+  const hasSettledRecord = viewModel !== null && hasSecrethitlerSettledRecord(viewModel);
+  const history = useRoundRecordPanel({
+    roomCode: room.roomCode,
+    label: '对局记录',
+    hasSettledRecord,
+  });
   const nightInteraction = useSecrethitlerNightInteraction({
     state,
     viewModel,
@@ -229,7 +235,6 @@ export function useSecrethitlerRoomState(
         capabilities,
         isSubmitting,
         submit,
-        review: review.entry,
         onMusicSettings: () => {
           bgm.stopBgm();
           props.onOpenMusicSettings();
@@ -275,7 +280,7 @@ export function useSecrethitlerRoomState(
     nightMessage: nightInteraction.message,
     isSelecting: privateActions.isSelecting,
     isSubmitting,
-    onOpenHistoryPress: showHistory ? () => setHistoryVisible(true) : null,
+    history: { hasSettledRecord, onPress: history.open },
   });
   return {
     state,
@@ -303,8 +308,8 @@ export function useSecrethitlerRoomState(
     isSelecting: privateActions.isSelecting,
     closeAction: privateActions.closeAction,
     showHistory,
-    historyVisible,
-    closeHistory: () => setHistoryVisible(false),
+    historyVisible: history.isOpen,
+    closeHistory: history.close,
   };
 }
 

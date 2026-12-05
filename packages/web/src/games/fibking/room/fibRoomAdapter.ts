@@ -33,6 +33,7 @@ import {
   HOST_FLOW_CONFIRM,
   hostActionTask,
   hostMessageTask,
+  hostMovesTask,
   projectViewingProgress,
   seatShortageReason,
   viewedProgressReason,
@@ -66,8 +67,7 @@ import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSourc
 import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatTap';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import {
-  buildReviewHostAction,
-  buildViewerReviewBottomButtons,
+  buildReviewBottomButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 import { TESTIDS } from '@/testids';
@@ -205,8 +205,6 @@ interface FibHostManagementInput {
   readonly revealRound: () => void;
   readonly redrawRound: () => void;
   readonly restartGame: () => void | Promise<void>;
-  /** The review （本局复盘） entry; null until the round ended. */
-  readonly review: RoomReviewEntry | null;
 }
 
 function buildFibRestartAction(input: FibHostManagementInput): RoomHostAction {
@@ -337,10 +335,7 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
         ),
       ];
     case 'ended':
-      if (input.review === null) {
-        throw new Error('[FAIL-FAST] FibKing ended host has no review entry');
-      }
-      return [buildReviewHostAction(input.review), buildFibRestartAction(input)];
+      return [buildFibRestartAction(input)];
   }
 }
 
@@ -392,7 +387,7 @@ function createFibHostTask(input: FibHostManagementInput): RoomHostTask | null {
       // 大聪明选人：座位直接可点；猜不出时由房主公布答案。
       return hostMessageTask('点座位选择大聪明指认的玩家', { escapeActionKey: 'reveal-round' });
     case 'ended':
-      return { kind: 'choice', primaryKey: HOST_ACTION_KEYS.review, secondaryKeys: ['restart'] };
+      return hostMovesTask([{ actionKey: HOST_ACTION_KEYS.restart, standing: 'available' }]);
   }
 }
 
@@ -528,7 +523,7 @@ export function createFibPlayerActions(input: FibBottomActionsInput): RoomPlayer
           // 在座玩家的结果卡带着自己的身份，先问再看；观战者看到的是公开结果。
           ...(input.viewerSeat === null ? {} : { confirmation: viewConfirmation('查看结果') }),
         },
-        ...buildViewerReviewBottomButtons(input.review, { isHost: input.isHost }),
+        buildReviewBottomButton(input.review),
       );
       break;
   }

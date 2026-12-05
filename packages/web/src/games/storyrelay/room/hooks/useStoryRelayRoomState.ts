@@ -139,7 +139,6 @@ export function useStoryRelayRoomState(
       capabilities,
       isSubmitting,
       submit,
-      review: review.entry,
     });
 
   const shellModel: RoomShellModel = createStoryRelayRoomShellModel({

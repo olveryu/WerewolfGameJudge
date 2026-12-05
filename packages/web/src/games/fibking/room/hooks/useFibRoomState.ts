@@ -298,7 +298,6 @@ export function useFibRoomState({
     revealRound,
     redrawRound,
     restartGame,
-    review: review.entry,
   });
   const shellModel: RoomShellModel = createFibRoomShellModel({
     isSubmitting,
