@@ -189,7 +189,7 @@ const BITMAPS: ReadonlyMap<string, InkBitmap> = (() => {
   return bitmaps;
 })();
 
-/** A set's bitmap; every set ships all four parts. */
+/** A set's bitmap; every set ships all five parts (frame, glow, flair, pet, eclipse). */
 export function inkBitmap(setId: InkSetId, part: InkPart): InkBitmap {
   const bitmap = BITMAPS.get(`${setId}/${part}`);
   if (bitmap === undefined) {

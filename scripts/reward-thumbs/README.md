@@ -54,7 +54,8 @@ the new ids in `targets`, then follow steps 2 and 3 above.
 ```sh
 node scripts/reward-thumbs/stand-in-new-stills.mjs  # stands in for new rewards' stills
 pnpm --filter @game-judge/web run build
-git clean -f assets/reward-thumbs  # drop the stand-ins before baking
+git clean -n assets/reward-thumbs  # lists the stand-ins (and any other untracked still)
+git clean -f assets/reward-thumbs  # drop them before baking; copy baked stills in afterwards
 node scripts/setup-d1-migrations.mjs
 THUMB_MODE=final THUMB_TARGETS=seatAnimation:<id> \
   pnpm exec playwright test --config scripts/reward-thumbs/playwright.thumbs.config.ts

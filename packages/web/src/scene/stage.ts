@@ -1225,7 +1225,14 @@ class SceneStage implements EntranceHost {
     if (prepared === undefined) {
       prepared = Promise.all(
         (spec.images ?? []).map(async (src) => [src, await bitmapTexture(src)] as const),
-      ).then((textures) => entranceImageLookup(spec.id, new Map(textures)));
+      ).then(
+        (textures) => entranceImageLookup(spec.id, new Map(textures)),
+        (error: unknown) => {
+          // Dropped like a failed decode (`svgTexture.ts`), so the seat's next mount fetches anew.
+          this.preparedEntrances.delete(spec);
+          throw error;
+        },
+      );
       this.preparedEntrances.set(spec, prepared);
     }
     return prepared;

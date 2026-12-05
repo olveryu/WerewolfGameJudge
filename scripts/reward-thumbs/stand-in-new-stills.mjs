@@ -10,11 +10,12 @@
  */
 import { copyFileSync, existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const { SEAT_ANIMATION_IDS, SEAT_FLAIR_IDS } =
   await import('../../packages/game-engine/src/product/rewards/catalog.ts');
 
-const STILLS = path.resolve('assets/reward-thumbs');
+const STILLS = fileURLToPath(new URL('../../assets/reward-thumbs', import.meta.url));
 const IDS = { seatFlair: SEAT_FLAIR_IDS, seatAnimation: SEAT_ANIMATION_IDS };
 
 for (const [kind, ids] of Object.entries(IDS)) {

@@ -169,13 +169,13 @@ def main() -> None:
                 image.save(path, 'WEBP', **WEBP)
                 print(f'{path.relative_to(REPO)} {image.size} {path.stat().st_size // 1024} KB')
     sizes_path = OUT / 'sizes.json'
-    sizes_text = json.dumps(sizes, indent=2) + '\n'
     if verify:
-        if sizes_path.read_text() != sizes_text:
+        # Compared as data: the repo's formatter rewraps the committed file's arrays.
+        if json.loads(sizes_path.read_text()) != sizes:
             print(f'DIFF {sizes_path.relative_to(REPO)}')
             failed = True
     else:
-        sizes_path.write_text(sizes_text)
+        sizes_path.write_text(json.dumps(sizes, indent=2) + '\n')
     if failed:
         raise SystemExit(1)
 
