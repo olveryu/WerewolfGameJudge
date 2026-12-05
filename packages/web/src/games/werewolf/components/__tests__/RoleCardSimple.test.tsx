@@ -5,7 +5,7 @@
 import type { RoleId } from '@game-judge/game-engine/games/werewolf/public';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactElement } from 'react';
 
 import { confirmAction } from '@/features/room/confirm';
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
@@ -35,6 +35,15 @@ function mountWerewolfAssistant(listener: (request: AssistantBridgeAsk) => void)
   });
 }
 
+/** Renders the card and waits for its scene and portrait to decode (test/setup.ts resolves them). */
+async function renderCard(ui: ReactElement) {
+  const result = render(ui);
+  await waitFor(() =>
+    expect(document.querySelector('.identity-reveal-scene')).toHaveAttribute('data-ready', 'true'),
+  );
+  return result;
+}
+
 const defaultProps: ComponentProps<typeof RoleCardSimple> = {
   visible: true,
   roleId: 'wolf',
@@ -61,8 +70,8 @@ describe('RoleCardSimple', () => {
     expect(screen.queryByText('狼人')).not.toBeInTheDocument();
   });
 
-  it('shows the role name on the plate, the faction row and the portrait, coloured by nothing', () => {
-    render(<RoleCardSimple {...defaultProps} />);
+  it('shows the role name on the plate, the faction row and the portrait, coloured by nothing', async () => {
+    await renderCard(<RoleCardSimple {...defaultProps} />);
     expect(screen.getByRole('heading', { level: 1, name: '狼人' })).toBeInTheDocument();
     expect(screen.getByText('狼人阵营')).toBeInTheDocument();
     expect(document.querySelector('img.role-portrait')).toHaveAttribute(
@@ -75,7 +84,7 @@ describe('RoleCardSimple', () => {
 
   it('closes from 关闭 and from Escape', async () => {
     const onClose = vi.fn<() => void>();
-    render(<RoleCardSimple {...defaultProps} onClose={onClose} />);
+    await renderCard(<RoleCardSimple {...defaultProps} onClose={onClose} />);
 
     fireEvent.click(screen.getByTestId(TESTIDS.roleIntroCloseButton));
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -84,9 +93,11 @@ describe('RoleCardSimple', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(2));
   });
 
-  it('orders the keys 关闭, AI 攻略, then the board key, the one filled key', () => {
+  it('orders the keys 关闭, AI 攻略, then the board key, the one filled key', async () => {
     mountWerewolfAssistant(vi.fn());
-    render(<RoleCardSimple {...defaultProps} board={{ selected: false, onToggle: vi.fn() }} />);
+    await renderCard(
+      <RoleCardSimple {...defaultProps} board={{ selected: false, onToggle: vi.fn() }} />,
+    );
     const keys = Array.from(
       document.querySelectorAll<HTMLButtonElement>('.identity-reveal-confirm button'),
     );
@@ -103,14 +114,17 @@ describe('RoleCardSimple', () => {
     ['villager', '好人阵营', '平民'],
     ['witch', '神职阵营', '女巫'],
     ['hunter', '神职阵营', '猎人'],
-  ] satisfies [RoleId, string, string][])('shows %s with its faction', (roleId, faction, name) => {
-    render(<RoleCardSimple {...defaultProps} roleId={roleId} />);
-    expect(screen.getByText(faction)).toBeInTheDocument();
-    expect(screen.getByText(name)).toBeInTheDocument();
-  });
+  ] satisfies [RoleId, string, string][])(
+    'shows %s with its faction',
+    async (roleId, faction, name) => {
+      await renderCard(<RoleCardSimple {...defaultProps} roleId={roleId} />);
+      expect(screen.getByText(faction)).toBeInTheDocument();
+      expect(screen.getByText(name)).toBeInTheDocument();
+    },
+  );
 
-  it('shows no board key without a board action', () => {
-    render(<RoleCardSimple {...defaultProps} />);
+  it('shows no board key without a board action', async () => {
+    await renderCard(<RoleCardSimple {...defaultProps} />);
 
     expect(screen.queryByRole('button', { name: '加入板子' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '移出板子' })).not.toBeInTheDocument();
@@ -119,9 +133,9 @@ describe('RoleCardSimple', () => {
   it.each([
     [false, '加入板子'],
     [true, '移出板子'],
-  ] as const)('shows the board action (%s → %s)', (isBoardSelected, label) => {
+  ] as const)('shows the board action (%s → %s)', async (isBoardSelected, label) => {
     const onBoardAction = vi.fn<() => void>();
-    render(
+    await renderCard(
       <RoleCardSimple
         {...defaultProps}
         board={{ selected: isBoardSelected, onToggle: onBoardAction }}
@@ -135,7 +149,7 @@ describe('RoleCardSimple', () => {
 
   it('switches variants from the left column and shows the active variant', async () => {
     const onVariantSelect = vi.fn<(variantId: RoleId) => void>();
-    render(
+    await renderCard(
       <RoleCardSimple
         {...defaultProps}
         roleId="witch"
@@ -153,11 +167,11 @@ describe('RoleCardSimple', () => {
     expect(onVariantSelect).toHaveBeenCalledWith('witch');
   });
 
-  it('offers the AI guide when a room chat is available, even without caller wiring', () => {
+  it('offers the AI guide when a room chat is available, even without caller wiring', async () => {
     const listener = vi.fn<(request: AssistantBridgeAsk) => void>();
     const onClose = vi.fn();
     mountWerewolfAssistant(listener);
-    render(<RoleCardSimple {...defaultProps} onClose={onClose} />);
+    await renderCard(<RoleCardSimple {...defaultProps} onClose={onClose} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'AI 攻略' }));
 
@@ -170,10 +184,10 @@ describe('RoleCardSimple', () => {
     });
   });
 
-  it('asks about the presented identity when the role is disguised', () => {
+  it('asks about the presented identity when the role is disguised', async () => {
     const listener = vi.fn<(request: AssistantBridgeAsk) => void>();
     mountWerewolfAssistant(listener);
-    render(<RoleCardSimple {...defaultProps} roleId="mirrorSeer" />);
+    await renderCard(<RoleCardSimple {...defaultProps} roleId="mirrorSeer" />);
 
     expect(screen.getByRole('heading', { level: 1, name: '预言家' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'AI 攻略' }));
@@ -190,10 +204,10 @@ describe('RoleCardSimple', () => {
     [true, 'mirrorSeer', '灯影预言家'],
   ] satisfies [boolean, RoleId, string][])(
     'asks about the card identity (showRealIdentity=%s)',
-    (showRealIdentity, expectedRoleId, expectedName) => {
+    async (showRealIdentity, expectedRoleId, expectedName) => {
       const listener = vi.fn<(request: AssistantBridgeAsk) => void>();
       mountWerewolfAssistant(listener);
-      render(
+      await renderCard(
         <RoleCardSimple
           {...defaultProps}
           roleId="mirrorSeer"
@@ -211,8 +225,8 @@ describe('RoleCardSimple', () => {
     },
   );
 
-  it('hides the AI guide when no room chat is mounted', () => {
-    render(<RoleCardSimple {...defaultProps} />);
+  it('hides the AI guide when no room chat is mounted', async () => {
+    await renderCard(<RoleCardSimple {...defaultProps} />);
 
     expect(screen.queryByRole('button', { name: 'AI 攻略' })).not.toBeInTheDocument();
   });

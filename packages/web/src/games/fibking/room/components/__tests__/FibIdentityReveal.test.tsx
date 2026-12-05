@@ -4,7 +4,7 @@
  * in the identity card's introduction entry, on the same test handles.
  */
 import type { FibRoundView } from '@game-judge/game-engine/games/fibking/public';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import {
@@ -140,7 +140,8 @@ describe('FibIdentityReveal', () => {
 });
 
 describe('FibKing public view', () => {
-  function renderPublic(view: FibRoundView, onClose = vi.fn()) {
+  /** Renders the public view and waits for its scene (and portrait) to decode. */
+  async function renderPublic(view: FibRoundView, onClose = vi.fn()) {
     render(
       <RoleIntroDialog
         open
@@ -152,11 +153,17 @@ describe('FibKing public view', () => {
         testIds={{ dialog: TESTIDS.fibIdentityModal, name: TESTIDS.fibIdentityRole }}
       />,
     );
+    await waitFor(() =>
+      expect(document.querySelector('.identity-reveal-scene')).toHaveAttribute(
+        'data-ready',
+        'true',
+      ),
+    );
     return onClose;
   }
 
-  it('shows a spectator a glyph card, the word large in the left column and the definition', () => {
-    renderPublic({
+  it('shows a spectator a glyph card, the word large in the left column and the definition', async () => {
+    await renderPublic({
       phase: 'ongoing',
       roundId: 'round-1',
       viewerSeat: null,
@@ -182,8 +189,8 @@ describe('FibKing public view', () => {
     );
   });
 
-  it('shows a seated player their portrait and identity after the round ends', () => {
-    renderPublic({ ...ENDED_VIEW, viewerSeat: 1, viewerRole: 'honest' });
+  it('shows a seated player their portrait and identity after the round ends', async () => {
+    await renderPublic({ ...ENDED_VIEW, viewerSeat: 1, viewerRole: 'honest' });
 
     expect(screen.getByTestId(TESTIDS.fibIdentityRole)).toHaveTextContent('公开结果');
     expect(document.querySelector('img.role-portrait')).not.toBeNull();
@@ -194,7 +201,7 @@ describe('FibKing public view', () => {
   });
 
   it('reveals every assignment after the round ends and closes with Escape', async () => {
-    const onClose = renderPublic(ENDED_VIEW);
+    const onClose = await renderPublic(ENDED_VIEW);
 
     expect(screen.getByTestId(TESTIDS.fibIdentityRole)).toHaveTextContent('公开结果');
     expect(screen.getByText('1号 · 大聪明')).toBeInTheDocument();
