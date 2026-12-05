@@ -20,10 +20,7 @@ import { debugLogStore } from '@/utils/debugLogStore';
 
 const PORTRAIT = { gameType: 'werewolf', roleId: 'seer', url: '/portrait/seer.webp' } as const;
 const ROLE = {
-  id: 'seer',
   name: '预言家',
-  alignment: 'god',
-  portrait: PORTRAIT,
   description: [{ label: '主动技能', content: '每晚可查验一名玩家的阵营' }],
 } as const;
 const ART = {
