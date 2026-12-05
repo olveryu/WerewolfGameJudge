@@ -22,6 +22,9 @@ import {
   start__GAME_PASCAL__TestGame,
   end__GAME_PASCAL__TestGame,
 } from '@/test-utils/__GAME_ID__State';
+//#cap identityViewing
+import { TESTIDS } from '@/testids';
+//#end
 
 //#cap identityViewing
 //#cap botsAndTakeover
@@ -200,7 +203,7 @@ it('previews public role information without recording an identity view', async 
   await user.click(roleButton);
   expect(screen.getByRole('dialog', { name: '待定身份' })).toBeInTheDocument();
   expect(configurationDialog).toBeInTheDocument();
-  await user.click(screen.getByRole('button', { name: '关闭待定身份介绍' }));
+  await user.click(screen.getByTestId(TESTIDS.roleIntroCloseButton));
   expect(screen.getByRole('dialog', { name: '本局配置' })).toBe(configurationDialog);
   await waitFor(() => expect(roleButton).toHaveFocus());
   expect(dispatch).not.toHaveBeenCalled();
