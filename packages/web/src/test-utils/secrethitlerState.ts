@@ -266,6 +266,60 @@ export function buildSecrethitlerPhaseStates(): ReadonlyMap<
   return states;
 }
 
+/**
+ * A six-seat game (the board whose third fascist policy grants 政策预览) played through real
+ * commands until the president holds the policy-peek power: every government passes with a
+ * non-Hitler chancellor, the president keeps liberals in the hand and the chancellor enacts a
+ * fascist policy whenever one is offered.
+ */
+export function playSecrethitlerToPolicyPeek(): SecrethitlerState {
+  let state = startSecrethitlerTestGame(buildSecrethitlerTestLobby(6));
+  const send = (seat: number, command: SecrethitlerCommand) => {
+    state = sendSecrethitlerSeatCommand(state, seat, command);
+  };
+  for (let step = 0; step < 60; step += 1) {
+    const phase = state.phase;
+    if (phase.kind === 'executive' && phase.power === 'policyPeek') return state;
+    if (phase.kind === 'election') {
+      const target = getSecrethitlerViewModel(
+        state,
+        phase.presidentSeat,
+      ).eligibleChancellorSeats.find((seat) => state.identities[seat] !== 'hitler');
+      if (target === undefined) throw new Error('Missing non-Hitler candidate');
+      send(phase.presidentSeat, {
+        type: 'secrethitler.government.preselect',
+        chancellorSeatId: target,
+      });
+      send(phase.presidentSeat, {
+        type: 'secrethitler.government.nominate',
+        chancellorSeatId: target,
+      });
+      for (const seat of state.livingSeats)
+        send(seat, { type: 'secrethitler.government.castVote', vote: 'ja' });
+      state = completeSecrethitlerTestVote(state);
+    } else if (phase.kind === 'legislativePresident') {
+      send(phase.presidentSeat, {
+        type: 'secrethitler.policy.presidentDiscard',
+        policy: phase.hand.includes('liberal') ? 'liberal' : 'fascist',
+      });
+    } else if (phase.kind === 'legislativeChancellor') {
+      send(phase.chancellorSeat, {
+        type: 'secrethitler.policy.chancellorResolve',
+        action: 'enact',
+        policy: phase.hand.includes('fascist') ? 'fascist' : 'liberal',
+      });
+      if (state.phase.kind === 'publicResult') state = confirmResult(state);
+    } else if (phase.kind === 'publicResult') {
+      state = confirmResult(state);
+    } else if (phase.kind === 'investigationResult') {
+      send(phase.presidentSeat, { type: 'secrethitler.action.acknowledgeInvestigation' });
+    } else {
+      throw new Error(`Policy-peek fixture reached an unexpected ${phase.kind} phase`);
+    }
+  }
+  throw new Error(`Policy-peek fixture stopped at ${state.phase.kind}`);
+}
+
 export const SECRETHITLER_REVIEW_ROUNDS: ReviewTestRounds<SecrethitlerState> = {
   lobby: buildSecrethitlerTestLobby,
   ended: () => endSecrethitlerTestGame(startSecrethitlerTestGame(buildSecrethitlerTestLobby())),
