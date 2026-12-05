@@ -29,7 +29,7 @@ import {
 } from '@/test-utils/secrethitlerState';
 
 import { SECRETHITLER_GUIDANCE_MATRIX } from '../secrethitlerGuidanceMatrix';
-import { secrethitlerInstruction } from '../secrethitlerPresentation';
+import { secrethitlerInstruction, shouldShowMatchSummary } from '../secrethitlerPresentation';
 import { createSecrethitlerRoomShellModel } from '../secrethitlerRoomAdapter';
 
 function capabilities(): RoomCapabilities {
@@ -116,6 +116,8 @@ function roomShellModel(
     nightMessage: null,
     isSelecting: false,
     isSubmitting: false,
+    // The room hook hands over the round record once the public match status shows.
+    onOpenHistoryPress: shouldShowMatchSummary(state) ? vi.fn() : null,
   });
   expectZoneHierarchy(model, `${model.phase} x ${audience}`);
   return model;

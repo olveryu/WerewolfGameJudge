@@ -74,7 +74,10 @@ import {
   type WerewolfHostControlAction,
 } from './createWerewolfHostManagement';
 import type { PanelFlowProgress } from './day/panelFlow';
-import { createSheriffElectionPlayerActions } from './day/sheriffElectionPlayerActions';
+import {
+  buildSheriffDetailsAction,
+  createSheriffElectionPlayerActions,
+} from './day/sheriffElectionPlayerActions';
 import type { SheriffElectionViewModel } from './day/sheriffElectionViewModel';
 import type { SheriffElectionPanelModel } from './day/useSheriffElection';
 
@@ -397,8 +400,18 @@ export function createWerewolfPlayerActions(
       openDetails: input.openSheriffDetails,
     });
   }
+  // Once an election exists its details stand in the zone for the rest of the round.
+  const sheriffDetails =
+    input.sheriffElectionPanel === null
+      ? []
+      : [buildSheriffDetailsAction(input.openSheriffDetails)];
   if (viewModel.status === GameStatus.Ended) {
-    return { message: input.guideMessage, progress: null, actions: actions.actions, group: null };
+    return {
+      message: input.guideMessage,
+      progress: null,
+      actions: [...actions.actions, ...sheriffDetails],
+      group: null,
+    };
   }
   const progress = deriveWerewolfBottomProgress(state);
   const isActioner = viewModel.status === GameStatus.Ongoing && input.isStepActor;
@@ -413,7 +426,7 @@ export function createWerewolfPlayerActions(
         ? input.actionMessage
         : (waiting ?? input.guideMessage),
     progress,
-    actions: actions.actions,
+    actions: [...actions.actions, ...sheriffDetails],
     group: actions.group,
   };
 }

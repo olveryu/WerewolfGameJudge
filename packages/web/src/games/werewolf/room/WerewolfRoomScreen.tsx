@@ -123,7 +123,6 @@ function WerewolfRoomContent(
     night,
     sheriffElectionPanel,
     isSheriffDetailsVisible,
-    openSheriffDetails,
     closeSheriffDetails,
     mvpSelection,
     closeMvpSelection,
@@ -223,19 +222,7 @@ function WerewolfRoomContent(
                     },
                   ]),
             ]
-          : sheriffElectionPanel !== null
-            ? [
-                {
-                  key: 'sheriff-details',
-                  label: '警长详情',
-                  category: 'resource',
-                  icon: 'document-text-outline',
-                  testID: TESTIDS.sheriffDetailsButton,
-                  opensDialog: true,
-                  state: { kind: 'ready', onPress: openSheriffDetails },
-                },
-              ]
-            : [],
+          : [],
         manual: [
           {
             key: 'guide',

@@ -83,10 +83,13 @@ export type RoomAction = RoomActionBase & RoomActionKind;
 /**
  * What the game asks of the viewer with an action: `awaited`, the one thing it waits for;
  * `decline`, not acting (不用技能, 放弃袭击); `available`, pressable any time without the game
- * waiting (查看身份, 本局复盘); `emphasized`, available and important, yet not what the game
- * waits for (报名上警). The action zone draws it by a table, never by counting keys.
+ * waiting (查看身份); `emphasized`, available and important, yet not what the game waits for
+ * (报名上警); `record`, the round's record to look back at (本局复盘, 警长详情, 对局记录): it
+ * stands in the zone, and the menu carries it while the zone is hidden or busy with an
+ * interaction, so the record is never out of reach (用户 2026-12-05). The action zone draws it by
+ * a table, never by counting keys.
  */
-export type RoomPlayerStanding = 'awaited' | 'decline' | 'available' | 'emphasized';
+export type RoomPlayerStanding = 'awaited' | 'decline' | 'available' | 'emphasized' | 'record';
 
 export type RoomPlayerAction = RoomAction & {
   readonly audience: RoomActionAudience;

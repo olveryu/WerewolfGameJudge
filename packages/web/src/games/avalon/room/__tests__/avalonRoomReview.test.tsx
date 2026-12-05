@@ -85,9 +85,10 @@ describe('AvalonRoomScreen review', () => {
 
     renderRoom(state, avalonTestSeatUser(assassinSeat));
 
+    const zone = within(screen.getByTestId(TESTIDS.roomActionZone));
+    expect(zone.getByTestId(TESTIDS.avalonHistoryButton)).toBeVisible();
     fireEvent.click(screen.getByTestId(TESTIDS.roomMenuButton));
     const menu = within(await screen.findByTestId(TESTIDS.roomMenuSheet));
-    expect(menu.getByTestId(TESTIDS.avalonHistoryButton)).toBeVisible();
     expect(menu.getByTestId(TESTIDS.roomGuideButton('avalon'))).toBeVisible();
   });
 

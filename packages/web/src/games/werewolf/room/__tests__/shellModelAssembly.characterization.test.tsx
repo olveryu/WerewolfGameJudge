@@ -211,6 +211,13 @@ describe('WerewolfRoomScreen shell model assembly (characterization)', () => {
         label: '本局复盘',
         state: { kind: 'blocked', reason: '房主尚未向你开放复盘' },
       },
+      {
+        key: 'sheriff-details',
+        label: '警长详情',
+        category: 'player',
+        standing: 'record',
+        state: { kind: 'ready' },
+      },
     ]);
   });
 

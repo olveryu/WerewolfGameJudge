@@ -49,6 +49,7 @@ import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
 
 import type { AvalonAudioRuntime } from '../../audio/AvalonAudioPlayer';
 import {
+  createAvalonHistorySummary,
   createAvalonHostManagement,
   createAvalonRoomShellModel,
   getAvalonSeatTapIntent,
@@ -103,6 +104,9 @@ export interface AvalonRoomScreenState {
   readonly setQuestModalOpen: Dispatch<SetStateAction<boolean>>;
   /** 提前刺杀选人模式：行动区「刺杀」键开启，座位盘点选由 Screen 的 seatPickHandler 消费，选中后在行动区就地确认。 */
   readonly strikePickMode: boolean;
+  /** 对局记录面板是否打开（行动区「对局记录」键打开）；无可记内容时自动关闭。 */
+  readonly historyVisible: boolean;
+  readonly closeHistory: () => void;
   /** The night step's confirmation or private notice in progress, its heading and seat hint. */
   readonly nightZone: {
     readonly interaction: RoomZoneInteraction | null;
@@ -246,6 +250,11 @@ export function useAvalonRoomState(
     [effectiveSeat, isLobby, state],
   );
   const seatPicking = useAvalonSeatPicking({ viewModel, strikePickMode, setStrikePickMode });
+  const [historyVisible, setHistoryVisible] = useState(false);
+  const hasHistory = viewModel !== null && createAvalonHistorySummary(state) !== null;
+  if (historyVisible && !hasHistory) {
+    setHistoryVisible(false);
+  }
   // 夜间查看：共享步骤机制（键 → 先问 → 内容 → 知道了）。
   const nightInteraction = useAvalonNightInteraction({
     state,
@@ -338,6 +347,7 @@ export function useAvalonRoomState(
     onEarlyStrikePress: () => setStrikePickMode(true),
     review: review.entry,
     strikePickMode,
+    onOpenHistoryPress: hasHistory ? () => setHistoryVisible(true) : null,
     buildHostManagement,
     releaseBot: bots.release,
   });
@@ -377,5 +387,7 @@ export function useAvalonRoomState(
     setStrikePickMode,
     seatPicking,
     reviewOverlay: review.overlay,
+    historyVisible,
+    closeHistory: () => setHistoryVisible(false),
   };
 }

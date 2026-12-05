@@ -183,6 +183,7 @@ function baseInput(state: AvalonState): AvalonRoomShellModelInput {
     onEarlyStrikePress: vi.fn(),
     review: null,
     strikePickMode: false,
+    onOpenHistoryPress: null,
     buildHostManagement: () => null,
     releaseBot: vi.fn(),
   };
@@ -968,7 +969,7 @@ describe('createAvalonRoomShellModel — PR-B waiting messages', () => {
     expect(review).toMatchObject({
       label: '本局复盘',
       audience: 'anyone',
-      category: 'resource',
+      category: 'player',
       state: { kind: 'ready' },
       testID: 'room-review-open',
     });

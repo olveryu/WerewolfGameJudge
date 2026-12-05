@@ -77,6 +77,7 @@ import type {
 import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatTap';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
+import { buildRoundRecordAction } from '@/features/room/model/roundRecordAction';
 import {
   buildReviewHostAction,
   buildViewerReviewBottomButtons,
@@ -406,6 +407,8 @@ export interface AvalonBottomActionsInput {
   readonly review: RoomReviewEntry | null;
   /** 提前刺杀选人模式（本地 UI 状态）：开启时底部区独占为座位盘点选提示 + 取消入口。 */
   readonly strikePickMode: boolean;
+  /** 打开对局记录；本局还没有可记的内容（大厅、查看身份前）时为 null。 */
+  readonly onOpenHistoryPress: (() => void) | null;
 }
 
 /**
@@ -416,6 +419,25 @@ export interface AvalonBottomActionsInput {
  * 一次性信息归弹窗。
  */
 function createAvalonPlayerActions(input: AvalonBottomActionsInput): RoomPlayerActionModel {
+  const model = createAvalonStepActions(input);
+  // 对局记录是局中/终局都要看的对局信息：行动区常驻次键（用户 2026-12-05）；
+  // 提前刺杀选人模式独占行动区，此时不加。
+  if (input.onOpenHistoryPress === null || input.strikePickMode) return model;
+  return {
+    ...model,
+    actions: [
+      ...model.actions,
+      buildRoundRecordAction({
+        key: 'history',
+        label: '对局记录',
+        testID: TESTIDS.avalonHistoryButton,
+        onPress: input.onOpenHistoryPress,
+      }),
+    ],
+  };
+}
+
+function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerActionModel {
   const { state } = input;
   const primary: RoomPlayerAction[] = [];
   const secondary: RoomPlayerAction[] = [];
@@ -704,6 +726,7 @@ export interface AvalonRoomShellModelInput extends Omit<
   readonly onEarlyStrikePress: () => void;
   readonly review: RoomReviewEntry | null;
   readonly strikePickMode: boolean;
+  readonly onOpenHistoryPress: (() => void) | null;
   readonly releaseBot: () => void;
 }
 
@@ -976,6 +999,7 @@ export function createAvalonRoomShellModel(input: AvalonRoomShellModelInput): Ro
       onEarlyStrikePress: input.onEarlyStrikePress,
       review: input.review,
       strikePickMode: input.strikePickMode,
+      onOpenHistoryPress: input.onOpenHistoryPress,
     }),
     controlledSeat: createControlledSeatModel({
       controlledSeat: input.controlledSeat,
