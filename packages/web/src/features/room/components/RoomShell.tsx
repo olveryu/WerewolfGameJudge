@@ -217,8 +217,10 @@ export function RoomShell({
       : seatsMissing > 0
         ? '等待玩家入座'
         : model.viewer.isHost &&
-            lobbyTask?.body.kind === 'action' &&
-            lobbyTask.body.action.state.kind === 'ready'
+            lobbyTask?.body.kind === 'moves' &&
+            lobbyTask.body.moves.some(
+              (move) => move.standing === 'awaited' && move.action.state.kind === 'ready',
+            )
           ? `座位已满，可以${lobbyAction.label}`
           : `座位已满，等待房主${lobbyAction.label}`;
   const share = model.capabilities.canShareRoom;

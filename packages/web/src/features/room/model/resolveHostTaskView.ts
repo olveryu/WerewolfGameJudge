@@ -4,25 +4,23 @@
  * The task references sheet actions by key; this is the one place those
  * references are looked up, so the card renders the sheet action's own
  * onPress, enabled state and disabled reason. Dangling references, a
- * choice repeating its primary key and more than one current step are
+ * task repeating a move or awaiting more than one, and more than one current step are
  * model construction errors and fail fast with an `InvariantError` scoped
  * to the room (`roomInvariantError`).
  */
 
-import type { RoomHostAction } from './RoomAction';
+import type { RoomHostAction, RoomPlayerStanding } from './RoomAction';
 import type { RoomHostManagementModel, RoomHostTaskStep } from './RoomHostManagement';
 import { roomInvariantError, type RoomInvariantScope } from './roomInvariant';
 
 export type RoomHostTaskBody =
   | {
-      readonly kind: 'action';
-      readonly action: RoomHostAction;
-    }
-  | {
-      readonly kind: 'choice';
-      /** The task's one primary key; the others stand beside it as secondary keys. */
-      readonly primary: RoomHostAction;
-      readonly secondaries: readonly RoomHostAction[];
+      readonly kind: 'moves';
+      /** In the task's declared order; each move is drawn by its own standing. */
+      readonly moves: readonly {
+        readonly action: RoomHostAction;
+        readonly standing: RoomPlayerStanding;
+      }[];
     }
   | {
       readonly kind: 'message';
@@ -135,28 +133,34 @@ export function resolveHostTaskView(
   const note = task.note ?? null;
 
   switch (task.kind) {
-    case 'action': {
-      const action = requireAction(actionIndex, task.actionKey, 'action', scope);
-      return { steps, note, body: { kind: 'action', action } };
-    }
-    case 'choice': {
-      if (task.secondaryKeys.includes(task.primaryKey)) {
+    case 'moves': {
+      const keys = task.moves.map((move) => move.actionKey);
+      if (new Set(keys).size !== keys.length) {
         throw roomInvariantError(
-          'Host choice task repeats its primary key',
+          'Host task repeats a move',
           scope,
-          'host-choice-duplicate-key',
-          [task.primaryKey, ...task.secondaryKeys],
+          'host-moves-duplicate-key',
+          keys,
+        );
+      }
+      const awaited = task.moves.filter((move) => move.standing === 'awaited');
+      if (awaited.length > 1) {
+        throw roomInvariantError(
+          'Host task awaits more than one move',
+          scope,
+          'host-moves-awaited',
+          awaited.map((move) => move.actionKey),
         );
       }
       return {
         steps,
         note,
         body: {
-          kind: 'choice',
-          primary: requireAction(actionIndex, task.primaryKey, 'choice', scope),
-          secondaries: task.secondaryKeys.map((key) =>
-            requireAction(actionIndex, key, 'choice', scope),
-          ),
+          kind: 'moves',
+          moves: task.moves.map((move) => ({
+            action: requireAction(actionIndex, move.actionKey, 'move', scope),
+            standing: move.standing,
+          })),
         },
       };
     }

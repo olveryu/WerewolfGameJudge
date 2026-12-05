@@ -7,6 +7,7 @@ import {
   type RoomPlayerActionGroup,
   viewConfirmation,
 } from './RoomAction';
+import { identitySlot } from './roomLookupSlot';
 import { isEffectiveRoomParticipant, type RoomViewer } from './RoomViewer';
 
 /** Status message shown while narration audio plays. */
@@ -105,39 +106,53 @@ export function resolveViewIdentityAction(input: {
   };
 }
 
+interface RoomPrivateViewSurface {
+  readonly key: string;
+  readonly audience: RoomActionAudience;
+  readonly testID?: string;
+  readonly isSubmitting: boolean;
+  /** `awaited` while the game waits for the viewer to look (the viewing stage). */
+  readonly standing: 'awaited' | 'available';
+}
+
 /**
- * Builds a resolved view-identity action. A hidden action is expressed
- * by resolving to null; the only blocked state is the room's
- * single-flight command lock.
+ * Builds a resolved private view: the viewer's own information, asked first (先问再看) unless
+ * `asksFirst` is false. A hidden action is expressed by resolving to null; the only blocked state
+ * is the room's single-flight command lock. It stands among this step's keys; the viewer's
+ * identity card is the one private view with a lookup cell (`buildViewIdentityButton`).
  */
-export function buildViewIdentityButton(
+export function buildPrivateViewButton(
   action: RoomViewIdentityAction,
-  surface: {
-    readonly key: string;
-    readonly audience: RoomActionAudience;
-    readonly testID?: string;
-    readonly isSubmitting: boolean;
-    /** `awaited` while the game waits for the viewer to look (the viewing stage). */
-    readonly standing: 'awaited' | 'available';
-  },
+  surface: RoomPrivateViewSurface,
 ): RoomPlayerAction {
   const base = {
     key: surface.key,
     label: action.label,
     audience: surface.audience,
     icon: 'eye-outline',
-    category: 'player',
+    category: 'resource',
     // 先问再看: the surface showing the action asks — in place in the action zone, in a dialog
     // from the menu.
     ...(action.asksFirst === false
       ? {}
       : { confirmation: viewConfirmation(action.label, action.prompt) }),
-    // Once viewed the card is something to look up, standing with the round's record (A6).
-    standing: surface.standing === 'awaited' ? 'awaited' : 'reference',
+    standing: surface.standing,
     ...(surface.testID !== undefined ? { testID: surface.testID } : {}),
   } as const;
   if (surface.isSubmitting) return { ...base, state: { kind: 'blocked', reason: null } };
   return { ...base, state: { kind: 'ready', onPress: action.onPress } };
+}
+
+/**
+ * Builds the viewer's identity card (查看身份 / 查看词卡 / 查看题目 …): awaited while the game
+ * waits for the viewer to look, then a key of the lookup bar's identity cell for the rest of the
+ * round (docs/room-action-zone-design.md §4.3).
+ */
+export function buildViewIdentityButton(
+  action: RoomViewIdentityAction,
+  surface: RoomPrivateViewSurface,
+): RoomPlayerAction {
+  return { ...buildPrivateViewButton(action, surface), slot: identitySlot() };
 }
 
 export interface RoomPlayerActionModel {

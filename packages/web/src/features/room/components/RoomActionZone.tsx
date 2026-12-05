@@ -12,11 +12,15 @@ import { IonIcon } from '@/components/icons/IonIcon';
 import { Pressable } from '@/components/Pressable';
 import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
 import { ACTION_UNAVAILABLE_FALLBACK_REASON } from '@/features/room/model/RoomAction';
-import type {
-  RoomActionZoneModel,
-  RoomZoneInteraction,
-  RoomZoneKey,
-  RoomZoneSection,
+import {
+  arrangeZoneRows,
+  type RoomActionZoneModel,
+  type RoomZoneInteraction,
+  type RoomZoneKey,
+  type RoomZoneKeyRole,
+  type RoomZoneLookupKey,
+  type RoomZonePressable,
+  type RoomZoneSection,
 } from '@/features/room/model/RoomActionZone';
 import { TESTIDS } from '@/testids';
 
@@ -34,35 +38,32 @@ const KEY_VARIANTS = {
   secondary: 'secondary',
   'danger-entry': 'danger-outline',
 } as const satisfies Record<RoomZoneKey['role'], string>;
-/** How much of a row a key takes: what the game waits on is a full row, secondary keys pair up. */
-const KEY_SPANS = {
-  primary: 'full',
-  tonal: 'full',
-  secondary: 'half',
-  'danger-entry': 'full',
-} as const satisfies Record<RoomZoneKey['role'], 'full' | 'half'>;
 /** A notice no longer than this reads as a headline; a longer one reads as body text. */
 const NOTICE_HEADLINE_MAX_LENGTH = 20;
+
+/** The reason a blocked key gives: read out with the key, shown in a notice when pressed. */
+function blockedReason(key: RoomZonePressable): string | null {
+  return key.state.kind === 'blocked'
+    ? (key.state.reason ?? ACTION_UNAVAILABLE_FALLBACK_REASON)
+    : null;
+}
 
 function ZoneKey({
   zoneKey,
   onPress,
 }: {
   readonly zoneKey: RoomZoneKey;
-  readonly onPress: (key: RoomZoneKey) => void;
+  readonly onPress: (key: RoomZonePressable) => void;
 }) {
   const reasonId = useId();
-  const { state } = zoneKey;
-  // The reason is read out with the key; sighted players get it in a notice when they press it.
-  const reason =
-    state.kind === 'blocked' ? (state.reason ?? ACTION_UNAVAILABLE_FALLBACK_REASON) : null;
+  const reason = blockedReason(zoneKey);
   return (
-    <div className="room-zone-key" data-span={KEY_SPANS[zoneKey.role]}>
+    <>
       <Button
         size="lg"
         fullWidth
         variant={KEY_VARIANTS[zoneKey.role]}
-        loading={state.kind === 'busy'}
+        loading={zoneKey.state.kind === 'busy'}
         aria-disabled={reason === null ? undefined : true}
         aria-describedby={reason === null ? undefined : reasonId}
         aria-haspopup={zoneKey.opensDialog ? 'dialog' : undefined}
@@ -77,6 +78,84 @@ function ZoneKey({
           {reason}
         </p>
       )}
+    </>
+  );
+}
+
+/** One cell of a row: a key, or an interaction's answer, with the weight it is arranged by. */
+interface ZoneRowCell {
+  readonly id: string;
+  readonly role: RoomZoneKeyRole;
+  readonly node: ReactNode;
+}
+
+/** Draws rows exactly as `arrangeZoneRows` arranges them: each row splits into equal cells. */
+function ZoneRows({ cells }: { readonly cells: readonly ZoneRowCell[] }) {
+  const rows = arrangeZoneRows(cells, { kind: 'step', roleOf: (cell) => cell.role });
+  return (
+    <div className="room-zone-rows">
+      {rows.map((row) => (
+        <div className="room-zone-row" key={row.map((cell) => cell.id).join('|')}>
+          {row.map((cell) => (
+            <div className="room-zone-cell" key={cell.id}>
+              {cell.node}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ZoneLookupKey({
+  lookup,
+  onPress,
+}: {
+  readonly lookup: RoomZoneLookupKey;
+  readonly onPress: (key: RoomZonePressable) => void;
+}) {
+  const reasonId = useId();
+  const reason = blockedReason(lookup);
+  return (
+    <div className="room-zone-cell">
+      <Button
+        size="md"
+        fullWidth
+        variant="ghost"
+        loading={lookup.state.kind === 'busy'}
+        aria-disabled={reason === null ? undefined : true}
+        aria-describedby={reason === null ? undefined : reasonId}
+        aria-haspopup={lookup.opensDialog ? 'dialog' : undefined}
+        data-testid={lookup.testID}
+        data-slot={lookup.slot}
+        onClick={() => onPress(lookup)}
+      >
+        <IonIcon name={reason === null ? lookup.icon : 'lock-closed-outline'} />
+        {lookup.label}
+      </Button>
+      {reason !== null && (
+        <p id={reasonId} className="visually-hidden">
+          {reason}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The lookup bar: one row, a cell per lookup, under this step's keys and any interaction. */
+function ZoneLookupBar({
+  lookups,
+  onPress,
+}: {
+  readonly lookups: readonly RoomZoneLookupKey[];
+  readonly onPress: (key: RoomZonePressable) => void;
+}) {
+  if (lookups.length === 0) return null;
+  return (
+    <div className="room-zone-lookups" data-testid={TESTIDS.roomActionZoneLookups}>
+      {lookups.map((lookup) => (
+        <ZoneLookupKey key={lookup.id} lookup={lookup} onPress={onPress} />
+      ))}
     </div>
   );
 }
@@ -140,7 +219,7 @@ function ZoneSection({
   readonly section: RoomZoneSection;
   readonly heading: string | null;
   readonly seatHint: string | null;
-  readonly onPress: (key: RoomZoneKey) => void;
+  readonly onPress: (key: RoomZonePressable) => void;
 }) {
   return (
     <div
@@ -157,11 +236,13 @@ function ZoneSection({
       {section.note !== null && <p className="room-zone-hint">{section.note}</p>}
       {seatHint !== null && <p className="room-zone-hint">{seatHint}</p>}
       {section.keys.length > 0 && (
-        <div className="room-zone-keys">
-          {section.keys.map((key) => (
-            <ZoneKey key={key.id} zoneKey={key} onPress={onPress} />
-          ))}
-        </div>
+        <ZoneRows
+          cells={section.keys.map((key) => ({
+            id: key.id,
+            role: key.role,
+            node: <ZoneKey zoneKey={key} onPress={onPress} />,
+          }))}
+        />
       )}
     </div>
   );
@@ -172,14 +253,13 @@ function ZoneChoices({
   onPress,
 }: {
   readonly zone: Extract<RoomActionZoneModel, { readonly kind: 'choices' }>;
-  readonly onPress: (key: RoomZoneKey) => void;
+  readonly onPress: (key: RoomZonePressable) => void;
 }) {
-  const hasBothOwners = zone.sections.filter((section) => section.owner !== 'reference').length > 1;
+  const hasBothOwners = zone.sections.length > 1;
   const hasRequiredKey = (section: RoomZoneSection) =>
     section.keys.some((key) => key.role === 'primary' || key.role === 'danger-entry');
   /** The viewer's turn, whether it is their own move or the one thing the host must do next. */
   const resolveHeading = (section: RoomZoneSection) => {
-    if (section.owner === 'reference') return null;
     if (section.owner === 'host') {
       return hasBothOwners ? '主持' : hasRequiredKey(section) ? '轮到你' : null;
     }
@@ -236,30 +316,46 @@ function ZoneConfirm({
           {interaction.body}
         </p>
       )}
-      <div className="room-zone-answer-row">
-        <Button
-          variant="secondary"
-          size="lg"
-          disabled={interaction.isSubmitting}
-          data-testid={TESTIDS.roomActionZoneCancel}
-          onClick={interaction.onCancel}
-        >
-          取消
-        </Button>
-        <Button
-          ref={confirmRef}
-          size="lg"
-          variant={interaction.tone === 'danger' ? 'danger' : 'primary'}
-          loading={interaction.isSubmitting}
-          data-armed={isArmed}
-          data-testid={TESTIDS.roomActionZoneConfirm}
-          onClick={() => {
-            if (isArmed) interaction.onConfirm();
-          }}
-        >
-          {interaction.confirmLabel}
-        </Button>
-      </div>
+      <ZoneRows
+        cells={[
+          {
+            id: 'cancel',
+            role: 'secondary',
+            node: (
+              <Button
+                variant="secondary"
+                size="lg"
+                fullWidth
+                disabled={interaction.isSubmitting}
+                data-testid={TESTIDS.roomActionZoneCancel}
+                onClick={interaction.onCancel}
+              >
+                取消
+              </Button>
+            ),
+          },
+          {
+            id: 'confirm',
+            role: 'primary',
+            node: (
+              <Button
+                ref={confirmRef}
+                size="lg"
+                fullWidth
+                variant={interaction.tone === 'danger' ? 'danger' : 'primary'}
+                loading={interaction.isSubmitting}
+                data-armed={isArmed}
+                data-testid={TESTIDS.roomActionZoneConfirm}
+                onClick={() => {
+                  if (isArmed) interaction.onConfirm();
+                }}
+              >
+                {interaction.confirmLabel}
+              </Button>
+            ),
+          },
+        ]}
+      />
     </>
   );
 }
@@ -314,28 +410,46 @@ function ZoneSelecting({
         {interaction.context !== null && <p className="room-zone-kicker">{interaction.context}</p>}
         <h2 className="room-zone-title">{interaction.title}</h2>
       </ZoneHead>
-      <div className="room-zone-answer-row" data-single={onCancel === null}>
-        {onCancel !== null && (
-          <Button
-            variant="secondary"
-            size="lg"
-            data-testid={TESTIDS.roomActionZoneCancel}
-            onClick={onCancel}
-          >
-            取消
-          </Button>
-        )}
-        <Button
-          size="lg"
-          aria-disabled={interaction.canConfirm ? undefined : true}
-          data-testid={TESTIDS.roomActionZoneConfirm}
-          onClick={() => {
-            if (interaction.canConfirm) interaction.onConfirm();
-          }}
-        >
-          {interaction.confirmLabel}
-        </Button>
-      </div>
+      <ZoneRows
+        cells={[
+          ...(onCancel === null
+            ? []
+            : [
+                {
+                  id: 'cancel',
+                  role: 'secondary' as const,
+                  node: (
+                    <Button
+                      variant="secondary"
+                      size="lg"
+                      fullWidth
+                      data-testid={TESTIDS.roomActionZoneCancel}
+                      onClick={onCancel}
+                    >
+                      取消
+                    </Button>
+                  ),
+                },
+              ]),
+          {
+            id: 'confirm',
+            role: 'primary',
+            node: (
+              <Button
+                size="lg"
+                fullWidth
+                aria-disabled={interaction.canConfirm ? undefined : true}
+                data-testid={TESTIDS.roomActionZoneConfirm}
+                onClick={() => {
+                  if (interaction.canConfirm) interaction.onConfirm();
+                }}
+              >
+                {interaction.confirmLabel}
+              </Button>
+            ),
+          },
+        ]}
+      />
     </>
   );
 }
@@ -365,7 +479,7 @@ export function RoomActionZone({
   onKeyPress,
 }: {
   readonly zone: RoomActionZoneModel;
-  readonly onKeyPress: (key: RoomZoneKey) => void;
+  readonly onKeyPress: (key: RoomZonePressable) => void;
 }) {
   if (zone.kind === 'absent') return null;
   return (
@@ -381,6 +495,7 @@ export function RoomActionZone({
       ) : (
         <ZoneInteraction interaction={zone.interaction} />
       )}
+      <ZoneLookupBar lookups={zone.lookups} onPress={onKeyPress} />
     </section>
   );
 }
