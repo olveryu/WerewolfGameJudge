@@ -537,7 +537,7 @@ function AgentDetails({
           <Button
             variant="secondary"
             loading={update.isPending}
-            disabled={busy}
+            disabled={rotate.isPending || remove.isPending}
             onClick={() => update.mutate(agent.status === 'paused' ? 'active' : 'paused')}
           >
             {agent.status === 'paused' ? '恢复投稿权限' : '暂停投稿权限'}
@@ -545,7 +545,7 @@ function AgentDetails({
           <Button
             variant="secondary"
             loading={rotate.isPending}
-            disabled={busy}
+            disabled={update.isPending || remove.isPending}
             onClick={() =>
               showAlert(
                 '更换凭证',

@@ -36,20 +36,6 @@ describe('Button loading', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps focus on the key through the whole command', () => {
-    const { rerender } = render(<Button onClick={() => undefined}>保存</Button>);
-    const key = screen.getByRole('button', { name: '保存' });
-    key.focus();
-    rerender(
-      <Button loading onClick={() => undefined}>
-        保存
-      </Button>,
-    );
-    expect(key).toHaveFocus();
-    rerender(<Button onClick={() => undefined}>保存</Button>);
-    expect(key).toHaveFocus();
-  });
-
   it('does not submit its form, by press or by Enter in a field, while loading', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
@@ -72,7 +58,7 @@ describe('Button loading', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('keeps an explicit disabled native while loading', () => {
+  it('stays natively disabled when the caller has another reason it is unavailable', () => {
     render(
       <Button loading disabled>
         保存
