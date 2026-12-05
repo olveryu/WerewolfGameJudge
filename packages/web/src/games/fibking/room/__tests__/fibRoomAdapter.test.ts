@@ -591,7 +591,7 @@ describe('FibKing room adapter', () => {
     expect(ongoingActions.actions).toMatchObject([
       {
         label: '查看身份',
-        category: 'resource',
+        category: 'player',
         testID: TESTIDS.roomViewIdentityButton,
         state: { kind: 'ready' },
       },
@@ -687,7 +687,7 @@ describe('FibKing room adapter', () => {
     expect(ongoingPlayer.actions).toMatchObject([
       {
         label: '查看身份',
-        category: 'resource',
+        category: 'player',
         testID: TESTIDS.roomViewIdentityButton,
         state: { kind: 'ready' },
       },
@@ -704,7 +704,7 @@ describe('FibKing room adapter', () => {
     expect(ongoingSpectator.actions).toMatchObject([
       {
         label: '查看题目',
-        category: 'resource',
+        category: 'player',
         testID: TESTIDS.roomViewIdentityButton,
         state: { kind: 'ready' },
       },

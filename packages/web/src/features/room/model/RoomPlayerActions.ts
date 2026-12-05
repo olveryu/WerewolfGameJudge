@@ -127,7 +127,7 @@ export function buildViewIdentityButton(
     label: action.label,
     audience: surface.audience,
     icon: 'eye-outline',
-    category: 'resource',
+    category: 'player',
     // 先问再看: the surface showing the action asks — in place in the action zone, in a dialog
     // from the menu.
     ...(action.asksFirst === false

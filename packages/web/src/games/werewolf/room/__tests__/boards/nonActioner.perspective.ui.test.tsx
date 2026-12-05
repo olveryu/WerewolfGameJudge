@@ -1,4 +1,5 @@
 import { getWerewolfViewModel } from '@game-judge/game-engine/games/werewolf/public';
+import { within } from '@testing-library/react';
 
 import {
   recordAlerts,
@@ -43,7 +44,11 @@ describe('Werewolf shared-step non-actor perspective', () => {
     if (viewerSeat === undefined) throw new Error(`[TEST] No non-actor for ${stepId}`);
     const { mock, view } = await mountBoardNightState(scenario.state, viewerSeat);
     expect(view.queryByTestId(TESTIDS.stepInteractionButton(actionKey))).not.toBeInTheDocument();
-    expect(view.queryByTestId(TESTIDS.roomActionZone)).not.toBeInTheDocument();
+    // A non-actor's zone holds only their own identity card (用户 2026-12-05, A6).
+    const zoneKeys = within(view.getByTestId(TESTIDS.roomActionZone)).getAllByRole('button');
+    expect(zoneKeys.map((key) => key.getAttribute('data-testid'))).toEqual([
+      TESTIDS.roomViewIdentityButton,
+    ]);
     expect(harness.events()).toEqual([]);
     await tapSeat(view, scenario.viewerSeat);
     expect(view.getByTestId(TESTIDS.seatTilePressable(scenario.viewerSeat))).not.toHaveAttribute(

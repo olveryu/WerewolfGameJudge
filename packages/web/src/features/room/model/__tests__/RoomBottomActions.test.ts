@@ -129,7 +129,7 @@ describe('resolveViewIdentityAction / buildViewIdentityButton', () => {
       label: '查看身份',
       audience: 'participant',
       icon: 'eye-outline',
-      category: 'resource',
+      category: 'player',
       standing: 'available',
       testID: TESTIDS.roomViewIdentityButton,
       // 先问再看: the question is declared, and the surface showing the action asks it.
