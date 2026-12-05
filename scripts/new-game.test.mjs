@@ -194,7 +194,8 @@ const FIXTURE_LINEART_SVG =
 /**
  * Write the scaffold art a generated game must supply itself (the generator borrows no other
  * game's files) as clearly named test fixtures, only inside the private repository copy: line
- * art as `.svg`, card and role portraits as a 1×1 WebP. `kinds` limits which kinds are written.
+ * art as `.svg`, card portraits as a 1024×1024 WebP, role portraits as a 1×1 WebP. `kinds`
+ * limits which kinds are written.
  */
 function writeScaffoldArtFixtures(
   root,

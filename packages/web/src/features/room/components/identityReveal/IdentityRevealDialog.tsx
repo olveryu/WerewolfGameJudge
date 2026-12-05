@@ -398,8 +398,8 @@ type ArtKind = 'lineart' | 'background' | 'ink' | 'portrait';
  */
 function useRevealArtReady(
   art: RevealArt,
-  /** The role card's portrait; `null` for the undercover word card, which draws none. */
-  cardImage: RolePortraitImage | null,
+  /** The role card's portrait to decode; `null` only for undercover's word card (text face). */
+  rolePortrait: RolePortraitImage | null,
   entrance: RevealEntrance,
   gameType: GameType,
 ): boolean {
@@ -413,12 +413,16 @@ function useRevealArtReady(
         (disc) =>
           ['ink', { gameType, assetId: `ink-${disc}`, url: REVEAL_INK_EDGES[disc].url }] as const,
       ),
-      ...(cardImage === null
+      ...(rolePortrait === null
         ? []
         : [
             [
               'portrait',
-              { gameType: cardImage.gameType, assetId: cardImage.roleId, url: cardImage.url },
+              {
+                gameType: rolePortrait.gameType,
+                assetId: rolePortrait.roleId,
+                url: rolePortrait.url,
+              },
             ] as const,
           ]),
     ];
@@ -453,7 +457,7 @@ function useRevealArtReady(
     return () => {
       current = false;
     };
-  }, [art, cardImage, entrance, gameType]);
+  }, [art, rolePortrait, entrance, gameType]);
   return ready;
 }
 
