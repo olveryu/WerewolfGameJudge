@@ -85,17 +85,17 @@ describe('Avalon completion effect', () => {
         type: 'SETTLE_RESULT',
         gameType: 'avalon',
         xpEarned: 33,
-        normalDrawsEarned: 3,
+        normalPacksEarned: 1,
       }),
     );
     const readStats = () =>
       env.DB.prepare(
-        "SELECT xp, normal_draws, games_played FROM user_stats WHERE user_id = 'avalon-host'",
+        "SELECT xp, normal_packs, games_played FROM user_stats WHERE user_id = 'avalon-host'",
       ).first();
-    expect(await readStats()).toEqual({ xp: 33, normal_draws: 3, games_played: 1 });
+    expect(await readStats()).toEqual({ xp: 33, normal_packs: 1, games_played: 1 });
     // A redelivered effect must not award twice.
     await avalonWorkerModule.handleEffect(effect, { ...context, deliveryAttemptCount: 2 });
-    expect(await readStats()).toEqual({ xp: 33, normal_draws: 3, games_played: 1 });
+    expect(await readStats()).toEqual({ xp: 33, normal_packs: 1, games_played: 1 });
     expect(context.dispatchInternal).not.toHaveBeenCalled();
   });
 });

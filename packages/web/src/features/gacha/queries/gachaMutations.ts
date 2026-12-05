@@ -1,5 +1,5 @@
 /**
- * Gacha asset mutations (draw, shard exchange) and the persisted pending-operation view. Only the
+ * Gacha asset mutations (pack opening, ticket-era replay, shard exchange) and the persisted pending-operation view. Only the
  * lazy gacha pages import this module, so its operation store stays out of start-up.
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -9,40 +9,96 @@ import { useAuthContext } from '@/contexts/AuthContext';
 import { useServices } from '@/contexts/ServiceContext';
 import { userStatsOptions } from '@/features/account/queries/accountQueryOptions';
 import {
-  type DrawResponse,
   type ExchangeResponse,
   exchangeShard,
-  performDraw,
+  type GachaOpenResponse,
+  type LegacyDrawResponse,
+  openPack,
+  type PackType,
+  replayLegacyDraw,
 } from '@/features/gacha/services/gachaApi';
-import { gachaOperationStore } from '@/features/gacha/services/GachaOperationStore';
+import {
+  type GachaOperationRequest,
+  gachaOperationStore,
+} from '@/features/gacha/services/GachaOperationStore';
 import { runGachaOperation } from '@/features/gacha/services/runGachaOperation';
+import { ApiError } from '@/platform/http/ApiError';
 import { showAlert } from '@/utils/alert';
 import { gachaLog } from '@/utils/logger';
 
 import { gachaStatusOptions } from './gachaQueryOptions';
 
-/** Performs a draw under the persisted operation; refreshes tickets and the collection on success. */
-export function useDrawMutation() {
+type LegacyDrawRequest = Extract<GachaOperationRequest, { readonly operation: 'draw' }>;
+
+/** How a pending ticket-era draw settled. */
+export type LegacyDrawOutcome =
+  | { readonly kind: 'replayed'; readonly response: LegacyDrawResponse }
+  | { readonly kind: 'expired' };
+
+/** Opens one pack under the persisted operation; refreshes balances and the collection on success. */
+export function useOpenPackMutation() {
   const queryClient = useQueryClient();
   const { authService } = useServices();
   const { user } = useAuthContext();
 
   return useMutation({
-    mutationKey: ['gacha', 'draw'],
+    mutationKey: ['gacha', 'open'],
     onMutate: () => authService.getAuthSession(),
-    mutationFn: ({ drawType, count }: { drawType: 'normal' | 'golden'; count: number }) => {
-      gachaLog.debug('Draw requested', { drawType, count });
+    mutationFn: (packType: PackType) => {
+      gachaLog.debug('Pack open requested', { packType });
       return runGachaOperation(
         authService,
         user?.id ?? null,
-        { operation: 'draw', drawType, count },
-        (idempotencyKey) => performDraw(drawType, count, idempotencyKey),
+        { operation: 'open', packType },
+        (idempotencyKey) => openPack(packType, idempotencyKey),
       );
     },
-    onSuccess: (data: DrawResponse, { drawType, count }, session) => {
+    onSuccess: (data: GachaOpenResponse, packType, session) => {
       if (!session || session !== authService.getAuthSession()) return;
-      const rarities = data.results.map((result) => result.rarity);
-      gachaLog.info('Draw success', { drawType, count, rarities });
+      gachaLog.info('open success', {
+        packType,
+        packId: data.packId,
+        rarities: data.cards.map((card) => card.rarity),
+      });
+      void queryClient.invalidateQueries({ queryKey: gachaStatusOptions(session.userId).queryKey });
+      void queryClient.invalidateQueries({ queryKey: userStatsOptions(session.userId).queryKey });
+    },
+  });
+}
+
+/**
+ * Settles a ticket-era draw an older client left pending: it replays under its original key. A
+ * draw the server committed comes back as it was; one it never committed is 410 GONE — nothing
+ * was spent and the tickets are packs now — so the record is settled and the user told so.
+ */
+export function useReplayLegacyDrawMutation() {
+  const queryClient = useQueryClient();
+  const { authService } = useServices();
+  const { user } = useAuthContext();
+
+  return useMutation({
+    mutationKey: ['gacha', 'legacy-draw'],
+    onMutate: () => authService.getAuthSession(),
+    mutationFn: async (request: LegacyDrawRequest): Promise<LegacyDrawOutcome> => {
+      try {
+        const response = await runGachaOperation(
+          authService,
+          user?.id ?? null,
+          request,
+          (idempotencyKey) => replayLegacyDraw(request.drawType, request.count, idempotencyKey),
+        );
+        gachaLog.info('legacy draw replayed', { request, cards: response.results.length });
+        return { kind: 'replayed', response };
+      } catch (error) {
+        if (error instanceof ApiError && error.isHttp() && error.reason === 'GONE') {
+          gachaLog.warn('legacy draw expired after packs', { request });
+          return { kind: 'expired' };
+        }
+        throw error;
+      }
+    },
+    onSuccess: (_outcome, _request, session) => {
+      if (!session || session !== authService.getAuthSession()) return;
       void queryClient.invalidateQueries({ queryKey: gachaStatusOptions(session.userId).queryKey });
       void queryClient.invalidateQueries({ queryKey: userStatsOptions(session.userId).queryKey });
     },

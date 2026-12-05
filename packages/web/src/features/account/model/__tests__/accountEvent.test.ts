@@ -15,8 +15,8 @@ function buildSettleResult(gameType: string) {
     newXp: 40,
     newLevel: 2,
     previousLevel: 1,
-    normalDrawsEarned: 3,
-    goldenDrawsEarned: 4,
+    normalPacksEarned: 3,
+    goldenPacksEarned: 4,
   };
 }
 

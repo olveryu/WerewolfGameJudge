@@ -370,13 +370,13 @@ describe('RoomShell stage content', () => {
     expect(onUserActionPress).toHaveBeenCalledOnce();
   });
 
-  it('renders the account entry as the plain avatar with the ticket badge, as on Home', () => {
+  it('renders the account entry as the plain avatar with the pack badge, as on Home', () => {
     render(
       <TestRoomShell
         model={createRoomShellModel(
           shellInput({
             user: { id: 'u1', avatarUrl: null },
-            gachaStatus: { normalDraws: 120, goldenDraws: 3 },
+            gachaStatus: { normalPacks: 120, goldenPacks: 3 },
           }),
         )}
         content={{
@@ -401,7 +401,7 @@ describe('RoomShell stage content', () => {
     expect(avatar).toHaveClass('avatar');
     // No wrapper between the face and the avatar may re-shape it.
     expect(avatar.parentElement).toBe(face);
-    expect(within(entry).getByRole('img', { name: '123 张抽奖券' })).toHaveTextContent('99+');
+    expect(within(entry).getByRole('img', { name: '123 个未开卡包' })).toHaveTextContent('99+');
   });
 
   it('keeps settings in the header and out of the menu', async () => {

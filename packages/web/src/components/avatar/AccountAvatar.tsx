@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import IconPersonCircleOutline from '~icons/ion/person-circle-outline';
 
 import { Pressable } from '../Pressable';
-import { ticketBadgeText } from '../ticketBadgeCount';
+import { packBadgeText } from '../packBadgeCount';
 import { Avatar } from './Avatar';
 
 /** Side of the account entry's avatar in px (Home and room headers). */
@@ -52,12 +52,12 @@ export function AccountEntryButton({
   );
 }
 
-/** The gacha ticket count over an account entry; nothing while there are no tickets. */
-export function AccountTicketBadge({ count }: { readonly count: number }) {
-  const text = ticketBadgeText(count);
+/** The unopened card-pack count over an account entry; nothing while there are no packs. */
+export function AccountPackBadge({ count }: { readonly count: number }) {
+  const text = packBadgeText(count);
   if (text === null) return null;
   return (
-    <span className="account-ticket-badge" aria-label={`${count} 张抽奖券`} role="img">
+    <span className="account-pack-badge" aria-label={`${count} 个未开卡包`} role="img">
       {text}
     </span>
   );

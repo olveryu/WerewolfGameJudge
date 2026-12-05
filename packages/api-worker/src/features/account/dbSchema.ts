@@ -30,7 +30,7 @@ export const users = sqliteTable(
   (table) => [uniqueIndex('idx_users_wechat_openid').on(table.wechatOpenid)],
 );
 
-/** User progression and gacha balances. */
+/** User progression and card-pack balances. */
 export const userStats = sqliteTable('user_stats', {
   userId: text('user_id')
     .primaryKey()
@@ -40,10 +40,8 @@ export const userStats = sqliteTable('user_stats', {
   gamesPlayed: integer('games_played').notNull().default(0),
   lastRoomCode: text('last_room_code'),
   unlockedItems: text('unlocked_items').notNull().default('[]'),
-  normalDraws: integer('normal_draws').notNull().default(0),
-  goldenDraws: integer('golden_draws').notNull().default(0),
-  normalPity: integer('normal_pity').notNull().default(0),
-  goldenPity: integer('golden_pity').notNull().default(0),
+  normalPacks: integer('normal_packs').notNull().default(0),
+  goldenPacks: integer('golden_packs').notNull().default(0),
   shards: integer('shards').notNull().default(0),
   version: integer('version').notNull().default(0),
   lastLoginRewardAt: text('last_login_reward_at'),

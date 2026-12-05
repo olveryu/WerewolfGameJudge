@@ -42,7 +42,7 @@ import { AnnouncementModal } from './AnnouncementModal';
 import { InstallMenuItem } from './InstallMenuItem';
 import { JoinRoomDialog } from './JoinRoomDialog';
 import { RecentRoomsSheet } from './RecentRoomsSheet';
-import { TicketBadge } from './TicketBadge';
+import { PackBadge } from './PackBadge';
 /** Max icon chips on the create-room card; past this the tail folds into a +N chip. */
 const HERO_ICON_LIMIT = 8;
 const HERO_ICONS =
@@ -165,7 +165,7 @@ export function HomePage() {
             <AccountAvatar user={user} />
             {user && (
               <Suspense fallback={null}>
-                <TicketBadge />
+                <PackBadge />
               </Suspense>
             )}
           </Link>
@@ -288,8 +288,8 @@ export function HomePage() {
             <Link to="/gacha" className="home-card">
               <IconGiftOutline className="home-card-icon" aria-hidden />
               <span className="home-card-text">
-                <span className="home-card-title">扭蛋抽奖</span>
-                <span className="home-card-subtitle">用抽奖券解锁头像、头像框、装饰</span>
+                <span className="home-card-title">卡包</span>
+                <span className="home-card-subtitle">开卡包解锁头像、头像框、装饰</span>
               </span>
               <IconChevronForward aria-hidden />
             </Link>

@@ -16,7 +16,7 @@ const packageDirectory = path.resolve(__dirname, '..', '..', '..');
 
 interface FlatRewardAmounts {
   readonly xpEarned: number;
-  readonly normalDrawsEarned: number;
+  readonly packsEarned: number;
   readonly dailyCompletionTarget: number;
 }
 
@@ -108,7 +108,7 @@ describe('game registry rewards policy', () => {
       }
       expect(COMPLETION_REWARD_TABLE[gameType]).toEqual({
         xpEarned: registration.xpEarned,
-        normalDrawsEarned: registration.normalDrawsEarned,
+        packsEarned: registration.packsEarned,
         dailyCompletionTarget: registration.dailyCompletionTarget,
       });
     }

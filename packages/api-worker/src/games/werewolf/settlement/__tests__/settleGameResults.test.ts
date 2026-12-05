@@ -57,11 +57,11 @@ async function readStats(userId: string): Promise<{
   xp: number;
   level: number;
   games_played: number;
-  normal_draws: number;
-  golden_draws: number;
+  normal_packs: number;
+  golden_packs: number;
 }> {
   const row = await env.DB.prepare(
-    `SELECT xp, level, games_played, normal_draws, golden_draws
+    `SELECT xp, level, games_played, normal_packs, golden_packs
      FROM user_stats
      WHERE user_id = ?1`,
   )
@@ -70,8 +70,8 @@ async function readStats(userId: string): Promise<{
       xp: number;
       level: number;
       games_played: number;
-      normal_draws: number;
-      golden_draws: number;
+      normal_packs: number;
+      golden_packs: number;
     }>();
   if (row === null) throw new Error(`Missing stats for ${userId}`);
   return row;
@@ -108,13 +108,15 @@ describe('settleGameResults', () => {
 
     expect(results).toHaveLength(2);
     for (const result of results) {
+      expect(result.normalPacksEarned).toBe(1);
+      expect(result.goldenPacksEarned).toBe(result.newLevel > result.previousLevel ? 1 : 0);
       const stats = await readStats(result.userId);
       expect(stats).toEqual({
         xp: result.newXp,
         level: result.newLevel,
         games_played: 1,
-        normal_draws: result.normalDrawsEarned,
-        golden_draws: result.goldenDrawsEarned,
+        normal_packs: result.normalPacksEarned,
+        golden_packs: result.goldenPacksEarned,
       });
     }
     const rows = await env.DB.prepare(
@@ -144,7 +146,7 @@ describe('settleGameResults', () => {
     expect(result.previousLevel).toBe(51);
     expect(result.newLevel).toBe(getLevel(result.newXp));
     expect(result.newLevel).toBeGreaterThanOrEqual(52);
-    expect(result.goldenDrawsEarned).toBeGreaterThan(0);
+    expect(result.goldenPacksEarned).toBe(1);
     expect((await readStats('user-0')).level).toBe(result.newLevel);
   });
 
@@ -213,12 +215,12 @@ describe('settleGameResults', () => {
     await env.DB.batch([
       env.DB.prepare(
         `UPDATE game_settlement_results
-           SET new_level = 51, golden_draws_earned = 0
+           SET new_level = 51, golden_packs_earned = 0
            WHERE effect_id = ?1 AND user_id = ?2`,
       ).bind('effect-legacy-cap', 'user-0'),
       env.DB.prepare(
         `UPDATE user_stats
-           SET level = 51, golden_draws = 0
+           SET level = 51, golden_packs = 0
            WHERE user_id = ?1`,
       ).bind('user-0'),
     ]);
@@ -229,7 +231,7 @@ describe('settleGameResults', () => {
       {
         ...committed,
         newLevel: 51,
-        goldenDrawsEarned: 0,
+        goldenPacksEarned: 0,
       },
     ]);
     expect((await readStats('user-0')).games_played).toBe(1);
@@ -246,6 +248,40 @@ describe('settleGameResults', () => {
     const rebuiltResults = await settleGameResults('effect-deterministic', effect, env);
 
     expect(rebuiltResults).toEqual(firstResults);
+  });
+
+  it('replays a ticket-era result row as zero packs', async () => {
+    const effect = buildEndedEffect('SETTLE-TICKET-ERA');
+    await insertEffectUsers(['user-0']);
+    const [committed] = await settleGameResults('effect-ticket-era', effect, env);
+    if (committed === undefined) throw new Error('Missing ticket-era settlement result');
+    await env.DB.prepare(
+      `UPDATE game_settlement_results
+       SET normal_draws_earned = 3, golden_draws_earned = 0,
+           normal_packs_earned = 0, golden_packs_earned = 0
+       WHERE effect_id = ?1`,
+    )
+      .bind('effect-ticket-era')
+      .run();
+
+    expect(await settleGameResults('effect-ticket-era', effect, env)).toEqual([
+      { ...committed, normalPacksEarned: 0, goldenPacksEarned: 0 },
+    ]);
+  });
+
+  it('fails fast on a result row that holds both tickets and packs', async () => {
+    const effect = buildEndedEffect('SETTLE-MIXED');
+    await insertEffectUsers(['user-0']);
+    await settleGameResults('effect-mixed', effect, env);
+    await env.DB.prepare(
+      'UPDATE game_settlement_results SET normal_draws_earned = 3 WHERE effect_id = ?1',
+    )
+      .bind('effect-mixed')
+      .run();
+
+    await expect(settleGameResults('effect-mixed', effect, env)).rejects.toThrow(
+      'mixes tickets and packs',
+    );
   });
 
   it('fails fast instead of replaying a malformed persisted result', async () => {

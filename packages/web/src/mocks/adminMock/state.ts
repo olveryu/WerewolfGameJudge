@@ -160,8 +160,8 @@ const SUBMISSION_SEEDS: readonly SubmissionSeed[] = [
 type WordSubmissionAudit = z.output<typeof wordSubmissionAuditSchema>;
 
 export type AdminMockRewards = {
-  normalDraws: number;
-  goldenDraws: number;
+  normalPacks: number;
+  goldenPacks: number;
   grants: AdminRewardGrant[];
 };
 
@@ -492,8 +492,8 @@ export function createAdminMockState(): AdminMockState {
   const batches = makeBatches();
   const now = new Date();
   const rewards = adminUserRewardsSchema.parse({
-    normalDraws: 18,
-    goldenDraws: 2,
+    normalPacks: 4,
+    goldenPacks: 1,
     grants: [],
   });
 
@@ -510,8 +510,8 @@ export function createAdminMockState(): AdminMockState {
       users.map((user, index) => [
         user.id,
         {
-          normalDraws: [18, 7, 12, 0][index] ?? 0,
-          goldenDraws: [2, 0, 1, 0][index] ?? 0,
+          normalPacks: [4, 2, 3, 0][index] ?? 0,
+          goldenPacks: [1, 0, 1, 0][index] ?? 0,
           grants: [...rewards.grants],
         },
       ]),

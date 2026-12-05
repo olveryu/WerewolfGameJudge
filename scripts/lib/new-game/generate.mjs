@@ -100,7 +100,8 @@ export const FILE_CAPABILITY_GATES = {
     'audioOrchestration',
 };
 
-export const DEFAULT_REWARDS = { xpEarned: 5, normalDrawsEarned: 1, dailyCompletionTarget: 5 };
+/** Every finished game gives exactly one normal pack; only XP and the daily target vary. */
+export const DEFAULT_REWARDS = { xpEarned: 5, packsEarned: 1, dailyCompletionTarget: 5 };
 
 export const SHARED_EDITS = [
   { file: 'scripts/lib/catalogues/registry.mjs', apply: editNightCatalogueRegistry },

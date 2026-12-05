@@ -108,7 +108,7 @@ describe('createDrawGuessRoomShellModel', () => {
       onTitlePress: vi.fn(),
       onTitleLongPress: vi.fn(),
       user: { id: 'host', avatarUrl: null },
-      gachaStatus: { normalDraws: 4, goldenDraws: 1 },
+      gachaStatus: { normalPacks: 4, goldenPacks: 1 },
       onUserActionPress: vi.fn(),
       connection: {
         status: { kind: 'live' },
@@ -133,7 +133,7 @@ describe('createDrawGuessRoomShellModel', () => {
     });
     expect(model.roomCode).toBe('1234');
     expect(model.capabilities).toBe(caps);
-    expect(model.header.userAction?.ticketCount).toBe(5);
+    expect(model.header.userAction?.packCount).toBe(5);
     expect(model.seats.source.count).toBe(4);
     expect(model.seats.onSeatPress).toBe(onSeatPress);
     expect(model.seatConfirmation).toBeNull();
@@ -160,7 +160,7 @@ describe('createDrawGuessRoomShellModel', () => {
       onTitlePress: vi.fn(),
       onTitleLongPress: vi.fn(),
       user: { id: 'u1', avatarUrl: null },
-      gachaStatus: { normalDraws: 4, goldenDraws: 1 },
+      gachaStatus: { normalPacks: 4, goldenPacks: 1 },
       onUserActionPress: vi.fn(),
       connection: {
         status: { kind: 'live' },
@@ -310,7 +310,7 @@ describe('createDrawGuessRoomShellModel — roundEnd stage', () => {
       onTitlePress: vi.fn(),
       onTitleLongPress: vi.fn(),
       user: { id: 'host', avatarUrl: null },
-      gachaStatus: { normalDraws: 4, goldenDraws: 1 },
+      gachaStatus: { normalPacks: 4, goldenPacks: 1 },
       onUserActionPress: vi.fn(),
       connection: {
         status: { kind: 'live' },

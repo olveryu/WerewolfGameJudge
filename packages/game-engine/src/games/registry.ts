@@ -26,7 +26,7 @@ export type GameRegistrationRewards<TGameType extends GameType = GameType> =
   | {
       readonly policy: 'flat';
       readonly xpEarned: number;
-      readonly normalDrawsEarned: number;
+      readonly packsEarned: number;
       readonly dailyCompletionTarget: number;
     }
   | {

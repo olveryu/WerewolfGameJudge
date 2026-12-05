@@ -13,16 +13,16 @@ describe('buildRoomHeaderModel', () => {
       onTitlePress,
       onTitleLongPress,
       user,
-      gachaStatus: { normalDraws: 3, goldenDraws: 2 },
+      gachaStatus: { normalPacks: 3, goldenPacks: 2 },
       onUserActionPress,
     });
     expect(header.onBack).toBe(onBack);
     expect(header.onTitlePress).toBe(onTitlePress);
     expect(header.onTitleLongPress).toBe(onTitleLongPress);
-    expect(header.userAction).toEqual({ user, ticketCount: 5, onPress: onUserActionPress });
+    expect(header.userAction).toEqual({ user, packCount: 5, onPress: onUserActionPress });
   });
 
-  it('reports a null ticket count while the gacha balance is unknown', () => {
+  it('reports a null pack count while the gacha balance is unknown', () => {
     for (const gachaStatus of [null, undefined]) {
       const header = buildRoomHeaderModel({
         onBack,
@@ -32,7 +32,7 @@ describe('buildRoomHeaderModel', () => {
         gachaStatus,
         onUserActionPress,
       });
-      expect(header.userAction?.ticketCount).toBeNull();
+      expect(header.userAction?.packCount).toBeNull();
       expect(header.userAction?.user).toBeNull();
     }
   });

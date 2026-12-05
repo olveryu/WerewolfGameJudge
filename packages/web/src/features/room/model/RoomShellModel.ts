@@ -23,7 +23,7 @@ export interface RoomConnectionViewModel {
 
 export interface RoomHeaderUserAction {
   readonly user: { readonly id: string; readonly avatarUrl?: string | null } | null;
-  readonly ticketCount: number | null;
+  readonly packCount: number | null;
   readonly onPress: () => void;
 }
 

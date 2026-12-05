@@ -4,7 +4,7 @@ import '@/components/HeaderSurface.css';
 
 import { type ReactElement, type ReactNode, useState } from 'react';
 
-import { AccountEntryButton, AccountTicketBadge } from '@/components/avatar/AccountAvatar';
+import { AccountEntryButton, AccountPackBadge } from '@/components/avatar/AccountAvatar';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import type { IoniconName } from '@/components/icons/IonIcon';
@@ -110,16 +110,16 @@ function RoomStageContent({
   );
 }
 
-/** The signed-in user's avatar (or a person glyph) with the gacha ticket badge; opens settings. */
+/** The signed-in user's avatar (or a person glyph) with the unopened-pack badge; opens settings. */
 function RoomUserButton({ action }: { readonly action: RoomHeaderUserAction }) {
-  const { user, ticketCount } = action;
+  const { user, packCount } = action;
   return (
     <AccountEntryButton
       user={user}
       onPress={action.onPress}
       testId={TESTIDS.roomUserSettingsButton}
     >
-      {ticketCount !== null && <AccountTicketBadge count={ticketCount} />}
+      {packCount !== null && <AccountPackBadge count={packCount} />}
     </AccountEntryButton>
   );
 }

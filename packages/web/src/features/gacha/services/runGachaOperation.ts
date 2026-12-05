@@ -10,7 +10,9 @@ import {
 
 const TERMINAL_GACHA_REJECTIONS = new Set([
   'NO_STATS',
-  'INSUFFICIENT_DRAWS',
+  'INSUFFICIENT_PACKS',
+  // A ticket-era draw the server never committed: nothing was spent, the record is settled.
+  'GONE',
   'INSUFFICIENT_SHARDS',
   'ALREADY_OWNED',
   'INVALID_ITEM',
@@ -26,7 +28,7 @@ export async function runGachaOperation<TResponse>(
 ): Promise<TResponse> {
   const session = authService.getAuthSession();
   if (userId === null || session === null || session.userId !== userId) {
-    throw new Error('账号已改变，请重新进入抽奖页面');
+    throw new Error('账号已改变，请重新进入卡包页面');
   }
   if (activeOperations.has(userId)) throw new Error('操作正在确认，请等待本次请求结束');
   const operation = store.begin(userId, request);

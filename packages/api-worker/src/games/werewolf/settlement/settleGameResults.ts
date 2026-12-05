@@ -9,14 +9,20 @@ import type { WerewolfGameEndedEffect } from '@game-judge/game-engine/games/were
 import { type CampBucket, getRoleCamp } from '@game-judge/game-engine/games/werewolf/public';
 import { createSeededRng } from '@game-judge/game-engine/platform/random';
 import { getLevel, rollXp, XP_BASE, XP_RANDOM_BASE } from '@game-judge/game-engine/product/growth';
-import { rollGoldenDraws, rollNormalDraws } from '@game-judge/game-engine/product/rewards';
+import {
+  LEVEL_UP_GOLDEN_PACKS,
+  WEREWOLF_GAME_NORMAL_PACKS,
+} from '@game-judge/game-engine/product/rewards';
 
 import {
   createApplyStatsStatement,
   createMarkStatsAppliedStatement,
   LEVEL_FROM_NEW_XP_SQL,
 } from '../../../features/account/settlementLedger';
+import { createLogger } from '../../../platform/observability/logger';
 import type { gameSettlementResults } from '../dbSchema';
+
+const log = createLogger('werewolf-settlement');
 
 const MIN_HUMAN_PLAYERS = 6;
 const LEGACY_MAX_LEVEL = 51;
@@ -45,6 +51,8 @@ interface StoredSettlementResultRow {
   new_level: GameSettlementResult['newLevel'];
   normal_draws_earned: GameSettlementResult['normalDrawsEarned'];
   golden_draws_earned: GameSettlementResult['goldenDrawsEarned'];
+  normal_packs_earned: GameSettlementResult['normalPacksEarned'];
+  golden_packs_earned: GameSettlementResult['goldenPacksEarned'];
   stats_applied: GameSettlementResult['statsApplied'];
   settled_at: GameSettlementResult['settledAt'];
 }
@@ -62,8 +70,8 @@ export interface PlayerSettleResult {
   newXp: number;
   newLevel: number;
   previousLevel: number;
-  normalDrawsEarned: number;
-  goldenDrawsEarned: number;
+  normalPacksEarned: number;
+  goldenPacksEarned: number;
 }
 
 function requireNonEmptyString(value: unknown, field: string): string {
@@ -141,12 +149,6 @@ function createInsertResultStatement(
   },
 ): D1PreparedStatement {
   const xpRng = createRewardRng(input.effectId, input.participant.userId, 'xp');
-  const normalDrawsEarned = rollNormalDraws(
-    createRewardRng(input.effectId, input.participant.userId, 'normalDraws'),
-  );
-  const goldenDrawsCandidate = rollGoldenDraws(
-    createRewardRng(input.effectId, input.participant.userId, 'goldenDraws'),
-  );
 
   return db
     .prepare(
@@ -190,6 +192,8 @@ function createInsertResultStatement(
         new_level,
         normal_draws_earned,
         golden_draws_earned,
+        normal_packs_earned,
+        golden_packs_earned,
         stats_applied,
         settled_at
       )
@@ -204,6 +208,8 @@ function createInsertResultStatement(
         new_xp,
         previous_level,
         new_level,
+        0,
+        0,
         ?7,
         CASE WHEN new_level > previous_level THEN ?8 ELSE 0 END,
         0,
@@ -221,8 +227,8 @@ function createInsertResultStatement(
       input.participantFingerprint,
       input.participant.camp,
       xpRng(),
-      normalDrawsEarned,
-      goldenDrawsCandidate,
+      WEREWOLF_GAME_NORMAL_PACKS,
+      LEVEL_UP_GOLDEN_PACKS,
       input.settledAt,
     );
 }
@@ -265,6 +271,8 @@ async function readSettlementResults(
         new_level,
         normal_draws_earned,
         golden_draws_earned,
+        normal_packs_earned,
+        golden_packs_earned,
         stats_applied,
         settled_at
       FROM game_settlement_results
@@ -323,22 +331,41 @@ async function readSettlementResults(
       row.golden_draws_earned,
       'game_settlement_results.golden_draws_earned',
     );
+    const normalPacksEarned = requireNonNegativeInteger(
+      row.normal_packs_earned,
+      'game_settlement_results.normal_packs_earned',
+    );
+    const goldenPacksEarned = requireNonNegativeInteger(
+      row.golden_packs_earned,
+      'game_settlement_results.golden_packs_earned',
+    );
     requireNonEmptyString(row.settled_at, 'game_settlement_results.settled_at');
 
     const expectedXp = rollXp(previousLevel, createRewardRng(effectId, userId, 'xp'));
-    const expectedNormalDraws = rollNormalDraws(createRewardRng(effectId, userId, 'normalDraws'));
-    const expectedGoldenDraws =
-      newLevel > previousLevel
-        ? rollGoldenDraws(createRewardRng(effectId, userId, 'goldenDraws'))
-        : 0;
     if (
       previousXp + xpEarned !== newXp ||
       !isRecordedNewLevelValid(previousLevel, newLevel, newXp) ||
-      xpEarned !== expectedXp ||
-      normalDrawsEarned !== expectedNormalDraws ||
-      goldenDrawsEarned !== expectedGoldenDraws
+      xpEarned !== expectedXp
     ) {
       throw new Error(`[FAIL-FAST] Settlement result ${effectId}/${userId} is inconsistent`);
+    }
+    // Every ticket-era row earned at least one normal ticket; pack-era rows write 0 tickets.
+    if (normalDrawsEarned > 0) {
+      if (normalPacksEarned !== 0 || goldenPacksEarned !== 0) {
+        throw new Error(`[FAIL-FAST] Settlement result ${effectId}/${userId} mixes tickets and packs`);
+      }
+      log.warn('ticket-era settlement replayed', {
+        effectId,
+        userId,
+        normalDrawsEarned,
+        goldenDrawsEarned,
+      });
+    } else if (
+      goldenDrawsEarned !== 0 ||
+      normalPacksEarned !== WEREWOLF_GAME_NORMAL_PACKS ||
+      goldenPacksEarned !== (newLevel > previousLevel ? LEVEL_UP_GOLDEN_PACKS : 0)
+    ) {
+      throw new Error(`[FAIL-FAST] Settlement result ${effectId}/${userId} has inconsistent packs`);
     }
 
     results.push({
@@ -347,8 +374,8 @@ async function readSettlementResults(
       newXp,
       newLevel,
       previousLevel,
-      normalDrawsEarned,
-      goldenDrawsEarned,
+      normalPacksEarned,
+      goldenPacksEarned,
     });
   }
   return results;

@@ -150,8 +150,8 @@ async function handleGameEnded(
       newXp: result.newXp,
       newLevel: result.newLevel,
       previousLevel: result.previousLevel,
-      normalDrawsEarned: result.normalDrawsEarned,
-      goldenDrawsEarned: result.goldenDrawsEarned,
+      normalPacksEarned: result.normalPacksEarned,
+      goldenPacksEarned: result.goldenPacksEarned,
     });
   }
 }

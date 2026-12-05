@@ -150,7 +150,7 @@ function baseInput(state: AvalonState): AvalonRoomShellModelInput {
     onTitlePress: vi.fn(),
     onTitleLongPress: vi.fn(),
     user: { id: 'host', avatarUrl: null },
-    gachaStatus: { normalDraws: 3, goldenDraws: 2 },
+    gachaStatus: { normalPacks: 3, goldenPacks: 2 },
     onUserActionPress: vi.fn(),
     connection: {
       status: { kind: 'live' },
@@ -189,12 +189,12 @@ function baseInput(state: AvalonState): AvalonRoomShellModelInput {
 }
 
 describe('createAvalonRoomShellModel', () => {
-  it('assembles the lobby shell: header sums tickets, no banner without a takeover', () => {
+  it('assembles the lobby shell: header sums packs, no banner without a takeover', () => {
     const { state } = session(3);
     const input = baseInput(state);
     const model = createAvalonRoomShellModel(input);
     expect(model.roomCode).toBe('1234');
-    expect(model.header.userAction?.ticketCount).toBe(5);
+    expect(model.header.userAction?.packCount).toBe(5);
     expect(model.seats.source.count).toBe(5);
     expect(model.seats.onBotSeatLongPress).toBe(input.onBotSeatLongPress);
     expect(model.seatConfirmation).toBeNull();

@@ -202,7 +202,7 @@ describe('createPictionaryRoomShellModel', () => {
     expect(model.isAudioPlaying).toBe(false);
     expect(model.roomCode).toBe('2468');
     expect(model.header.onBack).toBe(onBack);
-    expect(model.header.userAction?.ticketCount).toBeNull();
+    expect(model.header.userAction?.packCount).toBeNull();
     expect(model.connection).toBe(connection);
     expect(model.seats).toEqual({
       source: seatSource,

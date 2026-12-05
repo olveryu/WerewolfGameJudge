@@ -337,18 +337,18 @@ describe('HomePage', () => {
   describe('Ticket badge', () => {
     it('caps the ticket count at 99+', async () => {
       mocks.useAuthContext.mockReturnValue(SIGNED_IN);
-      mocks.useGachaStatusQuery.mockReturnValue({ data: { normalDraws: 80, goldenDraws: 40 } });
+      mocks.useGachaStatusQuery.mockReturnValue({ data: { normalPacks: 80, goldenPacks: 40 } });
       renderHome();
 
       expect(await screen.findByText('99+')).toBeInTheDocument();
     });
 
-    it('hides the badge without tickets', () => {
+    it('hides the badge without packs', () => {
       mocks.useAuthContext.mockReturnValue(SIGNED_IN);
-      mocks.useGachaStatusQuery.mockReturnValue({ data: { normalDraws: 0, goldenDraws: 0 } });
+      mocks.useGachaStatusQuery.mockReturnValue({ data: { normalPacks: 0, goldenPacks: 0 } });
       renderHome();
 
-      expect(screen.queryByRole('img', { name: /张抽奖券/ })).toBeNull();
+      expect(screen.queryByRole('img', { name: /个未开卡包/ })).toBeNull();
     });
   });
 });

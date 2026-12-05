@@ -1,6 +1,11 @@
 /** Atomic D1 ledger for gacha mutations and their replay responses. */
 
-import type { DrawType, Rarity, RewardType } from '@game-judge/game-engine/product/rewards';
+import {
+  PACK_SIZE,
+  type PackType,
+  type Rarity,
+  type RewardType,
+} from '@game-judge/game-engine/product/rewards';
 import { z } from 'zod';
 
 import { GACHA_MUTATION_OPERATIONS, type GachaMutationOperation } from './dbSchema';
@@ -28,9 +33,9 @@ interface ReplayIdentity<TResponse> {
 
 type MutationIdentity<TResponse> = Omit<ReplayIdentity<TResponse>, 'operation'>;
 
-export interface GachaDrawHistoryEntry {
+/** One card's immutable history row; `pityCount` holds the card's place in its pack (0–4). */
+export interface GachaCardHistoryEntry {
   readonly id: string;
-  readonly drawType: DrawType;
   readonly rarity: Rarity;
   readonly rewardType: RewardType;
   readonly rewardId: string;
@@ -41,14 +46,12 @@ export interface GachaDrawHistoryEntry {
   readonly createdAt: string;
 }
 
-interface DrawMutationInput<TResponse> extends MutationIdentity<TResponse> {
-  readonly drawType: DrawType;
+interface OpenMutationInput<TResponse> extends MutationIdentity<TResponse> {
+  readonly packType: PackType;
   readonly expectedVersion: number;
-  readonly count: number;
-  readonly nextPity: number;
   readonly unlockedItemsJson: string;
   readonly shardsAwarded: number;
-  readonly historyEntries: readonly GachaDrawHistoryEntry[];
+  readonly historyEntries: readonly GachaCardHistoryEntry[];
   readonly response: TResponse;
 }
 
@@ -190,33 +193,30 @@ async function commitMutation<TResponse>(
   return readGachaReplay(db, input);
 }
 
-/** Commit draw stats, immutable history, and replay in one D1 transaction. */
-export function commitGachaDraw<TResponse>(
+/** Commit one opened pack: a pack off the balance, its five history rows, and the replay. */
+export function commitGachaOpen<TResponse>(
   db: D1Database,
-  input: DrawMutationInput<TResponse>,
+  input: OpenMutationInput<TResponse>,
 ): Promise<GachaReplayResult<TResponse>> {
-  if (input.historyEntries.length === 0) {
-    throw new Error('[FAIL-FAST] A validated draw must produce history entries');
+  if (input.historyEntries.length !== PACK_SIZE) {
+    throw new Error(
+      `[FAIL-FAST] An opened pack must record ${PACK_SIZE} cards, got ${input.historyEntries.length}`,
+    );
   }
-  if (input.historyEntries.length !== input.count) {
-    throw new Error('[FAIL-FAST] Draw count and history entry count differ');
-  }
-  if (input.historyEntries.some((entry) => entry.drawType !== input.drawType)) {
-    throw new Error('[FAIL-FAST] Draw history contains a different draw type');
-  }
+  const balanceColumn = input.packType === 'golden' ? 'golden_packs' : 'normal_packs';
 
   return commitMutation(
     db,
-    { ...input, operation: 'draw' },
+    { ...input, operation: 'open' },
     (claimId) =>
       input.historyEntries.map((entry) =>
         db
           .prepare(
             `INSERT INTO draw_history (
                id, user_id, draw_type, rarity, reward_type, reward_id,
-               pity_count, is_pity_triggered, is_duplicate, shards_awarded, created_at
+               pity_count, is_pity_triggered, is_duplicate, shards_awarded, created_at, pack_id
              )
-             SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11
+             SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12
              WHERE EXISTS (
                SELECT 1
                FROM idempotency_keys AS mutation
@@ -224,7 +224,7 @@ export function commitGachaDraw<TResponse>(
                WHERE mutation.key = ?12
                  AND mutation.user_id = ?2
                  AND mutation.claim_id = ?13
-                 AND mutation.operation = 'draw'
+                 AND mutation.operation = 'open'
                  AND mutation.is_applied = 0
                  AND stats.version = ?14
              )`,
@@ -232,7 +232,7 @@ export function commitGachaDraw<TResponse>(
           .bind(
             entry.id,
             input.userId,
-            entry.drawType,
+            input.packType,
             entry.rarity,
             entry.rewardType,
             entry.rewardId,
@@ -246,40 +246,34 @@ export function commitGachaDraw<TResponse>(
             input.expectedVersion,
           ),
       ),
-    (claimId) => {
-      const isGolden = input.drawType === 'golden';
-      return db
+    (claimId) =>
+      db
         .prepare(
           `UPDATE user_stats
-           SET ${isGolden ? 'golden_draws' : 'normal_draws'} =
-                 ${isGolden ? 'golden_draws' : 'normal_draws'} - ?1,
-               ${isGolden ? 'golden_pity' : 'normal_pity'} = ?2,
-               unlocked_items = ?3,
-               shards = shards + ?4,
+           SET ${balanceColumn} = ${balanceColumn} - 1,
+               unlocked_items = ?1,
+               shards = shards + ?2,
                version = version + 1,
                updated_at = datetime('now')
-           WHERE user_id = ?5
-             AND version = ?6
+           WHERE user_id = ?3
+             AND version = ?4
              AND EXISTS (
                SELECT 1 FROM idempotency_keys
-               WHERE key = ?7
-                 AND user_id = ?5
-                 AND claim_id = ?8
-                 AND operation = 'draw'
+               WHERE key = ?5
+                 AND user_id = ?3
+                 AND claim_id = ?6
+                 AND operation = 'open'
                  AND is_applied = 1
              )`,
         )
         .bind(
-          input.count,
-          input.nextPity,
           input.unlockedItemsJson,
           input.shardsAwarded,
           input.userId,
           input.expectedVersion,
           input.key,
           claimId,
-        );
-    },
+        ),
   );
 }
 

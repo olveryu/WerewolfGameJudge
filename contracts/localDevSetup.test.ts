@@ -330,14 +330,14 @@ it('seeds an empty migrated database and preserves changed accounts, progress an
   withMigratedDatabase((database) => {
     database.exec(seedSql);
     expect(database.prepare('SELECT email FROM users').all()).toEqual([{ email: devEmail }]);
-    expect(database.prepare('SELECT level, normal_draws FROM user_stats').get()).toEqual({
+    expect(database.prepare('SELECT level, normal_packs FROM user_stats').get()).toEqual({
       level: 99,
-      normal_draws: 50,
+      normal_packs: 10,
     });
     database.exec(`
       UPDATE users SET display_name = 'Keep me', password_hash = 'changed', updated_at = 'preserved';
       UPDATE user_stats SET xp = 42, level = 2, games_played = 3, unlocked_items = '[]',
-        normal_draws = 1, golden_draws = 0, version = 7,
+        normal_packs = 1, golden_packs = 0, version = 7,
         last_login_reward_at = '2026-11-25T12:00:00.000Z';
       UPDATE fib_words SET usage_note = 'Edited locally';
       UPDATE undercover_word_pairs SET status = 'disabled';

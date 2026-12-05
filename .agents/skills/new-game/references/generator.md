@@ -9,7 +9,7 @@ implementation in `scripts/lib/new-game/` (`generate.mjs`, `edits.mjs`,
 ```
 corepack pnpm new-game <gameId> --feature <key=value> ... [--production]
   [--name <text>] [--subtitle <text>] [--icon <ionicon-name>]
-  [--tier main|mini] [--xp <n>] [--draws <n>] [--daily-target <n>]
+  [--tier main|mini] [--xp <n>] [--daily-target <n>]
 ```
 
 Declare all eight features exactly once; there are no implicit defaults:

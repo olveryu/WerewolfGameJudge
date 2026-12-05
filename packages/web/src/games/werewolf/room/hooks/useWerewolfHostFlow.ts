@@ -14,7 +14,7 @@ import {
   type WerewolfPublicCommand,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { isBotOccupant } from '@game-judge/game-engine/platform/room/seating/roster';
-import { getMvpGoldenDraws } from '@game-judge/game-engine/product/rewards';
+import { getMvpGoldenPacks } from '@game-judge/game-engine/product/rewards';
 import { useCallback, useState } from 'react';
 
 import { HOST_ACTION_KEYS, HOST_FLOW_CONFIRM } from '@/features/room/model/hostManagementActions';
@@ -34,7 +34,7 @@ interface MvpParticipant {
 
 export interface MvpSelection {
   readonly participants: readonly MvpParticipant[];
-  readonly goldenDraws: number;
+  readonly goldenPacks: number;
   readonly onSelect: (userId: string) => Promise<void>;
 }
 
@@ -175,7 +175,7 @@ export function useWerewolfHostFlow(input: UseWerewolfHostFlowInput): WerewolfHo
           hasLeft: !isStillSeated,
         };
       }),
-      goldenDraws: getMvpGoldenDraws(participants.length),
+      goldenPacks: getMvpGoldenPacks(participants.length),
       onSelect: async (mvpUserId) => {
         // One-shot per deal (pinned by roleRevealRandomNonce): durable so a
         // dropped connection replays it instead of losing the pick.

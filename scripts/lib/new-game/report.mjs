@@ -42,7 +42,7 @@ export function buildIntegrationReport({
   const rewardsRow =
     rewards === null
       ? '无（`rewards=none`：终局不产生 completion 结算、不发奖励）'
-      : `${rewards.xpEarned} XP · ${rewards.normalDrawsEarned} 次抽取 · 每日目标 ${rewards.dailyCompletionTarget}`;
+      : `${rewards.xpEarned} XP · ${rewards.packsEarned} 普通包 · 每日目标 ${rewards.dailyCompletionTarget}`;
   const statsRow =
     features.stats === 'enabled'
       ? '通过人数门槛的终局 completion 计 1 局；不推断胜负/分数或历史数据'

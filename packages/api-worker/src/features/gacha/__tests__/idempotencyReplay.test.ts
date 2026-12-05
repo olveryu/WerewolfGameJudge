@@ -1,6 +1,10 @@
 /** Gacha idempotency replay ownership and persisted-payload tests. */
 
-import { parseGachaDrawResponse, REWARD_POOL_BY_ID } from '@game-judge/game-engine/product/rewards';
+import {
+  PACK_SIZE,
+  parseGachaOpenResponse,
+  REWARD_POOL_BY_ID,
+} from '@game-judge/game-engine/product/rewards';
 import { env, SELF } from 'cloudflare:test';
 import { SignJWT } from 'jose';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -20,18 +24,18 @@ async function mintToken(userId: string): Promise<string> {
     .sign(new TextEncoder().encode(env.JWT_SECRET));
 }
 
-async function draw(
+async function open(
   token: string,
   idempotencyKey: string = IDEMPOTENCY_KEY,
-  count: number = 1,
+  packType: 'normal' | 'golden' = 'normal',
 ): Promise<Response> {
-  return SELF.fetch('https://test.local/api/gacha/draw', {
+  return SELF.fetch('https://test.local/api/gacha/open', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ drawType: 'normal', count, idempotencyKey }),
+    body: JSON.stringify({ packType, idempotencyKey }),
   });
 }
 
@@ -49,7 +53,7 @@ async function exchange(token: string, idempotencyKey: string): Promise<Response
 async function storeRawReplay(input: {
   userId: string;
   response: string;
-  operation?: 'draw' | 'exchange';
+  operation?: 'open' | 'exchange';
   isApplied?: 0 | 1;
 }): Promise<void> {
   await env.DB.prepare(
@@ -61,12 +65,12 @@ async function storeRawReplay(input: {
       IDEMPOTENCY_KEY,
       input.userId,
       crypto.randomUUID(),
-      input.operation ?? 'draw',
+      input.operation ?? 'open',
       input.isApplied ?? 1,
       input.response,
       input.operation === 'exchange'
         ? JSON.stringify({ rewardId: 'avenger' })
-        : JSON.stringify({ drawType: 'normal', count: 1 }),
+        : JSON.stringify({ packType: 'normal' }),
     )
     .run();
 }
@@ -75,24 +79,53 @@ function storeReplay(userId: string, response: unknown): Promise<void> {
   return storeRawReplay({ userId, response: JSON.stringify(response) });
 }
 
-async function seedStats(userId: string, normalDraws: number = 5): Promise<void> {
+function avenger() {
+  const reward = REWARD_POOL_BY_ID.get('avenger');
+  if (reward === undefined) throw new Error('Expected avenger reward fixture');
+  return reward;
+}
+
+/** A committed open response as the ledger stores it: five copies of one card. */
+function storedPack(
+  reward: ReturnType<typeof avenger>,
+  remaining: { normalPacks: number; goldenPacks: number },
+) {
+  const card = {
+    rarity: reward.rarity,
+    rewardType: reward.type,
+    rewardId: reward.id,
+    isNew: true,
+    isPityTriggered: false,
+    isDuplicate: false,
+    shardsAwarded: 0,
+  };
+  return {
+    packId: IDEMPOTENCY_KEY,
+    packType: 'normal',
+    cards: Array.from({ length: PACK_SIZE }, () => card),
+    totalShardsAwarded: 0,
+    remaining,
+  };
+}
+
+async function seedStats(userId: string, normalPacks: number = 5): Promise<void> {
   await env.DB.prepare(
-    `INSERT INTO user_stats (user_id, normal_draws, updated_at)
+    `INSERT INTO user_stats (user_id, normal_packs, updated_at)
      VALUES (?, ?, datetime('now'))`,
   )
-    .bind(userId, normalDraws)
+    .bind(userId, normalPacks)
     .run();
 }
 
 async function readMutationCounts(userId: string): Promise<{
-  normal_draws: number;
+  normal_packs: number;
   version: number;
   history_count: number;
   ledger_count: number;
 }> {
   const row = await env.DB.prepare(
     `SELECT
-       stats.normal_draws,
+       stats.normal_packs,
        stats.version,
        (SELECT COUNT(*) FROM draw_history WHERE user_id = ?1) AS history_count,
        (SELECT COUNT(*) FROM idempotency_keys WHERE user_id = ?1 AND is_applied = 1)
@@ -102,7 +135,7 @@ async function readMutationCounts(userId: string): Promise<{
   )
     .bind(userId)
     .first<{
-      normal_draws: number;
+      normal_packs: number;
       version: number;
       history_count: number;
       ledger_count: number;
@@ -124,27 +157,27 @@ beforeEach(async () => {
 });
 
 describe('gacha idempotency replay', () => {
-  it('rejects changed draw parameters without another debit', async () => {
+  it('rejects changed open parameters without another debit', async () => {
     await seedStats(USER_ID);
     const token = await mintToken(USER_ID);
-    expect((await draw(token)).status).toBe(200);
-    expect((await draw(token, IDEMPOTENCY_KEY, 2)).status).toBe(409);
+    expect((await open(token)).status).toBe(200);
+    expect((await open(token, IDEMPOTENCY_KEY, 'golden')).status).toBe(409);
     await expect(readMutationCounts(USER_ID)).resolves.toEqual({
-      normal_draws: 4,
+      normal_packs: 4,
       version: 1,
-      history_count: 1,
+      history_count: PACK_SIZE,
       ledger_count: 1,
     });
   });
 
-  it('rejects anonymous guest accounts on draw and exchange without debit', async () => {
+  it('rejects anonymous guest accounts on open and exchange without debit', async () => {
     await seedStats(USER_ID);
     await env.DB.prepare('UPDATE users SET is_anonymous = 1 WHERE id = ?').bind(USER_ID).run();
     const token = await mintToken(USER_ID);
 
-    const drawRes = await draw(token);
-    expect(drawRes.status).toBe(403);
-    await expect(drawRes.json()).resolves.toEqual({
+    const openRes = await open(token);
+    expect(openRes.status).toBe(403);
+    await expect(openRes.json()).resolves.toEqual({
       success: false,
       reason: 'ANONYMOUS_NOT_SUPPORTED',
     });
@@ -157,7 +190,7 @@ describe('gacha idempotency replay', () => {
     });
 
     await expect(readMutationCounts(USER_ID)).resolves.toEqual({
-      normal_draws: 5,
+      normal_packs: 5,
       version: 0,
       history_count: 0,
       ledger_count: 0,
@@ -169,37 +202,23 @@ describe('gacha idempotency replay', () => {
     await env.DB.prepare('UPDATE idempotency_keys SET request_json = NULL WHERE key = ?')
       .bind(IDEMPOTENCY_KEY)
       .run();
-    expect((await draw(await mintToken(USER_ID))).status).toBe(409);
+    expect((await open(await mintToken(USER_ID))).status).toBe(409);
   });
   it('returns a schema-validated replay owned by the authenticated user', async () => {
     const reward = REWARD_POOL_BY_ID.get('avenger');
     if (reward === undefined) throw new Error('Expected avenger reward fixture');
-    const replay = {
-      results: [
-        {
-          rarity: reward.rarity,
-          rewardType: reward.type,
-          rewardId: reward.id,
-          isNew: true,
-          isPityTriggered: false,
-          isDuplicate: false,
-          shardsAwarded: 0,
-        },
-      ],
-      totalShardsAwarded: 0,
-      remaining: { normalDraws: 4, goldenDraws: 1 },
-    };
+    const replay = storedPack(reward, { normalPacks: 4, goldenPacks: 1 });
     await storeReplay(USER_ID, replay);
 
-    const response = await draw(await mintToken(USER_ID));
+    const response = await open(await mintToken(USER_ID));
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual(replay);
   });
 
   it('fails fast when persisted replay JSON violates its operation schema', async () => {
-    await storeReplay(USER_ID, { results: [] });
+    await storeReplay(USER_ID, { ...storedPack(avenger(), { normalPacks: 4, goldenPacks: 0 }), cards: [] });
 
-    const response = await draw(await mintToken(USER_ID));
+    const response = await open(await mintToken(USER_ID));
     expect(response.status).toBe(500);
     await expect(response.json()).resolves.toEqual({
       success: false,
@@ -210,7 +229,7 @@ describe('gacha idempotency replay', () => {
   it('classifies malformed persisted JSON as a server invariant failure', async () => {
     await storeRawReplay({ userId: USER_ID, response: '{' });
 
-    const response = await draw(await mintToken(USER_ID));
+    const response = await open(await mintToken(USER_ID));
     expect(response.status).toBe(500);
     await expect(response.json()).resolves.toEqual({
       success: false,
@@ -221,7 +240,7 @@ describe('gacha idempotency replay', () => {
   it('fails fast when a non-applied ledger row becomes externally visible', async () => {
     await storeRawReplay({ userId: USER_ID, response: '{}', isApplied: 0 });
 
-    const response = await draw(await mintToken(USER_ID));
+    const response = await open(await mintToken(USER_ID));
     expect(response.status).toBe(500);
   });
 
@@ -229,7 +248,7 @@ describe('gacha idempotency replay', () => {
     await storeReplay(OTHER_USER_ID, { leaked: true });
     await seedStats(USER_ID);
 
-    const response = await draw(await mintToken(USER_ID));
+    const response = await open(await mintToken(USER_ID));
     expect(response.status).toBe(409);
     await expect(response.json()).resolves.toEqual({
       success: false,
@@ -237,31 +256,17 @@ describe('gacha idempotency replay', () => {
     });
 
     await expect(readMutationCounts(USER_ID)).resolves.toEqual({
-      normal_draws: 5,
+      normal_packs: 5,
       version: 0,
       history_count: 0,
       ledger_count: 0,
     });
   });
 
-  it('rejects reusing a draw key for a different operation', async () => {
+  it('rejects reusing an open key for a different operation', async () => {
     const reward = REWARD_POOL_BY_ID.get('avenger');
     if (reward === undefined) throw new Error('Expected avenger reward fixture');
-    await storeReplay(USER_ID, {
-      results: [
-        {
-          rarity: reward.rarity,
-          rewardType: reward.type,
-          rewardId: reward.id,
-          isNew: true,
-          isPityTriggered: false,
-          isDuplicate: false,
-          shardsAwarded: 0,
-        },
-      ],
-      totalShardsAwarded: 0,
-      remaining: { normalDraws: 4, goldenDraws: 0 },
-    });
+    await storeReplay(USER_ID, storedPack(reward, { normalPacks: 4, goldenPacks: 0 }));
 
     const response = await exchange(await mintToken(USER_ID), IDEMPOTENCY_KEY);
     expect(response.status).toBe(409);
@@ -272,18 +277,18 @@ describe('gacha idempotency replay', () => {
     await seedStats(USER_ID);
     const token = await mintToken(USER_ID);
 
-    const [leftResponse, rightResponse] = await Promise.all([draw(token), draw(token)]);
+    const [leftResponse, rightResponse] = await Promise.all([open(token), open(token)]);
     expect(leftResponse.status).toBe(200);
     expect(rightResponse.status).toBe(200);
     const [left, right] = await Promise.all([
-      leftResponse.json().then(parseGachaDrawResponse),
-      rightResponse.json().then(parseGachaDrawResponse),
+      leftResponse.json().then(parseGachaOpenResponse),
+      rightResponse.json().then(parseGachaOpenResponse),
     ]);
     expect(right).toEqual(left);
     await expect(readMutationCounts(USER_ID)).resolves.toEqual({
-      normal_draws: 4,
+      normal_packs: 4,
       version: 1,
-      history_count: 1,
+      history_count: PACK_SIZE,
       ledger_count: 1,
     });
   });
@@ -293,14 +298,14 @@ describe('gacha idempotency replay', () => {
     const token = await mintToken(USER_ID);
 
     const responses = await Promise.all([
-      draw(token, IDEMPOTENCY_KEY),
-      draw(token, SECOND_IDEMPOTENCY_KEY),
+      open(token, IDEMPOTENCY_KEY),
+      open(token, SECOND_IDEMPOTENCY_KEY),
     ]);
     expect(responses.map((response) => response.status)).toEqual([200, 200]);
     await expect(readMutationCounts(USER_ID)).resolves.toEqual({
-      normal_draws: 3,
+      normal_packs: 3,
       version: 2,
-      history_count: 2,
+      history_count: 2 * PACK_SIZE,
       ledger_count: 2,
     });
   });

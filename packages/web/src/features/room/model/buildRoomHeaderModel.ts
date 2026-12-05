@@ -1,6 +1,6 @@
 /** Builds the shared room header model from header primitives. */
 
-import { countUnusedTickets, type DrawBalances } from '@/features/gacha/model/unusedTickets';
+import { countUnopenedPacks, type PackBalances } from '@/features/gacha/model/unopenedPacks';
 
 import type { RoomHeaderModel } from './RoomShellModel';
 
@@ -9,14 +9,14 @@ export interface BuildRoomHeaderModelInput {
   readonly onTitlePress: () => void;
   readonly onTitleLongPress: () => void;
   readonly user: { readonly id: string; readonly avatarUrl?: string | null } | null;
-  /** The gacha balances the header surfaces as a single ticket count. */
-  readonly gachaStatus: DrawBalances | null | undefined;
+  /** The gacha balances the header surfaces as a single unopened-pack count. */
+  readonly gachaStatus: PackBalances | null | undefined;
   readonly onUserActionPress: () => void;
 }
 
 /**
  * The one header assembly: title handlers pass through, and the user
- * action carries the summed gacha ticket count (null while the balance
+ * action carries the summed unopened-pack count (null while the balance
  * is unknown). Six games previously inlined this block verbatim in
  * their shell literals; one factory takes the precomputed count.
  */
@@ -27,7 +27,7 @@ export function buildRoomHeaderModel(input: BuildRoomHeaderModelInput): RoomHead
     onTitleLongPress: input.onTitleLongPress,
     userAction: {
       user: input.user,
-      ticketCount: input.gachaStatus ? countUnusedTickets(input.gachaStatus) : null,
+      packCount: input.gachaStatus ? countUnopenedPacks(input.gachaStatus) : null,
       onPress: input.onUserActionPress,
     },
   };

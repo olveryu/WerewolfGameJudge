@@ -537,7 +537,7 @@ describe('createUndercoverRoomShellModel', () => {
       onTitlePress: vi.fn(),
       onTitleLongPress: vi.fn(),
       user: { id: 'host', avatarUrl: null },
-      gachaStatus: { normalDraws: 1, goldenDraws: 1 },
+      gachaStatus: { normalPacks: 1, goldenPacks: 1 },
       onUserActionPress: vi.fn(),
       connection,
       state,
@@ -557,7 +557,7 @@ describe('createUndercoverRoomShellModel', () => {
     });
     expect(model.roomCode).toBe('1234');
     expect(model.capabilities).toBe(capabilities);
-    expect(model.header.userAction?.ticketCount).toBe(2);
+    expect(model.header.userAction?.packCount).toBe(2);
     expect(model.connection).toBe(connection);
     expect(model.seats.source.count).toBe(6);
     expect(model.seats.onSeatPress).toBe(onSeatPress);

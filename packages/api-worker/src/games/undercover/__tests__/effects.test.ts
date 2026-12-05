@@ -135,14 +135,14 @@ describe('Undercover Worker effects', () => {
         type: 'SETTLE_RESULT',
         gameType: 'undercover',
         xpEarned: 5,
-        normalDrawsEarned: 1,
+        normalPacksEarned: 1,
       }),
     );
     expect(
       await env.DB.prepare(
-        "SELECT xp, normal_draws, games_played FROM user_stats WHERE user_id = 'host'",
+        "SELECT xp, normal_packs, games_played FROM user_stats WHERE user_id = 'host'",
       ).first(),
-    ).toEqual({ xp: 5, normal_draws: 1, games_played: 1 });
+    ).toEqual({ xp: 5, normal_packs: 1, games_played: 1 });
     expect(
       await env.DB.prepare(
         "SELECT SUM(games_played) AS games_played FROM undercover_user_stats WHERE user_id = 'host'",

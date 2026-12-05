@@ -18,8 +18,10 @@ import IconCopyOutline from '~icons/ion/copy-outline';
 
 import { AsyncBoundary, DateLabel, StatTile } from '../components/Primitives';
 
-const LABELS = { normal: '普通抽', golden: '黄金抽' } as const;
-const DRAW_TYPE_OPTIONS = (['golden', 'normal'] as const).map((value) => ({
+const LABELS = { normal: '普通卡包', golden: '黄金卡包' } as const;
+/** Ticket-era grants (unit 'draw') counted tickets, not packs. */
+const TICKET_LABELS = { normal: '普通券（旧）', golden: '黄金券（旧）' } as const;
+const PACK_TYPE_OPTIONS = (['golden', 'normal'] as const).map((value) => ({
   value,
   label: LABELS[value],
 }));
@@ -96,8 +98,8 @@ export function UserDetails({
         <AsyncBoundary query={rewards}>
           {(data) => (
             <div className="admin-stats-grid admin-detail-stats admin-balance-grid">
-              <StatTile label="普通抽" value={data.normalDraws} />
-              <StatTile label="黄金抽" value={data.goldenDraws} />
+              <StatTile label={LABELS.normal} value={data.normalPacks} />
+              <StatTile label={LABELS.golden} value={data.goldenPacks} />
             </div>
           )}
         </AsyncBoundary>
@@ -112,7 +114,7 @@ export function UserDetails({
               <li key={grant.id}>
                 <div>
                   <Badge tone="success">
-                    {LABELS[grant.drawType]} +{grant.count}
+                    {(grant.unit === 'pack' ? LABELS : TICKET_LABELS)[grant.packType]} +{grant.count}
                   </Badge>
                   <DateLabel value={grant.createdAt} />
                 </div>
@@ -141,9 +143,9 @@ function RewardForm({ model }: { model: ReturnType<typeof useAdminRewardGrant> }
         <>
           <SegmentedChoice
             label="奖励类型"
-            value={model.drawType}
-            options={DRAW_TYPE_OPTIONS}
-            onValueChange={model.setDrawType}
+            value={model.packType}
+            options={PACK_TYPE_OPTIONS}
+            onValueChange={model.setPackType}
           />
           <label htmlFor={`${id}-count`}>奖励数量</label>
           <TextField
@@ -169,7 +171,7 @@ function RewardForm({ model }: { model: ReturnType<typeof useAdminRewardGrant> }
             {state.kind === 'review' ? '确认发放' : '待确认发放'}
           </h4>
           <p>
-            {LABELS[state.input.drawType]} +{state.input.count}
+            {LABELS[state.input.packType]} +{state.input.count}
           </p>
           <p>{state.input.reason}</p>
           <small className="admin-mono">发放编号：{state.input.id}</small>
@@ -190,7 +192,7 @@ function RewardForm({ model }: { model: ReturnType<typeof useAdminRewardGrant> }
       {state.kind === 'success' && (
         <>
           <p role="status">
-            发放成功：{LABELS[state.grant.drawType]} +{state.grant.count}
+            发放成功：{LABELS[state.grant.packType]} +{state.grant.count}
           </p>
           <p>
             {state.grant.balanceBefore} → {state.grant.balanceAfter}

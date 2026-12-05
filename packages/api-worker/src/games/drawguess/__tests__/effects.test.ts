@@ -202,16 +202,16 @@ describe('DrawGuess effects', () => {
         type: 'SETTLE_RESULT',
         gameType: 'drawguess',
         xpEarned: 15,
-        normalDrawsEarned: 3,
+        normalPacksEarned: 1,
       }),
     );
     const readStats = () =>
       env.DB.prepare(
-        "SELECT xp, normal_draws, games_played FROM user_stats WHERE user_id = 'drawguess-host'",
+        "SELECT xp, normal_packs, games_played FROM user_stats WHERE user_id = 'drawguess-host'",
       ).first();
-    expect(await readStats()).toEqual({ xp: 15, normal_draws: 3, games_played: 1 });
+    expect(await readStats()).toEqual({ xp: 15, normal_packs: 1, games_played: 1 });
     await drawGuessWorkerModule.handleEffect(effect, { ...context, deliveryAttemptCount: 2 });
-    expect(await readStats()).toEqual({ xp: 15, normal_draws: 3, games_played: 1 });
+    expect(await readStats()).toEqual({ xp: 15, normal_packs: 1, games_played: 1 });
     // The event is republished on redelivery with the same deterministic
     // eventId; the user-event inbox dedupes on (user_id, event_id), so the
     // user still receives it exactly once.
