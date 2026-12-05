@@ -33,4 +33,19 @@ describe('offsetInHost', () => {
 
     expect(offsetInHost(tile, host)).toEqual({ x: 30, y: 40 });
   });
+
+  it('fails fast when a rendered element is not laid out inside the host', () => {
+    const host = document.createElement('div');
+    const elsewhere = document.createElement('div');
+    const tile = document.createElement('button');
+    elsewhere.append(tile);
+    layout(tile, { left: 0, top: 0, parent: elsewhere });
+    layout(elsewhere, { left: 0, top: 0, parent: document.body });
+    layout(host, { left: 0, top: 0, parent: document.body });
+    Object.defineProperty(document.body, 'offsetParent', { value: null, configurable: true });
+
+    expect(() => offsetInHost(tile, host)).toThrow(
+      'Seat element is not laid out inside the scene host',
+    );
+  });
 });

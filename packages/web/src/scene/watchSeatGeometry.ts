@@ -19,8 +19,11 @@ function commonAncestor(element: HTMLElement, host: HTMLElement): Node {
  * - a DOM change under their common ancestor: content inserted or removed above a tile moves it
  *   without resizing it, which no resize or scroll reports.
  *
- * Scroll and DOM-change calls are skipped while an element is detached or not rendered. Returns
- * the cleanup. `elements[0]` is the seat tile.
+ * Every call, whichever source triggers it, is skipped while the host or an element is detached
+ * or not rendered: such an element has no geometry to align to. Leaving the document or
+ * `display: none` itself resizes it to zero, so a resize is reported in exactly that state; when
+ * it is rendered again its size changes back and the resize re-aligns it. Returns the cleanup.
+ * `elements[0]` is the seat tile.
  */
 export function watchSeatGeometry(
   elements: readonly [HTMLElement, ...HTMLElement[]],
@@ -30,7 +33,7 @@ export function watchSeatGeometry(
   const alignIfLaidOut = () => {
     if (isLaidOut(host) && elements.every(isLaidOut)) align();
   };
-  const resizeObserver = new ResizeObserver(align);
+  const resizeObserver = new ResizeObserver(alignIfLaidOut);
   for (const element of elements) resizeObserver.observe(element);
   resizeObserver.observe(host);
   const mutationObserver = new MutationObserver(alignIfLaidOut);

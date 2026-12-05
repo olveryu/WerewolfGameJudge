@@ -5,6 +5,14 @@ function markLaidOut(element: HTMLElement) {
   Object.defineProperty(element, 'offsetParent', { value: document.body, configurable: true });
 }
 
+/** jsdom lays nothing out: mark `element` as not rendered (`display: none`). */
+function markHidden(element: HTMLElement) {
+  Object.defineProperty(element, 'offsetParent', { value: null, configurable: true });
+}
+
+/** The callback of the most recently created ResizeObserver, delivered by hand. */
+let deliverResize: () => void;
+
 /** A page whose scene host lies beside the scroller, as on the appearance page. */
 function mountPage() {
   const body = document.createElement('div');
@@ -24,6 +32,9 @@ describe('watchSeatGeometry', () => {
     vi.stubGlobal(
       'ResizeObserver',
       class {
+        constructor(callback: () => void) {
+          deliverResize = callback;
+        }
         observe() {}
         disconnect() {}
       },
@@ -69,6 +80,57 @@ describe('watchSeatGeometry', () => {
     await Promise.resolve();
     body.dispatchEvent(new Event('scroll'));
     scroller.dispatchEvent(new Event('scroll'));
+    expect(align).not.toHaveBeenCalled();
+
+    stop();
+  });
+
+  it('re-aligns on a resize while the seat is rendered', () => {
+    const { host, tile } = mountPage();
+    const align = vi.fn();
+    const stop = watchSeatGeometry([tile], host, align);
+
+    deliverResize();
+    expect(align).toHaveBeenCalledTimes(1);
+
+    stop();
+  });
+
+  it('skips a resize reported for a tile that has left the document', () => {
+    const { host, tile } = mountPage();
+    const align = vi.fn();
+    const stop = watchSeatGeometry([tile], host, align);
+
+    tile.remove();
+    deliverResize();
+    expect(align).not.toHaveBeenCalled();
+
+    stop();
+  });
+
+  it('skips a resize while the tile is hidden and re-aligns once it is shown again', () => {
+    const { host, tile } = mountPage();
+    const align = vi.fn();
+    const stop = watchSeatGeometry([tile], host, align);
+
+    markHidden(tile);
+    deliverResize();
+    expect(align).not.toHaveBeenCalled();
+
+    markLaidOut(tile);
+    deliverResize();
+    expect(align).toHaveBeenCalledTimes(1);
+
+    stop();
+  });
+
+  it('skips a resize while the host is hidden', () => {
+    const { host, tile } = mountPage();
+    const align = vi.fn();
+    const stop = watchSeatGeometry([tile], host, align);
+
+    markHidden(host);
+    deliverResize();
     expect(align).not.toHaveBeenCalled();
 
     stop();
