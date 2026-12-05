@@ -200,6 +200,38 @@ describe('PackReveal', () => {
     expect(screen.queryByRole('button', { name: /^下一包/ })).toBeNull();
   });
 
+  it('shows a short run as dots and a long one as its line, readable either way', () => {
+    const { unmount } = render(pack({ chain: { index: 1, size: 12 } }));
+    expect(document.querySelectorAll('.pack-chain-dot')).toHaveLength(12);
+    expect(screen.getByText('第 2 / 12 包')).toBeVisible();
+    unmount();
+
+    render(pack({ chain: { index: 6, size: 20 } }));
+    expect(document.querySelector('.pack-chain-dots')).toBeNull();
+    expect(screen.getByText('第 7 / 20 包')).toBeVisible();
+    expect(screen.getByText('第 7 / 20 包').closest('[aria-hidden]')).toBeNull();
+  });
+
+  it('under reduced motion, fades each pack of a run in turn instead of dealing it', async () => {
+    const onLanded = vi.fn();
+    const { rerender } = render(pack({ chain: { index: 0, size: 2 }, onLanded }));
+    await userEvent.click(screen.getByRole('button', { name: /^打开卡包/ }));
+    await waitFor(() => expect(onLanded).toHaveBeenCalledTimes(1));
+
+    vi.mocked(Element.prototype.animate).mockClear();
+    rerender(pack({ chain: { index: 1, size: 2 }, onLanded }));
+    await userEvent.click(screen.getByRole('button', { name: /^打开卡包/ }));
+    await waitFor(() => expect(onLanded).toHaveBeenCalledTimes(2));
+
+    const keyframes = vi.mocked(Element.prototype.animate).mock.calls.map(([frames]) => frames);
+    const fadeIns = keyframes.filter(
+      (frames) => JSON.stringify(frames) === JSON.stringify([{ opacity: 0 }, { opacity: 1 }]),
+    );
+    expect(fadeIns).toHaveLength(FIVE.length);
+    expect(keyframes.every((frames) => !JSON.stringify(frames).includes('transform'))).toBe(true);
+    expect(screen.getByTestId(TESTIDS.gachaPackReveal)).toHaveAttribute('data-stage', 'landed');
+  });
+
   it('shows the landed cards straight away when reopened', () => {
     const onLanded = vi.fn();
     render(pack({ reopened: true, onLanded }));

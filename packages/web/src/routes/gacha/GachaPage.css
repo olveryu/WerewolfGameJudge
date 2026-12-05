@@ -66,6 +66,8 @@
 /* The empty pool takes the stack's place, so the keys below do not jump between pools. */
 .gacha-empty {
   display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
   align-items: center;
   justify-content: center;
   height: calc(var(--size-pack-stack-height) + var(--space-xxlarge));
@@ -79,6 +81,15 @@
   color: var(--color-text-secondary);
   font-size: var(--font-body);
   line-height: var(--line-body);
+}
+
+.gacha-empty-hint {
+  margin: 0;
+  padding: 0 var(--space-medium);
+  color: var(--color-text-muted);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+  text-align: center;
 }
 
 .gacha-actions {

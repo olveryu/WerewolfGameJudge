@@ -146,6 +146,20 @@
 }
 
 .button[data-variant='primary'],
+/* The secondary key on a dark full-screen stage: the stage's type colour as a translucent veil. */
+.button[data-variant='stage-secondary'] {
+  border-color: var(--dark-stage-key-edge);
+  background: var(--dark-stage-key-fill);
+  color: var(--dark-stage-text);
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  .button[data-variant='stage-secondary']:hover:not(:disabled, [aria-disabled='true']) {
+    background: var(--dark-stage-key-fill-hover);
+  }
+}
+
 .button[data-variant='danger'] {
   box-shadow: var(--surface-button-shadow-soft);
 }

@@ -1332,17 +1332,16 @@
   overflow: hidden;
 }
 
+/* A new card's mark: a dot in the corner, so a 30px thumbnail keeps its art in view. */
 .pack-mini-new {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  font-size: var(--font-caption-small);
-  font-weight: var(--weight-bold);
-  line-height: var(--line-caption-small);
-  text-align: center;
-  color: var(--gacha-pack-new-text);
-  background: var(--gacha-pack-black-a60);
+  top: var(--space-micro);
+  right: var(--space-micro);
+  width: var(--size-badge-dot);
+  height: var(--size-badge-dot);
+  border: var(--border-width) solid var(--gacha-pack-black-a60);
+  border-radius: var(--radius-round);
+  background: var(--gacha-pack-new-text);
 }
 
 /* ───────── The stack of unopened packs (PackStack.tsx, direction A) ───────── */

@@ -183,7 +183,8 @@ export function PackSummary({
                               rewardId={card.rewardId}
                               productUi={productUi}
                             />
-                            {card.isNew && <span className="pack-mini-new">NEW</span>}
+                            {/* The label already says 新获得; the corner dot only marks it, leaving the art clear. */}
+                            {card.isNew && <span className="pack-mini-new" aria-hidden />}
                           </span>
                         ))}
                         {folded > 0 && <span className="pack-summary-more">+{folded}</span>}
@@ -197,7 +198,7 @@ export function PackSummary({
                 <Button autoFocus size="lg" fullWidth onClick={onTake}>
                   收下
                 </Button>
-                <Button size="lg" fullWidth variant="secondary" onClick={onDress}>
+                <Button size="lg" fullWidth variant="stage-secondary" onClick={onDress}>
                   去装扮
                 </Button>
               </div>

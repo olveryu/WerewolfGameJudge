@@ -59,6 +59,13 @@ type OpenVia = 'tear' | 'tap' | 'key';
 type HeldStage = 'sealed' | 'tearing' | 'torn' | 'landed';
 type Stage = HeldStage | 'dealing';
 
+/**
+ * Most packs a run shows as dots: a dot is `--space-large` (24px) wide with a `--space-tight`
+ * (4px) gap, and a 390px phone leaves 350px between the `--space-screen-h` margins, so 12 fit
+ * on one line. A longer run shows only its 第 i / n 包 line.
+ */
+const CHAIN_DOTS_MAX = 12;
+
 /** Where this pack sits in the run of packs being opened (0-based `index` of `size`). */
 export interface PackChainPosition {
   readonly index: number;
@@ -603,18 +610,20 @@ function PackStage({
     >
       <AppDialog.Title className="pack-sr">{packName(look)}</AppDialog.Title>
       {chain.size > 1 && (
-        <div className="pack-chain" aria-hidden>
-          <div className="pack-chain-dots">
-            {Array.from({ length: chain.size }, (_, index) => (
-              <span
-                key={index}
-                className="pack-chain-dot"
-                data-state={
-                  index < chain.index ? 'done' : index === chain.index ? 'current' : 'ahead'
-                }
-              />
-            ))}
-          </div>
+        <div className="pack-chain">
+          {chain.size <= CHAIN_DOTS_MAX && (
+            <div className="pack-chain-dots" aria-hidden>
+              {Array.from({ length: chain.size }, (_, index) => (
+                <span
+                  key={index}
+                  className="pack-chain-dot"
+                  data-state={
+                    index < chain.index ? 'done' : index === chain.index ? 'current' : 'ahead'
+                  }
+                />
+              ))}
+            </div>
+          )}
           <p className="pack-chain-label">
             第 {chain.index + 1} / {chain.size} 包
           </p>
@@ -744,7 +753,7 @@ function PackStage({
               <Button autoFocus size="lg" fullWidth onClick={onNext}>
                 下一包 · 剩 {remaining}
               </Button>
-              <Button size="lg" fullWidth variant="secondary" onClick={onTake}>
+              <Button size="lg" fullWidth variant="stage-secondary" onClick={onTake}>
                 先收下，剩下的以后开
               </Button>
             </>

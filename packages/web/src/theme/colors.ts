@@ -166,6 +166,26 @@ export const revealColors = {
 } as const;
 
 /**
+ * Keys on a dark full-screen stage (the card-pack opening): the theme's secondary key is a light
+ * paper chip that would outweigh the stage's one primary key there, so the stage's secondary key
+ * is a translucent veil of the stage's own type colour instead. Published as `--dark-stage-*`;
+ * the shared `Button` reads them for `variant="stage-secondary"` and nothing else paints keys.
+ */
+const DARK_STAGE_TEXT = '#F2E8D5';
+export const darkStageColors = {
+  /** The stage's ground (the pack opening's ink). */
+  ground: '#16141A',
+  /** Type on the stage, and the secondary key's label. */
+  text: DARK_STAGE_TEXT,
+  /** The secondary key's fill: the type colour at 12% over the ground. */
+  keyFill: withAlpha(DARK_STAGE_TEXT, 0.12),
+  /** The secondary key's fill under a hover. */
+  keyFillHover: withAlpha(DARK_STAGE_TEXT, 0.2),
+  /** The secondary key's edge: the type colour at 45% (3:1 against the ground). */
+  keyEdge: withAlpha(DARK_STAGE_TEXT, 0.45),
+} as const;
+
+/**
  * Translucent variants published as `--color-<token>-a<percent>` (e.g. `--color-primary-a25`).
  * CSS cannot derive them: `color-mix()` with variables needs Safari 16.2 and Chrome 111, above
  * the build target.
@@ -208,8 +228,8 @@ const ALPHA_VARIANTS: readonly (readonly [keyof typeof colors, number])[] = [
 ];
 
 /**
- * Publishes the palettes as `--color-*`, `--report-*` and `--reveal-*` custom properties on the
- * document root.
+ * Publishes the palettes as `--color-*`, `--report-*`, `--reveal-*` and `--dark-stage-*` custom
+ * properties on the document root.
  */
 export function applyColorTokens(root: HTMLElement): void {
   /* eslint-disable no-restricted-syntax -- the palette's one publisher; every name is a custom property. */
@@ -227,6 +247,9 @@ export function applyColorTokens(root: HTMLElement): void {
   }
   for (const [token, value] of Object.entries(revealColors)) {
     root.style.setProperty(toCustomPropertyName('reveal', token), value);
+  }
+  for (const [token, value] of Object.entries(darkStageColors)) {
+    root.style.setProperty(toCustomPropertyName('dark-stage', token), value);
   }
   /* eslint-enable no-restricted-syntax */
 }

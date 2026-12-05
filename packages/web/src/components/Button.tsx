@@ -6,10 +6,19 @@ import { Link } from 'react-router';
 /**
  * `danger-outline`: the entry to a destructive step that a decision card then confirms (reject,
  * revoke): red ink and edge, no fill, so it never outweighs the primary key. `text`: a link-like
- * key with no box (open a record, retry, go back).
+ * key with no box (open a record, retry, go back). `stage-secondary`: the secondary key on a dark
+ * full-screen stage (the card-pack opening), a translucent veil that stays below the primary key.
  */
 type ButtonVariant =
-  'primary' | 'secondary' | 'danger' | 'danger-outline' | 'ghost' | 'outline' | 'soft' | 'text';
+  | 'primary'
+  | 'secondary'
+  | 'stage-secondary'
+  | 'danger'
+  | 'danger-outline'
+  | 'ghost'
+  | 'outline'
+  | 'soft'
+  | 'text';
 
 /** Paints a filled button in a faction's color (role cards, encyclopedia detail). */
 export type ButtonTone = 'wolf' | 'god' | 'villager' | 'third' | 'neutral';

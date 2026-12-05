@@ -1,6 +1,6 @@
 import { contrast, flatten } from '@/test-utils/contrast';
 
-import { colors, reportColors, revealColors } from './colors';
+import { colors, darkStageColors, reportColors, revealColors } from './colors';
 import { withAlpha } from './colorUtils';
 
 describe('shared color contrast', () => {
@@ -118,5 +118,16 @@ describe('tonal key fill', () => {
     ]) {
       expect(contrast(colors.primaryDark, fill)).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+describe('dark stage palette contrast', () => {
+  it('reads the stage key label at AA and its edge at 3:1 over the ground', () => {
+    const ground = darkStageColors.ground;
+    for (const fill of [darkStageColors.keyFill, darkStageColors.keyFillHover]) {
+      expect(contrast(darkStageColors.text, flatten(fill, ground))).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(contrast(flatten(darkStageColors.keyEdge, ground), ground)).toBeGreaterThanOrEqual(3);
+    expect(contrast(darkStageColors.text, ground)).toBeGreaterThanOrEqual(4.5);
   });
 });

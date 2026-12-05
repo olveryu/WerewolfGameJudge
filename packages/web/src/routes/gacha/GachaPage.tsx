@@ -25,6 +25,7 @@ import { requestLogin } from '@/features/auth/loginRequests';
 import { PackReveal } from '@/features/gacha/pack/PackReveal';
 import { PackStack } from '@/features/gacha/pack/PackStack';
 import { PackSummary } from '@/features/gacha/pack/PackSummary';
+import { PACK_HOW_TO_GET_TEXT, PACK_SOURCES_TEXT } from '@/features/gacha/packRewardCopy';
 import {
   useOpenPackMutation,
   usePendingGachaOperation,
@@ -75,6 +76,17 @@ interface PackOpeningProps {
   readonly onTake: () => void;
 }
 
+/** The one pack 查看刚才的卡包 shows again: a reopened run always holds exactly one opened pack. */
+function reviewedPack(chain: PackOverlay['chain']) {
+  const [pack] = chain.opened;
+  if (pack === undefined || chain.opened.length !== 1) {
+    throw new Error(
+      `[FAIL-FAST] Review expects one opened pack, run ${chain.id} has ${chain.opened.length}`,
+    );
+  }
+  return pack;
+}
+
 /** The run's pack on screen; suspends until the product UI modules load. */
 function PackOpening({ open, onExitComplete, view, onLanded, onNext, onTake }: PackOpeningProps) {
   const productUi = use(loadClientProductUi());
@@ -86,7 +98,7 @@ function PackOpening({ open, onExitComplete, view, onLanded, onNext, onTake }: P
       onExitComplete={onExitComplete}
       packType={chain.packType}
       chain={reopened ? { index: 0, size: 1 } : { index: view.index, size: chain.planned }}
-      pack={reopened ? (chain.opened[0] ?? null) : view.pack}
+      pack={reopened ? reviewedPack(chain) : view.pack}
       reopened={reopened}
       productUi={productUi}
       onLanded={onLanded}
@@ -338,6 +350,7 @@ function GachaSession() {
               ) : (
                 <div className="gacha-empty" data-testid={TESTIDS.gachaEmpty}>
                   <p className="gacha-empty-title">暂无{PACK_NAMES[activeTab]}</p>
+                  <p className="gacha-empty-hint">{PACK_HOW_TO_GET_TEXT[activeTab]}</p>
                 </div>
               )}
               <div className="gacha-actions">
@@ -381,9 +394,7 @@ function GachaSession() {
                   </span>
                 </Link>
                 <div className="gacha-meta">
-                  <span className="gacha-meta-hint">
-                    每局 +1 包 · 每日登录 +1 包 · 升级 +1 黄金包
-                  </span>
+                  <span className="gacha-meta-hint">{PACK_SOURCES_TEXT}</span>
                   <Button variant="text" size="xs" onClick={() => setShowRates(true)}>
                     概率公示
                   </Button>
@@ -402,10 +413,7 @@ function GachaSession() {
             open={packOverlay.open}
             onExitComplete={packOverlay.onExitComplete}
             view={packOverlay.content}
-            // The pack's own landing reports only while it is the run's pack on screen.
-            onLanded={() => {
-              if (view.phase === 'pack') land();
-            }}
+            onLanded={land}
             onNext={openNext}
             onTake={take}
           />
