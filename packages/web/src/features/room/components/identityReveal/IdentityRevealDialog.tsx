@@ -363,15 +363,6 @@ function IdentityRevealInk({ lineartUrl }: { readonly lineartUrl: string }) {
   );
 }
 
-/** The CSS animation clock, so logged times line up with the keyframes. */
-function timelineNow(): number {
-  const time = document.timeline.currentTime;
-  if (typeof time !== 'number') {
-    throw new Error('[FAIL-FAST] IdentityReveal: the document timeline is inactive');
-  }
-  return time;
-}
-
 type ArtKind = 'lineart' | 'background';
 
 /**
@@ -436,9 +427,15 @@ function IdentityRevealScene({
 }) {
   const ready = useRevealArtReady(art, entrance, gameType);
   const [confirmEnabled, setConfirmEnabled] = useState(entrance === 'review');
-  const [openedAt] = useState(timelineNow);
   const acknowledgedRef = useRef(false);
   const text = toFaceText(face, role, seat);
+
+  // When the reveal opened, read after commit and only for the log below. `performance.now()`
+  // shares its time origin with `document.timeline`, the clock the keyframes run on.
+  const openedAtRef = useRef(0);
+  useEffect(() => {
+    openedAtRef.current = performance.now();
+  }, []);
 
   // A first reveal closed before 「知道了」 (the seat or the game changed under it).
   useEffect(() => {
@@ -446,10 +443,10 @@ function IdentityRevealScene({
       revealLog.info('首次开牌在确认前关闭', {
         gameType,
         seat,
-        elapsedMs: Math.round(timelineNow() - openedAt),
+        elapsedMs: Math.round(performance.now() - openedAtRef.current),
       });
     }
-  }, [open, entrance, gameType, seat, openedAt]);
+  }, [open, entrance, gameType, seat]);
 
   const handleConfirmEntered = (event: AnimationEvent<HTMLDivElement>) => {
     if (event.target === event.currentTarget) setConfirmEnabled(true);
