@@ -103,7 +103,7 @@ describe('Werewolf room configuration', () => {
     const picker = within(await view.findByRole('dialog', { name: '选择板子' }));
     expect(picker.getByRole('button', { name: '搜索' })).toBeVisible();
     await click(picker.getByRole('button', { name: '关闭详情' }));
-    await click(editor.getByRole('button', { name: '重置配置' }));
+    await click(editor.getByRole('button', { name: '清空角色' }));
     expect(editor.getByText('已选 0 人')).toBeVisible();
     act(() =>
       reactive.simulateStateUpdate({ gameStateOverrides: { status: GameStatus.Assigned } }),

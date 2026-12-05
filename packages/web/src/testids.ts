@@ -101,7 +101,7 @@ export const TESTIDS = {
   boardCardSelectButton: (templateName: string) => `board-card-select-button-${templateName}`,
 
   configPresetSection: 'config-preset-section',
-  configOverflowReset: 'config-overflow-reset',
+  configClearRoles: 'config-clear-roles',
   configRoleChip: (id: string) => `config-role-chip-${id}`,
   configRoleBoardAction: 'config-role-board-action',
   configVariantOption: (id: string) => `config-variant-option-${id}`,
