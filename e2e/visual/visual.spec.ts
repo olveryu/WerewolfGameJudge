@@ -453,6 +453,14 @@ appTest.describe('Visual — fixed-state rooms', () => {
     await expectPage(app.page, 'werewolf-ended', { avatars: true });
   });
 
+  // A secondary label too long for half of a 360px row takes its own row instead of wrapping.
+  appTest('werewolf ended at 360px', async ({ app }) => {
+    await app.page.setViewportSize({ width: 360, height: 780 });
+    await enterWerewolfFixtureRoom(app.page, werewolfEndedFixture());
+    await expect(app.page.getByTestId(TESTIDS.roomReviewHostAction)).toBeVisible();
+    await expectPage(app.page, 'werewolf-ended-360', { avatars: true });
+  });
+
   appTest('avalon room', async ({ app }) => {
     await enterFixtureRoom(app.page, 'avalon', avalonNominationFixture());
     await expectPage(app.page, 'avalon-room', { avatars: true });
