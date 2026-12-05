@@ -15,11 +15,7 @@ import { type ResidentDecorations, resolveResidentDecorations } from '@/scene/re
 /** Built-in previews wear the wolf-paw default, keyed like the previous client. */
 const PREVIEW_USER_ID = 'preview';
 
-function residentsOf(
-  productUi: ClientProductUi,
-  rewardType: RewardType,
-  rewardId: string,
-): ResidentDecorations | null {
+function residentsOf(rewardType: RewardType, rewardId: string): ResidentDecorations | null {
   switch (rewardType) {
     case 'frame':
       return resolveResidentDecorations({ avatarFrame: rewardId });
@@ -28,9 +24,7 @@ function residentsOf(
     case 'seatAnimation':
       return resolveResidentDecorations({ seatAnimation: rewardId });
     case 'roleRevealEffect':
-      return productUi.getRevealEffectPresentation(rewardId).petName === null
-        ? null
-        : resolveResidentDecorations({ seatPetId: rewardId });
+      return resolveResidentDecorations({ seatPetId: rewardId });
     case 'avatar':
     case 'nameStyle':
       return null;
@@ -60,7 +54,7 @@ export function RewardPreview({
   scrollRootRef,
   opacity = 1,
 }: RewardPreviewProps) {
-  const residents = residentsOf(productUi, rewardType, rewardId);
+  const residents = residentsOf(rewardType, rewardId);
   const body = (() => {
     if (residents !== null) {
       return (
@@ -88,7 +82,7 @@ export function RewardPreview({
       default:
         return (
           <span className="reward-preview-surface reward-preview-icon">
-            <IonIcon name={productUi.getRevealEffectPresentation(rewardId).icon} />
+            <IonIcon name={productUi.getPetPresentation(rewardId).icon} />
           </span>
         );
     }

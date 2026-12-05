@@ -134,7 +134,7 @@ export function PackCardArt({ rewardType, rewardId, productUi }: PackCardArtProp
       );
     }
     case 'roleRevealEffect': {
-      // Shown as its seat pet, the form the effect takes on the seat.
+      // The reward is a seat pet: shown as the pet.
       const petId: RoleRevealEffectId = catalogId(ROLE_REVEAL_EFFECT_IDS, rewardId, 'effect');
       return (
         <span className="pack-card-art" data-art="pet">

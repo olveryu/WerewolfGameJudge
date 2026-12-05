@@ -27,7 +27,7 @@ import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
 import { useActiveRoomAccount } from '@/games/clientModules';
 import { TESTIDS } from '@/testids';
 
-import { AppearanceFooter, EffectHeroPreview, HeroPreview } from './AppearanceHero';
+import { AppearanceFooter, HeroPreview, PetHeroPreview } from './AppearanceHero';
 import { AppearancePickerGrid } from './AppearancePickers';
 import { useAppearanceSave } from './useAppearanceSave';
 import { type AppearanceState, useAppearanceState } from './useAppearanceState';
@@ -128,7 +128,7 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, retry }: Appearan
           <div className="appearance-top">
             {isRefreshError && <Button onClick={retry}>藏品刷新失败，重试</Button>}
             {state.activeTab === 'effect' ? (
-              <EffectHeroPreview
+              <PetHeroPreview
                 state={state}
                 userId={userId}
                 sceneHostRef={sceneHostRef}

@@ -52,7 +52,7 @@ describe('unlock items', () => {
 
     expect(avatars).toHaveLength(AVATAR_IDS.length);
     expect(effects.map((item) => item.displayName).sort()).toEqual(
-      ROLE_REVEAL_EFFECT_IDS.map((id) => productUi.getRevealEffectPresentation(id).label).sort(),
+      ROLE_REVEAL_EFFECT_IDS.map((id) => productUi.getPetPresentation(id).label).sort(),
     );
   });
 

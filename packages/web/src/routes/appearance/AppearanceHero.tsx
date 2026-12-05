@@ -52,7 +52,7 @@ export function HeroPreview({
   );
 }
 
-interface EffectHeroPreviewProps {
+interface PetHeroPreviewProps {
   readonly state: AppearanceState;
   readonly userId: string;
   readonly sceneHostRef: RefObject<HTMLDivElement | null>;
@@ -62,8 +62,8 @@ interface EffectHeroPreviewProps {
   readonly onEquipUnavailable: () => void;
 }
 
-/** The highlighted reveal effect: its pet or icon, description, rarity and equip. */
-export function EffectHeroPreview({
+/** The highlighted pet: the pet beside the avatar (or the choice's icon), description, rarity and equip. */
+export function PetHeroPreview({
   state,
   userId,
   sceneHostRef,
@@ -71,17 +71,18 @@ export function EffectHeroPreview({
   saving,
   onEquip,
   onEquipUnavailable,
-}: EffectHeroPreviewProps) {
+}: PetHeroPreviewProps) {
   const { heroEffectId, heroEffectPresentation: presentation, heroEffectRarity } = state;
   const canEquip = state.heroEffectUnlocked && !state.heroEffectIsEquipped;
   const rarityColor = heroEffectRarity === null ? undefined : RARITY_VISUAL[heroEffectRarity].color;
+  const isChoice = heroEffectId === 'none' || heroEffectId === 'random';
   let equipLabel = '装备';
   if (!state.heroEffectUnlocked) equipLabel = '未解锁';
   else if (state.heroEffectIsEquipped) equipLabel = '已装备';
   return (
-    <section className="appearance-hero" aria-label="特效预览">
+    <section className="appearance-hero" aria-label="宠物预览">
       <div className="appearance-hero-avatar">
-        {presentation.petName === null ? (
+        {isChoice ? (
           <span className="appearance-hero-effect-icon" style={{ color: rarityColor }}>
             <IonIcon name={presentation.icon} />
           </span>
@@ -104,10 +105,7 @@ export function EffectHeroPreview({
             </span>
           )}
         </p>
-        <p className="appearance-hero-description">{presentation.shortDescription}</p>
-        {presentation.petName !== null && (
-          <p className="appearance-hero-muted">🐾 装备后座位出现{presentation.petName}</p>
-        )}
+        <p className="appearance-hero-description">{presentation.description}</p>
         <div className="appearance-hero-actions">
           <Button
             variant={state.heroEffectIsEquipped ? 'secondary' : 'primary'}

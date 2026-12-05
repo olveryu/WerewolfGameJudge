@@ -184,15 +184,15 @@ export function useAppearanceSave(params: AppearanceSaveParams) {
       const roomSynced = await syncActiveRoomProfile(params.activeRoom, { revealEffect: value });
       if (!scope.isActive) return;
       if (!isProfileRefreshed) {
-        toast.warning('特效已保存，资料刷新失败');
+        toast.warning('宠物已保存，资料刷新失败');
       } else if (roomSynced) {
         toast.success(
           params.heroEffectId === 'none'
-            ? '已卸下特效'
+            ? '已卸下宠物'
             : `已装备「${params.heroEffectOptionLabel}」`,
         );
       } else {
-        toast.warning('特效已保存，房间内同步失败');
+        toast.warning('宠物已保存，房间内同步失败');
       }
     } catch (error: unknown) {
       if (!scope.isActive) return;
@@ -208,7 +208,7 @@ export function useAppearanceSave(params: AppearanceSaveParams) {
       if (!params.heroEffectUnlocked) {
         throw new Error('[FAIL-FAST] Equipped effect must be unlocked');
       }
-      toast.info('已装备该特效');
+      toast.info('已装备该宠物');
       return;
     }
     if (!params.heroEffectUnlocked) {

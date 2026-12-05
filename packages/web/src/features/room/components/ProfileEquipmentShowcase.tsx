@@ -83,10 +83,10 @@ function revealEffectSlot(
   revealEffectId: UserPublicProfile['revealEffect'],
   productUi: ClientProductUi,
 ): EquipmentSlotInfo {
-  if (revealEffectId === undefined) return emptySlot('揭晓特效');
-  const presentation = productUi.getRevealEffectPresentation(revealEffectId);
+  if (revealEffectId === undefined) return emptySlot('宠物');
+  const presentation = productUi.getPetPresentation(revealEffectId);
   return {
-    typeLabel: '揭晓特效',
+    typeLabel: '宠物',
     name: presentation.label,
     rarity: revealEffectId === 'random' ? null : getItemRarity(revealEffectId),
     preview: <IonIcon name={presentation.icon} />,

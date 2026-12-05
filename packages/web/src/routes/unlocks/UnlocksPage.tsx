@@ -8,7 +8,6 @@ import { Avatar } from '@/components/avatar/Avatar';
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { makeBuiltinAvatarUrl } from '@/components/avatar/avatarSources';
 import { Button } from '@/components/Button';
-import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Spinner } from '@/components/Spinner';
@@ -30,7 +29,6 @@ import {
   ResidentSceneLayer,
 } from '@/features/product/components/ResidentPreview';
 import { loadClientProductUi } from '@/features/product/loadClientProductUi';
-import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
 import { roomPath } from '@/features/room/navigation/roomFlowNavigation';
 import {
   type ResidentDecorations,
@@ -57,7 +55,6 @@ const PREVIEW_USER_ID = 'preview';
 interface ThumbProps {
   readonly item: UnlockItem;
   readonly tab: CosmeticTab;
-  readonly productUi: ClientProductUi;
   readonly sceneHostRef: RefObject<HTMLDivElement | null>;
   readonly scrollRootRef: RefObject<HTMLElement | null>;
 }
@@ -70,36 +67,28 @@ function residentsOf(tab: CosmeticTab, id: string): ResidentDecorations | null {
       return resolveResidentDecorations({ seatFlair: id });
     case 'seatAnimation':
       return resolveResidentDecorations({ seatAnimation: id });
+    case 'effect':
+      return resolveResidentDecorations({ seatPetId: id });
     default:
       return null;
   }
 }
 
-/** What a cell previews: an avatar, a resident tile (an avatar wearing the item), or neither. */
+/** What a cell previews: an avatar, a resident tile (an avatar wearing the item), or its name. */
 type ThumbContent =
   | { readonly kind: 'avatar' }
   | { readonly kind: 'tile'; readonly residents: ResidentDecorations | null }
-  | { readonly kind: 'text' }
-  | { readonly kind: 'icon'; readonly icon: IoniconName };
+  | { readonly kind: 'text' };
 
-function thumbContentOf(
-  item: UnlockItem,
-  tab: CosmeticTab,
-  productUi: ClientProductUi,
-): ThumbContent {
+function thumbContentOf(item: UnlockItem, tab: CosmeticTab): ThumbContent {
   switch (tab) {
     case 'avatar':
       return { kind: 'avatar' };
     case 'nameStyle':
       return { kind: 'text' };
-    case 'effect': {
-      const presentation = productUi.getRevealEffectPresentation(item.id);
-      return presentation.petName !== null
-        ? { kind: 'tile', residents: resolveResidentDecorations({ seatPetId: item.id }) }
-        : { kind: 'icon', icon: presentation.icon };
-    }
     case 'frame':
     case 'flair':
+    case 'effect':
     case 'seatAnimation':
       return { kind: 'tile', residents: residentsOf(tab, item.id) };
   }
@@ -125,12 +114,6 @@ function UnlockThumb({
           <NameStyleText styleId={item.id}>{item.displayName}</NameStyleText>
         </span>
       );
-    case 'icon':
-      return (
-        <span className="unlocks-thumb unlocks-thumb-icon" data-locked={!item.unlocked}>
-          <IonIcon name={content.icon} />
-        </span>
-      );
     case 'tile':
       return (
         <ResidentAvatarTile
@@ -149,8 +132,8 @@ function UnlockThumb({
 const AVATAR_CELL_FRAME_CLASS = `unlocks-cell-frame ${AVATAR_CONCENTRIC_CLASS}`;
 
 function UnlockCell(props: ThumbProps) {
-  const { item, tab, productUi } = props;
-  const content = thumbContentOf(item, tab, productUi);
+  const { item, tab } = props;
+  const content = thumbContentOf(item, tab);
   const holdsAvatar = content.kind === 'avatar' || content.kind === 'tile';
   return (
     <li className="unlocks-cell" aria-label={item.unlocked ? item.displayName : '未解锁'}>
@@ -248,7 +231,6 @@ function UnlocksContent({ unlockedItems, isViewer }: UnlocksContentProps) {
                   key={item.id}
                   item={item}
                   tab={activeTab}
-                  productUi={productUi}
                   sceneHostRef={sceneHostRef}
                   scrollRootRef={scrollRootRef}
                 />

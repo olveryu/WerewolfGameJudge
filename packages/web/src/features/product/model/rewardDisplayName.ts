@@ -27,6 +27,6 @@ export function getRewardDisplayName(
     case 'seatAnimation':
       return cosmeticName(SEAT_ANIMATION_NAMES, rewardId);
     case 'roleRevealEffect':
-      return productUi.getRevealEffectPresentation(rewardId).label;
+      return productUi.getPetPresentation(rewardId).label;
   }
 }

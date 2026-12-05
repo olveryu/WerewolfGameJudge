@@ -157,7 +157,7 @@ export function buildEffectGridData(
 ): EffectGridItem[] {
   const none: EffectGridItem = {
     id: 'none',
-    name: '无',
+    name: productUi.getPetPresentation('none').label,
     icon: 'close-circle-outline',
     unlocked: true,
     isActive: !currentEquippedEffect,
@@ -172,7 +172,7 @@ export function buildEffectGridData(
     rarity: null,
   };
   const items = ROLE_REVEAL_EFFECT_IDS.map((id): EffectGridItem => {
-    const presentation = productUi.getRevealEffectPresentation(id);
+    const presentation = productUi.getPetPresentation(id);
     return {
       id,
       name: presentation.label,
