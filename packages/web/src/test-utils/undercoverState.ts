@@ -36,18 +36,18 @@ export type UndercoverTestStage = 'lobby' | 'preparing' | 'viewing' | 'ongoing' 
 
 /**
  * A six-seat round played through the real engine up to `stage`: the host
- * takes seat 0 and bots fill the rest; the roles are assigned, the word
+ * takes `hostSeat` (seat 0 unless given) and bots fill the rest; the roles are assigned, the word
  * pair 豆浆／牛奶 is dealt, every seat views its word, and to end the
  * round the host reveals the undercover and blank seats until a side wins.
  */
-export function playUndercoverTestRound(stage: UndercoverTestStage): UndercoverState {
+export function playUndercoverTestRound(stage: UndercoverTestStage, hostSeat = 0): UndercoverState {
   let state = undercoverEngine.createInitialState(
     { numberOfPlayers: 6, hasBlank: true, category: 'all' },
     { roomCode: '1234', hostUserId: 'host', nowMs: 1, commandId: 'create' },
   );
   state = dispatchUndercoverTestCommand(state, {
     type: 'room.seat.take',
-    seat: 0,
+    seat: hostSeat,
     profile: { displayName: 'Host' },
   });
   state = dispatchUndercoverTestCommand(state, { type: 'room.seat.fillBots' });

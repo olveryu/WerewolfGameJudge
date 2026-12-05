@@ -19,6 +19,7 @@ import {
   drawGuessEngine,
   type DrawGuessState,
 } from '../../packages/game-engine/src/games/drawguess/public';
+import type { UndercoverRole } from '../../packages/game-engine/src/games/undercover/public';
 import {
   getWerewolfViewModel,
   PRESET_TEMPLATES,
@@ -36,9 +37,15 @@ import {
   createSyncSnapshotFrame,
   parseClientFrame,
 } from '../../packages/game-engine/src/platform/realtime/protocol';
-import { createEngineGame } from '../../packages/web/src/games/werewolf/room/__tests__/harness/engineGame';
+import {
+  createAssignedEngineGame,
+  createEngineGame,
+} from '../../packages/web/src/games/werewolf/room/__tests__/harness/engineGame';
 import { createBoardNightState } from '../../packages/web/src/games/werewolf/room/__tests__/harness/engineNight';
 import { playAvalonTestGame } from '../../packages/web/src/test-utils/avalonState';
+import { playFibkingTestRound } from '../../packages/web/src/test-utils/fibkingState';
+import { buildSecrethitlerPhaseStates } from '../../packages/web/src/test-utils/secrethitlerState';
+import { playUndercoverTestRound } from '../../packages/web/src/test-utils/undercoverState';
 
 /** The room identity a fixture was built for, rebound to the real room on the page. */
 interface FixtureIdentity {
@@ -93,7 +100,7 @@ function withSeededCrypto<T>(seed: string, play: () => T): T {
 }
 
 /** An Avalon state from `playAvalonTestGame`; the states used here have no countdown. */
-function avalonFixture(failedQuests: 1 | 3): RoomFixture {
+function avalonFixture(failedQuests: 'viewing' | 1 | 3): RoomFixture {
   const state: AvalonState = withSeededCrypto(`visual:avalon:${failedQuests}`, () =>
     playAvalonTestGame(failedQuests),
   );
@@ -113,6 +120,11 @@ export function avalonEndedFixture(): RoomFixture {
   return avalonFixture(3);
 }
 
+/** Avalon, five seats, just dealt: nobody has viewed a role yet (the host's view). */
+export function avalonViewingFixture(): RoomFixture {
+  return avalonFixture('viewing');
+}
+
 /** Werewolf 预女猎白, twelve seats, first night after the opening narration (the host's view). */
 export function werewolfTwelveSeatNightFixture(): RoomFixture {
   const state = createEngineGame('预女猎白').getGameState();
@@ -126,15 +138,15 @@ export function werewolfTwelveSeatNightFixture(): RoomFixture {
   };
 }
 
-/** The 预女猎白 deal with the seer at seat 0, the host's seat, so the host's view is the seer's. */
-function werewolfSeerHostAssignment(): ReadonlyMap<number, RoleId> {
-  const preset = PRESET_TEMPLATES.find((template) => template.name === '预女猎白');
-  if (preset === undefined) throw new Error('[FAIL-FAST] Missing 预女猎白 preset');
-  const seerSeat = preset.roles.indexOf('seer');
-  if (seerSeat < 0) throw new Error('[FAIL-FAST] 预女猎白 has no seer');
+/** The `presetName` deal with `role` at seat 0, the host's seat, so the host's view is its. */
+function werewolfHostAssignment(presetName: string, role: RoleId): ReadonlyMap<number, RoleId> {
+  const preset = PRESET_TEMPLATES.find((template) => template.name === presetName);
+  if (preset === undefined) throw new Error(`[FAIL-FAST] Missing ${presetName} preset`);
+  const roleSeat = preset.roles.indexOf(role);
+  if (roleSeat < 0) throw new Error(`[FAIL-FAST] ${presetName} has no ${role}`);
   const roles = [...preset.roles];
-  [roles[0], roles[seerSeat]] = [roles[seerSeat]!, roles[0]!];
-  return new Map(roles.map((role, seat) => [seat, role]));
+  [roles[0], roles[roleSeat]] = [roles[roleSeat]!, roles[0]!];
+  return new Map(roles.map((assigned, seat) => [seat, assigned]));
 }
 
 /** The first night parked on the seer's check, before (`choosing`) or after (`result`) it. */
@@ -149,7 +161,7 @@ function werewolfSeerFixture(stage: 'choosing' | 'result'): RoomFixture {
       return (step.pendingResult !== null) === (stage === 'result');
     },
     {},
-    werewolfSeerHostAssignment(),
+    werewolfHostAssignment('预女猎白', 'seer'),
   );
   if (state.nightState === null) {
     throw new Error('[FAIL-FAST] Werewolf seer fixture is not at night');
@@ -172,6 +184,67 @@ export function werewolfSeerChoosingFixture(): RoomFixture {
 /** Werewolf 预女猎白, twelve seats: the host is the seer, reading the check's result. */
 export function werewolfSeerResultFixture(): RoomFixture {
   return werewolfSeerFixture('result');
+}
+
+/**
+ * Werewolf 影子复仇者, twelve seats, just dealt with the avenger (the longest role card) at the
+ * host's seat: before the host has viewed it (`first`) or after (`review`, everyone else still
+ * viewing). No countdown runs while roles are viewed.
+ */
+export function werewolfAvengerViewingFixture(entrance: 'first' | 'review'): RoomFixture {
+  const game = createAssignedEngineGame(
+    '影子复仇者',
+    werewolfHostAssignment('影子复仇者', 'avenger'),
+  );
+  if (entrance === 'review') {
+    game.dispatchAsSeatOrThrow(0, { type: 'werewolf.role.viewed' }, 'host views the avenger');
+  }
+  return {
+    state: game.getGameState(),
+    identity: { roomCode: '1234', hostUserId: 'host-uid' },
+    countdownCaptureAtMs: null,
+  };
+}
+
+/** Fibking, four seats (the host and three bots), the word 山谷 dealt, nobody has viewed yet. */
+export function fibkingViewingFixture(): RoomFixture {
+  return {
+    state: playFibkingTestRound('viewing'),
+    identity: { roomCode: '4321', hostUserId: 'host' },
+    countdownCaptureAtMs: null,
+  };
+}
+
+/** Secret Hitler, eight seats (the host, 小明 and bots), just dealt, nobody has viewed yet. */
+export function secrethitlerViewingFixture(): RoomFixture {
+  const state = buildSecrethitlerPhaseStates().get('viewing');
+  if (state === undefined) throw new Error('[FAIL-FAST] Secret Hitler round has no viewing state');
+  return {
+    state,
+    identity: { roomCode: '1234', hostUserId: 'host' },
+    countdownCaptureAtMs: null,
+  };
+}
+
+/**
+ * Undercover, six seats (the host and five bots), the pair 豆浆／牛奶 dealt, nobody has viewed
+ * yet, with the host at the seat dealt `role`. The deal depends only on the round's seeds, so
+ * the seat is read from a round with the host at seat 0 and the round replayed with the host there.
+ */
+export function undercoverViewingFixture(role: UndercoverRole): RoomFixture {
+  const dealt = playUndercoverTestRound('viewing');
+  if (dealt.phase !== 'viewing') throw new Error(`[FAIL-FAST] Undercover round is ${dealt.phase}`);
+  const hostSeat = dealt.round.roles.indexOf(role);
+  if (hostSeat < 0) throw new Error(`[FAIL-FAST] Undercover deal has no ${role}`);
+  const state = playUndercoverTestRound('viewing', hostSeat);
+  if (state.phase !== 'viewing' || state.round.roles[hostSeat] !== role) {
+    throw new Error(`[FAIL-FAST] Undercover deal moved ${role} off seat ${hostSeat}`);
+  }
+  return {
+    state,
+    identity: { roomCode: '1234', hostUserId: 'host' },
+    countdownCaptureAtMs: null,
+  };
 }
 
 function drawingCaptureAt(deadlineAt: number | null): number {

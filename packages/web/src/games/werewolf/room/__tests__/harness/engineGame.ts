@@ -100,8 +100,11 @@ function desiredSeatRolesOf(
   return desired;
 }
 
-/** Seats, deals and starts a preset or role list, optionally fixing the roles at their seats. */
-export function createEngineGame(
+/**
+ * Seats and deals a preset or role list, optionally fixing the roles at their seats, and stops
+ * before anyone has viewed a role (the room's identity-viewing stage).
+ */
+export function createAssignedEngineGame(
   templateName: string | readonly RoleId[],
   roleAssignment?: ReadonlyMap<number, RoleId>,
   rules?: GameRuleOverrides,
@@ -218,10 +221,21 @@ export function createEngineGame(
       throw new Error(`[FAIL-FAST] Production role assignment did not satisfy seat ${seat}`);
     }
   });
-  for (let seat = 0; seat < template.numberOfPlayers; seat += 1) {
-    dispatchAsSeatOrThrow(seat, { type: 'werewolf.role.viewed' }, `view role at seat ${seat}`);
+  return game;
+}
+
+/** Seats, deals and starts a preset or role list, optionally fixing the roles at their seats. */
+export function createEngineGame(
+  templateName: string | readonly RoleId[],
+  roleAssignment?: ReadonlyMap<number, RoleId>,
+  rules?: GameRuleOverrides,
+): EngineGame {
+  const game = createAssignedEngineGame(templateName, roleAssignment, rules);
+  const seats = getPlayerCount(game.getGameState().templateRoles);
+  for (let seat = 0; seat < seats; seat += 1) {
+    game.dispatchAsSeatOrThrow(seat, { type: 'werewolf.role.viewed' }, `view role at seat ${seat}`);
   }
-  dispatchOrThrow({ type: 'werewolf.game.begin' }, 'start night');
+  game.dispatchAsHostOrThrow({ type: 'werewolf.game.begin' }, 'start night');
   game.acknowledgePendingAudioOrThrow('complete initial night audio');
   return game;
 }
