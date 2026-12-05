@@ -1,5 +1,5 @@
 /**
- * Game-owned product UI (avatar names, reveal effects), keyed by game. Code is statically
+ * Game-owned product UI (avatar names, seat pets), keyed by game. Code is statically
  * imported; product pages compose the contributions only when needed.
  */
 import { GAME_TYPES, type GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';

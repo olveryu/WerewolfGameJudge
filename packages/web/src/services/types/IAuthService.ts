@@ -93,7 +93,7 @@ export interface IAuthService {
   /** Email + password login, returns userId */
   signInWithEmail(email: string, password: string): Promise<string>;
 
-  /** Update user profile (display name / avatar / avatar frame / seat flair / name style / reveal effect / seat animation) */
+  /** Update user profile (display name / avatar / avatar frame / seat flair / name style / seat pet / seat animation) */
   updateProfile(updates: {
     displayName?: string;
     avatarUrl?: string;
