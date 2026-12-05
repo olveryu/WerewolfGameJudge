@@ -37,22 +37,26 @@
 
 .chip[data-tone='wolf'] {
   --chip-accent: var(--color-wolf);
-  --chip-ink: var(--color-wolf);
+  --chip-ink: var(--color-wolf-text);
+  --chip-tint: var(--color-wolf-a12);
 }
 
 .chip[data-tone='god'] {
   --chip-accent: var(--color-god);
-  --chip-ink: var(--color-god);
+  --chip-ink: var(--color-god-text);
+  --chip-tint: var(--color-god-a12);
 }
 
 .chip[data-tone='villager'] {
   --chip-accent: var(--color-villager);
   --chip-ink: var(--color-villager-text);
+  --chip-tint: var(--color-villager-a12);
 }
 
 .chip[data-tone='third'] {
   --chip-accent: var(--color-third);
   --chip-ink: var(--color-third-text);
+  --chip-tint: var(--color-third-a12);
 }
 
 .chip[data-tone='neutral'] {

@@ -52,8 +52,6 @@ function tintOf(selector: string): string {
 }
 
 const TONES: readonly ChipTone[] = ['wolf', 'god', 'villager', 'third', 'neutral', 'success'];
-/** Tones a filter / toggle chip is drawn in when pressed: each declares its own tint. */
-const TOGGLE_TONES: readonly ChipTone[] = ['neutral', 'success'];
 
 describe('Chip tone contrast', () => {
   it('styles every tone, and paints a pressed chip as its tint with the ink, never a fill', () => {
@@ -66,25 +64,15 @@ describe('Chip tone contrast', () => {
     expect(sheet).not.toContain('--color-text-inverse');
   });
 
-  const selectorOf = (tone: ChipTone): string => `.chip[data-tone='${tone}']`;
-
-  it.each([['primary (default)', '.chip'], ...TONES.map((tone) => [tone, selectorOf(tone)])])(
-    '%s reads at 4.5:1 unpressed',
-    (_, selector) => {
-      expect(contrast(inkOf(selector), colors.surface)).toBeGreaterThanOrEqual(4.5);
-    },
-  );
-
-  // Faction chips are action chips in the product (AI 攻略 on the role intro card), never pressed; they
-  // carry no tint and leave with the intro card's move onto the reveal dwell page.
-  it.each([
+  const cases: readonly (readonly [string, string])[] = [
     ['primary (default)', '.chip'],
-    ...TOGGLE_TONES.map((tone) => [tone, selectorOf(tone)]),
-  ])('%s reads at 4.5:1 pressed, on its own tint', (_, selector) => {
+    ...TONES.map((tone): readonly [string, string] => [tone, `.chip[data-tone='${tone}']`]),
+  ];
+  it.each(cases)('%s reads at 4.5:1 unpressed and pressed', (_, selector) => {
+    const ink = inkOf(selector);
+    expect(contrast(ink, colors.surface)).toBeGreaterThanOrEqual(4.5);
     for (const surface of [colors.background, colors.surface]) {
-      expect(contrast(inkOf(selector), flatten(tintOf(selector), surface))).toBeGreaterThanOrEqual(
-        4.5,
-      );
+      expect(contrast(ink, flatten(tintOf(selector), surface))).toBeGreaterThanOrEqual(4.5);
     }
   });
 
