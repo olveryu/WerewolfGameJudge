@@ -5,8 +5,7 @@
  */
 import type { RoleId } from '@game-judge/game-engine/games/werewolf/public';
 
-import { IdentityRevealDialog } from '@/features/room/components/identityReveal/IdentityRevealDialog';
-import { useRevealHold } from '@/features/room/components/identityReveal/useRevealHold';
+import { RoleViewingReveal } from '@/features/room/components/identityReveal/RoleViewingReveal';
 import type { RoleViewing } from '@/features/room/controllers/useRoleViewing';
 import { toWerewolfIdentityReveal } from '@/games/werewolf/components/WerewolfRoleCardAdapter';
 import { TESTIDS } from '@/testids';
@@ -27,21 +26,13 @@ export function WerewolfIdentityReveal({
   /** Labels for seer + mirrorSeer coexistence (from GameState). */
   readonly seerLabelMap: Readonly<Record<string, number>> | undefined;
 }) {
-  const held = useRevealHold(viewing.isOpen, roleId, seat);
-  if (held.content === null) return null;
-  const reveal = toWerewolfIdentityReveal(held.content.key, seerLabelMap?.[held.content.key]);
   return (
-    <IdentityRevealDialog
-      open={held.open}
-      entrance={viewing.entrance}
-      role={reveal.role}
-      art={reveal.art}
-      face={reveal.face}
+    <RoleViewingReveal
+      viewing={viewing}
+      identity={roleId}
+      seat={seat}
+      toReveal={(id) => toWerewolfIdentityReveal(id, seerLabelMap?.[id])}
       gameType="werewolf"
-      seat={held.content.seat}
-      acknowledgeBlocked={viewing.isPending || viewing.isConfirmationDisabled}
-      onAcknowledge={viewing.close}
-      onExitComplete={held.onExitComplete}
       testIds={REVEAL_TEST_IDS}
     />
   );

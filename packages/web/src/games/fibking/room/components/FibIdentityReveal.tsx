@@ -6,8 +6,7 @@
  */
 import type { FibRoundView } from '@game-judge/game-engine/games/fibking/public';
 
-import { IdentityRevealDialog } from '@/features/room/components/identityReveal/IdentityRevealDialog';
-import { useRevealHold } from '@/features/room/components/identityReveal/useRevealHold';
+import { RoleViewingReveal } from '@/features/room/components/identityReveal/RoleViewingReveal';
 import type { RoleViewing } from '@/features/room/controllers/useRoleViewing';
 import { TESTIDS } from '@/testids';
 
@@ -29,21 +28,13 @@ export function FibIdentityReveal({
   /** The effective seat; null for a spectator. */
   readonly seat: number | null;
 }) {
-  const held = useRevealHold(viewing.isOpen, view, seat);
-  if (held.content === null) return null;
-  const reveal = toFibIdentityReveal(held.content.key);
   return (
-    <IdentityRevealDialog
-      open={held.open}
-      entrance={viewing.entrance}
-      role={reveal.role}
-      art={reveal.art}
-      face={reveal.face}
+    <RoleViewingReveal
+      viewing={viewing}
+      identity={view}
+      seat={seat}
+      toReveal={toFibIdentityReveal}
       gameType="fibking"
-      seat={held.content.seat}
-      acknowledgeBlocked={viewing.isPending || viewing.isConfirmationDisabled}
-      onAcknowledge={viewing.close}
-      onExitComplete={held.onExitComplete}
       testIds={REVEAL_TEST_IDS}
     />
   );
