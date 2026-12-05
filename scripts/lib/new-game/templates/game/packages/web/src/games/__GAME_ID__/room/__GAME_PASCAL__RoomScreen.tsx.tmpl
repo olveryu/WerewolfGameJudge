@@ -16,7 +16,6 @@ import { useNavigate } from 'react-router';
 //#cap identityViewing
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
-import { RevealRoleCardModal } from '@/features/room/components/RevealRoleCardModal';
 import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
 //#end
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
@@ -52,6 +51,7 @@ import { __GAME_PASCAL__StatsPanel } from '../components/__GAME_PASCAL__StatsPan
 import { __GAME_PASCAL__Rules } from '../screens/__GAME_PASCAL__RulesScreen';
 //#cap identityViewing
 import { create__GAME_PASCAL__BoardInfoSections, toRevealRoleData } from '../components/__GAME_PASCAL__RoleCardAdapter';
+import { __GAME_PASCAL__IdentityReveal } from './components/__GAME_PASCAL__IdentityReveal';
 //#end
 import {
 //#cap !identityViewing
@@ -255,14 +255,10 @@ function __GAME_PASCAL__RoomContent(
           <RoomAudioResumeDialog visible={screen.audioResume.isDue} onContinue={screen.audioResume.continueGame} />
 //#end
 //#cap identityViewing
-          <RevealRoleCardModal
-            visible={screen.roleViewing.isOpen}
-            roleKey={screen.viewModel?.myIdentity ?? null}
-            toRoleData={toRevealRoleData}
-            shouldPlay={screen.roleViewing.shouldPlayAnimation}
-            allRoles={screen.roleCardAllRoles}
-            remainingCards={screen.roleViewing.remainingCards}
-            onClose={screen.roleViewing.close}
+          <__GAME_PASCAL__IdentityReveal
+            viewing={screen.roleViewing}
+            identity={screen.viewModel?.myIdentity ?? null}
+            seat={screen.effectiveSeat}
           />
           {rolePreview.content !== null && (
             <RoleIntroSheet
