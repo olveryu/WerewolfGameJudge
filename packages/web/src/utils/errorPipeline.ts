@@ -120,18 +120,15 @@ export function handleError(err: unknown, opts: HandleErrorOptions): void {
   if (expected) {
     logger.warn(`[${label}] expected error`, err);
   } else {
-    // A broken invariant carries its own filterable context: a plain object, so the logger
-    // forwards it as Structured Logs attributes, and the Sentry event carries it too.
-    const invariant = err instanceof InvariantError ? err.context : null;
-    if (invariant === null) logger.error(`[${label}] unexpected error`, err);
-    else logger.error(`[${label}] unexpected error`, err, invariant);
+    // A broken invariant's context is a plain object, so the logger forwards it as Structured
+    // Logs attributes next to this handler's label. The Sentry event gets the same context in
+    // `beforeSend` (`invariantEventForSentry`), whichever path reports the error first.
+    if (err instanceof InvariantError)
+      logger.error(`[${label}] unexpected error`, err, err.context);
+    else logger.error(`[${label}] unexpected error`, err);
     Sentry.withScope((scope) => {
       scope.setTag('handler', label);
       if (statusCode !== undefined) scope.setTag('http.status_code', statusCode);
-      if (invariant !== null) {
-        scope.setContext('invariant', invariant);
-        if (typeof invariant.game === 'string') scope.setTag('game', invariant.game);
-      }
       scope.setFingerprint([label, getErrorMessage(err)]);
       Sentry.captureException(err);
     });

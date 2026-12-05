@@ -65,7 +65,7 @@ describe('handleError invariant context', () => {
     sentry.isScopeRun.current = false;
   });
 
-  it('logs and reports an InvariantError with its context as filterable fields', () => {
+  it('logs an InvariantError with its context as Structured Logs attributes, then reports it', () => {
     sentry.isScopeRun.current = true;
     const { scope } = sentry;
     const context = { game: 'avalon', phase: 'ended', step: null, rule: 'r', keys: ['a', 'a'] };
@@ -74,9 +74,10 @@ describe('handleError invariant context', () => {
     handleError(error, { label: '进入房间', logger, feedback: false });
 
     expect(logger.error).toHaveBeenCalledWith('[进入房间] unexpected error', error, context);
-    expect(scope.setContext).toHaveBeenCalledWith('invariant', context);
-    expect(scope.setTag).toHaveBeenCalledWith('game', 'avalon');
-    expect(scope.setFingerprint).toHaveBeenCalledWith(['进入房间', 'Zone repeats a key']);
+    // The event's invariant fields come from `beforeSend` (invariantError.test.ts), not this scope.
+    expect(scope.setContext).not.toHaveBeenCalled();
+    expect(scope.setTag).toHaveBeenCalledWith('handler', '进入房间');
+    expect(scope.setTag).not.toHaveBeenCalledWith('game', expect.anything());
     expect(Sentry.captureException).toHaveBeenCalledWith(error);
   });
 });
