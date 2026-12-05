@@ -1,32 +1,45 @@
 import { __GAME_UPPER___TODO_IDENTITY } from '@game-judge/game-engine/games/__GAME_ID__/public';
 
-import { REVEAL_INK_EDGES } from '@/features/room/components/identityReveal/revealAssets';
-
 import { getBoardRevealArtUrls, getRevealArt } from '../revealArt';
 
-/** TODO(gameplay): 身份构成定稿后，列出本游戏能展示的每个身份。 */
-const SHOWN_IDENTITIES = [__GAME_UPPER___TODO_IDENTITY] as const;
+/** A resolved asset URL ending in `file` (repository path under `packages/web/src/`), whatever the base. */
+function assetUrl(file: string): unknown {
+  return expect.stringMatching(new RegExp(`/${file.replaceAll('.', '\\.')}$`));
+}
+
+/**
+ * The files each shown identity draws.
+ * TODO(gameplay): 身份构成定稿后，逐个身份写出它的线稿文件与阵营背景。
+ */
+const EXPECTED_ART = [
+  {
+    identity: __GAME_UPPER___TODO_IDENTITY,
+    lineart: 'assets/reveal/lineart/__GAME_ID__/__SCAFFOLD_IDENTITY_ID__.webp',
+    background: 'assets/reveal/bg/neutral.webp',
+  },
+] as const;
 
 describe('__GAME_ID__ reveal art', () => {
   it('draws each shown identity from this game’s own line art file', () => {
-    for (const identity of SHOWN_IDENTITIES) {
-      const { lineart, background } = getRevealArt(identity);
-      expect({ gameType: lineart.gameType, assetId: lineart.assetId }).toEqual({
+    for (const { identity, lineart, background } of EXPECTED_ART) {
+      const art = getRevealArt(identity);
+      expect(art.lineart).toEqual({
         gameType: '__GAME_ID__',
         assetId: identity,
+        url: assetUrl(lineart),
       });
-      expect(background.gameType).toBe('__GAME_ID__');
+      expect(art.background.url).toEqual(assetUrl(background));
     }
   });
 
   it('warms only the public board’s art and the shared ink discs, once each', () => {
-    const art = SHOWN_IDENTITIES.map((identity) => getRevealArt(identity));
     expect(getBoardRevealArtUrls()).toEqual([
-      ...new Set([
-        ...art.flatMap(({ lineart, background }) => [lineart.url, background.url]),
-        REVEAL_INK_EDGES.bloom.url,
-        REVEAL_INK_EDGES.hole.url,
+      ...EXPECTED_ART.flatMap(({ lineart, background }) => [
+        assetUrl(lineart),
+        assetUrl(background),
       ]),
+      assetUrl('assets/reveal/ink/bloom.webp'),
+      assetUrl('assets/reveal/ink/hole.webp'),
     ]);
   });
 
