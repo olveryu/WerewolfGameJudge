@@ -156,7 +156,7 @@
 
 .room-zone-key[data-span='half'] {
   flex: 1 1 calc((100% - var(--space-small)) / 2);
-  min-inline-size: min(max-content, 100%);
+  min-inline-size: fit-content;
 }
 
 /* Cancel on the narrow side, the answer on the wide one: a stray second tap meets cancel. */
