@@ -5,6 +5,8 @@
  * - No script clock: no timers or WAAPI; the key unlocks on its own keyframe's `animationend`.
  * - Every time in the sheets is a token: the reveal timeline or the shared motion scale.
  * - No faction drives a colour or an attribute (anti-peek: every role looks the same until read).
+ * - A screen narrower than the design scales nothing: the left column takes the width the card row
+ *   leaves, and its text wraps there (small phones are not a design target, packages/web/AGENTS.md).
  * - The card is dealt from the deck: the deck's place and the deal's start are one pair, on the
  *   card's own row, never a screen size.
  */
@@ -21,6 +23,29 @@ function sources(extension: string): { readonly file: string; readonly text: str
 
 const scripts = sources('.tsx');
 const sheets = sources('.css');
+
+const sheet = readFileSync(join(DIR, 'IdentityRevealDialog.css'), 'utf-8');
+const tokens = readFileSync(join(DIR, '../../../../theme/tokens.css'), 'utf-8');
+
+/** The declarations of the first block opened by exactly this prelude. */
+function block(prelude: string): string {
+  const start = sheet.indexOf(`\n${prelude} {`);
+  expect(start, prelude).toBeGreaterThanOrEqual(0);
+  const open = sheet.indexOf('{', start);
+  let depth = 0;
+  for (let index = open; index < sheet.length; index += 1) {
+    if (sheet[index] === '{') depth += 1;
+    if (sheet[index] === '}') depth -= 1;
+    if (depth === 0) return sheet.slice(open + 1, index);
+  }
+  throw new Error(`unclosed block ${prelude}`);
+}
+
+function declaration(body: string, property: string): string {
+  const match = new RegExp(`(?:^|[;{\\s])${property}\\s*:([^;]+);`).exec(body);
+  expect(match, property).not.toBeNull();
+  return (match?.[1] ?? '').replace(/\s+/g, ' ').trim();
+}
 
 describe('identity reveal contract', () => {
   it('covers every component and both sheets', () => {
@@ -66,29 +91,7 @@ describe('identity reveal contract', () => {
   });
 
   describe('the deal leaves the deck', () => {
-    const sheet = readFileSync(join(DIR, 'IdentityRevealDialog.css'), 'utf-8');
-    const tokens = readFileSync(join(DIR, '../../../../theme/tokens.css'), 'utf-8');
     const PAIR = 'var(--size-identity-reveal-deal-from-x) var(--size-identity-reveal-deal-drop)';
-
-    /** The declarations of the first block opened by exactly this prelude. */
-    function block(prelude: string): string {
-      const start = sheet.indexOf(`\n${prelude} {`);
-      expect(start, prelude).toBeGreaterThanOrEqual(0);
-      const open = sheet.indexOf('{', start);
-      let depth = 0;
-      for (let index = open; index < sheet.length; index += 1) {
-        if (sheet[index] === '{') depth += 1;
-        if (sheet[index] === '}') depth -= 1;
-        if (depth === 0) return sheet.slice(open + 1, index);
-      }
-      throw new Error(`unclosed block ${prelude}`);
-    }
-
-    function declaration(body: string, property: string): string {
-      const match = new RegExp(`(?:^|[;{\\s])${property}\\s*:([^;]+);`).exec(body);
-      expect(match, property).not.toBeNull();
-      return (match?.[1] ?? '').replace(/\s+/g, ' ').trim();
-    }
 
     it('defines the pair once, as tokens, across to the middle of the card row', () => {
       expect(tokens.match(/--size-identity-reveal-deal-from-x\s*:/g)).toHaveLength(1);
@@ -125,6 +128,43 @@ describe('identity reveal contract', () => {
     it('reads no screen size for the deal', () => {
       expect(sheet).not.toMatch(/deal[^}]*--size-identity-reveal-stage-width/);
       expect(block('@keyframes identity-reveal-deal')).not.toMatch(/\d+px/);
+    });
+  });
+
+  describe('a narrower screen narrows the left column, never scales', () => {
+    it('derives the column width from the card row, with no fixed width', () => {
+      const width = /--size-identity-reveal-info-width\s*:([^;]+);/.exec(tokens);
+      expect(width).not.toBeNull();
+      expect((width?.[1] ?? '').replace(/\s+/g, ' ').trim()).toBe(
+        'calc( 100cqi - var(--size-identity-reveal-card-width) - var(--space-medium) * 2 - var(--space-small) )',
+      );
+      expect(declaration(block('.identity-reveal-info'), 'inline-size')).toBe(
+        'var(--size-identity-reveal-info-width)',
+      );
+      expect(declaration(block('.identity-reveal-info'), 'inset-inline-start')).toBe(
+        'var(--space-medium)',
+      );
+      expect(declaration(block('.identity-reveal-card'), 'inline-size')).toBe(
+        'var(--size-identity-reveal-card-width)',
+      );
+    });
+
+    it('scales and zooms nothing, and lets the word wrap inside the column', () => {
+      for (const layout of [
+        '.identity-reveal',
+        '.identity-reveal-stage',
+        '.identity-reveal-top',
+        '.identity-reveal-info',
+        '.identity-reveal-card',
+      ]) {
+        expect(block(layout), layout).not.toMatch(/(^|[;{\s])(scale|zoom|transform)\s*:/);
+      }
+      expect(sheet).not.toMatch(/(^|[;{\s])(scale|zoom)\s*:/);
+      const word = block(
+        ".identity-reveal-info-row > dd[data-emphasis='word'],\n.identity-reveal-info-row > dd[data-emphasis='long-word']",
+      );
+      expect(word).not.toMatch(/white-space\s*:\s*nowrap/);
+      expect(declaration(word, 'overflow-wrap')).toBe('anywhere');
     });
   });
 });

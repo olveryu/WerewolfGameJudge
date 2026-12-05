@@ -75,7 +75,7 @@
   opacity: 0.35;
 }
 
-/* The fixed layout: the 390px design, centred, shrinking on a narrower screen. */
+/* The fixed layout: the 390px design, centred; a narrower screen narrows it, never scales it. */
 .identity-reveal-stage {
   position: relative;
   display: flex;
@@ -96,7 +96,7 @@
   container-type: inline-size;
 }
 
-/* The left column: small text beside the card. */
+/* The left column: small text beside the card, as wide as the row leaves it; its text wraps. */
 .identity-reveal-info {
   position: absolute;
   inset-block-start: var(--space-small);
@@ -144,7 +144,7 @@
   color: var(--reveal-paper);
   font-weight: var(--weight-bold);
   letter-spacing: 0.06em;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .identity-reveal-info-row > dd[data-emphasis='word'] {
