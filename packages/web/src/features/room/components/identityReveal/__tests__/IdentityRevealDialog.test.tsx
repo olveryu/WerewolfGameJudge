@@ -56,7 +56,11 @@ function props(overrides: Partial<Props> = {}): Props {
     entrance: 'first',
     role: ROLE,
     art: ART,
-    face: { kind: 'role', portrait: PORTRAIT, detail: { label: '阵营', value: '好人阵营 · 神职' } },
+    face: {
+      kind: 'role',
+      portrait: PORTRAIT,
+      detail: { label: '阵营', value: '好人阵营 · 神职', valueTestId: null },
+    },
     gameType: 'werewolf',
     seat: 4,
     acknowledgeBlocked: false,

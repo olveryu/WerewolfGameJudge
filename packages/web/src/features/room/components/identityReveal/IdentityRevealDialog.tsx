@@ -35,6 +35,8 @@ export type RevealEntrance = 'first' | 'review';
 export interface RevealDetail {
   readonly label: string;
   readonly value: string;
+  /** The e2e handle on the value, where a game's page object reads it (the fibking word). */
+  readonly valueTestId: string | null;
 }
 
 /**
@@ -94,6 +96,7 @@ interface InfoRow {
   readonly label: string;
   readonly value: string;
   readonly emphasis: 'plain' | 'word' | 'long-word';
+  readonly testId: string | null;
 }
 
 function wordEmphasis(word: string): InfoRow['emphasis'] {
@@ -102,7 +105,14 @@ function wordEmphasis(word: string): InfoRow['emphasis'] {
 
 function takeoverRow(takeover: boolean, seat: number): readonly InfoRow[] {
   return takeover
-    ? [{ label: '接管提示', value: `正在接管 ${seat + 1} 号 · 机器人`, emphasis: 'plain' }]
+    ? [
+        {
+          label: '接管提示',
+          value: `正在接管 ${seat + 1} 号 · 机器人`,
+          emphasis: 'plain',
+          testId: null,
+        },
+      ]
     : [];
 }
 
@@ -113,7 +123,14 @@ function toFaceText(face: RevealFace, role: IdentityRevealRole, seat: number): F
         plate: role.name,
         title: role.name,
         glyph: null,
-        rows: [{ label: face.detail.label, value: face.detail.value, emphasis: 'plain' }],
+        rows: [
+          {
+            label: face.detail.label,
+            value: face.detail.value,
+            emphasis: 'plain',
+            testId: face.detail.valueTestId,
+          },
+        ],
       };
     case 'undercoverWord':
       return {
@@ -121,8 +138,8 @@ function toFaceText(face: RevealFace, role: IdentityRevealRole, seat: number): F
         title: '你的词',
         glyph: '?',
         rows: [
-          { label: '身份', value: '?', emphasis: 'plain' },
-          { label: '你的词', value: face.word, emphasis: wordEmphasis(face.word) },
+          { label: '身份', value: '?', emphasis: 'plain', testId: null },
+          { label: '你的词', value: face.word, emphasis: wordEmphasis(face.word), testId: null },
           ...takeoverRow(face.takeover, seat),
         ],
       };
@@ -132,8 +149,8 @@ function toFaceText(face: RevealFace, role: IdentityRevealRole, seat: number): F
         title: '你的词',
         glyph: '白',
         rows: [
-          { label: '身份', value: '白板', emphasis: 'plain' },
-          { label: '你的词', value: BLANK_WORD, emphasis: 'long-word' },
+          { label: '身份', value: '白板', emphasis: 'plain', testId: null },
+          { label: '你的词', value: BLANK_WORD, emphasis: 'long-word', testId: null },
           ...takeoverRow(face.takeover, seat),
         ],
       };
@@ -405,6 +422,7 @@ function IdentityRevealScene({
                 <dt style={{ '--identity-reveal-order': index * 2 }}>{row.label}</dt>
                 <dd
                   data-emphasis={row.emphasis}
+                  data-testid={row.testId}
                   style={{ '--identity-reveal-order': index * 2 + 1 }}
                 >
                   {row.value}

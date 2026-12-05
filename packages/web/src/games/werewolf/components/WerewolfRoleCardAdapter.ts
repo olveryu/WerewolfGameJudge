@@ -108,7 +108,7 @@ export function toWerewolfIdentityReveal(
     face: {
       kind: 'role',
       portrait: getRolePortrait(data.displayId),
-      detail: { label: '阵营', value: getFactionName(data.displayId) },
+      detail: { label: '阵营', value: getFactionName(data.displayId), valueTestId: null },
     },
   };
 }

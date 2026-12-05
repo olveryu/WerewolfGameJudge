@@ -98,7 +98,7 @@ export function toSecrethitlerIdentityReveal(
     face: {
       kind: 'role',
       portrait: getRolePortrait(identity),
-      detail: { label: '阵营', value: role.factionName },
+      detail: { label: '阵营', value: role.factionName, valueTestId: null },
     },
   };
 }
