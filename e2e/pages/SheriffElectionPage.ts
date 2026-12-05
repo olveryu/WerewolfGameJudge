@@ -35,8 +35,10 @@ export class SheriffElectionPage {
   async openDetails(): Promise<void> {
     const hud = this.page.getByTestId(TESTIDS.sheriffElectionHud);
     await expect(hud).toBeVisible();
-    // The details are a query: they live in the menu, never among the keys of the action zone.
-    await new RoomPage(this.page).clickRoomAction(TESTIDS.sheriffDetailsButton);
+    // The details are the round's record: a standing key of the action zone (用户 2026-12-05).
+    const room = new RoomPage(this.page);
+    await room.expectZoneAction(TESTIDS.sheriffDetailsButton, '警长详情');
+    await room.actionZone.getByTestId(TESTIDS.sheriffDetailsButton).click();
     await expect(this.page.getByTestId(TESTIDS.sheriffElectionDialog)).toBeVisible();
   }
 
