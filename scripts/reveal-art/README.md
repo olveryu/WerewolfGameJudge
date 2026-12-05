@@ -65,9 +65,11 @@ node scripts/reveal-art/bake-ink-edges.mjs   # Playwright Chromium 渲染 v6 的
 - 来源：#546 去卡通立绘的生成原图（1600×1600），不在仓库里（仓库只存 512 的抠图结果）。#546 的抠图流程先缩到 1024 抠图、最后一步才缩到 512；`cut1024.py` 就是那份流程原样去掉最后一步，没有重画：
 
 ```sh
-# 依赖 rembg（u2netp）、numpy、Pillow；输出以 .webp 结尾即按成品编码（WebP q80），.png 为无损中间图
+# 依赖（逐字节复现入库文件须同版本，见下）；输出以 .webp 结尾即按成品编码（WebP q80），.png 为无损中间图
 python3 scripts/reveal-art/cut1024.py <原图> packages/web/src/assets/reveal/portrait/<gameType>/<id>.webp
 ```
+
+- 逐字节复现依赖版本（2026-12-05 入库时的环境，实测）：Python 3.12.3、Pillow 13.0.0（内含 libwebp 1.6.0）、numpy 2.5.5、rembg 2.0.87（u2netp 模型）、onnxruntime 1.32.0。WebP 编码结果随 libwebp 版本变：同一张 1024 中间图用 Pillow 10.2.0（libwebp 1.3.2）按 q80 编码，与入库文件不一致。
 
 - 当年在 512 上又做过后处理的 5 张：`awakenedGargoyle`（觉醒石像鬼）、`dancer`（舞者）、`psychic`（通灵师）、`sequencePrince`（序列王子）用了去白块脚本（#546 工作目录里的一次性脚本，没进仓库），`blank`（白板）手工补白；只留下仓库里的 512 结果。按比例重跑去白块对不上，还会抠掉石像鬼火焰的白芯。改用 `transfer1024.py`，把仓库 512 当修图记录：512 上比复跑结果透明很多的地方是「清掉的背景」，不透明很多的是「补成不透明」，两块区域放大到 1024 套用。
 

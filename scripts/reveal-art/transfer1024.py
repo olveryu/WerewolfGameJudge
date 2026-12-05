@@ -7,7 +7,8 @@ the fix cleared background; far above, it filled opaque. Those masks are upscale
 cleared pixels -> alpha 0 (only on near-white, as the blob removal did);
 filled pixels -> alpha 255 with the source painting's own colour.
 Usage: transfer1024.py <replay1024.png> <repo512.webp> <raw source> <out1024.webp|.png>
-(.webp: the shipped encoding, WebP quality 80.)"""
+(Byte-identical output needs the pinned versions in README (Pillow 13.0.0 / libwebp 1.6.0).
+.webp: the shipped encoding, WebP quality 80.)"""
 import sys, numpy as np
 from PIL import Image
 rep, repo, raw, dst = sys.argv[1:5]
