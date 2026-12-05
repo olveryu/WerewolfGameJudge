@@ -40,10 +40,19 @@ shape turns many pins red at once without any picture changing: re-bake a sample
 stills match, update the manifest only. A shard
 with no target in it uploads nothing; the artifacts hold only that run's stills.
 
+## A new reward
+
+A catalog id without a still stops the bundle at start-up (`rewardStills.ts`), the bake's bench
+included. The workflow's first step copies an existing still of the same kind to each target
+without one (`stand-in-new-stills.mjs`), builds, then deletes every still before baking, so name
+every new id in `targets`. Then follow steps 2 and 3 above.
+
 ## Locally
 
 ```sh
+node scripts/reward-thumbs/stand-in-new-stills.mjs seatAnimation:<id>  # a new reward only
 pnpm --filter @game-judge/web run build
+rm assets/reward-thumbs/seatAnimation/<id>.webp  # the stand-in, before baking
 node scripts/setup-d1-migrations.mjs
 THUMB_MODE=final THUMB_TARGETS=seatAnimation:<id> \
   pnpm exec playwright test --config scripts/reward-thumbs/playwright.thumbs.config.ts
