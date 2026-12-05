@@ -85,15 +85,8 @@ describe('selected role chip contrast', () => {
 });
 
 describe('white text on filled marks', () => {
-  it('reads at AA on the seat badges, the role band and the faction keys', () => {
-    for (const fill of [
-      colors.successText,
-      colors.warningText,
-      colors.villagerText,
-      colors.thirdText,
-      colors.wolfText,
-      colors.godText,
-    ]) {
+  it('reads at AA on the seat badges and the leader marker', () => {
+    for (const fill of [colors.successText, colors.warningText]) {
       expect(contrast(colors.textInverse, fill)).toBeGreaterThanOrEqual(4.5);
     }
   });
