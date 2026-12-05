@@ -11,18 +11,24 @@ tile with its white plate), loaded by `packages/web/src/features/gacha/pack/rewa
 - Seat entrances: `ENTRANCE_THUMB_FRACTION` (60%) of `completeMs`.
 - A spec where that frame misses the rule (the avatar already shown and the effect still on,
   user ruling 2026-12-04) declares `thumbFraction` beside its own definition.
+- An entrance whose effect is too small or faint to read at that frame declares
+  `thumbEffectScale` beside it (user ruling 2026-12-04 19:05): the bake magnifies both effect
+  layers about the square's centre, the avatar's size and place unchanged. Only the still uses
+  it; the played entrance never does. Effects that fade out before the avatar shows, or are
+  inherently pale, are not helped by it and keep scale 1.
 
 ## Drift gate
 
 `rewardStills.contract.test.ts` pins every still's frame in `assets/reward-thumbs/manifest.json`:
 the fraction, the timeline, and a digest of what decides the picture there (an entrance's avatar
-pose and both effect layers' recorded graphics instructions at that moment, a flair's node
-tree). When a spec change fails it:
+pose, both effect layers' recorded graphics instructions at that moment and their
+magnification, a flair's node tree). When a spec change fails it:
 
 1. Run the **Reward Thumbs Bake** workflow (`.github/workflows/reward-thumbs.yml`) with
    `mode=final` and `targets` set to the failing ids (`seatAnimation:<id>,seatFlair:<id>`).
-   To pick a new `thumbFraction`, run `mode=candidates` with `fractions` first and compare the
-   PNG frames.
+   To pick a new `thumbFraction` or `thumbEffectScale`, run `mode=candidates` with `fractions`
+   (and `effect_scales`) first and compare the PNG frames,
+   `reward-thumbs-out/<kind>/<id>@<pct>x<scale>.png` (`x0` = the spec's own scale).
 2. Copy the artifacts' `assets/reward-thumbs/<kind>/<id>.webp` into the repository.
 3. Update the manifest: `npx vitest run src/features/gacha/pack/__tests__/rewardStills.contract.test.ts -u`
    (from `packages/web`).
