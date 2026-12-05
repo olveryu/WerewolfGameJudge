@@ -89,9 +89,11 @@
 }
 
 .identity-reveal-top {
+  /* The row holding the card and the deck: the deal's horizontal reach reads its width (`cqi`). */
   position: relative;
   flex: none;
   block-size: var(--size-identity-reveal-card-height);
+  container-type: inline-size;
 }
 
 /* The left column: small text beside the card. */
@@ -337,17 +339,21 @@
   inline-size: var(--size-identity-reveal-confirm-width);
 }
 
-/* The face-down deck the card is dealt from: drawn only while the deal plays. */
+/* The face-down deck the card is dealt from: drawn only while the deal plays. It is the card's
+   box, centred, moved by the same pair the deal starts from, so the card always leaves the deck. */
 .identity-reveal-deck {
   position: absolute;
   inset-block-start: calc(
-    var(--space-large) + var(--size-identity-reveal-card-height) / 2 +
-      var(--size-identity-reveal-deal-drop) - var(--size-identity-reveal-deck-height) / 2
+    (var(--size-identity-reveal-card-height) - var(--size-identity-reveal-deck-height)) / 2
   );
-  inset-inline-start: calc(50% - var(--size-identity-reveal-deck-width) / 2);
+  inset-inline-end: calc(
+    var(--space-medium) +
+      (var(--size-identity-reveal-card-width) - var(--size-identity-reveal-deck-width)) / 2
+  );
   inline-size: var(--size-identity-reveal-deck-width);
   block-size: var(--size-identity-reveal-deck-height);
   opacity: 0;
+  translate: var(--size-identity-reveal-deal-from-x) var(--size-identity-reveal-deal-drop);
   pointer-events: none;
 }
 
@@ -652,10 +658,7 @@
 @keyframes identity-reveal-deal {
   from {
     transform: translate(
-        calc(
-          var(--space-medium) + var(--size-identity-reveal-card-width) / 2 -
-            var(--size-identity-reveal-stage-width) / 2
-        ),
+        var(--size-identity-reveal-deal-from-x),
         var(--size-identity-reveal-deal-drop)
       )
       rotate(-10deg) scale(0.5);

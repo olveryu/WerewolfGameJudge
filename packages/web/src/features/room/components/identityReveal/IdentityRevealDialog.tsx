@@ -483,6 +483,12 @@ function IdentityRevealScene({
               </div>
             ))}
           </dl>
+          {/* Before the card, so the dealt card leaves over the deck. */}
+          <div className="identity-reveal-deck" aria-hidden>
+            <span className="identity-reveal-back" />
+            <span className="identity-reveal-back" />
+            <span className="identity-reveal-back" />
+          </div>
           <div className="identity-reveal-card">
             <div className="identity-reveal-flip">
               <div className="identity-reveal-front">
@@ -525,11 +531,6 @@ function IdentityRevealScene({
               知道了
             </Button>
           </span>
-        </div>
-        <div className="identity-reveal-deck" aria-hidden>
-          <span className="identity-reveal-back" />
-          <span className="identity-reveal-back" />
-          <span className="identity-reveal-back" />
         </div>
       </div>
       <div className="identity-reveal-paper" aria-hidden>

@@ -207,6 +207,16 @@ describe('first entrance', () => {
     }
   });
 
+  it('deals the card from a deck on its own row, drawn beneath it', async () => {
+    render(<IdentityRevealDialog {...props()} />);
+    await waitForReady();
+    const deck = document.querySelector('.identity-reveal-deck');
+    const card = document.querySelector('.identity-reveal-card');
+    expect(deck?.parentElement).toHaveClass('identity-reveal-top');
+    expect(card?.parentElement).toBe(deck?.parentElement);
+    expect(deck?.nextElementSibling).toBe(card);
+  });
+
   it('logs the wait with its context when the art is not decoded yet', async () => {
     const info = logs.revealInfo;
     vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false);
