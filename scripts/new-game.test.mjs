@@ -1178,15 +1178,21 @@ for (const scenario of FEATURE_SCENARIOS) {
       root,
       'packages/web/src/games/demoproto/room/demoprotoRoomAdapter.ts',
     );
-    assert.ok(adapterSource.includes(`buildViewerReviewBottomButtons(input.review, input.viewer)`));
-    assert.ok(adapterSource.includes('buildReviewHostAction(input.review)'));
+    // Everyone, host included, reads the review from the lookup bar; the ended host task is
+    // restart alone, weighed by its own standing (rule v3 §4).
+    assert.ok(adapterSource.includes('buildReviewBottomButton(input.review)'));
+    assert.ok(!adapterSource.includes('buildReviewHostAction'));
+    assert.ok(
+      adapterSource.includes(
+        "hostMovesTask([{ actionKey: HOST_ACTION_KEYS.restart, standing: 'available' }])",
+      ),
+    );
     assert.ok(!adapterSource.includes('hostReviewClosingTask()'));
     assert.ok(
       !adapterSource.includes('review.isPending'),
       'the terminal review is never a pending task',
     );
     if (capabilities.identityViewing) {
-      assert.ok(adapterSource.includes('primaryKey: HOST_ACTION_KEYS.review,'));
       assert.ok(
         adapterSource.includes('resolveHighlight 返回 danger'),
         'identity skeleton directs private recognition to shared avatar color highlights',

@@ -314,12 +314,8 @@ describe('__GAME_PASCAL__ host controls', () => {
 //#cap identityViewing
     if (phase === 'viewing') expectedKeys.push(HOST_ACTION_KEYS.restart);
 //#end
-    if (phase === 'ended') {
-      expectedKeys.push(
-        HOST_ACTION_KEYS.review,
-        HOST_ACTION_KEYS.restart,
-      );
-    }
+    // The ended host keeps restart only: the review is everyone's lookup (rule v3 §4).
+    if (phase === 'ended') expectedKeys.push(HOST_ACTION_KEYS.restart);
 //#cap audioOrchestration
     if (phase !== 'playing' && phase !== 'ended') expectedKeys.push('music-settings');
 //#end
