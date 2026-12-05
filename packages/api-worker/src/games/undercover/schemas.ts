@@ -41,7 +41,6 @@ const undercoverPublicCommandOptions = definePublicCommandOptions<UndercoverPubl
   z.strictObject({ type: z.literal('undercover.round.retry'), roundId: z.string().min(1) }),
   z.strictObject({ type: z.literal('undercover.round.allowRepeated'), roundId: z.string().min(1) }),
   z.strictObject({ type: z.literal('undercover.role.viewed'), roundId: z.string().min(1) }),
-  z.strictObject({ type: z.literal('undercover.review.complete'), roundId: z.string().min(1) }),
   z.strictObject({ type: z.literal('undercover.game.begin'), roundId: z.string().min(1) }),
   z.strictObject({
     type: z.literal('undercover.bots.markAllBotsViewed'),

@@ -28,10 +28,6 @@ const secrethitlerPublicCommandOptions = definePublicCommandOptions<Secrethitler
   }),
   z.strictObject({ type: z.literal('secrethitler.roles.assign') }),
   z.strictObject({ type: z.literal('secrethitler.game.begin') }),
-  z.strictObject({
-    type: z.literal('secrethitler.review.complete'),
-    gameSequence: z.number().int().nonnegative(),
-  }),
   z.strictObject({ type: z.literal('secrethitler.phase.retrySettle') }),
   z.strictObject({
     type: z.literal('secrethitler.game.restart'),
