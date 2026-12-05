@@ -498,6 +498,19 @@ appTest.describe('Visual — fixed-state rooms', () => {
  */
 const FULL_MOTION_REVEAL_UNLOCK_TIMEOUT_MS = 15_000;
 
+type RevealQuestion = '查看身份？' | '查看词卡？';
+
+/** Taps 查看身份 (or 查看词卡) and its question's 查看: the reveal dialog opens and its entrance starts. */
+async function startIdentityReveal(
+  page: Page,
+  question: RevealQuestion,
+  dialogTestId: string,
+): Promise<void> {
+  await (await new RoomPage(page).viewIdentityButton()).click();
+  await pressPromptButton(page, { title: question, buttonIndex: 1, buttonLabel: '查看' });
+  await expect(page.getByTestId(dialogTestId)).toBeVisible();
+}
+
 /**
  * Opens the host's own identity reveal through 查看身份 and its question, and waits for its dwell
  * frame: 知道了 unlocks once the entrance has played (under reduced motion, the 200ms fade; at full
@@ -505,13 +518,11 @@ const FULL_MOTION_REVEAL_UNLOCK_TIMEOUT_MS = 15_000;
  */
 async function openIdentityReveal(
   page: Page,
-  question: '查看身份？' | '查看词卡？',
+  question: RevealQuestion,
   dialogTestId: string,
   { unlockTimeout }: { readonly unlockTimeout?: number } = {},
 ): Promise<void> {
-  await (await new RoomPage(page).viewIdentityButton()).click();
-  await pressPromptButton(page, { title: question, buttonIndex: 1, buttonLabel: '查看' });
-  await expect(page.getByTestId(dialogTestId)).toBeVisible();
+  await startIdentityReveal(page, question, dialogTestId);
   const confirm = page.getByTestId(TESTIDS.roleCardConfirmButton);
   await expect(confirm).toHaveText('知道了');
   await expect(confirm).not.toHaveAttribute('aria-disabled', 'true', { timeout: unlockTimeout });
@@ -616,6 +627,9 @@ appTest.describe('Visual — identity reveal dwell frames', () => {
  * - `hold`: the disc at full size, the whole drawing under its name (the frame iOS WebKit once
  *   left without any line art, PR #556);
  * - `flood`: the ink half closed in, the drawing inside the frayed hole.
+ * Only the ink stage is shot this way: frozen past the flip (≥ flipStart), Linux WebKit showed the
+ * card's back where Chromium shows its face (CI run 47540521571, t5200; cause not established), so
+ * a frozen frame there would not be a trustworthy baseline.
  */
 const T = IDENTITY_REVEAL_TIMELINE;
 const REVEAL_INK_MOMENTS = [
@@ -655,12 +669,7 @@ appTest.describe('Visual — identity reveal ink, WebKit iPhone', { tag: '@webki
     appTest(`werewolf avenger, ink ${moment}`, async ({ app }) => {
       await app.page.emulateMedia({ reducedMotion: 'no-preference' });
       await enterWerewolfFixtureRoom(app.page, werewolfAvengerViewingFixture('first'));
-      await (await new RoomPage(app.page).viewIdentityButton()).click();
-      await pressPromptButton(app.page, {
-        title: '查看身份？',
-        buttonIndex: 1,
-        buttonLabel: '查看',
-      });
+      await startIdentityReveal(app.page, '查看身份？', TESTIDS.roleCardModal);
       await freezeRevealEntrance(app.page, ms);
       await app.page.mouse.move(0, 0);
       await expectPage(app.page, `reveal-webkit-iphone-ink-${moment}`, { frozen: true });
