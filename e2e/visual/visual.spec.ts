@@ -635,9 +635,10 @@ appTest.describe('Visual — identity reveal dwell frames', () => {
  * - `flood`: the ink half closed in, the drawing inside the frayed hole.
  * Only the ink stage is shot this way: from the flip on, Linux Playwright WebKit shows the card's
  * back where Chromium shows its face, frozen or not, and also in a review (no animation) and in a
- * bare textbook flip card (preserve-3d with backface-visibility: hidden, prefixed or not; CI runs
- * 47552335111, 47552937558, 47553614927). That is this WebKit build's 3D rendering, not the
- * freezing and not the component, so a frame with the card in it would not be a trustworthy
+ * bare textbook flip card (preserve-3d with backface-visibility: hidden and its -webkit- form;
+ * CI runs 47552335111, 47552937558, 47553614927). That is Linux WebKit's 3D rendering under this
+ * project's settings (only run with the iPhone 13 description), not the freezing and not the
+ * component, so a frame with the card in it would not be a trustworthy
  * baseline here; whether iOS WebKit shows the face is checked on a real iPhone.
  */
 const T = IDENTITY_REVEAL_TIMELINE;

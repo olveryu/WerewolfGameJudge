@@ -290,7 +290,8 @@ function IdentityRevealCorners() {
  * filter on them was not painted at all by iOS WebKit at DPR 3 (scripts/reveal-art/README.md
  * 「墨晕边缘」). Mounted once `ready`: a first view's entrance starts there, after the art has
  * decoded; a review is `ready` from the start and plays no entrance, so the layer is mounted but
- * its paper stays undrawn (opacity 0). Ids are per instance.
+ * its paper stays undrawn (opacity 0), as it does for a first view under reduced motion. Ids are
+ * per instance.
  */
 function IdentityRevealInk({ lineartUrl }: { readonly lineartUrl: string }) {
   const id = useId();
