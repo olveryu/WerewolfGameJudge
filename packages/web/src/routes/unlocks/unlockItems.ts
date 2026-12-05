@@ -6,8 +6,8 @@ import {
   FREE_FRAME_IDS,
   getItemRarity,
   NAME_STYLE_IDS,
+  PET_IDS,
   type Rarity,
-  ROLE_REVEAL_EFFECT_IDS,
   SEAT_ANIMATION_IDS,
   SEAT_FLAIR_IDS,
 } from '@game-judge/game-engine/product/rewards';
@@ -45,7 +45,7 @@ function categoryCatalog(
     case 'nameStyle':
       return NAME_STYLE_IDS.map((id) => ({ id, displayName: cosmeticName(NAME_STYLE_NAMES, id) }));
     case 'effect':
-      return ROLE_REVEAL_EFFECT_IDS.map((id) => ({
+      return PET_IDS.map((id) => ({
         id,
         displayName: productUi.getPetPresentation(id).label,
       }));

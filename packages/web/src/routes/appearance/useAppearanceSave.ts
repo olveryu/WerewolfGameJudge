@@ -1,11 +1,11 @@
 /** Appearance page writes: avatar upload, saving the draft, and equipping a reveal effect. */
+import type { PetSelection } from '@game-judge/game-engine/product/rewards';
 import { useEffect, useRef, useState } from 'react';
 
 import { toast } from '@/components/AppToaster';
 import { makeBuiltinAvatarUrl } from '@/components/avatar/avatarSources';
 import { refreshSavedProfile } from '@/features/account/accountMutations';
 import { syncActiveRoomProfile } from '@/features/account/syncActiveRoomProfile';
-import type { RevealEffectSelectionId } from '@/features/product/model/GameProductUi';
 import type { ActiveRoomAccountSnapshot } from '@/features/room/model/RoomAccountCapability';
 import { showErrorToast, showNoticeToast } from '@/utils/alertPresets';
 import { getUserFacingMessage } from '@/utils/errorUtils';
@@ -30,11 +30,11 @@ interface AppearanceSaveParams {
   readonly selectedFrame: Selection;
   readonly selectedFlair: Selection;
   readonly selectedNameStyle: Selection;
-  readonly selectedEffect: RevealEffectSelectionId | null;
+  readonly selectedEffect: PetSelection | null;
   readonly selectedSeatAnimation: Selection;
   readonly hasSelection: boolean;
   readonly customAvatarUrl: string | null;
-  readonly heroEffectId: RevealEffectSelectionId;
+  readonly heroEffectId: PetSelection;
   readonly heroEffectUnlocked: boolean;
   readonly heroEffectIsEquipped: boolean;
   readonly heroEffectOptionLabel: string;

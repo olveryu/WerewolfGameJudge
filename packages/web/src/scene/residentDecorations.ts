@@ -7,8 +7,8 @@ import {
   type FlairId,
   FRAME_IDS,
   type FrameId,
-  ROLE_REVEAL_EFFECT_IDS,
-  type RoleRevealEffectId,
+  PET_IDS,
+  type PetId,
   SEAT_ANIMATION_IDS,
   SEAT_FLAIR_IDS,
   type SeatAnimationId,
@@ -18,8 +18,8 @@ import {
 export interface ResidentDecorations {
   readonly frameId: FrameId | null;
   readonly flairId: FlairId | null;
-  /** The companion pet, keyed by the equipped role reveal effect as in the previous client. */
-  readonly petId: RoleRevealEffectId | null;
+  /** The companion pet: the equipped pet id. */
+  readonly petId: PetId | null;
   readonly entranceId: SeatAnimationId | null;
 }
 
@@ -38,7 +38,7 @@ function catalogGuard<Id extends string>(ids: readonly Id[]) {
 
 const isFrameId = catalogGuard(FRAME_IDS);
 const isFlairId = catalogGuard(SEAT_FLAIR_IDS);
-const isPetId = catalogGuard(ROLE_REVEAL_EFFECT_IDS);
+const isPetId = catalogGuard(PET_IDS);
 const isEntranceId = catalogGuard(SEAT_ANIMATION_IDS);
 
 /** One object per distinct combination, so memoised seats and effects see stable identities. */

@@ -80,16 +80,16 @@ function nameStyleSlot(nameStyleId: string | undefined): EquipmentSlotInfo {
   };
 }
 
-function revealEffectSlot(
-  revealEffectId: UserPublicProfile['revealEffect'],
+function petSlot(
+  petId: UserPublicProfile['revealEffect'],
   productUi: ClientProductUi,
 ): EquipmentSlotInfo {
-  if (revealEffectId === undefined) return emptySlot('宠物');
-  const presentation = productUi.getPetPresentation(revealEffectId);
+  if (petId === undefined) return emptySlot('宠物');
+  const presentation = productUi.getPetPresentation(petId);
   return {
     typeLabel: '宠物',
     name: presentation.label,
-    rarity: revealEffectId === 'random' ? null : getItemRarity(revealEffectId),
+    rarity: petId === 'random' ? null : getItemRarity(petId),
     preview: <IonIcon name={presentation.icon} />,
   };
 }
@@ -135,7 +135,7 @@ export function ProfileEquipmentShowcase({
     catalogSlot('头像框', FRAME_NAMES, profile.avatarFrame, 'person-circle-outline'),
     nameStyleSlot(profile.nameStyle),
     catalogSlot('座位特效', FLAIR_NAMES, profile.seatFlair, 'sparkles-outline'),
-    revealEffectSlot(profile.revealEffect, productUi),
+    petSlot(profile.revealEffect, productUi),
     catalogSlot('入座动画', SEAT_ANIMATION_NAMES, profile.seatAnimation, 'film-outline'),
   ];
   return (

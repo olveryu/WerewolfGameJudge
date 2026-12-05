@@ -4,7 +4,7 @@
  * Read-only queries: fetch user XP/level/games played, and view other players' public profiles.
  */
 
-import { ROLE_REVEAL_EFFECT_IDS } from '@game-judge/game-engine/product/rewards';
+import { PET_IDS } from '@game-judge/game-engine/product/rewards';
 import * as z from 'zod/mini';
 
 import { apiClient } from '@/platform/http/client';
@@ -12,7 +12,7 @@ import { statsLog } from '@/utils/logger';
 
 const nonnegativeIntegerSchema = z.int().check(z.nonnegative());
 const unlockedItemsSchema = z.array(z.string().check(z.minLength(1)));
-const equippedRevealEffectSchema = z.enum(['random', ...ROLE_REVEAL_EFFECT_IDS]);
+const equippedPetSchema = z.enum(['random', ...PET_IDS]);
 
 const userStatsSchema = z.strictObject({
   xp: nonnegativeIntegerSchema,
@@ -27,7 +27,7 @@ const userPublicProfileSchema = z.strictObject({
   avatarFrame: z.optional(z.string().check(z.minLength(1))),
   seatFlair: z.optional(z.string().check(z.minLength(1))),
   nameStyle: z.optional(z.string().check(z.minLength(1))),
-  revealEffect: z.optional(equippedRevealEffectSchema),
+  revealEffect: z.optional(equippedPetSchema),
   seatAnimation: z.optional(z.string().check(z.minLength(1))),
   level: nonnegativeIntegerSchema,
   title: z.string().check(z.minLength(1)),

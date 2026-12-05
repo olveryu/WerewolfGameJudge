@@ -6,9 +6,9 @@
 import {
   FRAME_IDS,
   type FrameId,
+  PET_IDS,
+  type PetId,
   type RewardType,
-  ROLE_REVEAL_EFFECT_IDS,
-  type RoleRevealEffectId,
 } from '@game-judge/game-engine/product/rewards';
 import { Suspense, use } from 'react';
 
@@ -135,7 +135,7 @@ export function PackCardArt({ rewardType, rewardId, productUi }: PackCardArtProp
     }
     case 'roleRevealEffect': {
       // The reward is a seat pet: shown as the pet.
-      const petId: RoleRevealEffectId = catalogId(ROLE_REVEAL_EFFECT_IDS, rewardId, 'effect');
+      const petId: PetId = catalogId(PET_IDS, rewardId, 'effect');
       return (
         <span className="pack-card-art" data-art="pet">
           <Suspense fallback={null}>

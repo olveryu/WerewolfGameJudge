@@ -10,7 +10,7 @@ export {
   FREE_FLAIR_IDS,
   FREE_FRAME_IDS,
   FREE_NAME_STYLE_IDS,
-  FREE_ROLE_REVEAL_EFFECT_IDS,
+  FREE_PET_IDS,
   FREE_SEAT_ANIMATION_IDS,
   getItemRarity,
   HAND_DRAWN_AVATAR_IDS,
@@ -18,6 +18,8 @@ export {
   LEGENDARY_FRAME_IDS,
   NAME_STYLE_IDS,
   type NameStyleId,
+  PET_IDS,
+  type PetId,
   RARITIES,
   type Rarity,
   REWARD_POOL,
@@ -25,8 +27,6 @@ export {
   REWARD_TYPES,
   type RewardItem,
   type RewardType,
-  ROLE_REVEAL_EFFECT_IDS,
-  type RoleRevealEffectId,
   SEAT_ANIMATION_IDS,
   SEAT_FLAIR_IDS,
   type SeatAnimationId,
@@ -61,22 +61,18 @@ export {
   parseGachaExchangeResponse,
   parseGachaStatus,
 } from './gachaContracts';
-export {
-  RANDOMIZABLE_ANIMATIONS,
-  resolveRandomAnimation,
-  type RoleRevealAnimation,
-} from './revealAnimation';
+export { type PetSelection, resolveRandomPet } from './randomPet';
 export {
   getUnlockedAvatars,
   getUnlockedFlairs,
   getUnlockedFrames,
   getUnlockedNameStyles,
-  getUnlockedRoleRevealEffects,
+  getUnlockedPets,
   getUnlockedSeatAnimations,
   isFlairUnlocked,
   isFrameUnlocked,
   isNameStyleUnlocked,
-  isRoleRevealEffectUnlocked,
+  isPetUnlocked,
   isSeatAnimationUnlocked,
   parseUnlockedRewardIds,
 } from './unlocks';

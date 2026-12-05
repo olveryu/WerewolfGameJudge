@@ -112,7 +112,7 @@ function parsePlayer(value: unknown, path: string): Player {
   );
 }
 
-function parseRevealEffect(value: unknown, path: string): string {
+function parsePetId(value: unknown, path: string): string {
   return parseNonEmptyString(value, path);
 }
 
@@ -142,7 +142,7 @@ function parseRosterEntry(value: unknown, path: string): RosterEntry {
       seatFlair: parseOptional(raw.seatFlair, `${path}.seatFlair`, parseString),
       seatAnimation: parseOptional(raw.seatAnimation, `${path}.seatAnimation`, parseString),
       nameStyle: parseOptional(raw.nameStyle, `${path}.nameStyle`, parseString),
-      revealEffect: parseOptional(raw.revealEffect, `${path}.revealEffect`, parseRevealEffect),
+      revealEffect: parseOptional(raw.revealEffect, `${path}.revealEffect`, parsePetId),
       level: parseOptional(raw.level, `${path}.level`, parseInteger),
     }),
     path,

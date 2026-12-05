@@ -1,12 +1,9 @@
 /** Werewolf-owned presentation for product rewards with Werewolf semantics. */
 import { getRoleDisplayName } from '@game-judge/game-engine/games/werewolf/public';
-import { HAND_DRAWN_AVATAR_IDS } from '@game-judge/game-engine/product/rewards';
+import { HAND_DRAWN_AVATAR_IDS, type PetSelection } from '@game-judge/game-engine/product/rewards';
 
 import type { IoniconName } from '@/components/icons/IonIcon';
-import type {
-  GameProductUiContribution,
-  RevealEffectSelectionId,
-} from '@/features/product/model/GameProductUi';
+import type { GameProductUiContribution } from '@/features/product/model/GameProductUi';
 
 interface PetOption {
   /** The pet's name. */
@@ -21,7 +18,7 @@ function pet(label: string, icon: IoniconName): PetOption {
 }
 
 /** Every pet plus `none` / `random`; the record type enforces completeness. */
-const PET_OPTIONS: Readonly<Record<RevealEffectSelectionId, PetOption>> = {
+const PET_OPTIONS: Readonly<Record<PetSelection, PetOption>> = {
   fateReweave: pet('天机星梭', 'planet-outline'),
   oceanPearl: pet('流珠鳐', 'water-outline'),
   unfoldLandscape: pet('丹青纸鹤', 'brush-outline'),
@@ -42,7 +39,7 @@ const PET_OPTIONS: Readonly<Record<RevealEffectSelectionId, PetOption>> = {
   vortexCollapse: pet('漩涡眼', 'planet-outline'),
 };
 
-function isRevealEffectSelectionId(id: string): id is RevealEffectSelectionId {
+function isPetSelection(id: string): id is PetSelection {
   return Object.hasOwn(PET_OPTIONS, id);
 }
 
@@ -63,7 +60,7 @@ export const werewolfProductUi: GameProductUiContribution = {
     return WEREWOLF_AVATAR_IDS.has(avatarId) ? getRoleDisplayName(avatarId) : null;
   },
   getPetPresentation(effectId) {
-    if (!isRevealEffectSelectionId(effectId)) return null;
+    if (!isPetSelection(effectId)) return null;
     return { id: effectId, ...PET_OPTIONS[effectId] };
   },
 };

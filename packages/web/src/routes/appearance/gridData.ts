@@ -6,11 +6,11 @@ import {
   isFlairUnlocked,
   isFrameUnlocked,
   isNameStyleUnlocked,
-  isRoleRevealEffectUnlocked,
+  isPetUnlocked,
   isSeatAnimationUnlocked,
   NAME_STYLE_IDS,
+  PET_IDS,
   type Rarity,
-  ROLE_REVEAL_EFFECT_IDS,
   SEAT_ANIMATION_IDS,
   SEAT_FLAIR_IDS,
 } from '@game-judge/game-engine/product/rewards';
@@ -171,13 +171,13 @@ export function buildEffectGridData(
     isActive: currentEquippedEffect === 'random',
     rarity: null,
   };
-  const items = ROLE_REVEAL_EFFECT_IDS.map((id): EffectGridItem => {
+  const items = PET_IDS.map((id): EffectGridItem => {
     const presentation = productUi.getPetPresentation(id);
     return {
       id,
       name: presentation.label,
       icon: presentation.icon,
-      unlocked: isRoleRevealEffectUnlocked(id, unlockedIds),
+      unlocked: isPetUnlocked(id, unlockedIds),
       isActive: currentEquippedEffect === id,
       rarity: getItemRarity(id),
     };

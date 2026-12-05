@@ -11,7 +11,7 @@ import {
   FREE_FLAIR_IDS,
   FREE_FRAME_IDS,
   FREE_NAME_STYLE_IDS,
-  FREE_ROLE_REVEAL_EFFECT_IDS,
+  FREE_PET_IDS,
   FREE_SEAT_ANIMATION_IDS,
   getRewardItem,
   REWARD_POOL_BY_ID,
@@ -115,18 +115,15 @@ export function isNameStyleUnlocked(nameStyleId: string, unlockedIds: readonly s
   return getUnlockedNameStyles(unlockedIds).has(nameStyleId);
 }
 
-/** Set of unlocked role reveal effect ids (free + player-unlocked roleRevealEffect type) */
-export function getUnlockedRoleRevealEffects(unlockedIds: readonly string[]): ReadonlySet<string> {
-  return getUnlockedItemsByType(unlockedIds, FREE_ROLE_REVEAL_EFFECT_IDS, 'roleRevealEffect');
+/** Set of unlocked pet ids (free + player-unlocked; the reward type stays 'roleRevealEffect') */
+export function getUnlockedPets(unlockedIds: readonly string[]): ReadonlySet<string> {
+  return getUnlockedItemsByType(unlockedIds, FREE_PET_IDS, 'roleRevealEffect');
 }
 
-/** Whether the role reveal effect is unlocked */
-export function isRoleRevealEffectUnlocked(
-  effectId: string,
-  unlockedIds: readonly string[],
-): boolean {
-  assertRewardType(effectId, 'roleRevealEffect');
-  return getUnlockedRoleRevealEffects(unlockedIds).has(effectId);
+/** Whether the pet is unlocked */
+export function isPetUnlocked(petId: string, unlockedIds: readonly string[]): boolean {
+  assertRewardType(petId, 'roleRevealEffect');
+  return getUnlockedPets(unlockedIds).has(petId);
 }
 
 /** Set of unlocked seat animation ids (free + player-unlocked seatAnimation type) */

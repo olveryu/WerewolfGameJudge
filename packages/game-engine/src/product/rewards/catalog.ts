@@ -411,9 +411,9 @@ export const NAME_STYLE_IDS = [
   'lustrousAzure', 'lustrousIndigo', 'lustrousViolet', 'lustrousRose', 'lustrousSlate',
 ] as const;
 
-/** All role-reveal effect IDs available to the reveal-animation policy. */
+/** All seat pet IDs (reward type 'roleRevealEffect', the stored name). */
 // prettier-ignore
-export const ROLE_REVEAL_EFFECT_IDS = [
+export const PET_IDS = [
   'fateDecree',
   'fateReweave', 'oceanPearl', 'unfoldLandscape',
   'roulette',
@@ -539,8 +539,8 @@ export type FlairId = (typeof SEAT_FLAIR_IDS)[number];
 /** Name style ID literal union */
 export type NameStyleId = (typeof NAME_STYLE_IDS)[number];
 
-/** Role-reveal effect ID literal union */
-export type RoleRevealEffectId = (typeof ROLE_REVEAL_EFFECT_IDS)[number];
+/** Seat pet ID literal union */
+export type PetId = (typeof PET_IDS)[number];
 
 /** Seat-animation ID literal union */
 export type SeatAnimationId = (typeof SEAT_ANIMATION_IDS)[number];
@@ -557,8 +557,8 @@ export const FREE_FLAIR_IDS: ReadonlySet<string> = new Set<string>();
 /** Free name style IDs granted on registration (none) */
 export const FREE_NAME_STYLE_IDS: ReadonlySet<string> = new Set<string>();
 
-/** Free role-reveal effect IDs granted on registration (none) */
-export const FREE_ROLE_REVEAL_EFFECT_IDS: ReadonlySet<string> = new Set<string>();
+/** Free pet IDs granted on registration (none) */
+export const FREE_PET_IDS: ReadonlySet<string> = new Set<string>();
 
 /** Free seat-animation IDs granted on registration (none) */
 export const FREE_SEAT_ANIMATION_IDS: ReadonlySet<string> = new Set<string>();
@@ -859,8 +859,8 @@ const FLAIR_RARITY: Record<string, Rarity> = {
   // Common (100) — simple colored effects
 };
 
-/** Role-reveal effect rarity mapping — 6 legendary + 6 epic (tiered by implementation complexity) */
-const ROLE_REVEAL_EFFECT_RARITY: Record<string, Rarity> = {
+/** Pet rarity mapping — 6 legendary + 6 epic (tiered by implementation complexity) */
+const PET_RARITY: Record<string, Rarity> = {
   fateDecree: 'mythic',
   fateReweave: 'mythic',
   oceanPearl: 'mythic',
@@ -1058,12 +1058,7 @@ const REWARD_CATALOG: readonly RewardItem[] = [
   ...createRewardItems(FRAME_IDS, 'frame', FRAME_RARITY, 'common'),
   ...createRewardItems(SEAT_FLAIR_IDS, 'seatFlair', FLAIR_RARITY, 'common'),
   ...createRewardItems(NAME_STYLE_IDS, 'nameStyle', NAME_STYLE_RARITY, 'common'),
-  ...createRewardItems(
-    ROLE_REVEAL_EFFECT_IDS,
-    'roleRevealEffect',
-    ROLE_REVEAL_EFFECT_RARITY,
-    'legendary',
-  ),
+  ...createRewardItems(PET_IDS, 'roleRevealEffect', PET_RARITY, 'legendary'),
   ...createRewardItems(SEAT_ANIMATION_IDS, 'seatAnimation', SEAT_ANIMATION_RARITY, 'common'),
 ];
 
@@ -1108,7 +1103,7 @@ function isFreeReward(item: RewardItem): boolean {
     case 'nameStyle':
       return FREE_NAME_STYLE_IDS.has(item.id);
     case 'roleRevealEffect':
-      return FREE_ROLE_REVEAL_EFFECT_IDS.has(item.id);
+      return FREE_PET_IDS.has(item.id);
     case 'seatAnimation':
       return FREE_SEAT_ANIMATION_IDS.has(item.id);
   }

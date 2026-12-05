@@ -4,7 +4,7 @@ import {
   FREE_AVATAR_IDS,
   FREE_FRAME_IDS,
   NAME_STYLE_IDS,
-  ROLE_REVEAL_EFFECT_IDS,
+  PET_IDS,
 } from '@game-judge/game-engine/product/rewards';
 
 import { RARITY_ORDER } from '@/config/rarityVisual';
@@ -52,7 +52,7 @@ describe('unlock items', () => {
 
     expect(avatars).toHaveLength(AVATAR_IDS.length);
     expect(effects.map((item) => item.displayName).sort()).toEqual(
-      ROLE_REVEAL_EFFECT_IDS.map((id) => productUi.getPetPresentation(id).label).sort(),
+      PET_IDS.map((id) => productUi.getPetPresentation(id).label).sort(),
     );
   });
 

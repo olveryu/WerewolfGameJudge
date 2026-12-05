@@ -4,7 +4,7 @@ import {
   isFlairUnlocked,
   isFrameUnlocked,
   isNameStyleUnlocked,
-  isRoleRevealEffectUnlocked,
+  isPetUnlocked,
   isSeatAnimationUnlocked,
   parseUnlockedRewardIds,
 } from '@game-judge/game-engine/product/rewards';
@@ -91,7 +91,7 @@ accountAuthRoutes.put('/profile', requireAuth, jsonBody(updateProfileSchema), as
     if (
       cosmeticFields.equippedEffect &&
       cosmeticFields.equippedEffect !== 'random' &&
-      !isRoleRevealEffectUnlocked(cosmeticFields.equippedEffect, unlockedIds)
+      !isPetUnlocked(cosmeticFields.equippedEffect, unlockedIds)
     ) {
       return c.json({ success: false, reason: 'ITEM_NOT_UNLOCKED', field: 'equippedEffect' }, 403);
     }

@@ -5,12 +5,12 @@ import {
   FREE_FLAIR_IDS,
   FREE_FRAME_IDS,
   FREE_NAME_STYLE_IDS,
-  FREE_ROLE_REVEAL_EFFECT_IDS,
+  FREE_PET_IDS,
   FREE_SEAT_ANIMATION_IDS,
   getItemRarity,
   NAME_STYLE_IDS,
+  PET_IDS,
   REWARD_POOL,
-  ROLE_REVEAL_EFFECT_IDS,
   SEAT_ANIMATION_IDS,
   SEAT_FLAIR_IDS,
 } from '../catalog';
@@ -23,7 +23,7 @@ import {
   isFlairUnlocked,
   isFrameUnlocked,
   isNameStyleUnlocked,
-  isRoleRevealEffectUnlocked,
+  isPetUnlocked,
   isSeatAnimationUnlocked,
   parseUnlockedRewardIds,
 } from '../unlocks';
@@ -45,13 +45,13 @@ describe('rewardCatalog', () => {
         FRAME_IDS.length +
         SEAT_FLAIR_IDS.length +
         NAME_STYLE_IDS.length +
-        ROLE_REVEAL_EFFECT_IDS.length +
+        PET_IDS.length +
         SEAT_ANIMATION_IDS.length -
         FREE_AVATAR_IDS.size -
         FREE_FRAME_IDS.size -
         FREE_FLAIR_IDS.size -
         FREE_NAME_STYLE_IDS.size -
-        FREE_ROLE_REVEAL_EFFECT_IDS.size -
+        FREE_PET_IDS.size -
         FREE_SEAT_ANIMATION_IDS.size,
     );
   });
@@ -255,7 +255,7 @@ describe('unlock target contracts', () => {
     ['frame', isFrameUnlocked],
     ['seat flair', isFlairUnlocked],
     ['name style', isNameStyleUnlocked],
-    ['role reveal effect', isRoleRevealEffectUnlocked],
+    ['role reveal effect', isPetUnlocked],
     ['seat animation', isSeatAnimationUnlocked],
   ] as const;
 

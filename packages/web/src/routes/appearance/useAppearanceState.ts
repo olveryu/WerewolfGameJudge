@@ -1,11 +1,12 @@
 /** Appearance page draft state: current items, the draft selection, grids and press handlers. */
+import type { PetSelection } from '@game-judge/game-engine/product/rewards';
 import {
   getItemRarity,
   getUnlockedAvatars,
   isFlairUnlocked,
   isFrameUnlocked,
   isNameStyleUnlocked,
-  isRoleRevealEffectUnlocked,
+  isPetUnlocked,
   isSeatAnimationUnlocked,
   type Rarity,
 } from '@game-judge/game-engine/product/rewards';
@@ -16,7 +17,6 @@ import type { User } from '@/contexts/AuthContext';
 import type { CosmeticTab, RarityFilter } from '@/features/product/components/CosmeticTabs';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
 import { FRAME_NAMES } from '@/features/product/model/cosmeticNames';
-import type { RevealEffectSelectionId } from '@/features/product/model/GameProductUi';
 import { showNoticeToast } from '@/utils/alertPresets';
 
 import {
@@ -79,7 +79,7 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
   const [selectedFrame, setSelectedFrame] = useState<Selection>(null);
   const [selectedFlair, setSelectedFlair] = useState<Selection>(null);
   const [selectedNameStyle, setSelectedNameStyle] = useState<Selection>(null);
-  const [selectedEffect, setSelectedEffect] = useState<RevealEffectSelectionId | null>(null);
+  const [selectedEffect, setSelectedEffect] = useState<PetSelection | null>(null);
   const [selectedSeatAnimation, setSelectedSeatAnimation] = useState<Selection>(null);
   const [activeTab, setActiveTab] = useState<CosmeticTab>('avatar');
   const [rarityFilter, setRarityFilter] = useState<RarityFilter>('all');
@@ -132,13 +132,12 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
     selectedEffect !== null ||
     selectedSeatAnimation !== null;
 
-  const heroEffectId: RevealEffectSelectionId =
+  const heroEffectId: PetSelection =
     selectedEffect ?? effectGrid.find((item) => item.isActive)?.id ?? 'none';
   const heroEffectPresentation = productUi.getPetPresentation(heroEffectId);
   const isConcreteEffect = heroEffectId !== 'none' && heroEffectId !== 'random';
   const heroEffectRarity: Rarity | null = isConcreteEffect ? getItemRarity(heroEffectId) : null;
-  const heroEffectUnlocked =
-    !isConcreteEffect || isRoleRevealEffectUnlocked(heroEffectId, unlockedIds);
+  const heroEffectUnlocked = !isConcreteEffect || isPetUnlocked(heroEffectId, unlockedIds);
   const heroEffectIsEquipped =
     heroEffectId === currentEquippedEffect || (heroEffectId === 'none' && !currentEquippedEffect);
 
@@ -151,7 +150,7 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
     setSelected(cellId);
   };
 
-  const handleSelectEffect = (id: RevealEffectSelectionId) => {
+  const handleSelectEffect = (id: PetSelection) => {
     if (readOnly) return;
     setSelectedEffect(id);
   };
