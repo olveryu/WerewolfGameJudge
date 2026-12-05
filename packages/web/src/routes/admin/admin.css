@@ -380,10 +380,12 @@
 }
 .admin-table th,
 .admin-table td {
-  padding: var(--space-small) var(--space-medium);
+  padding-block: var(--space-small);
   height: var(--size-admin-row);
 }
-/* Text set beside a flush table (a count under it) keeps the cells' inline inset. */
+/* The cells' inline inset, shared by text set beside a flush table (a count under it). */
+.admin-table th,
+.admin-table td,
 .admin-table-aside {
   padding-inline: var(--space-medium);
 }
@@ -908,9 +910,7 @@
     width: 20%;
   }
   .admin-table th,
-  .admin-table td {
-    padding: var(--space-small);
-  }
+  .admin-table td,
   .admin-table-aside {
     padding-inline: var(--space-small);
   }

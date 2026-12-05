@@ -10,7 +10,7 @@ export interface LoginRequest {
   /** Opens straight into the email form instead of the method list. */
   startWith?: 'options' | 'emailSignIn' | 'emailSignUp';
   /** Sign-up submit label when the sign-up binds an email to the current account (绑定). */
-  signUpLabel?: string;
+  signUpLabel?: '绑定' | '注册';
   /** Sign the current account out before email sign-in (switch account). */
   signOutFirst?: boolean;
   /** Toast 登录成功 after email sign-in. */

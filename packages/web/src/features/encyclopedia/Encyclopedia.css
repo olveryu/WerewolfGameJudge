@@ -114,7 +114,9 @@
   flex-shrink: 0;
   gap: var(--space-small);
   margin-bottom: var(--space-small);
-  padding: 0 var(--space-screen-h);
+  /* The block padding keeps the chips' focus ring (thick outline plus its offset) inside the
+     scroller, which clips both axes once it scrolls sideways. */
+  padding: calc(var(--border-width-thick) + var(--border-width)) var(--space-screen-h);
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-padding-inline: var(--space-screen-h);
