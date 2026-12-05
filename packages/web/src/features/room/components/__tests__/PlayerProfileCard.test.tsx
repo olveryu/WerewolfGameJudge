@@ -176,7 +176,7 @@ it('holds the card while its kick is in flight: the key is busy, nothing else cl
 
   const kick = screen.getByTestId(TESTIDS.playerProfileKickButton);
   expect(kick).toHaveAttribute('aria-busy', 'true');
-  expect(kick).toBeDisabled();
+  expect(kick).toHaveAttribute('aria-disabled', 'true');
   expect(screen.getByRole('button', { name: '关闭玩家资料' })).toBeDisabled();
   expect(
     screen.getByRole('button', {
@@ -186,6 +186,9 @@ it('holds the card while its kick is in flight: the key is busy, nothing else cl
 
   await userEvent.keyboard('{Escape}');
   await userEvent.click(kick);
+  kick.focus();
+  expect(kick).toHaveFocus();
+  await userEvent.keyboard('{Enter}');
   expect(onClose).not.toHaveBeenCalled();
   expect(onKick).not.toHaveBeenCalled();
   expect(screen.getByTestId(TESTIDS.playerProfileCard)).toBeInTheDocument();
