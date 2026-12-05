@@ -40,7 +40,7 @@ const REVEAL_ART: ReadonlyMap<string, RevealArt> = new Map(
 
 /** Every Avalon identity's 1024px card portrait, resolved at load like the art. */
 const REVEAL_PORTRAIT: ReadonlyMap<string, RolePortraitImage> = new Map(
-  AVALON_ROLES.map((roleId): [string, RolePortraitImage] => [
+  [...REVEAL_ART.keys()].map((roleId): [string, RolePortraitImage] => [
     roleId,
     getRevealPortrait('avalon', roleId),
   ]),

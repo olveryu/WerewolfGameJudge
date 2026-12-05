@@ -40,21 +40,23 @@ export function getRevealArt(shownRoleId: string): RevealArt {
 }
 
 /** Every fibking role's 1024px card portrait, resolved at load like the art. */
-const REVEAL_PORTRAIT: Readonly<Record<FibRole, RolePortraitImage>> = {
-  guesser: getRevealPortrait('fibking', 'guesser'),
-  honest: getRevealPortrait('fibking', 'honest'),
-  fibber: getRevealPortrait('fibking', 'fibber'),
-};
+const REVEAL_PORTRAIT: ReadonlyMap<string, RolePortraitImage> = new Map(
+  Object.keys(REVEAL_ART).map((roleId): [string, RolePortraitImage] => [
+    roleId,
+    getRevealPortrait('fibking', roleId),
+  ]),
+);
 
 /** The dealt card's portrait of a fibking role; an id no role has throws. */
 export function getRevealCardPortrait(shownRoleId: string): RolePortraitImage {
-  if (!isFibRole(shownRoleId)) {
+  const portrait = REVEAL_PORTRAIT.get(shownRoleId);
+  if (portrait === undefined) {
     throw new Error(`[FAIL-FAST] ${shownRoleId} is not a fibking role`);
   }
-  return REVEAL_PORTRAIT[shownRoleId];
+  return portrait;
 }
 
 /** Every round deals all three roles, so the board is all of them. */
 export function getBoardRevealArtUrls(): readonly string[] {
-  return toRevealArtUrls(Object.values(REVEAL_ART), Object.values(REVEAL_PORTRAIT));
+  return toRevealArtUrls(Object.values(REVEAL_ART), [...REVEAL_PORTRAIT.values()]);
 }
