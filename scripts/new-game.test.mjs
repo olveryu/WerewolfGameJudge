@@ -1181,9 +1181,12 @@ for (const scenario of FEATURE_SCENARIOS) {
     assert.ok(adapterSource.includes(`buildViewerReviewBottomButtons(input.review, input.viewer)`));
     assert.ok(adapterSource.includes('buildReviewHostAction(input.review)'));
     assert.ok(!adapterSource.includes('hostReviewClosingTask()'));
+    assert.ok(
+      !adapterSource.includes('review.isPending'),
+      'the terminal review is never a pending task',
+    );
     if (capabilities.identityViewing) {
       assert.ok(adapterSource.includes('primaryKey: HOST_ACTION_KEYS.review,'));
-      assert.ok(adapterSource.includes('pendingActionKeys: input.review.isPending'));
       assert.ok(
         adapterSource.includes('resolveHighlight 返回 danger'),
         'identity skeleton directs private recognition to shared avatar color highlights',
