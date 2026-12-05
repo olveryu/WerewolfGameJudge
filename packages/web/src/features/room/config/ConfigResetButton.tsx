@@ -1,10 +1,9 @@
 /**
- * ConfigResetButton - the one 「重置配置」 key of every game's config surface.
- *
- * Werewolf's config screen and the shared game-config screen (page and dialog) all put it in the
- * header row. Resetting restores the defaults (it does not throw anything away), so the icon is the
- * reset arrow, not a trash can; and it is a header tool, so it is the low-key plain icon rather than
- * the raised round key the back button uses. Callers own the behaviour (click, disabled, test id).
+ * ConfigResetButton - the one 「重置配置」 key of the shared game-config surface (its page header and
+ * its room-settings dialog). It restores the initial config (`useGameConfigScreenState` `reset`), so
+ * the icon is the reset arrow; it is a tool, not a decision, so it is the low-key plain icon.
+ * Callers own the behaviour (click, disabled, test id). Werewolf's 「重置配置」 clears every role
+ * instead, so it keeps its own trash key.
  */
 import type { ComponentProps } from 'react';
 
