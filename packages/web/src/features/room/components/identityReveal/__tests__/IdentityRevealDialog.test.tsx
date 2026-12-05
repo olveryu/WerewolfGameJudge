@@ -43,7 +43,6 @@ const ROLE = {
   name: '预言家',
   alignment: 'god',
   portrait: PORTRAIT,
-  factionName: '好人阵营 · 神职',
   description: [{ label: '主动技能', content: '每晚可查验一名玩家的阵营', tone: 'default' }],
 } as const;
 
@@ -57,7 +56,7 @@ function props(overrides: Partial<Props> = {}): Props {
     entrance: 'first',
     role: ROLE,
     art: ART,
-    face: { kind: 'role', portrait: PORTRAIT },
+    face: { kind: 'role', portrait: PORTRAIT, detail: { label: '阵营', value: '好人阵营 · 神职' } },
     gameType: 'werewolf',
     seat: 4,
     acknowledgeBlocked: false,

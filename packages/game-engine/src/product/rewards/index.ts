@@ -62,9 +62,7 @@ export {
   parseGachaStatus,
 } from './gachaContracts';
 export {
-  parseResolvedRoleRevealAnimation,
   RANDOMIZABLE_ANIMATIONS,
-  type ResolvedRoleRevealAnimation,
   resolveRandomAnimation,
   type RoleRevealAnimation,
 } from './revealAnimation';

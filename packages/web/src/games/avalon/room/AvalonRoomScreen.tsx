@@ -12,7 +12,6 @@ import { useNavigate } from 'react-router';
 
 import { IconButton } from '@/components/IconButton';
 import { useOverlayContent } from '@/components/useOverlayContent';
-import { RevealRoleCardModal } from '@/features/room/components/RevealRoleCardModal';
 import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
 import { RoomAudioResumeDialog } from '@/features/room/components/RoomAudioResumeDialog';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
@@ -43,6 +42,7 @@ import { buildAvalonRoomTracks } from './avalonRoomTracks';
 import { createAvalonStatusContext } from './avalonStatusContext';
 import { AvalonBoardInfoContent } from './components/AvalonBoardInfoContent';
 import { AvalonHistoryOverlay } from './components/AvalonHistoryOverlay';
+import { AvalonIdentityReveal } from './components/AvalonIdentityReveal';
 import { AvalonLadyResultModal } from './components/AvalonLadyResultModal';
 import { AvalonQuestModal } from './components/AvalonQuestModal';
 import { AvalonQuestResultPanel } from './components/AvalonQuestResultPanel';
@@ -497,17 +497,10 @@ function AvalonRoomContent(
             visible={screen.audioResume.isDue}
             onContinue={screen.audioResume.continueGame}
           />
-          <RevealRoleCardModal
-            visible={screen.roleViewing.isOpen}
-            roleKey={viewModel?.myRole ?? null}
-            toRoleData={toRevealRoleData}
-            effectType={screen.controlledSeat !== null ? null : screen.equippedRevealEffect}
-            shouldPlay={screen.roleViewing.shouldPlayAnimation}
-            allRoles={screen.roleCardAllRoles}
-            remainingCards={screen.roleViewing.remainingCards}
-            confirmDisabled={screen.roleViewing.isConfirmationDisabled}
-            requireConfirmation
-            onClose={screen.roleViewing.close}
+          <AvalonIdentityReveal
+            viewing={screen.roleViewing}
+            roleId={viewModel?.myRole ?? null}
+            seat={screen.effectiveSeat}
           />
           {rolePreview.content !== null && (
             <RoleIntroSheet

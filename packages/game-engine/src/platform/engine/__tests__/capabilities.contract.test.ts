@@ -29,8 +29,8 @@
  *   `revealEffect` seat-profile field also exists in games without
  *   role cards), so the wiring weld lives in the client-layer
  *   contract: `Game capabilities: client wiring matches the engine
- *   declaration` in the root `src/__tests__/architecture.contract.test.ts`
- *   pins each declaration against `RevealAnimationGate` consumption
+ *   declaration` in the root `contracts/architecture.contract.test.ts`
+ *   pins each declaration against `IdentityRevealDialog` consumption
  *   in that game's client source. The value table below still pins
  *   the declared values themselves.
  *

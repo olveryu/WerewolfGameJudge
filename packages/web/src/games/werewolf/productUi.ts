@@ -7,7 +7,6 @@ import type {
   GameProductUiContribution,
   RevealEffectSelectionId,
 } from '@/features/product/model/GameProductUi';
-import { WerewolfRevealEffectPreview } from '@/games/werewolf/components/WerewolfRevealEffectPreview';
 
 interface RevealEffectOption {
   readonly label: string;
@@ -150,10 +149,6 @@ export const werewolfProductUi: GameProductUiContribution = {
   },
   getRevealEffectPresentation(effectId) {
     if (!isRevealEffectSelectionId(effectId)) return null;
-    return {
-      id: effectId,
-      ...REVEAL_EFFECT_OPTIONS[effectId],
-      Preview: WerewolfRevealEffectPreview,
-    };
+    return { id: effectId, ...REVEAL_EFFECT_OPTIONS[effectId] };
   },
 };

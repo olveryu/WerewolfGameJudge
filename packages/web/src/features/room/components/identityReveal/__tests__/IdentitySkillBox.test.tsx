@@ -29,6 +29,19 @@ describe('IdentitySkillBox', () => {
     expect(splitSkillItems('只有一项')).toEqual(['只有一项']);
   });
 
+  it("carries a section's test handles onto the section and its items", () => {
+    render(
+      <IdentitySkillBox
+        fields={[
+          { label: '本轮词语', content: '饕餮', testID: 'section-id', contentTestID: 'word-id' },
+        ]}
+        playsEntrance={false}
+      />,
+    );
+    expect(screen.getByTestId('section-id')).toBe(at(sections(), 0));
+    expect(screen.getByTestId('word-id').textContent).toBe('饕餮');
+  });
+
   it('draws the first section as the main one even when it is not the active skill', () => {
     render(<IdentitySkillBox fields={FIELDS} playsEntrance={false} />);
     expect(sections().map((section) => section.dataset.rank)).toEqual(['main', 'detail', 'detail']);

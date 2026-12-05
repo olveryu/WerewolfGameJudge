@@ -3,13 +3,11 @@ import {
   getUndercoverRoleCounts,
   getUndercoverUserSeat,
   isBotSeat,
-  UNDERCOVER_ROLE_NAMES,
   type UndercoverRoleCounts,
   type UndercoverState,
 } from '@game-judge/game-engine/games/undercover/public';
-import { type ReactNode, useMemo } from 'react';
+import type { ReactNode } from 'react';
 
-import type { RevealEffectType } from '@/features/room/components/RoleRevealEffects/types';
 import { createRoomSeatPressHandler } from '@/features/room/controllers/createRoomSeatPressHandler';
 import { useBotTakeover } from '@/features/room/controllers/useBotTakeover';
 import { useReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
@@ -19,14 +17,13 @@ import { useRoomRosterController } from '@/features/room/controllers/useRoomRost
 import { useRoomImagePreload } from '@/features/room/hooks/useRoomImagePreload';
 import { createRoomProfileCardModel } from '@/features/room/model/createRoomProfileCardModel';
 import { createRoomSeatConfirmationModel } from '@/features/room/model/createRoomSeatConfirmationModel';
-import { resolveEquippedRevealEffect } from '@/features/room/model/resolveEquippedRevealEffect';
-import type { RevealRoleData } from '@/features/room/model/RevealRoleData';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import type { RoomReviewContribution } from '@/features/room/review/types';
 import { useRoomReview } from '@/features/room/review/useRoomReview';
 import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
+import { getBoardRevealArtUrls } from '@/games/undercover/assets/revealArt';
 import { getBoardRolePortraits } from '@/games/undercover/assets/roleAvatars';
 
 import type { UndercoverRoomSession } from '../../model/UndercoverRoomSession';
@@ -57,9 +54,6 @@ export interface UndercoverRoomScreenState {
   readonly shellModel: RoomShellModel;
   readonly controls: UndercoverRoundControls;
   readonly isControlled: boolean;
-  readonly equippedRevealEffect: RevealEffectType | null;
-  /** Animator 候选池（公开配置展开，原在 Screen 内组装，P-2b 下沉）。 */
-  readonly revealPool: readonly RevealRoleData[];
   /** 身份构成计数（引擎口径：卧底人数随总人数变化），供 BoardInfo 展示。 */
   readonly roleCounts: UndercoverRoleCounts;
   /** The shared review's dialog, export stage and share progress, for the game overlays. */
@@ -77,7 +71,10 @@ export function useUndercoverRoomState({
 }: UndercoverRoomScreenStateInput): UndercoverRoomScreenState {
   const { user, state, revision, submit, isSubmitting, pendingActionKey, submitOperation } =
     useReadyRoomSession(session, getUndercoverRoomCommandFailureMessage);
-  useRoomImagePreload(getBoardRolePortraits(state.config.hasBlank));
+  useRoomImagePreload([
+    ...getBoardRolePortraits(state.config.hasBlank),
+    ...getBoardRevealArtUrls(),
+  ]);
   const isHost = state.hostUserId === user.id;
   const mySeat = getUndercoverUserSeat(state, user.id);
   const viewer: RoomViewer = { userId: user.id, isHost, seat: mySeat };
@@ -162,24 +159,6 @@ export function useUndercoverRoomState({
     seatController,
   });
   const roleCounts = getUndercoverRoleCounts(state.config.numberOfPlayers, state.config.hasBlank);
-  // Reveal pool for the animator: kind counts from the public config,
-  // expanded per seat-kind. Kinds and counts are public; which seat
-  // holds which kind is never included.
-  const revealPool = useMemo((): readonly RevealRoleData[] => {
-    const kinds = [
-      { id: 'civilian', name: UNDERCOVER_ROLE_NAMES.civilian, count: roleCounts.civilian },
-      { id: 'undercover', name: UNDERCOVER_ROLE_NAMES.undercover, count: roleCounts.undercover },
-      { id: 'blank', name: UNDERCOVER_ROLE_NAMES.blank, count: roleCounts.blank },
-    ] as const;
-    return kinds.flatMap((kind) =>
-      Array.from({ length: kind.count }, () => ({
-        id: kind.id,
-        name: kind.name,
-        alignment: 'neutral' as const,
-        portrait: null,
-      })),
-    );
-  }, [roleCounts]);
   const shellModel: RoomShellModel = createUndercoverRoomShellModel({
     isSubmitting,
     pendingActionKey,
@@ -219,8 +198,6 @@ export function useUndercoverRoomState({
     shellModel,
     controls,
     isControlled: bots.controlledSeat !== null,
-    equippedRevealEffect: resolveEquippedRevealEffect(user.equippedEffect, room.roomCode, user.id),
-    revealPool,
     roleCounts,
     reviewOverlay: review.overlay,
   };

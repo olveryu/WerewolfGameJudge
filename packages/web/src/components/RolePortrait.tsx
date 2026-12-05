@@ -21,7 +21,7 @@ export function rolePortraitPool(
 }
 
 /** Logs a role portrait that failed to load: the one failure record for every portrait image. */
-export function logRolePortraitFailure(image: RolePortraitImage): void {
+function logRolePortraitFailure(image: RolePortraitImage): void {
   assetLog.warn('角色立绘加载失败', {
     gameType: image.gameType,
     roleId: image.roleId,

@@ -2,10 +2,9 @@
  * RoleIntroSheet — the one role introduction (overlay class 3, docs/DESIGN.md「浮层」): a role
  * chip, board row or encyclopedia entry opens the role's card in a look sheet. The game hands in
  * its own actions (AI pill, variant bar, add to / remove from the board) as `footer`; the sheet's
- * corner key, backdrop and Escape are its way out. The identity card of the view-identity
- * flow stays `RoleCardDialog`.
+ * corner key, backdrop and Escape are its way out. A player's own identity is the identity reveal
+ * (`identityReveal/IdentityRevealDialog`).
  */
-import './RoleCard.css';
 import './RoleIntroSheet.css';
 
 import type { ReactNode } from 'react';
@@ -56,7 +55,7 @@ export function RoleIntroSheet({
     >
       <div className="role-intro">
         <div className="role-intro-stack" data-alignment={role.alignment}>
-          <div className="role-card-scroll">
+          <div className="role-intro-scroll">
             <RoleCardContent
               role={role}
               nameTestId={nameTestId}

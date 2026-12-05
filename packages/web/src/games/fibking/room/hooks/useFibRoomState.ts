@@ -14,7 +14,6 @@ import {
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { type ReactNode, useCallback, useMemo, useState } from 'react';
 
-import type { RevealEffectType } from '@/features/room/components/RoleRevealEffects/types';
 import { createRoomSeatPressHandler } from '@/features/room/controllers/createRoomSeatPressHandler';
 import { useBotTakeover } from '@/features/room/controllers/useBotTakeover';
 import { useReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
@@ -28,19 +27,17 @@ import { useZoneConfirmation } from '@/features/room/hooks/useZoneConfirmation';
 import { createControlledSeatModel } from '@/features/room/model/createControlledSeatModel';
 import { createRoomProfileCardModel } from '@/features/room/model/createRoomProfileCardModel';
 import { createRoomSeatConfirmationModel } from '@/features/room/model/createRoomSeatConfirmationModel';
-import { resolveEquippedRevealEffect } from '@/features/room/model/resolveEquippedRevealEffect';
-import type { RevealRoleData } from '@/features/room/model/RevealRoleData';
 import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import type { RoomReviewContribution } from '@/features/room/review/types';
 import { useRoomReview } from '@/features/room/review/useRoomReview';
+import { getBoardRevealArtUrls } from '@/games/fibking/assets/revealArt';
 import { FIBKING_ROLE_PORTRAITS } from '@/games/fibking/assets/roleAvatars';
 import type { FibRoomSession } from '@/games/fibking/model/FibRoomSession';
 import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
 
-import { getFibRevealRolePool } from '../components/FibRoleCardAdapter';
 import {
   createFibHostManagement,
   createFibPlayerActions,
@@ -67,16 +64,15 @@ export interface FibRoomScreenState {
   readonly shellModel: RoomShellModel;
   readonly roundView: FibRoundView | null;
   /**
-   * 在座玩家的身份卡：先落查看记录、服务端确认后再弹卡（平台 useRoleViewing）。
-   * 旁观者看的是公开题目 / 结果，不走查看记录，见 isPublicViewOpen。
+   * 在座玩家本轮进行中的身份开牌：首看先确认再落查看记录（平台 useRoleViewing）。
+   * 旁观者与结束阶段看的是公开题目 / 结果，不走查看记录，见 isPublicViewOpen。
    */
   readonly roleViewing: RoleViewing;
+  /** The effective seat (0-based; a takeover's bot seat); null for a spectator. */
+  readonly effectiveSeat: number | null;
+  /** 公开视图（观战视角 / 公开结果）打开中；在座玩家离开结束阶段即收起。 */
   readonly isPublicViewOpen: boolean;
   readonly closePublicView: () => void;
-  /** Animator 角色池（只有种类与计数，零泄密）。 */
-  readonly identityAllRoles: readonly RevealRoleData[];
-  /** 是否正接管机器人座位（接管时不播查看者本人的揭示动画，D-1）。 */
-  readonly isBotTakeoverActive: boolean;
   /** 大聪明选人的就地确认；没有待确认的指认时为 null。 */
   readonly zoneInteraction: RoomZoneInteraction | null;
   readonly playerCount: number;
@@ -85,8 +81,6 @@ export interface FibRoomScreenState {
   readonly preparationStage: FibPreparationStage | null;
   readonly preparationFailureCode: FibPreparationFailureCode | null;
   readonly isHost: boolean;
-  /** 当前用户装备的揭示动画（已解析）；null 表示未装备、直接显示静态卡。 */
-  readonly equippedRevealEffect: RevealEffectType | null;
   /** The shared review's dialog, export stage and share progress, for the game overlays. */
   readonly reviewOverlay: ReactNode;
 }
@@ -102,7 +96,7 @@ export function useFibRoomState({
 }: UseFibRoomScreenStateParams): FibRoomScreenState {
   const { user, state, revision, submit, isSubmitting, pendingActionKey, submitOperation } =
     useReadyRoomSession(session, getFibRoomCommandFailureMessage);
-  useRoomImagePreload(FIBKING_ROLE_PORTRAITS);
+  useRoomImagePreload([...FIBKING_ROLE_PORTRAITS, ...getBoardRevealArtUrls()]);
   const isHost = state.hostUserId === user.id;
   const mySeat = getFibUserSeat(state, user.id);
   const viewer = useMemo(
@@ -141,28 +135,30 @@ export function useFibRoomState({
     hasViewed:
       state.phase !== 'viewing' ||
       (effectiveSeat !== null && state.round.viewedSeats.includes(effectiveSeat)),
-    occupiedSeatCount: getFibOccupiedSeatCount(state),
-    viewedSeatCount: state.round === null ? 0 : state.round.viewedSeats.length,
     isSubmitting,
     submitViewed: () =>
       submit('确认查看身份', { type: 'fibking.role.viewed' }, { controlledSeat, actionKey: null }),
   });
-  // 旁观者：题目 / 公开结果是公开信息，没有查看记录也没有揭示动画。
-  const [isPublicViewOpen, setIsPublicViewOpen] = useState(false);
+  // 旁观者与结束阶段：题目 / 公开结果是公开信息，没有查看记录也没有开牌。在座玩家离开结束阶段
+  // （房主开新一轮）时公开视图收起：新一轮的身份只经查看协议看。
+  const isPublicSurface = effectiveSeat === null || state.phase === 'ended';
+  const [isPublicViewRequested, setIsPublicViewRequested] = useState(false);
+  const [wasPublicSurface, setWasPublicSurface] = useState(isPublicSurface);
+  if (wasPublicSurface !== isPublicSurface) {
+    setWasPublicSurface(isPublicSurface);
+    if (!isPublicSurface) setIsPublicViewRequested(false);
+  }
+  const isPublicViewOpen = isPublicViewRequested && isPublicSurface;
   const openIdentity = useCallback(() => {
-    if (effectiveSeat === null) {
+    if (isPublicSurface) {
       if (roundView === null) {
         throw new Error('[FAIL-FAST] FibKing public view requires an active or ended round');
       }
-      setIsPublicViewOpen(true);
+      setIsPublicViewRequested(true);
       return;
     }
     roleViewing.open();
-  }, [effectiveSeat, roleViewing, roundView]);
-  const identityAllRoles = useMemo(
-    () => (state.round === null ? [] : getFibRevealRolePool(state.numberOfPlayers)),
-    [state.numberOfPlayers, state.round],
-  );
+  }, [isPublicSurface, roleViewing, roundView]);
 
   // ── 房主流程 ──
   const startRound = () => {
@@ -370,10 +366,9 @@ export function useFibRoomState({
     shellModel,
     roundView,
     roleViewing,
+    effectiveSeat,
     isPublicViewOpen,
-    closePublicView: () => setIsPublicViewOpen(false),
-    identityAllRoles,
-    isBotTakeoverActive: controlledSeat !== null,
+    closePublicView: () => setIsPublicViewRequested(false),
     zoneInteraction: guessConfirmation.interaction,
     playerCount: state.numberOfPlayers,
     occupiedSeatCount: getFibOccupiedSeatCount(state),
@@ -382,7 +377,6 @@ export function useFibRoomState({
     preparationFailureCode:
       state.phase === 'preparationFailed' ? state.preparationFailure.failureCode : null,
     isHost,
-    equippedRevealEffect: resolveEquippedRevealEffect(user.equippedEffect, room.roomCode, user.id),
     reviewOverlay: review.overlay,
   };
 }

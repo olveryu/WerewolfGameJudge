@@ -22,10 +22,6 @@ import {
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { getBotDisplayName } from '@game-judge/game-engine/platform/room/getBotDisplayName';
 import { isBotOccupant, isBotSeat } from '@game-judge/game-engine/platform/room/seating/roster';
-import {
-  parseResolvedRoleRevealAnimation,
-  type ResolvedRoleRevealAnimation,
-} from '@game-judge/game-engine/product/rewards';
 import { type ReactNode, useMemo, useState } from 'react';
 
 import { createRoomSeatPressHandler } from '@/features/room/controllers/createRoomSeatPressHandler';
@@ -53,6 +49,7 @@ import type { RoomReviewContribution } from '@/features/room/review/types';
 import { useRoomReview } from '@/features/room/review/useRoomReview';
 import type { StepInteraction } from '@/features/room/steps/useStepInteraction';
 import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
+import { getBoardRevealArtUrls } from '@/games/werewolf/assets/revealArt';
 import { getBoardRolePortraits } from '@/games/werewolf/assets/roleAvatars';
 import type { WerewolfAudioRuntime } from '@/games/werewolf/audio/WerewolfAudioPlayer';
 import type {
@@ -91,8 +88,8 @@ interface WerewolfRoleCard {
   readonly viewing: RoleViewing;
   /** The effective seat's role; null before the deal or for spectators. */
   readonly roleId: RoleId | null;
-  /** The viewer's seated reveal effect ('random' already resolved at seat time). */
-  readonly resolvedAnimation: ResolvedRoleRevealAnimation;
+  /** The seat whose card is viewed (own or controlled bot seat); null while unseated. */
+  readonly seat: number | null;
 }
 
 /** The shared review's overlay plus the host's seat-grant picker. */
@@ -168,7 +165,10 @@ export function useWerewolfRoomState(
   const roomCode = room.roomCode;
   const ready = useReadyRoomSession(session, getWerewolfRoomCommandFailureMessage);
   const { user, state, revision, submit } = ready;
-  useRoomImagePreload(getBoardRolePortraits(state.templateRoles));
+  useRoomImagePreload([
+    ...getBoardRolePortraits(state.templateRoles),
+    ...getBoardRevealArtUrls(state.templateRoles),
+  ]);
   const isHost = state.hostUserId === user.id;
   const mySeat = getWerewolfUserSeat(state, user.id);
   const viewer: RoomViewer = { userId: user.id, isHost, seat: mySeat };
@@ -258,21 +258,10 @@ export function useWerewolfRoomState(
     effectiveSeat,
     identityKey: myRole === null ? null : state.gameSequence,
     hasViewed: effectiveSeat !== null && viewModel.viewedSeats.includes(effectiveSeat),
-    occupiedSeatCount: viewModel.seats.length,
-    viewedSeatCount: viewModel.viewedSeats.length,
     isSubmitting: ready.isSubmitting,
     submitViewed: () =>
       submit('查看身份', { type: 'werewolf.role.viewed' }, { controlledSeat, actionKey: null }),
   });
-  const ownOccupant = mySeat === null ? null : state.roster[mySeat];
-  // A bot card opened through takeover never animates (no equipped effect).
-  const resolvedAnimation: ResolvedRoleRevealAnimation =
-    controlledSeat !== null ||
-    ownOccupant == null ||
-    isBotOccupant(ownOccupant) ||
-    ownOccupant.profile.revealEffect === undefined
-      ? 'none'
-      : parseResolvedRoleRevealAnimation(ownOccupant.profile.revealEffect);
 
   // ── Day: sheriff election ──
   const sheriffElectionPanel = useSheriffElection({
@@ -468,7 +457,7 @@ export function useWerewolfRoomState(
     isOverdue,
     submit,
     bgm,
-    roleCard: { viewing: roleViewing, roleId: myRole, resolvedAnimation },
+    roleCard: { viewing: roleViewing, roleId: myRole, seat: effectiveSeat },
     audioResume,
     night,
     sheriffElectionPanel,

@@ -18,3 +18,12 @@
   gap: var(--space-medium);
   width: var(--size-role-card-width);
 }
+
+/* The card's own scroll box inside the stack. */
+.role-intro-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-card-nested);
+  box-shadow: var(--surface-card-shadow);
+}

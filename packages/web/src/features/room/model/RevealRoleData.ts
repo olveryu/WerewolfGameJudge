@@ -41,18 +41,9 @@ export interface DescriptionField {
   readonly tone?: 'default' | 'warning' | 'success';
 }
 
-/** Table cards still face-down for a reveal: seats taken minus seats whose view is on record. */
-export function deriveRemainingRevealCards(
-  occupiedSeatCount: number,
-  viewedSeatCount: number,
-): number {
-  return Math.max(0, occupiedSeatCount - viewedSeatCount);
-}
-
 export interface RevealRoleData {
   /**
-   * 角色唯一标识（各游戏自己的 ID，如 'merlin'、'werewolf'）。
-   * 这是匹配用身份：动画 effect 按它在候选池中定位目标卡。
+   * 角色唯一标识（各游戏自己的 ID，如 'merlin'、'werewolf'），即真实身份。
    */
   readonly id: string;
   /**

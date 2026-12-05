@@ -6,13 +6,12 @@ interface Props {
   effectiveSeat: number | null;
   identityKey: string | number | null;
   hasViewed: boolean;
-  viewedSeatCount: number;
   isSubmitting: boolean;
   submitViewed: () => Promise<boolean>;
 }
 
 function renderViewing(initial: Props) {
-  return renderHook((props: Props) => useRoleViewing({ ...props, occupiedSeatCount: 6 }), {
+  return renderHook((props: Props) => useRoleViewing(props), {
     initialProps: initial,
   });
 }
@@ -27,21 +26,21 @@ describe('useRoleViewing', () => {
       effectiveSeat: 2,
       identityKey: 1,
       hasViewed: false,
-      viewedSeatCount: 2,
       isSubmitting: false,
       submitViewed,
     });
     expect(result.current.isOpen).toBe(false);
     act(() => result.current.open());
     expect(result.current.isOpen).toBe(true);
-    expect(result.current.shouldPlayAnimation).toBe(true);
-    expect(result.current.remainingCards).toBe(4);
+    expect(result.current.entrance).toBe('first');
     expect(submitViewed).not.toHaveBeenCalled();
     act(() => result.current.close());
     expect(result.current.isPending).toBe(true);
     expect(submitViewed).toHaveBeenCalledTimes(1);
     await act(async () => resolveViewed(true));
     expect(result.current.isOpen).toBe(false);
+    // The closing reveal still knows it was the first view.
+    expect(result.current.entrance).toBe('first');
   });
 
   it('keeps the card open when acknowledgement fails', async () => {
@@ -50,7 +49,6 @@ describe('useRoleViewing', () => {
       effectiveSeat: 2,
       identityKey: 1,
       hasViewed: false,
-      viewedSeatCount: 0,
       isSubmitting: false,
       submitViewed,
     });
@@ -66,14 +64,12 @@ describe('useRoleViewing', () => {
       effectiveSeat: 2,
       identityKey: 1,
       hasViewed: true,
-      viewedSeatCount: 5,
       isSubmitting: false,
       submitViewed,
     });
     act(() => result.current.open());
     expect(result.current.isOpen).toBe(true);
-    expect(result.current.shouldPlayAnimation).toBe(false);
-    expect(result.current.remainingCards).toBe(1);
+    expect(result.current.entrance).toBe('review');
     act(() => result.current.close());
     expect(result.current.isOpen).toBe(false);
     expect(submitViewed).not.toHaveBeenCalled();
@@ -85,7 +81,6 @@ describe('useRoleViewing', () => {
       effectiveSeat: 2,
       identityKey: 1,
       hasViewed: false,
-      viewedSeatCount: 0,
       isSubmitting: false,
       submitViewed,
     };
@@ -98,12 +93,26 @@ describe('useRoleViewing', () => {
     expect(submitViewed).not.toHaveBeenCalled();
   });
 
+  it('closes an open first view on a deal change and keeps its entrance for the exit', () => {
+    const props = {
+      effectiveSeat: 2,
+      identityKey: 1,
+      hasViewed: false,
+      isSubmitting: false,
+      submitViewed: vi.fn(async () => true),
+    };
+    const { result, rerender } = renderViewing(props);
+    act(() => result.current.open());
+    rerender({ ...props, identityKey: 2 });
+    expect(result.current.isOpen).toBe(false);
+    expect(result.current.entrance).toBe('first');
+  });
+
   it('fails fast without a seat or a deal', () => {
     const props = {
       effectiveSeat: null,
       identityKey: 1,
       hasViewed: false,
-      viewedSeatCount: 0,
       isSubmitting: false,
       submitViewed: vi.fn(async () => true),
     };
@@ -121,7 +130,6 @@ describe('useRoleViewing', () => {
       effectiveSeat: 2,
       identityKey: 1,
       hasViewed: false,
-      viewedSeatCount: 0,
       isSubmitting: false,
       submitViewed,
     };

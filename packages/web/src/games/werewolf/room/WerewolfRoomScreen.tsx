@@ -53,7 +53,7 @@ import {
   SheriffElectionDialog,
   SheriffElectionResultDialog,
 } from './components/SheriffElectionDetailsSurfaces';
-import { WerewolfRoleCardModal } from './components/WerewolfRoleCardModal';
+import { WerewolfIdentityReveal } from './components/WerewolfIdentityReveal';
 import { buildSheriffElectionBoardStatus } from './day/sheriffElectionBoardStatus';
 import { useWerewolfRoomState } from './hooks/useWerewolfRoomState';
 import { createWerewolfBoardInfoSections, isWerewolfSetup } from './werewolfRoomAdapter';
@@ -347,15 +347,10 @@ function WerewolfRoomContent(
             onContinue={audioResume.continueGame}
           />
 
-          <WerewolfRoleCardModal
-            isLoading={roleCard.viewing.isPending}
-            roleId={roleCard.viewing.isOpen || roleCard.viewing.isPending ? roleCard.roleId : null}
-            resolvedAnimation={roleCard.resolvedAnimation}
-            shouldPlayAnimation={roleCard.viewing.shouldPlayAnimation}
-            allRoleIds={state.templateRoles}
-            remainingCards={roleCard.viewing.remainingCards}
-            confirmDisabled={roleCard.viewing.isConfirmationDisabled}
-            onClose={roleCard.viewing.close}
+          <WerewolfIdentityReveal
+            viewing={roleCard.viewing}
+            roleId={roleCard.roleId}
+            seat={roleCard.seat}
             seerLabelMap={state.seerLabelMap}
           />
 

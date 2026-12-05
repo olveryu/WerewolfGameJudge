@@ -8,6 +8,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 
 import { toast } from '@/components/AppToaster';
+import type { RevealEntrance } from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
 
@@ -44,8 +45,16 @@ async function requestUndercoverRestart(
 export interface UndercoverRoundControls {
   readonly isSubmitting: boolean;
   readonly controlledSeat: number | null;
-  /** 当前可见词卡；不可见或无权查看时为 null。 */
+  /**
+   * 当前可见词卡；不可见或无权查看时为 null。打开时取下的那一张，打开期间引用不变
+   * （开牌的退场按引用持有内容）。
+   */
   readonly card: UndercoverWordCard | null;
+  /**
+   * 开牌入场：打开时按服务端 confirmedSeats 定下（该座位尚未确认为 first，否则 review），
+   * 关卡后保留到下次打开，退场期间不变。
+   */
+  readonly entrance: RevealEntrance;
   readonly canViewCard: boolean;
   /** 身份查看协议：viewing 阶段且本座位未在服务端确认时，词卡需要确认动作。 */
   readonly shouldConfirm: boolean;
@@ -81,7 +90,11 @@ export function useUndercoverRoundControls({
   submit,
   isSubmitting,
 }: UndercoverRoundControlsInput): UndercoverRoundControls {
-  const [visibleCardKey, setVisibleCardKey] = useState<string | null>(null);
+  const [visible, setVisible] = useState<{
+    readonly key: string;
+    readonly card: UndercoverWordCard;
+  } | null>(null);
+  const [entrance, setEntrance] = useState<RevealEntrance>('review');
   const isHost = state.hostUserId === userId;
   const card = getUndercoverWordCard(state, userId, controlledSeat);
   const cardKey =
@@ -117,17 +130,17 @@ export function useUndercoverRoundControls({
       ? pickedSeat
       : null;
   const exitSelection = picking.reset;
-  const closeCard = () => setVisibleCardKey(null);
+  const closeCard = () => setVisible(null);
   // A new card identity (round, viewer, seat or host) hides the open card.
   const [renderedCardKey, setRenderedCardKey] = useState(cardKey);
   if (renderedCardKey !== cardKey) {
     setRenderedCardKey(cardKey);
-    setVisibleCardKey(null);
+    setVisible(null);
   }
   // Hiding the page hides the word, so a backgrounded tab never shows it to onlookers.
   useEffect(() => {
     const onVisibility = () => {
-      if (document.visibilityState !== 'visible') setVisibleCardKey(null);
+      if (document.visibilityState !== 'visible') setVisible(null);
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
@@ -174,19 +187,21 @@ export function useUndercoverRoundControls({
   return {
     isSubmitting,
     controlledSeat,
-    card: visibleCardKey !== null && visibleCardKey === cardKey ? card : null,
+    card: visible !== null && visible.key === cardKey ? visible.card : null,
+    entrance,
     canViewCard: card !== null,
     shouldConfirm:
       card !== null && state.phase === 'viewing' && !state.round.confirmedSeats.includes(card.seat),
     openCard: () => {
-      if (cardKey === null) throw new Error('No permitted Undercover word card');
+      if (cardKey === null || card === null) throw new Error('No permitted Undercover word card');
       // The word-card action declared its question and the viewer agreed; a card that changed
       // while the question was open is not the one they agreed to see.
       if (latestCardKey.current !== cardKey) {
         toast.error('词卡已变化，请重新查看。');
         return;
       }
-      setVisibleCardKey(cardKey);
+      setEntrance(state.round!.confirmedSeats.includes(card.seat) ? 'review' : 'first');
+      setVisible({ key: cardKey, card });
     },
     closeCard,
     confirmCard,

@@ -14,7 +14,6 @@ import {
 } from '@game-judge/game-engine/games/avalon/public';
 import { type Dispatch, type ReactNode, type SetStateAction, useMemo, useState } from 'react';
 
-import type { RevealEffectType } from '@/features/room/components/RoleRevealEffects/types';
 import { createRoomSeatPressHandler } from '@/features/room/controllers/createRoomSeatPressHandler';
 import { useBotTakeover } from '@/features/room/controllers/useBotTakeover';
 import {
@@ -32,8 +31,6 @@ import { useRoomSetupController } from '@/features/room/controllers/useRoomSetup
 import { useRoomImagePreload } from '@/features/room/hooks/useRoomImagePreload';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { isAudioPlaybackLocked } from '@/features/room/model/audioPlaybackLock';
-import { resolveEquippedRevealEffect } from '@/features/room/model/resolveEquippedRevealEffect';
-import type { RevealRoleData } from '@/features/room/model/RevealRoleData';
 import type { RoomStepHeading, RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
 import {
   createShareRoomCapability,
@@ -45,12 +42,12 @@ import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import type { RoomReviewContribution } from '@/features/room/review/types';
 import { useRoomReview } from '@/features/room/review/useRoomReview';
 import { AVALON_VOTE_IMAGES } from '@/games/avalon/assets/avalonVoteImages';
+import { getBoardRevealArtUrls } from '@/games/avalon/assets/revealArt';
 import { getBoardRolePortraits } from '@/games/avalon/assets/roleAvatars';
 import { type AvalonRoomSession } from '@/games/avalon/model/AvalonRoomSession';
 import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
 
 import type { AvalonAudioRuntime } from '../../audio/AvalonAudioPlayer';
-import { toRevealRoleData } from '../../components/AvalonRoleCardAdapter';
 import {
   createAvalonHostManagement,
   createAvalonRoomShellModel,
@@ -81,7 +78,6 @@ export interface AvalonRoomScreenState {
   readonly bgm: ReturnType<typeof useAvalonBgmControl>;
   /** 房主重连后的播报续播门（平台 useRoomAudioResume）。 */
   readonly audioResume: RoomAudioResume;
-  readonly equippedRevealEffect: RevealEffectType | null;
   readonly submit: ReadyRoomSession<AvalonState, AvalonPublicCommand>['submit'];
   /** 组队选人弹窗开关：null 关闭，preselect / final 为两段 modal。 */
   readonly teamPickModal: AvalonTeamPickKind | null;
@@ -95,8 +91,6 @@ export interface AvalonRoomScreenState {
   /** 板子信息里点开的角色预览；与身份卡共用同一弹窗，无揭示动效。 */
   readonly rolePreviewId: AvalonRoleId | null;
   readonly setRolePreviewId: Dispatch<SetStateAction<AvalonRoleId | null>>;
-  /** Animator 候选池：公开的完整角色分布（按座位序）。 */
-  readonly roleCardAllRoles: readonly RevealRoleData[];
   /** 投票/任务阶段倒计时剩余秒数；不在限时阶段或无截止时为 null。 */
   readonly phaseRemainingSeconds: number | null;
   /** 投票/任务结算逾期：截止已过且宽限期已过，房主可见自救重试（D3 follow-up）。 */
@@ -137,6 +131,7 @@ export function useAvalonRoomState(
     useReadyRoomSession(session, getAvalonRoomCommandFailureMessage);
   useRoomImagePreload([
     ...getBoardRolePortraits(state.config.numberOfPlayers),
+    ...getBoardRevealArtUrls(state.config.numberOfPlayers),
     ...AVALON_VOTE_IMAGES,
   ]);
   const isHost = state.hostUserId === user.id;
@@ -216,8 +211,6 @@ export function useAvalonRoomState(
     hasViewed:
       state.phase.kind === 'ended' ||
       (effectiveSeat !== null && state.roleViewedSeats.includes(effectiveSeat)),
-    occupiedSeatCount: getAvalonOccupiedSeatCount(state),
-    viewedSeatCount: state.roleViewedSeats.length,
     isSubmitting,
     submitViewed: () =>
       submit('查看身份', { type: 'avalon.role.viewed' }, { controlledSeat, actionKey: null }),
@@ -357,7 +350,6 @@ export function useAvalonRoomState(
     effectiveSeat,
     controlledSeat,
     isHost,
-    equippedRevealEffect: resolveEquippedRevealEffect(user.equippedEffect, room.roomCode, user.id),
     bgm,
     audioResume,
     phaseRemainingSeconds,
@@ -371,9 +363,6 @@ export function useAvalonRoomState(
     roleViewing,
     rolePreviewId,
     setRolePreviewId,
-    roleCardAllRoles: Object.entries(state.roles)
-      .sort(([seatA], [seatB]) => Number(seatA) - Number(seatB))
-      .map(([, roleId]) => toRevealRoleData(roleId)),
     voteModalOpen,
     setVoteModalOpen,
     questModalOpen,

@@ -337,39 +337,6 @@ export function withSequence(...animations: readonly Animation[]): Animation {
   };
 }
 
-/**
- * `withRepeat(animation, count, reverse)`; a negative count repeats forever. Without `reverse`
- * every iteration restarts from the start value; with it every other iteration runs the same
- * motion back to the start value, as Reanimated swaps the start and target.
- */
-export function withRepeat(animation: Animation, count = -1, reverse = false): Animation {
-  const legValue = (from: number, leg: number, elapsedMs: number): number => {
-    const value = animation.valueAt(from, elapsedMs);
-    if (!reverse || leg % 2 === 0) return value;
-    const to = animation.toValue;
-    if (to === from) return from;
-    return to + (from - to) * ((value - from) / (to - from));
-  };
-  const endsAtStart = reverse && count >= 0 && count % 2 === 0;
-  const finalValue = (from: number) => (endsAtStart ? from : animation.toValue);
-  return {
-    get toValue(): number {
-      if (endsAtStart) {
-        throw new Error('A reversed even repeat ends on its start value, which is not fixed');
-      }
-      return animation.toValue;
-    },
-    durationFrom: (from) => (count < 0 ? Infinity : count * animation.durationFrom(from)),
-    valueAt: (from, elapsedMs) => {
-      const legMs = animation.durationFrom(from);
-      if (legMs <= 0) return finalValue(from);
-      const leg = Math.floor(elapsedMs / legMs);
-      if (count >= 0 && leg >= count) return finalValue(from);
-      return legValue(from, leg, elapsedMs - leg * legMs);
-    },
-  };
-}
-
 /** A shared value: its initial value and the animation assigned to it when the effect starts. */
 export interface Track {
   /** The value `elapsedMs` after the animation started. */

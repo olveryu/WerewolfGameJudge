@@ -1,7 +1,5 @@
 import {
-  parseResolvedRoleRevealAnimation,
   RANDOMIZABLE_ANIMATIONS,
-  type ResolvedRoleRevealAnimation,
   resolveRandomAnimation,
   type RoleRevealAnimation,
 } from '@game-judge/game-engine/product/rewards';
@@ -50,17 +48,8 @@ describe('reveal animation policy', () => {
     }
   });
 
-  it('keeps public configured and resolved effect types distinct', () => {
+  it('types the configured effect, including the account-level choices', () => {
     const configured: RoleRevealAnimation = 'random';
-    const resolved: ResolvedRoleRevealAnimation = 'roulette';
     expect(configured).toBe('random');
-    expect(resolved).toBe('roulette');
-  });
-
-  it('parses resolved effects and rejects unresolved or stale values', () => {
-    expect(parseResolvedRoleRevealAnimation('roulette')).toBe('roulette');
-    expect(parseResolvedRoleRevealAnimation('none')).toBe('none');
-    expect(() => parseResolvedRoleRevealAnimation('random')).toThrow('[FAIL-FAST]');
-    expect(() => parseResolvedRoleRevealAnimation('retiredEffect')).toThrow('[FAIL-FAST]');
   });
 });

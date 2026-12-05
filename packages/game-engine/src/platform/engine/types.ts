@@ -75,8 +75,8 @@ export type Decision<TEvent extends GameEvent, TEffect extends GameEffect> =
  *   takeover, and the controlled-seat banner.
  * - `identityViewing`: dealing plus the identity-viewing checkpoint
  *   (every seat's view record, bots included, gates the start).
- * - `revealAnimation`: role-card reveal animation and equipped reveal
- *   effects; depends on `identityViewing`.
+ * - `revealAnimation`: the identity reveal (the full first entrance, the
+ *   review fade); depends on `identityViewing`.
  * - `stageDeadline`: stage deadline countdown with silent expiry
  *   dispatch.
  * - `audioOrchestration`: BGM/sound queue orchestration with host ack.

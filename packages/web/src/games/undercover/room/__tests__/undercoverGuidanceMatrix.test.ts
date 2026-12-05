@@ -162,6 +162,7 @@ function controlsFor(state: UndercoverState, viewerSeat: number | null): Underco
     isSubmitting: false,
     controlledSeat: null,
     card: null,
+    entrance: 'review',
     canViewCard: shouldConfirm,
     shouldConfirm,
     openCard: vi.fn(),
