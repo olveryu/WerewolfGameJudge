@@ -48,7 +48,8 @@ export type RevealFace =
   | {
       readonly kind: 'role';
       readonly portrait: RolePortraitImage;
-      readonly detail: RevealDetail;
+      /** The left column's rows beside the card, as the game declares them (none, or a faction). */
+      readonly details: readonly RevealDetail[];
     }
   | { readonly kind: 'undercoverWord'; readonly word: string; readonly takeover: boolean }
   | { readonly kind: 'undercoverBlank'; readonly takeover: boolean };
@@ -128,14 +129,12 @@ function toFaceText(face: RevealFace, role: IdentityRevealRole, seat: number): F
         plate: role.name,
         title: role.name,
         glyph: null,
-        rows: [
-          {
-            label: face.detail.label,
-            value: face.detail.value,
-            emphasis: 'plain',
-            testId: face.detail.valueTestId,
-          },
-        ],
+        rows: face.details.map((detail) => ({
+          label: detail.label,
+          value: detail.value,
+          emphasis: 'plain',
+          testId: detail.valueTestId,
+        })),
       };
     case 'undercoverWord':
       return {

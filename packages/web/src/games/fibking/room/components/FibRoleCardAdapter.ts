@@ -173,7 +173,7 @@ export function toFibIdentityReveal(
     face: {
       kind: 'role',
       portrait,
-      detail: { label: '本轮词语', value: view.word, valueTestId: TESTIDS.fibIdentityWord },
+      details: [{ label: '本轮词语', value: view.word, valueTestId: TESTIDS.fibIdentityWord }],
     },
   };
 }

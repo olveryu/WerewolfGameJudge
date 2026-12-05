@@ -56,6 +56,24 @@ describe('Secret Hitler role presentation', () => {
     }
   });
 
+  it('names the faction beside the reveal card for Hitler only, as each role declares', () => {
+    expect(
+      SECRETHITLER_ROLE_DETAILS.map((role) => [role.id, role.revealsFactionRow] as const),
+    ).toEqual([
+      ['liberal', false],
+      ['fascist', false],
+      ['hitler', true],
+    ]);
+    const details = (identity: string) => {
+      const { face } = toSecrethitlerIdentityReveal(identity);
+      if (face.kind !== 'role') throw new Error(`Expected a role face for ${identity}`);
+      return face.details;
+    };
+    expect(details('liberal')).toEqual([]);
+    expect(details('fascist')).toEqual([]);
+    expect(details('hitler')).toEqual([{ label: '阵营', value: '法西斯阵营', valueTestId: null }]);
+  });
+
   it('fails fast for an identity without localized copy', () => {
     expect(() => toRevealRoleData('unknown')).toThrow(
       '[FAIL-FAST] Unknown Secret Hitler identity: unknown',
