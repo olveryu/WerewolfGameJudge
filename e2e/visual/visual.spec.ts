@@ -116,7 +116,8 @@ const APP_PAGE_SCREENSHOT_STYLE = path.join(__dirname, 'app-page-screenshot.css'
  * finite animation, which would jump a scroll-driven one to its end (scrolled to the bottom);
  * such a page is captured with animations allowed, once its entrance has settled.
  * `frozen`: the test has paused the page's animations at a chosen moment itself
- * (`freezeRevealEntrance`); finishing them would jump past that moment, so they are left as they are.
+ * (`freezeRevealEntrance`); finishing them would jump past that moment, so they are left as they
+ * are.
  */
 async function expectPage(
   page: Page,
@@ -133,9 +134,10 @@ async function expectPage(
 }
 
 /**
- * The `visual-390` project runs with `reducedMotion: 'reduce'`. Asserts that nothing under `target` moves: no
- * transition of a spatial property with a duration, and no running animation whose keyframes
- * touch anything but opacity (colour and fade feedback stay, docs/DESIGN.md「动效」).
+ * The `visual-390` project runs with `reducedMotion: 'reduce'`. Asserts that nothing under
+ * `target` moves: no transition of a spatial property with a duration, and no running animation
+ * whose keyframes touch anything but opacity (colour and fade feedback stay, docs/DESIGN.md
+ * 「动效」).
  */
 async function expectNoSpatialMotion(target: Locator): Promise<void> {
   const moving = await target.evaluate((root) => {
@@ -500,7 +502,10 @@ const FULL_MOTION_REVEAL_UNLOCK_TIMEOUT_MS = 15_000;
 
 type RevealQuestion = '查看身份？' | '查看词卡？';
 
-/** Taps 查看身份 (or 查看词卡) and its question's 查看: the reveal dialog opens and its entrance starts. */
+/**
+ * Taps 查看身份 (or 查看词卡) and its question's 查看: the reveal dialog opens and its entrance
+ * starts.
+ */
 async function startIdentityReveal(
   page: Page,
   question: RevealQuestion,
@@ -561,7 +566,8 @@ appTest.describe('Visual — identity reveal dwell frames', () => {
     await expectPage(app.page, 'reveal-werewolf-avenger-first', { scrollDriven: true });
   });
 
-  // `visual-390` runs with reduced motion; this frame is where the full-motion sequence comes to rest.
+  // `visual-390` runs with reduced motion; this frame is where the full-motion sequence comes to
+  // rest.
   appTest('werewolf avenger, first view at full motion', async ({ app }) => {
     await app.page.emulateMedia({ reducedMotion: 'no-preference' });
     await enterWerewolfFixtureRoom(app.page, werewolfAvengerViewingFixture('first'));
@@ -627,9 +633,12 @@ appTest.describe('Visual — identity reveal dwell frames', () => {
  * - `hold`: the disc at full size, the whole drawing under its name (the frame iOS WebKit once
  *   left without any line art, PR #556);
  * - `flood`: the ink half closed in, the drawing inside the frayed hole.
- * Only the ink stage is shot this way: frozen at 5.2 s, after the flip, Linux WebKit showed the
- * card's back where Chromium shows its face (CI run 47540521571; cause not established), so a frozen
- * frame after the flip would not be a trustworthy baseline.
+ * Only the ink stage is shot this way: from the flip on, Linux Playwright WebKit shows the card's
+ * back where Chromium shows its face, frozen or not, and also in a review (no animation) and in a
+ * bare textbook flip card (preserve-3d with backface-visibility: hidden, prefixed or not; CI runs
+ * 47552335111, 47552937558, 47553614927). That is this WebKit build's 3D rendering, not the
+ * freezing and not the component, so a frame with the card in it would not be a trustworthy
+ * baseline here; whether iOS WebKit shows the face is checked on a real iPhone.
  */
 const T = IDENTITY_REVEAL_TIMELINE;
 const REVEAL_INK_MOMENTS = [
