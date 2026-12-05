@@ -212,11 +212,12 @@ function ZoneConfirm({
     const timer = setTimeout(() => setIsArmed(true), ZONE_CONFIRM_ARM_DELAY_MS);
     return () => clearTimeout(timer);
   }, []);
+  const { confirmKey } = interaction;
   return (
     <>
       <ZoneHead
         portrait={interaction.portrait}
-        motion={interaction.isSubmitting ? 'submitting' : 'enter'}
+        motion={confirmKey.loading ? 'submitting' : 'enter'}
       >
         {interaction.context !== null && <p className="room-zone-kicker">{interaction.context}</p>}
         <h2 className="room-zone-title" data-testid={TESTIDS.roomActionZonePromptTitle}>
@@ -232,7 +233,8 @@ function ZoneConfirm({
         <Button
           variant="secondary"
           size="lg"
-          disabled={interaction.isSubmitting}
+          // Cancel waits with the answer: it starts no work of its own.
+          disabled={confirmKey.loading || confirmKey.disabled}
           data-testid={TESTIDS.roomActionZoneCancel}
           onClick={interaction.onCancel}
         >
@@ -242,11 +244,11 @@ function ZoneConfirm({
           ref={confirmRef}
           size="lg"
           variant={interaction.tone === 'danger' ? 'danger' : 'primary'}
-          loading={interaction.isSubmitting}
+          {...confirmKey}
           data-armed={isArmed}
           data-testid={TESTIDS.roomActionZoneConfirm}
           onClick={() => {
-            if (isArmed) interaction.onConfirm();
+            if (isArmed) confirmKey.onClick();
           }}
         >
           {interaction.confirmLabel}
@@ -284,9 +286,8 @@ function ZoneNotice({
         ref={acknowledgeRef}
         size="lg"
         fullWidth
-        loading={interaction.isSubmitting}
+        {...interaction.acknowledgeKey}
         data-testid={TESTIDS.roomActionZoneAcknowledge}
-        onClick={interaction.onAcknowledge}
       >
         知道了
       </Button>

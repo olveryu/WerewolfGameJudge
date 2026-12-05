@@ -76,14 +76,14 @@ export function DecryptoCodeEntry({
     return past.length === 0 ? '—' : past.slice(-2).join('、');
   };
   const missing = choices.filter((choice) => choice === null).length;
-  const send = commandKeyPress(screen, DECRYPTO_ACTION_KEYS.guess(kind), () => {
+  const send = commandKeyPress(screen, DECRYPTO_ACTION_KEYS.guess(kind), (actionKey) => {
     const [first, second, third] = choices;
     if (first === null || second === null || third === null)
       throw new Error('[FAIL-FAST] Decrypto guess sent with an empty cell');
     return screen.submit(
       kind === 'decode' ? '提交解码' : '提交拦截',
       { type: 'decrypto.guess.submit', kind, guess: [first, second, third] },
-      { controlledSeat: screen.controlledSeat, actionKey: DECRYPTO_ACTION_KEYS.guess(kind) },
+      { controlledSeat: screen.controlledSeat, actionKey },
     );
   });
   // The cells and number keys edit what the guess key sends: held while any command runs.

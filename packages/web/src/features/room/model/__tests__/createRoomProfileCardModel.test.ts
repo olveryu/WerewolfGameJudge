@@ -2,15 +2,21 @@ import type { RoomProfileSelection } from '../../controllers/useRoomProfileContr
 import { createRoomProfileCardModel } from '../createRoomProfileCardModel';
 import type { RoomCapabilities } from '../RoomCapabilities';
 
+const READY_KEY = { loading: false, disabled: false, onClick: () => undefined };
+
 const OTHER: RoomProfileSelection = {
   target: { seat: 2, occupant: { kind: 'human', userId: 'guest' }, rosterName: '客人' },
   isSelf: false,
-  pendingCommand: null,
+  kickKey: READY_KEY,
+  leaveKey: null,
+  isHeld: false,
 };
 const SELF: RoomProfileSelection = {
   target: { seat: 0, occupant: { kind: 'human', userId: 'me' }, rosterName: '我' },
   isSelf: true,
-  pendingCommand: null,
+  kickKey: null,
+  leaveKey: READY_KEY,
+  isHeld: false,
 };
 
 function makeCapabilities(kickAllowed: boolean, leaveAllowed: boolean) {
@@ -33,12 +39,13 @@ describe('createRoomProfileCardModel', () => {
   it('carries the in-flight seat action from the selection to the card', () => {
     const { capabilities } = makeCapabilities(true, true);
     const model = createRoomProfileCardModel({
-      selection: { ...OTHER, pendingCommand: 'kick' },
+      selection: { ...OTHER, kickKey: { ...READY_KEY, loading: true }, isHeld: true },
       capabilities,
       onClose,
       onLeaveSeat,
     });
-    expect(model?.pendingCommand).toBe('kick');
+    expect(model?.isHeld).toBe(true);
+    expect(model?.kickKey).toMatchObject({ loading: true, disabled: false });
   });
 
   it('returns null when no profile is open', () => {
@@ -57,8 +64,8 @@ describe('createRoomProfileCardModel', () => {
       onLeaveSeat,
     });
     expect(model?.isSelf).toBe(false);
-    expect(model?.onLeaveSeat).toBeNull();
-    model?.onKick?.();
+    expect(model?.leaveKey).toBeNull();
+    model?.kickKey?.onClick();
     expect(kick).toHaveBeenCalledWith(2);
   });
 
@@ -70,7 +77,7 @@ describe('createRoomProfileCardModel', () => {
       onClose,
       onLeaveSeat,
     });
-    expect(model?.onKick).toBeNull();
+    expect(model?.kickKey).toBeNull();
   });
 
   it('exposes leave (and never kick) for the viewer when allowed', () => {
@@ -81,8 +88,12 @@ describe('createRoomProfileCardModel', () => {
       onClose,
       onLeaveSeat,
     });
-    expect(model?.onKick).toBeNull();
-    expect(model?.onLeaveSeat).toBe(onLeaveSeat);
+    expect(model?.kickKey).toBeNull();
+    expect(model?.leaveKey).toMatchObject({
+      loading: false,
+      disabled: false,
+      onClick: onLeaveSeat,
+    });
   });
 
   it('hides leave for the viewer when the capability denies it', () => {
@@ -93,7 +104,7 @@ describe('createRoomProfileCardModel', () => {
       onClose,
       onLeaveSeat,
     });
-    expect(model?.onLeaveSeat).toBeNull();
+    expect(model?.leaveKey).toBeNull();
   });
 
   it('does not expose numbered-seat actions for a seatless profile', () => {
@@ -107,13 +118,15 @@ describe('createRoomProfileCardModel', () => {
             rosterName: '玩家',
           },
           isSelf,
-          pendingCommand: null,
+          kickKey: null,
+          leaveKey: null,
+          isHeld: false,
         },
         capabilities,
         onClose,
       });
-      expect(model?.onKick).toBeNull();
-      expect(model?.onLeaveSeat).toBeNull();
+      expect(model?.kickKey).toBeNull();
+      expect(model?.leaveKey).toBeNull();
     }
   });
 

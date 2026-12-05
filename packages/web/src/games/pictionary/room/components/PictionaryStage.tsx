@@ -91,11 +91,11 @@ function PictionaryStageContent({
       </div>
     );
   }
-  const retryKey = commandKeyPress(submission, PICTIONARY_ACTION_KEYS.retrySettle, () =>
+  const retryKey = commandKeyPress(submission, PICTIONARY_ACTION_KEYS.retrySettle, (actionKey) =>
     submit(
       '重新推进',
       createPictionaryCommand(state, { type: 'pictionary.phase.retrySettle' }, null),
-      { durable: true, actionKey: PICTIONARY_ACTION_KEYS.retrySettle },
+      { durable: true, actionKey },
     ),
   );
   return (

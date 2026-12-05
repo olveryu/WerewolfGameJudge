@@ -93,7 +93,7 @@ export function PictionaryDrawingTask({
   };
 
   const isReady = state.readySeats.includes(effectiveSeat);
-  const readyKey = commandKeyPress(submission, PICTIONARY_ACTION_KEYS.taskReady, () =>
+  const readyKey = commandKeyPress(submission, PICTIONARY_ACTION_KEYS.taskReady, (actionKey) =>
     submit(
       isReady ? '继续编辑' : '完成编辑',
       createPictionaryCommand(
@@ -101,7 +101,7 @@ export function PictionaryDrawingTask({
         { type: 'pictionary.task.ready.set', isReady: !isReady },
         effectiveSeat,
       ),
-      { controlledSeat, durable: true, actionKey: PICTIONARY_ACTION_KEYS.taskReady },
+      { controlledSeat, durable: true, actionKey },
     ),
   );
 

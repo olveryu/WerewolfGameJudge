@@ -51,9 +51,8 @@ export function DrawGuessReactionPicker({
           ? '本轮已送出互动'
           : '非画手每人每轮可送出一次互动';
 
-  const reactionKey = (reaction: DrawGuessReaction, label: string) => {
-    const actionKey = `drawguess-reaction-${reaction}`;
-    return commandKeyPress(submission, actionKey, () =>
+  const reactionKey = (reaction: DrawGuessReaction, label: string) =>
+    commandKeyPress(submission, `drawguess-reaction-${reaction}`, (actionKey) =>
       submit(
         `送出${label}`,
         {
@@ -65,7 +64,6 @@ export function DrawGuessReactionPicker({
         { controlledSeat, actionKey },
       ),
     );
-  };
 
   return (
     <section className="drawguess-reactions" aria-label="本轮互动">

@@ -67,11 +67,11 @@ function StoryRelayStageContent({
   if (state.phase === 'lobby') {
     throw new Error('[FAIL-FAST] Story Relay lobby must use the shared seat workspace');
   }
-  const retryKey = commandKeyPress(submission, STORY_RELAY_ACTION_KEYS.retrySettle, () =>
+  const retryKey = commandKeyPress(submission, STORY_RELAY_ACTION_KEYS.retrySettle, (actionKey) =>
     submit(
       '重新推进',
       { type: 'storyrelay.phase.retrySettle', phaseRevision: state.phaseRevision },
-      { actionKey: STORY_RELAY_ACTION_KEYS.retrySettle },
+      { actionKey },
     ),
   );
   const [inputs] = useState(() => new Map<number, string>());

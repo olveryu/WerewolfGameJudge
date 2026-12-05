@@ -15,12 +15,21 @@ export const ACTION_UNAVAILABLE_FALLBACK_REASON = '当前暂不可用';
 
 export const COMMAND_IN_FLIGHT_REASON = '有操作正在提交，请稍候';
 
+/**
+ * What a command-backed action does when no command is in flight: when ready, `onPress` is handed
+ * the action's `key` as the `actionKey` it submits with (one source, so the submission always
+ * names the key that started it and that key shows busy).
+ */
+export type RoomCommandIdleState =
+  | { readonly kind: 'ready'; readonly onPress: (actionKey: string) => void }
+  | Exclude<RoomActionState, { readonly kind: 'ready' }>;
+
 /** Resolves the shared single-flight state for one command-backed action. */
 export function resolveCommandActionState(input: {
   readonly key: string;
   readonly isSubmitting: boolean;
   readonly pendingActionKey: string | null;
-  readonly whenIdle: RoomActionState;
+  readonly whenIdle: RoomCommandIdleState;
 }): RoomActionState {
   const press = resolveKeyPressState(
     { inFlight: input.isSubmitting, pendingKey: input.pendingActionKey },
@@ -28,7 +37,9 @@ export function resolveCommandActionState(input: {
   );
   if (press.loading) return { kind: 'busy' };
   if (press.disabled) return { kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON };
-  return input.whenIdle;
+  const { whenIdle } = input;
+  if (whenIdle.kind !== 'ready') return whenIdle;
+  return { kind: 'ready', onPress: () => whenIdle.onPress(input.key) };
 }
 
 /**

@@ -189,12 +189,8 @@ export function createStoryRelayHostManagement(
       buildClearSeatsAction({ onPress: capabilities.canClearSeats.execute, flight: input.flight }),
     );
   if (state.phase === 'lobby') {
-    const submitStart = () =>
-      void submit(
-        '开始游戏',
-        { type: 'storyrelay.game.begin' },
-        { actionKey: HOST_ACTION_KEYS.startGame },
-      );
+    const submitStart = (actionKey: string) =>
+      void submit('开始游戏', { type: 'storyrelay.game.begin' }, { actionKey });
     const occupiedSeatCount = getStoryRelayOccupiedSeatCount(state);
     const startAction = buildStartGameAction({
       confirmation: { title: HOST_FLOW_CONFIRM.startTitle, body: '将分配写作顺序并开始轮流讲故事' },
@@ -225,14 +221,14 @@ export function createStoryRelayHostManagement(
       tone: 'danger',
       confirmLabel: '重新开始',
     },
-    onPress: () => {
+    onPress: (actionKey) => {
       void submit(
         '重新开始',
         {
           type: 'storyrelay.game.restart',
           phaseRevision: state.phaseRevision,
         },
-        { actionKey: HOST_ACTION_KEYS.restart },
+        { actionKey },
       );
     },
     flight: input.flight,

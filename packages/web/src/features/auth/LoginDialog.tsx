@@ -341,23 +341,23 @@ function EmailForm({
       {request.showToggleMode !== false && (
         <Button
           variant="ghost"
-          onClick={() => onStep({ kind: 'email', isSignUp: !isSignUp, email })}
+          {...keys.step(() => onStep({ kind: 'email', isSignUp: !isSignUp, email }))}
         >
           {isSignUp ? '已有账号？去登录' : '没有账号？去注册'}
         </Button>
       )}
       {!isSignUp && (
-        <Button variant="ghost" onClick={() => onStep({ kind: 'forgot', email })}>
+        <Button variant="ghost" {...keys.step(() => onStep({ kind: 'forgot', email }))}>
           忘记密码？
         </Button>
       )}
       <Button
         variant="secondary"
-        onClick={() =>
+        {...keys.step(() =>
           (request.startWith ?? 'options') === 'options'
             ? onStep({ kind: 'options' })
-            : settle('cancelled')
-        }
+            : settle('cancelled'),
+        )}
       >
         返回
       </Button>
@@ -412,7 +412,10 @@ function ForgotPasswordForm({
       <Button type="submit" {...form.state}>
         {form.state.loading ? '发送中…' : '发送验证码'}
       </Button>
-      <Button variant="secondary" onClick={() => onStep({ kind: 'email', isSignUp: false, email })}>
+      <Button
+        variant="secondary"
+        {...keys.step(() => onStep({ kind: 'email', isSignUp: false, email }))}
+      >
         返回登录
       </Button>
     </form>
@@ -491,7 +494,10 @@ function ResetPasswordForm({ email, onStep }: { email: string; onStep: (step: St
       <Button variant="ghost" {...resendKey}>
         没收到？重新发送
       </Button>
-      <Button variant="secondary" onClick={() => onStep({ kind: 'email', isSignUp: false, email })}>
+      <Button
+        variant="secondary"
+        {...keys.step(() => onStep({ kind: 'email', isSignUp: false, email }))}
+      >
         返回登录
       </Button>
     </form>

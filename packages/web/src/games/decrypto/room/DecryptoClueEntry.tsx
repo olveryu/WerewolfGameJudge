@@ -36,11 +36,11 @@ export function DecryptoClueEntry({
   const inputId = useId();
   const missing = clues.filter((clue) => clue.trim() === '').length;
   const code = game.codes[team];
-  const send = commandKeyPress(screen, DECRYPTO_ACTION_KEYS.cluesSubmit, () =>
+  const send = commandKeyPress(screen, DECRYPTO_ACTION_KEYS.cluesSubmit, (actionKey) =>
     screen.submit(
       '提交线索',
       { type: 'decrypto.clues.submit', clues: [clues[0], clues[1], clues[2]] },
-      { controlledSeat: screen.controlledSeat, actionKey: DECRYPTO_ACTION_KEYS.cluesSubmit },
+      { controlledSeat: screen.controlledSeat, actionKey },
     ),
   );
   return (

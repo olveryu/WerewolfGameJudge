@@ -216,7 +216,7 @@ function bottomMessage(state: AvalonState, viewer: Viewer, seatedSeat = 2): stri
     roomCode: '1234',
     pendingActionKey: null,
     capabilities: capabilities(),
-    onBack: vi.fn(),
+    onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
     onTitleLongPress: vi.fn(),
     user: { id: 'host', avatarUrl: null },

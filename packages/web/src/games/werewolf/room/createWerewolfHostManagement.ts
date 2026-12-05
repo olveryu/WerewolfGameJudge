@@ -80,12 +80,14 @@ interface WerewolfHostManagementInput {
     'canConfigureGame' | 'canClearSeats' | 'canFillBots'
   >;
   readonly sheriffElection: SheriffElectionPanelModel | null;
-  readonly onHostControl: (action: WerewolfHostControlAction) => void;
+  /** Submits `action` under the host key's `actionKey` (the builder hands it over). */
+  readonly onHostControl: (action: WerewolfHostControlAction, actionKey: string) => void;
   readonly hostControlConfirmations: Readonly<
     Record<WerewolfHostControlAction, RoomActionConfirmation>
   >;
-  readonly onMarkAllBotsViewed: () => void;
-  readonly onMarkAllBotsGroupConfirmed: () => void;
+  readonly onMarkAllBotsViewed: (actionKey: string) => void;
+  /** Submits under the `actionKey` the host key hands it. */
+  readonly onMarkAllBotsGroupConfirmed: (actionKey: string) => void;
   readonly onMusicSettings: () => void;
   /** The shared review entry; present from Day on. */
   readonly review: RoomReviewEntry | null;
@@ -113,8 +115,8 @@ export function createSheriffAdvanceAction(
         ? { title: '结束报名？', body: '结束后，未报名的玩家不能再参选。' }
         : { title: '结束发言？', body: '确认后将推进警长竞选。' },
   };
-  return buildCommandHostAction(descriptor, election.flight, () => {
-    void election.advance();
+  return buildCommandHostAction(descriptor, election.flight, (actionKey) => {
+    void election.advance(actionKey);
   });
 }
 
@@ -141,8 +143,8 @@ export function createSheriffSelfDestructAction(
       confirmLabel: '结束竞选',
     },
   };
-  return buildCommandHostAction(descriptor, election.flight, () => {
-    void election.endBySelfDestruct();
+  return buildCommandHostAction(descriptor, election.flight, (actionKey) => {
+    void election.endBySelfDestruct(actionKey);
   });
 }
 
@@ -176,7 +178,7 @@ function createCurrentFlowActions(input: WerewolfHostManagementInput): RoomHostA
       return [
         buildAssignRolesAction({
           confirmation: input.hostControlConfirmations.prepareToFlip,
-          onPress: () => input.onHostControl('prepareToFlip'),
+          onPress: (actionKey) => input.onHostControl('prepareToFlip', actionKey),
           isEnabled: !seatsOpen,
           disabledReason: seatsOpen
             ? seatShortageReason(input.totalSeats, input.seatedCount)
@@ -191,7 +193,7 @@ function createCurrentFlowActions(input: WerewolfHostManagementInput): RoomHostA
         : [
             buildStartGameAction({
               confirmation: input.hostControlConfirmations.startGame,
-              onPress: () => input.onHostControl('startGame'),
+              onPress: (actionKey) => input.onHostControl('startGame', actionKey),
               flight: input.flight,
             }),
           ];
@@ -210,7 +212,7 @@ function createCurrentFlowActions(input: WerewolfHostManagementInput): RoomHostA
         buildResetToLobbyAction({
           category: 'host',
           confirmation: input.hostControlConfirmations.restart,
-          onPress: () => input.onHostControl('restart'),
+          onPress: (actionKey) => input.onHostControl('restart', actionKey),
           flight: input.flight,
         }),
       ];
@@ -229,7 +231,7 @@ function createCurrentFlowActions(input: WerewolfHostManagementInput): RoomHostA
       return [
         buildStartGameAction({
           confirmation: input.hostControlConfirmations.startGame,
-          onPress: () => input.onHostControl('startGame'),
+          onPress: (actionKey) => input.onHostControl('startGame', actionKey),
           isEnabled: beginGate.isEnabled,
           disabledReason: beginGate.disabledReason,
           flight: input.flight,
@@ -490,7 +492,7 @@ function createDangerActions(input: WerewolfHostManagementInput): RoomHostAction
     buildResetToLobbyAction({
       category: 'danger',
       confirmation: input.hostControlConfirmations.restart,
-      onPress: () => input.onHostControl('restart'),
+      onPress: (actionKey) => input.onHostControl('restart', actionKey),
       flight: input.flight,
     }),
   ];

@@ -173,7 +173,7 @@ function controlsFor(state: UndercoverState, viewerSeat: number | null): Underco
     begin: vi.fn(),
     isSelecting: false,
     selectedSeat: null,
-    reveal: vi.fn(),
+    revealKey: { loading: false, disabled: false, onClick: vi.fn() },
     selectSeat: vi.fn(),
     cancelRevelation: vi.fn(),
     start: vi.fn(),

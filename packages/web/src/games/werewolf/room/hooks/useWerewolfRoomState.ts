@@ -225,6 +225,7 @@ export function useWerewolfRoomState(
     user,
     mySeat,
     submitOperation: ready.submitOperation,
+    submission: { isSubmitting: ready.isSubmitting, pendingActionKey: ready.pendingActionKey },
   });
   const gameDetails = useGameProfileDetails(profile.selection, '狼人杀战绩', '本游戏局数');
   const capabilities = createWerewolfRoomCapabilities({
@@ -257,7 +258,8 @@ export function useWerewolfRoomState(
     controlledSeat,
     submit,
     isSuspended: state.isAudioPlaying || audioResume.isDue || isReadingRoomInformation,
-    hasPendingCommand: ready.isSubmitting || entryController.connection.pendingDurableCount > 0,
+    submission: { isSubmitting: ready.isSubmitting, pendingActionKey: ready.pendingActionKey },
+    hasPendingDurable: entryController.connection.pendingDurableCount > 0,
     nowMs,
   });
   const night = nightState.interaction;
@@ -340,35 +342,30 @@ export function useWerewolfRoomState(
   // ── Board nominations (lobby) ──
   const boardNominations: WerewolfBoardNominations = {
     upvoteKey: (targetUserId) =>
-      commandKeyPress(ready, WEREWOLF_ACTION_KEYS.boardUpvote(targetUserId), () =>
-        submit(
-          '投票板子',
-          { type: 'werewolf.board.upvote', targetUserId },
-          { actionKey: WEREWOLF_ACTION_KEYS.boardUpvote(targetUserId) },
-        ),
+      commandKeyPress(ready, WEREWOLF_ACTION_KEYS.boardUpvote(targetUserId), (actionKey) =>
+        submit('投票板子', { type: 'werewolf.board.upvote', targetUserId }, { actionKey }),
       ),
-    withdrawKey: commandKeyPress(ready, WEREWOLF_ACTION_KEYS.boardWithdraw, () =>
-      submit(
-        '撤回建议',
-        { type: 'werewolf.board.withdraw' },
-        { actionKey: WEREWOLF_ACTION_KEYS.boardWithdraw },
-      ),
+    withdrawKey: commandKeyPress(ready, WEREWOLF_ACTION_KEYS.boardWithdraw, (actionKey) =>
+      submit('撤回建议', { type: 'werewolf.board.withdraw' }, { actionKey }),
     ),
     adoptKey: (nomination, onAdopted) => {
-      const actionKey = WEREWOLF_ACTION_KEYS.boardAdopt(nomination.userId);
       const roles = nomination.roles;
-      return commandKeyPress(ready, actionKey, async () => {
-        if (getPlayerCount(roles) !== getPlayerCount(state.templateRoles)) {
-          const cleared = await submit('清空座位', { type: 'room.seat.clear' }, { actionKey });
-          if (!cleared) return;
-        }
-        await submit(
-          '采纳板子',
-          { type: 'werewolf.config.update', templateRoles: roles },
-          { actionKey },
-        );
-        onAdopted();
-      });
+      return commandKeyPress(
+        ready,
+        WEREWOLF_ACTION_KEYS.boardAdopt(nomination.userId),
+        async (actionKey) => {
+          if (getPlayerCount(roles) !== getPlayerCount(state.templateRoles)) {
+            const cleared = await submit('清空座位', { type: 'room.seat.clear' }, { actionKey });
+            if (!cleared) return;
+          }
+          await submit(
+            '采纳板子',
+            { type: 'werewolf.config.update', templateRoles: roles },
+            { actionKey },
+          );
+          onAdopted();
+        },
+      );
     },
   };
 
@@ -495,12 +492,8 @@ export function useWerewolfRoomState(
     mvpSelection: hostFlow.mvpSelection,
     closeMvpSelection: hostFlow.closeMvpSelection,
     isHostActionSubmitting: isActionSubmitting,
-    retrySettleKey: commandKeyPress(ready, WEREWOLF_ACTION_KEYS.retrySettle, () =>
-      submit(
-        '重新推进',
-        { type: 'werewolf.phase.retrySettle' },
-        { actionKey: WEREWOLF_ACTION_KEYS.retrySettle },
-      ),
+    retrySettleKey: commandKeyPress(ready, WEREWOLF_ACTION_KEYS.retrySettle, (actionKey) =>
+      submit('重新推进', { type: 'werewolf.phase.retrySettle' }, { actionKey }),
     ),
     reviewAccess: {
       overlay: review.overlay,

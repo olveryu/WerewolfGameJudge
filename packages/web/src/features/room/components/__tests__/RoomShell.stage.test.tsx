@@ -91,7 +91,7 @@ function shellInput(overrides: Partial<RoomShellModelInput> = {}): RoomShellMode
     step: null,
     isAudioPlaying: false,
     capabilities: deniedCapabilities,
-    onBack: vi.fn(),
+    onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
     onTitleLongPress: vi.fn(),
     user: null,

@@ -278,7 +278,7 @@ export function RoomShell({
           <IconButton
             label="离开房间"
             icon={<IconChevronBack aria-hidden />}
-            onClick={model.header.onBack}
+            {...model.header.back}
             data-testid={TESTIDS.roomBackButton}
           />
           {leadingExtraActions}

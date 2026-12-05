@@ -616,9 +616,19 @@ it.each([
     await waitFor(() =>
       expect(session.dispatch).toHaveBeenCalledWith({ type, targetSeatId: 1 }, expect.anything()),
     );
-    // The failed delivery is reported and the seats are live again for another try.
+    // The failed delivery is reported and the question stays for a retry with the same target.
     await waitFor(() => expect(error).toHaveBeenCalled());
-    await waitFor(() => expect(zone).toHaveAttribute('data-zone-state', 'choices'));
+    await waitFor(() => expect(confirm).not.toHaveAttribute('aria-busy', 'true'));
+    expect(zone).toHaveAttribute('data-zone-state', 'confirm');
+    session.dispatch.mockResolvedValueOnce({
+      kind: 'undelivered',
+      commandId: 'target-retry',
+      cause: 'network',
+    });
+    fireEvent.click(confirm);
+    await waitFor(() => expect(session.dispatch).toHaveBeenCalledTimes(2));
+    expect(session.dispatch).toHaveBeenLastCalledWith({ type, targetSeatId: 1 }, expect.anything());
+    await waitFor(() => expect(error).toHaveBeenCalledTimes(2));
     expect(notice).not.toHaveBeenCalled();
     error.mockRestore();
     notice.mockRestore();

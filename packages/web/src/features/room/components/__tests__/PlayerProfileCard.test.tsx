@@ -71,18 +71,18 @@ function renderCard(
     occupant: { kind: 'human', userId: 'user-2' },
     rosterName: '',
   },
-  seatActions: Pick<RoomProfileCardModel, 'onKick' | 'pendingCommand'> = {
-    onKick: null,
-    pendingCommand: null,
+  seatActions: Pick<RoomProfileCardModel, 'kickKey' | 'isHeld'> = {
+    kickKey: null,
+    isHeld: false,
   },
 ) {
   const model: RoomProfileCardModel = {
     target,
     isSelf: false,
     onClose,
-    onKick: seatActions.onKick,
-    onLeaveSeat: null,
-    pendingCommand: seatActions.pendingCommand,
+    kickKey: seatActions.kickKey,
+    leaveKey: null,
+    isHeld: seatActions.isHeld,
     gameDetails: null,
   };
   const router = createMemoryRouter(
@@ -171,7 +171,7 @@ it('holds the card while its kick is in flight: the key is busy, nothing else cl
   renderCard(
     onClose,
     { seat: 2, occupant: { kind: 'human', userId: 'user-2' }, rosterName: '' },
-    { onKick, pendingCommand: 'kick' },
+    { kickKey: { loading: true, disabled: false, onClick: onKick }, isHeld: true },
   );
 
   const kick = screen.getByTestId(TESTIDS.playerProfileKickButton);
@@ -199,7 +199,7 @@ it('offers the kick key, ready, when no command is in flight', async () => {
   renderCard(
     vi.fn(),
     { seat: 2, occupant: { kind: 'human', userId: 'user-2' }, rosterName: '' },
-    { onKick, pendingCommand: null },
+    { kickKey: { loading: false, disabled: false, onClick: onKick }, isHeld: false },
   );
 
   const kick = screen.getByTestId(TESTIDS.playerProfileKickButton);

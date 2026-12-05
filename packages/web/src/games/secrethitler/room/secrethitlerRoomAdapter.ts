@@ -212,12 +212,8 @@ export function createSecrethitlerHostManagement(
     const startDisabledReason = canStart
       ? null
       : seatShortageReason(state.config.numberOfPlayers, occupiedSeatCount);
-    const submitAssign = () =>
-      void input.submit(
-        '分配角色',
-        { type: 'secrethitler.roles.assign' },
-        { actionKey: HOST_ACTION_KEYS.assignRoles },
-      );
+    const submitAssign = (actionKey: string) =>
+      void input.submit('分配角色', { type: 'secrethitler.roles.assign' }, { actionKey });
     const assignAction = buildAssignRolesAction({
       confirmation: {
         title: HOST_FLOW_CONFIRM.assignTitle,
@@ -243,12 +239,8 @@ export function createSecrethitlerHostManagement(
       ...progress,
       notViewedCopy: viewedProgressReason(progress.viewedCount, progress.totalSeats, '身份'),
     });
-    const submitBegin = () =>
-      void input.submit(
-        '开始游戏',
-        { type: 'secrethitler.game.begin' },
-        { actionKey: HOST_ACTION_KEYS.startGame },
-      );
+    const submitBegin = (actionKey: string) =>
+      void input.submit('开始游戏', { type: 'secrethitler.game.begin' }, { actionKey });
     const beginAction = buildStartGameAction({
       confirmation: {
         title: HOST_FLOW_CONFIRM.startTitle,
@@ -305,7 +297,7 @@ function buildSecrethitlerRestartAction(input: SecrethitlerHostManagementInput):
       tone: 'danger',
       confirmLabel: '重新开始',
     },
-    onPress: () => {
+    onPress: (actionKey) => {
       void input.submit(
         '重新开始',
         {
@@ -313,7 +305,7 @@ function buildSecrethitlerRestartAction(input: SecrethitlerHostManagementInput):
           gameSequence: state.gameSequence,
           wasEnded: state.phase.kind === 'ended',
         },
-        { actionKey: HOST_ACTION_KEYS.restart },
+        { actionKey },
       );
     },
     flight: input.flight,
@@ -333,13 +325,13 @@ function createSecrethitlerHostTools(
       actions.push(
         buildMarkBotsViewedAction({
           viewedNoun: '身份',
-          onPress: () => {
+          onPress: (actionKey) => {
             void input.submit(
               '标记机器人已查看',
               {
                 type: 'secrethitler.bots.markAllBotsViewed',
               },
-              { actionKey: HOST_ACTION_KEYS.markBotsViewed },
+              { actionKey },
             );
           },
           flight: input.flight,
@@ -363,13 +355,13 @@ function createSecrethitlerHostTools(
             testID: TESTIDS.roomMarkBotsConfirmedButton,
           },
           input.flight,
-          () => {
+          (actionKey) => {
             void input.submit(
               '标记机器人已确认',
               {
                 type: 'secrethitler.bots.markAllBotsGroupConfirmed',
               },
-              { actionKey: 'mark-bots-confirmed' },
+              { actionKey },
             );
           },
         ),

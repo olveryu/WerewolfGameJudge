@@ -54,6 +54,7 @@ import { SECRETHITLER_VOTE_IMAGES } from '@/games/secrethitler/assets/secrethitl
 import type { SecrethitlerAudioRuntime } from '@/games/secrethitler/audio/secrethitlerAudioRuntime';
 import type { SecrethitlerRoomSession } from '@/games/secrethitler/model/SecrethitlerRoomSession';
 
+import { SECRETHITLER_ACTION_KEYS } from '../secrethitlerActionKeys';
 import { SECRETHITLER_POWER_COPY } from '../secrethitlerPresentation';
 import {
   createSecrethitlerHostManagement,
@@ -152,14 +153,15 @@ export function useSecrethitlerRoomState(
     effectiveSeat,
     controlledSeat,
     submit,
-    hasPendingCommand: isSubmitting || entryController.connection.pendingDurableCount > 0,
+    submission: { isSubmitting, pendingActionKey },
+    hasPendingDurable: entryController.connection.pendingDurableCount > 0,
   });
   const privateActions = useSecrethitlerPrivateActions(
     state,
     submit,
     effectiveSeat,
     controlledSeat,
-    isSubmitting,
+    { isSubmitting, pendingActionKey },
   );
   const { share, titleActions, gachaStatus } = useRoomPresentationController({
     roomCode: room.roomCode,
@@ -175,6 +177,7 @@ export function useSecrethitlerRoomState(
     session,
     user,
     submitOperation,
+    submission: { isSubmitting, pendingActionKey },
     isSetup: isLobby,
     isHost,
     mySeat,
@@ -335,8 +338,9 @@ function useSecrethitlerPrivateActions(
   submit: SecrethitlerRoomScreenState['submit'],
   effectiveSeat: number | null,
   controlledSeat: number | null,
-  isSubmitting: boolean,
+  submission: { readonly isSubmitting: boolean; readonly pendingActionKey: string | null },
 ) {
+  const { isSubmitting } = submission;
   const [actionKey, setActionKey] = useState<string | null>(null);
   const [dismissedVoteKey, setDismissedVoteKey] = useState<string | null>(null);
   const currentActionKey = `${state.gameSequence}:${state.phase.kind}:${state.phase.kind === 'night' ? (state.phase.steps.current?.stepId ?? 'no-step') : state.history.governments.length}:${effectiveSeat}`;
@@ -350,7 +354,7 @@ function useSecrethitlerPrivateActions(
   const isSelecting =
     targetAction !== null && phase.kind === 'executive' && phase.presidentSeat === effectiveSeat;
   // The question is anchored to the action: a changed action drops it instead of answering late.
-  const confirmation = useZoneConfirmation(currentActionKey);
+  const confirmation = useZoneConfirmation(currentActionKey, submission);
   const view = getSecrethitlerViewModel(state, effectiveSeat);
   const eligibleSeats =
     targetAction === null
@@ -386,9 +390,13 @@ function useSecrethitlerPrivateActions(
               : `处决${target}？`,
         ...(targetAction === 'execute' ? { body: '处决不可撤销。', tone: 'danger' as const } : {}),
         confirmLabel: TARGET_CONFIRM_LABEL[targetAction],
-        onConfirm: async () => {
-          await submit('总统行动', command, { controlledSeat, actionKey: null });
-        },
+        actionKey: SECRETHITLER_ACTION_KEYS.presidentPower(targetAction),
+        onConfirm: (powerActionKey) =>
+          submit('总统行动', command, {
+            controlledSeat,
+            actionKey: powerActionKey,
+            transportFailure: 'toastAndRethrow',
+          }),
       });
     },
   });

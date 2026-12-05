@@ -9,7 +9,10 @@ import {
 } from '@game-judge/game-engine/games/undercover/public';
 import { act, renderHook } from '@testing-library/react';
 
-import type { RoomCommandFlight } from '@/features/room/model/hostManagementActions';
+import {
+  HOST_ACTION_KEYS,
+  type RoomCommandFlight,
+} from '@/features/room/model/hostManagementActions';
 import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
 import { createBotTakeoverCapability } from '@/features/room/model/RoomCapabilities';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
@@ -175,6 +178,7 @@ it('conceals cards on control changes, backgrounding and remount', () => {
         controlledSeat: controlledSeat,
         submit: submitVia(session),
         isSubmitting: false,
+        pendingActionKey: null,
       }),
     { initialProps: { currentState: state, controlledSeat: null } },
   );
@@ -202,6 +206,7 @@ it('conceals cards on control changes, backgrounding and remount', () => {
       controlledSeat: null,
       submit: submitVia(session),
       isSubmitting: false,
+      pendingActionKey: null,
     }),
   );
   expect(remounted.result.current.card).toBeNull();
@@ -222,6 +227,7 @@ it('does not show a card the viewer agreed to before the permitted card changed'
         controlledSeat,
         submit: submitVia(session),
         isSubmitting: false,
+        pendingActionKey: null,
       }),
     { initialProps: { currentState: state, controlledSeat: null } },
   );
@@ -243,6 +249,7 @@ it('offers unseated host bot filling and bulk viewing only while bots remain unc
       controlledSeat: null,
       submit: submitVia(session),
       isSubmitting: false,
+      pendingActionKey: null,
     }),
   );
   const capabilities = createUndercoverRoomCapabilities({
@@ -321,6 +328,7 @@ it('selects directly for confirmation, cancels without submission and invalidate
         controlledSeat: 1,
         submit: submitVia(session),
         isSubmitting: false,
+        pendingActionKey: null,
       }),
     { initialProps: { currentState: state } },
   );
@@ -406,11 +414,12 @@ it('restarts a confirmed round with its identity and completion boundary', async
         controlledSeat: null,
         submit: submitVia(session),
         isSubmitting: false,
+        pendingActionKey: null,
       }),
     { initialProps: { currentState: state } },
   );
   await act(async () => {
-    await result.current.restart();
+    await result.current.restart(HOST_ACTION_KEYS.restart);
   });
   expect(session.dispatch).toHaveBeenCalledWith(
     { type: 'undercover.game.restart', roundId: state.round.roundId, wasEnded: false },
@@ -440,9 +449,10 @@ it('allows repeated words with one round-bound command after confirmation', asyn
       controlledSeat: null,
       submit: submitVia(session),
       isSubmitting: false,
+      pendingActionKey: null,
     }),
   );
-  await act(async () => result.current.allowRepeated());
+  await act(async () => result.current.allowRepeated('allow-repeated'));
   expect(session.dispatch).toHaveBeenCalledTimes(1);
   expect(session.dispatch).toHaveBeenCalledWith(
     { type: 'undercover.round.allowRepeated', roundId: preparing.pendingRound.roundId },
@@ -496,7 +506,7 @@ describe('createUndercoverRoomShellModel', () => {
     begin: vi.fn(),
     isSelecting: false,
     selectedSeat: null,
-    reveal: vi.fn(),
+    revealKey: { loading: false, disabled: false, onClick: vi.fn() },
     selectSeat: vi.fn(),
     cancelRevelation: vi.fn(),
     start: vi.fn(),
@@ -544,7 +554,7 @@ describe('createUndercoverRoomShellModel', () => {
       pendingActionKey: null,
       viewer: { userId: 'host', isHost: true, seat: getUndercoverUserSeat(state, 'host') },
       capabilities,
-      onBack: vi.fn(),
+      onBack: vi.fn<() => void>(),
       onTitlePress: vi.fn(),
       onTitleLongPress: vi.fn(),
       user: { id: 'host', avatarUrl: null },
@@ -646,7 +656,7 @@ describe('createUndercoverRoomShellModel', () => {
         openProfile: vi.fn(),
         takeOverBots: createBotTakeoverCapability(true, vi.fn()),
       }),
-      onBack: vi.fn(),
+      onBack: vi.fn<() => void>(),
       onTitlePress: vi.fn(),
       onTitleLongPress: vi.fn(),
       user: { id: 'host', avatarUrl: null },
@@ -696,6 +706,7 @@ it('clears the self-hint once every seat has viewed', () => {
         controlledSeat: null,
         submit: submitVia(session),
         isSubmitting: false,
+        pendingActionKey: null,
       }),
     { initialProps: { currentState: viewing } },
   );
@@ -750,6 +761,7 @@ describe('createUndercoverHostManagement task body', () => {
         controlledSeat: null,
         submit: submitVia(session),
         isSubmitting: false,
+        pendingActionKey: null,
       }),
     );
     const shareRoom = vi.fn();
@@ -898,7 +910,7 @@ describe('createUndercoverPlayerActions phase messages (PR-B G-1/G-7/G-9)', () =
     begin: vi.fn(),
     isSelecting: false,
     selectedSeat: null,
-    reveal: vi.fn(),
+    revealKey: { loading: false, disabled: false, onClick: vi.fn() },
     selectSeat: vi.fn(),
     cancelRevelation: vi.fn(),
     start: vi.fn(),

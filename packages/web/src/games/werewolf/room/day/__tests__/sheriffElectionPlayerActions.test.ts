@@ -117,6 +117,7 @@ describe('createSheriffElectionPlayerActions', () => {
     expect(personalAction.confirmation).toEqual({ title: '报名上警？' });
     personalAction.state.onPress();
     expect(election.register).toHaveBeenCalledTimes(1);
+    expect(election.register).toHaveBeenCalledWith('sheriff-register');
     expect(election.advance).not.toHaveBeenCalled();
   });
 

@@ -2,6 +2,7 @@
 
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 
+import type { KeyPress } from '@/components/keyPress';
 import type { LinkStatus } from '@/platform/realtime/types';
 
 import type { RoomCapabilities } from './RoomCapabilities';
@@ -28,7 +29,8 @@ export interface RoomHeaderUserAction {
 }
 
 export interface RoomHeaderModel {
-  readonly onBack: () => void;
+  /** The leave-room key; busy / held when leaving submits a room command (keyPress.ts). */
+  readonly back: KeyPress;
   readonly onTitlePress: () => void;
   readonly onTitleLongPress: () => void;
   readonly userAction: RoomHeaderUserAction | null;

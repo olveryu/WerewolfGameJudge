@@ -15,7 +15,7 @@ import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
 import {
   resolveCommandActionState,
   type RoomActionConfirmation,
-  type RoomActionState,
+  type RoomCommandIdleState,
   type RoomPlayerAction,
   type RoomPlayerStanding,
 } from '@/features/room/model/RoomAction';
@@ -44,7 +44,8 @@ interface SheriffElectionAction {
   readonly testID: string;
   /** The election command this key submits; null for a key that only opens the ballot. */
   readonly command: SheriffElectionCommand | null;
-  readonly execute: () => void | Promise<void>;
+  /** Run under the key's `actionKey` (the opener ignores it: it submits nothing). */
+  readonly execute: (actionKey: string) => void | Promise<void>;
   /** Asked before `execute`; the surface showing the action presents it. */
   readonly confirmation?: RoomActionConfirmation;
   readonly standing: RoomPlayerStanding;
@@ -59,21 +60,18 @@ function createCommandButton(
   model: SheriffElectionPanelModel,
   isAudioLocked: boolean,
 ): RoomPlayerAction {
-  const whenIdle: RoomActionState = isAudioLocked
+  // A command key is busy while its own command is in flight; the ballot opener submits nothing,
+  // so it reads the flight under its own key and is only ever held by another command.
+  const key = action.command === null ? action.key : sheriffActionKey(action.command);
+  const whenIdle: RoomCommandIdleState = isAudioLocked
     ? { kind: 'blocked', reason: AUDIO_PLAYBACK_LOCK_REASON }
     : {
         kind: 'ready',
-        onPress: () => {
-          void action.execute();
+        onPress: (actionKey) => {
+          void action.execute(actionKey);
         },
       };
-  // A command key is busy while its own command is in flight; the ballot opener submits nothing,
-  // so it reads the flight under its own key and is only ever held by another command.
-  const state = resolveCommandActionState({
-    key: action.command === null ? action.key : sheriffActionKey(action.command),
-    ...model.flight,
-    whenIdle,
-  });
+  const state = resolveCommandActionState({ key, ...model.flight, whenIdle });
   return {
     key: action.key,
     label: action.label,

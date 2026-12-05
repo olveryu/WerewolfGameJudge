@@ -39,12 +39,8 @@ function TeamMember({
   const [showMoveNotice, setShowMoveNotice] = useState(false);
   const nameId = useId();
   const moveNoticeId = useId();
-  const move = commandKeyPress(screen, DECRYPTO_ACTION_KEYS.teamMove(player.seat), () =>
-    screen.submit(
-      '切换队伍',
-      { type: 'decrypto.teams.move', seat: player.seat },
-      { actionKey: DECRYPTO_ACTION_KEYS.teamMove(player.seat) },
-    ),
+  const move = commandKeyPress(screen, DECRYPTO_ACTION_KEYS.teamMove(player.seat), (actionKey) =>
+    screen.submit('切换队伍', { type: 'decrypto.teams.move', seat: player.seat }, { actionKey }),
   );
   return (
     <div
@@ -120,12 +116,8 @@ function TeamColumn({
     encryptorKey,
   );
   const pickEncryptor = (seat: number) =>
-    commandKeyPress(screen, encryptorKey, () =>
-      screen.submit(
-        '选择出题人',
-        { type: 'decrypto.teams.encryptor', team, seat },
-        { actionKey: encryptorKey },
-      ),
+    commandKeyPress(screen, encryptorKey, (actionKey) =>
+      screen.submit('选择出题人', { type: 'decrypto.teams.encryptor', team, seat }, { actionKey }),
     );
   return (
     <section
@@ -187,12 +179,8 @@ export function DecryptoTeamSetup({ screen }: { readonly screen: DecryptoRoomScr
   const missingEncryptor =
     screen.state.config.encryptorMode === 'fixed' &&
     DECRYPTO_TEAMS.some((team) => phase.encryptors[team] === null);
-  const confirmTeams = commandKeyPress(screen, DECRYPTO_ACTION_KEYS.teamsConfirm, () =>
-    screen.submit(
-      '确认分队',
-      { type: 'decrypto.teams.confirm' },
-      { actionKey: DECRYPTO_ACTION_KEYS.teamsConfirm },
-    ),
+  const confirmTeams = commandKeyPress(screen, DECRYPTO_ACTION_KEYS.teamsConfirm, (actionKey) =>
+    screen.submit('确认分队', { type: 'decrypto.teams.confirm' }, { actionKey }),
   );
   return (
     <PanelDialog
@@ -206,12 +194,8 @@ export function DecryptoTeamSetup({ screen }: { readonly screen: DecryptoRoomScr
           <>
             <Button
               variant="secondary"
-              {...commandKeyPress(screen, DECRYPTO_ACTION_KEYS.teamsRandomize, () =>
-                screen.submit(
-                  '随机分队',
-                  { type: 'decrypto.teams.randomize' },
-                  { actionKey: DECRYPTO_ACTION_KEYS.teamsRandomize },
-                ),
+              {...commandKeyPress(screen, DECRYPTO_ACTION_KEYS.teamsRandomize, (actionKey) =>
+                screen.submit('随机分队', { type: 'decrypto.teams.randomize' }, { actionKey }),
               )}
             >
               重新随机

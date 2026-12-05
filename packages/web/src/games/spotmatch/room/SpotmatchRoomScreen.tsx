@@ -248,7 +248,7 @@ export function SpotmatchStageArea({
   if (round === null || central === null) return null;
   const disabled =
     !assetsReady || locked || paused || screen.shellModel.connection.status.kind !== 'live';
-  const claim = async (symbolId: number) => {
+  const claim = async (symbolId: number, actionKey: string) => {
     if (top === null) throw new Error('[FAIL-FAST] Spotmatch claim without an own top card');
     // No local guard for a confirmed mistake: the claim key is held until this submission settles,
     // and the rejection below stores the mistake (re-rendering the board as locked) before it does.
@@ -263,7 +263,7 @@ export function SpotmatchStageArea({
       },
       {
         controlledSeat: screen.controlledSeat,
-        actionKey: spotmatchClaimActionKey(symbolId),
+        actionKey,
         domainRejection: 'state',
         onRejection: (reason) => {
           if (reason === SPOTMATCH_REASONS.wrong) {
@@ -294,7 +294,9 @@ export function SpotmatchStageArea({
     );
   };
   const symbolKey = (symbolId: number) =>
-    commandKeyPress(screen, spotmatchClaimActionKey(symbolId), () => claim(symbolId));
+    commandKeyPress(screen, spotmatchClaimActionKey(symbolId), (actionKey) =>
+      claim(symbolId, actionKey),
+    );
   const lastPlayer = viewModel.seats.find((seat) => seat.seat === success?.seat);
   const mistake =
     localMistake !== null && localMistake.until >= viewModel.lockedUntil

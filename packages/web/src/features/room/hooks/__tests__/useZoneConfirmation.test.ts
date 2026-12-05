@@ -2,17 +2,23 @@ import { act, renderHook } from '@testing-library/react';
 
 import { useZoneConfirmation } from '../useZoneConfirmation';
 
+const IDLE: { readonly isSubmitting: boolean; readonly pendingActionKey: string | null } = {
+  isSubmitting: false,
+  pendingActionKey: null,
+};
+
 describe('useZoneConfirmation', () => {
-  it('holds one question, runs it on confirm and reports cancel', async () => {
-    const confirm = vi.fn().mockResolvedValue(undefined);
+  it('holds one question, submits it with its actionKey on confirm and reports cancel', async () => {
+    const confirm = vi.fn().mockResolvedValue(true);
     const cancel = vi.fn();
-    const { result } = renderHook(() => useZoneConfirmation('round-1'));
+    const { result } = renderHook(() => useZoneConfirmation('round-1', IDLE));
     expect(result.current.interaction).toBeNull();
     act(() => {
       result.current.ask({
         context: '出局',
         title: '放逐3号？',
         confirmLabel: '确认放逐',
+        actionKey: 'exile',
         onConfirm: confirm,
         onCancel: cancel,
       });
@@ -23,18 +29,20 @@ describe('useZoneConfirmation', () => {
       title: '放逐3号？',
       confirmLabel: '确认放逐',
       tone: 'default',
-      isSubmitting: false,
+      confirmKey: { loading: false, disabled: false },
     });
     await act(async () => {
-      if (result.current.interaction?.kind === 'confirm') result.current.interaction.onConfirm();
+      if (result.current.interaction?.kind === 'confirm')
+        result.current.interaction.confirmKey.onClick();
       await Promise.resolve();
     });
-    expect(confirm).toHaveBeenCalledOnce();
+    expect(confirm).toHaveBeenCalledExactlyOnceWith('exile');
     expect(result.current.interaction).toBeNull();
     act(() => {
       result.current.ask({
         title: '放逐4号？',
         confirmLabel: '确认放逐',
+        actionKey: 'exile',
         onConfirm: confirm,
         onCancel: cancel,
       });
@@ -48,11 +56,16 @@ describe('useZoneConfirmation', () => {
 
   it('drops a question once the context it was asked in is gone', () => {
     const confirm = vi.fn();
-    const { result, rerender } = renderHook(({ anchor }) => useZoneConfirmation(anchor), {
+    const { result, rerender } = renderHook(({ anchor }) => useZoneConfirmation(anchor, IDLE), {
       initialProps: { anchor: 'round-1' },
     });
     act(() => {
-      result.current.ask({ title: '放逐3号？', confirmLabel: '确认放逐', onConfirm: confirm });
+      result.current.ask({
+        title: '放逐3号？',
+        confirmLabel: '确认放逐',
+        actionKey: 'exile',
+        onConfirm: confirm,
+      });
     });
     rerender({ anchor: 'round-2' });
     expect(result.current.interaction).toBeNull();
@@ -60,32 +73,56 @@ describe('useZoneConfirmation', () => {
     expect(result.current.interaction).toBeNull();
   });
 
-  it('holds the question busy while its answer runs, and keeps it for a retry when it rejects', async () => {
-    let settle: (ok: boolean) => void = () => undefined;
-    const confirm = vi.fn(
-      () =>
-        new Promise<void>((resolve, reject) => {
-          settle = (ok) => (ok ? resolve() : reject(new Error('rejected')));
-        }),
+  it('draws its key busy while its own command runs and held while another runs', () => {
+    const { result, rerender } = renderHook(
+      ({ submission }) => useZoneConfirmation('round-1', submission),
+      {
+        initialProps: { submission: IDLE },
+      },
     );
-    const { result } = renderHook(() => useZoneConfirmation('round-1'));
     act(() => {
-      result.current.ask({ title: '放逐3号？', confirmLabel: '确认放逐', onConfirm: confirm });
+      result.current.ask({
+        title: '放逐3号？',
+        confirmLabel: '确认放逐',
+        actionKey: 'exile',
+        onConfirm: vi.fn(),
+      });
     });
+    rerender({ submission: { isSubmitting: true, pendingActionKey: 'exile' } });
+    expect(result.current.interaction).toMatchObject({
+      kind: 'confirm',
+      confirmKey: { loading: true, disabled: false },
+    });
+    rerender({ submission: { isSubmitting: true, pendingActionKey: 'other' } });
+    expect(result.current.interaction).toMatchObject({
+      kind: 'confirm',
+      confirmKey: { loading: false, disabled: true },
+    });
+  });
+
+  it('keeps the question for a retry when its command is undelivered', async () => {
+    const confirm = vi
+      .fn<(actionKey: string) => Promise<unknown>>()
+      .mockRejectedValueOnce(new Error('undelivered'))
+      .mockResolvedValueOnce(true);
+    const { result } = renderHook(() => useZoneConfirmation('round-1', IDLE));
     act(() => {
-      if (result.current.interaction?.kind === 'confirm') result.current.interaction.onConfirm();
+      result.current.ask({
+        title: '放逐3号？',
+        confirmLabel: '确认放逐',
+        actionKey: 'exile',
+        onConfirm: confirm,
+      });
     });
-    expect(result.current.interaction).toMatchObject({ kind: 'confirm', isSubmitting: true });
     await act(async () => {
-      settle(false);
+      if (result.current.interaction?.kind === 'confirm')
+        result.current.interaction.confirmKey.onClick();
       await Promise.resolve();
     });
-    expect(result.current.interaction).toMatchObject({ kind: 'confirm', isSubmitting: false });
-    act(() => {
-      if (result.current.interaction?.kind === 'confirm') result.current.interaction.onConfirm();
-    });
+    expect(result.current.interaction).toMatchObject({ kind: 'confirm', title: '放逐3号？' });
     await act(async () => {
-      settle(true);
+      if (result.current.interaction?.kind === 'confirm')
+        result.current.interaction.confirmKey.onClick();
       await Promise.resolve();
     });
     expect(confirm).toHaveBeenCalledTimes(2);

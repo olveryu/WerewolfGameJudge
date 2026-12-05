@@ -35,7 +35,7 @@ const DICE_PIPS: readonly (readonly number[])[] = [
 type CupPresentation = 'empty' | 'shaking' | 'closed' | 'open';
 
 /** The action keys the cup's commands submit with (commandKeyPress tells its keys apart by them). */
-export const TOOLBOX_DICE_ACTION_KEYS = {
+const TOOLBOX_DICE_ACTION_KEYS = {
   roll: 'toolbox-dice-roll',
   reveal: 'toolbox-dice-reveal',
   decrement: 'toolbox-dice-count-decrement',
@@ -44,7 +44,7 @@ export const TOOLBOX_DICE_ACTION_KEYS = {
 } as const;
 
 /** One hold key per die, so the pressed die is busy and the others are held. */
-export function toolboxDiceHoldActionKey(dieId: number): string {
+function toolboxDiceHoldActionKey(dieId: number): string {
   return `toolbox-dice-hold-${dieId}`;
 }
 
@@ -64,19 +64,19 @@ export interface ToolboxDiceDialogProps {
   readonly isLocked: boolean;
   /** 房间单飞提交的在途状态（命令在途时各键经 commandKeyPress 变 busy 或被锁住）。 */
   readonly submission: { readonly isSubmitting: boolean; readonly pendingActionKey: string | null };
-  /** 以 `TOOLBOX_DICE_ACTION_KEYS.roll` 提交。 */
-  readonly onRoll: () => Promise<boolean>;
-  /** 以 `TOOLBOX_DICE_ACTION_KEYS.reveal` 提交。 */
-  readonly onReveal: () => Promise<boolean>;
+  /** Submits with the `actionKey` the roll key hands it. */
+  readonly onRoll: (actionKey: string) => Promise<boolean>;
+  /** Submits with the `actionKey` the cup key hands it. */
+  readonly onReveal: (actionKey: string) => Promise<boolean>;
   /** 以传入的 `actionKey`（加、减或输入框）提交。 */
   readonly onSetCount: (count: number, actionKey: string) => Promise<boolean>;
-  /** 以 `toolboxDiceHoldActionKey(dieId)` 提交。 */
-  readonly onToggleHold: (dieId: number) => Promise<boolean>;
+  /** Submits with the `actionKey` the die's hold key hands it. */
+  readonly onToggleHold: (dieId: number, actionKey: string) => Promise<boolean>;
   readonly onClose: () => void;
 }
 
 /** 摇骰时的晃动与音效；动画只在摇骰命令提交成功后播放。 */
-function useDiceRoll(onRoll: () => Promise<boolean>) {
+function useDiceRoll(onRoll: (actionKey: string) => Promise<boolean>) {
   const prefersReducedMotion = usePrefersReducedMotion();
   const [isRolling, setIsRolling] = useState(false);
   const [isShaking, setIsShaking] = useState(false);
@@ -87,7 +87,7 @@ function useDiceRoll(onRoll: () => Promise<boolean>) {
     const timer = window.setTimeout(() => setIsShaking(false), DICE_CUP_SHAKE_MS);
     return () => window.clearTimeout(timer);
   }, [isShaking]);
-  const roll = async () => {
+  const roll = async (actionKey: string) => {
     setIsRolling(true);
     setIsSoundUnavailable(false);
     if (isSoundEnabled) {
@@ -99,7 +99,7 @@ function useDiceRoll(onRoll: () => Promise<boolean>) {
         },
       );
     }
-    const isCommitted = await onRoll().finally(() => setIsRolling(false));
+    const isCommitted = await onRoll(actionKey).finally(() => setIsRolling(false));
     if (isCommitted && !prefersReducedMotion) setIsShaking(true);
     return isCommitted;
   };
@@ -140,8 +140,8 @@ export function ToolboxDiceDialog({
   const heldCount = cup.dice.filter((die) => die.held).length;
   const minimumCount = Math.max(TOOLBOX_DICE_MIN_COUNT, heldCount);
   const isUnavailable = isLocked || dice.isAnimating;
-  const rollKey = commandKeyPress(submission, TOOLBOX_DICE_ACTION_KEYS.roll, async () => {
-    if (await dice.roll()) setIsCovered(false);
+  const rollKey = commandKeyPress(submission, TOOLBOX_DICE_ACTION_KEYS.roll, async (actionKey) => {
+    if (await dice.roll(actionKey)) setIsCovered(false);
   });
   // Covering an opened cup is local; only lifting a freshly rolled cup is a room command.
   const revealKey = commandKeyPress(submission, TOOLBOX_DICE_ACTION_KEYS.reveal, onReveal);
@@ -149,8 +149,8 @@ export function ToolboxDiceDialog({
     cup.stage === 'rolled'
       ? revealKey
       : { loading: false, disabled: revealKey.disabled, onClick: () => setIsCovered(!isCovered) };
-  const countKey = (actionKey: string, count: number) =>
-    commandKeyPress(submission, actionKey, () => onSetCount(count, actionKey));
+  const countKey = (key: string, count: number) =>
+    commandKeyPress(submission, key, (actionKey) => onSetCount(count, actionKey));
   const decrementKey = countKey(TOOLBOX_DICE_ACTION_KEYS.decrement, cup.targetCount - 1);
   const incrementKey = countKey(TOOLBOX_DICE_ACTION_KEYS.increment, cup.targetCount + 1);
   const changeCountText = (text: string) => {
@@ -214,8 +214,10 @@ export function ToolboxDiceDialog({
           {presentation === 'open' && (
             <ol className="toolbox-dice-faces" aria-label="我的骰子">
               {cup.dice.map((die, index) => {
-                const hold = commandKeyPress(submission, toolboxDiceHoldActionKey(die.id), () =>
-                  onToggleHold(die.id),
+                const hold = commandKeyPress(
+                  submission,
+                  toolboxDiceHoldActionKey(die.id),
+                  (actionKey) => onToggleHold(die.id, actionKey),
                 );
                 return (
                   <li key={die.id}>

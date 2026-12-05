@@ -84,7 +84,7 @@ function shellFor(
       mySeat: viewer.seat,
       shareRoom: vi.fn(),
     }),
-    onBack: vi.fn(),
+    onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
     onTitleLongPress: vi.fn(),
     user: { id: viewer.userId, avatarUrl: null },
@@ -201,7 +201,7 @@ describe('createPictionaryRoomShellModel', () => {
     ]);
     expect(model.isAudioPlaying).toBe(false);
     expect(model.roomCode).toBe('2468');
-    expect(model.header.onBack).toBe(onBack);
+    expect(model.header.back).toEqual({ loading: false, disabled: false, onClick: onBack });
     expect(model.header.userAction?.packCount).toBeNull();
     expect(model.connection).toBe(connection);
     expect(model.seats).toEqual({

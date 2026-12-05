@@ -281,12 +281,8 @@ export function SecrethitlerPublicResult({
     throw new Error('Secret Hitler public vote result is missing from the view model');
   if (view.voteMode === 'public' && voteResult?.votes === null)
     throw new Error('Secret Hitler public ballots are missing from the view model');
-  const retryKey = commandKeyPress(screen, SECRETHITLER_ACTION_KEYS.retrySettle, () =>
-    screen.submit(
-      '重新推进',
-      { type: 'secrethitler.phase.retrySettle' },
-      { actionKey: SECRETHITLER_ACTION_KEYS.retrySettle },
-    ),
+  const retryKey = commandKeyPress(screen, SECRETHITLER_ACTION_KEYS.retrySettle, (actionKey) =>
+    screen.submit('重新推进', { type: 'secrethitler.phase.retrySettle' }, { actionKey }),
   );
   const policyLabel = (policy: 'liberal' | 'fascist') =>
     policy === 'liberal' ? '自由派' : '法西斯';
@@ -393,14 +389,11 @@ export function SecrethitlerInvestigationResult({
   const acknowledge = commandKeyPress(
     screen,
     SECRETHITLER_ACTION_KEYS.acknowledgeInvestigation,
-    () =>
+    (actionKey) =>
       screen.submit(
         '确认调查结果',
         { type: 'secrethitler.action.acknowledgeInvestigation' },
-        {
-          controlledSeat: screen.controlledSeat,
-          actionKey: SECRETHITLER_ACTION_KEYS.acknowledgeInvestigation,
-        },
+        { controlledSeat: screen.controlledSeat, actionKey },
       ),
   );
   return (

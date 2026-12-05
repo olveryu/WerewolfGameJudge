@@ -111,23 +111,27 @@ export function StoryRelayTaskEditor({
     inputs.set(task.authorSeat, value);
     setText(value);
   };
-  const readyKey = commandKeyPress(submission, STORY_RELAY_ACTION_KEYS.taskReady, async () => {
-    if (!isValid) {
-      showNoticeToast('无法准备', '正文超过 512 字符，请缩短后再准备');
-      return;
-    }
-    await submit(
-      '更新准备状态',
-      {
-        type: 'storyrelay.task.ready.set',
-        roundId: task.roundId,
-        stepIndex: task.stepIndex,
-        chainId: task.chainId,
-        isReady: !isReady,
-      },
-      { controlledSeat, actionKey: STORY_RELAY_ACTION_KEYS.taskReady },
-    );
-  });
+  const readyKey = commandKeyPress(
+    submission,
+    STORY_RELAY_ACTION_KEYS.taskReady,
+    async (actionKey) => {
+      if (!isValid) {
+        showNoticeToast('无法准备', '正文超过 512 字符，请缩短后再准备');
+        return;
+      }
+      await submit(
+        '更新准备状态',
+        {
+          type: 'storyrelay.task.ready.set',
+          roundId: task.roundId,
+          stepIndex: task.stepIndex,
+          chainId: task.chainId,
+          isReady: !isReady,
+        },
+        { controlledSeat, actionKey },
+      );
+    },
+  );
   const previous = task.previousEntry;
   const statusText = getSubmissionStatusText(state, task, entry?.kind, finalization);
   return (

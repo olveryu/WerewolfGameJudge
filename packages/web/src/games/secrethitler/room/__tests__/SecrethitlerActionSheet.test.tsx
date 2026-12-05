@@ -132,7 +132,8 @@ it('views first-night information through the shared confirmation and acknowledg
       effectiveSeat: seat,
       controlledSeat: null,
       submit,
-      hasPendingCommand: false,
+      submission: { isSubmitting: false, pendingActionKey: null },
+      hasPendingDurable: false,
     }),
   );
   const viewAction = result.current.actions[0];
@@ -147,13 +148,13 @@ it('views first-night information through the shared confirmation and acknowledg
     confirmLabel: '查看',
   });
   if (question?.kind !== 'confirm') throw new Error('Expected the view question');
-  act(() => question.onConfirm());
+  act(() => question.confirmKey.onClick());
   const notice = result.current.interaction;
   expect(notice).toMatchObject({ kind: 'notice', title: '坏人互认' });
   if (notice?.kind !== 'notice') throw new Error('Expected the night notice');
   expect(notice.text).toContain('仅你获准查看');
   expect(submit).not.toHaveBeenCalled();
-  await act(async () => notice.onAcknowledge());
+  await act(async () => notice.acknowledgeKey.onClick());
   expect(submit).toHaveBeenCalledWith(
     '查看夜间信息',
     expect.objectContaining({
@@ -394,7 +395,8 @@ describe('first-night portrait for the host controlling a seat', () => {
         effectiveSeat: seat,
         controlledSeat: seat,
         submit: vi.fn(async () => true),
-        hasPendingCommand: false,
+        submission: { isSubmitting: false, pendingActionKey: null },
+        hasPendingDurable: false,
       }),
     );
   }

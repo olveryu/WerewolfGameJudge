@@ -159,11 +159,11 @@ export function DecryptoRoundResult({
               fullWidth
               size="lg"
               data-testid={TESTIDS.decryptoContinue}
-              {...commandKeyPress(screen, DECRYPTO_ACTION_KEYS.roundContinue, () =>
+              {...commandKeyPress(screen, DECRYPTO_ACTION_KEYS.roundContinue, (actionKey) =>
                 screen.submit(
                   '进入下一轮',
                   { type: 'decrypto.reveal.continue', gameSequence: screen.state.gameSequence },
-                  { actionKey: DECRYPTO_ACTION_KEYS.roundContinue },
+                  { actionKey },
                 ),
               )}
             >

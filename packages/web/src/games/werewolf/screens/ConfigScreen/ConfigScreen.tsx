@@ -255,7 +255,6 @@ export function ConfigScreen({
   const dialog = nominationDialog ?? settingsDialog;
   if (dialog !== undefined) {
     const requestClose = () => {
-      if (state.isSubmitting) return;
       if (state.isDirty || settingsDialog?.rulesDirty === true) {
         confirmAction({
           label: '放弃修改？',
@@ -270,7 +269,8 @@ export function ConfigScreen({
       <PanelDialog
         open={dialog.open}
         title={nominationDialog?.title ?? '房间设置'}
-        onClose={requestClose}
+        // Leaving mid-save would drop the save's outcome: no close key and no Escape until it settles.
+        onClose={state.isSubmitting ? null : requestClose}
         onExitComplete={dialog.onExitComplete}
         dismissOnEscape
         footer={submit}

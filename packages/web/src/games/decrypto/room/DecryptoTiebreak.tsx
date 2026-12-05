@@ -52,11 +52,11 @@ export function DecryptoTiebreakSubmit({
   const opponent = otherTeam(team);
   const pastClues = pastCluesByNumber(game.history[opponent]);
   const missing = guesses.filter((word) => word.trim() === '').length;
-  const send = commandKeyPress(screen, DECRYPTO_ACTION_KEYS.tiebreakSubmit, () =>
+  const send = commandKeyPress(screen, DECRYPTO_ACTION_KEYS.tiebreakSubmit, (actionKey) =>
     screen.submit(
       '提交加赛答案',
       { type: 'decrypto.tiebreak.submit', guesses: [...guesses] },
-      { controlledSeat: screen.controlledSeat, actionKey: DECRYPTO_ACTION_KEYS.tiebreakSubmit },
+      { controlledSeat: screen.controlledSeat, actionKey },
     ),
   );
   return (
@@ -137,11 +137,11 @@ export function DecryptoTiebreakJudge({
   const words = game.keywords?.[target];
   const step = team === 'blue' ? 1 : 2;
   const count = correct.filter(Boolean).length;
-  const judge = commandKeyPress(screen, DECRYPTO_ACTION_KEYS.tiebreakJudge(team), () =>
+  const judge = commandKeyPress(screen, DECRYPTO_ACTION_KEYS.tiebreakJudge(team), (actionKey) =>
     screen.submit(
       '提交加赛判定',
       { type: 'decrypto.tiebreak.judge', team, correct: [...correct] },
-      { actionKey: DECRYPTO_ACTION_KEYS.tiebreakJudge(team) },
+      { actionKey },
     ),
   );
   // The marks edit what the judgement key sends: held while any command runs.

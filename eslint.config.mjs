@@ -88,12 +88,6 @@ const UI_STYLE_SELECTORS = [
   },
 ];
 
-/**
- * A panel's own tabs draw their bar with PanelDialogTabBar, in the panel's fixed tab row under the
- * heading (docs/DESIGN.md「浮层」): a TabList written inside a PanelDialog's content scrolls with
- * the body, or needs a sticky patch that leaves a gap above it. This catches it in the panel's own
- * file at lint time; TabList itself fails fast at render wherever it sits in a panel body.
- */
 // A press that starts async work goes through the key family's one in-flight rule
 // (packages/web/src/components/keyPress.ts): `useKeyGroup` for a screen's own requests,
 // `commandKeyPress` for a room command. A handler that fires the promise and forgets it
@@ -114,6 +108,12 @@ const KEY_PRESS_SELECTORS = [
   },
 ];
 
+/**
+ * A panel's own tabs draw their bar with PanelDialogTabBar, in the panel's fixed tab row under the
+ * heading (docs/DESIGN.md「浮层」): a TabList written inside a PanelDialog's content scrolls with
+ * the body, or needs a sticky patch that leaves a gap above it. This catches it in the panel's own
+ * file at lint time; TabList itself fails fast at render wherever it sits in a panel body.
+ */
 const PANEL_TAB_BAR_SELECTORS = [
   {
     selector:

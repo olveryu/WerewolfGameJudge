@@ -203,6 +203,7 @@ export function useAvalonRoomState(
     session,
     user,
     submitOperation,
+    submission: { isSubmitting, pendingActionKey },
     isSetup: isLobby,
     isHost,
     mySeat,
@@ -257,7 +258,8 @@ export function useAvalonRoomState(
     effectiveSeat,
     controlledSeat,
     submit,
-    hasPendingCommand: isSubmitting || entryController.connection.pendingDurableCount > 0,
+    submission: { isSubmitting, pendingActionKey },
+    hasPendingDurable: entryController.connection.pendingDurableCount > 0,
   });
   // 对局中的座位点选（湖仙 / 刺杀选人）先于默认座位语义消费点按。
   const onSeatPress = createRoomSeatPressHandler({

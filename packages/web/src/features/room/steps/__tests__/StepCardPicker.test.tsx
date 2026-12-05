@@ -22,6 +22,7 @@ function model(overrides: Partial<StepCardPickerModel> = {}): StepCardPickerMode
     selectedIndex: null,
     onSelect: vi.fn(),
     onClose: vi.fn(),
+    heldBy: false,
     confirm: null,
     ...overrides,
   };
@@ -48,12 +49,12 @@ describe('StepCardPicker', () => {
   });
 
   it('confirms the selected card inside the sheet', () => {
-    const onConfirm = vi.fn();
+    const onConfirm = vi.fn().mockResolvedValue(true);
     render(
       <StepCardPicker
         model={model({
           selectedIndex: 1,
-          confirm: { label: '确认选择', note: '选定后不可更改', isSubmitting: false, onConfirm },
+          confirm: { label: '确认选择', note: '选定后不可更改', onConfirm },
         })}
       />,
     );
@@ -64,5 +65,39 @@ describe('StepCardPicker', () => {
     expect(confirm).toHaveTextContent('确认选择');
     fireEvent.click(confirm);
     expect(onConfirm).toHaveBeenCalledOnce();
+  });
+
+  it('does not confirm again while its confirmation is in flight', () => {
+    const onConfirm = vi.fn(() => new Promise<never>(() => undefined));
+    render(
+      <StepCardPicker
+        model={model({
+          selectedIndex: 1,
+          confirm: { label: '确认选择', note: '选定后不可更改', onConfirm },
+        })}
+      />,
+    );
+    const confirm = screen.getByTestId(TESTIDS.stepCardConfirm);
+    fireEvent.click(confirm);
+    expect(confirm).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(confirm);
+    expect(onConfirm).toHaveBeenCalledOnce();
+  });
+
+  it('holds the confirm key while the room is locked by other work', () => {
+    const onConfirm = vi.fn().mockResolvedValue(true);
+    render(
+      <StepCardPicker
+        model={model({
+          selectedIndex: 1,
+          heldBy: true,
+          confirm: { label: '确认选择', note: '选定后不可更改', onConfirm },
+        })}
+      />,
+    );
+    const confirm = screen.getByTestId(TESTIDS.stepCardConfirm);
+    expect(confirm).toBeDisabled();
+    fireEvent.click(confirm);
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 });

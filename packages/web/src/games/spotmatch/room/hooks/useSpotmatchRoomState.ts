@@ -107,6 +107,7 @@ export function useSpotmatchRoomState(
     session,
     user,
     submitOperation,
+    submission: { isSubmitting, pendingActionKey },
     isSetup: isLobby,
     isHost,
     mySeat,

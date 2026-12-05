@@ -535,8 +535,11 @@ describe('FibKing room adapter', () => {
     redrawAction.state.onPress();
     abandonAction.state.onPress();
     expect(revealRound).toHaveBeenCalledTimes(1);
+    expect(revealRound).toHaveBeenCalledWith('reveal-round');
     expect(redrawRound).toHaveBeenCalledTimes(1);
+    expect(redrawRound).toHaveBeenCalledWith('redraw-round');
     expect(restartGame).toHaveBeenCalledTimes(1);
+    expect(restartGame).toHaveBeenCalledWith('restart');
     expect(revealAction.confirmation).toMatchObject({ title: '公布答案？' });
     expect(redrawAction.confirmation).toMatchObject({ title: '重新抽词？' });
     expect(abandonAction.confirmation?.body).toContain('不结算完成奖励');
@@ -656,8 +659,10 @@ describe('FibKing room adapter', () => {
     retryAction.state.onPress();
     returnLobbyAction.state.onPress();
     expect(startRound).toHaveBeenCalledTimes(1);
+    expect(startRound).toHaveBeenCalledWith('retry-preparation');
     expect(returnLobbyAction.confirmation).toMatchObject({ tone: 'danger' });
     expect(restartGame).toHaveBeenCalledTimes(1);
+    expect(restartGame).toHaveBeenCalledWith('restart');
 
     const playerActions = createFibPlayerActions({ state: failed, isHost: false, ...common });
     expect(playerActions.actions).toEqual([]);
@@ -881,7 +886,7 @@ describe('createFibRoomShellModel', () => {
     });
     expect(model.roomCode).toBe('1234');
     expect(model.capabilities).toBe(capabilities);
-    expect(model.header.onBack).toBe(onBack);
+    expect(model.header.back).toEqual({ loading: false, disabled: false, onClick: onBack });
     expect(model.header.userAction?.packCount).toBe(5);
     expect(model.connection).toBe(connection);
     expect(model.seats).toEqual({
@@ -906,7 +911,7 @@ describe('createFibRoomShellModel', () => {
       pendingActionKey: null,
       viewer: { userId: 'host', isHost: true, seat: 0 },
       capabilities: createFibRoomCapabilities({ state, isHost: true, mySeat: null, ...callbacks }),
-      onBack: vi.fn(),
+      onBack: vi.fn<() => void>(),
       onTitlePress: vi.fn(),
       onTitleLongPress: vi.fn(),
       user: { id: 'host', avatarUrl: null },

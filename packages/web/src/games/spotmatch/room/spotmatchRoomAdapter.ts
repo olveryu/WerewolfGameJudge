@@ -159,12 +159,8 @@ export function createSpotmatchHostManagement(
     const startDisabledReason = canStart
       ? null
       : seatShortageReason(state.config.numberOfPlayers, occupiedSeatCount);
-    const submitStart = () =>
-      void input.submit(
-        '开始游戏',
-        { type: 'spotmatch.game.begin' },
-        { actionKey: HOST_ACTION_KEYS.startGame },
-      );
+    const submitStart = (actionKey: string) =>
+      void input.submit('开始游戏', { type: 'spotmatch.game.begin' }, { actionKey });
     const startAction = buildStartGameAction({
       confirmation: { title: HOST_FLOW_CONFIRM.startTitle, body: '将开始本局对局' },
       onPress: submitStart,
@@ -191,7 +187,7 @@ export function createSpotmatchHostManagement(
       tone: 'danger',
       confirmLabel: '重新开始',
     },
-    onPress: () => {
+    onPress: (actionKey) => {
       void input.submit(
         '重新开始',
         {
@@ -199,7 +195,7 @@ export function createSpotmatchHostManagement(
           gameSequence: state.gameSequence,
           expectedPhase,
         },
-        { actionKey: HOST_ACTION_KEYS.restart },
+        { actionKey },
       );
     },
     isEnabled: !input.isScorePause,

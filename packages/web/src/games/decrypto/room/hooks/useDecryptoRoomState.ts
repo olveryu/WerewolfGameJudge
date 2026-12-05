@@ -111,6 +111,7 @@ export function useDecryptoRoomState(
     session,
     user,
     submitOperation,
+    submission: { isSubmitting, pendingActionKey },
     isSetup: isLobby,
     isHost,
     mySeat,

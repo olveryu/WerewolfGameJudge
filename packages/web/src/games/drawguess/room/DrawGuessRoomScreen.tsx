@@ -255,12 +255,8 @@ function DrawGuessSettleRescue({ screen }: { readonly screen: DrawGuessRoomScree
       isOverdue={screen.isOverdue}
       isHost={screen.isHost}
       // Host rescue: re-run this phase's settle; overdue detection lives in the shared hook.
-      retryKey={commandKeyPress(screen, DRAWGUESS_RETRY_SETTLE_ACTION_KEY, () =>
-        screen.submit(
-          '重新推进',
-          { type: 'drawguess.phase.retrySettle' },
-          { actionKey: DRAWGUESS_RETRY_SETTLE_ACTION_KEY },
-        ),
+      retryKey={commandKeyPress(screen, DRAWGUESS_RETRY_SETTLE_ACTION_KEY, (actionKey) =>
+        screen.submit('重新推进', { type: 'drawguess.phase.retrySettle' }, { actionKey }),
       )}
       waitingLabel="等待推进…"
     />
@@ -302,9 +298,8 @@ function DrawGuessWordSelectView({
   const isDrawer = viewModel.drawerSeat !== null && effectiveSeat === viewModel.drawerSeat;
   const drawerName = findDisplayName(viewModel, viewModel.drawerSeat) ?? '画手';
   // Choosing is the drawer's seat action: a host driving a bot drawer sends it with that seat.
-  const chooseKey = (word: string, index: number) => {
-    const actionKey = drawGuessWordChoiceActionKey(index);
-    return commandKeyPress(screen, actionKey, () =>
+  const chooseKey = (word: string, index: number) =>
+    commandKeyPress(screen, drawGuessWordChoiceActionKey(index), (actionKey) =>
       submit(
         '选择题目',
         {
@@ -316,7 +311,6 @@ function DrawGuessWordSelectView({
         { controlledSeat, actionKey },
       ),
     );
-  };
   return (
     <DrawGuessStageColumn header={<DrawGuessSettleRescue screen={screen} />}>
       {isDrawer ? (

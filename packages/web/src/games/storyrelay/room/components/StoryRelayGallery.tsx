@@ -81,8 +81,8 @@ export function StoryRelayGallery({
   // 「全部揭晓」由确认弹窗的键提交（弹窗键自己显示在途），不占页面上的键。
   const control = (type: StoryRelayGalleryCommandType, actionKey: string | null) =>
     submit('控制故事回放', { type, phaseRevision: state.phaseRevision }, { actionKey });
-  const controlKey = (actionKey: string, type: StoryRelayGalleryCommandType) =>
-    commandKeyPress(submission, actionKey, () => control(type, actionKey));
+  const controlKey = (key: string, type: StoryRelayGalleryCommandType) =>
+    commandKeyPress(submission, key, (actionKey) => control(type, actionKey));
   // The current story is fully revealed once the last segment is showing.
   const isStoryEnd = playback !== null && playback.position % storyLength === storyLength - 1;
   // 房主自救（D3 follow-up）：画廊自动推进的结算逾期时，房主可重新推进。

@@ -746,7 +746,7 @@ function buildAvalonRestartAction(input: AvalonHostManagementInput): RoomHostAct
       tone: 'danger',
       confirmLabel: '重新开始',
     },
-    onPress: () => {
+    onPress: (actionKey) => {
       void input.submit(
         '重新开始',
         {
@@ -754,7 +754,7 @@ function buildAvalonRestartAction(input: AvalonHostManagementInput): RoomHostAct
           gameSequence: state.gameSequence,
           wasEnded: state.phase.kind === 'ended',
         },
-        { actionKey: HOST_ACTION_KEYS.restart },
+        { actionKey },
       );
     },
     flight: input.flight,
@@ -775,11 +775,11 @@ function createAvalonHostTools(input: AvalonHostManagementInput): RoomHostAction
     actions.push(
       buildMarkBotsViewedAction({
         viewedNoun: '身份',
-        onPress: () => {
+        onPress: (actionKey) => {
           void input.submit(
             '标记机器人已查看',
             { type: 'avalon.bots.markAllBotsViewed' },
-            { actionKey: HOST_ACTION_KEYS.markBotsViewed },
+            { actionKey },
           );
         },
         flight: input.flight,
@@ -803,13 +803,13 @@ function createAvalonHostTools(input: AvalonHostManagementInput): RoomHostAction
           testID: TESTIDS.roomMarkBotsConfirmedButton,
         },
         input.flight,
-        () => {
+        (actionKey) => {
           void input.submit(
             '标记机器人已确认',
             {
               type: 'avalon.bots.markAllBotsGroupConfirmed',
             },
-            { actionKey: 'mark-bots-confirmed' },
+            { actionKey },
           );
         },
       ),
@@ -860,12 +860,8 @@ export function createAvalonHostManagement(
     const startDisabledReason = canStart
       ? null
       : seatShortageReason(state.config.numberOfPlayers, occupiedSeatCount);
-    const submitAssign = () =>
-      void submit(
-        '分配角色',
-        { type: 'avalon.roles.assign' },
-        { actionKey: HOST_ACTION_KEYS.assignRoles },
-      );
+    const submitAssign = (actionKey: string) =>
+      void submit('分配角色', { type: 'avalon.roles.assign' }, { actionKey });
     const assignAction = buildAssignRolesAction({
       confirmation: {
         title: HOST_FLOW_CONFIRM.assignTitle,
@@ -891,12 +887,8 @@ export function createAvalonHostManagement(
       ...progress,
       notViewedCopy: viewedProgressReason(progress.viewedCount, progress.totalSeats, '身份'),
     });
-    const submitBegin = () =>
-      void submit(
-        '开始游戏',
-        { type: 'avalon.game.begin' },
-        { actionKey: HOST_ACTION_KEYS.startGame },
-      );
+    const submitBegin = (actionKey: string) =>
+      void submit('开始游戏', { type: 'avalon.game.begin' }, { actionKey });
     const beginAction = buildStartGameAction({
       confirmation: {
         title: HOST_FLOW_CONFIRM.startTitle,

@@ -37,6 +37,8 @@ describe('host management action builders', () => {
     });
     if (action.state.kind === 'ready') action.state.onPress();
     expect(onPress).toHaveBeenCalledTimes(1);
+    // A command builder hands its own key to the press as the actionKey to submit with.
+    expect(onPress).toHaveBeenCalledWith(HOST_ACTION_KEYS.startGame);
   });
 
   it('builds the chassis assign action with the fixed vocabulary', () => {
@@ -136,6 +138,48 @@ describe('room command keys read the room flight', () => {
     expect(action.state).toEqual({ kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON });
   });
 
+  it.each([
+    [
+      'start-game',
+      (onPress: (actionKey: string) => void) => buildStartGameAction({ onPress, flight: IDLE }),
+    ],
+    [
+      'assign-roles',
+      (onPress: (actionKey: string) => void) => buildAssignRolesAction({ onPress, flight: IDLE }),
+    ],
+    [
+      'fill-bots',
+      (onPress: (actionKey: string) => void) => buildFillBotsAction({ onPress, flight: IDLE }),
+    ],
+    [
+      'clear-seats',
+      (onPress: (actionKey: string) => void) => buildClearSeatsAction({ onPress, flight: IDLE }),
+    ],
+    [
+      'restart',
+      (onPress: (actionKey: string) => void) =>
+        buildResetToLobbyAction({
+          category: 'host',
+          confirmation: { title: '重新开始？', tone: 'danger' },
+          onPress,
+          flight: IDLE,
+        }),
+    ],
+    [
+      'mark-bots-viewed',
+      (onPress: (actionKey: string) => void) =>
+        buildMarkBotsViewedAction({ viewedNoun: '身份', onPress, flight: IDLE }),
+    ],
+  ] as const)('%s hands its own key to the press as the actionKey to submit with', (key, build) => {
+    const onPress = vi.fn<(actionKey: string) => void>();
+    const action = build(onPress);
+    expect(action.key).toBe(key);
+    if (action.state.kind !== 'ready') throw new Error('[TEST] expected a ready action');
+    action.state.onPress();
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(onPress).toHaveBeenCalledWith(key);
+  });
+
   it('holds every key for a command submitted with no action key', () => {
     const action = buildStartGameAction({ onPress: () => undefined, flight: inFlight(null) });
     expect(action.state).toEqual({ kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON });
@@ -187,6 +231,8 @@ describe('command host action', () => {
     expect(action).toMatchObject({ ...descriptor, state: { kind: 'ready' } });
     if (action.state.kind === 'ready') action.state.onPress();
     expect(onPress).toHaveBeenCalledTimes(1);
+    // The descriptor's key is the one source of the actionKey the press submits with.
+    expect(onPress).toHaveBeenCalledWith('sample-action');
   });
 
   it('is busy while its own key is in flight, with no handler', () => {

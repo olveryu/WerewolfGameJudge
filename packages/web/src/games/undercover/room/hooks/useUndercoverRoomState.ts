@@ -109,6 +109,7 @@ export function useUndercoverRoomState({
     user,
     mySeat,
     submitOperation,
+    submission: { isSubmitting, pendingActionKey },
   });
   const gameDetails = useGameProfileDetails(profile.selection, '谁是卧底战绩', '本游戏局数');
   const capabilities = createUndercoverRoomCapabilities({
@@ -127,6 +128,7 @@ export function useUndercoverRoomState({
     controlledSeat: bots.controlledSeat,
     submit,
     isSubmitting,
+    pendingActionKey,
   });
   const reviewRoundId = state.phase === 'ended' ? state.round.roundId : null;
   const hasPendingReview =

@@ -81,8 +81,8 @@ export function PictionaryGalleryStage({
   // 「全部揭晓」由确认弹窗的键提交（弹窗键自己显示在途），不占页面上的键。
   const galleryCommand = (label: string, input: PictionaryCommandInput, actionKey: string | null) =>
     submit(label, createPictionaryCommand(state, input, null), { durable: true, actionKey });
-  const galleryKey = (actionKey: string, label: string, input: PictionaryCommandInput) =>
-    commandKeyPress(submission, actionKey, () => galleryCommand(label, input, actionKey));
+  const galleryKey = (key: string, label: string, input: PictionaryCommandInput) =>
+    commandKeyPress(submission, key, (actionKey) => galleryCommand(label, input, actionKey));
   // 房主自救：画廊自动推进的结算逾期时，房主可重新推进。
   const rescue = (
     <StageSettleRescue

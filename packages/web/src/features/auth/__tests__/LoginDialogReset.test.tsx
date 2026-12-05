@@ -62,6 +62,7 @@ it('holds the reset submit key while the code is being resent', async () => {
   expect(resend).toHaveAttribute('aria-busy', 'true');
   expect(resend).toHaveFocus();
   expect(screen.getByRole('button', { name: '重置密码' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '返回登录' })).toBeDisabled();
   await user.click(resend);
   expect(mocks.forgot).toHaveBeenCalledTimes(2);
   expect(mocks.reset).not.toHaveBeenCalled();

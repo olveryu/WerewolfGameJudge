@@ -107,6 +107,35 @@ describe('useKeyGroup', () => {
     );
   });
 
+  it('frees the group and fails fast when a press throws before returning its work', () => {
+    const failure = new Error('bug');
+    const bind = vi.fn<(onClick: () => void) => void>();
+    const remove = vi.fn(() => Promise.resolve());
+    function Throwing({ onBind }: { onBind: (onClick: () => void) => void }) {
+      const keys = useKeyGroup<'save' | 'remove'>('测试组');
+      const press = keys.key('save', '保存', () => {
+        throw failure;
+      });
+      useEffect(() => onBind(press.onClick));
+      return (
+        <>
+          <Button {...press}>保存</Button>
+          <Button {...keys.key('remove', '删除', remove)}>删除</Button>
+        </>
+      );
+    }
+    render(<Throwing onBind={bind} />);
+    const press = bind.mock.calls[0]?.[0];
+    if (press === undefined) throw new Error('Expected the idle handler');
+    expect(() => act(() => press())).toThrow(failure);
+    expect(error).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ scope: '测试组', key: 'save', error: failure }),
+    );
+    expect(screen.getByRole('button', { name: '删除' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '保存' })).not.toHaveAttribute('aria-busy');
+  });
+
   it('binds a form: Enter and the submit key run the submission once while it is in flight', async () => {
     const user = userEvent.setup();
     const work = deferred();

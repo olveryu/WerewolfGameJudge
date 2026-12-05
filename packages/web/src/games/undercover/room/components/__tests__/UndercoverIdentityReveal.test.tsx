@@ -37,7 +37,7 @@ function controls(
     begin: notInReveal,
     isSelecting: false,
     selectedSeat: null,
-    reveal: notInReveal,
+    revealKey: { loading: false, disabled: false, onClick: notInReveal },
     selectSeat: notInReveal,
     cancelRevelation: notInReveal,
     start: notInReveal,

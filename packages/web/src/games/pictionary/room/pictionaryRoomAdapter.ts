@@ -142,8 +142,8 @@ interface PictionaryHostManagementInput {
   >;
   /** The shared review entry; present once the round ended. */
   readonly review: RoomReviewEntry | null;
-  readonly startRound: () => void;
-  readonly restartRound: () => void;
+  readonly startRound: (actionKey: string) => void;
+  readonly restartRound: (actionKey: string) => void;
 }
 
 /** Assembles the Pictionary host panel for the current phase. Host gating belongs to the shell factory. */

@@ -67,7 +67,17 @@ export function useKeyGroup<TKey extends string>(
     }
     pendingRef.current = key;
     setPending(key);
-    void onPress()
+    let work: Promise<unknown>;
+    try {
+      work = onPress();
+    } catch (error: unknown) {
+      // A press that throws before it returns its promise is a bug: free the group, then fail fast.
+      pendingRef.current = null;
+      setPending(null);
+      keyGroupLog.error('key press threw before starting its work', { scope, key, label, error });
+      throw error;
+    }
+    void work
       .catch((error: unknown) => {
         keyGroupLog.warn('key press rejected; the group is free again', {
           scope,

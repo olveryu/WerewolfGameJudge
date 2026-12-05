@@ -226,7 +226,7 @@ function bottomMessage(state: DrawGuessState, audience: RoomViewerAudience): str
     pendingActionKey: null,
     viewer,
     capabilities: capabilities(),
-    onBack: vi.fn(),
+    onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
     onTitleLongPress: vi.fn(),
     user: { id: viewer.userId, avatarUrl: null },

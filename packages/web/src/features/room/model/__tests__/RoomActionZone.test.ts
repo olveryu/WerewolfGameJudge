@@ -285,8 +285,7 @@ describe('buildRoomActionZone', () => {
       isResult: true,
       title: '查验结果',
       text: '5号是好人',
-      isSubmitting: false,
-      onAcknowledge: press,
+      acknowledgeKey: { loading: false, disabled: false, onClick: press },
     };
     const withActions = input({
       interaction,

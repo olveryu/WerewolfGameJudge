@@ -60,8 +60,10 @@ describe('Werewolf host entry submission', () => {
         await confirmation;
       });
       const restored = screen.getByTestId(TESTIDS.roomFillBotsButton);
-      expect(restored).toHaveAttribute('aria-busy', 'false');
+      // The shared key draws an idle row with no busy state at all (Pressable / keyPress).
+      expect(restored).not.toHaveAttribute('aria-busy');
       expect(restored).not.toHaveAttribute('aria-disabled');
+      expect(restored).toBeEnabled();
     } finally {
       detachAlerts();
     }

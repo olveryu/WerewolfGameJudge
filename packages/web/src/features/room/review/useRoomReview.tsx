@@ -21,6 +21,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 
+import { type KeyGroup, useKeyGroup } from '@/components/useKeyGroup';
 import type { DispatchOutcome } from '@/platform/realtime/types';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
@@ -46,7 +47,11 @@ import {
 import { formatReviewShareTitle } from './reviewCopy';
 import type { RoomReviewEntry } from './roomReviewActions';
 import type { RoomReviewContribution, RoomReviewDocument, RoomReviewSharing } from './types';
-import { type RoomReviewExport, useRoomReviewExport } from './useRoomReviewExport';
+import {
+  type RoomReviewExport,
+  type RoomReviewExportReadiness,
+  useRoomReviewExport,
+} from './useRoomReviewExport';
 
 export interface UseRoomReviewInput<TState, TCommand extends ReviewCompleteCommand> {
   readonly contribution: RoomReviewContribution<TState>;
@@ -134,53 +139,57 @@ function findFailedImagePage(
   return index < 0 ? null : index;
 }
 
+type ReviewShareKey = 'all' | 'page';
+
 function resolveShareControls(input: {
-  readonly document: RoomReviewDocument;
   readonly pageIndex: number;
   readonly allPages: readonly number[];
   readonly sharing: RoomReviewSharing;
   readonly failedImagePage: number | null;
+  readonly readiness: RoomReviewExportReadiness | null;
   readonly exporter: RoomReviewExport;
+  readonly keys: KeyGroup<ReviewShareKey>;
+  readonly pageCount: number;
 }): RoomReviewShareControls {
-  const { document, pageIndex, allPages, sharing, failedImagePage, exporter } = input;
+  const { pageIndex, allPages, sharing, failedImagePage, readiness, exporter, keys } = input;
   if (!sharing.isAllowed) return { kind: 'denied', reason: sharing.reason };
-  if (exporter.run !== null) {
-    return {
-      kind: 'running',
-      status: formatReviewShareRun(exporter.run),
-      onCancel: exporter.cancel,
-    };
-  }
-  if (exporter.isSharing) return { kind: 'busy', status: '正在打开分享…' };
-  if (failedImagePage !== null) {
+  if (!exporter.isSharing && failedImagePage !== null) {
     return {
       kind: 'blocked',
       reason:
-        document.pages.length === 1
+        input.pageCount === 1
           ? '有图片加载失败，点击图片重试后再分享'
           : `第 ${failedImagePage + 1} 页有图片加载失败，点击图片重试后再分享`,
     };
   }
-  const readiness = exporter.readiness(allPages);
-  switch (readiness.kind) {
-    case 'idle':
-      return { kind: 'busy', status: '正在准备…' };
-    case 'capturing':
-      return {
-        kind: 'busy',
-        status:
-          readiness.progress === null
+  const preparing =
+    exporter.isSharing || readiness === null
+      ? null
+      : readiness.kind === 'idle'
+        ? '正在准备…'
+        : readiness.kind === 'capturing'
+          ? readiness.progress === null
             ? '正在准备…'
-            : `正在生成 ${readiness.progress.done}/${readiness.progress.total}`,
-      };
-    case 'ready':
-    case 'failed':
-      return {
-        kind: 'ready',
-        onShareAll: () => void exporter.share(allPages),
-        onSharePage: allPages.length > 1 ? () => void exporter.share([pageIndex]) : null,
-      };
-  }
+            : `正在生成 ${readiness.progress.done}/${readiness.progress.total}`
+          : null;
+  return {
+    kind: 'available',
+    // exporter.share presents its own failures and never rejects (a rejection is a bug, logged
+    // by the group).
+    shareAllKey: keys.key('all', '保存／分享全部', () => exporter.share(allPages)),
+    sharePageKey:
+      allPages.length > 1
+        ? keys.key('page', '仅分享本页', () => exporter.share([pageIndex]))
+        : null,
+    preparing,
+    status:
+      exporter.run !== null
+        ? formatReviewShareRun(exporter.run)
+        : exporter.isSharing
+          ? '正在打开分享…'
+          : null,
+    onCancel: exporter.run !== null ? exporter.cancel : null,
+  };
 }
 
 export function useRoomReview<
@@ -262,21 +271,29 @@ export function useRoomReview<
     return exporter.share(allPages);
   }, [allPages, exporter, sharedDocument]);
 
+  const readiness =
+    openPageIndex !== null && sharedDocument !== null && failedImagePage === null
+      ? exporter.readiness(allPages)
+      : null;
+  // The share keys own their presses; a share no key started (shareAll) or a background capture
+  // holds them.
+  const shareKeys = useKeyGroup<ReviewShareKey>('复盘分享', {
+    heldBy: exporter.isSharing || readiness?.kind === 'idle' || readiness?.kind === 'capturing',
+  });
   const shareControls =
     openPageIndex === null || document === null || availability.kind !== 'available'
       ? null
       : resolveShareControls({
-          document,
           pageIndex: openPageIndex,
           allPages,
           sharing: availability.sharing,
           failedImagePage,
+          readiness,
           exporter,
+          keys: shareKeys,
+          pageCount: document.pages.length,
         });
-  const readinessKind =
-    shareControls !== null && sharedDocument !== null && failedImagePage === null
-      ? exporter.readiness(allPages).kind
-      : null;
+  const readinessKind = readiness?.kind ?? null;
   const { prepare } = exporter;
   useEffect(() => {
     if (readinessKind === 'idle') prepare(allPages);

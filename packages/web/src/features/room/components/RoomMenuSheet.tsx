@@ -8,6 +8,7 @@ import './RoomMenuSheet.css';
 import { useId } from 'react';
 
 import { IonIcon } from '@/components/icons/IonIcon';
+import type { KeyPress } from '@/components/keyPress';
 import { PickerSheet } from '@/components/PickerSheet';
 import { Pressable } from '@/components/Pressable';
 import { Spinner } from '@/components/Spinner';
@@ -16,9 +17,7 @@ import { ACTION_UNAVAILABLE_FALLBACK_REASON } from '@/features/room/model/RoomAc
 import type { RoomMenuModel, RoomMenuRow } from '@/features/room/model/RoomMenu';
 import { TESTIDS } from '@/testids';
 
-function runMenuRow(row: RoomMenuRow): void {
-  if (row.state.kind !== 'ready') return;
-  const { onPress } = row.state;
+function runMenuRow(row: RoomMenuRow, onPress: () => void): void {
   if (row.confirmation === null) {
     onPress();
     return;
@@ -32,6 +31,35 @@ function runMenuRow(row: RoomMenuRow): void {
   });
 }
 
+/**
+ * The row as a key of the room's single-flight group: its state is already resolved from the room
+ * submission (`resolveCommandActionState`), busy while its own command runs and blocked otherwise.
+ */
+function menuRowPress(row: RoomMenuRow, onClose: () => void): KeyPress {
+  const { state } = row;
+  switch (state.kind) {
+    case 'ready':
+      return {
+        loading: false,
+        disabled: false,
+        onClick: () => {
+          onClose();
+          runMenuRow(row, state.onPress);
+        },
+      };
+    case 'busy':
+    case 'blocked':
+      return {
+        loading: state.kind === 'busy',
+        disabled: state.kind === 'blocked',
+        // A busy key swallows its presses and a disabled one gets none (keyPress.ts).
+        onClick: () => {
+          throw new Error(`[FAIL-FAST] Menu row ${row.id} pressed while ${state.kind}`);
+        },
+      };
+  }
+}
+
 function MenuRow({ row, onClose }: { readonly row: RoomMenuRow; readonly onClose: () => void }) {
   const reasonId = useId();
   const { state } = row;
@@ -42,16 +70,10 @@ function MenuRow({ row, onClose }: { readonly row: RoomMenuRow; readonly onClose
     <li className="room-menu-row">
       <Pressable
         fullWidth
-        aria-busy={isBusy}
-        aria-disabled={reason === null && !isBusy ? undefined : true}
+        {...menuRowPress(row, onClose)}
         aria-describedby={reason === null ? undefined : reasonId}
         aria-haspopup={row.opensDialog || row.confirmation !== null ? 'dialog' : undefined}
         data-testid={row.testID}
-        onClick={() => {
-          if (state.kind !== 'ready') return;
-          onClose();
-          runMenuRow(row);
-        }}
       >
         <span className="room-menu-row-face" data-tone={row.tone} data-available={reason === null}>
           {isBusy ? (

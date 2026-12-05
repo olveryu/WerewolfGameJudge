@@ -183,7 +183,7 @@ function bottomFor(status: GameStatus, audience: RoomViewerAudience): { message:
       shareImage: vi.fn(async () => undefined),
     },
     onSeatPress: vi.fn(),
-    onBack: vi.fn(),
+    onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
     onTitleLongPress: vi.fn(),
     user: { id: viewer.userId, avatarUrl: null },

@@ -28,11 +28,7 @@ import { TESTIDS } from '@/testids';
 
 import type { ToolboxRoomSession } from '../model/ToolboxRoomSession';
 import { ToolboxGuide } from '../screens/ToolboxGuideScreen';
-import {
-  TOOLBOX_DICE_ACTION_KEYS,
-  ToolboxDiceDialog,
-  toolboxDiceHoldActionKey,
-} from './ToolboxDiceCup';
+import { ToolboxDiceDialog } from './ToolboxDiceCup';
 import { createToolboxIdentityBoardSections, toToolboxIdentityIntro } from './toolboxIdentityBoard';
 import { ToolboxIdentityViewDialog } from './ToolboxIdentityPanel';
 import { describeToolboxSettings } from './toolboxRoomAdapter';
@@ -171,12 +167,11 @@ function ToolboxLiveRoster({ screen }: { readonly screen: ToolboxRoomScreenState
       viewerId={view.viewerUserId}
       isHost={view.hostUserId === view.viewerUserId}
       isLocked={view.phase.kind === 'active' || screen.isLocked}
-      removeKey={(userId) => {
-        const actionKey = `toolbox-seat-remove-${userId}`;
-        return commandKeyPress(screen.submission, actionKey, () =>
+      removeKey={(userId) =>
+        commandKeyPress(screen.submission, `toolbox-seat-remove-${userId}`, (actionKey) =>
           screen.submit('移出座位', { type: 'toolbox.seat.remove', userId }, { actionKey }),
-        );
-      }}
+        )
+      }
     />
   );
 }
@@ -205,18 +200,18 @@ function ToolboxDialogs({ screen }: { readonly screen: ToolboxRoomScreenState })
           isLocked={isLocked}
           submission={submission}
           onClose={closeDialog}
-          onRoll={() =>
+          onRoll={(actionKey) =>
             submit(
               '摇骰',
               { type: 'toolbox.dice.roll', instanceId, cupVersion: cup.version },
-              { actionKey: TOOLBOX_DICE_ACTION_KEYS.roll },
+              { actionKey },
             )
           }
-          onReveal={() =>
+          onReveal={(actionKey) =>
             submit(
               '掀开骰盅',
               { type: 'toolbox.dice.reveal', instanceId, cupVersion: cup.version },
-              { actionKey: TOOLBOX_DICE_ACTION_KEYS.reveal },
+              { actionKey },
             )
           }
           onSetCount={(count, actionKey) =>
@@ -226,11 +221,11 @@ function ToolboxDialogs({ screen }: { readonly screen: ToolboxRoomScreenState })
               { actionKey },
             )
           }
-          onToggleHold={(dieId) =>
+          onToggleHold={(dieId, actionKey) =>
             submit(
               '固定骰子',
               { type: 'toolbox.dice.toggleHold', instanceId, dieId, cupVersion: cup.version },
-              { actionKey: toolboxDiceHoldActionKey(dieId) },
+              { actionKey },
             )
           }
         />

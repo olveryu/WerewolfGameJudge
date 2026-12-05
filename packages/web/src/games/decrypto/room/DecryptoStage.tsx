@@ -33,11 +33,11 @@ import {
 import type { DecryptoRoomScreenState } from './hooks/useDecryptoRoomState';
 
 function Preparing({ screen }: { readonly screen: DecryptoRoomScreenState }) {
-  const abort = commandKeyPress(screen, DECRYPTO_ACTION_KEYS.restart, () =>
+  const abort = commandKeyPress(screen, DECRYPTO_ACTION_KEYS.restart, (actionKey) =>
     screen.submit(
       '中止本局',
       { type: 'decrypto.game.restart', gameSequence: screen.state.gameSequence, wasEnded: false },
-      { actionKey: DECRYPTO_ACTION_KEYS.restart },
+      { actionKey },
     ),
   );
   return (

@@ -9,6 +9,7 @@
 
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 
+import type { KeyPress } from '@/components/keyPress';
 import type { RolePortraitImage } from '@/components/RolePortrait';
 
 import { resolveHostTaskView, type RoomHostTaskView } from './resolveHostTaskView';
@@ -79,8 +80,12 @@ export type RoomZoneInteraction =
       readonly body: string | null;
       readonly tone: 'default' | 'danger';
       readonly confirmLabel: string;
-      readonly isSubmitting: boolean;
-      readonly onConfirm: () => void;
+      /**
+       * The answering key, bound to whoever owns its work (the room submission through
+       * `commandKeyPress`, or a key group): busy while its own work runs, held while other work
+       * does. Cancel waits with it.
+       */
+      readonly confirmKey: KeyPress;
       readonly onCancel: () => void;
     }
   | {
@@ -90,8 +95,8 @@ export type RoomZoneInteraction =
       readonly isResult: boolean;
       readonly title: string;
       readonly text: string;
-      readonly isSubmitting: boolean;
-      readonly onAcknowledge: () => void;
+      /** 「知道了」, bound like `confirmKey`. */
+      readonly acknowledgeKey: KeyPress;
     }
   | {
       readonly kind: 'selecting';

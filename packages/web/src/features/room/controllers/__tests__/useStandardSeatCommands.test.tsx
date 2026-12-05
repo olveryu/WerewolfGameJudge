@@ -92,6 +92,7 @@ describe('useRoomSetupController', () => {
           isRoomFull: false,
           configureGame,
           shareRoom,
+          submission: { isSubmitting: false, pendingActionKey: null },
           submitOperation: async (_label, operation) => {
             await operation();
             return true;
@@ -121,10 +122,12 @@ describe('useRoomSetupController', () => {
     const viewProfile = result.current.capabilities.canViewProfiles;
     if (!viewProfile.isAllowed) throw new Error('Expected profile capability in setup');
     act(() => viewProfile.execute(target));
-    expect(result.current.profile.selection).toEqual({
+    expect(result.current.profile.selection).toMatchObject({
       target,
       isSelf: false,
-      pendingCommand: null,
+      isHeld: false,
+      kickKey: { loading: false, disabled: false },
+      leaveKey: null,
     });
     act(() => result.current.profile.close());
 

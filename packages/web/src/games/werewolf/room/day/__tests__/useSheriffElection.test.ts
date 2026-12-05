@@ -96,7 +96,7 @@ describe('useSheriffElection', () => {
 
     let votePromise!: Promise<void>;
     act(() => {
-      votePromise = result.current!.vote(0);
+      votePromise = result.current!.vote(0, 'sheriff-vote:0');
     });
     expect(submit).toHaveBeenCalledWith(
       '竞选投票',
@@ -136,13 +136,17 @@ describe('useSheriffElection', () => {
 
   it('routes each action to its command', async () => {
     const { result, submit } = renderElection(dayState(REGISTRATION));
-    await act(() => result.current!.register());
-    await act(() => result.current!.cancelRegistration());
-    await act(() => result.current!.withdraw());
-    expect(submit.mock.calls.map(([label, command]) => [label, command.type])).toEqual([
-      ['报名上警', 'werewolf.sheriff.register'],
-      ['撤回报名', 'werewolf.sheriff.cancelRegistration'],
-      ['退水', 'werewolf.sheriff.withdraw'],
+    await act(() => result.current!.register('sheriff-register'));
+    await act(() => result.current!.cancelRegistration('sheriff-cancel-registration'));
+    await act(() => result.current!.withdraw('sheriff-withdraw'));
+    expect(submit.mock.calls).toEqual([
+      ['报名上警', { type: 'werewolf.sheriff.register' }, { actionKey: 'sheriff-register' }],
+      [
+        '撤回报名',
+        { type: 'werewolf.sheriff.cancelRegistration' },
+        { actionKey: 'sheriff-cancel-registration' },
+      ],
+      ['退水', { type: 'werewolf.sheriff.withdraw' }, { actionKey: 'sheriff-withdraw' }],
     ]);
   });
 
@@ -157,8 +161,8 @@ describe('useSheriffElection', () => {
         speakingDirection: 'clockwise',
       }),
     );
-    await act(() => result.current!.advance());
-    await act(() => result.current!.endBySelfDestruct());
+    await act(() => result.current!.advance('sheriff-advance'));
+    await act(() => result.current!.endBySelfDestruct('sheriff-self-destruct'));
     expect(submit.mock.calls).toEqual([
       ['推进竞选', { type: 'werewolf.sheriff.advance' }, { actionKey: 'sheriff-advance' }],
       [
@@ -173,7 +177,7 @@ describe('useSheriffElection', () => {
     const submit = submitMock(() => Promise.reject(new Error('session closed')));
     const { result } = renderElection(dayState(REGISTRATION), submit);
     await act(async () => {
-      await expect(result.current!.register()).rejects.toThrow('session closed');
+      await expect(result.current!.register('sheriff-register')).rejects.toThrow('session closed');
     });
     expect(submit).toHaveBeenCalledWith(
       '报名上警',

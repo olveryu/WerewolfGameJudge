@@ -1,11 +1,16 @@
 /** Builds the shared room header model from header primitives. */
 
+import type { KeyPress } from '@/components/keyPress';
 import { countUnopenedPacks, type PackBalances } from '@/features/gacha/model/unopenedPacks';
 
 import type { RoomHeaderModel } from './RoomShellModel';
 
 export interface BuildRoomHeaderModelInput {
-  readonly onBack: () => void;
+  /**
+   * The leave-room key: a plain handler when leaving only navigates (the key is always idle), or
+   * the room key (`commandKeyPress`) when leaving submits a room command.
+   */
+  readonly onBack: (() => void) | KeyPress;
   readonly onTitlePress: () => void;
   readonly onTitleLongPress: () => void;
   readonly user: { readonly id: string; readonly avatarUrl?: string | null } | null;
@@ -22,7 +27,10 @@ export interface BuildRoomHeaderModelInput {
  */
 export function buildRoomHeaderModel(input: BuildRoomHeaderModelInput): RoomHeaderModel {
   return {
-    onBack: input.onBack,
+    back:
+      typeof input.onBack === 'function'
+        ? { loading: false, disabled: false, onClick: input.onBack }
+        : input.onBack,
     onTitlePress: input.onTitlePress,
     onTitleLongPress: input.onTitleLongPress,
     userAction: {

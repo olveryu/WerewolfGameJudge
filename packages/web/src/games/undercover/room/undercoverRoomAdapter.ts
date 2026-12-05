@@ -244,7 +244,7 @@ export function createUndercoverHostManagement(
           tone: 'danger',
           confirmLabel: '重新开始',
         },
-        onPress: () => void controls.restart(),
+        onPress: (actionKey) => void controls.restart(actionKey),
         flight: input.flight,
       }),
     );

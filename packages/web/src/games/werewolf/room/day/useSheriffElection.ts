@@ -53,17 +53,18 @@ export interface SheriffElectionPanelModel {
   readonly remainingSeconds: number | null;
   /** The room's command in flight; every election key reads it (busy / blocked / idle). */
   readonly flight: RoomCommandFlight;
-  readonly register: () => Promise<void>;
-  readonly cancelRegistration: () => Promise<void>;
-  readonly withdraw: () => Promise<void>;
-  readonly vote: (targetSeat: number | null) => Promise<void>;
+  /** Each election command submits under the `actionKey` its key hands it. */
+  readonly register: (actionKey: string) => Promise<void>;
+  readonly cancelRegistration: (actionKey: string) => Promise<void>;
+  readonly withdraw: (actionKey: string) => Promise<void>;
+  readonly vote: (targetSeat: number | null, actionKey: string) => Promise<void>;
   /**
    * The ballot key for `targetSeat` (null = abstain), bound to the room's flight: busy while its
    * own vote runs, held while any other room command runs.
    */
   readonly voteKey: (targetSeat: number | null) => KeyPress;
-  readonly advance: () => Promise<void>;
-  readonly endBySelfDestruct: () => Promise<void>;
+  readonly advance: (actionKey: string) => Promise<void>;
+  readonly endBySelfDestruct: (actionKey: string) => Promise<void>;
 }
 
 interface UseSheriffElectionInput {
@@ -101,55 +102,48 @@ export function useSheriffElection(
     [effectiveSeat, gameState, isHost],
   );
 
+  // Every election command submits under the `actionKey` its key hands it (commandKeyPress /
+  // the room action's key): one source, computed once at the key by `sheriffActionKey`.
   const executeCommand = useCallback(
-    async (
-      action: SheriffElectionCommand,
-      label: string,
-      command: WerewolfPublicCommand,
-    ): Promise<void> => {
-      await submit(label, command, { actionKey: sheriffActionKey(action) });
+    async (actionKey: string, label: string, command: WerewolfPublicCommand): Promise<void> => {
+      await submit(label, command, { actionKey });
     },
     [submit],
   );
 
   const register = useCallback(
-    () => executeCommand({ kind: 'register' }, '报名上警', { type: 'werewolf.sheriff.register' }),
+    (actionKey: string) =>
+      executeCommand(actionKey, '报名上警', { type: 'werewolf.sheriff.register' }),
     [executeCommand],
   );
   const cancelRegistration = useCallback(
-    () =>
-      executeCommand({ kind: 'cancelRegistration' }, '撤回报名', {
-        type: 'werewolf.sheriff.cancelRegistration',
-      }),
+    (actionKey: string) =>
+      executeCommand(actionKey, '撤回报名', { type: 'werewolf.sheriff.cancelRegistration' }),
     [executeCommand],
   );
   const withdraw = useCallback(
-    () => executeCommand({ kind: 'withdraw' }, '退水', { type: 'werewolf.sheriff.withdraw' }),
+    (actionKey: string) => executeCommand(actionKey, '退水', { type: 'werewolf.sheriff.withdraw' }),
     [executeCommand],
   );
   const vote = useCallback(
-    (targetSeat: number | null) =>
-      executeCommand({ kind: 'vote', targetSeat }, '竞选投票', {
-        type: 'werewolf.sheriff.vote',
-        targetSeat,
-      }),
+    (targetSeat: number | null, actionKey: string) =>
+      executeCommand(actionKey, '竞选投票', { type: 'werewolf.sheriff.vote', targetSeat }),
     [executeCommand],
   );
   const advance = useCallback(
-    () => executeCommand({ kind: 'advance' }, '推进竞选', { type: 'werewolf.sheriff.advance' }),
+    (actionKey: string) =>
+      executeCommand(actionKey, '推进竞选', { type: 'werewolf.sheriff.advance' }),
     [executeCommand],
   );
   const endBySelfDestruct = useCallback(
-    () =>
-      executeCommand({ kind: 'endBySelfDestruct' }, '自爆结束竞选', {
-        type: 'werewolf.sheriff.endBySelfDestruct',
-      }),
+    (actionKey: string) =>
+      executeCommand(actionKey, '自爆结束竞选', { type: 'werewolf.sheriff.endBySelfDestruct' }),
     [executeCommand],
   );
   const voteKey = useCallback(
     (targetSeat: number | null): KeyPress =>
-      commandKeyPress(flight, sheriffActionKey({ kind: 'vote', targetSeat }), () =>
-        vote(targetSeat),
+      commandKeyPress(flight, sheriffActionKey({ kind: 'vote', targetSeat }), (actionKey) =>
+        vote(targetSeat, actionKey),
       ),
     [flight, vote],
   );

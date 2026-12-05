@@ -50,6 +50,9 @@ import {
 } from '../fibRoomAdapter';
 import { getFibRoomCommandFailureMessage } from '../fibRoomCommandFailureMessage';
 
+/** The guesser's pick: the `actionKey` its zone confirmation submits with (commandKeyPress). */
+const FIB_GUESS_ACTION_KEY = 'fibking-guess';
+
 interface UseFibRoomScreenStateParams {
   readonly room: GameRoomScreenProps<'fibking'>['room'];
   readonly entryReason: GameRoomScreenProps<'fibking'>['entryReason'];
@@ -125,6 +128,7 @@ export function useFibRoomState({
     user,
     mySeat,
     submitOperation,
+    submission: { isSubmitting, pendingActionKey },
   });
   const gameDetails = useGameProfileDetails(profile.selection, '瞎掰王战绩', '本游戏轮数');
   const { share, titleActions, gachaStatus } = useRoomPresentationController({
@@ -169,38 +173,28 @@ export function useFibRoomState({
   }, [isPublicSurface, roleViewing, roundView]);
 
   // ── 房主流程 ──
-  const startRound = () => {
+  const startRound = (actionKey: string) => {
     const label =
       state.phase === 'ended'
         ? '再来一局'
         : state.phase === 'preparationFailed'
           ? '重新准备'
           : '分配角色';
-    void submit(
-      label,
-      { type: 'fibking.roles.assign' },
-      {
-        actionKey: state.phase === 'preparationFailed' ? 'retry-preparation' : 'assign-roles',
-      },
-    );
+    void submit(label, { type: 'fibking.roles.assign' }, { actionKey });
   };
-  const beginRound = () => {
-    void submit('开始游戏', { type: 'fibking.game.begin' }, { actionKey: 'start-game' });
+  const beginRound = (actionKey: string) => {
+    void submit('开始游戏', { type: 'fibking.game.begin' }, { actionKey });
   };
-  const markAllBotsViewed = () => {
-    void submit(
-      '标记机器人已查看',
-      { type: 'fibking.bots.markAllBotsViewed' },
-      { actionKey: 'mark-bots-viewed' },
-    );
+  const markAllBotsViewed = (actionKey: string) => {
+    void submit('标记机器人已查看', { type: 'fibking.bots.markAllBotsViewed' }, { actionKey });
   };
-  const revealRound = () => {
-    void submit('公布答案', { type: 'fibking.round.reveal' }, { actionKey: 'reveal-round' });
+  const revealRound = (actionKey: string) => {
+    void submit('公布答案', { type: 'fibking.round.reveal' }, { actionKey });
   };
-  const redrawRound = () => {
-    void submit('重新抽词', { type: 'fibking.roles.assign' }, { actionKey: 'redraw-round' });
+  const redrawRound = (actionKey: string) => {
+    void submit('重新抽词', { type: 'fibking.roles.assign' }, { actionKey });
   };
-  const restartGame = () => {
+  const restartGame = (actionKey: string) => {
     if (state.phase === 'lobby') throw new Error('Cannot restart FibKing from the lobby');
     const roundId =
       state.phase === 'preparing'
@@ -215,7 +209,7 @@ export function useFibRoomState({
         roundId,
         wasEnded: state.phase === 'ended',
       },
-      { actionKey: 'restart' },
+      { actionKey },
     );
   };
 
@@ -225,16 +219,20 @@ export function useFibRoomState({
     state.phase === 'ongoing' && state.round !== null
       ? `${state.round.roundId}:${state.round.guesses.length}`
       : 'no-round';
-  const guessConfirmation = useZoneConfirmation(guessAnchorKey);
+  const guessConfirmation = useZoneConfirmation(guessAnchorKey, { isSubmitting, pendingActionKey });
   const guessSeat = (seat: number) => {
     guessConfirmation.ask({
       context: '大聪明选人',
       title: `指认${formatSeat(seat)}为老实人？`,
       body: '选择后将公开该座位的身份；选中老实人将直接结束本轮。',
       confirmLabel: '确认指认',
-      onConfirm: async () => {
-        await submit('大聪明选人', { type: 'fibking.round.guess', seat }, { actionKey: null });
-      },
+      actionKey: FIB_GUESS_ACTION_KEY,
+      onConfirm: (actionKey) =>
+        submit(
+          '大聪明选人',
+          { type: 'fibking.round.guess', seat },
+          { actionKey, transportFailure: 'toastAndRethrow' },
+        ),
     });
   };
   // 资格 = 已入座且尚未被猜过的座位；选人模式内不合资格的点按静默吞掉。

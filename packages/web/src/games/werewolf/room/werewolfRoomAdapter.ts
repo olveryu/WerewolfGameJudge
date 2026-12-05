@@ -93,8 +93,8 @@ interface WerewolfCapabilitiesInput {
   readonly requestMoveSeat: (seat: number) => void;
   readonly leaveSeat: () => void;
   readonly kickSeat: (seat: number) => void;
-  readonly clearSeats: () => void;
-  readonly fillBots: () => void;
+  readonly clearSeats: (actionKey: string) => void;
+  readonly fillBots: (actionKey: string) => void;
   readonly configureGame: () => void;
   readonly openProfile: (target: RoomProfileTarget) => void;
   readonly takeOverBots: RoomCapability<readonly [seat: number]>;
@@ -527,12 +527,13 @@ interface WerewolfRoomShellModelInput extends Pick<
   readonly playerActions: RoomPlayerActionModel;
   readonly sheriffElectionPanel: SheriffElectionPanelModel | null;
   readonly panelFlow: PanelFlowProgress;
-  readonly onHostControl: (action: WerewolfHostControlAction) => void;
+  readonly onHostControl: (action: WerewolfHostControlAction, actionKey: string) => void;
   readonly hostControlConfirmations: Readonly<
     Record<WerewolfHostControlAction, RoomActionConfirmation>
   >;
-  readonly onMarkAllBotsViewed: () => void;
-  readonly onMarkAllBotsGroupConfirmed: () => void;
+  readonly onMarkAllBotsViewed: (actionKey: string) => void;
+  /** Submits under the `actionKey` the host key hands it. */
+  readonly onMarkAllBotsGroupConfirmed: (actionKey: string) => void;
   readonly onMusicSettings: () => void;
   readonly review: RoomReviewEntry | null;
   readonly onGrantReviewAccess: () => void;

@@ -203,11 +203,11 @@ function buildDecryptoRestartAction(input: DecryptoHostManagementInput): RoomHos
       tone: 'danger',
       confirmLabel: '重新开始',
     },
-    onPress: () =>
+    onPress: (actionKey) =>
       void input.submit(
         '重新开始',
         { type: 'decrypto.game.restart', gameSequence: state.gameSequence, wasEnded },
-        { actionKey: HOST_ACTION_KEYS.restart },
+        { actionKey },
       ),
     flight: input.flight,
   });
@@ -236,12 +236,8 @@ export function createDecryptoHostManagement(
     const startDisabledReason = canStart
       ? null
       : seatShortageReason(state.config.numberOfPlayers, occupiedSeatCount);
-    const submitStart = () =>
-      void input.submit(
-        '开始游戏',
-        { type: 'decrypto.game.begin' },
-        { actionKey: HOST_ACTION_KEYS.startGame },
-      );
+    const submitStart = (actionKey: string) =>
+      void input.submit('开始游戏', { type: 'decrypto.game.begin' }, { actionKey });
     const startAction = buildStartGameAction({
       confirmation: { title: HOST_FLOW_CONFIRM.startTitle, body: '将开始本局对局' },
       onPress: submitStart,

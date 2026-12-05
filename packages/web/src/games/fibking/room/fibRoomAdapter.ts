@@ -95,8 +95,8 @@ interface FibCapabilitiesInput {
   readonly requestMoveSeat: (seat: number) => void;
   readonly leaveSeat: () => void;
   readonly kickSeat: (seat: number) => void;
-  readonly clearSeats: () => void;
-  readonly fillBots: () => void;
+  readonly clearSeats: (actionKey: string) => void;
+  readonly fillBots: (actionKey: string) => void;
   readonly configureGame: () => void;
   readonly openProfile: (target: RoomProfileTarget) => void;
   readonly takeOverBots: RoomCapability<readonly [seat: number]>;
@@ -201,12 +201,12 @@ interface FibHostManagementInput {
     RoomCapabilities,
     'canConfigureGame' | 'canClearSeats' | 'canFillBots' | 'canShareRoom'
   >;
-  readonly startRound: () => void;
-  readonly markAllBotsViewed: () => void;
-  readonly beginRound: () => void;
-  readonly revealRound: () => void;
-  readonly redrawRound: () => void;
-  readonly restartGame: () => void;
+  readonly startRound: (actionKey: string) => void;
+  readonly markAllBotsViewed: (actionKey: string) => void;
+  readonly beginRound: (actionKey: string) => void;
+  readonly revealRound: (actionKey: string) => void;
+  readonly redrawRound: (actionKey: string) => void;
+  readonly restartGame: (actionKey: string) => void;
   /** The review （本局复盘） entry; null until the round ended. */
   readonly review: RoomReviewEntry | null;
 }

@@ -121,6 +121,7 @@ describe('createPictionaryHostManagement task body', () => {
     expect(action.confirmation?.body).toContain('不结算完成奖励');
     action.state.onPress();
     expect(restartRound).toHaveBeenCalledOnce();
+    expect(restartRound).toHaveBeenCalledWith('restart');
   });
 
   it('warns that restarting the final transition does not settle rewards', () => {

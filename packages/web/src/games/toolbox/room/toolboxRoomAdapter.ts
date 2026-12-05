@@ -185,7 +185,7 @@ export function createToolboxPlayerActions(input: {
         pendingActionKey: input.pendingActionKey,
         whenIdle: {
           kind: 'ready',
-          onPress: () => void input.submit(label, command, { actionKey: key }),
+          onPress: (actionKey) => void input.submit(label, command, { actionKey }),
         },
       }),
     },
@@ -211,11 +211,11 @@ function createPreparingHostManagement(input: ToolboxHostManagementInput): RoomH
   const actions: RoomHostAction[] = usesIdentity
     ? [
         buildStartGameAction({
-          onPress: () =>
+          onPress: (actionKey) =>
             void input.submit(
               '开始游戏',
               { type: 'toolbox.session.begin', configVersion },
-              { actionKey: HOST_ACTION_KEYS.startGame },
+              { actionKey },
             ),
           isEnabled: startBlocker === null,
           disabledReason: startBlocker,
@@ -251,12 +251,8 @@ function createActiveHostManagement(input: ToolboxHostManagementInput): RoomHost
         },
       },
       input.flight,
-      () =>
-        void input.submit(
-          '结束身份',
-          { type: 'toolbox.session.end', sessionId },
-          { actionKey: 'endIdentity' },
-        ),
+      (actionKey) =>
+        void input.submit('结束身份', { type: 'toolbox.session.end', sessionId }, { actionKey }),
     ),
   ];
   if (input.capabilities.canConfigureGame.isAllowed)

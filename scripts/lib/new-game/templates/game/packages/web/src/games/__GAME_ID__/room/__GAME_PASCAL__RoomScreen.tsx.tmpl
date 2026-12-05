@@ -38,6 +38,9 @@ import { StageSettleRescue } from '@/features/room/components/StageSettleRescue'
 //#end
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 //#cap stageDeadline
+import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+//#end
+//#cap stageDeadline
 import { formatCountdownSeconds } from '@/features/room/model/formatCountdown';
 //#end
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
@@ -312,6 +315,8 @@ function __GAME_PASCAL__StageArea({ screen }: { readonly screen: __GAME_PASCAL__
 //#end
 
 //#cap stageDeadline
+const __GAME_UPPER___RETRY_SETTLE_ACTION_KEY = '__GAME_ID__-retry-settle';
+
 function __GAME_PASCAL__StageDeadlineControls({
   screen,
   title,
@@ -333,10 +338,10 @@ function __GAME_PASCAL__StageDeadlineControls({
         remainingSeconds={screen.remainingSeconds}
         isOverdue={screen.isOverdue}
         isHost={screen.isHost}
-        isRetrying={screen.isSubmitting}
-        onRetry={() =>
-          void screen.submit('重新推进', { type: '__GAME_ID__.phase.retrySettle' }, { actionKey: null })
-        }
+        // Host rescue: re-run this phase's settle; overdue detection lives in the shared hook.
+        retryKey={commandKeyPress(screen, __GAME_UPPER___RETRY_SETTLE_ACTION_KEY, (actionKey) =>
+          screen.submit('重新推进', { type: '__GAME_ID__.phase.retrySettle' }, { actionKey }),
+        )}
         waitingLabel="等待推进…"
       />
     </>

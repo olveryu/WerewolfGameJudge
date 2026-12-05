@@ -1,6 +1,9 @@
 import { GameStatus } from '@game-judge/game-engine/games/werewolf/public';
 
-import type { RoomCommandFlight } from '@/features/room/model/hostManagementActions';
+import {
+  HOST_ACTION_KEYS,
+  type RoomCommandFlight,
+} from '@/features/room/model/hostManagementActions';
 import { resolveHostTaskView } from '@/features/room/model/resolveHostTaskView';
 import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
 import type { RoomCapability } from '@/features/room/model/RoomCapabilities';
@@ -268,7 +271,7 @@ describe('createWerewolfHostManagement', () => {
     const restart = actions.find((action) => action.key === 'restart');
     if (restart?.state.kind !== 'ready') throw new Error('Expected restart enabled');
     restart.state.onPress();
-    expect(onHostControl).toHaveBeenCalledWith('restart');
+    expect(onHostControl).toHaveBeenCalledWith('restart', HOST_ACTION_KEYS.restart);
   });
 
   it('includes role assignment and room setup actions', () => {
@@ -298,7 +301,7 @@ describe('createWerewolfHostManagement', () => {
     const assignRoles = model.actions.find((action) => action.key === 'assign-roles');
     if (assignRoles?.state.kind !== 'ready') throw new Error('Expected enabled role assignment');
     assignRoles.state.onPress();
-    expect(onHostControl).toHaveBeenCalledWith('prepareToFlip');
+    expect(onHostControl).toHaveBeenCalledWith('prepareToFlip', HOST_ACTION_KEYS.assignRoles);
   });
 
   it('offers election advance and last-night info as an equal Day choice while both apply', () => {
@@ -334,6 +337,7 @@ describe('createWerewolfHostManagement', () => {
     });
     advance.state.onPress();
     expect(advanceElection).toHaveBeenCalledTimes(1);
+    expect(advanceElection).toHaveBeenCalledWith('sheriff-advance');
   });
 
   it('keeps grants beside sheriff advancement once the info is confirmed', () => {
@@ -383,6 +387,7 @@ describe('createWerewolfHostManagement', () => {
     });
     selfDestruct.state.onPress();
     expect(endBySelfDestruct).toHaveBeenCalledTimes(1);
+    expect(endBySelfDestruct).toHaveBeenCalledWith('sheriff-self-destruct');
 
     const confirmed = createWerewolfHostManagement(
       createInput({
@@ -896,7 +901,10 @@ describe('createWerewolfHostManagement', () => {
       if (primary?.kind !== 'action' || primary.action.state.kind !== 'ready')
         throw new Error('Expected a ready console primary');
       primary.action.state.onPress();
-      expect(input.onHostControl).toHaveBeenCalledWith('prepareToFlip');
+      expect(input.onHostControl).toHaveBeenCalledWith(
+        'prepareToFlip',
+        HOST_ACTION_KEYS.assignRoles,
+      );
     });
 
     it('offers game start once roles are assigned, except in plague mode', () => {
@@ -907,7 +915,7 @@ describe('createWerewolfHostManagement', () => {
       if (primary?.kind !== 'action' || primary.action.state.kind !== 'ready')
         throw new Error('Expected a ready console primary');
       primary.action.state.onPress();
-      expect(input.onHostControl).toHaveBeenCalledWith('startGame');
+      expect(input.onHostControl).toHaveBeenCalledWith('startGame', HOST_ACTION_KEYS.startGame);
 
       const plague = createWerewolfHostManagement(
         createInput({ roomStatus: GameStatus.Ready, isPlagueMode: true }),
@@ -959,7 +967,7 @@ describe('createWerewolfHostManagement', () => {
       if (primary?.kind !== 'action' || primary.action.state.kind !== 'ready')
         throw new Error('Expected a ready console primary');
       primary.action.state.onPress();
-      expect(input.onHostControl).toHaveBeenCalledWith('startGame');
+      expect(input.onHostControl).toHaveBeenCalledWith('startGame', HOST_ACTION_KEYS.startGame);
     });
 
     it('renders the task busy while its own deal is in flight', () => {

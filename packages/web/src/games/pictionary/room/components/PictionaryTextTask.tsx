@@ -132,7 +132,7 @@ export function PictionaryTextTask({
   };
 
   const canComplete = isValidPictionaryText(text);
-  const readyKey = commandKeyPress(submission, PICTIONARY_ACTION_KEYS.taskReady, () =>
+  const readyKey = commandKeyPress(submission, PICTIONARY_ACTION_KEYS.taskReady, (actionKey) =>
     submit(
       isReady ? '继续编辑' : '完成编辑',
       createPictionaryCommand(
@@ -140,7 +140,7 @@ export function PictionaryTextTask({
         { type: 'pictionary.task.ready.set', isReady: !isReady },
         effectiveSeat,
       ),
-      { controlledSeat, durable: true, actionKey: PICTIONARY_ACTION_KEYS.taskReady },
+      { controlledSeat, durable: true, actionKey },
     ),
   );
 

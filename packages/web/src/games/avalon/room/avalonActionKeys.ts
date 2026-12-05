@@ -8,5 +8,9 @@ export const AVALON_ACTION_KEYS = {
   vote: (ballot: AvalonBallot) => `avalon-vote-${ballot}`,
   questPlay: (play: AvalonPlay) => `avalon-quest-${play}`,
   ladyAcknowledge: 'avalon-lady-acknowledge',
+  /** The assassin's endgame accusation or early strike, confirmed in the action zone. */
+  strike: (mode: 'accuse' | 'earlyStrike') => `avalon-strike-${mode}`,
+  /** The lady of the lake's check, confirmed in the action zone. */
+  ladyCheck: 'avalon-lady-check',
   retrySettle: 'avalon-retry-settle',
 } as const;

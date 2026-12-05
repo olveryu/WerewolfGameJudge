@@ -64,12 +64,16 @@ export function useRoomActionZone(zone: RoomActionZoneModel): {
         tone,
         confirmLabel:
           confirmation.confirmLabel ?? (tone === 'danger' ? label : DEFAULT_CONFIRM_LABEL),
-        isSubmitting: false,
-        onCancel: () => setConfirmingKeyId(null),
-        onConfirm: () => {
-          setConfirmingKeyId(null);
-          state.onPress();
+        // The key's own press runs once the question closes; the key then shows its own state.
+        confirmKey: {
+          loading: false,
+          disabled: false,
+          onClick: () => {
+            setConfirmingKeyId(null);
+            state.onPress();
+          },
         },
+        onCancel: () => setConfirmingKeyId(null),
       },
     },
   };

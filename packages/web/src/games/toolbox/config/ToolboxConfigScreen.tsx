@@ -310,8 +310,6 @@ function ToolboxConfigPage({
   const footer = <div className="toolbox-config-footer">{actions}</div>;
   if (dialog !== undefined) {
     const requestClose = () => {
-      // Leaving mid-save would drop the save's outcome; the dialog stays until it settles.
-      if (keys.pending !== null) return;
       if (isDirty)
         confirmAction({
           label: '放弃修改？',
@@ -324,7 +322,8 @@ function ToolboxConfigPage({
       <PanelDialog
         open={dialog.open}
         title="房间设置"
-        onClose={requestClose}
+        // Leaving mid-save would drop the save's outcome: no close key and no Escape until it settles.
+        onClose={keys.pending !== null ? null : requestClose}
         onExitComplete={dialog.onExitComplete}
         dismissOnEscape
         footer={footer}

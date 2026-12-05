@@ -31,6 +31,7 @@ type UseRoomSetupControllerParams<TState extends BaseGameState<string>> = Pick<
   RoomSeating<TState, RoomSeatProfile> & {
     readonly user: User;
     readonly submitOperation: RoomCommandSubmission<TState>['submit'];
+    readonly submission: Pick<RoomCommandSubmission<TState>, 'isSubmitting' | 'pendingActionKey'>;
   };
 
 interface RoomSetupController {

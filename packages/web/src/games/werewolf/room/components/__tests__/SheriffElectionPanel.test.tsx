@@ -38,21 +38,21 @@ function createModel(
   flight: RoomCommandFlight = IDLE_FLIGHT,
   remainingSeconds: number | null = null,
 ): SheriffElectionPanelModel {
-  const vote = vi.fn(async (_targetSeat: number | null) => undefined);
+  const vote = vi.fn(async (_targetSeat: number | null, _actionKey: string) => undefined);
   return {
     view: { ...BASE_VIEW, ...viewOverrides },
     remainingSeconds,
     flight,
-    register: vi.fn(async () => undefined),
-    cancelRegistration: vi.fn(async () => undefined),
-    withdraw: vi.fn(async () => undefined),
+    register: vi.fn(async (_actionKey: string) => undefined),
+    cancelRegistration: vi.fn(async (_actionKey: string) => undefined),
+    withdraw: vi.fn(async (_actionKey: string) => undefined),
     vote,
     voteKey: (targetSeat) =>
-      commandKeyPress(flight, sheriffActionKey({ kind: 'vote', targetSeat }), () =>
-        vote(targetSeat),
+      commandKeyPress(flight, sheriffActionKey({ kind: 'vote', targetSeat }), (actionKey) =>
+        vote(targetSeat, actionKey),
       ),
-    advance: vi.fn(async () => undefined),
-    endBySelfDestruct: vi.fn(() => Promise.resolve()),
+    advance: vi.fn(async (_actionKey: string) => undefined),
+    endBySelfDestruct: vi.fn((_actionKey: string) => Promise.resolve()),
   };
 }
 
@@ -94,8 +94,16 @@ describe('SheriffElectionPanel', () => {
 
     fireEvent.click(screen.getByTestId(TESTIDS.sheriffCandidateButton(1)));
     fireEvent.click(screen.getByTestId(TESTIDS.sheriffAbstainButton));
-    expect(model.vote).toHaveBeenNthCalledWith(1, 1);
-    expect(model.vote).toHaveBeenNthCalledWith(2, null);
+    expect(model.vote).toHaveBeenNthCalledWith(
+      1,
+      1,
+      sheriffActionKey({ kind: 'vote', targetSeat: 1 }),
+    );
+    expect(model.vote).toHaveBeenNthCalledWith(
+      2,
+      null,
+      sheriffActionKey({ kind: 'vote', targetSeat: null }),
+    );
   });
 
   it('never shows the settle countdown in the vote-progress area, even once every vote is in', () => {

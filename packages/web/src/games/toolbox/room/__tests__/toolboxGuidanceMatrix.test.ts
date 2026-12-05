@@ -72,7 +72,7 @@ function bottomMessage(view: ToolboxView): string | null {
     isSubmitting: false,
     pendingActionKey: null,
     capabilities,
-    onBack: vi.fn(),
+    onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
     onTitleLongPress: vi.fn(),
     user: { id: view.viewerUserId, avatarUrl: null },

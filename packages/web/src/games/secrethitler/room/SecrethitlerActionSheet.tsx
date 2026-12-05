@@ -117,18 +117,18 @@ export function SecrethitlerActionSheet({
     screen.state.phase.kind === 'executive' && screen.state.phase.power === 'policyPeek';
   const requireConfirmation = mustResolveHand || mustAcknowledgeInformation;
   /** A room command key: busy while its own command runs, held while another one does. */
-  const commandKey = (actionKey: string, label: string, command: SecrethitlerCommand) =>
-    commandKeyPress(screen, actionKey, async () => {
+  const commandKey = (key: string, label: string, command: SecrethitlerCommand) =>
+    commandKeyPress(screen, key, async (actionKey) => {
       if (await screen.submit(label, command, { controlledSeat: screen.controlledSeat, actionKey }))
         screen.closeAction();
     });
   /** A command key whose press asks first; the confirmation's 确定 sends the command. */
-  const confirmedKey = (actionKey: string, label: string, command: SecrethitlerCommand) => {
-    const key = commandKey(actionKey, label, command);
+  const confirmedKey = (key: string, label: string, command: SecrethitlerCommand) => {
+    const press = commandKey(key, label, command);
     return {
-      loading: key.loading,
-      disabled: key.disabled,
-      onClick: () => confirmAction({ label, onConfirm: key.onClick }),
+      loading: press.loading,
+      disabled: press.disabled,
+      onClick: () => confirmAction({ label, onConfirm: press.onClick }),
     };
   };
   /** What the card says, then the cards the user answers with; both are the dialog's body. */

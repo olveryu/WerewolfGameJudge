@@ -39,10 +39,14 @@ interface ActionInput {
 }
 
 /**
- * A key that submits a room command under its own key: `onPress` submits with
- * `{ actionKey: <the builder's key> }`, and `flight` is the room's submission.
+ * A key that submits a room command under its own key: `onPress` is handed the builder's key as
+ * the `actionKey` it submits with (one source), and `flight` is the room's submission.
  */
-type CommandActionInput = ActionInput & { readonly flight: RoomCommandFlight };
+type CommandActionInput = Omit<ActionInput, 'onPress'> & {
+  /** Submits with `{ actionKey }`; after the user confirms when the action declares a confirmation. */
+  readonly onPress: (actionKey: string) => void;
+  readonly flight: RoomCommandFlight;
+};
 
 /** A non-destructive builder lets its caller declare the confirmation, if any. */
 type ConfirmableActionInput = CommandActionInput & {
@@ -57,12 +61,17 @@ function buildAction(
   testID: string | undefined,
   input: ActionInput | CommandActionInput,
 ): RoomHostAction {
-  const whenIdle: RoomActionState =
-    input.isEnabled === false
-      ? { kind: 'blocked', reason: input.disabledReason ?? null }
-      : { kind: 'ready', onPress: input.onPress };
-  const state =
-    'flight' in input ? resolveCommandActionState({ key, ...input.flight, whenIdle }) : whenIdle;
+  const blocked: RoomActionState | null =
+    input.isEnabled === false ? { kind: 'blocked', reason: input.disabledReason ?? null } : null;
+  // A command key hands its own key to `onPress` through the flight (resolveCommandActionState).
+  const state: RoomActionState =
+    'flight' in input
+      ? resolveCommandActionState({
+          key,
+          ...input.flight,
+          whenIdle: blocked ?? { kind: 'ready', onPress: input.onPress },
+        })
+      : (blocked ?? { kind: 'ready', onPress: input.onPress });
   return {
     key,
     label,
@@ -97,13 +106,14 @@ export function buildEnabledHostAction(
 }
 
 /**
- * A game-specific command action: `onPress` submits with `{ actionKey: descriptor.key }`, and the
- * room's flight decides whether it is busy (its own command), blocked (another) or ready.
+ * A game-specific command action: `onPress` is handed `descriptor.key` as the `actionKey` it
+ * submits with (one source, so the submission always names this action), and the room's flight
+ * decides whether it is busy (its own command), blocked (another) or ready.
  */
 export function buildCommandHostAction(
   descriptor: RoomHostActionDescriptor,
   flight: RoomCommandFlight,
-  onPress: () => void,
+  onPress: (actionKey: string) => void,
 ): RoomHostAction {
   return {
     ...descriptor,

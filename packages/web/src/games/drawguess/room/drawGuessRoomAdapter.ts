@@ -172,12 +172,8 @@ export function createDrawGuessHostManagement(
     const startDisabledReason = canStart
       ? null
       : seatShortageReason(state.config.numberOfPlayers, occupiedSeatCount);
-    const submitStart = () =>
-      void input.submit(
-        '开始游戏',
-        { type: 'drawguess.game.begin' },
-        { actionKey: HOST_ACTION_KEYS.startGame },
-      );
+    const submitStart = (actionKey: string) =>
+      void input.submit('开始游戏', { type: 'drawguess.game.begin' }, { actionKey });
     const startAction = buildStartGameAction({
       confirmation: { title: HOST_FLOW_CONFIRM.startTitle, body: '将开始本局绘画猜词' },
       onPress: submitStart,
@@ -203,7 +199,7 @@ export function createDrawGuessHostManagement(
       tone: 'danger',
       confirmLabel: '重新开始',
     },
-    onPress: () => {
+    onPress: (actionKey) => {
       void input.submit(
         '重新开始',
         {
@@ -211,7 +207,7 @@ export function createDrawGuessHostManagement(
           gameSequence: state.gameSequence,
           expectedPhase,
         },
-        { actionKey: HOST_ACTION_KEYS.restart },
+        { actionKey },
       );
     },
     flight: input.flight,

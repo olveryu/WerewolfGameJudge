@@ -28,6 +28,8 @@ export function useRoomRosterController<TState extends BaseGameState<string>>(
     readonly user: User;
     readonly mySeat: number | null;
     readonly submitOperation: RoomCommandSubmission<TState>['submit'];
+    /** The room's single-flight state; the profile card's seat actions are keys of it. */
+    readonly submission: Pick<RoomCommandSubmission<TState>, 'isSubmitting' | 'pendingActionKey'>;
   },
 ): RoomRosterController {
   const seats = useStandardSeatCommands(params, params.user);
@@ -37,6 +39,7 @@ export function useRoomRosterController<TState extends BaseGameState<string>>(
   });
   const profile = useRoomProfileController({
     myUserId: params.user.id,
+    submission: { ...params.submission, submit: params.submitOperation },
     kickSeat: seats.kickSeat,
     leaveSeat: seats.leaveSeat,
   });

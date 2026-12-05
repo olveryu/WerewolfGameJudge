@@ -107,16 +107,18 @@ describe('Decrypto host controls', () => {
   it('offers fill-bots only for an open lobby and runs each setup action through its capability', () => {
     const roomCapabilities = capabilities(true, false);
     const actions = hostModel(stateFor('lobby'), IDLE_FLIGHT, roomCapabilities).actions;
-    for (const [actionKey, capability] of [
-      [HOST_ACTION_KEYS.configureGame, roomCapabilities.canConfigureGame],
-      [HOST_ACTION_KEYS.fillBots, roomCapabilities.canFillBots],
-      [HOST_ACTION_KEYS.clearSeats, roomCapabilities.canClearSeats],
+    for (const [actionKey, capability, expectedArgs] of [
+      [HOST_ACTION_KEYS.configureGame, roomCapabilities.canConfigureGame, []],
+      [HOST_ACTION_KEYS.fillBots, roomCapabilities.canFillBots, [HOST_ACTION_KEYS.fillBots]],
+      [HOST_ACTION_KEYS.clearSeats, roomCapabilities.canClearSeats, [HOST_ACTION_KEYS.clearSeats]],
     ] as const) {
       const action = actions.find((entry) => entry.key === actionKey);
       if (action?.state.kind !== 'ready' || !capability.isAllowed)
         throw new Error(`Missing enabled setup action: ${actionKey}`);
       action.state.onPress();
+      // A command key hands its own key to the capability as the actionKey it submits with.
       expect(capability.execute).toHaveBeenCalledOnce();
+      expect(capability.execute).toHaveBeenCalledWith(...expectedArgs);
     }
     expect(actions.map((action) => action.key)).toContain(HOST_ACTION_KEYS.fillBots);
   });
@@ -222,7 +224,7 @@ function shellModel(
     roomCode: '1234',
     viewer,
     capabilities: capabilities(),
-    onBack: vi.fn(),
+    onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
     onTitleLongPress: vi.fn(),
     user: { id: viewer.userId, avatarUrl: null },
