@@ -137,7 +137,8 @@
 
 /*
  * A key the game waits on takes the whole row; secondary keys pair up, and one left alone in its row
- * grows to fill it, so no row keeps a half-empty cell (用户 2026-12-05).
+ * grows to fill it, so no row keeps a half-empty cell (用户 2026-12-05). A secondary label too long
+ * for half a row keeps its one line and takes a row of its own instead of wrapping.
  */
 .room-zone-keys {
   display: flex;
@@ -154,7 +155,8 @@
 }
 
 .room-zone-key[data-span='half'] {
-  flex-basis: calc((100% - var(--space-small)) / 2);
+  flex: 1 1 calc((100% - var(--space-small)) / 2);
+  min-inline-size: min(max-content, 100%);
 }
 
 /* Cancel on the narrow side, the answer on the wide one: a stray second tap meets cancel. */

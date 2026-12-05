@@ -422,14 +422,12 @@ function buildZoneSections(input: RoomActionZoneInput): readonly RoomZoneSection
  * there, so the menu carries it instead.
  */
 export function listRoomZoneKeyIds(input: RoomActionZoneInput): ReadonlySet<string> {
-  const ids = buildZoneSections(input).flatMap((section) => section.keys.map((key) => key.id));
-  if (!input.isHidden && input.interaction === null) return new Set(ids);
-  const referenceIds = new Set(
-    [...input.playerActions.actions, ...(input.playerActions.group?.actions ?? [])]
-      .filter((action) => action.standing === 'reference')
-      .map((action) => playerZoneKeyId(action.key)),
+  const zoneShowsReference = !input.isHidden && input.interaction === null;
+  return new Set(
+    buildZoneSections(input)
+      .filter((section) => zoneShowsReference || section.owner !== 'reference')
+      .flatMap((section) => section.keys.map((key) => key.id)),
   );
-  return new Set(ids.filter((id) => !referenceIds.has(id)));
 }
 
 /** Projects the room's action models into the action zone. */
