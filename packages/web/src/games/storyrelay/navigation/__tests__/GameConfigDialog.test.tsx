@@ -78,3 +78,17 @@ it('retains the dialog and prevents saving after host authority changes', () => 
   expect(session.dispatch).not.toHaveBeenCalled();
   expect(onClose).not.toHaveBeenCalled();
 });
+
+it('restores the initial config from the shared 「重置配置」 key', () => {
+  const { session } = renderDialog();
+  const players = screen.getByTestId(TESTIDS.gameConfigField('storyrelay', 'numberOfPlayers'));
+  fireEvent.click(
+    screen.getByTestId(TESTIDS.gameConfigFieldIncrement('storyrelay', 'numberOfPlayers')),
+  );
+  expect(players).toHaveValue(String(DEFAULT_STORY_RELAY_CONFIG.numberOfPlayers + 1));
+  const reset = screen.getByTestId(TESTIDS.gameConfigReset('storyrelay'));
+  expect(reset).toHaveAccessibleName('重置配置');
+  fireEvent.click(reset);
+  expect(players).toHaveValue(String(DEFAULT_STORY_RELAY_CONFIG.numberOfPlayers));
+  expect(session.dispatch).not.toHaveBeenCalled();
+});
