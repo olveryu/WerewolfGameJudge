@@ -278,10 +278,6 @@ describe('__GAME_PASCAL__ host controls', () => {
   ) {
     return create__GAME_PASCAL__HostManagement({
       state, submit, capabilities: roomCapabilities, isSubmitting,
-      review: state.phase.kind === 'ended' ? {
-        isEnabled: true,
-        onPress: vi.fn(),
-      } : null,
 //#cap audioOrchestration
       onMusicSettings: vi.fn(),
 //#end
@@ -471,13 +467,13 @@ describe('__GAME_PASCAL__ host controls', () => {
     }, { actionKey: HOST_ACTION_KEYS.restart });
   });
 
-  it('offers terminal review and restart without marking either pending', () => {
+  it('closes on a secondary restart; the review is a lookup, never a host move', () => {
     const model = hostModel(stateFor('ended'));
     expect(model.task).toEqual({
-      kind: 'choice',
-      primaryKey: HOST_ACTION_KEYS.review,
-      secondaryKeys: [HOST_ACTION_KEYS.restart],
+      kind: 'moves',
+      moves: [{ actionKey: HOST_ACTION_KEYS.restart, standing: 'available' }],
     });
+    expect(model.actions.map((action) => action.key)).not.toContain(HOST_ACTION_KEYS.review);
     expect(model.pendingActionKeys).toEqual([]);
   });
 
@@ -510,7 +506,10 @@ describe('__GAME_PASCAL__ host controls', () => {
   it('wires bulk viewing and removes it after all bots are marked', () => {
     const state = viewingState();
     const panel = hostModel(state);
-    expect(panel.task).toMatchObject({ kind: 'action', actionKey: 'start-game' });
+    expect(panel.task).toMatchObject({
+      kind: 'moves',
+      moves: [{ actionKey: 'start-game', standing: 'awaited' }],
+    });
     const action = panel.actions.find((entry) => entry.key === 'mark-bots-viewed');
     if (action?.state.kind !== 'ready') throw new Error('Missing bot viewing action');
     action.state.onPress();
@@ -787,13 +786,13 @@ describe('__GAME_PASCAL__ identity action', () => {
 //#end
     const viewed = drive(viewingState(), { type: '__GAME_ID__.role.viewed' }, { userId: 'u1' });
     const playerButtons = shellModel(viewed, 'seated').playerActions.actions;
-    expect(playerButtons.find((button) => button.key === 'view-identity')).toMatchObject({ standing: 'reference' });
+    expect(playerButtons.find((button) => button.key === 'view-identity')).toMatchObject({ standing: 'available', slot: { kind: 'identity' } });
 //#cap !botsAndTakeover
     expect(shellModel(viewed, 'host').playerActions.actions.find((button) => button.key === 'view-identity'))
       .toMatchObject({ standing: 'awaited' });
     const hostViewed = drive(viewed, { type: '__GAME_ID__.role.viewed' });
     expect(shellModel(hostViewed, 'host').playerActions.actions.find((button) => button.key === 'view-identity'))
-      .toMatchObject({ standing: 'reference' });
+      .toMatchObject({ standing: 'available', slot: { kind: 'identity' } });
 //#end
 //#cap botsAndTakeover
 
@@ -804,7 +803,7 @@ describe('__GAME_PASCAL__ identity action', () => {
     const botViewed = drive(hostViewed, { type: '__GAME_ID__.role.viewed' }, { controlledSeat: 2 });
     const viewedBotModel = shellModel(botViewed, 'host', undefined, { controlledSeat: 2 });
     expect(viewedBotModel.playerActions.actions.find((button) => button.key === 'view-identity'))
-      .toMatchObject({ standing: 'reference' });
+      .toMatchObject({ standing: 'available', slot: { kind: 'identity' } });
 //#end
   });
 
