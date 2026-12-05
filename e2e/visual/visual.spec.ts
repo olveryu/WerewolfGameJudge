@@ -493,7 +493,7 @@ async function openIdentityReveal(
   await page.mouse.move(0, 0);
 }
 
-/** Undercover pairs from 4 to 16 characters (the word editor's limit); both words share a length. */
+/** Undercover pairs from 4 to 16 characters (the word editor's limit), shot from the civilian's side. */
 const UNDERCOVER_LONG_WORD_PAIRS = [
   [4, { id: 'pair-4', wordA: '冰糖葫芦', wordB: '拔丝地瓜', category: 'food' }],
   [7, { id: 'pair-7', wordA: '西红柿鸡蛋盖饭', wordB: '青椒土豆丝盖饭', category: 'food' }],

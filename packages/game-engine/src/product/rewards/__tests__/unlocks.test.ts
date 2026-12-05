@@ -39,7 +39,7 @@ describe('rewardCatalog', () => {
     );
   });
 
-  it('REWARD_POOL has correct total items (avatars + frames + flairs + nameStyles + roleRevealEffects + seatAnimations - free)', () => {
+  it('REWARD_POOL has correct total items (avatars + frames + flairs + nameStyles + pets + seatAnimations - free)', () => {
     expect(REWARD_POOL).toHaveLength(
       AVATAR_IDS.length +
         FRAME_IDS.length +
@@ -255,7 +255,7 @@ describe('unlock target contracts', () => {
     ['frame', isFrameUnlocked],
     ['seat flair', isFlairUnlocked],
     ['name style', isNameStyleUnlocked],
-    ['role reveal effect', isPetUnlocked],
+    ['seat pet', isPetUnlocked],
     ['seat animation', isSeatAnimationUnlocked],
   ] as const;
 

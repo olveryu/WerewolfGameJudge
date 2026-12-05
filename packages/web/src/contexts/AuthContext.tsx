@@ -29,7 +29,7 @@ export interface User {
   seatFlair: string | null;
   /** Selected name style ID (text effect on player name) */
   nameStyle: string | null;
-  /** Selected role reveal effect ID (animation when viewing role) */
+  /** Selected seat pet ID (stored under its old reveal-effect name) */
   equippedEffect: string | null;
   /** Selected seat entrance animation ID */
   seatAnimation: string | null;

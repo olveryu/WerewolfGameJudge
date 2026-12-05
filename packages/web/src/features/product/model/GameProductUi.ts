@@ -15,5 +15,5 @@ export interface PetPresentation {
 /** What one game contributes; `null` means the id is not this game's. */
 export interface GameProductUiContribution {
   getAvatarDisplayName(avatarId: string): string | null;
-  getPetPresentation(effectId: string): PetPresentation | null;
+  getPetPresentation(petId: string): PetPresentation | null;
 }

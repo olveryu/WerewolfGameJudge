@@ -29,10 +29,10 @@ import {
 import type {
   AvatarCellItem,
   CosmeticGridItem,
-  EffectGridItem,
   FlairGridItem,
   FrameGridItem,
   NameStyleGridItem,
+  PetGridItem,
   SeatAnimationGridItem,
 } from './types';
 
@@ -149,36 +149,36 @@ export function buildSeatAnimationGridData(
   );
 }
 
-/** The effect grid: `none`, `random`, then the catalog effects with their game-owned labels. */
-export function buildEffectGridData(
+/** The pet grid: `none`, `random`, then the catalog pets with their game-owned labels. */
+export function buildPetGridData(
   productUi: ClientProductUi,
   unlockedIds: readonly string[],
-  currentEquippedEffect: string | null,
-): EffectGridItem[] {
-  const none: EffectGridItem = {
+  currentEquippedPet: string | null,
+): PetGridItem[] {
+  const none: PetGridItem = {
     id: 'none',
     name: productUi.getPetPresentation('none').label,
     icon: 'close-circle-outline',
     unlocked: true,
-    isActive: !currentEquippedEffect,
+    isActive: !currentEquippedPet,
     rarity: null,
   };
-  const random: EffectGridItem = {
+  const random: PetGridItem = {
     id: 'random',
     name: '随机',
     icon: 'shuffle-outline',
     unlocked: true,
-    isActive: currentEquippedEffect === 'random',
+    isActive: currentEquippedPet === 'random',
     rarity: null,
   };
-  const items = PET_IDS.map((id): EffectGridItem => {
+  const items = PET_IDS.map((id): PetGridItem => {
     const presentation = productUi.getPetPresentation(id);
     return {
       id,
       name: presentation.label,
       icon: presentation.icon,
       unlocked: isPetUnlocked(id, unlockedIds),
-      isActive: currentEquippedEffect === id,
+      isActive: currentEquippedPet === id,
       rarity: getItemRarity(id),
     };
   });

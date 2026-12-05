@@ -59,8 +59,8 @@ export const werewolfProductUi: GameProductUiContribution = {
     if (mythicName !== undefined) return mythicName;
     return WEREWOLF_AVATAR_IDS.has(avatarId) ? getRoleDisplayName(avatarId) : null;
   },
-  getPetPresentation(effectId) {
-    if (!isPetSelection(effectId)) return null;
-    return { id: effectId, ...PET_OPTIONS[effectId] };
+  getPetPresentation(petId) {
+    if (!isPetSelection(petId)) return null;
+    return { id: petId, ...PET_OPTIONS[petId] };
   },
 };

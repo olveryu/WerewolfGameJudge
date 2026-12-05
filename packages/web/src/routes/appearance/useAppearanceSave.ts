@@ -1,4 +1,4 @@
-/** Appearance page writes: avatar upload, saving the draft, and equipping a reveal effect. */
+/** Appearance page writes: avatar upload, saving the draft, and equipping a seat pet. */
 import type { PetSelection } from '@game-judge/game-engine/product/rewards';
 import { useEffect, useRef, useState } from 'react';
 
@@ -30,14 +30,14 @@ interface AppearanceSaveParams {
   readonly selectedFrame: Selection;
   readonly selectedFlair: Selection;
   readonly selectedNameStyle: Selection;
-  readonly selectedEffect: PetSelection | null;
+  readonly selectedPet: PetSelection | null;
   readonly selectedSeatAnimation: Selection;
   readonly hasSelection: boolean;
   readonly customAvatarUrl: string | null;
-  readonly heroEffectId: PetSelection;
-  readonly heroEffectUnlocked: boolean;
-  readonly heroEffectIsEquipped: boolean;
-  readonly heroEffectOptionLabel: string;
+  readonly heroPetId: PetSelection;
+  readonly heroPetUnlocked: boolean;
+  readonly heroPetIsEquipped: boolean;
+  readonly heroPetOptionLabel: string;
   readonly updateProfile: (patch: AppearanceProfilePatch) => Promise<unknown>;
   readonly uploadAvatar: (file: File) => Promise<string>;
   readonly refreshUser: () => Promise<void>;
@@ -131,7 +131,7 @@ export function useAppearanceSave(params: AppearanceSaveParams) {
         avatarFrame: toPatchValue(params.selectedFrame),
         seatFlair: toPatchValue(params.selectedFlair),
         nameStyle: toPatchValue(params.selectedNameStyle),
-        equippedEffect: toPatchValue(params.selectedEffect),
+        equippedEffect: toPatchValue(params.selectedPet),
         seatAnimation: toPatchValue(params.selectedSeatAnimation),
       });
       if (Object.keys(patch).length > 0) await params.updateProfile(patch);
@@ -169,14 +169,14 @@ export function useAppearanceSave(params: AppearanceSaveParams) {
     toast.info('未做更改');
   };
 
-  const handleEquipEffect = async () => {
-    if (params.heroEffectIsEquipped || !params.heroEffectUnlocked) {
-      throw new Error('[FAIL-FAST] Equip effect requires an unlocked, unequipped effect');
+  const handleEquipPet = async () => {
+    if (params.heroPetIsEquipped || !params.heroPetUnlocked) {
+      throw new Error('[FAIL-FAST] Equip pet requires an unlocked, unequipped pet');
     }
     const scope = beginTask();
     if (scope === null) return;
     try {
-      const value = params.heroEffectId === 'none' ? '' : params.heroEffectId;
+      const value = params.heroPetId === 'none' ? '' : params.heroPetId;
       await params.updateProfile({ equippedEffect: value });
       if (!scope.isActive) return;
       const isProfileRefreshed = await refreshSavedProfile(params.refreshUser);
@@ -187,35 +187,33 @@ export function useAppearanceSave(params: AppearanceSaveParams) {
         toast.warning('宠物已保存，资料刷新失败');
       } else if (roomSynced) {
         toast.success(
-          params.heroEffectId === 'none'
-            ? '已卸下宠物'
-            : `已装备「${params.heroEffectOptionLabel}」`,
+          params.heroPetId === 'none' ? '已卸下宠物' : `已装备「${params.heroPetOptionLabel}」`,
         );
       } else {
         toast.warning('宠物已保存，房间内同步失败');
       }
     } catch (error: unknown) {
       if (!scope.isActive) return;
-      appearanceLog.error('Equip effect failed', error);
+      appearanceLog.error('Equip pet failed', error);
       showErrorToast('装备失败', getUserFacingMessage(error));
     } finally {
       endTask(scope);
     }
   };
 
-  const handleEquipEffectUnavailable = () => {
-    if (params.heroEffectIsEquipped) {
-      if (!params.heroEffectUnlocked) {
-        throw new Error('[FAIL-FAST] Equipped effect must be unlocked');
+  const handleEquipPetUnavailable = () => {
+    if (params.heroPetIsEquipped) {
+      if (!params.heroPetUnlocked) {
+        throw new Error('[FAIL-FAST] Equipped pet must be unlocked');
       }
       toast.info('已装备该宠物');
       return;
     }
-    if (!params.heroEffectUnlocked) {
+    if (!params.heroPetUnlocked) {
       showNoticeToast('未解锁', '提升等级后随机解锁');
       return;
     }
-    throw new Error('[FAIL-FAST] Equip effect unavailable feedback requires a disabled action');
+    throw new Error('[FAIL-FAST] Equip pet unavailable feedback requires a disabled action');
   };
 
   return {
@@ -223,7 +221,7 @@ export function useAppearanceSave(params: AppearanceSaveParams) {
     handleUpload,
     handleConfirm,
     handleConfirmUnavailable,
-    handleEquipEffect,
-    handleEquipEffectUnavailable,
+    handleEquipPet,
+    handleEquipPetUnavailable,
   };
 }

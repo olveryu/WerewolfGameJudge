@@ -72,13 +72,13 @@ export function PetHeroPreview({
   onEquip,
   onEquipUnavailable,
 }: PetHeroPreviewProps) {
-  const { heroEffectId, heroEffectPresentation: presentation, heroEffectRarity } = state;
-  const canEquip = state.heroEffectUnlocked && !state.heroEffectIsEquipped;
-  const rarityColor = heroEffectRarity === null ? undefined : RARITY_VISUAL[heroEffectRarity].color;
-  const isChoice = heroEffectId === 'none' || heroEffectId === 'random';
+  const { heroPetId, heroPetPresentation: presentation, heroPetRarity } = state;
+  const canEquip = state.heroPetUnlocked && !state.heroPetIsEquipped;
+  const rarityColor = heroPetRarity === null ? undefined : RARITY_VISUAL[heroPetRarity].color;
+  const isChoice = heroPetId === 'none' || heroPetId === 'random';
   let equipLabel = '装备';
-  if (!state.heroEffectUnlocked) equipLabel = '未解锁';
-  else if (state.heroEffectIsEquipped) equipLabel = '已装备';
+  if (!state.heroPetUnlocked) equipLabel = '未解锁';
+  else if (state.heroPetIsEquipped) equipLabel = '已装备';
   return (
     <section className="appearance-hero" aria-label="宠物预览">
       <div className="appearance-hero-avatar">
@@ -90,7 +90,7 @@ export function PetHeroPreview({
           <ResidentAvatarTile
             userId={userId}
             avatarUrl={state.previewAvatarUrl}
-            residents={resolveResidentDecorations({ seatPetId: heroEffectId })}
+            residents={resolveResidentDecorations({ seatPetId: heroPetId })}
             sceneHostRef={sceneHostRef}
             scrollRootRef={scrollRootRef}
           />
@@ -99,16 +99,16 @@ export function PetHeroPreview({
       <div className="appearance-hero-text">
         <p className="appearance-hero-heading">
           <span className="appearance-hero-title">{presentation.label}</span>
-          {heroEffectRarity !== null && (
+          {heroPetRarity !== null && (
             <span className="appearance-hero-rarity" style={{ color: rarityColor }}>
-              {rarityStarLabel(heroEffectRarity)}
+              {rarityStarLabel(heroPetRarity)}
             </span>
           )}
         </p>
         <p className="appearance-hero-description">{presentation.description}</p>
         <div className="appearance-hero-actions">
           <Button
-            variant={state.heroEffectIsEquipped ? 'secondary' : 'soft'}
+            variant={state.heroPetIsEquipped ? 'secondary' : 'soft'}
             size="sm"
             loading={saving}
             aria-disabled={!canEquip}

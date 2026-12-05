@@ -22,7 +22,7 @@ export interface RosterEntry {
   seatAnimation?: string;
   /** Equipped name style gacha item ID. */
   nameStyle?: string;
-  /** Equipped reveal effect gacha item ID. */
+  /** Equipped seat pet gacha item ID (the field keeps its old reveal-effect name). */
   revealEffect?: string;
   level?: number;
 }

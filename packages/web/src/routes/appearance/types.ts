@@ -34,6 +34,6 @@ export type FlairGridItem = CosmeticGridItem<FlairId | 'none'>;
 export type NameStyleGridItem = CosmeticGridItem<NameStyleId | 'none'>;
 export type SeatAnimationGridItem = CosmeticGridItem<SeatAnimationId | 'none'>;
 
-export interface EffectGridItem extends CosmeticGridItem<PetSelection> {
+export interface PetGridItem extends CosmeticGridItem<PetSelection> {
   readonly icon: IoniconName;
 }

@@ -90,7 +90,7 @@ export function loadFrameStillUrl(id: FrameId): Promise<string> {
   );
 }
 
-/** The SVG still of a role reveal effect's seat pet. */
+/** The SVG still of a seat pet. */
 export function loadPetStillUrl(id: PetId): Promise<string> {
   return cachedStill(`pet:${id}`, async () =>
     decorationStillUrl(await loadPetSpec(id), SVG_STILL_SIZE),

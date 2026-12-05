@@ -8,7 +8,7 @@ import type {
 
 export interface ClientProductUi {
   readonly getAvatarDisplayName: (avatarId: string) => string;
-  readonly getPetPresentation: (effectId: string) => PetPresentation;
+  readonly getPetPresentation: (petId: string) => PetPresentation;
 }
 
 const AVATAR_ID_SET: ReadonlySet<string> = new Set(AVATAR_IDS);
@@ -52,11 +52,11 @@ export function createClientProductUi(
             `avatar ${avatarId}`,
           )
         : getGeneratedAvatarDisplayName(avatarId),
-    getPetPresentation: (effectId) =>
+    getPetPresentation: (petId) =>
       resolveSingle(
         contributions,
-        (contribution) => contribution.getPetPresentation(effectId),
-        `pet ${effectId}`,
+        (contribution) => contribution.getPetPresentation(petId),
+        `pet ${petId}`,
       ),
   };
 }
