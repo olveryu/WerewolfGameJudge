@@ -3,7 +3,7 @@
  * engine can show has its line art (and a background), every role card its 1024px portrait, and the
  * asset folders hold only files some identity draws. Lives here, not under features/room, because it reads every game.
  */
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 import { AVALON_ROLES } from '@game-judge/game-engine/games/avalon/public';
@@ -41,6 +41,23 @@ function listFiles(dir: string): string[] {
     .filter((entry) => entry.isFile())
     .map((entry) => relative(dir, join(entry.parentPath, entry.name)))
     .toSorted();
+}
+
+/**
+ * The pixel size of a portrait file, read from its WebP header: the shipped lossy portraits carry
+ * alpha (extended, VP8X); the new-game fixture is lossless (VP8L).
+ */
+function webpSize(file: string): { readonly width: number; readonly height: number } {
+  const bytes = readFileSync(file);
+  const format = bytes.toString('ascii', 0, 4) === 'RIFF' ? bytes.toString('ascii', 8, 16) : '';
+  if (format === 'WEBPVP8X') {
+    return { width: bytes.readUIntLE(24, 3) + 1, height: bytes.readUIntLE(27, 3) + 1 };
+  }
+  if (format === 'WEBPVP8L') {
+    const bits = bytes.readUInt32LE(21);
+    return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
+  }
+  throw new Error(`[FAIL-FAST] ${file} is not an extended (VP8X) or lossless (VP8L) WebP`);
 }
 
 /**
@@ -115,6 +132,13 @@ describe('identity reveal art coverage', () => {
       file.replace(/\.webp$/, ''),
     );
     expect(files).toEqual(cards.map(({ key }) => key).toSorted());
+    for (const file of files) {
+      expect({ file, ...webpSize(join(REVEAL_DIR, 'portrait', `${file}.webp`)) }).toEqual({
+        file,
+        width: 1024,
+        height: 1024,
+      });
+    }
   });
 
   it('keeps exactly the backgrounds some identity draws', () => {
