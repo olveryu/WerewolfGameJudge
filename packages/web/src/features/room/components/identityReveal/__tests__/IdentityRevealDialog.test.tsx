@@ -6,7 +6,7 @@
  */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ComponentProps } from 'react';
+import { type ComponentProps, Profiler } from 'react';
 
 import { TESTIDS } from '@/testids';
 
@@ -374,6 +374,30 @@ describe('review entrance', () => {
     expect(confirmKey()).toHaveAttribute('aria-disabled', 'false');
     fireEvent.click(confirmKey());
     expect(onAcknowledge).toHaveBeenCalledOnce();
+  });
+
+  it('commits nothing when its decodes settle: a review is ready from the start', async () => {
+    const pending: Array<() => void> = [];
+    vi.spyOn(HTMLImageElement.prototype, 'decode').mockImplementation(
+      () => new Promise<void>((resolve) => pending.push(resolve)),
+    );
+    const onRender = vi.fn();
+    render(
+      <Profiler id="review" onRender={onRender}>
+        <IdentityRevealDialog {...props({ entrance: 'review' })} />
+      </Profiler>,
+    );
+    // Let the dialog's own mount work (presence, focus frames) commit first.
+    const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 100)));
+    await settle();
+    expect(pending.length).toBeGreaterThan(0);
+    const commits = onRender.mock.calls.length;
+
+    for (const resolve of pending) resolve();
+    await settle();
+
+    expect(onRender).toHaveBeenCalledTimes(commits);
+    expect(document.querySelector('.identity-reveal-scene')).toHaveAttribute('data-ready', 'true');
   });
 
   it('renders the same dwell frame as first, differing only in its entrance attributes', async () => {
