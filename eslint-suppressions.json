@@ -45,27 +45,6 @@
       "count": 8
     }
   },
-  "packages/web/src/features/gacha/gachaPalette.ts": {
-    "@typescript-eslint/no-restricted-types": {
-      "count": 1
-    }
-  },
-  "packages/web/src/features/gacha/machine/CapsuleMachine.tsx": {
-    "@typescript-eslint/no-restricted-types": {
-      "count": 1
-    },
-    "no-restricted-imports": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 3
-    }
-  },
-  "packages/web/src/features/gacha/machine/capsuleMachineRenderer.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "packages/web/src/features/product/components/RarityCellBg.tsx": {
     "no-restricted-syntax": {
       "count": 5
@@ -166,11 +145,6 @@
       "count": 3
     }
   },
-  "packages/web/src/routes/gacha/GachaPage.tsx": {
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
   "packages/web/src/routes/gacha/components/RateDisclosureModal.tsx": {
     "no-restricted-syntax": {
       "count": 1
@@ -179,11 +153,6 @@
   "packages/web/src/routes/gacha/components/RewardPreview.tsx": {
     "no-restricted-syntax": {
       "count": 1
-    }
-  },
-  "packages/web/src/routes/gacha/components/SingleResultReveal.tsx": {
-    "no-restricted-syntax": {
-      "count": 3
     }
   },
   "packages/web/src/routes/games/GamePickerPage.tsx": {

@@ -201,8 +201,6 @@ const DIALOG_PRIMITIVES = {
     "class 5: identity reveal, first and review in one component, ends only on the player's own confirm",
   'packages/web/src/features/assistant/components/AssistantWindow.tsx':
     'class 5: assistant window docked above the bubble, follows the on-screen keyboard (V6-10)',
-  'packages/web/src/routes/gacha/components/SingleResultReveal.tsx':
-    'class 5: gacha reveal artwork, rarity glow, light pillar and border scale (V6-13)',
   'packages/web/src/features/gacha/pack/PackReveal.tsx':
     'class 5: gacha card pack artwork, the full-screen tear and deal stage over its own palette',
   'packages/web/src/features/gacha/pack/PackSummary.tsx':
