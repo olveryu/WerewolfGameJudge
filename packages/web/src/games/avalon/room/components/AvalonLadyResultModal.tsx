@@ -41,7 +41,6 @@ export function AvalonLadyResultModal({
           size: 'lg',
           confirm: {
             label: '知道了',
-            tone: 'default',
             loading: isSubmitting,
             onPress: onClose,
             'data-testid': TESTIDS.avalonLadyResultClose,

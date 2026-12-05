@@ -17,9 +17,9 @@ export function confirmAction(input: {
   const { onCancel } = input;
   const generation = showAlertWithGeneration(title, input.body, {
     kind: 'confirm',
+    danger: input.tone === 'danger',
     confirm: {
       label: input.tone === 'danger' ? actionText : (input.confirmText ?? '确定'),
-      tone: input.tone ?? 'default',
       onPress: input.onConfirm,
     },
     dismiss: onCancel === undefined ? CANCEL_KEY : { ...CANCEL_KEY, onPress: onCancel },

@@ -229,7 +229,6 @@ export function ShardExchangePage() {
       dismiss: CANCEL_KEY,
       confirm: {
         label: '兑换',
-        tone: 'default',
         onPress: () => {
           exchange(item.id, {
             onSuccess: () => {

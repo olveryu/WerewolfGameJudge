@@ -102,7 +102,6 @@ export function usePendingGachaOperation() {
         dismiss: { label: '保留待核对', onPress: () => undefined },
         confirm: {
           label: '结束等待',
-          tone: 'default',
           onPress: () => {
             if (
               session === null ||

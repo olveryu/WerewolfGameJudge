@@ -151,8 +151,9 @@ function GalleryOverlayView({
             keys: {
               kind: 'confirm',
               size: 'md',
+              danger: true,
               dismiss: { label: '取消', onPress: onClose },
-              confirm: { label: '离开', tone: 'danger', onPress: onClose },
+              confirm: { label: '离开', onPress: onClose },
             },
           }}
         >

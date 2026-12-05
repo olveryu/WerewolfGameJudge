@@ -69,7 +69,6 @@ export function PickerSheet({
                 note: confirm.note,
                 confirm: {
                   label: confirm.label,
-                  tone: 'default',
                   disabled: confirm.disabled,
                   loading: confirm.loading,
                   onPress: confirm.onConfirm,

@@ -90,7 +90,6 @@ function SupplyDialog({
           dismiss: { label: '取消', onPress: onClose },
           confirm: {
             label: `提交 ${count} 次任务`,
-            tone: 'default',
             disabled: category === '',
             onPress: () => onSelect({ count, category }),
           },

@@ -49,7 +49,6 @@ export function JoinRoomDialog({ open, onClose, onJoin }: JoinRoomDialogProps) {
           dismiss: { label: '取消', onPress: close, 'data-testid': TESTIDS.joinRoomCancelButton },
           confirm: {
             label: '加入',
-            tone: 'default',
             // Drawn unavailable until four digits are in; still pressable so `join` can say why.
             'aria-disabled': roomCode.length < ROOM_CODE_LENGTH,
             onPress: join,

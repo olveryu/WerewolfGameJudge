@@ -466,7 +466,8 @@ function AgentDetails({
   function confirmRevoke() {
     showAlert('撤销授权', `永久撤销 ${agent.name} 的请求权限，已有批次和审核记录仍保留。`, {
       kind: 'confirm',
-      confirm: { label: '撤销', tone: 'danger', onPress: () => update.mutate('revoked') },
+      danger: true,
+      confirm: { label: '撤销', onPress: () => update.mutate('revoked') },
       dismiss: CANCEL_KEY,
     });
   }
@@ -497,7 +498,8 @@ function AgentDetails({
               onClick={() =>
                 showAlert('删除授权', `将 ${agent.name} 从授权列表移除，已有投稿和审核历史保留。`, {
                   kind: 'confirm',
-                  confirm: { label: '删除', tone: 'danger', onPress: () => remove.mutate() },
+                  danger: true,
+                  confirm: { label: '删除', onPress: () => remove.mutate() },
                   dismiss: CANCEL_KEY,
                 })
               }
@@ -552,7 +554,6 @@ function AgentDetails({
                   kind: 'confirm',
                   confirm: {
                     label: '更换并显示新凭证',
-                    tone: 'default',
                     onPress: () => rotate.mutate(),
                   },
                   dismiss: CANCEL_KEY,
@@ -601,7 +602,7 @@ function OneTimeCredential({
         keys: {
           kind: 'confirm',
           size: 'md',
-          confirm: { label: '我已保存，关闭', tone: 'default', onPress: onClose },
+          confirm: { label: '我已保存，关闭', onPress: onClose },
         },
       }}
     >

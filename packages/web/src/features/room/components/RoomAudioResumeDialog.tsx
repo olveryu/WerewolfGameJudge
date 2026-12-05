@@ -27,7 +27,7 @@ export function RoomAudioResumeDialog({
         keys: {
           kind: 'confirm',
           size: 'md',
-          confirm: { label: ROOM_AUDIO_RESUME_BUTTON, tone: 'default', onPress: onContinue },
+          confirm: { label: ROOM_AUDIO_RESUME_BUTTON, onPress: onContinue },
         },
       }}
       onDismiss={onContinue}

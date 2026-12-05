@@ -179,7 +179,6 @@ export function RoomSeatConfirmModal({
           },
           confirm: {
             label: model.isSubmitting ? copy.submittingText : copy.confirmText,
-            tone: 'default',
             loading: model.isSubmitting,
             onPress: () => void model.onConfirm(),
             'data-testid': TESTIDS.seatConfirmOk,

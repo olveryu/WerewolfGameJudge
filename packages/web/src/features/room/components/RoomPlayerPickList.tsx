@@ -313,7 +313,6 @@ export function RoomPlayerPickDialog({
           },
           confirm: {
             label: resolveConfirmLabel(props.confirmLabel, selection.length),
-            tone: 'default',
             loading: props.isSubmitting,
             disabled: !canConfirm(props.mode, selection.length),
             onPress: () => props.onConfirm(selection),

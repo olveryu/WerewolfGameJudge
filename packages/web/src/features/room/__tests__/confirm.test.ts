@@ -27,8 +27,9 @@ describe('shared room confirmation entry points', () => {
         kind: 'keys',
         keys: {
           kind: 'confirm',
+          danger: true,
           dismiss: { label: '取消' },
-          confirm: { label: '放逐3号', tone: 'danger' },
+          confirm: { label: '放逐3号' },
         },
       },
     });
