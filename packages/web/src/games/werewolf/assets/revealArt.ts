@@ -49,7 +49,10 @@ const REVEAL_ART: ReadonlyMap<string, RevealArt> = new Map(
 
 /** Every shown identity's 1024px card portrait (a disguise shows its cover's), resolved at load. */
 const REVEAL_PORTRAIT: ReadonlyMap<string, RolePortraitImage> = new Map(
-  [...REVEAL_ART.keys()].map((roleId) => [roleId, getRevealPortrait('werewolf', roleId)]),
+  [...REVEAL_ART.keys()].map((roleId): [string, RolePortraitImage] => [
+    roleId,
+    getRevealPortrait('werewolf', roleId),
+  ]),
 );
 
 /** The reveal art of a shown identity; a real id under a disguise is never shown and throws. */

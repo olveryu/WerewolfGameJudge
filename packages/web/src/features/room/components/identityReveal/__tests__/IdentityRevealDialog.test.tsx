@@ -252,6 +252,37 @@ describe('first entrance', () => {
       url: '/bg/god.webp',
       entrance: 'first',
     });
+    expect(info).toHaveBeenCalledWith('开牌等待图片解码', {
+      gameType: 'werewolf',
+      assetId: 'seer',
+      kind: 'portrait',
+      url: '/portrait/seer.webp',
+      entrance: 'first',
+    });
+  });
+
+  it('notes a failed card portrait without a second warning and still plays', async () => {
+    const info = logs.revealInfo;
+    const warn = logs.assetWarn;
+    vi.spyOn(HTMLImageElement.prototype, 'decode').mockImplementation(function (
+      this: HTMLImageElement,
+    ) {
+      return this.src.endsWith('/portrait/seer.webp')
+        ? Promise.reject(new Error('EncodingError'))
+        : Promise.resolve();
+    });
+    render(<IdentityRevealDialog {...props()} />);
+    await waitForReady();
+
+    expect(info).toHaveBeenCalledWith('开牌卡面立绘未解码，照常开牌', {
+      gameType: 'werewolf',
+      assetId: 'seer',
+      kind: 'portrait',
+      url: '/portrait/seer.webp',
+      entrance: 'first',
+      error: 'EncodingError',
+    });
+    expect(warn).not.toHaveBeenCalledWith('开牌图片加载失败', expect.anything());
   });
 
   it('logs a failed image with every field and still plays', async () => {

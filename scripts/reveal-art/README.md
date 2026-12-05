@@ -61,17 +61,20 @@ node scripts/reveal-art/bake-ink-edges.mjs   # Playwright Chromium 渲染 v6 的
 ## 卡面立绘（1024px）
 
 - 开牌发出的卡在手机上撑满约 312px 高，3 倍屏要约 936 物理像素，512px 立绘发虚；只有这张卡用 1024px，图鉴、介绍卡、夜晚步骤等其他地方仍用 `assets/avatars/web/` 的 512px（用户 2026-12-05 03:41 定：1024 只用于开牌卡，仓库原图存档 `assets/avatars/raw/` 仍是 512）。
-- 成品：`packages/web/src/assets/reveal/portrait/<gameType>/<assetId>.webp`，1024×1024，WebP q80（同 `scripts/process_avatars.py`）。只收开牌会显示的身份，清单与线稿相同（62 个）：显示为别的身份的角色、谁是卧底（卡面是字），抽卡头像都不收。
+- 成品：`packages/web/src/assets/reveal/portrait/<gameType>/<assetId>.webp`，1024×1024，WebP q80（与 `scripts/process_avatars.py` 同一质量；那个脚本只出 512/128，1024 由下面两个脚本直接编码）。只收开牌会显示的身份，清单与线稿相同（62 个）：显示为别的身份的角色、谁是卧底（卡面是字），抽卡头像都不收。
 - 来源：#546 去卡通立绘的生成原图（1600×1600），不在仓库里（仓库只存 512 的抠图结果）。#546 的抠图流程先缩到 1024 抠图、最后一步才缩到 512；`cut1024.py` 就是那份流程原样去掉最后一步，没有重画：
 
 ```sh
-python3 scripts/reveal-art/cut1024.py <原图> <输出1024.png>        # 依赖 rembg（u2netp）、numpy、Pillow
+# 依赖 rembg（u2netp）、numpy、Pillow；输出以 .webp 结尾即按成品编码（WebP q80），.png 为无损中间图
+python3 scripts/reveal-art/cut1024.py <原图> packages/web/src/assets/reveal/portrait/<gameType>/<id>.webp
 ```
 
-- 当年在 512 上又做过后处理的 5 张（觉醒石像鬼、舞者、通灵师、序列王子用了去白块脚本，白板手工补白）：按比例重跑去白块对不上，还会抠掉石像鬼火焰的白芯。改用 `transfer1024.py`，把仓库 512 当修图记录：512 上比复跑结果透明很多的地方是「清掉的背景」，不透明很多的是「补成不透明」，两块区域放大到 1024 套用。
+- 当年在 512 上又做过后处理的 5 张：`awakenedGargoyle`（觉醒石像鬼）、`dancer`（舞者）、`psychic`（通灵师）、`sequencePrince`（序列王子）用了去白块脚本（#546 工作目录里的一次性脚本，没进仓库），`blank`（白板）手工补白；只留下仓库里的 512 结果。按比例重跑去白块对不上，还会抠掉石像鬼火焰的白芯。改用 `transfer1024.py`，把仓库 512 当修图记录：512 上比复跑结果透明很多的地方是「清掉的背景」，不透明很多的是「补成不透明」，两块区域放大到 1024 套用。
 
 ```sh
-python3 scripts/reveal-art/transfer1024.py <复跑1024.png> assets/avatars/web/<id>.webp <原图> <输出.png>
+python3 scripts/reveal-art/cut1024.py <原图> /tmp/<id>.png
+python3 scripts/reveal-art/transfer1024.py /tmp/<id>.png assets/avatars/web/<id>.webp <原图> \
+  packages/web/src/assets/reveal/portrait/<gameType>/<id>.webp
 ```
 
 - 核对（2026-12-05，以 main 的 512 为准，1024 成品缩回 512 比）：核对的是 #546 重画的全部 71 张立绘（其中开牌会显示的 62 张入库，其余 9 张开牌不会显示，不入库）。66 张直接复跑的透明度与仓库完全一致，颜色均差 1.5–3.0/255；5 张后处理图里白板 2.10、序列王子 2.86 在同一范围；**觉醒石像鬼 4.25、舞者 4.18、通灵师 2.97**（透明度均差 0.67/1.99/0.86）略高，差异只在当年被清掉的白底边缘一圈（1024 抠图缩小后与当年在 512 上抠的边缘不完全重合），画面本身相同。

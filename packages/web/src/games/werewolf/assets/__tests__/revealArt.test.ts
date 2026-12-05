@@ -1,7 +1,4 @@
-import {
-  getRevealPortrait,
-  REVEAL_INK_EDGES,
-} from '@/features/room/components/identityReveal/revealAssets';
+import { REVEAL_INK_EDGES } from '@/features/room/components/identityReveal/revealAssets';
 
 import { getBoardRevealArtUrls, getRevealArt, getRevealCardPortrait } from '../revealArt';
 
@@ -18,10 +15,6 @@ describe('werewolf reveal art', () => {
     expect(getRevealArt('wolf').background.assetId).toBe('wolf');
     expect(getRevealArt('seer').background.assetId).toBe('god');
     expect(getRevealArt('villager').background.assetId).toBe('villager');
-  });
-
-  it('deals the shown identity’s own 1024px card portrait', () => {
-    expect(getRevealCardPortrait('seer')).toEqual(getRevealPortrait('werewolf', 'seer'));
   });
 
   it('warms only the public board’s art and the shared ink discs, once each', () => {

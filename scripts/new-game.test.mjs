@@ -182,6 +182,11 @@ const FIXTURE_PORTRAIT_WEBP = Buffer.from(
   'UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==',
   'base64',
 );
+/** A transparent 1024×1024 lossless WebP: the fixture card portrait, at the size the coverage contract requires. */
+const FIXTURE_CARD_PORTRAIT_WEBP = Buffer.from(
+  'UklGRkwAAABXRUJQVlA4TEAAAAAv/8P/EAcQEREQCCT7m09QRP8z/vOf//znP//5z3/+85///Oc///nPf/7zn//85z//+c9//vOf//znP//5z/8N',
+  'base64',
+);
 /** A one-line ink mask: the fixture line art. */
 const FIXTURE_LINEART_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="M0 0h1v1H0z"/></svg>\n';
@@ -206,7 +211,14 @@ function writeScaffoldArtFixtures(
           ? path.join(root, file)
           : path.join(unshareLinkedDir(root, path.dirname(file)), path.basename(file));
     fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, kind === 'lineart' ? FIXTURE_LINEART_SVG : FIXTURE_PORTRAIT_WEBP);
+    fs.writeFileSync(
+      target,
+      kind === 'lineart'
+        ? FIXTURE_LINEART_SVG
+        : kind === 'cardPortrait'
+          ? FIXTURE_CARD_PORTRAIT_WEBP
+          : FIXTURE_PORTRAIT_WEBP,
+    );
   }
 }
 

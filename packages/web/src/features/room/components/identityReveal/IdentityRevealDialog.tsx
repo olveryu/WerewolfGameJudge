@@ -387,16 +387,22 @@ function InkDisc({ className, disc }: { readonly className: string; readonly dis
   );
 }
 
-type ArtKind = 'lineart' | 'background' | 'ink';
+type ArtKind = 'lineart' | 'background' | 'ink' | 'portrait';
 
 /**
  * Decodes the reveal's images, its line art, background and the two ink discs (the CSS and the
- * ink layer draw them; these probes report what they cannot): a failure is logged and that layer
- * stays empty. `first` waits for all of them before it plays. The card face's portrait is not
- * among them: it is an <img> (`RolePortrait`, which logs its own failure), first shown when the
- * card turns over seconds later, and the room has already preloaded the board's portraits.
+ * ink layer draw them; these probes report what they cannot), and a role card's portrait: `first`
+ * waits for all of them before it plays, so the dwell (shown at once under reduced motion) never
+ * opens on an empty card. A failed line art, background or disc is logged and that layer stays
+ * empty; a failed portrait is only noted here, its warning is `RolePortrait`'s own.
  */
-function useRevealArtReady(art: RevealArt, entrance: RevealEntrance, gameType: GameType): boolean {
+function useRevealArtReady(
+  art: RevealArt,
+  /** The role card's portrait; `null` for the undercover word card, which draws none. */
+  cardImage: RolePortraitImage | null,
+  entrance: RevealEntrance,
+  gameType: GameType,
+): boolean {
   const [ready, setReady] = useState(entrance === 'review');
   useEffect(() => {
     let current = true;
@@ -407,6 +413,14 @@ function useRevealArtReady(art: RevealArt, entrance: RevealEntrance, gameType: G
         (disc) =>
           ['ink', { gameType, assetId: `ink-${disc}`, url: REVEAL_INK_EDGES[disc].url }] as const,
       ),
+      ...(cardImage === null
+        ? []
+        : [
+            [
+              'portrait',
+              { gameType: cardImage.gameType, assetId: cardImage.roleId, url: cardImage.url },
+            ] as const,
+          ]),
     ];
     const decodes = images.map(([kind, image]) => {
       const probe = new Image();
@@ -421,14 +435,16 @@ function useRevealArtReady(art: RevealArt, entrance: RevealEntrance, gameType: G
         });
       }
       return probe.decode().catch((error: unknown) => {
-        assetLog.warn('开牌图片加载失败', {
+        const fields = {
           gameType,
           assetId: image.assetId,
           kind,
           url: image.url,
           entrance,
           error: error instanceof Error ? error.message : String(error),
-        });
+        };
+        if (kind === 'portrait') revealLog.info('开牌卡面立绘未解码，照常开牌', fields);
+        else assetLog.warn('开牌图片加载失败', fields);
       });
     });
     void Promise.all(decodes).then(() => {
@@ -437,7 +453,7 @@ function useRevealArtReady(art: RevealArt, entrance: RevealEntrance, gameType: G
     return () => {
       current = false;
     };
-  }, [art, entrance, gameType]);
+  }, [art, cardImage, entrance, gameType]);
   return ready;
 }
 
@@ -456,7 +472,12 @@ function IdentityRevealScene({
 }: Omit<IdentityRevealDialogProps, 'onExitComplete'> & {
   readonly confirmRef: RefObject<HTMLButtonElement | null>;
 }) {
-  const ready = useRevealArtReady(art, entrance, gameType);
+  const ready = useRevealArtReady(
+    art,
+    face.kind === 'role' ? face.portrait : null,
+    entrance,
+    gameType,
+  );
   const [confirmEnabled, setConfirmEnabled] = useState(entrance === 'review');
   const acknowledgedRef = useRef(false);
   const text = toFaceText(face, role, seat, testIds.name);

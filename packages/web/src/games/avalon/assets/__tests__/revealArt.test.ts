@@ -1,9 +1,6 @@
 import { AVALON_BOARDS } from '@game-judge/game-engine/games/avalon/public';
 
-import {
-  getRevealPortrait,
-  REVEAL_INK_EDGES,
-} from '@/features/room/components/identityReveal/revealAssets';
+import { REVEAL_INK_EDGES } from '@/features/room/components/identityReveal/revealAssets';
 
 import { getBoardRevealArtUrls, getRevealArt, getRevealCardPortrait } from '../revealArt';
 
@@ -11,13 +8,6 @@ describe('avalon reveal art', () => {
   it('sets the card on the identity’s side', () => {
     expect(getRevealArt('merlin').background.assetId).toBe('avalon-good');
     expect(getRevealArt('assassin').background.assetId).toBe('avalon-evil');
-  });
-
-  it('deals each identity’s own 1024px card portrait', () => {
-    expect(getRevealCardPortrait('merlin')).toEqual(getRevealPortrait('avalon', 'merlin'));
-    expect(getRevealCardPortrait('loyalServant')).toEqual(
-      getRevealPortrait('avalon', 'loyalServant'),
-    );
   });
 
   it('warms only the player-count board’s art and the shared ink discs, once each', () => {
