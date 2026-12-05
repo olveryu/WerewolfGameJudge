@@ -234,9 +234,7 @@ export function createUndercoverHostManagement(
           title: '重新开始？',
           body:
             state.phase === 'ended'
-              ? input.review?.isPending
-                ? '你尚未查看本局复盘。重新开始将保留座位、配置和已用词记录，清除本局；之后可能无法查看复盘，本局已结算，奖励不会撤销。'
-                : '保留座位、配置和已用词记录，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
+              ? '保留座位、配置和已用词记录，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
               : '保留座位、配置和已用词记录，清除本局并回到准备。本局中止，不结算完成奖励。',
           tone: 'danger',
           confirmLabel: '重新开始',
@@ -377,8 +375,7 @@ export function createUndercoverHostManagement(
       task = hostMessageTask('点座位选择出局的玩家');
       break;
     case 'ended': {
-      pendingActionKeys =
-        state.phase === 'ended' && input.review?.isPending ? [HOST_ACTION_KEYS.review] : [];
+      pendingActionKeys = [];
       if (input.review === null && state.phase === 'ended')
         throw new Error('[FAIL-FAST] Undercover ended host has no review entry');
       if (input.review !== null) {

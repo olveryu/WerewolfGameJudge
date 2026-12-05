@@ -194,9 +194,7 @@ function buildDecryptoRestartAction(input: DecryptoHostManagementInput): RoomHos
     confirmation: {
       title: '重新开始？',
       body: wasEnded
-        ? input.review?.isPending
-          ? '你尚未查看本局复盘。重新开始将保留座位和配置，清除本局；之后可能无法查看复盘，本局已结算，奖励不会撤销。'
-          : '保留座位和配置，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
+        ? '保留座位和配置，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
         : '保留座位和配置，清除本局并回到准备。本局中止，不结算完成奖励。',
       tone: 'danger',
       confirmLabel: '重新开始',

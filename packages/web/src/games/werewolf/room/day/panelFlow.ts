@@ -7,7 +7,7 @@
  * the host may also grant seats access to the private review. Once the
  * game ends, the flow continues through granting access and closing. The
  * host review action also requires confirmed night info and a current grant.
- * Both acknowledgements are persisted in the authoritative game state.
+ * The night-info confirmation and the grants are persisted in the authoritative game state.
  *
  * The current step's sheet action is the host task. Day runs only the
  * first step: once the last-night info is
@@ -22,7 +22,6 @@ type PanelFlowStepId = 'lastNightInfo' | 'grantReview' | 'closing';
 
 export interface PanelFlowProgress {
   readonly lastNightInfoConfirmed: boolean;
-  readonly reviewCompleted?: boolean;
 }
 
 export const EMPTY_PANEL_FLOW_PROGRESS: PanelFlowProgress = {
@@ -53,8 +52,7 @@ export function resolvePanelFlowCurrentStep(input: PanelFlowInput): PanelFlowSte
   }
   if (input.roomStatus === GameStatus.Ended) {
     if (!input.progress.lastNightInfoConfirmed) return 'lastNightInfo';
-    if (!input.reviewShared) return 'grantReview';
-    return input.progress.reviewCompleted === true ? null : 'closing';
+    return input.reviewShared ? 'closing' : 'grantReview';
   }
   return null;
 }

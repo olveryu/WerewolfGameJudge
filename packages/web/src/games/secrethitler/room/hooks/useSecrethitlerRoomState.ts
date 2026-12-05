@@ -124,16 +124,8 @@ export function useSecrethitlerRoomState(
   },
 ): SecrethitlerRoomScreenState {
   const { session, room, entryController } = props;
-  const {
-    user,
-    state,
-    revision,
-    submit,
-    acknowledge,
-    isSubmitting,
-    pendingActionKey,
-    submitOperation,
-  } = useReadyRoomSession(session, getSecrethitlerRoomCommandFailureMessage);
+  const { user, state, revision, submit, isSubmitting, pendingActionKey, submitOperation } =
+    useReadyRoomSession(session, getSecrethitlerRoomCommandFailureMessage);
   useRoomImagePreload(SECRETHITLER_ROOM_IMAGES);
   const isHost = state.hostUserId === user.id;
   const mySeat = getSecrethitlerUserSeat(state, user.id);
@@ -208,10 +200,6 @@ export function useSecrethitlerRoomState(
     onResumed: bgm.startBgmIfEnabled,
   });
   // 本局复盘：入口、弹窗与图片分享归平台，复盘文档由模块声明的 review 给出。
-  const hasPendingReview =
-    state.phase.kind === 'ended' &&
-    (isHost || mySeat !== null) &&
-    !state.reviewCompletedUserIds.includes(user.id);
   const review = useRoomReview({
     contribution: props.review,
     state,
@@ -219,13 +207,6 @@ export function useSecrethitlerRoomState(
     roomId: room.roomId,
     roomCode: room.roomCode,
     onOpened: null,
-    isPending: hasPendingReview,
-    completion: hasPendingReview
-      ? {
-          command: { type: 'secrethitler.review.complete', gameSequence: state.gameSequence },
-          acknowledge,
-        }
-      : null,
   });
   const capabilities: RoomCapabilities = {
     ...setupCapabilities,

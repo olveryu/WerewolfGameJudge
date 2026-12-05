@@ -126,9 +126,7 @@ export function useWerewolfHostFlow(input: UseWerewolfHostFlowInput): WerewolfHo
                   (seat) => state.roster[seat] !== undefined,
                 )
               ? '你尚未授权玩家查看复盘。重新开始将清除本局并保留座位和板子，之后可能无法查看复盘；本局已结算，奖励不会撤销。'
-              : !(state.reviewCompletedUserIds ?? []).includes(state.hostUserId)
-                ? '你尚未查看本局复盘。重新开始将清除本局并保留座位和板子，之后可能无法查看复盘；本局已结算，奖励不会撤销。'
-                : '保留座位和板子，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
+              : '保留座位和板子，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
           : '保留座位和板子，清除本局并回到准备。本局中止，不结算完成奖励。',
       tone: 'danger',
       confirmLabel: '重新开始',

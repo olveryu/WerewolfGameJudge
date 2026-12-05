@@ -273,7 +273,7 @@ export function createSecrethitlerHostManagement(
       throw new Error('[FAIL-FAST] Secrethitler ended without a review entry');
     return {
       task: { kind: 'choice', primaryKey: HOST_ACTION_KEYS.review, secondaryKeys: ['restart'] },
-      pendingActionKeys: input.review.isPending ? [HOST_ACTION_KEYS.review] : [],
+      pendingActionKeys: [],
       actions: [
         buildReviewHostAction(input.review),
         buildSecrethitlerRestartAction(input),
@@ -296,9 +296,7 @@ function buildSecrethitlerRestartAction(input: SecrethitlerHostManagementInput):
       title: '重新开始？',
       body:
         state.phase.kind === 'ended'
-          ? input.review?.isPending
-            ? '你尚未查看本局复盘。重新开始将保留座位和配置、清除本局，之后可能无法查看复盘；本局已结算，奖励不会撤销。'
-            : '保留座位和配置，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
+          ? '保留座位和配置，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
           : '保留座位和配置，清除本局并回到准备。本局中止，不结算完成奖励。',
       tone: 'danger',
       confirmLabel: '重新开始',

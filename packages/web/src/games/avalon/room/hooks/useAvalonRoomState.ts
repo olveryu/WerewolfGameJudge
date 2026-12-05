@@ -131,16 +131,8 @@ export function useAvalonRoomState(
   },
 ): AvalonRoomScreenState {
   const { session, room, entryController, audio } = props;
-  const {
-    user,
-    state,
-    revision,
-    submit,
-    acknowledge,
-    isSubmitting,
-    pendingActionKey,
-    submitOperation,
-  } = useReadyRoomSession(session, getAvalonRoomCommandFailureMessage);
+  const { user, state, revision, submit, isSubmitting, pendingActionKey, submitOperation } =
+    useReadyRoomSession(session, getAvalonRoomCommandFailureMessage);
   useRoomImagePreload([
     ...getBoardRolePortraits(state.config.numberOfPlayers),
     ...getBoardRevealArtUrls(state.config.numberOfPlayers),
@@ -157,10 +149,6 @@ export function useAvalonRoomState(
   });
   const mySeat = getAvalonUserSeat(state, user.id);
   const viewer: RoomViewer = { userId: user.id, isHost, seat: mySeat };
-  const hasPendingReview =
-    state.phase.kind === 'ended' &&
-    (isHost || mySeat !== null) &&
-    !state.reviewCompletedUserIds.includes(user.id);
   // 本局复盘：终局后人人可看可分享；行动区与菜单共用同一入口。
   const review = useRoomReview({
     contribution: props.review,
@@ -169,13 +157,6 @@ export function useAvalonRoomState(
     roomId: room.roomId,
     roomCode: room.roomCode,
     onOpened: null,
-    isPending: hasPendingReview,
-    completion: hasPendingReview
-      ? {
-          command: { type: 'avalon.review.complete', gameSequence: state.gameSequence },
-          acknowledge,
-        }
-      : null,
   });
   const isLobby = state.phase.kind === 'lobby';
   const [rolePreviewId, setRolePreviewId] = useState<AvalonRoleId | null>(null);

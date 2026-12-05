@@ -523,9 +523,7 @@ export function createWerewolfHostManagement(
         ? [PANEL_FLOW_ACTION_KEYS.lastNightInfo]
         : !input.isReviewShared
           ? [PANEL_FLOW_ACTION_KEYS.grantReview]
-          : input.review?.isPending
-            ? [HOST_ACTION_KEYS.review]
-            : [];
+          : [];
   return applyAudioPlaybackLock(
     {
       task: createHostTask(input),

@@ -164,7 +164,7 @@ export function useWerewolfRoomState(
   const { session, room, entryController, audio } = props;
   const roomCode = room.roomCode;
   const ready = useReadyRoomSession(session, getWerewolfRoomCommandFailureMessage);
-  const { user, state, revision, submit, acknowledge } = ready;
+  const { user, state, revision, submit } = ready;
   useRoomImagePreload([
     ...getBoardRolePortraits(state.templateRoles),
     ...getBoardRevealArtUrls(state.templateRoles),
@@ -277,14 +277,7 @@ export function useWerewolfRoomState(
   }
 
   // ── Review: the shared 本局复盘, plus the host's seat grants ──
-  const hasPendingReview =
-    status === GameStatus.Ended &&
-    (isHost || mySeat !== null) &&
-    !(state.reviewCompletedUserIds ?? []).includes(user.id);
-  const panelFlow = {
-    lastNightInfoConfirmed: state.lastNightInfoConfirmed === true,
-    reviewCompleted: status === GameStatus.Ended && !hasPendingReview,
-  };
+  const panelFlow = { lastNightInfoConfirmed: state.lastNightInfoConfirmed === true };
   const review = useRoomReview({
     contribution: props.review,
     state,
@@ -292,13 +285,6 @@ export function useWerewolfRoomState(
     roomId: room.roomId,
     roomCode,
     onOpened: null,
-    isPending: hasPendingReview,
-    completion: hasPendingReview
-      ? {
-          command: { type: 'werewolf.review.complete', gameSequence: state.gameSequence },
-          acknowledge,
-        }
-      : null,
   });
   const modals = useRoomModals({
     gameSequence: state.gameSequence,

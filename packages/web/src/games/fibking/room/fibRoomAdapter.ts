@@ -216,9 +216,7 @@ function buildFibRestartAction(input: FibHostManagementInput): RoomHostAction {
       title: '重新开始？',
       body:
         input.state.phase === 'ended'
-          ? input.review?.isPending
-            ? '你尚未查看本局复盘。重新开始将保留座位、配置和已用词记录，清除本局；之后可能无法查看复盘，本局已结算，奖励不会撤销。'
-            : '保留座位、配置和已用词记录，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
+          ? '保留座位、配置和已用词记录，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
           : '保留座位、配置和已用词记录，清除本局并回到准备。本局中止，不结算完成奖励。',
       tone: 'danger',
       confirmLabel: '重新开始',
@@ -431,11 +429,7 @@ export function createFibHostManagement(input: FibHostManagementInput): RoomHost
         ? hostSeat !== null && !state.round.viewedSeats.includes(hostSeat)
           ? []
           : [HOST_ACTION_KEYS.startGame]
-        : state.phase === 'ended'
-          ? input.review?.isPending
-            ? [HOST_ACTION_KEYS.review]
-            : []
-          : [];
+        : [];
   return {
     task: createFibHostTask(input),
     actions,

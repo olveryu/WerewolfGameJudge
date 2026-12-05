@@ -377,11 +377,10 @@ describe('buildRoomActionZone', () => {
       ).sections.flatMap((section) => section.keys);
     }
 
-    it.each([
-      ['a spectator', { isEnabled: true, onPress: press }],
-      ['a reader who has read it', { isEnabled: true, onPress: press, isPending: false }],
-    ] as const)('stands the review in the zone as a secondary key for %s', (_, entry) => {
-      expect(zoneKeys([buildReviewBottomButton(entry)])).toMatchObject([
+    it('stands the review in the zone as a secondary key', () => {
+      expect(
+        zoneKeys([buildReviewBottomButton({ isEnabled: true, onPress: press })]),
+      ).toMatchObject([
         {
           id: 'player:review',
           label: '本局复盘',
@@ -404,12 +403,6 @@ describe('buildRoomActionZone', () => {
           state: { kind: 'blocked', reason: '房主尚未向你开放复盘' },
         },
       ]);
-    });
-
-    it('draws the unread review the game waits on as the primary key', () => {
-      expect(
-        zoneKeys([buildReviewBottomButton({ isEnabled: true, onPress: press, isPending: true })]),
-      ).toMatchObject([{ label: '本局复盘', role: 'primary' }]);
     });
 
     it('stands the election’s details and the match record in the zone as secondary keys', () => {

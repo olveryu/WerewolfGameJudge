@@ -54,7 +54,6 @@ function createLobby(numberOfPlayers = 8): Extract<FibState, { phase: 'lobby' }>
       },
     },
     usedWords: [],
-    reviewCompletedUserIds: [],
     pendingRound: null,
     preparationFailure: null,
     round: null,

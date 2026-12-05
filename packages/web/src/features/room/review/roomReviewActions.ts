@@ -18,7 +18,7 @@ const REVIEW_ICON = 'document-text-outline';
  * availability: enabled with its press, or disabled with the reason the
  * viewer may not read it.
  */
-export type RoomReviewEntry = { readonly isPending?: boolean } & (
+export type RoomReviewEntry =
   | {
       readonly isEnabled: true;
       /** Opens the review. Runs after the viewer agrees when `confirmation` is declared. */
@@ -26,8 +26,7 @@ export type RoomReviewEntry = { readonly isPending?: boolean } & (
       /** The game's question before a spoiling review; the surface showing the entry asks it. */
       readonly confirmation?: RoomActionConfirmation;
     }
-  | { readonly isEnabled: false; readonly disabledReason: string }
-);
+  | { readonly isEnabled: false; readonly disabledReason: string };
 
 function declaredConfirmation(entry: RoomReviewEntry) {
   return entry.isEnabled && entry.confirmation !== undefined
@@ -37,9 +36,9 @@ function declaredConfirmation(entry: RoomReviewEntry) {
 
 /**
  * The review as a bottom button. A review is public to its readers, so the audience is `anyone`.
- * It is the viewer's own move, never a menu lookup: it stands in the action zone for every
- * non-host viewer — the awaited key while unread and waited on, a secondary key otherwise, and
- * locked with its reason while the viewer may not read it (用户 2026-12-05).
+ * It is what the viewer looks up, never an awaited move: it stands in the action zone's reference
+ * section for every non-host viewer, locked with its reason while the viewer may not read it
+ * (用户 2026-12-05).
  */
 export function buildReviewBottomButton(entry: RoomReviewEntry): RoomPlayerAction {
   return {
@@ -54,8 +53,7 @@ export function buildReviewBottomButton(entry: RoomReviewEntry): RoomPlayerActio
     state: entry.isEnabled
       ? { kind: 'ready', onPress: entry.onPress }
       : { kind: 'blocked', reason: entry.disabledReason },
-    // An unread review the game waits on (the ended stage's next step) is the viewer's awaited key.
-    standing: entry.isPending === true ? 'awaited' : 'reference',
+    standing: 'reference',
   };
 }
 
