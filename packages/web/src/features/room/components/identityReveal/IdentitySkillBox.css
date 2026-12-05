@@ -120,18 +120,35 @@
 
 .identity-skill-items > li {
   position: relative;
-  padding-inline-start: var(--space-medium);
+  padding-inline-start: var(--size-identity-skill-indent-main);
 }
 
-.identity-skill-items > li::before {
+/* The main section's items carry the v6 diamond; the detail sections' a small dot. */
+.identity-skill-section[data-rank='main'] .identity-skill-items > li::before {
   content: '';
   position: absolute;
-  inset-block-start: 0.7em;
-  inset-inline-start: var(--space-tight);
-  inline-size: var(--space-tight);
-  block-size: var(--space-tight);
+  inset-block-start: 0.66em;
+  inset-inline-start: var(--size-hairline);
+  inline-size: var(--size-identity-skill-bullet-main);
+  block-size: var(--size-identity-skill-bullet-main);
+  background: var(--reveal-paper);
+  transform: rotate(45deg);
+}
+
+.identity-skill-section[data-rank='detail'] .identity-skill-items > li {
+  padding-inline-start: var(--size-identity-skill-indent-detail);
+}
+
+.identity-skill-section[data-rank='detail'] .identity-skill-items > li::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0.72em;
+  inset-inline-start: var(--border-width-thick);
+  inline-size: var(--size-identity-skill-bullet-detail);
+  block-size: var(--size-identity-skill-bullet-detail);
   border-radius: var(--radius-round);
-  background: currentColor;
+  background: var(--reveal-muted);
+  opacity: 0.8;
 }
 
 /* The first section is the main one, whatever its label: the brightest, largest text. */

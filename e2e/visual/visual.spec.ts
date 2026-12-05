@@ -86,13 +86,22 @@ const APP_PAGE_SCREENSHOT_STYLE = path.join(__dirname, 'app-page-screenshot.css'
 /**
  * Captures an app page, after the avatar render probe has measured every avatar on it
  * (`avatars`: the page must show at least one, so the probe cannot pass by measuring nothing).
+ * `scrollDriven`: the page shows state driven by a scroll timeline (the reveal's skill-box fade
+ * and 「下滑看全部」). Playwright's default `animations: 'disabled'` calls `finish()` on every
+ * finite animation, which would jump a scroll-driven one to its end (scrolled to the bottom);
+ * such a page is captured with animations allowed, once its entrance has settled.
  */
-async function expectPage(page: Page, name: string, { avatars = false } = {}): Promise<void> {
+async function expectPage(
+  page: Page,
+  name: string,
+  { avatars = false, scrollDriven = false } = {},
+): Promise<void> {
   await expectAvatarShapes(page, avatars);
   await expect(page).toHaveScreenshot(`${name}.png`, {
     fullPage: true,
     mask: randomRegions(page),
     stylePath: APP_PAGE_SCREENSHOT_STYLE,
+    animations: scrollDriven ? 'allow' : 'disabled',
   });
 }
 
@@ -434,38 +443,38 @@ appTest.describe('Visual — identity reveal dwell frames', () => {
   appTest('werewolf avenger, first view', async ({ app }) => {
     await enterWerewolfFixtureRoom(app.page, werewolfAvengerViewingFixture('first'));
     await openIdentityReveal(app.page, '查看身份？', TESTIDS.roleCardModal);
-    await expectPage(app.page, 'reveal-werewolf-avenger-first');
+    await expectPage(app.page, 'reveal-werewolf-avenger-first', { scrollDriven: true });
   });
 
   appTest('werewolf avenger, review', async ({ app }) => {
     await enterWerewolfFixtureRoom(app.page, werewolfAvengerViewingFixture('review'));
     await openIdentityReveal(app.page, '查看身份？', TESTIDS.roleCardModal);
-    await expectPage(app.page, 'reveal-werewolf-avenger-review');
+    await expectPage(app.page, 'reveal-werewolf-avenger-review', { scrollDriven: true });
   });
 
   appTest('avalon, first view', async ({ app }) => {
     await enterFixtureRoom(app.page, 'avalon', avalonViewingFixture());
     await openIdentityReveal(app.page, '查看身份？', TESTIDS.roleCardModal);
-    await expectPage(app.page, 'reveal-avalon-first');
+    await expectPage(app.page, 'reveal-avalon-first', { scrollDriven: true });
   });
 
   appTest('secret hitler, first view', async ({ app }) => {
     await enterFixtureRoom(app.page, 'secrethitler', secrethitlerViewingFixture());
     await openIdentityReveal(app.page, '查看身份？', TESTIDS.roleCardModal);
-    await expectPage(app.page, 'reveal-secrethitler-first');
+    await expectPage(app.page, 'reveal-secrethitler-first', { scrollDriven: true });
   });
 
   appTest('fibking, first view', async ({ app }) => {
     await enterFixtureRoom(app.page, 'fibking', fibkingViewingFixture());
     await openIdentityReveal(app.page, '查看身份？', TESTIDS.fibIdentityModal);
-    await expectPage(app.page, 'reveal-fibking-first');
+    await expectPage(app.page, 'reveal-fibking-first', { scrollDriven: true });
   });
 
   for (const role of ['civilian', 'undercover', 'blank'] as const) {
     appTest(`undercover ${role}, first view`, async ({ app }) => {
       await enterFixtureRoom(app.page, 'undercover', undercoverViewingFixture(role));
       await openIdentityReveal(app.page, '查看词卡？', TESTIDS.undercoverWordModal);
-      await expectPage(app.page, `reveal-undercover-${role}-first`);
+      await expectPage(app.page, `reveal-undercover-${role}-first`, { scrollDriven: true });
     });
   }
 });

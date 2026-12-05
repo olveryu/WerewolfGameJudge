@@ -171,6 +171,59 @@ const INK_BLOOM_RADIUS = 560;
 const INK_HOLE_RADIUS = 500;
 const INK_LINEART = { x: -25, y: 0, width: 440, height: 782 } as const;
 
+/** The card face's size in the corner ornament's coordinates (the approved v6 card, 208×312). */
+const CARD_VIEW = { width: 208, height: 312 } as const;
+/** Where each corner ornament sits: the one drawn ornament, mirrored into the four corners. */
+const CARD_CORNER_TRANSFORMS = [
+  'translate(0 0)',
+  `translate(${CARD_VIEW.width} 0) scale(-1 1)`,
+  `translate(0 ${CARD_VIEW.height}) scale(1 -1)`,
+  `translate(${CARD_VIEW.width} ${CARD_VIEW.height}) scale(-1 -1)`,
+] as const;
+
+/** The card frame's four corner ornaments (the approved v6 design), ids per instance. */
+function IdentityRevealCorners() {
+  const corner = `${useId()}-corner`;
+  return (
+    <svg
+      className="identity-reveal-corners"
+      viewBox={`0 0 ${CARD_VIEW.width} ${CARD_VIEW.height}`}
+      preserveAspectRatio="none"
+      aria-hidden
+    >
+      <defs>
+        <symbol id={corner} viewBox="0 0 40 40">
+          <path d="M2 38 V10 Q2 2 10 2 H38" fill="none" stroke="currentColor" strokeWidth={2} />
+          <path
+            d="M8 30 V14 Q8 8 14 8 H30"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1}
+            opacity={0.6}
+          />
+          <path
+            d="M2 2 l6 0 l0 6 l-6 0 z"
+            fill="currentColor"
+            transform="translate(1 1) rotate(45 4 4)"
+          />
+          <circle cx={16} cy={16} r={2} fill="currentColor" />
+        </symbol>
+      </defs>
+      {CARD_CORNER_TRANSFORMS.map((transform) => (
+        <use
+          key={transform}
+          href={`#${corner}`}
+          x={2}
+          y={2}
+          width={40}
+          height={40}
+          transform={transform}
+        />
+      ))}
+    </svg>
+  );
+}
+
 /**
  * The ink layer: the line art blooming through a frayed circle, then the ink closing in through a
  * frayed hole. The fraying is an SVG turbulence displacement (the approved v6 design); the motion
@@ -443,6 +496,7 @@ function IdentityRevealScene({
                   )}
                   <span className="identity-reveal-glint" aria-hidden />
                 </div>
+                <IdentityRevealCorners />
                 <AppDialog.Title asChild>
                   <h1
                     className="identity-reveal-plate"

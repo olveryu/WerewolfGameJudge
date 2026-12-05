@@ -138,6 +138,11 @@
   /* The skill box's bottom fade: how far it reaches, and the scroll range it hides over. */
   --size-identity-reveal-skill-fade: 44px;
   --range-identity-reveal-skill-end: calc(100% - var(--size-identity-reveal-skill-fade)) 100%;
+  /* The skill items' bullets and indents: the main section's diamond, the details' small dot. */
+  --size-identity-skill-bullet-main: 5px;
+  --size-identity-skill-bullet-detail: 3px;
+  --size-identity-skill-indent-main: 14px;
+  --size-identity-skill-indent-detail: 11px;
   /* The dealt card's corners, its shadow, the scene's inner rule and vignette, the name plate's
      ring, and the card back's paper rings and drop (the back's diamond carries its own pair). */
   --radius-identity-reveal-card: 6px;

@@ -225,6 +225,16 @@
   transform: rotate(45deg);
 }
 
+/* The frame's corner ornaments, drawn over the frame on the card's own coordinates. */
+.identity-reveal-corners {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  color: var(--reveal-muted);
+  pointer-events: none;
+}
+
 /* The card's scene: the background, then the art filling the card's height. */
 .identity-reveal-art {
   position: relative;
