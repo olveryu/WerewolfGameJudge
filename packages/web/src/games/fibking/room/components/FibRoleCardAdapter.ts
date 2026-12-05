@@ -173,7 +173,9 @@ export function toFibIdentityReveal(
     face: {
       kind: 'role',
       portrait,
-      details: [{ label: '本轮词语', value: view.word, valueTestId: TESTIDS.fibIdentityWord }],
+      details: [],
+      // The plate names the role; the word is the round's news, so the dialog announces it.
+      news: { label: '本轮词语', value: view.word, valueTestId: TESTIDS.fibIdentityWord },
     },
   };
 }
