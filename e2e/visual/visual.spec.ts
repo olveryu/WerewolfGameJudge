@@ -133,7 +133,7 @@ async function expectPage(
 }
 
 /**
- * The suite runs with `reducedMotion: 'reduce'`. Asserts that nothing under `target` moves: no
+ * The `visual-390` project runs with `reducedMotion: 'reduce'`. Asserts that nothing under `target` moves: no
  * transition of a spatial property with a duration, and no running animation whose keyframes
  * touch anything but opacity (colour and fade feedback stay, docs/DESIGN.md「动效」).
  */
@@ -561,7 +561,7 @@ appTest.describe('Visual — identity reveal dwell frames', () => {
     await expectPage(app.page, 'reveal-werewolf-avenger-first', { scrollDriven: true });
   });
 
-  // The suite runs with reduced motion; this frame is where the full-motion sequence comes to rest.
+  // `visual-390` runs with reduced motion; this frame is where the full-motion sequence comes to rest.
   appTest('werewolf avenger, first view at full motion', async ({ app }) => {
     await app.page.emulateMedia({ reducedMotion: 'no-preference' });
     await enterWerewolfFixtureRoom(app.page, werewolfAvengerViewingFixture('first'));
