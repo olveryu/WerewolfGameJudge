@@ -1,7 +1,7 @@
 /** Shared player-profile target and profile action controller. */
 
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useReducer } from 'react';
 
 import { presentRoomCommandFailure } from '@/features/room/link/presentRoomCommandFailure';
 import {
@@ -24,9 +24,14 @@ interface UseRoomProfileControllerParams<TState extends BaseGameState<string>> {
   readonly leaveSeat?: () => Promise<DispatchOutcome<TState>>;
 }
 
+/** The seat action pressed on the open card and still in flight. */
+export type RoomProfileCommandKind = 'kick' | 'leave';
+
 export interface RoomProfileSelection {
   readonly target: RoomProfileTarget;
   readonly isSelf: boolean;
+  /** The card's seat action in flight; the card stays open and held until it settles. */
+  readonly pendingCommand: RoomProfileCommandKind | null;
 }
 
 export interface RoomProfileController {
@@ -38,10 +43,54 @@ export interface RoomProfileController {
 }
 
 type RoomProfileCommand = {
-  readonly kind: 'kick' | 'leave';
+  readonly kind: RoomProfileCommandKind;
   readonly seat: number;
   readonly label: '移出' | '离座';
 };
+
+/**
+ * The card's state machine, and the profile command's single-flight lock: a seat action runs only
+ * from the open card, and the card stays open (held) until the command settles, so no other card
+ * can be opened and pressed meanwhile. Success closes the card; a failure returns it to `open` for
+ * a retry (docs/DESIGN.md「浮层」).
+ */
+type RoomProfileControllerState =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'open'; readonly target: RoomProfileTarget }
+  | {
+      readonly kind: 'submitting';
+      readonly target: RoomProfileTarget;
+      readonly command: RoomProfileCommand;
+    };
+
+type RoomProfileControllerEvent =
+  | { readonly kind: 'OPEN'; readonly target: RoomProfileTarget }
+  | { readonly kind: 'CLOSE' }
+  | { readonly kind: 'SUBMIT'; readonly command: RoomProfileCommand }
+  | { readonly kind: 'SUCCEED' }
+  | { readonly kind: 'FAIL' };
+
+function transitionRoomProfileController(
+  state: RoomProfileControllerState,
+  event: RoomProfileControllerEvent,
+): RoomProfileControllerState {
+  switch (state.kind) {
+    case 'idle':
+      if (event.kind === 'OPEN') return { kind: 'open', target: event.target };
+      break;
+    case 'open':
+      if (event.kind === 'CLOSE') return { kind: 'idle' };
+      if (event.kind === 'SUBMIT') {
+        return { kind: 'submitting', target: state.target, command: event.command };
+      }
+      break;
+    case 'submitting':
+      if (event.kind === 'SUCCEED') return { kind: 'idle' };
+      if (event.kind === 'FAIL') return { kind: 'open', target: state.target };
+      break;
+  }
+  throw new Error(`Invalid room profile transition: ${state.kind} + ${event.kind}`);
+}
 
 function assertProfileTarget(target: RoomProfileTarget): void {
   if (target.seat !== null && (!Number.isSafeInteger(target.seat) || target.seat < 0)) {
@@ -55,13 +104,16 @@ function assertProfileTarget(target: RoomProfileTarget): void {
   }
 }
 
+function inFlight(command: RoomProfileCommand): RoomOperationInFlight {
+  return { label: command.label, actionKey: command.kind };
+}
+
 export function useRoomProfileController<TState extends BaseGameState<string>>({
   myUserId,
   kickSeat,
   leaveSeat,
 }: UseRoomProfileControllerParams<TState>): RoomProfileController {
-  const [target, setTarget] = useState<RoomProfileTarget | null>(null);
-  const submissionRef = useRef<RoomOperationInFlight | null>(null);
+  const [state, dispatch] = useReducer(transitionRoomProfileController, { kind: 'idle' });
 
   const open = useCallback(
     (nextTarget: RoomProfileTarget) => {
@@ -69,38 +121,44 @@ export function useRoomProfileController<TState extends BaseGameState<string>>({
         throw new Error('Cannot open a room profile before user identity is available');
       }
       assertProfileTarget(nextTarget);
-      if (target !== null) {
-        throw new Error(`Cannot open profile for seat ${nextTarget.seat} while another is open`);
+      if (state.kind !== 'idle') {
+        throw new Error(
+          `Cannot open profile for seat ${nextTarget.seat} while the controller is ${state.kind} (seat ${state.target.seat})`,
+        );
       }
-      setTarget(nextTarget);
+      dispatch({ kind: 'OPEN', target: nextTarget });
     },
-    [myUserId, target],
+    [myUserId, state],
   );
 
   const close = useCallback(() => {
-    if (target === null) {
-      throw new Error('Cannot close a room profile when none is open');
+    if (state.kind !== 'open') {
+      throw new Error(`Cannot close a room profile while the controller is ${state.kind}`);
     }
-    setTarget(null);
-  }, [target]);
+    dispatch({ kind: 'CLOSE' });
+  }, [state.kind]);
 
   const submit = useCallback(
     (command: RoomProfileCommand, execute: () => Promise<DispatchOutcome<TState>>) => {
-      if (submissionRef.current !== null) {
-        throw new RoomOperationConflictError(command.label, submissionRef.current);
+      if (state.kind === 'submitting') {
+        throw new RoomOperationConflictError(command.label, inFlight(state.command));
       }
-      setTarget(null);
-      const submission = Promise.resolve().then(execute);
-      submissionRef.current = { label: command.label, actionKey: command.kind };
-      void submission
+      dispatch({ kind: 'SUBMIT', command });
+      void Promise.resolve()
+        .then(execute)
         .then(
           (result) => {
-            if (isSuccessfulRoomCommand(result)) return;
+            if (isSuccessfulRoomCommand(result)) {
+              dispatch({ kind: 'SUCCEED' });
+              return;
+            }
+            dispatch({ kind: 'FAIL' });
             const reason = getRoomCommandFailureReason(result);
             roomScreenLog.warn(`${command.kind} seat rejected`, { seat: command.seat, reason });
             presentRoomCommandFailure(`${command.label}失败`, result, translateReasonCode(reason));
           },
           (error: unknown) => {
+            dispatch({ kind: 'FAIL' });
             handleError(error, {
               label: command.label,
               logger: roomScreenLog,
@@ -108,13 +166,12 @@ export function useRoomProfileController<TState extends BaseGameState<string>>({
               feedback: REENTER_ROOM_ACTION,
             });
           },
-        )
-        .finally(() => {
-          submissionRef.current = null;
-        });
+        );
     },
-    [],
+    [state],
   );
+
+  const target = state.kind === 'idle' ? null : state.target;
 
   const kick = useCallback(
     (seat: number) => {
@@ -143,12 +200,17 @@ export function useRoomProfileController<TState extends BaseGameState<string>>({
     submit({ kind: 'leave', seat: target.seat, label: '离座' }, leaveSeat);
   }, [leaveSeat, myUserId, submit, target]);
 
+  const pendingCommand = state.kind === 'submitting' ? state.command.kind : null;
   const selection = useMemo(
     (): RoomProfileSelection | null =>
       target === null
         ? null
-        : { target, isSelf: getRoomOccupantUserId(target.occupant) === myUserId },
-    [myUserId, target],
+        : {
+            target,
+            isSelf: getRoomOccupantUserId(target.occupant) === myUserId,
+            pendingCommand,
+          },
+    [myUserId, pendingCommand, target],
   );
 
   return { selection, open, close, kick, leaveSelf };

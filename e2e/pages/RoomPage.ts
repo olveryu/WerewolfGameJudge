@@ -98,6 +98,10 @@ export class RoomPage {
     const leaveSeat = this.page.getByTestId(TESTIDS.playerProfileLeaveSeatButton);
     await expect(leaveSeat).toHaveText('离座');
     await leaveSeat.click();
+    // The card holds until the leave lands, then closes.
+    await expect(this.page.getByTestId(TESTIDS.playerProfileCard)).not.toBeVisible({
+      timeout: 10_000,
+    });
     await expect(this.page.getByTestId(TESTIDS.seatConfirmModal)).not.toBeVisible();
     await expect(this.page.getByTestId(TESTIDS.mySeatBadge)).not.toBeVisible({
       timeout: 10_000,
@@ -106,7 +110,8 @@ export class RoomPage {
 
   /**
    * Host kicks a player from their seat.
-   * Taps the occupied seat → profile card opens → clicks "移出座位" → directly kicks (no confirm dialog).
+   * Taps the occupied seat → profile card opens → clicks "移出座位" → directly kicks (no confirm
+   * dialog); the card stays, its key busy, until the kick lands.
    */
   async kickPlayer(seat: number) {
     await this.getSeatTile(seat).click();
@@ -115,6 +120,10 @@ export class RoomPage {
     const kick = this.page.getByTestId(TESTIDS.playerProfileKickButton);
     await expect(kick).toHaveText('移出座位');
     await kick.click();
+    // The card holds until the kick lands, then closes.
+    await expect(this.page.getByTestId(TESTIDS.playerProfileCard)).not.toBeVisible({
+      timeout: 10_000,
+    });
     await expect(this.page.getByTestId(TESTIDS.seatConfirmModal)).not.toBeVisible();
     await this.expectSeatEmpty(seat);
   }

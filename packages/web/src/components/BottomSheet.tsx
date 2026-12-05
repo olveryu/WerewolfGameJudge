@@ -18,8 +18,9 @@ export interface BottomSheetHeader {
 /**
  * The sheet shell under `PickerSheet` and `InfoSheet` (pages use those, never this): docked to the
  * bottom edge on a phone, lifted off it into a centred card from 600px (`AppDialog.css`,
- * Material 3 large-screen guidance). Always dismissible by the backdrop, Escape or the caller:
- * a sheet never holds the user. Controlled: the caller owns `open`, a close from inside calls
+ * Material 3 large-screen guidance). Dismissible by the backdrop, Escape or the close key, except
+ * while `held`: an action pressed inside the sheet is in flight and the sheet stays until it
+ * settles (the profile card's seat actions); the close key is then disabled. Controlled: the caller owns `open`, a close from inside calls
  * `onClose` at once, and the root's presence plays the exit however it closed. With `header` the
  * sheet draws the title row itself and pads and scrolls the children under it (and `footer`, a
  * row that stays put below them); without it the title is only the accessible name and the
@@ -35,6 +36,7 @@ export function BottomSheet({
   header,
   cornerCloseLabel,
   footer,
+  held = false,
   children,
 }: {
   readonly open: boolean;
@@ -53,6 +55,8 @@ export function BottomSheet({
    */
   readonly cornerCloseLabel?: string;
   readonly footer?: ReactNode;
+  /** An action pressed inside the sheet is in flight: no backdrop, Escape or close key until it settles. */
+  readonly held?: boolean;
   readonly children: ReactNode;
 }) {
   return (
@@ -62,6 +66,8 @@ export function BottomSheet({
         if (!details.open) onClose();
       }}
       onExitComplete={onExitComplete}
+      closeOnEscape={!held}
+      closeOnInteractOutside={!held}
       lazyMount
       unmountOnExit
     >
@@ -81,6 +87,7 @@ export function BottomSheet({
                 <IconButton
                   label={cornerCloseLabel}
                   icon={<IconClose aria-hidden />}
+                  disabled={held}
                   onClick={onClose}
                 />
               </span>
@@ -99,6 +106,7 @@ export function BottomSheet({
                   <IconButton
                     label={header.closeLabel}
                     icon={<IconClose aria-hidden />}
+                    disabled={held}
                     onClick={onClose}
                   />
                 )}

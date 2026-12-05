@@ -16,6 +16,7 @@ export function InfoSheet({
   header,
   cornerCloseLabel,
   testId,
+  held = false,
   children,
 }: {
   readonly open: boolean;
@@ -30,6 +31,8 @@ export function InfoSheet({
   /** Without `header`: a corner close key over content that draws to the sheet's edges. */
   readonly cornerCloseLabel?: string;
   readonly testId?: string;
+  /** An action pressed inside the sheet is in flight: it stays open until it settles (`BottomSheet`). */
+  readonly held?: boolean;
   readonly children: ReactNode;
 }) {
   return (
@@ -42,6 +45,7 @@ export function InfoSheet({
       header={header}
       cornerCloseLabel={cornerCloseLabel}
       testId={testId}
+      held={held}
     >
       {children}
     </BottomSheet>

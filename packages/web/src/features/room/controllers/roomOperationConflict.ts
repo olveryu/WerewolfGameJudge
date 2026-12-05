@@ -2,12 +2,12 @@
  * RoomOperationConflictError — a second operation reached a single-flight room lock while
  * another was still in flight.
  *
- * Thrown by three locks: room commands, the seat submission and the profile command. The first
- * two are gated on their own state before every call (gestures through the disabled UI,
- * `isSubmitting` / `pendingActionKey`; the toolbox auto-join effect through `isSubmitting`), so a
- * conflict there is a programming error. The profile lock is not gated: its card closes on submit
- * and another card can be opened and pressed while the command is still in flight. The message
- * names both operations so the report says which one held the lock.
+ * Thrown by three locks: room commands, the seat submission and the profile command. Each is
+ * gated on its own state before every call (gestures through the disabled UI,
+ * `isSubmitting` / `pendingActionKey` / the profile card's `pendingCommand`, which holds the card
+ * open until its command settles; the toolbox auto-join effect through `isSubmitting`), so a
+ * conflict is a programming error. The message names both operations so the report says which
+ * one held the lock.
  */
 
 export interface RoomOperationInFlight {
