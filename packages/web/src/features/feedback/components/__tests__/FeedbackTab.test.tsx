@@ -117,3 +117,28 @@ it('reuses the operation after a lost response, shows uncertainty, and reconcile
   expect(screen.getByTestId(TESTIDS.feedbackResolveButton)).toBeEnabled();
   expect(submit).toHaveBeenCalledTimes(2);
 });
+
+it('keeps the submit key focused and busy, not disabled, while its own submission runs', async () => {
+  const user = userEvent.setup();
+  vi.mocked(feedbackApi.getFeedbackHistory).mockResolvedValue([]);
+  const submission = createDeferred<Awaited<ReturnType<typeof feedbackApi.submitFeedback>>>();
+  const submit = vi.mocked(feedbackApi.submitFeedback).mockReturnValueOnce(submission.promise);
+  renderFeedbackTab();
+
+  await user.click(await screen.findByTestId(TESTIDS.feedbackNewButton));
+  await user.type(screen.getByTestId(TESTIDS.feedbackInput), '反馈内容');
+  await user.click(screen.getByTestId(TESTIDS.feedbackSubmitButton));
+
+  const submitKey = screen.getByTestId(TESTIDS.feedbackSubmitButton);
+  expect(submitKey).toBeEnabled();
+  expect(submitKey).toHaveAttribute('aria-disabled', 'true');
+  expect(submitKey).toHaveAttribute('aria-busy', 'true');
+  expect(submitKey).toHaveFocus();
+  await user.click(submitKey);
+  expect(submit).toHaveBeenCalledTimes(1);
+
+  await act(async () => {
+    submission.resolve({ feedbackId: 'stored-id', syncStatus: 'synced' });
+    await submission.promise;
+  });
+});
