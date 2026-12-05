@@ -66,6 +66,15 @@ const PACK_LAYOUT: PackLayout = {
   top: 2,
 };
 
+/**
+ * How far the landed spread reaches above and below the stage centre, in card heights: the
+ * outermost slots plus half a card. The stage lays the spread out inside the room it has.
+ */
+export const PACK_SPREAD = {
+  up: Math.max(...PACK_LAYOUT.slots.map((slot) => -slot.y)) + 0.5,
+  down: Math.max(...PACK_LAYOUT.slots.map((slot) => slot.y)) + 0.5,
+} as const;
+
 const RARITY_RANK: Readonly<Record<Rarity, number>> = {
   common: 0,
   rare: 1,

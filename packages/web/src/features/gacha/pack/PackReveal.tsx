@@ -32,6 +32,7 @@ import { applyPackLook, packName, PackPrint, PackSkin } from './PackBag';
 import { cardLabel, PackCardFace, slotSide } from './PackCard';
 import {
   dealEndMs,
+  PACK_SPREAD,
   PACK_TIMELINE,
   type PackPlacement,
   placeCards,
@@ -678,7 +679,14 @@ function PackStage({
           />
         </div>
       )}
-      <div ref={cardsRef} className="pack-cards">
+      <div
+        ref={cardsRef}
+        className="pack-cards"
+        style={{
+          '--pack-spread-up': String(PACK_SPREAD.up),
+          '--pack-spread-down': String(PACK_SPREAD.down),
+        }}
+      >
         {results !== null &&
           placement !== null &&
           results.map((item, index) => {

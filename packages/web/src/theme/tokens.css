@@ -105,6 +105,9 @@
   --size-pack-mini-width: 30px;
   --size-pack-stack-height: min(300px, 38svh, 80vw);
   --size-pack-perspective: 1400px;
+  /* The opening's height (it fills the small viewport) and how far its keys sit off the bottom. */
+  --size-pack-stage-height: 100svh;
+  --size-pack-key-inset: max(var(--space-large), 4.5svh, env(safe-area-inset-bottom));
   /* A pack card's art window: its share of the card height. */
   --size-pack-card-window: 57%;
   --size-icon-xs: 12px;

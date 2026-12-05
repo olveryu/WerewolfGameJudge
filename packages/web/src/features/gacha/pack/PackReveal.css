@@ -480,6 +480,9 @@
 /* ───────── The cards ───────── */
 
 .pack-cards {
+  /* The spread's reach above and below its centre, in card heights: PACK_SPREAD, set inline. */
+  --pack-spread-up: 0;
+  --pack-spread-down: 0;
   --pack-card-scale: 1;
   --card-w: calc(var(--size-pack-card-width) * var(--pack-card-scale));
   --card-h: calc(var(--card-w) * 1.38);
@@ -1050,7 +1053,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: max(var(--space-large), 4.5svh, env(safe-area-inset-bottom));
+  bottom: var(--size-pack-key-inset);
   z-index: var(--layer-dialog-close);
   display: flex;
   flex-direction: column;
@@ -1063,11 +1066,27 @@
 
 /* ───────── The chain ───────── */
 
-/* A chain's two keys and its progress take room above and below: the spread sits a little smaller. */
+/*
+ * A chain's progress sits above the spread and its two keys below: the spread lays out in the
+ * band between them, as large as a pack's spread but never larger than the band holds.
+ */
 .pack-stage[data-chain='true'] .pack-cards {
-  --pack-card-scale: 0.86;
+  --pack-band-top: calc(
+    max(var(--space-large), env(safe-area-inset-top)) + var(--space-large) / 0.72 +
+      var(--space-small) * 2 + var(--line-secondary)
+  );
+  --pack-band-bottom: calc(
+    var(--size-pack-key-inset) + var(--size-button-lg) * 2 + var(--space-medium) * 2
+  );
+  --card-w: min(
+    var(--size-pack-card-width),
+    calc(
+      (var(--size-pack-stage-height) - var(--pack-band-top) - var(--pack-band-bottom)) /
+        ((var(--pack-spread-up) + var(--pack-spread-down)) * 1.38)
+    )
+  );
 
-  top: calc(50% - var(--space-small));
+  top: calc(var(--pack-band-top) + var(--card-w) * 1.38 * var(--pack-spread-up));
 }
 
 .pack-chain {
