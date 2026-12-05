@@ -8,7 +8,7 @@
 ## 1. 结论
 
 - 客户端只服务微信小程序 web-view，所以去掉 React Native、Expo 和 react-native-web，保留 React，只做网页（D0，§5.4）。React + react-dom 只占现启动包的 2.4%，不是卡的主要原因。
-- 界面用 React 19 + 普通网页元素和 CSS，Vite 构建，React Router 管路由；房间里会动的东西（座位装饰、入座动画、翻牌特效、扭蛋机）放进 PixiJS v8（WebGL）场景层（D1，§5.2）。
+- 界面用 React 19 + 普通网页元素和 CSS，Vite 构建，React Router 管路由；房间里会动的东西（座位装饰、入座动画、扭蛋机）放进 PixiJS v8（WebGL）场景层（D1，§5.2）；开牌（`features/room/components/identityReveal/`）是 CSS 关键帧，不进 Pixi。
 - 旧客户端每次冷启动，出界面前要下载 2.08 MB 入口 JS 和 3.25 MB CanvasKit WASM（都是 gzip 后的大小），解析约 8.46 MB JS，编译约 8 MB WASM（§3）。新客户端首页预算 ≤ 2000 KiB gzip（除 bench 外的应用代码全部静态导入，Replay 已关闭），没有 WASM（§4）。
 - 引擎、后端、协议、数据都不动。约 3.35 万行纯 TS（实时链路、HTTP、鉴权、音频、各游戏模型）和约 1 万行只依赖 React 的 hooks 与组件直接移植；约 10.1 万行依赖 React Native 的界面代码重写（§7）。
 - 只开一个分支开发（D4），旧客户端冻结（D5），现有 34 个 Playwright spec 作为对等验收。分支合并回 `main` 就是切换，生产环境始终只有一个客户端。
@@ -128,7 +128,7 @@ flowchart TB
   - A：头像也画进场景层，层级完全可控，但图片要带 CORS 头才能作为 WebGL 纹理（R2 头像和 CDN 资源都要确认；分享截图也有同样的要求，见 §5.8）。
   - B：场景层整体盖在 DOM 头像之上，原来在头像后面的效果改为环绕头像并遮罩头像区域。
 - 运动来源：直接复用 loopMotion 的 sampler（`(t, size) => geometry` 纯函数），每帧驱动精灵变换，不再编译 CSS keyframes。
-- 翻牌特效同时有 Pixi 画面和 DOM（卡面、文字、按钮），两者用同一个时钟：舞台 ticker 每帧推进 `RevealScene`，共享值、Pixi 重绘和 DOM 的 `transform` / `opacity` 写入都读这一帧的时间（`RoleRevealEffects/runtime.ts`）。不用 Web Animations，因为 WAAPI 的文档时间线和 Pixi ticker 是两个时钟，卡面会和画布特效错帧；单一时钟也让假时钟能逐帧驱动截图。代价是这些 DOM 写入在主线程执行，所以只写合成属性（`transform`、`opacity`），不触发布局。每块画面由挂载它的 Effect 创建图层并在卸载时销毁（`useFrameArt`）。
+- 开牌不进场景层：唯一的开牌组件 `IdentityRevealDialog`（`features/room/components/identityReveal/`）是 DOM + CSS 关键帧，和 Pixi ticker 无关；原来 16 种翻牌特效和它们的 Pixi/DOM 同一时钟已删除。
 - 系统 reduced-motion 开启或"座位装饰"开关关闭时，不创建常驻装饰。
 
 ### 5.4 界面框架（D0，已定）
@@ -231,7 +231,7 @@ flowchart TB
 - 引擎从 TS 源码引入（别名到 `packages/game-engine/src`），因为它 `exports` 的 `default` 指向 CJS `dist`，不利于 tree-shaking。
 - 文件名按内容哈希，CDN 上设 `immutable` 长缓存。现在 Metro 按源码哈希命名，[web/\_headers](../web/_headers) 只能给 `/assets/js/*` 设 `no-cache`。
 - Vite 的 `base` 设为 npmmirror 的版本化地址，代替 CI 里对 JS 和 HTML 的 `sed` 改写（示例应用实测：构建出的 `index.html` 直接引用 CDN 地址）；删除 CanvasKit WASM 的发布步骤。HTML 仍由 Cloudflare Pages 发出（`no-cache`），SPA 回退沿用现有的 `_redirects`。
-- 应用代码全部静态导入，包括所有路由、游戏模块、PixiJS、装饰、翻牌特效、截图和弹窗；只有开发基准页（`/__bench/scene`）内容保持独立异步分块。Replay 已关闭并移除。动态导入位置由 AST 契约固定，构建检查禁止新增应用懒加载入口，也禁止 bench 混入首页静态闭包。PixiJS 自带的未使用 Web Worker 环境分块不是应用入口，浏览器场景不请求它。
+- 应用代码全部静态导入，包括所有路由、游戏模块、PixiJS、装饰、开牌、截图和弹窗；只有开发基准页（`/__bench/scene`）内容保持独立异步分块。Replay 已关闭并移除。动态导入位置由 AST 契约固定，构建检查禁止新增应用懒加载入口，也禁止 bench 混入首页静态闭包。PixiJS 自带的未使用 Web Worker 环境分块不是应用入口，浏览器场景不请求它。
 - 代码预先下载不等于立即运行功能：游戏 session、WebSocket、音频服务、WebGL、纹理和弹窗仍按原生命周期创建或挂载；保留等待真实资源的 Suspense。图片和音频仍是独立媒体请求，角色立绘按公开配置在房间里低优先级预取并解码。
 - 角色立绘在房间就绪后按公开板子/配置低优先级预加载并调用 `Image.decode()`（狼人杀、阿瓦隆、谁是卧底、瞎掰王），不根据玩家隐藏身份选择请求。共享 `useRoomImagePreload` 对重复图片和快照更新去重；失败记录日志、不阻塞翻牌，卡片仍可正常请求图片。其他游戏没有角色立绘，不做额外预加载；慢网下不保证图片一定先于翻牌完成。
 - 自己的启动逻辑（微信环境判断、浏览器引导页、JSSDK 加载）放进入口模块，不写内联脚本。
@@ -255,7 +255,7 @@ flowchart TB
 | 入座动画 `seatAnimations`    | 38 个组件，5,022 行        | Reanimated + SVG           | PixiJS 时间线                                                               |
 | 宠物 `seatPets`              | 15 个组件，1,934 行        | SVG + loopMotion           | 光栅化纹理 + sampler                                                        |
 | 名字样式 `nameStyles`        | 1 个数据驱动组件，1,285 行 | RN 文本样式                | 留在 DOM，用 CSS 实现                                                       |
-| 翻牌特效 `RoleRevealEffects` | 14 种 + 阵营通用特效       | 主要是 Skia                | PixiJS + DOM，同一时钟（§5.3）                                              |
+| 翻牌特效 `RoleRevealEffects` | 14 种 + 阵营通用特效       | 主要是 Skia                | 已删除；改为唯一的开牌组件，CSS 关键帧，不进 Pixi（§5.3）                   |
 | 扭蛋机 `CapsuleMachine`      | 1                          | Skia                       | PixiJS                                                                      |
 | 画板 `DrawingCanvas`         | 1                          | Skia                       | Canvas 2D（`toBlob` 导出 PNG）                                              |
 

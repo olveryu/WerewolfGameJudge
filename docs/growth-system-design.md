@@ -101,7 +101,7 @@ rollXp(level) = 50 + randomIntInclusive(0, 20 + level)
 旧局次确认不能作用于新局；重新开始清除本局 MVP，新一局可重新评选。直接重开不发 MVP 奖励。
 
 `packages/game-engine/src/product/rewards/catalog.ts` 是奖励 ID、类型和稀有度的唯一来源。当前类型包括头像、
-头像框、座位特效、名字样式、翻牌特效和入座动画。
+头像框、座位特效、名字样式、宠物和入座动画（宠物的奖励类型 ID 仍是 `roleRevealEffect`，存储不迁移）。
 
 `packages/game-engine/src/product/rewards/gacha.ts` 先按普通/金券概率和保底计数决定稀有度，再从该稀有度的
 静态 pool 选择奖励。每个稀有度在模块初始化时必须有可选项；selector 返回越界索引会直接失败，不能静默降级到
