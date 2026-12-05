@@ -132,6 +132,7 @@ function TrafficReport({ data }: { data: AdminRequestTraffic }) {
       </Panel>
       <Panel title="HTTP 路由" className="admin-span-12" flush>
         <DataTable
+          emptyText="暂无记录"
           caption="HTTP 路由流量"
           rows={routes}
           rowKey={(row) => `${row.method}:${row.route}`}

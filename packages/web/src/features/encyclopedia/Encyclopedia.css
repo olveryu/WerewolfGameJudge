@@ -108,13 +108,21 @@
 }
 
 .encyclopedia-filter-bar {
-  display: grid;
+  /* One row of filter chips: they share the row when it fits and the row scrolls sideways when
+     it does not, so the page itself never grows wider than the viewport. */
+  display: flex;
   flex-shrink: 0;
-  grid-auto-columns: minmax(max-content, 1fr);
-  grid-auto-flow: column;
   gap: var(--space-small);
   margin-bottom: var(--space-small);
   padding: 0 var(--space-screen-h);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: var(--space-screen-h);
+  scrollbar-width: none;
+}
+
+.encyclopedia-filter-bar > * {
+  flex: 1 0 auto;
 }
 
 /* Filter dialog options */

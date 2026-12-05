@@ -32,9 +32,7 @@ export function SpotmatchStatsPanel({ userId, onGamesPlayedChange }: GameStatsPr
           />
           <GameStatsRow label="累计正确出牌" value={`${data.correctCards}张`} />
           <GameStatsRow label="累计误点" value={`${data.mistakes}次`} />
-          <GameStatsNote>
-            仅记录至少出对一张牌的真人正常终局；含机器人或中止的对局不计入。
-          </GameStatsNote>
+          <GameStatsNote>仅记录至少出对一张牌的真人正常终局；中止的对局不计入。</GameStatsNote>
         </>
       )}
     </GameStatsPanel>

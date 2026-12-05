@@ -159,6 +159,13 @@
   line-height: var(--line-secondary);
 }
 
+/* In a game's scope the game count is what the card is about, so it stays a step above the
+   unlock tally beside it. */
+.profile-stats[data-game-scope='true'] .profile-stat[data-stat='games'] dd {
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
+}
+
 .profile-stats[data-game-scope='true'] .profile-stat dt {
   font-size: var(--font-caption-small);
   line-height: var(--line-caption-small);

@@ -135,7 +135,8 @@
 }
 
 .shard-cell-deficit {
-  color: var(--color-error);
+  /* How many more shards it takes is a balance fact, not an error. */
+  color: var(--color-text-secondary);
   font-size: var(--font-caption-small);
   line-height: var(--line-caption-small);
 }

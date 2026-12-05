@@ -256,6 +256,7 @@ function D1Analysis({
         </p>
         {bucket !== null && <p className="admin-muted">已选择趋势中的单个时段。</p>}
         <DataTable
+          emptyText="暂无记录"
           caption="D1 高消耗查询采样估算"
           columns={columns}
           rows={data.queries}
