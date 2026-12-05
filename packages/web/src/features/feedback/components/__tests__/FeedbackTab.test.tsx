@@ -142,3 +142,57 @@ it('keeps the submit key focused and busy, not disabled, while its own submissio
     await submission.promise;
   });
 });
+
+it('marks only the checking row busy while a sync runs, not the reply key', async () => {
+  const user = userEvent.setup();
+  const item: feedbackApi.FeedbackItem = {
+    id: 'stored-id',
+    content: '反馈内容',
+    appVersion: '1.0',
+    githubIssueNumber: 42,
+    status: 'open',
+    syncStatus: 'synced',
+    createdAt: '2026-09-17T00:00:00.000Z',
+    replies: [
+      {
+        id: 'reply-id',
+        body: '追问内容',
+        isAdmin: 0,
+        isRead: 1,
+        syncStatus: 'uncertain',
+        createdAt: '2026-09-17T01:00:00.000Z',
+      },
+    ],
+  };
+  vi.mocked(feedbackApi.getFeedbackHistory).mockResolvedValue([item]);
+  const synchronization =
+    createDeferred<Awaited<ReturnType<typeof feedbackApi.syncFeedbackDelivery>>>();
+  vi.mocked(feedbackApi.syncFeedbackDelivery).mockReturnValueOnce(synchronization.promise);
+  renderFeedbackTab();
+
+  await user.click(await screen.findByTestId(TESTIDS.feedbackHistoryItem(item.id)));
+  await user.click(screen.getByRole('button', { name: '核对反馈同步状态' }));
+  expect(feedbackApi.syncFeedbackDelivery).toHaveBeenCalledWith('reply-id');
+
+  expect(screen.getByRole('button', { name: '核对反馈同步状态' })).toHaveAttribute(
+    'aria-busy',
+    'true',
+  );
+  const replyKey = screen.getByTestId(TESTIDS.feedbackReplySendButton);
+  expect(replyKey).toBeDisabled();
+  expect(replyKey).not.toHaveAttribute('aria-busy', 'true');
+  expect(screen.queryByRole('status', { name: '发送中' })).toBeNull();
+
+  // The submit key, reachable during the check, waits on it without claiming to submit.
+  await user.click(screen.getByTestId(TESTIDS.feedbackBackButton));
+  await user.click(screen.getByTestId(TESTIDS.feedbackNewButton));
+  const submitKey = screen.getByTestId(TESTIDS.feedbackSubmitButton);
+  expect(submitKey).toBeDisabled();
+  expect(submitKey).not.toHaveAttribute('aria-busy', 'true');
+  expect(screen.queryByRole('status', { name: '提交中' })).toBeNull();
+
+  await act(async () => {
+    synchronization.resolve({ success: true, syncStatus: 'synced' });
+    await synchronization.promise;
+  });
+});
