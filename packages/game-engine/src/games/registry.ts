@@ -15,7 +15,8 @@ import { GAME_COMPLETION_REWARDS } from '../product/rewards/earnings';
 /** Completion reward policy declared by a registered game.
  *
  * `flat` games settle through the shared completion pipeline and must carry
- * the three flat amounts from the product-owned `GAME_COMPLETION_REWARDS`.
+ * the flat XP and daily-target amounts from the product-owned `GAME_COMPLETION_REWARDS`
+ * (every flat game gives the same `GAME_NORMAL_PACKS`).
  * `levelRoll` games settle through
  * their own pipeline (XP rolled from the player's level), so the flat
  * amounts do not apply and the pipeline entry point is registered instead.
@@ -26,7 +27,6 @@ export type GameRegistrationRewards<TGameType extends GameType = GameType> =
   | {
       readonly policy: 'flat';
       readonly xpEarned: number;
-      readonly packsEarned: number;
       readonly dailyCompletionTarget: number;
     }
   | {

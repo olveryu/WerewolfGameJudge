@@ -5,6 +5,7 @@ import { getLevel } from '@game-judge/game-engine/product/growth';
 import {
   DAILY_COMPLETION_GOLDEN_PACKS,
   GAME_COMPLETION_REWARDS,
+  GAME_NORMAL_PACKS,
   getMvpGoldenPacks,
   LEVEL_UP_GOLDEN_PACKS,
 } from '@game-judge/game-engine/product/rewards';
@@ -16,6 +17,7 @@ import {
   createApplyStatsStatement,
   createMarkStatsAppliedStatement,
   LEVEL_FROM_NEW_XP_SQL,
+  PACKS_FROM_RESULT_SQL,
 } from './settlementLedger';
 
 export const gameCompletionPayloadSchema = z.strictObject({
@@ -92,7 +94,7 @@ function insertResult(db: D1Database, input: GameRewardInput, userId: string): D
       input.kind,
       input.completedAt,
       policy === null ? 0 : policy.xpEarned,
-      policy === null ? 0 : policy.packsEarned,
+      policy === null ? 0 : GAME_NORMAL_PACKS,
       mvpPacks,
       LEVEL_UP_GOLDEN_PACKS,
       policy === null ? 0 : policy.dailyCompletionTarget,
@@ -176,8 +178,9 @@ export async function settleGameRewards<T extends { readonly userId: string }>(
   const read = db
     .prepare(
       `SELECT user_id AS userId, xp_earned AS xpEarned, new_xp AS newXp,
-    previous_level AS previousLevel, new_level AS newLevel, normal_packs_earned AS normalPacksEarned,
-    golden_packs_earned AS goldenPacksEarned, stats_applied AS statsApplied
+    previous_level AS previousLevel, new_level AS newLevel,
+    ${PACKS_FROM_RESULT_SQL.normal} AS normalPacksEarned,
+    ${PACKS_FROM_RESULT_SQL.golden} AS goldenPacksEarned, stats_applied AS statsApplied
     FROM product_game_reward_results WHERE settlement_id = ?1 ORDER BY user_id`,
     )
     .bind(input.settlementId);

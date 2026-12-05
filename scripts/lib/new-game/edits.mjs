@@ -200,7 +200,7 @@ export function editCompletionRewards(content, { gameId, rewards }) {
     content,
     /(export const GAME_COMPLETION_REWARDS = \{[\s\S]*?)(\n\} as const;)/,
     (_match, head, tail) =>
-      `${head}\n  // TODO(new-game): confirm the completion reward amounts for ${gameId}.\n  ${gameId}: { xpEarned: ${rewards.xpEarned}, packsEarned: ${rewards.packsEarned}, dailyCompletionTarget: ${rewards.dailyCompletionTarget} },${tail}`,
+      `${head}\n  // TODO(new-game): confirm the completion reward amounts for ${gameId}.\n  ${gameId}: { xpEarned: ${rewards.xpEarned}, dailyCompletionTarget: ${rewards.dailyCompletionTarget} },${tail}`,
   );
 }
 

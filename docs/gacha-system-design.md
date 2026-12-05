@@ -17,6 +17,7 @@
 6. [Server API](#6-server-api)
 7. [Client](#7-client)
 8. [Edge Cases and Risks](#8-edge-cases-and-risks)
+9. [Economy Estimate](#9-economy-estimate)
 
 ---
 
@@ -65,12 +66,20 @@ Migration `0099_gacha_packs.sql`:
 - `user_stats.normal_pity` / `golden_pity` are dropped: the floor is decided inside each pack.
 - `game_settlement_results` and `product_game_reward_results` gain `normal_packs_earned` /
   `golden_packs_earned`. Their `*_draws_earned` columns are frozen ticket-era history; new rows
-  write 0 there.
+  write 0 there. "How many packs a row granted" is one expression, `PACKS_FROM_RESULT_SQL`
+  (`settlementLedger.ts`): `*_packs_earned + (*_draws_earned + 4) / 5`. Applying a row to the
+  balance and replaying it to the player both read it, so a ticket-era row applied or replayed
+  after the switch reports the packs it actually added.
 - `draw_history` gains `pack_id` (the open request's idempotency key) grouping the five cards of a
   pack; `pity_count` records the card's place in its pack (0–4). Ticket-era rows keep `pack_id`
   NULL.
 - `idempotency_keys.operation` accepts `'open'` (table rebuilt for the CHECK).
 - `admin_reward_grants.unit` tells ticket-era grants (`'draw'`) from pack grants (`'pack'`).
+- `user_event_inbox`: unacknowledged `SETTLE_RESULT` events (the inbox's only event type) are
+  upgraded in one step from `normalDrawsEarned` / `goldenDrawsEarned` to `normalPacksEarned` /
+  `goldenPacksEarned` at the same `(n + 4) / 5` rate. The keys keep their place, so the stored
+  payload is byte-identical to what a replayed publish of that event writes now; the client
+  decodes only the pack shape.
 
 The migration rewrites every `user_stats` row, so it deploys in a fresh daily D1 quota window.
 
@@ -242,6 +251,24 @@ exchange or daily claim invalidates the gacha status and user stats queries.
 | Connection drops mid-run                       | The confirmed packs are kept; the pending one replays from 「恢复待确认操作」 under the same key. |
 | 「连开 n 包」 while another device opened some | The server answers INSUFFICIENT_PACKS for the missing pack; the run ends with what was opened.    |
 | Old client with an unconfirmed ticket draw     | Replays the committed draw, or 410 GONE with a warning log.                                       |
-| Old-shape account inbox events (ticket counts) | Rejected by the inbox codec and dead-lettered loudly; no compatibility path.                      |
+| Old-shape account inbox events (ticket counts) | Upgraded to pack counts by `0099` before the new client reads them; the codec stays strict.       |
 | Migration on a large `user_stats`              | Deploy in a fresh daily D1 quota window, worker before or with web.                               |
-| Collection pace                                | Rates were lowered against the doubled card supply; see the economy estimate in the PR.           |
+| Collection pace                                | Rates were lowered against the doubled card supply; see §9.                                       |
+
+## 9. Economy Estimate
+
+A simulation (200 players, an assumed weekly profile of 6 werewolf, 2 Avalon and 5 undercover games
+and 5 login days) replays the ticket era with its cross-request pity and the packs with
+`openPack`'s in-pack floor:
+
+| Per week               | Tickets (before) | Packs (these rates) |
+| ---------------------- | ---------------- | ------------------- |
+| Cards (of them golden) | 69 (33)          | 136 (46)            |
+| Epic                   | 8.1              | 9.5                 |
+| Legendary              | 2.03             | 2.12                |
+| Mythic                 | 0.18             | 0.19                |
+| Shards                 | 786              | 1,293               |
+| Full collection        | 69 weeks         | 54 weeks (median)   |
+
+Legendary and mythic output stays level with the ticket era; the faster full collection comes from
+duplicate shards, which keep their values by design.

@@ -1,24 +1,25 @@
 /** Product-level card-pack earning policy: what each source gives, in packs. */
 
-/** Per-game completion rewards: XP, the one normal pack every finished game gives, the daily target. */
+/** Normal packs every finished game gives each rewarded participant — one rule for every game, werewolf included. */
+export const GAME_NORMAL_PACKS = 1;
+
+/** Per-game completion rewards: XP and the daily completion target. */
 export const GAME_COMPLETION_REWARDS = {
-  fibking: { xpEarned: 5, packsEarned: 1, dailyCompletionTarget: 5 },
-  pictionary: { xpEarned: 15, packsEarned: 1, dailyCompletionTarget: 1 },
-  undercover: { xpEarned: 5, packsEarned: 1, dailyCompletionTarget: 5 },
-  storyrelay: { xpEarned: 15, packsEarned: 1, dailyCompletionTarget: 1 },
-  drawguess: { xpEarned: 15, packsEarned: 1, dailyCompletionTarget: 1 },
+  fibking: { xpEarned: 5, dailyCompletionTarget: 5 },
+  pictionary: { xpEarned: 15, dailyCompletionTarget: 1 },
+  undercover: { xpEarned: 5, dailyCompletionTarget: 5 },
+  storyrelay: { xpEarned: 15, dailyCompletionTarget: 1 },
+  drawguess: { xpEarned: 15, dailyCompletionTarget: 1 },
   // Main-tier session game (design D6-Q5: 2/3 of werewolf XP_BASE=50).
-  avalon: { xpEarned: 33, packsEarned: 1, dailyCompletionTarget: 1 },
+  avalon: { xpEarned: 33, dailyCompletionTarget: 1 },
   // TODO(new-game): confirm the completion reward amounts for spotmatch.
-  spotmatch: { xpEarned: 5, packsEarned: 1, dailyCompletionTarget: 5 },
+  spotmatch: { xpEarned: 5, dailyCompletionTarget: 5 },
   // TODO(new-game): confirm the completion reward amounts for secrethitler.
-  secrethitler: { xpEarned: 33, packsEarned: 1, dailyCompletionTarget: 1 },
+  secrethitler: { xpEarned: 33, dailyCompletionTarget: 1 },
   // TODO(new-game): confirm the completion reward amounts for decrypto.
-  decrypto: { xpEarned: 15, packsEarned: 1, dailyCompletionTarget: 1 },
+  decrypto: { xpEarned: 15, dailyCompletionTarget: 1 },
 } as const;
 
-/** Normal packs a finished werewolf game gives each participant. */
-export const WEREWOLF_GAME_NORMAL_PACKS = 1;
 /** Golden packs a level-up gives. */
 export const LEVEL_UP_GOLDEN_PACKS = 1;
 /** Golden packs for reaching a game's daily completion target. */
@@ -28,8 +29,10 @@ export const DAILY_LOGIN_NORMAL_PACKS = 1;
 /** Packs a new account starts with. */
 export const WELCOME_PACKS = { normalPacks: 1, goldenPacks: 1 } as const;
 
-const MVP_MIN_HUMAN_PLAYERS = 6;
-const MVP_LARGE_GAME_HUMAN_PLAYERS = 10;
+/** Starting humans a werewolf game needs for an MVP award. */
+export const MVP_MIN_HUMAN_PLAYERS = 6;
+/** Starting humans from which the MVP award doubles. */
+export const MVP_LARGE_GAME_HUMAN_PLAYERS = 10;
 
 /**
  * The single werewolf MVP award, from the immutable starting human roster: none below 6 humans,

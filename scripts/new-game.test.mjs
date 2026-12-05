@@ -597,7 +597,7 @@ it('rejects reward amounts for a game without rewards', () => {
         rootDir: root,
         gameId: 'norewards',
         features: featureProfile({ stats: 'none', rewards: 'none' }),
-        rewards: { xpEarned: 1, packsEarned: 1, dailyCompletionTarget: 1 },
+        rewards: { xpEarned: 1, dailyCompletionTarget: 1 },
       }),
     /rewards=none/,
   );
@@ -755,9 +755,7 @@ for (const scenario of FEATURE_SCENARIOS) {
           "rewards: { policy: 'flat', ...GAME_COMPLETION_REWARDS.demoproto }",
         ),
       );
-      assert.ok(
-        earnings.includes('demoproto: { xpEarned: 5, packsEarned: 1, dailyCompletionTarget: 5 }'),
-      );
+      assert.ok(earnings.includes('demoproto: { xpEarned: 5, dailyCompletionTarget: 5 }'));
     } else {
       assert.ok(demoprotoEntry.includes("rewards: { policy: 'none' },"));
       assert.ok(!earnings.includes('demoproto:'), 'rewards=none adds no reward row');

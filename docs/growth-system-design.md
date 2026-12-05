@@ -60,14 +60,14 @@ rollXp(level) = 50 + randomIntInclusive(0, 20 + level)
 
 `packages/game-engine/src/product/rewards/earnings.ts` 定义每个来源送的包数（固定数量，不再随机抽票数）：
 
-| 来源                     | 卡包                                                                                 |
-| ------------------------ | ------------------------------------------------------------------------------------ |
-| 每局结束（所有游戏）     | 1 个普通包（`GAME_COMPLETION_REWARDS[*].packsEarned`、`WEREWOLF_GAME_NORMAL_PACKS`） |
-| 每日登录                 | 1 个普通包（`DAILY_LOGIN_NORMAL_PACKS`），不送黄金                                   |
-| 升级                     | 每升一级 1 个黄金包（`LEVEL_UP_GOLDEN_PACKS`）                                       |
-| 当天打满某游戏的完成局数 | 1 个黄金包（`DAILY_COMPLETION_GOLDEN_PACKS`）                                        |
-| 狼人杀 MVP               | `getMvpGoldenPacks`：不足 6 名真人 0，6–9 人 1 个，≥10 人 2 个                       |
-| 新账号                   | 1 个普通包 + 1 个黄金包（`WELCOME_PACKS`）                                           |
+| 来源                     | 卡包                                                           |
+| ------------------------ | -------------------------------------------------------------- |
+| 每局结束（所有游戏）     | 1 个普通包（`GAME_NORMAL_PACKS`，所有游戏同一常量）            |
+| 每日登录                 | 1 个普通包（`DAILY_LOGIN_NORMAL_PACKS`），不送黄金             |
+| 升级                     | 每升一级 1 个黄金包（`LEVEL_UP_GOLDEN_PACKS`）                 |
+| 当天打满某游戏的完成局数 | 1 个黄金包（`DAILY_COMPLETION_GOLDEN_PACKS`）                  |
+| 狼人杀 MVP               | `getMvpGoldenPacks`：不足 6 名真人 0，6–9 人 1 个，≥10 人 2 个 |
+| 新账号                   | 1 个普通包 + 1 个黄金包（`WELCOME_PACKS`）                     |
 
 - 每日登录由 gacha handler 的产品流程触发，不属于游戏结算。
 - 一包 5 张，开包与包内保底见 [卡包系统设计](gacha-system-design.md)。
@@ -82,7 +82,7 @@ rollXp(level) = 50 + randomIntInclusive(0, 20 + level)
 | 瞎掰王   | 房主揭晓本轮答案       | 5              | 1      | 当日第 5 轮额外 1 个，仅一次 |
 | 画画接龙 | 全部作品收齐，进入画廊 | 15             | 1      | 当日首次额外 1 个            |
 
-其余游戏的数值见 `GAME_COMPLETION_REWARDS`：每局都是 1 个普通包，打满 `dailyCompletionTarget` 局额外 1 个黄金包。
+其余游戏的 XP 与每日目标见 `GAME_COMPLETION_REWARDS`；每局都是 `GAME_NORMAL_PACKS`（1 个普通包），打满 `dailyCompletionTarget` 局额外 1 个黄金包。
 
 每日按服务端完成时间的北京时间（UTC+8）日期计算。三款游戏共用账户 XP 和等级；任一完成结算升级，
 每升一级送 1 个黄金包，可与每日奖励叠加。只有注册真人参与者领奖，bot、旁观者及匿名账号不领奖。
@@ -162,7 +162,7 @@ Werewolf effect
 - `draw_history`：每张卡的包类型、所属包 `pack_id`、包内位置、稀有度、奖励、保底标记、重复标记和碎片补偿（票券时代的行 `pack_id` 为空）。
 
 历史 Lv.51 封顶用户不通过版本化 migration 自动修改。无限等级代码部署完成后，由一次性生产运维操作按累计
-XP 回算受影响用户的等级，并根据历史 settlement ledger 与确定性奖励算法补发黄金券；操作必须使用旧值条件，
+XP 回算受影响用户的等级，并根据历史 settlement ledger 与确定性奖励算法补发黄金包；操作必须使用旧值条件，
 确保重复执行不会二次补偿。
 
 狼人杀拥有的 `camp_settlements` 与 `game_settlement_results` 位于

@@ -50,7 +50,8 @@ reason in the design document. Identity games with bots automatically include
 host bulk bot identity handling so every seat, including bots, satisfies the
 identity-viewing gate.
 
-Defaults: display name = game id, tier `mini`, rewards 5 XP / 1 draw /
+Defaults: display name = game id, tier `mini`, rewards 5 XP (plus the one
+normal pack every finished game gives, `GAME_NORMAL_PACKS`) /
 daily target 5 (`DEFAULT_REWARDS` in `generate.mjs`); reward options fail with
 `rewards=none`. The game id must satisfy `GAME_ID_PATTERN` (a lowercase
 letter, then lowercase letters or digits, 2-32 characters) and category ids and

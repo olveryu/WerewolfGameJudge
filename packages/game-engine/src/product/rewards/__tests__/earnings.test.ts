@@ -1,19 +1,15 @@
 import {
   DAILY_COMPLETION_GOLDEN_PACKS,
   DAILY_LOGIN_NORMAL_PACKS,
-  GAME_COMPLETION_REWARDS,
+  GAME_NORMAL_PACKS,
   getMvpGoldenPacks,
   LEVEL_UP_GOLDEN_PACKS,
   WELCOME_PACKS,
-  WEREWOLF_GAME_NORMAL_PACKS,
 } from '../earnings';
 
 describe('card pack earnings', () => {
   it('every finished game gives one normal pack', () => {
-    for (const rewards of Object.values(GAME_COMPLETION_REWARDS)) {
-      expect(rewards.packsEarned).toBe(1);
-    }
-    expect(WEREWOLF_GAME_NORMAL_PACKS).toBe(1);
+    expect(GAME_NORMAL_PACKS).toBe(1);
   });
 
   it('gives the approved per-source pack counts', () => {

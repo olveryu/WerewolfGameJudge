@@ -9,15 +9,13 @@ import type { WerewolfGameEndedEffect } from '@game-judge/game-engine/games/were
 import { type CampBucket, getRoleCamp } from '@game-judge/game-engine/games/werewolf/public';
 import { createSeededRng } from '@game-judge/game-engine/platform/random';
 import { getLevel, rollXp, XP_BASE, XP_RANDOM_BASE } from '@game-judge/game-engine/product/growth';
-import {
-  LEVEL_UP_GOLDEN_PACKS,
-  WEREWOLF_GAME_NORMAL_PACKS,
-} from '@game-judge/game-engine/product/rewards';
+import { GAME_NORMAL_PACKS, LEVEL_UP_GOLDEN_PACKS } from '@game-judge/game-engine/product/rewards';
 
 import {
   createApplyStatsStatement,
   createMarkStatsAppliedStatement,
   LEVEL_FROM_NEW_XP_SQL,
+  PACKS_FROM_RESULT_SQL,
 } from '../../../features/account/settlementLedger';
 import { createLogger } from '../../../platform/observability/logger';
 import type { gameSettlementResults } from '../dbSchema';
@@ -53,6 +51,9 @@ interface StoredSettlementResultRow {
   golden_draws_earned: GameSettlementResult['goldenDrawsEarned'];
   normal_packs_earned: GameSettlementResult['normalPacksEarned'];
   golden_packs_earned: GameSettlementResult['goldenPacksEarned'];
+  /** `PACKS_FROM_RESULT_SQL`: the packs the row granted, ticket-era rows converted. */
+  normal_packs_granted: number;
+  golden_packs_granted: number;
   stats_applied: GameSettlementResult['statsApplied'];
   settled_at: GameSettlementResult['settledAt'];
 }
@@ -227,7 +228,7 @@ function createInsertResultStatement(
       input.participantFingerprint,
       input.participant.camp,
       xpRng(),
-      WEREWOLF_GAME_NORMAL_PACKS,
+      GAME_NORMAL_PACKS,
       LEVEL_UP_GOLDEN_PACKS,
       input.settledAt,
     );
@@ -273,6 +274,8 @@ async function readSettlementResults(
         golden_draws_earned,
         normal_packs_earned,
         golden_packs_earned,
+        ${PACKS_FROM_RESULT_SQL.normal} AS normal_packs_granted,
+        ${PACKS_FROM_RESULT_SQL.golden} AS golden_packs_granted,
         stats_applied,
         settled_at
       FROM game_settlement_results
@@ -364,20 +367,27 @@ async function readSettlementResults(
       });
     } else if (
       goldenDrawsEarned !== 0 ||
-      normalPacksEarned !== WEREWOLF_GAME_NORMAL_PACKS ||
+      normalPacksEarned !== GAME_NORMAL_PACKS ||
       goldenPacksEarned !== (newLevel > previousLevel ? LEVEL_UP_GOLDEN_PACKS : 0)
     ) {
       throw new Error(`[FAIL-FAST] Settlement result ${effectId}/${userId} has inconsistent packs`);
     }
 
+    // Reported exactly as the balance applied it (ticket-era rows converted at 0099's rate).
     results.push({
       userId,
       xpEarned,
       newXp,
       newLevel,
       previousLevel,
-      normalPacksEarned,
-      goldenPacksEarned,
+      normalPacksEarned: requireNonNegativeInteger(
+        row.normal_packs_granted,
+        'game_settlement_results.normal_packs_granted',
+      ),
+      goldenPacksEarned: requireNonNegativeInteger(
+        row.golden_packs_granted,
+        'game_settlement_results.golden_packs_granted',
+      ),
     });
   }
   return results;

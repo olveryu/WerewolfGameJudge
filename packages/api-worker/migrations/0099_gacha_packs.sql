@@ -11,6 +11,10 @@
 -- 4. idempotency_keys accepts the 'open' operation (operation-list CHECK, rebuilt; no table
 --    references idempotency_keys).
 -- 5. admin_reward_grants.unit tells ticket-era grants ('draw') from pack grants ('pack').
+-- 6. user_event_inbox: unacknowledged SETTLE_RESULT events (the only event type the inbox carries;
+--    written by settleGameRewards and the werewolf settlement) move from ticket counts to pack
+--    counts in one step, at the same (n + 4) / 5 rate. The keys keep their position (the ticket
+--    keys were the payload's last two), so a retried publish of the same event still matches.
 
 UPDATE user_stats
 SET
@@ -60,3 +64,17 @@ DROP TABLE _idempotency_keys_before_packs;
 
 CREATE UNIQUE INDEX idx_idempotency_keys_claim_id ON idempotency_keys(claim_id);
 CREATE INDEX idx_idempotency_keys_created_at ON idempotency_keys(created_at);
+
+UPDATE user_event_inbox
+SET payload_json = json_remove(
+  json_set(
+    payload_json,
+    '$.normalPacksEarned', (json_extract(payload_json, '$.normalDrawsEarned') + 4) / 5,
+    '$.goldenPacksEarned', (json_extract(payload_json, '$.goldenDrawsEarned') + 4) / 5
+  ),
+  '$.normalDrawsEarned',
+  '$.goldenDrawsEarned'
+)
+WHERE event_type = 'SETTLE_RESULT'
+  AND json_type(payload_json, '$.normalDrawsEarned') = 'integer'
+  AND json_type(payload_json, '$.goldenDrawsEarned') = 'integer';

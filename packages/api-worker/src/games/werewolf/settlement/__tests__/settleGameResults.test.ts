@@ -250,22 +250,23 @@ describe('settleGameResults', () => {
     expect(rebuiltResults).toEqual(firstResults);
   });
 
-  it('replays a ticket-era result row as zero packs', async () => {
+  it('replays a ticket-era result row as the packs its tickets converted to', async () => {
     const effect = buildEndedEffect('SETTLE-TICKET-ERA');
     await insertEffectUsers(['user-0']);
     const [committed] = await settleGameResults('effect-ticket-era', effect, env);
     if (committed === undefined) throw new Error('Missing ticket-era settlement result');
     await env.DB.prepare(
       `UPDATE game_settlement_results
-       SET normal_draws_earned = 3, golden_draws_earned = 0,
+       SET normal_draws_earned = 6, golden_draws_earned = 1,
            normal_packs_earned = 0, golden_packs_earned = 0
        WHERE effect_id = ?1`,
     )
       .bind('effect-ticket-era')
       .run();
 
+    // (6 + 4) / 5 = 2 normal, (1 + 4) / 5 = 1 golden: the rate 0099 applies to balances.
     expect(await settleGameResults('effect-ticket-era', effect, env)).toEqual([
-      { ...committed, normalPacksEarned: 0, goldenPacksEarned: 0 },
+      { ...committed, normalPacksEarned: 2, goldenPacksEarned: 1 },
     ]);
   });
 

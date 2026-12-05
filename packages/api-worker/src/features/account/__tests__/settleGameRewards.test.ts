@@ -256,3 +256,20 @@ it('converts a ticket-era result row applied after the pack migration at 5 ticke
     ).first(),
   ).toEqual({ normal_packs: 2, golden_packs: 1 });
 });
+
+it('replays a ticket-era result row as the packs its balance received', async () => {
+  const input = completion('ticket-era-replay');
+  const [committed] = await settleGameRewards(env.DB, input);
+  if (committed === undefined) throw new Error('Missing ticket-era reward result');
+  await env.DB.prepare(
+    `UPDATE product_game_reward_results
+     SET normal_draws_earned = 6, golden_draws_earned = 1,
+         normal_packs_earned = 0, golden_packs_earned = 0
+     WHERE settlement_id = 'ticket-era-replay'`,
+  ).run();
+
+  // Reported with the same (n + 4) / 5 expression the balance applies.
+  expect(await settleGameRewards(env.DB, input)).toEqual([
+    { ...committed, normalPacksEarned: 2, goldenPacksEarned: 1 },
+  ]);
+});
