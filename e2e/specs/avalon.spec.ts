@@ -914,8 +914,10 @@ test.describe('Avalon full game', () => {
         ));
 
       await test.step('对局记录：按任务分 tab 回看已结算轮次', async () => {
-        // The match record is a query: a row of the menu, never a key of the action zone.
-        await new RoomPage(hostPage).clickRoomAction(TESTIDS.avalonHistoryButton);
+        // The match record is the round's record: a standing key of the action zone (用户 2026-12-05).
+        const hostRoom = new RoomPage(hostPage);
+        await hostRoom.expectZoneAction(TESTIDS.avalonHistoryButton, '对局记录');
+        await hostRoom.actionZone.getByTestId(TESTIDS.avalonHistoryButton).click();
         await expect(hostPage.getByTestId(TESTIDS.avalonHistoryTab(1))).toBeVisible({
           timeout: 10_000,
         });

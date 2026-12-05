@@ -183,6 +183,7 @@ function baseInput(state: AvalonState): AvalonRoomShellModelInput {
     onEarlyStrikePress: vi.fn(),
     review: null,
     strikePickMode: false,
+    onOpenHistoryPress: null,
     buildHostManagement: () => null,
     releaseBot: vi.fn(),
   };
@@ -260,14 +261,14 @@ describe('createAvalonRoomShellModel', () => {
     expect(before.playerActions.message).toBe('请点击「查看身份」');
     expect(before.playerActions.actions.find((action) => action.key === 'viewRole')).toMatchObject({
       standing: 'awaited',
-      category: 'resource',
+      category: 'player',
     });
 
     running.send({ type: 'avalon.role.viewed' }, 'u2');
     const after = createAvalonRoomShellModel({ ...input, state: running.state });
     expect(after.playerActions.message).toBeNull();
     expect(after.playerActions.actions.find((action) => action.key === 'viewRole')).toMatchObject({
-      standing: 'available',
+      standing: 'reference',
     });
   });
 
@@ -283,7 +284,7 @@ describe('createAvalonRoomShellModel', () => {
     const viewRole = model.playerActions.actions.find((action) => action.key === 'viewRole');
     expect(viewRole).toMatchObject({
       label: '查看身份',
-      category: 'resource',
+      category: 'player',
       state: { kind: 'ready' },
       testID: TESTIDS.roomViewIdentityButton,
     });
@@ -968,7 +969,7 @@ describe('createAvalonRoomShellModel — PR-B waiting messages', () => {
     expect(review).toMatchObject({
       label: '本局复盘',
       audience: 'anyone',
-      category: 'resource',
+      category: 'player',
       state: { kind: 'ready' },
       testID: 'room-review-open',
     });

@@ -34,6 +34,13 @@ const KEY_VARIANTS = {
   secondary: 'secondary',
   'danger-entry': 'danger-outline',
 } as const satisfies Record<RoomZoneKey['role'], string>;
+/** How much of a row a key takes: what the game waits on is a full row, secondary keys pair up. */
+const KEY_SPANS = {
+  primary: 'full',
+  tonal: 'full',
+  secondary: 'half',
+  'danger-entry': 'full',
+} as const satisfies Record<RoomZoneKey['role'], 'full' | 'half'>;
 /** A notice no longer than this reads as a headline; a longer one reads as body text. */
 const NOTICE_HEADLINE_MAX_LENGTH = 20;
 
@@ -50,7 +57,7 @@ function ZoneKey({
   const reason =
     state.kind === 'blocked' ? (state.reason ?? ACTION_UNAVAILABLE_FALLBACK_REASON) : null;
   return (
-    <div className="room-zone-key">
+    <div className="room-zone-key" data-span={KEY_SPANS[zoneKey.role]}>
       <Button
         size="lg"
         fullWidth
@@ -167,11 +174,12 @@ function ZoneChoices({
   readonly zone: Extract<RoomActionZoneModel, { readonly kind: 'choices' }>;
   readonly onPress: (key: RoomZoneKey) => void;
 }) {
-  const hasBothOwners = zone.sections.length > 1;
+  const hasBothOwners = zone.sections.filter((section) => section.owner !== 'reference').length > 1;
   const hasRequiredKey = (section: RoomZoneSection) =>
     section.keys.some((key) => key.role === 'primary' || key.role === 'danger-entry');
   /** The viewer's turn, whether it is their own move or the one thing the host must do next. */
   const resolveHeading = (section: RoomZoneSection) => {
+    if (section.owner === 'reference') return null;
     if (section.owner === 'host') {
       return hasBothOwners ? '主持' : hasRequiredKey(section) ? '轮到你' : null;
     }

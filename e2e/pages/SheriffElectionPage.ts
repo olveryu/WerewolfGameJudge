@@ -35,8 +35,10 @@ export class SheriffElectionPage {
   async openDetails(): Promise<void> {
     const hud = this.page.getByTestId(TESTIDS.sheriffElectionHud);
     await expect(hud).toBeVisible();
-    // The details are a query: they live in the menu, never among the keys of the action zone.
-    await new RoomPage(this.page).clickRoomAction(TESTIDS.sheriffDetailsButton);
+    // The details are the round's record: a standing key of the action zone (用户 2026-12-05).
+    const room = new RoomPage(this.page);
+    await room.expectZoneAction(TESTIDS.sheriffDetailsButton, '警长详情');
+    await room.actionZone.getByTestId(TESTIDS.sheriffDetailsButton).click();
     await expect(this.page.getByTestId(TESTIDS.sheriffElectionDialog)).toBeVisible();
   }
 
@@ -72,7 +74,8 @@ export class SheriffElectionPage {
     const grantButton = zone.getByTestId(TESTIDS.shareReviewButton);
     await expect(personalButton).toHaveText(personalLabel, { timeout: 15_000 });
     await expect(personalButton).toBeEnabled();
-    await expect(zone.getByTestId(TESTIDS.roomViewIdentityButton)).toHaveCount(0);
+    // A seated host's identity card stands in the zone once viewed (用户 2026-12-05, A6).
+    await expect(zone.getByTestId(TESTIDS.roomViewIdentityButton)).toHaveText('查看身份');
     await this.expectVisibleButtonLabel(personalButton, personalLabel);
     await expect(advanceButton).toHaveAccessibleName('结束报名');
     await expect(advanceButton).toBeEnabled();

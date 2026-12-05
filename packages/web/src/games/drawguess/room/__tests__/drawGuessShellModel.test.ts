@@ -192,7 +192,7 @@ describe('createDrawGuessRoomShellModel', () => {
       key: 'review',
       label: '本局复盘',
       audience: 'anyone',
-      category: 'resource',
+      category: 'player',
       testID: 'room-review-open',
       state: { kind: 'ready' },
     });

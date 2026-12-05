@@ -19,6 +19,7 @@ import type {
   RoomPlayerStanding,
 } from '@/features/room/model/RoomAction';
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
+import { buildRoundRecordAction } from '@/features/room/model/roundRecordAction';
 import { REVIEW_TITLE } from '@/features/room/review/reviewCopy';
 import { TESTIDS } from '@/testids';
 
@@ -137,6 +138,16 @@ function getPersonalAction(input: SheriffElectionPlayerActionsInput): SheriffEle
   return null;
 }
 
+/** 警长详情: the election's record, open to anyone in the room while an election exists. */
+export function buildSheriffDetailsAction(openDetails: () => void): RoomPlayerAction {
+  return buildRoundRecordAction({
+    key: 'sheriff-details',
+    label: '警长详情',
+    testID: TESTIDS.sheriffDetailsButton,
+    onPress: openDetails,
+  });
+}
+
 export function getSheriffWaitingMessage(model: SheriffElectionPanelModel): string {
   switch (model.view.phase) {
     case 'registration':
@@ -174,10 +185,12 @@ export function createSheriffElectionPlayerActions(
           input.election,
           isAudioPlaybackLocked(input.isAudioPlaying),
         );
+  // The election's details are the table's record: a standing key beside the viewer's own move.
+  const details = buildSheriffDetailsAction(input.openDetails);
   return {
     message,
     progress: null,
-    actions: [leading, primary, trailing].filter(
+    actions: [leading, primary, trailing, details].filter(
       (action): action is RoomPlayerAction => action !== null,
     ),
     group: null,

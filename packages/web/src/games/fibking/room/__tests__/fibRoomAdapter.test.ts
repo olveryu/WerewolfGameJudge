@@ -168,8 +168,8 @@ describe('FibKing room adapter', () => {
         review: null,
       }).actions[0];
     expect(make(1)?.standing).toBe('awaited');
-    expect(make(2)?.standing).toBe('available');
-    expect(make(null)?.standing).toBe('available');
+    expect(make(2)?.standing).toBe('reference');
+    expect(make(null)?.standing).toBe('reference');
   });
 
   it('locks host actions while a command is submitting', () => {
@@ -423,7 +423,7 @@ describe('FibKing room adapter', () => {
           key: 'review',
           label: '本局复盘',
           audience: 'anyone',
-          category: 'resource',
+          category: 'player',
           testID: TESTIDS.roomReviewOpenButton,
           state: { kind: 'ready' },
         },
@@ -591,7 +591,7 @@ describe('FibKing room adapter', () => {
     expect(ongoingActions.actions).toMatchObject([
       {
         label: '查看身份',
-        category: 'resource',
+        category: 'player',
         testID: TESTIDS.roomViewIdentityButton,
         state: { kind: 'ready' },
       },
@@ -687,7 +687,7 @@ describe('FibKing room adapter', () => {
     expect(ongoingPlayer.actions).toMatchObject([
       {
         label: '查看身份',
-        category: 'resource',
+        category: 'player',
         testID: TESTIDS.roomViewIdentityButton,
         state: { kind: 'ready' },
       },
@@ -704,7 +704,7 @@ describe('FibKing room adapter', () => {
     expect(ongoingSpectator.actions).toMatchObject([
       {
         label: '查看题目',
-        category: 'resource',
+        category: 'player',
         testID: TESTIDS.roomViewIdentityButton,
         state: { kind: 'ready' },
       },

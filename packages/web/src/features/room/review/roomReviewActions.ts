@@ -35,14 +35,19 @@ function declaredConfirmation(entry: RoomReviewEntry) {
     : {};
 }
 
-/** The review as a bottom button. A review is public to its readers, so the audience is `anyone`. */
+/**
+ * The review as a bottom button. A review is public to its readers, so the audience is `anyone`.
+ * It is the viewer's own move, never a menu lookup: it stands in the action zone for every
+ * non-host viewer — the awaited key while unread and waited on, a secondary key otherwise, and
+ * locked with its reason while the viewer may not read it (用户 2026-12-05).
+ */
 export function buildReviewBottomButton(entry: RoomReviewEntry): RoomPlayerAction {
   return {
     key: HOST_ACTION_KEYS.review,
     label: REVIEW_TITLE,
     audience: 'anyone',
     icon: REVIEW_ICON,
-    category: 'resource',
+    category: 'player',
     testID: TESTIDS.roomReviewOpenButton,
     opensDialog: true,
     ...declaredConfirmation(entry),
@@ -50,7 +55,7 @@ export function buildReviewBottomButton(entry: RoomReviewEntry): RoomPlayerActio
       ? { kind: 'ready', onPress: entry.onPress }
       : { kind: 'blocked', reason: entry.disabledReason },
     // An unread review the game waits on (the ended stage's next step) is the viewer's awaited key.
-    standing: entry.isPending === true ? 'awaited' : 'available',
+    standing: entry.isPending === true ? 'awaited' : 'reference',
   };
 }
 

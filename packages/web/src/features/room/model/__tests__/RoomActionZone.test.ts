@@ -1,3 +1,5 @@
+import { buildReviewBottomButton } from '@/features/room/review/roomReviewActions';
+
 import {
   COMMAND_IN_FLIGHT_REASON,
   type RoomActionKind,
@@ -10,6 +12,7 @@ import {
   type RoomActionZoneInput,
   type RoomZoneInteraction,
 } from '../RoomActionZone';
+import { buildRoundRecordAction } from '../roundRecordAction';
 
 const press = vi.fn();
 const ready = { kind: 'ready', onPress: press } as const;
@@ -91,7 +94,7 @@ describe('buildRoomActionZone', () => {
         actions: [
           player('查看身份', { standing: 'awaited' }, { category: 'resource' }),
           player('报名上警'),
-          player('警长详情', {}, { category: 'resource' }),
+          player('查看建议', {}, { category: 'resource' }),
         ],
         group: null,
       },
@@ -341,6 +344,21 @@ describe('buildRoomActionZone', () => {
       },
     });
     expect(() => buildRoomActionZone(single)).toThrow('fewer than two actions');
+    const referenceInGroup = input({
+      playerActions: {
+        message: null,
+        progress: null,
+        actions: [],
+        group: {
+          key: 'g',
+          label: '分组',
+          audience: 'participant',
+          isPending: true,
+          actions: [player('a'), player('b', { standing: 'reference' })],
+        },
+      },
+    });
+    expect(() => buildRoomActionZone(referenceInGroup)).toThrow('holds a reference action');
     const emptyReason = input({
       playerActions: {
         message: null,
@@ -350,5 +368,126 @@ describe('buildRoomActionZone', () => {
       },
     });
     expect(() => buildRoomActionZone(emptyReason)).toThrow('empty blocked reason');
+  });
+
+  describe('the round’s record (用户 2026-12-05)', () => {
+    function zoneKeys(actions: readonly RoomPlayerAction[]) {
+      return choices(
+        input({ playerActions: { message: null, progress: null, actions, group: null } }),
+      ).sections.flatMap((section) => section.keys);
+    }
+
+    it.each([
+      ['a spectator', { isEnabled: true, onPress: press }],
+      ['a reader who has read it', { isEnabled: true, onPress: press, isPending: false }],
+    ] as const)('stands the review in the zone as a secondary key for %s', (_, entry) => {
+      expect(zoneKeys([buildReviewBottomButton(entry)])).toMatchObject([
+        {
+          id: 'player:review',
+          label: '本局复盘',
+          role: 'secondary',
+          state: { kind: 'ready' },
+          opensDialog: true,
+        },
+      ]);
+    });
+
+    it('locks the daytime review a seat was not shown, with its reason, in the zone', () => {
+      const locked = buildReviewBottomButton({
+        isEnabled: false,
+        disabledReason: '房主尚未向你开放复盘',
+      });
+      expect(zoneKeys([locked])).toMatchObject([
+        {
+          label: '本局复盘',
+          role: 'secondary',
+          state: { kind: 'blocked', reason: '房主尚未向你开放复盘' },
+        },
+      ]);
+    });
+
+    it('draws the unread review the game waits on as the primary key', () => {
+      expect(
+        zoneKeys([buildReviewBottomButton({ isEnabled: true, onPress: press, isPending: true })]),
+      ).toMatchObject([{ label: '本局复盘', role: 'primary' }]);
+    });
+
+    it('stands the election’s details and the match record in the zone as secondary keys', () => {
+      expect(
+        zoneKeys([
+          buildRoundRecordAction({
+            key: 'sheriff-details',
+            label: '警长详情',
+            testID: 'sheriff-details-button',
+            onPress: press,
+          }),
+          buildRoundRecordAction({
+            key: 'history',
+            label: '对局记录',
+            testID: 'history-button',
+            onPress: press,
+          }),
+        ]).map((key) => `${key.label}:${key.role}`),
+      ).toEqual(['警长详情:secondary', '对局记录:secondary']);
+    });
+
+    it('sets the record apart as the last section, under the step and the host task', () => {
+      const zone = choices(
+        input({
+          step: { title: '女巫行动', portrait: null },
+          playerActions: {
+            message: null,
+            progress: null,
+            actions: [
+              buildRoundRecordAction({
+                key: 'sheriff-details',
+                label: '警长详情',
+                testID: 'sheriff-details-button',
+                onPress: press,
+              }),
+              player('解药', { standing: 'awaited' }),
+            ],
+            group: null,
+          },
+          hostManagement: {
+            task: { kind: 'message', text: '请推进', escapeActionKey: 'cancel' },
+            pendingActionKeys: ['start'],
+            actions: [host('cancel'), host('start')],
+          },
+        }),
+      );
+      expect(zone.sections.map((section) => section.owner)).toEqual([
+        'player',
+        'host',
+        'reference',
+      ]);
+      expect(zone.sections[0]?.keys.map((key) => key.label)).toEqual(['解药']);
+      expect(zone.sections[2]).toMatchObject({ title: null, portrait: null });
+      expect(zone.sections[2]?.keys.map((key) => `${key.label}:${key.role}`)).toEqual([
+        '警长详情:secondary',
+      ]);
+    });
+
+    it('hands the record back to the menu while the zone is hidden or held, keeping the rest', () => {
+      const actions = [
+        player('报名上警', { standing: 'awaited' }),
+        buildReviewBottomButton({ isEnabled: true, onPress: press }),
+        buildRoundRecordAction({
+          key: 'history',
+          label: '对局记录',
+          testID: 'history-button',
+          onPress: press,
+        }),
+      ];
+      const playerActions = { message: null, progress: null, actions, group: null };
+      expect([...listRoomZoneKeyIds(input({ playerActions }))]).toEqual([
+        'player:报名上警',
+        'player:review',
+        'player:history',
+      ]);
+      expect([...listRoomZoneKeyIds(input({ playerActions, isHidden: true }))]).toEqual([
+        'player:报名上警',
+      ]);
+    });
   });
 });

@@ -85,6 +85,24 @@ describe('RoomActionZone', () => {
     expect(press).toHaveBeenCalledOnce();
   });
 
+  it('gives a key the game waits on a full row and pairs the secondary keys', () => {
+    render(
+      <Zone
+        model={choices([
+          zoneKey('对3号用解药'),
+          zoneKey('不用技能', { role: 'secondary' }),
+          zoneKey('查看身份', { role: 'secondary' }),
+          zoneKey('本局复盘', { role: 'secondary' }),
+        ])}
+      />,
+    );
+    const span = (label: string) =>
+      screen.getByRole('button', { name: label }).closest('[data-span]')?.getAttribute('data-span');
+    expect(span('对3号用解药')).toBe('full');
+    // Pairs come from the role alone; the stylesheet widens a secondary key left alone in its row.
+    expect(['不用技能', '查看身份', '本局复盘'].map(span)).toEqual(['half', 'half', 'half']);
+  });
+
   it('answers a press on an unavailable key with its reason in a notice, not under the key', () => {
     render(
       <Zone

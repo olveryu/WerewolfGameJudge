@@ -81,7 +81,7 @@ function AvalonRoomContent(
   const isLobby = screen.state.phase.kind === 'lobby';
   const isPreGame = isLobby || screen.state.phase.kind === 'viewing';
   const viewModel = screen.viewModel;
-  const [historyVisible, setHistoryVisible] = useState(false);
+  const { historyVisible } = screen;
   const history = useOverlayContent(historyVisible ? viewModel : null);
   const teamPick = useOverlayContent(
     viewModel !== null && viewModel.phase === 'nominate' ? screen.teamPickModal : null,
@@ -92,9 +92,6 @@ function AvalonRoomContent(
   const currentStatus = createAvalonCurrentStatus(screen.state);
   const phase = screen.state.phase;
   const statusContext = createAvalonStatusContext(screen.state);
-  if (historyVisible && (historySummary === null || viewModel === null)) {
-    setHistoryVisible(false);
-  }
   // 底部摘要：投票/任务进行中显示未提交名单（与警长摘要同形）。
   const historyPendingSeats =
     viewModel === null
@@ -323,20 +320,7 @@ function AvalonRoomContent(
       stepHeading={screen.nightZone.heading}
       seatHint={screen.nightZone.seatHint ?? screen.seatPicking.seatHint}
       directory={{
-        main:
-          historySummary !== null && viewModel !== null
-            ? [
-                {
-                  key: 'history',
-                  label: '对局记录',
-                  category: 'resource',
-                  icon: 'document-text-outline',
-                  testID: TESTIDS.avalonHistoryButton,
-                  opensDialog: true,
-                  state: { kind: 'ready', onPress: () => setHistoryVisible(true) },
-                },
-              ]
-            : [],
+        main: [],
         manual: [
           {
             key: 'guide',
@@ -407,7 +391,7 @@ function AvalonRoomContent(
                   open={history.open}
                   onExitComplete={history.onExitComplete}
                   viewModel={history.content}
-                  onClose={() => setHistoryVisible(false)}
+                  onClose={screen.closeHistory}
                 />
               )}
               <AvalonVoteModal

@@ -210,7 +210,7 @@ describe('Werewolf step actions', () => {
     const projected = actionsFor(activeNight, 4, false, { step });
     expect(projected.actions.map((action) => [action.key, action.standing])).toEqual([
       [STEP_ACTION.key, 'awaited'],
-      ['viewRole', 'available'],
+      ['viewRole', 'reference'],
     ]);
     expect(projected.group).toBeNull();
   });

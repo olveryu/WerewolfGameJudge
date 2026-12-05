@@ -5,7 +5,6 @@ import {
   type RoomActionAudience,
   type RoomPlayerAction,
   type RoomPlayerActionGroup,
-  type RoomPlayerStanding,
   viewConfirmation,
 } from './RoomAction';
 import { isEffectiveRoomParticipant, type RoomViewer } from './RoomViewer';
@@ -119,7 +118,7 @@ export function buildViewIdentityButton(
     readonly testID?: string;
     readonly isSubmitting: boolean;
     /** `awaited` while the game waits for the viewer to look (the viewing stage). */
-    readonly standing: RoomPlayerStanding;
+    readonly standing: 'awaited' | 'available';
   },
 ): RoomPlayerAction {
   const base = {
@@ -127,13 +126,14 @@ export function buildViewIdentityButton(
     label: action.label,
     audience: surface.audience,
     icon: 'eye-outline',
-    category: 'resource',
+    category: 'player',
     // 先问再看: the surface showing the action asks — in place in the action zone, in a dialog
     // from the menu.
     ...(action.asksFirst === false
       ? {}
       : { confirmation: viewConfirmation(action.label, action.prompt) }),
-    standing: surface.standing,
+    // Once viewed the card is something to look up, standing with the round's record (A6).
+    standing: surface.standing === 'awaited' ? 'awaited' : 'reference',
     ...(surface.testID !== undefined ? { testID: surface.testID } : {}),
   } as const;
   if (surface.isSubmitting) return { ...base, state: { kind: 'blocked', reason: null } };

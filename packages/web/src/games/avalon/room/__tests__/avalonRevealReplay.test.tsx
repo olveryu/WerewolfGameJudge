@@ -326,24 +326,26 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     expect(view.queryByTestId(TESTIDS.roleCardModal)).not.toBeInTheDocument();
   });
 
-  it('opens the public match record from the menu only after it becomes available', async () => {
+  it('stands the public match record in the action zone once it becomes available', async () => {
     const game = drivenGame(5, []);
     const { session, push } = createMutableSession(game.viewingState, 'host');
     const view = render(screenElement(session), { wrapper: AvalonRoomTestProviders });
-    const menu = await openMenu(view);
-    expect(menu.queryByRole('button', { name: '对局记录' })).not.toBeInTheDocument();
+    expect(view.queryByTestId(TESTIDS.avalonHistoryButton)).not.toBeInTheDocument();
 
     await pushState(push, game.state);
     expect(view.getByTestId(TESTIDS.avalonHistorySummary).tagName).not.toBe('BUTTON');
-    fireEvent.click(menu.getByRole('button', { name: '对局记录' }));
+    const zone = within(view.getByTestId(TESTIDS.roomActionZone));
+    fireEvent.click(zone.getByRole('button', { name: '对局记录' }));
     expect(view.getByRole('dialog', { name: '对局记录' })).toBeVisible();
     fireEvent.click(view.getByTestId(TESTIDS.avalonHistoryClose));
     await runExitFrames();
     expect(view.queryByRole('dialog', { name: '对局记录' })).not.toBeInTheDocument();
+    const menu = await openMenu(view);
+    expect(menu.queryByRole('button', { name: '对局记录' })).not.toBeInTheDocument();
   });
 
   it.each(['lady', 'assassin'] as const)(
-    'keeps the menu’s information entries available while the %s chooses a player',
+    'keeps the match record and the menu’s entries available while the %s chooses a player',
     async (selection) => {
       const game = drivenGame(selection === 'lady' ? 9 : 5, []);
       const rounds = selection === 'lady' ? 2 : 3;
@@ -368,8 +370,9 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
       const { session } = createMutableSession(game.state, mockAuthUserId);
       const view = render(screenElement(session), { wrapper: AvalonRoomTestProviders });
 
+      const zone = within(view.getByTestId(TESTIDS.roomActionZone));
+      expect(zone.getByRole('button', { name: '对局记录' })).toBeVisible();
       const menu = await openMenu(view);
-      expect(menu.getByRole('button', { name: '对局记录' })).toBeVisible();
       expect(menu.getByTestId(TESTIDS.roomGuideButton('avalon'))).toBeVisible();
       fireEvent.click(menu.getByRole('button', { name: '本局配置' }));
       expect(view.getByRole('dialog', { name: '本局配置' })).toBeVisible();
