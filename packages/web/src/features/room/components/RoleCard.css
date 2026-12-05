@@ -1,26 +1,21 @@
 [data-alignment='wolf'] {
   --faction-color: var(--color-wolf);
-  --faction-ink: var(--color-wolf-text);
 }
 
 [data-alignment='god'] {
   --faction-color: var(--color-god);
-  --faction-ink: var(--color-god-text);
 }
 
 [data-alignment='villager'] {
   --faction-color: var(--color-villager);
-  --faction-ink: var(--color-villager-text);
 }
 
 [data-alignment='third'] {
   --faction-color: var(--color-third);
-  --faction-ink: var(--color-third-text);
 }
 
 [data-alignment='neutral'] {
   --faction-color: var(--color-text-secondary);
-  --faction-ink: var(--color-text-secondary);
 }
 
 .role-card {
@@ -55,8 +50,7 @@
   right: 0;
   left: 0;
   padding: var(--space-tight) 0;
-  /* White text on the band: the faction's AA ink, not its hue. */
-  background: var(--faction-ink);
+  background: var(--faction-color);
   color: var(--color-text-inverse);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
@@ -158,12 +152,12 @@
 
 .role-card-field[data-tone='warning'] {
   --field-accent: var(--color-warning);
-  --field-label: var(--color-warning-text);
+  --field-label: var(--color-warning);
 }
 
 .role-card-field[data-tone='success'] {
   --field-accent: var(--color-success);
-  --field-label: var(--color-success-text);
+  --field-label: var(--color-success);
 }
 
 .role-card-field-label {
@@ -172,8 +166,8 @@
   gap: var(--space-micro);
   margin: 0 0 var(--space-micro);
   color: var(--field-label);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  font-size: var(--font-caption-small);
+  line-height: var(--line-caption-small);
   font-weight: var(--weight-semibold);
 }
 
