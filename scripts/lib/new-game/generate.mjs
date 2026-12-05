@@ -13,6 +13,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { SCAFFOLD_ID_TOKENS } from './scaffoldIds.mjs';
 import {
   editClientCatalog,
   editClientModuleLoaders,
@@ -35,6 +36,7 @@ import {
   editProductionGameTypes,
   editRegistry,
   editReviewContractRegistry,
+  editRevealArtCoverage,
   editWorkerCatalog,
   editStatsTableOwner,
 } from './edits.mjs';
@@ -90,6 +92,7 @@ export const FILE_CAPABILITY_GATES = {
   'packages/web/src/games/__GAME_ID__/components/__GAME_PASCAL__RoleCardAdapter.ts':
     'identityViewing',
   'packages/web/src/games/__GAME_ID__/assets/revealArt.ts': 'identityViewing',
+  'packages/web/src/games/__GAME_ID__/assets/__tests__/revealArt.test.ts': 'identityViewing',
   'packages/web/src/games/__GAME_ID__/room/components/__GAME_PASCAL__IdentityReveal.tsx':
     'identityViewing',
   'packages/web/src/games/__GAME_ID__/room/hooks/use__GAME_PASCAL__AudioOrchestration.ts':
@@ -176,6 +179,10 @@ export const SHARED_EDITS = [
   {
     file: 'packages/web/src/__tests__/roomReview.contract.test.ts',
     apply: (content, ctx) => editReviewContractRegistry(content, ctx),
+  },
+  {
+    file: 'packages/web/src/__tests__/revealArtCoverage.contract.test.ts',
+    apply: (content, ctx) => editRevealArtCoverage(content, ctx),
   },
   {
     file: 'contracts/architecture.contract.test.ts',
@@ -417,6 +424,7 @@ function createGenerationContext(options) {
   };
   const home = { displayName, subtitle, iconName, tier };
   const extraTokens = {
+    ...SCAFFOLD_ID_TOKENS,
     __GAME_DISPLAY_NAME__: displayName,
     __GAME_SUBTITLE__: subtitle,
     __GAME_ICON_NAME__: iconName,

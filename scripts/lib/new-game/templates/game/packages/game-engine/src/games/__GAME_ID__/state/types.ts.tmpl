@@ -34,7 +34,7 @@ export const __GAME_UPPER___GAME_TYPE = '__GAME_ID__' as const;
 export const __GAME_UPPER___NIGHT_STEP_IDS = ['todoNight'] as const;
 export type __GAME_PASCAL__NightStepId = (typeof __GAME_UPPER___NIGHT_STEP_IDS)[number];
 // TODO(gameplay): the role id the scaffold step is shown as; use the approved roles' ids.
-export const __GAME_UPPER___TODO_NIGHT_ROLE = 'todoNightRole';
+export const __GAME_UPPER___TODO_NIGHT_ROLE = '__SCAFFOLD_NIGHT_ROLE_ID__';
 //#end
 
 // TODO(gameplay): 人数上下限与默认值是骨架占位，按 docs/__GAME_ID__-game-design.md 定稿后改。
@@ -126,7 +126,7 @@ export interface __GAME_PASCAL__HumanSeat extends SeatOccupant {
  * 内容层：把 deal__GAME_PASCAL__Identities（domain/rules.ts）换成真实构成后，
  * 身份值的类型也应收紧为本游戏的身份枚举。
  */
-export const __GAME_UPPER___TODO_IDENTITY = 'todo';
+export const __GAME_UPPER___TODO_IDENTITY = '__SCAFFOLD_IDENTITY_ID__';
 
 //#end
 export interface __GAME_PASCAL__State extends BaseGameState<typeof __GAME_UPPER___GAME_TYPE> {

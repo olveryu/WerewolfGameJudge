@@ -1,0 +1,45 @@
+import { __GAME_UPPER___TODO_IDENTITY } from '@game-judge/game-engine/games/__GAME_ID__/public';
+
+import {
+  getRevealBackground,
+  getRevealLineart,
+  REVEAL_INK_EDGES,
+} from '@/features/room/components/identityReveal/revealAssets';
+
+import { getBoardRevealArtUrls, getRevealArt } from '../revealArt';
+
+/**
+ * Each shown identity with the background scene its card sits on (`assets/reveal/bg/<id>.webp`);
+ * its line art is this game's own `assets/reveal/lineart/__GAME_ID__/<identity>.{webp,svg}`.
+ * TODO(gameplay): 身份构成定稿后，逐个身份写出它的阵营背景。
+ */
+const EXPECTED_ART = [{ identity: __GAME_UPPER___TODO_IDENTITY, background: 'neutral' }] as const;
+
+describe('__GAME_ID__ reveal art', () => {
+  it('draws each shown identity from this game’s own line art file and its scene', () => {
+    for (const { identity, background } of EXPECTED_ART) {
+      const art = getRevealArt(identity);
+      expect(art.lineart).toEqual(getRevealLineart('__GAME_ID__', identity));
+      expect(art.background).toEqual(getRevealBackground('__GAME_ID__', background));
+    }
+  });
+
+  it('warms only the public board’s art and the shared ink discs, once each', () => {
+    // Identities sharing a background scene warm it once, where it first appears.
+    const files = new Set(
+      EXPECTED_ART.flatMap(({ identity, background }) => [
+        getRevealLineart('__GAME_ID__', identity).url,
+        getRevealBackground('__GAME_ID__', background).url,
+      ]),
+    );
+    expect(getBoardRevealArtUrls()).toEqual([
+      ...files,
+      REVEAL_INK_EDGES.bloom.url,
+      REVEAL_INK_EDGES.hole.url,
+    ]);
+  });
+
+  it('fails fast for an id no identity has', () => {
+    expect(() => getRevealArt('notAnIdentity')).toThrow('[FAIL-FAST]');
+  });
+});
