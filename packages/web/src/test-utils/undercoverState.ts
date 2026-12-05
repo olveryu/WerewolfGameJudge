@@ -3,6 +3,7 @@
 import type {
   UndercoverCommand,
   UndercoverState,
+  UndercoverWordPair,
 } from '@game-judge/game-engine/games/undercover/public';
 import { undercoverEngine } from '@game-judge/game-engine/games/undercover/public';
 
@@ -34,13 +35,25 @@ export function dispatchUndercoverTestCommand(
 /** The phases `playUndercoverTestRound` stops at, in round order. */
 export type UndercoverTestStage = 'lobby' | 'preparing' | 'viewing' | 'ongoing' | 'ended';
 
+/** The word pair the scripted rounds deal unless a test needs other words. */
+export const UNDERCOVER_TEST_WORD_PAIR: UndercoverWordPair = {
+  id: 'pair',
+  wordA: '豆浆',
+  wordB: '牛奶',
+  category: 'food',
+};
+
 /**
  * A six-seat round played through the real engine up to `stage`: the host
  * takes `hostSeat` (seat 0 unless given) and bots fill the rest; the roles are assigned, the word
- * pair 豆浆／牛奶 is dealt, every seat views its word, and to end the
+ * pair (豆浆／牛奶 unless given) is dealt, every seat views its word, and to end the
  * round the host reveals the undercover and blank seats until a side wins.
  */
-export function playUndercoverTestRound(stage: UndercoverTestStage, hostSeat = 0): UndercoverState {
+export function playUndercoverTestRound(
+  stage: UndercoverTestStage,
+  hostSeat = 0,
+  wordPair: UndercoverWordPair = UNDERCOVER_TEST_WORD_PAIR,
+): UndercoverState {
   let state = undercoverEngine.createInitialState(
     { numberOfPlayers: 6, hasBlank: true, category: 'all' },
     { roomCode: '1234', hostUserId: 'host', nowMs: 1, commandId: 'create' },
@@ -67,7 +80,7 @@ export function playUndercoverTestRound(stage: UndercoverTestStage, hostSeat = 0
     {
       type: 'undercover.round.complete',
       roundId,
-      wordPair: { id: 'pair', wordA: '豆浆', wordB: '牛奶', category: 'food' },
+      wordPair,
     },
     'system',
   );

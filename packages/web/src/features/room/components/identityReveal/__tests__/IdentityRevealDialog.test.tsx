@@ -409,31 +409,48 @@ describe('faces', () => {
     expect(infoText()).toEqual([]);
   });
 
-  it.each<[string, RevealFace, string, string[]]>([
+  it.each<[string, RevealFace, string, string, string[]]>([
     [
       'the undercover word',
       { kind: 'undercoverWord', word: '咖啡', takeover: false },
+      '你的词',
       '咖啡',
       ['身份?', '你的词咖啡'],
     ],
     [
+      'a 16-character word',
+      { kind: 'undercoverWord', word: '超大号珍珠奶茶加椰果去冰少糖套餐', takeover: false },
+      '你的词',
+      '超大号珍珠奶茶加椰果去冰少糖套餐',
+      ['身份?', '你的词超大号珍珠奶茶加椰果去冰少糖套餐'],
+    ],
+    [
       'the blank',
       { kind: 'undercoverBlank', takeover: false },
+      '你是白板',
       '你是白板',
       ['身份白板', '你的词你是白板'],
     ],
     [
       'a taken-over bot seat',
       { kind: 'undercoverWord', word: '咖啡', takeover: true },
+      '你的词',
       '咖啡',
       ['身份?', '你的词咖啡', '接管提示正在接管 5 号 · 机器人'],
     ],
-  ])('%s: the word on the plate, no portrait', (_name, face, plate, rows) => {
-    render(<IdentityRevealDialog {...props({ entrance: 'review', face })} />);
-    expect(screen.getByTestId(TEST_IDS.name)).toHaveTextContent(plate);
-    expect(document.querySelector('.role-portrait')).toBeNull();
-    expect(infoText()).toEqual(rows);
-  });
+  ])(
+    '%s: the plate names the card, the word sits in the left column with the handle, no portrait',
+    (_name, face, plate, word, rows) => {
+      render(<IdentityRevealDialog {...props({ entrance: 'review', face })} />);
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(plate);
+      expect(screen.getByRole('heading', { level: 1 })).not.toHaveAttribute('data-testid');
+      const handle = screen.getByTestId(TEST_IDS.name);
+      expect(handle.tagName).toBe('DD');
+      expect(handle).toHaveTextContent(word);
+      expect(document.querySelector('.role-portrait')).toBeNull();
+      expect(infoText()).toEqual(rows);
+    },
+  );
 
   it('writes no faction or tone into the DOM', () => {
     const role = { ...ROLE, alignment: 'wolf' } as const;

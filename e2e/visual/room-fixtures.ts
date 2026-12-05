@@ -20,7 +20,10 @@ import {
   type DrawGuessState,
 } from '../../packages/game-engine/src/games/drawguess/public';
 import type { SecrethitlerState } from '../../packages/game-engine/src/games/secrethitler/public';
-import type { UndercoverRole } from '../../packages/game-engine/src/games/undercover/public';
+import type {
+  UndercoverRole,
+  UndercoverWordPair,
+} from '../../packages/game-engine/src/games/undercover/public';
 import {
   type GameState,
   GameStatus,
@@ -231,16 +234,19 @@ export function secrethitlerViewingFixture(): RoomFixture {
 }
 
 /**
- * Undercover, six seats (the host and five bots), the pair 豆浆／牛奶 dealt, nobody has viewed
+ * Undercover, six seats (the host and five bots), `wordPair` dealt, nobody has viewed
  * yet, with the host at the seat dealt `role`. The deal depends only on the round's seeds, so
  * the seat is read from a round with the host at seat 0 and the round replayed with the host there.
  */
-export function undercoverViewingFixture(role: UndercoverRole): RoomFixture {
-  const dealt = playUndercoverTestRound('viewing');
+export function undercoverViewingFixture(
+  role: UndercoverRole,
+  wordPair: UndercoverWordPair,
+): RoomFixture {
+  const dealt = playUndercoverTestRound('viewing', 0, wordPair);
   if (dealt.phase !== 'viewing') throw new Error(`[FAIL-FAST] Undercover round is ${dealt.phase}`);
   const hostSeat = dealt.round.roles.indexOf(role);
   if (hostSeat < 0) throw new Error(`[FAIL-FAST] Undercover deal has no ${role}`);
-  const state = playUndercoverTestRound('viewing', hostSeat);
+  const state = playUndercoverTestRound('viewing', hostSeat, wordPair);
   if (state.phase !== 'viewing' || state.round.roles[hostSeat] !== role) {
     throw new Error(`[FAIL-FAST] Undercover deal moved ${role} off seat ${hostSeat}`);
   }

@@ -2,6 +2,7 @@ import path from 'node:path';
 
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
+import { UNDERCOVER_TEST_WORD_PAIR } from '../../packages/web/src/test-utils/undercoverState';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { test as appTest } from '../fixtures/app.fixture';
 import {
@@ -492,6 +493,30 @@ async function openIdentityReveal(
   await page.mouse.move(0, 0);
 }
 
+/** Undercover pairs from 4 to 16 characters (the word editor's limit); both words share a length. */
+const UNDERCOVER_LONG_WORD_PAIRS = [
+  [4, { id: 'pair-4', wordA: '冰糖葫芦', wordB: '拔丝地瓜', category: 'food' }],
+  [7, { id: 'pair-7', wordA: '西红柿鸡蛋盖饭', wordB: '青椒土豆丝盖饭', category: 'food' }],
+  [
+    10,
+    {
+      id: 'pair-10',
+      wordA: '老北京炸酱面配黄瓜丝',
+      wordB: '上海葱油拌面加荷包蛋',
+      category: 'food',
+    },
+  ],
+  [
+    16,
+    {
+      id: 'pair-16',
+      wordA: '超大号珍珠奶茶加椰果去冰少糖套餐',
+      wordB: '超大号芋泥奶茶加布丁去冰半糖套餐',
+      category: 'food',
+    },
+  ],
+] as const;
+
 appTest.describe('Visual — identity reveal dwell frames', () => {
   appTest('werewolf avenger, first view', async ({ app }) => {
     await enterWerewolfFixtureRoom(app.page, werewolfAvengerViewingFixture('first'));
@@ -535,9 +560,26 @@ appTest.describe('Visual — identity reveal dwell frames', () => {
 
   for (const role of ['civilian', 'undercover', 'blank'] as const) {
     appTest(`undercover ${role}, first view`, async ({ app }) => {
-      await enterFixtureRoom(app.page, 'undercover', undercoverViewingFixture(role));
+      await enterFixtureRoom(
+        app.page,
+        'undercover',
+        undercoverViewingFixture(role, UNDERCOVER_TEST_WORD_PAIR),
+      );
       await openIdentityReveal(app.page, '查看词卡？', TESTIDS.undercoverWordModal);
       await expectPage(app.page, `reveal-undercover-${role}-first`, { scrollDriven: true });
+    });
+  }
+
+  // The plate only says 「你的词」; the word wraps in the left column at any length.
+  for (const [length, wordPair] of UNDERCOVER_LONG_WORD_PAIRS) {
+    appTest(`undercover civilian, ${length}-character word`, async ({ app }) => {
+      await enterFixtureRoom(
+        app.page,
+        'undercover',
+        undercoverViewingFixture('civilian', wordPair),
+      );
+      await openIdentityReveal(app.page, '查看词卡？', TESTIDS.undercoverWordModal);
+      await expectPage(app.page, `reveal-undercover-word-${length}`, { scrollDriven: true });
     });
   }
 });
