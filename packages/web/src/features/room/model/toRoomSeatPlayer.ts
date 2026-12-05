@@ -6,7 +6,7 @@ import type { RoomSeatPlayer } from './RoomSeatDataSource';
 /**
  * Source facts for a seat player. Mirrors the engine roster profile
  * (RoomSeatProfile) plus identity, so roster games can spread a profile
- * straight in; a game whose local model names the reveal effect
+ * straight in; a game whose local model names the seat pet
  * differently maps it onto revealEffect at the call site.
  */
 export interface RoomSeatPlayerSource {

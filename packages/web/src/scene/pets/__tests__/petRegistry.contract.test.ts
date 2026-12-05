@@ -1,5 +1,5 @@
 /**
- * Contract: every reward-catalog role reveal effect has its seat pet, loaded under the effect's
+ * Contract: every reward-catalog pet item has its seat pet, loaded under the item's
  * id and anchored to the pet box, whose SVG artwork parses and whose moving parts sample finite
  * geometry.
  */
