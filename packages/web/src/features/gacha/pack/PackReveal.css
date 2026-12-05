@@ -1238,6 +1238,7 @@
 }
 
 .pack-summary-more {
+  flex: none;
   font-size: var(--font-caption);
   line-height: var(--line-caption);
   color: var(--gacha-pack-ivory-muted);
@@ -1258,8 +1259,9 @@
   --mini-edge: var(--gacha-card-moss-edge);
 
   position: relative;
-  flex: none;
-  width: var(--size-pack-mini-width);
+  /* Up to a thumbnail's width, narrower when a row holds more than fits beside its note. */
+  flex: 0 1 var(--size-pack-mini-width);
+  min-width: 0;
   aspect-ratio: 0.78;
   overflow: hidden;
   border: var(--border-width) solid var(--mini-edge);
