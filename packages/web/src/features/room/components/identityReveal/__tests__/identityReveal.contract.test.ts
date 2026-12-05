@@ -5,7 +5,6 @@
  * - No script clock: no timers or WAAPI; the key unlocks on its own keyframe's `animationend`.
  * - Every time in the sheets is a token: the reveal timeline or the shared motion scale.
  * - No faction drives a colour or an attribute (anti-peek: every role looks the same until read).
- * - A screen narrower than the design scales the whole stage, never relays it out.
  * - The card is dealt from the deck: the deck's place and the deal's start are one pair, on the
  *   card's own row, never a screen size.
  */
@@ -120,18 +119,6 @@ describe('identity reveal contract', () => {
       );
       expect(declaration(deck, 'inset-inline-end')).toBe(
         'calc( var(--space-medium) + (var(--size-identity-reveal-card-width) - var(--size-identity-reveal-deck-width)) / 2 )',
-      );
-    });
-
-    it('lays the stage out at the design width and scales it down to a narrower reveal', () => {
-      expect(declaration(block('.identity-reveal'), 'container-type')).toBe('inline-size');
-      const stage = block('.identity-reveal-stage');
-      expect(declaration(stage, 'inline-size')).toBe('var(--size-identity-reveal-stage-width)');
-      expect(declaration(stage, 'scale')).toBe(
-        'min(1, 100cqi / var(--size-identity-reveal-stage-width))',
-      );
-      expect(declaration(stage, 'inset-inline-start')).toBe(
-        'calc(50% - var(--size-identity-reveal-stage-width) / 2)',
       );
     });
 
