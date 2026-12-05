@@ -85,7 +85,12 @@ describe('admin reward grants', () => {
       .bind(USER_ID)
       .run();
     expect((await readRewards()).grants).toEqual([
-      expect.objectContaining({ id: '00000000-0000-4000-8000-000000000001', unit: 'draw', packType: 'normal', count: 10 }),
+      expect.objectContaining({
+        id: '00000000-0000-4000-8000-000000000001',
+        unit: 'draw',
+        packType: 'normal',
+        count: 10,
+      }),
     ]);
   });
 

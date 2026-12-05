@@ -352,7 +352,9 @@ async function readSettlementResults(
     // Every ticket-era row earned at least one normal ticket; pack-era rows write 0 tickets.
     if (normalDrawsEarned > 0) {
       if (normalPacksEarned !== 0 || goldenPacksEarned !== 0) {
-        throw new Error(`[FAIL-FAST] Settlement result ${effectId}/${userId} mixes tickets and packs`);
+        throw new Error(
+          `[FAIL-FAST] Settlement result ${effectId}/${userId} mixes tickets and packs`,
+        );
       }
       log.warn('ticket-era settlement replayed', {
         effectId,

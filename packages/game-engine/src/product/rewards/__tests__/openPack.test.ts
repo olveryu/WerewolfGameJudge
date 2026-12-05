@@ -123,9 +123,11 @@ describe('openPack', () => {
   it('counts an item owned before the pack as a duplicate', () => {
     const owned = REWARD_POOL.find((item) => item.rarity === 'common');
     if (owned === undefined) throw new Error('catalog has no common item');
-    const cards = openPack('normal', new Set([owned.id]), scripted(
-      [...card(50), ...card(5), ...card(50), ...card(50), ...card(50)].flat(),
-    ));
+    const cards = openPack(
+      'normal',
+      new Set([owned.id]),
+      scripted([...card(50), ...card(5), ...card(50), ...card(50), ...card(50)].flat()),
+    );
     expect(cards[0]).toMatchObject({ reward: owned, isDuplicate: true });
   });
 

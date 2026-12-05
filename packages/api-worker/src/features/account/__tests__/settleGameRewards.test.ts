@@ -107,7 +107,12 @@ it.each(['fibking', 'undercover'] as const)(
       completedAt: completedAt + 86_400_000,
     });
     // The day's first gallery (1 golden) also levels up (1 golden).
-    expect(next).toMatchObject({ newXp: 60, newLevel: 1, normalPacksEarned: 1, goldenPacksEarned: 2 });
+    expect(next).toMatchObject({
+      newXp: 60,
+      newLevel: 1,
+      normalPacksEarned: 1,
+      goldenPacksEarned: 2,
+    });
   },
 );
 

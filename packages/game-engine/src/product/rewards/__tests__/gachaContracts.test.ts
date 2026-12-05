@@ -79,7 +79,10 @@ describe('gacha runtime contracts', () => {
     { ...openResponse, cards: [card, card, card, card] },
     { ...openResponse, packType: 'silver' },
     { ...openResponse, packId: '' },
-    { ...openResponse, cards: [card, card, card, card, { ...card, isNew: true, isDuplicate: true }] },
+    {
+      ...openResponse,
+      cards: [card, card, card, card, { ...card, isNew: true, isDuplicate: true }],
+    },
     { ...openResponse, cards: [{ ...card, isPityTriggered: true }, card, card, card, card] },
     {
       ...openResponse,

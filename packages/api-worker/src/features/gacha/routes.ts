@@ -92,7 +92,9 @@ gachaRoutes.get('/gacha/status', requireAuth, async (c) => {
     .get();
 
   if (!stats) {
-    return c.json(parseGachaStatus({ normalPacks: 0, goldenPacks: 0, shards: 0, unlockedCount: 0 }));
+    return c.json(
+      parseGachaStatus({ normalPacks: 0, goldenPacks: 0, shards: 0, unlockedCount: 0 }),
+    );
   }
 
   return c.json(

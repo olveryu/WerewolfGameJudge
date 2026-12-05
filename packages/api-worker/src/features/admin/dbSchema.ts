@@ -18,7 +18,9 @@ export const adminRewardGrants = sqliteTable(
     balanceAfter: integer('balance_after').notNull(),
     createdAt: text('created_at').notNull(),
     /** What `count` counts: ticket-era grants are 'draw', pack grants 'pack'. */
-    unit: text('unit', { enum: ['draw', 'pack'] }).notNull().default('draw'),
+    unit: text('unit', { enum: ['draw', 'pack'] })
+      .notNull()
+      .default('draw'),
   },
   (table) => [
     index('idx_admin_reward_grants_user_created').on(table.userId, table.createdAt, table.id),

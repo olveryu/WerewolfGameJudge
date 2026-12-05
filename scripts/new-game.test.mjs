@@ -756,9 +756,7 @@ for (const scenario of FEATURE_SCENARIOS) {
         ),
       );
       assert.ok(
-        earnings.includes(
-          'demoproto: { xpEarned: 5, packsEarned: 1, dailyCompletionTarget: 5 }',
-        ),
+        earnings.includes('demoproto: { xpEarned: 5, packsEarned: 1, dailyCompletionTarget: 5 }'),
       );
     } else {
       assert.ok(demoprotoEntry.includes("rewards: { policy: 'none' },"));

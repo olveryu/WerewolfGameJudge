@@ -114,7 +114,8 @@ export function UserDetails({
               <li key={grant.id}>
                 <div>
                   <Badge tone="success">
-                    {(grant.unit === 'pack' ? LABELS : TICKET_LABELS)[grant.packType]} +{grant.count}
+                    {(grant.unit === 'pack' ? LABELS : TICKET_LABELS)[grant.packType]} +
+                    {grant.count}
                   </Badge>
                   <DateLabel value={grant.createdAt} />
                 </div>

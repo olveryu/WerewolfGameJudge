@@ -216,7 +216,10 @@ describe('gacha idempotency replay', () => {
   });
 
   it('fails fast when persisted replay JSON violates its operation schema', async () => {
-    await storeReplay(USER_ID, { ...storedPack(avenger(), { normalPacks: 4, goldenPacks: 0 }), cards: [] });
+    await storeReplay(USER_ID, {
+      ...storedPack(avenger(), { normalPacks: 4, goldenPacks: 0 }),
+      cards: [],
+    });
 
     const response = await open(await mintToken(USER_ID));
     expect(response.status).toBe(500);

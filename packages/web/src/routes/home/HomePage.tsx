@@ -41,8 +41,8 @@ import { AnnouncementCardText } from './AnnouncementCardText';
 import { AnnouncementModal } from './AnnouncementModal';
 import { InstallMenuItem } from './InstallMenuItem';
 import { JoinRoomDialog } from './JoinRoomDialog';
-import { RecentRoomsSheet } from './RecentRoomsSheet';
 import { PackBadge } from './PackBadge';
+import { RecentRoomsSheet } from './RecentRoomsSheet';
 /** Max icon chips on the create-room card; past this the tail folds into a +N chip. */
 const HERO_ICON_LIMIT = 8;
 const HERO_ICONS =

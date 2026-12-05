@@ -4,8 +4,8 @@ import type { ReactNode } from 'react';
 
 import IconPersonCircleOutline from '~icons/ion/person-circle-outline';
 
-import { Pressable } from '../Pressable';
 import { packBadgeText } from '../packBadgeCount';
+import { Pressable } from '../Pressable';
 import { Avatar } from './Avatar';
 
 /** Side of the account entry's avatar in px (Home and room headers). */
