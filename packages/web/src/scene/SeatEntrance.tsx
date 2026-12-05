@@ -1,6 +1,6 @@
 import './seatEntrance.css';
 
-import { type RefObject, use, useEffect, useRef, useState } from 'react';
+import { type RefObject, use, useEffect, useRef } from 'react';
 
 import { resolveCssLength } from '@/scene/cssLength';
 import {
@@ -43,7 +43,7 @@ function relativeBox(element: HTMLElement, host: HTMLElement, origin: { x: numbe
   };
 }
 
-/** The avatar's opaque part: the wolf-paw fallback covers only its mark, a picture its box. */
+/** The avatar's rounded box; the transparent wolf-paw fallback is covered as a box too. */
 function measureCoverage(
   avatar: HTMLElement,
   host: HTMLElement,
@@ -53,22 +53,9 @@ function measureCoverage(
   if (!picture) {
     throw new Error('Seat avatar has no picture to cover');
   }
-  const mark = picture.querySelector<HTMLElement>('.avatar-fallback-mark');
-  if (mark) {
-    const url = /url\(["']?(.*?)["']?\)/.exec(mark.style.getPropertyValue('--avatar-mask'));
-    if (!url?.[1]) {
-      throw new Error('Seat avatar mark has no mask image');
-    }
-    return {
-      kind: 'mark',
-      url: url[1],
-      tint: getComputedStyle(mark).backgroundColor,
-      ...relativeBox(mark, host, origin),
-    };
-  }
   const box = relativeBox(picture, host, origin);
   const radius = resolveCssLength(getComputedStyle(picture).borderTopLeftRadius, box.width);
-  return { kind: 'box', ...box, radius };
+  return { ...box, radius };
 }
 
 function measureEntrance(
@@ -117,16 +104,8 @@ function clearPose(element: HTMLElement): void {
   element.style.removeProperty('--entrance-clip');
 }
 
-/**
- * Poses the avatar (the last pose) and ghost copies cloned from it (the earlier ones). The avatar
- * hides while the stage paints it (`drawnOnStage`).
- */
-function applyPoses(
-  avatar: HTMLElement,
-  ghostHost: HTMLElement,
-  poses: readonly AvatarPose[],
-  drawnOnStage: boolean,
-) {
+/** Poses the avatar (the last pose) and ghost copies cloned from it (the earlier ones). */
+function applyPoses(avatar: HTMLElement, ghostHost: HTMLElement, poses: readonly AvatarPose[]) {
   const ghostCount = poses.length - 1;
   if (ghostHost.childElementCount !== ghostCount) {
     ghostHost.replaceChildren(...Array.from({ length: ghostCount }, () => avatar.cloneNode(true)));
@@ -137,7 +116,7 @@ function applyPoses(
     if (!(element instanceof HTMLElement)) {
       throw new Error('Seat entrance ghost is missing');
     }
-    applyPose(element, isAvatar && drawnOnStage ? { ...pose, opacity: 0 } : pose);
+    applyPose(element, pose);
   });
 }
 
@@ -145,8 +124,7 @@ function applyPoses(
  * Plays a seat's entrance on the scene stage: when it mounts (a player sits down, or the seat
  * is shown with its player already seated), then again `ENTRANCE_REPLAY_DELAY_MS` after each
  * completion, as the previous room tile's looping entrance did. Moves the DOM avatar through its
- * style and restores it on unmount. Suspends until PixiJS has loaded; throws to the nearest
- * error boundary when the avatar mark fails to load.
+ * style and restores it on unmount. Suspends until PixiJS has loaded.
  */
 export function SeatEntrance({
   spec,
@@ -159,9 +137,7 @@ export function SeatEntrance({
   effectScale,
 }: SeatEntranceProps) {
   const stage = use(sceneStagePromise());
-  const [failure, setFailure] = useState<Error | null>(null);
   const handleRef = useRef<EntranceHandle | null>(null);
-  if (failure) throw failure;
 
   useEffect(() => {
     const tile = tileRef.current;
@@ -176,7 +152,7 @@ export function SeatEntrance({
       spec,
       host,
       {
-        applyAvatar: (poses, drawnOnStage) => applyPoses(avatar, ghostHost, poses, drawnOnStage),
+        applyAvatar: (poses) => applyPoses(avatar, ghostHost, poses),
         onActiveChange: (active) => {
           onActiveChange(active);
           if (active) {
@@ -185,7 +161,6 @@ export function SeatEntrance({
             replay = setTimeout(() => handle.play(), ENTRANCE_REPLAY_DELAY_MS);
           }
         },
-        onError: setFailure,
       },
       effectScale,
     );

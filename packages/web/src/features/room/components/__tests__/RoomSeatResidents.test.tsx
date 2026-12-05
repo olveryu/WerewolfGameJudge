@@ -6,9 +6,14 @@
 import { act, render, waitFor } from '@testing-library/react';
 import { createRef, Suspense } from 'react';
 
+import { Avatar } from '@/components/avatar/Avatar';
 import { RoomSeatResidents } from '@/features/room/components/RoomSeatScene';
 import type { DecorationSpec } from '@/scene/decoration';
-import { ENTRANCE_REPLAY_DELAY_MS, ROOM_ENTRANCE_EFFECT_SCALE } from '@/scene/entrance';
+import {
+  ENTRANCE_REPLAY_DELAY_MS,
+  type EntranceGeometry,
+  ROOM_ENTRANCE_EFFECT_SCALE,
+} from '@/scene/entrance';
 import type { ResidentDecorations } from '@/scene/residentDecorations';
 import type { SceneStage } from '@/scene/stage';
 import type { EntranceCallbacks } from '@/scene/stageEntrance';
@@ -20,7 +25,12 @@ interface FakeHandle {
 
 const stage = vi.hoisted(() => ({
   decorations: [] as FakeHandle[],
-  entrance: null as { callbacks: EntranceCallbacks; plays: number; effectScale: number } | null,
+  entrance: null as {
+    callbacks: EntranceCallbacks;
+    plays: number;
+    effectScale: number;
+    geometry: EntranceGeometry | null;
+  } | null,
 }));
 
 vi.mock('@/scene/sceneStagePromise', () => {
@@ -38,10 +48,17 @@ vi.mock('@/scene/sceneStagePromise', () => {
       };
     },
     mountEntrance: (_spec, _host, callbacks, effectScale) => {
-      const entrance = { callbacks, plays: 0, effectScale };
+      const entrance = {
+        callbacks,
+        plays: 0,
+        effectScale,
+        geometry: null as EntranceGeometry | null,
+      };
       stage.entrance = entrance;
       return {
-        setGeometry: () => {},
+        setGeometry: (geometry) => {
+          entrance.geometry = geometry;
+        },
         play: () => {
           entrance.plays += 1;
           callbacks.onActiveChange(true);
@@ -82,7 +99,7 @@ function stubLayout() {
   );
 }
 
-function mountSeat() {
+function mountSeat(picture = <span className="avatar" />) {
   const host = createRef<HTMLDivElement>();
   const tile = createRef<HTMLButtonElement>();
   const avatar = createRef<HTMLSpanElement>();
@@ -91,9 +108,7 @@ function mountSeat() {
     <div ref={host}>
       <button ref={tile} type="button">
         <span ref={ghosts} />
-        <span ref={avatar}>
-          <span className="avatar" />
-        </span>
+        <span ref={avatar}>{picture}</span>
       </button>
       <Suspense fallback={null}>
         <RoomSeatResidents
@@ -143,5 +158,21 @@ describe('RoomSeatResidents entrance interplay', () => {
     });
     expect(stage.entrance?.plays).toBe(2);
     expect(suspendedIds()).toEqual({ ironForge: false, fireRing: true, tarot: true });
+  });
+
+  it('covers the transparent wolf-paw fallback as its whole rounded box', async () => {
+    await act(async () => {
+      mountSeat(<Avatar userId="preview" avatarUrl={null} size="fill" />);
+    });
+    await waitFor(() => expect(stage.entrance?.geometry).not.toBeNull());
+    // jsdom has no layout, so the box measures 0; what matters is its shape: a plain box with
+    // no mark or image to load.
+    expect(stage.entrance?.geometry?.coverage).toEqual({
+      x: 0,
+      y: 0,
+      width: 0,
+      height: 0,
+      radius: 0,
+    });
   });
 });

@@ -773,35 +773,6 @@ class MountedDecoration implements DecorationHandle {
   }
 }
 
-/**
- * Loads a same-origin image as a white mask texture (its alpha kept, colour dropped), so a tint
- * paints it flat, as CSS `mask-image` over a background colour does.
- */
-async function loadMaskTexture(url: string): Promise<Texture> {
-  const image = new Image();
-  image.src = url;
-  await image.decode();
-  const canvas = document.createElement('canvas');
-  canvas.width = image.naturalWidth;
-  canvas.height = image.naturalHeight;
-  const context = canvas.getContext('2d');
-  if (!context) {
-    throw new Error('Canvas 2D is unavailable for mask textures');
-  }
-  context.drawImage(image, 0, 0);
-  context.globalCompositeOperation = 'source-in';
-  context.fillStyle = '#fff';
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  return new Texture({
-    source: new ImageSource({
-      resource: canvas,
-      alphaMode: 'premultiply-alpha-on-upload',
-      // Mipmapped: the mark is drawn far below its source size.
-      autoGenerateMipmaps: true,
-    }),
-  });
-}
-
 /** A full-screen overlay borrowing the canvas (the role reveal, the gacha machine). */
 interface StageOverlay {
   readonly host: HTMLElement;
@@ -827,7 +798,6 @@ class SceneStage implements EntranceHost {
   private readonly decorations = new Set<MountedDecoration>();
   private readonly entrances = new Set<MountedEntrance>();
   private readonly animatingEntrances = new Set<MountedEntrance>();
-  private readonly maskTextures = new Map<string, Promise<Texture>>();
   private readonly contexts = new ContextCache();
   private readonly textures = new TextureCache();
   /** Parent of the host layers; an overlay hides it. */
@@ -1229,8 +1199,7 @@ class SceneStage implements EntranceHost {
   }
 
   /**
-   * Mounts a seat entrance, idle until `play()`. `callbacks.onError` receives failures found
-   * after mounting; the caller surfaces them. `effectScale` magnifies the effect layers only
+   * Mounts a seat entrance, idle until `play()`. `effectScale` magnifies the effect layers only
    * (reward still bakes; see `MountedEntrance`).
    */
   mountEntrance(
@@ -1253,15 +1222,6 @@ class SceneStage implements EntranceHost {
     if (animating) this.animatingEntrances.add(entrance);
     else this.animatingEntrances.delete(entrance);
     this.syncTicker();
-  }
-
-  loadMaskTexture(url: string): Promise<Texture> {
-    let texture = this.maskTextures.get(url);
-    if (!texture) {
-      texture = loadMaskTexture(url);
-      this.maskTextures.set(url, texture);
-    }
-    return texture;
   }
 
   private syncTicker(): void {
