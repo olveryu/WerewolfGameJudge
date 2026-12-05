@@ -6,6 +6,7 @@ import { TESTIDS } from '../../packages/web/src/testids';
 import { test as appTest } from '../fixtures/app.fixture';
 import {
   openJoinRoomDialog,
+  selectGameMode,
   startRoomCreation,
   suppressVersionAnnouncement,
   waitForAppReady,
@@ -25,7 +26,10 @@ import {
   drawGuessAnsweringFixture,
   fibkingViewingFixture,
   type RoomFixture,
+  secrethitlerLegislativeFixture,
+  secrethitlerPolicyPeekFixture,
   secrethitlerViewingFixture,
+  secrethitlerVotingFixture,
   serveRoomFixture,
   undercoverViewingFixture,
   werewolfAvengerViewingFixture,
@@ -290,10 +294,13 @@ appTest.describe('Visual — signed-in pages', () => {
     await expectPage(app.page, 'werewolf-encyclopedia');
   });
 
-  appTest('werewolf board picker, config and 12-seat lobby', async ({ app }) => {
+  appTest('game picker, werewolf board picker, config and 12-seat lobby', async ({ app }) => {
     appTest.setTimeout(120_000);
     const { page } = app;
-    await startRoomCreation(page, 'werewolf');
+    await page.getByTestId(TESTIDS.homeCreateRoomButton).click();
+    await expect(page.getByTestId(TESTIDS.gameModePickerModal)).toBeVisible();
+    await expectPage(page, 'game-picker');
+    await selectGameMode(page, 'werewolf');
     const boardPicker = new BoardPickerPage(page);
     await boardPicker.waitForReady();
     await expectPage(page, 'werewolf-board-picker');
@@ -425,6 +432,29 @@ appTest.describe('Visual — fixed-state rooms', () => {
     await room.clickRoomAction(TESTIDS.roomReviewHostAction);
     await expect(app.page.getByTestId(TESTIDS.roomReviewDialog)).toContainText('坏人获胜');
     await expectPage(app.page, 'avalon-review');
+  });
+
+  appTest('secrethitler vote dialog', async ({ app }) => {
+    await enterFixtureRoom(app.page, 'secrethitler', secrethitlerVotingFixture());
+    await expect(app.page.getByTestId(TESTIDS.secrethitlerVoteYes)).toBeVisible();
+    await expectPage(app.page, 'secrethitler-vote-dialog', { avatars: true });
+  });
+
+  appTest('secrethitler legislative dialog', async ({ app }) => {
+    await enterFixtureRoom(app.page, 'secrethitler', secrethitlerLegislativeFixture());
+    await expect(app.page.getByTestId(TESTIDS.secrethitlerActionModal)).toBeVisible();
+    await expectPage(app.page, 'secrethitler-legislative-dialog', { avatars: true });
+  });
+
+  appTest('secrethitler policy peek dialog', async ({ app }) => {
+    const { page } = app;
+    await enterFixtureRoom(page, 'secrethitler', secrethitlerPolicyPeekFixture());
+    await page.getByTestId(TESTIDS.secrethitlerGameAction).click();
+    const view = page.getByTestId(TESTIDS.roomActionZoneConfirm);
+    await expect(view).toHaveText('查看');
+    await view.click();
+    await expect(page.getByTestId(TESTIDS.secrethitlerPolicyPeekModal)).toBeVisible();
+    await expectPage(page, 'secrethitler-peek-dialog', { avatars: true });
   });
 
   appTest('drawguess answering', async ({ app }) => {

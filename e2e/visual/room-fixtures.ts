@@ -19,6 +19,7 @@ import {
   drawGuessEngine,
   type DrawGuessState,
 } from '../../packages/game-engine/src/games/drawguess/public';
+import type { SecrethitlerState } from '../../packages/game-engine/src/games/secrethitler/public';
 import type { UndercoverRole } from '../../packages/game-engine/src/games/undercover/public';
 import {
   type GameState,
@@ -49,7 +50,10 @@ import {
 } from '../../packages/web/src/games/werewolf/room/__tests__/harness/engineNight';
 import { playAvalonTestGame } from '../../packages/web/src/test-utils/avalonState';
 import { playFibkingTestRound } from '../../packages/web/src/test-utils/fibkingState';
-import { buildSecrethitlerPhaseStates } from '../../packages/web/src/test-utils/secrethitlerState';
+import {
+  buildSecrethitlerPhaseStates,
+  playSecrethitlerToPolicyPeek,
+} from '../../packages/web/src/test-utils/secrethitlerState';
 import { playUndercoverTestRound } from '../../packages/web/src/test-utils/undercoverState';
 
 /** The room identity a fixture was built for, rebound to the real room on the page. */
@@ -285,6 +289,74 @@ export function werewolfEndedFixture(): RoomFixture {
     pendingAudioEffects: [],
   };
   return { state, identity: WEREWOLF_IDENTITY, countdownCaptureAtMs: null };
+}
+
+/** The room code and host user id `buildSecrethitlerTestLobby` uses (see its source). */
+const SECRETHITLER_IDENTITY: FixtureIdentity = { roomCode: '1234', hostUserId: 'host' };
+
+/** The seat the Secret Hitler fixture lobby gives the host (`buildSecrethitlerTestLobby`). */
+const SECRETHITLER_HOST_SEAT = 0;
+
+/**
+ * A Secret Hitler state seen by the host, who must be the phase's actor: when the actor sits
+ * elsewhere, the two roster entries trade chairs (identities stay with the seats), so the host
+ * views the actor's seat. The states used here have no countdown. Their announcements count as
+ * played (as in `werewolfEndedFixture`): a queued batch would open the room on the audio-resume
+ * prompt instead of the phase's dialog.
+ */
+function secrethitlerFixture(played: SecrethitlerState, actorSeat: number): RoomFixture {
+  if ('deadlineAt' in played.phase && played.phase.deadlineAt !== null) {
+    throw new Error(`[FAIL-FAST] Secret Hitler fixture ${played.phase.kind} has a countdown`);
+  }
+  const state: SecrethitlerState = { ...played, isAudioPlaying: false, pendingAudioEffects: [] };
+  if (actorSeat === SECRETHITLER_HOST_SEAT) {
+    return { state, identity: SECRETHITLER_IDENTITY, countdownCaptureAtMs: null };
+  }
+  const host = state.roster[SECRETHITLER_HOST_SEAT];
+  const actor = state.roster[actorSeat];
+  if (host === undefined || host === null || actor === undefined || actor === null) {
+    throw new Error(`[FAIL-FAST] Secret Hitler fixture has no player at seat ${actorSeat}`);
+  }
+  const seated: SecrethitlerState = {
+    ...state,
+    roster: {
+      ...state.roster,
+      [SECRETHITLER_HOST_SEAT]: { ...actor, seat: SECRETHITLER_HOST_SEAT },
+      [actorSeat]: { ...host, seat: actorSeat },
+    },
+  };
+  return { state: seated, identity: SECRETHITLER_IDENTITY, countdownCaptureAtMs: null };
+}
+
+function secrethitlerPhaseState(kind: 'voting' | 'legislativePresident'): SecrethitlerState {
+  const state = buildSecrethitlerPhaseStates().get(kind);
+  if (state === undefined) throw new Error(`[FAIL-FAST] Secret Hitler round never reached ${kind}`);
+  return state;
+}
+
+/** Secret Hitler, eight seats, the first government's ballot: the host's secret vote is open. */
+export function secrethitlerVotingFixture(): RoomFixture {
+  return secrethitlerFixture(secrethitlerPhaseState('voting'), SECRETHITLER_HOST_SEAT);
+}
+
+/** Secret Hitler, eight seats, the first president's hand: the host discards one policy. */
+export function secrethitlerLegislativeFixture(): RoomFixture {
+  const state = secrethitlerPhaseState('legislativePresident');
+  if (state.phase.kind !== 'legislativePresident') {
+    throw new Error(`[FAIL-FAST] Expected legislativePresident, got ${state.phase.kind}`);
+  }
+  return secrethitlerFixture(state, state.phase.presidentSeat);
+}
+
+/** Secret Hitler, six seats, the third fascist policy enacted: the host holds 政策预览. */
+export function secrethitlerPolicyPeekFixture(): RoomFixture {
+  const state = playSecrethitlerToPolicyPeek();
+  if (state.phase.kind !== 'executive') {
+    throw new Error(
+      `[FAIL-FAST] Expected the policy-peek executive phase, got ${state.phase.kind}`,
+    );
+  }
+  return secrethitlerFixture(state, state.phase.presidentSeat);
 }
 
 function drawingCaptureAt(deadlineAt: number | null): number {
