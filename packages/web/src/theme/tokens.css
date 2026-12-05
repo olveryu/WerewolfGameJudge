@@ -147,7 +147,7 @@
     inset 0 0 24px rgb(0 0 0 / 55%);
   --shadow-identity-reveal-plate: 0 0 0 1px var(--reveal-muted), 0 4px 10px rgb(0 0 0 / 50%);
   --shadow-identity-reveal-back:
-    inset 0 0 0 6px var(--reveal-ink),
+    inset 0 0 0 2px var(--reveal-back-ring), inset 0 0 0 6px var(--reveal-ink),
     inset 0 0 0 7px color-mix(in srgb, var(--reveal-paper) 55%, var(--reveal-ink)),
     0 6px 14px rgb(0 0 0 / 45%);
   --shadow-identity-reveal-back-mark:

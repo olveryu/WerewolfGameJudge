@@ -137,6 +137,14 @@ export const revealColors = {
   warnText: '#D9A13A',
   /** The "win condition" trophy on the ink (an icon: 3:1). */
   winIcon: '#4CBF73',
+  /** The card back's outermost ring, just lighter than the ink. */
+  backRing: '#2C313B',
+  /** The dealt card's frame: a diagonal from a lit edge through the dark middle to a dim edge. */
+  frameLit: '#262A31',
+  frameDark: '#111317',
+  frameDim: '#1F2228',
+  /** The shade laid over the card's scene (translucent: 10% at the top, 40% at the foot). */
+  sceneShade: '#0A0A0E',
 } as const;
 
 /**
