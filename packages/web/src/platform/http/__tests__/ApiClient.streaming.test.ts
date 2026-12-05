@@ -63,7 +63,12 @@ describe('ApiClient streaming bodies without native AbortSignal composition', ()
       networkRetry: { attempts: 1, baseDelayMs: 0 },
       tokens,
       fetch,
-      logger: { debug: () => undefined, warn: () => undefined },
+      logger: {
+        debug: () => undefined,
+        info: () => undefined,
+        warn: () => undefined,
+        error: () => undefined,
+      },
     });
     return { client, fetch };
   }

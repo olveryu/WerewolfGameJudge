@@ -8,6 +8,10 @@ import {
 const FRESH_EXP = Math.floor(Date.now() / 1000) + 3600;
 const EXPIRED_EXP = Math.floor(Date.now() / 1000) - 60;
 
+function spyLogger() {
+  return { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+}
+
 describe('ApiClient', () => {
   it('sends the bearer token, JSON body and decodes the response', async () => {
     const { client, tokens, network } = createTestApiClient();
@@ -140,11 +144,32 @@ describe('ApiClient', () => {
     expect(tokens.session).toBeNull();
   });
 
-  it('surfaces the original 401 when refresh is offline', async () => {
-    const { client, tokens, network } = createTestApiClient();
+  it('surfaces a network error, not the 401, when the refresh is offline', async () => {
+    const logger = spyLogger();
+    const { client, tokens, network } = createTestApiClient({ logger });
     tokens.saveTokens(createUnsignedAccessToken('u1', FRESH_EXP), 'refresh');
     network.respond(() => jsonResponse(401, { reason: 'TOKEN_EXPIRED' }));
     network.respond(() => new TypeError('Failed to fetch'));
+
+    const error = await client
+      .json({ method: 'GET', path: '/me', auth: 'required', idempotent: true, decode: (v) => v })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ kind: 'network', path: '/me', status: null });
+    expect(error).toHaveProperty('cause', expect.objectContaining({ kind: 'network' }));
+    expect(tokens.refreshToken).toBe('refresh');
+    expect(logger.warn).toHaveBeenCalledWith('token refresh offline', {
+      kind: 'network',
+      path: '/me',
+    });
+  });
+
+  it('surfaces a timeout when the refresh times out', async () => {
+    const { client, tokens, network } = createTestApiClient({ defaultTimeoutMs: 5 });
+    tokens.saveTokens(createUnsignedAccessToken('u1', FRESH_EXP), 'refresh');
+    network.respond(() => jsonResponse(401, { reason: 'TOKEN_EXPIRED' }));
+    network.respond(() => new Promise<Response>(() => undefined));
 
     await expect(
       client.json({
@@ -154,8 +179,38 @@ describe('ApiClient', () => {
         idempotent: true,
         decode: (v) => v,
       }),
-    ).rejects.toMatchObject({ kind: 'http', status: 401, reason: 'TOKEN_EXPIRED' });
+    ).rejects.toMatchObject({ kind: 'timeout', path: '/me' });
     expect(tokens.refreshToken).toBe('refresh');
+  });
+
+  it('logs a request still refused after a successful refresh and throws as before', async () => {
+    const logger = spyLogger();
+    const { client, tokens, network } = createTestApiClient({ logger });
+    tokens.saveTokens(createUnsignedAccessToken('u1', FRESH_EXP), 'refresh');
+    network.respond(() => jsonResponse(401, { reason: 'TOKEN_EXPIRED' }));
+    network.respond(() =>
+      jsonResponse(200, {
+        access_token: createUnsignedAccessToken('u1', FRESH_EXP),
+        refresh_token: 'rotated',
+      }),
+    );
+    network.respond(() => jsonResponse(401, { reason: 'UNAUTHORIZED' }));
+
+    await expect(
+      client.json({
+        method: 'GET',
+        path: '/me',
+        auth: 'required',
+        idempotent: true,
+        decode: (v) => v,
+      }),
+    ).rejects.toMatchObject({ kind: 'http', status: 401, reason: 'UNAUTHORIZED' });
+    expect(logger.info).toHaveBeenCalledWith('token refresh succeeded', { path: '/me' });
+    expect(logger.error).toHaveBeenCalledOnce();
+    expect(logger.error).toHaveBeenCalledWith(
+      'request still unauthorized after a successful token refresh',
+      { path: '/me' },
+    );
   });
 
   it('does not intercept 401 for passthrough or none auth', async () => {
