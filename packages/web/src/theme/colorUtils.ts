@@ -33,6 +33,13 @@ export function lighten(hex: string, amount: number): string {
   return toHex(r + (255 - r) * amount, g + (255 - g) * amount, b + (255 - b) * amount);
 }
 
+/** `top` laid over `base` at `amount` (0–1) opacity, flattened to an opaque hex colour. */
+export function mix(base: string, top: string, amount: number): string {
+  const [r, g, b] = parseHex(base);
+  const [tr, tg, tb] = parseHex(top);
+  return toHex(r + (tr - r) * amount, g + (tg - g) * amount, b + (tb - b) * amount);
+}
+
 /** The color at `alpha` opacity (0–1) as `rgb(r g b / a%)`. */
 export function withAlpha(hex: string, alpha: number): string {
   const [r, g, b] = parseHex(hex);

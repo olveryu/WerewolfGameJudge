@@ -1,4 +1,15 @@
-import { withAlpha } from './colorUtils';
+import { lighten, mix, withAlpha } from './colorUtils';
+
+const PRIMARY = '#285F86';
+const PRIMARY_DARK = '#1A405D';
+/**
+ * The tonal key's fill (M3 primary container): primary lightened to the 26% step, the lightest that
+ * stays 1.2:1 apart from the secondary key's surfaceHover fill, under primaryDark text (7.25:1).
+ */
+const PRIMARY_CONTAINER = lighten(PRIMARY, 0.74);
+/** M3 state layers: the on-container colour at 8% (hover) and 12% (pressed) over the container. */
+const STATE_LAYER_HOVER = 0.08;
+const STATE_LAYER_PRESSED = 0.12;
 
 /**
  * App colour palette: cool neutrals and a restrained blue for primary actions.
@@ -8,9 +19,13 @@ import { withAlpha } from './colorUtils';
  * (gradients, scene tints).
  */
 export const colors = {
-  primary: '#285F86',
+  primary: PRIMARY,
   primaryLight: '#3B6D91',
-  primaryDark: '#1A405D',
+  primaryDark: PRIMARY_DARK,
+  /** The tonal (`soft`) key's fill and its hover / pressed states; primaryDark text on all three. */
+  primaryContainer: PRIMARY_CONTAINER,
+  primaryContainerHover: mix(PRIMARY_CONTAINER, PRIMARY_DARK, STATE_LAYER_HOVER),
+  primaryContainerPressed: mix(PRIMARY_CONTAINER, PRIMARY_DARK, STATE_LAYER_PRESSED),
 
   background: '#EDF2F7',
   surface: '#FFFFFF',

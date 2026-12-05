@@ -114,3 +114,16 @@ describe('report palette tiers', () => {
     expect(reportColors).not.toHaveProperty('textFaint');
   });
 });
+
+describe('tonal key fill', () => {
+  it('stays 1.2:1 apart from the secondary key fill, under AA primaryDark text in every state', () => {
+    expect(contrast(colors.primaryContainer, colors.surfaceHover)).toBeGreaterThanOrEqual(1.2);
+    for (const fill of [
+      colors.primaryContainer,
+      colors.primaryContainerHover,
+      colors.primaryContainerPressed,
+    ]) {
+      expect(contrast(colors.primaryDark, fill)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});

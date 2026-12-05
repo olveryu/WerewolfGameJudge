@@ -198,10 +198,11 @@
 }
 
 .button[data-variant='soft'] {
-  /* M3 tonal: important but not this step's main move — a primary tint under deep primary text
-     (9.09:1), no edge or lift, so it sits between the filled key and the outlined ones. */
+  /* M3 tonal: important but not this step's main move — the primary container under deep primary
+     text, no edge or lift, so it sits between the filled key and the secondary ones (its fill
+     stays 1.2:1 apart from theirs, pinned in colors.test). */
   border-color: transparent;
-  background: var(--color-primary-a12);
+  background: var(--color-primary-container);
   color: var(--color-primary-dark);
   box-shadow: none;
 }
@@ -213,7 +214,7 @@
 
 @media (hover: hover) {
   .button[data-variant='soft']:hover:not(:disabled, [aria-disabled='true']) {
-    background: var(--color-primary-a15);
+    background: var(--color-primary-container-hover);
   }
 }
 
@@ -224,7 +225,7 @@
 }
 
 .button[data-variant='soft']:active:not(:disabled, [aria-disabled='true']) {
-  background: var(--color-primary-a25);
+  background: var(--color-primary-container-pressed);
 }
 
 @media (prefers-reduced-motion: no-preference) {
