@@ -53,6 +53,7 @@ import {
   SheriffElectionDialog,
   SheriffElectionResultDialog,
 } from './components/SheriffElectionDetailsSurfaces';
+import { SheriffVoteDialog } from './components/SheriffVoteDialog';
 import { WerewolfIdentityReveal } from './components/WerewolfIdentityReveal';
 import { buildSheriffElectionBoardStatus } from './day/sheriffElectionBoardStatus';
 import { useWerewolfRoomState } from './hooks/useWerewolfRoomState';
@@ -124,6 +125,8 @@ function WerewolfRoomContent(
     sheriffElectionPanel,
     isSheriffDetailsVisible,
     closeSheriffDetails,
+    isSheriffVoteVisible,
+    closeSheriffVote,
     mvpSelection,
     closeMvpSelection,
     isHostActionSubmitting,
@@ -329,6 +332,10 @@ function WerewolfRoomContent(
           <SheriffElectionDialog
             model={isSheriffDetailsVisible ? sheriffElectionPanel : null}
             onClose={closeSheriffDetails}
+          />
+          <SheriffVoteDialog
+            model={isSheriffVoteVisible ? sheriffElectionPanel : null}
+            onClose={closeSheriffVote}
           />
 
           <RoomAudioResumeDialog

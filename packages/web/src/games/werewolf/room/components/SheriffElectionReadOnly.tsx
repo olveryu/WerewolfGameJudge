@@ -5,7 +5,7 @@
  * exist, in which order, who is the winner) is made once in `sheriffElectionPresentation`, and this
  * file only turns a row into its panel vocabulary (trophy, tally bar, SeatDot). It never derives a
  * record, never branches on a phase or a result, and never reads a ballot. Everything interactive
- * (ballot choices, the effective player's own ballot, host advance) stays in SheriffElectionPanel.
+ * (ballot choices, the effective player's own ballot) stays in SheriffVoteDialog.
  */
 import './SheriffElection.css';
 

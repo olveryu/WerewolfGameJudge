@@ -2,10 +2,9 @@
  * Pure sheriff-election player-action projection.
  *
  * Keeps room utilities separate from authoritative election commands and exposes at most one
- * prominent command. Voting opens the detailed ballot surface instead of changing seat taps.
+ * prominent command. Voting opens the ballot dialog instead of changing seat taps; the details
+ * are the election's read-only record.
  */
-
-import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
 import {
   AUDIO_PLAYBACK_LOCK_REASON,
@@ -28,10 +27,10 @@ import type { SheriffElectionPanelModel, SheriffElectionPendingAction } from './
 interface SheriffElectionPlayerActionsInput {
   readonly election: SheriffElectionPanelModel;
   readonly roomTools: readonly RoomPlayerAction[];
-  /** The host's review lives in host management; the dock's trailing review tool is for everyone else. */
-  readonly isHost: boolean;
   readonly isAudioPlaying: boolean;
   readonly openDetails: () => void;
+  /** Opens the ballot dialog (选择投票 / 修改投票). */
+  readonly openVote: () => void;
 }
 
 interface SheriffElectionAction {
@@ -85,9 +84,8 @@ function createCommandButton(
 
 function getSheriffVoteButtonLabel(model: SheriffElectionPanelModel): string {
   const ballot = model.view.myBallot;
-  if (ballot === null || ballot.kind === 'notSubmitted') return '选择投票';
-  if (ballot.kind === 'abstained') return '修改弃票';
-  return `改投${formatSeat(ballot.seat)}`;
+  // 投过（含弃票）后统一「修改投票」，与阿瓦隆一致（用户 2026-12-05）。
+  return ballot === null || ballot.kind === 'notSubmitted' ? '选择投票' : '修改投票';
 }
 
 function getPersonalAction(input: SheriffElectionPlayerActionsInput): SheriffElectionAction | null {
@@ -132,18 +130,22 @@ function getPersonalAction(input: SheriffElectionPlayerActionsInput): SheriffEle
       testID: TESTIDS.sheriffOpenVoteButton,
       pendingKind: null,
       standing: election.view.myBallot?.kind === 'notSubmitted' ? 'awaited' : 'available',
-      execute: input.openDetails,
+      execute: input.openVote,
     };
   }
   return null;
 }
 
-/** 警长详情: the election's record, open to anyone in the room while an election exists. */
-export function buildSheriffDetailsAction(openDetails: () => void): RoomPlayerAction {
+/** 警长详情: the election's record, open to anyone in the room once the election has completed. */
+export function buildSheriffDetailsAction(
+  election: SheriffElectionPanelModel,
+  openDetails: () => void,
+): RoomPlayerAction {
   return buildRoundRecordAction({
     key: 'sheriff-details',
     label: '警长详情',
     testID: TESTIDS.sheriffDetailsButton,
+    hasSettledRecord: election.view.phase === 'completed',
     onPress: openDetails,
   });
 }
@@ -172,7 +174,7 @@ export function createSheriffElectionPlayerActions(
   const identityAction = findRoomTool(input.roomTools, 'viewRole');
   const leading =
     identityAction === null ? null : { ...identityAction, label: '查看身份' as const };
-  const reviewAction = input.isHost ? null : findRoomTool(input.roomTools, HOST_ACTION_KEYS.review);
+  const reviewAction = findRoomTool(input.roomTools, HOST_ACTION_KEYS.review);
   const trailing = reviewAction === null ? null : { ...reviewAction, label: REVIEW_TITLE };
 
   const personalAction = getPersonalAction(input);
@@ -185,8 +187,8 @@ export function createSheriffElectionPlayerActions(
           input.election,
           isAudioPlaybackLocked(input.isAudioPlaying),
         );
-  // The election's details are the table's record: a standing key beside the viewer's own move.
-  const details = buildSheriffDetailsAction(input.openDetails);
+  // The election's details are the table's record: a lookup once the election has completed.
+  const details = buildSheriffDetailsAction(input.election, input.openDetails);
   return {
     message,
     progress: null,

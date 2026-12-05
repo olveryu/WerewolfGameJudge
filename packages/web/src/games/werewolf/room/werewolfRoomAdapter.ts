@@ -49,6 +49,7 @@ import {
   type RoomProfileTarget,
 } from '@/features/room/model/RoomCapabilities';
 import {
+  buildPrivateViewButton,
   buildStepActorWaitingMessage,
   buildViewIdentityButton,
   type RoomPlayerActionModel,
@@ -67,6 +68,7 @@ import {
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 import type { StepInteraction } from '@/features/room/steps/useStepInteraction';
+import { isWerewolfReviewShared } from '@/games/werewolf/review/werewolfReview';
 import { TESTIDS } from '@/testids';
 
 import {
@@ -344,15 +346,16 @@ export function createWerewolfStepActionList(input: {
       if (input.review === null) {
         throw new Error(`[FAIL-FAST] Werewolf ${viewModel.status} has no review entry`);
       }
+      // 复盘对所有人（房主、入座者、观战者）住查阅栏；是否可读由复盘自身的 resolve 决定。
+      const review = buildReviewBottomButton(input.review);
       const audience = resolveRoomViewerAudience({ isHost: input.isHost, seat: effectiveSeat });
-      if (audience === 'spectator') {
-        return { actions: [buildReviewBottomButton(input.review)], group: null };
-      }
+      if (audience === 'spectator') return { actions: [review], group: null };
       return {
         actions: [
           ...roleAction,
+          // 白天个人查看（如负伤状态）是这一步的私密查看，不是身份卡：留上层、不进查阅栏。
           ...viewModel.personalDaytimeViews.map((view) =>
-            buildViewIdentityButton(
+            buildPrivateViewButton(
               { label: view.label, prompt: view.prompt, onPress: () => input.onPersonalView(view) },
               {
                 key: `personalDaytimeView:${view.key}`,
@@ -363,7 +366,7 @@ export function createWerewolfStepActionList(input: {
               },
             ),
           ),
-          ...(audience === 'seated' ? [buildReviewBottomButton(input.review)] : []),
+          review,
         ],
         group: null,
       };
@@ -385,6 +388,7 @@ interface WerewolfPlayerActionsInput {
   readonly guideMessage: string | null;
   readonly sheriffElectionPanel: SheriffElectionPanelModel | null;
   readonly openSheriffDetails: () => void;
+  readonly openSheriffVote: () => void;
 }
 
 export function createWerewolfPlayerActions(
@@ -395,16 +399,16 @@ export function createWerewolfPlayerActions(
     return createSheriffElectionPlayerActions({
       election: input.sheriffElectionPanel,
       roomTools: actions.actions,
-      isHost: input.isHost,
       isAudioPlaying: input.isAudioPlaying,
       openDetails: input.openSheriffDetails,
+      openVote: input.openSheriffVote,
     });
   }
-  // Once an election exists its details stand in the zone for the rest of the round.
+  // Once the election has completed its details stand in the lookup bar for the rest of the round.
   const sheriffDetails =
     input.sheriffElectionPanel === null
       ? []
-      : [buildSheriffDetailsAction(input.openSheriffDetails)];
+      : [buildSheriffDetailsAction(input.sheriffElectionPanel, input.openSheriffDetails)];
   if (viewModel.status === GameStatus.Ended) {
     return {
       message: input.guideMessage,
@@ -548,7 +552,6 @@ interface WerewolfRoomShellModelInput extends Pick<
   readonly onMarkAllBotsViewed: () => void;
   readonly onMarkAllBotsGroupConfirmed: () => void;
   readonly onMusicSettings: () => void;
-  readonly review: RoomReviewEntry | null;
   readonly onGrantReviewAccess: () => void;
   readonly onLastNightInfo: () => void;
   readonly onLastNightDeaths: () => void;
@@ -583,9 +586,7 @@ export function createWerewolfRoomShellModel(input: WerewolfRoomShellModelInput)
     createWerewolfHostManagement({
       roomStatus: viewModel.status,
       panelFlow: input.panelFlow,
-      isReviewShared: (state.nightReviewAllowedSeats ?? []).some(
-        (seat) => state.roster[seat] !== undefined,
-      ),
+      isReviewShared: isWerewolfReviewShared(state),
       isPlagueMode: state.rules?.isPlagueMode ?? false,
       hasUnviewedOwnRole:
         input.viewer.seat !== null && !viewModel.viewedSeats.includes(input.viewer.seat),
@@ -610,7 +611,6 @@ export function createWerewolfRoomShellModel(input: WerewolfRoomShellModelInput)
       onMarkAllBotsViewed: input.onMarkAllBotsViewed,
       onMarkAllBotsGroupConfirmed: input.onMarkAllBotsGroupConfirmed,
       onMusicSettings: input.onMusicSettings,
-      review: input.review,
       onGrantReviewAccess: input.onGrantReviewAccess,
       onLastNightInfo: input.onLastNightInfo,
       onLastNightDeaths: input.onLastNightDeaths,
