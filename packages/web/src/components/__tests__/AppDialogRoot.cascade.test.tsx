@@ -53,7 +53,7 @@ const CASES: readonly Case[] = [
         face={{
           kind: 'role',
           portrait: PORTRAIT,
-          detail: { label: '阵营', value: '好人阵营', valueTestId: null },
+          details: [{ label: '阵营', value: '好人阵营', valueTestId: null }],
         }}
         gameType="werewolf"
         seat={0}

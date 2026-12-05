@@ -21,6 +21,8 @@ interface SecrethitlerRoleSource {
   readonly name: string;
   readonly alignment: 'villager' | 'wolf';
   readonly factionName: string;
+  /** Whether the identity reveal's left column carries the 阵营 row (Hitler only). */
+  readonly revealsFactionRow: boolean;
   readonly guideDescription: string;
   readonly sections: SecrethitlerRoleSections;
 }
@@ -36,6 +38,7 @@ const SECRETHITLER_ROLE_SOURCES: readonly SecrethitlerRoleSource[] = [
     name: '自由派',
     alignment: 'villager',
     factionName: '自由派',
+    revealsFactionRow: false,
     guideDescription: '你只知道自己的身份。与其他玩家讨论并推理阵营，推动自由派政策或找出希特勒。',
     sections: {
       winCondition: '施行 5 张自由派政策，或处决希特勒。',
@@ -47,6 +50,7 @@ const SECRETHITLER_ROLE_SOURCES: readonly SecrethitlerRoleSource[] = [
     name: '法西斯',
     alignment: 'wolf',
     factionName: '法西斯阵营',
+    revealsFactionRow: false,
     guideDescription:
       '你的目标是帮助法西斯获胜。5–6 人局会与希特勒互认；7–10 人局的普通法西斯彼此认识，也知道希特勒是谁。',
     sections: {
@@ -59,6 +63,7 @@ const SECRETHITLER_ROLE_SOURCES: readonly SecrethitlerRoleSource[] = [
     name: '希特勒',
     alignment: 'wolf',
     factionName: '法西斯阵营',
+    revealsFactionRow: true,
     guideDescription:
       '你的目标与法西斯阵营一致。5–6 人局会与普通法西斯互认；7–10 人局不知道其他法西斯是谁。',
     sections: {
@@ -95,7 +100,7 @@ export function toRevealRoleData(identity: string): RevealRoleData {
   };
 }
 
-/** The owner's own card in the identity reveal: its sections, line art, scene and faction row. */
+/** The owner's own card in the identity reveal: its sections, line art, scene and, if the role declares it, the faction row. */
 export function toSecrethitlerIdentityReveal(
   identity: string,
 ): Pick<IdentityRevealDialogProps, 'role' | 'art' | 'face'> {
@@ -106,7 +111,9 @@ export function toSecrethitlerIdentityReveal(
     face: {
       kind: 'role',
       portrait: getRolePortrait(identity),
-      detail: { label: '阵营', value: role.factionName, valueTestId: null },
+      details: role.revealsFactionRow
+        ? [{ label: '阵营', value: role.factionName, valueTestId: null }]
+        : [],
     },
   };
 }

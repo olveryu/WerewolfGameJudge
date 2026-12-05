@@ -56,7 +56,7 @@ function props(overrides: Partial<Props> = {}): Props {
     face: {
       kind: 'role',
       portrait: PORTRAIT,
-      detail: { label: '阵营', value: '好人阵营 · 神职', valueTestId: null },
+      details: [{ label: '阵营', value: '好人阵营 · 神职', valueTestId: null }],
     },
     gameType: 'werewolf',
     seat: 4,
@@ -365,6 +365,16 @@ describe('faces', () => {
     expect(screen.getByRole('dialog', { name: '预言家' })).toBeInTheDocument();
     expect(document.querySelector('.role-portrait')).toHaveAttribute('src', '/portrait/seer.webp');
     expect(infoText()).toEqual(['阵营好人阵营 · 神职']);
+  });
+
+  it('a role card whose game declares no rows: the name on the plate and an empty left column', () => {
+    render(
+      <IdentityRevealDialog
+        {...props({ entrance: 'review', face: { kind: 'role', portrait: PORTRAIT, details: [] } })}
+      />,
+    );
+    expect(screen.getByTestId(TEST_IDS.name)).toHaveTextContent('预言家');
+    expect(infoText()).toEqual([]);
   });
 
   it.each<[string, RevealFace, string, string[]]>([
