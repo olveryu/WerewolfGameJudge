@@ -61,14 +61,17 @@ function DescriptionFields({ fields }: { readonly fields: readonly DescriptionFi
 export function RoleDescription({
   fields,
   title,
+  roleId,
 }: {
   readonly fields: readonly DescriptionField[];
   readonly title: string;
+  /** Names the broken role in the fail-fast error. */
+  readonly roleId: string;
 }) {
   const filledFields = fields.filter((field) => field.content.length > 0);
   const [onlyField] = filledFields;
   if (onlyField === undefined) {
-    throw new Error(`[FAIL-FAST] role description "${title}" has no filled field`);
+    throw new Error(`[FAIL-FAST] role ${roleId} description "${title}" has no filled field`);
   }
   if (filledFields.length > 1 || splitBullets(onlyField.content).length > 1) {
     return <DescriptionFields fields={filledFields} />;
@@ -122,7 +125,7 @@ export function RoleCardContent({
       {tags}
       <hr className="role-card-divider" />
       <div className="role-card-description">
-        <RoleDescription fields={role.description} title={descriptionTitle} />
+        <RoleDescription fields={role.description} title={descriptionTitle} roleId={role.id} />
       </div>
     </div>
   );

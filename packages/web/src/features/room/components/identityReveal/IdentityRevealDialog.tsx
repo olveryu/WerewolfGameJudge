@@ -118,6 +118,8 @@ interface InfoRow {
   readonly value: string;
   readonly emphasis: 'plain' | 'word' | 'long-word';
   readonly testId: string | null;
+  /** The row that describes the dialog (aria-describedby) when the plate does not say it. */
+  readonly describesDialog: boolean;
 }
 
 function wordEmphasis(word: string): InfoRow['emphasis'] {
@@ -132,6 +134,7 @@ function takeoverRow(takeover: boolean, seat: number): readonly InfoRow[] {
           value: `正在接管 ${seat + 1} 号 · 机器人`,
           emphasis: 'plain',
           testId: null,
+          describesDialog: false,
         },
       ]
     : [];
@@ -155,6 +158,7 @@ function toFaceText(
           value: detail.value,
           emphasis: 'plain',
           testId: detail.valueTestId,
+          describesDialog: false,
         })),
       };
     case 'undercoverWord':
@@ -164,12 +168,14 @@ function toFaceText(
         title: '你的词',
         glyph: '?',
         rows: [
-          { label: '身份', value: '?', emphasis: 'plain', testId: null },
+          { label: '身份', value: '?', emphasis: 'plain', testId: null, describesDialog: false },
           {
             label: '你的词',
             value: face.word,
             emphasis: wordEmphasis(face.word),
             testId: nameTestId,
+            // The plate only names the card; the word is what the dialog tells.
+            describesDialog: true,
           },
           ...takeoverRow(face.takeover, seat),
         ],
@@ -181,8 +187,14 @@ function toFaceText(
         title: '你的词',
         glyph: '白',
         rows: [
-          { label: '身份', value: '白板', emphasis: 'plain', testId: null },
-          { label: '你的词', value: BLANK_WORD, emphasis: 'long-word', testId: nameTestId },
+          { label: '身份', value: '白板', emphasis: 'plain', testId: null, describesDialog: false },
+          {
+            label: '你的词',
+            value: BLANK_WORD,
+            emphasis: 'long-word',
+            testId: nameTestId,
+            describesDialog: false,
+          },
           ...takeoverRow(face.takeover, seat),
         ],
       };
@@ -472,9 +484,8 @@ function IdentityRevealScene({
       <div className="identity-reveal-stage">
         <div className="identity-reveal-top">
           <dl className="identity-reveal-info">
-            {text.rows.map((row, index) => (
-              <div key={row.label} className="identity-reveal-info-row">
-                <dt style={{ '--identity-reveal-order': index * 2 }}>{row.label}</dt>
+            {text.rows.map((row, index) => {
+              const value = (
                 <dd
                   data-emphasis={row.emphasis}
                   data-testid={row.testId}
@@ -482,8 +493,18 @@ function IdentityRevealScene({
                 >
                   {row.value}
                 </dd>
-              </div>
-            ))}
+              );
+              return (
+                <div key={row.label} className="identity-reveal-info-row">
+                  <dt style={{ '--identity-reveal-order': index * 2 }}>{row.label}</dt>
+                  {row.describesDialog ? (
+                    <AppDialog.Description asChild>{value}</AppDialog.Description>
+                  ) : (
+                    value
+                  )}
+                </div>
+              );
+            })}
           </dl>
           {/* Before the card, so the dealt card leaves over the deck. */}
           <div className="identity-reveal-deck" aria-hidden>

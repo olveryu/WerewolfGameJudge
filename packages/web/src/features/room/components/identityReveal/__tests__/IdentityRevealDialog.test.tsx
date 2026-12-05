@@ -409,13 +409,14 @@ describe('faces', () => {
     expect(infoText()).toEqual([]);
   });
 
-  it.each<[string, RevealFace, string, string, string[]]>([
+  it.each<[string, RevealFace, string, string, string[], string]>([
     [
       'the undercover word',
       { kind: 'undercoverWord', word: '咖啡', takeover: false },
       '你的词',
       '咖啡',
       ['身份?', '你的词咖啡'],
+      '咖啡',
     ],
     [
       'a 16-character word',
@@ -423,6 +424,7 @@ describe('faces', () => {
       '你的词',
       '超大号珍珠奶茶加椰果去冰少糖套餐',
       ['身份?', '你的词超大号珍珠奶茶加椰果去冰少糖套餐'],
+      '超大号珍珠奶茶加椰果去冰少糖套餐',
     ],
     [
       'the blank',
@@ -430,6 +432,7 @@ describe('faces', () => {
       '你是白板',
       '你是白板',
       ['身份白板', '你的词你是白板'],
+      '',
     ],
     [
       'a taken-over bot seat',
@@ -437,10 +440,11 @@ describe('faces', () => {
       '你的词',
       '咖啡',
       ['身份?', '你的词咖啡', '接管提示正在接管 5 号 · 机器人'],
+      '咖啡',
     ],
   ])(
-    '%s: the plate names the card, the word sits in the left column with the handle, no portrait',
-    (_name, face, plate, word, rows) => {
+    '%s: the plate names the card, the word sits in the left column with the handle and describes the dialog, no portrait',
+    (_name, face, plate, word, rows, description) => {
       render(<IdentityRevealDialog {...props({ entrance: 'review', face })} />);
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(plate);
       expect(screen.getByRole('heading', { level: 1 })).not.toHaveAttribute('data-testid');
@@ -449,6 +453,8 @@ describe('faces', () => {
       expect(handle).toHaveTextContent(word);
       expect(document.querySelector('.role-portrait')).toBeNull();
       expect(infoText()).toEqual(rows);
+      // The plate is the dialog's name; a word the plate does not say is its description.
+      expect(screen.getByRole('dialog')).toHaveAccessibleDescription(description);
     },
   );
 
