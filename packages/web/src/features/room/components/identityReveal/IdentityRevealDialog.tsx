@@ -24,7 +24,13 @@ import { assetLog, log } from '@/utils/logger';
 
 import type { DescriptionField } from '../../model/RevealRoleData';
 import { IdentitySkillBox } from './IdentitySkillBox';
-import type { RevealArt, RevealAssetImage } from './revealAssets';
+import {
+  INK_FOCUS,
+  type InkDiscId,
+  REVEAL_INK_EDGES,
+  type RevealArt,
+  type RevealAssetImage,
+} from './revealAssets';
 
 const revealLog = log.extend('IdentityReveal');
 
@@ -166,13 +172,10 @@ function toFaceText(face: RevealFace, role: IdentityRevealRole, seat: number): F
 }
 
 /**
- * The ink's drawing space (the 390×780 design, sliced to cover any screen): where the ink blooms
- * and closes, the reach of the bloom and of the closing hole, and the line art's box.
+ * The ink's drawing space (the 390×780 design, sliced to cover any screen) and the line art's box;
+ * the discs' place is the bake's (revealAssets INK_FOCUS, REVEAL_INK_EDGES).
  */
 const INK_VIEW = { width: 390, height: 780 } as const;
-const INK_FOCUS = { x: 195, y: 360 } as const;
-const INK_BLOOM_RADIUS = 560;
-const INK_HOLE_RADIUS = 500;
 const INK_LINEART = { x: -25, y: 0, width: 440, height: 782 } as const;
 
 /** The card face's size in the corner ornament's coordinates (the approved v6 card, 208×312). */
@@ -229,14 +232,17 @@ function IdentityRevealCorners() {
 }
 
 /**
- * The ink layer: the line art blooming through a frayed circle, then the ink closing in through a
- * frayed hole. The fraying is an SVG turbulence displacement (the approved v6 design); the motion
- * is CSS on the two circles and the drift group (IdentityRevealDialog.css). Ids are per instance.
+ * The ink layer: the line art blooming through a frayed disc, then the ink closing in through a
+ * frayed hole. Each disc is the approved v6 frayed circle baked into a picture
+ * (`scripts/reveal-art/bake-ink-edges.mjs`, revealAssets REVEAL_INK_EDGES): the motion only
+ * scales it (IdentityRevealDialog.css). The discs reach past the screen by design; a live SVG
+ * filter on them was not painted at all by iOS WebKit at DPR 3 (scripts/reveal-art/README.md
+ * 「墨晕边缘」). Mounted once the art has decoded (`ready`): a mask's pictures are painted when the
+ * mask first paints, and WebKit did not repaint a mask whose cached picture finished decoding
+ * later. Ids are per instance.
  */
 function IdentityRevealInk({ lineartUrl }: { readonly lineartUrl: string }) {
   const id = useId();
-  const edge = `${id}-edge`;
-  const edgeHard = `${id}-edge-hard`;
   const bloom = `${id}-bloom`;
   const lineart = `${id}-lineart`;
   const flood = `${id}-flood`;
@@ -247,42 +253,6 @@ function IdentityRevealInk({ lineartUrl }: { readonly lineartUrl: string }) {
       preserveAspectRatio="xMidYMid slice"
     >
       <defs>
-        <filter id={edge} x="-30%" y="-30%" width="160%" height="160%">
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency="0.018"
-            numOctaves={4}
-            seed={7}
-            result="noise"
-          />
-          <feDisplacementMap
-            in="SourceGraphic"
-            in2="noise"
-            scale={70}
-            xChannelSelector="R"
-            yChannelSelector="G"
-            result="frayed"
-          />
-          <feGaussianBlur in="frayed" stdDeviation={6} />
-        </filter>
-        <filter id={edgeHard} x="-30%" y="-30%" width="160%" height="160%">
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency="0.025"
-            numOctaves={4}
-            seed={3}
-            result="noise"
-          />
-          <feDisplacementMap
-            in="SourceGraphic"
-            in2="noise"
-            scale={60}
-            xChannelSelector="R"
-            yChannelSelector="G"
-            result="frayed"
-          />
-          <feGaussianBlur in="frayed" stdDeviation={2} />
-        </filter>
         {/* Luminance masks: white keeps, black cuts. */}
         <mask
           id={bloom}
@@ -293,14 +263,7 @@ function IdentityRevealInk({ lineartUrl }: { readonly lineartUrl: string }) {
           height={INK_VIEW.height}
         >
           <rect width={INK_VIEW.width} height={INK_VIEW.height} fill="black" />
-          <circle
-            className="identity-reveal-bloom-dot"
-            cx={INK_FOCUS.x}
-            cy={INK_FOCUS.y}
-            r={INK_BLOOM_RADIUS}
-            fill="white"
-            filter={`url(#${edge})`}
-          />
+          <InkDisc className="identity-reveal-bloom-dot" disc="bloom" />
         </mask>
         {/* The line art file's alpha is where its ink lies. */}
         <mask
@@ -330,14 +293,7 @@ function IdentityRevealInk({ lineartUrl }: { readonly lineartUrl: string }) {
           height={INK_VIEW.height}
         >
           <rect width={INK_VIEW.width} height={INK_VIEW.height} fill="white" />
-          <circle
-            className="identity-reveal-flood-hole"
-            cx={INK_FOCUS.x}
-            cy={INK_FOCUS.y}
-            r={INK_HOLE_RADIUS}
-            fill="black"
-            filter={`url(#${edgeHard})`}
-          />
+          <InkDisc className="identity-reveal-flood-hole" disc="hole" />
         </mask>
       </defs>
       <g mask={`url(#${bloom})`}>
@@ -362,11 +318,29 @@ function IdentityRevealInk({ lineartUrl }: { readonly lineartUrl: string }) {
   );
 }
 
-type ArtKind = 'lineart' | 'background';
+const INK_DISC_IDS: readonly InkDiscId[] = ['bloom', 'hole'];
+
+/** One baked frayed disc, centred on the ink's focus (its square is the bake's own). */
+function InkDisc({ className, disc }: { readonly className: string; readonly disc: InkDiscId }) {
+  const { url, reach } = REVEAL_INK_EDGES[disc];
+  return (
+    <image
+      className={className}
+      href={url}
+      x={INK_FOCUS.x - reach}
+      y={INK_FOCUS.y - reach}
+      width={2 * reach}
+      height={2 * reach}
+    />
+  );
+}
+
+type ArtKind = 'lineart' | 'background' | 'ink';
 
 /**
- * Decodes the reveal's two images (the CSS draws them; these probes report what CSS cannot): a
- * failure is logged and that layer stays empty. `first` waits for both before it plays.
+ * Decodes the reveal's images, its line art, background and the two ink discs (the CSS and the
+ * ink layer draw them; these probes report what they cannot): a failure is logged and that layer
+ * stays empty. `first` waits for all of them before it plays.
  */
 function useRevealArtReady(art: RevealArt, entrance: RevealEntrance, gameType: GameType): boolean {
   const [ready, setReady] = useState(entrance === 'review');
@@ -375,6 +349,10 @@ function useRevealArtReady(art: RevealArt, entrance: RevealEntrance, gameType: G
     const images: readonly (readonly [ArtKind, RevealAssetImage])[] = [
       ['lineart', art.lineart],
       ['background', art.background],
+      ...INK_DISC_IDS.map(
+        (disc) =>
+          ['ink', { gameType, assetId: `ink-${disc}`, url: REVEAL_INK_EDGES[disc].url }] as const,
+      ),
     ];
     const decodes = images.map(([kind, image]) => {
       const probe = new Image();
@@ -536,7 +514,7 @@ function IdentityRevealScene({
         </div>
       </div>
       <div className="identity-reveal-paper" aria-hidden>
-        <IdentityRevealInk lineartUrl={art.lineart.url} />
+        {ready && <IdentityRevealInk lineartUrl={art.lineart.url} />}
         <p className="identity-reveal-title">{text.title}</p>
       </div>
     </div>

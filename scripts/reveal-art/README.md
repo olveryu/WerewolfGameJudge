@@ -43,3 +43,17 @@ python3 scripts/reveal-art/post-bg.py ink assets/reveal/raw/bg/scenes packages/w
 - 已知：
   - `verify` 对全部 10 张入库文件复算，平均绝对误差 2.3–2.7/255（WebP 有损噪声）。
   - grid-a、grid-b 的 8 张彩色场景是在留脚本之前切的，裁切框没有记录，`cut` 重切与归档场景平均差约 14–27/255（构图相同、框略有偏移）；归档场景是用户看过的那一版，`ink` 以它为输入。以后重切这 8 张以本脚本为准。
+
+## 墨晕边缘
+
+- 成品：`packages/web/src/assets/reveal/ink/bloom.webp`（线稿透出的白色毛边圆）、`hole.webp`（收拢墨留下的黑色毛边洞），2048² 无损 WebP。参数唯一来源 `ink/inkEdges.json`（圆心、半径、`reach`、湍流/位移/模糊），烘焙脚本和开牌组件读同一个文件。
+- `reach` 是烘焙方块的半边长（绘图单位）＝半径＋最大位移（scale 的一半）＋3σ 模糊，向上留余量：bloom 560＋35＋18＝613→620，hole 500＋30＋6＝536→545。
+- 为什么用图片，不用运行时 SVG 滤镜（2026-12-05 iPhone 真机，Muse App 内 WKWebView，DPR 3）：
+  - 线上写法（两个圆各挂 feTurbulence＋feDisplacementMap 滤镜，滤镜区域 -30%/160%）：线稿整块不画，开头整屏墨色只剩暗色标题。同一页面去掉滤镜就正常，把滤镜区域收小也能画出来。所以是「带滤镜的元素渲染尺寸过大时 WebKit 不画」。
+  - WebKit 内部的上限数值和源码位置未核实。
+  - 把滤镜区域收紧到圆本身＋位移＋模糊，真机 iPhone 上能画；但 Linux Playwright WebKit 下大屏（iPad Pro 11）和两个圆同时满尺寸的帧仍不画——收紧只是压低面积，没去掉这一类问题。烘焙后运行时没有 SVG 滤镜，结构上不碰这个上限；真机上烘焙版各帧都正常。
+- 开牌组件在图片解码完（`ready`）后才挂上墨迹层：Linux Playwright WebKit 下，遮罩里的图片若在遮罩首次绘制时还没解码完，之后不会重绘（同一页面在解码后重新插入就正常）。iOS 上未复现，但先解码再挂对所有浏览器都成立。
+
+```sh
+node scripts/reveal-art/bake-ink-edges.mjs   # Playwright Chromium 渲染 v6 的同一滤镜；重跑输出逐字节一致
+```

@@ -1,3 +1,5 @@
+import { REVEAL_INK_EDGES } from '@/features/room/components/identityReveal/revealAssets';
+
 import { getBoardRevealArtUrls, getRevealArt } from '../revealArt';
 
 describe('werewolf reveal art', () => {
@@ -13,7 +15,7 @@ describe('werewolf reveal art', () => {
     expect(getRevealArt('villager').background.assetId).toBe('villager');
   });
 
-  it('warms only the public board’s art, once each', () => {
+  it('warms only the public board’s art and the shared ink discs, once each', () => {
     const wolf = getRevealArt('wolf');
     const seer = getRevealArt('seer');
     expect(getBoardRevealArtUrls(['wolf', 'seer', 'wolf'])).toEqual([
@@ -21,6 +23,8 @@ describe('werewolf reveal art', () => {
       wolf.background.url,
       seer.lineart.url,
       seer.background.url,
+      REVEAL_INK_EDGES.bloom.url,
+      REVEAL_INK_EDGES.hole.url,
     ]);
   });
 

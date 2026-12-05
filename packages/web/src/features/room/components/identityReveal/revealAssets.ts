@@ -9,6 +9,10 @@
  */
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 
+import inkBloomUrl from '../../../../assets/reveal/ink/bloom.webp';
+import inkHoleUrl from '../../../../assets/reveal/ink/hole.webp';
+import INK_EDGE_BAKE from '../../../../assets/reveal/ink/inkEdges.json';
+
 /** One reveal image, with the game and asset it belongs to for the failure log. */
 export interface RevealAssetImage {
   readonly gameType: GameType;
@@ -74,7 +78,31 @@ export function getRevealBackground(gameType: GameType, backgroundId: string): R
   return { gameType, assetId: backgroundId, url };
 }
 
-/** The distinct URLs a set of reveals draws (line art and backgrounds), for the room preload. */
+/** The ink's two frayed discs: the bloom the line art shows through, the hole the ink closes on. */
+export type InkDiscId = 'bloom' | 'hole';
+
+/**
+ * Every reveal's frayed ink discs, baked once (`scripts/reveal-art/bake-ink-edges.mjs`): the
+ * picture and its square's half side in the ink's drawing space, centred on `INK_FOCUS`.
+ */
+export const REVEAL_INK_EDGES: Readonly<Record<InkDiscId, { url: string; reach: number }>> = {
+  bloom: { url: inkBloomUrl, reach: INK_EDGE_BAKE.discs.bloom.reach },
+  hole: { url: inkHoleUrl, reach: INK_EDGE_BAKE.discs.hole.reach },
+};
+
+/** Where the ink blooms and closes in its drawing space (the bake drew both discs about it). */
+export const INK_FOCUS = INK_EDGE_BAKE.focus;
+
+/**
+ * The distinct URLs a set of reveals draws (line art, backgrounds and the shared ink discs), for
+ * the room preload.
+ */
 export function toRevealArtUrls(arts: readonly RevealArt[]): readonly string[] {
-  return [...new Set(arts.flatMap((art) => [art.lineart.url, art.background.url]))];
+  return [
+    ...new Set([
+      ...arts.flatMap((art) => [art.lineart.url, art.background.url]),
+      REVEAL_INK_EDGES.bloom.url,
+      REVEAL_INK_EDGES.hole.url,
+    ]),
+  ];
 }
