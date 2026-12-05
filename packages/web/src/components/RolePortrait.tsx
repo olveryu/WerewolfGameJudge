@@ -29,7 +29,11 @@ function logRolePortraitFailure(image: RolePortraitImage): void {
   });
 }
 
-/** Source art is 512×512 (assets/avatars/web); the attributes reserve the box (no CLS). */
+/**
+ * Every portrait is square: 512px (assets/avatars/web), or 1024px on the identity reveal's dealt
+ * card (assets/reveal/portrait). The attributes give the browser the square ratio to reserve the box
+ * before the bytes arrive (no CLS); CSS sets the rendered size.
+ */
 const PORTRAIT_INTRINSIC_PX = 512;
 
 /**

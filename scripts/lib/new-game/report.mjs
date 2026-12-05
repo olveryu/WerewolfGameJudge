@@ -20,7 +20,7 @@ export const REPORT_STEP_COUNT = 9;
  * same source the templates' `__SCAFFOLD_*_ID__` tokens render from) and the paths the web templates
  * import. The generator never borrows another game's files, so the generated `revealArt.ts` /
  * `roleAvatars.ts` fail to load until every one exists. `kind` tells a line art mask (`.webp` or
- * `.svg`) from a 512px role portrait.
+ * `.svg`) from the dealt card's 1024px portrait and a 512px role portrait.
  */
 export function scaffoldArtFiles(gameId, capabilities) {
   return [
@@ -29,6 +29,10 @@ export function scaffoldArtFiles(gameId, capabilities) {
           {
             kind: 'lineart',
             file: `packages/web/src/assets/reveal/lineart/${gameId}/${SCAFFOLD_IDENTITY_ID}.webp`,
+          },
+          {
+            kind: 'cardPortrait',
+            file: `packages/web/src/assets/reveal/portrait/${gameId}/${SCAFFOLD_IDENTITY_ID}.webp`,
           },
           { kind: 'portrait', file: `assets/avatars/web/${gameId}-${SCAFFOLD_IDENTITY_ID}.webp` },
         ]

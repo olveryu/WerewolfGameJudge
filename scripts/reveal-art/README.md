@@ -1,6 +1,6 @@
 # 开牌美术（线稿、卡内背景）的来源与复现
 
-开牌动画用两类图：墨线稿（`packages/web/src/assets/reveal/lineart/<gameType>/<assetId>.webp`）和卡内场景背景（`packages/web/src/assets/reveal/bg/<backgroundId>.webp`）。
+开牌动画用三类图：墨线稿（`packages/web/src/assets/reveal/lineart/<gameType>/<assetId>.webp`）、卡内场景背景（`packages/web/src/assets/reveal/bg/<backgroundId>.webp`）和发牌卡面的 1024px 立绘（`packages/web/src/assets/reveal/portrait/<gameType>/<assetId>.webp`，见文末「卡面立绘」）。
 线稿和背景的生成 prompt 在 [`prompts.md`](./prompts.md)；生成器给的原图归档在仓库根 `assets/reveal/raw/`（照 #546 立绘把原图存进 `assets/avatars/raw/` 的先例）。
 
 ## 线稿
@@ -57,3 +57,21 @@ python3 scripts/reveal-art/post-bg.py ink assets/reveal/raw/bg/scenes packages/w
 ```sh
 node scripts/reveal-art/bake-ink-edges.mjs   # Playwright Chromium 渲染 v6 的同一滤镜；重跑输出逐字节一致
 ```
+
+## 卡面立绘（1024px）
+
+- 开牌发出的卡在手机上撑满约 312px 高，3 倍屏要约 936 物理像素，512px 立绘发虚；只有这张卡用 1024px，图鉴、介绍卡、夜晚步骤等其他地方仍用 `assets/avatars/web/` 的 512px（用户 2026-12-05 03:41 定：1024 只用于开牌卡，仓库原图存档 `assets/avatars/raw/` 仍是 512）。
+- 成品：`packages/web/src/assets/reveal/portrait/<gameType>/<assetId>.webp`，1024×1024，WebP q80（同 `scripts/process_avatars.py`）。只收开牌会显示的身份，清单与线稿相同（62 个）：显示为别的身份的角色、谁是卧底（卡面是字），抽卡头像都不收。
+- 来源：#546 去卡通立绘的生成原图（1600×1600），不在仓库里（仓库只存 512 的抠图结果）。#546 的抠图流程先缩到 1024 抠图、最后一步才缩到 512；`cut1024.py` 就是那份流程原样去掉最后一步，没有重画：
+
+```sh
+python3 scripts/reveal-art/cut1024.py <原图> <输出1024.png>        # 依赖 rembg（u2netp）、numpy、Pillow
+```
+
+- 当年在 512 上又做过后处理的 5 张（觉醒石像鬼、舞者、通灵师、序列王子用了去白块脚本，白板手工补白）：按比例重跑去白块对不上，还会抠掉石像鬼火焰的白芯。改用 `transfer1024.py`，把仓库 512 当修图记录：512 上比复跑结果透明很多的地方是「清掉的背景」，不透明很多的是「补成不透明」，两块区域放大到 1024 套用。
+
+```sh
+python3 scripts/reveal-art/transfer1024.py <复跑1024.png> assets/avatars/web/<id>.webp <原图> <输出.png>
+```
+
+- 核对（2026-12-05，以 main 的 512 为准，1024 成品缩回 512 比）：66 张直接复跑的透明度与仓库完全一致，颜色均差 1.5–3.0/255；5 张后处理图里白板 2.10、序列王子 2.86 在同一范围；**觉醒石像鬼 4.25、舞者 4.18、通灵师 2.97**（透明度均差 0.67/1.99/0.86）略高，差异只在当年被清掉的白底边缘一圈（1024 抠图缩小后与当年在 512 上抠的边缘不完全重合），画面本身相同。

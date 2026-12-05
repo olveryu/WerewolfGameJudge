@@ -1,4 +1,4 @@
-/** Werewolf identities → the identity reveal's line art and card background. */
+/** Werewolf identities → the identity reveal's line art, card background and card portrait. */
 import {
   Faction,
   getAllRoleIds,
@@ -7,9 +7,11 @@ import {
   type RoleId,
 } from '@game-judge/game-engine/games/werewolf/public';
 
+import type { RolePortraitImage } from '@/components/RolePortrait';
 import {
   getRevealBackground,
   getRevealLineart,
+  getRevealPortrait,
   type RevealArt,
   toRevealArtUrls,
 } from '@/features/room/components/identityReveal/revealAssets';
@@ -45,6 +47,11 @@ const REVEAL_ART: ReadonlyMap<string, RevealArt> = new Map(
   ]),
 );
 
+/** Every shown identity's 1024px card portrait (a disguise shows its cover's), resolved at load. */
+const REVEAL_PORTRAIT: ReadonlyMap<string, RolePortraitImage> = new Map(
+  [...REVEAL_ART.keys()].map((roleId) => [roleId, getRevealPortrait('werewolf', roleId)]),
+);
+
 /** The reveal art of a shown identity; a real id under a disguise is never shown and throws. */
 export function getRevealArt(shownRoleId: string): RevealArt {
   const art = REVEAL_ART.get(shownRoleId);
@@ -54,9 +61,17 @@ export function getRevealArt(shownRoleId: string): RevealArt {
   return art;
 }
 
+/** The dealt card's portrait of a shown identity; a real id under a disguise throws. */
+export function getRevealCardPortrait(shownRoleId: string): RolePortraitImage {
+  const portrait = REVEAL_PORTRAIT.get(shownRoleId);
+  if (portrait === undefined) {
+    throw new Error(`[FAIL-FAST] ${shownRoleId} is not a shown werewolf identity`);
+  }
+  return portrait;
+}
+
 /** The reveal art the public board can show, for the room preload (never the dealt identity). */
 export function getBoardRevealArtUrls(templateRoles: readonly RoleId[]): readonly string[] {
-  return toRevealArtUrls(
-    [...new Set(templateRoles.map(getWerewolfShownRoleId))].map((roleId) => getRevealArt(roleId)),
-  );
+  const shown = [...new Set(templateRoles.map(getWerewolfShownRoleId))];
+  return toRevealArtUrls(shown.map(getRevealArt), shown.map(getRevealCardPortrait));
 }

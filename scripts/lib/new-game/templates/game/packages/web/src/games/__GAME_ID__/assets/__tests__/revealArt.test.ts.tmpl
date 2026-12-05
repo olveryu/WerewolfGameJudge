@@ -3,14 +3,16 @@ import { __GAME_UPPER___TODO_IDENTITY } from '@game-judge/game-engine/games/__GA
 import {
   getRevealBackground,
   getRevealLineart,
+  getRevealPortrait,
   REVEAL_INK_EDGES,
 } from '@/features/room/components/identityReveal/revealAssets';
 
-import { getBoardRevealArtUrls, getRevealArt } from '../revealArt';
+import { getBoardRevealArtUrls, getRevealArt, getRevealCardPortrait } from '../revealArt';
 
 /**
  * Each shown identity with the background scene its card sits on (`assets/reveal/bg/<id>.webp`);
- * its line art is this game's own `assets/reveal/lineart/__GAME_ID__/<identity>.{webp,svg}`.
+ * its line art is this game's own `assets/reveal/lineart/__GAME_ID__/<identity>.{webp,svg}` and its
+ * card portrait this game's own `assets/reveal/portrait/__GAME_ID__/<identity>.webp`.
  * TODO(gameplay): 身份构成定稿后，逐个身份写出它的阵营背景。
  */
 const EXPECTED_ART = [{ identity: __GAME_UPPER___TODO_IDENTITY, background: 'neutral' }] as const;
@@ -21,6 +23,7 @@ describe('__GAME_ID__ reveal art', () => {
       const art = getRevealArt(identity);
       expect(art.lineart).toEqual(getRevealLineart('__GAME_ID__', identity));
       expect(art.background).toEqual(getRevealBackground('__GAME_ID__', background));
+      expect(getRevealCardPortrait(identity)).toEqual(getRevealPortrait('__GAME_ID__', identity));
     }
   });
 
@@ -34,6 +37,7 @@ describe('__GAME_ID__ reveal art', () => {
     );
     expect(getBoardRevealArtUrls()).toEqual([
       ...files,
+      ...EXPECTED_ART.map(({ identity }) => getRevealPortrait('__GAME_ID__', identity).url),
       REVEAL_INK_EDGES.bloom.url,
       REVEAL_INK_EDGES.hole.url,
     ]);
@@ -41,5 +45,6 @@ describe('__GAME_ID__ reveal art', () => {
 
   it('fails fast for an id no identity has', () => {
     expect(() => getRevealArt('notAnIdentity')).toThrow('[FAIL-FAST]');
+    expect(() => getRevealCardPortrait('notAnIdentity')).toThrow('[FAIL-FAST]');
   });
 });

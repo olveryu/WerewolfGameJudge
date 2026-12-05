@@ -1,13 +1,15 @@
-/** Secret Hitler identities → the identity reveal's line art and card background. */
+/** Secret Hitler identities → the identity reveal's line art, card background and card portrait. */
 import {
   getSecrethitlerFaction,
   SECRETHITLER_ROLES,
   type SecrethitlerFaction,
 } from '@game-judge/game-engine/games/secrethitler/public';
 
+import type { RolePortraitImage } from '@/components/RolePortrait';
 import {
   getRevealBackground,
   getRevealLineart,
+  getRevealPortrait,
   type RevealArt,
   toRevealArtUrls,
 } from '@/features/room/components/identityReveal/revealAssets';
@@ -34,6 +36,14 @@ const REVEAL_ART: ReadonlyMap<string, RevealArt> = new Map(
   ]),
 );
 
+/** Every Secret Hitler identity's 1024px card portrait, resolved at load like the art. */
+const REVEAL_PORTRAIT: ReadonlyMap<string, RolePortraitImage> = new Map(
+  SECRETHITLER_ROLES.map((role): [string, RolePortraitImage] => [
+    role,
+    getRevealPortrait('secrethitler', role),
+  ]),
+);
+
 /** The reveal art of a Secret Hitler identity; an id no role has throws. */
 export function getRevealArt(shownRoleId: string): RevealArt {
   const art = REVEAL_ART.get(shownRoleId);
@@ -43,7 +53,16 @@ export function getRevealArt(shownRoleId: string): RevealArt {
   return art;
 }
 
+/** The dealt card's portrait of a Secret Hitler identity; an id no role has throws. */
+export function getRevealCardPortrait(shownRoleId: string): RolePortraitImage {
+  const portrait = REVEAL_PORTRAIT.get(shownRoleId);
+  if (portrait === undefined) {
+    throw new Error(`[FAIL-FAST] ${shownRoleId} is not a Secret Hitler identity`);
+  }
+  return portrait;
+}
+
 /** Every table deals all three roles, so the board is all of them. */
 export function getBoardRevealArtUrls(): readonly string[] {
-  return toRevealArtUrls([...REVEAL_ART.values()]);
+  return toRevealArtUrls([...REVEAL_ART.values()], [...REVEAL_PORTRAIT.values()]);
 }

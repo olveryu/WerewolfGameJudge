@@ -189,15 +189,22 @@ const FIXTURE_LINEART_SVG =
 /**
  * Write the scaffold art a generated game must supply itself (the generator borrows no other
  * game's files) as clearly named test fixtures, only inside the private repository copy: line
- * art as `.svg`, portraits as a 1×1 WebP. `kinds` limits which kinds are written.
+ * art as `.svg`, card and role portraits as a 1×1 WebP. `kinds` limits which kinds are written.
  */
-function writeScaffoldArtFixtures(root, gameId, capabilities, kinds = ['lineart', 'portrait']) {
+function writeScaffoldArtFixtures(
+  root,
+  gameId,
+  capabilities,
+  kinds = ['lineart', 'cardPortrait', 'portrait'],
+) {
   for (const { kind, file } of scaffoldArtFiles(gameId, capabilities)) {
     if (!kinds.includes(kind)) continue;
     const target =
       kind === 'lineart'
         ? path.join(root, file.replace(/\.webp$/, '.svg'))
-        : path.join(unshareLinkedDir(root, path.dirname(file)), path.basename(file));
+        : kind === 'cardPortrait'
+          ? path.join(root, file)
+          : path.join(unshareLinkedDir(root, path.dirname(file)), path.basename(file));
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, kind === 'lineart' ? FIXTURE_LINEART_SVG : FIXTURE_PORTRAIT_WEBP);
   }
@@ -1869,8 +1876,9 @@ it.skipIf(!fs.existsSync(path.join(REPO_ROOT, 'node_modules', 'prettier')))(
       });
 
       // A generated game draws only its own art. Before it exists, the reveal module fails at
-      // load naming the missing line art, and with line art but no portraits the portrait import
-      // fails to resolve — never a silent borrow. Then the clearly named fixtures go in.
+      // load naming the missing line art, then (with line art) the missing card portrait, and with
+      // both but no role portraits the portrait import fails to resolve — never a silent borrow.
+      // Then the clearly named fixtures go in.
       const identityProbe = generatedGames.find(({ features }) => features.identity === 'private');
       const nightProbe = generatedGames.find(
         ({ features }) => features.night === 'narrated' && features.identity !== 'private',
@@ -1884,6 +1892,15 @@ it.skipIf(!fs.existsSync(path.join(REPO_ROOT, 'node_modules', 'prettier')))(
       ]);
       for (const { gameId, features } of generatedGames) {
         writeScaffoldArtFixtures(root, gameId, deriveCapabilities(features), ['lineart']);
+      }
+      expectMissingArtFailures(root, [
+        {
+          testPath: `src/games/${identityProbe.gameId}/assets/__tests__/revealArt.test.ts`,
+          message: `[FAIL-FAST] Missing reveal portrait assets/reveal/portrait/${identityProbe.gameId}/${SCAFFOLD_IDENTITY_ID}.webp`,
+        },
+      ]);
+      for (const { gameId, features } of generatedGames) {
+        writeScaffoldArtFixtures(root, gameId, deriveCapabilities(features), ['cardPortrait']);
       }
       expectMissingArtFailures(
         root,

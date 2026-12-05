@@ -618,4 +618,4 @@
 
 ## 开牌墨线稿与卡内背景
 
-开牌动画的墨线稿（`packages/web/src/assets/reveal/lineart/`）与卡内场景背景（`packages/web/src/assets/reveal/bg/`）另有一套 prompt 和处理脚本，见 `scripts/reveal-art/prompts.md` 与 `scripts/reveal-art/README.md`；线稿的角色设定逐字取本文件各角色描述。
+开牌动画的墨线稿（`packages/web/src/assets/reveal/lineart/`）与卡内场景背景（`packages/web/src/assets/reveal/bg/`）另有一套 prompt 和处理脚本，见 `scripts/reveal-art/prompts.md` 与 `scripts/reveal-art/README.md`；线稿的角色设定逐字取本文件各角色描述。开牌发牌卡面用的 1024px 立绘（`packages/web/src/assets/reveal/portrait/`）不是重画，是本批原图按同一抠图流程留在 1024 的版本，见 `scripts/reveal-art/README.md`「卡面立绘」。

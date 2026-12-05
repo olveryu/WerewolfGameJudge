@@ -23,7 +23,7 @@ import type {
   RevealRoleData,
 } from '@/features/room/model/RevealRoleData';
 import { toRoleDescriptionFields } from '@/features/room/model/roleDescriptionFields';
-import { getRevealArt } from '@/games/werewolf/assets/revealArt';
+import { getRevealArt, getRevealCardPortrait } from '@/games/werewolf/assets/revealArt';
 import { getRolePortrait } from '@/games/werewolf/assets/roleAvatars';
 import { getFactionName } from '@/games/werewolf/components/roleDisplayUtils';
 
@@ -104,7 +104,7 @@ export function toWerewolfIdentityReveal(
     art: getRevealArt(data.displayId),
     face: {
       kind: 'role',
-      portrait: getRolePortrait(data.displayId),
+      portrait: getRevealCardPortrait(data.displayId),
       details: [{ label: '阵营', value: getFactionName(data.displayId), valueTestId: null }],
       news: null,
     },

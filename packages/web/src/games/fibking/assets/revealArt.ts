@@ -1,9 +1,11 @@
-/** Fibking identities → the identity reveal's line art and card background. */
+/** Fibking identities → the identity reveal's line art, card background and card portrait. */
 import { type FibRole } from '@game-judge/game-engine/games/fibking/public';
 
+import type { RolePortraitImage } from '@/components/RolePortrait';
 import {
   getRevealBackground,
   getRevealLineart,
+  getRevealPortrait,
   type RevealArt,
   toRevealArtUrls,
 } from '@/features/room/components/identityReveal/revealAssets';
@@ -37,7 +39,22 @@ export function getRevealArt(shownRoleId: string): RevealArt {
   return REVEAL_ART[shownRoleId];
 }
 
+/** Every fibking role's 1024px card portrait, resolved at load like the art. */
+const REVEAL_PORTRAIT: Readonly<Record<FibRole, RolePortraitImage>> = {
+  guesser: getRevealPortrait('fibking', 'guesser'),
+  honest: getRevealPortrait('fibking', 'honest'),
+  fibber: getRevealPortrait('fibking', 'fibber'),
+};
+
+/** The dealt card's portrait of a fibking role; an id no role has throws. */
+export function getRevealCardPortrait(shownRoleId: string): RolePortraitImage {
+  if (!isFibRole(shownRoleId)) {
+    throw new Error(`[FAIL-FAST] ${shownRoleId} is not a fibking role`);
+  }
+  return REVEAL_PORTRAIT[shownRoleId];
+}
+
 /** Every round deals all three roles, so the board is all of them. */
 export function getBoardRevealArtUrls(): readonly string[] {
-  return toRevealArtUrls(Object.values(REVEAL_ART));
+  return toRevealArtUrls(Object.values(REVEAL_ART), Object.values(REVEAL_PORTRAIT));
 }

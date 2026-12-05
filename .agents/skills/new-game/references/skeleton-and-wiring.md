@@ -122,11 +122,15 @@ identity's portrait is the game's own `assets/avatars/web/<gameId>-<scaffold id>
 (placeholder ids come from one source, `scripts/lib/new-game/scaffoldIds.mjs`;
 static import; a missing file fails vite/vitest resolution) and its reveal
 line art comes from the shared `getRevealLineart('<gameId>', id)`, which
-throws `[FAIL-FAST] Missing reveal line art …` at module load. The integration
+throws `[FAIL-FAST] Missing reveal line art …` at module load; the dealt card's
+1024px portrait (the same painting as the 512px one) comes from the shared
+`getRevealPortrait('<gameId>', id)`
+(`packages/web/src/assets/reveal/portrait/<gameId>/<id>.webp`), which throws
+`[FAIL-FAST] Missing reveal portrait …` at module load. The integration
 report lists the files to supply; `contracts/revealArtOwnership.contract.test.ts`
-forbids naming another game's line art folder or importing a portrait another
-game imports, and `revealArtCoverage.contract.test.ts` (registered by the
-generator) checks every shown identity draws its own file.
+forbids naming another game's line art or card portrait folder or importing a
+portrait another game imports, and `revealArtCoverage.contract.test.ts`
+(registered by the generator) checks every shown identity draws its own files.
 Reveal animation candidates come from public board sections,
 not privately dealt identities. Generated screen tests exercise all identity
 phases and public previews; the engine protocol test includes an all-bot game

@@ -510,17 +510,19 @@ export function editGuidanceMatrixRegistry(content, { gameId, camel }) {
 
 /**
  * Register a private-identity game in the identity reveal art coverage contract, which reads every
- * game: the coverage cases check each shown identity draws its own line art file, and the
- * asset-folder case requires every file under `assets/reveal/lineart/` to belong to a registered
- * identity, so the game's own line art folder must be registered with it. Both imports join their
- * alias import group in specifier order; the names derive like the template tokens
- * (`__GAME_UPPER___TODO_IDENTITY`, the game's `assets/revealArt`).
+ * game: the coverage cases check each shown identity draws its own line art file and its dealt
+ * card its own 1024px portrait, and the asset-folder cases require every file under
+ * `assets/reveal/lineart/` and `assets/reveal/portrait/` to belong to a registered identity, so the
+ * game's own folders must be registered with it. Both imports join their alias import group in
+ * specifier order; the names derive like the template tokens (`__GAME_UPPER___TODO_IDENTITY`, the
+ * game's `assets/revealArt`).
  */
 export function editRevealArtCoverage(content, { gameId, pascal, capabilities }) {
   if (!capabilities.identityViewing) return content;
   const file = 'packages/web/src/__tests__/revealArtCoverage.contract.test.ts';
   const identity = `${gameId.toUpperCase()}_TODO_IDENTITY`;
   const getter = `get${pascal}RevealArt`;
+  const cardGetter = `get${pascal}CardPortrait`;
   if (content.includes(`'@/games/${gameId}/assets/revealArt'`)) {
     fail(file, `'${gameId}' is already registered.`);
   }
@@ -533,7 +535,9 @@ export function editRevealArtCoverage(content, { gameId, pascal, capabilities })
   const withImports = insertImportsSorted(
     file,
     withEngineImport,
-    [`import { getRevealArt as ${getter} } from '@/games/${gameId}/assets/revealArt';`],
+    [
+      `import { getRevealArt as ${getter}, getRevealCardPortrait as ${cardGetter} } from '@/games/${gameId}/assets/revealArt';`,
+    ],
     /^@\//,
   );
   return replaceOnce(
@@ -541,7 +545,7 @@ export function editRevealArtCoverage(content, { gameId, pascal, capabilities })
     withImports,
     /(\n {2}\];\n\}\n\ndescribe\('identity reveal art coverage')/,
     (_match, tail) =>
-      `\n    ...[${identity}].map((id) => [\`${gameId}/\${id}\`, ${getter}(id)] as const),${tail}`,
+      `\n    ...[${identity}].map((id) => ({ key: \`${gameId}/\${id}\`, art: ${getter}(id), portrait: ${cardGetter}(id) })),${tail}`,
   );
 }
 

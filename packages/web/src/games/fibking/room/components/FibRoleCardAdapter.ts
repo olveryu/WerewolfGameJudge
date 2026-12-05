@@ -18,7 +18,7 @@ import type {
 import { formatRoomSeat } from '@/features/room/model/RoomSeatDataSource';
 import { TESTIDS } from '@/testids';
 
-import { getRevealArt } from '../../assets/revealArt';
+import { getRevealArt, getRevealCardPortrait } from '../../assets/revealArt';
 import { getRolePortrait } from '../../assets/roleAvatars';
 import { FIB_DEFINITION_LABELS, getFibRoleName } from '../fibRoomAdapter';
 import { formatFibWordPinyin } from '../formatFibWordPinyin';
@@ -166,7 +166,7 @@ export function toFibIdentityReveal(
   if (role === null) {
     throw new Error('[FAIL-FAST] FibKing identity reveal needs a seated viewer');
   }
-  const portrait = getRolePortrait(role);
+  const portrait = getRevealCardPortrait(role);
   return {
     role: { name: getFibRoleName(role), description: toFibRoundFields(view, null) },
     art: getRevealArt(role),

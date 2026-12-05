@@ -8,7 +8,7 @@ import {
   toRoleDescriptionFields,
 } from '@/features/room/model/roleDescriptionFields';
 
-import { getRevealArt } from '../assets/revealArt';
+import { getRevealArt, getRevealCardPortrait } from '../assets/revealArt';
 import { getRolePortrait } from '../assets/roleAvatars';
 
 /** The sections a Secret Hitler role is introduced by, in the shared section table's keys. */
@@ -110,7 +110,7 @@ export function toSecrethitlerIdentityReveal(
     art: getRevealArt(identity),
     face: {
       kind: 'role',
-      portrait: getRolePortrait(identity),
+      portrait: getRevealCardPortrait(identity),
       details: role.revealsFactionRow
         ? [{ label: '阵营', value: role.factionName, valueTestId: null }]
         : [],
