@@ -181,7 +181,12 @@
 .identity-reveal-front {
   padding: var(--space-small);
   border-radius: var(--radius-identity-reveal-card);
-  background: var(--reveal-ink);
+  background: linear-gradient(
+    160deg in oklab,
+    var(--reveal-frame-lit),
+    var(--reveal-frame-dark) 60%,
+    var(--reveal-frame-dim)
+  );
   box-shadow: var(--shadow-identity-reveal-card);
 }
 
@@ -229,7 +234,13 @@
   overflow: hidden;
   border-radius: var(--radius-tight);
   background-color: var(--reveal-ink);
-  background-image: var(--identity-reveal-background);
+  background-image:
+    linear-gradient(
+      in oklab,
+      color-mix(in oklab, var(--reveal-scene-shade) 10%, transparent),
+      color-mix(in oklab, var(--reveal-scene-shade) 40%, transparent)
+    ),
+    var(--identity-reveal-background);
   background-position: center;
   background-size: cover;
   box-shadow: var(--shadow-identity-reveal-art);
