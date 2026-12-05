@@ -638,7 +638,8 @@ function useRevealArtReady(
       });
     });
     void Promise.all(decodes).then(() => {
-      if (current) setDecodedKey(artKey);
+      // `review` is ready from the start; its decodes only report failures.
+      if (current && kind !== 'review') setDecodedKey(artKey);
     });
     return () => {
       current = false;
@@ -882,12 +883,19 @@ function IdentityRevealScene({
                 <IdentityRevealCorners />
                 <AppDialog.Title asChild>
                   <h1
-                    aria-label={text.plateLabel ?? undefined}
                     className="identity-reveal-plate"
                     data-face={text.plateFace}
                     data-testid={text.plateTestId}
                   >
-                    {text.plate}
+                    {text.plateLabel === null ? (
+                      text.plate
+                    ) : (
+                      // The plate's word is seen; the identity's name is what is read.
+                      <>
+                        <span aria-hidden>{text.plate}</span>
+                        <span className="visually-hidden">{text.plateLabel}</span>
+                      </>
+                    )}
                   </h1>
                 </AppDialog.Title>
               </div>

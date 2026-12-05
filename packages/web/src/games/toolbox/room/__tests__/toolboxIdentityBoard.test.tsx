@@ -56,7 +56,10 @@ describe('toToolboxIdentityIntro', () => {
   it('names the dialog and its heading by the identity while the plate says 身份牌', () => {
     renderIntro('1');
     expect(LONG_NAME).toHaveLength(TOOLBOX_IDENTITY_LIMITS.nameMaxLength);
-    expect(screen.getByTestId(ROLE_INTRO_TEST_IDS.name)).toHaveTextContent(/^身份牌$/);
+    const plate = screen.getByTestId(ROLE_INTRO_TEST_IDS.name);
+    const seen = plate.querySelector('[aria-hidden="true"]');
+    expect(seen).toHaveTextContent(/^身份牌$/);
+    expect(plate.querySelector('.visually-hidden')).toHaveTextContent(LONG_NAME);
     expect(screen.getByRole('dialog', { name: LONG_NAME })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: LONG_NAME })).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: '身份牌' })).toBeNull();
