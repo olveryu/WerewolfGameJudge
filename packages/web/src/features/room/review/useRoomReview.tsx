@@ -11,16 +11,17 @@
  * tap hands them to the share sheet at once.
  */
 
+import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import {
   type ReactNode,
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
 
+import type { DispatchOutcome } from '@/platform/realtime/types';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 
@@ -34,6 +35,10 @@ import {
   RoomReviewProgressModal,
 } from './components/RoomReviewProgressModal';
 import {
+  reportReviewAcknowledgement,
+  REVIEW_ACKNOWLEDGEMENT_LABEL,
+} from './reportReviewAcknowledgement';
+import {
   createReviewAssetStore,
   type ReviewAssetStore,
   ReviewAssetStoreContext,
@@ -43,7 +48,7 @@ import type { RoomReviewEntry } from './roomReviewActions';
 import type { RoomReviewContribution, RoomReviewDocument, RoomReviewSharing } from './types';
 import { type RoomReviewExport, useRoomReviewExport } from './useRoomReviewExport';
 
-export interface UseRoomReviewInput<TState> {
+export interface UseRoomReviewInput<TState, TCommand extends ReviewCompleteCommand> {
   readonly contribution: RoomReviewContribution<TState>;
   readonly state: TState;
   readonly viewer: RoomViewer;
@@ -51,9 +56,28 @@ export interface UseRoomReviewInput<TState> {
   readonly roomCode: string;
   /** Fired when the dialog opens, after the game's confirmation; null when the game tracks nothing. */
   readonly onOpened: (() => void) | null;
-  /** Captured when the dialog opens; invoked only when that dialog is explicitly closed. */
-  readonly onClosed?: (() => Promise<boolean>) | null;
+  /**
+   * The viewer's pending acknowledgement, captured when the dialog opens and sent only when that
+   * dialog is explicitly closed; null when there is nothing to acknowledge.
+   */
+  readonly completion?: RoomReviewCompletion<TCommand> | null;
   readonly isPending?: boolean;
+}
+
+/**
+ * The review-complete command and the session's durable acknowledgement channel
+ * (`ReadyRoomSession.acknowledge`): closing the dialog never contends with a gesture in flight.
+ */
+export interface RoomReviewCompletion<TCommand extends ReviewCompleteCommand> {
+  readonly command: TCommand;
+  readonly acknowledge: (
+    label: string,
+    command: TCommand,
+  ) => Promise<DispatchOutcome<BaseGameState<string>>>;
+}
+
+interface ReviewCompleteCommand {
+  readonly type: string;
 }
 
 export interface RoomReviewController {
@@ -135,8 +159,11 @@ function resolveShareControls(input: {
   }
 }
 
-export function useRoomReview<TState>(input: UseRoomReviewInput<TState>): RoomReviewController {
-  const { contribution, state, viewer, roomId, roomCode, onOpened, onClosed, isPending } = input;
+export function useRoomReview<
+  TState,
+  TCommand extends ReviewCompleteCommand = ReviewCompleteCommand,
+>(input: UseRoomReviewInput<TState, TCommand>): RoomReviewController {
+  const { contribution, state, viewer, roomId, roomCode, onOpened, completion, isPending } = input;
   const { userId, isHost, seat } = viewer;
   const availability = useMemo(() => {
     const resolved = contribution.resolve({ state, viewer: { userId, isHost, seat }, roomCode });
@@ -169,9 +196,8 @@ export function useRoomReview<TState>(input: UseRoomReviewInput<TState>): RoomRe
   const [openState, setOpenState] = useState<{
     readonly roundKey: string;
     readonly pageKey: string;
-    readonly onClosed: (() => Promise<boolean>) | null;
+    readonly completion: RoomReviewCompletion<TCommand> | null;
   } | null>(null);
-  const completingRounds = useRef(new Set<string>());
   if (openState !== null && openState.roundKey !== roundKey) setOpenState(null);
   const openPageIndex =
     document !== null && openState !== null && openState.roundKey === document.roundKey
@@ -198,11 +224,11 @@ export function useRoomReview<TState>(input: UseRoomReviewInput<TState>): RoomRe
       setOpenState({
         roundKey: openedDocument.roundKey,
         pageKey: targetKey,
-        onClosed: onClosed ?? null,
+        completion: completion ?? null,
       });
       if (onOpened !== null) onOpened();
     },
-    [availability, onOpened, onClosed],
+    [availability, onOpened, completion],
   );
 
   const shareAll = useCallback(() => {
@@ -274,19 +300,26 @@ export function useRoomReview<TState>(input: UseRoomReviewInput<TState>): RoomRe
         }}
         onClose={() => {
           setOpenState(null);
-          if (openState === null || openState.onClosed === null) return;
-          const { roundKey: closedRoundKey, onClosed: completeReview } = openState;
-          if (completingRounds.current.has(closedRoundKey)) return;
-          completingRounds.current.add(closedRoundKey);
-          void completeReview()
-            .catch((error: unknown) => {
-              handleError(error, {
-                label: '确认复盘',
-                logger: roomScreenLog,
-                alertMessage: '确认复盘失败，请重新查看复盘后重试',
+          if (openState === null || openState.completion === null) return;
+          const { roundKey: closedRoundKey, completion: closedCompletion } = openState;
+          const { command, acknowledge } = closedCompletion;
+          // Same intent, same promise (CommandOutbox); the engine answers a repeat with
+          // alreadyCompleted, so a second close needs no guard here.
+          void acknowledge(REVIEW_ACKNOWLEDGEMENT_LABEL, command)
+            .then((outcome) => {
+              reportReviewAcknowledgement(outcome, {
+                roomCode,
+                roundKey: closedRoundKey,
+                commandType: command.type,
               });
             })
-            .finally(() => completingRounds.current.delete(closedRoundKey));
+            .catch((error: unknown) => {
+              handleError(error, {
+                label: REVIEW_ACKNOWLEDGEMENT_LABEL,
+                logger: roomScreenLog,
+                feedback: false,
+              });
+            });
         }}
       />
       {exporter.stageRequest !== null && (

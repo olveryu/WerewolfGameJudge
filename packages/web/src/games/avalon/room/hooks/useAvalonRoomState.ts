@@ -127,8 +127,16 @@ export function useAvalonRoomState(
   },
 ): AvalonRoomScreenState {
   const { session, room, entryController, audio } = props;
-  const { user, state, revision, submit, isSubmitting, pendingActionKey, submitOperation } =
-    useReadyRoomSession(session, getAvalonRoomCommandFailureMessage);
+  const {
+    user,
+    state,
+    revision,
+    submit,
+    acknowledge,
+    isSubmitting,
+    pendingActionKey,
+    submitOperation,
+  } = useReadyRoomSession(session, getAvalonRoomCommandFailureMessage);
   useRoomImagePreload([
     ...getBoardRolePortraits(state.config.numberOfPlayers),
     ...getBoardRevealArtUrls(state.config.numberOfPlayers),
@@ -158,13 +166,11 @@ export function useAvalonRoomState(
     roomCode: room.roomCode,
     onOpened: null,
     isPending: hasPendingReview,
-    onClosed: hasPendingReview
-      ? () =>
-          submit(
-            '确认复盘',
-            { type: 'avalon.review.complete', gameSequence: state.gameSequence },
-            { actionKey: null },
-          )
+    completion: hasPendingReview
+      ? {
+          command: { type: 'avalon.review.complete', gameSequence: state.gameSequence },
+          acknowledge,
+        }
       : null,
   });
   const isLobby = state.phase.kind === 'lobby';
