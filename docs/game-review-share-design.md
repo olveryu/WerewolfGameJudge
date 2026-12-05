@@ -192,7 +192,7 @@ export type ReviewInline =
 
 - `useRoomReview({ contribution, state, viewer, roomId, roomCode, onOpened })` 返回 `{ entry, open(pageKey | null), shareAll(), overlay }`；`resolve` 的文档先经 `assertReviewDocument`。
 - `entry`：`notEnded` → `null`；`notPermitted` → `{ isEnabled: false, disabledReason }`；`available` → `{ isEnabled: true, onPress }`，有 `confirmation` 时先确认再打开。
-- 游戏只通过 `buildReviewBottomButton(entry, variant)`（底部按钮，audience `anyone`）与 `buildReviewHostAction(entry)`（主持台动作，key `review`）摆放入口。身份游戏的终局任务提供复盘和重新开始；复盘不是待办，系统也不记录谁看过复盘（2026-12-05 用户改判）。舞台游戏在主持动作中提供复盘和重新开始。狼人杀 Day 阶段保留授权动作；Ended 时先确认昨夜信息，再提供授权、复盘和重新开始。
+- 游戏只通过 `buildReviewBottomButton(entry)`（audience `anyone`，所有观看者含房主，行动区查阅栏的复盘格）摆放入口；复盘不是待办、不进房主任务，系统也不记录谁看过复盘（2026-12-05 用户改判）。各游戏终局房主任务只有「重新开始」。狼人杀 Day 阶段保留授权动作；Ended 时房主先查看昨夜信息，再「重新开始｜授权查看复盘」（授权为主键），授权后两者都是次键；房主未读昨夜信息或未授权任何玩家时复盘锁住并给原因（`werewolfReview.resolve`）。
 - `overlay` 放入 `gameOverlays`；`open(pageKey)` 让画廊「分享本篇」直接打开复盘并定位到该页；换局（`roundKey` 变化）时对话框自动关闭。
 
 ## 5. 各游戏复盘内容
@@ -204,7 +204,7 @@ export type ReviewInline =
 
 - **事实来源**：引擎投影 `getWerewolfNightReview(state)`（#362 / #364 后的夜报数据，含警长竞选记录）→ `toWerewolfReviewDocument({ review, roomCode, gameSequence })`。
 - **可用条件**：`GameStatus.Day | Ended`。Day 时房主与旁观者可读；入座玩家须在 `nightReviewAllowedSeats` 内，否则 `notPermitted`「房主尚未向你开放复盘」。Ended 时所有房间用户（包括 Day 阶段未获授权的入座玩家）都可读、分享。所有读者打开前确认「查看本局复盘？」，Day 时提示可能影响警长竞选。
-- **入口**：入口 → 防剧透确认 → 复盘对话框，底部即「保存／分享图片」。Day 阶段的「授权玩家查看」是主持动作（`grant-review`），只控制白天期间入座玩家的访问；Ended 后不再要求授权，所有入座玩家的复盘入口都启用。
+- **入口**：入口 → 防剧透确认 → 复盘对话框，底部即「保存／分享图片」。Day 阶段的「授权查看复盘」是主持动作（`grant-review`），只控制白天期间入座玩家的访问；Ended 后不再要求授权，所有入座玩家的复盘入口都启用。
 - **kicker**：`🌙 第一夜 · 夜报`；**footer**：`仅供裁判及观战者参考 · 本夜报由对局记录自动生成`；**文件名**：`werewolf-${roomCode}-${gameSequence + 1}.png`。
 - **1 页**（保留 #364 的文字时间线版式）：
   1. `hero`：`昨夜平安夜` / `昨夜 <N> 人出局`（`figure`）；`stamps` = 出局座位 + 死因；`byline` = 狼队裁决。

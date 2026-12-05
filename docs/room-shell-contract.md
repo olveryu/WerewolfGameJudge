@@ -276,11 +276,14 @@ Two pure projections place those actions ([room-action-zone-design.md](room-acti
 
 - `buildRoomActionZone` projects what the viewer has to do now into the **action zone** at the
   bottom edge: pending player actions and the current step's actions (a group is laid out flat,
-  with no sub-level), then the host task's actions, then what the viewer looks up (`standing:
-'reference'`: a viewed identity card, 本局复盘, 警长详情, 对局记录) in its own last section. The zone is absent when there
-  is nothing to do and nothing to look up. A key the game waits on fills its row; secondary keys pair up, and one
-  left alone fills its row; a blocked key shows a lock and keeps its reason as its accessible
-  description, and pressing it answers with a notice toast.
+  with no sub-level) and the host task's moves form the upper tier; below it the **lookup bar**
+  holds what the viewer looks up — every action declaring a `slot` (identity → record → review:
+  a viewed identity card, 警长详情 / 对局记录 once the round has a settled record, 本局复盘), one
+  row of equal cells, at most four. The zone is absent when there is nothing to do and nothing
+  to look up; narration hides it whole, lookup bar included. Every row (a section's keys, the
+  confirm row, the lookup bar) is arranged by one function, `arrangeZoneRows`; a blocked key
+  shows a lock and keeps its reason as its accessible description, and pressing it answers with
+  a notice toast.
 - `buildRoomMenu` projects everything else into the **menu** opened from the header's 「菜单」
   key: other queries about the round (本局), the manual, room tools, host tools and danger actions.
   A row closes the menu before it acts; a blocked row prints its reason inline.
@@ -353,19 +356,17 @@ interface RoomHostManagementModel {
   readonly actions: readonly RoomHostAction[];
 }
 
+interface RoomHostMove {
+  readonly actionKey: string;
+  /** The move's weight, read through the same table as a player action's standing. */
+  readonly standing: RoomPlayerStanding;
+}
+
 type RoomHostTask =
   | {
-      readonly kind: 'action';
-      readonly actionKey: string;
-      readonly steps?: readonly RoomHostTaskStep[];
-      readonly note?: string;
-    }
-  | {
-      readonly kind: 'choice';
-      /** The zone's one filled key. */
-      readonly primaryKey: string;
-      /** The other moves, drawn as secondary keys; at least one, or it is an action task. */
-      readonly secondaryKeys: readonly [string, ...string[]];
+      readonly kind: 'moves';
+      /** This step's moves in declaration order; at most one awaited. */
+      readonly moves: readonly [RoomHostMove, ...RoomHostMove[]];
       readonly steps?: readonly RoomHostTaskStep[];
       readonly note?: string;
     }
@@ -379,13 +380,16 @@ type RoomHostTask =
 ```
 
 An action's `state` carries its availability and blocked reason; a message may reference one
-escape action; a choice declares its one primary key and at least one secondary key (the type
-requires both). `resolveHostTaskView` validates these references, a choice that repeats its
-primary key, unique pending keys and step progress, and throws `InvariantError` with the game,
-phase, step, rule and keys. The host section of the action zone shows the task's message, note
-and steps above its keys. Pending actions are ordered first as secondary keys; a choice task
-draws its primary key filled and the rest secondary, and a destructive action (which must carry
-its confirmation) as a danger entry. When the viewer's own actions hold an awaited key, the
+escape action; a moves task lists this step's moves, each with its own standing
+(`hostActionTask(key)` is one awaited move, `hostMovesTask(moves)` the general form).
+`resolveHostTaskView` validates these references, a repeated move, more than one awaited move,
+unique pending keys and step progress, and throws `InvariantError` with the game, phase, step,
+rule and keys. The host section of the action zone shows the task's message, note and steps
+above its keys. Pending actions are ordered first as secondary keys; each move is drawn by its
+standing through `ROLE_OF_STANDING` (awaited filled, emphasized tonal, the rest secondary), and a
+destructive action (which must carry its confirmation) as a danger entry. A host action that
+declares a lookup `slot` and is not a move of this step (Werewolf's 昨夜信息 once read) stands in
+the lookup bar's record cell. When the viewer's own actions hold an awaited key, the
 host's filled key steps down to secondary, so the zone has one filled key. Host commands
 stay in `hostManagement`, never in the player's actions: the task's actions stand in the zone
 and the rest of the inventory in the menu's room, host and danger sections. A host group
@@ -407,9 +411,8 @@ platform: the game turns state into a declarative `RoomReviewDocument` (closed b
 vocabulary; the game writes every fact, the platform owns the review title, share title and
 generated-by footer in `reviewCopy.ts`); `useRoomReview` resolves it for the viewer and
 returns the entry, `open`, `shareAll` and the overlay (dialog, hidden export stage, share
-progress). Surfaces render the entry only through `buildReviewBottomButton` (audience `anyone`;
-non-Werewolf games reach it through `buildViewerReviewBottomButtons`, which omits it for the
-host) and `buildReviewHostAction` (sheet key `review`); a game never writes review JSX, a share
+progress). Surfaces render the entry only through `buildReviewBottomButton` (audience `anyone`,
+every viewer including the host, the lookup bar's review cell); a game never writes review JSX, a share
 pipeline, or its own export dialog. Availability is the game's: `notEnded` renders no entry,
 `notPermitted` renders it disabled with the reason, `available` carries the document, whether
 the viewer may export it, and an optional confirmation before opening. The dialog prints the
