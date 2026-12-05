@@ -27,7 +27,6 @@
   block-size: 100%;
   overflow: hidden;
   color: var(--reveal-paper);
-  container-type: inline-size;
 }
 
 .identity-reveal-scene {
@@ -76,23 +75,17 @@
   opacity: 0.35;
 }
 
-/*
- * The fixed layout: the 390px design, centred. On a narrower screen the whole stage scales down
- * about its centre (the reveal's width over the design width, `cqi` of `.identity-reveal`), so
- * every part keeps the design's place and proportion and no text rewraps; from 390px up it is
- * drawn at its own size.
- */
+/* The fixed layout: the 390px design, centred, shrinking on a narrower screen. */
 .identity-reveal-stage {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: calc(50% - var(--size-identity-reveal-stage-width) / 2);
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: var(--space-large);
-  inline-size: var(--size-identity-reveal-stage-width);
+  inline-size: min(100%, var(--size-identity-reveal-stage-width));
+  block-size: 100%;
+  margin-inline: auto;
   padding-block: var(--space-large);
-  scale: min(1, 100cqi / var(--size-identity-reveal-stage-width));
 }
 
 .identity-reveal-top {
