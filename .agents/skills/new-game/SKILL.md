@@ -221,8 +221,8 @@ corepack pnpm --filter @game-judge/web run typecheck
 corepack pnpm --filter @game-judge/api-worker run typecheck
 corepack pnpm --filter @game-judge/game-engine run test src/games/<gameId> src/platform/__tests__/engineSkeleton.contract.test.ts src/platform/__tests__/gameRegistry.contract.test.ts src/platform/__tests__/phaseDeadlineVariants.contract.test.ts src/platform/engine/__tests__/capabilities.contract.test.ts
 corepack pnpm --filter @game-judge/api-worker run test src/games/<gameId> src/games/__tests__/catalog.test.ts
-corepack pnpm --filter @game-judge/web run test src/games/<gameId> src/__tests__/roomReview.contract.test.ts src/__tests__/roomGuidanceMatrix.contract.test.ts src/games/__tests__/homeProductionFilter.contract.test.ts
-corepack pnpm run test contracts/architecture.contract.test.ts contracts/ciE2eCoverage.contract.test.ts contracts/d1Catalog.contract.test.ts contracts/d1MigrationRules.contract.test.ts
+corepack pnpm --filter @game-judge/web run test src/games/<gameId> src/__tests__/roomReview.contract.test.ts src/__tests__/roomGuidanceMatrix.contract.test.ts src/__tests__/revealArtCoverage.contract.test.ts src/games/__tests__/homeProductionFilter.contract.test.ts
+corepack pnpm run test contracts/architecture.contract.test.ts contracts/ciE2eCoverage.contract.test.ts contracts/d1Catalog.contract.test.ts contracts/d1MigrationRules.contract.test.ts contracts/revealArtOwnership.contract.test.ts
 corepack pnpm run knip
 ```
 

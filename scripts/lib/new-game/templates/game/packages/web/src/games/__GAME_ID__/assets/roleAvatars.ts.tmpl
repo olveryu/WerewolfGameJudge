@@ -1,14 +1,18 @@
 /**
  * __GAME_DISPLAY_NAME__ role-card image registry: the compressed 512px WebP portraits.
  *
- * TODO(gameplay): 身份构成定稿后，把每个身份的立绘放进 `assets/avatars/web/`
- * 并在这里登记（例如 `import example from '../../../../../../assets/avatars/web/example.webp'`）；
+ * 每个身份都静态 import 本游戏自己的立绘文件：文件不存在时 vite/vitest 解析 import 即失败
+ * （tsc 拦不住 `*.webp` 通配声明），不会静默借别家的图。骨架的占位身份用带游戏 id 前缀的
+ * `assets/avatars/web/__GAME_ID__-<占位 id>.webp`（共享扁平目录，前缀防止撞上别家同名文件），
+ * 生成报告里列出了必须补的文件。
+ * TODO(gameplay): 身份构成定稿后，把每个身份的立绘放进 `assets/avatars/web/`（同样带本游戏
+ * id 前缀，如 `__GAME_ID__-<身份 id>.webp`）并在这里静态 import 登记，换掉占位文件；
  * `getBoardRolePortraits` 只返回公开板子上可能出现的身份，绝不读玩家的秘密分配。
  * 进房间时由共享 `useRoomImagePreload` 一次预加载（见 `use__GAME_PASCAL__RoomState`）。
  * 立绘定稿后，再像其他游戏一样导出
  * `__GAME_UPPER___ROLE_PORTRAIT_IMAGES = rolePortraitPool('__GAME_ID__', …_ROLE_IMAGE_MAP)`，
  * 把 `packages/web/src/games/catalog.ts` 本游戏条目生成的 `rolePortraits: []` 换成它：扭蛋
- * 卡包封面从那里抽。占位图期间保持 `[]`，免得卡包抽到空白立绘（该字段必填，不会漏）。
+ * 卡包封面从那里抽。占位身份期间保持 `[]`，免得卡包抽到占位立绘（该字段必填，不会漏）。
  */
 //#cap identityViewing
 import {
@@ -27,15 +31,13 @@ import { __GAME_UPPER___TODO_NIGHT_ROLE } from '@game-judge/game-engine/games/__
 import type { RolePortraitImage } from '@/components/RolePortrait';
 
 //#cap identityViewing
-import placeholder from '../../../../../../assets/avatars/web/blank.webp';
+import todoIdentityPortrait from '../../../../../../assets/avatars/web/__GAME_ID__-todo.webp';
 //#end
-//#cap !identityViewing
 //#cap sharedSteps
-import placeholder from '../../../../../../assets/avatars/web/blank.webp';
-//#end
+import todoNightRolePortrait from '../../../../../../assets/avatars/web/__GAME_ID__-todoNightRole.webp';
 //#end
 
-/** Resolve known role IDs to registered portraits; the skeleton uses the shared blank asset. */
+/** Resolve known role IDs to this game's registered portraits; an unregistered id throws. */
 export function getRoleAvatar(roleId: string): string {
   const url = __GAME_UPPER___ROLE_IMAGE_MAP[roleId];
   if (url === undefined) throw new Error(`Missing portrait for role ${roleId}`);
@@ -55,10 +57,10 @@ export function getBoardRolePortraits(): readonly string[] {
 /** TODO(gameplay): 身份构成定稿后登记每个身份的立绘地址。 */
 const __GAME_UPPER___ROLE_IMAGE_MAP: Readonly<Record<string, string>> = {
 //#cap identityViewing
-  [__GAME_UPPER___TODO_IDENTITY]: placeholder,
+  [__GAME_UPPER___TODO_IDENTITY]: todoIdentityPortrait,
 //#end
 //#cap sharedSteps
   // TODO(gameplay): the scaffold night step's portrait; register the approved step roles' art.
-  [__GAME_UPPER___TODO_NIGHT_ROLE]: placeholder,
+  [__GAME_UPPER___TODO_NIGHT_ROLE]: todoNightRolePortrait,
 //#end
 };

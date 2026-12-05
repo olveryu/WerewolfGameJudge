@@ -116,9 +116,17 @@ card with its public summary; play retains the existing workspace.
 Declare the public room-image list in `assets/roleAvatars.ts` and preload it
 through `useRoomImagePreload` in `use<Game>RoomState`; include other room art.
 Never derive public assets from a player's secret assignment. The role adapter
-resolves the same portrait registry that the room preloads;
-the placeholder identity has the shared blank portrait, and unknown identities
-fail explicitly. Reveal animation candidates come from public board sections,
+resolves the same portrait registry that the room preloads, and unknown
+identities fail explicitly. A game draws only its own art: the placeholder
+identity's portrait is the game's own `assets/avatars/web/<gameId>-todo.webp`
+(static import; a missing file fails vite/vitest resolution) and its reveal
+line art comes from the shared `getRevealLineart('<gameId>', id)`, which
+throws `[FAIL-FAST] Missing reveal line art …` at module load. The integration
+report lists the files to supply; `contracts/revealArtOwnership.contract.test.ts`
+forbids naming another game's line art folder or importing a portrait another
+game imports, and `revealArtCoverage.contract.test.ts` (registered by the
+generator) checks every shown identity draws its own file.
+Reveal animation candidates come from public board sections,
 not privately dealt identities. Generated screen tests exercise all identity
 phases and public previews; the engine protocol test includes an all-bot game
 so reward eligibility cannot accidentally become an opening requirement.
