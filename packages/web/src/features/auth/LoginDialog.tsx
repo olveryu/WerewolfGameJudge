@@ -139,6 +139,7 @@ export function LoginOptions({
   const signInAnonymously = useSignInAnonymously();
   const isGuest = user?.isAnonymous === true;
   const signUpCaptionId = useId();
+  const signUpHintId = useId();
   const signInCaptionId = useId();
   const anonymousCaptionId = useId();
 
@@ -171,13 +172,19 @@ export function LoginOptions({
       </div>
 
       <div className="login-method">
-        <Button fullWidth aria-describedby={signUpCaptionId} onClick={() => onEmail(true)}>
+        <Button
+          fullWidth
+          aria-describedby={`${signUpCaptionId} ${signUpHintId}`}
+          onClick={() => onEmail(true)}
+        >
           <IconMailOutline aria-hidden />
           {isGuest ? '绑定邮箱' : '邮箱注册'}
         </Button>
-        <p id={signUpCaptionId} className="login-method-caption">
-          {isGuest ? '绑定后可累计成长与战绩' : '注册后可设置昵称和自定义头像'}
-          <span className="login-method-caption-hint">
+        <p className="login-method-caption">
+          <span id={signUpCaptionId}>
+            {isGuest ? '绑定后可累计成长与战绩' : '注册后可设置昵称和自定义头像'}
+          </span>
+          <span id={signUpHintId} className="login-method-caption-hint">
             <IconSparklesOutline aria-hidden /> 免验证，输入即注册
           </span>
         </p>
