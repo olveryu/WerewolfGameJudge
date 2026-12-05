@@ -1,7 +1,8 @@
 /**
  * The identity reveal's art set is complete and has nothing extra: every identity each game's
- * engine can show has its line art (and a background), every role card its 1024px portrait, and the
- * asset folders hold only files some identity draws. Lives here, not under features/room, because it reads every game.
+ * engine can show has its line art (and a background), every role card its 1024px portrait, and
+ * the asset folders hold only files some identity draws. Lives here, not under features/room,
+ * because it reads every game.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
