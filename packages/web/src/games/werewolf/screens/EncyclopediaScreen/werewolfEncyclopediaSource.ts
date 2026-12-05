@@ -47,7 +47,6 @@ export const WEREWOLF_ENCYCLOPEDIA_SOURCE: EncyclopediaRoleSource = {
       factionKey: FACTION_GROUP_KEY[spec.faction],
       factionLabel: getFactionName(roleId),
       factionColorKey: getFactionColorKey(roleId),
-      description: spec.description,
       searchText: `${spec.displayName}${spec.shortName}${spec.description}`,
       structuredFields: toWerewolfDescriptionFields(roleId),
       tags: spec.tags?.map((tag) => ({

@@ -22,7 +22,7 @@ import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait'
 import { TESTIDS } from '@/testids';
 import { assetLog, log } from '@/utils/logger';
 
-import type { DescriptionField } from '../../model/RevealRoleData';
+import type { RevealRoleData } from '../../model/RevealRoleData';
 import { IdentitySkillBox } from './IdentitySkillBox';
 import {
   INK_FOCUS,
@@ -65,10 +65,7 @@ export type RevealFace =
  * reaches the reveal (a disguise's id is its real identity) and no faction (anti-peek); the logs
  * name the shown art by its asset id.
  */
-export interface IdentityRevealRole {
-  readonly name: string;
-  readonly description: readonly DescriptionField[];
-}
+export type IdentityRevealRole = Pick<RevealRoleData, 'name' | 'description'>;
 
 export interface IdentityRevealDialogProps {
   readonly open: boolean;

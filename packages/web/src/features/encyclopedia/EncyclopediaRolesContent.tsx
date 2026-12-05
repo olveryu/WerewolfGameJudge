@@ -181,7 +181,7 @@ function EncyclopediaRoleIntro({
         alignment: entry.factionColorKey,
         portrait: entry.detailPortrait,
         factionName: entry.factionLabel,
-        description: entry.structuredFields.length > 0 ? entry.structuredFields : entry.description,
+        description: entry.structuredFields,
       }}
       onClose={onClose}
       subtitle={entry.subtitle}

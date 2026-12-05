@@ -1,4 +1,4 @@
-/** Role description layout: one single-clause field or none reads as centered text, more as sections. */
+/** Role description: one single-clause field is centered text, more are sections, none fails fast. */
 import { render, screen } from '@testing-library/react';
 
 import { RoleDescription } from '@/features/room/components/RoleCard';
@@ -13,7 +13,7 @@ const restriction: DescriptionField = {
 
 describe('RoleDescription', () => {
   it('renders a single field as the titled text, without its label', () => {
-    render(<RoleDescription fields={[skill]} fallbackText="无技能描述" title="技能介绍" />);
+    render(<RoleDescription fields={[skill]} title="技能介绍" />);
 
     expect(screen.getByRole('heading', { name: '技能介绍' })).toBeInTheDocument();
     expect(screen.getByTestId('skill')).toHaveTextContent('每晚袭击一名玩家');
@@ -22,26 +22,24 @@ describe('RoleDescription', () => {
 
   it('ignores empty fields when counting', () => {
     render(
-      <RoleDescription
-        fields={[skill, { label: '被动特性', content: '' }]}
-        fallbackText="无技能描述"
-        title="技能介绍"
-      />,
+      <RoleDescription fields={[skill, { label: '被动特性', content: '' }]} title="技能介绍" />,
     );
 
     expect(screen.getByRole('heading', { name: '技能介绍' })).toBeInTheDocument();
     expect(screen.queryByText('被动特性')).not.toBeInTheDocument();
   });
 
-  it('falls back to the plain text when no field has content', () => {
-    render(<RoleDescription fields={[]} fallbackText="单段介绍" title="身份" />);
+  it('fails fast when no field has content', () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-    expect(screen.getByRole('heading', { name: '身份' })).toBeInTheDocument();
-    expect(screen.getByText('单段介绍')).toBeInTheDocument();
+    expect(() =>
+      render(<RoleDescription fields={[{ label: '被动特性', content: '' }]} title="身份" />),
+    ).toThrow('[FAIL-FAST] role description "身份" has no filled field');
+    consoleError.mockRestore();
   });
 
   it('renders a single field holding several clauses as a labelled section with bullets', () => {
-    render(<RoleDescription fields={[restriction]} fallbackText="" title="技能介绍" />);
+    render(<RoleDescription fields={[restriction]} title="技能介绍" />);
 
     expect(screen.queryByRole('heading', { name: '技能介绍' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '限制条件' })).toBeInTheDocument();
@@ -52,7 +50,7 @@ describe('RoleDescription', () => {
   });
 
   it('renders two or more fields as labelled sections with semicolon bullets', () => {
-    render(<RoleDescription fields={[skill, restriction]} fallbackText="" title="技能介绍" />);
+    render(<RoleDescription fields={[skill, restriction]} title="技能介绍" />);
 
     expect(screen.queryByRole('heading', { name: '技能介绍' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '主动技能' })).toBeInTheDocument();

@@ -11,7 +11,7 @@ const ROLE = {
   name: '预言家',
   alignment: 'god',
   portrait: null,
-  description: '每晚查验一人',
+  description: [{ label: '主动技能', content: '每晚查验一人' }],
 } as const;
 
 describe('RoleIntroSheet', () => {
