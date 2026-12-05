@@ -24,10 +24,11 @@ const scripts = sources('.tsx');
 const sheets = sources('.css');
 
 describe('identity reveal contract', () => {
-  it('covers both components and both sheets', () => {
+  it('covers every component and both sheets', () => {
     expect(scripts.map((source) => source.file).sort()).toEqual([
       'IdentityRevealDialog.tsx',
       'IdentitySkillBox.tsx',
+      'RoleViewingReveal.tsx',
     ]);
     expect(sheets.map((source) => source.file).sort()).toEqual([
       'IdentityRevealDialog.css',

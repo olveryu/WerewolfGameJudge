@@ -1107,8 +1107,8 @@ for (const scenario of FEATURE_SCENARIOS) {
         readFixture(
           root,
           'packages/web/src/games/demoproto/room/components/DemoprotoIdentityReveal.tsx',
-        ).includes('entrance={viewing.entrance}'),
-        'the reveal plays the entrance useRoleViewing froze when it opened',
+        ).includes('<RoleViewingReveal'),
+        'the reveal runs on the one shared viewing-protocol reveal',
       );
       assert.ok(
         reviewHook.includes('...getBoardRevealArtUrls()'),

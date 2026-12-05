@@ -4,8 +4,7 @@
  */
 import type { AvalonRoleId } from '@game-judge/game-engine/games/avalon/public';
 
-import { IdentityRevealDialog } from '@/features/room/components/identityReveal/IdentityRevealDialog';
-import { useRevealHold } from '@/features/room/components/identityReveal/useRevealHold';
+import { RoleViewingReveal } from '@/features/room/components/identityReveal/RoleViewingReveal';
 import type { RoleViewing } from '@/features/room/controllers/useRoleViewing';
 import { TESTIDS } from '@/testids';
 
@@ -24,21 +23,13 @@ export function AvalonIdentityReveal({
   /** The effective seat; null while unseated. */
   readonly seat: number | null;
 }) {
-  const held = useRevealHold(viewing.isOpen, roleId, seat);
-  if (held.content === null) return null;
-  const reveal = toAvalonIdentityReveal(held.content.key);
   return (
-    <IdentityRevealDialog
-      open={held.open}
-      entrance={viewing.entrance}
-      role={reveal.role}
-      art={reveal.art}
-      face={reveal.face}
+    <RoleViewingReveal
+      viewing={viewing}
+      identity={roleId}
+      seat={seat}
+      toReveal={toAvalonIdentityReveal}
       gameType="avalon"
-      seat={held.content.seat}
-      acknowledgeBlocked={viewing.isPending || viewing.isConfirmationDisabled}
-      onAcknowledge={viewing.close}
-      onExitComplete={held.onExitComplete}
       testIds={REVEAL_TEST_IDS}
     />
   );
