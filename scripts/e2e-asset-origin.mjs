@@ -50,7 +50,15 @@ function corsHeaders(origin) {
 createServer((request, response) => {
   const origin = request.headers.origin;
   const { pathname } = new URL(request.url ?? '/', 'http://asset-origin.invalid');
-  const file = path.join(ROOT, decodeURIComponent(pathname));
+  let decoded;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    console.error(`[e2e-asset-origin] 400 malformed path ${pathname}`);
+    response.writeHead(400, corsHeaders(origin)).end();
+    return;
+  }
+  const file = path.join(ROOT, decoded);
   if (!file.startsWith(`${ROOT}${path.sep}`)) {
     response.writeHead(403, corsHeaders(origin)).end();
     return;

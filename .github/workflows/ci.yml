@@ -666,9 +666,8 @@ jobs:
     if: |
       always() &&
       needs.quality.result == 'success' &&
-      needs.lint.result == 'success' &&
-      needs.build-web.result == 'success'
-    needs: [quality, lint, build-web]
+      needs.lint.result == 'success'
+    needs: [quality, lint]
     uses: ./.github/workflows/e2e-run.yml
     with:
       specs: 'visual.spec.ts'
