@@ -9,7 +9,7 @@ import type {
   RoomProfileUpdate,
   RoomSeatProfile,
 } from '@game-judge/game-engine/platform/room/roster';
-import { resolveRandomAnimation } from '@game-judge/game-engine/product/rewards';
+import { resolveRandomPet } from '@game-judge/game-engine/product/rewards';
 
 import type {
   GameRoomAccountSnapshot,
@@ -166,7 +166,7 @@ export function createLinkRoomAccountCapability<
           patch.revealEffect === ''
             ? 'none'
             : patch.revealEffect === 'random'
-              ? resolveRandomAnimation(snapshot.identity.room.roomCode + snapshot.identity.userId)
+              ? resolveRandomPet(snapshot.identity.room.roomCode + snapshot.identity.userId)
               : patch.revealEffect,
       });
       return updateRoomProfile(profileContext, profile);

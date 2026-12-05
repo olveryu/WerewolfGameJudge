@@ -1,9 +1,8 @@
 /**
- * Seat pet registry: one spec loader per catalog role reveal effect id, since the previous
- * client keyed each companion by the equipped reveal effect. Code is statically imported; specs
- * are prepared and cached on demand. The map is exhaustive; preparation checks the spec's id.
+ * Seat pet registry: one spec loader per catalog pet id (the id the player equips). Code is
+ * statically imported; specs are prepared and cached on demand. The map is exhaustive; preparation checks the spec's id.
  */
-import type { RoleRevealEffectId } from '@game-judge/game-engine/product/rewards';
+import type { PetId } from '@game-judge/game-engine/product/rewards';
 
 import type { DecorationSpec } from '@/scene/decoration';
 
@@ -22,7 +21,7 @@ import { scratchCatPet } from './scratchCat';
 import { sealBeastPet } from './sealBeast';
 import { vortexEyePet } from './vortexEye';
 
-const PET_LOADERS: Record<RoleRevealEffectId, () => Promise<DecorationSpec>> = {
+const PET_LOADERS: Record<PetId, () => Promise<DecorationSpec>> = {
   fateDecree: async () => nightRavenPet,
   fateReweave: async () => starShuttlePet,
   oceanPearl: async () => pearlRayPet,
@@ -41,13 +40,13 @@ const PET_LOADERS: Record<RoleRevealEffectId, () => Promise<DecorationSpec>> = {
   vortexCollapse: async () => vortexEyePet,
 };
 
-const loadedPets = new Map<RoleRevealEffectId, Promise<DecorationSpec>>();
+const loadedPets = new Map<PetId, Promise<DecorationSpec>>();
 
 /**
- * The pet of reveal effect `id`, loaded once and shared (a stable promise for `use()`). Rejects
+ * The pet `id`, loaded once and shared (a stable promise for `use()`). Rejects
  * when preparation fails or the spec is registered under another id.
  */
-export function loadPetSpec(id: RoleRevealEffectId): Promise<DecorationSpec> {
+export function loadPetSpec(id: PetId): Promise<DecorationSpec> {
   let spec = loadedPets.get(id);
   if (!spec) {
     spec = PET_LOADERS[id]().then((loaded) => {

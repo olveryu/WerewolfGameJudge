@@ -200,8 +200,8 @@ function BenchSeatBoard({ searchParams }: { searchParams: URLSearchParams }) {
  * Scene-layer benchmark: a 12-seat board with DOM seats and PixiJS decorations, used by
  * `scripts/scene-bench.mjs` and for side-by-side checks on devices. `?fps=30` caps the stage;
  * `?frames=id1,id2` and `?flairs=id3,id4` pick the decorations; `?board` shows one real room
- * seat instead (see `BenchSeatBoard`); `?thumb=<kind>:<id>&size=<px>[&effectScale=<n>]` shows one reward preview tile to bake (see
- * `RewardThumbBench`).
+ * seat instead (see `BenchSeatBoard`); `?thumb=<kind>:<id>&size=<px>[&effectScale=<n>]` shows
+ * one reward preview tile to bake (see `RewardThumbBench`).
  */
 export function SceneBench() {
   const [searchParams] = useSearchParams();

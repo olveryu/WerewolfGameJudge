@@ -217,14 +217,14 @@ const avatarIds = extractIds('AVATAR_IDS');
 const frameIds = extractIds('FRAME_IDS');
 const flairIds = extractIds('SEAT_FLAIR_IDS');
 const nameStyleIds = extractIds('NAME_STYLE_IDS');
-const effectIds = extractIds('ROLE_REVEAL_EFFECT_IDS');
+const petIds = extractIds('PET_IDS');
 const seatAnimationIds = extractIds('SEAT_ANIMATION_IDS');
 const allIds = [
   ...avatarIds,
   ...frameIds,
   ...flairIds,
   ...nameStyleIds,
-  ...effectIds,
+  ...petIds,
   ...seatAnimationIds,
 ];
 if (new Set(allIds).size !== allIds.length) {
@@ -232,7 +232,7 @@ if (new Set(allIds).size !== allIds.length) {
 }
 
 console.log(
-  `Parsed ${avatarIds.length} avatars, ${frameIds.length} frames, ${flairIds.length} flairs, ${nameStyleIds.length} nameStyles, ${effectIds.length} effects, ${seatAnimationIds.length} seatAnimations (${allIds.length} total)`,
+  `Parsed ${avatarIds.length} avatars, ${frameIds.length} frames, ${flairIds.length} flairs, ${nameStyleIds.length} nameStyles, ${petIds.length} pets, ${seatAnimationIds.length} seatAnimations (${allIds.length} total)`,
 );
 
 // ── 生成 SQL ────────────────────────────────────────────────────────────────

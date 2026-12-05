@@ -204,7 +204,7 @@ packages/
 │       │       ├── catalog.ts
 │       │       ├── earnings.ts
 │       │       ├── gacha.ts
-│       │       ├── revealAnimation.ts
+│       │       ├── randomPet.ts
 │       │       └── unlocks.ts
 │       └── index.ts
 │

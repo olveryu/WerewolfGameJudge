@@ -7,7 +7,7 @@
  */
 import {
   type FrameId,
-  type RoleRevealEffectId,
+  type PetId,
   SEAT_ANIMATION_IDS,
   SEAT_FLAIR_IDS,
 } from '@game-judge/game-engine/product/rewards';
@@ -90,8 +90,8 @@ export function loadFrameStillUrl(id: FrameId): Promise<string> {
   );
 }
 
-/** The SVG still of a role reveal effect's seat pet. */
-export function loadPetStillUrl(id: RoleRevealEffectId): Promise<string> {
+/** The SVG still of a seat pet. */
+export function loadPetStillUrl(id: PetId): Promise<string> {
   return cachedStill(`pet:${id}`, async () =>
     decorationStillUrl(await loadPetSpec(id), SVG_STILL_SIZE),
   );

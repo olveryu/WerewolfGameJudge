@@ -3,7 +3,7 @@
  * pack opening's tilting cards show it where the live stage cannot follow — and the
  * still is a well-formed SVG document that draws something.
  */
-import { FRAME_IDS, ROLE_REVEAL_EFFECT_IDS } from '@game-judge/game-engine/product/rewards';
+import { FRAME_IDS, PET_IDS } from '@game-judge/game-engine/product/rewards';
 
 import { decorationStillUrl } from '@/scene/decorationStill';
 import { loadFrameSpec } from '@/scene/frames/registry';
@@ -27,7 +27,7 @@ describe('decoration stills', () => {
     expectDrawnSvg(decorationStillUrl(await loadFrameSpec(id), STILL_SIZE));
   });
 
-  it.each([...ROLE_REVEAL_EFFECT_IDS])('pet %s has a still', async (id) => {
+  it.each([...PET_IDS])('pet %s has a still', async (id) => {
     expectDrawnSvg(decorationStillUrl(await loadPetSpec(id), STILL_SIZE));
   });
 });

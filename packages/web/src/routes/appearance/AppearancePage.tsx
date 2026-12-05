@@ -97,7 +97,7 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, retry }: Appearan
   const state = useAppearanceState({ user, unlockedIds, productUi });
   const save = useAppearanceSave({
     ...state,
-    heroEffectOptionLabel: state.heroEffectPresentation.label,
+    heroPetOptionLabel: state.heroPetPresentation.label,
     updateProfile: (patch) => updateProfile.mutateAsync(patch),
     uploadAvatar: (file) => uploadAvatar.mutateAsync(file),
     refreshUser,
@@ -134,8 +134,8 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, retry }: Appearan
                 sceneHostRef={sceneHostRef}
                 scrollRootRef={scrollRootRef}
                 saving={save.saving}
-                onEquip={() => void save.handleEquipEffect()}
-                onEquipUnavailable={save.handleEquipEffectUnavailable}
+                onEquip={() => void save.handleEquipPet()}
+                onEquipUnavailable={save.handleEquipPetUnavailable}
               />
             ) : (
               <HeroPreview
@@ -235,8 +235,8 @@ function AppearanceSession() {
 }
 
 /**
- * Appearance: pick an avatar (or upload a custom one), frame, seat flair, name style, reveal
- * effect and seat entrance, previewed with the room's own scene code. The preview, category tabs
+ * Appearance: pick an avatar (or upload a custom one), frame, seat flair, name style, seat pet
+ * and seat entrance, previewed with the room's own scene code. The preview, category tabs
  * and rarity filter stay in place while the grid scrolls (on short screens the whole page
  * scrolls), and nothing above the grid changes height once loaded. Opened from a room
  * (`/appearance/:roomCode`), it returns to that room's settings and applies saves to the room.

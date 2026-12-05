@@ -18,7 +18,7 @@ import IconCheckmark from '~icons/ion/checkmark';
 import IconCloseCircleOutline from '~icons/ion/close-circle-outline';
 import IconLockClosed from '~icons/ion/lock-closed';
 
-import type { CosmeticGridItem, EffectGridItem } from './types';
+import type { CosmeticGridItem, PetGridItem } from './types';
 import type { AppearanceState } from './useAppearanceState';
 
 /** Locked items are dimmed, as in the previous client. */
@@ -339,18 +339,18 @@ function NameStyleGrid({ state }: Pick<PickerPanelProps, 'state'>) {
   ));
 }
 
-function EffectGrid({ state }: Pick<PickerPanelProps, 'state'>) {
-  return state.effectGrid.map((item: EffectGridItem) => (
+function PetGrid({ state }: Pick<PickerPanelProps, 'state'>) {
+  return state.petGrid.map((item: PetGridItem) => (
     <PickerCell
       key={item.id}
       label={itemLabel(item)}
       caption={item.name}
       unlocked={item.unlocked}
       rarity={item.rarity}
-      isSelected={state.selectedEffect === item.id}
-      showActive={item.isActive && state.selectedEffect === null}
-      showCheck={item.isActive && state.selectedEffect !== item.id}
-      onPress={() => state.handleSelectEffect(item.id)}
+      isSelected={state.selectedPet === item.id}
+      showActive={item.isActive && state.selectedPet === null}
+      showCheck={item.isActive && state.selectedPet !== item.id}
+      onPress={() => state.handleSelectPet(item.id)}
     >
       <span className="appearance-cell-icon" data-locked={!item.unlocked}>
         <IonIcon name={item.icon} />
@@ -414,7 +414,7 @@ export function AppearancePickerGrid(props: PickerPanelProps) {
     case 'effect':
       return (
         <div className="appearance-grid">
-          <EffectGrid state={state} />
+          <PetGrid state={state} />
         </div>
       );
     case 'seatAnimation':

@@ -57,15 +57,16 @@ export interface RevealRoleData {
   readonly name: string;
   /** 阵营（用于视觉主题） */
   readonly alignment: RevealAlignment;
-  /** 立绘；null 表示这个角色没有立绘，卡面显示占位块。 */
-  readonly portrait: RolePortraitImage | null;
-  /** 无立绘时的占位文字，缺省为显示名的首字。 */
-  readonly placeholderText?: string;
   /**
-   * 角色描述：结构化字段数组，或简单字符串。
-   * 结构化：狼人杀/阿瓦隆多字段；简单：单段文本（居中显示）。
+   * 立绘；null 表示这个身份没有立绘（百宝箱房主自定义的身份、瞎掰王观战视角），
+   * 卡面显示显示名首字的占位块。
    */
-  readonly description?: readonly DescriptionField[] | string;
+  readonly portrait: RolePortraitImage | null;
+  /**
+   * 角色描述：分节字段，至少一节有内容。各游戏在适配器里经共享字段表
+   * （`roleDescriptionFields.ts`）或直接构造给出；只有一节且只有一句时居中显示。
+   */
+  readonly description: readonly DescriptionField[];
   /** 阵营名（显示用，如"好人"/"坏人"） */
   readonly factionName?: string;
 }

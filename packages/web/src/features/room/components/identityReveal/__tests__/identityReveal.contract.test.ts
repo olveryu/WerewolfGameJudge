@@ -9,6 +9,8 @@
  *   leaves, and its text wraps there (small phones are not a design target, packages/web/AGENTS.md).
  * - The card is dealt from the deck: the deck's place and the deal's start are one pair, on the
  *   card's own row, never a screen size.
+ * - The name plate holds one line: an undercover word (up to 16 characters) never reaches it; the
+ *   word card's plate is the constant 「你的词」 and the word wraps in the left column.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -166,5 +168,13 @@ describe('identity reveal contract', () => {
       expect(word).not.toMatch(/white-space\s*:\s*nowrap/);
       expect(declaration(word, 'overflow-wrap')).toBe('anywhere');
     });
+  });
+
+  it('never puts an undercover word on the one-line plate', () => {
+    const dialog = readFileSync(join(DIR, 'IdentityRevealDialog.tsx'), 'utf-8');
+    expect(dialog).toMatch(/const WORD_CARD_PLATE = '你的词';/);
+    expect(dialog).toMatch(/plate: WORD_CARD_PLATE,/);
+    expect(dialog).not.toMatch(/plate: face\.word/);
+    expect(declaration(block('.identity-reveal-plate'), 'white-space')).toBe('nowrap');
   });
 });

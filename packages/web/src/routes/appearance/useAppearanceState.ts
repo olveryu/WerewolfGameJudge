@@ -1,11 +1,12 @@
 /** Appearance page draft state: current items, the draft selection, grids and press handlers. */
+import type { PetSelection } from '@game-judge/game-engine/product/rewards';
 import {
   getItemRarity,
   getUnlockedAvatars,
   isFlairUnlocked,
   isFrameUnlocked,
   isNameStyleUnlocked,
-  isRoleRevealEffectUnlocked,
+  isPetUnlocked,
   isSeatAnimationUnlocked,
   type Rarity,
 } from '@game-judge/game-engine/product/rewards';
@@ -16,15 +17,14 @@ import type { User } from '@/contexts/AuthContext';
 import type { CosmeticTab, RarityFilter } from '@/features/product/components/CosmeticTabs';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
 import { FRAME_NAMES } from '@/features/product/model/cosmeticNames';
-import type { RevealEffectSelectionId } from '@/features/product/model/GameProductUi';
 import { showNoticeToast } from '@/utils/alertPresets';
 
 import {
   buildAvatarGridData,
-  buildEffectGridData,
   buildFlairGridData,
   buildFrameGridData,
   buildNameStyleGridData,
+  buildPetGridData,
   buildSeatAnimationGridData,
   filterAvatarGridData,
   filterGridDataByRarity,
@@ -71,7 +71,7 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
   const currentFrameId = user?.avatarFrame ?? null;
   const currentFlairId = user?.seatFlair ?? null;
   const currentNameStyleId = user?.nameStyle ?? null;
-  const currentEquippedEffect = user?.equippedEffect ?? null;
+  const currentEquippedPet = user?.equippedEffect ?? null;
   const currentSeatAnimationId = user?.seatAnimation ?? null;
 
   const [selected, setSelected] = useState<Selection>(null);
@@ -79,7 +79,7 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
   const [selectedFrame, setSelectedFrame] = useState<Selection>(null);
   const [selectedFlair, setSelectedFlair] = useState<Selection>(null);
   const [selectedNameStyle, setSelectedNameStyle] = useState<Selection>(null);
-  const [selectedEffect, setSelectedEffect] = useState<RevealEffectSelectionId | null>(null);
+  const [selectedPet, setSelectedPet] = useState<PetSelection | null>(null);
   const [selectedSeatAnimation, setSelectedSeatAnimation] = useState<Selection>(null);
   const [activeTab, setActiveTab] = useState<CosmeticTab>('avatar');
   const [rarityFilter, setRarityFilter] = useState<RarityFilter>('all');
@@ -101,9 +101,9 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
     () => buildNameStyleGridData(unlockedIds, currentNameStyleId),
     [unlockedIds, currentNameStyleId],
   );
-  const effectGrid = useMemo(
-    () => buildEffectGridData(productUi, unlockedIds, currentEquippedEffect),
-    [productUi, unlockedIds, currentEquippedEffect],
+  const petGrid = useMemo(
+    () => buildPetGridData(productUi, unlockedIds, currentEquippedPet),
+    [productUi, unlockedIds, currentEquippedPet],
   );
   const seatAnimationGrid = useMemo(
     () => buildSeatAnimationGridData(unlockedIds, currentSeatAnimationId),
@@ -129,18 +129,17 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
     selectedFrame !== null ||
     selectedFlair !== null ||
     selectedNameStyle !== null ||
-    selectedEffect !== null ||
+    selectedPet !== null ||
     selectedSeatAnimation !== null;
 
-  const heroEffectId: RevealEffectSelectionId =
-    selectedEffect ?? effectGrid.find((item) => item.isActive)?.id ?? 'none';
-  const heroEffectPresentation = productUi.getPetPresentation(heroEffectId);
-  const isConcreteEffect = heroEffectId !== 'none' && heroEffectId !== 'random';
-  const heroEffectRarity: Rarity | null = isConcreteEffect ? getItemRarity(heroEffectId) : null;
-  const heroEffectUnlocked =
-    !isConcreteEffect || isRoleRevealEffectUnlocked(heroEffectId, unlockedIds);
-  const heroEffectIsEquipped =
-    heroEffectId === currentEquippedEffect || (heroEffectId === 'none' && !currentEquippedEffect);
+  const heroPetId: PetSelection =
+    selectedPet ?? petGrid.find((item) => item.isActive)?.id ?? 'none';
+  const heroPetPresentation = productUi.getPetPresentation(heroPetId);
+  const isConcretePet = heroPetId !== 'none' && heroPetId !== 'random';
+  const heroPetRarity: Rarity | null = isConcretePet ? getItemRarity(heroPetId) : null;
+  const heroPetUnlocked = !isConcretePet || isPetUnlocked(heroPetId, unlockedIds);
+  const heroPetIsEquipped =
+    heroPetId === currentEquippedPet || (heroPetId === 'none' && !currentEquippedPet);
 
   const handleSelectAvatar = (cellId: string) => {
     if (readOnly) return;
@@ -151,9 +150,9 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
     setSelected(cellId);
   };
 
-  const handleSelectEffect = (id: RevealEffectSelectionId) => {
+  const handleSelectPet = (id: PetSelection) => {
     if (readOnly) return;
-    setSelectedEffect(id);
+    setSelectedPet(id);
   };
 
   const handleChangeTab = (tab: CosmeticTab) => {
@@ -172,7 +171,7 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
     selectedFrame,
     selectedFlair,
     selectedNameStyle,
-    selectedEffect,
+    selectedPet,
     selectedSeatAnimation,
     hasSelection,
     previewAvatarUrl,
@@ -187,13 +186,13 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
     frameGrid: filterGridDataByRarity(frameGrid, rarityFilter),
     flairGrid: filterGridDataByRarity(flairGrid, rarityFilter),
     nameStyleGrid: filterGridDataByRarity(nameStyleGrid, rarityFilter),
-    effectGrid: filterGridDataByRarity(effectGrid, rarityFilter),
+    petGrid: filterGridDataByRarity(petGrid, rarityFilter),
     seatAnimationGrid: filterGridDataByRarity(seatAnimationGrid, rarityFilter),
-    heroEffectId,
-    heroEffectPresentation,
-    heroEffectRarity,
-    heroEffectUnlocked,
-    heroEffectIsEquipped,
+    heroPetId,
+    heroPetPresentation,
+    heroPetRarity,
+    heroPetUnlocked,
+    heroPetIsEquipped,
     handleSelectAvatar,
     handleSelectFrame: makeItemPress(
       readOnly,
@@ -215,7 +214,7 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
       (id) => isSeatAnimationUnlocked(id, unlockedIds),
       setSelectedSeatAnimation,
     ),
-    handleSelectEffect,
+    handleSelectPet,
     handleChangeTab,
     setRarityFilter,
     setPreviewAvatarId,

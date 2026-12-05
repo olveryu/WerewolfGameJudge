@@ -9,7 +9,7 @@ import { __GAME_UPPER___TODO_IDENTITY } from '@game-judge/game-engine/games/__GA
 
 import type { IdentityRevealDialogProps } from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import type { BoardInfoSection } from '@/features/room/model/BoardInfoSection';
-import type { DescriptionField, RevealRoleData } from '@/features/room/model/RevealRoleData';
+import type { RevealRoleData } from '@/features/room/model/RevealRoleData';
 import { toRoleDescriptionFields } from '@/features/room/model/roleDescriptionFields';
 
 import { getRevealArt } from '../assets/revealArt';
@@ -30,9 +30,7 @@ export function create__GAME_PASCAL__BoardInfoSections(playerCount: number): rea
 }
 
 /** 本游戏身份的展示数据：介绍按节给出，开牌与公开预览读同一份。 */
-function toIdentityRole(
-  identity: string,
-): RevealRoleData & { readonly description: readonly DescriptionField[] } {
+function toIdentityRole(identity: string): RevealRoleData {
   if (identity === __GAME_UPPER___TODO_IDENTITY) {
     return {
       id: identity,

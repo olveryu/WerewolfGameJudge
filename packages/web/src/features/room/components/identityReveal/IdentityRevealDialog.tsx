@@ -22,7 +22,7 @@ import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait'
 import { TESTIDS } from '@/testids';
 import { assetLog, log } from '@/utils/logger';
 
-import type { DescriptionField } from '../../model/RevealRoleData';
+import type { RevealRoleData } from '../../model/RevealRoleData';
 import { IdentitySkillBox } from './IdentitySkillBox';
 import {
   INK_FOCUS,
@@ -65,10 +65,7 @@ export type RevealFace =
  * reaches the reveal (a disguise's id is its real identity) and no faction (anti-peek); the logs
  * name the shown art by its asset id.
  */
-export interface IdentityRevealRole {
-  readonly name: string;
-  readonly description: readonly DescriptionField[];
-}
+export type IdentityRevealRole = Pick<RevealRoleData, 'name' | 'description'>;
 
 export interface IdentityRevealDialogProps {
   readonly open: boolean;
@@ -84,12 +81,22 @@ export interface IdentityRevealDialogProps {
   readonly acknowledgeBlocked: boolean;
   readonly onAcknowledge: () => void;
   readonly onExitComplete: () => void;
-  /** The e2e handles each game already uses: the dialog surface and the name plate. */
+  /**
+   * The e2e handles each game already uses: the dialog surface and the identity's text — a role's
+   * name on the plate, an undercover word in the left column (its plate only says 「你的词」).
+   */
   readonly testIds: { readonly dialog: string; readonly name: string };
 }
 
 /** The blank's word: it has none, and knows it. */
 const BLANK_WORD = '你是白板';
+
+/**
+ * The undercover word card's plate: the card is named, never the word. A word runs to 16
+ * characters and the 208px card holds about five on one line, so the word lives only in the left
+ * column, which wraps it; every word card looks the same whatever the word's length.
+ */
+const WORD_CARD_PLATE = '你的词';
 
 /** A word longer than this takes the smaller size in the 142px left column. */
 const LONG_WORD_LENGTH = 3;
@@ -97,6 +104,8 @@ const LONG_WORD_LENGTH = 3;
 interface FaceText {
   /** The name plate on the card, the dialog's name. */
   readonly plate: string;
+  /** The identity's e2e handle on the plate, or null when a row carries it. */
+  readonly plateTestId: string | null;
   /** The ink title over the bloom. */
   readonly title: string;
   /** The no-art glyph on an undercover card. */
@@ -109,6 +118,8 @@ interface InfoRow {
   readonly value: string;
   readonly emphasis: 'plain' | 'word' | 'long-word';
   readonly testId: string | null;
+  /** The row that describes the dialog (aria-describedby) when the plate does not say it. */
+  readonly describesDialog: boolean;
 }
 
 function wordEmphasis(word: string): InfoRow['emphasis'] {
@@ -123,16 +134,23 @@ function takeoverRow(takeover: boolean, seat: number): readonly InfoRow[] {
           value: `正在接管 ${seat + 1} 号 · 机器人`,
           emphasis: 'plain',
           testId: null,
+          describesDialog: false,
         },
       ]
     : [];
 }
 
-function toFaceText(face: RevealFace, role: IdentityRevealRole, seat: number): FaceText {
+function toFaceText(
+  face: RevealFace,
+  role: IdentityRevealRole,
+  seat: number,
+  nameTestId: string,
+): FaceText {
   switch (face.kind) {
     case 'role':
       return {
         plate: role.name,
+        plateTestId: nameTestId,
         title: role.name,
         glyph: null,
         rows: face.details.map((detail) => ({
@@ -140,27 +158,43 @@ function toFaceText(face: RevealFace, role: IdentityRevealRole, seat: number): F
           value: detail.value,
           emphasis: 'plain',
           testId: detail.valueTestId,
+          describesDialog: false,
         })),
       };
     case 'undercoverWord':
       return {
-        plate: face.word,
+        plate: WORD_CARD_PLATE,
+        plateTestId: null,
         title: '你的词',
         glyph: '?',
         rows: [
-          { label: '身份', value: '?', emphasis: 'plain', testId: null },
-          { label: '你的词', value: face.word, emphasis: wordEmphasis(face.word), testId: null },
+          { label: '身份', value: '?', emphasis: 'plain', testId: null, describesDialog: false },
+          {
+            label: '你的词',
+            value: face.word,
+            emphasis: wordEmphasis(face.word),
+            testId: nameTestId,
+            // The plate only names the card; the word is what the dialog tells.
+            describesDialog: true,
+          },
           ...takeoverRow(face.takeover, seat),
         ],
       };
     case 'undercoverBlank':
       return {
         plate: BLANK_WORD,
+        plateTestId: null,
         title: '你的词',
         glyph: '白',
         rows: [
-          { label: '身份', value: '白板', emphasis: 'plain', testId: null },
-          { label: '你的词', value: BLANK_WORD, emphasis: 'long-word', testId: null },
+          { label: '身份', value: '白板', emphasis: 'plain', testId: null, describesDialog: false },
+          {
+            label: '你的词',
+            value: BLANK_WORD,
+            emphasis: 'long-word',
+            testId: nameTestId,
+            describesDialog: false,
+          },
           ...takeoverRow(face.takeover, seat),
         ],
       };
@@ -405,7 +439,7 @@ function IdentityRevealScene({
   const ready = useRevealArtReady(art, entrance, gameType);
   const [confirmEnabled, setConfirmEnabled] = useState(entrance === 'review');
   const acknowledgedRef = useRef(false);
-  const text = toFaceText(face, role, seat);
+  const text = toFaceText(face, role, seat, testIds.name);
 
   // When the reveal opened, read after commit and only for the log below. `performance.now()`
   // shares its time origin with `document.timeline`, the clock the keyframes run on.
@@ -430,7 +464,7 @@ function IdentityRevealScene({
   };
 
   const acknowledge = () => {
-    if (!confirmEnabled) return;
+    if (!confirmEnabled || acknowledgeBlocked) return;
     acknowledgedRef.current = true;
     onAcknowledge();
   };
@@ -450,9 +484,8 @@ function IdentityRevealScene({
       <div className="identity-reveal-stage">
         <div className="identity-reveal-top">
           <dl className="identity-reveal-info">
-            {text.rows.map((row, index) => (
-              <div key={row.label} className="identity-reveal-info-row">
-                <dt style={{ '--identity-reveal-order': index * 2 }}>{row.label}</dt>
+            {text.rows.map((row, index) => {
+              const value = (
                 <dd
                   data-emphasis={row.emphasis}
                   data-testid={row.testId}
@@ -460,8 +493,18 @@ function IdentityRevealScene({
                 >
                   {row.value}
                 </dd>
-              </div>
-            ))}
+              );
+              return (
+                <div key={row.label} className="identity-reveal-info-row">
+                  <dt style={{ '--identity-reveal-order': index * 2 }}>{row.label}</dt>
+                  {row.describesDialog ? (
+                    <AppDialog.Description asChild>{value}</AppDialog.Description>
+                  ) : (
+                    value
+                  )}
+                </div>
+              );
+            })}
           </dl>
           {/* Before the card, so the dealt card leaves over the deck. */}
           <div className="identity-reveal-deck" aria-hidden>
@@ -487,7 +530,7 @@ function IdentityRevealScene({
                   <h1
                     className="identity-reveal-plate"
                     data-face={face.kind === 'role' ? 'role' : 'word'}
-                    data-testid={testIds.name}
+                    data-testid={text.plateTestId}
                   >
                     {text.plate}
                   </h1>
@@ -503,8 +546,9 @@ function IdentityRevealScene({
             <Button
               ref={confirmRef}
               fullWidth
-              loading={acknowledgeBlocked}
-              aria-disabled={!confirmEnabled}
+              // Busy, not disabled: the dialog's only key keeps focus while the view is recorded.
+              aria-busy={acknowledgeBlocked}
+              aria-disabled={!confirmEnabled || acknowledgeBlocked}
               onClick={acknowledge}
               data-testid={TESTIDS.roleCardConfirmButton}
             >

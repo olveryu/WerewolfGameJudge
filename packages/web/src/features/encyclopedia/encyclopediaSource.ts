@@ -46,8 +46,6 @@ export interface EncyclopediaRoleEntry {
   /** Faction chip text of the detail hero. */
   readonly factionLabel: string;
   readonly factionColorKey: EncyclopediaFactionColorKey;
-  /** One-line description: the detail text when there are no structured fields. */
-  readonly description?: string;
   /** Search haystack (names, aliases, full description). */
   readonly searchText: string;
   readonly structuredFields: readonly DescriptionField[];

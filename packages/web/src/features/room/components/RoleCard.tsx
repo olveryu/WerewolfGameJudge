@@ -1,6 +1,6 @@
 /**
  * The role card's content: faction badge, portrait (or faction-colored initial), name, and the
- * role description — one centered single-clause text, or structured fields with icons and bullets.
+ * role description — one centered single-clause field, or structured fields with icons and bullets.
  * Game-neutral: games hand in `RevealRoleData`. Drawn inside the role introduction
  * (`RoleIntroSheet`); a player's own identity is the identity reveal (`identityReveal/`).
  */
@@ -54,29 +54,33 @@ function DescriptionFields({ fields }: { readonly fields: readonly DescriptionFi
 }
 
 /**
- * One single-clause field (or none) reads as a centered titled text. Two or more fields, or one
- * field holding several clauses, read as structured fields so every clause gets its bullet.
+ * One single-clause field reads as a centered titled text. Two or more fields, or one field
+ * holding several clauses, read as structured fields so every clause gets its bullet. A role
+ * always has at least one filled field; none is a broken adapter.
  */
 export function RoleDescription({
   fields,
-  fallbackText,
   title,
+  roleId,
 }: {
   readonly fields: readonly DescriptionField[];
-  readonly fallbackText: string;
   readonly title: string;
+  /** Names the broken role in the fail-fast error. */
+  readonly roleId: string;
 }) {
   const filledFields = fields.filter((field) => field.content.length > 0);
   const [onlyField] = filledFields;
-  const hasSeveralClauses = onlyField !== undefined && splitBullets(onlyField.content).length > 1;
-  if (filledFields.length > 1 || hasSeveralClauses) {
+  if (onlyField === undefined) {
+    throw new Error(`[FAIL-FAST] role ${roleId} description "${title}" has no filled field`);
+  }
+  if (filledFields.length > 1 || splitBullets(onlyField.content).length > 1) {
     return <DescriptionFields fields={filledFields} />;
   }
   return (
     <div className="role-description-single">
       <h3 className="role-description-title">{title}</h3>
-      <p className="role-description-text" data-testid={onlyField?.testID}>
-        {onlyField?.content ?? fallbackText}
+      <p className="role-description-text" data-testid={onlyField.testID}>
+        {onlyField.content}
       </p>
     </div>
   );
@@ -98,7 +102,6 @@ export function RoleCardContent({
   /** Chips between the name and the skill text (the encyclopedia's ability tags). */
   readonly tags?: ReactNode;
 }) {
-  const description = role.description;
   return (
     <div className="role-card" data-alignment={role.alignment}>
       {role.factionName !== undefined && role.factionName.length > 0 && (
@@ -109,7 +112,7 @@ export function RoleCardContent({
           <RolePortrait image={role.portrait} size="card" testId={TESTIDS.roleBadge} />
         ) : (
           <span className="role-card-placeholder" data-testid={TESTIDS.roleBadge}>
-            {role.placeholderText ?? role.name.charAt(0)}
+            {role.name.charAt(0)}
           </span>
         )}
       </span>
@@ -122,11 +125,7 @@ export function RoleCardContent({
       {tags}
       <hr className="role-card-divider" />
       <div className="role-card-description">
-        <RoleDescription
-          fields={description === undefined || typeof description === 'string' ? [] : description}
-          fallbackText={typeof description === 'string' ? description : '无技能描述'}
-          title={descriptionTitle}
-        />
+        <RoleDescription fields={role.description} title={descriptionTitle} roleId={role.id} />
       </div>
     </div>
   );

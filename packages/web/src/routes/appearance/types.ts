@@ -6,9 +6,9 @@ import type {
   Rarity,
   SeatAnimationId,
 } from '@game-judge/game-engine/product/rewards';
+import type { PetSelection } from '@game-judge/game-engine/product/rewards';
 
 import type { IoniconName } from '@/components/icons/IonIcon';
-import type { RevealEffectSelectionId } from '@/features/product/model/GameProductUi';
 
 /** A draft choice: an item id, `none`, or (for avatars) `default` / `custom`; null = unchanged. */
 export type Selection = string | null;
@@ -34,6 +34,6 @@ export type FlairGridItem = CosmeticGridItem<FlairId | 'none'>;
 export type NameStyleGridItem = CosmeticGridItem<NameStyleId | 'none'>;
 export type SeatAnimationGridItem = CosmeticGridItem<SeatAnimationId | 'none'>;
 
-export interface EffectGridItem extends CosmeticGridItem<RevealEffectSelectionId> {
+export interface PetGridItem extends CosmeticGridItem<PetSelection> {
   readonly icon: IoniconName;
 }

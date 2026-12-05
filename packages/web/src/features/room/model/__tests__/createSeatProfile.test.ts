@@ -5,7 +5,7 @@
  * - null displayName → '匿名玩家'
  * - null optional fields → undefined (not null)
  * - anonymous users → no level
- * - equipped effect resolution via resolveEquippedRevealEffect
+ * - equipped effect resolution via resolveEquippedPet
  */
 
 import { type QueryClient } from '@tanstack/react-query';

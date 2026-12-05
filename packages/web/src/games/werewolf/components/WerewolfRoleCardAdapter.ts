@@ -76,15 +76,13 @@ export function toRevealRoleData(
   const name =
     opts?.seerLabel !== undefined ? `${opts.seerLabel}号预言家` : getRoleDisplayName(displayId);
 
-  const fields = toWerewolfDescriptionFields(displayId);
-
   return {
     id: roleId,
     displayId,
     name,
     alignment: getAlignment(displayId),
     portrait: getRolePortrait(displayId),
-    description: fields.length > 0 ? fields : undefined,
+    description: toWerewolfDescriptionFields(displayId),
     factionName: getFactionName(displayId),
   };
 }
@@ -98,12 +96,11 @@ export function toWerewolfIdentityReveal(
   seerLabel: number | undefined,
 ): Pick<IdentityRevealDialogProps, 'role' | 'art' | 'face'> {
   const data = toRevealRoleData(roleId, { seerLabel });
-  const description = toWerewolfDescriptionFields(data.displayId);
-  if (description.length === 0) {
+  if (data.description.length === 0) {
     throw new Error(`[FAIL-FAST] werewolf role ${data.displayId} has no card sections`);
   }
   return {
-    role: { name: data.name, description },
+    role: { name: data.name, description: data.description },
     art: getRevealArt(data.displayId),
     face: {
       kind: 'role',

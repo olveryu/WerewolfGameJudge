@@ -12,7 +12,7 @@ import type { QueryClient } from '@tanstack/react-query';
 
 import { userStatsOptions } from '@/features/account/queries/accountQueryOptions';
 
-import { resolveEquippedRevealEffect } from './resolveEquippedRevealEffect';
+import { resolveEquippedPet } from './resolveEquippedPet';
 
 interface SeatProfileUser {
   readonly id: string;
@@ -41,17 +41,17 @@ export function createSeatProfile(
   roomCode: string,
 ): RoomSeatProfile {
   const cachedStats = queryClient.getQueryData(userStatsOptions(user.id).queryKey);
-  // AU-24: werewolf resolves the reveal effect here, at seat time,
+  // AU-24: werewolf resolves the seat pet here, at seat time,
   // into the roster profile; the other games resolve at view time.
   // Same resolver, same inputs - registered equivalent divergence.
-  const revealEffect = resolveEquippedRevealEffect(user.equippedEffect, roomCode, user.id);
+  const petId = resolveEquippedPet(user.equippedEffect, roomCode, user.id);
   return buildRoomSeatProfile({
     ...createPublicRoomProfile(user),
     avatarFrame: user.avatarFrame ?? undefined,
     seatFlair: user.seatFlair ?? undefined,
     seatAnimation: user.seatAnimation ?? undefined,
     nameStyle: user.nameStyle ?? undefined,
-    revealEffect: revealEffect ?? undefined,
+    revealEffect: petId ?? undefined,
     level: user.isAnonymous ? undefined : cachedStats?.level,
   });
 }
