@@ -26,6 +26,13 @@
   --pack-w: calc(var(--pack-h) * 0.69);
   --pack-crimp: calc(var(--pack-h) * 0.066);
   --pack-seal: calc(var(--pack-h) * 0.12);
+  /* The stage's keys and focus ring (theme packStageColors): read by the shared Button's
+   * `stage-secondary` key and by the stage's focus ring below. */
+  --stage-key-text: var(--pack-stage-text);
+  --stage-key-fill: var(--pack-stage-key-fill);
+  --stage-key-fill-hover: var(--pack-stage-key-fill-hover);
+  --stage-key-edge: var(--pack-stage-key-edge);
+  --stage-focus: var(--pack-stage-focus);
 
   position: absolute;
   inset: 0;
@@ -42,6 +49,11 @@
       var(--gacha-pack-ink) 60%,
       var(--gacha-pack-ink-edge) 100%
     );
+}
+
+/* The theme's primary focus ring reads 2.7:1 on the ink; on the stage every ring is the ivory. */
+.pack-stage :focus-visible {
+  outline-color: var(--stage-focus);
 }
 
 .pack-sr {
@@ -431,7 +443,7 @@
 }
 
 .pack-hit:focus-visible {
-  outline: 2px solid var(--gacha-pack-ivory);
+  outline: 2px solid var(--stage-focus);
   outline-offset: 4px;
 }
 

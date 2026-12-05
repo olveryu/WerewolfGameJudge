@@ -150,17 +150,20 @@
   box-shadow: var(--surface-button-shadow-soft);
 }
 
-/* The secondary key on a dark full-screen stage: the stage's type colour as a translucent veil. */
+/*
+ * The secondary key on a dark full-screen stage: the stage's type colour as a translucent veil.
+ * The stage root names its colours (`--stage-key-*`); the card-pack stage is the one that does.
+ */
 .button[data-variant='stage-secondary'] {
-  border-color: var(--dark-stage-key-edge);
-  background: var(--dark-stage-key-fill);
-  color: var(--dark-stage-text);
+  border-color: var(--stage-key-edge);
+  background: var(--stage-key-fill);
+  color: var(--stage-key-text);
   box-shadow: none;
 }
 
 @media (hover: hover) {
   .button[data-variant='stage-secondary']:hover:not(:disabled, [aria-disabled='true']) {
-    background: var(--dark-stage-key-fill-hover);
+    background: var(--stage-key-fill-hover);
   }
 }
 

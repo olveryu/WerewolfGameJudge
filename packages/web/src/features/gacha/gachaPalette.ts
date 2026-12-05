@@ -4,19 +4,19 @@
  * variables instead of colour literals.
  */
 import { PACK_SPRING } from '@/features/gacha/pack/packEasing';
-import { darkStageColors } from '@/theme/colors';
+import { packStageColors } from '@/theme/colors';
 import { withAlpha } from '@/theme/colorUtils';
 
 /**
  * The pack opening's ink-on-paper stage: a dark paper ground, ivory type and a
  * gold accent for the golden pool. The stage is a full-screen scene of its own; its ground and
- * type are the theme's dark-stage colours (`darkStageColors`), its primary key the app's primary
+ * type are the theme's pack-stage colours (`packStageColors`), its primary key the app's primary
  * and its secondary keys the shared `stage-secondary` key.
  */
-const PACK_INK = darkStageColors.ground;
+const PACK_INK = packStageColors.ground;
 const PACK_INK_RAISED = '#24202A';
 const PACK_INK_EDGE = '#0C0B0F';
-const PACK_IVORY = darkStageColors.text;
+const PACK_IVORY = packStageColors.text;
 const PACK_IVORY_MUTED = '#D9CDB6';
 const PACK_GOLD = '#D9A93F';
 const PACK_GOLD_TEXT = '#F0C75E';

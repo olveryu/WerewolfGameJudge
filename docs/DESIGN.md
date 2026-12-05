@@ -87,6 +87,14 @@ The identity reveal has its own scoped palette, `revealColors` (`--reveal-ink`, 
 and game so no colour gives a faction away, used only on the reveal's dark ground (the lifted warning
 and success hues are not for any other surface).
 
+The card-pack opening has its own scoped palette too, `packStageColors` (`--pack-stage-ground`,
+`--pack-stage-text`, `--pack-stage-key-fill`, `--pack-stage-key-fill-hover`, `--pack-stage-key-edge`,
+`--pack-stage-focus`), kept apart from `revealColors` and read only on the pack stage. The stage root
+hands it on through stage-scoped properties: the shared `Button`'s `stage-secondary` key reads
+`--stage-key-*` (a translucent veil of the ivory type, so it never outweighs the stage's one primary
+key), and every focus ring on the stage reads `--stage-focus` (the ivory; the theme's primary ring
+is under 3:1 on the ink). Another dark stage that needs these keys names its own `--stage-key-*`.
+
 ## Typography
 
 The interface uses the system sans-serif stack with Chinese platform fallbacks. Headings,
