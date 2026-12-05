@@ -3,7 +3,8 @@
  *
  * - Line art: a game (`packages/web/src/games/<game>/`) names only its own folder — a
  *   `reveal/lineart/<game>/` path, or `getRevealLineart('<game>', …)` with the game id as a
- *   string literal. A template names only `__GAME_ID__`.
+ *   string literal (read from the syntax tree, so a call prettier wraps over lines is the same
+ *   call). A template names only `__GAME_ID__`.
  * - Role portraits (`assets/avatars/web/`, one flat folder shared by every game): each file a game
  *   imports is imported by that game alone, and a template imports only `__GAME_ID__-…` files.
  *
@@ -16,6 +17,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import { glob } from 'glob';
+import * as ts from 'typescript';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const GAMES_DIR = 'packages/web/src/games';
@@ -23,7 +25,6 @@ const TEMPLATES_DIR = 'scripts/lib/new-game/templates';
 const TEMPLATE_GAME_ID = '__GAME_ID__';
 
 const LINEART_PATH = /reveal\/lineart\/([^/'"`]+)\//g;
-const LINEART_CALL = /getRevealLineart\(\s*([^,)]*)/g;
 const PORTRAIT_PATH = /assets\/avatars\/web\/([^/'"`]+\.webp)/g;
 
 interface Reference {
@@ -41,6 +42,57 @@ function references(file: string, pattern: RegExp): Reference[] {
     }),
   );
 }
+
+/**
+ * Every `getRevealLineart(…)` call in a TypeScript source, with its first argument: a string
+ * literal quoted (`'werewolf'`), anything else as its source text, which never starts with a quote.
+ */
+function lineartCalls(file: string, text: string): Reference[] {
+  const source = ts.createSourceFile(
+    file,
+    text,
+    ts.ScriptTarget.Latest,
+    true,
+    /\.tsx(\.tmpl)*$/.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+  const calls: Reference[] = [];
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isCallExpression(node) &&
+      (ts.isIdentifier(node.expression)
+        ? node.expression.text
+        : ts.isPropertyAccessExpression(node.expression)
+          ? node.expression.name.text
+          : null) === 'getRevealLineart'
+    ) {
+      const [first] = node.arguments;
+      calls.push({
+        file,
+        line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
+        value:
+          first === undefined
+            ? '<no argument>'
+            : ts.isStringLiteralLike(first)
+              ? `'${first.text}'`
+              : first.getText(source),
+      });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return calls;
+}
+
+/** The call violations of one source: every call whose game is not the literal owner id. */
+function lineartCallViolations(file: string, text: string, owner: string): string[] {
+  return lineartCalls(file, text)
+    .filter((ref) => ref.value !== `'${owner}'`)
+    .map(
+      (ref) => `${at(ref)} calls getRevealLineart(${ref.value}, …); pass the literal '${owner}'`,
+    );
+}
+
+const TYPESCRIPT_SOURCE = /\.tsx?(\.tmpl)*$/;
 
 function at({ file, line }: Reference): string {
   return `${file}:${line}`;
@@ -72,14 +124,31 @@ describe('identity art ownership', () => {
       ...references(file, LINEART_PATH)
         .filter((ref) => ref.value !== owner)
         .map((ref) => `${at(ref)} reads line art folder "${ref.value}", owner is "${owner}"`),
-      ...references(file, LINEART_CALL)
-        .filter((ref) => ref.value !== `'${owner}'`)
-        .map(
-          (ref) =>
-            `${at(ref)} calls getRevealLineart(${ref.value}, …); pass the literal '${owner}'`,
-        ),
+      ...(TYPESCRIPT_SOURCE.test(file)
+        ? lineartCallViolations(file, fs.readFileSync(path.join(REPO_ROOT, file), 'utf8'), owner)
+        : []),
     ]);
     expect(violations).toEqual([]);
+  });
+
+  it('reads a getRevealLineart call however it is wrapped', () => {
+    const wrapped = [
+      'const own = getRevealLineart(',
+      "  'werewolf',",
+      '  WEREWOLF_SEER,',
+      ');',
+      'const borrowed = revealAssets.getRevealLineart(',
+      "  'undercover',",
+      '  id,',
+      ');',
+      'const computed = getRevealLineart(gameId, id);',
+      'const shadowed = getRevealLineart(werewolf, id);',
+    ].join('\n');
+    expect(lineartCallViolations('probe.ts', wrapped, 'werewolf')).toEqual([
+      "probe.ts:5 calls getRevealLineart('undercover', …); pass the literal 'werewolf'",
+      "probe.ts:9 calls getRevealLineart(gameId, …); pass the literal 'werewolf'",
+      "probe.ts:10 calls getRevealLineart(werewolf, …); pass the literal 'werewolf'",
+    ]);
   });
 
   it('imports each role portrait from one game only, and none from a template but its own', () => {
