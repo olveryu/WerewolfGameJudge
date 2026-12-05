@@ -6,6 +6,11 @@
  *   `getRevealLineart('<game>', …)` / `getRevealPortrait('<game>', …)` with the game id as a
  *   string literal (read from the syntax tree, so a call prettier wraps over lines is the same
  *   call). A template names only `__GAME_ID__`.
+ * - The card portraits are derived from the game's own art table, never listed a second time: every
+ *   `getRevealPortrait(…)` call takes its id from the callback of a `.map` over
+ *   `[...REVEAL_ART.keys()]` (or `Object.keys(REVEAL_ART)` for a record keyed by the role type), so
+ *   a hand-written portrait table that could drift from the art table is a red test (tests, which
+ *   call the lookup to state what they expect, are not scanned for this).
  * - Role portraits (`assets/avatars/web/`, one flat folder shared by every game): each file a game
  *   imports is imported by that game alone, and a template imports only `__GAME_ID__-…` files.
  *
@@ -99,6 +104,67 @@ function lookupCallViolations(file: string, text: string, owner: string): string
     .map((ref) => `${at(ref)} calls ${ref.lookup}(${ref.value}, …); pass the literal '${owner}'`);
 }
 
+/** The art-table ids a card-portrait map may iterate: the table's own keys, nothing listed by hand. */
+const ART_TABLE_IDS: ReadonlySet<string> = new Set([
+  '[...REVEAL_ART.keys()]',
+  'Object.keys(REVEAL_ART)',
+]);
+
+/**
+ * The `getRevealPortrait(…)` calls of one source whose id is not the parameter of a `.map` callback
+ * over the art table's ids — a second, hand-written portrait table.
+ */
+function portraitTableViolations(file: string, text: string): string[] {
+  const source = ts.createSourceFile(
+    file,
+    text,
+    ts.ScriptTarget.Latest,
+    true,
+    /\.tsx(\.tmpl)*$/.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+  const derivedFromArtTable = (call: ts.CallExpression): boolean => {
+    const id = call.arguments[1];
+    if (id === undefined || !ts.isIdentifier(id)) return false;
+    let node: ts.Node = call;
+    while (!ts.isArrowFunction(node) && !ts.isFunctionExpression(node)) {
+      if (ts.isSourceFile(node)) return false;
+      node = node.parent;
+    }
+    const [param] = node.parameters;
+    const map = node.parent;
+    return (
+      param !== undefined &&
+      ts.isIdentifier(param.name) &&
+      param.name.text === id.text &&
+      ts.isCallExpression(map) &&
+      map.arguments[0] === node &&
+      ts.isPropertyAccessExpression(map.expression) &&
+      map.expression.name.text === 'map' &&
+      ART_TABLE_IDS.has(map.expression.expression.getText(source).replace(/\s+/g, ''))
+    );
+  };
+  const violations: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isCallExpression(node) &&
+      (ts.isIdentifier(node.expression)
+        ? node.expression.text
+        : ts.isPropertyAccessExpression(node.expression)
+          ? node.expression.name.text
+          : null) === 'getRevealPortrait' &&
+      !derivedFromArtTable(node)
+    ) {
+      const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+      violations.push(
+        `${file}:${line} lists a card portrait by hand; derive it from [...REVEAL_ART.keys()].map(…)`,
+      );
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return violations;
+}
+
 const TYPESCRIPT_SOURCE = /\.tsx?(\.tmpl)*$/;
 
 function at({ file, line }: Reference): string {
@@ -136,6 +202,34 @@ describe('identity art ownership', () => {
         : []),
     ]);
     expect(violations).toEqual([]);
+  });
+
+  it('derives every card portrait from the game’s own art table', () => {
+    // A test may call the lookup to state what it expects; only shipped code can hold a table.
+    const sources = ownedSources().filter(
+      ({ file }) => TYPESCRIPT_SOURCE.test(file) && !file.includes('/__tests__/'),
+    );
+    const violations = sources.flatMap(({ file }) =>
+      portraitTableViolations(file, fs.readFileSync(path.join(REPO_ROOT, file), 'utf8')),
+    );
+    expect(violations).toEqual([]);
+  });
+
+  it('flags a portrait table written by hand, in any of its shapes', () => {
+    const probe = [
+      "const derived = new Map([...REVEAL_ART.keys()].map((id) => [id, getRevealPortrait('g', id)]));",
+      "const record = new Map(Object.keys(REVEAL_ART).map((id) => [id, getRevealPortrait('g', id)]));",
+      "const listed = { seer: getRevealPortrait('g', 'seer') };",
+      "const roles = new Map(ROLES.map((id) => [id, getRevealPortrait('g', id)]));",
+      "const entry = new Map([[TODO_ID, getRevealPortrait('g', TODO_ID)]]);",
+      "const other = new Map([...REVEAL_ART.keys()].map((id) => [id, getRevealPortrait('g', SEER)]));",
+    ].join('\n');
+    expect(portraitTableViolations('probe.ts', probe)).toEqual([
+      'probe.ts:3 lists a card portrait by hand; derive it from [...REVEAL_ART.keys()].map(…)',
+      'probe.ts:4 lists a card portrait by hand; derive it from [...REVEAL_ART.keys()].map(…)',
+      'probe.ts:5 lists a card portrait by hand; derive it from [...REVEAL_ART.keys()].map(…)',
+      'probe.ts:6 lists a card portrait by hand; derive it from [...REVEAL_ART.keys()].map(…)',
+    ]);
   });
 
   it('reads an owned-lookup call however it is wrapped', () => {
