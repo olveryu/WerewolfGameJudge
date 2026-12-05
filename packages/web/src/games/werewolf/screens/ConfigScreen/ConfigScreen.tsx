@@ -19,11 +19,11 @@ import { Fragment, type ReactNode, useState } from 'react';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { GameSettingsSummary } from '@/components/GameSettings';
-import { IconButton } from '@/components/IconButton';
 import { PanelDialog } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Stepper } from '@/components/Stepper';
 import { TabPanel, Tabs } from '@/components/Tabs';
+import { ConfigResetButton } from '@/features/room/config/ConfigResetButton';
 import { confirmAction } from '@/features/room/confirm';
 import { askWerewolfAssistantAboutRole } from '@/games/werewolf/assistant/werewolfAssistant';
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
@@ -33,7 +33,6 @@ import { BoardPickerScreen } from '@/games/werewolf/screens/BoardPickerScreen/Bo
 import { useAssistantAvailable } from '@/services/assistant/assistantBridge';
 import { TESTIDS } from '@/testids';
 import IconChevronDown from '~icons/ion/chevron-down';
-import IconTrashOutline from '~icons/ion/trash-outline';
 
 import { FactionTabs } from './components/FactionTabs';
 import { RoleChip } from './components/RoleChip';
@@ -148,9 +147,7 @@ export function ConfigScreen({
     </span>
   );
   const reset = (
-    <IconButton
-      label="重置配置"
-      icon={<IconTrashOutline aria-hidden />}
+    <ConfigResetButton
       onClick={state.handleClearSelection}
       data-testid={TESTIDS.configOverflowReset}
     />

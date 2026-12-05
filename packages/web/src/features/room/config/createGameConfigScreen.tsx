@@ -12,15 +12,14 @@ import { useParams } from 'react-router';
 
 import { Button } from '@/components/Button';
 import { GameSettingsSection, GameSettingsSummary } from '@/components/GameSettings';
-import { IconButton } from '@/components/IconButton';
 import { PanelDialog } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { confirmAction } from '@/features/room/confirm';
 import { roomPath } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomLink } from '@/platform/realtime/types';
 import { TESTIDS } from '@/testids';
-import IconTrashOutline from '~icons/ion/trash-outline';
 
+import { ConfigResetButton } from './ConfigResetButton';
 import { GameConfigForm } from './GameConfigForm';
 import { describeDefaultSummary } from './gameConfigFormModel';
 import type { GameConfigScreenDefinition } from './GameConfigScreenDefinition';
@@ -146,9 +145,7 @@ function createGameConfigScreen<
           dismissOnEscape
           footer={submit}
         >
-          <IconButton
-            label="重置配置"
-            icon={<IconTrashOutline aria-hidden />}
+          <ConfigResetButton
             onClick={state.reset}
             disabled={!state.isEditAvailable || state.isSubmitting}
             data-testid={TESTIDS.gameConfigReset(gameType)}
@@ -164,9 +161,7 @@ function createGameConfigScreen<
           parentPath={params.mode === 'create' ? '/games' : roomPath(params.roomCode)}
           backTestId={TESTIDS.configBackButton}
         >
-          <IconButton
-            label="重置配置"
-            icon={<IconTrashOutline aria-hidden />}
+          <ConfigResetButton
             onClick={state.reset}
             data-testid={TESTIDS.gameConfigReset(gameType)}
           />
