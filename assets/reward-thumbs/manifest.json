@@ -1071,8 +1071,8 @@
   },
   "seatAnimation:auroraWaveEnter": {
     "timelineMs": 2400,
-    "fraction": 0.66,
-    "frame": "0e315984"
+    "fraction": 0.62,
+    "frame": "e49c1623"
   },
   "seatAnimation:batSwarmEnter": {
     "timelineMs": 2550,
@@ -1426,8 +1426,8 @@
   },
   "seatAnimation:lavaCrackEnter": {
     "timelineMs": 2400,
-    "fraction": 0.66,
-    "frame": "7fe2b7e8"
+    "fraction": 0.62,
+    "frame": "67010665"
   },
   "seatAnimation:lightningAmberEnter": {
     "timelineMs": 2000,
@@ -1656,8 +1656,8 @@
   },
   "seatAnimation:shadowVortexEnter": {
     "timelineMs": 2400,
-    "fraction": 0.66,
-    "frame": "03757d2e"
+    "fraction": 0.62,
+    "frame": "89030608"
   },
   "seatAnimation:shatterAmberEnter": {
     "timelineMs": 1662.5,
@@ -1931,8 +1931,8 @@
   },
   "seatAnimation:stormEyeEnter": {
     "timelineMs": 2400,
-    "fraction": 0.66,
-    "frame": "bed79729"
+    "fraction": 0.62,
+    "frame": "ff557dd2"
   },
   "seatAnimation:throneArrival": {
     "timelineMs": 2800,
