@@ -31,7 +31,7 @@ describe('MvpSelectionModal', () => {
     expect(onSelect).toHaveBeenCalledWith('player-2');
 
     view.rerender(<MvpSelectionModal {...props} isSubmitting />);
-    expect(confirm()).toBeDisabled();
+    expect(confirm()).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('button', { name: '暂不评选' })).toBeDisabled();
     fireEvent.click(confirm());
     expect(onSelect).toHaveBeenCalledTimes(1);

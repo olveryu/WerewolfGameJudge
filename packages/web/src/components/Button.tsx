@@ -1,6 +1,6 @@
 import './Button.css';
 
-import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
+import type { ButtonHTMLAttributes, MouseEvent, ReactNode, Ref } from 'react';
 import { Link } from 'react-router';
 
 /**
@@ -33,7 +33,12 @@ export interface ButtonBaseProps extends Omit<
   tone?: ButtonTone;
   /** Fills the width of its container. */
   fullWidth?: boolean;
-  /** Shows the busy state and blocks presses. */
+  /**
+   * The key's command is in flight: it reads as busy and unavailable (the disabled look) and
+   * swallows presses, but stays focusable, so focus and the screen-reader position survive the
+   * wait. A key that stays pressable while something else is busy (the room menu) passes
+   * `aria-busy` alone instead.
+   */
   loading?: boolean;
 }
 
@@ -62,6 +67,8 @@ export function Button({
   disabled,
   type = 'button',
   'aria-busy': ariaBusy,
+  'aria-disabled': ariaDisabled,
+  onClick,
   children,
   ...rest
 }: ButtonProps) {
@@ -75,13 +82,23 @@ export function Button({
       data-tone={tone}
       data-full-width={fullWidth || undefined}
       aria-pressed={pressed}
-      disabled={disabled === true || loading}
-      // A caller marks a key busy without disabling it (it keeps focus); `loading` also disables.
+      disabled={disabled}
+      // Busy, not disabled: a native `disabled` would drop focus mid-command.
       aria-busy={loading || ariaBusy}
+      aria-disabled={loading || ariaDisabled}
+      onClick={loading ? swallowPress : onClick}
     >
       {children}
     </button>
   );
+}
+
+/**
+ * A busy key's press does nothing; cancelling it also stops a `type="submit"` key, and the form's
+ * implicit (Enter) submission, which dispatches its click at that key.
+ */
+function swallowPress(event: MouseEvent<HTMLButtonElement>) {
+  event.preventDefault();
 }
 
 /**
