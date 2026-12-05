@@ -16,6 +16,8 @@ import { handleError } from '@/utils/errorPipeline';
 import { translateReasonCode } from '@/utils/errorUtils';
 import { roomScreenLog } from '@/utils/logger';
 
+import { RoomOperationConflictError, type RoomOperationInFlight } from './roomOperationConflict';
+
 interface UseRoomProfileControllerParams<TState extends BaseGameState<string>> {
   readonly myUserId: string | null;
   readonly kickSeat?: (seat: number) => Promise<DispatchOutcome<TState>>;
@@ -59,7 +61,7 @@ export function useRoomProfileController<TState extends BaseGameState<string>>({
   leaveSeat,
 }: UseRoomProfileControllerParams<TState>): RoomProfileController {
   const [target, setTarget] = useState<RoomProfileTarget | null>(null);
-  const submissionRef = useRef<Promise<DispatchOutcome<TState>> | null>(null);
+  const submissionRef = useRef<RoomOperationInFlight | null>(null);
 
   const open = useCallback(
     (nextTarget: RoomProfileTarget) => {
@@ -85,11 +87,11 @@ export function useRoomProfileController<TState extends BaseGameState<string>>({
   const submit = useCallback(
     (command: RoomProfileCommand, execute: () => Promise<DispatchOutcome<TState>>) => {
       if (submissionRef.current !== null) {
-        throw new Error('Room profile command is already in progress');
+        throw new RoomOperationConflictError(command.label, submissionRef.current);
       }
       setTarget(null);
       const submission = Promise.resolve().then(execute);
-      submissionRef.current = submission;
+      submissionRef.current = { label: command.label, actionKey: command.kind };
       void submission
         .then(
           (result) => {

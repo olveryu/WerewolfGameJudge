@@ -333,6 +333,15 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
     await this.#gateway.handleMessage(socket, message);
   }
 
+  async webSocketClose(
+    socket: WebSocket,
+    code: number,
+    reason: string,
+    wasClean: boolean,
+  ): Promise<void> {
+    this.#gateway.handleClose(socket, code, reason, wasClean);
+  }
+
   async webSocketError(socket: WebSocket, error: unknown): Promise<void> {
     log.warn('websocket error', { error: error instanceof Error ? error.message : String(error) });
     socket.close(1011, 'socket_error');

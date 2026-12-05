@@ -30,17 +30,16 @@ const geometry: EntranceGeometry = {
   cornerRadius: 8,
   pivotX: 32,
   pivotY: 32,
-  coverage: { kind: 'box', x: 4, y: 4, width: 56, height: 56, radius: 8 },
+  coverage: { x: 4, y: 4, width: 56, height: 56, radius: 8 },
 };
 
 const host: EntranceHost = {
   resolution: 1,
   setAnimating: () => {},
-  loadMaskTexture: () => Promise.reject(new Error('no mark in this test')),
   unmount: () => {},
 };
 
-const callbacks = { applyAvatar: () => {}, onActiveChange: () => {}, onError: () => {} };
+const callbacks = { applyAvatar: () => {}, onActiveChange: () => {} };
 
 /** The container's children in mount order: clip, beneath, the avatar's cover, above. */
 function parts(entrance: MountedEntrance) {

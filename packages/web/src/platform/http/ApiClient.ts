@@ -60,7 +60,9 @@ export interface BinaryRequestSpec extends BaseRequestSpec {
 
 export interface ApiClientLogger {
   debug(message: string, data?: Record<string, unknown>): void;
+  info(message: string, data?: Record<string, unknown>): void;
   warn(message: string, data?: Record<string, unknown>): void;
+  error(message: string, data?: Record<string, unknown>): void;
 }
 
 export interface ApiClientOptions {
@@ -72,7 +74,11 @@ export interface ApiClientOptions {
   readonly logger: ApiClientLogger;
 }
 
-export type RefreshOutcome = 'refreshed' | 'expired' | 'offline';
+export type RefreshOutcome =
+  | { readonly kind: 'refreshed' }
+  | { readonly kind: 'expired' }
+  /** The refresh request itself failed on the network; the session is kept. */
+  | { readonly kind: 'offline'; readonly error: ApiError };
 
 const REFRESH_PATH = '/auth/refresh';
 
@@ -191,9 +197,9 @@ export class ApiClient {
 
     const session = tokens.session;
     const outcome = await this.#refreshOnce();
-    if (outcome === 'expired') return null;
+    if (outcome.kind === 'expired') return null;
     this.#assertSession(session, REFRESH_PATH);
-    if (outcome === 'refreshed') return tokens.accessToken;
+    if (outcome.kind === 'refreshed') return tokens.accessToken;
     return token;
   }
 
@@ -238,13 +244,22 @@ export class ApiClient {
     if (first.kind === 'settled') return first.value;
 
     const outcome = await this.#refreshOnce(spec.signal, spec.path);
-    if (outcome === 'expired') {
+    if (outcome.kind === 'expired') {
       throw new ApiError({ kind: 'http', path: spec.path, status: 401, reason: 'AUTH_EXPIRED' });
     }
     this.#assertSession(session, spec.path);
-    if (outcome === 'offline') throw first.error;
+    if (outcome.kind === 'offline') {
+      // The request was refused with an expired token and the refresh never reached the server:
+      // the failure is the network, not the credentials (the first 401 is already logged).
+      throw new ApiError({ kind: outcome.error.kind, path: spec.path, cause: outcome.error });
+    }
     return this.#send(spec, this.#bearer(spec.auth), async (response) => {
       this.#assertSession(session, spec.path);
+      if (response.status === 401 && spec.auth === 'required') {
+        logger.error('request still unauthorized after a successful token refresh', {
+          path: spec.path,
+        });
+      }
       return this.#settle(response, spec.path, read);
     });
   }
@@ -418,7 +433,7 @@ export class ApiClient {
     const { tokens } = this.#options;
     const session = tokens.session;
     if (this.#refreshInFlight === null || this.#refreshInFlight.session !== session) {
-      const promise = this.#performRefresh(session).finally(() => {
+      const promise = this.#performRefresh(session, path).finally(() => {
         if (this.#refreshInFlight?.promise === promise) this.#refreshInFlight = null;
       });
       this.#refreshInFlight = { session, promise };
@@ -438,10 +453,11 @@ export class ApiClient {
     }
   }
 
-  async #performRefresh(session: AuthSession | null): Promise<RefreshOutcome> {
+  /** `path` is the request that started the refresh, for the logs. */
+  async #performRefresh(session: AuthSession | null, path: string): Promise<RefreshOutcome> {
     const { tokens, logger } = this.#options;
     const refreshToken = tokens.refreshToken;
-    if (refreshToken === null) return 'expired';
+    if (refreshToken === null) return { kind: 'expired' };
     try {
       const pair = await this.json({
         method: 'POST',
@@ -454,8 +470,8 @@ export class ApiClient {
       });
       this.#assertSession(session, REFRESH_PATH);
       tokens.saveTokens(pair.access_token, pair.refresh_token);
-      logger.debug('token refresh succeeded');
-      return 'refreshed';
+      logger.info('token refresh succeeded', { path });
+      return { kind: 'refreshed' };
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
       if (error.kind === 'aborted') throw error;
@@ -463,11 +479,11 @@ export class ApiClient {
         this.#assertSession(session, REFRESH_PATH);
         logger.warn('refresh token rejected; session expired');
         tokens.expire();
-        return 'expired';
+        return { kind: 'expired' };
       }
       if (error.kind === 'network' || error.kind === 'timeout') {
-        logger.warn('token refresh offline', { kind: error.kind });
-        return 'offline';
+        logger.warn('token refresh offline', { kind: error.kind, path });
+        return { kind: 'offline', error };
       }
       throw error;
     }

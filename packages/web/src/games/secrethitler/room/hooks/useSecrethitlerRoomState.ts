@@ -119,8 +119,16 @@ export function useSecrethitlerRoomState(
   },
 ): SecrethitlerRoomScreenState {
   const { session, room, entryController } = props;
-  const { user, state, revision, submit, isSubmitting, pendingActionKey, submitOperation } =
-    useReadyRoomSession(session, getSecrethitlerRoomCommandFailureMessage);
+  const {
+    user,
+    state,
+    revision,
+    submit,
+    acknowledge,
+    isSubmitting,
+    pendingActionKey,
+    submitOperation,
+  } = useReadyRoomSession(session, getSecrethitlerRoomCommandFailureMessage);
   useRoomImagePreload(SECRETHITLER_ROOM_IMAGES);
   const isHost = state.hostUserId === user.id;
   const mySeat = getSecrethitlerUserSeat(state, user.id);
@@ -204,13 +212,11 @@ export function useSecrethitlerRoomState(
     roomCode: room.roomCode,
     onOpened: null,
     isPending: hasPendingReview,
-    onClosed: hasPendingReview
-      ? () =>
-          submit(
-            '确认复盘',
-            { type: 'secrethitler.review.complete', gameSequence: state.gameSequence },
-            { actionKey: null },
-          )
+    completion: hasPendingReview
+      ? {
+          command: { type: 'secrethitler.review.complete', gameSequence: state.gameSequence },
+          acknowledge,
+        }
       : null,
   });
   const capabilities: RoomCapabilities = {

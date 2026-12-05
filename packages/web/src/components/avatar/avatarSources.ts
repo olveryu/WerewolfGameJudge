@@ -61,19 +61,23 @@ export function parseBuiltinAvatarId(avatarUrl: string | null): string | null {
   return avatarUrl.slice(BUILTIN_AVATAR_PREFIX.length);
 }
 
-/** Tint palette for the wolf-paw fallback; 20 colours keep 12-player rooms distinct. */
+/**
+ * Tint palette for the wolf-paw fallback; 20 colours keep 12-player rooms distinct. The paw sits
+ * on a transparent avatar, so every tint keeps the WCAG 1.4.11 3:1 graphics contrast against each
+ * background an avatar is shown on (pinned in `__tests__/avatarSources.test.ts`).
+ */
 const FALLBACK_TINTS: readonly string[] = [
   '#C0392B',
-  '#E67E22',
-  '#D4AC0D',
-  '#27AE60',
-  '#16A085',
+  '#C66806',
+  '#9C7E01',
+  '#0A944D',
+  '#079279',
   '#2980B9',
   '#8E44AD',
-  '#E84393',
+  '#E33E8F',
   '#2C3E50',
   '#D35400',
-  '#1ABC9C',
+  '#0E7B65',
   '#6C5CE7',
   '#A04000',
   '#1F618D',
@@ -82,7 +86,7 @@ const FALLBACK_TINTS: readonly string[] = [
   '#CB4335',
   '#5B2C6F',
   '#1A5276',
-  '#B7950B',
+  '#846B08',
 ];
 
 /** FNV-1a: good avalanche for short similar strings such as "bot-0" … "bot-11". */

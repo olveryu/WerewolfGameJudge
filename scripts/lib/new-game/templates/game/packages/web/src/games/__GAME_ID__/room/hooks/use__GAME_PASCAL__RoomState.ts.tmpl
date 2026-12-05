@@ -151,7 +151,18 @@ export function use__GAME_PASCAL__RoomState(
   },
 ): __GAME_PASCAL__RoomScreenState {
   const { session, room, entryController } = props;
-  const { user, state, revision, submit, submitOperation, isSubmitting, pendingActionKey } =
+  const {
+    user,
+    state,
+    revision,
+    submit,
+//#cap identityViewing
+    acknowledge,
+//#end
+    submitOperation,
+    isSubmitting,
+    pendingActionKey,
+  } =
     useReadyRoomSession(session, get__GAME_PASCAL__RoomCommandFailureMessage);
   // 房间图片预加载：立绘 + 本游戏其他房间图片同一份清单、一次调用
   // （共享 useRoomImagePreload；只传公开板子上的图片，绝不读秘密分配）。
@@ -281,13 +292,8 @@ export function use__GAME_PASCAL__RoomState(
     onOpened: null,
 //#cap identityViewing
     isPending: hasPendingReview,
-    onClosed: hasPendingReview
-      ? () =>
-          submit(
-            '确认复盘',
-            { type: '__GAME_ID__.review.complete', gameSequence: state.gameSequence },
-            { actionKey: null },
-          )
+    completion: hasPendingReview
+      ? { command: { type: '__GAME_ID__.review.complete', gameSequence: state.gameSequence }, acknowledge }
       : null,
 //#end
   });

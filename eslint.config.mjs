@@ -427,6 +427,18 @@ const ASSISTANT_MODULE_DIRS = [
 ];
 const isAssistantModule = (file) => ASSISTANT_MODULE_DIRS.some((dir) => file.startsWith(dir));
 
+const SCENE_IMAGE_MESSAGE =
+  'scene 不加载网络图片：画进 canvas/WebGL 的跨域图片会污染画布（Sentry 7B），加载失败会打掉整个房间页。确需加载先回方案。';
+
+/** Ways a network image reaches the scene's WebGL canvas. */
+const SCENE_IMAGE_SELECTORS = [
+  { selector: "NewExpression[callee.name='Image']", message: SCENE_IMAGE_MESSAGE },
+  {
+    selector: "CallExpression[callee.object.name='Assets'][callee.property.name='load']",
+    message: SCENE_IMAGE_MESSAGE,
+  },
+];
+
 const WEB_PRODUCTION = {
   files: ['packages/web/{src,preview}/**/*.{ts,tsx}'],
   ignores: ['**/__tests__/**', '**/*.test.{ts,tsx}'],
@@ -717,6 +729,26 @@ export default tseslint.config(
             FORBIDDEN_IMG_ELEMENT,
           ],
         },
+      ],
+    },
+  },
+  // The scene stage draws into a WebGL canvas: a cross-origin image drawn there taints it and the
+  // next upload throws (Sentry 7B), and a failed load has no place to land but the room's error
+  // page. So the scene loads no images. svgTexture.ts is exempt: its Image only decodes the SVG
+  // markup the code itself builds (a data: URL), never a network resource.
+  {
+    files: ['packages/web/src/scene/**/*.{ts,tsx}'],
+    ignores: [...WEB_PRODUCTION.ignores, 'packages/web/src/scene/svgTexture.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...RENAMED_IDENTIFIER_SELECTORS,
+        ...UI_STYLE_SELECTORS,
+        ...AVATAR_RATIO_SELECTORS,
+        ...AVATAR_DRAWING_SELECTORS,
+        ...PANEL_TAB_BAR_SELECTORS,
+        ROLE_BUTTON_SELECTOR,
+        ...SCENE_IMAGE_SELECTORS,
       ],
     },
   },

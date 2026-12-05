@@ -94,8 +94,16 @@ export function useFibRoomState({
   session,
   review: reviewContribution,
 }: UseFibRoomScreenStateParams): FibRoomScreenState {
-  const { user, state, revision, submit, isSubmitting, pendingActionKey, submitOperation } =
-    useReadyRoomSession(session, getFibRoomCommandFailureMessage);
+  const {
+    user,
+    state,
+    revision,
+    submit,
+    acknowledge,
+    isSubmitting,
+    pendingActionKey,
+    submitOperation,
+  } = useReadyRoomSession(session, getFibRoomCommandFailureMessage);
   useRoomImagePreload([...FIBKING_ROLE_PORTRAITS, ...getBoardRevealArtUrls()]);
   const isHost = state.hostUserId === user.id;
   const mySeat = getFibUserSeat(state, user.id);
@@ -261,14 +269,9 @@ export function useFibRoomState({
     roomCode: room.roomCode,
     onOpened: null,
     isPending: hasPendingReview,
-    onClosed:
+    completion:
       hasPendingReview && reviewRoundId !== null
-        ? () =>
-            submit(
-              '确认复盘',
-              { type: 'fibking.review.complete', roundId: reviewRoundId },
-              { actionKey: null },
-            )
+        ? { command: { type: 'fibking.review.complete', roundId: reviewRoundId }, acknowledge }
         : null,
   });
 

@@ -69,8 +69,16 @@ export function useUndercoverRoomState({
   review: reviewContribution,
   entryController,
 }: UndercoverRoomScreenStateInput): UndercoverRoomScreenState {
-  const { user, state, revision, submit, isSubmitting, pendingActionKey, submitOperation } =
-    useReadyRoomSession(session, getUndercoverRoomCommandFailureMessage);
+  const {
+    user,
+    state,
+    revision,
+    submit,
+    acknowledge,
+    isSubmitting,
+    pendingActionKey,
+    submitOperation,
+  } = useReadyRoomSession(session, getUndercoverRoomCommandFailureMessage);
   useRoomImagePreload([
     ...getBoardRolePortraits(state.config.hasBlank),
     ...getBoardRevealArtUrls(),
@@ -133,14 +141,9 @@ export function useUndercoverRoomState({
     roomCode: room.roomCode,
     onOpened: null,
     isPending: hasPendingReview,
-    onClosed:
+    completion:
       hasPendingReview && reviewRoundId !== null
-        ? () =>
-            submit(
-              '确认复盘',
-              { type: 'undercover.review.complete', roundId: reviewRoundId },
-              { actionKey: null },
-            )
+        ? { command: { type: 'undercover.review.complete', roundId: reviewRoundId }, acknowledge }
         : null,
   });
   // 对局中（非选人）点座位只开资料卡；空位与禁用座位按共享规则提示。

@@ -158,6 +158,24 @@ describe('CFAuthService session restore', () => {
     ]);
   });
 
+  it('restores offline when a fresh token is refused and the refresh is offline', async () => {
+    seedStoredPrincipal();
+    const freshToken = createUnsignedAccessToken('user-1', nowSeconds() + 3600);
+    const { service, tokens, network } = createService(freshToken, (network) => {
+      network.respond(() => jsonResponse(401, { reason: 'TOKEN_REVOKED' }));
+      network.respond(() => new TypeError('Failed to fetch'));
+    });
+
+    await service.waitForInit();
+
+    expect(service.getCurrentUserId()).toBe('user-1');
+    expect(tokens.accessToken).toBe(freshToken);
+    expect(network.requests.map((r) => r.url)).toEqual([
+      'https://api.test/auth/user',
+      'https://api.test/auth/refresh',
+    ]);
+  });
+
   it('does not invent an offline identity for malformed persisted state', async () => {
     seedStoredPrincipal();
     const { service, tokens } = createService('not-a-jwt', (network) =>

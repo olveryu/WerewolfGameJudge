@@ -16,6 +16,8 @@ import { handleError } from '@/utils/errorPipeline';
 import { translateReasonCode } from '@/utils/errorUtils';
 import { roomScreenLog } from '@/utils/logger';
 
+import { RoomOperationConflictError, type RoomOperationInFlight } from './roomOperationConflict';
+
 type RoomSeatControllerState =
   | { readonly kind: 'idle' }
   | { readonly kind: 'confirming'; readonly action: RoomSeatPendingAction }
@@ -81,7 +83,7 @@ export function useRoomSeatController<TState extends BaseGameState<string>>({
   takeSeat,
 }: UseRoomSeatControllerParams<TState>): RoomSeatController {
   const [state, dispatch] = useReducer(transitionRoomSeatController, { kind: 'idle' });
-  const submissionRef = useRef<Promise<DispatchOutcome<TState>> | null>(null);
+  const submissionRef = useRef<RoomOperationInFlight | null>(null);
 
   const requestTakeSeat = useCallback(
     (seat: number) => {
@@ -122,14 +124,14 @@ export function useRoomSeatController<TState extends BaseGameState<string>>({
     if (state.kind !== 'confirming') {
       throw new Error(`Cannot confirm room seat action while controller is ${state.kind}`);
     }
-    if (submissionRef.current !== null) {
-      throw new Error('Room seat submission is already in progress');
-    }
-
     const action = state.action;
     const label = getActionLabel(action);
+    if (submissionRef.current !== null) {
+      throw new RoomOperationConflictError(label, submissionRef.current);
+    }
+
     const submission = Promise.resolve().then(() => takeSeat(action.toSeat));
-    submissionRef.current = submission;
+    submissionRef.current = { label, actionKey: action.kind };
     dispatch({ kind: 'SUBMIT' });
 
     let settled:

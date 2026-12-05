@@ -6,6 +6,9 @@ name: E2E Run (Reusable)
 #   downloads the web-dist artifact its build-web job produced.
 # - e2e-single-spec.yml calls this with build-web: true and builds the
 #   web bundle inline, since it runs standalone.
+# - cross-origin-assets builds the bundle with its assets on a second origin
+#   (scripts/e2e-asset-origin.mjs on :8082, npmmirror's CORS headers), the
+#   production topology; the visual gate always runs this way.
 # - suite: visual runs the screenshot gate (e2e/visual) through
 #   scripts/e2e-visual.mjs inside the pinned Playwright image; ci.yml's
 #   e2e-visual job compares, e2e-visual.yml (manual) compares or rewrites the baselines.
@@ -32,6 +35,11 @@ on:
         type: string
       update-snapshots:
         description: 'visual only: rewrite the baselines and upload them as the visual-baselines artifact.'
+        required: false
+        default: false
+        type: boolean
+      cross-origin-assets:
+        description: 'visual only: build the web bundle with its assets on a second origin (port 8082, npmmirror CORS headers), the production topology. Requires build-web: true.'
         required: false
         default: false
         type: boolean
@@ -85,8 +93,18 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # A cross-origin bundle needs its own build (the asset base is baked in), so it
+      # cannot reuse the caller's same-origin web-dist artifact.
+      - name: Validate cross-origin build input
+        if: ${{ inputs.cross-origin-assets && (!inputs.build-web || inputs.suite != 'visual') }}
+        run: |
+          echo "::error::cross-origin-assets requires build-web: true and suite: visual"
+          exit 1
+
       - name: Build web
         if: ${{ inputs.build-web }}
+        env:
+          WEB_ASSET_BASE: ${{ inputs.cross-origin-assets && 'http://127.0.0.1:8082/' || '/' }}
         run: |
           VITE_CF_API_URL=http://127.0.0.1:8787 \
           VITE_SENTRY_DSN='' \
@@ -141,7 +159,11 @@ jobs:
         env:
           SPECS: ${{ inputs.specs }}
           UPDATE: ${{ inputs.update-snapshots }}
+          CROSS_ORIGIN: ${{ inputs.cross-origin-assets }}
         run: |
+          if [ "$CROSS_ORIGIN" = "true" ]; then
+            export E2E_ASSET_ORIGIN_PORT=8082
+          fi
           if [ "$UPDATE" = "true" ]; then
             node scripts/e2e-visual.mjs --update $SPECS
           else

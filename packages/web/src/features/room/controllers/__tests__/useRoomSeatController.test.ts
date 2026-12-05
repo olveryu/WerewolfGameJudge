@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { MockedFunction } from 'vitest';
 
+import { RoomOperationConflictError } from '@/features/room/controllers/roomOperationConflict';
 import { useRoomSeatController } from '@/features/room/controllers/useRoomSeatController';
 import type { DispatchOutcome } from '@/platform/realtime/types';
 import {
@@ -47,6 +48,37 @@ describe('useRoomSeatController', () => {
     expect(result.current.pendingAction).toEqual({ kind: 'move', fromSeat: 2, toSeat: 5 });
     await act(async () => result.current.confirm());
     expect(takeSeat).toHaveBeenLastCalledWith(5);
+  });
+
+  it('fails fast on a second confirm press, naming the in-flight seat action', async () => {
+    let resolveTake!: (outcome: DispatchOutcome<typeof state>) => void;
+    const takeSeat = vi.fn(
+      () =>
+        new Promise<DispatchOutcome<typeof state>>((resolve) => {
+          resolveTake = resolve;
+        }),
+    );
+    const { result } = renderHook(() => useRoomSeatController({ currentSeat: null, takeSeat }));
+    act(() => result.current.requestTakeSeat(3));
+    // Both presses land on the same rendered confirm modal.
+    const { confirm } = result.current;
+    let first!: Promise<void>;
+    act(() => {
+      first = confirm();
+    });
+
+    const second = confirm();
+    await expect(second).rejects.toThrow(RoomOperationConflictError);
+    await expect(second).rejects.toThrow(
+      'Room operation "入座" (actionKey take) is in progress while requesting "入座"',
+    );
+
+    await act(async () => {
+      resolveTake(successfulRoomCommand(state, 'take-done'));
+      await first;
+    });
+    expect(takeSeat).toHaveBeenCalledTimes(1);
+    expect(result.current.isSubmitting).toBe(false);
   });
 
   it('fails fast for impossible seat intents', async () => {

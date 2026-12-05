@@ -164,7 +164,7 @@ export function useWerewolfRoomState(
   const { session, room, entryController, audio } = props;
   const roomCode = room.roomCode;
   const ready = useReadyRoomSession(session, getWerewolfRoomCommandFailureMessage);
-  const { user, state, revision, submit } = ready;
+  const { user, state, revision, submit, acknowledge } = ready;
   useRoomImagePreload([
     ...getBoardRolePortraits(state.templateRoles),
     ...getBoardRevealArtUrls(state.templateRoles),
@@ -293,13 +293,11 @@ export function useWerewolfRoomState(
     roomCode,
     onOpened: null,
     isPending: hasPendingReview,
-    onClosed: hasPendingReview
-      ? () =>
-          submit(
-            '确认复盘',
-            { type: 'werewolf.review.complete', gameSequence: state.gameSequence },
-            { actionKey: null },
-          )
+    completion: hasPendingReview
+      ? {
+          command: { type: 'werewolf.review.complete', gameSequence: state.gameSequence },
+          acknowledge,
+        }
       : null,
   });
   const modals = useRoomModals({

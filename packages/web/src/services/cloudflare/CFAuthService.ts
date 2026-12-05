@@ -389,8 +389,8 @@ export class CFAuthService implements IAuthService {
 
   async #restoreThroughRefresh(persistedClaims: AccessTokenClaims | null): Promise<string | null> {
     const outcome = await this.#api.refresh();
-    if (outcome === 'refreshed') return this.#fetchAndCacheUser();
-    if (outcome === 'offline') {
+    if (outcome.kind === 'refreshed') return this.#fetchAndCacheUser();
+    if (outcome.kind === 'offline') {
       if (persistedClaims !== null) return this.#restoreOfflineUser(persistedClaims);
       this.#clearSession();
       return null;

@@ -223,6 +223,19 @@ describe('assistantChatService', () => {
     );
   });
 
+  it('reports a network failure, not an expired session, when the refresh is offline', async () => {
+    network.respond(() => jsonResponse(401, { reason: 'TOKEN_EXPIRED' }));
+    network.respond(() => new TypeError('Failed to fetch'));
+    expect((await ask()).outcome).toEqual({
+      kind: 'failed',
+      failure: { tone: 'error', title: '发送失败', message: '网络异常，请检查网络后重试' },
+    });
+    expect(assistantLog.warn).not.toHaveBeenCalledWith(
+      'Assistant ask unauthorized',
+      expect.anything(),
+    );
+  });
+
   it('resolves cancelled when the caller aborts, keeping the text already delivered', async () => {
     const controller = new AbortController();
     const encoder = new TextEncoder();

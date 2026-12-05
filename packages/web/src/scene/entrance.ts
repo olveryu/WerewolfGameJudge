@@ -105,24 +105,18 @@ export const FLAIR_THUMB_FRACTION = 0.5;
 export const ENTRANCE_REPLAY_DELAY_MS = 10_000;
 
 /**
- * What of the DOM avatar is opaque, relative to the entrance square. A picture covers its
- * rounded box: effects behind the avatar are erased there as far as the avatar is visible (an
- * approximation: the DOM picture below the canvas then shows at its own opacity). The wolf-paw
- * fallback is a flat tinted mark (an alpha image fitted into the mark box): while effects play
- * behind it, the stage paints the mark itself over them and the DOM avatar stays hidden, which
- * composites exactly as the previous client did.
+ * The DOM avatar's rounded box, relative to the entrance square. Effects behind the avatar are
+ * erased there as far as the avatar is visible (an approximation: the DOM avatar below the canvas
+ * then shows at its own opacity). Every avatar is treated as this opaque box, the transparent
+ * wolf-paw fallback included, so the stage never loads an image to learn an avatar's shape.
  */
-export type AvatarCoverage =
-  | { kind: 'box'; x: number; y: number; width: number; height: number; radius: number }
-  | {
-      kind: 'mark';
-      url: string;
-      tint: string;
-      x: number;
-      y: number;
-      width: number;
-      height: number;
-    };
+export interface AvatarCoverage {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  radius: number;
+}
 
 /** A seat's entrance square and avatar, measured from the DOM. */
 export interface EntranceGeometry {

@@ -891,11 +891,12 @@ describe('__GAME_PASCAL__ terminal review action', () => {
       expect(session.dispatch).not.toHaveBeenCalled();
       return;
     }
+    // The acknowledgement rides the durable channel, outside the gesture lock.
     await waitFor(() => expect(session.dispatch).toHaveBeenCalledWith(
       { type: '__GAME_ID__.review.complete', gameSequence: state.gameSequence },
-      expect.objectContaining({ controlledSeat: null }),
+      { controlledSeat: null, label: '确认复盘', durable: true },
     ));
-    await waitFor(() => expect(result.current.isSubmitting).toBe(false));
+    expect(result.current.isSubmitting).toBe(false);
     const completed = drive(
       state, { type: '__GAME_ID__.review.complete', gameSequence: state.gameSequence }, { userId },
     );
@@ -903,7 +904,7 @@ describe('__GAME_PASCAL__ terminal review action', () => {
     expect(reviewAction(result.current)?.isPending ?? false).toBe(false);
   });
 
-  it('keeps the review pending and reports a rejected completion', async () => {
+  it('keeps the review pending without a toast when the next game outdated the completion', async () => {
     vi.mocked(showErrorToast).mockClear();
     const state = stateFor('ended');
     const { session, result } = renderRoomState(state, 'u1', true);
@@ -913,8 +914,9 @@ describe('__GAME_PASCAL__ terminal review action', () => {
     act(() => openReview());
     render(result.current.reviewOverlay);
     fireEvent.click(screen.getByLabelText('关闭详情'));
-    await waitFor(() => expect(showErrorToast).toHaveBeenCalledOnce());
-    expect(session.dispatch).toHaveBeenCalledOnce();
+    await waitFor(() => expect(session.dispatch).toHaveBeenCalledOnce());
+    await Promise.resolve();
+    expect(showErrorToast).not.toHaveBeenCalled();
     expect(reviewAction(result.current)?.isPending).toBe(true);
   });
 });

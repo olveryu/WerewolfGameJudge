@@ -1,6 +1,6 @@
 /** In-memory fetch double and ApiClient factory for HTTP-layer tests. */
 import { AuthTokenStore, type TokenStorage } from '@/platform/auth/AuthTokenStore';
-import { ApiClient } from '@/platform/http/ApiClient';
+import { ApiClient, type ApiClientLogger } from '@/platform/http/ApiClient';
 
 export interface RecordedRequest {
   readonly url: string;
@@ -109,10 +109,18 @@ export function createUnsignedAccessToken(userId: string, expiresAtSeconds: numb
   })}.signature`;
 }
 
+const SILENT_LOGGER: ApiClientLogger = {
+  debug: () => undefined,
+  info: () => undefined,
+  warn: () => undefined,
+  error: () => undefined,
+};
+
 export function createTestApiClient(options?: {
   readonly tokens?: AuthTokenStore;
   readonly networkRetryAttempts?: number;
   readonly defaultTimeoutMs?: number;
+  readonly logger?: ApiClientLogger;
 }): { readonly client: ApiClient; readonly tokens: AuthTokenStore; readonly network: FakeFetch } {
   const tokens = options?.tokens ?? new AuthTokenStore(createMemoryTokenStorage());
   const network = createFakeFetch();
@@ -122,7 +130,7 @@ export function createTestApiClient(options?: {
     networkRetry: { attempts: options?.networkRetryAttempts ?? 0, baseDelayMs: 0 },
     tokens,
     fetch: network.fetch,
-    logger: { debug: () => undefined, warn: () => undefined },
+    logger: options?.logger ?? SILENT_LOGGER,
   });
   return { client, tokens, network };
 }
