@@ -22,6 +22,9 @@ export default defineConfig({
   ...base,
   // The e2e servers' commands are written from the repository root.
   webServer: servers.map((server) => ({ ...server, cwd: ROOT })),
+  // The e2e config runs with reduced motion, under which the preview tile draws no scene
+  // (`ResidentSceneLayer`, `ResidentAvatarTile`): the stills are of the full motion.
+  use: { ...base.use, reducedMotion: 'no-preference' },
   testDir: '.',
   testMatch: /bake\.spec\.ts$/,
   retries: 0,
