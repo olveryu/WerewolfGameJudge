@@ -12,6 +12,7 @@ import { toast } from '@/components/AppToaster';
 import type { User } from '@/contexts/AuthContext';
 import { useGachaStatusQuery } from '@/features/gacha/queries/useGachaQuery';
 import type { GachaCard, GachaOpenResponse } from '@/features/gacha/services/gachaApi';
+import type { PendingGachaOperation } from '@/features/gacha/services/GachaOperationStore';
 import { GachaPage } from '@/routes/gacha/GachaPage';
 import { TESTIDS } from '@/testids';
 
@@ -37,11 +38,10 @@ vi.mock('@/features/product/components/ResidentPreview', () => ({
   ResidentAvatarTile: () => <span data-testid="resident-tile" />,
 }));
 
-const { openPack, replayLegacyDraw, pending } = vi.hoisted(() => ({
-  openPack: vi.fn(),
-  replayLegacyDraw: vi.fn(),
-  pending: { operation: null },
-}));
+const { openPack, replayLegacyDraw, pending } = vi.hoisted(() => {
+  const pendingSlot: { operation: PendingGachaOperation | null } = { operation: null };
+  return { openPack: vi.fn(), replayLegacyDraw: vi.fn(), pending: pendingSlot };
+});
 const refetch = vi.fn();
 const status = { normalPacks: 3, goldenPacks: 1, shards: 13, unlockedCount: 4 };
 const queryClient = new QueryClient();
