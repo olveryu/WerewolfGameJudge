@@ -89,6 +89,9 @@ export const FILE_CAPABILITY_GATES = {
   'packages/game-engine/src/games/__GAME_ID__/wordCategories.ts': 'wordLibrary',
   'packages/web/src/games/__GAME_ID__/components/__GAME_PASCAL__RoleCardAdapter.ts':
     'identityViewing',
+  'packages/web/src/games/__GAME_ID__/assets/revealArt.ts': 'identityViewing',
+  'packages/web/src/games/__GAME_ID__/room/components/__GAME_PASCAL__IdentityReveal.tsx':
+    'identityViewing',
   'packages/web/src/games/__GAME_ID__/room/hooks/use__GAME_PASCAL__AudioOrchestration.ts':
     'audioOrchestration',
   'packages/web/src/games/__GAME_ID__/audio/__GAME_CAMEL__AudioRegistry.ts': 'audioOrchestration',

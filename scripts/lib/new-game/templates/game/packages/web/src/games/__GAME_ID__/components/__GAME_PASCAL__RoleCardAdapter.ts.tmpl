@@ -1,15 +1,21 @@
 /**
- * __GAME_PASCAL__ 身份 → 通用 RevealRoleData 适配器。
+ * __GAME_PASCAL__ 身份 → 通用 RevealRoleData 适配器，与本人开牌（IdentityRevealDialog）的入参。
  *
  * TODO(gameplay): 身份构成定稿后，在这里把每个身份映射到展示名、阵营
- * （视觉主题）、立绘与结构化介绍；介绍文案与说明页/图鉴同源消费，
+ * （视觉主题）、立绘与分节介绍（共享 toRoleDescriptionFields 的节）；介绍文案与说明页/图鉴同源消费，
  * 不许在别处再手写一份。
  */
 import { __GAME_UPPER___TODO_IDENTITY } from '@game-judge/game-engine/games/__GAME_ID__/public';
 
-import type { RevealRoleData } from '@/features/room/model/RevealRoleData';
+import type {
+  IdentityRevealDialogProps,
+  IdentityRevealRole,
+} from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import type { BoardInfoSection } from '@/features/room/model/BoardInfoSection';
+import type { RevealRoleData } from '@/features/room/model/RevealRoleData';
+import { toRoleDescriptionFields } from '@/features/room/model/roleDescriptionFields';
 
+import { getRevealArt } from '../assets/revealArt';
 import { getRolePortrait } from '../assets/roleAvatars';
 
 /** Public board composition only; never derive this from privately dealt seat identities. */
@@ -26,16 +32,39 @@ export function create__GAME_PASCAL__BoardInfoSections(playerCount: number): rea
   }];
 }
 
-/** 将本游戏身份转换为通用揭示数据。 */
-export function toRevealRoleData(identity: string): RevealRoleData {
+/** 本游戏身份的展示数据：介绍按节给出，开牌与公开预览读同一份。 */
+function toIdentityRole(identity: string): IdentityRevealRole {
   if (identity === __GAME_UPPER___TODO_IDENTITY) {
     return {
       id: identity,
       name: '待定身份',
       alignment: 'neutral',
       portrait: getRolePortrait(identity),
-      description: 'TODO(gameplay):身份介绍随身份构成定稿后填写。',
+      description: toRoleDescriptionFields({
+        skill: 'TODO(gameplay):身份介绍随身份构成定稿后填写。',
+      }),
     };
   }
   throw new Error(`[FAIL-FAST] Unknown __GAME_DISPLAY_NAME__ identity: ${identity}`);
+}
+
+/** 将本游戏身份转换为通用揭示数据。 */
+export function toRevealRoleData(identity: string): RevealRoleData {
+  return toIdentityRole(identity);
+}
+
+/** 本人开牌：卡面立绘、线稿与背景，左栏一行阵营。 */
+export function to__GAME_PASCAL__IdentityReveal(
+  identity: string,
+): Pick<IdentityRevealDialogProps, 'role' | 'art' | 'face'> {
+  return {
+    role: toIdentityRole(identity),
+    art: getRevealArt(identity),
+    face: {
+      kind: 'role',
+      portrait: getRolePortrait(identity),
+      // TODO(gameplay): 身份构成定稿后填本身份的阵营名。
+      detail: { label: '阵营', value: '待定阵营', valueTestId: null },
+    },
+  };
 }

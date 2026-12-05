@@ -207,6 +207,8 @@ const CAPABILITY_FILE_ADDITIONS = [
     files: ({ engine, client, pascal }) => [
       `${engine}/__tests__/identityViewingProtocol.contract.test.ts`,
       `${client}/components/${pascal}RoleCardAdapter.ts`,
+      `${client}/assets/revealArt.ts`,
+      `${client}/room/components/${pascal}IdentityReveal.tsx`,
     ],
   },
   {
@@ -1085,8 +1087,8 @@ for (const scenario of FEATURE_SCENARIOS) {
         adapterSource.includes('resolveHighlight 返回 danger'),
         'identity skeleton directs private recognition to shared avatar color highlights',
       );
-      // The generated room screen consumes the shared RevealRoleCardModal.
-      assert.ok(clientGameDir.includes('RevealRoleCardModal'));
+      // The generated room screen mounts the shared identity reveal through its own adapter.
+      assert.ok(clientGameDir.includes('IdentityRevealDialog'));
       const screenSource = readFixture(
         root,
         'packages/web/src/games/demoproto/room/DemoprotoRoomScreen.tsx',
@@ -1100,11 +1102,21 @@ for (const scenario of FEATURE_SCENARIOS) {
         'public board remains visible before play',
       );
       assert.ok(screenSource.includes('<RoleIntroSheet'), 'public board roles remain previewable');
-      assert.ok(screenSource.includes('shouldPlay={screen.roleViewing.shouldPlayAnimation}'));
-      assert.ok(screenSource.includes('allRoles={screen.roleCardAllRoles}'));
+      assert.ok(screenSource.includes('<DemoprotoIdentityReveal'));
+      assert.ok(
+        readFixture(
+          root,
+          'packages/web/src/games/demoproto/room/components/DemoprotoIdentityReveal.tsx',
+        ).includes('entrance={viewing.entrance}'),
+        'the reveal plays the entrance useRoleViewing froze when it opened',
+      );
+      assert.ok(
+        reviewHook.includes('...getBoardRevealArtUrls()'),
+        'the room preload warms the public board reveal art',
+      );
       assert.ok(
         !reviewHook.includes('Object.values(state.identities)'),
-        'animation candidates come from public board configuration',
+        'preloaded art comes from public board configuration',
       );
       assert.ok(
         readFixture(
@@ -1122,7 +1134,7 @@ for (const scenario of FEATURE_SCENARIOS) {
     } else {
       assert.ok(adapterSource.includes('task: null,'));
       assert.ok(adapterSource.includes('pendingActionKeys: [],'));
-      assert.ok(!clientGameDir.includes('RevealRoleCardModal'));
+      assert.ok(!clientGameDir.includes('IdentityRevealDialog'));
       const screenSource = readFixture(
         root,
         'packages/web/src/games/demoproto/room/DemoprotoRoomScreen.tsx',
