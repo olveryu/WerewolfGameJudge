@@ -118,7 +118,6 @@ function FeedbackCompose({
   onSubmit,
   onBack,
 }: FeedbackComposeProps) {
-  const isSubmitDisabled = text.trim().length === 0 || isSubmitting;
   return (
     <div className="feedback-area">
       <BackButton onBack={onBack} />
@@ -138,7 +137,7 @@ function FeedbackCompose({
       <Button
         fullWidth
         onClick={onSubmit}
-        disabled={isSubmitDisabled}
+        disabled={text.trim().length === 0}
         loading={isSubmitting}
         data-testid={TESTIDS.feedbackSubmitButton}
       >
