@@ -1,0 +1,86 @@
+{
+  "moonWolfSire": {
+    "frame": [512, 512],
+    "glow": [192, 192],
+    "flair": [512, 163],
+    "eclipse": [384, 377],
+    "pet": [256, 256]
+  },
+  "soulFerrier": {
+    "frame": [512, 512],
+    "glow": [192, 192],
+    "flair": [512, 190],
+    "eclipse": [377, 384],
+    "pet": [256, 256]
+  },
+  "duatJudge": {
+    "frame": [512, 512],
+    "glow": [192, 192],
+    "flair": [512, 249],
+    "eclipse": [364, 384],
+    "pet": [256, 256]
+  },
+  "candleMoth": {
+    "frame": [512, 512],
+    "glow": [192, 192],
+    "flair": [512, 175],
+    "eclipse": [365, 384],
+    "pet": [256, 256]
+  },
+  "puppetMaster": {
+    "frame": [512, 512],
+    "glow": [192, 192],
+    "flair": [512, 258],
+    "eclipse": [384, 379],
+    "pet": [256, 256]
+  },
+  "belltowerWarden": {
+    "frame": [512, 512],
+    "glow": [192, 192],
+    "flair": [512, 270],
+    "eclipse": [358, 384],
+    "pet": [256, 256]
+  },
+  "plagueDoctor": {
+    "frame": [512, 512],
+    "glow": [192, 192],
+    "flair": [512, 233],
+    "eclipse": [374, 384],
+    "pet": [256, 256]
+  },
+  "antlerKing": {
+    "frame": [512, 512],
+    "glow": [192, 192],
+    "flair": [512, 270],
+    "eclipse": [384, 374],
+    "pet": [256, 256]
+  },
+  "nightSovereign": {
+    "frame": [512, 512],
+    "glow": [192, 192],
+    "flair": [512, 215],
+    "eclipse": [384, 370],
+    "pet": [256, 256]
+  },
+  "fateWeaver": {
+    "frame": [512, 512],
+    "glow": [192, 192],
+    "flair": [512, 173],
+    "eclipse": [376, 384],
+    "pet": [256, 256]
+  },
+  "tidePriestess": {
+    "frame": [512, 512],
+    "glow": [192, 192],
+    "flair": [512, 223],
+    "eclipse": [369, 384],
+    "pet": [256, 256]
+  },
+  "inkImmortal": {
+    "frame": [512, 512],
+    "glow": [192, 192],
+    "flair": [512, 176],
+    "eclipse": [349, 384],
+    "pet": [256, 256]
+  }
+}

@@ -6,6 +6,8 @@ This script produces:
   - 512px PNG badges (existing)
   - 512px WebP avatars for web (quality 80, ~50-80KB each vs ~4MB PNG)
   - 128px WebP badge thumbnails for web (quality 80, ~8-15KB each vs ~400KB PNG)
+
+usage: python3 scripts/process_avatars.py [avatar id …]  (default: every raw PNG)
 """
 import sys
 from pathlib import Path
@@ -25,7 +27,12 @@ def main():
     AVATAR_WEB_DIR.mkdir(parents=True, exist_ok=True)
     BADGE_WEB_DIR.mkdir(parents=True, exist_ok=True)
 
-    pngs = sorted(RAW_DIR.glob("*.png"))
+    ids = sys.argv[1:]
+    pngs = [RAW_DIR / f"{i}.png" for i in ids] if ids else sorted(RAW_DIR.glob("*.png"))
+    missing = [str(p) for p in pngs if not p.is_file()]
+    if missing:
+        print(f"Missing raw PNGs: {', '.join(missing)}")
+        sys.exit(1)
     if not pngs:
         print(f"No PNG files found in {RAW_DIR}")
         sys.exit(1)

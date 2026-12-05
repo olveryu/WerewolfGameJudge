@@ -1,0 +1,16 @@
+"""Ink mythic sets: the set keys of the design (`mythic-six/design.md`) and where their files live."""
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+# The archived generations each set is cut from (see prompts.md).
+RAW = REPO / 'assets' / 'mythic' / 'raw'
+# The shipped WebPs.
+OUT = REPO / 'packages' / 'web' / 'src' / 'assets' / 'mythic'
+
+# Set key → avatar id (the folder name; a set is named after its avatar). s1–s8 are the eight new
+# sets, m1–m4 the four earlier mythic sets redrawn in ink (their avatars stay as they were).
+SETS = {
+    's1': 'moonWolfSire', 's2': 'soulFerrier', 's3': 'duatJudge', 's4': 'candleMoth',
+    's5': 'puppetMaster', 's6': 'belltowerWarden', 's7': 'plagueDoctor', 's8': 'antlerKing',
+    'm1': 'nightSovereign', 'm2': 'fateWeaver', 'm3': 'tidePriestess', 'm4': 'inkImmortal',
+}

@@ -7,7 +7,6 @@ import type { LineFrame } from '@/scene/decoration';
 import {
   clampOpacity,
   dashFlowCycles,
-  dashPolyline,
   deriveLineLayout,
   deriveRingLayout,
   type LinePlacement,
@@ -137,18 +136,5 @@ describe('dash flow', () => {
   it('rounds the travel to whole dash periods and rejects motionless flows', () => {
     expect(dashFlowCycles(14, 180)).toBe(13);
     expect(() => dashFlowCycles(14, 6)).toThrow('would not move');
-  });
-
-  it('splits a polyline into SVG dashes from the dash offset', () => {
-    const horizontal = [0, 0, 10, 0];
-    expect(dashPolyline(horizontal, false, [3, 2], 0)).toEqual([
-      [0, 0, 3, 0],
-      [5, 0, 8, 0],
-    ]);
-    // A negative offset slides the pattern forward along the path.
-    expect(dashPolyline(horizontal, false, [3, 2], -1)).toEqual([
-      [1, 0, 4, 0],
-      [6, 0, 9, 0],
-    ]);
   });
 });

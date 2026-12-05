@@ -190,16 +190,6 @@
       "count": 1
     }
   },
-  "packages/web/src/scene/entrances/mythic.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "packages/web/src/scene/frames/frameBox.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "packages/web/src/scene/stage.ts": {
     "no-restricted-imports": {
       "count": 2

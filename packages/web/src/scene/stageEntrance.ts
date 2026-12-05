@@ -11,6 +11,7 @@ import type {
   AvatarCoverage,
   AvatarPose,
   EntranceGeometry,
+  EntranceImages,
   EntranceLayer,
   EntranceSpec,
 } from '@/scene/entrance';
@@ -53,14 +54,32 @@ function paintEntranceLayer(
   context: GraphicsContext,
   elapsedMs: number,
   size: number,
+  images: EntranceImages,
 ): number {
   if (typeof layer === 'function') {
-    layer(context, elapsedMs, size);
+    layer(context, elapsedMs, size, images);
     return 1;
   }
   const alpha = clampOpacity(layer.groupOpacity(elapsedMs));
-  if (alpha > 0) layer.draw(context, elapsedMs, size);
+  if (alpha > 0) layer.draw(context, elapsedMs, size, images);
   return alpha;
+}
+
+/**
+ * The lookup over an entrance's decoded `images`; any URL outside them throws (a spec that draws
+ * an undeclared bitmap fails on its first frame, not with a silently empty texture).
+ */
+export function entranceImageLookup(
+  specId: string,
+  textures: ReadonlyMap<string, Texture>,
+): EntranceImages {
+  return (src) => {
+    const texture = textures.get(src);
+    if (texture === undefined) {
+      throw new Error(`Seat entrance "${specId}" draws ${src}, which its spec does not declare`);
+    }
+    return texture;
+  };
 }
 
 /** One effect layer: a context redrawn per frame, optionally composited as a group. */
@@ -69,7 +88,10 @@ class LayerView {
   readonly view = new Graphics(this.context);
   private readonly filter: AlphaFilter | null;
 
-  constructor(private readonly layer: EntranceLayer) {
+  constructor(
+    private readonly layer: EntranceLayer,
+    private readonly images: EntranceImages,
+  ) {
     this.filter =
       typeof layer === 'function'
         ? null
@@ -80,7 +102,7 @@ class LayerView {
   draw(elapsedMs: number, size: number): void {
     const { layer, context, filter } = this;
     context.clear();
-    const alpha = paintEntranceLayer(layer, context, elapsedMs, size);
+    const alpha = paintEntranceLayer(layer, context, elapsedMs, size, this.images);
     this.view.visible = alpha > 0;
     if (filter) filter.alpha = alpha;
   }
@@ -108,12 +130,14 @@ export class MountedEntrance implements EntranceHandle {
   private startMs: number | null = null;
 
   /**
+   * @param images The spec's decoded bitmaps (`SceneStage.prepareEntrance`).
    * @param effectScale Magnifies both effect layers about the square's centre, the avatar and
    *   its cover untouched: 1 in rooms; a reward still's bake passes the spec's
    *   `thumbEffectScale` (see `scripts/reward-thumbs/`).
    */
   constructor(
     private readonly spec: EntranceSpec,
+    images: EntranceImages,
     private readonly callbacks: EntranceCallbacks,
     private readonly host: EntranceHost,
     private readonly effectScale: number,
@@ -121,8 +145,8 @@ export class MountedEntrance implements EntranceHandle {
     if (!(effectScale > 0)) {
       throw new Error(`Seat entrance "${spec.id}": effect scale ${effectScale} is not positive`);
     }
-    this.beneath = spec.beneath ? new LayerView(spec.beneath) : null;
-    this.above = spec.above ? new LayerView(spec.above) : null;
+    this.beneath = spec.beneath ? new LayerView(spec.beneath, images) : null;
+    this.above = spec.above ? new LayerView(spec.above, images) : null;
     this.container.addChild(this.clip);
     this.container.mask = this.clip;
     if (this.beneath) this.container.addChild(this.beneath.view, this.cover);
@@ -255,8 +279,9 @@ export function recordEntranceLayer(
 ): unknown {
   if (layer === undefined) return null;
   const context = new GraphicsContext();
+  // A still's digest pins where bitmaps are drawn, not their pixels (`plainData` drops textures).
   const picture = {
-    opacity: paintEntranceLayer(layer, context, atMs, size),
+    opacity: paintEntranceLayer(layer, context, atMs, size, () => Texture.WHITE),
     instructions: plainData(context.instructions, new WeakSet()),
   };
   context.destroy();

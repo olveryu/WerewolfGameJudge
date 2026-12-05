@@ -8,13 +8,20 @@
  * texture is drawn at the seat's exact device-pixel size (crisp at every tile size, unlike a
  * pre-baked atlas scaled per viewport) and its texel grid matches the device-pixel grid. The
  * stage caches textures per `(art, size, resolution)` and destroys them with their last user.
+ *
+ * Bundled bitmaps (`ImageNode`) take the same route: decoded once per file, then resampled onto
+ * a canvas at the seat's device-pixel size, so both kinds are canvas-backed textures that survive
+ * WebGL context loss (PixiJS re-uploads them).
  */
 import { ImageSource, Texture } from 'pixi.js';
 
-import type { SvgArtwork } from '@/scene/decoration';
+import type { ImageArtwork, SvgArtwork } from '@/scene/decoration';
 
 /** Whole device pixels covering `artwork` at `resolution`. */
-function pixelSize(artwork: SvgArtwork, resolution: number): { width: number; height: number } {
+function pixelSize(
+  artwork: Pick<SvgArtwork, 'width' | 'height'>,
+  resolution: number,
+): { width: number; height: number } {
   return {
     width: Math.ceil(artwork.width * resolution),
     height: Math.ceil(artwork.height * resolution),
@@ -49,19 +56,87 @@ export async function rasterizeSvg(artwork: SvgArtwork, resolution: number): Pro
   image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgDocument(artwork, resolution))}`;
   await image.decode();
   // Through a canvas, as PixiJS's own SVG loader does, so the upload sees plain pixels.
+  return canvasTexture(image, pixels, resolution);
+}
+
+/** Draws `image` scaled onto a canvas of `pixels` and wraps it as a texture at `resolution`. */
+function canvasTexture(
+  image: HTMLImageElement,
+  pixels: { width: number; height: number },
+  resolution: number,
+): Texture {
   const canvas = document.createElement('canvas');
   canvas.width = pixels.width;
   canvas.height = pixels.height;
   const context = canvas.getContext('2d');
   if (!context) {
-    throw new Error('Canvas 2D is unavailable for SVG rasterisation');
+    throw new Error('Canvas 2D is unavailable for scene artwork');
   }
-  context.drawImage(image, 0, 0);
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(image, 0, 0, pixels.width, pixels.height);
   return new Texture({
     source: new ImageSource({
       resource: canvas,
       resolution,
       alphaMode: 'premultiply-alpha-on-upload',
+    }),
+  });
+}
+
+/** Decoded bundled bitmaps by URL: every size of one file shares one download and decode. */
+const decodedImages = new Map<string, Promise<HTMLImageElement>>();
+
+/**
+ * The bundled bitmap at `src`, decoded once. CORS-enabled (`crossOrigin = 'anonymous'`): deploy
+ * builds serve assets from the CDN origin, and a tainted canvas could not be uploaded to WebGL.
+ *
+ * @throws when the file cannot be fetched or decoded (the failed entry is dropped for a retry)
+ */
+function decodeBundledImage(src: string): Promise<HTMLImageElement> {
+  let decoded = decodedImages.get(src);
+  if (decoded === undefined) {
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+    image.src = src;
+    decoded = image.decode().then(
+      () => image,
+      (error: unknown) => {
+        decodedImages.delete(src);
+        throw new Error(`Scene bitmap ${src} failed to decode`, { cause: error });
+      },
+    );
+    decodedImages.set(src, decoded);
+  }
+  return decoded;
+}
+
+/**
+ * Resamples the bitmap of `artwork` into a texture whose source resolution is `resolution`, so a
+ * sprite shows it at `artwork.width × artwork.height` CSS px (rounded up to whole device pixels).
+ *
+ * @throws when the file cannot be fetched or decoded
+ */
+export async function rasterizeImage(artwork: ImageArtwork, resolution: number): Promise<Texture> {
+  return canvasTexture(
+    await decodeBundledImage(artwork.src),
+    pixelSize(artwork, resolution),
+    resolution,
+  );
+}
+
+/**
+ * The bundled bitmap at `src` as one texture at its own pixel size, mipmapped: an entrance draws
+ * it at a different size every frame (sliding, scaling), so it is not resampled per seat.
+ *
+ * @throws when the file cannot be fetched or decoded
+ */
+export async function bitmapTexture(src: string): Promise<Texture> {
+  const image = await decodeBundledImage(src);
+  return new Texture({
+    source: new ImageSource({
+      resource: image,
+      alphaMode: 'premultiply-alpha-on-upload',
+      autoGenerateMipmaps: true,
     }),
   });
 }

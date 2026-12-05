@@ -105,6 +105,17 @@
   }
 }
 
+/* Ink collection names: the gradient sweeps once through the text per loop. */
+@keyframes inkNameSweep {
+  0% {
+    background-position: 100% 50%;
+  }
+
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
 @keyframes sovereignNameSweep {
   0%,
   100% {

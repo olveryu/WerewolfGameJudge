@@ -30,6 +30,7 @@ import { ghostWispFlair } from './ghostWisp';
 import { goldenShineFlair } from './goldenShine';
 import { goldSparkFlair } from './goldSpark';
 import { iceCrystalFlair } from './iceCrystal';
+import { inkFlair } from './ink';
 import { jadeMistFlair } from './jadeMist';
 import { lavaBurstFlair } from './lavaBurst';
 import { lightPillarFlair } from './lightPillar';
@@ -39,9 +40,7 @@ import { magmaFloatFlair } from './magmaFloat';
 import { mirageHeatFlair } from './mirageHeat';
 import { mistVeilFlair } from './mistVeil';
 import { moonBeamFlair } from './moonBeam';
-import { moonTidesFlair, paintedMountainsFlair, starWeaveFlair } from './mythicCollection';
 import { nightGlowFlair } from './nightGlow';
-import { nightSanctumFlair } from './nightSanctum';
 import { obsidianPulseFlair } from './obsidianPulse';
 import { oceanWaveFlair } from './oceanWave';
 import { petalDanceFlair } from './petalDance';
@@ -71,10 +70,18 @@ import { willowWispFlair } from './willowWisp';
 import { windGustFlair } from './windGust';
 
 const HAND_CRAFTED_FLAIRS = {
-  nightSanctum: nightSanctumFlair,
-  starWeave: starWeaveFlair,
-  moonTides: moonTidesFlair,
-  paintedMountains: paintedMountainsFlair,
+  nightSanctum: inkFlair('nightSanctum'),
+  starWeave: inkFlair('starWeave'),
+  moonTides: inkFlair('moonTides'),
+  paintedMountains: inkFlair('paintedMountains'),
+  packHowl: inkFlair('packHowl'),
+  netherFerry: inkFlair('netherFerry'),
+  featherScales: inkFlair('featherScales'),
+  candleCircle: inkFlair('candleCircle'),
+  stagePuppet: inkFlair('stagePuppet'),
+  twelveChimes: inkFlair('twelveChimes'),
+  herbCenser: inkFlair('herbCenser'),
+  mapleFall: inkFlair('mapleFall'),
   emberGlow: emberGlowFlair,
   frostAura: frostAuraFlair,
   shadowMist: shadowMistFlair,

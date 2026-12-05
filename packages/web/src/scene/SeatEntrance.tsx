@@ -124,7 +124,7 @@ function applyPoses(avatar: HTMLElement, ghostHost: HTMLElement, poses: readonly
  * Plays a seat's entrance on the scene stage: when it mounts (a player sits down, or the seat
  * is shown with its player already seated), then again `ENTRANCE_REPLAY_DELAY_MS` after each
  * completion, as the previous room tile's looping entrance did. Moves the DOM avatar through its
- * style and restores it on unmount. Suspends until PixiJS has loaded.
+ * style and restores it on unmount. Suspends until PixiJS and the entrance's bitmaps have loaded.
  */
 export function SeatEntrance({
   spec,
@@ -137,6 +137,7 @@ export function SeatEntrance({
   effectScale,
 }: SeatEntranceProps) {
   const stage = use(sceneStagePromise());
+  const images = use(stage.prepareEntrance(spec));
   const handleRef = useRef<EntranceHandle | null>(null);
 
   const mount = useCallback((): SeatGeometryBinding => {
@@ -150,6 +151,7 @@ export function SeatEntrance({
     let replay: ReturnType<typeof setTimeout> | undefined;
     const handle = stage.mountEntrance(
       spec,
+      images,
       host,
       {
         applyAvatar: (poses) => applyPoses(avatar, ghostHost, poses),
@@ -180,7 +182,7 @@ export function SeatEntrance({
         ghostHost.replaceChildren();
       },
     };
-  }, [stage, spec, tileRef, hostRef, avatarRef, ghostHostRef, onActiveChange, effectScale]);
+  }, [stage, spec, images, tileRef, hostRef, avatarRef, ghostHostRef, onActiveChange, effectScale]);
   useSeatGeometry(mount);
 
   // Keyed on `mount`: every re-mount creates a fresh handle that must receive the current opacity.

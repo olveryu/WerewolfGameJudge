@@ -8,8 +8,8 @@ import type { EntranceSpec } from '@/scene/entrance';
 
 import { generatedEntrance } from './common';
 import { epicEntrance } from './epic';
+import { inkArrival } from './ink';
 import * as legendaryModule from './legendary';
-import * as mythicModule from './mythic';
 
 type EntranceLoader = () => Promise<EntranceSpec>;
 
@@ -17,14 +17,19 @@ const legendary =
   (pick: (module: typeof import('./legendary')) => () => EntranceSpec) => async () =>
     pick(legendaryModule)();
 
-const mythic = (pick: (module: typeof import('./mythic')) => () => EntranceSpec) => async () =>
-  pick(mythicModule)();
-
 const HAND_CRAFTED_ENTRANCES = {
-  throneArrival: mythic((module) => module.throneArrival),
-  wovenArrival: mythic((module) => module.wovenArrival),
-  tidalArrival: mythic((module) => module.tidalArrival),
-  inkArrival: mythic((module) => module.inkArrival),
+  throneArrival: async () => inkArrival('throneArrival'),
+  wovenArrival: async () => inkArrival('wovenArrival'),
+  tidalArrival: async () => inkArrival('tidalArrival'),
+  inkArrival: async () => inkArrival('inkArrival'),
+  fullMoonArrival: async () => inkArrival('fullMoonArrival'),
+  ferryArrival: async () => inkArrival('ferryArrival'),
+  duatGateArrival: async () => inkArrival('duatGateArrival'),
+  cocoonArrival: async () => inkArrival('cocoonArrival'),
+  curtainArrival: async () => inkArrival('curtainArrival'),
+  nightbellArrival: async () => inkArrival('nightbellArrival'),
+  housecallArrival: async () => inkArrival('housecallArrival'),
+  forestKingArrival: async () => inkArrival('forestKingArrival'),
   wolfKingEntry: legendary((module) => module.wolfKingEntry),
   witchBrew: legendary((module) => module.witchBrew),
   seerVision: legendary((module) => module.seerVision),

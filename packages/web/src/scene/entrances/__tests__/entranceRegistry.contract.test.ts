@@ -4,22 +4,23 @@
  * settles, and leaves the plain avatar behind once settled.
  */
 import { SEAT_ANIMATION_IDS } from '@game-judge/game-engine/product/rewards';
-import { GraphicsContext } from 'pixi.js';
+import { GraphicsContext, Texture } from 'pixi.js';
 
-import type { EntranceLayer } from '@/scene/entrance';
+import type { EntranceImages, EntranceLayer } from '@/scene/entrance';
 import { loadEntranceSpec } from '@/scene/entrances/registry';
+import { entranceImageLookup } from '@/scene/stageEntrance';
 
 /** The seat tile's border box on a 390 px phone. */
 const TILE_SIZE = 76.5;
 const STEP_MS = 50;
 
-function drawLayer(layer: EntranceLayer, ms: number): void {
+function drawLayer(layer: EntranceLayer, ms: number, images: EntranceImages): void {
   const context = new GraphicsContext();
   if (typeof layer === 'function') {
-    layer(context, ms, TILE_SIZE);
+    layer(context, ms, TILE_SIZE, images);
   } else {
     expect(Number.isFinite(layer.groupOpacity(ms))).toBe(true);
-    layer.draw(context, ms, TILE_SIZE);
+    layer.draw(context, ms, TILE_SIZE, images);
   }
   context.destroy();
 }
@@ -30,12 +31,17 @@ describe('seat entrance registry', () => {
     expect(spec.id).toBe(id);
     expect(spec.completeMs).toBeGreaterThan(0);
     expect(spec.settleMs).toBeGreaterThanOrEqual(spec.completeMs);
+    // Only the bitmaps the spec declares are decoded, so drawing any other one throws.
+    const images = entranceImageLookup(
+      id,
+      new Map((spec.images ?? []).map((src) => [src, Texture.WHITE])),
+    );
     for (let ms = 0; ms <= spec.completeMs + STEP_MS; ms += STEP_MS) {
       for (const pose of spec.avatar(ms, TILE_SIZE)) {
         for (const value of Object.values(pose)) expect(Number.isFinite(value)).toBe(true);
       }
-      if (spec.beneath) drawLayer(spec.beneath, ms);
-      if (spec.above) drawLayer(spec.above, ms);
+      if (spec.beneath) drawLayer(spec.beneath, ms, images);
+      if (spec.above) drawLayer(spec.above, ms, images);
     }
     const settled = spec.avatar(spec.settleMs, TILE_SIZE).at(-1);
     expect(settled).toBeDefined();

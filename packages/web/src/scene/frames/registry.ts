@@ -18,19 +18,18 @@ import { darkVineFrame } from './darkVine';
 import { dragonScaleFrame } from './dragonScale';
 import { duskIronFrame } from './duskIron';
 import { emberAshFrame } from './emberAsh';
-import { eternalCrownFrame } from './eternalCrown';
 import { flameThornFrame } from './flameThorn';
 import { frostCrystalFrame } from './frostCrystal';
 import { frostForgeFrame } from './frostForge';
 import { goldLeafFrame } from './goldLeaf';
 import { hellFireFrame } from './hellFire';
+import { inkFrame } from './ink';
 import { ironForgeFrame } from './ironForge';
 import { jadeSealFrame } from './jadeSeal';
 import { lionCrestFrame } from './lionCrest';
 import { moonGateFrame } from './moonGate';
 import { moonSilverFrame } from './moonSilver';
 import { mysticRuneFrame } from './mysticRune';
-import { celestialLoomFrame, coralTideFrame, inkLandscapeFrame } from './mythicCollection';
 import { nightBloomFrame } from './nightBloom';
 import { nightShadeFrame } from './nightShade';
 import { obsidianEdgeFrame } from './obsidianEdge';
@@ -63,10 +62,18 @@ import { wraithBoneFrame } from './wraithBone';
 type FrameLoader = () => Promise<DecorationSpec>;
 
 const HAND_CRAFTED_FRAMES = {
-  eternalCrown: async () => eternalCrownFrame,
-  celestialLoom: async () => celestialLoomFrame,
-  coralTide: async () => coralTideFrame,
-  inkLandscape: async () => inkLandscapeFrame,
+  eternalCrown: async () => inkFrame('eternalCrown'),
+  celestialLoom: async () => inkFrame('celestialLoom'),
+  coralTide: async () => inkFrame('coralTide'),
+  inkLandscape: async () => inkFrame('inkLandscape'),
+  wolfboneMoon: async () => inkFrame('wolfboneMoon'),
+  spiderLilyWreath: async () => inkFrame('spiderLilyWreath'),
+  scaleGate: async () => inkFrame('scaleGate'),
+  mothWing: async () => inkFrame('mothWing'),
+  theatreCurtain: async () => inkFrame('theatreCurtain'),
+  belfryArch: async () => inkFrame('belfryArch'),
+  ravenBeakSatchel: async () => inkFrame('ravenBeakSatchel'),
+  deadwoodAntlers: async () => inkFrame('deadwoodAntlers'),
   ironForge: async () => ironForgeFrame,
   moonSilver: async () => moonSilverFrame,
   bloodThorn: async () => bloodThornFrame,

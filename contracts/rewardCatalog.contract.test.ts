@@ -15,6 +15,14 @@ const ASSETS_ROOT = path.resolve(import.meta.dirname, '../assets');
 
 describe('mythic collection contracts', () => {
   it.each([
+    [
+      'nightSovereign',
+      'eternalCrown',
+      'nightSanctum',
+      'sovereignName',
+      'fateDecree',
+      'throneArrival',
+    ],
     ['fateWeaver', 'celestialLoom', 'starWeave', 'goldenScript', 'fateReweave', 'wovenArrival'],
     ['tidePriestess', 'coralTide', 'moonTides', 'pearlOath', 'oceanPearl', 'tidalArrival'],
     [
@@ -25,6 +33,49 @@ describe('mythic collection contracts', () => {
       'unfoldLandscape',
       'inkArrival',
     ],
+    ['moonWolfSire', 'wolfboneMoon', 'packHowl', 'eclipseHowlName', 'moonPup', 'fullMoonArrival'],
+    [
+      'soulFerrier',
+      'spiderLilyWreath',
+      'netherFerry',
+      'manjushakaName',
+      'soulLantern',
+      'ferryArrival',
+    ],
+    [
+      'duatJudge',
+      'scaleGate',
+      'featherScales',
+      'duatScriptName',
+      'sacredScarab',
+      'duatGateArrival',
+    ],
+    ['candleMoth', 'mothWing', 'candleCircle', 'scaleDustName', 'candleMothling', 'cocoonArrival'],
+    [
+      'puppetMaster',
+      'theatreCurtain',
+      'stagePuppet',
+      'curtainCallName',
+      'porcelainDoll',
+      'curtainArrival',
+    ],
+    [
+      'belltowerWarden',
+      'belfryArch',
+      'twelveChimes',
+      'chimeName',
+      'bellSprite',
+      'nightbellArrival',
+    ],
+    [
+      'plagueDoctor',
+      'ravenBeakSatchel',
+      'herbCenser',
+      'nightRemedyName',
+      'apothecaryMouse',
+      'housecallArrival',
+    ],
+    ['antlerKing', 'deadwoodAntlers', 'mapleFall', 'mapleName', 'mossFawn', 'forestKingArrival'],
   ])('registers six independently equippable mythic rewards for %s', (...ids) => {
     const items = ids.map((id) => REWARD_POOL_BY_ID.get(id));
     expect(items.map((item) => item?.type)).toEqual([

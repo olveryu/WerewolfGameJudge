@@ -18,7 +18,12 @@ interface FakeHandle {
 const stage = vi.hoisted(() => ({ entrances: [] as FakeHandle[] }));
 
 vi.mock('@/scene/sceneStagePromise', () => {
-  const fakeStage: Pick<SceneStage, 'mountEntrance'> = {
+  // The fake handle never draws, so no entrance bitmap is ever looked up.
+  const noImages = Promise.resolve((src: string): never => {
+    throw new Error(`fake stage draws no entrance image (${src})`);
+  });
+  const fakeStage: Pick<SceneStage, 'prepareEntrance' | 'mountEntrance'> = {
+    prepareEntrance: () => noImages,
     mountEntrance: () => {
       const handle: FakeHandle = { opacity: 1, destroyed: false };
       stage.entrances.push(handle);

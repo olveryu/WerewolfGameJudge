@@ -1,7 +1,8 @@
 /**
  * Contract: every reward-catalog avatar frame loads a decoration spec under its own id, anchored
- * to the avatar frame box, whose SVG artwork parses with every gradient reference resolved and
- * whose moving parts sample finite geometry (the frames are ported by codegen and by hand).
+ * to the avatar frame box, that draws its artwork (SVG that parses with every gradient reference
+ * resolved, or an ink collection bitmap) and whose moving parts sample finite geometry (the
+ * frames are ported by codegen and by hand).
  */
 import { FRAME_IDS, LEGENDARY_FRAME_IDS } from '@game-judge/game-engine/product/rewards';
 
@@ -16,7 +17,7 @@ describe('avatar frame registry', () => {
     const spec = await loadFrameSpec(id);
     expect(spec.id).toBe(id);
     expect(spec.anchor).toBe('avatarFrame');
-    expect(spec.nodes[0]?.kind).toBe('svg');
+    expect(spec.nodes.some((node) => node.kind === 'svg' || node.kind === 'image')).toBe(true);
     for (const node of spec.nodes) exerciseDecorationNode(id, node, FRAME_BOX_SIZE);
   });
 
