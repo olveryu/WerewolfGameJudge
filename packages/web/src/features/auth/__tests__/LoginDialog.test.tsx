@@ -2,6 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
+import { GUEST_GROWTH_NOTICE } from '@/features/auth/guestPolicy';
 import { LoginDialog } from '@/features/auth/LoginDialog';
 import { type LoginRequest, requestLogin } from '@/features/auth/loginRequests';
 
@@ -47,5 +48,21 @@ describe('LoginDialog email form', () => {
 
     expect(await screen.findByRole('heading', { level: 3, name: '注册账号' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '注册' })).toBeInTheDocument();
+  });
+});
+
+describe('LoginDialog method keys', () => {
+  it('ties each method key to the explanation shown under it', async () => {
+    openLogin({ title: '登录' });
+
+    expect(await screen.findByRole('button', { name: '邮箱注册' })).toHaveAccessibleDescription(
+      '注册后可设置昵称和自定义头像 免验证，输入即注册',
+    );
+    expect(screen.getByRole('button', { name: '邮箱登录' })).toHaveAccessibleDescription(
+      '已有账号，回到你的专属形象',
+    );
+    expect(screen.getByRole('button', { name: '匿名登录' })).toHaveAccessibleDescription(
+      GUEST_GROWTH_NOTICE,
+    );
   });
 });
