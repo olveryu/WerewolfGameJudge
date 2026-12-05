@@ -268,7 +268,7 @@ describe('createAvalonRoomShellModel', () => {
     const after = createAvalonRoomShellModel({ ...input, state: running.state });
     expect(after.playerActions.message).toBeNull();
     expect(after.playerActions.actions.find((action) => action.key === 'viewRole')).toMatchObject({
-      standing: 'available',
+      standing: 'reference',
     });
   });
 

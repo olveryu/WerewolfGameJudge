@@ -441,7 +441,11 @@ describe('buildRoomActionZone', () => {
           },
         }),
       );
-      expect(zone.sections.map((section) => section.owner)).toEqual(['player', 'host', 'record']);
+      expect(zone.sections.map((section) => section.owner)).toEqual([
+        'player',
+        'host',
+        'reference',
+      ]);
       expect(zone.sections[0]?.keys.map((key) => key.label)).toEqual(['解药']);
       expect(zone.sections[2]).toMatchObject({ title: null, portrait: null });
       expect(zone.sections[2]?.keys.map((key) => `${key.label}:${key.role}`)).toEqual([

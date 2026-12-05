@@ -55,7 +55,7 @@ export function buildReviewBottomButton(entry: RoomReviewEntry): RoomPlayerActio
       ? { kind: 'ready', onPress: entry.onPress }
       : { kind: 'blocked', reason: entry.disabledReason },
     // An unread review the game waits on (the ended stage's next step) is the viewer's awaited key.
-    standing: entry.isPending === true ? 'awaited' : 'record',
+    standing: entry.isPending === true ? 'awaited' : 'reference',
   };
 }
 

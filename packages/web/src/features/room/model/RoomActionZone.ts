@@ -44,8 +44,11 @@ export interface RoomZoneKey {
 }
 
 export interface RoomZoneSection {
-  /** `record`: the round's record (本局复盘, 警长详情, 对局记录), last, under no step or task. */
-  readonly owner: 'player' | 'host' | 'record';
+  /**
+   * `reference`: what the viewer looks up (a viewed identity card, 本局复盘, 警长详情, 对局记录),
+   * last, under no step or task.
+   */
+  readonly owner: 'player' | 'host' | 'reference';
   /** The step or group the keys belong to; null when the keys name themselves. */
   readonly title: string | null;
   /** The role the viewer's step is shown as; null for the host's task and outside a step. */
@@ -218,7 +221,7 @@ const ROLE_OF_STANDING = {
   emphasized: 'tonal',
   decline: 'secondary',
   available: 'secondary',
-  record: 'secondary',
+  reference: 'secondary',
 } as const satisfies Record<RoomPlayerStanding, RoomZoneKeyRole>;
 
 /** Whether a player action stands in the zone, and how; null sends it to the menu. */
@@ -231,7 +234,7 @@ function buildPlayerSection(input: RoomActionZoneInput): RoomZoneSection | null 
   assertPlayerGroup(input);
   const { actions, group } = input.playerActions;
   const keys = actions.flatMap((action) => {
-    if (action.standing === 'record') return [];
+    if (action.standing === 'reference') return [];
     const role = resolvePlayerKeyRole(action);
     return role === null ? [] : [toZoneKey(playerZoneKeyId(action.key), action, role, input)];
   });
@@ -255,18 +258,18 @@ function buildPlayerSection(input: RoomActionZoneInput): RoomZoneSection | null 
 }
 
 /**
- * The round's record stands in its own last section, so it never reads as a choice of the step
- * above it nor sits over the host's task (用户 2026-12-05).
+ * What the viewer looks up stands in its own last section, so it never reads as a choice of the
+ * step above it nor sits over the host's task (用户 2026-12-05).
  */
-function buildRecordSection(input: RoomActionZoneInput): RoomZoneSection | null {
+function buildReferenceSection(input: RoomActionZoneInput): RoomZoneSection | null {
   const keys = input.playerActions.actions
-    .filter((action) => action.standing === 'record')
+    .filter((action) => action.standing === 'reference')
     .map((action) =>
-      toZoneKey(playerZoneKeyId(action.key), action, ROLE_OF_STANDING.record, input),
+      toZoneKey(playerZoneKeyId(action.key), action, ROLE_OF_STANDING.reference, input),
     );
   if (keys.length === 0) return null;
   return {
-    owner: 'record',
+    owner: 'reference',
     title: null,
     portrait: null,
     message: null,
@@ -395,8 +398,8 @@ function yieldPrimary(section: RoomZoneSection): RoomZoneSection {
 }
 
 /**
- * The sections of the zone's choices: the viewer's own actions first, then the host's task, then the
- * round's record. When
+ * The sections of the zone's choices: the viewer's own actions first, then the host's task, then
+ * what the viewer looks up. When
  * the viewer's own section has a filled key, the host's filled key becomes secondary; it stays
  * visible and pressable.
  */
@@ -407,7 +410,7 @@ function buildZoneSections(input: RoomActionZoneInput): readonly RoomZoneSection
   const sections = [
     player,
     host === null || !playerHasPrimary ? host : yieldPrimary(host),
-    buildRecordSection(input),
+    buildReferenceSection(input),
   ].flatMap((section) => (section === null ? [] : [section]));
   assertZoneKeys(zoneScope(input), sections);
   return sections;
@@ -415,18 +418,18 @@ function buildZoneSections(input: RoomActionZoneInput): readonly RoomZoneSection
 
 /**
  * The ids of every action standing in the zone; the menu leaves these out. While the zone is hidden
- * or an interaction holds it, the round's record (`standing: 'record'`) is not shown there, so the
- * menu carries it instead.
+ * or an interaction holds it, what the viewer looks up (`standing: 'reference'`) is not shown
+ * there, so the menu carries it instead.
  */
 export function listRoomZoneKeyIds(input: RoomActionZoneInput): ReadonlySet<string> {
   const ids = buildZoneSections(input).flatMap((section) => section.keys.map((key) => key.id));
   if (!input.isHidden && input.interaction === null) return new Set(ids);
-  const recordIds = new Set(
+  const referenceIds = new Set(
     [...input.playerActions.actions, ...(input.playerActions.group?.actions ?? [])]
-      .filter((action) => action.standing === 'record')
+      .filter((action) => action.standing === 'reference')
       .map((action) => playerZoneKeyId(action.key)),
   );
-  return new Set(ids.filter((id) => !recordIds.has(id)));
+  return new Set(ids.filter((id) => !referenceIds.has(id)));
 }
 
 /** Projects the room's action models into the action zone. */
