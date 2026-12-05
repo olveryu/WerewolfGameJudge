@@ -115,19 +115,16 @@ function SyncStatusRow({ syncStatus, isSyncing, isSubmitting, onSync }: SyncStat
 
 interface FeedbackComposeProps {
   readonly text: string;
-  readonly isSubmitting: boolean;
+  /** The feedback command in flight, if any; only a `submit` makes the submit key busy. */
+  readonly inFlight: FeedbackCommand | null;
   readonly onTextChange: (text: string) => void;
   readonly onSubmit: () => void;
   readonly onBack: () => void;
 }
 
-function FeedbackCompose({
-  text,
-  isSubmitting,
-  onTextChange,
-  onSubmit,
-  onBack,
-}: FeedbackComposeProps) {
+function FeedbackCompose({ text, inFlight, onTextChange, onSubmit, onBack }: FeedbackComposeProps) {
+  const isSubmitting = inFlight !== null;
+  const isOwnSubmit = inFlight?.kind === 'submit';
   return (
     <div className="feedback-area">
       <BackButton onBack={onBack} />
@@ -147,11 +144,11 @@ function FeedbackCompose({
       <Button
         fullWidth
         onClick={onSubmit}
-        disabled={text.trim().length === 0}
-        loading={isSubmitting}
+        disabled={text.trim().length === 0 || (isSubmitting && !isOwnSubmit)}
+        loading={isOwnSubmit}
         data-testid={TESTIDS.feedbackSubmitButton}
       >
-        {isSubmitting ? <Spinner label="提交中" /> : '提交反馈'}
+        {isOwnSubmit ? <Spinner label="提交中" /> : '提交反馈'}
       </Button>
     </div>
   );
@@ -160,9 +157,8 @@ function FeedbackCompose({
 interface FeedbackDetailProps {
   readonly feedback: FeedbackItem;
   readonly replyText: string;
-  readonly isSubmitting: boolean;
-  /** The delivery whose sync check is in flight, if any. */
-  readonly syncingId: string | null;
+  /** The feedback command in flight, if any; each key reads busy only for its own command. */
+  readonly inFlight: FeedbackCommand | null;
   readonly onReplyTextChange: (text: string) => void;
   readonly onSendReply: () => void;
   readonly onResolve: (action: 'resolve' | 'reopen') => void;
@@ -173,8 +169,7 @@ interface FeedbackDetailProps {
 function FeedbackDetail({
   feedback,
   replyText,
-  isSubmitting,
-  syncingId,
+  inFlight,
   onReplyTextChange,
   onSendReply,
   onResolve,
@@ -184,6 +179,9 @@ function FeedbackDetail({
   const isResolved = feedback.status === 'resolved';
   const isSynced = feedback.syncStatus === 'synced';
   const lastReply = feedback.replies.at(-1);
+  const isSubmitting = inFlight !== null;
+  const isSendingReply = inFlight?.kind === 'reply';
+  const syncingId = inFlight?.kind === 'sync' ? inFlight.id : null;
   const isSendDisabled = replyText.trim().length === 0 || isSubmitting || !isSynced;
   const chatRef = useRef<HTMLDivElement>(null);
   const messageCount = feedback.replies.length;
@@ -283,10 +281,10 @@ function FeedbackDetail({
         <IconButton
           variant="primary"
           label="发送追问"
-          icon={isSubmitting ? <Spinner label="发送中" /> : <IconSend aria-hidden />}
+          icon={isSendingReply ? <Spinner label="发送中" /> : <IconSend aria-hidden />}
           onClick={onSendReply}
           disabled={isSendDisabled}
-          aria-busy={isSubmitting}
+          aria-busy={isSendingReply}
           data-testid={TESTIDS.feedbackReplySendButton}
         />
       </div>
@@ -421,7 +419,6 @@ export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
   const { query: historyQuery, reloadHistory, updateHistory } = useFeedbackHistory(userId);
   const feedbackItems = historyQuery.data ?? [];
   const [inFlight, setInFlight] = useState<FeedbackCommand | null>(null);
-  const isSubmitting = inFlight !== null;
   const [feedbackText, setFeedbackText] = useState('');
   const [replyText, setReplyText] = useState('');
   const [selectedFeedbackId, setSelectedFeedbackId] = useState<string | null>(null);
@@ -582,7 +579,7 @@ export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
     return (
       <FeedbackCompose
         text={feedbackText}
-        isSubmitting={isSubmitting}
+        inFlight={inFlight}
         onTextChange={setFeedbackText}
         onSubmit={() => void submit()}
         onBack={() => setView('list')}
@@ -595,8 +592,7 @@ export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
       <FeedbackDetail
         feedback={selectedFeedback}
         replyText={replyText}
-        isSubmitting={isSubmitting}
-        syncingId={inFlight?.kind === 'sync' ? inFlight.id : null}
+        inFlight={inFlight}
         onReplyTextChange={setReplyText}
         onSendReply={() => void sendReply()}
         onResolve={(action) => void changeStatus(selectedFeedback.id, action)}
