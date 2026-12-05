@@ -24,9 +24,13 @@ import { BOARD_STRATEGY, type BoardStrategy, type ExtraStrategy } from './boardS
 /** Base cards every player knows; the rule section lists the board's other roles. */
 const BASE_ROLE_IDS: ReadonlySet<RoleId> = new Set<RoleId>(['wolf', 'villager']);
 
+/** Section colour bar: the faction it speaks for, or the tone of a supporting section. */
+type StrategyAccent = 'villager' | 'wolf' | 'third' | 'warning' | 'muted';
+
 interface StrategySection {
   readonly key: string;
   readonly title: string;
+  readonly accent: StrategyAccent;
   readonly items: readonly string[];
 }
 
@@ -43,19 +47,44 @@ function buildRoleRules(roles: readonly RoleId[]): readonly string[] {
 function buildExtraSection(extra: ExtraStrategy): StrategySection {
   const title =
     extra.kind === 'thirdParty' ? '第三方策略' : `${getRoleCard(extra.roleId).displayName}策略`;
-  return { key: 'extra', title, items: extra.items.map((line) => line.text) };
+  return { key: 'extra', title, accent: 'third', items: extra.items.map((line) => line.text) };
 }
 
 function buildSections(boardName: PresetName, data: BoardStrategy): StrategySection[] {
   const sections: StrategySection[] = [
-    { key: 'roles', title: '本板角色规则', items: buildRoleRules(getPresetBoard(boardName).roles) },
-    { key: 'good', title: '好人方策略', items: data.goodStrategy.map((line) => line.text) },
-    { key: 'wolf', title: '狼人方策略', items: data.wolfStrategy.map((line) => line.text) },
+    {
+      key: 'roles',
+      title: '本板角色规则',
+      accent: 'muted',
+      items: buildRoleRules(getPresetBoard(boardName).roles),
+    },
+    {
+      key: 'good',
+      title: '好人方策略',
+      accent: 'villager',
+      items: data.goodStrategy.map((line) => line.text),
+    },
+    {
+      key: 'wolf',
+      title: '狼人方策略',
+      accent: 'wolf',
+      items: data.wolfStrategy.map((line) => line.text),
+    },
   ];
   if (data.extraStrategy !== undefined) sections.push(buildExtraSection(data.extraStrategy));
   sections.push(
-    { key: 'firstNight', title: '首夜关键决策', items: data.firstNight.map((line) => line.text) },
-    { key: 'pitfalls', title: '常见翻车', items: data.pitfalls.map((line) => line.text) },
+    {
+      key: 'firstNight',
+      title: '首夜关键决策',
+      accent: 'warning',
+      items: data.firstNight.map((line) => line.text),
+    },
+    {
+      key: 'pitfalls',
+      title: '常见翻车',
+      accent: 'muted',
+      items: data.pitfalls.map((line) => line.text),
+    },
   );
   return sections;
 }
@@ -94,7 +123,7 @@ export function BoardStrategyContent({ boardName }: { readonly boardName: Preset
         const isExpanded = expandedKeys.has(section.key);
         const bodyId = `board-strategy-${section.key}`;
         return (
-          <section key={section.key}>
+          <section key={section.key} data-accent={section.accent}>
             <Button
               variant="ghost"
               fullWidth
@@ -102,6 +131,7 @@ export function BoardStrategyContent({ boardName }: { readonly boardName: Preset
               aria-controls={bodyId}
               onClick={() => toggleSection(section.key)}
             >
+              <span className="board-strategy-accent" aria-hidden />
               <span className="board-strategy-accordion-title">{section.title}</span>
               {isExpanded ? <IconChevronUp aria-hidden /> : <IconChevronDown aria-hidden />}
             </Button>
