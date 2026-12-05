@@ -62,8 +62,56 @@
   font-weight: var(--weight-semibold);
 }
 
+/*
+ * The pack sources: a source (with its terms) and what it gives. Side by side the packs keep one
+ * line and the source wraps; in a narrow sheet each source stacks over its packs instead of
+ * squeezing either column (Modern Web Guidance `responsive-table`).
+ */
+.rate-sources-region {
+  container: rate-sources / inline-size;
+}
+
+.rate-sources tbody th {
+  white-space: normal;
+  vertical-align: top;
+}
+
 .rate-sources tbody td {
   text-align: right;
+  white-space: nowrap;
+  vertical-align: top;
+}
+
+.rate-source-detail {
+  display: block;
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption-small);
+  line-height: var(--line-caption-small);
+  font-weight: var(--weight-normal);
+}
+
+@container rate-sources (width < 30rem) {
+  .rate-sources,
+  .rate-sources tbody,
+  .rate-sources tr,
+  .rate-sources th,
+  .rate-sources td {
+    display: block;
+  }
+
+  .rate-sources tr {
+    padding-block: var(--space-tight);
+  }
+
+  .rate-sources tr + tr {
+    border-top: var(--border-width) solid var(--color-border-light);
+  }
+
+  .rate-sources tbody th,
+  .rate-sources tbody td {
+    padding: 0;
+    text-align: left;
+  }
 }
 
 .rate-section-title {

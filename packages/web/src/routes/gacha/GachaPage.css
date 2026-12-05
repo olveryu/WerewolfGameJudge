@@ -90,6 +90,8 @@
   font-size: var(--font-caption);
   line-height: var(--line-caption);
   text-align: center;
+  /* Keeps a lone character off the last line (Modern Web Guidance `improve-text-layout-and-legibility`). */
+  text-wrap: pretty;
 }
 
 .gacha-actions {
