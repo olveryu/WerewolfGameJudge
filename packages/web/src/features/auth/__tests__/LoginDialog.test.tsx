@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { GUEST_GROWTH_NOTICE } from '@/features/auth/guestPolicy';
 import { LoginDialog } from '@/features/auth/LoginDialog';
@@ -21,24 +21,17 @@ vi.mock('@/features/auth/authMutations', () => {
   };
 });
 
-// The login request is module state shared by every test: withdraw each test's request so the
-// next test's dialog starts from its own request, not a form left open by the previous one.
-let withdraw: AbortController | null = null;
-
-afterEach(async () => {
-  await act(async () => {
-    withdraw?.abort();
-  });
-  withdraw = null;
-});
-
 function openLogin(request: LoginRequest) {
   const router = createMemoryRouter([{ path: '/', element: <LoginDialog /> }]);
   render(<RouterProvider router={router} />);
-  withdraw = new AbortController();
-  const { signal } = withdraw;
+  // The login request is module state shared by every test: withdraw this test's request when it
+  // finishes so the next test's dialog starts from its own request, not a form left open here.
+  const withdraw = new AbortController();
+  onTestFinished(() => {
+    withdraw.abort();
+  });
   act(() => {
-    void requestLogin(request, signal);
+    void requestLogin(request, withdraw.signal);
   });
 }
 
