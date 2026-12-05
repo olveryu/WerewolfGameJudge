@@ -33,7 +33,8 @@ const IDENTITY = {
   cardsPerPlayer: 1,
 };
 
-function renderIntro(roleId: string) {
+/** Renders an identity's introduction and waits for its scene's decode to settle. */
+async function renderIntro(roleId: string) {
   render(
     <RoleIntroDialog
       open
@@ -45,6 +46,9 @@ function renderIntro(roleId: string) {
       testIds={ROLE_INTRO_TEST_IDS}
     />,
   );
+  await waitFor(() =>
+    expect(document.querySelector('.identity-reveal-scene')).toHaveAttribute('data-ready', 'true'),
+  );
 }
 
 afterEach(() => {
@@ -53,8 +57,8 @@ afterEach(() => {
 });
 
 describe('toToolboxIdentityIntro', () => {
-  it('names the dialog and its heading by the identity while the plate says 身份牌', () => {
-    renderIntro('1');
+  it('names the dialog and its heading by the identity while the plate says 身份牌', async () => {
+    await renderIntro('1');
     expect(LONG_NAME).toHaveLength(TOOLBOX_IDENTITY_LIMITS.nameMaxLength);
     const plate = screen.getByTestId(ROLE_INTRO_TEST_IDS.name);
     const seen = plate.querySelector('[aria-hidden="true"]');
@@ -65,8 +69,8 @@ describe('toToolboxIdentityIntro', () => {
     expect(screen.queryByRole('dialog', { name: '身份牌' })).toBeNull();
   });
 
-  it('writes the name out in the left column, then the count; the name is not repeated as the description', () => {
-    renderIntro('1');
+  it('writes the name out in the left column, then the count; the name is not repeated as the description', async () => {
+    await renderIntro('1');
     const rows = Array.from(document.querySelectorAll('.identity-reveal-info-row')).map(
       (row) => row.textContent,
     );
@@ -77,8 +81,8 @@ describe('toToolboxIdentityIntro', () => {
 
   it('logs a failed scene with the identity it introduces', async () => {
     vi.spyOn(HTMLImageElement.prototype, 'decode').mockRejectedValue(new Error('EncodingError'));
-    renderIntro('0');
-    await waitFor(() => expect(logs.assetWarn).toHaveBeenCalledOnce());
+    await renderIntro('0');
+    expect(logs.assetWarn).toHaveBeenCalledOnce();
     expect(logs.assetWarn).toHaveBeenCalledWith(
       '角色介绍图片加载失败',
       expect.objectContaining({ gameType: 'toolbox', name: '队长', entrance: 'intro' }),

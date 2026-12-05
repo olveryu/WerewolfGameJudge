@@ -688,8 +688,9 @@ describe('intro entrance (a role introduction)', () => {
     ],
   ])(
     '%s: 关闭 first, outlined; the board key the one filled key',
-    (_name, actions, labels, variants) => {
+    async (_name, actions, labels, variants) => {
       render(<IdentityRevealDialog {...introProps(actions)} />);
+      await waitForReady();
       expect(keys().map((key) => key.textContent)).toEqual(labels);
       expect(keys().map((key) => key.dataset.variant)).toEqual(variants);
       expect(document.querySelector('.identity-reveal-confirm')).toHaveAttribute(
@@ -782,7 +783,7 @@ describe('intro entrance (a role introduction)', () => {
     error.mockRestore();
   });
 
-  it('a glyph card: the glyph on the face, the plate names the card, the news leads the column', () => {
+  it('a glyph card: the glyph on the face, the plate names the card, the news leads the column', async () => {
     const face: RevealFace = {
       kind: 'glyph',
       glyph: '观',
@@ -801,6 +802,7 @@ describe('intro entrance (a role introduction)', () => {
         {...introProps(NO_INTRO_ACTIONS, { face, role: { ...ROLE, name: '观战视角' } })}
       />,
     );
+    await waitForReady();
     expect(document.querySelector('.identity-reveal-glyph')).toHaveTextContent('观');
     expect(document.querySelector('.role-portrait')).toBeNull();
     expect(screen.getByTestId(TEST_IDS.name)).toHaveTextContent('观战视角');
