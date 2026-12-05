@@ -205,6 +205,8 @@ const DIALOG_PRIMITIVES = {
     'class 5: gacha reveal artwork, rarity glow, light pillar and border scale (V6-13)',
   'packages/web/src/features/gacha/pack/PackReveal.tsx':
     'class 5: gacha card pack artwork, the full-screen tear and deal stage over its own palette',
+  'packages/web/src/features/gacha/pack/PackSummary.tsx':
+    "class 5: a run of card packs' full-screen summary over the pack stage's own palette",
 };
 /** The sheet shell's only users: the two sheet classes and the drawing colour panel. */
 const SHEET_HOSTS = [

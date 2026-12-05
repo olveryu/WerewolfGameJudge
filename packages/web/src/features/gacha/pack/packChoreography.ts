@@ -2,11 +2,7 @@
  * The pack opening's timeline, spring and card layout (approved prototype v4): one
  * source for every script-timed duration of the opening, read by `PackReveal` and its tests.
  */
-import {
-  LEGACY_MULTI_DRAW,
-  PITY_THRESHOLD,
-  type Rarity,
-} from '@game-judge/game-engine/product/rewards';
+import { PACK_SIZE, type Rarity } from '@game-judge/game-engine/product/rewards';
 
 /** Opening timeline in ms, from the moment the bag opens (CI frame-by-frame of the reference). */
 export const PACK_TIMELINE = {
@@ -56,84 +52,19 @@ interface PackLayout {
   readonly slots: readonly PackSlot[];
   /** The slot of the highest card: it lands last, on top. */
   readonly top: number;
-  /** The cards' size against a full pack's (1 except for a legacy replay's larger draw). */
-  readonly scale: number;
 }
 
-/**
- * Layouts by card count. Five is the reference's staggered 2-1-2 with the highest card in the
- * middle. Fewer cards (the last few tickets) keep the same reading order without overlap: two
- * side by side, three as two over one, four as two over two; the highest card always takes the
- * last slot and lands last.
- */
-const PACK_LAYOUTS: Readonly<Record<number, PackLayout>> = {
-  2: {
-    slots: [
-      { x: -0.52, y: 0, rot: -2.4 },
-      { x: 0.52, y: 0, rot: 2.6 },
-    ],
-    top: 1,
-    scale: 1,
-  },
-  3: {
-    slots: [
-      { x: -0.52, y: -0.52, rot: -3.2 },
-      { x: 0.52, y: -0.54, rot: 3.4 },
-      { x: 0, y: 0.5, rot: 0.4 },
-    ],
-    top: 2,
-    scale: 1,
-  },
-  4: {
-    slots: [
-      { x: -0.52, y: -0.52, rot: -3.2 },
-      { x: 0.52, y: -0.54, rot: 3.4 },
-      { x: -0.52, y: 0.52, rot: -2.4 },
-      { x: 0.52, y: 0.5, rot: 2.6 },
-    ],
-    top: 3,
-    scale: 1,
-  },
-  5: {
-    slots: [
-      { x: -0.5, y: -0.84, rot: -3.2 },
-      { x: 0.5, y: -0.9, rot: 3.4 },
-      { x: 0, y: -0.02, rot: 0.4 },
-      { x: -0.49, y: 0.78, rot: -2.4 },
-      { x: 0.5, y: 0.76, rot: 2.6 },
-    ],
-    top: 2,
-    scale: 1,
-  },
+/** A pack's `PACK_SIZE` cards: the reference's staggered 2-1-2, the highest card in the middle. */
+const PACK_LAYOUT: PackLayout = {
+  slots: [
+    { x: -0.5, y: -0.84, rot: -3.2 },
+    { x: 0.5, y: -0.9, rot: 3.4 },
+    { x: 0, y: -0.02, rot: 0.4 },
+    { x: -0.49, y: 0.78, rot: -2.4 },
+    { x: 0.5, y: 0.76, rot: 2.6 },
+  ],
+  top: 2,
 };
-
-/** A legacy draw's cards, shrunk to fit two columns on a phone. */
-const LEGACY_CARD_SCALE = 0.5;
-
-/**
- * A draw of more than a full pack only comes from replaying a pending ten-draw an older client
- * left (phase 1): its cards sit in two columns at half size, the last slot on top.
- */
-function legacyLayout(count: number): PackLayout {
-  const rows = Math.ceil(count / 2);
-  const slots = Array.from({ length: count }, (_, index): PackSlot => {
-    const row = Math.floor(index / 2);
-    const alone = index === count - 1 && count % 2 === 1;
-    return {
-      x: alone ? 0 : index % 2 === 0 ? -0.53 : 0.53,
-      y: (row - (rows - 1) / 2) * 1.06,
-      rot: 0,
-    };
-  });
-  return { slots, top: count - 1, scale: LEGACY_CARD_SCALE };
-}
-
-function layoutFor(count: number): PackLayout {
-  const layout = PACK_LAYOUTS[count];
-  if (layout !== undefined) return layout;
-  if (count > PITY_THRESHOLD && count <= LEGACY_MULTI_DRAW) return legacyLayout(count);
-  throw new Error(`[FAIL-FAST] No pack layout for ${count} cards`);
-}
 
 const RARITY_RANK: Readonly<Record<Rarity, number>> = {
   common: 0,
@@ -167,16 +98,17 @@ export interface PackPlacement {
   readonly order: readonly number[];
   /** Index of the highest result (the top slot). */
   readonly top: number;
-  /** The cards' size against a full pack's. */
-  readonly scale: number;
 }
 
 /** Where each of `rarities` lands: lowest cards first into the free slots, the highest on top. */
 export function placeCards(rarities: readonly Rarity[]): PackPlacement {
-  const layout = layoutFor(rarities.length);
+  if (rarities.length !== PACK_SIZE) {
+    throw new Error(`[FAIL-FAST] A pack holds ${PACK_SIZE} cards, got ${rarities.length}`);
+  }
+  const layout = PACK_LAYOUT;
   const order = dealOrder(rarities);
   const top = order[order.length - 1];
-  if (top === undefined) throw new Error('[FAIL-FAST] A pack holds at least two cards');
+  if (top === undefined) throw new Error('[FAIL-FAST] A pack holds cards');
   const freeSlots = layout.slots.map((_, index) => index).filter((index) => index !== layout.top);
   const slotOf: number[] = [];
   order.slice(0, -1).forEach((resultIndex, rank) => {
@@ -199,5 +131,5 @@ export function placeCards(rarities: readonly Rarity[]): PackPlacement {
   const layers = rarities.map((_, index) =>
     index === top ? rarities.length + 1 : 1 + slotIndexOf(index),
   );
-  return { slots, layers, order, top, scale: layout.scale };
+  return { slots, layers, order, top };
 }

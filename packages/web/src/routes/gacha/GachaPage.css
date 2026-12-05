@@ -32,105 +32,66 @@
   text-align: center;
 }
 
-/* The machine scales to this box (container query units). */
-.gacha-machine-area {
+.gacha-body {
   display: flex;
   flex: 1;
-  align-items: flex-start;
-  justify-content: center;
-  min-height: 0;
-  overflow: hidden;
-  container-type: size;
-}
-
-.gacha-panel {
-  position: relative;
-  display: flex;
   flex-direction: column;
   gap: var(--space-medium);
   width: 100%;
   max-width: var(--size-max-content-width);
+  min-height: 0;
   margin: 0 auto;
   padding: 0 var(--space-screen-h) calc(var(--space-large) + env(safe-area-inset-bottom));
-  background: var(--color-background);
+  overflow-y: auto;
 }
 
-/* Fades the machine into the panel. */
-.gacha-panel::before {
-  position: absolute;
-  bottom: 100%;
-  left: 0;
-  right: 0;
-  height: 32px;
-  background: linear-gradient(to bottom, transparent, var(--color-background));
-  pointer-events: none;
-  content: '';
+.gacha-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-large);
+  padding-top: var(--space-medium);
 }
 
-.gacha-card {
+.gacha-tab-count {
+  color: var(--color-text-secondary);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.gacha-tab-count[data-pack-type='golden'] {
+  color: var(--color-warning-text);
+}
+
+/* The empty pool takes the stack's place, so the keys below do not jump between pools. */
+.gacha-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(var(--size-pack-stack-height) + var(--space-xxlarge));
+  border: var(--border-width) dashed var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-hover);
+}
+
+.gacha-empty-title {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+}
+
+.gacha-actions {
   display: flex;
   flex-direction: column;
   gap: var(--space-medium);
-  padding: var(--space-medium);
-  border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  box-shadow: var(--surface-panel-shadow);
 }
 
-.gacha-stats-row {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-}
-
-.gacha-count {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-micro);
-  margin: 0;
-}
-
-.gacha-count-value {
-  color: var(--color-text);
-  font-size: calc(var(--font-display) * 1.3);
-  font-weight: var(--weight-bold);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.04;
-  letter-spacing: var(--letter-hero);
-}
-
-.gacha-count-unit {
-  color: var(--color-text-muted);
-  font-size: var(--font-secondary);
-  font-weight: var(--weight-medium);
-}
-
-.gacha-count[data-golden='true'] .gacha-count-value {
-  color: var(--gacha-gold-deep);
-}
-
-.gacha-count[data-golden='true'] .gacha-count-unit {
-  color: var(--gacha-gold-deep-a50);
-}
-
-.gacha-count[data-zero='true'] .gacha-count-value {
-  opacity: 0.25;
-}
-
-.gacha-pity {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--space-tight);
-  max-width: 120px;
-}
-
-.gacha-pity-label {
-  color: var(--color-text-muted);
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
+/* 开 1 包 and 连开 n 包 share the row, the same key size. */
+.gacha-keys {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: var(--space-small);
 }
 
 .gacha-shard-row {
@@ -140,7 +101,7 @@
   padding: var(--space-small) var(--space-medium);
   border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-control);
-  background: var(--gacha-warning-a8);
+  background: var(--color-surface);
   color: inherit;
   box-shadow: var(--surface-button-shadow-light);
   text-decoration: none;
@@ -196,14 +157,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   gap: var(--space-small);
 }
 
 .gacha-meta-hint {
   color: var(--color-text-muted);
   font-size: var(--font-caption-small);
-  text-align: center;
+  line-height: var(--line-caption-small);
 }
 
 @media (hover: hover) {

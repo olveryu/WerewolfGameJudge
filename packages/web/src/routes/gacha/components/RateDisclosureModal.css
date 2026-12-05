@@ -54,16 +54,16 @@
   color: var(--color-warning);
 }
 
-.rate-row-label {
-  display: inline-flex;
-  flex-direction: column;
+.rate-summary {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  font-weight: var(--weight-semibold);
 }
 
-.rate-row-sub {
-  color: var(--color-text-muted);
-  font-size: var(--font-caption-small);
-  line-height: var(--line-caption-small);
-  font-weight: var(--weight-normal);
+.rate-sources tbody td {
+  text-align: right;
 }
 
 .rate-section-title {

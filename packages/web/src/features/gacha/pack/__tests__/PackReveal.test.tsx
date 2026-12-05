@@ -1,9 +1,9 @@
-/** The card pack: opened by a tap or the keyboard, skippable, and announcing exactly what it dealt. */
+/** The card pack: opened by a tap or the keyboard, never skipped, announcing exactly what it dealt. */
 import { REWARD_POOL } from '@game-judge/game-engine/product/rewards';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import type { DrawResultItem } from '@/features/gacha/services/gachaApi';
+import type { GachaCard, GachaOpenResponse } from '@/features/gacha/services/gachaApi';
 import { loadClientProductUi } from '@/features/product/loadClientProductUi';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
 import { usePrefersReducedMotion } from '@/scene/usePrefersReducedMotion';
@@ -29,13 +29,13 @@ function stubAnimations() {
   );
 }
 
-function avatarOf(rarity: DrawResultItem['rarity']) {
+function avatarOf(rarity: GachaCard['rarity']) {
   const item = REWARD_POOL.find((reward) => reward.type === 'avatar' && reward.rarity === rarity);
   if (item === undefined) throw new Error(`no ${rarity} avatar`);
   return item;
 }
 
-function result(rarity: DrawResultItem['rarity'], extra: Partial<DrawResultItem> = {}) {
+function result(rarity: GachaCard['rarity'], extra: Partial<GachaCard> = {}) {
   const item = avatarOf(rarity);
   return {
     rarity,
@@ -46,16 +46,26 @@ function result(rarity: DrawResultItem['rarity'], extra: Partial<DrawResultItem>
     isPityTriggered: false,
     shardsAwarded: 0,
     ...extra,
-  } satisfies DrawResultItem;
+  } satisfies GachaCard;
 }
 
-const FIVE: readonly DrawResultItem[] = [
+const FIVE: readonly GachaCard[] = [
   result('common'),
   result('common', { isNew: false, isDuplicate: true, shardsAwarded: 5 }),
   result('rare', { isPityTriggered: true }),
   result('common'),
   result('common'),
 ];
+
+function opened(cards: readonly GachaCard[] = FIVE, packType: 'normal' | 'golden' = 'normal') {
+  return {
+    packId: 'pack-1',
+    packType,
+    cards,
+    totalShardsAwarded: 5,
+    remaining: { normalPacks: 2, goldenPacks: 0 },
+  } satisfies GachaOpenResponse;
+}
 
 let productUi: ClientProductUi;
 
@@ -73,28 +83,31 @@ function pack(props: Partial<Parameters<typeof PackReveal>[0]> = {}) {
     <PackReveal
       open
       onExitComplete={vi.fn()}
-      pool="normal"
-      count={5}
-      results={FIVE}
+      packType="normal"
+      chain={{ index: 0, size: 1 }}
+      pack={opened()}
       reopened={false}
       productUi={productUi}
       onLanded={vi.fn()}
-      onClose={vi.fn()}
+      onNext={vi.fn()}
+      onTake={vi.fn()}
       {...props}
     />
   );
 }
 
 describe('PackReveal', () => {
-  it('names a full pack with its pity promise and a short pack with its count alone', () => {
+  it('names the pack with its five cards and its floor', () => {
     const { unmount } = render(pack());
     expect(
       screen.getByRole('button', { name: '打开卡包：5 张，至少 1 张稀有以上' }),
     ).toBeInTheDocument();
     unmount();
 
-    render(pack({ pool: 'golden', count: 3, results: FIVE.slice(0, 3) }));
-    expect(screen.getByRole('button', { name: '打开黄金卡包：3 张' })).toBeInTheDocument();
+    render(pack({ packType: 'golden', pack: opened(FIVE, 'golden') }));
+    expect(
+      screen.getByRole('button', { name: '打开黄金卡包：5 张，至少 1 张史诗以上' }),
+    ).toBeInTheDocument();
   });
 
   it('opens on a tap and lands the cards, each one labelled, announced once', async () => {
@@ -132,38 +145,59 @@ describe('PackReveal', () => {
     ).toHaveLength(1);
   });
 
-  it('is torn before the draw returns and lands once the results arrive', async () => {
-    vi.mocked(usePrefersReducedMotion).mockReturnValue(false);
+  it('has no skip, is torn before the pack is confirmed and lands once it is', async () => {
     const onLanded = vi.fn();
-    const view = render(pack({ results: null, onLanded }));
+    const view = render(pack({ pack: null, onLanded }));
 
-    await userEvent.click(screen.getByRole('button', { name: '跳过' }));
+    expect(screen.queryByRole('button', { name: '跳过' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /^打开卡包/ }));
     expect(onLanded).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: '收下' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '跳过' })).toBeNull();
 
-    view.rerender(pack({ results: FIVE, onLanded }));
+    view.rerender(pack({ onLanded }));
     await waitFor(() => expect(onLanded).toHaveBeenCalledTimes(1));
     expect(screen.getByRole('button', { name: '收下' })).toBeInTheDocument();
   });
 
   it('keeps the pack up until the draw is confirmed, then lets it close', async () => {
-    const onClose = vi.fn();
-    const view = render(pack({ results: null, onClose }));
+    const onTake = vi.fn();
+    const view = render(pack({ pack: null, onTake }));
 
     await userEvent.keyboard('{Escape}');
-    expect(onClose).not.toHaveBeenCalled();
+    expect(onTake).not.toHaveBeenCalled();
 
-    view.rerender(pack({ results: FIVE, onClose }));
+    view.rerender(pack({ onTake }));
     await userEvent.keyboard('{Escape}');
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onTake).toHaveBeenCalledTimes(1);
   });
 
   it('收下 closes the landed pack', async () => {
-    const onClose = vi.fn();
-    render(pack({ reopened: true, onClose }));
+    const onTake = vi.fn();
+    render(pack({ reopened: true, onTake }));
 
     await userEvent.click(screen.getByRole('button', { name: '收下' }));
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onTake).toHaveBeenCalledTimes(1);
+  });
+
+  it('in a run, offers the next pack or taking the rest later, then the summary', async () => {
+    const onNext = vi.fn();
+    const onTake = vi.fn();
+    const view = render(pack({ chain: { index: 0, size: 3 }, onNext, onTake }));
+    await userEvent.click(screen.getByRole('button', { name: /^打开卡包/ }));
+
+    await userEvent.click(await screen.findByRole('button', { name: '下一包 · 剩 2' }));
+    expect(onNext).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: '先收下，剩下的以后开' }));
+    expect(onTake).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: '收下' })).toBeNull();
+
+    view.unmount();
+    render(pack({ chain: { index: 2, size: 3 }, onNext, onTake }));
+    await userEvent.click(screen.getByRole('button', { name: /^打开卡包/ }));
+    await userEvent.click(await screen.findByRole('button', { name: '查看汇总' }));
+    expect(onTake).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('button', { name: /^下一包/ })).toBeNull();
   });
 
   it('shows the landed cards straight away when reopened', () => {
