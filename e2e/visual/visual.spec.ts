@@ -10,6 +10,7 @@ import {
   suppressVersionAnnouncement,
   waitForAppReady,
 } from '../helpers/home';
+import { pressPromptButton } from '../helpers/prompts';
 import { gotoWithRetry } from '../helpers/ui';
 import { waitForRoomScreenReady } from '../helpers/waits';
 import { BoardPickerPage } from '../pages/BoardPickerPage';
@@ -20,9 +21,14 @@ import { expectAvatarShapes } from './avatarShapeProbe';
 import {
   avalonEndedFixture,
   avalonNominationFixture,
+  avalonViewingFixture,
   drawGuessAnsweringFixture,
+  fibkingViewingFixture,
   type RoomFixture,
+  secrethitlerViewingFixture,
   serveRoomFixture,
+  undercoverViewingFixture,
+  werewolfAvengerViewingFixture,
   werewolfSeerChoosingFixture,
   werewolfSeerResultFixture,
   werewolfTwelveSeatNightFixture,
@@ -320,7 +326,7 @@ async function pauseFixtureClock(page: Page, fixture: RoomFixture): Promise<void
 
 async function enterFixtureRoom(
   page: Page,
-  gameType: 'avalon' | 'drawguess',
+  gameType: 'avalon' | 'drawguess' | 'fibking' | 'secrethitler' | 'undercover',
   fixture: RoomFixture,
 ): Promise<RoomPage> {
   await installFixtureClock(page, fixture);
@@ -335,8 +341,8 @@ async function enterFixtureRoom(
   return room;
 }
 
-/** Create a 12-seat werewolf room through the real flow, its socket answered by a night fixture. */
-async function enterWerewolfNightFixtureRoom(page: Page, fixture: RoomFixture): Promise<void> {
+/** Create a 12-seat werewolf room through the real flow, its socket answered by `fixture`. */
+async function enterWerewolfFixtureRoom(page: Page, fixture: RoomFixture): Promise<void> {
   await serveRoomFixture(page, fixture);
   await startRoomCreation(page, 'werewolf');
   const boardPicker = new BoardPickerPage(page);
@@ -346,6 +352,11 @@ async function enterWerewolfNightFixtureRoom(page: Page, fixture: RoomFixture): 
   await config.waitForReady();
   await config.clickCreate();
   await waitForRoomScreenReady(page, { role: 'host' });
+}
+
+/** As `enterWerewolfFixtureRoom`, for a night fixture: the room is entered mid-game. */
+async function enterWerewolfNightFixtureRoom(page: Page, fixture: RoomFixture): Promise<void> {
+  await enterWerewolfFixtureRoom(page, fixture);
   // A room entered mid-game asks for the tap that resumes its audio (游戏已恢复).
   const resume = page.getByTestId(TESTIDS.alertModal);
   await expect(resume.getByTestId(TESTIDS.alertTitle)).toHaveText('游戏已恢复');
@@ -397,4 +408,64 @@ appTest.describe('Visual — fixed-state rooms', () => {
     await enterFixtureRoom(app.page, 'drawguess', drawGuessAnsweringFixture());
     await expectPage(app.page, 'drawguess-answering');
   });
+});
+
+/**
+ * Opens the host's own identity reveal through 查看身份 and its question, and waits for its dwell
+ * frame: 知道了 unlocks once the entrance has played (under reduced motion, the 200ms fade; a
+ * first view also waits for its line art to decode).
+ */
+async function openIdentityReveal(
+  page: Page,
+  question: '查看身份？' | '查看词卡？',
+  dialogTestId: string,
+): Promise<void> {
+  await (await new RoomPage(page).viewIdentityButton()).click();
+  await pressPromptButton(page, { title: question, buttonIndex: 1, buttonLabel: '查看' });
+  await expect(page.getByTestId(dialogTestId)).toBeVisible();
+  const confirm = page.getByTestId(TESTIDS.roleCardConfirmButton);
+  await expect(confirm).toHaveText('知道了');
+  await expect(confirm).not.toHaveAttribute('aria-disabled', 'true');
+  // The question's 查看 tap leaves the pointer over the reveal; park it so 知道了 shows no hover.
+  await page.mouse.move(0, 0);
+}
+
+appTest.describe('Visual — identity reveal dwell frames', () => {
+  appTest('werewolf avenger, first view', async ({ app }) => {
+    await enterWerewolfFixtureRoom(app.page, werewolfAvengerViewingFixture('first'));
+    await openIdentityReveal(app.page, '查看身份？', TESTIDS.roleCardModal);
+    await expectPage(app.page, 'reveal-werewolf-avenger-first');
+  });
+
+  appTest('werewolf avenger, review', async ({ app }) => {
+    await enterWerewolfFixtureRoom(app.page, werewolfAvengerViewingFixture('review'));
+    await openIdentityReveal(app.page, '查看身份？', TESTIDS.roleCardModal);
+    await expectPage(app.page, 'reveal-werewolf-avenger-review');
+  });
+
+  appTest('avalon, first view', async ({ app }) => {
+    await enterFixtureRoom(app.page, 'avalon', avalonViewingFixture());
+    await openIdentityReveal(app.page, '查看身份？', TESTIDS.roleCardModal);
+    await expectPage(app.page, 'reveal-avalon-first');
+  });
+
+  appTest('secret hitler, first view', async ({ app }) => {
+    await enterFixtureRoom(app.page, 'secrethitler', secrethitlerViewingFixture());
+    await openIdentityReveal(app.page, '查看身份？', TESTIDS.roleCardModal);
+    await expectPage(app.page, 'reveal-secrethitler-first');
+  });
+
+  appTest('fibking, first view', async ({ app }) => {
+    await enterFixtureRoom(app.page, 'fibking', fibkingViewingFixture());
+    await openIdentityReveal(app.page, '查看身份？', TESTIDS.fibIdentityModal);
+    await expectPage(app.page, 'reveal-fibking-first');
+  });
+
+  for (const role of ['civilian', 'undercover', 'blank'] as const) {
+    appTest(`undercover ${role}, first view`, async ({ app }) => {
+      await enterFixtureRoom(app.page, 'undercover', undercoverViewingFixture(role));
+      await openIdentityReveal(app.page, '查看词卡？', TESTIDS.undercoverWordModal);
+      await expectPage(app.page, `reveal-undercover-${role}-first`);
+    });
+  }
 });

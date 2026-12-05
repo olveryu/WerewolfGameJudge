@@ -72,13 +72,13 @@ export function avalonTestSeatUser(seat: number): string {
 
 /**
  * Plays a five-seat game through the real engine: five humans sit (P0…P4),
- * the host deals, everyone views, the night is confirmed, then
- * `failedQuests` quests are played — each approved by everyone, with the
+ * the host deals (`'viewing'` stops here, before anyone has viewed a role),
+ * everyone views, the night is confirmed, then `failedQuests` quests are played — each approved by everyone, with the
  * first evil seat on the team playing fail. Three failures end the game
  * (坏人获胜, 三个任务失败); fewer leave it at the next nomination. Every
  * reveal countdown settles at its deadline through the system channel.
  */
-export function playAvalonTestGame(failedQuests: 0 | 1 | 2 | 3): AvalonState {
+export function playAvalonTestGame(failedQuests: 'viewing' | 0 | 1 | 2 | 3): AvalonState {
   let nowMs = 0;
   let commandNumber = 0;
   let state = avalonEngine.createInitialState(
@@ -131,6 +131,7 @@ export function playAvalonTestGame(failedQuests: 0 | 1 | 2 | 3): AvalonState {
     asSeat({ type: 'room.seat.take', seat, profile: { displayName: `P${seat}` } }, seat);
   }
   asSeat({ type: 'avalon.roles.assign' }, 0);
+  if (failedQuests === 'viewing') return read();
   for (const seat of seats) asSeat({ type: 'avalon.role.viewed' }, seat);
   asSeat({ type: 'avalon.game.begin' }, 0);
   ackAudio();
