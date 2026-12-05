@@ -118,8 +118,9 @@ through `useRoomImagePreload` in `use<Game>RoomState`; include other room art.
 Never derive public assets from a player's secret assignment. The role adapter
 resolves the same portrait registry that the room preloads, and unknown
 identities fail explicitly. A game draws only its own art: the placeholder
-identity's portrait is the game's own `assets/avatars/web/<gameId>-todo.webp`
-(static import; a missing file fails vite/vitest resolution) and its reveal
+identity's portrait is the game's own `assets/avatars/web/<gameId>-<scaffold id>.webp`
+(placeholder ids come from one source, `scripts/lib/new-game/scaffoldIds.mjs`;
+static import; a missing file fails vite/vitest resolution) and its reveal
 line art comes from the shared `getRevealLineart('<gameId>', id)`, which
 throws `[FAIL-FAST] Missing reveal line art …` at module load. The integration
 report lists the files to supply; `contracts/revealArtOwnership.contract.test.ts`
