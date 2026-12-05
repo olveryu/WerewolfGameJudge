@@ -261,7 +261,7 @@ describe('createAvalonRoomShellModel', () => {
     expect(before.playerActions.message).toBe('请点击「查看身份」');
     expect(before.playerActions.actions.find((action) => action.key === 'viewRole')).toMatchObject({
       standing: 'awaited',
-      category: 'resource',
+      category: 'player',
     });
 
     running.send({ type: 'avalon.role.viewed' }, 'u2');
@@ -284,7 +284,7 @@ describe('createAvalonRoomShellModel', () => {
     const viewRole = model.playerActions.actions.find((action) => action.key === 'viewRole');
     expect(viewRole).toMatchObject({
       label: '查看身份',
-      category: 'resource',
+      category: 'player',
       state: { kind: 'ready' },
       testID: TESTIDS.roomViewIdentityButton,
     });

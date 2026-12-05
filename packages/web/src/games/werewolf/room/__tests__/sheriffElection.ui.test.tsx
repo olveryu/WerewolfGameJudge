@@ -194,7 +194,7 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
     expect(screen.getByTestId(TESTIDS.sheriffElectionHud)).toBeInTheDocument();
     const zone = within(screen.getByTestId(TESTIDS.roomActionZone));
     expect(zone.getByTestId(TESTIDS.sheriffRegisterButton)).toBeInTheDocument();
-    expect(zone.queryByTestId(TESTIDS.roomViewIdentityButton)).not.toBeInTheDocument();
+    expect(zone.getByTestId(TESTIDS.roomViewIdentityButton)).toHaveTextContent('查看身份');
     expect(zone.getByTestId(TESTIDS.sheriffDetailsButton)).toHaveTextContent('警长详情');
     expect(screen.queryByTestId(TESTIDS.sheriffElectionDialog)).not.toBeInTheDocument();
     expect(screen.getByTestId(TESTIDS.sheriffElectionHud).tagName).not.toBe('BUTTON');
@@ -211,7 +211,7 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
 
     const menu = await openRoomMenu(screen);
     const rows = menu.getAllByRole('button').map((row) => row.textContent);
-    expect(rows[0]).toBe('查看身份');
+    expect(rows).not.toContain('查看身份');
     expect(menu.queryByTestId(TESTIDS.sheriffDetailsButton)).not.toBeInTheDocument();
   });
 

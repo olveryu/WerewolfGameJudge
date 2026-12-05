@@ -191,14 +191,15 @@ describe('Werewolf room configuration', () => {
     );
   });
 
-  it('keeps the seat pick alone in the action zone and the identity card first in the menu', async () => {
+  it('stands the identity card beside the seat pick, the configuration first in the menu', async () => {
     const view = await mountWerewolfRoom(createWerewolfRoomMockFromState(seerState, 1));
     const zone = within(view.getByTestId(TESTIDS.roomActionZone));
     expect(zone.getByText(/^点座位查验/)).toBeVisible();
-    expect(zone.queryByRole('button', { name: '查看身份' })).not.toBeInTheDocument();
+    expect(zone.getByRole('button', { name: '查看身份' })).toBeVisible();
     expect(zone.queryByRole('button', { name: '本局配置' })).not.toBeInTheDocument();
     const rows = (await openRoomMenu(view)).getAllByRole('button').map((row) => row.textContent);
-    expect(rows.slice(0, 2)).toEqual(['查看身份', '本局配置']);
+    expect(rows).not.toContain('查看身份');
+    expect(rows[0]).toBe('本局配置');
   });
 
   it('offers the host the restart in the menu’s danger section at night', async () => {
