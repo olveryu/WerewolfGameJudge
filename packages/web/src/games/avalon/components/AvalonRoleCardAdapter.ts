@@ -38,7 +38,7 @@ export function toAvalonIdentityReveal(
     throw new Error(`[FAIL-FAST] Avalon role ${roleId} has no card sections`);
   }
   return {
-    role: { ...toRevealRoleData(roleId), description },
+    role: { name: toRevealRoleData(roleId).name, description },
     art: getRevealArt(roleId),
     face: {
       kind: 'role',

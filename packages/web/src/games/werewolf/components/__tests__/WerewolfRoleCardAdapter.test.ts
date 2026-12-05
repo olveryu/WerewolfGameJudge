@@ -13,7 +13,11 @@ import {
   ROLE_DESCRIPTION_ORDER,
 } from '@/features/room/model/roleDescriptionFields';
 
-import { toRevealRoleData, toWerewolfDescriptionFields } from '../WerewolfRoleCardAdapter';
+import {
+  toRevealRoleData,
+  toWerewolfDescriptionFields,
+  toWerewolfIdentityReveal,
+} from '../WerewolfRoleCardAdapter';
 
 describe('toRevealRoleData display identity', () => {
   it('presents mirrorSeer as the seer while keeping the real id for matching', () => {
@@ -50,6 +54,17 @@ describe('toRevealRoleData display identity', () => {
     expect(data.id).toBe('wolf');
     expect(data.displayId).toBe('wolf');
   });
+});
+
+describe('toWerewolfIdentityReveal disguise', () => {
+  it.each(['mirrorSeer', 'drunkSeer'] as const)(
+    'hands the reveal exactly what the seer gets for %s',
+    (roleId) => {
+      const reveal = toWerewolfIdentityReveal(roleId, undefined);
+      expect(reveal).toEqual(toWerewolfIdentityReveal('seer', undefined));
+      expect(JSON.stringify(reveal)).not.toContain(roleId);
+    },
+  );
 });
 
 describe('toWerewolfDescriptionFields', () => {
