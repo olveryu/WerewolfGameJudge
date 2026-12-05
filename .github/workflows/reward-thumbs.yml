@@ -21,6 +21,10 @@ on:
         description: 'candidates mode: comma list of frame fractions in (0, 1)'
         required: false
         default: ''
+      effect_scales:
+        description: "candidates mode: comma list of effect magnifications; empty = each spec's own"
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -56,6 +60,7 @@ jobs:
           THUMB_MODE: ${{ inputs.mode }}
           THUMB_TARGETS: ${{ inputs.targets }}
           THUMB_FRACTIONS: ${{ inputs.fractions }}
+          THUMB_EFFECT_SCALES: ${{ inputs.effect_scales }}
           THUMB_WORKERS: '3'
         run: >
           pnpm exec playwright test --config scripts/reward-thumbs/playwright.thumbs.config.ts

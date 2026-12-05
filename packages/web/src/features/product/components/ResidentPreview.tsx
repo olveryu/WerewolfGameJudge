@@ -64,6 +64,8 @@ interface ResidentAvatarTileProps {
   readonly scrollRootRef?: RefObject<HTMLElement | null>;
   /** Dims the avatar and its stage-drawn decorations (a locked item). */
   readonly opacity?: number;
+  /** Magnifies the entrance's effect layers only: a reward still's bake (`RewardThumbBench`). */
+  readonly entranceEffectScale?: number;
 }
 
 /** The tile's classes: its corners are concentric with the avatar it holds. */
@@ -80,6 +82,7 @@ export function ResidentAvatarTile({
   sceneHostRef,
   scrollRootRef,
   opacity = 1,
+  entranceEffectScale,
 }: ResidentAvatarTileProps) {
   const tileRef = useRef<HTMLSpanElement>(null);
   const avatarRef = useRef<HTMLSpanElement>(null);
@@ -110,6 +113,7 @@ export function ResidentAvatarTile({
             avatarRef={avatarRef}
             ghostHostRef={ghostHostRef}
             opacity={opacity}
+            entranceEffectScale={entranceEffectScale}
           />
         </Suspense>
       )}

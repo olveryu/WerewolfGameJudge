@@ -27,6 +27,8 @@ export interface ThumbTimeline {
   readonly timelineMs: number;
   /** Where in that span the baked still is taken. */
   readonly fraction: number;
+  /** How much an entrance's effect layers are magnified in the still (1 for a flair). */
+  readonly effectScale: number;
 }
 
 /** The longest loop in a decoration: one full cycle of its slowest node. */
@@ -53,12 +55,14 @@ export async function thumbTimeline(target: ThumbTarget): Promise<ThumbTimeline>
     return {
       timelineMs: spec.completeMs,
       fraction: spec.thumbFraction ?? ENTRANCE_THUMB_FRACTION,
+      effectScale: spec.thumbEffectScale ?? 1,
     };
   }
   const spec = flairSpec(target.id);
   return {
     timelineMs: longestLoopMs(spec.nodes),
     fraction: spec.thumbFraction ?? FLAIR_THUMB_FRACTION,
+    effectScale: 1,
   };
 }
 
@@ -72,24 +76,32 @@ function fnv1a(text: string): string {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
+/** What the drift gate pins for a still: where it is taken and a digest of the picture there. */
+interface RewardStillFingerprint {
+  readonly timelineMs: number;
+  readonly fraction: number;
+  readonly frame: string;
+}
+
 /**
  * The still's frame as data: where it is taken, plus a digest of what decides the picture there
- * (an entrance's avatar pose and both effect layers' drawing at that moment, a flair's whole node
- * tree). Any change to it means the committed still is stale and must be re-baked.
+ * (an entrance's avatar pose, both effect layers' drawing at that moment and their
+ * magnification, a flair's whole node tree). Any change to it means the committed still is stale
+ * and must be re-baked.
  */
-export async function rewardStillFingerprint(
-  target: ThumbTarget,
-): Promise<ThumbTimeline & { readonly frame: string }> {
-  const timeline = await thumbTimeline(target);
+export async function rewardStillFingerprint(target: ThumbTarget): Promise<RewardStillFingerprint> {
+  const { timelineMs, fraction, effectScale } = await thumbTimeline(target);
   if (target.kind === 'seatAnimation') {
     const spec = await loadEntranceSpec(target.id);
-    const atMs = Math.round(timeline.fraction * timeline.timelineMs);
+    const atMs = Math.round(fraction * timelineMs);
     const picture = {
       avatar: spec.avatar(atMs, THUMB_TILE_SIZE),
       beneath: recordEntranceLayer(spec.beneath, atMs, THUMB_TILE_SIZE),
       above: recordEntranceLayer(spec.above, atMs, THUMB_TILE_SIZE),
+      // Only a magnified still digests its scale, so unmagnified stills keep their pins.
+      ...(effectScale === 1 ? {} : { effectScale }),
     };
-    return { ...timeline, frame: fnv1a(JSON.stringify(picture)) };
+    return { timelineMs, fraction, frame: fnv1a(JSON.stringify(picture)) };
   }
-  return { ...timeline, frame: fnv1a(JSON.stringify(flairSpec(target.id).nodes)) };
+  return { timelineMs, fraction, frame: fnv1a(JSON.stringify(flairSpec(target.id).nodes)) };
 }

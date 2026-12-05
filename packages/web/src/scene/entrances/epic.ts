@@ -22,10 +22,16 @@ const EPIC_DURATION = 3000;
 const outCubic = Easing.out(Easing.cubic);
 const outQuad = Easing.out(Easing.quad);
 
-interface ParticleBurstConfig {
-  archetype: 'particleBurst';
-  /** Where the baked still is taken: the avatar out, the effect still on (scripts/reward-thumbs). */
+/** Where and how the reward card's baked still is taken (scripts/reward-thumbs). */
+interface ThumbPlacement {
+  /** The avatar out, the effect still on. */
   thumbFraction: number;
+  /** Effect layers magnified where they are too small to read (see `EntranceSpec`). */
+  thumbEffectScale?: number;
+}
+
+interface ParticleBurstConfig extends ThumbPlacement {
+  archetype: 'particleBurst';
   color: string;
   accentColor: string;
   particleCount: number;
@@ -33,10 +39,8 @@ interface ParticleBurstConfig {
   spiral: boolean;
 }
 
-interface SlashRevealConfig {
+interface SlashRevealConfig extends ThumbPlacement {
   archetype: 'slashReveal';
-  /** Where the baked still is taken: the avatar out, the effect still on (scripts/reward-thumbs). */
-  thumbFraction: number;
   color: string;
   accentColor: string;
   slashCount: number;
@@ -44,20 +48,16 @@ interface SlashRevealConfig {
   baseAngle: number;
 }
 
-interface RingPortalConfig {
+interface RingPortalConfig extends ThumbPlacement {
   archetype: 'ringPortal';
-  /** Where the baked still is taken: the avatar out, the effect still on (scripts/reward-thumbs). */
-  thumbFraction: number;
   color: string;
   glowColor: string;
   ringCount: number;
   pulse: boolean;
 }
 
-interface RisingElementConfig {
+interface RisingElementConfig extends ThumbPlacement {
   archetype: 'risingElement';
-  /** Where the baked still is taken: the avatar out, the effect still on (scripts/reward-thumbs). */
-  thumbFraction: number;
   color: string;
   accentColor: string;
   elementCount: number;
@@ -65,10 +65,8 @@ interface RisingElementConfig {
   shape: 'circle' | 'diamond' | 'leaf';
 }
 
-interface VortexSwirlConfig {
+interface VortexSwirlConfig extends ThumbPlacement {
   archetype: 'vortexSwirl';
-  /** Where the baked still is taken: the avatar out, the effect still on (scripts/reward-thumbs). */
-  thumbFraction: number;
   color: string;
   accentColor: string;
   particleCount: number;
@@ -76,30 +74,24 @@ interface VortexSwirlConfig {
   rotations: number;
 }
 
-interface FlameEnvelopeConfig {
+interface FlameEnvelopeConfig extends ThumbPlacement {
   archetype: 'flameEnvelope';
-  /** Where the baked still is taken: the avatar out, the effect still on (scripts/reward-thumbs). */
-  thumbFraction: number;
   color: string;
   accentColor: string;
   flameCount: number;
   direction: 'inward' | 'outward';
 }
 
-interface CreatureSwarmConfig {
+interface CreatureSwarmConfig extends ThumbPlacement {
   archetype: 'creatureSwarm';
-  /** Where the baked still is taken: the avatar out, the effect still on (scripts/reward-thumbs). */
-  thumbFraction: number;
   color: string;
   accentColor: string;
   creatureCount: number;
   shape: 'bat' | 'bird' | 'wisp';
 }
 
-interface PhaseShiftConfig {
+interface PhaseShiftConfig extends ThumbPlacement {
   archetype: 'phaseShift';
-  /** Where the baked still is taken: the avatar out, the effect still on (scripts/reward-thumbs). */
-  thumbFraction: number;
   color: string;
   accentColor: string;
   pattern: 'horizontal' | 'vertical' | 'radial';
@@ -520,7 +512,11 @@ export function epicEntrance(id: string): EntranceSpec {
     if (!config) {
       throw new Error(`"${id}" is not an epic seat entrance`);
     }
-    spec = { ...buildEpicSpec(id, config), thumbFraction: config.thumbFraction };
+    spec = {
+      ...buildEpicSpec(id, config),
+      thumbFraction: config.thumbFraction,
+      thumbEffectScale: config.thumbEffectScale,
+    };
     built.set(id, spec);
   }
   return spec;

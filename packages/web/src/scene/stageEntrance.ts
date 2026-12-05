@@ -101,11 +101,20 @@ export class MountedEntrance implements EntranceHandle {
   /** Ticker time of the play's first frame. */
   private startMs: number | null = null;
 
+  /**
+   * @param effectScale Magnifies both effect layers about the square's centre, the avatar and
+   *   its cover untouched: 1 in rooms; a reward still's bake passes the spec's
+   *   `thumbEffectScale` (see `scripts/reward-thumbs/`).
+   */
   constructor(
     private readonly spec: EntranceSpec,
     private readonly callbacks: EntranceCallbacks,
     private readonly host: EntranceHost,
+    private readonly effectScale: number,
   ) {
+    if (!(effectScale > 0)) {
+      throw new Error(`Seat entrance "${spec.id}": effect scale ${effectScale} is not positive`);
+    }
     this.beneath = spec.beneath ? new LayerView(spec.beneath) : null;
     this.above = spec.above ? new LayerView(spec.above) : null;
     this.container.addChild(this.clip);
@@ -124,6 +133,11 @@ export class MountedEntrance implements EntranceHandle {
     );
     const radius = this.spec.clip === 'rounded' ? geometry.cornerRadius : 0;
     this.clip.clear().roundRect(0, 0, geometry.size, geometry.size, radius).fill(0xffffff);
+    const offset = (geometry.size * (1 - this.effectScale)) / 2;
+    for (const layer of [this.beneath, this.above]) {
+      layer?.view.scale.set(this.effectScale);
+      layer?.view.position.set(offset, offset);
+    }
     if (this.beneath) this.setCoverage(geometry.coverage);
   }
 

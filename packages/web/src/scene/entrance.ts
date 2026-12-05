@@ -84,6 +84,12 @@ export interface EntranceSpec {
    * `ENTRANCE_THUMB_FRACTION` misses that frame.
    */
   thumbFraction?: number;
+  /**
+   * How much the baked still magnifies the effect layers about the square's centre, the avatar
+   * unchanged: declared only where the effect at `thumbFraction` is too small or faint to read
+   * on a reward card (the played entrance never uses it).
+   */
+  thumbEffectScale?: number;
 }
 
 /** The baked still's default place in an entrance's `completeMs` (user ruling 2026-12-04). */

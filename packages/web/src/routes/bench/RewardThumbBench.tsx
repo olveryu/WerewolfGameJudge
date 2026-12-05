@@ -48,11 +48,23 @@ function timelineFor(target: ThumbTarget): Promise<ThumbTimeline> {
 /**
  * `?thumb=<kind>:<id>&size=<px>`: one gacha reward preview tile (the same `ResidentAvatarTile`
  * the reward previews show), on a transparent page, for `scripts/reward-thumbs/` to bake a
- * still. The tile's box carries `data-thumb-timeline-ms` and `data-thumb-fraction`.
+ * still, an entrance's effect layers magnified by the spec's `thumbEffectScale` (or
+ * `effectScaleOverride`, a candidate). The tile's box carries `data-thumb-timeline-ms`,
+ * `data-thumb-fraction` and `data-thumb-effect-scale`.
  */
-export function RewardThumbBench({ value, size }: { value: string; size: number }) {
+export function RewardThumbBench({
+  value,
+  size,
+  effectScaleOverride,
+}: {
+  value: string;
+  size: number;
+  effectScaleOverride: number | null;
+}) {
   const target = parseThumbTarget(value);
-  const { timelineMs, fraction } = use(timelineFor(target));
+  const timeline = use(timelineFor(target));
+  const { timelineMs, fraction } = timeline;
+  const effectScale = effectScaleOverride ?? timeline.effectScale;
   const sceneHostRef = useRef<HTMLDivElement>(null);
   const residents = resolveResidentDecorations({
     seatFlair: target.kind === 'seatFlair' ? target.id : undefined,
@@ -66,12 +78,14 @@ export function RewardThumbBench({ value, size }: { value: string; size: number 
           data-testid="reward-thumb"
           data-thumb-timeline-ms={timelineMs}
           data-thumb-fraction={fraction}
+          data-thumb-effect-scale={effectScale}
         >
           <ResidentAvatarTile
             userId={PREVIEW_USER_ID}
             avatarUrl={null}
             residents={residents}
             sceneHostRef={sceneHostRef}
+            entranceEffectScale={effectScale}
           />
         </div>
         <ResidentSceneLayer hostRef={sceneHostRef} />

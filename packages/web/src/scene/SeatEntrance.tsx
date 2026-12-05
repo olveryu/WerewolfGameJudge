@@ -29,6 +29,8 @@ interface SeatEntranceProps {
   onActiveChange: (active: boolean) => void;
   /** Opacity of the stage-drawn effect, for dimmed (locked) picker cells. */
   opacity: number;
+  /** Magnifies the effect layers only: 1 in rooms, the spec's `thumbEffectScale` in a bake. */
+  effectScale: number;
 }
 
 function relativeBox(element: HTMLElement, host: HTMLElement, origin: { x: number; y: number }) {
@@ -154,6 +156,7 @@ export function SeatEntrance({
   ghostHostRef,
   onActiveChange,
   opacity,
+  effectScale,
 }: SeatEntranceProps) {
   const stage = use(sceneStagePromise());
   const [failure, setFailure] = useState<Error | null>(null);
@@ -169,18 +172,23 @@ export function SeatEntrance({
       throw new Error('SeatEntrance tile, host or avatar is not mounted');
     }
     let replay: ReturnType<typeof setTimeout> | undefined;
-    const handle = stage.mountEntrance(spec, host, {
-      applyAvatar: (poses, drawnOnStage) => applyPoses(avatar, ghostHost, poses, drawnOnStage),
-      onActiveChange: (active) => {
-        onActiveChange(active);
-        if (active) {
-          ghostHost.replaceChildren();
-        } else {
-          replay = setTimeout(() => handle.play(), ENTRANCE_REPLAY_DELAY_MS);
-        }
+    const handle = stage.mountEntrance(
+      spec,
+      host,
+      {
+        applyAvatar: (poses, drawnOnStage) => applyPoses(avatar, ghostHost, poses, drawnOnStage),
+        onActiveChange: (active) => {
+          onActiveChange(active);
+          if (active) {
+            ghostHost.replaceChildren();
+          } else {
+            replay = setTimeout(() => handle.play(), ENTRANCE_REPLAY_DELAY_MS);
+          }
+        },
+        onError: setFailure,
       },
-      onError: setFailure,
-    });
+      effectScale,
+    );
     const align = () => handle.setGeometry(measureEntrance(tile, host, avatar));
     const stopWatching = watchSeatGeometry([tile, avatar], host, align);
     align();
@@ -194,7 +202,7 @@ export function SeatEntrance({
       clearPose(avatar);
       ghostHost.replaceChildren();
     };
-  }, [stage, spec, tileRef, hostRef, avatarRef, ghostHostRef, onActiveChange]);
+  }, [stage, spec, tileRef, hostRef, avatarRef, ghostHostRef, onActiveChange, effectScale]);
 
   useEffect(() => {
     handleRef.current?.setOpacity(opacity);

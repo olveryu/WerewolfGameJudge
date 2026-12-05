@@ -149,6 +149,19 @@ function parseThumbSize(value: string | null): number {
   return size;
 }
 
+/**
+ * `&effectScale=<n>` of a `?thumb` tile: a candidate magnification of an entrance's effect
+ * layers, overriding the spec's `thumbEffectScale`; absent = the spec's own.
+ */
+function parseEffectScale(value: string | null): number | null {
+  if (value === null) return null;
+  const scale = Number(value);
+  if (!(scale > 0)) {
+    throw new Error(`Unsupported effectScale "${value}"; use a positive number`);
+  }
+  return scale;
+}
+
 function parseFrameRate(value: string | null): SceneFrameRate {
   if (value === null || value === '60') return 60;
   if (value === '30') return 30;
@@ -251,7 +264,8 @@ function BenchSeatBoard({ searchParams }: { searchParams: URLSearchParams }) {
  * `scripts/scene-bench.mjs` and for side-by-side checks on devices. `?fps=30` caps the stage;
  * `?frames=id1,id2` and `?flairs=id3,id4` pick the decorations; `?board` shows one real room
  * seat instead (see `BenchSeatBoard`); `?reveal=<id>` plays one reveal effect (see `BenchReveal`);
- * `?thumb=<kind>:<id>&size=<px>` shows one reward preview tile to bake (see `RewardThumbBench`).
+ * `?thumb=<kind>:<id>&size=<px>[&effectScale=<n>]` shows one reward preview tile to bake (see
+ * `RewardThumbBench`).
  */
 export function SceneBench() {
   const [searchParams] = useSearchParams();
@@ -261,7 +275,11 @@ export function SceneBench() {
   if (thumb !== null) {
     return (
       <Suspense fallback={null}>
-        <RewardThumbBench value={thumb} size={parseThumbSize(searchParams.get('size'))} />
+        <RewardThumbBench
+          value={thumb}
+          size={parseThumbSize(searchParams.get('size'))}
+          effectScaleOverride={parseEffectScale(searchParams.get('effectScale'))}
+        />
       </Suspense>
     );
   }
