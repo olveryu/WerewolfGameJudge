@@ -4,7 +4,7 @@ import { getBoardRevealArtUrls, getRevealArt } from '../revealArt';
 
 /** A resolved asset URL ending in `file` (repository path under `packages/web/src/`), whatever the base. */
 function assetUrl(file: string): unknown {
-  return expect.stringMatching(new RegExp(`/${file.replaceAll('.', '\\.')}$`));
+  return expect.stringMatching(new RegExp(`/${file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
 }
 
 /**
@@ -33,14 +33,11 @@ describe('__GAME_ID__ reveal art', () => {
   });
 
   it('warms only the public board’s art and the shared ink discs, once each', () => {
-    expect(getBoardRevealArtUrls()).toEqual([
-      ...EXPECTED_ART.flatMap(({ lineart, background }) => [
-        assetUrl(lineart),
-        assetUrl(background),
-      ]),
-      assetUrl('assets/reveal/ink/bloom.webp'),
-      assetUrl('assets/reveal/ink/hole.webp'),
-    ]);
+    // Identities sharing a background scene warm it once, where it first appears.
+    const files = new Set(EXPECTED_ART.flatMap(({ lineart, background }) => [lineart, background]));
+    expect(getBoardRevealArtUrls()).toEqual(
+      [...files, 'assets/reveal/ink/bloom.webp', 'assets/reveal/ink/hole.webp'].map(assetUrl),
+    );
   });
 
   it('fails fast for an id no identity has', () => {
