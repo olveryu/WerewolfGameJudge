@@ -15,11 +15,16 @@ const CONTEXT = {
   keys: ['restart', 'restart'],
 };
 
+/** A Sentry error event, typed as `beforeSend` receives it. */
+function errorEvent(fields: Omit<Sentry.ErrorEvent, 'type'> = {}): Sentry.ErrorEvent {
+  return { type: undefined, ...fields };
+}
+
 describe('invariantEventForSentry', () => {
   it('adds the invariant context, the game tag and a class-and-message fingerprint', () => {
     const error = new InvariantError('Zone declares a key twice', CONTEXT);
     const event = invariantEventForSentry(
-      { type: undefined, tags: { handler: '进入房间' }, fingerprint: ['进入房间', 'x'] },
+      errorEvent({ tags: { handler: '进入房间' }, fingerprint: ['进入房间', 'x'] }),
       { originalException: error },
     );
     expect(event.contexts?.invariant).toEqual(CONTEXT);
@@ -29,13 +34,13 @@ describe('invariantEventForSentry', () => {
 
   it('leaves the game tag off when the context names no game', () => {
     const error = new InvariantError('Broken', { rule: 'r' });
-    const event = invariantEventForSentry({ type: undefined }, { originalException: error });
+    const event = invariantEventForSentry(errorEvent(), { originalException: error });
     expect(event.tags).toBeUndefined();
     expect(event.contexts?.invariant).toEqual({ rule: 'r' });
   });
 
   it('passes any other error through untouched', () => {
-    const event = { type: undefined, tags: { handler: 'h' } } as const;
+    const event = errorEvent({ tags: { handler: 'h' } });
     expect(invariantEventForSentry(event, { originalException: new Error('boom') })).toBe(event);
   });
 });
