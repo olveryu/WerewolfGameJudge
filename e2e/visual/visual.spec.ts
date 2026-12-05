@@ -638,8 +638,8 @@ appTest.describe('Visual — identity reveal dwell frames', () => {
  * bare textbook flip card (preserve-3d with backface-visibility: hidden and its -webkit- form;
  * CI runs 47552335111, 47552937558, 47553614927). That is Linux WebKit's 3D rendering under this
  * project's settings (only run with the iPhone 13 description), not the freezing and not the
- * component, so a frame with the card in it would not be a trustworthy
- * baseline here; whether iOS WebKit shows the face is checked on a real iPhone.
+ * component, so a frame with the card in it would not be a trustworthy baseline here; whether iOS
+ * WebKit shows the face is checked on a real iPhone.
  */
 const T = IDENTITY_REVEAL_TIMELINE;
 const REVEAL_INK_MOMENTS = [
