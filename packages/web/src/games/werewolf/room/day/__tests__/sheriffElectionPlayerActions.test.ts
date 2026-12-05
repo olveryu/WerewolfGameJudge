@@ -339,7 +339,7 @@ describe('createSheriffElectionPlayerActions', () => {
       audience: 'anyone',
       icon: 'document-text-outline',
       category: 'player',
-      standing: 'record',
+      standing: 'reference',
       testID: TESTIDS.roomReviewOpenButton,
       opensDialog: true,
       state: { kind: 'blocked', reason: '房主尚未向你开放复盘' },
@@ -526,7 +526,7 @@ describe('createSheriffElectionPlayerActions', () => {
       label: '警长详情',
       audience: 'anyone',
       category: 'player',
-      standing: 'record',
+      standing: 'reference',
       opensDialog: true,
       testID: TESTIDS.sheriffDetailsButton,
     });

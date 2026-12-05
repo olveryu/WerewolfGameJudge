@@ -276,9 +276,10 @@ Two pure projections place those actions ([room-action-zone-design.md](room-acti
 
 - `buildRoomActionZone` projects what the viewer has to do now into the **action zone** at the
   bottom edge: pending player actions and the current step's actions (a group is laid out flat,
-  with no sub-level), then the host task's actions, then the round's record (`standing:
-'record'`: 本局复盘, 警长详情, 对局记录) in its own last section. The zone is absent when there
-  is nothing to do and no record to look at. Keys are full-width; a blocked key shows a lock and keeps its reason as its accessible
+  with no sub-level), then the host task's actions, then what the viewer looks up (`standing:
+'reference'`: a viewed identity card, 本局复盘, 警长详情, 对局记录) in its own last section. The zone is absent when there
+  is nothing to do and nothing to look up. A key the game waits on fills its row; secondary keys pair up, and one
+  left alone fills its row; a blocked key shows a lock and keeps its reason as its accessible
   description, and pressing it answers with a notice toast.
 - `buildRoomMenu` projects everything else into the **menu** opened from the header's 「菜单」
   key: other queries about the round (本局), the manual, room tools, host tools and danger actions.

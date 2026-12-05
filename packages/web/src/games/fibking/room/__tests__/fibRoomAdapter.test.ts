@@ -168,8 +168,8 @@ describe('FibKing room adapter', () => {
         review: null,
       }).actions[0];
     expect(make(1)?.standing).toBe('awaited');
-    expect(make(2)?.standing).toBe('available');
-    expect(make(null)?.standing).toBe('available');
+    expect(make(2)?.standing).toBe('reference');
+    expect(make(null)?.standing).toBe('reference');
   });
 
   it('locks host actions while a command is submitting', () => {

@@ -97,7 +97,7 @@ describe('review entry builders', () => {
       audience: 'anyone',
       icon: 'document-text-outline',
       category: 'player',
-      standing: 'record',
+      standing: 'reference',
       testID: TESTIDS.roomReviewOpenButton,
       opensDialog: true,
       state: { kind: 'ready', onPress },

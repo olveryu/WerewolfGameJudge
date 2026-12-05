@@ -215,7 +215,7 @@ describe('WerewolfRoomScreen shell model assembly (characterization)', () => {
         key: 'sheriff-details',
         label: '警长详情',
         category: 'player',
-        standing: 'record',
+        standing: 'reference',
         state: { kind: 'ready' },
       },
     ]);
