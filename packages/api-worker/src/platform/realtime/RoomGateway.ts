@@ -61,6 +61,13 @@ export const MAX_PENDING_COMMANDS_PER_SOCKET = 16;
 
 const log = createLogger('RoomGateway');
 
+/** What makes a skipped delivery queryable; the socket supplies the user. */
+interface DeliveryContext {
+  readonly messageType: RealtimeTrafficMessageType;
+  readonly commandId?: string;
+  readonly commandType?: string;
+}
+
 interface SocketAttachment {
   readonly userId: string;
   readonly connectedAtMs: number;
@@ -161,7 +168,7 @@ export class RoomGateway {
             frame.requestId,
             this.#projectSnapshot(snapshot, readAttachment(socket).userId),
           );
-    this.#send(socket, 'SYNC_RESULT', JSON.stringify(response));
+    this.#reply(socket, JSON.stringify(response), { messageType: 'SYNC_RESULT' });
   }
 
   /** Run one COMMAND frame through the pipeline and answer only the sending socket. */
@@ -179,11 +186,10 @@ export class RoomGateway {
     }
     const identity = this.#deps.readRoomIdentity();
     if (identity === null) {
-      this.#send(
-        socket,
-        'COMMAND_RESULT',
-        JSON.stringify(createCommandUnavailableFrame(frame.commandId)),
-      );
+      this.#reply(socket, JSON.stringify(createCommandUnavailableFrame(frame.commandId)), {
+        messageType: 'COMMAND_RESULT',
+        commandId: frame.commandId,
+      });
       return;
     }
     if (frame.roomCode !== identity.roomCode) {
@@ -202,11 +208,10 @@ export class RoomGateway {
         roomCode: identity.roomCode,
         pending,
       });
-      this.#send(
-        socket,
-        'COMMAND_RESULT',
-        JSON.stringify(createCommandThrottledFrame(frame.commandId)),
-      );
+      this.#reply(socket, JSON.stringify(createCommandThrottledFrame(frame.commandId)), {
+        messageType: 'COMMAND_RESULT',
+        commandId: frame.commandId,
+      });
       return;
     }
     this.#pendingCommands.set(socket, pending);
@@ -244,17 +249,22 @@ export class RoomGateway {
         socket.close(1011, 'command_failed');
         return;
       }
+      // The command was awaited: the peer may have left meanwhile, which `#reply` logs and skips.
+      const resultContext: DeliveryContext = {
+        messageType: 'COMMAND_RESULT',
+        commandId: frame.commandId,
+        commandType: parsed.data.command.type,
+      };
       if (dispatch.kind === 'unavailable') {
-        this.#send(
+        this.#reply(
           socket,
-          'COMMAND_RESULT',
           JSON.stringify(createCommandUnavailableFrame(frame.commandId)),
+          resultContext,
         );
         return;
       }
-      this.#send(
+      this.#reply(
         socket,
-        'COMMAND_RESULT',
         JSON.stringify(
           createCommandDecidedFrame(
             frame.commandId,
@@ -266,6 +276,7 @@ export class RoomGateway {
               : dispatch.result,
           ),
         ),
+        resultContext,
       );
     } finally {
       const remaining = (this.#pendingCommands.get(socket) ?? 1) - 1;
@@ -298,7 +309,9 @@ export class RoomGateway {
     for (const socket of this.#openSockets()) {
       const projected = this.#projectSnapshot(snapshot, readAttachment(socket).userId);
       const message = JSON.stringify(createStateUpdateFrame(projected, commandType));
-      if (this.#trySend(socket, message)) this.#record('STATE_UPDATE', message, 1);
+      if (this.#deliver(socket, message, { messageType: 'STATE_UPDATE' })) {
+        this.#record('STATE_UPDATE', message, 1);
+      }
     }
   }
 
@@ -328,7 +341,7 @@ export class RoomGateway {
     const message = JSON.stringify(INBOX_HINT_FRAME);
     let deliveryCount = 0;
     for (const socket of this.#openSockets(userSocketTag(userId))) {
-      if (this.#trySend(socket, message)) deliveryCount += 1;
+      if (this.#deliver(socket, message, { messageType: 'INBOX_HINT' })) deliveryCount += 1;
     }
     if (deliveryCount > 0) this.#record('INBOX_HINT', message, deliveryCount);
   }
@@ -340,26 +353,33 @@ export class RoomGateway {
   #broadcast(messageType: RealtimeTrafficMessageType, message: string): void {
     let deliveryCount = 0;
     for (const socket of this.#openSockets()) {
-      if (this.#trySend(socket, message)) deliveryCount += 1;
+      if (this.#deliver(socket, message, { messageType })) deliveryCount += 1;
     }
     this.#record(messageType, message, deliveryCount);
   }
 
-  #send(socket: WebSocket, messageType: RealtimeTrafficMessageType, message: string): void {
-    socket.send(message);
-    this.#record(messageType, message, 1);
+  /** Answer the socket that sent the frame; counted only when it was delivered. */
+  #reply(socket: WebSocket, message: string, context: DeliveryContext): void {
+    if (this.#deliver(socket, message, context)) this.#record(context.messageType, message, 1);
   }
 
-  #trySend(socket: WebSocket, message: string): boolean {
-    try {
-      socket.send(message);
-      return true;
-    } catch (error) {
-      log.warn('send skipped closed socket', {
-        error: error instanceof Error ? error.message : String(error),
+  /**
+   * The gateway's only write to a socket. A socket that is not OPEN has left, closed by the peer
+   * or by us: per the Workers WebSocket state table a send then throws or is discarded, so the
+   * delivery is skipped and logged. A throw from an OPEN socket is a real failure and propagates.
+   */
+  #deliver(socket: WebSocket, message: string, context: DeliveryContext): boolean {
+    if (socket.readyState !== WebSocket.OPEN) {
+      log.info('websocket peer already left; delivery skipped', {
+        ...context,
+        userId: readAttachment(socket).userId,
+        roomCode: this.#deps.readRoomIdentity()?.roomCode ?? null,
+        readyState: socket.readyState,
       });
       return false;
     }
+    socket.send(message);
+    return true;
   }
 
   #record(

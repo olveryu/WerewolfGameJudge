@@ -14,7 +14,7 @@ import {
   createSyncFrame,
   parseServerFrame,
 } from '@game-judge/game-engine/platform/realtime/protocol';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Env } from '../../../env';
 import type { CommandDispatch } from '../../commands/CommandPipeline';
@@ -378,5 +378,78 @@ describe('RoomGateway SYNC regression', () => {
       outcome: 'current',
       revision: 4,
     });
+  });
+});
+
+function infoLines(spy: { mock: { calls: unknown[][] } }): Array<Record<string, unknown>> {
+  return spy.mock.calls.map(([line]) => {
+    const parsed: unknown = JSON.parse(String(line));
+    if (typeof parsed !== 'object' || parsed === null) throw new Error('log line is not an object');
+    return Object.fromEntries(Object.entries(parsed));
+  });
+}
+
+describe('RoomGateway delivery to a peer that left', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('skips and logs the result of a command whose sender left while it was awaited', async () => {
+    const sender = createSocketPair();
+    const bystander = createSocketPair();
+    let decide: (dispatch: CommandDispatch) => void = () => {
+      throw new Error('dispatch not started');
+    };
+    const { gateway, traffic } = createGateway([sender.server, bystander.server], {
+      dispatchCommand: (request) =>
+        new Promise<CommandDispatch>((resolve) => {
+          decide = () => resolve(createCommittedDispatch(request.commandId));
+        }),
+    });
+    await gateway.accept(sender.server, 'user-a', 1000);
+    await gateway.accept(bystander.server, 'user-b', 1000);
+    const info = vi.spyOn(console, 'info');
+
+    const handled = gateway.handleMessage(
+      sender.server,
+      JSON.stringify(createCommandFrame('cmd-1', '1234', { type: 'room.seat.take', seat: 2 }, 2)),
+    );
+    await tick();
+    sender.server.close(1001, 'going_away');
+    decide(createCommittedDispatch('cmd-1'));
+    await handled;
+
+    expect(infoLines(info)).toContainEqual(
+      expect.objectContaining({
+        msg: 'websocket peer already left; delivery skipped',
+        messageType: 'COMMAND_RESULT',
+        commandId: 'cmd-1',
+        commandType: 'room.seat.take',
+        userId: 'user-a',
+        roomCode: '1234',
+      }),
+    );
+    expect(trafficIndexes(traffic)).not.toContain('websocket:COMMAND_RESULT');
+
+    gateway.broadcastState(createRoomSnapshot(createState(), 5), 'room.seat.take');
+    await waitFor('bystander STATE_UPDATE', () => bystander.messages.length === 1);
+    expect(parseServerFrame(JSON.parse(bystander.messages[0]), WEREWOLF_STATE_CODEC)).toMatchObject(
+      { type: 'STATE_UPDATE' },
+    );
+  });
+
+  it('propagates a send failure on an open socket', async () => {
+    const socket = createSocketPair();
+    const { gateway } = createGateway([socket.server], {
+      readSnapshot: () => createRoomSnapshot(createState(), 4),
+    });
+    await gateway.accept(socket.server, 'user-a', 1000);
+    vi.spyOn(socket.server, 'send').mockImplementation(() => {
+      throw new TypeError('send failed');
+    });
+
+    await expect(
+      gateway.handleMessage(socket.server, JSON.stringify(createSyncFrame('sync-1', 4))),
+    ).rejects.toThrow('send failed');
   });
 });
