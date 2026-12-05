@@ -167,11 +167,12 @@ function ZoneChoices({
   readonly zone: Extract<RoomActionZoneModel, { readonly kind: 'choices' }>;
   readonly onPress: (key: RoomZoneKey) => void;
 }) {
-  const hasBothOwners = zone.sections.length > 1;
+  const hasBothOwners = zone.sections.filter((section) => section.owner !== 'record').length > 1;
   const hasRequiredKey = (section: RoomZoneSection) =>
     section.keys.some((key) => key.role === 'primary' || key.role === 'danger-entry');
   /** The viewer's turn, whether it is their own move or the one thing the host must do next. */
   const resolveHeading = (section: RoomZoneSection) => {
+    if (section.owner === 'record') return null;
     if (section.owner === 'host') {
       return hasBothOwners ? '主持' : hasRequiredKey(section) ? '轮到你' : null;
     }

@@ -515,7 +515,7 @@ describe('createSheriffElectionPlayerActions', () => {
   it('stands the election’s details beside the personal action as a record that opens them', () => {
     const openDetails = vi.fn();
     const dock = createSheriffElectionPlayerActions({
-      election: createElection(),
+      election: createElection({}),
       roomTools: ROOM_TOOLS,
       isHost: false,
       isAudioPlaying: false,
