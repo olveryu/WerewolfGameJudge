@@ -93,7 +93,14 @@ it('reuses the operation after a lost response, shows uncertainty, and reconcile
   await user.click(syncButton);
   expect(feedbackApi.syncFeedbackDelivery).toHaveBeenCalledWith(item.id);
   expect(getHistory).toHaveBeenCalledTimes(2);
-  expect(screen.getByRole('button', { name: '核对反馈同步状态' })).toBeDisabled();
+  // Busy, not disabled: the key keeps focus while its own check runs and swallows a second press.
+  const busySyncButton = screen.getByRole('button', { name: '核对反馈同步状态' });
+  expect(busySyncButton).toBeEnabled();
+  expect(busySyncButton).toHaveAttribute('aria-disabled', 'true');
+  expect(busySyncButton).toHaveAttribute('aria-busy', 'true');
+  expect(busySyncButton).toHaveFocus();
+  await user.click(busySyncButton);
+  expect(feedbackApi.syncFeedbackDelivery).toHaveBeenCalledTimes(1);
 
   await act(async () => {
     synchronization.resolve({ success: true, syncStatus: 'synced' });

@@ -72,13 +72,22 @@ function BackButton({ onBack, testId }: { onBack: () => void; testId?: string })
   );
 }
 
+/** The one feedback command in flight; a sync names the delivery it checks. */
+type FeedbackCommand =
+  | { readonly kind: 'submit' }
+  | { readonly kind: 'reply' }
+  | { readonly kind: 'sync'; readonly id: string };
+
 interface SyncStatusRowProps {
   readonly syncStatus: SyncStatus;
+  /** This row's own check is in flight. */
+  readonly isSyncing: boolean;
+  /** Some feedback command (this row's or another) is in flight. */
   readonly isSubmitting: boolean;
   readonly onSync: () => void;
 }
 
-function SyncStatusRow({ syncStatus, isSubmitting, onSync }: SyncStatusRowProps) {
+function SyncStatusRow({ syncStatus, isSyncing, isSubmitting, onSync }: SyncStatusRowProps) {
   if (syncStatus === 'synced') return null;
   return (
     <div className="feedback-sync-row">
@@ -93,7 +102,8 @@ function SyncStatusRow({ syncStatus, isSubmitting, onSync }: SyncStatusRowProps)
         variant="text"
         size="sm"
         aria-label="核对反馈同步状态"
-        disabled={isSubmitting}
+        disabled={isSubmitting && !isSyncing}
+        loading={isSyncing}
         onClick={onSync}
       >
         <IconSyncOutline aria-hidden />
@@ -151,6 +161,8 @@ interface FeedbackDetailProps {
   readonly feedback: FeedbackItem;
   readonly replyText: string;
   readonly isSubmitting: boolean;
+  /** The delivery whose sync check is in flight, if any. */
+  readonly syncingId: string | null;
   readonly onReplyTextChange: (text: string) => void;
   readonly onSendReply: () => void;
   readonly onResolve: (action: 'resolve' | 'reopen') => void;
@@ -162,6 +174,7 @@ function FeedbackDetail({
   feedback,
   replyText,
   isSubmitting,
+  syncingId,
   onReplyTextChange,
   onSendReply,
   onResolve,
@@ -212,6 +225,7 @@ function FeedbackDetail({
           <span className="feedback-time">{formatTime(feedback.createdAt)}</span>
           <SyncStatusRow
             syncStatus={feedback.syncStatus}
+            isSyncing={syncingId === feedback.id}
             isSubmitting={isSubmitting}
             onSync={() => onSync(feedback.id)}
           />
@@ -237,6 +251,7 @@ function FeedbackDetail({
               <span className="feedback-time">{formatTime(reply.createdAt)}</span>
               <SyncStatusRow
                 syncStatus={reply.syncStatus}
+                isSyncing={syncingId === reply.id}
                 isSubmitting={isSubmitting}
                 onSync={() => onSync(reply.id)}
               />
@@ -405,7 +420,8 @@ export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
   const [view, setView] = useState<FeedbackView>('list');
   const { query: historyQuery, reloadHistory, updateHistory } = useFeedbackHistory(userId);
   const feedbackItems = historyQuery.data ?? [];
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [inFlight, setInFlight] = useState<FeedbackCommand | null>(null);
+  const isSubmitting = inFlight !== null;
   const [feedbackText, setFeedbackText] = useState('');
   const [replyText, setReplyText] = useState('');
   const [selectedFeedbackId, setSelectedFeedbackId] = useState<string | null>(null);
@@ -421,7 +437,7 @@ export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
   const submit = async () => {
     const trimmed = feedbackText.trim();
     if (trimmed.length === 0) return;
-    setIsSubmitting(true);
+    setInFlight({ kind: 'submit' });
     try {
       if (submitIntent.current === null || submitIntent.current.content !== trimmed) {
         submitIntent.current = { id: crypto.randomUUID(), content: trimmed };
@@ -436,7 +452,7 @@ export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
     } catch (error: unknown) {
       handleError(error, { label: '提交反馈', logger: homeLog, feedback: 'toast' });
     } finally {
-      setIsSubmitting(false);
+      setInFlight(null);
     }
   };
 
@@ -475,7 +491,7 @@ export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
   const sendReply = async () => {
     const trimmed = replyText.trim();
     if (trimmed.length === 0 || selectedFeedbackId === null) return;
-    setIsSubmitting(true);
+    setInFlight({ kind: 'reply' });
     try {
       if (
         replyIntent.current === null ||
@@ -496,12 +512,12 @@ export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
     } catch (error: unknown) {
       handleError(error, { label: '发送追问', logger: homeLog, feedback: 'toast' });
     } finally {
-      setIsSubmitting(false);
+      setInFlight(null);
     }
   };
 
   const syncDelivery = async (id: string) => {
-    setIsSubmitting(true);
+    setInFlight({ kind: 'sync', id });
     try {
       const result = await syncFeedbackDelivery(id);
       await reloadHistory();
@@ -510,7 +526,7 @@ export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
     } catch (error: unknown) {
       handleError(error, { label: '核对反馈', logger: homeLog, feedback: 'toast' });
     } finally {
-      setIsSubmitting(false);
+      setInFlight(null);
     }
   };
 
@@ -543,7 +559,7 @@ export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
         <Button
           variant="text"
           size="sm"
-          disabled={historyQuery.isFetching}
+          loading={historyQuery.isFetching}
           onClick={() => void historyQuery.refetch()}
         >
           <IconSyncOutline aria-hidden />
@@ -580,6 +596,7 @@ export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
         feedback={selectedFeedback}
         replyText={replyText}
         isSubmitting={isSubmitting}
+        syncingId={inFlight?.kind === 'sync' ? inFlight.id : null}
         onReplyTextChange={setReplyText}
         onSendReply={() => void sendReply()}
         onResolve={(action) => void changeStatus(selectedFeedback.id, action)}

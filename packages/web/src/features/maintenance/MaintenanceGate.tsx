@@ -102,7 +102,7 @@ export function MaintenanceGate({ children }: { children: ReactNode }) {
       <section className="maintenance-page">
         <h1>暂时无法连接服务</h1>
         <p role="alert">无法读取系统状态，请稍后重试。</p>
-        <Button onClick={() => void status.refetch()} disabled={status.isFetching}>
+        <Button onClick={() => void status.refetch()} loading={status.isFetching}>
           重试
         </Button>
       </section>

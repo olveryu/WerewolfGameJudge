@@ -196,7 +196,8 @@ export function LoginOptions({
         <Button
           variant="outline"
           fullWidth
-          disabled={loading || signInAnonymously.isPending}
+          disabled={loading}
+          loading={signInAnonymously.isPending}
           data-testid={TESTIDS.homeAnonLoginButton}
           onClick={() => void loginAnonymously()}
         >
@@ -468,7 +469,12 @@ function ResetPasswordForm({ email, onStep }: { email: string; onStep: (step: St
       <Button type="submit" loading={resetPassword.isPending}>
         {resetPassword.isPending ? '重置中…' : '重置密码'}
       </Button>
-      <Button variant="ghost" disabled={busy} onClick={() => void resend()}>
+      <Button
+        variant="ghost"
+        disabled={resetPassword.isPending}
+        loading={forgotPassword.isPending}
+        onClick={() => void resend()}
+      >
         没收到？重新发送
       </Button>
       <Button variant="secondary" onClick={() => onStep({ kind: 'email', isSignUp: false, email })}>
