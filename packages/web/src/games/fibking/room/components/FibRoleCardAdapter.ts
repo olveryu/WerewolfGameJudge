@@ -147,7 +147,7 @@ export function toFibPublicView(view: FibRoundView): IdentityIntroContent {
     background: FIB_REVEAL_BACKGROUND,
     face:
       role === null
-        ? { kind: 'glyph', glyph: firstCharacter(name), news, details: [] }
+        ? { kind: 'glyph', glyph: firstCharacter(name), plate: { kind: 'name' }, news, details: [] }
         : {
             kind: 'role',
             portrait: getRolePortrait(role),

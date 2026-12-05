@@ -110,6 +110,14 @@ export interface RevealVariantDetail {
 export type RevealDetail = RevealTextDetail | RevealVariantDetail;
 
 /**
+ * What a glyph card's plate says. `name`: the identity's name. `label`: a fixed word, for names
+ * that run past the plate's one line (a toolbox identity's runs to 20 characters); the dialog is
+ * still named by the identity, which the left column then writes out.
+ */
+export type GlyphPlate =
+  { readonly kind: 'name' } | { readonly kind: 'label'; readonly text: string };
+
+/**
  * The card face and left column: a role card, a glyph card (an identity with no portrait: a
  * fibking public view, a toolbox identity), or the undercover word card (a civilian and the
  * undercover see the same card; the blank knows it is blank). `takeover` is the undercover card's
@@ -131,6 +139,7 @@ export type RevealFace =
       readonly kind: 'glyph';
       /** The one character the card shows in place of a portrait. */
       readonly glyph: string;
+      readonly plate: GlyphPlate;
       /** The row the dialog announces; it leads the left column, `details` follow it. */
       readonly news: RevealTextDetail | null;
       readonly details: readonly RevealDetail[];
@@ -141,7 +150,7 @@ export type RevealFace =
 /**
  * The identity as the card draws it: the shown name and its sections (at least one), nothing
  * else. No id reaches the card (a disguise's id is its real identity) and no faction (anti-peek);
- * the logs name the shown art by its asset id.
+ * the logs carry this shown name and each picture's asset id.
  */
 export interface IdentityRevealRole {
   readonly name: string;
@@ -200,8 +209,10 @@ const WORD_CARD_PLATE = '你的词';
 const LONG_WORD_LENGTH = 3;
 
 interface FaceText {
-  /** The name plate on the card, the dialog's name. */
+  /** The name plate on the card, and the dialog's name unless `plateLabel` names it. */
   readonly plate: string;
+  /** The dialog's name when the plate shows a fixed word in place of the identity's name. */
+  readonly plateLabel: string | null;
   /** The identity's e2e handle on the plate, or null when a row carries it. */
   readonly plateTestId: string | null;
   /** Whether the plate names a role (its title size) or a word card or glyph card. */
@@ -229,7 +240,7 @@ interface TextRow {
 
 type InfoRow = TextRow | RevealVariantDetail;
 
-/** Who the card shows, for the logs: the game and the shown name (never an id, see above). */
+/** Who the card shows, for the logs: the game and the identity's shown name (never an id). */
 interface CardContext {
   readonly gameType: GameType;
   readonly name: string;
@@ -298,6 +309,7 @@ function toFaceText(
     case 'role':
       return {
         plate: role.name,
+        plateLabel: null,
         plateTestId: nameTestId,
         plateFace: 'role',
         title: role.name,
@@ -308,7 +320,8 @@ function toFaceText(
       };
     case 'glyph':
       return {
-        plate: role.name,
+        plate: face.plate.kind === 'name' ? role.name : face.plate.text,
+        plateLabel: face.plate.kind === 'name' ? null : role.name,
         plateTestId: nameTestId,
         plateFace: 'word',
         title: role.name,
@@ -320,6 +333,7 @@ function toFaceText(
     case 'undercoverWord':
       return {
         plate: WORD_CARD_PLATE,
+        plateLabel: null,
         plateTestId: null,
         plateFace: 'word',
         title: '你的词',
@@ -338,6 +352,7 @@ function toFaceText(
     case 'undercoverBlank':
       return {
         plate: BLANK_WORD,
+        plateLabel: null,
         plateTestId: null,
         plateFace: 'word',
         title: '你的词',
@@ -556,15 +571,16 @@ interface ArtImage {
  * card; an introduction waits for its scene and portrait before it fades in (outside a room
  * nothing preloaded them); `review` reopens art its first view decoded. A failed line art, scene
  * or disc is logged and that layer stays empty; a failed portrait is only noted here, its warning
- * is `RolePortrait`'s own.
+ * is `RolePortrait`'s own. Readiness belongs to the pictures it was decoded for: an introduction
+ * whose scene or portrait changes (a variant on the config screen) waits again for the new ones.
  */
 function useRevealArtReady(
   entry: RevealEntry,
   /** The role card's portrait to decode; `null` for a text or glyph face. */
   rolePortrait: RolePortraitImage | null,
-  gameType: GameType,
+  context: CardContext,
 ): boolean {
-  const [ready, setReady] = useState(entry.kind === 'review');
+  const { gameType, name } = context;
   const kind = entry.kind;
   const background = entry.kind === 'intro' ? entry.background : entry.art.background;
   const lineart = entry.kind === 'intro' ? null : entry.art.lineart;
@@ -574,6 +590,8 @@ function useRevealArtReady(
   const lineartUrl = lineart?.url ?? null;
   const portraitId = rolePortrait?.roleId ?? null;
   const portraitUrl = rolePortrait?.url ?? null;
+  const artKey = `${backgroundUrl} ${lineartUrl ?? ''} ${portraitUrl ?? ''}`;
+  const [decodedKey, setDecodedKey] = useState<string | null>(null);
   useEffect(() => {
     let current = true;
     const images: ArtImage[] = [{ kind: 'background', assetId: backgroundId, url: backgroundUrl }];
@@ -592,6 +610,7 @@ function useRevealArtReady(
       if (kind !== 'review' && !probe.complete) {
         revealLog.info(kind === 'first' ? '开牌等待图片解码' : '角色介绍等待背景解码', {
           gameType,
+          name,
           assetId: image.assetId,
           kind: image.kind,
           url: image.url,
@@ -601,6 +620,7 @@ function useRevealArtReady(
       return probe.decode().catch((error: unknown) => {
         const fields = {
           gameType,
+          name,
           assetId: image.assetId,
           kind: image.kind,
           url: image.url,
@@ -618,13 +638,24 @@ function useRevealArtReady(
       });
     });
     void Promise.all(decodes).then(() => {
-      if (current) setReady(true);
+      if (current) setDecodedKey(artKey);
     });
     return () => {
       current = false;
     };
-  }, [kind, gameType, backgroundId, backgroundUrl, lineartId, lineartUrl, portraitId, portraitUrl]);
-  return ready;
+  }, [
+    kind,
+    gameType,
+    name,
+    artKey,
+    backgroundId,
+    backgroundUrl,
+    lineartId,
+    lineartUrl,
+    portraitId,
+    portraitUrl,
+  ]);
+  return kind === 'review' || decodedKey === artKey;
 }
 
 /** 「知道了」: the own identity's one key, unlocked by its entrance keyframe. */
@@ -762,7 +793,10 @@ function IdentityRevealScene({
 }: Omit<IdentityRevealDialogProps, 'onExitComplete'> & {
   readonly keyRef: RefObject<HTMLButtonElement | null>;
 }) {
-  const ready = useRevealArtReady(entry, face.kind === 'role' ? face.portrait : null, gameType);
+  const ready = useRevealArtReady(entry, face.kind === 'role' ? face.portrait : null, {
+    gameType,
+    name: role.name,
+  });
   const [confirmEnabled, setConfirmEnabled] = useState(entry.kind !== 'first');
   const acknowledgedRef = useRef(false);
   const seat = entry.kind === 'intro' ? null : entry.seat;
@@ -848,6 +882,7 @@ function IdentityRevealScene({
                 <IdentityRevealCorners />
                 <AppDialog.Title asChild>
                   <h1
+                    aria-label={text.plateLabel ?? undefined}
                     className="identity-reveal-plate"
                     data-face={text.plateFace}
                     data-testid={text.plateTestId}

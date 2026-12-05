@@ -265,6 +265,7 @@ describe('first entrance', () => {
 
     expect(info).toHaveBeenCalledWith('开牌等待图片解码', {
       gameType: 'werewolf',
+      name: '预言家',
       assetId: 'seer',
       kind: 'lineart',
       url: '/lineart/seer.webp',
@@ -272,6 +273,7 @@ describe('first entrance', () => {
     });
     expect(info).toHaveBeenCalledWith('开牌等待图片解码', {
       gameType: 'werewolf',
+      name: '预言家',
       assetId: 'god',
       kind: 'background',
       url: '/bg/god.webp',
@@ -325,6 +327,7 @@ describe('first entrance', () => {
     expect(warn).toHaveBeenCalledOnce();
     expect(warn).toHaveBeenCalledWith('开牌图片加载失败', {
       gameType: 'werewolf',
+      name: '预言家',
       assetId: 'god',
       kind: 'background',
       url: '/bg/god.webp',
@@ -594,6 +597,7 @@ describe('intro entrance (a role introduction)', () => {
     await waitForReady();
     expect(info).toHaveBeenCalledWith('角色介绍等待背景解码', {
       gameType: 'werewolf',
+      name: '预言家',
       assetId: 'god',
       kind: 'background',
       url: '/bg/god.webp',
@@ -603,6 +607,39 @@ describe('intro entrance (a role introduction)', () => {
     expect(info).toHaveBeenCalledTimes(1);
     expect(document.querySelector('.identity-reveal-paper')).toBeNull();
     expect(screen.queryByTestId(TESTIDS.roleCardConfirmButton)).toBeNull();
+  });
+
+  it('waits again when its scene changes (a variant of another faction)', async () => {
+    const { rerender } = render(<IdentityRevealDialog {...introProps(NO_INTRO_ACTIONS)} />);
+    await waitForReady();
+
+    let decodeVillager: () => void = () => {
+      throw new Error('The new scene was never decoded');
+    };
+    vi.spyOn(HTMLImageElement.prototype, 'decode').mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          decodeVillager = resolve;
+        }),
+    );
+    const villager = {
+      gameType: 'werewolf',
+      assetId: 'villager',
+      url: '/bg/villager.webp',
+    } as const;
+    rerender(
+      <IdentityRevealDialog
+        {...introProps(NO_INTRO_ACTIONS)}
+        entry={{ kind: 'intro', background: villager, actions: NO_INTRO_ACTIONS, onClose: vi.fn() }}
+      />,
+    );
+    const scene = document.querySelector('.identity-reveal-scene');
+    expect(scene).toHaveAttribute('data-ready', 'false');
+    await act(async () => {
+      decodeVillager();
+      await Promise.resolve();
+    });
+    await waitForReady();
   });
 
   it.each<[string, IntroActions, string[], string[]]>([
@@ -725,6 +762,7 @@ describe('intro entrance (a role introduction)', () => {
     const face: RevealFace = {
       kind: 'glyph',
       glyph: '观',
+      plate: { kind: 'name' },
       news: {
         kind: 'text',
         label: '本轮词语',

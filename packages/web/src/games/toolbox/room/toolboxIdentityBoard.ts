@@ -29,10 +29,13 @@ export function createToolboxIdentityBoardSections(
 /** 房主没写说明时技能框的那一句：卡上不留空框。 */
 const NO_DESCRIPTION = '房主没有填写说明';
 
+/** 名牌只容一行，身份名最长 20 字，所以名牌固定写这个词（同卧底词卡「你的词」）。 */
+const TOOLBOX_IDENTITY_PLATE = '身份牌';
+
 /**
- * 信息卡点开的身份卡：房主自定义的身份没有立绘与阵营，是字形卡（身份名首字）。名牌只容一行而身份
- * 名最长 20 字，所以名牌固定写「身份牌」、身份名大字放左栏（同卧底词卡「你的词」），数量随后；
- * 说明在技能框，没写时写明「房主没有填写说明」。
+ * 信息卡点开的身份卡：房主自定义的身份没有立绘与阵营，是字形卡（身份名首字）。名牌固定写「身份牌」，
+ * 弹窗仍以身份名命名（读屏与日志都用它），身份名大字写在左栏，数量随后；说明在技能框，没写时写明
+ * 「房主没有填写说明」。
  */
 export function toToolboxIdentityIntro(
   identity: ToolboxIdentityConfig,
@@ -46,7 +49,7 @@ export function toToolboxIdentityIntro(
     throw new Error(`[FAIL-FAST] Toolbox identity ${roleId} has an empty name`);
   return {
     role: {
-      name: '身份牌',
+      name: definition.name,
       description: [
         {
           label: '说明',
@@ -59,14 +62,17 @@ export function toToolboxIdentityIntro(
     face: {
       kind: 'glyph',
       glyph,
-      news: {
-        kind: 'text',
-        label: '身份',
-        value: definition.name,
-        valueTestId: null,
-        emphasis: 'word',
-      },
+      plate: { kind: 'label', text: TOOLBOX_IDENTITY_PLATE },
+      // The dialog is named by the identity, so its name row is not the description.
+      news: null,
       details: [
+        {
+          kind: 'text',
+          label: '身份',
+          value: definition.name,
+          valueTestId: null,
+          emphasis: 'word',
+        },
         {
           kind: 'text',
           label: '数量',
