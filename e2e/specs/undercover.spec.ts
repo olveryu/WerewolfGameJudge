@@ -17,10 +17,11 @@ test.setTimeout(300_000);
 const ELIMINATION_HINT = '点座位选择出局的玩家';
 const VIEWING_PROGRESS_PATTERN = /^\d+\/6 位玩家已查看词卡，等待剩余玩家$/;
 
-/** Acknowledge the open word card. */
+/** Acknowledge the open word card, once its entrance has unlocked 知道了. */
 async function hideWordCard(page: Page): Promise<void> {
   const hideButton = page.getByTestId(TESTIDS.roleCardConfirmButton);
   await expect(hideButton).toHaveText('知道了');
+  await expect(hideButton).not.toHaveAttribute('aria-disabled', 'true');
   await hideButton.click();
   await expect(page.getByTestId(TESTIDS.undercoverWord)).toHaveCount(0);
 }

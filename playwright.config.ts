@@ -67,6 +67,11 @@ export default defineConfig({
 
     /* Take screenshot on failure */
     screenshot: 'only-on-failure',
+
+    /* The identity reveal's first view is a ~5 s sequence; under reduced motion it is the
+     * 200 ms fade of the same dwell frame. Its timeline is pinned by unit and contract tests.
+     * Playwright also applies this to contexts the fixtures open with browser.newContext(). */
+    reducedMotion: 'reduce',
   },
 
   /* Configure projects for major browsers */

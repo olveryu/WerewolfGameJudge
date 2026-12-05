@@ -283,15 +283,16 @@ export class RoomPage {
       buttonLabel: '查看',
     });
     const modal = this.page.getByTestId(TESTIDS.roleCardModal);
-    // The first view may play the viewer's reveal effect before the card shows.
+    // The first view plays the reveal entrance before 知道了 unlocks (closeRoleCard waits for it).
     await expect(modal).toBeVisible({ timeout: 15_000 });
     return modal;
   }
 
-  /** Close the open role card through its 知道了 button. */
+  /** Close the open role card through its 知道了 button, once its entrance has unlocked it. */
   async closeRoleCard(): Promise<void> {
     const confirm = this.page.getByTestId(TESTIDS.roleCardConfirmButton);
     await expect(confirm).toHaveText('知道了');
+    await expect(confirm).not.toHaveAttribute('aria-disabled', 'true');
     // The card may overflow a short viewport; a DOM click skips the viewport check.
     await confirm.evaluate((element: HTMLElement) => element.click());
     await expect(this.page.getByTestId(TESTIDS.roleCardModal)).toBeHidden();

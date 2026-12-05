@@ -134,10 +134,20 @@ export class FibRoomPage extends RoomPage {
     return this.readOpenWordDetails();
   }
 
+  /** Close the public view (查看结果, 观战视角): a look sheet with no acknowledge key. */
+  async closePublicView(): Promise<void> {
+    const sheet = this.page.getByTestId(TESTIDS.fibIdentityModal);
+    await expect(sheet).toBeVisible();
+    await this.page.keyboard.press('Escape');
+    await expect(sheet).not.toBeVisible();
+  }
+
+  /** Close the own identity reveal through 知道了, once its entrance has unlocked it. */
   async closeIdentity(): Promise<void> {
     const modal = this.page.getByTestId(TESTIDS.fibIdentityModal);
     const confirmButton = modal.getByTestId(TESTIDS.roleCardConfirmButton);
     await expect(confirmButton).toHaveText('知道了');
+    await expect(confirmButton).not.toHaveAttribute('aria-disabled', 'true');
     await confirmButton.click();
     await expect(modal).not.toBeVisible();
   }
