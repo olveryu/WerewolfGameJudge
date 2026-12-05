@@ -50,6 +50,26 @@ export interface EntranceHandle {
   destroy(): void;
 }
 
+/**
+ * Draws one effect layer at `elapsedMs` into `context` and returns its group opacity (1 for a
+ * plain art layer); a fully transparent group draws nothing. The stage and the reward stills'
+ * drift gate both paint through it.
+ */
+function paintEntranceLayer(
+  layer: EntranceLayer,
+  context: GraphicsContext,
+  elapsedMs: number,
+  size: number,
+): number {
+  if (typeof layer === 'function') {
+    layer(context, elapsedMs, size);
+    return 1;
+  }
+  const alpha = clampOpacity(layer.groupOpacity(elapsedMs));
+  if (alpha > 0) layer.draw(context, elapsedMs, size);
+  return alpha;
+}
+
 /** One effect layer: a context redrawn per frame, optionally composited as a group. */
 class LayerView {
   readonly context = new GraphicsContext();
@@ -67,14 +87,9 @@ class LayerView {
   draw(elapsedMs: number, size: number): void {
     const { layer, context, filter } = this;
     context.clear();
-    if (typeof layer === 'function') {
-      layer(context, elapsedMs, size);
-      return;
-    }
-    const alpha = clampOpacity(layer.groupOpacity(elapsedMs));
+    const alpha = paintEntranceLayer(layer, context, elapsedMs, size);
     this.view.visible = alpha > 0;
     if (filter) filter.alpha = alpha;
-    if (alpha > 0) layer.draw(context, elapsedMs, size);
   }
 
   destroy(): void {
@@ -280,10 +295,8 @@ export function recordEntranceLayer(
 ): unknown {
   if (layer === undefined) return null;
   const context = new GraphicsContext();
-  const draw = typeof layer === 'function' ? layer : layer.draw;
-  draw(context, atMs, size);
   const picture = {
-    opacity: typeof layer === 'function' ? 1 : clampOpacity(layer.groupOpacity(atMs)),
+    opacity: paintEntranceLayer(layer, context, atMs, size),
     instructions: plainData(context.instructions, new WeakSet()),
   };
   context.destroy();

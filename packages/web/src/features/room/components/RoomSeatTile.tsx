@@ -18,6 +18,7 @@ import {
   type RoomSeatIndicators,
   type RoomSeatViewModel,
 } from '@/features/room/model/RoomSeatDataSource';
+import { ROOM_ENTRANCE_EFFECT_SCALE } from '@/scene/entrance';
 import { type ResidentDecorations, wearsFrame } from '@/scene/residentDecorations';
 import { TESTIDS } from '@/testids';
 import IconChatbubbleEllipsesOutline from '~icons/ion/chatbubble-ellipses-outline';
@@ -228,6 +229,7 @@ function RoomSeatTileComponent({
             hostRef={sceneHostRef}
             avatarRef={avatarRef}
             ghostHostRef={ghostHostRef}
+            entranceEffectScale={ROOM_ENTRANCE_EFFECT_SCALE}
           />
         </Suspense>
       )}

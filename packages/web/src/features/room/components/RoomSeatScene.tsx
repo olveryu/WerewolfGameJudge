@@ -70,7 +70,8 @@ export function RoomSeatSceneCanvas({
  * One seat's entrance and resident decorations, aligned with its tile. The entrance plays when
  * the seat mounts and replays after each pause; flair and pet hide while it plays. `opacity`
  * dims the stage-drawn effects with a dimmed (locked) picker cell; `entranceEffectScale`
- * magnifies the entrance's effect layers for a reward still's bake (1 everywhere else).
+ * magnifies the entrance's effect layers for a reward still's bake
+ * (`ROOM_ENTRANCE_EFFECT_SCALE` everywhere else).
  */
 export function RoomSeatResidents({
   residents,
@@ -79,7 +80,7 @@ export function RoomSeatResidents({
   avatarRef,
   ghostHostRef,
   opacity = 1,
-  entranceEffectScale = 1,
+  entranceEffectScale,
 }: {
   readonly residents: ResidentDecorations;
   readonly tileRef: RefObject<HTMLElement | null>;
@@ -87,7 +88,7 @@ export function RoomSeatResidents({
   readonly avatarRef: RefObject<HTMLElement | null>;
   readonly ghostHostRef: RefObject<HTMLElement | null>;
   readonly opacity?: number;
-  readonly entranceEffectScale?: number;
+  readonly entranceEffectScale: number;
 }) {
   const specs = use(residentSpecs(residents));
   const [isEntranceActive, setEntranceActive] = useState(true);

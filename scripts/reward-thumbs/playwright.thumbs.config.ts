@@ -11,7 +11,8 @@ import base from '../../playwright.config';
  *
  *   pnpm exec playwright test --config scripts/reward-thumbs/playwright.thumbs.config.ts
  *
- * `THUMB_MODE`, `THUMB_TARGETS` and `THUMB_FRACTIONS` are described in `bake.spec.ts`;
+ * `THUMB_MODE`, `THUMB_TARGETS`, `THUMB_FRACTIONS` and `THUMB_EFFECT_SCALES` are described in
+ * `bake.spec.ts`;
  * `THUMB_WORKERS` sets the browser count.
  */
 const ROOT = path.resolve(__dirname, '../..');

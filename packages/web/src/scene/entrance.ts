@@ -92,6 +92,9 @@ export interface EntranceSpec {
   thumbEffectScale?: number;
 }
 
+/** Rooms and every live preview play the entrance unmagnified (`thumbEffectScale` is bake-only). */
+export const ROOM_ENTRANCE_EFFECT_SCALE = 1;
+
 /** The baked still's default place in an entrance's `completeMs` (user ruling 2026-12-04). */
 export const ENTRANCE_THUMB_FRACTION = 0.6;
 

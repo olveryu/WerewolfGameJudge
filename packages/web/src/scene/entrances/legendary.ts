@@ -281,8 +281,8 @@ export function hunterShot(): EntranceSpec {
     id: 'hunterShot',
     completeMs: reveal.endMs,
     // Baked still: the avatar shows through the fading shot.
-    thumbFraction: 0.66,
-    thumbEffectScale: 1.6,
+    thumbFraction: 0.7,
+    thumbEffectScale: 2.2,
     settleMs: settleMs(aim, flash, wave, reveal),
     clip: 'square',
     avatar: (ms) => {

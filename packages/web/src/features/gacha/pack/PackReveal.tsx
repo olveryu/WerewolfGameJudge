@@ -526,7 +526,8 @@ export function PackReveal({
   const tilt = useCardTilt(stage === 'landed');
 
   const onPackPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
-    if (stage !== 'sealed') return;
+    // Only the primary button tears (drag guide: a secondary press opens the context menu).
+    if (stage !== 'sealed' || event.button !== 0) return;
     const box = element(packRef, 'pack').getBoundingClientRect();
     dragRef.current = {
       inBand: event.clientY - box.top < box.height * TEAR_BAND,

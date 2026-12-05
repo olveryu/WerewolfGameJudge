@@ -34,7 +34,7 @@ export function useCardTilt(enabled: boolean) {
   };
   return {
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
-      if (!enabled) return;
+      if (!enabled || event.button !== 0) return;
       const card = event.currentTarget;
       card.setPointerCapture(event.pointerId);
       card.dataset['dragging'] = 'true';

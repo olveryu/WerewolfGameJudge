@@ -10,6 +10,7 @@ import { Avatar } from '@/components/avatar/Avatar';
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { RoomSeatResidents, RoomSeatSceneCanvas } from '@/features/room/components/RoomSeatScene';
 import { displaySettings } from '@/features/settings/displaySettings';
+import { ROOM_ENTRANCE_EFFECT_SCALE } from '@/scene/entrance';
 import { type ResidentDecorations, wearsFrame } from '@/scene/residentDecorations';
 import { usePrefersReducedMotion } from '@/scene/usePrefersReducedMotion';
 
@@ -82,7 +83,7 @@ export function ResidentAvatarTile({
   sceneHostRef,
   scrollRootRef,
   opacity = 1,
-  entranceEffectScale,
+  entranceEffectScale = ROOM_ENTRANCE_EFFECT_SCALE,
 }: ResidentAvatarTileProps) {
   const tileRef = useRef<HTMLSpanElement>(null);
   const avatarRef = useRef<HTMLSpanElement>(null);

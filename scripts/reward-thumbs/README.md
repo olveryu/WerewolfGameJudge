@@ -34,7 +34,10 @@ magnification, a flair's node tree). When a spec change fails it:
    (from `packages/web`).
 
 The digest covers what the spec draws at the baked moment, not the renderer: a change to the
-shared Pixi stage (filters, blend, the avatar's own rendering) is re-baked by hand. A shard
+shared Pixi stage (filters, blend, the avatar's own rendering) is re-baked by hand. The entrance
+digests serialise Pixi's recorded graphics instructions, so a Pixi upgrade that changes their
+shape turns many pins red at once without any picture changing: re-bake a sample, and if the
+stills match, update the manifest only. A shard
 with no target in it uploads nothing; the artifacts hold only that run's stills.
 
 ## Locally
