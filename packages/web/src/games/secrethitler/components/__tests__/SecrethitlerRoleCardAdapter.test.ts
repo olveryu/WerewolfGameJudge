@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { toRoleDescriptionFields } from '@/features/room/model/roleDescriptionFields';
 
+import { getRevealCardPortrait } from '../../assets/revealArt';
 import { getRolePortrait } from '../../assets/roleAvatars';
 import {
   getSecrethitlerIdentityName,
@@ -72,6 +73,15 @@ describe('Secret Hitler role presentation', () => {
     expect(details('liberal')).toEqual([]);
     expect(details('fascist')).toEqual([]);
     expect(details('hitler')).toEqual([{ label: '阵营', value: '法西斯阵营', valueTestId: null }]);
+  });
+
+  it('deals each role card its 1024px portrait; the introduction keeps 512px', () => {
+    for (const role of SECRETHITLER_ROLE_DETAILS) {
+      const { face } = toSecrethitlerIdentityReveal(role.id);
+      if (face.kind !== 'role') throw new Error(`Expected a role face for ${role.id}`);
+      expect(face.portrait).toEqual(getRevealCardPortrait(role.id));
+      expect(face.portrait.url).not.toBe(getRolePortrait(role.id).url);
+    }
   });
 
   it('fails fast for an identity without localized copy', () => {

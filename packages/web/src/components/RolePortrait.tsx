@@ -39,7 +39,8 @@ const PORTRAIT_INTRINSIC_PX = 512;
 /**
  * A decorative portrait (`alt=""`): the role's name is always written beside it. A failed load
  * is logged and leaves the reserved box empty; the text around it carries the information.
- * Portraits load eagerly (the browser default): they are small and most start in view.
+ * Portraits load eagerly (the browser default): most start in view, and the reveal card's 1024px
+ * portrait is already preloaded with the room's board.
  */
 export function RolePortrait({
   image,

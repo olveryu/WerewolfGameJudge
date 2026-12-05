@@ -392,7 +392,9 @@ type ArtKind = 'lineart' | 'background' | 'ink';
 /**
  * Decodes the reveal's images, its line art, background and the two ink discs (the CSS and the
  * ink layer draw them; these probes report what they cannot): a failure is logged and that layer
- * stays empty. `first` waits for all of them before it plays.
+ * stays empty. `first` waits for all of them before it plays. The card face's portrait is not
+ * among them: it is an <img> (`RolePortrait`, which logs its own failure), first shown when the
+ * card turns over seconds later, and the room has already preloaded the board's portraits.
  */
 function useRevealArtReady(art: RevealArt, entrance: RevealEntrance, gameType: GameType): boolean {
   const [ready, setReady] = useState(entrance === 'review');

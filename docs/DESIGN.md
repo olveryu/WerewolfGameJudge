@@ -310,8 +310,10 @@ its render probe (`e2e/visual/avatarShapeProbe.ts`) measures every resting avata
 (`packages/web/src/scene/frames/__tests__/frameBox.test.ts`) pin the frames to the same corner.
 
 Role portraits (a role's art, never a user's avatar) render only through
-`components/RolePortrait.tsx` (`RolePortrait`, sizes `md`, `lg` and `card`), fed a
-`RolePortraitImage` from the game's `getRolePortrait`; `--size-role-portrait-card` is the
+`components/RolePortrait.tsx` (`RolePortrait`, sizes `md`, `lg`, `card`, `fill` and `reveal`), fed a
+`RolePortraitImage` from the game's `getRolePortrait` (512px); the identity reveal's dealt card
+alone is fed the game's `getRevealCardPortrait` (1024px, `assets/reveal/portrait`, the same
+identities as the line art); `--size-role-portrait-card` is the
 portrait's width on a role card. Its sheet is locked (`SHARED_COMPONENT_CLASSES`). Web production code draws no native `<img>`
 (`react/forbid-elements`) except in the files registered in `IMAGE_OWNERS` (`eslint.config.mjs`),
 each with what it draws. A failed load is a warning in the `Asset` log

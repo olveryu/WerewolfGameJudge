@@ -158,7 +158,7 @@ const IMAGE_OWNERS = {
 const FORBIDDEN_IMG_ELEMENT = {
   element: 'img',
   message:
-    'Role portraits are <RolePortrait image={getRolePortrait(roleId)} />; any other image belongs in IMAGE_OWNERS (eslint.config.mjs) with what it draws.',
+    'Role portraits are <RolePortrait image={getRolePortrait(roleId)} /> (the reveal card: getRevealCardPortrait); any other image belongs in IMAGE_OWNERS (eslint.config.mjs) with what it draws.',
 };
 
 /**
