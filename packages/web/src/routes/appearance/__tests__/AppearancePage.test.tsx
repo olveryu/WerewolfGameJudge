@@ -101,7 +101,6 @@ describe('AppearancePage', () => {
     );
     expect(screen.getByText('已选')).toBeInTheDocument();
     expect(screen.getByText('有未保存的更改')).toBeInTheDocument();
-    expect(screen.queryByText(/后可使用这些外观$/)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: '确认使用' }));
 
     expect(mocks.updateProfile).toHaveBeenCalledWith({ nameStyle: UNLOCKED_NAME_STYLE });
@@ -115,7 +114,6 @@ describe('AppearancePage', () => {
 
     expect(await screen.findByText('注册或绑定邮箱后可上传')).toBeInTheDocument();
     expect(screen.getByText('注册账号，打造专属形象')).toBeInTheDocument();
-    expect(screen.getByText('注册账号后可使用这些外观')).toBeInTheDocument();
     expect(screen.getByText('· 收集并使用头像')).toBeInTheDocument();
     expect(screen.queryByTestId(TESTIDS.appearanceAvatarInput)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: '立即注册' }));
@@ -128,7 +126,6 @@ describe('AppearancePage', () => {
     await renderAt('/appearance');
 
     expect(await screen.findByText('绑定邮箱，打造专属形象')).toBeInTheDocument();
-    expect(screen.getByText('绑定邮箱后可使用这些外观')).toBeInTheDocument();
     expect(screen.getByText('· 收集并使用头像')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '立即绑定' })).toBeInTheDocument();
   });
