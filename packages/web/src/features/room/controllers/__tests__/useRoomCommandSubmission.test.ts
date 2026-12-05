@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import type { MockedFunction } from 'vitest';
 
+import { RoomOperationConflictError } from '@/features/room/controllers/roomOperationConflict';
 import { useRoomCommandSubmission } from '@/features/room/controllers/useRoomCommandSubmission';
 import { LEAVE_GONE_ROOM_ACTION } from '@/features/room/navigation/roomFlowNavigation';
 import type { DispatchOutcome } from '@/platform/realtime/types';
@@ -97,6 +98,37 @@ describe('useRoomCommandSubmission', () => {
     });
     expect(result.current.isSubmitting).toBe(false);
     expect(result.current.pendingActionKey).toBeNull();
+  });
+
+  it('fails fast on an overlapping gesture, naming the operation that holds the lock', async () => {
+    let resolveOperation!: (outcome: DispatchOutcome<typeof state>) => void;
+    const operation = new Promise<DispatchOutcome<typeof state>>((resolve) => {
+      resolveOperation = resolve;
+    });
+    const { result } = renderHook(() => useRoomCommandSubmission(() => '请重试'));
+    let submission!: Promise<boolean>;
+    act(() => {
+      submission = result.current.submit('评选 MVP', () => operation, { actionKey: 'select-mvp' });
+    });
+
+    const second = vi.fn(async () => successfulRoomCommand(state));
+    const conflict = result.current.submit('重新开始', second, { actionKey: 'restart' });
+    await expect(conflict).rejects.toThrow(RoomOperationConflictError);
+    await expect(conflict).rejects.toThrow(
+      'Room operation "评选 MVP" (actionKey select-mvp) is in progress while requesting "重新开始"',
+    );
+    await expect(conflict).rejects.toMatchObject({
+      requested: '重新开始',
+      inFlight: { label: '评选 MVP', actionKey: 'select-mvp' },
+    });
+    expect(second).not.toHaveBeenCalled();
+    expect(result.current.pendingActionKey).toBe('select-mvp');
+
+    await act(async () => {
+      resolveOperation(successfulRoomCommand(state, 'mvp-command'));
+      await submission;
+    });
+    expect(result.current.isSubmitting).toBe(false);
   });
 
   it('presents an authoritative rejection through the supplied game message policy', async () => {

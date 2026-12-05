@@ -15,6 +15,8 @@ import type { DispatchOutcome } from '@/platform/realtime/types';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 
+import { RoomOperationConflictError, type RoomOperationInFlight } from './roomOperationConflict';
+
 /**
  * Where a committed domain rejection is presented: by this submission
  * (`toast`, the default), or by the game from the rejection the engine
@@ -71,7 +73,7 @@ export interface RoomCommandSubmission<TState extends BaseGameState<string>> {
 export function useRoomCommandSubmission<TState extends BaseGameState<string>>(
   getFailureMessage: (result: DispatchOutcome<TState>) => string,
 ): RoomCommandSubmission<TState> {
-  const submissionRef = useRef<Promise<DispatchOutcome<TState>> | null>(null);
+  const submissionRef = useRef<RoomOperationInFlight | null>(null);
   const [submission, setSubmission] = useState<{ readonly actionKey: string | null } | null>(null);
 
   const submit = useCallback(
@@ -81,11 +83,11 @@ export function useRoomCommandSubmission<TState extends BaseGameState<string>>(
       options: RoomCommandSubmitOptions,
     ): Promise<boolean> => {
       if (submissionRef.current !== null) {
-        throw new Error(`Room operation is already in progress while requesting ${label}`);
+        throw new RoomOperationConflictError(label, submissionRef.current);
       }
 
       const submission = operation();
-      submissionRef.current = submission;
+      submissionRef.current = { label, actionKey: options.actionKey };
       setSubmission({ actionKey: options.actionKey });
       try {
         const settled = await submission.then(
