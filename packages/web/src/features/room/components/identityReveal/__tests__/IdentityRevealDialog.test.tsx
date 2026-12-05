@@ -347,8 +347,23 @@ describe('acknowledging', () => {
   it('keeps the card and shows the busy key while the view is recorded', () => {
     render(<IdentityRevealDialog {...props({ entrance: 'review', acknowledgeBlocked: true })} />);
     expect(screen.getByTestId(TEST_IDS.dialog)).toHaveAttribute('data-state', 'open');
-    expect(confirmKey()).toBeDisabled();
+    expect(confirmKey()).toHaveAttribute('aria-disabled', 'true');
     expect(confirmKey()).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('keeps focus on the busy key and ignores its presses', () => {
+    const onAcknowledge = vi.fn();
+    render(
+      <IdentityRevealDialog
+        {...props({ entrance: 'review', acknowledgeBlocked: true, onAcknowledge })}
+      />,
+    );
+    expect(confirmKey()).toBeEnabled();
+    confirmKey().focus();
+    expect(confirmKey()).toHaveFocus();
+    fireEvent.click(confirmKey());
+    expect(onAcknowledge).not.toHaveBeenCalled();
+    expect(confirmKey()).toHaveFocus();
   });
 
   it('leaves through the shared pop-exit surface', async () => {
