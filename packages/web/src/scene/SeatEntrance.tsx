@@ -183,9 +183,12 @@ export function SeatEntrance({
   }, [stage, spec, tileRef, hostRef, avatarRef, ghostHostRef, onActiveChange, effectScale]);
   useSeatGeometry(mount);
 
+  // Keyed on `mount`: every re-mount creates a fresh handle that must receive the current opacity.
   useEffect(() => {
-    handleRef.current?.setOpacity(opacity);
-  }, [stage, spec, onActiveChange, opacity]);
+    const handle = handleRef.current;
+    if (!handle) throw new Error('SeatEntrance handle is not mounted');
+    handle.setOpacity(opacity);
+  }, [mount, opacity]);
 
   return null;
 }

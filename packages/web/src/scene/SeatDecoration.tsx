@@ -161,15 +161,16 @@ export function SeatDecoration({
   }, [stage, decorations, tileRef, hostRef]);
   useSeatGeometry(mount);
 
+  // Keyed on `mount`: every re-mount creates fresh handles that must receive the current state.
   useEffect(() => {
     for (const handle of handles.current.values()) handle.setOpacity(opacity);
-  }, [decorations, opacity]);
+  }, [mount, opacity]);
 
   useEffect(() => {
     for (const [decoration, handle] of handles.current) {
       handle.setSuspended(suspended.has(decoration));
     }
-  }, [decorations, suspended]);
+  }, [mount, suspended]);
 
   return null;
 }

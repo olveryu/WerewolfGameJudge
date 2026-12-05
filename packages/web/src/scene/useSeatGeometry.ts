@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react';
+import { useEffect } from 'react';
 
 import { watchSeatGeometry } from '@/scene/watchSeatGeometry';
 
@@ -16,15 +16,17 @@ export interface SeatGeometryBinding {
 
 /**
  * Mounts a scene handle with `mount`, aligns it once and keeps it aligned to its seat until the
- * component unmounts or `mount` changes.
+ * component unmounts or `mount` changes. `mount` is the effect's only dependency; callers memoize
+ * it with `useCallback` so its own dependencies stay checked, and key any state they push into
+ * the handle (opacity, suspended layers) on `mount` so a fresh handle receives it.
  *
- * Runs in the layout phase: the first measurement happens before paint, and on unmount React runs
- * the cleanup in the same commit that removes the seat, so no resize, scroll or DOM-change
- * callback can reach a seat that is already gone. `mount` is the effect's only dependency; callers
- * memoize it with `useCallback` so its own dependencies stay checked.
+ * This is a passive Effect, not a layout Effect: the tile and host refs often belong to ancestors
+ * of the calling component, and React attaches an ancestor's ref only after its children's layout
+ * Effects have run. A passive cleanup can run after the seat has left the document, so the watch
+ * itself skips every callback while an element is detached or not rendered.
  */
 export function useSeatGeometry(mount: () => SeatGeometryBinding): void {
-  useLayoutEffect(() => {
+  useEffect(() => {
     const { elements, host, align, dispose } = mount();
     const stopWatching = watchSeatGeometry(elements, host, align);
     align();
