@@ -131,15 +131,19 @@ describe('AvalonRoomScreen review', () => {
     await waitFor(() => expect(screen.queryByTestId(TESTIDS.roomReviewDialog)).toBeNull());
   });
 
-  it('gives the ended host exactly one review entry, in the action zone', () => {
+  it('gives the ended host exactly one review entry, in the lookup bar', () => {
     renderRoom(playAvalonTestGame(3), avalonTestSeatUser(0));
     expect(
       within(screen.getByTestId(TESTIDS.roomActionZone)).getAllByRole('button', {
         name: '本局复盘',
       }),
     ).toHaveLength(1);
-    expect(screen.queryByTestId(TESTIDS.roomReviewOpenButton)).toBeNull();
-    fireEvent.click(screen.getByTestId(TESTIDS.roomReviewHostAction));
+    expect(
+      within(screen.getByTestId(TESTIDS.roomActionZoneLookups)).getByTestId(
+        TESTIDS.roomReviewOpenButton,
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId(TESTIDS.roomReviewOpenButton));
     expectAvalonReviewDialog();
   });
 });

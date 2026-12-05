@@ -72,9 +72,9 @@ describe('createSheriffElectionPlayerActions', () => {
     const dock = createSheriffElectionPlayerActions({
       election: createElection({ canRegister: true }),
       roomTools: ROOM_TOOLS,
-      isHost: false,
       isAudioPlaying: false,
       openDetails: vi.fn(),
+      openVote: vi.fn(),
     });
 
     const identity = dock.actions.find((action) => action.key === 'viewRole');
@@ -100,9 +100,9 @@ describe('createSheriffElectionPlayerActions', () => {
     const dock = createSheriffElectionPlayerActions({
       election,
       roomTools: ROOM_TOOLS,
-      isHost: false,
       isAudioPlaying: false,
       openDetails: vi.fn(),
+      openVote: vi.fn(),
     });
 
     const personalAction = dock.actions.find((action) => action.key === 'sheriff-register');
@@ -133,9 +133,9 @@ describe('createSheriffElectionPlayerActions', () => {
       const dock = createSheriffElectionPlayerActions({
         election,
         roomTools: ROOM_TOOLS,
-        isHost: false,
         isAudioPlaying: false,
         openDetails: vi.fn(),
+        openVote: vi.fn(),
       });
       const personalAction = dock.actions.find((entry) => entry.key !== 'viewRole');
       if (personalAction?.state.kind !== 'ready') throw new Error('Missing action');
@@ -154,9 +154,9 @@ describe('createSheriffElectionPlayerActions', () => {
     const dock = createSheriffElectionPlayerActions({
       election,
       roomTools: ROOM_TOOLS,
-      isHost: false,
       isAudioPlaying: false,
       openDetails: vi.fn(),
+      openVote: vi.fn(),
     });
 
     expect(dock.actions.map((action) => action.key)).toEqual(['viewRole', 'sheriff-details']);
@@ -172,9 +172,9 @@ describe('createSheriffElectionPlayerActions', () => {
     const dock = createSheriffElectionPlayerActions({
       election,
       roomTools: ROOM_TOOLS,
-      isHost: false,
       isAudioPlaying: false,
       openDetails: vi.fn(),
+      openVote: vi.fn(),
     });
 
     expect(
@@ -196,9 +196,9 @@ describe('createSheriffElectionPlayerActions', () => {
     const dock = createSheriffElectionPlayerActions({
       election,
       roomTools: ROOM_TOOLS,
-      isHost: false,
       isAudioPlaying: false,
       openDetails: vi.fn(),
+      openVote: vi.fn(),
     });
 
     expect(dock.actions.map((action) => action.key)).toEqual(['viewRole', 'sheriff-details']);
@@ -210,9 +210,9 @@ describe('createSheriffElectionPlayerActions', () => {
     const dock = createSheriffElectionPlayerActions({
       election,
       roomTools: ROOM_TOOLS,
-      isHost: false,
       isAudioPlaying: false,
       openDetails: vi.fn(),
+      openVote: vi.fn(),
     });
 
     expect(
@@ -228,9 +228,9 @@ describe('createSheriffElectionPlayerActions', () => {
     const dock = createSheriffElectionPlayerActions({
       election,
       roomTools: ROOM_TOOLS,
-      isHost: false,
       isAudioPlaying: false,
       openDetails: vi.fn(),
+      openVote: vi.fn(),
     });
 
     expect(dock.actions.find((action) => action.key === 'sheriff-withdraw')).toMatchObject({
@@ -239,8 +239,9 @@ describe('createSheriffElectionPlayerActions', () => {
     });
   });
 
-  it('opens the compact details surface for voting without changing seat actions', () => {
+  it('opens the vote dialog from the vote action, never the details', () => {
     const openDetails = vi.fn();
+    const openVote = vi.fn();
     const election = createElection({
       phase: 'firstVote',
       canVote: true,
@@ -250,9 +251,9 @@ describe('createSheriffElectionPlayerActions', () => {
     const dock = createSheriffElectionPlayerActions({
       election,
       roomTools: ROOM_TOOLS,
-      isHost: false,
       isAudioPlaying: false,
       openDetails,
+      openVote,
     });
 
     const voteAction = dock.actions.find((action) => action.key === 'sheriff-open-vote');
@@ -260,11 +261,12 @@ describe('createSheriffElectionPlayerActions', () => {
       key: 'sheriff-open-vote',
       label: '选择投票',
       standing: 'awaited',
+      opensDialog: true,
     });
-    if (voteAction?.state.kind !== 'ready')
-      throw new Error('Expected an enabled ballot details action');
+    if (voteAction?.state.kind !== 'ready') throw new Error('Expected an enabled vote action');
     voteAction.state.onPress();
-    expect(openDetails).toHaveBeenCalledTimes(1);
+    expect(openVote).toHaveBeenCalledTimes(1);
+    expect(openDetails).not.toHaveBeenCalled();
     expect(election.vote).not.toHaveBeenCalled();
   });
 
@@ -274,9 +276,9 @@ describe('createSheriffElectionPlayerActions', () => {
       const dock = createSheriffElectionPlayerActions({
         election: createElection({ phase: 'firstVote', canVote: true, myBallot }),
         roomTools: ROOM_TOOLS,
-        isHost: false,
         isAudioPlaying: false,
         openDetails: vi.fn(),
+        openVote: vi.fn(),
       });
       expect(dock.actions.find((action) => action.key === 'sheriff-open-vote')?.standing).toBe(
         'available',
@@ -297,9 +299,9 @@ describe('createSheriffElectionPlayerActions', () => {
         ...ROOM_TOOLS,
         buildReviewBottomButton({ isEnabled: true, onPress: openNightReview }),
       ],
-      isHost: false,
       isAudioPlaying: false,
       openDetails: vi.fn(),
+      openVote: vi.fn(),
     });
 
     const review = dock.actions.find((action) => action.key === 'review');
@@ -328,9 +330,9 @@ describe('createSheriffElectionPlayerActions', () => {
         ...ROOM_TOOLS,
         buildReviewBottomButton({ isEnabled: false, disabledReason: '房主尚未向你开放复盘' }),
       ],
-      isHost: false,
       isAudioPlaying: false,
       openDetails: vi.fn(),
+      openVote: vi.fn(),
     });
 
     expect(dock.actions.find((action) => action.key === 'review')).toEqual({
@@ -338,15 +340,16 @@ describe('createSheriffElectionPlayerActions', () => {
       label: '本局复盘',
       audience: 'anyone',
       icon: 'document-text-outline',
-      category: 'player',
-      standing: 'reference',
+      category: 'resource',
+      standing: 'available',
+      slot: expect.objectContaining({ kind: 'review' }) as unknown,
       testID: TESTIDS.roomReviewOpenButton,
       opensDialog: true,
       state: { kind: 'blocked', reason: '房主尚未向你开放复盘' },
     });
   });
 
-  it('leaves the trailing review tool to non-hosts: the host reaches the review from host management', () => {
+  it('passes the review through to the lookup bar for every viewer, the host included', () => {
     const dock = createSheriffElectionPlayerActions({
       election: createElection({
         phase: 'firstVote',
@@ -355,36 +358,13 @@ describe('createSheriffElectionPlayerActions', () => {
         voteProgress: { submittedCount: 0, eligibleCount: 2, pendingSeats: [0, 1] },
       }),
       roomTools: [...ROOM_TOOLS, buildReviewBottomButton({ isEnabled: true, onPress: vi.fn() })],
-      isHost: true,
       isAudioPlaying: false,
       openDetails: vi.fn(),
+      openVote: vi.fn(),
     });
 
-    expect(dock.actions.find((action) => action.key === 'review')).toBeUndefined();
+    expect(dock.actions.find((action) => action.key === 'review')?.slot?.kind).toBe('review');
     expect(dock.actions.find((action) => action.key === 'viewRole')).toBeDefined();
-  });
-
-  it('opens the ballot from the vote action', () => {
-    const election = createElection({
-      phase: 'firstVote',
-      canVote: true,
-      myBallot: { kind: 'notSubmitted' },
-      voteProgress: { submittedCount: 0, eligibleCount: 2, pendingSeats: [0, 1] },
-    });
-    const openDetails = vi.fn();
-    const dock = createSheriffElectionPlayerActions({
-      election,
-      roomTools: ROOM_TOOLS,
-      isHost: false,
-      isAudioPlaying: false,
-      openDetails,
-    });
-
-    const vote = dock.actions.find((action) => action.key === 'sheriff-open-vote');
-    expect(vote).toMatchObject({ label: '选择投票', state: { kind: 'ready' } });
-    if (vote?.state.kind !== 'ready') throw new Error('Expected ready vote action');
-    vote.state.onPress();
-    expect(openDetails).toHaveBeenCalledOnce();
   });
 
   it('locks the registration command while narration audio plays', () => {
@@ -392,9 +372,9 @@ describe('createSheriffElectionPlayerActions', () => {
     const dock = createSheriffElectionPlayerActions({
       election,
       roomTools: ROOM_TOOLS,
-      isHost: false,
       isAudioPlaying: true,
       openDetails: vi.fn(),
+      openVote: vi.fn(),
     });
 
     const action = dock.actions.find((entry) => entry.key === 'sheriff-register');
@@ -411,9 +391,9 @@ describe('createSheriffElectionPlayerActions', () => {
     const cancelDock = createSheriffElectionPlayerActions({
       election: createElection({ canCancelRegistration: true }),
       roomTools: ROOM_TOOLS,
-      isHost: false,
       isAudioPlaying: true,
       openDetails: vi.fn(),
+      openVote: vi.fn(),
     });
     const cancel = cancelDock.actions.find(
       (action) => action.key === 'sheriff-cancel-registration',
@@ -427,9 +407,9 @@ describe('createSheriffElectionPlayerActions', () => {
     const withdrawDock = createSheriffElectionPlayerActions({
       election: createElection({ canWithdraw: true }),
       roomTools: ROOM_TOOLS,
-      isHost: false,
       isAudioPlaying: true,
       openDetails: vi.fn(),
+      openVote: vi.fn(),
     });
     const withdraw = withdrawDock.actions.find((action) => action.key === 'sheriff-withdraw');
     expect(withdraw).toMatchObject({
@@ -439,8 +419,9 @@ describe('createSheriffElectionPlayerActions', () => {
     expect(withdraw?.state).not.toHaveProperty('onPress');
   });
 
-  it('locks the vote-details command while narration audio plays', () => {
+  it('locks the vote command while narration audio plays', () => {
     const openDetails = vi.fn();
+    const openVote = vi.fn();
     const dock = createSheriffElectionPlayerActions({
       election: createElection({
         phase: 'firstVote',
@@ -449,9 +430,9 @@ describe('createSheriffElectionPlayerActions', () => {
         voteProgress: { submittedCount: 0, eligibleCount: 2, pendingSeats: [0, 1] },
       }),
       roomTools: ROOM_TOOLS,
-      isHost: false,
       isAudioPlaying: true,
       openDetails,
+      openVote,
     });
 
     const vote = dock.actions.find((action) => action.key === 'sheriff-open-vote');
@@ -460,6 +441,7 @@ describe('createSheriffElectionPlayerActions', () => {
       state: { kind: 'blocked', reason: AUDIO_PLAYBACK_LOCK_REASON },
     });
     expect(vote?.state).not.toHaveProperty('onPress');
+    expect(openVote).not.toHaveBeenCalled();
     expect(openDetails).not.toHaveBeenCalled();
   });
 
@@ -468,9 +450,9 @@ describe('createSheriffElectionPlayerActions', () => {
     const dock = createSheriffElectionPlayerActions({
       election,
       roomTools: ROOM_TOOLS,
-      isHost: false,
       isAudioPlaying: true,
       openDetails: vi.fn(),
+      openVote: vi.fn(),
     });
 
     const action = dock.actions.find((entry) => entry.key === 'sheriff-register');
@@ -495,9 +477,9 @@ describe('createSheriffElectionPlayerActions', () => {
           state: { kind: 'ready', onPress: onViewRole },
         },
       ],
-      isHost: false,
       isAudioPlaying: true,
       openDetails: vi.fn(),
+      openVote: vi.fn(),
     });
 
     expect(dock.actions.find((action) => action.key === 'sheriff-register')?.state.kind).toBe(
@@ -517,16 +499,17 @@ describe('createSheriffElectionPlayerActions', () => {
     const dock = createSheriffElectionPlayerActions({
       election: createElection({}),
       roomTools: ROOM_TOOLS,
-      isHost: false,
       isAudioPlaying: false,
       openDetails,
+      openVote: vi.fn(),
     });
     const details = dock.actions.find((action) => action.key === 'sheriff-details');
     expect(details).toMatchObject({
       label: '警长详情',
       audience: 'anyone',
       category: 'player',
-      standing: 'reference',
+      standing: 'available',
+      slot: expect.objectContaining({ kind: 'record', hasSettledRecord: false }) as unknown,
       opensDialog: true,
       testID: TESTIDS.sheriffDetailsButton,
     });

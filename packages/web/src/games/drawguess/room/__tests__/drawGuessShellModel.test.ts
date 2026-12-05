@@ -192,7 +192,7 @@ describe('createDrawGuessRoomShellModel', () => {
       key: 'review',
       label: '本局复盘',
       audience: 'anyone',
-      category: 'player',
+      category: 'resource',
       testID: 'room-review-open',
       state: { kind: 'ready' },
     });
@@ -389,11 +389,11 @@ describe('createDrawGuessRoomShellModel — ended review entry', () => {
     });
   });
 
-  it('gives the host no bottom review: the host task card holds it', () => {
+  it('gives the host the same review lookup as everyone, never a host move', () => {
     const model = endedShell(viewerFor('host'), { isEnabled: true, onPress: vi.fn() });
-    expect(model.playerActions).toMatchObject({
-      actions: [],
-    });
+    expect(model.playerActions.actions.map((action) => [action.key, action.slot?.kind])).toEqual([
+      ['review', 'review'],
+    ]);
   });
 
   it('fails fast when an ended room has no review entry', () => {

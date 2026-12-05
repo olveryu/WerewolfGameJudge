@@ -191,7 +191,6 @@ describe('SPOTMATCH_GUIDANCE_MATRIX', () => {
       isSubmitting: false,
       isScorePause: false,
       submit: vi.fn(async () => true),
-      review: null,
     });
     expect(host.pendingActionKeys).toEqual(['start-game']);
     expect(host.actions[0]?.state.kind).toBe('blocked');
@@ -207,12 +206,12 @@ describe('SPOTMATCH_GUIDANCE_MATRIX', () => {
         isSubmitting: false,
         isScorePause: false,
         submit,
-        review: phase === 'ended' ? { isEnabled: true, onPress: vi.fn() } : null,
       });
-      // Playing is a stage with no task; the ended page offers review or restart in the zone.
+      // Playing is a stage with no task; the ended page closes on an available restart, the
+      // review standing in everyone's lookup bar.
       expect(host.task).toEqual(
         phase === 'ended'
-          ? { kind: 'choice', primaryKey: 'review', secondaryKeys: ['restart'] }
+          ? { kind: 'moves', moves: [{ actionKey: 'restart', standing: 'available' }] }
           : null,
       );
       expect(host.pendingActionKeys).toEqual([]);
@@ -252,7 +251,6 @@ describe('SPOTMATCH_GUIDANCE_MATRIX', () => {
       isSubmitting: false,
       isScorePause: true,
       submit: vi.fn(async () => true),
-      review: null,
     });
     const restart = host.actions.find(({ key }) => key === 'restart');
 

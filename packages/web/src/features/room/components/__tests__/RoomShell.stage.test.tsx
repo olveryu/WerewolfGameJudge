@@ -429,7 +429,7 @@ describe('RoomShell stage content', () => {
           shellInput({
             viewer: viewerFor(isHost ? 'host' : 'seated'),
             buildHostManagement: () => ({
-              task: { kind: 'action', actionKey: 'assign' },
+              task: { kind: 'moves', moves: [{ actionKey: 'assign', standing: 'awaited' }] },
               actions: [
                 {
                   key: 'assign',

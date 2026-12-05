@@ -21,13 +21,13 @@ import {
   createRoomSetupCapabilities,
 } from '@/features/room/model/RoomCapabilities';
 import { avalonViewNightCommand } from '@/test-utils/avalonState';
-import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
+import { expectZoneHierarchy, projectedLookupSlots } from '@/test-utils/expectZoneHierarchy';
 
 import { AVALON_GUIDANCE_MATRIX } from '../avalonGuidanceMatrix';
 import {
   type AvalonRoomShellModelInput,
-  createAvalonHistorySummary,
   createAvalonRoomShellModel,
+  hasAvalonSettledRecord,
 } from '../avalonRoomAdapter';
 
 type CommandContext = Parameters<typeof avalonEngine.decide>[2];
@@ -214,7 +214,7 @@ const seatController: RoomSeatController = {
 
 type Viewer = 'host' | 'seated' | 'spectator';
 
-function bottomMessage(state: AvalonState, viewer: Viewer, seatedSeat = 2): string | null {
+function shellModelFor(state: AvalonState, viewer: Viewer, seatedSeat = 2) {
   const isLobby = state.phase.kind === 'lobby';
   const base: AvalonRoomShellModelInput = {
     roomCode: '1234',
@@ -266,8 +266,8 @@ function bottomMessage(state: AvalonState, viewer: Viewer, seatedSeat = 2): stri
     // The room hook hands over a review entry once the game ended, none before.
     review: state.phase.kind === 'ended' ? { isEnabled: true, onPress: vi.fn() } : null,
     strikePickMode: false,
-    // The room hook hands over the round record once there is one to read.
-    onOpenHistoryPress: createAvalonHistorySummary(state) === null || isLobby ? null : vi.fn(),
+    // The record key shows once the first proposal settled (the shared record rule).
+    history: { hasSettledRecord: hasAvalonSettledRecord(state), onPress: vi.fn() },
     buildHostManagement: () => null,
     releaseBot: vi.fn(),
   };
@@ -293,7 +293,11 @@ function bottomMessage(state: AvalonState, viewer: Viewer, seatedSeat = 2): stri
           };
   const model = createAvalonRoomShellModel({ ...base, ...overrides });
   expectZoneHierarchy(model, `${state.phase.kind} x ${viewer}`);
-  return model.playerActions.message;
+  return model;
+}
+
+function bottomMessage(state: AvalonState, viewer: Viewer, seatedSeat = 2): string | null {
+  return shellModelFor(state, viewer, seatedSeat).playerActions.message;
 }
 
 function expectCell(phase: keyof typeof AVALON_GUIDANCE_MATRIX, state: AvalonState) {
@@ -346,6 +350,21 @@ describe('AVALON_GUIDANCE_MATRIX', () => {
       s.send({ type: 'avalon.audio.ack', audioBatchId: s.state.audioBatchId }, 'host');
     expect(s.state.phase.kind).toBe('night');
     expectCell('night', s.state);
+  });
+
+  // rule v3 contract 4: the record cell waits for the first settled proposal.
+  it('leaves the record out of the lookup bar until the first proposal settled', () => {
+    const s = session(5);
+    beginNight(s);
+    completeNight(s);
+    expect(hasAvalonSettledRecord(s.state)).toBe(false);
+    for (const viewer of ['host', 'seated', 'spectator'] as const) {
+      expect(projectedLookupSlots(shellModelFor(s.state, viewer))).not.toContain('record');
+    }
+    proposeTeam(s, [0, 1]);
+    approveTeam(s);
+    expect(hasAvalonSettledRecord(s.state)).toBe(true);
+    expect(projectedLookupSlots(shellModelFor(s.state, 'spectator'))).toContain('record');
   });
 
   it('nominate: leader instruction and waiting sentence both land', () => {

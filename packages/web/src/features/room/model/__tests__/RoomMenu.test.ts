@@ -1,6 +1,7 @@
 import { buildReviewBottomButton } from '@/features/room/review/roomReviewActions';
 import { TESTIDS } from '@/testids';
 
+import { hostMovesTask } from '../hostManagementActions';
 import type { RoomAction, RoomActionKind, RoomHostAction, RoomPlayerAction } from '../RoomAction';
 import { listRoomZoneKeyIds, type RoomActionZoneInput } from '../RoomActionZone';
 import { buildRoomMenu, isRoomMenuEmpty, type RoomMenuInput } from '../RoomMenu';
@@ -137,7 +138,10 @@ describe('buildRoomMenu', () => {
         group: null,
       },
       hostManagement: {
-        task: { kind: 'choice', primaryKey: 'review', secondaryKeys: ['restart'] },
+        task: hostMovesTask([
+          { actionKey: 'review', standing: 'awaited' },
+          { actionKey: 'restart', standing: 'available' },
+        ]),
         actions: [
           host('review'),
           host('restart', {}, { category: 'danger', confirmation: { title: '重新开始？' } }),
@@ -170,12 +174,7 @@ describe('buildRoomMenu', () => {
           key: 'sheriff-details',
           label: '警长详情',
           testID: 'sheriff-details-button',
-          onPress: press,
-        }),
-        buildRoundRecordAction({
-          key: 'history',
-          label: '对局记录',
-          testID: 'history-button',
+          hasSettledRecord: true,
           onPress: press,
         }),
       ],
@@ -187,7 +186,7 @@ describe('buildRoomMenu', () => {
       openConfiguration: null,
     };
 
-    it('leaves the review, the election’s details and the match record to the zone', () => {
+    it('leaves the review and the election’s details to the lookup bar', () => {
       const menu = menuOf({ playerActions: recordActions, directory: manual });
       expect(outline(menu)).toEqual(['round: -[查看身份]', 'manual: -[玩法,攻略,笔记]']);
     });
@@ -210,12 +209,26 @@ describe('buildRoomMenu', () => {
           },
         },
       ],
-    ] as const)('carries the record while %s', (_, zone) => {
+    ] as const)('never carries a lookup while %s (rule v3 §4)', (_, zone) => {
       const menu = menuOf({ playerActions: recordActions, directory: manual }, zone);
-      expect(outline(menu)).toEqual([
-        'round: -[查看身份,本局复盘,警长详情,对局记录]',
-        'manual: -[玩法,攻略,笔记]',
-      ]);
+      expect(outline(menu)).toEqual(['round: -[查看身份]', 'manual: -[玩法,攻略,笔记]']);
+    });
+
+    it('leaves a record not yet settled out of the menu too', () => {
+      const unsettled = {
+        ...recordActions,
+        actions: [
+          buildRoundRecordAction({
+            key: 'history',
+            label: '对局记录',
+            testID: 'history-button',
+            hasSettledRecord: false,
+            onPress: press,
+          }),
+        ],
+      };
+      const menu = menuOf({ playerActions: unsettled, directory: manual });
+      expect(outline(menu)).toEqual(['manual: -[玩法,攻略,笔记]']);
     });
   });
 });

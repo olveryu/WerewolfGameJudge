@@ -210,14 +210,17 @@ describe('Werewolf step actions', () => {
     const projected = actionsFor(activeNight, 4, false, { step });
     expect(projected.actions.map((action) => [action.key, action.standing])).toEqual([
       [STEP_ACTION.key, 'awaited'],
-      ['viewRole', 'reference'],
+      ['viewRole', 'available'],
     ]);
     expect(projected.group).toBeNull();
   });
 
   it('preserves host, player, and spectator review access after the night', () => {
     const ended = { ...activeNight, status: GameStatus.Ended };
-    expect(actionsFor(ended, 0, true).actions.map((action) => action.key)).toEqual(['viewRole']);
+    expect(actionsFor(ended, 0, true).actions.map((action) => action.key)).toEqual([
+      'viewRole',
+      'review',
+    ]);
     expect(actionsFor(ended, 1, false).actions.map((action) => action.key)).toEqual([
       'viewRole',
       'review',
@@ -301,6 +304,7 @@ describe('Werewolf room progress and board information', () => {
       guideMessage: null,
       sheriffElectionPanel: null,
       openSheriffDetails: vi.fn(),
+      openSheriffVote: vi.fn(),
     });
     expect(playerActions.message).toBe('countdown');
   });

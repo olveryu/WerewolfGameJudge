@@ -69,13 +69,6 @@ describe('Decrypto host controls', () => {
       submit,
       capabilities: roomCapabilities,
       isSubmitting,
-      review:
-        state.phase.kind === 'ended'
-          ? {
-              isEnabled: true,
-              onPress: vi.fn(),
-            }
-          : null,
     });
   }
   it.each(DECRYPTO_PHASES)('exposes only the expected host actions in %s', (phase) => {
@@ -91,7 +84,7 @@ describe('Decrypto host controls', () => {
     }
     if (phase === 'playing') expectedKeys.push(HOST_ACTION_KEYS.restart);
     if (phase === 'ended') {
-      expectedKeys.push(HOST_ACTION_KEYS.review, HOST_ACTION_KEYS.restart);
+      expectedKeys.push(HOST_ACTION_KEYS.restart);
     }
     expect(actualKeys).toEqual(expectedKeys.sort());
   });

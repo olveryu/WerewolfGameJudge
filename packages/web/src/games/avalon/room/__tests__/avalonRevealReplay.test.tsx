@@ -326,12 +326,17 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     expect(view.queryByTestId(TESTIDS.roleCardModal)).not.toBeInTheDocument();
   });
 
-  it('stands the public match record in the action zone once it becomes available', async () => {
+  it('stands the public match record in the lookup bar once the first proposal settled', async () => {
     const game = drivenGame(5, []);
     const { session, push } = createMutableSession(game.viewingState, 'host');
     const view = render(screenElement(session), { wrapper: AvalonRoomTestProviders });
     expect(view.queryByTestId(TESTIDS.avalonHistoryButton)).not.toBeInTheDocument();
 
+    // Day one, before any proposal settled: there is no public record yet.
+    await pushState(push, game.state);
+    expect(view.queryByTestId(TESTIDS.avalonHistoryButton)).not.toBeInTheDocument();
+
+    proposeAndSettleVote(game, 'approve');
     await pushState(push, game.state);
     expect(view.getByTestId(TESTIDS.avalonHistorySummary).tagName).not.toBe('BUTTON');
     const zone = within(view.getByTestId(TESTIDS.roomActionZone));

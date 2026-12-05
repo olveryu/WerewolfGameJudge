@@ -11,7 +11,7 @@ import { act, renderHook } from '@testing-library/react';
 
 import { createBotTakeoverCapability } from '@/features/room/model/RoomCapabilities';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
-import { hostChoiceActions, hostTaskBody } from '@/test-utils/hostTask';
+import { hostMoveActions, hostTaskAction, hostTaskBody } from '@/test-utils/hostTask';
 import { playUndercoverTestRound } from '@/test-utils/undercoverState';
 import { TESTIDS } from '@/testids';
 
@@ -773,11 +773,10 @@ describe('createUndercoverHostManagement task body', () => {
 
   it('blocks the round start in a non-full lobby with a seat-count reason', () => {
     const { model } = buildFor(lobbyState(false));
-    const step = hostTaskBody(model);
-    expect(step).toMatchObject({ action: { key: 'assign-roles', label: '分配角色' } });
-    if (step?.kind !== 'action' || step.action.state.kind !== 'blocked')
-      throw new Error('expected a blocked task action');
-    expect(step.action.state.reason).toBe('座位尚未坐满（还差 5 人）');
+    const step = hostTaskAction(model);
+    expect(step).toMatchObject({ key: 'assign-roles', label: '分配角色' });
+    if (step?.state.kind !== 'blocked') throw new Error('expected a blocked task action');
+    expect(step.state.reason).toBe('座位尚未坐满（还差 5 人）');
     // The panel caption renders the same player-facing reason; the
     // bot-mentioning command-failure copy must never reach it.
     const startAction = model.actions.find((action) => action.key === 'assign-roles');
@@ -788,10 +787,9 @@ describe('createUndercoverHostManagement task body', () => {
 
   it('offers the round start once the room is full, with its confirmation declared', () => {
     const { model } = buildFor(lobbyState(true));
-    const step = hostTaskBody(model);
-    if (step?.kind !== 'action' || step.action.state.kind !== 'ready')
-      throw new Error('expected a ready task action');
-    expect(step.action.confirmation).toEqual({
+    const step = hostTaskAction(model);
+    if (step?.state.kind !== 'ready') throw new Error('expected a ready task action');
+    expect(step.confirmation).toEqual({
       title: '分配角色？',
       body: '将为每位玩家分配词卡',
     });
@@ -801,19 +799,17 @@ describe('createUndercoverHostManagement task body', () => {
     const viewing = createViewingState();
     const blockedBuild = buildFor(viewing);
     expect(blockedBuild.model.pendingActionKeys).toEqual([]);
-    const blocked = hostTaskBody(blockedBuild.model);
-    expect(blocked).toMatchObject({ action: { key: 'start-game', label: '开始游戏' } });
-    if (blocked?.kind !== 'action' || blocked.action.state.kind !== 'blocked')
-      throw new Error('expected a blocked task action');
-    expect(blocked.action.state.reason).toBe('0/6 位玩家已查看词卡，等待剩余玩家');
+    const blocked = hostTaskAction(blockedBuild.model);
+    expect(blocked).toMatchObject({ key: 'start-game', label: '开始游戏' });
+    if (blocked?.state.kind !== 'blocked') throw new Error('expected a blocked task action');
+    expect(blocked.state.reason).toBe('0/6 位玩家已查看词卡，等待剩余玩家');
 
     const roundId = viewing.round!.roundId;
     let confirmed = dispatch(viewing, { type: 'undercover.role.viewed', roundId });
     expect(buildFor(confirmed).model.pendingActionKeys).toEqual(['start-game']);
     confirmed = dispatch(confirmed, { type: 'undercover.bots.markAllBotsViewed', roundId });
-    const ready = hostTaskBody(buildFor(confirmed).model);
-    if (ready?.kind !== 'action' || ready.action.state.kind !== 'ready')
-      throw new Error('expected a ready task action');
+    const ready = hostTaskAction(buildFor(confirmed).model);
+    if (ready?.state.kind !== 'ready') throw new Error('expected a ready task action');
   });
 
   it('opens the begin gate over the participant set, not the raw record count (B-4)', () => {
@@ -832,24 +828,22 @@ describe('createUndercoverHostManagement task body', () => {
       roster: { ...confirmed.roster, 5: null },
       round: { ...confirmed.round, confirmedSeats: [0, 1, 2, 3, 4] },
     };
-    const ready = hostTaskBody(buildFor(state).model);
-    if (ready?.kind !== 'action' || ready.action.state.kind !== 'ready')
-      throw new Error('expected a ready task action');
-    expect(ready).toMatchObject({ action: { key: 'start-game', label: '开始游戏' } });
+    const ready = hostTaskAction(buildFor(state).model);
+    if (ready?.state.kind !== 'ready') throw new Error('expected a ready task action');
+    expect(ready).toMatchObject({ key: 'start-game', label: '开始游戏' });
   });
 
-  it('offers review and a destructive restart after a completed round', () => {
+  it('closes a completed round on an available, destructive restart', () => {
     const { model } = buildFor(createEndedState());
     expect(model.task).toEqual({
-      kind: 'choice',
-      primaryKey: 'review',
-      secondaryKeys: ['restart'],
+      kind: 'moves',
+      moves: [{ actionKey: 'restart', standing: 'available' }],
     });
-    expect(model.actions.map((action) => action.key)).toEqual(['review', 'restart']);
+    expect(model.actions.map((action) => action.key)).toEqual(['restart']);
     const body = hostTaskBody(model);
-    if (body?.kind !== 'choice') throw new Error('expected a choice task body');
-    expect(hostChoiceActions(body).map((action) => action.label)).toEqual(['本局复盘', '重新开始']);
-    const [restart] = body.secondaries;
+    if (body?.kind !== 'moves') throw new Error('expected a moves task body');
+    expect(hostMoveActions(body).map((action) => action.label)).toEqual(['重新开始']);
+    const [restart] = hostMoveActions(body);
     if (restart?.state.kind !== 'ready') throw new Error('Expected enabled restart');
     expect(restart.confirmation).toEqual({
       title: '重新开始？',
@@ -1002,7 +996,7 @@ describe('createUndercoverPlayerActions phase messages (PR-B G-1/G-7/G-9)', () =
     ).toBe(expected);
   });
 
-  it('offers the review to seats and spectators of a concluded round; the host uses the task card', () => {
+  it('offers the review lookup to everyone in the room of a concluded round, the host included', () => {
     const ended = createEndedState();
     const review = reviewEntryFor(ended);
     const reviewButton = {
@@ -1015,19 +1009,12 @@ describe('createUndercoverPlayerActions phase messages (PR-B G-1/G-7/G-9)', () =
     for (const viewer of [
       { userId: 'u1', isHost: false, seat: 2 },
       { userId: 'visitor', isHost: false, seat: null },
+      { userId: 'host', isHost: true, seat: 0 },
     ]) {
       expect(createUndercoverPlayerActions(idleControls, ended, viewer, review)).toMatchObject({
         actions: [reviewButton],
       });
     }
-    expect(
-      createUndercoverPlayerActions(
-        idleControls,
-        ended,
-        { userId: 'host', isHost: true, seat: 0 },
-        review,
-      ),
-    ).toMatchObject({ actions: [] });
   });
 
   it('fails fast when an ended round reaches the bottom panel without its review', () => {

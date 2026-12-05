@@ -34,6 +34,7 @@ const HEIGHT = 844;
 
 const ZONE: RoomActionZoneModel = {
   kind: 'choices',
+  lookups: [],
   seatHint: null,
   sections: [
     {

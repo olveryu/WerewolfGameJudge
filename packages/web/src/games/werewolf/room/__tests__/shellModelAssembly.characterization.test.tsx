@@ -148,10 +148,11 @@ describe('WerewolfRoomScreen shell model assembly (characterization)', () => {
 
     expect(model.playerActions.actions.map((action) => [action.key, action.label])).toEqual([
       ['viewRole', '查看身份'],
+      ['review', '本局复盘'],
     ]);
     expect(model.hostManagement?.task).toMatchObject({
-      kind: 'action',
-      actionKey: 'last-night-info',
+      kind: 'moves',
+      moves: [{ actionKey: 'last-night-info', standing: 'awaited' }],
     });
   });
 
@@ -215,7 +216,7 @@ describe('WerewolfRoomScreen shell model assembly (characterization)', () => {
         key: 'sheriff-details',
         label: '警长详情',
         category: 'player',
-        standing: 'reference',
+        standing: 'available',
         state: { kind: 'ready' },
       },
     ]);

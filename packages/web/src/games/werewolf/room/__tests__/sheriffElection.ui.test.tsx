@@ -128,7 +128,7 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
     expect(screen.getByText('白天').closest('.room-compact-status')).not.toBeNull();
     expect(screen.queryByTestId(TESTIDS.sheriffElectionHud)).not.toBeInTheDocument();
   });
-  it('shows registration status once while retaining election details', async () => {
+  it('shows registration status once and keeps the details for the completed election', async () => {
     const mock = createWerewolfRoomMock({
       schemaId: 'seerCheck',
       currentActionRole: 'seer',
@@ -152,10 +152,8 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
     expect(screen.getByTestId(TESTIDS.sheriffElectionHud)).toHaveTextContent(
       '白天 · 警长竞选 · 报名进行中',
     );
-    await click(
-      within(screen.getByTestId(TESTIDS.roomActionZone)).getByTestId(TESTIDS.sheriffDetailsButton),
-    );
-    expect(await screen.findByTestId(TESTIDS.sheriffElectionPanel)).toBeInTheDocument();
+    // The details are the election's record: there is none while it runs (rule v3 §4).
+    expect(screen.queryByTestId(TESTIDS.sheriffDetailsButton)).not.toBeInTheDocument();
   });
 
   it('retains vote progress when the waiting message is summarized', async () => {
@@ -176,12 +174,10 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
     expect(screen.queryByText('等待投票完成')).not.toBeInTheDocument();
     expect(screen.getByTestId(TESTIDS.sheriffElectionHud)).toHaveTextContent('已投 0/2');
     expect(screen.getByTestId(TESTIDS.sheriffHudPendingSeats)).toHaveTextContent('未投票：3号 4号');
-    expect(
-      within(screen.getByTestId(TESTIDS.roomActionZone)).getByTestId(TESTIDS.sheriffDetailsButton),
-    ).toBeInTheDocument();
+    expect(screen.queryByTestId(TESTIDS.sheriffDetailsButton)).not.toBeInTheDocument();
   });
 
-  it('keeps registration and the details key in the action zone, none of them in the menu', async () => {
+  it('keeps registration in the step and identity in the lookup bar, none of them in the menu', async () => {
     const screen = await mountWerewolfRoom(
       createDayRoomMock({
         phase: 'registration',
@@ -194,20 +190,13 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
     expect(screen.getByTestId(TESTIDS.sheriffElectionHud)).toBeInTheDocument();
     const zone = within(screen.getByTestId(TESTIDS.roomActionZone));
     expect(zone.getByTestId(TESTIDS.sheriffRegisterButton)).toBeInTheDocument();
-    expect(zone.getByTestId(TESTIDS.roomViewIdentityButton)).toHaveTextContent('查看身份');
-    expect(zone.getByTestId(TESTIDS.sheriffDetailsButton)).toHaveTextContent('警长详情');
-    expect(screen.queryByTestId(TESTIDS.sheriffElectionDialog)).not.toBeInTheDocument();
+    expect(
+      within(screen.getByTestId(TESTIDS.roomActionZoneLookups)).getByTestId(
+        TESTIDS.roomViewIdentityButton,
+      ),
+    ).toHaveTextContent('查看身份');
+    expect(zone.queryByTestId(TESTIDS.sheriffDetailsButton)).not.toBeInTheDocument();
     expect(screen.getByTestId(TESTIDS.sheriffElectionHud).tagName).not.toBe('BUTTON');
-
-    await click(zone.getByTestId(TESTIDS.sheriffDetailsButton));
-
-    expect(await screen.findByTestId(TESTIDS.sheriffElectionDialog)).toBeInTheDocument();
-    expect(screen.getByTestId(TESTIDS.sheriffElectionPanel)).toBeInTheDocument();
-
-    await click(screen.getByTestId(TESTIDS.roomDialogCloseButton));
-    await waitFor(() =>
-      expect(screen.queryByTestId(TESTIDS.sheriffElectionDialog)).not.toBeInTheDocument(),
-    );
 
     const menu = await openRoomMenu(screen);
     const rows = menu.getAllByRole('button').map((row) => row.textContent);
@@ -226,8 +215,8 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
     expect(mock.dispatch).not.toHaveBeenCalled();
 
     await click(screen.getByTestId(TESTIDS.sheriffOpenVoteButton));
-    expect(screen.getByRole('dialog', { name: '警长竞选详情' })).toBeInTheDocument();
-    await click(screen.getByTestId(TESTIDS.sheriffCandidateButton(0)));
+    const ballot = within(await screen.findByTestId(TESTIDS.sheriffVoteDialog));
+    await click(ballot.getByTestId(TESTIDS.sheriffCandidateButton(0)));
     await waitFor(() =>
       expect(mock.dispatch).toHaveBeenCalledWith(
         { type: 'werewolf.sheriff.vote', targetSeat: 0 },
@@ -383,20 +372,21 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
         hostHand = within(screen.getByTestId(TESTIDS.roomActionZone));
         expect(hostHand.queryByRole('list')).not.toBeInTheDocument();
         const choiceTestIds = new Set<string>([
-          TESTIDS.roomReviewHostAction,
+          TESTIDS.roomReviewOpenButton,
           TESTIDS.shareReviewButton,
           TESTIDS.restartButton,
         ]);
         const choices = hostHand
           .getAllByRole('button')
           .filter((button) => choiceTestIds.has(button.dataset.testid ?? ''));
-        // The pending grant leads the choice; the review stays locked until a seat is granted.
+        // Step 2: 重新开始｜授权查看复盘 above (the awaited grant on the right); the review below
+        // in the lookup bar, locked until a seat is granted.
         expect(choices.map((button) => button.dataset.testid)).toEqual([
-          TESTIDS.shareReviewButton,
-          TESTIDS.roomReviewHostAction,
           TESTIDS.restartButton,
+          TESTIDS.shareReviewButton,
+          TESTIDS.roomReviewOpenButton,
         ]);
-        expect(hostHand.getByTestId(TESTIDS.roomReviewHostAction)).toHaveAttribute(
+        expect(hostHand.getByTestId(TESTIDS.roomReviewOpenButton)).toHaveAttribute(
           'aria-disabled',
           'true',
         );
@@ -415,7 +405,7 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
             },
           }),
         );
-        expect(hostHand.getByTestId(TESTIDS.roomReviewHostAction)).not.toHaveAttribute(
+        expect(hostHand.getByTestId(TESTIDS.roomReviewOpenButton)).not.toHaveAttribute(
           'aria-disabled',
         );
         await click(hostHand.getByTestId(TESTIDS.shareReviewButton));
@@ -479,12 +469,14 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
       await waitFor(() =>
         expect(screen.queryByTestId(TESTIDS.shareReviewModal)).not.toBeInTheDocument(),
       );
-      // The completed election's details stay in the action zone.
-      expect(
-        within(screen.getByTestId(TESTIDS.roomActionZone)).getByTestId(
-          TESTIDS.sheriffDetailsButton,
-        ),
-      ).toBeInTheDocument();
+      // The completed election's details stand in the record cell and open read-only.
+      const details = within(screen.getByTestId(TESTIDS.roomActionZoneLookups)).getByTestId(
+        TESTIDS.sheriffDetailsButton,
+      );
+      await click(details);
+      expect(await screen.findByTestId(TESTIDS.sheriffElectionDialog)).toBeInTheDocument();
+      expect(screen.getByTestId(TESTIDS.sheriffElectionPanel)).toBeInTheDocument();
+      expect(screen.queryByTestId(TESTIDS.sheriffCandidateButton(0))).not.toBeInTheDocument();
     } finally {
       detachAlerts();
     }

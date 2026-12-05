@@ -129,8 +129,9 @@ describe('resolveViewIdentityAction / buildViewIdentityButton', () => {
       label: '查看身份',
       audience: 'participant',
       icon: 'eye-outline',
-      category: 'player',
-      standing: 'reference',
+      category: 'resource',
+      standing: 'available',
+      slot: expect.objectContaining({ kind: 'identity' }) as unknown,
       testID: TESTIDS.roomViewIdentityButton,
       // 先问再看: the question is declared, and the surface showing the action asks it.
       confirmation: { title: '查看身份？', confirmLabel: '查看' },

@@ -3,10 +3,11 @@
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
 
 import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
+import { reviewSlot } from '@/features/room/model/roomLookupSlot';
 import { TESTIDS } from '@/testids';
 
 import { assertReviewDocument } from '../assertReviewDocument';
-import { buildReviewBottomButton, buildReviewHostAction } from '../roomReviewActions';
+import { buildReviewBottomButton } from '../roomReviewActions';
 import { serializeReviewDocument } from '../serializeReviewDocument';
 import { reviewImageFilename } from '../useRoomReviewExport';
 import { imageBlock, page, reviewDocument, twoPageDocument } from './reviewFixtures';
@@ -89,15 +90,16 @@ describe('reviewImageFilename', () => {
 });
 
 describe('review entry builders', () => {
-  it('builds the bottom button every game renders, addressed to anyone', () => {
+  it('builds the one review entry: a lookup in the review slot, addressed to anyone', () => {
     const onPress = vi.fn();
     expect(buildReviewBottomButton({ isEnabled: true, onPress })).toEqual({
       key: HOST_ACTION_KEYS.review,
       label: '本局复盘',
       audience: 'anyone',
       icon: 'document-text-outline',
-      category: 'player',
-      standing: 'reference',
+      category: 'resource',
+      standing: 'available',
+      slot: reviewSlot(),
       testID: TESTIDS.roomReviewOpenButton,
       opensDialog: true,
       state: { kind: 'ready', onPress },
@@ -106,19 +108,6 @@ describe('review entry builders', () => {
       buildReviewBottomButton({ isEnabled: false, disabledReason: '房主尚未向你开放复盘' }),
     ).toMatchObject({
       state: { kind: 'blocked', reason: '房主尚未向你开放复盘' },
-    });
-  });
-
-  it('builds the host sheet action under the canonical review key', () => {
-    const onPress = vi.fn();
-    expect(buildReviewHostAction({ isEnabled: true, onPress })).toEqual({
-      key: 'review',
-      label: '本局复盘',
-      icon: 'document-text-outline',
-      category: 'resource',
-      testID: TESTIDS.roomReviewHostAction,
-      opensDialog: true,
-      state: { kind: 'ready', onPress },
     });
   });
 });

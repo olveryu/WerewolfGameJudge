@@ -197,7 +197,7 @@ const SLOT_ORDER = {
 } as const satisfies Record<RoomLookupSlotKind, number>;
 
 /** The lookup bar holds at most this many keys, in one row. */
-export const ZONE_LOOKUP_LIMIT = 4;
+const ZONE_LOOKUP_LIMIT = 4;
 
 export type RoomZoneRowLayout<T> =
   | { readonly kind: 'step'; readonly roleOf: (item: T) => RoomZoneKeyRole }

@@ -6,7 +6,11 @@
  */
 import { expect } from 'vitest';
 
-import { buildRoomActionZone } from '@/features/room/model/RoomActionZone';
+import {
+  buildRoomActionZone,
+  type RoomActionZoneModel,
+} from '@/features/room/model/RoomActionZone';
+import type { RoomLookupSlotKind } from '@/features/room/model/roomLookupSlot';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 
 type ZoneShellModel = Pick<
@@ -21,8 +25,8 @@ type ZoneShellModel = Pick<
 >;
 
 /** The zone the shell would show for `model` with no interaction in progress. */
-export function expectZoneHierarchy(model: ZoneShellModel, label: string): void {
-  const zone = buildRoomActionZone({
+function projectRoomActionZone(model: ZoneShellModel): RoomActionZoneModel {
+  return buildRoomActionZone({
     gameType: model.gameType,
     phase: model.phase,
     stepId: model.step,
@@ -35,6 +39,16 @@ export function expectZoneHierarchy(model: ZoneShellModel, label: string): void 
     step: null,
     seatHint: null,
   });
+}
+
+/** The lookup bar's slots, in the order the bar draws them. */
+export function projectedLookupSlots(model: ZoneShellModel): readonly RoomLookupSlotKind[] {
+  const zone = projectRoomActionZone(model);
+  return zone.kind === 'absent' ? [] : zone.lookups.map((lookup) => lookup.slot);
+}
+
+export function expectZoneHierarchy(model: ZoneShellModel, label: string): void {
+  const zone = projectRoomActionZone(model);
   if (zone.kind !== 'choices') return;
   const primaries = zone.sections.flatMap((section) =>
     section.keys.filter((key) => key.role === 'primary').map((key) => key.label),

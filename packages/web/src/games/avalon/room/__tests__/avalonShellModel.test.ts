@@ -36,6 +36,12 @@ import { useAvalonNightInteraction } from '../hooks/useAvalonNightInteraction';
 
 type CommandContext = Parameters<typeof avalonEngine.decide>[2];
 
+/** 对局记录 before the first settled proposal: declared, kept out of the lookup bar by its slot. */
+const UNSETTLED_HISTORY: unknown = expect.objectContaining({
+  key: 'history',
+  slot: expect.objectContaining({ kind: 'record', hasSettledRecord: false }) as unknown,
+});
+
 function session(humanCount: number) {
   let commandNumber = 0;
   let nowMs = 1000;
@@ -183,7 +189,7 @@ function baseInput(state: AvalonState): AvalonRoomShellModelInput {
     onEarlyStrikePress: vi.fn(),
     review: null,
     strikePickMode: false,
-    onOpenHistoryPress: null,
+    history: { hasSettledRecord: false, onPress: vi.fn() },
     buildHostManagement: () => null,
     releaseBot: vi.fn(),
   };
@@ -204,7 +210,7 @@ describe('createAvalonRoomShellModel', () => {
     expect(model.playerActions).toEqual({
       message: null,
       progress: null,
-      actions: [],
+      actions: [UNSETTLED_HISTORY],
       group: null,
     });
     expect(model.controlledSeat).toBeNull();
@@ -241,7 +247,7 @@ describe('createAvalonRoomShellModel', () => {
     expect(model.playerActions).toEqual({
       message: '等待房主分配角色',
       progress: null,
-      actions: [],
+      actions: [UNSETTLED_HISTORY],
       group: null,
     });
     expect(model.controlledSeat).toBeNull();
@@ -261,14 +267,14 @@ describe('createAvalonRoomShellModel', () => {
     expect(before.playerActions.message).toBe('请点击「查看身份」');
     expect(before.playerActions.actions.find((action) => action.key === 'viewRole')).toMatchObject({
       standing: 'awaited',
-      category: 'player',
+      category: 'resource',
     });
 
     running.send({ type: 'avalon.role.viewed' }, 'u2');
     const after = createAvalonRoomShellModel({ ...input, state: running.state });
     expect(after.playerActions.message).toBeNull();
     expect(after.playerActions.actions.find((action) => action.key === 'viewRole')).toMatchObject({
-      standing: 'reference',
+      standing: 'available',
     });
   });
 
@@ -284,7 +290,7 @@ describe('createAvalonRoomShellModel', () => {
     const viewRole = model.playerActions.actions.find((action) => action.key === 'viewRole');
     expect(viewRole).toMatchObject({
       label: '查看身份',
-      category: 'player',
+      category: 'resource',
       state: { kind: 'ready' },
       testID: TESTIDS.roomViewIdentityButton,
     });
@@ -324,6 +330,7 @@ describe('createAvalonRoomShellModel', () => {
     expect(during.playerActions.actions.map((action) => action.key)).toEqual([
       AVALON_NIGHT_VIEW_ACTION_KEY,
       'viewRole',
+      'history',
     ]);
     expect(during.playerActions.message).toBe('请点击「查看坏人互认」');
     const viewNight = findStageAction(during.playerActions, AVALON_NIGHT_VIEW_ACTION_KEY);
@@ -682,7 +689,7 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
     const assassin = roleSeat(running, 'assassin');
     const bottom = shellFor(running, assassin, { strikePickMode: true });
     expect(bottom.message).toBe('请选择要提前刺杀的玩家。刺中梅林坏人直接获胜，刺错好人直接获胜');
-    expect(bottom.actions.map((action) => action.key)).toEqual(['viewRole']);
+    expect(bottom.actions.map((action) => action.key)).toEqual(['viewRole', 'history']);
   });
 
   it('vote: voters get the open button and no sentence until the armed countdown', () => {
@@ -931,7 +938,7 @@ describe('createAvalonRoomShellModel — PR-B waiting messages', () => {
     expect(shellFor(running, 0, { review }).message).toBeNull();
   });
 
-  it('ended: a seat gets the review button in secondary; the host only on the task card', () => {
+  it('ended: every viewer, the host included, gets the review in the lookup bar', () => {
     const running = daytimeSession();
     for (let round = 0; round < 5 && running.state.phase.kind !== 'ended'; round += 1) {
       if (running.state.phase.kind !== 'nominate') throw new Error('expected nominate phase');
@@ -963,13 +970,13 @@ describe('createAvalonRoomShellModel — PR-B waiting messages', () => {
     if (running.state.phase.kind !== 'ended') throw new Error('expected ended phase');
     const openReview = vi.fn();
     const hostBottom = shellFor(running, 0, { review: { isEnabled: true, onPress: openReview } });
-    expect(hostBottom.actions.find((action) => action.key === 'review')).toBeUndefined();
+    expect(hostBottom.actions.find((action) => action.key === 'review')?.slot?.kind).toBe('review');
     const bottom = shellFor(running, 2, { review: { isEnabled: true, onPress: openReview } });
     const review = findStageAction(bottom, 'review');
     expect(review).toMatchObject({
       label: '本局复盘',
       audience: 'anyone',
-      category: 'player',
+      category: 'resource',
       state: { kind: 'ready' },
       testID: 'room-review-open',
     });

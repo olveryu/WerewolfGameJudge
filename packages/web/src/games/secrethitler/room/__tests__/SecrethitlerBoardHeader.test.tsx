@@ -334,7 +334,6 @@ it('allows assigning roles when every occupied seat is a bot', () => {
     state,
     isSubmitting: false,
     submit: vi.fn(async () => true),
-    review: null,
     onMusicSettings: vi.fn(),
     capabilities: {
       canConfigureGame: denied,
@@ -396,7 +395,6 @@ it('uses electronic first-night guidance without manual progression controls', (
     state,
     isSubmitting: false,
     submit: vi.fn(async () => true),
-    review: null,
     onMusicSettings: vi.fn(),
     capabilities: {
       canConfigureGame: denied,
@@ -454,11 +452,13 @@ it('keeps terminal details behind the shared record dialog and preserves results
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
 });
 
-it('stands the match record in the action zone only when public records are available', async () => {
+it('stands the match record in the lookup bar once the first government settled', async () => {
   const states = buildSecrethitlerPhaseStates();
   const viewing = states.get('viewing');
   const election = states.get('election');
-  if (viewing === undefined || election === undefined) throw new Error('Missing phase fixture');
+  const settled = states.get('executive');
+  if (viewing === undefined || election === undefined || settled === undefined)
+    throw new Error('Missing phase fixture');
   const identity = testIdentity('secrethitler');
   const session = createFakeRoomLink<SecrethitlerState, SecrethitlerCommand>(
     readyLinkSnapshot(identity, createRoomSnapshot(viewing, 1)),
@@ -493,7 +493,10 @@ it('stands the match record in the action zone only when public records are avai
   );
   expect(screen.queryByTestId(TESTIDS.secrethitlerHistoryButton)).not.toBeInTheDocument();
   act(() => session.publishRoom(createRoomSnapshot(election, 2)));
-  const zone = within(screen.getByTestId(TESTIDS.roomActionZone));
+  // The first election has no settled government yet, so there is no public record.
+  expect(screen.queryByTestId(TESTIDS.secrethitlerHistoryButton)).not.toBeInTheDocument();
+  act(() => session.publishRoom(createRoomSnapshot(settled, 3)));
+  const zone = within(screen.getByTestId(TESTIDS.roomActionZoneLookups));
   fireEvent.click(zone.getByTestId(TESTIDS.secrethitlerHistoryButton));
   expect(screen.getByRole('dialog', { name: '对局记录' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: '关闭详情' }));

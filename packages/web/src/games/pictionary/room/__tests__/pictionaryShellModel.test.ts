@@ -248,7 +248,7 @@ describe('createPictionaryRoomShellModel', () => {
     expect(endedModel.phase).toBe('ended');
   });
 
-  it('offers seats and spectators of an ended round the review as a secondary button', () => {
+  it('offers every seat, spectator and the host of an ended round the review in the lookup bar', () => {
     const state = playPictionaryTestRound();
     for (const audience of ['seated', 'spectator'] as const) {
       const model = shellFor(state, viewerFor(audience, { hostUserId: 'host-1' }), ENABLED_REVIEW);
@@ -259,7 +259,7 @@ describe('createPictionaryRoomShellModel', () => {
             key: 'review',
             label: '本局复盘',
             audience: 'anyone',
-            category: 'player',
+            category: 'resource',
             testID: 'room-review-open',
             state: { kind: 'ready' },
           },
@@ -267,8 +267,9 @@ describe('createPictionaryRoomShellModel', () => {
       });
     }
     const hostModel = shellFor(state, viewerFor('host', { hostUserId: 'host-1' }), ENABLED_REVIEW);
+    // The host reads the review from the lookup bar like every seat (rule v3 §4).
     expect(hostModel.playerActions).toMatchObject({
-      actions: [],
+      actions: [{ key: 'review', standing: 'available', slot: { kind: 'review' } }],
     });
   });
 

@@ -278,7 +278,7 @@ describe('createStoryRelayRoomShellModel', () => {
     expect(model.controlledSeat).toBeNull();
   });
 
-  it('offers seats and spectators of an ended round the review as a secondary button', () => {
+  it('offers every seat, spectator and the host of an ended round the review in the lookup bar', () => {
     const state = playStoryRelayTestRound();
     for (const audience of ['seated', 'spectator'] as const) {
       const model = shellFor(state, viewerFor(audience, { hostUserId: 'host-1' }), ENABLED_REVIEW);
@@ -289,7 +289,7 @@ describe('createStoryRelayRoomShellModel', () => {
             key: 'review',
             label: '本局复盘',
             audience: 'anyone',
-            category: 'player',
+            category: 'resource',
             testID: 'room-review-open',
             state: { kind: 'ready' },
           },
@@ -297,8 +297,9 @@ describe('createStoryRelayRoomShellModel', () => {
       });
     }
     const hostModel = shellFor(state, viewerFor('host', { hostUserId: 'host-1' }), ENABLED_REVIEW);
+    // The host reads the review from the lookup bar like every seat (rule v3 §4).
     expect(hostModel.playerActions).toMatchObject({
-      actions: [],
+      actions: [{ key: 'review', standing: 'available', slot: { kind: 'review' } }],
     });
   });
 
@@ -315,7 +316,6 @@ describe('createStoryRelayRoomShellModel', () => {
         capabilities: capabilities(),
         isSubmitting: false,
         submit: vi.fn(),
-        review: null,
       });
       expect(hostManagement.task).toBeNull();
     },
