@@ -85,6 +85,9 @@ const RING_OPACITY: readonly Stop[] = [
   [1, 0],
 ];
 
+const INK_SLIDE_THUMB_FRACTION = 0.5;
+const INK_SPLIT_THUMB_FRACTION = 0.7;
+
 export function inkArrival(id: SeatAnimationId): EntranceSpec {
   const set = inkSetOfEntrance(id);
   const eclipse = inkBitmap(set.id, 'eclipse');
@@ -96,8 +99,10 @@ export function inkArrival(id: SeatAnimationId): EntranceSpec {
     completeMs: duration,
     settleMs: duration,
     clip: 'rounded',
-    // Baked still: the shadow half gone and the avatar coming back.
-    thumbFraction: 0.66,
+    // Baked still with the avatar and the shadow both in view (candidates run 47571880460): a
+    // sliding shadow has uncovered half the avatar at 50%; a swelling one turns see-through
+    // over it at 70%.
+    thumbFraction: set.eclipse === 'slide' ? INK_SLIDE_THUMB_FRACTION : INK_SPLIT_THUMB_FRACTION,
     images: [eclipse.src],
     avatar: () => [pose({})],
     above: (context, ms, size, images) => {
