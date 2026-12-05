@@ -103,7 +103,7 @@ export function toWerewolfIdentityReveal(
     throw new Error(`[FAIL-FAST] werewolf role ${data.displayId} has no card sections`);
   }
   return {
-    role: { ...data, description },
+    role: { name: data.name, description },
     art: getRevealArt(data.displayId),
     face: {
       kind: 'role',

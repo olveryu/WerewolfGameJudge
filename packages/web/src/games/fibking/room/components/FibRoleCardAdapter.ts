@@ -168,13 +168,7 @@ export function toFibIdentityReveal(
   }
   const portrait = getRolePortrait(role);
   return {
-    role: {
-      id: `fibking-${role}`,
-      name: getFibRoleName(role),
-      alignment: getFibRoleAlignment(role),
-      portrait,
-      description: toFibRoundFields(view, null),
-    },
+    role: { name: getFibRoleName(role), description: toFibRoundFields(view, null) },
     art: getRevealArt(role),
     face: {
       kind: 'role',

@@ -22,7 +22,7 @@ import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait'
 import { TESTIDS } from '@/testids';
 import { assetLog, log } from '@/utils/logger';
 
-import type { DescriptionField, RevealRoleData } from '../../model/RevealRoleData';
+import type { DescriptionField } from '../../model/RevealRoleData';
 import { IdentitySkillBox } from './IdentitySkillBox';
 import type { RevealArt, RevealAssetImage } from './revealAssets';
 
@@ -53,10 +53,15 @@ export type RevealFace =
   | { readonly kind: 'undercoverWord'; readonly word: string; readonly takeover: boolean }
   | { readonly kind: 'undercoverBlank'; readonly takeover: boolean };
 
-/** The identity as the reveal draws it: the shared role data, its sections required. */
-export type IdentityRevealRole = RevealRoleData & {
+/**
+ * The identity as the reveal draws it: the shown name and its sections, nothing else. No id
+ * reaches the reveal (a disguise's id is its real identity) and no faction (anti-peek); the logs
+ * name the shown art by its asset id.
+ */
+export interface IdentityRevealRole {
+  readonly name: string;
   readonly description: readonly DescriptionField[];
-};
+}
 
 export interface IdentityRevealDialogProps {
   readonly open: boolean;
@@ -373,12 +378,7 @@ type ArtKind = 'lineart' | 'background';
  * Decodes the reveal's two images (the CSS draws them; these probes report what CSS cannot): a
  * failure is logged and that layer stays empty. `first` waits for both before it plays.
  */
-function useRevealArtReady(
-  art: RevealArt,
-  entrance: RevealEntrance,
-  gameType: GameType,
-  roleId: string,
-): boolean {
+function useRevealArtReady(art: RevealArt, entrance: RevealEntrance, gameType: GameType): boolean {
   const [ready, setReady] = useState(entrance === 'review');
   useEffect(() => {
     let current = true;
@@ -390,7 +390,13 @@ function useRevealArtReady(
       const probe = new Image();
       probe.src = image.url;
       if (entrance === 'first' && !probe.complete) {
-        revealLog.info('开牌等待图片解码', { gameType, roleId, kind, url: image.url, entrance });
+        revealLog.info('开牌等待图片解码', {
+          gameType,
+          assetId: image.assetId,
+          kind,
+          url: image.url,
+          entrance,
+        });
       }
       return probe.decode().catch((error: unknown) => {
         assetLog.warn('开牌图片加载失败', {
@@ -409,7 +415,7 @@ function useRevealArtReady(
     return () => {
       current = false;
     };
-  }, [art, entrance, gameType, roleId]);
+  }, [art, entrance, gameType]);
   return ready;
 }
 
@@ -428,7 +434,7 @@ function IdentityRevealScene({
 }: Omit<IdentityRevealDialogProps, 'onExitComplete'> & {
   readonly confirmRef: RefObject<HTMLButtonElement | null>;
 }) {
-  const ready = useRevealArtReady(art, entrance, gameType, role.id);
+  const ready = useRevealArtReady(art, entrance, gameType);
   const [confirmEnabled, setConfirmEnabled] = useState(entrance === 'review');
   const [openedAt] = useState(timelineNow);
   const acknowledgedRef = useRef(false);

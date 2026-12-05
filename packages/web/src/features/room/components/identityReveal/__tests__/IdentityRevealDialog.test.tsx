@@ -39,10 +39,7 @@ const ART = {
 } as const;
 
 const ROLE = {
-  id: 'seer',
   name: '预言家',
-  alignment: 'god',
-  portrait: PORTRAIT,
   description: [{ label: '主动技能', content: '每晚可查验一名玩家的阵营', tone: 'default' }],
 } as const;
 
@@ -225,14 +222,14 @@ describe('first entrance', () => {
 
     expect(info).toHaveBeenCalledWith('开牌等待图片解码', {
       gameType: 'werewolf',
-      roleId: 'seer',
+      assetId: 'seer',
       kind: 'lineart',
       url: '/lineart/seer.webp',
       entrance: 'first',
     });
     expect(info).toHaveBeenCalledWith('开牌等待图片解码', {
       gameType: 'werewolf',
-      roleId: 'seer',
+      assetId: 'god',
       kind: 'background',
       url: '/bg/god.webp',
       entrance: 'first',

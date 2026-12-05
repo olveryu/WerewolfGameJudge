@@ -77,10 +77,7 @@ export function toUndercoverRolePreviewData(role: UndercoverRole): RevealRoleDat
  * 不放胜利条件（两边不同，放上去就等于告诉玩家自己是哪边）。白板知道自己是白板，拆自规则页原文。
  */
 const UNDERCOVER_UNKNOWN_PLAY: IdentityRevealRole = {
-  id: 'undercover-word',
   name: '你的词',
-  alignment: 'neutral',
-  portrait: null,
   description: [
     {
       label: '玩法',
@@ -92,10 +89,7 @@ const UNDERCOVER_UNKNOWN_PLAY: IdentityRevealRole = {
 };
 
 const UNDERCOVER_BLANK_PLAY: IdentityRevealRole = {
-  id: 'undercover-blank',
   name: '你是白板',
-  alignment: 'neutral',
-  portrait: null,
   description: [
     {
       label: '玩法',

@@ -93,7 +93,7 @@ export function toSecrethitlerIdentityReveal(
 ): Pick<IdentityRevealDialogProps, 'role' | 'art' | 'face'> {
   const role = getRoleDetails(identity);
   return {
-    role: { ...toRevealRoleData(identity), description: role.description },
+    role: { name: role.name, description: role.description },
     art: getRevealArt(identity),
     face: {
       kind: 'role',
