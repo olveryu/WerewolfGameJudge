@@ -454,6 +454,9 @@ it), one size per row, by type. A row with only the way out is text-sized and ce
 (approve / oppose, the policy cards) are `ChoiceCard`s in the body, never keys; a dialog with no
 keys states `auto` with its reason. While a key's press runs the other key is held; a rejected press
 is logged and the dialog stays open for a retry.
+A look sheet's own seat action (the profile card's 离座 / 移出座位) holds the sheet the same way:
+while it runs its key is busy and the close key, backdrop and Escape are held (`InfoSheet held`);
+success closes the card, a rejection keeps it open for a retry.
 
 **Class 5, registered exceptions** (each a surface no class draws; listed in `DIALOG_PRIMITIVES`):
 the identity reveal (`IdentityRevealDialog`, one component for every game: a fixed sequence that

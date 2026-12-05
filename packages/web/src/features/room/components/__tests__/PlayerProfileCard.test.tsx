@@ -71,13 +71,18 @@ function renderCard(
     occupant: { kind: 'human', userId: 'user-2' },
     rosterName: '',
   },
+  seatActions: Pick<RoomProfileCardModel, 'onKick' | 'pendingCommand'> = {
+    onKick: null,
+    pendingCommand: null,
+  },
 ) {
   const model: RoomProfileCardModel = {
     target,
     isSelf: false,
     onClose,
-    onKick: null,
+    onKick: seatActions.onKick,
     onLeaveSeat: null,
+    pendingCommand: seatActions.pendingCommand,
     gameDetails: null,
   };
   const router = createMemoryRouter(
@@ -158,4 +163,45 @@ it('shows each equipped cosmetic by name and marks empty slots', async () => {
   expect(within(showcase).getByText('史诗')).toBeInTheDocument();
   expect(within(showcase).getAllByText('神话')).toHaveLength(3);
   expect(within(showcase).getAllByText('未装备')).toHaveLength(2);
+});
+
+it('holds the card while its kick is in flight: the key is busy, nothing else closes or leaves', async () => {
+  const onClose = vi.fn();
+  const onKick = vi.fn();
+  renderCard(
+    onClose,
+    { seat: 2, occupant: { kind: 'human', userId: 'user-2' }, rosterName: '' },
+    { onKick, pendingCommand: 'kick' },
+  );
+
+  const kick = screen.getByTestId(TESTIDS.playerProfileKickButton);
+  expect(kick).toHaveAttribute('aria-busy', 'true');
+  expect(kick).toBeDisabled();
+  expect(screen.getByRole('button', { name: '关闭玩家资料' })).toBeDisabled();
+  expect(
+    screen.getByRole('button', {
+      name: `已解锁 ${PROFILE.unlockedItemCount} 件，共 ${TOTAL_UNLOCKABLE_COUNT} 件，查看收藏`,
+    }),
+  ).toBeDisabled();
+
+  await userEvent.keyboard('{Escape}');
+  await userEvent.click(kick);
+  expect(onClose).not.toHaveBeenCalled();
+  expect(onKick).not.toHaveBeenCalled();
+  expect(screen.getByTestId(TESTIDS.playerProfileCard)).toBeInTheDocument();
+});
+
+it('offers the kick key, ready, when no command is in flight', async () => {
+  const onKick = vi.fn();
+  renderCard(
+    vi.fn(),
+    { seat: 2, occupant: { kind: 'human', userId: 'user-2' }, rosterName: '' },
+    { onKick, pendingCommand: null },
+  );
+
+  const kick = screen.getByTestId(TESTIDS.playerProfileKickButton);
+  expect(kick).not.toHaveAttribute('aria-busy', 'true');
+  expect(screen.getByRole('button', { name: '关闭玩家资料' })).toBeEnabled();
+  await userEvent.click(kick);
+  expect(onKick).toHaveBeenCalledOnce();
 });

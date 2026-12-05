@@ -1,7 +1,7 @@
 /**
  * Player profile card for a seat: public profile (level, title, XP, stats) for a human, the
  * roster name for a bot, its equipped cosmetics, plus the seat actions the model offers (leave
- * seat, kick).
+ * seat, kick). While one of them is in flight its key is busy and the card holds until it settles.
  */
 import './PlayerProfileCard.css';
 
@@ -56,6 +56,7 @@ function SeatActions({ model }: { readonly model: RoomProfileCardModel }) {
       {model.isSelf && model.onLeaveSeat !== null && (
         <Button
           variant="secondary"
+          loading={model.pendingCommand === 'leave'}
           onClick={model.onLeaveSeat}
           data-testid={TESTIDS.playerProfileLeaveSeatButton}
         >
@@ -65,6 +66,7 @@ function SeatActions({ model }: { readonly model: RoomProfileCardModel }) {
       {!model.isSelf && model.onKick !== null && (
         <Button
           variant="danger"
+          loading={model.pendingCommand === 'kick'}
           onClick={model.onKick}
           data-testid={TESTIDS.playerProfileKickButton}
         >
@@ -106,6 +108,8 @@ export function PlayerProfileCard({
     readonly statsUserId: string;
     readonly count: number | null;
   } | null>(null);
+  // A seat action pressed on the card is in flight: the card stays, with nothing else to press.
+  const isHeld = model.pendingCommand !== null;
   const profileName = target.seat === null ? target.rosterName : `${target.seat + 1}号座位`;
   const handleGameCountChange = useCallback(
     (count: number | null) => {
@@ -218,6 +222,7 @@ export function PlayerProfileCard({
             <dd>{`${profile.unlockedItemCount}/${TOTAL_UNLOCKABLE_COUNT}`}</dd>
             <dt>
               <Pressable
+                disabled={isHeld}
                 onClick={() => viewUnlocks(profile.displayName)}
                 aria-label={`已解锁 ${profile.unlockedItemCount} 件，共 ${TOTAL_UNLOCKABLE_COUNT} 件，查看收藏`}
               >
@@ -248,6 +253,7 @@ export function PlayerProfileCard({
       onExitComplete={onExitComplete}
       cornerCloseLabel="关闭玩家资料"
       testId={TESTIDS.playerProfileCard}
+      held={isHeld}
     >
       <div className="profile-card">{body}</div>
     </InfoSheet>
