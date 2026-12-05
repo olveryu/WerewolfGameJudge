@@ -464,7 +464,7 @@ function IdentityRevealScene({
   };
 
   const acknowledge = () => {
-    if (!confirmEnabled || acknowledgeBlocked) return;
+    if (!confirmEnabled) return;
     acknowledgedRef.current = true;
     onAcknowledge();
   };
@@ -546,9 +546,9 @@ function IdentityRevealScene({
             <Button
               ref={confirmRef}
               fullWidth
-              // Busy, not disabled: the dialog's only key keeps focus while the view is recorded.
-              aria-busy={acknowledgeBlocked}
-              aria-disabled={!confirmEnabled || acknowledgeBlocked}
+              // The dialog's only key: `loading` keeps focus on it while the view is recorded.
+              loading={acknowledgeBlocked}
+              aria-disabled={!confirmEnabled}
               onClick={acknowledge}
               data-testid={TESTIDS.roleCardConfirmButton}
             >
