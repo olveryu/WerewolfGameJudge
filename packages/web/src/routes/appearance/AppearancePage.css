@@ -423,11 +423,3 @@
   display: flex;
   justify-content: center;
 }
-
-/* Read-only (guest / anonymous): says right above the grid why its tiles are locked. */
-.appearance-locked-note {
-  margin: 0 0 var(--space-small);
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-}

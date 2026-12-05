@@ -151,11 +151,6 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, retry }: Appearan
           </div>
           <TabPanel value={state.activeTab} fill>
             <div className="appearance-panel">
-              {state.readOnly && (
-                <p className="appearance-locked-note">
-                  {user === null ? '注册账号' : '绑定邮箱'}后可使用这些外观
-                </p>
-              )}
               <AppearancePickerGrid
                 state={state}
                 productUi={productUi}
