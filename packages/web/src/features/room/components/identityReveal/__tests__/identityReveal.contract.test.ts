@@ -5,6 +5,8 @@
  * - No script clock: no timers or WAAPI; the key unlocks on its own keyframe's `animationend`.
  * - Every time in the sheets is a token: the reveal timeline or the shared motion scale.
  * - No faction drives a colour or an attribute (anti-peek: every role looks the same until read).
+ * - The card is dealt from the deck: the deck's place and the deal's start are one pair, on the
+ *   card's own row, never a screen size.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -60,5 +62,68 @@ describe('identity reveal contract', () => {
         expect(token).toMatch(/^var\(--(identity-reveal-[a-z-]+|duration-(fast|base|slow))\)$/);
       }
     }
+  });
+
+  describe('the deal leaves the deck', () => {
+    const sheet = readFileSync(join(DIR, 'IdentityRevealDialog.css'), 'utf-8');
+    const tokens = readFileSync(join(DIR, '../../../../theme/tokens.css'), 'utf-8');
+    const PAIR = 'var(--size-identity-reveal-deal-from-x) var(--size-identity-reveal-deal-drop)';
+
+    /** The declarations of the first block opened by exactly this prelude. */
+    function block(prelude: string): string {
+      const start = sheet.indexOf(`\n${prelude} {`);
+      expect(start, prelude).toBeGreaterThanOrEqual(0);
+      const open = sheet.indexOf('{', start);
+      let depth = 0;
+      for (let index = open; index < sheet.length; index += 1) {
+        if (sheet[index] === '{') depth += 1;
+        if (sheet[index] === '}') depth -= 1;
+        if (depth === 0) return sheet.slice(open + 1, index);
+      }
+      throw new Error(`unclosed block ${prelude}`);
+    }
+
+    function declaration(body: string, property: string): string {
+      const match = new RegExp(`(?:^|[;{\\s])${property}\\s*:([^;]+);`).exec(body);
+      expect(match, property).not.toBeNull();
+      return (match?.[1] ?? '').replace(/\s+/g, ' ').trim();
+    }
+
+    it('defines the pair once, as tokens, across to the middle of the card row', () => {
+      expect(tokens.match(/--size-identity-reveal-deal-from-x\s*:/g)).toHaveLength(1);
+      expect(tokens.match(/--size-identity-reveal-deal-drop\s*:/g)).toHaveLength(1);
+      expect(tokens).toMatch(/--size-identity-reveal-deal-from-x\s*:[^;]*\b50cqi\b[^;]*;/);
+      expect(sheet).not.toMatch(/--size-identity-reveal-deal-(from-x|drop)\s*:/);
+      expect(declaration(block('.identity-reveal-top'), 'container-type')).toBe('inline-size');
+    });
+
+    it('moves the deck and starts the deal by the same pair', () => {
+      expect(declaration(block('.identity-reveal-deck'), 'translate')).toBe(PAIR);
+      const from = block('@keyframes identity-reveal-deal')
+        .replace(/\s+/g, ' ')
+        .replace(/\( /g, '(')
+        .replace(/ \)/g, ')');
+      expect(from).toContain(
+        'transform: translate(var(--size-identity-reveal-deal-from-x), var(--size-identity-reveal-deal-drop))',
+      );
+    });
+
+    it('centres the deck on the card box before the pair moves it', () => {
+      const card = block('.identity-reveal-card');
+      const deck = block('.identity-reveal-deck');
+      expect(declaration(card, 'inset-block-start')).toBe('0');
+      expect(declaration(card, 'inset-inline-end')).toBe('var(--space-medium)');
+      expect(declaration(deck, 'inset-block-start')).toBe(
+        'calc( (var(--size-identity-reveal-card-height) - var(--size-identity-reveal-deck-height)) / 2 )',
+      );
+      expect(declaration(deck, 'inset-inline-end')).toBe(
+        'calc( var(--space-medium) + (var(--size-identity-reveal-card-width) - var(--size-identity-reveal-deck-width)) / 2 )',
+      );
+    });
+
+    it('reads no screen size for the deal', () => {
+      expect(sheet).not.toMatch(/deal[^}]*--size-identity-reveal-stage-width/);
+      expect(block('@keyframes identity-reveal-deal')).not.toMatch(/\d+px/);
+    });
   });
 });

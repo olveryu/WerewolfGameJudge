@@ -129,10 +129,16 @@
   --size-identity-reveal-stage-width: 390px;
   /* The left column's width (the stage less the card, the page margin and the gap to the card). */
   --size-identity-reveal-info-width: 142px;
-  /* The face-down deck the card is dealt from, and how far below the card's centre it sits. */
+  /* The face-down deck the card is dealt from, and where its centre sits from the card's: the
+     drop below it, and across to the middle of the card's row (read where it is used, on the
+     row's card and deck, whose container is the row: `cqi` is the row's width). The deck is
+     placed and the deal starts by this one pair. */
   --size-identity-reveal-deck-width: 104px;
   --size-identity-reveal-deck-height: 156px;
   --size-identity-reveal-deal-drop: 361px;
+  --size-identity-reveal-deal-from-x: calc(
+    var(--space-medium) + var(--size-identity-reveal-card-width) / 2 - 50cqi
+  );
   /* The rules either side of the confirm key. */
   --size-identity-reveal-confirm-rule: 28px;
   /* The skill box's bottom fade: how far it reaches, and the scroll range it hides over. */
