@@ -3,10 +3,18 @@
  * 预览只含种类级信息（名称/阵营/角色说明），绝不带本轮词语与释义，
  * 且与身份卡的角色说明共用同一文案来源。
  */
+import type { FibRoundView } from '@game-judge/game-engine/games/fibking/public';
+
 import type { DescriptionField } from '@/features/room/model/RevealRoleData';
 
+import { getRevealCardPortrait } from '../../../assets/revealArt';
 import { getRolePortrait } from '../../../assets/roleAvatars';
-import { getFibRoleInstruction, isFibRole, toFibRolePreviewData } from '../FibRoleCardAdapter';
+import {
+  getFibRoleInstruction,
+  isFibRole,
+  toFibIdentityReveal,
+  toFibRolePreviewData,
+} from '../FibRoleCardAdapter';
 
 function previewFields(role: 'guesser' | 'honest' | 'fibber'): readonly DescriptionField[] {
   const description = toFibRolePreviewData(role).description;
@@ -79,4 +87,28 @@ describe('isFibRole', () => {
     expect(isFibRole('werewolf')).toBe(false);
     expect(isFibRole('')).toBe(false);
   });
+});
+
+describe('toFibIdentityReveal portrait', () => {
+  it.each(['guesser', 'honest', 'fibber'] as const)(
+    'deals %s its 1024px portrait; the preview keeps 512px',
+    (viewerRole) => {
+      const view: Extract<FibRoundView, { phase: 'ongoing' }> = {
+        phase: 'ongoing',
+        roundId: 'round-1',
+        viewerSeat: 0,
+        viewerRole,
+        word: '山谷',
+        definition: null,
+        guesserSeat: 0,
+        honestSeat: null,
+        guesses: [],
+      };
+      const { face } = toFibIdentityReveal(view);
+      if (face.kind !== 'role') throw new Error(`Expected a role face for ${viewerRole}`);
+      expect(face.portrait).toEqual(getRevealCardPortrait(viewerRole));
+      expect(face.portrait.url).not.toBe(getRolePortrait(viewerRole).url);
+      expect(toFibRolePreviewData(viewerRole).portrait).toEqual(getRolePortrait(viewerRole));
+    },
+  );
 });

@@ -6,6 +6,7 @@
 import {
   getAllRoleIds,
   getRoleStructuredDescription,
+  getWerewolfShownRoleId,
 } from '@game-judge/game-engine/games/werewolf/public';
 
 import {
@@ -13,6 +14,8 @@ import {
   ROLE_DESCRIPTION_ORDER,
   type RoleDescriptionKey,
 } from '@/features/room/model/roleDescriptionFields';
+import { getRevealCardPortrait } from '@/games/werewolf/assets/revealArt';
+import { getRolePortrait } from '@/games/werewolf/assets/roleAvatars';
 
 import {
   toRevealRoleData,
@@ -66,6 +69,19 @@ describe('toWerewolfIdentityReveal disguise', () => {
       expect(JSON.stringify(reveal)).not.toContain(roleId);
     },
   );
+});
+
+describe('toWerewolfIdentityReveal portrait', () => {
+  it("deals every role its shown identity's 1024px portrait; the introduction keeps 512px", () => {
+    for (const roleId of getAllRoleIds()) {
+      const shownId = getWerewolfShownRoleId(roleId);
+      const { face } = toWerewolfIdentityReveal(roleId, undefined);
+      if (face.kind !== 'role') throw new Error(`Expected a role face for ${roleId}`);
+      expect(face.portrait).toEqual(getRevealCardPortrait(shownId));
+      expect(face.portrait.url).not.toBe(getRolePortrait(shownId).url);
+      expect(toRevealRoleData(roleId).portrait).toEqual(getRolePortrait(shownId));
+    }
+  });
 });
 
 describe('toWerewolfDescriptionFields', () => {
