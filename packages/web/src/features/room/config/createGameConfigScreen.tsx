@@ -145,11 +145,13 @@ function createGameConfigScreen<
           dismissOnEscape
           footer={submit}
         >
-          <ConfigResetButton
-            onClick={state.reset}
-            disabled={!state.isEditAvailable || state.isSubmitting}
-            data-testid={TESTIDS.gameConfigReset(gameType)}
-          />
+          <div className="game-config-dialog-tools">
+            <ConfigResetButton
+              onClick={state.reset}
+              disabled={!state.isEditAvailable || state.isSubmitting}
+              data-testid={TESTIDS.gameConfigReset(gameType)}
+            />
+          </div>
           {form}
         </PanelDialog>
       );
