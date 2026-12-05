@@ -1,6 +1,11 @@
 import { AVALON_ROLES } from '@game-judge/game-engine/games/avalon/public';
 
-import { GameStatsBar, GameStatsNote, GameStatsPanel } from '@/components/GameStatsPanel';
+import {
+  GameStatsBar,
+  GameStatsNote,
+  GameStatsPanel,
+  GameStatsSection,
+} from '@/components/GameStatsPanel';
 import type { GameStatsProps } from '@/games/model/GameStatsProps';
 
 import { useAvalonPublicStats } from '../hooks/useAvalonPublicStats';
@@ -47,13 +52,12 @@ export function AvalonStatsPanel({ userId, onGamesPlayedChange }: GameStatsProps
       emptyTitle="暂无阿瓦隆战绩"
       emptyDescription="完成一局符合结算条件的游戏后，这里会留下你的记录。"
     >
-      <section aria-label="阿瓦隆阵营胜率">
-        <h4 className="game-stats-subheading">阵营胜率</h4>
+      <GameStatsSection label="阿瓦隆阵营胜率" heading="阵营胜率">
         <div className="game-stats-bars">
           {outcomeBar('好人', factionStats.good.wins, factionStats.good.gamesPlayed, 'good')}
           {outcomeBar('坏人', factionStats.evil.wins, factionStats.evil.gamesPlayed, 'evil')}
         </div>
-      </section>
+      </GameStatsSection>
       <details className="game-stats-identities">
         <summary>各身份胜率 · {AVALON_ROLES.length} 种</summary>
         <div className="game-stats-bars" aria-label="阿瓦隆各身份胜率">
