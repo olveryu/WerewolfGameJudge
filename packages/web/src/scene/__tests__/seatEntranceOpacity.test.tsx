@@ -12,39 +12,16 @@ import type { SceneStage } from '@/scene/stage';
 
 interface FakeHandle {
   opacity: number;
-  suspended: boolean;
   destroyed: boolean;
 }
 
-const stage = vi.hoisted(() => ({
-  decorations: [] as FakeHandle[],
-  entrances: [] as FakeHandle[],
-}));
+const stage = vi.hoisted(() => ({ entrances: [] as FakeHandle[] }));
 
 vi.mock('@/scene/sceneStagePromise', () => {
-  const track = (list: FakeHandle[]) => {
-    const handle: FakeHandle = { opacity: 1, suspended: false, destroyed: false };
-    list.push(handle);
-    return handle;
-  };
-  const fakeStage: Pick<SceneStage, 'mount' | 'mountEntrance'> = {
-    mount: () => {
-      const handle = track(stage.decorations);
-      return {
-        setRect: () => {},
-        setSuspended: (suspended: boolean) => {
-          handle.suspended = suspended;
-        },
-        setOpacity: (opacity: number) => {
-          handle.opacity = opacity;
-        },
-        destroy: () => {
-          handle.destroyed = true;
-        },
-      };
-    },
+  const fakeStage: Pick<SceneStage, 'mountEntrance'> = {
     mountEntrance: () => {
-      const handle = track(stage.entrances);
+      const handle: FakeHandle = { opacity: 1, destroyed: false };
+      stage.entrances.push(handle);
       return {
         setGeometry: () => {},
         play: () => {},
@@ -88,9 +65,8 @@ const refs = () => ({
   ghosts: createRef<HTMLSpanElement>(),
 });
 
-describe('seat scene handle state across a re-mount', () => {
+describe('SeatEntrance opacity across a re-mount', () => {
   beforeEach(() => {
-    stage.decorations = [];
     stage.entrances = [];
     vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function (
       this: HTMLElement,
@@ -138,7 +114,7 @@ describe('seat scene handle state across a re-mount', () => {
     );
     const view = await renderResolved(seat(1));
     expect(stage.entrances).toHaveLength(1);
-    // eslint-disable-next-line testing-library/no-unnecessary-act -- the sync act inside render leaves the use() retry unflushed; only an async act settles it.
+    // eslint-disable-next-line testing-library/no-unnecessary-act -- the sync act inside rerender leaves the use() retry unflushed; only an async act settles it.
     await act(async () => {
       view.rerender(seat(2));
     });

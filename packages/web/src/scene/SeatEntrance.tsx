@@ -165,7 +165,7 @@ export function SeatEntrance({
       effectScale,
     );
     handleRef.current = handle;
-    // The hook aligns right after `mount` returns, in the same layout effect; a play draws
+    // The hook aligns right after `mount` returns, in the same Effect; a play draws
     // nothing until the handle has geometry, so starting it first shows nothing unaligned.
     handle.play();
     return {
