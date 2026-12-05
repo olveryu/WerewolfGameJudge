@@ -1296,8 +1296,8 @@
   },
   "seatAnimation:cocoonArrival": {
     "timelineMs": 2800,
-    "fraction": 0.7,
-    "frame": "d76a960c"
+    "fraction": 0.78,
+    "frame": "8d1b950f"
   },
   "seatAnimation:crowFlockEnter": {
     "timelineMs": 2550,
@@ -1311,8 +1311,8 @@
   },
   "seatAnimation:curtainArrival": {
     "timelineMs": 2800,
-    "fraction": 0.7,
-    "frame": "d348edbe"
+    "fraction": 0.78,
+    "frame": "c11595e0"
   },
   "seatAnimation:darkPortalEnter": {
     "timelineMs": 2400,
@@ -1326,8 +1326,8 @@
   },
   "seatAnimation:duatGateArrival": {
     "timelineMs": 2800,
-    "fraction": 0.7,
-    "frame": "ce7ff6dc"
+    "fraction": 0.78,
+    "frame": "b4c0d0f1"
   },
   "seatAnimation:duskFadeEnter": {
     "timelineMs": 2400,
@@ -1491,8 +1491,8 @@
   },
   "seatAnimation:inkArrival": {
     "timelineMs": 2800,
-    "fraction": 0.7,
-    "frame": "e5226f30"
+    "fraction": 0.78,
+    "frame": "d8e4806a"
   },
   "seatAnimation:inkSplashEnter": {
     "timelineMs": 1320,
@@ -2016,8 +2016,8 @@
   },
   "seatAnimation:throneArrival": {
     "timelineMs": 2800,
-    "fraction": 0.7,
-    "frame": "4d03e92d"
+    "fraction": 0.78,
+    "frame": "3ad4bb92"
   },
   "seatAnimation:thunderStrikeEnter": {
     "timelineMs": 2400,
@@ -2066,8 +2066,8 @@
   },
   "seatAnimation:wovenArrival": {
     "timelineMs": 2800,
-    "fraction": 0.7,
-    "frame": "435ca7f9"
+    "fraction": 0.78,
+    "frame": "79cd6f52"
   },
   "seatAnimation:zoomInAmberEnter": {
     "timelineMs": 2000,
