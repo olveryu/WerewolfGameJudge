@@ -627,9 +627,9 @@ appTest.describe('Visual — identity reveal dwell frames', () => {
  * - `hold`: the disc at full size, the whole drawing under its name (the frame iOS WebKit once
  *   left without any line art, PR #556);
  * - `flood`: the ink half closed in, the drawing inside the frayed hole.
- * Only the ink stage is shot this way: frozen past the flip (≥ flipStart), Linux WebKit showed the
- * card's back where Chromium shows its face (CI run 47540521571, t5200; cause not established), so
- * a frozen frame there would not be a trustworthy baseline.
+ * Only the ink stage is shot this way: frozen at 5.2 s, after the flip, Linux WebKit showed the
+ * card's back where Chromium shows its face (CI run 47540521571; cause not established), so a frozen
+ * frame after the flip would not be a trustworthy baseline.
  */
 const T = IDENTITY_REVEAL_TIMELINE;
 const REVEAL_INK_MOMENTS = [
@@ -641,7 +641,9 @@ const REVEAL_INK_MOMENTS = [
 /**
  * Stops the full-motion entrance at `ms` from its start. The entrance starts when the art has
  * decoded (`data-ready`); every animation of it is a CSS animation on the document timeline started
- * then, so pausing them all and seeking each to `ms` freezes one moment of it. Scroll-driven
+ * then. Once `data-ready` is seen, every document-timeline animation on the page is paused and
+ * seeked to `ms`: the entrance's land on that moment, and the rest (the dialog's own ≤ 200 ms
+ * entrance, earlier transitions) on their finished state, so the frame is one moment. Scroll-driven
  * animations (the skill box) run on their own timeline and are left alone: seeking one throws.
  */
 async function freezeRevealEntrance(page: Page, ms: number): Promise<void> {
@@ -667,7 +669,6 @@ async function freezeRevealEntrance(page: Page, ms: number): Promise<void> {
 appTest.describe('Visual — identity reveal ink, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
   for (const [moment, ms] of REVEAL_INK_MOMENTS) {
     appTest(`werewolf avenger, ink ${moment}`, async ({ app }) => {
-      await app.page.emulateMedia({ reducedMotion: 'no-preference' });
       await enterWerewolfFixtureRoom(app.page, werewolfAvengerViewingFixture('first'));
       await startIdentityReveal(app.page, '查看身份？', TESTIDS.roleCardModal);
       await freezeRevealEntrance(app.page, ms);

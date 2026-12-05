@@ -83,7 +83,9 @@ export default defineConfig({
       // shot with Playwright's WebKit under the iPhone 13 description (390×664 viewport, DPR 3,
       // touch). Only the tests tagged `@webkit-iphone` run here. Linux WebKit is not iOS WebKit
       // (scripts/reveal-art/README.md 「墨晕边缘」): this catches what Linux WebKit reproduces, and
-      // a real iPhone remains the verdict.
+      // a real iPhone remains the verdict. Full motion (the ink only exists in it); the page renders
+      // at DPR 3 and, like every baseline here (`scale: 'css'`), is stored at 390×664 CSS pixels, so
+      // a stage that is not drawn shows, finer DPR 3 detail is not compared.
       name: 'visual-webkit-iphone',
       grep: WEBKIT_IPHONE_TAG,
       use: {
@@ -91,7 +93,7 @@ export default defineConfig({
         locale: 'zh-CN',
         timezoneId: 'Asia/Shanghai',
         colorScheme: 'light',
-        reducedMotion: 'reduce',
+        reducedMotion: 'no-preference',
       },
     },
   ],
