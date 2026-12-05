@@ -342,20 +342,22 @@ function GameAudioSection({
         onValueChange={changeVolume}
         onCommit={commitVolume}
       />
-      {previews.map((preview) => {
-        const isPreviewing = previewingGameType === preview.gameType;
-        return (
-          <Button
-            key={preview.gameType}
-            variant="secondary"
-            fullWidth
-            onClick={() => togglePreview(preview)}
-          >
-            {isPreviewing ? <IconStopCircle aria-hidden /> : <IconPlayCircle aria-hidden />}
-            <span>{isPreviewing ? '停止试听' : preview.label}</span>
-          </Button>
-        );
-      })}
+      <div className="music-preview-row">
+        {previews.map((preview) => {
+          const isPreviewing = previewingGameType === preview.gameType;
+          return (
+            <Button
+              key={preview.gameType}
+              variant="secondary"
+              size="sm"
+              onClick={() => togglePreview(preview)}
+            >
+              {isPreviewing ? <IconStopCircle aria-hidden /> : <IconPlayCircle aria-hidden />}
+              <span>{isPreviewing ? '停止试听' : preview.label}</span>
+            </Button>
+          );
+        })}
+      </div>
     </section>
   );
 }

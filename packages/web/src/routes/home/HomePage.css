@@ -135,9 +135,10 @@ a.home-card:active,
   font-weight: var(--weight-bold);
 }
 
+/* Inherits the hero's text colour (inverse, or secondary when disabled); the title above outranks it by
+   size and weight. A 65% inverse would drop under AA on the primary face. */
 .home-hero-subtitle {
   display: block;
-  opacity: 0.85;
   font-size: var(--font-secondary);
 }
 

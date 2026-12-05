@@ -18,8 +18,10 @@
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: var(--space-small);
-  padding: calc(env(safe-area-inset-top) + var(--space-small)) var(--space-screen-h)
-    var(--space-small);
+  /* Same sizing rule as ScreenHeader, so the room bar is exactly as tall as the header the
+     toast host offsets itself below (AppToaster.css). */
+  min-height: var(--size-header);
+  padding: env(safe-area-inset-top) var(--space-screen-h) 0;
 }
 
 .room-header-side {

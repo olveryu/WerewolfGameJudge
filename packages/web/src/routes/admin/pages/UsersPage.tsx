@@ -141,6 +141,7 @@ function UserDirectory({
             {(data) => (
               <>
                 <DataTable
+                  emptyText="暂无记录"
                   caption="用户目录"
                   tableClassName="admin-user-table"
                   columns={columns}
