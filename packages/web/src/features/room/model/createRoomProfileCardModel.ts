@@ -44,6 +44,7 @@ export function createRoomProfileCardModel(
         ? () => executeProfileKick(input.capabilities, selection)
         : null,
     onLeaveSeat: canLeaveSeat ? (input.onLeaveSeat ?? null) : null,
+    pendingCommand: selection.pendingCommand,
     gameDetails: input.gameDetails ?? null,
   };
 }

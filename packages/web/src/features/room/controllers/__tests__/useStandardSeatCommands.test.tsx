@@ -121,7 +121,11 @@ describe('useRoomSetupController', () => {
     const viewProfile = result.current.capabilities.canViewProfiles;
     if (!viewProfile.isAllowed) throw new Error('Expected profile capability in setup');
     act(() => viewProfile.execute(target));
-    expect(result.current.profile.selection).toEqual({ target, isSelf: false });
+    expect(result.current.profile.selection).toEqual({
+      target,
+      isSelf: false,
+      pendingCommand: null,
+    });
     act(() => result.current.profile.close());
 
     for (const capability of [

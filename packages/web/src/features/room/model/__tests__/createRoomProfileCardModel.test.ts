@@ -5,10 +5,12 @@ import type { RoomCapabilities } from '../RoomCapabilities';
 const OTHER: RoomProfileSelection = {
   target: { seat: 2, occupant: { kind: 'human', userId: 'guest' }, rosterName: '客人' },
   isSelf: false,
+  pendingCommand: null,
 };
 const SELF: RoomProfileSelection = {
   target: { seat: 0, occupant: { kind: 'human', userId: 'me' }, rosterName: '我' },
   isSelf: true,
+  pendingCommand: null,
 };
 
 function makeCapabilities(kickAllowed: boolean, leaveAllowed: boolean) {
@@ -28,6 +30,17 @@ const onClose = () => undefined;
 const onLeaveSeat = () => undefined;
 
 describe('createRoomProfileCardModel', () => {
+  it('carries the in-flight seat action from the selection to the card', () => {
+    const { capabilities } = makeCapabilities(true, true);
+    const model = createRoomProfileCardModel({
+      selection: { ...OTHER, pendingCommand: 'kick' },
+      capabilities,
+      onClose,
+      onLeaveSeat,
+    });
+    expect(model?.pendingCommand).toBe('kick');
+  });
+
   it('returns null when no profile is open', () => {
     const { capabilities } = makeCapabilities(true, true);
     expect(
@@ -94,6 +107,7 @@ describe('createRoomProfileCardModel', () => {
             rosterName: '玩家',
           },
           isSelf,
+          pendingCommand: null,
         },
         capabilities,
         onClose,
