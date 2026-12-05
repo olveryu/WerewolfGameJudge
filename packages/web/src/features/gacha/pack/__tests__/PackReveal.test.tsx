@@ -207,4 +207,19 @@ describe('PackReveal', () => {
     expect(screen.getByTestId(TESTIDS.gachaPackReveal)).toHaveAttribute('data-stage', 'landed');
     expect(screen.queryByRole('button', { name: /^打开卡包/ })).toBeNull();
   });
+
+  it('keeps one dialog surface through a chain, so the next pack takes presses', async () => {
+    const { rerender } = render(pack({ chain: { index: 0, size: 2 } }));
+    const surface = screen.getByRole('dialog');
+    await userEvent.click(screen.getByRole('button', { name: /^打开卡包/ }));
+    await waitFor(() =>
+      expect(screen.getByTestId(TESTIDS.gachaPackReveal)).toHaveAttribute('data-stage', 'landed'),
+    );
+
+    rerender(pack({ chain: { index: 1, size: 2 }, pack: null }));
+
+    expect(screen.getByRole('dialog')).toBe(surface);
+    expect(screen.getByTestId(TESTIDS.gachaPackReveal)).toHaveAttribute('data-stage', 'sealed');
+    expect(surface).toHaveStyle({ pointerEvents: 'auto' });
+  });
 });
