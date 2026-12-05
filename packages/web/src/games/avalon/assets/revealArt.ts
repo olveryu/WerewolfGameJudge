@@ -1,4 +1,4 @@
-/** Avalon identities → the identity reveal's line art and card background. */
+/** Avalon identities → the identity reveal's line art, card background and card portrait. */
 import {
   AVALON_BOARDS,
   AVALON_ROLES,
@@ -7,9 +7,11 @@ import {
   isAvalonPlayerCount,
 } from '@game-judge/game-engine/games/avalon/public';
 
+import type { RolePortraitImage } from '@/components/RolePortrait';
 import {
   getRevealBackground,
   getRevealLineart,
+  getRevealPortrait,
   type RevealArt,
   toRevealArtUrls,
 } from '@/features/room/components/identityReveal/revealAssets';
@@ -36,6 +38,14 @@ const REVEAL_ART: ReadonlyMap<string, RevealArt> = new Map(
   ]),
 );
 
+/** Every Avalon identity's 1024px card portrait, resolved at load like the art. */
+const REVEAL_PORTRAIT: ReadonlyMap<string, RolePortraitImage> = new Map(
+  AVALON_ROLES.map((roleId): [string, RolePortraitImage] => [
+    roleId,
+    getRevealPortrait('avalon', roleId),
+  ]),
+);
+
 /** The reveal art of an Avalon identity; an id no role has throws. */
 export function getRevealArt(shownRoleId: string): RevealArt {
   const art = REVEAL_ART.get(shownRoleId);
@@ -45,11 +55,20 @@ export function getRevealArt(shownRoleId: string): RevealArt {
   return art;
 }
 
+/** The dealt card's portrait of an Avalon identity; an id no role has throws. */
+export function getRevealCardPortrait(shownRoleId: string): RolePortraitImage {
+  const portrait = REVEAL_PORTRAIT.get(shownRoleId);
+  if (portrait === undefined) {
+    throw new Error(`[FAIL-FAST] ${shownRoleId} is not an Avalon identity`);
+  }
+  return portrait;
+}
+
 /** The reveal art the public player-count board can show, never the dealt identities. */
 export function getBoardRevealArtUrls(playerCount: number): readonly string[] {
   if (!isAvalonPlayerCount(playerCount)) {
     throw new Error(`[FAIL-FAST] Invalid Avalon player count: ${playerCount}`);
   }
-  const roles: readonly AvalonRoleId[] = AVALON_BOARDS[playerCount];
-  return toRevealArtUrls([...new Set(roles)].map(getRevealArt));
+  const roles: readonly AvalonRoleId[] = [...new Set(AVALON_BOARDS[playerCount])];
+  return toRevealArtUrls(roles.map(getRevealArt), roles.map(getRevealCardPortrait));
 }

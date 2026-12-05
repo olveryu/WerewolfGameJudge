@@ -21,7 +21,7 @@ export function getRevealArt(): RevealArt {
   return REVEAL_ART;
 }
 
-/** The board's reveal art: the one figure and scene. */
+/** The board's reveal art: the one figure and scene (a word card carries no portrait). */
 export function getBoardRevealArtUrls(): readonly string[] {
-  return toRevealArtUrls([REVEAL_ART]);
+  return toRevealArtUrls([REVEAL_ART], []);
 }

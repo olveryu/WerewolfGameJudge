@@ -143,7 +143,7 @@
 
 互认步骤中，获准且未查看的玩家在共享座位盘上通过头像颜色高亮看到已知队友，沿用狼人杀的同伴高亮，不新增「法西斯」或「希特勒」文字标签；查看后或步骤结束即消失。接管机器人时按当前受控座位的私密视图显示，切回本人时恢复本人视图；旁观者和未获授权的玩家没有这些高亮。
 
-三个身份（自由派、法西斯、希特勒）各有本游戏自己的角色立绘（`assets/avatars/web/liberal.webp`、`fascist.webp`、`hitler.webp`，`assets/roleAvatars.ts` 静态 import）和开牌线稿（`assets/reveal/lineart/secrethitler/`），开牌卡背景为自由派/法西斯两张本游戏场景（`assets/reveal/bg/secrethitler-*.webp`）；不借用其他游戏的图。公开角色立绘与开牌图清单由房间共享图片预加载 hook 一次性低优先级预热，不从玩家秘密分配推导。五条首夜 MP3 由固定 `AudioClip` registry 列出；音频绑定的 `prepareQueue` 调用 `AudioService.preloadClips`，让本地音频在播放前开始缓冲。
+三个身份（自由派、法西斯、希特勒）各有本游戏自己的角色立绘（`assets/avatars/web/liberal.webp`、`fascist.webp`、`hitler.webp`，`assets/roleAvatars.ts` 静态 import）、开牌线稿（`assets/reveal/lineart/secrethitler/`）和发牌卡面的 1024px 立绘（`assets/reveal/portrait/secrethitler/`，与 512px 立绘同一张画），开牌卡背景为自由派/法西斯两张本游戏场景（`assets/reveal/bg/secrethitler-*.webp`）；不借用其他游戏的图。公开角色立绘与开牌图清单由房间共享图片预加载 hook 一次性低优先级预热，不从玩家秘密分配推导。五条首夜 MP3 由固定 `AudioClip` registry 列出；音频绑定的 `prepareQueue` 调用 `AudioService.preloadClips`，让本地音频在播放前开始缓冲。
 
 - **5–6 人**：全桌闭眼；希特勒与普通法西斯在各自设备上私下查看法西斯阵营座位；关闭信息页后全桌睁眼。
 - **7–10 人**：全桌闭眼；普通法西斯在各自设备上私下查看其他普通法西斯及希特勒座位；希特勒保持闭眼，且只看到“你不知道其他法西斯身份”的提示；关闭信息页后全桌睁眼。

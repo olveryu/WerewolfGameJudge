@@ -10,7 +10,7 @@ import type { IdentityRevealDialogProps } from '@/features/room/components/ident
 import type { RevealRoleData } from '@/features/room/model/RevealRoleData';
 import { toRoleDescriptionFields } from '@/features/room/model/roleDescriptionFields';
 
-import { getRevealArt } from '../assets/revealArt';
+import { getRevealArt, getRevealCardPortrait } from '../assets/revealArt';
 import { getRolePortrait } from '../assets/roleAvatars';
 import { getAvalonRoleMeta } from '../model/avalonRoleMeta';
 
@@ -42,7 +42,7 @@ export function toAvalonIdentityReveal(
     art: getRevealArt(roleId),
     face: {
       kind: 'role',
-      portrait: getRolePortrait(roleId),
+      portrait: getRevealCardPortrait(roleId),
       details: [{ label: '阵营', value: meta.factionName, valueTestId: null }],
       news: null,
     },

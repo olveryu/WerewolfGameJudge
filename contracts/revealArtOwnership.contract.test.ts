@@ -1,8 +1,9 @@
 /**
  * Contract: every game draws only its own identity art, and the new-game templates borrow none.
  *
- * - Line art: a game (`packages/web/src/games/<game>/`) names only its own folder — a
- *   `reveal/lineart/<game>/` path, or `getRevealLineart('<game>', …)` with the game id as a
+ * - Line art and the dealt card's 1024px portraits: a game (`packages/web/src/games/<game>/`) names
+ *   only its own folder — a `reveal/lineart/<game>/` or `reveal/portrait/<game>/` path, or
+ *   `getRevealLineart('<game>', …)` / `getRevealPortrait('<game>', …)` with the game id as a
  *   string literal (read from the syntax tree, so a call prettier wraps over lines is the same
  *   call). A template names only `__GAME_ID__`.
  * - Role portraits (`assets/avatars/web/`, one flat folder shared by every game): each file a game
@@ -24,7 +25,9 @@ const GAMES_DIR = 'packages/web/src/games';
 const TEMPLATES_DIR = 'scripts/lib/new-game/templates';
 const TEMPLATE_GAME_ID = '__GAME_ID__';
 
-const LINEART_PATH = /reveal\/lineart\/([^/'"`]+)\//g;
+const REVEAL_FOLDER_PATH = /reveal\/(?:lineart|portrait)\/([^/'"`]+)\//g;
+/** The shared lookups that take the owning game's id first. */
+const OWNED_LOOKUPS: ReadonlySet<string> = new Set(['getRevealLineart', 'getRevealPortrait']);
 const PORTRAIT_PATH = /assets\/avatars\/web\/([^/'"`]+\.webp)/g;
 
 interface Reference {
@@ -43,11 +46,16 @@ function references(file: string, pattern: RegExp): Reference[] {
   );
 }
 
+interface LookupCall extends Reference {
+  readonly lookup: string;
+}
+
 /**
- * Every `getRevealLineart(…)` call in a TypeScript source, with its first argument: a string
- * literal quoted (`'werewolf'`), anything else as its source text, which never starts with a quote.
+ * Every owned-lookup call (`getRevealLineart(…)`, `getRevealPortrait(…)`) in a TypeScript source,
+ * with its first argument: a string literal quoted (`'werewolf'`), anything else as its source
+ * text, which never starts with a quote.
  */
-function lineartCalls(file: string, text: string): Reference[] {
+function lookupCalls(file: string, text: string): LookupCall[] {
   const source = ts.createSourceFile(
     file,
     text,
@@ -55,18 +63,19 @@ function lineartCalls(file: string, text: string): Reference[] {
     true,
     /\.tsx(\.tmpl)*$/.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   );
-  const calls: Reference[] = [];
+  const calls: LookupCall[] = [];
   const visit = (node: ts.Node): void => {
-    if (
-      ts.isCallExpression(node) &&
-      (ts.isIdentifier(node.expression)
+    const lookup = ts.isCallExpression(node)
+      ? ts.isIdentifier(node.expression)
         ? node.expression.text
         : ts.isPropertyAccessExpression(node.expression)
           ? node.expression.name.text
-          : null) === 'getRevealLineart'
-    ) {
+          : null
+      : null;
+    if (ts.isCallExpression(node) && lookup !== null && OWNED_LOOKUPS.has(lookup)) {
       const [first] = node.arguments;
       calls.push({
+        lookup,
         file,
         line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
         value:
@@ -84,12 +93,10 @@ function lineartCalls(file: string, text: string): Reference[] {
 }
 
 /** The call violations of one source: every call whose game is not the literal owner id. */
-function lineartCallViolations(file: string, text: string, owner: string): string[] {
-  return lineartCalls(file, text)
+function lookupCallViolations(file: string, text: string, owner: string): string[] {
+  return lookupCalls(file, text)
     .filter((ref) => ref.value !== `'${owner}'`)
-    .map(
-      (ref) => `${at(ref)} calls getRevealLineart(${ref.value}, …); pass the literal '${owner}'`,
-    );
+    .map((ref) => `${at(ref)} calls ${ref.lookup}(${ref.value}, …); pass the literal '${owner}'`);
 }
 
 const TYPESCRIPT_SOURCE = /\.tsx?(\.tmpl)*$/;
@@ -119,19 +126,19 @@ describe('identity art ownership', () => {
     expect(owners).toContain('undercover');
   });
 
-  it('names only the owning game’s line art folder', () => {
+  it('names only the owning game’s line art and card portrait folders', () => {
     const violations = ownedSources().flatMap(({ file, owner }) => [
-      ...references(file, LINEART_PATH)
+      ...references(file, REVEAL_FOLDER_PATH)
         .filter((ref) => ref.value !== owner)
-        .map((ref) => `${at(ref)} reads line art folder "${ref.value}", owner is "${owner}"`),
+        .map((ref) => `${at(ref)} reads reveal art folder "${ref.value}", owner is "${owner}"`),
       ...(TYPESCRIPT_SOURCE.test(file)
-        ? lineartCallViolations(file, fs.readFileSync(path.join(REPO_ROOT, file), 'utf8'), owner)
+        ? lookupCallViolations(file, fs.readFileSync(path.join(REPO_ROOT, file), 'utf8'), owner)
         : []),
     ]);
     expect(violations).toEqual([]);
   });
 
-  it('reads a getRevealLineart call however it is wrapped', () => {
+  it('reads an owned-lookup call however it is wrapped', () => {
     const wrapped = [
       'const own = getRevealLineart(',
       "  'werewolf',",
@@ -143,11 +150,17 @@ describe('identity art ownership', () => {
       ');',
       'const computed = getRevealLineart(gameId, id);',
       'const shadowed = getRevealLineart(werewolf, id);',
+      "const ownPortrait = getRevealPortrait('werewolf', id);",
+      'const borrowedPortrait = revealAssets.getRevealPortrait(',
+      "  'avalon',",
+      '  id,',
+      ');',
     ].join('\n');
-    expect(lineartCallViolations('probe.ts', wrapped, 'werewolf')).toEqual([
+    expect(lookupCallViolations('probe.ts', wrapped, 'werewolf')).toEqual([
       "probe.ts:5 calls getRevealLineart('undercover', …); pass the literal 'werewolf'",
       "probe.ts:9 calls getRevealLineart(gameId, …); pass the literal 'werewolf'",
       "probe.ts:10 calls getRevealLineart(werewolf, …); pass the literal 'werewolf'",
+      "probe.ts:12 calls getRevealPortrait('avalon', …); pass the literal 'werewolf'",
     ]);
   });
 
