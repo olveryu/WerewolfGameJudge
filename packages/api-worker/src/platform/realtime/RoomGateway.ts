@@ -61,6 +61,15 @@ export const MAX_PENDING_COMMANDS_PER_SOCKET = 16;
 
 const log = createLogger('RoomGateway');
 
+/** Reported by the runtime for a connection lost without a Close frame. */
+const ABNORMAL_CLOSURE_CODE = 1006;
+/** Codes Workers rejects in `close()`: reserved for local conditions, never sent in a frame. */
+const RESERVED_CLOSE_CODES: ReadonlySet<number> = new Set([1004, 1005, 1006, 1015]);
+
+function isSendableCloseCode(code: number): boolean {
+  return code >= 1000 && code <= 4999 && !RESERVED_CLOSE_CODES.has(code);
+}
+
 /** What makes a skipped delivery queryable; the socket supplies the user. */
 interface DeliveryContext {
   readonly messageType: RealtimeTrafficMessageType;
@@ -169,6 +178,25 @@ export class RoomGateway {
             this.#projectSnapshot(snapshot, readAttachment(socket).userId),
           );
     this.#reply(socket, JSON.stringify(response), { messageType: 'SYNC_RESULT' });
+  }
+
+  /**
+   * The peer sent a Close frame. A hibernatable socket must acknowledge it even with automatic
+   * close replies enabled (Workers WebSocket "Close behavior"); a sendable code and its reason are
+   * echoed, a reserved one is answered without a code. 1006 reports an abnormal disconnect: there
+   * is no Close frame to acknowledge. After our own close the call does nothing.
+   */
+  handleClose(socket: WebSocket, code: number, reason: string, wasClean: boolean): void {
+    log.info('websocket closed by peer', {
+      userId: readAttachment(socket).userId,
+      roomCode: this.#deps.readRoomIdentity()?.roomCode ?? null,
+      code,
+      reason,
+      wasClean,
+    });
+    if (code === ABNORMAL_CLOSURE_CODE) return;
+    if (isSendableCloseCode(code)) socket.close(code, reason);
+    else socket.close();
   }
 
   /** Run one COMMAND frame through the pipeline and answer only the sending socket. */

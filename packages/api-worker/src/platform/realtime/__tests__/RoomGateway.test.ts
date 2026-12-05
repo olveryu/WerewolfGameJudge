@@ -453,3 +453,33 @@ describe('RoomGateway delivery to a peer that left', () => {
     ).rejects.toThrow('send failed');
   });
 });
+
+describe('RoomGateway peer Close frame', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('echoes a sendable code and reason', async () => {
+    const socket = createSocketPair();
+    const { gateway } = createGateway([socket.server]);
+    await gateway.accept(socket.server, 'user-a', 1000);
+    const close = vi.spyOn(socket.server, 'close');
+
+    gateway.handleClose(socket.server, 4001, 'bye', true);
+
+    expect(close).toHaveBeenCalledExactlyOnceWith(4001, 'bye');
+  });
+
+  it('answers a reserved code without one and leaves an abnormal closure alone', async () => {
+    const socket = createSocketPair();
+    const { gateway } = createGateway([socket.server]);
+    await gateway.accept(socket.server, 'user-a', 1000);
+    const close = vi.spyOn(socket.server, 'close');
+
+    gateway.handleClose(socket.server, 1006, '', false);
+    expect(close).not.toHaveBeenCalled();
+
+    gateway.handleClose(socket.server, 1005, '', true);
+    expect(close).toHaveBeenCalledExactlyOnceWith();
+  });
+});
