@@ -56,7 +56,7 @@ describe('useRoomProfileController', () => {
     await waitFor(() => expect(kickSeat).toHaveBeenCalledWith(otherPlayer.seat));
   });
 
-  it('fails fast on a second profile gesture, naming the in-flight command', async () => {
+  it('throws on a second card pressed while the first command is in flight, naming it', async () => {
     let resolveKick!: (outcome: DispatchOutcome<typeof state>) => void;
     const kickSeat = vi.fn(
       () =>
@@ -72,11 +72,18 @@ describe('useRoomProfileController', () => {
       }),
     );
     act(() => result.current.open(otherPlayer));
-    // Both presses land on the same rendered card before the close re-renders.
-    const { kick } = result.current;
-    act(() => kick(otherPlayer.seat));
+    act(() => result.current.kick(otherPlayer.seat));
+    expect(result.current.selection).toBeNull();
 
-    const second = (): void => kick(otherPlayer.seat);
+    // The card closed on submit and nothing gates opening another one (the reachable path).
+    const thirdPlayer: RoomProfileTarget = {
+      seat: 5,
+      occupant: { kind: 'human', userId: 'user-third' },
+      rosterName: '第三位玩家',
+    };
+    act(() => result.current.open(thirdPlayer));
+    const { kick } = result.current;
+    const second = (): void => kick(thirdPlayer.seat);
     expect(second).toThrow(RoomOperationConflictError);
     expect(second).toThrow(
       'Room operation "移出" (actionKey kick) is in progress while requesting "移出"',
