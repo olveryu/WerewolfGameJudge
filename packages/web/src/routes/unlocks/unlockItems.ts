@@ -47,7 +47,7 @@ function categoryCatalog(
     case 'effect':
       return ROLE_REVEAL_EFFECT_IDS.map((id) => ({
         id,
-        displayName: productUi.getRevealEffectPresentation(id).label,
+        displayName: productUi.getPetPresentation(id).label,
       }));
     case 'seatAnimation':
       return SEAT_ANIMATION_IDS.map((id) => ({

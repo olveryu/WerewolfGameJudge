@@ -134,7 +134,7 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
 
   const heroEffectId: RevealEffectSelectionId =
     selectedEffect ?? effectGrid.find((item) => item.isActive)?.id ?? 'none';
-  const heroEffectPresentation = productUi.getRevealEffectPresentation(heroEffectId);
+  const heroEffectPresentation = productUi.getPetPresentation(heroEffectId);
   const isConcreteEffect = heroEffectId !== 'none' && heroEffectId !== 'random';
   const heroEffectRarity: Rarity | null = isConcreteEffect ? getItemRarity(heroEffectId) : null;
   const heroEffectUnlocked =

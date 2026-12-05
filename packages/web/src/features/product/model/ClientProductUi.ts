@@ -3,12 +3,12 @@ import { AVATAR_IDS, HAND_DRAWN_AVATAR_IDS } from '@game-judge/game-engine/produ
 
 import type {
   GameProductUiContribution,
-  RevealEffectPresentation,
+  PetPresentation,
 } from '@/features/product/model/GameProductUi';
 
 export interface ClientProductUi {
   readonly getAvatarDisplayName: (avatarId: string) => string;
-  readonly getRevealEffectPresentation: (effectId: string) => RevealEffectPresentation;
+  readonly getPetPresentation: (effectId: string) => PetPresentation;
 }
 
 const AVATAR_ID_SET: ReadonlySet<string> = new Set(AVATAR_IDS);
@@ -37,7 +37,7 @@ function resolveSingle<T>(
 }
 
 /**
- * Composes the games' contributions: every hand-drawn avatar and reveal effect must have exactly
+ * Composes the games' contributions: every hand-drawn avatar and seat pet must have exactly
  * one owning game; generated avatars are named by the product catalog itself.
  */
 export function createClientProductUi(
@@ -52,11 +52,11 @@ export function createClientProductUi(
             `avatar ${avatarId}`,
           )
         : getGeneratedAvatarDisplayName(avatarId),
-    getRevealEffectPresentation: (effectId) =>
+    getPetPresentation: (effectId) =>
       resolveSingle(
         contributions,
-        (contribution) => contribution.getRevealEffectPresentation(effectId),
-        `reveal effect ${effectId}`,
+        (contribution) => contribution.getPetPresentation(effectId),
+        `pet ${effectId}`,
       ),
   };
 }

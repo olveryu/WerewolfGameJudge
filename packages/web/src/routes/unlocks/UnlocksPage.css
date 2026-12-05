@@ -193,15 +193,6 @@
   overflow-wrap: anywhere;
 }
 
-.unlocks-thumb-icon {
-  color: var(--color-text);
-  font-size: var(--size-icon-xl);
-}
-
-.unlocks-thumb-icon[data-locked='true'] {
-  color: var(--color-text-muted);
-}
-
 .unlocks-cell-badge {
   position: absolute;
   right: calc(-1 * var(--border-width));

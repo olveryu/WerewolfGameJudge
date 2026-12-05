@@ -41,7 +41,7 @@ vi.mock('@/features/product/loadClientProductUi', () => {
   };
   const productUi = Promise.resolve({
     getAvatarDisplayName: unused,
-    getRevealEffectPresentation: unused,
+    getPetPresentation: unused,
   });
   return { loadClientProductUi: () => productUi };
 });

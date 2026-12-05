@@ -3,14 +3,13 @@ import type { GameProductUiContribution } from '@/features/product/model/GamePro
 
 const werewolfContribution: GameProductUiContribution = {
   getAvatarDisplayName: (id) => (id === 'wolf' ? '狼人' : null),
-  getRevealEffectPresentation: (id) =>
+  getPetPresentation: (id) =>
     id === 'roulette'
       ? {
           id: 'roulette',
-          label: '轮盘',
+          label: '骰灵',
           icon: 'radio-button-on-outline',
-          shortDescription: '自动旋转',
-          petName: '骰灵',
+          description: '装备后座位旁出现骰灵',
         }
       : null,
 };
@@ -23,24 +22,24 @@ describe('createClientProductUi', () => {
     expect(productUi.getAvatarDisplayName('genR001')).toBe('人像 001');
   });
 
-  it('resolves game-owned avatar and reveal-effect presentation', () => {
+  it('resolves game-owned avatar and pet presentation', () => {
     const productUi = createClientProductUi([werewolfContribution]);
 
     expect(productUi.getAvatarDisplayName('wolf')).toBe('狼人');
-    expect(productUi.getRevealEffectPresentation('roulette').label).toBe('轮盘');
+    expect(productUi.getPetPresentation('roulette').label).toBe('骰灵');
   });
 
   it('fails fast for missing or duplicate game owners', () => {
     const missing = createClientProductUi([
       {
         getAvatarDisplayName: () => null,
-        getRevealEffectPresentation: () => null,
+        getPetPresentation: () => null,
       },
     ]);
     const duplicate = createClientProductUi([werewolfContribution, werewolfContribution]);
 
-    expect(() => missing.getRevealEffectPresentation('roulette')).toThrow(
-      'Expected exactly one product UI owner for reveal effect roulette',
+    expect(() => missing.getPetPresentation('roulette')).toThrow(
+      'Expected exactly one product UI owner for pet roulette',
     );
     expect(() => duplicate.getAvatarDisplayName('wolf')).toThrow(
       'Expected exactly one product UI owner for avatar wolf',

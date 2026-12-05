@@ -16,7 +16,7 @@ const COSMETIC_TABS: readonly { readonly key: CosmeticTab; readonly label: strin
   { key: 'frame', label: '框' },
   { key: 'flair', label: '装饰' },
   { key: 'nameStyle', label: '名字' },
-  { key: 'effect', label: '特效' },
+  { key: 'effect', label: '宠物' },
   { key: 'seatAnimation', label: '入座' },
 ];
 

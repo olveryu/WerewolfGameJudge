@@ -24,7 +24,7 @@ function createParams(): Parameters<typeof useAppearanceSave>[0] {
     heroEffectId: 'none',
     heroEffectUnlocked: true,
     heroEffectIsEquipped: false,
-    heroEffectOptionLabel: '无',
+    heroEffectOptionLabel: '不带宠物',
     updateProfile: vi.fn().mockResolvedValue(undefined),
     uploadAvatar: vi.fn().mockResolvedValue('uploaded'),
     refreshUser: vi.fn().mockResolvedValue(undefined),

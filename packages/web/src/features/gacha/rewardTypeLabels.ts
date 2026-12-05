@@ -7,5 +7,5 @@ export const REWARD_TYPE_LABELS: Readonly<Record<RewardType, string>> = {
   seatFlair: '座位装饰',
   seatAnimation: '入座动画',
   nameStyle: '名称样式',
-  roleRevealEffect: '翻牌特效',
+  roleRevealEffect: '宠物',
 };
