@@ -420,21 +420,28 @@ appTest.describe('Visual — fixed-state rooms', () => {
 });
 
 /**
+ * Bound for 知道了 to unlock after the full-motion first view: the whole ~5s entrance plays (it
+ * cannot be skipped) after the line art decodes; the default 5s expect timeout cannot cover it.
+ */
+const FULL_MOTION_REVEAL_UNLOCK_TIMEOUT_MS = 15_000;
+
+/**
  * Opens the host's own identity reveal through 查看身份 and its question, and waits for its dwell
- * frame: 知道了 unlocks once the entrance has played (under reduced motion, the 200ms fade; a
- * first view also waits for its line art to decode).
+ * frame: 知道了 unlocks once the entrance has played (under reduced motion, the 200ms fade; at full
+ * motion, the whole sequence; a first view also waits for its line art to decode).
  */
 async function openIdentityReveal(
   page: Page,
   question: '查看身份？' | '查看词卡？',
   dialogTestId: string,
+  { unlockTimeout }: { readonly unlockTimeout?: number } = {},
 ): Promise<void> {
   await (await new RoomPage(page).viewIdentityButton()).click();
   await pressPromptButton(page, { title: question, buttonIndex: 1, buttonLabel: '查看' });
   await expect(page.getByTestId(dialogTestId)).toBeVisible();
   const confirm = page.getByTestId(TESTIDS.roleCardConfirmButton);
   await expect(confirm).toHaveText('知道了');
-  await expect(confirm).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(confirm).not.toHaveAttribute('aria-disabled', 'true', { timeout: unlockTimeout });
   // The question's 查看 tap leaves the pointer over the reveal; park it so 知道了 shows no hover.
   await page.mouse.move(0, 0);
 }
@@ -444,6 +451,16 @@ appTest.describe('Visual — identity reveal dwell frames', () => {
     await enterWerewolfFixtureRoom(app.page, werewolfAvengerViewingFixture('first'));
     await openIdentityReveal(app.page, '查看身份？', TESTIDS.roleCardModal);
     await expectPage(app.page, 'reveal-werewolf-avenger-first', { scrollDriven: true });
+  });
+
+  // The suite runs with reduced motion; this frame is where the full-motion sequence comes to rest.
+  appTest('werewolf avenger, first view at full motion', async ({ app }) => {
+    await app.page.emulateMedia({ reducedMotion: 'no-preference' });
+    await enterWerewolfFixtureRoom(app.page, werewolfAvengerViewingFixture('first'));
+    await openIdentityReveal(app.page, '查看身份？', TESTIDS.roleCardModal, {
+      unlockTimeout: FULL_MOTION_REVEAL_UNLOCK_TIMEOUT_MS,
+    });
+    await expectPage(app.page, 'reveal-werewolf-avenger-first-full', { scrollDriven: true });
   });
 
   appTest('werewolf avenger, review', async ({ app }) => {
