@@ -120,30 +120,6 @@ function reveal(state: UndercoverState, role: UndercoverRole, context = user()):
 }
 
 describe('Undercover authoritative engine', () => {
-  it('records each eligible terminal review once and clears it on restart', () => {
-    const active = ongoing(2);
-    if (active.round === null) throw new Error('Expected round');
-    const roundId = active.round.roundId;
-    const command = { type: 'undercover.review.complete', roundId } as const;
-    expect(undercoverEngine.decide(active, command, user()).kind).toBe('reject');
-    const ended = reveal(reveal(reveal(active, 'blank'), 'undercover'), 'undercover');
-    expect(undercoverEngine.decide(ended, command, user('spectator')).kind).toBe('reject');
-    expect(undercoverEngine.decide(ended, command, user('host', 2)).kind).toBe('reject');
-    expect(undercoverEngine.decide(ended, { ...command, roundId: 'stale' }, user()).kind).toBe(
-      'reject',
-    );
-    const hostComplete = dispatch(ended, command);
-    const playerComplete = dispatch(hostComplete, command, user('u1'));
-    const completed = dispatch(playerComplete, command, user('u1'));
-    expect(completed.reviewCompletedUserIds).toEqual(['host', 'u1']);
-    expect(
-      UNDERCOVER_STATE_CODEC.parse(JSON.parse(JSON.stringify(completed))).reviewCompletedUserIds,
-    ).toEqual(['host', 'u1']);
-    const reset = dispatch(completed, { type: 'undercover.game.restart', roundId, wasEnded: true });
-    expect(reset.reviewCompletedUserIds).toEqual([]);
-    expect(undercoverEngine.decide(reset, command, user()).kind).toBe('reject');
-  });
-
   it('resets each round atomically while rejecting stale, unauthorized and changed completion requests', () => {
     const preparing = prepare();
     if (preparing.phase !== 'preparing') throw new Error('Expected preparation');

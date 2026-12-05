@@ -144,11 +144,6 @@ export function parseFibState(value: unknown): FibState {
     numberOfPlayers: parseInteger(raw.numberOfPlayers, 'FibState.numberOfPlayers'),
     roster: parseRoomRoster(raw.roster, 'FibState.roster'),
     usedWords: parseArray(raw.usedWords, 'FibState.usedWords', parseNonEmptyString),
-    reviewCompletedUserIds: parseArray(
-      raw.reviewCompletedUserIds,
-      'FibState.reviewCompletedUserIds',
-      parseNonEmptyString,
-    ),
   };
 
   switch (raw.phase) {

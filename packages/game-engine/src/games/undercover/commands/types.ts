@@ -19,7 +19,6 @@ export type UndercoverPublicCommand =
   | { readonly type: 'undercover.round.retry'; readonly roundId: string }
   | { readonly type: 'undercover.round.allowRepeated'; readonly roundId: string }
   | { readonly type: 'undercover.role.viewed'; readonly roundId: string }
-  | { readonly type: 'undercover.review.complete'; readonly roundId: string }
   | { readonly type: 'undercover.game.begin'; readonly roundId: string }
   | { readonly type: 'undercover.bots.markAllBotsViewed'; readonly roundId: string }
   | { readonly type: 'undercover.round.reveal'; readonly roundId: string; readonly seat: number }
