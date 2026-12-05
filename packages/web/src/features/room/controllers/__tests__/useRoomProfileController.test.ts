@@ -1,7 +1,9 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 
+import { RoomOperationConflictError } from '@/features/room/controllers/roomOperationConflict';
 import { useRoomProfileController } from '@/features/room/controllers/useRoomProfileController';
 import type { RoomProfileTarget } from '@/features/room/model/RoomCapabilities';
+import type { DispatchOutcome } from '@/platform/realtime/types';
 import { successfulRoomCommand, testRoomState } from '@/test-utils/roomCommand';
 
 const state = testRoomState('werewolf');
@@ -52,6 +54,39 @@ describe('useRoomProfileController', () => {
 
     expect(result.current.selection).toBeNull();
     await waitFor(() => expect(kickSeat).toHaveBeenCalledWith(otherPlayer.seat));
+  });
+
+  it('fails fast on a second profile gesture, naming the in-flight command', async () => {
+    let resolveKick!: (outcome: DispatchOutcome<typeof state>) => void;
+    const kickSeat = vi.fn(
+      () =>
+        new Promise<DispatchOutcome<typeof state>>((resolve) => {
+          resolveKick = resolve;
+        }),
+    );
+    const { result } = renderHook(() =>
+      useRoomProfileController({
+        myUserId: 'user-self',
+        kickSeat,
+        leaveSeat: async () => successfulRoomCommand(state, 'leave-unused'),
+      }),
+    );
+    act(() => result.current.open(otherPlayer));
+    // Both presses land on the same rendered card before the close re-renders.
+    const { kick } = result.current;
+    act(() => kick(otherPlayer.seat));
+
+    const second = (): void => kick(otherPlayer.seat);
+    expect(second).toThrow(RoomOperationConflictError);
+    expect(second).toThrow(
+      'Room operation "移出" (actionKey kick) is in progress while requesting "移出"',
+    );
+
+    await waitFor(() => expect(kickSeat).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      resolveKick(successfulRoomCommand(state, 'kick-done'));
+      await Promise.resolve();
+    });
   });
 
   it('fails fast when an action does not match the selected profile', () => {
