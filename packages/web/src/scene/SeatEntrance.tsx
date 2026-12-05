@@ -1,6 +1,6 @@
 import './seatEntrance.css';
 
-import { type RefObject, use, useEffect, useRef } from 'react';
+import { type RefObject, use, useCallback, useEffect, useRef } from 'react';
 
 import { resolveCssLength } from '@/scene/cssLength';
 import {
@@ -13,7 +13,7 @@ import {
 import { sceneStagePromise } from '@/scene/sceneStagePromise';
 import { offsetInHost } from '@/scene/SeatDecoration';
 import type { EntranceHandle } from '@/scene/stageEntrance';
-import { watchSeatGeometry } from '@/scene/watchSeatGeometry';
+import { type SeatGeometryBinding, useSeatGeometry } from '@/scene/useSeatGeometry';
 
 interface SeatEntranceProps {
   spec: EntranceSpec;
@@ -139,7 +139,7 @@ export function SeatEntrance({
   const stage = use(sceneStagePromise());
   const handleRef = useRef<EntranceHandle | null>(null);
 
-  useEffect(() => {
+  const mount = useCallback((): SeatGeometryBinding => {
     const tile = tileRef.current;
     const host = hostRef.current;
     const avatar = avatarRef.current;
@@ -164,24 +164,31 @@ export function SeatEntrance({
       },
       effectScale,
     );
-    const align = () => handle.setGeometry(measureEntrance(tile, host, avatar));
-    const stopWatching = watchSeatGeometry([tile, avatar], host, align);
-    align();
     handleRef.current = handle;
+    // The hook aligns right after `mount` returns, in the same Effect; a play draws
+    // nothing until the handle has geometry, so starting it first shows nothing unaligned.
     handle.play();
-    return () => {
-      clearTimeout(replay);
-      stopWatching();
-      handleRef.current = null;
-      handle.destroy();
-      clearPose(avatar);
-      ghostHost.replaceChildren();
+    return {
+      elements: [tile, avatar],
+      host,
+      align: () => handle.setGeometry(measureEntrance(tile, host, avatar)),
+      dispose: () => {
+        clearTimeout(replay);
+        handleRef.current = null;
+        handle.destroy();
+        clearPose(avatar);
+        ghostHost.replaceChildren();
+      },
     };
   }, [stage, spec, tileRef, hostRef, avatarRef, ghostHostRef, onActiveChange, effectScale]);
+  useSeatGeometry(mount);
 
+  // Keyed on `mount`: every re-mount creates a fresh handle that must receive the current opacity.
   useEffect(() => {
-    handleRef.current?.setOpacity(opacity);
-  }, [stage, spec, onActiveChange, opacity]);
+    const handle = handleRef.current;
+    if (!handle) throw new Error('SeatEntrance handle is not mounted');
+    handle.setOpacity(opacity);
+  }, [mount, opacity]);
 
   return null;
 }

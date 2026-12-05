@@ -1,4 +1,4 @@
-import { type RefObject, use, useEffect, useRef, useState } from 'react';
+import { type RefObject, use, useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   AVATAR_FRAME_OVERFLOW,
@@ -9,7 +9,7 @@ import {
 } from '@/scene/decoration';
 import { sceneStagePromise } from '@/scene/sceneStagePromise';
 import type { DecorationHandle, SeatRect } from '@/scene/stage';
-import { watchSeatGeometry } from '@/scene/watchSeatGeometry';
+import { type SeatGeometryBinding, useSeatGeometry } from '@/scene/useSeatGeometry';
 
 interface SeatDecorationProps {
   /** Resident decorations of one seat, back to front (e.g. frame, flair, pet). */
@@ -133,7 +133,7 @@ export function SeatDecoration({
   const handles = useRef(new Map<DecorationSpec, DecorationHandle>());
   if (failure) throw failure;
 
-  useEffect(() => {
+  const mount = useCallback((): SeatGeometryBinding => {
     const tile = tileRef.current;
     const host = hostRef.current;
     if (!tile || !host) {
@@ -146,28 +146,31 @@ export function SeatDecoration({
     }));
     const byDecoration = handles.current;
     for (const { decoration, handle } of mounted) byDecoration.set(decoration, handle);
-    const align = () => {
-      const rect = measureTile(tile, host);
-      for (const { anchor, handle } of mounted) handle.setRect(anchorRect(anchor, rect, tile));
-    };
-    const stopWatching = watchSeatGeometry([tile], host, align);
-    align();
-    return () => {
-      stopWatching();
-      byDecoration.clear();
-      for (const { handle } of mounted) handle.destroy();
+    return {
+      elements: [tile],
+      host,
+      align: () => {
+        const rect = measureTile(tile, host);
+        for (const { anchor, handle } of mounted) handle.setRect(anchorRect(anchor, rect, tile));
+      },
+      dispose: () => {
+        byDecoration.clear();
+        for (const { handle } of mounted) handle.destroy();
+      },
     };
   }, [stage, decorations, tileRef, hostRef]);
+  useSeatGeometry(mount);
 
+  // Keyed on `mount`: every re-mount creates fresh handles that must receive the current state.
   useEffect(() => {
     for (const handle of handles.current.values()) handle.setOpacity(opacity);
-  }, [decorations, opacity]);
+  }, [mount, opacity]);
 
   useEffect(() => {
     for (const [decoration, handle] of handles.current) {
       handle.setSuspended(suspended.has(decoration));
     }
-  }, [decorations, suspended]);
+  }, [mount, suspended]);
 
   return null;
 }
