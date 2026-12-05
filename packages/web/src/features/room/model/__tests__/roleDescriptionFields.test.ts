@@ -29,4 +29,12 @@ describe('toRoleDescriptionFields', () => {
     const fields = toRoleDescriptionFields({ skill: '技', restriction: '限', winCondition: '赢' });
     expect(fields.map((field) => field.tone)).toEqual(['default', 'warning', 'success']);
   });
+
+  it('places the first-night section last, after the win condition', () => {
+    const fields = toRoleDescriptionFields({ firstNight: '夜', winCondition: '赢' });
+    expect(fields.map((field) => [field.label, field.icon, field.tone])).toEqual([
+      ['胜利条件', 'trophy-outline', 'success'],
+      ['首夜信息', 'moon-outline', 'default'],
+    ]);
+  });
 });
