@@ -62,7 +62,7 @@ interface EffectHeroPreviewProps {
   readonly onEquipUnavailable: () => void;
 }
 
-/** The highlighted reveal effect: its pet or icon, description, rarity, preview and equip. */
+/** The highlighted reveal effect: its pet or icon, description, rarity and equip. */
 export function EffectHeroPreview({
   state,
   userId,
@@ -73,7 +73,6 @@ export function EffectHeroPreview({
   onEquipUnavailable,
 }: EffectHeroPreviewProps) {
   const { heroEffectId, heroEffectPresentation: presentation, heroEffectRarity } = state;
-  const canPreview = heroEffectId !== 'none' && heroEffectId !== 'random';
   const canEquip = state.heroEffectUnlocked && !state.heroEffectIsEquipped;
   const rarityColor = heroEffectRarity === null ? undefined : RARITY_VISUAL[heroEffectRarity].color;
   let equipLabel = '装备';
@@ -110,14 +109,6 @@ export function EffectHeroPreview({
           <p className="appearance-hero-muted">🐾 装备后座位出现{presentation.petName}</p>
         )}
         <div className="appearance-hero-actions">
-          <Button
-            variant="secondary"
-            size="sm"
-            aria-disabled={!canPreview}
-            onClick={canPreview ? state.handlePreviewEffect : state.handlePreviewEffectUnavailable}
-          >
-            预览动画
-          </Button>
           <Button
             variant={state.heroEffectIsEquipped ? 'secondary' : 'primary'}
             size="sm"

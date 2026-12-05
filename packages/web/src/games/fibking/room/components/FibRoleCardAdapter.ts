@@ -9,6 +9,7 @@
  */
 import type { FibRole, FibRoundView } from '@game-judge/game-engine/games/fibking/public';
 
+import type { IdentityRevealDialogProps } from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import type {
   DescriptionField,
   RevealAlignment,
@@ -17,6 +18,7 @@ import type {
 import { formatRoomSeat } from '@/features/room/model/RoomSeatDataSource';
 import { TESTIDS } from '@/testids';
 
+import { getRevealArt } from '../../assets/revealArt';
 import { getRolePortrait } from '../../assets/roleAvatars';
 import { FIB_DEFINITION_LABELS, getFibRoleName } from '../fibRoomAdapter';
 import { formatFibWordPinyin } from '../formatFibWordPinyin';
@@ -84,16 +86,8 @@ export function toFibRolePreviewData(role: FibRole): RevealRoleData {
   };
 }
 
-export function toFibRevealRoleData(view: FibRoundView): RevealRoleData {
-  const isSpectator = view.phase !== 'ended' && view.viewerRole === null;
-  const roleName =
-    view.phase === 'ended'
-      ? '公开结果'
-      : view.viewerRole === null
-        ? '观战视角'
-        : getFibRoleName(view.viewerRole);
-  const eyebrow = view.phase === 'ended' ? '本轮结果' : isSpectator ? '本轮题目' : '你的身份';
-
+/** 本轮的说明与公开信息：开牌技能框与公开视图共用同一组字段。 */
+function toFibRoundFields(view: FibRoundView): readonly DescriptionField[] {
   const fields: DescriptionField[] = [
     { label: '角色说明', content: getRoleInstruction(view), icon: 'information-circle-outline' },
     {
@@ -133,43 +127,49 @@ export function toFibRevealRoleData(view: FibRoundView): RevealRoleData {
     assignments.push('其余座位 · 瞎掰王');
   }
   fields.push({ label: '公开身份', content: assignments.join('；'), icon: 'people-outline' });
+  return fields;
+}
 
+/**
+ * 公开视图（RoleIntroSheet）：观战者的「观战视角」与结束阶段的「公开结果」。不是本人开牌，
+ * 没有线稿；结束阶段的在座玩家仍带着自己的立绘与阵营色。
+ */
+export function toFibPublicViewData(view: FibRoundView): RevealRoleData {
+  const isEnded = view.phase === 'ended';
+  if (!isEnded && view.viewerRole !== null) {
+    throw new Error('[FAIL-FAST] FibKing public view is for spectators and the ended round');
+  }
   return {
     id: 'fibking-identity',
-    name: roleName,
+    name: isEnded ? '公开结果' : '观战视角',
     alignment: getAlignment(view),
     portrait: view.viewerRole === null ? null : getRolePortrait(view.viewerRole),
-    factionName: eyebrow,
-    description: fields,
+    factionName: isEnded ? '本轮结果' : '本轮题目',
+    description: toFibRoundFields(view),
   };
 }
 
 /**
- * Animator 计数池（身份查看协议）：只有种类与计数——大聪明 1、老实人 1、
- * 其余为瞎掰王。不含任何座位信息，零泄密。
+ * 本人开牌：在座玩家的身份、线稿与卡内场景，左栏是本轮词语。开牌只从进行中的一轮打开；
+ * 开着时本轮结束，卡照旧显示自己的身份直到收起。
  */
-export function getFibRevealRolePool(playerCount: number): readonly RevealRoleData[] {
-  const pool: RevealRoleData[] = [
-    {
-      id: 'fibking-guesser',
-      name: getFibRoleName('guesser'),
-      alignment: 'god',
-      portrait: getRolePortrait('guesser'),
-    },
-    {
-      id: 'fibking-honest',
-      name: getFibRoleName('honest'),
-      alignment: 'villager',
-      portrait: getRolePortrait('honest'),
-    },
-  ];
-  for (let index = 0; index < playerCount - 2; index += 1) {
-    pool.push({
-      id: 'fibking-fibber',
-      name: getFibRoleName('fibber'),
-      alignment: 'wolf',
-      portrait: getRolePortrait('fibber'),
-    });
+export function toFibIdentityReveal(
+  view: FibRoundView,
+): Pick<IdentityRevealDialogProps, 'role' | 'art' | 'face'> {
+  const role = view.viewerRole;
+  if (role === null) {
+    throw new Error('[FAIL-FAST] FibKing identity reveal needs a seated viewer');
   }
-  return pool;
+  const portrait = getRolePortrait(role);
+  return {
+    role: {
+      id: `fibking-${role}`,
+      name: getFibRoleName(role),
+      alignment: getFibRoleAlignment(role),
+      portrait,
+      description: toFibRoundFields(view),
+    },
+    art: getRevealArt(role),
+    face: { kind: 'role', portrait, detail: { label: '本轮词语', value: view.word } },
+  };
 }

@@ -21,8 +21,12 @@ import { TESTIDS } from '@/testids';
 
 import type { FibRoomSession } from '../model/FibRoomSession';
 import { FibRules } from '../screens/FibRulesScreen';
-import { FibIdentityModal } from './components/FibIdentityModal';
-import { isFibRole, toFibRolePreviewData } from './components/FibRoleCardAdapter';
+import { FibIdentityReveal } from './components/FibIdentityReveal';
+import {
+  isFibRole,
+  toFibPublicViewData,
+  toFibRolePreviewData,
+} from './components/FibRoleCardAdapter';
 import { FibRoomSummary } from './components/FibRoomSummary';
 import { createFibBoardInfoSections } from './fibRoomAdapter';
 import { useFibRoomState } from './hooks/useFibRoomState';
@@ -53,6 +57,8 @@ function FibRoomContent(
   // BoardInfo 角色预览（纯展示状态）：只显示种类说明，不走身份查看协议。
   const [previewRole, setPreviewRole] = useState<FibRole | null>(null);
   const rolePreview = useOverlayContent(previewRole);
+  // The public round (spectator / ended): leaves showing the round it showed.
+  const publicView = useOverlayContent(screen.isPublicViewOpen ? screen.roundView : null);
   const [information, setInformation] = useState<RoomInformation>(null);
   const hasStarted = screen.phase === 'ongoing' || screen.phase === 'ended';
   const board = (
@@ -137,24 +143,21 @@ function FibRoomContent(
             }
             onClose={() => setInformation(null)}
           />
-          <FibIdentityModal
-            view={screen.roleViewing.isOpen ? screen.roundView : null}
-            effectType={screen.isBotTakeoverActive ? null : screen.equippedRevealEffect}
-            shouldPlay={screen.roleViewing.shouldPlayAnimation}
-            allRoles={screen.identityAllRoles}
-            remainingCards={screen.roleViewing.remainingCards}
-            requireConfirmation
-            confirmDisabled={screen.roleViewing.isConfirmationDisabled}
-            onClose={screen.roleViewing.close}
+          <FibIdentityReveal
+            viewing={screen.roleViewing}
+            view={screen.roundView}
+            seat={screen.effectiveSeat}
           />
-          <FibIdentityModal
-            view={screen.isPublicViewOpen ? screen.roundView : null}
-            effectType={null}
-            shouldPlay={false}
-            allRoles={screen.identityAllRoles}
-            remainingCards={0}
-            onClose={screen.closePublicView}
-          />
+          {publicView.content !== null && (
+            <RoleIntroSheet
+              open={publicView.open}
+              onExitComplete={publicView.onExitComplete}
+              role={toFibPublicViewData(publicView.content)}
+              onClose={screen.closePublicView}
+              testId={TESTIDS.fibIdentityModal}
+              nameTestId={TESTIDS.fibIdentityRole}
+            />
+          )}
           {rolePreview.content !== null && (
             <RoleIntroSheet
               open={rolePreview.open}

@@ -1,7 +1,7 @@
 /**
  * AppDialog.Root keeps a dialog open when the confirmation that opened it is removed, and
  * changes nothing else: dismissible dialogs still close with Escape and outside interactions,
- * and the role reveal still closes only when its effect completes.
+ * and the identity reveal still closes only on the player's own 「知道了」.
  */
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
@@ -12,22 +12,24 @@ import { DecisionDialog } from '@/components/DecisionDialog';
 import { InfoSheet } from '@/components/InfoSheet';
 import { PanelDialog } from '@/components/PanelDialog';
 import { PickerSheet } from '@/components/PickerSheet';
-import { RoleCardDialog } from '@/features/room/components/RoleCard';
-import { RoleRevealAnimator } from '@/features/room/components/RoleRevealEffects/RoleRevealAnimator';
+import { IdentityRevealDialog } from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import { confirmAction } from '@/features/room/confirm';
 import { TESTIDS } from '@/testids';
 import { alertStore } from '@/utils/alert';
 import { debugLogStore } from '@/utils/debugLogStore';
 
-vi.mock('@/features/room/components/RoleRevealEffects/RevealEffectStage', () => ({
-  default: ({ effectProps }: { effectProps: { onComplete: () => void } }) => (
-    <button onClick={effectProps.onComplete}>finish effect</button>
-  ),
-  prefetchRevealEffect: vi.fn(),
-}));
-
-const ROLE = { id: 'seer', name: '预言家', alignment: 'god', portrait: null } as const;
-/** RoleRevealAnimator names its content `${testIDPrefix}-modal`; the others take this id. */
+const PORTRAIT = { gameType: 'werewolf', roleId: 'seer', url: '/portrait/seer.webp' } as const;
+const ROLE = {
+  id: 'seer',
+  name: '预言家',
+  alignment: 'god',
+  portrait: PORTRAIT,
+  description: [{ label: '主动技能', content: '每晚可查验一名玩家的阵营' }],
+} as const;
+const ART = {
+  lineart: { gameType: 'werewolf', assetId: 'seer', url: '/lineart/seer.webp' },
+  background: { gameType: 'werewolf', assetId: 'god', url: '/bg/god.webp' },
+} as const;
 const CONTENT_ID = 'cascade-modal';
 
 type Close = () => void;
@@ -41,13 +43,20 @@ interface Case {
 
 const CASES: readonly Case[] = [
   {
-    name: 'RoleRevealAnimator',
+    name: 'IdentityRevealDialog',
     render: (onClose) => (
-      <RoleRevealAnimator
-        effectType="tarot"
+      <IdentityRevealDialog
+        open
+        entrance="review"
         role={ROLE}
-        onComplete={onClose}
-        testIDPrefix="cascade"
+        art={ART}
+        face={{ kind: 'role', portrait: PORTRAIT, detail: { label: '阵营', value: '好人阵营' } }}
+        gameType="werewolf"
+        seat={0}
+        acknowledgeBlocked={false}
+        onAcknowledge={onClose}
+        onExitComplete={() => undefined}
+        testIds={{ dialog: CONTENT_ID, name: 'cascade-name' }}
       />
     ),
     escape: false,
@@ -85,20 +94,6 @@ const CASES: readonly Case[] = [
       <InfoSheet open title="详情" onClose={onClose} testId={CONTENT_ID}>
         内容
       </InfoSheet>
-    ),
-    escape: true,
-    outside: true,
-  },
-  {
-    name: 'RoleCardDialog',
-    render: (onClose) => (
-      <RoleCardDialog
-        open
-        onExitComplete={() => undefined}
-        role={ROLE}
-        onClose={onClose}
-        testId={CONTENT_ID}
-      />
     ),
     escape: true,
     outside: true,
@@ -251,14 +246,14 @@ describe('AppDialog.Root', () => {
     },
   );
 
-  it('ends the role reveal opened from the confirmation when its effect completes', async () => {
+  it('ends the identity reveal opened from the confirmation on its 「知道了」', async () => {
     const reveal = CASES[0];
     if (reveal === undefined) throw new Error('Missing reveal case');
     const { onClose, user } = await openFromConfirmation(reveal);
 
-    await user.click(screen.getByRole('button', { name: 'finish effect' }));
+    await user.click(screen.getByTestId(TESTIDS.roleCardConfirmButton));
 
     expect(onClose).toHaveBeenCalledOnce();
-    expect(screen.queryByTestId(CONTENT_ID)).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId(CONTENT_ID)).not.toBeInTheDocument());
   });
 });

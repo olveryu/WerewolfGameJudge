@@ -31,20 +31,29 @@ const revealLog = log.extend('IdentityReveal');
 /** How the reveal opens: frozen when it opens (`first` until the view is on record). */
 export type RevealEntrance = 'first' | 'review';
 
+/** The role card's one left-column row: its faction, or the round's word where that is the news. */
+export interface RevealDetail {
+  readonly label: string;
+  readonly value: string;
+}
+
 /**
  * The card face and left column: a role card, or the undercover word card (a civilian and the
  * undercover see the same card; the blank knows it is blank). `takeover` is the undercover card's
  * one extra row, shown while the viewer drives a bot's seat.
  */
 export type RevealFace =
-  | { readonly kind: 'role'; readonly portrait: RolePortraitImage }
+  | {
+      readonly kind: 'role';
+      readonly portrait: RolePortraitImage;
+      readonly detail: RevealDetail;
+    }
   | { readonly kind: 'undercoverWord'; readonly word: string; readonly takeover: boolean }
   | { readonly kind: 'undercoverBlank'; readonly takeover: boolean };
 
-/** The identity as the reveal draws it: the shared role data, its sections and faction required. */
+/** The identity as the reveal draws it: the shared role data, its sections required. */
 export type IdentityRevealRole = RevealRoleData & {
   readonly description: readonly DescriptionField[];
-  readonly factionName: string;
 };
 
 export interface IdentityRevealDialogProps {
@@ -104,7 +113,7 @@ function toFaceText(face: RevealFace, role: IdentityRevealRole, seat: number): F
         plate: role.name,
         title: role.name,
         glyph: null,
-        rows: [{ label: '阵营', value: role.factionName, emphasis: 'plain' }],
+        rows: [{ label: face.detail.label, value: face.detail.value, emphasis: 'plain' }],
       };
     case 'undercoverWord':
       return {

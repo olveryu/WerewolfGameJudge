@@ -1,7 +1,7 @@
 /**
  * colorUtils - pure color utility functions
  *
- * Provides lighten / darken operations on hex color values for theme-derived colors
+ * Provides lighten / alpha operations on hex color values for theme-derived colors
  * (e.g. faction glow / particle / gradient).
  * Pure functions; no dependencies; no React or services.
  */
@@ -31,12 +31,6 @@ function toHex(r: number, g: number, b: number): string {
 export function lighten(hex: string, amount: number): string {
   const [r, g, b] = parseHex(hex);
   return toHex(r + (255 - r) * amount, g + (255 - g) * amount, b + (255 - b) * amount);
-}
-
-/** Mix color toward black by the given amount (0–1) */
-export function darken(hex: string, amount: number): string {
-  const [r, g, b] = parseHex(hex);
-  return toHex(r * (1 - amount), g * (1 - amount), b * (1 - amount));
 }
 
 /** The color at `alpha` opacity (0–1) as `rgb(r g b / a%)`. */

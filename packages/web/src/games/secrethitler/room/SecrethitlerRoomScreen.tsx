@@ -17,7 +17,6 @@ import { DecisionDialog } from '@/components/DecisionDialog';
 import { PanelDialog } from '@/components/PanelDialog';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
-import { RevealRoleCardModal } from '@/features/room/components/RevealRoleCardModal';
 import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
 import { RoomAudioResumeDialog } from '@/features/room/components/RoomAudioResumeDialog';
 import { RoomBgmToggle } from '@/features/room/components/RoomBgmToggle';
@@ -48,6 +47,7 @@ import {
   secrethitlerVoteFailImage,
   secrethitlerVotePassImage,
 } from '../assets/secrethitlerVoteImages';
+import { SecrethitlerIdentityReveal } from '../components/SecrethitlerIdentityReveal';
 import { toRevealRoleData } from '../components/SecrethitlerRoleCardAdapter';
 import { SecrethitlerStatsPanel } from '../components/SecrethitlerStatsPanel';
 import { SecrethitlerRules } from '../screens/SecrethitlerRulesScreen';
@@ -212,16 +212,10 @@ function SecrethitlerRoomContent(
             visible={screen.audioResume.isDue}
             onContinue={screen.audioResume.continueGame}
           />
-          <RevealRoleCardModal
-            visible={screen.roleViewing.isOpen}
-            requireConfirmation
-            roleKey={screen.viewModel?.myIdentity ?? null}
-            toRoleData={toRevealRoleData}
-            allRoles={screen.roleCardAllRoles}
-            shouldPlay={screen.roleViewing.shouldPlayAnimation}
-            remainingCards={screen.roleViewing.remainingCards}
-            confirmDisabled={screen.roleViewing.isConfirmationDisabled}
-            onClose={screen.roleViewing.close}
+          <SecrethitlerIdentityReveal
+            viewing={screen.roleViewing}
+            identity={screen.viewModel?.myIdentity ?? null}
+            seat={screen.effectiveSeat}
           />
           {actionState.content !== null && (
             <SecrethitlerActionSheet

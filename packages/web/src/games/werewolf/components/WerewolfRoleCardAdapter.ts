@@ -16,12 +16,14 @@ import {
   type RoleId,
 } from '@game-judge/game-engine/games/werewolf/public';
 
+import type { IdentityRevealDialogProps } from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import type {
   DescriptionField,
   RevealAlignment,
   RevealRoleData,
 } from '@/features/room/model/RevealRoleData';
 import { toRoleDescriptionFields } from '@/features/room/model/roleDescriptionFields';
+import { getRevealArt } from '@/games/werewolf/assets/revealArt';
 import { getRolePortrait } from '@/games/werewolf/assets/roleAvatars';
 import { getFactionName } from '@/games/werewolf/components/roleDisplayUtils';
 
@@ -84,5 +86,29 @@ export function toRevealRoleData(
     portrait: getRolePortrait(displayId),
     description: fields.length > 0 ? fields : undefined,
     factionName: getFactionName(displayId),
+  };
+}
+
+/**
+ * The owner's own card in the identity reveal: the shown identity (a disguise reveals as the role
+ * it is shown as), its line art and scene, and the faction row.
+ */
+export function toWerewolfIdentityReveal(
+  roleId: RoleId,
+  seerLabel: number | undefined,
+): Pick<IdentityRevealDialogProps, 'role' | 'art' | 'face'> {
+  const data = toRevealRoleData(roleId, { seerLabel });
+  const description = toWerewolfDescriptionFields(data.displayId);
+  if (description.length === 0) {
+    throw new Error(`[FAIL-FAST] werewolf role ${data.displayId} has no card sections`);
+  }
+  return {
+    role: { ...data, description },
+    art: getRevealArt(data.displayId),
+    face: {
+      kind: 'role',
+      portrait: getRolePortrait(data.displayId),
+      detail: { label: '阵营', value: getFactionName(data.displayId) },
+    },
   };
 }

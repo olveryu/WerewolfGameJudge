@@ -108,7 +108,6 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, retry }: Appearan
   const scrollRootRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const userId = user?.id ?? GUEST_USER_ID;
-  const RevealEffectPreview = state.heroEffectPresentation.Preview;
 
   const pickFile = (event: ChangeEvent<HTMLInputElement>) => {
     const input = event.currentTarget;
@@ -194,12 +193,6 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, retry }: Appearan
         />
       )}
       <AvatarPreviewSheet state={state} productUi={productUi} userId={userId} />
-      {state.previewEffectId !== null && (
-        <RevealEffectPreview
-          effectId={state.previewEffectId}
-          onComplete={state.closeEffectPreview}
-        />
-      )}
     </div>
   );
 }

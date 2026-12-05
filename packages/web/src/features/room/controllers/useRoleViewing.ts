@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from '@/components/AppToaster';
 import { log } from '@/utils/logger';
 
-import { deriveRemainingRevealCards } from '../model/RevealRoleData';
+import type { RevealEntrance } from '../components/identityReveal/IdentityRevealDialog';
 
 const roleViewingLog = log.extend('RoleViewing');
 
@@ -25,9 +25,6 @@ export interface RoleViewingOptions {
   readonly identityKey: string | number | null;
   /** Whether the server already records a view for the effective seat. */
   readonly hasViewed: boolean;
-  readonly occupiedSeatCount: number;
-  /** Seats whose view is on the server record. */
-  readonly viewedSeatCount: number;
   /** Shared command lock; acknowledgement must wait for any active room operation. */
   readonly isSubmitting: boolean;
   /**
@@ -44,26 +41,26 @@ export interface RoleViewing {
   readonly isOpen: boolean;
   /** True between submit and server confirmation. */
   readonly isPending: boolean;
-  /** Frozen at open: play the first-view animation. */
-  readonly shouldPlayAnimation: boolean;
-  /** Frozen at open: cards still face-down for the reveal effect. */
-  readonly remainingCards: number;
+  /**
+   * Frozen at open: `first` plays the reveal, `review` shows the card at rest. It keeps its value
+   * after the card closes, so the closing reveal still knows which entrance it is leaving.
+   */
+  readonly entrance: RevealEntrance;
   /** Disable acknowledgement while another room command owns the single-flight lock. */
   readonly isConfirmationDisabled: boolean;
   readonly open: () => void;
   readonly close: () => void;
 }
 
-interface OpenCard {
-  readonly shouldPlayAnimation: boolean;
-  readonly remainingCards: number;
-}
-
-/** View state of one scope (effective seat + deal); `run` identifies the in-flight open. */
+/**
+ * View state of one scope (effective seat + deal); `run` identifies the in-flight open. `entrance`
+ * is the last open's, kept across a close and a scope change until the next open.
+ */
 interface ViewState {
   readonly scopeKey: string;
   readonly run: number;
-  readonly card: OpenCard | null;
+  readonly isOpen: boolean;
+  readonly entrance: RevealEntrance;
   readonly isPending: boolean;
 }
 
@@ -71,8 +68,6 @@ export function useRoleViewing({
   effectiveSeat,
   identityKey,
   hasViewed,
-  occupiedSeatCount,
-  viewedSeatCount,
   isSubmitting,
   submitViewed,
 }: RoleViewingOptions): RoleViewing {
@@ -80,15 +75,16 @@ export function useRoleViewing({
   const [view, setView] = useState<ViewState>({
     scopeKey,
     run: 0,
-    card: null,
+    isOpen: false,
+    entrance: 'review',
     isPending: false,
   });
   // A new scope closes the card and abandons an in-flight open (adjusting state on a prop change).
   if (view.scopeKey !== scopeKey) {
-    setView({ scopeKey, run: view.run + 1, card: null, isPending: false });
+    setView({ ...view, scopeKey, run: view.run + 1, isOpen: false, isPending: false });
   }
   const current = view.scopeKey === scopeKey ? view : null;
-  const card = current?.card ?? null;
+  const isOpen = current?.isOpen ?? false;
   const isPending = current?.isPending ?? false;
 
   const latestScope = useRef(scopeKey);
@@ -97,19 +93,19 @@ export function useRoleViewing({
   }, [scopeKey]);
 
   const close = useCallback(() => {
-    if (card === null || isPending || isSubmitting) return;
+    if (!isOpen || isPending || isSubmitting) return;
     if (hasViewed) {
-      setView((previous) => ({ scopeKey, run: previous.run + 1, card: null, isPending: false }));
+      setView((previous) => ({ ...previous, run: previous.run + 1, isOpen: false }));
       return;
     }
     const run = view.run + 1;
-    setView({ scopeKey, run, card, isPending: true });
+    setView((previous) => ({ ...previous, run, isPending: true }));
     void submitViewed().then(
       (confirmed) => {
         setView((previous) =>
           previous.scopeKey !== scopeKey || previous.run !== run
             ? previous
-            : { ...previous, card: confirmed ? null : previous.card, isPending: false },
+            : { ...previous, isOpen: previous.isOpen && !confirmed, isPending: false },
         );
       },
       (error: unknown) => {
@@ -125,7 +121,7 @@ export function useRoleViewing({
         );
       },
     );
-  }, [card, hasViewed, isPending, isSubmitting, scopeKey, submitViewed, view.run]);
+  }, [hasViewed, isOpen, isPending, isSubmitting, scopeKey, submitViewed, view.run]);
 
   const open = useCallback(() => {
     if (effectiveSeat === null) {
@@ -136,7 +132,7 @@ export function useRoleViewing({
     }
     // A second tap while the card is open or the confirmation is in flight
     // is the same request already being served; it is not an error.
-    if (card !== null || isPending || isSubmitting) return;
+    if (isOpen || isPending || isSubmitting) return;
     // The view-identity action declared its question and the viewer agreed; an identity that
     // changed while the question was open is not the one they agreed to see.
     if (latestScope.current !== scopeKey) {
@@ -145,28 +141,15 @@ export function useRoleViewing({
     }
     setView((previous) => ({
       ...previous,
-      card: {
-        shouldPlayAnimation: !hasViewed,
-        remainingCards: deriveRemainingRevealCards(occupiedSeatCount, viewedSeatCount),
-      },
+      isOpen: true,
+      entrance: hasViewed ? 'review' : 'first',
     }));
-  }, [
-    card,
-    effectiveSeat,
-    hasViewed,
-    identityKey,
-    isPending,
-    isSubmitting,
-    occupiedSeatCount,
-    scopeKey,
-    viewedSeatCount,
-  ]);
+  }, [effectiveSeat, hasViewed, identityKey, isOpen, isPending, isSubmitting, scopeKey]);
 
   return {
-    isOpen: card !== null,
+    isOpen,
     isPending,
-    shouldPlayAnimation: card?.shouldPlayAnimation ?? false,
-    remainingCards: card?.remainingCards ?? 0,
+    entrance: view.entrance,
     isConfirmationDisabled: isSubmitting || isPending,
     open,
     close,

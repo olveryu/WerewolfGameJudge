@@ -121,8 +121,6 @@ vi.mock('../hooks/useDecryptoRoomState', () => ({
     viewModel: getDecryptoViewModel(state, viewerSeat),
     shellModel: null,
     reviewOverlay: null,
-    roleCardAllRoles: [],
-    roleViewing: { isOpen: false, close: vi.fn(), shouldPlayAnimation: false, remainingCards: 4 },
     remainingSeconds: null,
     isOverdue: false,
     isHost,

@@ -58,9 +58,10 @@ export function IdentitySkillBox({
             className="identity-skill-section"
             data-rank={index === 0 ? 'main' : 'detail'}
             style={{ '--identity-reveal-section-order': index }}
+            data-testid={field.testID}
           >
             <SkillHeading field={field} />
-            <ul className="identity-skill-items">
+            <ul className="identity-skill-items" data-testid={field.contentTestID}>
               {splitSkillItems(field.content).map((item) => (
                 <li key={item}>{item}</li>
               ))}

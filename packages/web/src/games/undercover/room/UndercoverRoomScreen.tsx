@@ -22,7 +22,6 @@ import {
 } from '@/features/room/components/RoomInformationDialog';
 import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
-import { deriveRemainingRevealCards } from '@/features/room/model/RevealRoleData';
 import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
@@ -32,11 +31,11 @@ import { TESTIDS } from '@/testids';
 
 import type { UndercoverRoomSession } from '../model/UndercoverRoomSession';
 import { UndercoverRules } from '../screens/UndercoverRulesScreen';
+import { UndercoverIdentityReveal } from './components/UndercoverIdentityReveal';
 import {
   isUndercoverRole,
   toUndercoverRolePreviewData,
 } from './components/UndercoverRoleCardAdapter';
-import { UndercoverWordModal } from './components/UndercoverWordModal';
 import { useUndercoverRoomState } from './hooks/useUndercoverRoomState';
 import { formatUndercoverBlankMode } from './undercoverCopy';
 import { createUndercoverBoardInfoSections } from './undercoverRoomAdapter';
@@ -63,16 +62,8 @@ export function UndercoverRoomScreen(props: UndercoverRoomScreenProps) {
 function UndercoverRoomContent(
   props: UndercoverRoomScreenProps & { readonly entryController: RoomEntryController },
 ) {
-  const {
-    state,
-    shellModel,
-    controls,
-    isControlled,
-    equippedRevealEffect,
-    revealPool,
-    roleCounts,
-    reviewOverlay,
-  } = useUndercoverRoomState(props);
+  const { state, shellModel, controls, isControlled, roleCounts, reviewOverlay } =
+    useUndercoverRoomState(props);
   // BoardInfo 角色预览（纯展示状态）：只显示种类说明，不走身份查看协议。
   const [previewRole, setPreviewRole] = useState<UndercoverRole | null>(null);
   const rolePreview = useOverlayContent(previewRole);
@@ -214,25 +205,7 @@ function UndercoverRoomContent(
             }
             onClose={() => setInformation(null)}
           />
-          <UndercoverWordModal
-            card={controls.card}
-            effectType={isControlled ? null : equippedRevealEffect}
-            shouldPlay={
-              controls.card !== null &&
-              state.round !== null &&
-              !state.round.confirmedSeats.includes(controls.card.seat)
-            }
-            allRoles={revealPool}
-            remainingCards={deriveRemainingRevealCards(
-              getUndercoverOccupiedSeatCount(state),
-              state.round?.confirmedSeats.length ?? 0,
-            )}
-            isControlled={isControlled}
-            shouldConfirm={controls.shouldConfirm}
-            isSubmitting={controls.isSubmitting}
-            onClose={controls.closeCard}
-            onConfirm={controls.confirmCard}
-          />
+          <UndercoverIdentityReveal controls={controls} isControlled={isControlled} />
           {rolePreview.content !== null && (
             <RoleIntroSheet
               open={rolePreview.open}

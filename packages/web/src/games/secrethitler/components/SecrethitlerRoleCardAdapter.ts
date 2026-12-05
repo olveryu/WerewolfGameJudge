@@ -1,8 +1,10 @@
 /**
  * Secrethitler identity copy shared by the role card and the rules screen.
  */
+import type { IdentityRevealDialogProps } from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import type { DescriptionField, RevealRoleData } from '@/features/room/model/RevealRoleData';
 
+import { getRevealArt } from '../assets/revealArt';
 import { getRolePortrait } from '../assets/roleAvatars';
 
 export interface SecrethitlerRoleDetails {
@@ -64,12 +66,17 @@ export const SECRETHITLER_ROLE_DETAILS: readonly SecrethitlerRoleDetails[] = [
   },
 ];
 
-/** Converts one game identity into the shared role-card presentation model. */
-export function toRevealRoleData(identity: string): RevealRoleData {
+function getRoleDetails(identity: string): SecrethitlerRoleDetails {
   const role = SECRETHITLER_ROLE_DETAILS.find((candidate) => candidate.id === identity);
   if (role === undefined) {
     throw new Error(`[FAIL-FAST] Unknown Secret Hitler identity: ${identity}`);
   }
+  return role;
+}
+
+/** Converts one game identity into the shared role-card presentation model. */
+export function toRevealRoleData(identity: string): RevealRoleData {
+  const role = getRoleDetails(identity);
   return {
     id: role.id,
     name: role.name,
@@ -77,6 +84,22 @@ export function toRevealRoleData(identity: string): RevealRoleData {
     portrait: getRolePortrait(identity),
     factionName: role.factionName,
     description: role.description,
+  };
+}
+
+/** The owner's own card in the identity reveal: its sections, line art, scene and faction row. */
+export function toSecrethitlerIdentityReveal(
+  identity: string,
+): Pick<IdentityRevealDialogProps, 'role' | 'art' | 'face'> {
+  const role = getRoleDetails(identity);
+  return {
+    role: { ...toRevealRoleData(identity), description: role.description },
+    art: getRevealArt(identity),
+    face: {
+      kind: 'role',
+      portrait: getRolePortrait(identity),
+      detail: { label: '阵营', value: role.factionName },
+    },
   };
 }
 

@@ -9,10 +9,16 @@
 import {
   UNDERCOVER_ROLE_NAMES,
   type UndercoverRole,
+  type UndercoverWordCard,
 } from '@game-judge/game-engine/games/undercover/public';
 
+import type {
+  IdentityRevealDialogProps,
+  IdentityRevealRole,
+} from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import type { RevealAlignment, RevealRoleData } from '@/features/room/model/RevealRoleData';
 
+import { getRevealArt } from '../../assets/revealArt';
 import { getRolePortrait } from '../../assets/roleAvatars';
 
 const ROLE_ALIGNMENTS: Readonly<Record<UndercoverRole, RevealAlignment>> = {
@@ -64,4 +70,57 @@ export function toUndercoverRolePreviewData(role: UndercoverRole): RevealRoleDat
       { label: '胜利条件', content: description.winCondition, icon: 'trophy-outline' },
     ],
   };
+}
+
+/**
+ * 本人词卡的「玩法」：平民与卧底共用一份（他们不知道自己是哪边，卡上一个字都不能不同），
+ * 不放胜利条件（两边不同，放上去就等于告诉玩家自己是哪边）。白板知道自己是白板，拆自规则页原文。
+ */
+const UNDERCOVER_UNKNOWN_PLAY: IdentityRevealRole = {
+  id: 'undercover-word',
+  name: '你的词',
+  alignment: 'neutral',
+  portrait: null,
+  description: [
+    {
+      label: '玩法',
+      content:
+        '你不知道自己是平民还是卧底；轮流描述你的词，别直接说出来；听大家的描述，找出词和你不一样的人',
+      icon: 'information-circle-outline',
+    },
+  ],
+};
+
+const UNDERCOVER_BLANK_PLAY: IdentityRevealRole = {
+  id: 'undercover-blank',
+  name: '你是白板',
+  alignment: 'neutral',
+  portrait: null,
+  description: [
+    {
+      label: '玩法',
+      content: '没有词语，但知道自己是白板；根据其他人的描述寻找线索；争取留到最后',
+      icon: 'information-circle-outline',
+    },
+  ],
+};
+
+/**
+ * 本人词卡开牌：平民与卧底同一张卡、同一线稿与场景，只有词不同；`takeover` 时左栏多一行接管提示。
+ */
+export function toUndercoverIdentityReveal(
+  card: UndercoverWordCard,
+  takeover: boolean,
+): Pick<IdentityRevealDialogProps, 'role' | 'art' | 'face'> {
+  return card.kind === 'blank'
+    ? {
+        role: UNDERCOVER_BLANK_PLAY,
+        art: getRevealArt(),
+        face: { kind: 'undercoverBlank', takeover },
+      }
+    : {
+        role: UNDERCOVER_UNKNOWN_PLAY,
+        art: getRevealArt(),
+        face: { kind: 'undercoverWord', word: card.word, takeover },
+      };
 }

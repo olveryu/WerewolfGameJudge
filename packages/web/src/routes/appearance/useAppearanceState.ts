@@ -8,7 +8,6 @@ import {
   isRoleRevealEffectUnlocked,
   isSeatAnimationUnlocked,
   type Rarity,
-  type RoleRevealEffectId,
 } from '@game-judge/game-engine/product/rewards';
 import { useMemo, useState } from 'react';
 
@@ -84,7 +83,6 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
   const [selectedSeatAnimation, setSelectedSeatAnimation] = useState<Selection>(null);
   const [activeTab, setActiveTab] = useState<CosmeticTab>('avatar');
   const [rarityFilter, setRarityFilter] = useState<RarityFilter>('all');
-  const [previewEffectId, setPreviewEffectId] = useState<RoleRevealEffectId | null>(null);
 
   const unlockedAvatars = useMemo(() => getUnlockedAvatars(unlockedIds), [unlockedIds]);
   const avatarGrid = useMemo(
@@ -163,13 +161,6 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
     setRarityFilter('all');
   };
 
-  const handlePreviewEffect = () => {
-    if (heroEffectId === 'none' || heroEffectId === 'random') {
-      throw new Error('[FAIL-FAST] Only a concrete reveal effect can be previewed');
-    }
-    setPreviewEffectId(heroEffectId);
-  };
-
   return {
     readOnly,
     customAvatarUrl,
@@ -203,7 +194,6 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
     heroEffectRarity,
     heroEffectUnlocked,
     heroEffectIsEquipped,
-    previewEffectId,
     handleSelectAvatar,
     handleSelectFrame: makeItemPress(
       readOnly,
@@ -229,9 +219,6 @@ export function useAppearanceState({ user, unlockedIds, productUi }: AppearanceS
     handleChangeTab,
     setRarityFilter,
     setPreviewAvatarId,
-    handlePreviewEffect,
-    handlePreviewEffectUnavailable: () => showNoticeToast('无法预览', '请先选择一个具体特效'),
-    closeEffectPreview: () => setPreviewEffectId(null),
   };
 }
 

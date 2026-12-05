@@ -1,8 +1,6 @@
 import { createClientProductUi } from '@/features/product/model/ClientProductUi';
 import type { GameProductUiContribution } from '@/features/product/model/GameProductUi';
 
-const Preview = () => null;
-
 const werewolfContribution: GameProductUiContribution = {
   getAvatarDisplayName: (id) => (id === 'wolf' ? '狼人' : null),
   getRevealEffectPresentation: (id) =>
@@ -13,7 +11,6 @@ const werewolfContribution: GameProductUiContribution = {
           icon: 'radio-button-on-outline',
           shortDescription: '自动旋转',
           petName: '骰灵',
-          Preview,
         }
       : null,
 };

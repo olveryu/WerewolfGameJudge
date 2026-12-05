@@ -142,8 +142,6 @@ const IMAGE_OWNERS = {
   'packages/web/src/components/LoadingScreen.tsx': 'the app icon on the loading screen',
   'packages/web/src/components/MediaViewer.tsx': 'a full-screen image the user opened',
   'packages/web/src/features/auth/WechatLoginEntry.tsx': 'the WeChat sign-in splash art',
-  'packages/web/src/features/room/components/RoleRevealEffects/common/RevealCardFace.tsx':
-    'the reveal animation card face: an animated object, its failure logged as RolePortrait does',
   'packages/web/src/features/room/components/RoomShareDialog.tsx': "the room's share QR image",
   'packages/web/src/features/room/review/components/ReviewImageBlock.tsx': 'a review drawing',
   'packages/web/src/games/avalon/room/components/AvalonResultDialog.tsx': 'the result banner art',
@@ -201,10 +199,6 @@ const DIALOG_PRIMITIVES = {
     'class 5: the colour panel anchors to its toolbar button; no class anchors (V6-16)',
   'packages/web/src/features/room/components/identityReveal/IdentityRevealDialog.tsx':
     "class 5: identity reveal, first and review in one component, ends only on the player's own confirm",
-  'packages/web/src/features/room/components/RoleCard.tsx':
-    'class 5: the view-identity card face is the dialog surface itself (V6-18)',
-  'packages/web/src/features/room/components/RoleRevealEffects/RoleRevealAnimator.tsx':
-    'class 5: role reveal artwork, ends only when the effect completes, translucent stage (V6-19)',
   'packages/web/src/features/assistant/components/AssistantWindow.tsx':
     'class 5: assistant window docked above the bubble, follows the on-screen keyboard (V6-10)',
   'packages/web/src/routes/gacha/components/SingleResultReveal.tsx':
@@ -409,8 +403,6 @@ const BUTTON_PRIMITIVES = {
     'player pick row: role radio / checkbox with roving focus over the seat list',
   'packages/web/src/features/room/components/RoomTracks.tsx':
     'track cell: each cell is a state on the game track grid',
-  'packages/web/src/features/room/components/RoleRevealEffects/**/*.tsx':
-    'role reveal artwork: the tap targets are parts of the effect stage (ends only when it completes)',
   'packages/web/src/games/spotmatch/room/SpotmatchPlayBoard.tsx':
     'card symbol: absolutely placed, rotated and scaled per symbol on the round card',
   'packages/web/src/features/assistant/components/AssistantBubbleFab.tsx':

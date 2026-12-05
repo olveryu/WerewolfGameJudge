@@ -1,23 +1,10 @@
 import './SceneBench.css';
 
-import {
-  FRAME_IDS,
-  type FrameId,
-  ROLE_REVEAL_EFFECT_IDS,
-  type RoleRevealEffectId,
-} from '@game-judge/game-engine/product/rewards';
+import { FRAME_IDS, type FrameId } from '@game-judge/game-engine/product/rewards';
 import { type RefObject, Suspense, use, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 
-import {
-  REVEAL_ROOT_STYLE,
-  REVEAL_TITLE_ROW_STYLE,
-  REVEAL_TITLE_STYLE,
-  revealTitle,
-} from '@/features/room/components/RoleRevealEffects/common/shell';
-import RevealEffectStage from '@/features/room/components/RoleRevealEffects/RevealEffectStage';
 import { RoomSeatBoard } from '@/features/room/components/RoomSeatBoard';
-import type { RevealRoleData } from '@/features/room/model/RevealRoleData';
 import type { RoomSeatViewModel } from '@/features/room/model/RoomSeatDataSource';
 import type { RoomSeatBoardModel } from '@/features/room/model/RoomShellModel';
 import type { DecorationSpec } from '@/scene/decoration';
@@ -33,56 +20,6 @@ import { RewardThumbBench } from './RewardThumbBench';
 const SEAT_COUNT = 12;
 const DEFAULT_FLAIRS = 'fireRing,goldenShine,snowfall';
 const NOTHING_SUSPENDED: ReadonlySet<DecorationSpec> = new Set();
-
-/** The roles the previous client's reveal-effect preview played, so frames compare 1:1. */
-const BENCH_REVEAL_ROLE: RevealRoleData = {
-  id: 'villager',
-  name: '村民',
-  alignment: 'villager',
-  portrait: null,
-};
-const BENCH_REVEAL_ROLES: readonly RevealRoleData[] = [
-  BENCH_REVEAL_ROLE,
-  { id: 'wolf', name: '狼人', alignment: 'wolf', portrait: null },
-  { id: 'seer', name: '预言家', alignment: 'god', portrait: null },
-  { id: 'witch', name: '女巫', alignment: 'god', portrait: null },
-  { id: 'hunter', name: '猎人', alignment: 'god', portrait: null },
-  { id: 'guard', name: '守卫', alignment: 'god', portrait: null },
-];
-const REVEAL_EFFECT_ID_SET: ReadonlySet<string> = new Set(ROLE_REVEAL_EFFECT_IDS);
-
-function isRevealEffectId(id: string): id is RoleRevealEffectId {
-  return REVEAL_EFFECT_ID_SET.has(id);
-}
-
-/** `?reveal=<id>` plays one role reveal effect full screen, without interaction. */
-function BenchReveal({ effectId }: { effectId: string }) {
-  const reducedMotion = usePrefersReducedMotion();
-  if (!isRevealEffectId(effectId)) {
-    throw new Error(`Unknown reveal effect "${effectId}"`);
-  }
-  return (
-    <div data-testid="role-reveal-modal" style={REVEAL_ROOT_STYLE}>
-      <div style={REVEAL_TITLE_ROW_STYLE}>
-        <h2 style={REVEAL_TITLE_STYLE}>{revealTitle(effectId)}</h2>
-      </div>
-      <Suspense fallback={null}>
-        <RevealEffectStage
-          effectType={effectId}
-          effectProps={{
-            role: BENCH_REVEAL_ROLE,
-            allRoles: BENCH_REVEAL_ROLES,
-            reducedMotion,
-            testIDPrefix: 'role-reveal',
-            onComplete: () => {
-              document.body.dataset.revealComplete = 'true';
-            },
-          }}
-        />
-      </Suspense>
-    </div>
-  );
-}
 
 function flairSpec(id: string): DecorationSpec {
   const spec = [...FLAIR_SPECS.values()].find((candidate) => candidate.id === id);
@@ -263,14 +200,11 @@ function BenchSeatBoard({ searchParams }: { searchParams: URLSearchParams }) {
  * Scene-layer benchmark: a 12-seat board with DOM seats and PixiJS decorations, used by
  * `scripts/scene-bench.mjs` and for side-by-side checks on devices. `?fps=30` caps the stage;
  * `?frames=id1,id2` and `?flairs=id3,id4` pick the decorations; `?board` shows one real room
- * seat instead (see `BenchSeatBoard`); `?reveal=<id>` plays one reveal effect (see `BenchReveal`);
- * `?thumb=<kind>:<id>&size=<px>[&effectScale=<n>]` shows one reward preview tile to bake (see
+ * seat instead (see `BenchSeatBoard`); `?thumb=<kind>:<id>&size=<px>[&effectScale=<n>]` shows one reward preview tile to bake (see
  * `RewardThumbBench`).
  */
 export function SceneBench() {
   const [searchParams] = useSearchParams();
-  const revealEffectId = searchParams.get('reveal');
-  if (revealEffectId !== null) return <BenchReveal effectId={revealEffectId} />;
   const thumb = searchParams.get('thumb');
   if (thumb !== null) {
     return (

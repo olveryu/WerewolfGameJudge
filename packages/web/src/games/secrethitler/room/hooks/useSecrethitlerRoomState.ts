@@ -36,7 +36,6 @@ import { useRoomImagePreload } from '@/features/room/hooks/useRoomImagePreload';
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
 import { useZoneConfirmation } from '@/features/room/hooks/useZoneConfirmation';
 import { applyAudioPlaybackLock } from '@/features/room/model/audioPlaybackLock';
-import type { RevealRoleData } from '@/features/room/model/RevealRoleData';
 import type { RoomStepHeading, RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
 import {
   createShareRoomCapability,
@@ -48,11 +47,11 @@ import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import type { RoomReviewContribution } from '@/features/room/review/types';
 import { useRoomReview } from '@/features/room/review/useRoomReview';
 import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
+import { getBoardRevealArtUrls } from '@/games/secrethitler/assets/revealArt';
 import { getBoardRolePortraits } from '@/games/secrethitler/assets/roleAvatars';
 import { SECRETHITLER_POLICY_IMAGES } from '@/games/secrethitler/assets/secrethitlerPolicyImages';
 import { SECRETHITLER_VOTE_IMAGES } from '@/games/secrethitler/assets/secrethitlerVoteImages';
 import type { SecrethitlerAudioRuntime } from '@/games/secrethitler/audio/secrethitlerAudioRuntime';
-import { toRevealRoleData } from '@/games/secrethitler/components/SecrethitlerRoleCardAdapter';
 import type { SecrethitlerRoomSession } from '@/games/secrethitler/model/SecrethitlerRoomSession';
 
 import { SECRETHITLER_POWER_COPY } from '../secrethitlerPresentation';
@@ -66,9 +65,10 @@ import { useSecrethitlerAudioOrchestration } from './useSecrethitlerAudioOrchest
 import { useSecrethitlerNightInteraction } from './useSecrethitlerNightInteraction';
 
 const SECRETHITLER_AUDIO_LOCK_EXEMPT_ACTION_KEYS: ReadonlySet<string> = new Set();
-/** 进房间一次预加载的全部公开图片：立绘 + 投票 4 张 + 法案牌 2 张。 */
+/** 进房间一次预加载的全部公开图片：立绘 + 开牌线稿与卡内背景 + 投票 4 张 + 法案牌 2 张。 */
 const SECRETHITLER_ROOM_IMAGES: readonly string[] = [
   ...getBoardRolePortraits(),
+  ...getBoardRevealArtUrls(),
   ...SECRETHITLER_VOTE_IMAGES,
   ...SECRETHITLER_POLICY_IMAGES,
 ];
@@ -98,7 +98,6 @@ export interface SecrethitlerRoomScreenState {
   readonly reviewOverlay: ReactNode;
   /** 身份卡：先落查看记录、确认后再弹卡（平台 useRoleViewing）。 */
   readonly roleViewing: RoleViewing;
-  readonly roleCardAllRoles: readonly RevealRoleData[];
   readonly actionModalOpen: boolean;
   readonly isSelecting: boolean;
   /** What the action zone shows beyond its keys: the question in progress, the step's name, the seat hint. */
@@ -304,7 +303,6 @@ export function useSecrethitlerRoomState(
     session,
     reviewOverlay: review.overlay,
     roleViewing: privateActions.roleViewing,
-    roleCardAllRoles: privateActions.roleCardAllRoles,
     actionModalOpen: privateActions.actionModalOpen,
     isSelecting: privateActions.isSelecting,
     closeAction: privateActions.closeAction,
@@ -391,15 +389,12 @@ function useSecrethitlerPrivateActions(
     hasViewed:
       state.phase.kind === 'ended' ||
       (effectiveSeat !== null && state.roleViewedSeats.includes(effectiveSeat)),
-    occupiedSeatCount: getSecrethitlerOccupiedSeatCount(state),
-    viewedSeatCount: state.roleViewedSeats.length,
     isSubmitting,
     submitViewed: () =>
       submit('查看身份', { type: 'secrethitler.role.viewed' }, { controlledSeat, actionKey: null }),
   });
   return {
     roleViewing,
-    roleCardAllRoles: Array.from(new Set(Object.values(state.identities)), toRevealRoleData),
     actionModalOpen:
       mustResolveHand ||
       (!isSelecting && actionKey === currentActionKey) ||

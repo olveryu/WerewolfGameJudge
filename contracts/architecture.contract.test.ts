@@ -689,20 +689,16 @@ describe('Game registry: declared cross-package facts resolve', () => {
 // ─── Game capabilities: client wiring matches the engine declaration ──────
 
 describe('Game capabilities: client wiring matches the engine declaration', () => {
-  it('welds revealAnimation to RevealAnimationGate consumption in every game client', () => {
+  it('welds revealAnimation to IdentityRevealDialog consumption in every game client', () => {
     for (const gameType of GAME_TYPES) {
       const declared = GAME_ENGINE_CATALOG[gameType].capabilities.revealAnimation;
       const clientSource = getAllProductionFiles(path.join(gamesDir, gameType))
         .map((filePath) => fs.readFileSync(filePath, 'utf-8'))
         .join('\n');
-      // The marker is the consumption side: the shared gate every
-      // role-card reveal routes through, consumed either directly or
-      // through the shared RevealRoleCardModal assembly (whose only
-      // render path goes through the gate). The declaration key itself
-      // never appears in client source, so this cannot self-prove.
-      const wired =
-        clientSource.includes('RevealAnimationGate') ||
-        clientSource.includes('RevealRoleCardModal');
+      // The marker is the consumption side: the one identity reveal every
+      // game's own-card reveal renders. The declaration key itself never
+      // appears in client source, so this cannot self-prove.
+      const wired = clientSource.includes('IdentityRevealDialog');
       expect(declared).toBe(wired);
     }
   });

@@ -1,15 +1,13 @@
 /**
- * Static identity card in a dialog: faction badge, portrait (or faction-colored initial), name,
- * and the role description — one centered single-clause text, or structured fields with icons
- * and bullets.
- * Game-neutral: games hand in `RevealRoleData`. Reveal animations (P3) wrap this card.
+ * The role card's content: faction badge, portrait (or faction-colored initial), name, and the
+ * role description — one centered single-clause text, or structured fields with icons and bullets.
+ * Game-neutral: games hand in `RevealRoleData`. Drawn inside the role introduction
+ * (`RoleIntroSheet`); a player's own identity is the identity reveal (`identityReveal/`).
  */
 import './RoleCard.css';
 
 import type { ReactNode } from 'react';
 
-import { AppDialog } from '@/components/AppDialog';
-import { Button } from '@/components/Button';
 import { IonIcon } from '@/components/icons/IonIcon';
 import { RolePortrait } from '@/components/RolePortrait';
 import type { DescriptionField, RevealRoleData } from '@/features/room/model/RevealRoleData';
@@ -131,85 +129,5 @@ export function RoleCardContent({
         />
       </div>
     </div>
-  );
-}
-
-/**
- * The identity card of the view-identity flow (overlay class 5): controlled, its presence plays the
- * exit (`useRoleCardPresence`); the confirm button wears the faction color. A role introduction opened from a chip uses `RoleIntroSheet`.
- */
-export function RoleCardDialog({
-  open,
-  onExitComplete,
-  role,
-  onClose,
-  confirmText = '知道了',
-  footer,
-  testId = TESTIDS.roleCardModal,
-  nameTestId = TESTIDS.roleCardName,
-  descriptionTitle = '技能介绍',
-  requireConfirmation = false,
-  confirmLoading = false,
-  confirmDisabled = false,
-}: {
-  readonly open: boolean;
-  /** After the exit has played. */
-  readonly onExitComplete: () => void;
-  readonly role: RevealRoleData;
-  readonly onClose: () => void;
-  readonly confirmText?: string;
-  /** Extra content under the card (variant switch, AI button), owned by the game. */
-  readonly footer?: ReactNode;
-  readonly testId?: string;
-  readonly nameTestId?: string;
-  /** Section title of a single-text description. */
-  readonly descriptionTitle?: string;
-  readonly requireConfirmation?: boolean;
-  readonly confirmLoading?: boolean;
-  readonly confirmDisabled?: boolean;
-}) {
-  return (
-    <AppDialog.Root
-      open={open}
-      lazyMount
-      unmountOnExit
-      onExitComplete={onExitComplete}
-      closeOnEscape={!requireConfirmation}
-      closeOnInteractOutside={!requireConfirmation}
-      onOpenChange={(details) => {
-        if (!details.open && !requireConfirmation) onClose();
-      }}
-    >
-      <AppDialog.Portal>
-        <AppDialog.Backdrop tone="scrim" />
-        <AppDialog.Positioner placement="center">
-          <AppDialog.Content
-            className="role-card-dialog"
-            motion="pop"
-            data-testid={testId}
-            aria-label={role.name}
-          >
-            <div className="role-card-scroll">
-              <RoleCardContent
-                role={role}
-                descriptionTitle={descriptionTitle}
-                nameTestId={nameTestId}
-              />
-            </div>
-            {footer}
-            <Button
-              tone={role.alignment}
-              fullWidth
-              onClick={onClose}
-              loading={confirmLoading}
-              disabled={confirmDisabled}
-              data-testid={TESTIDS.roleCardConfirmButton}
-            >
-              {confirmText}
-            </Button>
-          </AppDialog.Content>
-        </AppDialog.Positioner>
-      </AppDialog.Portal>
-    </AppDialog.Root>
   );
 }

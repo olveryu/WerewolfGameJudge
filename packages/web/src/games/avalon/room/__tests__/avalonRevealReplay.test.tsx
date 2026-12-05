@@ -303,7 +303,18 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     expect(view.getByTestId(TESTIDS.roleCardModal)).toBeVisible();
     expect(session.dispatch).not.toHaveBeenCalled();
 
-    fireEvent.click(view.getByTestId(TESTIDS.roleCardConfirmButton));
+    // The first reveal cannot be skipped: 「知道了」 works once its own entrance keyframe ends
+    // (after the art has decoded; jsdom has no AnimationEvent, React listens for the prefixed one).
+    const confirmKey = view.getByTestId(TESTIDS.roleCardConfirmButton);
+    expect(confirmKey).toHaveAttribute('aria-disabled', 'true');
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const confirmEntrance = confirmKey.closest('.identity-reveal-confirm');
+    if (confirmEntrance === null) throw new Error('Missing the confirm key wrapper');
+    fireEvent(confirmEntrance, new Event('webkitAnimationEnd', { bubbles: true }));
+    expect(confirmKey).toHaveAttribute('aria-disabled', 'false');
+    fireEvent.click(confirmKey);
     await act(async () => {
       await Promise.resolve();
     });
