@@ -43,7 +43,7 @@ export function toAvalonIdentityReveal(
     face: {
       kind: 'role',
       portrait: getRolePortrait(roleId),
-      detail: { label: '阵营', value: meta.factionName },
+      detail: { label: '阵营', value: meta.factionName, valueTestId: null },
     },
   };
 }

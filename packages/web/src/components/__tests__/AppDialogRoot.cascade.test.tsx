@@ -50,7 +50,11 @@ const CASES: readonly Case[] = [
         entrance="review"
         role={ROLE}
         art={ART}
-        face={{ kind: 'role', portrait: PORTRAIT, detail: { label: '阵营', value: '好人阵营' } }}
+        face={{
+          kind: 'role',
+          portrait: PORTRAIT,
+          detail: { label: '阵营', value: '好人阵营', valueTestId: null },
+        }}
         gameType="werewolf"
         seat={0}
         acknowledgeBlocked={false}

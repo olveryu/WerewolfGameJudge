@@ -86,17 +86,18 @@ export function toFibRolePreviewData(role: FibRole): RevealRoleData {
   };
 }
 
-/** 本轮的说明与公开信息：开牌技能框与公开视图共用同一组字段。 */
-function toFibRoundFields(view: FibRoundView): readonly DescriptionField[] {
+/**
+ * 本轮的说明与公开信息。公开视图把本轮词语作为一节放在说明之后（`word`）；本人开牌把词语放在
+ * 左栏，技能框里不再重复（`word` 为 null）。
+ */
+function toFibRoundFields(
+  view: FibRoundView,
+  word: DescriptionField | null,
+): readonly DescriptionField[] {
   const fields: DescriptionField[] = [
     { label: '角色说明', content: getRoleInstruction(view), icon: 'information-circle-outline' },
-    {
-      label: '本轮词语',
-      content: view.word,
-      icon: 'book-outline',
-      contentTestID: TESTIDS.fibIdentityWord,
-    },
   ];
+  if (word !== null) fields.push(word);
   const wordPinyin = formatFibWordPinyin(view.word);
   if (wordPinyin !== null) {
     fields.push({
@@ -145,7 +146,12 @@ export function toFibPublicViewData(view: FibRoundView): RevealRoleData {
     alignment: getAlignment(view),
     portrait: view.viewerRole === null ? null : getRolePortrait(view.viewerRole),
     factionName: isEnded ? '本轮结果' : '本轮题目',
-    description: toFibRoundFields(view),
+    description: toFibRoundFields(view, {
+      label: '本轮词语',
+      content: view.word,
+      icon: 'book-outline',
+      contentTestID: TESTIDS.fibIdentityWord,
+    }),
   };
 }
 
@@ -167,9 +173,13 @@ export function toFibIdentityReveal(
       name: getFibRoleName(role),
       alignment: getFibRoleAlignment(role),
       portrait,
-      description: toFibRoundFields(view),
+      description: toFibRoundFields(view, null),
     },
     art: getRevealArt(role),
-    face: { kind: 'role', portrait, detail: { label: '本轮词语', value: view.word } },
+    face: {
+      kind: 'role',
+      portrait,
+      detail: { label: '本轮词语', value: view.word, valueTestId: TESTIDS.fibIdentityWord },
+    },
   };
 }

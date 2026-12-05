@@ -110,14 +110,16 @@ describe('FibIdentityReveal', () => {
     );
   });
 
-  it("puts the round's word in the left column instead of a faction", () => {
+  it("puts the round's word in the left column only, instead of a faction", () => {
     renderReveal(createOngoingView('fibber', '电子榨菜'));
 
     const info = document.querySelector('.identity-reveal-info');
     if (!(info instanceof HTMLElement)) throw new Error('Missing the reveal info column');
     expect(within(info).getByText('本轮词语')).toBeInTheDocument();
-    expect(within(info).getByText('电子榨菜')).toBeInTheDocument();
+    expect(within(info).getByTestId(TESTIDS.fibIdentityWord)).toHaveTextContent('电子榨菜');
     expect(within(info).queryByText('阵营')).toBeNull();
+    // The skill box does not repeat the word as a section.
+    expect(screen.getByRole('region', { name: '角色说明' })).not.toHaveTextContent('本轮词语');
     expect(screen.getByTestId(TESTIDS.fibIdentityPinyin)).toHaveTextContent('diàn zǐ zhà cài');
   });
 
