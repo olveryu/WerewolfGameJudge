@@ -58,6 +58,7 @@ function props(overrides: Partial<Props> = {}): Props {
       kind: 'role',
       portrait: PORTRAIT,
       details: [{ label: '阵营', value: '好人阵营 · 神职', valueTestId: null }],
+      news: null,
     },
     gameType: 'werewolf',
     seat: 4,
@@ -397,12 +398,33 @@ describe('faces', () => {
     expect(screen.getByRole('dialog', { name: '预言家' })).toBeInTheDocument();
     expect(document.querySelector('.role-portrait')).toHaveAttribute('src', '/portrait/seer.webp');
     expect(infoText()).toEqual(['阵营好人阵营 · 神职']);
+    // The plate says the role: nothing else describes the dialog.
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription('');
+  });
+
+  it("a role card's news row follows its details and describes the dialog (the fibking word)", () => {
+    const face: RevealFace = {
+      kind: 'role',
+      portrait: PORTRAIT,
+      details: [{ label: '阵营', value: '好人阵营 · 神职', valueTestId: null }],
+      news: { label: '本轮词语', value: '山谷', valueTestId: 'round-word' },
+    };
+    render(<IdentityRevealDialog {...props({ entrance: 'review', face })} />);
+    expect(screen.getByRole('dialog', { name: '预言家' })).toHaveAccessibleDescription('山谷');
+    expect(infoText()).toEqual(['阵营好人阵营 · 神职', '本轮词语山谷']);
+    const word = screen.getByTestId('round-word');
+    expect(word.tagName).toBe('DD');
+    // Plain weight like any row (the approved v6 card): only the undercover word is emphasised.
+    expect(word).toHaveAttribute('data-emphasis', 'plain');
   });
 
   it('a role card whose game declares no rows: the name on the plate and an empty left column', () => {
     render(
       <IdentityRevealDialog
-        {...props({ entrance: 'review', face: { kind: 'role', portrait: PORTRAIT, details: [] } })}
+        {...props({
+          entrance: 'review',
+          face: { kind: 'role', portrait: PORTRAIT, details: [], news: null },
+        })}
       />,
     );
     expect(screen.getByTestId(TEST_IDS.name)).toHaveTextContent('预言家');

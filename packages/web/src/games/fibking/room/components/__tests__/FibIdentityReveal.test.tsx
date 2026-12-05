@@ -118,6 +118,8 @@ describe('FibIdentityReveal', () => {
     expect(within(info).getByText('本轮词语')).toBeInTheDocument();
     expect(within(info).getByTestId(TESTIDS.fibIdentityWord)).toHaveTextContent('电子榨菜');
     expect(within(info).queryByText('阵营')).toBeNull();
+    // The plate names the role; screen readers hear the word as the dialog's description.
+    expect(screen.getByRole('dialog', { name: '瞎掰王' })).toHaveAccessibleDescription('电子榨菜');
     // The skill box does not repeat the word as a section.
     expect(screen.getByRole('region', { name: '角色说明' })).not.toHaveTextContent('本轮词语');
     expect(screen.getByTestId(TESTIDS.fibIdentityPinyin)).toHaveTextContent('diàn zǐ zhà cài');
