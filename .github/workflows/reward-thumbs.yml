@@ -48,9 +48,7 @@ jobs:
       # A reward new to the catalog has no still yet, and the bundle refuses to start without one:
       # stand an existing still in for the build (removed below, before the bake).
       - name: Stand in for new rewards' stills
-        env:
-          THUMB_TARGETS: ${{ inputs.targets }}
-        run: node scripts/reward-thumbs/stand-in-new-stills.mjs "$THUMB_TARGETS"
+        run: node scripts/reward-thumbs/stand-in-new-stills.mjs
       - name: Build web
         run: |
           VITE_CF_API_URL=http://127.0.0.1:8787 \

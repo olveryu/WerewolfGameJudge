@@ -1,28 +1,30 @@
 #!/usr/bin/env node
 /**
- * A reward new to the catalog has no still yet, and the web bundle fails fast at start-up on a
+ * A reward new to the catalog has no still yet, and the web bundle fails fast at start-up on any
  * catalog id without one (`rewardStills.ts`), so the bench that bakes it could never load.
- * Before the bake's build, this copies an existing still of the same kind to every target that
- * lacks its file. The workflow deletes every still after the build, so stand-ins never reach the
- * artifact; the bake writes the real ones.
- * Usage: node scripts/reward-thumbs/stand-in-new-stills.mjs "<kind>:<id>,<kind>:<id>,..."
+ * Before the bake's build, this copies an existing still of the same kind to every seat flair
+ * and seat entrance in the catalog that lacks its file, whichever targets the run bakes. The
+ * workflow deletes every still after the build, so stand-ins never reach the artifact.
+ * Reads the catalog through Node's own TypeScript type stripping (`catalog.ts` imports nothing).
+ * Usage: node scripts/reward-thumbs/stand-in-new-stills.mjs
  */
 import { copyFileSync, existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
-const STILLS = path.resolve('assets/reward-thumbs');
-const KINDS = new Set(['seatFlair', 'seatAnimation']);
+const { SEAT_ANIMATION_IDS, SEAT_FLAIR_IDS } =
+  await import('../../packages/game-engine/src/product/rewards/catalog.ts');
 
-const targets = (process.argv[2] ?? '').split(',').filter((target) => target !== '');
-for (const target of targets) {
-  const [kind, id] = target.split(':');
-  if (kind === undefined || id === undefined || !KINDS.has(kind)) {
-    throw new Error(`[reward-thumbs] bad target "${target}"`);
-  }
-  const file = path.join(STILLS, kind, `${id}.webp`);
-  if (existsSync(file)) continue;
-  const donor = readdirSync(path.join(STILLS, kind)).find((name) => name.endsWith('.webp'));
+const STILLS = path.resolve('assets/reward-thumbs');
+const IDS = { seatFlair: SEAT_FLAIR_IDS, seatAnimation: SEAT_ANIMATION_IDS };
+
+for (const [kind, ids] of Object.entries(IDS)) {
+  const dir = path.join(STILLS, kind);
+  const donor = readdirSync(dir).find((name) => name.endsWith('.webp'));
   if (donor === undefined) throw new Error(`[reward-thumbs] no ${kind} still to stand in`);
-  copyFileSync(path.join(STILLS, kind, donor), file);
-  console.log(`[reward-thumbs] ${target}: stand-in still for the build (${donor})`);
+  for (const id of ids) {
+    const file = path.join(dir, `${id}.webp`);
+    if (existsSync(file)) continue;
+    copyFileSync(path.join(dir, donor), file);
+    console.log(`[reward-thumbs] ${kind}:${id}: stand-in still for the build (${donor})`);
+  }
 }
