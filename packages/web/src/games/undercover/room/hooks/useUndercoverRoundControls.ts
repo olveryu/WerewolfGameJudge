@@ -96,9 +96,13 @@ export function useUndercoverRoundControls({
   } | null>(null);
   const [entrance, setEntrance] = useState<RevealEntrance>('review');
   const isHost = state.hostUserId === userId;
+  // The dealt round; a word card exists only while there is one.
+  const round = state.phase === 'viewing' || state.phase === 'ongoing' ? state.round : null;
   const card = getUndercoverWordCard(state, userId, controlledSeat);
   const cardKey =
-    card === null ? null : `${state.round!.roundId}:${userId}:${card.seat}:${state.hostUserId}`;
+    card === null || round === null
+      ? null
+      : `${round.roundId}:${userId}:${card.seat}:${state.hostUserId}`;
   const latestCardKey = useRef(cardKey);
   useEffect(() => {
     latestCardKey.current = cardKey;
@@ -193,14 +197,16 @@ export function useUndercoverRoundControls({
     shouldConfirm:
       card !== null && state.phase === 'viewing' && !state.round.confirmedSeats.includes(card.seat),
     openCard: () => {
-      if (cardKey === null || card === null) throw new Error('No permitted Undercover word card');
+      if (cardKey === null || card === null || round === null) {
+        throw new Error('No permitted Undercover word card');
+      }
       // The word-card action declared its question and the viewer agreed; a card that changed
       // while the question was open is not the one they agreed to see.
       if (latestCardKey.current !== cardKey) {
         toast.error('词卡已变化，请重新查看。');
         return;
       }
-      setEntrance(state.round!.confirmedSeats.includes(card.seat) ? 'review' : 'first');
+      setEntrance(round.confirmedSeats.includes(card.seat) ? 'review' : 'first');
       setVisible({ key: cardKey, card });
     },
     closeCard,
