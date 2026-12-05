@@ -223,9 +223,7 @@ function build__GAME_PASCAL__RestartAction(input: __GAME_PASCAL__HostManagementI
     confirmation: {
       title: '重新开始？',
       body: wasEnded
-        ? input.review?.isPending
-          ? '你尚未查看本局复盘。重新开始将保留座位和配置，清除本局；之后可能无法查看复盘，本局已结算，奖励不会撤销。'
-          : '保留座位和配置，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
+        ? '保留座位和配置，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
         : '保留座位和配置，清除本局并回到准备。本局中止，不结算完成奖励。',
       tone: 'danger',
       confirmLabel: '重新开始',
@@ -378,13 +376,8 @@ export function create__GAME_PASCAL__HostManagement(
         primaryKey: HOST_ACTION_KEYS.review,
         secondaryKeys: [HOST_ACTION_KEYS.restart],
       },
-//#cap identityViewing
-      pendingActionKeys: input.review.isPending ? [HOST_ACTION_KEYS.review] : [],
-//#end
-//#cap !identityViewing
       // Review is an optional query here: it is offered, never marked pending.
       pendingActionKeys: [],
-//#end
       actions: [buildReviewHostAction(input.review), build__GAME_PASCAL__RestartAction(input), ...tools],
     };
   }

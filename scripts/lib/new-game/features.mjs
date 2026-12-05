@@ -75,12 +75,6 @@ export const FEATURE_TEST_REQUIREMENTS = Object.freeze({
     }),
     Object.freeze({
       template: ENGINE_TEST,
-      testCases: Object.freeze([
-        'tracks terminal review for eligible users without blocking restart',
-      ]),
-    }),
-    Object.freeze({
-      template: ENGINE_TEST,
       requires: WITH_BOTS,
       testCases: Object.freeze(['holds begin until every seat — bots included — has viewed']),
     }),
@@ -95,7 +89,6 @@ export const FEATURE_TEST_REQUIREMENTS = Object.freeze({
         'marks start pending only after the host has viewed their own identity',
         'is pending and opens the identity card for a seated player in viewing',
         'hides identity in the lobby and from spectators, and locks it while submitting',
-        'marks terminal review pending without blocking confirmed restart',
       ]),
     }),
     Object.freeze({

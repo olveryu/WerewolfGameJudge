@@ -42,14 +42,13 @@ import {
 import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
 //#cap identityViewing
 import type { RoomReviewContribution } from '@/features/room/review/types';
-import { REASON_REVIEW_IDENTITY_MISMATCH } from '@game-judge/game-engine/platform/protocol/reasons';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
-import { rejectedRoomCommand, successfulRoomCommand } from '@/test-utils/roomCommand';
+import { successfulRoomCommand } from '@/test-utils/roomCommand';
 import { __GAME_CAMEL__Review } from '../../review/__GAME_CAMEL__Review';
 import { use__GAME_PASCAL__RoomState } from '../hooks/use__GAME_PASCAL__RoomState';
 //#cap audioOrchestration
@@ -71,25 +70,18 @@ import { act, renderHook } from '@testing-library/react';
 
 import { __GAME_UPPER___GUIDANCE_MATRIX } from '../__GAME_CAMEL__GuidanceMatrix';
 import { create__GAME_PASCAL__HostManagement, create__GAME_PASCAL__RoomShellModel } from '../__GAME_CAMEL__RoomAdapter';
-//#cap identityViewing
-import { showErrorToast } from '@/utils/alertPresets';
-//#end
 //#cap audioOrchestration
 import { applyAudioPlaybackLock } from '@/features/room/model/audioPlaybackLock';
 //#end
 
 vi.mock('@/utils/alertPresets', () => ({ showErrorToast: vi.fn(), showDismissAlert: vi.fn() }));
 //#cap identityViewing
-const testAuth = vi.hoisted(() => ({ userId: 'host' }));
 vi.mock('@/contexts/AuthContext', () => ({
-  useAuthContext: () => ({ user: { id: testAuth.userId, avatarUrl: null, equippedEffect: null } }),
+  useAuthContext: () => ({ user: { id: 'host', avatarUrl: null, equippedEffect: null } }),
 }));
 vi.mock('@/features/gacha/queries/useGachaQuery', () => ({
   useGachaStatusQuery: () => ({ data: undefined }),
 }));
-afterEach(() => {
-  testAuth.userId = 'host';
-});
 //#end
 
 type CommandContext = Parameters<typeof __GAME_CAMEL__Engine.decide>[2];
@@ -289,9 +281,6 @@ describe('__GAME_PASCAL__ host controls', () => {
       review: state.phase.kind === 'ended' ? {
         isEnabled: true,
         onPress: vi.fn(),
-//#cap identityViewing
-        isPending: !state.reviewCompletedUserIds.includes('host'),
-//#end
       } : null,
 //#cap audioOrchestration
       onMusicSettings: vi.fn(),
@@ -482,31 +471,16 @@ describe('__GAME_PASCAL__ host controls', () => {
     }, { actionKey: HOST_ACTION_KEYS.restart });
   });
 
-//#cap identityViewing
-  it('marks terminal review pending without blocking confirmed restart', () => {
-    submit.mockClear();
-    const state = stateFor('ended');
-    const model = hostModel(state);
+  it('offers terminal review and restart without marking either pending', () => {
+    const model = hostModel(stateFor('ended'));
     expect(model.task).toEqual({
       kind: 'choice',
       primaryKey: HOST_ACTION_KEYS.review,
       secondaryKeys: [HOST_ACTION_KEYS.restart],
     });
-    expect(model.pendingActionKeys).toEqual([HOST_ACTION_KEYS.review]);
-    const restart = model.actions
-      .find((entry) => entry.key === HOST_ACTION_KEYS.restart);
-    if (restart?.state.kind !== 'ready') throw new Error('Missing enabled terminal restart');
-    expect(restart.confirmation).toMatchObject({ title: '重新开始？', tone: 'danger', confirmLabel: '重新开始' });
-    expect(restart.confirmation?.body).toContain('尚未查看');
-    restart.state.onPress();
-    expect(submit).toHaveBeenCalledWith('重新开始', {
-      type: '__GAME_ID__.game.restart', gameSequence: state.gameSequence, wasEnded: true,
-    }, { actionKey: HOST_ACTION_KEYS.restart });
-    const reviewed = drive(state, { type: '__GAME_ID__.review.complete', gameSequence: state.gameSequence });
-    expect(hostModel(reviewed).pendingActionKeys).toEqual([]);
+    expect(model.pendingActionKeys).toEqual([]);
   });
 
-//#end
   it('disables the lobby transition while a host command is submitting', () => {
     const key =
 //#cap identityViewing
@@ -716,14 +690,11 @@ it('asks, shows and acknowledges a night view in the action zone, then removes t
 //#end
 
 //#cap identityViewing
-function renderRoomState(state: __GAME_PASCAL__State, userId = 'host', rejectCompletion = false) {
-  testAuth.userId = userId;
-  const identity = testIdentity('__GAME_ID__', { userId });
+function renderRoomState(state: __GAME_PASCAL__State) {
+  const identity = testIdentity('__GAME_ID__', { userId: 'host' });
   const session = createFakeRoomLink<__GAME_PASCAL__State, __GAME_PASCAL__Command>(
     readyLinkSnapshot(identity, createRoomSnapshot(state, 1)),
-    async () => rejectCompletion
-      ? rejectedRoomCommand(REASON_REVIEW_IDENTITY_MISMATCH)
-      : successfulRoomCommand(state),
+    async () => successfulRoomCommand(state),
   );
   const review: RoomReviewContribution<__GAME_PASCAL__State> = {
     resolve: (input) => {
@@ -762,22 +733,6 @@ function renderRoomState(state: __GAME_PASCAL__State, userId = 'host', rejectCom
       createElement(QueryClientProvider, { client: queryClient }, createElement(MemoryRouter, null, children)),
   });
   return { session, ...hook };
-}
-
-function reviewAction(room: ReturnType<typeof use__GAME_PASCAL__RoomState>) {
-  if (room.isHost) {
-    const model = room.shellModel.hostManagement;
-    const action = model?.actions
-      .find((entry) => entry.key === HOST_ACTION_KEYS.review);
-    return action === undefined
-      ? null
-      : { action, isPending: model?.pendingActionKeys?.includes(HOST_ACTION_KEYS.review) ?? false };
-  }
-  const action = room.shellModel.playerActions.actions
-    .find((entry) => entry.key === HOST_ACTION_KEYS.review);
-  return action === undefined
-    ? null
-    : { action, isPending: action.standing === 'awaited' };
 }
 
 describe('__GAME_PASCAL__ identity action', () => {
@@ -869,57 +824,6 @@ describe('__GAME_PASCAL__ identity action', () => {
   });
 });
 
-describe('__GAME_PASCAL__ terminal review action', () => {
-  it.each([
-    ['host', true],
-    ['u1', true],
-    ['spectator', false],
-  ] as const)('marks and completes review for %s only when eligible', async (userId, pending) => {
-    const state = stateFor('ended');
-    const { session, result } = renderRoomState(state, userId);
-//#cap botsAndTakeover
-    if (userId === 'host') act(() => result.current.shellModel.seats.onBotSeatLongPress?.(2));
-//#end
-    const entry = reviewAction(result.current);
-    expect(entry?.isPending ?? false).toBe(pending);
-    if (entry === null || entry.action.state.kind !== 'ready') throw new Error('Missing enabled review');
-    const openReview = entry.action.state.onPress;
-    act(() => openReview());
-    render(result.current.reviewOverlay);
-    fireEvent.click(screen.getByLabelText('关闭详情'));
-    if (!pending) {
-      expect(session.dispatch).not.toHaveBeenCalled();
-      return;
-    }
-    // The acknowledgement rides the durable channel, outside the gesture lock.
-    await waitFor(() => expect(session.dispatch).toHaveBeenCalledWith(
-      { type: '__GAME_ID__.review.complete', gameSequence: state.gameSequence },
-      { controlledSeat: null, label: '确认复盘', durable: true },
-    ));
-    expect(result.current.isSubmitting).toBe(false);
-    const completed = drive(
-      state, { type: '__GAME_ID__.review.complete', gameSequence: state.gameSequence }, { userId },
-    );
-    act(() => session.publishRoom(createRoomSnapshot(completed, 2)));
-    expect(reviewAction(result.current)?.isPending ?? false).toBe(false);
-  });
-
-  it('keeps the review pending without a toast when the next game outdated the completion', async () => {
-    vi.mocked(showErrorToast).mockClear();
-    const state = stateFor('ended');
-    const { session, result } = renderRoomState(state, 'u1', true);
-    const entry = reviewAction(result.current);
-    if (entry === null || entry.action.state.kind !== 'ready') throw new Error('Missing enabled review');
-    const openReview = entry.action.state.onPress;
-    act(() => openReview());
-    render(result.current.reviewOverlay);
-    fireEvent.click(screen.getByLabelText('关闭详情'));
-    await waitFor(() => expect(session.dispatch).toHaveBeenCalledOnce());
-    await Promise.resolve();
-    expect(showErrorToast).not.toHaveBeenCalled();
-    expect(reviewAction(result.current)?.isPending).toBe(true);
-  });
-});
 //#end
 
 describe('__GAME_UPPER___GUIDANCE_MATRIX', () => {
