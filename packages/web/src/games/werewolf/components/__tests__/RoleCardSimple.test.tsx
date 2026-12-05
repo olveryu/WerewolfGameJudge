@@ -1,6 +1,10 @@
-/** The werewolf role card dialog: presented identity, faction badge, variant pills. */
+/**
+ * The werewolf role introduction (the identity card's `intro` entry): presented identity, the
+ * faction row, the variant switch in the left column, and the keys 关闭 / AI 攻略 / board.
+ */
 import type { RoleId } from '@game-judge/game-engine/games/werewolf/public';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import { confirmAction } from '@/features/room/confirm';
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
@@ -57,25 +61,41 @@ describe('RoleCardSimple', () => {
     expect(screen.queryByText('狼人')).not.toBeInTheDocument();
   });
 
-  it('shows the role name, faction badge, portrait and its single-field description centered', () => {
+  it('shows the role name on the plate, the faction row and the portrait, coloured by nothing', () => {
     render(<RoleCardSimple {...defaultProps} />);
-    expect(screen.getByText('狼人')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: '狼人' })).toBeInTheDocument();
     expect(screen.getByText('狼人阵营')).toBeInTheDocument();
-    expect(screen.getByTestId(TESTIDS.roleBadge)).toHaveAttribute(
+    expect(document.querySelector('img.role-portrait')).toHaveAttribute(
       'src',
       expect.stringMatching(/wolf/),
     );
-    expect(screen.getByRole('heading', { name: '技能介绍' })).toBeInTheDocument();
-    expect(screen.queryByText('主动技能')).not.toBeInTheDocument();
+    const html = screen.getByTestId(TESTIDS.roleCardModal).outerHTML;
+    expect(html).not.toMatch(/data-(alignment|faction|tone)=/);
   });
 
-  it('calls onClose from the corner close key', async () => {
+  it('closes from 关闭 and from Escape', async () => {
     const onClose = vi.fn<() => void>();
     render(<RoleCardSimple {...defaultProps} onClose={onClose} />);
 
-    fireEvent.click(screen.getByRole('button', { name: /^关闭.+介绍$/ }));
+    fireEvent.click(screen.getByTestId(TESTIDS.roleIntroCloseButton));
+    expect(onClose).toHaveBeenCalledTimes(1);
 
-    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(2));
+  });
+
+  it('orders the keys 关闭, AI 攻略, then the board key, the one filled key', () => {
+    mountWerewolfAssistant(vi.fn());
+    render(<RoleCardSimple {...defaultProps} isBoardSelected={false} onBoardAction={vi.fn()} />);
+    const keys = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.identity-reveal-confirm button'),
+    );
+    expect(keys.map((key) => key.textContent)).toEqual(['关闭', 'AI 攻略', '加入板子']);
+    expect(keys.map((key) => key.dataset.variant)).toEqual([
+      'stage-secondary',
+      'stage-secondary',
+      'primary',
+    ]);
   });
 
   it.each([
@@ -122,7 +142,7 @@ describe('RoleCardSimple', () => {
     expect(onBoardAction).toHaveBeenCalledTimes(1);
   });
 
-  it('switches variants from the pill bar and shows the active variant', () => {
+  it('switches variants from the left column and shows the active variant', async () => {
     const onVariantSelect = vi.fn<(variantId: RoleId) => void>();
     render(
       <RoleCardSimple
@@ -136,10 +156,10 @@ describe('RoleCardSimple', () => {
     );
 
     expect(screen.getByTestId(TESTIDS.configVariantOption('poisoner'))).toHaveAttribute(
-      'aria-pressed',
-      'true',
+      'data-state',
+      'checked',
     );
-    fireEvent.click(screen.getByTestId(TESTIDS.configVariantOption('witch')));
+    await userEvent.click(screen.getByRole('radio', { name: '女巫' }));
 
     expect(onVariantSelect).toHaveBeenCalledWith('witch');
   });
@@ -166,7 +186,7 @@ describe('RoleCardSimple', () => {
     mountWerewolfAssistant(listener);
     render(<RoleCardSimple {...defaultProps} roleId="mirrorSeer" />);
 
-    expect(screen.getByRole('heading', { name: '预言家' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: '预言家' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'AI 攻略' }));
     confirmAIGuide('预言家');
 

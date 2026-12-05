@@ -134,7 +134,7 @@ export class FibRoomPage extends RoomPage {
     return this.readOpenWordDetails();
   }
 
-  /** Close the public view (查看结果, 观战视角): a look sheet with no acknowledge key. */
+  /** Close the public view (查看结果, 观战视角): an introduction, closed by Escape like 关闭. */
   async closePublicView(): Promise<void> {
     const sheet = this.page.getByTestId(TESTIDS.fibIdentityModal);
     await expect(sheet).toBeVisible();

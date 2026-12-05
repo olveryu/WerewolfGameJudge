@@ -15,10 +15,14 @@ import {
   EncyclopediaShell,
 } from '@/features/encyclopedia/EncyclopediaShell';
 import { useEncyclopediaRolesState } from '@/features/encyclopedia/useEncyclopediaRolesState';
+import { NO_INTRO_ACTIONS } from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import { parseAvalonGuideRouteParams } from '@/games/avalon/navigation/avalonGameNavigation';
 
 import { AVALON_ENCYCLOPEDIA_SOURCE } from './avalonEncyclopediaSource';
 import { AvalonGameplayContent } from './AvalonGameplayContent';
+
+/** Avalon introductions have no AI chat: only 关闭. */
+const noRoleIntroActions = () => NO_INTRO_ACTIONS;
 
 const GUIDE_SEGMENTS: readonly EncyclopediaSegment[] = [
   { key: 'gameplay', label: '玩法' },
@@ -56,7 +60,13 @@ export function AvalonGuide({
 
   const renderSegment = (segmentKey: string) => {
     if (segmentKey === 'roles') {
-      return <EncyclopediaRolesContent source={AVALON_ENCYCLOPEDIA_SOURCE} state={rolesState} />;
+      return (
+        <EncyclopediaRolesContent
+          source={AVALON_ENCYCLOPEDIA_SOURCE}
+          state={rolesState}
+          roleIntroActions={noRoleIntroActions}
+        />
+      );
     }
     return <AvalonGameplayContent />;
   };

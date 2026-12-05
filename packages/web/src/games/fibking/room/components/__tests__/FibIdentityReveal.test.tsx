@@ -1,18 +1,21 @@
 /**
  * FibKing identity surfaces: the seated player's own reveal (per-role word/definition visibility,
  * the round's word in the left column, no skipping) and the public view (spectator / ended round)
- * in the role introduction sheet, on the same test handles.
+ * in the identity card's introduction entry, on the same test handles.
  */
 import type { FibRoundView } from '@game-judge/game-engine/games/fibking/public';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
+import {
+  NO_INTRO_ACTIONS,
+  RoleIntroDialog,
+} from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import type { RoleViewing } from '@/features/room/controllers/useRoleViewing';
 import { TESTIDS } from '@/testids';
 
 import { FibIdentityReveal } from '../FibIdentityReveal';
-import { toFibPublicViewData } from '../FibRoleCardAdapter';
+import { toFibPublicView } from '../FibRoleCardAdapter';
 
 function viewing(overrides: Partial<RoleViewing> = {}): RoleViewing {
   return {
@@ -139,18 +142,20 @@ describe('FibIdentityReveal', () => {
 describe('FibKing public view', () => {
   function renderPublic(view: FibRoundView, onClose = vi.fn()) {
     render(
-      <RoleIntroSheet
+      <RoleIntroDialog
         open
-        role={toFibPublicViewData(view)}
+        onExitComplete={() => undefined}
+        intro={toFibPublicView(view)}
+        gameType="fibking"
+        actions={NO_INTRO_ACTIONS}
         onClose={onClose}
-        testId={TESTIDS.fibIdentityModal}
-        nameTestId={TESTIDS.fibIdentityRole}
+        testIds={{ dialog: TESTIDS.fibIdentityModal, name: TESTIDS.fibIdentityRole }}
       />,
     );
     return onClose;
   }
 
-  it('shows the word and definition without a player role to a spectator', () => {
+  it('shows a spectator a glyph card, the word large in the left column and the definition', () => {
     renderPublic({
       phase: 'ongoing',
       roundId: 'round-1',
@@ -163,12 +168,29 @@ describe('FibKing public view', () => {
       guesses: [],
     });
 
-    expect(screen.getByText('本轮题目')).toBeInTheDocument();
     expect(screen.getByTestId(TESTIDS.fibIdentityRole)).toHaveTextContent('观战视角');
-    expect(screen.getByTestId(TESTIDS.fibIdentityWord)).toHaveTextContent('山谷');
+    expect(document.querySelector('.identity-reveal-glyph')).toHaveTextContent('观');
+    expect(document.querySelector('.role-portrait')).toBeNull();
+    const word = screen.getByTestId(TESTIDS.fibIdentityWord);
+    expect(word.tagName).toBe('DD');
+    expect(word).toHaveTextContent('山谷');
+    expect(word).toHaveAttribute('data-emphasis', 'word');
+    // The word is not repeated in the skill box.
+    expect(screen.getByRole('region', { name: '角色说明' })).not.toHaveTextContent('山谷');
     expect(screen.getByTestId(TESTIDS.fibIdentityCoreMeaning)).toHaveTextContent(
       '两山之间低洼而且狭长的自然地形区域。',
     );
+  });
+
+  it('shows a seated player their portrait and identity after the round ends', () => {
+    renderPublic({ ...ENDED_VIEW, viewerSeat: 1, viewerRole: 'honest' });
+
+    expect(screen.getByTestId(TESTIDS.fibIdentityRole)).toHaveTextContent('公开结果');
+    expect(document.querySelector('img.role-portrait')).not.toBeNull();
+    const rows = Array.from(document.querySelectorAll('.identity-reveal-info-row')).map(
+      (row) => row.textContent,
+    );
+    expect(rows).toEqual(['身份老实人', '本轮词语山谷']);
   });
 
   it('reveals every assignment after the round ends and closes with Escape', async () => {
@@ -183,6 +205,6 @@ describe('FibKing public view', () => {
   });
 
   it("refuses a seated player's live round: that is the reveal", () => {
-    expect(() => toFibPublicViewData(createOngoingView('honest'))).toThrow('FAIL-FAST');
+    expect(() => toFibPublicView(createOngoingView('honest'))).toThrow('FAIL-FAST');
   });
 });

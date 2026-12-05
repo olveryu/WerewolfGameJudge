@@ -7,7 +7,11 @@ import { useNavigate } from 'react-router';
 
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
-import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
+import {
+  NO_INTRO_ACTIONS,
+  ROLE_INTRO_TEST_IDS,
+  RoleIntroDialog,
+} from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
 import { RoomGameSettings, RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import {
@@ -24,10 +28,7 @@ import { TESTIDS } from '@/testids';
 import type { ToolboxRoomSession } from '../model/ToolboxRoomSession';
 import { ToolboxGuide } from '../screens/ToolboxGuideScreen';
 import { ToolboxDiceDialog } from './ToolboxDiceCup';
-import {
-  createToolboxIdentityBoardSections,
-  toToolboxIdentityPreviewData,
-} from './toolboxIdentityBoard';
+import { createToolboxIdentityBoardSections, toToolboxIdentityIntro } from './toolboxIdentityBoard';
 import { ToolboxIdentityViewDialog } from './ToolboxIdentityPanel';
 import { describeToolboxSettings } from './toolboxRoomAdapter';
 import { ToolboxRoster } from './ToolboxRoster';
@@ -132,12 +133,14 @@ function ToolboxRoomContent(
             onClose={() => setInformation(null)}
           />
           {rolePreview.content !== null && identity !== null && (
-            <RoleIntroSheet
+            <RoleIntroDialog
               open={rolePreview.open}
               onExitComplete={rolePreview.onExitComplete}
-              role={toToolboxIdentityPreviewData(identity, rolePreview.content)}
+              intro={toToolboxIdentityIntro(identity, rolePreview.content)}
+              gameType="toolbox"
+              actions={NO_INTRO_ACTIONS}
               onClose={() => setPreviewRoleId(null)}
-              descriptionTitle="身份说明"
+              testIds={ROLE_INTRO_TEST_IDS}
             />
           )}
           <ToolboxDialogs screen={screen} />

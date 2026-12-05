@@ -152,7 +152,7 @@
 
 /*
  * The secondary key on a dark full-screen stage: the stage's type colour as a translucent veil.
- * The stage root names its colours (`--stage-key-*`); the card-pack stage is the one that does.
+ * The stage root names its colours (`--stage-key-*`): the card-pack stage and the identity card.
  */
 .button[data-variant='stage-secondary'] {
   border-color: var(--stage-key-edge);
@@ -372,33 +372,6 @@
     height: max(100%, var(--size-min-touch-target));
     translate: -50% -50%;
   }
-}
-
-/* Faction tone: a filled key in the faction's color (role cards, encyclopedia detail). */
-.button[data-tone='wolf'] {
-  --button-tone: var(--color-wolf);
-}
-
-.button[data-tone='god'] {
-  --button-tone: var(--color-god);
-}
-
-.button[data-tone='villager'] {
-  --button-tone: var(--color-villager);
-}
-
-.button[data-tone='third'] {
-  --button-tone: var(--color-third);
-}
-
-.button[data-tone='neutral'] {
-  --button-tone: var(--color-text-secondary);
-}
-
-.button[data-tone] {
-  --tabletop-key-edge: var(--button-tone);
-
-  background: var(--button-tone);
 }
 
 /*

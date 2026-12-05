@@ -1,12 +1,16 @@
 /**
- * The one identity reveal: every game's own view of its identity, first and on review.
+ * The one identity card: every game's own view of its identity, first and on review, and every
+ * role introduction (a board role, an encyclopedia entry, a public view).
  *
  * `first` plays the fixed ~5 s sequence (ink blooms on paper, ink closes in, the card is dealt and
  * flipped, the details slide in) and cannot be skipped: no Escape, no outside press, and 「知道了」
  * stays `aria-disabled` until its own entrance keyframe ends. `review` fades the same dwell frame
- * in and the key works at once. Every role and game shares one palette and one timeline
- * (`theme/motion.ts` IDENTITY_REVEAL_TIMELINE, `theme/colors.ts` revealColors): the faction is
- * written, never coloured. The exit is the shared dialog exit (`motion="pop-exit"`).
+ * in and the key works at once. `intro` is that dwell frame as a look: it fades in once its scene
+ * has decoded, closes on 「关闭」 or Escape, and carries the entry's own keys (AI 攻略, 加入/移出板子);
+ * it has no line art (its type holds only the scene), so it never draws or loads one. Every role
+ * and game shares one palette and one timeline (`theme/motion.ts` IDENTITY_REVEAL_TIMELINE,
+ * `theme/colors.ts` revealColors): the faction is written, never coloured. The exit is the shared
+ * dialog exit (`motion="pop-exit"`).
  *
  * Motion is CSS alone (IdentityRevealDialog.css); the script writes only custom properties and
  * reads `animationend` to unlock the key, never a timer.
@@ -19,10 +23,12 @@ import { type AnimationEvent, type RefObject, useEffect, useId, useRef, useState
 import { AppDialog } from '@/components/AppDialog';
 import { Button } from '@/components/Button';
 import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
+import { SegmentedChoice } from '@/components/Tabs';
 import { TESTIDS } from '@/testids';
 import { assetLog, log } from '@/utils/logger';
+import IconSparklesOutline from '~icons/ion/sparkles-outline';
 
-import type { RevealRoleData } from '../../model/RevealRoleData';
+import type { DescriptionField } from '../../model/RevealRoleData';
 import { IdentitySkillBox } from './IdentitySkillBox';
 import {
   INK_FOCUS,
@@ -34,19 +40,78 @@ import {
 
 const revealLog = log.extend('IdentityReveal');
 
-/** How the reveal opens: frozen when it opens (`first` until the view is on record). */
+/** How the own identity opens: frozen when it opens (`first` until the view is on record). */
 export type RevealEntrance = 'first' | 'review';
 
-/** A left-column row beside a role card: its faction, or the round's word. */
-export interface RevealDetail {
+/** The own identity, first or on review: its line art, its seat and the 「知道了」 key. */
+interface RevealAcknowledgeEntry {
+  readonly art: RevealArt;
+  /** The effective seat (0-based): log context and the undercover takeover row. */
+  readonly seat: number;
+  /** The view is being recorded: the card stays and the key shows it is busy. */
+  readonly acknowledgeBlocked: boolean;
+  readonly onAcknowledge: () => void;
+}
+
+/**
+ * The keys an introduction carries beside 「关闭」: none, AI 攻略 (while an AI chat is mounted), or
+ * the config screen's board key, the card's one filled key, with AI 攻略 when a chat is mounted.
+ */
+export type IntroActions =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'ai'; readonly onAskAI: () => void }
+  | {
+      readonly kind: 'board';
+      readonly onAskAI: (() => void) | null;
+      readonly selected: boolean;
+      readonly onToggle: () => void;
+    };
+
+/** How the card opens. An introduction is not on a seat and has no line art. */
+export type RevealEntry =
+  | ({ readonly kind: 'first' } & RevealAcknowledgeEntry)
+  | ({ readonly kind: 'review' } & RevealAcknowledgeEntry)
+  | {
+      readonly kind: 'intro';
+      readonly background: RevealAssetImage;
+      readonly actions: IntroActions;
+      readonly onClose: () => void;
+    };
+
+/**
+ * A left-column text row beside the card: a faction, a count, the round's word. `word` writes the
+ * value in the reveal's word sizes (the round's word on a public view, a long name).
+ */
+export interface RevealTextDetail {
+  readonly kind: 'text';
   readonly label: string;
   readonly value: string;
   /** The e2e handle on the value, where a game's page object reads it (the fibking word). */
   readonly valueTestId: string | null;
+  readonly emphasis: 'plain' | 'word';
 }
 
+/** One variant a board slot can take (the config screen's 女巫 / 毒师). */
+export interface RevealVariantOption {
+  readonly id: string;
+  readonly label: string;
+  readonly testId: string;
+}
+
+/** The left column's variant switch: a slot has its base role and exactly one variant. */
+export interface RevealVariantDetail {
+  readonly kind: 'variant';
+  readonly label: string;
+  readonly options: readonly RevealVariantOption[];
+  readonly selectedId: string;
+  readonly onSelect: (id: string) => void;
+}
+
+export type RevealDetail = RevealTextDetail | RevealVariantDetail;
+
 /**
- * The card face and left column: a role card, or the undercover word card (a civilian and the
+ * The card face and left column: a role card, a glyph card (an identity with no portrait: a
+ * fibking public view, a toolbox identity), or the undercover word card (a civilian and the
  * undercover see the same card; the blank knows it is blank). `takeover` is the undercover card's
  * one extra row, shown while the viewer drives a bot's seat.
  */
@@ -54,37 +119,56 @@ export type RevealFace =
   | {
       readonly kind: 'role';
       readonly portrait: RolePortraitImage;
-      /** The left column's rows beside the card, as the game declares them (none, or a faction). */
+      /** The left column's rows beside the card, as the game declares them. */
       readonly details: readonly RevealDetail[];
       /**
        * The row the plate does not say and the dialog announces (its description): the round's
        * word on a fibking card, or none. It follows `details`; one slot, so one row at most.
        */
-      readonly news: RevealDetail | null;
+      readonly news: RevealTextDetail | null;
+    }
+  | {
+      readonly kind: 'glyph';
+      /** The one character the card shows in place of a portrait. */
+      readonly glyph: string;
+      /** The row the dialog announces; it leads the left column, `details` follow it. */
+      readonly news: RevealTextDetail | null;
+      readonly details: readonly RevealDetail[];
     }
   | { readonly kind: 'undercoverWord'; readonly word: string; readonly takeover: boolean }
   | { readonly kind: 'undercoverBlank'; readonly takeover: boolean };
 
 /**
- * The identity as the reveal draws it: the shown name and its sections, nothing else. No id
- * reaches the reveal (a disguise's id is its real identity) and no faction (anti-peek); the logs
- * name the shown art by its asset id.
+ * The identity as the card draws it: the shown name and its sections (at least one), nothing
+ * else. No id reaches the card (a disguise's id is its real identity) and no faction (anti-peek);
+ * the logs name the shown art by its asset id.
  */
-export type IdentityRevealRole = Pick<RevealRoleData, 'name' | 'description'>;
+export interface IdentityRevealRole {
+  readonly name: string;
+  readonly description: readonly DescriptionField[];
+}
 
-export interface IdentityRevealDialogProps {
-  readonly open: boolean;
-  readonly entrance: RevealEntrance;
+/** What a game's adapter hands the card for its own identity. */
+export interface IdentityRevealContent {
   readonly role: IdentityRevealRole;
   readonly art: RevealArt;
   readonly face: RevealFace;
+}
+
+/** What a game's adapter hands the card for an introduction: the scene, never line art. */
+export interface IdentityIntroContent {
+  readonly role: IdentityRevealRole;
+  readonly background: RevealAssetImage;
+  readonly face: RevealFace;
+}
+
+export interface IdentityRevealDialogProps {
+  readonly open: boolean;
+  readonly entry: RevealEntry;
+  readonly role: IdentityRevealRole;
+  readonly face: RevealFace;
   /** Log context, the same as RolePortraitImage's. */
   readonly gameType: GameType;
-  /** The effective seat (0-based): log context and the undercover takeover row. */
-  readonly seat: number;
-  /** The view is being recorded: the card stays and the key shows it is busy. */
-  readonly acknowledgeBlocked: boolean;
-  readonly onAcknowledge: () => void;
   readonly onExitComplete: () => void;
   /**
    * The e2e handles each game already uses: the dialog surface and the identity's text — a role's
@@ -92,6 +176,15 @@ export interface IdentityRevealDialogProps {
    */
   readonly testIds: { readonly dialog: string; readonly name: string };
 }
+
+/** The handles of a role introduction (a board role, an encyclopedia entry). */
+export const ROLE_INTRO_TEST_IDS = {
+  dialog: TESTIDS.roleCardModal,
+  name: TESTIDS.roleCardName,
+} as const;
+
+/** An introduction with no keys beside 「关闭」. */
+export const NO_INTRO_ACTIONS: IntroActions = { kind: 'none' };
 
 /** The blank's word: it has none, and knows it. */
 const BLANK_WORD = '你是白板';
@@ -111,78 +204,130 @@ interface FaceText {
   readonly plate: string;
   /** The identity's e2e handle on the plate, or null when a row carries it. */
   readonly plateTestId: string | null;
+  /** Whether the plate names a role (its title size) or a word card or glyph card. */
+  readonly plateFace: 'role' | 'word';
   /** The ink title over the bloom. */
   readonly title: string;
-  /** The no-art glyph on an undercover card. */
+  /** The character a card with no portrait shows. */
   readonly glyph: string | null;
   /**
    * The left column top to bottom: `lead`, then `description` (the one row that describes the
    * dialog, aria-describedby, when the plate does not say it), then `trail`.
    */
   readonly lead: readonly InfoRow[];
-  readonly description: InfoRow | null;
+  readonly description: TextRow | null;
   readonly trail: readonly InfoRow[];
 }
 
-interface InfoRow {
+interface TextRow {
+  readonly kind: 'text';
   readonly label: string;
   readonly value: string;
   readonly emphasis: 'plain' | 'word' | 'long-word';
   readonly testId: string | null;
 }
 
-function wordEmphasis(word: string): InfoRow['emphasis'] {
+type InfoRow = TextRow | RevealVariantDetail;
+
+/** Who the card shows, for the logs: the game and the shown name (never an id, see above). */
+interface CardContext {
+  readonly gameType: GameType;
+  readonly name: string;
+}
+
+function wordEmphasis(word: string): TextRow['emphasis'] {
   return [...word].length > LONG_WORD_LENGTH ? 'long-word' : 'word';
 }
 
-function takeoverRow(takeover: boolean, seat: number): readonly InfoRow[] {
-  return takeover
-    ? [
-        {
-          label: '接管提示',
-          value: `正在接管 ${seat + 1} 号 · 机器人`,
-          emphasis: 'plain',
-          testId: null,
-        },
-      ]
-    : [];
+function takeoverRow(takeover: boolean, seat: number | null): readonly InfoRow[] {
+  if (!takeover) return [];
+  if (seat === null) {
+    throw new Error('[FAIL-FAST] An undercover takeover row needs the seat it drives');
+  }
+  return [
+    {
+      kind: 'text',
+      label: '接管提示',
+      value: `正在接管 ${seat + 1} 号 · 机器人`,
+      emphasis: 'plain',
+      testId: null,
+    },
+  ];
 }
 
-function detailRow(detail: RevealDetail): InfoRow {
+function textRow(detail: RevealTextDetail): TextRow {
   return {
+    kind: 'text',
     label: detail.label,
     value: detail.value,
-    emphasis: 'plain',
+    emphasis: detail.emphasis === 'word' ? wordEmphasis(detail.value) : 'plain',
     testId: detail.valueTestId,
   };
+}
+
+/** A variant switch offers its base role and its one variant, one of them chosen. */
+function variantRow(detail: RevealVariantDetail, context: CardContext): RevealVariantDetail {
+  const ids = detail.options.map((option) => option.id);
+  if (detail.options.length !== 2 || !ids.includes(detail.selectedId)) {
+    revealLog.error('变体切换不是恰好两个选项之一', {
+      gameType: context.gameType,
+      name: context.name,
+      options: ids,
+      selectedId: detail.selectedId,
+    });
+    throw new Error(
+      `[FAIL-FAST] ${context.gameType} ${context.name}: a variant switch needs exactly two options, one chosen (got ${ids.join(', ')}; chosen ${detail.selectedId})`,
+    );
+  }
+  return detail;
+}
+
+function detailRow(detail: RevealDetail, context: CardContext): InfoRow {
+  return detail.kind === 'text' ? textRow(detail) : variantRow(detail, context);
 }
 
 function toFaceText(
   face: RevealFace,
   role: IdentityRevealRole,
-  seat: number,
+  seat: number | null,
   nameTestId: string,
+  gameType: GameType,
 ): FaceText {
+  const context: CardContext = { gameType, name: role.name };
   switch (face.kind) {
     case 'role':
       return {
         plate: role.name,
         plateTestId: nameTestId,
+        plateFace: 'role',
         title: role.name,
         glyph: null,
-        lead: face.details.map(detailRow),
-        description: face.news === null ? null : detailRow(face.news),
+        lead: face.details.map((detail) => detailRow(detail, context)),
+        description: face.news === null ? null : textRow(face.news),
         trail: [],
+      };
+    case 'glyph':
+      return {
+        plate: role.name,
+        plateTestId: nameTestId,
+        plateFace: 'word',
+        title: role.name,
+        glyph: face.glyph,
+        lead: [],
+        description: face.news === null ? null : textRow(face.news),
+        trail: face.details.map((detail) => detailRow(detail, context)),
       };
     case 'undercoverWord':
       return {
         plate: WORD_CARD_PLATE,
         plateTestId: null,
+        plateFace: 'word',
         title: '你的词',
         glyph: '?',
-        lead: [{ label: '身份', value: '?', emphasis: 'plain', testId: null }],
+        lead: [{ kind: 'text', label: '身份', value: '?', emphasis: 'plain', testId: null }],
         // The plate only names the card; the word is what the dialog tells.
         description: {
+          kind: 'text',
           label: '你的词',
           value: face.word,
           emphasis: wordEmphasis(face.word),
@@ -194,11 +339,18 @@ function toFaceText(
       return {
         plate: BLANK_WORD,
         plateTestId: null,
+        plateFace: 'word',
         title: '你的词',
         glyph: '白',
         lead: [
-          { label: '身份', value: '白板', emphasis: 'plain', testId: null },
-          { label: '你的词', value: BLANK_WORD, emphasis: 'long-word', testId: nameTestId },
+          { kind: 'text', label: '身份', value: '白板', emphasis: 'plain', testId: null },
+          {
+            kind: 'text',
+            label: '你的词',
+            value: BLANK_WORD,
+            emphasis: 'long-word',
+            testId: nameTestId,
+          },
         ],
         // The plate already says 「你是白板」.
         description: null,
@@ -389,65 +541,73 @@ function InkDisc({ className, disc }: { readonly className: string; readonly dis
 
 type ArtKind = 'lineart' | 'background' | 'ink' | 'portrait';
 
+/** One picture the entry draws, by the primitives its decode depends on. */
+interface ArtImage {
+  readonly kind: ArtKind;
+  readonly assetId: string;
+  readonly url: string;
+}
+
 /**
- * Decodes the reveal's images, its line art, background and the two ink discs (the CSS and the
- * ink layer draw them; these probes report what they cannot), and a role card's portrait: `first`
- * waits for all of them before it plays, so the dwell (shown at once under reduced motion) never
- * opens on an empty card. A failed line art, background or disc is logged and that layer stays
- * empty; a failed portrait is only noted here, its warning is `RolePortrait`'s own.
+/**
+ * Decodes the entry's images (the CSS and the ink layer draw them; these probes report what they
+ * cannot) and a role card's portrait. `first` waits for its line art, scene, ink and portrait
+ * before it plays, so the dwell (shown at once under reduced motion) never opens on an empty
+ * card; an introduction waits for its scene and portrait before it fades in (outside a room
+ * nothing preloaded them); `review` reopens art its first view decoded. A failed line art, scene
+ * or disc is logged and that layer stays empty; a failed portrait is only noted here, its warning
+ * is `RolePortrait`'s own.
  */
 function useRevealArtReady(
-  art: RevealArt,
-  /** The role card's portrait to decode; `null` only for undercover's word card (text face). */
+  entry: RevealEntry,
+  /** The role card's portrait to decode; `null` for a text or glyph face. */
   rolePortrait: RolePortraitImage | null,
-  entrance: RevealEntrance,
   gameType: GameType,
 ): boolean {
-  const [ready, setReady] = useState(entrance === 'review');
+  const [ready, setReady] = useState(entry.kind === 'review');
+  const kind = entry.kind;
+  const background = entry.kind === 'intro' ? entry.background : entry.art.background;
+  const lineart = entry.kind === 'intro' ? null : entry.art.lineart;
+  const backgroundId = background.assetId;
+  const backgroundUrl = background.url;
+  const lineartId = lineart?.assetId ?? null;
+  const lineartUrl = lineart?.url ?? null;
+  const portraitId = rolePortrait?.roleId ?? null;
+  const portraitUrl = rolePortrait?.url ?? null;
   useEffect(() => {
     let current = true;
-    const images: readonly (readonly [ArtKind, RevealAssetImage])[] = [
-      ['lineart', art.lineart],
-      ['background', art.background],
-      ...INK_DISC_IDS.map(
-        (disc) =>
-          ['ink', { gameType, assetId: `ink-${disc}`, url: REVEAL_INK_EDGES[disc].url }] as const,
-      ),
-      ...(rolePortrait === null
-        ? []
-        : [
-            [
-              'portrait',
-              {
-                gameType: rolePortrait.gameType,
-                assetId: rolePortrait.roleId,
-                url: rolePortrait.url,
-              },
-            ] as const,
-          ]),
-    ];
-    const decodes = images.map(([kind, image]) => {
+    const images: ArtImage[] = [{ kind: 'background', assetId: backgroundId, url: backgroundUrl }];
+    if (lineartId !== null && lineartUrl !== null) {
+      images.unshift({ kind: 'lineart', assetId: lineartId, url: lineartUrl });
+      for (const disc of INK_DISC_IDS) {
+        images.push({ kind: 'ink', assetId: `ink-${disc}`, url: REVEAL_INK_EDGES[disc].url });
+      }
+    }
+    if (portraitId !== null && portraitUrl !== null) {
+      images.push({ kind: 'portrait', assetId: portraitId, url: portraitUrl });
+    }
+    const decodes = images.map((image) => {
       const probe = new Image();
       probe.src = image.url;
-      if (entrance === 'first' && !probe.complete) {
-        revealLog.info('开牌等待图片解码', {
+      if (kind !== 'review' && !probe.complete) {
+        revealLog.info(kind === 'first' ? '开牌等待图片解码' : '角色介绍等待背景解码', {
           gameType,
           assetId: image.assetId,
-          kind,
+          kind: image.kind,
           url: image.url,
-          entrance,
+          entrance: kind,
         });
       }
       return probe.decode().catch((error: unknown) => {
         const fields = {
           gameType,
           assetId: image.assetId,
-          kind,
+          kind: image.kind,
           url: image.url,
-          entrance,
+          entrance: kind,
           error: error instanceof Error ? error.message : String(error),
         };
-        if (kind === 'portrait') revealLog.info('开牌卡面立绘未解码，照常开牌', fields);
+        if (image.kind === 'portrait') revealLog.info('开牌卡面立绘未解码，照常开牌', fields);
         else assetLog.warn('开牌图片加载失败', fields);
       });
     });
@@ -457,34 +617,151 @@ function useRevealArtReady(
     return () => {
       current = false;
     };
-  }, [art, rolePortrait, entrance, gameType]);
+  }, [kind, gameType, backgroundId, backgroundUrl, lineartId, lineartUrl, portraitId, portraitUrl]);
   return ready;
+}
+
+/** 「知道了」: the own identity's one key, unlocked by its entrance keyframe. */
+function AcknowledgeKey({
+  entry,
+  keyRef,
+  enabled,
+  onAcknowledge,
+}: {
+  readonly entry: Extract<RevealEntry, { kind: 'first' | 'review' }>;
+  readonly keyRef: RefObject<HTMLButtonElement | null>;
+  readonly enabled: boolean;
+  readonly onAcknowledge: () => void;
+}) {
+  return (
+    <span className="identity-reveal-confirm-key">
+      <Button
+        ref={keyRef}
+        fullWidth
+        // The dialog's only key: `loading` keeps focus on it while the view is recorded.
+        loading={entry.acknowledgeBlocked}
+        aria-disabled={!enabled}
+        onClick={onAcknowledge}
+        data-testid={TESTIDS.roleCardConfirmButton}
+      >
+        知道了
+      </Button>
+    </span>
+  );
+}
+
+/**
+ * An introduction's keys, 「关闭」 always first: stage keys on the ink, and the board key the one
+ * filled key, the only one that changes anything.
+ */
+function IntroKeys({
+  entry,
+  keyRef,
+}: {
+  readonly entry: Extract<RevealEntry, { kind: 'intro' }>;
+  readonly keyRef: RefObject<HTMLButtonElement | null>;
+}) {
+  const { actions } = entry;
+  const onAskAI = actions.kind === 'none' ? null : actions.onAskAI;
+  return (
+    <>
+      <span className="identity-reveal-confirm-key">
+        <Button
+          ref={keyRef}
+          variant="stage-secondary"
+          fullWidth
+          onClick={entry.onClose}
+          data-testid={TESTIDS.roleIntroCloseButton}
+        >
+          关闭
+        </Button>
+      </span>
+      {onAskAI !== null && (
+        <span className="identity-reveal-confirm-key">
+          <Button
+            variant="stage-secondary"
+            fullWidth
+            onClick={onAskAI}
+            data-testid={TESTIDS.roleIntroAskAIButton}
+          >
+            <IconSparklesOutline aria-hidden />
+            AI 攻略
+          </Button>
+        </span>
+      )}
+      {actions.kind === 'board' && (
+        <span className="identity-reveal-confirm-key">
+          <Button fullWidth onClick={actions.onToggle} data-testid={TESTIDS.configRoleBoardAction}>
+            {actions.selected ? '移出板子' : '加入板子'}
+          </Button>
+        </span>
+      )}
+    </>
+  );
+}
+
+function introKeyCount(actions: IntroActions): number {
+  switch (actions.kind) {
+    case 'none':
+      return 1;
+    case 'ai':
+      return 2;
+    case 'board':
+      return actions.onAskAI === null ? 2 : 3;
+  }
+}
+
+/**
+ * A row's value as a bare `<dd>` element, not a component: `AppDialog.Description asChild`
+ * merges its id onto this element directly, so the word can describe the dialog.
+ */
+function infoValue(row: InfoRow, order: number) {
+  if (row.kind === 'variant') {
+    return (
+      <dd data-emphasis="plain" style={{ '--identity-reveal-order': order }}>
+        <SegmentedChoice
+          label={row.label}
+          value={row.selectedId}
+          options={row.options.map((option) => ({
+            value: option.id,
+            label: option.label,
+            testId: option.testId,
+          }))}
+          onValueChange={row.onSelect}
+          orientation="vertical"
+          surface="stage"
+        />
+      </dd>
+    );
+  }
+  return (
+    <dd
+      data-emphasis={row.emphasis}
+      data-testid={row.testId}
+      style={{ '--identity-reveal-order': order }}
+    >
+      {row.value}
+    </dd>
+  );
 }
 
 function IdentityRevealScene({
   open,
-  entrance,
+  entry,
   role,
-  art,
   face,
   gameType,
-  seat,
-  acknowledgeBlocked,
-  onAcknowledge,
   testIds,
-  confirmRef,
+  keyRef,
 }: Omit<IdentityRevealDialogProps, 'onExitComplete'> & {
-  readonly confirmRef: RefObject<HTMLButtonElement | null>;
+  readonly keyRef: RefObject<HTMLButtonElement | null>;
 }) {
-  const ready = useRevealArtReady(
-    art,
-    face.kind === 'role' ? face.portrait : null,
-    entrance,
-    gameType,
-  );
-  const [confirmEnabled, setConfirmEnabled] = useState(entrance === 'review');
+  const ready = useRevealArtReady(entry, face.kind === 'role' ? face.portrait : null, gameType);
+  const [confirmEnabled, setConfirmEnabled] = useState(entry.kind !== 'first');
   const acknowledgedRef = useRef(false);
-  const text = toFaceText(face, role, seat, testIds.name);
+  const seat = entry.kind === 'intro' ? null : entry.seat;
+  const text = toFaceText(face, role, seat, testIds.name, gameType);
+  const background = entry.kind === 'intro' ? entry.background : entry.art.background;
 
   // When the reveal opened, read after commit and only for the log below. `performance.now()`
   // shares its time origin with `document.timeline`, the clock the keyframes run on.
@@ -495,32 +772,32 @@ function IdentityRevealScene({
 
   // A first reveal closed before 「知道了」 (the seat or the game changed under it).
   useEffect(() => {
-    if (!open && entrance === 'first' && !acknowledgedRef.current) {
+    if (!open && entry.kind === 'first' && !acknowledgedRef.current) {
       revealLog.info('首次开牌在确认前关闭', {
         gameType,
         seat,
         elapsedMs: Math.round(performance.now() - openedAtRef.current),
       });
     }
-  }, [open, entrance, gameType, seat]);
+  }, [open, entry.kind, gameType, seat]);
 
   const handleConfirmEntered = (event: AnimationEvent<HTMLDivElement>) => {
     if (event.target === event.currentTarget) setConfirmEnabled(true);
   };
 
   const acknowledge = () => {
-    if (!confirmEnabled) return;
+    if (entry.kind === 'intro' || !confirmEnabled) return;
     acknowledgedRef.current = true;
-    onAcknowledge();
+    entry.onAcknowledge();
   };
 
   return (
     <div
       className="identity-reveal-scene"
-      data-entrance={entrance}
+      data-entrance={entry.kind}
       data-ready={ready}
       style={{
-        '--identity-reveal-background': `url("${art.background.url}")`,
+        '--identity-reveal-background': `url("${background.url}")`,
       }}
     >
       <div className="identity-reveal-ink" aria-hidden />
@@ -530,15 +807,7 @@ function IdentityRevealScene({
         <div className="identity-reveal-top">
           <dl className="identity-reveal-info">
             {infoRows(text).map(({ row, describesDialog }, index) => {
-              const value = (
-                <dd
-                  data-emphasis={row.emphasis}
-                  data-testid={row.testId}
-                  style={{ '--identity-reveal-order': index * 2 + 1 }}
-                >
-                  {row.value}
-                </dd>
-              );
+              const value = infoValue(row, index * 2 + 1);
               return (
                 <div key={row.label} className="identity-reveal-info-row">
                   <dt style={{ '--identity-reveal-order': index * 2 }}>{row.label}</dt>
@@ -574,7 +843,7 @@ function IdentityRevealScene({
                 <AppDialog.Title asChild>
                   <h1
                     className="identity-reveal-plate"
-                    data-face={face.kind === 'role' ? 'role' : 'word'}
+                    data-face={text.plateFace}
                     data-testid={text.plateTestId}
                   >
                     {text.plate}
@@ -585,42 +854,54 @@ function IdentityRevealScene({
             </div>
           </div>
         </div>
-        <IdentitySkillBox fields={role.description} playsEntrance={entrance === 'first' && ready} />
-        <div className="identity-reveal-confirm" onAnimationEnd={handleConfirmEntered}>
-          <span className="identity-reveal-confirm-key">
-            <Button
-              ref={confirmRef}
-              fullWidth
-              // The dialog's only key: `loading` keeps focus on it while the view is recorded.
-              loading={acknowledgeBlocked}
-              aria-disabled={!confirmEnabled}
-              onClick={acknowledge}
-              data-testid={TESTIDS.roleCardConfirmButton}
-            >
-              知道了
-            </Button>
-          </span>
+        <IdentitySkillBox
+          fields={role.description}
+          playsEntrance={entry.kind === 'first' && ready}
+        />
+        <div
+          className="identity-reveal-confirm"
+          data-keys={entry.kind === 'intro' ? introKeyCount(entry.actions) : 1}
+          onAnimationEnd={handleConfirmEntered}
+        >
+          {entry.kind === 'intro' ? (
+            <IntroKeys entry={entry} keyRef={keyRef} />
+          ) : (
+            <AcknowledgeKey
+              entry={entry}
+              keyRef={keyRef}
+              enabled={confirmEnabled}
+              onAcknowledge={acknowledge}
+            />
+          )}
         </div>
       </div>
-      <div className="identity-reveal-paper" aria-hidden>
-        {ready && <IdentityRevealInk lineartUrl={art.lineart.url} />}
-        <p className="identity-reveal-title">{text.title}</p>
-      </div>
+      {entry.kind !== 'intro' && (
+        <div className="identity-reveal-paper" aria-hidden>
+          {ready && <IdentityRevealInk lineartUrl={entry.art.lineart.url} />}
+          <p className="identity-reveal-title">{text.title}</p>
+        </div>
+      )}
     </div>
   );
 }
 
 export function IdentityRevealDialog({ onExitComplete, ...sceneProps }: IdentityRevealDialogProps) {
-  const confirmRef = useRef<HTMLButtonElement>(null);
+  const keyRef = useRef<HTMLButtonElement>(null);
+  const { entry } = sceneProps;
+  const isIntro = entry.kind === 'intro';
   return (
     <AppDialog.Root
       open={sceneProps.open}
       lazyMount
       unmountOnExit
       onExitComplete={onExitComplete}
-      closeOnEscape={false}
+      // An introduction is a look: Escape closes it. The own identity closes only on 「知道了」.
+      closeOnEscape={isIntro}
       closeOnInteractOutside={false}
-      initialFocusEl={() => confirmRef.current}
+      onOpenChange={(details) => {
+        if (!details.open && entry.kind === 'intro') entry.onClose();
+      }}
+      initialFocusEl={() => keyRef.current}
     >
       <AppDialog.Portal>
         <AppDialog.Backdrop tone="scrim" />
@@ -630,10 +911,45 @@ export function IdentityRevealDialog({ onExitComplete, ...sceneProps }: Identity
             motion="pop-exit"
             data-testid={sceneProps.testIds.dialog}
           >
-            <IdentityRevealScene {...sceneProps} confirmRef={confirmRef} />
+            <IdentityRevealScene {...sceneProps} keyRef={keyRef} />
           </AppDialog.Content>
         </AppDialog.Positioner>
       </AppDialog.Portal>
     </AppDialog.Root>
+  );
+}
+
+/**
+ * A role's introduction from a game's adapter output: the card's `intro` entry. Controlled by the caller's `open`; a caller whose role clears on close
+ * holds it with `useOverlayContent`.
+ */
+export function RoleIntroDialog({
+  open,
+  onExitComplete,
+  intro,
+  gameType,
+  actions,
+  onClose,
+  testIds,
+}: {
+  readonly open: boolean;
+  readonly onExitComplete: () => void;
+  readonly intro: IdentityIntroContent;
+  readonly gameType: GameType;
+  readonly actions: IntroActions;
+  readonly onClose: () => void;
+  /** `ROLE_INTRO_TEST_IDS`, or a view's own handles (the fibking public view). */
+  readonly testIds: IdentityRevealDialogProps['testIds'];
+}) {
+  return (
+    <IdentityRevealDialog
+      open={open}
+      onExitComplete={onExitComplete}
+      entry={{ kind: 'intro', background: intro.background, actions, onClose }}
+      role={intro.role}
+      face={intro.face}
+      gameType={gameType}
+      testIds={testIds}
+    />
   );
 }

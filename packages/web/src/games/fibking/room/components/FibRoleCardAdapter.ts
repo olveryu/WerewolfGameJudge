@@ -1,24 +1,27 @@
 /**
- * FibRoleCardAdapter - 把 FibRoundView 转成共享 RevealRoleData。
+ * FibRoleCardAdapter - 把瞎掰王的身份交给共享身份卡：本人开牌、BoardInfo 角色介绍、公开视图。
  *
  * 可见性由服务端裁剪（FibRoundView 已按 viewer 权限给/不给 definition），
  * 本 adapter 只做展示映射，不做权限判断：
  * - 身份全部显示（产品裁决）：大聪明/老实人/瞎掰王、观战、已结束公开结果。
- * - alignment 与 BoardInfo 定色一致：大聪明 god、老实人 villager、瞎掰王 wolf；
- *   无身份（观战/已结束无角色）为 neutral。
+ * - 身份卡不按阵营着色；没有立绘的公开视图（观战、已结束无角色）是字形卡。
  */
 import type { FibRole, FibRoundView } from '@game-judge/game-engine/games/fibking/public';
 
-import type { IdentityRevealDialogProps } from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import type {
-  DescriptionField,
-  RevealAlignment,
-  RevealRoleData,
-} from '@/features/room/model/RevealRoleData';
+  IdentityIntroContent,
+  IdentityRevealContent,
+  RevealTextDetail,
+} from '@/features/room/components/identityReveal/IdentityRevealDialog';
+import type { DescriptionField } from '@/features/room/model/RevealRoleData';
 import { formatRoomSeat } from '@/features/room/model/RoomSeatDataSource';
 import { TESTIDS } from '@/testids';
 
-import { getRevealArt, getRevealCardPortrait } from '../../assets/revealArt';
+import {
+  FIB_REVEAL_BACKGROUND,
+  getRevealArt,
+  getRevealCardPortrait,
+} from '../../assets/revealArt';
 import { getRolePortrait } from '../../assets/roleAvatars';
 import { FIB_DEFINITION_LABELS, getFibRoleName } from '../fibRoomAdapter';
 import { formatFibWordPinyin } from '../formatFibWordPinyin';
@@ -45,59 +48,37 @@ function getRoleInstruction(view: FibRoundView): string {
   return getFibRoleInstruction(view.viewerRole);
 }
 
-/** 按身份种类的阵营色（与 BoardInfo 定色一致）。 */
-function getFibRoleAlignment(role: FibRole): RevealAlignment {
-  switch (role) {
-    case 'guesser':
-      return 'god';
-    case 'honest':
-      return 'villager';
-    case 'fibber':
-      return 'wolf';
-  }
-}
-
-function getAlignment(view: FibRoundView): RevealAlignment {
-  return view.viewerRole === null ? 'neutral' : getFibRoleAlignment(view.viewerRole);
-}
-
 /** BoardInfo 角色行回传的是字符串 id；判断是否为合法的瞎掰王身份种类。 */
 export function isFibRole(roleId: string): roleId is FibRole {
   return roleId === 'guesser' || roleId === 'honest' || roleId === 'fibber';
 }
 
 /**
- * BoardInfo 角色预览数据：只有种类名、阵营与角色说明——不含本轮词语/释义，
- * 不触发身份查看协议（预览不播动画、不落查看记录，与阿瓦隆预览模式一致）。
+ * BoardInfo 角色介绍：只有种类名、立绘与角色说明——不含本轮词语/释义，
+ * 不触发身份查看协议（介绍不播动画、不落查看记录，与阿瓦隆一致）。
  */
-export function toFibRolePreviewData(role: FibRole): RevealRoleData {
+export function toFibRoleIntro(role: FibRole): IdentityIntroContent {
   return {
-    id: `fibking-${role}`,
-    name: getFibRoleName(role),
-    alignment: getFibRoleAlignment(role),
-    portrait: getRolePortrait(role),
-    description: [
-      {
-        label: '角色说明',
-        content: getFibRoleInstruction(role),
-        icon: 'information-circle-outline',
-      },
-    ],
+    role: {
+      name: getFibRoleName(role),
+      description: [
+        {
+          label: '角色说明',
+          content: getFibRoleInstruction(role),
+          icon: 'information-circle-outline',
+        },
+      ],
+    },
+    background: FIB_REVEAL_BACKGROUND,
+    face: { kind: 'role', portrait: getRolePortrait(role), details: [], news: null },
   };
 }
 
-/**
- * 本轮的说明与公开信息。公开视图把本轮词语作为一节放在说明之后（`word`）；本人开牌把词语放在
- * 左栏，技能框里不再重复（`word` 为 null）。
- */
-function toFibRoundFields(
-  view: FibRoundView,
-  word: DescriptionField | null,
-): readonly DescriptionField[] {
+/** 本轮的说明与公开信息；本轮词语在左栏（开牌与公开视图都是），技能框里不再重复。 */
+function toFibRoundFields(view: FibRoundView): readonly DescriptionField[] {
   const fields: DescriptionField[] = [
     { label: '角色说明', content: getRoleInstruction(view), icon: 'information-circle-outline' },
   ];
-  if (word !== null) fields.push(word);
   const wordPinyin = formatFibWordPinyin(view.word);
   if (wordPinyin !== null) {
     fields.push({
@@ -131,27 +112,49 @@ function toFibRoundFields(
   return fields;
 }
 
+function roundWord(view: FibRoundView, emphasis: RevealTextDetail['emphasis']): RevealTextDetail {
+  return {
+    kind: 'text',
+    label: '本轮词语',
+    value: view.word,
+    valueTestId: TESTIDS.fibIdentityWord,
+    emphasis,
+  };
+}
+
 /**
- * 公开视图（RoleIntroSheet）：观战者的「观战视角」与结束阶段的「公开结果」。不是本人开牌，
- * 没有线稿；结束阶段的在座玩家仍带着自己的立绘与阵营色。
+ * 公开视图（身份卡的角色介绍入口）：观战者的「观战视角」与结束阶段的「公开结果」。不是本人开牌，
+ * 没有线稿。本轮词语大字领起左栏；观战（与结束时未入座）是字形卡，结束阶段的在座玩家仍带着
+ * 自己的立绘与身份。
  */
-export function toFibPublicViewData(view: FibRoundView): RevealRoleData {
+export function toFibPublicView(view: FibRoundView): IdentityIntroContent {
   const isEnded = view.phase === 'ended';
-  if (!isEnded && view.viewerRole !== null) {
+  const role = view.viewerRole;
+  if (!isEnded && role !== null) {
     throw new Error('[FAIL-FAST] FibKing public view is for spectators and the ended round');
   }
+  const name = isEnded ? '公开结果' : '观战视角';
+  const news = roundWord(view, 'word');
   return {
-    id: 'fibking-identity',
-    name: isEnded ? '公开结果' : '观战视角',
-    alignment: getAlignment(view),
-    portrait: view.viewerRole === null ? null : getRolePortrait(view.viewerRole),
-    factionName: isEnded ? '本轮结果' : '本轮题目',
-    description: toFibRoundFields(view, {
-      label: '本轮词语',
-      content: view.word,
-      icon: 'book-outline',
-      contentTestID: TESTIDS.fibIdentityWord,
-    }),
+    role: { name, description: toFibRoundFields(view) },
+    background: FIB_REVEAL_BACKGROUND,
+    face:
+      role === null
+        ? { kind: 'glyph', glyph: isEnded ? '公' : '观', news, details: [] }
+        : {
+            kind: 'role',
+            portrait: getRolePortrait(role),
+            details: [
+              {
+                kind: 'text',
+                label: '身份',
+                value: getFibRoleName(role),
+                valueTestId: null,
+                emphasis: 'plain',
+              },
+            ],
+            news,
+          },
   };
 }
 
@@ -159,23 +162,21 @@ export function toFibPublicViewData(view: FibRoundView): RevealRoleData {
  * 本人开牌：在座玩家的身份、线稿与卡内场景，左栏是本轮词语。开牌只从进行中的一轮打开；
  * 开着时本轮结束，卡照旧显示自己的身份直到收起。
  */
-export function toFibIdentityReveal(
-  view: FibRoundView,
-): Pick<IdentityRevealDialogProps, 'role' | 'art' | 'face'> {
+export function toFibIdentityReveal(view: FibRoundView): IdentityRevealContent {
   const role = view.viewerRole;
   if (role === null) {
     throw new Error('[FAIL-FAST] FibKing identity reveal needs a seated viewer');
   }
   const portrait = getRevealCardPortrait(role);
   return {
-    role: { name: getFibRoleName(role), description: toFibRoundFields(view, null) },
+    role: { name: getFibRoleName(role), description: toFibRoundFields(view) },
     art: getRevealArt(role),
     face: {
       kind: 'role',
       portrait,
       details: [],
       // The plate names the role; the word is the round's news, so the dialog announces it.
-      news: { label: '本轮词语', value: view.word, valueTestId: TESTIDS.fibIdentityWord },
+      news: roundWord(view, 'plain'),
     },
   };
 }

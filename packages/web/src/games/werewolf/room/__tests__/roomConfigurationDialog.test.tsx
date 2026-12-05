@@ -181,7 +181,7 @@ describe('Werewolf room configuration', () => {
     const board = within(await view.findByRole('dialog', { name: '本局配置' }));
     await click(board.getByRole('button', { name: '预言家' }));
     const role = within(await view.findByRole('dialog', { name: '预言家' }));
-    await click(role.getByRole('button', { name: '关闭预言家介绍' }));
+    await click(role.getByTestId(TESTIDS.roleIntroCloseButton));
 
     expect(board.getByRole('button', { name: '预言家' })).toBeVisible();
     expect(board.queryByRole('button', { name: /建议/ })).not.toBeInTheDocument();

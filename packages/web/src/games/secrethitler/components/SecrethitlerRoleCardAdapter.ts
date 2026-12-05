@@ -1,8 +1,14 @@
 /**
- * Secrethitler identity copy shared by the role card and the rules screen.
+ * Secrethitler identity copy shared by the identity card (own reveal and introduction) and the
+ * rules screen.
  */
-import type { IdentityRevealDialogProps } from '@/features/room/components/identityReveal/IdentityRevealDialog';
-import type { DescriptionField, RevealRoleData } from '@/features/room/model/RevealRoleData';
+import type { RolePortraitImage } from '@/components/RolePortrait';
+import type {
+  IdentityIntroContent,
+  IdentityRevealContent,
+  RevealFace,
+} from '@/features/room/components/identityReveal/IdentityRevealDialog';
+import type { DescriptionField } from '@/features/room/model/RevealRoleData';
 import {
   type RoleDescriptionKey,
   toRoleDescriptionFields,
@@ -19,9 +25,8 @@ type SecrethitlerRoleSections = Readonly<
 interface SecrethitlerRoleSource {
   readonly id: string;
   readonly name: string;
-  readonly alignment: 'villager' | 'wolf';
   readonly factionName: string;
-  /** Whether the identity reveal's left column carries the 阵营 row (Hitler only). */
+  /** Whether the identity card's left column carries the 阵营 row (Hitler only). */
   readonly revealsFactionRow: boolean;
   readonly guideDescription: string;
   readonly sections: SecrethitlerRoleSections;
@@ -36,7 +41,6 @@ const SECRETHITLER_ROLE_SOURCES: readonly SecrethitlerRoleSource[] = [
   {
     id: 'liberal',
     name: '自由派',
-    alignment: 'villager',
     factionName: '自由派',
     revealsFactionRow: false,
     guideDescription: '你只知道自己的身份。与其他玩家讨论并推理阵营，推动自由派政策或找出希特勒。',
@@ -48,7 +52,6 @@ const SECRETHITLER_ROLE_SOURCES: readonly SecrethitlerRoleSource[] = [
   {
     id: 'fascist',
     name: '法西斯',
-    alignment: 'wolf',
     factionName: '法西斯阵营',
     revealsFactionRow: false,
     guideDescription:
@@ -61,7 +64,6 @@ const SECRETHITLER_ROLE_SOURCES: readonly SecrethitlerRoleSource[] = [
   {
     id: 'hitler',
     name: '希特勒',
-    alignment: 'wolf',
     factionName: '法西斯阵营',
     revealsFactionRow: true,
     guideDescription:
@@ -87,39 +89,50 @@ function getRoleDetails(identity: string): SecrethitlerRoleDetails {
   return role;
 }
 
-/** Converts one game identity into the shared role-card presentation model. */
-export function toRevealRoleData(identity: string): RevealRoleData {
-  const role = getRoleDetails(identity);
+/**
+ * The card face: the 1024px card portrait on the dealt card, the 512px one on an introduction
+ * (the reveal card alone ships the large set).
+ */
+function toCardFace(role: SecrethitlerRoleDetails, portrait: RolePortraitImage): RevealFace {
   return {
-    id: role.id,
-    name: role.name,
-    alignment: role.alignment,
-    portrait: getRolePortrait(identity),
-    factionName: role.factionName,
-    description: role.description,
+    kind: 'role',
+    portrait,
+    details: role.revealsFactionRow
+      ? [
+          {
+            kind: 'text',
+            label: '阵营',
+            value: role.factionName,
+            valueTestId: null,
+            emphasis: 'plain',
+          },
+        ]
+      : [],
+    news: null,
   };
 }
 
 /** The owner's own card in the identity reveal: its sections, line art, scene and, if the role declares it, the faction row. */
-export function toSecrethitlerIdentityReveal(
-  identity: string,
-): Pick<IdentityRevealDialogProps, 'role' | 'art' | 'face'> {
+export function toSecrethitlerIdentityReveal(identity: string): IdentityRevealContent {
   const role = getRoleDetails(identity);
   return {
     role: { name: role.name, description: role.description },
     art: getRevealArt(identity),
-    face: {
-      kind: 'role',
-      portrait: getRevealCardPortrait(identity),
-      details: role.revealsFactionRow
-        ? [{ label: '阵营', value: role.factionName, valueTestId: null }]
-        : [],
-      news: null,
-    },
+    face: toCardFace(role, getRevealCardPortrait(identity)),
+  };
+}
+
+/** A role's introduction (the board preview): the same card, in its party's scene. */
+export function toSecrethitlerRoleIntro(identity: string): IdentityIntroContent {
+  const role = getRoleDetails(identity);
+  return {
+    role: { name: role.name, description: role.description },
+    background: getRevealArt(identity).background,
+    face: toCardFace(role, getRolePortrait(identity)),
   };
 }
 
 /** Returns the public display name used for a revealed identity. */
 export function getSecrethitlerIdentityName(identity: string): string {
-  return toRevealRoleData(identity).name;
+  return getRoleDetails(identity).name;
 }

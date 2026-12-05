@@ -31,14 +31,16 @@ export function UndercoverIdentityReveal({
   return (
     <IdentityRevealDialog
       open={held.open}
-      entrance={controls.entrance}
+      entry={{
+        kind: controls.entrance,
+        art: reveal.art,
+        seat: held.content.seat,
+        acknowledgeBlocked: controls.isSubmitting,
+        onAcknowledge: controls.shouldConfirm ? controls.confirmCard : controls.closeCard,
+      }}
       role={reveal.role}
-      art={reveal.art}
       face={reveal.face}
       gameType="undercover"
-      seat={held.content.seat}
-      acknowledgeBlocked={controls.isSubmitting}
-      onAcknowledge={controls.shouldConfirm ? controls.confirmCard : controls.closeCard}
       onExitComplete={held.onExitComplete}
       testIds={REVEAL_TEST_IDS}
     />

@@ -689,16 +689,18 @@ describe('Game registry: declared cross-package facts resolve', () => {
 // ─── Game capabilities: client wiring matches the engine declaration ──────
 
 describe('Game capabilities: client wiring matches the engine declaration', () => {
-  it('welds revealAnimation to IdentityRevealDialog consumption in every game client', () => {
+  it('welds revealAnimation to the own-card reveal content in every game client', () => {
     for (const gameType of GAME_TYPES) {
       const declared = GAME_ENGINE_CATALOG[gameType].capabilities.revealAnimation;
       const clientSource = getAllProductionFiles(path.join(gamesDir, gameType))
         .map((filePath) => fs.readFileSync(filePath, 'utf-8'))
         .join('\n');
-      // The marker is the consumption side: the one identity reveal every
-      // game's own-card reveal renders. The declaration key itself never
-      // appears in client source, so this cannot self-prove.
-      const wired = clientSource.includes('IdentityRevealDialog');
+      // The marker is the consumption side: the own-card reveal's content (its line art
+      // included), which every game with the reveal builds for the one identity card. A role
+      // introduction renders the same card from `IdentityIntroContent`, which cannot carry line
+      // art, so a game that only introduces roles (the toolbox) does not count. The declaration
+      // key itself never appears in client source, so this cannot self-prove.
+      const wired = /\bIdentityRevealContent\b/.test(clientSource);
       expect(declared).toBe(wired);
     }
   });

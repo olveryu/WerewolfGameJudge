@@ -13,7 +13,11 @@ import { useNavigate } from 'react-router';
 
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
-import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
+import {
+  NO_INTRO_ACTIONS,
+  ROLE_INTRO_TEST_IDS,
+  RoleIntroDialog,
+} from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
 import { RoomGameSettings, RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import {
@@ -32,10 +36,7 @@ import { TESTIDS } from '@/testids';
 import type { UndercoverRoomSession } from '../model/UndercoverRoomSession';
 import { UndercoverRules } from '../screens/UndercoverRulesScreen';
 import { UndercoverIdentityReveal } from './components/UndercoverIdentityReveal';
-import {
-  isUndercoverRole,
-  toUndercoverRolePreviewData,
-} from './components/UndercoverRoleCardAdapter';
+import { isUndercoverRole, toUndercoverRoleIntro } from './components/UndercoverRoleCardAdapter';
 import { useUndercoverRoomState } from './hooks/useUndercoverRoomState';
 import { formatUndercoverBlankMode } from './undercoverCopy';
 import { createUndercoverBoardInfoSections } from './undercoverRoomAdapter';
@@ -207,10 +208,13 @@ function UndercoverRoomContent(
           />
           <UndercoverIdentityReveal controls={controls} isControlled={isControlled} />
           {rolePreview.content !== null && (
-            <RoleIntroSheet
+            <RoleIntroDialog
               open={rolePreview.open}
               onExitComplete={rolePreview.onExitComplete}
-              role={toUndercoverRolePreviewData(rolePreview.content)}
+              intro={toUndercoverRoleIntro(rolePreview.content)}
+              gameType="undercover"
+              actions={NO_INTRO_ACTIONS}
+              testIds={ROLE_INTRO_TEST_IDS}
               onClose={() => setPreviewRole(null)}
             />
           )}

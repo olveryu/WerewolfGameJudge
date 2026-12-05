@@ -2,6 +2,8 @@
 import { fireEvent, render, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
+import { TESTIDS } from '@/testids';
+
 import { AvalonGuideScreen } from '../AvalonGuideScreen';
 
 function renderGuide(entry = '/game/avalon/guide') {
@@ -51,7 +53,7 @@ describe('AvalonGuideScreen', () => {
     fireEvent.click(screen.getByTestId('encyclopedia-role-merlin'));
     expect(screen.getByText('晚上能看到所有坏人（莫德雷德除外）。')).toBeTruthy();
     expect(screen.getByText('胜利条件')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '关闭梅林介绍' }));
+    fireEvent.click(screen.getByTestId(TESTIDS.roleIntroCloseButton));
     await waitFor(() => expect(screen.queryByText('胜利条件')).toBeNull());
   });
 
@@ -71,6 +73,6 @@ describe('AvalonGuideScreen', () => {
     const screen = renderGuide('/game/avalon/guide?roleId=morgana');
     expect(screen.getByTestId('encyclopedia-role-morgana')).toBeTruthy();
     expect(screen.getByText('在派西维尔眼中伪装成梅林。')).toBeTruthy();
-    expect(screen.getByRole('button', { name: '关闭莫甘娜介绍' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: '莫甘娜' })).toBeTruthy();
   });
 });

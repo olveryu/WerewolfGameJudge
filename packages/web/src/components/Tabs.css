@@ -110,6 +110,37 @@
   transform: translateY(var(--space-micro));
 }
 
+/* Vertical segmented choice: the values stack and their labels may wrap. */
+.tab-list[data-variant='segmented'][data-orientation='vertical'] {
+  flex-direction: column;
+}
+
+.tab-list[data-variant='segmented'][data-orientation='vertical'] .tab {
+  justify-content: flex-start;
+  text-align: start;
+  white-space: normal;
+}
+
+/*
+ * On a dark stage (the identity card): an outlined track in the stage's key edge, the values in
+ * the stage's type, the checked value filled in it. The stage root names `--stage-key-*`.
+ */
+.tab-list[data-variant='segmented'][data-surface='stage'] {
+  border-color: var(--stage-key-edge);
+  background: none;
+  box-shadow: none;
+}
+
+.tab-list[data-variant='segmented'][data-surface='stage'] .tab {
+  color: var(--stage-key-text);
+}
+
+.tab-list[data-variant='segmented'][data-surface='stage'] .tab[data-state='checked'] {
+  background: var(--stage-key-text);
+  color: var(--stage-key-on-text);
+  box-shadow: none;
+}
+
 /* Underline: the selected tab is tinted and carries a bar in its accent. */
 .tab-list[data-variant='underline'] .tab {
   min-height: var(--size-min-touch-target);

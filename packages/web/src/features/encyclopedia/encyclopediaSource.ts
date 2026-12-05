@@ -3,9 +3,10 @@
  * game adapts its own role data (engine specs, client meta) into them.
  *
  * `tags` and `tagCatalog` are optional: without a `tagCatalog` the encyclopedia shows no ability
- * filter and entries show no tag chips.
+ * filter and an entry's introduction has no 能力 row.
  */
 import type { RolePortraitImage } from '@/components/RolePortrait';
+import type { RevealAssetImage } from '@/features/room/components/identityReveal/revealAssets';
 import type { DescriptionField } from '@/features/room/model/RevealRoleData';
 
 /** Faction palette key; `Encyclopedia.css` maps it to the color and its tints. */
@@ -39,11 +40,11 @@ export interface EncyclopediaFactionGroup {
 export interface EncyclopediaRoleEntry {
   readonly id: string;
   readonly displayName: string;
-  /** Detail subtitle (e.g. the English name). */
+  /** The introduction's 英文名 row, for a game that names its roles in English too. */
   readonly subtitle?: string;
   /** Faction group key (one of `factionGroups`). */
   readonly factionKey: string;
-  /** Faction chip text of the detail hero. */
+  /** The introduction's 阵营 row. */
   readonly factionLabel: string;
   readonly factionColorKey: EncyclopediaFactionColorKey;
   /** Search haystack (names, aliases, full description). */
@@ -52,8 +53,10 @@ export interface EncyclopediaRoleEntry {
   readonly tags?: readonly EncyclopediaRoleTag[];
   /** List card art: every role in an encyclopedia has its art. */
   readonly listPortrait: RolePortraitImage;
-  /** Detail hero art. */
+  /** The introduction's card art. */
   readonly detailPortrait: RolePortraitImage;
+  /** The introduction's card scene (the identity card's, by the role's faction). */
+  readonly revealBackground: RevealAssetImage;
 }
 
 /** One game's complete encyclopedia data source. */

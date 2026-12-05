@@ -5,8 +5,6 @@
  */
 import './Encyclopedia.css';
 
-import type { ReactNode } from 'react';
-
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { OptionRow } from '@/components/OptionRow';
@@ -14,7 +12,12 @@ import { PickerSheet } from '@/components/PickerSheet';
 import { SectionHeading } from '@/components/SectionHeading';
 import { TextField } from '@/components/TextField';
 import { useOverlayContent } from '@/components/useOverlayContent';
-import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
+import {
+  type IntroActions,
+  type RevealTextDetail,
+  ROLE_INTRO_TEST_IDS,
+  RoleIntroDialog,
+} from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import { TESTIDS } from '@/testids';
 import IconSearch from '~icons/ion/search';
 
@@ -22,11 +25,11 @@ import { EncyclopediaRoleListItem } from './EncyclopediaRoleListItem';
 import type { EncyclopediaRoleEntry, EncyclopediaRoleSource } from './encyclopediaSource';
 import type { EncyclopediaRolesState } from './useEncyclopediaRolesState';
 
-/** Renders a game-owned action under the role introduction card (the werewolf AI pill). */
-export type EncyclopediaRoleDetailExtra = (
+/** The game's keys on a role's introduction beside 关闭 (the werewolf AI 攻略, or none). */
+export type EncyclopediaRoleIntroActions = (
   entry: EncyclopediaRoleEntry,
   onClose: () => void,
-) => ReactNode;
+) => IntroActions;
 
 function findSelectedEntry(source: EncyclopediaRoleSource, roleId: string | null) {
   if (roleId === null) return null;
@@ -39,12 +42,11 @@ function findSelectedEntry(source: EncyclopediaRoleSource, roleId: string | null
 export function EncyclopediaRolesContent({
   source,
   state,
-  roleDetailExtra,
+  roleIntroActions,
 }: {
   readonly source: EncyclopediaRoleSource;
   readonly state: EncyclopediaRolesState;
-  /** Game-owned action under the role introduction card. */
-  readonly roleDetailExtra?: EncyclopediaRoleDetailExtra;
+  readonly roleIntroActions: EncyclopediaRoleIntroActions;
 }) {
   const tagCatalog = source.tagCatalog;
   const selectedEntry = useOverlayContent(findSelectedEntry(source, state.selectedRoleId));
@@ -149,54 +151,59 @@ export function EncyclopediaRolesContent({
           onExitComplete={selectedEntry.onExitComplete}
           entry={selectedEntry.content}
           onClose={state.handleCloseDetail}
-          extra={roleDetailExtra}
+          actions={roleIntroActions}
         />
       )}
     </div>
   );
 }
 
-/** An encyclopedia entry in the shared role introduction: ability tags and the English name ride on the card. */
+function textDetail(label: string, value: string): RevealTextDetail {
+  return { kind: 'text', label, value, valueTestId: null, emphasis: 'plain' };
+}
+
+/** The left column: the faction, then the English name and the ability tags where the game has them. */
+function entryDetails(entry: EncyclopediaRoleEntry): readonly RevealTextDetail[] {
+  const tags = entry.tags ?? [];
+  return [
+    textDetail('阵营', entry.factionLabel),
+    ...(entry.subtitle === undefined ? [] : [textDetail('英文名', entry.subtitle)]),
+    ...(tags.length === 0 ? [] : [textDetail('能力', tags.map((tag) => tag.label).join(' · '))]),
+  ];
+}
+
+/** An encyclopedia entry as a role introduction: the shared identity card's `intro` entry. */
 function EncyclopediaRoleIntro({
   open,
   onExitComplete,
   entry,
   onClose,
-  extra,
+  actions,
 }: {
   readonly open: boolean;
   readonly onExitComplete: () => void;
   readonly entry: EncyclopediaRoleEntry;
   readonly onClose: () => void;
-  readonly extra: EncyclopediaRoleDetailExtra | undefined;
+  readonly actions: EncyclopediaRoleIntroActions;
 }) {
-  const tags = entry.tags ?? [];
   return (
-    <RoleIntroSheet
+    <RoleIntroDialog
       open={open}
       onExitComplete={onExitComplete}
-      role={{
-        id: entry.id,
-        name: entry.displayName,
-        alignment: entry.factionColorKey,
-        portrait: entry.detailPortrait,
-        factionName: entry.factionLabel,
-        description: entry.structuredFields,
+      intro={{
+        role: { name: entry.displayName, description: entry.structuredFields },
+        background: entry.revealBackground,
+        face: {
+          kind: 'role',
+          portrait: entry.detailPortrait,
+          details: entryDetails(entry),
+          news: null,
+        },
       }}
+      gameType={entry.revealBackground.gameType}
+      actions={actions(entry, onClose)}
       onClose={onClose}
-      subtitle={entry.subtitle}
-      tags={
-        tags.length > 0 && (
-          <div className="encyclopedia-detail-tags">
-            {tags.map((tag) => (
-              <span key={tag.key} className="encyclopedia-detail-tag" data-color-key={tag.colorKey}>
-                {tag.label}
-              </span>
-            ))}
-          </div>
-        )
-      }
-      footer={extra?.(entry, onClose)}
+      testIds={ROLE_INTRO_TEST_IDS}
     />
   );
 }

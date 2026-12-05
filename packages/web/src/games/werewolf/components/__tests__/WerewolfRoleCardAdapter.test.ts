@@ -18,45 +18,49 @@ import { getRevealCardPortrait } from '@/games/werewolf/assets/revealArt';
 import { getRolePortrait } from '@/games/werewolf/assets/roleAvatars';
 
 import {
-  toRevealRoleData,
   toWerewolfDescriptionFields,
   toWerewolfIdentityReveal,
+  toWerewolfRoleIntro,
 } from '../WerewolfRoleCardAdapter';
 
-describe('toRevealRoleData display identity', () => {
-  it('presents mirrorSeer as the seer while keeping the real id for matching', () => {
-    const data = toRevealRoleData('mirrorSeer');
-    expect(data.id).toBe('mirrorSeer');
-    expect(data.displayId).toBe('seer');
-    expect(data.name).toBe('预言家');
-    expect(data.alignment).toBe('god');
-  });
+function factionOf(intro: ReturnType<typeof toWerewolfRoleIntro>): string | undefined {
+  if (intro.face.kind !== 'role') throw new Error('Expected a role face');
+  const row = intro.face.details[0];
+  return row?.kind === 'text' ? row.value : undefined;
+}
 
-  it('presents drunkSeer as the seer too', () => {
-    const data = toRevealRoleData('drunkSeer');
-    expect(data.id).toBe('drunkSeer');
-    expect(data.displayId).toBe('seer');
-    expect(data.name).toBe('预言家');
-  });
+describe('toWerewolfRoleIntro display identity', () => {
+  it.each(['mirrorSeer', 'drunkSeer'] as const)(
+    'presents %s as the seer, the faction and scene included',
+    (roleId) => {
+      const intro = toWerewolfRoleIntro(roleId);
+      expect(intro).toEqual(toWerewolfRoleIntro('seer'));
+      expect(intro.displayId).toBe('seer');
+      expect(intro.role.name).toBe('预言家');
+      expect(JSON.stringify(intro)).not.toContain(roleId);
+    },
+  );
 
-  it('shows the real identity for the public pool', () => {
-    const data = toRevealRoleData('mirrorSeer', { showRealIdentity: true });
-    expect(data.id).toBe('mirrorSeer');
-    expect(data.displayId).toBe('mirrorSeer');
-    expect(data.name).toBe('灯影预言家');
-    expect(data.alignment).toBe('villager');
+  it("shows the real identity in the judge's view, its own faction and scene", () => {
+    const intro = toWerewolfRoleIntro('mirrorSeer', { showRealIdentity: true });
+    expect(intro.displayId).toBe('mirrorSeer');
+    expect(intro.role.name).toBe('灯影预言家');
+    expect(factionOf(intro)).toBe('好人阵营');
+    expect(intro.background.assetId).toBe('villager');
   });
 
   it('labels a dual seer without changing its presented identity', () => {
-    const data = toRevealRoleData('seer', { seerLabel: 2 });
-    expect(data.name).toBe('2号预言家');
-    expect(data.displayId).toBe('seer');
+    const intro = toWerewolfRoleIntro('seer', { seerLabel: 2 });
+    expect(intro.role.name).toBe('2号预言家');
+    expect(intro.displayId).toBe('seer');
   });
 
-  it('keeps displayId equal to id for undisguised roles', () => {
-    const data = toRevealRoleData('wolf');
-    expect(data.id).toBe('wolf');
-    expect(data.displayId).toBe('wolf');
+  it("introduces a role with the own reveal's face and its scene", () => {
+    const intro = toWerewolfRoleIntro('wolf');
+    const reveal = toWerewolfIdentityReveal('wolf', undefined);
+    expect(intro.role).toEqual(reveal.role);
+    expect(intro.face).toEqual(reveal.face);
+    expect(intro.background).toEqual(reveal.art.background);
   });
 });
 
@@ -79,7 +83,7 @@ describe('toWerewolfIdentityReveal portrait', () => {
       if (face.kind !== 'role') throw new Error(`Expected a role face for ${roleId}`);
       expect(face.portrait).toEqual(getRevealCardPortrait(shownId));
       expect(face.portrait.url).not.toBe(getRolePortrait(shownId).url);
-      expect(toRevealRoleData(roleId).portrait).toEqual(getRolePortrait(shownId));
+      expect(toWerewolfRoleIntro(roleId).face).toMatchObject({ portrait: getRolePortrait(shownId) });
     }
   });
 });

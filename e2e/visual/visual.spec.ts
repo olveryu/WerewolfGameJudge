@@ -18,6 +18,7 @@ import { gotoWithRetry } from '../helpers/ui';
 import { waitForRoomScreenReady } from '../helpers/waits';
 import { BoardPickerPage } from '../pages/BoardPickerPage';
 import { ConfigPage } from '../pages/ConfigPage';
+import { FibRoomPage } from '../pages/FibRoomPage';
 import { HomePage } from '../pages/HomePage';
 import { RoomPage } from '../pages/RoomPage';
 import { expectAvatarShapes } from './avatarShapeProbe';
@@ -26,6 +27,7 @@ import {
   avalonNominationFixture,
   avalonViewingFixture,
   drawGuessAnsweringFixture,
+  fibkingEndedFixture,
   fibkingViewingFixture,
   type RoomFixture,
   secrethitlerLegislativeFixture,
@@ -534,6 +536,49 @@ async function openIdentityReveal(
   // The question's 查看 tap leaves the pointer over the reveal; park it so 知道了 shows no hover.
   await page.mouse.move(0, 0);
 }
+
+/** Parks the pointer off the card, so the key under the last tap shows no hover. */
+async function parkPointer(page: Page): Promise<void> {
+  await page.mouse.move(0, 0);
+}
+
+/**
+ * Role introductions: the identity card's `intro` entrance (the dwell frame without line art or
+ * ink, the keys 关闭 / AI 攻略 / board key), from the config page, the encyclopedia and a game
+ * room's public view (a glyph card).
+ */
+appTest.describe('Visual — role introductions', () => {
+  appTest('werewolf config, witch with its variant switch', async ({ app }) => {
+    const { page } = app;
+    await page.getByTestId(TESTIDS.homeCreateRoomButton).click();
+    await selectGameMode(page, 'werewolf');
+    const boardPicker = new BoardPickerPage(page);
+    await boardPicker.waitForReady();
+    await boardPicker.selectDefaultTemplate();
+    const config = new ConfigPage(page);
+    await config.waitForReady();
+    await config.openRoleCard('witch');
+    await parkPointer(page);
+    await expectPage(page, 'intro-werewolf-config-witch', { scrollDriven: true });
+  });
+
+  appTest('werewolf encyclopedia, seer', async ({ app }) => {
+    const { page } = app;
+    // The roleId deep link opens the roles segment with the seer's introduction.
+    await gotoWithRetry(page, '/game/werewolf/guide?roleId=seer');
+    await expect(page.getByTestId(TESTIDS.roleCardName)).toHaveText('预言家');
+    await parkPointer(page);
+    await expectPage(page, 'intro-werewolf-encyclopedia-seer', { scrollDriven: true });
+  });
+
+  appTest('fibking public result, a glyph card', async ({ app }) => {
+    const { page } = app;
+    await enterFixtureRoom(page, 'fibking', fibkingEndedFixture());
+    await new FibRoomPage(page).viewResult();
+    await parkPointer(page);
+    await expectPage(page, 'intro-fibking-public-result', { scrollDriven: true });
+  });
+});
 
 /** Undercover pairs from 4 to 16 characters (the word editor's limit), shot from the civilian's side. */
 const UNDERCOVER_LONG_WORD_PAIRS = [

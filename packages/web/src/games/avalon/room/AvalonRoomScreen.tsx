@@ -12,7 +12,11 @@ import { useNavigate } from 'react-router';
 
 import { IconButton } from '@/components/IconButton';
 import { useOverlayContent } from '@/components/useOverlayContent';
-import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
+import {
+  NO_INTRO_ACTIONS,
+  ROLE_INTRO_TEST_IDS,
+  RoleIntroDialog,
+} from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import { RoomAudioResumeDialog } from '@/features/room/components/RoomAudioResumeDialog';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
 import { RoomGameSettings, RoomGameSummary } from '@/features/room/components/RoomGameSummary';
@@ -33,7 +37,7 @@ import { TESTIDS } from '@/testids';
 import IconMusicalNotes from '~icons/ion/musical-notes';
 import IconPause from '~icons/ion/pause';
 
-import { toRevealRoleData } from '../components/AvalonRoleCardAdapter';
+import { toAvalonRoleIntro } from '../components/AvalonRoleCardAdapter';
 import { AvalonGuide } from '../screens/AvalonGuideScreen';
 import { buildAvalonBoardStatus } from './avalonBoardStatus';
 import { formatAvalonVoteMode } from './avalonRecordCopy';
@@ -503,10 +507,13 @@ function AvalonRoomContent(
             seat={screen.effectiveSeat}
           />
           {rolePreview.content !== null && (
-            <RoleIntroSheet
+            <RoleIntroDialog
               open={rolePreview.open}
               onExitComplete={rolePreview.onExitComplete}
-              role={toRevealRoleData(rolePreview.content)}
+              intro={toAvalonRoleIntro(rolePreview.content)}
+              gameType="avalon"
+              actions={NO_INTRO_ACTIONS}
+              testIds={ROLE_INTRO_TEST_IDS}
               onClose={() => screen.setRolePreviewId(null)}
             />
           )}

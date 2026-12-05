@@ -7,13 +7,17 @@ import {
   getRevealLineart,
   getRevealPortrait,
   type RevealArt,
+  type RevealAssetImage,
   toRevealArtUrls,
 } from '@/features/room/components/identityReveal/revealAssets';
+
+/** The one scene every fibking card stands in: the own reveal, an introduction, the public view. */
+export const FIB_REVEAL_BACKGROUND: RevealAssetImage = getRevealBackground('fibking', 'fibking');
 
 function resolveRevealArt(role: FibRole): RevealArt {
   return {
     lineart: getRevealLineart('fibking', role),
-    background: getRevealBackground('fibking', 'fibking'),
+    background: FIB_REVEAL_BACKGROUND,
   };
 }
 

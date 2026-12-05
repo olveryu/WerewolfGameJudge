@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { toRoleDescriptionFields } from '@/features/room/model/roleDescriptionFields';
 
-import { getRevealCardPortrait } from '../../assets/revealArt';
+import { getRevealArt, getRevealCardPortrait } from '../../assets/revealArt';
 import { getRolePortrait } from '../../assets/roleAvatars';
 import {
   getSecrethitlerIdentityName,
   SECRETHITLER_ROLE_DETAILS,
-  toRevealRoleData,
   toSecrethitlerIdentityReveal,
+  toSecrethitlerRoleIntro,
 } from '../SecrethitlerRoleCardAdapter';
 
 describe('Secret Hitler role presentation', () => {
@@ -21,13 +21,14 @@ describe('Secret Hitler role presentation', () => {
 
     for (const role of SECRETHITLER_ROLE_DETAILS) {
       expect(getSecrethitlerIdentityName(role.id)).toBe(role.name);
-      expect(toRevealRoleData(role.id)).toMatchObject({
-        id: role.id,
-        name: role.name,
-        alignment: role.alignment,
+      const intro = toSecrethitlerRoleIntro(role.id);
+      expect(intro.role).toEqual({ name: role.name, description: role.description });
+      expect(intro.background).toBe(getRevealArt(role.id).background);
+      // The introduction is the own reveal's card in the same scene, without the line art and
+      // with the 512px portrait (the reveal card alone ships the 1024px set).
+      expect(intro.face).toEqual({
+        ...toSecrethitlerIdentityReveal(role.id).face,
         portrait: getRolePortrait(role.id),
-        factionName: role.factionName,
-        description: role.description,
       });
       expect(role.guideDescription).not.toBe('');
     }
@@ -72,7 +73,9 @@ describe('Secret Hitler role presentation', () => {
     };
     expect(details('liberal')).toEqual([]);
     expect(details('fascist')).toEqual([]);
-    expect(details('hitler')).toEqual([{ label: '阵营', value: '法西斯阵营', valueTestId: null }]);
+    expect(details('hitler')).toEqual([
+      { kind: 'text', label: '阵营', value: '法西斯阵营', valueTestId: null, emphasis: 'plain' },
+    ]);
   });
 
   it('deals each role card its 1024px portrait; the introduction keeps 512px', () => {
@@ -81,11 +84,14 @@ describe('Secret Hitler role presentation', () => {
       if (face.kind !== 'role') throw new Error(`Expected a role face for ${role.id}`);
       expect(face.portrait).toEqual(getRevealCardPortrait(role.id));
       expect(face.portrait.url).not.toBe(getRolePortrait(role.id).url);
+      expect(toSecrethitlerRoleIntro(role.id).face).toMatchObject({
+        portrait: getRolePortrait(role.id),
+      });
     }
   });
 
   it('fails fast for an identity without localized copy', () => {
-    expect(() => toRevealRoleData('unknown')).toThrow(
+    expect(() => toSecrethitlerRoleIntro('unknown')).toThrow(
       '[FAIL-FAST] Unknown Secret Hitler identity: unknown',
     );
   });
