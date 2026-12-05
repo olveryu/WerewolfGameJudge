@@ -123,8 +123,8 @@ identity's portrait is the game's own `assets/avatars/web/<gameId>-<scaffold id>
 static import; a missing file fails vite/vitest resolution) and its reveal
 line art comes from the shared `getRevealLineart('<gameId>', id)`, which
 throws `[FAIL-FAST] Missing reveal line art …` at module load; the dealt card's
-1024px portrait (the same painting as the 512px one) comes from the shared
-`getRevealPortrait('<gameId>', id)`
+1024px portrait (the same painting as the 512px one) is derived from the same
+art table's ids through the shared `getRevealPortrait('<gameId>', id)`
 (`packages/web/src/assets/reveal/portrait/<gameId>/<id>.webp`), which throws
 `[FAIL-FAST] Missing reveal portrait …` at module load. The integration
 report lists the files to supply; `contracts/revealArtOwnership.contract.test.ts`

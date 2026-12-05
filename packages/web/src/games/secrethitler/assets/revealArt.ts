@@ -38,9 +38,9 @@ const REVEAL_ART: ReadonlyMap<string, RevealArt> = new Map(
 
 /** Every Secret Hitler identity's 1024px card portrait, resolved at load like the art. */
 const REVEAL_PORTRAIT: ReadonlyMap<string, RolePortraitImage> = new Map(
-  SECRETHITLER_ROLES.map((role): [string, RolePortraitImage] => [
-    role,
-    getRevealPortrait('secrethitler', role),
+  [...REVEAL_ART.keys()].map((roleId): [string, RolePortraitImage] => [
+    roleId,
+    getRevealPortrait('secrethitler', roleId),
   ]),
 );
 
