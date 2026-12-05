@@ -1,4 +1,5 @@
 /** Failed delivery retries the original persisted key rather than initiating another debit. */
+import { GACHA_OPERATION_KEY } from '@/config/storageKeys';
 import { ApiError } from '@/platform/http/ApiError';
 import type { IAuthService } from '@/services/types/IAuthService';
 
@@ -18,7 +19,7 @@ it('persists before sending and retries the original key after lost delivery', a
   });
   const session = { userId: 'user', initialUser: null };
   const auth = { getAuthSession: () => session } as IAuthService;
-  const request = { operation: 'draw', drawType: 'normal', count: 1 } as const;
+  const request = { operation: 'open', packType: 'normal' } as const;
   const send = vi.fn(async (key: string) => {
     expect(store.load('user')?.idempotencyKey).toBe(key);
     throw new TypeError('response lost');
@@ -98,5 +99,40 @@ it('ends a definite business rejection without blocking a new intent', async () 
       store,
     ),
   ).rejects.toBe(rejection);
+  expect(store.load('user')).toBeNull();
+});
+
+it('settles a pending ticket-era draw the server answers GONE (nothing was spent)', async () => {
+  const values = new Map<string, string>();
+  const store = new GachaOperationStore({
+    getString: (key) => values.get(key),
+    set: (key, value) => {
+      values.set(key, value);
+    },
+    remove: (key) => {
+      values.delete(key);
+    },
+  });
+  const legacy = {
+    userId: 'user',
+    idempotencyKey: '00000000-0000-4000-8000-000000000001',
+    createdAtMs: Date.now(),
+    request: { operation: 'draw', drawType: 'golden', count: 5 },
+  } as const;
+  values.set(`${GACHA_OPERATION_KEY}:user`, JSON.stringify(legacy));
+  const session = { userId: 'user', initialUser: null };
+  const auth = { getAuthSession: () => session } as IAuthService;
+  const gone = new ApiError({
+    kind: 'http',
+    path: '/api/gacha/draw',
+    status: 410,
+    reason: 'GONE',
+    body: {},
+  });
+  const send = vi.fn(async () => {
+    throw gone;
+  });
+  await expect(runGachaOperation(auth, 'user', legacy.request, send, store)).rejects.toBe(gone);
+  expect(send).toHaveBeenCalledWith(legacy.idempotencyKey);
   expect(store.load('user')).toBeNull();
 });

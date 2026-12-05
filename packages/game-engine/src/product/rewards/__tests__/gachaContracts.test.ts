@@ -1,7 +1,8 @@
 import {
   parseGachaDailyRewardResponse,
-  parseGachaDrawResponse,
   parseGachaExchangeResponse,
+  parseGachaLegacyDrawResponse,
+  parseGachaOpenResponse,
   parseGachaStatus,
   REWARD_POOL,
 } from '../index';
@@ -9,18 +10,26 @@ import {
 const reward = REWARD_POOL[0];
 if (reward === undefined) throw new Error('Reward catalog must not be empty');
 
-const drawResponse = {
-  results: [
-    {
-      rarity: reward.rarity,
-      rewardType: reward.type,
-      rewardId: reward.id,
-      isNew: true,
-      isPityTriggered: false,
-      isDuplicate: false,
-      shardsAwarded: 0,
-    },
-  ],
+const card = {
+  rarity: reward.rarity,
+  rewardType: reward.type,
+  rewardId: reward.id,
+  isNew: true,
+  isPityTriggered: false,
+  isDuplicate: false,
+  shardsAwarded: 0,
+};
+
+const openResponse = {
+  packId: '7b1f0e4a-5d1c-4b8e-9a1f-1c2d3e4f5a6b',
+  packType: 'normal',
+  cards: [card, card, card, card, card],
+  totalShardsAwarded: 0,
+  remaining: { normalPacks: 2, goldenPacks: 1 },
+};
+
+const legacyDrawResponse = {
+  results: [card],
   totalShardsAwarded: 0,
   remaining: { normalDraws: 2, goldenDraws: 1 },
 };
@@ -28,23 +37,14 @@ const drawResponse = {
 describe('gacha runtime contracts', () => {
   it('decodes every canonical response shape', () => {
     expect(
-      parseGachaStatus({
-        normalDraws: 2,
-        goldenDraws: 1,
-        normalPity: 0,
-        goldenPity: 0,
-        shards: 5,
-        unlockedCount: 1,
-      }),
-    ).toMatchObject({ normalDraws: 2, shards: 5 });
-    expect(parseGachaDrawResponse(drawResponse)).toEqual(drawResponse);
-    expect(
-      parseGachaDailyRewardResponse({
-        claimed: true,
-        normalDrawsAdded: 3,
-        goldenDrawsAdded: 1,
-      }),
-    ).toEqual({ claimed: true, normalDrawsAdded: 3, goldenDrawsAdded: 1 });
+      parseGachaStatus({ normalPacks: 2, goldenPacks: 1, shards: 5, unlockedCount: 1 }),
+    ).toEqual({ normalPacks: 2, goldenPacks: 1, shards: 5, unlockedCount: 1 });
+    expect(parseGachaOpenResponse(openResponse)).toEqual(openResponse);
+    expect(parseGachaLegacyDrawResponse(legacyDrawResponse)).toEqual(legacyDrawResponse);
+    expect(parseGachaDailyRewardResponse({ claimed: true, normalPacksAdded: 1 })).toEqual({
+      claimed: true,
+      normalPacksAdded: 1,
+    });
     expect(parseGachaDailyRewardResponse({ claimed: false, reason: 'cooldown' })).toEqual({
       claimed: false,
       reason: 'cooldown',
@@ -60,24 +60,52 @@ describe('gacha runtime contracts', () => {
     ).toMatchObject({ rewardId: reward.id });
   });
 
+  it('rejects the ticket-era status shape', () => {
+    expect(() =>
+      parseGachaStatus({
+        normalDraws: 2,
+        goldenDraws: 1,
+        normalPity: 0,
+        goldenPity: 0,
+        shards: 5,
+        unlockedCount: 1,
+      }),
+    ).toThrow();
+  });
+
   it.each([
-    { ...drawResponse, compatibility: true },
-    { ...drawResponse, totalShardsAwarded: 1 },
+    { ...openResponse, compatibility: true },
+    { ...openResponse, totalShardsAwarded: 1 },
+    { ...openResponse, cards: [card, card, card, card] },
+    { ...openResponse, packType: 'silver' },
+    { ...openResponse, packId: '' },
     {
-      ...drawResponse,
-      results: [{ ...drawResponse.results[0], isNew: true, isDuplicate: true }],
+      ...openResponse,
+      cards: [card, card, card, card, { ...card, isNew: true, isDuplicate: true }],
     },
+    { ...openResponse, cards: [{ ...card, isPityTriggered: true }, card, card, card, card] },
     {
-      ...drawResponse,
-      results: [{ ...drawResponse.results[0], rewardType: 'not-a-reward-type' }],
+      ...openResponse,
+      cards: [card, card, card, card, { ...card, rewardType: 'not-a-reward-type' }],
     },
-  ])('rejects a draw response that violates the shared contract', (value) => {
-    expect(() => parseGachaDrawResponse(value)).toThrow();
+    { ...openResponse, remaining: { normalDraws: 2, goldenDraws: 1 } },
+  ])('rejects an open response that violates the shared contract', (value) => {
+    expect(() => parseGachaOpenResponse(value)).toThrow();
+  });
+
+  it.each([
+    { ...legacyDrawResponse, totalShardsAwarded: 1 },
+    { ...legacyDrawResponse, results: [] },
+  ])('rejects a legacy draw response that violates the shared contract', (value) => {
+    expect(() => parseGachaLegacyDrawResponse(value)).toThrow();
   });
 
   it('rejects undeclared daily-reward variants', () => {
     expect(() =>
       parseGachaDailyRewardResponse({ claimed: false, reason: 'legacy-cooldown' }),
+    ).toThrow();
+    expect(() =>
+      parseGachaDailyRewardResponse({ claimed: true, normalDrawsAdded: 3, goldenDrawsAdded: 1 }),
     ).toThrow();
   });
 });

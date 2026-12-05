@@ -190,7 +190,7 @@ const REASON_CODE_MAP: Record<string, string> = {
   ANONYMOUS_NOT_SUPPORTED: '匿名用户不支持此操作',
   // ── Gacha ─────────────────────────────────────────────────────────────────
   NO_STATS: '请先完成一局游戏',
-  INSUFFICIENT_DRAWS: '抽奖券不足',
+  INSUFFICIENT_PACKS: '卡包不足',
   INSUFFICIENT_SHARDS: '碎片不足',
   ALREADY_OWNED: '已拥有该物品',
   INVALID_ITEM: '物品不存在',
@@ -320,7 +320,7 @@ const EXPECTED_ERROR_CODES = new Set([
   'WECHAT_AUTH_FAILED',
   'ITEM_NOT_UNLOCKED',
   'VALIDATION_ERROR',
-  'INSUFFICIENT_DRAWS',
+  'INSUFFICIENT_PACKS',
   'INSUFFICIENT_SHARDS',
   'ALREADY_OWNED',
   'NO_STATS',

@@ -1,5 +1,8 @@
 /** 秘密希特勒玩法说明。 */
+import { GAME_COMPLETION_REWARDS } from '@game-judge/game-engine/product/rewards';
+
 import { GameGuide, GameGuideSection, GameNotice, RuleItem } from '@/components/GameGuide';
+import { GAME_PACK_REWARD_TEXT } from '@/features/gacha/packRewardCopy';
 import { TESTIDS } from '@/testids';
 
 import { SECRETHITLER_ROLE_DETAILS } from '../components/SecrethitlerRoleCardAdapter';
@@ -50,7 +53,9 @@ export function SecrethitlerRules({ embedded = false }: { readonly embedded?: bo
           />
         ))}
       </GameGuideSection>
-      <GameNotice text="正常终局后，所有角色与对局记录会公开。符合结算条件的真人参与者获得 33 经验和 3 次普通抽奖；个人战绩按开局阵营累计胜场。" />
+      <GameNotice
+        text={`正常终局后，所有角色与对局记录会公开。符合结算条件的真人参与者获得 ${GAME_COMPLETION_REWARDS.secrethitler.xpEarned} 经验和 ${GAME_PACK_REWARD_TEXT}；个人战绩按开局阵营累计胜场。`}
+      />
     </GameGuide>
   );
 }

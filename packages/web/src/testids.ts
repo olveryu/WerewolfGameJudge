@@ -531,6 +531,11 @@ export const TESTIDS = {
   uiGalleryOverlay: (overlay: string) => `ui-gallery-overlay-${overlay}`,
   /** The fixed-data gacha result bench (/__bench/gacha-result), drawn under the result dialog. */
   gachaResultBenchRoot: 'gacha-result-bench-root',
-  /** The multi-draw card pack opening; its `data-stage` is sealed → tearing → dealing → landed. */
+  /** A card pack opening; its `data-stage` is sealed → tearing → dealing → landed. */
   gachaPackReveal: 'gacha-pack-reveal',
+  /** The summary after a run of two or more packs (or a replayed ticket-era draw). */
+  gachaPackSummary: 'gacha-pack-summary',
+  /** The card-pack page, and its empty state when the chosen pool has no packs. */
+  gachaScreen: 'gacha-screen',
+  gachaEmpty: 'gacha-empty',
 } as const;

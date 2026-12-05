@@ -18,16 +18,13 @@ const TEST_USER_ID = 'daily-reward-test-user';
 const dailyRewardResponseSchema = z.discriminatedUnion('claimed', [
   z.strictObject({
     claimed: z.literal(true),
-    normalDrawsAdded: z.number().int().min(1).max(5),
-    goldenDrawsAdded: z.literal(1),
+    normalPacksAdded: z.literal(1),
   }),
   z.strictObject({ claimed: z.literal(false), reason: z.literal('cooldown') }),
 ]);
 const gachaStatusResponseSchema = z.strictObject({
-  normalDraws: z.number().int().nonnegative(),
-  goldenDraws: z.number().int().nonnegative(),
-  normalPity: z.number().int().nonnegative(),
-  goldenPity: z.number().int().nonnegative(),
+  normalPacks: z.number().int().nonnegative(),
+  goldenPacks: z.number().int().nonnegative(),
   shards: z.number().int().nonnegative(),
   unlockedCount: z.number().int().nonnegative(),
 });
@@ -77,22 +74,20 @@ describe('POST /api/gacha/daily-reward', () => {
     await cleanStats();
   });
 
-  it('grants 1–5 normal draws + 1 golden draw on first claim (no user_stats row)', async () => {
+  it('grants one normal pack and no golden pack on first claim (no user_stats row)', async () => {
     const token = await mintToken();
     const res = await postJson('/api/gacha/daily-reward', {}, token);
     expect(res.status).toBe(200);
     const body = dailyRewardResponseSchema.parse(await res.json());
     expect(body.claimed).toBe(true);
     if (!body.claimed) throw new Error('Expected a granted daily reward');
-    expect(body.normalDrawsAdded).toBeGreaterThanOrEqual(1);
-    expect(body.normalDrawsAdded).toBeLessThanOrEqual(5);
-    expect(body.goldenDrawsAdded).toBe(1);
+    expect(body.normalPacksAdded).toBe(1);
 
     // Verify via GET /api/gacha/status
     const statusRes = await getJson('/api/gacha/status', token);
     const status = gachaStatusResponseSchema.parse(await statusRes.json());
-    expect(status.normalDraws).toBe(body.normalDrawsAdded);
-    expect(status.goldenDraws).toBe(1);
+    expect(status.normalPacks).toBe(1);
+    expect(status.goldenPacks).toBe(0);
 
     const row = await env.DB.prepare(
       `SELECT last_login_reward_at FROM user_stats WHERE user_id = ?`,
@@ -139,8 +134,8 @@ describe('POST /api/gacha/daily-reward', () => {
     }
     const statusResponse = await getJson('/api/gacha/status', token);
     const status = gachaStatusResponseSchema.parse(await statusResponse.json());
-    expect(status.normalDraws).toBe(grantedReward.normalDrawsAdded);
-    expect(status.goldenDraws).toBe(grantedReward.goldenDrawsAdded);
+    expect(status.normalPacks).toBe(grantedReward.normalPacksAdded);
+    expect(status.goldenPacks).toBe(0);
   });
 
   it('rejects unknown request fields instead of stripping them', async () => {
@@ -155,7 +150,7 @@ describe('POST /api/gacha/daily-reward', () => {
     // Simulate a claim 21 hours ago (past the 20h cooldown)
     const twentyOneHoursAgo = new Date(Date.now() - 21 * 60 * 60 * 1000).toISOString();
     await env.DB.prepare(
-      `INSERT INTO user_stats (user_id, normal_draws, golden_draws, version, last_login_reward_at, updated_at)
+      `INSERT INTO user_stats (user_id, normal_packs, golden_packs, version, last_login_reward_at, updated_at)
        VALUES (?, 3, 2, 1, ?, datetime('now'))`,
     )
       .bind(TEST_USER_ID, twentyOneHoursAgo)
@@ -166,16 +161,13 @@ describe('POST /api/gacha/daily-reward', () => {
     const body = dailyRewardResponseSchema.parse(await res.json());
     expect(body.claimed).toBe(true);
     if (!body.claimed) throw new Error('Expected a granted daily reward');
-    expect(body.normalDrawsAdded).toBeGreaterThanOrEqual(1);
-    expect(body.normalDrawsAdded).toBeLessThanOrEqual(5);
-    expect(body.goldenDrawsAdded).toBe(1);
+    expect(body.normalPacksAdded).toBe(1);
 
     const statusRes = await getJson('/api/gacha/status', token);
     const status = gachaStatusResponseSchema.parse(await statusRes.json());
-    // 3 (pre-seeded) + random draws added
-    expect(status.normalDraws).toBe(3 + body.normalDrawsAdded);
-    // 2 (pre-seeded) + 1 golden draw
-    expect(status.goldenDraws).toBe(3);
+    // 3 (pre-seeded) + 1 normal pack; golden untouched
+    expect(status.normalPacks).toBe(4);
+    expect(status.goldenPacks).toBe(2);
   });
 
   it('rejects claim within 20h cooldown', async () => {
@@ -183,7 +175,7 @@ describe('POST /api/gacha/daily-reward', () => {
     // Simulate a claim that happened 1 hour ago (ISO datetime)
     const oneHourAgo = new Date(Date.now() - 1 * 60 * 60 * 1000).toISOString();
     await env.DB.prepare(
-      `INSERT INTO user_stats (user_id, normal_draws, version, last_login_reward_at, updated_at)
+      `INSERT INTO user_stats (user_id, normal_packs, version, last_login_reward_at, updated_at)
        VALUES (?, 0, 1, ?, datetime('now'))`,
     )
       .bind(TEST_USER_ID, oneHourAgo)
@@ -245,10 +237,8 @@ describe('GET /api/gacha/status', () => {
     const res = await getJson('/api/gacha/status', token);
     const body = gachaStatusResponseSchema.parse(await res.json());
     expect(body).toEqual({
-      normalDraws: 0,
-      goldenDraws: 0,
-      normalPity: 0,
-      goldenPity: 0,
+      normalPacks: 0,
+      goldenPacks: 0,
       shards: 0,
       unlockedCount: 0,
     });

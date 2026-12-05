@@ -29,7 +29,6 @@ Options:
   --icon <ionicon-name>      Home icon (default: game-controller-outline).
   --tier <main|mini>         Home tier (default: mini).
   --xp <n>                   Completion reward XP (default: ${DEFAULT_REWARDS.xpEarned}; rewards=flat only).
-  --draws <n>                Completion reward normal draws (default: ${DEFAULT_REWARDS.normalDrawsEarned}; rewards=flat only).
   --daily-target <n>         Daily completion target (default: ${DEFAULT_REWARDS.dailyCompletionTarget}; rewards=flat only).
   --word-category <id=name>  Approved word category, repeatable, in display order
                              (required exactly when wordSupply is not none).
@@ -70,9 +69,6 @@ export function parseArgs(argv) {
         break;
       case '--xp':
         options.rewardOverrides.xpEarned = parseRewardValue('--xp', next());
-        break;
-      case '--draws':
-        options.rewardOverrides.normalDrawsEarned = parseRewardValue('--draws', next());
         break;
       case '--daily-target':
         options.rewardOverrides.dailyCompletionTarget = parseRewardValue('--daily-target', next());
@@ -120,7 +116,7 @@ function main() {
   }
   const hasRewardOverrides = Object.keys(options.rewardOverrides).length > 0;
   if (options.features.rewards === 'none' && hasRewardOverrides) {
-    throw new Error('--xp, --draws and --daily-target need --feature rewards=flat.');
+    throw new Error('--xp and --daily-target need --feature rewards=flat.');
   }
   if (options.features.rewards === 'flat') {
     options.rewards = { ...DEFAULT_REWARDS, ...options.rewardOverrides };

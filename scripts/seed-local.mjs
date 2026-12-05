@@ -244,7 +244,7 @@ const maxXp = 9999;
 const sql = [
   // Preserve an existing dev account, including one created with a different UUID.
   `INSERT INTO users (id, email, password_hash, display_name, is_anonymous, created_at, updated_at) VALUES ('${DEV_USER_ID}', '${DEV_EMAIL}', '${DEV_PASSWORD_HASH}', '${DEV_DISPLAY_NAME}', 0, datetime('now'), datetime('now')) ON CONFLICT (email) DO NOTHING;`,
-  `INSERT INTO user_stats (user_id, xp, level, games_played, unlocked_items, normal_draws, golden_draws, normal_pity, golden_pity, version, last_login_reward_at, updated_at) SELECT id, ${maxXp}, ${maxLevel}, 100, '${unlockedJson}', 50, 10, 0, 0, 0, NULL, datetime('now') FROM users WHERE email = '${DEV_EMAIL}' ON CONFLICT (user_id) DO NOTHING;`,
+  `INSERT INTO user_stats (user_id, xp, level, games_played, unlocked_items, normal_packs, golden_packs, version, last_login_reward_at, updated_at) SELECT id, ${maxXp}, ${maxLevel}, 100, '${unlockedJson}', 10, 3, 0, NULL, datetime('now') FROM users WHERE email = '${DEV_EMAIL}' ON CONFLICT (user_id) DO NOTHING;`,
   ...FIB_WORDS.flatMap(([id, word, coreMeaning, usageNote], index) => [
     `INSERT INTO fib_word_sequence (word, published_at, pack_id) VALUES (${sqlString(word)}, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), NULL) ON CONFLICT (word) DO NOTHING;`,
     `INSERT INTO fib_words (id, word, core_meaning, usage_note, category, source, status, selection_key, generation_cycle_id, created_at, activated_at) VALUES (${sqlString(id)}, ${sqlString(word)}, ${sqlString(coreMeaning)}, ${sqlString(usageNote)}, 'literature', 'local', 'active', ${index}, NULL, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) ON CONFLICT (word) DO NOTHING;`,

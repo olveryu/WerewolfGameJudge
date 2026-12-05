@@ -1,5 +1,8 @@
 /** 一眼成对玩法说明。 */
+import { GAME_COMPLETION_REWARDS } from '@game-judge/game-engine/product/rewards';
+
 import { GameGuide, GameGuideSection, GameNotice, RuleItem } from '@/components/GameGuide';
+import { GAME_PACK_REWARD_TEXT } from '@/features/gacha/packRewardCopy';
 import { TESTIDS } from '@/testids';
 
 /** 与引擎规则一致的入门说明。 */
@@ -34,7 +37,9 @@ export function SpotmatchRules({ embedded = false }: { readonly embedded?: boole
           description="误点只锁定自己一秒。别人抢先出牌造成旧中央牌失效时，不算误点也不锁定。比赛不限时。"
         />
       </GameGuideSection>
-      <GameNotice text="支持 2–20 人，每人可选 5、8、10 或 15 张。首位出完者获胜，展示一秒成功反馈后显示结果，其余按剩余张数排名，同数并列。含机器人的对局不计战绩与奖励；房主可中止。纯真人对局自然结束且至少正确出一张牌的注册真人，按平台日限获得 5 XP 和 1 次普通抽奖。" />
+      <GameNotice
+        text={`支持 2–20 人，每人可选 5、8、10 或 15 张。首位出完者获胜，展示一秒成功反馈后显示结果，其余按剩余张数排名，同数并列。含机器人的对局不计战绩与奖励；房主可中止。纯真人对局自然结束且至少正确出一张牌的注册真人，按平台日限获得 ${GAME_COMPLETION_REWARDS.spotmatch.xpEarned} XP 和 ${GAME_PACK_REWARD_TEXT}。`}
+      />
     </GameGuide>
   );
 }

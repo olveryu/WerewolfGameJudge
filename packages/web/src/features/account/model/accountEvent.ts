@@ -12,8 +12,8 @@ export interface AccountSettlementEvent {
   readonly newXp: number;
   readonly newLevel: number;
   readonly previousLevel: number;
-  readonly normalDrawsEarned: number;
-  readonly goldenDrawsEarned: number;
+  readonly normalPacksEarned: number;
+  readonly goldenPacksEarned: number;
 }
 
 function isRecord(data: unknown): data is Record<string, unknown> {
@@ -52,8 +52,8 @@ export function parseAccountEvent(value: unknown): AccountSettlementEvent {
     'newXp',
     'newLevel',
     'previousLevel',
-    'normalDrawsEarned',
-    'goldenDrawsEarned',
+    'normalPacksEarned',
+    'goldenPacksEarned',
   ];
   const actualKeys = Object.keys(value);
   const unknownKey = actualKeys.find((key) => !expectedKeys.includes(key));
@@ -81,13 +81,13 @@ export function parseAccountEvent(value: unknown): AccountSettlementEvent {
     newXp: requireNonNegativeInteger(value.newXp, 'SETTLE_RESULT.newXp'),
     newLevel: requireNonNegativeInteger(value.newLevel, 'SETTLE_RESULT.newLevel'),
     previousLevel: requireNonNegativeInteger(value.previousLevel, 'SETTLE_RESULT.previousLevel'),
-    normalDrawsEarned: requireNonNegativeInteger(
-      value.normalDrawsEarned,
-      'SETTLE_RESULT.normalDrawsEarned',
+    normalPacksEarned: requireNonNegativeInteger(
+      value.normalPacksEarned,
+      'SETTLE_RESULT.normalPacksEarned',
     ),
-    goldenDrawsEarned: requireNonNegativeInteger(
-      value.goldenDrawsEarned,
-      'SETTLE_RESULT.goldenDrawsEarned',
+    goldenPacksEarned: requireNonNegativeInteger(
+      value.goldenPacksEarned,
+      'SETTLE_RESULT.goldenPacksEarned',
     ),
   };
 }

@@ -310,15 +310,15 @@ describe('POST /auth/signup', () => {
     });
     const body = await res.json<AuthSuccessResponse>();
 
-    // Check user_stats for welcome bonus (5 normal + 1 golden)
+    // Check user_stats for the welcome packs (1 normal + 1 golden)
     const stats = await env.DB.prepare(
-      `SELECT normal_draws, golden_draws FROM user_stats WHERE user_id = ?`,
+      `SELECT normal_packs, golden_packs FROM user_stats WHERE user_id = ?`,
     )
       .bind(body.user.id)
-      .first<{ normal_draws: number; golden_draws: number }>();
+      .first<{ normal_packs: number; golden_packs: number }>();
 
-    expect(stats!.normal_draws).toBe(5);
-    expect(stats!.golden_draws).toBe(1);
+    expect(stats!.normal_packs).toBe(1);
+    expect(stats!.golden_packs).toBe(1);
   });
 
   it('rejects duplicate email', async () => {

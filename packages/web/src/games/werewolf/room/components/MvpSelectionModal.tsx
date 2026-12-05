@@ -22,7 +22,7 @@ export function MvpSelectionModal({
 }) {
   const shown = useOverlayContent(selection);
   if (shown.content === null) return null;
-  const { participants, goldenDraws, onSelect } = shown.content;
+  const { participants, goldenPacks, onSelect } = shown.content;
   const userIdBySeat = new Map(
     participants.map((participant) => [participant.seat, participant.userId]),
   );
@@ -47,13 +47,13 @@ export function MvpSelectionModal({
       isSubmitting={isSubmitting}
       intro={
         <div className="mvp-reward">
-          <span className="mvp-reward-value">{goldenDraws}</span>
+          <span className="mvp-reward-value">{goldenPacks}</span>
           <div className="mvp-reward-info">
-            <span className="mvp-reward-label">次黄金抽</span>
+            <span className="mvp-reward-label">个黄金卡包</span>
             <span className="mvp-reward-detail">
               开局 {participants.length} 名真人 · 仅注册账号可领奖
             </span>
-            {goldenDraws === 0 && (
+            {goldenPacks === 0 && (
               <span className="mvp-reward-detail">不足 6 名真人，本局仅评选，不发奖励</span>
             )}
           </div>

@@ -1,13 +1,13 @@
 /** Product reward ledger: one atomic D1 batch, immutable replay, and shared account balances. */
 
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
-import { createSeededRng } from '@game-judge/game-engine/platform/random';
 import { getLevel } from '@game-judge/game-engine/product/growth';
 import {
-  DAILY_COMPLETION_GOLDEN_DRAWS,
+  DAILY_COMPLETION_GOLDEN_PACKS,
   GAME_COMPLETION_REWARDS,
-  getMvpGoldenDraws,
-  rollGoldenDraws,
+  GAME_NORMAL_PACKS,
+  getMvpGoldenPacks,
+  LEVEL_UP_GOLDEN_PACKS,
 } from '@game-judge/game-engine/product/rewards';
 import { z } from 'zod';
 
@@ -17,6 +17,7 @@ import {
   createApplyStatsStatement,
   createMarkStatsAppliedStatement,
   LEVEL_FROM_NEW_XP_SQL,
+  PACKS_FROM_RESULT_SQL,
 } from './settlementLedger';
 
 export const gameCompletionPayloadSchema = z.strictObject({
@@ -48,17 +49,14 @@ const rewardResultSchema = z.strictObject({
   newXp: z.number().int().nonnegative(),
   previousLevel: z.number().int().nonnegative(),
   newLevel: z.number().int().nonnegative(),
-  normalDrawsEarned: z.number().int().nonnegative(),
-  goldenDrawsEarned: z.number().int().nonnegative(),
+  normalPacksEarned: z.number().int().nonnegative(),
+  goldenPacksEarned: z.number().int().nonnegative(),
   statsApplied: z.literal(1),
 });
 
 function insertResult(db: D1Database, input: GameRewardInput, userId: string): D1PreparedStatement {
   const policy = input.kind === 'completion' ? GAME_COMPLETION_REWARDS[input.gameType] : null;
-  const goldenCandidate = rollGoldenDraws(
-    createSeededRng(canonicalJson([input.settlementId, userId, 'goldenDraws'])),
-  );
-  const mvpDraws = input.kind === 'mvp' ? getMvpGoldenDraws(input.humanPlayerCount) : 0;
+  const mvpPacks = input.kind === 'mvp' ? getMvpGoldenPacks(input.humanPlayerCount) : 0;
   return db
     .prepare(
       `
@@ -73,10 +71,11 @@ function insertResult(db: D1Database, input: GameRewardInput, userId: string): D
     INSERT INTO product_game_reward_results (
       settlement_id, user_id, game_type, reward_kind, reward_date,
       previous_xp, xp_earned, new_xp, previous_level, new_level,
-      normal_draws_earned, golden_draws_earned, stats_applied
+      normal_draws_earned, golden_draws_earned, normal_packs_earned, golden_packs_earned,
+      stats_applied
     )
     SELECT ?1, ?2, ?3, ?4, date(?5 / 1000, 'unixepoch', '+8 hours'),
-      previous_xp, ?6, new_xp, previous_level, new_level, ?7,
+      previous_xp, ?6, new_xp, previous_level, new_level, 0, 0, ?7,
       ?8 + CASE WHEN new_level > previous_level THEN ?9 ELSE 0 END
       + CASE WHEN ?4 = 'completion' AND (
         SELECT COUNT(*) FROM product_game_reward_results
@@ -95,11 +94,11 @@ function insertResult(db: D1Database, input: GameRewardInput, userId: string): D
       input.kind,
       input.completedAt,
       policy === null ? 0 : policy.xpEarned,
-      policy === null ? 0 : policy.normalDrawsEarned,
-      mvpDraws,
-      goldenCandidate,
+      policy === null ? 0 : GAME_NORMAL_PACKS,
+      mvpPacks,
+      LEVEL_UP_GOLDEN_PACKS,
       policy === null ? 0 : policy.dailyCompletionTarget,
-      DAILY_COMPLETION_GOLDEN_DRAWS,
+      DAILY_COMPLETION_GOLDEN_PACKS,
     );
 }
 
@@ -179,8 +178,9 @@ export async function settleGameRewards<T extends { readonly userId: string }>(
   const read = db
     .prepare(
       `SELECT user_id AS userId, xp_earned AS xpEarned, new_xp AS newXp,
-    previous_level AS previousLevel, new_level AS newLevel, normal_draws_earned AS normalDrawsEarned,
-    golden_draws_earned AS goldenDrawsEarned, stats_applied AS statsApplied
+    previous_level AS previousLevel, new_level AS newLevel,
+    ${PACKS_FROM_RESULT_SQL.normal} AS normalPacksEarned,
+    ${PACKS_FROM_RESULT_SQL.golden} AS goldenPacksEarned, stats_applied AS statsApplied
     FROM product_game_reward_results WHERE settlement_id = ?1 ORDER BY user_id`,
     )
     .bind(input.settlementId);

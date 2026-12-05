@@ -26,6 +26,13 @@
   --pack-w: calc(var(--pack-h) * 0.69);
   --pack-crimp: calc(var(--pack-h) * 0.066);
   --pack-seal: calc(var(--pack-h) * 0.12);
+  /* The stage's keys and focus ring (theme packStageColors): read by the shared Button's
+   * `stage-secondary` key and by the stage's focus ring below. */
+  --stage-key-text: var(--pack-stage-text);
+  --stage-key-fill: var(--pack-stage-key-fill);
+  --stage-key-fill-hover: var(--pack-stage-key-fill-hover);
+  --stage-key-edge: var(--pack-stage-key-edge);
+  --stage-focus: var(--pack-stage-focus);
 
   position: absolute;
   inset: 0;
@@ -42,6 +49,11 @@
       var(--gacha-pack-ink) 60%,
       var(--gacha-pack-ink-edge) 100%
     );
+}
+
+/* The theme's primary focus ring reads 2.7:1 on the ink; on the stage every ring is the ivory. */
+.pack-stage :focus-visible {
+  outline-color: var(--stage-focus);
 }
 
 .pack-sr {
@@ -281,11 +293,11 @@
     var(--shadow-pack-ring-bold) var(--gacha-pack-gold-a35);
 }
 
-.pack[data-pool='golden'] .pack-gold-frame {
+.pack[data-pack-type='golden'] .pack-gold-frame {
   display: block;
 }
 
-.pack[data-pool='golden'] .pack-crimp {
+.pack[data-pack-type='golden'] .pack-crimp {
   background-color: var(--gacha-pack-gold-a62);
 }
 
@@ -327,11 +339,11 @@
   color: var(--gacha-pack-white-a88);
 }
 
-.pack[data-pool='golden'] .pack-wordmark {
+.pack[data-pack-type='golden'] .pack-wordmark {
   color: var(--gacha-pack-gold-text);
 }
 
-.pack[data-pool='golden'] .pack-variant {
+.pack[data-pack-type='golden'] .pack-variant {
   top: calc(var(--pack-crimp) + 10.6%);
   padding: var(--space-micro) var(--space-tight);
   border: 1px solid var(--gacha-pack-gold-text-a80);
@@ -431,7 +443,7 @@
 }
 
 .pack-hit:focus-visible {
-  outline: 2px solid var(--gacha-pack-ivory);
+  outline: 2px solid var(--stage-focus);
   outline-offset: 4px;
 }
 
@@ -480,6 +492,9 @@
 /* ───────── The cards ───────── */
 
 .pack-cards {
+  /* The spread's reach above and below its centre, in card heights: PACK_SPREAD, set inline. */
+  --pack-spread-up: 0;
+  --pack-spread-down: 0;
   --pack-card-scale: 1;
   --card-w: calc(var(--size-pack-card-width) * var(--pack-card-scale));
   --card-h: calc(var(--card-w) * 1.38);
@@ -1043,17 +1058,352 @@
   );
 }
 
-/* ───────── The key ───────── */
+/* ───────── The keys ───────── */
 
+/* Only landed cards bring keys; the row keeps a key's height so nothing jumps when they come. */
 .pack-key {
   position: absolute;
-  left: 50%;
-  bottom: max(var(--space-large), 4.5svh, env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  bottom: var(--size-pack-key-inset);
   z-index: var(--layer-dialog-close);
-  translate: -50% 0;
-  min-width: 132px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-medium);
+  max-width: var(--size-max-content-width);
+  min-height: var(--size-button-lg);
+  margin-inline: auto;
+  padding-inline: var(--space-screen-h);
 }
 
-.pack-key > * {
+/* ───────── The chain ───────── */
+
+/*
+ * A chain's progress sits above the spread and its two keys below: the spread lays out in the
+ * band between them, as large as a pack's spread but never larger than the band holds.
+ */
+.pack-stage[data-chain='true'] .pack-cards {
+  --pack-band-top: calc(
+    max(var(--space-large), env(safe-area-inset-top)) + var(--space-large) / 0.72 +
+      var(--space-small) * 2 + var(--line-secondary)
+  );
+  --pack-band-bottom: calc(
+    var(--size-pack-key-inset) + var(--size-button-lg) * 2 + var(--space-medium) * 2
+  );
+  --card-w: min(
+    var(--size-pack-card-width),
+    calc(
+      (var(--size-pack-stage-height) - var(--pack-band-top) - var(--pack-band-bottom)) /
+        ((var(--pack-spread-up) + var(--pack-spread-down)) * 1.38)
+    )
+  );
+
+  top: calc(var(--pack-band-top) + var(--card-w) * 1.38 * var(--pack-spread-up));
+}
+
+.pack-chain {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: max(var(--space-large), env(safe-area-inset-top));
+  z-index: var(--layer-dialog-close);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-small);
+}
+
+.pack-chain-dots {
+  display: flex;
+  gap: var(--space-tight);
+}
+
+.pack-chain-dot {
+  width: var(--space-large);
+  aspect-ratio: 0.72;
+  border: var(--border-width) solid var(--gacha-pack-ivory-a14);
+  border-radius: var(--radius-inset);
+  background: var(--gacha-pack-white-a10);
+}
+
+.pack-chain-dot[data-state='done'] {
+  background: var(--gacha-pack-ivory-a28);
+}
+
+.pack-chain-dot[data-state='current'] {
+  background: var(--gacha-pack-ivory);
+  box-shadow: 0 0 var(--space-small) var(--gacha-pack-ivory-a55);
+}
+
+.pack-chain-label {
+  margin: 0;
+  color: var(--gacha-pack-ivory-muted);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+/* ───────── The run's summary (PackSummary.tsx, sample B3) ───────── */
+
+.pack-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-medium);
+  padding: max(var(--space-large), env(safe-area-inset-top)) var(--space-screen-h)
+    calc(var(--size-button-lg) * 2 + var(--space-medium) + var(--space-xxlarge));
+  overflow-y: auto;
+}
+
+.pack-summary > * {
   width: 100%;
+  max-width: var(--size-max-content-width);
+  margin-inline: auto;
+}
+
+.pack-summary-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
+}
+
+.pack-summary-title {
+  margin: 0;
+  font-family: var(--font-family-pack-serif);
+  font-size: var(--font-heading);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-heading);
+  color: var(--gacha-pack-ivory);
+}
+
+.pack-summary-sub {
+  margin: 0;
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  color: var(--gacha-pack-ivory-muted);
+}
+
+/* The best cards lie in a short spread of their own, a little smaller than a pack's. */
+.pack-summary-featured {
+  position: relative;
+  flex: none;
+  height: calc(var(--size-pack-card-width) * 0.96 * 1.38 + var(--space-medium));
+}
+
+.pack-summary .pack-cards {
+  --pack-card-scale: 0.96;
+
+  top: 50%;
+}
+
+.pack-summary-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pack-summary-row {
+  --row-ink: var(--gacha-pack-ivory-muted);
+
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  padding: var(--space-small) var(--space-medium);
+  border: var(--border-width) solid var(--gacha-pack-ivory-a14);
+  border-radius: var(--radius-control);
+  background: var(--gacha-pack-ivory-a6);
+}
+
+.pack-summary-row[data-rarity='rare'] {
+  --row-ink: var(--gacha-card-rare-edge);
+}
+
+.pack-summary-row[data-rarity='epic'] {
+  --row-ink: var(--gacha-card-epic-edge);
+}
+
+.pack-summary-row[data-rarity='legendary'] {
+  --row-ink: var(--gacha-card-legendary-edge);
+}
+
+.pack-summary-row[data-rarity='mythic'] {
+  --row-ink: var(--gacha-card-mythic-edge);
+}
+
+.pack-summary-rarity {
+  flex: none;
+  min-width: var(--size-avatar-lg);
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-secondary);
+  color: var(--row-ink);
+}
+
+.pack-summary-thumbs {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-tight);
+  min-width: 0;
+}
+
+.pack-summary-more {
+  flex: none;
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+  color: var(--gacha-pack-ivory-muted);
+}
+
+.pack-summary-note {
+  flex: none;
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+  white-space: nowrap;
+  color: var(--gacha-pack-ivory);
+}
+
+/* A row's thumbnail: the card's colour behind its art, NEW on a new one. */
+.pack-mini {
+  --mini-face-1: var(--gacha-card-moss-face);
+  --mini-face-2: var(--gacha-card-moss-edge-dark);
+  --mini-edge: var(--gacha-card-moss-edge);
+
+  position: relative;
+  /* Up to a thumbnail's width, narrower when a row holds more than fits beside its note. */
+  flex: 0 1 var(--size-pack-mini-width);
+  min-width: 0;
+  aspect-ratio: 0.78;
+  overflow: hidden;
+  border: var(--border-width) solid var(--mini-edge);
+  border-radius: var(--radius-tight);
+  background: linear-gradient(160deg, var(--mini-face-1), var(--mini-face-2));
+}
+
+.pack-mini[data-color='wine'] {
+  --mini-face-1: var(--gacha-card-wine-face);
+  --mini-face-2: var(--gacha-card-wine-edge-dark);
+  --mini-edge: var(--gacha-card-wine-edge);
+}
+
+.pack-mini[data-color='indigo'] {
+  --mini-face-1: var(--gacha-card-indigo-face);
+  --mini-face-2: var(--gacha-card-indigo-edge-dark);
+  --mini-edge: var(--gacha-card-indigo-edge);
+}
+
+.pack-mini[data-color='ochre'] {
+  --mini-face-1: var(--gacha-card-ochre-face);
+  --mini-face-2: var(--gacha-card-ochre-edge-dark);
+  --mini-edge: var(--gacha-card-ochre-edge);
+}
+
+.pack-mini[data-color='teal'] {
+  --mini-face-1: var(--gacha-card-teal-face);
+  --mini-face-2: var(--gacha-card-teal-edge-dark);
+  --mini-edge: var(--gacha-card-teal-edge);
+}
+
+.pack-mini[data-rarity='rare'] {
+  --mini-face-1: var(--gacha-card-rare-face-1);
+  --mini-face-2: var(--gacha-card-rare-face-3);
+  --mini-edge: var(--gacha-card-rare-edge);
+}
+
+.pack-mini[data-rarity='epic'] {
+  --mini-face-1: var(--gacha-card-epic-face-1);
+  --mini-face-2: var(--gacha-card-epic-face-3);
+  --mini-edge: var(--gacha-card-epic-edge);
+}
+
+.pack-mini[data-rarity='legendary'] {
+  --mini-face-1: var(--gacha-card-legendary-face-1);
+  --mini-face-2: var(--gacha-card-legendary-face-3);
+  --mini-edge: var(--gacha-card-legendary-edge);
+}
+
+.pack-mini[data-rarity='mythic'] {
+  --mini-face-1: var(--gacha-card-mythic-face-1);
+  --mini-face-2: var(--gacha-card-mythic-face-3);
+  --mini-edge: var(--gacha-card-mythic-edge);
+}
+
+.pack-mini .pack-card-art {
+  inset: var(--space-micro);
+}
+
+.pack-mini .pack-card-art[data-art='avatar'] > * {
+  width: 100%;
+}
+
+.pack-mini .pack-card-art[data-art='name'] {
+  padding: 0;
+  font-size: var(--font-caption-small);
+  line-height: var(--line-caption-small);
+  overflow: hidden;
+}
+
+/* A new card's mark: a dot in the corner, so a 30px thumbnail keeps its art in view. */
+.pack-mini-new {
+  position: absolute;
+  top: var(--space-micro);
+  right: var(--space-micro);
+  width: var(--size-badge-dot);
+  height: var(--size-badge-dot);
+  border: var(--border-width) solid var(--gacha-pack-black-a60);
+  border-radius: var(--radius-round);
+  background: var(--gacha-pack-new-text);
+}
+
+/* ───────── The stack of unopened packs (PackStack.tsx, direction A) ───────── */
+
+.pack-stack {
+  position: relative;
+  height: calc(var(--size-pack-stack-height) + var(--space-xxlarge));
+  overflow: hidden;
+  border-radius: var(--radius-card);
+}
+
+.pack-stack-stage {
+  --pack-h: var(--size-pack-stack-height);
+}
+
+.pack-stacked {
+  top: 50%;
+}
+
+/* The packs behind fan out to either side, a little smaller, under the front one. */
+.pack-stacked[data-depth='1'] {
+  z-index: var(--layer-raised);
+  transform: translateX(-14%) rotate(-7deg) scale(0.91);
+  filter: brightness(0.72);
+}
+
+.pack-stacked[data-depth='2'] {
+  z-index: var(--layer-raised);
+  transform: translateX(14%) rotate(7deg) scale(0.91);
+  filter: brightness(0.6);
+}
+
+.pack-stack-count {
+  position: absolute;
+  top: calc(var(--space-small) * -1);
+  right: calc(var(--space-small) * -1);
+  z-index: var(--layer-badge);
+  min-width: var(--size-button-md);
+  padding: var(--space-tight) var(--space-small);
+  border-radius: var(--radius-pill);
+  background: var(--gacha-pack-ivory);
+  box-shadow: 0 var(--space-tight) var(--space-medium) var(--gacha-pack-black-a45);
+  color: var(--gacha-pack-ink);
+  font-size: var(--font-subtitle);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-subtitle);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.pack-stacked[data-pack-type='golden'] .pack-stack-count {
+  background: var(--gacha-pack-gold);
 }

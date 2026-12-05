@@ -19,7 +19,11 @@
  */
 
 import { getLevel } from '@game-judge/game-engine/product/growth';
-import { getItemRarity, parseUnlockedRewardIds } from '@game-judge/game-engine/product/rewards';
+import {
+  getItemRarity,
+  parseUnlockedRewardIds,
+  WELCOME_PACKS,
+} from '@game-judge/game-engine/product/rewards';
 import { eq, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 
@@ -84,9 +88,11 @@ function requestGeo(request: Request) {
 /** Batch attempts when a concurrent toolbox preset write collides with merge renames. */
 const MERGE_PRESET_CONFLICT_ATTEMPTS = 3;
 
-/** Signup welcome bonus: 5 normal tickets + 1 golden ticket */
-const WELCOME_NORMAL_DRAWS = 5;
-const WELCOME_GOLDEN_DRAWS = 1;
+/**
+ * Account-merge duplicates are compensated at the ticket-era rate (one ticket per duplicate)
+ * converted like the pack migration: 5 tickets → 1 pack, rounded up.
+ */
+const DUPLICATES_PER_COMPENSATION_PACK = 5;
 
 function latestLoginRewardTimestamp(source: string | null, target: string | null): string | null {
   if (source === null) {
@@ -103,21 +109,21 @@ function latestLoginRewardTimestamp(source: string | null, target: string | null
   return sourceTime > targetTime ? source : target;
 }
 
-/** Grant welcome draw tickets to a newly registered user (upsert; accumulates if row exists) */
+/** Grant welcome packs to a newly registered user (upsert; accumulates if row exists) */
 async function grantWelcomeBonus(db: ReturnType<typeof createDb>, userId: string): Promise<void> {
   await db
     .insert(userStats)
     .values({
       userId,
-      normalDraws: WELCOME_NORMAL_DRAWS,
-      goldenDraws: WELCOME_GOLDEN_DRAWS,
+      normalPacks: WELCOME_PACKS.normalPacks,
+      goldenPacks: WELCOME_PACKS.goldenPacks,
       updatedAt: sql`datetime('now')`,
     })
     .onConflictDoUpdate({
       target: userStats.userId,
       set: {
-        normalDraws: sql`${userStats.normalDraws} + ${WELCOME_NORMAL_DRAWS}`,
-        goldenDraws: sql`${userStats.goldenDraws} + ${WELCOME_GOLDEN_DRAWS}`,
+        normalPacks: sql`${userStats.normalPacks} + ${WELCOME_PACKS.normalPacks}`,
+        goldenPacks: sql`${userStats.goldenPacks} + ${WELCOME_PACKS.goldenPacks}`,
         updatedAt: sql`datetime('now')`,
       },
     });
@@ -125,10 +131,9 @@ async function grantWelcomeBonus(db: ReturnType<typeof createDb>, userId: string
 
 /**
  * Merge user_stats from sourceId into targetId before account deletion.
- * - xp / games_played / draws / shards: sum
- * - pity: max (preserve progress toward guaranteed)
- * - unlocked_items: union; duplicates compensated as draw tickets
- *   (legendary/mythic → 1 golden, others → 1 normal)
+ * - xp / games_played / packs / shards: sum
+ * - unlocked_items: union; duplicates compensated in packs, one pack per started five
+ *   (legendary/mythic → golden, others → normal)
  * - version: max + 1
  * - draw_history: re-assign to target user
  */
@@ -158,10 +163,8 @@ async function mergeUserStats(
         gamesPlayed: sourceStats.gamesPlayed,
         lastRoomCode: sourceStats.lastRoomCode,
         unlockedItems: sourceStats.unlockedItems,
-        normalDraws: sourceStats.normalDraws,
-        goldenDraws: sourceStats.goldenDraws,
-        normalPity: sourceStats.normalPity,
-        goldenPity: sourceStats.goldenPity,
+        normalPacks: sourceStats.normalPacks,
+        goldenPacks: sourceStats.goldenPacks,
         shards: sourceStats.shards,
         version: sourceStats.version + 1,
         lastLoginRewardAt: latestLoginRewardTimestamp(sourceStats.lastLoginRewardAt, null),
@@ -181,19 +184,21 @@ async function mergeUserStats(
   const targetItems = parseUnlockedRewardIds(targetStats.unlockedItems);
   const targetSet = new Set(targetItems);
 
-  // Compute duplicate compensation
-  let normalCompensation = 0;
-  let goldenCompensation = 0;
+  // Count duplicates per compensation pool
+  let normalDuplicates = 0;
+  let goldenDuplicates = 0;
   for (const id of sourceItems) {
     if (targetSet.has(id)) {
-      // Duplicate — compensate with draw ticket
       if (getItemRarity(id) === 'legendary' || getItemRarity(id) === 'mythic') {
-        goldenCompensation++;
+        goldenDuplicates++;
       } else {
-        normalCompensation++;
+        normalDuplicates++;
       }
     }
   }
+
+  const normalCompensation = Math.ceil(normalDuplicates / DUPLICATES_PER_COMPENSATION_PACK);
+  const goldenCompensation = Math.ceil(goldenDuplicates / DUPLICATES_PER_COMPENSATION_PACK);
 
   // Union of unlocked items
   const mergedSet = new Set([...targetItems, ...sourceItems]);
@@ -206,10 +211,8 @@ async function mergeUserStats(
       xp: mergedXp,
       level: getLevel(mergedXp),
       gamesPlayed: sourceStats.gamesPlayed + targetStats.gamesPlayed,
-      normalDraws: targetStats.normalDraws + sourceStats.normalDraws + normalCompensation,
-      goldenDraws: targetStats.goldenDraws + sourceStats.goldenDraws + goldenCompensation,
-      normalPity: Math.max(sourceStats.normalPity, targetStats.normalPity),
-      goldenPity: Math.max(sourceStats.goldenPity, targetStats.goldenPity),
+      normalPacks: targetStats.normalPacks + sourceStats.normalPacks + normalCompensation,
+      goldenPacks: targetStats.goldenPacks + sourceStats.goldenPacks + goldenCompensation,
       shards: sourceStats.shards + targetStats.shards,
       unlockedItems: mergedItems,
       version: Math.max(sourceStats.version, targetStats.version) + 1,

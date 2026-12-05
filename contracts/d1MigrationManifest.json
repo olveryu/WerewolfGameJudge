@@ -95,5 +95,6 @@
   "0095_game_catalog_lookup.sql": "9809026d1a61d86417020fa43870cccfe82b65edb3cc5c5427c85e8155b93bcb",
   "0096_word_category_lookup.sql": "edd30225f5771b0e081a6e5ffcda2bf7e748e54e9adb116cf31de4cdd191813b",
   "0097_word_submission_catalog_fk.sql": "05deaa9d72dede846dc0791450ff043749773b4004f2de678e83620b382b07ac",
-  "0098_gacha_pity_five.sql": "5c92175d851507781568b72e6fec3ab6e70dd570d9f8ca1d7fb25aa77bdab0fd"
+  "0098_gacha_pity_five.sql": "5c92175d851507781568b72e6fec3ab6e70dd570d9f8ca1d7fb25aa77bdab0fd",
+  "0099_gacha_packs.sql": "a4f581be322c539f8450a88b1cf4c03fddd742dd45e8ab76a53db96047e6d5b2"
 }

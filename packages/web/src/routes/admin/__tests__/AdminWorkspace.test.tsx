@@ -266,7 +266,7 @@ beforeEach(() => {
 
   vi.mocked(fetchUsers).mockResolvedValue({ users: [user], nextCursor: null });
   vi.mocked(fetchUserCountries).mockResolvedValue({ countries: ['CN', 'JP', 'US'] });
-  vi.mocked(fetchUserRewards).mockResolvedValue({ normalDraws: 0, goldenDraws: 5, grants: [] });
+  vi.mocked(fetchUserRewards).mockResolvedValue({ normalPacks: 0, goldenPacks: 5, grants: [] });
   vi.mocked(fetchRooms).mockResolvedValue({ rooms: [], total: 0, page: 1, limit: 50 });
   vi.mocked(fetchRequestTraffic).mockResolvedValue(traffic);
   vi.mocked(fetchStats).mockResolvedValue({
@@ -1260,11 +1260,11 @@ describe('admin workspace', () => {
     await screen.findByText('测试用户');
     fireEvent.click(screen.getByRole('button', { name: '查看测试用户的详情' }));
     const drawer = await screen.findByRole('dialog');
-    await within(drawer).findByText('普通抽', {
+    await within(drawer).findByText('普通卡包', {
       selector: '.admin-balance-grid .admin-stat > span',
     });
     expect(
-      within(drawer).getByText('黄金抽', {
+      within(drawer).getByText('黄金卡包', {
         selector: '.admin-balance-grid .admin-stat > span',
       }),
     ).toBeInTheDocument();
@@ -1278,6 +1278,7 @@ describe('admin workspace', () => {
     view.client.clear();
     const grant = {
       ...input,
+      unit: 'pack' as const,
       userId: user.id,
       balanceBefore: 5,
       balanceAfter: 105,
@@ -1285,8 +1286,8 @@ describe('admin workspace', () => {
     };
     vi.mocked(grantUserReward).mockResolvedValueOnce(grant);
     vi.mocked(fetchUserRewards).mockResolvedValue({
-      normalDraws: 0,
-      goldenDraws: 105,
+      normalPacks: 0,
+      goldenPacks: 105,
       grants: [grant],
     });
     view = mount();
@@ -1294,13 +1295,13 @@ describe('admin workspace', () => {
     fireEvent.click(screen.getByRole('button', { name: '查看测试用户的详情' }));
     await screen.findByText('待确认发放');
     fireEvent.click(screen.getByRole('button', { name: '重试本次发放' }));
-    await screen.findByText('发放成功：黄金抽 +100');
+    await screen.findByText('发放成功：黄金卡包 +100');
     expect(grantUserReward).toHaveBeenLastCalledWith(user.id, input);
-    await screen.findByText('普通抽', {
+    await screen.findByText('普通卡包', {
       selector: '.admin-balance-grid .admin-stat > span',
     });
     expect(
-      screen.getByText('黄金抽', { selector: '.admin-balance-grid .admin-stat > span' }),
+      screen.getByText('黄金卡包', { selector: '.admin-balance-grid .admin-stat > span' }),
     ).toBeInTheDocument();
     view.unmount();
     view.client.clear();

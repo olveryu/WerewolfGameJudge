@@ -30,7 +30,7 @@ before files are written. There is no CLI for choosing derived capabilities.
 `bots=enabled`, `stats=enabled` and `rewards=flat`; declare `none` only for an
 approved design reason recorded in the design document. Identity games with
 bots automatically add bulk bot identity handling rather than relying on a
-separately remembered option. `--xp`, `--draws` and `--daily-target` require
+separately remembered option. `--xp` and `--daily-target` require
 `rewards=flat`.
 
 The generator's behavior-test contract is part of this mapping: base games

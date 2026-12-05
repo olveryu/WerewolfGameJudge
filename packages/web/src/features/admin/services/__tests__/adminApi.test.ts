@@ -245,12 +245,13 @@ describe('adminApi', () => {
   it('posts an exact reward identity and decodes balances and history', async () => {
     const input = {
       id: '99b71298-c798-49ad-bb47-dc54d21d2384',
-      drawType: 'golden' as const,
+      packType: 'golden' as const,
       count: 100,
       reason: '活动奖励',
     };
     const grant = {
       ...input,
+      unit: 'pack' as const,
       userId: 'recipient',
       balanceBefore: 5,
       balanceAfter: 105,
@@ -267,10 +268,10 @@ describe('adminApi', () => {
       }),
     );
     mockFetch.mockResolvedValueOnce(
-      new Response(JSON.stringify({ normalDraws: 0, goldenDraws: 105, grants: [grant] })),
+      new Response(JSON.stringify({ normalPacks: 0, goldenPacks: 105, grants: [grant] })),
     );
     await expect(fetchUserRewards('recipient')).resolves.toMatchObject({
-      goldenDraws: 105,
+      goldenPacks: 105,
       grants: [grant],
     });
   });

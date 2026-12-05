@@ -1,41 +1,38 @@
-import { getMvpGoldenDraws, rollGoldenDraws, rollNormalDraws } from '../earnings';
+import {
+  DAILY_COMPLETION_GOLDEN_PACKS,
+  DAILY_LOGIN_NORMAL_PACKS,
+  GAME_NORMAL_PACKS,
+  getMvpGoldenPacks,
+  LEVEL_UP_GOLDEN_PACKS,
+  WELCOME_PACKS,
+} from '../earnings';
 
-describe('draw ticket earnings', () => {
+describe('card pack earnings', () => {
+  it('every finished game gives one normal pack', () => {
+    expect(GAME_NORMAL_PACKS).toBe(1);
+  });
+
+  it('gives the approved per-source pack counts', () => {
+    expect(LEVEL_UP_GOLDEN_PACKS).toBe(1);
+    expect(DAILY_COMPLETION_GOLDEN_PACKS).toBe(1);
+    expect(DAILY_LOGIN_NORMAL_PACKS).toBe(1);
+    expect(WELCOME_PACKS).toEqual({ normalPacks: 1, goldenPacks: 1 });
+  });
+
   it.each([
     [0, 0],
     [5, 0],
-    [6, 12],
-    [12, 24],
-    [15, 30],
-    [20, 30],
-  ])('awards %s starting humans %s MVP golden draws', (humanPlayerCount, expected) => {
-    expect(getMvpGoldenDraws(humanPlayerCount)).toBe(expected);
+    [6, 1],
+    [9, 1],
+    [10, 2],
+    [12, 2],
+    [20, 2],
+  ])('awards %s starting humans %s MVP golden packs', (humanPlayerCount, expected) => {
+    expect(getMvpGoldenPacks(humanPlayerCount)).toBe(expected);
   });
 
-  it.each([
-    [0, 1],
-    [0.299_999, 1],
-    [0.3, 2],
-    [0.65, 3],
-    [0.85, 4],
-    [0.95, 5],
-  ])('maps normal draw RNG value %s to %s draws', (rngValue, expected) => {
-    expect(rollNormalDraws(() => rngValue)).toBe(expected);
-  });
-
-  it.each([
-    [0, 1],
-    [0.349_999, 1],
-    [0.35, 2],
-    [0.7, 3],
-    [0.88, 4],
-    [0.96, 5],
-  ])('maps golden draw RNG value %s to %s draws', (rngValue, expected) => {
-    expect(rollGoldenDraws(() => rngValue)).toBe(expected);
-  });
-
-  it('fails fast when an injected RNG violates its contract', () => {
-    expect(() => rollNormalDraws(() => 1)).toThrow('[FAIL-FAST]');
-    expect(() => rollGoldenDraws(() => Number.NaN)).toThrow('[FAIL-FAST]');
+  it('fails fast on an invalid roster size', () => {
+    expect(() => getMvpGoldenPacks(-1)).toThrow('[FAIL-FAST]');
+    expect(() => getMvpGoldenPacks(6.5)).toThrow('[FAIL-FAST]');
   });
 });

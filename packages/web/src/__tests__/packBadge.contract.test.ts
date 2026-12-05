@@ -1,9 +1,9 @@
 /**
- * Contract test: one unused-ticket badge rule.
+ * Contract test: one unopened-pack badge rule.
  *
- * Every ticket badge shows `ticketBadgeText` (`components/ticketBadgeCount.ts`: nothing at zero,
- * capped at `99+`) of `countUnusedTickets` (`features/gacha/model/unusedTickets.ts`: normal plus
- * golden draws). No other source caps a count at 99 or sums the two balances by hand.
+ * Every pack badge shows `packBadgeText` (`components/packBadgeCount.ts`: nothing at zero,
+ * capped at `99+`) of `countUnopenedPacks` (`features/gacha/model/unopenedPacks.ts`: normal plus
+ * golden packs). No other source caps a count at 99 or sums the two balances by hand.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -11,13 +11,13 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SRC_DIR = join(import.meta.dirname, '..');
-const BADGE_RULE = 'components/ticketBadgeCount.ts';
-const TICKET_SUM = 'features/gacha/model/unusedTickets.ts';
+const BADGE_RULE = 'components/packBadgeCount.ts';
+const PACK_SUM = 'features/gacha/model/unopenedPacks.ts';
 
 /** A second cap: `99+`, a comparison against 99, or the cap constant used outside its module. */
-const CAP = /99\+|[<>]=?\s*99\b|\b99\s*[<>]|\bTICKET_BADGE_MAX\b/;
-/** A hand-written sum of the two draw balances. */
-const SUM = /\b(?:normalDraws|goldenDraws)\s*\+\s*(?:\w+\??\.)*(?:normalDraws|goldenDraws)\b/;
+const CAP = /99\+|[<>]=?\s*99\b|\b99\s*[<>]|\bPACK_BADGE_MAX\b/;
+/** A hand-written sum of the two pack balances. */
+const SUM = /\b(?:normalPacks|goldenPacks)\s*\+\s*(?:\w+\??\.)*(?:normalPacks|goldenPacks)\b/;
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((entry) => {
@@ -27,7 +27,7 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-describe('Ticket badge', () => {
+describe('Pack badge', () => {
   const sources = sourceFiles(SRC_DIR).map((file) => ({
     file: relative(SRC_DIR, file),
     source: readFileSync(file, 'utf8'),
@@ -40,9 +40,9 @@ describe('Ticket badge', () => {
     expect(caps).toEqual([]);
   });
 
-  it('counts unused tickets in one place', () => {
+  it('counts unopened packs in one place', () => {
     const sums = sources
-      .filter(({ file, source }) => file !== TICKET_SUM && SUM.test(source))
+      .filter(({ file, source }) => file !== PACK_SUM && SUM.test(source))
       .map(({ file }) => file);
     expect(sums).toEqual([]);
   });

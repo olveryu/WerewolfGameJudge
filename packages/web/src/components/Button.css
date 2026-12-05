@@ -150,6 +150,23 @@
   box-shadow: var(--surface-button-shadow-soft);
 }
 
+/*
+ * The secondary key on a dark full-screen stage: the stage's type colour as a translucent veil.
+ * The stage root names its colours (`--stage-key-*`); the card-pack stage is the one that does.
+ */
+.button[data-variant='stage-secondary'] {
+  border-color: var(--stage-key-edge);
+  background: var(--stage-key-fill);
+  color: var(--stage-key-text);
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  .button[data-variant='stage-secondary']:hover:not(:disabled, [aria-disabled='true']) {
+    background: var(--stage-key-fill-hover);
+  }
+}
+
 /* The filled primary key; the icon key's `primary` (an icon-only send) is the same fill. */
 .button[data-variant='primary'],
 .icon-button[data-variant='primary'] {

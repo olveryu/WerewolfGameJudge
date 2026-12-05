@@ -1,74 +1,47 @@
-/** Product-level draw-ticket earning policy. */
+/** Product-level card-pack earning policy: what each source gives, in packs. */
 
-import { randomIntInclusive, type Rng, secureRng } from '../../platform/random';
+/** Normal packs every finished game gives each rewarded participant — one rule for every game, werewolf included. */
+export const GAME_NORMAL_PACKS = 1;
 
+/** Per-game completion rewards: XP and the daily completion target. */
 export const GAME_COMPLETION_REWARDS = {
-  fibking: { xpEarned: 5, normalDrawsEarned: 1, dailyCompletionTarget: 5 },
-  pictionary: { xpEarned: 15, normalDrawsEarned: 3, dailyCompletionTarget: 1 },
-  undercover: { xpEarned: 5, normalDrawsEarned: 1, dailyCompletionTarget: 5 },
-  storyrelay: { xpEarned: 15, normalDrawsEarned: 3, dailyCompletionTarget: 1 },
-  drawguess: { xpEarned: 15, normalDrawsEarned: 3, dailyCompletionTarget: 1 },
+  fibking: { xpEarned: 5, dailyCompletionTarget: 5 },
+  pictionary: { xpEarned: 15, dailyCompletionTarget: 1 },
+  undercover: { xpEarned: 5, dailyCompletionTarget: 5 },
+  storyrelay: { xpEarned: 15, dailyCompletionTarget: 1 },
+  drawguess: { xpEarned: 15, dailyCompletionTarget: 1 },
   // Main-tier session game (design D6-Q5: 2/3 of werewolf XP_BASE=50).
-  avalon: { xpEarned: 33, normalDrawsEarned: 3, dailyCompletionTarget: 1 },
+  avalon: { xpEarned: 33, dailyCompletionTarget: 1 },
   // TODO(new-game): confirm the completion reward amounts for spotmatch.
-  spotmatch: { xpEarned: 5, normalDrawsEarned: 1, dailyCompletionTarget: 5 },
+  spotmatch: { xpEarned: 5, dailyCompletionTarget: 5 },
   // TODO(new-game): confirm the completion reward amounts for secrethitler.
-  secrethitler: { xpEarned: 33, normalDrawsEarned: 3, dailyCompletionTarget: 1 },
+  secrethitler: { xpEarned: 33, dailyCompletionTarget: 1 },
   // TODO(new-game): confirm the completion reward amounts for decrypto.
-  decrypto: { xpEarned: 15, normalDrawsEarned: 3, dailyCompletionTarget: 1 },
+  decrypto: { xpEarned: 15, dailyCompletionTarget: 1 },
 } as const;
 
-export const DAILY_COMPLETION_GOLDEN_DRAWS = 2;
-const MVP_MIN_HUMAN_PLAYERS = 6;
-const MVP_GOLDEN_DRAWS_PER_PLAYER = 2;
-const MVP_MAX_GOLDEN_DRAWS = 30;
+/** Golden packs a level-up gives. */
+export const LEVEL_UP_GOLDEN_PACKS = 1;
+/** Golden packs for reaching a game's daily completion target. */
+export const DAILY_COMPLETION_GOLDEN_PACKS = 1;
+/** Normal packs the daily login gives. */
+export const DAILY_LOGIN_NORMAL_PACKS = 1;
+/** Packs a new account starts with. */
+export const WELCOME_PACKS = { normalPacks: 1, goldenPacks: 1 } as const;
 
-/** Calculate the single MVP award from the immutable starting human roster. */
-export function getMvpGoldenDraws(humanPlayerCount: number): number {
+/** Starting humans a werewolf game needs for an MVP award. */
+export const MVP_MIN_HUMAN_PLAYERS = 6;
+/** Starting humans from which the MVP award doubles. */
+export const MVP_LARGE_GAME_HUMAN_PLAYERS = 10;
+
+/**
+ * The single werewolf MVP award, from the immutable starting human roster: none below 6 humans,
+ * 1 golden pack for 6–9, 2 from 10.
+ */
+export function getMvpGoldenPacks(humanPlayerCount: number): number {
   if (!Number.isSafeInteger(humanPlayerCount) || humanPlayerCount < 0) {
     throw new Error('[FAIL-FAST] MVP human player count must be a nonnegative safe integer');
   }
   if (humanPlayerCount < MVP_MIN_HUMAN_PLAYERS) return 0;
-  return Math.min(humanPlayerCount * MVP_GOLDEN_DRAWS_PER_PLAYER, MVP_MAX_GOLDEN_DRAWS);
-}
-
-interface DrawWeight {
-  readonly draws: number;
-  readonly cumulativeWeight: number;
-}
-
-/** Per-game normal-ticket distribution. */
-const NORMAL_DRAW_WEIGHTS: readonly DrawWeight[] = [
-  { draws: 1, cumulativeWeight: 30 },
-  { draws: 2, cumulativeWeight: 65 },
-  { draws: 3, cumulativeWeight: 85 },
-  { draws: 4, cumulativeWeight: 95 },
-  { draws: 5, cumulativeWeight: 100 },
-];
-
-/** Level-up golden-ticket distribution. */
-const GOLDEN_DRAW_WEIGHTS: readonly DrawWeight[] = [
-  { draws: 1, cumulativeWeight: 35 },
-  { draws: 2, cumulativeWeight: 70 },
-  { draws: 3, cumulativeWeight: 88 },
-  { draws: 4, cumulativeWeight: 96 },
-  { draws: 5, cumulativeWeight: 100 },
-];
-
-function rollWeightedDraws(weights: readonly DrawWeight[], rng: Rng): number {
-  const roll = randomIntInclusive(0, 99, rng);
-  for (const { draws, cumulativeWeight } of weights) {
-    if (roll < cumulativeWeight) return draws;
-  }
-  throw new Error('[FAIL-FAST] Draw reward weights do not cover the RNG range');
-}
-
-/** Roll per-game normal ticket count. */
-export function rollNormalDraws(rng: Rng = secureRng): number {
-  return rollWeightedDraws(NORMAL_DRAW_WEIGHTS, rng);
-}
-
-/** Roll level-up golden ticket count. */
-export function rollGoldenDraws(rng: Rng = secureRng): number {
-  return rollWeightedDraws(GOLDEN_DRAW_WEIGHTS, rng);
+  return humanPlayerCount < MVP_LARGE_GAME_HUMAN_PLAYERS ? 1 : 2;
 }

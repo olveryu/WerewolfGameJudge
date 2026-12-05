@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
     refreshUser: vi.fn(),
   },
   stats: undefined as UserStats | undefined,
-  gachaStatus: undefined as { normalDraws: number; goldenDraws: number } | undefined,
+  gachaStatus: undefined as { normalPacks: number; goldenPacks: number } | undefined,
 }));
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuthContext: () => mocks.auth }));
@@ -224,12 +224,12 @@ describe('SettingsPage', () => {
     expect(screen.getByRole('button', { name: '点击设置名字' })).toBeInTheDocument();
   });
 
-  it('links the gacha entry with the unused-ticket badge, capped at 99+', async () => {
+  it('links the gacha entry with the unopened-pack badge, capped at 99+', async () => {
     mocks.auth.user = REGISTERED_USER;
-    mocks.gachaStatus = { normalDraws: 95, goldenDraws: 7 };
+    mocks.gachaStatus = { normalPacks: 95, goldenPacks: 7 };
     await renderSettings('/settings/1234');
 
-    const gachaEntry = screen.getByRole('link', { name: /^扭蛋抽奖/ });
+    const gachaEntry = screen.getByRole('link', { name: /^卡包/ });
     expect(gachaEntry).toHaveAttribute('href', '/gacha/1234');
     expect(gachaEntry).toHaveTextContent('99+');
   });
@@ -249,9 +249,9 @@ describe('SettingsPage', () => {
 
   it('hides the gacha entry from anonymous users', async () => {
     mocks.auth.user = { ...REGISTERED_USER, email: null, displayName: null, isAnonymous: true };
-    mocks.gachaStatus = { normalDraws: 3, goldenDraws: 0 };
+    mocks.gachaStatus = { normalPacks: 3, goldenPacks: 0 };
     await renderSettings();
 
-    expect(screen.queryByRole('link', { name: /^扭蛋抽奖/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^卡包/ })).toBeNull();
   });
 });

@@ -1,10 +1,10 @@
 /**
  * A pack's look and a common card's colour. The look is picked at random when
- * the pack appears, before the draw returns: it is decoration only and says nothing about the
+ * the pack appears, before the pack is opened: it is decoration only and says nothing about the
  * result. The cover portrait comes from the game catalog's role portraits, and the pack's name is
  * the game that portrait belongs to.
  */
-import type { Rarity } from '@game-judge/game-engine/product/rewards';
+import type { PackType, Rarity } from '@game-judge/game-engine/product/rewards';
 
 import type { RolePortraitImage } from '@/components/RolePortrait';
 import {
@@ -15,10 +15,8 @@ import {
 } from '@/features/gacha/gachaPalette';
 import { GAME_ROLE_PORTRAITS } from '@/games/catalog';
 
-export type PackPool = 'normal' | 'golden';
-
 export interface PackLook {
-  readonly pool: PackPool;
+  readonly packType: PackType;
   readonly palette: PackPaletteId;
   readonly portrait: RolePortraitImage;
   /** The portrait's game, written on the pack. */
@@ -31,12 +29,12 @@ function pickOne<T>(items: readonly T[], random: () => number, what: string): T 
   return item;
 }
 
-/** A random pack look for `pool`; the golden pool leaves out ochre (user 2026-12-04 13:44). */
-export function pickPackLook(pool: PackPool, random: () => number = Math.random): PackLook {
-  const palettes = pool === 'golden' ? GOLDEN_PACK_PALETTES : NORMAL_PACK_PALETTES;
+/** A random pack look for `packType`; the golden pack leaves out ochre (user 2026-12-04 13:44). */
+export function pickPackLook(packType: PackType, random: () => number = Math.random): PackLook {
+  const palettes = packType === 'golden' ? GOLDEN_PACK_PALETTES : NORMAL_PACK_PALETTES;
   const { image, displayName } = pickOne(GAME_ROLE_PORTRAITS, random, 'role portrait');
   return {
-    pool,
+    packType,
     palette: pickOne(palettes, random, 'pack palette'),
     portrait: image,
     gameName: displayName,

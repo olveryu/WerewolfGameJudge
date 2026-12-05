@@ -130,7 +130,7 @@ describe('isExpectedError', () => {
   });
 
   it('returns true for structured error objects with reason', () => {
-    expect(isExpectedError({ reason: 'INSUFFICIENT_DRAWS' })).toBe(true);
+    expect(isExpectedError({ reason: 'INSUFFICIENT_PACKS' })).toBe(true);
     expect(isExpectedError({ reason: 'ALREADY_OWNED' })).toBe(true);
   });
 

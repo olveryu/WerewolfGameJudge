@@ -20,6 +20,7 @@ import { pickHandDrawnAvatarUrls } from '@/components/avatar/avatarSources';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
+import { packBadgeText } from '@/components/packBadgeCount';
 import { Pressable } from '@/components/Pressable';
 import { Radio } from '@/components/Radio';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -27,7 +28,6 @@ import { Spinner } from '@/components/Spinner';
 import { Switch } from '@/components/Switch';
 import { SegmentedChoice } from '@/components/Tabs';
 import { TextField } from '@/components/TextField';
-import { ticketBadgeText } from '@/components/ticketBadgeCount';
 import { DEVELOPER_WECHAT_ID } from '@/config/announcements';
 import { APP_VERSION } from '@/config/version';
 import { useAuthContext, type User } from '@/contexts/AuthContext';
@@ -42,7 +42,7 @@ import { useSignOut } from '@/features/auth/authMutations';
 import { COLLECTION_PREVIEW_NOTICE } from '@/features/auth/guestPolicy';
 import { LoginOptions } from '@/features/auth/LoginDialog';
 import { requestLogin } from '@/features/auth/loginRequests';
-import { countUnusedTickets } from '@/features/gacha/model/unusedTickets';
+import { countUnopenedPacks } from '@/features/gacha/model/unopenedPacks';
 import { useGachaStatusQuery } from '@/features/gacha/queries/useGachaQuery';
 import {
   ResidentAvatarTile,
@@ -163,16 +163,16 @@ function ActionEntry({ onClick, tone, busy = false, ...body }: ActionEntryProps)
   );
 }
 
-/** Gacha entry with the unused-ticket badge, kept in the room when settings was opened from one. */
+/** Gacha entry with the unopened-pack badge, kept in the room when settings was opened from one. */
 function GachaEntry() {
   const { roomCode } = useParams();
   const { data: gachaStatus } = useGachaStatusQuery();
-  const badgeText = ticketBadgeText(gachaStatus ? countUnusedTickets(gachaStatus) : 0);
+  const badgeText = packBadgeText(gachaStatus ? countUnopenedPacks(gachaStatus) : 0);
   return (
     <LinkEntry
       to={roomCode === undefined ? '/gacha' : `/gacha/${roomCode}`}
       icon={<IconGiftOutline aria-hidden />}
-      label="扭蛋抽奖"
+      label="卡包"
       trailing={badgeText !== null && <span className="settings-entry-badge">{badgeText}</span>}
     />
   );

@@ -1,6 +1,6 @@
 import { contrast, flatten } from '@/test-utils/contrast';
 
-import { colors, reportColors, revealColors } from './colors';
+import { colors, packStageColors, reportColors, revealColors } from './colors';
 import { withAlpha } from './colorUtils';
 
 describe('shared color contrast', () => {
@@ -118,5 +118,25 @@ describe('tonal key fill', () => {
     ]) {
       expect(contrast(colors.primaryDark, fill)).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+describe('pack stage palette contrast', () => {
+  const ground = packStageColors.ground;
+
+  it('reads the stage key label at AA and its edge at 3:1 over the ground', () => {
+    for (const fill of [packStageColors.keyFill, packStageColors.keyFillHover]) {
+      expect(contrast(packStageColors.text, flatten(fill, ground))).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(contrast(flatten(packStageColors.keyEdge, ground), ground)).toBeGreaterThanOrEqual(3);
+    expect(contrast(packStageColors.text, ground)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('draws the focus ring at 3:1 against the ground (WCAG 1.4.11)', () => {
+    expect(contrast(packStageColors.focus, ground)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("reads the stage's primary key label (inverse type on the primary fill) at AA", () => {
+    expect(contrast(colors.textInverse, colors.primary)).toBeGreaterThanOrEqual(4.5);
   });
 });

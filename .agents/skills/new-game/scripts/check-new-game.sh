@@ -45,7 +45,7 @@ const reportInput = {
   gameId: 'newgame',
   names: { pascal: 'Newgame', camel: 'newgame', upper: 'NEWGAME' },
   home: { displayName: '新游戏', subtitle: '玩法', iconName: 'game-controller-outline', tier: 'mini' },
-  rewards: { xpEarned: 5, normalDrawsEarned: 1, dailyCompletionTarget: 5 },
+  rewards: { xpEarned: 5, dailyCompletionTarget: 5 },
   capabilities: deriveCapabilities(features),
   features,
   createdFiles: [],

@@ -25,7 +25,11 @@ const SETTLE_TOAST_DURATION_MS = 10_000;
 function showSettleToast(result: AccountSettlementEvent): void {
   const leveledUp = result.newLevel > result.previousLevel;
   inboxLog.debug('Settle toast', { xpEarned: result.xpEarned, leveledUp });
-  const description = `+${result.xpEarned} 经验 · ${result.normalDrawsEarned} 普通抽 · ${result.goldenDrawsEarned} 黄金抽`;
+  const description = [
+    `+${result.xpEarned} 经验`,
+    ...(result.normalPacksEarned > 0 ? [`+${result.normalPacksEarned} 普通卡包`] : []),
+    ...(result.goldenPacksEarned > 0 ? [`+${result.goldenPacksEarned} 黄金卡包`] : []),
+  ].join(' · ');
   if (leveledUp) {
     toast.success(`升级 Lv.${result.newLevel}！`, {
       description,

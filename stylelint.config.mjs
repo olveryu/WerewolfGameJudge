@@ -25,7 +25,7 @@ const TOKEN_SHEET = 'packages/web/src/theme/tokens.css';
  * Custom properties the app publishes from TypeScript, read from their sources: on the document
  * root at start-up (`--color-*`, `--report-*`, `--avatar-corner-ratio`, the script-timed
  * `--duration-*`) and on the gacha pages'
- * roots (`--gacha-*`, `GACHA_PALETTE_VARS` and the pack opening's `applyPackPalette`).
+ * roots (`--gacha-*`, the pack stage's `applyPackPalette`).
  */
 async function publishedProperties() {
   const jiti = createJiti(import.meta.url, {
@@ -40,11 +40,10 @@ async function publishedProperties() {
   applyColorTokens(root);
   applyAvatarShapeTokens(root);
   applyMotionTokens(root);
-  const { applyPackPalette, GACHA_PALETTE_VARS } = await jiti.import(
+  const { applyPackPalette } = await jiti.import(
     './packages/web/src/features/gacha/gachaPalette.ts',
   );
   applyPackPalette(root);
-  Object.assign(customProperties, GACHA_PALETTE_VARS);
   return { customProperties };
 }
 
@@ -52,7 +51,6 @@ async function publishedProperties() {
 const ART_SHEETS = {
   'packages/web/src/boot/bootSplash.css': 'boot',
   'packages/web/src/components/nameStyles/nameStyles.css': 'name-style',
-  'packages/web/src/features/gacha/machine/CapsuleMachine.css': 'capsule-machine',
   'packages/web/src/routes/bench/SceneBench.css': 'bench',
   'packages/web/src/scene/scene.css': 'scene-canvas',
   'packages/web/src/theme/nightArt.css': 'night-art',

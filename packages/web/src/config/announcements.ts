@@ -16,6 +16,14 @@ interface Announcement {
 
 /** Announcements keyed by version. Key format matches APP_VERSION: `v{major}.{minor}.{patch}` */
 export const ANNOUNCEMENTS: Record<string, Announcement> = {
+  'v3.1.0': {
+    title: 'v3.1.0 更新内容',
+    items: [
+      '扭蛋机换成卡包：每局结束送 1 个普通卡包，一包 5 张，可以一包一包撕开连着开',
+      '旧的抽奖券已自动换成卡包：每 5 张 1 包，不足 5 张也算 1 包',
+      '狼人杀 MVP 奖励调整：6–9 人局送 1 个黄金卡包，10 人及以上送 2 个',
+    ],
+  },
   'v3.0.0': {
     title: 'v3.0.0 更新内容',
     items: [
