@@ -58,7 +58,7 @@ const playwrightArgs = [
   ...(update ? ['--update-snapshots=all'] : []),
   ...passThrough,
 ];
-const env = ['CI', 'GITHUB_ACTIONS'].flatMap((name) =>
+const env = ['CI', 'GITHUB_ACTIONS', 'E2E_ASSET_ORIGIN_PORT'].flatMap((name) =>
   process.env[name] === undefined ? [] : ['-e', `${name}=${process.env[name]}`],
 );
 

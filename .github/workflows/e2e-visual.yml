@@ -29,5 +29,6 @@ jobs:
       specs: 'visual.spec.ts'
       shard: 'visual'
       build-web: true
+      cross-origin-assets: true
       suite: visual
       update-snapshots: ${{ inputs.update }}

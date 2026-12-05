@@ -1,9 +1,9 @@
 import path from 'node:path';
 
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test as baseTest } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
-import { test as appTest } from '../fixtures/app.fixture';
+import { test as baseAppTest } from '../fixtures/app.fixture';
 import {
   openJoinRoomDialog,
   selectGameMode,
@@ -56,6 +56,23 @@ import {
  * fixed fixtures instead: the gacha result on its bench page, room screens from
  * engine-built states served over the room socket (`room-fixtures.ts`).
  */
+
+/**
+ * Every screen fails on an uncaught page error. The gate runs on the production
+ * topology (assets on a second origin, e2e-run.yml `cross-origin-assets`), where a
+ * cross-origin read such as a tainted canvas throws (Sentry 7B/7Y/7E); a screenshot
+ * alone would pass while the error goes unseen.
+ */
+const failOnPageError = {
+  page: async ({ page }: { page: Page }, use: (page: Page) => Promise<void>) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(`${error.name}: ${error.message}`));
+    await use(page);
+    expect(errors, 'uncaught page errors').toEqual([]);
+  },
+};
+const test = baseTest.extend(failOnPageError);
+const appTest = baseAppTest.extend(failOnPageError);
 
 const GALLERY_BLOCKS = [
   'screen-header',
@@ -231,8 +248,14 @@ test.describe('Visual — startup progress', () => {
     let appEntryIntercepted = false;
     await page.route(/\/(?:src\/main\.tsx|assets\/index-[^/]+\.js)(?:\?.*)?$/, (route) => {
       appEntryIntercepted = true;
+      const origin = route.request().headers()['origin'];
       return route.fulfill({
         contentType: 'text/javascript',
+        // The entry is a module script, so a cross-origin asset base needs CORS on the stub too.
+        headers:
+          origin === undefined
+            ? {}
+            : { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true' },
         body: `document.documentElement.style.setProperty('--color-text-inverse', '#FFFFFF');
 document.documentElement.style.setProperty('--color-text-inverse-a20', 'rgb(255 255 255 / 20%)');
 window.dispatchEvent(new CustomEvent('boot-progress', { detail: 'environment-ready' }));`,

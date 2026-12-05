@@ -13,6 +13,12 @@ import { defineConfig, devices } from '@playwright/test';
 const E2E_BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:8081';
 const LOCAL_CF_API_URL = 'http://127.0.0.1:8787';
 const WEB_PORT = process.env.WEB_PORT || '8081';
+/**
+ * Set by e2e-run.yml (`cross-origin-assets`) when the bundle was built with
+ * `WEB_ASSET_BASE=http://127.0.0.1:<port>/`: its assets then come from a second
+ * origin with npmmirror's CORS headers, the production topology.
+ */
+const ASSET_ORIGIN_PORT = process.env.E2E_ASSET_ORIGIN_PORT;
 
 // Export to process.env so ui.ts and webServer can access it
 (process.env as Record<string, string | undefined>).E2E_BASE_URL = E2E_BASE_URL;
@@ -124,5 +130,18 @@ export default defineConfig({
         VITE_SENTRY_DSN: '',
       },
     },
+    ...(ASSET_ORIGIN_PORT === undefined
+      ? []
+      : [
+          {
+            name: 'Assets',
+            command: `node scripts/e2e-asset-origin.mjs packages/web/dist ${ASSET_ORIGIN_PORT}`,
+            url: `http://127.0.0.1:${ASSET_ORIGIN_PORT}/index.html`,
+            reuseExistingServer: false,
+            timeout: 30 * 1000,
+            stdout: 'pipe' as const,
+            stderr: 'pipe' as const,
+          },
+        ]),
   ],
 });

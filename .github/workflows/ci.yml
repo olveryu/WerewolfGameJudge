@@ -660,7 +660,7 @@ jobs:
 
   # Screenshot gate (UI drift lock P2): e2e/visual compared pixel for pixel
   # with the committed baselines, inside the pinned Playwright image. Same
-  # reusable workflow and the same web-dist as the e2e shards; on failure the
+  # reusable workflow as the e2e shards, with its own cross-origin build; on failure the
   # run carries a visual-diff-visual artifact with expected/actual/diff PNGs.
   e2e-visual:
     if: |
@@ -673,7 +673,10 @@ jobs:
     with:
       specs: 'visual.spec.ts'
       shard: 'visual'
-      build-web: false
+      # Production serves the assets from the npmmirror CDN, a second origin; the
+      # gate builds that topology itself (Sentry 7B/7Y/7E tainted canvas, D-4).
+      build-web: true
+      cross-origin-assets: true
       suite: visual
 
   # The job body lives in e2e-run.yml (reusable workflow) — the same single
