@@ -25,8 +25,8 @@ vi.mock('@/features/auth/authMutations', () => {
 // next test's dialog starts from its own request, not a form left open by the previous one.
 let withdraw: AbortController | null = null;
 
-afterEach(() => {
-  act(() => {
+afterEach(async () => {
+  await act(async () => {
     withdraw?.abort();
   });
   withdraw = null;
@@ -69,7 +69,7 @@ describe('LoginDialog method keys', () => {
     openLogin({ title: '登录' });
 
     expect(await screen.findByRole('button', { name: '邮箱注册' })).toHaveAccessibleDescription(
-      '注册后可设置昵称和自定义头像 免验证，输入即注册',
+      '注册后可设置昵称和自定义头像免验证，输入即注册',
     );
     expect(screen.getByRole('button', { name: '邮箱登录' })).toHaveAccessibleDescription(
       '已有账号，回到你的专属形象',
