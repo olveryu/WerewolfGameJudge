@@ -85,8 +85,13 @@ const RING_OPACITY: readonly Stop[] = [
   [1, 0],
 ];
 
+/**
+ * Reward-still frames where the avatar shows and the effect still does (Reward Thumbs Bake
+ * candidates runs 47571880460 and 47582219652): a sliding shadow has cleared the avatar by
+ * half-time; a swelling one still covers it at 0.74.
+ */
 const INK_SLIDE_THUMB_FRACTION = 0.5;
-const INK_SPLIT_THUMB_FRACTION = 0.7;
+const INK_SPLIT_THUMB_FRACTION = 0.78;
 
 export function inkArrival(id: SeatAnimationId): EntranceSpec {
   const set = inkSetOfEntrance(id);
