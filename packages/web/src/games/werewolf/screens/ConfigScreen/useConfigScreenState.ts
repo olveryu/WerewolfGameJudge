@@ -24,6 +24,7 @@ import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnap
 import { presentRoomCommandFailure } from '@/features/room/link/presentRoomCommandFailure';
 import { isSuccessfulRoomCommand } from '@/features/room/link/roomCommandResult';
 import { getRememberedGameConfig } from '@/features/settings/rememberedGameConfigs';
+import type { RoleCardVariant } from '@/games/werewolf/components/RoleCardSimple';
 import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSession';
 import type { WerewolfConfigParams, WerewolfRulesParams } from '@/games/werewolf/navigation/types';
 import { getWerewolfRoomCommandFailureMessage } from '@/games/werewolf/room/werewolfRoomCommandFailureMessage';
@@ -284,6 +285,19 @@ export function useConfigScreenState({
     });
   };
 
+  /** The card's variant switch: the slot's base role and its variants, while the card is open. */
+  const roleInfoVariant: RoleCardVariant | null =
+    roleInfoBaseId !== null &&
+    roleInfoActiveVariant !== undefined &&
+    roleInfoVariants !== undefined &&
+    roleInfoVariants.length > 0
+      ? {
+          ids: [roleInfoBaseId, ...roleInfoVariants],
+          active: roleInfoActiveVariant,
+          onSelect: handleRoleInfoVariantSelect,
+        }
+      : null;
+
   /**
    * Whether the role shown in the info card is on the board. Chip slots hold one copy
    * (wolf/villager use the stepper and never open the card), so the key is always index 0.
@@ -333,11 +347,7 @@ export function useConfigScreenState({
     selectedTemplateLabel,
     // Role info (with variant switching)
     roleInfoId: roleInfoActiveVariant ?? null,
-    roleInfoVariantIds:
-      roleInfoBaseId !== null && roleInfoVariants !== undefined && roleInfoVariants.length > 0
-        ? [roleInfoBaseId, ...roleInfoVariants]
-        : [],
-    roleInfoActiveVariant,
+    roleInfoVariant,
     handleChipInfoPress: (key: string) => setRoleInfoBaseId(selectionKeyToRoleId(key)),
     handleCloseRoleInfo: () => setRoleInfoBaseId(null),
     handleRoleInfoVariantSelect,

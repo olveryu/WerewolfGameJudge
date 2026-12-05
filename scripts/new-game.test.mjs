@@ -1202,7 +1202,7 @@ for (const scenario of FEATURE_SCENARIOS) {
         screenSource.includes('{isPreGame && ('),
         'public board remains visible before play',
       );
-      assert.ok(screenSource.includes('<RoleIntroSheet'), 'public board roles remain previewable');
+      assert.ok(screenSource.includes('<RoleIntroDialog'), 'public board roles remain previewable');
       assert.ok(screenSource.includes('<DemoprotoIdentityReveal'));
       assert.ok(
         readFixture(

@@ -31,22 +31,30 @@ export function dispatchFibkingTestCommand(
 /** The phases `playFibkingTestRound` stops at, in round order. */
 export type FibkingTestStage = 'lobby' | 'preparing' | 'viewing' | 'ongoing' | 'ended';
 
+/** Where the host is in a scripted round: on seat 0, or watching with bots in every seat. */
+export type FibkingTestHost = 'seated' | 'spectating';
+
 /**
  * A four-seat round played through the real engine up to `stage`: the host
- * takes seat 0 and bots fill the rest; the roles are assigned, the word 山谷
- * is prepared and dealt, every seat views its role, and to end the round
- * the host reveals it.
+ * takes seat 0 (or, `spectating`, no seat) and bots fill the rest; the roles
+ * are assigned, the word 山谷 is prepared and dealt, every seat views its
+ * role, and to end the round the host reveals it.
  */
-export function playFibkingTestRound(stage: FibkingTestStage): FibState {
+export function playFibkingTestRound(
+  stage: FibkingTestStage,
+  host: FibkingTestHost = 'seated',
+): FibState {
   let state = fibEngine.createInitialState(
     { numberOfPlayers: 4 },
     { roomCode: '4321', hostUserId: 'host', nowMs: 0, commandId: 'create' },
   );
-  state = dispatchFibkingTestCommand(state, {
-    type: 'room.seat.take',
-    seat: 0,
-    profile: { displayName: '房主' },
-  });
+  if (host === 'seated') {
+    state = dispatchFibkingTestCommand(state, {
+      type: 'room.seat.take',
+      seat: 0,
+      profile: { displayName: '房主' },
+    });
+  }
   state = dispatchFibkingTestCommand(state, { type: 'room.seat.fillBots' });
   if (stage === 'lobby') return state;
 
@@ -79,7 +87,9 @@ export function playFibkingTestRound(stage: FibkingTestStage): FibState {
   );
   if (stage === 'viewing') return state;
 
-  state = dispatchFibkingTestCommand(state, { type: 'fibking.role.viewed' });
+  if (host === 'seated') {
+    state = dispatchFibkingTestCommand(state, { type: 'fibking.role.viewed' });
+  }
   state = dispatchFibkingTestCommand(state, { type: 'fibking.bots.markAllBotsViewed' });
   state = dispatchFibkingTestCommand(state, { type: 'fibking.game.begin' });
   if (stage === 'ongoing') return state;

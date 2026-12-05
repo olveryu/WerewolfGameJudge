@@ -607,8 +607,14 @@ function useRevealArtReady(
           entrance: kind,
           error: error instanceof Error ? error.message : String(error),
         };
-        if (image.kind === 'portrait') revealLog.info('开牌卡面立绘未解码，照常开牌', fields);
-        else assetLog.warn('开牌图片加载失败', fields);
+        if (image.kind === 'portrait') {
+          revealLog.info(
+            kind === 'intro' ? '角色介绍卡面立绘未解码，照常显示' : '开牌卡面立绘未解码，照常开牌',
+            fields,
+          );
+        } else {
+          assetLog.warn(kind === 'intro' ? '角色介绍图片加载失败' : '开牌图片加载失败', fields);
+        }
       });
     });
     void Promise.all(decodes).then(() => {

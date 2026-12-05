@@ -201,6 +201,8 @@ export function BoardNominationModal({
         roleId={previewRoleId}
         onClose={() => setPreviewRoleId(null)}
         showRealIdentity
+        variant={null}
+        board={null}
       />
     </>
   );

@@ -33,8 +33,8 @@ describe('toWerewolfRoleIntro display identity', () => {
   it.each(['mirrorSeer', 'drunkSeer'] as const)(
     'presents %s as the seer, the faction and scene included',
     (roleId) => {
-      const intro = toWerewolfRoleIntro(roleId);
-      expect(intro).toEqual(toWerewolfRoleIntro('seer'));
+      const intro = toWerewolfRoleIntro(roleId, false);
+      expect(intro).toEqual(toWerewolfRoleIntro('seer', false));
       expect(intro.displayId).toBe('seer');
       expect(intro.role.name).toBe('预言家');
       expect(JSON.stringify(intro)).not.toContain(roleId);
@@ -42,21 +42,20 @@ describe('toWerewolfRoleIntro display identity', () => {
   );
 
   it("shows the real identity in the judge's view, its own faction and scene", () => {
-    const intro = toWerewolfRoleIntro('mirrorSeer', { showRealIdentity: true });
+    const intro = toWerewolfRoleIntro('mirrorSeer', true);
     expect(intro.displayId).toBe('mirrorSeer');
     expect(intro.role.name).toBe('灯影预言家');
     expect(factionOf(intro)).toBe('好人阵营');
     expect(intro.background.assetId).toBe('villager');
   });
 
-  it('labels a dual seer without changing its presented identity', () => {
-    const intro = toWerewolfRoleIntro('seer', { seerLabel: 2 });
-    expect(intro.role.name).toBe('2号预言家');
-    expect(intro.displayId).toBe('seer');
+  it('labels a dual seer on its own reveal', () => {
+    expect(toWerewolfIdentityReveal('seer', 2).role.name).toBe('2号预言家');
+    expect(toWerewolfIdentityReveal('mirrorSeer', 1).role.name).toBe('1号预言家');
   });
 
   it("introduces a role with the own reveal's face and its scene", () => {
-    const intro = toWerewolfRoleIntro('wolf');
+    const intro = toWerewolfRoleIntro('wolf', false);
     const reveal = toWerewolfIdentityReveal('wolf', undefined);
     expect(intro.role).toEqual(reveal.role);
     expect(intro.face).toEqual(reveal.face);

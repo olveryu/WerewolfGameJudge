@@ -68,7 +68,7 @@ import {
 } from '@/features/room/model/RoomPlayerActions';
 //#cap identityViewing
 //#cap botsAndTakeover
-import { toRevealRoleData } from '../components/__GAME_PASCAL__RoleCardAdapter';
+import { get__GAME_PASCAL__IdentityName } from '../components/__GAME_PASCAL__RoleCardAdapter';
 //#end
 //#end
 import type { RoomCapabilities, RoomProfileTarget } from '@/features/room/model/RoomCapabilities';
@@ -132,7 +132,7 @@ export function create__GAME_PASCAL__SeatDataSource(
     resolveSecondaryLabel: (seat, player) => {
       if (state.hostUserId !== userId || player?.occupant.kind !== 'bot') return null;
       const identity = state.identities[seat];
-      return identity === undefined ? null : toRevealRoleData(identity).name;
+      return identity === undefined ? null : get__GAME_PASCAL__IdentityName(identity);
     },
 //#end
 //#end

@@ -102,7 +102,7 @@ When the user requests a UI mock, follow the mock-to-production flow in
    rather than game-specific copies: `buildClearSeatsAction` (清空座位),
    `buildResetToLobbyAction` (重新开始), `buildStartGameAction`,
    `Stepper`, `PanelDialog` opened from an action-zone key,
-   `RoomGameSummary` / `BoardInfoContent` / `RoleIntroSheet` for public info.
+   `RoomGameSummary` / `BoardInfoContent` / `RoleIntroDialog` for public info.
 4. **Preview the real game.** The generator scaffolds
    `packages/web/preview/<camel>Preview.tsx` and registers it in
    `previewGames`; it renders the real config and room screens through

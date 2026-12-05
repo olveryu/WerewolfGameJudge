@@ -17,6 +17,7 @@ import type {
   IdentityIntroContent,
   IdentityRevealContent,
   IdentityRevealRole,
+  RevealFace,
   RevealTextDetail,
 } from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import type { DescriptionField } from '@/features/room/model/RevealRoleData';
@@ -29,29 +30,17 @@ import {
 import { getRolePortrait } from '@/games/werewolf/assets/roleAvatars';
 import { getFactionName } from '@/games/werewolf/components/roleDisplayUtils';
 
-interface WerewolfCardOptions {
-  /**
-   * 为 true 时显示真实身份（跳过 displayAs 伪装）。
-   * 法官视角的技能预览用。缺省 false。
-   */
-  readonly showRealIdentity?: boolean;
-  /**
-   * 双预言家编号（1 或 2），角色名显示为"X号预言家"。
-   * 仅预言家+镜预言家共存时使用。
-   */
-  readonly seerLabel?: number;
-}
-
 /** 把狼人杀角色的结构化介绍转成共享 DescriptionField[]（卡链与图鉴共用共享层那一份字段表）。 */
 export function toWerewolfDescriptionFields(roleId: RoleId): readonly DescriptionField[] {
   return toRoleDescriptionFields(getRoleStructuredDescription(roleId));
 }
 
 /** The identity the card presents: a disguise presents as the role it is shown as. */
-function getWerewolfPresentedRoleId(roleId: RoleId, opts?: WerewolfCardOptions): RoleId {
-  return opts?.showRealIdentity === true ? roleId : getWerewolfShownRoleId(roleId);
+function getWerewolfPresentedRoleId(roleId: RoleId, showRealIdentity: boolean): RoleId {
+  return showRealIdentity ? roleId : getWerewolfShownRoleId(roleId);
 }
 
+/** `seerLabel`: the dual-seer number (1 or 2) when seer and mirrorSeer share a board; the name reads "X号预言家". */
 function toCardRole(displayId: RoleId, seerLabel: number | undefined): IdentityRevealRole {
   const description = toWerewolfDescriptionFields(displayId);
   if (description.length === 0) {
@@ -81,7 +70,7 @@ export function toWerewolfIdentityReveal(
   roleId: RoleId,
   seerLabel: number | undefined,
 ): IdentityRevealContent {
-  const displayId = getWerewolfPresentedRoleId(roleId);
+  const displayId = getWerewolfPresentedRoleId(roleId, false);
   return {
     role: toCardRole(displayId, seerLabel),
     art: getRevealArt(displayId),
@@ -96,17 +85,21 @@ export function toWerewolfIdentityReveal(
 
 /**
  * A role's introduction (a board role, the room's role preview, the config screen): the presented
- * identity — the real one in the judge's view (`showRealIdentity`) — with its faction row and its
- * faction's scene. The caller adds the variant switch and its keys.
+ * identity — the real one in the judge's view (`showRealIdentity`, skipping the displayAs
+ * disguise), else the role it is shown as — with its faction row and its faction's scene. The
+ * caller adds the variant switch and its keys.
  */
 export function toWerewolfRoleIntro(
   roleId: RoleId,
-  opts?: WerewolfCardOptions,
-): IdentityIntroContent & { readonly displayId: RoleId } {
-  const displayId = getWerewolfPresentedRoleId(roleId, opts);
+  showRealIdentity: boolean,
+): IdentityIntroContent & {
+  readonly displayId: RoleId;
+  readonly face: Extract<RevealFace, { readonly kind: 'role' }>;
+} {
+  const displayId = getWerewolfPresentedRoleId(roleId, showRealIdentity);
   return {
     displayId,
-    role: toCardRole(displayId, opts?.seerLabel),
+    role: toCardRole(displayId, undefined),
     background: getRoleRevealBackground(displayId),
     face: {
       kind: 'role',

@@ -1,5 +1,5 @@
 /**
- * __GAME_PASCAL__ 身份 → 通用 RevealRoleData 适配器，与本人开牌（IdentityRevealDialog）的入参。
+ * __GAME_PASCAL__ 身份 → 共享身份卡（IdentityRevealDialog）的入参：本人开牌与公开角色介绍。
  *
  * TODO(gameplay): 身份构成定稿后，在这里把每个身份映射到展示名、阵营
  * （视觉主题）、立绘与分节介绍（共享 toRoleDescriptionFields 的节）；介绍文案与说明页/图鉴同源消费，
@@ -7,9 +7,14 @@
  */
 import { __GAME_UPPER___TODO_IDENTITY } from '@game-judge/game-engine/games/__GAME_ID__/public';
 
-import type { IdentityRevealDialogProps } from '@/features/room/components/identityReveal/IdentityRevealDialog';
+import type { RolePortraitImage } from '@/components/RolePortrait';
+import type {
+  IdentityIntroContent,
+  IdentityRevealContent,
+  IdentityRevealRole,
+  RevealFace,
+} from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import type { BoardInfoSection } from '@/features/room/model/BoardInfoSection';
-import type { RevealRoleData } from '@/features/room/model/RevealRoleData';
 import { toRoleDescriptionFields } from '@/features/room/model/roleDescriptionFields';
 
 import { getRevealArt, getRevealCardPortrait } from '../assets/revealArt';
@@ -23,49 +28,67 @@ export function create__GAME_PASCAL__BoardInfoSections(playerCount: number): rea
     tone: 'muted',
     items: [{
       roleId: __GAME_UPPER___TODO_IDENTITY,
-      displayName: toRevealRoleData(__GAME_UPPER___TODO_IDENTITY).name,
+      displayName: get__GAME_PASCAL__IdentityName(__GAME_UPPER___TODO_IDENTITY),
       count: playerCount,
     }],
   }];
 }
 
-/** 本游戏身份的展示数据：介绍按节给出，开牌与公开预览读同一份。 */
-function toIdentityRole(identity: string): RevealRoleData {
+/** 本游戏身份的展示数据：介绍按节给出，开牌与公开介绍读同一份。 */
+interface IdentityShown {
+  readonly role: IdentityRevealRole;
+  /** 左栏一行阵营：开牌与介绍都写这一行，卡面不按阵营着色（防偷看）。 */
+  readonly faction: string;
+}
+
+function toIdentityShown(identity: string): IdentityShown {
   if (identity === __GAME_UPPER___TODO_IDENTITY) {
     return {
-      id: identity,
-      name: '待定身份',
-      alignment: 'neutral',
-      portrait: getRolePortrait(identity),
-      description: toRoleDescriptionFields({
-        skill: 'TODO(gameplay):身份介绍随身份构成定稿后填写。',
-      }),
+      role: {
+        name: '待定身份',
+        description: toRoleDescriptionFields({
+          skill: 'TODO(gameplay):身份介绍随身份构成定稿后填写。',
+        }),
+      },
+      // TODO(gameplay): 身份构成定稿后填本身份的阵营名。
+      faction: '待定阵营',
     };
   }
   throw new Error(`[FAIL-FAST] Unknown __GAME_DISPLAY_NAME__ identity: ${identity}`);
 }
 
-/** 将本游戏身份转换为通用揭示数据。 */
-export function toRevealRoleData(identity: string): RevealRoleData {
-  return toIdentityRole(identity);
+/** 身份的展示名：座位副标签、板子信息行用它。 */
+export function get__GAME_PASCAL__IdentityName(identity: string): string {
+  return toIdentityShown(identity).role.name;
+}
+
+/** 卡面：发牌卡面用 1024px 立绘（getRevealCardPortrait），介绍卡用 512px 的 getRolePortrait。 */
+function toFace(faction: string, portrait: RolePortraitImage): RevealFace {
+  return {
+    kind: 'role',
+    portrait,
+    details: [{ kind: 'text', label: '阵营', value: faction, valueTestId: null, emphasis: 'plain' }],
+    news: null,
+  };
 }
 
 /** 本人开牌：卡面立绘、线稿与背景，左栏一行阵营。 */
-export function to__GAME_PASCAL__IdentityReveal(
-  identity: string,
-): Pick<IdentityRevealDialogProps, 'role' | 'art' | 'face'> {
-  const role = toIdentityRole(identity);
+export function to__GAME_PASCAL__IdentityReveal(identity: string): IdentityRevealContent {
+  const shown = toIdentityShown(identity);
+  // 开牌只拿显示名与分节：身份 id 与阵营不进开牌组件的数据（防偷看、防伪装泄露）。
   return {
-    // 开牌只拿显示名与分节：身份 id 与阵营不进开牌组件（防偷看、防伪装泄露）。
-    role: { name: role.name, description: role.description },
+    role: shown.role,
     art: getRevealArt(identity),
-    face: {
-      kind: 'role',
-      // 发牌卡面用 1024px 立绘；介绍卡等其他地方仍用 512px 的 getRolePortrait。
-      portrait: getRevealCardPortrait(identity),
-      // TODO(gameplay): 身份构成定稿后填本身份的阵营名。
-      details: [{ label: '阵营', value: '待定阵营', valueTestId: null }],
-      news: null,
-    },
+    face: toFace(shown.faction, getRevealCardPortrait(identity)),
+  };
+}
+
+/** 公开介绍（板子信息里点角色）：同一张卡的介绍入口，只有场景背景、拿不到线稿。 */
+export function to__GAME_PASCAL__RoleIntro(identity: string): IdentityIntroContent {
+  const shown = toIdentityShown(identity);
+  return {
+    role: shown.role,
+    background: getRevealArt(identity).background,
+    face: toFace(shown.faction, getRolePortrait(identity)),
   };
 }

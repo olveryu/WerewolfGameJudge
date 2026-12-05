@@ -5,7 +5,8 @@
  * It only computes what the card shows: the presented identity (after displayAs, or the real one in
  * the judge's view), its faction row, the variant switch in the left column when a board slot has
  * one, and the keys — 关闭, AI 攻略 while an AI chat is mounted, and on the config screen the board
- * key. The card colours nothing by faction, so a disguised role never leaks its real faction.
+ * key. Every prop is required: a screen without a variant switch or a board key says so with
+ * null. The card colours nothing by faction, so a disguised role never leaks its real faction.
  */
 import { getRoleCard, type RoleId } from '@game-judge/game-engine/games/werewolf/public';
 
@@ -23,64 +24,54 @@ import { TESTIDS } from '@/testids';
 
 import { toWerewolfRoleIntro } from './WerewolfRoleCardAdapter';
 
+/** The left column's variant switch: a board slot's base role and its variant (exactly two). */
+export interface RoleCardVariant {
+  readonly ids: readonly RoleId[];
+  readonly active: RoleId;
+  readonly onSelect: (variantId: RoleId) => void;
+}
+
+/** The config screen's board key: whether the role is on the board, and 加入板子 / 移出板子. */
+export interface RoleCardBoardAction {
+  readonly selected: boolean;
+  readonly onToggle: () => void;
+}
+
 interface RoleCardSimpleProps {
   readonly visible: boolean;
   readonly roleId: RoleId | null;
   readonly onClose: () => void;
   /** Shows the role's real identity (skipping the displayAs disguise): the judge-view preview. */
-  readonly showRealIdentity?: boolean;
-  /** Dual-seer label (1 or 2): the role name reads "X号预言家". */
-  readonly seerLabel?: number;
-  /** Every variant roleId including the base role; the left column switches between them. */
-  readonly variantIds?: readonly RoleId[];
-  /** Currently selected variant roleId. */
-  readonly activeVariant?: RoleId;
-  /** Called when the user picks a variant. */
-  readonly onVariantSelect?: (variantId: RoleId) => void;
-  /** The config screen's board action; absent everywhere else (room, board picker, encyclopedia). */
-  readonly isBoardSelected?: boolean;
-  /** Called when the user taps 加入板子 / 移出板子. */
-  readonly onBoardAction?: () => void;
-  /** Overrides the mounted-chat handler; receives the card's presented identity. */
-  readonly onAskAI?: (displayRoleId: RoleId) => void;
+  readonly showRealIdentity: boolean;
+  /** The variant switch; null where the role has no variant or the screen cannot change it. */
+  readonly variant: RoleCardVariant | null;
+  /** The board key; null everywhere but the config screen. */
+  readonly board: RoleCardBoardAction | null;
 }
 
-function variantDetail(
-  variantIds: readonly RoleId[],
-  activeVariant: RoleId,
-  onVariantSelect: (variantId: RoleId) => void,
-): RevealDetail {
+function variantDetail(variant: RoleCardVariant): RevealDetail {
   return {
     kind: 'variant',
     label: '变体',
-    options: variantIds.map((id) => ({
+    options: variant.ids.map((id) => ({
       id,
       label: getRoleCard(id).displayName,
       testId: TESTIDS.configVariantOption(id),
     })),
-    selectedId: activeVariant,
+    selectedId: variant.active,
     onSelect: (id) => {
-      const picked = variantIds.find((variantId) => variantId === id);
+      const picked = variant.ids.find((variantId) => variantId === id);
       if (picked === undefined) {
-        throw new Error(`[FAIL-FAST] Variant ${id} is not one of ${variantIds.join(', ')}`);
+        throw new Error(`[FAIL-FAST] Variant ${id} is not one of ${variant.ids.join(', ')}`);
       }
-      onVariantSelect(picked);
+      variant.onSelect(picked);
     },
   };
 }
 
-function introActions(
-  askAI: (() => void) | null,
-  isBoardSelected: boolean | undefined,
-  onBoardAction: (() => void) | undefined,
-): IntroActions {
-  if (onBoardAction !== undefined) {
-    return {
-      kind: 'board',
-      onAskAI: askAI,
-      selected: isBoardSelected === true,
-      onToggle: onBoardAction,
-    };
+function introActions(askAI: (() => void) | null, board: RoleCardBoardAction | null): IntroActions {
+  if (board !== null) {
+    return { kind: 'board', onAskAI: askAI, selected: board.selected, onToggle: board.onToggle };
   }
   return askAI === null ? NO_INTRO_ACTIONS : { kind: 'ai', onAskAI: askAI };
 }
@@ -90,38 +81,22 @@ export function RoleCardSimple({
   roleId,
   onClose,
   showRealIdentity,
-  seerLabel,
-  variantIds,
-  activeVariant,
-  onVariantSelect,
-  isBoardSelected,
-  onBoardAction,
-  onAskAI,
+  variant,
+  board,
 }: RoleCardSimpleProps) {
   const isAssistantAvailable = useAssistantAvailable('werewolf');
   // The card leaves showing the identity it showed after the caller has cleared it.
-  const shown = useOverlayContent(visible && roleId !== null ? (activeVariant ?? roleId) : null);
+  const shown = useOverlayContent(visible && roleId !== null ? (variant?.active ?? roleId) : null);
   if (shown.content === null) return null;
-  const intro = toWerewolfRoleIntro(shown.content, { showRealIdentity, seerLabel });
-  const handleAskAI =
-    onAskAI ??
-    (isAssistantAvailable ? (id: RoleId) => askWerewolfAssistantAboutRole(id, onClose) : null);
-  const askAI = handleAskAI === null ? null : () => handleAskAI(intro.displayId);
-  const hasVariants =
-    variantIds !== undefined &&
-    variantIds.length > 1 &&
-    activeVariant !== undefined &&
-    onVariantSelect !== undefined;
+  const intro = toWerewolfRoleIntro(shown.content, showRealIdentity);
+  // AI 攻略 asks about the presented identity, while a room chat is mounted.
+  const askAI = isAssistantAvailable
+    ? () => askWerewolfAssistantAboutRole(intro.displayId, onClose)
+    : null;
   const face =
-    hasVariants && intro.face.kind === 'role'
-      ? {
-          ...intro.face,
-          details: [
-            ...intro.face.details,
-            variantDetail(variantIds, activeVariant, onVariantSelect),
-          ],
-        }
-      : intro.face;
+    variant === null
+      ? intro.face
+      : { ...intro.face, details: [...intro.face.details, variantDetail(variant)] };
 
   return (
     <RoleIntroDialog
@@ -129,7 +104,7 @@ export function RoleCardSimple({
       onExitComplete={shown.onExitComplete}
       intro={{ role: intro.role, background: intro.background, face }}
       gameType="werewolf"
-      actions={introActions(askAI, isBoardSelected, onBoardAction)}
+      actions={introActions(askAI, board)}
       onClose={onClose}
       testIds={ROLE_INTRO_TEST_IDS}
     />

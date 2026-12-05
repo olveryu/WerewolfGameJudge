@@ -28,6 +28,7 @@ import {
   avalonViewingFixture,
   drawGuessAnsweringFixture,
   fibkingEndedFixture,
+  fibkingSpectatorEndedFixture,
   fibkingViewingFixture,
   type RoomFixture,
   secrethitlerLegislativeFixture,
@@ -558,6 +559,8 @@ appTest.describe('Visual — role introductions', () => {
     const config = new ConfigPage(page);
     await config.waitForReady();
     await config.openRoleCard('witch');
+    // An introduction opens on 关闭, the one key that leaves without a decision.
+    await expect(page.getByTestId(TESTIDS.roleIntroCloseButton)).toBeFocused();
     await parkPointer(page);
     await expectPage(page, 'intro-werewolf-config-witch', { scrollDriven: true });
   });
@@ -571,12 +574,23 @@ appTest.describe('Visual — role introductions', () => {
     await expectPage(page, 'intro-werewolf-encyclopedia-seer', { scrollDriven: true });
   });
 
-  appTest('fibking public result, a glyph card', async ({ app }) => {
+  appTest('fibking public result, a seated player with their own portrait', async ({ app }) => {
     const { page } = app;
     await enterFixtureRoom(page, 'fibking', fibkingEndedFixture());
     await new FibRoomPage(page).viewResult();
     await parkPointer(page);
     await expectPage(page, 'intro-fibking-public-result', { scrollDriven: true });
+  });
+
+  appTest('fibking public result, a spectator on the glyph card', async ({ app }) => {
+    const { page } = app;
+    await enterFixtureRoom(page, 'fibking', fibkingSpectatorEndedFixture());
+    // A spectator's result carries no identity of their own, so it opens without asking.
+    await new FibRoomPage(page).clickRoomAction(TESTIDS.fibViewResultButton);
+    const modal = page.getByTestId(TESTIDS.fibIdentityModal);
+    await expect(modal.getByTestId(TESTIDS.fibIdentityRole)).toHaveText('公开结果');
+    await parkPointer(page);
+    await expectPage(page, 'intro-fibking-spectator-result', { scrollDriven: true });
   });
 });
 

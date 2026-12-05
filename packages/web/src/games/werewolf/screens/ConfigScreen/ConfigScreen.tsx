@@ -25,12 +25,10 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { Stepper } from '@/components/Stepper';
 import { TabPanel, Tabs } from '@/components/Tabs';
 import { confirmAction } from '@/features/room/confirm';
-import { askWerewolfAssistantAboutRole } from '@/games/werewolf/assistant/werewolfAssistant';
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
 import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSession';
 import type { WerewolfConfigParams, WerewolfRulesParams } from '@/games/werewolf/navigation/types';
 import { BoardPickerScreen } from '@/games/werewolf/screens/BoardPickerScreen/BoardPickerScreen';
-import { useAssistantAvailable } from '@/services/assistant/assistantBridge';
 import { TESTIDS } from '@/testids';
 import IconChevronDown from '~icons/ion/chevron-down';
 import IconTrashOutline from '~icons/ion/trash-outline';
@@ -132,7 +130,6 @@ export function ConfigScreen({
     keepNominationOpen: nominationDialog !== undefined,
   });
   const { activeGroup } = state;
-  const isAssistantAvailable = useAssistantAvailable('werewolf');
 
   const templateControl = (
     <span className="config-header-center">
@@ -220,16 +217,8 @@ export function ConfigScreen({
         roleId={state.roleInfoId}
         onClose={state.handleCloseRoleInfo}
         showRealIdentity
-        variantIds={state.roleInfoVariantIds}
-        activeVariant={state.roleInfoActiveVariant}
-        onVariantSelect={state.handleRoleInfoVariantSelect}
-        isBoardSelected={state.roleInfoSelected}
-        onBoardAction={state.handleRoleInfoToggle}
-        onAskAI={
-          isAssistantAvailable
-            ? (roleId) => askWerewolfAssistantAboutRole(roleId, state.handleCloseRoleInfo)
-            : undefined
-        }
+        variant={state.roleInfoVariant}
+        board={{ selected: state.roleInfoSelected, onToggle: state.handleRoleInfoToggle }}
       />
     </>
   );

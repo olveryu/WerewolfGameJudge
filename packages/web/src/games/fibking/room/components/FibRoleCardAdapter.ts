@@ -127,6 +127,13 @@ function roundWord(view: FibRoundView, emphasis: RevealTextDetail['emphasis']): 
  * 没有线稿。本轮词语大字领起左栏；观战（与结束时未入座）是字形卡，结束阶段的在座玩家仍带着
  * 自己的立绘与身份。
  */
+/** The glyph card's one character: the view name's first, as the toolbox derives its glyph. */
+function firstCharacter(name: string): string {
+  const glyph = Array.from(name)[0];
+  if (glyph === undefined) throw new Error('[FAIL-FAST] FibKing public view has an empty name');
+  return glyph;
+}
+
 export function toFibPublicView(view: FibRoundView): IdentityIntroContent {
   const isEnded = view.phase === 'ended';
   const role = view.viewerRole;
@@ -140,7 +147,7 @@ export function toFibPublicView(view: FibRoundView): IdentityIntroContent {
     background: FIB_REVEAL_BACKGROUND,
     face:
       role === null
-        ? { kind: 'glyph', glyph: isEnded ? '公' : '观', news, details: [] }
+        ? { kind: 'glyph', glyph: firstCharacter(name), news, details: [] }
         : {
             kind: 'role',
             portrait: getRolePortrait(role),

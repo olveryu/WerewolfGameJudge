@@ -231,6 +231,15 @@ export function fibkingEndedFixture(): RoomFixture {
   };
 }
 
+/** Fibking, four bots seated and the host watching, the round revealed: the spectator's result. */
+export function fibkingSpectatorEndedFixture(): RoomFixture {
+  return {
+    state: playFibkingTestRound('ended', 'spectating'),
+    identity: { roomCode: '4321', hostUserId: 'host' },
+    countdownCaptureAtMs: null,
+  };
+}
+
 /** Secret Hitler, eight seats (the host, 小明 and bots), just dealt, nobody has viewed yet. */
 export function secrethitlerViewingFixture(): RoomFixture {
   const state = buildSecrethitlerPhaseStates().get('viewing');
