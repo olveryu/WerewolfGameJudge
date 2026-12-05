@@ -17,9 +17,14 @@ const STILL_SIZE = 140;
 const DATA_URL_PREFIX = 'data:image/svg+xml;charset=utf-8,';
 const DRAWING_ELEMENTS = 'path, rect, circle, ellipse, polygon, polyline, line, image, text, use';
 
+/**
+ * The file as a fetch response whose body reads as the page's own `Blob`: Node's `Response`
+ * yields a Node `Blob`, which jsdom's `FileReader` rejects.
+ */
 async function fetchBundledAsset(url: string): Promise<Response> {
-  return new Response(await readFile(bundledAssetPath(url)), {
-    headers: { 'Content-Type': 'image/webp' },
+  const bytes = await readFile(bundledAssetPath(url));
+  return Object.assign(new Response(null, { status: 200 }), {
+    blob: () => Promise.resolve(new Blob([bytes], { type: 'image/webp' })),
   });
 }
 
