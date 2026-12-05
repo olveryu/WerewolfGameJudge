@@ -8,6 +8,8 @@ tile with its white plate), loaded by `packages/web/src/features/gacha/pack/rewa
 ## Which frame
 
 - Seat flairs: `FLAIR_THUMB_FRACTION` (50%) of the slowest loop.
+- A static seat flair (no looping node, as the ink mythic flairs) is the same on every frame: the
+  bake waits for its bitmaps to load and draw (`STATIC_SETTLE_MS`), then takes the still.
 - Seat entrances: `ENTRANCE_THUMB_FRACTION` (60%) of `completeMs`.
 - A spec where that frame misses the rule (the avatar already shown and the effect still on,
   user ruling 2026-12-04) declares `thumbFraction` beside its own definition.
