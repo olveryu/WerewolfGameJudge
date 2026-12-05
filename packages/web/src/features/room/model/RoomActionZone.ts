@@ -44,7 +44,8 @@ export interface RoomZoneKey {
 }
 
 export interface RoomZoneSection {
-  readonly owner: 'player' | 'host';
+  /** `record`: the round's record (本局复盘, 警长详情, 对局记录), last, under no step or task. */
+  readonly owner: 'player' | 'host' | 'record';
   /** The step or group the keys belong to; null when the keys name themselves. */
   readonly title: string | null;
   /** The role the viewer's step is shown as; null for the host's task and outside a step. */
@@ -222,8 +223,7 @@ const ROLE_OF_STANDING = {
 
 /** Whether a player action stands in the zone, and how; null sends it to the menu. */
 function resolvePlayerKeyRole(action: RoomPlayerAction): RoomZoneKeyRole | null {
-  if (action.standing !== 'awaited' && action.standing !== 'record' && action.category !== 'player')
-    return null;
+  if (action.standing !== 'awaited' && action.category !== 'player') return null;
   return ROLE_OF_STANDING[action.standing];
 }
 
@@ -231,6 +231,7 @@ function buildPlayerSection(input: RoomActionZoneInput): RoomZoneSection | null 
   assertPlayerGroup(input);
   const { actions, group } = input.playerActions;
   const keys = actions.flatMap((action) => {
+    if (action.standing === 'record') return [];
     const role = resolvePlayerKeyRole(action);
     return role === null ? [] : [toZoneKey(playerZoneKeyId(action.key), action, role, input)];
   });
@@ -250,6 +251,28 @@ function buildPlayerSection(input: RoomActionZoneInput): RoomZoneSection | null 
     note: null,
     steps: null,
     keys: allKeys,
+  };
+}
+
+/**
+ * The round's record stands in its own last section, so it never reads as a choice of the step
+ * above it nor sits over the host's task (用户 2026-12-05).
+ */
+function buildRecordSection(input: RoomActionZoneInput): RoomZoneSection | null {
+  const keys = input.playerActions.actions
+    .filter((action) => action.standing === 'record')
+    .map((action) =>
+      toZoneKey(playerZoneKeyId(action.key), action, ROLE_OF_STANDING.record, input),
+    );
+  if (keys.length === 0) return null;
+  return {
+    owner: 'record',
+    title: null,
+    portrait: null,
+    message: null,
+    note: null,
+    steps: null,
+    keys,
   };
 }
 
@@ -372,7 +395,8 @@ function yieldPrimary(section: RoomZoneSection): RoomZoneSection {
 }
 
 /**
- * The sections of the zone's choices: the viewer's own actions first, then the host's task. When
+ * The sections of the zone's choices: the viewer's own actions first, then the host's task, then the
+ * round's record. When
  * the viewer's own section has a filled key, the host's filled key becomes secondary; it stays
  * visible and pressable.
  */
@@ -380,9 +404,11 @@ function buildZoneSections(input: RoomActionZoneInput): readonly RoomZoneSection
   const player = buildPlayerSection(input);
   const host = buildHostSection(input);
   const playerHasPrimary = player?.keys.some((key) => key.role === 'primary') === true;
-  const sections = [player, host === null || !playerHasPrimary ? host : yieldPrimary(host)].flatMap(
-    (section) => (section === null ? [] : [section]),
-  );
+  const sections = [
+    player,
+    host === null || !playerHasPrimary ? host : yieldPrimary(host),
+    buildRecordSection(input),
+  ].flatMap((section) => (section === null ? [] : [section]));
   assertZoneKeys(zoneScope(input), sections);
   return sections;
 }

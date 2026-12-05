@@ -416,6 +416,39 @@ describe('buildRoomActionZone', () => {
       ).toEqual(['警长详情:secondary', '对局记录:secondary']);
     });
 
+    it('sets the record apart as the last section, under the step and the host task', () => {
+      const zone = choices(
+        input({
+          step: { title: '女巫行动', portrait: null },
+          playerActions: {
+            message: null,
+            progress: null,
+            actions: [
+              buildRoundRecordAction({
+                key: 'sheriff-details',
+                label: '警长详情',
+                testID: 'sheriff-details-button',
+                onPress: press,
+              }),
+              player('解药', { standing: 'awaited' }),
+            ],
+            group: null,
+          },
+          hostManagement: {
+            task: { kind: 'message', text: '请推进', escapeActionKey: 'cancel' },
+            pendingActionKeys: ['start'],
+            actions: [host('cancel'), host('start')],
+          },
+        }),
+      );
+      expect(zone.sections.map((section) => section.owner)).toEqual(['player', 'host', 'record']);
+      expect(zone.sections[0]?.keys.map((key) => key.label)).toEqual(['解药']);
+      expect(zone.sections[2]).toMatchObject({ title: null, portrait: null });
+      expect(zone.sections[2]?.keys.map((key) => `${key.label}:${key.role}`)).toEqual([
+        '警长详情:secondary',
+      ]);
+    });
+
     it('hands the record back to the menu while the zone is hidden or held, keeping the rest', () => {
       const actions = [
         player('报名上警', { standing: 'awaited' }),
