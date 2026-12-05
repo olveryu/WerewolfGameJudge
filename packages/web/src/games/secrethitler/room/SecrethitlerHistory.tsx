@@ -5,10 +5,12 @@ import type {
   SecrethitlerState,
   SecrethitlerViewModel,
 } from '@game-judge/game-engine/games/secrethitler/public';
+import { GAME_COMPLETION_REWARDS } from '@game-judge/game-engine/product/rewards';
 import { useState } from 'react';
 
 import { SeatDot } from '@/components/SeatDot';
 import { TabList, TabPanel, Tabs } from '@/components/Tabs';
+import { GAME_PACK_REWARD_TEXT } from '@/features/gacha/packRewardCopy';
 import { formatPendingSeats } from '@/features/room/components/PendingSeatsRow';
 import { RoomTracks } from '@/features/room/components/RoomTracks';
 import IconCheckmark from '~icons/ion/checkmark';
@@ -129,7 +131,8 @@ function TerminalResults({
       <h2>{phase.winner === 'liberal' ? '自由派' : '法西斯阵营'}获胜</h2>
       <p>{SECRETHITLER_END_COPY[phase.reason]}</p>
       <p>
-        至少 5 名真人开局并正常结束时，注册玩家获得 33 经验和 3 次普通抽奖；游客和机器人不领取。
+        至少 5 名真人开局并正常结束时，注册玩家获得 {GAME_COMPLETION_REWARDS.secrethitler.xpEarned}{' '}
+        经验和 {GAME_PACK_REWARD_TEXT}；游客和机器人不领取。
       </p>
       <ul className="secrethitler-result-list">
         {view.seats.map((player) => {

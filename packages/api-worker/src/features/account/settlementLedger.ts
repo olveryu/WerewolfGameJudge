@@ -61,6 +61,17 @@ export function createGameStatsStatement(
 }
 
 /**
+ * The one answer to "how many packs did this result row grant", for both the balance it applies
+ * and every replay that reports it. Pack-era rows carry packs and 0 tickets; a ticket-era row
+ * converts its tickets at migration 0099's 5:1 rate, rounded up — the rate 0099 applies to
+ * balances and to pending SETTLE_RESULT inbox events.
+ */
+export const PACKS_FROM_RESULT_SQL = {
+  normal: '(normal_packs_earned + (normal_draws_earned + 4) / 5)',
+  golden: '(golden_packs_earned + (golden_draws_earned + 4) / 5)',
+} as const;
+
+/**
  * Upsert user_stats from one unapplied result row. `gamesPlayedSql` is the
  * games_played value expression in the source row's terms; `trackSettledAt`
  * selects the Werewolf shape, whose user_stats rows also carry settled_at.
@@ -83,15 +94,15 @@ export function createApplyStatsStatement(
   return db
     .prepare(
       `
-    INSERT INTO user_stats (user_id, xp, level, games_played, normal_draws, golden_draws${settledAtColumn}, updated_at)
+    INSERT INTO user_stats (user_id, xp, level, games_played, normal_packs, golden_packs${settledAtColumn}, updated_at)
     SELECT user_id, new_xp, new_level, ${options.gamesPlayedSql},
-      normal_draws_earned, golden_draws_earned${settledAtValue}, ${updatedAtValue}
+      ${PACKS_FROM_RESULT_SQL.normal}, ${PACKS_FROM_RESULT_SQL.golden}${settledAtValue}, ${updatedAtValue}
     FROM ${options.resultsTable} WHERE ${options.keyColumn} = ?1 AND user_id = ?2 AND stats_applied = 0${unsettledClaim}
     ON CONFLICT (user_id) DO UPDATE SET
       xp = excluded.xp, level = excluded.level,
       games_played = user_stats.games_played + excluded.games_played,
-      normal_draws = user_stats.normal_draws + excluded.normal_draws,
-      golden_draws = user_stats.golden_draws + excluded.golden_draws,
+      normal_packs = user_stats.normal_packs + excluded.normal_packs,
+      golden_packs = user_stats.golden_packs + excluded.golden_packs,
       version = user_stats.version + 1, ${settledAtUpdate}updated_at = excluded.updated_at
   `,
     )

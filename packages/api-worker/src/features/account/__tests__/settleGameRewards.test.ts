@@ -3,6 +3,7 @@ import { env } from 'cloudflare:test';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import { type GameRewardInput, publishGameRewards, settleGameRewards } from '../settleGameRewards';
+import { createApplyStatsStatement } from '../settlementLedger';
 
 const completedAt = Date.UTC(2026, 8, 18, 12);
 
@@ -29,9 +30,9 @@ it('retries account delivery using the committed reward after the room is gone',
   expect(publishUserEvent.mock.calls[1]).toEqual(publishUserEvent.mock.calls[0]);
   expect(
     await env.DB.prepare(
-      "SELECT xp, normal_draws, golden_draws FROM user_stats WHERE user_id = 'reward-user'",
+      "SELECT xp, normal_packs, golden_packs FROM user_stats WHERE user_id = 'reward-user'",
     ).first(),
-  ).toEqual({ xp: 15, normal_draws: 3, golden_draws: 2 });
+  ).toEqual({ xp: 15, normal_packs: 1, golden_packs: 1 });
 });
 function completion(
   settlementId: string,
@@ -69,8 +70,8 @@ it.each(['fibking', 'undercover'] as const)(
         newXp: 5,
         previousLevel: 0,
         newLevel: 0,
-        normalDrawsEarned: 1,
-        goldenDrawsEarned: 0,
+        normalPacksEarned: 1,
+        goldenPacksEarned: 0,
       },
     ]);
     expect(await settleGameRewards(env.DB, input)).toEqual(results);
@@ -81,9 +82,9 @@ it.each(['fibking', 'undercover'] as const)(
     ).toBeNull();
     expect(
       await env.DB.prepare(
-        "SELECT xp, normal_draws, games_played FROM user_stats WHERE user_id = 'reward-user'",
+        "SELECT xp, normal_packs, games_played FROM user_stats WHERE user_id = 'reward-user'",
       ).first(),
-    ).toEqual({ xp: 5, normal_draws: 1, games_played: 1 });
+    ).toEqual({ xp: 5, normal_packs: 1, games_played: 1 });
     await expect(
       settleGameRewards(env.DB, { ...input, completedAt: completedAt + 1 }),
     ).rejects.toThrow();
@@ -98,15 +99,20 @@ it.each(['fibking', 'undercover'] as const)(
         settleGameRewards(env.DB, completion(`round-${index}`, gameType)),
       ),
     );
-    expect(results.flat().reduce((total, result) => total + result.goldenDrawsEarned, 0)).toBe(2);
+    expect(results.flat().reduce((total, result) => total + result.goldenPacksEarned, 0)).toBe(1);
     const [gallery] = await settleGameRewards(env.DB, completion('gallery', 'pictionary'));
-    expect(gallery).toMatchObject({ xpEarned: 15, goldenDrawsEarned: 2 });
+    expect(gallery).toMatchObject({ xpEarned: 15, goldenPacksEarned: 1 });
     const [next] = await settleGameRewards(env.DB, {
       ...completion('gallery-next', 'pictionary'),
       completedAt: completedAt + 86_400_000,
     });
-    expect(next).toMatchObject({ newXp: 60, newLevel: 1 });
-    expect(next.goldenDrawsEarned).toBeGreaterThanOrEqual(3);
+    // The day's first gallery (1 golden) also levels up (1 golden).
+    expect(next).toMatchObject({
+      newXp: 60,
+      newLevel: 1,
+      normalPacksEarned: 1,
+      goldenPacksEarned: 2,
+    });
   },
 );
 
@@ -119,13 +125,13 @@ it('counts Undercover daily completions independently from FibKing', async () =>
       env.DB,
       completion(`undercover-${index}`, 'undercover'),
     );
-    expect(result.goldenDrawsEarned).toBe(index === 4 ? 2 : 0);
+    expect(result.goldenPacksEarned).toBe(index === 4 ? 1 : 0);
   }
   expect(
     await env.DB.prepare(
-      "SELECT xp, normal_draws, golden_draws FROM user_stats WHERE user_id = 'reward-user'",
+      "SELECT xp, normal_packs, golden_packs FROM user_stats WHERE user_id = 'reward-user'",
     ).first(),
-  ).toEqual({ xp: 45, normal_draws: 9, golden_draws: 2 });
+  ).toEqual({ xp: 45, normal_packs: 9, golden_packs: 1 });
 });
 
 it('settles Story Relay exactly once, excludes anonymous users and replays prior reward receipts', async () => {
@@ -142,8 +148,8 @@ it('settles Story Relay exactly once, excludes anonymous users and replays prior
     expect.objectContaining({
       userId: 'reward-user',
       xpEarned: 15,
-      normalDrawsEarned: 3,
-      goldenDrawsEarned: 2,
+      normalPacksEarned: 1,
+      goldenPacksEarned: 1,
     }),
   ]);
   expect(
@@ -168,7 +174,7 @@ it('settles DrawGuess completion with its registered rewards', async () => {
     expect.objectContaining({
       userId: 'reward-user',
       xpEarned: 15,
-      normalDrawsEarned: 3,
+      normalPacksEarned: 1,
     }),
   ]);
   expect(
@@ -202,11 +208,11 @@ it('replays recorded rewards without changing balances and keeps the daily rewar
     ).first(),
   ).not.toBeNull();
   expect(await settleGameRewards(env.DB, completion('after-recorded', 'undercover'))).toEqual([
-    expect.objectContaining({ userId: 'reward-user', xpEarned: 5, normalDrawsEarned: 1 }),
+    expect.objectContaining({ userId: 'reward-user', xpEarned: 5, normalPacksEarned: 1 }),
   ]);
 });
 
-it('adds MVP tickets without XP or another completed game and preserves concurrent rewards', async () => {
+it('adds MVP golden packs without XP or another completed game and preserves concurrent rewards', async () => {
   await Promise.all([
     settleGameRewards(env.DB, completion('gallery', 'pictionary')),
     settleGameRewards(env.DB, completion('fib')),
@@ -221,7 +227,49 @@ it('adds MVP tickets without XP or another completed game and preserves concurre
   ]);
   expect(
     await env.DB.prepare(
-      "SELECT xp, games_played, normal_draws, golden_draws FROM user_stats WHERE user_id = 'reward-user'",
+      "SELECT xp, games_played, normal_packs, golden_packs FROM user_stats WHERE user_id = 'reward-user'",
     ).first(),
-  ).toEqual({ xp: 20, games_played: 2, normal_draws: 4, golden_draws: 26 });
+  ).toEqual({ xp: 20, games_played: 2, normal_packs: 2, golden_packs: 3 });
+});
+
+it('converts a ticket-era result row applied after the pack migration at 5 tickets per pack', async () => {
+  await env.DB.prepare(
+    "INSERT INTO product_game_reward_claims (id, input_json) VALUES ('legacy', '{}')",
+  ).run();
+  await env.DB.prepare(
+    `INSERT INTO product_game_reward_results (
+       settlement_id, user_id, game_type, reward_kind, reward_date, previous_xp, xp_earned, new_xp,
+       previous_level, new_level, normal_draws_earned, golden_draws_earned, stats_applied
+     ) VALUES ('legacy', 'reward-user', 'fibking', 'completion', '2026-09-18', 0, 5, 5, 0, 0, 6, 1, 0)`,
+  ).run();
+  await createApplyStatsStatement(env.DB, {
+    resultsTable: 'product_game_reward_results',
+    keyColumn: 'settlement_id',
+    settlementKey: 'legacy',
+    userId: 'reward-user',
+    gamesPlayedSql: '1',
+    trackSettledAt: false,
+  }).run();
+  expect(
+    await env.DB.prepare(
+      "SELECT normal_packs, golden_packs FROM user_stats WHERE user_id = 'reward-user'",
+    ).first(),
+  ).toEqual({ normal_packs: 2, golden_packs: 1 });
+});
+
+it('replays a ticket-era result row as the packs its balance received', async () => {
+  const input = completion('ticket-era-replay');
+  const [committed] = await settleGameRewards(env.DB, input);
+  if (committed === undefined) throw new Error('Missing ticket-era reward result');
+  await env.DB.prepare(
+    `UPDATE product_game_reward_results
+     SET normal_draws_earned = 6, golden_draws_earned = 1,
+         normal_packs_earned = 0, golden_packs_earned = 0
+     WHERE settlement_id = 'ticket-era-replay'`,
+  ).run();
+
+  // Reported with the same (n + 4) / 5 expression the balance applies.
+  expect(await settleGameRewards(env.DB, input)).toEqual([
+    { ...committed, normalPacksEarned: 2, goldenPacksEarned: 1 },
+  ]);
 });

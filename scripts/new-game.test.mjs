@@ -597,7 +597,7 @@ it('rejects reward amounts for a game without rewards', () => {
         rootDir: root,
         gameId: 'norewards',
         features: featureProfile({ stats: 'none', rewards: 'none' }),
-        rewards: { xpEarned: 1, normalDrawsEarned: 1, dailyCompletionTarget: 1 },
+        rewards: { xpEarned: 1, dailyCompletionTarget: 1 },
       }),
     /rewards=none/,
   );
@@ -616,7 +616,7 @@ it('rejects reward amounts for a game without rewards', () => {
         ],
         { cwd: root, encoding: 'utf8' },
       ),
-    /--xp, --draws and --daily-target need --feature rewards=flat/,
+    /--xp and --daily-target need --feature rewards=flat/,
   );
   assert.equal(fs.existsSync(path.join(root, 'packages/game-engine/src/games/norewards')), false);
 });
@@ -755,11 +755,7 @@ for (const scenario of FEATURE_SCENARIOS) {
           "rewards: { policy: 'flat', ...GAME_COMPLETION_REWARDS.demoproto }",
         ),
       );
-      assert.ok(
-        earnings.includes(
-          'demoproto: { xpEarned: 5, normalDrawsEarned: 1, dailyCompletionTarget: 5 }',
-        ),
-      );
+      assert.ok(earnings.includes('demoproto: { xpEarned: 5, dailyCompletionTarget: 5 }'));
     } else {
       assert.ok(demoprotoEntry.includes("rewards: { policy: 'none' },"));
       assert.ok(!earnings.includes('demoproto:'), 'rewards=none adds no reward row');

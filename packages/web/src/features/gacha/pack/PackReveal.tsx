@@ -1,27 +1,26 @@
 /**
- * The multi-draw's card pack (docs/gacha-system-design.md §7.6, approved prototype v4): the pack appears the moment the draw is
- * asked for, is torn open by a drag along its crimped top (or a tap / Enter / Space, which plays
- * the same tear), and deals its cards into a 2-1-2 spread that is the result page itself. Cards
- * tilt under the finger once landed. Everything is DOM with CSS 3D and Web Animations, moving
- * only transform and opacity; the stage never depends on WebGL.
+ * One card pack's opening (docs/gacha-system-design.md §7, approved prototype v4): the pack
+ * appears the moment it is asked for, is torn open by a drag along its crimped top (or a tap /
+ * Enter / Space, which plays the same tear), and deals its five cards into a 2-1-2 spread that is
+ * the result page itself. Cards tilt under the finger once landed. Everything is DOM with CSS 3D
+ * and Web Animations, moving only transform and opacity; the stage never depends on WebGL.
  *
- * The draw is confirmed before any card shows: a pack torn before the results return waits open,
- * and the skip key lands the cards at once. Reduced motion keeps the tap but fades instead of
- * flying. Animations are never caught: a failure reaches the error boundary.
+ * The pack is confirmed before any card shows: a pack torn before the server answers waits open.
+ * Nothing skips the opening. In a chain of packs the dialog stays up and each pack is a fresh
+ * stage; the keys appear only once the cards have landed. Reduced motion keeps the tap but fades
+ * instead of flying. Animations are never caught: a failure reaches the error boundary.
  */
 import './PackReveal.css';
 
-import { PITY_THRESHOLD } from '@game-judge/game-engine/product/rewards';
+import { PACK_FLOOR, PACK_SIZE, type PackType } from '@game-judge/game-engine/product/rewards';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { AppDialog } from '@/components/AppDialog';
 import { Button } from '@/components/Button';
-import { RolePortrait } from '@/components/RolePortrait';
-import { RARITY_VISUAL, rarityStarLabel } from '@/config/rarityVisual';
+import { RARITY_VISUAL } from '@/config/rarityVisual';
 import { applyPackPalette } from '@/features/gacha/gachaPalette';
-import { REWARD_TYPE_LABELS } from '@/features/gacha/rewardTypeLabels';
-import type { DrawResultItem } from '@/features/gacha/services/gachaApi';
+import type { GachaCard, GachaOpenResponse } from '@/features/gacha/services/gachaApi';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
 import { getRewardDisplayName } from '@/features/product/model/rewardDisplayName';
 import { usePrefersReducedMotion } from '@/scene/usePrefersReducedMotion';
@@ -29,16 +28,18 @@ import { TESTIDS } from '@/testids';
 import { gachaLog } from '@/utils/logger';
 
 import { dropShreds, scatterAsh } from './packAsh';
-import { PackCardArt } from './PackCardArt';
+import { applyPackLook, packName, PackPrint, PackSkin } from './PackBag';
+import { cardLabel, PackCardFace, slotSide } from './PackCard';
 import {
   dealEndMs,
+  PACK_SPREAD,
   PACK_TIMELINE,
   type PackPlacement,
   placeCards,
   rarityRank,
 } from './packChoreography';
 import { PACK_EASE_DROP, PACK_EASE_OUT, PACK_EASE_STRIP, PACK_SPRING } from './packEasing';
-import { cardColorOf, type PackLook, type PackPool, pickPackLook } from './packLook';
+import { cardColorOf, type PackLook, pickPackLook } from './packLook';
 import { playPackSound } from './packSound';
 import { type PackGeometry, packGeometry, tearFrame } from './packTear';
 import { useCardTilt } from './useCardTilt';
@@ -53,55 +54,46 @@ const TEAR_FINISH_AT = 0.5;
 const SHRED_STEP = 0.14;
 const LEGENDARY_RANK = rarityRank('legendary');
 
-type OpenVia = 'tear' | 'tap' | 'key' | 'skip';
-/** What the player has done to the pack; dealing and landing also wait on the draw. */
+type OpenVia = 'tear' | 'tap' | 'key';
+/** What the player has done to the pack; dealing and landing also wait on the server. */
 type HeldStage = 'sealed' | 'tearing' | 'torn' | 'landed';
 type Stage = HeldStage | 'dealing';
+
+/**
+ * Most packs a run shows as dots: a dot is `--space-large` (24px) wide with a `--space-tight`
+ * (4px) gap, and a 390px phone leaves 350px between the `--space-screen-h` margins, so 12 fit
+ * on one line. A longer run shows only its 第 i / n 包 line.
+ */
+const CHAIN_DOTS_MAX = 12;
+
+/** Where this pack sits in the run of packs being opened (0-based `index` of `size`). */
+export interface PackChainPosition {
+  readonly index: number;
+  readonly size: number;
+}
 
 interface PackRevealProps {
   readonly open: boolean;
   readonly onExitComplete: () => void;
-  readonly pool: PackPool;
-  /** The pack's card count (the draw's count, known before the results). */
-  readonly count: number;
-  /** The confirmed results; null while the draw is in flight. */
-  readonly results: readonly DrawResultItem[] | null;
-  /** The draw shown again after 收下 (查看抽奖结果): the cards are landed from the start. */
+  readonly packType: PackType;
+  readonly chain: PackChainPosition;
+  /** The opened pack; null while its request is in flight. */
+  readonly pack: GachaOpenResponse | null;
+  /** The pack shown again after 收下 (查看刚才的卡包): the cards are landed from the start. */
   readonly reopened: boolean;
   readonly productUi: ClientProductUi;
   /** The cards have landed (the result page is showing). */
   readonly onLanded: () => void;
-  /** 收下, or a close once the results are in. */
-  readonly onClose: () => void;
+  /** 下一包: open the chain's next pack. Offered only while packs remain in the chain. */
+  readonly onNext: () => void;
+  /** 收下 / 先收下 / 查看汇总, or a close once the pack is confirmed: this run of packs ends. */
+  readonly onTake: () => void;
 }
 
-/**
- * The pack's spoken name. Only a full pack (`PITY_THRESHOLD` draws, one pity cycle) is sure to
- * hold a pity-tier card; a smaller pack, drawn with the last few tickets, promises nothing.
- */
-function packLabel(pool: PackPool, count: number): string {
-  const name = pool === 'golden' ? '打开黄金卡包' : '打开卡包';
-  if (count !== PITY_THRESHOLD) return `${name}：${count} 张`;
-  return `${name}：${count} 张，至少 1 张${pool === 'golden' ? '史诗' : '稀有'}以上`;
-}
-
-/**
- * Which side of the spread a card lies on. The cards overlap toward the middle, so a card's own
- * marks (保底, NEW / ◆) sit on its outer edge, where no neighbour covers them.
- */
-function slotSide(x: number): 'left' | 'centre' | 'right' {
-  if (x < 0) return 'left';
-  return x > 0 ? 'right' : 'centre';
-}
-
-function cardLabel(item: DrawResultItem, name: string): string {
-  const parts = [
-    name,
-    `${RARITY_VISUAL[item.rarity].label}${REWARD_TYPE_LABELS[item.rewardType]}`,
-    ...(item.isPityTriggered ? ['保底'] : []),
-    item.isDuplicate ? `已拥有，碎片加 ${item.shardsAwarded}` : '新获得',
-  ];
-  return parts.join('，');
+/** The pack's spoken name: five cards, at least one at the pack's floor. */
+function packLabel(packType: PackType): string {
+  const name = packType === 'golden' ? '打开黄金卡包' : '打开卡包';
+  return `${name}：${PACK_SIZE} 张，至少 1 张${RARITY_VISUAL[PACK_FLOOR[packType]].label}以上`;
 }
 
 function slotTransform(
@@ -120,28 +112,58 @@ function element<T extends Element>(ref: { readonly current: T | null }, what: s
   return ref.current;
 }
 
-export function PackReveal({
+/**
+ * The opening's dialog: it stays up through a whole chain of packs, each pack a fresh stage
+ * (keyed by its place in the chain, so each one tears, deals and picks its look anew).
+ */
+export function PackReveal(props: PackRevealProps) {
+  const { open, onExitComplete, pack, onTake } = props;
+  return (
+    <AppDialog.Root
+      open={open}
+      onOpenChange={(details) => {
+        // Before the pack is confirmed there is nothing to keep: the pack stays until it is.
+        if (!details.open && pack !== null) onTake();
+      }}
+      onExitComplete={onExitComplete}
+      closeOnInteractOutside={false}
+      lazyMount
+      unmountOnExit
+    >
+      <AppDialog.Portal>
+        <AppDialog.Positioner placement="fill">
+          {/* The dialog's surface stays mounted for the whole chain: the dialog layer tracks this
+              one node (remounting it leaves the new surface behind the modal's pointer block). */}
+          <AppDialog.Content className="pack-reveal">
+            <PackStage key={props.chain.index} {...props} />
+          </AppDialog.Content>
+        </AppDialog.Positioner>
+      </AppDialog.Portal>
+    </AppDialog.Root>
+  );
+}
+
+function PackStage({
   open,
-  onExitComplete,
-  pool,
-  count,
-  results,
+  packType,
+  chain,
+  pack,
   reopened,
   productUi,
   onLanded,
-  onClose,
+  onNext,
+  onTake,
 }: PackRevealProps) {
   const gradientId = useId();
   const reducedMotion = usePrefersReducedMotion();
-  // Picked once, when the pack appears and before the draw returns; it never changes after.
-  const [look] = useState<PackLook>(() => pickPackLook(pool));
+  const results = pack?.cards ?? null;
+  // Picked once, when the pack appears and before it is opened; it never changes after.
+  const [look] = useState<PackLook>(() => pickPackLook(packType));
   const [held, setStage] = useState<HeldStage>(() =>
     reopened && results !== null ? 'landed' : 'sealed',
   );
-  const [skipRequested, setSkipRequested] = useState(false);
-  // A torn pack deals once the draw is confirmed; a skipped one lands then instead.
-  const stage: Stage =
-    held === 'torn' && results !== null ? (skipRequested ? 'landed' : 'dealing') : held;
+  // A torn pack deals once the server has confirmed it.
+  const stage: Stage = held === 'torn' && results !== null ? 'dealing' : held;
 
   const rootRef = useRef<HTMLDivElement>(null);
   const packRef = useRef<HTMLDivElement>(null);
@@ -181,7 +203,7 @@ export function PackReveal({
   const viaRef = useRef<OpenVia>('tap');
 
   const placement = results === null ? null : placeCards(results.map((item) => item.rarity));
-  const nameOf = (item: DrawResultItem): string =>
+  const nameOf = (item: GachaCard): string =>
     getRewardDisplayName(productUi, item.rewardType, item.rewardId);
   const layerOf = (index: number): number => {
     const layer = placement?.layers[index];
@@ -250,6 +272,7 @@ export function PackReveal({
     applyPackPalette(stageRoot);
     if (stage === 'landed') return;
     const pack = element(packRef, 'pack');
+    applyPackLook(pack, look);
     geometryRef.current = packGeometry(pack.offsetWidth, pack.offsetHeight);
     drawTear(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- measured once on mount: the tear's geometry belongs to the pack as it first appeared
@@ -330,39 +353,24 @@ export function PackReveal({
     onLanded();
   };
 
-  /** 跳过: the cards land as soon as the draw is confirmed (at once when it already is). */
-  const skip = (): void => {
-    if (stage === 'landed') return;
-    if (stage === 'dealing') {
-      land();
-      return;
-    }
-    if (stage === 'sealed') viaRef.current = 'skip';
-    stopRunning();
-    setSkipRequested(true);
-    setStage('torn');
-  };
-
-  // Torn and confirmed: deal the cards (a skipped pack has landed already).
+  // Torn and confirmed: deal the cards.
   useEffect(() => {
-    if (held !== 'torn' || results === null || placement === null) return;
+    if (held !== 'torn' || pack === null || placement === null) return;
     const openedAt = openedAtRef.current;
     if (openedAt === null) throw new Error('[FAIL-FAST] The pack opened before it appeared');
     gachaLog.info('pack opened', {
-      drawType: pool,
-      count: results.length,
+      packType,
+      packId: pack.packId,
+      chainIndex: chain.index,
+      chainSize: chain.size,
       via: viaRef.current,
       msToOpen: Math.round(performance.now() - openedAt),
     });
-    if (skipRequested) {
-      onLanded();
-      return;
-    }
-    const pack = element(packRef, 'pack');
+    const packElement = element(packRef, 'pack');
     const cards = element(cardsRef, 'cards');
     if (reducedMotion) {
       track(
-        pack.animate([{ opacity: 1 }, { opacity: 0 }], {
+        packElement.animate([{ opacity: 1 }, { opacity: 0 }], {
           duration: PACK_TIMELINE.reducedPackFade,
           fill: 'forwards',
         }),
@@ -392,13 +400,13 @@ export function PackReveal({
         { duration: PACK_TIMELINE.slitLight, easing: 'ease-out', fill: 'both' },
       ),
     );
-    const packBox = pack.getBoundingClientRect();
+    const packBox = packElement.getBoundingClientRect();
     const cardsBox = cards.getBoundingClientRect();
     const packCentreY = packBox.top + packBox.height / 2 - cardsBox.top;
     const stackFromY = packCentreY + 20;
     const stackToY = packCentreY - packBox.height * 0.42;
     track(
-      pack.animate(
+      packElement.animate(
         [
           { transform: 'none' },
           { transform: 'translateY(4%)', offset: 0.25 },
@@ -420,7 +428,7 @@ export function PackReveal({
       }),
     );
     track(
-      pack.animate([{ zIndex: 3 }, { zIndex: 1 }], {
+      packElement.animate([{ zIndex: 3 }, { zIndex: 1 }], {
         duration: 1,
         delay: PACK_TIMELINE.dealAt,
         fill: 'forwards',
@@ -492,9 +500,9 @@ export function PackReveal({
     });
     for (const animation of scatterAsh(element(rootRef, 'stage'), PACK_TIMELINE.ashAt))
       track(animation);
-    timerRef.current = window.setTimeout(land, dealEndMs(results.length));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per opening, when the torn pack's draw is confirmed; the handlers it reads are this render's
-  }, [held, results]);
+    timerRef.current = window.setTimeout(land, dealEndMs(pack.cards.length));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per opening, when the torn pack is confirmed; the handlers it reads are this render's
+  }, [held, pack]);
 
   // Landed: the key comes in, the top card (legendary and above) shines once with a chime.
   useEffect(() => {
@@ -590,268 +598,174 @@ export function PackReveal({
 
   const landed = stage === 'landed';
   const announcement = landed && results !== null ? `开包完成，${results.length} 张卡已展开` : '';
-  const golden = look.pool === 'golden';
-  const variant = golden ? '黄金' : '月夜';
-  const packName = golden ? '黄金卡包' : '卡包';
-  const moon = golden ? 'gold-moon' : `${look.palette}-moon`;
+  const remaining = chain.size - chain.index - 1;
 
   return (
-    <AppDialog.Root
-      open={open}
-      onOpenChange={(details) => {
-        // Before the draw is confirmed there is nothing to keep: the pack stays until it is.
-        if (!details.open && results !== null) onClose();
-      }}
-      onExitComplete={onExitComplete}
-      closeOnInteractOutside={false}
-      lazyMount
-      unmountOnExit
+    <div
+      ref={rootRef}
+      className="pack-stage"
+      data-testid={TESTIDS.gachaPackReveal}
+      data-stage={stage}
+      data-chain={chain.size > 1}
     >
-      <AppDialog.Portal>
-        <AppDialog.Positioner placement="fill">
-          <AppDialog.Content
-            className="pack-reveal"
-            data-testid={TESTIDS.gachaPackReveal}
-            data-stage={stage}
-          >
-            <div ref={rootRef} className="pack-stage">
-              <AppDialog.Title className="pack-sr">{packName}</AppDialog.Title>
-              {!landed && (
-                <div
-                  ref={packRef}
-                  className="pack"
-                  data-pool={look.pool}
-                  data-palette={look.palette}
-                  style={{
-                    '--pack-skin': `var(--gacha-pack-${look.palette}-skin)`,
-                    '--pack-deep': `var(--gacha-pack-${look.palette}-deep)`,
-                    '--pack-accent': golden
-                      ? 'var(--gacha-pack-gold-text)'
-                      : `var(--gacha-pack-${look.palette}-accent)`,
-                    '--pack-moon-1': `var(--gacha-pack-${moon}-1)`,
-                    '--pack-moon-2': `var(--gacha-pack-${moon}-2)`,
-                    '--pack-moon-3': `var(--gacha-pack-${moon}-3)`,
-                    '--pack-wordmark-chars': String([...look.gameName].length),
-                  }}
-                >
-                  <div ref={lightRef} className="pack-light" aria-hidden />
-                  <div ref={swayRef} className="pack-sway" data-paused="false">
-                    <div ref={bagRef} className="pack-bag">
-                      <PackSkin />
-                    </div>
-                    <svg ref={tearSvgRef} className="pack-tear" aria-hidden data-torn="false">
-                      <defs>
-                        <linearGradient id={`${gradientId}-slit`} x1="0" y1="1" x2="0" y2="0">
-                          <stop offset="0" className="pack-slit-stop-1" />
-                          <stop offset=".45" className="pack-slit-stop-2" />
-                          <stop offset="1" className="pack-slit-stop-3" />
-                        </linearGradient>
-                        <radialGradient id={`${gradientId}-leak`} cx=".5" cy="1" r=".75">
-                          <stop
-                            ref={leakStopRef}
-                            offset="0"
-                            className="pack-leak-stop"
-                            stopOpacity="0"
-                          />
-                          <stop offset="1" className="pack-leak-stop" stopOpacity="0" />
-                        </radialGradient>
-                        <filter
-                          id={`${gradientId}-soft`}
-                          x="-30%"
-                          y="-80%"
-                          width="160%"
-                          height="260%"
-                        >
-                          <feGaussianBlur stdDeviation="5" />
-                        </filter>
-                      </defs>
-                      <ellipse
-                        ref={leakRef}
-                        fill={`url(#${gradientId}-leak)`}
-                        filter={`url(#${gradientId}-soft)`}
-                      />
-                      <polygon ref={slitRef} fill={`url(#${gradientId}-slit)`} />
-                      <polyline ref={slitBackRef} className="pack-slit-back" />
-                      <polyline ref={slitFrontRef} className="pack-slit-front" />
-                    </svg>
-                    <div ref={stripRef} className="pack-strip" aria-hidden data-torn="false">
-                      <PackSkin strip />
-                      <svg className="pack-strip-edge">
-                        <polyline ref={stripEdgeRef} />
-                      </svg>
-                    </div>
-                    <span className="pack-wordmark" aria-hidden>
-                      {look.gameName}
-                    </span>
-                    <span className="pack-variant" aria-hidden>
-                      {variant}
-                    </span>
-                    <div className="pack-mascot" aria-hidden>
-                      <svg className="pack-moon" viewBox="0 0 200 200">
-                        <defs>
-                          <radialGradient id={`${gradientId}-moon`} cx=".42" cy=".38" r=".62">
-                            <stop offset="0" className="pack-moon-stop-1" />
-                            <stop offset=".7" className="pack-moon-stop-2" />
-                            <stop offset="1" className="pack-moon-stop-3" />
-                          </radialGradient>
-                          <radialGradient id={`${gradientId}-halo`} r=".5">
-                            <stop offset=".55" className="pack-halo-stop" stopOpacity=".35" />
-                            <stop offset="1" className="pack-halo-stop" stopOpacity="0" />
-                          </radialGradient>
-                        </defs>
-                        <circle cx="100" cy="86" r="96" fill={`url(#${gradientId}-halo)`} />
-                        <circle cx="100" cy="86" r="66" fill={`url(#${gradientId}-moon)`} />
-                        <g className="pack-moon-craters">
-                          <circle cx="82" cy="70" r="9" />
-                          <circle cx="124" cy="104" r="12" />
-                          <circle cx="118" cy="62" r="5" />
-                          <circle cx="90" cy="114" r="5" />
-                        </g>
-                      </svg>
-                      <span className="pack-portrait">
-                        <RolePortrait image={look.portrait} size="fill" />
-                      </span>
-                    </div>
-                    <div className="pack-foot" aria-hidden>
-                      <span>{packName}</span>
-                      <span>{count} 张</span>
-                    </div>
-                  </div>
-                  <div ref={floorRef} className="pack-floor" aria-hidden />
-                  <button
-                    type="button"
-                    className="pack-hit"
-                    aria-label={packLabel(look.pool, count)}
-                    disabled={stage !== 'sealed'}
-                    onPointerDown={onPackPointerDown}
-                    onPointerMove={onPackPointerMove}
-                    onPointerUp={onPackPointerUp}
-                    onPointerCancel={onPackPointerCancel}
-                    onLostPointerCapture={onPackPointerCancel}
-                    onKeyDown={onPackKeyDown}
-                  />
-                </div>
-              )}
-              <div
-                ref={cardsRef}
-                className="pack-cards"
-                style={{ '--pack-card-scale': String(placement?.scale ?? 1) }}
-              >
-                {results !== null &&
-                  placement !== null &&
-                  results.map((item, index) => {
-                    const slot = placement.slots[index];
-                    if (slot === undefined)
-                      throw new Error(`[FAIL-FAST] Card ${index} has no slot`);
-                    const name = nameOf(item);
-                    return (
-                      <div
-                        key={`${item.rewardType}:${item.rewardId}:${index}`}
-                        ref={(node) => {
-                          cardRefs.current[index] = node;
-                        }}
-                        className="pack-card"
-                        data-rarity={item.rarity}
-                        data-color={cardColorOf(item.rarity, item.rewardId) ?? undefined}
-                        data-landed={landed}
-                        data-dragging="false"
-                        data-side={slotSide(slot.x)}
-                        role="img"
-                        aria-label={cardLabel(item, name)}
-                        style={{
-                          '--slot-x': String(slot.x),
-                          '--slot-y': String(slot.y),
-                          '--slot-rot': String(slot.rot),
-                          '--card-layer': String(layerOf(index)),
-                          '--card-index': String(index),
-                        }}
-                        onPointerDown={tilt.onPointerDown}
-                        onPointerMove={tilt.onPointerMove}
-                        onPointerUp={tilt.onPointerUp}
-                        onPointerCancel={tilt.onPointerCancel}
-                        onLostPointerCapture={tilt.onPointerCancel}
-                      >
-                        <div className="pack-card-bob">
-                          <div className="pack-card-tilt">
-                            <div className="pack-card-slab" />
-                            <div className="pack-card-face">
-                              {item.rarity === 'mythic' && <div className="pack-card-plate" />}
-                              <div className="pack-card-window" />
-                              <div className="pack-card-row">
-                                <span className="pack-card-name">{name}</span>
-                                <span className="pack-card-kind">
-                                  {REWARD_TYPE_LABELS[item.rewardType]}
-                                </span>
-                              </div>
-                              <div className="pack-card-rule" />
-                              <div className="pack-card-meta">
-                                {item.isDuplicate ? (
-                                  <span>◆ +{item.shardsAwarded}</span>
-                                ) : (
-                                  <span className="pack-card-new">NEW</span>
-                                )}
-                                <span>{rarityStarLabel(item.rarity)}</span>
-                              </div>
-                            </div>
-                            <div className="pack-card-pop" data-art={item.rewardType}>
-                              <PackCardArt
-                                rewardType={item.rewardType}
-                                rewardId={item.rewardId}
-                                productUi={productUi}
-                              />
-                            </div>
-                            {item.isPityTriggered && <span className="pack-card-pity">保底</span>}
-                            <div className="pack-card-gloss" />
-                            <div className="pack-card-foil" />
-                            <div className="pack-card-glitter" />
-                            <div
-                              ref={(node) => {
-                                glareRefs.current[index] = node;
-                              }}
-                              className="pack-card-glare"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-              </div>
-              <div ref={keyRef} className="pack-key">
-                {/* Distinct keys: a held Enter on 跳过 cannot carry over to 收下 and close the pack. */}
-                {/* The opener is gone once the cards land: 收下 takes focus as it mounts. */}
-                {landed ? (
-                  <Button key="take" autoFocus size="lg" onClick={onClose}>
-                    收下
-                  </Button>
-                ) : (
-                  <Button key="skip" size="lg" variant="secondary" onClick={skip}>
-                    跳过
-                  </Button>
-                )}
-              </div>
-              <p className="pack-sr" aria-live="polite">
-                {announcement}
-              </p>
+      <AppDialog.Title className="pack-sr">{packName(look)}</AppDialog.Title>
+      {chain.size > 1 && (
+        <div className="pack-chain">
+          {chain.size <= CHAIN_DOTS_MAX && (
+            <div className="pack-chain-dots" aria-hidden>
+              {Array.from({ length: chain.size }, (_, index) => (
+                <span
+                  key={index}
+                  className="pack-chain-dot"
+                  data-state={
+                    index < chain.index ? 'done' : index === chain.index ? 'current' : 'ahead'
+                  }
+                />
+              ))}
             </div>
-          </AppDialog.Content>
-        </AppDialog.Positioner>
-      </AppDialog.Portal>
-    </AppDialog.Root>
-  );
-}
-
-/** The bag's printed skin: the bag and its torn strip wear the same one. */
-function PackSkin({ strip = false }: { readonly strip?: boolean }) {
-  return (
-    <>
-      <div className="pack-print" />
-      <div className="pack-crimp" data-edge="top" />
-      {!strip && <div className="pack-crimp" data-edge="bottom" />}
-      <div className="pack-gold-frame" />
-      <div className="pack-gloss" />
-      <span className="pack-tearmark" aria-hidden>
-        沿此撕开 →
-      </span>
-    </>
+          )}
+          <p className="pack-chain-label">
+            第 {chain.index + 1} / {chain.size} 包
+          </p>
+        </div>
+      )}
+      {!landed && (
+        <div
+          ref={packRef}
+          className="pack"
+          data-pack-type={look.packType}
+          data-palette={look.palette}
+        >
+          <div ref={lightRef} className="pack-light" aria-hidden />
+          <div ref={swayRef} className="pack-sway" data-paused="false">
+            <div ref={bagRef} className="pack-bag">
+              <PackSkin />
+            </div>
+            <svg ref={tearSvgRef} className="pack-tear" aria-hidden data-torn="false">
+              <defs>
+                <linearGradient id={`${gradientId}-slit`} x1="0" y1="1" x2="0" y2="0">
+                  <stop offset="0" className="pack-slit-stop-1" />
+                  <stop offset=".45" className="pack-slit-stop-2" />
+                  <stop offset="1" className="pack-slit-stop-3" />
+                </linearGradient>
+                <radialGradient id={`${gradientId}-leak`} cx=".5" cy="1" r=".75">
+                  <stop ref={leakStopRef} offset="0" className="pack-leak-stop" stopOpacity="0" />
+                  <stop offset="1" className="pack-leak-stop" stopOpacity="0" />
+                </radialGradient>
+                <filter id={`${gradientId}-soft`} x="-30%" y="-80%" width="160%" height="260%">
+                  <feGaussianBlur stdDeviation="5" />
+                </filter>
+              </defs>
+              <ellipse
+                ref={leakRef}
+                fill={`url(#${gradientId}-leak)`}
+                filter={`url(#${gradientId}-soft)`}
+              />
+              <polygon ref={slitRef} fill={`url(#${gradientId}-slit)`} />
+              <polyline ref={slitBackRef} className="pack-slit-back" />
+              <polyline ref={slitFrontRef} className="pack-slit-front" />
+            </svg>
+            <div ref={stripRef} className="pack-strip" aria-hidden data-torn="false">
+              <PackSkin strip />
+              <svg className="pack-strip-edge">
+                <polyline ref={stripEdgeRef} />
+              </svg>
+            </div>
+            <PackPrint look={look} gradientId={gradientId} />
+          </div>
+          <div ref={floorRef} className="pack-floor" aria-hidden />
+          <button
+            type="button"
+            className="pack-hit"
+            aria-label={packLabel(look.packType)}
+            disabled={stage !== 'sealed'}
+            onPointerDown={onPackPointerDown}
+            onPointerMove={onPackPointerMove}
+            onPointerUp={onPackPointerUp}
+            onPointerCancel={onPackPointerCancel}
+            onLostPointerCapture={onPackPointerCancel}
+            onKeyDown={onPackKeyDown}
+          />
+        </div>
+      )}
+      <div
+        ref={cardsRef}
+        className="pack-cards"
+        style={{
+          '--pack-spread-up': String(PACK_SPREAD.up),
+          '--pack-spread-down': String(PACK_SPREAD.down),
+        }}
+      >
+        {results !== null &&
+          placement !== null &&
+          results.map((item, index) => {
+            const slot = placement.slots[index];
+            if (slot === undefined) throw new Error(`[FAIL-FAST] Card ${index} has no slot`);
+            const name = nameOf(item);
+            return (
+              <div
+                key={`${item.rewardType}:${item.rewardId}:${index}`}
+                ref={(node) => {
+                  cardRefs.current[index] = node;
+                }}
+                className="pack-card"
+                data-rarity={item.rarity}
+                data-color={cardColorOf(item.rarity, item.rewardId) ?? undefined}
+                data-landed={landed}
+                data-dragging="false"
+                data-side={slotSide(slot.x)}
+                role="img"
+                aria-label={cardLabel(item, name)}
+                style={{
+                  '--slot-x': String(slot.x),
+                  '--slot-y': String(slot.y),
+                  '--slot-rot': String(slot.rot),
+                  '--card-layer': String(layerOf(index)),
+                  '--card-index': String(index),
+                }}
+                onPointerDown={tilt.onPointerDown}
+                onPointerMove={tilt.onPointerMove}
+                onPointerUp={tilt.onPointerUp}
+                onPointerCancel={tilt.onPointerCancel}
+                onLostPointerCapture={tilt.onPointerCancel}
+              >
+                <PackCardFace
+                  item={item}
+                  name={name}
+                  productUi={productUi}
+                  glareRef={(node) => {
+                    glareRefs.current[index] = node;
+                  }}
+                />
+              </div>
+            );
+          })}
+      </div>
+      <div ref={keyRef} className="pack-key">
+        {/* The opener is gone once the cards land: the first key takes focus as it mounts. */}
+        {landed &&
+          (reopened || chain.size === 1 ? (
+            <Button autoFocus size="lg" fullWidth onClick={onTake}>
+              收下
+            </Button>
+          ) : remaining > 0 ? (
+            <>
+              <Button autoFocus size="lg" fullWidth onClick={onNext}>
+                下一包 · 剩 {remaining}
+              </Button>
+              <Button size="lg" fullWidth variant="stage-secondary" onClick={onTake}>
+                先收下，剩下的以后开
+              </Button>
+            </>
+          ) : (
+            <Button autoFocus size="lg" fullWidth onClick={onTake}>
+              查看汇总
+            </Button>
+          ))}
+      </div>
+      <p className="pack-sr" aria-live="polite">
+        {announcement}
+      </p>
+    </div>
   );
 }

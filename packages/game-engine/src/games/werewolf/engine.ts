@@ -14,7 +14,7 @@ import { REASON_CONTROLLED_SEAT_NOT_ALLOWED } from '../../platform/protocol/reas
 import { decideConfirmViewed, decideMarkBotsViewed } from '../../platform/room/identityViewing';
 import { resolveReviewCompletion } from '../../platform/room/reviewCompletion';
 import { findRosterSeatByUserId } from '../../platform/room/seating';
-import { getMvpGoldenDraws } from '../../product/rewards/earnings';
+import { getMvpGoldenPacks } from '../../product/rewards/earnings';
 import type { WerewolfCommand } from './commands/types';
 import {
   resolveEffectiveSeatActor,
@@ -221,7 +221,7 @@ function decideWerewolfCommandRules(
         events: [{ type: 'SELECT_MVP', mvpUserId: selection.mvpUserId }],
         broadcast: 'state',
         effects:
-          getMvpGoldenDraws(state.startingParticipants.length) === 0
+          getMvpGoldenPacks(state.startingParticipants.length) === 0
             ? []
             : [
                 {

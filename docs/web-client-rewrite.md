@@ -8,7 +8,7 @@
 ## 1. 结论
 
 - 客户端只服务微信小程序 web-view，所以去掉 React Native、Expo 和 react-native-web，保留 React，只做网页（D0，§5.4）。React + react-dom 只占现启动包的 2.4%，不是卡的主要原因。
-- 界面用 React 19 + 普通网页元素和 CSS，Vite 构建，React Router 管路由；房间里会动的东西（座位装饰、入座动画、扭蛋机）放进 PixiJS v8（WebGL）场景层（D1，§5.2）；开牌（`features/room/components/identityReveal/`）是 CSS 关键帧，不进 Pixi。
+- 界面用 React 19 + 普通网页元素和 CSS，Vite 构建，React Router 管路由；房间里会动的东西（座位装饰、入座动画）放进 PixiJS v8（WebGL）场景层（D1，§5.2）；开牌（`features/room/components/identityReveal/`）与开卡包（`features/gacha/pack/`）是 CSS 关键帧，不进 Pixi。
 - 旧客户端每次冷启动，出界面前要下载 2.08 MB 入口 JS 和 3.25 MB CanvasKit WASM（都是 gzip 后的大小），解析约 8.46 MB JS，编译约 8 MB WASM（§3）。新客户端首页预算 ≤ 2000 KiB gzip（除 bench 外的应用代码全部静态导入，Replay 已关闭），没有 WASM（§4）。
 - 引擎、后端、协议、数据都不动。约 3.35 万行纯 TS（实时链路、HTTP、鉴权、音频、各游戏模型）和约 1 万行只依赖 React 的 hooks 与组件直接移植；约 10.1 万行依赖 React Native 的界面代码重写（§7）。
 - 只开一个分支开发（D4），旧客户端冻结（D5），现有 34 个 Playwright spec 作为对等验收。分支合并回 `main` 就是切换，生产环境始终只有一个客户端。
@@ -97,7 +97,7 @@ flowchart TB
     Store["房间状态<br/>useSyncExternalStore 订阅"]
     Model["视图模型<br/>（移植的纯 TS 模型）"]
     Dom["React 组件（DOM + CSS）<br/>文本 · 按钮 · 表单 · 弹层 · data-testid"]
-    Stage["PixiJS 场景层（WebGL）<br/>座位装饰 · 入座 · 翻牌 · 扭蛋"]
+    Stage["PixiJS 场景层（WebGL）<br/>座位装饰 · 入座 · 翻牌"]
     Canvas2d["Canvas 2D<br/>画板"]
   end
   Server <--> Link
@@ -116,7 +116,7 @@ flowchart TB
 
 ### 5.3 场景层（PixiJS v8）
 
-- 全局只有一个 `Application`（只占一个 WebGL 上下文），首次进入房间、扭蛋或外观页时懒加载。
+- 全局只有一个 `Application`（只占一个 WebGL 上下文），首次进入房间或外观页时懒加载。
 - React 只负责挂载画布，把座位位置和装饰配置传给场景模块（React 文档里"用 Effect 同步外部系统"的做法）。场景每帧的更新不经过 React 渲染，所以不用把场景树交给 React 管理的 `@pixi/react`。
 - WebGL 是硬性前提：初始化失败直接进入错误页并上报 Sentry，不降级成"没有特效"继续运行。素材加载失败同样直接抛错，不留下缺一块装饰的半成品画面。
 - 用 `autoStart: false`，由场景调度器驱动：有动画才渲染，静止时不出帧；`ticker.maxFPS` 取用户设置（D3：60 或 30，默认 60）；`document.hidden` 或 `onPageStateChange` 报告不活跃时停帧。
@@ -256,7 +256,7 @@ flowchart TB
 | 宠物 `seatPets`              | 15 个组件，1,934 行        | SVG + loopMotion           | 光栅化纹理 + sampler                                                        |
 | 名字样式 `nameStyles`        | 1 个数据驱动组件，1,285 行 | RN 文本样式                | 留在 DOM，用 CSS 实现                                                       |
 | 翻牌特效 `RoleRevealEffects` | 14 种 + 阵营通用特效       | 主要是 Skia                | 已删除；改为唯一的开牌组件，CSS 关键帧，不进 Pixi（§5.3）                   |
-| 扭蛋机 `CapsuleMachine`      | 1                          | Skia                       | PixiJS                                                                      |
+| 扭蛋机 `CapsuleMachine`      | 1                          | Skia                       | 已删除；改为卡包（DOM + CSS 关键帧），不进 Pixi                             |
 | 画板 `DrawingCanvas`         | 1                          | Skia                       | Canvas 2D（`toBlob` 导出 PNG）                                              |
 
 管线：
@@ -327,7 +327,7 @@ flowchart TB
 **P4 其他游戏 + 产品页**
 
 - 阿瓦隆、谁是卧底、瞎掰王、故事接龙、你画我猜接龙、经典你画我猜（Canvas 2D 画板）。
-- 外观、扭蛋、解锁、碎片兑换、音乐设置、图鉴、反馈、管理后台。
+- 外观、卡包、解锁、碎片兑换、音乐设置、图鉴、反馈、管理后台。
 - 验收：`avalon`、`undercover`、`fibking`、`fibking-responsive`、`storyrelay`、`pictionary`、`drawguess`。产品页的 E2E 覆盖在 P4 开始前核对，缺口用单测和手工清单补上。
 
 **P5 真机验收与合并**

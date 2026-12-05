@@ -87,7 +87,7 @@ describe('WerewolfRoomScreen shell model assembly (characterization)', () => {
     expect(model.roomCode).toBe(seerState.roomCode);
     expect(model.connection.status).toEqual({ kind: 'live' });
     expect(model.header.userAction).not.toBeNull();
-    expect(model.header.userAction?.ticketCount).toBeNull();
+    expect(model.header.userAction?.packCount).toBeNull();
     expect(model.seats.visuallyDisabled).toBe(false);
     expect(model.seats.onBotSeatLongPress).toBeNull();
     expect(model.playerActions.message).toBe('正在等待 预言家 行动');

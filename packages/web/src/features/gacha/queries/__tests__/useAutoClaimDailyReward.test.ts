@@ -49,7 +49,7 @@ it('claims once without Home and ignores a late response from the previous accou
   mockSession = { userId: 'second' };
   rerender();
   expect(mockClaim).toHaveBeenCalledTimes(2);
-  act(() => first.onSuccess({ claimed: true, normalDrawsAdded: 1, goldenDrawsAdded: 1 }));
+  act(() => first.onSuccess({ claimed: true, normalPacksAdded: 1 }));
   expect(toast.success).not.toHaveBeenCalled();
 });
 

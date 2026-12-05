@@ -1,13 +1,14 @@
 /**
- * Gacha: the capsule machine on top, the ticket tabs, counts, pity and draw
- * button below. A single draw plays the machine and reveals one card; a multi-draw opens a card
- * pack (`features/gacha/pack`) the moment it is asked for, whose dealt cards are its results.
+ * The card-pack page (docs/gacha-system-design.md, direction A): the normal / golden segment, the
+ * stack of unopened packs with its count, 「开 1 包」 and — with two or more — 「连开 n 包」. Each
+ * pack is its own confirmed request (`POST /api/gacha/open`); a run of packs opens one after
+ * another in the pack opening (`features/gacha/pack`), and two or more end on the summary.
  */
 import './GachaPage.css';
 
-import { PITY_THRESHOLD } from '@game-judge/game-engine/product/rewards';
+import type { PackType } from '@game-judge/game-engine/product/rewards';
 import { useQueryClient } from '@tanstack/react-query';
-import { Suspense, use, useRef, useState } from 'react';
+import { Suspense, use, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { toast } from '@/components/AppToaster';
@@ -15,22 +16,25 @@ import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Spinner } from '@/components/Spinner';
-import { TabPanel, Tabs } from '@/components/Tabs';
+import { TabList, TabPanel, Tabs } from '@/components/Tabs';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { userStatsOptions } from '@/features/account/queries/accountQueryOptions';
 import { GUEST_GROWTH_NOTICE } from '@/features/auth/guestPolicy';
 import { requestLogin } from '@/features/auth/loginRequests';
-import { GACHA_PALETTE_VARS } from '@/features/gacha/gachaPalette';
-import CapsuleMachine, { type CapsuleMachineHandle } from '@/features/gacha/machine/CapsuleMachine';
-import { PHASE } from '@/features/gacha/machine/gachaConstants';
 import { PackReveal } from '@/features/gacha/pack/PackReveal';
-import { useDrawMutation, usePendingGachaOperation } from '@/features/gacha/queries/gachaMutations';
+import { PackStack } from '@/features/gacha/pack/PackStack';
+import { PackSummary } from '@/features/gacha/pack/PackSummary';
+import { PACK_HOW_TO_GET_TEXT, PACK_SOURCES_TEXT } from '@/features/gacha/packRewardCopy';
+import {
+  useOpenPackMutation,
+  usePendingGachaOperation,
+  useReplayLegacyDrawMutation,
+} from '@/features/gacha/queries/gachaMutations';
 import { useGachaStatusQuery } from '@/features/gacha/queries/useGachaQuery';
-import type { DrawResultItem } from '@/features/gacha/services/gachaApi';
-import { useAppVisibility } from '@/features/product/hooks/useAppVisibility';
+import type { LegacyDrawResponse } from '@/features/gacha/services/gachaApi';
 import { loadClientProductUi } from '@/features/product/loadClientProductUi';
-import { usePrefersReducedMotion } from '@/scene/usePrefersReducedMotion';
+import { TESTIDS } from '@/testids';
 import { getUserFacingMessage, isExpectedError } from '@/utils/errorUtils';
 import { gachaLog } from '@/utils/logger';
 import IconChevronForward from '~icons/ion/chevron-forward';
@@ -38,75 +42,110 @@ import IconDiamondOutline from '~icons/ion/diamond-outline';
 import IconGridOutline from '~icons/ion/grid-outline';
 import IconShirtOutline from '~icons/ion/shirt-outline';
 
-import { DrawButton } from './components/DrawButton';
-import { PityProgressBar } from './components/PityProgressBar';
 import { RateDisclosureModal } from './components/RateDisclosureModal';
-import { SingleResultReveal } from './components/SingleResultReveal';
-import { parseTicketTab, type TicketTab, TicketTabList } from './components/TicketTabBar';
-import { type PackOpening, useDrawPresentation } from './useDrawPresentation';
+import { type PackChainView, usePackChain } from './usePackChain';
+
+const PACK_NAMES: Readonly<Record<PackType, string>> = { normal: '普通卡包', golden: '黄金卡包' };
+
+/** The tab values come only from the tab list below. */
+function parsePackTab(value: string): PackType {
+  if (value === 'normal' || value === 'golden') return value;
+  throw new Error(`[FAIL-FAST] Unknown pack tab: ${value}`);
+}
 
 function withRoomCode(path: string, roomCode: string | undefined): string {
   return roomCode === undefined ? path : `${path}/${roomCode}`;
 }
 
-function requestDrawLogin(isGuest: boolean): void {
+function requestPackLogin(isGuest: boolean): void {
   void requestLogin(
     isGuest
       ? { title: '绑定邮箱', subtitle: GUEST_GROWTH_NOTICE }
-      : { title: '登录', subtitle: '登录后即可抽奖' },
+      : { title: '登录', subtitle: '登录后即可开卡包' },
   );
 }
 
-interface SingleResultProps {
-  open: boolean;
-  onExitComplete: () => void;
-  item: DrawResultItem;
-  onDismiss: () => void;
-  onGoEquip: () => void;
+type PackOverlay = Extract<PackChainView, { readonly phase: 'pack' | 'review' }>;
+
+interface PackOpeningProps {
+  readonly open: boolean;
+  readonly onExitComplete: () => void;
+  readonly view: PackOverlay;
+  readonly onLanded: () => void;
+  readonly onNext: () => void;
+  readonly onTake: () => void;
 }
 
-/** The single draw's result card; suspends until the product UI modules load. */
-function SingleResult({ open, onExitComplete, item, onDismiss, onGoEquip }: SingleResultProps) {
+/** The one pack 查看刚才的卡包 shows again: a reopened run always holds exactly one opened pack. */
+function reviewedPack(chain: PackOverlay['chain']) {
+  const [pack] = chain.opened;
+  if (pack === undefined || chain.opened.length !== 1) {
+    throw new Error(
+      `[FAIL-FAST] Review expects one opened pack, run ${chain.id} has ${chain.opened.length}`,
+    );
+  }
+  return pack;
+}
+
+/** The run's pack on screen; suspends until the product UI modules load. */
+function PackOpening({ open, onExitComplete, view, onLanded, onNext, onTake }: PackOpeningProps) {
   const productUi = use(loadClientProductUi());
-  return (
-    <SingleResultReveal
-      open={open}
-      onExitComplete={onExitComplete}
-      item={item}
-      productUi={productUi}
-      onDismiss={onDismiss}
-      onGoEquip={onGoEquip}
-    />
-  );
-}
-
-interface MultiResultProps {
-  open: boolean;
-  onExitComplete: () => void;
-  opening: PackOpening;
-  onLanded: () => void;
-  onClose: () => void;
-}
-
-/** The multi-draw's pack; suspends until the product UI modules load. */
-function MultiResult({ open, onExitComplete, opening, onLanded, onClose }: MultiResultProps) {
-  const productUi = use(loadClientProductUi());
+  const { chain } = view;
+  const reopened = view.phase === 'review';
   return (
     <PackReveal
       open={open}
       onExitComplete={onExitComplete}
-      pool={opening.drawType}
-      count={opening.count}
-      results={opening.results}
-      reopened={opening.reopened}
+      packType={chain.packType}
+      chain={reopened ? { index: 0, size: 1 } : { index: view.index, size: chain.planned }}
+      pack={reopened ? reviewedPack(chain) : view.pack}
+      reopened={reopened}
       productUi={productUi}
       onLanded={onLanded}
-      onClose={onClose}
+      onNext={onNext}
+      onTake={onTake}
     />
   );
 }
 
-/** Gacha page; a different account starts a fresh session (draw state, tabs). */
+/** What the summary shows: a finished run, or a ticket-era draw replayed after the switch. */
+type SummaryContent =
+  | Extract<PackChainView, { readonly phase: 'summary' }>
+  | { readonly phase: 'legacy'; readonly response: LegacyDrawResponse };
+
+interface SummaryProps {
+  readonly open: boolean;
+  readonly onExitComplete: () => void;
+  readonly content: SummaryContent;
+  readonly onTake: () => void;
+  readonly onDress: () => void;
+}
+
+/** The summary; suspends until the product UI modules load. */
+function Summary({ open, onExitComplete, content, onTake, onDress }: SummaryProps) {
+  const productUi = use(loadClientProductUi());
+  const cards =
+    content.phase === 'legacy'
+      ? content.response.results
+      : content.chain.opened.flatMap((pack) => pack.cards);
+  const title =
+    content.phase === 'legacy'
+      ? `上次的抽奖 · ${cards.length} 张`
+      : `${content.chain.opened.length} 包 · ${cards.length} 张`;
+  return (
+    <PackSummary
+      open={open}
+      onExitComplete={onExitComplete}
+      title={title}
+      cards={cards}
+      productUi={productUi}
+      onTake={onTake}
+      onDress={onDress}
+    />
+  );
+}
+
+/** Card-pack page; a different account starts a fresh session (run, tab). */
 export function GachaPage() {
   const { user } = useAuthContext();
   return <GachaSession key={user?.id ?? 'anonymous'} />;
@@ -116,8 +155,6 @@ function GachaSession() {
   const { roomCode } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const reducedMotion = usePrefersReducedMotion();
-  const isAmbientAnimationActive = useAppVisibility();
   const { user } = useAuthContext();
   const isAnon = !user || user.isAnonymous;
   const isGuest = user?.isAnonymous ?? false;
@@ -129,79 +166,95 @@ function GachaSession() {
     fetchStatus,
     refetch,
   } = useGachaStatusQuery();
-  const { mutate: draw, isPending: isDrawPending } = useDrawMutation();
+  const { mutate: openPack, isPending: isOpenPending } = useOpenPackMutation();
+  const { mutate: replayLegacyDraw, isPending: isReplayPending } = useReplayLegacyDrawMutation();
   const { pendingOperation, confirmRecovery } = usePendingGachaOperation();
-
-  const machineRef = useRef<CapsuleMachineHandle>(null);
-  const { presentation, begin, accept, land, reopen, dismiss, fail } = useDrawPresentation(
-    !reducedMotion && isAmbientAnimationActive,
-    () => machineRef.current?.cancelAnimation(),
-  );
-  const opening = presentation.phase === 'idle' ? null : presentation.opening;
-  const isMultiDraw = opening !== null && opening.count > 1;
-  // The single result leaves showing the finished draw while its exit plays.
-  const singleResult = useOverlayContent(
-    !isMultiDraw && presentation.phase === 'results'
-      ? (presentation.opening.results[0] ?? null)
-      : null,
-  );
-  // The pack is up from the request until 收下; it is the same opening until then.
-  const packOpen =
-    isMultiDraw &&
-    (presentation.phase === 'requesting' ||
-      presentation.phase === 'animating' ||
-      presentation.phase === 'results');
-  const packOpening = useOverlayContent(packOpen ? opening : null);
-  const [activeTab, setActiveTab] = useState<TicketTab>('normal');
+  const { view, start, accept, land, next, take, fail, reopen } = usePackChain();
+  const [activeTab, setActiveTab] = useState<PackType>('normal');
   const [showRates, setShowRates] = useState(false);
+  const [legacyReplay, setLegacyReplay] = useState<SummaryContent | null>(null);
+
+  const packOverlay = useOverlayContent<PackOverlay>(
+    view.phase === 'pack' || view.phase === 'review' ? view : null,
+  );
+  const summaryOverlay = useOverlayContent<SummaryContent>(
+    view.phase === 'summary' ? view : legacyReplay,
+  );
 
   const appearancePath = withRoomCode('/appearance', roomCode);
   const shardExchangePath = withRoomCode('/shard-exchange', roomCode);
-  const isAnimating = presentation.phase === 'animating' || presentation.phase === 'requesting';
-  // The machine wears the current draw's pool; between draws, the normal one.
-  const machineDrawType: TicketTab =
-    presentation.phase === 'idle' ? 'normal' : presentation.opening.drawType;
-  const busy = isAnimating || isDrawPending;
+  const busy = view.phase === 'pack' || isOpenPending || isReplayPending;
 
   const prefetchStatsAndGo = (path: string) => {
     if (!isAnon) void queryClient.prefetchQuery(userStatsOptions(user.id));
     void navigate(path);
   };
 
-  const handlePhaseChange = (phase: number) => {
-    if (phase === PHASE.DONE) land();
+  /** Requests the run's current pack; the run ends with what was opened if it fails. */
+  const requestPack = (packType: PackType) => {
+    openPack(packType, {
+      onSuccess: accept,
+      onError: (error) => {
+        fail();
+        // Expected rejections are warn-only; the MutationCache reports unexpected failures.
+        if (isExpectedError(error)) gachaLog.warn('Pack open rejected', { packType, error });
+        else gachaLog.error('Pack open failed', { packType, error });
+        toast.error(getUserFacingMessage(error, '开卡包失败，请稍后重试'));
+      },
+    });
   };
 
-  const handleDraw = (drawType: TicketTab, count: number) => {
+  const openPacks = (packType: PackType, planned: number) => {
     if (isAnon) {
-      requestDrawLogin(isGuest);
+      requestPackLogin(isGuest);
       return;
     }
     if (busy) return;
-    begin(drawType, count);
-    // The machine plays only the single draw; a multi-draw is the pack's.
-    const playsMachine = count === 1 && !reducedMotion;
-    if (playsMachine) machineRef.current?.startAnimation();
-    draw(
-      { drawType, count },
-      {
-        onSuccess: (data) => {
-          accept(data.results);
-          if (playsMachine) machineRef.current?.setResults(data.results.map((r) => r.rarity));
-        },
-        onError: (error) => {
-          fail();
-          // Expected rejections are warn-only; the MutationCache reports unexpected failures.
-          if (isExpectedError(error)) gachaLog.warn('Draw rejected', { drawType, count, error });
-          else gachaLog.error('Draw failed', { drawType, count, error });
-          toast.error(getUserFacingMessage(error, '抽奖失败，请稍后重试'));
-        },
-      },
-    );
+    start(packType, planned);
+    requestPack(packType);
   };
 
-  const headerActions = (
-    <>
+  const openNext = () => {
+    if (view.phase !== 'pack') {
+      throw new Error(`[FAIL-FAST] 下一包 offered while ${view.phase}`);
+    }
+    next();
+    requestPack(view.chain.packType);
+  };
+
+  const recover = () => {
+    if (pendingOperation === null || !confirmRecovery()) return;
+    const { request } = pendingOperation;
+    if (request.operation === 'open') {
+      openPacks(request.packType, 1);
+      return;
+    }
+    if (request.operation === 'exchange') {
+      void navigate(shardExchangePath);
+      return;
+    }
+    replayLegacyDraw(request, {
+      onSuccess: (outcome) => {
+        if (outcome.kind === 'replayed') {
+          setLegacyReplay({ phase: 'legacy', response: outcome.response });
+          return;
+        }
+        toast.info('上次的抽奖没有完成，券已经换成卡包');
+      },
+      onError: (error) => {
+        gachaLog.error('Legacy draw replay failed', { request, error });
+        toast.error(getUserFacingMessage(error, '恢复失败，请稍后重试'));
+      },
+    });
+  };
+
+  const takeSummary = () => {
+    if (view.phase === 'summary') take();
+    else setLegacyReplay(null);
+  };
+
+  const header = (
+    <ScreenHeader title="卡包" parentPath={withRoomCode('/settings', roomCode)}>
       <IconButton
         label="装扮"
         icon={<IconShirtOutline aria-hidden />}
@@ -212,24 +265,19 @@ function GachaSession() {
         icon={<IconGridOutline aria-hidden />}
         onClick={() => prefetchStatsAndGo(withRoomCode('/unlocks', roomCode))}
       />
-    </>
-  );
-  const header = (
-    <ScreenHeader title="扭蛋抽奖" parentPath={withRoomCode('/settings', roomCode)}>
-      {headerActions}
     </ScreenHeader>
   );
 
   if (isAnon || status === undefined) {
     return (
-      <div className="gacha-page" style={GACHA_PALETTE_VARS} data-testid="gacha-screen">
+      <div className="gacha-page" data-testid={TESTIDS.gachaScreen}>
         {header}
         <div className="gacha-status">
           {isAnon ? (
             <>
               {isGuest && <p className="gacha-status-message">{GUEST_GROWTH_NOTICE}</p>}
-              <Button onClick={() => requestDrawLogin(isGuest)}>
-                {isGuest ? '绑定邮箱开启成长' : '登录后抽奖'}
+              <Button onClick={() => requestPackLogin(isGuest)}>
+                {isGuest ? '绑定邮箱开启成长' : '登录后开卡包'}
               </Button>
             </>
           ) : isPending && fetchStatus !== 'paused' ? (
@@ -249,140 +297,139 @@ function GachaSession() {
     );
   }
 
-  const { normalDraws, goldenDraws, normalPity, goldenPity, shards } = status;
-  const isGoldenTab = activeTab === 'golden';
-  const activeDraws = isGoldenTab ? goldenDraws : normalDraws;
-  const activePity = isGoldenTab ? goldenPity : normalPity;
-  const multiCount = Math.min(PITY_THRESHOLD, activeDraws || PITY_THRESHOLD);
-  const showingResults = singleResult.open;
-  const goEquip = () => {
-    dismiss();
-    prefetchStatsAndGo(appearancePath);
+  const counts: Readonly<Record<PackType, number>> = {
+    normal: status.normalPacks,
+    golden: status.goldenPacks,
   };
+  const count = counts[activeTab];
 
   return (
-    <div className="gacha-page" style={GACHA_PALETTE_VARS} data-testid="gacha-screen">
+    <div className="gacha-page" data-testid={TESTIDS.gachaScreen}>
       {header}
-      {isError && (
-        <div className="gacha-status-banner">
-          <p className="gacha-status-message" role="alert">
-            刷新失败，当前显示上次读取的资产
-          </p>
-          <Button variant="ghost" size="sm" loading={isFetching} onClick={() => void refetch()}>
-            重新读取
-          </Button>
-        </div>
-      )}
-      <div className="gacha-machine-area">
-        <Suspense fallback={<Spinner label="正在加载扭蛋机" />}>
-          <CapsuleMachine
-            ref={machineRef}
-            drawType={machineDrawType}
-            onPhaseChange={handlePhaseChange}
-            released={showingResults}
-          />
-        </Suspense>
-      </div>
-
-      <div className="gacha-panel">
-        {/* While a pack is open it is the whole screen; this key is for the machine's draw. */}
-        {((presentation.phase === 'animating' && !isMultiDraw) ||
-          presentation.phase === 'dismissed') && (
-          <Button variant="soft" onClick={presentation.phase === 'dismissed' ? reopen : land}>
-            查看抽奖结果
-          </Button>
+      <div className="gacha-body">
+        {isError && (
+          <div className="gacha-status-banner">
+            <p className="gacha-status-message" role="alert">
+              刷新失败，当前显示上次读取的资产
+            </p>
+            <Button variant="ghost" size="sm" loading={isFetching} onClick={() => void refetch()}>
+              重新读取
+            </Button>
+          </div>
         )}
         {pendingOperation !== null && (
-          <Button
-            variant="soft"
-            onClick={() => {
-              if (!confirmRecovery()) return;
-              const { request } = pendingOperation;
-              if (request.operation === 'draw') handleDraw(request.drawType, request.count);
-              else void navigate(shardExchangePath);
-            }}
-          >
+          <Button variant="soft" loading={isReplayPending} onClick={recover}>
             恢复待确认操作
           </Button>
         )}
         <Tabs
           value={activeTab}
           onValueChange={(value) => {
-            if (!busy) setActiveTab(parseTicketTab(value));
+            if (!busy) setActiveTab(parsePackTab(value));
           }}
         >
-          <TicketTabList normalCount={normalDraws} goldenCount={goldenDraws} />
+          <TabList
+            label="卡包类型"
+            variant="segmented"
+            items={(['normal', 'golden'] as const).map((packType) => ({
+              value: packType,
+              label: PACK_NAMES[packType],
+              trailing: (
+                <span className="gacha-tab-count" data-pack-type={packType}>
+                  {counts[packType]}
+                  <span className="visually-hidden"> 包</span>
+                </span>
+              ),
+            }))}
+          />
           <TabPanel value={activeTab}>
-            <div className="gacha-card">
-              <div className="gacha-stats-row">
-                <p className="gacha-count" data-golden={isGoldenTab} data-zero={activeDraws === 0}>
-                  <span className="gacha-count-value">{activeDraws}</span>
-                  <span className="gacha-count-unit">张</span>
-                </p>
-                <div className="gacha-pity">
-                  <span className="gacha-pity-label">距离保底</span>
-                  <PityProgressBar
-                    pity={activePity}
-                    threshold={PITY_THRESHOLD}
-                    golden={isGoldenTab}
-                    reducedMotion={reducedMotion}
-                    isAnimationActive={isAmbientAnimationActive}
-                  />
+            <div className="gacha-panel">
+              {count > 0 ? (
+                // Keyed by pool, so switching pools picks a fresh bag print.
+                <PackStack key={activeTab} packType={activeTab} count={count} />
+              ) : (
+                <div className="gacha-empty" data-testid={TESTIDS.gachaEmpty}>
+                  <p className="gacha-empty-title">暂无{PACK_NAMES[activeTab]}</p>
+                  <p className="gacha-empty-hint">{PACK_HOW_TO_GET_TEXT[activeTab]}</p>
                 </div>
-              </div>
-
-              <Link className="gacha-shard-row" to={shardExchangePath} aria-label="碎片兑换">
-                <span className="gacha-shard-info">
-                  <IconDiamondOutline aria-hidden className="gacha-shard-icon" />
-                  <span className="gacha-shard-count">{shards.toLocaleString()}</span>
-                  <span className="gacha-shard-label">碎片</span>
-                </span>
-                <span className="gacha-shard-hint">
-                  兑换
-                  <IconChevronForward aria-hidden />
-                </span>
-              </Link>
-
-              <DrawButton
-                label={`抽 ×${multiCount}`}
-                disabled={activeDraws < 1 || busy}
-                onPress={() => handleDraw(activeTab, multiCount)}
-                golden={isGoldenTab}
-                multiPullCount={activeDraws}
-                reducedMotion={reducedMotion}
-                isAnimationActive={isAmbientAnimationActive}
-              />
-
-              <div className="gacha-meta">
-                <span className="gacha-meta-hint">每局+1~5普通 · 每日+1~5普通 · 升级+1~5黄金</span>
-                <Button variant="text" size="xs" onClick={() => setShowRates(true)}>
-                  概率公示
-                </Button>
+              )}
+              <div className="gacha-actions">
+                {view.phase === 'dismissed' && (
+                  <Button variant="soft" fullWidth onClick={reopen}>
+                    查看刚才的卡包
+                  </Button>
+                )}
+                {count > 0 && (
+                  <div className="gacha-keys">
+                    <Button
+                      size="lg"
+                      fullWidth
+                      disabled={busy}
+                      onClick={() => openPacks(activeTab, 1)}
+                    >
+                      开 1 包
+                    </Button>
+                    {count >= 2 && (
+                      <Button
+                        variant="secondary"
+                        size="lg"
+                        fullWidth
+                        disabled={busy}
+                        onClick={() => openPacks(activeTab, count)}
+                      >
+                        连开 {count} 包
+                      </Button>
+                    )}
+                  </div>
+                )}
+                <Link className="gacha-shard-row" to={shardExchangePath} aria-label="碎片兑换">
+                  <span className="gacha-shard-info">
+                    <IconDiamondOutline aria-hidden className="gacha-shard-icon" />
+                    <span className="gacha-shard-count">{status.shards.toLocaleString()}</span>
+                    <span className="gacha-shard-label">碎片</span>
+                  </span>
+                  <span className="gacha-shard-hint">
+                    兑换
+                    <IconChevronForward aria-hidden />
+                  </span>
+                </Link>
+                <div className="gacha-meta">
+                  <span className="gacha-meta-hint">{PACK_SOURCES_TEXT}</span>
+                  <Button variant="text" size="xs" onClick={() => setShowRates(true)}>
+                    概率公示
+                  </Button>
+                </div>
               </div>
             </div>
           </TabPanel>
         </Tabs>
       </div>
 
-      {singleResult.content !== null && (
+      {packOverlay.content !== null && (
         <Suspense fallback={null}>
-          <SingleResult
-            open={singleResult.open}
-            onExitComplete={singleResult.onExitComplete}
-            item={singleResult.content}
-            onDismiss={dismiss}
-            onGoEquip={goEquip}
+          <PackOpening
+            // A new run is a new dialog; the packs of one run share it.
+            key={packOverlay.content.chain.id}
+            open={packOverlay.open}
+            onExitComplete={packOverlay.onExitComplete}
+            view={packOverlay.content}
+            onLanded={land}
+            onNext={openNext}
+            onTake={take}
           />
         </Suspense>
       )}
-      {packOpening.content !== null && (
+      {summaryOverlay.content !== null && (
         <Suspense fallback={null}>
-          <MultiResult
-            open={packOpening.open}
-            onExitComplete={packOpening.onExitComplete}
-            opening={packOpening.content}
-            onLanded={land}
-            onClose={dismiss}
+          <Summary
+            open={summaryOverlay.open}
+            onExitComplete={summaryOverlay.onExitComplete}
+            content={summaryOverlay.content}
+            onTake={takeSummary}
+            onDress={() => {
+              takeSummary();
+              prefetchStatsAndGo(appearancePath);
+            }}
           />
         </Suspense>
       )}

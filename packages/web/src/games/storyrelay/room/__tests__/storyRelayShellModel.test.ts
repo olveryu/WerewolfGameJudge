@@ -180,7 +180,7 @@ describe('createStoryRelayRoomShellModel', () => {
     });
     expect(model.roomCode).toBe('1234');
     expect(model.capabilities).toBe(caps);
-    expect(model.header.userAction?.ticketCount).toBeNull();
+    expect(model.header.userAction?.packCount).toBeNull();
     expect(model.seats.source.count).toBe(4);
     expect(model.seats.visuallyDisabled).toBe(true);
     expect(model.seats.onSeatPress).toBe(onSeatPress);

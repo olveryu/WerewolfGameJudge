@@ -34,7 +34,7 @@ export function useAdminRewardGrant(userId: string) {
     const input = readAdminRewardOperation(userId);
     return input === null ? { kind: 'draft' } : { kind: 'unresolved', input };
   });
-  const [drawType, setDrawType] = useState<AdminRewardInput['drawType']>('golden');
+  const [packType, setPackType] = useState<AdminRewardInput['packType']>('golden');
   const [count, setCount] = useState('100');
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +47,7 @@ export function useAdminRewardGrant(userId: string) {
   function review() {
     const parsed = adminRewardInputSchema.safeParse({
       id: crypto.randomUUID(),
-      drawType,
+      packType,
       count: Number(count),
       reason,
     });
@@ -111,8 +111,8 @@ export function useAdminRewardGrant(userId: string) {
 
   return {
     state,
-    drawType,
-    setDrawType,
+    packType,
+    setPackType,
     count,
     setCount,
     reason,

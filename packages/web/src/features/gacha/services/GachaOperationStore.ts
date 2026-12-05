@@ -1,6 +1,6 @@
 /** Persists one unresolved asset operation per account; never replaces uncertain delivery. */
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
-import { LEGACY_MULTI_DRAW } from '@game-judge/game-engine/product/rewards';
+import { LEGACY_DRAW_MAX_COUNT } from '@game-judge/game-engine/product/rewards';
 import * as z from 'zod/mini';
 
 import { GACHA_OPERATION_KEY } from '@/config/storageKeys';
@@ -8,12 +8,13 @@ import { storage } from '@/services/infra/localStorage';
 
 const GACHA_REPLAY_RETENTION_MS = 24 * 60 * 60 * 1_000;
 const requestSchema = z.discriminatedUnion('operation', [
+  z.strictObject({ operation: z.literal('open'), packType: z.enum(['normal', 'golden']) }),
+  // A ticket-era draw an older client left pending: it only replays under its original key (the
+  // worker answers it in phase 1 of retiring /gacha/draw); `begin` never starts a new one.
   z.strictObject({
     operation: z.literal('draw'),
     drawType: z.enum(['normal', 'golden']),
-    // A ten-draw an older client left pending still replays (the worker accepts it in phase 1);
-    // new draws are at most `PITY_THRESHOLD`. Tightened with the worker in phase 2.
-    count: z.int().check(z.minimum(1), z.maximum(LEGACY_MULTI_DRAW)),
+    count: z.int().check(z.minimum(1), z.maximum(LEGACY_DRAW_MAX_COUNT)),
   }),
   z.strictObject({ operation: z.literal('exchange'), rewardId: z.string().check(z.minLength(1)) }),
 ]);
@@ -55,7 +56,7 @@ export class GachaOperationStore {
   parse(userId: string, serialized: string | null): PendingGachaOperation | null {
     if (serialized === null) return null;
     const operation = operationSchema.parse(JSON.parse(serialized));
-    if (operation.userId !== userId) throw new Error('抽奖操作账号不匹配');
+    if (operation.userId !== userId) throw new Error('开包操作账号不匹配');
     return operation;
   }
 
@@ -63,10 +64,13 @@ export class GachaOperationStore {
     const pending = this.load(userId);
     if (pending !== null) {
       if (canonicalJson(pending.request) !== canonicalJson(request)) {
-        throw new Error('有待确认的抽奖或兑换，请先恢复原操作');
+        throw new Error('有待确认的开包或兑换，请先恢复原操作');
       }
       this.assertReplayable(pending);
       return pending;
+    }
+    if (request.operation === 'draw') {
+      throw new Error('[FAIL-FAST] A ticket-era draw only replays; it is never started anew');
     }
     const operation = operationSchema.parse({
       userId,

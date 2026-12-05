@@ -1038,7 +1038,7 @@ Effect 以 outbox ID 和 game-specific business key 保证 idempotent。Alarm ha
 - 只要 outbox 存在 `pending`、`processing` 或 `failed` row，房间删除就返回
   `room_effects_pending`，不能先删 DO 再丢失尚未完成的业务 effect。
 
-狼人杀 growth effect 使用 D1 `game_settlement_results(effect_id, user_id)` 保存精确 XP、等级和票券结果。
+狼人杀 growth effect 使用 D1 `game_settlement_results(effect_id, user_id)` 保存精确 XP、等级和卡包结果（票券时代的行另存冻结的票券列）。
 奖励 RNG 从 `effectId + userId + rewardType` 确定性派生；stats、阵营记录和结果 ledger 在一个 D1
 `batch()` transaction 内提交。DO 在重试时读取原结果，使用稳定 internal command ID 更新 roster。
 
@@ -1678,7 +1678,7 @@ games/<game>/
 10. 优先复用完整设置控件、房间摘要、详情容器和共享房间模型；游戏专属工作区仍需对齐工具栏、状态和操作层级。差异必须由功能需要解释，不能仅因文件属于游戏目录而另建样式体系。
 11. 完成契约中的定向验证和集中页面验收，分别记录已通过与未执行项；只有导入共享组件或通过单测不能声明 UI 已统一。
 12. 有持久化结构变更时提供必要迁移并保留既有房间业务数据；仅支持当前客户端不等于允许发布后旧房间无法进入。
-13. 批准奖励策略、经验与抽奖数值，明确结算单位和真人门槛；游客计人数但不领奖，机器人不计人数，作者过滤在人数判断之后执行。
+13. 批准奖励策略、经验与每日目标（每局卡包数是全平台统一的 `GAME_NORMAL_PACKS`），明确结算单位和真人门槛；游客计人数但不领奖，机器人不计人数，作者过滤在人数判断之后执行。
 14. 批准并实现本游戏战绩口径：事实来源与归属、单位及分母、时间精度、历史缺口、迁移和可见时间。生成器默认提供正常终局的累计局数，不推算胜率、得分或历史；新增指标或仅保留局数都须明确批准。
 15. 战绩通过游戏 public DTO/parser、累计表及原子奖励结算、公共查询、设置 `AccountStats` 和房间资料卡接通；验证严格旧新 payload、重放/回滚/级联、加载/失败/空值、既有缓存失效及实测 D1 读写预算。统计失败不得改变既有物品解锁或装备权限。
 

@@ -71,8 +71,11 @@ export const gameSettlementResults = sqliteTable(
     newXp: integer('new_xp').notNull(),
     previousLevel: integer('previous_level').notNull(),
     newLevel: integer('new_level').notNull(),
+    /** Frozen ticket-era columns: pack-era rows write 0. */
     normalDrawsEarned: integer('normal_draws_earned').notNull(),
     goldenDrawsEarned: integer('golden_draws_earned').notNull(),
+    normalPacksEarned: integer('normal_packs_earned').notNull().default(0),
+    goldenPacksEarned: integer('golden_packs_earned').notNull().default(0),
     statsApplied: integer('stats_applied').notNull().default(0),
     settledAt: text('settled_at').notNull(),
   },

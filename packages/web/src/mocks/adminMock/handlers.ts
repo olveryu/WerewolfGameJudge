@@ -297,9 +297,10 @@ export const adminMockHandlers = [
     if (current === undefined) return adminError('未找到本地模拟用户', 404);
     const previous = current.grants.find((grant) => grant.id === input.id);
     if (previous !== undefined) return HttpResponse.json(previous);
-    const balanceBefore = input.drawType === 'normal' ? current.normalDraws : current.goldenDraws;
+    const balanceBefore = input.packType === 'normal' ? current.normalPacks : current.goldenPacks;
     const grant: AdminRewardGrant = {
       ...input,
+      unit: 'pack',
       userId,
       balanceBefore,
       balanceAfter: balanceBefore + input.count,
@@ -307,9 +308,9 @@ export const adminMockHandlers = [
     };
     state.rewards[userId] = {
       ...current,
-      ...(input.drawType === 'normal'
-        ? { normalDraws: grant.balanceAfter }
-        : { goldenDraws: grant.balanceAfter }),
+      ...(input.packType === 'normal'
+        ? { normalPacks: grant.balanceAfter }
+        : { goldenPacks: grant.balanceAfter }),
       grants: [grant, ...current.grants],
     };
     return HttpResponse.json(grant);

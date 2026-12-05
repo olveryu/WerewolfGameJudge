@@ -308,7 +308,7 @@ appTest.describe('Visual — signed-in pages', () => {
 
   appTest('gacha', async ({ app }) => {
     await gotoWithRetry(app.page, '/gacha');
-    await expect(app.page.getByTestId(TESTIDS.screenHeaderTitle)).toHaveText('扭蛋抽奖');
+    await expect(app.page.getByTestId(TESTIDS.screenHeaderTitle)).toHaveText('卡包');
     await expectPage(app.page, 'gacha');
   });
 
@@ -407,7 +407,7 @@ async function enterWerewolfNightFixtureRoom(page: Page, fixture: RoomFixture): 
 }
 
 test.describe('Visual — fixed-data screens', () => {
-  test('gacha five-draw pack', async ({ page }) => {
+  test('gacha pack result', async ({ page }) => {
     await suppressVersionAnnouncement(page);
     await gotoWithRetry(page, '/__bench/gacha-result');
     await expect(page.getByTestId(TESTIDS.gachaResultBenchRoot)).toBeAttached();

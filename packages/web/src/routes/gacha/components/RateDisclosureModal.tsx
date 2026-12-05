@@ -1,29 +1,84 @@
 import './RateDisclosureModal.css';
 
+import { GAME_REGISTRY } from '@game-judge/game-engine/games/registry';
+import { GAME_TYPES } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import {
+  DAILY_COMPLETION_GOLDEN_PACKS,
+  DAILY_LOGIN_NORMAL_PACKS,
+  GAME_NORMAL_PACKS,
+  getMvpGoldenPacks,
   GOLDEN_RATES,
+  LEVEL_UP_GOLDEN_PACKS,
+  MVP_LARGE_GAME_HUMAN_PLAYERS,
+  MVP_MIN_HUMAN_PLAYERS,
   NORMAL_RATES,
-  PITY_THRESHOLD,
+  PACK_FLOOR,
+  PACK_SIZE,
   type Rarity,
   SHARD_VALUES,
+  WELCOME_PACKS,
 } from '@game-judge/game-engine/product/rewards';
 
 import { InfoSheet } from '@/components/InfoSheet';
 import { RARITY_VISUAL } from '@/config/rarityVisual';
-import IconInformationCircleOutline from '~icons/ion/information-circle-outline';
+import { DAILY_TARGET_SOURCE_TEXT } from '@/features/gacha/packRewardCopy';
+import { gameDisplayName } from '@/games/catalog';
 import IconSparkles from '~icons/ion/sparkles';
 import IconStar from '~icons/ion/star';
 
 const COLUMNS: readonly Rarity[] = ['mythic', 'legendary', 'epic', 'rare', 'common'];
 
-/** Ticket count columns of the ticket source table. */
-const DRAW_COUNTS = [1, 2, 3, 4, 5] as const;
+/**
+ * Which game needs how many finishes for its daily golden pack, from each production game's
+ * registered reward policy: flat games by their `dailyCompletionTarget` (catalog order within a
+ * count), and games that settle on their own (werewolf) as having no daily target.
+ */
+function dailyTargetLines(): readonly string[] {
+  const byTarget = new Map<number, string[]>();
+  const untargeted: string[] = [];
+  for (const gameType of GAME_TYPES) {
+    const { isProduction, rewards } = GAME_REGISTRY[gameType];
+    if (!isProduction) continue;
+    if (rewards.policy === 'flat') {
+      const names = byTarget.get(rewards.dailyCompletionTarget) ?? [];
+      names.push(gameDisplayName(gameType));
+      byTarget.set(rewards.dailyCompletionTarget, names);
+    } else if (rewards.policy === 'levelRoll') {
+      untargeted.push(gameDisplayName(gameType));
+    }
+  }
+  const lines = [...byTarget]
+    .toSorted(([a], [b]) => a - b)
+    .map(([target, names]) => `${target} 局：${names.join('、')}`);
+  return untargeted.length === 0 ? lines : [...lines, `${untargeted.join('、')}不计`];
+}
 
-/** Per-game and daily normal ticket probabilities (%), matching the engine's `rollNormalDraws` weights. */
-const NORMAL_DRAW_PROBS = [30, 35, 20, 10, 5] as const;
+interface PackSource {
+  readonly source: string;
+  /** Lines under the source naming its terms. */
+  readonly details?: readonly string[];
+  readonly packs: string;
+}
 
-/** Level-up golden ticket probabilities (%), matching the engine's `rollGoldenDraws` weights. */
-const GOLDEN_DRAW_PROBS = [35, 35, 18, 8, 4] as const;
+/** The ways to earn packs, as the engine's earning policy (`earnings.ts`) grants them. */
+const PACK_SOURCES: readonly PackSource[] = [
+  { source: '每局结束', packs: `普通卡包 ×${GAME_NORMAL_PACKS}` },
+  { source: '每日登录', packs: `普通卡包 ×${DAILY_LOGIN_NORMAL_PACKS}` },
+  { source: '升级', packs: `黄金卡包 ×${LEVEL_UP_GOLDEN_PACKS}` },
+  {
+    source: DAILY_TARGET_SOURCE_TEXT,
+    details: dailyTargetLines(),
+    packs: `黄金卡包 ×${DAILY_COMPLETION_GOLDEN_PACKS}`,
+  },
+  {
+    source: `狼人杀 MVP（${MVP_MIN_HUMAN_PLAYERS} 名真人起）`,
+    packs: `黄金卡包 ×${getMvpGoldenPacks(MVP_MIN_HUMAN_PLAYERS)} · ${MVP_LARGE_GAME_HUMAN_PLAYERS} 人及以上 ×${getMvpGoldenPacks(MVP_LARGE_GAME_HUMAN_PLAYERS)}`,
+  },
+  {
+    source: '新账号',
+    packs: `普通卡包 ×${WELCOME_PACKS.normalPacks} · 黄金卡包 ×${WELCOME_PACKS.goldenPacks}`,
+  },
+];
 
 interface RateDisclosureModalProps {
   open: boolean;
@@ -43,7 +98,7 @@ function RarityHeaderRow() {
   );
 }
 
-/** The draw rate, shard conversion, ticket source, and pity disclosure. */
+/** The per-card rates of each pack, the shard conversion, the pack sources and the pack floor. */
 export function RateDisclosureModal({ open, onClose }: RateDisclosureModalProps) {
   return (
     <InfoSheet
@@ -55,7 +110,12 @@ export function RateDisclosureModal({ open, onClose }: RateDisclosureModalProps)
       testId="gacha-rate-modal"
     >
       <div className="rate-modal">
-        <table className="rate-table" aria-label="抽奖概率">
+        <p className="rate-summary">
+          每包 {PACK_SIZE} 张，包内保底：普通卡包至少 1 张{RARITY_VISUAL[PACK_FLOOR.normal].label}
+          以上，黄金卡包至少 1 张{RARITY_VISUAL[PACK_FLOOR.golden].label}以上
+        </p>
+        <h3 className="rate-section-title">每张卡的概率</h3>
+        <table className="rate-table" aria-label="每张卡的概率">
           <thead>
             <RarityHeaderRow />
           </thead>
@@ -63,7 +123,7 @@ export function RateDisclosureModal({ open, onClose }: RateDisclosureModalProps)
             <tr>
               <th scope="row">
                 <IconSparkles aria-hidden className="rate-row-icon" />
-                普通
+                普通卡包
               </th>
               {COLUMNS.map((rarity) => (
                 <td key={rarity}>{NORMAL_RATES[rarity]}%</td>
@@ -72,7 +132,7 @@ export function RateDisclosureModal({ open, onClose }: RateDisclosureModalProps)
             <tr data-golden="true">
               <th scope="row">
                 <IconStar aria-hidden className="rate-row-icon" />
-                黄金
+                黄金卡包
               </th>
               {COLUMNS.map((rarity) => (
                 <td key={rarity}>{GOLDEN_RATES[rarity]}%</td>
@@ -96,47 +156,27 @@ export function RateDisclosureModal({ open, onClose }: RateDisclosureModalProps)
           </tbody>
         </table>
 
-        <h3 className="rate-section-title">券获取概率</h3>
-        <table className="rate-table" aria-label="券获取概率">
-          <thead>
-            <tr>
-              <td />
-              {DRAW_COUNTS.map((count) => (
-                <th key={count} scope="col">
-                  {count}张
-                </th>
+        <h3 className="rate-section-title">卡包获取</h3>
+        {/* A container: below its width each source stacks over its packs (`responsive-table`). */}
+        <div className="rate-sources-region">
+          <table className="rate-table rate-sources" aria-label="卡包获取">
+            <tbody>
+              {PACK_SOURCES.map(({ source, details, packs }) => (
+                <tr key={source}>
+                  <th scope="row">
+                    {source}
+                    {details?.map((line) => (
+                      <span key={line} className="rate-source-detail">
+                        {line}
+                      </span>
+                    ))}
+                  </th>
+                  <td>{packs}</td>
+                </tr>
               ))}
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row">
-                <span className="rate-row-label">
-                  普通<span className="rate-row-sub">每局/每日</span>
-                </span>
-              </th>
-              {NORMAL_DRAW_PROBS.map((percent, index) => (
-                <td key={DRAW_COUNTS[index]}>{percent}%</td>
-              ))}
-            </tr>
-            <tr data-golden="true">
-              <th scope="row">
-                <span className="rate-row-label">
-                  黄金<span className="rate-row-sub">升级获得</span>
-                </span>
-              </th>
-              {GOLDEN_DRAW_PROBS.map((percent, index) => (
-                <td key={DRAW_COUNTS[index]}>{percent}%</td>
-              ))}
-            </tr>
-          </tbody>
-        </table>
-
-        <h3 className="rate-section-title">规则</h3>
-        <p className="rate-rule">
-          <IconInformationCircleOutline aria-hidden className="rate-rule-icon" />
-          {PITY_THRESHOLD} 次保底：普通抽保底稀有，黄金抽保底史诗
-        </p>
+            </tbody>
+          </table>
+        </div>
       </div>
     </InfoSheet>
   );

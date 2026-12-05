@@ -12,7 +12,7 @@ describe('MvpSelectionModal', () => {
   it('selects a single candidate locally and submits only on confirmation', () => {
     const onSelect = vi.fn().mockResolvedValue(undefined);
     const props = {
-      selection: { participants, goldenDraws: 0, onSelect },
+      selection: { participants, goldenPacks: 0, onSelect },
       isSubmitting: false,
       onClose: vi.fn(),
     };
@@ -42,7 +42,7 @@ describe('MvpSelectionModal', () => {
     const onClose = vi.fn();
     render(
       <MvpSelectionModal
-        selection={{ participants, goldenDraws: 0, onSelect }}
+        selection={{ participants, goldenPacks: 0, onSelect }}
         isSubmitting={false}
         onClose={onClose}
       />,

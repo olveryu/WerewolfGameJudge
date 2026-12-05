@@ -286,7 +286,7 @@ class ApiError extends Error {
 - 无模块级可变状态；`ApiClient` 实例由 `ServiceContext` 注入，测试直接构造。
 - 401 处理：一次 `ensureFresh()` 后重发一次；仍 401 → `ApiError(kind:'http', status:401, reason:'AUTH_EXPIRED')`。
 - 非 JSON 的 2xx、JSON 不符合 `decode` → `kind:'contract'`（fail fast，不是业务错误）。
-- `room/command` 的 `idempotent: true`（commandId receipt 保证）；抽卡等非幂等端点 `idempotent: false`。
+- `room/command` 的 `idempotent: true`（commandId receipt 保证）；开卡包等非幂等端点 `idempotent: false`。
 
 ### 3.6 `PlatformEnvironment`
 

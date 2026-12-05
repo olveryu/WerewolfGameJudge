@@ -1,16 +1,19 @@
 /**
  * Gacha feature routes.
  *
- * GET  /api/gacha/status   -- query current draw ticket counts + pity counters + shard balance
- * POST /api/gacha/draw     -- execute draw (deduct ticket + roll + unlock/shards + history)
- * POST /api/gacha/exchange -- exchange shards for a specific item
+ * GET  /api/gacha/status       -- unopened normal/golden packs + shard balance
+ * POST /api/gacha/open         -- open exactly one pack (pack off the balance + 5 cards + history)
+ * POST /api/gacha/draw         -- retired ticket-era draw: replays a committed draw, otherwise 410
+ * POST /api/gacha/daily-reward -- daily login reward: one normal pack
+ * POST /api/gacha/exchange     -- exchange shards for a specific item
  *
- * Transactional: draw/exchange commit ledger, history, and stats in one D1 batch; daily-reward
+ * Transactional: open/exchange commit ledger, history, and stats in one D1 batch; daily-reward
  * uses userStats.version OCC. Version conflicts retry up to MAX_GACHA_OCC_ATTEMPTS times.
  *
  * @throws Per-route error codes:
- * - POST /gacha/draw -- 400 NO_STATS | 400 INSUFFICIENT_DRAWS | 409 CONFLICT (OCC exhausted)
- * - POST /gacha/daily-reward -- 400 NO_STATS | 400 COOLDOWN_NOT_MET | 409 CONFLICT
+ * - POST /gacha/open -- 400 NO_STATS | 400 INSUFFICIENT_PACKS | 409 CONFLICT (OCC exhausted)
+ * - POST /gacha/draw -- 409 CONFLICT | 410 GONE (no committed draw under that key)
+ * - POST /gacha/daily-reward -- 409 CONFLICT
  * - POST /gacha/exchange -- 400 INVALID_ITEM | 400 NO_STATS | 400 INSUFFICIENT_SHARDS |
  *     400 ALREADY_OWNED | 409 CONFLICT
  *
@@ -20,20 +23,18 @@
 
 import { secureRng } from '@game-judge/game-engine/platform/random';
 import {
-  type GachaDrawResponse,
-  type GachaDrawResultItem,
+  DAILY_LOGIN_NORMAL_PACKS,
+  type GachaCard,
   type GachaExchangeResponse,
+  type GachaOpenResponse,
+  openPack,
   parseGachaDailyRewardResponse,
-  parseGachaDrawResponse,
   parseGachaExchangeResponse,
+  parseGachaLegacyDrawResponse,
+  parseGachaOpenResponse,
   parseGachaStatus,
   parseUnlockedRewardIds,
-  PITY_THRESHOLD,
-  type Rarity,
   REWARD_POOL_BY_ID,
-  rollNormalDraws,
-  rollRarity,
-  selectReward,
   SHARD_COSTS,
 } from '@game-judge/game-engine/product/rewards';
 import { and, eq, sql } from 'drizzle-orm';
@@ -47,20 +48,25 @@ import { parseCanonicalIsoTimestampMs } from '../../platform/time/canonicalIsoTi
 import { userStats } from '../account/dbSchema';
 import { requireAuth, requireNonAnonymous } from '../auth/tokenAuth';
 import {
-  commitGachaDraw,
   commitGachaExchange,
-  type GachaDrawHistoryEntry,
+  commitGachaOpen,
+  type GachaCardHistoryEntry,
   readGachaReplay,
 } from './mutationLedger';
-import { dailyRewardSchema, gachaDrawSchema, shardExchangeSchema } from './schemas';
+import {
+  dailyRewardSchema,
+  gachaLegacyDrawSchema,
+  gachaOpenSchema,
+  shardExchangeSchema,
+} from './schemas';
 
 const log = createLogger('gacha');
 
-/** Gacha system routes (draws / daily reward / unlocks). */
+/** Gacha system routes (packs / daily reward / exchange). */
 export const gachaRoutes = new Hono<AppEnv>();
 
 /**
- * Middleware chain for gacha mutations (draw / daily reward / exchange):
+ * Middleware chain for gacha mutations (open / daily reward / exchange):
  * authenticated non-anonymous principals only — guest accounts do not
  * accumulate growth or rewards (see `requireNonAnonymous`).
  */
@@ -76,10 +82,8 @@ gachaRoutes.get('/gacha/status', requireAuth, async (c) => {
 
   const stats = await db
     .select({
-      normalDraws: userStats.normalDraws,
-      goldenDraws: userStats.goldenDraws,
-      normalPity: userStats.normalPity,
-      goldenPity: userStats.goldenPity,
+      normalPacks: userStats.normalPacks,
+      goldenPacks: userStats.goldenPacks,
       shards: userStats.shards,
       unlockedItems: userStats.unlockedItems,
     })
@@ -89,27 +93,16 @@ gachaRoutes.get('/gacha/status', requireAuth, async (c) => {
 
   if (!stats) {
     return c.json(
-      parseGachaStatus({
-        normalDraws: 0,
-        goldenDraws: 0,
-        normalPity: 0,
-        goldenPity: 0,
-        shards: 0,
-        unlockedCount: 0,
-      }),
+      parseGachaStatus({ normalPacks: 0, goldenPacks: 0, shards: 0, unlockedCount: 0 }),
     );
   }
 
-  const unlockedItems = parseUnlockedRewardIds(stats.unlockedItems);
-
   return c.json(
     parseGachaStatus({
-      normalDraws: stats.normalDraws,
-      goldenDraws: stats.goldenDraws,
-      normalPity: stats.normalPity,
-      goldenPity: stats.goldenPity,
+      normalPacks: stats.normalPacks,
+      goldenPacks: stats.goldenPacks,
       shards: stats.shards,
-      unlockedCount: unlockedItems.length,
+      unlockedCount: parseUnlockedRewardIds(stats.unlockedItems).length,
     }),
   );
 });
@@ -117,42 +110,34 @@ gachaRoutes.get('/gacha/status', requireAuth, async (c) => {
 /** Max OCC attempts for one gacha mutation. */
 const MAX_GACHA_OCC_ATTEMPTS = 3;
 
-/** POST /api/gacha/draw */
-gachaRoutes.post('/gacha/draw', ...mutationAuth, jsonBody(gachaDrawSchema), async (c) => {
+/** POST /api/gacha/open -- open exactly one pack */
+gachaRoutes.post('/gacha/open', ...mutationAuth, jsonBody(gachaOpenSchema), async (c) => {
   const db = createDb(c.env.DB);
   const userId = c.var.userId;
-  const { drawType, count, idempotencyKey } = c.req.valid('json');
-  const requestJson = JSON.stringify({ drawType, count });
-  log.info('draw request', { userId, drawType, count });
-  if (count > PITY_THRESHOLD) {
-    // Phase 1 still serves the ten-draws of old clients and their replays; phase 2
-    // tightens the schema once this has logged nothing for 24h.
-    log.warn('legacy multi-draw count', { userId, drawType, count });
-  }
+  const { packType, idempotencyKey } = c.req.valid('json');
+  const requestJson = JSON.stringify({ packType });
+  log.info('open request', { userId, packType });
 
   const cached = await readGachaReplay(c.env.DB, {
     userId,
     key: idempotencyKey,
-    operation: 'draw',
+    operation: 'open',
     requestJson,
-    decodeResponse: parseGachaDrawResponse,
+    decodeResponse: parseGachaOpenResponse,
   });
   if (cached.kind === 'conflict') {
     return c.json({ success: false, reason: 'CONFLICT' }, 409);
   }
   if (cached.kind === 'replay') {
-    log.info('draw idempotent hit', { userId, idempotencyKey });
+    log.info('open idempotent hit', { userId, idempotencyKey });
     return c.json(cached.response);
   }
 
   for (let attempt = 0; attempt < MAX_GACHA_OCC_ATTEMPTS; attempt++) {
-    // 1. Read current stats (including version for OCC)
     const stats = await db
       .select({
-        normalDraws: userStats.normalDraws,
-        goldenDraws: userStats.goldenDraws,
-        normalPity: userStats.normalPity,
-        goldenPity: userStats.goldenPity,
+        normalPacks: userStats.normalPacks,
+        goldenPacks: userStats.goldenPacks,
         unlockedItems: userStats.unlockedItems,
         version: userStats.version,
       })
@@ -165,116 +150,111 @@ gachaRoutes.post('/gacha/draw', ...mutationAuth, jsonBody(gachaDrawSchema), asyn
       return c.json({ success: false, reason: 'NO_STATS' }, 400);
     }
 
-    // 2. Check sufficient tickets
-    const availableTickets = drawType === 'golden' ? stats.goldenDraws : stats.normalDraws;
-    if (availableTickets < count) {
-      log.warn('insufficient draws', {
-        userId,
-        drawType,
-        available: availableTickets,
-        requested: count,
-      });
-      return c.json({ success: false, reason: 'INSUFFICIENT_DRAWS' }, 400);
+    const available = packType === 'golden' ? stats.goldenPacks : stats.normalPacks;
+    if (available < 1) {
+      log.warn('insufficient packs', { userId, packType, available });
+      return c.json({ success: false, reason: 'INSUFFICIENT_PACKS' }, 400);
     }
 
-    // 3. Parse existing unlocked items
-    const unlockedIds = parseUnlockedRewardIds(stats.unlockedItems);
-    const unlockedSet = new Set(unlockedIds);
-
-    let currentPity = drawType === 'golden' ? stats.goldenPity : stats.normalPity;
-    const results: GachaDrawResultItem[] = [];
-    const historyEntries: GachaDrawHistoryEntry[] = [];
-
-    let totalShardsAwarded = 0;
+    const unlockedSet = new Set(parseUnlockedRewardIds(stats.unlockedItems));
+    const dealt = openPack(packType, unlockedSet, secureRng);
     const now = new Date().toISOString();
-
-    // 4. Execute draws
-    for (let i = 0; i < count; i++) {
-      const randomValue = secureRng() * 100;
-      const { rarity, pityReset, pityForced } = rollRarity(drawType, currentPity, randomValue);
-
-      const result = selectReward(rarity, unlockedSet, secureRng);
-      const { reward, isDuplicate, shardsAwarded } = result;
-
-      if (!isDuplicate) {
-        unlockedSet.add(reward.id);
-      }
-      totalShardsAwarded += shardsAwarded;
-
-      results.push({
-        rarity,
-        rewardType: reward.type,
-        rewardId: reward.id,
-        isNew: !isDuplicate,
-        isPityTriggered: pityForced,
-        isDuplicate,
-        shardsAwarded,
+    const cards: GachaCard[] = [];
+    const historyEntries: GachaCardHistoryEntry[] = [];
+    let totalShardsAwarded = 0;
+    dealt.forEach((card, index) => {
+      if (!card.isDuplicate) unlockedSet.add(card.reward.id);
+      totalShardsAwarded += card.shardsAwarded;
+      cards.push({
+        rarity: card.rarity,
+        rewardType: card.reward.type,
+        rewardId: card.reward.id,
+        isNew: !card.isDuplicate,
+        isPityTriggered: card.isPityTriggered,
+        isDuplicate: card.isDuplicate,
+        shardsAwarded: card.shardsAwarded,
       });
-
       historyEntries.push({
         id: crypto.randomUUID(),
-        drawType,
-        rarity,
-        rewardType: reward.type,
-        rewardId: reward.id,
-        pityCount: currentPity,
-        isPityTriggered: pityForced ? 1 : 0,
-        isDuplicate: isDuplicate ? 1 : 0,
-        shardsAwarded,
+        rarity: card.rarity,
+        rewardType: card.reward.type,
+        rewardId: card.reward.id,
+        pityCount: index,
+        isPityTriggered: card.isPityTriggered ? 1 : 0,
+        isDuplicate: card.isDuplicate ? 1 : 0,
+        shardsAwarded: card.shardsAwarded,
         createdAt: now,
       });
+    });
 
-      currentPity = pityReset ? 0 : currentPity + 1;
-    }
-
-    const updatedItems = JSON.stringify([...unlockedSet]);
-    const response: GachaDrawResponse = parseGachaDrawResponse({
-      results,
+    const response: GachaOpenResponse = parseGachaOpenResponse({
+      packId: idempotencyKey,
+      packType,
+      cards,
       totalShardsAwarded,
       remaining: {
-        normalDraws: drawType === 'normal' ? availableTickets - count : stats.normalDraws,
-        goldenDraws: drawType === 'golden' ? availableTickets - count : stats.goldenDraws,
+        normalPacks: packType === 'normal' ? available - 1 : stats.normalPacks,
+        goldenPacks: packType === 'golden' ? available - 1 : stats.goldenPacks,
       },
     });
-    const committed = await commitGachaDraw(c.env.DB, {
+    const committed = await commitGachaOpen(c.env.DB, {
       userId,
       requestJson,
       key: idempotencyKey,
-      drawType,
+      packType,
       expectedVersion: stats.version,
-      count,
-      nextPity: currentPity,
-      unlockedItemsJson: updatedItems,
+      unlockedItemsJson: JSON.stringify([...unlockedSet]),
       shardsAwarded: totalShardsAwarded,
       historyEntries,
       response,
-      decodeResponse: parseGachaDrawResponse,
+      decodeResponse: parseGachaOpenResponse,
     });
     if (committed.kind === 'conflict') {
       return c.json({ success: false, reason: 'CONFLICT' }, 409);
     }
     if (committed.kind === 'miss') continue;
 
-    const rarities: Rarity[] = committed.response.results.map(
-      (result: GachaDrawResultItem): Rarity => result.rarity,
-    );
-    log.info('draw success', {
+    log.info('open success', {
       userId,
-      drawType,
-      count,
-      rarities,
-      pityForcedCount: committed.response.results.filter((result) => result.isPityTriggered).length,
+      packType,
+      packId: committed.response.packId,
+      rarities: committed.response.cards.map((card) => card.rarity),
+      floorRaised: committed.response.cards.some((card) => card.isPityTriggered),
       totalShardsAwarded: committed.response.totalShardsAwarded,
     });
     return c.json(committed.response);
   }
 
-  // All retries exhausted -- concurrent conflict persisted
-  log.error('OCC retries exhausted', { userId, drawType, count });
+  log.error('OCC retries exhausted', { userId, packType });
   return c.json({ success: false, reason: 'CONFLICT' }, 409);
 });
 
-/** POST /api/gacha/daily-reward -- daily login reward: claim normal draws + 1 golden draw */
+/**
+ * POST /api/gacha/draw -- retired with draw tickets. Phase 1 replays a draw committed before the
+ * pack migration so an old client's pending operation can settle; any other request is 410.
+ */
+gachaRoutes.post('/gacha/draw', ...mutationAuth, jsonBody(gachaLegacyDrawSchema), async (c) => {
+  const userId = c.var.userId;
+  const { drawType, count, idempotencyKey } = c.req.valid('json');
+  const cached = await readGachaReplay(c.env.DB, {
+    userId,
+    key: idempotencyKey,
+    operation: 'draw',
+    requestJson: JSON.stringify({ drawType, count }),
+    decodeResponse: parseGachaLegacyDrawResponse,
+  });
+  if (cached.kind === 'conflict') {
+    return c.json({ success: false, reason: 'CONFLICT' }, 409);
+  }
+  if (cached.kind === 'replay') {
+    log.info('legacy draw replayed', { userId, drawType, count, idempotencyKey });
+    return c.json(cached.response);
+  }
+  log.warn('legacy draw after packs', { userId, drawType, count, idempotencyKey });
+  return c.json({ success: false, reason: 'GONE' }, 410);
+});
+
+/** POST /api/gacha/daily-reward -- daily login reward: one normal pack */
 gachaRoutes.post('/gacha/daily-reward', ...mutationAuth, jsonBody(dailyRewardSchema), async (c) => {
   const db = createDb(c.env.DB);
   const userId = c.var.userId;
@@ -284,7 +264,6 @@ gachaRoutes.post('/gacha/daily-reward', ...mutationAuth, jsonBody(dailyRewardSch
       .select({
         lastLoginRewardAt: userStats.lastLoginRewardAt,
         version: userStats.version,
-        updatedAt: userStats.updatedAt,
       })
       .from(userStats)
       .where(eq(userStats.userId, userId))
@@ -292,14 +271,12 @@ gachaRoutes.post('/gacha/daily-reward', ...mutationAuth, jsonBody(dailyRewardSch
 
     // ── No stats row yet -> exactly one concurrent request creates and claims it ──
     if (!stats) {
-      const dailyDraws = rollNormalDraws();
       const claimedAt = new Date().toISOString();
       const inserted = await db
         .insert(userStats)
         .values({
           userId,
-          normalDraws: dailyDraws,
-          goldenDraws: 1,
+          normalPacks: DAILY_LOGIN_NORMAL_PACKS,
           lastLoginRewardAt: claimedAt,
           updatedAt: claimedAt,
         })
@@ -307,11 +284,11 @@ gachaRoutes.post('/gacha/daily-reward', ...mutationAuth, jsonBody(dailyRewardSch
         .returning({ userId: userStats.userId });
 
       if (inserted.length === 1) {
+        log.info('daily reward claimed', { userId, normalPacksAdded: DAILY_LOGIN_NORMAL_PACKS });
         return c.json(
           parseGachaDailyRewardResponse({
             claimed: true,
-            normalDrawsAdded: dailyDraws,
-            goldenDrawsAdded: 1,
+            normalPacksAdded: DAILY_LOGIN_NORMAL_PACKS,
           }),
         );
       }
@@ -333,13 +310,11 @@ gachaRoutes.post('/gacha/daily-reward', ...mutationAuth, jsonBody(dailyRewardSch
       }
     }
 
-    // ── OCC update: +N normalDraws + 1 goldenDraw, set lastLoginRewardAt, bump version ──
-    const dailyDraws = rollNormalDraws();
+    // ── OCC update: + one normal pack, set lastLoginRewardAt, bump version ──
     const updated = await db
       .update(userStats)
       .set({
-        normalDraws: sql`${userStats.normalDraws} + ${dailyDraws}`,
-        goldenDraws: sql`${userStats.goldenDraws} + 1`,
+        normalPacks: sql`${userStats.normalPacks} + ${DAILY_LOGIN_NORMAL_PACKS}`,
         lastLoginRewardAt: new Date().toISOString(),
         version: sql`${userStats.version} + 1`,
         updatedAt: sql`datetime('now')`,
@@ -351,12 +326,9 @@ gachaRoutes.post('/gacha/daily-reward', ...mutationAuth, jsonBody(dailyRewardSch
       continue;
     }
 
+    log.info('daily reward claimed', { userId, normalPacksAdded: DAILY_LOGIN_NORMAL_PACKS });
     return c.json(
-      parseGachaDailyRewardResponse({
-        claimed: true,
-        normalDrawsAdded: dailyDraws,
-        goldenDrawsAdded: 1,
-      }),
+      parseGachaDailyRewardResponse({ claimed: true, normalPacksAdded: DAILY_LOGIN_NORMAL_PACKS }),
     );
   }
 

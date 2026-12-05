@@ -10,8 +10,8 @@
  * - __tests__/ test files
  * - *.test.ts / *.test.tsx
  * - *.stories.tsx Storybook files
- * - Gacha decoration in features/gacha/machine/ and features/gacha/pack/ (drawn after the
- *   server's result, never deciding it)
+ * - Card-pack decoration in features/gacha/pack/ (drawn after the server's result, never
+ *   deciding it)
  * - Examples in comments/doc strings
  */
 
@@ -28,8 +28,6 @@ const ALLOWED_PATTERNS = [
   '**/*.test.tsx',
   // Storybook
   '**/*.stories.tsx',
-  // Visual decoration (pure UI animation, no impact on game logic)
-  '**/features/gacha/machine/**',
   // The card pack's look, ash and tear noise: drawn after the result, never deciding it
   '**/features/gacha/pack/**',
 ];

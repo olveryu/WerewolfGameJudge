@@ -26,11 +26,11 @@
 //#end
 | 7   | 配置项（Config 字段与默认值） | TODO(gameplay) |
 //#cap businessStats
-| 8   | 结算与奖励口径（flat / levelRoll 策略、经验/抽奖公式与资格） | TODO(gameplay) |
+| 8   | 结算与奖励口径（flat / levelRoll 策略、经验/卡包公式与资格） | TODO(gameplay) |
 //#end
 //#cap !businessStats
 //#cap completion
-| 8   | 结算与奖励口径（注册表 rewards 三数） | TODO(gameplay) |
+| 8   | 结算与奖励口径（注册表 rewards 两数：经验、每日局数目标；每局卡包为平台统一的 `GAME_NORMAL_PACKS`） | TODO(gameplay) |
 //#end
 //#cap !completion
 | 8   | 结算与奖励口径 | 无：特征声明 `rewards=none`，终局不产生 completion 结算、不发奖励；TODO(gameplay) 记录批准理由 |
@@ -56,7 +56,7 @@
 | 词语供应 | `wordSupply=__GAME_FEATURE_WORD_SUPPLY__` | 非 `none` 时要求完成供应模式对应的 workflow/部署接线。 |
 | 机器人 | `bots=__GAME_FEATURE_BOTS__` | `enabled`：补机器人、主持人接管及身份游戏的机器人身份处理；`none` 时命令词表、Worker schema 与客户端都不含机器人。 |
 | 战绩 | `stats=__GAME_FEATURE_STATS__` | `enabled`：completion v2 载荷、统计表、迁移与战绩面板；`none` 时都不生成。开启战绩必须同时有奖励结算。 |
-| 奖励 | `rewards=__GAME_FEATURE_REWARDS__` | `flat`：终局 completion 结算与注册表奖励三数；`none` 时不产生 completion 结算。 |
+| 奖励 | `rewards=__GAME_FEATURE_REWARDS__` | `flat`：终局 completion 结算与注册表奖励两数（经验、每日局数目标）；`none` 时不产生 completion 结算。 |
 
 常规游戏都声明机器人、战绩与奖励开启；只有设计明确不需要时才声明 `none`，并在第 1 节记录批准理由。
 
@@ -109,7 +109,7 @@ TODO(gameplay):设计过程中出现分歧或拿不准的口径逐条登记，�
   如果按轮结算，必须明确轮数与总局数/头像解锁口径，并修改 UI 标签和单位。
 - 人数门槛使用本游戏最少人数常量；过滤前的真人名单计数，游客计人数、机器人不计，
   作者过滤随后执行。需要冻结名单的玩法必须在状态中记录，不按终局活跃座位猜算。
-- 奖励策略明确选择 flat / levelRoll 并确认数值；骨架的 flat 与三数不是已批准设计。
+- 奖励策略明确选择 flat / levelRoll 并确认数值；骨架的 flat 与两数不是已批准设计。
 - 每个玩法指标明确事实来源、操作归属（含房主接管机器人）、累加规则、单位、分子/
   分母/零分母、时间起点和精度；不累加平均值，不从缺失历史猜算零值。
 - 确定历史回填或不回填、未采集字段如何表达，以及当前 state/payload 严格解析与 D1 迁移策略；游戏 state 不加版本或读时迁移。

@@ -55,7 +55,7 @@ export function useAutoClaimDailyReward() {
         if (session === null || authService.getAuthSession() !== session) return;
         if (data.claimed) {
           toast.success('每日登录奖励', {
-            description: `获得 ${data.normalDrawsAdded} 次普通抽 + ${data.goldenDrawsAdded} 次黄金抽！`,
+            description: `获得 ${data.normalPacksAdded} 个普通卡包`,
           });
         }
       },

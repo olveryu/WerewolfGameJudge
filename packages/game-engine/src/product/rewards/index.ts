@@ -1,4 +1,4 @@
-/** Product reward catalog, collection queries, draw policy, and cosmetic reveal policy. */
+/** Product reward catalog, collection queries, card-pack policy, and cosmetic reveal policy. */
 
 export {
   AVATAR_IDS,
@@ -35,30 +35,40 @@ export {
   TOTAL_UNLOCKABLE_COUNT,
 } from './catalog';
 export {
-  DAILY_COMPLETION_GOLDEN_DRAWS,
+  DAILY_COMPLETION_GOLDEN_PACKS,
+  DAILY_LOGIN_NORMAL_PACKS,
   GAME_COMPLETION_REWARDS,
-  getMvpGoldenDraws,
-  rollGoldenDraws,
-  rollNormalDraws,
+  GAME_NORMAL_PACKS,
+  getMvpGoldenPacks,
+  LEVEL_UP_GOLDEN_PACKS,
+  MVP_LARGE_GAME_HUMAN_PLAYERS,
+  MVP_MIN_HUMAN_PLAYERS,
+  WELCOME_PACKS,
 } from './earnings';
 export {
-  type DrawType,
   GOLDEN_RATES,
-  LEGACY_MULTI_DRAW,
   NORMAL_RATES,
-  PITY_THRESHOLD,
+  openPack,
+  PACK_FLOOR,
+  PACK_SIZE,
+  type PackCard,
+  type PackType,
   rollRarity,
   selectReward,
 } from './gacha';
 export {
+  type GachaCard,
   type GachaDailyRewardResponse,
-  type GachaDrawResponse,
-  type GachaDrawResultItem,
   type GachaExchangeResponse,
+  type GachaLegacyDrawResponse,
+  type GachaOpenResponse,
+  type GachaPackCounts,
   type GachaStatus,
+  LEGACY_DRAW_MAX_COUNT,
   parseGachaDailyRewardResponse,
-  parseGachaDrawResponse,
   parseGachaExchangeResponse,
+  parseGachaLegacyDrawResponse,
+  parseGachaOpenResponse,
   parseGachaStatus,
 } from './gachaContracts';
 export { type PetSelection, resolveRandomPet } from './randomPet';
