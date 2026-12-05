@@ -117,13 +117,16 @@ describe('useSeatGeometry', () => {
     expect(calls.log).toEqual(['mount', 'dispose:after-stop']);
   });
 
-  it('ignores a resize that reaches a seat already removed from the page', () => {
+  it('does not align when a resize callback is invoked for a seat already removed from the page', () => {
     const calls: Calls = { log: [], align: vi.fn() };
     const view = render(<Seat calls={calls} />);
     const late = seatObserver().callback;
     view.unmount();
 
-    // The watch skips a tile that has left the document, whichever source reports it.
+    // Invoked by hand after unmount: a real observer delivers nothing once disconnected, so this
+    // pins the connected-and-visible guard itself, not the race. The real gap (DOM removed, passive
+    // cleanup not yet run) is pinned at the watch level by `watchSeatGeometry.test.ts`
+    // ("skips a resize reported for a tile that has left the document").
     late();
     expect(calls.align).toHaveBeenCalledTimes(1);
   });
