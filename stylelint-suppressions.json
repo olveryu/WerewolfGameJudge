@@ -100,11 +100,6 @@
       "count": 4
     }
   },
-  "packages/web/src/routes/gacha/components/TenResultOverlay.css": {
-    "csstools/value-no-unknown-custom-properties": {
-      "count": 1
-    }
-  },
   "packages/web/src/games/werewolf/screens/ConfigScreen/ConfigScreen.css": {
     "scale-unlimited/declaration-strict-value": {
       "count": 2

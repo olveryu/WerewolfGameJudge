@@ -5,6 +5,10 @@
  * 并在这里登记（例如 `import example from '../../../../../../assets/avatars/web/example.webp'`）；
  * `getBoardRolePortraits` 只返回公开板子上可能出现的身份，绝不读玩家的秘密分配。
  * 进房间时由共享 `useRoomImagePreload` 一次预加载（见 `use__GAME_PASCAL__RoomState`）。
+ * 立绘定稿后，再像其他游戏一样导出
+ * `__GAME_UPPER___ROLE_PORTRAIT_IMAGES = rolePortraitPool('__GAME_ID__', …_ROLE_IMAGE_MAP)`，
+ * 把 `packages/web/src/games/catalog.ts` 本游戏条目生成的 `rolePortraits: []` 换成它：扭蛋
+ * 卡包封面从那里抽。占位图期间保持 `[]`，免得卡包抽到空白立绘（该字段必填，不会漏）。
  */
 //#cap identityViewing
 import {

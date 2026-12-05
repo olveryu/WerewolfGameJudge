@@ -1,4 +1,4 @@
-/** The one role-portrait image: role cards, the encyclopedia and night steps. */
+/** The one role-portrait image: role cards, the encyclopedia, night steps and the gacha pack. */
 import './RolePortrait.css';
 
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
@@ -10,6 +10,14 @@ export interface RolePortraitImage {
   readonly gameType: GameType;
   readonly roleId: string;
   readonly url: string;
+}
+
+/** Every portrait in a game's role → art map: the game's pool for the gacha pack's cover. */
+export function rolePortraitPool(
+  gameType: GameType,
+  imageByRole: Readonly<Record<string, string>>,
+): readonly RolePortraitImage[] {
+  return Object.entries(imageByRole).map(([roleId, url]) => ({ gameType, roleId, url }));
 }
 
 /** Logs a role portrait that failed to load: the one failure record for every portrait image. */
@@ -35,7 +43,8 @@ export function RolePortrait({
   testId,
 }: {
   readonly image: RolePortraitImage;
-  readonly size: 'md' | 'lg' | 'card';
+  /** `fill`: the width of the box the caller places it in (the gacha pack's cover). */
+  readonly size: 'md' | 'lg' | 'card' | 'fill';
   readonly testId?: string;
 }) {
   return (

@@ -35,13 +35,14 @@ import {
 import { ResidentSceneLayer } from '@/features/product/components/ResidentPreview';
 import { loadClientProductUi } from '@/features/product/loadClientProductUi';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
+import { getRewardDisplayName } from '@/features/product/model/rewardDisplayName';
 import { showAlert } from '@/utils/alert';
 import { getUserFacingMessage, isExpectedError } from '@/utils/errorUtils';
 import { gachaLog } from '@/utils/logger';
 import IconCheckmarkCircle from '~icons/ion/checkmark-circle';
 import IconDiamondOutline from '~icons/ion/diamond-outline';
 
-import { getRewardDisplayName, RewardPreview } from '../gacha/components/RewardPreview';
+import { RewardPreview } from '../gacha/components/RewardPreview';
 
 const PREVIEW_SIZE = 56;
 const REWARD_TYPE_OF_TAB: Readonly<Record<CosmeticTab, RewardType>> = {

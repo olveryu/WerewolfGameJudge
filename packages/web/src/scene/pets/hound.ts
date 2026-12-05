@@ -78,7 +78,7 @@ export const houndPet: DecorationSpec = {
         variantCount: TAIL_VARIANTS,
         mode: 'stacked',
         cyclesPerLoop: TAIL_CYCLES_PER_LOOP,
-        art: tailArt,
+        ...tailArt,
       },
     ]),
   ],

@@ -53,7 +53,7 @@ function wingMorph(collection: 'ocean' | 'ink'): DecorationNode {
     durationMs: LOOP_MS,
     variantCount: WING_VARIANTS,
     mode: 'stacked',
-    art: morphPaths(
+    ...morphPaths(
       (k) => [wingPath(collection, k / WING_VARIANTS)],
       collection === 'ocean' ? colors.primary : colors.pearl,
       { color: colors.dark, width: 2 },

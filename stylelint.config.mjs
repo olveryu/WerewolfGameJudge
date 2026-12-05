@@ -25,7 +25,7 @@ const TOKEN_SHEET = 'packages/web/src/theme/tokens.css';
  * Custom properties the app publishes from TypeScript, read from their sources: on the document
  * root at start-up (`--color-*`, `--report-*`, `--avatar-corner-ratio`, the script-timed
  * `--duration-*`) and on the gacha pages'
- * roots (`--gacha-*`, `GACHA_PALETTE_VARS`).
+ * roots (`--gacha-*`, `GACHA_PALETTE_VARS` and the pack opening's `applyPackPalette`).
  */
 async function publishedProperties() {
   const jiti = createJiti(import.meta.url, {
@@ -40,9 +40,10 @@ async function publishedProperties() {
   applyColorTokens(root);
   applyAvatarShapeTokens(root);
   applyMotionTokens(root);
-  const { GACHA_PALETTE_VARS } = await jiti.import(
-    './packages/web/src/routes/gacha/gachaPalette.ts',
+  const { applyPackPalette, GACHA_PALETTE_VARS } = await jiti.import(
+    './packages/web/src/features/gacha/gachaPalette.ts',
   );
+  applyPackPalette(root);
   Object.assign(customProperties, GACHA_PALETTE_VARS);
   return { customProperties };
 }

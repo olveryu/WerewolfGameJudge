@@ -1,5 +1,7 @@
 import './DrawButton.css';
 
+import { PITY_THRESHOLD } from '@game-judge/game-engine/product/rewards';
+
 import { Pressable } from '@/components/Pressable';
 import IconSparkles from '~icons/ion/sparkles';
 import IconStar from '~icons/ion/star';
@@ -9,7 +11,7 @@ interface DrawButtonProps {
   disabled: boolean;
   onPress: () => void;
   golden?: boolean;
-  /** Draws a multi-pull will make when fewer than 10 tickets remain. */
+  /** Tickets left: a multi-pull makes this many draws when fewer than a full pack remain. */
   multiPullCount?: number;
   reducedMotion: boolean;
   /** False while the app is in the background: the shimmer stops. */
@@ -48,7 +50,7 @@ export function DrawButton({
           <span className="draw-button-note">券不足</span>
         ) : (
           multiPullCount !== undefined &&
-          multiPullCount < 10 && (
+          multiPullCount < PITY_THRESHOLD && (
             <span className="draw-button-note" data-partial="true">
               仅剩 {multiPullCount} 抽
             </span>

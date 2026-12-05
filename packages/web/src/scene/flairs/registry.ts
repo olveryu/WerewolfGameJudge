@@ -5,8 +5,6 @@
  */
 import { type FlairId, SEAT_FLAIR_IDS } from '@game-judge/game-engine/product/rewards';
 
-import type { DecorationSpec } from '@/scene/decoration';
-
 import { amberDropFlair } from './amberDrop';
 import { arcticWindFlair } from './arcticWind';
 import { ashCloudFlair } from './ashCloud';
@@ -24,6 +22,7 @@ import { eclipseRingFlair } from './eclipseRing';
 import { emberGlowFlair } from './emberGlow';
 import { fireflyFlair } from './firefly';
 import { fireRingFlair } from './fireRing';
+import type { FlairSpec } from './flairSpec';
 import { flowerBloomFlair } from './flowerBloom';
 import { forestLeafFlair } from './forestLeaf';
 import { frostAuraFlair } from './frostAura';
@@ -136,10 +135,10 @@ const HAND_CRAFTED_FLAIRS = {
   stormSurge: stormSurgeFlair,
   ashCloud: ashCloudFlair,
   lunarFrost: lunarFrostFlair,
-} satisfies Partial<Record<FlairId, DecorationSpec>>;
+} satisfies Partial<Record<FlairId, FlairSpec>>;
 
-function buildFlairRegistry(): ReadonlyMap<FlairId, DecorationSpec> {
-  const handCrafted: Partial<Record<FlairId, DecorationSpec>> = HAND_CRAFTED_FLAIRS;
+function buildFlairRegistry(): ReadonlyMap<FlairId, FlairSpec> {
+  const handCrafted: Partial<Record<FlairId, FlairSpec>> = HAND_CRAFTED_FLAIRS;
   return new Map(
     SEAT_FLAIR_IDS.map((id) => {
       const spec = handCrafted[id] ?? GENERATED_FLAIR_SPECS.get(id);
@@ -155,4 +154,4 @@ function buildFlairRegistry(): ReadonlyMap<FlairId, DecorationSpec> {
 }
 
 /** Every catalog flair's decoration, keyed by flair id. */
-export const FLAIR_SPECS: ReadonlyMap<FlairId, DecorationSpec> = buildFlairRegistry();
+export const FLAIR_SPECS: ReadonlyMap<FlairId, FlairSpec> = buildFlairRegistry();

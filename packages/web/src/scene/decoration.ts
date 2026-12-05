@@ -154,6 +154,12 @@ export interface MorphNode extends LoopTiming {
   /** Integer number of variant cycles per loop; defaults to 1. */
   cyclesPerLoop?: number;
   art: MorphArt;
+  /**
+   * The shape as SVG at the loop's start, for a decoration's static still
+   * (`scene/decorationStill.ts`): pets and frames, whose stills are drawn, declare it; flairs
+   * and entrances, whose stills are baked, do not.
+   */
+  still?: SvgArt;
 }
 
 /**

@@ -9,35 +9,49 @@ describe('gachaProbability', () => {
     it.each(['normal', 'golden'] as const)(
       'resets %s pity on mythic and keeps its boundary exclusive',
       (drawType) => {
-        const mythicRate = drawType === 'normal' ? 0.2 : 0.5;
-        expect(rollRarity(drawType, 5, 0)).toEqual({ rarity: 'mythic', pityReset: true });
-        expect(rollRarity(drawType, 9, mythicRate - 0.001)).toEqual({
+        const mythicRate = drawType === 'normal' ? 0.15 : 0.4;
+        expect(rollRarity(drawType, 2, 0)).toEqual({
           rarity: 'mythic',
           pityReset: true,
+          pityForced: false,
+        });
+        expect(rollRarity(drawType, PITY_THRESHOLD - 1, mythicRate - 0.001)).toEqual({
+          rarity: 'mythic',
+          pityReset: true,
+          pityForced: false,
         });
         expect(rollRarity(drawType, 0, mythicRate).rarity).toBe('legendary');
       },
     );
 
+    it('rate tables sum to 100', () => {
+      const sum = (rates: Readonly<Record<Rarity, number>>) =>
+        Object.values(rates).reduce((total, rate) => total + rate, 0);
+      expect(sum(NORMAL_RATES)).toBeCloseTo(100, 10);
+      expect(sum(GOLDEN_RATES)).toBeCloseTo(100, 10);
+    });
+
     it('should return correct rarity boundaries for normal draw', () => {
       expect(rollRarity('normal', 0, 0).rarity).toBe('mythic');
-      expect(rollRarity('normal', 0, 2.6).rarity).toBe('legendary');
-      expect(rollRarity('normal', 0, 2.7).rarity).toBe('epic');
-      expect(rollRarity('normal', 0, 6.6).rarity).toBe('epic');
-      expect(rollRarity('normal', 0, 6.7).rarity).toBe('rare');
-      expect(rollRarity('normal', 0, 16.6).rarity).toBe('rare');
-      expect(rollRarity('normal', 0, 16.7).rarity).toBe('common');
+      expect(rollRarity('normal', 0, 0.15).rarity).toBe('legendary');
+      expect(rollRarity('normal', 0, 2.14).rarity).toBe('legendary');
+      expect(rollRarity('normal', 0, 2.15).rarity).toBe('epic');
+      expect(rollRarity('normal', 0, 5.64).rarity).toBe('epic');
+      expect(rollRarity('normal', 0, 5.65).rarity).toBe('rare');
+      expect(rollRarity('normal', 0, 13.64).rarity).toBe('rare');
+      expect(rollRarity('normal', 0, 13.65).rarity).toBe('common');
       expect(rollRarity('normal', 0, 99.9).rarity).toBe('common');
     });
 
     it('should return correct rarity boundaries for golden draw', () => {
       expect(rollRarity('golden', 0, 0).rarity).toBe('mythic');
-      expect(rollRarity('golden', 0, 5.4).rarity).toBe('legendary');
-      expect(rollRarity('golden', 0, 5.5).rarity).toBe('epic');
-      expect(rollRarity('golden', 0, 13.4).rarity).toBe('epic');
-      expect(rollRarity('golden', 0, 13.5).rarity).toBe('rare');
-      expect(rollRarity('golden', 0, 33.4).rarity).toBe('rare');
-      expect(rollRarity('golden', 0, 33.5).rarity).toBe('common');
+      expect(rollRarity('golden', 0, 0.4).rarity).toBe('legendary');
+      expect(rollRarity('golden', 0, 4.39).rarity).toBe('legendary');
+      expect(rollRarity('golden', 0, 4.4).rarity).toBe('epic');
+      expect(rollRarity('golden', 0, 10.89).rarity).toBe('epic');
+      expect(rollRarity('golden', 0, 10.9).rarity).toBe('rare');
+      expect(rollRarity('golden', 0, 28.89).rarity).toBe('rare');
+      expect(rollRarity('golden', 0, 28.9).rarity).toBe('common');
     });
 
     it('normal distribution should match rates within 1% over 100k trials', () => {
@@ -80,7 +94,7 @@ describe('gachaProbability', () => {
       expect(Math.abs((counts.common / N) * 100 - GOLDEN_RATES.common)).toBeLessThan(1);
     });
 
-    it('normal pity at count=9 should never return common', () => {
+    it('normal pity at count=4 should never return common', () => {
       for (let i = 0; i < 1000; i++) {
         const val = (i / 1000) * 100;
         const { rarity, pityReset } = rollRarity('normal', PITY_THRESHOLD - 1, val);
@@ -113,7 +127,7 @@ describe('gachaProbability', () => {
       expect(counts.common).toBe(0);
     });
 
-    it('golden pity at count=9 should never return common or rare', () => {
+    it('golden pity at count=4 should never return common or rare', () => {
       for (let i = 0; i < 1000; i++) {
         const val = (i / 1000) * 100;
         const { rarity, pityReset } = rollRarity('golden', PITY_THRESHOLD - 1, val);
@@ -149,24 +163,65 @@ describe('gachaProbability', () => {
     });
 
     it('normal: rolling rare resets pity', () => {
-      const { pityReset } = rollRarity('normal', 5, 10); // rare range
+      const { pityReset } = rollRarity('normal', 2, 10); // rare range
       expect(pityReset).toBe(true);
     });
 
     it('normal: rolling common does not reset pity', () => {
-      const { pityReset } = rollRarity('normal', 5, 50); // common range
+      const { pityReset } = rollRarity('normal', 2, 50); // common range
       expect(pityReset).toBe(false);
     });
 
     it('golden: rolling rare does not reset pity', () => {
-      const { pityReset } = rollRarity('golden', 5, 20); // rare range
+      const { pityReset } = rollRarity('golden', 2, 20); // rare range
       expect(pityReset).toBe(false);
     });
 
     it('golden: rolling epic resets pity', () => {
-      const { pityReset } = rollRarity('golden', 5, 6);
+      const { pityReset } = rollRarity('golden', 2, 6);
       expect(pityReset).toBe(true);
     });
+
+    it.each([
+      ['normal', 50, 'rare'],
+      ['golden', 50, 'epic'],
+    ] as const)('%s: a pity draw raised to the floor is pityForced', (drawType, roll, floor) => {
+      expect(rollRarity(drawType, PITY_THRESHOLD - 1, roll)).toEqual({
+        rarity: floor,
+        pityReset: true,
+        pityForced: true,
+      });
+    });
+
+    it.each(['normal', 'golden'] as const)(
+      '%s: a natural pity-tier roll resets pity but is not pityForced',
+      (drawType) => {
+        // 5 is epic in both tables: at or above either pool's floor.
+        for (const pity of [0, PITY_THRESHOLD - 1]) {
+          expect(rollRarity(drawType, pity, 5)).toEqual({
+            rarity: 'epic',
+            pityReset: true,
+            pityForced: false,
+          });
+        }
+      },
+    );
+
+    it.each([4, 5, 9])(
+      'a stored count %i (old threshold, deploy window) is a pity draw and resets',
+      (pity) => {
+        expect(rollRarity('normal', pity, 99)).toEqual({
+          rarity: 'rare',
+          pityReset: true,
+          pityForced: true,
+        });
+        expect(rollRarity('golden', pity, 99)).toEqual({
+          rarity: 'epic',
+          pityReset: true,
+          pityForced: true,
+        });
+      },
+    );
 
     it('fails fast for invalid pity or random input', () => {
       expect(() => rollRarity('normal', -1, 50)).toThrow('[FAIL-FAST]');

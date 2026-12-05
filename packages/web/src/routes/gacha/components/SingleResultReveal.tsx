@@ -1,21 +1,23 @@
 import './gachaResult.css';
 import './SingleResultReveal.css';
 
-import type { Rarity, RewardType } from '@game-judge/game-engine/product/rewards';
+import type { Rarity } from '@game-judge/game-engine/product/rewards';
 import { useRef } from 'react';
 
 import { AppDialog } from '@/components/AppDialog';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import { RARITY_VISUAL } from '@/config/rarityVisual';
+import { GACHA_PALETTE_VARS } from '@/features/gacha/gachaPalette';
+import { REWARD_TYPE_LABELS } from '@/features/gacha/rewardTypeLabels';
 import type { DrawResultItem } from '@/features/gacha/services/gachaApi';
 import { ResidentSceneLayer } from '@/features/product/components/ResidentPreview';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
+import { getRewardDisplayName } from '@/features/product/model/rewardDisplayName';
 import { withAlpha } from '@/theme/colorUtils';
 import IconClose from '~icons/ion/close';
 
-import { GACHA_PALETTE_VARS } from '../gachaPalette';
-import { getRewardDisplayName, RewardPreview } from './RewardPreview';
+import { RewardPreview } from './RewardPreview';
 
 const PREVIEW_SIZES: Readonly<Record<Rarity, number>> = {
   mythic: 140,
@@ -40,15 +42,6 @@ const CARD_GLOWS: Readonly<Record<Rarity, { blur: number; alpha: number } | null
   rare: { blur: 16, alpha: 0.2 },
   epic: { blur: 24, alpha: 0.3 },
   legendary: { blur: 40, alpha: 0.3 },
-};
-
-const REWARD_TYPE_LABELS: Readonly<Record<RewardType, string>> = {
-  avatar: '头像',
-  frame: '头像框',
-  seatFlair: '座位装饰',
-  seatAnimation: '入座动画',
-  nameStyle: '名称样式',
-  roleRevealEffect: '翻牌特效',
 };
 
 interface SingleResultRevealProps {

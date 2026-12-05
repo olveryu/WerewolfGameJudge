@@ -51,6 +51,8 @@ export function throneArrival(): EntranceSpec {
   return {
     id: 'throneArrival',
     completeMs: progress.endMs,
+    // Baked still: the avatar sits on the fading throne.
+    thumbFraction: 0.64,
     settleMs: progress.endMs,
     clip: 'rounded',
     avatar: (ms, size) => {
@@ -122,12 +124,17 @@ function collectionStroke(
   return { d: `M${x - 5} -10 L${x - 15} 28 L${x + 4} 52 L${x - 10} 78 L${x} 110`, width: 15 };
 }
 
-function collectionArrival(id: string, collection: MythicCollection): EntranceSpec {
+function collectionArrival(
+  id: string,
+  collection: MythicCollection,
+  thumbFraction: number,
+): EntranceSpec {
   const colors = MYTHIC_COLLECTION_COLORS[collection];
   const progress = progressTrack();
   const formedAt = (ms: number) => clamp01((progress.at(ms) - 0.15) / 0.65);
   return {
     id,
+    thumbFraction,
     completeMs: progress.endMs,
     settleMs: progress.endMs,
     clip: 'rounded',
@@ -170,6 +177,6 @@ function collectionArrival(id: string, collection: MythicCollection): EntranceSp
   };
 }
 
-export const wovenArrival = (): EntranceSpec => collectionArrival('wovenArrival', 'astral');
-export const tidalArrival = (): EntranceSpec => collectionArrival('tidalArrival', 'ocean');
-export const inkArrival = (): EntranceSpec => collectionArrival('inkArrival', 'ink');
+export const wovenArrival = (): EntranceSpec => collectionArrival('wovenArrival', 'astral', 0.5);
+export const tidalArrival = (): EntranceSpec => collectionArrival('tidalArrival', 'ocean', 0.54);
+export const inkArrival = (): EntranceSpec => collectionArrival('inkArrival', 'ink', 0.54);

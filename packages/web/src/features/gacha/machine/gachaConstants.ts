@@ -15,10 +15,7 @@
   DROPPING: 5,
   AUTO_OPEN_WAIT: 6,
   SINGLE_REVEALING: 7,
-  MULTI_GATE_OPEN: 8,
-  MULTI_DROPPING: 9,
-  MULTI_OPENING: 10,
-  DONE: 11,
+  DONE: 8,
 } as const;
 
 // ─── Physics ────────────────────────────────────────────────────────────
@@ -29,7 +26,6 @@ export const FRICTION = 0.985;
 export const NUM_BALLS = 28;
 export const BALL_R = 14;
 export const BALL_R_SINGLE = 18;
-export const BALL_R_MULTI = 16;
 export const COLLISION_PASSES = 3;
 export const TUMBLE_DURATION = 2.2;
 export const SETTLE_DURATION = 0.4;

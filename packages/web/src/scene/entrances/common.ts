@@ -447,6 +447,31 @@ const PATTERNS: Readonly<Record<string, Template>> = {
   bloom,
 };
 
+/**
+ * Where each pattern's baked still is taken (`EntranceSpec.thumbFraction`): the frame where the
+ * avatar shows and the effect is still on, picked from the 10–90% candidate sheets. A pattern
+ * absent here keeps `ENTRANCE_THUMB_FRACTION` (bloom is on at 60%).
+ */
+const THUMB_FRACTION_BY_PATTERN: Readonly<Record<string, number>> = {
+  // Motion and glow patterns finish early: by 60% the avatar sits plain on the plate.
+  fade: 0.3,
+  slideUp: 0.3,
+  slideDown: 0.2,
+  zoomIn: 0.2,
+  zoomOut: 0.15,
+  spin: 0.3,
+  flip: 0.2,
+  blur: 0.2,
+  spiral: 0.3,
+  shatter: 0.4,
+  // The ring is still out around the avatar.
+  bounce: 0.5,
+  pop: 0.5,
+  portal: 0.5,
+  // The user asked for about 70% (2026-12-04); at 70% the bolt has mostly gone, 65% keeps it.
+  lightning: 0.65,
+};
+
 /** `<pattern><Colour>Enter`, e.g. `slideUpTealEnter`. */
 const GENERATED_ID =
   /^([a-z][A-Za-z]*?)(Red|Orange|Amber|Green|Teal|Blue|Indigo|Purple|Pink|Gray)Enter$/;
@@ -475,12 +500,15 @@ export function generatedEntrance(id: string): EntranceSpec {
   let spec = generated.get(id);
   if (!spec) {
     const match = GENERATED_ID.exec(id);
-    const template = match ? PATTERNS[match[1]!] : undefined;
+    const pattern = match?.[1];
+    const template = pattern === undefined ? undefined : PATTERNS[pattern];
     const colour = match?.[2];
-    if (!template || colour === undefined || !isColourName(colour)) {
+    if (pattern === undefined || !template || colour === undefined || !isColourName(colour)) {
       throw new Error(`"${id}" is not a generated seat entrance`);
     }
-    spec = template(id, FLAIR_PALETTE[COLOUR_KEYS[colour]]);
+    const built = template(id, FLAIR_PALETTE[COLOUR_KEYS[colour]]);
+    const thumbFraction = THUMB_FRACTION_BY_PATTERN[pattern];
+    spec = thumbFraction === undefined ? built : { ...built, thumbFraction };
     generated.set(id, spec);
   }
   return spec;

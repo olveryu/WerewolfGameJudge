@@ -106,27 +106,45 @@ interface MorphStroke {
   join?: 'round';
 }
 
+/** A morph of variant paths: its Pixi art and the SVG still of variant 0. */
+export interface PathMorph {
+  art: MorphArt;
+  still: SvgArt;
+}
+
 /** Morph art drawing variant paths (`paths(k)`) in viewBox units, filled and/or stroked. */
 export function morphPaths(
   paths: (k: number) => readonly string[],
   fill: string | null,
   stroke: MorphStroke | null,
   viewBox = PET_VIEWBOX,
-): MorphArt {
-  return (context, k, size) => {
-    const unit = applyViewBox(context, size, viewBox);
-    for (const d of paths(k)) {
-      context.path(svgPath(d));
-      if (fill) context.fill(fill);
-      if (stroke) {
-        context.stroke({
-          color: stroke.color,
-          width: stroke.width * unit,
-          cap: stroke.cap ?? 'butt',
-          join: stroke.join ?? 'miter',
-          miterLimit: 4,
-        });
+): PathMorph {
+  const strokeAttrs = stroke
+    ? ` stroke="${stroke.color}" stroke-width="${stroke.width}" stroke-linecap="${stroke.cap ?? 'butt'}" ` +
+      `stroke-linejoin="${stroke.join ?? 'miter'}" stroke-miterlimit="4"`
+    : '';
+  return {
+    art: (context, k, size) => {
+      const unit = applyViewBox(context, size, viewBox);
+      for (const d of paths(k)) {
+        context.path(svgPath(d));
+        if (fill) context.fill(fill);
+        if (stroke) {
+          context.stroke({
+            color: stroke.color,
+            width: stroke.width * unit,
+            cap: stroke.cap ?? 'butt',
+            join: stroke.join ?? 'miter',
+            miterLimit: 4,
+          });
+        }
       }
-    }
+    },
+    still: petSvg(
+      paths(0)
+        .map((d) => `<path d="${d}" fill="${fill ?? 'none'}"${strokeAttrs}/>`)
+        .join(''),
+      viewBox,
+    ),
   };
 }

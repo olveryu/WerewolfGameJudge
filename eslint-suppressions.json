@@ -45,6 +45,11 @@
       "count": 8
     }
   },
+  "packages/web/src/features/gacha/gachaPalette.ts": {
+    "@typescript-eslint/no-restricted-types": {
+      "count": 1
+    }
+  },
   "packages/web/src/features/gacha/machine/CapsuleMachine.tsx": {
     "@typescript-eslint/no-restricted-types": {
       "count": 1
@@ -372,19 +377,6 @@
   "packages/web/src/routes/gacha/components/SingleResultReveal.tsx": {
     "no-restricted-syntax": {
       "count": 3
-    }
-  },
-  "packages/web/src/routes/gacha/components/TenResultOverlay.tsx": {
-    "@typescript-eslint/no-restricted-types": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 8
-    }
-  },
-  "packages/web/src/routes/gacha/gachaPalette.ts": {
-    "@typescript-eslint/no-restricted-types": {
-      "count": 1
     }
   },
   "packages/web/src/routes/games/GamePickerPage.tsx": {

@@ -823,8 +823,8 @@ for (const scenario of FEATURE_SCENARIOS) {
     assert.ok(
       clientCatalog.includes(
         scenario.features.stats === 'enabled'
-          ? '  demoproto: { home: demoprotoHome, AccountStats: DemoprotoStatsPanel },'
-          : '  demoproto: { home: demoprotoHome },',
+          ? '  demoproto: { home: demoprotoHome, AccountStats: DemoprotoStatsPanel, rolePortraits: [] },'
+          : '  demoproto: { home: demoprotoHome, rolePortraits: [] },',
       ),
     );
     const clientModules = readFixture(root, 'packages/web/src/games/clientModules.tsx');

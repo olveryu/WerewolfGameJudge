@@ -26,6 +26,8 @@ vi.mock('@/features/product/components/ResidentPreview', () => ({
 }));
 vi.mock('@/routes/gacha/components/RewardPreview', () => ({
   RewardPreview: () => null,
+}));
+vi.mock('@/features/product/model/rewardDisplayName', () => ({
   getRewardDisplayName: (_productUi: unknown, _type: string, id: string) => id,
 }));
 

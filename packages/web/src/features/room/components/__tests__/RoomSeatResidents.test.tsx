@@ -8,7 +8,7 @@ import { createRef, Suspense } from 'react';
 
 import { RoomSeatResidents } from '@/features/room/components/RoomSeatScene';
 import type { DecorationSpec } from '@/scene/decoration';
-import { ENTRANCE_REPLAY_DELAY_MS } from '@/scene/entrance';
+import { ENTRANCE_REPLAY_DELAY_MS, ROOM_ENTRANCE_EFFECT_SCALE } from '@/scene/entrance';
 import type { ResidentDecorations } from '@/scene/residentDecorations';
 import type { SceneStage } from '@/scene/stage';
 import type { EntranceCallbacks } from '@/scene/stageEntrance';
@@ -20,7 +20,7 @@ interface FakeHandle {
 
 const stage = vi.hoisted(() => ({
   decorations: [] as FakeHandle[],
-  entrance: null as { callbacks: EntranceCallbacks; plays: number } | null,
+  entrance: null as { callbacks: EntranceCallbacks; plays: number; effectScale: number } | null,
 }));
 
 vi.mock('@/scene/sceneStagePromise', () => {
@@ -37,8 +37,8 @@ vi.mock('@/scene/sceneStagePromise', () => {
         destroy: () => {},
       };
     },
-    mountEntrance: (_spec, _host, callbacks) => {
-      const entrance = { callbacks, plays: 0 };
+    mountEntrance: (_spec, _host, callbacks, effectScale) => {
+      const entrance = { callbacks, plays: 0, effectScale };
       stage.entrance = entrance;
       return {
         setGeometry: () => {},
@@ -102,6 +102,7 @@ function mountSeat() {
           hostRef={host}
           avatarRef={avatar}
           ghostHostRef={ghosts}
+          entranceEffectScale={ROOM_ENTRANCE_EFFECT_SCALE}
         />
       </Suspense>
     </div>,
@@ -126,6 +127,7 @@ describe('RoomSeatResidents entrance interplay', () => {
       mountSeat();
     });
     await waitFor(() => expect(stage.entrance?.plays).toBe(1));
+    expect(stage.entrance?.effectScale).toBe(1);
     expect(suspendedIds()).toEqual({ ironForge: false, fireRing: true, tarot: true });
 
     vi.useFakeTimers();

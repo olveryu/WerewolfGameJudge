@@ -3,6 +3,9 @@ playwright-report/
 test-results/
 test-results-visual/
 playwright-report-visual/
+# Reward-thumb bake candidates and logs (scripts/reward-thumbs)
+reward-thumbs-out/
+test-results-thumbs/
 coverage/
 .scene-baselines/
 .catalogue-reports/

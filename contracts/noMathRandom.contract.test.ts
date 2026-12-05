@@ -11,6 +11,8 @@
  * - *.test.ts / *.test.tsx
  * - *.stories.tsx Storybook files
  * - Visual decoration in RoleRevealEffects/ (particles, displacement, etc.)
+ * - Gacha decoration in features/gacha/machine/ and features/gacha/pack/ (drawn after the
+ *   server's result, never deciding it)
  * - Examples in comments/doc strings
  */
 
@@ -30,6 +32,8 @@ const ALLOWED_PATTERNS = [
   // Visual decoration (pure UI animation, no impact on game logic)
   '**/RoleRevealEffects/**',
   '**/features/gacha/machine/**',
+  // The card pack's look, ash and tear noise: drawn after the result, never deciding it
+  '**/features/gacha/pack/**',
 ];
 
 // Directories to scan

@@ -1230,14 +1230,16 @@ class SceneStage implements EntranceHost {
 
   /**
    * Mounts a seat entrance, idle until `play()`. `callbacks.onError` receives failures found
-   * after mounting; the caller surfaces them.
+   * after mounting; the caller surfaces them. `effectScale` magnifies the effect layers only
+   * (reward still bakes; see `MountedEntrance`).
    */
   mountEntrance(
     spec: EntranceSpec,
     host: HTMLElement,
     callbacks: EntranceCallbacks,
+    effectScale: number,
   ): EntranceHandle {
-    const entrance = new MountedEntrance(spec, callbacks, this);
+    const entrance = new MountedEntrance(spec, callbacks, this, effectScale);
     entrance.container.zIndex = ENTRANCE_Z_INDEX;
     this.layerFor(host).addChild(entrance.container);
     this.entrances.add(entrance);

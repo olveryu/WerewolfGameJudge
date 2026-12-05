@@ -5,7 +5,7 @@
  * under a picture, or painted over by the stage's own copy of a flat avatar mark (see
  * `AvatarCoverage`). Entrances stay mounted between plays, idle and without frames.
  */
-import { AlphaFilter, Container, Graphics, GraphicsContext, Sprite, type Texture } from 'pixi.js';
+import { AlphaFilter, Container, Graphics, GraphicsContext, Sprite, Texture } from 'pixi.js';
 
 import type {
   AvatarCoverage,
@@ -50,6 +50,26 @@ export interface EntranceHandle {
   destroy(): void;
 }
 
+/**
+ * Draws one effect layer at `elapsedMs` into `context` and returns its group opacity (1 for a
+ * plain art layer); a fully transparent group draws nothing. The stage and the reward stills'
+ * drift gate both paint through it.
+ */
+function paintEntranceLayer(
+  layer: EntranceLayer,
+  context: GraphicsContext,
+  elapsedMs: number,
+  size: number,
+): number {
+  if (typeof layer === 'function') {
+    layer(context, elapsedMs, size);
+    return 1;
+  }
+  const alpha = clampOpacity(layer.groupOpacity(elapsedMs));
+  if (alpha > 0) layer.draw(context, elapsedMs, size);
+  return alpha;
+}
+
 /** One effect layer: a context redrawn per frame, optionally composited as a group. */
 class LayerView {
   readonly context = new GraphicsContext();
@@ -67,14 +87,9 @@ class LayerView {
   draw(elapsedMs: number, size: number): void {
     const { layer, context, filter } = this;
     context.clear();
-    if (typeof layer === 'function') {
-      layer(context, elapsedMs, size);
-      return;
-    }
-    const alpha = clampOpacity(layer.groupOpacity(elapsedMs));
+    const alpha = paintEntranceLayer(layer, context, elapsedMs, size);
     this.view.visible = alpha > 0;
     if (filter) filter.alpha = alpha;
-    if (alpha > 0) layer.draw(context, elapsedMs, size);
   }
 
   destroy(): void {
@@ -101,11 +116,20 @@ export class MountedEntrance implements EntranceHandle {
   /** Ticker time of the play's first frame. */
   private startMs: number | null = null;
 
+  /**
+   * @param effectScale Magnifies both effect layers about the square's centre, the avatar and
+   *   its cover untouched: 1 in rooms; a reward still's bake passes the spec's
+   *   `thumbEffectScale` (see `scripts/reward-thumbs/`).
+   */
   constructor(
     private readonly spec: EntranceSpec,
     private readonly callbacks: EntranceCallbacks,
     private readonly host: EntranceHost,
+    private readonly effectScale: number,
   ) {
+    if (!(effectScale > 0)) {
+      throw new Error(`Seat entrance "${spec.id}": effect scale ${effectScale} is not positive`);
+    }
     this.beneath = spec.beneath ? new LayerView(spec.beneath) : null;
     this.above = spec.above ? new LayerView(spec.above) : null;
     this.container.addChild(this.clip);
@@ -124,6 +148,11 @@ export class MountedEntrance implements EntranceHandle {
     );
     const radius = this.spec.clip === 'rounded' ? geometry.cornerRadius : 0;
     this.clip.clear().roundRect(0, 0, geometry.size, geometry.size, radius).fill(0xffffff);
+    const offset = (geometry.size * (1 - this.effectScale)) / 2;
+    for (const layer of [this.beneath, this.above]) {
+      layer?.view.scale.set(this.effectScale);
+      layer?.view.position.set(offset, offset);
+    }
     if (this.beneath) this.setCoverage(geometry.coverage);
   }
 
@@ -230,4 +259,46 @@ export class MountedEntrance implements EntranceHandle {
     this.cover.addChild(shape);
     this.coverageReady = true;
   }
+}
+
+/** Keys that number objects in creation order: they change with test order, not the picture. */
+const UNSTABLE_KEYS = new Set(['uid', '_uid', 'id', '_resourceId', 'destroyed']);
+
+/**
+ * A graphics context's recorded instructions as plain data: numbers rounded (float noise must
+ * not churn the digest), textures and GPU-side objects dropped (a still draws flat colour), and
+ * shared references written once.
+ */
+function plainData(value: unknown, seen: WeakSet<object>): unknown {
+  if (typeof value === 'number') return Math.round(value * 1000) / 1000;
+  if (typeof value === 'string' || typeof value === 'boolean' || value === null) return value;
+  if (typeof value !== 'object') return null;
+  if (seen.has(value)) return '#';
+  seen.add(value);
+  if (Array.isArray(value)) return value.map((item: unknown) => plainData(item, seen));
+  if (value instanceof Texture) return 'texture';
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => !UNSTABLE_KEYS.has(key))
+      .map(([key, item]) => [key, plainData(item, seen)]),
+  );
+}
+
+/**
+ * An effect layer's picture at `atMs` as data: the graphics instructions it records (and, for a
+ * group, its opacity), read without a renderer. The reward stills' drift gate digests it.
+ */
+export function recordEntranceLayer(
+  layer: EntranceLayer | undefined,
+  atMs: number,
+  size: number,
+): unknown {
+  if (layer === undefined) return null;
+  const context = new GraphicsContext();
+  const picture = {
+    opacity: paintEntranceLayer(layer, context, atMs, size),
+    instructions: plainData(context.instructions, new WeakSet()),
+  };
+  context.destroy();
+  return picture;
 }
