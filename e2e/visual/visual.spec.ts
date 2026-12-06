@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
 import { expect, type Locator, type Page, test as baseTest } from '@playwright/test';
 
+import type { WerewolfPublicStats } from '../../packages/game-engine/src/games/werewolf/public';
 import { UNDERCOVER_TEST_WORD_PAIR } from '../../packages/web/src/test-utils/undercoverState';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { IDENTITY_REVEAL_TIMELINE } from '../../packages/web/src/theme/motion';
@@ -56,10 +58,12 @@ import {
  *
  * Anything drawn from random data is hidden: avatars (seeded by a random
  * anonymous user id) and toasts by the screenshot stylesheet, the room title
- * (random room code) by a mask. Screens whose
- * content is random in a real game (dealt roles, words, draws) are drawn from
- * fixed fixtures instead: the gacha result on its bench page, room screens from
- * engine-built states served over the room socket (`room-fixtures.ts`).
+ * (random room code) and the settings email (a per-run address) by a mask.
+ * Screens whose content is random in a real game (dealt roles, words, draws)
+ * are drawn from fixed fixtures instead: the gacha result on its bench page,
+ * room screens from engine-built states served over the room socket
+ * (`room-fixtures.ts`). Data released by time (werewolf camp statistics, shown
+ * two hours after a game ends) is answered with a fixed HTTP response.
  */
 
 /**
@@ -102,10 +106,11 @@ const GALLERY_BLOCKS = [
 ] as const;
 
 /**
- * Masks for values drawn from random data on an app page: the room title carries the code.
+ * Masks for values drawn from random data on an app page: the room title carries the code, the
+ * settings email line a per-run address.
  */
 function randomRegions(page: Page): Locator[] {
-  return [page.getByTestId(TESTIDS.roomHeaderTitle)];
+  return [page.getByTestId(TESTIDS.roomHeaderTitle), page.getByTestId(TESTIDS.settingsEmail)];
 }
 
 /** Hides what varies run to run on app pages: avatars and transient toasts (see the file). */
@@ -295,6 +300,13 @@ test.describe('Visual — signed-out entry', () => {
   });
 });
 
+/** Fixed werewolf camp counts for the settings 战绩 card (20 games: 30% / 25% / 35% / 10%). */
+const SETTINGS_WEREWOLF_STATS: WerewolfPublicStats = {
+  gameType: 'werewolf',
+  campStats: { total: 20, counts: { wolf: 6, god: 5, villager: 7, third: 2 } },
+  nextVisibilityAt: null,
+};
+
 appTest.describe('Visual — signed-in pages', () => {
   appTest('home, join dialog and settings', async ({ app }) => {
     const { page } = app;
@@ -306,6 +318,35 @@ appTest.describe('Visual — signed-in pages', () => {
     await new HomePage(page).clickSettings();
     await expect(page.getByTestId(TESTIDS.screenHeaderTitle)).toHaveText('设置');
     await expectPage(page, 'settings', { avatars: true });
+  });
+
+  // The 战绩 card renders only for an account with growth data, so the guest binds an email
+  // (sign-up needs no verification). The local API keeps its database between runs, so each run
+  // binds its own address (masked) under a fixed nickname. Camp statistics show only for games
+  // that ended two hours ago, which no test run has: the werewolf stats response is answered with
+  // fixed counts.
+  appTest('settings with statistics', async ({ app }) => {
+    const { page } = app;
+    await page.route('**/api/games/werewolf/users/*/stats', async (route) => {
+      // Fetch the real response and replace only its body: it keeps the status and the CORS
+      // headers of the API, which is on another origin than the page.
+      const response = await route.fetch();
+      await route.fulfill({ response, json: SETTINGS_WEREWOLF_STATS });
+    });
+    await new HomePage(page).clickSettings();
+    await page.getByTestId(TESTIDS.settingsBindEmailButton).click();
+    const dialog = page.getByTestId(TESTIDS.loginDialog);
+    await expect(dialog).toHaveAccessibleName('绑定邮箱');
+    await dialog
+      .getByTestId(TESTIDS.loginEmailInput)
+      .fill(`visual-settings-${randomUUID()}@example.com`);
+    await dialog.getByTestId(TESTIDS.loginPasswordInput).fill('visual-settings-password');
+    await dialog.getByTestId(TESTIDS.loginDisplayNameInput).fill('visual-settings');
+    await dialog.getByTestId(TESTIDS.loginEmailSubmit).click();
+    await expect(dialog).toBeHidden();
+    const stats = page.getByTestId(TESTIDS.settingsStatsCard);
+    await expect(stats).toContainText('35%');
+    await expectPage(page, 'settings-statistics', { avatars: true });
   });
 
   appTest('appearance', async ({ app }) => {

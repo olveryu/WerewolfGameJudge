@@ -77,6 +77,10 @@ export const TESTIDS = {
   // User bar / login (HomeScreen)
   homeUserName: 'home-user-name',
   loginDialog: 'login-dialog',
+  loginEmailInput: 'login-email-input',
+  loginPasswordInput: 'login-password-input',
+  loginDisplayNameInput: 'login-display-name-input',
+  loginEmailSubmit: 'login-email-submit',
   homeAnonLoginButton: 'home-anon-login-button', // "👤 匿名登录" button in modal
   homeSettingsButton: 'home-settings-button', // Top bar settings icon
   screenHeaderTitle: 'screen-header-title',
@@ -84,6 +88,9 @@ export const TESTIDS = {
   // SettingsScreen - Display section
   settingsBackButton: 'settings-back-button',
   settingsSeatDecorationsSwitch: 'settings-seat-decorations-switch',
+  settingsBindEmailButton: 'settings-bind-email-button',
+  settingsStatsCard: 'settings-stats-card',
+  settingsEmail: 'settings-email',
 
   // Appearance / Unlocks
   appearanceScreen: 'appearance-screen',
