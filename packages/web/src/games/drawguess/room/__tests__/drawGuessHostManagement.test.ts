@@ -1,8 +1,8 @@
 /**
  * createDrawGuessHostManagement characterization (AU-31): phase × host
  * snapshots from real engine states, including the always-present
- * in-game panel added by ruling 8 and the ended panel that closes on
- * 本局复盘 / 再来一局 / 返回大厅.
+ * in-game panel added by ruling 8 and the ended panel whose only host
+ * task is 重新开始 (the review lives in the lookup bar).
  */
 import {
   DEFAULT_DRAWGUESS_CONFIG,
