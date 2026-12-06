@@ -2,7 +2,7 @@
  * The dialog's flow belongs to one login request: a newer request that supersedes the open one
  * starts at its own first step, even when it carries the same wording.
  */
-import { act, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
@@ -37,7 +37,9 @@ function openLogin(request: Parameters<typeof requestLogin>[0]) {
   });
 }
 
+// Unmount first: withdrawing the requests then reaches no mounted dialog (no update outside act).
 afterEach(() => {
+  cleanup();
   for (const controller of controllers.splice(0)) controller.abort();
 });
 
