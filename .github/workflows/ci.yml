@@ -18,8 +18,8 @@ permissions:
 # stale runs stop holding runners (each run fans out to ~25 jobs). Jobs that
 # must outlive a failure use `!cancelled()`, not `always()`, so a cancelled run
 # stops at once; only ci-gate keeps `always()` (a skipped required check
-# reports success), so the superseded run still finishes that one short job
-# before the new run in the group starts. Every push
+# reports success), so the superseded run still has to get a runner for that
+# one short job; when runners are busy the new run in the group waits for it. Every push
 # to main (and every manual dispatch) gets a group of its own via run_id, so
 # main runs never queue behind each other and are never cancelled: each main
 # commit keeps its own ci-gate verdict and deploy.
@@ -790,7 +790,8 @@ jobs:
     # appends the same digest to the job step summary. On push-to-main runs
     # there is no PR, so the digest goes to the step summary only. Fork PRs
     # also use summary-only mode because their token is read-only. Runs even
-    # when e2e failed; skipped only when e2e itself was skipped.
+    # when e2e failed; skipped when e2e itself was skipped or the whole run was
+    # cancelled (a superseded run must not post a misleading digest).
     if: ${{ !cancelled() && needs.e2e.result != 'skipped' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}
     # Waits for the unit-test jobs as well as e2e: their result artifacts
     # must exist before the downloads below run, or unit failures would be
