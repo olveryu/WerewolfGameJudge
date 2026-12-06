@@ -25,6 +25,13 @@ import {
 import { SHEET_DOCK_MAX_VIEWPORT, SIDE_PANEL_MIN_VIEWPORT } from '../sheetSize';
 import { TabList, TabPanel, Tabs } from '../Tabs';
 
+const { debug } = vi.hoisted(() => ({ debug: vi.fn() }));
+vi.mock('@/utils/logger', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/utils/logger')>();
+  const scoped = { debug, info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  return { ...actual, log: { ...actual.log, extend: () => scoped } };
+});
+
 function ConfirmedDialog() {
   const [isOpen, setIsOpen] = useState(false);
   return (
@@ -577,6 +584,22 @@ describe('PanelDialog form', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('logs the panel form as what holds the close, and the close key as how it was asked', async () => {
+    debug.mockClear();
+    render(<Form isDirty isSubmitting={false} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: '关闭详情' }));
+    await screen.findByText('放弃修改？');
+    expect(debug).toHaveBeenCalledWith('Close requested with unsaved changes', {
+      panel: '房间设置',
+      heldBy: ['panel form'],
+      isDirty: true,
+      isSubmitting: false,
+      via: 'close-key',
+    });
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    await waitFor(() => expect(screen.queryByText('放弃修改？')).toBeNull());
+  });
+
   it('stays open while a save is in flight', () => {
     const onClose = vi.fn();
     render(<Form isDirty isSubmitting onClose={onClose} />);
@@ -723,6 +746,24 @@ describe('unsaved changes declared in a panel', () => {
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: '确定' }));
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  });
+
+  it('logs the declared draft as what holds the close, and a dismissal as how it was asked', async () => {
+    debug.mockClear();
+    render(
+      <Announcements unsavedChanges={{ isDirty: true, isSubmitting: false }} onClose={vi.fn()} />,
+    );
+    await pressOutside();
+    await screen.findByText('放弃修改？');
+    expect(debug).toHaveBeenCalledWith('Close requested with unsaved changes', {
+      panel: '公告与反馈',
+      heldBy: ['意见反馈'],
+      isDirty: true,
+      isSubmitting: false,
+      via: 'dismiss',
+    });
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    await waitFor(() => expect(screen.queryByText('放弃修改？')).toBeNull());
   });
 
   it('holds the panel while the draft is being sent', async () => {

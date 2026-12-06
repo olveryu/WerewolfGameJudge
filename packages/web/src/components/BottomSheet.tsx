@@ -68,6 +68,13 @@ function resolvePlacement(layout: SheetLayout, viewportWidth: number): DrawerPla
  * (`belowHeader`, then the body, then `footer`, a row that stays put below them); without it the
  * title is only the accessible name and the children lay out the whole sheet.
  */
+/**
+ * How a close request reached the sheet: its close key, or zag's dismissal (Escape, the backdrop,
+ * a drag down). zag 1.47's `OpenChangeDetails` carries only `open`, so the three dismissals are one
+ * value here; nothing guesses which it was.
+ */
+export type SheetCloseVia = 'close-key' | 'dismiss';
+
 export function BottomSheet({
   open,
   title,
@@ -91,7 +98,7 @@ export function BottomSheet({
   readonly open: boolean;
   /** Accessible name; also the visible heading when `header` is set. */
   readonly title: string;
-  readonly onClose: (() => void) | null;
+  readonly onClose: ((via: SheetCloseVia) => void) | null;
   /** After the exit has played (`useOverlayContent` releases held content here). */
   readonly onExitComplete?: () => void;
   /** Escape pressed inside the sheet; `event.preventDefault()` keeps the sheet open. */
@@ -156,7 +163,7 @@ export function BottomSheet({
         // zag's drawer reports `open: false` twice for a controlled sheet: once as the close
         // request and again when its exit ends (`closing` → `closed` runs `invokeOnClose`). Only
         // the request, made while the caller still has the sheet open, is forwarded.
-        if (!details.open && open && close !== null) close();
+        if (!details.open && open && close !== null) close('dismiss');
       }}
       onExitComplete={() => {
         setExpandableSnapPoint(HALF_SCREEN);
@@ -197,7 +204,7 @@ export function BottomSheet({
                   label={cornerCloseLabel}
                   icon={<IconClose aria-hidden />}
                   disabled={held}
-                  onClick={onClose}
+                  onClick={() => onClose('close-key')}
                 />
               </span>
             )}
@@ -222,7 +229,7 @@ export function BottomSheet({
                       label={header.closeLabel}
                       icon={<IconClose aria-hidden />}
                       disabled={held}
-                      onClick={onClose}
+                      onClick={() => onClose('close-key')}
                       data-testid={header.closeTestId}
                     />
                   )}

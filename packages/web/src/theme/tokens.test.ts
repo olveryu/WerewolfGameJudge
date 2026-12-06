@@ -211,13 +211,30 @@ describe('theme tokens', () => {
     },
   );
 
-  it('lifts every sheet off the bottom edge at one breakpoint, owned by sheetSize.ts', () => {
+  it('lifts every sheet off the bottom edge at one breakpoint, owned by sheetSize.ts', async () => {
     const read = (file: string) => readFileSync(join(REPO_ROOT, file), 'utf8');
-    const widths = (css: string) =>
-      [...css.matchAll(/@media[^{]*\(min-width:\s*(\d+)px\)/g)].map((match) => Number(match[1]));
-    // The placement is resolved in JS by isSheetDocked; no stylesheet keeps a copy.
-    expect(widths(read('packages/web/src/components/AppDialog.css'))).toEqual([]);
-    expect(widths(read('packages/web/src/components/BottomSheet.css'))).toEqual([]);
+    // The placement is resolved in JS by isSheetDocked; no sheet stylesheet keeps a copy, in the
+    // prefix syntax or the range syntax (Media Queries Level 4).
+    const rule = 'media-feature-name-disallowed-list';
+    for (const file of [
+      'packages/web/src/components/AppDialog.css',
+      'packages/web/src/components/BottomSheet.css',
+    ]) {
+      expect(await rulesBrokenBy(file, read(file)), file).not.toContain(rule);
+      for (const query of [
+        '(min-width: 600px)',
+        '(max-width: 599px)',
+        '(width >= 600px)',
+        '(600px <= width)',
+        '(400px < width < 600px)',
+      ]) {
+        const code = `@media ${query} {\n  .x {\n    display: block;\n  }\n}\n`;
+        expect(await rulesBrokenBy(file, code), `${file} ${query}`).toContain(rule);
+      }
+      const motion =
+        '@media (prefers-reduced-motion: reduce) {\n  .x {\n    display: block;\n  }\n}\n';
+      expect(await rulesBrokenBy(file, motion), file).not.toContain(rule);
+    }
     // One measure and one comparison: everything else asks isSheetDocked with useViewportWidth.
     const src = join(REPO_ROOT, 'packages/web/src');
     const readers = readdirSync(src, { recursive: true, encoding: 'utf8' })

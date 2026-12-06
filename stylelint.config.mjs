@@ -435,6 +435,20 @@ export default {
       },
     },
     {
+      // A sheet lifts off the bottom edge at one breakpoint, resolved in JS (sheetSize.ts
+      // isSheetDocked); the sheet stylesheets keep no copy of it in any media query syntax.
+      files: [
+        'packages/web/src/components/AppDialog.css',
+        'packages/web/src/components/BottomSheet.css',
+      ],
+      rules: {
+        'media-feature-name-disallowed-list': [
+          ['width', 'min-width', 'max-width'],
+          { message: 'components/sheetSize.ts isSheetDocked owns the sheet breakpoint.' },
+        ],
+      },
+    },
+    {
       // The header band pairs its height with the inset padding here alone (BAND_AS_SIZE).
       files: ['packages/web/src/components/HeaderSurface.css'],
       rules: {

@@ -13,7 +13,12 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
-import { BottomSheet, type SheetHeight, type SheetLayout } from '@/components/BottomSheet';
+import {
+  BottomSheet,
+  type SheetCloseVia,
+  type SheetHeight,
+  type SheetLayout,
+} from '@/components/BottomSheet';
 import { IconButton } from '@/components/IconButton';
 import { TabList } from '@/components/Tabs';
 import { TESTIDS } from '@/testids';
@@ -36,6 +41,9 @@ import {
 import { resolvePanelDialogWidth } from './sheetSize';
 
 const panelLog = log.extend('PanelDialog');
+
+/** The panel's own form (`unsavedChanges`) in a close log's `heldBy`, beside declared labels. */
+const OWN_FORM = 'panel form';
 
 const noElementOnServer = () => null;
 
@@ -212,12 +220,18 @@ export function PanelDialog({
   const requestClose =
     onClose === null
       ? null
-      : () => {
+      : (via: SheetCloseVia) => {
           if (combined.isDirty || combined.isSubmitting) {
+            const ownHolds =
+              unsavedChanges !== null && (unsavedChanges.isDirty || unsavedChanges.isSubmitting);
             panelLog.debug('Close requested with unsaved changes', {
               panel: title,
-              declaredBy: declared.declaredBy,
+              // Who holds the close: the panel's own form (`unsavedChanges`), then each draft
+              // declared in its body, by label.
+              heldBy: ownHolds ? [OWN_FORM, ...declared.declaredBy] : declared.declaredBy,
+              isDirty: combined.isDirty,
               isSubmitting: combined.isSubmitting,
+              via,
             });
           }
           closeUnlessUnsaved(title, combined, onClose);
