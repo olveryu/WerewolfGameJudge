@@ -8,6 +8,7 @@ import { useState } from 'react';
 
 import { Button } from '@/components/Button';
 import type { KeyPress } from '@/components/keyPress';
+import { confirmFirst } from '@/components/keyPress';
 import { GalleryAlbumHeading } from '@/features/room/components/GalleryAlbumHeading';
 import { GalleryAlbumStage } from '@/features/room/components/GalleryAlbumStage';
 import { GalleryPlaybackControls } from '@/features/room/components/GalleryPlaybackControls';
@@ -16,7 +17,7 @@ import { GalleryPagerControls } from '@/features/room/components/RoomControls';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { confirmAction } from '@/features/room/confirm';
 import { useGalleryClock } from '@/features/room/hooks/useGalleryClock';
-import { commandKeyPress, commandStepPress } from '@/features/room/model/commandKeyPress';
+import { commandKeyPress } from '@/features/room/model/commandKeyPress';
 import { TESTIDS } from '@/testids';
 import IconImageOutline from '~icons/ion/image-outline';
 import IconPeopleOutline from '~icons/ion/people-outline';
@@ -78,8 +79,7 @@ export function StoryRelayGallery({
   const stories = getStoryRelayVisibleStories(state);
   const chain = stories[chainIndex];
   if (chain === undefined) throw new Error('Story Relay gallery chain missing');
-  // 「全部揭晓」由确认弹窗的键提交（弹窗键自己显示在途），不占页面上的键。
-  const control = (type: StoryRelayGalleryCommandType, actionKey: string | null) =>
+  const control = (type: StoryRelayGalleryCommandType, actionKey: string) =>
     submit('控制故事回放', { type, phaseRevision: state.phaseRevision }, { actionKey });
   const controlKey = (key: string, type: StoryRelayGalleryCommandType) =>
     commandKeyPress(submission, key, (actionKey) => control(type, actionKey));
@@ -140,14 +140,14 @@ export function StoryRelayGallery({
             STORY_RELAY_ACTION_KEYS.galleryTogglePlay,
             playback.isPlaying ? 'storyrelay.gallery.pause' : 'storyrelay.gallery.resume',
           )}
-          finishKey={commandStepPress(submission, () =>
-            confirmAction({
-              label: '全部揭晓',
-              body: '立即公开剩余故事并结束回放。',
-              onConfirm: async () => {
-                await control('storyrelay.gallery.finish', null);
-              },
-            }),
+          finishKey={confirmFirst(
+            controlKey(STORY_RELAY_ACTION_KEYS.galleryFinish, 'storyrelay.gallery.finish'),
+            (confirmed) =>
+              confirmAction({
+                label: '全部揭晓',
+                body: '立即公开剩余故事并结束回放。',
+                onConfirm: confirmed,
+              }),
           )}
         />
         {rescue}

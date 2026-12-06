@@ -10,6 +10,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { confirmFirst } from '@/components/keyPress';
 import { GalleryAlbumHeading } from '@/features/room/components/GalleryAlbumHeading';
 import { GalleryAlbumStage } from '@/features/room/components/GalleryAlbumStage';
 import { GalleryPlaybackControls } from '@/features/room/components/GalleryPlaybackControls';
@@ -18,7 +19,7 @@ import { StageSettleRescue } from '@/features/room/components/StageSettleRescue'
 import { confirmAction } from '@/features/room/confirm';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import { useGalleryClock } from '@/features/room/hooks/useGalleryClock';
-import { commandKeyPress, commandStepPress } from '@/features/room/model/commandKeyPress';
+import { commandKeyPress } from '@/features/room/model/commandKeyPress';
 import { getPictionarySeatDisplayName } from '@/games/pictionary/model/pictionarySelectors';
 import { pictionaryAlbumPageKey } from '@/games/pictionary/review/toPictionaryReviewDocument';
 import {
@@ -78,8 +79,7 @@ export function PictionaryGalleryStage({
     throw new Error('[FAIL-FAST] Pictionary gallery entry is missing');
   }
   // 画廊导航是房主命令：不带接管座位、durable（跨重连重放到服务端裁决）。
-  // 「全部揭晓」由确认弹窗的键提交（弹窗键自己显示在途），不占页面上的键。
-  const galleryCommand = (label: string, input: PictionaryCommandInput, actionKey: string | null) =>
+  const galleryCommand = (label: string, input: PictionaryCommandInput, actionKey: string) =>
     submit(label, createPictionaryCommand(state, input, null), { durable: true, actionKey });
   const galleryKey = (key: string, label: string, input: PictionaryCommandInput) =>
     commandKeyPress(submission, key, (actionKey) => galleryCommand(label, input, actionKey));
@@ -129,14 +129,16 @@ export function PictionaryGalleryStage({
           gallery.isPlaying ? '暂停揭晓' : '继续揭晓',
           { type: gallery.isPlaying ? 'pictionary.gallery.pause' : 'pictionary.gallery.resume' },
         )}
-        finishKey={commandStepPress(submission, () =>
-          confirmAction({
-            label: '全部揭晓？',
-            body: '立即公开全部画册并结束同步回放。',
-            onConfirm: async () => {
-              await galleryCommand('全部揭晓', { type: 'pictionary.gallery.finish' }, null);
-            },
+        finishKey={confirmFirst(
+          galleryKey(PICTIONARY_ACTION_KEYS.galleryFinish, '全部揭晓', {
+            type: 'pictionary.gallery.finish',
           }),
+          (confirmed) =>
+            confirmAction({
+              label: '全部揭晓？',
+              body: '立即公开全部画册并结束同步回放。',
+              onConfirm: confirmed,
+            }),
         )}
         advanceTestId={TESTIDS.pictionaryGalleryAdvanceButton}
       />

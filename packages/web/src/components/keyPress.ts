@@ -45,19 +45,19 @@ export function resolveKeyPressState(
 }
 
 /**
- * A key that starts no work of its own (a cancel, a close) and waits with `press`: held while
- * `press`'s work or any other work of its group runs. For a key beside another whose group the
- * caller does not hold (a confirmation's cancel); a group owner uses `keys.step` or
- * `commandStepPress`.
+ * A key that starts no work of its own (a cancel, covering the dice cup) and waits with `press`:
+ * held while `press`'s work or any other work of its group runs. The room's counterpart of
+ * `keys.step`: a room key reads the room's single flight through a `commandKeyPress` beside it.
  */
 export function stepOf(press: KeyPressState, onClick: () => void): KeyPress {
   return { loading: false, disabled: press.loading || press.disabled, onClick };
 }
 
 /**
- * A key whose press asks first (a confirmation, a destructive alert): it draws `press`'s state and
- * its press calls `ask` with `press`'s own press, which the confirmation's key runs. The one way a
- * key asks before its work, so the asking never forks how the key is drawn.
+ * A key whose work is confirmed first (a confirmation, a destructive alert): it draws `press`'s
+ * state and its press calls `ask` with `press`'s own press, which the confirmation's key runs. The
+ * confirmation only asks and closes; the work stays on this key, so this key shows it busy and
+ * presents its failure. The one way a key asks before its work.
  */
 export function confirmFirst(press: KeyPress, ask: (confirmed: () => void) => void): KeyPress {
   return { loading: press.loading, disabled: press.disabled, onClick: () => ask(press.onClick) };

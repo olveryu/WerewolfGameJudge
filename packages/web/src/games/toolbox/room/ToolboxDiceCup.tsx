@@ -11,10 +11,11 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/Button';
 import { Checkbox } from '@/components/Checkbox';
 import { GameSettingsHint, GameSettingsSection } from '@/components/GameSettings';
+import { stepOf } from '@/components/keyPress';
 import { PanelDialog } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
 import { Stepper } from '@/components/Stepper';
-import { commandKeyPress, commandStepPress } from '@/features/room/model/commandKeyPress';
+import { commandKeyPress } from '@/features/room/model/commandKeyPress';
 import { usePrefersReducedMotion } from '@/scene/usePrefersReducedMotion';
 import { TESTIDS } from '@/testids';
 import { DICE_CUP_SHAKE_MS } from '@/theme/motion';
@@ -146,9 +147,7 @@ export function ToolboxDiceDialog({
   // Covering an opened cup is local; only lifting a freshly rolled cup is a room command.
   const revealKey = commandKeyPress(submission, TOOLBOX_DICE_ACTION_KEYS.reveal, onReveal);
   const cupKey =
-    cup.stage === 'rolled'
-      ? revealKey
-      : commandStepPress(submission, () => setIsCovered(!isCovered));
+    cup.stage === 'rolled' ? revealKey : stepOf(revealKey, () => setIsCovered(!isCovered));
   const countKey = (key: string, count: number) =>
     commandKeyPress(submission, key, (actionKey) => onSetCount(count, actionKey));
   const decrementKey = countKey(TOOLBOX_DICE_ACTION_KEYS.decrement, cup.targetCount - 1);

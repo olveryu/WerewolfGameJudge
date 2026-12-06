@@ -67,3 +67,35 @@ it('opens the shared confirmation and exchanges only after approval', async () =
   });
   expect(mocks.exchange).toHaveBeenCalledTimes(1);
 });
+
+it('keeps the confirmed cell busy and holds the other cells while the exchange runs', async () => {
+  let settle = () => {};
+  mocks.exchange.mockReturnValueOnce(
+    new Promise<void>((resolve) => {
+      settle = resolve;
+    }),
+  );
+  vi.mocked(showAlert).mockClear();
+  const router = createMemoryRouter(
+    [{ path: '/shard-exchange/:roomCode?', element: <ShardExchangePage /> }],
+    { initialEntries: ['/shard-exchange'] },
+  );
+  // eslint-disable-next-line testing-library/no-unnecessary-act -- the sync act inside render leaves the use() retry unflushed; only an async act settles it.
+  await act(async () => {
+    render(<RouterProvider router={router} />);
+  });
+  const [first, second] = screen.getAllByRole('button', { name: /^用 \d+ 碎片兑换「/ });
+  if (first === undefined || second === undefined) throw new Error('Expected two exchange keys');
+  await userEvent.click(first);
+  const confirm = vi.mocked(showAlert).mock.calls[0]?.[2]?.confirm;
+  if (confirm?.label !== '兑换') throw new Error('Missing 兑换 confirmation key');
+  const { onPress } = confirm;
+  await act(async () => {
+    await onPress();
+  });
+  expect(first).toHaveAttribute('aria-busy', 'true');
+  expect(first).not.toBeDisabled();
+  expect(second).toBeDisabled();
+  await act(async () => settle());
+  expect(second).toBeEnabled();
+});

@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { confirmFirst } from '@/components/keyPress';
 import { Select } from '@/components/Select';
 import { TextField } from '@/components/TextField';
 import { useKeyGroup } from '@/components/useKeyGroup';
@@ -101,7 +102,7 @@ export function ToolboxPresetSection({
   const presets = useQuery({ ...toolboxPresetListOptions, enabled: !isAnonymous });
   const [selectedId, setSelectedId] = useState('');
   const [name, setName] = useState('');
-  const keys = useKeyGroup<'retry' | 'save'>('身份方案');
+  const keys = useKeyGroup<'retry' | 'save' | 'update' | 'delete'>('身份方案');
   const mutation = useMutation({
     mutationFn: runPresetMutation,
     onSuccess: (saved, request) => {
@@ -120,9 +121,8 @@ export function ToolboxPresetSection({
 
   const saved = presets.data ?? [];
   const selected = saved.find((preset) => preset.id === selectedId) ?? null;
-  // Update and delete run inside their confirmation's key (the alert holds the page while they
-  // run); saving runs from its own key here. Either way the mutation has settled before the page's
-  // keys are reachable again, so the group's wait (`keys.held`) freezes the choice and the name.
+  // Saving, updating and deleting run on the page's keys, so the group's wait (`keys.held`)
+  // freezes the choice and the name while one runs.
   const summaryCount = saved.length > 0 ? `（${saved.length} 套）` : '（可选）';
 
   const load = (preset: ToolboxPreset) => {
@@ -163,42 +163,56 @@ export function ToolboxPresetSection({
     const submission = readSubmission();
     if (submission !== null) await mutation.mutateAsync({ kind: 'create', ...submission });
   };
-  const updateSelected = (preset: ToolboxPreset) => {
-    const submission = readSubmission();
-    if (submission === null) return;
-    confirmAction({
-      label: '更新方案？',
-      body:
-        submission.name === preset.name
-          ? `将用当前编辑的身份覆盖「${preset.name}」。`
-          : `将用当前编辑的身份覆盖「${preset.name}」，并改名为「${submission.name}」。`,
-      confirmText: '更新',
-      onConfirm: async () => {
-        await mutation.mutateAsync({ kind: 'update', preset, ...submission });
-      },
-    });
+  const requireSelected = (action: string): ToolboxPreset => {
+    if (selected === null) throw new Error(`[FAIL-FAST] No toolbox preset selected to ${action}`);
+    return selected;
   };
-  const deleteSelected = (preset: ToolboxPreset) =>
-    confirmAction({
-      label: '删除方案？',
-      body: `删除「${preset.name}」后无法恢复，当前编辑的身份不受影响。`,
-      tone: 'danger',
-      confirmText: '删除',
-      onConfirm: async () => {
-        await mutation.mutateAsync({ kind: 'delete', preset });
-      },
-    });
 
   const save = keys.key('save', MUTATION_LABELS.create, saveNew);
-  // Update and delete open their confirmation first; its key runs the request (AlertHost).
-  const update = keys.step(() => {
-    if (selected === null) throw new Error('[FAIL-FAST] No toolbox preset selected to update');
-    updateSelected(selected);
-  });
-  const remove = keys.step(() => {
-    if (selected === null) throw new Error('[FAIL-FAST] No toolbox preset selected to delete');
-    deleteSelected(selected);
-  });
+  // Update and delete are confirmed first; the confirmation only asks, the request runs on the
+  // key (confirmFirst). The draft cannot change while the confirmation is open, so the update
+  // reads the same submission it asked about.
+  const update = confirmFirst(
+    keys.key('update', MUTATION_LABELS.update, async () => {
+      const submission = readSubmission();
+      if (submission !== null) {
+        await mutation.mutateAsync({
+          kind: 'update',
+          preset: requireSelected('update'),
+          ...submission,
+        });
+      }
+    }),
+    (confirmed) => {
+      const preset = requireSelected('update');
+      const submission = readSubmission();
+      if (submission === null) return;
+      confirmAction({
+        label: '更新方案？',
+        body:
+          submission.name === preset.name
+            ? `将用当前编辑的身份覆盖「${preset.name}」。`
+            : `将用当前编辑的身份覆盖「${preset.name}」，并改名为「${submission.name}」。`,
+        confirmText: '更新',
+        onConfirm: confirmed,
+      });
+    },
+  );
+  const remove = confirmFirst(
+    keys.key('delete', MUTATION_LABELS.delete, () =>
+      mutation.mutateAsync({ kind: 'delete', preset: requireSelected('delete') }),
+    ),
+    (confirmed) => {
+      const preset = requireSelected('delete');
+      confirmAction({
+        label: '删除方案？',
+        body: `删除「${preset.name}」后无法恢复，当前编辑的身份不受影响。`,
+        tone: 'danger',
+        confirmText: '删除',
+        onConfirm: confirmed,
+      });
+    },
+  );
 
   if (isAnonymous)
     return (

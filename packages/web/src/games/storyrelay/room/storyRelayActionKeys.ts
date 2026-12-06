@@ -8,4 +8,5 @@ export const STORY_RELAY_ACTION_KEYS = {
   galleryRewind: 'storyrelay-gallery-rewind',
   galleryAdvance: 'storyrelay-gallery-advance',
   galleryTogglePlay: 'storyrelay-gallery-toggle-play',
+  galleryFinish: 'storyrelay-gallery-finish',
 } as const;

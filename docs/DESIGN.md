@@ -443,11 +443,13 @@ label, press)`, `keys.form(...)` for a form; a dialog's `DialogKeys` row is one)
   own command busy, another blocked). A third owner exists only where a press starts no promise but
   a query transition: admin `CursorPager` remembers the pressed key and reads in-flight from the
   query (`paging`, its placeholder data). Inside a group, `keys.step(onClick)` is a key that starts
-  no work (opens a step, closes) yet waits for the group; its room counterpart is
-  `commandStepPress(screen, onClick)`, and a key beside another whose group the caller does not
-  hold (a confirmation's cancel) is `stepOf(press, onClick)`. A key whose work runs only after a
-  confirmation is `confirmFirst(press, ask)`: drawn with its own press's state, the confirmation's
-  key running that press. `keys.state(key)` draws a key whose press first asks something other
+  no work (opens a step, closes) yet waits for the group; in the room, where a key reads the
+  room's one flight, such a key waits with a command key beside it: `stepOf(press, onClick)` (a
+  confirmation's cancel, covering the dice cup). A key whose work runs only after a confirmation is
+  `confirmFirst(press, ask)`, the one way to confirm a key's work: the confirmation only asks and
+  closes, the work runs on the key (busy there, its failure presented there). A room's in-zone
+  question (`useZoneConfirmation`) is not a confirmation of another key: its answer key is the
+  command key. `keys.state(key)` draws a key whose press first asks something other
   than a confirmation (a file picker, a prompt); `{ heldBy }` holds the whole group while work it did not
   start runs (the page's own fetch). While a group waits (`keys.held`) the draft its work submits
   is frozen too: the page wraps its fields in `DraftFieldset` (a named `<fieldset disabled>`;

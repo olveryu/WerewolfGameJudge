@@ -8,4 +8,5 @@ export const PICTIONARY_ACTION_KEYS = {
   galleryRewind: 'pictionary-gallery-rewind',
   galleryAdvance: 'pictionary-gallery-advance',
   galleryTogglePlay: 'pictionary-gallery-toggle-play',
+  galleryFinish: 'pictionary-gallery-finish',
 } as const;

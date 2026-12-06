@@ -15,6 +15,7 @@ import { useNavigate, useParams } from 'react-router';
 
 import { toast } from '@/components/AppToaster';
 import { Button } from '@/components/Button';
+import { confirmFirst, type KeyPress } from '@/components/keyPress';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Spinner } from '@/components/Spinner';
 import { TabPanel, Tabs } from '@/components/Tabs';
@@ -94,25 +95,25 @@ function logExchangeFailure(label: string, error: unknown): void {
 interface ExchangeCellProps {
   item: ExchangeItem;
   shards: number;
-  isExchanging: boolean;
   productUi: ClientProductUi;
   sceneHostRef: RefObject<HTMLDivElement | null>;
   scrollRootRef: RefObject<HTMLElement | null>;
-  onExchange: (item: ExchangeItem, displayName: string) => void;
+  /** A cell's exchange key: confirmed first, then run on the page's key group (confirmFirst). */
+  exchangeKey: (item: ExchangeItem, displayName: string) => KeyPress;
 }
 
 function ExchangeCell({
   item,
   shards,
-  isExchanging,
   productUi,
   sceneHostRef,
   scrollRootRef,
-  onExchange,
+  exchangeKey,
 }: ExchangeCellProps) {
   const visual = RARITY_VISUAL[item.rarity];
   const displayName = getRewardDisplayName(productUi, item.type, item.id);
   const canAfford = shards >= item.cost;
+  const exchange = exchangeKey(item, displayName);
   return (
     <li className="shard-cell" data-owned={item.isOwned}>
       <span
@@ -143,8 +144,8 @@ function ExchangeCell({
           size="xs"
           fullWidth
           aria-label={`用 ${item.cost} 碎片兑换「${displayName}」`}
-          disabled={!canAfford || isExchanging}
-          onClick={() => onExchange(item, displayName)}
+          {...exchange}
+          disabled={!canAfford || exchange.disabled}
         >
           <span className="shard-cell-exchange-icon" aria-hidden>
             ✦
@@ -162,12 +163,11 @@ function ExchangeCell({
 interface ExchangeGridProps {
   shards: number;
   unlockedItems: readonly string[];
-  isExchanging: boolean;
-  onExchange: (item: ExchangeItem, displayName: string) => void;
+  exchangeKey: (item: ExchangeItem, displayName: string) => KeyPress;
 }
 
 /** Tabs, rarity chips and the item grid; suspends until the product UI modules load. */
-function ExchangeGrid({ shards, unlockedItems, isExchanging, onExchange }: ExchangeGridProps) {
+function ExchangeGrid({ shards, unlockedItems, exchangeKey }: ExchangeGridProps) {
   const productUi = use(loadClientProductUi());
   const [activeTab, setActiveTab] = useState<CosmeticTab>('avatar');
   const [rarityFilter, setRarityFilter] = useState<RarityFilter>('all');
@@ -189,11 +189,10 @@ function ExchangeGrid({ shards, unlockedItems, isExchanging, onExchange }: Excha
                   key={`${item.type}-${item.id}`}
                   item={item}
                   shards={shards}
-                  isExchanging={isExchanging}
                   productUi={productUi}
                   sceneHostRef={sceneHostRef}
                   scrollRootRef={scrollRootRef}
-                  onExchange={onExchange}
+                  exchangeKey={exchangeKey}
                 />
               ))}
             </ul>
@@ -219,35 +218,37 @@ export function ShardExchangePage() {
   const gachaPath = roomCode === undefined ? '/gacha' : `/gacha/${roomCode}`;
   const gachaStatus = useGachaStatusQuery();
   const userStats = useUserStatsQuery();
-  const { mutateAsync: exchange, isPending: isExchanging } = useExchangeShardMutation();
+  const { mutateAsync: exchange } = useExchangeShardMutation();
   const { pendingOperation, confirmRecovery } = usePendingGachaOperation();
-  // The page's own requests, one at a time; an exchange (its alert's 兑换 key) holds them all.
-  const keys = useKeyGroup<'recover' | 'retry'>('碎片兑换', { heldBy: isExchanging });
+  // The page's own requests, one at a time: an exchange runs on its cell's key.
+  const keys = useKeyGroup<'recover' | 'retry' | `exchange:${string}`>('碎片兑换');
 
   const shards = gachaStatus.data?.shards ?? 0;
 
-  const handleExchange = (item: ExchangeItem, displayName: string) => {
-    showAlert('确认兑换', `消耗 ✦ ${item.cost} 碎片兑换「${displayName}」？`, {
-      kind: 'confirm',
-      dismiss: CANCEL_KEY,
-      confirm: {
-        label: '兑换',
-        // The alert's key stays busy until the exchange settles (DialogKeys).
-        onPress: async () => {
-          try {
-            await exchange(item.id);
-            toast.success('兑换成功', { description: `获得「${displayName}」` });
-          } catch (error: unknown) {
-            logExchangeFailure('Exchange', error);
-            toast.error(getUserFacingMessage(error, '兑换失败，请稍后重试'));
-          }
-        },
-      },
-    });
-  };
+  const exchangeKey = (item: ExchangeItem, displayName: string) =>
+    confirmFirst(
+      keys.key(`exchange:${item.type}-${item.id}`, `兑换「${displayName}」`, async () => {
+        try {
+          await exchange(item.id);
+          toast.success('兑换成功', { description: `获得「${displayName}」` });
+        } catch (error: unknown) {
+          logExchangeFailure('Exchange', error);
+          toast.error(getUserFacingMessage(error, '兑换失败，请稍后重试'));
+        }
+      }),
+      (confirmed) =>
+        showAlert('确认兑换', `消耗 ✦ ${item.cost} 碎片兑换「${displayName}」？`, {
+          kind: 'confirm',
+          dismiss: CANCEL_KEY,
+          confirm: { label: '兑换', onPress: confirmed },
+        }),
+    );
 
   const recoverPendingOperation = async () => {
-    if (pendingOperation === null || !confirmRecovery()) return;
+    // The recovery key renders only while an operation is pending.
+    if (pendingOperation === null)
+      throw new Error('[FAIL-FAST] No pending gacha operation to recover');
+    if (!confirmRecovery()) return;
     const { request } = pendingOperation;
     if (request.operation !== 'exchange') {
       void navigate(gachaPath);
@@ -306,8 +307,7 @@ export function ShardExchangePage() {
           <ExchangeGrid
             shards={shards}
             unlockedItems={userStats.data?.unlockedItems ?? []}
-            isExchanging={isExchanging}
-            onExchange={handleExchange}
+            exchangeKey={exchangeKey}
           />
         </Suspense>
       )}

@@ -41,7 +41,7 @@ interface GalleryPlaybackControlsProps {
   readonly rewindKey: KeyPress;
   readonly advanceKey: KeyPress;
   readonly togglePlayKey: KeyPress;
-  /** 「全部揭晓」：先确认再提交（`confirmFirst` 或 `commandStepPress`），确认键自身显示在途。 */
+  /** 「全部揭晓」：先确认再提交（`confirmFirst`），确认键自身显示在途。 */
   readonly finishKey: KeyPress;
   /** advance 按钮的 data-testid（缺省为通用的 galleryAdvanceButton）。 */
   readonly advanceTestId?: string;
