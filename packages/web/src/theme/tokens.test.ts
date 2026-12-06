@@ -129,21 +129,51 @@ describe('theme tokens', () => {
         ]);
       }
       // The band alone is a size only with its inset padding, which the shared class pairs.
-      expect(
-        await rulesBrokenBy(component, '.probe { min-height: var(--size-header-band); }\n'),
-      ).toEqual(['declaration-property-value-disallowed-list']);
-      expect(
-        await rulesBrokenBy(
-          component,
-          '.probe { top: calc(var(--size-header-band) + var(--space-small)); }\n',
-        ),
-      ).toEqual([]);
+      for (const size of [
+        'min-height: var(--size-header-band)',
+        'height: var(--size-header-band, 56px)',
+        'block-size: calc(var(--size-header-band))',
+      ]) {
+        expect(await rulesBrokenBy(component, `.probe { ${size}; }\n`), size).toEqual([
+          'declaration-property-value-disallowed-list',
+        ]);
+      }
+      // Offsetting by the band is reading it, not sizing with it.
+      for (const offset of [
+        'top: var(--size-header-band)',
+        'scroll-padding-top: var(--size-header-band)',
+        'top: calc(var(--size-header-band) + var(--space-small))',
+        'min-height: calc(100dvh - var(--size-header-band))',
+      ]) {
+        expect(await rulesBrokenBy(component, `.probe { ${offset}; }\n`), offset).toEqual([]);
+      }
       expect(
         await rulesBrokenBy(
           'packages/web/src/components/HeaderSurface.css',
           '.page-header-band { min-height: var(--size-header-band); }\n',
         ),
       ).toEqual([]);
+      // A header rule sets inline padding only: block padding or a height of its own would tie
+      // with the band class on specificity and win or lose on stylesheet order.
+      for (const [sheet, header] of [
+        ['packages/web/src/components/ScreenHeader.css', 'screen-header'],
+        ['packages/web/src/features/room/components/RoomShell.css', 'room-header'],
+      ]) {
+        for (const block of [
+          'padding: 0 var(--space-small)',
+          'padding-top: 0',
+          'padding-block: 0',
+          'min-height: 0',
+        ]) {
+          expect(await rulesBrokenBy(sheet, `.${header} { ${block}; }\n`), block).toEqual([
+            'rule-selector-property-disallowed-list',
+          ]);
+        }
+        expect(
+          await rulesBrokenBy(sheet, `.${header} { padding-inline: var(--space-small); }\n`),
+        ).toEqual([]);
+        expect(await rulesBrokenBy(sheet, `.${header}-title { padding: 0; }\n`)).toEqual([]);
+      }
     },
   );
 
