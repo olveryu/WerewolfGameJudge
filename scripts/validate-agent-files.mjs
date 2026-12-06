@@ -95,42 +95,78 @@ export const PROSE_CHECKED_FILES = new Set(['docs/DESIGN.md', 'docs/agent-config
 export const VENDORED_SKILL_DIRS = ['.agents/skills/modern-web-guidance/'];
 
 // Phrasings that record where a rule came from instead of stating it.
-// Matched outside fenced code blocks and inline code spans, so config
-// literals such as a `compatibility_date` value stay allowed. Workflow
-// instructions in the present tense ("ask the user to confirm", "once
-// the user confirms") do not match. The English decision verbs match in
-// the past and present-perfect tenses. Chinese remarks match the word for
-// "user", an optional 已, and then either a verb from ZH_REMARK_VERBS
-// followed by a colon (full- or half-width) or an opening quotation mark
-// (「 or “), either with optional spaces before it, or directly by the
-// completed-action particle 了,
-// or a verb from ZH_RULING_VERBS on its own. They also match the word for
-// "user" followed by a colon and an opening quotation mark (spaces allowed
-// between them). Labels that start with the word for "user" (a user-name
-// field, a regular-user role) stay allowed. UI prose that uses those verbs
-// in the past tense, or that quotes a button label after one of them,
-// also matches: describe UI behaviour in the present tense and put button
-// labels in inline code.
-export const ZH_RULING_VERBS = ['拍板', '裁定'];
+// Matched line by line outside fenced code blocks and inline code spans,
+// so config literals such as a `compatibility_date` value stay allowed.
+// Because matching is per line, "whitespace" below (`\s`) means spaces,
+// tabs, and ideographic spaces, never a line break.
+//
+// English: workflow instructions in the present tense ("ask the user to
+// confirm", "once the user confirms") do not match; decision verbs after
+// "user" or "users" match in the past and present-perfect tenses, so UI
+// prose must use the present tense ("when the user selects"). Dates match
+// in ISO form and as written month names ("Dec 6, 2026", "6 December
+// 2026").
+//
+// Chinese: the word for "user", optional whitespace, an optional 已 or
+// 已经, and then either a verb from ZH_REMARK_VERBS followed by a colon
+// (full- or half-width) or an opening quotation mark (「 or “), each with
+// optional whitespace before it, or directly by the completed-action
+// particle 了; or a verb from ZH_RULING_VERBS on its own, since those
+// verbs only ever record a decision. The word for "user" followed by a
+// colon and an opening quotation mark (whitespace allowed between them)
+// also matches. Labels and present-tense UI prose without those anchors
+// (a user-name field, a regular-user role, "the user requests a refund")
+// stay allowed. UI prose that uses a remark verb with 了, or quotes a
+// button label right after one, also matches: describe UI behaviour
+// without 了 and put button labels in inline code.
+export const ZH_RULING_VERBS = ['拍板', '裁定', '敲定', '定夺'];
 export const ZH_REMARK_VERBS = [
+  // Quoting or stating a view.
   '原话',
   '表示',
   '指出',
   '回复',
+  '强调',
+  '重申',
+  '补充',
+  '纠正',
+  '提出',
+  '要求',
+  '希望',
+  '认为',
+  '说',
+  // Deciding, approving, or rejecting.
   '确认',
+  '确定',
   '决定',
   '批准',
+  '同意',
+  '认可',
+  '采纳',
+  '答应',
+  '授权',
   '裁决',
   '改判',
   '否决',
-  '同意',
+  '驳回',
+  '拒绝',
   ...ZH_RULING_VERBS,
-  '说',
   '定',
+  // Choosing.
+  '选定',
+  '选择',
+  '选中',
+  '指定',
   '选',
 ];
 const ZH_REMARK_PATTERN = new RegExp(
-  `用户(?:已)?(?:(?:${ZH_REMARK_VERBS.join('|')})(?:\\s*[:：「“]|了)|${ZH_RULING_VERBS.join('|')})|用户[:：]\\s*[「“]`,
+  `用户\\s*(?:已经|已)?(?:(?:${ZH_REMARK_VERBS.join('|')})(?:\\s*[:：「“]|了)|${ZH_RULING_VERBS.join('|')})|用户[:：]\\s*[「“]`,
+);
+
+const MONTH_NAME =
+  '(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)';
+const WRITTEN_DATE_PATTERN = new RegExp(
+  `\\b(?:${MONTH_NAME}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+|\\d{1,2}(?:st|nd|rd|th)?\\s+${MONTH_NAME}\\.?,?\\s+)(?:19|20)\\d{2}\\b`,
 );
 
 export const PROVENANCE_PATTERNS = [
@@ -142,13 +178,14 @@ export const PROVENANCE_PATTERNS = [
   {
     id: 'user-decision',
     pattern:
-      /\buser (?:(?:has|had)\s+(?:now\s+)?(?:explicitly\s+)?(?:chosen|approved|decided|confirmed|picked|selected|rejected|ruled)|chose|approved|decided|ruled|confirmed|asked|picked|selected|rejected|preferred|requested|said|wanted)\b/i,
+      /\busers? (?:(?:has|have|had)\s+(?:now\s+)?(?:explicitly\s+)?(?:chosen|approved|decided|confirmed|picked|selected|rejected|ruled)|chose|approved|decided|ruled|confirmed|asked|picked|selected|rejected|preferred|requested|said|wanted)\b/i,
     reason:
       'past tense reads as a decision record; state the rule (or "Do not ..."), and describe UI behaviour in the present tense ("when the user selects")',
   },
   {
     id: 'per-user',
-    pattern: /\b(?:per (?:the )?user|as the user (?:said|asked|wanted|requested))\b/i,
+    pattern:
+      /\b(?:per (?:the )?users?|as the users? (?:said|asked|wanted|requested)|at (?:the )?users?['’]s?\s+(?:request|direction|insistence|suggestion))\b/i,
     reason: 'cites the user as the basis of a rule; state the rule itself',
   },
   {
@@ -161,6 +198,11 @@ export const PROVENANCE_PATTERNS = [
     pattern: /\b(?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])\b/,
     reason:
       'dates a rule; rules carry no decision dates (put dated config literals in inline code)',
+  },
+  {
+    id: 'written-date',
+    pattern: WRITTEN_DATE_PATTERN,
+    reason: 'dates a rule; rules carry no decision dates',
   },
   {
     id: 'user-remark-zh',

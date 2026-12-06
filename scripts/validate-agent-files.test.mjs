@@ -355,6 +355,20 @@ test('provenance phrasing: decision records are found with their line numbers', 
     '用户裁决了：先竞选。',
     '用户同意：按推荐。',
     '用户： “不要横滑”。',
+    'Users chose the paper board.',
+    'The users have chosen square seats.',
+    "At the user's request, seats stay square.",
+    "Seats stay square at the users' direction.",
+    'Card style was settled on Dec 6, 2026.',
+    'Card style was settled on December 6, 2026.',
+    'Card style was settled on 6 December 2026.',
+    'Card style was settled on Sept. 3rd 2025.',
+    '用户选定了纸板方向。',
+    '用户选择了方案 B。',
+    '用户已经同意了。',
+    '用户 说「不要横滑」。',
+    '用户敲定方形座位。',
+    '用户要求：不要横滑。',
   ].join('\n');
   assert.deepEqual(
     findProvenancePhrasing(text).map((hit) => [hit.line, hit.id]),
@@ -378,6 +392,20 @@ test('provenance phrasing: decision records are found with their line numbers', 
       [18, 'user-remark-zh'],
       [19, 'user-remark-zh'],
       [20, 'user-remark-zh'],
+      [21, 'user-decision'],
+      [22, 'user-decision'],
+      [23, 'per-user'],
+      [24, 'per-user'],
+      [25, 'written-date'],
+      [26, 'written-date'],
+      [27, 'written-date'],
+      [28, 'written-date'],
+      [29, 'user-remark-zh'],
+      [30, 'user-remark-zh'],
+      [31, 'user-remark-zh'],
+      [32, 'user-remark-zh'],
+      [33, 'user-remark-zh'],
+      [34, 'user-remark-zh'],
     ],
   );
 });
@@ -399,6 +427,10 @@ test('provenance phrasing: workflow instructions, UI copy, and code are allowed'
     '用户定制头像后立即生效；用户要求退款时弹出确认；用户说话时显示气泡。',
     '用户点「知道了」后卡片关闭。',
     '用户名：输入框；普通用户：只读；用户 ID: 数字；总用户: N。',
+    'When the user requests a refund, users select a reason and the dialog closes.',
+    'Release notes ship in May; December builds and the Dec 2026 tag carry no day.',
+    'the version may 5 2026 build',
+    '用户选择座位后高亮；用户希望看到的座位放在最前。',
     '````md',
     '```',
     'user ruling inside a four-backtick fence',
@@ -448,7 +480,7 @@ test('provenance phrasing: every Chinese remark verb matches with each anchor', 
   const { ZH_REMARK_VERBS, ZH_RULING_VERBS } = await import('./validate-agent-files.mjs');
   const hasRemark = (text) =>
     findProvenancePhrasing(text).some((hit) => hit.id === 'user-remark-zh');
-  for (const prefix of ['', '已']) {
+  for (const prefix of ['', '已', '已经', ' ', ' 已经']) {
     for (const verb of ZH_REMARK_VERBS) {
       for (const anchor of ['：', ':', ' 「', '“', '了']) {
         const text = `用户${prefix}${verb}${anchor}保留方形。`;
