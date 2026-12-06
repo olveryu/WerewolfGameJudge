@@ -238,6 +238,8 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
       assistantLog.info('Ask dropped during the cooldown', {
         key,
         cooldownRemaining: cooldownRef.current,
+        gameType: owner.gameType,
+        roomId: owner.roomId,
       });
       return;
     }
