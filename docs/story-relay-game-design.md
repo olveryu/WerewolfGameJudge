@@ -318,8 +318,7 @@ stateDiagram-v2
     settling --> lobby: 房主重新开始（不结算）
     transition --> lobby: 房主重新开始（不结算）
     gallery --> lobby: 房主重新开始（已结算，不撤回）
-    ended --> answering: 下一局
-    ended --> lobby: 返回大厅
+    ended --> lobby: 房主重新开始
 ```
 
 首棒是开头，其后均为续写，共用同一状态机；没有独立收尾任务或收尾阶段。`lobby` 映射平台 `setup`，写作至回放映射 `ongoing`，`ended` 映射 `ended`（`getStoryRelayLifecycle`）；没有中止终态，进行中重新开始（`storyrelay.game.restart`）直接回 `lobby`。

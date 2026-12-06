@@ -199,11 +199,10 @@ stateDiagram-v2
     Drawing --> RoundEnd: deadline
     RoundEnd --> WordSelect: next drawer (server settle)
     RoundEnd --> Ended: all turns complete (server settle)
-    Ended --> WordSelect: game.begin (next game)
-    Ended --> Lobby: game.returnToLobby
-    WordSelect --> Lobby: game.abort
-    Drawing --> Lobby: game.abort
-    RoundEnd --> Lobby: game.abort
+    Ended --> Lobby: drawguess.game.restart
+    WordSelect --> Lobby: drawguess.game.restart
+    Drawing --> Lobby: drawguess.game.restart
+    RoundEnd --> Lobby: drawguess.game.restart
 ```
 
 平台 lifecycle 映射：
