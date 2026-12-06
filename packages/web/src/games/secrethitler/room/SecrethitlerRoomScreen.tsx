@@ -17,7 +17,11 @@ import { DecisionDialog } from '@/components/DecisionDialog';
 import { PanelDialog } from '@/components/PanelDialog';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
-import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
+import {
+  NO_INTRO_ACTIONS,
+  ROLE_INTRO_TEST_IDS,
+  RoleIntroDialog,
+} from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import { RoomAudioResumeDialog } from '@/features/room/components/RoomAudioResumeDialog';
 import { RoomBgmToggle } from '@/features/room/components/RoomBgmToggle';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
@@ -48,7 +52,7 @@ import {
   secrethitlerVotePassImage,
 } from '../assets/secrethitlerVoteImages';
 import { SecrethitlerIdentityReveal } from '../components/SecrethitlerIdentityReveal';
-import { toRevealRoleData } from '../components/SecrethitlerRoleCardAdapter';
+import { toSecrethitlerRoleIntro } from '../components/SecrethitlerRoleCardAdapter';
 import { SecrethitlerStatsPanel } from '../components/SecrethitlerStatsPanel';
 import { SecrethitlerRules } from '../screens/SecrethitlerRulesScreen';
 import {
@@ -474,10 +478,13 @@ export function SecrethitlerBoardInfo({
         </RoomGameSummary>
       )}
       {rolePreview.content !== null && (
-        <RoleIntroSheet
+        <RoleIntroDialog
           open={rolePreview.open}
           onExitComplete={rolePreview.onExitComplete}
-          role={toRevealRoleData(rolePreview.content)}
+          intro={toSecrethitlerRoleIntro(rolePreview.content)}
+          gameType="secrethitler"
+          actions={NO_INTRO_ACTIONS}
+          testIds={ROLE_INTRO_TEST_IDS}
           onClose={() => setPreviewRole(null)}
         />
       )}

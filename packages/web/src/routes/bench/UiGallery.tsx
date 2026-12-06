@@ -8,7 +8,7 @@ import { Avatar } from '@/components/avatar/Avatar';
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { makeBuiltinAvatarUrl, pickHandDrawnAvatarUrls } from '@/components/avatar/avatarSources';
 import { Badge, type BadgeTone } from '@/components/Badge';
-import { Button, type ButtonTone } from '@/components/Button';
+import { Button } from '@/components/Button';
 import { Checkbox } from '@/components/Checkbox';
 import { Chip, type ChipTone } from '@/components/Chip';
 import { ChoiceCard } from '@/components/ChoiceCard';
@@ -48,7 +48,6 @@ const BUTTON_VARIANTS = [
   'text',
 ] as const;
 const BUTTON_SIZES = ['xs', 'sm', 'md', 'lg'] as const;
-const BUTTON_TONES: readonly ButtonTone[] = ['wolf', 'god', 'villager', 'third', 'neutral'];
 const BADGE_TONES: readonly BadgeTone[] = [
   'wolf',
   'god',
@@ -255,13 +254,6 @@ export function UiGallery() {
           <Button variant="secondary" disabled>
             disabled
           </Button>
-        </div>
-        <div className="ui-gallery-row">
-          {BUTTON_TONES.map((tone) => (
-            <Button key={tone} tone={tone} size="sm">
-              {tone}
-            </Button>
-          ))}
         </div>
         <Button fullWidth>fullWidth</Button>
       </section>

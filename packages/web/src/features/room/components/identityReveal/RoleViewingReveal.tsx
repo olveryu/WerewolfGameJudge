@@ -10,11 +10,12 @@
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 
 import type { RoleViewing } from '../../controllers/useRoleViewing';
-import { IdentityRevealDialog, type IdentityRevealDialogProps } from './IdentityRevealDialog';
+import {
+  type IdentityRevealContent,
+  IdentityRevealDialog,
+  type IdentityRevealDialogProps,
+} from './IdentityRevealDialog';
 import { useRevealHold } from './useRevealHold';
-
-/** What a game's adapter hands the reveal for one identity. */
-export type IdentityRevealContent = Pick<IdentityRevealDialogProps, 'role' | 'art' | 'face'>;
 
 export interface RoleViewingRevealProps<TIdentity> {
   readonly viewing: RoleViewing;
@@ -42,14 +43,16 @@ export function RoleViewingReveal<TIdentity>({
   return (
     <IdentityRevealDialog
       open={held.open}
-      entrance={viewing.entrance}
+      entry={{
+        kind: viewing.entrance,
+        art: reveal.art,
+        seat: held.content.seat,
+        acknowledgeBlocked: viewing.isPending || viewing.isConfirmationDisabled,
+        onAcknowledge: viewing.close,
+      }}
       role={reveal.role}
-      art={reveal.art}
       face={reveal.face}
       gameType={gameType}
-      seat={held.content.seat}
-      acknowledgeBlocked={viewing.isPending || viewing.isConfirmationDisabled}
-      onAcknowledge={viewing.close}
       onExitComplete={held.onExitComplete}
       testIds={testIds}
     />

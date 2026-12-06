@@ -5,7 +5,11 @@ import { useNavigate } from 'react-router';
 
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
-import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
+import {
+  NO_INTRO_ACTIONS,
+  ROLE_INTRO_TEST_IDS,
+  RoleIntroDialog,
+} from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
 import {
   type RoomInformation,
@@ -22,11 +26,7 @@ import { TESTIDS } from '@/testids';
 import type { FibRoomSession } from '../model/FibRoomSession';
 import { FibRules } from '../screens/FibRulesScreen';
 import { FibIdentityReveal } from './components/FibIdentityReveal';
-import {
-  isFibRole,
-  toFibPublicViewData,
-  toFibRolePreviewData,
-} from './components/FibRoleCardAdapter';
+import { isFibRole, toFibPublicView, toFibRoleIntro } from './components/FibRoleCardAdapter';
 import { FibRoomSummary } from './components/FibRoomSummary';
 import { createFibBoardInfoSections } from './fibRoomAdapter';
 import { useFibRoomState } from './hooks/useFibRoomState';
@@ -149,21 +149,25 @@ function FibRoomContent(
             seat={screen.effectiveSeat}
           />
           {publicView.content !== null && (
-            <RoleIntroSheet
+            <RoleIntroDialog
               open={publicView.open}
               onExitComplete={publicView.onExitComplete}
-              role={toFibPublicViewData(publicView.content)}
+              intro={toFibPublicView(publicView.content)}
+              gameType="fibking"
+              actions={NO_INTRO_ACTIONS}
               onClose={screen.closePublicView}
-              testId={TESTIDS.fibIdentityModal}
-              nameTestId={TESTIDS.fibIdentityRole}
+              testIds={{ dialog: TESTIDS.fibIdentityModal, name: TESTIDS.fibIdentityRole }}
             />
           )}
           {rolePreview.content !== null && (
-            <RoleIntroSheet
+            <RoleIntroDialog
               open={rolePreview.open}
               onExitComplete={rolePreview.onExitComplete}
-              role={toFibRolePreviewData(rolePreview.content)}
+              intro={toFibRoleIntro(rolePreview.content)}
+              gameType="fibking"
+              actions={NO_INTRO_ACTIONS}
               onClose={() => setPreviewRole(null)}
+              testIds={ROLE_INTRO_TEST_IDS}
             />
           )}
           {screen.reviewOverlay}

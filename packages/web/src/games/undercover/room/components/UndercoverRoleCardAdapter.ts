@@ -1,10 +1,8 @@
 /**
- * UndercoverRoleCardAdapter - 把卧底身份种类转成共享 RevealRoleData（BoardInfo 预览用）。
+ * UndercoverRoleCardAdapter - 把卧底身份交给共享身份卡：本人词卡开牌，与 BoardInfo 的角色介绍。
  *
- * 预览是公开信息：名称、BoardInfo 同源的阵营色、角色说明与胜利条件；
- * 文案逐字摘自规则页（UndercoverRulesScreen），不另编第二套说法。
- * 与词卡的区别：词卡按产品规则不显示所属阵营（alignment 恒 neutral），
- * 预览展示的是板子构成层面的公开分类，与 BoardInfo 分区定色一致。
+ * 介绍是公开信息：名称、立绘、角色说明与胜利条件；文案逐字摘自规则页（UndercoverRulesScreen），
+ * 不另编第二套说法。身份卡不按阵营着色（防偷看），介绍也一样。
  */
 import {
   UNDERCOVER_ROLE_NAMES,
@@ -13,19 +11,13 @@ import {
 } from '@game-judge/game-engine/games/undercover/public';
 
 import type {
-  IdentityRevealDialogProps,
+  IdentityIntroContent,
+  IdentityRevealContent,
   IdentityRevealRole,
 } from '@/features/room/components/identityReveal/IdentityRevealDialog';
-import type { RevealAlignment, RevealRoleData } from '@/features/room/model/RevealRoleData';
 
 import { getRevealArt } from '../../assets/revealArt';
 import { getRolePortrait } from '../../assets/roleAvatars';
-
-const ROLE_ALIGNMENTS: Readonly<Record<UndercoverRole, RevealAlignment>> = {
-  civilian: 'villager',
-  undercover: 'wolf',
-  blank: 'neutral',
-};
 
 /** 角色说明与胜利条件：逐字摘自规则页对应条目。 */
 const ROLE_DESCRIPTIONS: Readonly<
@@ -51,24 +43,30 @@ export function isUndercoverRole(roleId: string): roleId is UndercoverRole {
 }
 
 /**
- * BoardInfo 角色预览数据：只有种类级公开信息——不含本局词语，
- * 不触发身份查看协议（预览不播动画、不落确认记录，与阿瓦隆/瞎掰王预览一致）。
+ * BoardInfo 角色介绍：只有种类级公开信息——不含本局词语，
+ * 不触发身份查看协议（介绍不播动画、不落确认记录，与阿瓦隆/瞎掰王一致）。
  */
-export function toUndercoverRolePreviewData(role: UndercoverRole): RevealRoleData {
+export function toUndercoverRoleIntro(role: UndercoverRole): IdentityIntroContent {
   const description = ROLE_DESCRIPTIONS[role];
   return {
-    id: `undercover-${role}`,
-    name: UNDERCOVER_ROLE_NAMES[role],
-    alignment: ROLE_ALIGNMENTS[role],
-    portrait: getRolePortrait(role),
-    description: [
-      {
-        label: '角色说明',
-        content: description.instruction,
-        icon: 'information-circle-outline',
-      },
-      { label: '胜利条件', content: description.winCondition, icon: 'trophy-outline' },
-    ],
+    role: {
+      name: UNDERCOVER_ROLE_NAMES[role],
+      description: [
+        {
+          label: '角色说明',
+          content: description.instruction,
+          icon: 'information-circle-outline',
+        },
+        {
+          label: '胜利条件',
+          content: description.winCondition,
+          icon: 'trophy-outline',
+          tone: 'success',
+        },
+      ],
+    },
+    background: getRevealArt().background,
+    face: { kind: 'role', portrait: getRolePortrait(role), details: [], news: null },
   };
 }
 
@@ -105,7 +103,7 @@ const UNDERCOVER_BLANK_PLAY: IdentityRevealRole = {
 export function toUndercoverIdentityReveal(
   card: UndercoverWordCard,
   takeover: boolean,
-): Pick<IdentityRevealDialogProps, 'role' | 'art' | 'face'> {
+): IdentityRevealContent {
   return card.kind === 'blank'
     ? {
         role: UNDERCOVER_BLANK_PLAY,

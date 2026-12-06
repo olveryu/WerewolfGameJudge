@@ -20,10 +20,7 @@ import { debugLogStore } from '@/utils/debugLogStore';
 
 const PORTRAIT = { gameType: 'werewolf', roleId: 'seer', url: '/portrait/seer.webp' } as const;
 const ROLE = {
-  id: 'seer',
   name: '预言家',
-  alignment: 'god',
-  portrait: PORTRAIT,
   description: [{ label: '主动技能', content: '每晚可查验一名玩家的阵营' }],
 } as const;
 const ART = {
@@ -47,19 +44,29 @@ const CASES: readonly Case[] = [
     render: (onClose) => (
       <IdentityRevealDialog
         open
-        entrance="review"
+        entry={{
+          kind: 'review',
+          art: ART,
+          seat: 0,
+          acknowledgeBlocked: false,
+          onAcknowledge: onClose,
+        }}
         role={ROLE}
-        art={ART}
         face={{
           kind: 'role',
           portrait: PORTRAIT,
-          details: [{ label: '阵营', value: '好人阵营', valueTestId: null }],
+          details: [
+            {
+              kind: 'text',
+              label: '阵营',
+              value: '好人阵营',
+              valueTestId: null,
+              emphasis: 'plain',
+            },
+          ],
           news: null,
         }}
         gameType="werewolf"
-        seat={0}
-        acknowledgeBlocked={false}
-        onAcknowledge={onClose}
         onExitComplete={() => undefined}
         testIds={{ dialog: CONTENT_ID, name: 'cascade-name' }}
       />

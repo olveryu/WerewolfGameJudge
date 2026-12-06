@@ -164,6 +164,10 @@ export interface SegmentedOption<Value extends string> {
  * A single choice among a few values that are all visible (a time range, a frame rate): a radio
  * group in the segmented look, one Tab stop, arrows move and select. It holds no panel; use `Tabs`
  * when each value shows its own content and `SegmentedLinks` when each value is a page.
+ *
+ * `vertical` stacks the values (labels too long to share a narrow column). `surface="stage"` draws
+ * it on a dark full-screen stage (the identity card): the stage root names its colours through the
+ * same `--stage-key-*` properties as the shared `Button`'s `stage-secondary` key (Tabs.css).
  */
 export function SegmentedChoice<Value extends string>({
   label,
@@ -171,18 +175,24 @@ export function SegmentedChoice<Value extends string>({
   options,
   onValueChange,
   testId,
+  orientation = 'horizontal',
+  surface = 'page',
 }: {
   readonly label: string;
   readonly value: Value;
   readonly options: readonly SegmentedOption<Value>[];
   readonly onValueChange: (value: Value) => void;
   readonly testId?: string;
+  readonly orientation?: 'horizontal' | 'vertical';
+  readonly surface?: 'page' | 'stage';
 }) {
   return (
     <SegmentGroup.Root
       className="tab-list"
       data-variant="segmented"
       data-layout="fill"
+      data-surface={surface}
+      orientation={orientation}
       aria-label={label}
       data-testid={testId}
       value={value}

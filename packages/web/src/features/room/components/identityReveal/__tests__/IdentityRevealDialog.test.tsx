@@ -1,19 +1,26 @@
 /**
- * IdentityRevealDialog: the two entrances, the unskippable first reveal, the key's unlock by its
+ * IdentityRevealDialog: the three entrances (an introduction's keys, variant switch and glyph card
+ * included), the unskippable first reveal, the key's unlock by its
  * own entrance keyframe (also under reduced motion), the busy key, the shared exit, the three card
  * faces and the logs.
  */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ComponentProps } from 'react';
+import { type ComponentProps, Profiler } from 'react';
 
 import { TESTIDS } from '@/testids';
 
-import { IdentityRevealDialog, type RevealFace } from '../IdentityRevealDialog';
+import {
+  IdentityRevealDialog,
+  type IntroActions,
+  NO_INTRO_ACTIONS,
+  type RevealFace,
+} from '../IdentityRevealDialog';
 import { REVEAL_INK_EDGES } from '../revealAssets';
 
 const logs = vi.hoisted(() => ({
   revealInfo: vi.fn<(message: string, fields: Record<string, number | string>) => void>(),
+  revealError: vi.fn<(message: string, fields: Record<string, unknown>) => void>(),
   assetWarn: vi.fn<(message: string, fields: Record<string, string>) => void>(),
 }));
 
@@ -25,7 +32,7 @@ vi.mock('@/utils/logger', async (importOriginal) => {
       ...actual.log,
       extend: (module: string) =>
         module === 'IdentityReveal'
-          ? { ...actual.log.extend(module), info: logs.revealInfo }
+          ? { ...actual.log.extend(module), info: logs.revealInfo, error: logs.revealError }
           : actual.log.extend(module),
     },
     assetLog: { ...actual.assetLog, warn: logs.assetWarn },
@@ -48,22 +55,33 @@ const TEST_IDS = { dialog: 'role-card-modal', name: 'role-card-name' } as const;
 
 type Props = ComponentProps<typeof IdentityRevealDialog>;
 
-function props(overrides: Partial<Props> = {}): Props {
+const FACTION = {
+  kind: 'text',
+  label: '阵营',
+  value: '好人阵营 · 神职',
+  valueTestId: null,
+  emphasis: 'plain',
+} as const;
+
+/** The own identity's props; `entrance`, `seat`, `acknowledgeBlocked`, `onAcknowledge` build its entry. */
+function props({
+  entrance = 'first',
+  seat = 4,
+  acknowledgeBlocked = false,
+  onAcknowledge = vi.fn(),
+  ...overrides
+}: Partial<Omit<Props, 'entry'>> & {
+  readonly entrance?: 'first' | 'review';
+  readonly seat?: number;
+  readonly acknowledgeBlocked?: boolean;
+  readonly onAcknowledge?: () => void;
+} = {}): Props {
   return {
     open: true,
-    entrance: 'first',
+    entry: { kind: entrance, art: ART, seat, acknowledgeBlocked, onAcknowledge },
     role: ROLE,
-    art: ART,
-    face: {
-      kind: 'role',
-      portrait: PORTRAIT,
-      details: [{ label: '阵营', value: '好人阵营 · 神职', valueTestId: null }],
-      news: null,
-    },
+    face: { kind: 'role', portrait: PORTRAIT, details: [FACTION], news: null },
     gameType: 'werewolf',
-    seat: 4,
-    acknowledgeBlocked: false,
-    onAcknowledge: vi.fn(),
     onExitComplete: vi.fn(),
     testIds: TEST_IDS,
     ...overrides,
@@ -96,9 +114,16 @@ async function waitForReady() {
   );
 }
 
+function infoText(): string[] {
+  return Array.from(document.querySelectorAll('.identity-reveal-info-row')).map(
+    (row) => row.textContent ?? '',
+  );
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
   logs.revealInfo.mockReset();
+  logs.revealError.mockReset();
   logs.assetWarn.mockReset();
 });
 
@@ -240,6 +265,7 @@ describe('first entrance', () => {
 
     expect(info).toHaveBeenCalledWith('开牌等待图片解码', {
       gameType: 'werewolf',
+      name: '预言家',
       assetId: 'seer',
       kind: 'lineart',
       url: '/lineart/seer.webp',
@@ -247,6 +273,7 @@ describe('first entrance', () => {
     });
     expect(info).toHaveBeenCalledWith('开牌等待图片解码', {
       gameType: 'werewolf',
+      name: '预言家',
       assetId: 'god',
       kind: 'background',
       url: '/bg/god.webp',
@@ -254,6 +281,7 @@ describe('first entrance', () => {
     });
     expect(info).toHaveBeenCalledWith('开牌等待图片解码', {
       gameType: 'werewolf',
+      name: '预言家',
       assetId: 'seer',
       kind: 'portrait',
       url: '/portrait/seer.webp',
@@ -276,6 +304,7 @@ describe('first entrance', () => {
 
     expect(info).toHaveBeenCalledWith('开牌卡面立绘未解码，照常开牌', {
       gameType: 'werewolf',
+      name: '预言家',
       assetId: 'seer',
       kind: 'portrait',
       url: '/portrait/seer.webp',
@@ -300,6 +329,7 @@ describe('first entrance', () => {
     expect(warn).toHaveBeenCalledOnce();
     expect(warn).toHaveBeenCalledWith('开牌图片加载失败', {
       gameType: 'werewolf',
+      name: '预言家',
       assetId: 'god',
       kind: 'background',
       url: '/bg/god.webp',
@@ -346,6 +376,30 @@ describe('review entrance', () => {
     expect(confirmKey()).toHaveAttribute('aria-disabled', 'false');
     fireEvent.click(confirmKey());
     expect(onAcknowledge).toHaveBeenCalledOnce();
+  });
+
+  it('commits nothing when its decodes settle: a review is ready from the start', async () => {
+    const pending: Array<() => void> = [];
+    vi.spyOn(HTMLImageElement.prototype, 'decode').mockImplementation(
+      () => new Promise<void>((resolve) => pending.push(resolve)),
+    );
+    const onRender = vi.fn();
+    render(
+      <Profiler id="review" onRender={onRender}>
+        <IdentityRevealDialog {...props({ entrance: 'review' })} />
+      </Profiler>,
+    );
+    // Let the dialog's own mount work (presence, focus frames) commit first.
+    const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 100)));
+    await settle();
+    expect(pending.length).toBeGreaterThan(0);
+    const commits = onRender.mock.calls.length;
+
+    for (const resolve of pending) resolve();
+    await settle();
+
+    expect(onRender).toHaveBeenCalledTimes(commits);
+    expect(document.querySelector('.identity-reveal-scene')).toHaveAttribute('data-ready', 'true');
   });
 
   it('renders the same dwell frame as first, differing only in its entrance attributes', async () => {
@@ -417,12 +471,6 @@ describe('acknowledging', () => {
 });
 
 describe('faces', () => {
-  function infoText(): string[] {
-    return Array.from(document.querySelectorAll('.identity-reveal-info-row')).map(
-      (row) => row.textContent ?? '',
-    );
-  }
-
   it('a role card: the portrait, the role name on the plate and only the faction beside it', () => {
     render(<IdentityRevealDialog {...props({ entrance: 'review' })} />);
     expect(screen.getByTestId(TEST_IDS.name)).toHaveTextContent('预言家');
@@ -437,8 +485,14 @@ describe('faces', () => {
     const face: RevealFace = {
       kind: 'role',
       portrait: PORTRAIT,
-      details: [{ label: '阵营', value: '好人阵营 · 神职', valueTestId: null }],
-      news: { label: '本轮词语', value: '山谷', valueTestId: 'round-word' },
+      details: [FACTION],
+      news: {
+        kind: 'text',
+        label: '本轮词语',
+        value: '山谷',
+        valueTestId: 'round-word',
+        emphasis: 'plain',
+      },
     };
     render(<IdentityRevealDialog {...props({ entrance: 'review', face })} />);
     expect(screen.getByRole('dialog', { name: '预言家' })).toHaveAccessibleDescription('山谷');
@@ -531,5 +585,261 @@ describe('faces', () => {
     );
     expect(screen.getByTestId('undercover-word-modal')).toHaveAttribute('role', 'dialog');
     expect(screen.getByTestId('undercover-word')).toHaveTextContent('你是白板');
+  });
+});
+
+describe('intro entrance (a role introduction)', () => {
+  const BACKGROUND = { gameType: 'werewolf', assetId: 'god', url: '/bg/god.webp' } as const;
+
+  function introProps(
+    actions: IntroActions,
+    overrides: Partial<Omit<Props, 'entry'>> & { readonly onClose?: () => void } = {},
+  ): Props {
+    const { onClose = vi.fn(), ...rest } = overrides;
+    return {
+      open: true,
+      entry: { kind: 'intro', background: BACKGROUND, actions, onClose },
+      role: ROLE,
+      face: { kind: 'role', portrait: PORTRAIT, details: [FACTION], news: null },
+      gameType: 'werewolf',
+      onExitComplete: vi.fn(),
+      testIds: TEST_IDS,
+      ...rest,
+    };
+  }
+
+  function keys(): HTMLButtonElement[] {
+    return Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.identity-reveal-confirm button'),
+    );
+  }
+
+  it('waits for its scene, then shows the dwell frame without the paper, line art or ink', async () => {
+    const info = logs.revealInfo;
+    vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false);
+    render(<IdentityRevealDialog {...introProps(NO_INTRO_ACTIONS)} />);
+    const scene = document.querySelector('.identity-reveal-scene');
+    expect(scene).toHaveAttribute('data-entrance', 'intro');
+    await waitForReady();
+    expect(info).toHaveBeenCalledWith('角色介绍等待图片解码', {
+      gameType: 'werewolf',
+      name: '预言家',
+      assetId: 'god',
+      kind: 'background',
+      url: '/bg/god.webp',
+      entrance: 'intro',
+    });
+    expect(info).toHaveBeenCalledWith('角色介绍等待图片解码', {
+      gameType: 'werewolf',
+      name: '预言家',
+      assetId: 'seer',
+      kind: 'portrait',
+      url: '/portrait/seer.webp',
+      entrance: 'intro',
+    });
+    // Only the scene and the portrait are decoded: an introduction has no line art and no ink.
+    expect(info).toHaveBeenCalledTimes(2);
+    expect(document.querySelector('.identity-reveal-paper')).toBeNull();
+    expect(screen.queryByTestId(TESTIDS.roleCardConfirmButton)).toBeNull();
+  });
+
+  it('notes a failed portrait without a warning of its own and still shows the card', async () => {
+    vi.spyOn(HTMLImageElement.prototype, 'decode').mockImplementation(function (
+      this: HTMLImageElement,
+    ) {
+      return this.src.endsWith('/portrait/seer.webp')
+        ? Promise.reject(new Error('EncodingError'))
+        : Promise.resolve();
+    });
+    render(<IdentityRevealDialog {...introProps(NO_INTRO_ACTIONS)} />);
+    await waitForReady();
+
+    expect(logs.revealInfo).toHaveBeenCalledWith('角色介绍卡面立绘未解码，照常显示', {
+      gameType: 'werewolf',
+      name: '预言家',
+      assetId: 'seer',
+      kind: 'portrait',
+      url: '/portrait/seer.webp',
+      entrance: 'intro',
+      error: 'EncodingError',
+    });
+    expect(logs.assetWarn).not.toHaveBeenCalled();
+  });
+
+  it('waits again when its scene changes (a variant of another faction)', async () => {
+    const { rerender } = render(<IdentityRevealDialog {...introProps(NO_INTRO_ACTIONS)} />);
+    await waitForReady();
+
+    // The new scene and the card's portrait decode again, held until the test settles them.
+    const pending: Array<() => void> = [];
+    vi.spyOn(HTMLImageElement.prototype, 'decode').mockImplementation(
+      () => new Promise<void>((resolve) => pending.push(resolve)),
+    );
+    const villager = {
+      gameType: 'werewolf',
+      assetId: 'villager',
+      url: '/bg/villager.webp',
+    } as const;
+    rerender(
+      <IdentityRevealDialog
+        {...introProps(NO_INTRO_ACTIONS)}
+        entry={{ kind: 'intro', background: villager, actions: NO_INTRO_ACTIONS, onClose: vi.fn() }}
+      />,
+    );
+    const scene = document.querySelector('.identity-reveal-scene');
+    expect(scene).toHaveAttribute('data-ready', 'false');
+    expect(pending).toHaveLength(2);
+    await act(async () => {
+      for (const resolve of pending) resolve();
+      await Promise.resolve();
+    });
+    await waitForReady();
+  });
+
+  it.each<[string, IntroActions, string[], string[]]>([
+    ['no actions', NO_INTRO_ACTIONS, ['关闭'], ['stage-secondary']],
+    [
+      'the AI chat',
+      { kind: 'ai', onAskAI: vi.fn() },
+      ['关闭', 'AI 攻略'],
+      ['stage-secondary', 'stage-secondary'],
+    ],
+    [
+      'the config board key without a chat',
+      { kind: 'board', onAskAI: null, selected: true, onToggle: vi.fn() },
+      ['关闭', '移出板子'],
+      ['stage-secondary', 'primary'],
+    ],
+    [
+      'the config board key with a chat',
+      { kind: 'board', onAskAI: vi.fn(), selected: false, onToggle: vi.fn() },
+      ['关闭', 'AI 攻略', '加入板子'],
+      ['stage-secondary', 'stage-secondary', 'primary'],
+    ],
+  ])(
+    '%s: 关闭 first, outlined; the board key the one filled key',
+    async (_name, actions, labels, variants) => {
+      render(<IdentityRevealDialog {...introProps(actions)} />);
+      await waitForReady();
+      expect(keys().map((key) => key.textContent)).toEqual(labels);
+      expect(keys().map((key) => key.dataset.variant)).toEqual(variants);
+      expect(document.querySelector('.identity-reveal-confirm')).toHaveAttribute(
+        'data-keys',
+        String(labels.length),
+      );
+    },
+  );
+
+  it('closes on 关闭 and on Escape; the keys call their handlers', async () => {
+    const onClose = vi.fn();
+    const onAskAI = vi.fn();
+    const onToggle = vi.fn();
+    render(
+      <IdentityRevealDialog
+        {...introProps({ kind: 'board', onAskAI, selected: false, onToggle }, { onClose })}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'AI 攻略' }));
+    expect(onAskAI).toHaveBeenCalledOnce();
+    await userEvent.click(screen.getByRole('button', { name: '加入板子' }));
+    expect(onToggle).toHaveBeenCalledOnce();
+    await userEvent.click(screen.getByTestId(TESTIDS.roleIntroCloseButton));
+    expect(onClose).toHaveBeenCalledOnce();
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('switches a variant in the left column', async () => {
+    const onSelect = vi.fn();
+    const face: RevealFace = {
+      kind: 'role',
+      portrait: PORTRAIT,
+      details: [
+        FACTION,
+        {
+          kind: 'variant',
+          label: '变体',
+          options: [
+            { id: 'witch', label: '女巫', testId: 'variant-witch' },
+            { id: 'poisoner', label: '毒师', testId: 'variant-poisoner' },
+          ],
+          selectedId: 'witch',
+          onSelect,
+        },
+      ],
+      news: null,
+    };
+    render(<IdentityRevealDialog {...introProps(NO_INTRO_ACTIONS, { face })} />);
+    expect(screen.getByTestId('variant-witch')).toHaveAttribute('data-state', 'checked');
+    expect(screen.getByRole('radiogroup', { name: '变体' })).toBeInTheDocument();
+    await userEvent.click(screen.getByText('毒师'));
+    expect(onSelect).toHaveBeenCalledWith('poisoner');
+  });
+
+  it.each<[string, readonly { id: string; label: string; testId: string }[], string]>([
+    ['one option', [{ id: 'witch', label: '女巫', testId: 'variant-witch' }], 'witch'],
+    [
+      'three options',
+      [
+        { id: 'a', label: 'A', testId: 'variant-a' },
+        { id: 'b', label: 'B', testId: 'variant-b' },
+        { id: 'c', label: 'C', testId: 'variant-c' },
+      ],
+      'a',
+    ],
+    [
+      'a selection outside the options',
+      [
+        { id: 'a', label: 'A', testId: 'variant-a' },
+        { id: 'b', label: 'B', testId: 'variant-b' },
+      ],
+      'z',
+    ],
+  ])('throws and logs a variant switch with %s', (_name, options, selectedId) => {
+    // React reports the render error; afterEach's restoreAllMocks restores console.error even
+    // when an assertion below fails.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const face: RevealFace = {
+      kind: 'role',
+      portrait: PORTRAIT,
+      details: [{ kind: 'variant', label: '变体', options, selectedId, onSelect: vi.fn() }],
+      news: null,
+    };
+    expect(() =>
+      render(<IdentityRevealDialog {...introProps(NO_INTRO_ACTIONS, { face })} />),
+    ).toThrow('FAIL-FAST');
+    expect(logs.revealError).toHaveBeenCalledWith(
+      '变体切换不是恰好两个选项之一',
+      expect.objectContaining({ gameType: 'werewolf', name: '预言家' }),
+    );
+  });
+
+  it('a glyph card: the glyph on the face, the plate names the card, the news leads the column', async () => {
+    const face: RevealFace = {
+      kind: 'glyph',
+      glyph: '观',
+      plate: { kind: 'name' },
+      news: {
+        kind: 'text',
+        label: '本轮词语',
+        value: '山谷',
+        valueTestId: 'round-word',
+        emphasis: 'word',
+      },
+      details: [FACTION],
+    };
+    render(
+      <IdentityRevealDialog
+        {...introProps(NO_INTRO_ACTIONS, { face, role: { ...ROLE, name: '观战视角' } })}
+      />,
+    );
+    await waitForReady();
+    expect(document.querySelector('.identity-reveal-glyph')).toHaveTextContent('观');
+    expect(document.querySelector('.role-portrait')).toBeNull();
+    expect(screen.getByTestId(TEST_IDS.name)).toHaveTextContent('观战视角');
+    expect(screen.getByTestId(TEST_IDS.name)).toHaveAttribute('data-face', 'word');
+    expect(infoText()).toEqual(['本轮词语山谷', '阵营好人阵营 · 神职']);
+    expect(screen.getByTestId('round-word')).toHaveAttribute('data-emphasis', 'word');
+    expect(screen.getByRole('dialog', { name: '观战视角' })).toHaveAccessibleDescription('山谷');
   });
 });

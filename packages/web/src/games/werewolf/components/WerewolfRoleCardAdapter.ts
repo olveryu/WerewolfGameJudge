@@ -1,89 +1,64 @@
 /**
- * 狼人杀角色卡牌适配器：将狼人杀专属的 RoleId 转为通用的 RevealRoleData。
+ * 狼人杀角色卡牌适配器：把狼人杀的 RoleId 交给共享身份卡（本人开牌与角色介绍）。
  *
  * 处理狼人杀特有逻辑：
- * - displayAs 伪装（翻牌时显示伪装身份）
+ * - displayAs 伪装（翻牌时显示伪装身份；法官视角的介绍显示真实身份）
  * - 预言家编号（双预言家共存时显示"1号预言家"）
- * - 阵营映射（Faction → RevealAlignment）
- * - 立绘资源
+ * - 阵营行、立绘与卡内场景
  */
 import {
-  Faction,
-  getRoleCard,
   getRoleDisplayName,
   getRoleStructuredDescription,
   getWerewolfShownRoleId,
   type RoleId,
 } from '@game-judge/game-engine/games/werewolf/public';
 
-import type { IdentityRevealDialogProps } from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import type {
-  DescriptionField,
-  RevealAlignment,
-  RevealRoleData,
-} from '@/features/room/model/RevealRoleData';
+  IdentityIntroContent,
+  IdentityRevealContent,
+  IdentityRevealRole,
+  RevealFace,
+  RevealTextDetail,
+} from '@/features/room/components/identityReveal/IdentityRevealDialog';
+import type { DescriptionField } from '@/features/room/model/RevealRoleData';
 import { toRoleDescriptionFields } from '@/features/room/model/roleDescriptionFields';
-import { getRevealArt, getRevealCardPortrait } from '@/games/werewolf/assets/revealArt';
+import {
+  getRevealArt,
+  getRevealCardPortrait,
+  getRoleRevealBackground,
+} from '@/games/werewolf/assets/revealArt';
 import { getRolePortrait } from '@/games/werewolf/assets/roleAvatars';
 import { getFactionName } from '@/games/werewolf/components/roleDisplayUtils';
-
-/** 阵营映射：按 faction 直接映射（隐狼 faction=Wolf，显示狼红色）。 */
-function getAlignment(roleId: RoleId): RevealAlignment {
-  switch (getRoleCard(roleId).faction) {
-    case Faction.Wolf:
-      return 'wolf';
-    case Faction.God:
-      return 'god';
-    case Faction.Special:
-      return 'third';
-    case Faction.Villager:
-      return 'villager';
-  }
-}
-
-interface ToRevealRoleDataOptions {
-  /**
-   * 为 true 时显示真实身份（跳过 displayAs 伪装）。
-   * 法官视角的技能预览用。缺省 false。
-   */
-  readonly showRealIdentity?: boolean;
-  /**
-   * 双预言家编号（1 或 2），角色名显示为"X号预言家"。
-   * 仅预言家+镜预言家共存时使用。
-   */
-  readonly seerLabel?: number;
-}
-
-type WerewolfRevealRoleData = RevealRoleData & {
-  readonly id: RoleId;
-  readonly displayId: RoleId;
-};
 
 /** 把狼人杀角色的结构化介绍转成共享 DescriptionField[]（卡链与图鉴共用共享层那一份字段表）。 */
 export function toWerewolfDescriptionFields(roleId: RoleId): readonly DescriptionField[] {
   return toRoleDescriptionFields(getRoleStructuredDescription(roleId));
 }
 
-/** 将狼人杀 RoleId 转为通用 RevealRoleData。 */
-export function toRevealRoleData(
-  roleId: RoleId,
-  opts?: ToRevealRoleDataOptions,
-): WerewolfRevealRoleData {
-  const showRealIdentity = opts?.showRealIdentity ?? false;
-  // displayAs 伪装：翻牌时玩家看到伪装身份，法官视角看真实身份
-  const displayId = showRealIdentity ? roleId : getWerewolfShownRoleId(roleId);
+/** The identity the card presents: a disguise presents as the role it is shown as. */
+function getWerewolfPresentedRoleId(roleId: RoleId, showRealIdentity: boolean): RoleId {
+  return showRealIdentity ? roleId : getWerewolfShownRoleId(roleId);
+}
 
-  const name =
-    opts?.seerLabel !== undefined ? `${opts.seerLabel}号预言家` : getRoleDisplayName(displayId);
-
+/** `seerLabel`: the dual-seer number (1 or 2) when seer and mirrorSeer share a board; the name reads "X号预言家". */
+function toCardRole(displayId: RoleId, seerLabel: number | undefined): IdentityRevealRole {
+  const description = toWerewolfDescriptionFields(displayId);
+  if (description.length === 0) {
+    throw new Error(`[FAIL-FAST] werewolf role ${displayId} has no card sections`);
+  }
   return {
-    id: roleId,
-    displayId,
-    name,
-    alignment: getAlignment(displayId),
-    portrait: getRolePortrait(displayId),
-    description: toWerewolfDescriptionFields(displayId),
-    factionName: getFactionName(displayId),
+    name: seerLabel !== undefined ? `${seerLabel}号预言家` : getRoleDisplayName(displayId),
+    description,
+  };
+}
+
+function factionDetail(displayId: RoleId): RevealTextDetail {
+  return {
+    kind: 'text',
+    label: '阵营',
+    value: getFactionName(displayId),
+    valueTestId: null,
+    emphasis: 'plain',
   };
 }
 
@@ -94,18 +69,42 @@ export function toRevealRoleData(
 export function toWerewolfIdentityReveal(
   roleId: RoleId,
   seerLabel: number | undefined,
-): Pick<IdentityRevealDialogProps, 'role' | 'art' | 'face'> {
-  const data = toRevealRoleData(roleId, { seerLabel });
-  if (data.description.length === 0) {
-    throw new Error(`[FAIL-FAST] werewolf role ${data.displayId} has no card sections`);
-  }
+): IdentityRevealContent {
+  const displayId = getWerewolfPresentedRoleId(roleId, false);
   return {
-    role: { name: data.name, description: data.description },
-    art: getRevealArt(data.displayId),
+    role: toCardRole(displayId, seerLabel),
+    art: getRevealArt(displayId),
     face: {
       kind: 'role',
-      portrait: getRevealCardPortrait(data.displayId),
-      details: [{ label: '阵营', value: getFactionName(data.displayId), valueTestId: null }],
+      portrait: getRevealCardPortrait(displayId),
+      details: [factionDetail(displayId)],
+      news: null,
+    },
+  };
+}
+
+/**
+ * A role's introduction (a board role, the room's role preview, the config screen): the presented
+ * identity — the real one in the judge's view (`showRealIdentity`, skipping the displayAs
+ * disguise), else the role it is shown as — with its faction row and its faction's scene. The
+ * caller adds the variant switch and its keys.
+ */
+export function toWerewolfRoleIntro(
+  roleId: RoleId,
+  showRealIdentity: boolean,
+): IdentityIntroContent & {
+  readonly displayId: RoleId;
+  readonly face: Extract<RevealFace, { readonly kind: 'role' }>;
+} {
+  const displayId = getWerewolfPresentedRoleId(roleId, showRealIdentity);
+  return {
+    displayId,
+    role: toCardRole(displayId, undefined),
+    background: getRoleRevealBackground(displayId),
+    face: {
+      kind: 'role',
+      portrait: getRolePortrait(displayId),
+      details: [factionDetail(displayId)],
       news: null,
     },
   };

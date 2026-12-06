@@ -16,7 +16,11 @@ import { useNavigate } from 'react-router';
 //#cap identityViewing
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
-import { RoleIntroSheet } from '@/features/room/components/RoleIntroSheet';
+import {
+  NO_INTRO_ACTIONS,
+  ROLE_INTRO_TEST_IDS,
+  RoleIntroDialog,
+} from '@/features/room/components/identityReveal/IdentityRevealDialog';
 //#end
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
 import { RoomGameSummary } from '@/features/room/components/RoomGameSummary';
@@ -50,7 +54,7 @@ import { __GAME_PASCAL__StatsPanel } from '../components/__GAME_PASCAL__StatsPan
 
 import { __GAME_PASCAL__Rules } from '../screens/__GAME_PASCAL__RulesScreen';
 //#cap identityViewing
-import { create__GAME_PASCAL__BoardInfoSections, toRevealRoleData } from '../components/__GAME_PASCAL__RoleCardAdapter';
+import { create__GAME_PASCAL__BoardInfoSections, to__GAME_PASCAL__RoleIntro } from '../components/__GAME_PASCAL__RoleCardAdapter';
 import { __GAME_PASCAL__IdentityReveal } from './components/__GAME_PASCAL__IdentityReveal';
 //#end
 import {
@@ -261,10 +265,13 @@ function __GAME_PASCAL__RoomContent(
             seat={screen.effectiveSeat}
           />
           {rolePreview.content !== null && (
-            <RoleIntroSheet
+            <RoleIntroDialog
               open={rolePreview.open}
               onExitComplete={rolePreview.onExitComplete}
-              role={toRevealRoleData(rolePreview.content)}
+              intro={to__GAME_PASCAL__RoleIntro(rolePreview.content)}
+              gameType="__GAME_ID__"
+              actions={NO_INTRO_ACTIONS}
+              testIds={ROLE_INTRO_TEST_IDS}
               onClose={() => setPreviewRole(null)}
             />
           )}

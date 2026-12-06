@@ -22,11 +22,25 @@
 }
 
 .identity-reveal {
+  /* The stage's keys and focus ring: read by the shared Button's `stage-secondary` key, the
+   * segmented choice on a stage (Tabs.css) and the ring below. */
+  --stage-key-text: var(--reveal-paper);
+  --stage-key-on-text: var(--reveal-ink);
+  --stage-key-fill: var(--reveal-key-fill);
+  --stage-key-fill-hover: var(--reveal-key-fill-hover);
+  --stage-key-edge: var(--reveal-key-edge);
+  --stage-focus: var(--reveal-paper);
+
   position: relative;
   inline-size: 100%;
   block-size: 100%;
   overflow: hidden;
   color: var(--reveal-paper);
+}
+
+/* The theme's primary focus ring is too faint on the ink; on the card every ring is the paper. */
+.identity-reveal :focus-visible {
+  outline-color: var(--stage-focus);
 }
 
 .identity-reveal-scene {
@@ -339,6 +353,22 @@
   inline-size: var(--size-identity-reveal-confirm-width);
 }
 
+/* An introduction with several keys: they share the row, 「关闭」 first; three keys drop the rules. */
+.identity-reveal-confirm:not([data-keys='1']) {
+  padding-inline: var(--space-medium);
+}
+
+.identity-reveal-confirm:not([data-keys='1']) > .identity-reveal-confirm-key {
+  flex: 1 1 0;
+  inline-size: auto;
+  max-inline-size: var(--size-identity-reveal-confirm-width);
+}
+
+.identity-reveal-confirm[data-keys='3']::before,
+.identity-reveal-confirm[data-keys='3']::after {
+  display: none;
+}
+
 /* The face-down deck the card is dealt from: drawn only while the deal plays. It is the card's
    box, centred, moved by the same pair the deal starts from, so the card always leaves the deck. */
 .identity-reveal-deck {
@@ -436,8 +466,9 @@
   opacity: 0;
 }
 
-/* Review: the dwell frame fades in and the key works at once. */
-.identity-reveal-scene[data-entrance='review'] {
+/* Review and an introduction (once its scene has decoded): the dwell frame fades in and the keys
+   work at once. */
+.identity-reveal-scene:is([data-entrance='review'], [data-entrance='intro'][data-ready='true']) {
   animation: identity-reveal-fade-in var(--duration-base) ease-out both;
 }
 

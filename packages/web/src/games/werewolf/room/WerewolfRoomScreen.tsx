@@ -165,6 +165,8 @@ function WerewolfRoomContent(
       roleId={skillPreviewRoleId}
       onClose={() => setSkillPreviewRoleId(null)}
       showRealIdentity
+      variant={null}
+      board={null}
     />
   );
   const phaseLabel = isSetup

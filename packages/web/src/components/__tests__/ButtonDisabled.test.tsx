@@ -34,10 +34,6 @@ describe('Button disabled look', () => {
     },
   );
 
-  it('keeps the faction tone fill on a disabled key', () => {
-    expect(sheet).toMatch(/\.button\[data-tone\]\s*\{[^}]*background:\s*var\(--button-tone\);/);
-  });
-
   it('keeps an aria-disabled key pressable so it can say why', () => {
     const onClick = vi.fn();
     render(

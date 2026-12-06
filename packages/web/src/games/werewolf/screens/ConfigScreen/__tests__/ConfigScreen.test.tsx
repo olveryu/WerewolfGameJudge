@@ -143,11 +143,11 @@ describe('ConfigScreen rendering', () => {
     expect(screen.getByTestId(TESTIDS.configTemplatePill)).toHaveTextContent('自定义');
   });
 
-  it('switches a variant from the role card opened by long-pressing the chip', () => {
+  it('switches a variant from the role card opened by long-pressing the chip', async () => {
     renderConfigScreen({ presetName: '预女猎白' });
 
     longPressChip('witch');
-    fireEvent.click(screen.getByTestId(TESTIDS.configVariantOption('poisoner')));
+    await userEvent.click(screen.getByRole('radio', { name: '毒师' }));
 
     expect(screen.getByTestId(TESTIDS.configRoleChip('witch'))).toHaveTextContent('毒师');
     expect(chipSelected('witch')).toBe(true);
@@ -160,7 +160,7 @@ describe('ConfigScreen rendering', () => {
     expect(screen.getByText('11人')).toBeInTheDocument();
 
     longPressChip('witch');
-    fireEvent.click(screen.getByTestId(TESTIDS.configVariantOption('poisoner')));
+    await userEvent.click(screen.getByRole('radio', { name: '毒师' }));
 
     // The chip shows the chosen variant, but the role stays off the board.
     expect(screen.getByTestId(TESTIDS.configRoleChip('witch'))).toHaveTextContent('毒师');

@@ -13,6 +13,7 @@ import {
   getRevealLineart,
   getRevealPortrait,
   type RevealArt,
+  type RevealAssetImage,
   toRevealArtUrls,
 } from '@/features/room/components/identityReveal/revealAssets';
 
@@ -26,13 +27,18 @@ const BACKGROUND_BY_FACTION: Readonly<Record<Faction, WerewolfRevealBackgroundId
   [Faction.Special]: 'special',
 };
 
+/**
+ * A role's card scene by its faction: any role, a real identity under a disguise too (the judge's
+ * introduction shows it), which has no line art of its own.
+ */
+export function getRoleRevealBackground(roleId: RoleId): RevealAssetImage {
+  return getRevealBackground('werewolf', BACKGROUND_BY_FACTION[getRoleCard(roleId).faction]);
+}
+
 function resolveRevealArt(shownRoleId: RoleId): RevealArt {
   return {
     lineart: getRevealLineart('werewolf', shownRoleId),
-    background: getRevealBackground(
-      'werewolf',
-      BACKGROUND_BY_FACTION[getRoleCard(shownRoleId).faction],
-    ),
+    background: getRoleRevealBackground(shownRoleId),
   };
 }
 

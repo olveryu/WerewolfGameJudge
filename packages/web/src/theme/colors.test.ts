@@ -66,6 +66,14 @@ describe('identity reveal palette contrast', () => {
     expect(contrast(revealColors.winIcon, revealColors.ink)).toBeGreaterThanOrEqual(3);
     expect(contrast(revealColors.paper, colors.primary)).toBeGreaterThanOrEqual(4.5);
   });
+
+  it('reads the outlined key label at AA and its edge at 3:1 on the ink', () => {
+    const ink = revealColors.ink;
+    for (const fill of [revealColors.keyFill, revealColors.keyFillHover]) {
+      expect(contrast(revealColors.paper, flatten(fill, ink))).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(contrast(flatten(revealColors.keyEdge, ink), ink)).toBeGreaterThanOrEqual(3);
+  });
 });
 
 describe('selected role chip contrast', () => {

@@ -6,7 +6,7 @@ import { AVALON_ROLES } from '@game-judge/game-engine/games/avalon/public';
 
 import { getRevealCardPortrait } from '../../assets/revealArt';
 import { getRolePortrait } from '../../assets/roleAvatars';
-import { toAvalonIdentityReveal, toRevealRoleData } from '../AvalonRoleCardAdapter';
+import { toAvalonIdentityReveal, toAvalonRoleIntro } from '../AvalonRoleCardAdapter';
 
 describe('Avalon role card portraits', () => {
   it.each(AVALON_ROLES)(
@@ -16,7 +16,7 @@ describe('Avalon role card portraits', () => {
       if (face.kind !== 'role') throw new Error(`Expected a role face for ${roleId}`);
       expect(face.portrait).toEqual(getRevealCardPortrait(roleId));
       expect(face.portrait.url).not.toBe(getRolePortrait(roleId).url);
-      expect(toRevealRoleData(roleId).portrait).toEqual(getRolePortrait(roleId));
+      expect(toAvalonRoleIntro(roleId).face).toMatchObject({ portrait: getRolePortrait(roleId) });
     },
   );
 });

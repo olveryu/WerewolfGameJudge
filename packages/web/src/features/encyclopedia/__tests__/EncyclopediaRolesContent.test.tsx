@@ -1,4 +1,4 @@
-/** The shared roles segment: faction and ability filters, search, and the role detail sheet. */
+/** The shared roles segment: faction and ability filters, search, and the role introduction. */
 import {
   act,
   fireEvent,
@@ -16,6 +16,7 @@ import type {
   EncyclopediaRoleSource,
 } from '@/features/encyclopedia/encyclopediaSource';
 import { useEncyclopediaRolesState } from '@/features/encyclopedia/useEncyclopediaRolesState';
+import { NO_INTRO_ACTIONS } from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import { TESTIDS } from '@/testids';
 
 const SCOUT_TAG = { key: 'scout', label: '侦查', colorKey: 'info' } as const;
@@ -42,6 +43,7 @@ function entry(
     tags,
     listPortrait: portrait(`${id}-badge`),
     detailPortrait: portrait(id),
+    revealBackground: { gameType: 'werewolf', assetId: 'god', url: '/bg/god.webp' },
   };
 }
 
@@ -63,7 +65,11 @@ function RolesSegment({ initialRoleId }: { readonly initialRoleId?: string }) {
   return (
     <>
       <EncyclopediaRolesHeaderActions source={SOURCE} state={state} />
-      <EncyclopediaRolesContent source={SOURCE} state={state} />
+      <EncyclopediaRolesContent
+        source={SOURCE}
+        state={state}
+        roleIntroActions={() => NO_INTRO_ACTIONS}
+      />
     </>
   );
 }
@@ -126,16 +132,20 @@ describe('EncyclopediaRolesContent', () => {
     expect(visibleRoleIds()).toEqual(['shade']);
   });
 
-  it('opens a role detail from the list and closes it', async () => {
+  it('opens a role introduction from the list and closes it', async () => {
     render(<RolesSegment />);
 
     fireEvent.click(screen.getByTestId(TESTIDS.encyclopediaRoleItem('knight')));
-    const sheet = screen.getByRole('dialog', { name: '骑士' });
-    expect(within(sheet).getByText('光明阵营')).toBeVisible();
-    expect(within(sheet).getByText('骑士的介绍')).toBeVisible();
-    expect(sheet.querySelector('img.role-portrait')).toHaveAttribute('src', '/avatars/knight.webp');
+    const card = screen.getByRole('dialog', { name: '骑士' });
+    // The left column: the faction, then the ability tags as plain text.
+    const rows = Array.from(card.querySelectorAll('.identity-reveal-info-row')).map(
+      (row) => row.textContent,
+    );
+    expect(rows).toEqual(['阵营光明阵营', '能力击杀']);
+    expect(within(card).getByText('骑士的介绍')).toBeInTheDocument();
+    expect(card.querySelector('img.role-portrait')).toHaveAttribute('src', '/avatars/knight.webp');
 
-    fireEvent.click(within(sheet).getByRole('button', { name: '关闭骑士介绍' }));
+    fireEvent.click(within(card).getByTestId(TESTIDS.roleIntroCloseButton));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '骑士' })).toBeNull());
   });
 

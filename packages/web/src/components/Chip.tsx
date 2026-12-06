@@ -2,9 +2,8 @@ import './Chip.css';
 
 import type { ReactNode } from 'react';
 
-import type { ButtonTone } from './Button';
-
-export type ChipTone = ButtonTone | 'success';
+/** A chip's fill: a faction's colour (board filters, the notepad's role guesses), or success. */
+export type ChipTone = 'wolf' | 'god' | 'villager' | 'third' | 'neutral' | 'success';
 
 interface ChipProps {
   readonly children: ReactNode;

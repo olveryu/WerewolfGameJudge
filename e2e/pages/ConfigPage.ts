@@ -136,24 +136,24 @@ export class ConfigPage {
   }
 
   /**
-   * Select a variant role via the role info card's variant pills.
+   * Select a variant role via the role introduction's variant switch (its left column).
    *
-   * Long-presses the base chip to open the role info card, clicks the variant pill, and
+   * Long-presses the base chip to open the role introduction, picks the variant, and
    * makes sure the role ends up on the board: picking a variant no longer adds the role, so
-   * when the card still offers 加入板子, tap it. That button closes the card, so the
-   * corner close key only runs when the role was already on the board.
+   * when the card still offers 加入板子, tap it. That button closes the card, so Escape
+   * only runs when the role was already on the board.
    */
   async selectVariant(baseRoleId: string, variantRoleId: string) {
     // Long-press to open role info card
     await this.openRoleCard(baseRoleId);
     const option = this.page.getByTestId(TESTIDS.configVariantOption(variantRoleId));
     await option.click();
-    await expect(option).toHaveAttribute('aria-pressed', 'true');
+    await expect(option).toHaveAttribute('data-state', 'checked');
     const boardButton = this.page.getByTestId(TESTIDS.configRoleBoardAction);
     if ((await boardButton.textContent())?.includes('加入板子')) {
       await boardButton.click();
     } else {
-      // The introduction sheet has no acknowledge key; it closes like any look sheet.
+      // An introduction has no acknowledge key; Escape closes it like 关闭.
       await this.page.keyboard.press('Escape');
     }
     await expect(this.page.getByTestId(TESTIDS.roleCardModal)).toBeHidden();

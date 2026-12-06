@@ -144,11 +144,20 @@ export const reportColors = {
  * dark ground: the warning and success hues are lifted there (the theme's `warning` reaches only
  * ~3.6:1 on the ink). The reveal's accent is the theme `primary`, not a copy.
  */
+const REVEAL_PAPER = '#EEE7D7';
 export const revealColors = {
   /** The ink: line art, the backdrop the card sits on. */
   ink: '#16191F',
   /** The paper: the sheet the ink blooms on, and the main text on the ink. */
-  paper: '#EEE7D7',
+  paper: REVEAL_PAPER,
+  /**
+   * An introduction's secondary keys (关闭, AI 攻略) and its variant switch on the ink, handed to the
+   * shared `stage-secondary` key and segmented choice as `--stage-key-*`: the paper at 12% (20%
+   * under a hover), edged at 45% (3:1 against the ink), the same recipe as the pack stage's keys.
+   */
+  keyFill: withAlpha(REVEAL_PAPER, 0.12),
+  keyFillHover: withAlpha(REVEAL_PAPER, 0.2),
+  keyEdge: withAlpha(REVEAL_PAPER, 0.45),
   /** Secondary text on the ink. */
   muted: '#B7C2CC',
   /** The "limits" section label on the ink. */

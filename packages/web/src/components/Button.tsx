@@ -20,9 +20,6 @@ type ButtonVariant =
   | 'soft'
   | 'text';
 
-/** Paints a filled button in a faction's color (role cards, encyclopedia detail). */
-export type ButtonTone = 'wolf' | 'god' | 'villager' | 'third' | 'neutral';
-
 export interface ButtonBaseProps extends Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
   'className' | 'style' | 'aria-pressed'
@@ -30,7 +27,6 @@ export interface ButtonBaseProps extends Omit<
   ref?: Ref<HTMLButtonElement>;
   /** `xs`: the compact key of dense item grids (caption-small text on the `sm` height). */
   size?: 'xs' | 'sm' | 'md' | 'lg';
-  tone?: ButtonTone;
   /** Fills the width of its container. */
   fullWidth?: boolean;
   /**
@@ -54,13 +50,12 @@ type ButtonProps = ButtonBaseProps &
 
 /**
  * The app's text button; native `<button>` with token-based variants. Its look comes only from
- * `variant`, `size`, `tone` and `fullWidth`: callers place it, the button styles itself. Inside a
+ * `variant`, `size` and `fullWidth`: callers place it, the button styles itself. Inside a
  * `--density: compact` region (tokens.css) it answers with shorter keys and quieter weights.
  */
 export function Button({
   variant = 'primary',
   size = 'md',
-  tone,
   fullWidth = false,
   loading = false,
   pressed,
@@ -79,7 +74,6 @@ export function Button({
       className="button"
       data-variant={variant}
       data-size={size}
-      data-tone={tone}
       data-full-width={fullWidth || undefined}
       aria-pressed={pressed}
       disabled={disabled}

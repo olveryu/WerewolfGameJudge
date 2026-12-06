@@ -455,7 +455,7 @@ nested settings? → class 4.
 | -------- | ---------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | 1 Decide | `DecisionDialog` | confirm, a choice that cannot be undone, a private result to acknowledge, a short form (sign in, join) | centred card; an icon title is centred with its mark (Material 3 dialog)                                                                                                                                                                                                                                                                            | `actions` is required: `keys` (`DialogKeys`), `form` (submit inside the form) or `auto` (ends on its own, with a `reason`) |
 | 2 Pick   | `PickerSheet`    | pick one or several, filter                                                                            | bottom sheet                                                                                                                                                                                                                                                                                                                                        | backdrop, Escape; optional `confirm` row drawn by `DialogKeys`                                                             |
-| 3 Look   | `InfoSheet`      | an explanation, a roster, a ranking, a profile, a role introduction (`RoleIntroSheet`)                 | bottom sheet, `size="tall"` for a long table                                                                                                                                                                                                                                                                                                        | backdrop, Escape, the close key; no confirm key                                                                            |
+| 3 Look   | `InfoSheet`      | an explanation, a roster, a ranking, a profile                                                         | bottom sheet, `size="tall"` for a long table                                                                                                                                                                                                                                                                                                        | backdrop, Escape, the close key; no confirm key                                                                            |
 | 4 Panel  | `PanelDialog`    | long scrolling content, tabs, a form, nested settings                                                  | large centred panel with a fixed heading, a fixed tab row for tabs that split the whole panel (`PanelDialogTabBar`; tabs of one section stay in place as `TabList scope="section"`) and optional fixed footer; `presentation="side"` docks it full height against the inline-end edge from 840px (`SIDE_PANEL_MIN_VIEWPORT`) for a record's details | the close key (Escape with `dismissOnEscape`); `onClose: null` for a required step the room finishes itself                |
 
 **A dialog's last row is `DialogKeys`** (`DecisionDialog`, `AlertDialog`, `PickerSheet`): at most one
@@ -469,8 +469,15 @@ while it runs its key is busy and the close key, backdrop and Escape are held (`
 success closes the card, a rejection keeps it open for a retry.
 
 **Class 5, registered exceptions** (each a surface no class draws; listed in `DIALOG_PRIMITIVES`):
-the identity reveal (`IdentityRevealDialog`, one component for every game: a fixed sequence that
-cannot be skipped and ends only on 知道了), the gacha results, `MediaViewer`, the assistant window (one shared window for every
+the identity card (`IdentityRevealDialog`, one component for every game). Its entry is one of three:
+`first`, the own identity's fixed sequence that cannot be skipped and ends only on 知道了;
+`review`, the same dwell frame reopened without the sequence; and `intro`, a role's introduction (a
+board role, the room's role preview, the config screen, the encyclopedia, the fibking public view,
+the toolbox identity), the same dwell frame with no line art, fading in once its scene has decoded,
+closed by 关闭 or Escape. An introduction's keys are 关闭 (outlined) first, then AI 攻略 where a chat is
+mounted, then 加入板子 / 移出板子 on the config screen, the one filled key; a variant switch sits in the
+left column. The card colours nothing by faction: the faction is a left-column row. The gacha
+results, `MediaViewer`, the assistant window (one shared window for every
 game with an assistant), the drawing colour panel, and the native `select` inside `Select`.
 
 **The assistant bubble** goes wherever the user drags it (dragging is its only move) and stays there,

@@ -1,22 +1,9 @@
 /**
- * 角色揭示动画的泛型数据类型。
- *
- * 与游戏无关，各游戏将自己的角色数据转为此格式。
- * 狼人杀：RoleData → RevealRoleData（适配器）
- * 阿瓦隆：AvalonRoleId → RevealRoleData（直接构造）
+ * 身份卡技能框的分节字段：与游戏无关，各游戏经共享字段表（`roleDescriptionFields.ts`）
+ * 或直接构造给出，身份卡（开牌与角色介绍）与图鉴/说明页共用。
  */
 
 import type { IoniconName } from '@/components/icons/IonIcon';
-import type { RolePortraitImage } from '@/components/RolePortrait';
-
-/**
- * 角色阵营（用于视觉主题：辉光/粒子/渐变色）
- * 狼人杀：wolf/god/villager/third
- * 阿瓦隆：evil → wolf（红），good → god（蓝）
- * neutral：中立灰，用于身份本身不可见的场景（如谁是卧底的词卡），
- * 不暗示任何阵营。
- */
-export type RevealAlignment = 'wolf' | 'god' | 'villager' | 'third' | 'neutral';
 
 /**
  * 结构化描述字段（如"主动技能：..."）。
@@ -33,40 +20,10 @@ export interface DescriptionField {
   /** 正文测试定位（可选）：渲染到包裹正文的容器，粒度比整行更细。 */
   readonly contentTestID?: string;
   /**
-   * 语义色调（影响 accent bar 和标签颜色）。
-   * - default: 阵营色
+   * 语义色调（影响标签的图标与颜色）。
+   * - default: 普通
    * - warning: 警告色（用于"限制条件"）
-   * - success: 成功色（用于"胜利条件"）
+   * - success: 成功色（用于"胜利条件"，带奖杯）
    */
   readonly tone?: 'default' | 'warning' | 'success';
-}
-
-export interface RevealRoleData {
-  /**
-   * 角色唯一标识（各游戏自己的 ID，如 'merlin'、'werewolf'），即真实身份。
-   */
-  readonly id: string;
-  /**
-   * 展示用身份：卡面呈现的身份 ID。仅当角色以伪装身份示人时与 id
-   * 不同（如狼人杀 mirrorSeer 以预言家身份示人，displayId='seer'）。
-   * 英文副标题等纯展示元素用它，绝不用 id——id 是真实身份，会泄漏伪装。
-   * 缺省时与 id 相同。
-   */
-  readonly displayId?: string;
-  /** 显示名（中文） */
-  readonly name: string;
-  /** 阵营（用于视觉主题） */
-  readonly alignment: RevealAlignment;
-  /**
-   * 立绘；null 表示这个身份没有立绘（百宝箱房主自定义的身份、瞎掰王观战视角），
-   * 卡面显示显示名首字的占位块。
-   */
-  readonly portrait: RolePortraitImage | null;
-  /**
-   * 角色描述：分节字段，至少一节有内容。各游戏在适配器里经共享字段表
-   * （`roleDescriptionFields.ts`）或直接构造给出；只有一节且只有一句时居中显示。
-   */
-  readonly description: readonly DescriptionField[];
-  /** 阵营名（显示用，如"好人"/"坏人"） */
-  readonly factionName?: string;
 }

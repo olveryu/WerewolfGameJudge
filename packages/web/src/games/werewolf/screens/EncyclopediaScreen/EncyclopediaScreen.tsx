@@ -6,24 +6,30 @@
 import {
   type GameState,
   getAllRoleIds,
+  isValidRoleId,
   PRESET_TEMPLATES,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 
 import { IconButton } from '@/components/IconButton';
-import type { EncyclopediaRoleDetailExtra } from '@/features/encyclopedia/EncyclopediaRolesContent';
-import { EncyclopediaRolesContent } from '@/features/encyclopedia/EncyclopediaRolesContent';
+import {
+  type EncyclopediaRoleIntroActions,
+  EncyclopediaRolesContent,
+} from '@/features/encyclopedia/EncyclopediaRolesContent';
 import { EncyclopediaRolesHeaderActions } from '@/features/encyclopedia/EncyclopediaRolesHeaderActions';
 import {
   type EncyclopediaSegment,
   EncyclopediaShell,
 } from '@/features/encyclopedia/EncyclopediaShell';
 import { useEncyclopediaRolesState } from '@/features/encyclopedia/useEncyclopediaRolesState';
+import { NO_INTRO_ACTIONS } from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
+import { askWerewolfAssistantAboutRole } from '@/games/werewolf/assistant/werewolfAssistant';
 import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSession';
 import type { WerewolfGuideRouteParams } from '@/games/werewolf/navigation/types';
 import { parseWerewolfGuideRouteParams } from '@/games/werewolf/navigation/werewolfGameNavigation';
+import { useAssistantAvailable } from '@/services/assistant/assistantBridge';
 import { TESTIDS } from '@/testids';
 import IconClose from '~icons/ion/close';
 import IconFilter from '~icons/ion/filter';
@@ -32,11 +38,20 @@ import IconSearch from '~icons/ion/search';
 import { BoardsGuideContent } from './BoardsGuideContent';
 import { WEREWOLF_ENCYCLOPEDIA_SOURCE } from './werewolfEncyclopediaSource';
 import { WerewolfGameplayContent } from './WerewolfGameplayContent';
-import { WerewolfRoleDetailExtra } from './WerewolfRoleDetailExtra';
 
-const renderRoleDetailExtra: EncyclopediaRoleDetailExtra = (entry, onClose) => (
-  <WerewolfRoleDetailExtra entry={entry} onClose={onClose} />
-);
+/** A role's introduction asks the mounted AI chat about it; without a chat it has only 关闭. */
+function useRoleIntroActions(): EncyclopediaRoleIntroActions {
+  const isAssistantAvailable = useAssistantAvailable('werewolf');
+  return (entry, onClose) => {
+    const roleId = entry.id;
+    if (!isValidRoleId(roleId)) {
+      throw new Error(`[FAIL-FAST] Werewolf encyclopedia entry is not a role: ${roleId}`);
+    }
+    return isAssistantAvailable
+      ? { kind: 'ai', onAskAI: () => askWerewolfAssistantAboutRole(roleId, onClose) }
+      : NO_INTRO_ACTIONS;
+  };
+}
 
 const GUIDE_SEGMENTS: readonly EncyclopediaSegment[] = [
   { key: 'gameplay', label: '玩法' },
@@ -92,6 +107,7 @@ export function WerewolfEncyclopedia({
 }) {
   const initialTab = route?.initialTab ?? (route?.roleId === undefined ? 'gameplay' : 'roles');
   const rolesState = useEncyclopediaRolesState(WEREWOLF_ENCYCLOPEDIA_SOURCE, route?.roleId);
+  const roleIntroActions = useRoleIntroActions();
 
   // Lifted so the boards segment's header actions can drive its search and tag filter.
   const [boardsSearchVisible, setBoardsSearchVisible] = useState(false);
@@ -126,7 +142,7 @@ export function WerewolfEncyclopedia({
         <EncyclopediaRolesContent
           source={WEREWOLF_ENCYCLOPEDIA_SOURCE}
           state={rolesState}
-          roleDetailExtra={renderRoleDetailExtra}
+          roleIntroActions={roleIntroActions}
         />
       );
     }

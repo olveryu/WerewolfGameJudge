@@ -91,10 +91,5 @@
     "scale-unlimited/declaration-strict-value": {
       "count": 1
     }
-  },
-  "packages/web/src/features/room/components/RoleCard.css": {
-    "color-named": {
-      "count": 1
-    }
   }
 }
