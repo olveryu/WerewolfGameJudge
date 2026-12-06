@@ -112,6 +112,30 @@ describe('theme tokens', () => {
     ).toEqual([]);
   });
 
+  it(
+    'sizes every header as the header band, the notch inset included',
+    { timeout: 60_000 },
+    async () => {
+      expect(tokens).toMatch(
+        /--size-header-band:\s*calc\(var\(--size-header\) \+ env\(safe-area-inset-top\)\);/,
+      );
+      const component = 'packages/web/src/components/Probe.css';
+      expect(
+        await rulesBrokenBy(component, '.probe { min-height: var(--size-header); }\n'),
+      ).toEqual(['declaration-property-value-disallowed-list']);
+      expect(
+        await rulesBrokenBy(component, '.probe { min-height: var(--size-header-band); }\n'),
+      ).toEqual([]);
+      const read = (file: string) => readFileSync(join(REPO_ROOT, file), 'utf8');
+      for (const sheet of [
+        'packages/web/src/components/ScreenHeader.css',
+        'packages/web/src/features/room/components/RoomShell.css',
+      ]) {
+        expect(read(sheet)).toMatch(/min-height: var\(--size-header-band\);/);
+      }
+    },
+  );
+
   it("lifts the bottom sheet off the edge at one breakpoint, the drawing panel's", () => {
     const read = (file: string) => readFileSync(join(REPO_ROOT, file), 'utf8');
     const widths = (css: string) =>

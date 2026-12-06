@@ -116,8 +116,13 @@ const RAW_DURATION_READ = '/--duration-\\d/';
  * (the `--admin-*` aliases are gone, docs/admin-console-redesign.md). Nobody reads `--admin-*`.
  */
 const ADMIN_ALIAS_READ = '/var\\(--admin-/';
+/**
+ * A header is the header band (`--size-header-band`: 56px of content under the notch inset). Only
+ * tokens.css reads the bare `--size-header`, so no sheet sizes a header without the inset again.
+ */
+const BARE_HEADER_READ = '/var\\(--size-header\\)/';
 const VALUE_READ_MESSAGE =
-  'Only Avatar.css and avatarConcentric.css read --avatar-corner-ratio; only tokens.css reads the raw --radius-<n> and --duration-<n> scales (use a purpose token such as --radius-control or --duration-fast); nothing reads --admin-* (use the semantic tokens).';
+  'Only Avatar.css and avatarConcentric.css read --avatar-corner-ratio; only tokens.css reads the raw --radius-<n> and --duration-<n> scales (use a purpose token such as --radius-control or --duration-fast); nothing reads --admin-* (use the semantic tokens); only tokens.css reads the bare --size-header (use --size-header-band).';
 const SHAPING = ['/radius$/', 'corner-shape', 'clip-path', '/^mask/', 'all'];
 /**
  * A keyframe block (`from`, `to`, `50%`): an animation outranks every normal declaration, inline
@@ -326,7 +331,15 @@ export default {
       { message: 'config/avatarShape.ts publishes the avatar corner ratio.' },
     ],
     'declaration-property-value-disallowed-list': [
-      { '/.*/': [AVATAR_RATIO_READ, RAW_RADIUS_READ, RAW_DURATION_READ, ADMIN_ALIAS_READ] },
+      {
+        '/.*/': [
+          AVATAR_RATIO_READ,
+          RAW_RADIUS_READ,
+          RAW_DURATION_READ,
+          ADMIN_ALIAS_READ,
+          BARE_HEADER_READ,
+        ],
+      },
       { message: VALUE_READ_MESSAGE },
     ],
   },
@@ -369,7 +382,7 @@ export default {
       rules: {
         'rule-selector-property-disallowed-list': null,
         'declaration-property-value-disallowed-list': [
-          { '/.*/': [RAW_RADIUS_READ, RAW_DURATION_READ, ADMIN_ALIAS_READ] },
+          { '/.*/': [RAW_RADIUS_READ, RAW_DURATION_READ, ADMIN_ALIAS_READ, BARE_HEADER_READ] },
           { message: VALUE_READ_MESSAGE },
         ],
       },

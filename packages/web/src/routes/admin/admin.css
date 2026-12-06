@@ -752,8 +752,8 @@
 .admin-login {
   display: grid;
   place-items: center;
-  min-height: calc(100vh - var(--size-header));
-  min-height: calc(100dvh - var(--size-header));
+  min-height: calc(100vh - var(--size-header-band));
+  min-height: calc(100dvh - var(--size-header-band));
   padding: var(--space-large);
 }
 .admin-login-panel {

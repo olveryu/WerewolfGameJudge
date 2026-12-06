@@ -18,9 +18,9 @@
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: var(--space-small);
-  /* Same sizing rule as ScreenHeader (min height plus the top inset as padding), the rule the
-     toast host's offset below the header assumes (AppToaster.css). */
-  min-height: var(--size-header);
+  /* The header band (tokens.css), as ScreenHeader: the inset is padding inside the band, so the
+     56px content row sits under the notch. */
+  min-height: var(--size-header-band);
   padding: env(safe-area-inset-top) var(--space-screen-h) 0;
 }
 

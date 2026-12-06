@@ -7,7 +7,7 @@
     minmax(var(--size-min-touch-target), 1fr) auto
     minmax(var(--size-min-touch-target), 1fr);
   align-items: center;
-  min-height: var(--size-header);
+  min-height: var(--size-header-band);
   padding: env(safe-area-inset-top) var(--space-small) 0;
 }
 

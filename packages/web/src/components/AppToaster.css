@@ -6,7 +6,7 @@
 
 /* Under the screen header (its 56px plus the notch inset), clear of the back key and room code. */
 .app-toaster[data-sonner-toaster] {
-  --app-toast-offset-top: calc(env(safe-area-inset-top) + var(--size-header) + var(--space-small));
+  --app-toast-offset-top: calc(var(--size-header-band) + var(--space-small));
   --app-toast-offset-inline: var(--space-medium);
   font-family: inherit;
 }
