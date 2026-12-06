@@ -8,7 +8,7 @@
  */
 import type { IoniconName } from '@/components/icons/IonIcon';
 
-import type { DescriptionField } from './RevealRoleData';
+import type { DescriptionField } from './DescriptionField';
 
 /** 分节键：各游戏的结构化介绍按这几节组织。 */
 export type RoleDescriptionKey =

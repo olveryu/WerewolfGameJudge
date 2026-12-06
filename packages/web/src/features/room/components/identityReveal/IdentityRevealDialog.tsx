@@ -28,7 +28,7 @@ import { TESTIDS } from '@/testids';
 import { assetLog, log } from '@/utils/logger';
 import IconSparklesOutline from '~icons/ion/sparkles-outline';
 
-import type { DescriptionField } from '../../model/RevealRoleData';
+import type { DescriptionField } from '../../model/DescriptionField';
 import { IdentitySkillBox } from './IdentitySkillBox';
 import {
   INK_FOCUS,

@@ -13,7 +13,7 @@ import type {
   IdentityRevealContent,
   RevealTextDetail,
 } from '@/features/room/components/identityReveal/IdentityRevealDialog';
-import type { DescriptionField } from '@/features/room/model/RevealRoleData';
+import type { DescriptionField } from '@/features/room/model/DescriptionField';
 import { formatRoomSeat } from '@/features/room/model/RoomSeatDataSource';
 import { TESTIDS } from '@/testids';
 

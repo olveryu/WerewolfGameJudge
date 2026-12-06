@@ -8,7 +8,7 @@ import type {
   IdentityRevealContent,
   RevealFace,
 } from '@/features/room/components/identityReveal/IdentityRevealDialog';
-import type { DescriptionField } from '@/features/room/model/RevealRoleData';
+import type { DescriptionField } from '@/features/room/model/DescriptionField';
 import {
   type RoleDescriptionKey,
   toRoleDescriptionFields,
