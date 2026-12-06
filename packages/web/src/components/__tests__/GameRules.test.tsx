@@ -21,10 +21,10 @@ const ROUND_GAME: GameRulesDoc = {
   quickStart: {
     flow: {
       nodes: [
-        { icon: 'people-outline', title: '开局', note: '坐满开始' },
-        { icon: 'brush-outline', title: '作画', note: '画手画' },
-        { icon: 'chatbubble-outline', title: '猜词', note: '其他人猜' },
-        { icon: 'trophy-outline', title: '终局', note: '比分数' },
+        { icon: 'people-outline', title: '开局', note: ['坐满开始'] },
+        { icon: 'brush-outline', title: '作画', note: ['画手画'] },
+        { icon: 'chatbubble-outline', title: '猜词', note: ['其他人猜'] },
+        { icon: 'trophy-outline', title: '终局', note: ['比分数'] },
       ],
       loopFrom: 1,
       loop: '每人轮流当画手',
@@ -142,14 +142,14 @@ describe('defineGameRules', () => {
   it.each<[string, GameRulesDoc]>([
     ['value of fact 「人数」', { ...ROUND_GAME, facts: [{ label: '人数', value: ' ' }] }],
     [
-      'note of flow stage 「开局」',
+      'note phrase of flow stage 「开局」',
       {
         ...ROUND_GAME,
         quickStart: {
           ...quickStart,
           flow: {
             ...quickStart.flow,
-            nodes: [{ ...first, note: '' }, rest[0], rest[1], rest[2]],
+            nodes: [{ ...first, note: [''] }, rest[0], rest[1], rest[2]],
           },
         },
       },

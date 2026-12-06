@@ -369,13 +369,23 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
   `OptionRow`.
 - See [按键](#按键) for which key draws which press and where a native `<button>` is allowed.
 - **Folding.** Content folded behind a label is `Disclosure` (`components/Disclosure.tsx`), the only
-  file that renders the native `details`/`summary` (`react/forbid-elements` in `eslint.config.mjs`).
-  Its variant follows where the fold sits: `ruled` for a run of folds in reading content (marker
-  before the label, an optional gist, a tone bar for a side or a warning), `row` for a fold in a
-  panel's list (ends in ＋/－), `toggle` for a framed area of a game stage (ends in 展开/收起, an
-  optional tail keeps the folded text's last lines while closed), `plain` for a dense workspace or
-  a form section (the platform marker). A call site frames or places a fold from its own wrapper
-  element and never styles the fold's classes.
+  file that renders the native `details`/`summary` (`react/forbid-elements` in `eslint.config.mjs`);
+  the element owns the open state, the keyboard and the find-in-page reveal. Its variant follows
+  where the fold sits: `ruled` for a run of folds in reading content (marker before the label, an
+  optional gist, a tone bar for a side or a warning); `panel` for a fold in a panel or a game stage
+  (展开/收起 right after the label, an optional tail keeps the folded text's last lines while
+  closed); `header` for a card or a section whose head is composed content (a chevron before the
+  head, the head given the open state); `plain` for a dense workspace or a form section (the
+  platform marker). Folds where only one may be open at a time share a native exclusive group
+  (`name` on the header variant). A call site frames or places a fold from its own wrapper element
+  and never styles the fold's classes.
+- A key that keeps its own expand state (`aria-expanded`) is forbidden outside the
+  `EXPAND_STATE_OWNERS` registry in `eslint.config.mjs` (`react/forbid-dom-props`,
+  `react/forbid-component-props`), each entry with its reason. Two kinds belong there: a popup
+  trigger (it opens a sheet or a dialog, nothing folds), and a structural exception, where the
+  native pair cannot express the fold: the head row carries other interactive controls (a summary
+  holds no interactive content), or the content cannot sit inside the element that would be the
+  `details` (a table row expanding into the next row).
 - **Rules.** Every game's rules are data in its `rules.ts` (`defineGameRules`, fail-fast at module
   load with the game id), drawn by `GameRules`: a 快速上手 tab (goal, the four-stage loop, identity
   cards) and a 完整规则 tab, plus 本局 for a room's live configuration; the route page

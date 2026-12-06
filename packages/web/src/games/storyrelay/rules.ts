@@ -7,7 +7,8 @@ import {
 } from '@game-judge/game-engine/games/storyrelay/public';
 
 import storyrelayArt from '@/assets/game-art/storyrelay.webp';
-import { defineGameRules, formatRange } from '@/components/GameRules';
+import { defineGameRules } from '@/components/GameRules';
+import { formatRange } from '@/utils/formatRange';
 
 export const STORY_RELAY_RULES = defineGameRules({
   gameType: 'storyrelay',
@@ -22,10 +23,10 @@ export const STORY_RELAY_RULES = defineGameRules({
   quickStart: {
     flow: {
       nodes: [
-        { icon: 'create-outline', title: '开头', note: '各写一段' },
-        { icon: 'swap-horizontal-outline', title: '续写', note: '只看上一段' },
-        { icon: 'checkmark-circle-outline', title: '收稿', note: '准备好或到时' },
-        { icon: 'book-outline', title: '揭晓', note: '一起回放' },
+        { icon: 'create-outline', title: '开头', note: ['各写', '一段'] },
+        { icon: 'swap-horizontal-outline', title: '续写', note: ['只看', '上一段'] },
+        { icon: 'checkmark-circle-outline', title: '收稿', note: ['准备好', '或到时'] },
+        { icon: 'book-outline', title: '揭晓', note: ['一起', '回放'] },
       ],
       loopFrom: 1,
       loop: '几人就写几棒，每个故事几人就几段',

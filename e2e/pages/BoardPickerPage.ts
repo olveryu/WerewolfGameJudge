@@ -51,7 +51,10 @@ export class BoardPickerPage {
     const cardHeader = this.page.getByTestId(TESTIDS.boardCardHeader(name));
     await expect(cardHeader).toContainText(name, { timeout: 5000 });
     await cardHeader.click();
-    await expect(cardHeader).toHaveAttribute('aria-expanded', 'true');
+    // The head is the summary of the card's fold: the fold (its parent) carries the open state.
+    await expect
+      .poll(() => cardHeader.evaluate((head) => head.parentElement?.hasAttribute('open') === true))
+      .toBe(true);
 
     const selectButton = this.page.getByTestId(TESTIDS.boardCardSelectButton(name));
     await expect(selectButton).toHaveText('以此为基础');
@@ -62,7 +65,10 @@ export class BoardPickerPage {
   async openStrategy(name: string): Promise<Locator> {
     const cardHeader = this.page.getByTestId(TESTIDS.boardCardHeader(name));
     await cardHeader.click();
-    await expect(cardHeader).toHaveAttribute('aria-expanded', 'true');
+    // The head is the summary of the card's fold: the fold (its parent) carries the open state.
+    await expect
+      .poll(() => cardHeader.evaluate((head) => head.parentElement?.hasAttribute('open') === true))
+      .toBe(true);
     const strategyButton = this.page.getByTestId(TESTIDS.boardCardStrategyButton(name));
     await expect(strategyButton).toHaveText('查看攻略');
     await strategyButton.click();

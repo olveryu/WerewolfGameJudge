@@ -25,7 +25,8 @@ import {
 import { SETTLE_COUNTDOWN_MS } from '@game-judge/game-engine/platform/room/settleCountdown';
 
 import avalonArt from '@/assets/game-art/avalon.webp';
-import { defineGameRules, formatRange } from '@/components/GameRules';
+import { defineGameRules } from '@/components/GameRules';
+import { formatRange } from '@/utils/formatRange';
 
 import { getRolePortrait } from './assets/roleAvatars';
 
@@ -100,10 +101,10 @@ export const AVALON_RULES = defineGameRules({
   quickStart: {
     flow: {
       nodes: [
-        { icon: 'moon-outline', title: '夜晚', note: '睁眼认人' },
-        { icon: 'people-outline', title: '组队', note: '组队者选人' },
-        { icon: 'checkbox-outline', title: '投票', note: '赞成多才过' },
-        { icon: 'trophy-outline', title: '任务', note: '秘密出牌' },
+        { icon: 'moon-outline', title: '夜晚', note: ['睁眼', '认人'] },
+        { icon: 'people-outline', title: '组队', note: ['组队者', '选人'] },
+        { icon: 'checkbox-outline', title: '投票', note: ['赞成多', '才过'] },
+        { icon: 'trophy-outline', title: '任务', note: ['秘密', '出牌'] },
       ],
       loopFrom: 1,
       loop: `坏人先败 ${AVALON_QUESTS_TO_WIN} 个任务即胜；好人先成 ${AVALON_QUESTS_TO_WIN} 个则刺客刺梅林`,

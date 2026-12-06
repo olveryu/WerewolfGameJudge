@@ -13,12 +13,6 @@
   display: none;
 }
 
-/* The row's end: ＋/－ or 展开/收起, in the accent that marks what can be pressed. */
-.disclosure-end {
-  flex: none;
-  color: var(--color-primary);
-}
-
 /* ─── ruled: a run of folds in reading content ─── */
 .disclosure[data-variant='ruled'] {
   border-block-end: var(--border-width) solid var(--color-border-light);
@@ -99,57 +93,79 @@
   line-height: var(--line-secondary);
 }
 
-/* ─── row and toggle: a pressable label row that ends in its open state ─── */
-.disclosure:is([data-variant='row'], [data-variant='toggle']) > .disclosure-summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: var(--size-min-touch-target);
-  color: var(--color-text-secondary);
+/* ─── panel and header: a pressable label row that draws its own press ─── */
+.disclosure:is([data-variant='panel'], [data-variant='header']) > .disclosure-summary {
+  border-radius: var(--radius-inset);
   transition: background-color var(--duration-fast) ease-out;
 }
 
 @media (hover: hover) {
-  .disclosure:is([data-variant='row'], [data-variant='toggle']) > .disclosure-summary:hover {
+  .disclosure:is([data-variant='panel'], [data-variant='header']) > .disclosure-summary:hover {
     background: var(--color-surface-hover);
   }
 }
 
-.disclosure:is([data-variant='row'], [data-variant='toggle']) > .disclosure-summary:active {
+.disclosure:is([data-variant='panel'], [data-variant='header']) > .disclosure-summary:active {
   background: var(--color-surface-hover);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .disclosure:is([data-variant='row'], [data-variant='toggle']) > .disclosure-summary {
+  .disclosure:is([data-variant='panel'], [data-variant='header']) > .disclosure-summary {
     transition:
       background-color var(--duration-fast) ease-out,
       transform var(--duration-fast) ease-out;
   }
 
-  .disclosure:is([data-variant='row'], [data-variant='toggle']) > .disclosure-summary:active {
+  .disclosure:is([data-variant='panel'], [data-variant='header']) > .disclosure-summary:active {
     transform: translateY(var(--space-micro));
   }
 }
 
-.disclosure[data-variant='row'] > .disclosure-summary {
+/* panel: the label, then its state word right after it (not pushed to the far edge). */
+.disclosure[data-variant='panel'] > .disclosure-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-tight) var(--space-small);
+  min-height: var(--size-min-touch-target);
   padding: 0 var(--space-small);
-  border-radius: var(--radius-inset);
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+.disclosure[data-variant='panel'] .disclosure-label {
   font-weight: var(--weight-semibold);
 }
 
-.disclosure[data-variant='row'] .disclosure-end {
-  font-size: var(--font-subtitle);
+.disclosure-state {
+  flex: none;
+  color: var(--color-primary);
 }
 
-.disclosure[data-variant='row'] > .disclosure-body {
-  padding-block-end: var(--space-small);
+/* The folded content starts on the label's line. */
+.disclosure[data-variant='panel'] > .disclosure-body {
+  padding: 0 var(--space-small) var(--space-small);
 }
 
-.disclosure[data-variant='toggle'] > .disclosure-summary {
-  flex-wrap: wrap;
-  gap: var(--space-tight);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+/* header: the marker on the head's first line, then the head the call site composes. The frame
+   around the fold insets it by a small space less than its own padding, so the press fills more. */
+.disclosure[data-variant='header'] > .disclosure-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-small);
+  padding: var(--space-small);
+  color: var(--color-text-secondary);
+}
+
+.disclosure[data-variant='header'] > .disclosure-summary > .disclosure-marker {
+  block-size: var(--line-body);
+}
+
+.disclosure-head {
+  display: block;
+  flex: 1;
+  min-width: 0;
 }
 
 /* The last two lines of the folded text: the column overflows at its top and is clipped there. */
@@ -178,8 +194,10 @@
 }
 
 /* ─── motion: the body slides only when motion is allowed ─── */
+/* The slide clips the body along the block axis only, so a control flush with the body's side
+   keeps its whole focus ring (clip leaves the other axis visible instead of scrolling it). */
 .disclosure::details-content {
-  overflow: clip;
+  overflow: visible clip;
   contain: layout;
   interpolate-size: allow-keywords;
 }

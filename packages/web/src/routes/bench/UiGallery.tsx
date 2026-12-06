@@ -596,22 +596,35 @@ export function UiGallery() {
           <Disclosure variant="ruled" label="狼人" gist={null} tone="evil">
             <p>首夜刀神职，白天悍跳预言家。</p>
           </Disclosure>
-          <Disclosure variant="row" label="各身份胜率 · 7 种">
-            <p>梅林 55%，派西维尔 50%。</p>
-          </Disclosure>
           <Disclosure
-            variant="toggle"
+            variant="panel"
             label="上一段"
             defaultOpen={false}
             tail="很久很久以前，村子里住着一位老猎人。他每天清晨上山，傍晚回家。"
           >
             <p>很久很久以前，村子里住着一位老猎人。他每天清晨上山，傍晚回家。</p>
           </Disclosure>
-          <Disclosure variant="toggle" label="参考" defaultOpen tail={null}>
+          <Disclosure variant="panel" label="参考" defaultOpen tail={null}>
             <p>第 1 轮：红队 3-1-4，蓝队 2-4-1。</p>
           </Disclosure>
+          {['预女猎白', '狼王守卫'].map((board) => (
+            <Disclosure
+              key={board}
+              variant="header"
+              header={(isOpen) => (isOpen ? board : `${board} · 12人`)}
+              defaultOpen={false}
+              name="ui-gallery-boards"
+              testId={null}
+            >
+              <p>预言家、女巫、猎人、白痴，4 狼 4 民。</p>
+            </Disclosure>
+          ))}
           <Disclosure variant="plain" label="查看趋势数据">
-            <p>12/01 30 局，12/02 42 局。</p>
+            <TextField
+              aria-label="方案名"
+              defaultValue="12 人标准局"
+              data-testid={TESTIDS.uiGalleryTarget('disclosure-field')}
+            />
           </Disclosure>
         </section>
 

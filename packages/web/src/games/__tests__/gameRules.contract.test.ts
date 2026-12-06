@@ -8,7 +8,11 @@ import {
   SECRETHITLER_MAX_PLAYERS,
   SECRETHITLER_MIN_PLAYERS,
 } from '@game-judge/game-engine/games/secrethitler/public';
-import { WEREWOLF_SHERIFF_ELECTION_ORDER } from '@game-judge/game-engine/games/werewolf/public';
+import {
+  WEREWOLF_DAWN_WITHOUT_SHERIFF_ELECTION,
+  WEREWOLF_SHERIFF_ELECTION_ORDER,
+  WEREWOLF_SHERIFF_ELECTION_ORDER_BRIEF,
+} from '@game-judge/game-engine/games/werewolf/public';
 import { GAME_TYPES, type GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 
 import { defineGameRules, type GameRulesDoc } from '@/components/GameRules';
@@ -76,9 +80,18 @@ describe('game rules docs', () => {
     );
   });
 
+  it('shortens the sheriff election order from the sentence it shortens', () => {
+    // The flow stage's phrases are the sentence's two steps, in its order, never a second wording.
+    const steps = WEREWOLF_SHERIFF_ELECTION_ORDER_BRIEF.map((phrase) => phrase.slice(1));
+    const positions = steps.map((step) => WEREWOLF_SHERIFF_ELECTION_ORDER.indexOf(step));
+    expect(positions.every((position) => position >= 0)).toBe(true);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect(WEREWOLF_SHERIFF_ELECTION_ORDER).toContain(WEREWOLF_DAWN_WITHOUT_SHERIFF_ELECTION);
+  });
+
   it("draws the werewolf dawn stage from the room's sheriff election switch", () => {
     const dawnNote = (doc: GameRulesDoc) =>
-      doc.quickStart?.flow.nodes.find((node) => node.title === '天亮')?.note;
+      doc.quickStart?.flow.nodes.find((node) => node.title === '天亮')?.note.join('');
     expect(dawnNote(WEREWOLF_RULES)).toBe('先竞选再公布');
     expect(
       dawnNote(

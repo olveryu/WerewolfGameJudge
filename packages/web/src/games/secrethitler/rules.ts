@@ -6,8 +6,9 @@ import {
 import { GAME_COMPLETION_REWARDS } from '@game-judge/game-engine/product/rewards';
 
 import secrethitlerArt from '@/assets/game-art/secrethitler.webp';
-import { defineGameRules, formatRange } from '@/components/GameRules';
+import { defineGameRules } from '@/components/GameRules';
 import { GAME_PACK_REWARD_TEXT } from '@/features/gacha/packRewardCopy';
+import { formatRange } from '@/utils/formatRange';
 
 import { getRolePortrait } from './assets/roleAvatars';
 import {
@@ -28,10 +29,10 @@ export const SECRETHITLER_RULES = defineGameRules({
   quickStart: {
     flow: {
       nodes: [
-        { icon: 'moon-outline', title: '首夜', note: '按阵营认人' },
-        { icon: 'checkbox-outline', title: '选举', note: '总统提名总理' },
-        { icon: 'document-text-outline', title: '立法', note: '弃一张施行一张' },
-        { icon: 'flash-outline', title: '权力', note: '法西斯政策给权' },
+        { icon: 'moon-outline', title: '首夜', note: ['按阵营', '认人'] },
+        { icon: 'checkbox-outline', title: '选举', note: ['总统', '提名总理'] },
+        { icon: 'document-text-outline', title: '立法', note: ['弃一张', '施行一张'] },
+        { icon: 'flash-outline', title: '权力', note: ['法西斯政策', '给权'] },
       ],
       loopFrom: 1,
       loop: '直到一方达成目标；连续 3 次选举失败自动施行顶牌',

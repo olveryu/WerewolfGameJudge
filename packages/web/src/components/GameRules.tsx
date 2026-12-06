@@ -47,11 +47,15 @@ export interface RuleSection {
   readonly items: readonly RuleItem[];
 }
 
-/** One stage of the round: an icon, a short name and a shorter note. */
+/**
+ * One stage of the round: an icon, a short name and a shorter note. The note is written as its
+ * phrases: a narrow cell wraps between phrases, never inside one (CJK text otherwise breaks between
+ * any two characters).
+ */
 export interface FlowNode {
   readonly icon: IoniconName;
   readonly title: string;
-  readonly note: string;
+  readonly note: readonly [string, ...string[]];
 }
 
 /** The round as a loop: four stages left to right, and what repeats under them. */
@@ -95,11 +99,6 @@ export interface GameRulesDoc {
   readonly sections: readonly [RuleSection, ...RuleSection[]];
   /** What the app does not do (product boundary); empty when there is nothing to say. */
   readonly notices: readonly string[];
-}
-
-/** A count range in rules copy (「4–8 人」); both ends come from engine constants. */
-export function formatRange(min: number, max: number, unit: string): string {
-  return `${min}–${max} ${unit}`;
 }
 
 /** Where the rules are read: their own page (with the cover) or a room's dialog (without). */
@@ -162,7 +161,8 @@ export function defineGameRules<const Doc extends GameRulesDoc>(doc: Doc): Doc {
     const { flow, perspectives } = doc.quickStart;
     for (const node of flow.nodes) {
       text('flow stage title', node.title);
-      text(`note of flow stage 「${node.title}」`, node.note);
+      for (const phrase of node.note) text(`note phrase of flow stage 「${node.title}」`, phrase);
+      requireUnique(gameType, `note phrase of flow stage 「${node.title}」`, node.note);
     }
     requireUnique(
       gameType,
@@ -285,7 +285,13 @@ function RulesFlow({ intro, flow }: { readonly intro: string; readonly flow: Rul
                   <IonIcon name={node.icon} />
                 </span>
                 <span className="game-rules-flow-title">{node.title}</span>
-                <span className="game-rules-flow-note">{node.note}</span>
+                <span className="game-rules-flow-note">
+                  {node.note.map((phrase) => (
+                    <span key={phrase} className="game-rules-flow-phrase">
+                      {phrase}
+                    </span>
+                  ))}
+                </span>
               </span>
             </li>
           ))}

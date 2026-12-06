@@ -13,7 +13,7 @@ import {
   TEMPLATE_CATEGORY_LABELS,
   TemplateCategory,
 } from '@game-judge/game-engine/games/werewolf/public';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
@@ -89,7 +89,7 @@ export function BoardsGuideContent({
 }: BoardsGuideContentProps) {
   const maxChips = estimateMaxChips(useViewportWidth());
   const [activeCategory, setActiveCategory] = useState<TemplateCategory | null>(null);
-  const [expandedName, setExpandedName] = useState<PresetName | null>(null);
+  const boardGroup = useId();
   const [strategyBoardName, setStrategyBoardName] = useState<PresetName | null>(null);
   const { handleRolePress, roleCardProps } = useBoardRolePreview();
 
@@ -189,10 +189,7 @@ export function BoardsGuideContent({
             <BoardCard
               key={template.name}
               template={template}
-              isExpanded={expandedName === template.name}
-              onToggleExpand={(name) =>
-                setExpandedName((previous) => (previous === name ? null : name))
-              }
+              group={boardGroup}
               onRolePress={handleRolePress}
               onStrategyPress={setStrategyBoardName}
               maxChips={maxChips}

@@ -14,13 +14,13 @@ import {
   TEMPLATE_CATEGORY_LABELS,
   TemplateCategory,
 } from '@game-judge/game-engine/games/werewolf/public';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
+import { Disclosure } from '@/components/Disclosure';
 import { IconButton } from '@/components/IconButton';
 import { PickerSheet } from '@/components/PickerSheet';
-import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SectionHeading } from '@/components/SectionHeading';
 import { TextField } from '@/components/TextField';
@@ -29,8 +29,6 @@ import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
 import { useBoardRolePreview } from '@/games/werewolf/screens/useBoardRolePreview';
 import { TESTIDS } from '@/testids';
 import { useViewportWidth } from '@/utils/useViewportWidth';
-import IconChevronDown from '~icons/ion/chevron-down';
-import IconChevronUp from '~icons/ion/chevron-up';
 import IconClose from '~icons/ion/close';
 import IconCreateOutline from '~icons/ion/create-outline';
 import IconFunnel from '~icons/ion/funnel';
@@ -60,6 +58,8 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
   const maxChips = estimateMaxChips(useViewportWidth());
   const { handleRolePress, roleCardProps } = useBoardRolePreview();
   const state = useBoardPickerScreenState();
+  /** Exclusive group of the board cards: opening one closes the card open before. */
+  const boardGroup = useId();
   const [strategyBoardName, setStrategyBoardName] = useState<PresetName | null>(null);
   const filterCount = state.selectedRoleIds.size;
 
@@ -147,8 +147,7 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
                 <BoardCard
                   key={template.name}
                   template={template}
-                  isExpanded={state.expandedName === template.name}
-                  onToggleExpand={state.handleToggleExpand}
+                  group={boardGroup}
                   onSelect={onSelect}
                   onRolePress={handleRolePress}
                   onStrategyPress={setStrategyBoardName}
@@ -184,32 +183,26 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
       >
         <div className="board-picker-filter-groups">
           {state.filterGroups.map((group) => {
-            const isSectionExpanded = state.expandedFactions.has(group.label);
             const selectedInGroup = group.items.filter((item) =>
               state.selectedRoleIds.has(item.roleId),
             ).length;
             return (
               <div key={group.label} data-faction={group.faction}>
-                <Pressable
-                  pressFeedback="face"
-                  fullWidth
-                  aria-expanded={isSectionExpanded}
-                  onClick={() => state.handleToggleFactionSection(group.label)}
-                >
-                  <span className="board-picker-filter-section">
-                    <span className="board-picker-filter-section-label">{group.label}</span>
-                    <span className="board-picker-filter-section-count">
-                      {selectedInGroup > 0 ? `${selectedInGroup}/` : ''}
-                      {group.items.length}
+                <Disclosure
+                  variant="header"
+                  defaultOpen={false}
+                  name={null}
+                  testId={null}
+                  header={() => (
+                    <span className="board-picker-filter-section">
+                      <span className="board-picker-filter-section-label">{group.label}</span>
+                      <span className="board-picker-filter-section-count">
+                        {selectedInGroup > 0 ? `${selectedInGroup}/` : ''}
+                        {group.items.length}
+                      </span>
                     </span>
-                    {isSectionExpanded ? (
-                      <IconChevronUp aria-hidden />
-                    ) : (
-                      <IconChevronDown aria-hidden />
-                    )}
-                  </span>
-                </Pressable>
-                {isSectionExpanded && (
+                  )}
+                >
                   <div className="board-picker-filter-chips">
                     {group.items.map((item) => (
                       <Chip
@@ -222,7 +215,7 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
                       </Chip>
                     ))}
                   </div>
-                )}
+                </Disclosure>
               </div>
             );
           })}

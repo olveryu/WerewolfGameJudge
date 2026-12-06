@@ -6,7 +6,8 @@ import {
 } from '@game-judge/game-engine/games/toolbox/public';
 
 import toolboxArt from '@/assets/game-art/toolbox.webp';
-import { defineGameRules, formatRange } from '@/components/GameRules';
+import { defineGameRules } from '@/components/GameRules';
+import { formatRange } from '@/utils/formatRange';
 
 const DICE_RANGE = formatRange(TOOLBOX_DICE_MIN_COUNT, TOOLBOX_DICE_MAX_COUNT, '颗');
 

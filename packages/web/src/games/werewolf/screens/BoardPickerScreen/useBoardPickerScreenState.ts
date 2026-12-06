@@ -6,7 +6,6 @@
 import {
   Faction,
   PRESET_TEMPLATES,
-  type PresetName,
   type RoleId,
   TemplateCategory,
 } from '@game-judge/game-engine/games/werewolf/public';
@@ -56,10 +55,8 @@ export function useBoardPickerScreenState() {
   const [activeCategory, setActiveCategory] = useState<TemplateCategory | null>(
     TemplateCategory.Classic,
   );
-  const [expandedName, setExpandedName] = useState<PresetName | null>(null);
   const [filterVisible, setFilterVisible] = useState(false);
   const [selectedRoleIds, setSelectedRoleIds] = useState<ReadonlySet<RoleId>>(new Set());
-  const [expandedFactions, setExpandedFactions] = useState<ReadonlySet<string>>(new Set());
 
   // ── Data pipeline ──
   const filtered = filterTemplates(PRESET_TEMPLATES, searchQuery);
@@ -85,10 +82,8 @@ export function useBoardPickerScreenState() {
     setSearchQuery,
     searchVisible,
     activeCategory,
-    expandedName,
     filterVisible,
     selectedRoleIds,
-    expandedFactions,
     // Computed
     filterGroups: FILTER_GROUPS,
     categoryCounts,
@@ -106,13 +101,9 @@ export function useBoardPickerScreenState() {
     handleClearSearch: () => setSearchQuery(''),
     handleTabPress: (category: TemplateCategory) =>
       setActiveCategory((prev) => (prev === category ? null : category)),
-    handleToggleExpand: (name: PresetName) =>
-      setExpandedName((prev) => (prev === name ? null : name)),
     toggleFilter: () => setFilterVisible((prev) => !prev),
     handleToggleRole: (roleId: RoleId) =>
       setSelectedRoleIds((prev) => toggleSetMember(prev, roleId)),
     handleClearFilter: () => setSelectedRoleIds(new Set()),
-    handleToggleFactionSection: (label: string) =>
-      setExpandedFactions((prev) => toggleSetMember(prev, label)),
   };
 }

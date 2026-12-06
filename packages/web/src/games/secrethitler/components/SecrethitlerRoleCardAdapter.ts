@@ -8,7 +8,6 @@ import {
   SECRETHITLER_MIN_PLAYERS,
 } from '@game-judge/game-engine/games/secrethitler/public';
 
-import { formatRange } from '@/components/GameRules';
 import type { RolePortraitImage } from '@/components/RolePortrait';
 import type {
   IdentityIntroContent,
@@ -20,6 +19,7 @@ import {
   type RoleDescriptionKey,
   toRoleDescriptionFields,
 } from '@/features/room/model/roleDescriptionFields';
+import { formatRange } from '@/utils/formatRange';
 
 import { getRevealArt, getRevealCardPortrait } from '../assets/revealArt';
 import { getRolePortrait } from '../assets/roleAvatars';

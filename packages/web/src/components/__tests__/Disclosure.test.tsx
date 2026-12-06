@@ -1,7 +1,7 @@
 /**
  * Disclosure is the one fold: a native details/summary whose label row reads by variant — the
- * ruled gist, the row's ＋/－, the toggle's 展开/收起 with the folded text's tail while closed — and
- * whose open state follows the element.
+ * ruled gist, the panel's 展开/收起 with the folded text's tail while closed, the header's composed
+ * head given the open state, a native exclusive group — and whose open state follows the element.
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 
@@ -35,46 +35,70 @@ describe('Disclosure', () => {
     expect(screen.getByText('查验找狼')).toBeInTheDocument();
   });
 
-  it('row: ends in ＋ while closed and － while open', () => {
+  it('panel: opens as told, reads 收起/展开 and keeps the tail only while closed', () => {
     render(
-      <Disclosure variant="row" label="各身份胜率">
-        <p>表格</p>
-      </Disclosure>,
-    );
-    expect(details('各身份胜率').querySelector('.disclosure-end')).toHaveTextContent('+');
-    toggle('各身份胜率');
-    expect(details('各身份胜率').open).toBe(true);
-    expect(details('各身份胜率').querySelector('.disclosure-end')).toHaveTextContent('−');
-  });
-
-  it('toggle: opens as told, reads 收起/展开 and keeps the tail only while closed', () => {
-    render(
-      <Disclosure variant="toggle" label="上一段" defaultOpen tail="很久很久以前">
+      <Disclosure variant="panel" label="上一段" defaultOpen tail="很久很久以前">
         <p>很久很久以前</p>
       </Disclosure>,
     );
     const fold = details('上一段');
     expect(fold.open).toBe(true);
-    expect(fold.querySelector('.disclosure-end')).toHaveTextContent('收起');
+    expect(fold.querySelector('.disclosure-state')).toHaveTextContent('收起');
     expect(fold.querySelector('.disclosure-tail')).toBeNull();
 
     toggle('上一段');
 
     expect(fold.open).toBe(false);
-    expect(fold.querySelector('.disclosure-end')).toHaveTextContent('展开');
+    expect(fold.querySelector('.disclosure-state')).toHaveTextContent('展开');
     expect(fold.querySelector('.disclosure-tail')).toHaveTextContent('很久很久以前');
   });
 
-  it('toggle: starts closed without a tail row when told so', () => {
+  it('panel: starts closed without a tail row when told so', () => {
     render(
-      <Disclosure variant="toggle" label="参考" defaultOpen={false} tail={null}>
+      <Disclosure variant="panel" label="参考" defaultOpen={false} tail={null}>
         <p>线索表</p>
       </Disclosure>,
     );
     const fold = details('参考');
     expect(fold.open).toBe(false);
-    expect(fold.querySelector('.disclosure-end')).toHaveTextContent('展开');
+    expect(fold.querySelector('.disclosure-state')).toHaveTextContent('展开');
     expect(fold.querySelector('.disclosure-tail')).toBeNull();
+  });
+
+  it('header: renders the head for the open state, names its group and its test id', () => {
+    render(
+      <Disclosure
+        variant="header"
+        header={(isOpen) => (isOpen ? '预女猎白' : '预女猎白 · 12人')}
+        defaultOpen={false}
+        name="boards"
+        testId="board-head"
+      >
+        <p>角色表</p>
+      </Disclosure>,
+    );
+    const fold = details('预女猎白 · 12人');
+    expect(fold.open).toBe(false);
+    expect(fold).toHaveAttribute('name', 'boards');
+    expect(screen.getByTestId('board-head').parentElement).toBe(fold);
+    expect(fold.querySelector('.disclosure-marker')).not.toBeNull();
+
+    toggle('预女猎白 · 12人');
+
+    expect(fold.open).toBe(true);
+    expect(screen.getByText('预女猎白')).toBeInTheDocument();
+  });
+
+  it('header: an independent fold has no group and the shared summary test id', () => {
+    render(
+      <Disclosure variant="header" header={() => '好人'} defaultOpen name={null} testId={null}>
+        <p>筛选</p>
+      </Disclosure>,
+    );
+    const fold = details('好人');
+    expect(fold.open).toBe(true);
+    expect(fold).not.toHaveAttribute('name');
+    expect(fold.querySelector('summary')).toHaveAttribute('data-testid', 'disclosure-summary');
   });
 
   it('plain: the platform marker only, no row ending', () => {
@@ -86,7 +110,7 @@ describe('Disclosure', () => {
     const fold = details('查看趋势数据');
     expect(fold.open).toBe(false);
     expect(fold).toHaveAttribute('data-variant', 'plain');
-    expect(fold.querySelector('.disclosure-end')).toBeNull();
+    expect(fold.querySelector('.disclosure-state')).toBeNull();
     expect(fold.querySelector('.disclosure-marker')).toBeNull();
   });
 });

@@ -7,7 +7,8 @@ import {
 } from '@game-judge/game-engine/games/decrypto/public';
 
 import decryptoArt from '@/assets/game-art/decrypto.webp';
-import { defineGameRules, formatRange } from '@/components/GameRules';
+import { defineGameRules } from '@/components/GameRules';
+import { formatRange } from '@/utils/formatRange';
 
 const PLAYER_RANGE = formatRange(DECRYPTO_MIN_PLAYERS, DECRYPTO_MAX_PLAYERS, '人');
 
@@ -24,10 +25,10 @@ export const DECRYPTO_RULES = defineGameRules({
   quickStart: {
     flow: {
       nodes: [
-        { icon: 'create-outline', title: '写线索', note: '出题人写 3 条' },
-        { icon: 'lock-closed-outline', title: '解码', note: '猜本队密码' },
-        { icon: 'locate-outline', title: '拦截', note: '第 2 轮起' },
-        { icon: 'layers-outline', title: '揭晓', note: '逐步亮对错' },
+        { icon: 'create-outline', title: '写线索', note: ['出题人', '写 3 条'] },
+        { icon: 'lock-closed-outline', title: '解码', note: ['猜本队', '密码'] },
+        { icon: 'locate-outline', title: '拦截', note: ['第 2 轮起'] },
+        { icon: 'layers-outline', title: '揭晓', note: ['逐步', '亮对错'] },
       ],
       loopFrom: 0,
       loop: `最多 ${DECRYPTO_MAX_ROUNDS} 轮；拦截 ${DECRYPTO_MARK_LIMIT} 次胜，误解 ${DECRYPTO_MARK_LIMIT} 次负`,

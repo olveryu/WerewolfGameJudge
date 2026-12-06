@@ -344,10 +344,11 @@
   opacity: var(--opacity-disabled);
 }
 
-/* Folded areas (the shared Disclosure, toggle variant), framed as a card: reference and per-clue check. */
+/* Folded areas (the shared Disclosure, panel variant), framed as a card: reference and per-clue
+   check. The fold insets its row and content by a small space, so the frame adds the rest. */
 .decrypto-fold {
   flex-shrink: 0;
-  padding-inline: var(--space-medium);
+  padding-inline: var(--space-small);
   border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-card-nested);
   background: var(--color-surface);
@@ -363,7 +364,6 @@
 .decrypto-fold-body {
   display: grid;
   gap: var(--space-small);
-  padding-block-end: var(--space-small);
 }
 
 .decrypto-reference-numbers,

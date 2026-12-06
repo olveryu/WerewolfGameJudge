@@ -13,13 +13,10 @@ import type {
   AvalonBallot,
   AvalonProposalRecordView,
 } from '@game-judge/game-engine/games/avalon/public';
-import { useState } from 'react';
 
-import { Pressable } from '@/components/Pressable';
+import { Disclosure } from '@/components/Disclosure';
 import { SeatDot } from '@/components/SeatDot';
 import IconCheckmark from '~icons/ion/checkmark';
-import IconChevronDown from '~icons/ion/chevron-down';
-import IconChevronUp from '~icons/ion/chevron-up';
 import IconClose from '~icons/ion/close';
 
 import { formatAvalonVoteTally } from '../avalonRecordCopy';
@@ -160,7 +157,6 @@ export function AvalonRecordProposal({
   readonly index: number;
   readonly testIdPrefix?: string;
 }) {
-  const [isExpanded, setExpanded] = useState(false);
   const prefix = testIdPrefix ?? `avalon-history-proposal-${round}-${index + 1}`;
 
   if (proposal.approved) {
@@ -213,27 +209,17 @@ export function AvalonRecordProposal({
 
   return (
     <article className="avalon-rejected-proposal" data-testid={prefix}>
-      <Pressable
-        fullWidth
-        aria-expanded={isExpanded}
-        aria-label={`展开第${index + 1}次提案的逐人票`}
-        data-testid={`${prefix}-toggle`}
-        onClick={() => setExpanded((current) => !current)}
+      <Disclosure
+        variant="header"
+        defaultOpen={false}
+        name={null}
+        testId={`${prefix}-toggle`}
+        header={() => <RejectedSummary proposal={proposal} index={index} testIdPrefix={prefix} />}
       >
-        <span className="avalon-rejected-header">
-          <RejectedSummary proposal={proposal} index={index} testIdPrefix={prefix} />
-          {isExpanded ? (
-            <IconChevronUp className="avalon-rejected-chevron" aria-hidden />
-          ) : (
-            <IconChevronDown className="avalon-rejected-chevron" aria-hidden />
-          )}
-        </span>
-      </Pressable>
-      {isExpanded && (
         <div className="avalon-rejected-details">
           <BallotChips ballots={proposal.ballots} testIdPrefix={prefix} />
         </div>
-      )}
+      </Disclosure>
     </article>
   );
 }

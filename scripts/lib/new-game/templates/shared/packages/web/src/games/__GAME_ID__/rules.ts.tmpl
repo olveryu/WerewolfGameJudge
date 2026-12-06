@@ -4,7 +4,8 @@ import {
   __GAME_UPPER___MIN_PLAYERS,
 } from '@game-judge/game-engine/games/__GAME_ID__/public';
 
-import { defineGameRules, formatRange } from '@/components/GameRules';
+import { defineGameRules } from '@/components/GameRules';
+import { formatRange } from '@/utils/formatRange';
 
 export const __GAME_UPPER___RULES = defineGameRules({
   gameType: '__GAME_ID__',
@@ -23,10 +24,10 @@ export const __GAME_UPPER___RULES = defineGameRules({
   quickStart: {
     flow: {
       nodes: [
-        { icon: 'people-outline', title: '开局', note: '坐满开始' },
-        { icon: 'play-outline', title: 'TODO(gameplay):阶段二', note: 'TODO(gameplay)' },
-        { icon: 'flag-outline', title: 'TODO(gameplay):阶段三', note: 'TODO(gameplay)' },
-        { icon: 'trophy-outline', title: '终局', note: 'TODO(gameplay)' },
+        { icon: 'people-outline', title: '开局', note: ['坐满', '开始'] },
+        { icon: 'play-outline', title: 'TODO(gameplay):阶段二', note: ['TODO(gameplay)'] },
+        { icon: 'flag-outline', title: 'TODO(gameplay):阶段三', note: ['TODO(gameplay)'] },
+        { icon: 'trophy-outline', title: '终局', note: ['TODO(gameplay)'] },
       ],
       loopFrom: 1,
       loop: 'TODO(gameplay):哪几格循环、直到什么时候',

@@ -62,14 +62,15 @@
   padding: var(--space-small) var(--space-medium) 0;
 }
 
-/* The previous passage (the shared Disclosure, toggle variant) framed as a panel: open by default
-   up to 45% of the task body, scrolling past it; collapsed to its label row and last lines. */
+/* The previous passage (the shared Disclosure, panel variant) framed as a panel: open by default
+   up to 45% of the task body, scrolling past it; collapsed to its label row and last lines. The
+   fold insets its row and content by a small space, so the frame adds the rest. */
 .storyrelay-previous {
   flex: 0 1 auto;
   max-height: 45%;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--space-small) var(--space-medium);
+  padding: var(--space-small);
   border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-card-nested);
   background: var(--color-surface);

@@ -20,10 +20,10 @@ const DOC: GameRulesDoc = {
   quickStart: {
     flow: {
       nodes: [
-        { icon: 'eye-outline', title: '看词', note: '全员确认' },
-        { icon: 'chatbubble-outline', title: '描述', note: '轮流说' },
-        { icon: 'hand-left-outline', title: '投票', note: '线下投' },
-        { icon: 'person-remove-outline', title: '揭晓', note: '房主确认' },
+        { icon: 'eye-outline', title: '看词', note: ['全员确认'] },
+        { icon: 'chatbubble-outline', title: '描述', note: ['轮流说'] },
+        { icon: 'hand-left-outline', title: '投票', note: ['线下投'] },
+        { icon: 'person-remove-outline', title: '揭晓', note: ['房主确认'] },
       ],
       loopFrom: 1,
       loop: '未分胜负继续',

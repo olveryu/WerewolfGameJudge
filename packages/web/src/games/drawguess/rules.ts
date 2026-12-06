@@ -17,7 +17,8 @@ import {
 } from '@game-judge/game-engine/games/drawguess/public';
 
 import drawguessArt from '@/assets/game-art/drawguess.webp';
-import { defineGameRules, formatRange } from '@/components/GameRules';
+import { defineGameRules } from '@/components/GameRules';
+import { formatRange } from '@/utils/formatRange';
 
 /** 开局即猜中的得分：保底加满额速度加成。 */
 const MAX_GUESSER_SCORE = DRAWGUESS_GUESS_BASE_SCORE + DRAWGUESS_GUESS_SPEED_BONUS_MAX;
@@ -38,11 +39,11 @@ export const DRAWGUESS_RULES = defineGameRules({
         {
           icon: 'hand-left-outline',
           title: '选词',
-          note: `${DRAWGUESS_WORD_CHOICE_COUNT} 选 1`,
+          note: [`${DRAWGUESS_WORD_CHOICE_COUNT} 选 1`],
         },
-        { icon: 'brush-outline', title: '作画', note: '不许写字' },
-        { icon: 'chatbubbles-outline', title: '猜词', note: '越快越高' },
-        { icon: 'trophy-outline', title: '公布', note: '看答案' },
+        { icon: 'brush-outline', title: '作画', note: ['不许', '写字'] },
+        { icon: 'chatbubbles-outline', title: '猜词', note: ['越快', '越高'] },
+        { icon: 'trophy-outline', title: '公布', note: ['看答案'] },
       ],
       loopFrom: 0,
       loop: `换人再画，每人 ${DRAWGUESS_ROUNDS_PER_DRAWER} 轮`,

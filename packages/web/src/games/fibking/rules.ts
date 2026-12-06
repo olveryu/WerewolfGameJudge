@@ -2,7 +2,8 @@
 import { FIB_MAX_PLAYERS, FIB_MIN_PLAYERS } from '@game-judge/game-engine/games/fibking/public';
 
 import fibkingArt from '@/assets/game-art/fibking.webp';
-import { defineGameRules, formatRange } from '@/components/GameRules';
+import { defineGameRules } from '@/components/GameRules';
+import { formatRange } from '@/utils/formatRange';
 
 import { getRolePortrait } from './assets/roleAvatars';
 
@@ -16,10 +17,10 @@ export const FIBKING_RULES = defineGameRules({
   quickStart: {
     flow: {
       nodes: [
-        { icon: 'eye-outline', title: '看身份', note: '全员确认' },
-        { icon: 'chatbubbles-outline', title: '描述', note: '轮流讲释义' },
-        { icon: 'locate-outline', title: '选人', note: '房主代点' },
-        { icon: 'flag-outline', title: '公布', note: '选中老实人' },
+        { icon: 'eye-outline', title: '看身份', note: ['全员', '确认'] },
+        { icon: 'chatbubbles-outline', title: '描述', note: ['轮流', '讲释义'] },
+        { icon: 'locate-outline', title: '选人', note: ['房主', '代点'] },
+        { icon: 'flag-outline', title: '公布', note: ['选中', '老实人'] },
       ],
       loopFrom: 0,
       loop: '换词再来，身份重新分',

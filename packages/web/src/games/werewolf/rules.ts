@@ -7,8 +7,10 @@ import {
   getAllRoleIds,
   getRoleCard,
   PRESET_TEMPLATES,
+  WEREWOLF_DAWN_WITHOUT_SHERIFF_ELECTION,
   WEREWOLF_RULES_SCHEMA,
   WEREWOLF_SHERIFF_ELECTION_ORDER,
+  WEREWOLF_SHERIFF_ELECTION_ORDER_BRIEF,
 } from '@game-judge/game-engine/games/werewolf/public';
 
 import werewolfArt from '@/assets/game-art/werewolf.webp';
@@ -30,12 +32,15 @@ function hasSheriffElection(gameState: WerewolfRoomConfig): boolean {
 
 /**
  * 天亮这一格随首日警长竞选开关：开着时引擎首夜结束先进竞选、死讯后公布；关着时首夜结束直接公布。
+ * 两种写法都取自引擎那一份竞选顺序（与完整规则、配置提示同源）。
  */
 function dawnNode(isSheriffElectionEnabled: boolean): FlowNode {
   return {
     icon: 'sunny-outline',
     title: '天亮',
-    note: isSheriffElectionEnabled ? '先竞选再公布' : '公布夜间结果',
+    note: isSheriffElectionEnabled
+      ? WEREWOLF_SHERIFF_ELECTION_ORDER_BRIEF
+      : [WEREWOLF_DAWN_WITHOUT_SHERIFF_ELECTION],
   };
 }
 
@@ -53,10 +58,10 @@ function buildWerewolfRules(isSheriffElectionEnabled: boolean) {
     quickStart: {
       flow: {
         nodes: [
-          { icon: 'eye-outline', title: '看身份', note: '私下看' },
-          { icon: 'moon-outline', title: '夜晚', note: '首夜按提示' },
+          { icon: 'eye-outline', title: '看身份', note: ['私下看'] },
+          { icon: 'moon-outline', title: '夜晚', note: ['首夜', '按提示'] },
           dawnNode(isSheriffElectionEnabled),
-          { icon: 'hand-left-outline', title: '投票', note: '放逐' },
+          { icon: 'hand-left-outline', title: '投票', note: ['放逐'] },
         ],
         loopFrom: 1,
         loop: '未分胜负进下一夜，由现场主持',

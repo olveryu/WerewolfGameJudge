@@ -32,7 +32,7 @@ export function DecryptoFold({
 }) {
   return (
     <div className="decrypto-fold">
-      <Disclosure variant="toggle" label={summary} defaultOpen={false} tail={null}>
+      <Disclosure variant="panel" label={summary} defaultOpen={false} tail={null}>
         <div className="decrypto-fold-body">{children}</div>
       </Disclosure>
     </div>

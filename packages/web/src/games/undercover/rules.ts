@@ -8,7 +8,8 @@ import {
 } from '@game-judge/game-engine/games/undercover/public';
 
 import undercoverArt from '@/assets/game-art/undercover.webp';
-import { defineGameRules, formatRange } from '@/components/GameRules';
+import { defineGameRules } from '@/components/GameRules';
+import { formatRange } from '@/utils/formatRange';
 
 import { getRolePortrait } from './assets/roleAvatars';
 import { UNDERCOVER_ROLE_DESCRIPTIONS } from './room/components/UndercoverRoleCardAdapter';
@@ -37,10 +38,10 @@ export const UNDERCOVER_RULES = defineGameRules({
   quickStart: {
     flow: {
       nodes: [
-        { icon: 'eye-outline', title: '看词卡', note: '全员确认' },
-        { icon: 'chatbubbles-outline', title: '描述', note: '随机座位先说' },
-        { icon: 'hand-left-outline', title: '投票', note: '线下指人' },
-        { icon: 'person-remove-outline', title: '揭晓', note: '房主确认出局' },
+        { icon: 'eye-outline', title: '看词卡', note: ['全员', '确认'] },
+        { icon: 'chatbubbles-outline', title: '描述', note: ['随机座位', '先说'] },
+        { icon: 'hand-left-outline', title: '投票', note: ['线下', '指人'] },
+        { icon: 'person-remove-outline', title: '揭晓', note: ['房主', '确认出局'] },
       ],
       loopFrom: 1,
       loop: '直到一方获胜',

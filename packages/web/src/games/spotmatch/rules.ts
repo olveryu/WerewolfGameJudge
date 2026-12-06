@@ -9,8 +9,9 @@ import {
 import { GAME_COMPLETION_REWARDS } from '@game-judge/game-engine/product/rewards';
 
 import spotmatchArt from '@/assets/game-art/spotmatch.webp';
-import { defineGameRules, formatRange } from '@/components/GameRules';
+import { defineGameRules } from '@/components/GameRules';
 import { GAME_PACK_REWARD_TEXT } from '@/features/gacha/packRewardCopy';
+import { formatRange } from '@/utils/formatRange';
 
 const SUCCESS_PAUSE_SECONDS = SPOTMATCH_SUCCESS_PAUSE_MS / 1000;
 const WRONG_LOCK_SECONDS = SPOTMATCH_WRONG_LOCK_MS / 1000;
@@ -31,10 +32,10 @@ export const SPOTMATCH_RULES = defineGameRules({
   quickStart: {
     flow: {
       nodes: [
-        { icon: 'people-outline', title: '开局', note: '坐满开始' },
-        { icon: 'search-outline', title: '找图', note: '唯一相同' },
-        { icon: 'hand-left-outline', title: '出牌', note: '顶牌变公共牌' },
-        { icon: 'trophy-outline', title: '出完', note: '先出完赢' },
+        { icon: 'people-outline', title: '开局', note: ['坐满', '开始'] },
+        { icon: 'search-outline', title: '找图', note: ['唯一相同'] },
+        { icon: 'hand-left-outline', title: '出牌', note: ['顶牌', '变公共牌'] },
+        { icon: 'trophy-outline', title: '出完', note: ['先出完', '赢'] },
       ],
       loopFrom: 1,
       loop: `误点锁 ${WRONG_LOCK_SECONDS} 秒，出对后停 ${SUCCESS_PAUSE_SECONDS} 秒换牌`,

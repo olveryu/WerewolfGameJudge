@@ -440,6 +440,31 @@ const FORBIDDEN_FOLD_ELEMENTS = [
   { element: 'details', message: FOLD_MESSAGE },
   { element: 'summary', message: FOLD_MESSAGE },
 ];
+/**
+ * A hand-written expand state (`aria-expanded` on a key) is a fold the shared Disclosure owns.
+ * The keys that keep one, and why the native pair does not fit each (docs/DESIGN.md Folding):
+ * a popup trigger opens a sheet or dialog rather than folding content; a structural exception is
+ * a fold whose head row carries other controls (a summary holds no interactive content) or whose
+ * content sits outside the element that would have to be the details.
+ */
+const EXPAND_STATE_OWNERS = {
+  'packages/web/src/features/room/components/RoomShell.tsx': 'popup trigger: the room menu sheet',
+  'packages/web/src/features/room/components/RoomStageHud.tsx':
+    'popup trigger: the stage chips open their detail dialogs',
+  'packages/web/src/routes/admin/components/CountryFilter.tsx': 'popup trigger: the country sheet',
+  'packages/web/src/routes/admin/components/Primitives.tsx':
+    'popup trigger: the page switcher sheet',
+  'packages/web/src/routes/admin/words/wordLabels.tsx': 'popup trigger: the choice filter sheet',
+  'packages/web/src/features/room/components/RoomGameSummary.tsx':
+    'structural: the title row carries tool keys beside the fold head, and the room owns the open state',
+  'packages/web/src/routes/admin/pages/RoomsPage.tsx':
+    'structural: a table row expands into the next row; details cannot span table rows',
+  'packages/web/src/games/decrypto/room/DecryptoTeamSetup.tsx':
+    'structural: the truncated name sits in a row with the move key, the full name below the row',
+};
+const EXPAND_STATE_MESSAGE =
+  'Fold content with the shared Disclosure (docs/DESIGN.md Folding); a popup trigger or a structural exception is registered in EXPAND_STATE_OWNERS with its reason.';
+const FORBIDDEN_EXPAND_STATE = [{ propName: 'aria-expanded', message: EXPAND_STATE_MESSAGE }];
 const FIELD_COMPONENT_FILES = [
   'packages/web/src/components/{TextField,TextArea,Select,Checkbox,Radio,Switch}.tsx',
 ];
@@ -818,6 +843,15 @@ export default tseslint.config(
           ],
         },
       ],
+    },
+  },
+  // Folds are the shared Disclosure: no key keeps its own expand state outside the registry.
+  {
+    files: WEB_PRODUCTION.files,
+    ignores: [...WEB_PRODUCTION.ignores, ...Object.keys(EXPAND_STATE_OWNERS)],
+    rules: {
+      'react/forbid-dom-props': ['error', { forbid: FORBIDDEN_EXPAND_STATE }],
+      'react/forbid-component-props': ['error', { forbid: FORBIDDEN_EXPAND_STATE }],
     },
   },
   // The scene stage draws into a WebGL canvas: a cross-origin image drawn there taints it and the

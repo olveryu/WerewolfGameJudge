@@ -5,7 +5,8 @@ import {
 } from '@game-judge/game-engine/games/pictionary/public';
 
 import pictionaryArt from '@/assets/game-art/pictionary.webp';
-import { defineGameRules, formatRange } from '@/components/GameRules';
+import { defineGameRules } from '@/components/GameRules';
+import { formatRange } from '@/utils/formatRange';
 
 export const PICTIONARY_RULES = defineGameRules({
   gameType: 'pictionary',
@@ -19,10 +20,10 @@ export const PICTIONARY_RULES = defineGameRules({
   quickStart: {
     flow: {
       nodes: [
-        { icon: 'create-outline', title: '出题', note: '各写一题' },
-        { icon: 'brush-outline', title: '画画', note: '只看上一棒' },
-        { icon: 'chatbubbles-outline', title: '猜词', note: '看图写字' },
-        { icon: 'images-outline', title: '揭晓', note: '一起回放' },
+        { icon: 'create-outline', title: '出题', note: ['各写', '一题'] },
+        { icon: 'brush-outline', title: '画画', note: ['只看', '上一棒'] },
+        { icon: 'chatbubbles-outline', title: '猜词', note: ['看图', '写字'] },
+        { icon: 'images-outline', title: '揭晓', note: ['一起', '回放'] },
       ],
       loopFrom: 1,
       loop: '字画交替传下去，几人就几棒',

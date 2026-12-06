@@ -110,6 +110,8 @@ export const TESTIDS = {
   boardPickerScreenRoot: 'board-picker-screen-root',
   boardPickerCategoryTab: (category: string) => `board-picker-category-tab-${category}`,
   boardCardHeader: (templateName: string) => `board-card-header-${templateName}`,
+  boardNominationListButton: 'board-nomination-list-button',
+  boardNominationCardHeader: (userId: string) => `board-nomination-card-header-${userId}`,
   boardCardSelectButton: (templateName: string) => `board-card-select-button-${templateName}`,
   boardCardStrategyButton: (templateName: string) => `board-card-strategy-button-${templateName}`,
   boardStrategyPanel: 'board-strategy-panel',
@@ -278,6 +280,9 @@ export const TESTIDS = {
   avalonHistoryTab: (round: number) => `avalon-history-tab-${round}`,
   avalonHistoryClose: 'avalon-history-close',
   avalonHistoryRound: (round: number) => `avalon-history-round-${round}`,
+  /** The fold head of a rejected proposal in the record (AvalonRecordRound's prefix + `-toggle`). */
+  avalonHistoryProposalToggle: (round: number, proposal: number) =>
+    `avalon-history-proposal-${round}-${proposal}-toggle`,
   avalonHistoryRoundBanner: (round: number) => `avalon-history-banner-${round}`,
 
   // Avalon Lady of the Lake
