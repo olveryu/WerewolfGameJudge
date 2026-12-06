@@ -186,7 +186,7 @@ export async function expectAvatarShapes(page: Page, expectAvatars: boolean): Pr
   }).toPass({ timeout: AVATAR_SETTLE_TIMEOUT_MS });
 }
 
-/** Avatar artwork that finished loading without drawing (failed request or undecodable file). */
+/** Avatar artwork that did not decode: failed or refused request, undecodable file, or timeout. */
 interface BrokenAvatarArt {
   readonly src: string;
   readonly error: string;
@@ -231,6 +231,9 @@ export async function expectAvatarArtDecoded(page: Page, expectAvatars: boolean)
       })),
       ...[...maskUrls].map((src) => {
         const image = new Image();
+        // CSS fetches a mask image in CORS mode and draws nothing without CORS approval; probe
+        // it the same way, so a refused cross-origin asset fails here with its url.
+        image.crossOrigin = 'anonymous';
         image.src = src;
         return { src, image };
       }),
