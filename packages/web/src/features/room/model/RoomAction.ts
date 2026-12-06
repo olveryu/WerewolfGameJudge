@@ -1,6 +1,5 @@
 import type { IoniconName } from '@/components/icons/IonIcon';
-import { type KeyGroup, resolveSubmitKey } from '@/components/keyGroup';
-import { KeyLook, type SubmitKey } from '@/components/keyPress';
+import type { SubmitKey } from '@/components/keyPress';
 
 import type { RoomLookupSlot } from './roomLookupSlot';
 
@@ -20,7 +19,7 @@ export const COMMAND_IN_FLIGHT_REASON = '有操作正在提交，请稍候';
  * - `open`: its press opens a dialog, a page or a panel and submits nothing; always pressable.
  * `blocked` is the game's own reason the key cannot be pressed now (not your turn, audio playing).
  * Nothing in a game says a key waits for another command: that is read from the room's key group
- * where the key is drawn (`resolveRoomKeyState`), and nowhere else (docs/room-action-zone-design.md
+ * where the key is drawn (`resolveRoomKeyState`, roomKeyState.ts), and nowhere else (docs/room-action-zone-design.md
  * §4.3).
  */
 export type RoomKeyPress =
@@ -33,36 +32,6 @@ export type RoomActionState =
   | { readonly kind: 'ready'; readonly onPress: () => void }
   | { readonly kind: 'busy' }
   | { readonly kind: 'blocked'; readonly reason: string | null };
-
-/** A room submit key's drawn state for a busy or held look (keyPress.ts table); idle is ready. */
-const SUBMIT_KEY_STATES: ReadonlyMap<KeyLook, RoomActionState> = new Map([
-  [KeyLook.busy, { kind: 'busy' }],
-  [KeyLook.held, { kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON }],
-]);
-
-/**
- * Resolves a room key against the room's key group: an open key is ready, a blocked key keeps its
- * reason, and a submit key takes its look from the one table (busy: its own command runs; held:
- * another does, blocked with the in-flight reason; idle: ready, pressing it starts its command).
- * The one place a room key's in-flight state is derived; only the room's renderers call it, with
- * the group read from `RoomShell`'s provider.
- */
-export function resolveRoomKeyState(commands: KeyGroup, press: RoomKeyPress): RoomActionState {
-  switch (press.kind) {
-    case 'open':
-      return { kind: 'ready', onPress: press.onPress };
-    case 'blocked':
-      return press;
-    case 'submit': {
-      const key = resolveSubmitKey(commands, press.submit);
-      const { onClick } = key;
-      if (onClick === undefined) {
-        throw new Error(`[FAIL-FAST] room submit key "${press.submit.label}" has no press`);
-      }
-      return SUBMIT_KEY_STATES.get(key.look) ?? { kind: 'ready', onPress: onClick };
-    }
-  }
-}
 
 /**
  * A confirmation an action declares instead of presenting it. The surface that renders the action

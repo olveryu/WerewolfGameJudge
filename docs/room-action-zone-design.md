@@ -765,7 +765,7 @@ export interface RoomShellModel {
    - 键的角色：`category === 'danger'` → `danger-entry`；其余按上面声明。玩家段有主键时房主段主键降为次键。
 6. 组查阅栏：玩家行动与房主清单里（不在本步任务中的）带 `slot` 的动作；记录格在 `hasSettledRecord` 为 false 时不显示；按 slot 排序后一行（§4.3）。分组里不许出现带 slot 的动作（`player-group-lookup` 不变量）。所有带 slot 的动作（显示与否）都算行动区所有，菜单不列。
 7. 三段都没有键、没有消息，且 `seatHint` 为 null → `absent`。
-8. 命令在途：model 和两个投影都不读在途状态。游戏给每个键声明 `RoomKeyPress`（`RoomAction.ts`）——`open`（打开面板、页面或步骤，不提交，永远可按）、`submit`（`commandSubmitKey(key, label, submit)`，按下在本键上提交房间命令，`key` 即命令的 `actionKey`）或 `blocked`（游戏自己的不可用原因）。在途状态只有一个持有者：房间的键组（`RoomShellModel.commands`，`RoomShell` 用 `KeyGroupProvider` 放在所有房间键之上）；键画在哪里，就在哪里由唯一的查表处 `resolveRoomKeyState` 按 `keyLookOf` 换算：本键在途为忙，别的命令在途为挡住（带在途原因），空闲为可按。房间里只要有一个命令在途，所有提交键都等待；打开键在类型上没有读在途状态的路径。房间任务的回答表单用 `formSubmission` 绑定，它发送的选择放在 `DraftFieldset` 里，随键组冻结（docs/DESIGN.md「按键」）。
+8. 命令在途：model 和两个投影都不读在途状态。游戏给每个键声明 `RoomKeyPress`（`RoomAction.ts`）——`open`（打开面板、页面或步骤，不提交，永远可按）、`submit`（`commandSubmitKey(key, label, submit)`，按下在本键上提交房间命令，`key` 即命令的 `actionKey`）或 `blocked`（游戏自己的不可用原因）。在途状态只有一个持有者：房间的键组（`RoomShellModel.commands`，`RoomShell` 用 `KeyGroupProvider` 放在所有房间键之上）；键画在哪里，就在哪里由唯一的查表处 `resolveRoomKeyState`（`roomKeyState.ts`）按 `keyLookOf` 换算：本键在途为忙，别的命令在途为挡住（带在途原因），空闲为可按。房间里只要有一个命令在途，所有提交键都等待；打开键在类型上没有读在途状态的路径。房间任务的回答表单用 `formSubmission` 绑定，它发送的选择放在 `DraftFieldset` 里，随键组冻结（docs/DESIGN.md「按键」）。
 9. 校验（构造错误抛 `InvariantError`，带游戏、阶段、步骤、规则名和相关 key）：键 id 重复；不可用原因是空字符串；`group.actions` 少于两个；分组 key 与行动 key 冲突；房主分组引用了不存在的操作。
 
 **`buildRoomMenu(input)`：** 按 §4.2 的表生成分区。

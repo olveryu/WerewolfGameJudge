@@ -145,8 +145,8 @@ const CASES: readonly Case[] = [
 /**
  * How the confirmation opens the dialog: `queued`, the app's alert queue (`confirmAction`), whose
  * key answers and closes the alert in the same update, so the dialog never mounts under it; or
- * `nested`, an alert drawn from state whose key's promise opens the dialog while the alert is still
- * open and closes it once the promise settles, so removing the alert's layer cascades into the
+ * `nested`, an alert drawn from state whose key opens the dialog while the alert is still open and
+ * closes it a microtask later, so removing the alert's layer cascades into the
  * dialog unless the shared root keeps it.
  */
 type Opener = 'queued' | 'nested';
@@ -197,10 +197,11 @@ function OpenedFromConfirmation({
               kind: 'confirm',
               confirm: {
                 label: '查看',
-                onPress: async () => {
+                // Opens the dialog now and closes the alert a microtask later, while the
+                // dialog is already mounted under it.
+                onPress: () => {
                   setOpen(true);
-                  await Promise.resolve();
-                  setAsking(false);
+                  queueMicrotask(() => setAsking(false));
                 },
               },
             },

@@ -4,11 +4,8 @@ import type { ReactNode } from 'react';
 
 import { type KeyGroup, KeyGroupProvider } from '@/components/keyGroup';
 import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight, type KeySpec } from '@/components/keyPress';
-import {
-  resolveRoomKeyState,
-  type RoomActionState,
-  type RoomKeyPress,
-} from '@/features/room/model/RoomAction';
+import type { RoomActionState, RoomKeyPress } from '@/features/room/model/RoomAction';
+import { resolveRoomKeyState } from '@/features/room/model/roomKeyState';
 
 /**
  * A group frozen at `flight`: a press starts its key's work at once, and the flight does not move

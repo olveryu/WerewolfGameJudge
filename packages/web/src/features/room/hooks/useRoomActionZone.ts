@@ -4,8 +4,9 @@ import { useState } from 'react';
 import type { KeyGroup } from '@/components/keyGroup';
 import { showNoticeToast } from '@/utils/alertPresets';
 
-import { ACTION_UNAVAILABLE_FALLBACK_REASON, resolveRoomKeyState } from '../model/RoomAction';
+import { ACTION_UNAVAILABLE_FALLBACK_REASON } from '../model/RoomAction';
 import type { RoomActionZoneModel, RoomZonePressable } from '../model/RoomActionZone';
+import { resolveRoomKeyState } from '../model/roomKeyState';
 
 const DEFAULT_CONFIRM_LABEL = '确定';
 const BLOCKED_KEY_NOTICE_TITLE = '暂不可操作';

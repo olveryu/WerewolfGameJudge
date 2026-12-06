@@ -5,12 +5,12 @@ import { testKeyGroup } from '@/test-utils/keyGroup';
 import { commandSubmitKey } from '../commandSubmitKey';
 import {
   COMMAND_IN_FLIGHT_REASON,
-  resolveRoomKeyState,
   type RoomAction,
   type RoomKeyPress,
   type RoomPlayerAction,
 } from '../RoomAction';
 import type { RoomHostMove, RoomHostTask } from '../RoomHostManagement';
+import { resolveRoomKeyState } from '../roomKeyState';
 
 describe('resolveRoomKeyState (the one place a room key meets the room group)', () => {
   const submitKey = (key: string, submit: (actionKey: string) => Promise<unknown>) =>

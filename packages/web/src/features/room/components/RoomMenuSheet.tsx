@@ -16,9 +16,9 @@ import { Spinner } from '@/components/Spinner';
 import { confirmAction } from '@/features/room/confirm';
 import {
   ACTION_UNAVAILABLE_FALLBACK_REASON,
-  resolveRoomKeyState,
   type RoomActionState,
 } from '@/features/room/model/RoomAction';
+import { resolveRoomKeyState } from '@/features/room/model/roomKeyState';
 import type { RoomMenuModel, RoomMenuRow } from '@/features/room/model/RoomMenu';
 import { TESTIDS } from '@/testids';
 

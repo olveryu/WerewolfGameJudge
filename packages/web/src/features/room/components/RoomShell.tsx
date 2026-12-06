@@ -15,7 +15,6 @@ import { useOverlayContent } from '@/components/useOverlayContent';
 import { useLongPress } from '@/features/room/hooks/useLongPress';
 import { useRoomActionZone } from '@/features/room/hooks/useRoomActionZone';
 import { resolveHostTaskView } from '@/features/room/model/resolveHostTaskView';
-import { resolveRoomKeyState } from '@/features/room/model/RoomAction';
 import {
   buildRoomActionZone,
   listRoomZoneKeyIds,
@@ -24,6 +23,7 @@ import {
   type RoomZoneInteraction,
 } from '@/features/room/model/RoomActionZone';
 import type { RoomBoardStatusModel, RoomStatusNotice } from '@/features/room/model/RoomBoardStatus';
+import { resolveRoomKeyState } from '@/features/room/model/roomKeyState';
 import {
   buildRoomMenu,
   isRoomMenuEmpty,

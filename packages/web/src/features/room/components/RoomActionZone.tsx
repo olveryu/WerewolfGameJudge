@@ -15,7 +15,6 @@ import { Pressable } from '@/components/Pressable';
 import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
 import {
   ACTION_UNAVAILABLE_FALLBACK_REASON,
-  resolveRoomKeyState,
   type RoomActionState,
 } from '@/features/room/model/RoomAction';
 import {
@@ -28,6 +27,7 @@ import {
   type RoomZonePressable,
   type RoomZoneSection,
 } from '@/features/room/model/RoomActionZone';
+import { resolveRoomKeyState } from '@/features/room/model/roomKeyState';
 import { TESTIDS } from '@/testids';
 
 /** A confirm key ignores presses this long after it appears, so a double tap cannot submit. */
