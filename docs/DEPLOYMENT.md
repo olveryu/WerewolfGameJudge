@@ -172,7 +172,7 @@ E2E uses local Wrangler/D1 and a local web build. It validates the commit indepe
 - `quality`: `turbo run build typecheck knip` checks generated types, root/Worker TypeScript (including Worker tests), `game-engine` build and Knip; followed by agent adapter drift.
 - `lint`: ESLint and Prettier.
 - `test-root`: game-engine Vitest and root Jest suites.
-- `test-api-worker`: Worker integration tests, after `quality` and `lint`; runs alongside `test-root` (independent suites, both enforced by `ci-gate`).
+- `test-api-worker`: Worker integration tests, after `quality` and `lint`; runs in parallel with `test-root` rather than behind it (independent suites, both enforced by `ci-gate`).
 - `e2e`: Playwright shards using the `build-web` artifact, independently of unit-test completion.
 
 `ci-gate` waits for all five required jobs and fails if any failed, was cancelled or was skipped. Production deployments depend on this aggregate gate rather than a separate subset of checks.

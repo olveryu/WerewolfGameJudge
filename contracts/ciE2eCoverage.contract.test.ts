@@ -96,7 +96,7 @@ describe('CI production deployment gates', () => {
     ]);
   });
 
-  it('starts api-worker tests alongside the root unit tests instead of behind them', () => {
+  it('runs api-worker tests in parallel with the root unit tests instead of behind them', () => {
     expect(jobs['test-api-worker']?.needs).toEqual(['quality', 'lint']);
   });
 

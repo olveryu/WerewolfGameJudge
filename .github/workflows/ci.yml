@@ -19,10 +19,10 @@ permissions:
 # must outlive a failure use `!cancelled()`, not `always()`, so a cancelled run
 # stops at once; only ci-gate keeps `always()` (a skipped required check
 # reports success), so the superseded run still has to get a runner for that
-# one short job; when runners are busy the new run in the group waits for it. Every push
-# to main (and every manual dispatch) gets a group of its own via run_id, so
-# main runs never queue behind each other and are never cancelled: each main
-# commit keeps its own ci-gate verdict and deploy.
+# one short job; when runners are busy the new run in the group waits for it.
+# Every push to main (and every manual dispatch) gets a group of its own via
+# run_id, so main runs never queue behind each other and are never cancelled:
+# each main commit keeps its own ci-gate verdict and deploy.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
