@@ -52,21 +52,19 @@ export function RoomGameSummary({
             gameTitle
           )}
         </h2>
-        <div className="room-game-summary-actions">
-          {hasContent && (
-            <Pressable
-              pressFeedback="face"
-              aria-label={isCollapsed ? '展开配置' : '收起配置'}
-              aria-expanded={!isCollapsed}
-              aria-controls={contentId}
-              onClick={toggle}
-            >
-              <span className="room-game-summary-chevron">
-                {isCollapsed ? <IconChevronDown aria-hidden /> : <IconChevronUp aria-hidden />}
-              </span>
-            </Pressable>
-          )}
-        </div>
+        {hasContent && (
+          <Pressable
+            pressFeedback="face"
+            aria-label={isCollapsed ? '展开配置' : '收起配置'}
+            aria-expanded={!isCollapsed}
+            aria-controls={contentId}
+            onClick={toggle}
+          >
+            <span className="room-game-summary-chevron">
+              {isCollapsed ? <IconChevronDown aria-hidden /> : <IconChevronUp aria-hidden />}
+            </span>
+          </Pressable>
+        )}
       </div>
       <div id={contentId} hidden={isCollapsed}>
         {!isCollapsed && hasContent && (

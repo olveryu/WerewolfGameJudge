@@ -220,10 +220,12 @@ command for returning to preparation; stale `game.abort` and `game.returnToLobby
 commands are rejected at the public boundary.
 
 Every game, including non-identity games, uses the same `RoomGameSummary`
-card wherever its room information is shown. Its one header contains
-the game name, `（N人）` and the collapse control; the card carries no action buttons.
-`玩法` is a cell of the action zone's lookup bar before dealing and a row of the
-menu's manual section afterwards (see `docs/room-action-zone-design.md`). There is no separate title above a second configuration card.
+card wherever its room information is shown. Its one header contains the
+game name, `（N人）` and the collapse control; the card carries no action
+buttons. `玩法` is a cell of the action zone's lookup bar before dealing and
+a row of the menu's manual section afterwards (see
+`docs/room-action-zone-design.md`). There is no separate title above a
+second configuration card.
 The shared component owns the entire frame, responsive header, controls
 and collapse state; callers provide public configuration copy and content.
 Public parameters use its typed `settings` label/value pairs, rendered as a
@@ -238,9 +240,9 @@ Small phones are not a layout target; do not shrink approved typography, hide
 icons, or remove punctuation to fit them.
 `BoardInfoContent` renders public role counts without another frame.
 Games without roles put their existing public parameters inside the same
-card. Keep existing phase visibility and stage/canvas layouts. Live preparation/error status stays
-outside the collapsible configuration so it cannot be hidden by folding.
-The card takes no status input; each game renders its own live status outside it.
+card. Keep existing phase visibility and stage/canvas layouts. The card
+takes no status input: each game renders its live preparation/error status
+outside the card, so folding cannot hide it.
 A card without settings or role content keeps its title but has no empty
 disclosure control.
 

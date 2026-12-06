@@ -44,15 +44,6 @@
   transform: translateY(var(--space-micro));
 }
 
-.room-game-summary-actions {
-  display: flex;
-  flex: 0 0 auto;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: var(--space-micro);
-  max-width: 100%;
-}
-
 :enabled:active > .room-game-summary-chevron {
   background: var(--color-surface-hover);
   transform: translateY(var(--space-micro));
@@ -118,16 +109,12 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  gap: var(--space-micro);
   min-width: var(--size-min-touch-target);
   min-height: var(--size-min-touch-target);
   color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  font-weight: var(--weight-semibold);
 }
 
-.room-game-summary-actions svg {
-  flex-shrink: 0;
+.room-game-summary-chevron svg {
   width: var(--size-icon-sm);
   height: var(--size-icon-sm);
 }
