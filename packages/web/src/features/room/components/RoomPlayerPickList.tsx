@@ -142,9 +142,7 @@ function useRoomPlayerPick({
   };
   const isRadio = mode.kind === 'single';
   const enabledSeats = isRadio
-    ? players
-        .filter((player) => !isSubmitting && player.disabledReason === null)
-        .map((player) => player.seat)
+    ? players.filter((player) => player.disabledReason === null).map((player) => player.seat)
     : [];
   /** The one Tab stop of a radio group: the checked seat, else the first enabled one. */
   const tabStopSeat = enabledSeats.find((seat) => selection.includes(seat)) ?? enabledSeats[0];

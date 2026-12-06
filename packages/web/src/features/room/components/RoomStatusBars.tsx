@@ -160,9 +160,8 @@ export function RoomSeatConfirmModal({
     <DecisionDialog
       open={shown.open}
       onExitComplete={shown.onExitComplete}
-      onClose={() => {
-        if (!model.isSubmitting) model.onCancel();
-      }}
+      // Leaving mid-request would drop its outcome: no close key and no Escape until it settles.
+      onClose={model.isSubmitting ? null : model.onCancel}
       title={copy.title}
       titleTestId={TESTIDS.seatConfirmTitle}
       testId={TESTIDS.seatConfirmModal}

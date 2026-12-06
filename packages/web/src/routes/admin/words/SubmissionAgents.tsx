@@ -22,6 +22,7 @@ import { Button, ButtonLink } from '@/components/Button';
 import { Checkbox } from '@/components/Checkbox';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { DraftFieldset } from '@/components/DraftFieldset';
+import { confirmFirst } from '@/components/keyPress';
 import { PanelDialog } from '@/components/PanelDialog';
 import { SegmentedChoice } from '@/components/Tabs';
 import { TextArea } from '@/components/TextArea';
@@ -479,17 +480,35 @@ function AgentDetails({
     update.mutateAsync(agent.status === 'paused' ? 'active' : 'paused'),
   );
   // The confirming card closes on its press; the entry key carries the request from there.
-  const rotateKey = keys.key('rotate', '更换凭证', () => rotate.mutateAsync());
-  const revokeKey = keys.key('revoke', '撤销授权', () => update.mutateAsync('revoked'));
-  const deleteKey = keys.key('delete', '删除授权', () => remove.mutateAsync());
-  function confirmRevoke() {
-    showAlert('撤销授权', `永久撤销 ${agent.name} 的请求权限，已有批次和审核记录仍保留。`, {
-      kind: 'confirm',
-      danger: true,
-      confirm: { label: '撤销', onPress: revokeKey.onClick },
-      dismiss: CANCEL_KEY,
-    });
-  }
+  const rotateKey = confirmFirst(
+    keys.key('rotate', '更换凭证', () => rotate.mutateAsync()),
+    (confirmed) =>
+      showAlert('更换凭证', '旧凭证立即失效，新凭证有效期为 30 天。Agent 身份及额度不会重置。', {
+        kind: 'confirm',
+        confirm: { label: '更换并显示新凭证', onPress: confirmed },
+        dismiss: CANCEL_KEY,
+      }),
+  );
+  const revokeKey = confirmFirst(
+    keys.key('revoke', '撤销授权', () => update.mutateAsync('revoked')),
+    (confirmed) =>
+      showAlert('撤销授权', `永久撤销 ${agent.name} 的请求权限，已有批次和审核记录仍保留。`, {
+        kind: 'confirm',
+        danger: true,
+        confirm: { label: '撤销', onPress: confirmed },
+        dismiss: CANCEL_KEY,
+      }),
+  );
+  const deleteKey = confirmFirst(
+    keys.key('delete', '删除授权', () => remove.mutateAsync()),
+    (confirmed) =>
+      showAlert('删除授权', `将 ${agent.name} 从授权列表移除，已有投稿和审核历史保留。`, {
+        kind: 'confirm',
+        danger: true,
+        confirm: { label: '删除', onPress: confirmed },
+        dismiss: CANCEL_KEY,
+      }),
+  );
   return (
     <PanelDialog
       open={open}
@@ -502,25 +521,14 @@ function AgentDetails({
         <div className="admin-panel-actions">
           {agent.status !== 'revoked' && (
             <>
-              <Button variant="danger-outline" {...revokeKey} onClick={confirmRevoke}>
+              <Button variant="danger-outline" {...revokeKey}>
                 撤销授权…
               </Button>
               <Button {...keys.step(onEdit)}>修改授权参数</Button>
             </>
           )}
           {agent.status === 'revoked' && (
-            <Button
-              variant="danger-outline"
-              {...deleteKey}
-              onClick={() =>
-                showAlert('删除授权', `将 ${agent.name} 从授权列表移除，已有投稿和审核历史保留。`, {
-                  kind: 'confirm',
-                  danger: true,
-                  confirm: { label: '删除', onPress: deleteKey.onClick },
-                  dismiss: CANCEL_KEY,
-                })
-              }
-            >
+            <Button variant="danger-outline" {...deleteKey}>
               删除授权…
             </Button>
           )}
@@ -554,24 +562,7 @@ function AgentDetails({
           <Button variant="secondary" {...toggleKey}>
             {agent.status === 'paused' ? '恢复投稿权限' : '暂停投稿权限'}
           </Button>
-          <Button
-            variant="secondary"
-            {...rotateKey}
-            onClick={() =>
-              showAlert(
-                '更换凭证',
-                '旧凭证立即失效，新凭证有效期为 30 天。Agent 身份及额度不会重置。',
-                {
-                  kind: 'confirm',
-                  confirm: {
-                    label: '更换并显示新凭证',
-                    onPress: rotateKey.onClick,
-                  },
-                  dismiss: CANCEL_KEY,
-                },
-              )
-            }
-          >
+          <Button variant="secondary" {...rotateKey}>
             更换凭证…
           </Button>
         </div>

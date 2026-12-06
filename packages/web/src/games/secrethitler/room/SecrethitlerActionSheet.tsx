@@ -8,6 +8,7 @@ import { Button } from '@/components/Button';
 import { ChoiceCard } from '@/components/ChoiceCard';
 import { type DecisionActions, DecisionDialog } from '@/components/DecisionDialog';
 import { pressDialogKey } from '@/components/DialogKeys';
+import { confirmFirst } from '@/components/keyPress';
 import { RoomPlayerPickSheet } from '@/features/room/components/RoomPlayerPickList';
 import { confirmAction } from '@/features/room/confirm';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
@@ -125,12 +126,9 @@ export function SecrethitlerActionSheet({
     });
   /** A command key whose press asks first; the confirmation's 确定 sends the command. */
   const confirmedKey = (key: string, label: string, command: SecrethitlerCommand) => {
-    const press = commandKey(key, label, command);
-    return {
-      loading: press.loading,
-      disabled: press.disabled,
-      onClick: () => confirmAction({ label, onConfirm: press.onClick }),
-    };
+    return confirmFirst(commandKey(key, label, command), (confirmed) =>
+      confirmAction({ label, onConfirm: confirmed }),
+    );
   };
   /** What the card says, then the cards the user answers with; both are the dialog's body. */
   let content: ReactNode = null;

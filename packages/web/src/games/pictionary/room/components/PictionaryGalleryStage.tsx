@@ -18,7 +18,7 @@ import { StageSettleRescue } from '@/features/room/components/StageSettleRescue'
 import { confirmAction } from '@/features/room/confirm';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import { useGalleryClock } from '@/features/room/hooks/useGalleryClock';
-import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import { commandKeyPress, commandStepPress } from '@/features/room/model/commandKeyPress';
 import { getPictionarySeatDisplayName } from '@/games/pictionary/model/pictionarySelectors';
 import { pictionaryAlbumPageKey } from '@/games/pictionary/review/toPictionaryReviewDocument';
 import {
@@ -112,7 +112,6 @@ export function PictionaryGalleryStage({
         isPlaying={gallery.isPlaying}
         canTogglePlay={!isAlbumEnd && state.config.galleryItemDurationSeconds !== null}
         isFirst={isFirstEntry}
-        isHeld={submission.isSubmitting}
         advanceForm={isAlbumEnd ? 'primary' : 'icon'}
         advanceLabel={advanceLabel}
         rewindLabel="上一项"
@@ -130,15 +129,15 @@ export function PictionaryGalleryStage({
           gallery.isPlaying ? '暂停揭晓' : '继续揭晓',
           { type: gallery.isPlaying ? 'pictionary.gallery.pause' : 'pictionary.gallery.resume' },
         )}
-        onFinish={() =>
+        finishKey={commandStepPress(submission, () =>
           confirmAction({
             label: '全部揭晓？',
             body: '立即公开全部画册并结束同步回放。',
             onConfirm: async () => {
               await galleryCommand('全部揭晓', { type: 'pictionary.gallery.finish' }, null);
             },
-          })
-        }
+          }),
+        )}
         advanceTestId={TESTIDS.pictionaryGalleryAdvanceButton}
       />
       {rescue}

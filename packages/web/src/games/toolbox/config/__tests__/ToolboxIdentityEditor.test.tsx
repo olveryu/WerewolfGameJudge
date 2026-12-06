@@ -79,7 +79,6 @@ describe('ToolboxIdentitySetupDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: '保存新方案' }));
 
     await waitFor(() => expect(createToolboxPreset).toHaveBeenCalledOnce());
-    expect(screen.getByRole('group', { name: '方案名称' })).toBeDisabled();
     expect(name).toBeDisabled();
     expect(screen.getByRole('button', { name: '保存新方案' })).toHaveAttribute('aria-busy', 'true');
 

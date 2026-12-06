@@ -9,6 +9,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { IonIcon } from '@/components/icons/IonIcon';
+import { stepOf } from '@/components/keyPress';
 import { Pressable } from '@/components/Pressable';
 import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
 import { ACTION_UNAVAILABLE_FALLBACK_REASON } from '@/features/room/model/RoomAction';
@@ -234,9 +235,8 @@ function ZoneConfirm({
           variant="secondary"
           size="lg"
           // Cancel waits with the answer: it starts no work of its own.
-          disabled={confirmKey.loading || confirmKey.disabled}
+          {...stepOf(confirmKey, interaction.onCancel)}
           data-testid={TESTIDS.roomActionZoneCancel}
-          onClick={interaction.onCancel}
         >
           取消
         </Button>

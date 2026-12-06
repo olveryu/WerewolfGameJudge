@@ -7,6 +7,7 @@ import type { DecryptoGame } from '@game-judge/game-engine/games/decrypto/public
 import type { ReactNode } from 'react';
 
 import { Button } from '@/components/Button';
+import { confirmFirst } from '@/components/keyPress';
 import { RoomStagePanel } from '@/features/room/components/RoomStagePanel';
 import { confirmAction } from '@/features/room/confirm';
 import { commandKeyPress } from '@/features/room/model/commandKeyPress';
@@ -48,17 +49,15 @@ function Preparing({ screen }: { readonly screen: DecryptoRoomScreenState }) {
           {screen.isHost && (
             <Button
               variant="danger-outline"
-              loading={abort.loading}
-              disabled={abort.disabled}
-              onClick={() =>
+              {...confirmFirst(abort, (confirmed) =>
                 confirmAction({
                   label: '中止本局？',
                   body: '将保留座位和配置并返回准备，本局不计完成。',
                   tone: 'danger',
                   confirmText: '中止本局',
-                  onConfirm: abort.onClick,
-                })
-              }
+                  onConfirm: confirmed,
+                }),
+              )}
             >
               中止本局
             </Button>

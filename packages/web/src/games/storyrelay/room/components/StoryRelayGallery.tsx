@@ -16,7 +16,7 @@ import { GalleryPagerControls } from '@/features/room/components/RoomControls';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { confirmAction } from '@/features/room/confirm';
 import { useGalleryClock } from '@/features/room/hooks/useGalleryClock';
-import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import { commandKeyPress, commandStepPress } from '@/features/room/model/commandKeyPress';
 import { TESTIDS } from '@/testids';
 import IconImageOutline from '~icons/ion/image-outline';
 import IconPeopleOutline from '~icons/ion/people-outline';
@@ -125,7 +125,6 @@ export function StoryRelayGallery({
           isPlaying={playback.isPlaying}
           canTogglePlay={state.config.galleryItemDurationSeconds !== null}
           isFirst={playback.position === 0}
-          isHeld={submission.isSubmitting}
           advanceForm="icon"
           advanceLabel="下一项"
           rewindLabel="上一项"
@@ -141,15 +140,15 @@ export function StoryRelayGallery({
             STORY_RELAY_ACTION_KEYS.galleryTogglePlay,
             playback.isPlaying ? 'storyrelay.gallery.pause' : 'storyrelay.gallery.resume',
           )}
-          onFinish={() =>
+          finishKey={commandStepPress(submission, () =>
             confirmAction({
               label: '全部揭晓',
               body: '立即公开剩余故事并结束回放。',
               onConfirm: async () => {
                 await control('storyrelay.gallery.finish', null);
               },
-            })
-          }
+            }),
+          )}
         />
         {rescue}
       </>

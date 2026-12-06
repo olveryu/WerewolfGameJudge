@@ -627,7 +627,7 @@ it('lets every viewer follow the tiebreak judging while only the host marks answ
   );
 });
 
-it('freezes the guess cells, number keys and tiebreak marks while a room command runs', () => {
+it('freezes the tiebreak judgement marks while a room command runs', () => {
   state = buildDecryptoTiebreakTestGame(buildDecryptoTestLobby());
   isSubmitting = true;
   renderRoom();

@@ -24,3 +24,14 @@ export function commandKeyPress(
     },
   };
 }
+
+/**
+ * A room key that starts no command of its own (it opens a confirmation, covers the cup, cancels)
+ * yet waits while any command runs: the room's counterpart of `keys.step`.
+ */
+export function commandStepPress(
+  submission: { readonly isSubmitting: boolean },
+  onClick: () => void,
+): KeyPress {
+  return { loading: false, disabled: submission.isSubmitting, onClick };
+}

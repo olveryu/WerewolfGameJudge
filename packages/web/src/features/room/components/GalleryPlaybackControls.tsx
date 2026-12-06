@@ -26,8 +26,6 @@ interface GalleryPlaybackControlsProps {
   readonly canTogglePlay: boolean;
   /** 是否已在第一项（决定 rewind 禁用）。 */
   readonly isFirst: boolean;
-  /** 有命令在途：「全部揭晓」（只打开确认，不直接提交）随其余键一起锁住。 */
-  readonly isHeld: boolean;
   /** advance 的形态：普通页为 icon，结尾页为 primary 文字按钮。 */
   readonly advanceForm: 'icon' | 'primary';
   /** advance 的文案与无障碍名（如「下一项」「下一本」「结束揭晓」）。 */
@@ -43,8 +41,8 @@ interface GalleryPlaybackControlsProps {
   readonly rewindKey: KeyPress;
   readonly advanceKey: KeyPress;
   readonly togglePlayKey: KeyPress;
-  /** 「全部揭晓」：确认弹窗与命令提交由游戏侧在回调内处理（确认键自身显示在途）。 */
-  readonly onFinish: () => void;
+  /** 「全部揭晓」：先确认再提交（`confirmFirst` 或 `commandStepPress`），确认键自身显示在途。 */
+  readonly finishKey: KeyPress;
   /** advance 按钮的 data-testid（缺省为通用的 galleryAdvanceButton）。 */
   readonly advanceTestId?: string;
 }
@@ -54,7 +52,6 @@ export function GalleryPlaybackControls({
   isPlaying,
   canTogglePlay,
   isFirst,
-  isHeld,
   advanceForm,
   advanceLabel,
   rewindLabel,
@@ -64,7 +61,7 @@ export function GalleryPlaybackControls({
   rewindKey,
   advanceKey,
   togglePlayKey,
-  onFinish,
+  finishKey,
   advanceTestId = TESTIDS.galleryAdvanceButton,
 }: GalleryPlaybackControlsProps) {
   return (
@@ -106,8 +103,7 @@ export function GalleryPlaybackControls({
       <Button
         variant="secondary"
         size="md"
-        disabled={isHeld}
-        onClick={onFinish}
+        {...finishKey}
         data-testid={TESTIDS.galleryFinishButton}
       >
         {finishLabel}

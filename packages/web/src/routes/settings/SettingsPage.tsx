@@ -19,7 +19,7 @@ import { pickHandDrawnAvatarUrls } from '@/components/avatar/avatarSources';
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { IconButton } from '@/components/IconButton';
-import type { KeyPress } from '@/components/keyPress';
+import { confirmFirst, type KeyPress } from '@/components/keyPress';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { packBadgeText } from '@/components/packBadgeCount';
 import { Pressable } from '@/components/Pressable';
@@ -379,18 +379,11 @@ function AccountSection({ user }: { user: User }) {
     }
   });
   // A guest confirms losing the anonymous data first; the switch then runs on the row's key.
-  const switchAccount = () => {
-    if (user.isAnonymous) {
-      showDestructiveAlert(
-        '切换账号',
-        '匿名数据将无法恢复，确定切换账号？',
-        '切换',
-        switchKey.onClick,
-      );
-    } else {
-      switchKey.onClick();
-    }
-  };
+  const switchAccountKey = user.isAnonymous
+    ? confirmFirst(switchKey, (confirmed) =>
+        showDestructiveAlert('切换账号', '匿名数据将无法恢复，确定切换账号？', '切换', confirmed),
+      )
+    : switchKey;
 
   const logOut = async () => {
     try {
@@ -562,7 +555,7 @@ function AccountSection({ user }: { user: User }) {
               <ActionEntry
                 icon={<IconSwapHorizontalOutline aria-hidden />}
                 label="切换账号"
-                press={{ ...switchKey, onClick: switchAccount }}
+                press={switchAccountKey}
               />
             )}
             {showLogOut && (

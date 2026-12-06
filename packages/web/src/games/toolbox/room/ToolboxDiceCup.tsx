@@ -14,7 +14,7 @@ import { GameSettingsHint, GameSettingsSection } from '@/components/GameSettings
 import { PanelDialog } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
 import { Stepper } from '@/components/Stepper';
-import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import { commandKeyPress, commandStepPress } from '@/features/room/model/commandKeyPress';
 import { usePrefersReducedMotion } from '@/scene/usePrefersReducedMotion';
 import { TESTIDS } from '@/testids';
 import { DICE_CUP_SHAKE_MS } from '@/theme/motion';
@@ -148,7 +148,7 @@ export function ToolboxDiceDialog({
   const cupKey =
     cup.stage === 'rolled'
       ? revealKey
-      : { loading: false, disabled: revealKey.disabled, onClick: () => setIsCovered(!isCovered) };
+      : commandStepPress(submission, () => setIsCovered(!isCovered));
   const countKey = (key: string, count: number) =>
     commandKeyPress(submission, key, (actionKey) => onSetCount(count, actionKey));
   const decrementKey = countKey(TOOLBOX_DICE_ACTION_KEYS.decrement, cup.targetCount - 1);

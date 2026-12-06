@@ -10,7 +10,6 @@ const baseProps = {
   isPlaying: true,
   canTogglePlay: true,
   isFirst: false,
-  isHeld: false,
   advanceForm: 'icon' as const,
   advanceLabel: '下一项',
   rewindLabel: '上一项',
@@ -25,15 +24,17 @@ function handlers() {
   const onRewind = vi.fn<() => void>();
   const onAdvance = vi.fn<() => void>();
   const onTogglePlay = vi.fn<() => void>();
+  const onFinish = vi.fn<() => void>();
   return {
     onRewind,
     onAdvance,
     onTogglePlay,
+    onFinish,
     props: {
       rewindKey: idleKey(onRewind),
       advanceKey: idleKey(onAdvance),
       togglePlayKey: idleKey(onTogglePlay),
-      onFinish: vi.fn<() => void>(),
+      finishKey: idleKey(onFinish),
     },
   };
 }
@@ -52,7 +53,7 @@ describe('GalleryPlaybackControls', () => {
     expect(h.onRewind).toHaveBeenCalledTimes(1);
     expect(h.onAdvance).toHaveBeenCalledTimes(1);
     expect(h.onTogglePlay).toHaveBeenCalledTimes(1);
-    expect(h.props.onFinish).toHaveBeenCalledTimes(1);
+    expect(h.onFinish).toHaveBeenCalledTimes(1);
   });
 
   it('shows the play action when paused and hides the toggle when autoplay is unavailable', () => {
@@ -93,10 +94,10 @@ describe('GalleryPlaybackControls', () => {
       <GalleryPlaybackControls
         {...baseProps}
         {...h.props}
-        isHeld
         rewindKey={{ loading: false, disabled: true, onClick: h.onRewind }}
         advanceKey={{ loading: true, disabled: false, onClick: h.onAdvance }}
         togglePlayKey={{ loading: false, disabled: true, onClick: h.onTogglePlay }}
+        finishKey={{ loading: false, disabled: true, onClick: h.onFinish }}
       />,
     );
     const advance = button('下一项');

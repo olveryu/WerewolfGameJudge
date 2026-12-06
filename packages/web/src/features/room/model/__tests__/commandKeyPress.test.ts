@@ -1,4 +1,4 @@
-import { commandKeyPress } from '../commandKeyPress';
+import { commandKeyPress, commandStepPress } from '../commandKeyPress';
 
 const IDLE = { isSubmitting: false, pendingActionKey: null };
 
@@ -20,5 +20,19 @@ describe('commandKeyPress', () => {
     expect(
       commandKeyPress({ isSubmitting: true, pendingActionKey: 'other-key' }, 'sample-key', submit),
     ).toMatchObject({ loading: false, disabled: true });
+  });
+});
+
+describe('commandStepPress', () => {
+  it('starts no command and is held while any room command runs', () => {
+    const onClick = vi.fn<() => void>();
+    expect(commandStepPress({ isSubmitting: false }, onClick)).toMatchObject({
+      loading: false,
+      disabled: false,
+    });
+    const held = commandStepPress({ isSubmitting: true }, onClick);
+    expect(held).toMatchObject({ loading: false, disabled: true });
+    held.onClick();
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });

@@ -3,7 +3,7 @@ import './AlertDialog.css';
 import type { ReactNode } from 'react';
 
 import { DecisionDialog } from '@/components/DecisionDialog';
-import type { DialogKey, DialogKeysSpec } from '@/components/DialogKeys';
+import type { AlertKeysSpec, DialogKey } from '@/components/DialogKeys';
 import { TESTIDS } from '@/testids';
 
 /**
@@ -11,7 +11,7 @@ import { TESTIDS } from '@/testids';
  * status without keys (a progress), `auto` with what closes it.
  */
 export type AlertDialogActions =
-  | { readonly kind: 'keys'; readonly keys: DialogKeysSpec }
+  | { readonly kind: 'keys'; readonly keys: AlertKeysSpec }
   | { readonly kind: 'auto'; readonly reason: string };
 
 /** Test ids of the dialog's parts; `ALERT_TEST_IDS` is the app alert's set. */
@@ -34,9 +34,9 @@ export const ALERT_TEST_IDS: AlertDialogTestIds = {
 
 /** Puts the alert's positional test ids on its keys: the way out first, the filled key after it. */
 function withKeyTestIds(
-  keys: DialogKeysSpec,
+  keys: AlertKeysSpec,
   buttonTestId: ((index: number) => string) | undefined,
-): DialogKeysSpec {
+): AlertKeysSpec {
   if (buttonTestId === undefined) return keys;
   const tag = <K extends DialogKey>(key: K, index: number): K => ({
     ...key,

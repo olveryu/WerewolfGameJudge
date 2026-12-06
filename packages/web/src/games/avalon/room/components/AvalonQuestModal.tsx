@@ -9,7 +9,7 @@ import { type AvalonPlay, type AvalonViewModel } from '@game-judge/game-engine/g
 
 import { ChoiceCard } from '@/components/ChoiceCard';
 import { DecisionDialog } from '@/components/DecisionDialog';
-import type { KeyPress } from '@/components/keyPress';
+import { confirmFirst, type KeyPress } from '@/components/keyPress';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { PendingSeatsRow } from '@/features/room/components/PendingSeatsRow';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
@@ -56,12 +56,9 @@ export function AvalonQuestModal({
   const instruction = resolveQuestInstruction(view);
   const teamSeats = view.teamSeats ?? [];
   const card = (play: AvalonPlay) => {
-    const key = playKey(play);
-    return {
-      loading: key.loading,
-      disabled: key.disabled,
-      onClick: () => confirmAction({ label: `打出${PLAY_COPY[play]}`, onConfirm: key.onClick }),
-    };
+    return confirmFirst(playKey(play), (confirmed) =>
+      confirmAction({ label: `打出${PLAY_COPY[play]}`, onConfirm: confirmed }),
+    );
   };
   return (
     <DecisionDialog

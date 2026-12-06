@@ -1,7 +1,8 @@
 /** DialogKeys: a dialog's last row — the quiet way out first, the one filled step last. */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { FormEvent } from 'react';
 
-import { type DialogKey, DialogKeys, type DialogKeysSpec } from '../DialogKeys';
+import { type DialogKey, DialogKeys, type DialogKeysSpec, submitDialogKey } from '../DialogKeys';
 
 const { warn } = vi.hoisted(() => ({ warn: vi.fn() }));
 vi.mock('@/utils/logger', async (importOriginal) => {
@@ -117,14 +118,55 @@ describe('DialogKeys', () => {
     expect(screen.getByRole('button', { name: '提交' })).toBeEnabled();
   });
 
+  it('submits its form through a submit key, which stays focusable while the form sends', () => {
+    const onSubmit = vi.fn((event: FormEvent) => event.preventDefault());
+    const view = render(
+      <>
+        <form id="sample-form" onSubmit={onSubmit} />
+        <DialogKeys
+          keys={{
+            kind: 'submit',
+            size: 'md',
+            submit: {
+              label: '提交',
+              ...submitDialogKey('sample-form', { loading: false, disabled: false }),
+            },
+          }}
+        />
+      </>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '提交' }));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    view.rerender(
+      <>
+        <form id="sample-form" onSubmit={onSubmit} />
+        <DialogKeys
+          keys={{
+            kind: 'submit',
+            size: 'md',
+            submit: {
+              label: '提交',
+              ...submitDialogKey('sample-form', { loading: true, disabled: false }),
+            },
+          }}
+        />
+      </>,
+    );
+    const busy = screen.getByRole('button', { name: '提交' });
+    expect(busy).toHaveAttribute('aria-busy', 'true');
+    expect(busy).not.toBeDisabled();
+    fireEvent.click(busy);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
   it('cannot be written without a key, nor with a confirm on a dismiss-only row', () => {
     // @ts-expect-error A keys row names at least one key.
     const empty: DialogKeysSpec = { size: 'md' };
-    // @ts-expect-error A dismiss-only row has no filled key.
     const dismissOnly: DialogKeysSpec = {
       kind: 'dismiss',
       size: 'md',
       dismiss: { label: '关闭', onPress: vi.fn() },
+      // @ts-expect-error A dismiss-only row has no filled key.
       confirm: { label: '确定', onPress: vi.fn() },
     };
     expect([empty, dismissOnly]).toHaveLength(2);

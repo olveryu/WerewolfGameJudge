@@ -10,7 +10,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
-import { DraftFieldset } from '@/components/DraftFieldset';
 import { Select } from '@/components/Select';
 import { TextField } from '@/components/TextField';
 import { useKeyGroup } from '@/components/useKeyGroup';
@@ -225,12 +224,12 @@ export function ToolboxPresetSection({
         </div>
       ) : (
         saved.length > 0 && (
-          <DraftFieldset label="已保存的方案" held={keys.held}>
+          <>
             <label htmlFor={choiceId}>使用已保存的方案</label>
             <Select
               id={choiceId}
               value={selectedId}
-              disabled={isDisabled}
+              disabled={isDisabled || keys.held}
               onChange={(event) => {
                 const preset = saved.find((item) => item.id === event.currentTarget.value);
                 if (preset === undefined) {
@@ -247,20 +246,18 @@ export function ToolboxPresetSection({
                 </option>
               ))}
             </Select>
-          </DraftFieldset>
+          </>
         )
       )}
-      <DraftFieldset label="方案名称" held={keys.held}>
-        <label htmlFor={nameId}>方案名称</label>
-        <TextField
-          id={nameId}
-          value={name}
-          maxLength={TOOLBOX_IDENTITY_LIMITS.nameMaxLength}
-          autoComplete="off"
-          disabled={isDisabled}
-          onChange={(event) => setName(event.currentTarget.value)}
-        />
-      </DraftFieldset>
+      <label htmlFor={nameId}>方案名称</label>
+      <TextField
+        id={nameId}
+        value={name}
+        maxLength={TOOLBOX_IDENTITY_LIMITS.nameMaxLength}
+        autoComplete="off"
+        disabled={isDisabled || keys.held}
+        onChange={(event) => setName(event.currentTarget.value)}
+      />
       <div className="toolbox-identity-inline-actions">
         <Button variant="secondary" {...save} disabled={isDisabled || save.disabled}>
           保存新方案

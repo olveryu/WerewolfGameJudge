@@ -45,6 +45,25 @@ export function resolveKeyPressState(
 }
 
 /**
+ * A key that starts no work of its own (a cancel, a close) and waits with `press`: held while
+ * `press`'s work or any other work of its group runs. For a key beside another whose group the
+ * caller does not hold (a confirmation's cancel); a group owner uses `keys.step` or
+ * `commandStepPress`.
+ */
+export function stepOf(press: KeyPressState, onClick: () => void): KeyPress {
+  return { loading: false, disabled: press.loading || press.disabled, onClick };
+}
+
+/**
+ * A key whose press asks first (a confirmation, a destructive alert): it draws `press`'s state and
+ * its press calls `ask` with `press`'s own press, which the confirmation's key runs. The one way a
+ * key asks before its work, so the asking never forks how the key is drawn.
+ */
+export function confirmFirst(press: KeyPress, ask: (confirmed: () => void) => void): KeyPress {
+  return { loading: press.loading, disabled: press.disabled, onClick: () => ask(press.onClick) };
+}
+
+/**
  * The attributes a key component puts on its native `<button>` for `loading`: busy and
  * unavailable to assistive technology, focusable, and its presses swallowed. The one
  * implementation every key component calls.

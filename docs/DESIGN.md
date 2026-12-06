@@ -443,8 +443,12 @@ label, press)`, `keys.form(...)` for a form; a dialog's `DialogKeys` row is one)
   own command busy, another blocked). A third owner exists only where a press starts no promise but
   a query transition: admin `CursorPager` remembers the pressed key and reads in-flight from the
   query (`paging`, its placeholder data). Inside a group, `keys.step(onClick)` is a key that starts
-  no work (opens a step, closes) yet waits for the group; `keys.state(key)` draws a key whose press
-  first asks (a file picker, a prompt); `{ heldBy }` holds the whole group while work it did not
+  no work (opens a step, closes) yet waits for the group; its room counterpart is
+  `commandStepPress(screen, onClick)`, and a key beside another whose group the caller does not
+  hold (a confirmation's cancel) is `stepOf(press, onClick)`. A key whose work runs only after a
+  confirmation is `confirmFirst(press, ask)`: drawn with its own press's state, the confirmation's
+  key running that press. `keys.state(key)` draws a key whose press first asks something other
+  than a confirmation (a file picker, a prompt); `{ heldBy }` holds the whole group while work it did not
   start runs (the page's own fetch). While a group waits (`keys.held`) the draft its work submits
   is frozen too: the page wraps its fields in `DraftFieldset` (a named `<fieldset disabled>`;
   `held={keys.held}`; a room command's draft, the rows or marks its key sends, reads the room's
@@ -453,7 +457,8 @@ label, press)`, `keys.form(...)` for a form; a dialog's `DialogKeys` row is one)
   outside it so its focus stays, and a key that edits the draft from elsewhere (an intro card's
   加入板子) is a `keys.step`. A single field that is the whole draft reads `keys.held` itself. One
   exception: the drawguess guess input stays editable while a guess is sent (freezing it closes the
-  phone keyboard); its send key is held. A shared surface that runs a caller's work takes it as a
+  phone keyboard); its send key is held. A text field the room's dice count or a pictionary answer
+  edits stays focusable read-only (`readOnly`) while its command runs, for the same keyboard. A shared surface that runs a caller's work takes it as a
   promise (`onPress`, `onConfirm`) or a `KeyPress` (`LoadingScreen`'s `retryKey`), never a bare
   callback plus a busy flag. A press reaching a group that is already in flight is a program error:
   logged with its scope and key, and thrown. A rejected press is logged and frees the group for a
@@ -499,7 +504,9 @@ filled key (`confirm`, primary or danger) and one quiet way out (`dismiss`, a gh
 it), one size per row, by type. A row with only the way out is text-sized and centred. Equal answers
 (approve / oppose, the policy cards) are `ChoiceCard`s in the body, never keys; a dialog with no
 keys states `auto` with its reason. While a key's press runs the other key is held; a key whose
-press the caller's own group runs passes its `KeyPress` through `pressDialogKey`; a rejected press
+press the caller's own group runs passes its `KeyPress` through `pressDialogKey`, and a dialog
+whose step is a form's submission (its onSubmit does the work) is a `kind: 'submit'` row
+(`submitDialogKey(form, state)`; an alert never submits a form); a rejected press
 is logged and the dialog stays open for a retry.
 A look sheet's own seat action (the profile card's 离座 / 移出座位) holds the sheet the same way:
 while it runs its key is busy and the close key, backdrop and Escape are held (`InfoSheet held`);

@@ -7,7 +7,6 @@ import { useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
-import { resolveKeyPressState } from '@/components/keyPress';
 import { PanelDialog } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
 import { Select } from '@/components/Select';
@@ -111,10 +110,6 @@ function TeamColumn({
   const encryptor = members.find((seat) => seat.seat === phase.encryptors[team]);
   const isFixed = screen.state.config.encryptorMode === 'fixed';
   const encryptorKey = DECRYPTO_ACTION_KEYS.encryptor(team);
-  const encryptorField = resolveKeyPressState(
-    { inFlight: screen.isSubmitting, pendingKey: screen.pendingActionKey },
-    encryptorKey,
-  );
   const pickEncryptor = (seat: number) =>
     commandKeyPress(screen, encryptorKey, (actionKey) =>
       screen.submit('选择出题人', { type: 'decrypto.teams.encryptor', team, seat }, { actionKey }),
@@ -137,7 +132,7 @@ function TeamColumn({
             data-testid={TESTIDS.decryptoEncryptorSelect(team)}
             value={phase.encryptors[team] ?? ''}
             // A field has no busy state: it is held while any command runs, its own included.
-            disabled={!screen.isHost || encryptorField.loading || encryptorField.disabled}
+            disabled={!screen.isHost || screen.isSubmitting}
             title={encryptor === undefined ? '待选择' : seatLabel(encryptor)}
             onChange={(event) => pickEncryptor(Number(event.target.value)).onClick()}
           >
