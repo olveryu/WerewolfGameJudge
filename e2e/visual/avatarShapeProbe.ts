@@ -186,7 +186,14 @@ export async function expectAvatarShapes(page: Page, expectAvatars: boolean): Pr
   }).toPass({ timeout: AVATAR_SETTLE_TIMEOUT_MS });
 }
 
-/** Avatar artwork that did not decode: failed or refused request, undecodable file, or timeout. */
+declare global {
+  interface Window {
+    /** Sources the avatar art wait is still decoding, read by its Node-side timeout message. */
+    __visualPendingAvatarArt?: Set<string>;
+  }
+}
+
+/** Avatar artwork that did not decode: failed or refused request, or undecodable file. */
 interface BrokenAvatarArt {
   readonly src: string;
   readonly error: string;
@@ -216,7 +223,12 @@ export async function expectAvatarArtDecoded(page: Page, expectAvatars: boolean)
     if (expectAvatars) expect(state.avatars, 'avatars mounted on the page').toBeGreaterThan(0);
     expect(state.loading, 'avatar images still loading').toEqual([]);
   }).toPass({ timeout: AVATAR_SETTLE_TIMEOUT_MS });
-  const broken: readonly BrokenAvatarArt[] = await page.evaluate(async (timeoutMs) => {
+  // The time limit runs in Node, not in the page: specs that freeze the page clock
+  // (`page.clock.install` + `pauseAt`, e.g. the drawguess countdown) stop page timers, so a
+  // page-side `setTimeout` would never fire and a stuck decode would surface only as the
+  // generic test timeout without the url. The page records what is still pending so the Node
+  // timeout can name it.
+  const decoding = page.evaluate(async () => {
     const maskUrls = new Set<string>();
     for (const mark of document.querySelectorAll('.avatar-fallback-mark')) {
       const value = getComputedStyle(mark).maskImage;
@@ -232,34 +244,59 @@ export async function expectAvatarArtDecoded(page: Page, expectAvatars: boolean)
         image,
       })),
       ...[...maskUrls].map((src) => {
+        // A separate Image proves the mask asset loads and decodes under CORS, as CSS fetches it;
+        // it does not prove the element has painted the mask. A mask that decodes here but is not
+        // painted yet shows up as a screenshot mismatch, never as a false pass.
         const image = new Image();
-        // CSS fetches a mask image in CORS mode and draws nothing without CORS approval; probe
-        // it the same way, so a refused cross-origin asset fails here with its url.
         image.crossOrigin = 'anonymous';
         image.src = src;
         return { src, image };
       }),
     ];
-    const failed: { src: string; error: string }[] = [];
-    await Promise.all(
+    const pending = new Set(art.map(({ src }) => src));
+    window.__visualPendingAvatarArt = pending;
+    const outcomes = await Promise.all(
       art.map(async ({ src, image }) => {
-        let timer = 0;
-        const timeout = new Promise<never>((_, reject) => {
-          timer = window.setTimeout(
-            () => reject(new Error(`not decoded within ${timeoutMs} ms`)),
-            timeoutMs,
-          );
-        });
         try {
-          await Promise.race([image.decode(), timeout]);
+          await image.decode();
+          return null;
         } catch (error) {
-          failed.push({ src, error: String(error) });
+          return { src, error: String(error) };
         } finally {
-          window.clearTimeout(timer);
+          pending.delete(src);
         }
       }),
     );
-    return failed;
-  }, AVATAR_SETTLE_TIMEOUT_MS);
+    return outcomes.filter((outcome) => outcome !== null);
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      void page
+        .evaluate(() => {
+          const pending = window.__visualPendingAvatarArt;
+          if (pending === undefined) throw new Error('avatar art wait never started in the page');
+          return [...pending];
+        })
+        .then(
+          (stuck) =>
+            reject(
+              new Error(
+                `avatar artwork not decoded within ${AVATAR_SETTLE_TIMEOUT_MS} ms: ${stuck.join(', ')}`,
+              ),
+            ),
+          reject,
+        );
+    }, AVATAR_SETTLE_TIMEOUT_MS);
+  });
+  // The race's loser is abandoned: after a timeout the page evaluate may still settle (or reject
+  // when the page closes) with nobody awaiting it; its outcome is already reported by the winner.
+  decoding.catch(() => undefined);
+  let broken: readonly BrokenAvatarArt[];
+  try {
+    broken = await Promise.race([decoding, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
   expect(broken, 'avatar artwork that did not decode').toEqual([]);
 }
