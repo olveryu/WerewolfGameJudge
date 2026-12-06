@@ -1,5 +1,7 @@
 import { Container, hasCachedCanvasTexture } from 'pixi.js';
 
+import { type EntranceSpec, pose } from '@/scene/entrance';
+
 /** A recorded stand-in for one PixiJS `WebGLRenderer` the stage creates. */
 interface FakeRenderer {
   readonly screenKey: number;
@@ -888,5 +890,34 @@ describe('scene stage WebGL context loss', () => {
     const renderer = pixiFake.created.at(-1);
     expect(renderer?.destroy).toHaveBeenCalledWith({ removeView: true });
     expect(renderer?.touchHook).toBeNull();
+  });
+
+  it("keeps an entrance's failed preparation: one fetch, the same rejected promise for use()", async () => {
+    // A fresh stage module: the test before leaves its shared stage permanently rejected.
+    vi.resetModules();
+    const { stage, release } = await mountedStage();
+    const decode = vi
+      .spyOn(HTMLImageElement.prototype, 'decode')
+      .mockRejectedValue(new Error('404'));
+    const spec: EntranceSpec = {
+      id: 'brokenBitmapEnter',
+      completeMs: 100,
+      settleMs: 100,
+      clip: 'square',
+      images: ['/assets/broken-entrance.webp'],
+      avatar: () => [pose({})],
+      beneath: () => {},
+      above: () => {},
+    };
+    const first = stage.prepareEntrance(spec);
+    await expect(first).rejects.toThrow(
+      'Scene bitmap /assets/broken-entrance.webp failed to decode',
+    );
+    // React's `use()` re-renders on rejection and must meet the same settled promise, or it
+    // suspends on a fresh one forever and the error never reaches a boundary.
+    expect(stage.prepareEntrance(spec)).toBe(first);
+    expect(decode).toHaveBeenCalledTimes(1);
+    decode.mockRestore();
+    release();
   });
 });

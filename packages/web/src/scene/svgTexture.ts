@@ -90,7 +90,9 @@ const decodedImages = new Map<string, Promise<HTMLImageElement>>();
  * The bundled bitmap at `src`, decoded once. CORS-enabled (`crossOrigin = 'anonymous'`): deploy
  * builds serve assets from the CDN origin, and a tainted canvas could not be uploaded to WebGL.
  *
- * @throws when the file cannot be fetched or decoded (the failed entry is dropped for a retry)
+ * @throws when the file cannot be fetched or decoded. The failed entry is dropped, so a later
+ *   caller decodes anew (a frame's next mount); an entrance keeps its first rejection
+ *   (`SceneStage.prepareEntrance`), which `use()` needs to reach an error boundary.
  */
 function decodeBundledImage(src: string): Promise<HTMLImageElement> {
   let decoded = decodedImages.get(src);

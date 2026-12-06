@@ -1218,21 +1218,15 @@ class SceneStage implements EntranceHost {
    * Decodes the bitmaps `spec` declares, once per spec (a stable promise for `use()`). Their
    * textures stay for the page's life: a handful of entrance images, shared by every seat.
    *
-   * @returns rejects when a bitmap fails to load
+   * @returns rejects when a bitmap fails to load, and keeps rejecting: `use()` re-renders on
+   *   rejection and must meet the same settled promise to reach the error boundary
    */
   prepareEntrance(spec: EntranceSpec): Promise<EntranceImages> {
     let prepared = this.preparedEntrances.get(spec);
     if (prepared === undefined) {
       prepared = Promise.all(
         (spec.images ?? []).map(async (src) => [src, await bitmapTexture(src)] as const),
-      ).then(
-        (textures) => entranceImageLookup(spec.id, new Map(textures)),
-        (error: unknown) => {
-          // Dropped like a failed decode (`svgTexture.ts`), so the seat's next mount fetches anew.
-          this.preparedEntrances.delete(spec);
-          throw error;
-        },
-      );
+      ).then((textures) => entranceImageLookup(spec.id, new Map(textures)));
       this.preparedEntrances.set(spec, prepared);
     }
     return prepared;
