@@ -27,12 +27,12 @@ function pageHeight(blocks: readonly ReviewFlowBlock[]): number {
 
 describe('estimateFlowBlockHeight', () => {
   it('wraps text a full em per glyph on the narrowest page, keeping explicit line breaks', () => {
-    // 320px window → 300.8px dialog → 252.8px content: 15 body glyphs a line.
+    // 320px window → the sheet spans it → 272px content: 17 body glyphs a line.
     expect(
       estimateFlowBlockHeight({
         kind: 'paragraph',
         caption: null,
-        text: '一'.repeat(15),
+        text: '一'.repeat(17),
         isMissing: false,
       }),
     ).toBe(24);
@@ -40,7 +40,7 @@ describe('estimateFlowBlockHeight', () => {
       estimateFlowBlockHeight({
         kind: 'paragraph',
         caption: null,
-        text: '一'.repeat(16),
+        text: '一'.repeat(18),
         isMissing: false,
       }),
     ).toBe(48);
