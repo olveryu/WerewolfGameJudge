@@ -258,7 +258,7 @@ function EmailForm({
   const [displayName, setDisplayName] = useState('');
   const { isSignUp } = step;
   const keys = useKeyGroup<'submit'>('邮箱登录');
-  const busy = keys.pending !== null;
+  const busy = keys.held;
   const localPart = email.split('@')[0] ?? '';
 
   const submit = async () => {
@@ -429,7 +429,7 @@ function ResetPasswordForm({ email, onStep }: { email: string; onStep: (step: St
   const [newPassword, setNewPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const keys = useKeyGroup<'reset' | 'resend'>('重置密码');
-  const busy = keys.pending !== null;
+  const busy = keys.held;
 
   const submit = async () => {
     if (!code || !newPassword) {

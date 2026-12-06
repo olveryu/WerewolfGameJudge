@@ -92,7 +92,7 @@ function createGameConfigScreen<
     const submitKey = keys.key('submit', state.isEditMode ? '保存设置' : '创建房间', state.submit);
     const resetKey = keys.step(state.reset);
     const form = (
-      <>
+      <fieldset className="game-config-fields" disabled={keys.held}>
         <GameConfigForm
           gameType={gameType}
           schema={definition.schema}
@@ -109,7 +109,7 @@ function createGameConfigScreen<
             <Extra config={state.config} />
           </GameSettingsSection>
         )}
-      </>
+      </fieldset>
     );
     const submit = (
       <>
@@ -143,7 +143,7 @@ function createGameConfigScreen<
           open={dialog.open}
           title="房间设置"
           // Leaving mid-save would drop the save's outcome: no close key and no Escape until it settles.
-          onClose={keys.pending !== null ? null : requestClose}
+          onClose={keys.held ? null : requestClose}
           onExitComplete={dialog.onExitComplete}
           dismissOnEscape
           footer={submit}

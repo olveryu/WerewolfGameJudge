@@ -10,6 +10,12 @@ export interface KeyGroup<TKey extends string> {
   /** The key whose work is running, or null. */
   readonly pending: TKey | null;
   /**
+   * Whether the group waits: a key's work or the outside work (`heldBy`) is running. Every key of
+   * the group is held then, and so is the draft its work submits: the page wraps its fields in
+   * `<fieldset disabled={keys.held}>` (the submit key outside it keeps its focus).
+   */
+  readonly held: boolean;
+  /**
    * Binds key `key` (`label` names it in logs) to `onPress`: while the promise runs this key is
    * busy and the group's other keys are held. The callback presents its own failure; a rejection
    * is logged here and frees the group, so the press can be retried in place.
@@ -94,17 +100,15 @@ export function useKeyGroup<TKey extends string>(
 
   // Outside work holds every key: it carries no pending key (keyPress.ts), unless a key's own
   // press is the one running (its refetch is also the outside read), which stays busy.
-  const stateOf = (key: TKey) =>
-    resolveKeyPressState(
-      { inFlight: pending !== null || options.heldBy, pendingKey: pending },
-      key,
-    );
+  const held = pending !== null || options.heldBy;
+  const stateOf = (key: TKey) => resolveKeyPressState({ inFlight: held, pendingKey: pending }, key);
 
   return {
     pending,
+    held,
     key: (key, label, onPress) => ({ ...stateOf(key), onClick: () => press(key, label, onPress) }),
     state: stateOf,
-    step: (onClick) => ({ loading: false, disabled: pending !== null || options.heldBy, onClick }),
+    step: (onClick) => ({ loading: false, disabled: held, onClick }),
     form: (key, label, onSubmit) => ({
       onSubmit: (event) => {
         event.preventDefault();

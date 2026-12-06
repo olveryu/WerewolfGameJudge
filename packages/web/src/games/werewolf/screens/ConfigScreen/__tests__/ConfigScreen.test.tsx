@@ -329,6 +329,45 @@ describe('ConfigScreen → Rules handoff', () => {
     );
   });
 
+  it('freezes the board while the nomination runs: the draft and every key editing it wait', async () => {
+    let settle: () => void = () => {
+      throw new Error('the nomination has not been sent');
+    };
+    const session = createFakeRoomLink<GameState, WerewolfPublicCommand>(
+      idleLinkSnapshot<GameState>(),
+      () =>
+        new Promise((resolve) => {
+          settle = () => resolve(successfulRoomCommand(buildWerewolfTestState()));
+        }),
+    );
+    const state = readyRoom(session, {});
+    const { callbacks } = renderConfigScreen(
+      { nominateMode: { roomCode: state.roomCode } },
+      session,
+    );
+    const frozen = () => [
+      screen.getByTestId(TESTIDS.configRoleChip('seer')),
+      screen.getByTestId(TESTIDS.configStepperDec('villager')),
+      screen.getByTestId(TESTIDS.configTemplatePill),
+      screen.getByTestId(TESTIDS.configClearRoles),
+    ];
+    for (const key of frozen()) expect(key).toBeEnabled();
+
+    fireEvent.click(screen.getByTestId(TESTIDS.configNextButton));
+
+    await waitFor(() => expect(session.dispatch).toHaveBeenCalledOnce());
+    for (const key of frozen()) expect(key).toBeDisabled();
+    expect(screen.getByTestId(TESTIDS.configNextButton)).toHaveAttribute('aria-busy', 'true');
+    // A browser dispatches no click at a control its fieldset disables (fireEvent would).
+    const seerBefore = chipSelected('seer');
+    await userEvent.click(screen.getByTestId(TESTIDS.configRoleChip('seer')));
+    expect(chipSelected('seer')).toBe(seerBefore);
+
+    await act(async () => settle());
+    await waitFor(() => expect(callbacks.onReturnToRoom).toHaveBeenCalledWith(state.roomCode));
+    for (const key of frozen()) expect(key).toBeEnabled();
+  });
+
   it('submits a board nomination directly without visiting the Rules step', async () => {
     const session = createSession();
     const state = readyRoom(session, {});

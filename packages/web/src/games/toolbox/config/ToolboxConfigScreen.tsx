@@ -241,7 +241,7 @@ function ToolboxConfigPage({
     params.mode === 'edit' ? '保存设置' : '创建房间',
     submission.submit,
   );
-  const isLocked = keys.pending !== null || !isEditAvailable;
+  const isLocked = keys.held || !isEditAvailable;
   const body = (
     <div className="toolbox-config">
       <ToolOptions
@@ -323,7 +323,7 @@ function ToolboxConfigPage({
         open={dialog.open}
         title="房间设置"
         // Leaving mid-save would drop the save's outcome: no close key and no Escape until it settles.
-        onClose={keys.pending !== null ? null : requestClose}
+        onClose={keys.held ? null : requestClose}
         onExitComplete={dialog.onExitComplete}
         dismissOnEscape
         footer={footer}

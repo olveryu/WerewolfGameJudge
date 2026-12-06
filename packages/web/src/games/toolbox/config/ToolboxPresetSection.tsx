@@ -123,7 +123,7 @@ export function ToolboxPresetSection({
   // Update and delete run inside their confirmation's key (the alert holds the page while they
   // run); saving runs from its own key here. Either way the mutation has settled before the page's
   // keys are reachable again, so the group's pending key is the page's only in-flight state.
-  const isHeld = isDisabled || keys.pending !== null;
+  const isHeld = isDisabled || keys.held;
   const summaryCount = saved.length > 0 ? `（${saved.length} 套）` : '（可选）';
 
   const load = (preset: ToolboxPreset) => {

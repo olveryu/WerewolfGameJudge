@@ -556,7 +556,7 @@ export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
     return (
       <FeedbackCompose
         text={feedbackText}
-        busy={keys.pending !== null}
+        busy={keys.held}
         submitKey={keys.key('submit', '提交反馈', submit)}
         onTextChange={setFeedbackText}
         onBack={() => setView('list')}
@@ -569,7 +569,7 @@ export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
       <FeedbackDetail
         feedback={selectedFeedback}
         replyText={replyText}
-        busy={keys.pending !== null}
+        busy={keys.held}
         onReplyTextChange={setReplyText}
         replyKey={keys.key('reply', '发送追问', sendReply)}
         statusKey={

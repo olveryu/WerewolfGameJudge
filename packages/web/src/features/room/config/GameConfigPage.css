@@ -27,3 +27,14 @@
   display: flex;
   justify-content: flex-end;
 }
+
+/* The fields' fieldset freezes the draft while a save runs; it lays out like the body it sits in. */
+.game-config-fields {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

@@ -314,7 +314,7 @@ function AgentEditor({
     // A failure is shown in place (`save.error`); the mutation already reported it.
     await save.mutateAsync(result.data);
   });
-  const saving = keys.pending !== null;
+  const saving = keys.held;
   return (
     <PanelDialog
       open={open}
@@ -471,7 +471,7 @@ function AgentDetails({
   });
   // Each request shows its failure in place (the mutation's `error`, reported by the mutation).
   const keys = useKeyGroup<'toggle' | 'rotate' | 'revoke' | 'delete'>('Agent 授权详情');
-  const busy = keys.pending !== null;
+  const busy = keys.held;
   const toggleKey = keys.key('toggle', '暂停/恢复投稿权限', () =>
     update.mutateAsync(agent.status === 'paused' ? 'active' : 'paused'),
   );

@@ -178,7 +178,7 @@ export function ConfigScreen({
         </p>
         <TabPanel value={state.activeTab} fill>
           <div className="config-scroll">
-            <div className="config-card-roles">
+            <fieldset className="config-card-roles" disabled={state.isHeld}>
               {activeGroup.sections.map((section, index) => {
                 const faction = FACTION_COLOR_MAP[section.faction ?? activeGroup.faction];
                 const bulkSlot = section.roles.find((slot) => slot.isBulk === true);
@@ -213,7 +213,7 @@ export function ConfigScreen({
                   </Fragment>
                 );
               })}
-            </div>
+            </fieldset>
           </div>
         </TabPanel>
       </Tabs>
@@ -270,7 +270,7 @@ export function ConfigScreen({
         open={dialog.open}
         title={nominationDialog?.title ?? '房间设置'}
         // Leaving mid-save would drop the save's outcome: no close key and no Escape until it settles.
-        onClose={state.isSubmitting ? null : requestClose}
+        onClose={state.isHeld ? null : requestClose}
         onExitComplete={dialog.onExitComplete}
         dismissOnEscape
         footer={submit}

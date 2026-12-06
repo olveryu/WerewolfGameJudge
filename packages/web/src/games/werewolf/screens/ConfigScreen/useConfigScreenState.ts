@@ -360,7 +360,7 @@ export function useConfigScreenState({
     isDirty:
       initialRolesKey !== JSON.stringify([...selectionToRoles(selection, variantOverrides)].sort()),
     selectPreset: (name: string) => setDraft(restoreFromPreset(name)),
-    isSubmitting: keys.pending !== null,
+    isHeld: keys.held,
     selection,
     totalCount,
     variantOverrides,

@@ -433,9 +433,10 @@ Every press on a page is drawn by the shared key family; the page never restarts
   `aria-disabled`, never native `disabled` (focus and the screen-reader position stay on it), its
   presses swallowed, including the click a form's Enter dispatches at a submit key; it keeps the
   disabled look and gets no new spinner (a key's existing spinner or 「发送中…」 label stays). The other
-  keys of its group are natively `disabled` until the work settles. Every key component (`Button`,
-  `IconButton`, `Pressable`, `Chip`, `ChoiceCard`) takes `loading` and draws it through
-  `busyKeyAttributes`. Who owns the group: `useKeyGroup` for a screen's own requests (`keys.key(key,
+  keys of its group are natively `disabled` until the work settles (a room key another command
+  blocks stays `aria-disabled` with a no-op press, so a screen reader still reads why). Every key
+  component (`Button`, `IconButton`, `Pressable`, `Chip`, `ChoiceCard`) takes `loading` and draws
+  it through `busyKeyAttributes`. Who owns the group: `useKeyGroup` for a screen's own requests (`keys.key(key,
 label, press)`, `keys.form(...)` for a form; a dialog's `DialogKeys` row is one), and the room's
   single-flight submission for room commands (`commandKeyPress(screen, actionKey, press)`, the
   submit carrying the same `actionKey`; a host or zone action reads it as a `RoomCommandFlight`: its
@@ -444,10 +445,11 @@ label, press)`, `keys.form(...)` for a form; a dialog's `DialogKeys` row is one)
   query (`paging`, its placeholder data). Inside a group, `keys.step(onClick)` is a key that starts
   no work (opens a step, closes) yet waits for the group; `keys.state(key)` draws a key whose press
   first asks (a file picker, a prompt); `{ heldBy }` holds the whole group while work it did not
-  start runs (the page's own fetch). A key that acts on a form's draft as a whole (clear it, pick
-  a board, add or remove a role from the intro card) is a `keys.step`; a selection inside the
-  draft (a role chip, a stepper) stays a choice and is not held. A shared surface that runs a caller's work takes it as a
-  promise (`onPress`, `onConfirm`) or a `KeyPress` (`LoadingScreen`'s `retryKey`), never a bare
+  start runs (the page's own fetch). While a group waits (`keys.held`) the draft its work submits
+  is frozen too: the page wraps its fields in `<fieldset disabled={keys.held}>`, the submit key
+  outside it so its focus stays, and a key that edits the draft from elsewhere (an intro card's
+  加入板子) is a `keys.step`. A shared surface that runs a caller's work takes it as a promise
+  (`onPress`, `onConfirm`) or a `KeyPress` (`LoadingScreen`'s `retryKey`), never a bare
   callback plus a busy flag. A press reaching a group that is already in flight is a program error:
   logged with its scope and key, and thrown. A rejected press is logged and frees the group for a
   retry; the press presents its own failure. A gesture surface that cannot draw a held key (the room
