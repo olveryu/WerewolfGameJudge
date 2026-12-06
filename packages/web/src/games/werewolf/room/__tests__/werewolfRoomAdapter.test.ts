@@ -413,7 +413,7 @@ function maskedManElectionDayZone(isWounded: boolean) {
     interaction: null,
     step: null,
     seatHint: null,
-    guide: null,
+    roomLookups: [],
   });
   if (zone.kind !== 'choices') throw new Error(`[FAIL-FAST] The day zone is ${zone.kind}`);
   return { viewModel, zone };

@@ -15,6 +15,7 @@ export {
   mountRoomFor,
   mountWerewolfRoom,
   openRoomMenu,
+  pressLookupKey,
   pressRoomMenuRow,
   tapSeat,
   type WerewolfDispatchOutcome,

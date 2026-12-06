@@ -17,20 +17,28 @@ import type {
 } from './RoomAction';
 import { hostZoneKeyId, playerZoneKeyId, resolveRoomActionState } from './RoomActionZone';
 import type { RoomCapability } from './RoomCapabilities';
-import { GUIDE_KEY_ID } from './roomGuideAction';
+import {
+  listRoomDirectoryEntries,
+  type RoomDirectoryAction,
+  type RoomDirectoryEntry,
+} from './roomDirectoryActions';
 import type { RoomHostManagementModel } from './RoomHostManagement';
 import type { RoomPlayerActionModel } from './RoomPlayerActions';
 
-/** The game's standing entries: its own tools, its guide and manual, and the round's configuration. */
+/**
+ * The game's standing entries: its own tools, its guide, strategy and manual, and the round's
+ * configuration. Where the guide, the strategy and the configuration stand is decided by
+ * `listRoomDirectoryEntries`, never by the game.
+ */
 export interface RoomMenuDirectory {
   readonly main: readonly RoomAction[];
-  /**
-   * 玩法 (`buildGuideAction`): the zone's lookup bar holds it before the round deals, the 手册
-   * section after, as its first row.
-   */
-  readonly guide: RoomAction;
-  /** The rest of the manual (攻略, 笔记): always the 手册 section. */
+  /** 玩法 (`buildGuideAction`). */
+  readonly guide: RoomDirectoryAction;
+  /** 攻略 (`buildStrategyAction`) when the board has one; null otherwise. */
+  readonly strategy: RoomDirectoryAction | null;
+  /** The rest of the manual (笔记 …): always the 手册 section, after the guide and the strategy. */
   readonly manual: readonly RoomAction[];
+  /** Opens 本局配置 once the round has one to show; null before (the lobby shows it in place). */
   readonly openConfiguration: (() => void) | null;
 }
 
@@ -120,7 +128,21 @@ function entryRow(
   };
 }
 
-function buildRoundRows(input: RoomMenuInput): readonly RoomMenuRow[] {
+/** The room's own entries of a menu section that the lookup bar does not hold now. */
+function directoryRows(
+  input: RoomMenuInput,
+  entries: readonly RoomDirectoryEntry[],
+  section: RoomDirectoryEntry['menuSection'],
+): readonly RoomMenuRow[] {
+  return entries
+    .filter((entry) => entry.menuSection === section && !input.zoneKeyIds.has(entry.id))
+    .map((entry) => toRow(entry.id, entry.action, entry.action.icon, input));
+}
+
+function buildRoundRows(
+  input: RoomMenuInput,
+  entries: readonly RoomDirectoryEntry[],
+): readonly RoomMenuRow[] {
   const playerActions = [
     ...input.playerActions.actions,
     ...(input.playerActions.group?.actions ?? []),
@@ -134,17 +156,7 @@ function buildRoundRows(input: RoomMenuInput): readonly RoomMenuRow[] {
     ...input.directory.main.map((action) =>
       toRow(`directory:${action.key}`, action, 'create-outline', input),
     ),
-    ...(input.directory.openConfiguration === null
-      ? []
-      : [
-          entryRow(
-            'room-entry:configuration',
-            '本局配置',
-            'options-outline',
-            input.directory.openConfiguration,
-            TESTIDS.roomConfigurationButton,
-          ),
-        ]),
+    ...directoryRows(input, entries, 'round'),
   ];
 }
 
@@ -194,12 +206,11 @@ function singleGroup(rows: readonly RoomMenuRow[]): readonly RoomMenuGroup[] {
 /** Projects the room's action models into the menu; sections without rows are left out. */
 export function buildRoomMenu(input: RoomMenuInput): RoomMenuModel {
   const share = input.share;
+  const entries = listRoomDirectoryEntries(input.directory);
   const groupsBySection: Readonly<Record<RoomMenuSectionId, readonly RoomMenuGroup[]>> = {
-    round: singleGroup(buildRoundRows(input)),
+    round: singleGroup(buildRoundRows(input, entries)),
     manual: singleGroup([
-      ...(input.zoneKeyIds.has(GUIDE_KEY_ID)
-        ? []
-        : [toRow(GUIDE_KEY_ID, input.directory.guide, 'book-outline', input)]),
+      ...directoryRows(input, entries, 'manual'),
       ...input.directory.manual.map((action) =>
         toRow(`manual:${action.key}`, action, 'book-outline', input),
       ),

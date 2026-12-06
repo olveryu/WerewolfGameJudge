@@ -390,6 +390,13 @@ export async function pressRoomMenuRow(view: RenderResult, name: string | RegExp
   await click(menu.getByRole('button', { name }));
 }
 
+/** Presses the action zone's lookup-bar key named `name`. */
+export async function pressLookupKey(view: RenderResult, name: string | RegExp): Promise<void> {
+  await click(
+    within(view.getByTestId(TESTIDS.roomActionZoneLookups)).getByRole('button', { name }),
+  );
+}
+
 export async function tapSeat(view: RenderResult, seat: number): Promise<void> {
   await click(view.getByTestId(TESTIDS.seatTilePressable(seat)));
 }

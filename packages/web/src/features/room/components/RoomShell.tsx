@@ -23,6 +23,11 @@ import {
 } from '@/features/room/model/RoomActionZone';
 import type { RoomBoardStatusModel, RoomStatusNotice } from '@/features/room/model/RoomBoardStatus';
 import {
+  listRoomDirectoryEntries,
+  type RoomEntryMoment,
+  selectRoomEntryLookups,
+} from '@/features/room/model/roomDirectoryActions';
+import {
   buildRoomMenu,
   isRoomMenuEmpty,
   type RoomMenuDirectory,
@@ -243,6 +248,9 @@ export function RoomShell({
       );
     }
   }
+  // The lobby (the shell has its start action) and the dealt round each give the lookup bar their
+  // own room entries; a stage has no action zone, so its entries all stay in the menu.
+  const entryMoment: RoomEntryMoment = lobbyAction !== null ? 'lobby' : isStage ? 'none' : 'round';
   const zoneInput: RoomActionZoneInput = {
     gameType: model.gameType,
     phase: model.phase,
@@ -255,8 +263,7 @@ export function RoomShell({
     interaction: zoneInteraction,
     step: stepHeading,
     seatHint,
-    // Before the round deals (the lobby: the shell has its start action) the guide is a lookup.
-    guide: lobbyAction === null ? null : directory.guide,
+    roomLookups: selectRoomEntryLookups(listRoomDirectoryEntries(directory), entryMoment),
   };
   const { zone, pressKey } = useRoomActionZone(buildRoomActionZone(zoneInput));
   const menu = buildRoomMenu({

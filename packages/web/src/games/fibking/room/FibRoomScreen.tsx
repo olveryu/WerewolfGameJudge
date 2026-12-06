@@ -17,7 +17,7 @@ import {
 } from '@/features/room/components/RoomInformationDialog';
 import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
-import { buildGuideAction } from '@/features/room/model/roomGuideAction';
+import { buildGuideAction } from '@/features/room/model/roomDirectoryActions';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -100,6 +100,7 @@ function FibRoomContent(
           testID: TESTIDS.fibRulesButton,
           onPress: () => setInformation('guide'),
         }),
+        strategy: null,
         manual: [],
         openConfiguration: hasStarted ? () => setInformation('configuration') : null,
       }}

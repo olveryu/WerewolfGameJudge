@@ -14,16 +14,16 @@ import { within } from '@testing-library/react';
 
 import { TESTIDS } from '@/testids';
 
-import { actorStep, mountRoomFor, openRoomMenu, pressRoomMenuRow } from './harness';
+import { actorStep, click, mountRoomFor, openRoomMenu, pressLookupKey } from './harness';
 
 vi.mock('@/contexts/AuthContext', () => import('./harness/testAuthContext'));
 
-/** A seated room, before dealing, configured with `templateRoles`. */
-function mountBoard(templateRoles: readonly RoleId[]) {
+/** A room configured with `templateRoles`, seated before dealing unless `status` says otherwise. */
+function mountBoard(templateRoles: readonly RoleId[], status: GameStatus = GameStatus.Seated) {
   return mountRoomFor({
     ...actorStep('seerCheck', 'seer', 0),
     numberOfPlayers: getPlayerCount(templateRoles),
-    gameStateOverrides: { status: GameStatus.Seated, templateRoles: [...templateRoles] },
+    gameStateOverrides: { status, templateRoles: [...templateRoles] },
   });
 }
 
@@ -33,10 +33,27 @@ describe('Werewolf room board strategy', () => {
     'opens the strategy of the exact preset %s',
     async (presetName) => {
       const view = await mountBoard(getPresetBoard(presetName).roles);
-      await pressRoomMenuRow(view, '攻略');
+      // Before dealing the strategy stands beside the guide in the action zone's lookup bar.
+      await pressLookupKey(view, '攻略');
       expect(await view.findByRole('dialog', { name: `${presetName} · 攻略` })).toBeVisible();
     },
   );
+
+  it('returns the strategy to the menu’s manual, after the guide, once the round has dealt', async () => {
+    const view = await mountBoard(getPresetBoard('预女猎白').roles, GameStatus.Ongoing);
+    const lookups = within(view.getByTestId(TESTIDS.roomActionZoneLookups));
+    expect(lookups.queryByRole('button', { name: '攻略' })).not.toBeInTheDocument();
+    const menu = await openRoomMenu(view);
+    const manual = within(menu.getByRole('region', { name: '手册' }));
+    expect(
+      manual
+        .getAllByRole('button')
+        .map((row) => row.textContent)
+        .slice(0, 2),
+    ).toEqual(['玩法', '攻略']);
+    await click(manual.getByRole('button', { name: '攻略' }));
+    expect(await view.findByRole('dialog', { name: '预女猎白 · 攻略' })).toBeVisible();
+  });
 
   it('offers no strategy for a board that matches no preset', async () => {
     const presetRoles = getPresetBoard('预女猎白').roles;
@@ -49,6 +66,8 @@ describe('Werewolf room board strategy', () => {
     expect(
       within(view.getByTestId(TESTIDS.roomActionZoneLookups)).getByRole('button', { name: '玩法' }),
     ).toBeVisible();
+    const lookups = within(view.getByTestId(TESTIDS.roomActionZoneLookups));
+    expect(lookups.queryByRole('button', { name: '攻略' })).not.toBeInTheDocument();
     const menu = await openRoomMenu(view);
     expect(menu.queryByRole('button', { name: '攻略' })).not.toBeInTheDocument();
     expect(menu.queryByRole('button', { name: '玩法' })).not.toBeInTheDocument();

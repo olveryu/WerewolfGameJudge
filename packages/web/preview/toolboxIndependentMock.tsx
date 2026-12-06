@@ -26,7 +26,7 @@ import { createRoomShellModel } from '@/features/room/model/createRoomShellModel
 import { buildStartGameAction, hostActionTask } from '@/features/room/model/hostManagementActions';
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
 import type { RoomRecord } from '@/features/room/model/RoomDirectory';
-import { buildGuideAction } from '@/features/room/model/roomGuideAction';
+import { buildGuideAction } from '@/features/room/model/roomDirectoryActions';
 import { ToolboxIdentitySetupDialog } from '@/games/toolbox/config/ToolboxIdentityEditor';
 import type { ToolboxRoomSession } from '@/games/toolbox/model/ToolboxRoomSession';
 import { ToolboxDiceDialog } from '@/games/toolbox/room/ToolboxDiceCup';
@@ -279,6 +279,7 @@ function IndependentToolboxContent(
       directory={{
         main: [],
         guide: buildGuideAction({ testID: TESTIDS.roomGuideButton('toolbox'), onPress: () => {} }),
+        strategy: null,
         manual: [],
         openConfiguration: null,
       }}

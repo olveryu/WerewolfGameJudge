@@ -265,18 +265,25 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     vi.useRealTimers();
   });
 
-  it('moves configuration from the board to the menu only after play begins', async () => {
+  it('moves configuration from the board to the lookup bar only after play begins', async () => {
     const game = drivenGame(5, []);
     const { session, push } = createMutableSession(game.viewingState, 'host');
     const view = render(screenElement(session), { wrapper: AvalonRoomTestProviders });
 
     expect(view.getByTestId(TESTIDS.roomGameSummaryTitle)).toHaveTextContent('阿瓦隆');
+    expect(view.queryByTestId(TESTIDS.roomConfigurationButton)).not.toBeInTheDocument();
     const menu = await openMenu(view);
     expect(menu.queryByRole('button', { name: '本局配置' })).not.toBeInTheDocument();
 
     await pushState(push, game.state);
     expect(view.queryByTestId(TESTIDS.roomGameSummaryTitle)).not.toBeInTheDocument();
-    expect(menu.getByRole('button', { name: '本局配置' })).toBeVisible();
+    // The open menu leaves the page behind it inert, so the lookup is found by its test id.
+    expect(
+      within(view.getByTestId(TESTIDS.roomActionZoneLookups)).getByTestId(
+        TESTIDS.roomConfigurationButton,
+      ),
+    ).toHaveTextContent('本局配置');
+    expect(menu.queryByRole('button', { name: '本局配置' })).not.toBeInTheDocument();
   });
 
   it('asks in the action zone before revealing an identity card and records the view after acknowledgement', async () => {
@@ -377,10 +384,10 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
 
       const zone = within(view.getByTestId(TESTIDS.roomActionZone));
       expect(zone.getByRole('button', { name: '对局记录' })).toBeVisible();
+      fireEvent.click(zone.getByRole('button', { name: '本局配置' }));
+      expect(view.getByRole('dialog', { name: '本局配置' })).toBeVisible();
       const menu = await openMenu(view);
       expect(menu.getByTestId(TESTIDS.roomGuideButton('avalon'))).toBeVisible();
-      fireEvent.click(menu.getByRole('button', { name: '本局配置' }));
-      expect(view.getByRole('dialog', { name: '本局配置' })).toBeVisible();
     },
   );
 
@@ -408,8 +415,12 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
       expect(view.getByTestId(TESTIDS.controlledSeatBanner)).toBeVisible();
     }
 
+    expect(
+      within(view.getByTestId(TESTIDS.roomActionZoneLookups)).getByRole('button', {
+        name: '本局配置',
+      }),
+    ).toBeVisible();
     const menu = await openMenu(view);
-    expect(menu.getByRole('button', { name: '本局配置' })).toBeVisible();
     expect(menu.getByTestId(TESTIDS.restartButton)).toBeVisible();
   });
 

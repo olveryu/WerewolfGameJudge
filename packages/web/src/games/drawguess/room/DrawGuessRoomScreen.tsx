@@ -34,7 +34,7 @@ import { confirmAction } from '@/features/room/confirm';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { presentRoomCommandFailure } from '@/features/room/link/presentRoomCommandFailure';
 import { isSuccessfulRoomCommand } from '@/features/room/link/roomCommandResult';
-import { buildGuideAction } from '@/features/room/model/roomGuideAction';
+import { buildGuideAction } from '@/features/room/model/roomDirectoryActions';
 import { buildEndedWaitingMessage } from '@/features/room/model/RoomPlayerActions';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
@@ -145,6 +145,7 @@ function DrawGuessRoomContent({ entryController, ...props }: DrawGuessRoomConten
           testID: TESTIDS.roomGuideButton('drawguess'),
           onPress: openGuide,
         }),
+        strategy: null,
         manual: [],
         openConfiguration: isLobby ? null : openConfiguration,
       }}

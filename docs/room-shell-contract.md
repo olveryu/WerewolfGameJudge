@@ -277,9 +277,10 @@ Two pure projections place those actions ([room-action-zone-design.md](room-acti
 - `buildRoomActionZone` projects what the viewer has to do now into the **action zone** at the
   bottom edge: pending player actions and the current step's actions (a group is laid out flat,
   with no sub-level) and the host task's moves form the upper tier; below it the **lookup bar**
-  holds what the viewer looks up — every action declaring a `slot` (identity → record → review:
-  a viewed identity card, 警长详情 / 对局记录 once the round has a settled record, 本局复盘), one
-  row of equal cells, at most four. The zone is absent when there is nothing to do and nothing
+  holds what the viewer looks up — every action declaring a `slot` (identity → record → review →
+  configuration → guide → strategy: a viewed identity card, 警长详情 / 对局记录 once the round has
+  a settled record, 本局复盘, 本局配置 once the round has dealt, 玩法 / 攻略 before it deals), one
+  row of equal cells, at most five. The zone is absent when there is nothing to do and nothing
   to look up; narration hides it whole, lookup bar included. Every row (a section's keys, the
   confirm row, the lookup bar) is arranged by one function, `arrangeZoneRows`; a blocked key
   shows a lock and keeps its reason as its accessible description, and pressing it answers with

@@ -230,7 +230,7 @@ const LOOKUP_SLOT_BUILDERS = [
   'packages/web/src/features/room/model/RoomPlayerActions.ts',
   'packages/web/src/features/room/model/roundRecordAction.ts',
   'packages/web/src/features/room/review/roomReviewActions.ts',
-  'packages/web/src/features/room/model/roomGuideAction.ts',
+  'packages/web/src/features/room/model/roomDirectoryActions.ts',
 ];
 
 const ROOM_ACTION_MODELS = [

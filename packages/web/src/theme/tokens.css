@@ -10,6 +10,12 @@
    * weights; a touch screen keeps the 44px target.
    */
   --density: regular;
+  /*
+   * How a dense cell key lays out its icon and label. A row too narrow for its cells to set the
+   * label beside the icon sets `stacked` on its cells, and the key answers with
+   * `@container style(--cell-layout: stacked)`: the icon over the label (Button.css).
+   */
+  --cell-layout: inline;
   --size-spotmatch-card-max: 420px;
   /* Spacing */
   --space-micro: 2px;

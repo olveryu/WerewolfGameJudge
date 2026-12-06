@@ -1,11 +1,13 @@
 /**
  * Where a lookup key stands in the action zone's lookup bar (docs/room-action-zone-design.md §4.3):
- * the viewer's own identity card, the round's settled record, the round's review, and — before the
- * round deals — the game's guide (玩法).
+ * the viewer's own identity card, the round's settled record, the round's review, the round's
+ * configuration (本局配置) once it has dealt, and — before the round deals — the game's guide (玩法)
+ * and the board's strategy (攻略).
  *
  * A slot is branded: only the factories below can make one, and only the shared builders of those
  * keys import them (`buildViewIdentityButton`, `buildRoundRecordAction` /
- * `buildRoundRecordHostAction`, `buildReviewBottomButton`, `buildGuideAction`), pinned by the room action contract.
+ * `buildRoundRecordHostAction`, `buildReviewBottomButton`, and the directory builders of
+ * `roomDirectoryActions.ts`), pinned by the room action contract.
  * No game writes a slot, so no game decides where a key stands. Each slot carries the short label
  * its cell shows (`LookupCellLabel`), so no label can outgrow its cell, and the cell's accessible name
  * is built from that label alone (`lookupAccessibleName`), so it always begins with what is shown.
@@ -13,10 +15,14 @@
 
 const LOOKUP_SLOT: unique symbol = Symbol('RoomLookupSlot');
 
-/** The most cells the lookup bar holds: they share one row. */
-export const LOOKUP_BAR_MAX_CELLS = 4;
+/**
+ * The most cells the lookup bar holds: they share one row. On a narrow bar each cell stands its
+ * icon over its label, so a fifth of a 390px screen's bar still holds a four-character label
+ * (`RoomActionZone.css`).
+ */
+export const LOOKUP_BAR_MAX_CELLS = 5;
 
-/** The most characters a lookup cell shows: the lookup bar holds up to four cells in one row. */
+/** The most characters a lookup cell shows: four, which still fit a fifth of a narrow bar. */
 type CellBudget = readonly [0, 0, 0, 0];
 
 type FitsCell<S extends string, Budget extends readonly unknown[]> = S extends ''
@@ -40,7 +46,8 @@ export type LookupCellLabel<S extends string> = string extends S
       ? S
       : never;
 
-export type RoomLookupSlotKind = 'identity' | 'record' | 'review' | 'guide';
+export type RoomLookupSlotKind =
+  'identity' | 'record' | 'review' | 'configuration' | 'guide' | 'strategy';
 
 export type RoomLookupSlot = (
   | { readonly kind: 'identity' }
@@ -50,7 +57,9 @@ export type RoomLookupSlot = (
       readonly hasSettledRecord: boolean;
     }
   | { readonly kind: 'review' }
+  | { readonly kind: 'configuration' }
   | { readonly kind: 'guide' }
+  | { readonly kind: 'strategy' }
 ) & {
   /** What the cell shows. */
   readonly label: string;
@@ -80,8 +89,16 @@ export function reviewSlot<L extends string>(label: L & LookupCellLabel<L>): Roo
   return { kind: 'review', label, detail: null, [LOOKUP_SLOT]: true };
 }
 
+export function configurationSlot<L extends string>(label: L & LookupCellLabel<L>): RoomLookupSlot {
+  return { kind: 'configuration', label, detail: null, [LOOKUP_SLOT]: true };
+}
+
 export function guideSlot<L extends string>(label: L & LookupCellLabel<L>): RoomLookupSlot {
   return { kind: 'guide', label, detail: null, [LOOKUP_SLOT]: true };
+}
+
+export function strategySlot<L extends string>(label: L & LookupCellLabel<L>): RoomLookupSlot {
+  return { kind: 'strategy', label, detail: null, [LOOKUP_SLOT]: true };
 }
 
 /**

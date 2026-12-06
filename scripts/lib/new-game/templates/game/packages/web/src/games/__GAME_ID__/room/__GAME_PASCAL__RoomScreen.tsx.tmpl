@@ -40,7 +40,7 @@ import type { RoomEntryController } from '@/features/room/controllers/useRoomEnt
 //#cap stageDeadline
 import { formatCountdownSeconds } from '@/features/room/model/formatCountdown';
 //#end
-import { buildGuideAction } from '@/features/room/model/roomGuideAction';
+import { buildGuideAction } from '@/features/room/model/roomDirectoryActions';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -159,6 +159,7 @@ function __GAME_PASCAL__RoomContent(
       directory={{
         main: [],
         guide: buildGuideAction({ testID: TESTIDS.roomGuideButton('__GAME_ID__'), onPress: openGuide }),
+        strategy: null,
         manual: [],
 //#cap identityViewing
         openConfiguration: isPreGame ? null : openConfiguration,

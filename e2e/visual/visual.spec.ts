@@ -475,10 +475,11 @@ appTest.describe('Visual — fixed-state rooms', () => {
     });
   }
 
-  // Four lookup cells (身份, 昨夜信息, 警长详情, 复盘), each on one line at 390 and 360.
-  for (const width of [390, 360] as const) {
+  // The fullest lookup bar, five cells (身份, 昨夜信息, 警长详情, 复盘, 本局配置): icon over label at
+  // 390 and 360, icon beside label on an unfolded foldable (720).
+  for (const width of [390, 360, 720] as const) {
     appTest(`werewolf ended with a sheriff at ${width}px`, async ({ app }) => {
-      if (width === 360) await app.page.setViewportSize({ width: 360, height: 780 });
+      if (width !== 390) await app.page.setViewportSize({ width, height: 780 });
       await enterWerewolfFixtureRoom(app.page, werewolfSheriffEndedFixture());
       const lookups = app.page.getByTestId(TESTIDS.roomActionZoneLookups);
       for (const cell of [
@@ -486,6 +487,7 @@ appTest.describe('Visual — fixed-state rooms', () => {
         TESTIDS.lastNightInfoButton,
         TESTIDS.sheriffDetailsButton,
         TESTIDS.roomReviewOpenButton,
+        TESTIDS.roomConfigurationButton,
       ]) {
         await expect(lookups.getByTestId(cell)).toBeVisible();
       }

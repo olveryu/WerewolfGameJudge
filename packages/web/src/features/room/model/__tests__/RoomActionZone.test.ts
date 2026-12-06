@@ -14,7 +14,17 @@ import {
   type RoomActionZoneInput,
   type RoomZoneInteraction,
 } from '../RoomActionZone';
-import { buildGuideAction, GUIDE_KEY_ID } from '../roomGuideAction';
+import {
+  buildGuideAction,
+  buildStrategyAction,
+  CONFIGURATION_KEY_ID,
+  GUIDE_KEY_ID,
+  listRoomDirectoryEntries,
+  type RoomDirectoryEntry,
+  type RoomEntryMoment,
+  selectRoomEntryLookups,
+  STRATEGY_KEY_ID,
+} from '../roomDirectoryActions';
 import type { LookupCellLabel } from '../roomLookupSlot';
 import { buildViewIdentityButton } from '../RoomPlayerActions';
 import { buildRoundRecordAction, buildRoundRecordHostAction } from '../roundRecordAction';
@@ -76,9 +86,23 @@ function input(overrides: Partial<RoomActionZoneInput> = {}): RoomActionZoneInpu
     interaction: null,
     step: null,
     seatHint: null,
-    guide: null,
+    roomLookups: [],
     ...overrides,
   };
+}
+
+/** The room's own entries the shell gives the zone at `moment`: guide, strategy, configuration. */
+function roomEntriesAt(moment: RoomEntryMoment): readonly RoomDirectoryEntry[] {
+  return selectRoomEntryLookups(
+    listRoomDirectoryEntries({
+      main: [],
+      guide: buildGuideAction({ testID: 'guide-button', onPress: press }),
+      strategy: buildStrategyAction({ onPress: press }),
+      manual: [],
+      openConfiguration: press,
+    }),
+    moment,
+  );
 }
 
 function choices(zoneInput: RoomActionZoneInput) {
@@ -466,20 +490,37 @@ describe('buildRoomActionZone', () => {
       expect(keysOf(zoneInput)).toEqual(['player:报名上警:secondary']);
     });
 
-    // 用户 2026-12-05 21:49: before the round deals the guide is a lookup, a cell of the bar drawn like
-    // every other cell (ghost; 用户 2026-12-06 02:26).
-    it('holds the guide in the lookup bar only while the shell passes it (before the round deals)', () => {
-      const guide = buildGuideAction({ testID: 'guide-button', onPress: press });
-      const lobby = input({ guide, playerActions: playersOf([player('入座')]) });
-      expect(lookupsOf(lobby)).toEqual(['guide:玩法']);
+    // Before the round deals the guide and the board's strategy are lookups, cells drawn like every
+    // other cell (ghost); once it has dealt the configuration is, in the last cell.
+    it('holds the room’s own entries of the moment the shell passes them in', () => {
+      const lobby = input({
+        roomLookups: roomEntriesAt('lobby'),
+        playerActions: playersOf([player('入座')]),
+      });
+      expect(lookupsOf(lobby)).toEqual(['guide:玩法', 'strategy:攻略']);
       expect(keysOf(lobby)).toEqual(['player:入座:secondary']);
-      expect([...listRoomZoneKeyIds(lobby)]).toContain(GUIDE_KEY_ID);
+      expect([...listRoomZoneKeyIds(lobby)]).toEqual(
+        expect.arrayContaining([GUIDE_KEY_ID, STRATEGY_KEY_ID]),
+      );
+      expect([...listRoomZoneKeyIds(lobby)]).not.toContain(CONFIGURATION_KEY_ID);
       // Alone, the guide still makes a zone: the bar is all there is to show.
-      expect(lookupsOf(input({ guide }))).toEqual(['guide:玩法']);
-      // Dealt: the shell passes no guide, so the zone neither shows nor owns it.
-      const dealt = input({ playerActions: playersOf([identity('view-identity')]) });
-      expect(lookupsOf(dealt)).toEqual(['identity:查看身份']);
+      expect(lookupsOf(input({ roomLookups: roomEntriesAt('lobby').slice(0, 1) }))).toEqual([
+        'guide:玩法',
+      ]);
+      // Dealt: the configuration follows the round's own cells whatever the declaration order.
+      const dealt = input({
+        roomLookups: roomEntriesAt('round'),
+        playerActions: playersOf([review(), identity('view-identity')]),
+      });
+      expect(lookupsOf(dealt)).toEqual([
+        'identity:查看身份',
+        'review:本局复盘',
+        'configuration:本局配置',
+      ]);
+      expect([...listRoomZoneKeyIds(dealt)]).toContain(CONFIGURATION_KEY_ID);
       expect([...listRoomZoneKeyIds(dealt)]).not.toContain(GUIDE_KEY_ID);
+      // A stage: the shell passes none, so the zone neither shows nor owns them.
+      expect(roomEntriesAt('none')).toEqual([]);
     });
 
     // Contract 2: awaited always stands in the upper tier, slot or not.
@@ -548,7 +589,7 @@ describe('buildRoomActionZone', () => {
     });
 
     // Contract 6: the host's read 昨夜信息 is the host's record cell, before the table's record.
-    it('stands the host’s read last-night info in the record cell, first, up to four cells', () => {
+    it('stands the host’s read last-night info in the record cell, first, up to five cells', () => {
       const zoneInput = input({
         playerActions: playersOf([
           identity('view-identity'),
@@ -559,12 +600,14 @@ describe('buildRoomActionZone', () => {
           task: hostMovesTask([{ actionKey: 'restart', standing: 'available' }]),
           actions: [host('restart'), lastNight(true)],
         },
+        roomLookups: roomEntriesAt('round'),
       });
       expect(lookupsOf(zoneInput)).toEqual([
         'identity:查看身份',
         'record:昨夜信息',
         'record:警长详情',
         'review:本局复盘',
+        'configuration:本局配置',
       ]);
     });
 
@@ -647,10 +690,11 @@ describe('buildRoomActionZone', () => {
               review(),
             ]),
             hostManagement: { task: null, actions: [lastNight(true)] },
+            roomLookups: roomEntriesAt('round'),
           }),
         ),
-      ).toHaveLength(4);
-      // A fifth cell cannot share the row: the bar fails fast instead of squeezing it in.
+      ).toHaveLength(5);
+      // A sixth cell cannot share the row: the bar fails fast instead of squeezing it in.
       expect(() =>
         buildRoomActionZone(
           input({
@@ -660,10 +704,10 @@ describe('buildRoomActionZone', () => {
               review(),
             ]),
             hostManagement: { task: null, actions: [lastNight(true)] },
-            guide: buildGuideAction({ testID: 'guide-button', onPress: press }),
+            roomLookups: [...roomEntriesAt('round'), ...roomEntriesAt('lobby').slice(0, 1)],
           }),
         ),
-      ).toThrow('Lookup bar holds more than 4 cells');
+      ).toThrow('Lookup bar holds more than 5 cells');
       const { icon: _icon, ...iconless } = record('history', '对局记录', true);
       expect(() => buildRoomActionZone(input({ playerActions: playersOf([iconless]) }))).toThrow(
         'Lookup key has no icon',

@@ -14,6 +14,7 @@ import {
   mountRoomFor,
   mountWerewolfRoom,
   openRoomMenu,
+  pressLookupKey,
   pressRoomMenuRow,
 } from './harness';
 import { collectBoardNightScenarios, requireBoardNightScenario } from './harness/engineNight';
@@ -52,8 +53,10 @@ describe('Werewolf room configuration', () => {
       gameStateOverrides: { status },
     });
     expect(view.queryByTestId(TESTIDS.roomGameSummaryTitle) !== null).toBe(isPreGame);
+    // Once play begins the configuration is a lookup of the action zone, never a menu row.
+    expect(view.queryByTestId(TESTIDS.roomConfigurationButton) !== null).toBe(!isPreGame);
     const menu = await openRoomMenu(view);
-    expect(menu.queryByRole('button', { name: '本局配置' }) !== null).toBe(!isPreGame);
+    expect(menu.queryByRole('button', { name: '本局配置' })).not.toBeInTheDocument();
     expect(menu.queryByTestId(TESTIDS.roomShareButton) !== null).toBe(isPreGame);
   });
 
@@ -62,7 +65,7 @@ describe('Werewolf room configuration', () => {
     async (stillPending) => {
       const mock = createWerewolfRoomMockFromState(seerState, 1);
       const view = await mountWerewolfRoom(mock);
-      await pressRoomMenuRow(view, '本局配置');
+      await pressLookupKey(view, '本局配置');
       const board = within(await view.findByRole('dialog', { name: '本局配置' }));
       act(() =>
         mock.session.publishRoom(
@@ -173,11 +176,11 @@ describe('Werewolf room configuration', () => {
     expect(view.getByTestId(TESTIDS.roomScreenRoot)).toBeVisible();
   });
 
-  it('opens the read-only board from the menu and keeps it under role details', async () => {
+  it('opens the read-only board from the lookup bar and keeps it under role details', async () => {
     const view = await mountRoomFor(actorStep('seerCheck', 'seer', 0));
     expect(view.queryByRole('button', { name: '展开配置' })).not.toBeInTheDocument();
 
-    await pressRoomMenuRow(view, '本局配置');
+    await pressLookupKey(view, '本局配置');
     const board = within(await view.findByRole('dialog', { name: '本局配置' }));
     await click(board.getByRole('button', { name: '预言家' }));
     const role = within(await view.findByRole('dialog', { name: '预言家' }));
@@ -191,15 +194,18 @@ describe('Werewolf room configuration', () => {
     );
   });
 
-  it('stands the identity card beside the seat pick, the configuration first in the menu', async () => {
+  it('stands the identity card and the configuration in the lookup bar beside the seat pick', async () => {
     const view = await mountWerewolfRoom(createWerewolfRoomMockFromState(seerState, 1));
     const zone = within(view.getByTestId(TESTIDS.roomActionZone));
     expect(zone.getByText(/^点座位查验/)).toBeVisible();
-    expect(zone.getByRole('button', { name: '查看身份' })).toBeVisible();
-    expect(zone.queryByRole('button', { name: '本局配置' })).not.toBeInTheDocument();
+    const lookups = within(view.getByTestId(TESTIDS.roomActionZoneLookups));
+    expect(lookups.getAllByRole('button').map((key) => key.textContent)).toEqual([
+      '查看身份',
+      '本局配置',
+    ]);
     const rows = (await openRoomMenu(view)).getAllByRole('button').map((row) => row.textContent);
     expect(rows).not.toContain('查看身份');
-    expect(rows[0]).toBe('本局配置');
+    expect(rows).not.toContain('本局配置');
   });
 
   it('offers the host the restart in the menu’s danger section at night', async () => {
@@ -208,6 +214,6 @@ describe('Werewolf room configuration', () => {
     const menu = await openRoomMenu(view);
     const danger = within(menu.getByRole('region', { name: '危险操作' }));
     expect(danger.getByRole('button', { name: '重新开始' })).toBeVisible();
-    expect(menu.getByRole('button', { name: '本局配置' })).toBeVisible();
+    expect(view.getByTestId(TESTIDS.roomConfigurationButton)).toBeVisible();
   });
 });
