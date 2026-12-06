@@ -5,8 +5,14 @@
  * its own when a later gate opens. That reset adjusts state during render, as React documents for
  * state that follows a prop; the report of it is a side effect and runs in an effect, once per
  * commit that closed the panel.
+ *
+ * The key that opens a gated panel is projected from the same gate in the same render, so `open`
+ * with the gate closed is a projection bug: it fails fast as a room invariant naming the game,
+ * phase and key, alike for every gated panel.
  */
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+
+import { roomInvariantError, type RoomInvariantScope } from '../model/roomInvariant';
 
 export interface GatedPanel {
   readonly isOpen: boolean;
@@ -16,6 +22,10 @@ export interface GatedPanel {
 
 export function useGatedPanel(input: {
   readonly isGateOpen: boolean;
+  /** The game and phase the panel belongs to, named by the invariant a closed-gate open raises. */
+  readonly scope: Pick<RoomInvariantScope, 'gameType' | 'phase'>;
+  /** The key of the action that opens the panel. */
+  readonly actionKey: string;
   /** Runs after the commit in which the gate closed the open panel: the caller logs it. */
   readonly onClosedByGate: () => void;
 }): GatedPanel {
@@ -32,7 +42,17 @@ export function useGatedPanel(input: {
 
   return {
     isOpen,
-    open: () => setWantsOpen(true),
+    open: () => {
+      if (!input.isGateOpen) {
+        throw roomInvariantError(
+          'Gated panel opened while its gate is closed',
+          { ...input.scope, step: null },
+          'gated-panel-open',
+          [input.actionKey],
+        );
+      }
+      setWantsOpen(true);
+    },
     close: () => setWantsOpen(false),
   };
 }

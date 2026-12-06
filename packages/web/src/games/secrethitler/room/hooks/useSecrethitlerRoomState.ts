@@ -61,6 +61,7 @@ import {
   createSecrethitlerRoomShellModel,
   getSecrethitlerSeatTapIntent,
   hasSecrethitlerSettledRecord,
+  SECRETHITLER_HISTORY_KEY,
 } from '../secrethitlerRoomAdapter';
 import { getSecrethitlerRoomCommandFailureMessage } from '../secrethitlerRoomCommandFailureMessage';
 import { useSecrethitlerAudioOrchestration } from './useSecrethitlerAudioOrchestration';
@@ -145,6 +146,8 @@ export function useSecrethitlerRoomState(
   const hasSettledRecord = viewModel !== null && hasSecrethitlerSettledRecord(viewModel);
   const history = useRoundRecordPanel({
     roomCode: room.roomCode,
+    scope: { gameType: 'secrethitler', phase: state.phase.kind },
+    actionKey: SECRETHITLER_HISTORY_KEY,
     label: '对局记录',
     hasSettledRecord,
   });

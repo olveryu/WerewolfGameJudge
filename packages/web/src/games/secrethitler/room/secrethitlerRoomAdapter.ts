@@ -72,6 +72,8 @@ import { getSecrethitlerNightStepLabel, secrethitlerInstruction } from './secret
 /** 为共享资料卡控件返回公开的席位身份。 */
 /** The phase action, which also leaves the president's seat selection. */
 const SECRETHITLER_GAME_ACTION_KEY = 'game-action';
+/** The 对局记录 key: the record cell's action and the panel it opens (`useRoundRecordPanel`). */
+export const SECRETHITLER_HISTORY_KEY = 'history';
 
 const getSecrethitlerProfileTarget = (
   state: SecrethitlerState,
@@ -481,7 +483,7 @@ export function createSecrethitlerRoomShellModel(
           : []),
         // 对局记录：局中/终局的对局信息，住查阅栏的记录位（用户 2026-12-05）。
         buildRoundRecordAction({
-          key: 'history',
+          key: SECRETHITLER_HISTORY_KEY,
           label: '对局记录',
           testID: TESTIDS.secrethitlerHistoryButton,
           hasSettledRecord: input.history.hasSettledRecord,

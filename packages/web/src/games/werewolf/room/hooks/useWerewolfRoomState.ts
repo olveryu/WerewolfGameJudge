@@ -60,7 +60,11 @@ import type {
 } from '@/games/werewolf/model/WerewolfRoomSession';
 import { log } from '@/utils/logger';
 
-import { hasSheriffSettledRecord } from '../day/sheriffElectionPlayerActions';
+import {
+  hasSheriffSettledRecord,
+  SHERIFF_DETAILS_KEY,
+  SHERIFF_OPEN_VOTE_KEY,
+} from '../day/sheriffElectionPlayerActions';
 import { type SheriffElectionPanelModel, useSheriffElection } from '../day/useSheriffElection';
 import { buildWerewolfGuideMessage } from '../werewolfGuideMessage';
 import {
@@ -282,6 +286,8 @@ export function useWerewolfRoomState(
   // 警长详情 is the election's record: it opens once a round has settled (design A8, §14.4).
   const sheriffDetails = useRoundRecordPanel({
     roomCode: room.roomCode,
+    scope: { gameType: 'werewolf', phase: status },
+    actionKey: SHERIFF_DETAILS_KEY,
     label: '警长详情',
     hasSettledRecord:
       sheriffElectionPanel !== null && hasSheriffSettledRecord(sheriffElectionPanel),
@@ -290,6 +296,8 @@ export function useWerewolfRoomState(
   // The ballot closes with the vote (a reveal, a runoff's start); a later vote opens it afresh.
   const sheriffVote = useGatedPanel({
     isGateOpen: canSheriffVote,
+    scope: { gameType: 'werewolf', phase: status },
+    actionKey: SHERIFF_OPEN_VOTE_KEY,
     onClosedByGate: () =>
       sheriffVoteLog.info('sheriff vote dialog closed: the vote is over for this viewer', {
         roomCode,

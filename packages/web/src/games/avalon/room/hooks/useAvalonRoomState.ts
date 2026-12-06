@@ -50,6 +50,7 @@ import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
 
 import type { AvalonAudioRuntime } from '../../audio/AvalonAudioPlayer';
 import {
+  AVALON_HISTORY_KEY,
   createAvalonHostManagement,
   createAvalonRoomShellModel,
   getAvalonSeatTapIntent,
@@ -235,6 +236,8 @@ export function useAvalonRoomState(
   const hasSettledRecord = !isLobby && hasAvalonSettledRecord(state);
   const history = useRoundRecordPanel({
     roomCode: room.roomCode,
+    scope: { gameType: 'avalon', phase: state.phase.kind },
+    actionKey: AVALON_HISTORY_KEY,
     label: '对局记录',
     hasSettledRecord,
   });

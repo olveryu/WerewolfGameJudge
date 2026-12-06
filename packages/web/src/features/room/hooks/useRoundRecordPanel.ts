@@ -3,48 +3,34 @@
  * and the round has a settled record to show (docs/room-action-zone-design.md §4.3). Every game
  * with a record declares `hasSettledRecord` from its own state; this hook is the one place that
  * keeps the panel shut once the record is gone (a restart), and the record key
- * (`buildRoundRecordAction`) shows only while it exists.
+ * (`buildRoundRecordAction`) shows only while it exists, so a press without one fails fast in
+ * `useGatedPanel`.
  */
-import { InvariantError } from '@/utils/invariantError';
 import { log } from '@/utils/logger';
 
-import { useGatedPanel } from './useGatedPanel';
+import type { RoomInvariantScope } from '../model/roomInvariant';
+import { type GatedPanel, useGatedPanel } from './useGatedPanel';
 
 const recordLog = log.extend('RoundRecord');
 
-export interface RoundRecordPanel {
-  readonly isOpen: boolean;
-  readonly open: () => void;
-  readonly close: () => void;
-}
-
 export function useRoundRecordPanel(input: {
   readonly roomCode: string;
+  readonly scope: Pick<RoomInvariantScope, 'gameType' | 'phase'>;
+  /** The record key's action key (`buildRoundRecordAction` `key`). */
+  readonly actionKey: string;
   /** The panel's name in the log, e.g. 「对局记录」. */
   readonly label: string;
   readonly hasSettledRecord: boolean;
-}): RoundRecordPanel {
+}): GatedPanel {
   // The record leaves with the round (a restart): the open panel closes with it.
-  const panel = useGatedPanel({
+  return useGatedPanel({
     isGateOpen: input.hasSettledRecord,
+    scope: input.scope,
+    actionKey: input.actionKey,
     onClosedByGate: () =>
       recordLog.info('round record panel closed: the round has no settled record', {
         roomCode: input.roomCode,
         label: input.label,
       }),
   });
-  return {
-    isOpen: panel.isOpen,
-    open: () => {
-      // The record key exists only while the record does: a press without one is a projection bug.
-      if (!input.hasSettledRecord) {
-        throw new InvariantError('Round record opened before it settled', {
-          roomCode: input.roomCode,
-          label: input.label,
-        });
-      }
-      panel.open();
-    },
-    close: panel.close,
-  };
 }

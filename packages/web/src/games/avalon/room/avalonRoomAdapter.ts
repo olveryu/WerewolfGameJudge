@@ -428,6 +428,9 @@ export function hasAvalonSettledRecord(state: AvalonState): boolean {
  * 夜晚步进走底部细进度行、公开阶段状态归摘要条、逐座状态归座位盘、
  * 一次性信息归弹窗。
  */
+/** The 对局记录 key: the record cell's action and the panel it opens (`useRoundRecordPanel`). */
+export const AVALON_HISTORY_KEY = 'history';
+
 function createAvalonPlayerActions(input: AvalonBottomActionsInput): RoomPlayerActionModel {
   const model = createAvalonStepActions(input);
   // 对局记录：局中/终局的对局信息，住查阅栏的记录位（用户 2026-12-05）。
@@ -436,7 +439,7 @@ function createAvalonPlayerActions(input: AvalonBottomActionsInput): RoomPlayerA
     actions: [
       ...model.actions,
       buildRoundRecordAction({
-        key: 'history',
+        key: AVALON_HISTORY_KEY,
         label: '对局记录',
         testID: TESTIDS.avalonHistoryButton,
         hasSettledRecord: input.history.hasSettledRecord,

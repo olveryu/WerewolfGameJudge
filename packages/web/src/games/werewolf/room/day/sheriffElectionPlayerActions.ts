@@ -22,6 +22,10 @@ import { TESTIDS } from '@/testids';
 
 import type { SheriffElectionPanelModel, SheriffElectionPendingAction } from './useSheriffElection';
 
+/** 警长详情 (the election's record) and the ballot key: each the action and the panel it opens. */
+export const SHERIFF_DETAILS_KEY = 'sheriff-details';
+export const SHERIFF_OPEN_VOTE_KEY = 'sheriff-open-vote';
+
 interface SheriffElectionPlayerActionsInput {
   readonly election: SheriffElectionPanelModel;
   /** The room's ordinary actions for this viewer, already built (createWerewolfStepActionList). */
@@ -71,7 +75,7 @@ function createCommandButton(
     category: 'player',
     testID: action.testID,
     standing: action.standing,
-    ...(action.key === 'sheriff-open-vote' ? { opensDialog: true } : {}),
+    ...(action.key === SHERIFF_OPEN_VOTE_KEY ? { opensDialog: true } : {}),
     ...(action.confirmation === undefined ? {} : { confirmation: action.confirmation }),
     state,
   };
@@ -120,7 +124,7 @@ function getPersonalAction(input: SheriffElectionPlayerActionsInput): SheriffEle
   }
   if (election.view.canVote) {
     return {
-      key: 'sheriff-open-vote',
+      key: SHERIFF_OPEN_VOTE_KEY,
       label: getSheriffVoteButtonLabel(election),
       testID: TESTIDS.sheriffOpenVoteButton,
       pendingKind: null,
@@ -146,7 +150,7 @@ export function buildSheriffDetailsAction(
   openDetails: () => void,
 ): RoomPlayerAction {
   return buildRoundRecordAction({
-    key: 'sheriff-details',
+    key: SHERIFF_DETAILS_KEY,
     label: '警长详情',
     testID: TESTIDS.sheriffDetailsButton,
     hasSettledRecord: hasSheriffSettledRecord(election),
