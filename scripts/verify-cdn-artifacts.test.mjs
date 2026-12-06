@@ -93,7 +93,7 @@ test('retries a timed-out request once with a fresh deadline and logs the retry'
     assert.equal(lines.length, 1);
     assert.match(
       lines[0],
-      /^::warning title=CDN verification retry::assets\/index\.js: attempt 1\/2 timed out \(TimeoutError\) after \d+ms \(limit 20ms\); retrying$/,
+      /^::warning title=CDN verification retry::assets\/index\.js: attempt 1\/2 timed out \(TimeoutError, limit 20ms\) after \d+ms; retrying$/,
     );
   }));
 
@@ -115,7 +115,7 @@ test('fails with the asset name once the retry also times out', () =>
       (error) => {
         assert.match(
           error.message,
-          /^assets\/index\.js: timed out on all 2 attempts \(last: TimeoutError after \d+ms; limit 20ms per attempt\)$/,
+          /^assets\/index\.js: timed out on all 2 attempts \(last: TimeoutError, limit 20ms, after \d+ms\)$/,
         );
         assert.equal(error.cause.name, 'TimeoutError');
         return true;
@@ -176,7 +176,10 @@ test('retries an undici connect timeout once, like its own deadline', () =>
     });
     assert.deepEqual(result, { count: 1, retries: 1 });
     assert.equal(lines.length, 1);
-    assert.match(lines[0], /attempt 1\/2 timed out \(UND_ERR_CONNECT_TIMEOUT\) after \d+ms/);
+    assert.match(
+      lines[0],
+      /attempt 1\/2 timed out \(UND_ERR_CONNECT_TIMEOUT, undici connect timeout\) after \d+ms; retrying$/,
+    );
   }));
 
 test('keeps the network cause on a non-timeout failure', () =>
@@ -217,7 +220,10 @@ test('retries a body that stalls after the headers with real fetch', () =>
       });
       assert.deepEqual(result, { count: 1, retries: 1 });
       assert.equal(hits, 2);
-      assert.match(lines[0], /attempt 1\/2 timed out \(TimeoutError\)/);
+      assert.match(
+        lines[0],
+        /attempt 1\/2 timed out \(TimeoutError, limit 200ms\) after \d+ms; retrying$/,
+      );
     } finally {
       server.closeAllConnections();
       await new Promise((resolve, reject) =>

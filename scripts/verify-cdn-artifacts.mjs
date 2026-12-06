@@ -25,11 +25,14 @@ async function listFiles(directory) {
   return nested.flat();
 }
 
-/** `TimeoutError` from our per-attempt deadline, or undici's connect timeout. */
-function timeoutReason(error) {
-  if (error.name === 'TimeoutError') return error.name;
+/**
+ * Names which deadline fired: our per-attempt `TimeoutError` (with its limit), or
+ * undici's own connect timeout, which fires before ours and has its own limit.
+ */
+function timeoutReason(error, attemptTimeoutMs) {
+  if (error.name === 'TimeoutError') return `TimeoutError, limit ${attemptTimeoutMs}ms`;
   if (error instanceof TypeError && error.cause?.code === CONNECT_TIMEOUT_CODE)
-    return CONNECT_TIMEOUT_CODE;
+    return `${CONNECT_TIMEOUT_CODE}, undici connect timeout`;
   return null;
 }
 
@@ -49,17 +52,17 @@ async function fetchAsset({ url, key, request, attemptTimeoutMs, log }) {
       response = await request(url, { signal: AbortSignal.timeout(attemptTimeoutMs) });
       if (response.ok) body = Buffer.from(await response.arrayBuffer());
     } catch (error) {
-      const reason = timeoutReason(error);
+      const reason = timeoutReason(error, attemptTimeoutMs);
       if (reason === null)
         throw new Error(`${key}: request failed (${error.message})`, { cause: error });
       const elapsedMs = Math.round(performance.now() - started);
       if (attempt === MAX_ATTEMPTS)
         throw new Error(
-          `${key}: timed out on all ${MAX_ATTEMPTS} attempts (last: ${reason} after ${elapsedMs}ms; limit ${attemptTimeoutMs}ms per attempt)`,
+          `${key}: timed out on all ${MAX_ATTEMPTS} attempts (last: ${reason}, after ${elapsedMs}ms)`,
           { cause: error },
         );
       log(
-        `::warning title=CDN verification retry::${key}: attempt ${attempt}/${MAX_ATTEMPTS} timed out (${reason}) after ${elapsedMs}ms (limit ${attemptTimeoutMs}ms); retrying`,
+        `::warning title=CDN verification retry::${key}: attempt ${attempt}/${MAX_ATTEMPTS} timed out (${reason}) after ${elapsedMs}ms; retrying`,
       );
       continue;
     }
