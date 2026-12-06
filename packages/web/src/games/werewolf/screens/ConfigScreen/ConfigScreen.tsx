@@ -155,7 +155,7 @@ export function ConfigScreen({
       label="清空角色"
       variant="plain"
       icon={<IconTrashOutline aria-hidden />}
-      onClick={state.handleClearSelection}
+      {...state.clearKey}
       data-testid={TESTIDS.configClearRoles}
     />
   );

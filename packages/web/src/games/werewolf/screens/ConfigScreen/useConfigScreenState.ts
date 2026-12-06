@@ -280,19 +280,15 @@ export function useConfigScreenState({
   /** Nominate mode submits the board directly; otherwise the Rules step owns create/save. */
   const continueKey: KeyPress =
     nominateMode === undefined
-      ? {
-          loading: false,
-          disabled: false,
-          onClick: () => {
-            const roles = validRoles();
-            if (roles === null) return;
-            onContinue({
-              roles,
-              rules,
-              ...(existingRoomCode === undefined ? {} : { existingRoomCode }),
-            });
-          },
-        }
+      ? keys.step(() => {
+          const roles = validRoles();
+          if (roles === null) return;
+          onContinue({
+            roles,
+            rules,
+            ...(existingRoomCode === undefined ? {} : { existingRoomCode }),
+          });
+        })
       : keys.key('continue', '提交板子建议', async () => {
           const roles = validRoles();
           if (roles === null) return;
@@ -371,7 +367,8 @@ export function useConfigScreenState({
     handleTemplatePillPress: onPickBoard,
     continueKey,
     toggleRole,
-    handleClearSelection,
+    /** 清空角色: starts no work, but waits for the group (a nomination in flight). */
+    clearKey: keys.step(handleClearSelection),
     selectedTemplateLabel,
     // Role info (with variant switching)
     roleInfoId: roleInfoActiveVariant,

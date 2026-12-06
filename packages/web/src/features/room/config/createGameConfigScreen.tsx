@@ -166,10 +166,7 @@ function createGameConfigScreen<
           parentPath={params.mode === 'create' ? '/games' : roomPath(params.roomCode)}
           backTestId={TESTIDS.configBackButton}
         >
-          <ConfigResetButton
-            onClick={state.reset}
-            data-testid={TESTIDS.gameConfigReset(gameType)}
-          />
+          <ConfigResetButton {...resetKey} data-testid={TESTIDS.gameConfigReset(gameType)} />
         </ScreenHeader>
         <main className="game-config-body" data-testid={TESTIDS.gameConfigScreenRoot(gameType)}>
           {form}
