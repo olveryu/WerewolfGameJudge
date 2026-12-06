@@ -37,9 +37,13 @@
  *       never checked, including references/... mentions in files
  *       with no skill root.
  *   (e) duplicate-heading report: identical top-level headings across
- *       files are reported, never failed.
+ *       files are reported, never failed;
+ *   (f) provenance phrasing: every AGENTS.md, every local skill
+ *       markdown file (vendored skills excluded), and the files in
+ *       PROSE_CHECKED_FILES must state rules directly; a phrasing in
+ *       PROVENANCE_PATTERNS outside code fails with file:line.
  *
- * Exit code is 0 only when (a), (b), and (c) all pass. Warnings and
+ * Exit code is 0 only when (a), (b), (c), and (f) all pass. Warnings and
  * the duplicate-heading report do not change the exit code.
  *
  * Usage: node validate-agent-files.mjs [root]
@@ -83,6 +87,169 @@ const FORBIDDEN_DIR_PREFIXES = [
   'agents/path-rules/',
 ];
 const FORBIDDEN_FILES = new Set(['scripts/sync-agent-config.mjs']);
+
+// Prose check (f): agent files state rules directly. These files are
+// checked in addition to every AGENTS.md and every local skill markdown
+// file. Vendored skills keep their upstream text verbatim.
+export const PROSE_CHECKED_FILES = new Set(['docs/DESIGN.md', 'docs/agent-config.md']);
+export const VENDORED_SKILL_DIRS = ['.agents/skills/modern-web-guidance/'];
+
+// Phrasings that record where a rule came from instead of stating it.
+// Matched line by line outside fenced code blocks and inline code spans,
+// so config literals such as a `compatibility_date` value stay allowed.
+// Because matching is per line, "whitespace" below (`\s`) means spaces,
+// tabs, and ideographic spaces, never a line break.
+//
+// English: workflow instructions in the present tense ("ask the user to
+// confirm", "once the user confirms") do not match; decision verbs after
+// "user" or "users" match in the past and present-perfect tenses, so UI
+// prose must use the present tense ("when the user selects"). Both
+// tenses come from EN_DECISION_VERBS. Dates match in ISO form, as
+// month/day/year numbers, as written month names ("Dec 6, 2026",
+// "6th December 2026"), and as Chinese year-month-day dates.
+//
+// Chinese: the word for "user", optional whitespace, an optional 已 or
+// 已经 with optional whitespace after it, and then either a verb from
+// ZH_REMARK_VERBS followed by a colon (full- or half-width) or an opening
+// quotation mark (「 or “), each with optional whitespace before it, or
+// directly by the completed-action particle 了; or a verb from
+// ZH_RULING_VERBS on its own, since those verbs only ever record a
+// decision. The word for "user" followed by a colon and an opening
+// quotation mark (whitespace allowed before and after the colon) also
+// matches. Labels and present-tense UI prose without those anchors (a
+// user-name field, a regular-user role, "the user requests a refund")
+// stay allowed. UI prose that uses a remark verb with 了, or quotes a
+// button label right after one, also matches: describe UI behaviour
+// without 了 and put button labels in inline code.
+export const ZH_RULING_VERBS = ['拍板', '裁定', '敲定', '定夺'];
+export const ZH_REMARK_VERBS = [
+  // Quoting or stating a view.
+  '原话',
+  '表示',
+  '指出',
+  '回复',
+  '强调',
+  '重申',
+  '补充',
+  '纠正',
+  '提出',
+  '要求',
+  '希望',
+  '认为',
+  '说',
+  // Deciding, approving, or rejecting.
+  '确认',
+  '确定',
+  '决定',
+  '批准',
+  '同意',
+  '认可',
+  '采纳',
+  '答应',
+  '授权',
+  '裁决',
+  '改判',
+  '否决',
+  '驳回',
+  '拒绝',
+  ...ZH_RULING_VERBS,
+  '定',
+  // Choosing.
+  '选定',
+  '选择',
+  '选中',
+  '指定',
+  '选',
+];
+const ZH_REMARK_PATTERN = new RegExp(
+  `用户\\s*(?:(?:已经|已)\\s*)?(?:(?:${ZH_REMARK_VERBS.join('|')})(?:\\s*[:：「“]|了)|${ZH_RULING_VERBS.join('|')})|用户\\s*[:：]\\s*[「“]`,
+);
+
+// Each entry is [simple past, past participle]; a single string is both.
+export const EN_DECISION_VERBS = [
+  ['chose', 'chosen'],
+  'approved',
+  'decided',
+  'confirmed',
+  'picked',
+  'selected',
+  'rejected',
+  'ruled',
+  'asked',
+  'requested',
+  'said',
+  'wanted',
+  'preferred',
+];
+const enForms = (index) =>
+  EN_DECISION_VERBS.map((verb) => (Array.isArray(verb) ? verb[index] : verb)).join('|');
+const EN_PAST = enForms(0);
+// The user-decision and user-ruling phrases, written once. per-user skips
+// a "per user" that starts one of them, so each phrase reports under one
+// id and per-user hands off exactly what those two rules match.
+const USER_DECISION_PHRASE = `users? (?:(?:has|have|had)\\s+(?:now\\s+)?(?:explicitly\\s+)?(?:${enForms(1)})|${EN_PAST})\\b`;
+const USER_RULING_PHRASE = 'user rulings?\\b';
+const EN_DECISION_PATTERN = new RegExp(`\\b${USER_DECISION_PHRASE}`, 'i');
+const USER_RULING_PATTERN = new RegExp(`\\b${USER_RULING_PHRASE}`, 'i');
+const PER_USER_PATTERN = new RegExp(
+  `\\b(?:per (?:the )?(?!${USER_DECISION_PHRASE}|${USER_RULING_PHRASE})users?|at (?:the )?users?['’]s?\\s+(?:request|direction|insistence|suggestion|behest))\\b`,
+  'i',
+);
+
+const MONTH_NAME =
+  '(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)';
+const WRITTEN_DATE_PATTERN = new RegExp(
+  [
+    `\\b(?:${MONTH_NAME}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+|\\d{1,2}(?:st|nd|rd|th)?\\s+${MONTH_NAME}\\.?,?\\s+)(?:19|20)\\d{2}\\b`,
+    '\\b\\d{1,2}/\\d{1,2}/(?:19|20)\\d{2}\\b',
+    '(?:19|20)\\d{2}\\s*年\\s*\\d{1,2}\\s*月\\s*\\d{1,2}\\s*日',
+  ].join('|'),
+);
+
+export const PROVENANCE_PATTERNS = [
+  {
+    id: 'user-ruling',
+    pattern: USER_RULING_PATTERN,
+    reason: 'records who decided the rule; state the rule itself',
+  },
+  {
+    id: 'user-decision',
+    pattern: EN_DECISION_PATTERN,
+    reason:
+      'past tense reads as a decision record; state the rule (or "Do not ..."), and describe UI behaviour in the present tense ("when the user selects")',
+  },
+  {
+    id: 'per-user',
+    pattern: PER_USER_PATTERN,
+    reason: 'cites the user as the basis of a rule; state the rule itself',
+  },
+  {
+    id: 'status-label',
+    pattern: /[—–]\s*(?:confirmed|approved|decided)\b/i,
+    reason: 'labels a rule with its decision status; state the rule itself',
+  },
+  {
+    id: 'iso-date',
+    pattern: /\b(?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])\b/,
+    reason:
+      'dates a rule; rules carry no decision dates (put dated config literals in inline code)',
+  },
+  {
+    id: 'written-date',
+    pattern: WRITTEN_DATE_PATTERN,
+    reason: 'dates a rule; rules carry no decision dates',
+  },
+  {
+    id: 'user-remark-zh',
+    pattern: ZH_REMARK_PATTERN,
+    reason: 'records a user decision or quotes a user remark; state the rule itself',
+  },
+  {
+    id: 'pr-reference',
+    pattern: /\b(?:PR|pull request)\s*#\d+/i,
+    reason: 'cites a pull request as the basis of a rule; cite the deciding code or test instead',
+  },
+];
 
 /**
  * Deterministic token estimate. The estimator
@@ -484,6 +651,67 @@ function scanDeadReferences(root, files, warnings) {
   }
 }
 
+/**
+ * Blank out fenced code blocks and inline code spans, keeping one output
+ * line per input line so reported line numbers stay exact.
+ */
+export function maskCode(text) {
+  // CommonMark fences: an opening fence is indented at most three spaces
+  // and may carry an info string; it closes only on a bare run of the
+  // same character at least as long as the opening run, so a ``` line
+  // inside a ```` block stays code.
+  let fence = null;
+  return text.split('\n').map((line) => {
+    if (fence === null) {
+      const opening = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+      if (opening !== null) {
+        fence = opening[1];
+        return '';
+      }
+      return line.replace(/(`+)[^`]*?\1/g, (span) => ' '.repeat(span.length));
+    }
+    const closing = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(line);
+    if (closing !== null && closing[1][0] === fence[0] && closing[1].length >= fence.length) {
+      fence = null;
+    }
+    return '';
+  });
+}
+
+/** Return every provenance phrasing in `text` as { line, id, reason, excerpt }. */
+export function findProvenancePhrasing(text) {
+  const hits = [];
+  maskCode(text).forEach((line, index) => {
+    for (const { id, pattern, reason } of PROVENANCE_PATTERNS) {
+      const match = pattern.exec(line);
+      if (match !== null) hits.push({ line: index + 1, id, reason, excerpt: match[0] });
+    }
+  });
+  return hits;
+}
+
+export function isProseChecked(rel) {
+  if (VENDORED_SKILL_DIRS.some((dir) => rel.startsWith(dir))) return false;
+  if (PROSE_CHECKED_FILES.has(rel)) return true;
+  const base = path.posix.basename(rel);
+  if (base === 'AGENTS.md' || base === 'SKILL.md') return true;
+  return rel.startsWith('.agents/skills/') && isMarkdown(rel);
+}
+
+function checkProvenance(root, files, failures) {
+  for (const rel of files) {
+    if (!isProseChecked(rel)) continue;
+    for (const hit of findProvenancePhrasing(readText(root, rel))) {
+      failures.push({
+        check: 'provenance',
+        file: rel,
+        line: hit.line,
+        message: `${hit.id} "${hit.excerpt}": ${hit.reason}`,
+      });
+    }
+  }
+}
+
 function findDuplicateHeadings(root, files) {
   const byHeading = new Map();
   for (const rel of files) {
@@ -511,7 +739,7 @@ function findDuplicateHeadings(root, files) {
 /**
  * Validate the tree at `root`. Returns { failures, warnings,
  * duplicateHeadings, counts }. Failures come only from the budget,
- * frontmatter, and forbidden-file checks. A missing root AGENTS.md is
+ * frontmatter, forbidden-file, and provenance checks. A missing root AGENTS.md is
  * a budget-check failure: the generic set requires a root global file.
  */
 export function validate(root) {
@@ -524,6 +752,7 @@ export function validate(root) {
   const counts = checkBudgets(root, files, failures);
   checkSkillFrontmatter(root, files, failures);
   checkForbiddenFiles(files, dirs, failures);
+  checkProvenance(root, files, failures);
   scanDeadReferences(root, files, warnings);
   const duplicateHeadings = findDuplicateHeadings(root, files);
   return {
@@ -548,9 +777,9 @@ function main() {
   const root = path.resolve(rootArg ?? process.cwd());
   const result = validate(root);
   printSection(
-    'FAILURES (budget / frontmatter / forbidden files):',
+    'FAILURES (budget / frontmatter / forbidden files / provenance):',
     result.failures,
-    (f) => `${f.check}: ${f.file}: ${f.message}`,
+    (f) => `${f.check}: ${f.line === undefined ? f.file : `${f.file}:${f.line}`}: ${f.message}`,
   );
   printSection(
     'WARNINGS (dead references; do not change the exit code):',

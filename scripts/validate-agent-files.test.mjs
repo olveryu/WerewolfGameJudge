@@ -6,7 +6,12 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { estimateTokens, parseFrontmatter, validate } from './validate-agent-files.mjs';
+import {
+  estimateTokens,
+  findProvenancePhrasing,
+  parseFrontmatter,
+  validate,
+} from './validate-agent-files.mjs';
 
 const VALIDATOR_PATH = fileURLToPath(new URL('./validate-agent-files.mjs', import.meta.url));
 
@@ -326,4 +331,230 @@ test('missing root AGENTS.md fails', async (t) => {
   });
   const result = validate(root);
   assert.ok(result.failures.some((f) => f.file === 'AGENTS.md' && f.message.includes('missing')));
+});
+
+test('provenance phrasing: decision records are found with their line numbers', () => {
+  const text = [
+    '# Rules',
+    'Device scope (user ruling: phones first).',
+    'The user chose the blue-grey background.',
+    'Card style was settled on 2026-12-06.',
+    '用户说：「最多适配折叠屏」。',
+    'Keep the strip, as agreed in PR #586.',
+    'The user has now explicitly approved the drawer.',
+    'The user requested direct implementation.',
+    '**Board follow-up — confirmed:** keep the paper edge.',
+    'Seats stay square, per user request.',
+    '用户定：卡片保持方形。',
+    'See PR#12.',
+    '用户：「卡片保持方形」。',
+    'The user said: 「最多适配折叠屏」.',
+    '用户说「不要横滑」。',
+    '用户否决了扇形手牌。',
+    '用户决定了保留纸板边。',
+    '用户裁决了：先竞选。',
+    '用户同意：按推荐。',
+    '用户： “不要横滑”。',
+    'Users chose the paper board.',
+    'The users have chosen square seats.',
+    "At the user's request, seats stay square.",
+    "Seats stay square at the users' direction.",
+    'Card style was settled on Dec 6, 2026.',
+    'Card style was settled on December 6, 2026.',
+    'Card style was settled on 6 December 2026.',
+    'Card style was settled on Sept. 3rd 2025.',
+    '用户选定了纸板方向。',
+    '用户选择了方案 B。',
+    '用户已经同意了。',
+    '用户 说「不要横滑」。',
+    '用户敲定方形座位。',
+    '用户要求：不要横滑。',
+    'The user has asked for square seats.',
+    'Users have requested the paper board.',
+    'Card style was settled on 6th December 2026.',
+    'Card style was settled on 12/6/2026.',
+    '卡片样式定于 2026年12月6日。',
+    '用户 ：“保留方形”。',
+    '用户已 定：方形。',
+    "Seats stay square at the user's behest.",
+    'As the user approved, seats are square.',
+    'As the user ruled, seats are square.',
+    'Seats are square per user ruling.',
+    'Per the user requested layout, seats are square.',
+  ].join('\n');
+  assert.deepEqual(
+    findProvenancePhrasing(text).map((hit) => [hit.line, hit.id]),
+    [
+      [2, 'user-ruling'],
+      [3, 'user-decision'],
+      [4, 'iso-date'],
+      [5, 'user-remark-zh'],
+      [6, 'pr-reference'],
+      [7, 'user-decision'],
+      [8, 'user-decision'],
+      [9, 'status-label'],
+      [10, 'per-user'],
+      [11, 'user-remark-zh'],
+      [12, 'pr-reference'],
+      [13, 'user-remark-zh'],
+      [14, 'user-decision'],
+      [15, 'user-remark-zh'],
+      [16, 'user-remark-zh'],
+      [17, 'user-remark-zh'],
+      [18, 'user-remark-zh'],
+      [19, 'user-remark-zh'],
+      [20, 'user-remark-zh'],
+      [21, 'user-decision'],
+      [22, 'user-decision'],
+      [23, 'per-user'],
+      [24, 'per-user'],
+      [25, 'written-date'],
+      [26, 'written-date'],
+      [27, 'written-date'],
+      [28, 'written-date'],
+      [29, 'user-remark-zh'],
+      [30, 'user-remark-zh'],
+      [31, 'user-remark-zh'],
+      [32, 'user-remark-zh'],
+      [33, 'user-remark-zh'],
+      [34, 'user-remark-zh'],
+      [35, 'user-decision'],
+      [36, 'user-decision'],
+      [37, 'written-date'],
+      [38, 'written-date'],
+      [39, 'written-date'],
+      [40, 'user-remark-zh'],
+      [41, 'user-remark-zh'],
+      [42, 'per-user'],
+      [43, 'user-decision'],
+      [44, 'user-decision'],
+      [45, 'user-ruling'],
+      [46, 'user-decision'],
+    ],
+  );
+});
+
+test('provenance phrasing: workflow instructions, UI copy, and code are allowed', () => {
+  const text = [
+    "Show the diff to the user and get the user's confirmation before committing.",
+    'Once the user confirms the mock, move it to production.',
+    "Ask the user to approve the release notes; wait for the user's decision.",
+    'A rule the user has not decided does not go in.',
+    'The bottom key reads 「查看身份」 and the menu row reads 「用户名」.',
+    '- `compatibility_date` is `2026-10-01`.',
+    '```',
+    'user ruling 2026-12-06 PR #1',
+    '```',
+    '### 浮层',
+    'When the user selects a seat, the seat lifts.',
+    '自定义板子由用户定义，说明文字写在用户说明里。',
+    '用户定制头像后立即生效；用户要求退款时弹出确认；用户说话时显示气泡。',
+    '用户点「知道了」后卡片关闭。',
+    '用户名：输入框；普通用户：只读；用户 ID: 数字；总用户: N。',
+    'When the user requests a refund, users select a reason and the dialog closes.',
+    'Release notes ship in May; December builds and the Dec 2026 tag carry no day.',
+    'the version may 5 2026 build',
+    '用户选择座位后高亮；用户希望看到的座位放在最前。',
+    '````md',
+    '```',
+    'user ruling inside a four-backtick fence',
+    '```ts',
+    'user ruling after an info-string line, still inside the fence',
+    '````',
+  ].join('\n');
+  assert.deepEqual(findProvenancePhrasing(text), []);
+});
+
+test('provenance phrasing fails validation with file:line; vendored skills are skipped', async (t) => {
+  const root = await makeTree(t, {
+    ...passingFiles(),
+    'packages/web/AGENTS.md': '# Web rules\n\nPhones first (user ruling).\n',
+    'docs/DESIGN.md': '# Design\n\nThe user approved the paper board.\n',
+    '.agents/skills/modern-web-guidance/guides/a.md': 'Updated 2026-11-10.\n',
+    'docs/other.md': 'The user chose this on 2026-12-06.\n',
+  });
+  const result = validate(root);
+  const provenance = result.failures.filter((f) => f.check === 'provenance');
+  assert.deepEqual(provenance.map((f) => `${f.file}:${f.line}`).sort(), [
+    'docs/DESIGN.md:3',
+    'packages/web/AGENTS.md:3',
+  ]);
+  const cli = runCli(root);
+  assert.equal(cli.status, 1);
+  assert.match(cli.stdout, /provenance: packages\/web\/AGENTS\.md:3: user-ruling/);
+});
+
+test('provenance phrasing keeps exact line numbers after a fenced block', () => {
+  const text = ['# Rules', '```', 'code', '```', '', 'The user chose this.'].join('\n');
+  assert.deepEqual(
+    findProvenancePhrasing(text).map((hit) => [hit.line, hit.id]),
+    [[6, 'user-decision']],
+  );
+});
+
+test('provenance phrasing: a four-space indented backtick run does not open a fence', () => {
+  const text = ['    ```', 'The user chose this.'].join('\n');
+  assert.deepEqual(
+    findProvenancePhrasing(text).map((hit) => [hit.line, hit.id]),
+    [[2, 'user-decision']],
+  );
+});
+
+test('provenance phrasing: per-user hands off only what user-decision and user-ruling report', () => {
+  const ids = (text) => findProvenancePhrasing(text).map((hit) => hit.id);
+  const cases = [
+    ['Seats are square per user ruling.', ['user-ruling']],
+    ['Seats are square per user rulings.', ['user-ruling']],
+    ['Device scope follows user rulings.', ['user-ruling']],
+    ['Per the user requested layout.', ['user-decision']],
+    ['per user has approved the layout', ['user-decision']],
+    ['per users chose', ['user-decision']],
+    ['Seats are square per users ruling.', ['per-user']],
+    ['Per the users ruling, seats are square.', ['per-user']],
+    ['per user  ruling', ['per-user']],
+    ['per user\tsaid', ['per-user']],
+    ['per user\u3000said', ['per-user']],
+    ['per users  approved', ['per-user']],
+    ['per the user chosen layout', ['per-user']],
+    ["per the user's request", ['per-user']],
+  ];
+  for (const [text, expected] of cases) {
+    assert.deepEqual(ids(text), expected, text);
+  }
+});
+
+test('provenance phrasing: every English decision verb matches in both tenses', async () => {
+  const { EN_DECISION_VERBS } = await import('./validate-agent-files.mjs');
+  const hasDecision = (text) =>
+    findProvenancePhrasing(text).some((hit) => hit.id === 'user-decision');
+  for (const verb of EN_DECISION_VERBS) {
+    const [past, participle] = Array.isArray(verb) ? verb : [verb, verb];
+    for (const text of [
+      `The user ${past} square seats.`,
+      `Users ${past} square seats.`,
+      `The user has ${participle} square seats.`,
+      `Users have ${participle} square seats.`,
+      `The user had ${participle} square seats.`,
+    ]) {
+      assert.ok(hasDecision(text), text);
+    }
+  }
+});
+
+test('provenance phrasing: every Chinese remark verb matches with each anchor', async () => {
+  const { ZH_REMARK_VERBS, ZH_RULING_VERBS } = await import('./validate-agent-files.mjs');
+  const hasRemark = (text) =>
+    findProvenancePhrasing(text).some((hit) => hit.id === 'user-remark-zh');
+  for (const prefix of ['', '已', '已经', ' ', ' 已经', '\t', '\u3000', '已 ']) {
+    for (const verb of ZH_REMARK_VERBS) {
+      for (const anchor of ['：', ':', ' 「', '“', '了']) {
+        const text = `用户${prefix}${verb}${anchor}保留方形。`;
+        assert.ok(hasRemark(text), text);
+      }
+    }
+    for (const verb of ZH_RULING_VERBS) {
+      const text = `用户${prefix}${verb}。`;
+      assert.ok(hasRemark(text), text);
+    }
+  }
 });

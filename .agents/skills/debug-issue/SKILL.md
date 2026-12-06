@@ -27,7 +27,7 @@ Do not use this skill when:
 
 Read these before starting Step 2. They are part of this skill, not optional background.
 
-- `references/first-check-map.md` — first-check paths by symptom branch, with the dead paths removed and replaced.
+- `references/first-check-map.md` — first-check paths by symptom branch.
 - `references/session-link-audio.md` — state identity, the realtime link, and the audio-playback lock: one pointer line each in Step 2, full detail here.
 - `references/diagnostic-logging.md` — diagnostic logging rules and cleanup.
 
