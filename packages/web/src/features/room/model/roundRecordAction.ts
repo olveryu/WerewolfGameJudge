@@ -3,7 +3,7 @@
  * the table looks back at during and after the round. Every game renders it through these builders:
  * a key of the action zone's lookup bar, record cell (docs/room-action-zone-design.md §4.3), shown
  * only while the round has a publicly settled record (`hasSettledRecord`, declared by the game).
- * The manual (玩法, 攻略, 笔记) stays in the menu (用户 2026-12-05).
+ * The manual (攻略, 笔记) stays in the menu, as does 玩法 once the round has dealt (用户 2026-12-05).
  */
 
 import type { IoniconName } from '@/components/icons/IonIcon';

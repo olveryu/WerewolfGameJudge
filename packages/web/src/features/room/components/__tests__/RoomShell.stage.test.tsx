@@ -16,6 +16,7 @@ import {
 import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
 import type { RoomBoardStatusModel } from '@/features/room/model/RoomBoardStatus';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
+import { buildGuideAction } from '@/features/room/model/roomGuideAction';
 import type { RoomMenuDirectory } from '@/features/room/model/RoomMenu';
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
 import type { RoomStageHudModel } from '@/features/room/model/RoomStage';
@@ -54,6 +55,7 @@ const EMPTY_STACK: RoomPlayerActionModel = {
 
 const EMPTY_DIRECTORY: RoomMenuDirectory = {
   main: [],
+  guide: buildGuideAction({ testID: TESTIDS.roomGuideButton('drawguess'), onPress: () => {} }),
   manual: [],
   openConfiguration: null,
 };
@@ -481,6 +483,43 @@ describe('RoomShell stage content', () => {
     );
   });
 
+  it('stands the guide in the lookup bar before the round deals and in the menu’s manual after', async () => {
+    const guideTestID = TESTIDS.roomGuideButton('werewolf');
+    const directory: RoomMenuDirectory = {
+      ...EMPTY_DIRECTORY,
+      guide: buildGuideAction({ testID: guideTestID, onPress: vi.fn() }),
+    };
+    const makeRoom = (isLobby: boolean) => (
+      <TestRoomShell
+        model={createRoomShellModel(shellInput({ viewer: viewerFor('seated') }))}
+        content={{
+          kind: 'seats',
+          contextHeader: null,
+          beforeSeatBoard: <p>角色配置</p>,
+          afterSeatBoard: null,
+        }}
+        lobbyAction={isLobby ? { label: '分配角色', occupiedSeats: 2 } : null}
+        directory={directory}
+        leadingExtraActions={null}
+        trailingExtraActions={null}
+        gameOverlays={null}
+      />
+    );
+    const view = render(makeRoom(true));
+    const lookups = screen.getByTestId(TESTIDS.roomActionZoneLookups);
+    expect(within(lookups).getByTestId(guideTestID)).toHaveAccessibleName('玩法');
+    // The guide was the menu's only entry for this viewer: with it in the bar, the menu is empty.
+    expect(screen.queryByTestId(TESTIDS.roomMenuButton)).toBeNull();
+
+    view.unmount();
+    render(makeRoom(false));
+    expect(screen.queryByTestId(TESTIDS.roomActionZoneLookups)).toBeNull();
+    fireEvent.click(screen.getByTestId(TESTIDS.roomMenuButton));
+    const dealtMenu = await screen.findByTestId(TESTIDS.roomMenuSheet);
+    const manual = within(dealtMenu).getByRole('region', { name: '手册' });
+    expect(within(manual).getByTestId(guideTestID)).toHaveTextContent('玩法');
+  });
+
   it('shows the host’s seat task in the action zone and hides the zone during narration', () => {
     const model = (isAudioPlaying: boolean) =>
       createRoomShellModel(
@@ -675,17 +714,11 @@ describe('RoomShell stage content', () => {
         trailingExtraActions={null}
         directory={{
           main: [],
-          manual: [
-            {
-              key: 'guide',
-              label: '玩法',
-              category: 'resource',
-              icon: 'book-outline',
-              testID: TESTIDS.roomGuideButton('drawguess'),
-              opensDialog: true,
-              state: { kind: 'ready', onPress: onOpenGuide },
-            },
-          ],
+          guide: buildGuideAction({
+            testID: TESTIDS.roomGuideButton('drawguess'),
+            onPress: onOpenGuide,
+          }),
+          manual: [],
           openConfiguration: onOpenConfiguration,
         }}
         gameOverlays={null}

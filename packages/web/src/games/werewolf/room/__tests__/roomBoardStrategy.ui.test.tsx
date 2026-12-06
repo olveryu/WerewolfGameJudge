@@ -10,6 +10,9 @@ import {
   type PresetName,
   type RoleId,
 } from '@game-judge/game-engine/games/werewolf/public';
+import { within } from '@testing-library/react';
+
+import { TESTIDS } from '@/testids';
 
 import { actorStep, mountRoomFor, openRoomMenu, pressRoomMenuRow } from './harness';
 
@@ -42,8 +45,12 @@ describe('Werewolf room board strategy', () => {
     expect(findMatchingPresetName(customRoles)).toBeNull();
 
     const view = await mountBoard(customRoles);
+    // Before dealing the guide is a lookup of the action zone, not a menu row.
+    expect(
+      within(view.getByTestId(TESTIDS.roomActionZoneLookups)).getByRole('button', { name: '玩法' }),
+    ).toBeVisible();
     const menu = await openRoomMenu(view);
     expect(menu.queryByRole('button', { name: '攻略' })).not.toBeInTheDocument();
-    expect(menu.getByRole('button', { name: '玩法' })).toBeVisible();
+    expect(menu.queryByRole('button', { name: '玩法' })).not.toBeInTheDocument();
   });
 });

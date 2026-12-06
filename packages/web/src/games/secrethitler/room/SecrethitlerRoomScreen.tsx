@@ -36,6 +36,7 @@ import type { RoomEntryController } from '@/features/room/controllers/useRoomEnt
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { formatSettleCountdown } from '@/features/room/model/formatCountdown';
 import type { RoomBoardStatusModel } from '@/features/room/model/RoomBoardStatus';
+import { buildGuideAction } from '@/features/room/model/roomGuideAction';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -139,17 +140,11 @@ function SecrethitlerRoomContent(
       }
       directory={{
         main: [],
-        manual: [
-          {
-            key: 'guide',
-            label: '玩法',
-            category: 'resource',
-            icon: 'book-outline',
-            testID: TESTIDS.roomGuideButton('secrethitler'),
-            opensDialog: true,
-            state: { kind: 'ready', onPress: () => setInformation('guide') },
-          },
-        ],
+        guide: buildGuideAction({
+          testID: TESTIDS.roomGuideButton('secrethitler'),
+          onPress: () => setInformation('guide'),
+        }),
+        manual: [],
         openConfiguration: isPreGame ? null : () => setInformation('configuration'),
       }}
       content={{

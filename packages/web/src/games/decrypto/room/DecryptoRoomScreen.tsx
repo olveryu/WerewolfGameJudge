@@ -17,6 +17,7 @@ import {
 } from '@/features/room/components/RoomInformationDialog';
 import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
+import { buildGuideAction } from '@/features/room/model/roomGuideAction';
 import type { RoomStageChip } from '@/features/room/model/RoomStage';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
@@ -96,17 +97,11 @@ function DecryptoRoomContent(
       }
       directory={{
         main: [],
-        manual: [
-          {
-            key: 'guide',
-            label: '玩法',
-            category: 'resource',
-            icon: 'book-outline',
-            testID: TESTIDS.roomGuideButton('decrypto'),
-            opensDialog: true,
-            state: { kind: 'ready', onPress: openGuide },
-          },
-        ],
+        guide: buildGuideAction({
+          testID: TESTIDS.roomGuideButton('decrypto'),
+          onPress: openGuide,
+        }),
+        manual: [],
         openConfiguration: isLobby ? null : openConfiguration,
       }}
       content={

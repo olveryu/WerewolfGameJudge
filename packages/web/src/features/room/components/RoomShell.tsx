@@ -190,6 +190,7 @@ export function RoomShell({
    */
   readonly stepHeading: RoomStepHeading | null;
   readonly phaseLabel?: string | null;
+  /** The host's start action while the round has not dealt (the lobby); null once it has. */
   readonly lobbyAction?: { readonly label: string; readonly occupiedSeats: number } | null;
   readonly gameOverlays: ReactNode;
   /** Renders the profile card's game-specific stats section when the model carries gameDetails. */
@@ -254,6 +255,8 @@ export function RoomShell({
     interaction: zoneInteraction,
     step: stepHeading,
     seatHint,
+    // Before the round deals (the lobby: the shell has its start action) the guide is a lookup.
+    guide: lobbyAction === null ? null : directory.guide,
   };
   const { zone, pressKey } = useRoomActionZone(buildRoomActionZone(zoneInput));
   const menu = buildRoomMenu({

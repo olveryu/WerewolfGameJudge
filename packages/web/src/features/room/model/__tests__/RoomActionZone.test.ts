@@ -14,6 +14,7 @@ import {
   type RoomActionZoneInput,
   type RoomZoneInteraction,
 } from '../RoomActionZone';
+import { buildGuideAction, GUIDE_KEY_ID } from '../roomGuideAction';
 import type { LookupCellLabel } from '../roomLookupSlot';
 import { buildViewIdentityButton } from '../RoomPlayerActions';
 import { buildRoundRecordAction, buildRoundRecordHostAction } from '../roundRecordAction';
@@ -68,6 +69,7 @@ function input(overrides: Partial<RoomActionZoneInput> = {}): RoomActionZoneInpu
     interaction: null,
     step: null,
     seatHint: null,
+    guide: null,
     ...overrides,
   };
 }
@@ -457,6 +459,21 @@ describe('buildRoomActionZone', () => {
       expect(keysOf(zoneInput)).toEqual(['player:报名上警:secondary']);
     });
 
+    // 用户 2026-12-05 21:49: before the round deals the guide is a lookup, a gray cell of the bar.
+    it('holds the guide in the lookup bar only while the shell passes it (before the round deals)', () => {
+      const guide = buildGuideAction({ testID: 'guide-button', onPress: press });
+      const lobby = input({ guide, playerActions: playersOf([player('入座')]) });
+      expect(lookupsOf(lobby)).toEqual(['guide:玩法']);
+      expect(keysOf(lobby)).toEqual(['player:入座:secondary']);
+      expect([...listRoomZoneKeyIds(lobby)]).toContain(GUIDE_KEY_ID);
+      // Alone, the guide still makes a zone: the bar is all there is to show.
+      expect(lookupsOf(input({ guide }))).toEqual(['guide:玩法']);
+      // Dealt: the shell passes no guide, so the zone neither shows nor owns it.
+      const dealt = input({ playerActions: playersOf([identity('view-identity')]) });
+      expect(lookupsOf(dealt)).toEqual(['identity:查看身份']);
+      expect([...listRoomZoneKeyIds(dealt)]).not.toContain(GUIDE_KEY_ID);
+    });
+
     // Contract 2: awaited always stands in the upper tier, slot or not.
     it('shows each cell’s short label and reads out a longer action label as its name', () => {
       // SF-B: a cell shows its slot's label of at most four characters (LookupCellLabel); the
@@ -624,6 +641,20 @@ describe('buildRoomActionZone', () => {
           }),
         ),
       ).toHaveLength(4);
+      // A fifth cell cannot share the row: the bar fails fast instead of squeezing it in.
+      expect(() =>
+        buildRoomActionZone(
+          input({
+            playerActions: playersOf([
+              identity('view-identity'),
+              record('sheriff-details', '警长详情', true),
+              review(),
+            ]),
+            hostManagement: { task: null, actions: [lastNight(true)] },
+            guide: buildGuideAction({ testID: 'guide-button', onPress: press }),
+          }),
+        ),
+      ).toThrow('Lookup bar holds more than 4 cells');
       const { icon: _icon, ...iconless } = record('history', '对局记录', true);
       expect(() => buildRoomActionZone(input({ playerActions: playersOf([iconless]) }))).toThrow(
         'Lookup key has no icon',

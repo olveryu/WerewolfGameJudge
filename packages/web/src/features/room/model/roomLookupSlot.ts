@@ -1,15 +1,19 @@
 /**
  * Where a lookup key stands in the action zone's lookup bar (docs/room-action-zone-design.md §4.3):
- * the viewer's own identity card, the round's settled record, the round's review.
+ * the viewer's own identity card, the round's settled record, the round's review, and — before the
+ * round deals — the game's guide (玩法).
  *
  * A slot is branded: only the factories below can make one, and only the shared builders of those
  * keys import them (`buildViewIdentityButton`, `buildRoundRecordAction` /
- * `buildRoundRecordHostAction`, `buildReviewBottomButton`), pinned by the room action contract.
+ * `buildRoundRecordHostAction`, `buildReviewBottomButton`, `buildGuideAction`), pinned by the room action contract.
  * No game writes a slot, so no game decides where a key stands. Each slot carries the short label
  * its cell shows (`LookupCellLabel`), so no label can outgrow its cell.
  */
 
 const LOOKUP_SLOT: unique symbol = Symbol('RoomLookupSlot');
+
+/** The most cells the lookup bar holds: they share one row. */
+export const LOOKUP_BAR_MAX_CELLS = 4;
 
 /** The most characters a lookup cell shows: the lookup bar holds up to four cells in one row. */
 type CellBudget = readonly [0, 0, 0, 0];
@@ -35,7 +39,7 @@ export type LookupCellLabel<S extends string> = string extends S
       ? S
       : never;
 
-export type RoomLookupSlotKind = 'identity' | 'record' | 'review';
+export type RoomLookupSlotKind = 'identity' | 'record' | 'review' | 'guide';
 
 export type RoomLookupSlot = (
   | { readonly kind: 'identity' }
@@ -45,6 +49,7 @@ export type RoomLookupSlot = (
       readonly hasSettledRecord: boolean;
     }
   | { readonly kind: 'review' }
+  | { readonly kind: 'guide' }
 ) & {
   /** What the cell shows; the action's own label, when longer, is the cell's accessible name. */
   readonly label: string;
@@ -64,4 +69,8 @@ export function recordSlot<L extends string>(
 
 export function reviewSlot<L extends string>(label: L & LookupCellLabel<L>): RoomLookupSlot {
   return { kind: 'review', label, [LOOKUP_SLOT]: true };
+}
+
+export function guideSlot<L extends string>(label: L & LookupCellLabel<L>): RoomLookupSlot {
+  return { kind: 'guide', label, [LOOKUP_SLOT]: true };
 }

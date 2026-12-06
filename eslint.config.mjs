@@ -230,6 +230,7 @@ const LOOKUP_SLOT_BUILDERS = [
   'packages/web/src/features/room/model/RoomPlayerActions.ts',
   'packages/web/src/features/room/model/roundRecordAction.ts',
   'packages/web/src/features/room/review/roomReviewActions.ts',
+  'packages/web/src/features/room/model/roomGuideAction.ts',
 ];
 
 const ROOM_ACTION_MODELS = [
@@ -305,9 +306,9 @@ function restrictedImports({
           : [
               {
                 group: ['**/roomLookupSlot'],
-                importNames: ['identitySlot', 'recordSlot', 'reviewSlot'],
+                importNames: ['identitySlot', 'recordSlot', 'reviewSlot', 'guideSlot'],
                 message:
-                  'A lookup slot is set only by its shared constructor (buildViewIdentityButton, buildRoundRecordAction / buildRoundRecordHostAction, buildReviewBottomButton); see docs/room-action-zone-design.md §4.3.',
+                  'A lookup slot is set only by its shared constructor (buildViewIdentityButton, buildRoundRecordAction / buildRoundRecordHostAction, buildReviewBottomButton, buildGuideAction); see docs/room-action-zone-design.md §4.3.',
               },
             ]),
         ...(roomActionModel

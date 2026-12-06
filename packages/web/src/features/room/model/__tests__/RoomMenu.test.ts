@@ -4,6 +4,7 @@ import { TESTIDS } from '@/testids';
 import { hostMovesTask } from '../hostManagementActions';
 import type { RoomAction, RoomActionKind, RoomHostAction, RoomPlayerAction } from '../RoomAction';
 import { listRoomZoneKeyIds, type RoomActionZoneInput } from '../RoomActionZone';
+import { buildGuideAction } from '../roomGuideAction';
 import { buildRoomMenu, isRoomMenuEmpty, type RoomMenuInput } from '../RoomMenu';
 import { buildRoundRecordAction } from '../roundRecordAction';
 
@@ -40,10 +41,17 @@ function entry(key: string): RoomAction {
   return { key, label: key, category: 'resource', state: ready };
 }
 
-/** Builds the menu the way the shell does: from the zone's own key ids. */
+const GUIDE = buildGuideAction({ testID: 'guide', onPress: press });
+
+/**
+ * Builds the menu the way the shell does: from the zone's own key ids, with the guide in the zone
+ * before the round deals.
+ */
 function menuOf(
   overrides: Partial<RoomMenuInput> = {},
-  zone: Pick<RoomActionZoneInput, 'isHidden' | 'interaction'> = {
+  zone: Pick<RoomActionZoneInput, 'isHidden' | 'interaction'> & {
+    readonly isBeforeDeal?: boolean;
+  } = {
     isHidden: false,
     interaction: null,
   },
@@ -53,7 +61,7 @@ function menuOf(
     pendingActionKey: null,
     playerActions: { message: null, progress: null, actions: [], group: null },
     hostManagement: null,
-    directory: { main: [], manual: [], openConfiguration: null },
+    directory: { main: [], guide: GUIDE, manual: [], openConfiguration: null },
     share: { isAllowed: false, reason: null },
     ...overrides,
   } satisfies Omit<RoomMenuInput, 'zoneKeyIds'>;
@@ -69,6 +77,7 @@ function menuOf(
     interaction: zone.interaction,
     step: null,
     seatHint: null,
+    guide: zone.isBeforeDeal === true ? base.directory.guide : null,
   };
   return buildRoomMenu({ ...base, zoneKeyIds: listRoomZoneKeyIds(zoneInput) });
 }
@@ -84,7 +93,20 @@ function outline(menu: ReturnType<typeof buildRoomMenu>) {
 
 describe('buildRoomMenu', () => {
   it('is empty when the room offers nothing outside the zone', () => {
-    expect(isRoomMenuEmpty(menuOf())).toBe(true);
+    expect(
+      isRoomMenuEmpty(menuOf({}, { isHidden: false, interaction: null, isBeforeDeal: true })),
+    ).toBe(true);
+  });
+
+  it('leaves the guide to the lookup bar before the round deals, and heads the manual after', () => {
+    const directory = { main: [], guide: GUIDE, manual: [entry('攻略')], openConfiguration: null };
+    const lobby = { isHidden: false, interaction: null, isBeforeDeal: true };
+    expect(outline(menuOf({ directory }, lobby))).toEqual(['manual: -[攻略]']);
+    expect(outline(menuOf({ directory }))).toEqual(['manual: -[玩法,攻略]']);
+    // Narration hides the zone, yet the zone still owns the guide: the menu never lists it then.
+    expect(outline(menuOf({ directory }, { ...lobby, isHidden: true }))).toEqual([
+      'manual: -[攻略]',
+    ]);
   });
 
   it('orders the sections and keeps identity first among the round’s entries', () => {
@@ -100,7 +122,8 @@ describe('buildRoomMenu', () => {
       },
       directory: {
         main: [entry('建议板子')],
-        manual: [entry('玩法'), entry('攻略')],
+        guide: GUIDE,
+        manual: [entry('攻略')],
         openConfiguration: press,
       },
       share: { isAllowed: true, execute: press },
@@ -149,7 +172,7 @@ describe('buildRoomMenu', () => {
         ],
       },
     });
-    expect(outline(menu)).toEqual(['host: -[音乐设置]']);
+    expect(outline(menu)).toEqual(['manual: -[玩法]', 'host: -[音乐设置]']);
   });
 
   it('lays a host group out under its entry’s label instead of a second level', () => {
@@ -160,7 +183,7 @@ describe('buildRoomMenu', () => {
         group: { actionKey: '昨夜信息', actionKeys: ['昨夜死讯', '完整信息'] },
       },
     });
-    expect(outline(menu)).toEqual(['host: -[授权] 昨夜信息[昨夜死讯,完整信息]']);
+    expect(outline(menu)).toEqual(['manual: -[玩法]', 'host: -[授权] 昨夜信息[昨夜死讯,完整信息]']);
   });
 
   describe('the round’s record (用户 2026-12-05)', () => {
@@ -182,7 +205,8 @@ describe('buildRoomMenu', () => {
     } as const;
     const manual = {
       main: [],
-      manual: [entry('玩法'), entry('攻略'), entry('笔记')],
+      guide: GUIDE,
+      manual: [entry('攻略'), entry('笔记')],
       openConfiguration: null,
     };
 

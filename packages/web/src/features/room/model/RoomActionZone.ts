@@ -5,8 +5,9 @@
  * (docs/room-action-zone-design.md §4.3). The rule reads only declared fields, never a game or a
  * role. The zone has two tiers: above, this step — every pending action and every game action of
  * the current phase, then the host's current task; below, the lookup bar — the keys that declare a
- * lookup slot (the viewer's identity card, the round's settled record, the review), unless the game
- * waits on one of them now. Everything else belongs to the menu.
+ * lookup slot (the viewer's identity card, the round's settled record, the review, and before the
+ * round deals the game's guide), unless the game waits on one of them now. Everything else belongs
+ * to the menu.
  */
 
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
@@ -24,9 +25,14 @@ import {
   type RoomPlayerAction,
   type RoomPlayerStanding,
 } from './RoomAction';
+import { GUIDE_KEY_ID } from './roomGuideAction';
 import type { RoomHostManagementModel } from './RoomHostManagement';
 import { roomInvariantError, type RoomInvariantScope } from './roomInvariant';
-import type { RoomLookupSlot, RoomLookupSlotKind } from './roomLookupSlot';
+import {
+  LOOKUP_BAR_MAX_CELLS,
+  type RoomLookupSlot,
+  type RoomLookupSlotKind,
+} from './roomLookupSlot';
 import type { RoomPlayerActionModel } from './RoomPlayerActions';
 
 /**
@@ -153,6 +159,11 @@ export interface RoomActionZoneInput {
   /** The viewer's current step: the title when the actions are not grouped, and its portrait. */
   readonly step: RoomStepHeading | null;
   readonly seatHint: string | null;
+  /**
+   * The game's guide (`buildGuideAction`) before the round deals: a lookup then. Null once the
+   * round has dealt, when it is the first row of the menu's 手册.
+   */
+  readonly guide: RoomAction | null;
 }
 
 /** The id a player action carries in the zone and the menu. */
@@ -196,6 +207,7 @@ const SLOT_ORDER = {
   identity: 0,
   record: 1,
   review: 2,
+  guide: 3,
 } as const satisfies Record<RoomLookupSlotKind, number>;
 
 export type RoomZoneRowLayout<T> =
@@ -427,7 +439,7 @@ function buildHostSection(input: RoomActionZoneInput): RoomZoneSection | null {
 
 interface LookupCandidate {
   readonly id: string;
-  readonly owner: 'player' | 'host';
+  readonly owner: 'player' | 'host' | 'room';
   readonly action: RoomAction;
   readonly slot: RoomLookupSlot;
 }
@@ -456,13 +468,14 @@ function listLookupCandidates(
   const host = (input.hostManagement === null ? [] : input.hostManagement.actions)
     .filter((action) => !hostKeyIds.has(hostZoneKeyId(action.key)))
     .flatMap((action) => toLookupCandidate(hostZoneKeyId(action.key), 'host', action));
+  const guide = input.guide === null ? [] : toLookupCandidate(GUIDE_KEY_ID, 'room', input.guide);
   // In the record cell the host's own record comes first (昨夜信息｜警长详情).
-  return [...host, ...player];
+  return [...host, ...player, ...guide];
 }
 
 /**
  * The lookup bar: a record shows only once the round has a settled record (each game declares it,
- * the zone filters). One key per slot, the record one per owner, so the bar holds at most four.
+ * the zone filters). One key per slot, the record one per owner, and at most four cells in its row.
  */
 function buildLookups(
   input: RoomActionZoneInput,
@@ -491,6 +504,14 @@ function buildLookups(
     }
     return [toLookupKey(id, action, slot, action.icon, input)];
   });
+  if (shown.length > LOOKUP_BAR_MAX_CELLS) {
+    throw roomInvariantError(
+      `Lookup bar holds more than ${LOOKUP_BAR_MAX_CELLS} cells`,
+      scope,
+      'zone-lookup-overflow',
+      shown.map((key) => key.id),
+    );
+  }
   return arrangeZoneRows(shown, { kind: 'lookup', slotOf: (key) => key.slot }).flat();
 }
 

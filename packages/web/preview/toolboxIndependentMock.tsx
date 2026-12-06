@@ -26,12 +26,14 @@ import { createRoomShellModel } from '@/features/room/model/createRoomShellModel
 import { buildStartGameAction, hostActionTask } from '@/features/room/model/hostManagementActions';
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
 import type { RoomRecord } from '@/features/room/model/RoomDirectory';
+import { buildGuideAction } from '@/features/room/model/roomGuideAction';
 import { ToolboxIdentitySetupDialog } from '@/games/toolbox/config/ToolboxIdentityEditor';
 import type { ToolboxRoomSession } from '@/games/toolbox/model/ToolboxRoomSession';
 import { ToolboxDiceDialog } from '@/games/toolbox/room/ToolboxDiceCup';
 import { ToolboxIdentityViewDialog } from '@/games/toolbox/room/ToolboxIdentityPanel';
 import { ToolboxRoster, type ToolboxRosterMember } from '@/games/toolbox/room/ToolboxRoster';
 import { useToolboxRoomState } from '@/games/toolbox/room/useToolboxRoomState';
+import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
 
 import type { PreviewPopulation } from './previewGames';
@@ -274,7 +276,12 @@ function IndependentToolboxContent(
       model={model}
       stepHeading={null}
       phaseLabel="工具可用"
-      directory={{ main: [], manual: [], openConfiguration: null }}
+      directory={{
+        main: [],
+        guide: buildGuideAction({ testID: TESTIDS.roomGuideButton('toolbox'), onPress: () => {} }),
+        manual: [],
+        openConfiguration: null,
+      }}
       content={{
         kind: 'workspace',
         element: (

@@ -15,6 +15,7 @@ import {
 } from '@/features/room/components/RoomInformationDialog';
 import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
+import { buildGuideAction } from '@/features/room/model/roomGuideAction';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -84,17 +85,11 @@ function StoryRelayRoomContent(
       }
       directory={{
         main: [],
-        manual: [
-          {
-            key: 'guide',
-            label: '玩法',
-            category: 'resource',
-            icon: 'book-outline',
-            testID: TESTIDS.roomGuideButton('storyrelay'),
-            opensDialog: true,
-            state: { kind: 'ready', onPress: openGuide },
-          },
-        ],
+        guide: buildGuideAction({
+          testID: TESTIDS.roomGuideButton('storyrelay'),
+          onPress: openGuide,
+        }),
+        manual: [],
         openConfiguration: isLobby ? null : openConfiguration,
       }}
       content={

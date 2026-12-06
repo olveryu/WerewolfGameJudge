@@ -27,6 +27,7 @@ import {
 import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
+import { buildGuideAction } from '@/features/room/model/roomGuideAction';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -325,17 +326,11 @@ function AvalonRoomContent(
       seatHint={screen.nightZone.seatHint ?? screen.seatPicking.seatHint}
       directory={{
         main: [],
-        manual: [
-          {
-            key: 'guide',
-            label: '玩法',
-            category: 'resource',
-            icon: 'book-outline',
-            testID: TESTIDS.roomGuideButton('avalon'),
-            opensDialog: true,
-            state: { kind: 'ready', onPress: () => setInformation('guide') },
-          },
-        ],
+        guide: buildGuideAction({
+          testID: TESTIDS.roomGuideButton('avalon'),
+          onPress: () => setInformation('guide'),
+        }),
+        manual: [],
         openConfiguration:
           !isPreGame && viewModel !== null ? () => setInformation('configuration') : null,
       }}
