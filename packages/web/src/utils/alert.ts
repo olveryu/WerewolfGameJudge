@@ -2,8 +2,8 @@
  * Global alert queue for the app's single alert dialog (`AlertHost`).
  *
  * An external store: `showAlert` publishes the current alert and `AlertHost` renders it through
- * `useSyncExternalStore`. Every call bumps a generation so a button callback can tell whether its
- * alert was replaced while it ran.
+ * `useSyncExternalStore`. Every call bumps a generation, so a caller can tell whether the alert it
+ * showed is still the current one (`onShown`) and the host closes only the alert a key answered.
  */
 
 import type { DialogKey } from '@/components/DialogKeys';

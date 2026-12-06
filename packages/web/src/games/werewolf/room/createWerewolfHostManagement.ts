@@ -436,11 +436,20 @@ function createPostGameActions(input: WerewolfHostManagementInput): RoomHostActi
   // 先问再看：昨夜信息在竞选还能受影响时提醒一句，终局后这句没有意义。
   const lastNightBody =
     input.roomStatus === GameStatus.Ended ? undefined : '昨夜信息可能影响警长竞选。';
+  // Once last night's info is confirmed, viewing it sends nothing, so the key is a plain view key;
+  // before that, its acknowledgement confirms it on the key (a command key reading the flight).
+  const lastNightViewAction = (
+    descriptor: RoomHostActionDescriptor,
+    onPress: (actionKey: string) => void,
+  ): RoomHostAction =>
+    input.panelFlow.lastNightInfoConfirmed
+      ? buildEnabledHostAction(descriptor, () => onPress(descriptor.key))
+      : buildCommandHostAction(descriptor, input.flight, onPress);
   const announcementActions: RoomHostAction[] =
     input.announcements.length === 0
       ? []
       : [
-          buildCommandHostAction(
+          lastNightViewAction(
             {
               key: 'last-night-deaths',
               label: '查看昨夜死讯',
@@ -449,7 +458,6 @@ function createPostGameActions(input: WerewolfHostManagementInput): RoomHostActi
               testID: TESTIDS.lastNightDeathsButton,
               confirmation: viewConfirmation('查看昨夜死讯', lastNightBody),
             },
-            input.flight,
             input.onLastNightDeaths,
           ),
           ...input.announcements.map((announcement) =>
@@ -468,7 +476,7 @@ function createPostGameActions(input: WerewolfHostManagementInput): RoomHostActi
         ];
   return [
     buildReviewHostAction(review),
-    buildCommandHostAction(
+    lastNightViewAction(
       {
         key: PANEL_FLOW_ACTION_KEYS.lastNightInfo,
         label: '查看昨夜信息',
@@ -477,7 +485,6 @@ function createPostGameActions(input: WerewolfHostManagementInput): RoomHostActi
         testID: TESTIDS.lastNightInfoButton,
         confirmation: viewConfirmation('查看昨夜信息', lastNightBody),
       },
-      input.flight,
       input.onLastNightInfo,
     ),
     input.panelFlow.lastNightInfoConfirmed

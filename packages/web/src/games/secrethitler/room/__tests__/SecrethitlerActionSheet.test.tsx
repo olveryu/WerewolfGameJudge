@@ -19,15 +19,13 @@ import { useSecrethitlerNightInteraction } from '../hooks/useSecrethitlerNightIn
 import { SecrethitlerActionSheet } from '../SecrethitlerActionSheet';
 
 const states = buildSecrethitlerPhaseStates();
-async function pressAlertConfirm(): Promise<void> {
+function pressAlertConfirm(): void {
   const body = alertStore.getSnapshot()?.body;
   if (body?.kind !== 'keys' || body.keys.confirm === undefined) {
     throw new Error('Missing alert confirm key');
   }
   const { confirm } = body.keys;
-  await act(async () => {
-    await confirm.onPress();
-  });
+  act(() => confirm.onPress());
 }
 
 async function confirmLabeled(label: string): Promise<void> {
@@ -35,7 +33,7 @@ async function confirmLabeled(label: string): Promise<void> {
     title: `${label}？`,
     body: { kind: 'keys', keys: { dismiss: { label: '取消' }, confirm: { label: '确定' } } },
   });
-  await pressAlertConfirm();
+  pressAlertConfirm();
 }
 
 afterEach(() => {

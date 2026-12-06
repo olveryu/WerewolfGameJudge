@@ -633,6 +633,17 @@ describe('createWerewolfHostManagement', () => {
       }),
     ).actions.find((entry) => entry.key === 'last-night-info');
     expect(busy?.state).toEqual({ kind: 'busy' });
+
+    // Confirmed: viewing sends nothing, so another command in flight does not block it.
+    const confirmed = createWerewolfHostManagement(
+      createInput({
+        roomStatus: GameStatus.Day,
+        onLastNightInfo,
+        panelFlow: { lastNightInfoConfirmed: true },
+        flight: { isSubmitting: true, pendingActionKey: 'other' },
+      }),
+    ).actions.find((entry) => entry.key === 'last-night-info');
+    expect(confirmed?.state.kind).toBe('ready');
   });
 
   it.each([GameStatus.Day, GameStatus.Ended])(
