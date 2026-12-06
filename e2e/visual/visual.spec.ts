@@ -21,7 +21,7 @@ import { ConfigPage } from '../pages/ConfigPage';
 import { FibRoomPage } from '../pages/FibRoomPage';
 import { HomePage } from '../pages/HomePage';
 import { RoomPage } from '../pages/RoomPage';
-import { expectAvatarShapes } from './avatarShapeProbe';
+import { expectAvatarImagesDecoded, expectAvatarShapes } from './avatarShapeProbe';
 import {
   avalonEndedFixture,
   avalonNominationFixture,
@@ -54,9 +54,10 @@ import {
  * change updates its baselines in the same pull request
  * (`pnpm run e2e:visual:update`).
  *
- * Anything drawn from random data is hidden: avatars (seeded by a random
- * anonymous user id) and toasts by the screenshot stylesheet, the room title
- * (random room code) by a mask. Screens whose
+ * Anything drawn from random data is stabilised: the wolf-paw fallback avatar's
+ * tint (seeded by the random anonymous user id) is pinned and toasts are hidden
+ * by the screenshot stylesheet, the room title (random room code) is masked;
+ * every avatar is otherwise compared as drawn. Screens whose
  * content is random in a real game (dealt roles, words, draws) are drawn from
  * fixed fixtures instead: the gacha result on its bench page, room screens from
  * engine-built states served over the room socket (`room-fixtures.ts`).
@@ -108,7 +109,7 @@ function randomRegions(page: Page): Locator[] {
   return [page.getByTestId(TESTIDS.roomHeaderTitle)];
 }
 
-/** Hides what varies run to run on app pages: avatars and transient toasts (see the file). */
+/** Stabilises what varies run to run on app pages: the fallback avatar's tint, toasts (see the file). */
 const APP_PAGE_SCREENSHOT_STYLE = path.join(__dirname, 'app-page-screenshot.css');
 
 /**
@@ -128,6 +129,7 @@ async function expectPage(
   { avatars = false, scrollDriven = false, frozen = false } = {},
 ): Promise<void> {
   await expectAvatarShapes(page, avatars);
+  await expectAvatarImagesDecoded(page);
   await expect(page).toHaveScreenshot(`${name}.png`, {
     fullPage: true,
     mask: randomRegions(page),
