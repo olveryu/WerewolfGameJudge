@@ -186,13 +186,6 @@ export async function expectAvatarShapes(page: Page, expectAvatars: boolean): Pr
   }).toPass({ timeout: AVATAR_SETTLE_TIMEOUT_MS });
 }
 
-declare global {
-  interface Window {
-    /** Sources the avatar art wait is still decoding, read by its Node-side timeout message. */
-    __visualPendingAvatarArt?: Set<string>;
-  }
-}
-
 /** Avatar artwork that did not decode: failed or refused request, or undecodable file. */
 interface BrokenAvatarArt {
   readonly src: string;
@@ -208,27 +201,23 @@ interface BrokenAvatarArt {
  * asset drawn through `mask-image`, which paints nothing until it arrives). The screenshot's own
  * stability check cannot tell still-missing art from a blank frame. `expectAvatars`, as in
  * `expectAvatarShapes`, first waits for the page to show at least one avatar, so the wait cannot
- * pass on a page whose avatars have not mounted yet.
+ * pass on a page whose avatars have not mounted yet. Two waits, each up to the settle timeout:
+ * avatars mounted, then every artwork decoded.
  */
 export async function expectAvatarArtDecoded(page: Page, expectAvatars: boolean): Promise<void> {
-  await expect(async () => {
-    const state = await page.evaluate(() => ({
-      avatars: document.querySelectorAll('.avatar').length,
-      loading: [...document.querySelectorAll<HTMLImageElement>('img.avatar')]
-        .filter((image) => !image.complete)
-        .map((image) => image.src),
-    }));
-    // Counts mounted avatars in any state: the art wait needs them in the DOM, not at rest
-    // (the shape probe counts only measurable, resting ones).
-    if (expectAvatars) expect(state.avatars, 'avatars mounted on the page').toBeGreaterThan(0);
-    expect(state.loading, 'avatar images still loading').toEqual([]);
-  }).toPass({ timeout: AVATAR_SETTLE_TIMEOUT_MS });
-  // The time limit runs in Node, not in the page: specs that freeze the page clock
-  // (`page.clock.install` + `pauseAt`, e.g. the drawguess countdown) stop page timers, so a
-  // page-side `setTimeout` would never fire and a stuck decode would surface only as the
-  // generic test timeout without the url. The page records what is still pending so the Node
-  // timeout can name it.
-  const decoding = page.evaluate(async () => {
+  if (expectAvatars) {
+    await expect
+      .poll(() => page.evaluate(() => document.querySelectorAll('.avatar').length), {
+        message: 'avatars mounted on the page',
+        timeout: AVATAR_SETTLE_TIMEOUT_MS,
+      })
+      .toBeGreaterThan(0);
+  }
+  // The page starts every decode and keeps the sources still pending; Node polls them. Polling
+  // runs on Node's clock, so specs that freeze the page clock (`page.clock.install` + `pauseAt`,
+  // e.g. the drawguess countdown) cannot stall the time limit, and a timeout reports the last
+  // pending urls. `decode()` also waits for an image that is still loading.
+  const art = await page.evaluateHandle(() => {
     const maskUrls = new Set<string>();
     for (const mark of document.querySelectorAll('.avatar-fallback-mark')) {
       const value = getComputedStyle(mark).maskImage;
@@ -238,7 +227,7 @@ export async function expectAvatarArtDecoded(page: Page, expectAvatars: boolean)
       }
       maskUrls.add(match[1]);
     }
-    const art = [
+    const sources = [
       ...[...document.querySelectorAll<HTMLImageElement>('img.avatar')].map((image) => ({
         src: image.src,
         image,
@@ -253,50 +242,29 @@ export async function expectAvatarArtDecoded(page: Page, expectAvatars: boolean)
         return { src, image };
       }),
     ];
-    const pending = new Set(art.map(({ src }) => src));
-    window.__visualPendingAvatarArt = pending;
-    const outcomes = await Promise.all(
-      art.map(async ({ src, image }) => {
-        try {
-          await image.decode();
-          return null;
-        } catch (error) {
-          return { src, error: String(error) };
-        } finally {
+    const pending = new Set(sources.map(({ src }) => src));
+    const broken: { src: string; error: string }[] = [];
+    for (const { src, image } of sources) {
+      image.decode().then(
+        () => pending.delete(src),
+        (error: unknown) => {
+          broken.push({ src, error: String(error) });
           pending.delete(src);
-        }
-      }),
-    );
-    return outcomes.filter((outcome) => outcome !== null);
+        },
+      );
+    }
+    return { pending, broken };
   });
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      void page
-        .evaluate(() => {
-          const pending = window.__visualPendingAvatarArt;
-          if (pending === undefined) throw new Error('avatar art wait never started in the page');
-          return [...pending];
-        })
-        .then(
-          (stuck) =>
-            reject(
-              new Error(
-                `avatar artwork not decoded within ${AVATAR_SETTLE_TIMEOUT_MS} ms: ${stuck.join(', ')}`,
-              ),
-            ),
-          reject,
-        );
-    }, AVATAR_SETTLE_TIMEOUT_MS);
-  });
-  // The race's loser is abandoned: after a timeout the page evaluate may still settle (or reject
-  // when the page closes) with nobody awaiting it; its outcome is already reported by the winner.
-  decoding.catch(() => undefined);
-  let broken: readonly BrokenAvatarArt[];
   try {
-    broken = await Promise.race([decoding, timeout]);
+    await expect
+      .poll(() => art.evaluate(({ pending }) => [...pending]), {
+        message: `avatar artwork still decoding after ${AVATAR_SETTLE_TIMEOUT_MS} ms`,
+        timeout: AVATAR_SETTLE_TIMEOUT_MS,
+      })
+      .toEqual([]);
+    const broken: readonly BrokenAvatarArt[] = await art.evaluate(({ broken }) => broken);
+    expect(broken, 'avatar artwork that did not decode').toEqual([]);
   } finally {
-    clearTimeout(timer);
+    await art.dispose();
   }
-  expect(broken, 'avatar artwork that did not decode').toEqual([]);
 }

@@ -14,6 +14,7 @@
  *   anonymous sign-in's 登录成功; whether one is still on screen at the capture is timing.
  */
 .avatar-fallback-mark {
+  /* Any fixed colour works; this one is taken from the tint palette. */
   --avatar-tint: #2c3e50 !important;
 }
 
