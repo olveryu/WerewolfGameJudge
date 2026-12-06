@@ -445,11 +445,19 @@ test('provenance phrasing: a four-space indented backtick run does not open a fe
 });
 
 test('provenance phrasing: every Chinese remark verb matches with each anchor', async () => {
-  const { ZH_REMARK_VERBS } = await import('./validate-agent-files.mjs');
-  for (const verb of ZH_REMARK_VERBS) {
-    for (const anchor of ['：', '「', '了']) {
-      const ids = findProvenancePhrasing(`用户${verb}${anchor}保留方形。`).map((hit) => hit.id);
-      assert.ok(ids.includes('user-remark-zh'), `用户${verb}${anchor}`);
+  const { ZH_REMARK_VERBS, ZH_RULING_VERBS } = await import('./validate-agent-files.mjs');
+  const hasRemark = (text) =>
+    findProvenancePhrasing(text).some((hit) => hit.id === 'user-remark-zh');
+  for (const prefix of ['', '已']) {
+    for (const verb of ZH_REMARK_VERBS) {
+      for (const anchor of ['：', ':', ' 「', '“', '了']) {
+        const text = `用户${prefix}${verb}${anchor}保留方形。`;
+        assert.ok(hasRemark(text), text);
+      }
+    }
+    for (const verb of ZH_RULING_VERBS) {
+      const text = `用户${prefix}${verb}。`;
+      assert.ok(hasRemark(text), text);
     }
   }
 });

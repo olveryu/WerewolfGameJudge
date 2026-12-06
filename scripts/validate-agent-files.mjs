@@ -100,13 +100,17 @@ export const VENDORED_SKILL_DIRS = ['.agents/skills/modern-web-guidance/'];
 // instructions in the present tense ("ask the user to confirm", "once
 // the user confirms") do not match. The English decision verbs match in
 // the past and present-perfect tenses. Chinese remarks match the word for
-// "user" followed by one verb from ZH_REMARK_VERBS and then a colon, a
-// quotation mark, or the completed-action particle; the word for "user"
-// followed by a colon and a quotation mark (spaces allowed between them);
-// or a ruling verb (拍板, 裁定) on its own. Labels that start with the
-// word for "user" (a user-name field, a regular-user role) stay allowed.
-// UI prose that uses those verbs in the past tense also matches; describe
-// UI behaviour in the present tense instead.
+// "user", an optional 已, and then either a verb from ZH_REMARK_VERBS
+// followed by a colon (full- or half-width), an opening quotation mark
+// (「 or “; spaces allowed before it), or the completed-action particle 了,
+// or a verb from ZH_RULING_VERBS on its own. They also match the word for
+// "user" followed by a colon and an opening quotation mark (spaces allowed
+// between them). Labels that start with the word for "user" (a user-name
+// field, a regular-user role) stay allowed. UI prose that uses those verbs
+// in the past tense, or that quotes a button label after one of them,
+// also matches: describe UI behaviour in the present tense and put button
+// labels in inline code.
+export const ZH_RULING_VERBS = ['拍板', '裁定'];
 export const ZH_REMARK_VERBS = [
   '原话',
   '表示',
@@ -119,14 +123,13 @@ export const ZH_REMARK_VERBS = [
   '改判',
   '否决',
   '同意',
-  '拍板',
-  '裁定',
+  ...ZH_RULING_VERBS,
   '说',
   '定',
   '选',
 ];
 const ZH_REMARK_PATTERN = new RegExp(
-  `用户(?:已)?(?:${ZH_REMARK_VERBS.join('|')})(?:\\s*[:：「“]|了)|用户[:：]\\s*[「“]|用户(?:拍板|裁定)`,
+  `用户(?:已)?(?:(?:${ZH_REMARK_VERBS.join('|')})(?:\\s*[:：「“]|了)|${ZH_RULING_VERBS.join('|')})|用户[:：]\\s*[「“]`,
 );
 
 export const PROVENANCE_PATTERNS = [
