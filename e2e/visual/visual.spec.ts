@@ -41,7 +41,7 @@ import {
   undercoverViewingFixture,
   werewolfAvengerViewingFixture,
   werewolfEndedFixture,
-  werewolfMaskedManDayFixture,
+  werewolfMaskedManEndedFixture,
   werewolfSeerChoosingFixture,
   werewolfSeerResultFixture,
   werewolfSheriffEndedFixture,
@@ -501,13 +501,13 @@ appTest.describe('Visual — fixed-state rooms', () => {
     await expectPage(page, 'werewolf-sheriff-vote-dialog', { avatars: true });
   });
 
-  // The masked man's 查看负伤状态 by day: a tonal key of the upper tier (用户 2026-12-05).
-  appTest('werewolf day, personal view', async ({ app }) => {
-    await enterWerewolfFixtureRoom(app.page, werewolfMaskedManDayFixture());
+  // The masked man's 查看负伤状态 once ended: a secondary key of the upper tier (用户 2026-12-05).
+  appTest('werewolf ended, personal view', async ({ app }) => {
+    await enterWerewolfFixtureRoom(app.page, werewolfMaskedManEndedFixture());
     await expect(
       new RoomPage(app.page).actionZone.getByTestId(TESTIDS.personalDaytimeViewButton('maskedMan')),
     ).toBeVisible();
-    await expectPage(app.page, 'werewolf-day-personal-view', { avatars: true });
+    await expectPage(app.page, 'werewolf-ended-personal-view', { avatars: true });
   });
 
   appTest('werewolf ended', async ({ app }) => {

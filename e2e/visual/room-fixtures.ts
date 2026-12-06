@@ -376,27 +376,6 @@ export function werewolfEndedFixture(
 }
 
 /**
- * Werewolf, twelve seats (预女猎白 with the masked man in a villager's chair, at the host's seat),
- * the day after a real first night with its deaths published: the masked man's 查看负伤状态 is on
- * the host's hand (用户 2026-12-05: an upper-tier key, tonal by day).
- */
-export function werewolfMaskedManDayFixture(): RoomFixture {
-  const roles = [...werewolfPresetRoles('预女猎白')];
-  const villagerSeat = roles.indexOf('villager');
-  if (villagerSeat < 0) throw new Error('[FAIL-FAST] 预女猎白 has no villager');
-  roles.splice(villagerSeat, 1);
-  const settled = playBoardNight(['maskedMan', ...roles]);
-  const state: GameState = {
-    ...settled,
-    status: GameStatus.Day,
-    lastNightInfoConfirmed: true,
-    isAudioPlaying: false,
-    pendingAudioEffects: [],
-  };
-  return { state, identity: WEREWOLF_IDENTITY, countdownCaptureAtMs: null };
-}
-
-/**
  * 预女猎白 with the sheriff election on, after a quiet first night (nobody dies) and its
  * announcements, so the day opens on the election's registration.
  */
@@ -462,12 +441,16 @@ export function werewolfSheriffEndedFixture(): RoomFixture {
       `seat ${seat} votes`,
     );
   }
+  settleWerewolfSheriffElection(game);
+  return werewolfEndedFixture(3, game.getGameState());
+}
+
+/** Runs out each settle countdown until the election completes. */
+function settleWerewolfSheriffElection(game: EngineGame): void {
   for (let settle = 0; settle < 4; settle += 1) {
     const election = game.getGameState().sheriffElection;
     if (election === undefined) throw new Error('[FAIL-FAST] The sheriff election vanished');
-    if (election.phase === 'completed') {
-      return werewolfEndedFixture(3, game.getGameState());
-    }
+    if (election.phase === 'completed') return;
     if (!('deadline' in election) || election.deadline === undefined) {
       throw new Error(`[FAIL-FAST] Sheriff election ${election.phase} has no countdown to run out`);
     }
@@ -477,6 +460,20 @@ export function werewolfSheriffEndedFixture(): RoomFixture {
     finishWerewolfNarration(game);
   }
   throw new Error('[FAIL-FAST] The sheriff election did not complete');
+}
+
+/**
+ * Werewolf, twelve seats (预女猎白 with the masked man in a villager's chair, at the host's seat),
+ * ended at step 3 after a real first night: the masked man's 查看负伤状态 is a key of the upper
+ * tier, a plain secondary key once ended (用户 2026-12-05). A werewolf day exists only while the
+ * sheriff election runs, and the election's own keys stand in the zone then.
+ */
+export function werewolfMaskedManEndedFixture(): RoomFixture {
+  const roles = [...werewolfPresetRoles('预女猎白')];
+  const villagerSeat = roles.indexOf('villager');
+  if (villagerSeat < 0) throw new Error('[FAIL-FAST] 预女猎白 has no villager');
+  roles.splice(villagerSeat, 1);
+  return werewolfEndedFixture(3, playBoardNight(['maskedMan', ...roles]));
 }
 
 /** The room code and host user id `buildSecrethitlerTestLobby` uses (see its source). */
