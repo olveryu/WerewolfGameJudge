@@ -110,8 +110,24 @@ const GALLERY_BLOCKS = [
   'num-pad',
   'text-field',
   'check-radio',
+  'disclosure',
   'overlay',
 ] as const;
+
+/** Opens every closed fold (`Disclosure`) inside `scope`, one summary press each. */
+async function openEveryFold(scope: Locator): Promise<void> {
+  const summaries = scope.getByTestId(TESTIDS.disclosureSummary);
+  const isOpen = (summary: Locator) =>
+    summary.evaluate((element) => element.parentElement?.hasAttribute('open') === true);
+  const count = await summaries.count();
+  expect(count).toBeGreaterThan(0);
+  for (let index = 0; index < count; index += 1) {
+    const summary = summaries.nth(index);
+    if (await isOpen(summary)) continue;
+    await summary.click();
+    await expect.poll(() => isOpen(summary)).toBe(true);
+  }
+}
 
 /**
  * Masks for values drawn from random data on an app page: the room title carries the code, the
@@ -281,6 +297,13 @@ test.describe('Visual — UI gallery', () => {
       await expect(page).toHaveScreenshot(`gallery-overlay-${overlay}.png`);
     });
   }
+
+  // Every fold of the disclosure block opened (the block shot above is the closed state).
+  test('gallery block disclosure, opened', async ({ page }) => {
+    const block = page.getByTestId(TESTIDS.uiGalleryBlock('disclosure'));
+    await openEveryFold(block);
+    await expect(block).toHaveScreenshot('gallery-disclosure-open.png');
+  });
 
   for (const target of ['button-primary', 'button-secondary', 'icon-button'] as const) {
     test(`gallery ${target} hover and keyboard focus`, async ({ page }) => {
@@ -761,6 +784,79 @@ appTest.describe('Visual — fixed-state rooms', () => {
   appTest('drawguess answering', async ({ app }) => {
     await enterFixtureRoom(app.page, 'drawguess', drawGuessAnsweringFixture());
     await expectPage(app.page, 'drawguess-answering', { avatars: true });
+  });
+});
+
+/**
+ * Rules at 390px (shared GameRules): a room's rules dialog (werewolf opens on 本局, then the
+ * four-stage loop of 快速上手; avalon), a long rules page in both tabs, the toolbox's one page.
+ */
+appTest.describe('Visual — rules', () => {
+  appTest('werewolf room rules, 本局 and 快速上手', async ({ app }) => {
+    const { page } = app;
+    await enterWerewolfNightFixtureRoom(page, werewolfTwelveSeatNightFixture());
+    await new RoomPage(page).clickRoomAction(TESTIDS.roomEncyclopediaButton);
+    const roomTab = page.getByTestId(TESTIDS.gameRulesTab('room'));
+    await expect(roomTab).toHaveAttribute('aria-selected', 'true');
+    await expectPage(page, 'werewolf-room-rules-room');
+    await page.getByTestId(TESTIDS.gameRulesTab('play')).click();
+    await expect(page.getByTestId(TESTIDS.gameRulesTab('play'))).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expectPage(page, 'werewolf-room-rules-quickstart');
+  });
+
+  appTest('avalon room rules', async ({ app }) => {
+    const { page } = app;
+    const room = await enterFixtureRoom(page, 'avalon', avalonNominationFixture());
+    await room.clickRoomAction(TESTIDS.roomGuideButton('avalon'));
+    await expect(page.getByTestId(TESTIDS.gameRulesTab('play'))).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expectPage(page, 'avalon-room-rules');
+  });
+
+  appTest('secret hitler rules page, both tabs', async ({ app }) => {
+    const { page } = app;
+    await gotoWithRetry(page, '/game/secrethitler/guide');
+    await expect(page.getByTestId(TESTIDS.gameGuideHeading)).toBeVisible();
+    await expectPage(page, 'secrethitler-rules-quickstart');
+    await page.getByTestId(TESTIDS.gameRulesTab('full')).click();
+    await expect(page.getByTestId(TESTIDS.gameRulesTab('full'))).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expectPage(page, 'secrethitler-rules-full');
+  });
+
+  appTest('toolbox rules page, no tabs', async ({ app }) => {
+    const { page } = app;
+    await gotoWithRetry(page, '/game/toolbox/guide');
+    await expect(page.getByTestId(TESTIDS.gameGuideHeading)).toBeVisible();
+    await expect(page.getByTestId(TESTIDS.gameRulesTab('full'))).toHaveCount(0);
+    await expectPage(page, 'toolbox-rules');
+  });
+});
+
+/**
+ * A board's strategy, folded and opened. The panel scrolls inside itself, so the window is tall
+ * enough to show the opened guide whole; the width stays 390px.
+ */
+appTest.describe('Visual — board strategy', () => {
+  appTest.use({ viewport: { width: 390, height: 2400 } });
+
+  appTest('werewolf board strategy, folded and opened', async ({ app }) => {
+    const { page } = app;
+    await startRoomCreation(page, 'werewolf');
+    const boardPicker = new BoardPickerPage(page);
+    await boardPicker.waitForReady();
+    const strategy = await boardPicker.openStrategy('预女猎白');
+    await expectPage(page, 'werewolf-board-strategy-folded');
+    await openEveryFold(strategy);
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'werewolf-board-strategy-opened');
   });
 });
 

@@ -338,6 +338,7 @@ function PlacedTabBar({
 
 interface PanelSubpageProps {
   readonly title: string;
+  readonly testId?: string;
   /**
    * What leaving this subpage loses (its own form, a save in flight), or `null`. Back and Escape
    * ask or hold for it (`closeUnlessUnsaved`), and so does the whole panel's close: it is declared
@@ -371,6 +372,7 @@ function PlacedSubpage({
   host,
   parent,
   title,
+  testId,
   unsavedChanges,
   onBack,
   footer,
@@ -436,6 +438,7 @@ function PlacedSubpage({
     <section
       className="panel-subpage"
       aria-labelledby={titleId}
+      data-testid={testId}
       hidden={!isOnTop}
       data-uncovered={wasCovered}
     >
@@ -478,6 +481,7 @@ function PlacedSubpage({
 export function PanelOrSubpage({
   open,
   title,
+  testId,
   height,
   unsavedChanges,
   onClose,
@@ -488,6 +492,8 @@ export function PanelOrSubpage({
 }: {
   readonly open: boolean;
   readonly title: string;
+  /** On the panel, or on the subpage section inside a panel. */
+  readonly testId?: string;
   readonly height: SheetHeight;
   readonly unsavedChanges: UnsavedChanges | null;
   readonly onClose: () => void;
@@ -502,6 +508,7 @@ export function PanelOrSubpage({
       <PanelDialog
         open={open}
         title={title}
+        testId={testId}
         height={height}
         unsavedChanges={unsavedChanges}
         onClose={onClose}
@@ -517,6 +524,7 @@ export function PanelOrSubpage({
     <SubpageWhileOpen
       open={open}
       title={title}
+      testId={testId}
       unsavedChanges={unsavedChanges}
       onBack={onClose}
       onExitComplete={onExitComplete}

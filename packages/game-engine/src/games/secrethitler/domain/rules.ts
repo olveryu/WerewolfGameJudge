@@ -128,7 +128,10 @@ export function getKnownFascistSeats(
 export function getSecrethitlerNightParticipants(state: SecrethitlerState): readonly number[] {
   return Object.entries(state.identities)
     .filter(
-      ([, role]) => role === 'fascist' || (role === 'hitler' && state.config.numberOfPlayers <= 6),
+      ([, role]) =>
+        role === 'fascist' ||
+        (role === 'hitler' &&
+          state.config.numberOfPlayers <= SECRETHITLER_HITLER_KNOWS_MAX_PLAYERS),
     )
     .map(([seat]) => Number(seat));
 }

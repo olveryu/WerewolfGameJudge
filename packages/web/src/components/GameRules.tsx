@@ -120,58 +120,73 @@ function requireText(gameType: GameType, what: string, text: string): void {
 
 /**
  * Checks a game's rules where they are declared (module load), so a broken doc stops the build and
- * every test that imports it: texts are non-empty and the keys the layout renders by are unique.
+ * every test that imports it: every text the layout draws is non-empty, and the keys it renders by
+ * are unique.
  */
 export function defineGameRules<const Doc extends GameRulesDoc>(doc: Doc): Doc {
   const { gameType } = doc;
-  for (const [what, text] of [
-    ['title', doc.title],
-    ['heading', doc.heading],
-    ['intro', doc.intro],
-  ] as const) {
-    requireText(gameType, what, text);
+  const text = (what: string, value: string) => requireText(gameType, what, value);
+  text('title', doc.title);
+  text('heading', doc.heading);
+  text('intro', doc.intro);
+  for (const fact of doc.facts) {
+    text('fact label', fact.label);
+    text(`value of fact 「${fact.label}」`, fact.value);
   }
   requireUnique(
     gameType,
     'fact',
     doc.facts.map((fact) => fact.label),
   );
-  requireUnique(
-    gameType,
-    'section',
-    doc.sections.map((section) => section.title),
-  );
   for (const section of doc.sections) {
+    text('section title', section.title);
     if (section.items.length === 0) fail(gameType, `no rule in 「${section.title}」`);
+    for (const item of section.items) {
+      text(`rule title in 「${section.title}」`, item.title);
+      text(`rule 「${item.title}」`, item.description);
+    }
     requireUnique(
       gameType,
       `rule in 「${section.title}」`,
       section.items.map((item) => item.title),
     );
-    for (const item of section.items)
-      requireText(gameType, `rule 「${item.title}」`, item.description);
   }
+  requireUnique(
+    gameType,
+    'section',
+    doc.sections.map((section) => section.title),
+  );
+  for (const notice of doc.notices) text('notice', notice);
   requireUnique(gameType, 'notice', doc.notices);
   if (doc.quickStart !== null) {
     const { flow, perspectives } = doc.quickStart;
+    for (const node of flow.nodes) {
+      text('flow stage title', node.title);
+      text(`note of flow stage 「${node.title}」`, node.note);
+    }
     requireUnique(
       gameType,
       'flow stage',
       flow.nodes.map((node) => node.title),
     );
-    requireText(gameType, 'flow loop', flow.loop);
-    requireUnique(
-      gameType,
-      'perspective',
-      perspectives.map((seat) => seat.title),
-    );
+    text('flow loop', flow.loop);
     for (const seat of perspectives) {
+      text('perspective title', seat.title);
+      for (const [label, row] of seat.rows) {
+        text(`row label of 「${seat.title}」`, label);
+        text(`row 「${label}」 of 「${seat.title}」`, row);
+      }
       requireUnique(
         gameType,
         `row of 「${seat.title}」`,
         seat.rows.map(([label]) => label),
       );
     }
+    requireUnique(
+      gameType,
+      'perspective',
+      perspectives.map((seat) => seat.title),
+    );
   }
   return doc;
 }

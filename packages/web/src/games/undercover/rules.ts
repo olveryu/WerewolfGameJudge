@@ -11,6 +11,7 @@ import undercoverArt from '@/assets/game-art/undercover.webp';
 import { defineGameRules, formatRange } from '@/components/GameRules';
 
 import { getRolePortrait } from './assets/roleAvatars';
+import { UNDERCOVER_ROLE_DESCRIPTIONS } from './room/components/UndercoverRoleCardAdapter';
 
 /** 人数配置：分档表渲染，档位起止由上一档上限递推，与引擎查表同源。 */
 function formatUndercoverTiers(): string {
@@ -78,18 +79,17 @@ export const UNDERCOVER_RULES = defineGameRules({
         {
           icon: 'people-outline',
           title: '平民',
-          description: '与其他平民拿到相同的词，词卡不显示所属阵营。找出拿到不同词语的玩家。',
+          description: UNDERCOVER_ROLE_DESCRIPTIONS.civilian.instruction,
         },
         {
           icon: 'search-outline',
           title: '卧底',
-          description:
-            '拿到与平民相关但不同的词，词卡同样不显示所属阵营。通过描述判断局势，避免被投出。',
+          description: UNDERCOVER_ROLE_DESCRIPTIONS.undercover.instruction,
         },
         {
           icon: 'document-outline',
           title: '白板（可选）',
-          description: '没有词语，但知道自己是白板。根据其他人的描述寻找线索，争取留到最后。',
+          description: UNDERCOVER_ROLE_DESCRIPTIONS.blank.instruction,
         },
       ],
     },
@@ -127,17 +127,17 @@ export const UNDERCOVER_RULES = defineGameRules({
         {
           icon: 'document-outline',
           title: '白板独赢',
-          description: `白板存活且场上只剩 ${UNDERCOVER_BLANK_WIN_TOTAL_SURVIVORS} 人时，白板独赢。白板仍在且超过 ${UNDERCOVER_BLANK_WIN_TOTAL_SURVIVORS} 人时，继续游戏。`,
+          description: UNDERCOVER_ROLE_DESCRIPTIONS.blank.winCondition,
         },
         {
           icon: 'people-outline',
           title: '平民获胜',
-          description: '没有存活白板，且卧底全部出局。',
+          description: UNDERCOVER_ROLE_DESCRIPTIONS.civilian.winCondition,
         },
         {
           icon: 'search-outline',
           title: '卧底获胜',
-          description: '没有存活白板，且存活卧底人数不少于存活平民人数。',
+          description: UNDERCOVER_ROLE_DESCRIPTIONS.undercover.winCondition,
         },
       ],
     },

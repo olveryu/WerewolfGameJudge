@@ -1,10 +1,11 @@
 /**
  * UndercoverRoleCardAdapter - 把卧底身份交给共享身份卡：本人词卡开牌，与 BoardInfo 的角色介绍。
  *
- * 介绍是公开信息：名称、立绘、角色说明与胜利条件；文案逐字摘自规则数据（undercover/rules.ts），
- * 不另编第二套说法。身份卡不按阵营着色（防偷看），介绍也一样。
+ * 介绍是公开信息：名称、立绘、角色说明与胜利条件。这两句只写在这里（`UNDERCOVER_ROLE_DESCRIPTIONS`），
+ * 规则数据（undercover/rules.ts）的身份与获胜条件条目读同一份。身份卡不按阵营着色（防偷看），介绍也一样。
  */
 import {
+  UNDERCOVER_BLANK_WIN_TOTAL_SURVIVORS,
   UNDERCOVER_ROLE_NAMES,
   type UndercoverRole,
   type UndercoverWordCard,
@@ -20,8 +21,8 @@ import { toRoleDescriptionFields } from '@/features/room/model/roleDescriptionFi
 import { getRevealArt } from '../../assets/revealArt';
 import { getRolePortrait } from '../../assets/roleAvatars';
 
-/** 角色说明与胜利条件：逐字摘自规则页对应条目。 */
-const ROLE_DESCRIPTIONS: Readonly<
+/** 角色说明与胜利条件：身份介绍卡与规则页（三个身份、获胜条件）共用的唯一一份。 */
+export const UNDERCOVER_ROLE_DESCRIPTIONS: Readonly<
   Record<UndercoverRole, { readonly instruction: string; readonly winCondition: string }>
 > = {
   civilian: {
@@ -34,7 +35,7 @@ const ROLE_DESCRIPTIONS: Readonly<
   },
   blank: {
     instruction: '没有词语，但知道自己是白板。根据其他人的描述寻找线索，争取留到最后。',
-    winCondition: '白板存活且场上只剩两人时，白板独赢。白板仍在且超过两人时，继续游戏。',
+    winCondition: `白板存活且场上只剩 ${UNDERCOVER_BLANK_WIN_TOTAL_SURVIVORS} 人时，白板独赢。白板仍在且超过 ${UNDERCOVER_BLANK_WIN_TOTAL_SURVIVORS} 人时，继续游戏。`,
   },
 };
 
@@ -48,7 +49,7 @@ export function isUndercoverRole(roleId: string): roleId is UndercoverRole {
  * 不触发身份查看协议（介绍不播动画、不落确认记录，与阿瓦隆/瞎掰王一致）。
  */
 export function toUndercoverRoleIntro(role: UndercoverRole): IdentityIntroContent {
-  const description = ROLE_DESCRIPTIONS[role];
+  const description = UNDERCOVER_ROLE_DESCRIPTIONS[role];
   return {
     role: {
       name: UNDERCOVER_ROLE_NAMES[role],

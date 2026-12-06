@@ -432,6 +432,14 @@ const DIALOG_ROLE_SELECTORS = [
     message: DIALOG_ROLE_MESSAGE,
   },
 ];
+/** Folds (docs/DESIGN.md Components, Folding): every one is the shared `Disclosure`, the only file that renders the native pair. */
+const DISCLOSURE_FILE = 'packages/web/src/components/Disclosure.tsx';
+const FOLD_MESSAGE =
+  'Fold content with the shared Disclosure (components/Disclosure.tsx, docs/DESIGN.md Folding); it owns the native details/summary.';
+const FORBIDDEN_FOLD_ELEMENTS = [
+  { element: 'details', message: FOLD_MESSAGE },
+  { element: 'summary', message: FOLD_MESSAGE },
+];
 const FIELD_COMPONENT_FILES = [
   'packages/web/src/components/{TextField,TextArea,Select,Checkbox,Radio,Switch}.tsx',
 ];
@@ -804,6 +812,7 @@ export default tseslint.config(
           forbid: [
             ...FORBIDDEN_FIELD_ELEMENTS,
             FORBIDDEN_DIALOG_ELEMENT,
+            ...FORBIDDEN_FOLD_ELEMENTS,
             FORBIDDEN_BUTTON_ELEMENT,
             FORBIDDEN_IMG_ELEMENT,
           ],
@@ -840,7 +849,14 @@ export default tseslint.config(
     rules: {
       'react/forbid-elements': [
         'error',
-        { forbid: [...FORBIDDEN_FIELD_ELEMENTS, FORBIDDEN_DIALOG_ELEMENT, FORBIDDEN_IMG_ELEMENT] },
+        {
+          forbid: [
+            ...FORBIDDEN_FIELD_ELEMENTS,
+            FORBIDDEN_DIALOG_ELEMENT,
+            ...FORBIDDEN_FOLD_ELEMENTS,
+            FORBIDDEN_IMG_ELEMENT,
+          ],
+        },
       ],
       'no-restricted-syntax': [
         'error',
@@ -861,7 +877,7 @@ export default tseslint.config(
     rules: {
       'react/forbid-elements': [
         'error',
-        { forbid: [FORBIDDEN_DIALOG_ELEMENT, FORBIDDEN_IMG_ELEMENT] },
+        { forbid: [FORBIDDEN_DIALOG_ELEMENT, ...FORBIDDEN_FOLD_ELEMENTS, FORBIDDEN_IMG_ELEMENT] },
       ],
     },
   },
@@ -874,7 +890,12 @@ export default tseslint.config(
       'react/forbid-elements': [
         'error',
         {
-          forbid: [...FORBIDDEN_FIELD_ELEMENTS, FORBIDDEN_DIALOG_ELEMENT, FORBIDDEN_BUTTON_ELEMENT],
+          forbid: [
+            ...FORBIDDEN_FIELD_ELEMENTS,
+            FORBIDDEN_DIALOG_ELEMENT,
+            ...FORBIDDEN_FOLD_ELEMENTS,
+            FORBIDDEN_BUTTON_ELEMENT,
+          ],
         },
       ],
     },
@@ -885,7 +906,30 @@ export default tseslint.config(
     rules: {
       'react/forbid-elements': [
         'error',
-        { forbid: [...FORBIDDEN_FIELD_ELEMENTS, FORBIDDEN_DIALOG_ELEMENT] },
+        {
+          forbid: [
+            ...FORBIDDEN_FIELD_ELEMENTS,
+            FORBIDDEN_DIALOG_ELEMENT,
+            ...FORBIDDEN_FOLD_ELEMENTS,
+          ],
+        },
+      ],
+    },
+  },
+  // The shared fold renders the native details/summary pair; nothing else does.
+  {
+    files: [DISCLOSURE_FILE],
+    rules: {
+      'react/forbid-elements': [
+        'error',
+        {
+          forbid: [
+            ...FORBIDDEN_FIELD_ELEMENTS,
+            FORBIDDEN_DIALOG_ELEMENT,
+            FORBIDDEN_BUTTON_ELEMENT,
+            FORBIDDEN_IMG_ELEMENT,
+          ],
+        },
       ],
     },
   },
@@ -906,6 +950,7 @@ export default tseslint.config(
           forbid: [
             ...FORBIDDEN_FIELD_ELEMENTS,
             FORBIDDEN_DIALOG_ELEMENT,
+            ...FORBIDDEN_FOLD_ELEMENTS,
             FORBIDDEN_IMG_ELEMENT,
             ...['button', 'a', 'Link', 'NavLink'].map((element) => ({
               element,

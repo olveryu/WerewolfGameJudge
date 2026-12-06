@@ -69,7 +69,7 @@ export const DRAWGUESS_RULES = defineGameRules({
           ['要做', '聊天框打字猜，看字数和拼音首字母提示'],
           [
             '得分',
-            `${DRAWGUESS_GUESS_BASE_SCORE}–${MAX_GUESSER_SCORE} 分，越早猜中越高；猜中即锁定`,
+            `${formatRange(DRAWGUESS_GUESS_BASE_SCORE, MAX_GUESSER_SCORE, '分')}，越早猜中越高；猜中即锁定`,
           ],
         ],
       },

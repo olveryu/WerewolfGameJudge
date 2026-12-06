@@ -66,7 +66,7 @@
   font-size: var(--font-caption-small);
 }
 
-.admin-area-chart details,
+.admin-chart-data-fold,
 .admin-diagnostics {
   color: var(--color-text-secondary);
   font-size: var(--font-caption);

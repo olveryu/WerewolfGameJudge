@@ -91,7 +91,7 @@ export const AVALON_RULES = defineGameRules({
   gameType: 'avalon',
   title: '阿瓦隆玩法',
   heading: '好人做任务，坏人搞破坏',
-  intro: `${AVALON_MIN_PLAYERS}–${AVALON_MAX_PLAYERS} 人身份推理：好人阵营轮流组队执行 ${AVALON_QUEST_COUNT} 轮任务，先拿下 ${AVALON_QUESTS_TO_WIN} 个任务获胜；坏人混在队伍里出失败牌破坏任务，或在终局刺杀梅林获胜。`,
+  intro: `${formatRange(AVALON_MIN_PLAYERS, AVALON_MAX_PLAYERS, '人')}身份推理：好人阵营轮流组队执行 ${AVALON_QUEST_COUNT} 轮任务，先拿下 ${AVALON_QUESTS_TO_WIN} 个任务获胜；坏人混在队伍里出失败牌破坏任务，或在终局刺杀梅林获胜。`,
   cover: avalonArt,
   facts: [
     { label: '人数', value: formatRange(AVALON_MIN_PLAYERS, AVALON_MAX_PLAYERS, '人') },
@@ -153,7 +153,7 @@ export const AVALON_RULES = defineGameRules({
         {
           icon: 'checkbox-outline',
           title: '投票：赞成 / 反对',
-          description: `全员对队伍投票，可改票。全员投完武装 ${SETTLE_COUNTDOWN_SECONDS} 秒倒计时、到期自动结算：赞成多于反对则通过，否则否决（含平票）。每轮最多组队 ${AVALON_VETO_LIMIT_MIN}–${AVALON_VETO_LIMIT_MAX} 次（建房时设置，默认 ${AVALON_DEFAULT_VETO_LIMIT}）；最后一次组队自动通过，不再投票。公投模式同时亮票，暗投模式只公布赞成 / 反对数量。`,
+          description: `全员对队伍投票，可改票。全员投完武装 ${SETTLE_COUNTDOWN_SECONDS} 秒倒计时、到期自动结算：赞成多于反对则通过，否则否决（含平票）。每轮最多组队 ${formatRange(AVALON_VETO_LIMIT_MIN, AVALON_VETO_LIMIT_MAX, '次')}（建房时设置，默认 ${AVALON_DEFAULT_VETO_LIMIT}）；最后一次组队自动通过，不再投票。公投模式同时亮票，暗投模式只公布赞成 / 反对数量。`,
         },
         {
           icon: 'trophy-outline',
@@ -177,7 +177,7 @@ export const AVALON_RULES = defineGameRules({
       items: [
         {
           icon: 'water-outline',
-          title: `湖中仙女（${AVALON_LADY_MIN_PLAYERS}–${AVALON_MAX_PLAYERS} 人局）`,
+          title: `湖中仙女（${formatRange(AVALON_LADY_MIN_PLAYERS, AVALON_MAX_PLAYERS, '人局')}）`,
           description: `开局 token 给首任组队者右手边的玩家。第 ${AVALON_LADY_ROUNDS.join('、')} 轮任务结算后，持有人私下查验一名没当过湖仙的玩家，只能看到阵营（好 / 坏），然后 token 传给被查验者，共 ${AVALON_LADY_ROUNDS.length} 次。`,
         },
         {

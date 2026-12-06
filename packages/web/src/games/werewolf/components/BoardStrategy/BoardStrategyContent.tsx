@@ -130,11 +130,17 @@ export function BoardStrategyContent({ boardName }: { readonly boardName: Preset
 
       <div className="board-strategy-folds" role="group" aria-label="各方要点">
         {buildSides(data).map((side) => (
-          <Disclosure key={side.key} label={side.label} gist={side.headline.text} tone={side.tone}>
+          <Disclosure
+            key={side.key}
+            variant="ruled"
+            label={side.label}
+            gist={side.headline.text}
+            tone={side.tone}
+          >
             <StrategyList items={side.items.map((line) => line.text)} />
           </Disclosure>
         ))}
-        <Disclosure label="更多" gist={null} tone="neutral">
+        <Disclosure variant="ruled" label="更多" gist={null} tone="neutral">
           {buildMore(boardName, data).map((section) => (
             <section key={section.key} className="board-strategy-more" data-accent={section.accent}>
               <h3 className="board-strategy-more-title">

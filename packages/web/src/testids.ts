@@ -111,6 +111,9 @@ export const TESTIDS = {
   boardPickerCategoryTab: (category: string) => `board-picker-category-tab-${category}`,
   boardCardHeader: (templateName: string) => `board-card-header-${templateName}`,
   boardCardSelectButton: (templateName: string) => `board-card-select-button-${templateName}`,
+  boardCardStrategyButton: (templateName: string) => `board-card-strategy-button-${templateName}`,
+  boardStrategyPanel: 'board-strategy-panel',
+  disclosureSummary: 'disclosure-summary',
 
   configPresetSection: 'config-preset-section',
   configClearRoles: 'config-clear-roles',

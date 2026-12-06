@@ -15,7 +15,11 @@ import { defineGameRules, type GameRulesDoc } from '@/components/GameRules';
 import { AVALON_RULES } from '@/games/avalon/rules';
 import { FIBKING_RULES } from '@/games/fibking/rules';
 import { SECRETHITLER_RULES } from '@/games/secrethitler/rules';
-import { buildWerewolfRoomRules, WEREWOLF_RULES } from '@/games/werewolf/rules';
+import {
+  buildWerewolfRoomRules,
+  getWerewolfRoomRulesDoc,
+  WEREWOLF_RULES,
+} from '@/games/werewolf/rules';
 import { collectRuleTexts } from '@/test-utils/gameRulesText';
 
 /**
@@ -70,6 +74,32 @@ describe('game rules docs', () => {
     expect(room.items.map((item) => item.description)).toContain(
       `已开启：${WEREWOLF_SHERIFF_ELECTION_ORDER}`,
     );
+  });
+
+  it("draws the werewolf dawn stage from the room's sheriff election switch", () => {
+    const dawnNote = (doc: GameRulesDoc) =>
+      doc.quickStart?.flow.nodes.find((node) => node.title === '天亮')?.note;
+    expect(dawnNote(WEREWOLF_RULES)).toBe('先竞选再公布');
+    expect(
+      dawnNote(
+        getWerewolfRoomRulesDoc({
+          templateRoles: ['wolf', 'villager'],
+          rules: { isSheriffElectionEnabled: true },
+        }),
+      ),
+    ).toBe('先竞选再公布');
+    expect(
+      dawnNote(
+        getWerewolfRoomRulesDoc({
+          templateRoles: ['wolf', 'villager'],
+          rules: { isSheriffElectionEnabled: false },
+        }),
+      ),
+    ).toBe('公布夜间结果');
+    expect(dawnNote(getWerewolfRoomRulesDoc({ templateRoles: ['wolf'], rules: undefined }))).toBe(
+      '公布夜间结果',
+    );
+    expect(getWerewolfRoomRulesDoc(null)).toBe(WEREWOLF_RULES);
   });
 
   it('puts the assassin, not the host, on the third avalon card', () => {

@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
+import { Disclosure } from '@/components/Disclosure';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { PanelDialog } from '@/components/PanelDialog';
 import type { WordLibraryItem } from '@/features/admin/model/adminContracts';
@@ -359,10 +360,11 @@ function SubmissionReviewDetails({ item }: { item: WordSubmissionItem }) {
           </ul>
           <p>{item.review.reason}</p>
           {Object.keys(item.review.details).length > 0 && (
-            <details className="admin-detail-section">
-              <summary>查看独立审核资料与引用</summary>
-              <MaterialValue value={item.review.details} />
-            </details>
+            <div className="admin-detail-section">
+              <Disclosure variant="plain" label="查看独立审核资料与引用">
+                <MaterialValue value={item.review.details} />
+              </Disclosure>
+            </div>
           )}
         </>
       )}

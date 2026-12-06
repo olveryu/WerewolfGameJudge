@@ -8,6 +8,7 @@ import {
   SECRETHITLER_MIN_PLAYERS,
 } from '@game-judge/game-engine/games/secrethitler/public';
 
+import { formatRange } from '@/components/GameRules';
 import type { RolePortraitImage } from '@/components/RolePortrait';
 import type {
   IdentityIntroContent,
@@ -44,9 +45,17 @@ export interface SecrethitlerRoleDetails extends SecrethitlerRoleSource {
 }
 
 /** 「5–6 人局」：希特勒与法西斯互认的人数段，分界取自引擎。 */
-export const SECRETHITLER_SMALL_TABLE_TEXT = `${SECRETHITLER_MIN_PLAYERS}–${SECRETHITLER_HITLER_KNOWS_MAX_PLAYERS} 人局`;
+export const SECRETHITLER_SMALL_TABLE_TEXT = formatRange(
+  SECRETHITLER_MIN_PLAYERS,
+  SECRETHITLER_HITLER_KNOWS_MAX_PLAYERS,
+  '人局',
+);
 /** 「7–10 人局」：希特勒谁也不知道的人数段。 */
-export const SECRETHITLER_LARGE_TABLE_TEXT = `${SECRETHITLER_HITLER_KNOWS_MAX_PLAYERS + 1}–${SECRETHITLER_MAX_PLAYERS} 人局`;
+export const SECRETHITLER_LARGE_TABLE_TEXT = formatRange(
+  SECRETHITLER_HITLER_KNOWS_MAX_PLAYERS + 1,
+  SECRETHITLER_MAX_PLAYERS,
+  '人局',
+);
 
 const SECRETHITLER_ROLE_SOURCES: readonly SecrethitlerRoleSource[] = [
   {

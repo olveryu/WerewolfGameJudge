@@ -62,7 +62,8 @@
   padding: var(--space-small) var(--space-medium) 0;
 }
 
-/* Open by default up to 45% of the task body, scrolling past it; collapsed to its summary. */
+/* The previous passage (the shared Disclosure, toggle variant) framed as a panel: open by default
+   up to 45% of the task body, scrolling past it; collapsed to its label row and last lines. */
 .storyrelay-previous {
   flex: 0 1 auto;
   max-height: 45%;
@@ -74,56 +75,6 @@
   background: var(--color-surface);
   background-image: var(--surface-panel-texture);
   box-shadow: var(--surface-panel-shadow);
-}
-
-.storyrelay-previous-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-tight);
-  min-height: var(--size-min-touch-target);
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-  list-style: none;
-  cursor: pointer;
-  transition: background-color var(--duration-fast) ease-out;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .storyrelay-previous-summary {
-    transition:
-      background-color var(--duration-fast) ease-out,
-      transform var(--duration-fast) ease-out;
-  }
-}
-
-.storyrelay-previous-summary::-webkit-details-marker {
-  display: none;
-}
-
-.storyrelay-previous-summary:active {
-  background: var(--color-surface-hover);
-  transform: translateY(var(--space-micro));
-}
-
-.storyrelay-previous-toggle {
-  color: var(--color-primary);
-}
-
-/* The last two lines of the passage: the column overflows at its top and is clipped there. */
-.storyrelay-previous-tail {
-  display: flex;
-  flex-basis: 100%;
-  flex-direction: column;
-  justify-content: flex-end;
-  max-height: calc(var(--line-body) * 2);
-  overflow: hidden;
-  color: var(--color-text);
-  font-size: var(--font-body);
-  line-height: var(--line-body);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
 /* The editor fills the rest of the task body; the count sits under its bottom-right corner. */
@@ -163,12 +114,6 @@
 
 .storyrelay-entry[data-selected] {
   background: var(--color-surface-hover);
-}
-
-@media (hover: hover) {
-  .storyrelay-previous-summary:hover {
-    background: var(--color-surface-hover);
-  }
 }
 
 .storyrelay-viewer-notice {

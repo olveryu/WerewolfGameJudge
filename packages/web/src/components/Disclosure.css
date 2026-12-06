@@ -1,11 +1,30 @@
-/* The shared fold (Disclosure.tsx): a run of folds reads as a ruled list. */
+/* The one fold (Disclosure.tsx). The variant decides the label row; the call site frames and places. */
 .disclosure {
   --disclosure-tone: var(--color-text);
+}
 
+.disclosure:not([data-variant='plain']) > .disclosure-summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+/* WebKit (the iOS WeChat web-view) still draws its triangle through this pseudo-element. */
+.disclosure:not([data-variant='plain']) > .disclosure-summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The row's end: ＋/－ or 展开/收起, in the accent that marks what can be pressed. */
+.disclosure-end {
+  flex: none;
+  color: var(--color-primary);
+}
+
+/* ─── ruled: a run of folds in reading content ─── */
+.disclosure[data-variant='ruled'] {
   border-block-end: var(--border-width) solid var(--color-border-light);
 }
 
-.disclosure:first-child {
+.disclosure[data-variant='ruled']:first-child {
   border-block-start: var(--border-width) solid var(--color-border-light);
 }
 
@@ -29,7 +48,7 @@
   --disclosure-tone: var(--color-warning-text);
 }
 
-.disclosure-summary {
+.disclosure[data-variant='ruled'] > .disclosure-summary {
   display: flex;
   align-items: flex-start;
   gap: var(--space-small);
@@ -38,13 +57,6 @@
   color: var(--color-text);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
-  list-style: none;
-  cursor: pointer;
-}
-
-/* WebKit (the iOS WeChat web-view) still draws its triangle through this pseudo-element. */
-.disclosure-summary::-webkit-details-marker {
-  display: none;
 }
 
 /* Before the label (scanned down the left edge); points inward while folded, down when open. */
@@ -69,7 +81,7 @@
   background: var(--disclosure-accent);
 }
 
-.disclosure-label {
+.disclosure[data-variant='ruled'] .disclosure-label {
   flex: none;
   color: var(--disclosure-tone);
   font-weight: var(--weight-semibold);
@@ -80,13 +92,92 @@
   min-width: 0;
 }
 
-.disclosure-body {
+.disclosure[data-variant='ruled'] > .disclosure-body {
   padding: 0 0 var(--space-medium) var(--space-large);
   color: var(--color-text);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
 }
 
+/* ─── row and toggle: a pressable label row that ends in its open state ─── */
+.disclosure:is([data-variant='row'], [data-variant='toggle']) > .disclosure-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--size-min-touch-target);
+  color: var(--color-text-secondary);
+  transition: background-color var(--duration-fast) ease-out;
+}
+
+@media (hover: hover) {
+  .disclosure:is([data-variant='row'], [data-variant='toggle']) > .disclosure-summary:hover {
+    background: var(--color-surface-hover);
+  }
+}
+
+.disclosure:is([data-variant='row'], [data-variant='toggle']) > .disclosure-summary:active {
+  background: var(--color-surface-hover);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .disclosure:is([data-variant='row'], [data-variant='toggle']) > .disclosure-summary {
+    transition:
+      background-color var(--duration-fast) ease-out,
+      transform var(--duration-fast) ease-out;
+  }
+
+  .disclosure:is([data-variant='row'], [data-variant='toggle']) > .disclosure-summary:active {
+    transform: translateY(var(--space-micro));
+  }
+}
+
+.disclosure[data-variant='row'] > .disclosure-summary {
+  padding: 0 var(--space-small);
+  border-radius: var(--radius-inset);
+  font-weight: var(--weight-semibold);
+}
+
+.disclosure[data-variant='row'] .disclosure-end {
+  font-size: var(--font-subtitle);
+}
+
+.disclosure[data-variant='row'] > .disclosure-body {
+  padding-block-end: var(--space-small);
+}
+
+.disclosure[data-variant='toggle'] > .disclosure-summary {
+  flex-wrap: wrap;
+  gap: var(--space-tight);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+/* The last two lines of the folded text: the column overflows at its top and is clipped there. */
+.disclosure-tail {
+  display: flex;
+  flex-basis: 100%;
+  flex-direction: column;
+  justify-content: flex-end;
+  max-height: calc(var(--line-body) * 2);
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ─── plain: the platform marker, a label in the surrounding type ─── */
+.disclosure[data-variant='plain'] > .disclosure-summary {
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.disclosure[data-variant='plain'] > .disclosure-body {
+  padding-block-start: var(--space-small);
+}
+
+/* ─── motion: the body slides only when motion is allowed ─── */
 .disclosure::details-content {
   overflow: clip;
   contain: layout;

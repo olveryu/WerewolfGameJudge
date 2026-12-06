@@ -7,133 +7,178 @@ import {
   getAllRoleIds,
   getRoleCard,
   PRESET_TEMPLATES,
+  WEREWOLF_RULES_SCHEMA,
   WEREWOLF_SHERIFF_ELECTION_ORDER,
 } from '@game-judge/game-engine/games/werewolf/public';
 
 import werewolfArt from '@/assets/game-art/werewolf.webp';
-import { defineGameRules, type RuleItem, type RuleSection } from '@/components/GameRules';
+import {
+  defineGameRules,
+  type FlowNode,
+  type GameRulesDoc,
+  type RuleItem,
+  type RuleSection,
+} from '@/components/GameRules';
 import { getRolePortrait } from '@/games/werewolf/assets/roleAvatars';
 
-export const WEREWOLF_RULES = defineGameRules({
-  gameType: 'werewolf',
-  title: '狼人杀玩法',
-  heading: '狼人杀',
-  intro: '隐藏身份，通过夜间行动、白天讨论和投票，为自己的阵营争取胜利。',
-  cover: werewolfArt,
-  facts: [
-    { label: '角色', value: `${getAllRoleIds().length} 个` },
-    { label: '预设板子', value: `${PRESET_TEMPLATES.length} 套` },
-  ],
-  quickStart: {
-    flow: {
-      nodes: [
-        { icon: 'eye-outline', title: '看身份', note: '私下看' },
-        { icon: 'moon-outline', title: '夜晚', note: '首夜按提示' },
-        { icon: 'sunny-outline', title: '天亮', note: '先竞选再公布' },
-        { icon: 'hand-left-outline', title: '投票', note: '放逐' },
+type WerewolfRoomConfig = Pick<GameState, 'templateRoles' | 'rules'>;
+
+/** Whether this room runs the first-day sheriff election (an absent override is off, as in the engine). */
+function hasSheriffElection(gameState: WerewolfRoomConfig): boolean {
+  return gameState.rules?.isSheriffElectionEnabled === true;
+}
+
+/**
+ * 天亮这一格随首日警长竞选开关：开着时引擎首夜结束先进竞选、死讯后公布；关着时首夜结束直接公布。
+ */
+function dawnNode(isSheriffElectionEnabled: boolean): FlowNode {
+  return {
+    icon: 'sunny-outline',
+    title: '天亮',
+    note: isSheriffElectionEnabled ? '先竞选再公布' : '公布夜间结果',
+  };
+}
+
+function buildWerewolfRules(isSheriffElectionEnabled: boolean) {
+  return defineGameRules({
+    gameType: 'werewolf',
+    title: '狼人杀玩法',
+    heading: '狼人杀',
+    intro: '隐藏身份，通过夜间行动、白天讨论和投票，为自己的阵营争取胜利。',
+    cover: werewolfArt,
+    facts: [
+      { label: '角色', value: `${getAllRoleIds().length} 个` },
+      { label: '预设板子', value: `${PRESET_TEMPLATES.length} 套` },
+    ],
+    quickStart: {
+      flow: {
+        nodes: [
+          { icon: 'eye-outline', title: '看身份', note: '私下看' },
+          { icon: 'moon-outline', title: '夜晚', note: '首夜按提示' },
+          dawnNode(isSheriffElectionEnabled),
+          { icon: 'hand-left-outline', title: '投票', note: '放逐' },
+        ],
+        loopFrom: 1,
+        loop: '未分胜负进下一夜，由现场主持',
+      },
+      perspectives: [
+        {
+          title: '好人',
+          art: getRolePortrait('villager'),
+          rows: [
+            ['目标', '让狼人全部出局'],
+            ['要做', '发言、查验，投票放逐狼人'],
+          ],
+        },
+        {
+          title: '狼人',
+          art: getRolePortrait('wolf'),
+          rows: [
+            ['目标', '淘汰对手，屠边还是屠城开局前约定'],
+            ['要做', '夜里行动，白天藏好身份'],
+          ],
+        },
+        {
+          title: '房主',
+          art: 'person-outline',
+          rows: [
+            ['要做', '配板子、开始、放语音、推进流程'],
+            ['技能', '照自己的身份操作'],
+          ],
+        },
       ],
-      loopFrom: 1,
-      loop: '未分胜负进下一夜，由现场主持',
     },
-    perspectives: [
+    sections: [
       {
-        title: '好人',
-        art: getRolePortrait('villager'),
-        rows: [
-          ['目标', '让狼人全部出局'],
-          ['要做', '发言、查验，投票放逐狼人'],
+        title: '胜负目标',
+        items: [
+          {
+            icon: 'people-outline',
+            title: '好人阵营',
+            description:
+              '通过发言、查验等信息辨认狼人，投票放逐狼人。通常以所有狼人出局为胜利目标。',
+          },
+          {
+            icon: 'moon-outline',
+            title: '狼人阵营',
+            description:
+              '隐藏身份、干扰好人判断，通过夜间行动和白天投票淘汰对手。屠边、屠城等胜利条件须在开局前按本桌板子约定。',
+          },
+          {
+            icon: 'flag-outline',
+            title: '特殊阵营与角色',
+            description: '部分板子包含特殊阵营、身份转换或独立胜利条件，以对应角色和板子说明为准。',
+          },
         ],
       },
       {
-        title: '狼人',
-        art: getRolePortrait('wolf'),
-        rows: [
-          ['目标', '淘汰对手，屠边还是屠城开局前约定'],
-          ['要做', '夜里行动，白天藏好身份'],
+        title: '基本流程',
+        items: [
+          {
+            icon: 'eye-outline',
+            title: '入座与查看身份',
+            description:
+              '确认板子和规则后入座，等待房主分配身份。私下查看自己的身份，不向其他玩家展示身份界面。',
+          },
+          {
+            icon: 'moon-outline',
+            title: '夜间行动',
+            description:
+              '按语音和界面提示行动。只有当前行动角色进行选择或确认，其他玩家等待，避免用言语或动作泄露信息。',
+          },
+          {
+            icon: 'sunny-outline',
+            title: '天亮与讨论',
+            description: `开启首日警长竞选时，${WEREWOLF_SHERIFF_ELECTION_ORDER}玩家轮流发言，结合公开信息讨论身份。`,
+          },
+          {
+            icon: 'hand-left-outline',
+            title: '投票与后续轮次',
+            description:
+              '按本桌约定投票放逐玩家，处理角色技能并判断胜负。未结束时继续下一轮昼夜，后续夜晚由现场主持。',
+          },
         ],
       },
       {
-        title: '房主',
-        art: 'person-outline',
-        rows: [
-          ['要做', '配板子、开始、放语音、推进流程'],
-          ['技能', '照自己的身份操作'],
+        title: '玩家与房主',
+        items: [
+          {
+            icon: 'person-outline',
+            title: '每位玩家',
+            description:
+              '使用自己的座位查看身份，并按提示提交夜间行动。身份、技能信息和公开结果的可见范围不同，不要把私密界面展示给其他人。',
+          },
+          {
+            icon: 'volume-high-outline',
+            title: '房主也是玩家',
+            description:
+              '房主负责配置板子、开始游戏、播放公共语音和推进公共流程；个人技能仍按自己的身份操作。',
+          },
         ],
       },
     ],
-  },
-  sections: [
-    {
-      title: '胜负目标',
-      items: [
-        {
-          icon: 'people-outline',
-          title: '好人阵营',
-          description: '通过发言、查验等信息辨认狼人，投票放逐狼人。通常以所有狼人出局为胜利目标。',
-        },
-        {
-          icon: 'moon-outline',
-          title: '狼人阵营',
-          description:
-            '隐藏身份、干扰好人判断，通过夜间行动和白天投票淘汰对手。屠边、屠城等胜利条件须在开局前按本桌板子约定。',
-        },
-        {
-          icon: 'flag-outline',
-          title: '特殊阵营与角色',
-          description: '部分板子包含特殊阵营、身份转换或独立胜利条件，以对应角色和板子说明为准。',
-        },
-      ],
-    },
-    {
-      title: '基本流程',
-      items: [
-        {
-          icon: 'eye-outline',
-          title: '入座与查看身份',
-          description:
-            '确认板子和规则后入座，等待房主分配身份。私下查看自己的身份，不向其他玩家展示身份界面。',
-        },
-        {
-          icon: 'moon-outline',
-          title: '夜间行动',
-          description:
-            '按语音和界面提示行动。只有当前行动角色进行选择或确认，其他玩家等待，避免用言语或动作泄露信息。',
-        },
-        {
-          icon: 'sunny-outline',
-          title: '天亮与讨论',
-          description: `开启首日警长竞选时，${WEREWOLF_SHERIFF_ELECTION_ORDER}玩家轮流发言，结合公开信息讨论身份。`,
-        },
-        {
-          icon: 'hand-left-outline',
-          title: '投票与后续轮次',
-          description:
-            '按本桌约定投票放逐玩家，处理角色技能并判断胜负。未结束时继续下一轮昼夜，后续夜晚由现场主持。',
-        },
-      ],
-    },
-    {
-      title: '玩家与房主',
-      items: [
-        {
-          icon: 'person-outline',
-          title: '每位玩家',
-          description:
-            '使用自己的座位查看身份，并按提示提交夜间行动。身份、技能信息和公开结果的可见范围不同，不要把私密界面展示给其他人。',
-        },
-        {
-          icon: 'volume-high-outline',
-          title: '房主也是玩家',
-          description:
-            '房主负责配置板子、开始游戏、播放公共语音和推进公共流程；个人技能仍按自己的身份操作。',
-        },
-      ],
-    },
-  ],
-  notices: [
-    '助手处理首夜行动与结算，并提供已实现的公共流程工具；不是整局自动裁判。后续夜晚、现场讨论及最终胜负由本桌按约定规则主持和确认。',
-  ],
-});
+    notices: [
+      '助手处理首夜行动与结算，并提供已实现的公共流程工具；不是整局自动裁判。后续夜晚、现场讨论及最终胜负由本桌按约定规则主持和确认。',
+    ],
+  });
+}
+
+const WEREWOLF_RULES_WITH_SHERIFF = buildWerewolfRules(true);
+const WEREWOLF_RULES_WITHOUT_SHERIFF = buildWerewolfRules(false);
+
+function werewolfRulesFor(isSheriffElectionEnabled: boolean): GameRulesDoc {
+  return isSheriffElectionEnabled ? WEREWOLF_RULES_WITH_SHERIFF : WEREWOLF_RULES_WITHOUT_SHERIFF;
+}
+
+/** The rules outside a room (the encyclopedia): a new room's defaults. */
+export const WEREWOLF_RULES = werewolfRulesFor(
+  WEREWOLF_RULES_SCHEMA.defaults.isSheriffElectionEnabled,
+);
+
+/** The rules inside a room: its own house rules once its config has arrived, the defaults before. */
+export function getWerewolfRoomRulesDoc(gameState: WerewolfRoomConfig | null): GameRulesDoc {
+  return gameState === null ? WEREWOLF_RULES : werewolfRulesFor(hasSheriffElection(gameState));
+}
 
 const PLAGUE_MODE_RULE: RuleItem = {
   icon: 'information-circle-outline',
@@ -147,7 +192,7 @@ const PLAGUE_MODE_RULE: RuleItem = {
  * (plague mode only for the host). A `null` state: the room has not received its config yet.
  */
 export function buildWerewolfRoomRules(
-  gameState: Pick<GameState, 'templateRoles' | 'rules'> | null,
+  gameState: WerewolfRoomConfig | null,
   isHost: boolean,
 ): RuleSection {
   if (gameState === null) {
@@ -175,7 +220,7 @@ export function buildWerewolfRoomRules(
       {
         icon: 'ribbon-outline',
         title: '首日警长竞选',
-        description: gameState.rules?.isSheriffElectionEnabled
+        description: hasSheriffElection(gameState)
           ? `已开启：${WEREWOLF_SHERIFF_ELECTION_ORDER}`
           : '未开启：本局不进行首日警长竞选。',
       },

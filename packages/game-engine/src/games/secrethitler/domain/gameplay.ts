@@ -15,6 +15,7 @@ import { getHumanSeatMap } from '../../../platform/room/seating';
 import { decideSettleCountdownArm } from '../../../platform/room/settleCountdown';
 import type { SecrethitlerCommand } from '../commands/types';
 import {
+  SECRETHITLER_HITLER_KNOWS_MAX_PLAYERS,
   SECRETHITLER_MIN_PLAYERS,
   type SecrethitlerActionRecord,
   type SecrethitlerEndReason,
@@ -42,7 +43,9 @@ import {
 } from './rules';
 
 function recognitionAudioKey(playerCount: number): string {
-  return playerCount <= 6 ? 'evil_reveal_5_6' : 'fascist_reveal_7_10';
+  return playerCount <= SECRETHITLER_HITLER_KNOWS_MAX_PLAYERS
+    ? 'evil_reveal_5_6'
+    : 'fascist_reveal_7_10';
 }
 
 function patch(

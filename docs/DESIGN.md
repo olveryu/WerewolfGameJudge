@@ -368,10 +368,14 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
   (a sortable heading, a metric, a row identity) is `Pressable`; a row of a pick or page list is
   `OptionRow`.
 - See [按键](#按键) for which key draws which press and where a native `<button>` is allowed.
-- **Folding.** Content folded behind a label is `Disclosure` (native `details`/`summary`): a label,
-  an optional one-line gist shown while closed, and a tone whose accent bar marks a faction or a
-  warning. New folds use it; the older hand-written folds (Avalon stats, decrypto reference, story
-  relay editor, toolbox presets, admin pages) are not migrated yet.
+- **Folding.** Content folded behind a label is `Disclosure` (`components/Disclosure.tsx`), the only
+  file that renders the native `details`/`summary` (`react/forbid-elements` in `eslint.config.mjs`).
+  Its variant follows where the fold sits: `ruled` for a run of folds in reading content (marker
+  before the label, an optional gist, a tone bar for a side or a warning), `row` for a fold in a
+  panel's list (ends in ＋/－), `toggle` for a framed area of a game stage (ends in 展开/收起, an
+  optional tail keeps the folded text's last lines while closed), `plain` for a dense workspace or
+  a form section (the platform marker). A call site frames or places a fold from its own wrapper
+  element and never styles the fold's classes.
 - **Rules.** Every game's rules are data in its `rules.ts` (`defineGameRules`, fail-fast at module
   load with the game id), drawn by `GameRules`: a 快速上手 tab (goal, the four-stage loop, identity
   cards) and a 完整规则 tab, plus 本局 for a room's live configuration; the route page

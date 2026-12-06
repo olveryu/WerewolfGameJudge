@@ -2,7 +2,11 @@
 import type { GameState } from '@game-judge/game-engine/games/werewolf/public';
 
 import { GameRules, type GameRulesPlacement } from '@/components/GameRules';
-import { buildWerewolfRoomRules, WEREWOLF_RULES } from '@/games/werewolf/rules';
+import {
+  buildWerewolfRoomRules,
+  getWerewolfRoomRulesDoc,
+  WEREWOLF_RULES,
+} from '@/games/werewolf/rules';
 
 export function WerewolfGameplayContent({
   gameState,
@@ -18,7 +22,7 @@ export function WerewolfGameplayContent({
   return (
     <div className="encyclopedia-scroll">
       <GameRules
-        doc={WEREWOLF_RULES}
+        doc={hasRoomContext ? getWerewolfRoomRulesDoc(gameState) : WEREWOLF_RULES}
         placement={placement}
         room={hasRoomContext ? buildWerewolfRoomRules(gameState, isHost) : null}
       />

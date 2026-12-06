@@ -1960,6 +1960,9 @@ it.skipIf(!fs.existsSync(path.join(REPO_ROOT, 'node_modules', 'prettier')))(
         ...generatedGames.map(({ gameId }) => `src/games/${gameId}`),
         'src/__tests__',
         'src/games/__tests__/homeProductionFilter.contract.test.ts',
+        // The generated rules.ts must pass the rules contract (one doc per game type, quick start,
+        // no bot copy) like a shipped game's.
+        'src/games/__tests__/gameRules.contract.test.ts',
       ];
       execFileSync(
         process.execPath,

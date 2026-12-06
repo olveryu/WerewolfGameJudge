@@ -1,5 +1,6 @@
 import { AVALON_ROLES } from '@game-judge/game-engine/games/avalon/public';
 
+import { Disclosure } from '@/components/Disclosure';
 import {
   GameStatsBar,
   GameStatsNote,
@@ -58,8 +59,7 @@ export function AvalonStatsPanel({ userId, onGamesPlayedChange }: GameStatsProps
           {outcomeBar('坏人', factionStats.evil.wins, factionStats.evil.gamesPlayed, 'evil')}
         </div>
       </GameStatsSection>
-      <details className="game-stats-identities">
-        <summary>各身份胜率 · {AVALON_ROLES.length} 种</summary>
+      <Disclosure variant="row" label={`各身份胜率 · ${AVALON_ROLES.length} 种`}>
         <div className="game-stats-bars" aria-label="阿瓦隆各身份胜率">
           {roleStats.map(({ role, gamesPlayed, wins, meta }) => (
             <GameStatsBar
@@ -72,7 +72,7 @@ export function AvalonStatsPanel({ userId, onGamesPlayedChange }: GameStatsProps
             />
           ))}
         </div>
-      </details>
+      </Disclosure>
       <GameStatsNote>胜率按身份和阵营分别计算。</GameStatsNote>
     </GameStatsPanel>
   );

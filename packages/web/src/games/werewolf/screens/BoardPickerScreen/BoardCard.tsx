@@ -109,6 +109,7 @@ export function BoardCard({
             <Button
               variant={onSelect === undefined ? 'primary' : 'secondary'}
               size="sm"
+              data-testid={TESTIDS.boardCardStrategyButton(template.name)}
               onClick={() => onStrategyPress(template.name)}
             >
               <IconBookOutline aria-hidden />

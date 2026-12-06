@@ -64,7 +64,7 @@ describe('toUndercoverRoleIntro', () => {
           },
           {
             label: '胜利条件',
-            content: '白板存活且场上只剩两人时，白板独赢。白板仍在且超过两人时，继续游戏。',
+            content: '白板存活且场上只剩 2 人时，白板独赢。白板仍在且超过 2 人时，继续游戏。',
             tone: 'success',
           },
         ],
