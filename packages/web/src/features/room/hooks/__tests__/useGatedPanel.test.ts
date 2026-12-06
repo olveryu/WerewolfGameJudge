@@ -1,7 +1,8 @@
 /**
  * useGatedPanel: the panel shows while wanted and gated open, resets when the gate closes it, and
  * reports that closure once, after the commit (never from render, so StrictMode does not double it).
- * Opening it while the gate is closed is a projection bug and throws a room invariant.
+ * Opening it while the gate is closed is a projection bug and throws a room invariant; an open taken
+ * while the gate held and called after it closed is inert.
  */
 import { act, renderHook } from '@testing-library/react';
 import { StrictMode } from 'react';
@@ -45,6 +46,24 @@ describe('useGatedPanel', () => {
     act(() => result.current.open());
     act(() => result.current.close());
     rerender({ isGateOpen: false });
+    expect(onClosedByGate).not.toHaveBeenCalled();
+  });
+
+  it('ignores an open taken while the gate held and called after it closed', () => {
+    // The key and the gate come from one render, so a press can only hold the open of a render
+    // whose gate was open. Called after the gate dropped, that open neither throws nor shows the
+    // panel nor reports a gate closure, and the panel does not appear when the gate opens again.
+    const onClosedByGate = vi.fn();
+    const { result, rerender } = renderPanel(onClosedByGate);
+    const panelFromGateOpenRender = result.current;
+    rerender({ isGateOpen: false });
+
+    act(() => panelFromGateOpenRender.open());
+    expect(result.current.isOpen).toBe(false);
+    expect(onClosedByGate).not.toHaveBeenCalled();
+
+    rerender({ isGateOpen: true });
+    expect(result.current.isOpen).toBe(false);
     expect(onClosedByGate).not.toHaveBeenCalled();
   });
 
