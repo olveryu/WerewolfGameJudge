@@ -207,6 +207,10 @@ describe('GachaPage query states', () => {
     expect(pressed).not.toBeDisabled();
     expect(screen.getByRole('button', { name: '连开 3 包', hidden: true })).toBeDisabled();
     expect(screen.getByRole('button', { name: '重新读取', hidden: true })).toBeDisabled();
+    for (const tab of screen.getAllByRole('tab', { hidden: true })) expect(tab).toBeDisabled();
+
+    await act(async () => request(0).reject(new Error('rejected')));
+    for (const tab of screen.getAllByRole('tab', { hidden: true })) expect(tab).toBeEnabled();
   });
 });
 

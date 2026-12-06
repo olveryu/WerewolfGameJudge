@@ -95,6 +95,7 @@ export function TabList({
   layout = 'fill',
   scope,
   items,
+  disabled = false,
 }: {
   readonly label: string;
   readonly variant: 'segmented' | 'underline';
@@ -102,6 +103,11 @@ export function TabList({
   /** Tabs that switch one section of a panel's content, in place (see above). */
   readonly scope?: 'section';
   readonly items: readonly TabItem[];
+  /**
+   * Every tab is unavailable: the page's work that the selected tab's content belongs to is
+   * running (a key group's `held`, keyPress.ts). Natively disabled, like the group's other keys.
+   */
+  readonly disabled?: boolean;
 }) {
   const panelTabRow = use(PanelTabRowContext);
   if (panelTabRow !== null && scope !== 'section') {
@@ -122,6 +128,7 @@ export function TabList({
         <ArkTabs.Trigger
           key={item.value}
           value={item.value}
+          disabled={disabled}
           className="tab"
           data-tone={item.tone}
           data-testid={item.testId}

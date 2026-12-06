@@ -322,15 +322,11 @@ function GachaSession() {
             恢复待确认操作
           </Button>
         )}
-        <Tabs
-          value={activeTab}
-          onValueChange={(value) => {
-            if (!poolLocked) setActiveTab(parsePackTab(value));
-          }}
-        >
+        <Tabs value={activeTab} onValueChange={(value) => setActiveTab(parsePackTab(value))}>
           <TabList
             label="卡包类型"
             variant="segmented"
+            disabled={poolLocked}
             items={(['normal', 'golden'] as const).map((packType) => ({
               value: packType,
               label: PACK_NAMES[packType],

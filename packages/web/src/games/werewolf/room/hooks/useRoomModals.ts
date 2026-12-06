@@ -23,11 +23,6 @@ interface UseRoomModalsDeps {
   readonly getLastNightInfo: () => string;
   /** Grants the seats access to the review; resolves true when committed. */
   readonly grantReviewAccess: (allowedSeats: readonly number[]) => Promise<boolean>;
-  /**
-   * Fired when the viewer confirms viewing the last-night info in its
-   * dialog — the panel flow's first step completes on this confirm,
-   * not on merely opening the dialog.
-   */
   /** Confirms last night's info under the view key's `actionKey`; the submission reports failures. */
   readonly onLastNightInfoConfirmed: (actionKey: string) => Promise<boolean>;
 }
