@@ -58,8 +58,8 @@ players until they close it; spectators have no pending task, and the host can
 still restart after confirmation without viewing it. Other games keep review
 optional.
 Both branches generate the same single game-name/count header with no action
-buttons; the collapse control appears only when public content exists. Games without roles
-still have a configuration card in the lobby.
+buttons; the collapse control appears only when public content exists. Games
+without roles still have a configuration card in the lobby.
 Fill actual public parameters through `RoomGameSummary.settings`; do not
 reintroduce a concatenated configuration subtitle or game introduction.
 
