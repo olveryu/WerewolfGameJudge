@@ -68,41 +68,81 @@ export interface StackedSubpage {
 
 /**
  * Where a panel's subpages are drawn and which are open: a stack whose top one is shown (a board's
- * strategy pushed from the board picker pushed from the room settings). A subpage is pushed only
- * from the page on top (the panel's own content, or the top subpage's body); pushing from anywhere
- * else (two subpages open side by side) is a bug and throws.
+ * strategy pushed from the board picker pushed from the room settings). The stack is the panel's
+ * structure, not the order subpages register in: each subpage names the page whose body it renders
+ * in (`parent`, read from `PanelSubpageParentContext`; `null` for the panel's own content), and the
+ * stack is the chain from the panel's content down. A page and a subpage in its body that mount in
+ * one commit register child first (React runs a child's layout effects before its parent's); the
+ * chain holds both once the parent has registered too. A page pushes one subpage at a time: a
+ * second subpage pushed from the same page (two open side by side) is a bug and throws.
  */
 export interface PanelSubpageHost {
   readonly slot: ElementSlot;
   /**
-   * Pushes `entry`, opened from `parent` (the subpage whose body it renders in, `null` for the
-   * panel's own content); returns its removal.
+   * Pushes `subpage`, rendered in the body of `parent`; returns its removal. `opener` (the control
+   * focused when it mounted) is kept to focus again on the way back only when it was on the page
+   * showing then, `parent`; a subpage mounted together with its parent was opened by no control
+   * on it.
    */
-  readonly push: (entry: StackedSubpage, parent: ActiveSubpage | null) => () => void;
+  readonly push: (
+    subpage: ActiveSubpage,
+    parent: ActiveSubpage | null,
+    opener: HTMLElement | null,
+  ) => () => void;
   readonly subscribe: (onChange: () => void) => () => void;
-  /** Bottom first; a new array on every change. */
+  /** Bottom first; a new array on every change of the chain. */
   readonly getStack: () => readonly StackedSubpage[];
 }
 
+interface RegisteredSubpage {
+  readonly stacked: StackedSubpage;
+  readonly parent: ActiveSubpage | null;
+}
+
+function chainFromPanelContent(registered: readonly RegisteredSubpage[]): StackedSubpage[] {
+  const chain: StackedSubpage[] = [];
+  let page: ActiveSubpage | null = null;
+  for (;;) {
+    const child = registered.find((entry) => entry.parent === page);
+    if (child === undefined) return chain;
+    chain.push(child.stacked);
+    page = child.stacked.subpage;
+  }
+}
+
 function createPanelSubpageHost(getPanelTitle: () => string): PanelSubpageHost {
+  let registered: readonly RegisteredSubpage[] = [];
   let stack: readonly StackedSubpage[] = [];
   const { subscribe, notify } = createListeners();
   const name = (subpage: ActiveSubpage | null) =>
     subpage === null ? 'the panel content' : `「${subpage.getTitle()}」`;
+  const restack = () => {
+    const chain = chainFromPanelContent(registered);
+    if (chain.length === stack.length && chain.every((entry, index) => entry === stack[index])) {
+      return;
+    }
+    stack = chain;
+    notify();
+  };
   return {
     slot: createElementSlot(),
-    push: (entry, parent) => {
-      const top = stack.at(-1)?.subpage ?? null;
-      if (top !== parent) {
+    push: (subpage, parent, opener) => {
+      const sibling = registered.find((entry) => entry.parent === parent);
+      if (sibling !== undefined) {
         throw new Error(
-          `[FAIL-FAST] Panel「${getPanelTitle()}」pushes subpage ${name(entry.subpage)} from ${name(parent)} while ${name(top)} is on top: a subpage opens only from the page on top`,
+          `[FAIL-FAST] Panel「${getPanelTitle()}」pushes subpage ${name(subpage)} from ${name(parent)} while ${name(sibling.stacked.subpage)} is already open from it: a page pushes one subpage at a time`,
         );
       }
-      stack = [...stack, entry];
-      notify();
+      const shownPage = stack.at(-1)?.subpage ?? null;
+      const entry: RegisteredSubpage = {
+        stacked: { subpage, returnFocusTo: shownPage === parent ? opener : null },
+        parent,
+      };
+      registered = [...registered, entry];
+      restack();
       return () => {
-        stack = stack.filter((stacked) => stacked !== entry);
-        notify();
+        registered = registered.filter((other) => other !== entry);
+        restack();
       };
     },
     subscribe,

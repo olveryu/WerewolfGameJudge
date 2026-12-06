@@ -475,12 +475,14 @@ taking presses while it fades, so a second tap never reaches the page beneath.
 
 **One sheet, never two.** A panel never opens a second panel over itself: a step of its flow is a
 `PanelSubpage` pushed in the same sheet (the board picker and the rules step of the werewolf room
-settings, a board's strategy from the board picker), pushed only from the page on top, so the pushed
-pages form a stack. Mounting it pushes it; it shows a back key, its title, its own tab row
+settings, a board's strategy from the board picker). The pushed pages form a stack ordered by the
+tree, not by mount order: each subpage renders in the body of the page below it, one per page (a
+second subpage pushed from the same page throws), so a page and the subpage in its body may mount
+together. Mounting it pushes it; it shows a back key, its title, its own tab row
 (`PanelDialogTabBar` in its body lands there), its body and its footer, while the pages under it stay
 mounted (their drafts are kept); Back and Escape return one page (asking first for its unsaved
-edits), focus goes back to the control that opened it, and the panel's close still closes the whole
-panel. Content opened both from a page and from inside a panel (a board's strategy, the toolbox
+edits), focus goes back to the control that opened it (to the uncovered page's back key when no
+control on it did), and the panel's close still closes the whole panel. Content opened both from a page and from inside a panel (a board's strategy, the toolbox
 identity setup) is a `PanelOrSubpage`: a panel on a page, a subpage in a panel. A `PanelDialog`
 rendered inside another panel's body throws, and ESLint rejects a hand-made dialog element
 (`role="dialog"`, `role="alertdialog"`, `aria-modal` on a DOM element).
@@ -545,7 +547,8 @@ decision that must stay centred (the Avalon quest card, the MVP and review-acces
 stays class 1 even though it lists seats.
 
 **Wide windows.** From 600px (the Material 3 compact-window limit, `SHEET_DOCK_MAX_VIEWPORT` in
-`components/sheetSize.ts`, the one copy, also read by the drawing toolbar's colour panel) a sheet
+`components/sheetSize.ts`, the one copy, asked through `isSheetDocked` with the one measure
+`useViewportWidth`, also by the drawing toolbar's colour panel) a sheet
 leaves the bottom edge and sits centred in the screen gutter as a card as tall as its content, all
 corners rounded, no grabber and no drag, entering with the card's pop instead of the slide; the
 placement follows the viewport on the same drawer, so a resize never remounts a form. A record's

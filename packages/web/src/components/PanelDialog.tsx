@@ -327,8 +327,9 @@ interface PanelSubpageProps {
 /**
  * A step pushed over a panel's own content, in the same sheet (docs/DESIGN.md「浮层」: a panel
  * never opens a second panel over itself): the board picker from the room settings, the rules
- * after the board, a board's strategy from the board picker. Mount it in the body of the page on
- * top (the panel's content or the top subpage) to push it; unmount it to go back. It replaces the
+ * after the board, a board's strategy from the board picker. Mount it in the body of the page it
+ * continues (the panel's content or a subpage; one per page) to push it, even together with that
+ * page; unmount it to go back. It replaces the
  * panel's heading, tabs, body and footer with its own back key, title, tab row
  * (`PanelDialogTabBar` in its body lands there), body and footer while the pages under it stay
  * mounted (their drafts are kept). Back and Escape leave it through `closeUnlessUnsaved`; the
@@ -370,10 +371,7 @@ function PlacedSubpage({
   }));
   useLayoutEffect(() => {
     const opener = document.activeElement;
-    return host.subpages.push(
-      { subpage, returnFocusTo: opener instanceof HTMLElement ? opener : null },
-      parent,
-    );
+    return host.subpages.push(subpage, parent, opener instanceof HTMLElement ? opener : null);
   }, [host, parent, subpage]);
   const isDirty = unsavedChanges !== null && unsavedChanges.isDirty;
   const isSubmitting = unsavedChanges !== null && unsavedChanges.isSubmitting;
@@ -509,8 +507,17 @@ function SubpageWhileOpen({
   readonly open: boolean;
   readonly onExitComplete: (() => void) | undefined;
 }) {
+  // The subpage's removal is its exit (it has none to play): reported once it has been shown and
+  // is gone, never for a first mount closed.
+  const hasOpened = useRef(open);
   useEffect(() => {
-    if (!open) onExitComplete?.();
+    if (open) {
+      hasOpened.current = true;
+      return;
+    }
+    if (!hasOpened.current) return;
+    hasOpened.current = false;
+    onExitComplete?.();
   }, [open, onExitComplete]);
   if (!open) return null;
   return <PanelSubpage {...subpage} />;

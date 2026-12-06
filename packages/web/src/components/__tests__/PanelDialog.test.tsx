@@ -829,8 +829,14 @@ describe('PanelSubpage unsaved changes', () => {
 });
 
 describe('PanelSubpage stack', () => {
-  function Picker({ onClose }: { readonly onClose: () => void }) {
-    const [isPickerOpen, setIsPickerOpen] = useState(true);
+  function Picker({
+    onClose,
+    isPickerInitiallyOpen = true,
+  }: {
+    readonly onClose: () => void;
+    readonly isPickerInitiallyOpen?: boolean;
+  }) {
+    const [isPickerOpen, setIsPickerOpen] = useState(isPickerInitiallyOpen);
     const [strategy, setStrategy] = useState<string | null>(null);
     return (
       <PanelDialog
@@ -842,6 +848,15 @@ describe('PanelSubpage stack', () => {
         footer={null}
       >
         <p>角色配置</p>
+        <button
+          type="button"
+          onClick={() => {
+            setIsPickerOpen(true);
+            setStrategy('狼王守卫');
+          }}
+        >
+          直接看狼王守卫攻略
+        </button>
         {isPickerOpen && (
           <PanelSubpage
             title="选择板子"
@@ -912,7 +927,34 @@ describe('PanelSubpage stack', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('fails fast when a subpage is pushed from a page that is not on top', () => {
+  it('stacks a page and the subpage in its body mounted in one commit by structure', async () => {
+    // One press mounts the picker and the strategy in its body together: React runs the
+    // strategy's layout effects before the picker's, and the stack still follows the tree.
+    render(<Picker onClose={vi.fn()} isPickerInitiallyOpen={false} />);
+    const opener = await screen.findByRole('button', { name: '直接看狼王守卫攻略' });
+    opener.focus();
+    fireEvent.click(opener);
+    const strategy = (await screen.findByRole('heading', { name: '狼王守卫 · 攻略' })).closest(
+      'section',
+    );
+    expect(strategy).toBeVisible();
+    const picker = screen
+      .getByRole('heading', { name: '选择板子', hidden: true })
+      .closest('section');
+    expect(picker).toHaveAttribute('hidden');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: '狼王守卫 · 攻略' })).toBeNull(),
+    );
+    expect(picker).not.toHaveAttribute('hidden');
+    // No control on the picker opened the strategy: focus lands on the uncovered page's back key.
+    expect(screen.getByRole('button', { name: '返回' })).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('heading', { name: '选择板子' })).toBeNull());
+    expect(opener).toHaveFocus();
+  });
+
+  it('fails fast when two subpages are pushed from one page', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(() =>
       render(
@@ -933,7 +975,7 @@ describe('PanelSubpage stack', () => {
         </PanelDialog>,
       ),
     ).toThrow(
-      'Panel「房间设置」pushes subpage 「游戏规则」 from the panel content while 「选择板子」 is on top',
+      'Panel「房间设置」pushes subpage 「游戏规则」 from the panel content while 「选择板子」 is already open from it',
     );
   });
 });
@@ -1027,6 +1069,30 @@ describe('a panel never opens over a panel', () => {
     await waitFor(() => expect(onExitComplete).toHaveBeenCalled());
     expect(screen.queryByRole('heading', { name: '狼王守卫 · 攻略' })).toBeNull();
   });
+
+  it('PanelOrSubpage reports an exit only after a subpage that was shown is gone', async () => {
+    const onExitComplete = vi.fn();
+    const inPanel = (open: boolean) => (
+      <PanelDialog
+        open
+        title="狼人杀玩法"
+        height="expandable"
+        unsavedChanges={null}
+        onClose={vi.fn()}
+        footer={null}
+      >
+        <Strategy open={open} onExitComplete={onExitComplete} />
+      </PanelDialog>
+    );
+    const { rerender } = render(inPanel(false));
+    await screen.findByRole('dialog', { name: '狼人杀玩法' });
+    expect(onExitComplete).not.toHaveBeenCalled();
+    rerender(inPanel(true));
+    expect(await screen.findByRole('heading', { name: '狼王守卫 · 攻略' })).toBeVisible();
+    expect(onExitComplete).not.toHaveBeenCalled();
+    rerender(inPanel(false));
+    await waitFor(() => expect(onExitComplete).toHaveBeenCalledOnce());
+  });
 });
 
 describe('a sheet that cannot close', () => {
@@ -1050,12 +1116,47 @@ describe('a sheet that cannot close', () => {
 });
 
 describe('a closing backdrop', () => {
-  it('keeps taking presses while it fades, over the inline none zag sets', () => {
-    // jsdom applies no stylesheet: the rule itself is pinned. zag's drawer writes
-    // `pointer-events: none` inline on a closing backdrop, which lets a double tap reach the page.
-    const css = readFileSync(join(import.meta.dirname, '../AppDialog.css'), 'utf8');
-    expect(css).toMatch(
-      /\.app-dialog-backdrop\[data-state='closed'\]\s*\{\s*pointer-events:\s*auto\s*!important;\s*\}/,
+  it('keeps taking presses while it fades, over the inline none zag sets', async () => {
+    // Vitest loads no stylesheet; jsdom cascades one put in the document (important rules over
+    // inline styles too). zag's drawer writes `pointer-events: none` inline on a closing backdrop,
+    // which would let a double tap reach the page; the shell's rule keeps it taking presses.
+    const sheet = document.createElement('style');
+    sheet.textContent = readFileSync(join(import.meta.dirname, '../AppDialog.css'), 'utf8');
+    document.head.append(sheet);
+    const closing: { readonly inline: string; readonly computed: string }[] = [];
+    const observer = new MutationObserver(() => {
+      for (const backdrop of document.querySelectorAll<HTMLElement>(
+        ".app-dialog-backdrop[data-state='closed']",
+      )) {
+        closing.push({
+          inline: backdrop.style.pointerEvents,
+          computed: getComputedStyle(backdrop).pointerEvents,
+        });
+      }
+    });
+    const panel = (open: boolean) => (
+      <PanelDialog
+        open={open}
+        title="骰盅"
+        height="fit"
+        unsavedChanges={null}
+        onClose={vi.fn()}
+        footer={null}
+      >
+        内容
+      </PanelDialog>
     );
+    try {
+      const { rerender } = render(panel(true));
+      await screen.findByRole('dialog', { name: '骰盅' });
+      observer.observe(document.body, { subtree: true, attributes: true, childList: true });
+      rerender(panel(false));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: '骰盅' })).toBeNull());
+    } finally {
+      observer.disconnect();
+      sheet.remove();
+    }
+    expect(closing).not.toHaveLength(0);
+    expect(closing).toEqual(closing.map(() => ({ inline: 'none', computed: 'auto' })));
   });
 });
