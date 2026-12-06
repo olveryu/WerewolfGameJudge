@@ -238,7 +238,7 @@ export function useKeyGroupOwner(heldBy: boolean): {
  * group's work runs. The one freeze for such keys: a page group's `draft` and `useDraftKey` (a key
  * under a group it does not own, e.g. the room action zone's question) both return it.
  */
-export function draftKey(flight: KeyGroupFlight, onClick: () => void): KeySpec {
+function draftKey(flight: KeyGroupFlight, onClick: () => void): KeySpec {
   return { onClick, disabled: flight.inFlight };
 }
 
