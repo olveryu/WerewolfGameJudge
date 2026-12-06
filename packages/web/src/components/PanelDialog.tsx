@@ -1,11 +1,11 @@
 import './PanelDialog.css';
 
-import { type ComponentProps, type ReactNode, use, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, use, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 
 import { AppDialog } from '@/components/AppDialog';
 import { IconButton } from '@/components/IconButton';
-import { TabList } from '@/components/Tabs';
+import { TabList, type TabListContent, type TabListLook } from '@/components/Tabs';
 import { TESTIDS } from '@/testids';
 import { useViewportWidth } from '@/utils/useViewportWidth';
 import IconClose from '~icons/ion/close';
@@ -128,7 +128,7 @@ export function PanelDialog({
   );
 }
 
-type PanelTabBarProps = Omit<ComponentProps<typeof TabList>, 'scope'>;
+type PanelTabBarProps = TabListLook & TabListContent;
 
 /**
  * The tab bar of a panel's own tabs (the tabs that split the whole panel content: the update log
