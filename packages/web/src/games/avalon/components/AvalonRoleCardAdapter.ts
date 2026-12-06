@@ -51,7 +51,11 @@ function toCardFace(roleId: AvalonRoleId, portrait: RolePortraitImage): RevealFa
 
 /** The owner's own card in the identity reveal: its sections, line art, scene and faction row. */
 export function toAvalonIdentityReveal(roleId: AvalonRoleId): IdentityRevealContent {
-  return { role: toCardRole(roleId), art: getRevealArt(roleId), face: toCardFace(roleId, getRevealCardPortrait(roleId)) };
+  return {
+    role: toCardRole(roleId),
+    art: getRevealArt(roleId),
+    face: toCardFace(roleId, getRevealCardPortrait(roleId)),
+  };
 }
 
 /** A role's introduction (the board preview): the same card, in its side's scene. */

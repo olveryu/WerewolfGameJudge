@@ -17,11 +17,7 @@ import type { DescriptionField } from '@/features/room/model/RevealRoleData';
 import { formatRoomSeat } from '@/features/room/model/RoomSeatDataSource';
 import { TESTIDS } from '@/testids';
 
-import {
-  FIB_REVEAL_BACKGROUND,
-  getRevealArt,
-  getRevealCardPortrait,
-} from '../../assets/revealArt';
+import { FIB_REVEAL_BACKGROUND, getRevealArt, getRevealCardPortrait } from '../../assets/revealArt';
 import { getRolePortrait } from '../../assets/roleAvatars';
 import { FIB_DEFINITION_LABELS, getFibRoleName } from '../fibRoomAdapter';
 import { formatFibWordPinyin } from '../formatFibWordPinyin';
