@@ -504,6 +504,8 @@ test('provenance phrasing: per-user hands off only what user-decision and user-r
   const ids = (text) => findProvenancePhrasing(text).map((hit) => hit.id);
   const cases = [
     ['Seats are square per user ruling.', ['user-ruling']],
+    ['Seats are square per user rulings.', ['user-ruling']],
+    ['Device scope follows user rulings.', ['user-ruling']],
     ['Per the user requested layout.', ['user-decision']],
     ['per user has approved the layout', ['user-decision']],
     ['per users chose', ['user-decision']],
