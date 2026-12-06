@@ -30,6 +30,7 @@ import type { RoomHostManagementModel } from './RoomHostManagement';
 import { roomInvariantError, type RoomInvariantScope } from './roomInvariant';
 import {
   LOOKUP_BAR_MAX_CELLS,
+  lookupAccessibleName,
   type RoomLookupSlot,
   type RoomLookupSlotKind,
 } from './roomLookupSlot';
@@ -61,7 +62,7 @@ export interface RoomZoneKey extends RoomZonePressable {
 export interface RoomZoneLookupKey extends RoomZonePressable {
   readonly slot: RoomLookupSlotKind;
   readonly icon: IoniconName;
-  /** The action's full label when the cell shows a shorter one (查看12号词卡 under 查看词卡). */
+  /** The cell's name when it says more than its label (查看词卡（12号）, `lookupAccessibleName`). */
   readonly accessibleLabel: string | null;
 }
 
@@ -215,7 +216,7 @@ export type RoomZoneRowLayout<T> =
   | { readonly kind: 'lookup'; readonly slotOf: (item: T) => RoomLookupSlotKind };
 
 /**
- * Arranges a set of keys into rows (docs/room-action-zone-design.md §4.3, rule v3 §3). This step's
+ * Arranges a set of keys into rows (docs/room-action-zone-design.md §4.3, 排法). This step's
  * keys sort light to heavy (declaration order within a weight): one key fills its row, two share one
  * row in equal halves, three or more put the filled key alone on its own row and pair the rest, the
  * last one alone filling its row. An interaction's answer row is the same two keys: cancel, then
@@ -525,7 +526,7 @@ function toLookupKey(
   return {
     id,
     label: slot.label,
-    accessibleLabel: action.label === slot.label ? null : action.label,
+    accessibleLabel: lookupAccessibleName(slot),
     slot: slot.kind,
     icon,
     state: resolveRoomActionState(action, input),

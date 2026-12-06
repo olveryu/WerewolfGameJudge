@@ -7,9 +7,11 @@ import {
   type UndercoverPublicCommand,
   type UndercoverState,
 } from '@game-judge/game-engine/games/undercover/public';
+import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { act, renderHook } from '@testing-library/react';
 
 import { createBotTakeoverCapability } from '@/features/room/model/RoomCapabilities';
+import { lookupAccessibleName } from '@/features/room/model/roomLookupSlot';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
 import { hostMoveActions, hostTaskAction, hostTaskBody } from '@/test-utils/hostTask';
 import { playUndercoverTestRound } from '@/test-utils/undercoverState';
@@ -333,6 +335,20 @@ it('selects directly for confirmation, cancels without submission and invalidate
       null,
     ).actions.map((action) => action.key),
   ).toEqual(['card']);
+  // The taken-over seat names the step key in full; the cell shows 查看词卡 and reads the seat after
+  // it, so the visible text leads the accessible name (WCAG 2.5.3).
+  const [card] = createUndercoverPlayerActions(
+    result.current,
+    state,
+    { userId: 'host', isHost: true, seat: getUndercoverUserSeat(state, 'host') },
+    null,
+  ).actions;
+  if (card?.slot === undefined) throw new Error('Expected the word card to carry a lookup slot');
+  expect([card.label, card.slot.label, lookupAccessibleName(card.slot)]).toEqual([
+    `查看${formatSeat(1)}词卡`,
+    '查看词卡',
+    `查看词卡（${formatSeat(1)}）`,
+  ]);
   const capabilities = createUndercoverRoomCapabilities({
     state,
     isHost: true,
@@ -1014,6 +1030,6 @@ describe('createUndercoverPlayerActions phase messages (PR-B G-1/G-7/G-9)', () =
         { userId: 'u1', isHost: false, seat: 2 },
         null,
       ),
-    ).toThrow('[FAIL-FAST] Undercover ended has no review entry');
+    ).toThrow('Review entry missing in a phase that shows the review');
   });
 });

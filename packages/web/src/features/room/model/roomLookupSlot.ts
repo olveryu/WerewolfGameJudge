@@ -7,7 +7,8 @@
  * keys import them (`buildViewIdentityButton`, `buildRoundRecordAction` /
  * `buildRoundRecordHostAction`, `buildReviewBottomButton`, `buildGuideAction`), pinned by the room action contract.
  * No game writes a slot, so no game decides where a key stands. Each slot carries the short label
- * its cell shows (`LookupCellLabel`), so no label can outgrow its cell.
+ * its cell shows (`LookupCellLabel`), so no label can outgrow its cell, and the cell's accessible name
+ * is built from that label alone (`lookupAccessibleName`), so it always begins with what is shown.
  */
 
 const LOOKUP_SLOT: unique symbol = Symbol('RoomLookupSlot');
@@ -51,26 +52,43 @@ export type RoomLookupSlot = (
   | { readonly kind: 'review' }
   | { readonly kind: 'guide' }
 ) & {
-  /** What the cell shows; the action's own label, when longer, is the cell's accessible name. */
+  /** What the cell shows. */
   readonly label: string;
+  /**
+   * What the cell's accessible name adds after its visible label (the seat a takeover names), or
+   * null when the label says it all. Read only through `lookupAccessibleName`.
+   */
+  readonly detail: string | null;
   readonly [LOOKUP_SLOT]: true;
 };
 
-export function identitySlot<L extends string>(label: L & LookupCellLabel<L>): RoomLookupSlot {
-  return { kind: 'identity', label, [LOOKUP_SLOT]: true };
+export function identitySlot<L extends string>(
+  label: L & LookupCellLabel<L>,
+  detail: string | null,
+): RoomLookupSlot {
+  return { kind: 'identity', label, detail, [LOOKUP_SLOT]: true };
 }
 
 export function recordSlot<L extends string>(
   label: L & LookupCellLabel<L>,
   hasSettledRecord: boolean,
 ): RoomLookupSlot {
-  return { kind: 'record', label, hasSettledRecord, [LOOKUP_SLOT]: true };
+  return { kind: 'record', label, detail: null, hasSettledRecord, [LOOKUP_SLOT]: true };
 }
 
 export function reviewSlot<L extends string>(label: L & LookupCellLabel<L>): RoomLookupSlot {
-  return { kind: 'review', label, [LOOKUP_SLOT]: true };
+  return { kind: 'review', label, detail: null, [LOOKUP_SLOT]: true };
 }
 
 export function guideSlot<L extends string>(label: L & LookupCellLabel<L>): RoomLookupSlot {
-  return { kind: 'guide', label, [LOOKUP_SLOT]: true };
+  return { kind: 'guide', label, detail: null, [LOOKUP_SLOT]: true };
+}
+
+/**
+ * A lookup cell's accessible name when it says more than the cell shows: the visible label first,
+ * then the detail (查看词卡（12号）), so the visible text is the name's leading run (WCAG 2.5.3
+ * Label in Name). Null when the visible label is the whole name.
+ */
+export function lookupAccessibleName(slot: RoomLookupSlot): string | null {
+  return slot.detail === null ? null : `${slot.label}（${slot.detail}）`;
 }

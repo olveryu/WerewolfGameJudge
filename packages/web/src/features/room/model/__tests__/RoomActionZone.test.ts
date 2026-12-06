@@ -52,7 +52,14 @@ function host(
 function identity(key: string, standing: 'awaited' | 'available' = 'available'): RoomPlayerAction {
   return buildViewIdentityButton(
     { label: key, onPress: press, asksFirst: false },
-    { key, audience: 'participant', isSubmitting: false, standing, cellLabel: '查看身份' },
+    {
+      key,
+      audience: 'participant',
+      isSubmitting: false,
+      standing,
+      cellLabel: '查看身份',
+      cellDetail: null,
+    },
   );
 }
 
@@ -402,7 +409,7 @@ describe('buildRoomActionZone', () => {
     expect(() => buildRoomActionZone(emptyReason)).toThrow('empty blocked reason');
   });
 
-  describe('the lookup bar (rule v3 §2, §4)', () => {
+  describe('the lookup bar (design §4.3, A8)', () => {
     const review = (isEnabled = true) =>
       isEnabled
         ? buildReviewBottomButton({ isEnabled: true, onPress: press })
@@ -475,9 +482,9 @@ describe('buildRoomActionZone', () => {
     });
 
     // Contract 2: awaited always stands in the upper tier, slot or not.
-    it('shows each cell’s short label and reads out a longer action label as its name', () => {
-      // SF-B: a cell shows its slot's label of at most four characters (LookupCellLabel); the
-      // seat a takeover names stays on the action — the step key's text, the cell's accessible name.
+    it('shows each cell’s short label and reads out its detail after it as its name', () => {
+      // A cell shows its slot's label of at most four characters (LookupCellLabel); the seat a
+      // takeover names follows that label in the cell's accessible name (WCAG 2.5.3 Label in Name).
       const zone = buildRoomActionZone(
         input({
           playerActions: playersOf([
@@ -489,6 +496,7 @@ describe('buildRoomActionZone', () => {
                 isSubmitting: false,
                 standing: 'available',
                 cellLabel: '查看词卡',
+                cellDetail: '12号',
               },
             ),
             review(),
@@ -497,7 +505,7 @@ describe('buildRoomActionZone', () => {
       );
       if (zone.kind === 'absent') throw new Error('Expected a zone');
       expect(zone.lookups.map(({ label, accessibleLabel }) => [label, accessibleLabel])).toEqual([
-        ['查看词卡', '查看12号词卡'],
+        ['查看词卡', '查看词卡（12号）'],
         ['本局复盘', null],
       ]);
       expect(zone.lookups.every(({ label }) => Array.from(label).length <= 4)).toBe(true);
@@ -663,7 +671,7 @@ describe('buildRoomActionZone', () => {
   });
 });
 
-describe('arrangeZoneRows (rule v3 §3)', () => {
+describe('arrangeZoneRows (design §4.3)', () => {
   const step = { kind: 'step', roleOf: (key: Weighed) => key.role } as const;
   interface Weighed {
     readonly label: string;

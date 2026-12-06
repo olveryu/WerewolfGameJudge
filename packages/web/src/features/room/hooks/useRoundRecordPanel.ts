@@ -5,10 +5,10 @@
  * keeps the panel shut once the record is gone (a restart), and the record key
  * (`buildRoundRecordAction`) shows only while it exists.
  */
-import { useState } from 'react';
-
 import { InvariantError } from '@/utils/invariantError';
 import { log } from '@/utils/logger';
+
+import { useGatedPanel } from './useGatedPanel';
 
 const recordLog = log.extend('RoundRecord');
 
@@ -24,17 +24,17 @@ export function useRoundRecordPanel(input: {
   readonly label: string;
   readonly hasSettledRecord: boolean;
 }): RoundRecordPanel {
-  const [wantsOpen, setWantsOpen] = useState(false);
-  if (wantsOpen && !input.hasSettledRecord) {
-    // The record left with the round (a restart): the open panel closes with it.
-    recordLog.info('round record panel closed: the round has no settled record', {
-      roomCode: input.roomCode,
-      label: input.label,
-    });
-    setWantsOpen(false);
-  }
+  // The record leaves with the round (a restart): the open panel closes with it.
+  const panel = useGatedPanel({
+    isGateOpen: input.hasSettledRecord,
+    onClosedByGate: () =>
+      recordLog.info('round record panel closed: the round has no settled record', {
+        roomCode: input.roomCode,
+        label: input.label,
+      }),
+  });
   return {
-    isOpen: wantsOpen && input.hasSettledRecord,
+    isOpen: panel.isOpen,
     open: () => {
       // The record key exists only while the record does: a press without one is a projection bug.
       if (!input.hasSettledRecord) {
@@ -43,8 +43,8 @@ export function useRoundRecordPanel(input: {
           label: input.label,
         });
       }
-      setWantsOpen(true);
+      panel.open();
     },
-    close: () => setWantsOpen(false),
+    close: panel.close,
   };
 }

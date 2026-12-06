@@ -8,6 +8,7 @@ import { TESTIDS } from '@/testids';
 
 import { HOST_ACTION_KEYS } from '../model/hostManagementActions';
 import type { RoomActionConfirmation, RoomPlayerAction } from '../model/RoomAction';
+import { roomInvariantError, type RoomInvariantScope } from '../model/roomInvariant';
 import { reviewSlot } from '../model/roomLookupSlot';
 import { REVIEW_TITLE } from './reviewCopy';
 
@@ -58,23 +59,26 @@ export function buildReviewBottomButton(entry: RoomReviewEntry): RoomPlayerActio
   };
 }
 
-/** Where an ended room's review key was asked for: the game and its phase, as the error names them. */
-export interface RoomReviewScope {
-  readonly game: string;
-  readonly phase: string;
-}
+/** Where a review key was required: the room's game and phase, as the invariant names them. */
+export type RoomReviewScope = Pick<RoomInvariantScope, 'gameType' | 'phase'>;
 
 /**
- * The review key of a room whose game has ended. Every game's review contribution resolves an
- * entry for every viewer once the game ended, so an ended room without one is a wiring error and
- * fails fast, naming the game and phase.
+ * The review key of a phase that always shows one: every game's ended phase, and werewolf's day
+ * (its review unlocks there step by step, docs/room-action-zone-design.md §14.3). Every game's
+ * review contribution resolves an entry for every viewer in such a phase, so a missing one is a
+ * wiring error and fails fast as a room invariant naming the game and phase.
  */
-export function buildEndedReviewButton(
+export function buildRequiredReviewButton(
   entry: RoomReviewEntry | null,
   scope: RoomReviewScope,
 ): RoomPlayerAction {
   if (entry === null) {
-    throw new Error(`[FAIL-FAST] ${scope.game} ${scope.phase} has no review entry`);
+    throw roomInvariantError(
+      'Review entry missing in a phase that shows the review',
+      { ...scope, step: null },
+      'review-entry-required',
+      [HOST_ACTION_KEYS.review],
+    );
   }
   return buildReviewBottomButton(entry);
 }

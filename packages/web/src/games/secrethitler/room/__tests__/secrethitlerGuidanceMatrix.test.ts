@@ -273,7 +273,7 @@ describe('SECRETHITLER_GUIDANCE_MATRIX', () => {
     });
   });
 
-  // rule v3 contract 4: the record cell waits for the first settled government.
+  // Design A8: the record cell waits for the first settled government.
   it('leaves the record out of the lookup bar until the first government settled', () => {
     const election = phases.get('election');
     const ended = phases.get('ended');
@@ -288,7 +288,7 @@ describe('SECRETHITLER_GUIDANCE_MATRIX', () => {
     const ended = phases.get('ended');
     if (ended === undefined) throw new Error('Missing phase fixture');
     expect(() => roomShellModel(ended, 'seated', null, null)).toThrow(
-      '[FAIL-FAST] Secrethitler ended has no review entry',
+      'Review entry missing in a phase that shows the review',
     );
   });
 

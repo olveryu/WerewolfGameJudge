@@ -986,6 +986,8 @@ describe('createAvalonRoomShellModel — PR-B waiting messages', () => {
     });
     if (review?.state.kind === 'ready') review.state.onPress();
     expect(openReview).toHaveBeenCalledTimes(1);
-    expect(() => shellFor(running, 2)).toThrow('[FAIL-FAST] Avalon ended has no review entry');
+    expect(() => shellFor(running, 2)).toThrow(
+      'Review entry missing in a phase that shows the review',
+    );
   });
 });

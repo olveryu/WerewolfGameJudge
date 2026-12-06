@@ -6,6 +6,7 @@ import type { RoomAction, RoomActionKind, RoomHostAction, RoomPlayerAction } fro
 import { listRoomZoneKeyIds, type RoomActionZoneInput } from '../RoomActionZone';
 import { buildGuideAction } from '../roomGuideAction';
 import { buildRoomMenu, isRoomMenuEmpty, type RoomMenuInput } from '../RoomMenu';
+import { buildViewIdentityButton } from '../RoomPlayerActions';
 import { buildRoundRecordAction } from '../roundRecordAction';
 
 const press = vi.fn();
@@ -35,6 +36,21 @@ function host(
   kind: RoomActionKind = { category: 'host' },
 ): RoomHostAction {
   return { key, label: key, icon: 'options-outline', state: ready, ...extra, ...kind };
+}
+
+/** The viewer's identity card as production builds it: always with its lookup slot. */
+function identityCard(standing: 'awaited' | 'available'): RoomPlayerAction {
+  return buildViewIdentityButton(
+    { label: '查看身份', onPress: press },
+    {
+      key: '查看身份',
+      audience: 'participant',
+      isSubmitting: false,
+      standing,
+      cellLabel: '查看身份',
+      cellDetail: null,
+    },
+  );
 }
 
 function entry(key: string): RoomAction {
@@ -109,15 +125,12 @@ describe('buildRoomMenu', () => {
     ]);
   });
 
-  it('orders the sections and keeps identity first among the round’s entries', () => {
+  it('orders the sections and keeps the round’s own queries first among its entries', () => {
     const menu = menuOf({
       playerActions: {
         message: null,
         progress: null,
-        actions: [
-          player('查看身份', {}, { category: 'resource' }),
-          player('查看建议', {}, { category: 'resource' }),
-        ],
+        actions: [player('查看建议', {}, { category: 'resource' })],
         group: null,
       },
       directory: {
@@ -136,7 +149,7 @@ describe('buildRoomMenu', () => {
       },
     });
     expect(outline(menu)).toEqual([
-      'round: -[查看身份,查看建议,建议板子,本局配置]',
+      'round: -[查看建议,建议板子,本局配置]',
       'manual: -[玩法,攻略]',
       'room: -[分享房间]',
       'host: -[音乐设置]',
@@ -154,10 +167,7 @@ describe('buildRoomMenu', () => {
       playerActions: {
         message: null,
         progress: null,
-        actions: [
-          player('查看身份', { standing: 'awaited' }, { category: 'resource' }),
-          player('报名上警'),
-        ],
+        actions: [identityCard('awaited'), player('报名上警')],
         group: null,
       },
       hostManagement: {
@@ -191,7 +201,7 @@ describe('buildRoomMenu', () => {
       message: null,
       progress: null,
       actions: [
-        player('查看身份', {}, { category: 'resource' }),
+        identityCard('available'),
         buildReviewBottomButton({ isEnabled: true, onPress: press }),
         buildRoundRecordAction({
           key: 'sheriff-details',
@@ -210,9 +220,9 @@ describe('buildRoomMenu', () => {
       openConfiguration: null,
     };
 
-    it('leaves the review and the election’s details to the lookup bar', () => {
+    it('leaves the identity card, the review and the election’s details to the lookup bar', () => {
       const menu = menuOf({ playerActions: recordActions, directory: manual });
-      expect(outline(menu)).toEqual(['round: -[查看身份]', 'manual: -[玩法,攻略,笔记]']);
+      expect(outline(menu)).toEqual(['manual: -[玩法,攻略,笔记]']);
     });
 
     it.each([
@@ -233,9 +243,9 @@ describe('buildRoomMenu', () => {
           },
         },
       ],
-    ] as const)('never carries a lookup while %s (rule v3 §4)', (_, zone) => {
+    ] as const)('never carries a lookup while %s (design §4.3)', (_, zone) => {
       const menu = menuOf({ playerActions: recordActions, directory: manual }, zone);
-      expect(outline(menu)).toEqual(['round: -[查看身份]', 'manual: -[玩法,攻略,笔记]']);
+      expect(outline(menu)).toEqual(['manual: -[玩法,攻略,笔记]']);
     });
 
     it('leaves a record not yet settled out of the menu too', () => {

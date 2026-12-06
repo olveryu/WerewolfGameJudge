@@ -291,9 +291,9 @@ generator ships it wired into every skeleton (report step 3):
   cross-game contract `packages/web/src/__tests__/roomReview.contract.test.ts`.
 - Room wiring: the room state hook calls `useRoomReview` and hands
   the overlay to the screen's `gameOverlays`; once the game has ended the
-  adapter adds `buildEndedReviewButton(entry, { game, phase })` to every
+  adapter adds `buildRequiredReviewButton(entry, { gameType, phase })` to every
   viewer's actions (host included) — it stands in the lookup bar's review
-  cell, and an ended room without an entry fails fast. The ended host task is `hostMovesTask([{ actionKey: 'restart',
+  cell, and an ended room without an entry fails fast as a room invariant. The ended host task is `hostMovesTask([{ actionKey: 'restart',
 standing: 'available' }])`; the review is never a host move.
 
 The block vocabulary is closed (`packages/web/src/features/room/review/types.ts`;

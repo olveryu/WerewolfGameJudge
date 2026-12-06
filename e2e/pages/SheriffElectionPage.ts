@@ -10,8 +10,8 @@ const REGISTERED_SEAT_DOT = anySeatTestId(TESTIDS.sheriffRegisteredSeatDot);
 /**
  * Page Object for the server-authoritative sheriff election. While the election runs, its public
  * facts are on the HUD and the seat badges and a voter votes in the vote dialog; the read-only
- * details (警长详情) are the election's record, a lookup once a round has settled (rule v3,
- * 用户 2026-12-05 19:46).
+ * details (警长详情) are the election's record, a lookup once a round has settled (docs/room-action-zone-design.md
+ * A8, §14.4).
  */
 export class SheriffElectionPage {
   constructor(private readonly page: Page) {}
@@ -48,7 +48,7 @@ export class SheriffElectionPage {
   async openDetails(): Promise<void> {
     const hud = this.page.getByTestId(TESTIDS.sheriffElectionHud);
     await expect(hud).toBeVisible();
-    // The details are the election's record: a lookup once a round has settled (rule v3 §4).
+    // The details are the election's record: a lookup once a round has settled (design A8, §14.4).
     const room = new RoomPage(this.page);
     await room.expectZoneAction(TESTIDS.sheriffDetailsButton, '警长详情');
     await room.actionZone.getByTestId(TESTIDS.sheriffDetailsButton).click();
@@ -124,7 +124,7 @@ export class SheriffElectionPage {
       (element) => getComputedStyle(element).outlineStyle,
     );
     expect(outlineStyle).not.toBe('none');
-    // Read once, the last-night info is the Host's record lookup (rule v3 §4).
+    // Read once, the last-night info is the Host's record lookup (design A8, §4.3).
     await room.expectZoneAction(TESTIDS.lastNightInfoButton, '昨夜信息');
   }
 

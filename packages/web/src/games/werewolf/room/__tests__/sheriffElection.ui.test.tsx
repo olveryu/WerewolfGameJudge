@@ -152,7 +152,7 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
     expect(screen.getByTestId(TESTIDS.sheriffElectionHud)).toHaveTextContent(
       '白天 · 警长竞选 · 报名进行中',
     );
-    // The details are the election's record: there is none while it runs (rule v3 §4).
+    // The details hold only settled rounds (design §14.4): registration has settled none yet.
     expect(screen.queryByTestId(TESTIDS.sheriffDetailsButton)).not.toBeInTheDocument();
   });
 

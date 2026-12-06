@@ -1,6 +1,6 @@
 /**
  * Contract test: where a key stands and how heavy it is are decided by the shared action zone
- * alone (docs/room-action-zone-design.md §4.3, §4.9; rule v3 contract 1 and 9).
+ * alone (docs/room-action-zone-design.md §4.3, §4.9).
  *
  * A game declares what an action is — its standing, its confirmation, and, through the one shared
  * constructor per lookup concept, its slot. It never names a zone role, never arranges a row and

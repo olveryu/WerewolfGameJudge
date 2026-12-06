@@ -398,7 +398,7 @@ describe('createDrawGuessRoomShellModel — ended review entry', () => {
 
   it('fails fast when an ended room has no review entry', () => {
     expect(() => endedShell(viewerFor('seated'), null)).toThrow(
-      '[FAIL-FAST] DrawGuess ended has no review entry',
+      'Review entry missing in a phase that shows the review',
     );
   });
 });

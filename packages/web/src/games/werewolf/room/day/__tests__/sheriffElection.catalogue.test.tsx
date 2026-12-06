@@ -87,6 +87,7 @@ const IDENTITY_CARD: RoomPlayerAction = buildViewIdentityButton(
     isSubmitting: false,
     standing: 'available',
     cellLabel: VIEW_IDENTITY_LABEL,
+    cellDetail: null,
   },
 );
 

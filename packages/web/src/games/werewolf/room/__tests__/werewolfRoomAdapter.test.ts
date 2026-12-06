@@ -232,7 +232,7 @@ describe('Werewolf step actions', () => {
     ]);
     expect(actionsFor(ended, null, false).actions.map((action) => action.key)).toEqual(['review']);
     expect(() => actionsFor(ended, 1, false, { review: null })).toThrow(
-      '[FAIL-FAST] Werewolf Ended has no review entry',
+      'Review entry missing in a phase that shows the review',
     );
     expect(actionsFor(ended, null, false, { isAudioPlaying: true }).actions).toEqual([]);
   });

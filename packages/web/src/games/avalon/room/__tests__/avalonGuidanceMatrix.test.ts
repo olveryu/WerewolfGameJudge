@@ -352,7 +352,7 @@ describe('AVALON_GUIDANCE_MATRIX', () => {
     expectCell('night', s.state);
   });
 
-  // rule v3 contract 4: the record cell waits for the first settled proposal.
+  // Design A8: the record cell waits for the first settled proposal.
   it('leaves the record out of the lookup bar until the first proposal settled', () => {
     const s = session(5);
     beginNight(s);

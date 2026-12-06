@@ -1179,8 +1179,8 @@ for (const scenario of FEATURE_SCENARIOS) {
       'packages/web/src/games/demoproto/room/demoprotoRoomAdapter.ts',
     );
     // Everyone, host included, reads the review from the lookup bar; the ended host task is
-    // restart alone, weighed by its own standing (rule v3 §4).
-    assert.ok(adapterSource.includes('buildEndedReviewButton(input.review'));
+    // restart alone, weighed by its own standing (docs/room-action-zone-design.md A23).
+    assert.ok(adapterSource.includes('buildRequiredReviewButton(input.review'));
     assert.ok(!adapterSource.includes('buildReviewHostAction'));
     assert.ok(
       adapterSource.includes(

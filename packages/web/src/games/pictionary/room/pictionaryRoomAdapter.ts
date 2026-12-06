@@ -41,7 +41,7 @@ import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatT
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import {
-  buildEndedReviewButton,
+  buildRequiredReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 
@@ -104,13 +104,13 @@ export const getPictionarySeatTapIntent = createRoomSeatTapIntentResolver(
   getPictionaryProfileTarget,
 );
 
-/** The review entry of a finished round for every viewer, the host included (lookup bar, rule v3). */
+/** The review entry of a finished round for every viewer, the host included (lookup bar, docs/room-action-zone-design.md A23). */
 function createPictionaryReviewButtons(
   state: PictionaryState,
   review: RoomReviewEntry | null,
 ): readonly RoomPlayerAction[] {
   if (state.phase !== 'ended') return [];
-  return [buildEndedReviewButton(review, { game: 'Pictionary', phase: state.phase })];
+  return [buildRequiredReviewButton(review, { gameType: 'pictionary', phase: state.phase })];
 }
 
 function createPictionaryPlayerActions(
@@ -162,7 +162,7 @@ export function createPictionaryHostManagement(
   });
   if (input.state.phase === 'ended') {
     return {
-      // 结束页房主只剩「重新开始」（available，次键）；复盘是所有人查阅栏里的查阅键，不是房主任务（行动区规则 v3）。
+      // 结束页房主只剩「重新开始」（available，次键）；复盘是所有人查阅栏里的查阅键，不是房主任务（docs/room-action-zone-design.md A23）。
       task: hostMovesTask([{ actionKey: HOST_ACTION_KEYS.restart, standing: 'available' }]),
       pendingActionKeys: [],
       actions: [restart],

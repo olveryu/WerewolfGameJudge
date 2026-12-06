@@ -44,7 +44,7 @@ import type {
 import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatTap';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import {
-  buildEndedReviewButton,
+  buildRequiredReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 
@@ -113,13 +113,13 @@ export function createStoryRelaySeatDataSource(
   });
 }
 
-/** The review entry of a finished round for every viewer, the host included (lookup bar, rule v3). */
+/** The review entry of a finished round for every viewer, the host included (lookup bar, docs/room-action-zone-design.md A23). */
 function createStoryRelayReviewButtons(
   state: StoryRelayState,
   review: RoomReviewEntry | null,
 ): readonly RoomPlayerAction[] {
   if (state.phase !== 'ended') return [];
-  return [buildEndedReviewButton(review, { game: 'Story Relay', phase: state.phase })];
+  return [buildRequiredReviewButton(review, { gameType: 'storyrelay', phase: state.phase })];
 }
 
 export interface StoryRelayRoomShellModelInput extends Omit<
@@ -230,7 +230,7 @@ export function createStoryRelayHostManagement(
   });
   if (isTerminal) {
     return {
-      // 结束页房主只剩「重新开始」（available，次键）；复盘是所有人查阅栏里的查阅键，不是房主任务（行动区规则 v3）。
+      // 结束页房主只剩「重新开始」（available，次键）；复盘是所有人查阅栏里的查阅键，不是房主任务（docs/room-action-zone-design.md A23）。
       task: hostMovesTask([{ actionKey: HOST_ACTION_KEYS.restart, standing: 'available' }]),
       pendingActionKeys: [],
       actions: [restart],

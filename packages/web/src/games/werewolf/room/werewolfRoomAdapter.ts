@@ -65,7 +65,7 @@ import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import { resolveRoomViewerAudience } from '@/features/room/model/RoomViewer';
 import { toRoomSeatPlayer } from '@/features/room/model/toRoomSeatPlayer';
 import {
-  buildEndedReviewButton,
+  buildRequiredReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 import type { StepInteraction } from '@/features/room/steps/useStepInteraction';
@@ -301,6 +301,7 @@ export function createWerewolfStepActionList(input: {
               audience: 'participant',
               testID: TESTIDS.roomViewIdentityButton,
               cellLabel: VIEW_IDENTITY_LABEL,
+              cellDetail: null,
               isSubmitting: false,
               standing:
                 viewModel.status === GameStatus.Assigned &&
@@ -346,8 +347,8 @@ export function createWerewolfStepActionList(input: {
     case GameStatus.Ended: {
       if (isAudioPlaybackLocked(input.isAudioPlaying)) return EMPTY_ACTIONS;
       // 复盘对所有人（房主、入座者、观战者）住查阅栏；是否可读由复盘自身的 resolve 决定。
-      const review = buildEndedReviewButton(input.review, {
-        game: 'Werewolf',
+      const review = buildRequiredReviewButton(input.review, {
+        gameType: 'werewolf',
         phase: viewModel.status,
       });
       const audience = resolveRoomViewerAudience({ isHost: input.isHost, seat: effectiveSeat });

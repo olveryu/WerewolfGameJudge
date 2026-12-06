@@ -61,7 +61,7 @@ import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatT
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import { buildRoundRecordAction } from '@/features/room/model/roundRecordAction';
 import {
-  buildEndedReviewButton,
+  buildRequiredReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 import { TESTIDS } from '@/testids';
@@ -398,6 +398,7 @@ export function createSecrethitlerRoomShellModel(
           audience: 'participant',
           testID: TESTIDS.roomViewIdentityButton,
           cellLabel: VIEW_IDENTITY_LABEL,
+          cellDetail: null,
           isSubmitting: input.isSubmitting,
           standing:
             state.phase.kind === 'viewing' &&
@@ -472,8 +473,8 @@ export function createSecrethitlerRoomShellModel(
         ...(identityButton === null ? [] : [identityButton]),
         ...(state.phase.kind === 'ended'
           ? [
-              buildEndedReviewButton(input.review, {
-                game: 'Secrethitler',
+              buildRequiredReviewButton(input.review, {
+                gameType: 'secrethitler',
                 phase: state.phase.kind,
               }),
             ]

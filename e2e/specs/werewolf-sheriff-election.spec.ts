@@ -58,7 +58,7 @@ test('first-day sheriff election resolves a tie with public authoritative histor
     await setup.hostPage.reload();
     await hostElection.expectHostRegistrationActions('register');
     await hostRoom.screenshot(testInfo, 'sheriff-election-host-registration-dock.png');
-    // The details hold only settled rounds (rule v3 §4): no key while registration is open.
+    // The details hold only settled rounds (design §14.4): no key while registration is open.
     await hostElection.expectDetailsUnavailable();
     await setup.hostPage.setViewportSize(desktopViewport);
     await setup.hostPage.reload();
@@ -155,7 +155,7 @@ test('first-day sheriff election resolves a tie with public authoritative histor
     );
 
     await hostElection.closeDetails();
-    // The night has ended and the Host has read its information: its record lookup (rule v3).
+    // The night has ended and the Host has read its information: its record lookup (design A8).
     await hostRoom.expectZoneAction(TESTIDS.lastNightInfoButton, '昨夜信息');
     await hostRoom.screenshot(testInfo, 'sheriff-election-completed.png');
   } finally {

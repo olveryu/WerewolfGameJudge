@@ -500,7 +500,7 @@ describe('createAvalonHostManagement', () => {
     expect(model?.actions.map((action) => action.key)).not.toContain('music-settings');
     expect(actions.map((action) => action.testID)).toEqual(['restart-button']);
     // The closing task is the restart alone, secondary by its own standing; the review is every
-    // viewer's lookup, never a host move (rule v3).
+    // viewer's lookup, never a host move (design A23).
     expect(model?.task).toEqual({
       kind: 'moves',
       moves: [{ actionKey: 'restart', standing: 'available' }],

@@ -204,7 +204,7 @@ describe('SPOTMATCH_GUIDANCE_MATRIX', () => {
   });
   it('fails fast when the ended game has no review entry', () => {
     expect(() => bottomMessage(stateFor('ended'), 'seated', null)).toThrow(
-      '[FAIL-FAST] Spotmatch ended has no review entry',
+      'Review entry missing in a phase that shows the review',
     );
   });
 

@@ -62,7 +62,7 @@ import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSourc
 import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatTap';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import {
-  buildEndedReviewButton,
+  buildRequiredReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 import { TESTIDS } from '@/testids';
@@ -474,6 +474,7 @@ export function createFibPlayerActions(input: FibBottomActionsInput): RoomPlayer
             audience: 'anyone',
             testID: TESTIDS.roomViewIdentityButton,
             cellLabel: viewIdentityLabel,
+            cellDetail: null,
             standing:
               input.state.phase === 'viewing' &&
               input.viewerSeat !== null &&
@@ -498,10 +499,11 @@ export function createFibPlayerActions(input: FibBottomActionsInput): RoomPlayer
             audience: 'anyone',
             testID: TESTIDS.fibViewResultButton,
             cellLabel: '查看结果',
+            cellDetail: null,
             standing: 'available',
           },
         ),
-        buildEndedReviewButton(input.review, { game: 'FibKing', phase: 'ended' }),
+        buildRequiredReviewButton(input.review, { gameType: 'fibking', phase: 'ended' }),
       );
       break;
   }

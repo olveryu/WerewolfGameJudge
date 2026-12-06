@@ -5,9 +5,10 @@ import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonic
 import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
 import { reviewSlot } from '@/features/room/model/roomLookupSlot';
 import { TESTIDS } from '@/testids';
+import { InvariantError } from '@/utils/invariantError';
 
 import { assertReviewDocument } from '../assertReviewDocument';
-import { buildEndedReviewButton, buildReviewBottomButton } from '../roomReviewActions';
+import { buildRequiredReviewButton, buildReviewBottomButton } from '../roomReviewActions';
 import { serializeReviewDocument } from '../serializeReviewDocument';
 import { reviewImageFilename } from '../useRoomReviewExport';
 import { imageBlock, page, reviewDocument, twoPageDocument } from './reviewFixtures';
@@ -111,13 +112,22 @@ describe('review entry builders', () => {
     });
   });
 
-  it("builds an ended room's review key and fails fast, naming game and phase, without an entry", () => {
+  it('builds a required review key and fails fast, naming game and phase, without an entry', () => {
     const entry = { isEnabled: true as const, onPress: vi.fn() };
-    expect(buildEndedReviewButton(entry, { game: 'Decrypto', phase: 'ended' })).toEqual(
-      buildReviewBottomButton(entry),
-    );
-    expect(() => buildEndedReviewButton(null, { game: 'Decrypto', phase: 'ended' })).toThrow(
-      '[FAIL-FAST] Decrypto ended has no review entry',
-    );
+    const scope = { gameType: 'decrypto', phase: 'ended' } as const;
+    expect(buildRequiredReviewButton(entry, scope)).toEqual(buildReviewBottomButton(entry));
+    const missing = (() => {
+      try {
+        buildRequiredReviewButton(null, scope);
+      } catch (error) {
+        return error;
+      }
+      throw new Error('a missing review entry did not throw');
+    })();
+    expect(missing).toBeInstanceOf(InvariantError);
+    expect(missing).toMatchObject({
+      message: 'Review entry missing in a phase that shows the review',
+      context: { game: 'decrypto', phase: 'ended', step: null, rule: 'review-entry-required' },
+    });
   });
 });

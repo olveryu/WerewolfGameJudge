@@ -44,7 +44,7 @@ import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSourc
 import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatTap';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import {
-  buildEndedReviewButton,
+  buildRequiredReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 
@@ -248,7 +248,7 @@ export function createDecryptoHostManagement(
   }
   if (state.phase.kind === 'ended') {
     return {
-      // 结束页房主只剩「重新开始」（available，次键）；复盘是所有人查阅栏里的查阅键，不是房主任务（行动区规则 v3）。
+      // 结束页房主只剩「重新开始」（available，次键）；复盘是所有人查阅栏里的查阅键，不是房主任务（docs/room-action-zone-design.md A23）。
       task: hostMovesTask([{ actionKey: HOST_ACTION_KEYS.restart, standing: 'available' }]),
       pendingActionKeys: [],
       actions: [buildDecryptoRestartAction(input), ...tools],
@@ -295,7 +295,12 @@ export function createDecryptoRoomShellModel(input: DecryptoRoomShellModelInput)
       // 本局复盘对所有人（房主在内）住查阅栏的复盘位。
       actions:
         state.phase.kind === 'ended'
-          ? [buildEndedReviewButton(input.review, { game: 'Decrypto', phase: state.phase.kind })]
+          ? [
+              buildRequiredReviewButton(input.review, {
+                gameType: 'decrypto',
+                phase: state.phase.kind,
+              }),
+            ]
           : [],
       group: null,
     },

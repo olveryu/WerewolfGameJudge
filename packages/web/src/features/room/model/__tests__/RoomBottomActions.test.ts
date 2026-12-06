@@ -124,6 +124,7 @@ describe('resolveViewIdentityAction / buildViewIdentityButton', () => {
         isSubmitting: false,
         standing: 'available',
         cellLabel: '查看身份',
+        cellDetail: null,
       }),
     ).toEqual({
       key: 'viewRole',
@@ -148,6 +149,7 @@ describe('resolveViewIdentityAction / buildViewIdentityButton', () => {
       isSubmitting: false,
       standing: 'available',
       cellLabel: '查看身份',
+      cellDetail: null,
     } as const;
     expect(
       buildViewIdentityButton(
@@ -178,6 +180,7 @@ describe('resolveViewIdentityAction / buildViewIdentityButton', () => {
       isSubmitting: false,
       standing: 'available',
       cellLabel: '查看题目',
+      cellDetail: null,
     });
     expect('testID' in button).toBe(false);
     expect(button.audience).toBe('anyone');
@@ -196,6 +199,7 @@ describe('resolveViewIdentityAction / buildViewIdentityButton', () => {
       isSubmitting: true,
       standing: 'available',
       cellLabel: '查看身份',
+      cellDetail: null,
     });
     expect(button.state).toEqual({ kind: 'blocked', reason: null });
   });

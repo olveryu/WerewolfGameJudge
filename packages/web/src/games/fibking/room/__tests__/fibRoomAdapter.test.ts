@@ -435,7 +435,7 @@ describe('FibKing room adapter', () => {
       isSubmitting: false,
       review,
     });
-    // The host reads the review from the lookup bar like everyone else (rule v3 §4).
+    // The host reads the review from the lookup bar like everyone else (design A23).
     expect(hostActions.actions).toHaveLength(2);
     expect(hostActions.actions[0]).toMatchObject(viewResult);
     expect(hostActions.actions[1]).toMatchObject({ key: 'review', slot: { kind: 'review' } });
@@ -448,7 +448,7 @@ describe('FibKing room adapter', () => {
         isSubmitting: false,
         review: null,
       }),
-    ).toThrow('[FAIL-FAST] FibKing ended has no review entry');
+    ).toThrow('Review entry missing in a phase that shows the review');
   });
 
   it('derives discoverable Host management tasks from Fib phases', async () => {

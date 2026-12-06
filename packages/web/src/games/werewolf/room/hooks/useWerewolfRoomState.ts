@@ -22,7 +22,7 @@ import {
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { getBotDisplayName } from '@game-judge/game-engine/platform/room/getBotDisplayName';
 import { isBotOccupant, isBotSeat } from '@game-judge/game-engine/platform/room/seating/roster';
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useMemo } from 'react';
 
 import { createRoomSeatPressHandler } from '@/features/room/controllers/createRoomSeatPressHandler';
 import { useBotTakeover } from '@/features/room/controllers/useBotTakeover';
@@ -36,6 +36,7 @@ import {
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomRosterController } from '@/features/room/controllers/useRoomRosterController';
+import { useGatedPanel } from '@/features/room/hooks/useGatedPanel';
 import { useRoomImagePreload } from '@/features/room/hooks/useRoomImagePreload';
 import { useRoundRecordPanel } from '@/features/room/hooks/useRoundRecordPanel';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
@@ -278,7 +279,7 @@ export function useWerewolfRoomState(
     remainingSeconds,
     submit: (label, command, options) => submit(label, command, { ...options, controlledSeat }),
   });
-  // 警长详情 is the election's record: it opens once a round has settled (rule v3 §4, U3).
+  // 警长详情 is the election's record: it opens once a round has settled (design A8, §14.4).
   const sheriffDetails = useRoundRecordPanel({
     roomCode: room.roomCode,
     label: '警长详情',
@@ -286,15 +287,15 @@ export function useWerewolfRoomState(
       sheriffElectionPanel !== null && hasSheriffSettledRecord(sheriffElectionPanel),
   });
   const canSheriffVote = sheriffElectionPanel?.view.canVote === true;
-  const [isSheriffVoteOpen, setIsSheriffVoteOpen] = useState(false);
   // The ballot closes with the vote (a reveal, a runoff's start); a later vote opens it afresh.
-  if (isSheriffVoteOpen && !canSheriffVote) {
-    sheriffVoteLog.info('sheriff vote dialog closed: the vote is over for this viewer', {
-      roomCode,
-      phase: sheriffElectionPanel?.view.phase ?? null,
-    });
-    setIsSheriffVoteOpen(false);
-  }
+  const sheriffVote = useGatedPanel({
+    isGateOpen: canSheriffVote,
+    onClosedByGate: () =>
+      sheriffVoteLog.info('sheriff vote dialog closed: the vote is over for this viewer', {
+        roomCode,
+        phase: sheriffElectionPanel?.view.phase ?? null,
+      }),
+  });
 
   // ── Review: the shared 本局复盘, plus the host's seat grants ──
   const panelFlow = { lastNightInfoConfirmed: state.lastNightInfoConfirmed === true };
@@ -389,7 +390,7 @@ export function useWerewolfRoomState(
     guideMessage: buildWerewolfGuideMessage({ isHost, roomStatus: status, mySeat, viewModel }),
     sheriffElectionPanel,
     openSheriffDetails: sheriffDetails.open,
-    openSheriffVote: () => setIsSheriffVoteOpen(true),
+    openSheriffVote: sheriffVote.open,
   });
 
   const shellModel = createWerewolfRoomShellModel({
@@ -466,8 +467,8 @@ export function useWerewolfRoomState(
     sheriffElectionPanel,
     isSheriffDetailsVisible: sheriffDetails.isOpen,
     closeSheriffDetails: sheriffDetails.close,
-    isSheriffVoteVisible: isSheriffVoteOpen,
-    closeSheriffVote: () => setIsSheriffVoteOpen(false),
+    isSheriffVoteVisible: sheriffVote.isOpen,
+    closeSheriffVote: sheriffVote.close,
     mvpSelection: hostFlow.mvpSelection,
     closeMvpSelection: hostFlow.closeMvpSelection,
     isHostActionSubmitting: isActionSubmitting,

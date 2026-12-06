@@ -80,7 +80,7 @@ import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import { buildRoundRecordAction } from '@/features/room/model/roundRecordAction';
 import {
-  buildEndedReviewButton,
+  buildRequiredReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 import { TESTIDS } from '@/testids';
@@ -472,6 +472,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
         audience: 'participant',
         testID: TESTIDS.roomViewIdentityButton,
         cellLabel: VIEW_IDENTITY_LABEL,
+        cellDetail: null,
         standing:
           isViewingStep &&
           input.effectiveSeat !== null &&
@@ -678,7 +679,9 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
     }
     case 'ended': {
       // 终局结算只在本局复盘里；复盘入口对所有人（房主在内）住查阅栏。
-      secondary.push(buildEndedReviewButton(input.review, { game: 'Avalon', phase: 'ended' }));
+      secondary.push(
+        buildRequiredReviewButton(input.review, { gameType: 'avalon', phase: 'ended' }),
+      );
       message = buildEndedWaitingMessage({ isEnded: true, viewer: input.viewer });
       break;
     }

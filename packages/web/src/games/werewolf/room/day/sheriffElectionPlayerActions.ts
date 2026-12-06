@@ -183,7 +183,7 @@ export function createSheriffElectionPlayerActions(
   const personalAction = getPersonalAction(input);
   const message = personalAction === null ? getSheriffWaitingMessage(input.election) : null;
   // The election command is the step's main flow: declared first, it stands left of an equal-weight
-  // room action (同档按声明顺序、主流程在左, rule v3 §3).
+  // room action (同档按声明顺序、主流程在左，docs/room-action-zone-design.md §4.3).
   const primary =
     personalAction === null
       ? []

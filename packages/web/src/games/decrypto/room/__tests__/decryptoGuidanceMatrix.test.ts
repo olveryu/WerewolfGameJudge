@@ -128,7 +128,7 @@ describe('Decrypto host controls', () => {
 
   it('fails fast when the ended game has no review entry', () => {
     expect(() => shellModel(stateFor('ended'), 'seated', undefined, { review: null })).toThrow(
-      '[FAIL-FAST] Decrypto ended has no review entry',
+      'Review entry missing in a phase that shows the review',
     );
   });
 

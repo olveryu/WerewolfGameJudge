@@ -311,7 +311,7 @@ function createHostTask(input: WerewolfHostManagementInput): RoomHostTask | null
           return hostActionTask(PANEL_FLOW_ACTION_KEYS.lastNightInfo);
         // Step 2: the grant is awaited (the review stays locked until a seat is granted), restart
         // beside it. Step 3: nothing is awaited; grant again or restart, both secondary. The review
-        // itself is every viewer's lookup, never a host move (rule v3 §6).
+        // itself is every viewer's lookup, never a host move (design §14.3).
         case 'grantReview':
           return hostMovesTask([
             { actionKey: HOST_ACTION_KEYS.restart, standing: 'available' },

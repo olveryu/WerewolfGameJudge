@@ -40,7 +40,7 @@ import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSourc
 import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatTap';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import {
-  buildEndedReviewButton,
+  buildRequiredReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 
@@ -204,7 +204,7 @@ export function createDrawGuessHostManagement(
   });
   if (state.phase.kind === 'ended') {
     return {
-      // 结束页房主只剩「重新开始」（available，次键）；复盘是所有人查阅栏里的查阅键，不是房主任务（行动区规则 v3）。
+      // 结束页房主只剩「重新开始」（available，次键）；复盘是所有人查阅栏里的查阅键，不是房主任务（docs/room-action-zone-design.md A23）。
       task: hostMovesTask([{ actionKey: HOST_ACTION_KEYS.restart, standing: 'available' }]),
       pendingActionKeys: [],
       actions: [restart],
@@ -217,13 +217,13 @@ export function createDrawGuessHostManagement(
   };
 }
 
-/** Ended: every viewer, the host included, opens the review from the lookup bar (rule v3). */
+/** Ended: every viewer, the host included, opens the review from the lookup bar (docs/room-action-zone-design.md A23). */
 function createDrawGuessPlayerActions(
   state: DrawGuessState,
   review: RoomReviewEntry | null,
 ): readonly RoomPlayerAction[] {
   return state.phase.kind === 'ended'
-    ? [buildEndedReviewButton(review, { game: 'DrawGuess', phase: state.phase.kind })]
+    ? [buildRequiredReviewButton(review, { gameType: 'drawguess', phase: state.phase.kind })]
     : [];
 }
 

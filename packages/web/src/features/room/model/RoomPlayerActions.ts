@@ -152,14 +152,21 @@ export function buildPrivateViewButton(
 /**
  * Builds the viewer's identity card (查看身份 / 查看词卡 / 查看题目 …): awaited while the game
  * waits for the viewer to look, then a key of the lookup bar's identity cell for the rest of the
- * round (docs/room-action-zone-design.md §4.3). The cell shows `cellLabel`; an action label naming
- * a seat (查看12号词卡) is the cell's accessible name.
+ * round (docs/room-action-zone-design.md §4.3). The cell shows `cellLabel`; `cellDetail` (the seat a
+ * takeover names, 12号) follows it in the cell's accessible name, never in the cell. The action's own
+ * label is its name in the step and the menu.
  */
 export function buildViewIdentityButton<L extends string>(
   action: RoomViewIdentityAction,
-  surface: RoomPrivateViewSurface & { readonly cellLabel: L & LookupCellLabel<L> },
+  surface: RoomPrivateViewSurface & {
+    readonly cellLabel: L & LookupCellLabel<L>;
+    readonly cellDetail: string | null;
+  },
 ): RoomPlayerAction {
-  return { ...buildPrivateViewButton(action, surface), slot: identitySlot<L>(surface.cellLabel) };
+  return {
+    ...buildPrivateViewButton(action, surface),
+    slot: identitySlot<L>(surface.cellLabel, surface.cellDetail),
+  };
 }
 
 export interface RoomPlayerActionModel {

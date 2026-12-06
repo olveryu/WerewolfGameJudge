@@ -297,7 +297,7 @@ describe('createStoryRelayRoomShellModel', () => {
       });
     }
     const hostModel = shellFor(state, viewerFor('host', { hostUserId: 'host-1' }), ENABLED_REVIEW);
-    // The host reads the review from the lookup bar like every seat (rule v3 §4).
+    // The host reads the review from the lookup bar like every seat (design A23).
     expect(hostModel.playerActions).toMatchObject({
       actions: [{ key: 'review', standing: 'available', slot: { kind: 'review' } }],
     });
@@ -324,6 +324,6 @@ describe('createStoryRelayRoomShellModel', () => {
   it('fails fast when a finished round reaches the bottom panel without its review entry', () => {
     expect(() =>
       shellFor(playStoryRelayTestRound(), viewerFor('spectator', { hostUserId: 'host-1' }), null),
-    ).toThrow('[FAIL-FAST] Story Relay ended has no review entry');
+    ).toThrow('Review entry missing in a phase that shows the review');
   });
 });

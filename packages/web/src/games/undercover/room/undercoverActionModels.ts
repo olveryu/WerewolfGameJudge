@@ -15,7 +15,7 @@ import {
 } from '@/features/room/model/RoomPlayerActions';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import {
-  buildEndedReviewButton,
+  buildRequiredReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 import { TESTIDS } from '@/testids';
@@ -85,11 +85,11 @@ export function createUndercoverPlayerActions(
   review: RoomReviewEntry | null,
 ): RoomPlayerActionModel {
   const actions: RoomPlayerAction[] = [];
-  // 接管时的座位号只进动作全名（上层键与读屏名），查阅格只写「查看词卡」。
-  const cardLabel =
-    controls.controlledSeat !== null
-      ? `查看${formatSeat(controls.controlledSeat)}词卡`
-      : VIEW_CARD_LABEL;
+  // 接管时的座位号进上层键的全名（查看12号词卡）；查阅格只写「查看词卡」，座位号跟在读屏名后面
+  // （查看词卡（12号）），可见文字始终是读屏名的开头。
+  const takenOverSeat =
+    controls.controlledSeat === null ? null : formatSeat(controls.controlledSeat);
+  const cardLabel = takenOverSeat === null ? VIEW_CARD_LABEL : `查看${takenOverSeat}词卡`;
   // 词卡只属于参赛座位（含被接管座位）。出局选人是房主在座位盘上直接完成的，
   // 整个进行阶段都开着，不占玩家行动，也不收起词卡。
   const viewCardAction = resolveViewIdentityAction({
@@ -104,12 +104,13 @@ export function createUndercoverPlayerActions(
         audience: 'participant',
         testID: TESTIDS.roomViewIdentityButton,
         cellLabel: VIEW_CARD_LABEL,
+        cellDetail: takenOverSeat,
         isSubmitting: controls.isSubmitting,
         standing: controls.shouldConfirm ? 'awaited' : 'available',
       }),
     );
   if (state.phase === 'ended') {
-    actions.push(buildEndedReviewButton(review, { game: 'Undercover', phase: state.phase }));
+    actions.push(buildRequiredReviewButton(review, { gameType: 'undercover', phase: state.phase }));
   }
   return {
     message: resolveUndercoverBottomMessage(controls, state, viewer, cardLabel),
