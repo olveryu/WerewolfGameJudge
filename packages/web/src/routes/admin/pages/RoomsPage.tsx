@@ -131,6 +131,7 @@ export function RoomsPage() {
               {(data) => (
                 <>
                   <DataTable
+                    emptyText="暂无记录"
                     caption="房间目录"
                     tableClassName="admin-room-table"
                     columns={columns}
@@ -211,6 +212,7 @@ function RoomPlayers({ roomCode }: { roomCode: string }) {
     <AsyncBoundary query={query}>
       {(data) => (
         <DataTable
+          emptyText="暂无记录"
           caption={`${roomCode} 的参与者`}
           rows={data.players}
           rowKey={(player) => player.userId}

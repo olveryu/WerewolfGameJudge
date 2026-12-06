@@ -229,6 +229,7 @@ export function DataTable<T>({
   expandedRow,
   onRowClick,
   rowLabel,
+  emptyText,
 }: {
   caption: string;
   columns: TableColumn<T>[];
@@ -240,6 +241,8 @@ export function DataTable<T>({
   expandedRow?: (row: T) => ReactNode;
   onRowClick?: (row: T, element: HTMLTableRowElement) => void;
   rowLabel?: (row: T) => string;
+  /** The table's one empty state, worded for the page (guidance goes here, not in a second line). */
+  emptyText: string;
 }) {
   const captionId = useId();
   function activateRow(row: T, element: HTMLTableRowElement) {
@@ -339,7 +342,7 @@ export function DataTable<T>({
           })}
         </tbody>
       </table>
-      {rows.length === 0 && <p className="admin-empty">暂无记录</p>}
+      {rows.length === 0 && <p className="admin-empty">{emptyText}</p>}
     </div>
   );
 }

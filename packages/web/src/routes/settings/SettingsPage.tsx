@@ -23,11 +23,10 @@ import { confirmFirst, type KeyPress } from '@/components/keyPress';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { packBadgeText } from '@/components/packBadgeCount';
 import { Pressable } from '@/components/Pressable';
-import { Radio } from '@/components/Radio';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Spinner } from '@/components/Spinner';
 import { Switch } from '@/components/Switch';
-import { SegmentedChoice } from '@/components/Tabs';
+import { SegmentedChoice, TabList, TabPanel, Tabs } from '@/components/Tabs';
 import { TextField } from '@/components/TextField';
 import { useKeyGroup } from '@/components/useKeyGroup';
 import { DEVELOPER_WECHAT_ID } from '@/config/announcements';
@@ -275,12 +274,13 @@ function AccountSection({ user }: { user: User }) {
   const [selectedStatsGame, setSelectedStatsGame] = useState<GameType>(
     DEFAULT_GAME_ACCOUNT_STATS_GAME_TYPE,
   );
-  const selectedStatsSection = GAME_ACCOUNT_STATS_SECTIONS.find(
-    (section) => section.gameType === selectedStatsGame,
-  );
-  if (selectedStatsSection === undefined) {
-    throw new Error(`[FAIL-FAST] Missing account statistics section for ${selectedStatsGame}`);
-  }
+  const selectStatsGame = (value: string) => {
+    const picked = GAME_ACCOUNT_STATS_SECTIONS.find((section) => section.gameType === value);
+    if (picked === undefined) {
+      throw new Error(`[FAIL-FAST] Missing account statistics section for ${value}`);
+    }
+    setSelectedStatsGame(picked.gameType);
+  };
   const sceneHostRef = useRef<HTMLDivElement>(null);
   const inMiniProgram = isMiniProgram();
   const activeRoom = useActiveRoomAccount();
@@ -338,11 +338,11 @@ function AccountSection({ user }: { user: User }) {
   };
 
   /** Opens the login dialog in a binding mode; the row stays busy until the dialog settles. */
-  const bindEmail = (formTitle: string, hideDisplayName = false) =>
+  const bindEmail = (title: string, signUpLabel: '绑定' | '注册', hideDisplayName = false) =>
     requestLogin({
-      title: formTitle,
+      title,
       startWith: 'emailSignUp',
-      formTitle,
+      signUpLabel,
       showToggleMode: false,
       showSuccessOnLogin: true,
       hideDisplayName,
@@ -483,30 +483,25 @@ function AccountSection({ user }: { user: User }) {
           <h2 className="settings-card-title">
             <IconStatsChartOutline aria-hidden /> 战绩
           </h2>
-          <fieldset className="settings-game-stats-picker">
-            <legend>选择游戏</legend>
-            <div className="settings-game-stats-options">
-              {GAME_ACCOUNT_STATS_SECTIONS.map((statsSection) => (
-                <label
-                  key={statsSection.gameType}
-                  className="settings-game-stats-option"
-                  data-selected={statsSection.gameType === selectedStatsGame}
-                >
-                  <Radio
-                    size="sm"
-                    name="account-stats-game"
-                    value={statsSection.gameType}
-                    checked={statsSection.gameType === selectedStatsGame}
-                    onChange={() => setSelectedStatsGame(statsSection.gameType)}
-                  />
-                  <span>{statsSection.displayName}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <Suspense fallback={<Spinner label="加载战绩" />}>
-            <selectedStatsSection.Section key={selectedStatsSection.gameType} userId={user.id} />
-          </Suspense>
+          <Tabs value={selectedStatsGame} onValueChange={selectStatsGame} lazy>
+            <TabList
+              label="选择游戏"
+              variant="underline"
+              layout="scroll"
+              scope="section"
+              items={GAME_ACCOUNT_STATS_SECTIONS.map((statsSection) => ({
+                value: statsSection.gameType,
+                label: statsSection.displayName,
+              }))}
+            />
+            {GAME_ACCOUNT_STATS_SECTIONS.map((statsSection) => (
+              <TabPanel key={statsSection.gameType} value={statsSection.gameType}>
+                <Suspense fallback={<Spinner label="加载战绩" />}>
+                  <statsSection.Section userId={user.id} />
+                </Suspense>
+              </TabPanel>
+            ))}
+          </Tabs>
         </section>
       )}
 
@@ -523,14 +518,14 @@ function AccountSection({ user }: { user: User }) {
                   label="绑定已有账号"
                   hint="输入之前注册的邮箱和密码，恢复昵称、头像等数据"
                   press={keys.key('bindExisting', '绑定已有账号', () =>
-                    bindEmail('绑定已有账号', true),
+                    bindEmail('绑定已有账号', '绑定', true),
                   )}
                 />
                 <ActionEntry
                   icon={<IconMailOutline aria-hidden />}
                   label="注册新邮箱"
                   hint="绑定后可在网页端登录，数据不丢失"
-                  press={keys.key('bindNew', '注册新邮箱', () => bindEmail('注册新邮箱'))}
+                  press={keys.key('bindNew', '注册新邮箱', () => bindEmail('注册新邮箱', '注册'))}
                 />
               </>
             )}
@@ -538,7 +533,7 @@ function AccountSection({ user }: { user: User }) {
               <ActionEntry
                 icon={<IconMailOutline aria-hidden />}
                 label="绑定邮箱"
-                press={keys.key('bindEmail', '绑定邮箱', () => bindEmail('绑定邮箱'))}
+                press={keys.key('bindEmail', '绑定邮箱', () => bindEmail('绑定邮箱', '绑定'))}
               />
             )}
             {user.email &&

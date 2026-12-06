@@ -5,6 +5,15 @@
   gap: var(--space-small);
 }
 
+/* Text keys alone on their rows (取消, 去登录, 忘记密码？, 重新发送) stay text-sized and
+   centred (docs/DESIGN.md, a dialog's last row). */
+.login-text-keys {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-small);
+}
+
 .login-strip {
   display: flex;
   flex-direction: column;
@@ -33,31 +42,28 @@
   text-align: center;
 }
 
-/* The layout inside a method key: title over its captions (the key itself is the shared Button). */
+/* A login method: its key, then the key's own caption right under it (described-by). */
 .login-method {
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: var(--space-micro);
-  padding-block: var(--space-small);
-}
-
-.login-method-title {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-tight);
-  font-weight: var(--weight-semibold);
 }
 
 .login-method-caption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
+  color: var(--color-text-secondary);
   font-size: var(--font-caption);
   line-height: var(--line-caption);
-  font-weight: var(--weight-normal);
-  opacity: 0.85;
+  text-align: center;
 }
 
-.login-method-caption-muted {
-  opacity: 0.7;
+.login-method-caption-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-tight);
 }
 
 .login-form-title {

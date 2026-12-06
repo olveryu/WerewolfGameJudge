@@ -119,6 +119,10 @@
   --size-badge-sm: 16px;
   --size-badge-md: 20px;
   --size-header: 56px;
+  /* The header band: --size-header below the notch inset. The page-header-band class
+     (HeaderSurface.css) sizes the screen and room headers with it; the toast offset and the admin
+     login read it to clear them. A header is 56px of content on every device. */
+  --size-header-band: calc(var(--size-header) + env(safe-area-inset-top));
   --size-modal-min-width: 280px;
   --size-profile-card-width: 300px;
   /* The identity reveal's fixed layout, the same for every role (the 390px design, centred on

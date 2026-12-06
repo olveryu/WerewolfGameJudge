@@ -23,6 +23,15 @@ async function rulesBrokenBy(file: string, code: string): Promise<string[]> {
   return results.flatMap((result) => result.warnings.map((warning) => warning.rule));
 }
 
+async function messagesFrom(file: string, code: string): Promise<string[]> {
+  const { results } = await stylelint.lint({
+    code,
+    codeFilename: join(REPO_ROOT, file),
+    configFile: join(REPO_ROOT, 'stylelint.config.mjs'),
+  });
+  return results.flatMap((result) => result.warnings.map((warning) => warning.text));
+}
+
 describe('theme tokens', () => {
   it('gives every corner purpose one step of the raw scale', () => {
     const purposes = {
@@ -111,6 +120,96 @@ describe('theme tokens', () => {
       ),
     ).toEqual([]);
   });
+
+  it(
+    'sizes every header as the header band, the notch inset included',
+    { timeout: 60_000 },
+    async () => {
+      expect(tokens).toMatch(
+        /--size-header-band:\s*calc\(var\(--size-header\) \+ env\(safe-area-inset-top\)\);/,
+      );
+      const component = 'packages/web/src/components/Probe.css';
+      expect(
+        await rulesBrokenBy(component, '.probe { min-height: var(--size-header); }\n'),
+      ).toEqual(['declaration-property-value-disallowed-list']);
+      for (const bare of ['var(--size-header, 56px)', 'var( --size-header )']) {
+        expect(await rulesBrokenBy(component, `.probe { min-height: ${bare}; }\n`)).toEqual([
+          'declaration-property-value-disallowed-list',
+        ]);
+      }
+      // The band alone is a size only with its inset padding, which the shared class pairs.
+      for (const size of [
+        'min-height: var(--size-header-band)',
+        'height: var(--size-header-band, 56px)',
+        'block-size: calc(var(--size-header-band))',
+      ]) {
+        expect(await rulesBrokenBy(component, `.probe { ${size}; }\n`), size).toEqual([
+          'declaration-property-value-disallowed-list',
+        ]);
+      }
+      // Offsetting by the band is reading it, not sizing with it.
+      for (const offset of [
+        'top: var(--size-header-band)',
+        'scroll-padding-top: var(--size-header-band)',
+        'top: calc(var(--size-header-band) + var(--space-small))',
+        'min-height: calc(100dvh - var(--size-header-band))',
+      ]) {
+        expect(await rulesBrokenBy(component, `.probe { ${offset}; }\n`), offset).toEqual([]);
+      }
+      expect(
+        await rulesBrokenBy(
+          'packages/web/src/components/HeaderSurface.css',
+          '.page-header-band { min-height: var(--size-header-band); }\n',
+        ),
+      ).toEqual([]);
+      // A header rule sets inline padding only: block padding or a height of its own would tie
+      // with the band class on specificity and win or lose on stylesheet order.
+      for (const [sheet, header] of [
+        ['packages/web/src/components/ScreenHeader.css', 'screen-header'],
+        ['packages/web/src/features/room/components/RoomShell.css', 'room-header'],
+      ] as const) {
+        for (const block of [
+          'padding: 0 var(--space-small)',
+          'padding-top: 0',
+          'padding-block: 0',
+          'min-height: 0',
+          'box-sizing: content-box',
+        ]) {
+          expect(await rulesBrokenBy(sheet, `.${header} { ${block}; }\n`), block).toEqual([
+            'rule-selector-property-disallowed-list',
+          ]);
+        }
+        expect(
+          await rulesBrokenBy(sheet, `.${header} { padding-inline: var(--space-small); }\n`),
+        ).toEqual([]);
+        expect(await rulesBrokenBy(sheet, `.${header}-title { padding: 0; }\n`)).toEqual([]);
+      }
+      // The header rule binds the header itself, not a child inside it.
+      const room = 'packages/web/src/features/room/components/RoomShell.css';
+      expect(
+        await rulesBrokenBy(room, '.room-header > .room-header-side { height: 0; }\n'),
+      ).toEqual([]);
+      // A header inside `:not()` is not the box the rule styles.
+      expect(await rulesBrokenBy(room, '.x:not(.room-header) { padding: 0; }\n')).toEqual([]);
+      // One selector naming a header and an avatar answers to both lists, and the message names
+      // the rule the property broke, not whichever class the selector happens to contain.
+      const header = 'page-header-band class';
+      const avatar = 'the avatar shape has one source';
+      for (const [code, message] of [
+        ['.screen-header, .profile-avatar { padding: 0; }', header],
+        // Prettier puts each selector of a list on its own line.
+        ['.profile-avatar,\n.screen-header { padding: 0; }', header],
+        ['.screen-header,\n.profile-avatar { padding: 0; }', header],
+        ['.screen-header, .profile-avatar { border-radius: 0; }', avatar],
+        ['.room-header .account-entry-avatar { border-radius: 0; }', avatar],
+      ] as const) {
+        const messages = (await messagesFrom(room, `${code}\n`)).filter(
+          (text) => text.includes(header) || text.includes(avatar),
+        );
+        expect(messages, code).toEqual([expect.stringContaining(message)]);
+      }
+    },
+  );
 
   it("lifts the bottom sheet off the edge at one breakpoint, the drawing panel's", () => {
     const read = (file: string) => readFileSync(join(REPO_ROOT, file), 'utf8');

@@ -159,8 +159,9 @@ describe('SettingsPage', () => {
     mocks.auth.user = { ...REGISTERED_USER, email: null, displayName: null, isAnonymous: true };
     render(<LoginOptions onEmail={vi.fn()} onBrowseAvatars={vi.fn()} />);
 
-    expect(screen.getByText('绑定邮箱')).toBeInTheDocument();
-    expect(screen.getByText('绑定后可累计成长与战绩')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '绑定邮箱' })).toHaveAccessibleDescription(
+      /^绑定后可累计成长与战绩/,
+    );
     expect(screen.queryByText('匿名登录')).not.toBeInTheDocument();
   });
 
@@ -173,8 +174,8 @@ describe('SettingsPage', () => {
     expect(await screen.findByRole('progressbar', { name: '经验进度' })).toBeInTheDocument();
     expect(screen.getByText(/^7 局 · 已解锁 \d+\/\d+$/)).toBeInTheDocument();
     expect(await screen.findByText('战绩 werewolf user-1')).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: '狼人杀' })).toBeChecked();
-    expect(screen.getByRole('radio', { name: '瞎掰王' })).not.toBeChecked();
+    expect(screen.getByRole('tab', { name: '狼人杀' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: '瞎掰王' })).toHaveAttribute('aria-selected', 'false');
   });
 
   it('switches the selected game statistics without mounting other panels', async () => {
@@ -182,11 +183,11 @@ describe('SettingsPage', () => {
     mocks.stats = { xp: 30, level: 2, gamesPlayed: 7, unlockedItems: [] };
     await renderSettings();
 
-    await userEvent.click(screen.getByRole('radio', { name: '瞎掰王' }));
+    await userEvent.click(screen.getByRole('tab', { name: '瞎掰王' }));
 
     expect(await screen.findByText('战绩 fibking user-1')).toBeInTheDocument();
     expect(screen.queryByText('战绩 werewolf user-1')).toBeNull();
-    expect(screen.getByRole('radio', { name: '瞎掰王' })).toBeChecked();
+    expect(screen.getByRole('tab', { name: '瞎掰王' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('links the avatar, the wardrobe entry and the unlocks row, staying in the room', async () => {

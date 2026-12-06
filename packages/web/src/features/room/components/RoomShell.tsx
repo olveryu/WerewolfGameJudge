@@ -268,7 +268,7 @@ export function RoomShell({
   return (
     <div className="room-shell" data-testid={TESTIDS.roomScreenRoot}>
       <header
-        className="room-header page-header-surface"
+        className="room-header page-header-band page-header-surface"
         data-testid={TESTIDS.roomHeader}
         data-phase={model.phase}
         {...(model.step === null ? {} : { 'data-step': model.step })}

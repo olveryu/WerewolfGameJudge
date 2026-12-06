@@ -46,7 +46,7 @@ export function ScreenHeader({
 }: ScreenHeaderProps) {
   const goBack = useScreenBack(parentPath);
   return (
-    <header className="screen-header page-header-surface" data-tone={tone}>
+    <header className="screen-header page-header-band page-header-surface" data-tone={tone}>
       <IconButton
         size="lg"
         label="返回"

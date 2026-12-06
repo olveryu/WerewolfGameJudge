@@ -1,3 +1,10 @@
+/* The header band: 56px of content below the notch inset, the inset held as top padding. The
+   screen header and the room header take it; each sets only its own inline padding. */
+.page-header-band {
+  min-height: var(--size-header-band);
+  padding-top: env(safe-area-inset-top);
+}
+
 .page-header-surface {
   border-bottom: var(--border-width) solid var(--color-border);
   background: var(--color-surface);
