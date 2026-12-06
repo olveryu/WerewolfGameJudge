@@ -189,12 +189,17 @@ describe('theme tokens', () => {
       expect(
         await rulesBrokenBy(room, '.room-header > .room-header-side { height: 0; }\n'),
       ).toEqual([]);
+      // A header inside `:not()` is not the box the rule styles.
+      expect(await rulesBrokenBy(room, '.x:not(.room-header) { padding: 0; }\n')).toEqual([]);
       // One selector naming a header and an avatar answers to both lists, and the message names
       // the rule the property broke, not whichever class the selector happens to contain.
       const header = 'page-header-band class';
       const avatar = 'the avatar shape has one source';
       for (const [code, message] of [
         ['.screen-header, .profile-avatar { padding: 0; }', header],
+        // Prettier puts each selector of a list on its own line.
+        ['.profile-avatar,\n.screen-header { padding: 0; }', header],
+        ['.screen-header,\n.profile-avatar { padding: 0; }', header],
         ['.screen-header, .profile-avatar { border-radius: 0; }', avatar],
         ['.room-header .account-entry-avatar { border-radius: 0; }', avatar],
       ]) {

@@ -155,8 +155,8 @@ const valueReadRule = ({ exempt = [] } = {}) => {
  * padding or height would win or lose on stylesheet order. A header rule sets inline padding only.
  */
 const HEADER_CLASSES = ['screen-header', 'room-header'];
-/** A header class in a selector's subject compound (not an ancestor, not a pseudo-element). */
-const HEADER_SUBJECT = `(^|,)[^,]*\\.(${HEADER_CLASSES.join('|')})(?![\\w-])(?![^\\s>+~,]*::)[^\\s>+~,]*\\s*(,|$)`;
+/** A header class in a selector's subject compound (not an ancestor, a pseudo-element or a `:not()`). */
+const HEADER_SUBJECT = `(^|,)[^,]*(?<!:not\\()\\.(${HEADER_CLASSES.join('|')})(?![\\w-])(?![^\\s>+~,]*::)[^\\s>+~,]*\\s*(,|$)`;
 /** Block padding, a height of its own, or a box model that moves the inset outside the band. */
 const HEADER_BLOCK_PROPS = [
   'padding',
@@ -368,8 +368,11 @@ export default {
     'rule-selector-property-disallowed-list': [
       {
         // Stylelint applies the first key a selector matches, so one that names both a header
-        // and an avatar class is checked against both lists here, ahead of either alone.
-        [`/(?=${HEADER_SUBJECT})(?=.*?${AVATAR_SELECTOR})/`]: [...SHAPING, ...HEADER_BLOCK_PROPS],
+        // and an avatar class, in either order and on any line, is checked against both lists here.
+        [`/^(?=[\\s\\S]*?${HEADER_SUBJECT})(?=[\\s\\S]*?${AVATAR_SELECTOR})/`]: [
+          ...SHAPING,
+          ...HEADER_BLOCK_PROPS,
+        ],
         [classSelector([AVATAR_NAMED])]: SHAPING,
         [classSelector(AVATAR_HOSTS_AND_STAGES)]: SHAPING,
         [classSelector(AVATAR_CONCENTRIC_BOXES)]: SHAPING,
