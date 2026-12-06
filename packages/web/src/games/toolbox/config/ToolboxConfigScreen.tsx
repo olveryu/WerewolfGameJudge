@@ -21,6 +21,7 @@ import { useNavigate, useParams } from 'react-router';
 
 import { Button } from '@/components/Button';
 import { Checkbox } from '@/components/Checkbox';
+import { DraftFieldset } from '@/components/DraftFieldset';
 import { PanelDialog } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -241,23 +242,24 @@ function ToolboxConfigPage({
     params.mode === 'edit' ? '保存设置' : '创建房间',
     submission.submit,
   );
-  const isLocked = keys.held || !isEditAvailable;
   const body = (
     <div className="toolbox-config">
-      <ToolOptions
-        tools={tools}
-        isDisabled={isLocked}
-        isIdentityLocked={isIdentityLocked}
-        onChange={setTools}
-      />
-      {isIdentityEnabled && (
-        <IdentityEntryCard
-          identity={identity}
-          seatedCount={seatedCount}
-          isDisabled={isLocked || isIdentityLocked}
-          onOpen={() => setIsIdentityDialogOpen(true)}
+      <DraftFieldset label="工具设置" held={keys.held}>
+        <ToolOptions
+          tools={tools}
+          isDisabled={!isEditAvailable}
+          isIdentityLocked={isIdentityLocked}
+          onChange={setTools}
         />
-      )}
+        {isIdentityEnabled && (
+          <IdentityEntryCard
+            identity={identity}
+            seatedCount={seatedCount}
+            isDisabled={!isEditAvailable || isIdentityLocked}
+            onOpen={() => setIsIdentityDialogOpen(true)}
+          />
+        )}
+      </DraftFieldset>
       {identityDialog.content !== null && (
         <ToolboxIdentitySetupDialog
           open={identityDialog.open}

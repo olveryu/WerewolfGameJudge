@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { DraftFieldset } from '@/components/DraftFieldset';
 import { Select } from '@/components/Select';
 import { TextField } from '@/components/TextField';
 import { useKeyGroup } from '@/components/useKeyGroup';
@@ -122,8 +123,7 @@ export function ToolboxPresetSection({
   const selected = saved.find((preset) => preset.id === selectedId) ?? null;
   // Update and delete run inside their confirmation's key (the alert holds the page while they
   // run); saving runs from its own key here. Either way the mutation has settled before the page's
-  // keys are reachable again, so the group's pending key is the page's only in-flight state.
-  const isHeld = isDisabled || keys.held;
+  // keys are reachable again, so the group's wait (`keys.held`) freezes the choice and the name.
   const summaryCount = saved.length > 0 ? `（${saved.length} 套）` : '（可选）';
 
   const load = (preset: ToolboxPreset) => {
@@ -225,12 +225,12 @@ export function ToolboxPresetSection({
         </div>
       ) : (
         saved.length > 0 && (
-          <>
+          <DraftFieldset label="已保存的方案" held={keys.held}>
             <label htmlFor={choiceId}>使用已保存的方案</label>
             <Select
               id={choiceId}
               value={selectedId}
-              disabled={isHeld}
+              disabled={isDisabled}
               onChange={(event) => {
                 const preset = saved.find((item) => item.id === event.currentTarget.value);
                 if (preset === undefined) {
@@ -247,18 +247,20 @@ export function ToolboxPresetSection({
                 </option>
               ))}
             </Select>
-          </>
+          </DraftFieldset>
         )
       )}
-      <label htmlFor={nameId}>方案名称</label>
-      <TextField
-        id={nameId}
-        value={name}
-        maxLength={TOOLBOX_IDENTITY_LIMITS.nameMaxLength}
-        autoComplete="off"
-        disabled={isHeld}
-        onChange={(event) => setName(event.currentTarget.value)}
-      />
+      <DraftFieldset label="方案名称" held={keys.held}>
+        <label htmlFor={nameId}>方案名称</label>
+        <TextField
+          id={nameId}
+          value={name}
+          maxLength={TOOLBOX_IDENTITY_LIMITS.nameMaxLength}
+          autoComplete="off"
+          disabled={isDisabled}
+          onChange={(event) => setName(event.currentTarget.value)}
+        />
+      </DraftFieldset>
       <div className="toolbox-identity-inline-actions">
         <Button variant="secondary" {...save} disabled={isDisabled || save.disabled}>
           保存新方案

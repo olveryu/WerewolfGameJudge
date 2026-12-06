@@ -13,6 +13,7 @@ import {
 import { type ReactNode, useId, useRef, useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { DraftFieldset } from '@/components/DraftFieldset';
 import { Pressable } from '@/components/Pressable';
 import { commandKeyPress } from '@/features/room/model/commandKeyPress';
 import { TESTIDS } from '@/testids';
@@ -86,8 +87,6 @@ export function DecryptoCodeEntry({
       { controlledSeat: screen.controlledSeat, actionKey },
     );
   });
-  // The cells and number keys edit what the guess key sends: held while any command runs.
-  const isHeld = send.loading || send.disabled;
   const opponent = myTeam === null ? null : myTeam === 'blue' ? 'purple' : 'blue';
   const opponentSubmission =
     opponent === null ? null : (screen.state.submissions?.[opponent] ?? null);
@@ -162,73 +161,74 @@ export function DecryptoCodeEntry({
         </DecryptoFooter>
       }
     >
-      <ol
-        role="list"
-        className="decrypto-cells"
-        aria-label={`${DECRYPTO_TEAM_NAMES[team]}本轮线索`}
-      >
-        {(clues ?? ['', '', '']).map((clue, index) => {
-          const choice = choices[index] ?? null;
-          return (
-            <li className="decrypto-cell-row" key={index}>
-              <span className="decrypto-cell-clue">
-                <span className="decrypto-cell-order">第 {index + 1} 条</span>
-                <strong>{clue}</strong>
-              </span>
+      {/* The cells and number keys edit what the guess key sends: frozen while any command runs. */}
+      <DraftFieldset label="本轮猜号" held={screen.isSubmitting}>
+        <ol
+          role="list"
+          className="decrypto-cells"
+          aria-label={`${DECRYPTO_TEAM_NAMES[team]}本轮线索`}
+        >
+          {(clues ?? ['', '', '']).map((clue, index) => {
+            const choice = choices[index] ?? null;
+            return (
+              <li className="decrypto-cell-row" key={index}>
+                <span className="decrypto-cell-clue">
+                  <span className="decrypto-cell-order">第 {index + 1} 条</span>
+                  <strong>{clue}</strong>
+                </span>
+                <Pressable
+                  pressFeedback="face"
+                  ref={(element) => {
+                    cellRefs.current[index] = element;
+                  }}
+                  aria-current={active === index ? 'true' : undefined}
+                  aria-label={`第 ${index + 1} 条线索 ${clue}：${
+                    choice === null ? '未选，按号码键填入' : `已选 ${choice} 号，点按清空重选`
+                  }`}
+                  data-testid={TESTIDS.decryptoGuessDigit(kind, index)}
+                  onClick={() => pressCell(index)}
+                >
+                  <span className="decrypto-cell" data-team={team} data-filled={choice !== null}>
+                    {choice ?? '?'}
+                  </span>
+                </Pressable>
+              </li>
+            );
+          })}
+        </ol>
+        <div className="decrypto-keys" role="group" aria-label="号码键">
+          {DECRYPTO_CODES.map((number) => {
+            const usedAt = choices.indexOf(number);
+            const caption = keyCaption(number);
+            return (
               <Pressable
+                key={number}
                 pressFeedback="face"
-                ref={(element) => {
-                  cellRefs.current[index] = element;
-                }}
-                aria-current={active === index ? 'true' : undefined}
-                disabled={isHeld}
-                aria-label={`第 ${index + 1} 条线索 ${clue}：${
-                  choice === null ? '未选，按号码键填入' : `已选 ${choice} 号，点按清空重选`
-                }`}
-                data-testid={TESTIDS.decryptoGuessDigit(kind, index)}
-                onClick={() => pressCell(index)}
+                fullWidth
+                aria-disabled={usedAt >= 0 || undefined}
+                aria-label={
+                  kind === 'decode'
+                    ? `${number} 号 ${caption}`
+                    : `${number} 号，以前：${caption === '—' ? '暂无' : caption}`
+                }
+                aria-describedby={usedAt >= 0 ? `${reasonId}-${number}` : undefined}
+                data-testid={TESTIDS.decryptoNumberOption(number)}
+                onClick={() => pressKey(number)}
               >
-                <span className="decrypto-cell" data-team={team} data-filled={choice !== null}>
-                  {choice ?? '?'}
+                <span className="decrypto-key" data-team={team} data-used={usedAt >= 0}>
+                  <span className="decrypto-key-number">{number}</span>
+                  <span className="decrypto-key-caption">{caption}</span>
+                  {usedAt >= 0 && (
+                    <span id={`${reasonId}-${number}`} className="visually-hidden">
+                      已用于第 {usedAt + 1} 条
+                    </span>
+                  )}
                 </span>
               </Pressable>
-            </li>
-          );
-        })}
-      </ol>
-      <div className="decrypto-keys" role="group" aria-label="号码键">
-        {DECRYPTO_CODES.map((number) => {
-          const usedAt = choices.indexOf(number);
-          const caption = keyCaption(number);
-          return (
-            <Pressable
-              key={number}
-              pressFeedback="face"
-              fullWidth
-              disabled={isHeld}
-              aria-disabled={usedAt >= 0 || undefined}
-              aria-label={
-                kind === 'decode'
-                  ? `${number} 号 ${caption}`
-                  : `${number} 号，以前：${caption === '—' ? '暂无' : caption}`
-              }
-              aria-describedby={usedAt >= 0 ? `${reasonId}-${number}` : undefined}
-              data-testid={TESTIDS.decryptoNumberOption(number)}
-              onClick={() => pressKey(number)}
-            >
-              <span className="decrypto-key" data-team={team} data-used={usedAt >= 0}>
-                <span className="decrypto-key-number">{number}</span>
-                <span className="decrypto-key-caption">{caption}</span>
-                {usedAt >= 0 && (
-                  <span id={`${reasonId}-${number}`} className="visually-hidden">
-                    已用于第 {usedAt + 1} 条
-                  </span>
-                )}
-              </span>
-            </Pressable>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      </DraftFieldset>
       <p className="visually-hidden" aria-live="polite">
         {announcement}
       </p>

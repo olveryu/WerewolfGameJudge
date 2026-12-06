@@ -157,8 +157,9 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, retryKey }: Appea
           </div>
           <TabPanel value={state.activeTab} fill>
             <div className="appearance-panel">
-              {/* The picks are the draft 确认使用 and 装备宠物 submit; the upload cell, inside it,
-                  submits a file and keeps its own busy state while the picks stay open. */}
+              {/* The picks are the draft 确认使用 and 装备宠物 submit. The upload cell sits inside the
+                  grid and must keep its focus while its own upload runs, so an upload does not
+                  freeze the grid; a pick made meanwhile is left behind when the upload saves. */}
               <DraftFieldset
                 label="外观选择"
                 held={keys.pending === 'confirm' || keys.pending === 'equip'}

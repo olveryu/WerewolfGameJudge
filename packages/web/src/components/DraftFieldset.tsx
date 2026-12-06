@@ -11,16 +11,19 @@ import type { ReactNode } from 'react';
 export function DraftFieldset({
   label,
   held,
+  role,
   children,
 }: {
   /** The group's accessible name (a fieldset without a name is announced as a bare group). */
   readonly label: string;
   /** The submitting work is in flight (`keys.held`, or the submit key's own pending). */
   readonly held: boolean;
+  /** A draft that is one choice among options is the radio group itself (a fieldset may be one). */
+  readonly role?: 'radiogroup';
   readonly children: ReactNode;
 }) {
   return (
-    <fieldset className="draft-fieldset" aria-label={label} disabled={held}>
+    <fieldset className="draft-fieldset" role={role} aria-label={label} disabled={held}>
       {children}
     </fieldset>
   );

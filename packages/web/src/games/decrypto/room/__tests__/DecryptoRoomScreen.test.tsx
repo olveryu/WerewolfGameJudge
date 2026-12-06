@@ -38,6 +38,7 @@ let isTakeoverLoading = false;
 let isTakeoverMissing = false;
 let hasTakeoverError = false;
 let isHost = true;
+let isSubmitting = false;
 const submit = vi.fn();
 const retryTakeover = vi.fn();
 const dispatch = vi.fn(async () => {
@@ -61,6 +62,7 @@ beforeEach(() => {
   isTakeoverMissing = false;
   hasTakeoverError = false;
   isHost = true;
+  isSubmitting = false;
   submit.mockClear();
   retryTakeover.mockClear();
   vi.mocked(showNoticeToast).mockClear();
@@ -124,7 +126,7 @@ vi.mock('../hooks/useDecryptoRoomState', () => ({
     remainingSeconds: null,
     isOverdue: false,
     isHost,
-    isSubmitting: false,
+    isSubmitting,
     mySeat: 0,
     effectiveSeat: viewerSeat,
     controlledSeat,
@@ -623,6 +625,33 @@ it('lets every viewer follow the tiebreak judging while only the host marks answ
     { type: 'decrypto.tiebreak.judge', team: 'blue', correct: [true, false, false, false] },
     { actionKey: 'tiebreak-judge:blue' },
   );
+});
+
+it('freezes the guess cells, number keys and tiebreak marks while a room command runs', () => {
+  state = buildDecryptoTiebreakTestGame(buildDecryptoTestLobby());
+  isSubmitting = true;
+  renderRoom();
+  expect(screen.getByRole('group', { name: '加赛判定' })).toBeDisabled();
+  expect(screen.getByTestId(TESTIDS.decryptoJudgement(0))).toBeDisabled();
+});
+
+it('freezes the decoder’s cells and number keys while a room command runs', () => {
+  state = prepareDecryptoTestGame(startDecryptoTestGame(buildDecryptoTestLobby(6)));
+  submitBothClues();
+  if (state.phase.kind !== 'playing' || state.phase.game.encryptors === null)
+    throw new Error('Expected gameplay');
+  const game = state.phase.game;
+  const botDecoder = Object.entries(game.assignments).find(
+    ([seat, team]) => Number(seat) > 1 && Number(seat) !== game.encryptors?.[team],
+  );
+  if (botDecoder === undefined) throw new Error('Expected a bot decoder');
+  viewerSeat = Number(botDecoder[0]);
+  controlledSeat = viewerSeat;
+  isSubmitting = true;
+  renderRoom();
+  expect(screen.getByRole('group', { name: '本轮猜号' })).toBeDisabled();
+  expect(screen.getByTestId(TESTIDS.decryptoGuessDigit('decode', 0))).toBeDisabled();
+  expect(screen.getByTestId(TESTIDS.decryptoNumberOption(1))).toBeDisabled();
 });
 
 it('says who won and how on the ended screen, with both teams’ words', () => {

@@ -447,12 +447,14 @@ label, press)`, `keys.form(...)` for a form; a dialog's `DialogKeys` row is one)
   first asks (a file picker, a prompt); `{ heldBy }` holds the whole group while work it did not
   start runs (the page's own fetch). While a group waits (`keys.held`) the draft its work submits
   is frozen too: the page wraps its fields in `DraftFieldset` (a named `<fieldset disabled>`;
-  `held={keys.held}`, or the submitting keys' own `pending` where the same group also runs work
-  that edits nothing, the appearance upload), the submit key outside it so its focus stays, and a
-  key that edits the draft from elsewhere (an intro card's 加入板子) is a `keys.step`. A lone
-  field outside a form reads `keys.held` itself. One exception: the drawguess guess input stays
-  editable while a guess is sent (freezing it closes the phone keyboard); its send key is held. A shared surface that runs a caller's work takes it as a promise
-  (`onPress`, `onConfirm`) or a `KeyPress` (`LoadingScreen`'s `retryKey`), never a bare
+  `held={keys.held}`; a room command's draft, the rows or marks its key sends, reads the room's
+  one in-flight flag `screen.isSubmitting`; the appearance grid reads only its submitting keys'
+  `pending`, because the upload cell inside it keeps focus while its upload runs), the submit key
+  outside it so its focus stays, and a key that edits the draft from elsewhere (an intro card's
+  加入板子) is a `keys.step`. A single field that is the whole draft reads `keys.held` itself. One
+  exception: the drawguess guess input stays editable while a guess is sent (freezing it closes the
+  phone keyboard); its send key is held. A shared surface that runs a caller's work takes it as a
+  promise (`onPress`, `onConfirm`) or a `KeyPress` (`LoadingScreen`'s `retryKey`), never a bare
   callback plus a busy flag. A press reaching a group that is already in flight is a program error:
   logged with its scope and key, and thrown. A rejected press is logged and frees the group for a
   retry; the press presents its own failure. A gesture surface that cannot draw a held key (the room

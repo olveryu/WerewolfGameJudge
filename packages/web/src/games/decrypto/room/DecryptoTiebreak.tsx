@@ -8,6 +8,7 @@ import type { DecryptoGame, DecryptoTeam } from '@game-judge/game-engine/games/d
 import { type ReactNode, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { DraftFieldset } from '@/components/DraftFieldset';
 import { Pressable } from '@/components/Pressable';
 import { TextField } from '@/components/TextField';
 import { commandKeyPress } from '@/features/room/model/commandKeyPress';
@@ -144,8 +145,6 @@ export function DecryptoTiebreakJudge({
       { actionKey },
     ),
   );
-  // The marks edit what the judgement key sends: held while any command runs.
-  const isHeld = judge.loading || judge.disabled;
   return (
     <DecryptoTaskFrame
       task={task}
@@ -163,38 +162,40 @@ export function DecryptoTiebreakJudge({
         </DecryptoFooter>
       }
     >
-      <ol
-        role="list"
-        className="decrypto-judge-list"
-        aria-label={`${DECRYPTO_TEAM_NAMES[team]}的加赛答案`}
-      >
-        {(guesses ?? ['', '', '', '']).map((guess, index) => (
-          <li key={index}>
-            <Pressable
-              pressFeedback="face"
-              fullWidth
-              aria-pressed={correct[index]}
-              aria-label={`${index + 1} 号：猜「${guess}」，正确词「${words?.[index] ?? ''}」，${
-                correct[index] ? '判为对' : '判为错'
-              }`}
-              data-testid={TESTIDS.decryptoJudgement(index)}
-              disabled={isHeld}
-              onClick={() => setCorrect(withItem(correct, index, !correct[index]))}
-            >
-              <span className="decrypto-judge-row" data-team={target}>
-                <span className="decrypto-number-badge" data-team={target}>
-                  {index + 1}
+      {/* The marks edit what the judgement key sends: frozen while any command runs. */}
+      <DraftFieldset label="加赛判定" held={screen.isSubmitting}>
+        <ol
+          role="list"
+          className="decrypto-judge-list"
+          aria-label={`${DECRYPTO_TEAM_NAMES[team]}的加赛答案`}
+        >
+          {(guesses ?? ['', '', '', '']).map((guess, index) => (
+            <li key={index}>
+              <Pressable
+                pressFeedback="face"
+                fullWidth
+                aria-pressed={correct[index]}
+                aria-label={`${index + 1} 号：猜「${guess}」，正确词「${words?.[index] ?? ''}」，${
+                  correct[index] ? '判为对' : '判为错'
+                }`}
+                data-testid={TESTIDS.decryptoJudgement(index)}
+                onClick={() => setCorrect(withItem(correct, index, !correct[index]))}
+              >
+                <span className="decrypto-judge-row" data-team={target}>
+                  <span className="decrypto-number-badge" data-team={target}>
+                    {index + 1}
+                  </span>
+                  <span className="decrypto-judge-words">
+                    <strong>{guess}</strong>
+                    <span>正确词：{words?.[index] ?? ''}</span>
+                  </span>
+                  <JudgeMark correct={correct[index] === true} />
                 </span>
-                <span className="decrypto-judge-words">
-                  <strong>{guess}</strong>
-                  <span>正确词：{words?.[index] ?? ''}</span>
-                </span>
-                <JudgeMark correct={correct[index] === true} />
-              </span>
-            </Pressable>
-          </li>
-        ))}
-      </ol>
+              </Pressable>
+            </li>
+          ))}
+        </ol>
+      </DraftFieldset>
     </DecryptoTaskFrame>
   );
 }

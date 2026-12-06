@@ -4,6 +4,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { useState } from 'react';
 
 import { DecisionDialog } from '@/components/DecisionDialog';
+import { DraftFieldset } from '@/components/DraftFieldset';
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
 import { PickerSheet } from '@/components/PickerSheet';
 import IconCheckmark from '~icons/ion/checkmark';
@@ -158,44 +159,43 @@ function useRoomPlayerPick({
   const list = (
     <>
       {intro}
-      <div
-        className="room-player-pick-list"
-        role={isRadio ? 'radiogroup' : 'group'}
-        aria-label={title}
-      >
-        {players.map((player) => {
-          const checked = selection.includes(player.seat);
-          return (
-            <button
-              key={player.seat}
-              type="button"
-              role={isRadio ? 'radio' : 'checkbox'}
-              aria-checked={checked}
-              className="room-player-pick-row"
-              disabled={isSubmitting || player.disabledReason !== null}
-              tabIndex={isRadio ? (player.seat === tabStopSeat ? 0 : -1) : undefined}
-              data-seat={player.seat}
-              data-testid={rowTestId(player.seat)}
-              onClick={() => toggle(player.seat)}
-              onKeyDown={isRadio ? (event) => onRadioKeyDown(event, player.seat) : undefined}
-            >
-              <span className="room-player-pick-checkbox" aria-hidden>
-                {checked && <IconCheckmark />}
-              </span>
-              <span className="room-player-pick-label">{player.label}</span>
-              {player.tag !== null && <span className="room-player-pick-tag">{player.tag}</span>}
-              {player.isPreselected && (
-                <span className="room-player-pick-tag" data-preselected>
-                  预选
+      {/* The rows are the draft the confirm key sends: frozen while the room's command runs. */}
+      <DraftFieldset label={title} held={isSubmitting} role={isRadio ? 'radiogroup' : undefined}>
+        <div className="room-player-pick-list">
+          {players.map((player) => {
+            const checked = selection.includes(player.seat);
+            return (
+              <button
+                key={player.seat}
+                type="button"
+                role={isRadio ? 'radio' : 'checkbox'}
+                aria-checked={checked}
+                className="room-player-pick-row"
+                disabled={player.disabledReason !== null}
+                tabIndex={isRadio ? (player.seat === tabStopSeat ? 0 : -1) : undefined}
+                data-seat={player.seat}
+                data-testid={rowTestId(player.seat)}
+                onClick={() => toggle(player.seat)}
+                onKeyDown={isRadio ? (event) => onRadioKeyDown(event, player.seat) : undefined}
+              >
+                <span className="room-player-pick-checkbox" aria-hidden>
+                  {checked && <IconCheckmark />}
                 </span>
-              )}
-              {player.disabledReason !== null && (
-                <span className="room-player-pick-tag">{player.disabledReason}</span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+                <span className="room-player-pick-label">{player.label}</span>
+                {player.tag !== null && <span className="room-player-pick-tag">{player.tag}</span>}
+                {player.isPreselected && (
+                  <span className="room-player-pick-tag" data-preselected>
+                    预选
+                  </span>
+                )}
+                {player.disabledReason !== null && (
+                  <span className="room-player-pick-tag">{player.disabledReason}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </DraftFieldset>
       {fullHint !== null && (
         <p className="room-player-pick-full" role="status">
           {fullHint}

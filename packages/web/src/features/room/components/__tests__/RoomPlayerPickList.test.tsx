@@ -26,6 +26,7 @@ function renderPicker(
     readonly closeLabel?: string;
     readonly onClose?: () => void;
   } = { kind: 'sheet' },
+  isSubmitting = false,
 ) {
   const props = {
     title: '选人',
@@ -34,7 +35,7 @@ function renderPicker(
     mode,
     initialSelection,
     players,
-    isSubmitting: false,
+    isSubmitting,
     confirmLabel: '确认',
     onConfirm: () => Promise.resolve(),
     onClose: shell.onClose ?? (() => undefined),
@@ -85,6 +86,13 @@ describe('RoomPlayerPickList single pick', () => {
     await user.keyboard('{End}');
     expect(radio('4号')).toBeChecked();
     expect(screen.getAllByRole('radio').map((row) => row.tabIndex)).toEqual([-1, -1, -1, 0]);
+  });
+
+  it('is one named radio group that freezes every row while the command runs', () => {
+    renderPicker({ kind: 'single' }, [1], undefined, { kind: 'sheet' }, true);
+    const group = screen.getByRole('radiogroup', { name: '选人' });
+    expect(group).toBeDisabled();
+    for (const radio of screen.getAllByRole('radio')) expect(radio).toBeDisabled();
   });
 
   it('leaves a multi pick as ordinary checkboxes, each its own Tab stop', () => {
