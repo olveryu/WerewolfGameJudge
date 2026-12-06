@@ -177,6 +177,16 @@ async function expectNoSpatialMotion(target: Locator): Promise<void> {
   expect(moving).toEqual([]);
 }
 
+/**
+ * The opener's click leaves the pointer where the sheet rises: whether a key under it shows its
+ * hover then depends on when the browser re-hit-tests the moved layout (gallery-overlay-picker
+ * shot the 平民 chip lifted in one run and resting in the next). Park the pointer on the backdrop's
+ * top-left corner, which no surface covers, before the shot.
+ */
+async function movePointerOffSheet(page: Page): Promise<void> {
+  await page.mouse.move(0, 0);
+}
+
 test.describe('Reduced motion — nothing moves', () => {
   test('a sheet and a dialog fade in place', async ({ page }) => {
     await suppressVersionAnnouncement(page);
@@ -221,6 +231,7 @@ test.describe('Visual — UI gallery', () => {
     test(`gallery overlay ${overlay}`, async ({ page }) => {
       await page.getByTestId(TESTIDS.uiGalleryTarget(`overlay-${overlay}`)).click();
       await expect(page.getByTestId(TESTIDS.uiGalleryOverlay(overlay))).toBeVisible();
+      await movePointerOffSheet(page);
       await expect(page).toHaveScreenshot(`gallery-overlay-${overlay}.png`);
     });
   }
@@ -252,6 +263,7 @@ test.describe('Visual — UI gallery, wide window', () => {
     await expect(page.getByTestId(TESTIDS.uiGalleryRoot)).toBeVisible();
     await page.getByTestId(TESTIDS.uiGalleryTarget('overlay-info')).click();
     await expect(page.getByTestId(TESTIDS.uiGalleryOverlay('info'))).toBeVisible();
+    await movePointerOffSheet(page);
     await expect(page).toHaveScreenshot('gallery-overlay-info-1024.png');
   });
 });
