@@ -96,9 +96,12 @@ export const VENDORED_SKILL_DIRS = ['.agents/skills/modern-web-guidance/'];
 
 // Phrasings that record where a rule came from instead of stating it.
 // Matched outside fenced code blocks and inline code spans, so config
-// literals such as a `compatibility_date` value stay allowed. Present-tense
-// workflow instructions ("ask the user to confirm", "once the user
-// confirms") do not match: only past-tense decision records do.
+// literals such as a `compatibility_date` value stay allowed. Workflow
+// instructions in the present tense ("ask the user to confirm", "once
+// the user confirms") do not match. The English decision verbs match in
+// the past and present-perfect tenses; Chinese remarks match only when
+// anchored by a colon or a speech verb followed by a quotation mark, so
+// ordinary UI prose that starts with the word for "user" stays allowed.
 export const PROVENANCE_PATTERNS = [
   {
     id: 'user-ruling',
@@ -108,7 +111,7 @@ export const PROVENANCE_PATTERNS = [
   {
     id: 'user-decision',
     pattern:
-      /\buser (?:(?:has|had)\s+(?:now\s+)?(?:explicitly\s+)?(?:chosen|approved|decided|confirmed|picked|selected|rejected|ruled)|chose|approved|decided|ruled|confirmed|asked|picked|selected|rejected|preferred|requested)\b/i,
+      /\buser (?:(?:has|had)\s+(?:now\s+)?(?:explicitly\s+)?(?:chosen|approved|decided|confirmed|picked|selected|rejected|ruled)|chose|approved|decided|ruled|confirmed|asked|picked|selected|rejected|preferred|requested|said|wanted)\b/i,
     reason:
       'past tense reads as a decision record; state the rule (or "Do not ..."), and describe UI behaviour in the present tense ("when the user selects")',
   },
@@ -130,7 +133,8 @@ export const PROVENANCE_PATTERNS = [
   },
   {
     id: 'user-remark-zh',
-    pattern: /用户(?:定(?!义)|拍板|裁定|要求|批准|否决|选了|同意|说(?!明)|原话|指出|表示|回复)/,
+    pattern:
+      /用户[^\n:：「」“”，。]{0,4}[:：]|用户(?:说|原话|表示|指出|回复)\s*[「“]|用户(?:拍板|裁定)/,
     reason: 'records a user decision or quotes a user remark; state the rule itself',
   },
   {
@@ -545,20 +549,22 @@ function scanDeadReferences(root, files, warnings) {
  * line per input line so reported line numbers stay exact.
  */
 export function maskCode(text) {
-  // CommonMark fences: a fence closes only on the same character repeated
-  // at least as many times as the opening run, so a ``` line inside a
-  // ```` block stays code.
+  // CommonMark fences: an opening fence is indented at most three spaces
+  // and may carry an info string; it closes only on a bare run of the
+  // same character at least as long as the opening run, so a ``` line
+  // inside a ```` block stays code.
   let fence = null;
   return text.split('\n').map((line) => {
-    const marker = /^\s*(`{3,}|~{3,})/.exec(line);
     if (fence === null) {
-      if (marker !== null) {
-        fence = marker[1];
+      const opening = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+      if (opening !== null) {
+        fence = opening[1];
         return '';
       }
       return line.replace(/(`+)[^`]*?\1/g, (span) => ' '.repeat(span.length));
     }
-    if (marker !== null && marker[1][0] === fence[0] && marker[1].length >= fence.length) {
+    const closing = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(line);
+    if (closing !== null && closing[1][0] === fence[0] && closing[1].length >= fence.length) {
       fence = null;
     }
     return '';

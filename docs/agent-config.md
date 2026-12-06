@@ -108,9 +108,10 @@ consistent. It checks budgets, frontmatter shape, and the absence of
 the named tool-specific files (failures). It fails on provenance
 phrasing outside code (`PROVENANCE_PATTERNS`: who decided a rule, a
 past user decision, a decision-status label, a date, a quoted user
-remark, or a pull-request number as a rule's basis) in every `AGENTS.md`, every local skill markdown file
-(vendored skills in `VENDORED_SKILL_DIRS` excluded), `docs/DESIGN.md`,
-and this document, reporting `file:line`. It also scans markdown files
+remark, or a pull-request number as a rule's basis) in every
+`AGENTS.md`, every local skill markdown file (vendored skills in
+`VENDORED_SKILL_DIRS` excluded), `docs/DESIGN.md`, and this document,
+reporting `file:line`. It also scans markdown files
 for mentioned paths that do not exist, as warnings only (never
 failures): paths rooted at `src/`, `packages/`, `scripts/`, `e2e/`,
 `docs/`, or `agents/`; paths rooted at `.agents/`; and `references/...`

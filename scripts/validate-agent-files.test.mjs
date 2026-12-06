@@ -347,6 +347,9 @@ test('provenance phrasing: decision records are found with their line numbers', 
     'Seats stay square, per user request.',
     '用户定：卡片保持方形。',
     'See PR#12.',
+    '用户：「卡片保持方形」。',
+    'The user said: 「最多适配折叠屏」.',
+    '用户说「不要横滑」。',
   ].join('\n');
   assert.deepEqual(
     findProvenancePhrasing(text).map((hit) => [hit.line, hit.id]),
@@ -362,6 +365,9 @@ test('provenance phrasing: decision records are found with their line numbers', 
       [10, 'per-user'],
       [11, 'user-remark-zh'],
       [12, 'pr-reference'],
+      [13, 'user-remark-zh'],
+      [14, 'user-decision'],
+      [15, 'user-remark-zh'],
     ],
   );
 });
@@ -380,10 +386,13 @@ test('provenance phrasing: workflow instructions, UI copy, and code are allowed'
     '### 浮层',
     'When the user selects a seat, the seat lifts.',
     '自定义板子由用户定义，说明文字写在用户说明里。',
+    '用户定制头像后立即生效；用户要求退款时弹出确认；用户说话时显示气泡。',
+    '用户点「知道了」后卡片关闭。',
     '````md',
     '```',
     'user ruling inside a four-backtick fence',
-    '```',
+    '```ts',
+    'user ruling after an info-string line, still inside the fence',
     '````',
   ].join('\n');
   assert.deepEqual(findProvenancePhrasing(text), []);
@@ -413,5 +422,13 @@ test('provenance phrasing keeps exact line numbers after a fenced block', () => 
   assert.deepEqual(
     findProvenancePhrasing(text).map((hit) => [hit.line, hit.id]),
     [[6, 'user-decision']],
+  );
+});
+
+test('provenance phrasing: a four-space indented backtick run does not open a fence', () => {
+  const text = ['    ```', 'The user chose this.'].join('\n');
+  assert.deepEqual(
+    findProvenancePhrasing(text).map((hit) => [hit.line, hit.id]),
+    [[2, 'user-decision']],
   );
 });
