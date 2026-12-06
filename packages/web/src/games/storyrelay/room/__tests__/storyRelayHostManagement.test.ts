@@ -16,8 +16,7 @@ import {
   createRoomSetupCapabilities,
   type RoomCapabilities,
 } from '@/features/room/model/RoomCapabilities';
-import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
-import { hostTaskBody } from '@/test-utils/hostTask';
+import { hostTaskAction } from '@/test-utils/hostTask';
 
 import { createStoryRelayHostManagement } from '../storyRelayRoomAdapter';
 
@@ -46,13 +45,12 @@ function capabilities(
 
 const submit = vi.fn(async () => true);
 
-function build(state: StoryRelayState, isSetup: boolean, review: RoomReviewEntry | null = null) {
+function build(state: StoryRelayState, isSetup: boolean) {
   return createStoryRelayHostManagement({
     state,
     capabilities: capabilities(isSetup),
     isSubmitting: false,
     submit,
-    review,
   });
 }
 
@@ -176,18 +174,17 @@ describe('createStoryRelayHostManagement', () => {
   it('derives the task body from the lobby start gate', () => {
     const game = session();
     game.seatHost();
-    const blocked = hostTaskBody(build(game.state, true));
-    expect(blocked).toMatchObject({ action: { key: 'start-game', label: '开始游戏' } });
-    if (blocked?.kind !== 'action') throw new Error('expected an action task body');
-    expect(blocked.action.state).toEqual({
+    const blocked = hostTaskAction(build(game.state, true));
+    expect(blocked).toMatchObject({ key: 'start-game', label: '开始游戏' });
+    if (blocked === null) throw new Error('expected an action task body');
+    expect(blocked.state).toEqual({
       kind: 'blocked',
       reason: '座位尚未坐满（还差 3 人）',
     });
 
     game.send({ type: 'room.seat.fillBots' });
-    const ready = hostTaskBody(build(game.state, true));
-    if (ready?.kind !== 'action' || ready.action.state.kind !== 'ready')
-      throw new Error('expected a ready action task body');
+    const ready = hostTaskAction(build(game.state, true));
+    if (ready?.state.kind !== 'ready') throw new Error('expected a ready action task body');
   });
 
   it('offers a confirmed restart during writing without an advancement task', async () => {
@@ -263,34 +260,14 @@ describe('createStoryRelayHostManagement', () => {
     game.playToGallery();
     game.send({ type: 'storyrelay.gallery.finish', phaseRevision: game.state.phaseRevision });
     expect(game.state.phase).toBe('ended');
-    const openReview = vi.fn();
-    const model = build(game.state, false, { isEnabled: true, onPress: openReview });
+    const model = build(game.state, false);
     const actions = model?.actions ?? [];
-    expect(actions.map((action) => action.key)).toEqual(['review', 'restart']);
-    expect(actions.map((action) => action.testID)).toEqual([
-      'room-review-host-action',
-      'restart-button',
-    ]);
+    expect(actions.map((action) => action.key)).toEqual(['restart']);
+    expect(actions.map((action) => action.testID)).toEqual(['restart-button']);
     expect(model.task).toEqual({
-      kind: 'choice',
-      primaryKey: 'review',
-      secondaryKeys: ['restart'],
+      kind: 'moves',
+      moves: [{ actionKey: 'restart', standing: 'available' }],
     });
     expect(model.pendingActionKeys).toEqual([]);
-    const [review] = actions;
-    if (review?.state.kind !== 'ready') throw new Error('expected an enabled review action');
-    review.state.onPress();
-    expect(openReview).toHaveBeenCalledTimes(1);
-  });
-
-  it('fails fast when a finished round reaches the host panel without its review entry', () => {
-    const game = session();
-    game.seatHost();
-    game.fillAndStart();
-    game.playToGallery();
-    game.send({ type: 'storyrelay.gallery.finish', phaseRevision: game.state.phaseRevision });
-    expect(() => build(game.state, false)).toThrow(
-      '[FAIL-FAST] Story Relay ended host has no review entry',
-    );
   });
 });

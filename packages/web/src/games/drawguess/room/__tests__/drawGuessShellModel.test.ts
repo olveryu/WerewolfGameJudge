@@ -389,16 +389,16 @@ describe('createDrawGuessRoomShellModel — ended review entry', () => {
     });
   });
 
-  it('gives the host no bottom review: the host task card holds it', () => {
+  it('gives the host the same review lookup as everyone, never a host move', () => {
     const model = endedShell(viewerFor('host'), { isEnabled: true, onPress: vi.fn() });
-    expect(model.playerActions).toMatchObject({
-      actions: [],
-    });
+    expect(model.playerActions.actions.map((action) => [action.key, action.slot?.kind])).toEqual([
+      ['review', 'review'],
+    ]);
   });
 
   it('fails fast when an ended room has no review entry', () => {
     expect(() => endedShell(viewerFor('seated'), null)).toThrow(
-      '[FAIL-FAST] DrawGuess ended without a review entry',
+      'Review entry missing in a phase that shows the review',
     );
   });
 });

@@ -121,11 +121,6 @@ export function parseUndercoverState(value: unknown): UndercoverState {
       `${path}.usedWordPairIds`,
       parseNonEmptyString,
     ),
-    reviewCompletedUserIds: parseArray(
-      raw.reviewCompletedUserIds,
-      `${path}.reviewCompletedUserIds`,
-      parseNonEmptyString,
-    ),
   } as const;
   let state: UndercoverState;
   switch (raw.phase) {

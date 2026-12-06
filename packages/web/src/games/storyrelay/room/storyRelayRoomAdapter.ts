@@ -28,6 +28,7 @@ import {
   HOST_ACTION_KEYS,
   HOST_FLOW_CONFIRM,
   hostActionTask,
+  hostMovesTask,
   seatShortageReason,
 } from '@/features/room/model/hostManagementActions';
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
@@ -42,10 +43,8 @@ import type {
 } from '@/features/room/model/RoomSeatDataSource';
 import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatTap';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
-import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import {
-  buildReviewHostAction,
-  buildViewerReviewBottomButtons,
+  buildRequiredReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 
@@ -114,17 +113,13 @@ export function createStoryRelaySeatDataSource(
   });
 }
 
-/** The review entry of a finished round for seats and spectators; the host uses the task card. */
+/** The review entry of a finished round for every viewer, the host included (lookup bar, docs/room-action-zone-design.md A23). */
 function createStoryRelayReviewButtons(
   state: StoryRelayState,
   review: RoomReviewEntry | null,
-  viewer: RoomViewer,
 ): readonly RoomPlayerAction[] {
   if (state.phase !== 'ended') return [];
-  if (review === null) {
-    throw new Error(`[FAIL-FAST] Story Relay ${state.phase} has no review entry`);
-  }
-  return buildViewerReviewBottomButtons(review, viewer);
+  return [buildRequiredReviewButton(review, { gameType: 'storyrelay', phase: state.phase })];
 }
 
 export interface StoryRelayRoomShellModelInput extends Omit<
@@ -165,8 +160,6 @@ export interface StoryRelayHostManagementInput {
     command: StoryRelayCommand,
     options: { readonly actionKey: string | null },
   ) => Promise<boolean>;
-  /** The shared review entry; present once the round ended. */
-  readonly review: RoomReviewEntry | null;
 }
 
 /** Assembles the Story Relay host panel for the current phase. Host gating belongs to the shell factory. */
@@ -236,18 +229,11 @@ export function createStoryRelayHostManagement(
     isLoading: input.isSubmitting,
   });
   if (isTerminal) {
-    if (input.review === null) {
-      throw new Error(`[FAIL-FAST] Story Relay ${state.phase} host has no review entry`);
-    }
     return {
-      // 结束页是二选一：看复盘，或者重新开始。复盘在这些游戏里是可选查询，不列入待办键。
-      task: {
-        kind: 'choice',
-        primaryKey: HOST_ACTION_KEYS.review,
-        secondaryKeys: [HOST_ACTION_KEYS.restart],
-      },
+      // 结束页房主只剩「重新开始」（available，次键）；复盘是所有人查阅栏里的查阅键，不是房主任务（docs/room-action-zone-design.md A23）。
+      task: hostMovesTask([{ actionKey: HOST_ACTION_KEYS.restart, standing: 'available' }]),
       pendingActionKeys: [],
-      actions: [buildReviewHostAction(input.review), restart],
+      actions: [restart],
     };
   }
   return {
@@ -288,7 +274,7 @@ export function createStoryRelayRoomShellModel(
       // The relay steps report their progress in the stage information bar.
       progress: null,
       group: null,
-      actions: createStoryRelayReviewButtons(state, input.review, input.viewer),
+      actions: createStoryRelayReviewButtons(state, input.review),
     },
     controlledSeat: createControlledSeatModel({
       controlledSeat: input.controlledSeat,

@@ -40,6 +40,7 @@ import type { RoomEntryController } from '@/features/room/controllers/useRoomEnt
 //#cap stageDeadline
 import { formatCountdownSeconds } from '@/features/room/model/formatCountdown';
 //#end
+import { buildGuideAction } from '@/features/room/model/roomGuideAction';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -157,15 +158,8 @@ function __GAME_PASCAL__RoomContent(
 //#end
       directory={{
         main: [],
-        manual: [{
-          key: 'guide',
-          label: '玩法',
-          category: 'resource',
-          icon: 'book-outline',
-          testID: TESTIDS.roomGuideButton('__GAME_ID__'),
-          opensDialog: true,
-          state: { kind: 'ready', onPress: openGuide },
-        }],
+        guide: buildGuideAction({ testID: TESTIDS.roomGuideButton('__GAME_ID__'), onPress: openGuide }),
+        manual: [],
 //#cap identityViewing
         openConfiguration: isPreGame ? null : openConfiguration,
 //#end

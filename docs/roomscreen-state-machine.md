@@ -149,7 +149,7 @@ once per `rejectionId`; transport failures toast and keep the dialog open for re
 | `RoomSeatConfirmModal`    | Tap seat (Unseated/Seated phase)                                                                                        | Tapper                                                 |
 | `WerewolfIdentityReveal`  | Tap "View Role" → `useRoleViewing` (the reveal opens; 「知道了」 records `role.viewed`, the card stays until confirmed) | Players with seat                                      |
 | `RoomReviewDialog`        | 本局复盘 entry (Day/Ended) → 查看本局复盘？ confirm → shared review dialog with the 保存／分享图片 footer               | Ended: all users; Day: host, granted seats, spectators |
-| `ShareReviewModal`        | Host taps 授权玩家查看 (`grant-review`) on the task card or in host management (`useRoomModals`)                        | Host                                                   |
+| `ShareReviewModal`        | Host taps 授权查看复盘 (`grant-review`), a move of the host task in the action zone (`useRoomModals`)                   | Host                                                   |
 | `QRCodeModal`             | Tap "Share Room"                                                                                                        | All users                                              |
 | `ChooseBottomCardModal`   | `NightInteractionModel.kind === 'chooseCard'` and the actioner taps the bottom button                                   | Actioner                                               |
 | `MvpSelectionModal`       | Host taps `select-mvp` (Ended, no MVP yet)                                                                              | Host                                                   |

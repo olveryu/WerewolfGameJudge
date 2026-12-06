@@ -11,7 +11,6 @@
  * tap hands them to the share sheet at once.
  */
 
-import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import {
   type ReactNode,
   useCallback,
@@ -20,10 +19,6 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-
-import type { DispatchOutcome } from '@/platform/realtime/types';
-import { handleError } from '@/utils/errorPipeline';
-import { roomScreenLog } from '@/utils/logger';
 
 import { viewConfirmation } from '../model/RoomAction';
 import type { RoomViewer } from '../model/RoomViewer';
@@ -35,10 +30,6 @@ import {
   RoomReviewProgressModal,
 } from './components/RoomReviewProgressModal';
 import {
-  reportReviewAcknowledgement,
-  REVIEW_ACKNOWLEDGEMENT_LABEL,
-} from './reportReviewAcknowledgement';
-import {
   createReviewAssetStore,
   type ReviewAssetStore,
   ReviewAssetStoreContext,
@@ -48,7 +39,7 @@ import type { RoomReviewEntry } from './roomReviewActions';
 import type { RoomReviewContribution, RoomReviewDocument, RoomReviewSharing } from './types';
 import { type RoomReviewExport, useRoomReviewExport } from './useRoomReviewExport';
 
-export interface UseRoomReviewInput<TState, TCommand extends ReviewCompleteCommand> {
+export interface UseRoomReviewInput<TState> {
   readonly contribution: RoomReviewContribution<TState>;
   readonly state: TState;
   readonly viewer: RoomViewer;
@@ -56,28 +47,6 @@ export interface UseRoomReviewInput<TState, TCommand extends ReviewCompleteComma
   readonly roomCode: string;
   /** Fired when the dialog opens, after the game's confirmation; null when the game tracks nothing. */
   readonly onOpened: (() => void) | null;
-  /**
-   * The viewer's pending acknowledgement, captured when the dialog opens and sent only when that
-   * dialog is explicitly closed; null when there is nothing to acknowledge.
-   */
-  readonly completion?: RoomReviewCompletion<TCommand> | null;
-  readonly isPending?: boolean;
-}
-
-/**
- * The review-complete command and the session's durable acknowledgement channel
- * (`ReadyRoomSession.acknowledge`): closing the dialog never contends with a gesture in flight.
- */
-export interface RoomReviewCompletion<TCommand extends ReviewCompleteCommand> {
-  readonly command: TCommand;
-  readonly acknowledge: (
-    label: string,
-    command: TCommand,
-  ) => Promise<DispatchOutcome<BaseGameState<string>>>;
-}
-
-interface ReviewCompleteCommand {
-  readonly type: string;
 }
 
 export interface RoomReviewController {
@@ -159,11 +128,8 @@ function resolveShareControls(input: {
   }
 }
 
-export function useRoomReview<
-  TState,
-  TCommand extends ReviewCompleteCommand = ReviewCompleteCommand,
->(input: UseRoomReviewInput<TState, TCommand>): RoomReviewController {
-  const { contribution, state, viewer, roomId, roomCode, onOpened, completion, isPending } = input;
+export function useRoomReview<TState>(input: UseRoomReviewInput<TState>): RoomReviewController {
+  const { contribution, state, viewer, roomId, roomCode, onOpened } = input;
   const { userId, isHost, seat } = viewer;
   const availability = useMemo(() => {
     const resolved = contribution.resolve({ state, viewer: { userId, isHost, seat }, roomCode });
@@ -196,7 +162,6 @@ export function useRoomReview<
   const [openState, setOpenState] = useState<{
     readonly roundKey: string;
     readonly pageKey: string;
-    readonly completion: RoomReviewCompletion<TCommand> | null;
   } | null>(null);
   if (openState !== null && openState.roundKey !== roundKey) setOpenState(null);
   const openPageIndex =
@@ -221,14 +186,10 @@ export function useRoomReview<
       if (firstPage === undefined) throw new Error('[FAIL-FAST] Review document has no pages');
       const targetKey = pageKey ?? firstPage.key;
       pageIndexOf(openedDocument, targetKey);
-      setOpenState({
-        roundKey: openedDocument.roundKey,
-        pageKey: targetKey,
-        completion: completion ?? null,
-      });
+      setOpenState({ roundKey: openedDocument.roundKey, pageKey: targetKey });
       if (onOpened !== null) onOpened();
     },
-    [availability, onOpened, completion],
+    [availability, onOpened],
   );
 
   const shareAll = useCallback(() => {
@@ -262,11 +223,7 @@ export function useRoomReview<
     availability.kind === 'notEnded'
       ? null
       : availability.kind === 'notPermitted'
-        ? {
-            isEnabled: false,
-            disabledReason: availability.reason,
-            ...(isPending ? { isPending } : {}),
-          }
+        ? { isEnabled: false, disabledReason: availability.reason }
         : {
             isEnabled: true,
             onPress: () => open(null),
@@ -280,7 +237,6 @@ export function useRoomReview<
                     availability.confirmation.body,
                   ),
                 }),
-            ...(isPending ? { isPending } : {}),
           };
 
   const overlay = (
@@ -298,29 +254,7 @@ export function useRoomReview<
             previous === null ? null : { ...previous, pageKey: page.key },
           );
         }}
-        onClose={() => {
-          setOpenState(null);
-          if (openState === null || openState.completion === null) return;
-          const { roundKey: closedRoundKey, completion: closedCompletion } = openState;
-          const { command, acknowledge } = closedCompletion;
-          // Same intent, same promise (CommandOutbox); the engine answers a repeat with
-          // alreadyCompleted, so a second close needs no guard here.
-          void acknowledge(REVIEW_ACKNOWLEDGEMENT_LABEL, command)
-            .then((outcome) => {
-              reportReviewAcknowledgement(outcome, {
-                roomCode,
-                roundKey: closedRoundKey,
-                commandType: command.type,
-              });
-            })
-            .catch((error: unknown) => {
-              handleError(error, {
-                label: REVIEW_ACKNOWLEDGEMENT_LABEL,
-                logger: roomScreenLog,
-                feedback: false,
-              });
-            });
-        }}
+        onClose={() => setOpenState(null)}
       />
       {exporter.stageRequest !== null && (
         <RoomReviewExportStage

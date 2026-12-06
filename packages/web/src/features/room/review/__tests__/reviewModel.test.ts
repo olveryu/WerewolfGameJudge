@@ -3,10 +3,12 @@
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
 
 import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
+import { reviewSlot } from '@/features/room/model/roomLookupSlot';
 import { TESTIDS } from '@/testids';
+import { InvariantError } from '@/utils/invariantError';
 
 import { assertReviewDocument } from '../assertReviewDocument';
-import { buildReviewBottomButton, buildReviewHostAction } from '../roomReviewActions';
+import { buildRequiredReviewButton, buildReviewBottomButton } from '../roomReviewActions';
 import { serializeReviewDocument } from '../serializeReviewDocument';
 import { reviewImageFilename } from '../useRoomReviewExport';
 import { imageBlock, page, reviewDocument, twoPageDocument } from './reviewFixtures';
@@ -89,7 +91,7 @@ describe('reviewImageFilename', () => {
 });
 
 describe('review entry builders', () => {
-  it('builds the bottom button every game renders, addressed to anyone', () => {
+  it('builds the one review entry: a lookup in the review slot, addressed to anyone', () => {
     const onPress = vi.fn();
     expect(buildReviewBottomButton({ isEnabled: true, onPress })).toEqual({
       key: HOST_ACTION_KEYS.review,
@@ -98,6 +100,7 @@ describe('review entry builders', () => {
       icon: 'document-text-outline',
       category: 'resource',
       standing: 'available',
+      slot: reviewSlot('本局复盘'),
       testID: TESTIDS.roomReviewOpenButton,
       opensDialog: true,
       state: { kind: 'ready', onPress },
@@ -109,16 +112,22 @@ describe('review entry builders', () => {
     });
   });
 
-  it('builds the host sheet action under the canonical review key', () => {
-    const onPress = vi.fn();
-    expect(buildReviewHostAction({ isEnabled: true, onPress })).toEqual({
-      key: 'review',
-      label: '本局复盘',
-      icon: 'document-text-outline',
-      category: 'resource',
-      testID: TESTIDS.roomReviewHostAction,
-      opensDialog: true,
-      state: { kind: 'ready', onPress },
+  it('builds a required review key and fails fast, naming game and phase, without an entry', () => {
+    const entry = { isEnabled: true as const, onPress: vi.fn() };
+    const scope = { gameType: 'decrypto', phase: 'ended' } as const;
+    expect(buildRequiredReviewButton(entry, scope)).toEqual(buildReviewBottomButton(entry));
+    const missing = (() => {
+      try {
+        buildRequiredReviewButton(null, scope);
+      } catch (error) {
+        return error;
+      }
+      throw new Error('a missing review entry did not throw');
+    })();
+    expect(missing).toBeInstanceOf(InvariantError);
+    expect(missing).toMatchObject({
+      message: 'Review entry missing in a phase that shows the review',
+      context: { game: 'decrypto', phase: 'ended', step: null, rule: 'review-entry-required' },
     });
   });
 });

@@ -1,8 +1,13 @@
+import { buildReviewBottomButton } from '@/features/room/review/roomReviewActions';
 import { TESTIDS } from '@/testids';
 
+import { hostMovesTask } from '../hostManagementActions';
 import type { RoomAction, RoomActionKind, RoomHostAction, RoomPlayerAction } from '../RoomAction';
 import { listRoomZoneKeyIds, type RoomActionZoneInput } from '../RoomActionZone';
+import { buildGuideAction } from '../roomGuideAction';
 import { buildRoomMenu, isRoomMenuEmpty, type RoomMenuInput } from '../RoomMenu';
+import { buildViewIdentityButton } from '../RoomPlayerActions';
+import { buildRoundRecordAction } from '../roundRecordAction';
 
 const press = vi.fn();
 const ready = { kind: 'ready', onPress: press } as const;
@@ -33,18 +38,46 @@ function host(
   return { key, label: key, icon: 'options-outline', state: ready, ...extra, ...kind };
 }
 
+/** The viewer's identity card as production builds it: always with its lookup slot. */
+function identityCard(standing: 'awaited' | 'available'): RoomPlayerAction {
+  return buildViewIdentityButton(
+    { label: '查看身份', onPress: press },
+    {
+      key: '查看身份',
+      audience: 'participant',
+      isSubmitting: false,
+      standing,
+      cellLabel: '查看身份',
+      cellDetail: null,
+    },
+  );
+}
+
 function entry(key: string): RoomAction {
   return { key, label: key, category: 'resource', state: ready };
 }
 
-/** Builds the menu the way the shell does: from the zone's own key ids. */
-function menuOf(overrides: Partial<RoomMenuInput> = {}) {
+const GUIDE = buildGuideAction({ testID: 'guide', onPress: press });
+
+/**
+ * Builds the menu the way the shell does: from the zone's own key ids, with the guide in the zone
+ * before the round deals.
+ */
+function menuOf(
+  overrides: Partial<RoomMenuInput> = {},
+  zone: Pick<RoomActionZoneInput, 'isHidden' | 'interaction'> & {
+    readonly isBeforeDeal?: boolean;
+  } = {
+    isHidden: false,
+    interaction: null,
+  },
+) {
   const base = {
     isSubmitting: false,
     pendingActionKey: null,
     playerActions: { message: null, progress: null, actions: [], group: null },
     hostManagement: null,
-    directory: { main: [], manual: [], openConfiguration: null },
+    directory: { main: [], guide: GUIDE, manual: [], openConfiguration: null },
     share: { isAllowed: false, reason: null },
     ...overrides,
   } satisfies Omit<RoomMenuInput, 'zoneKeyIds'>;
@@ -52,14 +85,15 @@ function menuOf(overrides: Partial<RoomMenuInput> = {}) {
     gameType: 'werewolf',
     phase: 'playing',
     stepId: null,
-    isHidden: false,
+    isHidden: zone.isHidden,
     isSubmitting: base.isSubmitting,
     pendingActionKey: base.pendingActionKey,
     playerActions: base.playerActions,
     hostManagement: base.hostManagement,
-    interaction: null,
+    interaction: zone.interaction,
     step: null,
     seatHint: null,
+    guide: zone.isBeforeDeal === true ? base.directory.guide : null,
   };
   return buildRoomMenu({ ...base, zoneKeyIds: listRoomZoneKeyIds(zoneInput) });
 }
@@ -75,23 +109,34 @@ function outline(menu: ReturnType<typeof buildRoomMenu>) {
 
 describe('buildRoomMenu', () => {
   it('is empty when the room offers nothing outside the zone', () => {
-    expect(isRoomMenuEmpty(menuOf())).toBe(true);
+    expect(
+      isRoomMenuEmpty(menuOf({}, { isHidden: false, interaction: null, isBeforeDeal: true })),
+    ).toBe(true);
   });
 
-  it('orders the sections and keeps identity first among the round’s entries', () => {
+  it('leaves the guide to the lookup bar before the round deals, and heads the manual after', () => {
+    const directory = { main: [], guide: GUIDE, manual: [entry('攻略')], openConfiguration: null };
+    const lobby = { isHidden: false, interaction: null, isBeforeDeal: true };
+    expect(outline(menuOf({ directory }, lobby))).toEqual(['manual: -[攻略]']);
+    expect(outline(menuOf({ directory }))).toEqual(['manual: -[玩法,攻略]']);
+    // Narration hides the zone, yet the zone still owns the guide: the menu never lists it then.
+    expect(outline(menuOf({ directory }, { ...lobby, isHidden: true }))).toEqual([
+      'manual: -[攻略]',
+    ]);
+  });
+
+  it('orders the sections and keeps the round’s own queries first among its entries', () => {
     const menu = menuOf({
       playerActions: {
         message: null,
         progress: null,
-        actions: [
-          player('查看身份', {}, { category: 'resource' }),
-          player('警长详情', {}, { category: 'resource' }),
-        ],
+        actions: [player('查看建议', {}, { category: 'resource' })],
         group: null,
       },
       directory: {
-        main: [entry('对局记录')],
-        manual: [entry('玩法'), entry('攻略')],
+        main: [entry('建议板子')],
+        guide: GUIDE,
+        manual: [entry('攻略')],
         openConfiguration: press,
       },
       share: { isAllowed: true, execute: press },
@@ -104,7 +149,7 @@ describe('buildRoomMenu', () => {
       },
     });
     expect(outline(menu)).toEqual([
-      'round: -[查看身份,警长详情,对局记录,本局配置]',
+      'round: -[查看建议,建议板子,本局配置]',
       'manual: -[玩法,攻略]',
       'room: -[分享房间]',
       'host: -[音乐设置]',
@@ -122,14 +167,14 @@ describe('buildRoomMenu', () => {
       playerActions: {
         message: null,
         progress: null,
-        actions: [
-          player('查看身份', { standing: 'awaited' }, { category: 'resource' }),
-          player('报名上警'),
-        ],
+        actions: [identityCard('awaited'), player('报名上警')],
         group: null,
       },
       hostManagement: {
-        task: { kind: 'choice', primaryKey: 'review', secondaryKeys: ['restart'] },
+        task: hostMovesTask([
+          { actionKey: 'review', standing: 'awaited' },
+          { actionKey: 'restart', standing: 'available' },
+        ]),
         actions: [
           host('review'),
           host('restart', {}, { category: 'danger', confirmation: { title: '重新开始？' } }),
@@ -137,7 +182,7 @@ describe('buildRoomMenu', () => {
         ],
       },
     });
-    expect(outline(menu)).toEqual(['host: -[音乐设置]']);
+    expect(outline(menu)).toEqual(['manual: -[玩法]', 'host: -[音乐设置]']);
   });
 
   it('lays a host group out under its entry’s label instead of a second level', () => {
@@ -148,6 +193,76 @@ describe('buildRoomMenu', () => {
         group: { actionKey: '昨夜信息', actionKeys: ['昨夜死讯', '完整信息'] },
       },
     });
-    expect(outline(menu)).toEqual(['host: -[授权] 昨夜信息[昨夜死讯,完整信息]']);
+    expect(outline(menu)).toEqual(['manual: -[玩法]', 'host: -[授权] 昨夜信息[昨夜死讯,完整信息]']);
+  });
+
+  describe('the round’s record (用户 2026-12-05)', () => {
+    const recordActions = {
+      message: null,
+      progress: null,
+      actions: [
+        identityCard('available'),
+        buildReviewBottomButton({ isEnabled: true, onPress: press }),
+        buildRoundRecordAction({
+          key: 'sheriff-details',
+          label: '警长详情',
+          testID: 'sheriff-details-button',
+          hasSettledRecord: true,
+          onPress: press,
+        }),
+      ],
+      group: null,
+    } as const;
+    const manual = {
+      main: [],
+      guide: GUIDE,
+      manual: [entry('攻略'), entry('笔记')],
+      openConfiguration: null,
+    };
+
+    it('leaves the identity card, the review and the election’s details to the lookup bar', () => {
+      const menu = menuOf({ playerActions: recordActions, directory: manual });
+      expect(outline(menu)).toEqual(['manual: -[玩法,攻略,笔记]']);
+    });
+
+    it.each([
+      ['narration hides the zone', { isHidden: true, interaction: null }],
+      [
+        'an interaction holds the zone',
+        {
+          isHidden: false,
+          interaction: {
+            kind: 'selecting',
+            portrait: null,
+            context: null,
+            title: '选择刺杀目标',
+            confirmLabel: '确认',
+            canConfirm: false,
+            onConfirm: press,
+            onCancel: null,
+          },
+        },
+      ],
+    ] as const)('never carries a lookup while %s (design §4.3)', (_, zone) => {
+      const menu = menuOf({ playerActions: recordActions, directory: manual }, zone);
+      expect(outline(menu)).toEqual(['manual: -[玩法,攻略,笔记]']);
+    });
+
+    it('leaves a record not yet settled out of the menu too', () => {
+      const unsettled = {
+        ...recordActions,
+        actions: [
+          buildRoundRecordAction({
+            key: 'history',
+            label: '对局记录',
+            testID: 'history-button',
+            hasSettledRecord: false,
+            onPress: press,
+          }),
+        ],
+      };
+      const menu = menuOf({ playerActions: unsettled, directory: manual });
+      expect(outline(menu)).toEqual(['manual: -[玩法,攻略,笔记]']);
+    });
   });
 });

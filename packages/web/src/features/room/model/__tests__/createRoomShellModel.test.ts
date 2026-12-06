@@ -6,6 +6,7 @@
 import { viewerFor } from '@/test-utils/roomViewer';
 
 import { createRoomShellModel, type RoomShellModelInput } from '../createRoomShellModel';
+import { hostActionTask, hostMovesTask } from '../hostManagementActions';
 import type { RoomHostAction, RoomPlayerAction, RoomPlayerActionGroup } from '../RoomAction';
 import type { RoomCapabilities } from '../RoomCapabilities';
 import type { RoomHostManagementModel } from '../RoomHostManagement';
@@ -236,7 +237,7 @@ describe('createRoomShellModel ownership', () => {
 
     it('validates the host task references at assembly for the host', () => {
       const model: RoomHostManagementModel = {
-        task: { kind: 'action', actionKey: 'missing' },
+        task: hostActionTask('missing'),
         actions: [],
       };
       expect(() =>
@@ -256,7 +257,10 @@ describe('createRoomShellModel ownership', () => {
         state: { kind: 'ready', onPress: vi.fn() },
       });
       const model: RoomHostManagementModel = {
-        task: { kind: 'choice', primaryKey: 'review', secondaryKeys: ['next-round'] },
+        task: hostMovesTask([
+          { actionKey: 'review', standing: 'awaited' },
+          { actionKey: 'next-round', standing: 'available' },
+        ]),
         actions: [sheetAction('review'), sheetAction('next-round')],
       };
       const playerActionsModel = playerActions(button('review', 'anyone'));

@@ -8,6 +8,7 @@
 import type { DecryptoPhaseKind } from '@game-judge/game-engine/games/decrypto/public';
 
 import {
+  ENDED_HOST_GUIDANCE,
   GUIDANCE_MESSAGE,
   guidanceExempt,
   type RoomGuidanceMatrix,
@@ -35,7 +36,7 @@ export const DECRYPTO_GUIDANCE_MATRIX: RoomGuidanceMatrix<DecryptoPhaseKind> = {
     spectator: guidanceExempt('stage 区任务卡承载每步唯一任务句（deriveDecryptoTask）'),
   },
   ended: {
-    host: guidanceExempt('房主由房主面板承载本局复盘和重新开始'),
+    host: ENDED_HOST_GUIDANCE,
     seated: GUIDANCE_MESSAGE,
     spectator: guidanceExempt('终局由 stage 区呈现本局已结束'),
   },

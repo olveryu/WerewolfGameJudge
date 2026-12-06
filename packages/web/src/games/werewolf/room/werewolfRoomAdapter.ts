@@ -39,6 +39,7 @@ import type {
   RoomActionConfirmation,
   RoomPlayerAction,
   RoomPlayerActionGroup,
+  RoomPlayerStanding,
 } from '@/features/room/model/RoomAction';
 import {
   createRoomSetupCapabilities,
@@ -49,6 +50,7 @@ import {
   type RoomProfileTarget,
 } from '@/features/room/model/RoomCapabilities';
 import {
+  buildPrivateViewButton,
   buildStepActorWaitingMessage,
   buildViewIdentityButton,
   type RoomPlayerActionModel,
@@ -63,10 +65,11 @@ import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import { resolveRoomViewerAudience } from '@/features/room/model/RoomViewer';
 import { toRoomSeatPlayer } from '@/features/room/model/toRoomSeatPlayer';
 import {
-  buildReviewBottomButton,
+  buildRequiredReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 import type { StepInteraction } from '@/features/room/steps/useStepInteraction';
+import { isWerewolfReviewShared } from '@/games/werewolf/review/werewolfReview';
 import { TESTIDS } from '@/testids';
 
 import {
@@ -74,7 +77,10 @@ import {
   type WerewolfHostControlAction,
 } from './createWerewolfHostManagement';
 import type { PanelFlowProgress } from './day/panelFlow';
-import { createSheriffElectionPlayerActions } from './day/sheriffElectionPlayerActions';
+import {
+  buildSheriffDetailsAction,
+  createSheriffElectionPlayerActions,
+} from './day/sheriffElectionPlayerActions';
 import type { SheriffElectionViewModel } from './day/sheriffElectionViewModel';
 import type { SheriffElectionPanelModel } from './day/useSheriffElection';
 
@@ -294,6 +300,8 @@ export function createWerewolfStepActionList(input: {
               key: 'viewRole',
               audience: 'participant',
               testID: TESTIDS.roomViewIdentityButton,
+              cellLabel: VIEW_IDENTITY_LABEL,
+              cellDetail: null,
               isSubmitting: false,
               standing:
                 viewModel.status === GameStatus.Assigned &&
@@ -338,35 +346,49 @@ export function createWerewolfStepActionList(input: {
     case GameStatus.Day:
     case GameStatus.Ended: {
       if (isAudioPlaybackLocked(input.isAudioPlaying)) return EMPTY_ACTIONS;
-      if (input.review === null) {
-        throw new Error(`[FAIL-FAST] Werewolf ${viewModel.status} has no review entry`);
-      }
+      // 复盘对所有人（房主、入座者、观战者）住查阅栏；是否可读由复盘自身的 resolve 决定。
+      const review = buildRequiredReviewButton(input.review, {
+        gameType: 'werewolf',
+        phase: viewModel.status,
+      });
       const audience = resolveRoomViewerAudience({ isHost: input.isHost, seat: effectiveSeat });
-      if (audience === 'spectator') {
-        return { actions: [buildReviewBottomButton(input.review)], group: null };
-      }
+      if (audience === 'spectator') return { actions: [review], group: null };
+      const personalViewStanding = PERSONAL_DAYTIME_VIEW_STANDING[viewModel.status];
       return {
         actions: [
           ...roleAction,
+          // 白天个人查看（如负伤状态）是玩家自己的操作，不是身份卡、没有查阅格：住上层按钮区
+          // （用户 2026-12-05 19:46/20:00 定：重要私密查看留上层；main 上它进菜单，此为有意改动）。
+          // 分量只随阶段（PERSONAL_DAYTIME_VIEW_STANDING），绝不随私密内容变：有这个键说明不了任何事。
           ...viewModel.personalDaytimeViews.map((view) =>
-            buildViewIdentityButton(
+            buildPrivateViewButton(
               { label: view.label, prompt: view.prompt, onPress: () => input.onPersonalView(view) },
               {
                 key: `personalDaytimeView:${view.key}`,
                 audience: 'participant',
                 testID: TESTIDS.personalDaytimeViewButton(view.key),
                 isSubmitting: false,
-                standing: 'available',
+                standing: personalViewStanding,
               },
             ),
           ),
-          ...(audience === 'seated' ? [buildReviewBottomButton(input.review)] : []),
+          review,
         ],
         group: null,
       };
     }
   }
 }
+
+/**
+ * The weight of a personal daytime view key, by phase only (用户 2026-12-05 20:00): tonal through
+ * the day, a plain secondary key once the game has ended. Every viewer holding the key sees the
+ * same weight whatever the view reveals, so the key's look leaks nothing.
+ */
+const PERSONAL_DAYTIME_VIEW_STANDING = {
+  [GameStatus.Day]: 'emphasized',
+  [GameStatus.Ended]: 'available',
+} as const satisfies Record<GameStatus.Day | GameStatus.Ended, RoomPlayerStanding>;
 
 interface WerewolfPlayerActionsInput {
   readonly state: GameState;
@@ -382,6 +404,7 @@ interface WerewolfPlayerActionsInput {
   readonly guideMessage: string | null;
   readonly sheriffElectionPanel: SheriffElectionPanelModel | null;
   readonly openSheriffDetails: () => void;
+  readonly openSheriffVote: () => void;
 }
 
 export function createWerewolfPlayerActions(
@@ -392,13 +415,23 @@ export function createWerewolfPlayerActions(
     return createSheriffElectionPlayerActions({
       election: input.sheriffElectionPanel,
       roomTools: actions.actions,
-      isHost: input.isHost,
       isAudioPlaying: input.isAudioPlaying,
       openDetails: input.openSheriffDetails,
+      openVote: input.openSheriffVote,
     });
   }
+  // Once a round has settled the election's details stand in the lookup bar for the rest of the round.
+  const sheriffDetails =
+    input.sheriffElectionPanel === null
+      ? []
+      : [buildSheriffDetailsAction(input.sheriffElectionPanel, input.openSheriffDetails)];
   if (viewModel.status === GameStatus.Ended) {
-    return { message: input.guideMessage, progress: null, actions: actions.actions, group: null };
+    return {
+      message: input.guideMessage,
+      progress: null,
+      actions: [...actions.actions, ...sheriffDetails],
+      group: null,
+    };
   }
   const progress = deriveWerewolfBottomProgress(state);
   const isActioner = viewModel.status === GameStatus.Ongoing && input.isStepActor;
@@ -413,7 +446,7 @@ export function createWerewolfPlayerActions(
         ? input.actionMessage
         : (waiting ?? input.guideMessage),
     progress,
-    actions: actions.actions,
+    actions: [...actions.actions, ...sheriffDetails],
     group: actions.group,
   };
 }
@@ -535,7 +568,6 @@ interface WerewolfRoomShellModelInput extends Pick<
   readonly onMarkAllBotsViewed: () => void;
   readonly onMarkAllBotsGroupConfirmed: () => void;
   readonly onMusicSettings: () => void;
-  readonly review: RoomReviewEntry | null;
   readonly onGrantReviewAccess: () => void;
   readonly onLastNightInfo: () => void;
   readonly onLastNightDeaths: () => void;
@@ -570,9 +602,7 @@ export function createWerewolfRoomShellModel(input: WerewolfRoomShellModelInput)
     createWerewolfHostManagement({
       roomStatus: viewModel.status,
       panelFlow: input.panelFlow,
-      isReviewShared: (state.nightReviewAllowedSeats ?? []).some(
-        (seat) => state.roster[seat] !== undefined,
-      ),
+      isReviewShared: isWerewolfReviewShared(state),
       isPlagueMode: state.rules?.isPlagueMode ?? false,
       hasUnviewedOwnRole:
         input.viewer.seat !== null && !viewModel.viewedSeats.includes(input.viewer.seat),
@@ -597,7 +627,6 @@ export function createWerewolfRoomShellModel(input: WerewolfRoomShellModelInput)
       onMarkAllBotsViewed: input.onMarkAllBotsViewed,
       onMarkAllBotsGroupConfirmed: input.onMarkAllBotsGroupConfirmed,
       onMusicSettings: input.onMusicSettings,
-      review: input.review,
       onGrantReviewAccess: input.onGrantReviewAccess,
       onLastNightInfo: input.onLastNightInfo,
       onLastNightDeaths: input.onLastNightDeaths,

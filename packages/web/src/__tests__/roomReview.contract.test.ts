@@ -13,7 +13,7 @@
  *
  * The source rules pin the boundary: only the platform's review module
  * renders, captures and shares a review, and an entry renders only through
- * `buildReviewBottomButton` / `buildReviewHostAction`.
+ * `buildRequiredReviewButton` (over `buildReviewBottomButton`), the lookup bar's review cell.
  */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';

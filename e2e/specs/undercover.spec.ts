@@ -248,7 +248,7 @@ for (const viewport of [
       await closeReviewDialog(reviewPage);
       await expect(reviewDialog).toHaveCount(0);
       const endedZone = hostRoom.actionZone;
-      await expect(endedZone.getByTestId(TESTIDS.roomReviewHostAction)).toBeVisible();
+      await expect(endedZone.getByTestId(TESTIDS.roomReviewOpenButton)).toBeVisible();
       await expect(endedZone.getByTestId(TESTIDS.restartButton)).toBeVisible();
       await hostPage.screenshot({
         path: testInfo.outputPath(`undercover-ended-${viewport.width}.png`),
