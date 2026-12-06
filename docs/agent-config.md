@@ -124,9 +124,8 @@ and the loading check above.
 - Review this document whenever the layout changes: a new nested file,
   a moved skill directory, or a new validator check must be recorded
   here, or the next editor will work from a stale map.
-- The previous synchronization system and its generated copies are
-  removed. Do not recreate generated copies or adapters; if a consumer
-  cannot read the generic files, record that as an open item instead of
-  adding a workaround file.
-- This document replaces the previous explanation of the old system.
-  Pointers that named the old explanation must point here or be deleted.
+- Agent files are not synchronized or generated. Do not create generated
+  copies or adapters; if a consumer cannot read the generic files, record
+  that as an open item instead of adding a workaround file.
+- This document is the only explanation of the agent-file layout; a
+  pointer to any other explanation must point here or be deleted.

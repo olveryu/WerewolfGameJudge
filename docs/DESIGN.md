@@ -134,9 +134,10 @@ framing, and the blue-grey background stays clean and nearly untextured.
 - **Drawing surface:** make the canvas look like a flat sheet of drawing
   paper on the tabletop, with a fine paper edge, soft shadow, nearly white interior, and barely
   visible texture. Do not add lines or decorations over the drawing area.
-- **Room actions:** the room has no fanned hand of cards. What the viewer has to do stands in the action zone at the bottom edge
-  as flat, full-width keys built from the shared button; everything else is a row of the
-  header menu ([room-action-zone-design.md](room-action-zone-design.md)).
+- **Room actions:** the room has no fanned hand of cards. What the viewer has to do stands in
+  the action zone at the bottom edge as flat, full-width keys built from the shared button;
+  everything else is a row of the header menu
+  ([room-action-zone-design.md](room-action-zone-design.md)).
 - **Header:** present the header as a flat paper information strip, with a
   lighter edge and shadow than the action keys. The whole header must not look clickable; actual
   controls inside it remain individually identifiable.
@@ -200,11 +201,10 @@ framing, and the blue-grey background stays clean and nearly untextured.
   button uses the soft-tactile edge; do not use a heavier tabletop-key edge.
 - **Palette:** retain the existing primary and game faction colors, allow a small number of
   complementary material colors, and show palette alternatives in the component mock.
-- **Background:** use the simple blue-grey background as the main direction, with tabletop or
-  textured alternatives shown for comparison. Create the tabletop-world feeling primarily
-  through the material of buttons, information surfaces, and cards and their arrangement, not a
-  decorative background scene. Keep the blue-grey background clean and almost untextured, with no
-  textured or warm alternative, and use it across the site, including game rooms.
+- **Background:** use the clean, almost untextured blue-grey background across the site,
+  including game rooms, not a textured or warm alternative. Create the tabletop-world feeling
+  primarily through the material of buttons, information surfaces, and cards and their
+  arrangement, not a decorative background scene.
 - **Layout:** mockups may adjust layout and spacing for visual quality and readability, while
   retaining existing functionality, content, and game flows.
 - **Existing art:** retain role illustrations and game art; adapt their framing and layout
@@ -235,8 +235,7 @@ framing, and the blue-grey background stays clean and nearly untextured.
   right. Keep action names and states immediately readable.
 - **Role/identity cards:** explore the appearance of the front and back only; do not explore
   flip animation or change the identity reveal interaction.
-- **Screen priority:** player pages follow the device scope in the root `AGENTS.md` (390px
-  phones, up to an unfolded foldable); admin pages are designed mobile first and adapted for
+- **Screen priority:** player pages follow the device scope in the root `AGENTS.md`; admin pages are designed mobile first and adapted for
   desktop as well.
 - **Design process:** present mockups so the user can see and compare the ideas before any
   product implementation: first compare component alternatives side by side, then combine the
@@ -268,7 +267,7 @@ framing, and the blue-grey background stays clean and nearly untextured.
   versus redesigned comparisons for key pages such as home, game rooms, and admin. Iterate on
   the mock after feedback. Component options may be mixed, then checked for visual coherence in
   full-page mockups.
-- **Open:** screen-specific exceptions should be assessed against the approved component
+- **Open:** screen-specific exceptions should be assessed against the selected component
   treatments and existing game behavior.
 - **Implementation status:** the selected mock page and component directions apply across the
   site. The mock covers the page directory, nine games and component
