@@ -139,6 +139,7 @@ describe('theme tokens', () => {
       for (const [sheet, header] of Object.entries(headers)) {
         // The header's own rule, not anywhere in the sheet.
         const rule = new RegExp(`^\\.${header} \\{([^}]*)\\}`, 'm').exec(read(sheet))?.[1];
+        expect(rule, `${sheet} has no .${header} rule`).toBeDefined();
         expect(rule).toMatch(/min-height: var\(--size-header-band\);/);
         // The band holds the inset as padding, so the content row starts below the notch.
         expect(rule).toMatch(/padding: env\(safe-area-inset-top\) /);
