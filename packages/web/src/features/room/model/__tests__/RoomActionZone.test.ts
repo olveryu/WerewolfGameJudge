@@ -466,7 +466,8 @@ describe('buildRoomActionZone', () => {
       expect(keysOf(zoneInput)).toEqual(['player:报名上警:secondary']);
     });
 
-    // 用户 2026-12-05 21:49: before the round deals the guide is a lookup, a gray cell of the bar.
+    // 用户 2026-12-05 21:49: before the round deals the guide is a lookup, a cell of the bar drawn like
+    // every other cell (ghost; 用户 2026-12-06 02:26).
     it('holds the guide in the lookup bar only while the shell passes it (before the round deals)', () => {
       const guide = buildGuideAction({ testID: 'guide-button', onPress: press });
       const lobby = input({ guide, playerActions: playersOf([player('入座')]) });
