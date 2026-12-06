@@ -55,6 +55,8 @@ export interface RoomZoneKey extends RoomZonePressable {
 export interface RoomZoneLookupKey extends RoomZonePressable {
   readonly slot: RoomLookupSlotKind;
   readonly icon: IoniconName;
+  /** The action's full label when the cell shows a shorter one (查看12号词卡 under 查看词卡). */
+  readonly accessibleLabel: string | null;
 }
 
 export interface RoomZoneSection {
@@ -487,7 +489,7 @@ function buildLookups(
     if (action.icon === undefined) {
       throw roomInvariantError('Lookup key has no icon', scope, 'zone-lookup-icon-missing', [id]);
     }
-    return [toLookupKey(id, action, slot.kind, action.icon, input)];
+    return [toLookupKey(id, action, slot, action.icon, input)];
   });
   return arrangeZoneRows(shown, { kind: 'lookup', slotOf: (key) => key.slot }).flat();
 }
@@ -495,14 +497,15 @@ function buildLookups(
 function toLookupKey(
   id: string,
   action: RoomAction,
-  slot: RoomLookupSlotKind,
+  slot: RoomLookupSlot,
   icon: IoniconName,
   input: RoomActionZoneInput,
 ): RoomZoneLookupKey {
   return {
     id,
-    label: action.label,
-    slot,
+    label: slot.label,
+    accessibleLabel: action.label === slot.label ? null : action.label,
+    slot: slot.kind,
     icon,
     state: resolveRoomActionState(action, input),
     opensDialog: action.opensDialog ?? false,

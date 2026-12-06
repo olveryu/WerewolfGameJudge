@@ -99,7 +99,7 @@ describe('review entry builders', () => {
       icon: 'document-text-outline',
       category: 'resource',
       standing: 'available',
-      slot: reviewSlot(),
+      slot: reviewSlot('本局复盘'),
       testID: TESTIDS.roomReviewOpenButton,
       opensDialog: true,
       state: { kind: 'ready', onPress },

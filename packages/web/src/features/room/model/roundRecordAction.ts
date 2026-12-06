@@ -9,22 +9,28 @@
 import type { IoniconName } from '@/components/icons/IonIcon';
 
 import type { RoomActionConfirmation, RoomHostAction, RoomPlayerAction } from './RoomAction';
-import { recordSlot } from './roomLookupSlot';
+import { type LookupCellLabel, recordSlot } from './roomLookupSlot';
 
 /** Its own icon: the review cell beside it keeps main's document icon, so no two cells match. */
 const ROUND_RECORD_ICON = 'list-outline';
 
-export interface RoundRecordActionInput {
+interface RoundRecordSource {
   readonly key: string;
-  readonly label: string;
   readonly testID: string;
   /** Whether the round has a publicly settled record; the key stands only then. */
   readonly hasSettledRecord: boolean;
   readonly onPress: () => void;
 }
 
+/** The table's record, under one short name: what its cell shows (对局记录, 警长详情). */
+export interface RoundRecordActionInput<L extends string> extends RoundRecordSource {
+  readonly label: L & LookupCellLabel<L>;
+}
+
 /** The table's record, open to anyone in the room. */
-export function buildRoundRecordAction(input: RoundRecordActionInput): RoomPlayerAction {
+export function buildRoundRecordAction<L extends string>(
+  input: RoundRecordActionInput<L>,
+): RoomPlayerAction {
   return {
     key: input.key,
     label: input.label,
@@ -33,7 +39,7 @@ export function buildRoundRecordAction(input: RoundRecordActionInput): RoomPlaye
     category: 'player',
     standing: 'available',
     opensDialog: true,
-    slot: recordSlot(input.hasSettledRecord),
+    slot: recordSlot<L>(input.label, input.hasSettledRecord),
     testID: input.testID,
     state: { kind: 'ready', onPress: input.onPress },
   };
@@ -41,10 +47,13 @@ export function buildRoundRecordAction(input: RoundRecordActionInput): RoomPlaye
 
 /**
  * The host's own record (昨夜信息 once read): a host sheet action that a task may still hold as a
- * move; once no task holds it, it stands in the host's record cell.
+ * move; once no task holds it, it stands in the host's record cell. Its label is the move's
+ * (查看昨夜信息); the cell shows `cellLabel` (昨夜信息).
  */
-export function buildRoundRecordHostAction(
-  input: RoundRecordActionInput & {
+export function buildRoundRecordHostAction<L extends string>(
+  input: RoundRecordSource & {
+    readonly label: string;
+    readonly cellLabel: L & LookupCellLabel<L>;
     readonly icon: IoniconName;
     readonly confirmation: RoomActionConfirmation;
   },
@@ -55,7 +64,7 @@ export function buildRoundRecordHostAction(
     icon: input.icon,
     category: 'resource',
     confirmation: input.confirmation,
-    slot: recordSlot(input.hasSettledRecord),
+    slot: recordSlot<L>(input.cellLabel, input.hasSettledRecord),
     testID: input.testID,
     state: { kind: 'ready', onPress: input.onPress },
   };

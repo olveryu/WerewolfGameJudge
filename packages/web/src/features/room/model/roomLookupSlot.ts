@@ -5,10 +5,35 @@
  * A slot is branded: only the factories below can make one, and only the shared builders of those
  * keys import them (`buildViewIdentityButton`, `buildRoundRecordAction` /
  * `buildRoundRecordHostAction`, `buildReviewBottomButton`), pinned by the room action contract.
- * No game writes a slot, so no game decides where a key stands.
+ * No game writes a slot, so no game decides where a key stands. Each slot carries the short label
+ * its cell shows (`LookupCellLabel`), so no label can outgrow its cell.
  */
 
 const LOOKUP_SLOT: unique symbol = Symbol('RoomLookupSlot');
+
+/** The most characters a lookup cell shows: four cells share one 360px row (rule v3 §3). */
+type CellBudget = readonly [0, 0, 0, 0];
+
+type FitsCell<S extends string, Budget extends readonly unknown[]> = S extends ''
+  ? true
+  : S extends `${string}${infer Tail}`
+    ? Budget extends readonly [unknown, ...infer Rest]
+      ? FitsCell<Tail, Rest>
+      : false
+    : false;
+
+/**
+ * What a lookup cell shows: a literal of one to four characters (查看身份, 对局记录, 本局复盘 …),
+ * checked by the compiler. A label built at run time (a seat number) has type `string` and is
+ * refused: it stays on the action as its full name, which the cell reads out as its accessible name.
+ */
+export type LookupCellLabel<S extends string> = string extends S
+  ? never
+  : S extends ''
+    ? never
+    : FitsCell<S, CellBudget> extends true
+      ? S
+      : never;
 
 export type RoomLookupSlotKind = 'identity' | 'record' | 'review';
 
@@ -20,16 +45,23 @@ export type RoomLookupSlot = (
       readonly hasSettledRecord: boolean;
     }
   | { readonly kind: 'review' }
-) & { readonly [LOOKUP_SLOT]: true };
+) & {
+  /** What the cell shows; the action's own label, when longer, is the cell's accessible name. */
+  readonly label: string;
+  readonly [LOOKUP_SLOT]: true;
+};
 
-export function identitySlot(): RoomLookupSlot {
-  return { kind: 'identity', [LOOKUP_SLOT]: true };
+export function identitySlot<L extends string>(label: L & LookupCellLabel<L>): RoomLookupSlot {
+  return { kind: 'identity', label, [LOOKUP_SLOT]: true };
 }
 
-export function recordSlot(hasSettledRecord: boolean): RoomLookupSlot {
-  return { kind: 'record', hasSettledRecord, [LOOKUP_SLOT]: true };
+export function recordSlot<L extends string>(
+  label: L & LookupCellLabel<L>,
+  hasSettledRecord: boolean,
+): RoomLookupSlot {
+  return { kind: 'record', label, hasSettledRecord, [LOOKUP_SLOT]: true };
 }
 
-export function reviewSlot(): RoomLookupSlot {
-  return { kind: 'review', [LOOKUP_SLOT]: true };
+export function reviewSlot<L extends string>(label: L & LookupCellLabel<L>): RoomLookupSlot {
+  return { kind: 'review', label, [LOOKUP_SLOT]: true };
 }

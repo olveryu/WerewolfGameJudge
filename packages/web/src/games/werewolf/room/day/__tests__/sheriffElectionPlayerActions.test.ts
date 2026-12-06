@@ -1,7 +1,10 @@
 import { AUDIO_PLAYBACK_LOCK_REASON } from '@/features/room/model/audioPlaybackLock';
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
 import { buildReviewBottomButton } from '@/features/room/review/roomReviewActions';
-import { createSheriffElectionPlayerActions } from '@/games/werewolf/room/day/sheriffElectionPlayerActions';
+import {
+  createSheriffElectionPlayerActions,
+  hasSheriffSettledRecord,
+} from '@/games/werewolf/room/day/sheriffElectionPlayerActions';
 import type { SheriffElectionViewModel } from '@/games/werewolf/room/day/sheriffElectionViewModel';
 import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
 import { TESTIDS } from '@/testids';
@@ -516,5 +519,30 @@ describe('createSheriffElectionPlayerActions', () => {
     if (details?.state.kind !== 'ready') throw new Error('Expected the details key to be ready');
     details.state.onPress();
     expect(openDetails).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the details once a round has settled, never on the round still being voted', () => {
+    // 用户 2026-12-05 19:46: the runoff speeches may read the settled first round.
+    const firstRound = {
+      key: 'first',
+      title: '首轮投票',
+      perCandidate: [
+        { seat: 0, votes: 1, voterSeats: [3] },
+        { seat: 1, votes: 1, voterSeats: [4] },
+      ],
+      abstainingSeats: [],
+    } as const;
+    expect(hasSheriffSettledRecord(createElection({ phase: 'firstVote' }))).toBe(false);
+    expect(
+      hasSheriffSettledRecord(
+        createElection({ phase: 'runoffSpeech', completedRounds: [firstRound] }),
+      ),
+    ).toBe(true);
+    expect(
+      hasSheriffSettledRecord(
+        createElection({ phase: 'runoffVote', completedRounds: [firstRound] }),
+      ),
+    ).toBe(true);
+    expect(hasSheriffSettledRecord(createElection({ phase: 'completed' }))).toBe(true);
   });
 });

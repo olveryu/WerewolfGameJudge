@@ -38,12 +38,7 @@ import {
   seatShortageReason,
   viewedProgressReason,
 } from '@/features/room/model/hostManagementActions';
-import {
-  type RoomActionAudience,
-  type RoomHostAction,
-  type RoomPlayerAction,
-  viewConfirmation,
-} from '@/features/room/model/RoomAction';
+import type { RoomHostAction, RoomPlayerAction } from '@/features/room/model/RoomAction';
 import {
   createRoomSetupCapabilities,
   createShareRoomCapability,
@@ -433,24 +428,6 @@ export function createFibHostManagement(input: FibHostManagementInput): RoomHost
   };
 }
 
-function enabledButton(
-  key: string,
-  label: string,
-  audience: RoomActionAudience,
-  testID: string,
-  onPress: () => void,
-): RoomPlayerAction {
-  return {
-    key,
-    label,
-    audience,
-    category: 'resource',
-    standing: 'available',
-    testID,
-    state: { kind: 'ready', onPress },
-  };
-}
-
 interface FibBottomActionsInput {
   readonly state: FibState;
   readonly isHost: boolean;
@@ -481,9 +458,10 @@ export function createFibPlayerActions(input: FibBottomActionsInput): RoomPlayer
     case 'ongoing': {
       // 查看动作定义走共享解析：旁观者看题目、在座玩家看身份，同一命令两种内容，
       // 故受众是 anyone.
+      const viewIdentityLabel = input.viewerSeat === null ? '查看题目' : VIEW_IDENTITY_LABEL;
       const viewIdentityAction = resolveViewIdentityAction({
         isVisible: true,
-        label: input.viewerSeat === null ? '查看题目' : VIEW_IDENTITY_LABEL,
+        label: viewIdentityLabel,
         onPress: input.openIdentity,
         // 题目对观战者是公开信息，直接打开；在座玩家看的是自己的身份，先问再看。
         asksFirst: input.viewerSeat !== null,
@@ -495,6 +473,7 @@ export function createFibPlayerActions(input: FibBottomActionsInput): RoomPlayer
             key: 'view-identity',
             audience: 'anyone',
             testID: TESTIDS.roomViewIdentityButton,
+            cellLabel: viewIdentityLabel,
             standing:
               input.state.phase === 'viewing' &&
               input.viewerSeat !== null &&
@@ -511,18 +490,20 @@ export function createFibPlayerActions(input: FibBottomActionsInput): RoomPlayer
       if (input.review === null) {
         throw new Error('[FAIL-FAST] FibKing ended round has no review entry');
       }
+      // 结果卡就是终局的身份卡：住查阅栏身份格（用户 2026-12-05 19:46 U4）。在座玩家的结果卡
+      // 带着自己的身份，先问再看；观战者看到的是公开结果。
       secondary.push(
-        {
-          ...enabledButton(
-            'view-result',
-            '查看结果',
-            'anyone',
-            TESTIDS.fibViewResultButton,
-            input.openIdentity,
-          ),
-          // 在座玩家的结果卡带着自己的身份，先问再看；观战者看到的是公开结果。
-          ...(input.viewerSeat === null ? {} : { confirmation: viewConfirmation('查看结果') }),
-        },
+        buildViewIdentityButton(
+          { label: '查看结果', onPress: input.openIdentity, asksFirst: input.viewerSeat !== null },
+          {
+            isSubmitting: input.isSubmitting,
+            key: 'view-result',
+            audience: 'anyone',
+            testID: TESTIDS.fibViewResultButton,
+            cellLabel: '查看结果',
+            standing: 'available',
+          },
+        ),
         buildReviewBottomButton(input.review),
       );
       break;

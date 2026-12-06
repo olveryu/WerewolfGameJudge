@@ -438,6 +438,7 @@ function createPostGameActions(input: WerewolfHostManagementInput): RoomHostActi
     buildRoundRecordHostAction({
       key: PANEL_FLOW_ACTION_KEYS.lastNightInfo,
       label: input.panelFlow.lastNightInfoConfirmed ? '昨夜信息' : '查看昨夜信息',
+      cellLabel: '昨夜信息',
       icon: 'moon-outline',
       testID: TESTIDS.lastNightInfoButton,
       confirmation: viewConfirmation('查看昨夜信息', lastNightBody),

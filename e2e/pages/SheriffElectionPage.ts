@@ -10,8 +10,8 @@ const REGISTERED_SEAT_DOT = anySeatTestId(TESTIDS.sheriffRegisteredSeatDot);
 /**
  * Page Object for the server-authoritative sheriff election. While the election runs, its public
  * facts are on the HUD and the seat badges and a voter votes in the vote dialog; the read-only
- * details (警长详情) are the round's record, a lookup only once the election is completed
- * (rule v3, 用户 2026-12-05).
+ * details (警长详情) are the election's record, a lookup once a round has settled (rule v3,
+ * 用户 2026-12-05 19:46).
  */
 export class SheriffElectionPage {
   constructor(private readonly page: Page) {}
@@ -48,7 +48,7 @@ export class SheriffElectionPage {
   async openDetails(): Promise<void> {
     const hud = this.page.getByTestId(TESTIDS.sheriffElectionHud);
     await expect(hud).toBeVisible();
-    // The details are the round's record: a lookup once the election is completed (rule v3).
+    // The details are the election's record: a lookup once a round has settled (rule v3 §4).
     const room = new RoomPage(this.page);
     await room.expectZoneAction(TESTIDS.sheriffDetailsButton, '警长详情');
     await room.actionZone.getByTestId(TESTIDS.sheriffDetailsButton).click();
@@ -67,7 +67,7 @@ export class SheriffElectionPage {
     }
   }
 
-  /** No details key while the election runs: the details are the completed round's record. */
+  /** No details key before a round has settled: the details hold only settled rounds. */
   async expectDetailsUnavailable(): Promise<void> {
     await expect(this.hud).toBeVisible();
     await expect(this.page.getByTestId(TESTIDS.sheriffDetailsButton)).toHaveCount(0);

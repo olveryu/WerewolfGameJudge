@@ -128,6 +128,7 @@ function ZoneLookupKey({
         aria-disabled={reason === null ? undefined : true}
         aria-describedby={reason === null ? undefined : reasonId}
         aria-haspopup={lookup.opensDialog ? 'dialog' : undefined}
+        aria-label={lookup.accessibleLabel ?? undefined}
         data-testid={lookup.testID}
         data-slot={lookup.slot}
         onClick={() => onPress(lookup)}

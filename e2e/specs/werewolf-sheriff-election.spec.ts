@@ -58,7 +58,7 @@ test('first-day sheriff election resolves a tie with public authoritative histor
     await setup.hostPage.reload();
     await hostElection.expectHostRegistrationActions('register');
     await hostRoom.screenshot(testInfo, 'sheriff-election-host-registration-dock.png');
-    // The details are the completed round's record (rule v3): no key while registration is open.
+    // The details hold only settled rounds (rule v3 §4): no key while registration is open.
     await hostElection.expectDetailsUnavailable();
     await setup.hostPage.setViewportSize(desktopViewport);
     await setup.hostPage.reload();
@@ -116,6 +116,9 @@ test('first-day sheriff election resolves a tie with public authoritative histor
     await Promise.all(
       elections.map((election) => election.expectSpeakingInstruction(runoffSpeakingInstruction)),
     );
+    // 平票发言期：首轮已结算，警长详情可看首轮票型（用户 2026-12-05 19:46）。
+    await thirdElection.expectClosedRound('first', ['1号', '1 票', '2号']);
+    await thirdElection.closeDetails();
     await hostElection.advance();
     await Promise.all(elections.map((election) => election.waitForPhase('平票投票')));
 

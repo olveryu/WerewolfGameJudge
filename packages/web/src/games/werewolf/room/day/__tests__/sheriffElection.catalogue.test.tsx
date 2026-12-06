@@ -81,7 +81,13 @@ const REVIEW_SECTION_TITLE = '警长竞选';
  */
 const IDENTITY_CARD: RoomPlayerAction = buildViewIdentityButton(
   { label: VIEW_IDENTITY_LABEL, onPress: () => undefined },
-  { key: 'viewRole', audience: 'participant', isSubmitting: false, standing: 'available' },
+  {
+    key: 'viewRole',
+    audience: 'participant',
+    isSubmitting: false,
+    standing: 'available',
+    cellLabel: VIEW_IDENTITY_LABEL,
+  },
 );
 
 // ---------------------------------------------------------------------------

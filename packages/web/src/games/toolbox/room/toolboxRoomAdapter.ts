@@ -148,6 +148,7 @@ function createParticipantToolActions(
         {
           key: TOOLBOX_ACTION_KEYS.openDraw,
           audience: 'participant',
+          cellLabel: VIEW_IDENTITY_LABEL,
           isSubmitting: false,
           standing: 'available',
         },

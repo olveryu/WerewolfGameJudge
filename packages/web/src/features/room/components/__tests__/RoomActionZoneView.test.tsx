@@ -109,11 +109,13 @@ describe('RoomActionZone', () => {
         ...zoneKey('查看身份', { role: 'secondary' }),
         slot: 'identity' as const,
         icon: 'eye-outline' as const,
+        accessibleLabel: null,
       },
       {
         ...zoneKey('本局复盘', { role: 'secondary' }),
         slot: 'review' as const,
         icon: 'document-text-outline' as const,
+        accessibleLabel: null,
       },
     ];
     const { rerender } = render(<Zone model={{ ...choices([zoneKey('选择投票')]), lookups }} />);

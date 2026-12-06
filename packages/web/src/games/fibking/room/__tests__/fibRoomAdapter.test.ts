@@ -394,13 +394,14 @@ describe('FibKing room adapter', () => {
     });
   });
 
-  it('keeps the public result beside the review once the answer is out; the host reads it from the lookup bar too', () => {
+  it('stands the result in the identity cell beside the review once the answer is out, for the host too', () => {
     const ended = { ...createOngoing(), phase: 'ended' as const };
     const review = reviewEntryFor(ended);
+    // 用户 2026-12-05 19:46 U4: the result is the ended round's identity card.
     const viewResult = {
       label: '查看结果',
       testID: TESTIDS.fibViewResultButton,
-      category: 'resource',
+      slot: { kind: 'identity', label: '查看结果' },
       state: { kind: 'ready' },
     };
     for (const viewer of [
@@ -583,7 +584,7 @@ describe('FibKing room adapter', () => {
     expect(ongoingActions.actions).toMatchObject([
       {
         label: '查看身份',
-        category: 'resource',
+        slot: { kind: 'identity' },
         testID: TESTIDS.roomViewIdentityButton,
         state: { kind: 'ready' },
       },
@@ -678,7 +679,7 @@ describe('FibKing room adapter', () => {
     expect(ongoingPlayer.actions).toMatchObject([
       {
         label: '查看身份',
-        category: 'resource',
+        slot: { kind: 'identity' },
         testID: TESTIDS.roomViewIdentityButton,
         state: { kind: 'ready' },
       },
@@ -695,7 +696,7 @@ describe('FibKing room adapter', () => {
     expect(ongoingSpectator.actions).toMatchObject([
       {
         label: '查看题目',
-        category: 'resource',
+        slot: { kind: 'identity' },
         testID: TESTIDS.roomViewIdentityButton,
         state: { kind: 'ready' },
       },

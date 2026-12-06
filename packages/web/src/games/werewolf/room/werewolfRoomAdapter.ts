@@ -39,6 +39,7 @@ import type {
   RoomActionConfirmation,
   RoomPlayerAction,
   RoomPlayerActionGroup,
+  RoomPlayerStanding,
 } from '@/features/room/model/RoomAction';
 import {
   createRoomSetupCapabilities,
@@ -299,6 +300,7 @@ export function createWerewolfStepActionList(input: {
               key: 'viewRole',
               audience: 'participant',
               testID: TESTIDS.roomViewIdentityButton,
+              cellLabel: VIEW_IDENTITY_LABEL,
               isSubmitting: false,
               standing:
                 viewModel.status === GameStatus.Assigned &&
@@ -350,10 +352,13 @@ export function createWerewolfStepActionList(input: {
       const review = buildReviewBottomButton(input.review);
       const audience = resolveRoomViewerAudience({ isHost: input.isHost, seat: effectiveSeat });
       if (audience === 'spectator') return { actions: [review], group: null };
+      const personalViewStanding = PERSONAL_DAYTIME_VIEW_STANDING[viewModel.status];
       return {
         actions: [
           ...roleAction,
-          // 白天个人查看（如负伤状态）是私密查看但不是身份卡，没有查阅格：不是待办，和其他资料一样进菜单。
+          // 白天个人查看（如负伤状态）是玩家自己的操作，不是身份卡、没有查阅格：住上层按钮区
+          // （用户 2026-12-05 19:46/20:00 定：重要私密查看留上层；main 上它进菜单，此为有意改动）。
+          // 分量只随阶段（PERSONAL_DAYTIME_VIEW_STANDING），绝不随私密内容变：有这个键说明不了任何事。
           ...viewModel.personalDaytimeViews.map((view) =>
             buildPrivateViewButton(
               { label: view.label, prompt: view.prompt, onPress: () => input.onPersonalView(view) },
@@ -362,7 +367,7 @@ export function createWerewolfStepActionList(input: {
                 audience: 'participant',
                 testID: TESTIDS.personalDaytimeViewButton(view.key),
                 isSubmitting: false,
-                standing: 'available',
+                standing: personalViewStanding,
               },
             ),
           ),
@@ -373,6 +378,16 @@ export function createWerewolfStepActionList(input: {
     }
   }
 }
+
+/**
+ * The weight of a personal daytime view key, by phase only (用户 2026-12-05 20:00): tonal through
+ * the day, a plain secondary key once the game has ended. Every viewer holding the key sees the
+ * same weight whatever the view reveals, so the key's look leaks nothing.
+ */
+const PERSONAL_DAYTIME_VIEW_STANDING = {
+  [GameStatus.Day]: 'emphasized',
+  [GameStatus.Ended]: 'available',
+} as const satisfies Record<GameStatus.Day | GameStatus.Ended, RoomPlayerStanding>;
 
 interface WerewolfPlayerActionsInput {
   readonly state: GameState;
@@ -404,7 +419,7 @@ export function createWerewolfPlayerActions(
       openVote: input.openSheriffVote,
     });
   }
-  // Once the election has completed its details stand in the lookup bar for the rest of the round.
+  // Once a round has settled the election's details stand in the lookup bar for the rest of the round.
   const sheriffDetails =
     input.sheriffElectionPanel === null
       ? []

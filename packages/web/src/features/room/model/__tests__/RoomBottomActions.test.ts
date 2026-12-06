@@ -123,15 +123,16 @@ describe('resolveViewIdentityAction / buildViewIdentityButton', () => {
         testID: TESTIDS.roomViewIdentityButton,
         isSubmitting: false,
         standing: 'available',
+        cellLabel: '查看身份',
       }),
     ).toEqual({
       key: 'viewRole',
       label: '查看身份',
       audience: 'participant',
       icon: 'eye-outline',
-      category: 'resource',
+      category: 'player',
       standing: 'available',
-      slot: expect.objectContaining({ kind: 'identity' }) as unknown,
+      slot: expect.objectContaining({ kind: 'identity', label: '查看身份' }) as unknown,
       testID: TESTIDS.roomViewIdentityButton,
       // 先问再看: the question is declared, and the surface showing the action asks it.
       confirmation: { title: '查看身份？', confirmLabel: '查看' },
@@ -146,6 +147,7 @@ describe('resolveViewIdentityAction / buildViewIdentityButton', () => {
       audience: 'anyone',
       isSubmitting: false,
       standing: 'available',
+      cellLabel: '查看身份',
     } as const;
     expect(
       buildViewIdentityButton(
@@ -175,6 +177,7 @@ describe('resolveViewIdentityAction / buildViewIdentityButton', () => {
       audience: 'anyone',
       isSubmitting: false,
       standing: 'available',
+      cellLabel: '查看题目',
     });
     expect('testID' in button).toBe(false);
     expect(button.audience).toBe('anyone');
@@ -192,6 +195,7 @@ describe('resolveViewIdentityAction / buildViewIdentityButton', () => {
       audience: 'participant',
       isSubmitting: true,
       standing: 'available',
+      cellLabel: '查看身份',
     });
     expect(button.state).toEqual({ kind: 'blocked', reason: null });
   });

@@ -54,6 +54,7 @@ import {
   buildLobbyHostStartMessage,
   buildViewIdentityButton,
   resolveViewIdentityAction,
+  VIEW_IDENTITY_LABEL,
 } from '@/features/room/model/RoomPlayerActions';
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatTap';
@@ -386,7 +387,7 @@ export function createSecrethitlerRoomShellModel(
   const identityAction = resolveViewIdentityAction({
     isVisible:
       effectiveSeat !== null && state.phase.kind !== 'lobby' && state.phase.kind !== 'ended',
-    label: '查看身份',
+    label: VIEW_IDENTITY_LABEL,
     onPress: input.openIdentity,
   });
   const identityButton =
@@ -396,6 +397,7 @@ export function createSecrethitlerRoomShellModel(
           key: 'view-identity',
           audience: 'participant',
           testID: TESTIDS.roomViewIdentityButton,
+          cellLabel: VIEW_IDENTITY_LABEL,
           isSubmitting: input.isSubmitting,
           standing:
             state.phase.kind === 'viewing' &&

@@ -54,6 +54,6 @@ export function buildReviewBottomButton(entry: RoomReviewEntry): RoomPlayerActio
       ? { kind: 'ready', onPress: entry.onPress }
       : { kind: 'blocked', reason: entry.disabledReason },
     standing: 'available',
-    slot: reviewSlot(),
+    slot: reviewSlot(REVIEW_TITLE),
   };
 }

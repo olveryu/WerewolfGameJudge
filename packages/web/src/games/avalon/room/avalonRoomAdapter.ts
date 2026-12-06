@@ -471,6 +471,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
         key: 'viewRole',
         audience: 'participant',
         testID: TESTIDS.roomViewIdentityButton,
+        cellLabel: VIEW_IDENTITY_LABEL,
         standing:
           isViewingStep &&
           input.effectiveSeat !== null &&

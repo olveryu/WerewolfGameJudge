@@ -14,6 +14,7 @@ import {
   type RoomActionZoneInput,
   type RoomZoneInteraction,
 } from '../RoomActionZone';
+import type { LookupCellLabel } from '../roomLookupSlot';
 import { buildViewIdentityButton } from '../RoomPlayerActions';
 import { buildRoundRecordAction, buildRoundRecordHostAction } from '../roundRecordAction';
 
@@ -46,10 +47,11 @@ function host(
   return { key, label: key, icon: 'options-outline', state: ready, ...extra, ...kind };
 }
 
+/** An identity card whose full label is its key; its cell shows 查看身份. */
 function identity(key: string, standing: 'awaited' | 'available' = 'available'): RoomPlayerAction {
   return buildViewIdentityButton(
     { label: key, onPress: press, asksFirst: false },
-    { key, audience: 'participant', isSubmitting: false, standing },
+    { key, audience: 'participant', isSubmitting: false, standing, cellLabel: '查看身份' },
   );
 }
 
@@ -403,8 +405,12 @@ describe('buildRoomActionZone', () => {
       isEnabled
         ? buildReviewBottomButton({ isEnabled: true, onPress: press })
         : buildReviewBottomButton({ isEnabled: false, disabledReason: '房主尚未向你开放复盘' });
-    const record = (key: string, label: string, hasSettledRecord: boolean) =>
-      buildRoundRecordAction({
+    const record = <L extends string>(
+      key: string,
+      label: L & LookupCellLabel<L>,
+      hasSettledRecord: boolean,
+    ) =>
+      buildRoundRecordAction<L>({
         key,
         label,
         testID: `${key}-button`,
@@ -415,6 +421,7 @@ describe('buildRoomActionZone', () => {
       buildRoundRecordHostAction({
         key: 'last-night',
         label: hasSettledRecord ? '昨夜信息' : '查看昨夜信息',
+        cellLabel: '昨夜信息',
         icon: 'moon-outline',
         testID: 'last-night-button',
         confirmation: { title: '查看昨夜信息？' },
@@ -443,7 +450,7 @@ describe('buildRoomActionZone', () => {
         ]),
       });
       expect(lookupsOf(zoneInput)).toEqual([
-        'identity:view-identity',
+        'identity:查看身份',
         'record:警长详情',
         'review:本局复盘',
       ]);
@@ -451,6 +458,34 @@ describe('buildRoomActionZone', () => {
     });
 
     // Contract 2: awaited always stands in the upper tier, slot or not.
+    it('shows each cell’s short label and reads out a longer action label as its name', () => {
+      // SF-B: a cell shows its slot's label of at most four characters (LookupCellLabel); the
+      // seat a takeover names stays on the action — the step key's text, the cell's accessible name.
+      const zone = buildRoomActionZone(
+        input({
+          playerActions: playersOf([
+            buildViewIdentityButton(
+              { label: '查看12号词卡', onPress: press },
+              {
+                key: 'card',
+                audience: 'participant',
+                isSubmitting: false,
+                standing: 'available',
+                cellLabel: '查看词卡',
+              },
+            ),
+            review(),
+          ]),
+        }),
+      );
+      if (zone.kind === 'absent') throw new Error('Expected a zone');
+      expect(zone.lookups.map(({ label, accessibleLabel }) => [label, accessibleLabel])).toEqual([
+        ['查看词卡', '查看12号词卡'],
+        ['本局复盘', null],
+      ]);
+      expect(zone.lookups.every(({ label }) => Array.from(label).length <= 4)).toBe(true);
+    });
+
     it('stands an awaited identity card in the step as its filled key, not in the bar', () => {
       const zoneInput = input({
         playerActions: playersOf([identity('view-identity', 'awaited')]),
@@ -464,11 +499,11 @@ describe('buildRoomActionZone', () => {
       const unsettled = input({
         playerActions: playersOf([identity('view-identity'), record('history', '对局记录', false)]),
       });
-      expect(lookupsOf(unsettled)).toEqual(['identity:view-identity']);
+      expect(lookupsOf(unsettled)).toEqual(['identity:查看身份']);
       const settled = input({
         playerActions: playersOf([identity('view-identity'), record('history', '对局记录', true)]),
       });
-      expect(lookupsOf(settled)).toEqual(['identity:view-identity', 'record:对局记录']);
+      expect(lookupsOf(settled)).toEqual(['identity:查看身份', 'record:对局记录']);
     });
 
     // Contract 5: the review lives only in the bar; a locked one keeps its reason.
@@ -500,7 +535,7 @@ describe('buildRoomActionZone', () => {
         },
       });
       expect(lookupsOf(zoneInput)).toEqual([
-        'identity:view-identity',
+        'identity:查看身份',
         'record:昨夜信息',
         'record:警长详情',
         'review:本局复盘',
@@ -534,7 +569,7 @@ describe('buildRoomActionZone', () => {
         interaction,
         playerActions: playersOf([identity('view-identity')]),
       });
-      expect(lookupsOf(zoneInput)).toEqual(['identity:view-identity']);
+      expect(lookupsOf(zoneInput)).toEqual(['identity:查看身份']);
       expect(buildRoomActionZone({ ...zoneInput, isHidden: true })).toEqual({ kind: 'absent' });
     });
 

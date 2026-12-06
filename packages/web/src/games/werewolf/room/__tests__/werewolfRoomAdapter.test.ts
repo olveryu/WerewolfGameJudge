@@ -3,6 +3,7 @@ import {
   GameStatus,
   getWerewolfViewModel,
   PRESET_TEMPLATES,
+  type WerewolfViewModel,
 } from '@game-judge/game-engine/games/werewolf/public';
 
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
@@ -241,20 +242,7 @@ describe('Werewolf step actions', () => {
       text: '你没有负伤',
     };
     const onPersonalView = vi.fn();
-    const ended = { ...activeNight, status: GameStatus.Ended };
-    const list = createWerewolfStepActionList({
-      viewModel: {
-        ...getWerewolfViewModel(ended, { seat: 1, isHost: false }),
-        personalDaytimeViews: [view],
-      },
-      step: EMPTY_STEP,
-      isHost: false,
-      effectiveSeat: 1,
-      isAudioPlaying: false,
-      review: REVIEW,
-      onViewRole: vi.fn(),
-      onPersonalView,
-    });
+    const list = personalViewList(GameStatus.Ended, view, onPersonalView);
 
     expect(list.actions.map((action) => action.key)).toEqual([
       'viewRole',
@@ -267,7 +255,54 @@ describe('Werewolf step actions', () => {
     card.state.onPress();
     expect(onPersonalView).toHaveBeenCalledWith(view);
   });
+
+  // 用户 2026-12-05 19:46/20:00: an upper-tier key (not a lookup cell, not the menu), tonal by day
+  // and secondary once ended, and the same whatever the view reveals: the key's look leaks nothing.
+  it('weighs the personal daytime key by phase alone, wounded or not', () => {
+    const shapeOf = (status: GameStatus.Day | GameStatus.Ended, text: string) => {
+      const view = {
+        key: 'maskedMan',
+        label: '查看负伤状态',
+        prompt: '请在自己发言结束后再查看',
+        title: '负伤状态',
+        text,
+      };
+      const { state: _state, ...shape } = personalViewList(status, view, vi.fn()).actions[1]!;
+      return shape;
+    };
+    for (const [status, standing] of [
+      [GameStatus.Day, 'emphasized'],
+      [GameStatus.Ended, 'available'],
+    ] as const) {
+      const unwounded = shapeOf(status, '你没有负伤');
+      expect(unwounded).toMatchObject({ category: 'player', standing });
+      expect(unwounded.slot).toBeUndefined();
+      expect(unwounded.confirmation).toBeDefined();
+      expect(shapeOf(status, '你已负伤')).toEqual(unwounded);
+    }
+  });
 });
+
+function personalViewList(
+  status: GameStatus.Day | GameStatus.Ended,
+  view: WerewolfViewModel['personalDaytimeViews'][number],
+  onPersonalView: (view: WerewolfViewModel['personalDaytimeViews'][number]) => void,
+) {
+  const state = { ...activeNight, status };
+  return createWerewolfStepActionList({
+    viewModel: {
+      ...getWerewolfViewModel(state, { seat: 1, isHost: false }),
+      personalDaytimeViews: [view],
+    },
+    step: EMPTY_STEP,
+    isHost: false,
+    effectiveSeat: 1,
+    isAudioPlaying: false,
+    review: REVIEW,
+    onViewRole: vi.fn(),
+    onPersonalView,
+  });
+}
 
 describe('Werewolf room progress and board information', () => {
   it('derives the active night progress from the real plan', () => {

@@ -404,6 +404,7 @@ export function create__GAME_PASCAL__RoomShellModel(
     key: 'view-identity',
     audience: 'participant',
     testID: TESTIDS.roomViewIdentityButton,
+    cellLabel: VIEW_IDENTITY_LABEL,
     isSubmitting: input.isSubmitting,
     standing: state.phase.kind === 'viewing' && input.effectiveSeat !== null &&
       !state.roleViewedSeats.includes(input.effectiveSeat) ? 'awaited' : 'available',

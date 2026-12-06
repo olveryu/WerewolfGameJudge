@@ -59,6 +59,7 @@ import type {
 } from '@/games/werewolf/model/WerewolfRoomSession';
 import { log } from '@/utils/logger';
 
+import { hasSheriffSettledRecord } from '../day/sheriffElectionPlayerActions';
 import { type SheriffElectionPanelModel, useSheriffElection } from '../day/useSheriffElection';
 import { buildWerewolfGuideMessage } from '../werewolfGuideMessage';
 import {
@@ -76,9 +77,9 @@ import { useWerewolfBgmControl, type WerewolfBgmControlState } from './useWerewo
 import { type MvpSelection, useWerewolfHostFlow } from './useWerewolfHostFlow';
 import { useWerewolfNightInteraction } from './useWerewolfNightInteraction';
 
-/** Passive toasts for non-hosts, keyed by the host command that produced the revision. */
 const sheriffVoteLog = log.extend('SheriffVote');
 
+/** Passive toasts for non-hosts, keyed by the host command that produced the revision. */
 const LAST_ACTION_TOASTS = {
   'werewolf.roles.assign': {
     level: 'info',
@@ -277,11 +278,12 @@ export function useWerewolfRoomState(
     remainingSeconds,
     submit: (label, command, options) => submit(label, command, { ...options, controlledSeat }),
   });
-  // 警长详情 is the election's record: it opens once the election has completed (rule v3 §6).
+  // 警长详情 is the election's record: it opens once a round has settled (rule v3 §4, U3).
   const sheriffDetails = useRoundRecordPanel({
     roomCode: room.roomCode,
     label: '警长详情',
-    hasSettledRecord: sheriffElectionPanel?.view.phase === 'completed',
+    hasSettledRecord:
+      sheriffElectionPanel !== null && hasSheriffSettledRecord(sheriffElectionPanel),
   });
   const canSheriffVote = sheriffElectionPanel?.view.canVote === true;
   const [isSheriffVoteOpen, setIsSheriffVoteOpen] = useState(false);

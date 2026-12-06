@@ -136,7 +136,16 @@ function getPersonalAction(input: SheriffElectionPlayerActionsInput): SheriffEle
   return null;
 }
 
-/** 警长详情: the election's record, open to anyone in the room once the election has completed. */
+/**
+ * Whether the election has a publicly settled record: a vote round has been revealed (首轮票型 from
+ * the runoff speeches on) or the election has completed. The round still being voted on is never in
+ * it — the details show only completed rounds (用户 2026-12-05 19:46).
+ */
+export function hasSheriffSettledRecord(election: SheriffElectionPanelModel): boolean {
+  return election.view.phase === 'completed' || election.view.completedRounds.length > 0;
+}
+
+/** 警长详情: the election's record, open to anyone in the room once it has a settled round. */
 export function buildSheriffDetailsAction(
   election: SheriffElectionPanelModel,
   openDetails: () => void,
@@ -145,7 +154,7 @@ export function buildSheriffDetailsAction(
     key: 'sheriff-details',
     label: '警长详情',
     testID: TESTIDS.sheriffDetailsButton,
-    hasSettledRecord: election.view.phase === 'completed',
+    hasSettledRecord: hasSheriffSettledRecord(election),
     onPress: openDetails,
   });
 }
@@ -187,7 +196,7 @@ export function createSheriffElectionPlayerActions(
           input.election,
           isAudioPlaybackLocked(input.isAudioPlaying),
         );
-  // The election's details are the table's record: a lookup once the election has completed.
+  // The election's details are the table's record: a lookup once a round has settled.
   const details = buildSheriffDetailsAction(input.election, input.openDetails);
   return {
     message,

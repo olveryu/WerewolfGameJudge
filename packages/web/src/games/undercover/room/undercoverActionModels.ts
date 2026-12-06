@@ -24,6 +24,8 @@ import type { UndercoverRoundControls } from './hooks/useUndercoverRoundControls
 
 type Controls = UndercoverRoundControls;
 
+const VIEW_CARD_LABEL = '查看词卡';
+
 /**
  * Why a word preparation failed, in the game's own words — the copy the
  * deleted status ribbon showed every viewer, relocated unchanged.
@@ -83,10 +85,11 @@ export function createUndercoverPlayerActions(
   review: RoomReviewEntry | null,
 ): RoomPlayerActionModel {
   const actions: RoomPlayerAction[] = [];
+  // 接管时的座位号只进动作全名（上层键与读屏名），查阅格只写「查看词卡」。
   const cardLabel =
     controls.controlledSeat !== null
       ? `查看${formatSeat(controls.controlledSeat)}词卡`
-      : '查看词卡';
+      : VIEW_CARD_LABEL;
   // 词卡只属于参赛座位（含被接管座位）。出局选人是房主在座位盘上直接完成的，
   // 整个进行阶段都开着，不占玩家行动，也不收起词卡。
   const viewCardAction = resolveViewIdentityAction({
@@ -100,6 +103,7 @@ export function createUndercoverPlayerActions(
         key: 'card',
         audience: 'participant',
         testID: TESTIDS.roomViewIdentityButton,
+        cellLabel: VIEW_CARD_LABEL,
         isSubmitting: controls.isSubmitting,
         standing: controls.shouldConfirm ? 'awaited' : 'available',
       }),

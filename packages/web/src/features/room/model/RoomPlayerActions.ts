@@ -7,7 +7,7 @@ import {
   type RoomPlayerActionGroup,
   viewConfirmation,
 } from './RoomAction';
-import { identitySlot } from './roomLookupSlot';
+import { identitySlot, type LookupCellLabel } from './roomLookupSlot';
 import { isEffectiveRoomParticipant, type RoomViewer } from './RoomViewer';
 
 /** Status message shown while narration audio plays. */
@@ -111,16 +111,21 @@ interface RoomPrivateViewSurface {
   readonly audience: RoomActionAudience;
   readonly testID?: string;
   readonly isSubmitting: boolean;
-  /** `awaited` while the game waits for the viewer to look (the viewing stage). */
-  readonly standing: 'awaited' | 'available';
+  /**
+   * `awaited` while the game waits for the viewer to look (the viewing stage); `emphasized` for a
+   * private view the room keeps prominent whatever it reveals (狼人杀白天个人查看, 用户
+   * 2026-12-05 20:00).
+   */
+  readonly standing: 'awaited' | 'available' | 'emphasized';
 }
 
 /**
  * Builds a resolved private view: the viewer's own information, asked first (先问再看) unless
  * `asksFirst` is false. A hidden action is expressed by resolving to null; the only blocked state
- * is the room's single-flight command lock. Awaited, it is one of this step's keys; otherwise it
- * waits in the menu like any resource. The viewer's identity card is the one private view with a
- * lookup cell (`buildViewIdentityButton`).
+ * is the room's single-flight command lock. It is the viewer's own move (狼人杀白天「查看负伤状态」,
+ * 用户 2026-12-05 19:46「得放按钮区，他很重要的」): a key of the zone's upper tier, weighed by its
+ * standing. The viewer's identity card is the one private view with a lookup cell
+ * (`buildViewIdentityButton`).
  */
 export function buildPrivateViewButton(
   action: RoomViewIdentityAction,
@@ -131,7 +136,7 @@ export function buildPrivateViewButton(
     label: action.label,
     audience: surface.audience,
     icon: 'eye-outline',
-    category: 'resource',
+    category: 'player',
     // 先问再看: the surface showing the action asks — in place in the action zone, in a dialog
     // from the menu.
     ...(action.asksFirst === false
@@ -147,13 +152,14 @@ export function buildPrivateViewButton(
 /**
  * Builds the viewer's identity card (查看身份 / 查看词卡 / 查看题目 …): awaited while the game
  * waits for the viewer to look, then a key of the lookup bar's identity cell for the rest of the
- * round (docs/room-action-zone-design.md §4.3).
+ * round (docs/room-action-zone-design.md §4.3). The cell shows `cellLabel`; an action label naming
+ * a seat (查看12号词卡) is the cell's accessible name.
  */
-export function buildViewIdentityButton(
+export function buildViewIdentityButton<L extends string>(
   action: RoomViewIdentityAction,
-  surface: RoomPrivateViewSurface,
+  surface: RoomPrivateViewSurface & { readonly cellLabel: L & LookupCellLabel<L> },
 ): RoomPlayerAction {
-  return { ...buildPrivateViewButton(action, surface), slot: identitySlot() };
+  return { ...buildPrivateViewButton(action, surface), slot: identitySlot<L>(surface.cellLabel) };
 }
 
 export interface RoomPlayerActionModel {
