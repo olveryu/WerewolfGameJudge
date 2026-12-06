@@ -48,7 +48,7 @@ The application release version is authoritative in the root `package.json`; `pa
 
 | Task              | Exact command                                                            | Scope                                                                  |
 | ----------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| Root tests        | `pnpm run test` (Vitest contracts and generator tests)                   | Local, scoped by path filter                                           |
+| Root tests        | `pnpm run test` (Vitest contracts and root script tests)                 | Local, scoped by path filter                                           |
 | Web tests         | `pnpm --filter @game-judge/web run test`                                 | Local, scoped by path filter                                           |
 | All tests         | `pnpm run test:all`                                                      | Full run; CI only                                                      |
 | Engine build      | `pnpm --filter @game-judge/game-engine run build`                        | As needed; CI builds it first                                          |
