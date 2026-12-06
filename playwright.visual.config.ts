@@ -36,8 +36,12 @@ export default defineConfig({
       animations: 'disabled',
       caret: 'hide',
       scale: 'css',
-      // Zero tolerance: the environment is pinned, so any pixel is a change.
+      // Zero tolerance: the environment is pinned, so any pixel is a change. Both knobs are
+      // needed: `maxDiffPixels` counts only the pixels whose colour distance passes `threshold`,
+      // whose default (0.2 in YIQ space) let a whole grid of faint rarity tints change unseen
+      // (8 avatars mythic → 71 753 changed pixels, none above 0.2, after PR #570).
       maxDiffPixels: 0,
+      threshold: 0,
     },
   },
   use: {
