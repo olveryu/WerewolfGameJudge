@@ -28,7 +28,8 @@ interface UseRoomModalsDeps {
    * dialog — the panel flow's first step completes on this confirm,
    * not on merely opening the dialog.
    */
-  readonly onLastNightInfoConfirmed: () => Promise<boolean>;
+  /** Confirms last night's info under the view key's `actionKey`; the submission reports failures. */
+  readonly onLastNightInfoConfirmed: (actionKey: string) => Promise<boolean>;
 }
 
 interface RoomModalsState {
@@ -36,7 +37,7 @@ interface RoomModalsState {
   readonly openGrant: () => void;
   readonly closeGrant: () => void;
   readonly grantSeatsAccess: (allowedSeats: readonly number[]) => Promise<void>;
-  readonly showLastNightInfo: () => void;
+  readonly showLastNightInfo: (actionKey: string) => void;
   readonly showAnnouncement: (announcement: WerewolfDaytimeAnnouncement) => void;
   readonly showPersonalView: (view: WerewolfPersonalDaytimeView) => void;
 }
@@ -68,11 +69,17 @@ export function useRoomModals({
 
   // Each of these shows its content at once: the action that opens it declares the question
   // (先问再看), and the surface showing the action has already asked it.
-  const showLastNightInfo = useCallback(() => {
-    showDismissAlert('昨夜信息', getLastNightInfo(), async () => {
-      await onLastNightInfoConfirmed();
-    });
-  }, [getLastNightInfo, onLastNightInfoConfirmed]);
+  // 知道了 only acknowledges and closes; the confirmation runs on the view key that opened it (its
+  // `actionKey`), which the room's flight draws busy. The submission reports its own failures, so
+  // a rejection here is a bug and surfaces as an unhandled rejection (Sentry), never swallowed.
+  const showLastNightInfo = useCallback(
+    (actionKey: string) => {
+      showDismissAlert('昨夜信息', getLastNightInfo(), () => {
+        void onLastNightInfoConfirmed(actionKey);
+      });
+    },
+    [getLastNightInfo, onLastNightInfoConfirmed],
+  );
 
   const showAnnouncement = useCallback((announcement: WerewolfDaytimeAnnouncement) => {
     showDismissAlert(announcement.title, announcement.message);

@@ -27,6 +27,7 @@ import {
   usePendingGachaOperation,
 } from '@/features/gacha/queries/gachaMutations';
 import { useGachaStatusQuery } from '@/features/gacha/queries/useGachaQuery';
+import type { PendingGachaOperation } from '@/features/gacha/services/GachaOperationStore';
 import {
   type CosmeticTab,
   CosmeticTabList,
@@ -244,12 +245,9 @@ export function ShardExchangePage() {
         }),
     );
 
-  const recoverPendingOperation = async () => {
-    // The recovery key renders only while an operation is pending.
-    if (pendingOperation === null)
-      throw new Error('[FAIL-FAST] No pending gacha operation to recover');
+  // The recovery key renders only while an operation is pending, so it receives that operation.
+  const recoverPendingOperation = async ({ request }: PendingGachaOperation) => {
     if (!confirmRecovery()) return;
-    const { request } = pendingOperation;
     if (request.operation !== 'exchange') {
       void navigate(gachaPath);
       return;
@@ -283,7 +281,11 @@ export function ShardExchangePage() {
 
       {pendingOperation !== null && (
         <div className="shard-exchange-recovery">
-          <Button {...keys.key('recover', '恢复待确认操作', recoverPendingOperation)}>
+          <Button
+            {...keys.key('recover', '恢复待确认操作', () =>
+              recoverPendingOperation(pendingOperation),
+            )}
+          >
             恢复待确认操作
           </Button>
         </div>

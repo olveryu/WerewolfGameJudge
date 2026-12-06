@@ -5,10 +5,17 @@
  */
 
 import type { StoryRelayState } from '@game-judge/game-engine/games/storyrelay/public';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
+import { confirmAction } from '@/features/room/confirm';
+
+import type { StoryRelayCommandSubmission } from '../../hooks/useStoryRelayRoomState';
+import { STORY_RELAY_ACTION_KEYS } from '../../storyRelayActionKeys';
 import { StoryRelayGallery } from '../StoryRelayGallery';
 import { createStoryRelayDriver } from './storyRelayStageFixtures';
+
+vi.mock('@/features/room/confirm', () => ({ confirmAction: vi.fn() }));
 
 /** Four humans play four turns; the state lands in the gallery phase. */
 function playToGallery() {
@@ -84,5 +91,48 @@ describe('StoryRelayGallery', () => {
     expect(screen.getByRole('button', { name: '下一篇故事' })).toBeInTheDocument();
     expect(screen.getByText('分享本篇故事')).toBeInTheDocument();
     expect(screen.getByText('不限时')).toBeInTheDocument();
+  });
+
+  it('runs 全部揭晓 on its own key after the confirmation and holds the other keys', async () => {
+    const state = galleryState();
+    const submit = vi.fn(async () => true);
+    const gallery = (submission: StoryRelayCommandSubmission) => (
+      <StoryRelayGallery
+        state={state}
+        isHost
+        submit={submit}
+        submission={submission}
+        openReview={vi.fn()}
+        remainingSeconds={82}
+        isOverdue={false}
+        retryKey={{ loading: false, disabled: false, onClick: vi.fn() }}
+      />
+    );
+    const { rerender } = render(gallery({ isSubmitting: false, pendingActionKey: null }));
+
+    await userEvent.click(screen.getByRole('button', { name: '全部揭晓' }));
+    expect(submit).not.toHaveBeenCalled();
+    const confirmation = vi.mocked(confirmAction).mock.calls[0]?.[0];
+    if (confirmation === undefined) throw new Error('全部揭晓 asked no confirmation');
+    act(() => confirmation.onConfirm());
+    expect(submit).toHaveBeenCalledWith(
+      '控制故事回放',
+      expect.objectContaining({ type: 'storyrelay.gallery.finish' }),
+      { actionKey: STORY_RELAY_ACTION_KEYS.galleryFinish },
+    );
+
+    rerender(
+      gallery({ isSubmitting: true, pendingActionKey: STORY_RELAY_ACTION_KEYS.galleryFinish }),
+    );
+    const finish = screen.getByRole('button', { name: '全部揭晓' });
+    expect(finish).toHaveAttribute('aria-busy', 'true');
+    expect(finish).toHaveAttribute('aria-disabled', 'true');
+    expect(finish).toBeEnabled();
+    expect(screen.getByRole('button', { name: '下一项' })).toBeDisabled();
+
+    // A failed finish is presented by the room submission; the keys are free again.
+    rerender(gallery({ isSubmitting: false, pendingActionKey: null }));
+    expect(screen.getByRole('button', { name: '全部揭晓' })).not.toHaveAttribute('aria-busy');
+    expect(screen.getByRole('button', { name: '下一项' })).toBeEnabled();
   });
 });

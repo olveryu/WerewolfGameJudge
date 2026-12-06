@@ -284,7 +284,7 @@ it('confirms deletion of revoked authorizations and removes them from the refres
   expect(wordSubmissionsApi.deleteAgent).not.toHaveBeenCalled();
   const confirmation = vi.mocked(showAlert).mock.calls.at(-1)?.[2]?.confirm;
   if (confirmation?.label !== '删除') throw new Error('Expected delete confirmation');
-  await act(() => confirmation.onPress());
+  act(() => confirmation.onPress());
   await waitFor(() =>
     expect(wordSubmissionsApi.deleteAgent).toHaveBeenCalledWith(authorization.id),
   );

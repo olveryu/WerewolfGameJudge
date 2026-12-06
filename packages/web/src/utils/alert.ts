@@ -6,27 +6,50 @@
  * alert was replaced while it ran.
  */
 
-import type { DialogKey, DialogKeysChoice } from '@/components/DialogKeys';
+import type { DialogKey } from '@/components/DialogKeys';
+
+/**
+ * A queued alert's key only answers: its press is synchronous and the alert closes at once. Work
+ * a confirmation asks about runs on the key that asked (`confirmFirst`, or a `useKeyGroup` key
+ * pressed from the answer), which shows it busy and presents its failure; an alert key never holds
+ * a request of its own.
+ */
+export type AlertKey = Omit<DialogKey, 'onPress'> & { readonly onPress: () => void };
+
+/** A queued alert's keys: at most one filled key and one way out (as `DialogKeysChoice`). */
+export type AlertKeys =
+  | {
+      readonly kind: 'confirm';
+      readonly confirm: AlertKey;
+      readonly dismiss?: AlertKey;
+      readonly danger?: boolean;
+    }
+  | {
+      readonly kind: 'dismiss';
+      readonly dismiss: AlertKey;
+      readonly confirm?: never;
+      readonly danger?: never;
+    };
 
 /** 「知道了」: acknowledges an informational alert. */
-export const ACKNOWLEDGE_KEYS: DialogKeysChoice = {
+export const ACKNOWLEDGE_KEYS: AlertKeys = {
   kind: 'confirm',
   confirm: { label: '知道了', onPress: () => undefined },
 };
 /** 「取消」: closes the alert without acting. */
-export const CANCEL_KEY: DialogKey = { label: '取消', onPress: () => undefined };
+export const CANCEL_KEY: AlertKey = { label: '取消', onPress: () => undefined };
 
 /**
- * What the alert asks: its keys (`DialogKeys`; every key closes the alert once its press settles),
+ * What the alert asks: its keys (`DialogKeys`; every key closes the alert when pressed),
  * or a prompt, whose 取消 / 确定 keys the host draws around a text input.
  */
 export type AlertBody =
-  | { readonly kind: 'keys'; readonly keys: DialogKeysChoice }
+  | { readonly kind: 'keys'; readonly keys: AlertKeys }
   | {
       readonly kind: 'prompt';
       readonly placeholder?: string;
       readonly defaultValue: string;
-      readonly onConfirm: (value: string) => void | Promise<unknown>;
+      readonly onConfirm: (value: string) => void;
     };
 
 export interface AlertConfig {
@@ -71,13 +94,13 @@ export function dismissAlert(expectedGeneration: number): void {
 }
 
 /** The default keys: a single 确定. */
-const OK_KEYS: DialogKeysChoice = {
+const OK_KEYS: AlertKeys = {
   kind: 'confirm',
   confirm: { label: '确定', onPress: () => undefined },
 };
 
 /** Shows an alert; defaults to a single 确定 key. Dropped while alerts are blocked. */
-export function showAlert(title: string, message?: string, keys?: DialogKeysChoice): void {
+export function showAlert(title: string, message?: string, keys?: AlertKeys): void {
   showAlertWithGeneration(title, message, keys);
 }
 
@@ -85,7 +108,7 @@ export function showAlert(title: string, message?: string, keys?: DialogKeysChoi
 export function showAlertWithGeneration(
   title: string,
   message?: string,
-  keys: DialogKeysChoice = OK_KEYS,
+  keys: AlertKeys = OK_KEYS,
 ): number | null {
   if (blocked) return null;
   generation += 1;
@@ -96,12 +119,7 @@ export function showAlertWithGeneration(
 /** Shows a prompt with a text input; `onConfirm` receives the trimmed value. */
 export function showPrompt(
   title: string,
-  options: {
-    placeholder?: string;
-    defaultValue?: string;
-    /** A promise keeps 确定 busy and the prompt open until it settles (DialogKeys). */
-    onConfirm: (value: string) => void | Promise<unknown>;
-  },
+  options: { placeholder?: string; defaultValue?: string; onConfirm: (value: string) => void },
 ): void {
   const { placeholder, defaultValue = '', onConfirm } = options;
   if (blocked) return;

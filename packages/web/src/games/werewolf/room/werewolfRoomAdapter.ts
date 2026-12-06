@@ -537,8 +537,8 @@ interface WerewolfRoomShellModelInput extends Pick<
   readonly onMusicSettings: () => void;
   readonly review: RoomReviewEntry | null;
   readonly onGrantReviewAccess: () => void;
-  readonly onLastNightInfo: () => void;
-  readonly onLastNightDeaths: () => void;
+  readonly onLastNightInfo: (actionKey: string) => void;
+  readonly onLastNightDeaths: (actionKey: string) => void;
   readonly announcements: readonly WerewolfDaytimeAnnouncement[];
   readonly onAnnouncement: (announcement: WerewolfDaytimeAnnouncement) => void;
   readonly onSelectMvp: () => void;

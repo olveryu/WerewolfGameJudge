@@ -93,8 +93,12 @@ interface WerewolfHostManagementInput {
   readonly review: RoomReviewEntry | null;
   /** Opens the seat picker that grants seats access to the review. */
   readonly onGrantReviewAccess: () => void;
-  readonly onLastNightInfo: () => void;
-  readonly onLastNightDeaths: () => void;
+  /**
+   * Shows last night's info; its acknowledgement confirms it under the `actionKey` the view key
+   * hands it, so that key is busy while the confirmation runs.
+   */
+  readonly onLastNightInfo: (actionKey: string) => void;
+  readonly onLastNightDeaths: (actionKey: string) => void;
   readonly announcements: readonly WerewolfDaytimeAnnouncement[];
   readonly onAnnouncement: (announcement: WerewolfDaytimeAnnouncement) => void;
 }
@@ -436,7 +440,7 @@ function createPostGameActions(input: WerewolfHostManagementInput): RoomHostActi
     input.announcements.length === 0
       ? []
       : [
-          buildEnabledHostAction(
+          buildCommandHostAction(
             {
               key: 'last-night-deaths',
               label: '查看昨夜死讯',
@@ -445,6 +449,7 @@ function createPostGameActions(input: WerewolfHostManagementInput): RoomHostActi
               testID: TESTIDS.lastNightDeathsButton,
               confirmation: viewConfirmation('查看昨夜死讯', lastNightBody),
             },
+            input.flight,
             input.onLastNightDeaths,
           ),
           ...input.announcements.map((announcement) =>
@@ -463,7 +468,7 @@ function createPostGameActions(input: WerewolfHostManagementInput): RoomHostActi
         ];
   return [
     buildReviewHostAction(review),
-    buildEnabledHostAction(
+    buildCommandHostAction(
       {
         key: PANEL_FLOW_ACTION_KEYS.lastNightInfo,
         label: '查看昨夜信息',
@@ -472,6 +477,7 @@ function createPostGameActions(input: WerewolfHostManagementInput): RoomHostActi
         testID: TESTIDS.lastNightInfoButton,
         confirmation: viewConfirmation('查看昨夜信息', lastNightBody),
       },
+      input.flight,
       input.onLastNightInfo,
     ),
     input.panelFlow.lastNightInfoConfirmed

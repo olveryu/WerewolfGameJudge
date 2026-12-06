@@ -7,8 +7,18 @@ import { DEFAULT_TOOLBOX_IDENTITY_CONFIG } from '@game-judge/game-engine/games/t
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
+import { confirmAction } from '@/features/room/confirm';
+import { handleError } from '@/utils/errorPipeline';
+
 import { ToolboxIdentitySetupDialog } from '../ToolboxIdentityEditor';
-import { createToolboxPreset } from '../toolboxPresetsApi';
+import {
+  createToolboxPreset,
+  deleteToolboxPreset,
+  type ToolboxPreset,
+  updateToolboxPreset,
+} from '../toolboxPresetsApi';
+
+const presetList = vi.hoisted(() => ({ items: [] as readonly unknown[] }));
 
 vi.mock('../toolboxPresetsApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../toolboxPresetsApi')>();
@@ -16,11 +26,18 @@ vi.mock('../toolboxPresetsApi', async (importOriginal) => {
     ...actual,
     toolboxPresetListOptions: {
       ...actual.toolboxPresetListOptions,
-      queryFn: () => Promise.resolve([]),
+      queryFn: () => Promise.resolve(presetList.items),
     },
     createToolboxPreset: vi.fn(),
+    updateToolboxPreset: vi.fn(),
+    deleteToolboxPreset: vi.fn(),
   };
 });
+vi.mock('@/features/room/confirm', () => ({ confirmAction: vi.fn() }));
+vi.mock('@/utils/errorPipeline', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/errorPipeline')>()),
+  handleError: vi.fn(),
+}));
 
 const SAVABLE_IDENTITY = {
   identities: [
@@ -84,5 +101,88 @@ describe('ToolboxIdentitySetupDialog', () => {
 
     await act(async () => fail());
     await waitFor(() => expect(name).toBeEnabled());
+  });
+
+  describe('the selected preset’s update and delete', () => {
+    const SIX_PLAYERS: ToolboxPreset = {
+      id: 'preset-1',
+      name: '六人局',
+      identity: SAVABLE_IDENTITY,
+      version: 1,
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    };
+
+    beforeEach(() => {
+      presetList.items = [SIX_PLAYERS];
+      vi.mocked(confirmAction).mockClear();
+      vi.mocked(handleError).mockClear();
+    });
+
+    afterEach(() => {
+      presetList.items = [];
+    });
+
+    /** A request that stays in flight until `fail` rejects it. */
+    function failingLater(): { readonly request: Promise<never>; readonly fail: () => void } {
+      let fail: () => void = () => {
+        throw new Error('the request has not been sent');
+      };
+      const request = new Promise<never>((_resolve, reject) => {
+        fail = () => reject(new Error('网络错误'));
+      });
+      return { request, fail: () => fail() };
+    }
+
+    it.each([
+      {
+        keyName: '更新已选方案',
+        other: '删除已选方案',
+        stall: () => {
+          const later = failingLater();
+          vi.mocked(updateToolboxPreset).mockReturnValueOnce(later.request);
+          return later.fail;
+        },
+        sent: () => vi.mocked(updateToolboxPreset).mock.calls.length,
+      },
+      {
+        keyName: '删除已选方案',
+        other: '更新已选方案',
+        stall: () => {
+          const later = failingLater();
+          vi.mocked(deleteToolboxPreset).mockReturnValueOnce(later.request);
+          return later.fail;
+        },
+        sent: () => vi.mocked(deleteToolboxPreset).mock.calls.length,
+      },
+    ])(
+      '$keyName runs on its key after the confirmation and frees the group when it fails',
+      async ({ keyName, other, stall, sent }) => {
+        const fail = stall();
+        const before = sent();
+        renderDialog(false, SAVABLE_IDENTITY);
+        const choice = await screen.findByLabelText('使用已保存的方案');
+        fireEvent.change(choice, { target: { value: SIX_PLAYERS.id } });
+        fireEvent.click(screen.getByRole('button', { name: keyName }));
+        expect(sent()).toBe(before);
+        const confirmation = vi.mocked(confirmAction).mock.calls[0]?.[0];
+        if (confirmation === undefined) throw new Error(`${keyName} asked no confirmation`);
+        act(() => confirmation.onConfirm());
+        await waitFor(() => expect(sent()).toBe(before + 1));
+
+        const pressed = screen.getByRole('button', { name: keyName });
+        expect(pressed).toHaveAttribute('aria-busy', 'true');
+        expect(pressed).toBeEnabled();
+        expect(screen.getByRole('button', { name: other })).toBeDisabled();
+        expect(screen.getByRole('button', { name: '保存新方案' })).toBeDisabled();
+        expect(choice).toBeDisabled();
+
+        await act(async () => fail());
+        await waitFor(() => expect(handleError).toHaveBeenCalledOnce());
+        expect(screen.getByRole('button', { name: keyName })).not.toHaveAttribute('aria-busy');
+        expect(screen.getByRole('button', { name: other })).toBeEnabled();
+        expect(choice).toBeEnabled();
+      },
+    );
   });
 });

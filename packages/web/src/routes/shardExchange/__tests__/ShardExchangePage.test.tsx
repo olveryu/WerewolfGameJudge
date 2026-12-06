@@ -62,9 +62,7 @@ it('opens the shared confirmation and exchanges only after approval', async () =
   if (confirm?.label !== '兑换') throw new Error('Missing 兑换 confirmation key');
   const { onPress } = confirm;
   // The confirmation runs outside React.
-  await act(async () => {
-    await onPress();
-  });
+  act(() => onPress());
   expect(mocks.exchange).toHaveBeenCalledTimes(1);
 });
 
@@ -90,9 +88,7 @@ it('keeps the confirmed cell busy and holds the other cells while the exchange r
   const confirm = vi.mocked(showAlert).mock.calls[0]?.[2]?.confirm;
   if (confirm?.label !== '兑换') throw new Error('Missing 兑换 confirmation key');
   const { onPress } = confirm;
-  await act(async () => {
-    await onPress();
-  });
+  act(() => onPress());
   expect(first).toHaveAttribute('aria-busy', 'true');
   expect(first).not.toBeDisabled();
   expect(second).toBeDisabled();

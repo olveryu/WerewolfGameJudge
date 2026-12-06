@@ -447,7 +447,10 @@ label, press)`, `keys.form(...)` for a form; a dialog's `DialogKeys` row is one)
   room's one flight, such a key waits with a command key beside it: `stepOf(press, onClick)` (a
   confirmation's cancel, covering the dice cup). A key whose work runs only after a confirmation is
   `confirmFirst(press, ask)`, the one way to confirm a key's work: the confirmation only asks and
-  closes, the work runs on the key (busy there, its failure presented there). A room's in-zone
+  closes, the work runs on the key (busy there, its failure presented there). An alert's key
+  (`AlertKey`, `showAlert` / `confirmAction` / `showPrompt`) is synchronous by type and closes the
+  alert at once, so no alert holds a request (`no-misused-promises` rejects an async answer); a
+  prompt's answer presses the asking key (`keys.key(...).onClick()`). A room's in-zone
   question (`useZoneConfirmation`) is not a confirmation of another key: its answer key is the
   command key. `keys.state(key)` draws a key whose press first asks something other
   than a confirmation (a file picker, a prompt); `{ heldBy }` holds the whole group while work it did not

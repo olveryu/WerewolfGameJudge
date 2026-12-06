@@ -22,9 +22,12 @@ export function useRoomTitleActions() {
   const { onPress: handleTitlePress, reset: resetAdminShortcut } = useAdminShortcut(() => {
     void navigate('/admin');
   });
-  // A cached credential is verified with no dialog key to hold: the long press is the press of
-  // this group's one key, so a second long press mid-verification is held, not run twice.
+  // The verification is this group's one key: pressed by the long press with a cached credential,
+  // or from the prompt's answer (the prompt only asks and closes). A second long press while it runs
+  // is held, not run twice.
   const keys = useKeyGroup<'verify'>('调试日志');
+  const verify = (credential: string) =>
+    keys.key('verify', '打开调试日志', () => verifyAndToggle(credential)).onClick();
 
   const verifyAndToggle = async (credential: string) => {
     try {
@@ -51,14 +54,14 @@ export function useRoomTitleActions() {
     }
     const cached = readAdminCredential();
     if (cached) {
-      keys.key('verify', '打开调试日志', () => verifyAndToggle(cached)).onClick();
+      verify(cached);
       return;
     }
     showPrompt('管理员密码', {
       placeholder: '请输入管理员密码',
       onConfirm: (value: string) => {
         const credential = value.trim();
-        return credential ? verifyAndToggle(credential) : undefined;
+        if (credential) verify(credential);
       },
     });
   };

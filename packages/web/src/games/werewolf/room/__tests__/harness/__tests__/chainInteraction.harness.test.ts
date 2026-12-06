@@ -190,20 +190,16 @@ describe('RoomScreenTestHarness enhanced button API', () => {
   // AlertHost close protocol
   // ─────────────────────────────────────────────────────────────────────────
 
-  it('closes the alert after a settled press and keeps it open after a rejected one', async () => {
+  it('answers and closes the alert at once: an alert key holds no request of its own', async () => {
+    const answer = vi.fn();
     showAlert('确认行动', '是否使用技能？', {
       kind: 'confirm',
       dismiss: { label: '取消', onPress: () => undefined },
-      confirm: {
-        label: '确定',
-        onPress: () => Promise.reject(new Error('transport')),
-      },
+      confirm: { label: '确定', onPress: answer },
     });
 
-    await expect(harness.pressAndSettle('actionConfirm', '确定')).rejects.toThrow('transport');
-    expect(alertStore.getSnapshot()?.title).toBe('确认行动');
-
-    await harness.pressButtonOnType('actionConfirm', '取消');
+    await harness.pressAndSettle('actionConfirm', '确定');
+    expect(answer).toHaveBeenCalledOnce();
     expect(alertStore.getSnapshot()).toBeNull();
   });
 

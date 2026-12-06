@@ -322,13 +322,13 @@ export function useWerewolfRoomState(
         { type: 'werewolf.review.share', allowedSeats },
         { actionKey: WEREWOLF_ACTION_KEYS.reviewShare },
       ),
-    onLastNightInfoConfirmed: () =>
+    onLastNightInfoConfirmed: (actionKey) =>
       state.lastNightInfoConfirmed === true
         ? Promise.resolve(true)
         : submit(
             '确认昨夜信息',
             { type: 'werewolf.lastNightInfo.confirm', gameSequence: state.gameSequence },
-            { actionKey: null },
+            { actionKey },
           ),
   });
 

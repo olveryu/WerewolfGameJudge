@@ -115,7 +115,7 @@ describe('useRoomModals last-night info', () => {
     });
     const { result } = renderHook(() => useRoomModals(deps));
 
-    act(() => result.current.showLastNightInfo());
+    act(() => result.current.showLastNightInfo('last-night-info'));
 
     expect(onLastNightInfoConfirmed).not.toHaveBeenCalled();
     expect(mockShowAlertWithGeneration).toHaveBeenCalledWith(
@@ -127,9 +127,9 @@ describe('useRoomModals last-night info', () => {
     act(() => {
       const acknowledge = infoCall?.[2]?.confirm;
       expect(acknowledge?.label).toBe('知道了');
-      void acknowledge?.onPress();
+      acknowledge?.onPress();
     });
-    expect(onLastNightInfoConfirmed).toHaveBeenCalledTimes(1);
+    expect(onLastNightInfoConfirmed).toHaveBeenCalledExactlyOnceWith('last-night-info');
   });
 
   it('reveals another announcement independently without acknowledging deaths', () => {

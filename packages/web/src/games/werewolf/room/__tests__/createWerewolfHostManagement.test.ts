@@ -616,6 +616,25 @@ describe('createWerewolfHostManagement', () => {
     }
   });
 
+  it('hands the last-night view key its action key and draws it busy while that confirmation runs', () => {
+    const onLastNightInfo = vi.fn();
+    const ready = createWerewolfHostManagement(
+      createInput({ roomStatus: GameStatus.Day, onLastNightInfo }),
+    ).actions.find((entry) => entry.key === 'last-night-info');
+    if (ready?.state.kind !== 'ready') throw new Error('Expected a ready last-night-info key');
+    ready.state.onPress();
+    expect(onLastNightInfo).toHaveBeenCalledExactlyOnceWith('last-night-info');
+
+    const busy = createWerewolfHostManagement(
+      createInput({
+        roomStatus: GameStatus.Day,
+        onLastNightInfo,
+        flight: { isSubmitting: true, pendingActionKey: 'last-night-info' },
+      }),
+    ).actions.find((entry) => entry.key === 'last-night-info');
+    expect(busy?.state).toEqual({ kind: 'busy' });
+  });
+
   it.each([GameStatus.Day, GameStatus.Ended])(
     'locks the review tools during audio playback in %s, on the task card and in the sheet',
     (roomStatus) => {
