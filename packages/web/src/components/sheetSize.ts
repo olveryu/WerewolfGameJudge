@@ -8,8 +8,8 @@ const PANEL_CARD_WIDTH_FRACTION = 0.94;
 
 /**
  * Material 3's compact window class ends at 600px: below it a sheet docks to the bottom edge and
- * is dragged; from it the sheet is lifted into a card in the screen gutter. `AppDialog.css` and the
- * drawing colour panel's `COLOR_SHEET_BREAKPOINT` use the same width (`tokens.test.ts`).
+ * is dragged; from it the sheet is lifted into a card in the screen gutter. The drawing toolbar
+ * reads it too, and `AppDialog.css` repeats it in a media query (`tokens.test.ts` pins the copy).
  */
 export const SHEET_DOCK_MAX_VIEWPORT = 600;
 
