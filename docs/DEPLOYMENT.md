@@ -177,7 +177,7 @@ E2E uses local Wrangler/D1 and a local web build. It validates the commit indepe
 
 `ci-gate` waits for all five required jobs and fails if any failed, was cancelled or was skipped. Production deployments depend on this aggregate gate rather than a separate subset of checks.
 
-A newer push to the same pull request cancels its run in flight (`concurrency`, `cancel-in-progress` only for `pull_request`); pushes to `main` are never cancelled, so a deploy is never cut off.
+A newer push to the same pull request cancels its run in flight (`concurrency` grouped by PR number, `cancel-in-progress: true`). Pushes to `main` and manual dispatches are grouped by `run_id`, so each gets a group of its own: main runs never queue behind one another and are never cancelled, and every main commit keeps its own `ci-gate` verdict.
 
 ### API Worker
 

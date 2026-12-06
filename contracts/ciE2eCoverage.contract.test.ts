@@ -13,7 +13,7 @@ const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 const E2E_SPEC_DIR = path.join(ROOT_DIR, 'e2e/specs');
 const CI_WORKFLOW_PATH = path.join(ROOT_DIR, '.github/workflows/ci.yml');
 const workflowSchema = z.object({
-  concurrency: z.strictObject({ group: z.string(), 'cancel-in-progress': z.string() }),
+  concurrency: z.strictObject({ group: z.string(), 'cancel-in-progress': z.boolean() }),
   jobs: z.record(
     z.string(),
     z.object({
@@ -100,10 +100,10 @@ describe('CI production deployment gates', () => {
     expect(jobs['test-api-worker']?.needs).toEqual(['quality', 'lint']);
   });
 
-  it('cancels superseded pull-request runs but never a push to main', () => {
+  it('cancels superseded pull-request runs while every main push keeps a group of its own', () => {
     expect(concurrency).toEqual({
-      group: 'ci-${{ github.event.pull_request.number || github.ref }}',
-      'cancel-in-progress': "${{ github.event_name == 'pull_request' }}",
+      group: 'ci-${{ github.event.pull_request.number || github.run_id }}',
+      'cancel-in-progress': true,
     });
   });
 
