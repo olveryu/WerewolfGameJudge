@@ -48,7 +48,7 @@ jobs:
       - name: Check agent configuration drift
         run: pnpm run validate:agents
 
-  # Lint and format check run as their own job so they parallelize with
+  # ESLint, Stylelint and the format check run as their own job so they parallelize with
   # quality / test-root instead of serializing inside quality.
   lint:
     runs-on: ubuntu-latest
