@@ -14,6 +14,13 @@ permissions:
   pages: write
   id-token: write
 
+# A newer push to the same PR supersedes the run in flight: cancel it so
+# stale runs stop holding runners (each run fans out to ~25 jobs). Pushes to
+# main are never cancelled, so a deploy is never cut off mid-way.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   quality:
     runs-on: ubuntu-latest
@@ -142,14 +149,16 @@ jobs:
           if-no-files-found: error
 
   # api-worker tests are slow (Miniflare + D1). Shard across 3 runners.
+  # Same gate decoupling as build-web / e2e: api-worker tests do not depend on
+  # the root unit tests, so they start alongside them, report independently,
+  # and ci-gate (which still needs test-root) enforces both.
   test-api-worker:
     runs-on: ubuntu-latest
-    needs: [quality, lint, test-root]
+    needs: [quality, lint]
     if: |
       always() &&
       needs.quality.result == 'success' &&
-      needs.lint.result == 'success' &&
-      needs.test-root.result == 'success'
+      needs.lint.result == 'success'
     strategy:
       fail-fast: false
       matrix:

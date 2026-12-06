@@ -13,6 +13,7 @@ const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 const E2E_SPEC_DIR = path.join(ROOT_DIR, 'e2e/specs');
 const CI_WORKFLOW_PATH = path.join(ROOT_DIR, '.github/workflows/ci.yml');
 const workflowSchema = z.object({
+  concurrency: z.strictObject({ group: z.string(), 'cancel-in-progress': z.string() }),
   jobs: z.record(
     z.string(),
     z.object({
@@ -46,7 +47,7 @@ function getConfiguredE2eSpecs(): string[] {
 
 describe('CI production deployment gates', () => {
   const workflow: unknown = parse(fs.readFileSync(CI_WORKFLOW_PATH, 'utf8'));
-  const { jobs } = workflowSchema.parse(workflow);
+  const { concurrency, jobs } = workflowSchema.parse(workflow);
 
   it.each(['deploy-api-worker', 'deploy-frontend', 'deploy-miniapp'])(
     '%s waits for the complete CI gate to succeed',
@@ -93,6 +94,17 @@ describe('CI production deployment gates', () => {
       'e2e',
       'e2e-visual',
     ]);
+  });
+
+  it('starts api-worker tests alongside the root unit tests instead of behind them', () => {
+    expect(jobs['test-api-worker']?.needs).toEqual(['quality', 'lint']);
+  });
+
+  it('cancels superseded pull-request runs but never a push to main', () => {
+    expect(concurrency).toEqual({
+      group: 'ci-${{ github.event.pull_request.number || github.ref }}',
+      'cancel-in-progress': "${{ github.event_name == 'pull_request' }}",
+    });
   });
 
   it('keeps fork failure digests in the step summary without attempting PR writes', () => {
