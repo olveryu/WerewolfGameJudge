@@ -189,6 +189,7 @@ export async function expectAvatarShapes(page: Page, expectAvatars: boolean): Pr
 /** A loaded avatar image that drew nothing (failed request or undecodable file). */
 interface BrokenAvatarImage {
   readonly src: string;
+  readonly error: string;
 }
 
 /**
@@ -209,13 +210,13 @@ export async function expectAvatarImagesDecoded(page: Page): Promise<void> {
   }).toPass({ timeout: AVATAR_SETTLE_TIMEOUT_MS });
   const broken: readonly BrokenAvatarImage[] = await page.evaluate(async () => {
     const images = [...document.querySelectorAll<HTMLImageElement>('img.avatar')];
-    const failed: { src: string }[] = [];
+    const failed: { src: string; error: string }[] = [];
     await Promise.all(
       images.map(async (image) => {
         try {
           await image.decode();
-        } catch {
-          failed.push({ src: image.currentSrc || image.src });
+        } catch (error) {
+          failed.push({ src: image.currentSrc || image.src, error: String(error) });
         }
       }),
     );

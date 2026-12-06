@@ -5,8 +5,10 @@
  *   avatar kinds (`resolveAvatarSource` in avatarSources.ts) only the wolf-paw fallback reads the
  *   user id, and only for its tint (`--avatar-tint`, set inline on the mark); portraits, uploads
  *   and generated avatars are drawn from their stored URL. The tint is pinned here, so the
- *   avatar's box, shape, paw and placement stay in the comparison. The pin also covers fallbacks
- *   seeded by fixed ids (fixture seats, the pack preview): per-id tints are compared by the
+ *   avatar's box, shape, paw and placement stay in the comparison. Room fixtures rebind their
+ *   host to the run's account (room-fixtures.ts `serveRoomFixture`), so one seat per room is
+ *   random too, and a page cannot tell it from the rest: every fallback is pinned, those seeded by
+ *   fixed ids included (other fixture seats, the pack preview). Per-id tints are compared by the
  *   gallery's avatar block (fixed seeds, no stylesheet) and the palette by avatarSources.test.ts.
  * - Toasts (sonner's toaster) are transient notices timed against the run, such as the
  *   anonymous sign-in's 登录成功; whether one is still on screen at the capture is timing.

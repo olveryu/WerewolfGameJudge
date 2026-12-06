@@ -55,7 +55,8 @@ import {
  * (`pnpm run e2e:visual:update`).
  *
  * Anything drawn from random data is stabilised: the wolf-paw fallback avatar's
- * tint (seeded by the random anonymous user id) is pinned and toasts are hidden
+ * tint (seeded by the random anonymous user id, which room fixtures also bind to
+ * the host seat) is pinned and toasts are hidden
  * by the screenshot stylesheet, the room title (random room code) is masked;
  * every avatar is otherwise compared as drawn. Screens whose
  * content is random in a real game (dealt roles, words, draws) are drawn from
@@ -198,7 +199,10 @@ test.describe('Visual — UI gallery', () => {
 
   for (const block of GALLERY_BLOCKS) {
     test(`gallery block ${block}`, async ({ page }) => {
-      if (block === 'avatar') await expectAvatarShapes(page, true);
+      if (block === 'avatar') {
+        await expectAvatarShapes(page, true);
+        await expectAvatarImagesDecoded(page);
+      }
       await expect(page.getByTestId(TESTIDS.uiGalleryBlock(block))).toHaveScreenshot(
         `gallery-${block}.png`,
       );
@@ -286,7 +290,7 @@ test.describe('Visual — signed-out entry', () => {
     await expectPage(page, 'home-signed-out');
     await page.getByTestId(TESTIDS.homeEnterRoomButton).click();
     await expect(page.getByTestId(TESTIDS.loginDialog)).toHaveAccessibleName('登录');
-    await expectPage(page, 'login-dialog');
+    await expectPage(page, 'login-dialog', { avatars: true });
   });
 
   test('admin first screen', async ({ page }) => {
@@ -302,7 +306,7 @@ appTest.describe('Visual — signed-in pages', () => {
     const { page } = app;
     await expectPage(page, 'home', { avatars: true });
     await openJoinRoomDialog(page);
-    await expectPage(page, 'join-room-dialog');
+    await expectPage(page, 'join-room-dialog', { avatars: true });
     await page.getByTestId(TESTIDS.joinRoomCancelButton).click();
     await expect(page.getByTestId(TESTIDS.joinRoomDialog)).toBeHidden();
     await new HomePage(page).clickSettings();
@@ -465,7 +469,7 @@ appTest.describe('Visual — fixed-state rooms', () => {
     await expectPage(app.page, 'avalon-ended', { avatars: true });
     await room.clickRoomAction(TESTIDS.roomReviewHostAction);
     await expect(app.page.getByTestId(TESTIDS.roomReviewDialog)).toContainText('坏人获胜');
-    await expectPage(app.page, 'avalon-review');
+    await expectPage(app.page, 'avalon-review', { avatars: true });
   });
 
   appTest('secrethitler vote dialog', async ({ app }) => {
@@ -495,7 +499,7 @@ appTest.describe('Visual — fixed-state rooms', () => {
 
   appTest('drawguess answering', async ({ app }) => {
     await enterFixtureRoom(app.page, 'drawguess', drawGuessAnsweringFixture());
-    await expectPage(app.page, 'drawguess-answering');
+    await expectPage(app.page, 'drawguess-answering', { avatars: true });
   });
 });
 
