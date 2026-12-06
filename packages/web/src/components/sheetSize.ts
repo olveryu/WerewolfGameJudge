@@ -29,3 +29,10 @@ export function resolvePanelDialogWidth(viewportWidth: number): number {
   if (viewportWidth < SHEET_DOCK_MAX_VIEWPORT) return viewportWidth;
   return Math.min(viewportWidth * PANEL_CARD_WIDTH_FRACTION, PANEL_CARD_MAX_WIDTH);
 }
+
+/**
+ * Bounds every width `resolvePanelDialogWidth` returns: a docked sheet is narrower than the dock
+ * breakpoint (up to 599px wide), a card at most `PANEL_CARD_MAX_WIDTH`. What is sized for the
+ * widest panel (the review export's drawings) reads this, never a copied number.
+ */
+export const PANEL_DIALOG_MAX_WIDTH = Math.max(SHEET_DOCK_MAX_VIEWPORT, PANEL_CARD_MAX_WIDTH);
