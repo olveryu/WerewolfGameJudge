@@ -213,27 +213,38 @@ describe('theme tokens', () => {
 
   it('lifts every sheet off the bottom edge at one breakpoint, owned by sheetSize.ts', async () => {
     const read = (file: string) => readFileSync(join(REPO_ROOT, file), 'utf8');
-    // The placement is resolved in JS by isSheetDocked; no sheet stylesheet keeps a copy, in the
-    // prefix syntax or the range syntax (Media Queries Level 4).
+    // The placement is resolved in JS by isSheetDocked; no stylesheet of the sheet shell keeps a
+    // copy, in the prefix syntax or the range syntax (Media Queries Level 4).
     const rule = 'media-feature-name-disallowed-list';
     for (const file of [
       'packages/web/src/components/AppDialog.css',
       'packages/web/src/components/BottomSheet.css',
+      'packages/web/src/components/PanelDialog.css',
+      'packages/web/src/components/PickerSheet.css',
     ]) {
       expect(await rulesBrokenBy(file, read(file)), file).not.toContain(rule);
-      for (const query of [
+      // One stylesheet, one query per line: each width query is flagged on its own line and the
+      // reduced-motion query (the last line) is not.
+      const queries = [
         '(min-width: 600px)',
         '(max-width: 599px)',
         '(width >= 600px)',
         '(600px <= width)',
         '(400px < width < 600px)',
-      ]) {
-        const code = `@media ${query} {\n  .x {\n    display: block;\n  }\n}\n`;
-        expect(await rulesBrokenBy(file, code), `${file} ${query}`).toContain(rule);
-      }
-      const motion =
-        '@media (prefers-reduced-motion: reduce) {\n  .x {\n    display: block;\n  }\n}\n';
-      expect(await rulesBrokenBy(file, motion), file).not.toContain(rule);
+        '(max-device-width: 599px)',
+        '(prefers-reduced-motion: reduce)',
+      ];
+      const code = queries.map((query) => `@media ${query} {\n}\n`).join('');
+      const { results } = await stylelint.lint({
+        code,
+        codeFilename: join(REPO_ROOT, file),
+        configFile: join(REPO_ROOT, 'stylelint.config.mjs'),
+      });
+      const flagged = results
+        .flatMap((result) => result.warnings)
+        .filter((warning) => warning.rule === rule)
+        .map((warning) => queries[(warning.line - 1) / 2]);
+      expect(flagged, file).toEqual(queries.slice(0, -1));
     }
     // One measure and one comparison: everything else asks isSheetDocked with useViewportWidth.
     const src = join(REPO_ROOT, 'packages/web/src');

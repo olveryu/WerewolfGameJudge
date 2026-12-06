@@ -150,6 +150,11 @@ function createPanelSubpageHost(getPanelTitle: () => string): PanelSubpageHost {
   };
 }
 
+/** Whether a page's edits or save in flight hold its close (ask first, or stay while saving). */
+export function holdsClose(unsavedChanges: UnsavedChanges): boolean {
+  return unsavedChanges.isDirty || unsavedChanges.isSubmitting;
+}
+
 /** The edits and saves declared in a panel, combined; `declaredBy` names the ones that hold. */
 export interface DeclaredUnsavedChanges extends UnsavedChanges {
   readonly declaredBy: readonly string[];
@@ -182,8 +187,8 @@ function createUnsavedChangesRegistry(): UnsavedChangesRegistry {
   let combined = NOTHING_DECLARED;
   const { subscribe, notify } = createListeners();
   const recombine = () => {
-    const holding = [...declarations.values()].filter(
-      ({ unsavedChanges }) => unsavedChanges.isDirty || unsavedChanges.isSubmitting,
+    const holding = [...declarations.values()].filter(({ unsavedChanges }) =>
+      holdsClose(unsavedChanges),
     );
     combined =
       holding.length === 0

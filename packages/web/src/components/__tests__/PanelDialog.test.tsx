@@ -28,8 +28,11 @@ import { TabList, TabPanel, Tabs } from '../Tabs';
 const { debug } = vi.hoisted(() => ({ debug: vi.fn() }));
 vi.mock('@/utils/logger', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/utils/logger')>();
-  const scoped = { debug, info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-  return { ...actual, log: { ...actual.log, extend: () => scoped } };
+  // Only debug is observed; every other level still goes to the real logger.
+  return {
+    ...actual,
+    log: { ...actual.log, extend: (module: string) => ({ ...actual.log.extend(module), debug }) },
+  };
 });
 
 function ConfirmedDialog() {
@@ -591,7 +594,7 @@ describe('PanelDialog form', () => {
     await screen.findByText('放弃修改？');
     expect(debug).toHaveBeenCalledWith('Close requested with unsaved changes', {
       panel: '房间设置',
-      heldBy: ['panel form'],
+      heldBy: ['面板表单'],
       isDirty: true,
       isSubmitting: false,
       via: 'close-key',

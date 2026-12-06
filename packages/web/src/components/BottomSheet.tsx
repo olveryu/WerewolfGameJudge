@@ -48,6 +48,13 @@ function resolvePlacement(layout: SheetLayout, viewportWidth: number): DrawerPla
 }
 
 /**
+ * How a close request reached the sheet: its close key, or zag's dismissal (Escape, the backdrop,
+ * a drag down). zag 1.47's `OpenChangeDetails` carries only `open`, so the three dismissals are one
+ * value here; nothing guesses which it was.
+ */
+export type SheetCloseVia = 'close-key' | 'dismiss';
+
+/**
  * The one sheet shell (docs/DESIGN.md「浮层」), on Ark's drawer: `PickerSheet`, `InfoSheet` and
  * `PanelDialog` build on it (and the drawing toolbar's tool sheets); pages never use it directly.
  * Below 600px it docks to the bottom edge and is dragged by its grabber or its content (between
@@ -68,13 +75,6 @@ function resolvePlacement(layout: SheetLayout, viewportWidth: number): DrawerPla
  * (`belowHeader`, then the body, then `footer`, a row that stays put below them); without it the
  * title is only the accessible name and the children lay out the whole sheet.
  */
-/**
- * How a close request reached the sheet: its close key, or zag's dismissal (Escape, the backdrop,
- * a drag down). zag 1.47's `OpenChangeDetails` carries only `open`, so the three dismissals are one
- * value here; nothing guesses which it was.
- */
-export type SheetCloseVia = 'close-key' | 'dismiss';
-
 export function BottomSheet({
   open,
   title,

@@ -31,7 +31,9 @@ import {
   type ActiveSubpage,
   createElementSlot,
   createPanelHost,
+  type DeclaredUnsavedChanges,
   type ElementSlot,
+  holdsClose,
   type PanelHost,
   PanelHostContext,
   PanelSubpageParentContext,
@@ -42,8 +44,8 @@ import { resolvePanelDialogWidth } from './sheetSize';
 
 const panelLog = log.extend('PanelDialog');
 
-/** The panel's own form (`unsavedChanges`) in a close log's `heldBy`, beside declared labels. */
-const OWN_FORM = 'panel form';
+/** The panel's own form (`unsavedChanges`) in `heldBy`, before the labels declared in its body. */
+const OWN_FORM = '面板表单';
 
 const noElementOnServer = () => null;
 
@@ -70,7 +72,7 @@ export function closeUnlessUnsaved(
   unsavedChanges: UnsavedChanges | null,
   close: () => void,
 ) {
-  if (unsavedChanges === null || (!unsavedChanges.isDirty && !unsavedChanges.isSubmitting)) {
+  if (unsavedChanges === null || !holdsClose(unsavedChanges)) {
     close();
     return;
   }
@@ -86,13 +88,20 @@ export function closeUnlessUnsaved(
   });
 }
 
+/** A panel's own form and the drafts declared in it, combined; `heldBy` names what holds the close. */
+interface CombinedUnsavedChanges extends UnsavedChanges {
+  readonly heldBy: readonly string[];
+}
+
 function combineUnsavedChanges(
   own: UnsavedChanges | null,
-  declared: UnsavedChanges,
-): UnsavedChanges {
+  declared: DeclaredUnsavedChanges,
+): CombinedUnsavedChanges {
+  const ownHolds = own !== null && holdsClose(own);
   return {
     isDirty: declared.isDirty || (own !== null && own.isDirty),
     isSubmitting: declared.isSubmitting || (own !== null && own.isSubmitting),
+    heldBy: ownHolds ? [OWN_FORM, ...declared.declaredBy] : declared.declaredBy,
   };
 }
 
@@ -221,14 +230,10 @@ export function PanelDialog({
     onClose === null
       ? null
       : (via: SheetCloseVia) => {
-          if (combined.isDirty || combined.isSubmitting) {
-            const ownHolds =
-              unsavedChanges !== null && (unsavedChanges.isDirty || unsavedChanges.isSubmitting);
+          if (holdsClose(combined)) {
             panelLog.debug('Close requested with unsaved changes', {
               panel: title,
-              // Who holds the close: the panel's own form (`unsavedChanges`), then each draft
-              // declared in its body, by label.
-              heldBy: ownHolds ? [OWN_FORM, ...declared.declaredBy] : declared.declaredBy,
+              heldBy: combined.heldBy,
               isDirty: combined.isDirty,
               isSubmitting: combined.isSubmitting,
               via,
@@ -262,7 +267,7 @@ export function PanelDialog({
       subpageSlotRef={(element) => host.subpages.slot.attach(element)}
       bodyFlush={isContentFlush}
       footer={footer === null ? null : <footer className="panel-dialog-footer">{footer}</footer>}
-      guarded={combined.isDirty || combined.isSubmitting}
+      guarded={holdsClose(combined)}
     >
       <PanelTabRowContext value={tabRow}>
         <PanelHostContext value={host}>{children}</PanelHostContext>

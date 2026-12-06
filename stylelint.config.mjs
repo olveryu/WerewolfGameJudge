@@ -280,6 +280,14 @@ const AVATAR_SELECTOR = classSelector([
 const matchesProperty = (entry, property) =>
   entry.startsWith('/') ? new RegExp(entry.slice(1, -1)).test(property) : entry === property;
 
+/** The sheet shell: Ark's drawer (AppDialog), BottomSheet and the sheets built on it. */
+const SHEET_SHELL_SHEETS = [
+  'packages/web/src/components/AppDialog.css',
+  'packages/web/src/components/BottomSheet.css',
+  'packages/web/src/components/PanelDialog.css',
+  'packages/web/src/components/PickerSheet.css',
+];
+
 export default {
   ignoreFiles: ['**/dist/**'],
   plugins: ['stylelint-declaration-strict-value', 'stylelint-value-no-unknown-custom-properties'],
@@ -436,14 +444,12 @@ export default {
     },
     {
       // A sheet lifts off the bottom edge at one breakpoint, resolved in JS (sheetSize.ts
-      // isSheetDocked); the sheet stylesheets keep no copy of it in any media query syntax.
-      files: [
-        'packages/web/src/components/AppDialog.css',
-        'packages/web/src/components/BottomSheet.css',
-      ],
+      // isSheetDocked); the sheet shell's stylesheets (the drawer, its card and the sheets built
+      // on it) keep no copy of it, in the prefix or the range syntax (Media Queries Level 4).
+      files: SHEET_SHELL_SHEETS,
       rules: {
         'media-feature-name-disallowed-list': [
-          ['width', 'min-width', 'max-width'],
+          ['/^(min-|max-)?(device-)?width$/i'],
           { message: 'components/sheetSize.ts isSheetDocked owns the sheet breakpoint.' },
         ],
       },
