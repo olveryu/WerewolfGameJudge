@@ -394,7 +394,8 @@ appTest.describe('Visual — signed-in pages', () => {
   // A pushed step's own tabs sit in its tab row under its title, outside the scrolling body.
   appTest('toolbox room settings with the identity setup pushed', async ({ app }) => {
     const { page } = app;
-    await new HomePage(page).clickCreateRoom('toolbox');
+    // Party tools open from their own home card, not the game picker (HomePage.test precedent).
+    await page.getByTestId(TESTIDS.homeCreateOption('toolbox')).click();
     await page.getByTestId(TESTIDS.gameConfigSubmit('toolbox')).click();
     const room = new RoomPage(page);
     await room.waitForReady('host');

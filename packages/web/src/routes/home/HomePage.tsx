@@ -238,6 +238,7 @@ export function HomePage() {
                 onClick={() =>
                   void requireAuth(() => void navigate(gameConfigCreatePath(option.gameType)))
                 }
+                data-testid={TESTIDS.homeCreateOption(option.gameType)}
               >
                 <span className="home-card">
                   <option.Icon className="home-card-icon" aria-hidden />
