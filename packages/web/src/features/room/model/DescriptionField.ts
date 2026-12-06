@@ -7,7 +7,6 @@ import type { IoniconName } from '@/components/icons/IonIcon';
 
 /**
  * 结构化描述字段（如"主动技能：..."），一节一个。
- * 有哪些节、标签与顺序由各游戏自己的字段表决定，这里不逐家列举，免得新游戏接入后注释过时。
  */
 export interface DescriptionField {
   readonly label: string;
