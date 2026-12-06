@@ -108,9 +108,19 @@ export const PROVENANCE_PATTERNS = [
   {
     id: 'user-decision',
     pattern:
-      /\buser (?:chose|approved|decided|ruled|confirmed|asked|picked|selected|rejected|preferred)\b/i,
+      /\buser (?:(?:has|had)\s+(?:now\s+)?(?:explicitly\s+)?(?:chosen|approved|decided|confirmed|picked|selected|rejected|ruled)|chose|approved|decided|ruled|confirmed|asked|picked|selected|rejected|preferred|requested)\b/i,
     reason:
-      'records a past user decision; state the rule itself, or "Do not ..." for a rejected option',
+      'past tense reads as a decision record; state the rule (or "Do not ..."), and describe UI behaviour in the present tense ("when the user selects")',
+  },
+  {
+    id: 'per-user',
+    pattern: /\b(?:per (?:the )?user|as the user (?:said|asked|wanted|requested))\b/i,
+    reason: 'cites the user as the basis of a rule; state the rule itself',
+  },
+  {
+    id: 'status-label',
+    pattern: /[—–]\s*(?:confirmed|approved|decided)\b/i,
+    reason: 'labels a rule with its decision status; state the rule itself',
   },
   {
     id: 'iso-date',
@@ -119,13 +129,13 @@ export const PROVENANCE_PATTERNS = [
       'dates a rule; rules carry no decision dates (put dated config literals in inline code)',
   },
   {
-    id: 'quoted-user-remark',
-    pattern: /用户[^「」“”"\n]{0,12}[「“]/,
-    reason: 'quotes a user remark; state the rule itself',
+    id: 'user-remark-zh',
+    pattern: /用户(?:定(?!义)|拍板|裁定|要求|批准|否决|选了|同意|说(?!明)|原话|指出|表示|回复)/,
+    reason: 'records a user decision or quotes a user remark; state the rule itself',
   },
   {
     id: 'pr-reference',
-    pattern: /\b(?:PR|pull request) #\d+/i,
+    pattern: /\b(?:PR|pull request)\s*#\d+/i,
     reason: 'cites a pull request as the basis of a rule; cite the deciding code or test instead',
   },
 ];
@@ -535,14 +545,23 @@ function scanDeadReferences(root, files, warnings) {
  * line per input line so reported line numbers stay exact.
  */
 export function maskCode(text) {
-  let inFence = false;
+  // CommonMark fences: a fence closes only on the same character repeated
+  // at least as many times as the opening run, so a ``` line inside a
+  // ```` block stays code.
+  let fence = null;
   return text.split('\n').map((line) => {
-    if (/^\s*(?:```|~~~)/.test(line)) {
-      inFence = !inFence;
-      return '';
+    const marker = /^\s*(`{3,}|~{3,})/.exec(line);
+    if (fence === null) {
+      if (marker !== null) {
+        fence = marker[1];
+        return '';
+      }
+      return line.replace(/(`+)[^`]*?\1/g, (span) => ' '.repeat(span.length));
     }
-    if (inFence) return '';
-    return line.replace(/(`+)[^`]*?\1/g, (span) => ' '.repeat(span.length));
+    if (marker !== null && marker[1][0] === fence[0] && marker[1].length >= fence.length) {
+      fence = null;
+    }
+    return '';
   });
 }
 

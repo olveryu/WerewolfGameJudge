@@ -341,6 +341,12 @@ test('provenance phrasing: decision records are found with their line numbers', 
     'Card style was settled on 2026-12-06.',
     '用户说：「最多适配折叠屏」。',
     'Keep the strip, as agreed in PR #586.',
+    'The user has now explicitly approved the drawer.',
+    'The user requested direct implementation.',
+    '**Board follow-up — confirmed:** keep the paper edge.',
+    'Seats stay square, per user request.',
+    '用户定：卡片保持方形。',
+    'See PR#12.',
   ].join('\n');
   assert.deepEqual(
     findProvenancePhrasing(text).map((hit) => [hit.line, hit.id]),
@@ -348,8 +354,14 @@ test('provenance phrasing: decision records are found with their line numbers', 
       [2, 'user-ruling'],
       [3, 'user-decision'],
       [4, 'iso-date'],
-      [5, 'quoted-user-remark'],
+      [5, 'user-remark-zh'],
       [6, 'pr-reference'],
+      [7, 'user-decision'],
+      [8, 'user-decision'],
+      [9, 'status-label'],
+      [10, 'per-user'],
+      [11, 'user-remark-zh'],
+      [12, 'pr-reference'],
     ],
   );
 });
@@ -366,6 +378,13 @@ test('provenance phrasing: workflow instructions, UI copy, and code are allowed'
     'user ruling 2026-12-06 PR #1',
     '```',
     '### 浮层',
+    'When the user selects a seat, the seat lifts.',
+    '自定义板子由用户定义，说明文字写在用户说明里。',
+    '````md',
+    '```',
+    'user ruling inside a four-backtick fence',
+    '```',
+    '````',
   ].join('\n');
   assert.deepEqual(findProvenancePhrasing(text), []);
 });
@@ -387,4 +406,12 @@ test('provenance phrasing fails validation with file:line; vendored skills are s
   const cli = runCli(root);
   assert.equal(cli.status, 1);
   assert.match(cli.stdout, /provenance: packages\/web\/AGENTS\.md:3: user-ruling/);
+});
+
+test('provenance phrasing keeps exact line numbers after a fenced block', () => {
+  const text = ['# Rules', '```', 'code', '```', '', 'The user chose this.'].join('\n');
+  assert.deepEqual(
+    findProvenancePhrasing(text).map((hit) => [hit.line, hit.id]),
+    [[6, 'user-decision']],
+  );
 });

@@ -80,7 +80,8 @@ The validator is code, not rules. Change it only to enforce a contract
 stated in this document (frontmatter shape, file budgets, dead-reference
 warnings, the duplicate-heading report, the absence of the named
 tool-specific files, or the provenance-phrasing check). Its tests in
-`scripts/validate-agent-files.test.mjs` run in CI next to the validator.
+`scripts/validate-agent-files.test.mjs` run first in
+`pnpm run validate:agents`, locally and in CI.
 When the validator gains a check, record the check here in one line so a
 human can see what is enforced without reading the script.
 
@@ -105,9 +106,9 @@ the validator.
 The validator proves the file set is well-formed and internally
 consistent. It checks budgets, frontmatter shape, and the absence of
 the named tool-specific files (failures). It fails on provenance
-phrasing (`PROVENANCE_PATTERNS`: who decided a rule or a past user decision, a
-date, a quoted user remark, or a pull-request number as a rule's basis)
-outside code in every `AGENTS.md`, every local skill markdown file
+phrasing outside code (`PROVENANCE_PATTERNS`: who decided a rule, a
+past user decision, a decision-status label, a date, a quoted user
+remark, or a pull-request number as a rule's basis) in every `AGENTS.md`, every local skill markdown file
 (vendored skills in `VENDORED_SKILL_DIRS` excluded), `docs/DESIGN.md`,
 and this document, reporting `file:line`. It also scans markdown files
 for mentioned paths that do not exist, as warnings only (never

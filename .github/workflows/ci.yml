@@ -45,9 +45,6 @@ jobs:
       - name: Build, typecheck workspace and check unused code
         run: pnpm exec turbo run build typecheck knip
 
-      - name: Test the agent-file validator
-        run: node --test scripts/validate-agent-files.test.mjs
-
       - name: Check agent configuration drift
         run: pnpm run validate:agents
 
