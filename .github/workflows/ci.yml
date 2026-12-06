@@ -566,6 +566,8 @@ jobs:
           name: frontend-release-dist
           path: dist/
 
+      # timeout-minutes is the one wall-clock budget for this check; the script
+      # gives each request its own deadline and retries a timed-out one once.
       - name: Verify release CDN payload
         timeout-minutes: 3
         run: node scripts/verify-cdn-artifacts.mjs "${{ needs.publish-frontend-assets.outputs.cdn_base }}"
