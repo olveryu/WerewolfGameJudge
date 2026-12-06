@@ -10,7 +10,6 @@ import {
   AUDIO_PLAYBACK_LOCK_REASON,
   isAudioPlaybackLocked,
 } from '@/features/room/model/audioPlaybackLock';
-import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
 import type {
   RoomActionConfirmation,
   RoomActionState,
@@ -19,13 +18,13 @@ import type {
 } from '@/features/room/model/RoomAction';
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
 import { buildRoundRecordAction } from '@/features/room/model/roundRecordAction';
-import { REVIEW_TITLE } from '@/features/room/review/reviewCopy';
 import { TESTIDS } from '@/testids';
 
 import type { SheriffElectionPanelModel, SheriffElectionPendingAction } from './useSheriffElection';
 
 interface SheriffElectionPlayerActionsInput {
   readonly election: SheriffElectionPanelModel;
+  /** The room's ordinary actions for this viewer, already built (createWerewolfStepActionList). */
   readonly roomTools: readonly RoomPlayerAction[];
   readonly isAudioPlaying: boolean;
   readonly openDetails: () => void;
@@ -42,10 +41,6 @@ interface SheriffElectionAction {
   /** Asked before `execute`; the surface showing the action presents it. */
   readonly confirmation?: RoomActionConfirmation;
   readonly standing: RoomPlayerStanding;
-}
-
-function findRoomTool(actions: readonly RoomPlayerAction[], key: string): RoomPlayerAction | null {
-  return actions.find((action) => action.key === key) ?? null;
 }
 
 function createCommandButton(
@@ -176,34 +171,35 @@ export function getSheriffWaitingMessage(model: SheriffElectionPanelModel): stri
   }
 }
 
-/** Build the Day election actions from the election projection and ordinary room actions. */
+/**
+ * Build the Day election actions: the election's own command, then the room's ordinary actions in
+ * the order they were declared (查看身份, 白天个人查看 such as 查看负伤状态, 本局复盘), then the
+ * election's details. The room actions arrive fully built — their placement and weight are their
+ * own declarations (slot, standing); the election adds nothing to them and drops none of them.
+ */
 export function createSheriffElectionPlayerActions(
   input: SheriffElectionPlayerActionsInput,
 ): RoomPlayerActionModel {
-  const identityAction = findRoomTool(input.roomTools, 'viewRole');
-  const leading =
-    identityAction === null ? null : { ...identityAction, label: '查看身份' as const };
-  const reviewAction = findRoomTool(input.roomTools, HOST_ACTION_KEYS.review);
-  const trailing = reviewAction === null ? null : { ...reviewAction, label: REVIEW_TITLE };
-
   const personalAction = getPersonalAction(input);
   const message = personalAction === null ? getSheriffWaitingMessage(input.election) : null;
+  // The election command is the step's main flow: declared first, it stands left of an equal-weight
+  // room action (同档按声明顺序、主流程在左, rule v3 §3).
   const primary =
-    personalAction === null || message !== null
-      ? null
-      : createCommandButton(
-          personalAction,
-          input.election,
-          isAudioPlaybackLocked(input.isAudioPlaying),
-        );
+    personalAction === null
+      ? []
+      : [
+          createCommandButton(
+            personalAction,
+            input.election,
+            isAudioPlaybackLocked(input.isAudioPlaying),
+          ),
+        ];
   // The election's details are the table's record: a lookup once a round has settled.
   const details = buildSheriffDetailsAction(input.election, input.openDetails);
   return {
     message,
     progress: null,
-    actions: [leading, primary, trailing, details].filter(
-      (action): action is RoomPlayerAction => action !== null,
-    ),
+    actions: [...primary, ...input.roomTools, details],
     group: null,
   };
 }

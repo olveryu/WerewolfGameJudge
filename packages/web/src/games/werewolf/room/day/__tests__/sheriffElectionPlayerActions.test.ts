@@ -56,12 +56,14 @@ const ROOM_TOOLS: readonly RoomPlayerAction[] = [
     standing: 'available',
     state: { kind: 'ready', onPress: vi.fn() },
   },
+  // A Day personal view (蒙面人「查看负伤状态」) as createWerewolfStepActionList builds it.
   {
-    key: 'restart',
-    label: '重新开始',
+    key: 'personalDaytimeView:maskedMan',
+    label: '查看负伤状态',
     audience: 'participant',
+    icon: 'eye-outline',
     category: 'player',
-    standing: 'available',
+    standing: 'emphasized',
     state: { kind: 'ready', onPress: vi.fn() },
   },
 ];
@@ -113,9 +115,11 @@ describe('createSheriffElectionPlayerActions', () => {
       key: 'sheriff-register',
       label: '报名上警',
     });
+    // The election command leads; the room's own actions follow as declared, none dropped.
     expect(dock.actions.map((action) => action.key)).toEqual([
-      'viewRole',
       'sheriff-register',
+      'viewRole',
+      'personalDaytimeView:maskedMan',
       'sheriff-details',
     ]);
     if (personalAction?.state.kind !== 'ready')
@@ -140,7 +144,7 @@ describe('createSheriffElectionPlayerActions', () => {
         openDetails: vi.fn(),
         openVote: vi.fn(),
       });
-      const personalAction = dock.actions.find((entry) => entry.key !== 'viewRole');
+      const personalAction = dock.actions.find((entry) => entry.key.startsWith('sheriff-'));
       if (personalAction?.state.kind !== 'ready') throw new Error('Missing action');
       expect(personalAction.confirmation).toEqual(expected);
       personalAction.state.onPress();
@@ -162,7 +166,11 @@ describe('createSheriffElectionPlayerActions', () => {
       openVote: vi.fn(),
     });
 
-    expect(dock.actions.map((action) => action.key)).toEqual(['viewRole', 'sheriff-details']);
+    expect(dock.actions.map((action) => action.key)).toEqual([
+      'viewRole',
+      'personalDaytimeView:maskedMan',
+      'sheriff-details',
+    ]);
     expect(dock.message).toBe('按顺序发言中');
   });
 
@@ -204,7 +212,11 @@ describe('createSheriffElectionPlayerActions', () => {
       openVote: vi.fn(),
     });
 
-    expect(dock.actions.map((action) => action.key)).toEqual(['viewRole', 'sheriff-details']);
+    expect(dock.actions.map((action) => action.key)).toEqual([
+      'viewRole',
+      'personalDaytimeView:maskedMan',
+      'sheriff-details',
+    ]);
     expect(dock.message).toBe('报名进行中');
   });
 

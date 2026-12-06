@@ -42,6 +42,7 @@ import {
   werewolfAvengerViewingFixture,
   werewolfEndedFixture,
   werewolfMaskedManEndedFixture,
+  werewolfMaskedManSheriffDayFixture,
   werewolfSeerChoosingFixture,
   werewolfSeerResultFixture,
   werewolfSheriffEndedFixture,
@@ -499,6 +500,16 @@ appTest.describe('Visual — fixed-state rooms', () => {
     await expect(page.getByTestId(TESTIDS.sheriffVoteDialog)).toBeVisible();
     await page.mouse.move(0, 0);
     await expectPage(page, 'werewolf-sheriff-vote-dialog', { avatars: true });
+  });
+
+  // The masked man's 查看负伤状态 through the day: tonal in the upper tier beside the election's
+  // 报名上警 (用户 2026-12-05 19:46/20:00).
+  appTest('werewolf day, personal view during the sheriff election', async ({ app }) => {
+    await enterWerewolfFixtureRoom(app.page, werewolfMaskedManSheriffDayFixture());
+    const zone = new RoomPage(app.page).actionZone;
+    await expect(zone.getByTestId(TESTIDS.personalDaytimeViewButton('maskedMan'))).toBeVisible();
+    await expect(zone.getByTestId(TESTIDS.sheriffRegisterButton)).toBeVisible();
+    await expectPage(app.page, 'werewolf-day-sheriff-personal-view', { avatars: true });
   });
 
   // The masked man's 查看负伤状态 once ended: a secondary key of the upper tier (用户 2026-12-05).

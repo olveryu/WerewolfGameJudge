@@ -7,8 +7,11 @@ import {
 } from '@game-judge/game-engine/games/werewolf/public';
 
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
+import { buildRoomActionZone, type RoomZoneKey } from '@/features/room/model/RoomActionZone';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
 import type { StepInteraction } from '@/features/room/steps/useStepInteraction';
+import { createSheriffElectionViewModel } from '@/games/werewolf/room/day/sheriffElectionViewModel';
+import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
 
 import {
   createWerewolfBoardInfoSections,
@@ -19,6 +22,7 @@ import {
   deriveWerewolfSeatCounts,
 } from '../werewolfRoomAdapter';
 import { createEngineGame } from './harness/engineGame';
+import { playBoardNightGame } from './harness/engineNight';
 
 const REVIEW: RoomReviewEntry = { isEnabled: true, onPress: () => {} };
 const EMPTY_STEP: StepInteraction = {
@@ -342,5 +346,113 @@ describe('Werewolf room progress and board information', () => {
       openSheriffVote: vi.fn(),
     });
     expect(playerActions.message).toBe('countdown');
+  });
+});
+
+/**
+ * The day as the client assembles it (createWerewolfPlayerActions → the election's actions →
+ * buildRoomActionZone): 预女猎白 with the masked man at the host's seat 0, the sheriff election on,
+ * after a first night and the host's 昨夜信息, with the election still on registration.
+ */
+function maskedManElectionDayZone(isWounded: boolean) {
+  const preset = PRESET_TEMPLATES.find((candidate) => candidate.name === '预女猎白');
+  if (preset === undefined) throw new Error('[FAIL-FAST] Missing room-adapter preset');
+  const roles = [...preset.roles];
+  roles.splice(roles.indexOf('villager'), 1);
+  const game = playBoardNightGame(['maskedMan', ...roles], {
+    isQuiet: true,
+    rules: { isSheriffElectionEnabled: true },
+    ...(isWounded ? { choices: { wolfKill: { actionKey: 'wolfKill', seats: [0] } } } : {}),
+  });
+  while (game.getGameState().isAudioPlaying) game.acknowledgePendingAudioOrThrow('narration');
+  game.dispatchAsHostOrThrow(
+    { type: 'werewolf.lastNightInfo.confirm', gameSequence: game.getGameState().gameSequence },
+    'publish last night',
+  );
+  const state = game.getGameState();
+  if (state.status !== GameStatus.Day || state.sheriffElection?.phase !== 'registration') {
+    throw new Error(`[FAIL-FAST] The masked man day is ${state.status}, not on registration`);
+  }
+  const viewModel = getWerewolfViewModel(state, { seat: 0, isHost: true });
+  const view = createSheriffElectionViewModel({ gameState: state, effectiveSeat: 0, isHost: true });
+  if (view === null) throw new Error('[FAIL-FAST] The masked man day has no election');
+  const election: SheriffElectionPanelModel = {
+    view,
+    remainingSeconds: null,
+    pendingAction: null,
+    register: vi.fn(async () => undefined),
+    cancelRegistration: vi.fn(async () => undefined),
+    withdraw: vi.fn(async () => undefined),
+    vote: vi.fn(async () => undefined),
+    advance: vi.fn(async () => undefined),
+    endBySelfDestruct: vi.fn(async () => undefined),
+  };
+  const playerActions = createWerewolfPlayerActions({
+    state,
+    viewModel,
+    isHost: true,
+    isAudioPlaying: false,
+    actions: actionsFor(state, 0, true),
+    actionMessage: null,
+    nightStatusLine: null,
+    isStepActor: false,
+    guideMessage: null,
+    sheriffElectionPanel: election,
+    openSheriffDetails: vi.fn(),
+    openSheriffVote: vi.fn(),
+  });
+  const zone = buildRoomActionZone({
+    gameType: 'werewolf',
+    phase: state.status,
+    stepId: null,
+    isHidden: false,
+    isSubmitting: false,
+    pendingActionKey: null,
+    playerActions,
+    hostManagement: null,
+    interaction: null,
+    step: null,
+    seatHint: null,
+  });
+  if (zone.kind !== 'choices') throw new Error(`[FAIL-FAST] The day zone is ${zone.kind}`);
+  return { viewModel, zone };
+}
+
+describe('Werewolf day: the personal view during the sheriff election', () => {
+  // 用户 2026-12-05 19:46/20:00: 查看负伤状态 is an upper-tier key, tonal through the day, and the
+  // same key in the same place whatever it reveals.
+  it('stands in the upper tier beside the election command, wounded or not', () => {
+    const shapeOf = (keys: readonly RoomZoneKey[]) =>
+      keys.map(({ id, label, role, confirmation }) => ({
+        id,
+        label,
+        role,
+        asksFirst: confirmation !== null,
+      }));
+    const shapes = [false, true].map((isWounded) => {
+      const { viewModel, zone } = maskedManElectionDayZone(isWounded);
+      expect(viewModel.personalDaytimeViews.map((view) => view.text)).toEqual([
+        isWounded ? '你已负伤，请宣布出局' : '你没有负伤',
+      ]);
+      return {
+        upper: zone.sections.map((section) => shapeOf(section.keys)),
+        lookups: zone.lookups.map((key) => key.id),
+      };
+    });
+    const [unwounded, wounded] = shapes;
+    // The election's command leads (主流程在左); the personal view asks first (先问再看).
+    expect(unwounded?.upper).toEqual([
+      [
+        { id: 'player:sheriff-register', label: '报名上警', role: 'tonal', asksFirst: true },
+        {
+          id: 'player:personalDaytimeView:maskedMan',
+          label: '查看负伤状态',
+          role: 'tonal',
+          asksFirst: true,
+        },
+      ],
+    ]);
+    expect(unwounded?.lookups).toEqual(['player:viewRole', 'player:review']);
+    expect(wounded).toEqual(unwounded);
   });
 });
