@@ -20,7 +20,7 @@ import type {
   RevealFace,
   RevealTextDetail,
 } from '@/features/room/components/identityReveal/IdentityRevealDialog';
-import type { DescriptionField } from '@/features/room/model/RevealRoleData';
+import type { DescriptionField } from '@/features/room/model/DescriptionField';
 import { toRoleDescriptionFields } from '@/features/room/model/roleDescriptionFields';
 import {
   getRevealArt,

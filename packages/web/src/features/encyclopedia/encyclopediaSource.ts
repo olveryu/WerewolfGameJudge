@@ -7,7 +7,7 @@
  */
 import type { RolePortraitImage } from '@/components/RolePortrait';
 import type { RevealAssetImage } from '@/features/room/components/identityReveal/revealAssets';
-import type { DescriptionField } from '@/features/room/model/RevealRoleData';
+import type { DescriptionField } from '@/features/room/model/DescriptionField';
 
 /** Faction palette key; `Encyclopedia.css` maps it to the color and its tints. */
 export type EncyclopediaFactionColorKey = 'wolf' | 'god' | 'villager' | 'third';

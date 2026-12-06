@@ -4,7 +4,7 @@
  */
 import { render, screen, within } from '@testing-library/react';
 
-import type { DescriptionField } from '../../../model/RevealRoleData';
+import type { DescriptionField } from '../../../model/DescriptionField';
 import { IdentitySkillBox, splitSkillItems } from '../IdentitySkillBox';
 
 const FIELDS: readonly DescriptionField[] = [

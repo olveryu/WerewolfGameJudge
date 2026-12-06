@@ -6,9 +6,7 @@
 import type { IoniconName } from '@/components/icons/IonIcon';
 
 /**
- * 结构化描述字段（如"主动技能：..."）。
- * 狼人杀：6 字段（主动技能/被动特性/触发效果/限制条件/特殊规则/胜利条件）
- * 阿瓦隆：多字段（主动技能/被动特性/触发效果/限制条件/特殊规则/胜利条件）
+ * 结构化描述字段（如"主动技能：..."），一节一个。
  */
 export interface DescriptionField {
   readonly label: string;

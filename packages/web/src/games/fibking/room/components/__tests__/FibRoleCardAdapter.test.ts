@@ -5,7 +5,7 @@
  */
 import type { FibRoundView } from '@game-judge/game-engine/games/fibking/public';
 
-import type { DescriptionField } from '@/features/room/model/RevealRoleData';
+import type { DescriptionField } from '@/features/room/model/DescriptionField';
 
 import { FIB_REVEAL_BACKGROUND, getRevealCardPortrait } from '../../../assets/revealArt';
 import { getRolePortrait } from '../../../assets/roleAvatars';

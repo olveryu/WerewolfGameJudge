@@ -11,7 +11,7 @@ import './IdentitySkillBox.css';
 
 import IonTrophy from '~icons/ion/trophy';
 
-import type { DescriptionField } from '../../model/RevealRoleData';
+import type { DescriptionField } from '../../model/DescriptionField';
 
 /** One section's items: the copy writes them as one string separated by 「；」. */
 export function splitSkillItems(content: string): readonly string[] {
