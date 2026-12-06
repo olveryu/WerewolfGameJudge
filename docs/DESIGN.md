@@ -463,7 +463,9 @@ Every press on a page is drawn by the shared key family; the page never restarts
   only while one of `submittedBy` runs when only some keys submit it (the appearance grid, whose
   upload cell keeps focus while its upload runs). The submit key sits outside it so its focus
   stays. An open key that edits the draft from elsewhere (an intro card's 加入板子, a form's
-  cancel) is `keys.draft(onClick)`: disabled while the group runs. One exception: the drawguess
+  cancel) is `keys.draft(onClick)`: disabled while the group runs. Under a group the key does not
+  own (the room action zone question's 取消) it is `useDraftKey(user, onClick)`; both return
+  `draftKey`. One exception: the drawguess
   guess input stays editable while a guess is sent (freezing it closes the phone keyboard); its
   send key is held. A text field the room's dice count or a pictionary answer edits stays focusable
   read-only (`readOnly`) while its command runs, for the same keyboard.

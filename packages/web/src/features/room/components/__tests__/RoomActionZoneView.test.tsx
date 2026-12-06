@@ -294,7 +294,7 @@ describe('RoomActionZone', () => {
     expect(key).toHaveFocus();
   });
 
-  it('keeps a confirm’s cancel pressable and swallows its confirm while that command runs', () => {
+  it('freezes a confirm’s cancel and swallows its confirm while that command runs', () => {
     const cancel = vi.fn();
     const confirm = vi.fn();
     render(
@@ -322,10 +322,36 @@ describe('RoomActionZone', () => {
     fireEvent.click(confirmKey);
     fireEvent.click(confirmKey);
     expect(confirm).not.toHaveBeenCalled();
-    // Cancel is an open key: it only closes the question, so it never waits for a command.
+    // Cancel edits the draft the command submits (draftKey): frozen while a command runs.
     const cancelKey = screen.getByRole('button', { name: '取消' });
-    expect(cancelKey).not.toBeDisabled();
+    expect(cancelKey).toBeDisabled();
     fireEvent.click(cancelKey);
+    expect(cancel).not.toHaveBeenCalled();
+  });
+
+  it('keeps a confirm’s cancel pressable while no command runs', () => {
+    const cancel = vi.fn();
+    render(
+      <Zone
+        model={{
+          kind: 'interaction',
+          lookups: [],
+          interaction: {
+            kind: 'confirm',
+            portrait: null,
+            context: '刺杀',
+            title: '指认5号为梅林？',
+            body: null,
+            tone: 'default',
+            confirmLabel: '确认指认',
+            confirmKey: { submit: { key: 'assassinate', label: '确认指认', action: vi.fn() } },
+            onCancel: cancel,
+          },
+        }}
+        flight={IDLE_KEY_GROUP_FLIGHT}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
     expect(cancel).toHaveBeenCalledOnce();
   });
 

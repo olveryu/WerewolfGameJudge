@@ -9,7 +9,12 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { IonIcon } from '@/components/icons/IonIcon';
-import { type KeyGroup, useKeyGroupContext, useSubmitKey } from '@/components/keyGroup';
+import {
+  type KeyGroup,
+  useDraftKey,
+  useKeyGroupContext,
+  useSubmitKey,
+} from '@/components/keyGroup';
 import { KeyLook } from '@/components/keyPress';
 import { Pressable } from '@/components/Pressable';
 import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
@@ -341,6 +346,9 @@ function ZoneConfirm({
   // whose press then runs the key) is always pressable.
   const submitPress = useSubmitKey(confirmKey.submit);
   const press = submitPress === null ? confirmKey.onClick : submitPress.onClick;
+  // Cancel withdraws the question whose answer the room's command submits: frozen with it while
+  // a command runs, so a confirmed answer is never shown as withdrawn.
+  const cancelKey = useDraftKey('RoomActionZone', interaction.onCancel);
   return (
     <>
       <ZoneHead
@@ -368,7 +376,8 @@ function ZoneConfirm({
                 size="lg"
                 cell="regular"
                 fullWidth
-                onClick={interaction.onCancel}
+                onClick={cancelKey.onClick}
+                disabled={cancelKey.disabled}
                 data-testid={TESTIDS.roomActionZoneCancel}
               >
                 取消

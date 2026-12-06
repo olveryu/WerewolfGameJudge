@@ -644,7 +644,7 @@ export type RoomZoneInteraction =
       readonly body: string | null;
       readonly tone: 'default' | 'danger';
       readonly confirmLabel: string;
-      /** 回答键：提交键（房间命令用 commandSubmitKey）或打开键；取消是打开键。 */
+      /** 回答键：提交键（房间命令用 commandSubmitKey）或打开键；取消是改草稿的打开键（useDraftKey），房间命令在途时冻结。 */
       readonly confirmKey: KeySpec;
       readonly onCancel: () => void;
     }

@@ -232,14 +232,26 @@ export function useKeyGroupOwner(heldBy: boolean): {
   return { flight, running, run };
 }
 
+/**
+ * A key that edits the draft `group`'s work submits (清空, 重置, 选板子, a question's 取消) and sits
+ * outside the draft's `DraftFieldset`: an open key, frozen with the draft's fields while the
+ * group's work runs. The one freeze for such keys: a page group's `draft` and `useDraftKey` (a key
+ * under a group it does not own, e.g. the room action zone's question) both return it.
+ */
+export function draftKey(flight: KeyGroupFlight, onClick: () => void): KeySpec {
+  return { onClick, disabled: flight.inFlight };
+}
+
+/** `draftKey` under the enclosing group (`KeyGroupProvider`); fails fast outside one. */
+export function useDraftKey(user: string, onClick: () => void): KeySpec {
+  return draftKey(useKeyGroupContext(user).flight, onClick);
+}
+
 /** A page's own key group, with its form binding. */
 export interface PageKeyGroup extends KeyGroup {
   /** Binds a form's submission to submit key `submit` in this group (`formSubmission`). */
   readonly form: (submit: SubmitKey) => { readonly onSubmit: (event: FormEvent) => void };
-  /**
-   * A key that edits the draft the group's work submits (清空, 重置, 选板子) and sits outside the
-   * draft's `DraftFieldset`: an open key, frozen with the draft's fields while the work runs.
-   */
+  /** A key that edits the draft the group's work submits (`draftKey`). */
   readonly draft: (onClick: () => void) => KeySpec;
 }
 
@@ -262,7 +274,7 @@ export function useKeyGroup(
   return {
     ...group,
     form: (submit) => formSubmission(group, submit),
-    draft: (onClick) => ({ onClick, disabled: owner.flight.inFlight }),
+    draft: (onClick) => draftKey(owner.flight, onClick),
   };
 }
 
