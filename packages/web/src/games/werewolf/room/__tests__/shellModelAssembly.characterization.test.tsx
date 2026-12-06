@@ -195,16 +195,17 @@ describe('WerewolfRoomScreen shell model assembly (characterization)', () => {
     );
 
     expect(model.playerActions.message).toBeNull();
+    // The election leads with its own command, then carries the room's actions as declared.
     expect(model.playerActions.actions).toMatchObject([
-      {
-        key: 'viewRole',
-        label: '查看身份',
-        state: { kind: 'ready' },
-      },
       {
         key: 'sheriff-register',
         label: '报名上警',
         testID: 'sheriff-register-button',
+        state: { kind: 'ready' },
+      },
+      {
+        key: 'viewRole',
+        label: '查看身份',
         state: { kind: 'ready' },
       },
       {
