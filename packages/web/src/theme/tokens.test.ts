@@ -167,7 +167,7 @@ describe('theme tokens', () => {
       for (const [sheet, header] of [
         ['packages/web/src/components/ScreenHeader.css', 'screen-header'],
         ['packages/web/src/features/room/components/RoomShell.css', 'room-header'],
-      ]) {
+      ] as const) {
         for (const block of [
           'padding: 0 var(--space-small)',
           'padding-top: 0',
@@ -202,7 +202,7 @@ describe('theme tokens', () => {
         ['.screen-header,\n.profile-avatar { padding: 0; }', header],
         ['.screen-header, .profile-avatar { border-radius: 0; }', avatar],
         ['.room-header .account-entry-avatar { border-radius: 0; }', avatar],
-      ]) {
+      ] as const) {
         const messages = (await messagesFrom(room, `${code}\n`)).filter(
           (text) => text.includes(header) || text.includes(avatar),
         );
