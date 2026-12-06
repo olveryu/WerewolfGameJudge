@@ -32,8 +32,11 @@ function runMenuRow(row: RoomMenuRow, onPress: () => void): void {
 }
 
 /**
- * The row as a key of the room's single-flight group: its state is already resolved from the room
- * submission (`resolveCommandActionState`), busy while its own command runs and blocked otherwise.
+ * The row as a key of the room's single-flight group; its state is already resolved from the room
+ * submission (`resolveCommandActionState`). Busy while its own command runs (focus kept, presses
+ * swallowed). A blocked row (another command in flight, or a game rule) stays focusable with
+ * `aria-disabled` and its reason, like a zone key, so keyboard and screen-reader players reach the
+ * reason; pressing it is a real press of an unavailable row and does nothing.
  */
 function menuRowPress(row: RoomMenuRow, onClose: () => void): KeyPress {
   const { state } = row;
@@ -48,15 +51,15 @@ function menuRowPress(row: RoomMenuRow, onClose: () => void): KeyPress {
         },
       };
     case 'busy':
-    case 'blocked':
       return {
-        loading: state.kind === 'busy',
-        disabled: state.kind === 'blocked',
-        // A busy key swallows its presses and a disabled one gets none (keyPress.ts).
+        loading: true,
+        disabled: false,
         onClick: () => {
-          throw new Error(`[FAIL-FAST] Menu row ${row.id} pressed while ${state.kind}`);
+          throw new Error(`[FAIL-FAST] Menu row ${row.id} pressed while busy`);
         },
       };
+    case 'blocked':
+      return { loading: false, disabled: false, onClick: () => undefined };
   }
 }
 
@@ -71,6 +74,7 @@ function MenuRow({ row, onClose }: { readonly row: RoomMenuRow; readonly onClose
       <Pressable
         fullWidth
         {...menuRowPress(row, onClose)}
+        aria-disabled={reason === null ? undefined : true}
         aria-describedby={reason === null ? undefined : reasonId}
         aria-haspopup={row.opensDialog || row.confirmation !== null ? 'dialog' : undefined}
         data-testid={row.testID}

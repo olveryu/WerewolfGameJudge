@@ -510,6 +510,29 @@ describe('RoomMenuSheet', () => {
     );
     const row = screen.getByRole('button', { name: /重新开始/ });
     expect(row).toHaveAccessibleDescription('语音播报中，请稍候');
+    // Focusable with its reason (aria-disabled), never natively disabled.
+    expect(row).toHaveAttribute('aria-disabled', 'true');
+    expect(row).not.toBeDisabled();
+    row.focus();
+    expect(row).toHaveFocus();
+    fireEvent.click(row);
+    expect(close).not.toHaveBeenCalled();
+    expect(press).not.toHaveBeenCalled();
+  });
+
+  it('keeps a row busy and focused while its own command runs, swallowing presses', () => {
+    const close = vi.fn();
+    render(
+      <RoomMenuSheet
+        open
+        onClose={close}
+        menu={menu([menuRow('重新开始', { state: { kind: 'busy' } })])}
+      />,
+    );
+    const row = screen.getByRole('button', { name: /重新开始/ });
+    expect(row).toHaveAttribute('aria-busy', 'true');
+    expect(row).toHaveAttribute('aria-disabled', 'true');
+    expect(row).not.toBeDisabled();
     fireEvent.click(row);
     expect(close).not.toHaveBeenCalled();
     expect(press).not.toHaveBeenCalled();
