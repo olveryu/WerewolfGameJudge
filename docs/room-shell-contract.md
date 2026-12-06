@@ -28,7 +28,7 @@ component owns the complete geometry, including the value area, not just its out
 | Schema-driven config screen                  | `src/features/room/config/` (`createGameConfigScreen`, `GameConfigForm`, `useGameConfigScreenState`) | Engine `GameConfigSchema`, route parser, lobby `readConfig`, update command, failure copy; optional `summary`, `fieldRenderers`, `Extra`, `useSubmitGate` |
 | Count / switch / radio controls              | `src/components/GameSettings.tsx` and `GameSettings.styles.ts`                                       | Values and intent callbacks; the form supplies them from the schema                                                                                       |
 | Reading sections and notices                 | `src/components/GameGuide.tsx`                                                                       | Accurate game-owned rules and tool limitations                                                                                                            |
-| Unified game configuration card              | `src/features/room/components/RoomGameSummary.tsx`                                                   | Game name/count, required guide intent, public content, phase collapse default and available strategy/notepad intents                                     |
+| Unified game configuration card              | `src/features/room/components/RoomGameSummary.tsx`                                                   | Game name/count, required guide intent, public content and phase collapse default                                                                         |
 | Board status bar                             | `src/features/room/model/RoomBoardStatus.ts`                                                         | Public context, one status line, progress, pending seats, notices, icon name, tracks and footnote as data; only the shell renders the bar                 |
 | Centered room details                        | `src/components/PanelDialog.tsx`                                                                     | Title, scrollable details, close intent and fixed footer                                                                                                  |
 
@@ -221,7 +221,7 @@ commands are rejected at the public boundary.
 
 Every game, including non-identity games, uses the same `RoomGameSummary`
 card wherever its room information is shown. Its one header contains
-the game name and `（N人）`, `玩法`, available `攻略`/`笔记` actions, and the collapse
+the game name and `（N人）`, the optional `玩法` action, and the collapse
 control. There is no separate title above a second configuration card.
 The shared component owns the entire frame, responsive header, controls
 and collapse state; callers provide public configuration copy and content.
@@ -231,9 +231,8 @@ Do not combine settings, introductions,
 board names and live status into a subtitle. Werewolf starts directly with its
 role composition, without the preset name. Game introductions stay in the guide.
 The header follows the original configuration card on main: the game name and
-full parenthesized player count share 18px semibold dark text. `玩法` sits beside
-`攻略`/`笔记`, all using the original blue-on-tinted pill treatment with visible
-icons and labels. Compact tool spacing accommodates the added guide; transparent
+full parenthesized player count share 18px semibold dark text. `玩法` uses the
+original blue-on-tinted pill treatment with a visible icon and label. Compact tool spacing accommodates the added guide; transparent
 outer buttons retain 44px touch targets and native focus/pressed behavior.
 Small phones are not a layout target; do not shrink approved typography, hide
 icons, or remove punctuation to fit them.
