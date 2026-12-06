@@ -91,7 +91,12 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
     if (list !== null) list.scrollTop = list.scrollHeight;
   };
 
-  const isSendDisabled = !chat.inputText.trim() || chat.isLoading || chat.cooldownRemaining > 0;
+  // The window's keys are the hook's one key group (an ask from outside holds them too).
+  const sendKey = chat.keyOf('send');
+  // Sending clears the text and starts the cooldown; while its own ask runs the key stays busy
+  // (focus kept), so those conditions apply only to a key that is not running.
+  const isSendUnavailable =
+    !sendKey.loading && (!chat.inputText.trim() || chat.cooldownRemaining > 0);
 
   const renderSendContent = () => {
     // Loading disables the key, so the spinner draws on the disabled face, not the primary fill.
@@ -187,11 +192,7 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
 
               <div className="assistant-quick-questions">
                 {chat.contextQuestions.slice(0, MAX_QUICK_QUESTIONS).map((question) => (
-                  <Chip
-                    key={question}
-                    disabled={chat.isLoading}
-                    onClick={() => chat.handleQuickQuestion(question)}
-                  >
+                  <Chip key={question} {...chat.keyOf(`quick:${question}`)}>
                     <span className="assistant-quick-question-text">{question}</span>
                   </Chip>
                 ))}
@@ -213,9 +214,8 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
                   size="sm"
                   label="发送"
                   icon={renderSendContent()}
-                  disabled={isSendDisabled}
-                  aria-busy={chat.isLoading || undefined}
-                  onClick={() => void chat.handleSend()}
+                  {...sendKey}
+                  disabled={isSendUnavailable || sendKey.disabled}
                 />
               </div>
             </AppDialog.Content>

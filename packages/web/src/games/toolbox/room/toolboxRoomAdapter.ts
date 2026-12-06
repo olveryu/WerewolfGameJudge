@@ -16,15 +16,18 @@ import {
   type RoomShellModelInput,
 } from '@/features/room/model/createRoomShellModel';
 import {
+  buildCommandHostAction,
   buildRoomConfigAction,
   buildStartGameAction,
   HOST_ACTION_KEYS,
   hostActionTask,
+  type RoomCommandFlight,
 } from '@/features/room/model/hostManagementActions';
 import {
   resolveCommandActionState,
   type RoomHostAction,
   type RoomPlayerAction,
+  viewActionState,
 } from '@/features/room/model/RoomAction';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
 import type { RoomHostManagementModel } from '@/features/room/model/RoomHostManagement';
@@ -138,7 +141,7 @@ function createParticipantToolActions(
       icon: 'game-controller-outline',
       opensDialog: true,
       standing: 'available',
-      state: { kind: 'ready', onPress: () => openDialog('dice') },
+      state: viewActionState(() => openDialog('dice')),
     });
   if (view.phase.kind === 'active' && view.phase.participation.kind === 'participant')
     // 抽到的牌就是参与者的身份（「我的身份」）：同一个身份构造函数，住查阅栏的身份位。
@@ -192,7 +195,7 @@ export function createToolboxPlayerActions(input: {
         pendingActionKey: input.pendingActionKey,
         whenIdle: {
           kind: 'ready',
-          onPress: () => void input.submit(label, command, { actionKey: key }),
+          onPress: (actionKey) => void input.submit(label, command, { actionKey }),
         },
       }),
     },
@@ -203,8 +206,8 @@ export function createToolboxPlayerActions(input: {
 export interface ToolboxHostManagementInput {
   readonly view: ToolboxView;
   readonly capabilities: Pick<RoomCapabilities, 'canConfigureGame'>;
-  readonly isSubmitting: boolean;
-  readonly pendingActionKey: string | null;
+  /** The room's command in flight: every host command key reads it (busy / blocked / idle). */
+  readonly flight: RoomCommandFlight;
   readonly submit: ToolboxSubmit;
   readonly openDialog: (dialog: ToolboxRoomDialog) => void;
 }
@@ -218,15 +221,15 @@ function createPreparingHostManagement(input: ToolboxHostManagementInput): RoomH
   const actions: RoomHostAction[] = usesIdentity
     ? [
         buildStartGameAction({
-          onPress: () =>
+          onPress: (actionKey) =>
             void input.submit(
               '开始游戏',
               { type: 'toolbox.session.begin', configVersion },
-              { actionKey: HOST_ACTION_KEYS.startGame },
+              { actionKey },
             ),
-          isEnabled: !input.isSubmitting && startBlocker === null,
+          isEnabled: startBlocker === null,
           disabledReason: startBlocker,
-          isLoading: input.isSubmitting && input.pendingActionKey === HOST_ACTION_KEYS.startGame,
+          flight: input.flight,
         }),
       ]
     : [];
@@ -244,32 +247,23 @@ function createActiveHostManagement(input: ToolboxHostManagementInput): RoomHost
   if (view.phase.kind !== 'active') throw new Error('[FAIL-FAST] expected active phase');
   const sessionId = view.phase.sessionId;
   const actions: RoomHostAction[] = [
-    {
-      key: 'endIdentity',
-      label: '结束身份',
-      category: 'danger',
-      icon: 'stop-circle-outline',
-      confirmation: {
-        title: '结束身份？',
-        body: '结束后将清空本次身份。',
-        tone: 'danger',
-        confirmLabel: '结束身份',
-      },
-      state: resolveCommandActionState({
+    buildCommandHostAction(
+      {
         key: 'endIdentity',
-        isSubmitting: input.isSubmitting,
-        pendingActionKey: input.pendingActionKey,
-        whenIdle: {
-          kind: 'ready',
-          onPress: () =>
-            void input.submit(
-              '结束身份',
-              { type: 'toolbox.session.end', sessionId },
-              { actionKey: 'endIdentity' },
-            ),
+        label: '结束身份',
+        category: 'danger',
+        icon: 'stop-circle-outline',
+        confirmation: {
+          title: '结束身份？',
+          body: '结束后将清空本次身份。',
+          tone: 'danger',
+          confirmLabel: '结束身份',
         },
-      }),
-    },
+      },
+      input.flight,
+      (actionKey) =>
+        void input.submit('结束身份', { type: 'toolbox.session.end', sessionId }, { actionKey }),
+    ),
   ];
   if (input.capabilities.canConfigureGame.isAllowed)
     actions.push(buildRoomConfigAction({ onPress: input.capabilities.canConfigureGame.execute }));
@@ -296,8 +290,6 @@ const NO_SEATS: RoomSeatDataSource = {
 export interface ToolboxRoomShellModelInput extends Pick<
   RoomShellModelInput,
   | 'roomCode'
-  | 'isSubmitting'
-  | 'pendingActionKey'
   | 'capabilities'
   | 'onBack'
   | 'onTitlePress'
@@ -325,8 +317,6 @@ export function createToolboxRoomShellModel(input: ToolboxRoomShellModelInput): 
     phase: input.view.phase.kind,
     step: null,
     isAudioPlaying: false,
-    isSubmitting: input.isSubmitting,
-    pendingActionKey: input.pendingActionKey,
     capabilities: input.capabilities,
     onBack: input.onBack,
     onTitlePress: input.onTitlePress,

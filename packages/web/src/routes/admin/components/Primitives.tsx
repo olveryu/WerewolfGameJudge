@@ -5,7 +5,9 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { Fragment, type ReactNode, useEffect, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { resolveKeyPressState } from '@/components/keyPress';
 import { Pressable } from '@/components/Pressable';
+import { useKeyGroup } from '@/components/useKeyGroup';
 import { ACKNOWLEDGE_KEYS, showAlert } from '@/utils/alert';
 import { handleError } from '@/utils/errorPipeline';
 import { log } from '@/utils/logger';
@@ -163,6 +165,8 @@ export function AsyncBoundary<T>({
   children: (data: T) => ReactNode;
   empty?: boolean;
 }) {
+  // A refetch started elsewhere (the header's refresh) holds the retry key too.
+  const keys = useKeyGroup<'retry'>('后台数据', { heldBy: query.isFetching });
   useEffect(() => {
     if (query.error !== null)
       handleError(query.error, { label: '读取后台数据', logger: adminLog, feedback: false });
@@ -178,8 +182,7 @@ export function AsyncBoundary<T>({
           <Button
             variant="secondary"
             size="sm"
-            loading={query.isFetching}
-            onClick={() => void query.refetch()}
+            {...keys.key('retry', '重试读取后台数据', () => query.refetch())}
           >
             重试
           </Button>
@@ -344,22 +347,40 @@ export function DataTable<T>({
   );
 }
 
-/** Controlled paging; cursor stacks and room page counts stay with their respective owner. */
+type PagerKey = 'previous' | 'next';
+
+/**
+ * Controlled paging; cursor stacks and room page counts stay with their respective owner. A page
+ * turn is async work owned by the page's query: the owner keeps the previous page on screen
+ * (`placeholderData: keepPreviousData`) and passes `paging` while the requested page loads, so the
+ * pressed key reads busy and the other is held (keyPress.ts).
+ */
 export function CursorPager({
   page,
   hasNext,
   onPrevious,
   onNext,
-  disabled,
+  paging,
   hint,
 }: {
   page: number;
   hasNext: boolean;
   onPrevious: () => void;
   onNext: () => void;
-  disabled?: boolean;
+  /** The page asked for by the last press is still loading (the query's `isPlaceholderData`). */
+  paging: boolean;
   hint?: string;
 }) {
+  const [pressed, setPressed] = useState<PagerKey | null>(null);
+  const keyOf = (key: PagerKey, turn: () => void) => ({
+    ...resolveKeyPressState({ inFlight: paging, pendingKey: pressed }, key),
+    onClick: () => {
+      setPressed(key);
+      turn();
+    },
+  });
+  const previous = keyOf('previous', onPrevious);
+  const next = keyOf('next', onNext);
   return (
     <footer className="admin-pagination">
       <span className="admin-muted">{hint}</span>
@@ -367,13 +388,13 @@ export function CursorPager({
         <Button
           variant="secondary"
           size="sm"
-          disabled={page === 1 || disabled}
-          onClick={onPrevious}
+          {...previous}
+          disabled={page === 1 || previous.disabled}
         >
           上一页
         </Button>
         <span aria-live="polite">第 {page} 页</span>
-        <Button variant="secondary" size="sm" disabled={!hasNext || disabled} onClick={onNext}>
+        <Button variant="secondary" size="sm" {...next} disabled={!hasNext || next.disabled}>
           下一页
         </Button>
       </div>

@@ -9,7 +9,7 @@ describe('AvalonLadyResultModal', () => {
       <AvalonLadyResultModal
         result={{ targetName: '3 号 · 玩家3', faction: 'evil' }}
         requireConfirmation
-        onClose={onClose}
+        acknowledgeKey={{ loading: false, disabled: false, onClick: onClose }}
       />,
     );
     expect(getByTestId('avalon-lady-result-text')).toHaveTextContent('3 号 · 玩家3 是坏人。');

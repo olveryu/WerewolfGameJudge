@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   COMMAND_IN_FLIGHT_REASON,
@@ -12,15 +12,30 @@ import type { RoomHostMove, RoomHostTask } from '../RoomHostManagement';
 describe('resolveCommandActionState', () => {
   const ready: RoomActionState = { kind: 'ready', onPress: () => undefined };
 
-  it('preserves the idle state when no command is submitting', () => {
+  it('hands its own key to the idle press as the actionKey to submit with', () => {
+    const onPress = vi.fn<(actionKey: string) => void>();
+    const state = resolveCommandActionState({
+      key: 'start',
+      isSubmitting: false,
+      pendingActionKey: null,
+      whenIdle: { kind: 'ready', onPress },
+    });
+    if (state.kind !== 'ready') throw new Error('[TEST] expected a ready action');
+    state.onPress();
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(onPress).toHaveBeenCalledWith('start');
+  });
+
+  it('preserves an idle business block when no command is submitting', () => {
+    const blocked = { kind: 'blocked', reason: '座位尚未坐满' } as const;
     expect(
       resolveCommandActionState({
         key: 'start',
         isSubmitting: false,
         pendingActionKey: null,
-        whenIdle: ready,
+        whenIdle: blocked,
       }),
-    ).toBe(ready);
+    ).toBe(blocked);
   });
 
   it('marks only the submitted action busy and blocks a different action with the shared reason', () => {

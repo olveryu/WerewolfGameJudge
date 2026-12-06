@@ -11,20 +11,48 @@
 
 import { TESTIDS } from '@/testids';
 
-import type { RoomActionConfirmation, RoomActionKind, RoomHostAction } from './RoomAction';
+import {
+  resolveCommandActionState,
+  type RoomActionConfirmation,
+  type RoomActionKind,
+  type RoomActionState,
+  type RoomHostAction,
+  viewActionState,
+} from './RoomAction';
 import type { RoomHostMove, RoomHostTask, RoomHostTaskStep } from './RoomHostManagement';
 
+/**
+ * The room's one command in flight (`useRoomCommandSubmission`), which every command key reads:
+ * the key whose `actionKey` it is shows busy, the others are blocked (docs/DESIGN.md「按键」).
+ */
+export interface RoomCommandFlight {
+  readonly isSubmitting: boolean;
+  readonly pendingActionKey: string | null;
+}
+
+/** A key that only opens a dialog or a page; it submits nothing, so no flight holds it. */
 interface ActionInput {
   /** Runs the action; after the user confirms when the action declares a confirmation. */
-  readonly onPress: () => void | Promise<void>;
+  readonly onPress: () => void;
   readonly isEnabled?: boolean;
   readonly disabledReason?: string | null;
-  readonly isLoading?: boolean;
   readonly opensDialog?: boolean;
 }
 
+/**
+ * A key that submits a room command under its own key: `onPress` is handed the builder's key as
+ * the `actionKey` it submits with (one source), and `flight` is the room's submission.
+ */
+type CommandActionInput = Omit<ActionInput, 'onPress'> & {
+  /** Submits with `{ actionKey }`; after the user confirms when the action declares a confirmation. */
+  readonly onPress: (actionKey: string) => void;
+  readonly flight: RoomCommandFlight;
+};
+
 /** A non-destructive builder lets its caller declare the confirmation, if any. */
-type ConfirmableActionInput = ActionInput & { readonly confirmation?: RoomActionConfirmation };
+type ConfirmableActionInput = CommandActionInput & {
+  readonly confirmation?: RoomActionConfirmation;
+};
 
 function buildAction(
   key: string,
@@ -32,19 +60,19 @@ function buildAction(
   icon: RoomHostAction['icon'],
   kind: RoomActionKind,
   testID: string | undefined,
-  input: ActionInput,
+  input: ActionInput | CommandActionInput,
 ): RoomHostAction {
-  const state =
-    input.isLoading === true
-      ? { kind: 'busy' as const }
-      : input.isEnabled === false
-        ? { kind: 'blocked' as const, reason: input.disabledReason ?? null }
-        : {
-            kind: 'ready' as const,
-            onPress: () => {
-              void input.onPress();
-            },
-          };
+  const blocked: RoomActionState | null =
+    input.isEnabled === false ? { kind: 'blocked', reason: input.disabledReason ?? null } : null;
+  // A command key hands its own key to `onPress` through the flight (resolveCommandActionState).
+  const state: RoomActionState =
+    'flight' in input
+      ? resolveCommandActionState({
+          key,
+          ...input.flight,
+          whenIdle: blocked ?? { kind: 'ready', onPress: input.onPress },
+        })
+      : (blocked ?? viewActionState(input.onPress));
   return {
     key,
     label,
@@ -62,12 +90,7 @@ function hostKind(input: ConfirmableActionInput): RoomActionKind {
     : { category: 'host', confirmation: input.confirmation };
 }
 
-/**
- * Descriptor for a host action assembled outside the shared builders
- * (game-specific flow actions). The descriptor carries the action's
- * own `isLoading` declaration; the marshal below only flips
- * availability around it.
- */
+/** Descriptor for a host action assembled outside the shared builders (game-specific flow actions). */
 export type RoomHostActionDescriptor = RoomActionKind & {
   readonly key: string;
   readonly label: string;
@@ -80,23 +103,54 @@ export function buildEnabledHostAction(
   descriptor: RoomHostActionDescriptor,
   onPress: () => void,
 ): RoomHostAction {
-  return { ...descriptor, state: { kind: 'ready', onPress } };
+  return { ...descriptor, state: viewActionState(onPress) };
 }
 
 /**
- * Marshal a command action around a pending flag: while pending, the
- * action drops its press handler and renders disabled with no reason
- * (the submission lock already prevents a second dispatch); otherwise
- * it is the enabled action.
+ * A game-specific command action: `onPress` is handed `descriptor.key` as the `actionKey` it
+ * submits with (one source, so the submission always names this action), and the room's flight
+ * decides whether it is busy (its own command), blocked (another) or ready.
  */
-export function buildPendingAwareHostAction(
+export function buildCommandHostAction(
   descriptor: RoomHostActionDescriptor,
-  isPending: boolean,
-  onPress: () => void,
+  flight: RoomCommandFlight,
+  onPress: (actionKey: string) => void,
 ): RoomHostAction {
-  return isPending
-    ? { ...descriptor, state: { kind: 'blocked', reason: null } }
-    : buildEnabledHostAction(descriptor, onPress);
+  return {
+    ...descriptor,
+    state: resolveCommandActionState({
+      key: descriptor.key,
+      ...flight,
+      whenIdle: { kind: 'ready', onPress },
+    }),
+  };
+}
+
+/**
+ * How a host key presses when that changes with the round: a plain view (it only opens a panel or
+ * a dialog), or a room command submitted under the key's own action key — e.g. 昨夜信息, whose
+ * reading is what confirms it until it has been read. The game declares which; the key's state
+ * follows from `buildHostPressAction` alone.
+ */
+export type RoomHostPress =
+  | { readonly kind: 'view'; readonly onPress: () => void }
+  | {
+      readonly kind: 'command';
+      readonly flight: RoomCommandFlight;
+      readonly onPress: (actionKey: string) => void;
+    };
+
+/** Bind a descriptor to its declared press: a view is ready; a command reads the room's flight. */
+export function buildHostPressAction(
+  descriptor: RoomHostActionDescriptor,
+  press: RoomHostPress,
+): RoomHostAction {
+  switch (press.kind) {
+    case 'view':
+      return buildEnabledHostAction(descriptor, press.onPress);
+    case 'command':
+      return buildCommandHostAction(descriptor, press.flight, press.onPress);
+  }
 }
 
 /** "开始游戏" — every game has it. The label is chassis vocabulary: no per-game override. */
@@ -129,7 +183,7 @@ export function buildAssignRolesAction(input: ConfirmableActionInput): RoomHostA
  * round has ended it is the next step (`host`), not a destructive one.
  */
 export function buildResetToLobbyAction(
-  input: ActionInput & {
+  input: CommandActionInput & {
     readonly confirmation: RoomActionConfirmation;
     readonly category: 'danger' | 'host';
   },
@@ -204,7 +258,6 @@ export function projectViewingProgress(
 }
 
 export interface ViewingBeginGateInput extends ViewingProgress {
-  readonly submitting: boolean;
   /** The game's own not-all-viewed copy (content; the gate math is not). */
   readonly notViewedCopy: string;
 }
@@ -225,13 +278,13 @@ export function createViewingBeginGate(input: ViewingBeginGateInput): ViewingBeg
   const allViewed = input.totalSeats > 0 && input.viewedCount >= input.totalSeats;
   return {
     allViewed,
-    isEnabled: !input.submitting && allViewed,
+    isEnabled: allViewed,
     disabledReason: allViewed ? null : input.notViewedCopy,
   };
 }
 
 /** "填充机器人" — secondary action for filling empty seats with bots; asks first. */
-export function buildFillBotsAction(input: ActionInput): RoomHostAction {
+export function buildFillBotsAction(input: CommandActionInput): RoomHostAction {
   return buildAction(
     'fill-bots',
     '填充机器人',
@@ -253,7 +306,7 @@ export function buildFillBotsAction(input: ActionInput): RoomHostAction {
  * engines never mark bot seats themselves.
  */
 export function buildMarkBotsViewedAction(
-  input: ActionInput & {
+  input: CommandActionInput & {
     /** What the bots have not viewed: 身份, or 词卡 for a word game. */
     readonly viewedNoun: string;
   },
@@ -275,7 +328,7 @@ export function buildMarkBotsViewedAction(
 }
 
 /** "清空座位" — danger action for clearing all seats; its confirmation is part of the action. */
-export function buildClearSeatsAction(input: ActionInput): RoomHostAction {
+export function buildClearSeatsAction(input: CommandActionInput): RoomHostAction {
   return buildAction(
     'clear-seats',
     '清空座位',

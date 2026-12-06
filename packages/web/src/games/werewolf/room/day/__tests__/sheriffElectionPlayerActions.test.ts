@@ -1,5 +1,5 @@
 import { AUDIO_PLAYBACK_LOCK_REASON } from '@/features/room/model/audioPlaybackLock';
-import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
+import { COMMAND_IN_FLIGHT_REASON, type RoomPlayerAction } from '@/features/room/model/RoomAction';
 import { buildReviewBottomButton } from '@/features/room/review/roomReviewActions';
 import {
   createSheriffElectionPlayerActions,
@@ -35,11 +35,12 @@ function createElection(
   return {
     view: { ...BASE_VIEW, ...view },
     remainingSeconds: null,
-    pendingAction: null,
+    flight: { isSubmitting: false, pendingActionKey: null },
     register: vi.fn(async () => undefined),
     cancelRegistration: vi.fn(async () => undefined),
     withdraw: vi.fn(async () => undefined),
     vote: vi.fn(async () => undefined),
+    voteKey: () => ({ loading: false, disabled: false, onClick: vi.fn() }),
     advance: vi.fn(async () => undefined),
     endBySelfDestruct: vi.fn(() => Promise.resolve()),
     ...overrides,
@@ -127,6 +128,7 @@ describe('createSheriffElectionPlayerActions', () => {
     expect(personalAction.confirmation).toEqual({ title: '报名上警？' });
     personalAction.state.onPress();
     expect(election.register).toHaveBeenCalledTimes(1);
+    expect(election.register).toHaveBeenCalledWith('sheriff-register');
     expect(election.advance).not.toHaveBeenCalled();
   });
 
@@ -202,7 +204,7 @@ describe('createSheriffElectionPlayerActions', () => {
         canAdvance: true,
         advanceLabel: '结束报名',
       },
-      { pendingAction: { kind: 'advance' } },
+      { flight: { isSubmitting: true, pendingActionKey: 'sheriff-advance' } },
     );
     const dock = createSheriffElectionPlayerActions({
       election,
@@ -461,7 +463,10 @@ describe('createSheriffElectionPlayerActions', () => {
   });
 
   it('keeps the pending disabled form when a command is already in flight during audio', () => {
-    const election = createElection({ canRegister: true }, { pendingAction: { kind: 'register' } });
+    const election = createElection(
+      { canRegister: true },
+      { flight: { isSubmitting: true, pendingActionKey: 'sheriff-register' } },
+    );
     const dock = createSheriffElectionPlayerActions({
       election,
       roomTools: ROOM_TOOLS,
@@ -476,6 +481,25 @@ describe('createSheriffElectionPlayerActions', () => {
       state: { kind: 'busy' },
     });
     expect(action?.state).not.toHaveProperty('onPress');
+  });
+
+  it('holds the election command while another room command is in flight', () => {
+    const election = createElection(
+      { canRegister: true },
+      { flight: { isSubmitting: true, pendingActionKey: 'restart' } },
+    );
+    const dock = createSheriffElectionPlayerActions({
+      election,
+      roomTools: ROOM_TOOLS,
+      isAudioPlaying: false,
+      openDetails: vi.fn(),
+      openVote: vi.fn(),
+    });
+
+    expect(dock.actions.find((entry) => entry.key === 'sheriff-register')?.state).toEqual({
+      kind: 'blocked',
+      reason: COMMAND_IN_FLIGHT_REASON,
+    });
   });
 
   it('keeps the read-only identity tool available while the command is audio-locked', () => {

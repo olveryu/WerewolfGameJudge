@@ -6,8 +6,10 @@ import { type FormEvent, useState } from 'react';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { Checkbox } from '@/components/Checkbox';
+import { DraftFieldset } from '@/components/DraftFieldset';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
+import { useKeyGroup } from '@/components/useKeyGroup';
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
 import { fetchAdminMaintenance, saveAdminMaintenance } from '@/features/admin/services/adminApi';
 import {
@@ -55,28 +57,14 @@ function MaintenanceEditor({ initialConfiguration }: { initialConfiguration: Mai
     setPreviousConfiguration(initialConfiguration);
     setConfiguration(initialConfiguration);
   }
-  const [saving, setSaving] = useState(false);
+  const keys = useKeyGroup<'save'>('维护设置');
   const [feedback, setFeedback] = useState<{ error: boolean; message: string } | null>(null);
   const queryClient = useQueryClient();
 
-  const save = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setFeedback(null);
-    const validated = maintenanceSchema.safeParse(configuration);
-    if (!validated.success) {
-      setFeedback({ error: true, message: '请填写维护说明，并选择自动恢复时间。' });
-      return;
-    }
-    if (
-      validated.data.enabled &&
-      (validated.data.endsAt === null || Date.parse(validated.data.endsAt) <= Date.now())
-    ) {
-      setFeedback({ error: true, message: '自动恢复时间必须晚于当前时间。' });
-      return;
-    }
-    setSaving(true);
+  /** The save key's work; `submit` has already validated the draft. */
+  const save = async () => {
     try {
-      const saved = await saveAdminMaintenance(validated.data);
+      const saved = await saveAdminMaintenance(maintenanceSchema.parse(configuration));
       setConfiguration(saved);
       queryClient.setQueryData(maintenanceQuery.queryKey, saved);
       queryClient.setQueryData(MAINTENANCE_QUERY_KEY, saved);
@@ -92,10 +80,29 @@ function MaintenanceEditor({ initialConfiguration }: { initialConfiguration: Mai
         error: true,
         message: `保存失败：${cause instanceof Error ? cause.message : '请求失败'}`,
       });
-    } finally {
-      setSaving(false);
     }
   };
+  const form = keys.form('save', '保存维护设置', save);
+  // An invalid draft is told in place and never presses the key: only a valid one starts a save.
+  const submit = (event: FormEvent) => {
+    setFeedback(null);
+    const validated = maintenanceSchema.safeParse(configuration);
+    if (!validated.success) {
+      event.preventDefault();
+      setFeedback({ error: true, message: '请填写维护说明，并选择自动恢复时间。' });
+      return;
+    }
+    if (
+      validated.data.enabled &&
+      (validated.data.endsAt === null || Date.parse(validated.data.endsAt) <= Date.now())
+    ) {
+      event.preventDefault();
+      setFeedback({ error: true, message: '自动恢复时间必须晚于当前时间。' });
+      return;
+    }
+    form.onSubmit(event);
+  };
+  const saving = form.state.loading;
 
   return (
     <div className="admin-grid">
@@ -108,51 +115,50 @@ function MaintenanceEditor({ initialConfiguration }: { initialConfiguration: Mai
           </Badge>
         }
       >
-        <form className="admin-maintenance-form" onSubmit={(event) => void save(event)}>
+        <form className="admin-maintenance-form" onSubmit={submit}>
           <p>
             到指定时间自动结束维护。时间按当前设备时区 （
             {Intl.DateTimeFormat().resolvedOptions().timeZone}）设置。
           </p>
-          <label className="admin-maintenance-switch">
-            <Checkbox
-              checked={configuration.enabled}
-              disabled={saving}
-              onChange={(event) =>
-                setConfiguration({ ...configuration, enabled: event.target.checked })
-              }
-            />
-            开启维护模式
-          </label>
-          <label>
-            自动恢复时间
-            <TextField
-              type="datetime-local"
-              value={maintenanceEndInputValue(configuration.endsAt)}
-              required={configuration.enabled}
-              disabled={saving}
-              onChange={(event) =>
-                setConfiguration({
-                  ...configuration,
-                  endsAt:
-                    event.target.value === '' ? null : new Date(event.target.value).toISOString(),
-                })
-              }
-            />
-          </label>
-          <label>
-            维护说明
-            <TextArea
-              value={configuration.message}
-              maxLength={500}
-              required
-              rows={4}
-              disabled={saving}
-              onChange={(event) =>
-                setConfiguration({ ...configuration, message: event.target.value })
-              }
-            />
-          </label>
-          <Button type="submit" loading={saving}>
+          <DraftFieldset label="维护设置" held={keys.held}>
+            <label className="admin-maintenance-switch">
+              <Checkbox
+                checked={configuration.enabled}
+                onChange={(event) =>
+                  setConfiguration({ ...configuration, enabled: event.target.checked })
+                }
+              />
+              开启维护模式
+            </label>
+            <label>
+              自动恢复时间
+              <TextField
+                type="datetime-local"
+                value={maintenanceEndInputValue(configuration.endsAt)}
+                required={configuration.enabled}
+                onChange={(event) =>
+                  setConfiguration({
+                    ...configuration,
+                    endsAt:
+                      event.target.value === '' ? null : new Date(event.target.value).toISOString(),
+                  })
+                }
+              />
+            </label>
+            <label>
+              维护说明
+              <TextArea
+                value={configuration.message}
+                maxLength={500}
+                required
+                rows={4}
+                onChange={(event) =>
+                  setConfiguration({ ...configuration, message: event.target.value })
+                }
+              />
+            </label>
+          </DraftFieldset>
+          <Button type="submit" {...form.state}>
             {saving ? '正在保存…' : '保存维护设置'}
           </Button>
           {feedback !== null && (

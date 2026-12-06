@@ -6,7 +6,11 @@ import {
 } from '@game-judge/game-engine/games/avalon/public';
 
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
-import { type StepInteraction, useStepInteraction } from '@/features/room/steps/useStepInteraction';
+import {
+  type StepInteraction,
+  useStepInteraction,
+  type UseStepInteractionInput,
+} from '@/features/room/steps/useStepInteraction';
 import { getRolePortrait } from '@/games/avalon/assets/roleAvatars';
 
 const NIGHT_SUBMIT_LABEL = '查看夜间信息';
@@ -23,7 +27,8 @@ export function useAvalonNightInteraction(input: {
   readonly effectiveSeat: number | null;
   readonly controlledSeat: number | null;
   readonly submit: ReadyRoomSession<AvalonState, AvalonPublicCommand>['submit'];
-  readonly hasPendingCommand: boolean;
+  readonly submission: UseStepInteractionInput['submission'];
+  readonly hasPendingDurable: boolean;
 }): StepInteraction {
   const { state, effectiveSeat } = input;
   return useStepInteraction({
@@ -49,6 +54,7 @@ export function useAvalonNightInteraction(input: {
         },
       ),
     isSuspended: false,
-    hasPendingCommand: input.hasPendingCommand,
+    submission: input.submission,
+    hasPendingDurable: input.hasPendingDurable,
   });
 }

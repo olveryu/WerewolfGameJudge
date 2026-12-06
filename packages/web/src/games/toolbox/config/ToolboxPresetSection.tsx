@@ -10,8 +10,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { confirmFirst, type KeyPress } from '@/components/keyPress';
 import { Select } from '@/components/Select';
 import { TextField } from '@/components/TextField';
+import { useKeyGroup } from '@/components/useKeyGroup';
 import { confirmAction } from '@/features/room/confirm';
 import { handleError } from '@/utils/errorPipeline';
 import { configLog } from '@/utils/logger';
@@ -100,6 +102,7 @@ export function ToolboxPresetSection({
   const presets = useQuery({ ...toolboxPresetListOptions, enabled: !isAnonymous });
   const [selectedId, setSelectedId] = useState('');
   const [name, setName] = useState('');
+  const keys = useKeyGroup<'retry' | 'save' | 'update' | 'delete'>('身份方案');
   const mutation = useMutation({
     mutationFn: runPresetMutation,
     onSuccess: (saved, request) => {
@@ -118,7 +121,8 @@ export function ToolboxPresetSection({
 
   const saved = presets.data ?? [];
   const selected = saved.find((preset) => preset.id === selectedId) ?? null;
-  const isBusy = isDisabled || mutation.isPending;
+  // Saving, updating and deleting run on the page's keys, so the group's wait (`keys.held`)
+  // freezes the choice and the name while one runs.
   const summaryCount = saved.length > 0 ? `（${saved.length} 套）` : '（可选）';
 
   const load = (preset: ToolboxPreset) => {
@@ -155,31 +159,53 @@ export function ToolboxPresetSection({
     }
     return { name: trimmed, identity };
   };
-  const saveNew = () => {
+  const saveNew = async () => {
     const submission = readSubmission();
-    if (submission !== null) mutation.mutate({ kind: 'create', ...submission });
+    if (submission !== null) await mutation.mutateAsync({ kind: 'create', ...submission });
   };
-  const updateSelected = (preset: ToolboxPreset) => {
-    const submission = readSubmission();
-    if (submission === null) return;
-    confirmAction({
-      label: '更新方案？',
-      body:
-        submission.name === preset.name
-          ? `将用当前编辑的身份覆盖「${preset.name}」。`
-          : `将用当前编辑的身份覆盖「${preset.name}」，并改名为「${submission.name}」。`,
-      confirmText: '更新',
-      onConfirm: () => mutation.mutate({ kind: 'update', preset, ...submission }),
-    });
-  };
-  const deleteSelected = (preset: ToolboxPreset) =>
-    confirmAction({
-      label: '删除方案？',
-      body: `删除「${preset.name}」后无法恢复，当前编辑的身份不受影响。`,
-      tone: 'danger',
-      confirmText: '删除',
-      onConfirm: () => mutation.mutate({ kind: 'delete', preset }),
-    });
+  const save = keys.key('save', MUTATION_LABELS.create, saveNew);
+  // The selected preset's keys exist only while a preset is selected. Update and delete are
+  // confirmed first; the confirmation only asks, the request runs on the key (confirmFirst). The
+  // draft is frozen while the confirmation is open, so the update reads the submission it asked
+  // about; a press throws synchronously (fail-fast) rather than reject, so useKeyGroup reports it
+  // as a program error.
+  const presetKeys = (preset: ToolboxPreset) => ({
+    update: confirmFirst(
+      keys.key('update', MUTATION_LABELS.update, () => {
+        const submission = readSubmission();
+        if (submission === null) {
+          throw new Error('[FAIL-FAST] Toolbox preset update confirmed without a valid draft');
+        }
+        return mutation.mutateAsync({ kind: 'update', preset, ...submission });
+      }),
+      (confirmed) => {
+        const submission = readSubmission();
+        if (submission === null) return;
+        confirmAction({
+          label: '更新方案？',
+          body:
+            submission.name === preset.name
+              ? `将用当前编辑的身份覆盖「${preset.name}」。`
+              : `将用当前编辑的身份覆盖「${preset.name}」，并改名为「${submission.name}」。`,
+          confirmText: '更新',
+          onConfirm: confirmed,
+        });
+      },
+    ),
+    remove: confirmFirst(
+      keys.key('delete', MUTATION_LABELS.delete, () =>
+        mutation.mutateAsync({ kind: 'delete', preset }),
+      ),
+      (confirmed) =>
+        confirmAction({
+          label: '删除方案？',
+          body: `删除「${preset.name}」后无法恢复，当前编辑的身份不受影响。`,
+          tone: 'danger',
+          confirmText: '删除',
+          onConfirm: confirmed,
+        }),
+    ),
+  });
 
   if (isAnonymous)
     return (
@@ -196,7 +222,10 @@ export function ToolboxPresetSection({
       ) : presets.isError ? (
         <div role="alert">
           <p>方案列表加载失败</p>
-          <Button variant="secondary" onClick={() => void presets.refetch()}>
+          <Button
+            variant="secondary"
+            {...keys.key('retry', '重试加载身份方案', () => presets.refetch())}
+          >
             重试
           </Button>
         </div>
@@ -207,7 +236,7 @@ export function ToolboxPresetSection({
             <Select
               id={choiceId}
               value={selectedId}
-              disabled={isBusy}
+              disabled={isDisabled || keys.held}
               onChange={(event) => {
                 const preset = saved.find((item) => item.id === event.currentTarget.value);
                 if (preset === undefined) {
@@ -233,28 +262,38 @@ export function ToolboxPresetSection({
         value={name}
         maxLength={TOOLBOX_IDENTITY_LIMITS.nameMaxLength}
         autoComplete="off"
-        disabled={isBusy}
+        disabled={isDisabled || keys.held}
         onChange={(event) => setName(event.currentTarget.value)}
       />
       <div className="toolbox-identity-inline-actions">
-        <Button variant="secondary" disabled={isBusy} onClick={saveNew}>
+        <Button variant="secondary" {...save} disabled={isDisabled || save.disabled}>
           保存新方案
         </Button>
         {selected !== null && (
-          <>
-            <Button variant="secondary" disabled={isBusy} onClick={() => updateSelected(selected)}>
-              更新已选方案
-            </Button>
-            <Button
-              variant="danger-outline"
-              disabled={isBusy}
-              onClick={() => deleteSelected(selected)}
-            >
-              删除已选方案
-            </Button>
-          </>
+          <SelectedPresetKeys {...presetKeys(selected)} isDisabled={isDisabled} />
         )}
       </div>
     </details>
+  );
+}
+
+function SelectedPresetKeys({
+  update,
+  remove,
+  isDisabled,
+}: {
+  readonly update: KeyPress;
+  readonly remove: KeyPress;
+  readonly isDisabled: boolean;
+}) {
+  return (
+    <>
+      <Button variant="secondary" {...update} disabled={isDisabled || update.disabled}>
+        更新已选方案
+      </Button>
+      <Button variant="danger-outline" {...remove} disabled={isDisabled || remove.disabled}>
+        删除已选方案
+      </Button>
+    </>
   );
 }

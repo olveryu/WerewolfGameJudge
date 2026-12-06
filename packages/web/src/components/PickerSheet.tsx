@@ -13,9 +13,10 @@ import { DialogKeys } from '@/components/DialogKeys';
 export interface PickerSheetConfirm {
   readonly label: string;
   readonly disabled: boolean;
-  readonly onConfirm: () => void;
-  /** The pick is being submitted: the confirm key spins and the secondary key is held. */
-  readonly loading?: boolean;
+  /** A promise keeps the confirm key busy and the secondary key held until it settles. */
+  readonly onConfirm: () => void | Promise<unknown>;
+  /** Work the pick did not start (another room command) is in flight: both keys are held. */
+  readonly heldBy?: boolean;
   readonly secondary?: {
     readonly label: string;
     readonly onClick: () => void;
@@ -67,11 +68,13 @@ export function PickerSheet({
                 kind: 'confirm',
                 size: 'lg',
                 note: confirm.note,
+                heldBy: confirm.heldBy,
                 confirm: {
                   label: confirm.label,
                   disabled: confirm.disabled,
-                  loading: confirm.loading,
-                  onPress: confirm.onConfirm,
+                  onPress: async () => {
+                    await confirm.onConfirm();
+                  },
                   'data-testid': confirm.testId,
                 },
                 dismiss:
@@ -79,7 +82,6 @@ export function PickerSheet({
                     ? undefined
                     : {
                         label: confirm.secondary.label,
-                        disabled: confirm.loading,
                         onPress: confirm.secondary.onClick,
                         'data-testid': confirm.secondary.testId,
                       },

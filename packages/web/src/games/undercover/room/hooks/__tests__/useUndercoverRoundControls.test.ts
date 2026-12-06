@@ -19,6 +19,7 @@ function renderControls(initial: UndercoverState) {
         controlledSeat: null,
         submit: vi.fn(() => Promise.resolve(true)),
         isSubmitting: false,
+        pendingActionKey: null,
       }),
     { initialProps: { state: initial } },
   );

@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { DecisionDialog } from '@/components/DecisionDialog';
+import type { KeyPressState } from '@/components/keyPress';
 import { Select } from '@/components/Select';
 import { SegmentedChoice } from '@/components/Tabs';
 import { useOverlayContent } from '@/components/useOverlayContent';
@@ -21,14 +22,16 @@ const SUPPLY_COUNTS = ([1, 10, 100] as const).map((count) => ({
 /** Offer explicit batch sizes in a short decision card (category and count, then submit). */
 export function SupplyControls({
   categories,
-  disabled,
-  triggering,
+  unavailable,
+  supplyKey,
   gameLabel,
   onSelect,
 }: {
   categories: readonly { id: string; name: string; active: number }[];
-  disabled: boolean;
-  triggering: boolean;
+  /** Supply is off, or the game has no category to supply. */
+  unavailable: boolean;
+  /** The supply request runs on this key once the decision cards are confirmed. */
+  supplyKey: KeyPressState;
   gameLabel: string;
   onSelect: (action: SupplyAction) => void;
 }) {
@@ -36,9 +39,14 @@ export function SupplyControls({
   const supply = useOverlayContent(open || null);
   return (
     <>
-      <Button disabled={disabled} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <Button
+        {...supplyKey}
+        disabled={unavailable || supplyKey.disabled}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
         <IconAddOutline aria-hidden />
-        {triggering ? '正在触发…' : '补词'}
+        {supplyKey.loading ? '正在触发…' : '补词'}
       </Button>
       {supply.content !== null && (
         <SupplyDialog

@@ -1,9 +1,11 @@
 /** A sheriff-election panel model built from a view, for the panel's and the ballot's tests. */
 
+import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import type { RoomCommandFlight } from '@/features/room/model/hostManagementActions';
 import type { SheriffElectionViewModel } from '@/games/werewolf/room/day/sheriffElectionViewModel';
-import type {
-  SheriffElectionPanelModel,
-  SheriffElectionPendingAction,
+import {
+  sheriffActionKey,
+  type SheriffElectionPanelModel,
 } from '@/games/werewolf/room/day/useSheriffElection';
 
 const BASE_VIEW: SheriffElectionViewModel = {
@@ -25,20 +27,28 @@ const BASE_VIEW: SheriffElectionViewModel = {
   advanceLabel: null,
 };
 
+export const IDLE_FLIGHT: RoomCommandFlight = { isSubmitting: false, pendingActionKey: null };
+
+/** The ballot keys read `flight` through the same `commandKeyPress` as `useSheriffElection`. */
 export function createModel(
   viewOverrides: Partial<SheriffElectionViewModel> = {},
-  pendingAction: SheriffElectionPendingAction | null = null,
+  flight: RoomCommandFlight = IDLE_FLIGHT,
   remainingSeconds: number | null = null,
 ): SheriffElectionPanelModel {
+  const vote = vi.fn(async (_targetSeat: number | null, _actionKey: string) => undefined);
   return {
     view: { ...BASE_VIEW, ...viewOverrides },
     remainingSeconds,
-    pendingAction,
-    register: vi.fn(async () => undefined),
-    cancelRegistration: vi.fn(async () => undefined),
-    withdraw: vi.fn(async () => undefined),
-    vote: vi.fn(async () => undefined),
-    advance: vi.fn(async () => undefined),
-    endBySelfDestruct: vi.fn(() => Promise.resolve()),
+    flight,
+    register: vi.fn(async (_actionKey: string) => undefined),
+    cancelRegistration: vi.fn(async (_actionKey: string) => undefined),
+    withdraw: vi.fn(async (_actionKey: string) => undefined),
+    vote,
+    voteKey: (targetSeat) =>
+      commandKeyPress(flight, sheriffActionKey({ kind: 'vote', targetSeat }), (actionKey) =>
+        vote(targetSeat, actionKey),
+      ),
+    advance: vi.fn(async (_actionKey: string) => undefined),
+    endBySelfDestruct: vi.fn((_actionKey: string) => Promise.resolve()),
   };
 }

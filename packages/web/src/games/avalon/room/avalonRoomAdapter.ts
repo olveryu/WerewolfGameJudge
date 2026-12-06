@@ -41,10 +41,10 @@ import {
   allViewedConfirmBody,
   buildAssignRolesAction,
   buildClearSeatsAction,
+  buildCommandHostAction,
   buildFillBotsAction,
   buildMarkBotsViewedAction,
   buildMusicSettingsAction,
-  buildPendingAwareHostAction,
   buildResetToLobbyAction,
   buildRoomConfigAction,
   buildStartGameAction,
@@ -54,11 +54,16 @@ import {
   hostActionTask,
   hostMovesTask,
   projectViewingProgress,
+  type RoomCommandFlight,
   seatShortageReason,
   viewedProgressReason,
 } from '@/features/room/model/hostManagementActions';
 import { type NightStepProgress, resolveStepProgress } from '@/features/room/model/nightProgress';
-import type { RoomHostAction, RoomPlayerAction } from '@/features/room/model/RoomAction';
+import {
+  resolveHeldOpenerState,
+  type RoomHostAction,
+  type RoomPlayerAction,
+} from '@/features/room/model/RoomAction';
 import type { RoomCapabilities, RoomProfileTarget } from '@/features/room/model/RoomCapabilities';
 import type { RoomHostManagementModel } from '@/features/room/model/RoomHostManagement';
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
@@ -522,7 +527,8 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
       audience: 'participant',
       category: 'player',
       standing: 'available',
-      state: { kind: 'ready', onPress: input.onEarlyStrikePress },
+      // Opens the strike pick, confirmed in the action zone: held while any room command runs.
+      state: resolveHeldOpenerState(input.isSubmitting, input.onEarlyStrikePress),
       testID: TESTIDS.avalonEarlyStrike,
     });
   }
@@ -537,50 +543,30 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
       if (instruction.isLeader) {
         if (!preselected) {
           message = `请点击「预选队伍」。需要 ${instruction.requiredSize} 名队员，确认后全房可见`;
-          if (!input.isSubmitting) {
-            primary.push({
-              key: 'preselectTeam',
-              label: '预选队伍',
-              audience: 'participant',
-              category: 'player',
-              standing: 'awaited',
-              state: { kind: 'ready', onPress: input.onPreselectTeamPress },
-              testID: TESTIDS.avalonNominatePreselect,
-            });
-          } else {
-            primary.push({
-              key: 'preselectTeam',
-              label: '预选队伍',
-              audience: 'participant',
-              category: 'player',
-              standing: 'awaited',
-              state: { kind: 'busy' },
-              testID: TESTIDS.avalonNominatePreselect,
-            });
-          }
+          primary.push({
+            key: 'preselectTeam',
+            label: '预选队伍',
+            audience: 'participant',
+            category: 'player',
+            standing: 'awaited',
+            // Opens the team picker, whose confirmation submits the team: held while any room
+            // command runs.
+            state: resolveHeldOpenerState(input.isSubmitting, input.onPreselectTeamPress),
+            testID: TESTIDS.avalonNominatePreselect,
+          });
         } else {
           message = '请点击「最终队伍」。可调整预选的队伍';
-          if (!input.isSubmitting) {
-            primary.push({
-              key: 'proposeTeam',
-              label: '最终队伍',
-              audience: 'participant',
-              category: 'player',
-              standing: 'awaited',
-              state: { kind: 'ready', onPress: input.onProposeTeamPress },
-              testID: TESTIDS.avalonNominateSubmit,
-            });
-          } else {
-            primary.push({
-              key: 'proposeTeam',
-              label: '最终队伍',
-              audience: 'participant',
-              category: 'player',
-              standing: 'awaited',
-              state: { kind: 'busy' },
-              testID: TESTIDS.avalonNominateSubmit,
-            });
-          }
+          primary.push({
+            key: 'proposeTeam',
+            label: '最终队伍',
+            audience: 'participant',
+            category: 'player',
+            standing: 'awaited',
+            // Opens the team picker, whose confirmation submits the team: held while any room
+            // command runs.
+            state: resolveHeldOpenerState(input.isSubmitting, input.onProposeTeamPress),
+            testID: TESTIDS.avalonNominateSubmit,
+          });
         }
       } else {
         message = preselected
@@ -598,7 +584,8 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
           audience: 'participant',
           category: 'player',
           standing: instruction.myBallot === null ? 'awaited' : 'available',
-          state: { kind: 'ready', onPress: input.onOpenVotePress },
+          // Opens the ballot, whose keys submit: held while any room command runs.
+          state: resolveHeldOpenerState(input.isSubmitting, input.onOpenVotePress),
           testID: TESTIDS.avalonVoteOpen,
         });
       }
@@ -633,7 +620,8 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
           audience: 'participant',
           category: 'player',
           standing: instruction.myPlay === null ? 'awaited' : 'available',
-          state: { kind: 'ready', onPress: input.onOpenQuestPress },
+          // Opens the quest cards, whose keys submit: held while any room command runs.
+          state: resolveHeldOpenerState(input.isSubmitting, input.onOpenQuestPress),
           testID: TESTIDS.avalonQuestOpen,
         });
       }
@@ -742,7 +730,8 @@ export interface AvalonHostManagementInput {
     RoomCapabilities,
     'canConfigureGame' | 'canFillBots' | 'canClearSeats' | 'canShareRoom'
   >;
-  readonly isSubmitting: boolean;
+  /** The room's command in flight: every host command key reads it (busy / blocked / idle). */
+  readonly flight: RoomCommandFlight;
   readonly controlledSeat: number | null;
   readonly releaseBot: () => void;
   readonly onMusicSettings: () => void;
@@ -769,19 +758,18 @@ function buildAvalonRestartAction(input: AvalonHostManagementInput): RoomHostAct
       tone: 'danger',
       confirmLabel: '重新开始',
     },
-    onPress: async () => {
-      await input.submit(
+    onPress: (actionKey) => {
+      void input.submit(
         '重新开始',
         {
           type: 'avalon.game.restart',
           gameSequence: state.gameSequence,
           wasEnded: state.phase.kind === 'ended',
         },
-        { actionKey: HOST_ACTION_KEYS.restart },
+        { actionKey },
       );
     },
-    isEnabled: !input.isSubmitting,
-    isLoading: input.isSubmitting,
+    flight: input.flight,
   });
 }
 
@@ -799,15 +787,14 @@ function createAvalonHostTools(input: AvalonHostManagementInput): RoomHostAction
     actions.push(
       buildMarkBotsViewedAction({
         viewedNoun: '身份',
-        onPress: () => {
+        onPress: (actionKey) => {
           void input.submit(
             '标记机器人已查看',
             { type: 'avalon.bots.markAllBotsViewed' },
-            { actionKey: HOST_ACTION_KEYS.markBotsViewed },
+            { actionKey },
           );
         },
-        isEnabled: !input.isSubmitting,
-        isLoading: input.isSubmitting,
+        flight: input.flight,
       }),
     );
   const nightStep = state.phase.kind === 'night' ? state.phase.steps.current?.stepId : undefined;
@@ -818,7 +805,7 @@ function createAvalonHostTools(input: AvalonHostManagementInput): RoomHostAction
     )
   )
     actions.push(
-      buildPendingAwareHostAction(
+      buildCommandHostAction(
         {
           confirmation: { title: '标记机器人已确认？', body: '将为本阶段的机器人确认信息。' },
           key: 'mark-bots-confirmed',
@@ -827,14 +814,14 @@ function createAvalonHostTools(input: AvalonHostManagementInput): RoomHostAction
           category: 'host',
           testID: TESTIDS.roomMarkBotsConfirmedButton,
         },
-        input.isSubmitting,
-        () => {
+        input.flight,
+        (actionKey) => {
           void input.submit(
             '标记机器人已确认',
             {
               type: 'avalon.bots.markAllBotsGroupConfirmed',
             },
-            { actionKey: 'mark-bots-confirmed' },
+            { actionKey },
           );
         },
       ),
@@ -870,30 +857,30 @@ export function createAvalonHostManagement(
   if (capabilities.canConfigureGame.isAllowed)
     roomActions.push(buildRoomConfigAction({ onPress: capabilities.canConfigureGame.execute }));
   if (capabilities.canFillBots.isAllowed)
-    roomActions.push(buildFillBotsAction({ onPress: capabilities.canFillBots.execute }));
+    roomActions.push(
+      buildFillBotsAction({ onPress: capabilities.canFillBots.execute, flight: input.flight }),
+    );
   if (capabilities.canClearSeats.isAllowed)
-    roomActions.push(buildClearSeatsAction({ onPress: capabilities.canClearSeats.execute }));
+    roomActions.push(
+      buildClearSeatsAction({ onPress: capabilities.canClearSeats.execute, flight: input.flight }),
+    );
   if (state.phase.kind === 'lobby') {
     const occupiedSeatCount = getAvalonOccupiedSeatCount(state);
     const canStart = occupiedSeatCount === state.config.numberOfPlayers;
     const startDisabledReason = canStart
       ? null
       : seatShortageReason(state.config.numberOfPlayers, occupiedSeatCount);
-    const submitAssign = () =>
-      void submit(
-        '分配角色',
-        { type: 'avalon.roles.assign' },
-        { actionKey: HOST_ACTION_KEYS.assignRoles },
-      );
+    const submitAssign = (actionKey: string) =>
+      void submit('分配角色', { type: 'avalon.roles.assign' }, { actionKey });
     const assignAction = buildAssignRolesAction({
       confirmation: {
         title: HOST_FLOW_CONFIRM.assignTitle,
         body: '所有座位已满，将洗牌并分配角色',
       },
       onPress: submitAssign,
-      isEnabled: !input.isSubmitting && canStart,
+      isEnabled: canStart,
       disabledReason: startDisabledReason,
-      isLoading: input.isSubmitting,
+      flight: input.flight,
     });
     return applyLock({
       task: hostActionTask(HOST_ACTION_KEYS.assignRoles),
@@ -908,15 +895,10 @@ export function createAvalonHostManagement(
     const progress = projectViewingProgress(participants, state.roleViewedSeats);
     const beginGate = createViewingBeginGate({
       ...progress,
-      submitting: input.isSubmitting,
       notViewedCopy: viewedProgressReason(progress.viewedCount, progress.totalSeats, '身份'),
     });
-    const submitBegin = () =>
-      void submit(
-        '开始游戏',
-        { type: 'avalon.game.begin' },
-        { actionKey: HOST_ACTION_KEYS.startGame },
-      );
+    const submitBegin = (actionKey: string) =>
+      void submit('开始游戏', { type: 'avalon.game.begin' }, { actionKey });
     const beginAction = buildStartGameAction({
       confirmation: {
         title: HOST_FLOW_CONFIRM.startTitle,
@@ -925,7 +907,7 @@ export function createAvalonHostManagement(
       onPress: submitBegin,
       isEnabled: beginGate.isEnabled,
       disabledReason: beginGate.disabledReason,
-      isLoading: input.isSubmitting,
+      flight: input.flight,
     });
     const hostSeat = getAvalonUserSeat(state, state.hostUserId);
     // The task is the start; until every seat viewed it is blocked by

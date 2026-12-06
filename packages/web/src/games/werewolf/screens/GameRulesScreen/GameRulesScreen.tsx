@@ -16,9 +16,11 @@ import type { ConfigFieldValue } from '@game-judge/game-engine/platform/config/c
 import { useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { DraftFieldset } from '@/components/DraftFieldset';
 import { GameSettingsSummary } from '@/components/GameSettings';
 import { PanelDialog } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { useKeyGroup } from '@/components/useKeyGroup';
 import { GameConfigForm } from '@/features/room/config/GameConfigForm';
 import { setRememberedGameConfigField } from '@/features/settings/rememberedGameConfigs';
 import { isExpectedStorageError } from '@/features/settings/services/userSettingsStorage';
@@ -59,7 +61,7 @@ interface GameRulesScreenProps {
 
 export function GameRulesScreen({ session, params, onRulesChange, dialog }: GameRulesScreenProps) {
   const [rules, setRules] = useState<GameRuleOverrides>(params.rules);
-  const { submit, isSubmitting, isEditMode, isEditAvailable } = useGameRulesSubmission({
+  const { submit, isEditMode, isEditAvailable } = useGameRulesSubmission({
     session,
     roles: params.roles,
     rules,
@@ -71,6 +73,8 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
     setRules(next);
     onRulesChange(next);
   };
+  const keys = useKeyGroup<'submit'>('游戏规则');
+  const submitKey = keys.key('submit', isEditMode ? '保存配置' : '创建房间', submit);
 
   const applyRule = (key: keyof WerewolfRules, value: ConfigFieldValue) => {
     if (typeof value !== 'boolean') {
@@ -93,17 +97,19 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
   };
 
   const fields = (
-    <GameConfigForm
-      gameType="werewolf"
-      schema={WEREWOLF_RULES_SCHEMA}
-      config={toWerewolfRules(rules)}
-      countDrafts={{}}
-      issue={null}
-      fieldRenderers={undefined}
-      onFieldChange={applyRule}
-      onCountDraftChange={rejectCountField}
-      onStepCount={rejectCountField}
-    />
+    <DraftFieldset label="规则设置" held={keys.held}>
+      <GameConfigForm
+        gameType="werewolf"
+        schema={WEREWOLF_RULES_SCHEMA}
+        config={toWerewolfRules(rules)}
+        countDrafts={{}}
+        issue={null}
+        fieldRenderers={undefined}
+        onFieldChange={applyRule}
+        onCountDraftChange={rejectCountField}
+        onStepCount={rejectCountField}
+      />
+    </DraftFieldset>
   );
   const submitControl = (
     <>
@@ -114,9 +120,8 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
       <Button
         size="lg"
         fullWidth
-        onClick={submit}
-        loading={isSubmitting}
-        disabled={!isEditAvailable}
+        {...submitKey}
+        disabled={!isEditAvailable || submitKey.disabled}
         data-testid={TESTIDS.gameRulesSubmitButton}
       >
         {isEditMode ? '保存配置' : '创建房间'}
@@ -128,9 +133,8 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
       <PanelDialog
         open={dialog.open}
         title="游戏规则"
-        onClose={() => {
-          if (!isSubmitting) dialog.onBack();
-        }}
+        // Leaving mid-save would drop the save's outcome: no close key and no Escape until it settles.
+        onClose={keys.held ? null : dialog.onBack}
         onExitComplete={dialog.onExitComplete}
         dismissOnEscape
         footer={submitControl}

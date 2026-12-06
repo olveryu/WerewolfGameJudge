@@ -23,6 +23,7 @@ export function ShareReviewModal({
   onExitComplete,
   seats,
   currentAllowedSeats,
+  isSubmitting,
   onConfirm,
   onClose,
 }: {
@@ -32,7 +33,10 @@ export function ShareReviewModal({
   readonly seats: readonly SeatInfo[];
   /** Authorized seats at open time; seeds the selection draft. */
   readonly currentAllowedSeats: readonly number[];
-  readonly onConfirm: (selectedSeats: number[]) => void | Promise<void>;
+  /** The room's single-flight submission is running (the confirm key is busy). */
+  readonly isSubmitting: boolean;
+  /** Submits the grant; the confirm key stays busy until it settles. */
+  readonly onConfirm: (selectedSeats: number[]) => Promise<void>;
   readonly onClose: () => void;
 }) {
   // Seed from the authorized set, dropping seats not offered (e.g. the host's own seat).
@@ -40,16 +44,6 @@ export function ShareReviewModal({
     const visibleSeatSet = new Set(seats.map((seat) => seat.seat));
     return currentAllowedSeats.filter((seat) => visibleSeatSet.has(seat));
   });
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const handleConfirm = async (picked: readonly number[]) => {
-    setIsSubmitting(true);
-    try {
-      await onConfirm([...picked].sort((a, b) => a - b));
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
 
   return (
     <RoomPlayerPickDialog
@@ -68,7 +62,7 @@ export function ShareReviewModal({
       }))}
       isSubmitting={isSubmitting}
       confirmLabel={(picked) => `确认${picked > 0 ? `（${picked}人）` : ''}`}
-      onConfirm={(picked) => void handleConfirm(picked)}
+      onConfirm={(picked) => onConfirm([...picked].sort((a, b) => a - b))}
       onClose={onClose}
       testIds={{
         modal: TESTIDS.shareReviewModal,

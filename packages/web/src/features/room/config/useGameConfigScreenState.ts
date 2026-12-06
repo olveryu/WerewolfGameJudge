@@ -190,7 +190,7 @@ export function useGameConfigScreenState<
       }),
   });
 
-  const submit = useCallback(() => {
+  const submit = useCallback(async (): Promise<void> => {
     if (!canEditSnapshot(session.getSnapshot())) {
       submission.rejectStaleEdit();
       return;
@@ -203,7 +203,7 @@ export function useGameConfigScreenState<
       showNoticeToast(gate.blockedTitle, gate.blockedMessage);
       return;
     }
-    submission.submit();
+    await submission.submit();
   }, [canEditSnapshot, gate, issue, session, submission]);
 
   return {
@@ -211,7 +211,6 @@ export function useGameConfigScreenState<
     countDrafts,
     issue,
     isEditMode: params.mode === 'edit',
-    isSubmitting: submission.isSubmitting,
     canSubmit: isEditAvailable && issue === null && (gate === undefined || gate.isReady),
     isEditAvailable,
     isDirty:

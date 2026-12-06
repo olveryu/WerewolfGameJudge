@@ -20,10 +20,13 @@ import { Badge } from '@/components/Badge';
 import { Button, ButtonLink } from '@/components/Button';
 import { Checkbox } from '@/components/Checkbox';
 import { DecisionDialog } from '@/components/DecisionDialog';
+import { DraftFieldset } from '@/components/DraftFieldset';
+import { confirmFirst } from '@/components/keyPress';
 import { PanelDialog } from '@/components/PanelDialog';
 import { SegmentedChoice } from '@/components/Tabs';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
+import { useKeyGroup } from '@/components/useKeyGroup';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { API_BASE_URL } from '@/config/api';
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
@@ -275,6 +278,9 @@ function AgentEditor({
   const [games, setGames] = useState<GameWordGame[]>(agent?.games ?? [...GAME_WORD_GAMES]);
   const [days, setDays] = useState<30 | 90 | 365 | undefined>(agent === undefined ? 30 : undefined);
   const [validationError, setValidationError] = useState('');
+  // The form element as state (a callback ref): the submit callback reads its fields.
+  const [form, setForm] = useState<HTMLFormElement | null>(null);
+  const keys = useKeyGroup<'save'>('Agent 授权表单');
   const save = useSubmissionCommand(async (input: WordSubmissionAgentUpdate) => {
     if (agent === undefined) {
       const issued = await wordSubmissionsApi.createAgent(
@@ -286,6 +292,26 @@ function AgentEditor({
       onSaved();
     }
   });
+  const submit = keys.form('save', '保存 Agent 授权', async () => {
+    if (form === null) throw new Error('[FAIL-FAST] Agent 授权表单: submitted without its form');
+    const data = new FormData(form);
+    const result = wordSubmissionAgentUpdateSchema.safeParse({
+      name: data.get('name'),
+      description: data.get('description'),
+      games,
+      ...(days === undefined ? {} : { expiresInDays: days }),
+      dailyQuota: Number(data.get('dailyQuota')),
+      pendingQuota: Number(data.get('pendingQuota')),
+    });
+    if (!result.success) {
+      setValidationError(result.error.issues.map((issue) => issue.message).join('；'));
+      return;
+    }
+    setValidationError('');
+    // A failure is shown in place (`save.error`); the mutation already reported it.
+    await save.mutateAsync(result.data);
+  });
+  const saving = keys.held;
   return (
     <PanelDialog
       open={open}
@@ -293,52 +319,37 @@ function AgentEditor({
       title={agent === undefined ? '新建 Agent 授权' : '修改 Agent 授权'}
       closeLabel="关闭授权表单"
       dismissOnEscape
-      onClose={save.isPending ? null : onClose}
+      onClose={saving ? null : onClose}
       footer={
         <div className="admin-panel-actions">
-          <Button variant="secondary" disabled={save.isPending} onClick={onClose}>
+          <Button variant="secondary" {...keys.step(onClose)}>
             取消
           </Button>
-          <Button type="submit" form={formId} loading={save.isPending}>
-            {save.isPending ? '正在保存…' : agent === undefined ? '创建并显示凭证' : '保存授权参数'}
+          <Button type="submit" form={formId} {...submit.state}>
+            {submit.state.loading
+              ? '正在保存…'
+              : agent === undefined
+                ? '创建并显示凭证'
+                : '保存授权参数'}
           </Button>
         </div>
       }
     >
-      <form
-        id={formId}
-        className="admin-submission-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const data = new FormData(event.currentTarget);
-          const result = wordSubmissionAgentUpdateSchema.safeParse({
-            name: data.get('name'),
-            description: data.get('description'),
-            games,
-            ...(days === undefined ? {} : { expiresInDays: days }),
-            dailyQuota: Number(data.get('dailyQuota')),
-            pendingQuota: Number(data.get('pendingQuota')),
-          });
-          if (!result.success) {
-            setValidationError(result.error.issues.map((issue) => issue.message).join('；'));
-            return;
-          }
-          setValidationError('');
-          save.mutate(result.data);
-        }}
-      >
-        <AuthorizationFields agent={agent} games={games} onGamesChange={setGames} />
-        <fieldset>
-          <legend>有效期</legend>
-          <SegmentedChoice
-            label="凭证有效期"
-            value={days === undefined ? KEEP_EXPIRY : String(days)}
-            options={agent === undefined ? EXPIRY_DAYS : [KEEP_EXPIRY_OPTION, ...EXPIRY_DAYS]}
-            onValueChange={(value) =>
-              setDays(EXPIRY_DAYS.find((option) => option.value === value)?.days)
-            }
-          />
-        </fieldset>
+      <form id={formId} className="admin-submission-form" ref={setForm} onSubmit={submit.onSubmit}>
+        <DraftFieldset label="授权参数" held={keys.held}>
+          <AuthorizationFields agent={agent} games={games} onGamesChange={setGames} />
+          <fieldset>
+            <legend>有效期</legend>
+            <SegmentedChoice
+              label="凭证有效期"
+              value={days === undefined ? KEEP_EXPIRY : String(days)}
+              options={agent === undefined ? EXPIRY_DAYS : [KEEP_EXPIRY_OPTION, ...EXPIRY_DAYS]}
+              onValueChange={(value) =>
+                setDays(EXPIRY_DAYS.find((option) => option.value === value)?.days)
+              }
+            />
+          </fieldset>
+        </DraftFieldset>
         {agent !== undefined && (
           <p className="admin-submission-note">
             保存不更换凭证、不重置已用额度；选择天数将从保存时间重新计算现有凭证的有效期。
@@ -457,15 +468,42 @@ function AgentDetails({
     await wordSubmissionsApi.deleteAgent(agent.id);
     onClose();
   });
-  const busy = update.isPending || rotate.isPending || remove.isPending;
-  function confirmRevoke() {
-    showAlert('撤销授权', `永久撤销 ${agent.name} 的请求权限，已有批次和审核记录仍保留。`, {
-      kind: 'confirm',
-      danger: true,
-      confirm: { label: '撤销', onPress: () => update.mutate('revoked') },
-      dismiss: CANCEL_KEY,
-    });
-  }
+  // Each request shows its failure in place (the mutation's `error`, reported by the mutation).
+  const keys = useKeyGroup<'toggle' | 'rotate' | 'revoke' | 'delete'>('Agent 授权详情');
+  const busy = keys.held;
+  const toggleKey = keys.key('toggle', '暂停/恢复投稿权限', () =>
+    update.mutateAsync(agent.status === 'paused' ? 'active' : 'paused'),
+  );
+  // The confirming card closes on its press; the entry key carries the request from there.
+  const rotateKey = confirmFirst(
+    keys.key('rotate', '更换凭证', () => rotate.mutateAsync()),
+    (confirmed) =>
+      showAlert('更换凭证', '旧凭证立即失效，新凭证有效期为 30 天。Agent 身份及额度不会重置。', {
+        kind: 'confirm',
+        confirm: { label: '更换并显示新凭证', onPress: confirmed },
+        dismiss: CANCEL_KEY,
+      }),
+  );
+  const revokeKey = confirmFirst(
+    keys.key('revoke', '撤销授权', () => update.mutateAsync('revoked')),
+    (confirmed) =>
+      showAlert('撤销授权', `永久撤销 ${agent.name} 的请求权限，已有批次和审核记录仍保留。`, {
+        kind: 'confirm',
+        danger: true,
+        confirm: { label: '撤销', onPress: confirmed },
+        dismiss: CANCEL_KEY,
+      }),
+  );
+  const deleteKey = confirmFirst(
+    keys.key('delete', '删除授权', () => remove.mutateAsync()),
+    (confirmed) =>
+      showAlert('删除授权', `将 ${agent.name} 从授权列表移除，已有投稿和审核历史保留。`, {
+        kind: 'confirm',
+        danger: true,
+        confirm: { label: '删除', onPress: confirmed },
+        dismiss: CANCEL_KEY,
+      }),
+  );
   return (
     <PanelDialog
       open={open}
@@ -478,27 +516,14 @@ function AgentDetails({
         <div className="admin-panel-actions">
           {agent.status !== 'revoked' && (
             <>
-              <Button variant="danger-outline" disabled={busy} onClick={confirmRevoke}>
+              <Button variant="danger-outline" {...revokeKey}>
                 撤销授权…
               </Button>
-              <Button disabled={busy} onClick={onEdit}>
-                修改授权参数
-              </Button>
+              <Button {...keys.step(onEdit)}>修改授权参数</Button>
             </>
           )}
           {agent.status === 'revoked' && (
-            <Button
-              variant="danger-outline"
-              disabled={busy}
-              onClick={() =>
-                showAlert('删除授权', `将 ${agent.name} 从授权列表移除，已有投稿和审核历史保留。`, {
-                  kind: 'confirm',
-                  danger: true,
-                  confirm: { label: '删除', onPress: () => remove.mutate() },
-                  dismiss: CANCEL_KEY,
-                })
-              }
-            >
+            <Button variant="danger-outline" {...deleteKey}>
               删除授权…
             </Button>
           )}
@@ -529,33 +554,10 @@ function AgentDetails({
       </dl>
       {agent.status !== 'revoked' && (
         <div className="admin-submission-actions">
-          <Button
-            variant="secondary"
-            loading={update.isPending}
-            disabled={rotate.isPending || remove.isPending}
-            onClick={() => update.mutate(agent.status === 'paused' ? 'active' : 'paused')}
-          >
+          <Button variant="secondary" {...toggleKey}>
             {agent.status === 'paused' ? '恢复投稿权限' : '暂停投稿权限'}
           </Button>
-          <Button
-            variant="secondary"
-            loading={rotate.isPending}
-            disabled={update.isPending || remove.isPending}
-            onClick={() =>
-              showAlert(
-                '更换凭证',
-                '旧凭证立即失效，新凭证有效期为 30 天。Agent 身份及额度不会重置。',
-                {
-                  kind: 'confirm',
-                  confirm: {
-                    label: '更换并显示新凭证',
-                    onPress: () => rotate.mutate(),
-                  },
-                  dismiss: CANCEL_KEY,
-                },
-              )
-            }
-          >
+          <Button variant="secondary" {...rotateKey}>
             更换凭证…
           </Button>
         </div>
@@ -576,6 +578,7 @@ function OneTimeCredential({
   onClose,
 }: DialogPresence & { issued: IssuedCredential; onClose: () => void }) {
   const [feedback, setFeedback] = useState('');
+  const keys = useKeyGroup<'copy'>('一次性凭证');
   async function copy() {
     try {
       await navigator.clipboard.writeText(issued.token);
@@ -606,7 +609,7 @@ function OneTimeCredential({
         完整投稿凭证
         <TextArea readOnly rows={3} value={issued.token} />
       </label>
-      <Button variant="soft" onClick={() => void copy()}>
+      <Button variant="soft" {...keys.key('copy', '复制凭证', copy)}>
         复制凭证
       </Button>
       <p className="admin-submission-note">只交给对应 Agent。不要放进公开仓库、截图或共享聊天。</p>

@@ -1,4 +1,5 @@
 import type { IoniconName } from '@/components/icons/IonIcon';
+import { resolveKeyPressState } from '@/components/keyPress';
 
 import type { RoomLookupSlot } from './roomLookupSlot';
 
@@ -16,17 +17,63 @@ export const ACTION_UNAVAILABLE_FALLBACK_REASON = '当前暂不可用';
 
 export const COMMAND_IN_FLIGHT_REASON = '有操作正在提交，请稍候';
 
+/**
+ * What a command-backed action does when no command is in flight: when ready, `onPress` is handed
+ * the action's `key` as the `actionKey` it submits with (one source, so the submission always
+ * names the key that started it and that key shows busy).
+ */
+export type RoomCommandIdleState =
+  | { readonly kind: 'ready'; readonly onPress: (actionKey: string) => void }
+  | Exclude<RoomActionState, { readonly kind: 'ready' }>;
+
 /** Resolves the shared single-flight state for one command-backed action. */
 export function resolveCommandActionState(input: {
   readonly key: string;
   readonly isSubmitting: boolean;
   readonly pendingActionKey: string | null;
-  readonly whenIdle: RoomActionState;
+  readonly whenIdle: RoomCommandIdleState;
 }): RoomActionState {
-  if (!input.isSubmitting) return input.whenIdle;
-  return input.pendingActionKey === input.key
-    ? { kind: 'busy' }
-    : { kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON };
+  const press = resolveKeyPressState(
+    { inFlight: input.isSubmitting, pendingKey: input.pendingActionKey },
+    input.key,
+  );
+  if (press.loading) return { kind: 'busy' };
+  if (press.disabled) return { kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON };
+  const { whenIdle } = input;
+  if (whenIdle.kind !== 'ready') return whenIdle;
+  return { kind: 'ready', onPress: () => whenIdle.onPress(input.key) };
+}
+
+/*
+ * A room key's state comes from one of three declarations, so each key says what it is and the
+ * model is the only owner of the room's single flight (docs/room-action-zone-design.md §4.3):
+ * - `resolveCommandActionState`: the key submits a room command under its own key — busy while
+ *   that command runs, blocked while another does;
+ * - `resolveHeldOpenerState`: the key opens a surface whose own keys submit — held while any
+ *   command runs;
+ * - `viewActionState`: the key submits nothing — no command ever holds it.
+ * Production code never writes a bare `{ kind: 'ready' }` key state (ESLint
+ * ROOM_KEY_STATE_SELECTORS), so a command key cannot skip the flight by omission.
+ */
+
+/** The state of a key that submits nothing (it opens a dialog, a page or a panel): always ready. */
+export function viewActionState(onPress: () => void): RoomActionState {
+  return { kind: 'ready', onPress };
+}
+
+/**
+ * The state of a key that only opens a surface — it submits nothing under its own key, so it is
+ * never busy — and that its game holds while any room command runs (a private view whose
+ * acknowledgement is a command, a picker opened mid-step): blocked with the in-flight reason, else
+ * ready.
+ */
+export function resolveHeldOpenerState(
+  isSubmitting: boolean,
+  onPress: () => void,
+): RoomActionState {
+  return isSubmitting
+    ? { kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON }
+    : { kind: 'ready', onPress };
 }
 
 /**

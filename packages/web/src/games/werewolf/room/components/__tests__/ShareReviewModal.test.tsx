@@ -13,6 +13,7 @@ describe('ShareReviewModal', () => {
     const onConfirm = vi.fn();
     render(
       <ShareReviewModal
+        isSubmitting={false}
         open
         onExitComplete={() => undefined}
         seats={SEATS}
@@ -31,6 +32,7 @@ describe('ShareReviewModal', () => {
     const onConfirm = vi.fn();
     const view = render(
       <ShareReviewModal
+        isSubmitting={false}
         open
         onExitComplete={() => undefined}
         seats={SEATS}
@@ -46,6 +48,7 @@ describe('ShareReviewModal', () => {
     // A room snapshot re-render hands down new arrays with the same content.
     view.rerender(
       <ShareReviewModal
+        isSubmitting={false}
         open
         onExitComplete={() => undefined}
         seats={SEATS.map((seat) => ({ ...seat }))}

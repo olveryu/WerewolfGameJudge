@@ -30,6 +30,7 @@ import {
   HOST_FLOW_CONFIRM,
   hostActionTask,
   hostMovesTask,
+  type RoomCommandFlight,
   seatShortageReason,
 } from '@/features/room/model/hostManagementActions';
 import type { RoomHostAction } from '@/features/room/model/RoomAction';
@@ -156,8 +157,6 @@ export interface DecryptoRoomShellModelInput extends Omit<
   readonly onProfileClose: () => void;
   readonly onProfileLeaveSeat: () => void;
   readonly isLobby: boolean;
-  readonly isSubmitting: boolean;
-  readonly pendingActionKey: string | null;
   readonly releaseBot: () => void;
   /** 本局复盘入口（平台 useRoomReview）；没有可复盘的对局时为 null。 */
   readonly review: RoomReviewEntry | null;
@@ -169,7 +168,8 @@ export interface DecryptoHostManagementInput {
     RoomCapabilities,
     'canConfigureGame' | 'canFillBots' | 'canClearSeats' | 'canShareRoom'
   >;
-  readonly isSubmitting: boolean;
+  /** The room's command in flight: every host command key reads it (busy / blocked / idle). */
+  readonly flight: RoomCommandFlight;
   readonly submit: (
     label: string,
     command: DecryptoCommand,
@@ -197,14 +197,13 @@ function buildDecryptoRestartAction(input: DecryptoHostManagementInput): RoomHos
       tone: 'danger',
       confirmLabel: '重新开始',
     },
-    onPress: () =>
+    onPress: (actionKey) =>
       void input.submit(
         '重新开始',
         { type: 'decrypto.game.restart', gameSequence: state.gameSequence, wasEnded },
-        { actionKey: HOST_ACTION_KEYS.restart },
+        { actionKey },
       ),
-    isEnabled: !input.isSubmitting,
-    isLoading: input.isSubmitting,
+    flight: input.flight,
   });
 }
 
@@ -218,27 +217,27 @@ export function createDecryptoHostManagement(
   if (capabilities.canConfigureGame.isAllowed)
     roomActions.push(buildRoomConfigAction({ onPress: capabilities.canConfigureGame.execute }));
   if (capabilities.canFillBots.isAllowed)
-    roomActions.push(buildFillBotsAction({ onPress: capabilities.canFillBots.execute }));
+    roomActions.push(
+      buildFillBotsAction({ onPress: capabilities.canFillBots.execute, flight: input.flight }),
+    );
   if (capabilities.canClearSeats.isAllowed)
-    roomActions.push(buildClearSeatsAction({ onPress: capabilities.canClearSeats.execute }));
+    roomActions.push(
+      buildClearSeatsAction({ onPress: capabilities.canClearSeats.execute, flight: input.flight }),
+    );
   const occupiedSeatCount = getDecryptoOccupiedSeatCount(state);
   if (state.phase.kind === 'lobby') {
     const canStart = occupiedSeatCount === state.config.numberOfPlayers;
     const startDisabledReason = canStart
       ? null
       : seatShortageReason(state.config.numberOfPlayers, occupiedSeatCount);
-    const submitStart = () =>
-      void input.submit(
-        '开始游戏',
-        { type: 'decrypto.game.begin' },
-        { actionKey: HOST_ACTION_KEYS.startGame },
-      );
+    const submitStart = (actionKey: string) =>
+      void input.submit('开始游戏', { type: 'decrypto.game.begin' }, { actionKey });
     const startAction = buildStartGameAction({
       confirmation: { title: HOST_FLOW_CONFIRM.startTitle, body: '将开始本局对局' },
       onPress: submitStart,
-      isEnabled: !input.isSubmitting && canStart,
+      isEnabled: canStart,
       disabledReason: startDisabledReason,
-      isLoading: input.isSubmitting,
+      flight: input.flight,
     });
     return {
       task: hostActionTask(HOST_ACTION_KEYS.startGame),

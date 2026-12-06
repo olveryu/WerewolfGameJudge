@@ -7,10 +7,13 @@ import { useParams } from 'react-router';
 import { Avatar } from '@/components/avatar/Avatar';
 import { makeBuiltinAvatarUrl } from '@/components/avatar/avatarSources';
 import { Button } from '@/components/Button';
+import { DraftFieldset } from '@/components/DraftFieldset';
 import { InfoSheet } from '@/components/InfoSheet';
+import type { KeyPress } from '@/components/keyPress';
 import { ScreenHeader, useScreenBack } from '@/components/ScreenHeader';
 import { Spinner } from '@/components/Spinner';
 import { TabPanel, Tabs } from '@/components/Tabs';
+import { useKeyGroup } from '@/components/useKeyGroup';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { rarityStarLabel } from '@/config/rarityVisual';
 import { useAuthContext, type User } from '@/contexts/AuthContext';
@@ -83,10 +86,11 @@ interface AppearanceEditorProps {
   readonly user: User | null;
   readonly unlockedIds: readonly string[];
   readonly isRefreshError: boolean;
-  readonly retry: () => void;
+  /** Re-reads the collection after a failed background refresh. */
+  readonly retryKey: KeyPress;
 }
 
-function AppearanceEditor({ user, unlockedIds, isRefreshError, retry }: AppearanceEditorProps) {
+function AppearanceEditor({ user, unlockedIds, isRefreshError, retryKey }: AppearanceEditorProps) {
   const productUi = use(loadClientProductUi());
   const { refreshUser } = useAuthContext();
   const updateProfile = useUpdateProfile();
@@ -108,13 +112,16 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, retry }: Appearan
   const scrollRootRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const userId = user?.id ?? GUEST_USER_ID;
+  const keys = useKeyGroup<'upload' | 'equip' | 'confirm'>('形象');
+  // The upload starts from the file picker's change, not from the cell's press.
+  const uploadKey = keys.state('upload');
 
   const pickFile = (event: ChangeEvent<HTMLInputElement>) => {
     const input = event.currentTarget;
     const file = input.files?.[0];
     // Reset so picking the same file again still fires `change`.
     input.value = '';
-    if (file !== undefined) void save.handleUpload(file);
+    if (file !== undefined) keys.key('upload', '上传头像', () => save.handleUpload(file)).onClick();
   };
 
   return (
@@ -126,15 +133,14 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, retry }: Appearan
           onValueChange={(value) => state.handleChangeTab(parseCosmeticTab(value))}
         >
           <div className="appearance-top">
-            {isRefreshError && <Button onClick={retry}>藏品刷新失败，重试</Button>}
+            {isRefreshError && <Button {...retryKey}>藏品刷新失败，重试</Button>}
             {state.activeTab === 'effect' ? (
               <PetHeroPreview
                 state={state}
                 userId={userId}
                 sceneHostRef={sceneHostRef}
                 scrollRootRef={scrollRootRef}
-                saving={save.saving}
-                onEquip={() => void save.handleEquipPet()}
+                equipKey={keys.key('equip', '装备宠物', save.handleEquipPet)}
                 onEquipUnavailable={save.handleEquipPetUnavailable}
               />
             ) : (
@@ -151,14 +157,23 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, retry }: Appearan
           </div>
           <TabPanel value={state.activeTab} fill>
             <div className="appearance-panel">
-              <AppearancePickerGrid
-                state={state}
-                productUi={productUi}
-                userId={userId}
-                sceneHostRef={sceneHostRef}
-                scrollRootRef={scrollRootRef}
-                onUpload={() => fileInputRef.current?.click()}
-              />
+              {/* The picks are the draft 确认使用 and 装备宠物 submit. The upload cell sits inside the
+                  grid and must keep its focus while its own upload runs, so an upload does not
+                  freeze the grid; a pick made meanwhile is left behind when the upload saves. */}
+              <DraftFieldset
+                label="外观选择"
+                held={keys.pending === 'confirm' || keys.pending === 'equip'}
+              >
+                <AppearancePickerGrid
+                  state={state}
+                  productUi={productUi}
+                  userId={userId}
+                  sceneHostRef={sceneHostRef}
+                  scrollRootRef={scrollRootRef}
+                  uploadKey={uploadKey}
+                  onUpload={() => fileInputRef.current?.click()}
+                />
+              </DraftFieldset>
             </div>
           </TabPanel>
         </Tabs>
@@ -173,9 +188,8 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, retry }: Appearan
           <AppearanceFooter
             readOnly={state.readOnly}
             hasSelection={state.hasSelection}
-            saving={save.saving}
             hasUser={user !== null}
-            onConfirm={() => void save.handleConfirm()}
+            confirmKey={keys.key('confirm', '确认使用', save.handleConfirm)}
             onConfirmUnavailable={save.handleConfirmUnavailable}
             onUpgrade={goBack}
           />
@@ -202,13 +216,13 @@ function AppearanceSession() {
   const { user } = useAuthContext();
   const stats = useUserStatsQuery();
   const readOnly = user === null || user.isAnonymous;
+  const keys = useKeyGroup<'retry'>('藏品');
+  const retryKey = keys.key('retry', '重试加载藏品', () => stats.refetch());
   if (!readOnly && stats.data === undefined) {
     return stats.isError ? (
       <div className="appearance-query-status">
         <p role="alert">藏品加载失败</p>
-        <Button loading={stats.isFetching} onClick={() => void stats.refetch()}>
-          重试
-        </Button>
+        <Button {...retryKey}>重试</Button>
       </div>
     ) : (
       <div className="appearance-query-status">
@@ -228,7 +242,7 @@ function AppearanceSession() {
         user={user}
         unlockedIds={stats.data?.unlockedItems ?? []}
         isRefreshError={stats.isError}
-        retry={() => void stats.refetch()}
+        retryKey={retryKey}
       />
     </Suspense>
   );

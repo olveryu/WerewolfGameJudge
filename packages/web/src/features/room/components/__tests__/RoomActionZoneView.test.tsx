@@ -136,8 +136,7 @@ describe('RoomActionZone', () => {
             isResult: true,
             title: '查验结果',
             text: '3号是好人',
-            isSubmitting: false,
-            onAcknowledge: vi.fn(),
+            acknowledgeKey: { loading: false, disabled: false, onClick: vi.fn() },
           },
           lookups,
         }}
@@ -239,8 +238,7 @@ describe('RoomActionZone', () => {
             isResult: true,
             title: '查验结果',
             text: '5号是好人',
-            isSubmitting: false,
-            onAcknowledge: acknowledge,
+            acknowledgeKey: { loading: false, disabled: false, onClick: acknowledge },
           },
         }}
       />,
@@ -248,6 +246,64 @@ describe('RoomActionZone', () => {
     expect(screen.getByRole('heading', { name: '5号是好人' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '知道了' }));
     expect(acknowledge).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a notice’s key focused and unpressable while its own acknowledgement runs', () => {
+    const acknowledge = vi.fn();
+    render(
+      <Zone
+        model={{
+          kind: 'interaction',
+          lookups: [],
+          interaction: {
+            kind: 'notice',
+            portrait: null,
+            isResult: true,
+            title: '查验结果',
+            text: '5号是好人',
+            acknowledgeKey: { loading: true, disabled: false, onClick: acknowledge },
+          },
+        }}
+      />,
+    );
+    const key = screen.getByRole('button', { name: '知道了' });
+    key.focus();
+    expect(key).toHaveAttribute('aria-busy', 'true');
+    expect(key).toHaveAttribute('aria-disabled', 'true');
+    expect(key).not.toBeDisabled();
+    fireEvent.click(key);
+    expect(acknowledge).not.toHaveBeenCalled();
+    expect(key).toHaveFocus();
+  });
+
+  it('holds a confirm’s cancel and confirm while its command runs, without pressing either', () => {
+    const cancel = vi.fn();
+    const confirm = vi.fn();
+    render(
+      <Zone
+        model={{
+          kind: 'interaction',
+          lookups: [],
+          interaction: {
+            kind: 'confirm',
+            portrait: null,
+            context: '刺杀',
+            title: '指认5号为梅林？',
+            body: null,
+            tone: 'default',
+            confirmLabel: '确认指认',
+            confirmKey: { loading: true, disabled: false, onClick: confirm },
+            onCancel: cancel,
+          },
+        }}
+      />,
+    );
+    const confirmKey = screen.getByRole('button', { name: '确认指认' });
+    expect(confirmKey).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(confirmKey);
+    fireEvent.click(confirmKey);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: '取消' })).toBeDisabled();
   });
 
   it('keeps the confirm key of a variable pick unavailable below the minimum', () => {
@@ -351,9 +407,8 @@ describe('RoomActionZone step portrait', () => {
         body: null,
         tone: 'default',
         confirmLabel: '确认查验',
-        isSubmitting,
+        confirmKey: { loading: isSubmitting, disabled: false, onClick: vi.fn() },
         onCancel: vi.fn(),
-        onConfirm: vi.fn(),
       },
     });
     const { container, rerender } = render(<Zone model={confirm(false)} />);
@@ -372,8 +427,7 @@ describe('RoomActionZone step portrait', () => {
         isResult,
         title: '查验结果',
         text: '5号是好人',
-        isSubmitting: false,
-        onAcknowledge: vi.fn(),
+        acknowledgeKey: { loading: false, disabled: false, onClick: vi.fn() },
       },
     });
     const result = render(<Zone model={notice(true)} />);
@@ -526,6 +580,29 @@ describe('RoomMenuSheet', () => {
     );
     const row = screen.getByRole('button', { name: /重新开始/ });
     expect(row).toHaveAccessibleDescription('语音播报中，请稍候');
+    // Focusable with its reason (aria-disabled), never natively disabled.
+    expect(row).toHaveAttribute('aria-disabled', 'true');
+    expect(row).not.toBeDisabled();
+    row.focus();
+    expect(row).toHaveFocus();
+    fireEvent.click(row);
+    expect(close).not.toHaveBeenCalled();
+    expect(press).not.toHaveBeenCalled();
+  });
+
+  it('keeps a row busy and focused while its own command runs, swallowing presses', () => {
+    const close = vi.fn();
+    render(
+      <RoomMenuSheet
+        open
+        onClose={close}
+        menu={menu([menuRow('重新开始', { state: { kind: 'busy' } })])}
+      />,
+    );
+    const row = screen.getByRole('button', { name: /重新开始/ });
+    expect(row).toHaveAttribute('aria-busy', 'true');
+    expect(row).toHaveAttribute('aria-disabled', 'true');
+    expect(row).not.toBeDisabled();
     fireEvent.click(row);
     expect(close).not.toHaveBeenCalled();
     expect(press).not.toHaveBeenCalled();

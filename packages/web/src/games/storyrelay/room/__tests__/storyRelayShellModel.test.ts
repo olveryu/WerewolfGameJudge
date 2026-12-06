@@ -106,11 +106,9 @@ function shellFor(
 ): RoomShellModel {
   return createStoryRelayRoomShellModel({
     roomCode: state.roomCode,
-    isSubmitting: false,
-    pendingActionKey: null,
     viewer,
     capabilities: capabilities(),
-    onBack: vi.fn(),
+    onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
     onTitleLongPress: vi.fn(),
     user: { id: viewer.userId, avatarUrl: null },
@@ -147,11 +145,9 @@ describe('createStoryRelayRoomShellModel', () => {
     const onSeatPress = vi.fn();
     const model = createStoryRelayRoomShellModel({
       roomCode: '1234',
-      isSubmitting: false,
-      pendingActionKey: null,
       viewer: { userId: 'host', isHost: true, seat: 0 },
       capabilities: caps,
-      onBack: vi.fn(),
+      onBack: vi.fn<() => void>(),
       onTitlePress: vi.fn(),
       onTitleLongPress: vi.fn(),
       user: { id: 'host', avatarUrl: null },
@@ -200,11 +196,9 @@ describe('createStoryRelayRoomShellModel', () => {
 
     const endedModel = createStoryRelayRoomShellModel({
       roomCode: '1234',
-      isSubmitting: false,
-      pendingActionKey: null,
       viewer: { userId: 'host', isHost: true, seat: 0 },
       capabilities: caps,
-      onBack: vi.fn(),
+      onBack: vi.fn<() => void>(),
       onTitlePress: vi.fn(),
       onTitleLongPress: vi.fn(),
       user: { id: 'host', avatarUrl: null },
@@ -238,11 +232,9 @@ describe('createStoryRelayRoomShellModel', () => {
     const state = lobbyState(false);
     const model = createStoryRelayRoomShellModel({
       roomCode: '1234',
-      isSubmitting: false,
-      pendingActionKey: null,
       viewer: { userId: 'u1', isHost: false, seat: 0 },
       capabilities: capabilities(),
-      onBack: vi.fn(),
+      onBack: vi.fn<() => void>(),
       onTitlePress: vi.fn(),
       onTitleLongPress: vi.fn(),
       user: { id: 'u1', avatarUrl: null },
@@ -314,7 +306,7 @@ describe('createStoryRelayRoomShellModel', () => {
       const hostManagement = createStoryRelayHostManagement({
         state,
         capabilities: capabilities(),
-        isSubmitting: false,
+        flight: { isSubmitting: false, pendingActionKey: null },
         submit: vi.fn(),
       });
       expect(hostManagement.task).toBeNull();

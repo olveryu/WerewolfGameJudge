@@ -1,7 +1,7 @@
 import './RoomsPage.css';
 
 /** Compact room directory; participants are requested only after an explicit expansion. */
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router';
 
 import { Button } from '@/components/Button';
@@ -39,6 +39,7 @@ export function RoomsPage() {
   const query = useQuery({
     ...adminQueryOptions('rooms', page, (signal) => fetchRooms({ page }, signal)),
     enabled: validPage,
+    placeholderData: keepPreviousData,
   });
   function change(key: string, value: string) {
     const next = new URLSearchParams(parameters);
@@ -159,7 +160,7 @@ export function RoomsPage() {
                   <CursorPager
                     page={page}
                     hasNext={page * data.limit < data.total}
-                    disabled={query.isFetching}
+                    paging={query.isPlaceholderData}
                     hint={`共 ${data.total} 个房间 · 恢复失败仅在当前页内置顶`}
                     onPrevious={() => change('page', String(page - 1))}
                     onNext={() => change('page', String(page + 1))}

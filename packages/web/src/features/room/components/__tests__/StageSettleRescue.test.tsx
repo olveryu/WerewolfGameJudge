@@ -18,8 +18,7 @@ function renderRescue(overrides: Partial<ComponentProps<typeof StageSettleRescue
       remainingSeconds={0}
       isOverdue
       isHost
-      isRetrying={false}
-      onRetry={onRetry}
+      retryKey={{ loading: false, disabled: false, onClick: onRetry }}
       waitingLabel="等待推进…"
       {...overrides}
     />,
@@ -47,6 +46,35 @@ describe('StageSettleRescue', () => {
     expect(retry.textContent).toBe('重试收稿');
     fireEvent.click(retry);
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the retry busy while its command runs and holds it while another one does', () => {
+    const onRetry = vi.fn();
+    const view = render(
+      <StageSettleRescue
+        remainingSeconds={0}
+        isOverdue
+        isHost
+        retryKey={{ loading: true, disabled: false, onClick: onRetry }}
+        waitingLabel="等待推进…"
+      />,
+    );
+    const retry = screen.getByTestId(TESTIDS.stageSettleRescueRetryButton);
+    expect(retry).toHaveAttribute('aria-busy', 'true');
+    expect(retry).toHaveAttribute('aria-disabled', 'true');
+    expect(retry).not.toBeDisabled();
+    fireEvent.click(retry);
+    expect(onRetry).not.toHaveBeenCalled();
+    view.rerender(
+      <StageSettleRescue
+        remainingSeconds={0}
+        isOverdue
+        isHost
+        retryKey={{ loading: false, disabled: true, onClick: onRetry }}
+        waitingLabel="等待推进…"
+      />,
+    );
+    expect(screen.getByTestId(TESTIDS.stageSettleRescueRetryButton)).toBeDisabled();
   });
 
   it('shows non-hosts the waiting-for-host hint and no button once overdue', () => {

@@ -270,6 +270,7 @@ mock 里并排做了五个方案：A 现行手牌、B 10 月版（座位直点 +
 - 查阅栏顺序固定 身份 → 记录 → 复盘 → 玩法，缺的格不占位，一行等分（1–4 格），ghost 中号带图标。房主的记录格排在玩家记录格之前（「昨夜信息｜警长详情」），房主终局最多 4 格（身份、复盘各一格，记录格房主与玩家各一格）；「玩法」只在开局前出现，那时没有身份、记录与复盘。同一 slot 出现两次（记录格按归属分开算，未结算的记录也算）、超过 4 格（`LOOKUP_BAR_MAX_CELLS`）、查阅键缺图标都抛 `InvariantError`。
 - 查阅格只写不超过 4 个字的短名（`LookupCellLabel`，编译期检查）；接管座位时的座位号等补充只跟在读屏名的短名之后（「查看词卡（12号）」，`lookupAccessibleName`），可见文字始终是读屏名的开头（WCAG 2.5.3 Label in Name），格内不加说明文字。
 - 记录键只在本局有公开结算记录后出现：`recordSlot(hasSettledRecord)` 的参数类型必填，由游戏声明（狼人杀竞选有已结算的一轮投票或竞选结束 `hasSheriffSettledRecord`（§14.4）、阿瓦隆首条组队提案结算、秘密希特勒首届政府结算）。三家「记录面板开着时记录消失就关上」共用 `useRoundRecordPanel`，它与狼人杀警长投票弹窗同建在 `useGatedPanel` 上：门关着时没有打开它的键，此时调用 open 是投影 bug，抛房间不变量错误（带游戏、阶段与键）。
+- 房主记录格的按法由 `RoomHostPress` 声明，键状态只由 `buildHostPressAction`（`hostManagementActions.ts`）一处推出：`view` 只打开面板，不提交，别的命令在途也照样可按；`command` 也先打开内容，查看后的确认作为房间命令在本键（它的 `actionKey`）上提交——狼人杀「昨夜信息」首次查看时先显示昨夜信息，按「知道了」才提交确认（`useRoomModals.ts`）；命令态经 `resolveCommandActionState` 读房间单飞状态，在途时本格忙、其余命令键挡住（docs/DESIGN.md「按键」）。确认之后它是 `view`。同一按法也用于不住记录格的「查看昨夜死讯」。行动区、查阅栏、菜单照 model 给的状态画键，不再套一次单飞（下面 §6.3 第 8 条）。
 - 锁住的复盘（狼人杀入座者未获授权、房主未读昨夜信息或未授权）沿用 main 的锁图标＋变淡（`aria-disabled`），按下给原因。
 - 菜单里不出现行动区持有的查阅键；「玩法」开局后不交给行动区，回菜单「手册」第一行；攻略、笔记等不带 slot，留菜单。
 
@@ -764,7 +765,7 @@ export interface RoomShellModel {
    - 键的角色：`category === 'danger'` → `danger-entry`；其余按上面声明。玩家段有主键时房主段主键降为次键。
 6. 组查阅栏：玩家行动与房主清单里（不在本步任务中的）带 `slot` 的动作；记录格在 `hasSettledRecord` 为 false 时不显示；按 slot 排序后一行（§4.3）。分组里不许出现带 slot 的动作（`player-group-lookup` 不变量）。所有带 slot 的动作（显示与否）都算行动区所有，菜单不列。
 7. 三段都没有键、没有消息，且 `seatHint` 为 null → `absent`。
-8. 命令在途（`isSubmitting`）：用现有的 `resolveCommandActionState` 处理每个键的状态。
+8. 命令在途：两个投影不读单飞，原样使用每个键在 model 里声明的状态。单飞只有 model 一处持有：每个键按它是什么从 `RoomAction.ts` 取状态——提交命令的键用 `resolveCommandActionState`（本键在途忙、别的在途挡住），打开一个其中有提交键的界面、由游戏决定在途时等待的键用 `resolveHeldOpenerState`（在途挡住），什么都不提交的键用 `viewActionState`（永不被挡）。生产代码不许把键的 `state` 写成裸 `{ kind: 'ready' }`（ESLint `ROOM_KEY_STATE_SELECTORS`），漏读单飞的命令键因此在 lint 时就报错。
 9. 校验（构造错误抛 `InvariantError`，带游戏、阶段、步骤、规则名和相关 key）：键 id 重复；不可用原因是空字符串；`group.actions` 少于两个；分组 key 与行动 key 冲突；房主分组引用了不存在的操作。
 
 **`buildRoomMenu(input)`：** 按 §4.2 的表生成分区。

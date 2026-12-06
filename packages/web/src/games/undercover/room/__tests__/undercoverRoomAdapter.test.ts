@@ -10,6 +10,11 @@ import {
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { act, renderHook } from '@testing-library/react';
 
+import {
+  HOST_ACTION_KEYS,
+  type RoomCommandFlight,
+} from '@/features/room/model/hostManagementActions';
+import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
 import { createBotTakeoverCapability } from '@/features/room/model/RoomCapabilities';
 import { lookupAccessibleName } from '@/features/room/model/roomLookupSlot';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
@@ -33,6 +38,8 @@ import {
 } from '../undercoverRoomAdapter';
 
 vi.mock('@/utils/alertPresets', () => ({ showErrorToast: vi.fn(), showNoticeToast: vi.fn() }));
+
+const IDLE_FLIGHT: RoomCommandFlight = { isSubmitting: false, pendingActionKey: null };
 
 /** Sets the page visibility and notifies listeners, as a browser does when the tab is hidden. */
 function setDocumentVisibility(visibility: DocumentVisibilityState) {
@@ -173,6 +180,7 @@ it('conceals cards on control changes, backgrounding and remount', () => {
         controlledSeat: controlledSeat,
         submit: submitVia(session),
         isSubmitting: false,
+        pendingActionKey: null,
       }),
     { initialProps: { currentState: state, controlledSeat: null } },
   );
@@ -200,6 +208,7 @@ it('conceals cards on control changes, backgrounding and remount', () => {
       controlledSeat: null,
       submit: submitVia(session),
       isSubmitting: false,
+      pendingActionKey: null,
     }),
   );
   expect(remounted.result.current.card).toBeNull();
@@ -220,6 +229,7 @@ it('does not show a card the viewer agreed to before the permitted card changed'
         controlledSeat,
         submit: submitVia(session),
         isSubmitting: false,
+        pendingActionKey: null,
       }),
     { initialProps: { currentState: state, controlledSeat: null } },
   );
@@ -241,6 +251,7 @@ it('offers unseated host bot filling and bulk viewing only while bots remain unc
       controlledSeat: null,
       submit: submitVia(session),
       isSubmitting: false,
+      pendingActionKey: null,
     }),
   );
   const capabilities = createUndercoverRoomCapabilities({
@@ -281,7 +292,12 @@ it('offers unseated host bot filling and bulk viewing only while bots remain unc
   });
   expect(unseatedCapabilities.canFillBots.isAllowed).toBe(true);
   expect(
-    createUndercoverHostManagement({ state, capabilities, controls: result.current })?.actions,
+    createUndercoverHostManagement({
+      state,
+      capabilities,
+      controls: result.current,
+      flight: IDLE_FLIGHT,
+    })?.actions,
   ).toEqual(expect.arrayContaining([expect.objectContaining({ key: 'mark-bots-viewed' })]));
   const confirmed = dispatch(state, {
     type: 'undercover.bots.markAllBotsViewed',
@@ -292,6 +308,7 @@ it('offers unseated host bot filling and bulk viewing only while bots remain unc
       state: confirmed,
       capabilities,
       controls: result.current,
+      flight: IDLE_FLIGHT,
     })?.actions,
   ).not.toEqual(expect.arrayContaining([expect.objectContaining({ key: 'mark-bots-viewed' })]));
 });
@@ -311,6 +328,7 @@ it('selects directly for confirmation, cancels without submission and invalidate
         controlledSeat: 1,
         submit: submitVia(session),
         isSubmitting: false,
+        pendingActionKey: null,
       }),
     { initialProps: { currentState: state } },
   );
@@ -369,6 +387,7 @@ it('selects directly for confirmation, cancels without submission and invalidate
     state,
     capabilities,
     controls: result.current,
+    flight: IDLE_FLIGHT,
   });
   expect(selection.pendingActionKeys).toEqual([]);
   expect(selection.task).toEqual({ kind: 'message', text: '点座位选择出局的玩家' });
@@ -408,11 +427,12 @@ it('restarts a confirmed round with its identity and completion boundary', async
         controlledSeat: null,
         submit: submitVia(session),
         isSubmitting: false,
+        pendingActionKey: null,
       }),
     { initialProps: { currentState: state } },
   );
   await act(async () => {
-    await result.current.restart();
+    await result.current.restart(HOST_ACTION_KEYS.restart);
   });
   expect(session.dispatch).toHaveBeenCalledWith(
     { type: 'undercover.game.restart', roundId: state.round.roundId, wasEnded: false },
@@ -442,9 +462,10 @@ it('allows repeated words with one round-bound command after confirmation', asyn
       controlledSeat: null,
       submit: submitVia(session),
       isSubmitting: false,
+      pendingActionKey: null,
     }),
   );
-  await act(async () => result.current.allowRepeated());
+  await act(async () => result.current.allowRepeated('allow-repeated'));
   expect(session.dispatch).toHaveBeenCalledTimes(1);
   expect(session.dispatch).toHaveBeenCalledWith(
     { type: 'undercover.round.allowRepeated', roundId: preparing.pendingRound.roundId },
@@ -498,7 +519,7 @@ describe('createUndercoverRoomShellModel', () => {
     begin: vi.fn(),
     isSelecting: false,
     selectedSeat: null,
-    reveal: vi.fn(),
+    revealKey: { loading: false, disabled: false, onClick: vi.fn() },
     selectSeat: vi.fn(),
     cancelRevelation: vi.fn(),
     start: vi.fn(),
@@ -542,11 +563,9 @@ describe('createUndercoverRoomShellModel', () => {
     const onBotSeatLongPress = vi.fn();
     const model = createUndercoverRoomShellModel({
       roomCode: '1234',
-      isSubmitting: false,
-      pendingActionKey: null,
       viewer: { userId: 'host', isHost: true, seat: getUndercoverUserSeat(state, 'host') },
       capabilities,
-      onBack: vi.fn(),
+      onBack: vi.fn<() => void>(),
       onTitlePress: vi.fn(),
       onTitleLongPress: vi.fn(),
       user: { id: 'host', avatarUrl: null },
@@ -565,6 +584,7 @@ describe('createUndercoverRoomShellModel', () => {
       profile: null,
       share,
       controls,
+      flight: IDLE_FLIGHT,
       review: null,
       release: vi.fn(),
     });
@@ -591,7 +611,7 @@ describe('createUndercoverRoomShellModel', () => {
     expect(model.phase).toBe('lobby');
   });
 
-  it('locks the lobby start action while a command is submitting', () => {
+  it('draws the lobby start busy while its own deal is in flight, held by any other', () => {
     const state = createLobbyState();
     const capabilities = createUndercoverRoomCapabilities({
       state,
@@ -608,24 +628,27 @@ describe('createUndercoverRoomShellModel', () => {
       openProfile: vi.fn(),
       takeOverBots: createBotTakeoverCapability(true, vi.fn()),
     });
-    const model = createUndercoverHostManagement({
-      state,
-      capabilities,
-      controls: { ...controls, isSubmitting: true },
+    const startWhile = (pendingActionKey: string) =>
+      createUndercoverHostManagement({
+        state,
+        capabilities,
+        controls: { ...controls, isSubmitting: true },
+        flight: { isSubmitting: true, pendingActionKey },
+      }).actions.find((action) => action.key === 'assign-roles');
+    // The room IS full — the flight, not a seat shortage, is what holds it; no handler either way.
+    const ownFlight = startWhile('assign-roles');
+    expect(ownFlight).toMatchObject({ label: '分配角色', state: { kind: 'busy' } });
+    expect(ownFlight?.state).not.toHaveProperty('onPress');
+    expect(startWhile('fill-bots')?.state).toEqual({
+      kind: 'blocked',
+      reason: COMMAND_IN_FLIGHT_REASON,
     });
-    const start = model.actions.find((action) => action.key === 'assign-roles');
-    // Submitting marshal: disabled with no reason (the room IS full —
-    // the lock, not a seat shortage, is what blocks it) and no handler.
-    expect(start).toMatchObject({ label: '分配角色', state: { kind: 'blocked', reason: null } });
-    expect(start?.state).not.toHaveProperty('onPress');
   });
 
   it('exposes the viewing phase on the shell model', () => {
     const state = createViewingState();
     const model = createUndercoverRoomShellModel({
       roomCode: '1234',
-      isSubmitting: false,
-      pendingActionKey: null,
       viewer: { userId: 'host', isHost: true, seat: getUndercoverUserSeat(state, 'host') },
       capabilities: createUndercoverRoomCapabilities({
         state,
@@ -642,7 +665,7 @@ describe('createUndercoverRoomShellModel', () => {
         openProfile: vi.fn(),
         takeOverBots: createBotTakeoverCapability(true, vi.fn()),
       }),
-      onBack: vi.fn(),
+      onBack: vi.fn<() => void>(),
       onTitlePress: vi.fn(),
       onTitleLongPress: vi.fn(),
       user: { id: 'host', avatarUrl: null },
@@ -673,6 +696,7 @@ describe('createUndercoverRoomShellModel', () => {
         shareImage: vi.fn(async () => undefined),
       },
       controls,
+      flight: IDLE_FLIGHT,
       review: null,
       release: vi.fn(),
     });
@@ -692,6 +716,7 @@ it('clears the self-hint once every seat has viewed', () => {
         controlledSeat: null,
         submit: submitVia(session),
         isSubmitting: false,
+        pendingActionKey: null,
       }),
     { initialProps: { currentState: viewing } },
   );
@@ -746,6 +771,7 @@ describe('createUndercoverHostManagement task body', () => {
         controlledSeat: null,
         submit: submitVia(session),
         isSubmitting: false,
+        pendingActionKey: null,
       }),
     );
     const shareRoom = vi.fn();
@@ -768,6 +794,7 @@ describe('createUndercoverHostManagement task body', () => {
       state,
       capabilities,
       controls: result.current,
+      flight: IDLE_FLIGHT,
     });
     return { model, shareRoom };
   };
@@ -880,7 +907,7 @@ describe('createUndercoverPlayerActions phase messages (PR-B G-1/G-7/G-9)', () =
     begin: vi.fn(),
     isSelecting: false,
     selectedSeat: null,
-    reveal: vi.fn(),
+    revealKey: { loading: false, disabled: false, onClick: vi.fn() },
     selectSeat: vi.fn(),
     cancelRevelation: vi.fn(),
     start: vi.fn(),

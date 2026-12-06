@@ -17,6 +17,7 @@ import { IconButton } from '@/components/IconButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Spinner } from '@/components/Spinner';
 import { TabList, TabPanel, Tabs } from '@/components/Tabs';
+import { useKeyGroup } from '@/components/useKeyGroup';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { userStatsOptions } from '@/features/account/queries/accountQueryOptions';
@@ -57,13 +58,17 @@ function withRoomCode(path: string, roomCode: string | undefined): string {
   return roomCode === undefined ? path : `${path}/${roomCode}`;
 }
 
-function requestPackLogin(isGuest: boolean): void {
-  void requestLogin(
+/** Opens the login dialog; the login key stays busy until it settles. */
+function requestPackLogin(isGuest: boolean) {
+  return requestLogin(
     isGuest
       ? { title: '绑定邮箱', subtitle: GUEST_GROWTH_NOTICE }
       : { title: '登录', subtitle: '登录后即可开卡包' },
   );
 }
+
+/** The page's own requests: one at a time (useKeyGroup). */
+type GachaKey = 'login' | 'reload' | 'recover' | 'openOne' | 'openAll';
 
 type PackOverlay = Extract<PackChainView, { readonly phase: 'pack' | 'review' }>;
 
@@ -158,16 +163,10 @@ function GachaSession() {
   const { user } = useAuthContext();
   const isAnon = !user || user.isAnonymous;
   const isGuest = user?.isAnonymous ?? false;
-  const {
-    data: status,
-    isPending,
-    isError,
-    isFetching,
-    fetchStatus,
-    refetch,
-  } = useGachaStatusQuery();
-  const { mutate: openPack, isPending: isOpenPending } = useOpenPackMutation();
-  const { mutate: replayLegacyDraw, isPending: isReplayPending } = useReplayLegacyDrawMutation();
+  const { data: status, isPending, isError, fetchStatus, refetch } = useGachaStatusQuery();
+  const { mutateAsync: openPack } = useOpenPackMutation();
+  const { mutateAsync: replayLegacyDraw } = useReplayLegacyDrawMutation();
+  const keys = useKeyGroup<GachaKey>('卡包');
   const { pendingOperation, confirmRecovery } = usePendingGachaOperation();
   const { view, start, accept, land, next, take, fail, reopen } = usePackChain();
   const [activeTab, setActiveTab] = useState<PackType>('normal');
@@ -183,7 +182,8 @@ function GachaSession() {
 
   const appearancePath = withRoomCode('/appearance', roomCode);
   const shardExchangePath = withRoomCode('/shard-exchange', roomCode);
-  const busy = view.phase === 'pack' || isOpenPending || isReplayPending;
+  // The pool stays put while a run is on screen or a page request runs.
+  const poolLocked = view.phase === 'pack' || keys.held;
 
   const prefetchStatsAndGo = (path: string) => {
     if (!isAnon) void queryClient.prefetchQuery(userStatsOptions(user.id));
@@ -191,27 +191,22 @@ function GachaSession() {
   };
 
   /** Requests the run's current pack; the run ends with what was opened if it fails. */
-  const requestPack = (packType: PackType) => {
-    openPack(packType, {
-      onSuccess: accept,
-      onError: (error) => {
-        fail();
-        // Expected rejections are warn-only; the MutationCache reports unexpected failures.
-        if (isExpectedError(error)) gachaLog.warn('Pack open rejected', { packType, error });
-        else gachaLog.error('Pack open failed', { packType, error });
-        toast.error(getUserFacingMessage(error, '开卡包失败，请稍后重试'));
-      },
-    });
+  const requestPack = async (packType: PackType) => {
+    try {
+      accept(await openPack(packType));
+    } catch (error: unknown) {
+      fail();
+      // Expected rejections are warn-only; the MutationCache reports unexpected failures.
+      if (isExpectedError(error)) gachaLog.warn('Pack open rejected', { packType, error });
+      else gachaLog.error('Pack open failed', { packType, error });
+      toast.error(getUserFacingMessage(error, '开卡包失败，请稍后重试'));
+    }
   };
 
+  /** Starts a run; its first pack's request is the work of the key that started it. */
   const openPacks = (packType: PackType, planned: number) => {
-    if (isAnon) {
-      requestPackLogin(isGuest);
-      return;
-    }
-    if (busy) return;
     start(packType, planned);
-    requestPack(packType);
+    return requestPack(packType);
   };
 
   const openNext = () => {
@@ -219,33 +214,33 @@ function GachaSession() {
       throw new Error(`[FAIL-FAST] 下一包 offered while ${view.phase}`);
     }
     next();
-    requestPack(view.chain.packType);
+    // The run owns this request's in-flight state (`pack: null` until confirmed), which the
+    // reveal's 下一包 key reads; the page's key group is not involved.
+    void requestPack(view.chain.packType);
   };
 
-  const recover = () => {
+  const recover = async () => {
     if (pendingOperation === null || !confirmRecovery()) return;
     const { request } = pendingOperation;
     if (request.operation === 'open') {
-      openPacks(request.packType, 1);
+      await openPacks(request.packType, 1);
       return;
     }
     if (request.operation === 'exchange') {
       void navigate(shardExchangePath);
       return;
     }
-    replayLegacyDraw(request, {
-      onSuccess: (outcome) => {
-        if (outcome.kind === 'replayed') {
-          setLegacyReplay({ phase: 'legacy', response: outcome.response });
-          return;
-        }
-        toast.info('上次的抽奖没有完成，券已经换成卡包');
-      },
-      onError: (error) => {
-        gachaLog.error('Legacy draw replay failed', { request, error });
-        toast.error(getUserFacingMessage(error, '恢复失败，请稍后重试'));
-      },
-    });
+    try {
+      const outcome = await replayLegacyDraw(request);
+      if (outcome.kind === 'replayed') {
+        setLegacyReplay({ phase: 'legacy', response: outcome.response });
+        return;
+      }
+      toast.info('上次的抽奖没有完成，券已经换成卡包');
+    } catch (error: unknown) {
+      gachaLog.error('Legacy draw replay failed', { request, error });
+      toast.error(getUserFacingMessage(error, '恢复失败，请稍后重试'));
+    }
   };
 
   const takeSummary = () => {
@@ -276,7 +271,7 @@ function GachaSession() {
           {isAnon ? (
             <>
               {isGuest && <p className="gacha-status-message">{GUEST_GROWTH_NOTICE}</p>}
-              <Button onClick={() => requestPackLogin(isGuest)}>
+              <Button {...keys.key('login', '登录开卡包', () => requestPackLogin(isGuest))}>
                 {isGuest ? '绑定邮箱开启成长' : '登录后开卡包'}
               </Button>
             </>
@@ -287,9 +282,7 @@ function GachaSession() {
               <p className="gacha-status-message" role="alert">
                 资产读取失败，请重试
               </p>
-              <Button loading={isFetching} onClick={() => void refetch()}>
-                重新读取
-              </Button>
+              <Button {...keys.key('reload', '重新读取资产', () => refetch())}>重新读取</Button>
             </>
           )}
         </div>
@@ -302,6 +295,9 @@ function GachaSession() {
     golden: status.goldenPacks,
   };
   const count = counts[activeTab];
+  // A run on screen is a modal reveal: the page behind it, these keys included, is inert.
+  const openOneKey = keys.key('openOne', '开 1 包', () => openPacks(activeTab, 1));
+  const openAllKey = keys.key('openAll', `连开 ${count} 包`, () => openPacks(activeTab, count));
 
   return (
     <div className="gacha-page" data-testid={TESTIDS.gachaScreen}>
@@ -312,25 +308,25 @@ function GachaSession() {
             <p className="gacha-status-message" role="alert">
               刷新失败，当前显示上次读取的资产
             </p>
-            <Button variant="ghost" size="sm" loading={isFetching} onClick={() => void refetch()}>
+            <Button
+              variant="ghost"
+              size="sm"
+              {...keys.key('reload', '重新读取资产', () => refetch())}
+            >
               重新读取
             </Button>
           </div>
         )}
         {pendingOperation !== null && (
-          <Button variant="soft" loading={isReplayPending} onClick={recover}>
+          <Button variant="soft" {...keys.key('recover', '恢复待确认操作', recover)}>
             恢复待确认操作
           </Button>
         )}
-        <Tabs
-          value={activeTab}
-          onValueChange={(value) => {
-            if (!busy) setActiveTab(parsePackTab(value));
-          }}
-        >
+        <Tabs value={activeTab} onValueChange={(value) => setActiveTab(parsePackTab(value))}>
           <TabList
             label="卡包类型"
             variant="segmented"
+            disabled={poolLocked}
             items={(['normal', 'golden'] as const).map((packType) => ({
               value: packType,
               label: PACK_NAMES[packType],
@@ -361,22 +357,11 @@ function GachaSession() {
                 )}
                 {count > 0 && (
                   <div className="gacha-keys">
-                    <Button
-                      size="lg"
-                      fullWidth
-                      disabled={busy}
-                      onClick={() => openPacks(activeTab, 1)}
-                    >
+                    <Button size="lg" fullWidth {...openOneKey}>
                       开 1 包
                     </Button>
                     {count >= 2 && (
-                      <Button
-                        variant="secondary"
-                        size="lg"
-                        fullWidth
-                        disabled={busy}
-                        onClick={() => openPacks(activeTab, count)}
-                      >
+                      <Button variant="secondary" size="lg" fullWidth {...openAllKey}>
                         连开 {count} 包
                       </Button>
                     )}

@@ -428,6 +428,56 @@ Every press on a page is drawn by the shared key family; the page never restarts
   ring on a dark surface (the dice felt). The face never sets `cursor`, resets a native button or
   draws its own `:focus-visible`.
 - **A row of a pick or page list** is `OptionRow`; a voting picture card is `ChoiceCard`.
+- **A press that starts async work cannot fire again until that work settles** — one rule,
+  implemented once in `components/keyPress.ts`. The pressed key is _busy_: `aria-busy` and
+  `aria-disabled`, never native `disabled` (focus and the screen-reader position stay on it), its
+  presses swallowed, including the click a form's Enter dispatches at a submit key; it keeps the
+  disabled look and gets no new spinner (a key's existing spinner or 「发送中…」 label stays). The other
+  keys of its group are natively `disabled` until the work settles (a room key another command
+  blocks stays `aria-disabled` with a no-op press, so a screen reader still reads why). Every key
+  component (`Button`, `IconButton`, `Pressable`, `Chip`, `ChoiceCard`) takes `loading` and draws
+  it through `busyKeyAttributes`. Who owns the group: `useKeyGroup` for a screen's own requests (`keys.key(key,
+label, press)`, `keys.form(...)` for a form; a dialog's `DialogKeys` row is one), and the room's
+  single-flight submission for room commands (`commandKeyPress(screen, actionKey, press)`, the
+  submit carrying the same `actionKey`; a host or zone action reads it as a `RoomCommandFlight`: its
+  own command busy, another blocked). The room model is the flight's only owner: every room key
+  takes its state from `resolveCommandActionState` (it submits), `resolveHeldOpenerState` (it opens
+  a surface whose keys submit, held while a command runs) or `viewActionState` (it submits
+  nothing), and the action zone, lookup bar and menu draw that state as given; ESLint rejects a
+  bare `{ kind: 'ready' }` key state in production code. A third owner exists only where a press starts no promise but
+  a query transition: admin `CursorPager` remembers the pressed key and reads in-flight from the
+  query (`paging`, its placeholder data). Inside a group, `keys.step(onClick)` is a key that starts
+  no work (opens a step, closes) yet waits for the group; in the room, where a key reads the
+  room's one flight, such a key waits with a command key beside it: `stepOf(press, onClick)` (a
+  confirmation's cancel, covering the dice cup). A key whose work runs only after a confirmation is
+  `confirmFirst(press, ask)`, the one way to confirm a key's work: the confirmation only asks and
+  closes, the work runs on the key (busy there, its failure presented there). An alert's key
+  (`AlertKey`, `showAlert` / `confirmAction` / `showPrompt`) is synchronous by type and closes the
+  alert at once, so no alert holds a request (`no-misused-promises` rejects an async answer); a
+  prompt's answer presses the asking key (`keys.key(...).onClick()`). A room's in-zone
+  question (`useZoneConfirmation`) is not a confirmation of another key: its answer key is the
+  command key. `keys.state(key)` draws a key whose press first asks something other
+  than a confirmation (a file picker, a prompt); `{ heldBy }` holds the whole group while work it did not
+  start runs (the page's own fetch). While a group waits (`keys.held`) the draft its work submits
+  is frozen too: the page wraps its fields in `DraftFieldset` (a named `<fieldset disabled>`;
+  `held={keys.held}`; a room command's draft, the rows or marks its key sends, reads the room's
+  one in-flight flag `screen.isSubmitting`; the appearance grid reads only its submitting keys'
+  `pending`, because the upload cell inside it keeps focus while its upload runs), the submit key
+  outside it so its focus stays, and a key that edits the draft from elsewhere (an intro card's
+  加入板子) is a `keys.step`. A single field that is the whole draft reads `keys.held` itself. One
+  exception: the drawguess guess input stays editable while a guess is sent (freezing it closes the
+  phone keyboard); its send key is held. A text field the room's dice count or a pictionary answer
+  edits stays focusable read-only (`readOnly`) while its command runs, for the same keyboard. A shared surface that runs a caller's work takes it as a
+  promise (`onPress`, `onConfirm`) or a `KeyPress` (`LoadingScreen`'s `retryKey`), never a bare
+  callback plus a busy flag. A press reaching a group that is already in flight is a program error:
+  logged with its scope and key, and thrown. A rejected press is logged and frees the group for a
+  retry; the press presents its own failure. A gesture surface that cannot draw a held key (the room
+  title's long press) logs and ignores a gesture while its group is in flight. A page never
+  hand-writes `disabled={isSubmitting}`, `aria-disabled` plus an early return, or `onClick={() =>
+void work()}`; ESLint rejects a voided call in an `on*` attribute or an `on*`/`handle*` handler
+  (navigation exempt); a voided call in an object-literal handler or a handler with another name is
+  not caught and is left to review. A `Pressable` face reads busy with unavailable: `:is(:disabled,
+[aria-busy='true'][aria-disabled='true']) > .face`.
 - A native `<button>` or a `role="button"` element is rejected in production TSX
   (`react/forbid-elements`, `no-restricted-syntax`) except in the files registered with a reason
   in `BUTTON_PRIMITIVES` in `eslint.config.mjs`, file by file: the shared key components
@@ -462,7 +512,10 @@ nested settings? → class 4.
 filled key (`confirm`, primary or danger) and one quiet way out (`dismiss`, a ghost key drawn before
 it), one size per row, by type. A row with only the way out is text-sized and centred. Equal answers
 (approve / oppose, the policy cards) are `ChoiceCard`s in the body, never keys; a dialog with no
-keys states `auto` with its reason. While a key's press runs the other key is held; a rejected press
+keys states `auto` with its reason. While a key's press runs the other key is held; a key whose
+press the caller's own group runs passes its `KeyPress` through `pressDialogKey`, and a dialog
+whose step is a form's submission (its onSubmit does the work) is a `kind: 'submit'` row
+(`submitDialogKey(form, state)`; an alert never submits a form); a rejected press
 is logged and the dialog stays open for a retry.
 A look sheet's own seat action (the profile card's 离座 / 移出座位) holds the sheet the same way:
 while it runs its key is busy and the close key, backdrop and Escape are held (`InfoSheet held`);

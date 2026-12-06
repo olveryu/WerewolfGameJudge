@@ -11,7 +11,9 @@ import {
 } from '@game-judge/game-engine/games/decrypto/public';
 
 import type { RoomSeatController } from '@/features/room/controllers/useRoomSeatController';
+import type { RoomCommandFlight } from '@/features/room/model/hostManagementActions';
 import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
+import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
 import {
   createBotTakeoverCapability,
@@ -55,11 +57,13 @@ function capabilities(isSetup = true, isRoomFull = true): RoomCapabilities {
   };
 }
 
+const IDLE_FLIGHT: RoomCommandFlight = { isSubmitting: false, pendingActionKey: null };
+
 describe('Decrypto host controls', () => {
   const submit = vi.fn(async () => true);
   function hostModel(
     state: DecryptoView,
-    isSubmitting = false,
+    flight: RoomCommandFlight = IDLE_FLIGHT,
     roomCapabilities = capabilities(
       state.phase.kind === 'lobby',
       getDecryptoOccupiedSeatCount(state) === state.config.numberOfPlayers,
@@ -69,7 +73,7 @@ describe('Decrypto host controls', () => {
       state,
       submit,
       capabilities: roomCapabilities,
-      isSubmitting,
+      flight,
     });
   }
   it.each(DECRYPTO_PHASES)('exposes only the expected host actions in %s', (phase) => {
@@ -96,17 +100,19 @@ describe('Decrypto host controls', () => {
 
   it('offers fill-bots only for an open lobby and runs each setup action through its capability', () => {
     const roomCapabilities = capabilities(true, false);
-    const actions = hostModel(stateFor('lobby'), false, roomCapabilities).actions;
-    for (const [actionKey, capability] of [
-      [HOST_ACTION_KEYS.configureGame, roomCapabilities.canConfigureGame],
-      [HOST_ACTION_KEYS.fillBots, roomCapabilities.canFillBots],
-      [HOST_ACTION_KEYS.clearSeats, roomCapabilities.canClearSeats],
+    const actions = hostModel(stateFor('lobby'), IDLE_FLIGHT, roomCapabilities).actions;
+    for (const [actionKey, capability, expectedArgs] of [
+      [HOST_ACTION_KEYS.configureGame, roomCapabilities.canConfigureGame, []],
+      [HOST_ACTION_KEYS.fillBots, roomCapabilities.canFillBots, [HOST_ACTION_KEYS.fillBots]],
+      [HOST_ACTION_KEYS.clearSeats, roomCapabilities.canClearSeats, [HOST_ACTION_KEYS.clearSeats]],
     ] as const) {
       const action = actions.find((entry) => entry.key === actionKey);
       if (action?.state.kind !== 'ready' || !capability.isAllowed)
         throw new Error(`Missing enabled setup action: ${actionKey}`);
       action.state.onPress();
+      // A command key hands its own key to the capability as the actionKey it submits with.
       expect(capability.execute).toHaveBeenCalledOnce();
+      expect(capability.execute).toHaveBeenCalledWith(...expectedArgs);
     }
     expect(actions.map((action) => action.key)).toContain(HOST_ACTION_KEYS.fillBots);
   });
@@ -150,10 +156,30 @@ describe('Decrypto host controls', () => {
     );
   });
 
-  it('disables the lobby transition while a host command is submitting', () => {
+  it('draws the lobby transition busy while its own command is in flight', () => {
     const key = HOST_ACTION_KEYS.startGame;
-    const action = hostModel(stateFor('lobby'), true).actions.find((entry) => entry.key === key);
-    expect(action?.state.kind).toBe('busy');
+    // An open lobby, so fill-bots is offered too.
+    const actions = hostModel(
+      stateFor('lobby'),
+      { isSubmitting: true, pendingActionKey: key },
+      capabilities(true, false),
+    ).actions;
+    expect(actions.find((entry) => entry.key === key)?.state.kind).toBe('busy');
+    for (const other of [HOST_ACTION_KEYS.fillBots, HOST_ACTION_KEYS.clearSeats]) {
+      expect(actions.find((entry) => entry.key === other)?.state).toEqual({
+        kind: 'blocked',
+        reason: COMMAND_IN_FLIGHT_REASON,
+      });
+    }
+  });
+
+  it('holds the lobby transition while another room command is in flight', () => {
+    const key = HOST_ACTION_KEYS.startGame;
+    const action = hostModel(stateFor('lobby'), {
+      isSubmitting: true,
+      pendingActionKey: HOST_ACTION_KEYS.fillBots,
+    }).actions.find((entry) => entry.key === key);
+    expect(action?.state).toEqual({ kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON });
   });
 
   it('submits in-game restart only after confirmation', async () => {
@@ -190,7 +216,6 @@ function shellModel(
   buildHostManagement = () => ({ task: null, actions: [] }),
   options: {
     controlledSeat?: number | null;
-    isSubmitting?: boolean;
     review?: RoomReviewEntry | null;
   } = {},
 ) {
@@ -199,7 +224,7 @@ function shellModel(
     roomCode: '1234',
     viewer,
     capabilities: capabilities(),
-    onBack: vi.fn(),
+    onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
     onTitleLongPress: vi.fn(),
     user: { id: viewer.userId, avatarUrl: null },
@@ -231,8 +256,6 @@ function shellModel(
       shareImage: vi.fn(async () => undefined),
     },
     isLobby: state.phase.kind === 'lobby',
-    isSubmitting: options.isSubmitting ?? false,
-    pendingActionKey: null,
     buildHostManagement,
     releaseBot: vi.fn(),
     review:

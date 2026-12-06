@@ -4,6 +4,8 @@ import {
 } from '@game-judge/game-engine/games/secrethitler/public';
 
 import { applyAudioPlaybackLock } from '@/features/room/model/audioPlaybackLock';
+import type { RoomCommandFlight } from '@/features/room/model/hostManagementActions';
+import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
 import {
   buildSecrethitlerPhaseStates,
   buildSecrethitlerTestLobby,
@@ -18,10 +20,12 @@ const music = vi.fn();
 const phases = buildSecrethitlerPhaseStates();
 const denied = { isAllowed: false, reason: null } as const;
 
-function model(state: SecrethitlerState, isSubmitting = false) {
+const IDLE_FLIGHT: RoomCommandFlight = { isSubmitting: false, pendingActionKey: null };
+
+function model(state: SecrethitlerState, flight: RoomCommandFlight = IDLE_FLIGHT) {
   return createSecrethitlerHostManagement({
     state,
-    isSubmitting,
+    flight,
     submit,
     onMusicSettings: music,
     capabilities: {
@@ -160,9 +164,13 @@ it('dispatches night bot confirmation and disables mutating tools while submitti
     },
     { actionKey: 'mark-bots-confirmed' },
   );
-  for (const entry of model(state, true).actions) {
-    expect(['busy', 'blocked']).toContain(entry.state.kind);
-    expect(entry.state).not.toHaveProperty('onPress');
+  for (const entry of model(state, { isSubmitting: true, pendingActionKey: 'mark-bots-confirmed' })
+    .actions) {
+    expect(entry.state).toEqual(
+      entry.key === 'mark-bots-confirmed'
+        ? { kind: 'busy' }
+        : { kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON },
+    );
   }
   const settings = model(stateFor('lobby')).actions.find((entry) => entry.key === 'music-settings');
   if (settings?.state.kind !== 'ready') throw new Error('Missing music settings');

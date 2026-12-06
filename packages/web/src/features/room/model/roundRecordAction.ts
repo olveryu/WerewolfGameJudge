@@ -8,17 +8,26 @@
 
 import type { IoniconName } from '@/components/icons/IonIcon';
 
-import type { RoomActionConfirmation, RoomHostAction, RoomPlayerAction } from './RoomAction';
+import { buildHostPressAction, type RoomHostPress } from './hostManagementActions';
+import {
+  type RoomActionConfirmation,
+  type RoomHostAction,
+  type RoomPlayerAction,
+  viewActionState,
+} from './RoomAction';
 import { type LookupCellLabel, recordSlot } from './roomLookupSlot';
 
 /** Its own icon: the review cell beside it keeps main's document icon, so no two cells match. */
 const ROUND_RECORD_ICON = 'list-outline';
 
-interface RoundRecordSource {
+interface RoundRecordKey {
   readonly key: string;
   readonly testID: string;
   /** Whether the round has a publicly settled record; the key stands only then. */
   readonly hasSettledRecord: boolean;
+}
+
+interface RoundRecordSource extends RoundRecordKey {
   readonly onPress: () => void;
 }
 
@@ -41,7 +50,7 @@ export function buildRoundRecordAction<L extends string>(
     opensDialog: true,
     slot: recordSlot<L>(input.label, input.hasSettledRecord),
     testID: input.testID,
-    state: { kind: 'ready', onPress: input.onPress },
+    state: viewActionState(input.onPress),
   };
 }
 
@@ -51,21 +60,27 @@ export function buildRoundRecordAction<L extends string>(
  * (查看昨夜信息); the cell shows `cellLabel` (昨夜信息).
  */
 export function buildRoundRecordHostAction<L extends string>(
-  input: RoundRecordSource & {
+  input: RoundRecordKey & {
     readonly label: string;
     readonly cellLabel: L & LookupCellLabel<L>;
     readonly icon: IoniconName;
     readonly confirmation: RoomActionConfirmation;
+    /** Whether pressing it views the record or submits its confirmation (RoomHostPress). */
+    readonly press: RoomHostPress;
   },
 ): RoomHostAction {
   return {
-    key: input.key,
-    label: input.label,
-    icon: input.icon,
-    category: 'resource',
-    confirmation: input.confirmation,
+    ...buildHostPressAction(
+      {
+        key: input.key,
+        label: input.label,
+        icon: input.icon,
+        category: 'resource',
+        confirmation: input.confirmation,
+        testID: input.testID,
+      },
+      input.press,
+    ),
     slot: recordSlot<L>(input.cellLabel, input.hasSettledRecord),
-    testID: input.testID,
-    state: { kind: 'ready', onPress: input.onPress },
   };
 }

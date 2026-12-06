@@ -1,6 +1,7 @@
 import './MaintenancePage.css';
 
 import { Button } from '@/components/Button';
+import type { KeyPress } from '@/components/keyPress';
 import { Pressable } from '@/components/Pressable';
 import { useAdminShortcut } from '@/features/admin/hooks/useAdminShortcut';
 import { formatMaintenanceEnd, type MaintenanceConfig } from '@/features/maintenance/maintenance';
@@ -9,8 +10,8 @@ import IconTimeOutline from '~icons/ion/time-outline';
 
 interface MaintenancePageProps {
   configuration: MaintenanceConfig;
-  onRefresh?: () => void;
-  refreshing?: boolean;
+  /** 检查是否恢复 (the live gate only; the admin preview has none). */
+  refreshKey?: KeyPress;
   error?: string;
   preview?: boolean;
   onOpenAdmin?: () => void;
@@ -23,8 +24,7 @@ function openAdmin(): void {
 /** Standalone maintenance notice; also used as the administrator's live preview. */
 export function MaintenancePage({
   configuration,
-  onRefresh,
-  refreshing = false,
+  refreshKey,
   error,
   preview = false,
   onOpenAdmin = openAdmin,
@@ -54,10 +54,8 @@ export function MaintenancePage({
           </div>
         </div>
         <p className="maintenance-note">让每一次相聚，都有更好的游戏体验。</p>
-        {onRefresh !== undefined && (
-          <Button onClick={onRefresh} loading={refreshing}>
-            {refreshing ? '正在检查…' : '检查是否恢复'}
-          </Button>
+        {refreshKey !== undefined && (
+          <Button {...refreshKey}>{refreshKey.loading ? '正在检查…' : '检查是否恢复'}</Button>
         )}
         {error !== undefined && <p role="alert">{error}</p>}
       </div>

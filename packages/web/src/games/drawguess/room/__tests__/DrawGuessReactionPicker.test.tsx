@@ -9,11 +9,16 @@ function renderPicker({
   controlledSeat = null,
   reactionsBySeat = {},
   drawerSeat = 0,
+  submission = { isSubmitting: false, pendingActionKey: null },
 }: {
   readonly effectiveSeat?: number | null;
   readonly controlledSeat?: number | null;
   readonly reactionsBySeat?: Readonly<Record<number, 'flower' | 'egg' | 'tomato'>>;
   readonly drawerSeat?: number;
+  readonly submission?: {
+    readonly isSubmitting: boolean;
+    readonly pendingActionKey: string | null;
+  };
 } = {}) {
   const submit = vi.fn<DrawGuessRoomScreenState['submit']>().mockResolvedValue(true);
   render(
@@ -22,7 +27,7 @@ function renderPicker({
       reactionsBySeat={reactionsBySeat}
       effectiveSeat={effectiveSeat}
       controlledSeat={controlledSeat}
-      isSubmitting={false}
+      submission={submission}
       phaseRevision={7}
       turnIndex={3}
       submit={submit}
@@ -46,7 +51,7 @@ describe('DrawGuessReactionPicker', () => {
         turnIndex: 3,
         reaction: 'flower',
       },
-      { actionKey: null, controlledSeat: 2 },
+      { actionKey: 'drawguess-reaction-flower', controlledSeat: 2 },
     );
   });
 
@@ -71,5 +76,21 @@ describe('DrawGuessReactionPicker', () => {
     expect(screen.getAllByRole('button').every((button) => button.hasAttribute('disabled'))).toBe(
       true,
     );
+  });
+
+  it('keeps the in-flight reaction busy, not disabled, and holds the others', async () => {
+    const user = userEvent.setup();
+    const submit = renderPicker({
+      submission: { isSubmitting: true, pendingActionKey: 'drawguess-reaction-flower' },
+    });
+
+    const flower = screen.getByRole('button', { name: '送鲜花' });
+    expect(flower).toHaveAttribute('aria-busy', 'true');
+    expect(flower).toHaveAttribute('aria-disabled', 'true');
+    expect(flower).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: '送鸡蛋' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '送番茄' })).toBeDisabled();
+    await user.click(flower);
+    expect(submit).not.toHaveBeenCalled();
   });
 });

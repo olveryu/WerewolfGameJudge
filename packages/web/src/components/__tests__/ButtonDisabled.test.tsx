@@ -22,17 +22,20 @@ function rulesNaming(selector: string): readonly (readonly [string, string])[] {
 }
 
 describe('Button disabled look', () => {
-  it.each(['.button:disabled', ".button[aria-disabled='true']", '.icon-button:disabled'])(
-    '%s is dimmed in place, never a dashed placeholder',
-    (selector) => {
-      const rules = rulesNaming(selector);
-      expect(rules.length).toBeGreaterThan(0);
-      const bodies = rules.map(([, body]) => body).join('\n');
-      expect(bodies).toMatch(/opacity:\s*var\(--opacity-disabled\);/);
-      expect(bodies).not.toMatch(/dashed/);
-      expect(bodies).not.toMatch(/background(-color)?:\s*var\(--color-background\)/);
-    },
-  );
+  it.each([
+    '.button:disabled',
+    ".button[aria-disabled='true']",
+    '.icon-button:disabled',
+    // A busy icon key (its own work in flight, keyPress.ts) reads exactly as unavailable.
+    ".icon-button[aria-busy='true'][aria-disabled='true']",
+  ])('%s is dimmed in place, never a dashed placeholder', (selector) => {
+    const rules = rulesNaming(selector);
+    expect(rules.length).toBeGreaterThan(0);
+    const bodies = rules.map(([, body]) => body).join('\n');
+    expect(bodies).toMatch(/opacity:\s*var\(--opacity-disabled\);/);
+    expect(bodies).not.toMatch(/dashed/);
+    expect(bodies).not.toMatch(/background(-color)?:\s*var\(--color-background\)/);
+  });
 
   it('keeps an aria-disabled key pressable so it can say why', () => {
     const onClick = vi.fn();

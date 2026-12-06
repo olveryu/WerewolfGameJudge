@@ -16,10 +16,23 @@ describe('buildRoomHeaderModel', () => {
       gachaStatus: { normalPacks: 3, goldenPacks: 2 },
       onUserActionPress,
     });
-    expect(header.onBack).toBe(onBack);
+    expect(header.back).toEqual({ loading: false, disabled: false, onClick: onBack });
     expect(header.onTitlePress).toBe(onTitlePress);
     expect(header.onTitleLongPress).toBe(onTitleLongPress);
     expect(header.userAction).toEqual({ user, packCount: 5, onPress: onUserActionPress });
+  });
+
+  it('passes a room back key through unchanged', () => {
+    const back = { loading: true, disabled: false, onClick: () => undefined };
+    const header = buildRoomHeaderModel({
+      onBack: back,
+      onTitlePress,
+      onTitleLongPress,
+      user,
+      gachaStatus: null,
+      onUserActionPress,
+    });
+    expect(header.back).toBe(back);
   });
 
   it('reports a null pack count while the gacha balance is unknown', () => {

@@ -19,6 +19,8 @@ import {
 import { useEffect, useState } from 'react';
 
 import { toast } from '@/components/AppToaster';
+import type { KeyPress } from '@/components/keyPress';
+import { useKeyGroup } from '@/components/useKeyGroup';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
 import { presentRoomCommandFailure } from '@/features/room/link/presentRoomCommandFailure';
@@ -182,7 +184,7 @@ export function useConfigScreenState({
     JSON.stringify([...selectionToRoles(draft.selection, draft.variantOverrides)].sort()),
   );
   const { selection, variantOverrides, selectedTemplate } = draft;
-  const [isWorkflowSubmitting, setIsWorkflowSubmitting] = useState(false);
+  const keys = useKeyGroup<'continue'>('板子配置');
   const [rules, setRules] = useState<GameRuleOverrides>(() => readInitialRules(params, session));
 
   const [appliedPresetName, setAppliedPresetName] = useState(presetName);
@@ -234,7 +236,6 @@ export function useConfigScreenState({
     if (user === null) {
       throw new Error('[FAIL-FAST] Werewolf board nomination requires an authenticated user');
     }
-    setIsWorkflowSubmitting(true);
     try {
       const result = await session.dispatch(
         {
@@ -258,30 +259,41 @@ export function useConfigScreenState({
         logger: configLog,
         alertMessage: '提交板子建议失败，请重试',
       });
-    } finally {
-      setIsWorkflowSubmitting(false);
     }
   };
 
-  /** Nominate mode submits the board directly; otherwise the Rules step owns create/save. */
-  const handleContinue = () => {
-    if (nominateMode !== undefined && (!canNominate || isWorkflowSubmitting)) return;
+  /** The selected board, or null after telling the user why it cannot be used. */
+  const validRoles = (): RoleId[] | null => {
     const roles = selectionToRoles(selection, variantOverrides);
     if (roles.length === 0) {
       showNoticeToast('配置有误', '请至少选择一个角色');
-      return;
+      return null;
     }
     const validationError = validateTemplateRoles(roles);
     if (validationError) {
       showNoticeToast('配置有误', validationError);
-      return;
+      return null;
     }
-    if (nominateMode === undefined) {
-      onContinue({ roles, rules, ...(existingRoomCode === undefined ? {} : { existingRoomCode }) });
-      return;
-    }
-    void submitNomination(nominateMode.roomCode, roles);
+    return roles;
   };
+
+  /** Nominate mode submits the board directly; otherwise the Rules step owns create/save. */
+  const continueKey: KeyPress =
+    nominateMode === undefined
+      ? keys.step(() => {
+          const roles = validRoles();
+          if (roles === null) return;
+          onContinue({
+            roles,
+            rules,
+            ...(existingRoomCode === undefined ? {} : { existingRoomCode }),
+          });
+        })
+      : keys.key('continue', '提交板子建议', async () => {
+          const roles = validRoles();
+          if (roles === null) return;
+          await submitNomination(nominateMode.roomCode, roles);
+        });
 
   // ── Role info card (long-press any chip → RoleCardSimple with variant bar) ──
   const [roleInfoBaseId, setRoleInfoBaseId] = useState<RoleId | null>(null);
@@ -348,14 +360,15 @@ export function useConfigScreenState({
     isDirty:
       initialRolesKey !== JSON.stringify([...selectionToRoles(selection, variantOverrides)].sort()),
     selectPreset: (name: string) => setDraft(restoreFromPreset(name)),
-    isSubmitting: isWorkflowSubmitting,
+    isHeld: keys.held,
     selection,
     totalCount,
     variantOverrides,
-    handleTemplatePillPress: onPickBoard,
-    handleContinue,
+    templatePillKey: keys.step(onPickBoard),
+    continueKey,
     toggleRole,
-    handleClearSelection,
+    /** 清空角色: starts no work, but waits for the group (a nomination in flight). */
+    clearKey: keys.step(handleClearSelection),
     selectedTemplateLabel,
     // Role info (with variant switching)
     roleInfoId: roleInfoActiveVariant,
@@ -364,7 +377,7 @@ export function useConfigScreenState({
     handleCloseRoleInfo: () => setRoleInfoBaseId(null),
     handleRoleInfoVariantSelect,
     roleInfoSelected,
-    handleRoleInfoToggle,
+    roleInfoBoardKey: keys.step(handleRoleInfoToggle),
     // Faction tabs
     tabItems,
     activeTab,

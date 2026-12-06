@@ -2,13 +2,14 @@
 
 import { fireEvent, render, screen } from '@testing-library/react';
 
+import type { KeyPress } from '@/components/keyPress';
+
 import { GalleryPlaybackControls } from '../GalleryPlaybackControls';
 
 const baseProps = {
   isPlaying: true,
   canTogglePlay: true,
   isFirst: false,
-  isSubmitting: false,
   advanceForm: 'icon' as const,
   advanceLabel: '下一项',
   rewindLabel: '上一项',
@@ -17,12 +18,24 @@ const baseProps = {
   finishLabel: '全部揭晓',
 };
 
+const idleKey = (onClick: () => void): KeyPress => ({ loading: false, disabled: false, onClick });
+
 function handlers() {
+  const onRewind = vi.fn<() => void>();
+  const onAdvance = vi.fn<() => void>();
+  const onTogglePlay = vi.fn<() => void>();
+  const onFinish = vi.fn<() => void>();
   return {
-    onRewind: vi.fn<() => void>(),
-    onAdvance: vi.fn<() => void>(),
-    onTogglePlay: vi.fn<() => void>(),
-    onFinish: vi.fn<() => void>(),
+    onRewind,
+    onAdvance,
+    onTogglePlay,
+    onFinish,
+    props: {
+      rewindKey: idleKey(onRewind),
+      advanceKey: idleKey(onAdvance),
+      togglePlayKey: idleKey(onTogglePlay),
+      finishKey: idleKey(onFinish),
+    },
   };
 }
 
@@ -31,7 +44,7 @@ const button = (name: string) => screen.getByRole('button', { name });
 describe('GalleryPlaybackControls', () => {
   it('dispatches rewind, advance, toggle and finish', () => {
     const h = handlers();
-    render(<GalleryPlaybackControls {...baseProps} {...h} />);
+    render(<GalleryPlaybackControls {...baseProps} {...h.props} />);
     fireEvent.click(button('上一项'));
     fireEvent.click(button('下一项'));
     // Playing state shows the pause action.
@@ -45,11 +58,13 @@ describe('GalleryPlaybackControls', () => {
 
   it('shows the play action when paused and hides the toggle when autoplay is unavailable', () => {
     const h = handlers();
-    const paused = render(<GalleryPlaybackControls {...baseProps} {...h} isPlaying={false} />);
+    const paused = render(
+      <GalleryPlaybackControls {...baseProps} {...h.props} isPlaying={false} />,
+    );
     expect(button('播放')).toBeVisible();
     expect(screen.queryByRole('button', { name: '暂停' })).toBeNull();
     paused.unmount();
-    render(<GalleryPlaybackControls {...baseProps} {...h} canTogglePlay={false} />);
+    render(<GalleryPlaybackControls {...baseProps} {...h.props} canTogglePlay={false} />);
     expect(screen.queryByRole('button', { name: '暂停' })).toBeNull();
     expect(screen.queryByRole('button', { name: '播放' })).toBeNull();
   });
@@ -59,7 +74,7 @@ describe('GalleryPlaybackControls', () => {
     render(
       <GalleryPlaybackControls
         {...baseProps}
-        {...h}
+        {...h.props}
         advanceForm="primary"
         advanceLabel="结束揭晓"
         advanceTestId="gallery-advance"
@@ -70,13 +85,28 @@ describe('GalleryPlaybackControls', () => {
     expect(h.onAdvance).toHaveBeenCalledTimes(1);
   });
 
-  it('blocks rewind on the first item and blocks everything while submitting', () => {
+  it('blocks rewind on the first item; a running key is busy while the rest are held', () => {
     const h = handlers();
-    const first = render(<GalleryPlaybackControls {...baseProps} {...h} isFirst />);
+    const first = render(<GalleryPlaybackControls {...baseProps} {...h.props} isFirst />);
     expect(button('上一项')).toBeDisabled();
     first.unmount();
-    render(<GalleryPlaybackControls {...baseProps} {...h} isSubmitting />);
-    for (const name of ['上一项', '下一项', '暂停', '全部揭晓']) {
+    render(
+      <GalleryPlaybackControls
+        {...baseProps}
+        {...h.props}
+        rewindKey={{ loading: false, disabled: true, onClick: h.onRewind }}
+        advanceKey={{ loading: true, disabled: false, onClick: h.onAdvance }}
+        togglePlayKey={{ loading: false, disabled: true, onClick: h.onTogglePlay }}
+        finishKey={{ loading: false, disabled: true, onClick: h.onFinish }}
+      />,
+    );
+    const advance = button('下一项');
+    expect(advance).toHaveAttribute('aria-busy', 'true');
+    expect(advance).toHaveAttribute('aria-disabled', 'true');
+    expect(advance).not.toBeDisabled();
+    fireEvent.click(advance);
+    expect(h.onAdvance).not.toHaveBeenCalled();
+    for (const name of ['上一项', '暂停', '全部揭晓']) {
       expect(button(name)).toBeDisabled();
     }
   });

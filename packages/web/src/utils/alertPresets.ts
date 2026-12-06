@@ -39,7 +39,7 @@ export function showActionAlert(title: string, message: string, action: ErrorAle
 export function showDismissAlert(
   title: string,
   message: string,
-  onDismiss?: () => void | Promise<void>,
+  onDismiss?: () => void,
   onShown?: (generation: number | null) => void,
 ): void {
   const generation = showAlertWithGeneration(
@@ -56,7 +56,7 @@ export function showDismissAlert(
 export function showConfirmAlert(
   title: string,
   message: string,
-  onConfirm: () => void | Promise<void>,
+  onConfirm: () => void,
   options?: {
     onCancel?: () => void;
     confirmText?: string;
@@ -77,7 +77,7 @@ export function showDestructiveAlert(
   title: string,
   message: string,
   actionText: string,
-  onConfirm: () => void | Promise<void>,
+  onConfirm: () => void,
 ): void {
   showAlert(title, message, {
     kind: 'confirm',

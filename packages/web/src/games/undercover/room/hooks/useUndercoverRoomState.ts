@@ -101,6 +101,7 @@ export function useUndercoverRoomState({
     user,
     mySeat,
     submitOperation,
+    submission: { isSubmitting, pendingActionKey },
   });
   const gameDetails = useGameProfileDetails(profile.selection, '谁是卧底战绩', '本游戏局数');
   const capabilities = createUndercoverRoomCapabilities({
@@ -119,6 +120,7 @@ export function useUndercoverRoomState({
     controlledSeat: bots.controlledSeat,
     submit,
     isSubmitting,
+    pendingActionKey,
   });
   const review = useRoomReview({
     contribution: reviewContribution,
@@ -145,8 +147,7 @@ export function useUndercoverRoomState({
   });
   const roleCounts = getUndercoverRoleCounts(state.config.numberOfPlayers, state.config.hasBlank);
   const shellModel: RoomShellModel = createUndercoverRoomShellModel({
-    isSubmitting,
-    pendingActionKey,
+    flight: { isSubmitting, pendingActionKey },
     roomCode: room.roomCode,
     viewer,
     capabilities,

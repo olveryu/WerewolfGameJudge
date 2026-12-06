@@ -9,6 +9,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { IonIcon } from '@/components/icons/IonIcon';
+import { stepOf } from '@/components/keyPress';
 import { Pressable } from '@/components/Pressable';
 import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
 import { ACTION_UNAVAILABLE_FALLBACK_REASON } from '@/features/room/model/RoomAction';
@@ -303,11 +304,12 @@ function ZoneConfirm({
     const timer = setTimeout(() => setIsArmed(true), ZONE_CONFIRM_ARM_DELAY_MS);
     return () => clearTimeout(timer);
   }, []);
+  const { confirmKey } = interaction;
   return (
     <>
       <ZoneHead
         portrait={interaction.portrait}
-        motion={interaction.isSubmitting ? 'submitting' : 'enter'}
+        motion={confirmKey.loading ? 'submitting' : 'enter'}
       >
         {interaction.context !== null && <p className="room-zone-kicker">{interaction.context}</p>}
         <h2 className="room-zone-title" data-testid={TESTIDS.roomActionZonePromptTitle}>
@@ -330,9 +332,9 @@ function ZoneConfirm({
                 size="lg"
                 cell="regular"
                 fullWidth
-                disabled={interaction.isSubmitting}
+                // Cancel waits with the answer: it starts no work of its own.
+                {...stepOf(confirmKey, interaction.onCancel)}
                 data-testid={TESTIDS.roomActionZoneCancel}
-                onClick={interaction.onCancel}
               >
                 取消
               </Button>
@@ -348,11 +350,11 @@ function ZoneConfirm({
                 cell="regular"
                 fullWidth
                 variant={interaction.tone === 'danger' ? 'danger' : 'primary'}
-                loading={interaction.isSubmitting}
+                {...confirmKey}
                 data-armed={isArmed}
                 data-testid={TESTIDS.roomActionZoneConfirm}
                 onClick={() => {
-                  if (isArmed) interaction.onConfirm();
+                  if (isArmed) confirmKey.onClick();
                 }}
               >
                 {interaction.confirmLabel}
@@ -393,9 +395,8 @@ function ZoneNotice({
         ref={acknowledgeRef}
         size="lg"
         fullWidth
-        loading={interaction.isSubmitting}
+        {...interaction.acknowledgeKey}
         data-testid={TESTIDS.roomActionZoneAcknowledge}
-        onClick={interaction.onAcknowledge}
       >
         知道了
       </Button>

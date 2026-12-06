@@ -150,9 +150,8 @@ const share = {
 function baseInput(state: AvalonState): AvalonRoomShellModelInput {
   return {
     roomCode: '1234',
-    pendingActionKey: null,
     capabilities: capabilities(),
-    onBack: vi.fn(),
+    onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
     onTitleLongPress: vi.fn(),
     user: { id: 'host', avatarUrl: null },
@@ -355,13 +354,13 @@ describe('createAvalonRoomShellModel', () => {
       confirmLabel: '查看',
     });
     if (question?.kind !== 'confirm') throw new Error('expected the view question');
-    act(() => question.onConfirm());
+    act(() => question.confirmKey.onClick());
     const notice = night.current.interaction;
     expect(notice).toMatchObject({ kind: 'notice', title: '坏人互认' });
     if (notice?.kind !== 'notice') throw new Error('expected the night notice');
     expect(notice.text).toMatch(/^你看到的坏人同伴：/);
     expect(submit).not.toHaveBeenCalled();
-    act(() => notice.onAcknowledge());
+    act(() => notice.acknowledgeKey.onClick());
     expect(submit).toHaveBeenCalledWith(
       '查看夜间信息',
       avalonViewNightCommand(running.state),
@@ -544,7 +543,8 @@ function renderNightInteraction(state: AvalonState, seat: number) {
       effectiveSeat: seat,
       controlledSeat: null,
       submit,
-      hasPendingCommand: false,
+      submission: { isSubmitting: false, pendingActionKey: null },
+      hasPendingDurable: false,
     }),
   );
   return { interaction: result.current, night: result, submit };

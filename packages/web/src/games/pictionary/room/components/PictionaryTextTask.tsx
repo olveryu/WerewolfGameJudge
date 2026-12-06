@@ -13,9 +13,11 @@ import { useState } from 'react';
 import { Button } from '@/components/Button';
 import { TextField } from '@/components/TextField';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
+import { commandKeyPress } from '@/features/room/model/commandKeyPress';
 import { TESTIDS } from '@/testids';
 import IconAlertCircleOutline from '~icons/ion/alert-circle-outline';
 
+import { PICTIONARY_ACTION_KEYS } from '../pictionaryActionKeys';
 import { PictionaryDrawingImage } from './PictionaryDrawingImage';
 import {
   PICTIONARY_STAGE_MAX_WIDTH,
@@ -103,7 +105,7 @@ export function PictionaryTextTask({
   task,
   effectiveSeat,
   submit,
-  isSubmitting,
+  submission,
   controlledSeat,
   isExpired,
 }: PictionaryTaskViewProps) {
@@ -130,18 +132,17 @@ export function PictionaryTextTask({
   };
 
   const canComplete = isValidPictionaryText(text);
-  const toggleReady = (): void => {
-    if (!isReady && !canComplete) return;
-    void submit(
+  const readyKey = commandKeyPress(submission, PICTIONARY_ACTION_KEYS.taskReady, (actionKey) =>
+    submit(
       isReady ? '继续编辑' : '完成编辑',
       createPictionaryCommand(
         state,
         { type: 'pictionary.task.ready.set', isReady: !isReady },
         effectiveSeat,
       ),
-      { controlledSeat, durable: true, actionKey: null },
-    );
-  };
+      { controlledSeat, durable: true, actionKey },
+    ),
+  );
 
   return (
     <RoomTaskFrame
@@ -151,15 +152,17 @@ export function PictionaryTextTask({
       footer={
         <form
           className="pictionary-answer-row"
+          // Enter submits through the submit key: while the command runs that key is busy and
+          // swallows the click the implicit submission dispatches at it, so this never re-enters.
           onSubmit={(event) => {
             event.preventDefault();
-            toggleReady();
+            readyKey.onClick();
           }}
         >
           <TextField
             value={text}
             onChange={(event) => updateText(event.target.value)}
-            readOnly={isReady || isSubmitting || isExpired}
+            readOnly={isReady || submission.isSubmitting || isExpired}
             maxLength={PICTIONARY_TEXT_MAX_LENGTH}
             placeholder={isOpeningPrompt ? `例如：${openingPromptExample}` : '猜猜画的是什么'}
             aria-label={isOpeningPrompt ? '接龙题目' : '看图猜词答案'}
@@ -170,8 +173,8 @@ export function PictionaryTextTask({
           <Button
             type="submit"
             variant={isReady ? 'secondary' : 'primary'}
-            disabled={(!isReady && !canComplete) || isExpired}
-            loading={isSubmitting}
+            disabled={(!isReady && !canComplete) || isExpired || readyKey.disabled}
+            loading={readyKey.loading}
             data-testid={TESTIDS.pictionaryTextSubmitButton}
           >
             {isReady ? '继续编辑' : '完成编辑'}

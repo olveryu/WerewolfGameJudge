@@ -30,7 +30,7 @@ function renderStage(state: StoryRelayState) {
       isOverdue={false}
       session={session}
       submit={submit}
-      isSubmitting={false}
+      submission={{ isSubmitting: false, pendingActionKey: null }}
       openReview={vi.fn()}
     />,
   );
@@ -82,7 +82,7 @@ describe('StoryRelayStage', () => {
     expect(submit).toHaveBeenCalledWith(
       '更新准备状态',
       expect.objectContaining({ type: 'storyrelay.task.ready.set', isReady: true }),
-      { actionKey: null, controlledSeat: null },
+      { actionKey: 'storyrelay-task-ready', controlledSeat: null },
     );
   });
 

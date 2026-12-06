@@ -24,11 +24,14 @@
   text-align: end;
 }
 
-.pressable[data-press-feedback='opacity']:active:not(:disabled) {
+.pressable[data-press-feedback='opacity']:active:not(
+    :disabled,
+    [aria-busy='true'][aria-disabled='true']
+  ) {
   opacity: var(--opacity-pressed);
 }
 
-.pressable:disabled {
+.pressable:is(:disabled, [aria-busy='true'][aria-disabled='true']) {
   cursor: default;
 }
 

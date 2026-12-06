@@ -160,9 +160,8 @@ export function RoomSeatConfirmModal({
     <DecisionDialog
       open={shown.open}
       onExitComplete={shown.onExitComplete}
-      onClose={() => {
-        if (!model.isSubmitting) model.onCancel();
-      }}
+      // Leaving mid-request would drop its outcome: no close key and no Escape until it settles.
+      onClose={model.isSubmitting ? null : model.onCancel}
       title={copy.title}
       titleTestId={TESTIDS.seatConfirmTitle}
       testId={TESTIDS.seatConfirmModal}
@@ -171,16 +170,15 @@ export function RoomSeatConfirmModal({
         keys: {
           kind: 'confirm',
           size: 'md',
+          // The seat command's promise keeps 确定 busy and 取消 held (DialogKeys).
           dismiss: {
             label: '取消',
-            disabled: model.isSubmitting,
             onPress: model.onCancel,
             'data-testid': TESTIDS.seatConfirmCancel,
           },
           confirm: {
             label: model.isSubmitting ? copy.submittingText : copy.confirmText,
-            loading: model.isSubmitting,
-            onPress: () => void model.onConfirm(),
+            onPress: model.onConfirm,
             'data-testid': TESTIDS.seatConfirmOk,
           },
         },

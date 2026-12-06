@@ -1,7 +1,19 @@
 import { GameStatus } from '@game-judge/game-engine/games/werewolf/public';
 
+import {
+  HOST_ACTION_KEYS,
+  type RoomCommandFlight,
+} from '@/features/room/model/hostManagementActions';
 import { resolveHostTaskView } from '@/features/room/model/resolveHostTaskView';
+import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
+import {
+  buildRoomActionZone,
+  listRoomZoneKeyIds,
+  type RoomActionZoneInput,
+} from '@/features/room/model/RoomActionZone';
 import type { RoomCapability } from '@/features/room/model/RoomCapabilities';
+import { buildGuideAction } from '@/features/room/model/roomGuideAction';
+import { buildRoomMenu } from '@/features/room/model/RoomMenu';
 import { createWerewolfHostManagement } from '@/games/werewolf/room/createWerewolfHostManagement';
 import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
 import {
@@ -19,6 +31,8 @@ const deniedRoomCapabilities = {
   canShareRoom: deniedCapability,
 };
 
+const IDLE_FLIGHT: RoomCommandFlight = { isSubmitting: false, pendingActionKey: null };
+
 function createInput(overrides: Record<string, unknown> = {}) {
   return {
     roomStatus: GameStatus.Unseated,
@@ -30,7 +44,7 @@ function createInput(overrides: Record<string, unknown> = {}) {
     viewedCount: 0,
     totalSeats: 9,
     isAudioPlaying: false,
-    isHostActionSubmitting: false,
+    flight: IDLE_FLIGHT,
     mvpSeat: null,
     onSelectMvp: vi.fn(),
     canMarkAllBotsViewed: false,
@@ -115,6 +129,7 @@ it('prioritizes the host identity and never offers start in plague mode', () => 
 function createSheriffElection(
   viewOverrides: Partial<SheriffElectionPanelModel['view']> = {},
   callbacks: Partial<Pick<SheriffElectionPanelModel, 'advance' | 'endBySelfDestruct'>> = {},
+  flight: RoomCommandFlight = IDLE_FLIGHT,
 ): SheriffElectionPanelModel {
   return {
     view: {
@@ -137,11 +152,12 @@ function createSheriffElection(
       ...viewOverrides,
     },
     remainingSeconds: null,
-    pendingAction: null,
+    flight,
     register: vi.fn().mockResolvedValue(undefined),
     cancelRegistration: vi.fn().mockResolvedValue(undefined),
     withdraw: vi.fn().mockResolvedValue(undefined),
     vote: vi.fn().mockResolvedValue(undefined),
+    voteKey: () => ({ loading: false, disabled: false, onClick: vi.fn() }),
     advance: vi.fn().mockResolvedValue(undefined),
     endBySelfDestruct: vi.fn(() => Promise.resolve()),
     ...callbacks,
@@ -244,7 +260,7 @@ describe('createWerewolfHostManagement', () => {
     const restart = actions.find((action) => action.key === 'restart');
     if (restart?.state.kind !== 'ready') throw new Error('Expected restart enabled');
     restart.state.onPress();
-    expect(onHostControl).toHaveBeenCalledWith('restart');
+    expect(onHostControl).toHaveBeenCalledWith('restart', HOST_ACTION_KEYS.restart);
   });
 
   it('includes role assignment and room setup actions', () => {
@@ -274,7 +290,7 @@ describe('createWerewolfHostManagement', () => {
     const assignRoles = model.actions.find((action) => action.key === 'assign-roles');
     if (assignRoles?.state.kind !== 'ready') throw new Error('Expected enabled role assignment');
     assignRoles.state.onPress();
-    expect(onHostControl).toHaveBeenCalledWith('prepareToFlip');
+    expect(onHostControl).toHaveBeenCalledWith('prepareToFlip', HOST_ACTION_KEYS.assignRoles);
   });
 
   it('offers election advance and last-night info as an equal Day choice while both apply', () => {
@@ -307,6 +323,7 @@ describe('createWerewolfHostManagement', () => {
     });
     advance.state.onPress();
     expect(advanceElection).toHaveBeenCalledTimes(1);
+    expect(advanceElection).toHaveBeenCalledWith('sheriff-advance');
   });
 
   it('keeps grants beside sheriff advancement once the info is confirmed', () => {
@@ -362,6 +379,7 @@ describe('createWerewolfHostManagement', () => {
     });
     selfDestruct.state.onPress();
     expect(endBySelfDestruct).toHaveBeenCalledTimes(1);
+    expect(endBySelfDestruct).toHaveBeenCalledWith('sheriff-self-destruct');
 
     const confirmed = createWerewolfHostManagement(
       createInput({
@@ -598,6 +616,36 @@ describe('createWerewolfHostManagement', () => {
     }
   });
 
+  it('hands the last-night view key its action key and draws it busy while that confirmation runs', () => {
+    const onLastNightInfo = vi.fn();
+    const ready = createWerewolfHostManagement(
+      createInput({ roomStatus: GameStatus.Day, onLastNightInfo }),
+    ).actions.find((entry) => entry.key === 'last-night-info');
+    if (ready?.state.kind !== 'ready') throw new Error('Expected a ready last-night-info key');
+    ready.state.onPress();
+    expect(onLastNightInfo).toHaveBeenCalledExactlyOnceWith('last-night-info');
+
+    const busy = createWerewolfHostManagement(
+      createInput({
+        roomStatus: GameStatus.Day,
+        onLastNightInfo,
+        flight: { isSubmitting: true, pendingActionKey: 'last-night-info' },
+      }),
+    ).actions.find((entry) => entry.key === 'last-night-info');
+    expect(busy?.state).toEqual({ kind: 'busy' });
+
+    // Confirmed: viewing sends nothing, so another command in flight does not block it.
+    const confirmed = createWerewolfHostManagement(
+      createInput({
+        roomStatus: GameStatus.Day,
+        onLastNightInfo,
+        panelFlow: { lastNightInfoConfirmed: true },
+        flight: { isSubmitting: true, pendingActionKey: 'other' },
+      }),
+    ).actions.find((entry) => entry.key === 'last-night-info');
+    expect(confirmed?.state.kind).toBe('ready');
+  });
+
   it.each([GameStatus.Day, GameStatus.Ended])(
     'locks the review tools during audio playback in %s, on the task card and in the sheet',
     (roomStatus) => {
@@ -669,6 +717,39 @@ describe('createWerewolfHostManagement', () => {
     for (const step of view.steps ?? []) {
       expect(step.onPress).toBeUndefined();
     }
+  });
+
+  it('draws the in-flight sheriff key busy and holds the other one', () => {
+    const flight = { isSubmitting: true, pendingActionKey: 'sheriff-advance' };
+    const model = createWerewolfHostManagement(
+      createInput({
+        roomStatus: GameStatus.Day,
+        flight,
+        sheriffElection: createSheriffElection({ phase: 'candidateSpeech' }, {}, flight),
+        capabilities: deniedRoomCapabilities,
+      }),
+    );
+    expect(model.actions.find((entry) => entry.key === 'sheriff-advance')?.state).toEqual({
+      kind: 'busy',
+    });
+    expect(model.actions.find((entry) => entry.key === 'sheriff-self-destruct')?.state).toEqual({
+      kind: 'blocked',
+      reason: COMMAND_IN_FLIGHT_REASON,
+    });
+  });
+
+  it('draws 评选 MVP busy while the pick is in flight and holds restart', () => {
+    const flight = { isSubmitting: true, pendingActionKey: 'select-mvp' };
+    const model = createWerewolfHostManagement(
+      createInput({ roomStatus: GameStatus.Ended, flight, capabilities: deniedRoomCapabilities }),
+    );
+    expect(model.actions.find((entry) => entry.key === 'select-mvp')?.state).toEqual({
+      kind: 'busy',
+    });
+    expect(model.actions.find((entry) => entry.key === 'restart')?.state).toEqual({
+      kind: 'blocked',
+      reason: COMMAND_IN_FLIGHT_REASON,
+    });
   });
 
   it('disables the sheriff flow actions during audio playback in Day', () => {
@@ -822,7 +903,10 @@ describe('createWerewolfHostManagement', () => {
       const primary = hostTaskAction(model);
       if (primary?.state.kind !== 'ready') throw new Error('Expected a ready console primary');
       primary.state.onPress();
-      expect(input.onHostControl).toHaveBeenCalledWith('prepareToFlip');
+      expect(input.onHostControl).toHaveBeenCalledWith(
+        'prepareToFlip',
+        HOST_ACTION_KEYS.assignRoles,
+      );
     });
 
     it('offers game start once roles are assigned, except in plague mode', () => {
@@ -832,7 +916,7 @@ describe('createWerewolfHostManagement', () => {
       expect(primary).toMatchObject({ key: 'start-game', label: '开始游戏' });
       if (primary?.state.kind !== 'ready') throw new Error('Expected a ready console primary');
       primary.state.onPress();
-      expect(input.onHostControl).toHaveBeenCalledWith('startGame');
+      expect(input.onHostControl).toHaveBeenCalledWith('startGame', HOST_ACTION_KEYS.startGame);
 
       const plague = createWerewolfHostManagement(
         createInput({ roomStatus: GameStatus.Ready, isPlagueMode: true }),
@@ -880,18 +964,153 @@ describe('createWerewolfHostManagement', () => {
       const primary = hostTaskAction(model);
       if (primary?.state.kind !== 'ready') throw new Error('Expected a ready console primary');
       primary.state.onPress();
-      expect(input.onHostControl).toHaveBeenCalledWith('startGame');
+      expect(input.onHostControl).toHaveBeenCalledWith('startGame', HOST_ACTION_KEYS.startGame);
     });
 
-    it('renders the task busy while a host action is submitting', () => {
+    it('renders the task busy while its own deal is in flight', () => {
       const model = createWerewolfHostManagement(
         createInput({
           roomStatus: GameStatus.Seated,
           seatedCount: 9,
-          isHostActionSubmitting: true,
+          flight: { isSubmitting: true, pendingActionKey: 'assign-roles' },
         }),
       );
-      expect(hostTaskAction(model)).toMatchObject({ state: { kind: 'busy' } });
+      expect(hostTaskAction(model)).toMatchObject({ key: 'assign-roles', state: { kind: 'busy' } });
     });
+
+    it('holds the deal while another room command is in flight', () => {
+      const model = createWerewolfHostManagement(
+        createInput({
+          roomStatus: GameStatus.Seated,
+          seatedCount: 9,
+          flight: { isSubmitting: true, pendingActionKey: 'fill-bots' },
+        }),
+      );
+      expect(hostTaskAction(model)).toMatchObject({
+        key: 'assign-roles',
+        state: { kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON },
+      });
+    });
+  });
+});
+
+describe('the last-night keys where the host sees them (action zone, lookup bar, menu)', () => {
+  const OTHER_FLIGHT: RoomCommandFlight = { isSubmitting: true, pendingActionKey: 'other' };
+
+  /** The zone and the menu the shell builds from this host model, with no interaction open. */
+  function surfacesOf(model: ReturnType<typeof createWerewolfHostManagement>) {
+    const zoneInput: RoomActionZoneInput = {
+      gameType: 'werewolf',
+      phase: GameStatus.Day,
+      stepId: null,
+      isHidden: false,
+      playerActions: { message: null, progress: null, actions: [], group: null },
+      hostManagement: model,
+      interaction: null,
+      step: null,
+      seatHint: null,
+      guide: null,
+    };
+    const zone = buildRoomActionZone(zoneInput);
+    const menu = buildRoomMenu({
+      playerActions: zoneInput.playerActions,
+      hostManagement: model,
+      directory: {
+        main: [],
+        guide: buildGuideAction({ testID: 'guide', onPress: vi.fn() }),
+        manual: [],
+        openConfiguration: null,
+      },
+      share: { isAllowed: false, reason: null },
+      zoneKeyIds: listRoomZoneKeyIds(zoneInput),
+    });
+    const keys = [
+      ...(zone.kind === 'choices' ? zone.sections.flatMap((section) => section.keys) : []),
+      ...(zone.kind === 'absent' ? [] : zone.lookups),
+      ...menu.sections.flatMap((section) => section.groups.flatMap((group) => group.rows)),
+    ];
+    return keys;
+  }
+
+  function lastNightKeys(model: ReturnType<typeof createWerewolfHostManagement>) {
+    return surfacesOf(model).filter((key) => key.id === 'host:last-night-info');
+  }
+
+  it('lets a confirmed 昨夜信息 be pressed while another room command is in flight', () => {
+    const onLastNightInfo = vi.fn();
+    const model = createWerewolfHostManagement(
+      createInput({
+        roomStatus: GameStatus.Day,
+        panelFlow: { lastNightInfoConfirmed: true },
+        flight: OTHER_FLIGHT,
+        onLastNightInfo,
+      }),
+    );
+    const keys = lastNightKeys(model);
+    expect(keys.length).toBeGreaterThan(0);
+    for (const key of keys) {
+      if (key.state.kind !== 'ready')
+        throw new Error(`Expected a pressable key, got ${key.state.kind}`);
+      key.state.onPress();
+    }
+    expect(onLastNightInfo).toHaveBeenCalledTimes(keys.length);
+    // The restart command in the same room is held: the flight still reaches command keys.
+    expect(surfacesOf(model).find((key) => key.id === 'host:restart')?.state).toEqual({
+      kind: 'blocked',
+      reason: COMMAND_IN_FLIGHT_REASON,
+    });
+  });
+
+  it('holds an unconfirmed 昨夜信息 while another room command is in flight', () => {
+    const keys = lastNightKeys(
+      createWerewolfHostManagement(
+        createInput({ roomStatus: GameStatus.Day, flight: OTHER_FLIGHT }),
+      ),
+    );
+    expect(keys.length).toBeGreaterThan(0);
+    for (const key of keys) {
+      expect(key.state).toEqual({ kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON });
+    }
+  });
+});
+
+describe('查看昨夜死讯 before the night is confirmed', () => {
+  function deathsKey(flight: RoomCommandFlight, lastNightInfoConfirmed = false) {
+    const action = createWerewolfHostManagement(
+      createInput({
+        roomStatus: GameStatus.Day,
+        panelFlow: { lastNightInfoConfirmed },
+        flight,
+        // A later announcement makes 昨夜信息 a group, whose death key stands on its own.
+        announcements: [
+          {
+            key: 'crow',
+            title: '乌鸦信息',
+            timing: 'exileVote' as const,
+            timingLabel: '放逐投票时公布',
+            message: '昨夜没有诅咒',
+          },
+        ],
+      }),
+    ).actions.find((entry) => entry.key === 'last-night-deaths');
+    if (action === undefined) throw new Error('Expected the 查看昨夜死讯 key');
+    return action;
+  }
+
+  it('is a command key: busy while its own acknowledgement runs, held while another runs', () => {
+    expect(deathsKey({ isSubmitting: true, pendingActionKey: 'last-night-deaths' }).state).toEqual({
+      kind: 'busy',
+    });
+    expect(deathsKey({ isSubmitting: true, pendingActionKey: 'other' }).state).toEqual({
+      kind: 'blocked',
+      reason: COMMAND_IN_FLIGHT_REASON,
+    });
+    expect(deathsKey(IDLE_FLIGHT).state.kind).toBe('ready');
+  });
+
+  it('is a plain view key once confirmed: another command in flight does not hold it', () => {
+    expect(deathsKey({ isSubmitting: true, pendingActionKey: 'other' }, true).state.kind).toBe(
+      'ready',
+    );
   });
 });

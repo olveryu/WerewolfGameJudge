@@ -37,7 +37,7 @@ function recordOf(label: string, cellLabel: '对局记录') {
       confirmation: { title: '查看昨夜信息？' },
       testID: 'last-night-button',
       hasSettledRecord: true,
-      onPress: press,
+      press: { kind: 'view', onPress: press },
     }),
   };
 }

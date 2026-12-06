@@ -118,8 +118,6 @@ function bottomMessage(state: FibState, viewer: Viewer): string | null {
       gameType: 'fibking',
       phase: state.phase,
       step: null,
-      isSubmitting: false,
-      pendingActionKey: null,
       playerActions,
       hostManagement: null,
     },

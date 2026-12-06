@@ -30,6 +30,7 @@ import { RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import { RoomShell } from '@/features/room/components/RoomShell';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
+import { viewActionState } from '@/features/room/model/RoomAction';
 import { buildGuideAction } from '@/features/room/model/roomGuideAction';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
@@ -118,7 +119,6 @@ function WerewolfRoomContent(
     isHost,
     remainingSeconds,
     isOverdue,
-    submit,
     bgm,
     roleCard,
     audioResume,
@@ -131,6 +131,7 @@ function WerewolfRoomContent(
     mvpSelection,
     closeMvpSelection,
     isHostActionSubmitting,
+    retrySettleKey,
     reviewAccess,
     boardNominations,
   } = useWerewolfRoomState(props, isReadingRoomInformation);
@@ -207,10 +208,7 @@ function WerewolfRoomContent(
                 category: 'resource',
                 icon: 'create-outline',
                 opensDialog: true,
-                state: {
-                  kind: 'ready',
-                  onPress: () => setNominationEditorTitle(nominationLabel),
-                },
+                state: viewActionState(() => setNominationEditorTitle(nominationLabel)),
               },
               ...(nominationCount === 0
                 ? []
@@ -221,10 +219,7 @@ function WerewolfRoomContent(
                       category: 'resource' as const,
                       icon: 'eye-outline' as const,
                       opensDialog: true,
-                      state: {
-                        kind: 'ready' as const,
-                        onPress: () => setIsNominationListOpen(true),
-                      },
+                      state: viewActionState(() => setIsNominationListOpen(true)),
                     },
                   ]),
             ]
@@ -243,10 +238,7 @@ function WerewolfRoomContent(
                   category: 'resource' as const,
                   icon: 'bulb-outline' as const,
                   opensDialog: true,
-                  state: {
-                    kind: 'ready' as const,
-                    onPress: () => setStrategyBoardName(matchedStrategyName),
-                  },
+                  state: viewActionState(() => setStrategyBoardName(matchedStrategyName)),
                 },
               ]),
           ...(canOpenNotepad
@@ -258,10 +250,7 @@ function WerewolfRoomContent(
                   icon: 'document-text-outline' as const,
                   testID: TESTIDS.werewolfNotepadButton,
                   opensDialog: true,
-                  state: {
-                    kind: 'ready' as const,
-                    onPress: () => setIsNotepadOpen(true),
-                  },
+                  state: viewActionState(() => setIsNotepadOpen(true)),
                 },
               ]
             : []),
@@ -282,10 +271,7 @@ function WerewolfRoomContent(
               remainingSeconds={remainingSeconds}
               isOverdue={isOverdue}
               isHost={isHost}
-              isRetrying={isHostActionSubmitting}
-              onRetry={() =>
-                void submit('重新推进', { type: 'werewolf.phase.retrySettle' }, { actionKey: null })
-              }
+              retryKey={retrySettleKey}
               waitingLabel="等待推进…"
             />
           ),
@@ -375,6 +361,7 @@ function WerewolfRoomContent(
               onExitComplete={reviewGrant.onExitComplete}
               seats={reviewAccess.grantSeats}
               currentAllowedSeats={state.nightReviewAllowedSeats ?? []}
+              isSubmitting={isHostActionSubmitting}
               onConfirm={reviewAccess.grantSeatsAccess}
               onClose={reviewAccess.closeGrant}
             />
@@ -404,9 +391,9 @@ function WerewolfRoomContent(
               myUserId={userId}
               isHost={isHost}
               isReadOnly={!isSetup}
-              onUpvote={boardNominations.upvote}
-              onWithdraw={boardNominations.withdraw}
-              onAdopt={boardNominations.adopt}
+              upvoteKey={boardNominations.upvoteKey}
+              withdrawKey={boardNominations.withdrawKey}
+              adoptKey={boardNominations.adoptKey}
               onClose={() => setIsNominationListOpen(false)}
             />
           )}

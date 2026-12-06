@@ -13,11 +13,14 @@ import {
 import { type ReactNode, useId, useRef, useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { DraftFieldset } from '@/components/DraftFieldset';
 import { Pressable } from '@/components/Pressable';
+import { commandKeyPress } from '@/features/room/model/commandKeyPress';
 import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
 
 import { DECRYPTO_TEAM_NAMES, type DecryptoTask } from '../model/decryptoTask';
+import { DECRYPTO_ACTION_KEYS } from './decryptoActionKeys';
 import { DecryptoReference, pastCluesByNumber } from './DecryptoReference';
 import { DecryptoFooter, DecryptoTaskFrame } from './DecryptoTaskFrame';
 import type { DecryptoRoomScreenState } from './hooks/useDecryptoRoomState';
@@ -74,7 +77,16 @@ export function DecryptoCodeEntry({
     return past.length === 0 ? '—' : past.slice(-2).join('、');
   };
   const missing = choices.filter((choice) => choice === null).length;
-  const isBusy = screen.isSubmitting || screen.isTakeoverLoading;
+  const send = commandKeyPress(screen, DECRYPTO_ACTION_KEYS.guess(kind), (actionKey) => {
+    const [first, second, third] = choices;
+    if (first === null || second === null || third === null)
+      throw new Error('[FAIL-FAST] Decrypto guess sent with an empty cell');
+    return screen.submit(
+      kind === 'decode' ? '提交解码' : '提交拦截',
+      { type: 'decrypto.guess.submit', kind, guess: [first, second, third] },
+      { controlledSeat: screen.controlledSeat, actionKey },
+    );
+  });
   const opponent = myTeam === null ? null : myTeam === 'blue' ? 'purple' : 'blue';
   const opponentSubmission =
     opponent === null ? null : (screen.state.submissions?.[opponent] ?? null);
@@ -90,7 +102,6 @@ export function DecryptoCodeEntry({
         }`;
 
   const pressCell = (index: number) => {
-    if (screen.isSubmitting) return;
     const current = choices[index];
     setActive(index);
     if (current === null) {
@@ -101,7 +112,6 @@ export function DecryptoCodeEntry({
     setAnnouncement(`第 ${index + 1} 条已清空，${current} 号可以再选`);
   };
   const pressKey = (number: number) => {
-    if (screen.isSubmitting) return;
     const usedAt = choices.indexOf(number);
     if (usedAt >= 0) {
       const reason = `${number} 号已用于第 ${usedAt + 1} 条；点那一格可清空重选`;
@@ -120,18 +130,6 @@ export function DecryptoCodeEntry({
     );
     cellRefs.current[next]?.focus();
   };
-  const submit = () => {
-    const [first, second, third] = choices;
-    if (first === null || second === null || third === null) {
-      showNoticeToast('还不能提交', `还差 ${missing} 条没选号码`);
-      return;
-    }
-    void screen.submit(
-      kind === 'decode' ? '提交解码' : '提交拦截',
-      { type: 'decrypto.guess.submit', kind, guess: [first, second, third] },
-      { controlledSeat: screen.controlledSeat, actionKey: `guess:${kind}` },
-    );
-  };
   const submitLabel =
     kind === 'intercept' ? '完成拦截' : game.round === 1 ? '提交解码' : '完成解码，去拦截';
   return (
@@ -148,82 +146,89 @@ export function DecryptoCodeEntry({
             fullWidth
             size="lg"
             data-testid={TESTIDS.decryptoSubmitGuess(kind)}
-            aria-disabled={missing > 0 || isBusy || undefined}
-            onClick={() => {
-              if (!isBusy) submit();
-            }}
+            {...send}
+            disabled={screen.isTakeoverLoading || send.disabled}
+            // Empty cells keep the key focusable: its press says what is still missing.
+            aria-disabled={missing > 0 || undefined}
+            onClick={
+              missing > 0
+                ? () => showNoticeToast('还不能提交', `还差 ${missing} 条没选号码`)
+                : send.onClick
+            }
           >
             {submitLabel}
           </Button>
         </DecryptoFooter>
       }
     >
-      <ol
-        role="list"
-        className="decrypto-cells"
-        aria-label={`${DECRYPTO_TEAM_NAMES[team]}本轮线索`}
-      >
-        {(clues ?? ['', '', '']).map((clue, index) => {
-          const choice = choices[index] ?? null;
-          return (
-            <li className="decrypto-cell-row" key={index}>
-              <span className="decrypto-cell-clue">
-                <span className="decrypto-cell-order">第 {index + 1} 条</span>
-                <strong>{clue}</strong>
-              </span>
+      {/* The cells and number keys edit what the guess key sends: frozen while any command runs. */}
+      <DraftFieldset label="本轮猜号" held={screen.isSubmitting}>
+        <ol
+          role="list"
+          className="decrypto-cells"
+          aria-label={`${DECRYPTO_TEAM_NAMES[team]}本轮线索`}
+        >
+          {(clues ?? ['', '', '']).map((clue, index) => {
+            const choice = choices[index] ?? null;
+            return (
+              <li className="decrypto-cell-row" key={index}>
+                <span className="decrypto-cell-clue">
+                  <span className="decrypto-cell-order">第 {index + 1} 条</span>
+                  <strong>{clue}</strong>
+                </span>
+                <Pressable
+                  pressFeedback="face"
+                  ref={(element) => {
+                    cellRefs.current[index] = element;
+                  }}
+                  aria-current={active === index ? 'true' : undefined}
+                  aria-label={`第 ${index + 1} 条线索 ${clue}：${
+                    choice === null ? '未选，按号码键填入' : `已选 ${choice} 号，点按清空重选`
+                  }`}
+                  data-testid={TESTIDS.decryptoGuessDigit(kind, index)}
+                  onClick={() => pressCell(index)}
+                >
+                  <span className="decrypto-cell" data-team={team} data-filled={choice !== null}>
+                    {choice ?? '?'}
+                  </span>
+                </Pressable>
+              </li>
+            );
+          })}
+        </ol>
+        <div className="decrypto-keys" role="group" aria-label="号码键">
+          {DECRYPTO_CODES.map((number) => {
+            const usedAt = choices.indexOf(number);
+            const caption = keyCaption(number);
+            return (
               <Pressable
+                key={number}
                 pressFeedback="face"
-                ref={(element) => {
-                  cellRefs.current[index] = element;
-                }}
-                aria-current={active === index ? 'true' : undefined}
-                aria-disabled={screen.isSubmitting || undefined}
-                aria-label={`第 ${index + 1} 条线索 ${clue}：${
-                  choice === null ? '未选，按号码键填入' : `已选 ${choice} 号，点按清空重选`
-                }`}
-                data-testid={TESTIDS.decryptoGuessDigit(kind, index)}
-                onClick={() => pressCell(index)}
+                fullWidth
+                aria-disabled={usedAt >= 0 || undefined}
+                aria-label={
+                  kind === 'decode'
+                    ? `${number} 号 ${caption}`
+                    : `${number} 号，以前：${caption === '—' ? '暂无' : caption}`
+                }
+                aria-describedby={usedAt >= 0 ? `${reasonId}-${number}` : undefined}
+                data-testid={TESTIDS.decryptoNumberOption(number)}
+                onClick={() => pressKey(number)}
               >
-                <span className="decrypto-cell" data-team={team} data-filled={choice !== null}>
-                  {choice ?? '?'}
+                <span className="decrypto-key" data-team={team} data-used={usedAt >= 0}>
+                  <span className="decrypto-key-number">{number}</span>
+                  <span className="decrypto-key-caption">{caption}</span>
+                  {usedAt >= 0 && (
+                    <span id={`${reasonId}-${number}`} className="visually-hidden">
+                      已用于第 {usedAt + 1} 条
+                    </span>
+                  )}
                 </span>
               </Pressable>
-            </li>
-          );
-        })}
-      </ol>
-      <div className="decrypto-keys" role="group" aria-label="号码键">
-        {DECRYPTO_CODES.map((number) => {
-          const usedAt = choices.indexOf(number);
-          const caption = keyCaption(number);
-          return (
-            <Pressable
-              key={number}
-              pressFeedback="face"
-              fullWidth
-              aria-disabled={usedAt >= 0 || screen.isSubmitting || undefined}
-              aria-label={
-                kind === 'decode'
-                  ? `${number} 号 ${caption}`
-                  : `${number} 号，以前：${caption === '—' ? '暂无' : caption}`
-              }
-              aria-describedby={usedAt >= 0 ? `${reasonId}-${number}` : undefined}
-              data-testid={TESTIDS.decryptoNumberOption(number)}
-              onClick={() => pressKey(number)}
-            >
-              <span className="decrypto-key" data-team={team} data-used={usedAt >= 0}>
-                <span className="decrypto-key-number">{number}</span>
-                <span className="decrypto-key-caption">{caption}</span>
-                {usedAt >= 0 && (
-                  <span id={`${reasonId}-${number}`} className="visually-hidden">
-                    已用于第 {usedAt + 1} 条
-                  </span>
-                )}
-              </span>
-            </Pressable>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      </DraftFieldset>
       <p className="visually-hidden" aria-live="polite">
         {announcement}
       </p>

@@ -68,7 +68,7 @@ function StoryRelayRoomContent(
       isOverdue={screen.isOverdue}
       session={props.session}
       submit={screen.submit}
-      isSubmitting={screen.isSubmitting}
+      submission={screen.submission}
       openReview={screen.openReview}
     />
   );

@@ -70,7 +70,7 @@ export function MvpSelectionModal({
         if (userId === undefined) {
           throw new Error('[FAIL-FAST] MVP confirm needs exactly one offered participant');
         }
-        void onSelect(userId);
+        return onSelect(userId);
       }}
       onClose={onClose}
       testIds={{

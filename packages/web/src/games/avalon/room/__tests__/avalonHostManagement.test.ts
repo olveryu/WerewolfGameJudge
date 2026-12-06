@@ -15,6 +15,7 @@ import {
   parseAvalonState,
 } from '@game-judge/game-engine/games/avalon/public';
 
+import type { RoomCommandFlight } from '@/features/room/model/hostManagementActions';
 import {
   createRoomSetupCapabilities,
   type RoomCapabilities,
@@ -51,12 +52,13 @@ function capabilities(
 
 const submit = vi.fn(async () => true);
 const releaseBot = vi.fn();
+const IDLE: RoomCommandFlight = { isSubmitting: false, pendingActionKey: null };
 
-function build(state: AvalonState, isSetup: boolean, isSubmitting = false) {
+function build(state: AvalonState, isSetup: boolean, flight: RoomCommandFlight = IDLE) {
   return createAvalonHostManagement({
     state,
     capabilities: capabilities(isSetup),
-    isSubmitting,
+    flight,
     controlledSeat: null,
     releaseBot,
     onMusicSettings: vi.fn(),
@@ -251,20 +253,38 @@ describe('createAvalonHostManagement', () => {
     });
   });
 
-  it('locks the full-room assign action while a command is submitting', () => {
+  it('shows the full-room assign action busy while its own command is in flight', () => {
     const game = session();
     game.seatHost();
     game.fill();
-    const action = build(game.state, true, true)?.actions[0];
-    // Submitting marshal: the action keeps its loading state but drops
-    // its press handler, disabled with no reason (the room IS full —
-    // the lock, not a seat shortage, is what blocks it).
-    expect(action).toMatchObject({
+    const model = build(game.state, true, { isSubmitting: true, pendingActionKey: 'assign-roles' });
+    // Its own command in flight: busy, no press handler (the room IS full — the flight, not a
+    // seat shortage, is what holds it); the room's other command keys are blocked meanwhile.
+    expect(model.actions[0]).toMatchObject({
       key: 'assign-roles',
       label: '分配角色',
       state: { kind: 'busy' },
     });
-    expect(action?.state).not.toHaveProperty('onPress');
+    expect(model.actions[0]?.state).not.toHaveProperty('onPress');
+    for (const key of ['fill-bots', 'clear-seats']) {
+      expect(model.actions.find((action) => action.key === key)?.state).toEqual({
+        kind: 'blocked',
+        reason: '有操作正在提交，请稍候',
+      });
+    }
+    // Opening the settings dialog submits nothing, so the flight does not hold it.
+    expect(model.actions.find((action) => action.key === 'configure-game')?.state.kind).toBe(
+      'ready',
+    );
+  });
+
+  it('blocks the assign action while another room command is in flight', () => {
+    const game = session();
+    game.seatHost();
+    game.fill();
+    const model = build(game.state, true, { isSubmitting: true, pendingActionKey: 'fill-bots' });
+    expect(model.actions[0]?.state).toEqual({ kind: 'blocked', reason: '有操作正在提交，请稍候' });
+    expect(model.actions.find((action) => action.key === 'fill-bots')?.state.kind).toBe('busy');
   });
 
   it('keeps abort available during nomination without empty management sections', () => {

@@ -196,3 +196,84 @@ it('marks only the checking row busy while a sync runs, not the reply key', asyn
     await synchronization.promise;
   });
 });
+
+it('takes one status change per press: the resolve keys hold while the request runs', async () => {
+  const user = userEvent.setup();
+  const item: feedbackApi.FeedbackItem = {
+    id: 'fb-1',
+    content: '反馈内容',
+    appVersion: '1.0',
+    githubIssueNumber: null,
+    status: 'open',
+    syncStatus: 'synced',
+    createdAt: '2026-09-17T00:00:00.000Z',
+    replies: [
+      {
+        id: 'r-1',
+        body: '已修复',
+        isAdmin: 1,
+        isRead: 1,
+        syncStatus: 'synced',
+        createdAt: '2026-09-18T00:00:00.000Z',
+      },
+    ],
+  };
+  vi.mocked(feedbackApi.getFeedbackHistory).mockResolvedValue([item]);
+  const resolved = createDeferred<void>();
+  const resolve = vi.mocked(feedbackApi.resolveFeedback).mockReturnValue(resolved.promise);
+  renderFeedbackTab();
+
+  await user.click(await screen.findByText('反馈内容'));
+  const chip = screen.getByTestId(TESTIDS.feedbackResolveButton);
+  const answer = screen.getByRole('button', { name: /问题解决了/ });
+  await user.click(chip);
+  await user.click(chip);
+  expect(chip).toHaveAttribute('aria-busy', 'true');
+  expect(chip).toHaveFocus();
+  expect(answer).toBeDisabled();
+  await user.click(answer);
+
+  expect(resolve).toHaveBeenCalledTimes(1);
+  await act(async () => resolved.resolve());
+  expect(chip).not.toHaveAttribute('aria-busy');
+});
+
+it('keeps the reply key busy and focused until the history reload after a sent reply settles', async () => {
+  const user = userEvent.setup();
+  const item: feedbackApi.FeedbackItem = {
+    id: 'stored-id',
+    content: '反馈内容',
+    appVersion: '1.0',
+    githubIssueNumber: 42,
+    status: 'open',
+    syncStatus: 'synced',
+    createdAt: '2026-09-17T00:00:00.000Z',
+    replies: [],
+  };
+  const reload = createDeferred<feedbackApi.FeedbackItem[]>();
+  vi.mocked(feedbackApi.getFeedbackHistory)
+    .mockResolvedValueOnce([item])
+    .mockReturnValueOnce(reload.promise);
+  const reply = vi
+    .mocked(feedbackApi.replyToFeedback)
+    .mockResolvedValue({ success: true, replyId: 'reply-new', syncStatus: 'synced' });
+  renderFeedbackTab();
+
+  await user.click(await screen.findByTestId(TESTIDS.feedbackHistoryItem(item.id)));
+  await user.type(screen.getByTestId(TESTIDS.feedbackReplyInput), '追问内容');
+  await user.click(screen.getByTestId(TESTIDS.feedbackReplySendButton));
+  expect(reply).toHaveBeenCalledTimes(1);
+
+  // The text has cleared and the reload is still running: the key is busy, not disabled.
+  const replyKey = screen.getByTestId(TESTIDS.feedbackReplySendButton);
+  expect(replyKey).toBeEnabled();
+  expect(replyKey).toHaveAttribute('aria-busy', 'true');
+  expect(replyKey).toHaveFocus();
+
+  await act(async () => {
+    reload.resolve([item]);
+    await reload.promise;
+  });
+  expect(replyKey).not.toHaveAttribute('aria-busy');
+  expect(replyKey).toBeDisabled();
+});

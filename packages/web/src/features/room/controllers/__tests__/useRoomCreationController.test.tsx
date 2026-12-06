@@ -125,13 +125,21 @@ describe('useRoomConfigSubmission', () => {
       wrapper: createWrapper(),
     });
 
-    act(() => result.current.submit());
-    await waitFor(() => expect(result.current.isSubmitting).toBe(true));
+    let settled = false;
+    let submitted: Promise<void> = Promise.resolve();
+    act(() => {
+      submitted = result.current.submit().then(() => {
+        settled = true;
+      });
+    });
+    await waitFor(() => expect(createRoom).toHaveBeenCalledTimes(1));
+    expect(settled).toBe(false);
     expect(input.navigate).not.toHaveBeenCalled();
     if (resolveCreation === undefined) throw new Error('Missing room-creation operation');
     resolveCreation(room);
 
-    await waitFor(() => expect(result.current.isSubmitting).toBe(false));
+    await act(() => submitted);
+    expect(settled).toBe(true);
     expect(createRoom).toHaveBeenCalledWith({
       expectedHostUserId: 'host-user',
       gameType: 'avalon',
@@ -155,19 +163,17 @@ describe('useRoomConfigSubmission', () => {
       wrapper: createWrapper(),
     });
 
-    act(() => result.current.submit());
-    await waitFor(() =>
-      expect(handleError).toHaveBeenCalledWith(error, {
-        label: '创建阿瓦隆房间',
-        logger: configLog,
-        alertMessage: '创建失败，请重试',
-      }),
-    );
-    await waitFor(() => expect(result.current.isSubmitting).toBe(false));
+    // The press settles (resolves) once the failure is presented: its key is free for a retry.
+    await act(() => result.current.submit());
+    expect(handleError).toHaveBeenCalledWith(error, {
+      label: '创建阿瓦隆房间',
+      logger: configLog,
+      alertMessage: '创建失败，请重试',
+    });
     expect(input.navigate).not.toHaveBeenCalled();
   });
 
-  it('preserves synchronous game-owned creation preconditions', () => {
+  it('rejects the press on a game-owned creation precondition', async () => {
     const createRoom = vi.fn();
     mockUseServices.mockReturnValue({ roomCreator: { createRoom } });
     const input = createInput();
@@ -178,7 +184,7 @@ describe('useRoomConfigSubmission', () => {
       wrapper: createWrapper(),
     });
 
-    expect(() => result.current.submit()).toThrow('Authentication required');
+    await expect(result.current.submit()).rejects.toThrow('Authentication required');
     expect(createRoom).not.toHaveBeenCalled();
     expect(handleError).not.toHaveBeenCalled();
   });
@@ -206,16 +212,25 @@ describe('useRoomConfigSubmission', () => {
         { wrapper: createWrapper() },
       );
 
-      act(() => result.current.submit());
-      expect(result.current.isSubmitting).toBe(true);
+      let settled = false;
+      let submitted: Promise<void> = Promise.resolve();
+      act(() => {
+        submitted = result.current.submit().then(() => {
+          settled = true;
+        });
+      });
+      expect(settled).toBe(false);
       expect(input.navigate).not.toHaveBeenCalled();
       if (resolveUpdate === undefined) throw new Error('Missing config-update operation');
       const outcome = isAccepted
         ? successfulRoomCommand(state, 'config-command')
         : rejectedRoomCommand<typeof state>('invalid_status', 'config-command');
-      await act(async () => resolveUpdate!(outcome));
+      await act(async () => {
+        resolveUpdate!(outcome);
+        await submitted;
+      });
 
-      expect(result.current.isSubmitting).toBe(false);
+      expect(settled).toBe(true);
       expect(updateConfig).toHaveBeenCalledTimes(1);
       if (isAccepted) {
         expect(input.navigate).toHaveBeenCalledWith('/room/2345', { replace: true });

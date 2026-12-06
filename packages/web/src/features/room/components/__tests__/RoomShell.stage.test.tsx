@@ -14,6 +14,7 @@ import {
   type RoomShellModelInput,
 } from '@/features/room/model/createRoomShellModel';
 import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
+import { resolveCommandActionState } from '@/features/room/model/RoomAction';
 import type { RoomBoardStatusModel } from '@/features/room/model/RoomBoardStatus';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
 import { buildGuideAction } from '@/features/room/model/roomGuideAction';
@@ -86,14 +87,12 @@ function shellInput(overrides: Partial<RoomShellModelInput> = {}): RoomShellMode
   return {
     roomCode: '1234',
     gameType: 'werewolf',
-    isSubmitting: false,
-    pendingActionKey: null,
     viewer,
     phase: 'answering',
     step: null,
     isAudioPlaying: false,
     capabilities: deniedCapabilities,
-    onBack: vi.fn(),
+    onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
     onTitleLongPress: vi.fn(),
     user: null,
@@ -756,8 +755,6 @@ describe('RoomShell stage content', () => {
       <TestRoomShell
         model={createRoomShellModel(
           shellInput({
-            isSubmitting,
-            pendingActionKey: isSubmitting ? HOST_ACTION_KEYS.restart : null,
             buildHostManagement: () => ({
               task: null,
               actions: [
@@ -768,7 +765,13 @@ describe('RoomShell stage content', () => {
                   category: 'danger',
                   confirmation: { title: '重新开始？', tone: 'danger' },
                   stageMenuRole: 'abort',
-                  state: { kind: 'ready', onPress: onAbort },
+                  // The model owns the flight: the key reads it under its own action key.
+                  state: resolveCommandActionState({
+                    key: HOST_ACTION_KEYS.restart,
+                    isSubmitting,
+                    pendingActionKey: isSubmitting ? HOST_ACTION_KEYS.restart : null,
+                    whenIdle: { kind: 'ready', onPress: onAbort },
+                  }),
                   testID: TESTIDS.restartButton,
                 },
               ],

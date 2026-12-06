@@ -19,15 +19,13 @@ import { useSecrethitlerNightInteraction } from '../hooks/useSecrethitlerNightIn
 import { SecrethitlerActionSheet } from '../SecrethitlerActionSheet';
 
 const states = buildSecrethitlerPhaseStates();
-async function pressAlertConfirm(): Promise<void> {
+function pressAlertConfirm(): void {
   const body = alertStore.getSnapshot()?.body;
   if (body?.kind !== 'keys' || body.keys.confirm === undefined) {
     throw new Error('Missing alert confirm key');
   }
   const { confirm } = body.keys;
-  await act(async () => {
-    await confirm.onPress();
-  });
+  act(() => confirm.onPress());
 }
 
 async function confirmLabeled(label: string): Promise<void> {
@@ -35,7 +33,7 @@ async function confirmLabeled(label: string): Promise<void> {
     title: `${label}？`,
     body: { kind: 'keys', keys: { dismiss: { label: '取消' }, confirm: { label: '确定' } } },
   });
-  await pressAlertConfirm();
+  pressAlertConfirm();
 }
 
 afterEach(() => {
@@ -57,6 +55,7 @@ function props(state: SecrethitlerState, seat: number | null) {
     submit: vi.fn(async () => true),
     closeAction: vi.fn(),
     isSubmitting: false,
+    pendingActionKey: null,
   };
 }
 
@@ -76,7 +75,7 @@ it('preselects an eligible chancellor and explains why the president cannot be s
   expect(input.submit).toHaveBeenCalledWith(
     '预选总理',
     { type: 'secrethitler.government.preselect', chancellorSeatId: candidate },
-    { actionKey: null, controlledSeat: state.phase.presidentSeat },
+    { actionKey: 'secrethitler-nominate', controlledSeat: state.phase.presidentSeat },
   );
   await waitFor(() => expect(input.closeAction).toHaveBeenCalled());
 });
@@ -108,7 +107,7 @@ it('starts final nomination with the preselection and preserves a failed submiss
   expect(input.submit).toHaveBeenCalledWith(
     '提名总理',
     { type: 'secrethitler.government.nominate', chancellorSeatId: second },
-    { actionKey: null, controlledSeat: president },
+    { actionKey: 'secrethitler-nominate', controlledSeat: president },
   );
   expect(input.closeAction).not.toHaveBeenCalled();
   expect(secondRow).toHaveAttribute('aria-checked', 'true');
@@ -131,7 +130,8 @@ it('views first-night information through the shared confirmation and acknowledg
       effectiveSeat: seat,
       controlledSeat: null,
       submit,
-      hasPendingCommand: false,
+      submission: { isSubmitting: false, pendingActionKey: null },
+      hasPendingDurable: false,
     }),
   );
   const viewAction = result.current.actions[0];
@@ -146,13 +146,13 @@ it('views first-night information through the shared confirmation and acknowledg
     confirmLabel: '查看',
   });
   if (question?.kind !== 'confirm') throw new Error('Expected the view question');
-  act(() => question.onConfirm());
+  act(() => question.confirmKey.onClick());
   const notice = result.current.interaction;
   expect(notice).toMatchObject({ kind: 'notice', title: '坏人互认' });
   if (notice?.kind !== 'notice') throw new Error('Expected the night notice');
   expect(notice.text).toContain('仅你获准查看');
   expect(submit).not.toHaveBeenCalled();
-  await act(async () => notice.onAcknowledge());
+  await act(async () => notice.acknowledgeKey.onClick());
   expect(submit).toHaveBeenCalledWith(
     '查看夜间信息',
     expect.objectContaining({
@@ -182,7 +182,7 @@ it('shows hands only to their authorized office and submits the actual available
   expect(input.submit).toHaveBeenCalledWith(
     label,
     { type: 'secrethitler.policy.presidentDiscard', policy },
-    { actionKey: null, controlledSeat: state.phase.presidentSeat },
+    { actionKey: 'secrethitler-policy-discard-0', controlledSeat: state.phase.presidentSeat },
   );
   await waitFor(() => expect(input.closeAction).toHaveBeenCalled());
   rendered.rerender(
@@ -210,7 +210,7 @@ it('submits a vote directly and closes after success', async () => {
   expect(input.submit).toHaveBeenCalledWith(
     '赞成',
     { type: 'secrethitler.government.castVote', vote: 'ja' },
-    { actionKey: null, controlledSeat: 1 },
+    { actionKey: 'secrethitler-vote-ja', controlledSeat: 1 },
   );
   await waitFor(() => expect(input.closeAction).toHaveBeenCalled());
 });
@@ -323,7 +323,7 @@ it('submits the chancellor enact command for the tapped policy card', async () =
   expect(input.submit).toHaveBeenCalledWith(
     label,
     { type: 'secrethitler.policy.chancellorResolve', action: 'enact', policy },
-    { actionKey: null, controlledSeat: state.phase.chancellorSeat },
+    { actionKey: 'secrethitler-policy-enact-0', controlledSeat: state.phase.chancellorSeat },
   );
   await waitFor(() => expect(input.closeAction).toHaveBeenCalled());
 });
@@ -342,7 +342,10 @@ it.each([
   expect(input.submit).toHaveBeenCalledWith(
     label,
     { type: 'secrethitler.policy.vetoRespond', approve },
-    { actionKey: null, controlledSeat: state.phase.presidentSeat },
+    {
+      actionKey: `secrethitler-veto-${approve ? 'approve' : 'reject'}`,
+      controlledSeat: state.phase.presidentSeat,
+    },
   );
 });
 
@@ -358,7 +361,7 @@ it('confirms a veto request before submitting and keeps the hand after a failed 
   expect(input.submit).toHaveBeenCalledWith(
     '请求否决',
     { type: 'secrethitler.policy.chancellorResolve', action: 'veto' },
-    { actionKey: null, controlledSeat: state.phase.chancellorSeat },
+    { actionKey: 'secrethitler-veto-request', controlledSeat: state.phase.chancellorSeat },
   );
   expect(input.closeAction).not.toHaveBeenCalled();
 });
@@ -390,7 +393,8 @@ describe('first-night portrait for the host controlling a seat', () => {
         effectiveSeat: seat,
         controlledSeat: seat,
         submit: vi.fn(async () => true),
-        hasPendingCommand: false,
+        submission: { isSubmitting: false, pendingActionKey: null },
+        hasPendingDurable: false,
       }),
     );
   }

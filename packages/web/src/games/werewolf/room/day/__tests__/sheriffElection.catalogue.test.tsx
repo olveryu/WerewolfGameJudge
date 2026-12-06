@@ -391,6 +391,7 @@ function observe(state: GameState, moment: string, seat: number | null): Sightin
       isHost,
       remainingSeconds: deadline === undefined ? null : Math.ceil((deadline - Date.now()) / 1000),
       submit: () => Promise.resolve(true),
+      flight: { isSubmitting: false, pendingActionKey: null },
     }),
   );
   const model: SheriffElectionPanelModel | null = hook.result.current;
@@ -408,8 +409,6 @@ function observe(state: GameState, moment: string, seat: number | null): Sightin
       phase: model.view.phase,
       stepId: null,
       isHidden: false,
-      isSubmitting: false,
-      pendingActionKey: null,
       playerActions: dock,
       hostManagement: null,
       interaction: null,

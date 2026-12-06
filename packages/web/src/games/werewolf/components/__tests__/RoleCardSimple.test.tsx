@@ -96,7 +96,13 @@ describe('RoleCardSimple', () => {
   it('orders the keys 关闭, AI 攻略, then the board key, the one filled key', async () => {
     mountWerewolfAssistant(vi.fn());
     await renderCard(
-      <RoleCardSimple {...defaultProps} board={{ selected: false, onToggle: vi.fn() }} />,
+      <RoleCardSimple
+        {...defaultProps}
+        board={{
+          selected: false,
+          toggleKey: { loading: false, disabled: false, onClick: vi.fn() },
+        }}
+      />,
     );
     const keys = Array.from(
       document.querySelectorAll<HTMLButtonElement>('.identity-reveal-confirm button'),
@@ -138,7 +144,10 @@ describe('RoleCardSimple', () => {
     await renderCard(
       <RoleCardSimple
         {...defaultProps}
-        board={{ selected: isBoardSelected, onToggle: onBoardAction }}
+        board={{
+          selected: isBoardSelected,
+          toggleKey: { loading: false, disabled: false, onClick: onBoardAction },
+        }}
       />,
     );
 

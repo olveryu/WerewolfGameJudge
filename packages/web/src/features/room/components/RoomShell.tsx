@@ -248,8 +248,6 @@ export function RoomShell({
     phase: model.phase,
     stepId: model.step,
     isHidden: isActionZoneHidden || isStage,
-    isSubmitting: model.isSubmitting,
-    pendingActionKey: model.pendingActionKey,
     playerActions: model.playerActions,
     hostManagement,
     interaction: zoneInteraction,
@@ -260,8 +258,6 @@ export function RoomShell({
   };
   const { zone, pressKey } = useRoomActionZone(buildRoomActionZone(zoneInput));
   const menu = buildRoomMenu({
-    isSubmitting: model.isSubmitting,
-    pendingActionKey: model.pendingActionKey,
     playerActions: model.playerActions,
     hostManagement,
     directory,
@@ -283,7 +279,7 @@ export function RoomShell({
           <IconButton
             label="离开房间"
             icon={<IconChevronBack aria-hidden />}
-            onClick={model.header.onBack}
+            {...model.header.back}
             data-testid={TESTIDS.roomBackButton}
           />
           {leadingExtraActions}

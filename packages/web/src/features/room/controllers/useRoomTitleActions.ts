@@ -1,8 +1,8 @@
 /** Shared room title gestures: admin navigation and password-gated debug visibility. */
 
-import { useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router';
 
+import { useKeyGroup } from '@/components/useKeyGroup';
 import { useAdminShortcut } from '@/features/admin/hooks/useAdminShortcut';
 import { verifyAdminPassword } from '@/features/admin/services/adminAuth';
 import {
@@ -22,11 +22,14 @@ export function useRoomTitleActions() {
   const { onPress: handleTitlePress, reset: resetAdminShortcut } = useAdminShortcut(() => {
     void navigate('/admin');
   });
-  const isVerifying = useRef(false);
+  // The verification is this group's one key: pressed by the long press with a cached credential,
+  // or from the prompt's answer (the prompt only asks and closes). A second long press while it runs
+  // is held, not run twice.
+  const keys = useKeyGroup<'verify'>('调试日志');
+  const verify = (credential: string) =>
+    keys.key('verify', '打开调试日志', () => verifyAndToggle(credential)).onClick();
 
-  const verifyAndToggle = useCallback(async (credential: string) => {
-    if (isVerifying.current) return;
-    isVerifying.current = true;
+  const verifyAndToggle = async (credential: string) => {
     try {
       const valid = await verifyAdminPassword(credential);
       if (!valid) {
@@ -39,26 +42,29 @@ export function useRoomTitleActions() {
       debugLogStore.toggleVisibility();
     } catch (error: unknown) {
       handleError(error, { label: '打开调试日志', logger: roomScreenLog });
-    } finally {
-      isVerifying.current = false;
     }
-  }, []);
+  };
 
-  const handleTitleLongPress = useCallback(() => {
+  const handleTitleLongPress = () => {
     resetAdminShortcut();
+    if (keys.held) {
+      // The title is a gesture surface, not a key that can be drawn held.
+      roomScreenLog.info('Title long press held while the admin credential is verified');
+      return;
+    }
     const cached = readAdminCredential();
     if (cached) {
-      void verifyAndToggle(cached);
+      verify(cached);
       return;
     }
     showPrompt('管理员密码', {
       placeholder: '请输入管理员密码',
       onConfirm: (value: string) => {
         const credential = value.trim();
-        if (credential) void verifyAndToggle(credential);
+        if (credential) verify(credential);
       },
     });
-  }, [resetAdminShortcut, verifyAndToggle]);
+  };
 
   return { handleTitlePress, handleTitleLongPress };
 }

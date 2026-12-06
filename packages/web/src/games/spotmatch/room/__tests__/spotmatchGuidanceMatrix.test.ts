@@ -144,11 +144,9 @@ function bottomMessage(
   const viewer = viewerFor(audience);
   const model = createSpotmatchRoomShellModel({
     roomCode: '1234',
-    isSubmitting: false,
-    pendingActionKey: null,
     viewer,
     capabilities: capabilities(),
-    onBack: vi.fn(),
+    onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
     onTitleLongPress: vi.fn(),
     user: { id: viewer.userId, avatarUrl: null },
@@ -195,7 +193,7 @@ describe('SPOTMATCH_GUIDANCE_MATRIX', () => {
     const host = createSpotmatchHostManagement({
       state,
       capabilities: capabilities(),
-      isSubmitting: false,
+      flight: { isSubmitting: false, pendingActionKey: null },
       isScorePause: false,
       submit: vi.fn(async () => true),
     });
@@ -216,7 +214,7 @@ describe('SPOTMATCH_GUIDANCE_MATRIX', () => {
       const host = createSpotmatchHostManagement({
         state,
         capabilities: capabilities(),
-        isSubmitting: false,
+        flight: { isSubmitting: false, pendingActionKey: null },
         isScorePause: false,
         submit,
       });
@@ -261,7 +259,7 @@ describe('SPOTMATCH_GUIDANCE_MATRIX', () => {
     const host = createSpotmatchHostManagement({
       state: playingState(),
       capabilities: capabilities(),
-      isSubmitting: false,
+      flight: { isSubmitting: false, pendingActionKey: null },
       isScorePause: true,
       submit: vi.fn(async () => true),
     });

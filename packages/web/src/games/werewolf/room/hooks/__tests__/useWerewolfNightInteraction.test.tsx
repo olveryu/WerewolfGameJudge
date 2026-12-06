@@ -42,7 +42,8 @@ function renderNight(step: StepPresentation, isSuspended = false) {
       controlledSeat: null,
       submit: vi.fn().mockResolvedValue(true),
       isSuspended,
-      hasPendingCommand: false,
+      submission: { isSubmitting: false, pendingActionKey: null },
+      hasPendingDurable: false,
       nowMs: 10_000,
     }),
   );
@@ -78,7 +79,8 @@ describe('Werewolf step portrait for the host controlling a seat', () => {
         controlledSeat: seat,
         submit: vi.fn().mockResolvedValue(true),
         isSuspended: false,
-        hasPendingCommand: false,
+        submission: { isSubmitting: false, pendingActionKey: null },
+        hasPendingDurable: false,
         nowMs: 10_000,
       }),
     );

@@ -6,7 +6,11 @@ import {
 } from '@game-judge/game-engine/games/secrethitler/public';
 
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
-import { type StepInteraction, useStepInteraction } from '@/features/room/steps/useStepInteraction';
+import {
+  type StepInteraction,
+  useStepInteraction,
+  type UseStepInteractionInput,
+} from '@/features/room/steps/useStepInteraction';
 import { getRolePortrait } from '@/games/secrethitler/assets/roleAvatars';
 
 const NIGHT_SUBMIT_LABEL = '查看夜间信息';
@@ -20,7 +24,8 @@ export function useSecrethitlerNightInteraction(input: {
   readonly effectiveSeat: number | null;
   readonly controlledSeat: number | null;
   readonly submit: ReadyRoomSession<SecrethitlerState, SecrethitlerPublicCommand>['submit'];
-  readonly hasPendingCommand: boolean;
+  readonly submission: UseStepInteractionInput['submission'];
+  readonly hasPendingDurable: boolean;
 }): StepInteraction {
   const { state, effectiveSeat } = input;
   return useStepInteraction({
@@ -47,6 +52,7 @@ export function useSecrethitlerNightInteraction(input: {
         },
       ),
     isSuspended: false,
-    hasPendingCommand: input.hasPendingCommand,
+    submission: input.submission,
+    hasPendingDurable: input.hasPendingDurable,
   });
 }

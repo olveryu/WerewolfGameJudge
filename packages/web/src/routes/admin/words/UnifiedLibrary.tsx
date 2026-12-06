@@ -14,12 +14,13 @@ import {
   wordSubmissionStatusSchema,
 } from '@game-judge/game-engine/product/wordSupply';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { Button, ButtonLink } from '@/components/Button';
 import { SegmentedLinks } from '@/components/Tabs';
 import { TextField } from '@/components/TextField';
+import { useKeyGroup } from '@/components/useKeyGroup';
 import type {
   GameWordGame,
   GameWordsStats,
@@ -171,15 +172,12 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
     placeholderData: keepPreviousData,
   });
 
-  const [triggering, setTriggering] = useState(false);
   const [notice, setNotice] = useState('');
   const [triggerError, setTriggerError] = useState<string | null>(null);
-  const busy = useRef(false);
+  const keys = useKeyGroup<'supply'>('补词');
+  const supplyKey = keys.state('supply');
 
   async function trigger(action: SupplyAction) {
-    if (busy.current) return;
-    busy.current = true;
-    setTriggering(true);
     setNotice('');
     setTriggerError(null);
     let completed = 0;
@@ -192,9 +190,6 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
       setTriggerError(
         `已确认触发 ${completed} 次，其后一次结果未确认，请核对后再操作。${cause instanceof Error ? cause.message : '请求失败'}`,
       );
-    } finally {
-      busy.current = false;
-      setTriggering(false);
     }
   }
 
@@ -204,7 +199,11 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
       `将为「${gameDisplayName(game)}」的「${stats.data?.categories.find((item) => item.id === action.category)?.name ?? action.category}」类别触发 ${action.count} 次补词，确定吗？`,
       {
         kind: 'confirm',
-        confirm: { label: '确定', onPress: () => void trigger(action) },
+        // The confirming card closes on its press; the 补词 key carries the request from there.
+        confirm: {
+          label: '确定',
+          onPress: keys.key('supply', '触发补词', () => trigger(action)).onClick,
+        },
         dismiss: CANCEL_KEY,
       },
     );
@@ -263,8 +262,8 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
             </ButtonLink>
             <SupplyControls
               categories={supplyCategories}
-              disabled={triggering || !stats.data?.supplyEnabled || supplyCategories.length === 0}
-              triggering={triggering}
+              unavailable={!stats.data?.supplyEnabled || supplyCategories.length === 0}
+              supplyKey={supplyKey}
               gameLabel={gameDisplayName(game)}
               onSelect={confirm}
             />
@@ -363,7 +362,7 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
             正在更新筛选结果，暂时显示上次结果…
           </p>
         )}
-        <div aria-busy={library.isFetching} inert={library.isPlaceholderData}>
+        <div aria-busy={library.isFetching}>
           <AsyncBoundary query={library}>
             {(data) => (
               <LibraryCards
@@ -373,6 +372,7 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
                 search={search}
                 data={data}
                 page={cursors.length}
+                paging={library.isPlaceholderData}
                 onPrevious={() => setCursors((current) => current.slice(0, -1))}
                 onNext={() => {
                   if (data.nextCursor !== null)

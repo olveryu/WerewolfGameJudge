@@ -1,6 +1,6 @@
 /** Admin grant orchestration with persisted request identity and explicit uncertain outcomes. */
 import { useQuery } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 
 import {
   type AdminRewardGrant,
@@ -38,8 +38,6 @@ export function useAdminRewardGrant(userId: string) {
   const [count, setCount] = useState('100');
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const isSubmittingRef = useRef(false);
   const rewards = useQuery({
     ...adminQueryOptions('rewards', userId, (signal) => fetchUserRewards(userId, signal)),
   });
@@ -59,11 +57,10 @@ export function useAdminRewardGrant(userId: string) {
     setState({ kind: 'review', input: parsed.data });
   }
 
+  /** The grant request; its key (UserDetails) owns the single flight (useKeyGroup). */
   async function submit() {
-    if (isSubmittingRef.current || (state.kind !== 'review' && state.kind !== 'unresolved')) return;
+    if (state.kind !== 'review' && state.kind !== 'unresolved') return;
     const input = state.input;
-    isSubmittingRef.current = true;
-    setIsSubmitting(true);
     setError(null);
     try {
       writeAdminRewardOperation(userId, input);
@@ -97,14 +94,11 @@ export function useAdminRewardGrant(userId: string) {
       } else {
         setError('尚未确认到账结果，请重试本次发放');
       }
-    } finally {
-      isSubmittingRef.current = false;
-      setIsSubmitting(false);
     }
   }
 
   function edit() {
-    if (state.kind === 'unresolved' || isSubmittingRef.current) return;
+    if (state.kind === 'unresolved') return;
     setError(null);
     setState({ kind: 'draft' });
   }
@@ -118,7 +112,6 @@ export function useAdminRewardGrant(userId: string) {
     reason,
     setReason,
     error,
-    isSubmitting,
     rewards,
     review,
     submit,

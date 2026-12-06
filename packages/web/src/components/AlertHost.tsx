@@ -6,17 +6,22 @@ import {
   type AlertDialogActions,
   type AlertDialogTestIds,
 } from '@/components/AlertDialog';
-import type { DialogKey, DialogKeysChoice } from '@/components/DialogKeys';
 import { TextField } from '@/components/TextField';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
-import { type AlertConfig, alertStore, CANCEL_KEY, dismissAlert } from '@/utils/alert';
+import {
+  type AlertConfig,
+  type AlertKey,
+  type AlertKeys,
+  alertStore,
+  CANCEL_KEY,
+  dismissAlert,
+} from '@/utils/alert';
 
 /**
- * The app's single alert dialog, driven by `showAlert`, rendered by `AlertDialog`. A key
- * closes the alert once its `onPress` settles unless a newer alert replaced it meanwhile. A
- * rejected `onPress` keeps the alert open so the press can be retried (the callback presented its
- * own failure).
+ * The app's single alert dialog, driven by `showAlert`, rendered by `AlertDialog`. A key answers
+ * and closes the alert at once (`AlertKey`: its press is synchronous); work the answer starts runs
+ * on the key that asked, which shows it busy and presents its failure.
  *
  * The dialog surface stays mounted while alerts replace each other: the open dialog's dismissable
  * layer marks that node as the one pointer-interactive layer above the inert body, so remounting
@@ -79,12 +84,12 @@ export function AlertHost() {
   );
 }
 
-/** The alert's keys, each closing the alert once its press settles; a prompt's are 取消 / 确定. */
-function closingKeys(alert: AlertConfig, inputValue: string): DialogKeysChoice {
-  const closing = <K extends DialogKey>(key: K): K => ({
+/** The alert's keys, each answering and closing the alert at once; a prompt's are 取消 / 确定. */
+function closingKeys(alert: AlertConfig, inputValue: string): AlertKeys {
+  const closing = (key: AlertKey): AlertKey => ({
     ...key,
-    onPress: async () => {
-      await key.onPress();
+    onPress: () => {
+      key.onPress();
       dismissAlert(alert.generation);
     },
   });

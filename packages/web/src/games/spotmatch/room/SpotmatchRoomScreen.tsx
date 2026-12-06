@@ -7,7 +7,7 @@ import {
   SPOTMATCH_WRONG_LOCK_MS,
   type SpotmatchState,
 } from '@game-judge/game-engine/games/spotmatch/public';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
@@ -19,6 +19,7 @@ import {
 import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomStageHudRenderer } from '@/features/room/components/RoomStageHud';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
+import { commandKeyPress } from '@/features/room/model/commandKeyPress';
 import { buildGuideAction } from '@/features/room/model/roomGuideAction';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
@@ -220,7 +221,6 @@ export function SpotmatchStageArea({
 }) {
   const { viewModel, state } = screen;
   const [confirmedMistake, setConfirmedMistake] = useState<ConfirmedSpotmatchMistake | null>(null);
-  const mistakeRef = useRef<ConfirmedSpotmatchMistake | null>(null);
   const localMistake =
     confirmedMistake?.seat === screen.effectiveSeat &&
     confirmedMistake.roundId === state.round?.roundId
@@ -232,7 +232,6 @@ export function SpotmatchStageArea({
   const paused = useSpotmatchCooldown(success?.until ?? 0);
   const [notice, setNotice] = useState<{ text: string; until: number } | null>(null);
   const showNotice = useSpotmatchCooldown(notice?.until ?? 0);
-  const pending = useRef(false);
   if (state.phase.kind === 'ended' && !paused) {
     return (
       <SpotmatchResults state={state} viewModel={viewModel} effectiveSeat={screen.effectiveSeat} />
@@ -243,66 +242,56 @@ export function SpotmatchStageArea({
   const central = paused && success !== null ? success.previousCentral : viewModel.central;
   if (round === null || central === null) return null;
   const disabled =
-    !assetsReady ||
-    locked ||
-    paused ||
-    screen.isSubmitting ||
-    screen.shellModel.connection.status.kind !== 'live';
-  const claim = (symbolId: number) => {
-    if (top === null || disabled || pending.current) return;
-    if (
-      mistakeRef.current?.seat === screen.effectiveSeat &&
-      mistakeRef.current.roundId === round.roundId &&
-      mistakeRef.current.until > Date.now()
-    )
-      return;
-    pending.current = true;
-    void screen
-      .submit(
-        '出牌',
-        {
-          type: 'spotmatch.card.claim',
-          roundId: round.roundId,
-          centralInstanceId: central.instanceId,
-          topInstanceId: top.instanceId,
-          symbolId,
-        },
-        {
-          controlledSeat: screen.controlledSeat,
-          actionKey: null,
-          domainRejection: 'state',
-          onRejection: (reason) => {
-            if (reason === SPOTMATCH_REASONS.wrong) {
-              const confirmed = {
-                seat: screen.effectiveSeat,
-                roundId: round.roundId,
-                centralInstanceId: central.instanceId,
-                topInstanceId: top.instanceId,
-                symbolId,
-                until: Date.now() + SPOTMATCH_WRONG_LOCK_MS,
-              };
-              mistakeRef.current = confirmed;
-              setConfirmedMistake(confirmed);
-              return true;
-            }
-            const text =
-              reason === SPOTMATCH_REASONS.stale || reason === SPOTMATCH_REASONS.phase
-                ? '被抢先了，再找一次'
-                : reason === SPOTMATCH_REASONS.paused
-                  ? '出牌成功，全桌稍等 3 秒'
-                  : reason === SPOTMATCH_REASONS.cooldown
-                    ? '误点了，锁定 1 秒后再试'
-                    : null;
-            if (text === null) return false;
-            setNotice({ text, until: Date.now() + 1500 });
+    !assetsReady || locked || paused || screen.shellModel.connection.status.kind !== 'live';
+  const claim = async (symbolId: number, actionKey: string) => {
+    if (top === null) throw new Error('[FAIL-FAST] Spotmatch claim without an own top card');
+    // No local guard for a confirmed mistake: the claim key is held until this submission settles,
+    // and the rejection below stores the mistake (re-rendering the board as locked) before it does.
+    await screen.submit(
+      '出牌',
+      {
+        type: 'spotmatch.card.claim',
+        roundId: round.roundId,
+        centralInstanceId: central.instanceId,
+        topInstanceId: top.instanceId,
+        symbolId,
+      },
+      {
+        controlledSeat: screen.controlledSeat,
+        actionKey,
+        domainRejection: 'state',
+        onRejection: (reason) => {
+          if (reason === SPOTMATCH_REASONS.wrong) {
+            const confirmed = {
+              seat: screen.effectiveSeat,
+              roundId: round.roundId,
+              centralInstanceId: central.instanceId,
+              topInstanceId: top.instanceId,
+              symbolId,
+              until: Date.now() + SPOTMATCH_WRONG_LOCK_MS,
+            };
+            setConfirmedMistake(confirmed);
             return true;
-          },
+          }
+          const text =
+            reason === SPOTMATCH_REASONS.stale || reason === SPOTMATCH_REASONS.phase
+              ? '被抢先了，再找一次'
+              : reason === SPOTMATCH_REASONS.paused
+                ? '出牌成功，全桌稍等 3 秒'
+                : reason === SPOTMATCH_REASONS.cooldown
+                  ? '误点了，锁定 1 秒后再试'
+                  : null;
+          if (text === null) return false;
+          setNotice({ text, until: Date.now() + 1500 });
+          return true;
         },
-      )
-      .finally(() => {
-        pending.current = false;
-      });
+      },
+    );
   };
+  const symbolKey = (symbolId: number) =>
+    commandKeyPress(screen, spotmatchClaimActionKey(symbolId), (actionKey) =>
+      claim(symbolId, actionKey),
+    );
   const lastPlayer = viewModel.seats.find((seat) => seat.seat === success?.seat);
   const mistake =
     localMistake !== null && localMistake.until >= viewModel.lockedUntil
@@ -322,7 +311,7 @@ export function SpotmatchStageArea({
       top={top}
       playedCard={paused ? viewModel.central : null}
       isOwnSuccess={paused && success?.seat === screen.effectiveSeat}
-      onSymbol={claim}
+      symbolKey={symbolKey}
       disabled={disabled}
       wrongSymbol={wrongSymbol}
       matchedSymbol={matchedSymbol}
@@ -356,4 +345,9 @@ export function SpotmatchStageArea({
       }}
     />
   );
+}
+
+/** A claim's action key: one per symbol, so the pressed symbol is busy and the others are held. */
+function spotmatchClaimActionKey(symbolId: number): string {
+  return `spotmatch-claim-${symbolId}`;
 }

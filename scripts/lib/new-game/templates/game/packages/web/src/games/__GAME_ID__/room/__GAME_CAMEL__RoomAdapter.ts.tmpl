@@ -53,6 +53,7 @@ import {
 //#cap identityViewing
   projectViewingProgress,
 //#end
+  type RoomCommandFlight,
   seatShortageReason,
 //#cap identityViewing
   viewedProgressReason,
@@ -169,9 +170,9 @@ export interface __GAME_PASCAL__RoomShellModelInput extends Omit<
   readonly onProfileClose: () => void;
   readonly onProfileLeaveSeat: () => void;
   readonly isLobby: boolean;
-  readonly isSubmitting: boolean;
-  readonly pendingActionKey: string | null;
 //#cap identityViewing
+  /** A room command is in flight: the identity card waits while one runs. */
+  readonly isSubmitting: boolean;
   readonly effectiveSeat: number | null;
   readonly onViewRolePress: () => void;
 //#end
@@ -188,7 +189,8 @@ export interface __GAME_PASCAL__HostManagementInput {
     RoomCapabilities,
     'canConfigureGame' | 'canFillBots' | 'canClearSeats' | 'canShareRoom'
   >;
-  readonly isSubmitting: boolean;
+  /** The room's command in flight: every host command key reads it (busy / blocked / idle). */
+  readonly flight: RoomCommandFlight;
   readonly submit: (
     label: string,
     command: __GAME_PASCAL__Command,
@@ -226,13 +228,12 @@ function build__GAME_PASCAL__RestartAction(input: __GAME_PASCAL__HostManagementI
       tone: 'danger',
       confirmLabel: '重新开始',
     },
-    onPress: () => void input.submit(
+    onPress: (actionKey) => void input.submit(
       '重新开始',
       { type: '__GAME_ID__.game.restart', gameSequence: state.gameSequence, wasEnded },
-      { actionKey: HOST_ACTION_KEYS.restart },
+      { actionKey },
     ),
-    isEnabled: !input.isSubmitting,
-    isLoading: input.isSubmitting,
+    flight: input.flight,
   });
 }
 
@@ -246,9 +247,9 @@ export function create__GAME_PASCAL__HostManagement(
   if (capabilities.canConfigureGame.isAllowed)
     roomActions.push(buildRoomConfigAction({ onPress: capabilities.canConfigureGame.execute }));
   if (capabilities.canFillBots.isAllowed)
-    roomActions.push(buildFillBotsAction({ onPress: capabilities.canFillBots.execute }));
+    roomActions.push(buildFillBotsAction({ onPress: capabilities.canFillBots.execute, flight: input.flight }));
   if (capabilities.canClearSeats.isAllowed)
-    roomActions.push(buildClearSeatsAction({ onPress: capabilities.canClearSeats.execute }));
+    roomActions.push(buildClearSeatsAction({ onPress: capabilities.canClearSeats.execute, flight: input.flight }));
 //#cap !identityViewing
   const occupiedSeatCount = get__GAME_PASCAL__OccupiedSeatCount(state);
 //#end
@@ -259,11 +260,11 @@ export function create__GAME_PASCAL__HostManagement(
     const startDisabledReason = canStart
       ? null
       : seatShortageReason(state.config.numberOfPlayers, occupiedSeatCount);
-    const submitAssign = () =>
+    const submitAssign = (actionKey: string) =>
       void input.submit(
         '分配角色',
         { type: '__GAME_ID__.roles.assign' },
-        { actionKey: HOST_ACTION_KEYS.assignRoles },
+        { actionKey },
       );
     const assignAction = buildAssignRolesAction({
       confirmation: {
@@ -271,9 +272,9 @@ export function create__GAME_PASCAL__HostManagement(
         body: '所有座位已满，将为每位玩家分配身份',
       },
       onPress: submitAssign,
-      isEnabled: !input.isSubmitting && canStart,
+      isEnabled: canStart,
       disabledReason: startDisabledReason,
-      isLoading: input.isSubmitting,
+      flight: input.flight,
     });
     return {
       task: hostActionTask(HOST_ACTION_KEYS.assignRoles),
@@ -288,18 +289,18 @@ export function create__GAME_PASCAL__HostManagement(
     const startDisabledReason = canStart
       ? null
       : seatShortageReason(state.config.numberOfPlayers, occupiedSeatCount);
-    const submitStart = () =>
+    const submitStart = (actionKey: string) =>
       void input.submit(
         '开始游戏',
         { type: '__GAME_ID__.game.begin' },
-        { actionKey: HOST_ACTION_KEYS.startGame },
+        { actionKey },
       );
     const startAction = buildStartGameAction({
       confirmation: { title: HOST_FLOW_CONFIRM.startTitle, body: '将开始本局对局' },
       onPress: submitStart,
-      isEnabled: !input.isSubmitting && canStart,
+      isEnabled: canStart,
       disabledReason: startDisabledReason,
-      isLoading: input.isSubmitting,
+      flight: input.flight,
     });
     return {
       task: hostActionTask(HOST_ACTION_KEYS.startGame),
@@ -316,14 +317,13 @@ export function create__GAME_PASCAL__HostManagement(
     const progress = projectViewingProgress(participants, state.roleViewedSeats);
     const beginGate = createViewingBeginGate({
       ...progress,
-      submitting: input.isSubmitting,
       notViewedCopy: viewedProgressReason(progress.viewedCount, progress.totalSeats, '身份'),
     });
-    const submitBegin = () =>
+    const submitBegin = (actionKey: string) =>
       void input.submit(
         '开始游戏',
         { type: '__GAME_ID__.game.begin' },
-        { actionKey: HOST_ACTION_KEYS.startGame },
+        { actionKey },
       );
     const beginAction = buildStartGameAction({
       confirmation: {
@@ -333,7 +333,7 @@ export function create__GAME_PASCAL__HostManagement(
       onPress: submitBegin,
       isEnabled: beginGate.isEnabled,
       disabledReason: beginGate.disabledReason,
-      isLoading: input.isSubmitting,
+      flight: input.flight,
     });
     const actions: RoomHostAction[] = [beginAction];
 //#cap botBulkViewing
@@ -344,14 +344,13 @@ export function create__GAME_PASCAL__HostManagement(
       actions.push(
           buildMarkBotsViewedAction({
             viewedNoun: '身份',
-            onPress: () =>
+            onPress: (actionKey) =>
               void input.submit(
                 '标记机器人已查看',
                 { type: '__GAME_ID__.bots.markAllBotsViewed' },
-                { actionKey: HOST_ACTION_KEYS.markBotsViewed },
+                { actionKey },
               ),
-            isEnabled: !input.isSubmitting,
-            isLoading: input.isSubmitting,
+            flight: input.flight,
           }),
       );
 //#end

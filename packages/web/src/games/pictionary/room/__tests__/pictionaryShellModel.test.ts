@@ -76,15 +76,13 @@ function shellFor(
 ): RoomShellModel {
   return createPictionaryRoomShellModel({
     roomCode: state.roomCode,
-    isSubmitting: false,
-    pendingActionKey: null,
     capabilities: testCapabilities({
       state,
       isHost: viewer.isHost,
       mySeat: viewer.seat,
       shareRoom: vi.fn(),
     }),
-    onBack: vi.fn(),
+    onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
     onTitleLongPress: vi.fn(),
     user: { id: viewer.userId, avatarUrl: null },
@@ -156,8 +154,6 @@ describe('createPictionaryRoomShellModel', () => {
     });
     const model = createPictionaryRoomShellModel({
       roomCode: '2468',
-      isSubmitting: false,
-      pendingActionKey: null,
       capabilities,
       onBack,
       onTitlePress: vi.fn(),
@@ -187,8 +183,6 @@ describe('createPictionaryRoomShellModel', () => {
       'header',
       'hostManagement',
       'isAudioPlaying',
-      'isSubmitting',
-      'pendingActionKey',
       'phase',
       'playerActions',
       'profile',
@@ -201,7 +195,7 @@ describe('createPictionaryRoomShellModel', () => {
     ]);
     expect(model.isAudioPlaying).toBe(false);
     expect(model.roomCode).toBe('2468');
-    expect(model.header.onBack).toBe(onBack);
+    expect(model.header.back).toEqual({ loading: false, disabled: false, onClick: onBack });
     expect(model.header.userAction?.packCount).toBeNull();
     expect(model.connection).toBe(connection);
     expect(model.seats).toEqual({
@@ -222,8 +216,6 @@ describe('createPictionaryRoomShellModel', () => {
 
     const endedModel = createPictionaryRoomShellModel({
       roomCode: '2468',
-      isSubmitting: false,
-      pendingActionKey: null,
       capabilities,
       onBack,
       onTitlePress: vi.fn(),

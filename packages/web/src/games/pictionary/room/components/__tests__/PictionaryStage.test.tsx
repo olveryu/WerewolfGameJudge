@@ -39,7 +39,7 @@ function renderStage(state: PictionaryState, submit: Submit) {
       isOverdue={false}
       session={session}
       submit={submit}
-      isSubmitting={false}
+      submission={{ isSubmitting: false, pendingActionKey: null }}
       openReview={vi.fn()}
     />,
   );
@@ -85,7 +85,7 @@ describe('PictionaryStage', () => {
     expect(submit).toHaveBeenCalledWith(
       '完成编辑',
       expect.objectContaining({ type: 'pictionary.task.ready.set', isReady: true }),
-      { actionKey: null, controlledSeat: null, durable: true },
+      { actionKey: 'pictionary-task-ready', controlledSeat: null, durable: true },
     );
   });
 

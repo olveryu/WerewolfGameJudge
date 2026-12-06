@@ -20,11 +20,13 @@ import {
 } from '@/features/drawing/model/drawing';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { confirmAction } from '@/features/room/confirm';
+import { commandKeyPress } from '@/features/room/model/commandKeyPress';
 import { createPictionaryFillElement } from '@/games/pictionary/services/renderPictionaryDrawing';
 import { TESTIDS } from '@/testids';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 
+import { PICTIONARY_ACTION_KEYS } from '../pictionaryActionKeys';
 import {
   PICTIONARY_STAGE_MAX_WIDTH,
   PictionaryDrawingCanvas,
@@ -39,7 +41,7 @@ export function PictionaryDrawingTask({
   task,
   effectiveSeat,
   submit,
-  isSubmitting,
+  submission,
   controlledSeat,
   isExpired,
 }: PictionaryTaskViewProps) {
@@ -91,24 +93,23 @@ export function PictionaryDrawingTask({
   };
 
   const isReady = state.readySeats.includes(effectiveSeat);
-  const toggleReady = (): void => {
-    if (!isReady && draft.elements.length === 0) return;
-    void submit(
+  const readyKey = commandKeyPress(submission, PICTIONARY_ACTION_KEYS.taskReady, (actionKey) =>
+    submit(
       isReady ? '继续编辑' : '完成编辑',
       createPictionaryCommand(
         state,
         { type: 'pictionary.task.ready.set', isReady: !isReady },
         effectiveSeat,
       ),
-      { controlledSeat, durable: true, actionKey: null },
-    );
-  };
+      { controlledSeat, durable: true, actionKey },
+    ),
+  );
 
   const previousEntry = task.previousEntry;
   if (previousEntry === null || previousEntry.kind === 'drawing') {
     throw new Error('[FAIL-FAST] Pictionary drawing task requires a text or missed context');
   }
-  const canEdit = !isReady && !isSubmitting && !isExpired;
+  const canEdit = !isReady && !submission.isSubmitting && !isExpired;
   const canComplete = draft.elements.length > 0 && !isExpired;
 
   return (
@@ -141,9 +142,8 @@ export function PictionaryDrawingTask({
           />
           <Button
             variant={isReady ? 'secondary' : 'primary'}
-            onClick={toggleReady}
-            disabled={isReady ? isExpired : !canComplete}
-            loading={isSubmitting}
+            {...readyKey}
+            disabled={(isReady ? isExpired : !canComplete) || readyKey.disabled}
             data-testid={TESTIDS.pictionaryDrawingSubmitButton}
           >
             {isReady ? '继续编辑' : '完成编辑'}

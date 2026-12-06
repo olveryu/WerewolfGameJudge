@@ -16,6 +16,7 @@ import { pictionaryDrawingPainter } from '@/games/pictionary/services/renderPict
 import { TESTIDS } from '@/testids';
 
 import type { PictionaryTaskInput } from '../hooks/usePictionaryAutoSubmission';
+import type { PictionaryCommandSubmission } from '../hooks/usePictionaryRoomState';
 
 /** Phone-sized stage column shared by every Pictionary task and waiting surface. */
 export const PICTIONARY_STAGE_MAX_WIDTH = 430;
@@ -27,7 +28,7 @@ export interface PictionaryTaskViewProps {
   readonly task: PictionaryTask;
   readonly effectiveSeat: number;
   readonly submit: ReadyRoomSession<PictionaryState, PictionaryPublicCommand>['submit'];
-  readonly isSubmitting: boolean;
+  readonly submission: PictionaryCommandSubmission;
   readonly controlledSeat: number | null;
   readonly isExpired: boolean;
 }

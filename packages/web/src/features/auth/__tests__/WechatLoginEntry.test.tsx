@@ -42,4 +42,33 @@ describe('WechatLoginEntry', () => {
       expect(relaunchWithWechatLogin).toHaveBeenCalledOnce();
     });
   });
+
+  it('holds 进入游戏 while the automatic relaunch is in flight', async () => {
+    let settle: () => void = () => undefined;
+    vi.mocked(relaunchWithWechatLogin).mockReturnValue(
+      new Promise<void>((resolve) => {
+        settle = resolve;
+      }),
+    );
+    render(<WechatLoginEntry />);
+    const enter = screen.getByRole('button', { name: '进入游戏' });
+    await waitFor(() => expect(enter).toBeDisabled());
+    fireEvent.click(enter);
+    expect(relaunchWithWechatLogin).toHaveBeenCalledOnce();
+    settle();
+    await waitFor(() => expect(enter).toBeEnabled());
+  });
+
+  it('keeps 进入游戏 busy and focused while its own relaunch runs, and does not relaunch twice', async () => {
+    vi.mocked(beginAutomaticWechatLoginAttempt).mockReturnValue(false);
+    vi.mocked(relaunchWithWechatLogin).mockReturnValue(new Promise<void>(() => undefined));
+    render(<WechatLoginEntry />);
+    const enter = screen.getByRole('button', { name: '进入游戏' });
+    enter.focus();
+    fireEvent.click(enter);
+    await waitFor(() => expect(enter).toHaveAttribute('aria-busy', 'true'));
+    expect(enter).toHaveFocus();
+    fireEvent.click(enter);
+    expect(relaunchWithWechatLogin).toHaveBeenCalledOnce();
+  });
 });

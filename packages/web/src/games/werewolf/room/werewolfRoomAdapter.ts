@@ -99,8 +99,8 @@ interface WerewolfCapabilitiesInput {
   readonly requestMoveSeat: (seat: number) => void;
   readonly leaveSeat: () => void;
   readonly kickSeat: (seat: number) => void;
-  readonly clearSeats: () => void;
-  readonly fillBots: () => void;
+  readonly clearSeats: (actionKey: string) => void;
+  readonly fillBots: (actionKey: string) => void;
   readonly configureGame: () => void;
   readonly openProfile: (target: RoomProfileTarget) => void;
   readonly takeOverBots: RoomCapability<readonly [seat: number]>;
@@ -285,6 +285,8 @@ export function createWerewolfStepActionList(input: {
   readonly isHost: boolean;
   readonly effectiveSeat: number | null;
   readonly isAudioPlaying: boolean;
+  /** A room command is in flight: the identity card and the private views wait while one runs. */
+  readonly isSubmitting: boolean;
   readonly review: RoomReviewEntry | null;
   readonly onViewRole: () => void;
   readonly onPersonalView: (view: WerewolfPersonalDaytimeView) => void;
@@ -302,7 +304,7 @@ export function createWerewolfStepActionList(input: {
               testID: TESTIDS.roomViewIdentityButton,
               cellLabel: VIEW_IDENTITY_LABEL,
               cellDetail: null,
-              isSubmitting: false,
+              isSubmitting: input.isSubmitting,
               standing:
                 viewModel.status === GameStatus.Assigned &&
                 !viewModel.viewedSeats.includes(effectiveSeat)
@@ -367,7 +369,7 @@ export function createWerewolfStepActionList(input: {
                 key: `personalDaytimeView:${view.key}`,
                 audience: 'participant',
                 testID: TESTIDS.personalDaytimeViewButton(view.key),
-                isSubmitting: false,
+                isSubmitting: input.isSubmitting,
                 standing: personalViewStanding,
               },
             ),
@@ -555,22 +557,22 @@ interface WerewolfRoomShellModelInput extends Pick<
   readonly onReleaseBot: () => void;
   readonly onBotSeatLongPress: ((seat: number) => void) | null;
   readonly isActionSubmitting: boolean;
-  readonly isHostActionSubmitting: boolean;
   readonly isSubmitting: boolean;
   readonly pendingActionKey: string | null;
   readonly playerActions: RoomPlayerActionModel;
   readonly sheriffElectionPanel: SheriffElectionPanelModel | null;
   readonly panelFlow: PanelFlowProgress;
-  readonly onHostControl: (action: WerewolfHostControlAction) => void;
+  readonly onHostControl: (action: WerewolfHostControlAction, actionKey: string) => void;
   readonly hostControlConfirmations: Readonly<
     Record<WerewolfHostControlAction, RoomActionConfirmation>
   >;
-  readonly onMarkAllBotsViewed: () => void;
-  readonly onMarkAllBotsGroupConfirmed: () => void;
+  readonly onMarkAllBotsViewed: (actionKey: string) => void;
+  /** Submits under the `actionKey` the host key hands it. */
+  readonly onMarkAllBotsGroupConfirmed: (actionKey: string) => void;
   readonly onMusicSettings: () => void;
   readonly onGrantReviewAccess: () => void;
-  readonly onLastNightInfo: () => void;
-  readonly onLastNightDeaths: () => void;
+  readonly onLastNightInfo: (actionKey: string) => void;
+  readonly onLastNightDeaths: (actionKey: string) => void;
   readonly announcements: readonly WerewolfDaytimeAnnouncement[];
   readonly onAnnouncement: (announcement: WerewolfDaytimeAnnouncement) => void;
   readonly onSelectMvp: () => void;
@@ -608,7 +610,7 @@ export function createWerewolfRoomShellModel(input: WerewolfRoomShellModelInput)
         input.viewer.seat !== null && !viewModel.viewedSeats.includes(input.viewer.seat),
       ...counts,
       isAudioPlaying: state.isAudioPlaying,
-      isHostActionSubmitting: input.isHostActionSubmitting,
+      flight: { isSubmitting: input.isSubmitting, pendingActionKey: input.pendingActionKey },
       mvpSeat: viewModel.day.mvpSeat,
       onSelectMvp: input.onSelectMvp,
       canMarkAllBotsViewed:
@@ -648,8 +650,6 @@ export function createWerewolfRoomShellModel(input: WerewolfRoomShellModelInput)
     phase: viewModel.status,
     step: state.nightState?.slice.current?.stepId ?? null,
     isAudioPlaying: state.isAudioPlaying,
-    isSubmitting: input.isSubmitting,
-    pendingActionKey: input.pendingActionKey,
     onBack: input.onBack,
     onTitlePress: input.onTitlePress,
     onTitleLongPress: input.onTitleLongPress,

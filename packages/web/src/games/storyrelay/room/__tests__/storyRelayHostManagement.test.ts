@@ -49,7 +49,7 @@ function build(state: StoryRelayState, isSetup: boolean) {
   return createStoryRelayHostManagement({
     state,
     capabilities: capabilities(isSetup),
-    isSubmitting: false,
+    flight: { isSubmitting: false, pendingActionKey: null },
     submit,
   });
 }

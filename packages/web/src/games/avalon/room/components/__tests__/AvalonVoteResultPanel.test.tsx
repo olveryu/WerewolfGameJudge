@@ -45,8 +45,7 @@ function renderPanel(
       remainingSeconds={rescue.remainingSeconds}
       isOverdue={rescue.isOverdue}
       isHost={rescue.isHost}
-      isSubmitting={rescue.isSubmitting}
-      onRetry={rescue.onRetry}
+      retryKey={{ loading: rescue.isSubmitting, disabled: false, onClick: rescue.onRetry }}
     />,
   );
   return utils;

@@ -79,10 +79,9 @@ function roomShellModel(
   const viewer = viewerFor(audience);
   const model = createSecrethitlerRoomShellModel({
     roomCode: '1234',
-    pendingActionKey: null,
     viewer,
     capabilities: capabilities(),
-    onBack: vi.fn(),
+    onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
     onTitleLongPress: vi.fn(),
     user: { id: viewer.userId, avatarUrl: null },

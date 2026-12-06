@@ -62,6 +62,7 @@ function actionsFor(
   isHost: boolean,
   options: {
     readonly isAudioPlaying?: boolean;
+    readonly isSubmitting?: boolean;
     readonly review?: RoomReviewEntry | null;
     readonly step?: StepInteraction;
   } = {},
@@ -73,6 +74,7 @@ function actionsFor(
     isHost,
     effectiveSeat: seat,
     isAudioPlaying: options.isAudioPlaying ?? false,
+    isSubmitting: options.isSubmitting ?? false,
     review: options.review === undefined ? REVIEW : options.review,
     onViewRole: vi.fn(),
     onPersonalView: vi.fn(),
@@ -302,6 +304,7 @@ function personalViewList(
     isHost: false,
     effectiveSeat: 1,
     isAudioPlaying: false,
+    isSubmitting: false,
     review: REVIEW,
     onViewRole: vi.fn(),
     onPersonalView,
@@ -379,11 +382,12 @@ function maskedManElectionDayZone(isWounded: boolean) {
   const election: SheriffElectionPanelModel = {
     view,
     remainingSeconds: null,
-    pendingAction: null,
+    flight: { isSubmitting: false, pendingActionKey: null },
     register: vi.fn(async () => undefined),
     cancelRegistration: vi.fn(async () => undefined),
     withdraw: vi.fn(async () => undefined),
     vote: vi.fn(async () => undefined),
+    voteKey: () => ({ loading: false, disabled: false, onClick: vi.fn() }),
     advance: vi.fn(async () => undefined),
     endBySelfDestruct: vi.fn(async () => undefined),
   };
@@ -406,8 +410,6 @@ function maskedManElectionDayZone(isWounded: boolean) {
     phase: state.status,
     stepId: null,
     isHidden: false,
-    isSubmitting: false,
-    pendingActionKey: null,
     playerActions,
     hostManagement: null,
     interaction: null,

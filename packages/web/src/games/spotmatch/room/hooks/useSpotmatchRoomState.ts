@@ -57,6 +57,8 @@ export interface SpotmatchRoomScreenState {
   /** 平台单飞提交：座位动作由调用点显式传 `{ controlledSeat }`，房主命令不传。 */
   readonly submit: ReadyRoomSession<SpotmatchState, SpotmatchCommand>['submit'];
   readonly isSubmitting: boolean;
+  /** 在途命令的 actionKey（commandKeyPress 据此区分 busy 键与被锁住的键）。 */
+  readonly pendingActionKey: string | null;
   readonly isShowingFinalSuccess: boolean;
   readonly session: SpotmatchRoomSession;
   /** 本局复盘弹窗、导出舞台与分享进度（平台 useRoomReview），放进房间 gameOverlays。 */
@@ -105,6 +107,7 @@ export function useSpotmatchRoomState(
     session,
     user,
     submitOperation,
+    submission: { isSubmitting, pendingActionKey },
     isSetup: isLobby,
     isHost,
     mySeat,
@@ -141,14 +144,12 @@ export function useSpotmatchRoomState(
     createSpotmatchHostManagement({
       state: presentationState,
       capabilities,
-      isSubmitting,
+      flight: { isSubmitting, pendingActionKey },
       isScorePause: successPaused,
       submit,
     });
 
   const shellModel: RoomShellModel = createSpotmatchRoomShellModel({
-    isSubmitting,
-    pendingActionKey,
     roomCode: room.roomCode,
     viewer,
     capabilities,
@@ -188,6 +189,7 @@ export function useSpotmatchRoomState(
     isHost,
     submit,
     isSubmitting,
+    pendingActionKey,
     isShowingFinalSuccess,
     session,
     reviewOverlay: review.overlay,

@@ -20,6 +20,7 @@ import {
 } from '@/features/room/components/RoomInformationDialog';
 import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
+import { commandKeyPress } from '@/features/room/model/commandKeyPress';
 import { buildGuideAction } from '@/features/room/model/roomGuideAction';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
@@ -161,8 +162,10 @@ function ToolboxLiveRoster({ screen }: { readonly screen: ToolboxRoomScreenState
       viewerId={view.viewerUserId}
       isHost={view.hostUserId === view.viewerUserId}
       isLocked={view.phase.kind === 'active' || screen.isLocked}
-      onRemove={(userId) =>
-        void screen.submit('移出座位', { type: 'toolbox.seat.remove', userId }, { actionKey: null })
+      removeKey={(userId) =>
+        commandKeyPress(screen.submission, `toolbox-seat-remove-${userId}`, (actionKey) =>
+          screen.submit('移出座位', { type: 'toolbox.seat.remove', userId }, { actionKey }),
+        )
       }
     />
   );
@@ -173,7 +176,7 @@ function ToolboxLiveRoster({ screen }: { readonly screen: ToolboxRoomScreenState
  * 本次使用结束时弹窗随之消失（那次使用的内容已不在）。
  */
 function ToolboxDialogs({ screen }: { readonly screen: ToolboxRoomScreenState }): ReactNode {
-  const { view, submit, isLocked, closeDialog } = screen;
+  const { view, submit, isLocked, submission, closeDialog } = screen;
   const shown = useOverlayContent(screen.dialog);
   const dialog = shown.content;
   if (dialog === null || screen.isDialogExpired) return null;
@@ -190,33 +193,34 @@ function ToolboxDialogs({ screen }: { readonly screen: ToolboxRoomScreenState })
           {...presence}
           cup={cup}
           isLocked={isLocked}
+          submission={submission}
           onClose={closeDialog}
-          onRoll={() =>
+          onRoll={(actionKey) =>
             submit(
               '摇骰',
               { type: 'toolbox.dice.roll', instanceId, cupVersion: cup.version },
-              { actionKey: null },
+              { actionKey },
             )
           }
-          onReveal={() =>
-            void submit(
+          onReveal={(actionKey) =>
+            submit(
               '掀开骰盅',
               { type: 'toolbox.dice.reveal', instanceId, cupVersion: cup.version },
-              { actionKey: null },
+              { actionKey },
             )
           }
-          onSetCount={(count) =>
+          onSetCount={(count, actionKey) =>
             submit(
               '调整骰子数量',
               { type: 'toolbox.dice.setCount', instanceId, count, cupVersion: cup.version },
-              { actionKey: null },
+              { actionKey },
             )
           }
-          onToggleHold={(dieId) =>
-            void submit(
+          onToggleHold={(dieId, actionKey) =>
+            submit(
               '固定骰子',
               { type: 'toolbox.dice.toggleHold', instanceId, dieId, cupVersion: cup.version },
-              { actionKey: null },
+              { actionKey },
             )
           }
         />

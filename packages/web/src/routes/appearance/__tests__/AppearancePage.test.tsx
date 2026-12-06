@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
     data: undefined as { unlockedItems: readonly string[] } | undefined,
     isError: false,
     isFetching: false,
-    refetch: vi.fn(),
+    refetch: vi.fn(() => Promise.resolve()),
   },
   updateProfile: vi.fn(),
 }));
@@ -82,7 +82,12 @@ beforeAll(async () => {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.auth.user = REGISTERED_USER;
-  mocks.stats = { data: undefined, isError: false, isFetching: false, refetch: vi.fn() };
+  mocks.stats = {
+    data: undefined,
+    isError: false,
+    isFetching: false,
+    refetch: vi.fn(() => Promise.resolve()),
+  };
   mocks.updateProfile.mockResolvedValue(undefined);
 });
 
@@ -106,6 +111,32 @@ describe('AppearancePage', () => {
     expect(mocks.updateProfile).toHaveBeenCalledWith({ nameStyle: UNLOCKED_NAME_STYLE });
     expect(toast.success).toHaveBeenCalledWith('形象已更新');
     expect(router.state.location.pathname).toBe('/settings/1234');
+  });
+
+  it('freezes the picks while 确认使用 runs and frees them when it fails', async () => {
+    mocks.stats.data = { unlockedItems: [UNLOCKED_NAME_STYLE] };
+    let fail: () => void = () => {
+      throw new Error('the profile has not been updated');
+    };
+    mocks.updateProfile.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = () => reject(new Error('网络错误'));
+      }),
+    );
+    await renderAt('/appearance/1234');
+    await userEvent.click(await screen.findByRole('tab', { name: '名字' }));
+    const pick = () => screen.getByRole('button', { name: NAME_STYLE_NAMES[UNLOCKED_NAME_STYLE] });
+    await userEvent.click(pick());
+
+    await userEvent.click(screen.getByRole('button', { name: '确认使用' }));
+
+    expect(mocks.updateProfile).toHaveBeenCalledOnce();
+    expect(screen.getByRole('group', { name: '外观选择' })).toBeDisabled();
+    expect(pick()).toBeDisabled();
+
+    await act(async () => fail());
+    expect(screen.getByRole('group', { name: '外观选择' })).toBeEnabled();
+    expect(pick()).toBeEnabled();
   });
 
   it('shows guests the register pitch instead of the upload', async () => {

@@ -12,6 +12,8 @@ import {
   type DrawGuessWordChoice,
 } from '@game-judge/game-engine/games/drawguess/public';
 
+import type { RoomCommandFlight } from '@/features/room/model/hostManagementActions';
+import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
 import {
   createRoomSetupCapabilities,
   type RoomCapabilities,
@@ -124,12 +126,13 @@ function capabilities(
 }
 
 const submit = vi.fn(async () => true);
+const IDLE_FLIGHT: RoomCommandFlight = { isSubmitting: false, pendingActionKey: null };
 
-function build(state: DrawGuessState, isSetup: boolean, isSubmitting = false) {
+function build(state: DrawGuessState, isSetup: boolean, flight: RoomCommandFlight = IDLE_FLIGHT) {
   return createDrawGuessHostManagement({
     state,
     capabilities: capabilities(isSetup),
-    isSubmitting,
+    flight,
     submit,
   });
 }
@@ -224,12 +227,22 @@ describe('createDrawGuessHostManagement', () => {
     );
   });
 
-  it('disables restart while another command is submitting', () => {
+  it('draws restart busy while its own command is in flight', () => {
     const game = session();
     game.seatHost();
     game.fillAndStart();
-    const action = build(game.state, false, true).actions[0]!;
+    const action = build(game.state, false, { isSubmitting: true, pendingActionKey: 'restart' })
+      .actions[0]!;
     expect(action.state).toEqual({ kind: 'busy' });
+  });
+
+  it('holds restart while another room command is in flight', () => {
+    const game = session();
+    game.seatHost();
+    game.fillAndStart();
+    const action = build(game.state, false, { isSubmitting: true, pendingActionKey: 'clear-seats' })
+      .actions[0]!;
+    expect(action.state).toEqual({ kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON });
   });
 
   it('offers a single secondary restart after the game ends; the review is a lookup', async () => {
@@ -238,7 +251,7 @@ describe('createDrawGuessHostManagement', () => {
     game.fillAndStart();
     game.playToEnd();
     expect(game.state.phase.kind).toBe('ended');
-    const model = build(game.state, false, false);
+    const model = build(game.state, false);
     expect(model.task).toEqual({
       kind: 'moves',
       moves: [{ actionKey: 'restart', standing: 'available' }],

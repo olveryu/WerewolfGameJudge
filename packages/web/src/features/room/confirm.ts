@@ -9,7 +9,7 @@ export function confirmAction(input: {
   readonly tone?: 'default' | 'danger';
   readonly confirmText?: string;
   readonly onCancel?: () => void;
-  readonly onConfirm: () => void | Promise<void>;
+  readonly onConfirm: () => void;
   readonly onShown?: (generation: number | null) => void;
 }): void {
   const title = input.label.endsWith('？') ? input.label : `${input.label}？`;

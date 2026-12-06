@@ -5,6 +5,7 @@ import {
 
 import { Chip } from '@/components/Chip';
 import { GameStatsReactionIcon } from '@/components/GameStatsPanel';
+import { commandKeyPress } from '@/features/room/model/commandKeyPress';
 
 import type { DrawGuessRoomScreenState } from '../hooks/useDrawGuessRoomState';
 
@@ -23,7 +24,7 @@ export function DrawGuessReactionPicker({
   reactionsBySeat,
   effectiveSeat,
   controlledSeat,
-  isSubmitting,
+  submission,
   phaseRevision,
   turnIndex,
   submit,
@@ -32,7 +33,8 @@ export function DrawGuessReactionPicker({
   readonly reactionsBySeat: Readonly<Record<number, DrawGuessReaction>>;
   readonly effectiveSeat: number | null;
   readonly controlledSeat: number | null;
-  readonly isSubmitting: boolean;
+  /** The room submission's in-flight state, read by each reaction key (commandKeyPress). */
+  readonly submission: Pick<DrawGuessRoomScreenState, 'isSubmitting' | 'pendingActionKey'>;
   readonly phaseRevision: number;
   readonly turnIndex: number;
   readonly submit: DrawGuessRoomScreenState['submit'];
@@ -49,33 +51,37 @@ export function DrawGuessReactionPicker({
           ? '本轮已送出互动'
           : '非画手每人每轮可送出一次互动';
 
-  const sendReaction = (reaction: DrawGuessReaction, label: string) => {
-    void submit(
-      `送出${label}`,
-      {
-        type: 'drawguess.reaction.send',
-        phaseRevision,
-        turnIndex,
-        reaction,
-      },
-      { controlledSeat, actionKey: null },
+  const reactionKey = (reaction: DrawGuessReaction, label: string) =>
+    commandKeyPress(submission, `drawguess-reaction-${reaction}`, (actionKey) =>
+      submit(
+        `送出${label}`,
+        {
+          type: 'drawguess.reaction.send',
+          phaseRevision,
+          turnIndex,
+          reaction,
+        },
+        { controlledSeat, actionKey },
+      ),
     );
-  };
 
   return (
     <section className="drawguess-reactions" aria-label="本轮互动">
       <div className="drawguess-reaction-controls">
-        {REACTIONS.map(({ kind, label }) => (
-          <Chip
-            key={kind}
-            pressed={myReaction === kind}
-            disabled={!canSend || isSubmitting}
-            onClick={() => sendReaction(kind, label)}
-          >
-            <GameStatsReactionIcon kind={kind} />
-            <span>{myReaction === kind ? `已送${label}` : `送${label}`}</span>
-          </Chip>
-        ))}
+        {REACTIONS.map(({ kind, label }) => {
+          const press = reactionKey(kind, label);
+          return (
+            <Chip
+              key={kind}
+              pressed={myReaction === kind}
+              {...press}
+              disabled={!canSend || press.disabled}
+            >
+              <GameStatsReactionIcon kind={kind} />
+              <span>{myReaction === kind ? `已送${label}` : `送${label}`}</span>
+            </Chip>
+          );
+        })}
       </div>
       <p className="drawguess-reaction-hint">{actionHint}</p>
     </section>

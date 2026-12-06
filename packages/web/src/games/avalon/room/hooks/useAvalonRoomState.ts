@@ -88,6 +88,8 @@ export interface AvalonRoomScreenState {
   /** 组队选人 modal 确认：按当前 modal 段发 preselect / propose（队伍随命令）；确认即关闭 modal。 */
   readonly confirmTeamPick: (seats: readonly number[]) => Promise<void>;
   readonly isSubmitting: boolean;
+  /** The `actionKey` of the command in flight (`commandKeyPress`). */
+  readonly pendingActionKey: string | null;
   readonly session: AvalonRoomSession;
   /** 身份卡：先落查看记录、确认后再弹卡（平台 useRoleViewing）。 */
   readonly roleViewing: RoleViewing;
@@ -188,6 +190,7 @@ export function useAvalonRoomState(
     session,
     user,
     submitOperation,
+    submission: { isSubmitting, pendingActionKey },
     isSetup: isLobby,
     isHost,
     mySeat,
@@ -250,7 +253,8 @@ export function useAvalonRoomState(
     effectiveSeat,
     controlledSeat,
     submit,
-    hasPendingCommand: isSubmitting || entryController.connection.pendingDurableCount > 0,
+    submission: { isSubmitting, pendingActionKey },
+    hasPendingDurable: entryController.connection.pendingDurableCount > 0,
   });
   // 对局中的座位点选（湖仙 / 刺杀选人）先于默认座位语义消费点按。
   const onSeatPress = createRoomSeatPressHandler({
@@ -266,7 +270,7 @@ export function useAvalonRoomState(
     createAvalonHostManagement({
       state,
       capabilities,
-      isSubmitting,
+      flight: { isSubmitting, pendingActionKey },
       controlledSeat,
       releaseBot: bots.release,
       onMusicSettings: () => {
@@ -292,7 +296,6 @@ export function useAvalonRoomState(
     ).then(() => undefined);
   };
   const shellModel: RoomShellModel = createAvalonRoomShellModel({
-    pendingActionKey,
     roomCode: room.roomCode,
     viewer,
     capabilities,
@@ -360,6 +363,7 @@ export function useAvalonRoomState(
     setTeamPickModal,
     confirmTeamPick,
     isSubmitting,
+    pendingActionKey,
     session,
     roleViewing,
     rolePreviewId,

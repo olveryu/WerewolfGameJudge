@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import { toast } from '@/components/AppToaster';
 import { Button } from '@/components/Button';
 import { Spinner } from '@/components/Spinner';
+import { useKeyGroup } from '@/components/useKeyGroup';
 import {
   fetchMaintenance,
   MAINTENANCE_POLL_MS,
@@ -35,6 +36,9 @@ export function MaintenanceGate({ children }: { children: ReactNode }) {
   const { refetch } = status;
   const hasBackgroundError = status.isError && status.data?.enabled === false;
   const lastReportedError = useRef<string | null>(null);
+  // The gate's own polls hold the key too, as one read of the same status.
+  const keys = useKeyGroup<'check'>('维护状态', { heldBy: status.isFetching });
+  const checkKey = keys.key('check', '检查维护状态', () => refetch());
 
   useEffect(() => {
     if (endsAt === null) return;
@@ -90,8 +94,7 @@ export function MaintenanceGate({ children }: { children: ReactNode }) {
     return (
       <MaintenancePage
         configuration={status.data}
-        onRefresh={() => void status.refetch()}
-        refreshing={status.isFetching}
+        refreshKey={checkKey}
         error={status.isError ? '暂时无法检查恢复状态，请稍后重试。' : undefined}
       />
     );
@@ -102,9 +105,7 @@ export function MaintenanceGate({ children }: { children: ReactNode }) {
       <section className="maintenance-page">
         <h1>暂时无法连接服务</h1>
         <p role="alert">无法读取系统状态，请稍后重试。</p>
-        <Button onClick={() => void status.refetch()} loading={status.isFetching}>
-          重试
-        </Button>
+        <Button {...checkKey}>重试</Button>
       </section>
     );
   }

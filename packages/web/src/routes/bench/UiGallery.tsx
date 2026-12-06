@@ -174,7 +174,10 @@ function GalleryOverlayView({
           confirmLabel="确认评选"
           cancelLabel="暂不评选"
           closeLabel="关闭评选"
-          onConfirm={onClose}
+          onConfirm={() => {
+            onClose();
+            return Promise.resolve();
+          }}
           onClose={onClose}
           testIds={{
             modal: TESTIDS.uiGalleryOverlay(overlay),
@@ -317,7 +320,8 @@ export function UiGallery() {
             label="赞成"
             imageSrc={approveImage}
             isSelected
-            isDisabled={false}
+            disabled={false}
+            loading={false}
             testId={TESTIDS.uiGalleryChoice('selected')}
             onClick={() => {}}
           />
@@ -325,14 +329,16 @@ export function UiGallery() {
             label="反对"
             imageSrc={rejectImage}
             isSelected={false}
-            isDisabled={false}
+            disabled={false}
+            loading={false}
             testId={TESTIDS.uiGalleryChoice('unselected')}
             onClick={() => {}}
           />
           <ChoiceCard
             label="禁用"
             imageSrc={rejectImage}
-            isDisabled
+            disabled
+            loading={false}
             testId={TESTIDS.uiGalleryChoice('disabled')}
             onClick={() => {}}
           />
@@ -448,11 +454,9 @@ export function UiGallery() {
       <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('stepper')}>
         <Stepper
           label="人数"
-          entry={{ kind: 'text', value: '8', onChangeText: () => {} }}
-          onDecrement={() => {}}
-          onIncrement={() => {}}
-          isDecrementDisabled={false}
-          isIncrementDisabled={false}
+          entry={{ kind: 'text', value: '8', onChangeText: () => {}, readOnly: false }}
+          decrementKey={{ loading: false, disabled: false, onClick: () => {} }}
+          incrementKey={{ loading: false, disabled: false, onClick: () => {} }}
           testId="gallery-stepper-text"
           decrementTestId="gallery-stepper-text-dec"
           incrementTestId="gallery-stepper-text-inc"
@@ -460,10 +464,8 @@ export function UiGallery() {
         <Stepper
           label="平民"
           entry={{ kind: 'readonly', value: 0 }}
-          onDecrement={() => {}}
-          onIncrement={() => {}}
-          isDecrementDisabled
-          isIncrementDisabled={false}
+          decrementKey={{ loading: false, disabled: true, onClick: () => {} }}
+          incrementKey={{ loading: false, disabled: false, onClick: () => {} }}
           testId="gallery-stepper-readonly"
           decrementTestId="gallery-stepper-readonly-dec"
           incrementTestId="gallery-stepper-readonly-inc"

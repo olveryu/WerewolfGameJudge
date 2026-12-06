@@ -10,6 +10,7 @@ import { PanelDialog } from '@/components/PanelDialog';
 import { SegmentedChoice } from '@/components/Tabs';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
+import { type KeyGroup, useKeyGroup } from '@/components/useKeyGroup';
 import type { AdminUser } from '@/features/admin/model/adminContracts';
 import { useAdminRewardGrant } from '@/features/admin/queries/useAdminRewardGrant';
 import { handleError } from '@/utils/errorPipeline';
@@ -26,6 +27,8 @@ const PACK_TYPE_OPTIONS = (['golden', 'normal'] as const).map((value) => ({
   label: LABELS[value],
 }));
 const adminLog = log.extend('AdminDetails');
+/** The detail panel's requests: one at a time (useKeyGroup). */
+type UserDetailsKey = 'copy' | 'grant';
 
 /** Keep uncertain grant identities intact across closing, logout and later retries. */
 export function UserDetails({
@@ -41,6 +44,7 @@ export function UserDetails({
 }) {
   const model = useAdminRewardGrant(user.id);
   const { state, rewards } = model;
+  const keys = useKeyGroup<UserDetailsKey>('用户详情');
   async function copyId() {
     try {
       await navigator.clipboard.writeText(user.id);
@@ -55,7 +59,7 @@ export function UserDetails({
       presentation="side"
       title={user.displayName ?? '匿名用户'}
       dismissOnEscape
-      onClose={model.isSubmitting ? null : onClose}
+      onClose={keys.pending === 'grant' ? null : onClose}
       footer={null}
     >
       <header className="admin-detail-head">
@@ -75,7 +79,7 @@ export function UserDetails({
             size="sm"
             label="复制用户 ID"
             icon={<IconCopyOutline aria-hidden />}
-            onClick={() => void copyId()}
+            {...keys.key('copy', '复制用户 ID', copyId)}
           />
         </dd>
         <dt>邮箱</dt>
@@ -103,7 +107,7 @@ export function UserDetails({
             </div>
           )}
         </AsyncBoundary>
-        <RewardForm model={model} />
+        <RewardForm model={model} keys={keys} />
       </section>
       <section className="admin-detail-section">
         <h3 className="admin-section-title">最近 20 条发放记录</h3>
@@ -135,9 +139,16 @@ export function UserDetails({
   );
 }
 
-function RewardForm({ model }: { model: ReturnType<typeof useAdminRewardGrant> }) {
+function RewardForm({
+  model,
+  keys,
+}: {
+  model: ReturnType<typeof useAdminRewardGrant>;
+  keys: KeyGroup<UserDetailsKey>;
+}) {
   const id = useId();
   const { state } = model;
+  const grant = keys.key('grant', '发放奖励', model.submit);
   return (
     <div className="admin-reward-form">
       {state.kind === 'draft' && (
@@ -176,8 +187,8 @@ function RewardForm({ model }: { model: ReturnType<typeof useAdminRewardGrant> }
           </p>
           <p>{state.input.reason}</p>
           <small className="admin-mono">发放编号：{state.input.id}</small>
-          <Button loading={model.isSubmitting} onClick={() => void model.submit()}>
-            {model.isSubmitting
+          <Button {...grant}>
+            {grant.loading
               ? '正在发放…'
               : state.kind === 'review'
                 ? '确认发放奖励'

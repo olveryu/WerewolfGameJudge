@@ -88,6 +88,39 @@ const UI_STYLE_SELECTORS = [
   },
 ];
 
+// A press that starts async work goes through the key family's one in-flight rule
+// (packages/web/src/components/keyPress.ts): `useKeyGroup` for a screen's own requests,
+// `commandKeyPress` for a room command. A handler that fires the promise and forgets it
+// (`void work()`) leaves the key pressable mid-request (double submissions) or drops focus.
+const KEY_PRESS_MESSAGE =
+  'A press that starts async work binds its key through useKeyGroup (components/useKeyGroup.ts) or commandKeyPress (features/room/model/commandKeyPress.ts): the key is busy while its own work runs and the group is held (docs/DESIGN.md「按键」). Navigation (`void navigate(...)`) is exempt.';
+const VOIDED_WORK =
+  "UnaryExpression[operator='void'][argument.type='CallExpression']:not([argument.callee.name='navigate'])";
+// A room key declares what it is through features/room/model/RoomAction.ts — a command
+// (`resolveCommandActionState`, reads the room's flight), an opener its game holds while a command
+// runs (`resolveHeldOpenerState`), or a view (`viewActionState`) — and the model is the flight's
+// only owner: nothing downstream re-applies it. A bare `{ kind: 'ready' }` written as a key's
+// `state` is a command key that skipped the flight, or a view that does not say so.
+const ROOM_KEY_STATE_MESSAGE =
+  "A room key's state comes from resolveCommandActionState, resolveHeldOpenerState or viewActionState (features/room/model/RoomAction.ts), never a bare { kind: 'ready' }: the model is the single flight's only owner (docs/room-action-zone-design.md §4.3).";
+const READY_KIND = "ObjectExpression > Property[key.name='kind'] > Literal[value='ready']";
+const ROOM_KEY_STATE_SELECTORS = [
+  `Property[key.name='state'] > ${READY_KIND}`,
+  `Property[key.name='state'] > :matches(ConditionalExpression, LogicalExpression) ${READY_KIND}`,
+].map((selector) => ({ selector, message: ROOM_KEY_STATE_MESSAGE }));
+const KEY_PRESS_SELECTORS = [
+  { selector: `JSXAttribute[name.name=/^on[A-Z]/] ${VOIDED_WORK}`, message: KEY_PRESS_MESSAGE },
+  {
+    selector: `VariableDeclarator[id.name=/^(handle|on)[A-Z]/] > :function ${VOIDED_WORK}`,
+    message: KEY_PRESS_MESSAGE,
+  },
+  {
+    selector: `FunctionDeclaration[id.name=/^(handle|on)[A-Z]/] ${VOIDED_WORK}`,
+    message: KEY_PRESS_MESSAGE,
+  },
+  ...ROOM_KEY_STATE_SELECTORS,
+];
+
 /**
  * A panel's own tabs draw their bar with PanelDialogTabBar, in the panel's fixed tab row under the
  * heading (docs/DESIGN.md「浮层」): a TabList written inside a PanelDialog's content scrolls with
@@ -725,6 +758,7 @@ export default tseslint.config(
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
         ...PANEL_TAB_BAR_SELECTORS,
+        ...KEY_PRESS_SELECTORS,
         ROLE_BUTTON_SELECTOR,
       ],
       '@typescript-eslint/no-restricted-types': [
@@ -769,6 +803,7 @@ export default tseslint.config(
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
         ...PANEL_TAB_BAR_SELECTORS,
+        ...KEY_PRESS_SELECTORS,
         ROLE_BUTTON_SELECTOR,
         ...SCENE_IMAGE_SELECTORS,
       ],
@@ -790,6 +825,7 @@ export default tseslint.config(
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
         ...PANEL_TAB_BAR_SELECTORS,
+        ...KEY_PRESS_SELECTORS,
       ],
     },
   },
@@ -860,6 +896,7 @@ export default tseslint.config(
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
         ...PANEL_TAB_BAR_SELECTORS,
+        ...KEY_PRESS_SELECTORS,
         {
           selector: "JSXAttribute[name.name='role'][value.value='button']",
           message: ADMIN_KEY_MESSAGE,

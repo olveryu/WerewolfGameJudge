@@ -9,6 +9,7 @@
  */
 
 import {
+  type BoardNomination,
   type GameState,
   GameStatus,
   getPlayerCount,
@@ -24,6 +25,7 @@ import { getBotDisplayName } from '@game-judge/game-engine/platform/room/getBotD
 import { isBotOccupant, isBotSeat } from '@game-judge/game-engine/platform/room/seating/roster';
 import { type ReactNode, useMemo } from 'react';
 
+import type { KeyPress } from '@/components/keyPress';
 import { createRoomSeatPressHandler } from '@/features/room/controllers/createRoomSeatPressHandler';
 import { useBotTakeover } from '@/features/room/controllers/useBotTakeover';
 import { useLastActionToast } from '@/features/room/controllers/useLastActionToast';
@@ -40,6 +42,7 @@ import { useGatedPanel } from '@/features/room/hooks/useGatedPanel';
 import { useRoomImagePreload } from '@/features/room/hooks/useRoomImagePreload';
 import { useRoundRecordPanel } from '@/features/room/hooks/useRoundRecordPanel';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
+import { commandKeyPress } from '@/features/room/model/commandKeyPress';
 import { createRoomProfileCardModel } from '@/features/room/model/createRoomProfileCardModel';
 import { createRoomSeatConfirmationModel } from '@/features/room/model/createRoomSeatConfirmationModel';
 import { getRoomProfileTarget } from '@/features/room/model/getRoomProfileTarget';
@@ -66,6 +69,7 @@ import {
   SHERIFF_OPEN_VOTE_KEY,
 } from '../day/sheriffElectionPlayerActions';
 import { type SheriffElectionPanelModel, useSheriffElection } from '../day/useSheriffElection';
+import { WEREWOLF_ACTION_KEYS } from '../werewolfActionKeys';
 import { buildWerewolfGuideMessage } from '../werewolfGuideMessage';
 import {
   createWerewolfPlayerActions,
@@ -111,11 +115,15 @@ interface WerewolfReviewAccess {
   readonly grantSeatsAccess: (allowedSeats: readonly number[]) => Promise<void>;
 }
 
+/** The board suggestion keys: room command keys (`commandKeyPress`). */
 interface WerewolfBoardNominations {
-  readonly upvote: (targetUserId: string) => void;
-  readonly withdraw: () => void;
-  /** Adopt a nominated board: clears seats first when the player count changes. */
-  readonly adopt: (roles: readonly RoleId[]) => Promise<void>;
+  readonly upvoteKey: (targetUserId: string) => KeyPress;
+  readonly withdrawKey: KeyPress;
+  /**
+   * Adopts `nomination`'s board (clearing seats first when the player count changes), then runs
+   * `onAdopted`.
+   */
+  readonly adoptKey: (nomination: BoardNomination, onAdopted: () => void) => KeyPress;
 }
 
 export interface WerewolfRoomScreenState {
@@ -144,6 +152,8 @@ export interface WerewolfRoomScreenState {
   readonly mvpSelection: MvpSelection | null;
   readonly closeMvpSelection: () => void;
   readonly isHostActionSubmitting: boolean;
+  /** The host's 「重新推进」 key for an overdue stage settle. */
+  readonly retrySettleKey: KeyPress;
   readonly reviewAccess: WerewolfReviewAccess;
   readonly boardNominations: WerewolfBoardNominations;
 }
@@ -227,6 +237,7 @@ export function useWerewolfRoomState(
     user,
     mySeat,
     submitOperation: ready.submitOperation,
+    submission: { isSubmitting: ready.isSubmitting, pendingActionKey: ready.pendingActionKey },
   });
   const gameDetails = useGameProfileDetails(profile.selection, '狼人杀战绩', '本游戏局数');
   const capabilities = createWerewolfRoomCapabilities({
@@ -259,7 +270,8 @@ export function useWerewolfRoomState(
     controlledSeat,
     submit,
     isSuspended: state.isAudioPlaying || audioResume.isDue || isReadingRoomInformation,
-    hasPendingCommand: ready.isSubmitting || entryController.connection.pendingDurableCount > 0,
+    submission: { isSubmitting: ready.isSubmitting, pendingActionKey: ready.pendingActionKey },
+    hasPendingDurable: entryController.connection.pendingDurableCount > 0,
     nowMs,
   });
   const night = nightState.interaction;
@@ -282,6 +294,7 @@ export function useWerewolfRoomState(
     isHost,
     remainingSeconds,
     submit: (label, command, options) => submit(label, command, { ...options, controlledSeat }),
+    flight: ready,
   });
   // 警长详情 is the election's record: it opens once a round has settled (design A8, §14.4).
   const sheriffDetails = useRoundRecordPanel({
@@ -319,14 +332,18 @@ export function useWerewolfRoomState(
     gameSequence: state.gameSequence,
     getLastNightInfo: () => buildLastNightInfo(state),
     grantReviewAccess: (allowedSeats) =>
-      submit('授权查看复盘', { type: 'werewolf.review.share', allowedSeats }, { actionKey: null }),
-    onLastNightInfoConfirmed: () =>
+      submit(
+        '授权查看复盘',
+        { type: 'werewolf.review.share', allowedSeats },
+        { actionKey: WEREWOLF_ACTION_KEYS.reviewShare },
+      ),
+    onLastNightInfoConfirmed: (actionKey) =>
       state.lastNightInfoConfirmed === true
         ? Promise.resolve(true)
         : submit(
             '确认昨夜信息',
             { type: 'werewolf.lastNightInfo.confirm', gameSequence: state.gameSequence },
-            { actionKey: null },
+            { actionKey },
           ),
   });
 
@@ -339,19 +356,30 @@ export function useWerewolfRoomState(
 
   // ── Board nominations (lobby) ──
   const boardNominations: WerewolfBoardNominations = {
-    upvote: (targetUserId) =>
-      void submit('投票板子', { type: 'werewolf.board.upvote', targetUserId }, { actionKey: null }),
-    withdraw: () =>
-      void submit('撤回建议', { type: 'werewolf.board.withdraw' }, { actionKey: null }),
-    adopt: async (roles) => {
-      if (getPlayerCount(roles) !== getPlayerCount(state.templateRoles)) {
-        const cleared = await submit('清空座位', { type: 'room.seat.clear' }, { actionKey: null });
-        if (!cleared) return;
-      }
-      await submit(
-        '采纳板子',
-        { type: 'werewolf.config.update', templateRoles: roles },
-        { actionKey: null },
+    upvoteKey: (targetUserId) =>
+      commandKeyPress(ready, WEREWOLF_ACTION_KEYS.boardUpvote(targetUserId), (actionKey) =>
+        submit('投票板子', { type: 'werewolf.board.upvote', targetUserId }, { actionKey }),
+      ),
+    withdrawKey: commandKeyPress(ready, WEREWOLF_ACTION_KEYS.boardWithdraw, (actionKey) =>
+      submit('撤回建议', { type: 'werewolf.board.withdraw' }, { actionKey }),
+    ),
+    adoptKey: (nomination, onAdopted) => {
+      const roles = nomination.roles;
+      return commandKeyPress(
+        ready,
+        WEREWOLF_ACTION_KEYS.boardAdopt(nomination.userId),
+        async (actionKey) => {
+          if (getPlayerCount(roles) !== getPlayerCount(state.templateRoles)) {
+            const cleared = await submit('清空座位', { type: 'room.seat.clear' }, { actionKey });
+            if (!cleared) return;
+          }
+          await submit(
+            '采纳板子',
+            { type: 'werewolf.config.update', templateRoles: roles },
+            { actionKey },
+          );
+          onAdopted();
+        },
       );
     },
   };
@@ -382,6 +410,7 @@ export function useWerewolfRoomState(
     isHost,
     effectiveSeat,
     isAudioPlaying: state.isAudioPlaying,
+    isSubmitting: isActionSubmitting,
     review: review.entry,
     onViewRole: roleViewing.open,
     onPersonalView: modals.showPersonalView,
@@ -432,7 +461,6 @@ export function useWerewolfRoomState(
     onReleaseBot: bots.release,
     onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
     isActionSubmitting,
-    isHostActionSubmitting: isActionSubmitting,
     playerActions,
     sheriffElectionPanel,
     panelFlow,
@@ -480,6 +508,9 @@ export function useWerewolfRoomState(
     mvpSelection: hostFlow.mvpSelection,
     closeMvpSelection: hostFlow.closeMvpSelection,
     isHostActionSubmitting: isActionSubmitting,
+    retrySettleKey: commandKeyPress(ready, WEREWOLF_ACTION_KEYS.retrySettle, (actionKey) =>
+      submit('重新推进', { type: 'werewolf.phase.retrySettle' }, { actionKey }),
+    ),
     reviewAccess: {
       overlay: review.overlay,
       isGrantVisible: modals.isGrantVisible,

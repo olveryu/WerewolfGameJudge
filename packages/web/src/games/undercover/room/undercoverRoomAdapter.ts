@@ -22,9 +22,9 @@ import {
   allViewedConfirmBody,
   buildAssignRolesAction,
   buildClearSeatsAction,
+  buildCommandHostAction,
   buildFillBotsAction,
   buildMarkBotsViewedAction,
-  buildPendingAwareHostAction,
   buildResetToLobbyAction,
   buildRoomConfigAction,
   buildStartGameAction,
@@ -35,6 +35,7 @@ import {
   hostMessageTask,
   hostMovesTask,
   projectViewingProgress,
+  type RoomCommandFlight,
   seatShortageReason,
   viewedProgressReason,
 } from '@/features/room/model/hostManagementActions';
@@ -202,6 +203,8 @@ export interface UndercoverRoomShellModelInput extends Omit<
   readonly selectedSeat: number | null;
   readonly isSelecting: boolean;
   readonly controls: UndercoverRoundControls;
+  /** The room's command in flight, which the host command keys read. */
+  readonly flight: RoomCommandFlight;
   /** The review （本局复盘） entry for this viewer; null while no concluded round exists. */
   readonly review: RoomReviewEntry | null;
   readonly release: () => void;
@@ -211,6 +214,8 @@ export interface UndercoverHostManagementInput {
   readonly state: UndercoverState;
   readonly capabilities: RoomCapabilities;
   readonly controls: UndercoverRoundControls;
+  /** The room's command in flight: every host command key reads it (busy / blocked / idle). */
+  readonly flight: RoomCommandFlight;
 }
 
 /** Assembles the Undercover host panel from room facts and round controls. Host gating belongs to the shell factory. */
@@ -235,9 +240,8 @@ export function createUndercoverHostManagement(
           tone: 'danger',
           confirmLabel: '重新开始',
         },
-        onPress: controls.restart,
-        isEnabled: !controls.isSubmitting,
-        isLoading: controls.isSubmitting,
+        onPress: (actionKey) => void controls.restart(actionKey),
+        flight: input.flight,
       }),
     );
   switch (state.phase) {
@@ -254,8 +258,9 @@ export function createUndercoverHostManagement(
       const startAction = buildAssignRolesAction({
         confirmation: { title: HOST_FLOW_CONFIRM.assignTitle, body: '将为每位玩家分配词卡' },
         onPress: controls.start,
-        isEnabled: !controls.isSubmitting && occupiedSeatCount === state.config.numberOfPlayers,
+        isEnabled: occupiedSeatCount === state.config.numberOfPlayers,
         disabledReason: startDisabledReason,
+        flight: input.flight,
       });
       actions.push(startAction);
       task = hostActionTask(HOST_ACTION_KEYS.assignRoles);
@@ -270,12 +275,14 @@ export function createUndercoverHostManagement(
         roomActions.push(
           buildFillBotsAction({
             onPress: capabilities.canFillBots.execute,
+            flight: input.flight,
           }),
         );
       if (capabilities.canClearSeats.isAllowed)
         roomActions.push(
           buildClearSeatsAction({
             onPress: capabilities.canClearSeats.execute,
+            flight: input.flight,
           }),
         );
       break;
@@ -295,7 +302,6 @@ export function createUndercoverHostManagement(
       );
       const beginGate = createViewingBeginGate({
         ...progress,
-        submitting: controls.isSubmitting,
         notViewedCopy: viewedProgressReason(progress.viewedCount, progress.totalSeats, '词卡'),
       });
       const beginAction = buildStartGameAction({
@@ -306,6 +312,7 @@ export function createUndercoverHostManagement(
         onPress: controls.begin,
         isEnabled: beginGate.isEnabled,
         disabledReason: beginGate.disabledReason,
+        flight: input.flight,
       });
       actions.push(beginAction);
       const hasUnviewedBot = getBotSeats(state.roster).some(
@@ -316,8 +323,7 @@ export function createUndercoverHostManagement(
           buildMarkBotsViewedAction({
             viewedNoun: '词卡',
             onPress: controls.markAllBotsViewed,
-            isEnabled: !controls.isSubmitting,
-            isLoading: controls.isSubmitting,
+            flight: input.flight,
           }),
         );
       // The task is the start; until every seat viewed it is blocked by
@@ -333,7 +339,7 @@ export function createUndercoverHostManagement(
     case 'preparationFailed':
       pendingActionKeys = [];
       actions.push(
-        buildPendingAwareHostAction(
+        buildCommandHostAction(
           {
             key: 'retry',
             label: '重新准备',
@@ -341,14 +347,14 @@ export function createUndercoverHostManagement(
             category: 'host',
             testID: TESTIDS.undercoverRetry,
           },
-          controls.isSubmitting,
+          input.flight,
           controls.retry,
         ),
       );
       task = hostActionTask('retry');
       if (state.failureCode === 'inventoryExhausted')
         actions.push(
-          buildPendingAwareHostAction(
+          buildCommandHostAction(
             {
               key: 'allow-repeated',
               label: '允许重复词对',
@@ -360,7 +366,7 @@ export function createUndercoverHostManagement(
                 body: '当前分类没有未使用词对。只对下一局生效，之后各局仍按去重设置。',
               },
             },
-            controls.isSubmitting,
+            input.flight,
             controls.allowRepeated,
           ),
         );
@@ -409,6 +415,7 @@ export function createUndercoverRoomShellModel(
         state,
         capabilities: input.capabilities,
         controls: input.controls,
+        flight: input.flight,
       }),
     controlledSeat: createControlledSeatModel({
       controlledSeat: input.controlledSeat,
