@@ -2,6 +2,12 @@
  * Secrethitler identity copy shared by the identity card (own reveal and introduction) and the
  * rules screen.
  */
+import {
+  SECRETHITLER_HITLER_KNOWS_MAX_PLAYERS,
+  SECRETHITLER_MAX_PLAYERS,
+  SECRETHITLER_MIN_PLAYERS,
+} from '@game-judge/game-engine/games/secrethitler/public';
+
 import type { RolePortraitImage } from '@/components/RolePortrait';
 import type {
   IdentityIntroContent,
@@ -37,6 +43,11 @@ export interface SecrethitlerRoleDetails extends SecrethitlerRoleSource {
   readonly description: readonly DescriptionField[];
 }
 
+/** 「5–6 人局」：希特勒与法西斯互认的人数段，分界取自引擎。 */
+export const SECRETHITLER_SMALL_TABLE_TEXT = `${SECRETHITLER_MIN_PLAYERS}–${SECRETHITLER_HITLER_KNOWS_MAX_PLAYERS} 人局`;
+/** 「7–10 人局」：希特勒谁也不知道的人数段。 */
+export const SECRETHITLER_LARGE_TABLE_TEXT = `${SECRETHITLER_HITLER_KNOWS_MAX_PLAYERS + 1}–${SECRETHITLER_MAX_PLAYERS} 人局`;
+
 const SECRETHITLER_ROLE_SOURCES: readonly SecrethitlerRoleSource[] = [
   {
     id: 'liberal',
@@ -54,8 +65,7 @@ const SECRETHITLER_ROLE_SOURCES: readonly SecrethitlerRoleSource[] = [
     name: '法西斯',
     factionName: '法西斯阵营',
     revealsFactionRow: false,
-    guideDescription:
-      '你的目标是帮助法西斯获胜。5–6 人局会与希特勒互认；7–10 人局的普通法西斯彼此认识，也知道希特勒是谁。',
+    guideDescription: `你的目标是帮助法西斯获胜。${SECRETHITLER_SMALL_TABLE_TEXT}会与希特勒互认；${SECRETHITLER_LARGE_TABLE_TEXT}的普通法西斯彼此认识，也知道希特勒是谁。`,
     sections: {
       winCondition: '施行 6 张法西斯政策，或让希特勒在法西斯政策达到 3 张后当选总理。',
       firstNight: '互认范围由人数决定；应用会私下显示获准知道的法西斯阵营座位。',
@@ -66,11 +76,10 @@ const SECRETHITLER_ROLE_SOURCES: readonly SecrethitlerRoleSource[] = [
     name: '希特勒',
     factionName: '法西斯阵营',
     revealsFactionRow: true,
-    guideDescription:
-      '你的目标与法西斯阵营一致。5–6 人局会与普通法西斯互认；7–10 人局不知道其他法西斯是谁。',
+    guideDescription: `你的目标与法西斯阵营一致。${SECRETHITLER_SMALL_TABLE_TEXT}会与普通法西斯互认；${SECRETHITLER_LARGE_TABLE_TEXT}不知道其他法西斯是谁。`,
     sections: {
       winCondition: '施行 6 张法西斯政策，或在法西斯政策达到 3 张后当选总理。',
-      firstNight: '5–6 人局能识别普通法西斯；7–10 人局不会获知其他法西斯玩家身份。',
+      firstNight: `${SECRETHITLER_SMALL_TABLE_TEXT}能识别普通法西斯；${SECRETHITLER_LARGE_TABLE_TEXT}不会获知其他法西斯玩家身份。`,
     },
   },
 ];

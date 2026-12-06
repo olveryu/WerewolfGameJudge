@@ -16,6 +16,8 @@ export const DECRYPTO_MIN_PLAYERS = 4;
 export const DECRYPTO_MAX_PLAYERS = 8;
 export const DECRYPTO_DEFAULT_PLAYERS = 6;
 export const DECRYPTO_MAX_ROUNDS = 8;
+/** Interceptions that win, or miscommunications that lose, a team the game. */
+export const DECRYPTO_MARK_LIMIT = 2;
 export const DECRYPTO_REVEAL_INTERVAL_MS = 1400;
 export const DECRYPTO_ENCRYPTOR_MODES = ['rotating', 'fixed'] as const;
 export const DECRYPTO_TEAMS = ['blue', 'purple'] as const;

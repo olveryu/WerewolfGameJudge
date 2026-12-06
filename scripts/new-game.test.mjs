@@ -358,7 +358,7 @@ function expectedCreatedFiles(gameId, features) {
     `${client}/home.ts`,
     `${client}/navigation/${gameId}GameNavigation.ts`,
     `${client}/model/${pascal}RoomSession.ts`,
-    `${client}/screens/${pascal}RulesScreen.tsx`,
+    `${client}/rules.ts`,
     `${client}/room/${pascal}RoomScreen.tsx`,
     `${client}/room/__tests__/${pascal}RoomScreen.test.tsx`,
     `${client}/room/${pascal}RoomScreen.css`,

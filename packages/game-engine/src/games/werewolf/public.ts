@@ -56,6 +56,7 @@ export {
   TemplateCategory,
   validateTemplateRoles,
   WEREWOLF_RULES_SCHEMA,
+  WEREWOLF_SHERIFF_ELECTION_ORDER,
   type WerewolfRules,
 } from './domain/models/Template';
 export {

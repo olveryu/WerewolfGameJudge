@@ -4,6 +4,7 @@ import type { PictionaryState } from '@game-judge/game-engine/games/pictionary/p
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import { GameRules } from '@/components/GameRules';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
 import { RoomGameSettings } from '@/features/room/components/RoomGameSummary';
 import {
@@ -20,7 +21,7 @@ import { PictionaryStatsPanel } from '@/games/pictionary/components/PictionarySt
 import type { PictionaryRoomSession } from '@/games/pictionary/model/PictionaryRoomSession';
 import { TESTIDS } from '@/testids';
 
-import { PictionaryRules } from '../screens/PictionaryRulesScreen';
+import { PICTIONARY_RULES } from '../rules';
 import {
   createPictionaryRoomSummarySettings,
   PictionaryRoomSummary,
@@ -111,7 +112,7 @@ function PictionaryRoomContent({ entryController, ...props }: PictionaryRoomCont
           <RoomInformationDialog
             information={information}
             guideTitle="你画我猜接龙玩法"
-            guide={<PictionaryRules embedded />}
+            guide={<GameRules doc={PICTIONARY_RULES} placement="room" room={null} />}
             configuration={
               <>
                 <p>{`你画我猜接龙（${config.numberOfPlayers}人）`}</p>

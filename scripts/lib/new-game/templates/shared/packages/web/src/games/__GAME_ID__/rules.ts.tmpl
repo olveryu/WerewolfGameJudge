@@ -1,0 +1,60 @@
+/** __GAME_DISPLAY_NAME__规则数据，交给共享 `GameRules` 渲染（规则页与房间规则弹窗）。数字一律取引擎常量。 */
+import {
+  __GAME_UPPER___MAX_PLAYERS,
+  __GAME_UPPER___MIN_PLAYERS,
+} from '@game-judge/game-engine/games/__GAME_ID__/public';
+
+import { defineGameRules, formatRange } from '@/components/GameRules';
+
+export const __GAME_UPPER___RULES = defineGameRules({
+  gameType: '__GAME_ID__',
+  title: '__GAME_DISPLAY_NAME__玩法',
+  heading: '__GAME_SUBTITLE__',
+  intro:
+    'TODO(gameplay):一句话讲清这局游戏怎么玩、怎么赢，按 docs/__GAME_ID__-game-design.md 定稿填写。',
+  // TODO(art): 封面定稿后改为 `@/assets/game-art/__GAME_ID__.webp`（与首页卡片 artUrl 同一文件）。
+  cover: null,
+  facts: [
+    {
+      label: '人数',
+      value: formatRange(__GAME_UPPER___MIN_PLAYERS, __GAME_UPPER___MAX_PLAYERS, '人'),
+    },
+  ],
+  quickStart: {
+    flow: {
+      nodes: [
+        { icon: 'people-outline', title: '开局', note: '坐满开始' },
+        { icon: 'play-outline', title: 'TODO(gameplay):阶段二', note: 'TODO(gameplay)' },
+        { icon: 'flag-outline', title: 'TODO(gameplay):阶段三', note: 'TODO(gameplay)' },
+        { icon: 'trophy-outline', title: '终局', note: 'TODO(gameplay)' },
+      ],
+      loopFrom: 1,
+      loop: 'TODO(gameplay):哪几格循环、直到什么时候',
+    },
+    perspectives: [
+      {
+        title: '每位玩家',
+        art: 'people-outline',
+        rows: [['要做', 'TODO(gameplay):玩家这一局要做什么']],
+      },
+    ],
+  },
+  sections: [
+    {
+      title: '一局怎么玩',
+      items: [
+        {
+          icon: 'people-outline',
+          title: '坐满开局',
+          description: '房主创建房间后，玩家入座坐满全部座位，房主开始游戏。',
+        },
+        {
+          icon: 'play-outline',
+          title: 'TODO(gameplay):核心流程',
+          description: 'TODO(gameplay):把核心玩法循环写成玩家能照着做的步骤，与设计文档保持一致。',
+        },
+      ],
+    },
+  ],
+  notices: ['TODO(gameplay):终局与结算说明（胜负条件、奖励口径）随玩法定稿填写。'],
+});

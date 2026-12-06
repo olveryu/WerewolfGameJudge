@@ -137,12 +137,13 @@ export const TESTIDS = {
   gameConfigFieldIssue: (gameType: string, key: string) => `${gameType}-config-issue-${key}`,
   gameConfigReset: (gameType: string) => `${gameType}-config-reset`,
   gameConfigSubmit: (gameType: string) => `${gameType}-config-submit`,
-  fibRulesScreenRoot: 'fib-rules-screen-root',
-  // Shared game guide (GameGuide) and the room's guide entry
+  // Shared rules layout (GameRules) and the room's guide entry
   gameGuideScreenRoot: (gameType: string) => `${gameType}-guide-screen-root`,
   gameGuideHeading: 'game-guide-heading',
   gameGuideSectionTitle: 'game-guide-section-title',
   gameGuideBackButton: 'game-guide-back-button',
+  /** A tab of the shared rules layout: room (本局), play (快速上手) or full (完整规则). */
+  gameRulesTab: (tab: string) => `game-rules-tab-${tab}`,
   roomGuideButton: (gameType: string) => `${gameType}-room-guide-button`,
   roomConfigurationButton: 'room-configuration-button',
   roomStrategyButton: 'room-strategy-button',

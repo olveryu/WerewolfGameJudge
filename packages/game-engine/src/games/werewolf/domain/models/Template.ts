@@ -111,6 +111,9 @@ export interface GameRuleOverrides {
 /** Every house rule resolved to an explicit value; the shape the rules form edits. */
 export type WerewolfRules = Required<GameRuleOverrides>;
 
+/** When the first-day sheriff election runs: the one sentence the rules form and the rules page read. */
+export const WEREWOLF_SHERIFF_ELECTION_ORDER = '首夜结束后先进行警长竞选，再公布夜间结果。';
+
 /**
  * House-rule schema for the Werewolf rules step. Defaults mirror the engine's
  * fallbacks when an override is absent (sheriff election on, the rest off).
@@ -122,7 +125,7 @@ export const WEREWOLF_RULES_SCHEMA: GameConfigSchema<WerewolfRules> = {
     isSheriffElectionEnabled: {
       kind: 'toggle',
       label: '首日警长竞选',
-      hint: '首夜结束后先进行警长竞选，再公布夜间结果。',
+      hint: WEREWOLF_SHERIFF_ELECTION_ORDER,
       isRemembered: true,
     },
     witchCanSelfHeal: {

@@ -9,6 +9,7 @@ import {
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import { GameRules } from '@/components/GameRules';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
 import { RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import {
@@ -27,7 +28,7 @@ import { TESTIDS } from '@/testids';
 
 import { DecryptoStatsPanel } from '../components/DecryptoStatsPanel';
 import { DECRYPTO_TEAM_NAMES } from '../model/decryptoTask';
-import { DecryptoRules } from '../screens/DecryptoRulesScreen';
+import { DECRYPTO_RULES } from '../rules';
 import { DecryptoStage } from './DecryptoStage';
 import { type DecryptoRoomScreenState, useDecryptoRoomState } from './hooks/useDecryptoRoomState';
 
@@ -155,7 +156,7 @@ function DecryptoRoomContent(
           <RoomInformationDialog
             information={information}
             guideTitle="解码战玩法"
-            guide={<DecryptoRules embedded />}
+            guide={<GameRules doc={DECRYPTO_RULES} placement="room" room={null} />}
             configuration={
               <>
                 <p>{`解码战（${config.numberOfPlayers}人）`}</p>

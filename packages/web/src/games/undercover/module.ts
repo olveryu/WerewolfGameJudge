@@ -9,6 +9,7 @@ import {
   type UndercoverState,
 } from '@game-judge/game-engine/games/undercover/public';
 
+import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
 import {
@@ -18,11 +19,11 @@ import {
 import { undercoverReview } from './review/undercoverReview';
 import { getUndercoverRoomCommandFailureMessage } from './room/undercoverRoomCommandFailureMessage';
 import { UndercoverRoomScreen } from './room/UndercoverRoomScreen';
+import { UNDERCOVER_RULES } from './rules';
 import {
   UndercoverCategoryField,
   useUndercoverConfigSubmitGate,
 } from './screens/UndercoverCategoryField';
-import { UndercoverRulesScreen } from './screens/UndercoverRulesScreen';
 
 export const createUndercoverClientModule = defineClientGameModule<
   'undercover',
@@ -50,7 +51,7 @@ export const createUndercoverClientModule = defineClientGameModule<
       fieldRenderers: { category: UndercoverCategoryField },
       useSubmitGate: useUndercoverConfigSubmitGate,
     }),
-  GuideScreen: UndercoverRulesScreen,
+  GuideScreen: createRulesGuideScreen(UNDERCOVER_RULES),
   review: undercoverReview,
   isUserSeated: (state, userId) => getUndercoverUserSeat(state, userId) !== null,
   canSwitchAccount: (state) => state.phase === 'lobby',

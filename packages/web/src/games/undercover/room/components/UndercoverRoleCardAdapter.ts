@@ -1,7 +1,7 @@
 /**
  * UndercoverRoleCardAdapter - 把卧底身份交给共享身份卡：本人词卡开牌，与 BoardInfo 的角色介绍。
  *
- * 介绍是公开信息：名称、立绘、角色说明与胜利条件；文案逐字摘自规则页（UndercoverRulesScreen），
+ * 介绍是公开信息：名称、立绘、角色说明与胜利条件；文案逐字摘自规则数据（undercover/rules.ts），
  * 不另编第二套说法。身份卡不按阵营着色（防偷看），介绍也一样。
  */
 import {

@@ -8,6 +8,7 @@ import {
   type StoryRelayState,
 } from '@game-judge/game-engine/games/storyrelay/public';
 
+import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
 import {
@@ -17,7 +18,7 @@ import {
 import { storyRelayReview } from './review/storyRelayReview';
 import { getStoryRelayRoomCommandFailureMessage } from './room/storyRelayRoomCommandFailureMessage';
 import { StoryRelayRoomScreen } from './room/StoryRelayRoomScreen';
-import { StoryRelayRulesScreen } from './screens/StoryRelayRulesScreen';
+import { STORY_RELAY_RULES } from './rules';
 
 export const createStoryRelayClientModule = defineClientGameModule<
   'storyrelay',
@@ -39,7 +40,7 @@ export const createStoryRelayClientModule = defineClientGameModule<
       creationLabel: '创建轮流讲故事房间',
       summary: (config) => `${config.numberOfPlayers} 个故事 · 每人 ${config.numberOfPlayers} 棒`,
     }),
-  GuideScreen: StoryRelayRulesScreen,
+  GuideScreen: createRulesGuideScreen(STORY_RELAY_RULES),
   review: storyRelayReview,
   isUserSeated: (state, userId) => getStoryRelayUserSeat(state, userId) !== null,
   canSwitchAccount: (state) => state.phase === 'lobby',

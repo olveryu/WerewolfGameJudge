@@ -1,13 +1,14 @@
 /** Secret Hitler role, policy and information rules. */
 
 import { createSeededRng, randomPick, shuffleArray } from '../../../platform/random';
-import type {
-  SecrethitlerFaction,
-  SecrethitlerPolicy,
-  SecrethitlerPower,
-  SecrethitlerRole,
-  SecrethitlerState,
-  SecrethitlerVote,
+import {
+  SECRETHITLER_HITLER_KNOWS_MAX_PLAYERS,
+  type SecrethitlerFaction,
+  type SecrethitlerPolicy,
+  type SecrethitlerPower,
+  type SecrethitlerRole,
+  type SecrethitlerState,
+  type SecrethitlerVote,
 } from '../state/types';
 
 /** Resolves the public tally and outcome using the same votes as settlement. */
@@ -114,7 +115,8 @@ export function getKnownFascistSeats(
 ): readonly number[] {
   const role = state.identities[viewerSeat];
   if (role === undefined || role === 'liberal') return [];
-  if (role === 'hitler' && state.config.numberOfPlayers > 6) return [];
+  if (role === 'hitler' && state.config.numberOfPlayers > SECRETHITLER_HITLER_KNOWS_MAX_PLAYERS)
+    return [];
   return Object.entries(state.identities)
     .map(([seat, identity]) => ({ seat: Number(seat), identity }))
     .filter(({ seat, identity }) => seat !== viewerSeat && identity !== 'liberal')

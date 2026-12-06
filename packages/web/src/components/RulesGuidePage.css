@@ -1,0 +1,4 @@
+/* The rules page (RulesGuidePage.tsx): the screen header over the shared rules layout. */
+.rules-guide-page {
+  min-height: 100dvh;
+}

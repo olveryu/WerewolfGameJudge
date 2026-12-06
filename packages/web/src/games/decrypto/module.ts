@@ -7,6 +7,7 @@ import {
   getDecryptoUserSeat,
 } from '@game-judge/game-engine/games/decrypto/public';
 
+import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
 import {
@@ -16,7 +17,7 @@ import {
 import { decryptoReview } from './review/decryptoReview';
 import { getDecryptoRoomCommandFailureMessage } from './room/decryptoRoomCommandFailureMessage';
 import { DecryptoRoomScreen } from './room/DecryptoRoomScreen';
-import { DecryptoRulesScreen } from './screens/DecryptoRulesScreen';
+import { DECRYPTO_RULES } from './rules';
 
 export const createDecryptoClientModule = defineClientGameModule<
   'decrypto',
@@ -37,7 +38,7 @@ export const createDecryptoClientModule = defineClientGameModule<
       getFailureMessage: getDecryptoRoomCommandFailureMessage,
       creationLabel: '创建解码战房间',
     }),
-  GuideScreen: DecryptoRulesScreen,
+  GuideScreen: createRulesGuideScreen(DECRYPTO_RULES),
   review: decryptoReview,
   isUserSeated: (state, userId) => getDecryptoUserSeat(state, userId) !== null,
   canSwitchAccount: (state) => state.phase.kind === 'lobby',

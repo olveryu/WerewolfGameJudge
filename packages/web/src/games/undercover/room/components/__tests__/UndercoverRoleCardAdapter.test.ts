@@ -1,6 +1,6 @@
 /**
  * UndercoverRoleCardAdapter — BoardInfo 角色介绍（批：BoardInfo 角色预览）。
- * 文案来源是规则页（UndercoverRulesScreen），本测试把 adapter 的三份文案钉成
+ * 文案来源是规则数据（undercover/rules.ts），本测试把 adapter 的三份文案钉成
  * 字面值防漂移；与规则页原文的一致性由 QA/评审在改文案时双向核对。
  */
 import { getRevealArt } from '../../../assets/revealArt';

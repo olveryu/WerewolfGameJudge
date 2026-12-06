@@ -21,6 +21,8 @@ export const SECRETHITLER_GAME_TYPE = 'secrethitler' as const;
 
 export const SECRETHITLER_MIN_PLAYERS = 5;
 export const SECRETHITLER_MAX_PLAYERS = 10;
+/** Largest table at which Hitler knows the fascists; above it Hitler knows no one. */
+export const SECRETHITLER_HITLER_KNOWS_MAX_PLAYERS = 6;
 export const SECRETHITLER_DEFAULT_PLAYERS = 8;
 export const SECRETHITLER_VOTE_MODES = ['public', 'secret'] as const;
 export type SecrethitlerVoteMode = (typeof SECRETHITLER_VOTE_MODES)[number];

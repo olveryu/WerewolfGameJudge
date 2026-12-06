@@ -5,6 +5,7 @@ import type { ToolboxView } from '@game-judge/game-engine/games/toolbox/public';
 import { type ReactNode, useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import { GameRules } from '@/components/GameRules';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
 import {
@@ -28,7 +29,7 @@ import type { RoomReviewContribution } from '@/features/room/review/types';
 import { TESTIDS } from '@/testids';
 
 import type { ToolboxRoomSession } from '../model/ToolboxRoomSession';
-import { ToolboxGuide } from '../screens/ToolboxGuideScreen';
+import { TOOLBOX_RULES } from '../rules';
 import { ToolboxDiceDialog } from './ToolboxDiceCup';
 import { createToolboxIdentityBoardSections, toToolboxIdentityIntro } from './toolboxIdentityBoard';
 import { ToolboxIdentityViewDialog } from './ToolboxIdentityPanel';
@@ -119,7 +120,7 @@ function ToolboxRoomContent(
           <RoomInformationDialog
             information={information}
             guideTitle="聚会工具玩法"
-            guide={<ToolboxGuide embedded />}
+            guide={<GameRules doc={TOOLBOX_RULES} placement="room" room={null} />}
             configuration={
               <>
                 {board}

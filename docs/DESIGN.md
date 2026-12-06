@@ -368,6 +368,15 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
   (a sortable heading, a metric, a row identity) is `Pressable`; a row of a pick or page list is
   `OptionRow`.
 - See [按键](#按键) for which key draws which press and where a native `<button>` is allowed.
+- **Folding.** Content folded behind a label is `Disclosure` (native `details`/`summary`): a label,
+  an optional one-line gist shown while closed, and a tone whose accent bar marks a faction or a
+  warning. New folds use it; the older hand-written folds (Avalon stats, decrypto reference, story
+  relay editor, toolbox presets, admin pages) are not migrated yet.
+- **Rules.** Every game's rules are data in its `rules.ts` (`defineGameRules`, fail-fast at module
+  load with the game id), drawn by `GameRules`: a 快速上手 tab (goal, the four-stage loop, identity
+  cards) and a 完整规则 tab, plus 本局 for a room's live configuration; the route page
+  (`createRulesGuideScreen`) shows the cover, the room dialog does not. A game without rounds or a
+  winner (the toolbox) has no 快速上手. Numbers in rules copy come from engine constants.
 - **Density.** A dense workspace sets `--density: compact` on its root (the admin console does;
   `tokens.css` declares the default `regular`). Button, IconButton, Tabs/SegmentedChoice,
   TextField and Chip answer through `@container style(--density: compact)`: keys md 36px, sm 32px,

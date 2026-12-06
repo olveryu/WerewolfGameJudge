@@ -159,6 +159,7 @@ const IMAGE_OWNERS = {
   'packages/web/src/components/RolePortrait.tsx': 'the one role-portrait image',
   'packages/web/src/components/avatar/Avatar.tsx': "a player's profile avatar",
   'packages/web/src/components/ChoiceCard.tsx': "a choice card's own illustration",
+  'packages/web/src/components/GameRules.tsx': "a game's cover art on its rules page",
   'packages/web/src/components/LoadingScreen.tsx': 'the app icon on the loading screen',
   'packages/web/src/components/MediaViewer.tsx': 'a full-screen image the user opened',
   'packages/web/src/features/auth/WechatLoginEntry.tsx': 'the WeChat sign-in splash art',

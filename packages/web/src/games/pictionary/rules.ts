@@ -1,0 +1,75 @@
+/** 你画我猜接龙规则数据，交给共享 `GameRules` 渲染（规则页与房间规则弹窗）。 */
+import {
+  PICTIONARY_MAX_PLAYERS,
+  PICTIONARY_MIN_PLAYERS,
+} from '@game-judge/game-engine/games/pictionary/public';
+
+import pictionaryArt from '@/assets/game-art/pictionary.webp';
+import { defineGameRules, formatRange } from '@/components/GameRules';
+
+export const PICTIONARY_RULES = defineGameRules({
+  gameType: 'pictionary',
+  title: '你画我猜接龙玩法',
+  heading: '画得像不像不重要，传得离谱才有趣',
+  intro: `一人一道开场题，最后一起看答案。支持 ${PICTIONARY_MIN_PLAYERS} 至 ${PICTIONARY_MAX_PLAYERS} 人，游戏棒数等于玩家人数。时间到时自动收取已写文字和未完成画稿，全部收齐后继续。`,
+  cover: pictionaryArt,
+  facts: [
+    { label: '人数', value: formatRange(PICTIONARY_MIN_PLAYERS, PICTIONARY_MAX_PLAYERS, '人') },
+  ],
+  quickStart: {
+    flow: {
+      nodes: [
+        { icon: 'create-outline', title: '出题', note: '各写一题' },
+        { icon: 'brush-outline', title: '画画', note: '只看上一棒' },
+        { icon: 'chatbubbles-outline', title: '猜词', note: '看图写字' },
+        { icon: 'images-outline', title: '揭晓', note: '一起回放' },
+      ],
+      loopFrom: 1,
+      loop: '字画交替传下去，几人就几棒',
+    },
+    perspectives: [
+      {
+        title: '每位玩家',
+        art: 'people-outline',
+        rows: [
+          ['要做', '看到字就画，看到画就猜'],
+          ['规则', '只看上一棒，到时自动收稿'],
+        ],
+      },
+      {
+        title: '房主',
+        art: 'person-outline',
+        rows: [['可以', '设各段时长；揭晓时暂停、翻页']],
+      },
+    ],
+  },
+  sections: [
+    {
+      title: '接龙流程',
+      items: [
+        {
+          icon: 'create-outline',
+          title: '各自出题',
+          description: '第一轮每个人写下一个题目，交给下一位玩家作画。',
+        },
+        {
+          icon: 'brush-outline',
+          title: '只看上一棒',
+          description: '看到文字就画画，看到画就猜词，不能回看更早的内容。',
+        },
+        {
+          icon: 'swap-horizontal-outline',
+          title: '随机接龙不重复',
+          description: 'N 人共 N 棒，文字和绘画交替，同一本画册每人只参与一次。',
+        },
+        {
+          icon: 'images-outline',
+          title: '一起揭晓',
+          description:
+            '最后同步揭晓每条接龙，文字逐字出现，画作按保留的笔画顺序回放，看题目如何一路变形。',
+        },
+      ],
+    },
+  ],
+  notices: ['作答时只展示当前需要接续的一项，作者会在结果播放时揭晓。'],
+});

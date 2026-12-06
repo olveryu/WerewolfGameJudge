@@ -11,6 +11,7 @@ import { MemoryRouter, Route, Routes, useNavigate, useParams } from 'react-route
 
 import { AlertHostSlot } from '@/components/AlertHostSlot';
 import { AppToaster } from '@/components/AppToaster';
+import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { AuthProvider, useAuthContext } from '@/contexts/AuthContext';
 import { ServiceProvider } from '@/contexts/ServiceContext';
 import { userProfileOptions } from '@/features/account/queries/accountQueryOptions';
@@ -18,7 +19,7 @@ import { ToolboxConfigScreen } from '@/games/toolbox/config/ToolboxConfigScreen'
 import type { ToolboxRoomSession } from '@/games/toolbox/model/ToolboxRoomSession';
 import { toolboxReview } from '@/games/toolbox/review/toolboxReview';
 import { ToolboxRoomScreen } from '@/games/toolbox/room/ToolboxRoomScreen';
-import { ToolboxGuideScreen } from '@/games/toolbox/screens/ToolboxGuideScreen';
+import { TOOLBOX_RULES } from '@/games/toolbox/rules';
 import { GamePickerPage } from '@/routes/games/GamePickerPage';
 import { HomePage } from '@/routes/home/HomePage';
 import { showNoticeToast } from '@/utils/alertPresets';
@@ -34,6 +35,8 @@ export const toolboxPreviewRoom = {
   hostUserId: 'host',
   createdAt: new Date('2026-01-01T00:00:00Z'),
 } as const;
+
+const ToolboxGuidePage = createRulesGuideScreen(TOOLBOX_RULES);
 
 const phaseOptions = [
   { id: 'preparing', label: '准备中' },
@@ -178,7 +181,7 @@ function PreviewRoutes({
       <Route path="/" element={<HomePage />} />
       <Route path="/games" element={<GamePickerPage />} />
       <Route path="/game/:gameType/config/:mode/:roomCode?" element={<ConfigRoute link={link} />} />
-      <Route path="/game/toolbox/guide/:roomCode?" element={<ToolboxGuideScreen />} />
+      <Route path="/game/toolbox/guide/:roomCode?" element={<ToolboxGuidePage />} />
       <Route
         path="/room/:roomCode"
         element={

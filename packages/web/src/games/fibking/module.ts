@@ -8,13 +8,14 @@ import {
   getFibUserSeat,
 } from '@game-judge/game-engine/games/fibking/public';
 
+import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
 import { fibGameNavigation, parseFibConfigRouteParams } from './navigation/fibGameNavigation';
 import { fibReview } from './review/fibReview';
 import { getFibRoomCommandFailureMessage } from './room/fibRoomCommandFailureMessage';
 import { FibRoomScreen } from './room/FibRoomScreen';
-import { FibRulesScreen } from './screens/FibRulesScreen';
+import { FIBKING_RULES } from './rules';
 
 export const createFibClientModule = defineClientGameModule<'fibking', FibState, FibPublicCommand>({
   gameType: 'fibking',
@@ -36,7 +37,7 @@ export const createFibClientModule = defineClientGameModule<'fibking', FibState,
       getFailureMessage: getFibRoomCommandFailureMessage,
       creationLabel: '创建瞎掰王房间',
     }),
-  GuideScreen: FibRulesScreen,
+  GuideScreen: createRulesGuideScreen(FIBKING_RULES),
   review: fibReview,
   isUserSeated: (state, userId) => getFibUserSeat(state, userId) !== null,
   canSwitchAccount: (state) => state.phase === 'lobby',
