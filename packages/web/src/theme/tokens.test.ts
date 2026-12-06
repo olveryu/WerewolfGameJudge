@@ -132,13 +132,16 @@ describe('theme tokens', () => {
         await rulesBrokenBy(component, '.probe { min-height: var(--size-header-band); }\n'),
       ).toEqual([]);
       const read = (file: string) => readFileSync(join(REPO_ROOT, file), 'utf8');
-      for (const sheet of [
-        'packages/web/src/components/ScreenHeader.css',
-        'packages/web/src/features/room/components/RoomShell.css',
-      ]) {
-        expect(read(sheet)).toMatch(/min-height: var\(--size-header-band\);/);
+      const headers = {
+        'packages/web/src/components/ScreenHeader.css': 'screen-header',
+        'packages/web/src/features/room/components/RoomShell.css': 'room-header',
+      };
+      for (const [sheet, header] of Object.entries(headers)) {
+        // The header's own rule, not anywhere in the sheet.
+        const rule = new RegExp(`^\\.${header} \\{([^}]*)\\}`, 'm').exec(read(sheet))?.[1];
+        expect(rule).toMatch(/min-height: var\(--size-header-band\);/);
         // The band holds the inset as padding, so the content row starts below the notch.
-        expect(read(sheet)).toMatch(/padding: env\(safe-area-inset-top\) /);
+        expect(rule).toMatch(/padding: env\(safe-area-inset-top\) /);
       }
     },
   );
