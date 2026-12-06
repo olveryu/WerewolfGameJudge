@@ -624,10 +624,7 @@ describe('createWerewolfHostManagement', () => {
         });
         expect(action?.state).not.toHaveProperty('onPress');
       }
-      const view = resolveHostTaskView(model, TEST_ROOM_SCOPE);
-      if (view === null) {
-        throw new Error(`Expected a host task during ${roomStatus} audio`);
-      }
+      expect(resolveHostTaskView(model, TEST_ROOM_SCOPE)).not.toBeNull();
       expect(hostTaskAction(model)).toMatchObject({
         state: { kind: 'blocked', reason: '语音播报中，请稍候' },
       });
@@ -659,10 +656,7 @@ describe('createWerewolfHostManagement', () => {
       });
       expect(action.state).not.toHaveProperty('onPress');
     }
-    const view = resolveHostTaskView(model, TEST_ROOM_SCOPE);
-    if (view === null) {
-      throw new Error('Expected a host task view during Day audio');
-    }
+    expect(resolveHostTaskView(model, TEST_ROOM_SCOPE)).not.toBeNull();
   });
 
   it('disables the sheriff flow actions during audio playback in Day', () => {

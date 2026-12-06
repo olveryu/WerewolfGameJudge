@@ -31,16 +31,11 @@ import {
 import { successfulRoomCommand } from '@/test-utils/roomCommand';
 import { buildWerewolfTestState } from '@/test-utils/werewolfState';
 import { TESTIDS } from '@/testids';
-import { showAlertWithGeneration } from '@/utils/alert';
+import { alertStore, dismissAlert } from '@/utils/alert';
 import { showErrorToast } from '@/utils/alertPresets';
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuthContext: vi.fn() }));
 vi.mock('@/contexts/ServiceContext', () => ({ useServices: vi.fn() }));
-vi.mock('@/utils/alert', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/utils/alert')>()),
-  showAlert: vi.fn(),
-  showAlertWithGeneration: vi.fn(),
-}));
 vi.mock('@/utils/alertPresets', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/utils/alertPresets')>()),
   showErrorToast: vi.fn(),
@@ -89,7 +84,15 @@ function ruleSwitch(rule: keyof GameRuleOverrides): HTMLElement {
   return screen.getByTestId(TESTIDS.gameRuleSwitch(rule));
 }
 
+function clearAlert(): void {
+  const alert = alertStore.getSnapshot();
+  if (alert !== null) dismissAlert(alert.generation);
+}
+
+afterEach(clearAlert);
+
 beforeEach(() => {
+  clearAlert();
   vi.clearAllMocks();
   localStorage.clear();
   vi.mocked(useAuthContext).mockReturnValue({
@@ -120,10 +123,13 @@ describe('GameRulesScreen', () => {
     });
 
     fireEvent.click(ruleSwitch('isPlagueMode'));
-    const alertCall = vi.mocked(showAlertWithGeneration).mock.lastCall;
-    expect(alertCall?.[0]).toBe('开启黑死病模式？');
-    const confirm = alertCall?.[2]?.confirm;
-    if (confirm?.label !== '开启') throw new Error('Missing plague confirm key');
+    const alert = alertStore.getSnapshot();
+    expect(alert?.title).toBe('开启黑死病模式？');
+    if (alert?.body.kind !== 'keys' || alert.body.keys.kind !== 'confirm') {
+      throw new Error('Missing plague confirmation');
+    }
+    const { confirm } = alert.body.keys;
+    expect(confirm.label).toBe('开启');
     void confirm.onPress();
 
     await waitFor(() => expect(ruleSwitch('isPlagueMode')).toBeChecked());

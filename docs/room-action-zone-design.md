@@ -480,7 +480,6 @@ mock 里并排做了五个方案：A 现行手牌、B 10 月版（座位直点 +
 ### 4.9 房主
 
 - 房主必须做的下一步出现在行动区的「主持」段，和玩家的「轮到你」是同一种呈现。
-- 多步流程的步骤线（如「昨夜信息 → 授权 → 收尾」）显示在「主持」段顶部，已完成的步骤仍可点回去。
 - 任务是「等待」类消息时（如「正在准备本轮词语」），行动区显示这句话，有逃生操作就显示一个次键。
 - 任务是一组动作（`RoomHostMove[]`），每个动作按自己的 `standing` 定分量：狼人杀终局第 2 步「重新开始｜授权查看复盘」（授权 awaited → 主键），第 3 步「授权查看复盘｜重新开始」（都 available → 次键）；其余游戏终局只有「重新开始」（次键）。复盘不是房主任务，房主和所有人一样在查阅栏。
 - 需要二选一处理的失败（`hasPendingDecision`）：行动区列出各个处理方式，不逐个标待办。
@@ -784,7 +783,7 @@ export interface RoomShellModel {
 
 - 菜单面板用现有的 `PickerSheet`（浮层第 2 类）。mock 里菜单行用了 `OptionRow`，它带 `aria-pressed`，语义是「选项」而不是「操作」。
   正式实现时给 `OptionRow` 加一个不带 `aria-pressed` 的操作行形态，或用通栏 `Button`；不要新建按键组件。
-- `RoomHostTaskHeader` 的内容（步骤线、消息、备注）并入 `RoomActionZone` 的房主段；组件本身删除或改为行动区内部的子组件。
+- `RoomHostTaskHeader` 的内容（消息、备注）并入 `RoomActionZone` 的房主段；组件本身删除或改为行动区内部的子组件。
 - `RoomBottomActionPanel` 删除。它的 CSS 里还有状态消息和进度条的样式被 `RoomActionStatus` 引用，这部分要搬到 `RoomActionStatus` 自己的样式表里。
 
 ### 6.5 `useStepInteraction` 改造
