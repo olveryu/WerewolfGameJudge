@@ -1219,12 +1219,17 @@ for (const scenario of FEATURE_SCENARIOS) {
         !reviewHook.includes('Object.values(state.identities)'),
         'preloaded art comes from public board configuration',
       );
+      const cardAdapter = readFixture(
+        root,
+        'packages/web/src/games/demoproto/components/DemoprotoRoleCardAdapter.ts',
+      );
       assert.ok(
-        readFixture(
-          root,
-          'packages/web/src/games/demoproto/components/DemoprotoRoleCardAdapter.ts',
-        ).includes('portrait: getRolePortrait(identity)'),
-        'identity cards use the preloaded portrait registry',
+        cardAdapter.includes('face: toFace(shown.faction, getRevealCardPortrait(identity))'),
+        'the dealt card carries the 1024px card portrait',
+      );
+      assert.ok(
+        cardAdapter.includes('face: toFace(shown.faction, getRolePortrait(identity))'),
+        'an introduction keeps the preloaded 512px portrait registry',
       );
       assert.ok(!screenSource.includes("kind: 'workspace'"), 'identity games keep the seat board');
       assert.ok(!screenSource.includes('StageArea'), 'no parallel identity-stage action surface');
