@@ -13,7 +13,10 @@ import type { Page, WebSocketRoute } from '@playwright/test';
 import { z } from 'zod';
 
 import type { AvalonState } from '../../packages/game-engine/src/games/avalon/public';
-import type { DecryptoState } from '../../packages/game-engine/src/games/decrypto/public';
+import {
+  type DecryptoState,
+  projectDecryptoStateForUser,
+} from '../../packages/game-engine/src/games/decrypto/public';
 import {
   DEFAULT_DRAWGUESS_CONFIG,
   type DrawGuessCommand,
@@ -708,7 +711,13 @@ export function decryptoRoundTwoFixture(): RoomFixture {
   if (state.phase.kind !== 'playing' || state.phase.game.round !== 2) {
     throw new Error('[FAIL-FAST] Decrypto fixture did not open round 2');
   }
-  return { state, identity: DECRYPTO_IDENTITY, countdownCaptureAtMs: null };
+  // Decrypto's room sends each viewer a projection (the worker module's projectStateForUser):
+  // serve the host's view, as the room would.
+  return {
+    state: projectDecryptoStateForUser(state, DECRYPTO_IDENTITY.hostUserId),
+    identity: DECRYPTO_IDENTITY,
+    countdownCaptureAtMs: null,
+  };
 }
 
 /** The room code and host user id `playStoryRelayTestRound` uses (see its source). */

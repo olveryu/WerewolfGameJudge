@@ -860,7 +860,12 @@ appTest.describe('Visual — folds at their call sites', () => {
         },
       }),
     );
-    const room = await enterFixtureRoom(page, 'avalon', avalonViewingFixture());
+    // A seat opens its player's profile only in the lobby: take a seat in a real lobby, open it.
+    await new HomePage(page).clickCreateRoom('avalon');
+    await page.getByTestId(TESTIDS.gameConfigSubmit('avalon')).click();
+    const room = new RoomPage(page);
+    await room.waitForReady('host');
+    await room.seatAt(0);
     await room.getSeatTile(0).click();
     const card = page.getByTestId(TESTIDS.playerProfileCard);
     await expect(card).toBeVisible();
