@@ -33,7 +33,10 @@
   gap: var(--space-small);
 }
 
+/* A flex box, as the appearance thumbnails: the avatar sits in no line box, so the square's
+   height is its column's width and nothing taller. */
 .login-strip-portrait {
+  display: flex;
   aspect-ratio: 1;
 }
 
