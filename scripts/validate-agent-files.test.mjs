@@ -351,6 +351,10 @@ test('provenance phrasing: decision records are found with their line numbers', 
     'The user said: 「最多适配折叠屏」.',
     '用户说「不要横滑」。',
     '用户否决了扇形手牌。',
+    '用户决定了保留纸板边。',
+    '用户裁决了：先竞选。',
+    '用户同意：按推荐。',
+    '用户： “不要横滑”。',
   ].join('\n');
   assert.deepEqual(
     findProvenancePhrasing(text).map((hit) => [hit.line, hit.id]),
@@ -370,6 +374,10 @@ test('provenance phrasing: decision records are found with their line numbers', 
       [14, 'user-decision'],
       [15, 'user-remark-zh'],
       [16, 'user-remark-zh'],
+      [17, 'user-remark-zh'],
+      [18, 'user-remark-zh'],
+      [19, 'user-remark-zh'],
+      [20, 'user-remark-zh'],
     ],
   );
 });
@@ -434,4 +442,14 @@ test('provenance phrasing: a four-space indented backtick run does not open a fe
     findProvenancePhrasing(text).map((hit) => [hit.line, hit.id]),
     [[2, 'user-decision']],
   );
+});
+
+test('provenance phrasing: every Chinese remark verb matches with each anchor', async () => {
+  const { ZH_REMARK_VERBS } = await import('./validate-agent-files.mjs');
+  for (const verb of ZH_REMARK_VERBS) {
+    for (const anchor of ['：', '「', '了']) {
+      const ids = findProvenancePhrasing(`用户${verb}${anchor}保留方形。`).map((hit) => hit.id);
+      assert.ok(ids.includes('user-remark-zh'), `用户${verb}${anchor}`);
+    }
+  }
 });

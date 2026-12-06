@@ -99,13 +99,36 @@ export const VENDORED_SKILL_DIRS = ['.agents/skills/modern-web-guidance/'];
 // literals such as a `compatibility_date` value stay allowed. Workflow
 // instructions in the present tense ("ask the user to confirm", "once
 // the user confirms") do not match. The English decision verbs match in
-// the past and present-perfect tenses. Chinese remarks match a decision
-// or speech verb anchored by a colon, a quotation mark, or a
-// completed-action particle; a colon followed directly by a quotation
-// mark; or a ruling verb on its own. Labels that start with the word for
-// "user" (a user-name field, a regular-user role) stay allowed. UI prose
-// that uses those verbs in the past tense also matches; describe UI
-// behaviour in the present tense instead.
+// the past and present-perfect tenses. Chinese remarks match the word for
+// "user" followed by one verb from ZH_REMARK_VERBS and then a colon, a
+// quotation mark, or the completed-action particle; the word for "user"
+// followed by a colon and a quotation mark (spaces allowed between them);
+// or a ruling verb (拍板, 裁定) on its own. Labels that start with the
+// word for "user" (a user-name field, a regular-user role) stay allowed.
+// UI prose that uses those verbs in the past tense also matches; describe
+// UI behaviour in the present tense instead.
+export const ZH_REMARK_VERBS = [
+  '原话',
+  '表示',
+  '指出',
+  '回复',
+  '确认',
+  '决定',
+  '批准',
+  '裁决',
+  '改判',
+  '否决',
+  '同意',
+  '拍板',
+  '裁定',
+  '说',
+  '定',
+  '选',
+];
+const ZH_REMARK_PATTERN = new RegExp(
+  `用户(?:已)?(?:${ZH_REMARK_VERBS.join('|')})(?:\\s*[:：「“]|了)|用户[:：]\\s*[「“]|用户(?:拍板|裁定)`,
+);
+
 export const PROVENANCE_PATTERNS = [
   {
     id: 'user-ruling',
@@ -137,8 +160,7 @@ export const PROVENANCE_PATTERNS = [
   },
   {
     id: 'user-remark-zh',
-    pattern:
-      /用户(?:定|说|原话|表示|指出|回复|确认|决定|批准|裁决|改判)\s*[:：「“]|用户[:：]\s*[「“]|用户(?:已)?(?:否决|批准|同意|选|定)了|用户(?:拍板|裁定)/,
+    pattern: ZH_REMARK_PATTERN,
     reason: 'records a user decision or quotes a user remark; state the rule itself',
   },
   {
