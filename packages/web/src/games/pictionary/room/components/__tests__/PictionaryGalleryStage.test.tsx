@@ -8,10 +8,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { KeyGroupProvider } from '@/components/keyGroup';
+import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPress';
 import { confirmAction } from '@/features/room/confirm';
+import { testKeyGroup } from '@/test-utils/keyGroup';
 import { playPictionaryTestRound } from '@/test-utils/pictionaryState';
 
-import type { PictionaryCommandSubmission } from '../../hooks/usePictionaryRoomState';
 import { PICTIONARY_ACTION_KEYS } from '../../pictionaryActionKeys';
 import { PictionaryGalleryStage } from '../PictionaryGalleryStage';
 
@@ -28,19 +30,21 @@ describe('PictionaryGalleryStage 全部揭晓', () => {
     const state = galleryState();
     const submit = vi.fn(async () => true);
     const queryClient = new QueryClient();
-    const stage = (submission: PictionaryCommandSubmission) => (
+    // The room's group, at the flight the room is in.
+    const stage = (flight: KeyGroupFlight) => (
       <QueryClientProvider client={queryClient}>
-        <PictionaryGalleryStage
-          state={state}
-          isHost
-          submit={submit}
-          submission={submission}
-          remainingSeconds={null}
-          isOverdue={false}
-        />
+        <KeyGroupProvider group={testKeyGroup(flight)}>
+          <PictionaryGalleryStage
+            state={state}
+            isHost
+            submit={submit}
+            remainingSeconds={null}
+            isOverdue={false}
+          />
+        </KeyGroupProvider>
       </QueryClientProvider>
     );
-    const { rerender } = render(stage({ isSubmitting: false, pendingActionKey: null }));
+    const { rerender } = render(stage(IDLE_KEY_GROUP_FLIGHT));
 
     await userEvent.click(screen.getByRole('button', { name: '全部揭晓' }));
     expect(submit).not.toHaveBeenCalled();
@@ -53,15 +57,15 @@ describe('PictionaryGalleryStage 全部揭晓', () => {
       { durable: true, actionKey: PICTIONARY_ACTION_KEYS.galleryFinish },
     );
 
-    rerender(stage({ isSubmitting: true, pendingActionKey: PICTIONARY_ACTION_KEYS.galleryFinish }));
+    rerender(stage({ inFlight: true, pendingKey: PICTIONARY_ACTION_KEYS.galleryFinish }));
     const finish = screen.getByRole('button', { name: '全部揭晓' });
     expect(finish).toHaveAttribute('aria-busy', 'true');
     expect(finish).toHaveAttribute('aria-disabled', 'true');
     expect(finish).toBeEnabled();
     expect(screen.getByRole('button', { name: '下一项' })).toBeDisabled();
 
-    // A failed finish is presented by the room submission; the keys are free again.
-    rerender(stage({ isSubmitting: false, pendingActionKey: null }));
+    // A failed finish is presented by the room submission; the group is free again.
+    rerender(stage(IDLE_KEY_GROUP_FLIGHT));
     expect(screen.getByRole('button', { name: '全部揭晓' })).not.toHaveAttribute('aria-busy');
     expect(screen.getByRole('button', { name: '下一项' })).toBeEnabled();
   });

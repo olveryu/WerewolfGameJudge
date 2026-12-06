@@ -12,6 +12,7 @@ import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
 import type { StepInteraction } from '@/features/room/steps/useStepInteraction';
 import { createSheriffElectionViewModel } from '@/games/werewolf/room/day/sheriffElectionViewModel';
 import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
+import { assertRoomKeyKind, pressRoomKey, roomKeyState } from '@/test-utils/keyGroup';
 
 import {
   createWerewolfBoardInfoSections,
@@ -43,7 +44,7 @@ const STEP_ACTION: RoomPlayerAction = {
   audience: 'participant',
   category: 'player',
   standing: 'awaited',
-  state: { kind: 'ready', onPress: () => {} },
+  press: { kind: 'open', onPress: () => {} },
 };
 
 let activeNight: GameState;
@@ -62,7 +63,6 @@ function actionsFor(
   isHost: boolean,
   options: {
     readonly isAudioPlaying?: boolean;
-    readonly isSubmitting?: boolean;
     readonly review?: RoomReviewEntry | null;
     readonly step?: StepInteraction;
   } = {},
@@ -74,7 +74,6 @@ function actionsFor(
     isHost,
     effectiveSeat: seat,
     isAudioPlaying: options.isAudioPlaying ?? false,
-    isSubmitting: options.isSubmitting ?? false,
     review: options.review === undefined ? REVIEW : options.review,
     onViewRole: vi.fn(),
     onPersonalView: vi.fn(),
@@ -257,9 +256,25 @@ describe('Werewolf step actions', () => {
     ]);
     expect(list.actions[1]?.label).toBe('查看负伤状态');
     const card = list.actions[1];
-    if (card?.state.kind !== 'ready') throw new Error('[FAIL-FAST] Personal card is not ready');
-    card.state.onPress();
+    assertRoomKeyKind(card, 'ready');
+    pressRoomKey(card);
     expect(onPersonalView).toHaveBeenCalledWith(view);
+  });
+
+  it('keeps the identity and personal daytime keys pressable while a room command runs: they only open a view', () => {
+    const view = {
+      key: 'maskedMan',
+      label: '查看负伤状态',
+      prompt: '请在自己发言结束后再查看',
+      title: '负伤状态',
+      text: '你没有负伤',
+    };
+    const flight = { inFlight: true, pendingKey: 'other-command' };
+    const list = personalViewList(GameStatus.Day, view, vi.fn());
+    for (const key of ['viewRole', 'personalDaytimeView:maskedMan']) {
+      const action = list.actions.find((entry) => entry.key === key);
+      expect(roomKeyState(action, flight)?.kind, key).toBe('ready');
+    }
   });
 
   // 用户 2026-12-05 19:46/20:00: an upper-tier key (not a lookup cell, not the menu), tonal by day
@@ -273,7 +288,7 @@ describe('Werewolf step actions', () => {
         title: '负伤状态',
         text,
       };
-      const { state: _state, ...shape } = personalViewList(status, view, vi.fn()).actions[1]!;
+      const { press: _press, ...shape } = personalViewList(status, view, vi.fn()).actions[1]!;
       return shape;
     };
     for (const [status, standing] of [
@@ -304,7 +319,6 @@ function personalViewList(
     isHost: false,
     effectiveSeat: 1,
     isAudioPlaying: false,
-    isSubmitting: false,
     review: REVIEW,
     onViewRole: vi.fn(),
     onPersonalView,
@@ -382,12 +396,11 @@ function maskedManElectionDayZone(isWounded: boolean) {
   const election: SheriffElectionPanelModel = {
     view,
     remainingSeconds: null,
-    flight: { isSubmitting: false, pendingActionKey: null },
     register: vi.fn(async () => undefined),
     cancelRegistration: vi.fn(async () => undefined),
     withdraw: vi.fn(async () => undefined),
     vote: vi.fn(async () => undefined),
-    voteKey: () => ({ loading: false, disabled: false, onClick: vi.fn() }),
+    voteKey: () => ({ key: 'sheriff-vote', label: '投票', action: vi.fn(async () => undefined) }),
     advance: vi.fn(async () => undefined),
     endBySelfDestruct: vi.fn(async () => undefined),
   };

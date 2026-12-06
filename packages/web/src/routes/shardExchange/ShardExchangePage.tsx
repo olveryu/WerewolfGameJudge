@@ -15,11 +15,11 @@ import { useNavigate, useParams } from 'react-router';
 
 import { toast } from '@/components/AppToaster';
 import { Button } from '@/components/Button';
-import { confirmFirst, type KeyPress } from '@/components/keyPress';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Spinner } from '@/components/Spinner';
 import { TabPanel, Tabs } from '@/components/Tabs';
-import { useKeyGroup } from '@/components/useKeyGroup';
 import { RARITY_ORDER, RARITY_VISUAL } from '@/config/rarityVisual';
 import { useUserStatsQuery } from '@/features/account/queries/useUserStatsQuery';
 import {
@@ -99,8 +99,8 @@ interface ExchangeCellProps {
   productUi: ClientProductUi;
   sceneHostRef: RefObject<HTMLDivElement | null>;
   scrollRootRef: RefObject<HTMLElement | null>;
-  /** A cell's exchange key: confirmed first, then run on the page's key group (confirmFirst). */
-  exchangeKey: (item: ExchangeItem, displayName: string) => KeyPress;
+  /** A cell's exchange key in the page's key group: it asks for confirmation first. */
+  exchangeKey: (item: ExchangeItem, displayName: string) => SubmitKey;
 }
 
 function ExchangeCell({
@@ -145,8 +145,8 @@ function ExchangeCell({
           size="xs"
           fullWidth
           aria-label={`用 ${item.cost} 碎片兑换「${displayName}」`}
-          {...exchange}
-          disabled={!canAfford || exchange.disabled}
+          submit={exchange}
+          disabled={!canAfford}
         >
           <span className="shard-cell-exchange-icon" aria-hidden>
             ✦
@@ -164,7 +164,7 @@ function ExchangeCell({
 interface ExchangeGridProps {
   shards: number;
   unlockedItems: readonly string[];
-  exchangeKey: (item: ExchangeItem, displayName: string) => KeyPress;
+  exchangeKey: (item: ExchangeItem, displayName: string) => SubmitKey;
 }
 
 /** Tabs, rarity chips and the item grid; suspends until the product UI modules load. */
@@ -222,28 +222,29 @@ export function ShardExchangePage() {
   const { mutateAsync: exchange } = useExchangeShardMutation();
   const { pendingOperation, confirmRecovery } = usePendingGachaOperation();
   // The page's own requests, one at a time: an exchange runs on its cell's key.
-  const keys = useKeyGroup<'recover' | 'retry' | `exchange:${string}`>('碎片兑换');
+  const keys = useKeyGroup('碎片兑换');
 
   const shards = gachaStatus.data?.shards ?? 0;
 
-  const exchangeKey = (item: ExchangeItem, displayName: string) =>
-    confirmFirst(
-      keys.key(`exchange:${item.type}-${item.id}`, `兑换「${displayName}」`, async () => {
-        try {
-          await exchange(item.id);
-          toast.success('兑换成功', { description: `获得「${displayName}」` });
-        } catch (error: unknown) {
-          logExchangeFailure('Exchange', error);
-          toast.error(getUserFacingMessage(error, '兑换失败，请稍后重试'));
-        }
+  const exchangeKey = (item: ExchangeItem, displayName: string): SubmitKey => ({
+    key: `exchange:${item.type}-${item.id}`,
+    label: `兑换「${displayName}」`,
+    action: async () => {
+      try {
+        await exchange(item.id);
+        toast.success('兑换成功', { description: `获得「${displayName}」` });
+      } catch (error: unknown) {
+        logExchangeFailure('Exchange', error);
+        toast.error(getUserFacingMessage(error, '兑换失败，请稍后重试'));
+      }
+    },
+    ask: (run) =>
+      showAlert('确认兑换', `消耗 ✦ ${item.cost} 碎片兑换「${displayName}」？`, {
+        kind: 'confirm',
+        dismiss: CANCEL_KEY,
+        confirm: { label: '兑换', onPress: run },
       }),
-      (confirmed) =>
-        showAlert('确认兑换', `消耗 ✦ ${item.cost} 碎片兑换「${displayName}」？`, {
-          kind: 'confirm',
-          dismiss: CANCEL_KEY,
-          confirm: { label: '兑换', onPress: confirmed },
-        }),
-    );
+  });
 
   // The recovery key renders only while an operation is pending, so it receives that operation.
   const recoverPendingOperation = async ({ request }: PendingGachaOperation) => {
@@ -267,52 +268,58 @@ export function ShardExchangePage() {
   const isLoading = gachaStatus.isLoading || userStats.isLoading;
 
   return (
-    <div className="shard-exchange-page">
-      <ScreenHeader title="碎片兑换" parentPath={gachaPath}>
-        <span
-          className="shard-exchange-balance"
-          role="img"
-          aria-label={`碎片 ${shards.toLocaleString()}`}
-        >
-          <IconDiamondOutline aria-hidden />
-          <span aria-hidden>{shards.toLocaleString()}</span>
-        </span>
-      </ScreenHeader>
-
-      {pendingOperation !== null && (
-        <div className="shard-exchange-recovery">
-          <Button
-            {...keys.key('recover', '恢复待确认操作', () =>
-              recoverPendingOperation(pendingOperation),
-            )}
+    <KeyGroupProvider group={keys}>
+      <div className="shard-exchange-page">
+        <ScreenHeader title="碎片兑换" parentPath={gachaPath}>
+          <span
+            className="shard-exchange-balance"
+            role="img"
+            aria-label={`碎片 ${shards.toLocaleString()}`}
           >
-            恢复待确认操作
-          </Button>
-        </div>
-      )}
+            <IconDiamondOutline aria-hidden />
+            <span aria-hidden>{shards.toLocaleString()}</span>
+          </span>
+        </ScreenHeader>
 
-      {queryFailed ? (
-        <div className="shard-exchange-status">
-          <p role="alert">加载失败</p>
-          <Button
-            {...keys.key('retry', '重试加载兑换列表', () =>
-              Promise.all([gachaStatus.refetch(), userStats.refetch()]),
-            )}
-          >
-            重试
-          </Button>
-        </div>
-      ) : isLoading ? (
-        <LoadingState />
-      ) : (
-        <Suspense fallback={<LoadingState />}>
-          <ExchangeGrid
-            shards={shards}
-            unlockedItems={userStats.data?.unlockedItems ?? []}
-            exchangeKey={exchangeKey}
-          />
-        </Suspense>
-      )}
-    </div>
+        {pendingOperation !== null && (
+          <div className="shard-exchange-recovery">
+            <Button
+              submit={{
+                key: 'recover',
+                label: '恢复待确认操作',
+                action: () => recoverPendingOperation(pendingOperation),
+              }}
+            >
+              恢复待确认操作
+            </Button>
+          </div>
+        )}
+
+        {queryFailed ? (
+          <div className="shard-exchange-status">
+            <p role="alert">加载失败</p>
+            <Button
+              submit={{
+                key: 'retry',
+                label: '重试加载兑换列表',
+                action: () => Promise.all([gachaStatus.refetch(), userStats.refetch()]),
+              }}
+            >
+              重试
+            </Button>
+          </div>
+        ) : isLoading ? (
+          <LoadingState />
+        ) : (
+          <Suspense fallback={<LoadingState />}>
+            <ExchangeGrid
+              shards={shards}
+              unlockedItems={userStats.data?.unlockedItems ?? []}
+              exchangeKey={exchangeKey}
+            />
+          </Suspense>
+        )}
+      </div>
+    </KeyGroupProvider>
   );
 }

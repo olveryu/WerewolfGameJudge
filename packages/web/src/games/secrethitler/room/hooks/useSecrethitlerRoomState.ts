@@ -14,6 +14,7 @@ import {
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { type ReactNode, useState } from 'react';
 
+import type { KeyGroup } from '@/components/keyGroup';
 import {
   type RoomBgmControlState,
   useRoomBgmControl,
@@ -96,9 +97,8 @@ export interface SecrethitlerRoomScreenState {
   readonly audioResume: RoomAudioResume;
   /** 平台单飞提交：座位动作由调用点显式传 `{ controlledSeat }`，房主命令不传。 */
   readonly submit: ReadyRoomSession<SecrethitlerState, SecrethitlerCommand>['submit'];
-  readonly isSubmitting: boolean;
-  /** The `actionKey` of the command in flight (`commandKeyPress`). */
-  readonly pendingActionKey: string | null;
+  /** The room's key group (`useReadyRoomSession` `commands`). */
+  readonly commands: KeyGroup;
   readonly session: SecrethitlerRoomSession;
   /** 本局复盘弹窗、导出舞台与分享进度（平台 useRoomReview），放进房间 gameOverlays。 */
   readonly reviewOverlay: ReactNode;
@@ -130,8 +130,10 @@ export function useSecrethitlerRoomState(
   },
 ): SecrethitlerRoomScreenState {
   const { session, room, entryController } = props;
-  const { user, state, revision, submit, isSubmitting, pendingActionKey, submitOperation } =
-    useReadyRoomSession(session, getSecrethitlerRoomCommandFailureMessage);
+  const { user, state, revision, submit, commands, submitOperation } = useReadyRoomSession(
+    session,
+    getSecrethitlerRoomCommandFailureMessage,
+  );
   useRoomImagePreload(SECRETHITLER_ROOM_IMAGES);
   const isHost = state.hostUserId === user.id;
   const mySeat = getSecrethitlerUserSeat(state, user.id);
@@ -162,7 +164,7 @@ export function useSecrethitlerRoomState(
     effectiveSeat,
     controlledSeat,
     submit,
-    submission: { isSubmitting, pendingActionKey },
+    commands,
     hasPendingDurable: entryController.connection.pendingDurableCount > 0,
   });
   const privateActions = useSecrethitlerPrivateActions(
@@ -170,7 +172,7 @@ export function useSecrethitlerRoomState(
     submit,
     effectiveSeat,
     controlledSeat,
-    { isSubmitting, pendingActionKey },
+    commands,
   );
   const { share, titleActions, gachaStatus } = useRoomPresentationController({
     roomCode: room.roomCode,
@@ -186,7 +188,7 @@ export function useSecrethitlerRoomState(
     session,
     user,
     submitOperation,
-    submission: { isSubmitting, pendingActionKey },
+    commands,
     isSetup: isLobby,
     isHost,
     mySeat,
@@ -241,7 +243,6 @@ export function useSecrethitlerRoomState(
       createSecrethitlerHostManagement({
         state,
         capabilities,
-        flight: { isSubmitting, pendingActionKey },
         submit,
         onMusicSettings: () => {
           bgm.stopBgm();
@@ -256,6 +257,7 @@ export function useSecrethitlerRoomState(
 
   const shellModel: RoomShellModel = createSecrethitlerRoomShellModel({
     roomCode: room.roomCode,
+    commands,
     viewer,
     capabilities,
     onBack: () => entryController.requestExit(capabilities.shouldConfirmExit),
@@ -268,7 +270,7 @@ export function useSecrethitlerRoomState(
     state,
     revision,
     controlledSeat,
-    seatsVisuallyDisabled: isSubmitting || seatController.isSubmitting,
+    seatsVisuallyDisabled: commands.flight.inFlight || seatController.isSubmitting,
     onSeatPress,
     onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
     seatController,
@@ -286,7 +288,6 @@ export function useSecrethitlerRoomState(
     nightActions: nightInteraction.actions,
     nightMessage: nightInteraction.message,
     isSelecting: privateActions.isSelecting,
-    isSubmitting,
     history: { hasSettledRecord, onPress: history.open },
   });
   return {
@@ -307,8 +308,7 @@ export function useSecrethitlerRoomState(
     bgm,
     audioResume,
     submit,
-    isSubmitting,
-    pendingActionKey,
+    commands,
     session,
     reviewOverlay: review.overlay,
     roleViewing: privateActions.roleViewing,
@@ -338,9 +338,8 @@ function useSecrethitlerPrivateActions(
   submit: SecrethitlerRoomScreenState['submit'],
   effectiveSeat: number | null,
   controlledSeat: number | null,
-  submission: { readonly isSubmitting: boolean; readonly pendingActionKey: string | null },
+  commands: KeyGroup,
 ) {
-  const { isSubmitting } = submission;
   const [actionKey, setActionKey] = useState<string | null>(null);
   const [dismissedVoteKey, setDismissedVoteKey] = useState<string | null>(null);
   const currentActionKey = `${state.gameSequence}:${state.phase.kind}:${state.phase.kind === 'night' ? (state.phase.steps.current?.stepId ?? 'no-step') : state.history.governments.length}:${effectiveSeat}`;
@@ -354,7 +353,7 @@ function useSecrethitlerPrivateActions(
   const isSelecting =
     targetAction !== null && phase.kind === 'executive' && phase.presidentSeat === effectiveSeat;
   // The question is anchored to the action: a changed action drops it instead of answering late.
-  const confirmation = useZoneConfirmation(currentActionKey, submission);
+  const confirmation = useZoneConfirmation(currentActionKey);
   const view = getSecrethitlerViewModel(state, effectiveSeat);
   const eligibleSeats =
     targetAction === null
@@ -406,7 +405,7 @@ function useSecrethitlerPrivateActions(
     hasViewed:
       state.phase.kind === 'ended' ||
       (effectiveSeat !== null && state.roleViewedSeats.includes(effectiveSeat)),
-    isSubmitting,
+    commands,
     submitViewed: () =>
       submit('查看身份', { type: 'secrethitler.role.viewed' }, { controlledSeat, actionKey: null }),
   });

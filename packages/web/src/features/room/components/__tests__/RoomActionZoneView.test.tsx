@@ -1,12 +1,15 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 
+import { KeyGroupProvider } from '@/components/keyGroup';
+import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPress';
 import type { RolePortraitImage } from '@/components/RolePortrait';
+import { keyGroupWrapper, testKeyGroup } from '@/test-utils/keyGroup';
 import { TESTIDS } from '@/testids';
 import { alertStore, dismissAlert } from '@/utils/alert';
 import { showNoticeToast } from '@/utils/alertPresets';
 
 import { useRoomActionZone } from '../../hooks/useRoomActionZone';
-import type { RoomActionState } from '../../model/RoomAction';
+import type { RoomKeyPress } from '../../model/RoomAction';
 import type { RoomActionZoneModel, RoomZoneKey } from '../../model/RoomActionZone';
 import type { RoomMenuModel, RoomMenuRow } from '../../model/RoomMenu';
 import { RoomActionZone, ZONE_CONFIRM_ARM_DELAY_MS } from '../RoomActionZone';
@@ -18,14 +21,14 @@ vi.mock('@/utils/alertPresets', async (importOriginal) => ({
 }));
 
 const press = vi.fn();
-const ready: RoomActionState = { kind: 'ready', onPress: press };
+const ready: RoomKeyPress = { kind: 'open', onPress: press };
 
 function zoneKey(label: string, extra: Partial<RoomZoneKey> = {}): RoomZoneKey {
   return {
     id: `player:${label}`,
     label,
     role: 'primary',
-    state: ready,
+    press: ready,
     opensDialog: false,
     confirmation: null,
     testID: undefined,
@@ -55,10 +58,22 @@ function choices(
   };
 }
 
-/** The zone as the shell mounts it: the projected model through the zone's own state. */
-function Zone({ model }: { readonly model: RoomActionZoneModel }) {
-  const { zone, pressKey } = useRoomActionZone(model);
-  return <RoomActionZone zone={zone} onKeyPress={pressKey} />;
+/** The zone as the shell mounts it: the projected model through the zone's own state, under the
+ * room's key group (frozen at `flight`). */
+function Zone({
+  model,
+  flight = IDLE_KEY_GROUP_FLIGHT,
+}: {
+  readonly model: RoomActionZoneModel;
+  readonly flight?: KeyGroupFlight;
+}) {
+  const group = testKeyGroup(flight);
+  const { zone, pressKey } = useRoomActionZone(model, group);
+  return (
+    <KeyGroupProvider group={group}>
+      <RoomActionZone zone={zone} onKeyPress={pressKey} />
+    </KeyGroupProvider>
+  );
 }
 
 describe('RoomActionZone', () => {
@@ -136,7 +151,7 @@ describe('RoomActionZone', () => {
             isResult: true,
             title: '查验结果',
             text: '3号是好人',
-            acknowledgeKey: { loading: false, disabled: false, onClick: vi.fn() },
+            acknowledgeKey: { onClick: vi.fn() },
           },
           lookups,
         }}
@@ -149,8 +164,8 @@ describe('RoomActionZone', () => {
     render(
       <Zone
         model={choices([
-          zoneKey('开始游戏', { state: { kind: 'blocked', reason: '3/12 位玩家已查看角色' } }),
-          zoneKey('结束发言', { state: { kind: 'blocked', reason: null } }),
+          zoneKey('开始游戏', { press: { kind: 'blocked', reason: '3/12 位玩家已查看角色' } }),
+          zoneKey('结束发言', { press: { kind: 'blocked', reason: null } }),
         ])}
       />,
     );
@@ -238,7 +253,7 @@ describe('RoomActionZone', () => {
             isResult: true,
             title: '查验结果',
             text: '5号是好人',
-            acknowledgeKey: { loading: false, disabled: false, onClick: acknowledge },
+            acknowledgeKey: { onClick: acknowledge },
           },
         }}
       />,
@@ -261,9 +276,12 @@ describe('RoomActionZone', () => {
             isResult: true,
             title: '查验结果',
             text: '5号是好人',
-            acknowledgeKey: { loading: true, disabled: false, onClick: acknowledge },
+            acknowledgeKey: {
+              submit: { key: 'acknowledge', label: '知道了', action: acknowledge },
+            },
           },
         }}
+        flight={{ inFlight: true, pendingKey: 'acknowledge' }}
       />,
     );
     const key = screen.getByRole('button', { name: '知道了' });
@@ -276,7 +294,7 @@ describe('RoomActionZone', () => {
     expect(key).toHaveFocus();
   });
 
-  it('holds a confirm’s cancel and confirm while its command runs, without pressing either', () => {
+  it('keeps a confirm’s cancel pressable and swallows its confirm while that command runs', () => {
     const cancel = vi.fn();
     const confirm = vi.fn();
     render(
@@ -292,10 +310,11 @@ describe('RoomActionZone', () => {
             body: null,
             tone: 'default',
             confirmLabel: '确认指认',
-            confirmKey: { loading: true, disabled: false, onClick: confirm },
+            confirmKey: { submit: { key: 'assassinate', label: '确认指认', action: confirm } },
             onCancel: cancel,
           },
         }}
+        flight={{ inFlight: true, pendingKey: 'assassinate' }}
       />,
     );
     const confirmKey = screen.getByRole('button', { name: '确认指认' });
@@ -303,7 +322,11 @@ describe('RoomActionZone', () => {
     fireEvent.click(confirmKey);
     fireEvent.click(confirmKey);
     expect(confirm).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: '取消' })).toBeDisabled();
+    // Cancel is an open key: it only closes the question, so it never waits for a command.
+    const cancelKey = screen.getByRole('button', { name: '取消' });
+    expect(cancelKey).not.toBeDisabled();
+    fireEvent.click(cancelKey);
+    expect(cancel).toHaveBeenCalledOnce();
   });
 
   it('keeps the confirm key of a variable pick unavailable below the minimum', () => {
@@ -338,7 +361,7 @@ function menuRow(label: string, extra: Partial<RoomMenuRow> = {}): RoomMenuRow {
     label,
     icon: 'book-outline',
     tone: 'default',
-    state: ready,
+    press: ready,
     opensDialog: false,
     confirmation: null,
     testID: undefined,
@@ -396,7 +419,7 @@ describe('RoomActionZone step portrait', () => {
   });
 
   it('ends a confirm’s heading row with the portrait, and marks it while submitting', () => {
-    const confirm = (isSubmitting: boolean): RoomActionZoneModel => ({
+    const confirm = (): RoomActionZoneModel => ({
       kind: 'interaction',
       lookups: [],
       interaction: {
@@ -407,13 +430,13 @@ describe('RoomActionZone step portrait', () => {
         body: null,
         tone: 'default',
         confirmLabel: '确认查验',
-        confirmKey: { loading: isSubmitting, disabled: false, onClick: vi.fn() },
+        confirmKey: { submit: { key: 'seer-check', label: '确认查验', action: vi.fn() } },
         onCancel: vi.fn(),
       },
     });
-    const { container, rerender } = render(<Zone model={confirm(false)} />);
+    const { container, rerender } = render(<Zone model={confirm()} />);
     expectPortraitAtRowEnd(container, 'enter');
-    rerender(<Zone model={confirm(true)} />);
+    rerender(<Zone model={confirm()} flight={{ inFlight: true, pendingKey: 'seer-check' }} />);
     expectPortraitAtRowEnd(container, 'submitting');
   });
 
@@ -427,7 +450,7 @@ describe('RoomActionZone step portrait', () => {
         isResult,
         title: '查验结果',
         text: '5号是好人',
-        acknowledgeKey: { loading: false, disabled: false, onClick: vi.fn() },
+        acknowledgeKey: { onClick: vi.fn() },
       },
     });
     const result = render(<Zone model={notice(true)} />);
@@ -558,6 +581,7 @@ describe('RoomMenuSheet', () => {
           }),
         ])}
       />,
+      { wrapper: keyGroupWrapper() },
     );
     fireEvent.click(screen.getByRole('button', { name: '音乐设置' }));
     expect(close).toHaveBeenCalledOnce();
@@ -574,9 +598,10 @@ describe('RoomMenuSheet', () => {
         open
         onClose={close}
         menu={menu([
-          menuRow('重新开始', { state: { kind: 'blocked', reason: '语音播报中，请稍候' } }),
+          menuRow('重新开始', { press: { kind: 'blocked', reason: '语音播报中，请稍候' } }),
         ])}
       />,
+      { wrapper: keyGroupWrapper() },
     );
     const row = screen.getByRole('button', { name: /重新开始/ });
     expect(row).toHaveAccessibleDescription('语音播报中，请稍候');
@@ -596,8 +621,13 @@ describe('RoomMenuSheet', () => {
       <RoomMenuSheet
         open
         onClose={close}
-        menu={menu([menuRow('重新开始', { state: { kind: 'busy' } })])}
+        menu={menu([
+          menuRow('重新开始', {
+            press: { kind: 'submit', submit: { key: 'restart', label: '重新开始', action: press } },
+          }),
+        ])}
       />,
+      { wrapper: keyGroupWrapper({ inFlight: true, pendingKey: 'restart' }) },
     );
     const row = screen.getByRole('button', { name: /重新开始/ });
     expect(row).toHaveAttribute('aria-busy', 'true');

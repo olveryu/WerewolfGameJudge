@@ -6,6 +6,7 @@
 import type { UndercoverState } from '@game-judge/game-engine/games/undercover/public';
 import { act, renderHook } from '@testing-library/react';
 
+import { testKeyGroup } from '@/test-utils/keyGroup';
 import { playUndercoverTestRound } from '@/test-utils/undercoverState';
 
 import { useUndercoverRoundControls } from '../useUndercoverRoundControls';
@@ -18,8 +19,7 @@ function renderControls(initial: UndercoverState) {
         userId: 'host',
         controlledSeat: null,
         submit: vi.fn(() => Promise.resolve(true)),
-        isSubmitting: false,
-        pendingActionKey: null,
+        commands: testKeyGroup(),
       }),
     { initialProps: { state: initial } },
   );

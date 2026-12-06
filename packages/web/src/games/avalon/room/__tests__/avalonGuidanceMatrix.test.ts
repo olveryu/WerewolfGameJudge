@@ -22,6 +22,7 @@ import {
 } from '@/features/room/model/RoomCapabilities';
 import { avalonViewNightCommand } from '@/test-utils/avalonState';
 import { expectZoneHierarchy, projectedLookupSlots } from '@/test-utils/expectZoneHierarchy';
+import { roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
 
 import { AVALON_GUIDANCE_MATRIX } from '../avalonGuidanceMatrix';
 import {
@@ -218,6 +219,7 @@ function shellModelFor(state: AvalonState, viewer: Viewer, seatedSeat = 2) {
   const isLobby = state.phase.kind === 'lobby';
   const base: AvalonRoomShellModelInput = {
     roomCode: '1234',
+    commands: testKeyGroup(),
     capabilities: capabilities(),
     onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
@@ -255,7 +257,6 @@ function shellModelFor(state: AvalonState, viewer: Viewer, seatedSeat = 2) {
     onViewRolePress: vi.fn(),
     nightActions: [],
     nightMessage: null,
-    isSubmitting: false,
     settleCountdownSeconds: null,
     onOpenVotePress: vi.fn(),
     onOpenQuestPress: vi.fn(),
@@ -389,6 +390,29 @@ describe('AVALON_GUIDANCE_MATRIX', () => {
     s.send({ type: 'avalon.team.vote', vote: 'approve' }, seatUser(2));
     expect(bottomMessage(s.state, 'seated')).toBeNull();
     expect(bottomMessage(s.state, 'spectator')).toBe('你不在座位上，无法投票。');
+  });
+
+  it('keeps the preselect and vote entries pressable while a room command runs: they only open a dialog', () => {
+    const flight = { inFlight: true, pendingKey: 'other-command' };
+    const s = session(5);
+    beginNight(s);
+    completeNight(s);
+    if (s.state.phase.kind !== 'nominate') throw new Error('expected nominate');
+    const leader = s.state.leaderSeat;
+    const preselect = shellModelFor(s.state, 'seated', leader).playerActions.actions.find(
+      (action) => action.key === 'preselectTeam',
+    );
+    expect(roomKeyState(preselect, flight)?.kind).toBe('ready');
+    const required = s.state.phase.requiredSize;
+    const team: number[] = [leader];
+    for (let seat = 0; team.length < required; seat += 1) {
+      if (!team.includes(seat)) team.push(seat);
+    }
+    proposeTeam(s, team);
+    const openVote = shellModelFor(s.state, 'seated').playerActions.actions.find(
+      (action) => action.key === 'openVote',
+    );
+    expect(roomKeyState(openVote, flight)?.kind).toBe('ready');
   });
 
   it('quest: members get no sentence while playing, non-members wait for the team', () => {

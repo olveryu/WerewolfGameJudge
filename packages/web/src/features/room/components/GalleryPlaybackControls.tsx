@@ -2,8 +2,8 @@
  * GalleryPlaybackControls - 同步回放控制条（房主控制全员进度，游戏无关）。
  *
  * 只吃展示状态与按键：不知道任何游戏的命令类型——命令组装（含「全部揭晓」的
- * 二次确认）留在各游戏侧，各键由游戏用 commandKeyPress 绑定到它提交的命令
- * （在途键 busy、其余键锁住）；本组件只负责按钮形态与业务禁用（首项不能后退）。
+ * 二次确认）留在各游戏侧，各键是游戏用 commandSubmitKey 绑定到它提交命令的提交键
+ * （外观从房间组读：在途键 busy、其余键锁住）；本组件只负责按钮形态与业务禁用（首项不能后退）。
  * 翻页为图标按钮（chevron）；播放/暂停为 secondary 图标+文字；结尾页的 advance
  * 切换为 primary 文字按钮（如「下一本」「结束揭晓」）。
  */
@@ -12,7 +12,7 @@ import './GalleryPlaybackControls.css';
 
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
-import type { KeyPress } from '@/components/keyPress';
+import type { SubmitKey } from '@/components/keyPress';
 import { TESTIDS } from '@/testids';
 import IconChevronBack from '~icons/ion/chevron-back';
 import IconChevronForward from '~icons/ion/chevron-forward';
@@ -38,11 +38,11 @@ interface GalleryPlaybackControlsProps {
   readonly pauseLabel: string;
   /** 结束按钮文案（如「全部揭晓」）。 */
   readonly finishLabel: string;
-  readonly rewindKey: KeyPress;
-  readonly advanceKey: KeyPress;
-  readonly togglePlayKey: KeyPress;
-  /** 「全部揭晓」：先确认再提交（`confirmFirst`），确认键自身显示在途。 */
-  readonly finishKey: KeyPress;
+  readonly rewindKey: SubmitKey;
+  readonly advanceKey: SubmitKey;
+  readonly togglePlayKey: SubmitKey;
+  /** 「全部揭晓」：先确认再提交（提交键的 `ask`），确认键自身显示在途。 */
+  readonly finishKey: SubmitKey;
   /** advance 按钮的 data-testid（缺省为通用的 galleryAdvanceButton）。 */
   readonly advanceTestId?: string;
 }
@@ -69,19 +69,19 @@ export function GalleryPlaybackControls({
       <IconButton
         label={rewindLabel}
         icon={<IconChevronBack aria-hidden />}
-        {...rewindKey}
-        disabled={isFirst || rewindKey.disabled}
+        submit={rewindKey}
+        disabled={isFirst}
         data-testid={TESTIDS.galleryRewindButton}
       />
       {advanceForm === 'primary' ? (
-        <Button variant="primary" size="md" {...advanceKey} data-testid={advanceTestId}>
+        <Button variant="primary" size="md" submit={advanceKey} data-testid={advanceTestId}>
           {advanceLabel}
         </Button>
       ) : (
         <IconButton
           label={advanceLabel}
           icon={<IconChevronForward aria-hidden />}
-          {...advanceKey}
+          submit={advanceKey}
           data-testid={advanceTestId}
         />
       )}
@@ -89,7 +89,7 @@ export function GalleryPlaybackControls({
         <Button
           variant="secondary"
           size="md"
-          {...togglePlayKey}
+          submit={togglePlayKey}
           data-testid={TESTIDS.galleryTogglePlayButton}
         >
           {isPlaying ? (
@@ -103,7 +103,7 @@ export function GalleryPlaybackControls({
       <Button
         variant="secondary"
         size="md"
-        {...finishKey}
+        submit={finishKey}
         data-testid={TESTIDS.galleryFinishButton}
       >
         {finishLabel}

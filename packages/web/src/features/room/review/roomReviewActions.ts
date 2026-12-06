@@ -7,11 +7,7 @@
 import { TESTIDS } from '@/testids';
 
 import { HOST_ACTION_KEYS } from '../model/hostManagementActions';
-import {
-  type RoomActionConfirmation,
-  type RoomPlayerAction,
-  viewActionState,
-} from '../model/RoomAction';
+import type { RoomActionConfirmation, RoomPlayerAction } from '../model/RoomAction';
 import { roomInvariantError, type RoomInvariantScope } from '../model/roomInvariant';
 import { reviewSlot } from '../model/roomLookupSlot';
 import { REVIEW_TITLE } from './reviewCopy';
@@ -55,8 +51,8 @@ export function buildReviewBottomButton(entry: RoomReviewEntry): RoomPlayerActio
     testID: TESTIDS.roomReviewOpenButton,
     opensDialog: true,
     ...declaredConfirmation(entry),
-    state: entry.isEnabled
-      ? viewActionState(entry.onPress)
+    press: entry.isEnabled
+      ? { kind: 'open', onPress: entry.onPress }
       : { kind: 'blocked', reason: entry.disabledReason },
     standing: 'available',
     slot: reviewSlot(REVIEW_TITLE),

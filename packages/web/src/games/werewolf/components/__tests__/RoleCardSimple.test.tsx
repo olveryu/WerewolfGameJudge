@@ -100,7 +100,7 @@ describe('RoleCardSimple', () => {
         {...defaultProps}
         board={{
           selected: false,
-          toggleKey: { loading: false, disabled: false, onClick: vi.fn() },
+          toggleKey: { onClick: vi.fn() },
         }}
       />,
     );
@@ -146,7 +146,7 @@ describe('RoleCardSimple', () => {
         {...defaultProps}
         board={{
           selected: isBoardSelected,
-          toggleKey: { loading: false, disabled: false, onClick: onBoardAction },
+          toggleKey: { onClick: onBoardAction },
         }}
       />,
     );

@@ -35,7 +35,6 @@ import {
   hostMessageTask,
   hostMovesTask,
   projectViewingProgress,
-  type RoomCommandFlight,
   seatShortageReason,
   viewedProgressReason,
 } from '@/features/room/model/hostManagementActions';
@@ -203,8 +202,6 @@ export interface UndercoverRoomShellModelInput extends Omit<
   readonly selectedSeat: number | null;
   readonly isSelecting: boolean;
   readonly controls: UndercoverRoundControls;
-  /** The room's command in flight, which the host command keys read. */
-  readonly flight: RoomCommandFlight;
   /** The review （本局复盘） entry for this viewer; null while no concluded round exists. */
   readonly review: RoomReviewEntry | null;
   readonly release: () => void;
@@ -214,8 +211,6 @@ export interface UndercoverHostManagementInput {
   readonly state: UndercoverState;
   readonly capabilities: RoomCapabilities;
   readonly controls: UndercoverRoundControls;
-  /** The room's command in flight: every host command key reads it (busy / blocked / idle). */
-  readonly flight: RoomCommandFlight;
 }
 
 /** Assembles the Undercover host panel from room facts and round controls. Host gating belongs to the shell factory. */
@@ -240,8 +235,7 @@ export function createUndercoverHostManagement(
           tone: 'danger',
           confirmLabel: '重新开始',
         },
-        onPress: (actionKey) => void controls.restart(actionKey),
-        flight: input.flight,
+        submit: controls.restart,
       }),
     );
   switch (state.phase) {
@@ -257,10 +251,9 @@ export function createUndercoverHostManagement(
           : seatShortageReason(state.config.numberOfPlayers, occupiedSeatCount);
       const startAction = buildAssignRolesAction({
         confirmation: { title: HOST_FLOW_CONFIRM.assignTitle, body: '将为每位玩家分配词卡' },
-        onPress: controls.start,
+        submit: controls.start,
         isEnabled: occupiedSeatCount === state.config.numberOfPlayers,
         disabledReason: startDisabledReason,
-        flight: input.flight,
       });
       actions.push(startAction);
       task = hostActionTask(HOST_ACTION_KEYS.assignRoles);
@@ -272,19 +265,9 @@ export function createUndercoverHostManagement(
           }),
         );
       if (capabilities.canFillBots.isAllowed)
-        roomActions.push(
-          buildFillBotsAction({
-            onPress: capabilities.canFillBots.execute,
-            flight: input.flight,
-          }),
-        );
+        roomActions.push(buildFillBotsAction({ submit: capabilities.canFillBots.execute }));
       if (capabilities.canClearSeats.isAllowed)
-        roomActions.push(
-          buildClearSeatsAction({
-            onPress: capabilities.canClearSeats.execute,
-            flight: input.flight,
-          }),
-        );
+        roomActions.push(buildClearSeatsAction({ submit: capabilities.canClearSeats.execute }));
       break;
     }
     case 'preparing':
@@ -309,10 +292,9 @@ export function createUndercoverHostManagement(
           title: HOST_FLOW_CONFIRM.startTitle,
           body: allViewedConfirmBody('词卡', '将开始轮流发言'),
         },
-        onPress: controls.begin,
+        submit: controls.begin,
         isEnabled: beginGate.isEnabled,
         disabledReason: beginGate.disabledReason,
-        flight: input.flight,
       });
       actions.push(beginAction);
       const hasUnviewedBot = getBotSeats(state.roster).some(
@@ -322,8 +304,7 @@ export function createUndercoverHostManagement(
         actions.push(
           buildMarkBotsViewedAction({
             viewedNoun: '词卡',
-            onPress: controls.markAllBotsViewed,
-            flight: input.flight,
+            submit: controls.markAllBotsViewed,
           }),
         );
       // The task is the start; until every seat viewed it is blocked by
@@ -347,7 +328,6 @@ export function createUndercoverHostManagement(
             category: 'host',
             testID: TESTIDS.undercoverRetry,
           },
-          input.flight,
           controls.retry,
         ),
       );
@@ -366,7 +346,6 @@ export function createUndercoverHostManagement(
                 body: '当前分类没有未使用词对。只对下一局生效，之后各局仍按去重设置。',
               },
             },
-            input.flight,
             controls.allowRepeated,
           ),
         );
@@ -415,7 +394,6 @@ export function createUndercoverRoomShellModel(
         state,
         capabilities: input.capabilities,
         controls: input.controls,
-        flight: input.flight,
       }),
     controlledSeat: createControlledSeatModel({
       controlledSeat: input.controlledSeat,

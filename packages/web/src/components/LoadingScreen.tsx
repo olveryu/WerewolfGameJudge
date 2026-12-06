@@ -2,7 +2,7 @@ import './LoadingScreen.css';
 
 import { Button } from '@/components/Button';
 import { IndeterminateProgressBar } from '@/components/IndeterminateProgressBar';
-import type { KeyPress } from '@/components/keyPress';
+import type { KeySpec } from '@/components/keyPress';
 
 import appIconUrl from '../../../../assets/pwa/icon-192.png';
 
@@ -20,7 +20,7 @@ export function LoadingScreen({
   readonly message?: string;
   readonly error?: string;
   /** 重试: a key bound to its retry (keyPress.ts), busy while an async retry runs. */
-  readonly retryKey?: KeyPress;
+  readonly retryKey?: KeySpec;
   readonly onBack?: () => void;
 }) {
   return (

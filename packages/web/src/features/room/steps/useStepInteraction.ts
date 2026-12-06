@@ -11,17 +11,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { z } from 'zod';
 
 import { toast } from '@/components/AppToaster';
-import type { KeyPress } from '@/components/keyPress';
+import type { KeyGroup } from '@/components/keyGroup';
+import { keyLookOf, type KeySpec, type SubmitKey } from '@/components/keyPress';
 import type { RolePortraitImage } from '@/components/RolePortrait';
 import { type ScopedDraft, useScopedDraft } from '@/features/room/hooks/useScopedDraft';
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
-import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import type { NightStepProgress } from '@/features/room/model/nightProgress';
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
-import {
-  COMMAND_IN_FLIGHT_REASON,
-  resolveCommandActionState,
-} from '@/features/room/model/RoomAction';
+import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
 import type { RoomStepHeading, RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
 import { AUDIO_WAITING_LABEL } from '@/features/room/model/RoomPlayerActions';
 import { TESTIDS } from '@/testids';
@@ -65,16 +63,16 @@ export interface StepCardPickerModel {
   readonly onSelect: (cardIndex: number) => void;
   readonly onClose: () => void;
   /**
-   * Work this sheet did not start is in flight (another room command, a durable command awaiting
-   * the server, narration): the sheet's keys wait (DialogKeys `heldBy`).
+   * Narration plays or a durable command awaits the server: the confirm key is unavailable. Another
+   * room command in flight holds it through the room's group.
    */
-  readonly heldBy: boolean;
+  readonly isBlocked: boolean;
   /** The sheet's own confirmation of the selected card; null until a card is selected. */
   readonly confirm: {
     readonly label: string;
     readonly note: string;
-    /** Its promise keeps the sheet's confirm key busy until the command settles (DialogKeys). */
-    readonly onConfirm: () => Promise<unknown>;
+    /** A room submit key under the card action's key (`commandSubmitKey`). */
+    readonly submit: SubmitKey;
   } | null;
 }
 
@@ -86,14 +84,11 @@ export interface UseStepInteractionInput {
   readonly submit: (submission: StepSubmission) => Promise<boolean>;
   readonly isSuspended: boolean;
   /**
-   * The room's single-flight submission (`useReadyRoomSession`). `submit` hands it the step
-   * action's key as its `actionKey`, so a step key is busy while its own command runs and held while
-   * any other runs (`commandKeyPress`).
+   * The room's key group (`useReadyRoomSession` `commands`). The step's answer keys are room
+   * submit keys under the step action's key (`commandSubmitKey`), read from the group where they
+   * are drawn; seat picking freezes while the group's work runs.
    */
-  readonly submission: {
-    readonly isSubmitting: boolean;
-    readonly pendingActionKey: string | null;
-  };
+  readonly commands: KeyGroup;
   /** Durable commands replayed across connections still await the server: every step key waits. */
   readonly hasPendingDurable: boolean;
   /** The game's one way from the role id the engine shows a step as to its portrait. */
@@ -143,7 +138,11 @@ type SubmitSelection = (
 ) => Promise<boolean>;
 
 /** A key that submits the step action `actionKey` (its command carries that key). */
-type StepKeyPress = (actionKey: string, send: (actionKey: string) => Promise<unknown>) => KeyPress;
+type StepKeyPress = (
+  actionKey: string,
+  label: string,
+  send: (actionKey: string) => Promise<unknown>,
+) => KeySpec;
 
 /**
  * Adapts the shared engine presentation to the room's action zone and seat board: the step's one
@@ -152,16 +151,20 @@ type StepKeyPress = (actionKey: string, send: (actionKey: string) => Promise<unk
  */
 export function useStepInteraction(input: UseStepInteractionInput): StepInteraction {
   const { presentation, draftIdentity, describeConfirmation, submit, isSuspended } = input;
-  const { submission, hasPendingDurable, resolvePortrait, progress = null } = input;
-  const hasPendingCommand = submission.isSubmitting || hasPendingDurable;
+  const { commands, hasPendingDurable, resolvePortrait, progress = null } = input;
+  // The seats are a draft of the step's answer: they freeze while the room's work runs.
+  const hasPendingCommand = commands.flight.inFlight || hasPendingDurable;
   const contextKey =
     presentation === null ? 'inactive' : `${presentation.stepId}:${presentation.serial}`;
   const isLocked = isSuspended || hasPendingCommand;
-  const stepKey: StepKeyPress = (actionKey, send) => {
-    const press = commandKeyPress(submission, actionKey, send);
-    // A durable command awaiting the server was not started by this key: it holds every step key.
-    return hasPendingDurable && !press.loading ? { ...press, disabled: true } : press;
-  };
+  // Narration or a durable command awaiting the server makes an answer unavailable (its business
+  // state); another room command holds it through the group.
+  const isBlocked = isSuspended || hasPendingDurable;
+  const stepKey: StepKeyPress = (actionKey, label, send) => ({
+    submit: commandSubmitKey(actionKey, label, send),
+    // A durable command awaiting the server was not started by this key: it holds every answer.
+    disabled: hasPendingDurable,
+  });
   const cardPickerState = useStepCardPickerState(contextKey);
   const selectionDraft = useStepSelectionDraft(presentation, draftIdentity);
   const soleSeatAction = findSoleSeatAction(presentation);
@@ -195,7 +198,7 @@ export function useStepInteraction(input: UseStepInteractionInput): StepInteract
     contextKey,
     stepTitle,
     portrait,
-    isLocked,
+    isBlocked,
     stepKey,
     describeConfirmation,
     submitSelection,
@@ -222,7 +225,7 @@ export function useStepInteraction(input: UseStepInteractionInput): StepInteract
     submitSelection,
   });
   const interaction = isSuspended ? null : (resultNotice ?? ask.interaction ?? seatInteraction);
-  useStaleInteractionToast(contextKey, interaction);
+  useStaleInteractionToast(contextKey, interaction, commands);
 
   const setSelectionDraft = selectionDraft.setDraft;
   const openCardPicker = cardPickerState.open;
@@ -238,7 +241,6 @@ export function useStepInteraction(input: UseStepInteractionInput): StepInteract
   const actions = projectActions({
     actions: listZoneActions(presentation, soleSeatAction),
     isSuspended,
-    submission,
     hasPendingDurable,
     onPress: handleActionPress,
   });
@@ -254,7 +256,7 @@ export function useStepInteraction(input: UseStepInteractionInput): StepInteract
       presentation,
       portrait,
       state: cardPickerState,
-      heldBy: isLocked,
+      isBlocked,
       describeConfirmation,
       submitSelection,
     }),
@@ -316,7 +318,7 @@ function useStepAsk(input: {
   readonly contextKey: string;
   readonly stepTitle: string | null;
   readonly portrait: RolePortraitImage | null;
-  readonly isLocked: boolean;
+  readonly isBlocked: boolean;
   readonly stepKey: StepKeyPress;
   readonly describeConfirmation: UseStepInteractionInput['describeConfirmation'];
   readonly submitSelection: SubmitSelection;
@@ -324,12 +326,12 @@ function useStepAsk(input: {
   readonly interaction: RoomZoneInteraction | null;
   readonly request: (action: AskedAction) => void;
 } {
-  const { contextKey, stepTitle, portrait, isLocked, stepKey, describeConfirmation } = input;
+  const { contextKey, stepTitle, portrait, isBlocked, stepKey, describeConfirmation } = input;
   const { submitSelection } = input;
   const [ask, setAsk] = useState<StepAsk | null>(null);
   const current = ask !== null && ask.contextKey === contextKey ? ask : null;
   if (ask !== null && current === null) setAsk(null);
-  // Its zone key is blocked while anything is locked (projectActions), so a request is answerable.
+  // Its zone key is an open key: the question it opens is answered by a room submit key.
   const request = useCallback(
     (action: AskedAction) => {
       if (action.kind === 'view' && action.content === null) {
@@ -342,7 +344,7 @@ function useStepAsk(input: {
   if (current === null) return { interaction: null, request };
   const { action, stage } = current;
   const clear = () => setAsk((latest) => (latest?.action === action ? null : latest));
-  const answerKey = stepKey(action.key, (actionKey) =>
+  const answerKey = stepKey(action.key, action.label, (actionKey) =>
     submitSelection(actionKey).then(clear, () => {
       // Undelivered: the submission presented and logged it (toastAndRethrow); the question stays
       // for a retry.
@@ -375,10 +377,10 @@ function useStepAsk(input: {
         body: null,
         tone: 'default',
         confirmLabel: COPY.view,
-        // Showing the view sends nothing; it waits for the room's work like any room key.
+        // Showing the view sends nothing: an open key, unavailable only while narration plays or
+        // a durable command awaits the server.
         confirmKey: {
-          loading: false,
-          disabled: isLocked,
+          disabled: isBlocked,
           onClick: () => setAsk({ ...current, stage: 'viewing' }),
         },
         onCancel: clear,
@@ -440,7 +442,7 @@ function useSeatInteraction(input: {
       body: described.body,
       tone: described.tone,
       confirmLabel: described.tone === 'danger' ? activeAction.label : confirmLabel,
-      confirmKey: input.stepKey(activeAction.key, (actionKey) =>
+      confirmKey: input.stepKey(activeAction.key, activeAction.label, (actionKey) =>
         submitSelection(actionKey, { seats: selectedSeats }).then(
           (accepted) => {
             if (!accepted) resetSeatSelection();
@@ -497,7 +499,7 @@ function useResultNotice(input: {
     isResult: true,
     title: result.title,
     text: result.text,
-    acknowledgeKey: stepKey(STEP_RESULT_ACK_ACTION_KEY, (actionKey) =>
+    acknowledgeKey: stepKey(STEP_RESULT_ACK_ACTION_KEY, result.title, (actionKey) =>
       submitSelection(actionKey).then(
         (accepted) => {
           if (accepted) setAcknowledgedKey(resultKey);
@@ -515,8 +517,13 @@ function useResultNotice(input: {
 function useStaleInteractionToast(
   contextKey: string,
   interaction: RoomZoneInteraction | null,
+  commands: KeyGroup,
 ): void {
-  const isQuestionOpen = interaction?.kind === 'confirm' && !interaction.confirmKey.loading;
+  // A question whose answer is on its way is answered, not open.
+  const answer = interaction?.kind === 'confirm' ? interaction.confirmKey.submit : undefined;
+  const isQuestionOpen =
+    interaction?.kind === 'confirm' &&
+    (answer === undefined || !keyLookOf(commands.flight, answer.key).busy);
   const openContext = useRef<string | null>(null);
   useEffect(() => {
     if (openContext.current !== null && openContext.current !== contextKey) {
@@ -566,7 +573,7 @@ function buildCardPickerModel(input: {
   readonly presentation: StepPresentation | null;
   readonly portrait: RolePortraitImage | null;
   readonly state: StepCardPickerState;
-  readonly heldBy: boolean;
+  readonly isBlocked: boolean;
   readonly describeConfirmation: UseStepInteractionInput['describeConfirmation'];
   readonly submitSelection: SubmitSelection;
 }): StepCardPickerModel | null {
@@ -593,7 +600,7 @@ function buildCardPickerModel(input: {
     selectedIndex: cardIndex,
     onSelect: state.select,
     onClose: state.close,
-    heldBy: input.heldBy,
+    isBlocked: input.isBlocked,
     confirm:
       described === null || cardIndex === null
         ? null
@@ -602,8 +609,10 @@ function buildCardPickerModel(input: {
             note:
               described.body === null ? described.title : `${described.title} ${described.body}`,
             // An undelivered command rejects after presenting its failure: the sheet stays open
-            // and DialogKeys logs the rejection.
-            onConfirm: () => submitSelection(action.key, { cardIndex }),
+            // and the room's group logs the rejection.
+            submit: commandSubmitKey(action.key, action.label, (actionKey) =>
+              submitSelection(actionKey, { cardIndex }),
+            ),
           },
   };
 }
@@ -764,15 +773,14 @@ const STANDING_OF_STANCE = {
 } as const satisfies Record<PresentedAction['stance'], RoomPlayerAction['standing']>;
 
 /**
- * A step key opens its question, picker or seat selection; the command that answers it is submitted
- * under the step action's key, so the key reads the room's flight under that key: busy while its
- * own command runs, blocked while another does (`resolveCommandActionState`). A durable command
- * still awaiting the server holds every step key, as does the narration.
+ * A step key opens its question, picker or seat selection and submits nothing: an open key. The
+ * command that answers it is the answer key's (a room submit key under the step action's key). A
+ * key is blocked only for the step's own reasons: narration plays (音频播报中), a durable command
+ * still awaits the server, or the engine marks the action unavailable.
  */
 function projectActions(input: {
   readonly actions: readonly PresentedAction[];
   readonly isSuspended: boolean;
-  readonly submission: UseStepInteractionInput['submission'];
   readonly hasPendingDurable: boolean;
   readonly onPress: (action: PresentedAction) => void;
 }): readonly RoomPlayerAction[] {
@@ -793,14 +801,10 @@ function projectActions(input: {
       opensDialog: action.kind === 'pickCard',
       standing: STANDING_OF_STANCE[action.stance],
       testID: TESTIDS.stepInteractionButton(action.key),
-      state: resolveCommandActionState({
-        key: action.key,
-        ...input.submission,
-        whenIdle:
-          reason === null
-            ? { kind: 'ready', onPress: () => input.onPress(action) }
-            : { kind: 'blocked', reason },
-      }),
+      press:
+        reason === null
+          ? { kind: 'open', onPress: () => input.onPress(action) }
+          : { kind: 'blocked', reason },
     };
   });
 }

@@ -8,7 +8,8 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { type ComponentProps, Profiler } from 'react';
 
-import type { KeyPress } from '@/components/keyPress';
+import type { KeySpec } from '@/components/keyPress';
+import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { TESTIDS } from '@/testids';
 
 import {
@@ -128,8 +129,8 @@ afterEach(() => {
   logs.assetWarn.mockReset();
 });
 
-function freeKey(onClick: () => void): KeyPress {
-  return { loading: false, disabled: false, onClick };
+function freeKey(onClick: () => void): KeySpec {
+  return { onClick };
 }
 
 describe('first entrance', () => {
@@ -758,16 +759,17 @@ describe('intro entrance (a role introduction)', () => {
   });
 
   it('holds the board key while the screen has a request in flight', async () => {
-    const onToggle = vi.fn();
+    const onToggle = vi.fn(async () => undefined);
     render(
       <IdentityRevealDialog
         {...introProps({
           kind: 'board',
           onAskAI: null,
           selected: false,
-          toggleKey: { loading: false, disabled: true, onClick: onToggle },
+          toggleKey: { submit: { key: 'board-toggle', label: '加入板子', action: onToggle } },
         })}
       />,
+      { wrapper: keyGroupWrapper({ inFlight: true, pendingKey: 'other-request' }) },
     );
     await waitForReady();
     const key = screen.getByRole('button', { name: '加入板子' });

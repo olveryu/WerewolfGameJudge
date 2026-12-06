@@ -6,8 +6,11 @@ import {
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { act, renderHook, waitFor } from '@testing-library/react';
 
+import { type KeyGroup, pressSubmitKey } from '@/components/keyGroup';
+import { KeyLook, keyLookOf, type SubmitKey } from '@/components/keyPress';
 import {
   ASSISTANT_SAVE_DEBOUNCE_MS,
+  type AssistantWindowKey,
   useAssistantMessages,
 } from '@/features/assistant/hooks/useAssistantMessages';
 import type { GameAssistant } from '@/features/assistant/model/GameAssistant';
@@ -104,6 +107,14 @@ function sentBody(index = 0): AssistantRequestBody {
   const call = vi.mocked(askAssistant).mock.calls[index];
   if (call === undefined) throw new Error('No ask was sent');
   return call[1];
+}
+
+/** How window key `key` draws against the window's group now (the one look table). */
+function lookOf(
+  chat: { readonly keys: KeyGroup; readonly keyOf: (key: AssistantWindowKey) => SubmitKey },
+  key: AssistantWindowKey,
+): KeyLook {
+  return keyLookOf(chat.keys.flight, chat.keyOf(key).key);
 }
 
 describe('useAssistantMessages', () => {
@@ -368,18 +379,16 @@ describe('useAssistantMessages', () => {
     answerUntilAborted(['一二']);
     const { result } = renderReadyHook();
     act(() => result.current.setInputText('你好'));
-    act(() => result.current.keyOf('send').onClick());
+    act(() => pressSubmitKey(result.current.keys, result.current.keyOf('send')));
 
     expect(askAssistant).toHaveBeenCalledOnce();
-    expect(result.current.keyOf('send')).toMatchObject({ loading: true, disabled: false });
-    expect(result.current.keyOf('quick:怎么玩')).toMatchObject({ loading: false, disabled: true });
+    expect(lookOf(result.current, 'send')).toBe(KeyLook.busy);
+    expect(lookOf(result.current, 'quick:怎么玩')).toBe(KeyLook.held);
 
     act(() => result.current.handleClearHistory());
     act(() => confirmClearHistory());
-    await waitFor(() =>
-      expect(result.current.keyOf('send')).toMatchObject({ loading: false, disabled: false }),
-    );
-    expect(result.current.keyOf('quick:怎么玩').disabled).toBe(false);
+    await waitFor(() => expect(lookOf(result.current, 'send')).toBe(KeyLook.idle));
+    expect(lookOf(result.current, 'quick:怎么玩')).toBe(KeyLook.idle);
   });
 
   it('holds every window key while an ask from outside the window runs', async () => {
@@ -388,23 +397,23 @@ describe('useAssistantMessages', () => {
     act(() => result.current.sendAsk({ kind: 'chat' }, '外部提问'));
 
     await waitFor(() => expect(askAssistant).toHaveBeenCalledOnce());
-    expect(result.current.keyOf('send')).toMatchObject({ loading: false, disabled: true });
-    expect(result.current.keyOf('quick:怎么玩')).toMatchObject({ loading: false, disabled: true });
+    expect(lookOf(result.current, 'send')).toBe(KeyLook.held);
+    expect(lookOf(result.current, 'quick:怎么玩')).toBe(KeyLook.held);
 
     act(() => result.current.handleClearHistory());
     act(() => confirmClearHistory());
-    await waitFor(() => expect(result.current.keyOf('send').disabled).toBe(false));
-    expect(result.current.keyOf('quick:怎么玩').disabled).toBe(false);
+    await waitFor(() => expect(lookOf(result.current, 'send')).toBe(KeyLook.idle));
+    expect(lookOf(result.current, 'quick:怎么玩')).toBe(KeyLook.idle);
   });
 
   it('keeps a quick question busy and holds the send key while its ask runs', () => {
     answerUntilAborted(['一二']);
     const { result } = renderReadyHook();
-    act(() => result.current.keyOf('quick:怎么玩').onClick());
+    act(() => pressSubmitKey(result.current.keys, result.current.keyOf('quick:怎么玩')));
 
     expect(askAssistant).toHaveBeenCalledOnce();
-    expect(result.current.keyOf('quick:怎么玩')).toMatchObject({ loading: true, disabled: false });
-    expect(result.current.keyOf('send')).toMatchObject({ loading: false, disabled: true });
-    expect(result.current.keyOf('quick:别的')).toMatchObject({ loading: false, disabled: true });
+    expect(lookOf(result.current, 'quick:怎么玩')).toBe(KeyLook.busy);
+    expect(lookOf(result.current, 'send')).toBe(KeyLook.held);
+    expect(lookOf(result.current, 'quick:别的')).toBe(KeyLook.held);
   });
 });

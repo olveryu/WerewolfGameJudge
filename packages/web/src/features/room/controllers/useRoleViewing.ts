@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { toast } from '@/components/AppToaster';
+import type { KeyGroup } from '@/components/keyGroup';
 import { log } from '@/utils/logger';
 
 import type { RevealEntrance } from '../components/identityReveal/IdentityRevealDialog';
@@ -25,8 +26,11 @@ export interface RoleViewingOptions {
   readonly identityKey: string | number | null;
   /** Whether the server already records a view for the effective seat. */
   readonly hasViewed: boolean;
-  /** Shared command lock; acknowledgement must wait for any active room operation. */
-  readonly isSubmitting: boolean;
+  /**
+   * The room's key group (`useReadyRoomSession` `commands`): the acknowledgement waits while any
+   * room command is in flight. Opening the card submits nothing and never waits.
+   */
+  readonly commands: KeyGroup;
   /**
    * Submit `role.viewed` for the effective seat; resolves true only on a
    * committed success. Failures are presented by the submission itself
@@ -68,9 +72,10 @@ export function useRoleViewing({
   effectiveSeat,
   identityKey,
   hasViewed,
-  isSubmitting,
+  commands,
   submitViewed,
 }: RoleViewingOptions): RoleViewing {
+  const isSubmitting = commands.flight.inFlight;
   const scopeKey = `${effectiveSeat ?? '-'}/${identityKey ?? '-'}`;
   const [view, setView] = useState<ViewState>({
     scopeKey,
@@ -132,7 +137,7 @@ export function useRoleViewing({
     }
     // A second tap while the card is open or the confirmation is in flight
     // is the same request already being served; it is not an error.
-    if (isOpen || isPending || isSubmitting) return;
+    if (isOpen || isPending) return;
     // The view-identity action declared its question and the viewer agreed; an identity that
     // changed while the question was open is not the one they agreed to see.
     if (latestScope.current !== scopeKey) {
@@ -144,7 +149,7 @@ export function useRoleViewing({
       isOpen: true,
       entrance: hasViewed ? 'review' : 'first',
     }));
-  }, [effectiveSeat, hasViewed, identityKey, isOpen, isPending, isSubmitting, scopeKey]);
+  }, [effectiveSeat, hasViewed, identityKey, isOpen, isPending, scopeKey]);
 
   return {
     isOpen,

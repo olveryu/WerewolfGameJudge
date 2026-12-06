@@ -6,12 +6,23 @@ import {
 } from '@game-judge/game-engine/games/secrethitler/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render as renderUi,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
 
+import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPress';
 import { BoardStatusPreview } from '@/test-utils/boardStatus';
 import { createFakeBgm } from '@/test-utils/fakeBgm';
+import { roomKeyState } from '@/test-utils/keyGroup';
+import { liveKeyGroupWrapper } from '@/test-utils/keyGroup';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
 import {
   buildSecrethitlerPhaseStates,
@@ -41,6 +52,11 @@ import {
   SecrethitlerPublicResult,
   SecrethitlerRoomScreen,
 } from '../SecrethitlerRoomScreen';
+
+/** The room's key group as `RoomShell` provides it; a test moves it into flight and rerenders. */
+const roomFlight: KeyGroupFlight = IDLE_KEY_GROUP_FLIGHT;
+const RoomKeys = liveKeyGroupWrapper(() => roomFlight, '房间');
+const render = (ui: ReactElement) => renderUi(ui, { wrapper: RoomKeys });
 
 vi.mock('@/contexts/AuthContext', () => ({
   useAuthContext: () => ({
@@ -114,8 +130,6 @@ it('shows public vote results without allowing dismissal or confirmation', () =>
     effectiveSeat: 0,
     controlledSeat: null,
     isHost: false,
-    isSubmitting: false,
-    pendingActionKey: null,
     submit,
   };
   const { rerender } = render(<SecrethitlerPublicResult screen={props} />);
@@ -205,8 +219,6 @@ it('shows the enacted policy image for chaos without revealing secret ballots', 
         effectiveSeat: 0,
         controlledSeat: null,
         isHost: false,
-        isSubmitting: false,
-        pendingActionKey: null,
         submit: vi.fn(async () => true),
       }}
     />,
@@ -261,8 +273,6 @@ it('lets the overdue Secret Hitler host retry public-result settlement', () => {
     effectiveSeat: 0,
     controlledSeat: null,
     isHost: true,
-    isSubmitting: false,
-    pendingActionKey: null,
     submit,
   };
   const rendered = render(<SecrethitlerPublicResult screen={props} />);
@@ -290,8 +300,6 @@ it('shows a pending private investigation only to its president until explicit a
   const props = {
     viewModel: getSecrethitlerViewModel(state, seat),
     controlledSeat: seat,
-    isSubmitting: false,
-    pendingActionKey: null,
     submit,
   };
   const { rerender } = render(<SecrethitlerInvestigationResult screen={props} />);
@@ -336,7 +344,6 @@ it('allows assigning roles when every occupied seat is a bot', () => {
   const denied = { isAllowed: false, reason: null } as const;
   const panel = createSecrethitlerHostManagement({
     state,
-    flight: { isSubmitting: false, pendingActionKey: null },
     submit: vi.fn(async () => true),
     onMusicSettings: vi.fn(),
     capabilities: {
@@ -347,7 +354,7 @@ it('allows assigning roles when every occupied seat is a bot', () => {
     },
   });
   const assignAction = panel.actions.find((action) => action.label === '分配角色');
-  expect(assignAction?.state.kind).toBe('ready');
+  expect(roomKeyState(assignAction)?.kind).toBe('ready');
 });
 
 it.each(['lobby', 'viewing'] as const)('hides the match summary during %s', (phase) => {
@@ -397,7 +404,6 @@ it('uses electronic first-night guidance without manual progression controls', (
   const denied = { isAllowed: false, reason: null } as const;
   const panel = createSecrethitlerHostManagement({
     state,
-    flight: { isSubmitting: false, pendingActionKey: null },
     submit: vi.fn(async () => true),
     onMusicSettings: vi.fn(),
     capabilities: {

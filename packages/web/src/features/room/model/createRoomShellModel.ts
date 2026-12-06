@@ -113,6 +113,7 @@ export function createRoomShellModel(
     assertBottomActionsOutsideHostTask(hostTaskView.body, input.playerActions);
   return {
     roomCode: input.roomCode,
+    commands: input.commands,
     gameType: input.gameType,
     viewer: input.viewer,
     phase: input.phase,

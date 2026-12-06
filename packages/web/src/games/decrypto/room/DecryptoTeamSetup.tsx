@@ -7,10 +7,11 @@ import { useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
+import { pressSubmitKey, useKeyGroupContext } from '@/components/keyGroup';
 import { PanelDialog } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
 import { Select } from '@/components/Select';
-import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { TESTIDS } from '@/testids';
 import IconSwapHorizontal from '~icons/ion/swap-horizontal';
 
@@ -38,8 +39,11 @@ function TeamMember({
   const [showMoveNotice, setShowMoveNotice] = useState(false);
   const nameId = useId();
   const moveNoticeId = useId();
-  const move = commandKeyPress(screen, DECRYPTO_ACTION_KEYS.teamMove(player.seat), (actionKey) =>
-    screen.submit('切换队伍', { type: 'decrypto.teams.move', seat: player.seat }, { actionKey }),
+  const move = commandSubmitKey(
+    DECRYPTO_ACTION_KEYS.teamMove(player.seat),
+    '切换队伍',
+    (actionKey) =>
+      screen.submit('切换队伍', { type: 'decrypto.teams.move', seat: player.seat }, { actionKey }),
   );
   return (
     <div
@@ -71,11 +75,10 @@ function TeamMember({
             variant="plain"
             label={`将 ${seatLabel(player)} 移到另一队`}
             icon={<IconSwapHorizontal aria-hidden />}
-            {...move}
             // A team at its minimum keeps the key focusable: its press says why it cannot move.
+            {...(canMove ? { submit: move } : { onClick: () => setShowMoveNotice(true) })}
             aria-disabled={!canMove || undefined}
             aria-describedby={!canMove ? moveNoticeId : undefined}
-            onClick={canMove ? move.onClick : () => setShowMoveNotice(true)}
           />
         </span>
       )}
@@ -105,13 +108,14 @@ function TeamColumn({
 }) {
   const phase = screen.state.phase;
   const fieldId = useId();
+  const commands = useKeyGroupContext('解码战出题人');
   if (phase.kind !== 'teams') return null;
   const members = screen.viewModel.seats.filter((seat) => phase.assignments[seat.seat] === team);
   const encryptor = members.find((seat) => seat.seat === phase.encryptors[team]);
   const isFixed = screen.state.config.encryptorMode === 'fixed';
   const encryptorKey = DECRYPTO_ACTION_KEYS.encryptor(team);
   const pickEncryptor = (seat: number) =>
-    commandKeyPress(screen, encryptorKey, (actionKey) =>
+    commandSubmitKey(encryptorKey, '选择出题人', (actionKey) =>
       screen.submit('选择出题人', { type: 'decrypto.teams.encryptor', team, seat }, { actionKey }),
     );
   return (
@@ -132,9 +136,11 @@ function TeamColumn({
             data-testid={TESTIDS.decryptoEncryptorSelect(team)}
             value={phase.encryptors[team] ?? ''}
             // A field has no busy state: it is held while any command runs, its own included.
-            disabled={!screen.isHost || screen.isSubmitting}
+            disabled={!screen.isHost || commands.flight.inFlight}
             title={encryptor === undefined ? '待选择' : seatLabel(encryptor)}
-            onChange={(event) => pickEncryptor(Number(event.target.value)).onClick()}
+            onChange={(event) =>
+              pressSubmitKey(commands, pickEncryptor(Number(event.target.value)))
+            }
           >
             <option value="" disabled>
               选择出题人
@@ -174,8 +180,10 @@ export function DecryptoTeamSetup({ screen }: { readonly screen: DecryptoRoomScr
   const missingEncryptor =
     screen.state.config.encryptorMode === 'fixed' &&
     DECRYPTO_TEAMS.some((team) => phase.encryptors[team] === null);
-  const confirmTeams = commandKeyPress(screen, DECRYPTO_ACTION_KEYS.teamsConfirm, (actionKey) =>
-    screen.submit('确认分队', { type: 'decrypto.teams.confirm' }, { actionKey }),
+  const confirmTeams = commandSubmitKey(
+    DECRYPTO_ACTION_KEYS.teamsConfirm,
+    '确认分队',
+    (actionKey) => screen.submit('确认分队', { type: 'decrypto.teams.confirm' }, { actionKey }),
   );
   return (
     <PanelDialog
@@ -189,8 +197,11 @@ export function DecryptoTeamSetup({ screen }: { readonly screen: DecryptoRoomScr
           <>
             <Button
               variant="secondary"
-              {...commandKeyPress(screen, DECRYPTO_ACTION_KEYS.teamsRandomize, (actionKey) =>
-                screen.submit('随机分队', { type: 'decrypto.teams.randomize' }, { actionKey }),
+              submit={commandSubmitKey(
+                DECRYPTO_ACTION_KEYS.teamsRandomize,
+                '随机分队',
+                (actionKey) =>
+                  screen.submit('随机分队', { type: 'decrypto.teams.randomize' }, { actionKey }),
               )}
             >
               重新随机
@@ -198,10 +209,8 @@ export function DecryptoTeamSetup({ screen }: { readonly screen: DecryptoRoomScr
             <Button
               autoFocus
               data-testid={TESTIDS.decryptoConfirmTeams}
-              {...confirmTeams}
-              disabled={
-                blueCount < 2 || purpleCount < 2 || missingEncryptor || confirmTeams.disabled
-              }
+              submit={confirmTeams}
+              disabled={blueCount < 2 || purpleCount < 2 || missingEncryptor}
             >
               确认分队
             </Button>

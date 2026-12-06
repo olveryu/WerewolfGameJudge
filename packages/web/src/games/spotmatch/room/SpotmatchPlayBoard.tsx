@@ -2,9 +2,10 @@ import {
   SPOTMATCH_SUCCESS_PAUSE_MS,
   type SpotmatchCard,
 } from '@game-judge/game-engine/games/spotmatch/public';
-import { useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
 
-import { busyKeyAttributes, type KeyPress } from '@/components/keyPress';
+import { useKeyPressAttributes } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import type { RoomStageHudRenderer } from '@/features/room/components/RoomStageHud';
 import { RoomStagePanel } from '@/features/room/components/RoomStagePanel';
 import { usePrefersReducedMotion } from '@/scene/usePrefersReducedMotion';
@@ -27,8 +28,8 @@ interface SpotmatchPlayBoardProps {
   readonly playedCard: SpotmatchCard | null;
   readonly isOwnSuccess: boolean;
   readonly feedback: SpotmatchBoardFeedback;
-  /** A symbol's key, bound to the claim command it submits (commandKeyPress). */
-  readonly symbolKey: (symbolId: number) => KeyPress;
+  /** A symbol's key, bound to the claim command it submits (commandSubmitKey). */
+  readonly symbolKey: (symbolId: number) => SubmitKey;
   readonly disabled: boolean;
   readonly wrongSymbol: number | null;
   readonly matchedSymbol: number | null;
@@ -155,7 +156,7 @@ function SymbolCard({
   matchedSymbol,
 }: {
   readonly card: SpotmatchCard;
-  readonly symbolKey: ((symbolId: number) => KeyPress) | null;
+  readonly symbolKey: ((symbolId: number) => SubmitKey) | null;
   readonly disabled: boolean;
   readonly kind: 'central' | 'own' | 'effect';
   readonly wrongSymbol: number | null;
@@ -209,31 +210,66 @@ function SymbolCard({
               </span>
             );
           }
-          const press = symbolKey(symbolId);
-          const busy = busyKeyAttributes({
-            loading: press.loading,
-            onClick: press.onClick,
-            ariaBusy: undefined,
-            ariaDisabled: undefined,
-          });
           return (
-            <button
+            <SpotmatchSymbolKey
               key={symbolId}
-              type="button"
+              submit={symbolKey(symbolId)}
+              symbolId={symbolId}
+              name={symbol.name}
               className={className}
-              style={style}
-              data-testid={TESTIDS.spotmatchSymbol(symbolId)}
-              aria-label={symbol.name}
-              data-symbol-id={symbolId}
-              disabled={disabled || press.disabled}
-              aria-busy={busy.ariaBusy}
-              aria-disabled={busy.ariaDisabled}
-              onClick={busy.onClick}
+              position={style}
+              disabled={disabled}
             >
               {art}
-            </button>
+            </SpotmatchSymbolKey>
           );
         })}
     </div>
+  );
+}
+
+/** A symbol on a card the viewer can claim: a submit key over the symbol's art. */
+function SpotmatchSymbolKey({
+  submit,
+  symbolId,
+  name,
+  className,
+  position,
+  disabled,
+  children,
+}: {
+  readonly submit: SubmitKey;
+  readonly symbolId: number;
+  readonly name: string;
+  readonly className: string;
+  /** Where the symbol sits on its card, in percent of the card (the layout's left/top). */
+  readonly position: { readonly left: string; readonly top: string };
+  readonly disabled: boolean;
+  readonly children: ReactNode;
+}) {
+  const press = useKeyPressAttributes({
+    submit,
+    look: undefined,
+    onClick: undefined,
+    viaForm: false,
+    disabled,
+    ariaBusy: undefined,
+    ariaDisabled: undefined,
+  });
+  return (
+    <button
+      type="button"
+      className={className}
+      style={position}
+      data-testid={TESTIDS.spotmatchSymbol(symbolId)}
+      aria-label={name}
+      data-symbol-id={symbolId}
+      disabled={press.disabled}
+      aria-busy={press.ariaBusy}
+      aria-disabled={press.ariaDisabled}
+      onClick={press.onClick}
+    >
+      {children}
+    </button>
   );
 }

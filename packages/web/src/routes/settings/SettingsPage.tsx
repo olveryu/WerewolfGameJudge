@@ -19,7 +19,8 @@ import { pickHandDrawnAvatarUrls } from '@/components/avatar/avatarSources';
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { IconButton } from '@/components/IconButton';
-import { confirmFirst, type KeyPress } from '@/components/keyPress';
+import { KeyGroupProvider, pressSubmitKey, useKeyGroup } from '@/components/keyGroup';
+import { keyLookOf, type KeySpec, type SubmitKey } from '@/components/keyPress';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { packBadgeText } from '@/components/packBadgeCount';
 import { Pressable } from '@/components/Pressable';
@@ -28,7 +29,6 @@ import { Spinner } from '@/components/Spinner';
 import { Switch } from '@/components/Switch';
 import { SegmentedChoice, TabList, TabPanel, Tabs } from '@/components/Tabs';
 import { TextField } from '@/components/TextField';
-import { useKeyGroup } from '@/components/useKeyGroup';
 import { DEVELOPER_WECHAT_ID } from '@/config/announcements';
 import { APP_VERSION } from '@/config/version';
 import { useAuthContext, type User } from '@/contexts/AuthContext';
@@ -93,6 +93,10 @@ import { GrowthXpBar, UnlocksEntry } from './GrowthSection';
 const settingsLog = createLogger('Settings');
 /** The account card's requests: one at a time (useKeyGroup). */
 type AccountKey = 'name' | 'bindExisting' | 'bindNew' | 'bindEmail' | 'switch' | 'logOut';
+
+function accountKey(key: AccountKey, label: string, action: () => Promise<unknown>): SubmitKey {
+  return { key, label, action };
+}
 const MIN_PASSWORD_LENGTH = 6;
 const FRAME_RATE_OPTIONS = [
   { value: '60', label: '60 帧', frameRate: 60 },
@@ -138,8 +142,8 @@ function LinkEntry({ to, ...body }: EntryBodyProps & { readonly to: string }) {
 }
 
 interface ActionEntryProps extends EntryBodyProps {
-  /** The row's key in the account group (keyPress.ts); a sync row is only held by the group. */
-  readonly press: KeyPress;
+  /** The row's key: a submit key of the account group, or an open key. */
+  readonly press: KeySpec;
   /** `danger` paints the row in the error colour (sign out). */
   readonly tone?: 'danger';
 }
@@ -207,7 +211,7 @@ function ChangePasswordForm({ onDone }: { onDone: () => void }) {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const keys = useKeyGroup<'change'>('修改密码');
+  const keys = useKeyGroup('修改密码');
 
   const submit = async () => {
     if (!oldPassword) return setError('请输入旧密码');
@@ -224,43 +228,45 @@ function ChangePasswordForm({ onDone }: { onDone: () => void }) {
       setError(getUserFacingMessage(caught));
     }
   };
-  const form = keys.form('change', '确认修改', submit);
+  const changeKey: SubmitKey = { key: 'change', label: '确认修改', action: submit };
 
   return (
-    <form className="settings-form" onSubmit={form.onSubmit}>
-      <DraftFieldset label="修改密码" held={keys.held}>
-        <TextField
-          type="password"
-          placeholder="旧密码"
-          autoComplete="current-password"
-          value={oldPassword}
-          onChange={(event) => setOldPassword(event.target.value)}
-        />
-        <TextField
-          type="password"
-          placeholder="新密码（至少 6 位）"
-          autoComplete="new-password"
-          value={newPassword}
-          onChange={(event) => setNewPassword(event.target.value)}
-        />
-        <TextField
-          type="password"
-          placeholder="确认新密码"
-          autoComplete="new-password"
-          value={confirmPassword}
-          onChange={(event) => setConfirmPassword(event.target.value)}
-        />
-      </DraftFieldset>
-      {error && <p className="settings-error">{error}</p>}
-      <div className="settings-row-actions">
-        <Button variant="secondary" {...keys.step(onDone)}>
-          取消
-        </Button>
-        <Button type="submit" {...form.state}>
-          确认修改
-        </Button>
-      </div>
-    </form>
+    <KeyGroupProvider group={keys}>
+      <form className="settings-form" onSubmit={keys.form(changeKey).onSubmit}>
+        <DraftFieldset label="修改密码">
+          <TextField
+            type="password"
+            placeholder="旧密码"
+            autoComplete="current-password"
+            value={oldPassword}
+            onChange={(event) => setOldPassword(event.target.value)}
+          />
+          <TextField
+            type="password"
+            placeholder="新密码（至少 6 位）"
+            autoComplete="new-password"
+            value={newPassword}
+            onChange={(event) => setNewPassword(event.target.value)}
+          />
+          <TextField
+            type="password"
+            placeholder="确认新密码"
+            autoComplete="new-password"
+            value={confirmPassword}
+            onChange={(event) => setConfirmPassword(event.target.value)}
+          />
+        </DraftFieldset>
+        {error && <p className="settings-error">{error}</p>}
+        <div className="settings-row-actions">
+          <Button variant="secondary" {...keys.draft(onDone)}>
+            取消
+          </Button>
+          <Button type="submit" submit={changeKey}>
+            确认修改
+          </Button>
+        </div>
+      </form>
+    </KeyGroupProvider>
   );
 }
 
@@ -286,7 +292,7 @@ function AccountSection({ user }: { user: User }) {
   const activeRoom = useActiveRoomAccount();
   const isInRoom = activeRoom.phase !== 'idle';
   const { canSwitchAccount } = activeRoom;
-  const keys = useKeyGroup<AccountKey>('账户');
+  const keys = useKeyGroup('账户');
 
   /** Pushes a saved profile change into the active room; warns and returns false on failure. */
   const syncRoomProfile = async (patch: RoomProfilePatch) => {
@@ -328,12 +334,15 @@ function AccountSection({ user }: { user: User }) {
   };
 
   // The name key opens the prompt; once confirmed, the request runs on that key.
-  const nameKey = keys.state('name');
   const editName = () => {
     showPrompt('修改昵称', {
       placeholder: '请输入昵称',
       defaultValue: user.displayName ?? '',
-      onConfirm: (value) => keys.key('name', '修改昵称', () => saveName(value)).onClick(),
+      onConfirm: (value) =>
+        pressSubmitKey(
+          keys,
+          accountKey('name', '修改昵称', () => saveName(value)),
+        ),
     });
   };
 
@@ -349,7 +358,7 @@ function AccountSection({ user }: { user: User }) {
     });
 
   /** Switching while seated leaves the seat first, so the room never keeps the old account seated. */
-  const switchKey = keys.key('switch', '切换账号', async () => {
+  const switchWork = async () => {
     try {
       if (activeRoom.phase !== 'idle' && activeRoom.isSeated) {
         const result = await activeRoom.leaveSeat();
@@ -377,13 +386,15 @@ function AccountSection({ user }: { user: User }) {
       });
       showErrorToast('切换失败', getUserFacingMessage(error));
     }
-  });
+  };
   // A guest confirms losing the anonymous data first; the switch then runs on the row's key.
-  const switchAccountKey = user.isAnonymous
-    ? confirmFirst(switchKey, (confirmed) =>
-        showDestructiveAlert('切换账号', '匿名数据将无法恢复，确定切换账号？', '切换', confirmed),
-      )
-    : switchKey;
+  const switchAccountKey: SubmitKey = {
+    ...accountKey('switch', '切换账号', switchWork),
+    ...(user.isAnonymous && {
+      ask: (run: () => void) =>
+        showDestructiveAlert('切换账号', '匿名数据将无法恢复，确定切换账号？', '切换', run),
+    }),
+  };
 
   const logOut = async () => {
     try {
@@ -408,7 +419,7 @@ function AccountSection({ user }: { user: User }) {
     showBindEmail || showMiniProgramBind || !!user.email || showSwitchAccount || showLogOut;
 
   return (
-    <>
+    <KeyGroupProvider group={keys}>
       <section className="settings-card" aria-label="个人资料">
         <ResidentSceneLayer hostRef={sceneHostRef} />
         <div className="settings-profile">
@@ -435,7 +446,7 @@ function AccountSection({ user }: { user: User }) {
               <span className="settings-name">匿名用户</span>
             ) : (
               <span className="settings-name-row">
-                <Pressable {...nameKey} onClick={editName}>
+                <Pressable look={keyLookOf(keys.flight, 'name')} onClick={editName}>
                   <span className="settings-name">
                     {user.displayName === null ? (
                       '点击设置名字'
@@ -517,15 +528,21 @@ function AccountSection({ user }: { user: User }) {
                   icon={<IconLinkOutline aria-hidden />}
                   label="绑定已有账号"
                   hint="输入之前注册的邮箱和密码，恢复昵称、头像等数据"
-                  press={keys.key('bindExisting', '绑定已有账号', () =>
-                    bindEmail('绑定已有账号', '绑定', true),
-                  )}
+                  press={{
+                    submit: accountKey('bindExisting', '绑定已有账号', () =>
+                      bindEmail('绑定已有账号', '绑定', true),
+                    ),
+                  }}
                 />
                 <ActionEntry
                   icon={<IconMailOutline aria-hidden />}
                   label="注册新邮箱"
                   hint="绑定后可在网页端登录，数据不丢失"
-                  press={keys.key('bindNew', '注册新邮箱', () => bindEmail('注册新邮箱', '注册'))}
+                  press={{
+                    submit: accountKey('bindNew', '注册新邮箱', () =>
+                      bindEmail('注册新邮箱', '注册'),
+                    ),
+                  }}
                 />
               </>
             )}
@@ -533,7 +550,9 @@ function AccountSection({ user }: { user: User }) {
               <ActionEntry
                 icon={<IconMailOutline aria-hidden />}
                 label="绑定邮箱"
-                press={keys.key('bindEmail', '绑定邮箱', () => bindEmail('绑定邮箱', '绑定'))}
+                press={{
+                  submit: accountKey('bindEmail', '绑定邮箱', () => bindEmail('绑定邮箱', '绑定')),
+                }}
               />
             )}
             {user.email &&
@@ -543,14 +562,14 @@ function AccountSection({ user }: { user: User }) {
                 <ActionEntry
                   icon={<IconKeyOutline aria-hidden />}
                   label="修改密码"
-                  press={keys.step(() => setIsChangingPassword(true))}
+                  press={keys.draft(() => setIsChangingPassword(true))}
                 />
               ))}
             {showSwitchAccount && (
               <ActionEntry
                 icon={<IconSwapHorizontalOutline aria-hidden />}
                 label="切换账号"
-                press={switchAccountKey}
+                press={{ submit: switchAccountKey }}
               />
             )}
             {showLogOut && (
@@ -558,13 +577,13 @@ function AccountSection({ user }: { user: User }) {
                 icon={<IconLogOutOutline aria-hidden />}
                 label="登出"
                 tone="danger"
-                press={keys.key('logOut', '登出', logOut)}
+                press={{ submit: accountKey('logOut', '登出', logOut) }}
               />
             )}
           </div>
         </section>
       )}
-    </>
+    </KeyGroupProvider>
   );
 }
 
@@ -626,7 +645,7 @@ function DisplaySection() {
 }
 
 function AboutSection() {
-  const keys = useKeyGroup<'copy'>('关于');
+  const keys = useKeyGroup('关于');
   const copyWechat = async () => {
     try {
       await navigator.clipboard.writeText(DEVELOPER_WECHAT_ID);
@@ -636,27 +655,29 @@ function AboutSection() {
     }
   };
   return (
-    <section className="settings-card">
-      <h2 className="settings-card-title">
-        <IconInformationCircleOutline aria-hidden /> 关于
-      </h2>
-      <div className="settings-row">
-        <span className="settings-row-hint">版本</span>
-        <span>{APP_VERSION}</span>
-      </div>
-      <div className="settings-row">
-        <span className="settings-row-hint">联系微信</span>
-        <span className="settings-copy">
-          {DEVELOPER_WECHAT_ID}
-          <IconButton
-            variant="plain"
-            label="复制微信号"
-            icon={<IconCopyOutline aria-hidden />}
-            {...keys.key('copy', '复制微信号', copyWechat)}
-          />
-        </span>
-      </div>
-    </section>
+    <KeyGroupProvider group={keys}>
+      <section className="settings-card">
+        <h2 className="settings-card-title">
+          <IconInformationCircleOutline aria-hidden /> 关于
+        </h2>
+        <div className="settings-row">
+          <span className="settings-row-hint">版本</span>
+          <span>{APP_VERSION}</span>
+        </div>
+        <div className="settings-row">
+          <span className="settings-row-hint">联系微信</span>
+          <span className="settings-copy">
+            {DEVELOPER_WECHAT_ID}
+            <IconButton
+              variant="plain"
+              label="复制微信号"
+              icon={<IconCopyOutline aria-hidden />}
+              submit={{ key: 'copy', label: '复制微信号', action: copyWechat }}
+            />
+          </span>
+        </div>
+      </section>
+    </KeyGroupProvider>
   );
 }
 

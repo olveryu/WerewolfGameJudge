@@ -1,8 +1,8 @@
 /** DialogKeys: a dialog's last row — the quiet way out first, the one filled step last. */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { FormEvent } from 'react';
 
-import { type DialogKey, DialogKeys, type DialogKeysSpec, submitDialogKey } from '../DialogKeys';
+import { type DialogKey, DialogKeys, type DialogKeysSpec } from '../DialogKeys';
+import { KeyGroupProvider, useKeyGroup } from '../keyGroup';
 
 const { warn } = vi.hoisted(() => ({ warn: vi.fn() }));
 vi.mock('@/utils/logger', async (importOriginal) => {
@@ -67,7 +67,7 @@ describe('DialogKeys', () => {
     expect(keyRow()).toHaveAttribute('data-layout', 'quiet');
   });
 
-  it('holds the other key while a press runs, then releases it', async () => {
+  it('draws a submit key busy from its group while a dismiss (an open key) stays pressable', async () => {
     let settle: () => void = () => undefined;
     const onConfirm = vi.fn(
       () =>
@@ -75,88 +75,104 @@ describe('DialogKeys', () => {
           settle = resolve;
         }),
     );
-    render(
-      <DialogKeys
-        keys={{
-          kind: 'confirm',
-          size: 'md',
-          dismiss: { label: '取消', onPress: vi.fn() },
-          confirm: { label: '确定', onPress: onConfirm },
-        }}
-      />,
-    );
+    const onDismiss = vi.fn();
+    function Row() {
+      const keys = useKeyGroup('测试组');
+      return (
+        <KeyGroupProvider group={keys}>
+          <DialogKeys
+            keys={{
+              kind: 'confirm',
+              size: 'md',
+              dismiss: { label: '取消', onPress: onDismiss },
+              confirm: {
+                label: '确定',
+                submit: { key: 'confirm', label: '确定', action: onConfirm },
+              },
+            }}
+          />
+        </KeyGroupProvider>
+      );
+    }
+    render(<Row />);
     fireEvent.click(screen.getByRole('button', { name: '确定' }));
-    expect(screen.getByRole('button', { name: '取消' })).toBeDisabled();
     // The pressed key stays focusable and busy; a second press is swallowed.
     const confirm = screen.getByRole('button', { name: '确定' });
     expect(confirm).toBeEnabled();
     expect(confirm).toHaveAttribute('aria-busy', 'true');
     fireEvent.click(confirm);
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    expect(onDismiss).toHaveBeenCalledOnce();
     await act(async () => settle());
-    expect(screen.getByRole('button', { name: '取消' })).toBeEnabled();
+    expect(confirm).not.toHaveAttribute('aria-busy');
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
-  it('logs a rejected press and keeps the keys usable for a retry', async () => {
+  it('logs a rejected press with its group and keeps the key usable for a retry', async () => {
     const failure = new Error('network');
-    render(
-      <DialogKeys
-        keys={{
-          kind: 'confirm',
-          size: 'md',
-          confirm: { label: '提交', onPress: () => Promise.reject(failure) },
-        }}
-      />,
-    );
+    function Row() {
+      const keys = useKeyGroup('测试组');
+      return (
+        <KeyGroupProvider group={keys}>
+          <DialogKeys
+            keys={{
+              kind: 'confirm',
+              size: 'md',
+              confirm: {
+                label: '提交',
+                submit: { key: 'submit', label: '提交', action: () => Promise.reject(failure) },
+              },
+            }}
+          />
+        </KeyGroupProvider>
+      );
+    }
+    render(<Row />);
     fireEvent.click(screen.getByRole('button', { name: '提交' }));
     await waitFor(() =>
       expect(warn).toHaveBeenCalledWith(
         expect.any(String),
-        expect.objectContaining({ scope: 'DialogKeys', label: '提交', error: failure }),
+        expect.objectContaining({ scope: '测试组', label: '提交', error: failure }),
       ),
     );
-    expect(screen.getByRole('button', { name: '提交' })).toBeEnabled();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: '提交' })).not.toHaveAttribute('aria-busy'),
+    );
   });
 
-  it('submits its form through a submit key, which stays focusable while the form sends', () => {
-    const onSubmit = vi.fn((event: FormEvent) => event.preventDefault());
-    const view = render(
-      <>
-        <form id="sample-form" onSubmit={onSubmit} />
-        <DialogKeys
-          keys={{
-            kind: 'submit',
-            size: 'md',
-            submit: {
-              label: '提交',
-              ...submitDialogKey('sample-form', { loading: false, disabled: false }),
-            },
-          }}
-        />
-      </>,
+  it('submits its form through a submit key, which stays focusable while the form sends', async () => {
+    let settle: () => void = () => undefined;
+    const send = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          settle = resolve;
+        }),
     );
+    function Form() {
+      const keys = useKeyGroup('表单');
+      const submit = { key: 'send', label: '提交', action: send };
+      return (
+        <KeyGroupProvider group={keys}>
+          <form id="sample-form" {...keys.form(submit)} />
+          <DialogKeys
+            keys={{
+              kind: 'submit',
+              size: 'md',
+              submit: { label: '提交', form: 'sample-form', submit },
+            }}
+          />
+        </KeyGroupProvider>
+      );
+    }
+    render(<Form />);
     fireEvent.click(screen.getByRole('button', { name: '提交' }));
-    expect(onSubmit).toHaveBeenCalledTimes(1);
-    view.rerender(
-      <>
-        <form id="sample-form" onSubmit={onSubmit} />
-        <DialogKeys
-          keys={{
-            kind: 'submit',
-            size: 'md',
-            submit: {
-              label: '提交',
-              ...submitDialogKey('sample-form', { loading: true, disabled: false }),
-            },
-          }}
-        />
-      </>,
-    );
+    expect(send).toHaveBeenCalledTimes(1);
     const busy = screen.getByRole('button', { name: '提交' });
     expect(busy).toHaveAttribute('aria-busy', 'true');
     expect(busy).not.toBeDisabled();
     fireEvent.click(busy);
-    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(1);
+    await act(async () => settle());
   });
 
   it('cannot be written without a key, nor with a confirm on a dismiss-only row', () => {

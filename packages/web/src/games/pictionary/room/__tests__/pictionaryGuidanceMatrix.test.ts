@@ -29,6 +29,7 @@ import {
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
 import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
+import { testKeyGroup } from '@/test-utils/keyGroup';
 import { viewerFor } from '@/test-utils/roomViewer';
 
 import { pictionaryReview } from '../../review/pictionaryReview';
@@ -210,6 +211,7 @@ function bottomMessage(state: PictionaryState, audience: RoomViewerAudience): st
       ? null
       : { isEnabled: true, onPress: vi.fn() };
   const model = createPictionaryRoomShellModel({
+    commands: testKeyGroup(),
     roomCode: '2468',
     viewer,
     capabilities,

@@ -30,7 +30,6 @@ import { RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import { RoomShell } from '@/features/room/components/RoomShell';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
-import { viewActionState } from '@/features/room/model/RoomAction';
 import { buildGuideAction } from '@/features/room/model/roomGuideAction';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
@@ -130,7 +129,6 @@ function WerewolfRoomContent(
     closeSheriffVote,
     mvpSelection,
     closeMvpSelection,
-    isHostActionSubmitting,
     retrySettleKey,
     reviewAccess,
     boardNominations,
@@ -208,7 +206,7 @@ function WerewolfRoomContent(
                 category: 'resource',
                 icon: 'create-outline',
                 opensDialog: true,
-                state: viewActionState(() => setNominationEditorTitle(nominationLabel)),
+                press: { kind: 'open', onPress: () => setNominationEditorTitle(nominationLabel) },
               },
               ...(nominationCount === 0
                 ? []
@@ -219,7 +217,10 @@ function WerewolfRoomContent(
                       category: 'resource' as const,
                       icon: 'eye-outline' as const,
                       opensDialog: true,
-                      state: viewActionState(() => setIsNominationListOpen(true)),
+                      press: {
+                        kind: 'open' as const,
+                        onPress: () => setIsNominationListOpen(true),
+                      },
                     },
                   ]),
             ]
@@ -238,7 +239,10 @@ function WerewolfRoomContent(
                   category: 'resource' as const,
                   icon: 'bulb-outline' as const,
                   opensDialog: true,
-                  state: viewActionState(() => setStrategyBoardName(matchedStrategyName)),
+                  press: {
+                    kind: 'open' as const,
+                    onPress: () => setStrategyBoardName(matchedStrategyName),
+                  },
                 },
               ]),
           ...(canOpenNotepad
@@ -250,7 +254,7 @@ function WerewolfRoomContent(
                   icon: 'document-text-outline' as const,
                   testID: TESTIDS.werewolfNotepadButton,
                   opensDialog: true,
-                  state: viewActionState(() => setIsNotepadOpen(true)),
+                  press: { kind: 'open' as const, onPress: () => setIsNotepadOpen(true) },
                 },
               ]
             : []),
@@ -306,11 +310,7 @@ function WerewolfRoomContent(
       profileDetailsRenderer={renderProfileDetails}
       gameOverlays={
         <>
-          <MvpSelectionModal
-            selection={mvpSelection}
-            isSubmitting={isHostActionSubmitting}
-            onClose={closeMvpSelection}
-          />
+          <MvpSelectionModal selection={mvpSelection} onClose={closeMvpSelection} />
           <SheriffElectionDialog
             model={isSheriffDetailsVisible ? sheriffElectionPanel : null}
             onClose={closeSheriffDetails}
@@ -361,8 +361,7 @@ function WerewolfRoomContent(
               onExitComplete={reviewGrant.onExitComplete}
               seats={reviewAccess.grantSeats}
               currentAllowedSeats={state.nightReviewAllowedSeats ?? []}
-              isSubmitting={isHostActionSubmitting}
-              onConfirm={reviewAccess.grantSeatsAccess}
+              confirmKey={reviewAccess.grantKey}
               onClose={reviewAccess.closeGrant}
             />
           )}

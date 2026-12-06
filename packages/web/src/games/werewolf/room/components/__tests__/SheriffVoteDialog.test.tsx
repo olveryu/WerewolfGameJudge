@@ -2,17 +2,24 @@
 
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
+import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPress';
 import { SheriffVoteDialog } from '@/games/werewolf/room/components/SheriffVoteDialog';
 import {
   sheriffActionKey,
   type SheriffElectionPanelModel,
 } from '@/games/werewolf/room/day/useSheriffElection';
+import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { TESTIDS } from '@/testids';
 
-import { createModel, IDLE_FLIGHT } from './sheriffElectionModel';
+import { createModel } from './sheriffElectionModel';
 
-function renderBallot(model: SheriffElectionPanelModel) {
-  return render(<SheriffVoteDialog model={model} onClose={vi.fn()} />);
+function renderBallot(
+  model: SheriffElectionPanelModel,
+  flight: KeyGroupFlight = IDLE_KEY_GROUP_FLIGHT,
+) {
+  return render(<SheriffVoteDialog model={model} onClose={vi.fn()} />, {
+    wrapper: keyGroupWrapper(flight),
+  });
 }
 
 describe('SheriffVoteDialog', () => {
@@ -79,7 +86,6 @@ describe('SheriffVoteDialog', () => {
         canVote: false,
         candidateOptions: [],
       },
-      IDLE_FLIGHT,
       5,
     );
     renderBallot(model);
@@ -106,7 +112,6 @@ describe('SheriffVoteDialog', () => {
         canVote: false,
         candidateOptions: [],
       },
-      IDLE_FLIGHT,
       0,
     );
     renderBallot(model);
@@ -116,28 +121,28 @@ describe('SheriffVoteDialog', () => {
   });
 
   it('keeps the pending ballot busy and focusable and holds the other ballots', () => {
-    const model = createModel(
-      {
-        phase: 'firstVote',
-        canVote: true,
-        canAdvance: true,
-        advanceLabel: '公布首轮结果',
-        // An open vote always has public candidate records (the view
-        // model only reports null records during registration); the ballot
-        // renders the projection, which fails fast on the inconsistent
-        // combination of an open vote with no records.
-        candidateRecords: {
-          registeredSeats: [0],
-          withdrawnSeats: [],
-          activeCandidateSeats: [0],
-        },
-        voteProgress: { submittedCount: 0, eligibleCount: 1, pendingSeats: [0] },
-        myBallot: { kind: 'notSubmitted' },
-        candidateOptions: [{ seat: 0, isSelected: false }],
+    const model = createModel({
+      phase: 'firstVote',
+      canVote: true,
+      canAdvance: true,
+      advanceLabel: '公布首轮结果',
+      // An open vote always has public candidate records (the view
+      // model only reports null records during registration); the ballot
+      // renders the projection, which fails fast on the inconsistent
+      // combination of an open vote with no records.
+      candidateRecords: {
+        registeredSeats: [0],
+        withdrawnSeats: [],
+        activeCandidateSeats: [0],
       },
-      { isSubmitting: true, pendingActionKey: sheriffActionKey({ kind: 'vote', targetSeat: 0 }) },
-    );
-    renderBallot(model);
+      voteProgress: { submittedCount: 0, eligibleCount: 1, pendingSeats: [0] },
+      myBallot: { kind: 'notSubmitted' },
+      candidateOptions: [{ seat: 0, isSelected: false }],
+    });
+    renderBallot(model, {
+      inFlight: true,
+      pendingKey: sheriffActionKey({ kind: 'vote', targetSeat: 0 }),
+    });
 
     const candidateButton = screen.getByTestId(TESTIDS.sheriffCandidateButton(0));
     const abstainButton = screen.getByTestId(TESTIDS.sheriffAbstainButton);

@@ -11,42 +11,35 @@
 
 import { TESTIDS } from '@/testids';
 
-import {
-  resolveCommandActionState,
-  type RoomActionConfirmation,
-  type RoomActionKind,
-  type RoomActionState,
-  type RoomHostAction,
-  viewActionState,
+import { commandSubmitKey } from './commandSubmitKey';
+import type {
+  RoomActionConfirmation,
+  RoomActionKind,
+  RoomHostAction,
+  RoomKeyPress,
 } from './RoomAction';
 import type { RoomHostMove, RoomHostTask, RoomHostTaskStep } from './RoomHostManagement';
 
-/**
- * The room's one command in flight (`useRoomCommandSubmission`), which every command key reads:
- * the key whose `actionKey` it is shows busy, the others are blocked (docs/DESIGN.md「按键」).
- */
-export interface RoomCommandFlight {
-  readonly isSubmitting: boolean;
-  readonly pendingActionKey: string | null;
-}
-
-/** A key that only opens a dialog or a page; it submits nothing, so no flight holds it. */
-interface ActionInput {
-  /** Runs the action; after the user confirms when the action declares a confirmation. */
-  readonly onPress: () => void;
+/** The game's own reason a key cannot be pressed now (seats not full, not all viewed). */
+interface ActionAvailability {
   readonly isEnabled?: boolean;
   readonly disabledReason?: string | null;
-  readonly opensDialog?: boolean;
 }
 
+/** An open key: it opens a dialog or a page and submits nothing, so it is always pressable. */
+type ActionInput = ActionAvailability & {
+  /** Opens it; after the user confirms when the action declares a confirmation. */
+  readonly onPress: () => void;
+  readonly opensDialog?: boolean;
+};
+
 /**
- * A key that submits a room command under its own key: `onPress` is handed the builder's key as
- * the `actionKey` it submits with (one source), and `flight` is the room's submission.
+ * A submit key: its press submits a room command under the builder's key, which `submit` is
+ * handed as the `actionKey` (one source, `commandSubmitKey`).
  */
-type CommandActionInput = Omit<ActionInput, 'onPress'> & {
+type CommandActionInput = ActionAvailability & {
   /** Submits with `{ actionKey }`; after the user confirms when the action declares a confirmation. */
-  readonly onPress: (actionKey: string) => void;
-  readonly flight: RoomCommandFlight;
+  readonly submit: (actionKey: string) => Promise<unknown>;
 };
 
 /** A non-destructive builder lets its caller declare the confirmation, if any. */
@@ -62,25 +55,20 @@ function buildAction(
   testID: string | undefined,
   input: ActionInput | CommandActionInput,
 ): RoomHostAction {
-  const blocked: RoomActionState | null =
-    input.isEnabled === false ? { kind: 'blocked', reason: input.disabledReason ?? null } : null;
-  // A command key hands its own key to `onPress` through the flight (resolveCommandActionState).
-  const state: RoomActionState =
-    'flight' in input
-      ? resolveCommandActionState({
-          key,
-          ...input.flight,
-          whenIdle: blocked ?? { kind: 'ready', onPress: input.onPress },
-        })
-      : (blocked ?? viewActionState(input.onPress));
+  const press: RoomKeyPress =
+    input.isEnabled === false
+      ? { kind: 'blocked', reason: input.disabledReason ?? null }
+      : 'submit' in input
+        ? { kind: 'submit', submit: commandSubmitKey(key, label, input.submit) }
+        : { kind: 'open', onPress: input.onPress };
   return {
     key,
     label,
     icon,
     ...kind,
     ...(testID === undefined ? {} : { testID }),
-    ...(input.opensDialog === true ? { opensDialog: true } : {}),
-    state,
+    ...('opensDialog' in input && input.opensDialog === true ? { opensDialog: true } : {}),
+    press,
   };
 }
 
@@ -98,58 +86,47 @@ export type RoomHostActionDescriptor = RoomActionKind & {
   readonly testID?: string;
 };
 
-/** Bind a descriptor to its press handler as an enabled action. */
+/** A game-specific open key: it opens a dialog or a panel and submits nothing. */
 export function buildEnabledHostAction(
   descriptor: RoomHostActionDescriptor,
   onPress: () => void,
 ): RoomHostAction {
-  return { ...descriptor, state: viewActionState(onPress) };
+  return { ...descriptor, press: { kind: 'open', onPress } };
 }
 
 /**
- * A game-specific command action: `onPress` is handed `descriptor.key` as the `actionKey` it
- * submits with (one source, so the submission always names this action), and the room's flight
- * decides whether it is busy (its own command), blocked (another) or ready.
+ * A game-specific submit key: `submit` is handed `descriptor.key` as the `actionKey` it submits
+ * with (one source, so the room's flight always names this action).
  */
 export function buildCommandHostAction(
   descriptor: RoomHostActionDescriptor,
-  flight: RoomCommandFlight,
-  onPress: (actionKey: string) => void,
+  submit: (actionKey: string) => Promise<unknown>,
 ): RoomHostAction {
   return {
     ...descriptor,
-    state: resolveCommandActionState({
-      key: descriptor.key,
-      ...flight,
-      whenIdle: { kind: 'ready', onPress },
-    }),
+    press: { kind: 'submit', submit: commandSubmitKey(descriptor.key, descriptor.label, submit) },
   };
 }
 
 /**
- * How a host key presses when that changes with the round: a plain view (it only opens a panel or
- * a dialog), or a room command submitted under the key's own action key — e.g. 昨夜信息, whose
- * reading is what confirms it until it has been read. The game declares which; the key's state
- * follows from `buildHostPressAction` alone.
+ * How a host key presses when that changes with the round: it opens a panel or a dialog
+ * (`open`), or it submits a room command under the key's own action key (`submit`) — e.g. 昨夜信息,
+ * whose reading is what confirms it until it has been read. The game declares which.
  */
 export type RoomHostPress =
-  | { readonly kind: 'view'; readonly onPress: () => void }
-  | {
-      readonly kind: 'command';
-      readonly flight: RoomCommandFlight;
-      readonly onPress: (actionKey: string) => void;
-    };
+  | { readonly kind: 'open'; readonly onPress: () => void }
+  | { readonly kind: 'submit'; readonly submit: (actionKey: string) => Promise<unknown> };
 
-/** Bind a descriptor to its declared press: a view is ready; a command reads the room's flight. */
+/** Bind a descriptor to its declared press. */
 export function buildHostPressAction(
   descriptor: RoomHostActionDescriptor,
   press: RoomHostPress,
 ): RoomHostAction {
   switch (press.kind) {
-    case 'view':
+    case 'open':
       return buildEnabledHostAction(descriptor, press.onPress);
-    case 'command':
-      return buildCommandHostAction(descriptor, press.flight, press.onPress);
+    case 'submit':
+      return buildCommandHostAction(descriptor, press.submit);
   }
 }
 

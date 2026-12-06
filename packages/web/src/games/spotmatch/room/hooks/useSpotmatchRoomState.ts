@@ -56,9 +56,6 @@ export interface SpotmatchRoomScreenState {
   readonly isHost: boolean;
   /** 平台单飞提交：座位动作由调用点显式传 `{ controlledSeat }`，房主命令不传。 */
   readonly submit: ReadyRoomSession<SpotmatchState, SpotmatchCommand>['submit'];
-  readonly isSubmitting: boolean;
-  /** 在途命令的 actionKey（commandKeyPress 据此区分 busy 键与被锁住的键）。 */
-  readonly pendingActionKey: string | null;
   readonly isShowingFinalSuccess: boolean;
   readonly session: SpotmatchRoomSession;
   /** 本局复盘弹窗、导出舞台与分享进度（平台 useRoomReview），放进房间 gameOverlays。 */
@@ -74,8 +71,10 @@ export function useSpotmatchRoomState(
   },
 ): SpotmatchRoomScreenState {
   const { session, room, entryController } = props;
-  const { user, state, revision, submit, isSubmitting, pendingActionKey, submitOperation } =
-    useReadyRoomSession(session, getSpotmatchRoomCommandFailureMessage);
+  const { user, state, revision, submit, commands, submitOperation } = useReadyRoomSession(
+    session,
+    getSpotmatchRoomCommandFailureMessage,
+  );
   const isHost = state.hostUserId === user.id;
   const mySeat = getSpotmatchUserSeat(state, user.id);
   const viewer: RoomViewer = { userId: user.id, isHost, seat: mySeat };
@@ -107,7 +106,7 @@ export function useSpotmatchRoomState(
     session,
     user,
     submitOperation,
-    submission: { isSubmitting, pendingActionKey },
+    commands,
     isSetup: isLobby,
     isHost,
     mySeat,
@@ -144,13 +143,13 @@ export function useSpotmatchRoomState(
     createSpotmatchHostManagement({
       state: presentationState,
       capabilities,
-      flight: { isSubmitting, pendingActionKey },
       isScorePause: successPaused,
       submit,
     });
 
   const shellModel: RoomShellModel = createSpotmatchRoomShellModel({
     roomCode: room.roomCode,
+    commands,
     viewer,
     capabilities,
     onBack: () => entryController.requestExit(capabilities.shouldConfirmExit),
@@ -163,7 +162,7 @@ export function useSpotmatchRoomState(
     state: presentationState,
     revision,
     controlledSeat,
-    seatsVisuallyDisabled: isSubmitting || seatController.isSubmitting,
+    seatsVisuallyDisabled: commands.flight.inFlight || seatController.isSubmitting,
     onSeatPress,
     onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
     seatController,
@@ -188,8 +187,6 @@ export function useSpotmatchRoomState(
     controlledSeat,
     isHost,
     submit,
-    isSubmitting,
-    pendingActionKey,
     isShowingFinalSuccess,
     session,
     reviewOverlay: review.overlay,

@@ -10,7 +10,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/Button';
-import { confirmFirst } from '@/components/keyPress';
 import { GalleryAlbumHeading } from '@/features/room/components/GalleryAlbumHeading';
 import { GalleryAlbumStage } from '@/features/room/components/GalleryAlbumStage';
 import { GalleryPlaybackControls } from '@/features/room/components/GalleryPlaybackControls';
@@ -19,7 +18,7 @@ import { StageSettleRescue } from '@/features/room/components/StageSettleRescue'
 import { confirmAction } from '@/features/room/confirm';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import { useGalleryClock } from '@/features/room/hooks/useGalleryClock';
-import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { getPictionarySeatDisplayName } from '@/games/pictionary/model/pictionarySelectors';
 import { pictionaryAlbumPageKey } from '@/games/pictionary/review/toPictionaryReviewDocument';
 import {
@@ -30,7 +29,6 @@ import { TESTIDS } from '@/testids';
 import IconPeopleOutline from '~icons/ion/people-outline';
 import IconShareOutline from '~icons/ion/share-outline';
 
-import type { PictionaryCommandSubmission } from '../hooks/usePictionaryRoomState';
 import { PICTIONARY_ACTION_KEYS } from '../pictionaryActionKeys';
 import { PictionaryGalleryEntryView } from './PictionaryGalleryEntryView';
 
@@ -39,14 +37,12 @@ export function PictionaryGalleryStage({
   state,
   isHost,
   submit,
-  submission,
   remainingSeconds,
   isOverdue,
 }: {
   readonly state: PictionaryState;
   readonly isHost: boolean;
   readonly submit: ReadyRoomSession<PictionaryState, PictionaryPublicCommand>['submit'];
-  readonly submission: PictionaryCommandSubmission;
   readonly remainingSeconds: number | null;
   readonly isOverdue: boolean;
 }) {
@@ -82,7 +78,7 @@ export function PictionaryGalleryStage({
   const galleryCommand = (label: string, input: PictionaryCommandInput, actionKey: string) =>
     submit(label, createPictionaryCommand(state, input, null), { durable: true, actionKey });
   const galleryKey = (key: string, label: string, input: PictionaryCommandInput) =>
-    commandKeyPress(submission, key, (actionKey) => galleryCommand(label, input, actionKey));
+    commandSubmitKey(key, label, (actionKey) => galleryCommand(label, input, actionKey));
   // 房主自救：画廊自动推进的结算逾期时，房主可重新推进。
   const rescue = (
     <StageSettleRescue
@@ -129,17 +125,17 @@ export function PictionaryGalleryStage({
           gallery.isPlaying ? '暂停揭晓' : '继续揭晓',
           { type: gallery.isPlaying ? 'pictionary.gallery.pause' : 'pictionary.gallery.resume' },
         )}
-        finishKey={confirmFirst(
-          galleryKey(PICTIONARY_ACTION_KEYS.galleryFinish, '全部揭晓', {
+        finishKey={{
+          ...galleryKey(PICTIONARY_ACTION_KEYS.galleryFinish, '全部揭晓', {
             type: 'pictionary.gallery.finish',
           }),
-          (confirmed) =>
+          ask: (run) =>
             confirmAction({
               label: '全部揭晓？',
               body: '立即公开全部画册并结束同步回放。',
-              onConfirm: confirmed,
+              onConfirm: run,
             }),
-        )}
+        }}
         advanceTestId={TESTIDS.pictionaryGalleryAdvanceButton}
       />
       {rescue}

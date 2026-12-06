@@ -10,6 +10,7 @@ import {
 } from '@game-judge/game-engine/games/toolbox/public';
 
 import type { RoomProfileSelection } from '@/features/room/controllers/useRoomProfileController';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { createRoomProfileCardModel } from '@/features/room/model/createRoomProfileCardModel';
 import {
   createRoomShellModel,
@@ -21,14 +22,8 @@ import {
   buildStartGameAction,
   HOST_ACTION_KEYS,
   hostActionTask,
-  type RoomCommandFlight,
 } from '@/features/room/model/hostManagementActions';
-import {
-  resolveCommandActionState,
-  type RoomHostAction,
-  type RoomPlayerAction,
-  viewActionState,
-} from '@/features/room/model/RoomAction';
+import type { RoomHostAction, RoomPlayerAction } from '@/features/room/model/RoomAction';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
 import type { RoomHostManagementModel } from '@/features/room/model/RoomHostManagement';
 import {
@@ -141,7 +136,7 @@ function createParticipantToolActions(
       icon: 'game-controller-outline',
       opensDialog: true,
       standing: 'available',
-      state: viewActionState(() => openDialog('dice')),
+      press: { kind: 'open', onPress: () => openDialog('dice') },
     });
   if (view.phase.kind === 'active' && view.phase.participation.kind === 'participant')
     // 抽到的牌就是参与者的身份（「我的身份」）：同一个身份构造函数，住查阅栏的身份位。
@@ -153,7 +148,6 @@ function createParticipantToolActions(
           audience: 'participant',
           cellLabel: VIEW_IDENTITY_LABEL,
           cellDetail: null,
-          isSubmitting: false,
           standing: 'available',
         },
       ),
@@ -165,8 +159,6 @@ function createParticipantToolActions(
 /** 准备阶段的入座 / 取消入座；使用中参与者的骰子与抽牌入口。 */
 export function createToolboxPlayerActions(input: {
   readonly view: ToolboxView;
-  readonly isSubmitting: boolean;
-  readonly pendingActionKey: string | null;
   readonly submit: ToolboxSubmit;
   readonly openDialog: (dialog: ToolboxRoomDialog) => void;
 }): readonly RoomPlayerAction[] {
@@ -189,15 +181,12 @@ export function createToolboxPlayerActions(input: {
       icon: isSeated ? 'person-remove-outline' : 'person-add-outline',
       audience: isSeated ? 'participant' : 'anyone',
       standing: 'available',
-      state: resolveCommandActionState({
-        key,
-        isSubmitting: input.isSubmitting,
-        pendingActionKey: input.pendingActionKey,
-        whenIdle: {
-          kind: 'ready',
-          onPress: (actionKey) => void input.submit(label, command, { actionKey }),
-        },
-      }),
+      press: {
+        kind: 'submit',
+        submit: commandSubmitKey(key, label, (actionKey) =>
+          input.submit(label, command, { actionKey }),
+        ),
+      },
     },
     ...toolActions,
   ];
@@ -206,8 +195,6 @@ export function createToolboxPlayerActions(input: {
 export interface ToolboxHostManagementInput {
   readonly view: ToolboxView;
   readonly capabilities: Pick<RoomCapabilities, 'canConfigureGame'>;
-  /** The room's command in flight: every host command key reads it (busy / blocked / idle). */
-  readonly flight: RoomCommandFlight;
   readonly submit: ToolboxSubmit;
   readonly openDialog: (dialog: ToolboxRoomDialog) => void;
 }
@@ -221,15 +208,14 @@ function createPreparingHostManagement(input: ToolboxHostManagementInput): RoomH
   const actions: RoomHostAction[] = usesIdentity
     ? [
         buildStartGameAction({
-          onPress: (actionKey) =>
-            void input.submit(
+          submit: (actionKey) =>
+            input.submit(
               '开始游戏',
               { type: 'toolbox.session.begin', configVersion },
               { actionKey },
             ),
           isEnabled: startBlocker === null,
           disabledReason: startBlocker,
-          flight: input.flight,
         }),
       ]
     : [];
@@ -260,9 +246,8 @@ function createActiveHostManagement(input: ToolboxHostManagementInput): RoomHost
           confirmLabel: '结束身份',
         },
       },
-      input.flight,
       (actionKey) =>
-        void input.submit('结束身份', { type: 'toolbox.session.end', sessionId }, { actionKey }),
+        input.submit('结束身份', { type: 'toolbox.session.end', sessionId }, { actionKey }),
     ),
   ];
   if (input.capabilities.canConfigureGame.isAllowed)
@@ -290,6 +275,7 @@ const NO_SEATS: RoomSeatDataSource = {
 export interface ToolboxRoomShellModelInput extends Pick<
   RoomShellModelInput,
   | 'roomCode'
+  | 'commands'
   | 'capabilities'
   | 'onBack'
   | 'onTitlePress'
@@ -313,6 +299,7 @@ export function createToolboxRoomShellModel(input: ToolboxRoomShellModelInput): 
   return createRoomShellModel({
     gameType: 'toolbox',
     roomCode: input.roomCode,
+    commands: input.commands,
     viewer,
     phase: input.view.phase.kind,
     step: null,

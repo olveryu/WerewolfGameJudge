@@ -3,7 +3,7 @@ import type { RefObject } from 'react';
 
 import { Button } from '@/components/Button';
 import { IonIcon } from '@/components/icons/IonIcon';
-import type { KeyPress } from '@/components/keyPress';
+import type { SubmitKey } from '@/components/keyPress';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { RARITY_VISUAL, rarityStarLabel } from '@/config/rarityVisual';
 import { ResidentAvatarTile } from '@/features/product/components/ResidentPreview';
@@ -59,7 +59,7 @@ interface PetHeroPreviewProps {
   readonly sceneHostRef: RefObject<HTMLDivElement | null>;
   readonly scrollRootRef: RefObject<HTMLElement | null>;
   /** Equips the highlighted pet (the page's write group). */
-  readonly equipKey: KeyPress;
+  readonly equipKey: SubmitKey;
   readonly onEquipUnavailable: () => void;
 }
 
@@ -110,9 +110,9 @@ export function PetHeroPreview({
           <Button
             variant={state.heroPetIsEquipped ? 'secondary' : 'soft'}
             size="sm"
-            {...equipKey}
+            // Unavailable keeps the key focusable: its press says why.
+            {...(canEquip ? { submit: equipKey } : { onClick: onEquipUnavailable })}
             aria-disabled={!canEquip}
-            onClick={canEquip ? equipKey.onClick : onEquipUnavailable}
           >
             {equipLabel}
           </Button>
@@ -127,7 +127,7 @@ interface AppearanceFooterProps {
   readonly hasSelection: boolean;
   readonly hasUser: boolean;
   /** Saves the draft (the page's write group). */
-  readonly confirmKey: KeyPress;
+  readonly confirmKey: SubmitKey;
   readonly onConfirmUnavailable: () => void;
   readonly onUpgrade: () => void;
 }
@@ -161,9 +161,9 @@ export function AppearanceFooter({
     <Button
       size="lg"
       fullWidth
-      {...confirmKey}
+      // Nothing to save keeps the key focusable: its press says so.
+      {...(hasSelection ? { submit: confirmKey } : { onClick: onConfirmUnavailable })}
       aria-disabled={!hasSelection}
-      onClick={hasSelection ? confirmKey.onClick : onConfirmUnavailable}
     >
       {hasSelection ? '确认使用' : '未做更改'}
     </Button>

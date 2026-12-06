@@ -9,8 +9,9 @@ import { pickHandDrawnAvatarUrls } from '@/components/avatar/avatarSources';
 import { Button } from '@/components/Button';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { DraftFieldset } from '@/components/DraftFieldset';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import { TextField } from '@/components/TextField';
-import { useKeyGroup } from '@/components/useKeyGroup';
 import { useAuthContext } from '@/contexts/AuthContext';
 import {
   useForgotPassword,
@@ -143,7 +144,7 @@ export function LoginOptions({
   const { user, loading } = useAuthContext();
   const signInAnonymously = useSignInAnonymously();
   const isGuest = user?.isAnonymous === true;
-  const keys = useKeyGroup<'anonymous' | 'emailSignUp' | 'emailSignIn'>('登录方式');
+  const keys = useKeyGroup('登录方式');
   const signUpCaptionId = useId();
   const signUpHintId = useId();
   const signInCaptionId = useId();
@@ -161,88 +162,106 @@ export function LoginOptions({
     }
   };
 
-  const anonymousKey = keys.key('anonymous', '匿名登录', loginAnonymously);
-  const signUpKey = keys.key('emailSignUp', isGuest ? '绑定邮箱' : '邮箱注册', async () => {
-    await onEmail(true);
-  });
-  const signInKey = keys.key('emailSignIn', '邮箱登录', async () => {
-    await onEmail(false);
-  });
+  const anonymousKey: SubmitKey = {
+    key: 'anonymous',
+    label: '匿名登录',
+    action: loginAnonymously,
+  };
+  const signUpKey: SubmitKey = {
+    key: 'emailSignUp',
+    label: isGuest ? '绑定邮箱' : '邮箱注册',
+    action: async () => {
+      await onEmail(true);
+    },
+  };
+  const signInKey: SubmitKey = {
+    key: 'emailSignIn',
+    label: '邮箱登录',
+    action: async () => {
+      await onEmail(false);
+    },
+  };
 
   return (
-    <div className="login-options">
-      <div className="login-strip">
-        <div className="login-strip-row" aria-hidden>
-          {STRIP_AVATAR_URLS.map((url) => (
-            <span key={url} className="login-strip-portrait">
-              <Avatar userId={url} avatarUrl={url} size="fill" />
-            </span>
-          ))}
+    <KeyGroupProvider group={keys}>
+      <div className="login-options">
+        <div className="login-strip">
+          <div className="login-strip-row" aria-hidden>
+            {STRIP_AVATAR_URLS.map((url) => (
+              <span key={url} className="login-strip-portrait">
+                <Avatar userId={url} avatarUrl={url} size="fill" />
+              </span>
+            ))}
+          </div>
+          <p className="login-strip-text">{COLLECTION_PREVIEW_NOTICE}</p>
+          <Button variant="text" size="sm" onClick={onBrowseAvatars}>
+            浏览全部头像 ›
+          </Button>
         </div>
-        <p className="login-strip-text">{COLLECTION_PREVIEW_NOTICE}</p>
-        <Button variant="text" size="sm" onClick={onBrowseAvatars}>
-          浏览全部头像 ›
-        </Button>
-      </div>
 
-      <div className="login-method">
-        <Button fullWidth aria-describedby={`${signUpCaptionId} ${signUpHintId}`} {...signUpKey}>
-          <IconMailOutline aria-hidden />
-          {isGuest ? '绑定邮箱' : '邮箱注册'}
-        </Button>
-        <p className="login-method-caption">
-          <span id={signUpCaptionId}>
-            {isGuest ? '绑定后可累计成长与战绩' : '注册后可设置昵称和自定义头像'}
-          </span>
-          <span id={signUpHintId} className="login-method-caption-hint">
-            <IconSparklesOutline aria-hidden /> 免验证，输入即注册
-          </span>
-        </p>
-      </div>
-
-      <div className="login-method">
-        <Button variant="outline" fullWidth aria-describedby={signInCaptionId} {...signInKey}>
-          <IconMailOutline aria-hidden />
-          邮箱登录
-        </Button>
-        <p id={signInCaptionId} className="login-method-caption">
-          已有账号，回到你的专属形象
-        </p>
-      </div>
-
-      {!isGuest && !isMiniProgram() && (
         <div className="login-method">
           <Button
-            variant="outline"
             fullWidth
-            aria-describedby={anonymousCaptionId}
-            {...anonymousKey}
-            disabled={loading || anonymousKey.disabled}
-            data-testid={TESTIDS.homeAnonLoginButton}
+            aria-describedby={`${signUpCaptionId} ${signUpHintId}`}
+            submit={signUpKey}
           >
-            {anonymousKey.loading ? (
-              '处理中'
-            ) : (
-              <>
-                <IconPersonOutline aria-hidden />
-                匿名登录
-              </>
-            )}
+            <IconMailOutline aria-hidden />
+            {isGuest ? '绑定邮箱' : '邮箱注册'}
           </Button>
-          <p id={anonymousCaptionId} className="login-method-caption">
-            {GUEST_GROWTH_NOTICE}
+          <p className="login-method-caption">
+            <span id={signUpCaptionId}>
+              {isGuest ? '绑定后可累计成长与战绩' : '注册后可设置昵称和自定义头像'}
+            </span>
+            <span id={signUpHintId} className="login-method-caption-hint">
+              <IconSparklesOutline aria-hidden /> 免验证，输入即注册
+            </span>
           </p>
         </div>
-      )}
 
-      {onCancel && (
-        <div className="login-text-keys">
-          <Button variant="text" {...keys.step(onCancel)}>
-            取消
+        <div className="login-method">
+          <Button variant="outline" fullWidth aria-describedby={signInCaptionId} submit={signInKey}>
+            <IconMailOutline aria-hidden />
+            邮箱登录
           </Button>
+          <p id={signInCaptionId} className="login-method-caption">
+            已有账号，回到你的专属形象
+          </p>
         </div>
-      )}
-    </div>
+
+        {!isGuest && !isMiniProgram() && (
+          <div className="login-method">
+            <Button
+              variant="outline"
+              fullWidth
+              aria-describedby={anonymousCaptionId}
+              submit={anonymousKey}
+              disabled={loading}
+              data-testid={TESTIDS.homeAnonLoginButton}
+            >
+              {keys.flight.pendingKey === anonymousKey.key ? (
+                '处理中'
+              ) : (
+                <>
+                  <IconPersonOutline aria-hidden />
+                  匿名登录
+                </>
+              )}
+            </Button>
+            <p id={anonymousCaptionId} className="login-method-caption">
+              {GUEST_GROWTH_NOTICE}
+            </p>
+          </div>
+        )}
+
+        {onCancel && (
+          <div className="login-text-keys">
+            <Button variant="text" {...keys.draft(onCancel)}>
+              取消
+            </Button>
+          </div>
+        )}
+      </div>
+    </KeyGroupProvider>
   );
 }
 
@@ -265,7 +284,7 @@ function EmailForm({
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const { isSignUp } = step;
-  const keys = useKeyGroup<'submit'>('邮箱登录');
+  const keys = useKeyGroup('邮箱登录');
   const localPart = email.split('@')[0] ?? '';
   /** Opened straight into one mode with no toggle: the dialog title already names the form. */
   const opensFixedForm =
@@ -305,76 +324,84 @@ function EmailForm({
     }
   };
 
-  const form = keys.form('submit', isSignUp ? '注册' : '登录', submit);
+  const submitKey: SubmitKey = { key: 'submit', label: isSignUp ? '注册' : '登录', action: submit };
 
   return (
-    <form className="login-form" onSubmit={form.onSubmit}>
-      {!opensFixedForm && (
-        <h3 className="login-form-title">{isSignUp ? '注册账号' : '邮箱登录'}</h3>
-      )}
-      <DraftFieldset label={isSignUp ? '注册信息' : '登录信息'} held={keys.held}>
-        <TextField
-          type="email"
-          value={email}
-          placeholder="邮箱"
-          autoComplete="email"
-          list="login-email-domains"
-          onChange={(event) => setEmail(event.target.value)}
-        />
-        <datalist id="login-email-domains">
-          {localPart !== '' &&
-            !email.includes('@') &&
-            EMAIL_DOMAINS.map((domain) => <option key={domain} value={`${localPart}${domain}`} />)}
-        </datalist>
-        <TextField
-          type="password"
-          reveal
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          placeholder="密码"
-          autoComplete={isSignUp ? 'new-password' : 'current-password'}
-        />
-        {isSignUp && request.hideDisplayName !== true && (
+    <KeyGroupProvider group={keys}>
+      <form className="login-form" onSubmit={keys.form(submitKey).onSubmit}>
+        {!opensFixedForm && (
+          <h3 className="login-form-title">{isSignUp ? '注册账号' : '邮箱登录'}</h3>
+        )}
+        <DraftFieldset label={isSignUp ? '注册信息' : '登录信息'}>
           <TextField
-            value={displayName}
-            placeholder="昵称（可选）"
-            autoComplete="nickname"
-            onChange={(event) => setDisplayName(event.target.value)}
+            type="email"
+            value={email}
+            placeholder="邮箱"
+            autoComplete="email"
+            list="login-email-domains"
+            onChange={(event) => setEmail(event.target.value)}
           />
-        )}
-      </DraftFieldset>
-      {authError && <p className="login-error">{authError}</p>}
-      <Button type="submit" {...form.state}>
-        {form.state.loading ? '处理中' : isSignUp ? (request.signUpLabel ?? '注册') : '登录'}
-      </Button>
-      {(request.showToggleMode !== false || !isSignUp) && (
-        <div className="login-text-keys">
-          {request.showToggleMode !== false && (
-            <Button
-              variant="text"
-              {...keys.step(() => onStep({ kind: 'email', isSignUp: !isSignUp, email }))}
-            >
-              {isSignUp ? '已有账号？去登录' : '没有账号？去注册'}
-            </Button>
+          <datalist id="login-email-domains">
+            {localPart !== '' &&
+              !email.includes('@') &&
+              EMAIL_DOMAINS.map((domain) => (
+                <option key={domain} value={`${localPart}${domain}`} />
+              ))}
+          </datalist>
+          <TextField
+            type="password"
+            reveal
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder="密码"
+            autoComplete={isSignUp ? 'new-password' : 'current-password'}
+          />
+          {isSignUp && request.hideDisplayName !== true && (
+            <TextField
+              value={displayName}
+              placeholder="昵称（可选）"
+              autoComplete="nickname"
+              onChange={(event) => setDisplayName(event.target.value)}
+            />
           )}
-          {!isSignUp && (
-            <Button variant="text" {...keys.step(() => onStep({ kind: 'forgot', email }))}>
-              忘记密码？
-            </Button>
-          )}
-        </div>
-      )}
-      <Button
-        variant="secondary"
-        {...keys.step(() =>
-          (request.startWith ?? 'options') === 'options'
-            ? onStep({ kind: 'options' })
-            : settle('cancelled'),
+        </DraftFieldset>
+        {authError && <p className="login-error">{authError}</p>}
+        <Button type="submit" submit={submitKey}>
+          {keys.flight.pendingKey === submitKey.key
+            ? '处理中'
+            : isSignUp
+              ? (request.signUpLabel ?? '注册')
+              : '登录'}
+        </Button>
+        {(request.showToggleMode !== false || !isSignUp) && (
+          <div className="login-text-keys">
+            {request.showToggleMode !== false && (
+              <Button
+                variant="text"
+                {...keys.draft(() => onStep({ kind: 'email', isSignUp: !isSignUp, email }))}
+              >
+                {isSignUp ? '已有账号？去登录' : '没有账号？去注册'}
+              </Button>
+            )}
+            {!isSignUp && (
+              <Button variant="text" {...keys.draft(() => onStep({ kind: 'forgot', email }))}>
+                忘记密码？
+              </Button>
+            )}
+          </div>
         )}
-      >
-        返回
-      </Button>
-    </form>
+        <Button
+          variant="secondary"
+          {...keys.draft(() =>
+            (request.startWith ?? 'options') === 'options'
+              ? onStep({ kind: 'options' })
+              : settle('cancelled'),
+          )}
+        >
+          返回
+        </Button>
+      </form>
+    </KeyGroupProvider>
   );
 }
 
@@ -388,7 +415,7 @@ function ForgotPasswordForm({
   const forgotPassword = useForgotPassword();
   const [email, setEmail] = useState(initialEmail);
   const [error, setError] = useState<string | null>(null);
-  const keys = useKeyGroup<'send'>('忘记密码');
+  const keys = useKeyGroup('忘记密码');
 
   const submit = async () => {
     if (!email) {
@@ -407,31 +434,33 @@ function ForgotPasswordForm({
     }
   };
 
-  const form = keys.form('send', '发送验证码', submit);
+  const submitKey: SubmitKey = { key: 'send', label: '发送验证码', action: submit };
 
   return (
-    <form className="login-form" onSubmit={form.onSubmit}>
-      <h3 className="login-form-title">忘记密码</h3>
-      <p className="login-form-subtitle">输入注册邮箱，我们将发送验证码</p>
-      <TextField
-        type="email"
-        value={email}
-        placeholder="邮箱"
-        autoComplete="email"
-        disabled={keys.held}
-        onChange={(event) => setEmail(event.target.value)}
-      />
-      {error && <p className="login-error">{error}</p>}
-      <Button type="submit" {...form.state}>
-        {form.state.loading ? '发送中…' : '发送验证码'}
-      </Button>
-      <Button
-        variant="secondary"
-        {...keys.step(() => onStep({ kind: 'email', isSignUp: false, email }))}
-      >
-        返回登录
-      </Button>
-    </form>
+    <KeyGroupProvider group={keys}>
+      <form className="login-form" onSubmit={keys.form(submitKey).onSubmit}>
+        <h3 className="login-form-title">忘记密码</h3>
+        <p className="login-form-subtitle">输入注册邮箱，我们将发送验证码</p>
+        <TextField
+          type="email"
+          value={email}
+          placeholder="邮箱"
+          autoComplete="email"
+          disabled={keys.flight.inFlight}
+          onChange={(event) => setEmail(event.target.value)}
+        />
+        {error && <p className="login-error">{error}</p>}
+        <Button type="submit" submit={submitKey}>
+          {keys.flight.pendingKey === submitKey.key ? '发送中…' : '发送验证码'}
+        </Button>
+        <Button
+          variant="secondary"
+          {...keys.draft(() => onStep({ kind: 'email', isSignUp: false, email }))}
+        >
+          返回登录
+        </Button>
+      </form>
+    </KeyGroupProvider>
   );
 }
 
@@ -441,7 +470,7 @@ function ResetPasswordForm({ email, onStep }: { email: string; onStep: (step: St
   const [code, setCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const keys = useKeyGroup<'reset' | 'resend'>('重置密码');
+  const keys = useKeyGroup('重置密码');
 
   const submit = async () => {
     if (!code || !newPassword) {
@@ -474,46 +503,48 @@ function ResetPasswordForm({ email, onStep }: { email: string; onStep: (step: St
     }
   };
 
-  const form = keys.form('reset', '重置密码', submit);
-  const resendKey = keys.key('resend', '重新发送验证码', resend);
+  const submitKey: SubmitKey = { key: 'reset', label: '重置密码', action: submit };
+  const resendKey: SubmitKey = { key: 'resend', label: '重新发送验证码', action: resend };
 
   return (
-    <form className="login-form" onSubmit={form.onSubmit}>
-      <h3 className="login-form-title">重置密码</h3>
-      <p className="login-form-subtitle">{`验证码已发送至 ${email}`}</p>
-      <DraftFieldset label="重置密码" held={keys.held}>
-        <TextField
-          value={code}
-          placeholder="6位验证码"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          maxLength={6}
-          onChange={(event) => setCode(event.target.value)}
-        />
-        <TextField
-          type="password"
-          reveal
-          value={newPassword}
-          onChange={(event) => setNewPassword(event.target.value)}
-          placeholder="新密码（至少6位）"
-          autoComplete="new-password"
-        />
-      </DraftFieldset>
-      {error && <p className="login-error">{error}</p>}
-      <Button type="submit" {...form.state}>
-        {form.state.loading ? '重置中…' : '重置密码'}
-      </Button>
-      <div className="login-text-keys">
-        <Button variant="text" {...resendKey}>
-          没收到？重新发送
+    <KeyGroupProvider group={keys}>
+      <form className="login-form" onSubmit={keys.form(submitKey).onSubmit}>
+        <h3 className="login-form-title">重置密码</h3>
+        <p className="login-form-subtitle">{`验证码已发送至 ${email}`}</p>
+        <DraftFieldset label="重置密码">
+          <TextField
+            value={code}
+            placeholder="6位验证码"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={6}
+            onChange={(event) => setCode(event.target.value)}
+          />
+          <TextField
+            type="password"
+            reveal
+            value={newPassword}
+            onChange={(event) => setNewPassword(event.target.value)}
+            placeholder="新密码（至少6位）"
+            autoComplete="new-password"
+          />
+        </DraftFieldset>
+        {error && <p className="login-error">{error}</p>}
+        <Button type="submit" submit={submitKey}>
+          {keys.flight.pendingKey === submitKey.key ? '重置中…' : '重置密码'}
         </Button>
-      </div>
-      <Button
-        variant="secondary"
-        {...keys.step(() => onStep({ kind: 'email', isSignUp: false, email }))}
-      >
-        返回登录
-      </Button>
-    </form>
+        <div className="login-text-keys">
+          <Button variant="text" submit={resendKey}>
+            没收到？重新发送
+          </Button>
+        </div>
+        <Button
+          variant="secondary"
+          {...keys.draft(() => onStep({ kind: 'email', isSignUp: false, email }))}
+        >
+          返回登录
+        </Button>
+      </form>
+    </KeyGroupProvider>
   );
 }

@@ -37,8 +37,8 @@ export interface AudioPlaybackLockInput {
 }
 
 function lockAction(action: RoomHostAction, exemptActionKeys: ReadonlySet<string>): RoomHostAction {
-  if (action.state.kind !== 'ready' || exemptActionKeys.has(action.key)) return action;
-  return { ...action, state: { kind: 'blocked', reason: AUDIO_PLAYBACK_LOCK_REASON } };
+  if (action.press.kind === 'blocked' || exemptActionKeys.has(action.key)) return action;
+  return { ...action, press: { kind: 'blocked', reason: AUDIO_PLAYBACK_LOCK_REASON } };
 }
 
 /**

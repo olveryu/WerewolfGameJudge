@@ -22,10 +22,11 @@ import { useNavigate, useParams } from 'react-router';
 import { Button } from '@/components/Button';
 import { Checkbox } from '@/components/Checkbox';
 import { DraftFieldset } from '@/components/DraftFieldset';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import { PanelDialog } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { useKeyGroup } from '@/components/useKeyGroup';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { useAuthContext } from '@/contexts/AuthContext';
 import type { GameConfigDialog } from '@/features/room/config/createGameConfigScreen';
@@ -236,15 +237,15 @@ function ToolboxConfigPage({
     ...(dialog === undefined ? {} : { onLeaveEdit: dialog.onClose }),
   });
   const isDirty = JSON.stringify(submittedConfig()) !== JSON.stringify(initial.config);
-  const keys = useKeyGroup<'submit'>('房间设置');
-  const submitKey = keys.key(
-    'submit',
-    params.mode === 'edit' ? '保存设置' : '创建房间',
-    submission.submit,
-  );
+  const keys = useKeyGroup('房间设置');
+  const submitKey: SubmitKey = {
+    key: 'submit',
+    label: params.mode === 'edit' ? '保存设置' : '创建房间',
+    action: submission.submit,
+  };
   const body = (
     <div className="toolbox-config">
-      <DraftFieldset label="工具设置" held={keys.held}>
+      <DraftFieldset label="工具设置">
         <ToolOptions
           tools={tools}
           isDisabled={!isEditAvailable}
@@ -296,12 +297,9 @@ function ToolboxConfigPage({
       <Button
         size="lg"
         fullWidth
-        {...submitKey}
+        submit={submitKey}
         disabled={
-          (params.mode === 'create' && tools.length === 0) ||
-          isIdentityMissing ||
-          !isEditAvailable ||
-          submitKey.disabled
+          (params.mode === 'create' && tools.length === 0) || isIdentityMissing || !isEditAvailable
         }
         data-testid={TESTIDS.gameConfigSubmit('toolbox')}
       >
@@ -321,31 +319,35 @@ function ToolboxConfigPage({
       else dialog.onClose();
     };
     return (
-      <PanelDialog
-        open={dialog.open}
-        title="房间设置"
-        // Leaving mid-save would drop the save's outcome: no close key and no Escape until it settles.
-        onClose={keys.held ? null : requestClose}
-        onExitComplete={dialog.onExitComplete}
-        dismissOnEscape
-        footer={footer}
-      >
-        {body}
-      </PanelDialog>
+      <KeyGroupProvider group={keys}>
+        <PanelDialog
+          open={dialog.open}
+          title="房间设置"
+          // Leaving mid-save would drop the save's outcome: no close key and no Escape until it settles.
+          onClose={keys.flight.inFlight ? null : requestClose}
+          onExitComplete={dialog.onExitComplete}
+          dismissOnEscape
+          footer={footer}
+        >
+          {body}
+        </PanelDialog>
+      </KeyGroupProvider>
     );
   }
   return (
-    <div className="game-config-page" data-testid={TESTIDS.configScreenRoot}>
-      <ScreenHeader
-        title="聚会工具设置"
-        parentPath={params.mode === 'create' ? '/games' : roomPath(params.roomCode)}
-        backTestId={TESTIDS.configBackButton}
-      />
-      <main className="game-config-body" data-testid={TESTIDS.gameConfigScreenRoot('toolbox')}>
-        {body}
-      </main>
-      <footer className="game-config-footer">{footer}</footer>
-    </div>
+    <KeyGroupProvider group={keys}>
+      <div className="game-config-page" data-testid={TESTIDS.configScreenRoot}>
+        <ScreenHeader
+          title="聚会工具设置"
+          parentPath={params.mode === 'create' ? '/games' : roomPath(params.roomCode)}
+          backTestId={TESTIDS.configBackButton}
+        />
+        <main className="game-config-body" data-testid={TESTIDS.gameConfigScreenRoot('toolbox')}>
+          {body}
+        </main>
+        <footer className="game-config-footer">{footer}</footer>
+      </div>
+    </KeyGroupProvider>
   );
 }
 

@@ -6,13 +6,21 @@ import {
   spotmatchEngine,
   type SpotmatchState,
 } from '@game-judge/game-engine/games/spotmatch/public';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render as renderUi, screen, within } from '@testing-library/react';
+import type { ReactElement } from 'react';
 
+import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPress';
 import type { ReadyRoomSubmitOptions } from '@/features/room/controllers/useReadyRoomSession';
+import { liveKeyGroupWrapper } from '@/test-utils/keyGroup';
 import { TESTIDS } from '@/testids';
 
 import type { SpotmatchRoomScreenState } from '../hooks/useSpotmatchRoomState';
 import { SpotmatchStageArea } from '../SpotmatchRoomScreen';
+
+/** The room's key group as `RoomShell` provides it; a test moves it into flight and rerenders. */
+let roomFlight: KeyGroupFlight = IDLE_KEY_GROUP_FLIGHT;
+const RoomKeys = liveKeyGroupWrapper(() => roomFlight, '房间');
+const render = (ui: ReactElement) => renderUi(ui, { wrapper: RoomKeys });
 
 const originalAnimate = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'animate');
 const animations: { readonly cancel: () => void; currentTime: number }[] = [];
@@ -60,19 +68,13 @@ function fixture() {
   const submit = vi.fn(
     async (_label: string, _command: SpotmatchCommand, _options?: ReadyRoomSubmitOptions) => true,
   );
-  const model = (
-    current: SpotmatchState = state,
-    isSubmitting = false,
-    pendingActionKey: string | null = null,
-  ) =>
+  const model = (current: SpotmatchState = state) =>
     ({
       state: current,
       viewModel: getSpotmatchViewModel(current, 0),
       effectiveSeat: 0,
       controlledSeat: null,
       submit,
-      isSubmitting,
-      pendingActionKey,
       shellModel: { connection: { status: { kind: 'live' } } },
     }) as unknown as SpotmatchRoomScreenState;
   const command = (wrongSide?: 'central' | 'own') => {
@@ -95,6 +97,7 @@ function fixture() {
 }
 
 afterEach(() => {
+  roomFlight = IDLE_KEY_GROUP_FLIGHT;
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -118,13 +121,8 @@ it.each([TESTIDS.spotmatchCentralCard, TESTIDS.spotmatchOwnCard])(
     const actionKey = game.submit.mock.calls[0]?.[2]?.actionKey;
     expect(actionKey).toBe(`spotmatch-claim-${command.symbolId}`);
     // The room submission now reports the claim in flight under that key.
-    view.rerender(
-      <SpotmatchStageArea
-        screen={game.model(undefined, true, actionKey)}
-        assetsReady
-        assetError={false}
-      />,
-    );
+    roomFlight = { inFlight: true, pendingKey: actionKey ?? null };
+    view.rerender(<SpotmatchStageArea screen={game.model()} assetsReady assetError={false} />);
     const sameSymbol = screen.getAllByTestId(TESTIDS.spotmatchSymbol(command.symbolId));
     expect(sameSymbol).toHaveLength(2);
     for (const target of sameSymbol) {
@@ -344,9 +342,8 @@ it('does not make the public card interactive for a spectator', () => {
 
 it('disables both symbol cards while a submission is pending', () => {
   const game = fixture();
-  render(
-    <SpotmatchStageArea screen={game.model(undefined, true)} assetsReady assetError={false} />,
-  );
+  roomFlight = { inFlight: true, pendingKey: 'other-command' };
+  render(<SpotmatchStageArea screen={game.model()} assetsReady assetError={false} />);
   expect(screen.getAllByRole('button')).toHaveLength(16);
   expect(screen.getAllByRole('button').every((button) => button.hasAttribute('disabled'))).toBe(
     true,

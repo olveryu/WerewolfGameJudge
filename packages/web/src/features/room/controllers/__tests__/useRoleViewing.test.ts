@@ -1,19 +1,32 @@
 import { act, renderHook } from '@testing-library/react';
 
+import { IDLE_KEY_GROUP_FLIGHT } from '@/components/keyPress';
+import { testKeyGroup } from '@/test-utils/keyGroup';
+
 import { useRoleViewing } from '../useRoleViewing';
 
 interface Props {
   effectiveSeat: number | null;
   identityKey: string | number | null;
   hasViewed: boolean;
+  /** Whether another room command is in flight (the room's group, frozen for the render). */
   isSubmitting: boolean;
   submitViewed: () => Promise<boolean>;
 }
 
 function renderViewing(initial: Props) {
-  return renderHook((props: Props) => useRoleViewing(props), {
-    initialProps: initial,
-  });
+  return renderHook(
+    ({ isSubmitting, ...props }: Props) =>
+      useRoleViewing({
+        ...props,
+        commands: testKeyGroup(
+          isSubmitting ? { inFlight: true, pendingKey: 'other-command' } : IDLE_KEY_GROUP_FLIGHT,
+        ),
+      }),
+    {
+      initialProps: initial,
+    },
+  );
 }
 
 // The question before viewing (先问再看) is declared on the view-identity action and asked by
@@ -148,5 +161,19 @@ describe('useRoleViewing', () => {
     expect(result.current.isPending).toBe(false);
     expect(result.current.isOpen).toBe(true);
     expect(submitViewed).toHaveBeenCalledOnce();
+  });
+
+  it('opens the card while another command is in flight: opening submits nothing', () => {
+    const submitViewed = vi.fn(async () => true);
+    const { result } = renderViewing({
+      effectiveSeat: 2,
+      identityKey: 1,
+      hasViewed: true,
+      isSubmitting: true,
+      submitViewed,
+    });
+    act(() => result.current.open());
+    expect(result.current.isOpen).toBe(true);
+    expect(submitViewed).not.toHaveBeenCalled();
   });
 });

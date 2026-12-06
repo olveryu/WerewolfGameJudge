@@ -7,6 +7,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { Button } from '../Button';
+import { KeyLook } from '../keyPress';
 
 describe('Button loading', () => {
   it('carries no busy or unavailable state when idle', () => {
@@ -20,7 +21,7 @@ describe('Button loading', () => {
     const user = userEvent.setup();
     const onClick = vi.fn();
     const { rerender } = render(
-      <Button loading onClick={onClick}>
+      <Button look={KeyLook.busy} onClick={onClick}>
         保存
       </Button>,
     );
@@ -48,7 +49,7 @@ describe('Button loading', () => {
         }}
       >
         <input aria-label="邮箱" />
-        <Button type="submit" loading>
+        <Button type="submit" look={KeyLook.busy}>
           登录
         </Button>
       </form>,
@@ -60,7 +61,7 @@ describe('Button loading', () => {
 
   it('stays natively disabled when the caller has another reason it is unavailable', () => {
     render(
-      <Button loading disabled>
+      <Button look={KeyLook.busy} disabled>
         保存
       </Button>,
     );

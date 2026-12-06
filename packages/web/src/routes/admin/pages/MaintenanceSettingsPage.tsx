@@ -7,9 +7,10 @@ import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { Checkbox } from '@/components/Checkbox';
 import { DraftFieldset } from '@/components/DraftFieldset';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
-import { useKeyGroup } from '@/components/useKeyGroup';
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
 import { fetchAdminMaintenance, saveAdminMaintenance } from '@/features/admin/services/adminApi';
 import {
@@ -57,7 +58,7 @@ function MaintenanceEditor({ initialConfiguration }: { initialConfiguration: Mai
     setPreviousConfiguration(initialConfiguration);
     setConfiguration(initialConfiguration);
   }
-  const keys = useKeyGroup<'save'>('维护设置');
+  const keys = useKeyGroup('维护设置');
   const [feedback, setFeedback] = useState<{ error: boolean; message: string } | null>(null);
   const queryClient = useQueryClient();
 
@@ -82,7 +83,7 @@ function MaintenanceEditor({ initialConfiguration }: { initialConfiguration: Mai
       });
     }
   };
-  const form = keys.form('save', '保存维护设置', save);
+  const saveKey: SubmitKey = { key: 'save', label: '保存维护设置', action: save };
   // An invalid draft is told in place and never presses the key: only a valid one starts a save.
   const submit = (event: FormEvent) => {
     setFeedback(null);
@@ -100,9 +101,9 @@ function MaintenanceEditor({ initialConfiguration }: { initialConfiguration: Mai
       setFeedback({ error: true, message: '自动恢复时间必须晚于当前时间。' });
       return;
     }
-    form.onSubmit(event);
+    keys.form(saveKey).onSubmit(event);
   };
-  const saving = form.state.loading;
+  const saving = keys.flight.pendingKey === saveKey.key;
 
   return (
     <div className="admin-grid">
@@ -115,61 +116,65 @@ function MaintenanceEditor({ initialConfiguration }: { initialConfiguration: Mai
           </Badge>
         }
       >
-        <form className="admin-maintenance-form" onSubmit={submit}>
-          <p>
-            到指定时间自动结束维护。时间按当前设备时区 （
-            {Intl.DateTimeFormat().resolvedOptions().timeZone}）设置。
-          </p>
-          <DraftFieldset label="维护设置" held={keys.held}>
-            <label className="admin-maintenance-switch">
-              <Checkbox
-                checked={configuration.enabled}
-                onChange={(event) =>
-                  setConfiguration({ ...configuration, enabled: event.target.checked })
-                }
-              />
-              开启维护模式
-            </label>
-            <label>
-              自动恢复时间
-              <TextField
-                type="datetime-local"
-                value={maintenanceEndInputValue(configuration.endsAt)}
-                required={configuration.enabled}
-                onChange={(event) =>
-                  setConfiguration({
-                    ...configuration,
-                    endsAt:
-                      event.target.value === '' ? null : new Date(event.target.value).toISOString(),
-                  })
-                }
-              />
-            </label>
-            <label>
-              维护说明
-              <TextArea
-                value={configuration.message}
-                maxLength={500}
-                required
-                rows={4}
-                onChange={(event) =>
-                  setConfiguration({ ...configuration, message: event.target.value })
-                }
-              />
-            </label>
-          </DraftFieldset>
-          <Button type="submit" {...form.state}>
-            {saving ? '正在保存…' : '保存维护设置'}
-          </Button>
-          {feedback !== null && (
-            <p
-              className={feedback.error ? 'admin-error' : 'admin-notice'}
-              role={feedback.error ? 'alert' : 'status'}
-            >
-              {feedback.message}
+        <KeyGroupProvider group={keys}>
+          <form className="admin-maintenance-form" onSubmit={submit}>
+            <p>
+              到指定时间自动结束维护。时间按当前设备时区 （
+              {Intl.DateTimeFormat().resolvedOptions().timeZone}）设置。
             </p>
-          )}
-        </form>
+            <DraftFieldset label="维护设置">
+              <label className="admin-maintenance-switch">
+                <Checkbox
+                  checked={configuration.enabled}
+                  onChange={(event) =>
+                    setConfiguration({ ...configuration, enabled: event.target.checked })
+                  }
+                />
+                开启维护模式
+              </label>
+              <label>
+                自动恢复时间
+                <TextField
+                  type="datetime-local"
+                  value={maintenanceEndInputValue(configuration.endsAt)}
+                  required={configuration.enabled}
+                  onChange={(event) =>
+                    setConfiguration({
+                      ...configuration,
+                      endsAt:
+                        event.target.value === ''
+                          ? null
+                          : new Date(event.target.value).toISOString(),
+                    })
+                  }
+                />
+              </label>
+              <label>
+                维护说明
+                <TextArea
+                  value={configuration.message}
+                  maxLength={500}
+                  required
+                  rows={4}
+                  onChange={(event) =>
+                    setConfiguration({ ...configuration, message: event.target.value })
+                  }
+                />
+              </label>
+            </DraftFieldset>
+            <Button type="submit" submit={saveKey}>
+              {saving ? '正在保存…' : '保存维护设置'}
+            </Button>
+            {feedback !== null && (
+              <p
+                className={feedback.error ? 'admin-error' : 'admin-notice'}
+                role={feedback.error ? 'alert' : 'status'}
+              >
+                {feedback.message}
+              </p>
+            )}
+          </form>
+        </KeyGroupProvider>
       </Panel>
       <Panel
         title="访客页面预览"

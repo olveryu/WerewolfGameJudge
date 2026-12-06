@@ -4,6 +4,7 @@
  * malformed tasks fail at assembly.
  */
 import { hostMoveActions, TEST_ROOM_SCOPE } from '@/test-utils/hostTask';
+import { roomKeyState } from '@/test-utils/keyGroup';
 import { InvariantError } from '@/utils/invariantError';
 
 import { hostActionTask, hostMovesTask } from '../hostManagementActions';
@@ -17,7 +18,7 @@ function enabled(key: string, onPress: () => void = vi.fn()): RoomHostAction {
     label: key,
     icon: 'play-outline',
     category: 'host',
-    state: { kind: 'ready', onPress },
+    press: { kind: 'open', onPress },
   };
 }
 
@@ -27,7 +28,7 @@ function disabled(key: string, disabledReason: string | null): RoomHostAction {
     label: key,
     icon: 'play-outline',
     category: 'host',
-    state: { kind: 'blocked', reason: disabledReason },
+    press: { kind: 'blocked', reason: disabledReason },
   };
 }
 
@@ -69,7 +70,7 @@ describe('resolveHostTaskView', () => {
     if (view?.body.kind !== 'moves') throw new Error('expected moves');
     expect(view.body.moves).toHaveLength(1);
     expect(view.body.moves[0]?.standing).toBe('awaited');
-    expect(view.body.moves[0]?.action.state).toEqual({ kind: 'ready', onPress });
+    expect(roomKeyState(view.body.moves[0]?.action)).toEqual({ kind: 'ready', onPress });
     expect(view.steps).toBeNull();
     expect(view.note).toBeNull();
   });
@@ -79,7 +80,7 @@ describe('resolveHostTaskView', () => {
       model(hostActionTask('start-game'), [disabled('start-game', '座位尚未坐满（还差 2 人）')]),
     );
     if (view?.body.kind !== 'moves') throw new Error('expected moves');
-    expect(view.body.moves[0]?.action.state).toEqual({
+    expect(roomKeyState(view.body.moves[0]?.action)).toEqual({
       kind: 'blocked',
       reason: '座位尚未坐满（还差 2 人）',
     });
@@ -136,7 +137,11 @@ describe('resolveHostTaskView', () => {
       ),
     );
     expect(view?.note).toBe('记得分享');
-    expect(view?.steps?.map((step) => step.onPress)).toEqual([info, review, undefined]);
+    expect(view?.steps?.map((step) => step.press)).toEqual([
+      { kind: 'open', onPress: info },
+      { kind: 'open', onPress: review },
+      undefined,
+    ]);
   });
 
   it('fails fast on a dangling reference, a repeated move, two awaited moves, two current steps, duplicate keys', () => {

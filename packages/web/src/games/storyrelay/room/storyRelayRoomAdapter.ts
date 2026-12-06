@@ -29,7 +29,6 @@ import {
   HOST_FLOW_CONFIRM,
   hostActionTask,
   hostMovesTask,
-  type RoomCommandFlight,
   seatShortageReason,
 } from '@/features/room/model/hostManagementActions';
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
@@ -155,8 +154,6 @@ export interface StoryRelayHostManagementInput {
     RoomCapabilities,
     'canConfigureGame' | 'canFillBots' | 'canClearSeats'
   >;
-  /** The room's command in flight: every host command key reads it (busy / blocked / idle). */
-  readonly flight: RoomCommandFlight;
   readonly submit: (
     label: string,
     command: StoryRelayCommand,
@@ -174,23 +171,18 @@ export function createStoryRelayHostManagement(
   if (capabilities.canConfigureGame.isAllowed)
     roomActions.push(buildRoomConfigAction({ onPress: capabilities.canConfigureGame.execute }));
   if (capabilities.canFillBots.isAllowed)
-    roomActions.push(
-      buildFillBotsAction({ onPress: capabilities.canFillBots.execute, flight: input.flight }),
-    );
+    roomActions.push(buildFillBotsAction({ submit: capabilities.canFillBots.execute }));
   if (capabilities.canClearSeats.isAllowed)
-    roomActions.push(
-      buildClearSeatsAction({ onPress: capabilities.canClearSeats.execute, flight: input.flight }),
-    );
+    roomActions.push(buildClearSeatsAction({ submit: capabilities.canClearSeats.execute }));
   if (state.phase === 'lobby') {
     const submitStart = (actionKey: string) =>
-      void submit('开始游戏', { type: 'storyrelay.game.begin' }, { actionKey });
+      submit('开始游戏', { type: 'storyrelay.game.begin' }, { actionKey });
     const occupiedSeatCount = getStoryRelayOccupiedSeatCount(state);
     const startAction = buildStartGameAction({
       confirmation: { title: HOST_FLOW_CONFIRM.startTitle, body: '将分配写作顺序并开始轮流讲故事' },
-      onPress: submitStart,
+      submit: submitStart,
       isEnabled: occupiedSeatCount === state.config.numberOfPlayers,
       disabledReason: seatShortageReason(state.config.numberOfPlayers, occupiedSeatCount),
-      flight: input.flight,
     });
     return {
       task: hostActionTask(HOST_ACTION_KEYS.startGame),
@@ -214,17 +206,15 @@ export function createStoryRelayHostManagement(
       tone: 'danger',
       confirmLabel: '重新开始',
     },
-    onPress: (actionKey) => {
-      void submit(
+    submit: (actionKey) =>
+      submit(
         '重新开始',
         {
           type: 'storyrelay.game.restart',
           phaseRevision: state.phaseRevision,
         },
         { actionKey },
-      );
-    },
-    flight: input.flight,
+      ),
   });
   if (isTerminal) {
     return {

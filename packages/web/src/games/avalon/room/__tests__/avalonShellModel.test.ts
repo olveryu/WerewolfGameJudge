@@ -24,6 +24,7 @@ import {
 } from '@/features/room/model/RoomCapabilities';
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
 import { avalonViewNightCommand } from '@/test-utils/avalonState';
+import { pressKeySpec, pressRoomKey, roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
 import { TESTIDS } from '@/testids';
 import { alertStore, dismissAlert } from '@/utils/alert';
 
@@ -150,6 +151,7 @@ const share = {
 function baseInput(state: AvalonState): AvalonRoomShellModelInput {
   return {
     roomCode: '1234',
+    commands: testKeyGroup(),
     capabilities: capabilities(),
     onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
@@ -179,7 +181,6 @@ function baseInput(state: AvalonState): AvalonRoomShellModelInput {
     onViewRolePress: vi.fn(),
     nightActions: [],
     nightMessage: null,
-    isSubmitting: false,
     settleCountdownSeconds: null,
     onOpenVotePress: vi.fn(),
     onOpenQuestPress: vi.fn(),
@@ -290,14 +291,14 @@ describe('createAvalonRoomShellModel', () => {
     expect(viewRole).toMatchObject({
       label: '查看身份',
       slot: { kind: 'identity' },
-      state: { kind: 'ready' },
+      press: { kind: 'open' },
       testID: TESTIDS.roomViewIdentityButton,
     });
-    if (viewRole?.state.kind === 'ready') viewRole.state.onPress();
+    if (roomKeyState(viewRole)?.kind === 'ready') pressRoomKey(viewRole);
     expect(onViewRolePress).toHaveBeenCalledTimes(1);
   });
 
-  it('forwards the night step actions and keeps them live while audio plays', () => {
+  it('forwards the night step actions and keeps them live while audio plays', async () => {
     const running = session(5);
     running.send({ type: 'avalon.roles.assign' });
     for (let seat = 0; seat < 5; seat += 1) {
@@ -335,7 +336,7 @@ describe('createAvalonRoomShellModel', () => {
     const viewNight = findStageAction(during.playerActions, AVALON_NIGHT_VIEW_ACTION_KEY);
     expect(viewNight).toMatchObject({
       label: '查看坏人互认',
-      state: { kind: 'ready' },
+      press: { kind: 'open' },
       testID: TESTIDS.stepInteractionButton(AVALON_NIGHT_VIEW_ACTION_KEY),
     });
     // The night step progress rides the bottom model during the night.
@@ -344,9 +345,7 @@ describe('createAvalonRoomShellModel', () => {
 
     // 先问 → 内容 → 知道了: the content keeps its step title and sentence,
     // and only 知道了 submits the view for the current step.
-    if (viewNight?.state.kind !== 'ready') throw new Error('expected a ready view action');
-    const { onPress } = viewNight.state;
-    act(() => onPress());
+    act(() => pressRoomKey(viewNight));
     const question = night.current.interaction;
     expect(question).toMatchObject({
       kind: 'confirm',
@@ -354,13 +353,13 @@ describe('createAvalonRoomShellModel', () => {
       confirmLabel: '查看',
     });
     if (question?.kind !== 'confirm') throw new Error('expected the view question');
-    act(() => question.confirmKey.onClick());
+    await act(() => pressKeySpec(question.confirmKey));
     const notice = night.current.interaction;
     expect(notice).toMatchObject({ kind: 'notice', title: '坏人互认' });
     if (notice?.kind !== 'notice') throw new Error('expected the night notice');
     expect(notice.text).toMatch(/^你看到的坏人同伴：/);
     expect(submit).not.toHaveBeenCalled();
-    act(() => notice.acknowledgeKey.onClick());
+    await act(() => pressKeySpec(notice.acknowledgeKey));
     expect(submit).toHaveBeenCalledWith(
       '查看夜间信息',
       avalonViewNightCommand(running.state),
@@ -543,7 +542,7 @@ function renderNightInteraction(state: AvalonState, seat: number) {
       effectiveSeat: seat,
       controlledSeat: null,
       submit,
-      submission: { isSubmitting: false, pendingActionKey: null },
+      commands: testKeyGroup(),
       hasPendingDurable: false,
     }),
   );
@@ -620,12 +619,12 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
     const preselect = findStageAction(empty, 'preselectTeam');
     expect(preselect).toMatchObject({
       label: '预选队伍',
-      state: { kind: 'ready' },
+      press: { kind: 'open' },
       standing: 'awaited',
       testID: 'avalon-nominate-preselect',
     });
     expect(findStageAction(empty, 'proposeTeam')).toBeUndefined();
-    if (preselect?.state.kind === 'ready') preselect.state.onPress();
+    if (roomKeyState(preselect)?.kind === 'ready') pressRoomKey(preselect);
     expect(onPreselectTeamPress).toHaveBeenCalledTimes(1);
     // 预选回声到后主按钮翻成「最终队伍」，预选按钮消失（这笔是造回声用的
     // 引擎前置，不是按钮门禁）。
@@ -639,11 +638,11 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
     const final = findStageAction(preselected, 'proposeTeam');
     expect(final).toMatchObject({
       label: '最终队伍',
-      state: { kind: 'ready' },
+      press: { kind: 'open' },
       standing: 'awaited',
       testID: 'avalon-nominate-submit',
     });
-    if (final?.state.kind === 'ready') final.state.onPress();
+    if (roomKeyState(final)?.kind === 'ready') pressRoomKey(final);
     expect(onProposeTeamPress).toHaveBeenCalledTimes(1);
   });
 
@@ -674,11 +673,11 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
     const strike = findStageAction(assassinBottom, 'earlyStrike');
     expect(strike).toMatchObject({
       label: '刺杀',
-      state: { kind: 'ready' },
+      press: { kind: 'open' },
       testID: 'avalon-early-strike',
     });
-    expect(strike).toMatchObject({ category: 'player', state: { kind: 'ready' } });
-    if (strike?.state.kind === 'ready') strike.state.onPress();
+    expect(strike).toMatchObject({ category: 'player', press: { kind: 'open' } });
+    if (roomKeyState(strike)?.kind === 'ready') pressRoomKey(strike);
     expect(onEarlyStrikePress).toHaveBeenCalledTimes(1);
     const merlinBottom = shellFor(running, roleSeat(running, 'merlin'));
     expect(findStageAction(merlinBottom, 'earlyStrike')).toBeUndefined();
@@ -708,11 +707,11 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
     const open = findStageAction(before, 'openVote');
     expect(open).toMatchObject({
       label: '去投票',
-      state: { kind: 'ready' },
+      press: { kind: 'open' },
       standing: 'awaited',
       testID: 'avalon-vote-open',
     });
-    if (open?.state.kind === 'ready') open.state.onPress();
+    if (roomKeyState(open)?.kind === 'ready') pressRoomKey(open);
     expect(onOpenVotePress).toHaveBeenCalledTimes(1);
     running.send({ type: 'avalon.team.vote', vote: 'approve' }, seatUser(voter));
     const cast = shellFor(running, voter);
@@ -981,10 +980,10 @@ describe('createAvalonRoomShellModel — PR-B waiting messages', () => {
       label: '本局复盘',
       audience: 'anyone',
       category: 'resource',
-      state: { kind: 'ready' },
+      press: { kind: 'open' },
       testID: 'room-review-open',
     });
-    if (review?.state.kind === 'ready') review.state.onPress();
+    if (roomKeyState(review)?.kind === 'ready') pressRoomKey(review);
     expect(openReview).toHaveBeenCalledTimes(1);
     expect(() => shellFor(running, 2)).toThrow(
       'Review entry missing in a phase that shows the review',

@@ -51,11 +51,11 @@ describe('useRoomModals review-access grant picker', () => {
     const { result } = renderHook(() => useRoomModals(createDeps({ grantReviewAccess })));
     act(() => result.current.openGrant());
 
-    await act(() => result.current.grantSeatsAccess([2]));
-    expect(grantReviewAccess).toHaveBeenLastCalledWith([2]);
+    await act(() => result.current.grantKey([2]).action());
+    expect(grantReviewAccess).toHaveBeenLastCalledWith([2], 'werewolf-review-share');
     expect(result.current.isGrantVisible).toBe(true);
 
-    await act(() => result.current.grantSeatsAccess([2, 4]));
+    await act(() => result.current.grantKey([2, 4]).action());
     expect(result.current.isGrantVisible).toBe(false);
   });
 
@@ -85,9 +85,9 @@ describe('useRoomModals review-access grant picker', () => {
       { initialProps: { gameSequence: 1 } },
     );
     act(() => result.current.openGrant());
-    let pending: Promise<void> = Promise.resolve();
+    let pending: Promise<unknown> = Promise.resolve();
     act(() => {
-      pending = result.current.grantSeatsAccess([0]);
+      pending = result.current.grantKey([0]).action();
     });
 
     rerender({ gameSequence: 2 });
@@ -115,7 +115,10 @@ describe('useRoomModals last-night info', () => {
     });
     const { result } = renderHook(() => useRoomModals(deps));
 
-    act(() => result.current.showLastNightInfo('last-night-info'));
+    // The view settles only when 知道了 is pressed: open it synchronously, settle it below.
+    act(() => {
+      void result.current.showLastNightInfo('last-night-info');
+    });
 
     expect(onLastNightInfoConfirmed).not.toHaveBeenCalled();
     expect(mockShowAlertWithGeneration).toHaveBeenCalledWith(

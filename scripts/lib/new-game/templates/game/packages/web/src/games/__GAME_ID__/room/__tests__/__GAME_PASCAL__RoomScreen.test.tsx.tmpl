@@ -11,6 +11,7 @@ import type { __GAME_PASCAL__RoomSession } from '@/games/__GAME_ID__/model/__GAM
 //#cap audioOrchestration
 import { createFakeBgm } from '@/test-utils/fakeBgm';
 //#end
+import { testKeyGroup } from '@/test-utils/keyGroup';
 import {
   build__GAME_PASCAL__TestLobby,
 //#cap sharedSteps
@@ -68,8 +69,8 @@ vi.mock('@/features/room/components/RoomShell', () => ({
     };
     gameOverlays: ReactNode;
     directory: {
-      guide: { label: string; state: { kind: 'ready'; onPress: () => void } };
-      manual: readonly { label: string; state: { kind: 'ready'; onPress: () => void } }[];
+      guide: { label: string; press: { kind: 'open'; onPress: () => void } };
+      manual: readonly { label: string; press: { kind: 'open'; onPress: () => void } }[];
       openConfiguration: (() => void) | null;
     };
     phaseLabel: string | null;
@@ -80,7 +81,7 @@ vi.mock('@/features/room/components/RoomShell', () => ({
       {lobbyAction && <span data-testid="lobby-action">{`${lobbyAction.label} · ${lobbyAction.occupiedSeats}`}</span>}
       {content.beforeSeatBoard}
       {content.element}
-      {[directory.guide, ...directory.manual].map((entry) => <button key={entry.label} onClick={entry.state.onPress}>{entry.label}</button>)}
+      {[directory.guide, ...directory.manual].map((entry) => <button key={entry.label} onClick={entry.press.onPress}>{entry.label}</button>)}
       {directory.openConfiguration && <button onClick={directory.openConfiguration}>本局配置</button>}
       {gameOverlays}
     </section>
@@ -110,7 +111,7 @@ vi.mock('../hooks/use__GAME_PASCAL__RoomState', () => ({
     bgm: { isBgmPlaying: false, playBgm: vi.fn(), stopBgm: vi.fn(), startBgmIfEnabled: vi.fn() },
     audioResume: { isDue: false, continueGame: vi.fn() },
     //#end
-    isSubmitting: false,
+    commands: testKeyGroup(),
     submit: vi.fn(),
   }),
 }));

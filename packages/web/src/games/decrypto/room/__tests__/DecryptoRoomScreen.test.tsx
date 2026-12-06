@@ -9,6 +9,9 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 
+import { KeyGroupProvider } from '@/components/keyGroup';
+import { IDLE_KEY_GROUP_FLIGHT } from '@/components/keyPress';
+import type { RoomKeyPress } from '@/features/room/model/RoomAction';
 import type { DecryptoRoomSession } from '@/games/decrypto/model/DecryptoRoomSession';
 import {
   buildDecryptoRoundCompleteTestGame,
@@ -20,6 +23,7 @@ import {
   startDecryptoTestGame,
   toDecryptoTestView,
 } from '@/test-utils/decryptoState';
+import { readyRoomKeyPress, testKeyGroup } from '@/test-utils/keyGroup';
 import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
 
@@ -38,7 +42,7 @@ let isTakeoverLoading = false;
 let isTakeoverMissing = false;
 let hasTakeoverError = false;
 let isHost = true;
-let isSubmitting = false;
+let commandInFlight = false;
 const submit = vi.fn();
 const retryTakeover = vi.fn();
 const dispatch = vi.fn(async () => {
@@ -62,7 +66,7 @@ beforeEach(() => {
   isTakeoverMissing = false;
   hasTakeoverError = false;
   isHost = true;
-  isSubmitting = false;
+  commandInFlight = false;
   submit.mockClear();
   retryTakeover.mockClear();
   vi.mocked(showNoticeToast).mockClear();
@@ -91,31 +95,38 @@ vi.mock('@/features/room/components/RoomShell', () => ({
     };
     gameOverlays: ReactNode;
     directory: {
-      guide: { label: string; state: { kind: 'ready'; onPress: () => void } };
-      manual: readonly { label: string; state: { kind: 'ready'; onPress: () => void } }[];
+      guide: { label: string; press: RoomKeyPress };
+      manual: readonly { label: string; press: RoomKeyPress }[];
       openConfiguration: (() => void) | null;
     };
     phaseLabel: string | null;
     lobbyAction: { label: string; occupiedSeats: number } | null;
   }) => (
-    <section aria-label="房间内容" data-kind={content.kind}>
-      {phaseLabel && <span data-testid="phase-label">{phaseLabel}</span>}
-      {lobbyAction && (
-        <span data-testid="lobby-action">{`${lobbyAction.label} · ${lobbyAction.occupiedSeats}`}</span>
+    // The real shell provides the room's key group to everything it renders.
+    <KeyGroupProvider
+      group={testKeyGroup(
+        commandInFlight ? { inFlight: true, pendingKey: 'other-command' } : IDLE_KEY_GROUP_FLIGHT,
       )}
-      {content.beforeSeatBoard}
-      {content.bottomSummary}
-      {content.element}
-      {[directory.guide, ...directory.manual].map((entry) => (
-        <button key={entry.label} onClick={entry.state.onPress}>
-          {entry.label}
-        </button>
-      ))}
-      {directory.openConfiguration && (
-        <button onClick={directory.openConfiguration}>本局配置</button>
-      )}
-      {gameOverlays}
-    </section>
+    >
+      <section aria-label="房间内容" data-kind={content.kind}>
+        {phaseLabel && <span data-testid="phase-label">{phaseLabel}</span>}
+        {lobbyAction && (
+          <span data-testid="lobby-action">{`${lobbyAction.label} · ${lobbyAction.occupiedSeats}`}</span>
+        )}
+        {content.beforeSeatBoard}
+        {content.bottomSummary}
+        {content.element}
+        {[directory.guide, ...directory.manual].map((entry) => (
+          <button key={entry.label} onClick={readyRoomKeyPress(entry)}>
+            {entry.label}
+          </button>
+        ))}
+        {directory.openConfiguration && (
+          <button onClick={directory.openConfiguration}>本局配置</button>
+        )}
+        {gameOverlays}
+      </section>
+    </KeyGroupProvider>
   ),
 }));
 vi.mock('../hooks/useDecryptoRoomState', () => ({
@@ -127,7 +138,6 @@ vi.mock('../hooks/useDecryptoRoomState', () => ({
     remainingSeconds: null,
     isOverdue: false,
     isHost,
-    isSubmitting,
     mySeat: 0,
     effectiveSeat: viewerSeat,
     controlledSeat,
@@ -630,7 +640,7 @@ it('lets every viewer follow the tiebreak judging while only the host marks answ
 
 it('freezes the tiebreak judgement marks while a room command runs', () => {
   state = buildDecryptoTiebreakTestGame(buildDecryptoTestLobby());
-  isSubmitting = true;
+  commandInFlight = true;
   renderRoom();
   expect(screen.getByRole('group', { name: '加赛判定' })).toBeDisabled();
   expect(screen.getByTestId(TESTIDS.decryptoJudgement(0))).toBeDisabled();
@@ -648,7 +658,7 @@ it('freezes the decoder’s cells and number keys while a room command runs', ()
   if (botDecoder === undefined) throw new Error('Expected a bot decoder');
   viewerSeat = Number(botDecoder[0]);
   controlledSeat = viewerSeat;
-  isSubmitting = true;
+  commandInFlight = true;
   renderRoom();
   expect(screen.getByRole('group', { name: '本轮猜号' })).toBeDisabled();
   expect(screen.getByTestId(TESTIDS.decryptoGuessDigit('decode', 0))).toBeDisabled();

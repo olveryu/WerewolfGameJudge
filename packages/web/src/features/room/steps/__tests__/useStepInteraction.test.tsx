@@ -8,9 +8,17 @@ import { act, renderHook } from '@testing-library/react';
 import { z } from 'zod';
 
 import { toast } from '@/components/AppToaster';
+import {
+  IDLE_KEY_GROUP_FLIGHT,
+  type KeyGroupFlight,
+  KeyLook,
+  keyLookOf,
+  type KeySpec,
+} from '@/components/keyPress';
 import type { RolePortraitImage } from '@/components/RolePortrait';
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
 import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
+import { roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
 import { showNoticeToast } from '@/utils/alertPresets';
 
 import { type StepInteraction, useStepInteraction } from '../useStepInteraction';
@@ -78,12 +86,10 @@ function interactionOf<TKind extends Kind>(
 }
 
 function pressRoomAction(action: RoomPlayerAction | undefined): void {
-  if (action === undefined || action.state.kind !== 'ready') {
-    throw new Error('Expected a ready room action');
-  }
-  const { onPress } = action.state;
+  const state = action === undefined ? undefined : roomKeyState(action);
+  if (state?.kind !== 'ready') throw new Error('Expected a ready room action');
   act(() => {
-    onPress();
+    state.onPress();
   });
 }
 
@@ -110,10 +116,10 @@ function renderStepInteraction(
   const hook = renderHook(
     ({
       currentPresentation,
-      submission,
+      flight,
     }: {
       readonly currentPresentation: StepPresentation;
-      readonly submission: RoomSubmissionState;
+      readonly flight: KeyGroupFlight;
     }) =>
       useStepInteraction({
         presentation: currentPresentation,
@@ -121,21 +127,36 @@ function renderStepInteraction(
         describeConfirmation,
         submit,
         isSuspended: options.isSuspended ?? false,
-        submission,
+        commands: testKeyGroup(flight),
         hasPendingDurable: options.hasPendingDurable ?? false,
         resolvePortrait: portraitOf,
       }),
-    { initialProps: { currentPresentation: presentation, submission: IDLE_SUBMISSION } },
+    { initialProps: { currentPresentation: presentation, flight: IDLE_KEY_GROUP_FLIGHT } },
   );
   return { ...hook, submit, describeConfirmation, presentation };
 }
 
-interface RoomSubmissionState {
-  readonly isSubmitting: boolean;
-  readonly pendingActionKey: string | null;
+/**
+ * Presses a zone key: an open key's click, or a submit key's work as its group runs it — a
+ * rejection is the group's to log, and frees the key for a retry.
+ */
+async function pressKey(key: KeySpec): Promise<void> {
+  if (key.submit === undefined) {
+    key.onClick();
+    return;
+  }
+  await key.submit.action().catch(() => undefined);
 }
 
-const IDLE_SUBMISSION: RoomSubmissionState = { isSubmitting: false, pendingActionKey: null };
+/** How a zone key draws under `flight`: unavailable for the step's own reason, else the table. */
+function keyLook(
+  key: KeySpec,
+  flight: KeyGroupFlight = IDLE_KEY_GROUP_FLIGHT,
+): KeyLook | 'disabled' {
+  if (key.disabled === true) return 'disabled';
+  if (key.submit === undefined) return KeyLook.idle;
+  return keyLookOf(flight, key.submit.key);
+}
 
 const NEXT_STEP = { ...EMPTY_PRESENTATION, stepId: 'second', serial: 2 };
 
@@ -152,7 +173,7 @@ describe('useStepInteraction', () => {
     pressRoomAction(result.current.actions[0]);
     const question = interactionOf(result, 'confirm');
     expect(question).toMatchObject({ context: '行动', title: '确认行动？', confirmLabel: '确定' });
-    await act(async () => question.confirmKey.onClick());
+    await act(() => pressKey(question.confirmKey));
 
     expect(submit).toHaveBeenCalledWith({ stepId: 'first', serial: 1, actionKey: 'confirm' });
     expect(result.current.interaction).toBeNull();
@@ -170,7 +191,7 @@ describe('useStepInteraction', () => {
     expect(result.current.seatSelection?.selected).toEqual([2]);
     const question = interactionOf(result, 'confirm');
     expect(question.confirmLabel).toBe('确认选择座位');
-    await act(async () => question.confirmKey.onClick());
+    await act(() => pressKey(question.confirmKey));
 
     expect(submit).toHaveBeenCalledWith({
       stepId: 'first',
@@ -221,7 +242,10 @@ describe('useStepInteraction', () => {
       ...DIRECT,
       availability: { kind: 'unavailable', reason: '本夜无法行动' },
     });
-    expect(result.current.actions[0]?.state).toEqual({ kind: 'blocked', reason: '本夜无法行动' });
+    expect(roomKeyState(result.current.actions[0])).toEqual({
+      kind: 'blocked',
+      reason: '本夜无法行动',
+    });
     expect(submit).not.toHaveBeenCalled();
   });
 
@@ -323,9 +347,9 @@ describe('useStepInteraction', () => {
     expect(notice).toMatchObject({
       title: '结果',
       text: '你看到了结果',
-      acknowledgeKey: { loading: false, disabled: false },
     });
-    await act(async () => notice.acknowledgeKey.onClick());
+    expect(keyLook(notice.acknowledgeKey)).toBe(KeyLook.idle);
+    await act(() => pressKey(notice.acknowledgeKey));
     expect(submit).toHaveBeenCalledWith({
       stepId: 'first',
       serial: 1,
@@ -345,12 +369,12 @@ describe('useStepInteraction', () => {
     pressRoomAction(result.current.actions[0]);
     const question = interactionOf(result, 'confirm');
     expect(question).toMatchObject({ title: '查看结果？', confirmLabel: '查看' });
-    act(() => question.confirmKey.onClick());
+    act(() => void pressKey(question.confirmKey));
     const notice = interactionOf(result, 'notice');
     expect(notice).toMatchObject({ title: '秘密结果', text: '内容' });
     expect(submit).not.toHaveBeenCalled();
 
-    await act(async () => notice.acknowledgeKey.onClick());
+    await act(() => pressKey(notice.acknowledgeKey));
     expect(submit).toHaveBeenCalledWith({ stepId: 'first', serial: 1, actionKey: 'view' });
     expect(result.current.interaction).toBeNull();
   });
@@ -372,7 +396,7 @@ describe('useStepInteraction', () => {
     act(() => result.current.cardPicker?.onSelect(4));
     expect(result.current.cardPicker?.selectedIndex).toBe(4);
     expect(result.current.interaction).toBeNull();
-    await act(async () => result.current.cardPicker?.confirm?.onConfirm());
+    await act(async () => result.current.cardPicker?.confirm?.submit.action());
 
     expect(submit).toHaveBeenCalledWith({
       stepId: 'first',
@@ -399,7 +423,7 @@ describe('useStepInteraction', () => {
 
     rerender({
       currentPresentation: { ...NEXT_STEP, actions: [action] },
-      submission: IDLE_SUBMISSION,
+      flight: IDLE_KEY_GROUP_FLIGHT,
     });
     expect(result.current.cardPicker).toBeNull();
   });
@@ -418,10 +442,10 @@ describe('useStepInteraction', () => {
       presentation: { ...EMPTY_PRESENTATION, pendingResult: { title: '结果', text: '私密信息' } },
     });
     submit.mockResolvedValueOnce(false);
-    await act(async () => interactionOf(result, 'notice').acknowledgeKey.onClick());
+    await act(() => pressKey(interactionOf(result, 'notice').acknowledgeKey));
     const again = interactionOf(result, 'notice');
-    expect(again.acknowledgeKey).toMatchObject({ loading: false, disabled: false });
-    await act(async () => again.acknowledgeKey.onClick());
+    expect(keyLook(again.acknowledgeKey)).toBe(KeyLook.idle);
+    await act(() => pressKey(again.acknowledgeKey));
     expect(submit).toHaveBeenCalledTimes(2);
     expect(result.current.interaction).toBeNull();
   });
@@ -430,33 +454,27 @@ describe('useStepInteraction', () => {
     const { result, submit } = renderStepInteraction(DIRECT);
     submit.mockRejectedValueOnce(new Error('undelivered'));
     pressRoomAction(result.current.actions[0]);
-    await act(async () => interactionOf(result, 'confirm').confirmKey.onClick());
+    await act(() => pressKey(interactionOf(result, 'confirm').confirmKey));
     const retry = interactionOf(result, 'confirm');
-    expect(retry.confirmKey).toMatchObject({ loading: false, disabled: false });
-    await act(async () => retry.confirmKey.onClick());
+    expect(keyLook(retry.confirmKey)).toBe(KeyLook.idle);
+    await act(() => pressKey(retry.confirmKey));
     expect(submit).toHaveBeenCalledTimes(2);
     expect(result.current.interaction).toBeNull();
   });
 
-  it('draws the zone question’s key busy while its own command runs, and held while another runs', () => {
-    const { result, rerender, presentation } = renderStepInteraction(DIRECT);
+  it('names the zone question’s key by the step action, so the room group draws it busy for its own command', () => {
+    const { result } = renderStepInteraction(DIRECT);
     pressRoomAction(result.current.actions[0]);
-    rerender({
-      currentPresentation: presentation,
-      submission: { isSubmitting: true, pendingActionKey: 'confirm' },
-    });
-    expect(interactionOf(result, 'confirm').confirmKey).toMatchObject({
-      loading: true,
-      disabled: false,
-    });
-    rerender({
-      currentPresentation: presentation,
-      submission: { isSubmitting: true, pendingActionKey: 'other-key' },
-    });
-    expect(interactionOf(result, 'confirm').confirmKey).toMatchObject({
-      loading: false,
-      disabled: true,
-    });
+    const { confirmKey } = interactionOf(result, 'confirm');
+    expect(keyLook(confirmKey, { inFlight: true, pendingKey: 'confirm' })).toBe(KeyLook.busy);
+    expect(keyLook(confirmKey, { inFlight: true, pendingKey: 'other-key' })).toBe(KeyLook.held);
+  });
+
+  it('keeps a step key pressable while another room command runs: it only opens its question', () => {
+    const { result } = renderStepInteraction(DIRECT);
+    expect(
+      roomKeyState(result.current.actions[0], { inFlight: true, pendingKey: 'other-key' })?.kind,
+    ).toBe('ready');
   });
 
   it('holds the step keys while a durable command is still pending', () => {
@@ -464,10 +482,7 @@ describe('useStepInteraction', () => {
       presentation: { ...EMPTY_PRESENTATION, pendingResult: { title: '结果', text: '私密信息' } },
       hasPendingDurable: true,
     });
-    expect(interactionOf(result, 'notice').acknowledgeKey).toMatchObject({
-      loading: false,
-      disabled: true,
-    });
+    expect(keyLook(interactionOf(result, 'notice').acknowledgeKey)).toBe('disabled');
   });
 
   it('drops an open question and reports it when the active step changes', () => {
@@ -477,7 +492,7 @@ describe('useStepInteraction', () => {
 
     rerender({
       currentPresentation: { ...NEXT_STEP, actions: [DIRECT] },
-      submission: IDLE_SUBMISSION,
+      flight: IDLE_KEY_GROUP_FLIGHT,
     });
     expect(result.current.interaction).toBeNull();
     expect(toast.error).toHaveBeenCalledWith('当前行动步骤已变化，请重新选择');
@@ -486,11 +501,11 @@ describe('useStepInteraction', () => {
   it('does not report a stale question after its action was submitted', async () => {
     const { result, rerender, submit } = renderStepInteraction(DIRECT);
     pressRoomAction(result.current.actions[0]);
-    await act(async () => interactionOf(result, 'confirm').confirmKey.onClick());
+    await act(() => pressKey(interactionOf(result, 'confirm').confirmKey));
 
     rerender({
       currentPresentation: { ...NEXT_STEP, actions: [DIRECT] },
-      submission: IDLE_SUBMISSION,
+      flight: IDLE_KEY_GROUP_FLIGHT,
     });
     expect(submit).toHaveBeenCalledOnce();
     expect(toast.error).not.toHaveBeenCalled();
@@ -520,7 +535,7 @@ describe('useStepInteraction step portrait', () => {
         describeConfirmation: () => ({ title: '确认？', body: null, tone: 'default' }),
         submit: vi.fn().mockResolvedValue(true),
         isSuspended: false,
-        submission: IDLE_SUBMISSION,
+        commands: testKeyGroup(),
         hasPendingDurable: false,
         resolvePortrait: portraitOf,
       }),
@@ -559,7 +574,7 @@ describe('useStepInteraction step portrait', () => {
     });
     pressRoomAction(result.current.actions[0]);
     expect(interactionOf(result, 'confirm').portrait).toEqual(SEER);
-    act(() => interactionOf(result, 'confirm').confirmKey.onClick());
+    act(() => void pressKey(interactionOf(result, 'confirm').confirmKey));
     expect(interactionOf(result, 'notice')).toMatchObject({ portrait: SEER, isResult: false });
   });
 

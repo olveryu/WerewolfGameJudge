@@ -45,7 +45,7 @@ export function RoomEntryBoundary<TState extends BaseGameState<GameType>, TComma
         error={controller.loadingMessage}
         // The retry is synchronous: it restarts the link and this screen gives way to the
         // loading one at once, so the key has no in-flight state of its own.
-        retryKey={{ loading: false, disabled: false, onClick: controller.retry }}
+        retryKey={{ disabled: false, onClick: controller.retry }}
         onBack={() => controller.requestExit(false)}
       />
     );

@@ -34,7 +34,7 @@ import { confirmAction } from '@/features/room/confirm';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { presentRoomCommandFailure } from '@/features/room/link/presentRoomCommandFailure';
 import { isSuccessfulRoomCommand } from '@/features/room/link/roomCommandResult';
-import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { buildGuideAction } from '@/features/room/model/roomGuideAction';
 import { buildEndedWaitingMessage } from '@/features/room/model/RoomPlayerActions';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
@@ -250,7 +250,7 @@ function DrawGuessSettleRescue({ screen }: { readonly screen: DrawGuessRoomScree
       isOverdue={screen.isOverdue}
       isHost={screen.isHost}
       // Host rescue: re-run this phase's settle; overdue detection lives in the shared hook.
-      retryKey={commandKeyPress(screen, DRAWGUESS_RETRY_SETTLE_ACTION_KEY, (actionKey) =>
+      retryKey={commandSubmitKey(DRAWGUESS_RETRY_SETTLE_ACTION_KEY, '重新推进', (actionKey) =>
         screen.submit('重新推进', { type: 'drawguess.phase.retrySettle' }, { actionKey }),
       )}
       waitingLabel="等待推进…"
@@ -294,7 +294,7 @@ function DrawGuessWordSelectView({
   const drawerName = findDisplayName(viewModel, viewModel.drawerSeat) ?? '画手';
   // Choosing is the drawer's seat action: a host driving a bot drawer sends it with that seat.
   const chooseKey = (word: string, index: number) =>
-    commandKeyPress(screen, drawGuessWordChoiceActionKey(index), (actionKey) =>
+    commandSubmitKey(drawGuessWordChoiceActionKey(index), '选择题目', (actionKey) =>
       submit(
         '选择题目',
         {
@@ -322,7 +322,7 @@ function DrawGuessWordSelectView({
                 variant="soft"
                 size="lg"
                 data-testid={TESTIDS.drawGuessWordChoice(index)}
-                {...chooseKey(word, index)}
+                submit={chooseKey(word, index)}
               >
                 {word}
               </Button>
@@ -417,7 +417,6 @@ function DrawGuessDrawingView({
             reactionsBySeat={viewModel.reactionsBySeat}
             effectiveSeat={effectiveSeat}
             controlledSeat={controlledSeat}
-            submission={screen}
             phaseRevision={state.phaseRevision}
             turnIndex={state.turnIndex}
             submit={screen.submit}
@@ -708,7 +707,6 @@ function DrawGuessRoundEndView({
         reactionsBySeat={viewModel.reactionsBySeat}
         effectiveSeat={effectiveSeat}
         controlledSeat={controlledSeat}
-        submission={screen}
         phaseRevision={state.phaseRevision}
         turnIndex={state.turnIndex}
         submit={screen.submit}

@@ -1,5 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
+import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
 
@@ -13,6 +16,18 @@ const CARDS = [
   { index: 1, label: '可用卡牌', unavailableReason: null },
 ];
 
+const confirmKey = (action: () => Promise<unknown>) => ({
+  label: '确认选择',
+  note: '选定后不可更改',
+  submit: { key: 'thief-card', label: '确认选择', action },
+});
+
+/** The room's group above the sheet, as `RoomShell` provides it. */
+function Room({ children }: { readonly children: ReactNode }) {
+  const commands = useKeyGroup('房间');
+  return <KeyGroupProvider group={commands}>{children}</KeyGroupProvider>;
+}
+
 function model(overrides: Partial<StepCardPickerModel> = {}): StepCardPickerModel {
   return {
     title: '选择卡牌',
@@ -22,7 +37,7 @@ function model(overrides: Partial<StepCardPickerModel> = {}): StepCardPickerMode
     selectedIndex: null,
     onSelect: vi.fn(),
     onClose: vi.fn(),
-    heldBy: false,
+    isBlocked: false,
     confirm: null,
     ...overrides,
   };
@@ -31,7 +46,7 @@ function model(overrides: Partial<StepCardPickerModel> = {}): StepCardPickerMode
 describe('StepCardPicker', () => {
   it('selects an available card, reports an unavailable one and cannot confirm without a card', () => {
     const picker = model();
-    render(<StepCardPicker model={picker} />);
+    render(<StepCardPicker model={picker} />, { wrapper: Room });
 
     expect(screen.getByTestId(TESTIDS.stepCardPicker)).toHaveAccessibleName('选择卡牌');
     expect(screen.getByText('选择一张')).toBeInTheDocument();
@@ -54,9 +69,10 @@ describe('StepCardPicker', () => {
       <StepCardPicker
         model={model({
           selectedIndex: 1,
-          confirm: { label: '确认选择', note: '选定后不可更改', onConfirm },
+          confirm: confirmKey(onConfirm),
         })}
       />,
+      { wrapper: Room },
     );
 
     expect(screen.getByTestId(TESTIDS.stepCardOption(1))).toHaveAttribute('aria-pressed', 'true');
@@ -67,33 +83,52 @@ describe('StepCardPicker', () => {
     expect(onConfirm).toHaveBeenCalledOnce();
   });
 
-  it('does not confirm again while its confirmation is in flight', () => {
-    const onConfirm = vi.fn(() => new Promise<never>(() => undefined));
+  it('does not confirm again while its confirmation is in flight', async () => {
+    let settle: () => void = () => undefined;
+    const onConfirm = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          settle = resolve;
+        }),
+    );
     render(
       <StepCardPicker
         model={model({
           selectedIndex: 1,
-          confirm: { label: '确认选择', note: '选定后不可更改', onConfirm },
+          confirm: confirmKey(onConfirm),
         })}
       />,
+      { wrapper: Room },
     );
     const confirm = screen.getByTestId(TESTIDS.stepCardConfirm);
     fireEvent.click(confirm);
     expect(confirm).toHaveAttribute('aria-busy', 'true');
     fireEvent.click(confirm);
     expect(onConfirm).toHaveBeenCalledOnce();
+    await act(async () => settle());
   });
 
-  it('holds the confirm key while the room is locked by other work', () => {
+  it('holds the confirm key while narration plays or a durable command awaits the server', () => {
+    const onConfirm = vi.fn().mockResolvedValue(true);
+    render(
+      <StepCardPicker
+        model={model({ selectedIndex: 1, isBlocked: true, confirm: confirmKey(onConfirm) })}
+      />,
+      { wrapper: Room },
+    );
+    expect(screen.getByTestId(TESTIDS.stepCardConfirm)).toBeDisabled();
+  });
+
+  it('holds the confirm key while another room command runs', () => {
     const onConfirm = vi.fn().mockResolvedValue(true);
     render(
       <StepCardPicker
         model={model({
           selectedIndex: 1,
-          heldBy: true,
-          confirm: { label: '确认选择', note: '选定后不可更改', onConfirm },
+          confirm: confirmKey(onConfirm),
         })}
       />,
+      { wrapper: keyGroupWrapper({ inFlight: true, pendingKey: 'other-command' }) },
     );
     const confirm = screen.getByTestId(TESTIDS.stepCardConfirm);
     expect(confirm).toBeDisabled();

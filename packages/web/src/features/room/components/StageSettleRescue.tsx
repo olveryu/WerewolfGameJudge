@@ -15,7 +15,7 @@
 import './StageSettleRescue.css';
 
 import { Button } from '@/components/Button';
-import type { KeyPress } from '@/components/keyPress';
+import type { SubmitKey } from '@/components/keyPress';
 import { TESTIDS } from '@/testids';
 import IconRefreshOutline from '~icons/ion/refresh-outline';
 
@@ -28,9 +28,9 @@ interface StageSettleRescueProps {
   readonly isHost: boolean;
   /**
    * The retry key, submitting the game's `<game>.phase.retrySettle` command through
-   * `commandKeyPress`: busy while its own command runs, held while another one does.
+   * `commandSubmitKey`: busy while its own command runs, held while another one does.
    */
-  readonly retryKey: KeyPress;
+  readonly retryKey: SubmitKey;
   /** Per-game sentence shown once the countdown reaches zero. */
   readonly waitingLabel: string;
   readonly retryLabel?: string;
@@ -56,7 +56,7 @@ export function StageSettleRescue({
           <Button
             variant="soft"
             size="sm"
-            {...retryKey}
+            submit={retryKey}
             data-testid={TESTIDS.stageSettleRescueRetryButton}
           >
             <IconRefreshOutline aria-hidden />

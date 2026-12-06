@@ -5,9 +5,9 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { Fragment, type ReactNode, useEffect, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
-import { resolveKeyPressState } from '@/components/keyPress';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
+import { keyLookOf } from '@/components/keyPress';
 import { Pressable } from '@/components/Pressable';
-import { useKeyGroup } from '@/components/useKeyGroup';
 import { ACKNOWLEDGE_KEYS, showAlert } from '@/utils/alert';
 import { handleError } from '@/utils/errorPipeline';
 import { log } from '@/utils/logger';
@@ -166,7 +166,7 @@ export function AsyncBoundary<T>({
   empty?: boolean;
 }) {
   // A refetch started elsewhere (the header's refresh) holds the retry key too.
-  const keys = useKeyGroup<'retry'>('后台数据', { heldBy: query.isFetching });
+  const keys = useKeyGroup('后台数据', { heldBy: query.isFetching });
   useEffect(() => {
     if (query.error !== null)
       handleError(query.error, { label: '读取后台数据', logger: adminLog, feedback: false });
@@ -179,13 +179,15 @@ export function AsyncBoundary<T>({
             <strong>数据加载失败</strong>
             <p>{query.error.message}</p>
           </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            {...keys.key('retry', '重试读取后台数据', () => query.refetch())}
-          >
-            重试
-          </Button>
+          <KeyGroupProvider group={keys}>
+            <Button
+              variant="secondary"
+              size="sm"
+              submit={{ key: 'retry', label: '重试读取后台数据', action: () => query.refetch() }}
+            >
+              重试
+            </Button>
+          </KeyGroupProvider>
         </div>
       )}
       {query.data === undefined ? (
@@ -372,8 +374,10 @@ export function CursorPager({
   hint?: string;
 }) {
   const [pressed, setPressed] = useState<PagerKey | null>(null);
+  // The page turn's work is the query's, not a promise: the key routes its own press and reads
+  // its look from the one look table.
   const keyOf = (key: PagerKey, turn: () => void) => ({
-    ...resolveKeyPressState({ inFlight: paging, pendingKey: pressed }, key),
+    look: keyLookOf({ inFlight: paging, pendingKey: pressed }, key),
     onClick: () => {
       setPressed(key);
       turn();
@@ -385,16 +389,11 @@ export function CursorPager({
     <footer className="admin-pagination">
       <span className="admin-muted">{hint}</span>
       <div>
-        <Button
-          variant="secondary"
-          size="sm"
-          {...previous}
-          disabled={page === 1 || previous.disabled}
-        >
+        <Button variant="secondary" size="sm" {...previous} disabled={page === 1}>
           上一页
         </Button>
         <span aria-live="polite">第 {page} 页</span>
-        <Button variant="secondary" size="sm" {...next} disabled={!hasNext || next.disabled}>
+        <Button variant="secondary" size="sm" {...next} disabled={!hasNext}>
           下一页
         </Button>
       </div>

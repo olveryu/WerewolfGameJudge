@@ -7,6 +7,7 @@ import type { UndercoverWordCard } from '@game-judge/game-engine/games/undercove
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { testKeyGroup } from '@/test-utils/keyGroup';
 import { TESTIDS } from '@/testids';
 
 import type { UndercoverRoundControls } from '../../hooks/useUndercoverRoundControls';
@@ -25,7 +26,7 @@ function controls(
   overrides: Partial<UndercoverRoundControls> & Pick<UndercoverRoundControls, 'card'>,
 ): UndercoverRoundControls {
   return {
-    isSubmitting: false,
+    commands: testKeyGroup(),
     controlledSeat: null,
     entrance: 'review',
     canViewCard: true,
@@ -37,7 +38,7 @@ function controls(
     begin: notInReveal,
     isSelecting: false,
     selectedSeat: null,
-    revealKey: { loading: false, disabled: false, onClick: notInReveal },
+    revealKey: { key: 'undercover-reveal', label: '揭晓并出局', action: async () => notInReveal() },
     selectSeat: notInReveal,
     cancelRevelation: notInReveal,
     start: notInReveal,

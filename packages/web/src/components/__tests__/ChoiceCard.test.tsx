@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import { ChoiceCard } from '../ChoiceCard';
+import { KeyLook } from '../keyPress';
 
 it('renders the image and label, reports clicks, and shows the check badge only when selected', () => {
   const onClick = vi.fn();
@@ -10,7 +11,6 @@ it('renders the image and label, reports clicks, and shows the check badge only 
       imageSrc="/approve.webp"
       isSelected={false}
       disabled={false}
-      loading={false}
       testId="vote-approve"
       onClick={onClick}
     />,
@@ -27,7 +27,6 @@ it('renders the image and label, reports clicks, and shows the check badge only 
       imageSrc="/approve.webp"
       isSelected
       disabled={false}
-      loading={false}
       testId="vote-approve"
       onClick={onClick}
     />,
@@ -44,7 +43,6 @@ it('disables the card while another key of its group is in flight', () => {
       imageSrc="/reject.webp"
       isSelected={false}
       disabled
-      loading={false}
       testId="vote-reject"
       onClick={() => {}}
     />,
@@ -60,7 +58,7 @@ it('keeps a busy card focusable and swallows its presses', () => {
       imageSrc="/approve.webp"
       isSelected
       disabled={false}
-      loading
+      look={KeyLook.busy}
       testId="vote-approve"
       onClick={onClick}
     />,
@@ -82,7 +80,6 @@ it('renders an instant-action card with no selection state when isSelected is om
       label="弃置自由派政策"
       imageSrc="/liberal-policy.webp"
       disabled={false}
-      loading={false}
       testId="policy-discard-liberal-0"
       onClick={onClick}
     />,

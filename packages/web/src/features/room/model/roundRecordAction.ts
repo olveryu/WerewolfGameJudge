@@ -9,12 +9,7 @@
 import type { IoniconName } from '@/components/icons/IonIcon';
 
 import { buildHostPressAction, type RoomHostPress } from './hostManagementActions';
-import {
-  type RoomActionConfirmation,
-  type RoomHostAction,
-  type RoomPlayerAction,
-  viewActionState,
-} from './RoomAction';
+import type { RoomActionConfirmation, RoomHostAction, RoomPlayerAction } from './RoomAction';
 import { type LookupCellLabel, recordSlot } from './roomLookupSlot';
 
 /** Its own icon: the review cell beside it keeps main's document icon, so no two cells match. */
@@ -50,7 +45,7 @@ export function buildRoundRecordAction<L extends string>(
     opensDialog: true,
     slot: recordSlot<L>(input.label, input.hasSettledRecord),
     testID: input.testID,
-    state: viewActionState(input.onPress),
+    press: { kind: 'open', onPress: input.onPress },
   };
 }
 

@@ -18,6 +18,8 @@ import { useNavigate } from 'react-router';
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { Button } from '@/components/Button';
 import { InfoSheet } from '@/components/InfoSheet';
+import { useKeyGroupContext } from '@/components/keyGroup';
+import { keyLookOf } from '@/components/keyPress';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { Pressable } from '@/components/Pressable';
 import { SectionHeading } from '@/components/SectionHeading';
@@ -54,11 +56,15 @@ function SeatActions({ model }: { readonly model: RoomProfileCardModel }) {
   return (
     <div className="profile-seat-actions">
       {model.isSelf ? (
-        <Button variant="secondary" {...seatKey} data-testid={TESTIDS.playerProfileLeaveSeatButton}>
+        <Button
+          variant="secondary"
+          submit={seatKey}
+          data-testid={TESTIDS.playerProfileLeaveSeatButton}
+        >
           离座
         </Button>
       ) : (
-        <Button variant="danger" {...seatKey} data-testid={TESTIDS.playerProfileKickButton}>
+        <Button variant="danger" submit={seatKey} data-testid={TESTIDS.playerProfileKickButton}>
           移出座位
         </Button>
       )}
@@ -97,8 +103,12 @@ export function PlayerProfileCard({
     readonly statsUserId: string;
     readonly count: number | null;
   } | null>(null);
-  // A seat action pressed on the card is in flight: the card stays, with nothing else to press.
-  const isHeld = model.isHeld;
+  // A seat action pressed on the card is in flight (its key is busy in the room's group): the card
+  // stays, with nothing else to press. Derived from the group, never declared by the model.
+  const { flight } = useKeyGroupContext('PlayerProfileCard');
+  const isHeld = [model.kickKey, model.leaveKey].some(
+    (seatKey) => seatKey !== null && keyLookOf(flight, seatKey.key).busy,
+  );
   const profileName = target.seat === null ? target.rosterName : `${target.seat + 1}号座位`;
   const handleGameCountChange = useCallback(
     (count: number | null) => {

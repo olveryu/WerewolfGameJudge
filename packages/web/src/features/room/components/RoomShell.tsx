@@ -8,12 +8,14 @@ import { AccountEntryButton, AccountPackBadge } from '@/components/avatar/Accoun
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import type { IoniconName } from '@/components/icons/IonIcon';
+import { type KeyGroup, KeyGroupProvider } from '@/components/keyGroup';
 import { Pressable } from '@/components/Pressable';
 import { Spinner } from '@/components/Spinner';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { useLongPress } from '@/features/room/hooks/useLongPress';
 import { useRoomActionZone } from '@/features/room/hooks/useRoomActionZone';
 import { resolveHostTaskView } from '@/features/room/model/resolveHostTaskView';
+import { resolveRoomKeyState } from '@/features/room/model/RoomAction';
 import {
   buildRoomActionZone,
   listRoomZoneKeyIds,
@@ -152,9 +154,11 @@ function RoomTitle({ model }: { readonly model: RoomShellModel }) {
 }
 
 /** True while a row of the menu owns the room's in-flight submission. */
-function isMenuSubmitting(menu: RoomMenuModel): boolean {
+function isMenuSubmitting(menu: RoomMenuModel, commands: KeyGroup): boolean {
   return menu.sections.some((section) =>
-    section.groups.some((group) => group.rows.some((row) => row.state.kind === 'busy')),
+    section.groups.some((group) =>
+      group.rows.some((row) => resolveRoomKeyState(commands, row.press).kind === 'busy'),
+    ),
   );
 }
 
@@ -220,7 +224,9 @@ export function RoomShell({
         : model.viewer.isHost &&
             lobbyTask?.body.kind === 'moves' &&
             lobbyTask.body.moves.some(
-              (move) => move.standing === 'awaited' && move.action.state.kind === 'ready',
+              (move) =>
+                move.standing === 'awaited' &&
+                resolveRoomKeyState(model.commands, move.action.press).kind === 'ready',
             )
           ? `座位已满，可以${lobbyAction.label}`
           : `座位已满，等待房主${lobbyAction.label}`;
@@ -256,7 +262,7 @@ export function RoomShell({
     // Before the round deals (the lobby: the shell has its start action) the guide is a lookup.
     guide: lobbyAction === null ? null : directory.guide,
   };
-  const { zone, pressKey } = useRoomActionZone(buildRoomActionZone(zoneInput));
+  const { zone, pressKey } = useRoomActionZone(buildRoomActionZone(zoneInput), model.commands);
   const menu = buildRoomMenu({
     playerActions: model.playerActions,
     hostManagement,
@@ -264,112 +270,118 @@ export function RoomShell({
     share: share.isAllowed ? share : { isAllowed: false, reason: share.reason },
     zoneKeyIds: listRoomZoneKeyIds(zoneInput),
   });
-  const isMenuBusy = isMenuSubmitting(menu);
+  const isMenuBusy = isMenuSubmitting(menu, model.commands);
 
+  // Every submit key under the shell (zone, menu, dialogs, the game's own stage and overlays)
+  // reads the room's group from here.
   return (
-    <div className="room-shell" data-testid={TESTIDS.roomScreenRoot}>
-      <header
-        className="room-header page-header-band page-header-surface"
-        data-testid={TESTIDS.roomHeader}
-        data-phase={model.phase}
-        {...(model.step === null ? {} : { 'data-step': model.step })}
-        data-narration={model.isAudioPlaying ? 'playing' : 'idle'}
-      >
-        <div className="room-header-side" data-side="leading">
-          <IconButton
-            label="离开房间"
-            icon={<IconChevronBack aria-hidden />}
-            {...model.header.back}
-            data-testid={TESTIDS.roomBackButton}
-          />
-          {leadingExtraActions}
-        </div>
-        <RoomTitle model={model} />
-        <div className="room-header-side" data-side="trailing">
-          {trailingExtraActions}
-          {!isRoomMenuEmpty(menu) && (
-            <Button
-              variant="outline"
-              size="sm"
-              aria-haspopup="dialog"
-              aria-expanded={isMenuOpen}
-              aria-busy={isMenuBusy}
-              onClick={() => setIsMenuOpen(true)}
-              data-testid={TESTIDS.roomMenuButton}
-            >
-              {isMenuBusy && <Spinner size="sm" label="提交中" />}
-              菜单
-            </Button>
-          )}
-          {model.header.userAction !== null && <RoomUserButton action={model.header.userAction} />}
-        </div>
-      </header>
-      {/* Banner slot: the connection bar first (nothing while live), then a bot-seat takeover. */}
-      <ConnectionStatusBar
-        status={model.connection.status}
-        pendingDurableCount={model.connection.pendingDurableCount}
-        onRetryNow={model.connection.onRetryNow}
-      />
-      {/* Stage content reports the takeover as a chip in its information bar instead. */}
-      {model.controlledSeat !== null && !isStage && (
-        <ControlledSeatBanner model={model.controlledSeat} />
-      )}
-      <div className="room-content">
-        {content.kind === 'seats' ? (
-          <div
-            className="room-board-column"
-            data-scroll-information={content.informationLayout === 'scroll-with-seats'}
-          >
-            {content.contextHeader !== null && (
-              <div className="room-context-header">{content.contextHeader}</div>
-            )}
-            <div className="room-board-information">
-              <div className="room-board-status" data-testid={TESTIDS.roomBoardStatus}>
-                <RoomActionStatus
-                  model={model.playerActions}
-                  isAudioPlaying={model.isAudioPlaying}
-                  board={{
-                    phaseLabel,
-                    lobbyTitle,
-                    lobbyDetail:
-                      lobbyAction !== null && seatsMissing > 0 ? `还差 ${seatsMissing} 人` : null,
-                    icon: content.statusIcon ?? null,
-                    gameStatus: content.boardStatus ?? null,
-                    notices: content.statusNotices ?? [],
-                  }}
-                />
-              </div>
-              {content.beforeSeatBoard}
-            </div>
-            <div className="room-board-scroll">
-              <RoomSeatBoard model={model.seats} header={null} footer={content.afterSeatBoard} />
-            </div>
+    <KeyGroupProvider group={model.commands}>
+      <div className="room-shell" data-testid={TESTIDS.roomScreenRoot}>
+        <header
+          className="room-header page-header-band page-header-surface"
+          data-testid={TESTIDS.roomHeader}
+          data-phase={model.phase}
+          {...(model.step === null ? {} : { 'data-step': model.step })}
+          data-narration={model.isAudioPlaying ? 'playing' : 'idle'}
+        >
+          <div className="room-header-side" data-side="leading">
+            <IconButton
+              label="离开房间"
+              icon={<IconChevronBack aria-hidden />}
+              {...model.header.back}
+              data-testid={TESTIDS.roomBackButton}
+            />
+            {leadingExtraActions}
           </div>
-        ) : content.kind === 'stage' ? (
-          <RoomStageContent content={content} model={model} />
-        ) : (
-          <div className="room-workspace">{content.element}</div>
-        )}
-      </div>
-      {content.kind === 'workspace' && (
-        <div className="room-bottom-status">
-          <RoomActionStatus model={model.playerActions} isAudioPlaying={model.isAudioPlaying} />
-        </div>
-      )}
-      <RoomActionZone zone={zone} onKeyPress={pressKey} />
-      <RoomMenuSheet menu={menu} open={isMenuOpen} onClose={() => setIsMenuOpen(false)} />
-      <RoomSeatConfirmModal model={model.seatConfirmation} />
-      {profile.content !== null && (
-        <PlayerProfileCard
-          open={profile.open}
-          onExitComplete={profile.onExitComplete}
-          model={profile.content}
-          roomCode={model.roomCode}
-          {...(profileDetailsRenderer === undefined ? {} : { profileDetailsRenderer })}
+          <RoomTitle model={model} />
+          <div className="room-header-side" data-side="trailing">
+            {trailingExtraActions}
+            {!isRoomMenuEmpty(menu) && (
+              <Button
+                variant="outline"
+                size="sm"
+                aria-haspopup="dialog"
+                aria-expanded={isMenuOpen}
+                aria-busy={isMenuBusy}
+                onClick={() => setIsMenuOpen(true)}
+                data-testid={TESTIDS.roomMenuButton}
+              >
+                {isMenuBusy && <Spinner size="sm" label="提交中" />}
+                菜单
+              </Button>
+            )}
+            {model.header.userAction !== null && (
+              <RoomUserButton action={model.header.userAction} />
+            )}
+          </div>
+        </header>
+        {/* Banner slot: the connection bar first (nothing while live), then a bot-seat takeover. */}
+        <ConnectionStatusBar
+          status={model.connection.status}
+          pendingDurableCount={model.connection.pendingDurableCount}
+          onRetryNow={model.connection.onRetryNow}
         />
-      )}
-      <RoomShareDialog model={model.share} />
-      {gameOverlays}
-    </div>
+        {/* Stage content reports the takeover as a chip in its information bar instead. */}
+        {model.controlledSeat !== null && !isStage && (
+          <ControlledSeatBanner model={model.controlledSeat} />
+        )}
+        <div className="room-content">
+          {content.kind === 'seats' ? (
+            <div
+              className="room-board-column"
+              data-scroll-information={content.informationLayout === 'scroll-with-seats'}
+            >
+              {content.contextHeader !== null && (
+                <div className="room-context-header">{content.contextHeader}</div>
+              )}
+              <div className="room-board-information">
+                <div className="room-board-status" data-testid={TESTIDS.roomBoardStatus}>
+                  <RoomActionStatus
+                    model={model.playerActions}
+                    isAudioPlaying={model.isAudioPlaying}
+                    board={{
+                      phaseLabel,
+                      lobbyTitle,
+                      lobbyDetail:
+                        lobbyAction !== null && seatsMissing > 0 ? `还差 ${seatsMissing} 人` : null,
+                      icon: content.statusIcon ?? null,
+                      gameStatus: content.boardStatus ?? null,
+                      notices: content.statusNotices ?? [],
+                    }}
+                  />
+                </div>
+                {content.beforeSeatBoard}
+              </div>
+              <div className="room-board-scroll">
+                <RoomSeatBoard model={model.seats} header={null} footer={content.afterSeatBoard} />
+              </div>
+            </div>
+          ) : content.kind === 'stage' ? (
+            <RoomStageContent content={content} model={model} />
+          ) : (
+            <div className="room-workspace">{content.element}</div>
+          )}
+        </div>
+        {content.kind === 'workspace' && (
+          <div className="room-bottom-status">
+            <RoomActionStatus model={model.playerActions} isAudioPlaying={model.isAudioPlaying} />
+          </div>
+        )}
+        <RoomActionZone zone={zone} onKeyPress={pressKey} />
+        <RoomMenuSheet menu={menu} open={isMenuOpen} onClose={() => setIsMenuOpen(false)} />
+        <RoomSeatConfirmModal model={model.seatConfirmation} />
+        {profile.content !== null && (
+          <PlayerProfileCard
+            open={profile.open}
+            onExitComplete={profile.onExitComplete}
+            model={profile.content}
+            roomCode={model.roomCode}
+            {...(profileDetailsRenderer === undefined ? {} : { profileDetailsRenderer })}
+          />
+        )}
+        <RoomShareDialog model={model.share} />
+        {gameOverlays}
+      </div>
+    </KeyGroupProvider>
   );
 }

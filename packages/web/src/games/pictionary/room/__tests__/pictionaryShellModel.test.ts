@@ -21,6 +21,7 @@ import {
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
+import { testKeyGroup } from '@/test-utils/keyGroup';
 import { playPictionaryTestRound } from '@/test-utils/pictionaryState';
 import { viewerFor } from '@/test-utils/roomViewer';
 
@@ -75,6 +76,7 @@ function shellFor(
   review: RoomReviewEntry | null,
 ): RoomShellModel {
   return createPictionaryRoomShellModel({
+    commands: testKeyGroup(),
     roomCode: state.roomCode,
     capabilities: testCapabilities({
       state,
@@ -153,6 +155,7 @@ describe('createPictionaryRoomShellModel', () => {
       shareRoom: vi.fn(),
     });
     const model = createPictionaryRoomShellModel({
+      commands: testKeyGroup(),
       roomCode: '2468',
       capabilities,
       onBack,
@@ -177,6 +180,7 @@ describe('createPictionaryRoomShellModel', () => {
     });
     expect(Object.keys(model).sort()).toEqual([
       'capabilities',
+      'commands',
       'connection',
       'controlledSeat',
       'gameType',
@@ -195,7 +199,7 @@ describe('createPictionaryRoomShellModel', () => {
     ]);
     expect(model.isAudioPlaying).toBe(false);
     expect(model.roomCode).toBe('2468');
-    expect(model.header.back).toEqual({ loading: false, disabled: false, onClick: onBack });
+    expect(model.header.back).toEqual({ onClick: onBack });
     expect(model.header.userAction?.packCount).toBeNull();
     expect(model.connection).toBe(connection);
     expect(model.seats).toEqual({
@@ -215,6 +219,7 @@ describe('createPictionaryRoomShellModel', () => {
     expect(model.phase).toBe('lobby');
 
     const endedModel = createPictionaryRoomShellModel({
+      commands: testKeyGroup(),
       roomCode: '2468',
       capabilities,
       onBack,
@@ -253,7 +258,7 @@ describe('createPictionaryRoomShellModel', () => {
             audience: 'anyone',
             category: 'resource',
             testID: 'room-review-open',
-            state: { kind: 'ready' },
+            press: { kind: 'open' },
           },
         ],
       });

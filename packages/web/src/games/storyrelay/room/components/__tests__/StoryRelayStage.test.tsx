@@ -12,6 +12,7 @@ import {
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { playStoryRelayTestRound } from '@/test-utils/storyrelayState';
 
 import { StoryRelayStage } from '../StoryRelayStage';
@@ -30,9 +31,9 @@ function renderStage(state: StoryRelayState) {
       isOverdue={false}
       session={session}
       submit={submit}
-      submission={{ isSubmitting: false, pendingActionKey: null }}
       openReview={vi.fn()}
     />,
+    { wrapper: keyGroupWrapper() },
   );
   return { submit };
 }

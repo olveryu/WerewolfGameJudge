@@ -43,15 +43,10 @@ import {
   hostActionTask,
   hostMovesTask,
   projectViewingProgress,
-  type RoomCommandFlight,
   seatShortageReason,
   viewedProgressReason,
 } from '@/features/room/model/hostManagementActions';
-import {
-  resolveHeldOpenerState,
-  type RoomHostAction,
-  type RoomPlayerAction,
-} from '@/features/room/model/RoomAction';
+import type { RoomHostAction, RoomPlayerAction } from '@/features/room/model/RoomAction';
 import type { RoomCapabilities, RoomProfileTarget } from '@/features/room/model/RoomCapabilities';
 import type { RoomHostManagementModel } from '@/features/room/model/RoomHostManagement';
 import {
@@ -174,7 +169,6 @@ export interface SecrethitlerRoomShellModelInput extends Omit<
   readonly nightActions: readonly RoomPlayerAction[];
   readonly nightMessage: string | null;
   readonly isSelecting: boolean;
-  readonly isSubmitting: boolean;
   /** 对局记录：首届政府结算后才有公开记录（`hasSettledRecord`），共享层据此决定出不出现。 */
   readonly history: { readonly hasSettledRecord: boolean; readonly onPress: () => void };
 }
@@ -190,8 +184,6 @@ export interface SecrethitlerHostManagementInput {
     RoomCapabilities,
     'canConfigureGame' | 'canFillBots' | 'canClearSeats' | 'canShareRoom'
   >;
-  /** The room's command in flight: every host command key reads it (busy / blocked / idle). */
-  readonly flight: RoomCommandFlight;
   readonly submit: (
     label: string,
     command: SecrethitlerCommand,
@@ -213,13 +205,9 @@ export function createSecrethitlerHostManagement(
   if (capabilities.canConfigureGame.isAllowed)
     roomActions.push(buildRoomConfigAction({ onPress: capabilities.canConfigureGame.execute }));
   if (capabilities.canFillBots.isAllowed)
-    roomActions.push(
-      buildFillBotsAction({ onPress: capabilities.canFillBots.execute, flight: input.flight }),
-    );
+    roomActions.push(buildFillBotsAction({ submit: capabilities.canFillBots.execute }));
   if (capabilities.canClearSeats.isAllowed)
-    roomActions.push(
-      buildClearSeatsAction({ onPress: capabilities.canClearSeats.execute, flight: input.flight }),
-    );
+    roomActions.push(buildClearSeatsAction({ submit: capabilities.canClearSeats.execute }));
   if (state.phase.kind === 'lobby') {
     const occupiedSeatCount = getSecrethitlerOccupiedSeatCount(state);
     const canStart = occupiedSeatCount === state.config.numberOfPlayers;
@@ -227,16 +215,15 @@ export function createSecrethitlerHostManagement(
       ? null
       : seatShortageReason(state.config.numberOfPlayers, occupiedSeatCount);
     const submitAssign = (actionKey: string) =>
-      void input.submit('分配角色', { type: 'secrethitler.roles.assign' }, { actionKey });
+      input.submit('分配角色', { type: 'secrethitler.roles.assign' }, { actionKey });
     const assignAction = buildAssignRolesAction({
       confirmation: {
         title: HOST_FLOW_CONFIRM.assignTitle,
         body: '所有座位已满，将为每位玩家分配身份',
       },
-      onPress: submitAssign,
+      submit: submitAssign,
       isEnabled: canStart,
       disabledReason: startDisabledReason,
-      flight: input.flight,
     });
     return {
       task: hostActionTask(HOST_ACTION_KEYS.assignRoles),
@@ -254,16 +241,15 @@ export function createSecrethitlerHostManagement(
       notViewedCopy: viewedProgressReason(progress.viewedCount, progress.totalSeats, '身份'),
     });
     const submitBegin = (actionKey: string) =>
-      void input.submit('开始游戏', { type: 'secrethitler.game.begin' }, { actionKey });
+      input.submit('开始游戏', { type: 'secrethitler.game.begin' }, { actionKey });
     const beginAction = buildStartGameAction({
       confirmation: {
         title: HOST_FLOW_CONFIRM.startTitle,
         body: allViewedConfirmBody('身份', '将开始对局'),
       },
-      onPress: submitBegin,
+      submit: submitBegin,
       isEnabled: beginGate.isEnabled,
       disabledReason: beginGate.disabledReason,
-      flight: input.flight,
     });
     const task = hostActionTask(HOST_ACTION_KEYS.startGame);
     const hostSeat = getSecrethitlerUserSeat(state, state.hostUserId);
@@ -303,8 +289,8 @@ function buildSecrethitlerRestartAction(input: SecrethitlerHostManagementInput):
       tone: 'danger',
       confirmLabel: '重新开始',
     },
-    onPress: (actionKey) => {
-      void input.submit(
+    submit: (actionKey) =>
+      input.submit(
         '重新开始',
         {
           type: 'secrethitler.game.restart',
@@ -312,9 +298,7 @@ function buildSecrethitlerRestartAction(input: SecrethitlerHostManagementInput):
           wasEnded: state.phase.kind === 'ended',
         },
         { actionKey },
-      );
-    },
-    flight: input.flight,
+      ),
   });
 }
 
@@ -331,16 +315,14 @@ function createSecrethitlerHostTools(
       actions.push(
         buildMarkBotsViewedAction({
           viewedNoun: '身份',
-          onPress: (actionKey) => {
-            void input.submit(
+          submit: (actionKey) =>
+            input.submit(
               '标记机器人已查看',
               {
                 type: 'secrethitler.bots.markAllBotsViewed',
               },
               { actionKey },
-            );
-          },
-          flight: input.flight,
+            ),
         }),
       );
     const phase = state.phase;
@@ -360,16 +342,14 @@ function createSecrethitlerHostTools(
             category: 'host',
             testID: TESTIDS.roomMarkBotsConfirmedButton,
           },
-          input.flight,
-          (actionKey) => {
-            void input.submit(
+          (actionKey) =>
+            input.submit(
               '标记机器人已确认',
               {
                 type: 'secrethitler.bots.markAllBotsGroupConfirmed',
               },
               { actionKey },
-            );
-          },
+            ),
         ),
       );
     actions.push(buildSecrethitlerRestartAction(input));
@@ -400,7 +380,6 @@ export function createSecrethitlerRoomShellModel(
           testID: TESTIDS.roomViewIdentityButton,
           cellLabel: VIEW_IDENTITY_LABEL,
           cellDetail: null,
-          isSubmitting: input.isSubmitting,
           standing:
             state.phase.kind === 'viewing' &&
             effectiveSeat !== null &&
@@ -418,8 +397,7 @@ export function createSecrethitlerRoomShellModel(
           audience: 'participant',
           category: 'player',
           standing: state.phase.kind !== 'voting' || view.myVote === null ? 'awaited' : 'available',
-          // Opens the action sheet, whose keys submit: held while any room command runs.
-          state: resolveHeldOpenerState(input.isSubmitting, input.openAction),
+          press: { kind: 'open', onPress: input.openAction },
           ...(state.phase.kind === 'executive' && state.phase.power === 'policyPeek'
             ? { confirmation: { title: '查看政策预览？', confirmLabel: '查看' } }
             : {}),

@@ -5,7 +5,7 @@ import { type ReactNode, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { TextField } from '@/components/TextField';
-import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
 
@@ -36,7 +36,7 @@ export function DecryptoClueEntry({
   const inputId = useId();
   const missing = clues.filter((clue) => clue.trim() === '').length;
   const code = game.codes[team];
-  const send = commandKeyPress(screen, DECRYPTO_ACTION_KEYS.cluesSubmit, (actionKey) =>
+  const send = commandSubmitKey(DECRYPTO_ACTION_KEYS.cluesSubmit, '提交线索', (actionKey) =>
     screen.submit(
       '提交线索',
       { type: 'decrypto.clues.submit', clues: [clues[0], clues[1], clues[2]] },
@@ -56,15 +56,12 @@ export function DecryptoClueEntry({
             fullWidth
             size="lg"
             data-testid={TESTIDS.decryptoSubmitClues}
-            {...send}
-            disabled={screen.isTakeoverLoading || send.disabled}
+            {...(missing > 0
+              ? { onClick: () => showNoticeToast('还不能提交', `还差 ${missing} 条提示没写`) }
+              : { submit: send })}
+            disabled={screen.isTakeoverLoading}
             // Missing clues keep the key focusable: its press says what is still missing.
             aria-disabled={missing > 0 || undefined}
-            onClick={
-              missing > 0
-                ? () => showNoticeToast('还不能提交', `还差 ${missing} 条提示没写`)
-                : send.onClick
-            }
           >
             提交线索
           </Button>

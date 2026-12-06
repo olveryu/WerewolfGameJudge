@@ -27,7 +27,7 @@ export function useAvalonNightInteraction(input: {
   readonly effectiveSeat: number | null;
   readonly controlledSeat: number | null;
   readonly submit: ReadyRoomSession<AvalonState, AvalonPublicCommand>['submit'];
-  readonly submission: UseStepInteractionInput['submission'];
+  readonly commands: UseStepInteractionInput['commands'];
   readonly hasPendingDurable: boolean;
 }): StepInteraction {
   const { state, effectiveSeat } = input;
@@ -54,7 +54,7 @@ export function useAvalonNightInteraction(input: {
         },
       ),
     isSuspended: false,
-    submission: input.submission,
+    commands: input.commands,
     hasPendingDurable: input.hasPendingDurable,
   });
 }

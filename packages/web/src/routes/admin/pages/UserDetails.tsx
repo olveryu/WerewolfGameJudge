@@ -6,11 +6,12 @@ import { useId } from 'react';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
+import { type KeyGroup, KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import { PanelDialog } from '@/components/PanelDialog';
 import { SegmentedChoice } from '@/components/Tabs';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
-import { type KeyGroup, useKeyGroup } from '@/components/useKeyGroup';
 import type { AdminUser } from '@/features/admin/model/adminContracts';
 import { useAdminRewardGrant } from '@/features/admin/queries/useAdminRewardGrant';
 import { handleError } from '@/utils/errorPipeline';
@@ -29,6 +30,7 @@ const PACK_TYPE_OPTIONS = (['golden', 'normal'] as const).map((value) => ({
 const adminLog = log.extend('AdminDetails');
 /** The detail panel's requests: one at a time (useKeyGroup). */
 type UserDetailsKey = 'copy' | 'grant';
+const GRANT_KEY = 'grant' satisfies UserDetailsKey;
 
 /** Keep uncertain grant identities intact across closing, logout and later retries. */
 export function UserDetails({
@@ -44,7 +46,7 @@ export function UserDetails({
 }) {
   const model = useAdminRewardGrant(user.id);
   const { state, rewards } = model;
-  const keys = useKeyGroup<UserDetailsKey>('用户详情');
+  const keys = useKeyGroup('用户详情');
   async function copyId() {
     try {
       await navigator.clipboard.writeText(user.id);
@@ -53,89 +55,95 @@ export function UserDetails({
     }
   }
   return (
-    <PanelDialog
-      open={open}
-      onExitComplete={onExitComplete}
-      presentation="side"
-      title={user.displayName ?? '匿名用户'}
-      dismissOnEscape
-      onClose={keys.pending === 'grant' ? null : onClose}
-      footer={null}
-    >
-      <header className="admin-detail-head">
-        <Badge tone="muted">{user.isAnonymous ? '匿名用户' : '已注册'}</Badge>
-      </header>
-      <div className="admin-stats-grid admin-detail-stats">
-        <StatTile label="等级" value={user.level} />
-        <StatTile label="XP" value={user.xp} />
-        <StatTile label="局数" value={user.gamesPlayed} />
-      </div>
-      <dl className="admin-details">
-        <dt>用户 ID</dt>
-        <dd className="admin-copy-value">
-          <code>{user.id}</code>
-          <IconButton
-            variant="plain"
-            size="sm"
-            label="复制用户 ID"
-            icon={<IconCopyOutline aria-hidden />}
-            {...keys.key('copy', '复制用户 ID', copyId)}
-          />
-        </dd>
-        <dt>邮箱</dt>
-        <dd>{user.email ?? '未绑定'}</dd>
-        <dt>地区 · 节点</dt>
-        <dd>
-          {user.lastCountry ?? '未知'} · {user.lastColo ?? '未知'}
-        </dd>
-        <dt>注册</dt>
-        <dd>
-          <DateLabel value={user.createdAt} />
-        </dd>
-        <dt>最近活跃</dt>
-        <dd>
-          <DateLabel value={user.updatedAt} />
-        </dd>
-      </dl>
-      <section className="admin-detail-section">
-        <h3 className="admin-section-title">发放奖励</h3>
-        <AsyncBoundary query={rewards}>
-          {(data) => (
-            <div className="admin-stats-grid admin-detail-stats admin-balance-grid">
-              <StatTile label={LABELS.normal} value={data.normalPacks} />
-              <StatTile label={LABELS.golden} value={data.goldenPacks} />
-            </div>
+    <KeyGroupProvider group={keys}>
+      <PanelDialog
+        open={open}
+        onExitComplete={onExitComplete}
+        presentation="side"
+        title={user.displayName ?? '匿名用户'}
+        dismissOnEscape
+        onClose={keys.flight.pendingKey === GRANT_KEY ? null : onClose}
+        footer={null}
+      >
+        <header className="admin-detail-head">
+          <Badge tone="muted">{user.isAnonymous ? '匿名用户' : '已注册'}</Badge>
+        </header>
+        <div className="admin-stats-grid admin-detail-stats">
+          <StatTile label="等级" value={user.level} />
+          <StatTile label="XP" value={user.xp} />
+          <StatTile label="局数" value={user.gamesPlayed} />
+        </div>
+        <dl className="admin-details">
+          <dt>用户 ID</dt>
+          <dd className="admin-copy-value">
+            <code>{user.id}</code>
+            <IconButton
+              variant="plain"
+              size="sm"
+              label="复制用户 ID"
+              icon={<IconCopyOutline aria-hidden />}
+              submit={{
+                key: 'copy' satisfies UserDetailsKey,
+                label: '复制用户 ID',
+                action: copyId,
+              }}
+            />
+          </dd>
+          <dt>邮箱</dt>
+          <dd>{user.email ?? '未绑定'}</dd>
+          <dt>地区 · 节点</dt>
+          <dd>
+            {user.lastCountry ?? '未知'} · {user.lastColo ?? '未知'}
+          </dd>
+          <dt>注册</dt>
+          <dd>
+            <DateLabel value={user.createdAt} />
+          </dd>
+          <dt>最近活跃</dt>
+          <dd>
+            <DateLabel value={user.updatedAt} />
+          </dd>
+        </dl>
+        <section className="admin-detail-section">
+          <h3 className="admin-section-title">发放奖励</h3>
+          <AsyncBoundary query={rewards}>
+            {(data) => (
+              <div className="admin-stats-grid admin-detail-stats admin-balance-grid">
+                <StatTile label={LABELS.normal} value={data.normalPacks} />
+                <StatTile label={LABELS.golden} value={data.goldenPacks} />
+              </div>
+            )}
+          </AsyncBoundary>
+          <RewardForm model={model} keys={keys} />
+        </section>
+        <section className="admin-detail-section">
+          <h3 className="admin-section-title">最近 20 条发放记录</h3>
+          {rewards.data !== undefined && (
+            <ul className="admin-reward-history">
+              {rewards.data.grants.length === 0 && <li className="admin-muted">暂无发放记录</li>}
+              {rewards.data.grants.map((grant) => (
+                <li key={grant.id}>
+                  <div>
+                    <Badge tone="success">
+                      {(grant.unit === 'pack' ? LABELS : TICKET_LABELS)[grant.packType]} +
+                      {grant.count}
+                    </Badge>
+                    <DateLabel value={grant.createdAt} />
+                  </div>
+                  <p>{grant.reason}</p>
+                  <small>
+                    {grant.balanceBefore} → {grant.balanceAfter} · <code>{grant.id}</code>
+                  </small>
+                </li>
+              ))}
+            </ul>
           )}
-        </AsyncBoundary>
-        <RewardForm model={model} keys={keys} />
-      </section>
-      <section className="admin-detail-section">
-        <h3 className="admin-section-title">最近 20 条发放记录</h3>
-        {rewards.data !== undefined && (
-          <ul className="admin-reward-history">
-            {rewards.data.grants.length === 0 && <li className="admin-muted">暂无发放记录</li>}
-            {rewards.data.grants.map((grant) => (
-              <li key={grant.id}>
-                <div>
-                  <Badge tone="success">
-                    {(grant.unit === 'pack' ? LABELS : TICKET_LABELS)[grant.packType]} +
-                    {grant.count}
-                  </Badge>
-                  <DateLabel value={grant.createdAt} />
-                </div>
-                <p>{grant.reason}</p>
-                <small>
-                  {grant.balanceBefore} → {grant.balanceAfter} · <code>{grant.id}</code>
-                </small>
-              </li>
-            ))}
-          </ul>
+        </section>
+        {state.kind === 'unresolved' && (
+          <p className="admin-muted">请重试同一笔发放，避免重复奖励。</p>
         )}
-      </section>
-      {state.kind === 'unresolved' && (
-        <p className="admin-muted">请重试同一笔发放，避免重复奖励。</p>
-      )}
-    </PanelDialog>
+      </PanelDialog>
+    </KeyGroupProvider>
   );
 }
 
@@ -144,11 +152,11 @@ function RewardForm({
   keys,
 }: {
   model: ReturnType<typeof useAdminRewardGrant>;
-  keys: KeyGroup<UserDetailsKey>;
+  keys: KeyGroup;
 }) {
   const id = useId();
   const { state } = model;
-  const grant = keys.key('grant', '发放奖励', model.submit);
+  const grant: SubmitKey = { key: GRANT_KEY, label: '发放奖励', action: model.submit };
   return (
     <div className="admin-reward-form">
       {state.kind === 'draft' && (
@@ -187,8 +195,8 @@ function RewardForm({
           </p>
           <p>{state.input.reason}</p>
           <small className="admin-mono">发放编号：{state.input.id}</small>
-          <Button {...grant}>
-            {grant.loading
+          <Button submit={grant}>
+            {keys.flight.pendingKey === grant.key
               ? '正在发放…'
               : state.kind === 'review'
                 ? '确认发放奖励'

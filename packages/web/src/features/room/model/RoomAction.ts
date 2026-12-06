@@ -1,5 +1,6 @@
 import type { IoniconName } from '@/components/icons/IonIcon';
-import { resolveKeyPressState } from '@/components/keyPress';
+import { type KeyGroup, resolveSubmitKey } from '@/components/keyGroup';
+import { KeyLook, type SubmitKey } from '@/components/keyPress';
 
 import type { RoomLookupSlot } from './roomLookupSlot';
 
@@ -7,73 +8,60 @@ export type RoomActionAudience = 'participant' | 'anyone';
 
 export type RoomActionCategory = 'player' | 'resource' | 'host' | 'danger';
 
-export type RoomActionState =
-  | { readonly kind: 'ready'; readonly onPress: () => void }
-  | { readonly kind: 'busy' }
-  | { readonly kind: 'blocked'; readonly reason: string | null };
-
 /** What a blocked action says when its owner gave no reason. */
 export const ACTION_UNAVAILABLE_FALLBACK_REASON = '当前暂不可用';
 
 export const COMMAND_IN_FLIGHT_REASON = '有操作正在提交，请稍候';
 
-/**
- * What a command-backed action does when no command is in flight: when ready, `onPress` is handed
- * the action's `key` as the `actionKey` it submits with (one source, so the submission always
- * names the key that started it and that key shows busy).
- */
-export type RoomCommandIdleState =
-  | { readonly kind: 'ready'; readonly onPress: (actionKey: string) => void }
-  | Exclude<RoomActionState, { readonly kind: 'ready' }>;
-
-/** Resolves the shared single-flight state for one command-backed action. */
-export function resolveCommandActionState(input: {
-  readonly key: string;
-  readonly isSubmitting: boolean;
-  readonly pendingActionKey: string | null;
-  readonly whenIdle: RoomCommandIdleState;
-}): RoomActionState {
-  const press = resolveKeyPressState(
-    { inFlight: input.isSubmitting, pendingKey: input.pendingActionKey },
-    input.key,
-  );
-  if (press.loading) return { kind: 'busy' };
-  if (press.disabled) return { kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON };
-  const { whenIdle } = input;
-  if (whenIdle.kind !== 'ready') return whenIdle;
-  return { kind: 'ready', onPress: () => whenIdle.onPress(input.key) };
-}
-
 /*
- * A room key's state comes from one of three declarations, so each key says what it is and the
- * model is the only owner of the room's single flight (docs/room-action-zone-design.md §4.3):
- * - `resolveCommandActionState`: the key submits a room command under its own key — busy while
- *   that command runs, blocked while another does;
- * - `resolveHeldOpenerState`: the key opens a surface whose own keys submit — held while any
- *   command runs;
- * - `viewActionState`: the key submits nothing — no command ever holds it.
- * Production code never writes a bare `{ kind: 'ready' }` key state (ESLint
- * ROOM_KEY_STATE_SELECTORS), so a command key cannot skip the flight by omission.
+ * A room key declares one of two kinds (components/keyPress.ts), by whether its own press submits
+ * a room command — not by what the surface it opens does:
+ * - `submit`: its press submits a room command under its own key (`commandSubmitKey`);
+ * - `open`: its press opens a dialog, a page or a panel and submits nothing; always pressable.
+ * `blocked` is the game's own reason the key cannot be pressed now (not your turn, audio playing).
+ * Nothing in a game says a key waits for another command: that is read from the room's key group
+ * where the key is drawn (`resolveRoomKeyState`), and nowhere else (docs/room-action-zone-design.md
+ * §4.3).
  */
+export type RoomKeyPress =
+  | { readonly kind: 'open'; readonly onPress: () => void }
+  | { readonly kind: 'submit'; readonly submit: SubmitKey }
+  | { readonly kind: 'blocked'; readonly reason: string | null };
 
-/** The state of a key that submits nothing (it opens a dialog, a page or a panel): always ready. */
-export function viewActionState(onPress: () => void): RoomActionState {
-  return { kind: 'ready', onPress };
-}
+/** How a room key is drawn and pressed now: its press, resolved against the room's group. */
+export type RoomActionState =
+  | { readonly kind: 'ready'; readonly onPress: () => void }
+  | { readonly kind: 'busy' }
+  | { readonly kind: 'blocked'; readonly reason: string | null };
+
+/** A room submit key's drawn state for a busy or held look (keyPress.ts table); idle is ready. */
+const SUBMIT_KEY_STATES: ReadonlyMap<KeyLook, RoomActionState> = new Map([
+  [KeyLook.busy, { kind: 'busy' }],
+  [KeyLook.held, { kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON }],
+]);
 
 /**
- * The state of a key that only opens a surface — it submits nothing under its own key, so it is
- * never busy — and that its game holds while any room command runs (a private view whose
- * acknowledgement is a command, a picker opened mid-step): blocked with the in-flight reason, else
- * ready.
+ * Resolves a room key against the room's key group: an open key is ready, a blocked key keeps its
+ * reason, and a submit key takes its look from the one table (busy: its own command runs; held:
+ * another does, blocked with the in-flight reason; idle: ready, pressing it starts its command).
+ * The one place a room key's in-flight state is derived; only the room's renderers call it, with
+ * the group read from `RoomShell`'s provider.
  */
-export function resolveHeldOpenerState(
-  isSubmitting: boolean,
-  onPress: () => void,
-): RoomActionState {
-  return isSubmitting
-    ? { kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON }
-    : { kind: 'ready', onPress };
+export function resolveRoomKeyState(commands: KeyGroup, press: RoomKeyPress): RoomActionState {
+  switch (press.kind) {
+    case 'open':
+      return { kind: 'ready', onPress: press.onPress };
+    case 'blocked':
+      return press;
+    case 'submit': {
+      const key = resolveSubmitKey(commands, press.submit);
+      const { onClick } = key;
+      if (onClick === undefined) {
+        throw new Error(`[FAIL-FAST] room submit key "${press.submit.label}" has no press`);
+      }
+      return SUBMIT_KEY_STATES.get(key.look) ?? { kind: 'ready', onPress: onClick };
+    }
+  }
 }
 
 /**
@@ -111,7 +99,7 @@ interface RoomActionBase {
   readonly icon?: IoniconName;
   readonly testID?: string;
   readonly opensDialog?: boolean;
-  readonly state: RoomActionState;
+  readonly press: RoomKeyPress;
   /**
    * The lookup bar cell a key stands in once the game no longer waits on it (the viewer's identity
    * card, the round's settled record, the review); only the shared builders of those keys write
@@ -122,7 +110,7 @@ interface RoomActionBase {
 
 /**
  * What an action is, with its declared confirmation. When a confirmation is present,
- * `state.onPress` is what runs after the user confirms: the action never presents a confirmation
+ * the key's press is what runs after the user confirms: the action never presents a confirmation
  * of its own. A destructive action is the entry to a confirmed step, so its confirmation is part
  * of its type.
  */

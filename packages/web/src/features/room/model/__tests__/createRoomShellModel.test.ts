@@ -3,6 +3,7 @@
  * for the host, and every bottom button's declared audience is checked
  * against the viewer (docs/room-shell-contract.md "Action Ownership").
  */
+import { testKeyGroup } from '@/test-utils/keyGroup';
 import { viewerFor } from '@/test-utils/roomViewer';
 
 import { createRoomShellModel, type RoomShellModelInput } from '../createRoomShellModel';
@@ -41,7 +42,7 @@ function button(key: string, audience: RoomPlayerAction['audience']): RoomPlayer
     audience,
     category: 'player',
     standing: 'available',
-    state: { kind: 'ready', onPress: vi.fn() },
+    press: { kind: 'open', onPress: vi.fn() },
   };
 }
 
@@ -93,6 +94,7 @@ function input(
       },
     },
     seatsVisuallyDisabled: false,
+    commands: testKeyGroup(),
     onSeatPress: vi.fn(),
     onBotSeatLongPress: null,
     seatConfirmation: null,
@@ -252,7 +254,7 @@ describe('createRoomShellModel ownership', () => {
         label: key,
         icon: 'document-text-outline',
         category: 'resource',
-        state: { kind: 'ready', onPress: vi.fn() },
+        press: { kind: 'open', onPress: vi.fn() },
       });
       const model: RoomHostManagementModel = {
         task: hostMovesTask([

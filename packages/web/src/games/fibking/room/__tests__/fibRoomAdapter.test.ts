@@ -15,6 +15,7 @@ import {
   getFibSeatTapIntent,
 } from '@/games/fibking/room/fibRoomAdapter';
 import { hostMoveActions, hostTaskAction, hostTaskBody } from '@/test-utils/hostTask';
+import { assertRoomKeyKind, pressRoomKey, roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
 import { TESTIDS } from '@/testids';
 
 /** The entry the room derives for this state from the real review contribution. */
@@ -118,7 +119,6 @@ describe('FibKing room adapter', () => {
     const build = (state: FibState) =>
       createFibHostManagement({
         state,
-        flight: { isSubmitting: false, pendingActionKey: null },
         capabilities: createFibRoomCapabilities({
           state,
           isHost: true,
@@ -145,14 +145,14 @@ describe('FibKing room adapter', () => {
     expect(pending[0]).toEqual(
       expect.objectContaining({
         label: '开始游戏',
-        state: { kind: 'blocked', reason: '1/4 位玩家已查看身份，等待剩余玩家' },
+        press: { kind: 'blocked', reason: '1/4 位玩家已查看身份，等待剩余玩家' },
       }),
     );
     expect(pending[1]).toEqual(expect.objectContaining({ label: '标记机器人已查看' }));
 
     const ready = flowActions(createViewing([0, 1, 2, 3]));
     expect(ready.map((action) => action.key)).toEqual(['start-game']);
-    expect(ready[0]).toMatchObject({ label: '开始游戏', state: { kind: 'ready' } });
+    expect(ready[0]).toMatchObject({ label: '开始游戏', press: { kind: 'submit' } });
   });
 
   it('tracks identity pending for the controlled seat, not the host or spectator', () => {
@@ -162,7 +162,6 @@ describe('FibKing room adapter', () => {
         state,
         isHost: true,
         viewerSeat,
-        isSubmitting: false,
         openIdentity: vi.fn(),
         review: null,
       }).actions[0];
@@ -172,10 +171,9 @@ describe('FibKing room adapter', () => {
   });
 
   it('draws the in-flight key busy and holds every other host command', () => {
-    const build = (state: FibState, pendingActionKey: string) =>
+    const build = (state: FibState) =>
       createFibHostManagement({
         state,
-        flight: { isSubmitting: true, pendingActionKey },
         capabilities: createFibRoomCapabilities({
           state,
           isHost: true,
@@ -193,23 +191,24 @@ describe('FibKing room adapter', () => {
 
     // Full lobby, its own deal in flight: busy (the room IS full — the flight holds it, not seats).
     const fullLobby = withBotSeats(createLobby(4), [1, 2, 3]);
-    const lobbyStart = build(fullLobby, 'assign-roles')?.actions.find(
-      (action) => action.key === 'assign-roles',
-    );
-    expect(lobbyStart).toMatchObject({
-      label: '分配角色',
-      state: { kind: 'busy' },
+    const lobbyStart = build(fullLobby)?.actions.find((action) => action.key === 'assign-roles');
+    expect(lobbyStart?.label).toBe('分配角色');
+    expect(roomKeyState(lobbyStart, { inFlight: true, pendingKey: 'assign-roles' })).toEqual({
+      kind: 'busy',
     });
-    expect(lobbyStart?.state).not.toHaveProperty('onPress');
 
     // Ongoing, restart in flight: restart busy, the other round commands held with the reason.
-    const ongoingActions = build(createOngoing(), 'restart')?.actions ?? [];
+    const ongoingActions = build(createOngoing())?.actions ?? [];
     expect(ongoingActions.map((action) => action.key)).toEqual([
       'reveal-round',
       'redraw-round',
       'restart',
     ]);
-    expect(ongoingActions.map((action) => action.state)).toEqual([
+    expect(
+      ongoingActions.map((action) =>
+        roomKeyState(action, { inFlight: true, pendingKey: 'restart' }),
+      ),
+    ).toEqual([
       { kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON },
       { kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON },
       { kind: 'busy' },
@@ -404,7 +403,7 @@ describe('FibKing room adapter', () => {
       label: '查看结果',
       testID: TESTIDS.fibViewResultButton,
       slot: { kind: 'identity', label: '查看结果' },
-      state: { kind: 'ready' },
+      press: { kind: 'open' },
     };
     for (const viewer of [
       { isHost: false, viewerSeat: 1 },
@@ -414,7 +413,6 @@ describe('FibKing room adapter', () => {
         state: ended,
         ...viewer,
         openIdentity: vi.fn(),
-        isSubmitting: false,
         review,
       });
       expect(actions.actions).toMatchObject([
@@ -425,7 +423,7 @@ describe('FibKing room adapter', () => {
           audience: 'anyone',
           category: 'resource',
           testID: TESTIDS.roomReviewOpenButton,
-          state: { kind: 'ready' },
+          press: { kind: 'open' },
         },
       ]);
     }
@@ -434,7 +432,6 @@ describe('FibKing room adapter', () => {
       isHost: true,
       viewerSeat: 0,
       openIdentity: vi.fn(),
-      isSubmitting: false,
       review,
     });
     // The host reads the review from the lookup bar like everyone else (design A23).
@@ -447,7 +444,6 @@ describe('FibKing room adapter', () => {
         isHost: false,
         viewerSeat: 1,
         openIdentity: vi.fn(),
-        isSubmitting: false,
         review: null,
       }),
     ).toThrow('Review entry missing in a phase that shows the review');
@@ -467,7 +463,6 @@ describe('FibKing room adapter', () => {
     });
     const lobbyManagement = createFibHostManagement({
       state: lobby,
-      flight: { isSubmitting: false, pendingActionKey: null },
       capabilities: lobbyCapabilities,
       startRound,
       markAllBotsViewed: vi.fn(),
@@ -480,14 +475,14 @@ describe('FibKing room adapter', () => {
     expect(lobbyManagement?.actions).toMatchObject([
       {
         label: '分配角色',
-        state: { kind: 'blocked', reason: '座位尚未坐满（还差 7 人）' },
+        press: { kind: 'blocked', reason: '座位尚未坐满（还差 7 人）' },
       },
-      { label: '房间设置', state: { kind: 'ready' } },
-      { label: '填充机器人', state: { kind: 'ready' } },
-      { label: '清空座位', state: { kind: 'ready' } },
+      { label: '房间设置', press: { kind: 'open' } },
+      { label: '填充机器人', press: { kind: 'submit' } },
+      { label: '清空座位', press: { kind: 'submit' } },
     ]);
     const startAction = lobbyManagement?.actions[0];
-    if (startAction?.state.kind !== 'blocked') throw new Error('Expected a disabled Fib start');
+    assertRoomKeyKind(startAction, 'blocked');
     expect(lobbyManagement.task).toMatchObject({
       kind: 'moves',
       moves: [{ actionKey: 'assign-roles', standing: 'awaited' }],
@@ -502,7 +497,6 @@ describe('FibKing room adapter', () => {
     });
     const ongoingManagement = createFibHostManagement({
       state: ongoing,
-      flight: { isSubmitting: false, pendingActionKey: null },
       capabilities: ongoingCapabilities,
       startRound,
       markAllBotsViewed: vi.fn(),
@@ -513,23 +507,23 @@ describe('FibKing room adapter', () => {
     });
     const ongoingActions = ongoingManagement?.actions;
     expect(ongoingActions).toMatchObject([
-      { label: '公布答案', state: { kind: 'ready' } },
-      { label: '重新抽词', state: { kind: 'ready' } },
-      { label: '重新开始', category: 'danger', state: { kind: 'ready' } },
+      { label: '公布答案', press: { kind: 'submit' } },
+      { label: '重新抽词', press: { kind: 'submit' } },
+      { label: '重新开始', category: 'danger', press: { kind: 'submit' } },
     ]);
     const revealAction = ongoingActions?.[0];
     const redrawAction = ongoingActions?.[1];
     const abandonAction = ongoingActions?.[2];
     if (
-      revealAction?.state.kind !== 'ready' ||
-      redrawAction?.state.kind !== 'ready' ||
-      abandonAction?.state.kind !== 'ready'
+      roomKeyState(revealAction)?.kind !== 'ready' ||
+      roomKeyState(redrawAction)?.kind !== 'ready' ||
+      roomKeyState(abandonAction)?.kind !== 'ready'
     ) {
       throw new Error('Expected enabled ongoing Fib Host actions');
     }
-    revealAction.state.onPress();
-    redrawAction.state.onPress();
-    abandonAction.state.onPress();
+    pressRoomKey(revealAction);
+    pressRoomKey(redrawAction);
+    pressRoomKey(abandonAction);
     expect(revealRound).toHaveBeenCalledTimes(1);
     expect(revealRound).toHaveBeenCalledWith('reveal-round');
     expect(redrawRound).toHaveBeenCalledTimes(1);
@@ -549,7 +543,6 @@ describe('FibKing room adapter', () => {
     });
     const endedManagement = createFibHostManagement({
       state: ended,
-      flight: { isSubmitting: false, pendingActionKey: null },
       capabilities: endedCapabilities,
       startRound,
       markAllBotsViewed: vi.fn(),
@@ -564,10 +557,10 @@ describe('FibKing room adapter', () => {
       moves: [{ actionKey: 'restart', standing: 'available' }],
     });
     const endAction = endedManagement?.actions.find((action) => action.key === 'restart');
-    if (endAction?.state.kind !== 'ready') throw new Error('Expected enabled restart action');
+    assertRoomKeyKind(endAction, 'ready');
     expect(endAction.confirmation?.body).toContain('本局已结算');
     expect(endAction.confirmation?.body).toContain('可能无法查看复盘');
-    endAction.state.onPress();
+    pressRoomKey(endAction);
     expect(restartGame).toHaveBeenCalledTimes(2);
   });
 
@@ -576,7 +569,6 @@ describe('FibKing room adapter', () => {
     const common = {
       isHost: true,
       viewerSeat: 0,
-      isSubmitting: false,
       openIdentity,
       review: null,
     };
@@ -591,12 +583,12 @@ describe('FibKing room adapter', () => {
         label: '查看身份',
         slot: { kind: 'identity' },
         testID: TESTIDS.roomViewIdentityButton,
-        state: { kind: 'ready' },
+        press: { kind: 'open' },
       },
     ]);
     const identityAction = ongoingActions.actions[0];
-    if (identityAction?.state.kind !== 'ready') throw new Error('Expected enabled identity action');
-    identityAction.state.onPress();
+    assertRoomKeyKind(identityAction, 'ready');
+    pressRoomKey(identityAction);
     expect(openIdentity).toHaveBeenCalledTimes(1);
   });
 
@@ -618,7 +610,6 @@ describe('FibKing room adapter', () => {
     const common = {
       viewerSeat: null,
       openIdentity: vi.fn(),
-      isSubmitting: false,
       review: null,
     };
 
@@ -630,7 +621,6 @@ describe('FibKing room adapter', () => {
     });
     const hostManagement = createFibHostManagement({
       state: failed,
-      flight: { isSubmitting: false, pendingActionKey: null },
       capabilities,
       startRound,
       markAllBotsViewed: vi.fn(),
@@ -640,16 +630,19 @@ describe('FibKing room adapter', () => {
       redrawRound: vi.fn(),
     });
     expect(hostManagement?.actions).toMatchObject([
-      { label: '重新准备', state: { kind: 'ready' } },
-      { label: '重新开始', category: 'danger', state: { kind: 'ready' } },
+      { label: '重新准备', press: { kind: 'submit' } },
+      { label: '重新开始', category: 'danger', press: { kind: 'submit' } },
     ]);
     const retryAction = hostManagement?.actions[0];
     const returnLobbyAction = hostManagement?.actions[1];
-    if (retryAction?.state.kind !== 'ready' || returnLobbyAction?.state.kind !== 'ready') {
+    if (
+      roomKeyState(retryAction)?.kind !== 'ready' ||
+      roomKeyState(returnLobbyAction)?.kind !== 'ready'
+    ) {
       throw new Error('Expected enabled Fib preparation recovery actions');
     }
-    retryAction.state.onPress();
-    returnLobbyAction.state.onPress();
+    pressRoomKey(retryAction);
+    pressRoomKey(returnLobbyAction);
     expect(startRound).toHaveBeenCalledTimes(1);
     expect(startRound).toHaveBeenCalledWith('retry-preparation');
     expect(returnLobbyAction.confirmation).toMatchObject({ tone: 'danger' });
@@ -669,7 +662,6 @@ describe('FibKing room adapter', () => {
       isHost: false,
       viewerSeat: null,
       openIdentity,
-      isSubmitting: false,
       review: null,
     });
     expect(lobby.actions).toEqual([]);
@@ -680,7 +672,6 @@ describe('FibKing room adapter', () => {
       isHost: false,
       viewerSeat: 0,
       openIdentity,
-      isSubmitting: false,
       review: null,
     });
     expect(ongoingPlayer.actions).toMatchObject([
@@ -688,7 +679,7 @@ describe('FibKing room adapter', () => {
         label: '查看身份',
         slot: { kind: 'identity' },
         testID: TESTIDS.roomViewIdentityButton,
-        state: { kind: 'ready' },
+        press: { kind: 'open' },
       },
     ]);
 
@@ -697,7 +688,6 @@ describe('FibKing room adapter', () => {
       isHost: false,
       viewerSeat: null,
       openIdentity,
-      isSubmitting: false,
       review: null,
     });
     expect(ongoingSpectator.actions).toMatchObject([
@@ -705,7 +695,7 @@ describe('FibKing room adapter', () => {
         label: '查看题目',
         slot: { kind: 'identity' },
         testID: TESTIDS.roomViewIdentityButton,
-        state: { kind: 'ready' },
+        press: { kind: 'open' },
       },
     ]);
   });
@@ -717,7 +707,6 @@ describe('createFibHostManagement task body', () => {
   const build = (state: FibState) =>
     createFibHostManagement({
       state,
-      flight: { isSubmitting: false, pendingActionKey: null },
       capabilities: createFibRoomCapabilities({ state, isHost: true, mySeat: 0, ...callbacks }),
       startRound: vi.fn(),
       markAllBotsViewed: vi.fn(),
@@ -731,7 +720,7 @@ describe('createFibHostManagement task body', () => {
     const step = hostTaskAction(build(createLobby(4)));
     expect(step).toMatchObject({ key: 'assign-roles', label: '分配角色' });
     if (step === null) throw new Error('expected an action task body');
-    expect(step.state).toEqual({
+    expect(roomKeyState(step)).toEqual({
       kind: 'blocked',
       reason: '座位尚未坐满（还差 3 人）',
     });
@@ -740,20 +729,20 @@ describe('createFibHostManagement task body', () => {
   it('offers the round start once every seat is taken', () => {
     const step = hostTaskAction(build(withBotSeats(createLobby(4), [1, 2, 3])));
     expect(step).toMatchObject({ key: 'assign-roles', label: '分配角色' });
-    if (step?.state.kind !== 'ready') throw new Error('expected a ready action task body');
+    assertRoomKeyKind(step, 'ready');
   });
 
   it('blocks game start until every seat has viewed, then offers it', () => {
     const blocked = hostTaskAction(build(createViewing([0])));
     expect(blocked).toMatchObject({ key: 'start-game', label: '开始游戏' });
     if (blocked === null) throw new Error('expected an action task body');
-    expect(blocked.state).toEqual({
+    expect(roomKeyState(blocked)).toEqual({
       kind: 'blocked',
       reason: '1/4 位玩家已查看身份，等待剩余玩家',
     });
 
     const ready = hostTaskAction(build(createViewing([0, 1, 2, 3])));
-    if (ready?.state.kind !== 'ready') throw new Error('expected a ready action task body');
+    assertRoomKeyKind(ready, 'ready');
   });
 
   it('offers re-preparation directly after a failed preparation', () => {
@@ -774,7 +763,7 @@ describe('createFibHostManagement task body', () => {
     expect(model.hasPendingDecision).toBe(true);
     const step = hostTaskAction(model);
     expect(step).toMatchObject({ key: 'retry-preparation', label: '重新准备' });
-    if (step?.state.kind !== 'ready') throw new Error('expected a ready action task body');
+    assertRoomKeyKind(step, 'ready');
   });
 
   it('sends the host to the seat board for the guess, with the reveal as the way out', () => {
@@ -847,6 +836,7 @@ describe('createFibRoomShellModel', () => {
     const onSeatPress = vi.fn();
     const model = createFibRoomShellModel({
       roomCode: '1234',
+      commands: testKeyGroup(),
       viewer: { userId: 'host', isHost: true, seat: 0 },
       capabilities,
       onBack,
@@ -870,7 +860,7 @@ describe('createFibRoomShellModel', () => {
     });
     expect(model.roomCode).toBe('1234');
     expect(model.capabilities).toBe(capabilities);
-    expect(model.header.back).toEqual({ loading: false, disabled: false, onClick: onBack });
+    expect(model.header.back).toEqual({ onClick: onBack });
     expect(model.header.userAction?.packCount).toBe(5);
     expect(model.connection).toBe(connection);
     expect(model.seats).toEqual({
@@ -891,6 +881,7 @@ describe('createFibRoomShellModel', () => {
     const state = createOngoing();
     const model = createFibRoomShellModel({
       roomCode: '1234',
+      commands: testKeyGroup(),
       viewer: { userId: 'host', isHost: true, seat: 0 },
       capabilities: createFibRoomCapabilities({ state, isHost: true, mySeat: null, ...callbacks }),
       onBack: vi.fn<() => void>(),

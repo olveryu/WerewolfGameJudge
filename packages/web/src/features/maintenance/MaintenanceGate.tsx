@@ -3,8 +3,9 @@ import { type ReactNode, useEffect, useRef } from 'react';
 
 import { toast } from '@/components/AppToaster';
 import { Button } from '@/components/Button';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import { Spinner } from '@/components/Spinner';
-import { useKeyGroup } from '@/components/useKeyGroup';
 import {
   fetchMaintenance,
   MAINTENANCE_POLL_MS,
@@ -37,8 +38,14 @@ export function MaintenanceGate({ children }: { children: ReactNode }) {
   const hasBackgroundError = status.isError && status.data?.enabled === false;
   const lastReportedError = useRef<string | null>(null);
   // The gate's own polls hold the key too, as one read of the same status.
-  const keys = useKeyGroup<'check'>('维护状态', { heldBy: status.isFetching });
-  const checkKey = keys.key('check', '检查维护状态', () => refetch());
+  const keys = useKeyGroup('维护状态', { heldBy: status.isFetching });
+  const checkKey: SubmitKey = {
+    key: 'check',
+    label: '检查维护状态',
+    action: async () => {
+      await refetch();
+    },
+  };
 
   useEffect(() => {
     if (endsAt === null) return;
@@ -92,11 +99,13 @@ export function MaintenanceGate({ children }: { children: ReactNode }) {
 
   if (status.data?.enabled) {
     return (
-      <MaintenancePage
-        configuration={status.data}
-        refreshKey={checkKey}
-        error={status.isError ? '暂时无法检查恢复状态，请稍后重试。' : undefined}
-      />
+      <KeyGroupProvider group={keys}>
+        <MaintenancePage
+          configuration={status.data}
+          refreshKey={checkKey}
+          error={status.isError ? '暂时无法检查恢复状态，请稍后重试。' : undefined}
+        />
+      </KeyGroupProvider>
     );
   }
 
@@ -105,7 +114,9 @@ export function MaintenanceGate({ children }: { children: ReactNode }) {
       <section className="maintenance-page">
         <h1>暂时无法连接服务</h1>
         <p role="alert">无法读取系统状态，请稍后重试。</p>
-        <Button {...checkKey}>重试</Button>
+        <KeyGroupProvider group={keys}>
+          <Button submit={checkKey}>重试</Button>
+        </KeyGroupProvider>
       </section>
     );
   }

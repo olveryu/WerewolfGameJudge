@@ -11,11 +11,11 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/Button';
 import { Checkbox } from '@/components/Checkbox';
 import { GameSettingsHint, GameSettingsSection } from '@/components/GameSettings';
-import { stepOf } from '@/components/keyPress';
+import type { KeySpec } from '@/components/keyPress';
 import { PanelDialog } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
 import { Stepper } from '@/components/Stepper';
-import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { usePrefersReducedMotion } from '@/scene/usePrefersReducedMotion';
 import { TESTIDS } from '@/testids';
 import { DICE_CUP_SHAKE_MS } from '@/theme/motion';
@@ -35,7 +35,7 @@ const DICE_PIPS: readonly (readonly number[])[] = [
 
 type CupPresentation = 'empty' | 'shaking' | 'closed' | 'open';
 
-/** The action keys the cup's commands submit with (commandKeyPress tells its keys apart by them). */
+/** The action keys the cup's commands submit with (the room's group tells its keys apart by them). */
 const TOOLBOX_DICE_ACTION_KEYS = {
   roll: 'toolbox-dice-roll',
   reveal: 'toolbox-dice-reveal',
@@ -63,8 +63,8 @@ export interface ToolboxDiceDialogProps {
   readonly cup: ToolboxDiceCupState;
   /** 连接不可提交时为 true；只禁用操作，不改变展示。 */
   readonly isLocked: boolean;
-  /** 房间单飞提交的在途状态（命令在途时各键经 commandKeyPress 变 busy 或被锁住）。 */
-  readonly submission: { readonly isSubmitting: boolean; readonly pendingActionKey: string | null };
+  /** 有房间命令在途：骰数输入框只读（输入不是键，不归组管）。 */
+  readonly isCommandInFlight: boolean;
   /** Submits with the `actionKey` the roll key hands it. */
   readonly onRoll: (actionKey: string) => Promise<boolean>;
   /** Submits with the `actionKey` the cup key hands it. */
@@ -121,7 +121,7 @@ export function ToolboxDiceDialog({
   onExitComplete,
   cup,
   isLocked,
-  submission,
+  isCommandInFlight,
   onRoll,
   onReveal,
   onSetCount,
@@ -141,17 +141,26 @@ export function ToolboxDiceDialog({
   const heldCount = cup.dice.filter((die) => die.held).length;
   const minimumCount = Math.max(TOOLBOX_DICE_MIN_COUNT, heldCount);
   const isUnavailable = isLocked || dice.isAnimating;
-  const rollKey = commandKeyPress(submission, TOOLBOX_DICE_ACTION_KEYS.roll, async (actionKey) => {
+  const rollKey = commandSubmitKey(TOOLBOX_DICE_ACTION_KEYS.roll, '摇骰', async (actionKey) => {
     if (await dice.roll(actionKey)) setIsCovered(false);
   });
   // Covering an opened cup is local; only lifting a freshly rolled cup is a room command.
-  const revealKey = commandKeyPress(submission, TOOLBOX_DICE_ACTION_KEYS.reveal, onReveal);
-  const cupKey =
-    cup.stage === 'rolled' ? revealKey : stepOf(revealKey, () => setIsCovered(!isCovered));
-  const countKey = (key: string, count: number) =>
-    commandKeyPress(submission, key, (actionKey) => onSetCount(count, actionKey));
-  const decrementKey = countKey(TOOLBOX_DICE_ACTION_KEYS.decrement, cup.targetCount - 1);
-  const incrementKey = countKey(TOOLBOX_DICE_ACTION_KEYS.increment, cup.targetCount + 1);
+  const cupKey: KeySpec =
+    cup.stage === 'rolled'
+      ? { submit: commandSubmitKey(TOOLBOX_DICE_ACTION_KEYS.reveal, '掀开骰盅', onReveal) }
+      : { onClick: () => setIsCovered(!isCovered) };
+  const countKey = (key: string, label: string, count: number) =>
+    commandSubmitKey(key, label, (actionKey) => onSetCount(count, actionKey));
+  const decrementKey = countKey(
+    TOOLBOX_DICE_ACTION_KEYS.decrement,
+    '减少骰子数量',
+    cup.targetCount - 1,
+  );
+  const incrementKey = countKey(
+    TOOLBOX_DICE_ACTION_KEYS.increment,
+    '增加骰子数量',
+    cup.targetCount + 1,
+  );
   const changeCountText = (text: string) => {
     setCountDraft(text);
     const count = parseToolboxCountInput(text);
@@ -174,7 +183,7 @@ export function ToolboxDiceDialog({
       onClose={onClose}
       onExitComplete={onExitComplete}
       footer={
-        <Button {...rollKey} disabled={isUnavailable || rollKey.disabled}>
+        <Button submit={rollKey} disabled={isUnavailable}>
           摇骰
         </Button>
       }
@@ -196,7 +205,7 @@ export function ToolboxDiceDialog({
           <Pressable
             focusRing="inverse"
             {...cupKey}
-            disabled={isUnavailable || presentation === 'empty' || cupKey.disabled}
+            disabled={isUnavailable || presentation === 'empty'}
             aria-label={presentation === 'open' ? '盖上骰盅' : '掀开骰盅'}
           >
             <span className="toolbox-dice-cup-button">
@@ -211,9 +220,9 @@ export function ToolboxDiceDialog({
           {presentation === 'open' && (
             <ol className="toolbox-dice-faces" aria-label="我的骰子">
               {cup.dice.map((die, index) => {
-                const hold = commandKeyPress(
-                  submission,
+                const hold = commandSubmitKey(
                   toolboxDiceHoldActionKey(die.id),
+                  `固定第${index + 1}颗骰子`,
                   (actionKey) => onToggleHold(die.id, actionKey),
                 );
                 return (
@@ -222,8 +231,8 @@ export function ToolboxDiceDialog({
                       focusRing="inverse"
                       aria-label={`第${index + 1}颗骰子 ${die.value}点`}
                       aria-pressed={die.held}
-                      {...hold}
-                      disabled={isUnavailable || hold.disabled}
+                      submit={hold}
+                      disabled={isUnavailable}
                     >
                       {' '}
                       <span className="toolbox-dice-die">
@@ -263,16 +272,15 @@ export function ToolboxDiceDialog({
               kind: 'text',
               value: countDraft ?? String(cup.targetCount),
               onChangeText: changeCountText,
-              readOnly: isUnavailable || submission.isSubmitting,
+              readOnly: isUnavailable || isCommandInFlight,
             }}
             decrementKey={{
-              ...decrementKey,
-              disabled: isUnavailable || cup.targetCount <= minimumCount || decrementKey.disabled,
+              submit: decrementKey,
+              disabled: isUnavailable || cup.targetCount <= minimumCount,
             }}
             incrementKey={{
-              ...incrementKey,
-              disabled:
-                isUnavailable || cup.targetCount >= TOOLBOX_DICE_MAX_COUNT || incrementKey.disabled,
+              submit: incrementKey,
+              disabled: isUnavailable || cup.targetCount >= TOOLBOX_DICE_MAX_COUNT,
             }}
             decrementLabel="减少骰子数量"
             incrementLabel="增加骰子数量"

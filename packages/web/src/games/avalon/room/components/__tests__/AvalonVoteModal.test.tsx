@@ -3,7 +3,9 @@
 import type { AvalonBallot, AvalonViewModel } from '@game-judge/game-engine/games/avalon/public';
 import { fireEvent, render } from '@testing-library/react';
 
-import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import { IDLE_KEY_GROUP_FLIGHT } from '@/components/keyPress';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
+import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { TESTIDS } from '@/testids';
 
 import { AVALON_ACTION_KEYS } from '../../avalonActionKeys';
@@ -71,10 +73,10 @@ function renderModal(
   const onVote = vi.fn((_vote: AvalonBallot) => Promise.resolve(true));
   const onRetry = vi.fn(() => Promise.resolve(true));
   const onClose = vi.fn();
-  const submission = {
-    isSubmitting: pendingActionKey !== undefined,
-    pendingActionKey: pendingActionKey ?? null,
-  };
+  const flight =
+    pendingActionKey === undefined
+      ? IDLE_KEY_GROUP_FLIGHT
+      : { inFlight: true, pendingKey: pendingActionKey };
   const utils = render(
     <AvalonVoteModal
       viewModel={voteViewModel(overrides)}
@@ -82,11 +84,12 @@ function renderModal(
       isOverdue={isOverdue}
       isHost={isHost}
       voteKey={(vote) =>
-        commandKeyPress(submission, AVALON_ACTION_KEYS.vote(vote), () => onVote(vote))
+        commandSubmitKey(AVALON_ACTION_KEYS.vote(vote), '提交', () => onVote(vote))
       }
-      retryKey={commandKeyPress(submission, AVALON_ACTION_KEYS.retrySettle, onRetry)}
+      retryKey={commandSubmitKey(AVALON_ACTION_KEYS.retrySettle, '重试', onRetry)}
       onClose={onClose}
     />,
+    { wrapper: keyGroupWrapper(flight) },
   );
   return { ...utils, onVote, onRetry, onClose };
 }

@@ -22,7 +22,7 @@ import { type AnimationEvent, type RefObject, useEffect, useId, useRef, useState
 
 import { AppDialog } from '@/components/AppDialog';
 import { Button } from '@/components/Button';
-import type { KeyPress } from '@/components/keyPress';
+import { KeyLook, type KeySpec } from '@/components/keyPress';
 import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
 import { SegmentedChoice } from '@/components/Tabs';
 import { TESTIDS } from '@/testids';
@@ -66,7 +66,7 @@ export type IntroActions =
       readonly onAskAI: (() => void) | null;
       readonly selected: boolean;
       /** 加入板子 / 移出板子; held while the screen's key group has a request in flight. */
-      readonly toggleKey: KeyPress;
+      readonly toggleKey: KeySpec;
     };
 
 /** How the card opens. An introduction is not on a seat and has no line art. */
@@ -677,8 +677,8 @@ function AcknowledgeKey({
       <Button
         ref={keyRef}
         fullWidth
-        // The dialog's only key: `loading` keeps focus on it while the view is recorded.
-        loading={entry.acknowledgeBlocked}
+        // The dialog's only key: drawn busy (focus stays on it) while the view is recorded.
+        look={entry.acknowledgeBlocked ? KeyLook.busy : KeyLook.idle}
         aria-disabled={!enabled}
         onClick={onAcknowledge}
         data-testid={TESTIDS.roleCardConfirmButton}

@@ -27,7 +27,7 @@ export function useWerewolfNightInteraction(input: {
   readonly controlledSeat: number | null;
   readonly submit: WerewolfSubmit;
   readonly isSuspended: boolean;
-  readonly submission: UseStepInteractionInput['submission'];
+  readonly commands: UseStepInteractionInput['commands'];
   readonly hasPendingDurable: boolean;
   readonly nowMs: number;
 }) {
@@ -55,7 +55,7 @@ export function useWerewolfNightInteraction(input: {
         },
       ),
     isSuspended: input.isSuspended,
-    submission: input.submission,
+    commands: input.commands,
     hasPendingDurable: input.hasPendingDurable,
     progress: deriveWerewolfBottomProgress(state),
   });

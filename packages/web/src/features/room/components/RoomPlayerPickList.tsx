@@ -6,6 +6,8 @@ import { useState } from 'react';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
+import { useKeyGroupContext } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import { PickerSheet } from '@/components/PickerSheet';
 import IconCheckmark from '~icons/ion/checkmark';
 
@@ -91,8 +93,6 @@ interface RoomPlayerPickProps {
   readonly mode: RoomPlayerPickMode;
   readonly initialSelection: readonly number[];
   readonly players: readonly RoomPlayerPickOption[];
-  /** A room command is in flight: the rows and both keys are held (the pick's own stays busy). */
-  readonly isSubmitting: boolean;
   /** Confirm key copy; a function receives the current selection size. */
   readonly confirmLabel: string | ((picked: number) => string);
   readonly cancelLabel?: string;
@@ -100,8 +100,11 @@ interface RoomPlayerPickProps {
   readonly intro?: ReactNode;
   /** One line of caller copy above the keys. */
   readonly footerNote?: string;
-  /** The submission's promise keeps the confirm key busy until it settles (DialogKeys). */
-  readonly onConfirm: (seats: readonly number[]) => Promise<unknown>;
+  /**
+   * The confirm key for the picked seats: a room submit key (`commandSubmitKey`). While the room's
+   * work runs the rows freeze and the keys read the room's group (busy or held).
+   */
+  readonly confirmKey: (seats: readonly number[]) => SubmitKey;
   readonly onClose: () => void;
 }
 
@@ -118,13 +121,11 @@ function useRoomPlayerPick({
   mode,
   initialSelection,
   players,
-  isSubmitting,
   intro,
   rowTestId,
-}: Pick<
-  RoomPlayerPickProps,
-  'title' | 'mode' | 'initialSelection' | 'players' | 'isSubmitting' | 'intro'
-> & { readonly rowTestId: (seat: number) => string }) {
+}: Pick<RoomPlayerPickProps, 'title' | 'mode' | 'initialSelection' | 'players' | 'intro'> & {
+  readonly rowTestId: (seat: number) => string;
+}) {
   const [selection, setSelection] = useState<readonly number[]>(initialSelection);
   const [fullHint, setFullHint] = useState<string | null>(null);
   const toggle = (seat: number) => {
@@ -158,7 +159,7 @@ function useRoomPlayerPick({
     <>
       {intro}
       {/* The rows are the draft the confirm key sends: frozen while the room's command runs. */}
-      <DraftFieldset label={title} held={isSubmitting} role={isRadio ? 'radiogroup' : undefined}>
+      <DraftFieldset label={title} role={isRadio ? 'radiogroup' : undefined}>
         <div className="room-player-pick-list">
           {players.map((player) => {
             const checked = selection.includes(player.seat);
@@ -243,8 +244,7 @@ export function RoomPlayerPickSheet({
       confirm={{
         label: resolveConfirmLabel(props.confirmLabel, selection.length),
         disabled: !canConfirm(props.mode, selection.length),
-        heldBy: props.isSubmitting,
-        onConfirm: () => props.onConfirm(selection),
+        press: { submit: props.confirmKey(selection) },
         secondary: { label: cancelLabel, onClick: props.onClose, testId: testIds.cancel },
         note: props.footerNote,
         testId: testIds.confirm,
@@ -285,10 +285,12 @@ export function RoomPlayerPickDialog({
   readonly closeLabel?: string;
 }) {
   const { selection, list } = useRoomPlayerPick({ ...props, rowTestId: testIds.row });
+  // Leaving mid-submission would drop its outcome: no close key until the room's work settles.
+  const { flight } = useKeyGroupContext('RoomPlayerPickDialog');
   return (
     <DecisionDialog
       open={props.open}
-      onClose={props.isSubmitting ? null : props.onClose}
+      onClose={flight.inFlight ? null : props.onClose}
       onExitComplete={props.onExitComplete}
       title={
         <span className="room-player-pick-dialog-title">
@@ -305,18 +307,16 @@ export function RoomPlayerPickDialog({
           kind: 'confirm',
           size: 'md',
           note: props.footerNote,
-          heldBy: props.isSubmitting,
           dismiss: {
             label: cancelLabel,
             onPress: props.onClose,
+            disabled: flight.inFlight,
             'data-testid': testIds.cancel,
           },
           confirm: {
             label: resolveConfirmLabel(props.confirmLabel, selection.length),
             disabled: !canConfirm(props.mode, selection.length),
-            onPress: async () => {
-              await props.onConfirm(selection);
-            },
+            submit: props.confirmKey(selection),
             'data-testid': testIds.confirm,
           },
         },

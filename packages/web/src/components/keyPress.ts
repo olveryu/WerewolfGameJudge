@@ -1,83 +1,97 @@
 /**
- * The one press-in-flight rule of the key family (docs/DESIGN.md「按键」): a key whose own async
- * work is running is busy, and every other key of its group is held until that work settles.
+ * The key family's two kinds of key and its one look table (docs/DESIGN.md「按键」).
  *
- * - The busy key keeps its place in the focus order (`aria-busy` + `aria-disabled`, never native
- *   `disabled`, which would drop focus to the body mid-command) and swallows its own presses,
- *   including the click a form's implicit (Enter) submission dispatches at a submit key.
- * - The other keys of the group are natively `disabled`: focus is on the busy key, not on them.
- * - A key's look comes from the key component: busy reads exactly as unavailable (the dimmed
- *   disabled look); no spinner.
+ * - A submit key (`SubmitKey`) runs async work (`action`) under its `key` in a key group: while
+ *   that work runs it is busy and the group's other submit keys are held. It reads its group from
+ *   context (`useSubmitKey`, keyGroup.tsx), the way `useFormStatus` reads its form, so no layer
+ *   hands it an in-flight flag.
+ * - An open key carries a plain `onClick: () => void` (it opens a dialog, a page or a panel). It
+ *   is always pressable: its type has no path to a group's flight.
  *
- * Who owns the group's pending key: `useKeyGroup` for a screen's own requests, and the room's
- * single-flight submission (`pendingActionKey`, read through `commandKeyPress`) for room commands.
- * The one other owner is admin `CursorPager`, whose press starts a query transition rather than a
- * promise: it remembers the pressed key and reads in-flight from the query's placeholder state.
- * All project through `resolveKeyPressState`, so the owners cannot disagree on the rule.
+ * Unavailable for a reason of the game or the page (not your turn, empty text, out of time) is a
+ * key's own business state (`disabled`, a blocked reason). Unavailable because other work of its
+ * group runs is only ever derived from the group, through `keyLookOf` below.
  */
 import type { MouseEvent } from 'react';
 
-/** What a key of a group draws while some key of that group may be in flight. */
-export interface KeyPressState {
-  /** This key's own work is running. */
-  readonly loading: boolean;
-  /** Another key of the group is running. */
-  readonly disabled: boolean;
+/** A key that submits: `action` is its work, `key` names it in its group, `label` in logs. */
+export interface SubmitKey {
+  readonly key: string;
+  readonly label: string;
+  /**
+   * The work. It presents its own failure; a rejection is logged by the group and frees it, so
+   * the press can be retried in place.
+   */
+  readonly action: () => Promise<unknown>;
+  /**
+   * Asks before the work (a confirmation, a file picker, a prompt): the key's press calls `ask`,
+   * whose answer calls `run`. The work stays on this key, so this key shows it busy and presents
+   * its failure.
+   */
+  readonly ask?: (run: () => void) => void;
 }
 
-/** A key bound to its group: spread onto a key component (`Button`, `IconButton`, `Pressable`, `Chip`, `ChoiceCard`). */
-export interface KeyPress extends KeyPressState {
-  readonly onClick: () => void;
+/** What a key group has in flight: whether work runs, and which key started it (null: no key). */
+export interface KeyGroupFlight {
+  readonly inFlight: boolean;
+  readonly pendingKey: string | null;
 }
+
+export const IDLE_KEY_GROUP_FLIGHT: KeyGroupFlight = { inFlight: false, pendingKey: null };
 
 /**
- * Key `key` of a group in which some work may be in flight. `pendingKey` names the key that
- * started it; work started by no key (a room command without an action key) holds every key.
+ * How a submit key draws against its group's flight. Only the table below makes one (the
+ * constructor is private), so a key component's busy or held look always comes from a group.
  */
-export function resolveKeyPressState(
-  group: { readonly inFlight: boolean; readonly pendingKey: string | null },
-  key: string,
-): KeyPressState {
-  return {
-    loading: group.inFlight && group.pendingKey === key,
-    disabled: group.inFlight && group.pendingKey !== key,
-  };
+export class KeyLook {
+  /** This key's own work runs: dimmed, focus kept, `aria-busy` + `aria-disabled`, presses swallowed. */
+  static readonly busy = new KeyLook(true, false);
+  /** Another key of the group runs: dimmed and not pressable. */
+  static readonly held = new KeyLook(false, true);
+  /** Nothing of the group runs. */
+  static readonly idle = new KeyLook(false, false);
+
+  private constructor(
+    readonly busy: boolean,
+    readonly held: boolean,
+  ) {}
+}
+
+/** Where a key stands against its group's flight. */
+type KeyFlightRelation = 'own' | 'other' | 'none';
+
+/** The one look table: (the group's pending key, this key) → look. */
+const KEY_LOOKS = {
+  own: KeyLook.busy,
+  other: KeyLook.held,
+  none: KeyLook.idle,
+} as const satisfies Record<KeyFlightRelation, KeyLook>;
+
+function relationOf(flight: KeyGroupFlight, key: string): KeyFlightRelation {
+  if (!flight.inFlight) return 'none';
+  return flight.pendingKey === key ? 'own' : 'other';
+}
+
+/** The look of submit key `key` in a group whose flight is `flight`. */
+export function keyLookOf(flight: KeyGroupFlight, key: string): KeyLook {
+  return KEY_LOOKS[relationOf(flight, key)];
 }
 
 /**
- * A key that starts no work of its own (a cancel, covering the dice cup) and waits with `press`:
- * held while `press`'s work or any other work of its group runs. The room's counterpart of
- * `keys.step`: a room key reads the room's single flight through a `commandKeyPress` beside it.
- */
-export function stepOf(press: KeyPressState, onClick: () => void): KeyPress {
-  return { loading: false, disabled: press.loading || press.disabled, onClick };
-}
-
-/**
- * A key whose work is confirmed first (a confirmation, a destructive alert): it draws `press`'s
- * state and its press calls `ask` with `press`'s own press, which the confirmation's key runs. The
- * confirmation only asks and closes; the work stays on this key, so this key shows it busy and
- * presents its failure. The one way a key asks before its work.
- */
-export function confirmFirst(press: KeyPress, ask: (confirmed: () => void) => void): KeyPress {
-  return { loading: press.loading, disabled: press.disabled, onClick: () => ask(press.onClick) };
-}
-
-/**
- * The attributes a key component puts on its native `<button>` for `loading`: busy and
+ * The attributes a key component puts on its native `<button>` for a busy look: busy and
  * unavailable to assistive technology, focusable, and its presses swallowed. The one
  * implementation every key component calls.
  */
 export function busyKeyAttributes<TEvent extends MouseEvent<HTMLButtonElement>>(input: {
-  readonly loading: boolean;
+  readonly busy: boolean;
   readonly onClick: ((event: TEvent) => void) | undefined;
   readonly ariaBusy: boolean | 'true' | 'false' | undefined;
   readonly ariaDisabled: boolean | 'true' | 'false' | undefined;
 }) {
   return {
-    ariaBusy: input.loading || input.ariaBusy,
-    ariaDisabled: input.loading || input.ariaDisabled,
-    onClick: input.loading ? swallowPress : input.onClick,
+    ariaBusy: input.busy || input.ariaBusy,
+    ariaDisabled: input.busy || input.ariaDisabled,
+    onClick: input.busy ? swallowPress : input.onClick,
   };
 }
 
@@ -88,3 +102,11 @@ export function busyKeyAttributes<TEvent extends MouseEvent<HTMLButtonElement>>(
 function swallowPress(event: MouseEvent<HTMLButtonElement>) {
   event.preventDefault();
 }
+
+/**
+ * A key a component draws for its caller (a stepper's −/+, a retry key, a dialog's step): a
+ * submit key read from its group, or an open key, each with its own business `disabled`.
+ */
+export type KeySpec =
+  | { readonly submit: SubmitKey; readonly onClick?: never; readonly disabled?: boolean }
+  | { readonly onClick: () => void; readonly submit?: never; readonly disabled?: boolean };

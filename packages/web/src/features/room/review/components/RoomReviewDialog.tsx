@@ -4,7 +4,7 @@
  * share controls. It owns no export state — the controls arrive resolved.
  */
 import { Button } from '@/components/Button';
-import type { KeyPress } from '@/components/keyPress';
+import type { SubmitKey } from '@/components/keyPress';
 import { PanelDialog } from '@/components/PanelDialog';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import {
@@ -30,9 +30,9 @@ export type RoomReviewShareControls =
    */
   | {
       readonly kind: 'available';
-      readonly shareAllKey: KeyPress;
+      readonly shareAllKey: SubmitKey;
       /** Shares only the current page; null on a single-page document. */
-      readonly sharePageKey: KeyPress | null;
+      readonly sharePageKey: SubmitKey | null;
       /** The background capture's progress, drawn on the held share key; null when not capturing. */
       readonly preparing: string | null;
       /** The running share's progress (capture, upload, the platform sheet); null when none runs. */
@@ -85,13 +85,13 @@ function ShareControls({
             {controls.sharePageKey !== null && (
               <Button
                 variant="secondary"
-                {...controls.sharePageKey}
+                submit={controls.sharePageKey}
                 data-testid={TESTIDS.roomReviewSharePageButton}
               >
                 仅分享本页
               </Button>
             )}
-            <Button {...controls.shareAllKey} data-testid={TESTIDS.roomReviewShareButton}>
+            <Button submit={controls.shareAllKey} data-testid={TESTIDS.roomReviewShareButton}>
               {controls.preparing ?? (
                 <>
                   <IconShareOutline aria-hidden />

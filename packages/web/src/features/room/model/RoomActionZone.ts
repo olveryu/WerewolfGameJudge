@@ -13,15 +13,15 @@
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 
 import type { IoniconName } from '@/components/icons/IonIcon';
-import type { KeyPress } from '@/components/keyPress';
+import type { KeySpec } from '@/components/keyPress';
 import type { RolePortraitImage } from '@/components/RolePortrait';
 
 import { resolveHostTaskView, type RoomHostTaskView } from './resolveHostTaskView';
 import {
   type RoomAction,
   type RoomActionConfirmation,
-  type RoomActionState,
   type RoomHostAction,
+  type RoomKeyPress,
   type RoomPlayerAction,
   type RoomPlayerStanding,
 } from './RoomAction';
@@ -48,7 +48,8 @@ export interface RoomZonePressable {
   /** Unique in the room: the owner and the action key. Shared with the menu to place an action once. */
   readonly id: string;
   readonly label: string;
-  readonly state: RoomActionState;
+  /** How the key presses; drawn against the room's key group where it is rendered. */
+  readonly press: RoomKeyPress;
   readonly opensDialog: boolean;
   readonly confirmation: RoomActionConfirmation | null;
   readonly testID: string | undefined;
@@ -103,11 +104,11 @@ export type RoomZoneInteraction =
       readonly tone: 'default' | 'danger';
       readonly confirmLabel: string;
       /**
-       * The answering key, bound to whoever owns its work (the room submission through
-       * `commandKeyPress`, or a key group): busy while its own work runs, held while other work
-       * does. Cancel waits with it.
+       * The answering key: a submit key of whoever owns its work (a room command through
+       * `commandSubmitKey`, or a page's group), read from that group where it is drawn, or an
+       * open key. Cancel is an open key: it closes the question and starts no work.
        */
-      readonly confirmKey: KeyPress;
+      readonly confirmKey: KeySpec;
       readonly onCancel: () => void;
     }
   | {
@@ -118,7 +119,7 @@ export type RoomZoneInteraction =
       readonly title: string;
       readonly text: string;
       /** 「知道了」, bound like `confirmKey`. */
-      readonly acknowledgeKey: KeyPress;
+      readonly acknowledgeKey: KeySpec;
     }
   | {
       readonly kind: 'selecting';
@@ -235,7 +236,7 @@ function toZoneKey(id: string, action: RoomAction, role: RoomZoneKeyRole): RoomZ
     id,
     label: action.label,
     role: action.category === 'danger' ? 'danger-entry' : role,
-    state: action.state,
+    press: action.press,
     opensDialog: action.opensDialog ?? false,
     confirmation: action.confirmation ?? null,
     testID: action.testID,
@@ -509,7 +510,7 @@ function toLookupKey(
     accessibleLabel: lookupAccessibleName(slot),
     slot: slot.kind,
     icon,
-    state: action.state,
+    press: action.press,
     opensDialog: action.opensDialog ?? false,
     confirmation: action.confirmation ?? null,
     testID: action.testID,
@@ -522,7 +523,7 @@ function assertZoneKeys(scope: RoomInvariantScope, keys: readonly RoomZonePressa
     if (ids.has(key.id)) {
       throw roomInvariantError('Zone declares a key twice', scope, 'zone-key-duplicate', [key.id]);
     }
-    if (key.state.kind === 'blocked' && key.state.reason?.trim() === '') {
+    if (key.press.kind === 'blocked' && key.press.reason?.trim() === '') {
       throw roomInvariantError(
         'Zone key has an empty blocked reason',
         scope,

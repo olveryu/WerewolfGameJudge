@@ -9,6 +9,7 @@ import { memo } from 'react';
 import { Button } from '@/components/Button';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { IndeterminateProgressBar } from '@/components/IndeterminateProgressBar';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { useNowMs } from '@/features/room/hooks/useNowMs';
 import { getLinkCloseMessage } from '@/features/room/model/linkCloseMessages';
@@ -153,40 +154,47 @@ export function RoomSeatConfirmModal({
   readonly model: RoomSeatConfirmationModel | null;
 }) {
   const shown = useOverlayContent(value);
+  // The seat request is the seat controller's own single-flight (useRoomSeatController); its key
+  // group only draws 确定 busy and keeps a second press from starting a second request.
+  const keys = useKeyGroup('入座确认');
   if (shown.content === null) return null;
   const model = shown.content;
   const copy = seatConfirmationCopy(model);
   return (
-    <DecisionDialog
-      open={shown.open}
-      onExitComplete={shown.onExitComplete}
-      // Leaving mid-request would drop its outcome: no close key and no Escape until it settles.
-      onClose={model.isSubmitting ? null : model.onCancel}
-      title={copy.title}
-      titleTestId={TESTIDS.seatConfirmTitle}
-      testId={TESTIDS.seatConfirmModal}
-      actions={{
-        kind: 'keys',
-        keys: {
-          kind: 'confirm',
-          size: 'md',
-          // The seat command's promise keeps 确定 busy and 取消 held (DialogKeys).
-          dismiss: {
-            label: '取消',
-            onPress: model.onCancel,
-            'data-testid': TESTIDS.seatConfirmCancel,
+    <KeyGroupProvider group={keys}>
+      <DecisionDialog
+        open={shown.open}
+        onExitComplete={shown.onExitComplete}
+        // Leaving mid-request would drop its outcome: no close key and no Escape until it settles.
+        onClose={model.isSubmitting ? null : model.onCancel}
+        title={copy.title}
+        titleTestId={TESTIDS.seatConfirmTitle}
+        testId={TESTIDS.seatConfirmModal}
+        actions={{
+          kind: 'keys',
+          keys: {
+            kind: 'confirm',
+            size: 'md',
+            // 确定 is busy while the seat request runs; 取消 is unavailable then (leaving would drop
+            // the request's outcome).
+            dismiss: {
+              label: '取消',
+              onPress: model.onCancel,
+              disabled: model.isSubmitting,
+              'data-testid': TESTIDS.seatConfirmCancel,
+            },
+            confirm: {
+              label: model.isSubmitting ? copy.submittingText : copy.confirmText,
+              submit: { key: 'confirm', label: copy.title, action: model.onConfirm },
+              'data-testid': TESTIDS.seatConfirmOk,
+            },
           },
-          confirm: {
-            label: model.isSubmitting ? copy.submittingText : copy.confirmText,
-            onPress: model.onConfirm,
-            'data-testid': TESTIDS.seatConfirmOk,
-          },
-        },
-      }}
-    >
-      <p className="seat-confirm-message" data-testid={TESTIDS.seatConfirmMessage}>
-        {copy.message}
-      </p>
-    </DecisionDialog>
+        }}
+      >
+        <p className="seat-confirm-message" data-testid={TESTIDS.seatConfirmMessage}>
+          {copy.message}
+        </p>
+      </DecisionDialog>
+    </KeyGroupProvider>
   );
 }

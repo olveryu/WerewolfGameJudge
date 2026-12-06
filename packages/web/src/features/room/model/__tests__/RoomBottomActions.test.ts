@@ -1,7 +1,7 @@
+import { roomKeyState } from '@/test-utils/keyGroup';
 import { viewerFor } from '@/test-utils/roomViewer';
 import { TESTIDS } from '@/testids';
 
-import { COMMAND_IN_FLIGHT_REASON } from '../RoomAction';
 import {
   buildEndedWaitingMessage,
   buildLobbyHostStartMessage,
@@ -122,7 +122,6 @@ describe('resolveViewIdentityAction / buildViewIdentityButton', () => {
         key: 'viewRole',
         audience: 'participant',
         testID: TESTIDS.roomViewIdentityButton,
-        isSubmitting: false,
         standing: 'available',
         cellLabel: '查看身份',
         cellDetail: null,
@@ -138,7 +137,7 @@ describe('resolveViewIdentityAction / buildViewIdentityButton', () => {
       testID: TESTIDS.roomViewIdentityButton,
       // 先问再看: the question is declared, and the surface showing the action asks it.
       confirmation: { title: '查看身份？', confirmLabel: '查看' },
-      state: { kind: 'ready', onPress },
+      press: { kind: 'open', onPress },
     });
   });
 
@@ -147,7 +146,6 @@ describe('resolveViewIdentityAction / buildViewIdentityButton', () => {
     const surface = {
       key: 'view',
       audience: 'anyone',
-      isSubmitting: false,
       standing: 'available',
       cellLabel: '查看身份',
       cellDetail: null,
@@ -178,7 +176,6 @@ describe('resolveViewIdentityAction / buildViewIdentityButton', () => {
     const button = buildViewIdentityButton(action, {
       key: 'view-identity',
       audience: 'anyone',
-      isSubmitting: false,
       standing: 'available',
       cellLabel: '查看题目',
       cellDetail: null,
@@ -187,7 +184,7 @@ describe('resolveViewIdentityAction / buildViewIdentityButton', () => {
     expect(button.audience).toBe('anyone');
   });
 
-  it('is disabled while a room command is in flight (the first view submits through the same lock)', () => {
+  it('stays pressable while a room command is in flight: viewing is an open key', () => {
     const action = resolveViewIdentityAction({
       isVisible: true,
       label: '查看身份',
@@ -197,11 +194,12 @@ describe('resolveViewIdentityAction / buildViewIdentityButton', () => {
     const button = buildViewIdentityButton(action, {
       key: 'view-identity',
       audience: 'participant',
-      isSubmitting: true,
       standing: 'available',
       cellLabel: '查看身份',
       cellDetail: null,
     });
-    expect(button.state).toEqual({ kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON });
+    expect(roomKeyState(button, { inFlight: true, pendingKey: 'start-game' })).toMatchObject({
+      kind: 'ready',
+    });
   });
 });

@@ -24,7 +24,7 @@ export function useSecrethitlerNightInteraction(input: {
   readonly effectiveSeat: number | null;
   readonly controlledSeat: number | null;
   readonly submit: ReadyRoomSession<SecrethitlerState, SecrethitlerPublicCommand>['submit'];
-  readonly submission: UseStepInteractionInput['submission'];
+  readonly commands: UseStepInteractionInput['commands'];
   readonly hasPendingDurable: boolean;
 }): StepInteraction {
   const { state, effectiveSeat } = input;
@@ -52,7 +52,7 @@ export function useSecrethitlerNightInteraction(input: {
         },
       ),
     isSuspended: false,
-    submission: input.submission,
+    commands: input.commands,
     hasPendingDurable: input.hasPendingDurable,
   });
 }

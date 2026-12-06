@@ -24,6 +24,7 @@ import {
   createWerewolfStepActionList,
 } from '@/games/werewolf/room/werewolfRoomAdapter';
 import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
+import { testKeyGroup } from '@/test-utils/keyGroup';
 import { viewerFor } from '@/test-utils/roomViewer';
 
 import { WEREWOLF_GUIDANCE_MATRIX } from '../room/werewolfGuidanceMatrix';
@@ -88,12 +89,11 @@ function createElection(): SheriffElectionPanelModel {
   return {
     view: ELECTION_VIEW,
     remainingSeconds: null,
-    flight: { isSubmitting: false, pendingActionKey: null },
     register: vi.fn(async () => undefined),
     cancelRegistration: vi.fn(async () => undefined),
     withdraw: vi.fn(async () => undefined),
     vote: vi.fn(async () => undefined),
-    voteKey: () => ({ loading: false, disabled: false, onClick: vi.fn() }),
+    voteKey: () => ({ key: 'sheriff-vote', label: '投票', action: vi.fn(async () => undefined) }),
     advance: vi.fn(async () => undefined),
     endBySelfDestruct: vi.fn(() => Promise.resolve()),
   };
@@ -137,7 +137,6 @@ function bottomFor(status: GameStatus, audience: RoomViewerAudience): { message:
     isHost: viewer.isHost,
     effectiveSeat: viewer.seat,
     isAudioPlaying: false,
-    isSubmitting: false,
     review,
     onViewRole: vi.fn(),
     onPersonalView: vi.fn(),
@@ -173,6 +172,7 @@ function bottomFor(status: GameStatus, audience: RoomViewerAudience): { message:
       pendingDurableCount: 0,
       onRetryNow: vi.fn(),
     },
+    commands: testKeyGroup(),
     seatConfirmation: null,
     profile: null,
     share: {
@@ -194,9 +194,6 @@ function bottomFor(status: GameStatus, audience: RoomViewerAudience): { message:
     controlledSeat: null,
     onReleaseBot: vi.fn(),
     onBotSeatLongPress: null,
-    isSubmitting: false,
-    pendingActionKey: null,
-    isActionSubmitting: false,
     playerActions,
     sheriffElectionPanel,
     panelFlow: { lastNightInfoConfirmed: false },

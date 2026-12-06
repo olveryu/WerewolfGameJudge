@@ -10,7 +10,7 @@
  */
 import { getRoleCard, type RoleId } from '@game-judge/game-engine/games/werewolf/public';
 
-import type { KeyPress } from '@/components/keyPress';
+import type { KeySpec } from '@/components/keyPress';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import {
   type IntroActions,
@@ -35,7 +35,7 @@ export interface RoleCardVariant {
 /** The config screen's board key: whether the role is on the board, and 加入板子 / 移出板子. */
 export interface RoleCardBoardAction {
   readonly selected: boolean;
-  readonly toggleKey: KeyPress;
+  readonly toggleKey: KeySpec;
 }
 
 interface RoleCardSimpleProps {

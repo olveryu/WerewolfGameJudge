@@ -15,7 +15,7 @@ import { type ReactNode, useId, useRef, useState } from 'react';
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { Pressable } from '@/components/Pressable';
-import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
 
@@ -77,7 +77,7 @@ export function DecryptoCodeEntry({
     return past.length === 0 ? '—' : past.slice(-2).join('、');
   };
   const missing = choices.filter((choice) => choice === null).length;
-  const send = commandKeyPress(screen, DECRYPTO_ACTION_KEYS.guess(kind), (actionKey) => {
+  const send = commandSubmitKey(DECRYPTO_ACTION_KEYS.guess(kind), '提交解码', (actionKey) => {
     const [first, second, third] = choices;
     if (first === null || second === null || third === null)
       throw new Error('[FAIL-FAST] Decrypto guess sent with an empty cell');
@@ -146,15 +146,12 @@ export function DecryptoCodeEntry({
             fullWidth
             size="lg"
             data-testid={TESTIDS.decryptoSubmitGuess(kind)}
-            {...send}
-            disabled={screen.isTakeoverLoading || send.disabled}
+            {...(missing > 0
+              ? { onClick: () => showNoticeToast('还不能提交', `还差 ${missing} 条没选号码`) }
+              : { submit: send })}
+            disabled={screen.isTakeoverLoading}
             // Empty cells keep the key focusable: its press says what is still missing.
             aria-disabled={missing > 0 || undefined}
-            onClick={
-              missing > 0
-                ? () => showNoticeToast('还不能提交', `还差 ${missing} 条没选号码`)
-                : send.onClick
-            }
           >
             {submitLabel}
           </Button>
@@ -162,7 +159,7 @@ export function DecryptoCodeEntry({
       }
     >
       {/* The cells and number keys edit what the guess key sends: frozen while any command runs. */}
-      <DraftFieldset label="本轮猜号" held={screen.isSubmitting}>
+      <DraftFieldset label="本轮猜号">
         <ol
           role="list"
           className="decrypto-cells"

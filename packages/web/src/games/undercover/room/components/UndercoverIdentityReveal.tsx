@@ -35,7 +35,7 @@ export function UndercoverIdentityReveal({
         kind: controls.entrance,
         art: reveal.art,
         seat: held.content.seat,
-        acknowledgeBlocked: controls.isSubmitting,
+        acknowledgeBlocked: controls.commands.flight.inFlight,
         onAcknowledge: controls.shouldConfirm ? controls.confirmCard : controls.closeCard,
       }}
       role={reveal.role}

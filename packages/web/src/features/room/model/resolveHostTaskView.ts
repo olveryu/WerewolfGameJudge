@@ -9,7 +9,7 @@
  * to the room (`roomInvariantError`).
  */
 
-import type { RoomHostAction, RoomPlayerStanding } from './RoomAction';
+import type { RoomHostAction, RoomKeyPress, RoomPlayerStanding } from './RoomAction';
 import type { RoomHostManagementModel, RoomHostTaskStep } from './RoomHostManagement';
 import { roomInvariantError, type RoomInvariantScope } from './roomInvariant';
 
@@ -31,7 +31,8 @@ export type RoomHostTaskBody =
 export interface RoomHostTaskView {
   readonly steps:
     | readonly (RoomHostTaskStep & {
-        readonly onPress?: () => void;
+        /** The referenced action's press, drawn against the room's group; absent when not pressable. */
+        readonly press?: RoomKeyPress;
         readonly testID?: string;
       })[]
     | null;
@@ -113,10 +114,10 @@ export function resolveHostTaskView(
       : task.steps.map((step) => {
           if (step.actionKey === undefined) return step;
           const action = requireAction(actionIndex, step.actionKey, 'step', scope);
-          return action.state.kind === 'ready' && step.state !== 'upcoming'
+          return action.press.kind !== 'blocked' && step.state !== 'upcoming'
             ? {
                 ...step,
-                onPress: action.state.onPress,
+                press: action.press,
                 ...(action.testID === undefined ? {} : { testID: action.testID }),
               }
             : step;

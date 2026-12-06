@@ -10,6 +10,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 
 import { Badge } from '../Badge';
 import { Button, ButtonLink } from '../Button';
+import { KeyLook } from '../keyPress';
 import { OptionRow } from '../OptionRow';
 import { Pressable } from '../Pressable';
 
@@ -44,7 +45,7 @@ describe('Button', () => {
   );
 
   it('is busy and unavailable while loading, without the native disabled state', () => {
-    render(<Button loading>确认发放</Button>);
+    render(<Button look={KeyLook.busy}>确认发放</Button>);
     const key = screen.getByRole('button', { name: '确认发放' });
     expect(key).toHaveAttribute('aria-busy', 'true');
     expect(key).toHaveAttribute('aria-disabled', 'true');

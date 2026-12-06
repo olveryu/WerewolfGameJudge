@@ -8,11 +8,11 @@ import { Avatar } from '@/components/avatar/Avatar';
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { makeBuiltinAvatarUrl } from '@/components/avatar/avatarSources';
 import { Button } from '@/components/Button';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Spinner } from '@/components/Spinner';
 import { TabPanel, Tabs } from '@/components/Tabs';
-import { useKeyGroup } from '@/components/useKeyGroup';
 import { getRarityCellStyle } from '@/config/rarityVisual';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { userUnlocksOptions } from '@/features/account/queries/accountQueryOptions';
@@ -266,12 +266,16 @@ function UnlocksLoader({
   readonly query: UnlocksQueryState;
   readonly isViewer: boolean;
 }) {
-  const keys = useKeyGroup<'retry'>('收藏');
+  const keys = useKeyGroup('收藏');
   if (query.unlockedItems === undefined) {
     return query.isError ? (
       <div className="unlocks-status">
         <p role="alert">加载失败</p>
-        <Button {...keys.key('retry', '重试加载收藏', () => query.refetch())}>重试</Button>
+        <KeyGroupProvider group={keys}>
+          <Button submit={{ key: 'retry', label: '重试加载收藏', action: () => query.refetch() }}>
+            重试
+          </Button>
+        </KeyGroupProvider>
       </div>
     ) : (
       <LoadingState />

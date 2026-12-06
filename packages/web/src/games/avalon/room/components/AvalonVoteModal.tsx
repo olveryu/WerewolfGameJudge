@@ -11,7 +11,7 @@ import {
 
 import { ChoiceCard } from '@/components/ChoiceCard';
 import { DecisionDialog } from '@/components/DecisionDialog';
-import type { KeyPress } from '@/components/keyPress';
+import type { SubmitKey } from '@/components/keyPress';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { PendingSeatsRow } from '@/features/room/components/PendingSeatsRow';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
@@ -27,7 +27,7 @@ const BALLOT_COPY: Readonly<Record<AvalonBallot, string>> = {
   reject: '反对',
 };
 
-/** 投票弹窗：大卡片点选/改票；每张卡与重新推进键都是房间命令键（commandKeyPress），在途时互锁。 */
+/** 投票弹窗：大卡片点选/改票；每张卡与重新推进键都是房间提交键（commandSubmitKey），在途时互锁。 */
 export function AvalonVoteModal({
   viewModel,
   remainingSeconds,
@@ -43,9 +43,9 @@ export function AvalonVoteModal({
   readonly isOverdue: boolean;
   readonly isHost: boolean;
   /** The key that casts (or changes to) `vote`. */
-  readonly voteKey: (vote: AvalonBallot) => KeyPress;
+  readonly voteKey: (vote: AvalonBallot) => SubmitKey;
   /** The host's overdue-settle retry key. */
-  readonly retryKey: KeyPress;
+  readonly retryKey: SubmitKey;
   readonly onClose: () => void;
 }) {
   const shown = useOverlayContent(viewModel);
@@ -106,14 +106,14 @@ export function AvalonVoteModal({
             label="赞成"
             imageSrc={avalonVoteApproveImage}
             isSelected={instruction.myBallot === 'approve'}
-            {...voteKey('approve')}
+            submit={voteKey('approve')}
             testId={TESTIDS.avalonVoteApprove}
           />
           <ChoiceCard
             label="反对"
             imageSrc={avalonVoteRejectImage}
             isSelected={instruction.myBallot === 'reject'}
-            {...voteKey('reject')}
+            submit={voteKey('reject')}
             testId={TESTIDS.avalonVoteReject}
           />
         </div>

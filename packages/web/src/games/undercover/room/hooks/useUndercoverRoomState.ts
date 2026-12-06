@@ -69,8 +69,10 @@ export function useUndercoverRoomState({
   review: reviewContribution,
   entryController,
 }: UndercoverRoomScreenStateInput): UndercoverRoomScreenState {
-  const { user, state, revision, submit, isSubmitting, pendingActionKey, submitOperation } =
-    useReadyRoomSession(session, getUndercoverRoomCommandFailureMessage);
+  const { user, state, revision, submit, commands, submitOperation } = useReadyRoomSession(
+    session,
+    getUndercoverRoomCommandFailureMessage,
+  );
   useRoomImagePreload([
     ...getBoardRolePortraits(state.config.hasBlank),
     ...getBoardRevealArtUrls(),
@@ -101,7 +103,7 @@ export function useUndercoverRoomState({
     user,
     mySeat,
     submitOperation,
-    submission: { isSubmitting, pendingActionKey },
+    commands,
   });
   const gameDetails = useGameProfileDetails(profile.selection, '谁是卧底战绩', '本游戏局数');
   const capabilities = createUndercoverRoomCapabilities({
@@ -119,8 +121,7 @@ export function useUndercoverRoomState({
     userId: user.id,
     controlledSeat: bots.controlledSeat,
     submit,
-    isSubmitting,
-    pendingActionKey,
+    commands,
   });
   const review = useRoomReview({
     contribution: reviewContribution,
@@ -147,8 +148,8 @@ export function useUndercoverRoomState({
   });
   const roleCounts = getUndercoverRoleCounts(state.config.numberOfPlayers, state.config.hasBlank);
   const shellModel: RoomShellModel = createUndercoverRoomShellModel({
-    flight: { isSubmitting, pendingActionKey },
     roomCode: room.roomCode,
+    commands,
     viewer,
     capabilities,
     onBack: () => entryController.requestExit(capabilities.shouldConfirmExit),
@@ -163,7 +164,7 @@ export function useUndercoverRoomState({
     controlledSeat: bots.controlledSeat,
     selectedSeat: controls.selectedSeat,
     isSelecting: controls.isSelecting,
-    seatsVisuallyDisabled: isSubmitting || seatController.isSubmitting,
+    seatsVisuallyDisabled: commands.flight.inFlight || seatController.isSubmitting,
     onSeatPress: controls.isSelecting ? controls.selectSeat : onSeatPress,
     onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
     seatConfirmation: createRoomSeatConfirmationModel(seatController),

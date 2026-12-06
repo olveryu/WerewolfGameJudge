@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import { LoadingScreen } from '@/components/LoadingScreen';
+import { keyGroupWrapper } from '@/test-utils/keyGroup';
 
 describe('LoadingScreen', () => {
   it('announces 加载中 under the app icon when the caller gives no message', () => {
@@ -22,11 +23,7 @@ describe('LoadingScreen', () => {
     const handleRetry = vi.fn();
     const handleBack = vi.fn();
     render(
-      <LoadingScreen
-        error="加载失败"
-        retryKey={{ loading: false, disabled: false, onClick: handleRetry }}
-        onBack={handleBack}
-      />,
+      <LoadingScreen error="加载失败" retryKey={{ onClick: handleRetry }} onBack={handleBack} />,
     );
 
     expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'false');
@@ -48,8 +45,9 @@ describe('LoadingScreen', () => {
     render(
       <LoadingScreen
         error="加载失败"
-        retryKey={{ loading: true, disabled: false, onClick: handleRetry }}
+        retryKey={{ submit: { key: 'retry', label: '重试', action: handleRetry } }}
       />,
+      { wrapper: keyGroupWrapper({ inFlight: true, pendingKey: 'retry' }) },
     );
     const retry = screen.getByRole('button', { name: '重试' });
     expect(retry).toBeEnabled();

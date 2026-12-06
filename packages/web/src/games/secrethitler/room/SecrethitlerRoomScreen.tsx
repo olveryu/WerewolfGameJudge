@@ -14,7 +14,6 @@ import { useNavigate } from 'react-router';
 
 import { Button } from '@/components/Button';
 import { DecisionDialog } from '@/components/DecisionDialog';
-import { pressDialogKey } from '@/components/DialogKeys';
 import { PanelDialog } from '@/components/PanelDialog';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
@@ -35,7 +34,7 @@ import { RoomShell } from '@/features/room/components/RoomShell';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
-import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { formatSettleCountdown } from '@/features/room/model/formatCountdown';
 import type { RoomBoardStatusModel } from '@/features/room/model/RoomBoardStatus';
 import { buildGuideAction } from '@/features/room/model/roomGuideAction';
@@ -228,14 +227,7 @@ export function SecrethitlerPublicResult({
 }: {
   readonly screen: Pick<
     SecrethitlerRoomScreenState,
-    | 'state'
-    | 'viewModel'
-    | 'effectiveSeat'
-    | 'controlledSeat'
-    | 'isHost'
-    | 'isSubmitting'
-    | 'pendingActionKey'
-    | 'submit'
+    'state' | 'viewModel' | 'effectiveSeat' | 'controlledSeat' | 'isHost' | 'submit'
   >;
 }) {
   // The result leaves showing the settlement it showed when the room moves on.
@@ -254,7 +246,7 @@ export function SecrethitlerPublicResult({
     throw new Error('Secret Hitler public vote result is missing from the view model');
   if (view.voteMode === 'public' && voteResult?.votes === null)
     throw new Error('Secret Hitler public ballots are missing from the view model');
-  const retryKey = commandKeyPress(screen, SECRETHITLER_ACTION_KEYS.retrySettle, (actionKey) =>
+  const retryKey = commandSubmitKey(SECRETHITLER_ACTION_KEYS.retrySettle, '重新推进', (actionKey) =>
     screen.submit('重新推进', { type: 'secrethitler.phase.retrySettle' }, { actionKey }),
   );
   const policyLabel = (policy: 'liberal' | 'fascist') =>
@@ -346,10 +338,7 @@ function PolicyResultImage({ policy }: { readonly policy: SecrethitlerPolicy }) 
 export function SecrethitlerInvestigationResult({
   screen,
 }: {
-  readonly screen: Pick<
-    SecrethitlerRoomScreenState,
-    'viewModel' | 'submit' | 'controlledSeat' | 'isSubmitting' | 'pendingActionKey'
-  >;
+  readonly screen: Pick<SecrethitlerRoomScreenState, 'viewModel' | 'submit' | 'controlledSeat'>;
 }) {
   // Acknowledging clears the result; the dialog leaves showing it.
   const live = screen.viewModel;
@@ -359,9 +348,9 @@ export function SecrethitlerInvestigationResult({
   const view = shown.content;
   const result = view?.myInvestigation;
   if (view === null || result === null || result === undefined) return null;
-  const acknowledge = commandKeyPress(
-    screen,
+  const acknowledge = commandSubmitKey(
     SECRETHITLER_ACTION_KEYS.acknowledgeInvestigation,
+    '确认调查结果',
     (actionKey) =>
       screen.submit(
         '确认调查结果',
@@ -375,7 +364,7 @@ export function SecrethitlerInvestigationResult({
       onExitComplete={shown.onExitComplete}
       title="私密调查结果"
       requireConfirmation
-      onClose={acknowledge.onClick}
+      onClose={null}
       testId={TESTIDS.secrethitlerInvestigationResultDialog}
       titleTestId={TESTIDS.secrethitlerInvestigationResultTitle}
       actions={{
@@ -385,7 +374,7 @@ export function SecrethitlerInvestigationResult({
           size: 'md',
           confirm: {
             label: '知道了',
-            ...pressDialogKey(acknowledge),
+            submit: acknowledge,
             'data-testid': TESTIDS.secrethitlerInvestigationAcknowledge,
           },
         },

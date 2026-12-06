@@ -1,7 +1,8 @@
 import './MaintenancePage.css';
 
 import { Button } from '@/components/Button';
-import type { KeyPress } from '@/components/keyPress';
+import { useKeyGroupContext } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import { Pressable } from '@/components/Pressable';
 import { useAdminShortcut } from '@/features/admin/hooks/useAdminShortcut';
 import { formatMaintenanceEnd, type MaintenanceConfig } from '@/features/maintenance/maintenance';
@@ -11,7 +12,7 @@ import IconTimeOutline from '~icons/ion/time-outline';
 interface MaintenancePageProps {
   configuration: MaintenanceConfig;
   /** 检查是否恢复 (the live gate only; the admin preview has none). */
-  refreshKey?: KeyPress;
+  refreshKey?: SubmitKey;
   error?: string;
   preview?: boolean;
   onOpenAdmin?: () => void;
@@ -19,6 +20,12 @@ interface MaintenancePageProps {
 
 function openAdmin(): void {
   window.location.assign('/admin');
+}
+
+/** 检查是否恢复: reads 正在检查… while any read of the status runs (the gate's polls hold it too). */
+function RefreshKey({ refreshKey }: { readonly refreshKey: SubmitKey }) {
+  const { flight } = useKeyGroupContext('MaintenancePage');
+  return <Button submit={refreshKey}>{flight.inFlight ? '正在检查…' : '检查是否恢复'}</Button>;
 }
 
 /** Standalone maintenance notice; also used as the administrator's live preview. */
@@ -54,9 +61,7 @@ export function MaintenancePage({
           </div>
         </div>
         <p className="maintenance-note">让每一次相聚，都有更好的游戏体验。</p>
-        {refreshKey !== undefined && (
-          <Button {...refreshKey}>{refreshKey.loading ? '正在检查…' : '检查是否恢复'}</Button>
-        )}
+        {refreshKey !== undefined && <RefreshKey refreshKey={refreshKey} />}
         {error !== undefined && <p role="alert">{error}</p>}
       </div>
       <p className="maintenance-footer">

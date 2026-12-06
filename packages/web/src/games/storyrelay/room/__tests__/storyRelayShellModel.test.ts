@@ -21,6 +21,7 @@ import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import { assertRoomStageShellModel } from '@/features/room/model/RoomStage';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
+import { testKeyGroup } from '@/test-utils/keyGroup';
 import { viewerFor } from '@/test-utils/roomViewer';
 import { playStoryRelayTestRound } from '@/test-utils/storyrelayState';
 
@@ -105,6 +106,7 @@ function shellFor(
   review: RoomReviewEntry | null,
 ): RoomShellModel {
   return createStoryRelayRoomShellModel({
+    commands: testKeyGroup(),
     roomCode: state.roomCode,
     viewer,
     capabilities: capabilities(),
@@ -144,6 +146,7 @@ describe('createStoryRelayRoomShellModel', () => {
     const hostManagement = { task: null, actions: [] };
     const onSeatPress = vi.fn();
     const model = createStoryRelayRoomShellModel({
+      commands: testKeyGroup(),
       roomCode: '1234',
       viewer: { userId: 'host', isHost: true, seat: 0 },
       capabilities: caps,
@@ -195,6 +198,7 @@ describe('createStoryRelayRoomShellModel', () => {
     expect(model.phase).toBe('lobby');
 
     const endedModel = createStoryRelayRoomShellModel({
+      commands: testKeyGroup(),
       roomCode: '1234',
       viewer: { userId: 'host', isHost: true, seat: 0 },
       capabilities: caps,
@@ -231,6 +235,7 @@ describe('createStoryRelayRoomShellModel', () => {
   it('shows 等待房主开始游戏 to a seated non-host and no hint without bots', () => {
     const state = lobbyState(false);
     const model = createStoryRelayRoomShellModel({
+      commands: testKeyGroup(),
       roomCode: '1234',
       viewer: { userId: 'u1', isHost: false, seat: 0 },
       capabilities: capabilities(),
@@ -283,7 +288,7 @@ describe('createStoryRelayRoomShellModel', () => {
             audience: 'anyone',
             category: 'resource',
             testID: 'room-review-open',
-            state: { kind: 'ready' },
+            press: { kind: 'open' },
           },
         ],
       });
@@ -306,7 +311,6 @@ describe('createStoryRelayRoomShellModel', () => {
       const hostManagement = createStoryRelayHostManagement({
         state,
         capabilities: capabilities(),
-        flight: { isSubmitting: false, pendingActionKey: null },
         submit: vi.fn(),
       });
       expect(hostManagement.task).toBeNull();

@@ -6,7 +6,7 @@ import { Avatar } from '@/components/avatar/Avatar';
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { makeBuiltinAvatarUrl } from '@/components/avatar/avatarSources';
 import { IonIcon } from '@/components/icons/IonIcon';
-import type { KeyPressState } from '@/components/keyPress';
+import type { SubmitKey } from '@/components/keyPress';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { Pressable } from '@/components/Pressable';
 import { getRarityCellStyle, getRaritySelectedStyle } from '@/config/rarityVisual';
@@ -169,28 +169,26 @@ interface PickerPanelProps {
   readonly userId: string;
   readonly sceneHostRef: RefObject<HTMLDivElement | null>;
   readonly scrollRootRef: RefObject<HTMLElement | null>;
-  /** Opens the file picker for a custom avatar. */
-  readonly onUpload: () => void;
-  /** The upload's key in the page's write group: busy while the picked file uploads. */
-  readonly uploadKey: KeyPressState;
+  /**
+   * The upload's key in the page's write group: it asks for the file (the file picker), then is
+   * busy while the picked file uploads.
+   */
+  readonly uploadKey: SubmitKey;
 }
 
 /** The first avatar cell of an editable account: upload (or replace) the custom avatar. */
 function UploadCell({
   hasCustomAvatar,
   uploadKey,
-  onUpload,
 }: {
   readonly hasCustomAvatar: boolean;
-  readonly uploadKey: KeyPressState;
-  readonly onUpload: () => void;
+  readonly uploadKey: SubmitKey;
 }) {
   return (
     <Pressable
       fullWidth
       aria-label={hasCustomAvatar ? '更换自定义头像' : '上传自定义头像'}
-      {...uploadKey}
-      onClick={onUpload}
+      submit={uploadKey}
     >
       <span className={AVATAR_CELL_CLASS}>
         <span className="appearance-cell-thumb">
@@ -382,7 +380,6 @@ export function AppearancePickerGrid(props: PickerPanelProps) {
             <UploadCell
               hasCustomAvatar={state.customAvatarUrl !== null}
               uploadKey={props.uploadKey}
-              onUpload={props.onUpload}
             />
           )}
           <AvatarCells {...props} />

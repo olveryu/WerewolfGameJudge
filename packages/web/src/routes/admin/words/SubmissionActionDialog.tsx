@@ -6,9 +6,9 @@ import type { WordSubmissionAction } from '@game-judge/game-engine/product/wordS
 import { useId, useState } from 'react';
 
 import { DecisionDialog } from '@/components/DecisionDialog';
-import { pressDialogKey, submitDialogKey } from '@/components/DialogKeys';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import { TextArea } from '@/components/TextArea';
-import { useKeyGroup } from '@/components/useKeyGroup';
 import { wordSubmissionsApi } from '@/features/admin/services/wordSubmissionsApi';
 
 import { useSubmissionCommand } from './useSubmissionCommand';
@@ -61,99 +61,110 @@ export function SubmissionActionDialog({
     await wordSubmissionsApi.action(batchId, input);
     onComplete();
   });
-  const keys = useKeyGroup<'confirm'>('词条操作确认');
+  const keys = useKeyGroup('词条操作确认');
   // A failure is shown in place (`command.error`); the mutation already reported it.
-  const submit = keys.form('confirm', SUBMISSION_ACTION_LABELS[confirmation.action], async () => {
-    const input = request ?? {
-      id: crypto.randomUUID(),
-      action: confirmation.action,
-      reason: reason.trim(),
-      items: confirmation.items.map((item) => ({
-        id: item.id,
-        contentHash: item.contentHash,
-        revision: item.revision,
-      })),
-    };
-    setRequest(input);
-    await command.mutateAsync(input);
-  });
-  const sending = submit.state.loading;
+  const confirmKey: SubmitKey = {
+    key: 'confirm',
+    label: SUBMISSION_ACTION_LABELS[confirmation.action],
+    action: async () => {
+      const input = request ?? {
+        id: crypto.randomUUID(),
+        action: confirmation.action,
+        reason: reason.trim(),
+        items: confirmation.items.map((item) => ({
+          id: item.id,
+          contentHash: item.contentHash,
+          revision: item.revision,
+        })),
+      };
+      setRequest(input);
+      await command.mutateAsync(input);
+    },
+  };
+  const sending = keys.flight.pendingKey === confirmKey.key;
   // Dismiss and unpublish are destructive: an alert dialog with the danger key.
   // The reason is optional for every action.
   const isDangerousAction = ['dismiss', 'unpublish'].includes(confirmation.action);
   const title = SUBMISSION_ACTION_LABELS[confirmation.action];
   return (
-    <DecisionDialog
-      open={open}
-      onExitComplete={onExitComplete}
-      role={isDangerousAction ? 'alertdialog' : 'dialog'}
-      title={title}
-      onClose={keys.held ? null : onClose}
-      actions={{
-        kind: 'keys',
-        keys: {
-          kind: 'submit',
-          size: 'md',
-          danger: isDangerousAction,
-          dismiss: { label: '取消', ...pressDialogKey(keys.step(onClose)) },
-          submit: {
-            label: sending
-              ? '正在处理…'
-              : request !== null && command.error !== null
-                ? '重试同一请求'
-                : `${title} (${confirmation.items.length})`,
-            // The key submits the form below; the form's onSubmit sends the request.
-            ...submitDialogKey(formId, submit.state),
+    <KeyGroupProvider group={keys}>
+      <DecisionDialog
+        open={open}
+        onExitComplete={onExitComplete}
+        role={isDangerousAction ? 'alertdialog' : 'dialog'}
+        title={title}
+        onClose={keys.flight.inFlight ? null : onClose}
+        actions={{
+          kind: 'keys',
+          keys: {
+            kind: 'submit',
+            size: 'md',
+            danger: isDangerousAction,
+            dismiss: { label: '取消', onPress: onClose, disabled: keys.flight.inFlight },
+            submit: {
+              label: sending
+                ? '正在处理…'
+                : request !== null && command.error !== null
+                  ? '重试同一请求'
+                  : `${title} (${confirmation.items.length})`,
+              // The key submits the form below; the form's onSubmit sends the request.
+              form: formId,
+              submit: confirmKey,
+            },
           },
-        },
-      }}
-    >
-      <form id={formId} className="admin-submission-form" onSubmit={submit.onSubmit}>
-        <p>
-          {confirmation.action === 'review'
-            ? '按分类分组调用现有独立审核器，不受应用模型或资料检索额度限制，调用仍记账且可能产生费用。供应商限制和内容校验不变，审核不会自动发布；服务故障可能使部分候选失败，请刷新查看。'
-            : confirmation.action === 'publish'
-              ? '这些词条将进入游戏可抽词库。只发布本次确认所绑定的内容与修订，操作会留下记录。'
-              : confirmation.action === 'approve'
-                ? '由你确认这些材料可以使用，不依赖模型或独立资料检索成功，不调用外部服务。保留原审核结果并记录人工决定；通过后仍须单独确认发布。'
-                : confirmation.action === 'endorse'
-                  ? '只表示你看过并同意送审，不调用模型，不改变原审核结论；之后仍需启动独立审核，通过后单独确认发布。'
-                  : confirmation.action === 'unendorse'
-                    ? '只把已批准的词条退回待批准队列，不调用模型，不改变原审核结论；之后仍可重新批准进入审核。'
-                    : confirmation.action === 'unpublish'
-                      ? '停止抽取，不删除词条、稳定编号、来源和账号已见历史。'
-                      : '关闭这些候选，不会修改任何线上词语。'}
-        </p>
-        {multiBatch && (
-          <p className="admin-submission-note">
-            所选条目分属多个批次，将按批次分别确认；本次确认只针对当前批次的词条。
+        }}
+      >
+        <form
+          id={formId}
+          className="admin-submission-form"
+          onSubmit={keys.form(confirmKey).onSubmit}
+        >
+          <p>
+            {confirmation.action === 'review'
+              ? '按分类分组调用现有独立审核器，不受应用模型或资料检索额度限制，调用仍记账且可能产生费用。供应商限制和内容校验不变，审核不会自动发布；服务故障可能使部分候选失败，请刷新查看。'
+              : confirmation.action === 'publish'
+                ? '这些词条将进入游戏可抽词库。只发布本次确认所绑定的内容与修订，操作会留下记录。'
+                : confirmation.action === 'approve'
+                  ? '由你确认这些材料可以使用，不依赖模型或独立资料检索成功，不调用外部服务。保留原审核结果并记录人工决定；通过后仍须单独确认发布。'
+                  : confirmation.action === 'endorse'
+                    ? '只表示你看过并同意送审，不调用模型，不改变原审核结论；之后仍需启动独立审核，通过后单独确认发布。'
+                    : confirmation.action === 'unendorse'
+                      ? '只把已批准的词条退回待批准队列，不调用模型，不改变原审核结论；之后仍可重新批准进入审核。'
+                      : confirmation.action === 'unpublish'
+                        ? '停止抽取，不删除词条、稳定编号、来源和账号已见历史。'
+                        : '关闭这些候选，不会修改任何线上词语。'}
           </p>
-        )}
-        <ul>
-          {confirmation.items.map((item) => (
-            <li key={item.id}>{item.title}</li>
-          ))}
-        </ul>
-        {isDangerousAction && (
-          <label>
-            操作原因{' '}
-            <TextArea
-              maxLength={1000}
-              rows={3}
-              value={reason}
-              disabled={request !== null}
-              onChange={(event) => setReason(event.target.value)}
-            />
-          </label>
-        )}
-        {command.error !== null && (
-          <p role="alert" className="admin-error-box">
-            操作未确认：{command.error.message}
-            。可以重试同一请求；如选择已过期，请关闭并刷新页面后重新选择。
-          </p>
-        )}
-        {request !== null && <p className="admin-submission-note">请求标识：{request.id}</p>}
-      </form>
-    </DecisionDialog>
+          {multiBatch && (
+            <p className="admin-submission-note">
+              所选条目分属多个批次，将按批次分别确认；本次确认只针对当前批次的词条。
+            </p>
+          )}
+          <ul>
+            {confirmation.items.map((item) => (
+              <li key={item.id}>{item.title}</li>
+            ))}
+          </ul>
+          {isDangerousAction && (
+            <label>
+              操作原因{' '}
+              <TextArea
+                maxLength={1000}
+                rows={3}
+                value={reason}
+                disabled={request !== null}
+                onChange={(event) => setReason(event.target.value)}
+              />
+            </label>
+          )}
+          {command.error !== null && (
+            <p role="alert" className="admin-error-box">
+              操作未确认：{command.error.message}
+              。可以重试同一请求；如选择已过期，请关闭并刷新页面后重新选择。
+            </p>
+          )}
+          {request !== null && <p className="admin-submission-note">请求标识：{request.id}</p>}
+        </form>
+      </DecisionDialog>
+    </KeyGroupProvider>
   );
 }

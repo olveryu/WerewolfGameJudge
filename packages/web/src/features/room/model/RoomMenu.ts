@@ -12,9 +12,8 @@ import { TESTIDS } from '@/testids';
 import {
   type RoomAction,
   type RoomActionConfirmation,
-  type RoomActionState,
   type RoomHostAction,
-  viewActionState,
+  type RoomKeyPress,
 } from './RoomAction';
 import { hostZoneKeyId, playerZoneKeyId } from './RoomActionZone';
 import type { RoomCapability } from './RoomCapabilities';
@@ -40,7 +39,8 @@ export interface RoomMenuRow {
   readonly label: string;
   readonly icon: IoniconName;
   readonly tone: 'default' | 'danger';
-  readonly state: RoomActionState;
+  /** How the row presses; drawn against the room's key group where it is rendered. */
+  readonly press: RoomKeyPress;
   readonly opensDialog: boolean;
   readonly confirmation: RoomActionConfirmation | null;
   readonly testID: string | undefined;
@@ -88,7 +88,7 @@ function toRow(id: string, action: RoomAction, fallbackIcon: IoniconName): RoomM
     label: action.label,
     icon: action.icon ?? fallbackIcon,
     tone: action.category === 'danger' ? 'danger' : 'default',
-    state: action.state,
+    press: action.press,
     opensDialog: action.opensDialog ?? false,
     confirmation: action.confirmation ?? null,
     testID: action.testID,
@@ -107,7 +107,7 @@ function entryRow(
     label,
     icon,
     tone: 'default',
-    state: viewActionState(onPress),
+    press: { kind: 'open', onPress },
     opensDialog: true,
     confirmation: null,
     testID,

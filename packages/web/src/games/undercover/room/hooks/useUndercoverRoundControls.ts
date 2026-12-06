@@ -8,11 +8,12 @@ import {
 import { useEffect, useRef, useState } from 'react';
 
 import { toast } from '@/components/AppToaster';
-import type { KeyPress } from '@/components/keyPress';
+import type { KeyGroup } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import type { RevealEntrance } from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
-import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 
 async function requestUndercoverRestart(
   state: UndercoverState,
@@ -46,7 +47,8 @@ async function requestUndercoverRestart(
  * 由 useUndercoverRoomState 的接口以 controls 字段引用。
  */
 export interface UndercoverRoundControls {
-  readonly isSubmitting: boolean;
+  /** The room's command group: the word card's confirmation waits while a command runs. */
+  readonly commands: KeyGroup;
   readonly controlledSeat: number | null;
   /**
    * 当前可见词卡；不可见或无权查看时为 null。打开时取下的那一张，打开期间引用不变
@@ -64,18 +66,18 @@ export interface UndercoverRoundControls {
   readonly openCard: () => void;
   readonly closeCard: () => void;
   readonly confirmCard: () => void;
-  readonly markAllBotsViewed: (actionKey: string) => void;
-  readonly begin: (actionKey: string) => void;
+  readonly markAllBotsViewed: (actionKey: string) => Promise<unknown>;
+  readonly begin: (actionKey: string) => Promise<unknown>;
   readonly isSelecting: boolean;
   readonly selectedSeat: number | null;
-  /** 揭晓并出局（房间命令，`commandKeyPress`）：自己的命令在途时忙，别的命令在途时等待。 */
-  readonly revealKey: KeyPress;
+  /** 揭晓并出局（房间命令，`commandSubmitKey`）：自己的命令在途时忙，别的命令在途时等待。 */
+  readonly revealKey: SubmitKey;
   readonly selectSeat: (seat: number) => void;
   readonly cancelRevelation: () => void;
-  readonly start: (actionKey: string) => void;
-  readonly retry: (actionKey: string) => void;
+  readonly start: (actionKey: string) => Promise<unknown>;
+  readonly retry: (actionKey: string) => Promise<unknown>;
   readonly restart: (actionKey: string) => Promise<void>;
-  readonly allowRepeated: (actionKey: string) => void;
+  readonly allowRepeated: (actionKey: string) => Promise<unknown>;
 }
 
 export interface UndercoverRoundControlsInput {
@@ -84,11 +86,10 @@ export interface UndercoverRoundControlsInput {
   readonly controlledSeat: number | null;
   /** The ready session's single-flight submit (useReadyRoomSession). */
   readonly submit: ReadyRoomSession<UndercoverState, UndercoverPublicCommand>['submit'];
-  readonly isSubmitting: boolean;
-  readonly pendingActionKey: string | null;
+  readonly commands: KeyGroup;
 }
 
-/** 揭晓并出局提交时带的 actionKey（commandKeyPress）。 */
+/** 揭晓并出局提交时带的 actionKey（commandSubmitKey）。 */
 const UNDERCOVER_REVEAL_ACTION_KEY = 'undercover-reveal';
 
 export function useUndercoverRoundControls({
@@ -96,8 +97,7 @@ export function useUndercoverRoundControls({
   userId,
   controlledSeat,
   submit,
-  isSubmitting,
-  pendingActionKey,
+  commands,
 }: UndercoverRoundControlsInput): UndercoverRoundControls {
   const [visible, setVisible] = useState<{
     readonly key: string;
@@ -123,7 +123,7 @@ export function useUndercoverRoundControls({
   // 资格 = 尚未揭晓的座位（与原 selectSeat 的静默守卫同集）：已揭晓座位
   // 的点按被机制吞掉（swallow），不落回默认座位行为。
   const picking = useSeatPicking({
-    active: isSelecting && !isSubmitting,
+    active: isSelecting && !commands.flight.inFlight,
     mode: 'replace',
     eligibleSeats:
       state.phase === 'ongoing'
@@ -174,36 +174,32 @@ export function useUndercoverRoundControls({
     });
   };
   // Drawn only while a live seat is picked (the zone's question); its key starts the command.
-  const revealKey = commandKeyPress(
-    { isSubmitting, pendingActionKey },
-    UNDERCOVER_REVEAL_ACTION_KEY,
-    (actionKey) => {
-      if (state.phase !== 'ongoing' || selectedSeat === null)
-        throw new Error('Reveal requires a selected live seat');
-      return submit(
-        '揭晓并出局',
-        {
-          type: 'undercover.round.reveal',
-          roundId: state.round.roundId,
-          seat: selectedSeat,
-        },
-        { actionKey },
-      ).then((success) => {
-        if (success) exitSelection();
-      });
-    },
-  );
+  const revealKey = commandSubmitKey(UNDERCOVER_REVEAL_ACTION_KEY, '揭晓并出局', (actionKey) => {
+    if (state.phase !== 'ongoing' || selectedSeat === null)
+      throw new Error('Reveal requires a selected live seat');
+    return submit(
+      '揭晓并出局',
+      {
+        type: 'undercover.round.reveal',
+        roundId: state.round.roundId,
+        seat: selectedSeat,
+      },
+      { actionKey },
+    ).then((success) => {
+      if (success) exitSelection();
+    });
+  });
   const allowRepeated = (actionKey: string) => {
     if (state.phase !== 'preparationFailed' || state.failureCode !== 'inventoryExhausted')
       throw new Error('Allowing repeated words requires exhausted inventory');
-    void submit(
+    return submit(
       '允许重复词对',
       { type: 'undercover.round.allowRepeated', roundId: state.pendingRound.roundId },
       { actionKey },
     );
   };
   return {
-    isSubmitting,
+    commands,
     controlledSeat,
     card: visible !== null && visible.key === cardKey ? visible.card : null,
     entrance,
@@ -227,7 +223,7 @@ export function useUndercoverRoundControls({
     confirmCard,
     markAllBotsViewed: (actionKey: string) => {
       if (state.phase !== 'viewing') throw new Error('Bot confirmation requires viewing phase');
-      void submit(
+      return submit(
         '标记机器人已查看',
         {
           type: 'undercover.bots.markAllBotsViewed',
@@ -238,7 +234,7 @@ export function useUndercoverRoundControls({
     },
     begin: (actionKey: string) => {
       if (state.phase !== 'viewing') throw new Error('Begin requires the viewing phase');
-      void submit(
+      return submit(
         '开始游戏',
         { type: 'undercover.game.begin', roundId: state.round.roundId },
         { actionKey },
@@ -256,7 +252,7 @@ export function useUndercoverRoundControls({
       if (isSelecting) picking.reset();
     },
     start: (actionKey: string) => {
-      void submit(
+      return submit(
         '分配角色',
         { type: 'undercover.roles.assign', shouldAllowRepeated: false },
         { actionKey },
@@ -264,7 +260,7 @@ export function useUndercoverRoundControls({
     },
     retry: (actionKey: string) => {
       if (roundId === undefined) throw new Error('Retry requires a pending round');
-      void submit('重新准备', { type: 'undercover.round.retry', roundId }, { actionKey });
+      return submit('重新准备', { type: 'undercover.round.retry', roundId }, { actionKey });
     },
     restart: (actionKey: string) =>
       requestUndercoverRestart(state, submit, closeCard, exitSelection, actionKey),

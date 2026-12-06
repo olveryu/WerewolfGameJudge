@@ -1,28 +1,32 @@
-import { confirmFirst, type KeyPress, stepOf } from '../keyPress';
+import { busyKeyAttributes, IDLE_KEY_GROUP_FLIGHT, KeyLook, keyLookOf } from '../keyPress';
 
-describe('confirmFirst', () => {
-  it("draws its press's state and runs the press only through the confirmation", () => {
-    const press: KeyPress = { loading: true, disabled: false, onClick: vi.fn<() => void>() };
-    const ask = vi.fn<(confirmed: () => void) => void>();
-    const key = confirmFirst(press, ask);
-    expect(key).toMatchObject({ loading: true, disabled: false });
-    key.onClick();
-    expect(press.onClick).not.toHaveBeenCalled();
-    expect(ask).toHaveBeenCalledWith(press.onClick);
+describe('keyLookOf (the one look table)', () => {
+  it('draws a key busy while its own work runs, held while another runs, idle otherwise', () => {
+    expect(keyLookOf({ inFlight: true, pendingKey: 'save' }, 'save')).toBe(KeyLook.busy);
+    expect(keyLookOf({ inFlight: true, pendingKey: 'remove' }, 'save')).toBe(KeyLook.held);
+    // Outside work (no key started it) holds every key.
+    expect(keyLookOf({ inFlight: true, pendingKey: null }, 'save')).toBe(KeyLook.held);
+    expect(keyLookOf(IDLE_KEY_GROUP_FLIGHT, 'save')).toBe(KeyLook.idle);
   });
 });
 
-describe('stepOf', () => {
-  it('waits while its partner runs or is held, and is never busy itself', () => {
-    const onClick = vi.fn<() => void>();
-    expect(stepOf({ loading: false, disabled: false }, onClick)).toMatchObject({
-      loading: false,
-      disabled: false,
+describe('busyKeyAttributes', () => {
+  it('marks a busy key busy and unavailable and swallows its press', () => {
+    const onClick = vi.fn();
+    const busy = busyKeyAttributes({
+      busy: true,
+      onClick,
+      ariaBusy: undefined,
+      ariaDisabled: undefined,
     });
-    expect(stepOf({ loading: true, disabled: false }, onClick)).toMatchObject({
-      loading: false,
-      disabled: true,
+    expect(busy).toMatchObject({ ariaBusy: true, ariaDisabled: true });
+    expect(busy.onClick).not.toBe(onClick);
+    const idle = busyKeyAttributes({
+      busy: false,
+      onClick,
+      ariaBusy: undefined,
+      ariaDisabled: undefined,
     });
-    expect(stepOf({ loading: false, disabled: true }, onClick).disabled).toBe(true);
+    expect(idle.onClick).toBe(onClick);
   });
 });

@@ -1,6 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPress';
+import { keyGroupWrapper } from '@/test-utils/keyGroup';
+
 import { DrawGuessReactionPicker } from '../components/DrawGuessReactionPicker';
 import type { DrawGuessRoomScreenState } from '../hooks/useDrawGuessRoomState';
 
@@ -9,16 +12,14 @@ function renderPicker({
   controlledSeat = null,
   reactionsBySeat = {},
   drawerSeat = 0,
-  submission = { isSubmitting: false, pendingActionKey: null },
+  flight = IDLE_KEY_GROUP_FLIGHT,
 }: {
   readonly effectiveSeat?: number | null;
   readonly controlledSeat?: number | null;
   readonly reactionsBySeat?: Readonly<Record<number, 'flower' | 'egg' | 'tomato'>>;
   readonly drawerSeat?: number;
-  readonly submission?: {
-    readonly isSubmitting: boolean;
-    readonly pendingActionKey: string | null;
-  };
+  /** The room group's flight the picker's submit keys read. */
+  readonly flight?: KeyGroupFlight;
 } = {}) {
   const submit = vi.fn<DrawGuessRoomScreenState['submit']>().mockResolvedValue(true);
   render(
@@ -27,11 +28,11 @@ function renderPicker({
       reactionsBySeat={reactionsBySeat}
       effectiveSeat={effectiveSeat}
       controlledSeat={controlledSeat}
-      submission={submission}
       phaseRevision={7}
       turnIndex={3}
       submit={submit}
     />,
+    { wrapper: keyGroupWrapper(flight) },
   );
   return submit;
 }
@@ -81,7 +82,7 @@ describe('DrawGuessReactionPicker', () => {
   it('keeps the in-flight reaction busy, not disabled, and holds the others', async () => {
     const user = userEvent.setup();
     const submit = renderPicker({
-      submission: { isSubmitting: true, pendingActionKey: 'drawguess-reaction-flower' },
+      flight: { inFlight: true, pendingKey: 'drawguess-reaction-flower' },
     });
 
     const flower = screen.getByRole('button', { name: '送鲜花' });

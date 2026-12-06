@@ -2,8 +2,19 @@ import {
   getSecrethitlerViewModel,
   type SecrethitlerState,
 } from '@game-judge/game-engine/games/secrethitler/public';
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render as renderUi,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import type { ReactElement } from 'react';
 
+import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPress';
+import { liveKeyGroupWrapper } from '@/test-utils/keyGroup';
+import { assertRoomKeyKind, pressKeySpec, pressRoomKey, testKeyGroup } from '@/test-utils/keyGroup';
 import {
   buildSecrethitlerPhaseStates,
   sendSecrethitlerSeatCommand,
@@ -17,6 +28,11 @@ import {
 } from '../../assets/secrethitlerPolicyImages';
 import { useSecrethitlerNightInteraction } from '../hooks/useSecrethitlerNightInteraction';
 import { SecrethitlerActionSheet } from '../SecrethitlerActionSheet';
+
+/** The room's key group as `RoomShell` provides it; a test moves it into flight and rerenders. */
+const roomFlight: KeyGroupFlight = IDLE_KEY_GROUP_FLIGHT;
+const RoomKeys = liveKeyGroupWrapper(() => roomFlight, '房间');
+const render = (ui: ReactElement) => renderUi(ui, { wrapper: RoomKeys });
 
 const states = buildSecrethitlerPhaseStates();
 function pressAlertConfirm(): void {
@@ -54,8 +70,6 @@ function props(state: SecrethitlerState, seat: number | null) {
     controlledSeat: seat,
     submit: vi.fn(async () => true),
     closeAction: vi.fn(),
-    isSubmitting: false,
-    pendingActionKey: null,
   };
 }
 
@@ -130,15 +144,14 @@ it('views first-night information through the shared confirmation and acknowledg
       effectiveSeat: seat,
       controlledSeat: null,
       submit,
-      submission: { isSubmitting: false, pendingActionKey: null },
+      commands: testKeyGroup(),
       hasPendingDurable: false,
     }),
   );
   const viewAction = result.current.actions[0];
-  if (viewAction?.state.kind !== 'ready') throw new Error('Expected available night view');
+  assertRoomKeyKind(viewAction, 'ready');
   expect(viewAction.label).toBe('查看夜间信息');
-  const pressView = viewAction.state.onPress;
-  act(() => pressView());
+  act(() => pressRoomKey(viewAction));
   const question = result.current.interaction;
   expect(question).toMatchObject({
     kind: 'confirm',
@@ -146,13 +159,13 @@ it('views first-night information through the shared confirmation and acknowledg
     confirmLabel: '查看',
   });
   if (question?.kind !== 'confirm') throw new Error('Expected the view question');
-  act(() => question.confirmKey.onClick());
+  await act(() => pressKeySpec(question.confirmKey));
   const notice = result.current.interaction;
   expect(notice).toMatchObject({ kind: 'notice', title: '坏人互认' });
   if (notice?.kind !== 'notice') throw new Error('Expected the night notice');
   expect(notice.text).toContain('仅你获准查看');
   expect(submit).not.toHaveBeenCalled();
-  await act(async () => notice.acknowledgeKey.onClick());
+  await act(() => pressKeySpec(notice.acknowledgeKey));
   expect(submit).toHaveBeenCalledWith(
     '查看夜间信息',
     expect.objectContaining({
@@ -393,7 +406,7 @@ describe('first-night portrait for the host controlling a seat', () => {
         effectiveSeat: seat,
         controlledSeat: seat,
         submit: vi.fn(async () => true),
-        submission: { isSubmitting: false, pendingActionKey: null },
+        commands: testKeyGroup(),
         hasPendingDurable: false,
       }),
     );

@@ -19,8 +19,8 @@ import {
 import { useEffect, useState } from 'react';
 
 import { toast } from '@/components/AppToaster';
-import type { KeyPress } from '@/components/keyPress';
-import { useKeyGroup } from '@/components/useKeyGroup';
+import { useKeyGroup } from '@/components/keyGroup';
+import type { KeySpec } from '@/components/keyPress';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
 import { presentRoomCommandFailure } from '@/features/room/link/presentRoomCommandFailure';
@@ -184,7 +184,7 @@ export function useConfigScreenState({
     JSON.stringify([...selectionToRoles(draft.selection, draft.variantOverrides)].sort()),
   );
   const { selection, variantOverrides, selectedTemplate } = draft;
-  const keys = useKeyGroup<'continue'>('板子配置');
+  const keys = useKeyGroup('板子配置');
   const [rules, setRules] = useState<GameRuleOverrides>(() => readInitialRules(params, session));
 
   const [appliedPresetName, setAppliedPresetName] = useState(presetName);
@@ -278,9 +278,9 @@ export function useConfigScreenState({
   };
 
   /** Nominate mode submits the board directly; otherwise the Rules step owns create/save. */
-  const continueKey: KeyPress =
+  const continueKey: KeySpec =
     nominateMode === undefined
-      ? keys.step(() => {
+      ? keys.draft(() => {
           const roles = validRoles();
           if (roles === null) return;
           onContinue({
@@ -289,11 +289,17 @@ export function useConfigScreenState({
             ...(existingRoomCode === undefined ? {} : { existingRoomCode }),
           });
         })
-      : keys.key('continue', '提交板子建议', async () => {
-          const roles = validRoles();
-          if (roles === null) return;
-          await submitNomination(nominateMode.roomCode, roles);
-        });
+      : {
+          submit: {
+            key: 'continue',
+            label: '提交板子建议',
+            action: async () => {
+              const roles = validRoles();
+              if (roles === null) return;
+              await submitNomination(nominateMode.roomCode, roles);
+            },
+          },
+        };
 
   // ── Role info card (long-press any chip → RoleCardSimple with variant bar) ──
   const [roleInfoBaseId, setRoleInfoBaseId] = useState<RoleId | null>(null);
@@ -360,15 +366,15 @@ export function useConfigScreenState({
     isDirty:
       initialRolesKey !== JSON.stringify([...selectionToRoles(selection, variantOverrides)].sort()),
     selectPreset: (name: string) => setDraft(restoreFromPreset(name)),
-    isHeld: keys.held,
+    keys,
     selection,
     totalCount,
     variantOverrides,
-    templatePillKey: keys.step(onPickBoard),
+    templatePillKey: keys.draft(onPickBoard),
     continueKey,
     toggleRole,
-    /** 清空角色: starts no work, but waits for the group (a nomination in flight). */
-    clearKey: keys.step(handleClearSelection),
+    /** 清空角色: edits the draft, frozen while a nomination is in flight. */
+    clearKey: keys.draft(handleClearSelection),
     selectedTemplateLabel,
     // Role info (with variant switching)
     roleInfoId: roleInfoActiveVariant,
@@ -377,7 +383,7 @@ export function useConfigScreenState({
     handleCloseRoleInfo: () => setRoleInfoBaseId(null),
     handleRoleInfoVariantSelect,
     roleInfoSelected,
-    roleInfoBoardKey: keys.step(handleRoleInfoToggle),
+    roleInfoBoardKey: keys.draft(handleRoleInfoToggle),
     // Faction tabs
     tabItems,
     activeTab,

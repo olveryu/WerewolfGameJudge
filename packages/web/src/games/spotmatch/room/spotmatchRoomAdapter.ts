@@ -29,7 +29,6 @@ import {
   HOST_FLOW_CONFIRM,
   hostActionTask,
   hostMovesTask,
-  type RoomCommandFlight,
   seatShortageReason,
 } from '@/features/room/model/hostManagementActions';
 import type { RoomHostAction } from '@/features/room/model/RoomAction';
@@ -125,8 +124,6 @@ export interface SpotmatchHostManagementInput {
     RoomCapabilities,
     'canConfigureGame' | 'canFillBots' | 'canClearSeats'
   >;
-  /** The room's command in flight: every host command key reads it (busy / blocked / idle). */
-  readonly flight: RoomCommandFlight;
   readonly isScorePause: boolean;
   readonly submit: (
     label: string,
@@ -144,13 +141,9 @@ export function createSpotmatchHostManagement(
   if (capabilities.canConfigureGame.isAllowed)
     roomActions.push(buildRoomConfigAction({ onPress: capabilities.canConfigureGame.execute }));
   if (capabilities.canFillBots.isAllowed)
-    roomActions.push(
-      buildFillBotsAction({ onPress: capabilities.canFillBots.execute, flight: input.flight }),
-    );
+    roomActions.push(buildFillBotsAction({ submit: capabilities.canFillBots.execute }));
   if (capabilities.canClearSeats.isAllowed)
-    roomActions.push(
-      buildClearSeatsAction({ onPress: capabilities.canClearSeats.execute, flight: input.flight }),
-    );
+    roomActions.push(buildClearSeatsAction({ submit: capabilities.canClearSeats.execute }));
   const occupiedSeatCount = getSpotmatchOccupiedSeatCount(state);
   if (state.phase.kind === 'lobby') {
     const canStart = occupiedSeatCount === state.config.numberOfPlayers;
@@ -158,13 +151,12 @@ export function createSpotmatchHostManagement(
       ? null
       : seatShortageReason(state.config.numberOfPlayers, occupiedSeatCount);
     const submitStart = (actionKey: string) =>
-      void input.submit('开始游戏', { type: 'spotmatch.game.begin' }, { actionKey });
+      input.submit('开始游戏', { type: 'spotmatch.game.begin' }, { actionKey });
     const startAction = buildStartGameAction({
       confirmation: { title: HOST_FLOW_CONFIRM.startTitle, body: '将开始本局对局' },
-      onPress: submitStart,
+      submit: submitStart,
       isEnabled: canStart,
       disabledReason: startDisabledReason,
-      flight: input.flight,
     });
     // 分享房间常驻大厅房间区（禁用时带原因），是座位不满时任务卡的补救。
     return {
@@ -185,8 +177,8 @@ export function createSpotmatchHostManagement(
       tone: 'danger',
       confirmLabel: '重新开始',
     },
-    onPress: (actionKey) => {
-      void input.submit(
+    submit: (actionKey) =>
+      input.submit(
         '重新开始',
         {
           type: 'spotmatch.game.restart',
@@ -194,10 +186,8 @@ export function createSpotmatchHostManagement(
           expectedPhase,
         },
         { actionKey },
-      );
-    },
+      ),
     isEnabled: !input.isScorePause,
-    flight: input.flight,
   });
   if (expectedPhase === 'ended') {
     return {

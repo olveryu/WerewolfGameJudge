@@ -153,7 +153,7 @@ describe('PickerSheet confirm row', () => {
         confirm={{
           label: '确认',
           disabled: false,
-          onConfirm: vi.fn(),
+          press: { onPress: vi.fn() },
           secondary: { label: '清除筛选', onClick: vi.fn() },
         }}
       >
@@ -180,7 +180,7 @@ describe('PickerSheet confirm row', () => {
         title="t"
         onClose={vi.fn()}
         // @ts-expect-error The confirm key is always primary: it takes no tone.
-        confirm={{ label: '确认', disabled: false, onConfirm: vi.fn(), tone: 'danger' }}
+        confirm={{ label: '确认', disabled: false, press: { onPress: vi.fn() }, tone: 'danger' }}
       >
         选项
       </PickerSheet>
@@ -271,9 +271,11 @@ function ControlledPicker({ onPicked }: { readonly onPicked: () => void }) {
         confirm={{
           label: '确认',
           disabled: false,
-          onConfirm: () => {
-            onPicked();
-            setIsOpen(false);
+          press: {
+            onPress: () => {
+              onPicked();
+              setIsOpen(false);
+            },
           },
         }}
       >

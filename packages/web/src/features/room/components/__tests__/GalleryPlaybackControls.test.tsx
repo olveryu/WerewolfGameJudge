@@ -2,7 +2,8 @@
 
 import { fireEvent, render, screen } from '@testing-library/react';
 
-import type { KeyPress } from '@/components/keyPress';
+import type { SubmitKey } from '@/components/keyPress';
+import { keyGroupWrapper } from '@/test-utils/keyGroup';
 
 import { GalleryPlaybackControls } from '../GalleryPlaybackControls';
 
@@ -18,23 +19,27 @@ const baseProps = {
   finishLabel: '全部揭晓',
 };
 
-const idleKey = (onClick: () => void): KeyPress => ({ loading: false, disabled: false, onClick });
+const submitKey = (key: string, action: () => Promise<void>): SubmitKey => ({
+  key,
+  label: key,
+  action,
+});
 
 function handlers() {
-  const onRewind = vi.fn<() => void>();
-  const onAdvance = vi.fn<() => void>();
-  const onTogglePlay = vi.fn<() => void>();
-  const onFinish = vi.fn<() => void>();
+  const onRewind = vi.fn(async () => undefined);
+  const onAdvance = vi.fn(async () => undefined);
+  const onTogglePlay = vi.fn(async () => undefined);
+  const onFinish = vi.fn(async () => undefined);
   return {
     onRewind,
     onAdvance,
     onTogglePlay,
     onFinish,
     props: {
-      rewindKey: idleKey(onRewind),
-      advanceKey: idleKey(onAdvance),
-      togglePlayKey: idleKey(onTogglePlay),
-      finishKey: idleKey(onFinish),
+      rewindKey: submitKey('rewind', onRewind),
+      advanceKey: submitKey('advance', onAdvance),
+      togglePlayKey: submitKey('toggle', onTogglePlay),
+      finishKey: submitKey('finish', onFinish),
     },
   };
 }
@@ -44,7 +49,7 @@ const button = (name: string) => screen.getByRole('button', { name });
 describe('GalleryPlaybackControls', () => {
   it('dispatches rewind, advance, toggle and finish', () => {
     const h = handlers();
-    render(<GalleryPlaybackControls {...baseProps} {...h.props} />);
+    render(<GalleryPlaybackControls {...baseProps} {...h.props} />, { wrapper: keyGroupWrapper() });
     fireEvent.click(button('上一项'));
     fireEvent.click(button('下一项'));
     // Playing state shows the pause action.
@@ -60,11 +65,14 @@ describe('GalleryPlaybackControls', () => {
     const h = handlers();
     const paused = render(
       <GalleryPlaybackControls {...baseProps} {...h.props} isPlaying={false} />,
+      { wrapper: keyGroupWrapper() },
     );
     expect(button('播放')).toBeVisible();
     expect(screen.queryByRole('button', { name: '暂停' })).toBeNull();
     paused.unmount();
-    render(<GalleryPlaybackControls {...baseProps} {...h.props} canTogglePlay={false} />);
+    render(<GalleryPlaybackControls {...baseProps} {...h.props} canTogglePlay={false} />, {
+      wrapper: keyGroupWrapper(),
+    });
     expect(screen.queryByRole('button', { name: '暂停' })).toBeNull();
     expect(screen.queryByRole('button', { name: '播放' })).toBeNull();
   });
@@ -79,6 +87,7 @@ describe('GalleryPlaybackControls', () => {
         advanceLabel="结束揭晓"
         advanceTestId="gallery-advance"
       />,
+      { wrapper: keyGroupWrapper() },
     );
     expect(screen.getByTestId('gallery-advance')).toHaveAccessibleName('结束揭晓');
     fireEvent.click(screen.getByTestId('gallery-advance'));
@@ -87,19 +96,14 @@ describe('GalleryPlaybackControls', () => {
 
   it('blocks rewind on the first item; a running key is busy while the rest are held', () => {
     const h = handlers();
-    const first = render(<GalleryPlaybackControls {...baseProps} {...h.props} isFirst />);
+    const first = render(<GalleryPlaybackControls {...baseProps} {...h.props} isFirst />, {
+      wrapper: keyGroupWrapper(),
+    });
     expect(button('上一项')).toBeDisabled();
     first.unmount();
-    render(
-      <GalleryPlaybackControls
-        {...baseProps}
-        {...h.props}
-        rewindKey={{ loading: false, disabled: true, onClick: h.onRewind }}
-        advanceKey={{ loading: true, disabled: false, onClick: h.onAdvance }}
-        togglePlayKey={{ loading: false, disabled: true, onClick: h.onTogglePlay }}
-        finishKey={{ loading: false, disabled: true, onClick: h.onFinish }}
-      />,
-    );
+    render(<GalleryPlaybackControls {...baseProps} {...h.props} />, {
+      wrapper: keyGroupWrapper({ inFlight: true, pendingKey: 'advance' }),
+    });
     const advance = button('下一项');
     expect(advance).toHaveAttribute('aria-busy', 'true');
     expect(advance).toHaveAttribute('aria-disabled', 'true');

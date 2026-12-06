@@ -7,8 +7,8 @@ import { useQuery } from '@tanstack/react-query';
 
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { PanelDialog } from '@/components/PanelDialog';
-import { useKeyGroup } from '@/components/useKeyGroup';
 import type { WordLibraryItem } from '@/features/admin/model/adminContracts';
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
 import { wordSubmissionsApi } from '@/features/admin/services/wordSubmissionsApi';
@@ -295,18 +295,22 @@ function DrawerReviewDispatchNotice({
     for (const id of ids) await wordSubmissionsApi.dispatch(batchId, id);
     await onRefresh();
   });
-  const keys = useKeyGroup<'dispatch'>('审核任务启动');
+  const keys = useKeyGroup('审核任务启动');
   if (item.status !== 'reviewing' || item.reviewId === null) return null;
   const reviewId = item.reviewId;
   return (
-    <>
+    <KeyGroupProvider group={keys}>
       <div className="admin-notice admin-submission-actions">
         <span>
           审核正在后台运行。请刷新进度；启动请求未确认时，可重新确认同一任务，不会产生第二次审核。
         </span>
         {/* A failure is shown below (`dispatch.error`); the mutation already reported it. */}
         <Button
-          {...keys.key('dispatch', '确认审核任务启动', () => dispatch.mutateAsync([reviewId]))}
+          submit={{
+            key: 'dispatch',
+            label: '确认审核任务启动',
+            action: () => dispatch.mutateAsync([reviewId]),
+          }}
         >
           确认审核任务启动
         </Button>
@@ -316,7 +320,7 @@ function DrawerReviewDispatchNotice({
           {dispatch.error.message}
         </p>
       )}
-    </>
+    </KeyGroupProvider>
   );
 }
 

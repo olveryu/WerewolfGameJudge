@@ -19,7 +19,7 @@ import {
 import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomStageHudRenderer } from '@/features/room/components/RoomStageHud';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
-import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { buildGuideAction } from '@/features/room/model/roomGuideAction';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
@@ -289,7 +289,7 @@ export function SpotmatchStageArea({
     );
   };
   const symbolKey = (symbolId: number) =>
-    commandKeyPress(screen, spotmatchClaimActionKey(symbolId), (actionKey) =>
+    commandSubmitKey(spotmatchClaimActionKey(symbolId), '认领图案', (actionKey) =>
       claim(symbolId, actionKey),
     );
   const lastPlayer = viewModel.seats.find((seat) => seat.seat === success?.seat);

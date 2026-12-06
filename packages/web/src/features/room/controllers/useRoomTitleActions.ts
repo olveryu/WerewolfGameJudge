@@ -2,7 +2,7 @@
 
 import { useNavigate } from 'react-router';
 
-import { useKeyGroup } from '@/components/useKeyGroup';
+import { pressSubmitKey, useKeyGroup } from '@/components/keyGroup';
 import { useAdminShortcut } from '@/features/admin/hooks/useAdminShortcut';
 import { verifyAdminPassword } from '@/features/admin/services/adminAuth';
 import {
@@ -25,9 +25,13 @@ export function useRoomTitleActions() {
   // The verification is this group's one key: pressed by the long press with a cached credential,
   // or from the prompt's answer (the prompt only asks and closes). A second long press while it runs
   // is held, not run twice.
-  const keys = useKeyGroup<'verify'>('调试日志');
+  const keys = useKeyGroup('调试日志');
   const verify = (credential: string) =>
-    keys.key('verify', '打开调试日志', () => verifyAndToggle(credential)).onClick();
+    pressSubmitKey(keys, {
+      key: 'verify',
+      label: '打开调试日志',
+      action: () => verifyAndToggle(credential),
+    });
 
   const verifyAndToggle = async (credential: string) => {
     try {
@@ -47,7 +51,7 @@ export function useRoomTitleActions() {
 
   const handleTitleLongPress = () => {
     resetAdminShortcut();
-    if (keys.held) {
+    if (keys.running() !== null) {
       // The title is a gesture surface, not a key that can be drawn held.
       roomScreenLog.info('Title long press held while the admin credential is verified');
       return;

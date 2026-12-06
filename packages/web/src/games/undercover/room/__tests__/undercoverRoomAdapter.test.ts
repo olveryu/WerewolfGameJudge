@@ -10,15 +10,13 @@ import {
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { act, renderHook } from '@testing-library/react';
 
-import {
-  HOST_ACTION_KEYS,
-  type RoomCommandFlight,
-} from '@/features/room/model/hostManagementActions';
+import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
 import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
 import { createBotTakeoverCapability } from '@/features/room/model/RoomCapabilities';
 import { lookupAccessibleName } from '@/features/room/model/roomLookupSlot';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
 import { hostMoveActions, hostTaskAction, hostTaskBody } from '@/test-utils/hostTask';
+import { assertRoomKeyKind, roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
 import { playUndercoverTestRound } from '@/test-utils/undercoverState';
 import { TESTIDS } from '@/testids';
 
@@ -38,8 +36,6 @@ import {
 } from '../undercoverRoomAdapter';
 
 vi.mock('@/utils/alertPresets', () => ({ showErrorToast: vi.fn(), showNoticeToast: vi.fn() }));
-
-const IDLE_FLIGHT: RoomCommandFlight = { isSubmitting: false, pendingActionKey: null };
 
 /** Sets the page visibility and notifies listeners, as a browser does when the tab is hidden. */
 function setDocumentVisibility(visibility: DocumentVisibilityState) {
@@ -179,8 +175,7 @@ it('conceals cards on control changes, backgrounding and remount', () => {
         userId: 'host',
         controlledSeat: controlledSeat,
         submit: submitVia(session),
-        isSubmitting: false,
-        pendingActionKey: null,
+        commands: testKeyGroup(),
       }),
     { initialProps: { currentState: state, controlledSeat: null } },
   );
@@ -207,8 +202,7 @@ it('conceals cards on control changes, backgrounding and remount', () => {
       userId: 'host',
       controlledSeat: null,
       submit: submitVia(session),
-      isSubmitting: false,
-      pendingActionKey: null,
+      commands: testKeyGroup(),
     }),
   );
   expect(remounted.result.current.card).toBeNull();
@@ -228,8 +222,7 @@ it('does not show a card the viewer agreed to before the permitted card changed'
         userId: 'host',
         controlledSeat,
         submit: submitVia(session),
-        isSubmitting: false,
-        pendingActionKey: null,
+        commands: testKeyGroup(),
       }),
     { initialProps: { currentState: state, controlledSeat: null } },
   );
@@ -250,8 +243,7 @@ it('offers unseated host bot filling and bulk viewing only while bots remain unc
       userId: 'host',
       controlledSeat: null,
       submit: submitVia(session),
-      isSubmitting: false,
-      pendingActionKey: null,
+      commands: testKeyGroup(),
     }),
   );
   const capabilities = createUndercoverRoomCapabilities({
@@ -296,7 +288,6 @@ it('offers unseated host bot filling and bulk viewing only while bots remain unc
       state,
       capabilities,
       controls: result.current,
-      flight: IDLE_FLIGHT,
     })?.actions,
   ).toEqual(expect.arrayContaining([expect.objectContaining({ key: 'mark-bots-viewed' })]));
   const confirmed = dispatch(state, {
@@ -308,7 +299,6 @@ it('offers unseated host bot filling and bulk viewing only while bots remain unc
       state: confirmed,
       capabilities,
       controls: result.current,
-      flight: IDLE_FLIGHT,
     })?.actions,
   ).not.toEqual(expect.arrayContaining([expect.objectContaining({ key: 'mark-bots-viewed' })]));
 });
@@ -327,8 +317,7 @@ it('selects directly for confirmation, cancels without submission and invalidate
         userId: 'host',
         controlledSeat: 1,
         submit: submitVia(session),
-        isSubmitting: false,
-        pendingActionKey: null,
+        commands: testKeyGroup(),
       }),
     { initialProps: { currentState: state } },
   );
@@ -387,7 +376,6 @@ it('selects directly for confirmation, cancels without submission and invalidate
     state,
     capabilities,
     controls: result.current,
-    flight: IDLE_FLIGHT,
   });
   expect(selection.pendingActionKeys).toEqual([]);
   expect(selection.task).toEqual({ kind: 'message', text: '点座位选择出局的玩家' });
@@ -426,8 +414,7 @@ it('restarts a confirmed round with its identity and completion boundary', async
         userId: 'host',
         controlledSeat: null,
         submit: submitVia(session),
-        isSubmitting: false,
-        pendingActionKey: null,
+        commands: testKeyGroup(),
       }),
     { initialProps: { currentState: state } },
   );
@@ -461,8 +448,7 @@ it('allows repeated words with one round-bound command after confirmation', asyn
       userId: 'host',
       controlledSeat: null,
       submit: submitVia(session),
-      isSubmitting: false,
-      pendingActionKey: null,
+      commands: testKeyGroup(),
     }),
   );
   await act(async () => result.current.allowRepeated('allow-repeated'));
@@ -506,7 +492,7 @@ describe('createUndercoverRoomShellModel', () => {
   }
 
   const controls: UndercoverRoundControls = {
-    isSubmitting: false,
+    commands: testKeyGroup(),
     controlledSeat: null,
     card: null,
     entrance: 'review',
@@ -519,7 +505,7 @@ describe('createUndercoverRoomShellModel', () => {
     begin: vi.fn(),
     isSelecting: false,
     selectedSeat: null,
-    revealKey: { loading: false, disabled: false, onClick: vi.fn() },
+    revealKey: { key: 'undercover-reveal', label: '揭晓并出局', action: vi.fn() },
     selectSeat: vi.fn(),
     cancelRevelation: vi.fn(),
     start: vi.fn(),
@@ -584,7 +570,7 @@ describe('createUndercoverRoomShellModel', () => {
       profile: null,
       share,
       controls,
-      flight: IDLE_FLIGHT,
+      commands: testKeyGroup(),
       review: null,
       release: vi.fn(),
     });
@@ -628,18 +614,15 @@ describe('createUndercoverRoomShellModel', () => {
       openProfile: vi.fn(),
       takeOverBots: createBotTakeoverCapability(true, vi.fn()),
     });
-    const startWhile = (pendingActionKey: string) =>
-      createUndercoverHostManagement({
-        state,
-        capabilities,
-        controls: { ...controls, isSubmitting: true },
-        flight: { isSubmitting: true, pendingActionKey },
-      }).actions.find((action) => action.key === 'assign-roles');
+    const start = createUndercoverHostManagement({ state, capabilities, controls }).actions.find(
+      (action) => action.key === 'assign-roles',
+    );
+    expect(start?.label).toBe('分配角色');
     // The room IS full — the flight, not a seat shortage, is what holds it; no handler either way.
-    const ownFlight = startWhile('assign-roles');
-    expect(ownFlight).toMatchObject({ label: '分配角色', state: { kind: 'busy' } });
-    expect(ownFlight?.state).not.toHaveProperty('onPress');
-    expect(startWhile('fill-bots')?.state).toEqual({
+    const whileRunning = (pendingKey: string) =>
+      roomKeyState(start, { inFlight: true, pendingKey });
+    expect(whileRunning('assign-roles')).toEqual({ kind: 'busy' });
+    expect(whileRunning('fill-bots')).toEqual({
       kind: 'blocked',
       reason: COMMAND_IN_FLIGHT_REASON,
     });
@@ -696,7 +679,7 @@ describe('createUndercoverRoomShellModel', () => {
         shareImage: vi.fn(async () => undefined),
       },
       controls,
-      flight: IDLE_FLIGHT,
+      commands: testKeyGroup(),
       review: null,
       release: vi.fn(),
     });
@@ -715,8 +698,7 @@ it('clears the self-hint once every seat has viewed', () => {
         userId: 'host',
         controlledSeat: null,
         submit: submitVia(session),
-        isSubmitting: false,
-        pendingActionKey: null,
+        commands: testKeyGroup(),
       }),
     { initialProps: { currentState: viewing } },
   );
@@ -742,7 +724,7 @@ it('clears the self-hint once every seat has viewed', () => {
       key: 'card',
       label: '查看词卡',
       testID: TESTIDS.roomViewIdentityButton,
-      state: { kind: 'ready' },
+      press: { kind: 'open' },
       standing: 'awaited',
     },
   ]);
@@ -770,8 +752,7 @@ describe('createUndercoverHostManagement task body', () => {
         userId: 'host',
         controlledSeat: null,
         submit: submitVia(session),
-        isSubmitting: false,
-        pendingActionKey: null,
+        commands: testKeyGroup(),
       }),
     );
     const shareRoom = vi.fn();
@@ -794,7 +775,6 @@ describe('createUndercoverHostManagement task body', () => {
       state,
       capabilities,
       controls: result.current,
-      flight: IDLE_FLIGHT,
     });
     return { model, shareRoom };
   };
@@ -813,20 +793,23 @@ describe('createUndercoverHostManagement task body', () => {
     const { model } = buildFor(lobbyState(false));
     const step = hostTaskAction(model);
     expect(step).toMatchObject({ key: 'assign-roles', label: '分配角色' });
-    if (step?.state.kind !== 'blocked') throw new Error('expected a blocked task action');
-    expect(step.state.reason).toBe('座位尚未坐满（还差 5 人）');
+    assertRoomKeyKind(step, 'blocked');
+    expect(roomKeyState(step)).toEqual({ kind: 'blocked', reason: '座位尚未坐满（还差 5 人）' });
     // The panel caption renders the same player-facing reason; the
     // bot-mentioning command-failure copy must never reach it.
     const startAction = model.actions.find((action) => action.key === 'assign-roles');
-    if (startAction?.state.kind !== 'blocked') throw new Error('expected a blocked start action');
-    expect(startAction.state.reason).toBe('座位尚未坐满（还差 5 人）');
-    expect(startAction.state.reason).not.toContain('机器人');
+    assertRoomKeyKind(startAction, 'blocked');
+    expect(roomKeyState(startAction)).toEqual({
+      kind: 'blocked',
+      reason: '座位尚未坐满（还差 5 人）',
+    });
+    expect(JSON.stringify(roomKeyState(startAction))).not.toContain('机器人');
   });
 
   it('offers the round start once the room is full, with its confirmation declared', () => {
     const { model } = buildFor(lobbyState(true));
     const step = hostTaskAction(model);
-    if (step?.state.kind !== 'ready') throw new Error('expected a ready task action');
+    assertRoomKeyKind(step, 'ready');
     expect(step.confirmation).toEqual({
       title: '分配角色？',
       body: '将为每位玩家分配词卡',
@@ -839,15 +822,18 @@ describe('createUndercoverHostManagement task body', () => {
     expect(blockedBuild.model.pendingActionKeys).toEqual([]);
     const blocked = hostTaskAction(blockedBuild.model);
     expect(blocked).toMatchObject({ key: 'start-game', label: '开始游戏' });
-    if (blocked?.state.kind !== 'blocked') throw new Error('expected a blocked task action');
-    expect(blocked.state.reason).toBe('0/6 位玩家已查看词卡，等待剩余玩家');
+    assertRoomKeyKind(blocked, 'blocked');
+    expect(roomKeyState(blocked)).toEqual({
+      kind: 'blocked',
+      reason: '0/6 位玩家已查看词卡，等待剩余玩家',
+    });
 
     const roundId = viewing.round!.roundId;
     let confirmed = dispatch(viewing, { type: 'undercover.role.viewed', roundId });
     expect(buildFor(confirmed).model.pendingActionKeys).toEqual(['start-game']);
     confirmed = dispatch(confirmed, { type: 'undercover.bots.markAllBotsViewed', roundId });
     const ready = hostTaskAction(buildFor(confirmed).model);
-    if (ready?.state.kind !== 'ready') throw new Error('expected a ready task action');
+    assertRoomKeyKind(ready, 'ready');
   });
 
   it('opens the begin gate over the participant set, not the raw record count (B-4)', () => {
@@ -867,7 +853,7 @@ describe('createUndercoverHostManagement task body', () => {
       round: { ...confirmed.round, confirmedSeats: [0, 1, 2, 3, 4] },
     };
     const ready = hostTaskAction(buildFor(state).model);
-    if (ready?.state.kind !== 'ready') throw new Error('expected a ready task action');
+    assertRoomKeyKind(ready, 'ready');
     expect(ready).toMatchObject({ key: 'start-game', label: '开始游戏' });
   });
 
@@ -882,7 +868,7 @@ describe('createUndercoverHostManagement task body', () => {
     if (body?.kind !== 'moves') throw new Error('expected a moves task body');
     expect(hostMoveActions(body).map((action) => action.label)).toEqual(['重新开始']);
     const [restart] = hostMoveActions(body);
-    if (restart?.state.kind !== 'ready') throw new Error('Expected enabled restart');
+    assertRoomKeyKind(restart, 'ready');
     expect(restart.confirmation).toEqual({
       title: '重新开始？',
       body: expect.stringContaining('本局已结算') as unknown,
@@ -894,7 +880,7 @@ describe('createUndercoverHostManagement task body', () => {
 
 describe('createUndercoverPlayerActions phase messages (PR-B G-1/G-7/G-9)', () => {
   const idleControls: UndercoverRoundControls = {
-    isSubmitting: false,
+    commands: testKeyGroup(),
     controlledSeat: null,
     card: null,
     entrance: 'review',
@@ -907,7 +893,7 @@ describe('createUndercoverPlayerActions phase messages (PR-B G-1/G-7/G-9)', () =
     begin: vi.fn(),
     isSelecting: false,
     selectedSeat: null,
-    revealKey: { loading: false, disabled: false, onClick: vi.fn() },
+    revealKey: { key: 'undercover-reveal', label: '揭晓并出局', action: vi.fn() },
     selectSeat: vi.fn(),
     cancelRevelation: vi.fn(),
     start: vi.fn(),
@@ -1036,7 +1022,7 @@ describe('createUndercoverPlayerActions phase messages (PR-B G-1/G-7/G-9)', () =
       label: '本局复盘',
       audience: 'anyone',
       testID: TESTIDS.roomReviewOpenButton,
-      state: { kind: 'ready' },
+      press: { kind: 'open' },
     };
     for (const viewer of [
       { userId: 'u1', isHost: false, seat: 2 },

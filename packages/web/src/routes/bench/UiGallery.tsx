@@ -18,6 +18,8 @@ import { IconButton } from '@/components/IconButton';
 import { IonIcon } from '@/components/icons/IonIcon';
 import { IndeterminateProgressBar } from '@/components/IndeterminateProgressBar';
 import { InfoSheet } from '@/components/InfoSheet';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
+import { KeyLook } from '@/components/keyPress';
 import { NumPad } from '@/components/NumPad';
 import { OptionRow } from '@/components/OptionRow';
 import { PanelDialog } from '@/components/PanelDialog';
@@ -170,14 +172,17 @@ function GalleryOverlayView({
           mode={{ kind: 'single' }}
           initialSelection={[]}
           players={GALLERY_SEATS}
-          isSubmitting={false}
           confirmLabel="确认评选"
           cancelLabel="暂不评选"
           closeLabel="关闭评选"
-          onConfirm={() => {
-            onClose();
-            return Promise.resolve();
-          }}
+          confirmKey={() => ({
+            key: 'gallery-mvp',
+            label: '确认评选',
+            action: () => {
+              onClose();
+              return Promise.resolve();
+            },
+          })}
           onClose={onClose}
           testIds={{
             modal: TESTIDS.uiGalleryOverlay(overlay),
@@ -196,7 +201,7 @@ function GalleryOverlayView({
           confirm={{
             label: '确认',
             disabled: false,
-            onConfirm: onClose,
+            press: { onPress: onClose },
             secondary: { label: '清除筛选', onClick: onClose },
           }}
         >
@@ -236,351 +241,363 @@ function GalleryOverlayView({
 export function UiGallery() {
   const [code, setCode] = useState('12');
   const [overlay, setOverlay] = useState<GalleryOverlay | null>(null);
+  const keys = useKeyGroup('陈列页');
   return (
-    <main className="ui-gallery" data-testid={TESTIDS.uiGalleryRoot}>
-      <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('screen-header')}>
-        <ScreenHeader title="陈列页" parentPath="/" />
-      </section>
+    <KeyGroupProvider group={keys}>
+      <main className="ui-gallery" data-testid={TESTIDS.uiGalleryRoot}>
+        <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('screen-header')}>
+          <ScreenHeader title="陈列页" parentPath="/" />
+        </section>
 
-      <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('button')}>
-        {BUTTON_VARIANTS.map((variant) => (
-          <div key={variant} className="ui-gallery-row">
-            {BUTTON_SIZES.map((size) => (
-              <Button key={size} variant={variant} size={size}>
-                {variant}
-              </Button>
-            ))}
-          </div>
-        ))}
-        <div className="ui-gallery-row">
-          <Button disabled>disabled</Button>
-          <Button loading>loading</Button>
-          <Button variant="secondary" disabled>
-            disabled
-          </Button>
-        </div>
-        <div className="ui-gallery-row">
-          <Button variant="secondary" cell="regular">
-            cell regular
-          </Button>
-          <Button variant="ghost" cell="dense">
-            <IonIcon name="document-text-outline" />
-            本局复盘
-          </Button>
-        </div>
-        <Button fullWidth>fullWidth</Button>
-      </section>
-
-      <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('interaction')}>
-        <div className="ui-gallery-row">
-          <Button data-testid={TESTIDS.uiGalleryTarget('button-primary')}>主操作</Button>
-          <Button variant="secondary" data-testid={TESTIDS.uiGalleryTarget('button-secondary')}>
-            次操作
-          </Button>
-          <IconButton
-            label="设置"
-            icon={<IconSettings aria-hidden />}
-            data-testid={TESTIDS.uiGalleryTarget('icon-button')}
-          />
-        </div>
-      </section>
-
-      <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('icon-button')}>
-        <div className="ui-gallery-row">
-          <IconButton label="添加" icon={<IconAdd aria-hidden />} />
-          <IconButton label="设置" icon={<IconSettings aria-hidden />} />
-          <IconButton label="添加" icon={<IconAdd aria-hidden />} disabled />
-        </div>
-        <div className="ui-gallery-row">
-          <IconButton label="小" size="sm" icon={<IconAdd aria-hidden />} />
-          <IconButton label="大" size="lg" icon={<IconAdd aria-hidden />} />
-          <IconButton label="开启" active icon={<IconSettings aria-hidden />} />
-          <IconButton label="纯图标" variant="plain" icon={<IconSettings aria-hidden />} />
-          <IconButton label="纯图标禁用" variant="plain" disabled icon={<IconAdd aria-hidden />} />
-        </div>
-        <div className="ui-gallery-row ui-gallery-media">
-          <IconButton label="关闭" variant="on-media" icon={<IconAdd aria-hidden />} />
-          <Spinner label="加载中" size="sm" tone="inverse" />
-        </div>
-      </section>
-
-      <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('switch')}>
-        <div className="ui-gallery-row">
-          <Switch aria-label="关" defaultChecked={false} />
-          <Switch aria-label="开" defaultChecked />
-          <Switch aria-label="警示" tone="warning" defaultChecked />
-          <Switch aria-label="禁用" disabled />
-          <Switch aria-label="禁用开" disabled defaultChecked />
-        </div>
-      </section>
-
-      <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('choice-card')}>
-        <div className="ui-gallery-row">
-          <ChoiceCard
-            label="赞成"
-            imageSrc={approveImage}
-            isSelected
-            disabled={false}
-            loading={false}
-            testId={TESTIDS.uiGalleryChoice('selected')}
-            onClick={() => {}}
-          />
-          <ChoiceCard
-            label="反对"
-            imageSrc={rejectImage}
-            isSelected={false}
-            disabled={false}
-            loading={false}
-            testId={TESTIDS.uiGalleryChoice('unselected')}
-            onClick={() => {}}
-          />
-          <ChoiceCard
-            label="禁用"
-            imageSrc={rejectImage}
-            disabled
-            loading={false}
-            testId={TESTIDS.uiGalleryChoice('disabled')}
-            onClick={() => {}}
-          />
-        </div>
-      </section>
-
-      <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('badge')}>
-        <div className="ui-gallery-row">
-          {BADGE_TONES.map((tone) => (
-            <Badge key={tone} tone={tone}>
-              {tone}
-            </Badge>
+        <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('button')}>
+          {BUTTON_VARIANTS.map((variant) => (
+            <div key={variant} className="ui-gallery-row">
+              {BUTTON_SIZES.map((size) =>
+                // Narrowed per branch: only the `secondary` variant admits `pressed` (ButtonProps).
+                variant === 'secondary' ? (
+                  <Button key={size} variant="secondary" size={size}>
+                    {variant}
+                  </Button>
+                ) : (
+                  <Button key={size} variant={variant} size={size}>
+                    {variant}
+                  </Button>
+                ),
+              )}
+            </div>
           ))}
-        </div>
-        <div className="ui-gallery-row">
-          <FactionChip label="预言家" tone="god" size="md" />
-          <FactionChip label="平民×4" tone="villager" onPress={() => {}} showChevron />
-        </div>
-      </section>
+          <div className="ui-gallery-row">
+            <Button disabled>disabled</Button>
+            <Button look={KeyLook.busy}>loading</Button>
+            <Button variant="secondary" disabled>
+              disabled
+            </Button>
+          </div>
+          <div className="ui-gallery-row">
+            <Button variant="secondary" cell="regular">
+              cell regular
+            </Button>
+            <Button variant="ghost" cell="dense">
+              <IonIcon name="document-text-outline" />
+              本局复盘
+            </Button>
+          </div>
+          <Button fullWidth>fullWidth</Button>
+        </section>
 
-      <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('chip')}>
-        <div className="ui-gallery-row">
-          <Chip pressed onClick={() => {}}>
-            全部
-          </Chip>
-          <Chip pressed={false} onClick={() => {}}>
-            经典
-          </Chip>
-          <Chip pressed={false} disabled onClick={() => {}}>
-            禁用
-          </Chip>
-          <Chip onClick={() => {}}>动作</Chip>
-        </div>
-        {[false, true].map((pressed) => (
-          <div key={String(pressed)} className="ui-gallery-row">
-            {CHIP_TONES.map((tone) => (
-              <Chip key={tone} tone={tone} pressed={pressed} onClick={() => {}}>
+        <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('interaction')}>
+          <div className="ui-gallery-row">
+            <Button data-testid={TESTIDS.uiGalleryTarget('button-primary')}>主操作</Button>
+            <Button variant="secondary" data-testid={TESTIDS.uiGalleryTarget('button-secondary')}>
+              次操作
+            </Button>
+            <IconButton
+              label="设置"
+              icon={<IconSettings aria-hidden />}
+              data-testid={TESTIDS.uiGalleryTarget('icon-button')}
+            />
+          </div>
+        </section>
+
+        <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('icon-button')}>
+          <div className="ui-gallery-row">
+            <IconButton label="添加" icon={<IconAdd aria-hidden />} />
+            <IconButton label="设置" icon={<IconSettings aria-hidden />} />
+            <IconButton label="添加" icon={<IconAdd aria-hidden />} disabled />
+          </div>
+          <div className="ui-gallery-row">
+            <IconButton label="小" size="sm" icon={<IconAdd aria-hidden />} />
+            <IconButton label="大" size="lg" icon={<IconAdd aria-hidden />} />
+            <IconButton label="开启" active icon={<IconSettings aria-hidden />} />
+            <IconButton label="纯图标" variant="plain" icon={<IconSettings aria-hidden />} />
+            <IconButton
+              label="纯图标禁用"
+              variant="plain"
+              disabled
+              icon={<IconAdd aria-hidden />}
+            />
+          </div>
+          <div className="ui-gallery-row ui-gallery-media">
+            <IconButton label="关闭" variant="on-media" icon={<IconAdd aria-hidden />} />
+            <Spinner label="加载中" size="sm" tone="inverse" />
+          </div>
+        </section>
+
+        <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('switch')}>
+          <div className="ui-gallery-row">
+            <Switch aria-label="关" defaultChecked={false} />
+            <Switch aria-label="开" defaultChecked />
+            <Switch aria-label="警示" tone="warning" defaultChecked />
+            <Switch aria-label="禁用" disabled />
+            <Switch aria-label="禁用开" disabled defaultChecked />
+          </div>
+        </section>
+
+        <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('choice-card')}>
+          <div className="ui-gallery-row">
+            <ChoiceCard
+              label="赞成"
+              imageSrc={approveImage}
+              isSelected
+              disabled={false}
+              testId={TESTIDS.uiGalleryChoice('selected')}
+              onClick={() => {}}
+            />
+            <ChoiceCard
+              label="反对"
+              imageSrc={rejectImage}
+              isSelected={false}
+              disabled={false}
+              testId={TESTIDS.uiGalleryChoice('unselected')}
+              onClick={() => {}}
+            />
+            <ChoiceCard
+              label="禁用"
+              imageSrc={rejectImage}
+              disabled
+              testId={TESTIDS.uiGalleryChoice('disabled')}
+              onClick={() => {}}
+            />
+          </div>
+        </section>
+
+        <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('badge')}>
+          <div className="ui-gallery-row">
+            {BADGE_TONES.map((tone) => (
+              <Badge key={tone} tone={tone}>
                 {tone}
-              </Chip>
+              </Badge>
             ))}
           </div>
-        ))}
-      </section>
-
-      <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('option-row')}>
-        <div className="ui-gallery-list">
-          <OptionRow label="全部类别" count="（128）" selected onPress={() => {}} />
-          <OptionRow label="动物" count="（12）" selected={false} onPress={() => {}} />
-          <OptionRow label="陈列页" to="/__bench/ui" showCheck={false} />
-        </div>
-      </section>
-
-      {/* The dense workspace's metrics (DESIGN.md density), as the admin console draws them. */}
-      <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('density')}>
-        <div className="ui-gallery-compact">
           <div className="ui-gallery-row">
-            <Button>主操作</Button>
-            <Button variant="secondary">次操作</Button>
-            <Button variant="danger-outline">拒绝</Button>
-            <Button variant="text">详情</Button>
+            <FactionChip label="预言家" tone="god" size="md" />
+            <FactionChip label="平民×4" tone="villager" onPress={() => {}} showChevron />
           </div>
+        </section>
+
+        <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('chip')}>
           <div className="ui-gallery-row">
-            <Button size="sm">补词</Button>
-            <Button variant="secondary" size="sm">
-              全部类别
-            </Button>
-            <Button variant="danger-outline" size="sm">
-              批量拒绝
-            </Button>
-            <IconButton label="设置" icon={<IconSettings aria-hidden />} />
             <Chip pressed onClick={() => {}}>
               全部
             </Chip>
+            <Chip pressed={false} onClick={() => {}}>
+              经典
+            </Chip>
+            <Chip pressed={false} disabled onClick={() => {}}>
+              禁用
+            </Chip>
+            <Chip onClick={() => {}}>动作</Chip>
           </div>
-          <TextField aria-label="搜索" type="search" placeholder="搜索昵称" />
-        </div>
-      </section>
-
-      <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('tabs')}>
-        <Tabs value="wolf" onValueChange={() => {}}>
-          <TabList
-            label="分段页签"
-            variant="segmented"
-            items={[
-              { value: 'wolf', label: '角色' },
-              { value: 'god', label: '板子' },
-            ]}
-          />
-        </Tabs>
-        <Tabs value="god" onValueChange={() => {}}>
-          <TabList
-            label="下划线页签"
-            variant="underline"
-            items={[
-              { value: 'wolf', label: '狼人', tone: 'wolf' },
-              { value: 'god', label: '神职', tone: 'god' },
-              { value: 'villager', label: '平民', tone: 'villager' },
-              { value: 'third', label: '第三方', tone: 'third' },
-            ]}
-          />
-        </Tabs>
-        <SegmentedChoice
-          label="分段单选"
-          value="60"
-          options={[
-            { value: '60', label: '60 帧' },
-            { value: '30', label: '30 帧' },
-          ]}
-          onValueChange={() => {}}
-        />
-      </section>
-
-      <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('stepper')}>
-        <Stepper
-          label="人数"
-          entry={{ kind: 'text', value: '8', onChangeText: () => {}, readOnly: false }}
-          decrementKey={{ loading: false, disabled: false, onClick: () => {} }}
-          incrementKey={{ loading: false, disabled: false, onClick: () => {} }}
-          testId="gallery-stepper-text"
-          decrementTestId="gallery-stepper-text-dec"
-          incrementTestId="gallery-stepper-text-inc"
-        />
-        <Stepper
-          label="平民"
-          entry={{ kind: 'readonly', value: 0 }}
-          decrementKey={{ loading: false, disabled: true, onClick: () => {} }}
-          incrementKey={{ loading: false, disabled: false, onClick: () => {} }}
-          testId="gallery-stepper-readonly"
-          decrementTestId="gallery-stepper-readonly-dec"
-          incrementTestId="gallery-stepper-readonly-inc"
-        />
-      </section>
-
-      <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('seat-dot')}>
-        <div className="ui-gallery-row">
-          <SeatDot seat={0} />
-          <SeatDot seat={1} size="sm" />
-          <SeatDot seat={2} emphasis="leader" />
-          <SeatDot seat={3} emphasis="filled" />
-          <SeatDot seat={4} withdrawn stateLabel="已退水" />
-        </div>
-      </section>
-
-      <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('avatar')}>
-        <div className="ui-gallery-avatars">
-          {AVATAR_SEEDS.map((seed) => (
-            <Avatar key={seed} userId={seed} avatarUrl={null} size={48} />
+          {[false, true].map((pressed) => (
+            <div key={String(pressed)} className="ui-gallery-row">
+              {CHIP_TONES.map((tone) => (
+                <Chip key={tone} tone={tone} pressed={pressed} onClick={() => {}}>
+                  {tone}
+                </Chip>
+              ))}
+            </div>
           ))}
-        </div>
-        <div className="ui-gallery-avatars">
-          {AVATAR_SOURCES.map((avatarUrl) => (
-            <Avatar
-              key={avatarUrl ?? 'fallback'}
-              userId="gallery-a"
-              avatarUrl={avatarUrl}
-              size={48}
+        </section>
+
+        <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('option-row')}>
+          <div className="ui-gallery-list">
+            <OptionRow label="全部类别" count="（128）" selected onPress={() => {}} />
+            <OptionRow label="动物" count="（12）" selected={false} onPress={() => {}} />
+            <OptionRow label="陈列页" to="/__bench/ui" showCheck={false} />
+          </div>
+        </section>
+
+        {/* The dense workspace's metrics (DESIGN.md density), as the admin console draws them. */}
+        <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('density')}>
+          <div className="ui-gallery-compact">
+            <div className="ui-gallery-row">
+              <Button>主操作</Button>
+              <Button variant="secondary">次操作</Button>
+              <Button variant="danger-outline">拒绝</Button>
+              <Button variant="text">详情</Button>
+            </div>
+            <div className="ui-gallery-row">
+              <Button size="sm">补词</Button>
+              <Button variant="secondary" size="sm">
+                全部类别
+              </Button>
+              <Button variant="danger-outline" size="sm">
+                批量拒绝
+              </Button>
+              <IconButton label="设置" icon={<IconSettings aria-hidden />} />
+              <Chip pressed onClick={() => {}}>
+                全部
+              </Chip>
+            </div>
+            <TextField aria-label="搜索" type="search" placeholder="搜索昵称" />
+          </div>
+        </section>
+
+        <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('tabs')}>
+          <Tabs value="wolf" onValueChange={() => {}}>
+            <TabList
+              label="分段页签"
+              variant="segmented"
+              items={[
+                { value: 'wolf', label: '角色' },
+                { value: 'god', label: '板子' },
+              ]}
             />
-          ))}
-        </div>
-        <div className="ui-gallery-avatars">
-          {AVATAR_SIZES.map((size) => (
-            <Avatar
-              key={size}
-              userId="gallery-b"
-              avatarUrl={AVATAR_SOURCES[1] ?? null}
-              size={size}
+          </Tabs>
+          <Tabs value="god" onValueChange={() => {}}>
+            <TabList
+              label="下划线页签"
+              variant="underline"
+              items={[
+                { value: 'wolf', label: '狼人', tone: 'wolf' },
+                { value: 'god', label: '神职', tone: 'god' },
+                { value: 'villager', label: '平民', tone: 'villager' },
+                { value: 'third', label: '第三方', tone: 'third' },
+              ]}
             />
-          ))}
-          {/* `fill` in a sized host, and in a concentric box (border plus padding as its inset). */}
-          <span className="ui-gallery-avatar-host">
-            <Avatar userId="gallery-c" avatarUrl={AVATAR_SOURCES[3] ?? null} size="fill" />
-          </span>
-          <span className={`ui-gallery-avatar-box ${AVATAR_CONCENTRIC_CLASS}`}>
-            <Avatar userId="gallery-c" avatarUrl={AVATAR_SOURCES[3] ?? null} size="fill" />
-          </span>
-        </div>
-      </section>
+          </Tabs>
+          <SegmentedChoice
+            label="分段单选"
+            value="60"
+            options={[
+              { value: '60', label: '60 帧' },
+              { value: '30', label: '30 帧' },
+            ]}
+            onValueChange={() => {}}
+          />
+        </section>
 
-      <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('progress')}>
-        <div className="ui-gallery-row">
-          <Spinner label="加载中" size="sm" />
-          <Spinner label="加载中" />
-          <Spinner label="加载中" size="lg" />
-        </div>
-        <IndeterminateProgressBar />
-        <IndeterminateProgressBar tone="error" />
-      </section>
+        <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('stepper')}>
+          <Stepper
+            label="人数"
+            entry={{ kind: 'text', value: '8', onChangeText: () => {}, readOnly: false }}
+            decrementKey={{ disabled: false, onClick: () => {} }}
+            incrementKey={{ disabled: false, onClick: () => {} }}
+            testId="gallery-stepper-text"
+            decrementTestId="gallery-stepper-text-dec"
+            incrementTestId="gallery-stepper-text-inc"
+          />
+          <Stepper
+            label="平民"
+            entry={{ kind: 'readonly', value: 0 }}
+            decrementKey={{ disabled: true, onClick: () => {} }}
+            incrementKey={{ disabled: false, onClick: () => {} }}
+            testId="gallery-stepper-readonly"
+            decrementTestId="gallery-stepper-readonly-dec"
+            incrementTestId="gallery-stepper-readonly-inc"
+          />
+        </section>
 
-      <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('num-pad')}>
-        <NumPad value={code} onValueChange={setCode} maxLength={4} />
-      </section>
+        <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('seat-dot')}>
+          <div className="ui-gallery-row">
+            <SeatDot seat={0} />
+            <SeatDot seat={1} size="sm" />
+            <SeatDot seat={2} emphasis="leader" />
+            <SeatDot seat={3} emphasis="filled" />
+            <SeatDot seat={4} withdrawn stateLabel="已退水" />
+          </div>
+        </section>
 
-      <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('text-field')}>
-        <TextField aria-label="文本" placeholder="请输入" />
-        <TextField aria-label="已填" defaultValue="狼人杀" />
-        <TextField aria-label="错误" defaultValue="8" invalid />
-        <TextField aria-label="禁用" defaultValue="禁用" disabled />
-        <TextField aria-label="密码" type="password" defaultValue="secret" reveal />
-        <TextField aria-label="搜索" type="search" placeholder="搜索角色" />
-        <TextArea aria-label="多行" rows={2} defaultValue="多行文本" />
-        <TextArea
-          aria-label="行内笔记"
-          height="auto"
-          tone="quiet"
-          rows={1}
-          defaultValue="行内笔记"
-        />
-        <Select aria-label="选择" defaultValue="b">
-          <option value="a">选项一</option>
-          <option value="b">选项二</option>
-        </Select>
-      </section>
+        <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('avatar')}>
+          <div className="ui-gallery-avatars">
+            {AVATAR_SEEDS.map((seed) => (
+              <Avatar key={seed} userId={seed} avatarUrl={null} size={48} />
+            ))}
+          </div>
+          <div className="ui-gallery-avatars">
+            {AVATAR_SOURCES.map((avatarUrl) => (
+              <Avatar
+                key={avatarUrl ?? 'fallback'}
+                userId="gallery-a"
+                avatarUrl={avatarUrl}
+                size={48}
+              />
+            ))}
+          </div>
+          <div className="ui-gallery-avatars">
+            {AVATAR_SIZES.map((size) => (
+              <Avatar
+                key={size}
+                userId="gallery-b"
+                avatarUrl={AVATAR_SOURCES[1] ?? null}
+                size={size}
+              />
+            ))}
+            {/* `fill` in a sized host, and in a concentric box (border plus padding as its inset). */}
+            <span className="ui-gallery-avatar-host">
+              <Avatar userId="gallery-c" avatarUrl={AVATAR_SOURCES[3] ?? null} size="fill" />
+            </span>
+            <span className={`ui-gallery-avatar-box ${AVATAR_CONCENTRIC_CLASS}`}>
+              <Avatar userId="gallery-c" avatarUrl={AVATAR_SOURCES[3] ?? null} size="fill" />
+            </span>
+          </div>
+        </section>
 
-      <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('check-radio')}>
-        <div className="ui-gallery-row">
-          <Checkbox aria-label="未选" />
-          <Checkbox aria-label="已选" defaultChecked />
-          <Checkbox aria-label="禁用" disabled />
-          <Checkbox aria-label="禁用已选" disabled defaultChecked />
-          <Radio aria-label="未选单选" name="gallery-radio" />
-          <Radio aria-label="已选单选" name="gallery-radio" defaultChecked />
-          <Radio aria-label="小号单选" size="sm" name="gallery-radio-sm" defaultChecked />
-          <Radio aria-label="禁用单选" disabled />
-        </div>
-      </section>
+        <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('progress')}>
+          <div className="ui-gallery-row">
+            <Spinner label="加载中" size="sm" />
+            <Spinner label="加载中" />
+            <Spinner label="加载中" size="lg" />
+          </div>
+          <IndeterminateProgressBar />
+          <IndeterminateProgressBar tone="error" />
+        </section>
 
-      <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('overlay')}>
-        <div className="ui-gallery-row">
-          {GALLERY_OVERLAY_KEYS.map((key) => (
-            <Button
-              key={key.overlay}
-              variant="secondary"
-              size="sm"
-              data-testid={TESTIDS.uiGalleryTarget(`overlay-${key.overlay}`)}
-              onClick={() => setOverlay(key.overlay)}
-            >
-              {key.label}
-            </Button>
-          ))}
-        </div>
-      </section>
-      <GalleryOverlayView overlay={overlay} onClose={() => setOverlay(null)} />
-    </main>
+        <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('num-pad')}>
+          <NumPad value={code} onValueChange={setCode} maxLength={4} />
+        </section>
+
+        <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('text-field')}>
+          <TextField aria-label="文本" placeholder="请输入" />
+          <TextField aria-label="已填" defaultValue="狼人杀" />
+          <TextField aria-label="错误" defaultValue="8" invalid />
+          <TextField aria-label="禁用" defaultValue="禁用" disabled />
+          <TextField aria-label="密码" type="password" defaultValue="secret" reveal />
+          <TextField aria-label="搜索" type="search" placeholder="搜索角色" />
+          <TextArea aria-label="多行" rows={2} defaultValue="多行文本" />
+          <TextArea
+            aria-label="行内笔记"
+            height="auto"
+            tone="quiet"
+            rows={1}
+            defaultValue="行内笔记"
+          />
+          <Select aria-label="选择" defaultValue="b">
+            <option value="a">选项一</option>
+            <option value="b">选项二</option>
+          </Select>
+        </section>
+
+        <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('check-radio')}>
+          <div className="ui-gallery-row">
+            <Checkbox aria-label="未选" />
+            <Checkbox aria-label="已选" defaultChecked />
+            <Checkbox aria-label="禁用" disabled />
+            <Checkbox aria-label="禁用已选" disabled defaultChecked />
+            <Radio aria-label="未选单选" name="gallery-radio" />
+            <Radio aria-label="已选单选" name="gallery-radio" defaultChecked />
+            <Radio aria-label="小号单选" size="sm" name="gallery-radio-sm" defaultChecked />
+            <Radio aria-label="禁用单选" disabled />
+          </div>
+        </section>
+
+        <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('overlay')}>
+          <div className="ui-gallery-row">
+            {GALLERY_OVERLAY_KEYS.map((key) => (
+              <Button
+                key={key.overlay}
+                variant="secondary"
+                size="sm"
+                data-testid={TESTIDS.uiGalleryTarget(`overlay-${key.overlay}`)}
+                onClick={() => setOverlay(key.overlay)}
+              >
+                {key.label}
+              </Button>
+            ))}
+          </div>
+        </section>
+        <GalleryOverlayView overlay={overlay} onClose={() => setOverlay(null)} />
+      </main>
+    </KeyGroupProvider>
   );
 }

@@ -1,22 +1,23 @@
+import type { SubmitKey } from '@/components/keyPress';
+
 import type { RoomProfileSelection } from '../../controllers/useRoomProfileController';
 import { createRoomProfileCardModel } from '../createRoomProfileCardModel';
 import type { RoomCapabilities } from '../RoomCapabilities';
 
-const READY_KEY = { loading: false, disabled: false, onClick: () => undefined };
+const KICK_KEY: SubmitKey = { key: 'kick-seat', label: '移出', action: () => Promise.resolve() };
+const LEAVE_KEY: SubmitKey = { key: 'leave-seat', label: '离座', action: () => Promise.resolve() };
 
 const OTHER: RoomProfileSelection = {
   target: { seat: 2, occupant: { kind: 'human', userId: 'guest' }, rosterName: '客人' },
   isSelf: false,
-  kickKey: READY_KEY,
+  kickKey: KICK_KEY,
   leaveKey: null,
-  isHeld: false,
 };
 const SELF: RoomProfileSelection = {
   target: { seat: 0, occupant: { kind: 'human', userId: 'me' }, rosterName: '我' },
   isSelf: true,
   kickKey: null,
-  leaveKey: READY_KEY,
-  isHeld: false,
+  leaveKey: LEAVE_KEY,
 };
 
 function makeCapabilities(kickAllowed: boolean, leaveAllowed: boolean) {
@@ -36,16 +37,15 @@ const onClose = () => undefined;
 const onLeaveSeat = () => undefined;
 
 describe('createRoomProfileCardModel', () => {
-  it('carries the in-flight seat action from the selection to the card', () => {
+  it('keeps the selection key, so the room group draws it under its own key', () => {
     const { capabilities } = makeCapabilities(true, true);
     const model = createRoomProfileCardModel({
-      selection: { ...OTHER, kickKey: { ...READY_KEY, loading: true }, isHeld: true },
+      selection: OTHER,
       capabilities,
       onClose,
       onLeaveSeat,
     });
-    expect(model?.isHeld).toBe(true);
-    expect(model?.kickKey).toMatchObject({ loading: true, disabled: false });
+    expect(model?.kickKey).toMatchObject({ key: 'kick-seat', label: '移出' });
   });
 
   it('returns null when no profile is open', () => {
@@ -55,7 +55,7 @@ describe('createRoomProfileCardModel', () => {
     ).toBeNull();
   });
 
-  it('exposes kick (executing the target seat) for another player when allowed', () => {
+  it('exposes kick (executing the target seat) for another player when allowed', async () => {
     const { capabilities, kick } = makeCapabilities(true, true);
     const model = createRoomProfileCardModel({
       selection: OTHER,
@@ -65,7 +65,7 @@ describe('createRoomProfileCardModel', () => {
     });
     expect(model?.isSelf).toBe(false);
     expect(model?.leaveKey).toBeNull();
-    model?.kickKey?.onClick();
+    await model?.kickKey?.action();
     expect(kick).toHaveBeenCalledWith(2);
   });
 
@@ -80,7 +80,7 @@ describe('createRoomProfileCardModel', () => {
     expect(model?.kickKey).toBeNull();
   });
 
-  it('exposes leave (and never kick) for the viewer when allowed', () => {
+  it('exposes leave (and never kick) for the viewer when allowed', async () => {
     const { capabilities } = makeCapabilities(true, true);
     const model = createRoomProfileCardModel({
       selection: SELF,
@@ -89,11 +89,16 @@ describe('createRoomProfileCardModel', () => {
       onLeaveSeat,
     });
     expect(model?.kickKey).toBeNull();
-    expect(model?.leaveKey).toMatchObject({
-      loading: false,
-      disabled: false,
-      onClick: onLeaveSeat,
+    const leave = vi.fn();
+    const withLeave = createRoomProfileCardModel({
+      selection: SELF,
+      capabilities,
+      onClose,
+      onLeaveSeat: leave,
     });
+    expect(withLeave?.leaveKey).toMatchObject({ key: 'leave-seat', label: '离座' });
+    await withLeave?.leaveKey?.action();
+    expect(leave).toHaveBeenCalledOnce();
   });
 
   it('hides leave for the viewer when the capability denies it', () => {
@@ -120,7 +125,6 @@ describe('createRoomProfileCardModel', () => {
           isSelf,
           kickKey: null,
           leaveKey: null,
-          isHeld: false,
         },
         capabilities,
         onClose,

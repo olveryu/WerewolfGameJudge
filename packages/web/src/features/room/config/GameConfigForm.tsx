@@ -98,11 +98,10 @@ function FieldView({
               readOnly: false,
             }}
             decrementKey={{
-              loading: false,
               disabled: value <= spec.min,
               onClick: () => onStep(-1),
             }}
-            incrementKey={{ loading: false, disabled: value >= spec.max, onClick: () => onStep(1) }}
+            incrementKey={{ disabled: value >= spec.max, onClick: () => onStep(1) }}
             testId={testId}
             decrementTestId={TESTIDS.gameConfigFieldDecrement(gameType, fieldKey)}
             incrementTestId={TESTIDS.gameConfigFieldIncrement(gameType, fieldKey)}

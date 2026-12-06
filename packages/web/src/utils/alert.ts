@@ -14,7 +14,7 @@ import type { DialogKey } from '@/components/DialogKeys';
  * pressed from the answer), which shows it busy and presents its failure; an alert key never holds
  * a request of its own.
  */
-export type AlertKey = Omit<DialogKey, 'onPress'> & { readonly onPress: () => void };
+export type AlertKey = Extract<DialogKey, { readonly onPress: () => void }>;
 
 /** A queued alert's keys: at most one filled key and one way out (as `DialogKeysChoice`). */
 export type AlertKeys =

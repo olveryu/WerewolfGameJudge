@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { DecisionDialog } from '@/components/DecisionDialog';
-import type { KeyPressState } from '@/components/keyPress';
+import type { KeyLook } from '@/components/keyPress';
 import { Select } from '@/components/Select';
 import { SegmentedChoice } from '@/components/Tabs';
 import { useOverlayContent } from '@/components/useOverlayContent';
@@ -23,15 +23,18 @@ const SUPPLY_COUNTS = ([1, 10, 100] as const).map((count) => ({
 export function SupplyControls({
   categories,
   unavailable,
-  supplyKey,
+  supplyLook,
   gameLabel,
   onSelect,
 }: {
   categories: readonly { id: string; name: string; active: number }[];
   /** Supply is off, or the game has no category to supply. */
   unavailable: boolean;
-  /** The supply request runs on this key once the decision cards are confirmed. */
-  supplyKey: KeyPressState;
+  /**
+   * The 补词 key's look in the supply group: it opens the decision cards, and the supply request
+   * they confirm runs on it (busy while it runs).
+   */
+  supplyLook: KeyLook;
   gameLabel: string;
   onSelect: (action: SupplyAction) => void;
 }) {
@@ -40,13 +43,13 @@ export function SupplyControls({
   return (
     <>
       <Button
-        {...supplyKey}
-        disabled={unavailable || supplyKey.disabled}
+        look={supplyLook}
+        disabled={unavailable}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
         <IconAddOutline aria-hidden />
-        {supplyKey.loading ? '正在触发…' : '补词'}
+        {supplyLook.busy ? '正在触发…' : '补词'}
       </Button>
       {supply.content !== null && (
         <SupplyDialog

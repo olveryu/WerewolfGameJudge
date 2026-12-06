@@ -9,10 +9,15 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { IonIcon } from '@/components/icons/IonIcon';
-import { stepOf } from '@/components/keyPress';
+import { type KeyGroup, useKeyGroupContext, useSubmitKey } from '@/components/keyGroup';
+import { KeyLook } from '@/components/keyPress';
 import { Pressable } from '@/components/Pressable';
 import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
-import { ACTION_UNAVAILABLE_FALLBACK_REASON } from '@/features/room/model/RoomAction';
+import {
+  ACTION_UNAVAILABLE_FALLBACK_REASON,
+  resolveRoomKeyState,
+  type RoomActionState,
+} from '@/features/room/model/RoomAction';
 import {
   arrangeZoneRows,
   type RoomActionZoneModel,
@@ -43,10 +48,18 @@ const KEY_VARIANTS = {
 const NOTICE_HEADLINE_MAX_LENGTH = 20;
 
 /** The reason a blocked key gives: read out with the key, shown in a notice when pressed. */
-function blockedReason(key: RoomZonePressable): string | null {
-  return key.state.kind === 'blocked'
-    ? (key.state.reason ?? ACTION_UNAVAILABLE_FALLBACK_REASON)
-    : null;
+function blockedReason(state: RoomActionState): string | null {
+  return state.kind === 'blocked' ? (state.reason ?? ACTION_UNAVAILABLE_FALLBACK_REASON) : null;
+}
+
+/**
+ * A zone key's state, read from the room's key group (`RoomShell`'s provider). A blocked key,
+ * held by another command included, stays focusable and answers a press with its reason
+ * (`useRoomActionZone`), so only its busy look is handed to the key.
+ */
+function useZoneKeyState(key: RoomZonePressable) {
+  const state = resolveRoomKeyState(useKeyGroupContext('RoomActionZone'), key.press);
+  return { state, look: state.kind === 'busy' ? KeyLook.busy : undefined };
 }
 
 function ZoneKey({
@@ -57,7 +70,8 @@ function ZoneKey({
   readonly onPress: (key: RoomZonePressable) => void;
 }) {
   const reasonId = useId();
-  const reason = blockedReason(zoneKey);
+  const { state, look } = useZoneKeyState(zoneKey);
+  const reason = blockedReason(state);
   return (
     <>
       <Button
@@ -65,7 +79,7 @@ function ZoneKey({
         cell="regular"
         fullWidth
         variant={KEY_VARIANTS[zoneKey.role]}
-        loading={zoneKey.state.kind === 'busy'}
+        look={look}
         aria-disabled={reason === null ? undefined : true}
         aria-describedby={reason === null ? undefined : reasonId}
         aria-haspopup={zoneKey.opensDialog ? 'dialog' : undefined}
@@ -117,7 +131,8 @@ function ZoneLookupKey({
   readonly onPress: (key: RoomZonePressable) => void;
 }) {
   const reasonId = useId();
-  const reason = blockedReason(lookup);
+  const { state, look } = useZoneKeyState(lookup);
+  const reason = blockedReason(state);
   return (
     <div className="room-zone-cell">
       <Button
@@ -125,7 +140,7 @@ function ZoneLookupKey({
         cell="dense"
         fullWidth
         variant="ghost"
-        loading={lookup.state.kind === 'busy'}
+        look={look}
         aria-disabled={reason === null ? undefined : true}
         aria-describedby={reason === null ? undefined : reasonId}
         aria-haspopup={lookup.opensDialog ? 'dialog' : undefined}
@@ -189,7 +204,32 @@ function ZoneHead({
   );
 }
 
+type ZoneHostStep = NonNullable<RoomZoneSection['steps']>[number];
+
+/** A host flow step: pressable when it references a ready action (read from the room's group). */
+function ZoneHostStepKey({
+  step,
+  commands,
+}: {
+  readonly step: ZoneHostStep;
+  readonly commands: KeyGroup;
+}) {
+  const state = step.press === undefined ? null : resolveRoomKeyState(commands, step.press);
+  return (
+    <Pressable
+      data-testid={step.testID}
+      disabled={state?.kind !== 'ready'}
+      onClick={state?.kind === 'ready' ? state.onPress : undefined}
+    >
+      <span className="room-zone-step" data-state={step.state}>
+        {step.label}
+      </span>
+    </Pressable>
+  );
+}
+
 function ZoneHostSteps({ steps }: { readonly steps: NonNullable<RoomZoneSection['steps']> }) {
+  const commands = useKeyGroupContext('RoomActionZone');
   return (
     <ol className="room-zone-steps">
       {steps.map((step, index) => (
@@ -199,15 +239,7 @@ function ZoneHostSteps({ steps }: { readonly steps: NonNullable<RoomZoneSection[
               →
             </span>
           )}
-          <Pressable
-            data-testid={step.testID}
-            disabled={step.onPress === undefined}
-            onClick={step.onPress}
-          >
-            <span className="room-zone-step" data-state={step.state}>
-              {step.label}
-            </span>
-          </Pressable>
+          <ZoneHostStepKey step={step} commands={commands} />
         </li>
       ))}
     </ol>
@@ -305,11 +337,15 @@ function ZoneConfirm({
     return () => clearTimeout(timer);
   }, []);
   const { confirmKey } = interaction;
+  // A submit answer reads its look from its group; an open answer (a key's own confirmation,
+  // whose press then runs the key) is always pressable.
+  const submitPress = useSubmitKey(confirmKey.submit);
+  const press = submitPress === null ? confirmKey.onClick : submitPress.onClick;
   return (
     <>
       <ZoneHead
         portrait={interaction.portrait}
-        motion={confirmKey.loading ? 'submitting' : 'enter'}
+        motion={submitPress?.look.busy === true ? 'submitting' : 'enter'}
       >
         {interaction.context !== null && <p className="room-zone-kicker">{interaction.context}</p>}
         <h2 className="room-zone-title" data-testid={TESTIDS.roomActionZonePromptTitle}>
@@ -332,8 +368,7 @@ function ZoneConfirm({
                 size="lg"
                 cell="regular"
                 fullWidth
-                // Cancel waits with the answer: it starts no work of its own.
-                {...stepOf(confirmKey, interaction.onCancel)}
+                onClick={interaction.onCancel}
                 data-testid={TESTIDS.roomActionZoneCancel}
               >
                 取消
@@ -350,11 +385,12 @@ function ZoneConfirm({
                 cell="regular"
                 fullWidth
                 variant={interaction.tone === 'danger' ? 'danger' : 'primary'}
-                {...confirmKey}
+                look={submitPress?.look}
+                disabled={confirmKey.disabled}
                 data-armed={isArmed}
                 data-testid={TESTIDS.roomActionZoneConfirm}
                 onClick={() => {
-                  if (isArmed) confirmKey.onClick();
+                  if (isArmed) press?.();
                 }}
               >
                 {interaction.confirmLabel}

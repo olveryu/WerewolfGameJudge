@@ -3,6 +3,7 @@
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import type { RoomSeatProfile } from '@game-judge/game-engine/platform/room/roster';
 
+import type { KeyGroup } from '@/components/keyGroup';
 import type { User } from '@/contexts/AuthContext';
 import {
   createRoomSetupCapabilities,
@@ -31,7 +32,8 @@ type UseRoomSetupControllerParams<TState extends BaseGameState<string>> = Pick<
   RoomSeating<TState, RoomSeatProfile> & {
     readonly user: User;
     readonly submitOperation: RoomCommandSubmission<TState>['submit'];
-    readonly submission: Pick<RoomCommandSubmission<TState>, 'isSubmitting' | 'pendingActionKey'>;
+    /** The room's key group; the profile card's seat actions are submit keys of it. */
+    readonly commands: KeyGroup;
   };
 
 interface RoomSetupController {

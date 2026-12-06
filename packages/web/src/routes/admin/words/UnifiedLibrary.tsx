@@ -18,9 +18,10 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { Button, ButtonLink } from '@/components/Button';
+import { pressSubmitKey, useKeyGroup } from '@/components/keyGroup';
+import { keyLookOf, type SubmitKey } from '@/components/keyPress';
 import { SegmentedLinks } from '@/components/Tabs';
 import { TextField } from '@/components/TextField';
-import { useKeyGroup } from '@/components/useKeyGroup';
 import type {
   GameWordGame,
   GameWordsStats,
@@ -174,8 +175,7 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
 
   const [notice, setNotice] = useState('');
   const [triggerError, setTriggerError] = useState<string | null>(null);
-  const keys = useKeyGroup<'supply'>('补词');
-  const supplyKey = keys.state('supply');
+  const keys = useKeyGroup('补词');
 
   async function trigger(action: SupplyAction) {
     setNotice('');
@@ -193,6 +193,12 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
     }
   }
 
+  const supplyKey = (action: SupplyAction): SubmitKey => ({
+    key: 'supply',
+    label: '触发补词',
+    action: () => trigger(action),
+  });
+
   function confirm(action: SupplyAction) {
     void showAlert(
       '确认补词',
@@ -202,7 +208,7 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
         // The confirming card closes on its press; the 补词 key carries the request from there.
         confirm: {
           label: '确定',
-          onPress: keys.key('supply', '触发补词', () => trigger(action)).onClick,
+          onPress: () => pressSubmitKey(keys, supplyKey(action)),
         },
         dismiss: CANCEL_KEY,
       },
@@ -263,7 +269,7 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
             <SupplyControls
               categories={supplyCategories}
               unavailable={!stats.data?.supplyEnabled || supplyCategories.length === 0}
-              supplyKey={supplyKey}
+              supplyLook={keyLookOf(keys.flight, 'supply')}
               gameLabel={gameDisplayName(game)}
               onSelect={confirm}
             />

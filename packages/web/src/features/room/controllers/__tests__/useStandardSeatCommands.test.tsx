@@ -13,6 +13,7 @@ import { useRoomSetupController } from '@/features/room/controllers/useRoomSetup
 import { useStandardSeatCommands } from '@/features/room/controllers/useStandardSeatCommands';
 import type { RoomProfileTarget } from '@/features/room/model/RoomCapabilities';
 import type { DispatchOptions, LinkSnapshot } from '@/platform/realtime/types';
+import { testKeyGroup } from '@/test-utils/keyGroup';
 import { readyLinkSnapshot } from '@/test-utils/linkSnapshot';
 import { rejectedRoomCommand, successfulRoomCommand } from '@/test-utils/roomCommand';
 
@@ -92,7 +93,7 @@ describe('useRoomSetupController', () => {
           isRoomFull: false,
           configureGame,
           shareRoom,
-          submission: { isSubmitting: false, pendingActionKey: null },
+          commands: testKeyGroup(),
           submitOperation: async (_label, operation) => {
             await operation();
             return true;
@@ -125,8 +126,7 @@ describe('useRoomSetupController', () => {
     expect(result.current.profile.selection).toMatchObject({
       target,
       isSelf: false,
-      isHeld: false,
-      kickKey: { loading: false, disabled: false },
+      kickKey: { key: 'room-profile-kick', label: '移出' },
       leaveKey: null,
     });
     act(() => result.current.profile.close());

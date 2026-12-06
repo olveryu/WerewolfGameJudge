@@ -88,7 +88,7 @@ export const FEATURE_TEST_REQUIREMENTS = Object.freeze({
       testCases: Object.freeze([
         'marks start pending only after the host has viewed their own identity',
         'is pending and opens the identity card for a seated player in viewing',
-        'hides identity in the lobby and from spectators, and locks it while submitting',
+        'hides identity in the lobby and from spectators, and keeps it open while a command runs',
       ]),
     }),
     Object.freeze({

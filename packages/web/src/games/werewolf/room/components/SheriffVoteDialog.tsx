@@ -8,7 +8,8 @@ import './SheriffElection.css';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
 import { DecisionDialog } from '@/components/DecisionDialog';
-import type { KeyPress } from '@/components/keyPress';
+import { useSubmitKey } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import { Pressable } from '@/components/Pressable';
 import { Spinner } from '@/components/Spinner';
 import { useOverlayContent } from '@/components/useOverlayContent';
@@ -27,17 +28,18 @@ function BallotChoice({
 }: {
   readonly targetSeat: number | null;
   readonly isSelected: boolean;
-  readonly ballotKey: KeyPress;
+  readonly ballotKey: SubmitKey;
   readonly testId: string;
 }) {
-  const isLoading = ballotKey.loading;
+  // The pressed square's spinner (main's ballot look) follows the room group's look for it.
+  const isLoading = useSubmitKey(ballotKey)?.look.busy === true;
   const label = targetSeat === null ? '弃票' : formatSeat(targetSeat);
   return (
     <Pressable
       role="radio"
       aria-checked={isSelected}
       aria-label={targetSeat === null ? '弃票' : `投给${label}`}
-      {...ballotKey}
+      submit={ballotKey}
       data-testid={testId}
     >
       <span className="sheriff-ballot-choice">

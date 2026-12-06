@@ -1,7 +1,7 @@
 import './Stepper.css';
 
 import { IconButton } from '@/components/IconButton';
-import type { KeyPress } from '@/components/keyPress';
+import type { KeySpec } from '@/components/keyPress';
 import IconAdd from '~icons/ion/add';
 import IconRemove from '~icons/ion/remove';
 
@@ -21,8 +21,8 @@ export type StepperEntry =
 
 /**
  * A labelled count with −/+ buttons; callers own the value, the bounds and validation. Each step
- * key is a `KeyPress`: a step that sends a request is busy until it settles (docs/DESIGN.md「按键」),
- * a local step is `{ loading: false, disabled: <at the bound>, onClick }`.
+ * key is a `KeySpec`: a step that sends a request is a submit key, busy until it settles
+ * (docs/DESIGN.md「按键」); a local step is `{ onClick, disabled: <at the bound> }`.
  */
 export function Stepper({
   label,
@@ -40,8 +40,8 @@ export function Stepper({
   readonly testId: string;
   readonly decrementTestId: string;
   readonly incrementTestId: string;
-  readonly decrementKey: KeyPress;
-  readonly incrementKey: KeyPress;
+  readonly decrementKey: KeySpec;
+  readonly incrementKey: KeySpec;
   /** Accessible names of the step buttons; player-count fields keep the defaults. */
   readonly decrementLabel?: string;
   readonly incrementLabel?: string;

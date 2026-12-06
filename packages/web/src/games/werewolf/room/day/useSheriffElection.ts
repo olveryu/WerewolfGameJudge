@@ -3,7 +3,7 @@
  *
  * Combines the pure authoritative-state projection with command callbacks. Every election command
  * goes through the room's single-flight submission under its own `actionKey`; what is in flight is
- * read back from that submission (`flight`), never tracked here a second time.
+ * read from the room's key group where each key is drawn, never tracked here.
  */
 
 import type {
@@ -12,9 +12,8 @@ import type {
 } from '@game-judge/game-engine/games/werewolf/public';
 import { useCallback, useMemo } from 'react';
 
-import type { KeyPress } from '@/components/keyPress';
-import { commandKeyPress } from '@/features/room/model/commandKeyPress';
-import type { RoomCommandFlight } from '@/features/room/model/hostManagementActions';
+import type { SubmitKey } from '@/components/keyPress';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import type { WerewolfSubmit } from '@/games/werewolf/model/WerewolfRoomSession';
 
 import {
@@ -51,18 +50,16 @@ export interface SheriffElectionPanelModel {
   readonly view: SheriffElectionViewModel;
   /** Remaining seconds of the armed settle countdown, or null when unarmed. */
   readonly remainingSeconds: number | null;
-  /** The room's command in flight; every election key reads it (busy / blocked / idle). */
-  readonly flight: RoomCommandFlight;
   /** Each election command submits under the `actionKey` its key hands it. */
   readonly register: (actionKey: string) => Promise<void>;
   readonly cancelRegistration: (actionKey: string) => Promise<void>;
   readonly withdraw: (actionKey: string) => Promise<void>;
   readonly vote: (targetSeat: number | null, actionKey: string) => Promise<void>;
   /**
-   * The ballot key for `targetSeat` (null = abstain), bound to the room's flight: busy while its
-   * own vote runs, held while any other room command runs.
+   * The ballot key for `targetSeat` (null = abstain): a room submit key, busy while its own vote
+   * runs and held while any other room command runs (read from the room's group).
    */
-  readonly voteKey: (targetSeat: number | null) => KeyPress;
+  readonly voteKey: (targetSeat: number | null) => SubmitKey;
   readonly advance: (actionKey: string) => Promise<void>;
   readonly endBySelfDestruct: (actionKey: string) => Promise<void>;
 }
@@ -78,20 +75,12 @@ interface UseSheriffElectionInput {
    * caller; failures are presented by the submission itself.
    */
   readonly submit: WerewolfSubmit;
-  /** The room's command in flight (`useReadyRoomSession`'s `isSubmitting` / `pendingActionKey`). */
-  readonly flight: RoomCommandFlight;
 }
 
 export function useSheriffElection(
   input: UseSheriffElectionInput,
 ): SheriffElectionPanelModel | null {
   const { effectiveSeat, gameState, isHost, remainingSeconds, submit } = input;
-  const { isSubmitting, pendingActionKey } = input.flight;
-  // Keyed on the two values, not the caller's object, so the model is stable between renders.
-  const flight = useMemo(
-    () => ({ isSubmitting, pendingActionKey }),
-    [isSubmitting, pendingActionKey],
-  );
   const view = useMemo(
     () =>
       createSheriffElectionViewModel({
@@ -102,7 +91,7 @@ export function useSheriffElection(
     [effectiveSeat, gameState, isHost],
   );
 
-  // Every election command submits under the `actionKey` its key hands it (commandKeyPress /
+  // Every election command submits under the `actionKey` its key hands it (commandSubmitKey /
   // the room action's key): one source, computed once at the key by `sheriffActionKey`.
   const executeCommand = useCallback(
     async (actionKey: string, label: string, command: WerewolfPublicCommand): Promise<void> => {
@@ -141,11 +130,13 @@ export function useSheriffElection(
     [executeCommand],
   );
   const voteKey = useCallback(
-    (targetSeat: number | null): KeyPress =>
-      commandKeyPress(flight, sheriffActionKey({ kind: 'vote', targetSeat }), (actionKey) =>
-        vote(targetSeat, actionKey),
+    (targetSeat: number | null): SubmitKey =>
+      commandSubmitKey(
+        sheriffActionKey({ kind: 'vote', targetSeat }),
+        targetSeat === null ? '弃票' : '竞选投票',
+        (actionKey) => vote(targetSeat, actionKey),
       ),
-    [flight, vote],
+    [vote],
   );
   return useMemo(
     () =>
@@ -154,7 +145,6 @@ export function useSheriffElection(
         : {
             view,
             remainingSeconds,
-            flight,
             register,
             cancelRegistration,
             withdraw,
@@ -167,7 +157,6 @@ export function useSheriffElection(
       advance,
       cancelRegistration,
       endBySelfDestruct,
-      flight,
       register,
       remainingSeconds,
       view,

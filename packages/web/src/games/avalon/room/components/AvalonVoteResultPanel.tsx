@@ -10,7 +10,7 @@ import type {
   AvalonSeatView,
 } from '@game-judge/game-engine/games/avalon/public';
 
-import type { KeyPress } from '@/components/keyPress';
+import type { SubmitKey } from '@/components/keyPress';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
 
@@ -30,7 +30,7 @@ interface AvalonVoteResultPanelProps {
   readonly isOverdue: boolean;
   readonly isHost: boolean;
   /** The host's overdue-settle retry key (a room command key). */
-  readonly retryKey: KeyPress;
+  readonly retryKey: SubmitKey;
 }
 
 /** 投票结算面板，展示确认进度并等待全员确认。 */

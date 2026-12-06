@@ -6,6 +6,7 @@ import type {
 } from '@game-judge/game-engine/games/avalon/public';
 import { fireEvent, render } from '@testing-library/react';
 
+import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { TESTIDS } from '@/testids';
 
 import { AvalonVoteResultPanel } from '../AvalonVoteResultPanel';
@@ -34,7 +35,6 @@ function renderPanel(
     remainingSeconds: 4 as number | null,
     isOverdue: false,
     isHost: false,
-    isSubmitting: false,
     onRetry: vi.fn(),
   },
 ) {
@@ -45,8 +45,15 @@ function renderPanel(
       remainingSeconds={rescue.remainingSeconds}
       isOverdue={rescue.isOverdue}
       isHost={rescue.isHost}
-      retryKey={{ loading: rescue.isSubmitting, disabled: false, onClick: rescue.onRetry }}
+      retryKey={{
+        key: 'avalon-retry-settle',
+        label: '重试',
+        action: async () => {
+          rescue.onRetry();
+        },
+      }}
     />,
+    { wrapper: keyGroupWrapper() },
   );
   return utils;
 }
@@ -113,7 +120,6 @@ describe('AvalonVoteResultPanel', () => {
       remainingSeconds: 0,
       isOverdue: true,
       isHost: true,
-      isSubmitting: false,
       onRetry,
     });
     fireEvent.click(getByTestId(TESTIDS.stageSettleRescueRetryButton));

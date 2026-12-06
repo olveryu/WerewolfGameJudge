@@ -14,6 +14,9 @@ import type {
 } from '@game-judge/game-engine/games/werewolf/public';
 import { useCallback, useState } from 'react';
 
+import type { SubmitKey } from '@/components/keyPress';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
+import { WEREWOLF_ACTION_KEYS } from '@/games/werewolf/room/werewolfActionKeys';
 import { showDismissAlert } from '@/utils/alertPresets';
 
 interface UseRoomModalsDeps {
@@ -21,8 +24,14 @@ interface UseRoomModalsDeps {
   readonly gameSequence: number;
   /** Get last-night info text */
   readonly getLastNightInfo: () => string;
-  /** Grants the seats access to the review; resolves true when committed. */
-  readonly grantReviewAccess: (allowedSeats: readonly number[]) => Promise<boolean>;
+  /**
+   * Grants the seats access to the review under the grant key's `actionKey`; resolves true when
+   * committed (the submission reports failures).
+   */
+  readonly grantReviewAccess: (
+    allowedSeats: readonly number[],
+    actionKey: string,
+  ) => Promise<boolean>;
   /** Confirms last night's info under the view key's `actionKey`; the submission reports failures. */
   readonly onLastNightInfoConfirmed: (actionKey: string) => Promise<boolean>;
 }
@@ -31,8 +40,10 @@ interface RoomModalsState {
   readonly isGrantVisible: boolean;
   readonly openGrant: () => void;
   readonly closeGrant: () => void;
-  readonly grantSeatsAccess: (allowedSeats: readonly number[]) => Promise<void>;
-  readonly showLastNightInfo: (actionKey: string) => void;
+  /** The grant dialog's confirm key for the picked seats: a room submit key. */
+  readonly grantKey: (allowedSeats: readonly number[]) => SubmitKey;
+  /** Resolves once its 知道了 has confirmed it (the confirmation settled). */
+  readonly showLastNightInfo: (actionKey: string) => Promise<unknown>;
   readonly showAnnouncement: (announcement: WerewolfDaytimeAnnouncement) => void;
   readonly showPersonalView: (view: WerewolfPersonalDaytimeView) => void;
 }
@@ -51,14 +62,15 @@ export function useRoomModals({
   const openGrant = useCallback(() => setGrantGameSequence(gameSequence), [gameSequence]);
   const closeGrant = useCallback(() => setGrantGameSequence(null), []);
 
-  const grantSeatsAccess = useCallback(
-    async (allowedSeats: readonly number[]) => {
-      const requestedFor = gameSequence;
-      const isCommitted = await grantReviewAccess(allowedSeats);
-      if (isCommitted) {
-        setGrantGameSequence((current) => (current === requestedFor ? null : current));
-      }
-    },
+  const grantKey = useCallback(
+    (allowedSeats: readonly number[]) =>
+      commandSubmitKey(WEREWOLF_ACTION_KEYS.reviewShare, '授权查看复盘', async (actionKey) => {
+        const requestedFor = gameSequence;
+        const isCommitted = await grantReviewAccess(allowedSeats, actionKey);
+        if (isCommitted) {
+          setGrantGameSequence((current) => (current === requestedFor ? null : current));
+        }
+      }),
     [gameSequence, grantReviewAccess],
   );
 
@@ -68,11 +80,12 @@ export function useRoomModals({
   // `actionKey`), which the room's flight draws busy. The submission reports its own failures, so
   // a rejection here is a bug and surfaces as an unhandled rejection (Sentry), never swallowed.
   const showLastNightInfo = useCallback(
-    (actionKey: string) => {
-      showDismissAlert('昨夜信息', getLastNightInfo(), () => {
-        void onLastNightInfoConfirmed(actionKey);
-      });
-    },
+    (actionKey: string) =>
+      new Promise<unknown>((resolve) => {
+        showDismissAlert('昨夜信息', getLastNightInfo(), () => {
+          resolve(onLastNightInfoConfirmed(actionKey));
+        });
+      }),
     [getLastNightInfo, onLastNightInfoConfirmed],
   );
 
@@ -88,7 +101,7 @@ export function useRoomModals({
     isGrantVisible,
     openGrant,
     closeGrant,
-    grantSeatsAccess,
+    grantKey,
     showLastNightInfo,
     showAnnouncement,
     showPersonalView,

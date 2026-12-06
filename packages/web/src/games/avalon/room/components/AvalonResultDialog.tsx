@@ -6,7 +6,7 @@ import './AvalonResultPanel.css';
 import type { ReactNode } from 'react';
 
 import { DecisionDialog } from '@/components/DecisionDialog';
-import type { KeyPress } from '@/components/keyPress';
+import type { SubmitKey } from '@/components/keyPress';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { TESTIDS } from '@/testids';
 
@@ -36,7 +36,7 @@ export function AvalonResultDialog({
   readonly isOverdue: boolean;
   readonly isHost: boolean;
   /** The host's overdue-settle retry key (a room command key). */
-  readonly retryKey: KeyPress;
+  readonly retryKey: SubmitKey;
   readonly children: ReactNode;
 }) {
   return (

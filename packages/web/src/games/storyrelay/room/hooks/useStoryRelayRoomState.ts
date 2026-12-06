@@ -57,8 +57,6 @@ export interface StoryRelayRoomScreenState {
   readonly isHost: boolean;
   /** 平台单飞提交：座位动作由调用点显式传 `{ controlledSeat }`，房主命令不传。 */
   readonly submit: ReadyRoomSession<StoryRelayState, StoryRelayCommand>['submit'];
-  /** submit 的在途状态，各键经 commandKeyPress 读取。 */
-  readonly submission: StoryRelayCommandSubmission;
   /** 本局复盘的对话框 / 导出舞台，挂在房间的 gameOverlays。 */
   readonly reviewOverlay: ReactNode;
   /** 在某一篇故事所在页打开本局复盘（回看「分享本篇故事」）。 */
@@ -66,12 +64,6 @@ export interface StoryRelayRoomScreenState {
 }
 
 /** Binds the current ready session to the room-shell controllers and commands. */
-/** The room submission's in-flight state a Story Relay key reads (commandKeyPress). */
-export type StoryRelayCommandSubmission = Pick<
-  ReadyRoomSession<StoryRelayState, StoryRelayCommand>,
-  'isSubmitting' | 'pendingActionKey'
->;
-
 export function useStoryRelayRoomState(
   props: GameRoomScreenProps<'storyrelay'> & {
     readonly session: StoryRelayRoomSession;
@@ -80,8 +72,10 @@ export function useStoryRelayRoomState(
   },
 ): StoryRelayRoomScreenState {
   const { session, room, entryController } = props;
-  const { user, state, revision, submit, isSubmitting, pendingActionKey, submitOperation } =
-    useReadyRoomSession(session, getStoryRelayRoomCommandFailureMessage);
+  const { user, state, revision, submit, commands, submitOperation } = useReadyRoomSession(
+    session,
+    getStoryRelayRoomCommandFailureMessage,
+  );
   const isHost = state.hostUserId === user.id;
   const mySeat = getStoryRelayUserSeat(state, user.id);
   const viewer: RoomViewer = { userId: user.id, isHost, seat: mySeat };
@@ -107,7 +101,7 @@ export function useStoryRelayRoomState(
     session,
     user,
     submitOperation,
-    submission: { isSubmitting, pendingActionKey },
+    commands,
     isSetup: isLobby,
     isHost,
     mySeat,
@@ -145,12 +139,12 @@ export function useStoryRelayRoomState(
     createStoryRelayHostManagement({
       state,
       capabilities,
-      flight: { isSubmitting, pendingActionKey },
       submit,
     });
 
   const shellModel: RoomShellModel = createStoryRelayRoomShellModel({
     roomCode: room.roomCode,
+    commands,
     viewer,
     capabilities,
     onBack: () => entryController.requestExit(capabilities.shouldConfirmExit),
@@ -163,7 +157,7 @@ export function useStoryRelayRoomState(
     state,
     revision,
     controlledSeat,
-    seatsVisuallyDisabled: isSubmitting || seatController.isSubmitting,
+    seatsVisuallyDisabled: commands.flight.inFlight || seatController.isSubmitting,
     onSeatPress,
     onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
     seatController,
@@ -192,7 +186,6 @@ export function useStoryRelayRoomState(
     controlledSeat,
     isHost,
     submit,
-    submission: { isSubmitting, pendingActionKey },
     reviewOverlay: review.overlay,
     openReview: review.open,
   };

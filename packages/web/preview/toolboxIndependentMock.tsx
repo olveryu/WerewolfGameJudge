@@ -22,17 +22,10 @@ import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary'
 import { RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { createRoomShellModel } from '@/features/room/model/createRoomShellModel';
-import {
-  buildStartGameAction,
-  hostActionTask,
-  type RoomCommandFlight,
-} from '@/features/room/model/hostManagementActions';
-import {
-  resolveCommandActionState,
-  type RoomPlayerAction,
-  viewActionState,
-} from '@/features/room/model/RoomAction';
+import { buildStartGameAction, hostActionTask } from '@/features/room/model/hostManagementActions';
+import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
 import type { RoomRecord } from '@/features/room/model/RoomDirectory';
 import { buildGuideAction } from '@/features/room/model/roomGuideAction';
 import { ToolboxIdentitySetupDialog } from '@/games/toolbox/config/ToolboxIdentityEditor';
@@ -46,8 +39,10 @@ import { showNoticeToast } from '@/utils/alertPresets';
 
 import type { PreviewPopulation } from './previewGames';
 
-/** The mock applies every change locally and at once: no room command is ever in flight. */
-const MOCK_IDLE_FLIGHT: RoomCommandFlight = { isSubmitting: false, pendingActionKey: null };
+/** The mock applies every change locally: a submit key's command resolves at once. */
+const applyLocally = (apply: () => void) => async (): Promise<void> => {
+  apply();
+};
 
 interface MockProps {
   readonly room: RoomRecord<'toolbox'>;
@@ -200,11 +195,14 @@ function IndependentToolboxContent(
             category: 'player' as const,
             audience: 'anyone' as const,
             standing: 'available' as const,
-            state: resolveCommandActionState({
-              key: 'seat',
-              ...MOCK_IDLE_FLIGHT,
-              whenIdle: { kind: 'ready', onPress: () => changeSeat(me.id, !me.seated) },
-            }),
+            press: {
+              kind: 'submit' as const,
+              submit: commandSubmitKey(
+                'seat',
+                me.seated ? '离座' : '入座',
+                applyLocally(() => changeSeat(me.id, !me.seated)),
+              ),
+            },
           },
         ]
       : []),
@@ -216,7 +214,7 @@ function IndependentToolboxContent(
             category: 'player' as const,
             audience: 'anyone' as const,
             standing: 'available' as const,
-            state: viewActionState(() => setDialog('dice')),
+            press: { kind: 'open' as const, onPress: () => setDialog('dice') },
           },
         ]
       : []),
@@ -228,7 +226,7 @@ function IndependentToolboxContent(
             category: 'player' as const,
             audience: 'anyone' as const,
             standing: 'available' as const,
-            state: viewActionState(() => setDialog('viewIdentity')),
+            press: { kind: 'open' as const, onPress: () => setDialog('viewIdentity') },
           },
         ]
       : []),
@@ -252,10 +250,9 @@ function IndependentToolboxContent(
         ...(config.tools.includes('identity') && !isActive
           ? [
               buildStartGameAction({
-                onPress: startRound,
+                submit: applyLocally(startRound),
                 isEnabled: startReason === null,
                 disabledReason: startReason,
-                flight: MOCK_IDLE_FLIGHT,
               }),
             ]
           : []),
@@ -272,11 +269,10 @@ function IndependentToolboxContent(
                   tone: 'danger' as const,
                   confirmLabel: '结束身份',
                 },
-                state: resolveCommandActionState({
-                  key: 'endIdentity',
-                  ...MOCK_IDLE_FLIGHT,
-                  whenIdle: { kind: 'ready', onPress: endRound },
-                }),
+                press: {
+                  kind: 'submit' as const,
+                  submit: commandSubmitKey('endIdentity', '结束身份', applyLocally(endRound)),
+                },
               },
             ]
           : []),
@@ -285,7 +281,7 @@ function IndependentToolboxContent(
           label: '设置工具',
           category: 'host',
           icon: 'options-outline',
-          state: viewActionState(() => setDialog('settings')),
+          press: { kind: 'open', onPress: () => setDialog('settings') },
         },
       ],
     }),
@@ -324,12 +320,13 @@ function IndependentToolboxContent(
               viewerId={me.id}
               isHost={isHost}
               isLocked={isActive}
-              // The mock applies changes locally and at once: nothing is ever in flight.
-              removeKey={(id) => ({
-                loading: false,
-                disabled: false,
-                onClick: () => changeSeat(id, false),
-              })}
+              removeKey={(id) =>
+                commandSubmitKey(
+                  `toolbox-seat-remove-${id}`,
+                  '移出座位',
+                  applyLocally(() => changeSeat(id, false)),
+                )
+              }
             />
           </div>
         ),
@@ -343,7 +340,7 @@ function IndependentToolboxContent(
               {...overlay}
               cup={cup}
               isLocked={false}
-              submission={{ isSubmitting: false, pendingActionKey: null }}
+              isCommandInFlight={base.commands.flight.inFlight}
               onClose={() => setDialog(null)}
               onRoll={async () => {
                 updateDice({ type: 'toolbox.dice.roll', instanceId, cupVersion: cup.version });

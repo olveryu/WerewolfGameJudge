@@ -10,12 +10,12 @@ import {
   AUDIO_PLAYBACK_LOCK_REASON,
   isAudioPlaybackLocked,
 } from '@/features/room/model/audioPlaybackLock';
-import {
-  resolveCommandActionState,
-  type RoomActionConfirmation,
-  type RoomCommandIdleState,
-  type RoomPlayerAction,
-  type RoomPlayerStanding,
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
+import type {
+  RoomActionConfirmation,
+  RoomKeyPress,
+  RoomPlayerAction,
+  RoomPlayerStanding,
 } from '@/features/room/model/RoomAction';
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
 import { buildRoundRecordAction } from '@/features/room/model/roundRecordAction';
@@ -45,10 +45,17 @@ interface SheriffElectionAction {
   readonly key: string;
   readonly label: string;
   readonly testID: string;
-  /** The election command this key submits; null for a key that only opens the ballot. */
-  readonly command: SheriffElectionCommand | null;
-  /** Run under the key's `actionKey` (the opener ignores it: it submits nothing). */
-  readonly execute: (actionKey: string) => void | Promise<void>;
+  /**
+   * What the key does: submit its election command under the command's action key, or (the
+   * ballot opener) open the ballot dialog and submit nothing.
+   */
+  readonly press:
+    | {
+        readonly kind: 'submit';
+        readonly command: SheriffElectionCommand;
+        readonly execute: (actionKey: string) => Promise<void>;
+      }
+    | { readonly kind: 'open'; readonly onPress: () => void };
   /** Asked before `execute`; the surface showing the action presents it. */
   readonly confirmation?: RoomActionConfirmation;
   readonly standing: RoomPlayerStanding;
@@ -56,21 +63,23 @@ interface SheriffElectionAction {
 
 function createCommandButton(
   action: SheriffElectionAction,
-  model: SheriffElectionPanelModel,
   isAudioLocked: boolean,
 ): RoomPlayerAction {
-  // A command key is busy while its own command is in flight; the ballot opener submits nothing,
-  // so it reads the flight under its own key and is only ever held by another command.
-  const key = action.command === null ? action.key : sheriffActionKey(action.command);
-  const whenIdle: RoomCommandIdleState = isAudioLocked
+  // A command key submits under its command's action key (busy while that command runs, held while
+  // another does); the ballot opener only opens the ballot, whose keys submit the vote.
+  const { press: declared } = action;
+  const press: RoomKeyPress = isAudioLocked
     ? { kind: 'blocked', reason: AUDIO_PLAYBACK_LOCK_REASON }
-    : {
-        kind: 'ready',
-        onPress: (actionKey) => {
-          void action.execute(actionKey);
-        },
-      };
-  const state = resolveCommandActionState({ key, ...model.flight, whenIdle });
+    : declared.kind === 'open'
+      ? declared
+      : {
+          kind: 'submit',
+          submit: commandSubmitKey(
+            sheriffActionKey(declared.command),
+            action.label,
+            declared.execute,
+          ),
+        };
   return {
     key: action.key,
     label: action.label,
@@ -81,7 +90,7 @@ function createCommandButton(
     standing: action.standing,
     ...(action.key === SHERIFF_OPEN_VOTE_KEY ? { opensDialog: true } : {}),
     ...(action.confirmation === undefined ? {} : { confirmation: action.confirmation }),
-    state,
+    press,
   };
 }
 
@@ -98,10 +107,9 @@ function getPersonalAction(input: SheriffElectionPlayerActionsInput): SheriffEle
       key: 'sheriff-register',
       label: '报名上警',
       testID: TESTIDS.sheriffRegisterButton,
-      command: { kind: 'register' },
       confirmation: { title: '报名上警？' },
       standing: 'emphasized',
-      execute: election.register,
+      press: { kind: 'submit', command: { kind: 'register' }, execute: election.register },
     };
   }
   if (election.view.canCancelRegistration) {
@@ -109,10 +117,13 @@ function getPersonalAction(input: SheriffElectionPlayerActionsInput): SheriffEle
       key: 'sheriff-cancel-registration',
       label: '撤回报名',
       testID: TESTIDS.sheriffCancelRegistrationButton,
-      command: { kind: 'cancelRegistration' },
       confirmation: { title: '撤回报名？' },
       standing: 'available',
-      execute: election.cancelRegistration,
+      press: {
+        kind: 'submit',
+        command: { kind: 'cancelRegistration' },
+        execute: election.cancelRegistration,
+      },
     };
   }
   if (election.view.canWithdraw) {
@@ -120,10 +131,9 @@ function getPersonalAction(input: SheriffElectionPlayerActionsInput): SheriffEle
       key: 'sheriff-withdraw',
       label: '退水',
       testID: TESTIDS.sheriffWithdrawButton,
-      command: { kind: 'withdraw' },
       confirmation: { title: '退水？', body: '退水后将退出本次警长竞选。' },
       standing: 'available',
-      execute: election.withdraw,
+      press: { kind: 'submit', command: { kind: 'withdraw' }, execute: election.withdraw },
     };
   }
   if (election.view.canVote) {
@@ -131,9 +141,8 @@ function getPersonalAction(input: SheriffElectionPlayerActionsInput): SheriffEle
       key: SHERIFF_OPEN_VOTE_KEY,
       label: getSheriffVoteButtonLabel(election),
       testID: TESTIDS.sheriffOpenVoteButton,
-      command: null,
       standing: election.view.myBallot?.kind === 'notSubmitted' ? 'awaited' : 'available',
-      execute: input.openVote,
+      press: { kind: 'open', onPress: input.openVote },
     };
   }
   return null;
@@ -195,13 +204,7 @@ export function createSheriffElectionPlayerActions(
   const primary =
     personalAction === null
       ? []
-      : [
-          createCommandButton(
-            personalAction,
-            input.election,
-            isAudioPlaybackLocked(input.isAudioPlaying),
-          ),
-        ];
+      : [createCommandButton(personalAction, isAudioPlaybackLocked(input.isAudioPlaying))];
   // The election's details are the table's record: a lookup once a round has settled.
   const details = buildSheriffDetailsAction(input.election, input.openDetails);
   return {

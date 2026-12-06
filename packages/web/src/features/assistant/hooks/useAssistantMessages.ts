@@ -21,8 +21,8 @@ import { newRequestId } from '@game-judge/game-engine/platform/identifiers';
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { useEffect, useRef, useState } from 'react';
 
-import type { KeyPress } from '@/components/keyPress';
-import { useKeyGroup } from '@/components/useKeyGroup';
+import { type KeyGroup, useKeyGroup } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import {
   type AssistantMessage,
   type PendingAssistantReply,
@@ -76,11 +76,15 @@ export interface UseAssistantMessagesReturn {
   /** Sends the typed text as the 发送 key's ask; resolves when it settles. */
   readonly handleSend: () => Promise<void>;
   /**
-   * A window key bound to the window's key group (`useKeyGroup`): busy while its own ask runs,
-   * held while another key's ask or an ask from outside the window runs. The ask presents every
-   * failure itself (toast + log).
+   * The window's key group: the window renders its keys under it (`KeyGroupProvider`). An ask from
+   * outside the window holds every key.
    */
-  readonly keyOf: (key: AssistantWindowKey) => KeyPress;
+  readonly keys: KeyGroup;
+  /**
+   * A window submit key of `keys`: busy while its own ask runs, held while another key's ask or an
+   * ask from outside the window runs. The ask presents every failure itself (toast + log).
+   */
+  readonly keyOf: (key: AssistantWindowKey) => SubmitKey;
   /** Send a game ask from outside the window; the bubble shows `displayText`, with no history. */
   readonly sendAsk: (ask: { readonly kind: string }, displayText: string) => void;
   readonly handleClearHistory: () => void;
@@ -115,7 +119,7 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
   const [cooldownRemaining, setCooldownRemaining] = useState(0);
   // The window's keys are one key group; an ask from outside the window (no key) holds them all.
   const [isBridgeAsking, setIsBridgeAsking] = useState(false);
-  const keys = useKeyGroup<AssistantWindowKey>('小助手', { heldBy: isBridgeAsking });
+  const keys = useKeyGroup('小助手', { heldBy: isBridgeAsking });
 
   const abortControllerRef = useRef<AbortController | null>(null);
   // The ask in flight from any source: it keeps a window key and an ask from outside the window
@@ -436,10 +440,11 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
     isLoading: pendingReply !== null,
     cooldownRemaining,
     handleSend,
+    keys,
     keyOf: (key) =>
       key === 'send'
-        ? keys.key(key, '发送', handleSend)
-        : keys.key(key, '快捷提问', () => sendChat(key.slice('quick:'.length), key)),
+        ? { key, label: '发送', action: handleSend }
+        : { key, label: '快捷提问', action: () => sendChat(key.slice('quick:'.length), key) },
     sendAsk: (ask, displayText) => void sendAsk(ask, displayText, false, 'bridge'),
     handleClearHistory,
   };

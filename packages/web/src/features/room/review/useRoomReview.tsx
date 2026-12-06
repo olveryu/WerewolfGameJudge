@@ -20,7 +20,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 
-import { type KeyGroup, useKeyGroup } from '@/components/useKeyGroup';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 
 import { viewConfirmation } from '../model/RoomAction';
 import type { RoomViewer } from '../model/RoomViewer';
@@ -85,8 +85,6 @@ function findFailedImagePage(
   return index < 0 ? null : index;
 }
 
-type ReviewShareKey = 'all' | 'page';
-
 function resolveShareControls(input: {
   readonly pageIndex: number;
   readonly allPages: readonly number[];
@@ -94,10 +92,9 @@ function resolveShareControls(input: {
   readonly failedImagePage: number | null;
   readonly readiness: RoomReviewExportReadiness | null;
   readonly exporter: RoomReviewExport;
-  readonly keys: KeyGroup<ReviewShareKey>;
   readonly pageCount: number;
 }): RoomReviewShareControls {
-  const { pageIndex, allPages, sharing, failedImagePage, readiness, exporter, keys } = input;
+  const { pageIndex, allPages, sharing, failedImagePage, readiness, exporter } = input;
   if (!sharing.isAllowed) return { kind: 'denied', reason: sharing.reason };
   if (!exporter.isSharing && failedImagePage !== null) {
     return {
@@ -122,10 +119,10 @@ function resolveShareControls(input: {
     kind: 'available',
     // exporter.share presents its own failures and never rejects (a rejection is a bug, logged
     // by the group).
-    shareAllKey: keys.key('all', '保存／分享全部', () => exporter.share(allPages)),
+    shareAllKey: { key: 'all', label: '保存／分享全部', action: () => exporter.share(allPages) },
     sharePageKey:
       allPages.length > 1
-        ? keys.key('page', '仅分享本页', () => exporter.share([pageIndex]))
+        ? { key: 'page', label: '仅分享本页', action: () => exporter.share([pageIndex]) }
         : null,
     preparing,
     status:
@@ -215,7 +212,7 @@ export function useRoomReview<TState>(input: UseRoomReviewInput<TState>): RoomRe
       : null;
   // The share keys own their presses; a share no key started (shareAll) or a background capture
   // holds them.
-  const shareKeys = useKeyGroup<ReviewShareKey>('复盘分享', {
+  const shareKeys = useKeyGroup('复盘分享', {
     heldBy: exporter.isSharing || readiness?.kind === 'idle' || readiness?.kind === 'capturing',
   });
   const shareControls =
@@ -228,7 +225,6 @@ export function useRoomReview<TState>(input: UseRoomReviewInput<TState>): RoomRe
           failedImagePage,
           readiness,
           exporter,
-          keys: shareKeys,
           pageCount: document.pages.length,
         });
   const readinessKind = readiness?.kind ?? null;
@@ -259,21 +255,23 @@ export function useRoomReview<TState>(input: UseRoomReviewInput<TState>): RoomRe
 
   const overlay = (
     <ReviewAssetStoreContext.Provider value={assetStore}>
-      <RoomReviewDialog
-        view={
-          document !== null && openPageIndex !== null && shareControls !== null
-            ? { document, pageIndex: openPageIndex, shareControls }
-            : null
-        }
-        onPageChange={(pageIndex) => {
-          const page = document?.pages[pageIndex];
-          if (page === undefined) throw new Error(`[FAIL-FAST] Review has no page ${pageIndex}`);
-          setOpenState((previous) =>
-            previous === null ? null : { ...previous, pageKey: page.key },
-          );
-        }}
-        onClose={() => setOpenState(null)}
-      />
+      <KeyGroupProvider group={shareKeys}>
+        <RoomReviewDialog
+          view={
+            document !== null && openPageIndex !== null && shareControls !== null
+              ? { document, pageIndex: openPageIndex, shareControls }
+              : null
+          }
+          onPageChange={(pageIndex) => {
+            const page = document?.pages[pageIndex];
+            if (page === undefined) throw new Error(`[FAIL-FAST] Review has no page ${pageIndex}`);
+            setOpenState((previous) =>
+              previous === null ? null : { ...previous, pageKey: page.key },
+            );
+          }}
+          onClose={() => setOpenState(null)}
+        />
+      </KeyGroupProvider>
       {exporter.stageRequest !== null && (
         <RoomReviewExportStage
           key={exporter.stageRequest.id}

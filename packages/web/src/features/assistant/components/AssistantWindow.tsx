@@ -14,6 +14,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { AppDialog } from '@/components/AppDialog';
 import { Chip } from '@/components/Chip';
 import { IconButton } from '@/components/IconButton';
+import { KeyGroupProvider } from '@/components/keyGroup';
 import { Spinner } from '@/components/Spinner';
 import { TextArea } from '@/components/TextArea';
 import { useAssistant } from '@/features/assistant/hooks/useAssistant';
@@ -96,7 +97,8 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
   // Sending clears the text and starts the cooldown; while its own ask runs the key stays busy
   // (focus kept), so those conditions apply only to a key that is not running.
   const isSendUnavailable =
-    !sendKey.loading && (!chat.inputText.trim() || chat.cooldownRemaining > 0);
+    chat.keys.flight.pendingKey !== sendKey.key &&
+    (!chat.inputText.trim() || chat.cooldownRemaining > 0);
 
   const renderSendContent = () => {
     // Loading disables the key, so the spinner draws on the disabled face, not the primary fill.
@@ -119,109 +121,115 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
         <AssistantBubbleFab drag={chat.bubble} />
       </div>
 
-      <AppDialog.Root
-        open={chat.isOpen}
-        onOpenChange={(details) => {
-          if (!details.open) chat.close();
-        }}
-        lazyMount
-        unmountOnExit
-      >
-        <AppDialog.Portal>
-          <AppDialog.Backdrop tone="light" />
-          <AppDialog.Positioner
-            className="assistant-positioner"
-            style={{ '--assistant-keyboard-height': `${chat.keyboardHeight}px` }}
-          >
-            <AppDialog.Content className="assistant-window">
-              <header className="assistant-header">
-                <AppDialog.Title className="assistant-title">{assistant.title}</AppDialog.Title>
-                <div className="assistant-header-buttons">
-                  <IconButton
-                    label="清除聊天记录"
-                    icon={<IconTrashOutline aria-hidden />}
-                    onClick={chat.handleClearHistory}
-                  />
-                  <IconButton label="关闭" icon={<IconClose aria-hidden />} onClick={chat.close} />
-                </div>
-              </header>
-
-              <div className="assistant-messages-wrapper">
-                <div
-                  ref={attachList}
-                  className="assistant-messages"
-                  role="log"
-                  aria-label="聊天记录"
-                  aria-busy={chat.isLoading}
-                  onScroll={handleScroll}
-                >
-                  {messages.length === 0 ? (
-                    <p className="assistant-empty">
-                      <IconHandLeftOutline aria-hidden /> 你好！我是{assistant.title}
-                      <br />
-                      {assistant.greeting}
-                    </p>
-                  ) : (
-                    shownMessages.map((message) => (
-                      <MessageBubble
-                        key={message.id}
-                        message={message}
-                        isStreaming={message.id === pendingReply?.id}
-                      />
-                    ))
-                  )}
-                  {pendingReply?.content === '' && <TypingIndicator />}
-                </div>
-
-                {showScrollButton && (
-                  <span className="assistant-scroll-bottom">
+      <KeyGroupProvider group={chat.keys}>
+        <AppDialog.Root
+          open={chat.isOpen}
+          onOpenChange={(details) => {
+            if (!details.open) chat.close();
+          }}
+          lazyMount
+          unmountOnExit
+        >
+          <AppDialog.Portal>
+            <AppDialog.Backdrop tone="light" />
+            <AppDialog.Positioner
+              className="assistant-positioner"
+              style={{ '--assistant-keyboard-height': `${chat.keyboardHeight}px` }}
+            >
+              <AppDialog.Content className="assistant-window">
+                <header className="assistant-header">
+                  <AppDialog.Title className="assistant-title">{assistant.title}</AppDialog.Title>
+                  <div className="assistant-header-buttons">
                     <IconButton
-                      size="sm"
-                      label="滚动到底部"
-                      icon={<IconArrowDown aria-hidden />}
-                      onClick={() =>
-                        listRef.current?.scrollTo({
-                          top: listRef.current.scrollHeight,
-                          behavior: 'smooth',
-                        })
-                      }
+                      label="清除聊天记录"
+                      icon={<IconTrashOutline aria-hidden />}
+                      onClick={chat.handleClearHistory}
                     />
-                  </span>
-                )}
-              </div>
+                    <IconButton
+                      label="关闭"
+                      icon={<IconClose aria-hidden />}
+                      onClick={chat.close}
+                    />
+                  </div>
+                </header>
 
-              <div className="assistant-quick-questions">
-                {chat.contextQuestions.slice(0, MAX_QUICK_QUESTIONS).map((question) => (
-                  <Chip key={question} {...chat.keyOf(`quick:${question}`)}>
-                    <span className="assistant-quick-question-text">{question}</span>
-                  </Chip>
-                ))}
-              </div>
+                <div className="assistant-messages-wrapper">
+                  <div
+                    ref={attachList}
+                    className="assistant-messages"
+                    role="log"
+                    aria-label="聊天记录"
+                    aria-busy={chat.isLoading}
+                    onScroll={handleScroll}
+                  >
+                    {messages.length === 0 ? (
+                      <p className="assistant-empty">
+                        <IconHandLeftOutline aria-hidden /> 你好！我是{assistant.title}
+                        <br />
+                        {assistant.greeting}
+                      </p>
+                    ) : (
+                      shownMessages.map((message) => (
+                        <MessageBubble
+                          key={message.id}
+                          message={message}
+                          isStreaming={message.id === pendingReply?.id}
+                        />
+                      ))
+                    )}
+                    {pendingReply?.content === '' && <TypingIndicator />}
+                  </div>
 
-              <div className="assistant-input-row">
-                <TextArea
-                  height="auto-capped"
-                  placeholder="输入消息"
-                  aria-label="输入消息"
-                  value={chat.inputText}
-                  onChange={(event) => chat.setInputText(event.target.value)}
-                  maxLength={ASSISTANT_MAX_CHAT_TEXT_LENGTH}
-                  rows={1}
-                  disabled={chat.isLoading}
-                />
-                <IconButton
-                  variant="primary"
-                  size="sm"
-                  label="发送"
-                  icon={renderSendContent()}
-                  {...sendKey}
-                  disabled={isSendUnavailable || sendKey.disabled}
-                />
-              </div>
-            </AppDialog.Content>
-          </AppDialog.Positioner>
-        </AppDialog.Portal>
-      </AppDialog.Root>
+                  {showScrollButton && (
+                    <span className="assistant-scroll-bottom">
+                      <IconButton
+                        size="sm"
+                        label="滚动到底部"
+                        icon={<IconArrowDown aria-hidden />}
+                        onClick={() =>
+                          listRef.current?.scrollTo({
+                            top: listRef.current.scrollHeight,
+                            behavior: 'smooth',
+                          })
+                        }
+                      />
+                    </span>
+                  )}
+                </div>
+
+                <div className="assistant-quick-questions">
+                  {chat.contextQuestions.slice(0, MAX_QUICK_QUESTIONS).map((question) => (
+                    <Chip key={question} submit={chat.keyOf(`quick:${question}`)}>
+                      <span className="assistant-quick-question-text">{question}</span>
+                    </Chip>
+                  ))}
+                </div>
+
+                <div className="assistant-input-row">
+                  <TextArea
+                    height="auto-capped"
+                    placeholder="输入消息"
+                    aria-label="输入消息"
+                    value={chat.inputText}
+                    onChange={(event) => chat.setInputText(event.target.value)}
+                    maxLength={ASSISTANT_MAX_CHAT_TEXT_LENGTH}
+                    rows={1}
+                    disabled={chat.isLoading}
+                  />
+                  <IconButton
+                    variant="primary"
+                    size="sm"
+                    label="发送"
+                    icon={renderSendContent()}
+                    submit={sendKey}
+                    disabled={isSendUnavailable}
+                  />
+                </div>
+              </AppDialog.Content>
+            </AppDialog.Positioner>
+          </AppDialog.Portal>
+        </AppDialog.Root>
+      </KeyGroupProvider>
     </>
   );
 }

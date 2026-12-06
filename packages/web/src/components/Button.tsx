@@ -3,7 +3,7 @@ import './Button.css';
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import { Link } from 'react-router';
 
-import { busyKeyAttributes } from './keyPress';
+import { type KeyPressProps, useKeyPressAttributes } from './keyGroup';
 
 /**
  * `danger-outline`: the entry to a destructive step that a decision card then confirms (reject,
@@ -24,7 +24,7 @@ type ButtonVariant =
 
 export interface ButtonBaseProps extends Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
-  'className' | 'style' | 'aria-pressed'
+  'className' | 'style' | 'aria-pressed' | 'onClick'
 > {
   ref?: Ref<HTMLButtonElement>;
   /** `xs`: the compact key of dense item grids (caption-small text on the `sm` height). */
@@ -36,13 +36,6 @@ export interface ButtonBaseProps extends Omit<
    * width. `dense` is for the narrowest cells: caption text on one line, the tightest padding.
    */
   cell?: 'regular' | 'dense';
-  /**
-   * The key's command is in flight: it reads as busy and unavailable (the disabled look) and
-   * swallows presses, but stays focusable, so focus and the screen-reader position survive the
-   * wait. A key that stays pressable while something else is busy (the room menu) passes
-   * `aria-busy` alone instead.
-   */
-  loading?: boolean;
 }
 
 /**
@@ -50,6 +43,7 @@ export interface ButtonBaseProps extends Omit<
  * variant has a pressed look (Button.css), so the type admits `pressed` on it alone.
  */
 type ButtonProps = ButtonBaseProps &
+  KeyPressProps<ButtonHTMLAttributes<HTMLButtonElement>['onClick']> &
   (
     | { variant?: Exclude<ButtonVariant, 'secondary'>; pressed?: never }
     | { variant: 'secondary'; pressed?: boolean }
@@ -65,7 +59,8 @@ export function Button({
   size = 'md',
   fullWidth = false,
   cell,
-  loading = false,
+  submit,
+  look,
   pressed,
   disabled,
   type = 'button',
@@ -75,7 +70,17 @@ export function Button({
   children,
   ...rest
 }: ButtonProps) {
-  const busy = busyKeyAttributes({ loading, onClick, ariaBusy, ariaDisabled });
+  // A submit key's busy look keeps focus (never native `disabled`, which would drop it to the
+  // body mid-command); its held look is natively disabled (keyPress.ts).
+  const press = useKeyPressAttributes({
+    submit,
+    look,
+    onClick,
+    viaForm: type === 'submit',
+    disabled,
+    ariaBusy,
+    ariaDisabled,
+  });
   return (
     <button
       {...rest}
@@ -86,11 +91,10 @@ export function Button({
       data-full-width={fullWidth || undefined}
       data-cell={cell}
       aria-pressed={pressed}
-      disabled={disabled}
-      // Busy, not disabled: a native `disabled` would drop focus mid-command (keyPress.ts).
-      aria-busy={busy.ariaBusy}
-      aria-disabled={busy.ariaDisabled}
-      onClick={busy.onClick}
+      disabled={press.disabled}
+      aria-busy={press.ariaBusy}
+      aria-disabled={press.ariaDisabled}
+      onClick={press.onClick}
     >
       {children}
     </button>

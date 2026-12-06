@@ -6,7 +6,7 @@
  */
 import type { AvalonQuestHistoryView } from '@game-judge/game-engine/games/avalon/public';
 
-import type { KeyPress } from '@/components/keyPress';
+import type { SubmitKey } from '@/components/keyPress';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
 
@@ -28,7 +28,7 @@ export function AvalonQuestResultPanel({
   readonly isOverdue: boolean;
   readonly isHost: boolean;
   /** The host's overdue-settle retry key (a room command key). */
-  readonly retryKey: KeyPress;
+  readonly retryKey: SubmitKey;
 }) {
   const shown = useOverlayContent(entry);
   if (shown.content === null) return null;

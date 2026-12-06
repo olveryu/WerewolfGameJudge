@@ -1,6 +1,6 @@
 /**
- * The action keys Story Relay's keys submit their room commands with: the room submission reports
- * the in-flight one, so `commandKeyPress` draws that key busy and holds the rest.
+ * The action keys Story Relay's keys submit their room commands with (`commandSubmitKey`): the room's
+ * key group names the in-flight one, so that key draws busy and the rest held (keyPress.ts).
  */
 export const STORY_RELAY_ACTION_KEYS = {
   taskReady: 'storyrelay-task-ready',

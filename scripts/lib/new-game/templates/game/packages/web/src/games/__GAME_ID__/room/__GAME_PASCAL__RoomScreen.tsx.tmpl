@@ -38,7 +38,7 @@ import { StageSettleRescue } from '@/features/room/components/StageSettleRescue'
 //#end
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 //#cap stageDeadline
-import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 //#end
 //#cap stageDeadline
 import { formatCountdownSeconds } from '@/features/room/model/formatCountdown';
@@ -333,7 +333,7 @@ function __GAME_PASCAL__StageDeadlineControls({
         isOverdue={screen.isOverdue}
         isHost={screen.isHost}
         // Host rescue: re-run this phase's settle; overdue detection lives in the shared hook.
-        retryKey={commandKeyPress(screen, __GAME_UPPER___RETRY_SETTLE_ACTION_KEY, (actionKey) =>
+        retryKey={commandSubmitKey(__GAME_UPPER___RETRY_SETTLE_ACTION_KEY, '重新推进', (actionKey) =>
           screen.submit('重新推进', { type: '__GAME_ID__.phase.retrySettle' }, { actionKey }),
         )}
         waitingLabel="等待推进…"

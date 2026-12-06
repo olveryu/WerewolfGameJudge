@@ -3,8 +3,8 @@
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { useCallback, useReducer } from 'react';
 
-import type { KeyPress } from '@/components/keyPress';
-import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import type { SubmitKey } from '@/components/keyPress';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import type { RoomProfileTarget } from '@/features/room/model/RoomCapabilities';
 import { getRoomOccupantUserId } from '@/features/room/model/RoomOccupant';
 import type { DispatchOutcome } from '@/platform/realtime/types';
@@ -27,12 +27,10 @@ interface UseRoomProfileControllerParams<TState extends BaseGameState<string>> {
 export interface RoomProfileSelection {
   readonly target: RoomProfileTarget;
   readonly isSelf: boolean;
-  /** 移出 (someone else's numbered seat) as a room command key; null for a self or seatless target. */
-  readonly kickKey: KeyPress | null;
-  /** 离座 (the viewer's own numbered seat) as a room command key; null otherwise. */
-  readonly leaveKey: KeyPress | null;
-  /** The card's seat action is in flight: the card stays open and holds until it settles. */
-  readonly isHeld: boolean;
+  /** 移出 (someone else's numbered seat) as a room submit key; null for a self or seatless target. */
+  readonly kickKey: SubmitKey | null;
+  /** 离座 (the viewer's own numbered seat) as a room submit key; null otherwise. */
+  readonly leaveKey: SubmitKey | null;
 }
 
 export interface RoomProfileController {
@@ -100,18 +98,18 @@ export function useRoomProfileController<TState extends BaseGameState<string>>({
     [myUserId, state],
   );
 
-  // The card's own seat action is in flight: the card holds until it settles.
-  const isHeld =
-    submission.pendingActionKey === ROOM_PROFILE_ACTION_KEYS.kick ||
-    submission.pendingActionKey === ROOM_PROFILE_ACTION_KEYS.leave;
-
+  const { running } = submission.commands;
   const close = useCallback(() => {
     if (state.kind !== 'open') {
       throw new Error(`Cannot close a room profile while the controller is ${state.kind}`);
     }
-    if (isHeld) throw new Error('Cannot close a room profile while its seat action is in flight');
+    // The card holds while its own seat action runs (PlayerProfileCard reads it from the group).
+    const inFlight = running()?.key;
+    if (inFlight === ROOM_PROFILE_ACTION_KEYS.kick || inFlight === ROOM_PROFILE_ACTION_KEYS.leave) {
+      throw new Error('Cannot close a room profile while its seat action is in flight');
+    }
     dispatch({ kind: 'CLOSE' });
-  }, [isHeld, state.kind]);
+  }, [running, state.kind]);
 
   const target = state.kind === 'idle' ? null : state.target;
   const isSelf = target !== null && getRoomOccupantUserId(target.occupant) === myUserId;
@@ -123,7 +121,7 @@ export function useRoomProfileController<TState extends BaseGameState<string>>({
   const kickKey =
     target === null || target.seat === null || isSelf
       ? null
-      : commandKeyPress(submission, ROOM_PROFILE_ACTION_KEYS.kick, (actionKey) => {
+      : commandSubmitKey(ROOM_PROFILE_ACTION_KEYS.kick, '移出', (actionKey) => {
           if (kickSeat === undefined) throw new Error('Seat kick is not configured');
           const seat = target.seat;
           return submission
@@ -133,12 +131,13 @@ export function useRoomProfileController<TState extends BaseGameState<string>>({
   const leaveKey =
     target === null || target.seat === null || !isSelf
       ? null
-      : commandKeyPress(submission, ROOM_PROFILE_ACTION_KEYS.leave, (actionKey) => {
+      : commandSubmitKey(ROOM_PROFILE_ACTION_KEYS.leave, '离座', (actionKey) => {
           if (leaveSeat === undefined) throw new Error('Seat leave is not configured');
           return submission.submit('离座', leaveSeat, { actionKey }).then(closeOnSuccess);
         });
 
-  // The capabilities' executions (RoomCapabilities.canKickSeat / canLeaveSeat) press the card's key.
+  // The capabilities' executions (RoomCapabilities.canKickSeat / canLeaveSeat) run the card key's
+  // work; the card's key (createRoomProfileCardModel) presses through them.
   const kick = (seat: number) => {
     if (target === null) throw new Error('Cannot kick from a room profile when none is open');
     if (target.seat !== seat) {
@@ -146,7 +145,7 @@ export function useRoomProfileController<TState extends BaseGameState<string>>({
     }
     if (kickKey === null)
       throw new Error('Cannot kick the current user through the profile controller');
-    kickKey.onClick();
+    void kickKey.action();
   };
 
   const leaveSelf = () => {
@@ -154,11 +153,11 @@ export function useRoomProfileController<TState extends BaseGameState<string>>({
       throw new Error('Cannot leave a seat from a room profile when none is open');
     if (!isSelf) throw new Error(`Profile target at seat ${target.seat} is not the current user`);
     if (leaveKey === null) throw new Error('Cannot leave a numbered seat from a seatless profile');
-    leaveKey.onClick();
+    void leaveKey.action();
   };
 
   const selection: RoomProfileSelection | null =
-    target === null ? null : { target, isSelf, kickKey, leaveKey, isHeld };
+    target === null ? null : { target, isSelf, kickKey, leaveKey };
 
   return { selection, open, close, kick, leaveSelf };
 }

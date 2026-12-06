@@ -18,9 +18,10 @@ import { useState } from 'react';
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { GameSettingsSummary } from '@/components/GameSettings';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import { PanelDialog } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { useKeyGroup } from '@/components/useKeyGroup';
 import { GameConfigForm } from '@/features/room/config/GameConfigForm';
 import { setRememberedGameConfigField } from '@/features/settings/rememberedGameConfigs';
 import { isExpectedStorageError } from '@/features/settings/services/userSettingsStorage';
@@ -73,8 +74,12 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
     setRules(next);
     onRulesChange(next);
   };
-  const keys = useKeyGroup<'submit'>('游戏规则');
-  const submitKey = keys.key('submit', isEditMode ? '保存配置' : '创建房间', submit);
+  const keys = useKeyGroup('游戏规则');
+  const submitKey: SubmitKey = {
+    key: 'submit',
+    label: isEditMode ? '保存配置' : '创建房间',
+    action: submit,
+  };
 
   const applyRule = (key: keyof WerewolfRules, value: ConfigFieldValue) => {
     if (typeof value !== 'boolean') {
@@ -97,7 +102,7 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
   };
 
   const fields = (
-    <DraftFieldset label="规则设置" held={keys.held}>
+    <DraftFieldset label="规则设置">
       <GameConfigForm
         gameType="werewolf"
         schema={WEREWOLF_RULES_SCHEMA}
@@ -120,8 +125,8 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
       <Button
         size="lg"
         fullWidth
-        {...submitKey}
-        disabled={!isEditAvailable || submitKey.disabled}
+        submit={submitKey}
+        disabled={!isEditAvailable}
         data-testid={TESTIDS.gameRulesSubmitButton}
       >
         {isEditMode ? '保存配置' : '创建房间'}
@@ -130,24 +135,28 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
   );
   if (dialog !== undefined) {
     return (
-      <PanelDialog
-        open={dialog.open}
-        title="游戏规则"
-        // Leaving mid-save would drop the save's outcome: no close key and no Escape until it settles.
-        onClose={keys.held ? null : dialog.onBack}
-        onExitComplete={dialog.onExitComplete}
-        dismissOnEscape
-        footer={submitControl}
-      >
-        {fields}
-      </PanelDialog>
+      <KeyGroupProvider group={keys}>
+        <PanelDialog
+          open={dialog.open}
+          title="游戏规则"
+          // Leaving mid-save would drop the save's outcome: no close key and no Escape until it settles.
+          onClose={keys.flight.inFlight ? null : dialog.onBack}
+          onExitComplete={dialog.onExitComplete}
+          dismissOnEscape
+          footer={submitControl}
+        >
+          {fields}
+        </PanelDialog>
+      </KeyGroupProvider>
     );
   }
   return (
-    <div className="game-config-page" data-testid={TESTIDS.gameRulesScreenRoot}>
-      <ScreenHeader title="游戏规则" />
-      <main className="game-config-body">{fields}</main>
-      <footer className="game-config-footer">{submitControl}</footer>
-    </div>
+    <KeyGroupProvider group={keys}>
+      <div className="game-config-page" data-testid={TESTIDS.gameRulesScreenRoot}>
+        <ScreenHeader title="游戏规则" />
+        <main className="game-config-body">{fields}</main>
+        <footer className="game-config-footer">{submitControl}</footer>
+      </div>
+    </KeyGroupProvider>
   );
 }

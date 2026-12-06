@@ -8,9 +8,9 @@ import { useQuery } from '@tanstack/react-query';
 import { Suspense, useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams, useRouteError } from 'react-router';
 
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { PanelDialog } from '@/components/PanelDialog';
-import { useKeyGroup } from '@/components/useKeyGroup';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { useServices } from '@/contexts/ServiceContext';
 import { RequireUser } from '@/features/auth/RequireUser';
@@ -114,7 +114,7 @@ function RoomMetadataResolver({ roomCode, userId }: { roomCode: string; userId: 
     gcTime: 0,
   });
   const goHome = () => exitRoomFlow(navigate);
-  const keys = useKeyGroup<'retry'>('房间加载');
+  const keys = useKeyGroup('房间加载');
 
   if (query.isPending) return <LoadingScreen message="正在查找房间" />;
   if (query.isError) {
@@ -123,11 +123,15 @@ function RoomMetadataResolver({ roomCode, userId }: { roomCode: string; userId: 
         ? '暂不支持该游戏类型'
         : '房间加载失败，请重试';
     return (
-      <LoadingScreen
-        error={message}
-        retryKey={keys.key('retry', '重试加载房间', () => query.refetch())}
-        onBack={goHome}
-      />
+      <KeyGroupProvider group={keys}>
+        <LoadingScreen
+          error={message}
+          retryKey={{
+            submit: { key: 'retry', label: '重试加载房间', action: () => query.refetch() },
+          }}
+          onBack={goHome}
+        />
+      </KeyGroupProvider>
     );
   }
   if (query.data === null) return <LoadingScreen error="房间不存在" onBack={goHome} />;

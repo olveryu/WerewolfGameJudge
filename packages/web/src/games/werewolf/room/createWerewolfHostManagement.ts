@@ -24,7 +24,6 @@ import {
   hostActionTask,
   hostMessageTask,
   hostMovesTask,
-  type RoomCommandFlight,
   type RoomHostActionDescriptor,
   type RoomHostPress,
   seatShortageReason,
@@ -69,8 +68,6 @@ interface WerewolfHostManagementInput {
   readonly viewedCount: number;
   readonly totalSeats: number;
   readonly isAudioPlaying: boolean;
-  /** The room's command in flight: every host command key reads it (busy / blocked / idle). */
-  readonly flight: RoomCommandFlight;
   readonly mvpSeat: number | null;
   readonly onSelectMvp: () => void;
   readonly canMarkAllBotsViewed: boolean;
@@ -81,22 +78,26 @@ interface WerewolfHostManagementInput {
   >;
   readonly sheriffElection: SheriffElectionPanelModel | null;
   /** Submits `action` under the host key's `actionKey` (the builder hands it over). */
-  readonly onHostControl: (action: WerewolfHostControlAction, actionKey: string) => void;
+  readonly onHostControl: (
+    action: WerewolfHostControlAction,
+    actionKey: string,
+  ) => Promise<unknown>;
   readonly hostControlConfirmations: Readonly<
     Record<WerewolfHostControlAction, RoomActionConfirmation>
   >;
-  readonly onMarkAllBotsViewed: (actionKey: string) => void;
+  readonly onMarkAllBotsViewed: (actionKey: string) => Promise<unknown>;
   /** Submits under the `actionKey` the host key hands it. */
-  readonly onMarkAllBotsGroupConfirmed: (actionKey: string) => void;
+  readonly onMarkAllBotsGroupConfirmed: (actionKey: string) => Promise<unknown>;
   readonly onMusicSettings: () => void;
   /** Opens the seat picker that grants seats access to the review. */
   readonly onGrantReviewAccess: () => void;
   /**
-   * Shows last night's info; its acknowledgement confirms it under the `actionKey` the view key
-   * hands it, so that key is busy while the confirmation runs.
+   * Shows last night's info; until it is confirmed, its acknowledgement confirms it under the
+   * `actionKey` the key hands it (resolving when the confirmation settles), so that key is busy
+   * while the confirmation runs.
    */
-  readonly onLastNightInfo: (actionKey: string) => void;
-  readonly onLastNightDeaths: (actionKey: string) => void;
+  readonly onLastNightInfo: (actionKey: string) => Promise<unknown>;
+  readonly onLastNightDeaths: (actionKey: string) => Promise<unknown>;
   readonly announcements: readonly WerewolfDaytimeAnnouncement[];
   readonly onAnnouncement: (announcement: WerewolfDaytimeAnnouncement) => void;
 }
@@ -117,9 +118,7 @@ export function createSheriffAdvanceAction(
         ? { title: '结束报名？', body: '结束后，未报名的玩家不能再参选。' }
         : { title: '结束发言？', body: '确认后将推进警长竞选。' },
   };
-  return buildCommandHostAction(descriptor, election.flight, (actionKey) => {
-    void election.advance(actionKey);
-  });
+  return buildCommandHostAction(descriptor, election.advance);
 }
 
 /** The host's key that ends the election by self-destruct, offered while candidates speak or vote. */
@@ -145,14 +144,12 @@ export function createSheriffSelfDestructAction(
       confirmLabel: '结束竞选',
     },
   };
-  return buildCommandHostAction(descriptor, election.flight, (actionKey) => {
-    void election.endBySelfDestruct(actionKey);
-  });
+  return buildCommandHostAction(descriptor, election.endBySelfDestruct);
 }
 
 /**
- * 评选 MVP: opens the picker, whose pick submits under this key (WEREWOLF_ACTION_KEYS.selectMvp),
- * so the key reads the room flight like a command key. Once an MVP is chosen it is a record.
+ * 评选 MVP: an open key for the picker, whose confirm key submits under
+ * WEREWOLF_ACTION_KEYS.selectMvp. Once an MVP is chosen it is a record.
  */
 function createSelectMvpAction(input: WerewolfHostManagementInput): RoomHostAction {
   const descriptor: RoomHostActionDescriptor = {
@@ -162,8 +159,8 @@ function createSelectMvpAction(input: WerewolfHostManagementInput): RoomHostActi
     category: 'host',
   };
   return input.mvpSeat === null
-    ? buildCommandHostAction(descriptor, input.flight, input.onSelectMvp)
-    : { ...descriptor, state: { kind: 'blocked', reason: null } };
+    ? buildEnabledHostAction(descriptor, input.onSelectMvp)
+    : { ...descriptor, press: { kind: 'blocked', reason: null } };
 }
 
 function createCurrentFlowActions(input: WerewolfHostManagementInput): RoomHostAction[] {
@@ -180,12 +177,11 @@ function createCurrentFlowActions(input: WerewolfHostManagementInput): RoomHostA
       return [
         buildAssignRolesAction({
           confirmation: input.hostControlConfirmations.prepareToFlip,
-          onPress: (actionKey) => input.onHostControl('prepareToFlip', actionKey),
+          submit: (actionKey) => input.onHostControl('prepareToFlip', actionKey),
           isEnabled: !seatsOpen,
           disabledReason: seatsOpen
             ? seatShortageReason(input.totalSeats, input.seatedCount)
             : null,
-          flight: input.flight,
         }),
       ];
     }
@@ -195,8 +191,7 @@ function createCurrentFlowActions(input: WerewolfHostManagementInput): RoomHostA
         : [
             buildStartGameAction({
               confirmation: input.hostControlConfirmations.startGame,
-              onPress: (actionKey) => input.onHostControl('startGame', actionKey),
-              flight: input.flight,
+              submit: (actionKey) => input.onHostControl('startGame', actionKey),
             }),
           ];
     case GameStatus.Day: {
@@ -214,8 +209,7 @@ function createCurrentFlowActions(input: WerewolfHostManagementInput): RoomHostA
         buildResetToLobbyAction({
           category: 'host',
           confirmation: input.hostControlConfirmations.restart,
-          onPress: (actionKey) => input.onHostControl('restart', actionKey),
-          flight: input.flight,
+          submit: (actionKey) => input.onHostControl('restart', actionKey),
         }),
       ];
     case GameStatus.Assigned: {
@@ -233,10 +227,9 @@ function createCurrentFlowActions(input: WerewolfHostManagementInput): RoomHostA
       return [
         buildStartGameAction({
           confirmation: input.hostControlConfirmations.startGame,
-          onPress: (actionKey) => input.onHostControl('startGame', actionKey),
+          submit: (actionKey) => input.onHostControl('startGame', actionKey),
           isEnabled: beginGate.isEnabled,
           disabledReason: beginGate.disabledReason,
-          flight: input.flight,
         }),
       ];
     }
@@ -357,20 +350,10 @@ function createRoomManagementActions(input: WerewolfHostManagementInput): RoomHo
     );
   }
   if (input.capabilities.canFillBots.isAllowed) {
-    actions.push(
-      buildFillBotsAction({
-        onPress: input.capabilities.canFillBots.execute,
-        flight: input.flight,
-      }),
-    );
+    actions.push(buildFillBotsAction({ submit: input.capabilities.canFillBots.execute }));
   }
   if (input.capabilities.canClearSeats.isAllowed) {
-    actions.push(
-      buildClearSeatsAction({
-        onPress: input.capabilities.canClearSeats.execute,
-        flight: input.flight,
-      }),
-    );
+    actions.push(buildClearSeatsAction({ submit: input.capabilities.canClearSeats.execute }));
   }
   return actions;
 }
@@ -378,7 +361,6 @@ function createRoomManagementActions(input: WerewolfHostManagementInput): RoomHo
 function createToolActions(input: WerewolfHostManagementInput): RoomHostAction[] {
   const actions: RoomHostAction[] = [];
   const canOpenMusicSettings =
-    !input.flight.isSubmitting &&
     !input.isAudioPlaying &&
     (input.roomStatus === GameStatus.Unseated ||
       input.roomStatus === GameStatus.Seated ||
@@ -391,8 +373,7 @@ function createToolActions(input: WerewolfHostManagementInput): RoomHostAction[]
     actions.push(
       buildMarkBotsViewedAction({
         viewedNoun: '身份',
-        onPress: input.onMarkAllBotsViewed,
-        flight: input.flight,
+        submit: input.onMarkAllBotsViewed,
       }),
     );
   }
@@ -407,7 +388,6 @@ function createToolActions(input: WerewolfHostManagementInput): RoomHostAction[]
           testID: TESTIDS.roomMarkBotsConfirmedButton,
           confirmation: { title: '标记机器人已确认？', body: '将为本阶段的机器人确认信息。' },
         },
-        input.flight,
         input.onMarkAllBotsGroupConfirmed,
       ),
     );
@@ -430,12 +410,15 @@ function createPostGameActions(input: WerewolfHostManagementInput): RoomHostActi
   // 先问再看：昨夜信息在竞选还能受影响时提醒一句，终局后这句没有意义。
   const lastNightBody =
     input.roomStatus === GameStatus.Ended ? undefined : '昨夜信息可能影响警长竞选。';
-  // Once last night's info is confirmed, viewing it sends nothing, so the key is a plain view key;
-  // before that, its acknowledgement confirms it on the key (a command key reading the flight).
-  const lastNightPress = (key: string, onPress: (actionKey: string) => void): RoomHostPress =>
+  // Once last night's info is confirmed, viewing it sends nothing, so the key is an open key;
+  // before that, its acknowledgement confirms it on the key (a submit key).
+  const lastNightPress = (
+    key: string,
+    show: (actionKey: string) => Promise<unknown>,
+  ): RoomHostPress =>
     input.panelFlow.lastNightInfoConfirmed
-      ? { kind: 'view', onPress: () => onPress(key) }
-      : { kind: 'command', flight: input.flight, onPress };
+      ? { kind: 'open', onPress: () => void show(key) }
+      : { kind: 'submit', submit: show };
   const announcementActions: RoomHostAction[] =
     input.announcements.length === 0
       ? []
@@ -479,7 +462,7 @@ function createPostGameActions(input: WerewolfHostManagementInput): RoomHostActi
     }),
     input.panelFlow.lastNightInfoConfirmed
       ? buildEnabledHostAction(grantDescriptor, input.onGrantReviewAccess)
-      : { ...grantDescriptor, state: { kind: 'blocked', reason: '请先查看昨夜信息' } },
+      : { ...grantDescriptor, press: { kind: 'blocked', reason: '请先查看昨夜信息' } },
     ...announcementActions,
   ];
 }
@@ -495,8 +478,7 @@ function createDangerActions(input: WerewolfHostManagementInput): RoomHostAction
     buildResetToLobbyAction({
       category: 'danger',
       confirmation: input.hostControlConfirmations.restart,
-      onPress: (actionKey) => input.onHostControl('restart', actionKey),
-      flight: input.flight,
+      submit: (actionKey) => input.onHostControl('restart', actionKey),
     }),
   ];
 }

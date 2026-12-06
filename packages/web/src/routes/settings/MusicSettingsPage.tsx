@@ -7,10 +7,10 @@ import { useParams } from 'react-router';
 
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { Radio } from '@/components/Radio';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Switch } from '@/components/Switch';
-import { useKeyGroup } from '@/components/useKeyGroup';
 import { useServices } from '@/contexts/ServiceContext';
 import {
   BGM_TRACKS,
@@ -378,13 +378,17 @@ export function MusicSettingsContent() {
     },
     staleTime: Infinity,
   });
-  const keys = useKeyGroup<'retry'>('音乐设置');
+  const keys = useKeyGroup('音乐设置');
   if (audio.isPending) return <p className="settings-content">正在加载音频</p>;
   if (audio.isError)
     return (
       <div className="settings-content">
         <p role="alert">音频加载失败，请重试</p>
-        <Button {...keys.key('retry', '重试加载音频', () => audio.refetch())}>重试</Button>
+        <KeyGroupProvider group={keys}>
+          <Button submit={{ key: 'retry', label: '重试加载音频', action: () => audio.refetch() }}>
+            重试
+          </Button>
+        </KeyGroupProvider>
       </div>
     );
   return (

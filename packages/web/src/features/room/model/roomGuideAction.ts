@@ -6,7 +6,7 @@
  * decides where it stands.
  */
 
-import { type RoomAction, viewActionState } from './RoomAction';
+import type { RoomAction } from './RoomAction';
 import { guideSlot } from './roomLookupSlot';
 
 const GUIDE_LABEL = '玩法';
@@ -25,7 +25,7 @@ export function buildGuideAction(input: {
     icon: 'book-outline',
     testID: input.testID,
     opensDialog: true,
-    state: viewActionState(input.onPress),
+    press: { kind: 'open', onPress: input.onPress },
     slot: guideSlot(GUIDE_LABEL),
   };
 }

@@ -2,7 +2,7 @@ import type { DecryptoTeam } from '@game-judge/game-engine/games/decrypto/public
 
 /**
  * The `actionKey`s Decrypto's own room keys submit with, so the room's single-flight submission
- * can tell which key started a command and draw that key busy (`commandKeyPress`, keyPress.ts).
+ * can tell which key started a command and draw that key busy (`commandSubmitKey`, keyPress.ts).
  */
 export const DECRYPTO_ACTION_KEYS = {
   teamMove: (seat: number) => `team:${seat}`,

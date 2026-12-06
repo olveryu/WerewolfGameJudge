@@ -98,7 +98,7 @@ describe('useWerewolfHostFlow', () => {
     act(() => result.current.openMvpSelection());
     const selection = result.current.mvpSelection;
     if (selection === null) throw new Error('[TEST] picker should be open');
-    await act(async () => selection.onSelect('u1'));
+    await act(() => selection.selectKey('u1').action());
     expect(submit).toHaveBeenCalledWith(
       '评选 MVP',
       {

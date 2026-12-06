@@ -21,6 +21,7 @@ import { Chip } from '@/components/Chip';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { GameSettingsSummary } from '@/components/GameSettings';
 import { IconButton } from '@/components/IconButton';
+import { KeyGroupProvider } from '@/components/keyGroup';
 import { PanelDialog } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Stepper } from '@/components/Stepper';
@@ -60,12 +61,10 @@ function BulkRoleStepper({
         label={label}
         entry={{ kind: 'readonly', value: count }}
         decrementKey={{
-          loading: false,
           disabled: count <= 0,
           onClick: () => onCountChange(roleId, count - 1),
         }}
         incrementKey={{
-          loading: false,
           disabled: count >= maxCount,
           onClick: () => onCountChange(roleId, count + 1),
         }}
@@ -179,7 +178,7 @@ export function ConfigScreen({
         </p>
         <TabPanel value={state.activeTab} fill>
           <div className="config-scroll">
-            <DraftFieldset label="板子角色" held={state.isHeld}>
+            <DraftFieldset label="板子角色">
               <div className="config-card-roles">
                 {activeGroup.sections.map((section, index) => {
                   const faction = FACTION_COLOR_MAP[section.faction ?? activeGroup.faction];
@@ -271,51 +270,55 @@ export function ConfigScreen({
       }
     };
     return (
-      <PanelDialog
-        open={dialog.open}
-        title={nominationDialog?.title ?? '房间设置'}
-        // Leaving mid-save would drop the save's outcome: no close key and no Escape until it settles.
-        onClose={state.isHeld ? null : requestClose}
-        onExitComplete={dialog.onExitComplete}
-        dismissOnEscape
-        footer={submit}
-      >
-        <div className="config-dialog-tools">
-          {templateControl}
-          {reset}
-        </div>
-        {fields}
+      <KeyGroupProvider group={state.keys}>
         <PanelDialog
-          open={isPickerOpen}
-          title="选择板子"
-          onClose={() => setIsPickerOpen(false)}
+          open={dialog.open}
+          title={nominationDialog?.title ?? '房间设置'}
+          // Leaving mid-save would drop the save's outcome: no close key and no Escape until it settles.
+          onClose={state.keys.flight.inFlight ? null : requestClose}
+          onExitComplete={dialog.onExitComplete}
           dismissOnEscape
-          footer={null}
+          footer={submit}
         >
-          <BoardPickerScreen
-            exitPath={null}
-            onCustom={null}
-            onSelect={(name) => {
-              state.selectPreset(name);
-              setIsPickerOpen(false);
-            }}
-          />
+          <div className="config-dialog-tools">
+            {templateControl}
+            {reset}
+          </div>
+          {fields}
+          <PanelDialog
+            open={isPickerOpen}
+            title="选择板子"
+            onClose={() => setIsPickerOpen(false)}
+            dismissOnEscape
+            footer={null}
+          >
+            <BoardPickerScreen
+              exitPath={null}
+              onCustom={null}
+              onSelect={(name) => {
+                state.selectPreset(name);
+                setIsPickerOpen(false);
+              }}
+            />
+          </PanelDialog>
+          {settingsDialog?.children}
         </PanelDialog>
-        {settingsDialog?.children}
-      </PanelDialog>
+      </KeyGroupProvider>
     );
   }
   return (
-    <div className="game-config-page" data-testid={TESTIDS.configScreenRoot}>
-      <ScreenHeader
-        parentPath={exitPath}
-        backTestId={TESTIDS.configBackButton}
-        title={templateControl}
-      >
-        {reset}
-      </ScreenHeader>
-      {fields}
-      <footer className="game-config-footer">{submit}</footer>
-    </div>
+    <KeyGroupProvider group={state.keys}>
+      <div className="game-config-page" data-testid={TESTIDS.configScreenRoot}>
+        <ScreenHeader
+          parentPath={exitPath}
+          backTestId={TESTIDS.configBackButton}
+          title={templateControl}
+        >
+          {reset}
+        </ScreenHeader>
+        {fields}
+        <footer className="game-config-footer">{submit}</footer>
+      </div>
+    </KeyGroupProvider>
   );
 }

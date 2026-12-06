@@ -9,7 +9,7 @@ import { type AvalonPlay, type AvalonViewModel } from '@game-judge/game-engine/g
 
 import { ChoiceCard } from '@/components/ChoiceCard';
 import { DecisionDialog } from '@/components/DecisionDialog';
-import { confirmFirst, type KeyPress } from '@/components/keyPress';
+import type { SubmitKey } from '@/components/keyPress';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { PendingSeatsRow } from '@/features/room/components/PendingSeatsRow';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
@@ -27,8 +27,8 @@ const PLAY_COPY: Readonly<Record<AvalonPlay, string>> = {
 };
 
 /**
- * 出牌弹窗：秘密点选/改牌，先确认再出。每张卡与重新推进键都是房间命令键（commandKeyPress）：
- * 卡的状态读它自己的出牌命令，确认框的「确定」才发出命令。
+ * 出牌弹窗：秘密点选/改牌，先确认再出。每张卡与重新推进键都是房间提交键（commandSubmitKey）：
+ * 卡的外观读房间组里它自己的出牌命令，确认框的「确定」才发出命令（SubmitKey.ask）。
  */
 export function AvalonQuestModal({
   viewModel,
@@ -45,9 +45,9 @@ export function AvalonQuestModal({
   readonly isOverdue: boolean;
   readonly isHost: boolean;
   /** The key that plays `play`; its press runs once the confirmation is accepted. */
-  readonly playKey: (play: AvalonPlay) => KeyPress;
+  readonly playKey: (play: AvalonPlay) => SubmitKey;
   /** The host's overdue-settle retry key. */
-  readonly retryKey: KeyPress;
+  readonly retryKey: SubmitKey;
   readonly onClose: () => void;
 }) {
   const shown = useOverlayContent(viewModel);
@@ -55,11 +55,10 @@ export function AvalonQuestModal({
   const view = shown.content;
   const instruction = resolveQuestInstruction(view);
   const teamSeats = view.teamSeats ?? [];
-  const card = (play: AvalonPlay) => {
-    return confirmFirst(playKey(play), (confirmed) =>
-      confirmAction({ label: `打出${PLAY_COPY[play]}`, onConfirm: confirmed }),
-    );
-  };
+  const card = (play: AvalonPlay): SubmitKey => ({
+    ...playKey(play),
+    ask: (run) => confirmAction({ label: `打出${PLAY_COPY[play]}`, onConfirm: run }),
+  });
   return (
     <DecisionDialog
       open={shown.open}
@@ -119,7 +118,7 @@ export function AvalonQuestModal({
               label="成功"
               imageSrc={avalonVoteSuccessImage}
               isSelected={instruction.myPlay === 'success'}
-              {...card('success')}
+              submit={card('success')}
               testId={TESTIDS.avalonQuestSuccess}
             />
           )}
@@ -128,7 +127,7 @@ export function AvalonQuestModal({
               label="失败"
               imageSrc={avalonVoteFailImage}
               isSelected={instruction.myPlay === 'fail'}
-              {...card('fail')}
+              submit={card('fail')}
               testId={TESTIDS.avalonQuestFail}
             />
           )}

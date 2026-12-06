@@ -5,7 +5,7 @@ import { useId } from 'react';
 
 import { Avatar } from '@/components/avatar/Avatar';
 import { IconButton } from '@/components/IconButton';
-import type { KeyPress } from '@/components/keyPress';
+import type { SubmitKey } from '@/components/keyPress';
 import IconPersonRemoveOutline from '~icons/ion/person-remove-outline';
 
 export interface ToolboxRosterMember {
@@ -26,8 +26,8 @@ export function ToolboxRoster({
   readonly viewerId: string;
   readonly isHost: boolean;
   readonly isLocked: boolean;
-  /** A member's remove key, bound to the room command it submits (commandKeyPress). */
-  readonly removeKey: (id: string) => KeyPress;
+  /** A member's remove key, bound to the room command it submits (commandSubmitKey). */
+  readonly removeKey: (id: string) => SubmitKey;
 }) {
   const titleId = useId();
   return (
@@ -61,7 +61,7 @@ export function ToolboxRoster({
                         variant="plain"
                         label={`移除 ${member.name} 的入座`}
                         icon={<IconPersonRemoveOutline aria-hidden />}
-                        {...removeKey(member.id)}
+                        submit={removeKey(member.id)}
                       />
                     </span>
                   )}

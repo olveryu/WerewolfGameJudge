@@ -10,7 +10,8 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { InfoSheet } from '@/components/InfoSheet';
-import { useKeyGroup } from '@/components/useKeyGroup';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import type { RoomShareModel } from '@/features/room/model/RoomShare';
 import { captureElementPngBase64 } from '@/features/room/services/captureElementPng';
 import { TESTIDS } from '@/testids';
@@ -25,7 +26,7 @@ function ShareCard({ model }: { readonly model: RoomShareModel }) {
   const [card, setCard] = useState<HTMLDivElement | null>(null);
   const [isLogoLoaded, setIsLogoLoaded] = useState(false);
   const [capture, setCapture] = useState<{ readonly base64: string | null } | null>(null);
-  const keys = useKeyGroup<'copy' | 'share'>('分享房间');
+  const keys = useKeyGroup('分享房间');
 
   useEffect(() => {
     if (!isLogoLoaded || card === null) return;
@@ -56,11 +57,16 @@ function ShareCard({ model }: { readonly model: RoomShareModel }) {
     return captureElementPngBase64(card);
   }, [capture, card]);
 
-  const copyKey = keys.key('copy', '复制链接', model.copyLink);
-  const shareKey = keys.key('share', '分享图片', () => model.shareImage(getBase64));
+  const copyKey: SubmitKey = { key: 'copy', label: '复制链接', action: model.copyLink };
+  const shareKey: SubmitKey = {
+    key: 'share',
+    label: '分享图片',
+    action: () => model.shareImage(getBase64),
+  };
+  const isCapturing = capture === null;
 
   return (
-    <>
+    <KeyGroupProvider group={keys}>
       <div ref={setCard} className="room-share-card">
         <QrCode.Root value={model.roomUrl} encoding={{ ecc: 'H' }} className="room-share-qr">
           <QrCode.Frame className="room-share-qr-frame">
@@ -80,12 +86,14 @@ function ShareCard({ model }: { readonly model: RoomShareModel }) {
         <p className="room-share-hint">扫一扫二维码，加入房间</p>
       </div>
       <div className="room-share-actions">
-        <Button {...copyKey}>复制链接（推荐）</Button>
+        <Button submit={copyKey}>复制链接（推荐）</Button>
         <Button
           variant="secondary"
-          {...shareKey}
-          // Busy too while the card is still being captured, so a tap hands the image over at once.
-          loading={shareKey.loading || capture === null}
+          submit={shareKey}
+          // Unavailable (and busy to assistive technology) while the card is still being captured,
+          // so a tap hands the image over at once.
+          disabled={isCapturing}
+          aria-busy={isCapturing}
           data-testid={TESTIDS.qrCodeShareButton}
         >
           分享图片
@@ -94,7 +102,7 @@ function ShareCard({ model }: { readonly model: RoomShareModel }) {
           关闭
         </Button>
       </div>
-    </>
+    </KeyGroupProvider>
   );
 }
 

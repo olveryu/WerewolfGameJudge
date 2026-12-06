@@ -20,6 +20,7 @@ import {
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
 import { playDrawGuessTestGame } from '@/test-utils/drawguessState';
+import { assertRoomKeyKind, readyRoomKeyPress, testKeyGroup } from '@/test-utils/keyGroup';
 import { viewerFor } from '@/test-utils/roomViewer';
 
 import { createDrawGuessRoomShellModel } from '../drawGuessRoomAdapter';
@@ -99,6 +100,7 @@ describe('createDrawGuessRoomShellModel', () => {
     const onSeatPress = vi.fn();
     const openReview = vi.fn();
     const model = createDrawGuessRoomShellModel({
+      commands: testKeyGroup(),
       roomCode: '1234',
       viewer: { userId: 'host', isHost: true, seat: 0 },
       capabilities: caps,
@@ -149,6 +151,7 @@ describe('createDrawGuessRoomShellModel', () => {
     expect(model.phase).toBe('lobby');
 
     const endedModel = createDrawGuessRoomShellModel({
+      commands: testKeyGroup(),
       roomCode: '1234',
       viewer: { userId: 'u1', isHost: false, seat: 1 },
       capabilities: caps,
@@ -190,17 +193,16 @@ describe('createDrawGuessRoomShellModel', () => {
       audience: 'anyone',
       category: 'resource',
       testID: 'room-review-open',
-      state: { kind: 'ready' },
+      press: { kind: 'open' },
     });
-    if (reviewButton?.state.kind !== 'ready') {
-      throw new Error('expected an enabled review button');
-    }
-    expect(reviewButton.state.onPress).toBe(openReview);
+    assertRoomKeyKind(reviewButton, 'ready');
+    expect(readyRoomKeyPress(reviewButton)).toBe(openReview);
   });
 
   it('shows 等待房主开始游戏 to a seated non-host and no hint without bots', () => {
     const state = lobbyState(false);
     const model = createDrawGuessRoomShellModel({
+      commands: testKeyGroup(),
       roomCode: '1234',
       viewer: { userId: 'u1', isHost: false, seat: 0 },
       capabilities: capabilities(),
@@ -295,6 +297,7 @@ describe('createDrawGuessRoomShellModel — roundEnd stage', () => {
     );
     if (state.phase.kind !== 'roundEnd') throw new Error('expected roundEnd phase');
     const model = createDrawGuessRoomShellModel({
+      commands: testKeyGroup(),
       roomCode: '1234',
       viewer: { userId: 'host', isHost: true, seat: 0 },
       capabilities: capabilities(),
@@ -339,6 +342,7 @@ describe('createDrawGuessRoomShellModel — ended review entry', () => {
 
   function endedShell(viewer: RoomViewer, review: RoomReviewEntry | null) {
     return createDrawGuessRoomShellModel({
+      commands: testKeyGroup(),
       roomCode: ended.roomCode,
       viewer,
       capabilities: capabilities(),

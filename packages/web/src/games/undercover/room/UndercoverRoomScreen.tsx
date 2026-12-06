@@ -114,7 +114,7 @@ function UndercoverRoomContent(
           body: `${eliminationTarget.displayName}将被揭晓身份并立即出局。此操作不可撤销。`,
           tone: 'danger',
           confirmLabel: '确认出局',
-          confirmKey: controls.revealKey,
+          confirmKey: { submit: controls.revealKey },
           onCancel: controls.cancelRevelation,
         };
   return (

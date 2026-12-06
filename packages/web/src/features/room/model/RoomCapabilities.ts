@@ -30,9 +30,9 @@ export interface RoomCapabilities {
   readonly canLeaveSeat: RoomCapability;
   readonly canKickSeat: RoomCapability<readonly [seat: number]>;
   /** Executed with the host key's `actionKey`, the one the clear submission names. */
-  readonly canClearSeats: RoomCapability<readonly [actionKey: string]>;
+  readonly canClearSeats: RoomCapability<readonly [actionKey: string], Promise<unknown>>;
   /** Executed with the host key's `actionKey`, the one the fill submission names. */
-  readonly canFillBots: RoomCapability<readonly [actionKey: string]>;
+  readonly canFillBots: RoomCapability<readonly [actionKey: string], Promise<unknown>>;
   readonly canConfigureGame: RoomCapability;
   readonly canViewProfiles: RoomCapability<readonly [target: RoomProfileTarget]>;
   readonly canTakeOverBots: RoomCapability<readonly [seat: number]>;
@@ -64,8 +64,9 @@ export interface RoomSetupCapabilitiesInput {
   readonly requestMoveSeat: (seat: number) => void;
   readonly leaveSeat: () => void;
   readonly kickSeat: (seat: number) => void;
-  readonly clearSeats: (actionKey: string) => void;
-  readonly fillBots: (actionKey: string) => void;
+  /** Resolves when the submission settles (its key is busy until then). */
+  readonly clearSeats: (actionKey: string) => Promise<unknown>;
+  readonly fillBots: (actionKey: string) => Promise<unknown>;
   readonly configureGame: () => void;
   readonly shareRoom: () => void;
 }

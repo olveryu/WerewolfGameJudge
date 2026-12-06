@@ -11,9 +11,10 @@ import { randomPick } from '@game-judge/game-engine/platform/random';
 import { useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { formSubmission, useKeyGroupContext } from '@/components/keyGroup';
 import { TextField } from '@/components/TextField';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
-import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { TESTIDS } from '@/testids';
 import IconAlertCircleOutline from '~icons/ion/alert-circle-outline';
 
@@ -105,10 +106,11 @@ export function PictionaryTextTask({
   task,
   effectiveSeat,
   submit,
-  submission,
   controlledSeat,
   isExpired,
 }: PictionaryTaskViewProps) {
+  // Editing freezes while any room command runs (the room's group, RoomShell).
+  const commands = useKeyGroupContext('你画我猜写字');
   const [text, setText] = useState(() => {
     const input = inputs.get(effectiveSeat);
     if (input !== undefined && typeof input !== 'string') {
@@ -132,16 +134,19 @@ export function PictionaryTextTask({
   };
 
   const canComplete = isValidPictionaryText(text);
-  const readyKey = commandKeyPress(submission, PICTIONARY_ACTION_KEYS.taskReady, (actionKey) =>
-    submit(
-      isReady ? '继续编辑' : '完成编辑',
-      createPictionaryCommand(
-        state,
-        { type: 'pictionary.task.ready.set', isReady: !isReady },
-        effectiveSeat,
+  const readyKey = commandSubmitKey(
+    PICTIONARY_ACTION_KEYS.taskReady,
+    isReady ? '继续编辑' : '完成编辑',
+    (actionKey) =>
+      submit(
+        isReady ? '继续编辑' : '完成编辑',
+        createPictionaryCommand(
+          state,
+          { type: 'pictionary.task.ready.set', isReady: !isReady },
+          effectiveSeat,
+        ),
+        { controlledSeat, durable: true, actionKey },
       ),
-      { controlledSeat, durable: true, actionKey },
-    ),
   );
 
   return (
@@ -154,15 +159,12 @@ export function PictionaryTextTask({
           className="pictionary-answer-row"
           // Enter submits through the submit key: while the command runs that key is busy and
           // swallows the click the implicit submission dispatches at it, so this never re-enters.
-          onSubmit={(event) => {
-            event.preventDefault();
-            readyKey.onClick();
-          }}
+          onSubmit={formSubmission(commands, readyKey).onSubmit}
         >
           <TextField
             value={text}
             onChange={(event) => updateText(event.target.value)}
-            readOnly={isReady || submission.isSubmitting || isExpired}
+            readOnly={isReady || commands.flight.inFlight || isExpired}
             maxLength={PICTIONARY_TEXT_MAX_LENGTH}
             placeholder={isOpeningPrompt ? `例如：${openingPromptExample}` : '猜猜画的是什么'}
             aria-label={isOpeningPrompt ? '接龙题目' : '看图猜词答案'}
@@ -173,8 +175,8 @@ export function PictionaryTextTask({
           <Button
             type="submit"
             variant={isReady ? 'secondary' : 'primary'}
-            disabled={(!isReady && !canComplete) || isExpired || readyKey.disabled}
-            loading={readyKey.loading}
+            submit={readyKey}
+            disabled={(!isReady && !canComplete) || isExpired}
             data-testid={TESTIDS.pictionaryTextSubmitButton}
           >
             {isReady ? '继续编辑' : '完成编辑'}

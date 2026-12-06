@@ -20,7 +20,7 @@ const COPY = defineCopy({ unavailable: '暂不可选', cancel: '取消', confirm
 export function StepCardPicker({ model }: { readonly model: StepCardPickerModel | null }) {
   const shown = useOverlayContent(model);
   if (shown.content === null) return null;
-  const { title, portrait, hint, cards, selectedIndex, onSelect, onClose, heldBy, confirm } =
+  const { title, portrait, hint, cards, selectedIndex, onSelect, onClose, isBlocked, confirm } =
     shown.content;
   return (
     <PickerSheet
@@ -32,13 +32,17 @@ export function StepCardPicker({ model }: { readonly model: StepCardPickerModel 
       confirm={{
         label: confirm?.label ?? COPY.confirm,
         note: confirm?.note,
-        disabled: confirm === null,
-        heldBy,
-        onConfirm: () => {
-          // The key is disabled until a card is picked; a press without one is a bug.
-          if (confirm === null) throw new Error('[FAIL-FAST] card picker confirmed with no card');
-          return confirm.onConfirm();
-        },
+        // Disabled until a card is picked (no card, no work to run), and while narration plays or a
+        // durable command awaits the server.
+        disabled: confirm === null || isBlocked,
+        press:
+          confirm === null
+            ? {
+                onPress: () => {
+                  throw new Error('[FAIL-FAST] card picker confirmed with no card');
+                },
+              }
+            : { submit: confirm.submit },
         testId: TESTIDS.stepCardConfirm,
         secondary: { label: COPY.cancel, onClick: onClose },
       }}

@@ -1,8 +1,12 @@
-/** Shared submission lock and failure presentation for room operation results. */
+/**
+ * The room's command submission: its single-flight lock, the room's key group, and failure
+ * presentation for room operation results.
+ */
 
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 
+import { type KeyGroup, useKeyGroupOwner } from '@/components/keyGroup';
 import {
   isRoomGoneFailure,
   presentRoomCommandFailure,
@@ -15,7 +19,7 @@ import type { DispatchOutcome } from '@/platform/realtime/types';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 
-import { RoomOperationConflictError, type RoomOperationInFlight } from './roomOperationConflict';
+import { RoomOperationConflictError } from './roomOperationConflict';
 
 /**
  * Where a committed domain rejection is presented: by this submission
@@ -61,8 +65,12 @@ class RoomCommandUndeliveredError extends Error {
 }
 
 export interface RoomCommandSubmission<TState extends BaseGameState<string>> {
-  readonly isSubmitting: boolean;
-  readonly pendingActionKey: string | null;
+  /**
+   * The room's key group (keyGroup.tsx): one command in flight at a time, whichever key, dialog or
+   * stage task submitted it. While one runs, the key whose `actionKey` it is shows busy and every
+   * other room submit key is held; a command with no action key holds them all.
+   */
+  readonly commands: KeyGroup;
   readonly submit: (
     label: string,
     operation: () => Promise<DispatchOutcome<TState>>,
@@ -73,73 +81,90 @@ export interface RoomCommandSubmission<TState extends BaseGameState<string>> {
 export function useRoomCommandSubmission<TState extends BaseGameState<string>>(
   getFailureMessage: (result: DispatchOutcome<TState>) => string,
 ): RoomCommandSubmission<TState> {
-  const submissionRef = useRef<RoomOperationInFlight | null>(null);
-  const [submission, setSubmission] = useState<{ readonly actionKey: string | null } | null>(null);
+  const owner = useKeyGroupOwner(false);
+  const { flight, running, run } = owner;
 
-  const submit = useCallback(
+  const present = useCallback(
     async (
       label: string,
-      operation: () => Promise<DispatchOutcome<TState>>,
+      submission: Promise<DispatchOutcome<TState>>,
       options: RoomCommandSubmitOptions,
     ): Promise<boolean> => {
-      if (submissionRef.current !== null) {
-        throw new RoomOperationConflictError(label, submissionRef.current);
-      }
-
-      const submission = operation();
-      submissionRef.current = { label, actionKey: options.actionKey };
-      setSubmission({ actionKey: options.actionKey });
-      try {
-        const settled = await submission.then(
-          (result) => ({ kind: 'result', result }) as const,
-          (error: unknown) => ({ kind: 'error', error }) as const,
-        );
-        const rethrow = options.transportFailure === 'toastAndRethrow';
-        if (settled.kind === 'error') {
-          handleError(settled.error, {
-            label,
-            logger: roomScreenLog,
-            alertMessage: `${label}失败，请稍后重试`,
-          });
-          if (rethrow) throw settled.error;
-          return false;
-        }
-
-        const result = settled.result;
-        if (isSuccessfulRoomCommand(result)) return true;
-        const reason = getRoomCommandFailureReason(result);
-        const message = getFailureMessage(result);
-        const title = `${label}失败`;
-        if (result.kind === 'undelivered' || result.kind === 'unavailable') {
-          roomScreenLog.warn('room operation not delivered', { label, reason });
-          presentRoomCommandFailure(title, result, message);
-          if (rethrow) throw new RoomCommandUndeliveredError(reason);
-          return false;
-        }
-        roomScreenLog.warn('room operation rejected', { label, reason });
-        if (isRoomGoneFailure(result)) {
-          presentRoomCommandFailure(title, result, message);
-          return false;
-        }
-        if (options.onRejection?.(reason, message) === true) return false;
-        const isDomainRejection =
-          result.kind === 'committed' && result.outcome.kind === 'domainRejected';
-        if (!(isDomainRejection && options.domainRejection === 'state')) {
-          presentRoomCommandFailure(title, result, message);
-        }
+      const settled = await submission.then(
+        (result) => ({ kind: 'result', result }) as const,
+        (error: unknown) => ({ kind: 'error', error }) as const,
+      );
+      const rethrow = options.transportFailure === 'toastAndRethrow';
+      if (settled.kind === 'error') {
+        handleError(settled.error, {
+          label,
+          logger: roomScreenLog,
+          alertMessage: `${label}失败，请稍后重试`,
+        });
+        if (rethrow) throw settled.error;
         return false;
-      } finally {
-        submissionRef.current = null;
-        setSubmission(null);
       }
+
+      const result = settled.result;
+      if (isSuccessfulRoomCommand(result)) return true;
+      const reason = getRoomCommandFailureReason(result);
+      const message = getFailureMessage(result);
+      const title = `${label}失败`;
+      if (result.kind === 'undelivered' || result.kind === 'unavailable') {
+        roomScreenLog.warn('room operation not delivered', { label, reason });
+        presentRoomCommandFailure(title, result, message);
+        if (rethrow) throw new RoomCommandUndeliveredError(reason);
+        return false;
+      }
+      roomScreenLog.warn('room operation rejected', { label, reason });
+      if (isRoomGoneFailure(result)) {
+        presentRoomCommandFailure(title, result, message);
+        return false;
+      }
+      if (options.onRejection?.(reason, message) === true) return false;
+      const isDomainRejection =
+        result.kind === 'committed' && result.outcome.kind === 'domainRejected';
+      if (!(isDomainRejection && options.domainRejection === 'state')) {
+        presentRoomCommandFailure(title, result, message);
+      }
+      return false;
     },
     [getFailureMessage],
   );
 
-  const isSubmitting = submission !== null;
-  const pendingActionKey = submission?.actionKey ?? null;
-  return useMemo(
-    () => ({ isSubmitting, pendingActionKey, submit }),
-    [isSubmitting, pendingActionKey, submit],
+  const submit = useCallback(
+    (
+      label: string,
+      operation: () => Promise<DispatchOutcome<TState>>,
+      options: RoomCommandSubmitOptions,
+    ): Promise<boolean> => {
+      const inFlight = running();
+      if (inFlight !== null) {
+        throw new RoomOperationConflictError(label, {
+          label: inFlight.label,
+          actionKey: inFlight.key,
+        });
+      }
+      const settled = present(label, operation(), options);
+      // The room is held until the settlement only; its outcome (or rethrow) goes to the caller.
+      run({ key: options.actionKey, label }, settled.then(ignoreSettlement, ignoreSettlement));
+      return settled;
+    },
+    [present, running, run],
   );
+
+  const commands = useMemo<KeyGroup>(
+    () => ({
+      scope: '房间',
+      flight,
+      running,
+      // A room key's work submits through `submit` above, which already holds the room: the
+      // started work needs nothing more from the group.
+      start: () => undefined,
+    }),
+    [flight, running],
+  );
+  return useMemo(() => ({ commands, submit }), [commands, submit]);
 }
+
+function ignoreSettlement(): void {}

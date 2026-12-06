@@ -14,6 +14,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
+import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
 import { pictionaryTestText, playPictionaryTestRound } from '@/test-utils/pictionaryState';
 import { successfulRoomCommand } from '@/test-utils/roomCommand';
@@ -39,9 +40,9 @@ function renderStage(state: PictionaryState, submit: Submit) {
       isOverdue={false}
       session={session}
       submit={submit}
-      submission={{ isSubmitting: false, pendingActionKey: null }}
       openReview={vi.fn()}
     />,
+    { wrapper: keyGroupWrapper() },
   );
 }
 

@@ -12,7 +12,7 @@ import {
 } from '@game-judge/game-engine/games/decrypto/public';
 
 import { Button } from '@/components/Button';
-import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { TESTIDS } from '@/testids';
 
 import {
@@ -159,12 +159,15 @@ export function DecryptoRoundResult({
               fullWidth
               size="lg"
               data-testid={TESTIDS.decryptoContinue}
-              {...commandKeyPress(screen, DECRYPTO_ACTION_KEYS.roundContinue, (actionKey) =>
-                screen.submit(
-                  '进入下一轮',
-                  { type: 'decrypto.reveal.continue', gameSequence: screen.state.gameSequence },
-                  { actionKey },
-                ),
+              submit={commandSubmitKey(
+                DECRYPTO_ACTION_KEYS.roundContinue,
+                '进入下一轮',
+                (actionKey) =>
+                  screen.submit(
+                    '进入下一轮',
+                    { type: 'decrypto.reveal.continue', gameSequence: screen.state.gameSequence },
+                    { actionKey },
+                  ),
               )}
             >
               进入第 {game.round + 1} 轮

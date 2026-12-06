@@ -9,6 +9,7 @@
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { useState } from 'react';
 
+import type { SubmitKey } from '@/components/keyPress';
 import { RoomPlayerPickDialog } from '@/features/room/components/RoomPlayerPickList';
 import { TESTIDS } from '@/testids';
 
@@ -23,8 +24,7 @@ export function ShareReviewModal({
   onExitComplete,
   seats,
   currentAllowedSeats,
-  isSubmitting,
-  onConfirm,
+  confirmKey,
   onClose,
 }: {
   readonly open: boolean;
@@ -33,10 +33,8 @@ export function ShareReviewModal({
   readonly seats: readonly SeatInfo[];
   /** Authorized seats at open time; seeds the selection draft. */
   readonly currentAllowedSeats: readonly number[];
-  /** The room's single-flight submission is running (the confirm key is busy). */
-  readonly isSubmitting: boolean;
-  /** Submits the grant; the confirm key stays busy until it settles. */
-  readonly onConfirm: (selectedSeats: number[]) => Promise<void>;
+  /** The grant's confirm key for the picked seats (a room submit key). */
+  readonly confirmKey: (selectedSeats: readonly number[]) => SubmitKey;
   readonly onClose: () => void;
 }) {
   // Seed from the authorized set, dropping seats not offered (e.g. the host's own seat).
@@ -60,9 +58,8 @@ export function ShareReviewModal({
         isPreselected: false,
         disabledReason: null,
       }))}
-      isSubmitting={isSubmitting}
       confirmLabel={(picked) => `确认${picked > 0 ? `（${picked}人）` : ''}`}
-      onConfirm={(picked) => onConfirm([...picked].sort((a, b) => a - b))}
+      confirmKey={(picked) => confirmKey([...picked].sort((a, b) => a - b))}
       onClose={onClose}
       testIds={{
         modal: TESTIDS.shareReviewModal,

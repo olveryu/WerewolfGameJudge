@@ -9,6 +9,7 @@ import type { ReactElement } from 'react';
 import { Chip } from '../Chip';
 import { ChoiceCard } from '../ChoiceCard';
 import { IconButton } from '../IconButton';
+import { KeyLook } from '../keyPress';
 import { Pressable } from '../Pressable';
 
 const keys: ReadonlyArray<
@@ -17,13 +18,18 @@ const keys: ReadonlyArray<
   [
     'IconButton',
     (onClick, loading) => (
-      <IconButton label="发送" icon={null} loading={loading} onClick={onClick} />
+      <IconButton
+        label="发送"
+        icon={null}
+        look={loading ? KeyLook.busy : KeyLook.idle}
+        onClick={onClick}
+      />
     ),
   ],
   [
     'Pressable',
     (onClick, loading) => (
-      <Pressable aria-label="发送" loading={loading} onClick={onClick}>
+      <Pressable aria-label="发送" look={loading ? KeyLook.busy : KeyLook.idle} onClick={onClick}>
         发送
       </Pressable>
     ),
@@ -31,7 +37,7 @@ const keys: ReadonlyArray<
   [
     'Chip',
     (onClick, loading) => (
-      <Chip aria-label="发送" loading={loading} onClick={onClick}>
+      <Chip aria-label="发送" look={loading ? KeyLook.busy : KeyLook.idle} onClick={onClick}>
         发送
       </Chip>
     ),
@@ -43,7 +49,7 @@ const keys: ReadonlyArray<
         label="发送"
         imageSrc="/a.webp"
         disabled={false}
-        loading={loading}
+        look={loading ? KeyLook.busy : KeyLook.idle}
         testId="k"
         onClick={onClick}
       />

@@ -7,8 +7,9 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import { Button } from '@/components/Button';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import { TextField } from '@/components/TextField';
-import { useKeyGroup } from '@/components/useKeyGroup';
 import { verifyAdminPassword } from '@/features/admin/services/adminAuth';
 import {
   ADMIN_SESSION_EXPIRED_EVENT,
@@ -41,7 +42,7 @@ export function AdminPage() {
   const [authenticated, setAuthenticated] = useState(false);
   // The cached credential is verified on mount, by no key; it holds the login form meanwhile.
   const [verifyingCached, setVerifyingCached] = useState(cached !== null);
-  const keys = useKeyGroup<'login'>('管理后台登录', { heldBy: verifyingCached });
+  const keys = useKeyGroup('管理后台登录', { heldBy: verifyingCached });
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -93,8 +94,8 @@ export function AdminPage() {
       setError('无法验证管理员身份，请重试');
     }
   }
-  const login = keys.form('login', '进入工作台', submit);
-  const verifying = keys.held;
+  const loginKey: SubmitKey = { key: 'login', label: '进入工作台', action: submit };
+  const verifying = keys.flight.inFlight;
 
   return (
     <div className="admin-console">
@@ -103,43 +104,45 @@ export function AdminPage() {
       ) : (
         <>
           <ScreenHeader title="管理后台" onBack={goBack} tone="admin" />
-          <main className="admin-login" data-testid={TESTIDS.adminLoginScreen}>
-            <form className="admin-login-panel" onSubmit={login.onSubmit}>
-              <div className="admin-brand-mark">
-                <IconLockClosedOutline aria-hidden />
-              </div>
-              <h2 className="admin-page-title">进入管理后台</h2>
-              <p className="admin-muted">数据、运营与运行状况，尽在一个工作台。</p>
-              {localMockMode && (
-                <p className="admin-mock-banner" role="status">
-                  本地模拟模式 · 密码 local-admin · 数据不会写入真实服务
-                </p>
-              )}
-              <label htmlFor="admin-password">管理密码</label>
-              <TextField
-                id="admin-password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                disabled={verifying}
-              />
-              {error !== null && (
-                <p role="alert" className="admin-error">
-                  {error}
-                </p>
-              )}
-              <Button
-                type="submit"
-                fullWidth
-                {...login.state}
-                disabled={(!login.state.loading && !password.trim()) || login.state.disabled}
-              >
-                {verifying ? '正在验证…' : '进入工作台'}
-              </Button>
-            </form>
-          </main>
+          <KeyGroupProvider group={keys}>
+            <main className="admin-login" data-testid={TESTIDS.adminLoginScreen}>
+              <form className="admin-login-panel" onSubmit={keys.form(loginKey).onSubmit}>
+                <div className="admin-brand-mark">
+                  <IconLockClosedOutline aria-hidden />
+                </div>
+                <h2 className="admin-page-title">进入管理后台</h2>
+                <p className="admin-muted">数据、运营与运行状况，尽在一个工作台。</p>
+                {localMockMode && (
+                  <p className="admin-mock-banner" role="status">
+                    本地模拟模式 · 密码 local-admin · 数据不会写入真实服务
+                  </p>
+                )}
+                <label htmlFor="admin-password">管理密码</label>
+                <TextField
+                  id="admin-password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  disabled={verifying}
+                />
+                {error !== null && (
+                  <p role="alert" className="admin-error">
+                    {error}
+                  </p>
+                )}
+                <Button
+                  type="submit"
+                  fullWidth
+                  submit={loginKey}
+                  disabled={keys.flight.pendingKey !== loginKey.key && !password.trim()}
+                >
+                  {verifying ? '正在验证…' : '进入工作台'}
+                </Button>
+              </form>
+            </main>
+          </KeyGroupProvider>
         </>
       )}
     </div>

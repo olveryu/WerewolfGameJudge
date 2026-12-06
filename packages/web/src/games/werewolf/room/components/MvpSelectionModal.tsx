@@ -13,16 +13,14 @@ import { TESTIDS } from '@/testids';
 
 export function MvpSelectionModal({
   selection,
-  isSubmitting,
   onClose,
 }: {
   readonly selection: MvpSelection | null;
-  readonly isSubmitting: boolean;
   readonly onClose: () => void;
 }) {
   const shown = useOverlayContent(selection);
   if (shown.content === null) return null;
-  const { participants, goldenPacks, onSelect } = shown.content;
+  const { participants, goldenPacks, selectKey } = shown.content;
   const userIdBySeat = new Map(
     participants.map((participant) => [participant.seat, participant.userId]),
   );
@@ -44,7 +42,6 @@ export function MvpSelectionModal({
         isPreselected: false,
         disabledReason: null,
       }))}
-      isSubmitting={isSubmitting}
       intro={
         <div className="mvp-reward">
           <span className="mvp-reward-value">{goldenPacks}</span>
@@ -63,14 +60,11 @@ export function MvpSelectionModal({
       closeLabel="关闭 MVP 评选"
       cancelLabel="暂不评选"
       confirmLabel="确认 MVP"
-      onConfirm={(seats) => {
+      confirmKey={(seats) => {
+        // The confirm key is disabled until exactly one offered participant is picked.
         const [seat] = seats;
-        const userId =
-          seats.length === 1 && seat !== undefined ? userIdBySeat.get(seat) : undefined;
-        if (userId === undefined) {
-          throw new Error('[FAIL-FAST] MVP confirm needs exactly one offered participant');
-        }
-        return onSelect(userId);
+        const userId = seats.length === 1 && seat !== undefined ? userIdBySeat.get(seat) : null;
+        return selectKey(userId ?? null);
       }}
       onClose={onClose}
       testIds={{

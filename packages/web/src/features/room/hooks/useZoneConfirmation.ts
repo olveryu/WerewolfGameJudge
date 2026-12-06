@@ -1,7 +1,7 @@
 /** In-place confirmation for game flows that confirm a choice they just collected (a picked seat). */
 import { useCallback, useState } from 'react';
 
-import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { log } from '@/utils/logger';
 
 import type { RoomZoneInteraction } from '../model/RoomActionZone';
@@ -33,13 +33,10 @@ interface PendingConfirmation {
 /**
  * Holds one confirmation for the action zone. `anchorKey` names the context the question was asked
  * in (a round, a step): once it changes the question is dropped, never answered late. Its confirm
- * key submits a room command, so it is bound to the room's single-flight `submission`
- * (`commandKeyPress`): busy while its own command runs, held (with cancel) while another runs.
+ * key is a room submit key (`commandSubmitKey`): it reads the room's group where the zone draws it,
+ * busy while its own command runs, held while another runs.
  */
-export function useZoneConfirmation(
-  anchorKey: string,
-  submission: { readonly isSubmitting: boolean; readonly pendingActionKey: string | null },
-): {
+export function useZoneConfirmation(anchorKey: string): {
   readonly interaction: RoomZoneInteraction | null;
   readonly ask: (request: ZoneConfirmationRequest) => void;
   readonly clear: () => void;
@@ -54,7 +51,7 @@ export function useZoneConfirmation(
   );
   if (current === null) return { interaction: null, ask, clear };
   const { request } = current;
-  const confirmKey = commandKeyPress(submission, request.actionKey, (actionKey) =>
+  const confirmKey = commandSubmitKey(request.actionKey, request.confirmLabel, (actionKey) =>
     request.onConfirm(actionKey).then(
       () => setPending((latest) => (latest?.request === request ? null : latest)),
       (error: unknown) => {
@@ -78,7 +75,7 @@ export function useZoneConfirmation(
       body: request.body ?? null,
       tone: request.tone ?? 'default',
       confirmLabel: request.confirmLabel,
-      confirmKey,
+      confirmKey: { submit: confirmKey },
       onCancel: () => {
         setPending(null);
         request.onCancel?.();

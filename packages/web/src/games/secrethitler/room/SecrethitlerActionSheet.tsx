@@ -7,12 +7,11 @@ import type { ReactNode } from 'react';
 import { Button } from '@/components/Button';
 import { ChoiceCard } from '@/components/ChoiceCard';
 import { type DecisionActions, DecisionDialog } from '@/components/DecisionDialog';
-import { pressDialogKey } from '@/components/DialogKeys';
-import { confirmFirst } from '@/components/keyPress';
+import type { SubmitKey } from '@/components/keyPress';
 import { RoomPlayerPickSheet } from '@/features/room/components/RoomPlayerPickList';
 import { confirmAction } from '@/features/room/confirm';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
-import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { formatSettleCountdown } from '@/features/room/model/formatCountdown';
 import { TESTIDS } from '@/testids';
 
@@ -41,13 +40,7 @@ export function SecrethitlerActionSheet({
   readonly onExitComplete?: () => void;
   readonly screen: Pick<
     SecrethitlerRoomScreenState,
-    | 'viewModel'
-    | 'state'
-    | 'submit'
-    | 'controlledSeat'
-    | 'closeAction'
-    | 'isSubmitting'
-    | 'pendingActionKey'
+    'viewModel' | 'state' | 'submit' | 'controlledSeat' | 'closeAction'
   >;
 }) {
   const { remainingSeconds } = useStageDeadline({
@@ -84,23 +77,28 @@ export function SecrethitlerActionSheet({
                 ? '总统不能提名自己'
                 : '任期限制',
         }))}
-        isSubmitting={screen.isSubmitting}
         confirmLabel={isFinal ? '确认提交' : '确认预选'}
-        onConfirm={async (seats) => {
-          const chancellorSeatId = seats[0];
-          if (chancellorSeatId === undefined) throw new Error('Missing selected chancellor');
-          const success = await screen.submit(
+        confirmKey={(seats) =>
+          commandSubmitKey(
+            SECRETHITLER_ACTION_KEYS.nominate,
             isFinal ? '提名总理' : '预选总理',
-            {
-              type: isFinal
-                ? 'secrethitler.government.nominate'
-                : 'secrethitler.government.preselect',
-              chancellorSeatId,
+            async (actionKey) => {
+              const chancellorSeatId = seats[0];
+              if (chancellorSeatId === undefined) throw new Error('Missing selected chancellor');
+              const success = await screen.submit(
+                isFinal ? '提名总理' : '预选总理',
+                {
+                  type: isFinal
+                    ? 'secrethitler.government.nominate'
+                    : 'secrethitler.government.preselect',
+                  chancellorSeatId,
+                },
+                { controlledSeat: screen.controlledSeat, actionKey },
+              );
+              if (success) screen.closeAction();
             },
-            { controlledSeat: screen.controlledSeat, actionKey: SECRETHITLER_ACTION_KEYS.nominate },
-          );
-          if (success) screen.closeAction();
-        }}
+          )
+        }
         onClose={screen.closeAction}
         testIds={{
           modal: TESTIDS.secrethitlerNominationModal,
@@ -118,18 +116,17 @@ export function SecrethitlerActionSheet({
   const mustAcknowledgeInformation =
     screen.state.phase.kind === 'executive' && screen.state.phase.power === 'policyPeek';
   const requireConfirmation = mustResolveHand || mustAcknowledgeInformation;
-  /** A room command key: busy while its own command runs, held while another one does. */
-  const commandKey = (key: string, label: string, command: SecrethitlerCommand) =>
-    commandKeyPress(screen, key, async (actionKey) => {
+  /** A room submit key: busy while its own command runs, held while another one does. */
+  const commandKey = (key: string, label: string, command: SecrethitlerCommand): SubmitKey =>
+    commandSubmitKey(key, label, async (actionKey) => {
       if (await screen.submit(label, command, { controlledSeat: screen.controlledSeat, actionKey }))
         screen.closeAction();
     });
-  /** A command key whose press asks first; the confirmation's 确定 sends the command. */
-  const confirmedKey = (key: string, label: string, command: SecrethitlerCommand) => {
-    return confirmFirst(commandKey(key, label, command), (confirmed) =>
-      confirmAction({ label, onConfirm: confirmed }),
-    );
-  };
+  /** A submit key whose press asks first; the confirmation's 确定 sends the command. */
+  const confirmedKey = (key: string, label: string, command: SecrethitlerCommand): SubmitKey => ({
+    ...commandKey(key, label, command),
+    ask: (run) => confirmAction({ label, onConfirm: run }),
+  });
   /** What the card says, then the cards the user answers with; both are the dialog's body. */
   let content: ReactNode = null;
   let answer: ReactNode = null;
@@ -168,16 +165,16 @@ export function SecrethitlerActionSheet({
             label="赞成"
             imageSrc={secrethitlerVoteYesImage}
             isSelected={view.myVote === 'ja'}
-            {...yes}
-            disabled={remainingSeconds === 0 || yes.disabled}
+            submit={yes}
+            disabled={remainingSeconds === 0}
             testId={TESTIDS.secrethitlerVoteYes}
           />
           <ChoiceCard
             label="反对"
             imageSrc={secrethitlerVoteNoImage}
             isSelected={view.myVote === 'nein'}
-            {...no}
-            disabled={remainingSeconds === 0 || no.disabled}
+            submit={no}
+            disabled={remainingSeconds === 0}
             testId={TESTIDS.secrethitlerVoteNo}
           />
         </div>
@@ -205,7 +202,7 @@ export function SecrethitlerActionSheet({
                       ? secrethitlerPolicyLiberalImage
                       : secrethitlerPolicyFascistImage
                   }
-                  {...confirmedKey(
+                  submit={confirmedKey(
                     SECRETHITLER_ACTION_KEYS.policyCard(action, index),
                     label,
                     command,
@@ -218,7 +215,7 @@ export function SecrethitlerActionSheet({
           {view.canRequestVeto && (
             <Button
               variant="secondary"
-              {...confirmedKey(SECRETHITLER_ACTION_KEYS.vetoRequest, '请求否决', {
+              submit={confirmedKey(SECRETHITLER_ACTION_KEYS.vetoRequest, '请求否决', {
                 type: 'secrethitler.policy.chancellorResolve',
                 action: 'veto',
               })}
@@ -239,7 +236,7 @@ export function SecrethitlerActionSheet({
           <ChoiceCard
             label="同意否决"
             imageSrc={secrethitlerVoteYesImage}
-            {...confirmedKey(SECRETHITLER_ACTION_KEYS.vetoRespond(true), '同意否决', {
+            submit={confirmedKey(SECRETHITLER_ACTION_KEYS.vetoRespond(true), '同意否决', {
               type: 'secrethitler.policy.vetoRespond',
               approve: true,
             })}
@@ -248,7 +245,7 @@ export function SecrethitlerActionSheet({
           <ChoiceCard
             label="拒绝否决"
             imageSrc={secrethitlerVoteNoImage}
-            {...confirmedKey(SECRETHITLER_ACTION_KEYS.vetoRespond(false), '拒绝否决', {
+            submit={confirmedKey(SECRETHITLER_ACTION_KEYS.vetoRespond(false), '拒绝否决', {
               type: 'secrethitler.policy.vetoRespond',
               approve: false,
             })}
@@ -296,7 +293,7 @@ export function SecrethitlerActionSheet({
           size: 'lg',
           confirm: {
             label: '知道了',
-            ...pressDialogKey(acknowledge),
+            submit: acknowledge,
             'data-testid': TESTIDS.secrethitlerPolicyPeekAcknowledge,
           },
         },

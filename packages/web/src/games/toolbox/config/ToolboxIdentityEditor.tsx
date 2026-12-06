@@ -243,12 +243,10 @@ function ToolboxIdentitySetupFooter({
           readOnly: false,
         }}
         decrementKey={{
-          loading: false,
           disabled: isDisabled || !isPerPlayerValid || perPlayer <= 1,
           onClick: () => step(-1),
         }}
         incrementKey={{
-          loading: false,
           disabled:
             isDisabled ||
             !isPerPlayerValid ||

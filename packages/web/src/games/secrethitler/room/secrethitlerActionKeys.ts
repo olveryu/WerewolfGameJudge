@@ -2,7 +2,7 @@ import type { SecrethitlerVote } from '@game-judge/game-engine/games/secrethitle
 
 /**
  * The `actionKey`s Secret Hitler's own room keys submit with, so the room's single-flight
- * submission can tell which key started a command and draw that key busy (`commandKeyPress`,
+ * submission can tell which key started a command and draw that key busy (`commandSubmitKey`,
  * keyPress.ts).
  */
 export const SECRETHITLER_ACTION_KEYS = {

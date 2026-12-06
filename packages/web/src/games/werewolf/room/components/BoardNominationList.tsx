@@ -16,7 +16,7 @@ import {
 import { useState } from 'react';
 
 import { Button } from '@/components/Button';
-import type { KeyPress } from '@/components/keyPress';
+import type { SubmitKey } from '@/components/keyPress';
 import { PanelDialog } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
 import { FactionRoleList } from '@/games/werewolf/components/FactionRoleList';
@@ -48,9 +48,9 @@ function NominationCard({
   readonly expanded: boolean;
   readonly onToggle: () => void;
   readonly onRolePress: (roleId: RoleId) => void;
-  readonly upvoteKey: KeyPress;
-  readonly withdrawKey: KeyPress;
-  readonly adoptKey: KeyPress;
+  readonly upvoteKey: SubmitKey;
+  readonly withdrawKey: SubmitKey;
+  readonly adoptKey: SubmitKey;
 }) {
   const isMine = nomination.userId === myUserId;
   const hasUpvoted = nomination.upvoters.includes(myUserId);
@@ -92,30 +92,20 @@ function NominationCard({
           variant="secondary"
           size="sm"
           pressed={hasUpvoted}
-          {...upvoteKey}
-          disabled={isReadOnly || upvoteKey.disabled}
+          submit={upvoteKey}
+          disabled={isReadOnly}
         >
           {hasUpvoted ? <IconThumbsUp aria-hidden /> : <IconThumbsUpOutline aria-hidden />}
           {nomination.upvoters.length > 0 ? `${nomination.upvoters.length}` : '点赞'}
         </Button>
         {isMine && (
-          <Button
-            variant="danger-outline"
-            size="sm"
-            {...withdrawKey}
-            disabled={isReadOnly || withdrawKey.disabled}
-          >
+          <Button variant="danger-outline" size="sm" submit={withdrawKey} disabled={isReadOnly}>
             <IconCloseCircleOutline aria-hidden />
             撤回
           </Button>
         )}
         {isHost && (
-          <Button
-            variant="secondary"
-            size="sm"
-            {...adoptKey}
-            disabled={isReadOnly || adoptKey.disabled}
-          >
+          <Button variant="secondary" size="sm" submit={adoptKey} disabled={isReadOnly}>
             <IconCheckmarkCircleOutline aria-hidden />
             采纳
           </Button>
@@ -145,10 +135,10 @@ export function BoardNominationModal({
   readonly myUserId: string;
   readonly isHost: boolean;
   readonly isReadOnly: boolean;
-  readonly upvoteKey: (targetUserId: string) => KeyPress;
-  readonly withdrawKey: KeyPress;
+  readonly upvoteKey: (targetUserId: string) => SubmitKey;
+  readonly withdrawKey: SubmitKey;
   /** Host adopts a nominated board (clearing seats first when the count changes), then `onAdopted`. */
-  readonly adoptKey: (nomination: BoardNomination, onAdopted: () => void) => KeyPress;
+  readonly adoptKey: (nomination: BoardNomination, onAdopted: () => void) => SubmitKey;
   readonly onClose: () => void;
 }) {
   const entries = Object.values(nominations).sort((a, b) => b.upvoters.length - a.upvoters.length);

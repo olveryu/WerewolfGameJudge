@@ -6,10 +6,11 @@ import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState }
 import { Outlet, useLocation } from 'react-router';
 
 import { IconButton } from '@/components/IconButton';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import { OptionRow } from '@/components/OptionRow';
 import { PickerSheet } from '@/components/PickerSheet';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { useKeyGroup } from '@/components/useKeyGroup';
 import IconBarChartOutline from '~icons/ion/bar-chart-outline';
 import IconConstructOutline from '~icons/ion/construct-outline';
 import IconGridOutline from '~icons/ion/grid-outline';
@@ -101,10 +102,12 @@ export function AdminShell({ onBack }: { readonly onBack: () => void }) {
   const client = useQueryClient();
   // A read the page started itself (no key) holds the refresh key too (keyPress.ts).
   const fetching = useIsFetching({ queryKey: ['admin'] });
-  const keys = useKeyGroup<'refresh'>('管理后台', { heldBy: fetching > 0 });
-  const refresh = keys.key('refresh', '刷新当前页面', () =>
-    client.refetchQueries({ queryKey: ['admin'], type: 'active' }),
-  );
+  const keys = useKeyGroup('管理后台', { heldBy: fetching > 0 });
+  const refresh: SubmitKey = {
+    key: 'refresh',
+    label: '刷新当前页面',
+    action: () => client.refetchQueries({ queryKey: ['admin'], type: 'active' }),
+  };
   const location = useLocation();
   const monitoring = MONITORING_PATHS.includes(location.pathname);
   const [monitoringSearch, setMonitoringSearch] = useState(monitoring ? location.search : '');
@@ -142,12 +145,14 @@ export function AdminShell({ onBack }: { readonly onBack: () => void }) {
       <div className="admin-workspace" ref={workspace}>
         <div className="admin-workspace-header" ref={header}>
           <ScreenHeader title="管理后台" onBack={onBack} tone="admin">
-            <IconButton
-              variant="plain"
-              label="刷新当前页面"
-              icon={<IconRefreshOutline aria-hidden />}
-              {...refresh}
-            />
+            <KeyGroupProvider group={keys}>
+              <IconButton
+                variant="plain"
+                label="刷新当前页面"
+                icon={<IconRefreshOutline aria-hidden />}
+                submit={refresh}
+              />
+            </KeyGroupProvider>
           </ScreenHeader>
           {localMockMode && (
             <p className="admin-mock-banner" role="status">

@@ -35,7 +35,6 @@ import {
   hostMessageTask,
   hostMovesTask,
   projectViewingProgress,
-  type RoomCommandFlight,
   seatShortageReason,
   viewedProgressReason,
 } from '@/features/room/model/hostManagementActions';
@@ -90,8 +89,8 @@ interface FibCapabilitiesInput {
   readonly requestMoveSeat: (seat: number) => void;
   readonly leaveSeat: () => void;
   readonly kickSeat: (seat: number) => void;
-  readonly clearSeats: (actionKey: string) => void;
-  readonly fillBots: (actionKey: string) => void;
+  readonly clearSeats: (actionKey: string) => Promise<unknown>;
+  readonly fillBots: (actionKey: string) => Promise<unknown>;
   readonly configureGame: () => void;
   readonly openProfile: (target: RoomProfileTarget) => void;
   readonly takeOverBots: RoomCapability<readonly [seat: number]>;
@@ -190,18 +189,16 @@ export function createFibSeatDataSource(input: FibSeatSourceInput): RoomSeatData
 
 interface FibHostManagementInput {
   readonly state: FibState;
-  /** The room's command in flight: every host command key reads it (busy / blocked / idle). */
-  readonly flight: RoomCommandFlight;
   readonly capabilities: Pick<
     RoomCapabilities,
     'canConfigureGame' | 'canClearSeats' | 'canFillBots' | 'canShareRoom'
   >;
-  readonly startRound: (actionKey: string) => void;
-  readonly markAllBotsViewed: (actionKey: string) => void;
-  readonly beginRound: (actionKey: string) => void;
-  readonly revealRound: (actionKey: string) => void;
-  readonly redrawRound: (actionKey: string) => void;
-  readonly restartGame: (actionKey: string) => void;
+  readonly startRound: (actionKey: string) => Promise<unknown>;
+  readonly markAllBotsViewed: (actionKey: string) => Promise<unknown>;
+  readonly beginRound: (actionKey: string) => Promise<unknown>;
+  readonly revealRound: (actionKey: string) => Promise<unknown>;
+  readonly redrawRound: (actionKey: string) => Promise<unknown>;
+  readonly restartGame: (actionKey: string) => Promise<unknown>;
 }
 
 function buildFibRestartAction(input: FibHostManagementInput): RoomHostAction {
@@ -216,8 +213,7 @@ function buildFibRestartAction(input: FibHostManagementInput): RoomHostAction {
       tone: 'danger',
       confirmLabel: '重新开始',
     },
-    onPress: input.restartGame,
-    flight: input.flight,
+    submit: input.restartGame,
   });
 }
 
@@ -242,10 +238,9 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
             title: HOST_FLOW_CONFIRM.startTitle,
             body: allViewedConfirmBody('身份', '将开始本轮描述'),
           },
-          onPress: input.beginRound,
+          submit: input.beginRound,
           isEnabled: beginGate.isEnabled,
           disabledReason: beginGate.disabledReason,
-          flight: input.flight,
         }),
       ];
       const hasUnviewedBot = participants.some(
@@ -255,8 +250,7 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
         actions.push(
           buildMarkBotsViewedAction({
             viewedNoun: '身份',
-            onPress: input.markAllBotsViewed,
-            flight: input.flight,
+            submit: input.markAllBotsViewed,
           }),
         );
       }
@@ -269,13 +263,12 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
             title: HOST_FLOW_CONFIRM.assignTitle,
             body: '将为每位玩家分配身份并准备本轮词语',
           },
-          onPress: input.startRound,
+          submit: input.startRound,
           isEnabled: isFibRoomFull(input.state),
           disabledReason: seatShortageReason(
             input.state.numberOfPlayers,
             getFibOccupiedSeatCount(input.state),
           ),
-          flight: input.flight,
         }),
       ];
     }
@@ -291,7 +284,6 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
             category: 'host',
             testID: TESTIDS.fibRetryPreparationButton,
           },
-          input.flight,
           input.startRound,
         ),
         buildFibRestartAction(input),
@@ -310,7 +302,6 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
               body: '公布后本轮结束，所有玩家都能看到真实释义和身份。',
             },
           },
-          input.flight,
           input.revealRound,
         ),
         buildCommandHostAction(
@@ -325,7 +316,6 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
               body: '当前词语和身份将作废，并重新抽取词语、分配身份。已出现的词语不会再次抽到。',
             },
           },
-          input.flight,
           input.redrawRound,
         ),
       ];
@@ -344,20 +334,10 @@ function createFibRoomManagementActions(input: FibHostManagementInput): RoomHost
     );
   }
   if (input.capabilities.canFillBots.isAllowed) {
-    actions.push(
-      buildFillBotsAction({
-        onPress: input.capabilities.canFillBots.execute,
-        flight: input.flight,
-      }),
-    );
+    actions.push(buildFillBotsAction({ submit: input.capabilities.canFillBots.execute }));
   }
   if (input.capabilities.canClearSeats.isAllowed) {
-    actions.push(
-      buildClearSeatsAction({
-        onPress: input.capabilities.canClearSeats.execute,
-        flight: input.flight,
-      }),
-    );
+    actions.push(buildClearSeatsAction({ submit: input.capabilities.canClearSeats.execute }));
   }
   return actions;
 }
@@ -435,7 +415,6 @@ interface FibBottomActionsInput {
   readonly isHost: boolean;
   /** The effective seat (own or taken-over bot); null for a spectator. */
   readonly viewerSeat: number | null;
-  readonly isSubmitting: boolean;
   readonly openIdentity: () => void;
   /** The review （本局复盘） entry; null until the round ended. */
   readonly review: RoomReviewEntry | null;
@@ -471,7 +450,6 @@ export function createFibPlayerActions(input: FibBottomActionsInput): RoomPlayer
       if (viewIdentityAction !== null) {
         primary.push(
           buildViewIdentityButton(viewIdentityAction, {
-            isSubmitting: input.isSubmitting,
             key: 'view-identity',
             audience: 'anyone',
             testID: TESTIDS.roomViewIdentityButton,
@@ -496,7 +474,6 @@ export function createFibPlayerActions(input: FibBottomActionsInput): RoomPlayer
         buildViewIdentityButton(
           { label: '查看结果', onPress: input.openIdentity, asksFirst: input.viewerSeat !== null },
           {
-            isSubmitting: input.isSubmitting,
             key: 'view-result',
             audience: 'anyone',
             testID: TESTIDS.fibViewResultButton,

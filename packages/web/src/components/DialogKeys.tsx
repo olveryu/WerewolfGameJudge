@@ -3,17 +3,14 @@ import './DialogKeys.css';
 import type { ReactNode } from 'react';
 
 import { Button, type ButtonBaseProps } from '@/components/Button';
-import type { KeyPress, KeyPressState } from '@/components/keyPress';
-import { useKeyGroup } from '@/components/useKeyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 
 /** One key of a dialog's last row: the native button surface, minus what the row decides. */
 export type DialogKey = Omit<
   ButtonBaseProps,
-  'size' | 'tone' | 'fullWidth' | 'children' | 'onClick'
+  'size' | 'tone' | 'fullWidth' | 'children' | 'type' | 'form'
 > & {
   readonly label: string;
-  /** A promise keeps this key loading (and the other one disabled) until it settles. */
-  readonly onPress: () => void | Promise<unknown>;
   /** `data-testid` and other data attributes (React's DOM types leave them out). */
   readonly [dataAttribute: `data-${string}`]: string | undefined;
   /**
@@ -21,41 +18,32 @@ export type DialogKey = Omit<
    * the row's decision (`DialogKeysChoice.danger`), so no key object can carry it into Button.
    */
   readonly tone?: never;
-};
+} & (
+    | {
+        /**
+         * A submit key of the caller's group (a page's `useKeyGroup`, a room command's
+         * `commandSubmitKey`): it reads its look from that group's provider above the dialog.
+         */
+        readonly submit: SubmitKey;
+        readonly onPress?: never;
+      }
+    | {
+        /** An open key: it closes the dialog or opens the next one, and is always pressable. */
+        readonly onPress: () => void;
+        readonly submit?: never;
+      }
+  );
 
 /**
- * The filled key of a row whose step is a form's submission (`submitDialogKey`): it submits the
- * form named by `form`, whose onSubmit (a `useKeyGroup` `form`) does the work, so it has no press
- * of its own and draws the form's state.
+ * The filled key of a row whose step is a form's submission: it submits the form named by `form`,
+ * whose onSubmit (a `useKeyGroup` `form` bound to the same `submit`) does the work, so its press
+ * is the form's submission and it reads its look from the group.
  */
-export type DialogSubmitKey = KeyPressState & {
+export interface DialogSubmitKey {
   readonly label: string;
-  readonly type: 'submit';
   readonly form: string;
-};
-
-/**
- * A dialog key owned by the caller's own group (a `useKeyGroup` key or step, a room command's
- * `commandKeyPress`): the row draws the caller's state as is and its press returns no promise, so
- * the row's own group never holds it twice.
- */
-export function pressDialogKey(press: KeyPress): {
-  readonly loading: boolean;
-  readonly disabled: boolean;
-  readonly onPress: () => void;
-} {
-  return { loading: press.loading, disabled: press.disabled, onPress: press.onClick };
-}
-
-/**
- * A dialog key that submits the form `form` (a `useKeyGroup` `form`, whose onSubmit sends the
- * request): the row draws the form's state and the native submission is the only press.
- */
-export function submitDialogKey(
-  form: string,
-  state: KeyPressState,
-): Omit<DialogSubmitKey, 'label'> {
-  return { type: 'submit', form, loading: state.loading, disabled: state.disabled };
+  readonly submit: SubmitKey;
+  readonly disabled?: boolean;
 }
 
 /**
@@ -84,11 +72,6 @@ type DialogKeysRow = {
   readonly size: 'md' | 'lg';
   /** A caption above the keys (what confirming does). */
   readonly note?: ReactNode;
-  /**
-   * Work this row did not start is in flight (a room command another key submitted): both keys
-   * are held. A key whose own press is running stays busy (useKeyGroup `heldBy`).
-   */
-  readonly heldBy?: boolean;
 };
 
 /** An alert's last row: an alert answers, it never submits a form. */
@@ -107,31 +90,20 @@ export type DialogKeysSpec = DialogKeysRow &
       }
   );
 
-type KeySlot = 'confirm' | 'dismiss';
-
 /**
  * The one implementation of a dialog's last row (decision cards, alerts, picks): the quiet ghost
- * way out first, the filled step last, one size. Only a way out: text-sized and centred. While a
- * key's promise runs the other key is held; a rejected promise is logged and leaves the dialog
- * open so the press can be retried (the callback presented its own failure).
+ * way out first, the filled step last, one size. Only a way out: text-sized and centred. A submit
+ * key draws its group's look (keyGroup.tsx); the row keeps no flight of its own.
  */
 export function DialogKeys({ keys }: { readonly keys: DialogKeysSpec }) {
-  const group = useKeyGroup<KeySlot>('DialogKeys', { heldBy: keys.heldBy === true });
-
-  const render = (slot: KeySlot, key: DialogKey, variant: 'ghost' | 'primary' | 'danger') => {
-    const { label, onPress, disabled, loading, ...rest } = key;
-    const press = group.key(slot, label, async () => {
-      await onPress();
-    });
-    return (
-      <Button
-        {...rest}
-        variant={variant}
-        size={keys.size}
-        disabled={disabled === true || press.disabled}
-        loading={loading === true || press.loading}
-        onClick={press.onClick}
-      >
+  const render = (key: DialogKey, variant: 'ghost' | 'primary' | 'danger') => {
+    const { label, onPress, submit, ...rest } = key;
+    return submit === undefined ? (
+      <Button {...rest} variant={variant} size={keys.size} onClick={onPress}>
+        {label}
+      </Button>
+    ) : (
+      <Button {...rest} variant={variant} size={keys.size} submit={submit}>
         {label}
       </Button>
     );
@@ -146,19 +118,19 @@ export function DialogKeys({ keys }: { readonly keys: DialogKeysSpec }) {
         form={keys.submit.form}
         variant={filledVariant}
         size={keys.size}
-        disabled={keys.submit.disabled || group.held}
-        loading={keys.submit.loading}
+        disabled={keys.submit.disabled}
+        submit={keys.submit.submit}
       >
         {keys.submit.label}
       </Button>
     ) : (
-      keys.confirm !== undefined && render('confirm', keys.confirm, filledVariant)
+      keys.confirm !== undefined && render(keys.confirm, filledVariant)
     );
   return (
     <div className="dialog-keys">
       {keys.note !== undefined && <p className="dialog-keys-note">{keys.note}</p>}
       <div className="dialog-keys-row" data-layout={filled === false ? 'quiet' : 'row'}>
-        {dismiss !== undefined && render('dismiss', dismiss, 'ghost')}
+        {dismiss !== undefined && render(dismiss, 'ghost')}
         {filled}
       </div>
     </div>

@@ -5,7 +5,7 @@ import {
 
 import { Chip } from '@/components/Chip';
 import { GameStatsReactionIcon } from '@/components/GameStatsPanel';
-import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 
 import type { DrawGuessRoomScreenState } from '../hooks/useDrawGuessRoomState';
 
@@ -24,7 +24,6 @@ export function DrawGuessReactionPicker({
   reactionsBySeat,
   effectiveSeat,
   controlledSeat,
-  submission,
   phaseRevision,
   turnIndex,
   submit,
@@ -33,8 +32,6 @@ export function DrawGuessReactionPicker({
   readonly reactionsBySeat: Readonly<Record<number, DrawGuessReaction>>;
   readonly effectiveSeat: number | null;
   readonly controlledSeat: number | null;
-  /** The room submission's in-flight state, read by each reaction key (commandKeyPress). */
-  readonly submission: Pick<DrawGuessRoomScreenState, 'isSubmitting' | 'pendingActionKey'>;
   readonly phaseRevision: number;
   readonly turnIndex: number;
   readonly submit: DrawGuessRoomScreenState['submit'];
@@ -52,7 +49,7 @@ export function DrawGuessReactionPicker({
           : '非画手每人每轮可送出一次互动';
 
   const reactionKey = (reaction: DrawGuessReaction, label: string) =>
-    commandKeyPress(submission, `drawguess-reaction-${reaction}`, (actionKey) =>
+    commandSubmitKey(`drawguess-reaction-${reaction}`, `送出${label}`, (actionKey) =>
       submit(
         `送出${label}`,
         {
@@ -69,13 +66,12 @@ export function DrawGuessReactionPicker({
     <section className="drawguess-reactions" aria-label="本轮互动">
       <div className="drawguess-reaction-controls">
         {REACTIONS.map(({ kind, label }) => {
-          const press = reactionKey(kind, label);
           return (
             <Chip
               key={kind}
               pressed={myReaction === kind}
-              {...press}
-              disabled={!canSend || press.disabled}
+              submit={reactionKey(kind, label)}
+              disabled={!canSend}
             >
               <GameStatsReactionIcon kind={kind} />
               <span>{myReaction === kind ? `已送${label}` : `送${label}`}</span>

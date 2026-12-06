@@ -8,7 +8,6 @@ import { GameStatus } from '@game-judge/game-engine/games/werewolf/public';
 import { act, renderHook } from '@testing-library/react';
 import type { Mock } from 'vitest';
 
-import type { RoomCommandFlight } from '@/features/room/model/hostManagementActions';
 import { useSheriffElection } from '@/games/werewolf/room/day/useSheriffElection';
 import { buildWerewolfTestState } from '@/test-utils/werewolfState';
 
@@ -61,13 +60,7 @@ function submitMock(impl: () => Promise<boolean> = () => Promise.resolve(true)):
   return vi.fn<(label: string, command: WerewolfPublicCommand) => Promise<boolean>>(impl);
 }
 
-const IDLE_FLIGHT: RoomCommandFlight = { isSubmitting: false, pendingActionKey: null };
-
-function renderElection(
-  gameState: GameState,
-  submit: SubmitMock = submitMock(),
-  flight: RoomCommandFlight = IDLE_FLIGHT,
-) {
+function renderElection(gameState: GameState, submit: SubmitMock = submitMock()) {
   const hook = renderHook(() =>
     useSheriffElection({
       gameState,
@@ -75,7 +68,6 @@ function renderElection(
       isHost: true,
       remainingSeconds: null,
       submit,
-      flight,
     }),
   );
   return { ...hook, submit };
@@ -112,26 +104,20 @@ describe('useSheriffElection', () => {
     expect(submit).toHaveBeenCalledTimes(1);
   });
 
-  it('reads the room flight for its ballots: own vote busy, every other ballot held', () => {
-    const { result } = renderElection(dayState(FIRST_VOTE), submitMock(), {
-      isSubmitting: true,
-      pendingActionKey: 'sheriff-vote:0',
-    });
-    expect(result.current!.flight).toEqual({
-      isSubmitting: true,
-      pendingActionKey: 'sheriff-vote:0',
-    });
-    expect(result.current!.voteKey(0)).toMatchObject({ loading: true, disabled: false });
-    expect(result.current!.voteKey(null)).toMatchObject({ loading: false, disabled: true });
-  });
-
-  it('holds every ballot while a non-election room command is in flight', () => {
-    const { result } = renderElection(dayState(FIRST_VOTE), submitMock(), {
-      isSubmitting: true,
-      pendingActionKey: 'restart',
-    });
-    expect(result.current!.voteKey(0)).toMatchObject({ loading: false, disabled: true });
-    expect(result.current!.voteKey(null)).toMatchObject({ loading: false, disabled: true });
+  it('keys each ballot by its target, and its press submits that ballot', async () => {
+    const { result, submit } = renderElection(dayState(FIRST_VOTE));
+    const candidate = result.current!.voteKey(0);
+    const abstain = result.current!.voteKey(null);
+    // The key is what the room group draws busy (own) or held (every other key) while it runs.
+    expect(candidate).toMatchObject({ key: 'sheriff-vote:0', label: '竞选投票' });
+    expect(abstain.label).toBe('弃票');
+    expect(abstain.key).not.toBe(candidate.key);
+    await act(() => candidate.action());
+    expect(submit).toHaveBeenCalledWith(
+      '竞选投票',
+      { type: 'werewolf.sheriff.vote', targetSeat: 0 },
+      { actionKey: 'sheriff-vote:0' },
+    );
   });
 
   it('routes each action to its command', async () => {

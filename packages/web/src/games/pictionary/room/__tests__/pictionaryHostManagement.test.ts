@@ -23,6 +23,7 @@ import {
   type RoomCapabilities,
 } from '@/features/room/model/RoomCapabilities';
 import { hostTaskAction } from '@/test-utils/hostTask';
+import { assertRoomKeyKind, pressRoomKey, roomKeyState } from '@/test-utils/keyGroup';
 import { playPictionaryTestRound } from '@/test-utils/pictionaryState';
 
 import { createPictionaryHostManagement } from '../pictionaryRoomAdapter';
@@ -92,7 +93,6 @@ function build(state: PictionaryState) {
   const model = createPictionaryHostManagement({
     state,
     capabilities,
-    flight: { isSubmitting: false, pendingActionKey: null },
     startRound: vi.fn(),
     restartRound,
   });
@@ -112,12 +112,12 @@ describe('createPictionaryHostManagement task body', () => {
     expect(action).toMatchObject({
       key: 'restart',
       category: 'danger',
-      state: { kind: 'ready' },
+      press: { kind: 'submit' },
     });
-    if (action.state.kind !== 'ready') throw new Error('expected an enabled restart');
+    if (roomKeyState(action).kind !== 'ready') throw new Error('expected an enabled restart');
     expect(action.confirmation).toMatchObject({ tone: 'danger', confirmLabel: '重新开始' });
     expect(action.confirmation?.body).toContain('不结算完成奖励');
-    action.state.onPress();
+    pressRoomKey(action);
     expect(restartRound).toHaveBeenCalledOnce();
     expect(restartRound).toHaveBeenCalledWith('restart');
   });
@@ -125,7 +125,7 @@ describe('createPictionaryHostManagement task body', () => {
   it('warns that restarting the final transition does not settle rewards', () => {
     const state = playPictionaryTestRound({ stopAt: { stepIndex: 3, phase: 'transition' } });
     const action = build(state).model.actions[0];
-    if (action?.state.kind !== 'ready') throw new Error('expected an enabled restart');
+    assertRoomKeyKind(action, 'ready');
     expect(action.confirmation?.body).toContain('不结算完成奖励');
   });
 
@@ -137,7 +137,7 @@ describe('createPictionaryHostManagement task body', () => {
     const step = hostTaskAction(model);
     expect(step).toMatchObject({ key: 'start-game', label: '开始游戏' });
     if (step === null) throw new Error('expected an action task body');
-    expect(step.state).toEqual({
+    expect(roomKeyState(step)).toEqual({
       kind: 'blocked',
       reason: '座位尚未坐满（还差 3 人）',
     });
@@ -150,7 +150,7 @@ describe('createPictionaryHostManagement task body', () => {
     const { model } = build(session.state);
     const step = hostTaskAction(model);
     expect(step).toMatchObject({ key: 'start-game', label: '开始游戏' });
-    if (step?.state.kind !== 'ready') throw new Error('expected a ready action task body');
+    assertRoomKeyKind(step, 'ready');
   });
 
   it('offers only a secondary restart after a finished round; the review is a lookup', () => {
@@ -162,7 +162,7 @@ describe('createPictionaryHostManagement task body', () => {
     });
     expect(model.pendingActionKeys).toEqual([]);
     const [restart] = model.actions;
-    if (restart?.state.kind !== 'ready') throw new Error('expected an enabled restart');
+    assertRoomKeyKind(restart, 'ready');
     expect(restart.confirmation?.body).toContain('本局已结算');
   });
 });

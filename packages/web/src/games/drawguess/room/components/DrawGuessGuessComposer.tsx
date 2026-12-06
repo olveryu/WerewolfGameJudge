@@ -8,8 +8,9 @@
 import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import { TextField } from '@/components/TextField';
-import { useKeyGroup } from '@/components/useKeyGroup';
 import { TESTIDS } from '@/testids';
 
 const GUESS_THROTTLE_MS = 2000;
@@ -33,7 +34,7 @@ export function DrawGuessGuessComposer({
   canGuess,
   onSubmitGuess,
 }: DrawGuessGuessComposerProps) {
-  const keys = useKeyGroup<'send'>('猜词');
+  const keys = useKeyGroup('猜词');
   // The 2-second client throttle and the too-fast hint, each as state plus a timer keyed on a
   // counter: every send restarts the cooldown, every throttled press restarts the hint.
   const [isCooling, setIsCooling] = useState(false);
@@ -56,21 +57,26 @@ export function DrawGuessGuessComposer({
 
   const isInputDisabled = !canGuess;
   const trimmedDraft = draft.trim();
-  const send = keys.form('send', '提交猜词', async () => {
-    // Enter in an empty field: the disabled send key blocks implicit submission, this the rest.
-    if (trimmedDraft.length === 0) return;
-    if (isCooling) {
-      // 客户端节流：超限只抖动提示，不发送命令。
-      setIsTooFast(true);
-      setTooFastCount((count) => count + 1);
-      setIsShaking(true);
-      return;
-    }
-    setIsCooling(true);
-    setSendCount((count) => count + 1);
-    const isAccepted = await onSubmitGuess(trimmedDraft);
-    if (isAccepted) onDraftChange('');
-  });
+  const sendKey: SubmitKey = {
+    key: 'send',
+    label: '提交猜词',
+    action: async () => {
+      // Enter in an empty field: the disabled send key blocks implicit submission, this the rest.
+      if (trimmedDraft.length === 0) return;
+      if (isCooling) {
+        // 客户端节流：超限只抖动提示，不发送命令。
+        setIsTooFast(true);
+        setTooFastCount((count) => count + 1);
+        setIsShaking(true);
+        return;
+      }
+      setIsCooling(true);
+      setSendCount((count) => count + 1);
+      const isAccepted = await onSubmitGuess(trimmedDraft);
+      if (isAccepted) onDraftChange('');
+    },
+  };
+  const send = keys.form(sendKey);
 
   if (isLocked) {
     return (
@@ -86,38 +92,40 @@ export function DrawGuessGuessComposer({
   }
 
   return (
-    <form className="drawguess-composer" onSubmit={send.onSubmit}>
-      <div
-        className="drawguess-composer-row"
-        data-shaking={isShaking ? '' : undefined}
-        onAnimationEnd={() => setIsShaking(false)}
-      >
-        <TextField
-          value={draft}
-          onChange={(event) => onDraftChange(event.target.value)}
-          placeholder="请用简体输入"
-          disabled={isInputDisabled}
-          maxLength={32}
-          enterKeyHint="send"
-          autoComplete="off"
-          aria-label="猜词输入框"
-          data-testid={TESTIDS.drawGuessGuessInput}
-        />
-        <Button
-          type="submit"
-          aria-label="发送猜词"
-          data-testid={TESTIDS.drawGuessGuessSendButton}
-          {...send.state}
-          disabled={isInputDisabled || trimmedDraft.length === 0 || send.state.disabled}
+    <KeyGroupProvider group={keys}>
+      <form className="drawguess-composer" onSubmit={send.onSubmit}>
+        <div
+          className="drawguess-composer-row"
+          data-shaking={isShaking ? '' : undefined}
+          onAnimationEnd={() => setIsShaking(false)}
         >
-          发送
-        </Button>
-      </div>
-      {isTooFast && (
-        <p className="drawguess-too-fast" role="status">
-          慢一点
-        </p>
-      )}
-    </form>
+          <TextField
+            value={draft}
+            onChange={(event) => onDraftChange(event.target.value)}
+            placeholder="请用简体输入"
+            disabled={isInputDisabled}
+            maxLength={32}
+            enterKeyHint="send"
+            autoComplete="off"
+            aria-label="猜词输入框"
+            data-testid={TESTIDS.drawGuessGuessInput}
+          />
+          <Button
+            type="submit"
+            aria-label="发送猜词"
+            data-testid={TESTIDS.drawGuessGuessSendButton}
+            submit={sendKey}
+            disabled={isInputDisabled || trimmedDraft.length === 0}
+          >
+            发送
+          </Button>
+        </div>
+        {isTooFast && (
+          <p className="drawguess-too-fast" role="status">
+            慢一点
+          </p>
+        )}
+      </form>
+    </KeyGroupProvider>
   );
 }

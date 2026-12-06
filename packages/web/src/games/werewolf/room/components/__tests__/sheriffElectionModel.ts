@@ -1,7 +1,6 @@
 /** A sheriff-election panel model built from a view, for the panel's and the ballot's tests. */
 
-import { commandKeyPress } from '@/features/room/model/commandKeyPress';
-import type { RoomCommandFlight } from '@/features/room/model/hostManagementActions';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import type { SheriffElectionViewModel } from '@/games/werewolf/room/day/sheriffElectionViewModel';
 import {
   sheriffActionKey,
@@ -27,25 +26,24 @@ const BASE_VIEW: SheriffElectionViewModel = {
   advanceLabel: null,
 };
 
-export const IDLE_FLIGHT: RoomCommandFlight = { isSubmitting: false, pendingActionKey: null };
-
-/** The ballot keys read `flight` through the same `commandKeyPress` as `useSheriffElection`. */
+/**
+ * The ballot keys are room submit keys built the way `useSheriffElection` builds them
+ * (`commandSubmitKey`); they read the room's group where they are rendered.
+ */
 export function createModel(
   viewOverrides: Partial<SheriffElectionViewModel> = {},
-  flight: RoomCommandFlight = IDLE_FLIGHT,
   remainingSeconds: number | null = null,
 ): SheriffElectionPanelModel {
   const vote = vi.fn(async (_targetSeat: number | null, _actionKey: string) => undefined);
   return {
     view: { ...BASE_VIEW, ...viewOverrides },
     remainingSeconds,
-    flight,
     register: vi.fn(async (_actionKey: string) => undefined),
     cancelRegistration: vi.fn(async (_actionKey: string) => undefined),
     withdraw: vi.fn(async (_actionKey: string) => undefined),
     vote,
     voteKey: (targetSeat) =>
-      commandKeyPress(flight, sheriffActionKey({ kind: 'vote', targetSeat }), (actionKey) =>
+      commandSubmitKey(sheriffActionKey({ kind: 'vote', targetSeat }), '投票', (actionKey) =>
         vote(targetSeat, actionKey),
       ),
     advance: vi.fn(async (_actionKey: string) => undefined),

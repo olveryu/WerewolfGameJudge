@@ -6,6 +6,7 @@
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { act, renderHook } from '@testing-library/react';
 
+import { IDLE_KEY_GROUP_FLIGHT } from '@/components/keyPress';
 import type { User } from '@/contexts/AuthContext';
 import { useAuthContext } from '@/contexts/AuthContext';
 import {
@@ -66,7 +67,7 @@ describe('useReadyRoomSession', () => {
     expect(result.current.state).toBe(state);
     expect(result.current.revision).toBe(7);
     expect(result.current.user).toBe(user);
-    expect(result.current.isSubmitting).toBe(false);
+    expect(result.current.commands.flight).toEqual(IDLE_KEY_GROUP_FLIGHT);
   });
 
   it('fails fast when the session is not ready', () => {

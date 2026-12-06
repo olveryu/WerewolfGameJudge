@@ -56,9 +56,6 @@ export interface DecryptoRoomScreenState {
   readonly isHost: boolean;
   /** 平台单飞提交：座位动作由调用点显式传 `{ controlledSeat }`，房主命令不传。 */
   readonly submit: ReadyRoomSession<DecryptoView, DecryptoCommand>['submit'];
-  readonly isSubmitting: boolean;
-  /** The `actionKey` of the command in flight (`commandKeyPress`). */
-  readonly pendingActionKey: string | null;
   readonly isTakeoverLoading: boolean;
   /** The controlled seat has no private view yet (first read or a switched seat). */
   readonly isTakeoverMissing: boolean;
@@ -78,8 +75,10 @@ export function useDecryptoRoomState(
   },
 ): DecryptoRoomScreenState {
   const { session, room, entryController } = props;
-  const { user, state, revision, submit, submitOperation, isSubmitting, pendingActionKey } =
-    useReadyRoomSession(session, getDecryptoRoomCommandFailureMessage);
+  const { user, state, revision, submit, submitOperation, commands } = useReadyRoomSession(
+    session,
+    getDecryptoRoomCommandFailureMessage,
+  );
   const isHost = state.hostUserId === user.id;
   const mySeat = getDecryptoUserSeat(state, user.id);
   const viewer: RoomViewer = { userId: user.id, isHost, seat: mySeat };
@@ -111,7 +110,7 @@ export function useDecryptoRoomState(
     session,
     user,
     submitOperation,
-    submission: { isSubmitting, pendingActionKey },
+    commands,
     isSetup: isLobby,
     isHost,
     mySeat,
@@ -152,12 +151,12 @@ export function useDecryptoRoomState(
     createDecryptoHostManagement({
       state,
       capabilities,
-      flight: { isSubmitting, pendingActionKey },
       submit,
     });
 
   const shellModel: RoomShellModel = createDecryptoRoomShellModel({
     roomCode: room.roomCode,
+    commands,
     viewer,
     capabilities,
     onBack: () => entryController.requestExit(capabilities.shouldConfirmExit),
@@ -170,7 +169,7 @@ export function useDecryptoRoomState(
     state,
     revision,
     controlledSeat,
-    seatsVisuallyDisabled: isSubmitting || seatController.isSubmitting,
+    seatsVisuallyDisabled: commands.flight.inFlight || seatController.isSubmitting,
     onSeatPress,
     onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
     seatController,
@@ -195,8 +194,6 @@ export function useDecryptoRoomState(
     controlledSeat,
     isHost,
     submit,
-    isSubmitting,
-    pendingActionKey,
     isTakeoverLoading: takeover.isLoading,
     isTakeoverMissing: takeover.isMissing,
     hasTakeoverError: takeover.hasError,

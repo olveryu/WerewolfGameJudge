@@ -2,7 +2,8 @@
 
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 
-import type { KeyPress } from '@/components/keyPress';
+import type { KeyGroup } from '@/components/keyGroup';
+import type { KeySpec } from '@/components/keyPress';
 import type { LinkStatus } from '@/platform/realtime/types';
 
 import type { RoomCapabilities } from './RoomCapabilities';
@@ -29,8 +30,8 @@ export interface RoomHeaderUserAction {
 }
 
 export interface RoomHeaderModel {
-  /** The leave-room key; busy / held when leaving submits a room command (keyPress.ts). */
-  readonly back: KeyPress;
+  /** The leave-room key: an open key, or a room submit key when leaving submits a command. */
+  readonly back: KeySpec;
   readonly onTitlePress: () => void;
   readonly onTitleLongPress: () => void;
   readonly userAction: RoomHeaderUserAction | null;
@@ -52,6 +53,11 @@ export interface RoomControlledSeatModel {
 
 export interface RoomShellModel {
   readonly roomCode: string;
+  /**
+   * The room's key group (`useReadyRoomSession` `commands`): `RoomShell` provides it to every
+   * submit key under it and reads every room key's state from it (`resolveRoomKeyState`).
+   */
+  readonly commands: KeyGroup;
   /** Which game this room plays; the context a broken model invariant reports under. */
   readonly gameType: GameType;
   /**

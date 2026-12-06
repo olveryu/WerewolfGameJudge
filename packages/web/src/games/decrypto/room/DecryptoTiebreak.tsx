@@ -11,7 +11,7 @@ import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { Pressable } from '@/components/Pressable';
 import { TextField } from '@/components/TextField';
-import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
 
@@ -53,7 +53,7 @@ export function DecryptoTiebreakSubmit({
   const opponent = otherTeam(team);
   const pastClues = pastCluesByNumber(game.history[opponent]);
   const missing = guesses.filter((word) => word.trim() === '').length;
-  const send = commandKeyPress(screen, DECRYPTO_ACTION_KEYS.tiebreakSubmit, (actionKey) =>
+  const send = commandSubmitKey(DECRYPTO_ACTION_KEYS.tiebreakSubmit, '提交加赛答案', (actionKey) =>
     screen.submit(
       '提交加赛答案',
       { type: 'decrypto.tiebreak.submit', guesses: [...guesses] },
@@ -71,15 +71,12 @@ export function DecryptoTiebreakSubmit({
             fullWidth
             size="lg"
             data-testid={TESTIDS.decryptoTiebreakSubmit}
-            {...send}
-            disabled={screen.isTakeoverLoading || send.disabled}
+            {...(missing > 0
+              ? { onClick: () => showNoticeToast('还不能提交', `还差 ${missing} 个词没写`) }
+              : { submit: send })}
+            disabled={screen.isTakeoverLoading}
             // Empty words keep the key focusable: its press says what is still missing.
             aria-disabled={missing > 0 || undefined}
-            onClick={
-              missing > 0
-                ? () => showNoticeToast('还不能提交', `还差 ${missing} 个词没写`)
-                : send.onClick
-            }
           >
             提交加赛答案
           </Button>
@@ -138,12 +135,15 @@ export function DecryptoTiebreakJudge({
   const words = game.keywords?.[target];
   const step = team === 'blue' ? 1 : 2;
   const count = correct.filter(Boolean).length;
-  const judge = commandKeyPress(screen, DECRYPTO_ACTION_KEYS.tiebreakJudge(team), (actionKey) =>
-    screen.submit(
-      '提交加赛判定',
-      { type: 'decrypto.tiebreak.judge', team, correct: [...correct] },
-      { actionKey },
-    ),
+  const judge = commandSubmitKey(
+    DECRYPTO_ACTION_KEYS.tiebreakJudge(team),
+    '提交加赛判定',
+    (actionKey) =>
+      screen.submit(
+        '提交加赛判定',
+        { type: 'decrypto.tiebreak.judge', team, correct: [...correct] },
+        { actionKey },
+      ),
   );
   return (
     <DecryptoTaskFrame
@@ -154,8 +154,8 @@ export function DecryptoTiebreakJudge({
             fullWidth
             size="lg"
             data-testid={TESTIDS.decryptoSubmitJudgement}
-            {...judge}
-            disabled={guesses === null || judge.disabled}
+            submit={judge}
+            disabled={guesses === null}
           >
             完成第 {step} 步（判对 {count} 个）
           </Button>
@@ -163,7 +163,7 @@ export function DecryptoTiebreakJudge({
       }
     >
       {/* The marks edit what the judgement key sends: frozen while any command runs. */}
-      <DraftFieldset label="加赛判定" held={screen.isSubmitting}>
+      <DraftFieldset label="加赛判定">
         <ol
           role="list"
           className="decrypto-judge-list"
