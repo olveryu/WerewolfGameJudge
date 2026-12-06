@@ -14,9 +14,10 @@ import { useRef, useState } from 'react';
 
 import { AppDialog } from '@/components/AppDialog';
 import { BottomSheet } from '@/components/BottomSheet';
-import { SHEET_DOCK_MAX_VIEWPORT } from '@/components/sheetSize';
+import { isSheetDocked } from '@/components/sheetSize';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
+import { useViewportWidth } from '@/utils/useViewportWidth';
 import IconAdd from '~icons/ion/add';
 import IconArrowBack from '~icons/ion/arrow-back';
 import IconArrowRedoOutline from '~icons/ion/arrow-redo-outline';
@@ -207,6 +208,7 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
   const [colorPlacement, setColorPlacement] = useState<ColorPanelPlacement>({ kind: 'sheet' });
   const [isColorPickerVisible, setIsColorPickerVisible] = useState(false);
   const colorButtonRef = useRef<HTMLButtonElement>(null);
+  const viewportWidth = useViewportWidth();
   const { disabled } = props;
 
   const selectedTool = TOOL_OPTIONS.find((option) => option.tool === props.tool);
@@ -241,7 +243,7 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
   const openColorPanel = () => {
     const button = colorButtonRef.current;
     if (button === null) throw new Error('[FAIL-FAST] Colour button is not mounted');
-    if (window.innerWidth < SHEET_DOCK_MAX_VIEWPORT) {
+    if (isSheetDocked(viewportWidth)) {
       setColorPlacement({ kind: 'sheet' });
     } else {
       const bounds = button.getBoundingClientRect();

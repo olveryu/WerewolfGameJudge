@@ -8,10 +8,20 @@ const PANEL_CARD_WIDTH_FRACTION = 0.94;
 
 /**
  * Material 3's compact window class ends at 600px: below it a sheet docks to the bottom edge and
- * is dragged; from it the sheet is lifted into a card in the screen gutter. The drawing toolbar
- * reads it too, and `AppDialog.css` repeats it in a media query (`tokens.test.ts` pins the copy).
+ * is dragged; from it the sheet is lifted into a card in the screen gutter. Read only through
+ * `isSheetDocked`; no stylesheet keeps a copy (`tokens.test.ts`).
  */
 export const SHEET_DOCK_MAX_VIEWPORT = 600;
+
+/**
+ * Whether a sheet docks to the bottom edge at `viewportWidth`, the layout viewport width from
+ * `useViewportWidth` (the one measure: `documentElement.clientWidth`, without a scrollbar). The
+ * sheet shell and the drawing toolbar's colour panel (a docked sheet, else a popover) decide here,
+ * so both switch at the same pixel.
+ */
+export function isSheetDocked(viewportWidth: number): boolean {
+  return viewportWidth < SHEET_DOCK_MAX_VIEWPORT;
+}
 
 /**
  * Material 3's expanded window class starts at 840px: from there a record's detail panel docks
@@ -26,7 +36,7 @@ export const SIDE_PANEL_MIN_VIEWPORT = 840;
  * (the review export page) size from this. A docked side panel is sized by `--size-side-panel`.
  */
 export function resolvePanelDialogWidth(viewportWidth: number): number {
-  if (viewportWidth < SHEET_DOCK_MAX_VIEWPORT) return viewportWidth;
+  if (isSheetDocked(viewportWidth)) return viewportWidth;
   return Math.min(viewportWidth * PANEL_CARD_WIDTH_FRACTION, PANEL_CARD_MAX_WIDTH);
 }
 

@@ -7,7 +7,7 @@ import { IconButton } from '@/components/IconButton';
 import { useViewportWidth } from '@/utils/useViewportWidth';
 import IconClose from '~icons/ion/close';
 
-import { SHEET_DOCK_MAX_VIEWPORT, SIDE_PANEL_MIN_VIEWPORT } from './sheetSize';
+import { isSheetDocked, SIDE_PANEL_MIN_VIEWPORT } from './sheetSize';
 
 /**
  * The sheet's own visible heading row: the title, an optional line under it, and a close key
@@ -43,7 +43,7 @@ const SINGLE_SNAP_POINT = [FULL_SHEET];
 
 function resolvePlacement(layout: SheetLayout, viewportWidth: number): DrawerPlacement {
   if (layout === 'side' && viewportWidth >= SIDE_PANEL_MIN_VIEWPORT) return 'end';
-  if (layout === 'sheet' && viewportWidth < SHEET_DOCK_MAX_VIEWPORT) return 'bottom';
+  if (layout === 'sheet' && isSheetDocked(viewportWidth)) return 'bottom';
   return 'center';
 }
 

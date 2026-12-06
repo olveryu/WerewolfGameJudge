@@ -6,7 +6,7 @@
  * `--radius-card` …; the raw scale (`--radius-12` …) is read by this stylesheet alone, which the
  * Stylelint config enforces and the last case pins.
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import stylelint from 'stylelint';
@@ -215,11 +215,17 @@ describe('theme tokens', () => {
     const read = (file: string) => readFileSync(join(REPO_ROOT, file), 'utf8');
     const widths = (css: string) =>
       [...css.matchAll(/@media[^{]*\(min-width:\s*(\d+)px\)/g)].map((match) => Number(match[1]));
-    // The placement is resolved in JS from SHEET_DOCK_MAX_VIEWPORT; no stylesheet keeps a copy.
+    // The placement is resolved in JS by isSheetDocked; no stylesheet keeps a copy.
     expect(widths(read('packages/web/src/components/AppDialog.css'))).toEqual([]);
     expect(widths(read('packages/web/src/components/BottomSheet.css'))).toEqual([]);
-    expect(read('packages/web/src/features/drawing/components/DrawingToolbar.tsx')).toContain(
-      'window.innerWidth < SHEET_DOCK_MAX_VIEWPORT',
-    );
+    // One measure and one comparison: everything else asks isSheetDocked with useViewportWidth.
+    const src = join(REPO_ROOT, 'packages/web/src');
+    const readers = readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .filter((file) => /\.tsx?$/.test(file) && !/(^|\/)__tests__\/|\.test\.tsx?$/.test(file))
+      .filter((file) => readFileSync(join(src, file), 'utf8').includes('SHEET_DOCK_MAX_VIEWPORT'));
+    expect(readers).toEqual(['components/sheetSize.ts']);
+    const toolbar = read('packages/web/src/features/drawing/components/DrawingToolbar.tsx');
+    expect(toolbar).toContain('isSheetDocked(viewportWidth)');
+    expect(toolbar).not.toContain('innerWidth');
   });
 });
