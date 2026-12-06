@@ -1,10 +1,13 @@
 import './BottomSheet.css';
 
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 
-import { AppDialog } from '@/components/AppDialog';
+import { AppDrawer, type DrawerPlacement } from '@/components/AppDialog';
 import { IconButton } from '@/components/IconButton';
+import { useViewportWidth } from '@/utils/useViewportWidth';
 import IconClose from '~icons/ion/close';
+
+import { isSheetDocked, SIDE_PANEL_MIN_VIEWPORT } from './sheetSize';
 
 /**
  * The sheet's own visible heading row: the title, an optional line under it, and a close key
@@ -13,76 +16,182 @@ import IconClose from '~icons/ion/close';
 export interface BottomSheetHeader {
   readonly description: string | null;
   readonly closeLabel: string | null;
+  readonly closeTestId?: string;
+  readonly titleTestId?: string;
 }
 
 /**
- * The sheet shell under `PickerSheet` and `InfoSheet` (pages use those, never this): docked to the
- * bottom edge on a phone, lifted off it into a centred card from 600px (`AppDialog.css`,
- * Material 3 large-screen guidance). Dismissible by the backdrop, Escape or the close key, except
- * while `held`: an action pressed inside the sheet is in flight and the sheet stays until it
- * settles (the profile card's seat actions); the close key is then disabled. Controlled: the caller owns `open`, a close from inside calls
- * `onClose` at once, and the root's presence plays the exit however it closed. With `header` the
- * sheet draws the title row itself and pads and scrolls the children under it (and `footer`, a
- * row that stays put below them); without it the title is only the accessible name and the
- * children lay out the whole sheet.
+ * How tall a sheet docked to the bottom edge is (docs/DESIGN.md「浮层」). `fit`: as tall as its
+ * content (a look, a pick). `expandable`: long content; it opens at half the screen and is dragged
+ * up to full height. `full`: a form; it opens at full height only, its footer pinned to the bottom.
+ * Lifted into a card (from 600px) every sheet is as tall as its content, capped.
+ */
+export type SheetHeight = 'fit' | 'expandable' | 'full';
+
+/**
+ * `sheet`: docked to the bottom edge below 600px, a card from there. `centered`: a card at every
+ * width, never dragged (a required step). `side`: a record's detail, docked to the inline-end edge
+ * from 840px, a card below it.
+ */
+export type SheetLayout = 'sheet' | 'centered' | 'side';
+
+/** Snap points as zag reads them: a fraction of the viewport height (`@zag-js/drawer` 1.47). */
+const HALF_SCREEN = 0.5;
+const FULL_SHEET = 1;
+const EXPANDABLE_SNAP_POINTS = [HALF_SCREEN, FULL_SHEET];
+const SINGLE_SNAP_POINT = [FULL_SHEET];
+
+function resolvePlacement(layout: SheetLayout, viewportWidth: number): DrawerPlacement {
+  if (layout === 'side' && viewportWidth >= SIDE_PANEL_MIN_VIEWPORT) return 'end';
+  if (layout === 'sheet' && isSheetDocked(viewportWidth)) return 'bottom';
+  return 'center';
+}
+
+/**
+ * The one sheet shell (docs/DESIGN.md「浮层」), on Ark's drawer: `PickerSheet`, `InfoSheet` and
+ * `PanelDialog` build on it (and the drawing toolbar's tool sheets); pages never use it directly.
+ * Below 600px it docks to the bottom edge and is dragged by its grabber or its content (between
+ * snap points, or down to close); from 600px it is lifted into a card in the screen gutter and is
+ * not dragged (Material 3). The placement follows the viewport on one drawer, so a resize never
+ * remounts the content (a form keeps its draft).
+ *
+ * Controlled: the caller owns `open`; a close from inside (the close key, the backdrop on a
+ * `sheet`, Escape, a drag down) calls `onClose` at once, and the presence plays the exit however
+ * it closed. `onClose: null` is a required step the room finishes itself (only `centered` or
+ * `side`, never dragged): no close key, no dismissal. `guarded`: a close request may be refused (an unsaved form that asks first; `held`
+ * implies it). zag 1.47 leaves a controlled drawer where a drag released it when its
+ * `onOpenChange` keeps it open (`scheduleSnapBack` runs only without one), so a guarded sheet
+ * snaps through its points in order (`snapToSequentialPoints`): a slow drag down settles back on
+ * its snap point, and a flick down asks to close (and settles back if the answer is no).
+ *
+ * With `header` the sheet draws the title row itself and pads and scrolls the children under it
+ * (`belowHeader`, then the body, then `footer`, a row that stays put below them); without it the
+ * title is only the accessible name and the children lay out the whole sheet.
  */
 export function BottomSheet({
   open,
   title,
   onClose,
   onExitComplete,
+  onEscapeKeyDown,
   testId,
-  size = 'auto',
+  height,
+  layout = 'sheet',
+  widthPx,
   header,
   cornerCloseLabel,
+  belowHeader,
+  subpageSlotRef,
+  bodyFlush = false,
   footer,
   held = false,
+  guarded = false,
   children,
 }: {
   readonly open: boolean;
   /** Accessible name; also the visible heading when `header` is set. */
   readonly title: string;
-  readonly onClose: () => void;
+  readonly onClose: (() => void) | null;
   /** After the exit has played (`useOverlayContent` releases held content here). */
   readonly onExitComplete?: () => void;
+  /** Escape pressed inside the sheet; `event.preventDefault()` keeps the sheet open. */
+  readonly onEscapeKeyDown?: (event: KeyboardEvent) => void;
   readonly testId?: string;
-  /** `tall`: a fixed tall sheet for a long table, so it does not jump while it fills. */
-  readonly size?: 'auto' | 'tall';
+  readonly height: SheetHeight;
+  readonly layout?: SheetLayout;
+  /** The surface's width in CSS pixels (a panel, sized by `resolvePanelDialogWidth`). */
+  readonly widthPx?: number;
   readonly header?: BottomSheetHeader;
   /**
    * Without `header`: accessible name of a close key drawn in the sheet's top corner, over
    * content that draws to the sheet's edges itself (a profile card's banner).
    */
   readonly cornerCloseLabel?: string;
+  /** A fixed row between the heading and the scrolling body (a panel's tab row). */
+  readonly belowHeader?: ReactNode;
+  /**
+   * Receives the element a pushed step portals into (a panel's `PanelSubpage`): while it has
+   * content, it takes the sheet over and the heading, body and footer stay mounted out of view.
+   */
+  readonly subpageSlotRef?: (element: HTMLDivElement | null) => void;
+  /** Children print edge to edge instead of inside the padded column. */
+  readonly bodyFlush?: boolean;
   readonly footer?: ReactNode;
-  /** An action pressed inside the sheet is in flight: no backdrop, Escape or close key until it settles. */
+  /** An action pressed inside the sheet is in flight: no close of any kind until it settles. */
   readonly held?: boolean;
+  /** A close request may be refused (see above). */
+  readonly guarded?: boolean;
   readonly children: ReactNode;
 }) {
+  if (
+    header === undefined &&
+    (belowHeader !== undefined || bodyFlush || subpageSlotRef !== undefined)
+  ) {
+    throw new Error(
+      '[FAIL-FAST] BottomSheet lays out belowHeader, bodyFlush and a subpage only under its header',
+    );
+  }
+  const hasCloseKey =
+    cornerCloseLabel !== undefined || (header !== undefined && header.closeLabel !== null);
+  if (onClose === null && hasCloseKey) {
+    throw new Error('[FAIL-FAST] A BottomSheet without onClose cannot draw a close key');
+  }
+  // zag 1.47 lets a docked drawer be dragged whenever it is open, and with `onOpenChange` set it
+  // never snaps a refused close back (`scheduleSnapBack`): a sheet that cannot close would stop
+  // where the drag left it. A required step is a `centered` card, a held record a `side` one.
+  if (onClose === null && layout === 'sheet') {
+    throw new Error(
+      `[FAIL-FAST] BottomSheet「${title}」has no onClose with layout "sheet": a sheet docked to the bottom edge is dragged down to close; a step that cannot be dismissed is "centered"`,
+    );
+  }
+  const placement = resolvePlacement(layout, useViewportWidth());
+  const isExpandable = placement === 'bottom' && height === 'expandable';
+  const snapPoints = isExpandable ? EXPANDABLE_SNAP_POINTS : SINGLE_SNAP_POINT;
+  const [expandableSnapPoint, setExpandableSnapPoint] = useState<number | string>(HALF_SCREEN);
+  const close = onClose !== null && !held ? onClose : null;
   return (
-    <AppDialog.Root
+    <AppDrawer.Root
       open={open}
       onOpenChange={(details) => {
-        if (!details.open) onClose();
+        // zag's drawer reports `open: false` twice for a controlled sheet: once as the close
+        // request and again when its exit ends (`closing` → `closed` runs `invokeOnClose`). Only
+        // the request, made while the caller still has the sheet open, is forwarded.
+        if (!details.open && open && close !== null) close();
       }}
-      onExitComplete={onExitComplete}
-      closeOnEscape={!held}
-      closeOnInteractOutside={!held}
+      onExitComplete={() => {
+        setExpandableSnapPoint(HALF_SCREEN);
+        onExitComplete?.();
+      }}
+      onEscapeKeyDown={onEscapeKeyDown}
+      closeOnEscape={close !== null}
+      closeOnInteractOutside={close !== null && layout === 'sheet'}
+      snapPoints={snapPoints}
+      snapPoint={isExpandable ? expandableSnapPoint : FULL_SHEET}
+      onSnapPointChange={(details) => {
+        // `null` is the dismissed state: the exit resets the point instead.
+        if (isExpandable && details.snapPoint !== null) setExpandableSnapPoint(details.snapPoint);
+      }}
+      snapToSequentialPoints={guarded || held}
       lazyMount
       unmountOnExit
     >
-      <AppDialog.Portal>
-        <AppDialog.Backdrop tone="scrim" />
-        <AppDialog.Positioner placement="bottom">
-          <AppDialog.Content
+      <AppDrawer.Portal>
+        <AppDrawer.Backdrop />
+        <AppDrawer.Positioner placement={placement}>
+          <AppDrawer.Content
+            placement={placement}
             className="bottom-sheet"
-            motion="slide-up"
             aria-label={header === undefined ? title : undefined}
-            data-size={size}
+            data-height={height}
             data-testid={testId}
+            style={{ '--bottom-sheet-width': widthPx === undefined ? undefined : `${widthPx}px` }}
           >
-            <span className="bottom-sheet-handle" aria-hidden />
-            {header === undefined && cornerCloseLabel !== undefined && (
+            {placement === 'bottom' && (
+              <AppDrawer.Grabber className="bottom-sheet-grabber">
+                <AppDrawer.GrabberIndicator className="bottom-sheet-grabber-indicator" />
+              </AppDrawer.Grabber>
+            )}
+            {header === undefined && cornerCloseLabel !== undefined && onClose !== null && (
               <span className="bottom-sheet-corner-close">
                 <IconButton
                   label={cornerCloseLabel}
@@ -92,37 +201,55 @@ export function BottomSheet({
                 />
               </span>
             )}
-            {header !== undefined && (
-              <header className="bottom-sheet-header">
-                <div className="bottom-sheet-heading">
-                  <AppDialog.Title className="bottom-sheet-title">{title}</AppDialog.Title>
-                  {header.description !== null && (
-                    <AppDialog.Description className="bottom-sheet-description">
-                      {header.description}
-                    </AppDialog.Description>
+            <div className="bottom-sheet-page">
+              {header !== undefined && (
+                <header className="bottom-sheet-header">
+                  <div className="bottom-sheet-heading">
+                    <AppDrawer.Title
+                      className="bottom-sheet-title"
+                      data-testid={header.titleTestId}
+                    >
+                      {title}
+                    </AppDrawer.Title>
+                    {header.description !== null && (
+                      <AppDrawer.Description className="bottom-sheet-description">
+                        {header.description}
+                      </AppDrawer.Description>
+                    )}
+                  </div>
+                  {header.closeLabel !== null && onClose !== null && (
+                    <IconButton
+                      label={header.closeLabel}
+                      icon={<IconClose aria-hidden />}
+                      disabled={held}
+                      onClick={onClose}
+                      data-testid={header.closeTestId}
+                    />
                   )}
+                </header>
+              )}
+              {belowHeader !== undefined && (
+                <div className="bottom-sheet-below-header">{belowHeader}</div>
+              )}
+              {header === undefined ? (
+                children
+              ) : (
+                <div
+                  className="bottom-sheet-body"
+                  data-flush={bodyFlush}
+                  data-has-footer={footer !== undefined && footer !== null}
+                >
+                  {children}
                 </div>
-                {header.closeLabel !== null && (
-                  <IconButton
-                    label={header.closeLabel}
-                    icon={<IconClose aria-hidden />}
-                    disabled={held}
-                    onClick={onClose}
-                  />
-                )}
-              </header>
+              )}
+              {footer}
+            </div>
+            {subpageSlotRef !== undefined && (
+              <div ref={subpageSlotRef} className="bottom-sheet-subpage" />
             )}
-            {header === undefined ? (
-              children
-            ) : (
-              <div className="bottom-sheet-body" data-has-footer={footer !== undefined}>
-                {children}
-              </div>
-            )}
-            {footer}
-          </AppDialog.Content>
-        </AppDialog.Positioner>
-      </AppDialog.Portal>
-    </AppDialog.Root>
+          </AppDrawer.Content>
+        </AppDrawer.Positioner>
+      </AppDrawer.Portal>
+    </AppDrawer.Root>
   );
 }

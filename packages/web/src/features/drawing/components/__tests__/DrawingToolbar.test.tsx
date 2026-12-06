@@ -3,6 +3,9 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { SHEET_DOCK_MAX_VIEWPORT } from '@/components/sheetSize';
+import { TESTIDS } from '@/testids';
+
 import { DrawingToolbar, type DrawingToolbarProps } from '../DrawingToolbar';
 
 const PALETTE = [
@@ -94,6 +97,31 @@ describe('DrawingToolbar', () => {
     await user.click(await screen.findByRole('button', { name: '最近颜色 1' }));
     expect(props.onColorChange).toHaveBeenCalledWith('#123456');
   });
+
+  it.each([
+    [SHEET_DOCK_MAX_VIEWPORT - 1, 'sheet'],
+    [SHEET_DOCK_MAX_VIEWPORT, 'popover'],
+  ] as const)(
+    'opens the colour panel at a %ipx layout viewport as a %s, at the sheets breakpoint',
+    async (width, placement) => {
+      // The sheets' one measure (`useViewportWidth`): window.innerWidth stays jsdom's 1024.
+      Object.defineProperty(document.documentElement, 'clientWidth', {
+        configurable: true,
+        value: width,
+      });
+      try {
+        const user = userEvent.setup();
+        renderToolbar();
+        await user.click(screen.getByRole('button', { name: '选择颜色，当前黑色' }));
+        expect(await screen.findByTestId(TESTIDS.drawingToolbarColorPanel)).toHaveAttribute(
+          'data-placement',
+          placement,
+        );
+      } finally {
+        Reflect.deleteProperty(document.documentElement, 'clientWidth');
+      }
+    },
+  );
 
   it('offers redo only when the game supports it', () => {
     const { rerender, props } = renderToolbar();

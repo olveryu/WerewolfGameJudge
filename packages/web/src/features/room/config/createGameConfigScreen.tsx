@@ -14,7 +14,6 @@ import { Button } from '@/components/Button';
 import { GameSettingsSection, GameSettingsSummary } from '@/components/GameSettings';
 import { PanelDialog } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { confirmAction } from '@/features/room/confirm';
 import { roomPath } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomLink } from '@/platform/realtime/types';
 import { TESTIDS } from '@/testids';
@@ -126,23 +125,14 @@ function createGameConfigScreen<
       </>
     );
     if (dialog !== undefined) {
-      const requestClose = () => {
-        if (state.isSubmitting) return;
-        if (state.isDirty)
-          confirmAction({
-            label: '放弃修改？',
-            body: '还没有保存此次修改。',
-            onConfirm: dialog.onClose,
-          });
-        else dialog.onClose();
-      };
       return (
         <PanelDialog
           open={dialog.open}
           title="房间设置"
-          onClose={requestClose}
+          height="full"
+          unsavedChanges={{ isDirty: state.isDirty, isSubmitting: state.isSubmitting }}
+          onClose={dialog.onClose}
           onExitComplete={dialog.onExitComplete}
-          dismissOnEscape
           footer={submit}
         >
           <div className="game-config-dialog-tools">

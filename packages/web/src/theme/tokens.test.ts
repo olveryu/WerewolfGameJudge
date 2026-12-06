@@ -6,7 +6,7 @@
  * `--radius-card` …; the raw scale (`--radius-12` …) is read by this stylesheet alone, which the
  * Stylelint config enforces and the last case pins.
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import stylelint from 'stylelint';
@@ -211,18 +211,21 @@ describe('theme tokens', () => {
     },
   );
 
-  it("lifts the bottom sheet off the edge at one breakpoint, the drawing panel's", () => {
+  it('lifts every sheet off the bottom edge at one breakpoint, owned by sheetSize.ts', () => {
     const read = (file: string) => readFileSync(join(REPO_ROOT, file), 'utf8');
     const widths = (css: string) =>
       [...css.matchAll(/@media[^{]*\(min-width:\s*(\d+)px\)/g)].map((match) => Number(match[1]));
+    // The placement is resolved in JS by isSheetDocked; no stylesheet keeps a copy.
+    expect(widths(read('packages/web/src/components/AppDialog.css'))).toEqual([]);
+    expect(widths(read('packages/web/src/components/BottomSheet.css'))).toEqual([]);
+    // One measure and one comparison: everything else asks isSheetDocked with useViewportWidth.
+    const src = join(REPO_ROOT, 'packages/web/src');
+    const readers = readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .filter((file) => /\.tsx?$/.test(file) && !/(^|\/)__tests__\/|\.test\.tsx?$/.test(file))
+      .filter((file) => readFileSync(join(src, file), 'utf8').includes('SHEET_DOCK_MAX_VIEWPORT'));
+    expect(readers).toEqual(['components/sheetSize.ts']);
     const toolbar = read('packages/web/src/features/drawing/components/DrawingToolbar.tsx');
-    const breakpoint = Number(/const COLOR_SHEET_BREAKPOINT = (\d+);/.exec(toolbar)?.[1]);
-    expect(breakpoint).toBe(600);
-    expect(new Set(widths(read('packages/web/src/components/AppDialog.css')))).toEqual(
-      new Set([breakpoint]),
-    );
-    expect(new Set(widths(read('packages/web/src/components/BottomSheet.css')))).toEqual(
-      new Set([breakpoint]),
-    );
+    expect(toolbar).toContain('isSheetDocked(viewportWidth)');
+    expect(toolbar).not.toContain('innerWidth');
   });
 });

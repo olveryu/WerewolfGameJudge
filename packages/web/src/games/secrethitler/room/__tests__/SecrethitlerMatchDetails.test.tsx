@@ -20,7 +20,14 @@ const states = buildSecrethitlerPhaseStates();
 function renderInRecordPanel(details: ReactElement) {
   return render(details, {
     wrapper: ({ children }) => (
-      <PanelDialog open title="对局记录" onClose={vi.fn()} footer={null}>
+      <PanelDialog
+        open
+        title="对局记录"
+        height="expandable"
+        unsavedChanges={null}
+        onClose={vi.fn()}
+        footer={null}
+      >
         {children}
       </PanelDialog>
     ),
