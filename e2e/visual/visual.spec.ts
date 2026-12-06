@@ -130,7 +130,7 @@ async function expectPage(
   { avatars = false, scrollDriven = false, frozen = false } = {},
 ): Promise<void> {
   await expectAvatarShapes(page, avatars);
-  await expectAvatarArtDecoded(page);
+  await expectAvatarArtDecoded(page, avatars);
   await expect(page).toHaveScreenshot(`${name}.png`, {
     fullPage: true,
     mask: randomRegions(page),
@@ -201,7 +201,7 @@ test.describe('Visual — UI gallery', () => {
     test(`gallery block ${block}`, async ({ page }) => {
       if (block === 'avatar') {
         await expectAvatarShapes(page, true);
-        await expectAvatarArtDecoded(page);
+        await expectAvatarArtDecoded(page, true);
       }
       await expect(page.getByTestId(TESTIDS.uiGalleryBlock(block))).toHaveScreenshot(
         `gallery-${block}.png`,
@@ -425,7 +425,7 @@ test.describe('Visual — fixed-data screens', () => {
     await suppressVersionAnnouncement(page);
     await gotoWithRetry(page, '/__bench/gacha-result');
     await expect(page.getByTestId(TESTIDS.gachaResultBenchRoot)).toBeAttached();
-    await expectAvatarArtDecoded(page);
+    await expectAvatarArtDecoded(page, true);
     await expect(page).toHaveScreenshot('gacha-five-pack.png');
   });
 });

@@ -194,27 +194,30 @@ interface BrokenAvatarArt {
 
 /**
  * Waits until every avatar's artwork has loaded and decoded, so the screenshot compares the
- * artwork rather than a half-loaded frame; fails at once, naming the source and the error, for
- * art that finished loading without drawing. Two kinds of art load on their own request: image
- * avatars (portraits, uploads; `img.avatar`, eager with `decoding="async"`) and the wolf-paw
- * fallback's mask image (`.avatar-fallback-mark`, a separate asset drawn through `mask-image`,
- * which paints nothing until it arrives). The screenshot's own stability check cannot tell
- * still-missing art from a blank frame.
+ * artwork rather than a half-loaded frame; fails, naming the source and the error, for art that
+ * finished loading without drawing or did not load within the settle timeout. Two kinds of art
+ * load on their own request: image avatars (portraits, uploads; `img.avatar`, eager with
+ * `decoding="async"`) and the wolf-paw fallback's mask image (`.avatar-fallback-mark`, a separate
+ * asset drawn through `mask-image`, which paints nothing until it arrives). The screenshot's own
+ * stability check cannot tell still-missing art from a blank frame. `expectAvatars`, as in
+ * `expectAvatarShapes`, first waits for the page to show at least one avatar, so the wait cannot
+ * pass on a page whose avatars have not mounted yet.
  */
-export async function expectAvatarArtDecoded(page: Page): Promise<void> {
+export async function expectAvatarArtDecoded(page: Page, expectAvatars: boolean): Promise<void> {
   await expect(async () => {
-    const pending = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLImageElement>('img.avatar')]
+    const state = await page.evaluate(() => ({
+      avatars: document.querySelectorAll('.avatar').length,
+      loading: [...document.querySelectorAll<HTMLImageElement>('img.avatar')]
         .filter((image) => !image.complete)
         .map((image) => image.currentSrc || image.src),
-    );
-    expect(pending, 'avatar images still loading').toEqual([]);
+    }));
+    if (expectAvatars) expect(state.avatars, 'avatars rendered on the page').toBeGreaterThan(0);
+    expect(state.loading, 'avatar images still loading').toEqual([]);
   }).toPass({ timeout: AVATAR_SETTLE_TIMEOUT_MS });
-  const broken: readonly BrokenAvatarArt[] = await page.evaluate(async () => {
+  const broken: readonly BrokenAvatarArt[] = await page.evaluate(async (timeoutMs) => {
     const maskUrls = new Set<string>();
     for (const mark of document.querySelectorAll('.avatar-fallback-mark')) {
-      const style = getComputedStyle(mark);
-      const value = style.maskImage === 'none' ? style.webkitMaskImage : style.maskImage;
+      const value = getComputedStyle(mark).maskImage;
       const match = /url\("?(.*?)"?\)/.exec(value);
       if (match === null || match[1] === undefined) {
         throw new Error(`wolf-paw mark has no mask image (computed "${value}")`);
@@ -224,28 +227,34 @@ export async function expectAvatarArtDecoded(page: Page): Promise<void> {
     const art = [
       ...[...document.querySelectorAll<HTMLImageElement>('img.avatar')].map((image) => ({
         src: image.currentSrc || image.src,
-        decode: () => image.decode(),
+        image,
       })),
-      ...[...maskUrls].map((src) => ({
-        src,
-        decode: () => {
-          const image = new Image();
-          image.src = src;
-          return image.decode();
-        },
-      })),
+      ...[...maskUrls].map((src) => {
+        const image = new Image();
+        image.src = src;
+        return { src, image };
+      }),
     ];
     const failed: { src: string; error: string }[] = [];
     await Promise.all(
-      art.map(async ({ src, decode }) => {
+      art.map(async ({ src, image }) => {
+        let timer = 0;
+        const timeout = new Promise<never>((_, reject) => {
+          timer = window.setTimeout(
+            () => reject(new Error(`not decoded within ${timeoutMs} ms`)),
+            timeoutMs,
+          );
+        });
         try {
-          await decode();
+          await Promise.race([image.decode(), timeout]);
         } catch (error) {
           failed.push({ src, error: String(error) });
+        } finally {
+          window.clearTimeout(timer);
         }
       }),
     );
     return failed;
-  });
-  expect(broken, 'avatar artwork that loaded without drawing').toEqual([]);
+  }, AVATAR_SETTLE_TIMEOUT_MS);
+  expect(broken, 'avatar artwork that did not decode').toEqual([]);
 }
