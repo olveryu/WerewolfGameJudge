@@ -7,6 +7,7 @@ import { useParams } from 'react-router';
 import { Avatar } from '@/components/avatar/Avatar';
 import { makeBuiltinAvatarUrl } from '@/components/avatar/avatarSources';
 import { Button } from '@/components/Button';
+import { DraftFieldset } from '@/components/DraftFieldset';
 import { InfoSheet } from '@/components/InfoSheet';
 import type { KeyPress } from '@/components/keyPress';
 import { ScreenHeader, useScreenBack } from '@/components/ScreenHeader';
@@ -156,15 +157,22 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, retryKey }: Appea
           </div>
           <TabPanel value={state.activeTab} fill>
             <div className="appearance-panel">
-              <AppearancePickerGrid
-                state={state}
-                productUi={productUi}
-                userId={userId}
-                sceneHostRef={sceneHostRef}
-                scrollRootRef={scrollRootRef}
-                uploadKey={uploadKey}
-                onUpload={() => fileInputRef.current?.click()}
-              />
+              {/* The picks are the draft 确认使用 and 装备宠物 submit; the upload cell, inside it,
+                  submits a file and keeps its own busy state while the picks stay open. */}
+              <DraftFieldset
+                label="外观选择"
+                held={keys.pending === 'confirm' || keys.pending === 'equip'}
+              >
+                <AppearancePickerGrid
+                  state={state}
+                  productUi={productUi}
+                  userId={userId}
+                  sceneHostRef={sceneHostRef}
+                  scrollRootRef={scrollRootRef}
+                  uploadKey={uploadKey}
+                  onUpload={() => fileInputRef.current?.click()}
+                />
+              </DraftFieldset>
             </div>
           </TabPanel>
         </Tabs>

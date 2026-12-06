@@ -3,6 +3,7 @@ import './DialogKeys.css';
 import type { ReactNode } from 'react';
 
 import { Button, type ButtonBaseProps } from '@/components/Button';
+import type { KeyPress } from '@/components/keyPress';
 import { useKeyGroup } from '@/components/useKeyGroup';
 
 /** One key of a dialog's last row: the native button surface, minus what the row decides. */
@@ -21,6 +22,17 @@ export type DialogKey = Omit<
    */
   readonly tone?: never;
 };
+
+/**
+ * A dialog key owned by the caller's own group (a `useKeyGroup` key or step, a room command's
+ * `commandKeyPress`): the row draws the caller's state as is and its press returns no promise, so
+ * the row's own group never holds it twice.
+ */
+export function pressDialogKey(
+  press: KeyPress,
+): Pick<DialogKey, 'loading' | 'disabled' | 'onPress'> {
+  return { loading: press.loading, disabled: press.disabled, onPress: press.onClick };
+}
 
 /**
  * Which keys end a dialog: at most one filled key and one quiet way out, by type. Equal answers

@@ -649,7 +649,7 @@
   display: grid;
   gap: var(--space-large);
 }
-.admin-maintenance-form > label {
+.admin-maintenance-form label {
   display: grid;
   gap: var(--space-small);
 }

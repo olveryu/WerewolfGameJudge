@@ -18,6 +18,7 @@ import { Fragment, type ReactNode, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
+import { DraftFieldset } from '@/components/DraftFieldset';
 import { GameSettingsSummary } from '@/components/GameSettings';
 import { IconButton } from '@/components/IconButton';
 import { PanelDialog } from '@/components/PanelDialog';
@@ -178,42 +179,46 @@ export function ConfigScreen({
         </p>
         <TabPanel value={state.activeTab} fill>
           <div className="config-scroll">
-            <fieldset className="config-card-roles" disabled={state.isHeld}>
-              {activeGroup.sections.map((section, index) => {
-                const faction = FACTION_COLOR_MAP[section.faction ?? activeGroup.faction];
-                const bulkSlot = section.roles.find((slot) => slot.isBulk === true);
-                return (
-                  <Fragment key={section.title}>
-                    {index > 0 && <hr className="config-card-divider" />}
-                    {bulkSlot !== undefined ? (
-                      <BulkRoleStepper
-                        roleId={bulkSlot.roleId}
-                        count={state.getBulkCount(bulkSlot.roleId, bulkSlot.count ?? 1)}
-                        maxCount={bulkSlot.count ?? 1}
-                        onCountChange={state.handleBulkCountChange}
-                      />
-                    ) : (
-                      <Section title={section.title}>
-                        {section.roles
-                          .flatMap((slot) => expandSlotToChipEntries(slot, state.variantOverrides))
-                          .map((entry) => (
-                            <RoleChip
-                              key={entry.key}
-                              id={entry.key}
-                              label={entry.label}
-                              selected={state.selection[entry.key] === true}
-                              onToggle={state.toggleRole}
-                              faction={faction}
-                              hasVariants={entry.hasVariants}
-                              onInfoPress={state.handleChipInfoPress}
-                            />
-                          ))}
-                      </Section>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </fieldset>
+            <DraftFieldset label="板子角色" held={state.isHeld}>
+              <div className="config-card-roles">
+                {activeGroup.sections.map((section, index) => {
+                  const faction = FACTION_COLOR_MAP[section.faction ?? activeGroup.faction];
+                  const bulkSlot = section.roles.find((slot) => slot.isBulk === true);
+                  return (
+                    <Fragment key={section.title}>
+                      {index > 0 && <hr className="config-card-divider" />}
+                      {bulkSlot !== undefined ? (
+                        <BulkRoleStepper
+                          roleId={bulkSlot.roleId}
+                          count={state.getBulkCount(bulkSlot.roleId, bulkSlot.count ?? 1)}
+                          maxCount={bulkSlot.count ?? 1}
+                          onCountChange={state.handleBulkCountChange}
+                        />
+                      ) : (
+                        <Section title={section.title}>
+                          {section.roles
+                            .flatMap((slot) =>
+                              expandSlotToChipEntries(slot, state.variantOverrides),
+                            )
+                            .map((entry) => (
+                              <RoleChip
+                                key={entry.key}
+                                id={entry.key}
+                                label={entry.label}
+                                selected={state.selection[entry.key] === true}
+                                onToggle={state.toggleRole}
+                                faction={faction}
+                                hasVariants={entry.hasVariants}
+                                onInfoPress={state.handleChipInfoPress}
+                              />
+                            ))}
+                        </Section>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </div>
+            </DraftFieldset>
           </div>
         </TabPanel>
       </Tabs>

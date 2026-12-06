@@ -16,6 +16,7 @@ import type { ConfigFieldValue } from '@game-judge/game-engine/platform/config/c
 import { useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { DraftFieldset } from '@/components/DraftFieldset';
 import { GameSettingsSummary } from '@/components/GameSettings';
 import { PanelDialog } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -96,17 +97,19 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
   };
 
   const fields = (
-    <GameConfigForm
-      gameType="werewolf"
-      schema={WEREWOLF_RULES_SCHEMA}
-      config={toWerewolfRules(rules)}
-      countDrafts={{}}
-      issue={null}
-      fieldRenderers={undefined}
-      onFieldChange={applyRule}
-      onCountDraftChange={rejectCountField}
-      onStepCount={rejectCountField}
-    />
+    <DraftFieldset label="规则设置" held={keys.held}>
+      <GameConfigForm
+        gameType="werewolf"
+        schema={WEREWOLF_RULES_SCHEMA}
+        config={toWerewolfRules(rules)}
+        countDrafts={{}}
+        issue={null}
+        fieldRenderers={undefined}
+        onFieldChange={applyRule}
+        onCountDraftChange={rejectCountField}
+        onStepCount={rejectCountField}
+      />
+    </DraftFieldset>
   );
   const submitControl = (
     <>
@@ -130,10 +133,8 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
       <PanelDialog
         open={dialog.open}
         title="游戏规则"
-        onClose={() => {
-          // Leaving mid-save would drop the save's outcome; the dialog stays until it settles.
-          if (keys.pending === null) dialog.onBack();
-        }}
+        // Leaving mid-save would drop the save's outcome: no close key and no Escape until it settles.
+        onClose={keys.held ? null : dialog.onBack}
         onExitComplete={dialog.onExitComplete}
         dismissOnEscape
         footer={submitControl}

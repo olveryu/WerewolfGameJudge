@@ -94,7 +94,7 @@ export function AdminPage() {
     }
   }
   const login = keys.form('login', '进入工作台', submit);
-  const verifying = verifyingCached || login.state.loading;
+  const verifying = keys.held;
 
   return (
     <div className="admin-console">

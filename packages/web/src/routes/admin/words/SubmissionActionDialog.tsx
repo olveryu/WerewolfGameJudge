@@ -6,6 +6,7 @@ import type { WordSubmissionAction } from '@game-judge/game-engine/product/wordS
 import { useId, useState } from 'react';
 
 import { DecisionDialog } from '@/components/DecisionDialog';
+import { pressDialogKey } from '@/components/DialogKeys';
 import { TextArea } from '@/components/TextArea';
 import { useKeyGroup } from '@/components/useKeyGroup';
 import { wordSubmissionsApi } from '@/features/admin/services/wordSubmissionsApi';
@@ -87,14 +88,14 @@ export function SubmissionActionDialog({
       onExitComplete={onExitComplete}
       role={isDangerousAction ? 'alertdialog' : 'dialog'}
       title={title}
-      onClose={sending ? null : onClose}
+      onClose={keys.held ? null : onClose}
       actions={{
         kind: 'keys',
         keys: {
           kind: 'confirm',
           size: 'md',
           danger: isDangerousAction,
-          dismiss: { label: '取消', disabled: sending, onPress: onClose },
+          dismiss: { label: '取消', ...pressDialogKey(keys.step(onClose)) },
           confirm: {
             label: sending
               ? '正在处理…'
@@ -103,9 +104,8 @@ export function SubmissionActionDialog({
                 : `${title} (${confirmation.items.length})`,
             type: 'submit',
             form: formId,
-            loading: sending,
             // The key submits the form above (`form`); the form's onSubmit sends the request.
-            onPress: () => undefined,
+            ...pressDialogKey({ ...submit.state, onClick: () => undefined }),
           },
         },
       }}

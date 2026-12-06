@@ -17,6 +17,7 @@ import { Avatar } from '@/components/avatar/Avatar';
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { pickHandDrawnAvatarUrls } from '@/components/avatar/avatarSources';
 import { Button } from '@/components/Button';
+import { DraftFieldset } from '@/components/DraftFieldset';
 import { IconButton } from '@/components/IconButton';
 import type { KeyPress } from '@/components/keyPress';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
@@ -228,27 +229,29 @@ function ChangePasswordForm({ onDone }: { onDone: () => void }) {
 
   return (
     <form className="settings-form" onSubmit={form.onSubmit}>
-      <TextField
-        type="password"
-        placeholder="旧密码"
-        autoComplete="current-password"
-        value={oldPassword}
-        onChange={(event) => setOldPassword(event.target.value)}
-      />
-      <TextField
-        type="password"
-        placeholder="新密码（至少 6 位）"
-        autoComplete="new-password"
-        value={newPassword}
-        onChange={(event) => setNewPassword(event.target.value)}
-      />
-      <TextField
-        type="password"
-        placeholder="确认新密码"
-        autoComplete="new-password"
-        value={confirmPassword}
-        onChange={(event) => setConfirmPassword(event.target.value)}
-      />
+      <DraftFieldset label="修改密码" held={keys.held}>
+        <TextField
+          type="password"
+          placeholder="旧密码"
+          autoComplete="current-password"
+          value={oldPassword}
+          onChange={(event) => setOldPassword(event.target.value)}
+        />
+        <TextField
+          type="password"
+          placeholder="新密码（至少 6 位）"
+          autoComplete="new-password"
+          value={newPassword}
+          onChange={(event) => setNewPassword(event.target.value)}
+        />
+        <TextField
+          type="password"
+          placeholder="确认新密码"
+          autoComplete="new-password"
+          value={confirmPassword}
+          onChange={(event) => setConfirmPassword(event.target.value)}
+        />
+      </DraftFieldset>
       {error && <p className="settings-error">{error}</p>}
       <div className="settings-row-actions">
         <Button variant="secondary" {...keys.step(onDone)}>

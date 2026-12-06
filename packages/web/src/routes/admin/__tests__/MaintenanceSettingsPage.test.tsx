@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -68,6 +68,34 @@ describe('maintenance admin editor', () => {
     fireEvent.click(screen.getByRole('button', { name: '保存维护设置' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('保存失败：R2 unavailable');
     expect(screen.queryByText(/维护已开启。新访客立即/)).not.toBeInTheDocument();
+  });
+
+  it('freezes the fields while the save runs and frees them when it fails', async () => {
+    vi.mocked(fetchAdminMaintenance).mockResolvedValue(configuration);
+    let fail: () => void = () => {
+      throw new Error('the save has not been sent');
+    };
+    vi.mocked(saveAdminMaintenance).mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = () => reject(new Error('R2 unavailable'));
+      }),
+    );
+    mountTab();
+    fireEvent.click(await screen.findByRole('checkbox', { name: '开启维护模式' }));
+    fireEvent.change(screen.getByLabelText('自动恢复时间'), {
+      target: { value: '2099-01-02T09:00' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '保存维护设置' }));
+
+    await waitFor(() => expect(saveAdminMaintenance).toHaveBeenCalledOnce());
+    expect(screen.getByRole('group', { name: '维护设置' })).toBeDisabled();
+    expect(screen.getByLabelText('维护说明')).toBeDisabled();
+    expect(screen.getByRole('button', { name: /保存/ })).toHaveAttribute('aria-busy', 'true');
+
+    await act(async () => fail());
+    expect(await screen.findByRole('alert')).toHaveTextContent('保存失败：R2 unavailable');
+    expect(screen.getByLabelText('维护说明')).toBeEnabled();
   });
 
   it('rejects a past recovery time before saving', async () => {

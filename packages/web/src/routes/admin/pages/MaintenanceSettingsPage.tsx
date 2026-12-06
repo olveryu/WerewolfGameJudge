@@ -6,6 +6,7 @@ import { type FormEvent, useState } from 'react';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { Checkbox } from '@/components/Checkbox';
+import { DraftFieldset } from '@/components/DraftFieldset';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
 import { useKeyGroup } from '@/components/useKeyGroup';
@@ -119,45 +120,44 @@ function MaintenanceEditor({ initialConfiguration }: { initialConfiguration: Mai
             到指定时间自动结束维护。时间按当前设备时区 （
             {Intl.DateTimeFormat().resolvedOptions().timeZone}）设置。
           </p>
-          <label className="admin-maintenance-switch">
-            <Checkbox
-              checked={configuration.enabled}
-              disabled={saving}
-              onChange={(event) =>
-                setConfiguration({ ...configuration, enabled: event.target.checked })
-              }
-            />
-            开启维护模式
-          </label>
-          <label>
-            自动恢复时间
-            <TextField
-              type="datetime-local"
-              value={maintenanceEndInputValue(configuration.endsAt)}
-              required={configuration.enabled}
-              disabled={saving}
-              onChange={(event) =>
-                setConfiguration({
-                  ...configuration,
-                  endsAt:
-                    event.target.value === '' ? null : new Date(event.target.value).toISOString(),
-                })
-              }
-            />
-          </label>
-          <label>
-            维护说明
-            <TextArea
-              value={configuration.message}
-              maxLength={500}
-              required
-              rows={4}
-              disabled={saving}
-              onChange={(event) =>
-                setConfiguration({ ...configuration, message: event.target.value })
-              }
-            />
-          </label>
+          <DraftFieldset label="维护设置" held={keys.held}>
+            <label className="admin-maintenance-switch">
+              <Checkbox
+                checked={configuration.enabled}
+                onChange={(event) =>
+                  setConfiguration({ ...configuration, enabled: event.target.checked })
+                }
+              />
+              开启维护模式
+            </label>
+            <label>
+              自动恢复时间
+              <TextField
+                type="datetime-local"
+                value={maintenanceEndInputValue(configuration.endsAt)}
+                required={configuration.enabled}
+                onChange={(event) =>
+                  setConfiguration({
+                    ...configuration,
+                    endsAt:
+                      event.target.value === '' ? null : new Date(event.target.value).toISOString(),
+                  })
+                }
+              />
+            </label>
+            <label>
+              维护说明
+              <TextArea
+                value={configuration.message}
+                maxLength={500}
+                required
+                rows={4}
+                onChange={(event) =>
+                  setConfiguration({ ...configuration, message: event.target.value })
+                }
+              />
+            </label>
+          </DraftFieldset>
           <Button type="submit" {...form.state}>
             {saving ? '正在保存…' : '保存维护设置'}
           </Button>

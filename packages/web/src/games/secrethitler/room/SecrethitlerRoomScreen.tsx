@@ -14,6 +14,7 @@ import { useNavigate } from 'react-router';
 
 import { Button } from '@/components/Button';
 import { DecisionDialog } from '@/components/DecisionDialog';
+import { pressDialogKey } from '@/components/DialogKeys';
 import { PanelDialog } from '@/components/PanelDialog';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
@@ -412,9 +413,7 @@ export function SecrethitlerInvestigationResult({
           size: 'md',
           confirm: {
             label: '知道了',
-            loading: acknowledge.loading,
-            disabled: acknowledge.disabled,
-            onPress: acknowledge.onClick,
+            ...pressDialogKey(acknowledge),
             'data-testid': TESTIDS.secrethitlerInvestigationAcknowledge,
           },
         },

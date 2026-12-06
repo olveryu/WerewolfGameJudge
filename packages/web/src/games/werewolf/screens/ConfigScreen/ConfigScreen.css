@@ -64,10 +64,8 @@
 }
 
 .config-card-roles {
-  /* A fieldset (it freezes the draft while a submission runs): reset its UA box. */
-  min-inline-size: 0;
   margin: var(--space-medium) var(--space-screen-h) 0;
-  padding: 0 0 calc(var(--space-small) + var(--space-tight));
+  padding-bottom: calc(var(--space-small) + var(--space-tight));
   border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-card);
   background: var(--color-surface);

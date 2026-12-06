@@ -8,6 +8,7 @@ import { Avatar } from '@/components/avatar/Avatar';
 import { pickHandDrawnAvatarUrls } from '@/components/avatar/avatarSources';
 import { Button } from '@/components/Button';
 import { DecisionDialog } from '@/components/DecisionDialog';
+import { DraftFieldset } from '@/components/DraftFieldset';
 import { TextField } from '@/components/TextField';
 import { useKeyGroup } from '@/components/useKeyGroup';
 import { useAuthContext } from '@/contexts/AuthContext';
@@ -258,7 +259,6 @@ function EmailForm({
   const [displayName, setDisplayName] = useState('');
   const { isSignUp } = step;
   const keys = useKeyGroup<'submit'>('邮箱登录');
-  const busy = keys.held;
   const localPart = email.split('@')[0] ?? '';
 
   const submit = async () => {
@@ -302,38 +302,37 @@ function EmailForm({
       <h3 className="login-form-title">
         {request.formTitle ?? (isSignUp ? '注册账号' : '邮箱登录')}
       </h3>
-      <TextField
-        type="email"
-        value={email}
-        placeholder="邮箱"
-        autoComplete="email"
-        list="login-email-domains"
-        disabled={busy}
-        onChange={(event) => setEmail(event.target.value)}
-      />
-      <datalist id="login-email-domains">
-        {localPart !== '' &&
-          !email.includes('@') &&
-          EMAIL_DOMAINS.map((domain) => <option key={domain} value={`${localPart}${domain}`} />)}
-      </datalist>
-      <TextField
-        type="password"
-        reveal
-        value={password}
-        onChange={(event) => setPassword(event.target.value)}
-        placeholder="密码"
-        autoComplete={isSignUp ? 'new-password' : 'current-password'}
-        disabled={busy}
-      />
-      {isSignUp && request.hideDisplayName !== true && (
+      <DraftFieldset label={isSignUp ? '注册信息' : '登录信息'} held={keys.held}>
         <TextField
-          value={displayName}
-          placeholder="昵称（可选）"
-          autoComplete="nickname"
-          disabled={busy}
-          onChange={(event) => setDisplayName(event.target.value)}
+          type="email"
+          value={email}
+          placeholder="邮箱"
+          autoComplete="email"
+          list="login-email-domains"
+          onChange={(event) => setEmail(event.target.value)}
         />
-      )}
+        <datalist id="login-email-domains">
+          {localPart !== '' &&
+            !email.includes('@') &&
+            EMAIL_DOMAINS.map((domain) => <option key={domain} value={`${localPart}${domain}`} />)}
+        </datalist>
+        <TextField
+          type="password"
+          reveal
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          placeholder="密码"
+          autoComplete={isSignUp ? 'new-password' : 'current-password'}
+        />
+        {isSignUp && request.hideDisplayName !== true && (
+          <TextField
+            value={displayName}
+            placeholder="昵称（可选）"
+            autoComplete="nickname"
+            onChange={(event) => setDisplayName(event.target.value)}
+          />
+        )}
+      </DraftFieldset>
       {authError && <p className="login-error">{authError}</p>}
       <Button type="submit" {...form.state}>
         {form.state.loading ? '处理中' : isSignUp ? '注册' : '登录'}
@@ -405,7 +404,7 @@ function ForgotPasswordForm({
         value={email}
         placeholder="邮箱"
         autoComplete="email"
-        disabled={form.state.loading}
+        disabled={keys.held}
         onChange={(event) => setEmail(event.target.value)}
       />
       {error && <p className="login-error">{error}</p>}
@@ -429,7 +428,6 @@ function ResetPasswordForm({ email, onStep }: { email: string; onStep: (step: St
   const [newPassword, setNewPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const keys = useKeyGroup<'reset' | 'resend'>('重置密码');
-  const busy = keys.held;
 
   const submit = async () => {
     if (!code || !newPassword) {
@@ -469,24 +467,24 @@ function ResetPasswordForm({ email, onStep }: { email: string; onStep: (step: St
     <form className="login-form" onSubmit={form.onSubmit}>
       <h3 className="login-form-title">重置密码</h3>
       <p className="login-form-subtitle">{`验证码已发送至 ${email}`}</p>
-      <TextField
-        value={code}
-        placeholder="6位验证码"
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        maxLength={6}
-        disabled={busy}
-        onChange={(event) => setCode(event.target.value)}
-      />
-      <TextField
-        type="password"
-        reveal
-        value={newPassword}
-        onChange={(event) => setNewPassword(event.target.value)}
-        placeholder="新密码（至少6位）"
-        autoComplete="new-password"
-        disabled={busy}
-      />
+      <DraftFieldset label="重置密码" held={keys.held}>
+        <TextField
+          value={code}
+          placeholder="6位验证码"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          onChange={(event) => setCode(event.target.value)}
+        />
+        <TextField
+          type="password"
+          reveal
+          value={newPassword}
+          onChange={(event) => setNewPassword(event.target.value)}
+          placeholder="新密码（至少6位）"
+          autoComplete="new-password"
+        />
+      </DraftFieldset>
       {error && <p className="login-error">{error}</p>}
       <Button type="submit" {...form.state}>
         {form.state.loading ? '重置中…' : '重置密码'}

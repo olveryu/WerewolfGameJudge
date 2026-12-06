@@ -188,6 +188,29 @@ describe('GameRulesScreen', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 
+  it('freezes the rules while the room is created and frees them when creation fails', async () => {
+    let fail: () => void = () => {
+      throw new Error('the room has not been requested');
+    };
+    createRoom.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = () => reject(new Error('服务未配置'));
+      }),
+    );
+    renderRules({ roles: ROLES, rules: {} });
+    expect(screen.getByRole('group', { name: '规则设置' })).toBeEnabled();
+
+    fireEvent.click(screen.getByTestId(TESTIDS.gameRulesSubmitButton));
+
+    await waitFor(() => expect(createRoom).toHaveBeenCalledOnce());
+    expect(screen.getByRole('group', { name: '规则设置' })).toBeDisabled();
+    expect(ruleSwitch('witchCanSelfHeal')).toBeDisabled();
+    expect(screen.getByTestId(TESTIDS.gameRulesSubmitButton)).toHaveAttribute('aria-busy', 'true');
+
+    await act(async () => fail());
+    await waitFor(() => expect(ruleSwitch('witchCanSelfHeal')).toBeEnabled());
+  });
+
   it('saves an edited board through the session and returns to the room', async () => {
     const state = buildWerewolfTestState({ roomCode: '2468', hostUserId: 'test-uid' });
     const session = createFakeRoomLink<GameState, WerewolfPublicCommand>(

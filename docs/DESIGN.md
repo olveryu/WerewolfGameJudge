@@ -446,9 +446,12 @@ label, press)`, `keys.form(...)` for a form; a dialog's `DialogKeys` row is one)
   no work (opens a step, closes) yet waits for the group; `keys.state(key)` draws a key whose press
   first asks (a file picker, a prompt); `{ heldBy }` holds the whole group while work it did not
   start runs (the page's own fetch). While a group waits (`keys.held`) the draft its work submits
-  is frozen too: the page wraps its fields in `<fieldset disabled={keys.held}>`, the submit key
-  outside it so its focus stays, and a key that edits the draft from elsewhere (an intro card's
-  加入板子) is a `keys.step`. A shared surface that runs a caller's work takes it as a promise
+  is frozen too: the page wraps its fields in `DraftFieldset` (a named `<fieldset disabled>`;
+  `held={keys.held}`, or the submitting keys' own `pending` where the same group also runs work
+  that edits nothing, the appearance upload), the submit key outside it so its focus stays, and a
+  key that edits the draft from elsewhere (an intro card's 加入板子) is a `keys.step`. A lone
+  field outside a form reads `keys.held` itself. One exception: the drawguess guess input stays
+  editable while a guess is sent (freezing it closes the phone keyboard); its send key is held. A shared surface that runs a caller's work takes it as a promise
   (`onPress`, `onConfirm`) or a `KeyPress` (`LoadingScreen`'s `retryKey`), never a bare
   callback plus a busy flag. A press reaching a group that is already in flight is a program error:
   logged with its scope and key, and thrown. A rejected press is logged and frees the group for a
@@ -493,7 +496,8 @@ nested settings? → class 4.
 filled key (`confirm`, primary or danger) and one quiet way out (`dismiss`, a ghost key drawn before
 it), one size per row, by type. A row with only the way out is text-sized and centred. Equal answers
 (approve / oppose, the policy cards) are `ChoiceCard`s in the body, never keys; a dialog with no
-keys states `auto` with its reason. While a key's press runs the other key is held; a rejected press
+keys states `auto` with its reason. While a key's press runs the other key is held; a key whose
+press the caller's own group runs passes its `KeyPress` through `pressDialogKey`; a rejected press
 is logged and the dialog stays open for a retry.
 A look sheet's own seat action (the profile card's 离座 / 移出座位) holds the sheet the same way:
 while it runs its key is busy and the close key, backdrop and Escape are held (`InfoSheet held`);

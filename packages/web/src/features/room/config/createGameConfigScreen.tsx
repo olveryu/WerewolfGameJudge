@@ -11,6 +11,7 @@ import type { ComponentType } from 'react';
 import { useParams } from 'react-router';
 
 import { Button } from '@/components/Button';
+import { DraftFieldset } from '@/components/DraftFieldset';
 import { GameSettingsSection, GameSettingsSummary } from '@/components/GameSettings';
 import { PanelDialog } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -92,7 +93,7 @@ function createGameConfigScreen<
     const submitKey = keys.key('submit', state.isEditMode ? '保存设置' : '创建房间', state.submit);
     const resetKey = keys.step(state.reset);
     const form = (
-      <fieldset className="game-config-fields" disabled={keys.held}>
+      <DraftFieldset label="房间设置" held={keys.held}>
         <GameConfigForm
           gameType={gameType}
           schema={definition.schema}
@@ -109,7 +110,7 @@ function createGameConfigScreen<
             <Extra config={state.config} />
           </GameSettingsSection>
         )}
-      </fieldset>
+      </DraftFieldset>
     );
     const submit = (
       <>

@@ -21,6 +21,7 @@ import { Badge } from '@/components/Badge';
 import { Button, ButtonLink } from '@/components/Button';
 import { Checkbox } from '@/components/Checkbox';
 import { DecisionDialog } from '@/components/DecisionDialog';
+import { DraftFieldset } from '@/components/DraftFieldset';
 import { PanelDialog } from '@/components/PanelDialog';
 import { SegmentedChoice } from '@/components/Tabs';
 import { TextArea } from '@/components/TextArea';
@@ -339,18 +340,20 @@ function AgentEditor({
       }
     >
       <form id={formId} className="admin-submission-form" ref={setForm} onSubmit={submit.onSubmit}>
-        <AuthorizationFields agent={agent} games={games} onGamesChange={setGames} />
-        <fieldset>
-          <legend>有效期</legend>
-          <SegmentedChoice
-            label="凭证有效期"
-            value={days === undefined ? KEEP_EXPIRY : String(days)}
-            options={agent === undefined ? EXPIRY_DAYS : [KEEP_EXPIRY_OPTION, ...EXPIRY_DAYS]}
-            onValueChange={(value) =>
-              setDays(EXPIRY_DAYS.find((option) => option.value === value)?.days)
-            }
-          />
-        </fieldset>
+        <DraftFieldset label="授权参数" held={keys.held}>
+          <AuthorizationFields agent={agent} games={games} onGamesChange={setGames} />
+          <fieldset>
+            <legend>有效期</legend>
+            <SegmentedChoice
+              label="凭证有效期"
+              value={days === undefined ? KEEP_EXPIRY : String(days)}
+              options={agent === undefined ? EXPIRY_DAYS : [KEEP_EXPIRY_OPTION, ...EXPIRY_DAYS]}
+              onValueChange={(value) =>
+                setDays(EXPIRY_DAYS.find((option) => option.value === value)?.days)
+              }
+            />
+          </fieldset>
+        </DraftFieldset>
         {agent !== undefined && (
           <p className="admin-submission-note">
             保存不更换凭证、不重置已用额度；选择天数将从保存时间重新计算现有凭证的有效期。

@@ -5,6 +5,7 @@
 import './AvalonDialogs.css';
 
 import { DecisionDialog } from '@/components/DecisionDialog';
+import { pressDialogKey } from '@/components/DialogKeys';
 import type { KeyPress } from '@/components/keyPress';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
@@ -41,9 +42,7 @@ export function AvalonLadyResultModal({
           size: 'lg',
           confirm: {
             label: '知道了',
-            loading: acknowledgeKey.loading,
-            disabled: acknowledgeKey.disabled,
-            onPress: acknowledgeKey.onClick,
+            ...pressDialogKey(acknowledgeKey),
             'data-testid': TESTIDS.avalonLadyResultClose,
           },
         },

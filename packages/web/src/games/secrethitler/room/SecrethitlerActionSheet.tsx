@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { Button } from '@/components/Button';
 import { ChoiceCard } from '@/components/ChoiceCard';
 import { type DecisionActions, DecisionDialog } from '@/components/DecisionDialog';
+import { pressDialogKey } from '@/components/DialogKeys';
 import { RoomPlayerPickSheet } from '@/features/room/components/RoomPlayerPickList';
 import { confirmAction } from '@/features/room/confirm';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
@@ -291,9 +292,7 @@ export function SecrethitlerActionSheet({
           size: 'lg',
           confirm: {
             label: '知道了',
-            loading: acknowledge.loading,
-            disabled: acknowledge.disabled,
-            onPress: acknowledge.onClick,
+            ...pressDialogKey(acknowledge),
             'data-testid': TESTIDS.secrethitlerPolicyPeekAcknowledge,
           },
         },
