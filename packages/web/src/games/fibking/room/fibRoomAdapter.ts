@@ -62,7 +62,7 @@ import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSourc
 import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatTap';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import {
-  buildReviewBottomButton,
+  buildEndedReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 import { TESTIDS } from '@/testids';
@@ -487,9 +487,6 @@ export function createFibPlayerActions(input: FibBottomActionsInput): RoomPlayer
       break;
     }
     case 'ended':
-      if (input.review === null) {
-        throw new Error('[FAIL-FAST] FibKing ended round has no review entry');
-      }
       // 结果卡就是终局的身份卡：住查阅栏身份格（用户 2026-12-05 19:46 U4）。在座玩家的结果卡
       // 带着自己的身份，先问再看；观战者看到的是公开结果。
       secondary.push(
@@ -504,7 +501,7 @@ export function createFibPlayerActions(input: FibBottomActionsInput): RoomPlayer
             standing: 'available',
           },
         ),
-        buildReviewBottomButton(input.review),
+        buildEndedReviewButton(input.review, { game: 'FibKing', phase: 'ended' }),
       );
       break;
   }

@@ -18,6 +18,7 @@ import {
   createRoomSetupCapabilities,
 } from '@/features/room/model/RoomCapabilities';
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
+import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
 import { expectZoneHierarchy, projectedLookupSlots } from '@/test-utils/expectZoneHierarchy';
 import { viewerFor } from '@/test-utils/roomViewer';
 import {
@@ -71,6 +72,9 @@ function roomShellModel(
   state: SecrethitlerState,
   audience: RoomViewerAudience,
   controlledSeat: number | null = null,
+  review: RoomReviewEntry | null = state.phase.kind === 'ended'
+    ? { isEnabled: true, onPress: vi.fn() }
+    : null,
 ) {
   const viewer = viewerFor(audience);
   const model = createSecrethitlerRoomShellModel({
@@ -112,7 +116,7 @@ function roomShellModel(
     isLobby: state.phase.kind === 'lobby',
     buildHostManagement: () => ({ task: null, actions: [] }),
     releaseBot: vi.fn(),
-    review: state.phase.kind === 'ended' ? { isEnabled: true, onPress: vi.fn() } : null,
+    review,
     openIdentity: vi.fn(),
     openAction: vi.fn(),
     nightActions: [],
@@ -278,6 +282,14 @@ describe('SECRETHITLER_GUIDANCE_MATRIX', () => {
       expect(projectedLookupSlots(roomShellModel(election, audience))).not.toContain('record');
     }
     expect(projectedLookupSlots(roomShellModel(ended, 'spectator'))).toContain('record');
+  });
+
+  it('fails fast when the ended game has no review entry', () => {
+    const ended = phases.get('ended');
+    if (ended === undefined) throw new Error('Missing phase fixture');
+    expect(() => roomShellModel(ended, 'seated', null, null)).toThrow(
+      '[FAIL-FAST] Secrethitler ended has no review entry',
+    );
   });
 
   it('covers exactly the engine phase list, each exempt cell with a reason', () => {

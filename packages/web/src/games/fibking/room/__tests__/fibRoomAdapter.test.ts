@@ -448,7 +448,7 @@ describe('FibKing room adapter', () => {
         isSubmitting: false,
         review: null,
       }),
-    ).toThrow('[FAIL-FAST] FibKing ended round has no review entry');
+    ).toThrow('[FAIL-FAST] FibKing ended has no review entry');
   });
 
   it('derives discoverable Host management tasks from Fib phases', async () => {

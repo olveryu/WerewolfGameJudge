@@ -80,7 +80,7 @@ import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import { buildRoundRecordAction } from '@/features/room/model/roundRecordAction';
 import {
-  buildReviewBottomButton,
+  buildEndedReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 import { TESTIDS } from '@/testids';
@@ -678,9 +678,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
     }
     case 'ended': {
       // 终局结算只在本局复盘里；复盘入口对所有人（房主在内）住查阅栏。
-      const { review } = input;
-      if (review === null) throw new Error('[FAIL-FAST] Avalon ended has no review entry');
-      secondary.push(buildReviewBottomButton(review));
+      secondary.push(buildEndedReviewButton(input.review, { game: 'Avalon', phase: 'ended' }));
       message = buildEndedWaitingMessage({ isEnded: true, viewer: input.viewer });
       break;
     }

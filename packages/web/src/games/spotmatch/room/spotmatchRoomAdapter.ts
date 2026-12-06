@@ -42,7 +42,7 @@ import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSourc
 import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatTap';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import {
-  buildReviewBottomButton,
+  buildEndedReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 
@@ -248,7 +248,10 @@ export function createSpotmatchRoomShellModel(input: SpotmatchRoomShellModelInpu
       progress: null,
       group: null,
       // 本局复盘对所有人（房主在内）住查阅栏的复盘位。
-      actions: input.review === null ? [] : [buildReviewBottomButton(input.review)],
+      actions:
+        state.phase.kind === 'ended'
+          ? [buildEndedReviewButton(input.review, { game: 'Spotmatch', phase: state.phase.kind })]
+          : [],
     },
     controlledSeat: createControlledSeatModel({
       controlledSeat: input.controlledSeat,

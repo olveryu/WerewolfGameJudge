@@ -40,7 +40,7 @@ import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSourc
 import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatTap';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import {
-  buildReviewBottomButton,
+  buildEndedReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 
@@ -139,12 +139,6 @@ export interface DrawGuessHostManagementInput {
   ) => Promise<boolean>;
 }
 
-/** The review entry of an ended game; its absence there is a wiring error. */
-function requireEndedReview(review: RoomReviewEntry | null): RoomReviewEntry {
-  if (review === null) throw new Error('[FAIL-FAST] DrawGuess ended without a review entry');
-  return review;
-}
-
 /** Assembles the DrawGuess host panel for the current phase. Host gating belongs to the shell factory. */
 export function createDrawGuessHostManagement(
   input: DrawGuessHostManagementInput,
@@ -228,7 +222,9 @@ function createDrawGuessPlayerActions(
   state: DrawGuessState,
   review: RoomReviewEntry | null,
 ): readonly RoomPlayerAction[] {
-  return state.phase.kind === 'ended' ? [buildReviewBottomButton(requireEndedReview(review))] : [];
+  return state.phase.kind === 'ended'
+    ? [buildEndedReviewButton(review, { game: 'DrawGuess', phase: state.phase.kind })]
+    : [];
 }
 
 /** Assembles the DrawGuess RoomShellModel from the hook's projections. */

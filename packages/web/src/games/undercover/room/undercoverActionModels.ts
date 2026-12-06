@@ -15,7 +15,7 @@ import {
 } from '@/features/room/model/RoomPlayerActions';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import {
-  buildReviewBottomButton,
+  buildEndedReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 import { TESTIDS } from '@/testids';
@@ -108,10 +108,9 @@ export function createUndercoverPlayerActions(
         standing: controls.shouldConfirm ? 'awaited' : 'available',
       }),
     );
-  if (state.phase === 'ended' && review === null) {
-    throw new Error('[FAIL-FAST] Undercover ended round has no review entry');
+  if (state.phase === 'ended') {
+    actions.push(buildEndedReviewButton(review, { game: 'Undercover', phase: state.phase }));
   }
-  if (review !== null) actions.push(buildReviewBottomButton(review));
   return {
     message: resolveUndercoverBottomMessage(controls, state, viewer, cardLabel),
     progress: null,

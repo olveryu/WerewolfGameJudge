@@ -57,3 +57,24 @@ export function buildReviewBottomButton(entry: RoomReviewEntry): RoomPlayerActio
     slot: reviewSlot(REVIEW_TITLE),
   };
 }
+
+/** Where an ended room's review key was asked for: the game and its phase, as the error names them. */
+export interface RoomReviewScope {
+  readonly game: string;
+  readonly phase: string;
+}
+
+/**
+ * The review key of a room whose game has ended. Every game's review contribution resolves an
+ * entry for every viewer once the game ended, so an ended room without one is a wiring error and
+ * fails fast, naming the game and phase.
+ */
+export function buildEndedReviewButton(
+  entry: RoomReviewEntry | null,
+  scope: RoomReviewScope,
+): RoomPlayerAction {
+  if (entry === null) {
+    throw new Error(`[FAIL-FAST] ${scope.game} ${scope.phase} has no review entry`);
+  }
+  return buildReviewBottomButton(entry);
+}

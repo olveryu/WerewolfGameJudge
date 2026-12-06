@@ -7,7 +7,7 @@ import { reviewSlot } from '@/features/room/model/roomLookupSlot';
 import { TESTIDS } from '@/testids';
 
 import { assertReviewDocument } from '../assertReviewDocument';
-import { buildReviewBottomButton } from '../roomReviewActions';
+import { buildEndedReviewButton, buildReviewBottomButton } from '../roomReviewActions';
 import { serializeReviewDocument } from '../serializeReviewDocument';
 import { reviewImageFilename } from '../useRoomReviewExport';
 import { imageBlock, page, reviewDocument, twoPageDocument } from './reviewFixtures';
@@ -109,5 +109,15 @@ describe('review entry builders', () => {
     ).toMatchObject({
       state: { kind: 'blocked', reason: '房主尚未向你开放复盘' },
     });
+  });
+
+  it("builds an ended room's review key and fails fast, naming game and phase, without an entry", () => {
+    const entry = { isEnabled: true as const, onPress: vi.fn() };
+    expect(buildEndedReviewButton(entry, { game: 'Decrypto', phase: 'ended' })).toEqual(
+      buildReviewBottomButton(entry),
+    );
+    expect(() => buildEndedReviewButton(null, { game: 'Decrypto', phase: 'ended' })).toThrow(
+      '[FAIL-FAST] Decrypto ended has no review entry',
+    );
   });
 });

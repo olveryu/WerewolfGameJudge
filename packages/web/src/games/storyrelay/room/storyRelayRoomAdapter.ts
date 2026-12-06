@@ -44,7 +44,7 @@ import type {
 import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatTap';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import {
-  buildReviewBottomButton,
+  buildEndedReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 
@@ -119,10 +119,7 @@ function createStoryRelayReviewButtons(
   review: RoomReviewEntry | null,
 ): readonly RoomPlayerAction[] {
   if (state.phase !== 'ended') return [];
-  if (review === null) {
-    throw new Error(`[FAIL-FAST] Story Relay ${state.phase} has no review entry`);
-  }
-  return [buildReviewBottomButton(review)];
+  return [buildEndedReviewButton(review, { game: 'Story Relay', phase: state.phase })];
 }
 
 export interface StoryRelayRoomShellModelInput extends Omit<

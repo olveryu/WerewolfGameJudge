@@ -1180,7 +1180,7 @@ for (const scenario of FEATURE_SCENARIOS) {
     );
     // Everyone, host included, reads the review from the lookup bar; the ended host task is
     // restart alone, weighed by its own standing (rule v3 §4).
-    assert.ok(adapterSource.includes('buildReviewBottomButton(input.review)'));
+    assert.ok(adapterSource.includes('buildEndedReviewButton(input.review'));
     assert.ok(!adapterSource.includes('buildReviewHostAction'));
     assert.ok(
       adapterSource.includes(

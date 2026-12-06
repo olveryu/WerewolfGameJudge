@@ -20,6 +20,7 @@ import {
   createRoomSetupCapabilities,
 } from '@/features/room/model/RoomCapabilities';
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
+import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
 import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
 import { viewerFor } from '@/test-utils/roomViewer';
 import { endSpotmatchTestGame } from '@/test-utils/spotmatchState';
@@ -133,7 +134,13 @@ const seatController: RoomSeatController = {
   cancel: vi.fn(),
 };
 
-function bottomMessage(state: SpotmatchState, audience: RoomViewerAudience): string | null {
+function bottomMessage(
+  state: SpotmatchState,
+  audience: RoomViewerAudience,
+  review: RoomReviewEntry | null = state.phase.kind === 'ended'
+    ? { isEnabled: true, onPress: vi.fn() }
+    : null,
+): string | null {
   const viewer = viewerFor(audience);
   const model = createSpotmatchRoomShellModel({
     roomCode: '1234',
@@ -175,7 +182,7 @@ function bottomMessage(state: SpotmatchState, audience: RoomViewerAudience): str
     isLobby: state.phase.kind === 'lobby',
     buildHostManagement: () => ({ task: null, actions: [] }),
     releaseBot: vi.fn(),
-    review: state.phase.kind === 'ended' ? { isEnabled: true, onPress: vi.fn() } : null,
+    review,
   });
   expectZoneHierarchy(model, `${model.phase} x ${audience}`);
   return model.playerActions.message;
@@ -195,6 +202,12 @@ describe('SPOTMATCH_GUIDANCE_MATRIX', () => {
     expect(host.pendingActionKeys).toEqual(['start-game']);
     expect(host.actions[0]?.state.kind).toBe('blocked');
   });
+  it('fails fast when the ended game has no review entry', () => {
+    expect(() => bottomMessage(stateFor('ended'), 'seated', null)).toThrow(
+      '[FAIL-FAST] Spotmatch ended has no review entry',
+    );
+  });
+
   it.each(['playing', 'ended'] as const)(
     'offers one confirmed restart in %s without marking review as pending',
     async (phase) => {

@@ -84,7 +84,7 @@ import type { StepInteraction } from '@/features/room/steps/useStepInteraction';
 import { get__GAME_PASCAL__ViewModel } from '@game-judge/game-engine/games/__GAME_ID__/public';
 //#end
 import {
-  buildReviewBottomButton,
+  buildEndedReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 //#cap identityViewing
@@ -475,7 +475,9 @@ export function create__GAME_PASCAL__RoomShellModel(
 //#cap identityViewing
         ...(identityButton === null ? [] : [identityButton]),
 //#end
-        ...(input.review === null ? [] : [buildReviewBottomButton(input.review)]),
+        ...(state.phase.kind === 'ended'
+          ? [buildEndedReviewButton(input.review, { game: '__GAME_PASCAL__', phase: state.phase.kind })]
+          : []),
       ],
 //#cap sharedSteps
       group: state.phase.kind === 'night' && input.stepInteraction.actions.length > 1 && input.stepInteraction.progress !== null

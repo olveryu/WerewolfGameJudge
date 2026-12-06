@@ -1014,6 +1014,6 @@ describe('createUndercoverPlayerActions phase messages (PR-B G-1/G-7/G-9)', () =
         { userId: 'u1', isHost: false, seat: 2 },
         null,
       ),
-    ).toThrow('[FAIL-FAST] Undercover ended round has no review entry');
+    ).toThrow('[FAIL-FAST] Undercover ended has no review entry');
   });
 });

@@ -411,8 +411,9 @@ platform: the game turns state into a declarative `RoomReviewDocument` (closed b
 vocabulary; the game writes every fact, the platform owns the review title, share title and
 generated-by footer in `reviewCopy.ts`); `useRoomReview` resolves it for the viewer and
 returns the entry, `open`, `shareAll` and the overlay (dialog, hidden export stage, share
-progress). Surfaces render the entry only through `buildReviewBottomButton` (audience `anyone`,
-every viewer including the host, the lookup bar's review cell); a game never writes review JSX, a share
+progress). Surfaces render the entry only through `buildEndedReviewButton` (once the game has ended; an
+ended room without an entry fails fast) over `buildReviewBottomButton` (audience `anyone`, every
+viewer including the host, the lookup bar's review cell); a game never writes review JSX, a share
 pipeline, or its own export dialog. Availability is the game's: `notEnded` renders no entry,
 `notPermitted` renders it disabled with the reason, `available` carries the document, whether
 the viewer may export it, and an optional confirmation before opening. The dialog prints the

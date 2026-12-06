@@ -41,7 +41,7 @@ import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatT
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import {
-  buildReviewBottomButton,
+  buildEndedReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 
@@ -110,10 +110,7 @@ function createPictionaryReviewButtons(
   review: RoomReviewEntry | null,
 ): readonly RoomPlayerAction[] {
   if (state.phase !== 'ended') return [];
-  if (review === null) {
-    throw new Error(`[FAIL-FAST] Pictionary ${state.phase} has no review entry`);
-  }
-  return [buildReviewBottomButton(review)];
+  return [buildEndedReviewButton(review, { game: 'Pictionary', phase: state.phase })];
 }
 
 function createPictionaryPlayerActions(

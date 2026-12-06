@@ -61,7 +61,7 @@ import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatT
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import { buildRoundRecordAction } from '@/features/room/model/roundRecordAction';
 import {
-  buildReviewBottomButton,
+  buildEndedReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 import { TESTIDS } from '@/testids';
@@ -470,7 +470,14 @@ export function createSecrethitlerRoomShellModel(
         ...input.nightActions,
         ...(actionButton === null ? [] : [actionButton]),
         ...(identityButton === null ? [] : [identityButton]),
-        ...(input.review === null ? [] : [buildReviewBottomButton(input.review)]),
+        ...(state.phase.kind === 'ended'
+          ? [
+              buildEndedReviewButton(input.review, {
+                game: 'Secrethitler',
+                phase: state.phase.kind,
+              }),
+            ]
+          : []),
         // 对局记录：局中/终局的对局信息，住查阅栏的记录位（用户 2026-12-05）。
         buildRoundRecordAction({
           key: 'history',

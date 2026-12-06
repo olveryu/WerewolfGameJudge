@@ -65,7 +65,7 @@ import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import { resolveRoomViewerAudience } from '@/features/room/model/RoomViewer';
 import { toRoomSeatPlayer } from '@/features/room/model/toRoomSeatPlayer';
 import {
-  buildReviewBottomButton,
+  buildEndedReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 import type { StepInteraction } from '@/features/room/steps/useStepInteraction';
@@ -345,11 +345,11 @@ export function createWerewolfStepActionList(input: {
     case GameStatus.Day:
     case GameStatus.Ended: {
       if (isAudioPlaybackLocked(input.isAudioPlaying)) return EMPTY_ACTIONS;
-      if (input.review === null) {
-        throw new Error(`[FAIL-FAST] Werewolf ${viewModel.status} has no review entry`);
-      }
       // 复盘对所有人（房主、入座者、观战者）住查阅栏；是否可读由复盘自身的 resolve 决定。
-      const review = buildReviewBottomButton(input.review);
+      const review = buildEndedReviewButton(input.review, {
+        game: 'Werewolf',
+        phase: viewModel.status,
+      });
       const audience = resolveRoomViewerAudience({ isHost: input.isHost, seat: effectiveSeat });
       if (audience === 'spectator') return { actions: [review], group: null };
       const personalViewStanding = PERSONAL_DAYTIME_VIEW_STANDING[viewModel.status];

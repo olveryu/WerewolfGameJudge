@@ -18,6 +18,7 @@ import {
   createRoomSetupCapabilities,
 } from '@/features/room/model/RoomCapabilities';
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
+import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
 import { buildDecryptoStateForPhase, toDecryptoTestView } from '@/test-utils/decryptoState';
 import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
 import { viewerFor } from '@/test-utils/roomViewer';
@@ -125,6 +126,12 @@ describe('Decrypto host controls', () => {
     );
   });
 
+  it('fails fast when the ended game has no review entry', () => {
+    expect(() => shellModel(stateFor('ended'), 'seated', undefined, { review: null })).toThrow(
+      '[FAIL-FAST] Decrypto ended has no review entry',
+    );
+  });
+
   it('confirms terminal restart before dispatch', async () => {
     submit.mockClear();
     const state = stateFor('ended');
@@ -184,6 +191,7 @@ function shellModel(
   options: {
     controlledSeat?: number | null;
     isSubmitting?: boolean;
+    review?: RoomReviewEntry | null;
   } = {},
 ) {
   const viewer = viewerFor(audience);
@@ -227,7 +235,12 @@ function shellModel(
     pendingActionKey: null,
     buildHostManagement,
     releaseBot: vi.fn(),
-    review: state.phase.kind === 'ended' ? { isEnabled: true, onPress: vi.fn() } : null,
+    review:
+      options.review === undefined
+        ? state.phase.kind === 'ended'
+          ? { isEnabled: true, onPress: vi.fn() }
+          : null
+        : options.review,
   });
 }
 
