@@ -367,14 +367,12 @@ type RoomHostTask =
       readonly kind: 'moves';
       /** This step's moves in declaration order; at most one awaited. */
       readonly moves: readonly [RoomHostMove, ...RoomHostMove[]];
-      readonly steps?: readonly RoomHostTaskStep[];
       readonly note?: string;
     }
   | {
       readonly kind: 'message';
       readonly text: string;
       readonly escapeActionKey?: string;
-      readonly steps?: readonly RoomHostTaskStep[];
       readonly note?: string;
     };
 ```
@@ -383,8 +381,8 @@ An action's `state` carries its availability and blocked reason; a message may r
 escape action; a moves task lists this step's moves, each with its own standing
 (`hostActionTask(key)` is one awaited move, `hostMovesTask(moves)` the general form).
 `resolveHostTaskView` validates these references, a repeated move, more than one awaited move,
-unique pending keys and step progress, and throws `InvariantError` with the game, phase, step,
-rule and keys. The host section of the action zone shows the task's message, note and steps
+and unique pending keys, and throws `InvariantError` with the game, phase, step,
+rule and keys. The host section of the action zone shows the task's message and note
 above its keys. Pending actions are ordered first as secondary keys; each move is drawn by its
 standing through `ROLE_OF_STANDING` (awaited filled, emphasized tonal, the rest secondary), and a
 destructive action (which must carry its confirmation) as a danger entry. A host action that

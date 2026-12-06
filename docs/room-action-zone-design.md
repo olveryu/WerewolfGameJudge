@@ -336,7 +336,7 @@ mock 里并排做了五个方案：A 现行手牌、B 10 月版（座位直点 +
 - 标题：步骤游戏用步骤标题（`StepPresentation.title`）；有分组用分组名；都没有就不显示标题。
 - 提示行：座位自动可选时写「点座位{动作名}」；同时还有其他键时写「点座位{动作名}，或选择下方操作」。
 - 只有一个选座动作、没有其他键时（如预言家），行动区只有小标题、标题、提示三行，没有键。
-- 房主段：先显示任务的步骤线（原 `RoomHostTaskHeader` 的 `steps`）、任务消息和备注，再显示键。
+- 房主段：先显示任务消息和备注，再显示键。
 
 #### 状态 2：确认
 
@@ -629,8 +629,6 @@ export interface RoomZoneSection {
   /** 房主任务的消息；玩家段为 null（玩家的引导句在状态栏）。 */
   readonly message: string | null;
   readonly note: string | null;
-  /** 房主多步流程；resolveHostTaskView 的 steps 原样传入。 */
-  readonly steps: RoomHostTaskView['steps'];
   readonly keys: readonly RoomZoneKey[];
 }
 

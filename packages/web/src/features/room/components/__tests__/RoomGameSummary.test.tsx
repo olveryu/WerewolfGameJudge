@@ -39,8 +39,6 @@ describe('RoomGameSummary', () => {
   });
 
   it('places the collapse control after the independent actions and toggles from either control', async () => {
-    const onStrategyPress = vi.fn();
-    const onNotepadPress = vi.fn();
     const onGuidePress = vi.fn();
     const user = userEvent.setup();
     const { container } = render(
@@ -49,8 +47,6 @@ describe('RoomGameSummary', () => {
         playerCount={9}
         guide={{ onPress: onGuidePress, label: '查看测试游戏玩法' }}
         collapsed={false}
-        onStrategyPress={onStrategyPress}
-        onNotepadPress={onNotepadPress}
       >
         <BoardInfoContent
           sections={[
@@ -73,17 +69,13 @@ describe('RoomGameSummary', () => {
       within(header)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['测试游戏（9人）', '玩法', '攻略', '笔记', '']);
+    ).toEqual(['测试游戏（9人）', '玩法', '']);
 
     expect(screen.getByRole('button', { name: '预言家' })).toBeInTheDocument();
     expect(screen.getByText('›')).toBeInTheDocument();
     expect(container.querySelector('.board-info-footer')).toBeNull();
 
     await user.click(screen.getByRole('button', { name: '查看测试游戏玩法' }));
-    await user.click(screen.getByRole('button', { name: '攻略' }));
-    await user.click(screen.getByRole('button', { name: '笔记' }));
-    expect(onStrategyPress).toHaveBeenCalledOnce();
-    expect(onNotepadPress).toHaveBeenCalledOnce();
     expect(onGuidePress).toHaveBeenCalledOnce();
     expect(screen.getByRole('button', { name: '预言家' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '收起配置' }));
@@ -105,7 +97,6 @@ describe('RoomGameSummary', () => {
         playerCount={6}
         guide={guide}
         settings={[{ label: '每轮时限', value: '60 秒' }]}
-        status="4/6 人就座"
       />,
     );
     expect(screen.getByRole('term')).toHaveTextContent('每轮时限');
@@ -115,14 +106,12 @@ describe('RoomGameSummary', () => {
     expect(panelId).toBeTruthy();
     await user.click(screen.getByRole('button', { name: '收起配置' }));
     expect(screen.queryByRole('term')).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('4/6 人就座');
     rerender(
       <RoomGameSummary
         title="测试游戏"
         playerCount={6}
         guide={guide}
         settings={[{ label: '每轮时限', value: '60 秒' }]}
-        status="4/6 人就座"
         collapsed
       />,
     );

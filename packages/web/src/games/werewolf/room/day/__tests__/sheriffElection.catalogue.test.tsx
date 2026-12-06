@@ -317,7 +317,6 @@ function pressOf(key: RoomZoneKey): string {
         portrait: null,
         message: null,
         note: null,
-        steps: null,
         keys: [key],
       },
     ],

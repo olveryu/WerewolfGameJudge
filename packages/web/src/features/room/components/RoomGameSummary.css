@@ -98,8 +98,7 @@
   overflow-wrap: anywhere;
 }
 
-.room-game-summary-setting dt,
-.room-game-summary-status {
+.room-game-summary-setting dt {
   color: var(--color-text-secondary);
 }
 
@@ -112,12 +111,6 @@
 .board-info-content + .room-game-summary-settings {
   padding-top: var(--space-medium);
   border-top: var(--border-width) solid var(--color-border-light);
-}
-
-.room-game-summary-status {
-  margin: 0 0 var(--space-medium);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
 }
 
 .room-game-summary-tool,

@@ -313,7 +313,6 @@ export function useWerewolfRoomState(
     viewer,
     roomId: room.roomId,
     roomCode,
-    onOpened: null,
   });
   const modals = useRoomModals({
     gameSequence: state.gameSequence,

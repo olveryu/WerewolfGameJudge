@@ -190,7 +190,7 @@ export type ReviewInline =
 
 入口沿用现有动作框架，`RoomShellModel` 不加字段：
 
-- `useRoomReview({ contribution, state, viewer, roomId, roomCode, onOpened })` 返回 `{ entry, open(pageKey | null), shareAll(), overlay }`；`resolve` 的文档先经 `assertReviewDocument`。
+- `useRoomReview({ contribution, state, viewer, roomId, roomCode })` 返回 `{ entry, open(pageKey | null), shareAll(), overlay }`；`resolve` 的文档先经 `assertReviewDocument`。
 - `entry`：`notEnded` → `null`；`notPermitted` → `{ isEnabled: false, disabledReason }`；`available` → `{ isEnabled: true, onPress }`，有 `confirmation` 时先确认再打开。
 - 游戏只通过 `buildRequiredReviewButton(entry, { gameType, phase })`（在显示复盘的阶段调用：各游戏终局、狼人杀白天；缺入口直接抛房间不变量错误 `Review entry missing in a phase that shows the review`，上下文带游戏类型与阶段；内部经 `buildReviewBottomButton`，audience `anyone`，所有观看者含房主，行动区查阅栏的复盘格）摆放入口；复盘不是待办、不进房主任务，系统也不记录谁看过复盘（2026-12-05 用户改判）。各游戏终局房主任务只有「重新开始」。狼人杀 Day 阶段保留授权动作；Ended 时房主先查看昨夜信息，再「重新开始｜授权查看复盘」（授权为主键），授权后两者都是次键；房主未读昨夜信息或未授权任何玩家时复盘锁住并给原因（`werewolfReview.resolve`）。
 - `overlay` 放入 `gameOverlays`；`open(pageKey)` 让画廊「分享本篇」直接打开复盘并定位到该页；换局（`roundKey` 变化）时对话框自动关闭。

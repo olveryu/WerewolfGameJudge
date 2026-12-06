@@ -9,7 +9,6 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { IonIcon } from '@/components/icons/IonIcon';
-import { Pressable } from '@/components/Pressable';
 import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
 import { ACTION_UNAVAILABLE_FALLBACK_REASON } from '@/features/room/model/RoomAction';
 import {
@@ -188,31 +187,6 @@ function ZoneHead({
   );
 }
 
-function ZoneHostSteps({ steps }: { readonly steps: NonNullable<RoomZoneSection['steps']> }) {
-  return (
-    <ol className="room-zone-steps">
-      {steps.map((step, index) => (
-        <li className="room-zone-step-item" key={step.key}>
-          {index > 0 && (
-            <span className="room-zone-step-separator" aria-hidden>
-              →
-            </span>
-          )}
-          <Pressable
-            data-testid={step.testID}
-            disabled={step.onPress === undefined}
-            onClick={step.onPress}
-          >
-            <span className="room-zone-step" data-state={step.state}>
-              {step.label}
-            </span>
-          </Pressable>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 function ZoneSection({
   section,
   heading,
@@ -234,7 +208,6 @@ function ZoneSection({
         {heading !== null && <p className="room-zone-kicker">{heading}</p>}
         {section.title !== null && <h2 className="room-zone-title">{section.title}</h2>}
       </ZoneHead>
-      {section.steps !== null && <ZoneHostSteps steps={section.steps} />}
       {section.message !== null && <p className="room-zone-message">{section.message}</p>}
       {section.note !== null && <p className="room-zone-hint">{section.note}</p>}
       {seatHint !== null && <p className="room-zone-hint">{seatHint}</p>}

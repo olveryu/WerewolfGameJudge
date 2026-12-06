@@ -1,22 +1,15 @@
 /** Pictionary lobby summary above the shared seat board. */
 
 import type { PictionaryConfig } from '@game-judge/game-engine/games/pictionary/public';
-import type { ComponentProps } from 'react';
 
 import { formatDurationOption } from '@/components/GameSettings';
 import { RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 
 /** Renders the complete public relay configuration. */
-export function PictionaryRoomSummary({
-  guide,
-  config,
-}: {
-  readonly guide: ComponentProps<typeof RoomGameSummary>['guide'];
-  readonly config: PictionaryConfig;
-}) {
+export function PictionaryRoomSummary({ config }: { readonly config: PictionaryConfig }) {
   return (
     <RoomGameSummary
-      guide={guide}
+      guide={null}
       title="你画我猜接龙"
       playerCount={config.numberOfPlayers}
       settings={createPictionaryRoomSummarySettings(config)}

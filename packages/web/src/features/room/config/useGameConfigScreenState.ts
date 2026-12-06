@@ -174,13 +174,7 @@ export function useGameConfigScreenState<
       if (user === null) {
         throw new Error(`[FAIL-FAST] ${gameType} room creation requires an authenticated user`);
       }
-      const buildCreateConfig = definition.buildCreateConfig;
-      return {
-        expectedHostUserId: user.id,
-        gameType,
-        config:
-          buildCreateConfig === undefined ? toConfigRecord(config) : buildCreateConfig(config),
-      };
+      return { expectedHostUserId: user.id, gameType, config: toConfigRecord(config) };
     },
     updateConfig: () =>
       session.dispatch(definition.buildUpdateCommand(config), {
