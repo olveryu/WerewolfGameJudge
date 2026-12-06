@@ -11,7 +11,7 @@
 }
 
 .room-game-summary-title {
-  /* Zero basis: the title absorbs all shrinking so the collapse control keeps its touch target. */
+  /* Zero basis: the title absorbs all shrinking; the collapse control keeps its size. */
   flex: 1;
   min-width: 0;
   margin: 0;
