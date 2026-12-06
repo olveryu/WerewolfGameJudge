@@ -1,0 +1,57 @@
+/*
+ * A row that scrolls sideways (tabs, filter chips) with its scrollbar hidden: the edge that has
+ * more content beyond it fades out, and the fade is gone once that end is reached (Modern Web
+ * Guidance「scrollability-affordance-hints」, Fades). The mask is an opaque layer minus a band at
+ * each end; each band's width follows the scroller's own scroll timeline, so when the row fits the
+ * timeline is inactive and nothing fades. No script: the fades read the scroll position directly.
+ *
+ * The app is laid out left to right only, so the bands sit at the physical left and right edges.
+ */
+@property --inline-scroller-fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --inline-scroller-fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+.inline-scroller {
+  overflow-x: auto;
+  /* A swipe that reaches the end stops there instead of turning into browser back/forward. */
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  /* A focused or scrolled-into-view item never stops under a fade. */
+  scroll-padding-inline: var(--size-scroll-fade);
+  /* A mask reads only alpha: the opaque layer takes any opaque token. */
+  mask:
+    linear-gradient(var(--color-text), var(--color-text)) no-clip subtract,
+    linear-gradient(to right, var(--color-text), transparent) 0 0 /
+      var(--inline-scroller-fade-start) 100% no-repeat no-clip,
+    linear-gradient(to right, transparent, var(--color-text)) 100% 0 /
+      var(--inline-scroller-fade-end) 100% no-repeat no-clip;
+  /* Longhands: the build's CSS minifier (Lightning CSS, Vite's default) expands a two-animation
+     `animation` shorthand with `animation-duration: 0s`, which collapses a scroll-driven
+     animation to its end state; the timeline needs the `auto` duration kept as written. */
+  animation-name: inline-scroller-reveal-fade-start, inline-scroller-hide-fade-end;
+  animation-duration: auto;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  animation-timeline: scroll(self inline);
+  animation-range: var(--range-scroll-fade-start), var(--range-scroll-fade-end);
+}
+
+@keyframes inline-scroller-reveal-fade-start {
+  to {
+    --inline-scroller-fade-start: var(--size-scroll-fade);
+  }
+}
+
+@keyframes inline-scroller-hide-fade-end {
+  from {
+    --inline-scroller-fade-end: var(--size-scroll-fade);
+  }
+}

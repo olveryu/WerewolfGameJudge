@@ -120,9 +120,10 @@ const APP_PAGE_SCREENSHOT_STYLE = path.join(__dirname, 'app-page-screenshot.css'
  * Captures an app page, after the avatar render probe has measured every avatar on it
  * (`avatars`: the page must show at least one, so the probe cannot pass by measuring nothing).
  * `scrollDriven`: the page shows state driven by a scroll timeline (the reveal's skill-box fade
- * and 「下滑看全部」). Playwright's default `animations: 'disabled'` calls `finish()` on every
- * finite animation, which would jump a scroll-driven one to its end (scrolled to the bottom);
- * such a page is captured with animations allowed, once its entrance has settled.
+ * and 「下滑看全部」). Playwright's default `animations: 'disabled'` finishes only animations with
+ * a finite end time and cancels the rest; a scroll-driven animation ends at a percentage, not a
+ * finite time, so it is cancelled and the state it drives disappears from the capture. Such a
+ * page is captured with animations allowed, once its entrance has settled.
  * `frozen`: the test has paused the page's animations at a chosen moment itself
  * (`freezeRevealEntrance`); finishing them would jump past that moment, so they are left as they
  * are.
@@ -139,6 +140,40 @@ async function expectPage(
     stylePath: APP_PAGE_SCREENSHOT_STYLE,
     animations: scrollDriven || frozen ? 'allow' : 'disabled',
   });
+}
+
+/**
+ * Asserts the edge fades of a sideways scroller (inlineScroller.css) follow its scroll position:
+ * at the start only the end fades, at the end only the start fades. The capture cannot show
+ * them, as `animations: 'disabled'` cancels scroll-driven animations (see `expectPage`), so this
+ * reads the fade widths the scroll timeline animates. The page runs the production build, so a
+ * minifier that collapses the timeline (an `animation` shorthand turned into a `0s` duration)
+ * fails here. Leaves the scroller at its start.
+ */
+async function expectInlineScrollerFades(scroller: Locator): Promise<void> {
+  const fades = () =>
+    scroller.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        start: style.getPropertyValue('--inline-scroller-fade-start').trim(),
+        end: style.getPropertyValue('--inline-scroller-fade-end').trim(),
+      };
+    });
+  const { overflows, fade } = await scroller.evaluate((element) => ({
+    overflows: element.scrollWidth > element.clientWidth,
+    fade: getComputedStyle(element).getPropertyValue('--size-scroll-fade').trim(),
+  }));
+  expect(overflows, 'the scroller must overflow at 390px for its fades to show').toBe(true);
+  const scrollTo = (end: boolean) =>
+    scroller.evaluate((element, toEnd) => {
+      element.scrollLeft = toEnd ? element.scrollWidth : 0;
+    }, end);
+  await scrollTo(false);
+  await expect.poll(fades).toEqual({ start: '0px', end: fade });
+  await scrollTo(true);
+  await expect.poll(fades).toEqual({ start: fade, end: '0px' });
+  await scrollTo(false);
+  await expect.poll(fades).toEqual({ start: '0px', end: fade });
 }
 
 /**
@@ -352,6 +387,7 @@ appTest.describe('Visual — signed-in pages', () => {
   appTest('appearance', async ({ app }) => {
     await gotoWithRetry(app.page, '/appearance');
     await expect(app.page.getByTestId(TESTIDS.appearanceScreen)).toBeVisible();
+    await expectInlineScrollerFades(app.page.getByTestId(TESTIDS.rarityFilters));
     await expectPage(app.page, 'appearance', { avatars: true });
   });
 

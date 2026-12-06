@@ -96,6 +96,8 @@ export const TESTIDS = {
   appearanceScreen: 'appearance-screen',
   appearanceAvatarInput: 'appearance-avatar-input',
   unlocksScreen: 'unlocks-screen',
+  /** The rarity chip row (RarityFilterBar) of the appearance, unlocks and shard pages. */
+  rarityFilters: 'rarity-filters',
 
   configScreenRoot: 'config-screen-root',
   configBackButton: 'config-back-button',
