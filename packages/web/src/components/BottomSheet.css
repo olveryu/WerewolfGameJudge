@@ -23,8 +23,6 @@
   flex-direction: column;
   width: var(--bottom-sheet-width);
   max-width: var(--size-max-content-width);
-  overflow: hidden;
-  overscroll-behavior: contain;
   border: var(--border-width) solid var(--color-border);
   background: var(--color-surface);
 }
@@ -78,13 +76,17 @@
 /*
  * The sheet's own page (heading, body, footer) and the slot a pushed step portals into: while the
  * slot has content it takes the sheet over, and the page stays mounted (a form keeps its draft)
- * but out of view and out of the accessibility tree.
+ * but out of view and out of the accessibility tree. They clip their content to the sheet's
+ * corners (and a pushed step's slide), so the sheet itself does not clip and its ::after can reach
+ * below it.
  */
 :is(.bottom-sheet-page, .bottom-sheet-subpage) {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
+  overflow: hidden;
+  border-radius: inherit;
 }
 
 .bottom-sheet-subpage:empty,

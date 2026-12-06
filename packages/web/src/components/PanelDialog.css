@@ -31,7 +31,6 @@
   padding: var(--space-large);
   padding-bottom: max(var(--space-large), env(safe-area-inset-bottom));
   border-top: var(--border-width) solid var(--color-border);
-  background: var(--color-surface);
 }
 
 /* A step pushed over the panel's content (PanelSubpage), drawn in the sheet's subpage slot. */
