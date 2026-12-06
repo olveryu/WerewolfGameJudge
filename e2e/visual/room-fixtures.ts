@@ -43,13 +43,17 @@ import {
   createSyncSnapshotFrame,
   parseClientFrame,
 } from '../../packages/game-engine/src/platform/realtime/protocol';
+import type { RosterMap } from '../../packages/game-engine/src/platform/room/seating/roster';
+import type { SeatOccupant } from '../../packages/game-engine/src/platform/room/seating/types';
 import {
   createAssignedEngineGame,
   createEngineGame,
+  type EngineGame,
 } from '../../packages/web/src/games/werewolf/room/__tests__/harness/engineGame';
 import {
   createBoardNightState,
   playBoardNight,
+  playBoardNightGame,
 } from '../../packages/web/src/games/werewolf/room/__tests__/harness/engineNight';
 import { playAvalonTestGame } from '../../packages/web/src/test-utils/avalonState';
 import { playFibkingTestRound } from '../../packages/web/src/test-utils/fibkingState';
@@ -83,8 +87,35 @@ const CAPTURE_REMAINING_MS = 25_000;
 /** The room code and host user id `playAvalonTestGame` uses (see its source). */
 const AVALON_IDENTITY: FixtureIdentity = { roomCode: 'ABCD', hostUserId: 'host-1' };
 
+/** The seat `playAvalonTestGame` gives the host (`avalonTestSeatUser(0)`). */
+const AVALON_HOST_SEAT = 0;
+
 /** The room code and host user id `createEngineGame` uses (see its source). */
 const WEREWOLF_IDENTITY: FixtureIdentity = { roomCode: '1234', hostUserId: 'host-uid' };
+
+/**
+ * Moves the host into `targetSeat`: the two roster entries trade chairs while identities, roles
+ * and every other per-seat fact stay with the seats, so the host views `targetSeat`'s side.
+ */
+function seatHostAt<TState extends { readonly roster: RosterMap<SeatOccupant> }>(
+  state: TState,
+  hostSeat: number,
+  targetSeat: number,
+): TState {
+  const host = state.roster[hostSeat];
+  const target = state.roster[targetSeat];
+  if (host === undefined || host === null || target === undefined || target === null) {
+    throw new Error(`[FAIL-FAST] Fixture has no player at seat ${hostSeat} or ${targetSeat}`);
+  }
+  return {
+    ...state,
+    roster: {
+      ...state.roster,
+      [hostSeat]: { ...target, seat: hostSeat },
+      [targetSeat]: { ...host, seat: targetSeat },
+    },
+  };
+}
 
 /**
  * Runs `play` with `crypto.getRandomValues` answered from a seeded generator. The Avalon engine
@@ -116,13 +147,21 @@ function withSeededCrypto<T>(seed: string, play: () => T): T {
 
 /** An Avalon state from `playAvalonTestGame`; the states used here have no countdown. */
 function avalonFixture(failedQuests: 'viewing' | 1 | 3): RoomFixture {
+  return {
+    state: avalonState(failedQuests),
+    identity: AVALON_IDENTITY,
+    countdownCaptureAtMs: null,
+  };
+}
+
+function avalonState(failedQuests: 'viewing' | 1 | 3): AvalonState {
   const state: AvalonState = withSeededCrypto(`visual:avalon:${failedQuests}`, () =>
     playAvalonTestGame(failedQuests),
   );
   if ('deadlineAt' in state.phase && state.phase.deadlineAt !== null) {
     throw new Error(`[FAIL-FAST] Avalon fixture ${state.phase.kind} has a countdown`);
   }
-  return { state, identity: AVALON_IDENTITY, countdownCaptureAtMs: null };
+  return state;
 }
 
 /** Avalon, five seats, one quest failed: the next leader is nominating (the host's view). */
@@ -133,6 +172,21 @@ export function avalonNominationFixture(): RoomFixture {
 /** Avalon, five seats, three quests failed: the game has ended, its review is available. */
 export function avalonEndedFixture(): RoomFixture {
   return avalonFixture(3);
+}
+
+/**
+ * Avalon, five seats, one quest failed, the next leader nominating, seen by the host seated as the
+ * assassin: 刺杀 (the early strike) is on the host's hand.
+ */
+export function avalonAssassinFixture(): RoomFixture {
+  const state = avalonState(1);
+  const assassin = Object.entries(state.roles).find(([, role]) => role === 'assassin');
+  if (assassin === undefined) throw new Error('[FAIL-FAST] Avalon deal has no assassin');
+  return {
+    state: seatHostAt(state, AVALON_HOST_SEAT, Number(assassin[0])),
+    identity: AVALON_IDENTITY,
+    countdownCaptureAtMs: null,
+  };
 }
 
 /** Avalon, five seats, just dealt: nobody has viewed a role yet (the host's view). */
@@ -290,29 +344,139 @@ export function werewolfWitchFixture(): RoomFixture {
 }
 
 /**
- * Werewolf 预女猎白, twelve seats, ended after a real first night, at the closing step of the
- * host's panel flow: last night's info confirmed and the review granted to 2号, so the review is
- * the filled key (the room's closing flow, `createWerewolfHostManagement`). The ending itself is
- * set on the settled state the way the client review fixtures do (`werewolfNightReview.ts`), with
- * its announcements played.
+ * The host's closing flow on an ended werewolf room (`createWerewolfHostManagement`): step 1
+ * confirms last night's info, step 2 grants the review, step 3 (the review granted to 2号) closes.
  */
-export function werewolfEndedFixture(): RoomFixture {
-  const roles = werewolfPresetRoles('预女猎白');
-  const settled = playBoardNight(roles);
+type WerewolfClosingStep = 1 | 2 | 3;
+
+/**
+ * Werewolf 预女猎白, twelve seats, ended after a real first night, at `step` of the host's closing
+ * flow. The ending itself is set on the settled state the way the client review fixtures do
+ * (`werewolfNightReview.ts`), with its announcements played. `settled` is the state the game
+ * ended on; by default a first night without a sheriff election.
+ */
+export function werewolfEndedFixture(
+  step: WerewolfClosingStep = 3,
+  settled: GameState = playBoardNight(werewolfPresetRoles('预女猎白')),
+): RoomFixture {
   if (settled.roster[1] === undefined) {
     throw new Error('[FAIL-FAST] Werewolf ended fixture has no player at 2号 to grant');
   }
   const state: GameState = {
     ...settled,
     status: GameStatus.Ended,
-    lastNightInfoConfirmed: true,
-    nightReviewAllowedSeats: [1],
+    lastNightInfoConfirmed: step > 1,
+    nightReviewAllowedSeats: step === 3 ? [1] : [],
     // The ending's announcements have played; an ended room with a queued batch would open on
     // the audio-resume prompt instead of the closing panel.
     isAudioPlaying: false,
     pendingAudioEffects: [],
   };
   return { state, identity: WEREWOLF_IDENTITY, countdownCaptureAtMs: null };
+}
+
+/**
+ * Werewolf, twelve seats (预女猎白 with the masked man in a villager's chair, at the host's seat),
+ * the day after a real first night with its deaths published: the masked man's 查看负伤状态 is on
+ * the host's hand (用户 2026-12-05: an upper-tier key, tonal by day).
+ */
+export function werewolfMaskedManDayFixture(): RoomFixture {
+  const roles = [...werewolfPresetRoles('预女猎白')];
+  const villagerSeat = roles.indexOf('villager');
+  if (villagerSeat < 0) throw new Error('[FAIL-FAST] 预女猎白 has no villager');
+  roles.splice(villagerSeat, 1);
+  const settled = playBoardNight(['maskedMan', ...roles]);
+  const state: GameState = {
+    ...settled,
+    status: GameStatus.Day,
+    lastNightInfoConfirmed: true,
+    isAudioPlaying: false,
+    pendingAudioEffects: [],
+  };
+  return { state, identity: WEREWOLF_IDENTITY, countdownCaptureAtMs: null };
+}
+
+/**
+ * 预女猎白 with the sheriff election on, after a quiet first night (nobody dies) and its
+ * announcements, so the day opens on the election's registration.
+ */
+function werewolfSheriffDay(): EngineGame {
+  const game = playBoardNightGame(werewolfPresetRoles('预女猎白'), {
+    isQuiet: true,
+    rules: { isSheriffElectionEnabled: true },
+  });
+  finishWerewolfNarration(game);
+  if (game.getGameState().sheriffElection?.phase !== 'registration') {
+    throw new Error('[FAIL-FAST] Werewolf sheriff fixture day did not open on registration');
+  }
+  return game;
+}
+
+function finishWerewolfNarration(game: EngineGame): void {
+  while (game.getGameState().isAudioPlaying) game.acknowledgePendingAudioOrThrow('narration');
+}
+
+/** 2号 and 3号 run, the host closes registration and speeches: the first vote is open. */
+function openWerewolfSheriffFirstVote(game: EngineGame): void {
+  for (const seat of [1, 2]) {
+    game.dispatchAsSeatOrThrow(seat, { type: 'werewolf.sheriff.register' }, `seat ${seat} runs`);
+  }
+  for (const title of ['end registration', 'end speeches']) {
+    game.dispatchAsHostOrThrow({ type: 'werewolf.sheriff.advance' }, title);
+    finishWerewolfNarration(game);
+  }
+  if (game.getGameState().sheriffElection?.phase !== 'firstVote') {
+    throw new Error('[FAIL-FAST] Werewolf sheriff fixture did not reach the first vote');
+  }
+}
+
+/**
+ * Werewolf 预女猎白, twelve seats, the sheriff election's first vote between 2号 and 3号, nobody
+ * has voted yet (so no settle countdown is armed): the host has yet to vote.
+ */
+export function werewolfSheriffVoteFixture(): RoomFixture {
+  const game = werewolfSheriffDay();
+  openWerewolfSheriffFirstVote(game);
+  return { state: game.getGameState(), identity: WEREWOLF_IDENTITY, countdownCaptureAtMs: null };
+}
+
+/**
+ * Werewolf 预女猎白, twelve seats, ended at step 3 after a sheriff election 2号 won 6–2 in the
+ * first vote: the lookup bar holds all four cells (identity, 昨夜信息, 警长详情, review).
+ */
+export function werewolfSheriffEndedFixture(): RoomFixture {
+  const game = werewolfSheriffDay();
+  openWerewolfSheriffFirstVote(game);
+  // Every voter votes (the settle countdown arms once the last ballot is in): 2号 wins 6–2.
+  const ballots: readonly (readonly [number, number | null])[] = [
+    ...[0, 3, 4, 5, 6, 7].map((seat) => [seat, 1] as const),
+    [8, 2],
+    [9, 2],
+    [10, null],
+    [11, null],
+  ];
+  for (const [seat, targetSeat] of ballots) {
+    game.dispatchAsSeatOrThrow(
+      seat,
+      { type: 'werewolf.sheriff.vote', targetSeat },
+      `seat ${seat} votes`,
+    );
+  }
+  for (let settle = 0; settle < 4; settle += 1) {
+    const election = game.getGameState().sheriffElection;
+    if (election === undefined) throw new Error('[FAIL-FAST] The sheriff election vanished');
+    if (election.phase === 'completed') {
+      return werewolfEndedFixture(3, game.getGameState());
+    }
+    if (!('deadline' in election) || election.deadline === undefined) {
+      throw new Error(`[FAIL-FAST] Sheriff election ${election.phase} has no countdown to run out`);
+    }
+    game.dispatchSystemOrThrow({ type: 'werewolf.phase.settleExpired' }, 'countdown ends', {
+      nowMs: election.deadline,
+    });
+    finishWerewolfNarration(game);
+  }
+  throw new Error('[FAIL-FAST] The sheriff election did not complete');
 }
 
 /** The room code and host user id `buildSecrethitlerTestLobby` uses (see its source). */
@@ -336,26 +500,28 @@ function secrethitlerFixture(played: SecrethitlerState, actorSeat: number): Room
   if (actorSeat === SECRETHITLER_HOST_SEAT) {
     return { state, identity: SECRETHITLER_IDENTITY, countdownCaptureAtMs: null };
   }
-  const host = state.roster[SECRETHITLER_HOST_SEAT];
-  const actor = state.roster[actorSeat];
-  if (host === undefined || host === null || actor === undefined || actor === null) {
-    throw new Error(`[FAIL-FAST] Secret Hitler fixture has no player at seat ${actorSeat}`);
-  }
-  const seated: SecrethitlerState = {
-    ...state,
-    roster: {
-      ...state.roster,
-      [SECRETHITLER_HOST_SEAT]: { ...actor, seat: SECRETHITLER_HOST_SEAT },
-      [actorSeat]: { ...host, seat: actorSeat },
-    },
+  return {
+    state: seatHostAt(state, SECRETHITLER_HOST_SEAT, actorSeat),
+    identity: SECRETHITLER_IDENTITY,
+    countdownCaptureAtMs: null,
   };
-  return { state: seated, identity: SECRETHITLER_IDENTITY, countdownCaptureAtMs: null };
 }
 
-function secrethitlerPhaseState(kind: 'voting' | 'legislativePresident'): SecrethitlerState {
+function secrethitlerPhaseState(
+  kind: 'election' | 'voting' | 'legislativePresident',
+): SecrethitlerState {
   const state = buildSecrethitlerPhaseStates().get(kind);
   if (state === undefined) throw new Error(`[FAIL-FAST] Secret Hitler round never reached ${kind}`);
   return state;
+}
+
+/** Secret Hitler, eight seats, the first election: the host, as president, picks a chancellor. */
+export function secrethitlerElectionFixture(): RoomFixture {
+  const state = secrethitlerPhaseState('election');
+  if (state.phase.kind !== 'election') {
+    throw new Error(`[FAIL-FAST] Expected election, got ${state.phase.kind}`);
+  }
+  return secrethitlerFixture(state, state.phase.presidentSeat);
 }
 
 /** Secret Hitler, eight seats, the first government's ballot: the host's secret vote is open. */
