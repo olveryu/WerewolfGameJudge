@@ -796,7 +796,9 @@ describe('intro entrance (a role introduction)', () => {
       'z',
     ],
   ])('throws and logs a variant switch with %s', (_name, options, selectedId) => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    // React reports the render error; afterEach's restoreAllMocks restores console.error even
+    // when an assertion below fails.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const face: RevealFace = {
       kind: 'role',
       portrait: PORTRAIT,
@@ -810,7 +812,6 @@ describe('intro entrance (a role introduction)', () => {
       '变体切换不是恰好两个选项之一',
       expect.objectContaining({ gameType: 'werewolf', name: '预言家' }),
     );
-    error.mockRestore();
   });
 
   it('a glyph card: the glyph on the face, the plate names the card, the news leads the column', async () => {
