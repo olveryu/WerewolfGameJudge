@@ -6,8 +6,9 @@ import { GUEST_GROWTH_NOTICE } from '@/features/auth/guestPolicy';
 import { LoginDialog } from '@/features/auth/LoginDialog';
 import { type LoginRequest, requestLogin } from '@/features/auth/loginRequests';
 
+const auth = vi.hoisted(() => ({ user: null as { isAnonymous: boolean } | null }));
 vi.mock('@/contexts/AuthContext', () => ({
-  useAuthContext: () => ({ user: null, loading: false, error: null }),
+  useAuthContext: () => ({ user: auth.user, loading: false, error: null }),
 }));
 vi.mock('@/features/auth/authMutations', () => {
   const mutation = () => ({ mutateAsync: vi.fn(), isPending: false });
@@ -21,7 +22,8 @@ vi.mock('@/features/auth/authMutations', () => {
   };
 });
 
-function openLogin(request: LoginRequest) {
+function openLogin(request: LoginRequest, user: { isAnonymous: boolean } | null = null) {
+  auth.user = user;
   const router = createMemoryRouter([{ path: '/', element: <LoginDialog /> }]);
   render(<RouterProvider router={router} />);
   // The login request is module state shared by every test: withdraw this test's request when it
@@ -70,5 +72,14 @@ describe('LoginDialog method keys', () => {
     expect(screen.getByRole('button', { name: '匿名登录' })).toHaveAccessibleDescription(
       GUEST_GROWTH_NOTICE,
     );
+  });
+
+  it('describes the guest bind key and offers no anonymous login', async () => {
+    openLogin({ title: '登录' }, { isAnonymous: true });
+
+    expect(await screen.findByRole('button', { name: '绑定邮箱' })).toHaveAccessibleDescription(
+      '绑定后可累计成长与战绩 免验证，输入即注册',
+    );
+    expect(screen.queryByRole('button', { name: '匿名登录' })).toBeNull();
   });
 });
