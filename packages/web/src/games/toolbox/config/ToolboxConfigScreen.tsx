@@ -27,7 +27,6 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { useAuthContext } from '@/contexts/AuthContext';
 import type { GameConfigDialog } from '@/features/room/config/createGameConfigScreen';
-import { confirmAction } from '@/features/room/confirm';
 import { useRoomConfigSubmission } from '@/features/room/controllers/useRoomConfigSubmission';
 import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
 import { createPublicRoomProfile } from '@/features/room/model/createSeatProfile';
@@ -300,23 +299,16 @@ function ToolboxConfigPage({
   );
   const footer = <div className="toolbox-config-footer">{actions}</div>;
   if (dialog !== undefined) {
-    const requestClose = () => {
-      if (submission.isSubmitting) return;
-      if (isDirty)
-        confirmAction({
-          label: '放弃修改？',
-          body: '还没有保存此次修改。',
-          onConfirm: dialog.onClose,
-        });
-      else dialog.onClose();
-    };
     return (
       <PanelDialog
         open={dialog.open}
         title="房间设置"
-        onClose={requestClose}
+        height={{
+          kind: 'full',
+          unsavedChanges: { isDirty, isSubmitting: submission.isSubmitting },
+        }}
+        onClose={dialog.onClose}
         onExitComplete={dialog.onExitComplete}
-        dismissOnEscape
         footer={footer}
       >
         {body}

@@ -29,14 +29,14 @@ describe('ToolboxIdentitySetupDialog', () => {
     renderDialog();
     const tabList = screen.getByRole('tablist', { name: '身份' });
     expect(tabList.closest('.panel-dialog-tabs')).not.toBeNull();
-    expect(tabList.closest('.panel-dialog-body')).toBeNull();
+    expect(tabList.closest('.bottom-sheet-body')).toBeNull();
   });
 
   it('puts the presets after「添加身份」, not under the first identity tab', () => {
     renderDialog();
     const addIdentity = screen.getByRole('button', { name: '添加身份' });
     const presets = screen.getByText(/^身份方案/);
-    expect(presets.closest('.panel-dialog-body')).not.toBeNull();
+    expect(presets.closest('.bottom-sheet-body')).not.toBeNull();
     expect(addIdentity.compareDocumentPosition(presets) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );

@@ -222,7 +222,7 @@ describe('ConfigScreen rendering', () => {
     expect(callbacks.onPickBoard).toHaveBeenCalledTimes(1);
   });
 
-  it('stacks the board picker and its filter over the dialog and closes one layer at a time', async () => {
+  it('pushes the board picker in the same sheet, its filter over it, and goes back one step at a time', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn<() => void>();
     render(
@@ -240,16 +240,18 @@ describe('ConfigScreen rendering', () => {
     );
     const settings = screen.getByRole('dialog', { name: '建议板子' });
     await user.click(screen.getByTestId(TESTIDS.configTemplatePill));
-    const picker = screen.getByRole('dialog', { name: '选择板子' });
+    // One sheet: the picker is a subpage of the settings panel, not a second panel.
+    expect(screen.getAllByRole('dialog')).toEqual([settings]);
+    expect(screen.getByRole('heading', { name: '选择板子' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '筛选角色' }));
     expect(screen.getByRole('dialog', { name: '筛选角色' })).toBeInTheDocument();
 
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '筛选角色' })).toBeNull());
-    expect(screen.getByRole('dialog', { name: '选择板子' })).toBe(picker);
+    expect(screen.getByRole('heading', { name: '选择板子' })).toBeInTheDocument();
 
     await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: '选择板子' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('heading', { name: '选择板子' })).toBeNull());
     expect(screen.getByRole('dialog', { name: '建议板子' })).toBe(settings);
     expect(onClose).not.toHaveBeenCalled();
   });

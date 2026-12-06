@@ -1,0 +1,31 @@
+/**
+ * Sheet sizing (docs/DESIGN.md「浮层」): the viewport widths where a sheet changes placement, and
+ * the panel width rule shared by `PanelDialog` and the review export page.
+ */
+
+const PANEL_CARD_MAX_WIDTH = 440;
+const PANEL_CARD_WIDTH_FRACTION = 0.94;
+
+/**
+ * Material 3's compact window class ends at 600px: below it a sheet docks to the bottom edge and
+ * is dragged; from it the sheet is lifted into a card in the screen gutter. `AppDialog.css` and the
+ * drawing colour panel's `COLOR_SHEET_BREAKPOINT` use the same width (`tokens.test.ts`).
+ */
+export const SHEET_DOCK_MAX_VIEWPORT = 600;
+
+/**
+ * Material 3's expanded window class starts at 840px: from there a record's detail panel docks
+ * to the inline-end edge at full height (`PanelDialog presentation="side"`); below it the panel
+ * is the centered card.
+ */
+export const SIDE_PANEL_MIN_VIEWPORT = 840;
+
+/**
+ * A panel's rendered width for a viewport width: the full width while it is docked to the bottom
+ * edge, else a fraction of the viewport, capped. Surfaces that must match a panel pixel for pixel
+ * (the review export page) size from this. A docked side panel is sized by `--size-side-panel`.
+ */
+export function resolvePanelDialogWidth(viewportWidth: number): number {
+  if (viewportWidth < SHEET_DOCK_MAX_VIEWPORT) return viewportWidth;
+  return Math.min(viewportWidth * PANEL_CARD_WIDTH_FRACTION, PANEL_CARD_MAX_WIDTH);
+}

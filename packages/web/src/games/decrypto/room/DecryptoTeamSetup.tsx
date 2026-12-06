@@ -180,6 +180,8 @@ export function DecryptoTeamSetup({ screen }: { readonly screen: DecryptoRoomScr
     DECRYPTO_TEAMS.some((team) => phase.encryptors[team] === null);
   return (
     <PanelDialog
+      presentation="centered"
+      height={{ kind: 'full', unsavedChanges: null }}
       open
       title="确认分队与出题人"
       subtitle={screen.isHost ? '每队至少 2 人' : '每队至少 2 人，等待房主确认分队'}

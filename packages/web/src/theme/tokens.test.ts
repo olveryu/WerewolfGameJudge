@@ -211,18 +211,15 @@ describe('theme tokens', () => {
     },
   );
 
-  it("lifts the bottom sheet off the edge at one breakpoint, the drawing panel's", () => {
+  it('lifts every sheet off the bottom edge at one breakpoint, owned by sheetSize.ts', () => {
     const read = (file: string) => readFileSync(join(REPO_ROOT, file), 'utf8');
     const widths = (css: string) =>
       [...css.matchAll(/@media[^{]*\(min-width:\s*(\d+)px\)/g)].map((match) => Number(match[1]));
-    const toolbar = read('packages/web/src/features/drawing/components/DrawingToolbar.tsx');
-    const breakpoint = Number(/const COLOR_SHEET_BREAKPOINT = (\d+);/.exec(toolbar)?.[1]);
-    expect(breakpoint).toBe(600);
-    expect(new Set(widths(read('packages/web/src/components/AppDialog.css')))).toEqual(
-      new Set([breakpoint]),
-    );
-    expect(new Set(widths(read('packages/web/src/components/BottomSheet.css')))).toEqual(
-      new Set([breakpoint]),
+    // The placement is resolved in JS from SHEET_DOCK_MAX_VIEWPORT; no stylesheet keeps a copy.
+    expect(widths(read('packages/web/src/components/AppDialog.css'))).toEqual([]);
+    expect(widths(read('packages/web/src/components/BottomSheet.css'))).toEqual([]);
+    expect(read('packages/web/src/features/drawing/components/DrawingToolbar.tsx')).toContain(
+      'window.innerWidth < SHEET_DOCK_MAX_VIEWPORT',
     );
   });
 });

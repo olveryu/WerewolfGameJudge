@@ -193,7 +193,7 @@ describe('PickerSheet confirm row', () => {
 function NestedOverlays() {
   const [layer, setLayer] = useState<'none' | 'picker' | 'panel'>('none');
   return (
-    <PanelDialog open title="房间设置" onClose={vi.fn()} dismissOnEscape footer={null}>
+    <PanelDialog open title="房间设置" onClose={vi.fn()} height={{ kind: 'fit' }} footer={null}>
       <button type="button" onClick={() => setLayer('picker')}>
         筛选角色
       </button>
@@ -210,7 +210,7 @@ function NestedOverlays() {
           open
           title="攻略"
           onClose={() => setLayer('none')}
-          dismissOnEscape
+          height={{ kind: 'expandable' }}
           testId="top"
           footer={null}
         >
@@ -324,7 +324,7 @@ describe('controlled overlays', () => {
     function ControlledNested() {
       const [isPickerOpen, setIsPickerOpen] = useState(false);
       return (
-        <PanelDialog open title="房间设置" onClose={vi.fn()} dismissOnEscape footer={null}>
+        <PanelDialog open title="房间设置" onClose={vi.fn()} height={{ kind: 'fit' }} footer={null}>
           <button type="button" onClick={() => setIsPickerOpen(true)}>
             筛选角色
           </button>

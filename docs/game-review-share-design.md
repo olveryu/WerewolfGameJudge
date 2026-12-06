@@ -166,7 +166,7 @@ export type ReviewInline =
 | 能力     | 规则                                                                                                                                                                                   |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 缓存     | 每页一张 PNG；作用域键 `canonicalJson({ roomId, userId, pageWidth, shareTitle, document: serializeReviewDocument(document) })`，`image.load` 以 `assetId` 代入；任一变化即新的空作用域 |
-| 页宽     | 导出页宽 = 对话框页宽 `resolvePanelDialogWidth(windowWidth)`（窗宽 94%，上限 440），所见即所得                                                                                         |
+| 页宽     | 导出页宽 = 对话框页宽 `resolvePanelDialogWidth(windowWidth)`（600px 以下为整窗宽、即底部抽屉宽；以上为窗宽 94%，上限 440），所见即所得                                                 |
 | 并发     | 每个作用域同时只有一个截图任务；后来者加入，任务结束后补截仍缺的页                                                                                                                     |
 | 就绪闸门 | 导出舞台挂载请求的页面：全部量到高度、全部图片就绪（或 `unavailable`）后再等两帧才截图；任一图片失败 → 拒绝本次请求，等读者在复盘里重试                                                |
 | 截图选择 | 小程序：每页 `captureElementSegmentedPngBase64` 分带；其余：每页 `captureElementPngBase64` 整图。这是唯一的平台分支                                                                    |

@@ -155,11 +155,11 @@ export function SubmissionItemDrawer({
     onAction({ action, items: [target] });
   return (
     <PanelDialog
+      height={{ kind: 'expandable' }}
       open={open}
       onExitComplete={onExitComplete}
       presentation="side"
       title="词条详情"
-      dismissOnEscape
       onClose={onClose}
       footer={fullItem === undefined ? null : submissionItemActions(fullItem, act)}
     >

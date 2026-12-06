@@ -434,21 +434,41 @@ Every press on a page is drawn by the shared key family; the page never restarts
 
 Overlays are chosen by purpose, not by looks: what the user does in it decides the component.
 Pages use only these four (and the alert queue, `showAlert` / `confirmAction`, which draws a
-decision card); `BottomSheet` is the internal shell of the two sheets and `AppDialog` is imported
+decision card). On a phone (below 600px) only a decision that must be answered or cannot be undone,
+and a public announcement the whole table watches, is a centred card; every other overlay is a
+bottom sheet (user ruling 2026-12-05). The three sheets share one shell, `BottomSheet`, on Ark UI's
+drawer (`@ark-ui/react/drawer`, adapted in `AppDialog.tsx` as `AppDrawer`); `AppDialog` is imported
 only by the shells and the registered class 5 exceptions (`DIALOG_PRIMITIVES` in
-`eslint.config.mjs`). ESLint rejects a page importing `BottomSheet` or `AppDialog` and any native
+`eslint.config.mjs`), `BottomSheet` only by the sheets (`SHEET_HOSTS`). ESLint rejects a page
+importing `BottomSheet` or `AppDialog`, either Ark package outside `AppDialog.tsx`, and any native
 `<dialog>`.
 
-**Deciding test.** Must the user answer before going on, or is it irreversible? → class 1.
-Choosing among options? → class 2. Reading and closing? → class 3. Long content, tabs, a form or
-nested settings? → class 4.
+**Deciding test.** Must the user answer before going on, is it irreversible, or does the whole
+table watch it at once? → class 1. Choosing among options? → class 2. Reading and closing? →
+class 3. Long content, tabs or a form? → class 4.
 
-| Class    | Component        | Use for                                                                                                | Shape                                                                                                                                                                                                                                                                                                                                               | Way out                                                                                                                    |
-| -------- | ---------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| 1 Decide | `DecisionDialog` | confirm, a choice that cannot be undone, a private result to acknowledge, a short form (sign in, join) | centred card; an icon title is centred with its mark (Material 3 dialog)                                                                                                                                                                                                                                                                            | `actions` is required: `keys` (`DialogKeys`), `form` (submit inside the form) or `auto` (ends on its own, with a `reason`) |
-| 2 Pick   | `PickerSheet`    | pick one or several, filter                                                                            | bottom sheet                                                                                                                                                                                                                                                                                                                                        | backdrop, Escape; optional `confirm` row drawn by `DialogKeys`                                                             |
-| 3 Look   | `InfoSheet`      | an explanation, a roster, a ranking, a profile                                                         | bottom sheet, `size="tall"` for a long table                                                                                                                                                                                                                                                                                                        | backdrop, Escape, the close key; no confirm key                                                                            |
-| 4 Panel  | `PanelDialog`    | long scrolling content, tabs, a form, nested settings                                                  | large centred panel with a fixed heading, a fixed tab row for tabs that split the whole panel (`PanelDialogTabBar`; tabs of one section stay in place as `TabList scope="section"`) and optional fixed footer; `presentation="side"` docks it full height against the inline-end edge from 840px (`SIDE_PANEL_MIN_VIEWPORT`) for a record's details | the close key (Escape with `dismissOnEscape`); `onClose: null` for a required step the room finishes itself                |
+| Class    | Component        | Use for                                                                                                                                         | Shape below 600px                                                                                                                                                                                                                                                                                                                                                                                                        | Way out                                                                                                                                                       |
+| -------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 Decide | `DecisionDialog` | confirm, a choice that cannot be undone, a private result to acknowledge, a short form (sign in, join), a public announcement (`actions: auto`) | centred card; an icon title is centred with its mark (Material 3 dialog)                                                                                                                                                                                                                                                                                                                                                 | `actions` is required: `keys` (`DialogKeys`), `form` (submit inside the form) or `auto` (ends on its own, with a `reason`)                                    |
+| 2 Pick   | `PickerSheet`    | pick one or several, filter                                                                                                                     | bottom sheet as tall as its content                                                                                                                                                                                                                                                                                                                                                                                      | backdrop, Escape, a drag down; optional `confirm` row drawn by `DialogKeys`                                                                                   |
+| 3 Look   | `InfoSheet`      | an explanation, a roster, a ranking, a profile, a vote tally                                                                                    | bottom sheet as tall as its content; `height="expandable"` for a long table                                                                                                                                                                                                                                                                                                                                              | backdrop, Escape, a drag down, the close key; no confirm key                                                                                                  |
+| 4 Panel  | `PanelDialog`    | long scrolling content, tabs, a form                                                                                                            | bottom sheet with a fixed heading, a fixed tab row for tabs that split the whole panel (`PanelDialogTabBar`; tabs of one section stay in place as `TabList scope="section"`) and an optional fixed footer; `height` is required: `fit` (short), `expandable` (long content: opens at half the screen, dragged up to full height) or `full` (a form or an editor: full height only, its footer pinned to the bottom edge) | the close key, backdrop, Escape, a drag down; a form with unsaved edits asks 「放弃修改？」 first (`closeUnlessUnsaved`); `onClose: null` holds every way out |
+
+**Heights.** A sheet's full height stops under the page's header band (`--size-sheet-full`), so the
+room stays in view above it; an `expandable` sheet rests at half the screen and keeps its heading and
+footer on screen at both snap points. The grabber and the content drag the sheet between its snap
+points or down to close (zag's drawer; a scrolled list scrolls first). A form is `full` with
+`unsavedChanges: { isDirty, isSubmitting }`: with edits a close asks 「放弃修改？」 as a decision card,
+and while the save runs the sheet stays; an editor that keeps every edit as it is made (notes, user
+settings) passes `unsavedChanges: null`. A sheet whose close may be refused (unsaved edits, a held
+action) settles back where it was after a slow drag; a flick down asks to close.
+
+**One sheet, never two.** A panel never opens a second panel over itself: a step of its flow is a
+`PanelSubpage` pushed in the same sheet (the board picker and the rules step of the werewolf room
+settings). Mounting it pushes it; it shows a back key, its title, its body and its footer, while the
+panel's own content stays mounted underneath (its draft is kept); Back and Escape return, focus goes
+back to the control that opened it, and the panel's close (backdrop, drag, close key) still asks for
+the whole panel.
 
 **A dialog's last row is `DialogKeys`** (`DecisionDialog`, `AlertDialog`, `PickerSheet`): at most one
 filled key (`confirm`, primary or danger) and one quiet way out (`dismiss`, a ghost key drawn before
@@ -509,12 +529,16 @@ confirmation squeezed into an `InfoSheet`'s content is a decision: ask through `
 decision that must stay centred (the Avalon quest card, the MVP and review-access picks)
 stays class 1 even though it lists seats.
 
-**Wide windows.** From 600px (the Material 3 compact-window limit, the same value as the drawing
-toolbar's `COLOR_SHEET_BREAKPOINT`; `tokens.test.ts` pins the copies equal) a sheet leaves the
-bottom edge and sits centred in the screen gutter with all corners rounded and no drag handle, and
-its entrance is the card's pop instead of the slide (CSS media queries in `AppDialog.css` and
-`BottomSheet.css`, no viewport script). Nested overlays close one layer at a time and return focus
-to the layer below.
+**Wide windows.** From 600px (the Material 3 compact-window limit, `SHEET_DOCK_MAX_VIEWPORT` in
+`components/sheetSize.ts`, the one copy, also read by the drawing toolbar's colour panel) a sheet
+leaves the bottom edge and sits centred in the screen gutter as a card as tall as its content, all
+corners rounded, no grabber and no drag, entering with the card's pop instead of the slide; the
+placement follows the viewport on the same drawer, so a resize never remounts a form. A record's
+details opened from a list (the admin user, agent and word details) pass `presentation="side"` and
+dock full height against the inline-end edge from 840px (`SIDE_PANEL_MIN_VIEWPORT`); a step the
+room requires (the decrypto team setup, `onClose: null`) and the admin agent form pass
+`presentation="centered"` and stay a card at every width. Neither closes from the backdrop. Nested
+overlays close one layer at a time and return focus to the layer below.
 
 ## Do's and Don'ts
 

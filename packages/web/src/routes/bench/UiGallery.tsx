@@ -207,7 +207,7 @@ function GalleryOverlayView({
           {...presence}
           title={overlay === 'info' ? '轨道规则' : '概率公示'}
           onClose={onClose}
-          size={overlay === 'info' ? 'auto' : 'tall'}
+          height={overlay === 'info' ? 'fit' : 'expandable'}
           header={{ description: null, closeLabel: '关闭' }}
           testId={TESTIDS.uiGalleryOverlay(overlay)}
         >
@@ -217,10 +217,10 @@ function GalleryOverlayView({
     case 'panel':
       return (
         <PanelDialog
+          height={{ kind: 'expandable' }}
           {...presence}
           title="公告与反馈"
           onClose={onClose}
-          dismissOnEscape
           testId={TESTIDS.uiGalleryOverlay(overlay)}
           footer={<Button onClick={onClose}>提交</Button>}
         >

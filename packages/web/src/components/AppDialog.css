@@ -27,8 +27,21 @@
 }
 
 /* A surface playing its exit is already closed: it shows what it showed, but takes no presses. */
-.app-dialog-content[data-state='closed'] {
+.app-dialog-content[data-state='closed'],
+.app-drawer-content[data-state='closed'] {
   pointer-events: none;
+}
+
+/* Set inline on the backdrop by zag's drawer: how far a drag has taken it away, 0 to 1. */
+@property --drawer-swipe-progress {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+/* A drawer dragged away takes its scrim with it. */
+.app-dialog-backdrop[data-swiping] {
+  opacity: calc(1 - var(--drawer-swipe-progress));
 }
 
 .app-dialog-positioner {
@@ -43,20 +56,31 @@
   padding: var(--space-screen-h);
 }
 
-.app-dialog-positioner[data-placement='bottom'] {
+/*
+ * Drawer placements (AppDrawer). BottomSheet resolves the placement from the viewport in one
+ * place (sheetSize.ts SHEET_DOCK_MAX_VIEWPORT, 600px, the Material 3 compact-window limit; no
+ * stylesheet keeps a copy): below it a drawer docks to the bottom edge, from it the sheet is
+ * lifted into a card in the screen gutter.
+ */
+.app-drawer-positioner {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.app-drawer-positioner[data-placement='bottom'] {
   align-items: flex-end;
 }
 
-/*
- * 600px is the Material 3 compact-window limit (also the drawing colour panel's
- * COLOR_SHEET_BREAKPOINT; tokens.test.ts pins the copies equal). Above it a bottom sheet leaves
- * the edge and sits centred in the screen gutter, in the line of sight like a card.
- */
-@media (min-width: 600px) {
-  .app-dialog-positioner[data-placement='bottom'] {
-    align-items: center;
-    padding: var(--space-screen-h);
-  }
+.app-drawer-positioner[data-placement='center'] {
+  align-items: center;
+  padding: var(--space-screen-h);
+}
+
+.app-drawer-positioner[data-placement='end'] {
+  align-items: stretch;
+  justify-content: flex-end;
 }
 
 .app-dialog-positioner[data-placement='fill'] {
@@ -75,41 +99,48 @@
     animation: app-dialog-pop-out var(--duration-fast) ease-in forwards;
   }
 
-  .app-dialog-content[data-motion='slide-up'][data-state='open'] {
+  /* A drawer docked to an edge rises from it and leaves back into it; lifted off, it is a card. */
+  .app-drawer-content[data-placement='bottom'][data-state='open'] {
     animation: app-dialog-slide-up var(--duration-base) cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
-  .app-dialog-content[data-motion='slide-up'][data-state='closed'] {
+  .app-drawer-content[data-placement='bottom'][data-state='closed'] {
     animation: app-dialog-slide-down var(--duration-fast) ease-in forwards;
   }
 
-  .app-dialog-content[data-motion='slide-in-end'][data-state='open'] {
+  .app-drawer-content[data-placement='end'][data-state='open'] {
     animation: app-dialog-slide-in-end var(--duration-base) ease-out;
   }
 
-  .app-dialog-content[data-motion='slide-in-end'][data-state='closed'] {
+  .app-drawer-content[data-placement='end'][data-state='closed'] {
     animation: app-dialog-slide-out-end var(--duration-fast) ease-in forwards;
   }
-}
 
-/* A sheet lifted off the edge enters and leaves like the card it now is. */
-@media (prefers-reduced-motion: no-preference) and (min-width: 600px) {
-  .app-dialog-content[data-motion='slide-up'][data-state='open'] {
+  .app-drawer-content[data-placement='center'][data-state='open'] {
     animation: app-dialog-pop-in var(--duration-base) ease-out;
   }
 
-  .app-dialog-content[data-motion='slide-up'][data-state='closed'] {
+  .app-drawer-content[data-placement='center'][data-state='closed'] {
     animation: app-dialog-pop-out var(--duration-fast) ease-in forwards;
+  }
+
+  /* Released from a drag, or moved between snap points, the sheet settles instead of jumping. */
+  .app-drawer-content[data-placement='bottom'] {
+    transition:
+      transform var(--duration-base) cubic-bezier(0.2, 0.8, 0.2, 1),
+      padding-block-end var(--duration-base) cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 }
 
 /* Reduced motion: every surface fades in place instead of moving. */
 @media (prefers-reduced-motion: reduce) {
-  .app-dialog-content[data-motion][data-state='open'] {
+  .app-dialog-content[data-motion][data-state='open'],
+  .app-drawer-content[data-state='open'] {
     animation: app-dialog-fade-in var(--duration-base) ease-out;
   }
 
-  .app-dialog-content[data-motion][data-state='closed'] {
+  .app-dialog-content[data-motion][data-state='closed'],
+  .app-drawer-content[data-state='closed'] {
     animation: app-dialog-fade-out var(--duration-fast) ease-in forwards;
   }
 }

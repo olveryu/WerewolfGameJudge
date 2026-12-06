@@ -50,11 +50,11 @@ export function UserDetails({
   }
   return (
     <PanelDialog
+      height={{ kind: 'expandable' }}
       open={open}
       onExitComplete={onExitComplete}
       presentation="side"
       title={user.displayName ?? '匿名用户'}
-      dismissOnEscape
       onClose={model.isSubmitting ? null : onClose}
       footer={null}
     >

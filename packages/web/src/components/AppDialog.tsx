@@ -1,10 +1,10 @@
 /**
- * The app's only entry to Ark's dialog primitives (pinned by `PACKAGE_ADAPTERS` in
+ * The app's only entry to Ark's dialog and drawer primitives (pinned by `PACKAGE_ADAPTERS` in
  * `eslint.config.mjs`). It also owns what every dialog shares around its surface: the backdrop,
  * the positioner's placement and the surface's entrance motion (`AppDialog.css`). Pages build
- * dialogs from the shells (`DecisionDialog`, `AlertDialog`, `PickerSheet`, `InfoSheet`, `MediaViewer`,
- * `PanelDialog`); only those and the registered primitives (`DIALOG_PRIMITIVES` in
- * `eslint.config.mjs`) import this module.
+ * overlays from the shells (`DecisionDialog`, `AlertDialog`, `MediaViewer` on the dialog;
+ * `BottomSheet` on the drawer, under `PickerSheet`, `InfoSheet` and `PanelDialog`); only those and
+ * the registered primitives (`DIALOG_PRIMITIVES` in `eslint.config.mjs`) import this module.
  *
  * Dialogs in this app hand over to each other (a confirmation opens a reveal, a review or a
  * sheet); none is a child that should close with its parent. zag's layer stack (1.47.0,
@@ -23,11 +23,18 @@ import {
   type DialogPositionerProps,
   type DialogRootProps,
 } from '@ark-ui/react/dialog';
+import {
+  Drawer,
+  type DrawerBackdropProps,
+  type DrawerContentProps,
+  type DrawerRootProps,
+} from '@ark-ui/react/drawer';
 import { Portal } from '@ark-ui/react/portal';
+import type { ReactNode } from 'react';
 
 import { log } from '@/utils/logger';
 
-import { PanelTabRowContext } from './panelTabRow';
+import { PanelSubpageContext, PanelTabRowContext } from './panelSlots';
 
 const dialogLog = log.extend('Dialog');
 
@@ -58,9 +65,29 @@ function preventCascadeDismiss(event: LayerDismissEvent) {
   });
 }
 
+/**
+ * An overlay's content starts outside any panel (`panelSlots.ts`), even when opened from inside a
+ * panel's body: it never reaches the outer panel's tab row or subpage.
+ */
+function OutsideAnyPanel({ children }: { readonly children: ReactNode }) {
+  return (
+    <PanelTabRowContext value={null}>
+      <PanelSubpageContext value={null}>{children}</PanelSubpageContext>
+    </PanelTabRowContext>
+  );
+}
+
 /** Ark `Dialog.Root` that never closes because the dialog below it was removed. */
 function AppDialogRoot(props: AppDialogRootProps) {
   return <Dialog.Root {...props} onRequestDismiss={preventCascadeDismiss} />;
+}
+
+/**
+ * Ark `Drawer.Root` that never closes because the layer below it was removed: drawers share
+ * zag's layer stack with dialogs (`@zag-js/dismissable`), so the same cascade applies.
+ */
+function AppDrawerRoot(props: Omit<DrawerRootProps, 'onRequestDismiss'>) {
+  return <Drawer.Root {...props} onRequestDismiss={preventCascadeDismiss} />;
 }
 
 /**
@@ -88,11 +115,10 @@ function AppDialogBackdrop({
 }
 
 /**
- * `center`: centered inside the screen gutter (modal cards). `center-sized`: centered with no
- * gutter, for a surface that sizes itself from the viewport (the room dialog). `bottom`: docked to
- * the bottom edge (sheets). `fill`: the surface fills the screen (media viewer).
+ * `center`: centered inside the screen gutter (modal cards). `fill`: the surface fills the screen
+ * (media viewer).
  */
-type Placement = 'center' | 'center-sized' | 'bottom' | 'fill';
+type Placement = 'center' | 'fill';
 
 /** The shared positioner; without `placement` a registered primitive lays it out itself. */
 function AppDialogPositioner({
@@ -110,18 +136,17 @@ function AppDialogPositioner({
 }
 
 /**
- * `pop`: scales in from the centre (cards). `slide-up`: rises from the bottom edge (sheets).
- * `slide-in-end`: slides in from the inline-end edge (side panels). `pop-exit`: the surface draws
- * its own entrance (the gacha results, by rarity) and leaves like a card.
+ * `pop`: scales in from the centre (cards). `pop-exit`: the surface draws its own entrance (the
+ * gacha results, by rarity) and leaves like a card.
  */
-type Motion = 'pop' | 'slide-up' | 'slide-in-end' | 'pop-exit';
+type Motion = 'pop' | 'pop-exit';
 
 /**
  * The dialog surface; `motion` gives it the shared entrance and exit (the shell's class draws the
  * rest). Every dialog is controlled (`open` on the root, with `lazyMount` and `unmountOnExit`):
  * the root's presence keeps a closing surface mounted until its exit has played, whoever closed
  * it. A caller whose content clears on close holds it with `useOverlayContent`. A dialog starts
- * outside any panel's tab row (`panelTabRow.ts`), even when opened from inside a panel.
+ * outside any panel (`OutsideAnyPanel`).
  */
 function AppDialogContent({
   motion,
@@ -135,10 +160,78 @@ function AppDialogContent({
       className={motion === undefined ? className : `app-dialog-content ${className ?? ''}`}
       data-motion={motion}
     >
-      <PanelTabRowContext value={null}>{children}</PanelTabRowContext>
+      <OutsideAnyPanel>{children}</OutsideAnyPanel>
     </Dialog.Content>
   );
 }
+
+/** The drawer's backdrop: the standard scrim, fading with the sheet while it is dragged away. */
+function AppDrawerBackdrop(props: Omit<DrawerBackdropProps, 'className'>) {
+  return <Drawer.Backdrop {...props} className="app-dialog-backdrop" data-tone="scrim" />;
+}
+
+/**
+ * Where a drawer sits. `bottom`: docked to the bottom edge, dragged by its grabber or content (a
+ * phone). `center`: lifted off the edge into a card in the screen gutter (from 600px, or a
+ * required step that is never dragged). `end`: docked to the inline-end edge at full height (a
+ * record's detail beside its list, from 840px).
+ */
+export type DrawerPlacement = 'bottom' | 'center' | 'end';
+
+/** The drawer positioner: lays the surface out for its placement (`AppDialog.css`). */
+function AppDrawerPositioner({
+  placement,
+  children,
+}: {
+  readonly placement: DrawerPlacement;
+  readonly children: ReactNode;
+}) {
+  return (
+    <Drawer.Positioner className="app-drawer-positioner" data-placement={placement}>
+      {children}
+    </Drawer.Positioner>
+  );
+}
+
+/**
+ * The drawer surface, with its placement's entrance and exit (`AppDialog.css`). zag owns its
+ * position as an inline `transform` (snap point and drag), which a keyframe animation overrides
+ * only while it plays. Like `AppDialogContent` it starts outside any panel.
+ */
+function AppDrawerContent({
+  placement,
+  className,
+  children,
+  ...rest
+}: Omit<DrawerContentProps, 'draggable' | 'className'> & {
+  readonly placement: DrawerPlacement;
+  /** The shell's own class, drawn over the shared placement motion. */
+  readonly className: string;
+}) {
+  return (
+    <Drawer.Content
+      {...rest}
+      draggable={placement === 'bottom'}
+      className={`app-drawer-content ${className}`}
+      data-placement={placement}
+    >
+      <OutsideAnyPanel>{children}</OutsideAnyPanel>
+    </Drawer.Content>
+  );
+}
+
+/** Drawer parts used by `BottomSheet` (the only shell on it); `Root` is cascade-safe. */
+export const AppDrawer = {
+  Root: AppDrawerRoot,
+  Portal,
+  Backdrop: AppDrawerBackdrop,
+  Positioner: AppDrawerPositioner,
+  Content: AppDrawerContent,
+  Grabber: Drawer.Grabber,
+  GrabberIndicator: Drawer.GrabberIndicator,
+  Title: Drawer.Title,
+  Description: Drawer.Description,
+} as const;
 
 /** Dialog parts used by the app; `Root` is the cascade-safe root above. */
 export const AppDialog = {

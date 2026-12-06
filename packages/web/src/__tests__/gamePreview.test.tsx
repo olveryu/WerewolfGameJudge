@@ -456,7 +456,7 @@ describe('offline game preview', () => {
     expect(
       within(identityView).queryByRole('button', { name: '抽一张身份牌' }),
     ).not.toBeInTheDocument();
-    fireEvent.click(within(identityView).getByRole('button', { name: '完成' }));
+    fireEvent.click(within(identityView).getByRole('button', { name: '关闭详情' }));
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: '我的身份' })).not.toBeInTheDocument(),
     );
