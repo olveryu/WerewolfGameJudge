@@ -101,8 +101,10 @@ export const VENDORED_SKILL_DIRS = ['.agents/skills/modern-web-guidance/'];
 // the user confirms") do not match. The English decision verbs match in
 // the past and present-perfect tenses; Chinese remarks match only a
 // decision or speech verb anchored by a colon, a quotation mark, or a
-// completed-action particle, so UI prose and labels that start with the
-// word for "user" (a user-name field, a regular-user role) stay allowed.
+// completed-action particle, so labels that start with the word for
+// "user" (a user-name field, a regular-user role) stay allowed. UI prose
+// that uses those verbs in the past tense also matches; describe UI
+// behaviour in the present tense instead.
 export const PROVENANCE_PATTERNS = [
   {
     id: 'user-ruling',
