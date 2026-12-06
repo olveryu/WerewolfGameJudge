@@ -368,6 +368,58 @@ appTest.describe('Visual — signed-in pages', () => {
     await room.expectSeatOccupied(11);
     await expectPage(page, 'werewolf-room-lobby-12', { avatars: true });
   });
+
+  // A step of a panel's flow is pushed in the same sheet (docs/DESIGN.md「浮层」): its back key
+  // and title replace the panel's heading, and the panel's footer gives way to the step's.
+  appTest('werewolf room settings with the board picker pushed', async ({ app }) => {
+    appTest.setTimeout(120_000);
+    const { page } = app;
+    await startRoomCreation(page, 'werewolf');
+    const boardPicker = new BoardPickerPage(page);
+    await boardPicker.waitForReady();
+    await boardPicker.selectDefaultTemplate();
+    const config = new ConfigPage(page);
+    await config.waitForReady();
+    await config.clickCreate();
+    await waitForRoomScreenReady(page, { role: 'host' });
+    await new RoomPage(page).openSettings();
+    await config.waitForEditDialog();
+    await config.clickTemplatePill();
+    await boardPicker.waitForReady();
+    await expect(page.getByTestId(TESTIDS.panelSubpageBack)).toBeFocused();
+    await movePointerOffSheet(page);
+    await expectPage(page, 'werewolf-room-settings-board-picker');
+  });
+
+  // A pushed step's own tabs sit in its tab row under its title, outside the scrolling body.
+  appTest('toolbox room settings with the identity setup pushed', async ({ app }) => {
+    const { page } = app;
+    await new HomePage(page).clickCreateRoom('toolbox');
+    await page.getByTestId(TESTIDS.gameConfigSubmit('toolbox')).click();
+    const room = new RoomPage(page);
+    await room.waitForReady('host');
+    await room.openSettings();
+    await page.getByTestId(TESTIDS.gameConfigField('toolbox', 'identity')).check();
+    await page.getByTestId(TESTIDS.gameConfigField('toolbox', 'identityConfig')).click();
+    await expect(page.getByTestId(TESTIDS.panelSubpageBack)).toBeFocused();
+    await expect(page.getByTestId(TESTIDS.gameConfigSubmit('toolbox-identity'))).toHaveText('完成');
+    await movePointerOffSheet(page);
+    await expectPage(page, 'toolbox-room-settings-identity-setup');
+  });
+
+  // A draft written deep in a half-screen panel holds its close like a form's: 放弃修改？
+  appTest('home feedback draft asks before the panel closes', async ({ app }) => {
+    const { page } = app;
+    await page.getByTestId(TESTIDS.homeAnnouncementButton).click();
+    await page.getByTestId(TESTIDS.homeAnnouncementTab('feedback')).click();
+    await page.getByTestId(TESTIDS.feedbackNewButton).click();
+    await page.getByTestId(TESTIDS.feedbackInput).fill('房间里的抽屉往下拖时有点卡');
+    await page.getByTestId(TESTIDS.homeAnnouncementCloseButton).click();
+    const alert = page.getByTestId(TESTIDS.alertModal);
+    await expect(alert.getByTestId(TESTIDS.alertTitle)).toHaveText('放弃修改？');
+    await movePointerOffSheet(page);
+    await expectPage(page, 'home-feedback-discard-confirm');
+  });
 });
 
 /** Create a room of `gameType` through the real flow, its socket answered by `fixture`. */
