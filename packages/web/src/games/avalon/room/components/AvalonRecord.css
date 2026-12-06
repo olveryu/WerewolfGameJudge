@@ -370,12 +370,16 @@
   background: var(--color-text-a3);
 }
 
-/* A secret-ballot rejection has nothing to unfold: its summary stands alone, inset like the fold's
-   head (the shared Disclosure, header variant) of the other rejections. */
-.avalon-rejected-header {
+/* A rejection's summary row: the leader, the team and tally, the badge. */
+.avalon-rejected-row {
   display: flex;
   align-items: center;
   gap: var(--space-small);
+}
+
+/* A secret-ballot rejection has nothing to unfold: its summary stands alone, inset like the fold's
+   head (the shared Disclosure, header variant) of the other rejections. */
+.avalon-rejected-header {
   padding: var(--space-small);
 }
 

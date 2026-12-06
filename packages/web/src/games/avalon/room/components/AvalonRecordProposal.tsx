@@ -120,7 +120,7 @@ function RejectedSummary({
   readonly testIdPrefix: string;
 }) {
   return (
-    <>
+    <span className="avalon-rejected-row">
       <LeaderDot proposal={proposal} testIdPrefix={testIdPrefix} />
       <span className="avalon-rejected-summary">
         <span className="avalon-rejected-title">
@@ -141,7 +141,7 @@ function RejectedSummary({
         </span>
       </span>
       <span className="avalon-rejected-badge">否决</span>
-    </>
+    </span>
   );
 }
 

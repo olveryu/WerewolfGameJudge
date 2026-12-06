@@ -487,6 +487,8 @@ appTest.describe('Visual — signed-in pages', () => {
     await selectGameMode(page, 'werewolf');
     const boardPicker = new BoardPickerPage(page);
     await boardPicker.waitForReady();
+    // The game-picker tap leaves the pointer over the first card; its hover is not the still.
+    await page.mouse.move(0, 0);
     await expectPage(page, 'werewolf-board-picker');
     await boardPicker.selectDefaultTemplate();
     const config = new ConfigPage(page);
