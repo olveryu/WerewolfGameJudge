@@ -85,10 +85,10 @@ describe('gachaProbability', () => {
   // ── selectReward ────────────────────────────────────────────────────────
 
   describe('selectReward', () => {
-    it('offers four mythics of each type and compensates duplicates', () => {
+    it('offers twelve mythics of each type and compensates duplicates', () => {
       const mythicPool = REWARD_POOL.filter((item) => item.rarity === 'mythic');
       expect(mythicPool.map((item) => item.type).sort()).toEqual(
-        REWARD_TYPES.flatMap((type) => [type, type, type, type]).sort(),
+        REWARD_TYPES.flatMap((type) => Array.from({ length: 12 }, () => type)).sort(),
       );
       mythicPool.forEach((reward, index) => {
         expect(
@@ -145,7 +145,7 @@ describe('gachaProbability', () => {
 
   describe('REWARD_POOL rarity counts', () => {
     it('should have correct total count', () => {
-      expect(REWARD_POOL.length).toBe(1046);
+      expect(REWARD_POOL.length).toBe(1094);
     });
 
     it('should have correct rarity distribution', () => {
@@ -160,7 +160,7 @@ describe('gachaProbability', () => {
         counts[item.rarity]++;
       }
       expect(counts.legendary).toBe(49);
-      expect(counts.mythic).toBe(24);
+      expect(counts.mythic).toBe(72);
       expect(counts.epic).toBe(222);
       expect(counts.rare).toBe(250);
       expect(counts.common).toBe(501);
@@ -173,7 +173,7 @@ describe('gachaProbability', () => {
           byType[item.type] = { common: 0, rare: 0, epic: 0, legendary: 0, mythic: 0 };
         byType[item.type]![item.rarity]++;
       }
-      for (const counts of Object.values(byType)) expect(counts.mythic).toBe(4);
+      for (const counts of Object.values(byType)) expect(counts.mythic).toBe(12);
       // Avatars: L11/E38/R50/C101 = 200
       expect(byType['avatar']!.legendary).toBe(11);
       expect(byType['avatar']!.epic).toBe(38);

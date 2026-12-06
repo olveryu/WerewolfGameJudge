@@ -45,6 +45,10 @@ jobs:
           node-version-file: '.nvmrc'
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
+      # A reward new to the catalog has no still yet, and the bundle refuses to start without one:
+      # stand an existing still in for the build (removed below, before the bake).
+      - name: Stand in for new rewards' stills
+        run: node scripts/reward-thumbs/stand-in-new-stills.mjs
       - name: Build web
         run: |
           VITE_CF_API_URL=http://127.0.0.1:8787 \
@@ -52,8 +56,9 @@ jobs:
           pnpm --filter @game-judge/web run build
       - run: pnpm exec playwright install --with-deps chromium
       - run: node scripts/setup-d1-migrations.mjs
-      # The artifact must carry only this run's stills: clear the checked-out ones (the build has
-      # already bundled them; the bench draws the specs live), so no shard ships stale files.
+      # The artifact must carry only this run's stills: clear the checked-out ones and the stand-ins
+      # (the build has already bundled them; the bench draws the specs live), so no shard ships
+      # stale files.
       - run: rm -rf assets/reward-thumbs/seatFlair assets/reward-thumbs/seatAnimation
       - name: Bake
         env:

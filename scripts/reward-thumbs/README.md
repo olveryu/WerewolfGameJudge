@@ -8,6 +8,8 @@ tile with its white plate), loaded by `packages/web/src/features/gacha/pack/rewa
 ## Which frame
 
 - Seat flairs: `FLAIR_THUMB_FRACTION` (50%) of the slowest loop.
+- A static seat flair (no looping node, as the ink mythic flairs) is the same on every frame: the
+  bake waits for its bitmaps to load and draw (`STATIC_SETTLE_MS`), then takes the still.
 - Seat entrances: `ENTRANCE_THUMB_FRACTION` (60%) of `completeMs`.
 - A spec where that frame misses the rule (the avatar already shown and the effect still on,
   user ruling 2026-12-04) declares `thumbFraction` beside its own definition.
@@ -40,10 +42,20 @@ shape turns many pins red at once without any picture changing: re-bake a sample
 stills match, update the manifest only. A shard
 with no target in it uploads nothing; the artifacts hold only that run's stills.
 
+## A new reward
+
+A catalog id without a still stops the bundle at start-up (`rewardStills.ts`), the bake's bench
+included. The workflow's first step copies an existing still of the same kind to every catalog
+id without one (`stand-in-new-stills.mjs`), builds, then deletes every still before baking. Name
+the new ids in `targets`, then follow steps 2 and 3 above.
+
 ## Locally
 
 ```sh
+node scripts/reward-thumbs/stand-in-new-stills.mjs  # stands in for new rewards' stills
 pnpm --filter @game-judge/web run build
+git clean -n assets/reward-thumbs  # lists the stand-ins (and any other untracked still)
+git clean -f assets/reward-thumbs  # drop them before baking; copy baked stills in afterwards
 node scripts/setup-d1-migrations.mjs
 THUMB_MODE=final THUMB_TARGETS=seatAnimation:<id> \
   pnpm exec playwright test --config scripts/reward-thumbs/playwright.thumbs.config.ts

@@ -134,6 +134,11 @@
     "fraction": 0.5,
     "frame": "ebe94243"
   },
+  "seatFlair:candleCircle": {
+    "timelineMs": 0,
+    "fraction": 0.5,
+    "frame": "68b2d516"
+  },
   "seatFlair:cascadeAmber": {
     "timelineMs": 3200,
     "fraction": 0.5,
@@ -318,6 +323,11 @@
     "timelineMs": 4000,
     "fraction": 0.5,
     "frame": "1391b069"
+  },
+  "seatFlair:featherScales": {
+    "timelineMs": 0,
+    "fraction": 0.5,
+    "frame": "68b2d516"
   },
   "seatFlair:fireRing": {
     "timelineMs": 3000,
@@ -559,6 +569,11 @@
     "fraction": 0.5,
     "frame": "7ee77e9d"
   },
+  "seatFlair:herbCenser": {
+    "timelineMs": 0,
+    "fraction": 0.5,
+    "frame": "68b2d516"
+  },
   "seatFlair:iceCrystal": {
     "timelineMs": 8000,
     "fraction": 0.5,
@@ -594,6 +609,11 @@
     "fraction": 0.5,
     "frame": "ce7418dd"
   },
+  "seatFlair:mapleFall": {
+    "timelineMs": 0,
+    "fraction": 0.5,
+    "frame": "68b2d516"
+  },
   "seatFlair:mirageHeat": {
     "timelineMs": 4000,
     "fraction": 0.5,
@@ -610,9 +630,14 @@
     "frame": "09dc1248"
   },
   "seatFlair:moonTides": {
-    "timelineMs": 7000,
+    "timelineMs": 0,
     "fraction": 0.5,
-    "frame": "7c5249da"
+    "frame": "68b2d516"
+  },
+  "seatFlair:netherFerry": {
+    "timelineMs": 0,
+    "fraction": 0.5,
+    "frame": "68b2d516"
   },
   "seatFlair:nightGlow": {
     "timelineMs": 6000,
@@ -620,9 +645,9 @@
     "frame": "b7cfe737"
   },
   "seatFlair:nightSanctum": {
-    "timelineMs": 7000,
+    "timelineMs": 0,
     "fraction": 0.5,
-    "frame": "7545a211"
+    "frame": "68b2d516"
   },
   "seatFlair:obsidianPulse": {
     "timelineMs": 3500,
@@ -684,10 +709,15 @@
     "fraction": 0.5,
     "frame": "a73d7d00"
   },
-  "seatFlair:paintedMountains": {
-    "timelineMs": 7000,
+  "seatFlair:packHowl": {
+    "timelineMs": 0,
     "fraction": 0.5,
-    "frame": "fdfb14bd"
+    "frame": "68b2d516"
+  },
+  "seatFlair:paintedMountains": {
+    "timelineMs": 0,
+    "fraction": 0.5,
+    "frame": "68b2d516"
   },
   "seatFlair:petalDance": {
     "timelineMs": 5000,
@@ -914,15 +944,20 @@
     "fraction": 0.5,
     "frame": "0cddd8f7"
   },
+  "seatFlair:stagePuppet": {
+    "timelineMs": 0,
+    "fraction": 0.5,
+    "frame": "68b2d516"
+  },
   "seatFlair:starDust": {
     "timelineMs": 5000,
     "fraction": 0.5,
     "frame": "cc32ffc1"
   },
   "seatFlair:starWeave": {
-    "timelineMs": 7000,
+    "timelineMs": 0,
     "fraction": 0.5,
-    "frame": "90aaf959"
+    "frame": "68b2d516"
   },
   "seatFlair:starlight": {
     "timelineMs": 5000,
@@ -953,6 +988,11 @@
     "timelineMs": 3500,
     "fraction": 0.5,
     "frame": "2c1a767e"
+  },
+  "seatFlair:twelveChimes": {
+    "timelineMs": 0,
+    "fraction": 0.5,
+    "frame": "68b2d516"
   },
   "seatFlair:venomDrip": {
     "timelineMs": 3500,
@@ -1254,6 +1294,11 @@
     "fraction": 0.66,
     "frame": "e0330256"
   },
+  "seatAnimation:cocoonArrival": {
+    "timelineMs": 2800,
+    "fraction": 0.78,
+    "frame": "8d1b950f"
+  },
   "seatAnimation:crowFlockEnter": {
     "timelineMs": 2550,
     "fraction": 0.66,
@@ -1264,6 +1309,11 @@
     "fraction": 0.4,
     "frame": "10a825aa"
   },
+  "seatAnimation:curtainArrival": {
+    "timelineMs": 2800,
+    "fraction": 0.78,
+    "frame": "c11595e0"
+  },
   "seatAnimation:darkPortalEnter": {
     "timelineMs": 2400,
     "fraction": 0.46,
@@ -1273,6 +1323,11 @@
     "timelineMs": 4000,
     "fraction": 0.54,
     "frame": "da3568ad"
+  },
+  "seatAnimation:duatGateArrival": {
+    "timelineMs": 2800,
+    "fraction": 0.78,
+    "frame": "b4c0d0f1"
   },
   "seatAnimation:duskFadeEnter": {
     "timelineMs": 2400,
@@ -1334,6 +1389,11 @@
     "fraction": 0.3,
     "frame": "1505c990"
   },
+  "seatAnimation:ferryArrival": {
+    "timelineMs": 2800,
+    "fraction": 0.5,
+    "frame": "36a2babe"
+  },
   "seatAnimation:fireRebirthEnter": {
     "timelineMs": 2400,
     "fraction": 0.46,
@@ -1389,10 +1449,20 @@
     "fraction": 0.2,
     "frame": "8bcdd6ee"
   },
+  "seatAnimation:forestKingArrival": {
+    "timelineMs": 2800,
+    "fraction": 0.5,
+    "frame": "01d2c753"
+  },
   "seatAnimation:frostShatterEnter": {
     "timelineMs": 2400,
     "fraction": 0.54,
     "frame": "b0c0bb10"
+  },
+  "seatAnimation:fullMoonArrival": {
+    "timelineMs": 2800,
+    "fraction": 0.5,
+    "frame": "f532da97"
   },
   "seatAnimation:ghostPhaseEnter": {
     "timelineMs": 3000,
@@ -1409,6 +1479,11 @@
     "fraction": 0.66,
     "frame": "98d5162f"
   },
+  "seatAnimation:housecallArrival": {
+    "timelineMs": 2800,
+    "fraction": 0.5,
+    "frame": "2845d3cc"
+  },
   "seatAnimation:hunterShot": {
     "timelineMs": 4000,
     "fraction": 0.7,
@@ -1416,8 +1491,8 @@
   },
   "seatAnimation:inkArrival": {
     "timelineMs": 2800,
-    "fraction": 0.54,
-    "frame": "fe5054f1"
+    "fraction": 0.78,
+    "frame": "d8e4806a"
   },
   "seatAnimation:inkSplashEnter": {
     "timelineMs": 1320,
@@ -1503,6 +1578,11 @@
     "timelineMs": 4000,
     "fraction": 0.7,
     "frame": "9c5a97b4"
+  },
+  "seatAnimation:nightbellArrival": {
+    "timelineMs": 2800,
+    "fraction": 0.5,
+    "frame": "a28f6742"
   },
   "seatAnimation:oceanSurgeEnter": {
     "timelineMs": 2250,
@@ -1936,8 +2016,8 @@
   },
   "seatAnimation:throneArrival": {
     "timelineMs": 2800,
-    "fraction": 0.64,
-    "frame": "797e9cef"
+    "fraction": 0.78,
+    "frame": "3ad4bb92"
   },
   "seatAnimation:thunderStrikeEnter": {
     "timelineMs": 2400,
@@ -1946,8 +2026,8 @@
   },
   "seatAnimation:tidalArrival": {
     "timelineMs": 2800,
-    "fraction": 0.54,
-    "frame": "42595b0c"
+    "fraction": 0.5,
+    "frame": "f1a6774c"
   },
   "seatAnimation:tombRiseEnter": {
     "timelineMs": 2250,
@@ -1986,8 +2066,8 @@
   },
   "seatAnimation:wovenArrival": {
     "timelineMs": 2800,
-    "fraction": 0.5,
-    "frame": "1915a5db"
+    "fraction": 0.78,
+    "frame": "79cd6f52"
   },
   "seatAnimation:zoomInAmberEnter": {
     "timelineMs": 2000,

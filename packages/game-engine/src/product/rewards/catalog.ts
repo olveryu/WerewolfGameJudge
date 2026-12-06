@@ -33,10 +33,13 @@ export interface RewardItem {
  * When no avatar is set, the default wolf-paw icon is shown (not in this list).
  */
 // prettier-ignore
-/** Hand-drawn avatar IDs (47, Rare+ tier) */
+/** Hand-drawn avatar IDs (55, Rare+ tier) */
 const HAND_DRAWN_AVATAR_IDS = [
   'nightSovereign',
   'fateWeaver', 'tidePriestess', 'inkImmortal',
+  // Ink collection (8 sets, 2026-12)
+  'moonWolfSire', 'soulFerrier', 'duatJudge', 'candleMoth',
+  'puppetMaster', 'belltowerWarden', 'plagueDoctor', 'antlerKing',
   'avenger',
   'awakenedGargoyle',
   'beeHunter',
@@ -133,6 +136,9 @@ export const LEGENDARY_FRAME_IDS: ReadonlySet<string> = new Set([
 export const FRAME_IDS = [
   'eternalCrown',
   'celestialLoom', 'coralTide', 'inkLandscape',
+  // Ink collection (8 sets, 2026-12)
+  'wolfboneMoon', 'spiderLilyWreath', 'scaleGate', 'mothWing',
+  'theatreCurtain', 'belfryArch', 'ravenBeakSatchel', 'deadwoodAntlers',
   // Epic (39) — hand-crafted themed SVG frames
   'ironForge',
   'moonSilver',
@@ -224,6 +230,9 @@ export const FRAME_IDS = [
 export const SEAT_FLAIR_IDS = [
   'nightSanctum',
   'starWeave', 'moonTides', 'paintedMountains',
+  // Ink collection (8 sets, 2026-12)
+  'packHowl', 'netherFerry', 'featherScales', 'candleCircle',
+  'stagePuppet', 'twelveChimes', 'herbCenser', 'mapleFall',
   // Epic (53) — hand-crafted themed SVG flair
   'emberGlow',
   'frostAura',
@@ -325,6 +334,9 @@ export const SEAT_FLAIR_IDS = [
 export const NAME_STYLE_IDS = [
   'sovereignName',
   'goldenScript', 'pearlOath', 'vermilionName',
+  // Ink collection (8 sets, 2026-12)
+  'eclipseHowlName', 'manjushakaName', 'duatScriptName', 'scaleDustName',
+  'curtainCallName', 'chimeName', 'nightRemedyName', 'mapleName',
   // Epic (46) — hand-crafted gradient text
   'silverGleam',
   'copperEmber',
@@ -416,6 +428,9 @@ export const NAME_STYLE_IDS = [
 export const PET_IDS = [
   'fateDecree',
   'fateReweave', 'oceanPearl', 'unfoldLandscape',
+  // Ink collection (8 sets, 2026-12)
+  'moonPup', 'soulLantern', 'sacredScarab', 'candleMothling',
+  'porcelainDoll', 'bellSprite', 'apothecaryMouse', 'mossFawn',
   'roulette',
   'roleHunt',
   'scratch',
@@ -435,6 +450,9 @@ export const PET_IDS = [
 export const SEAT_ANIMATION_IDS = [
   'throneArrival',
   'wovenArrival', 'tidalArrival', 'inkArrival',
+  // Ink collection (8 sets, 2026-12)
+  'fullMoonArrival', 'ferryArrival', 'duatGateArrival', 'cocoonArrival',
+  'curtainArrival', 'nightbellArrival', 'housecallArrival', 'forestKingArrival',
   // Epic (40) — hand-crafted themed entrance animations
   'wolfClawEnter',
   'moonriseEnter',
@@ -569,6 +587,14 @@ const AVATAR_RARITY: Record<string, Rarity> = {
   fateWeaver: 'mythic',
   tidePriestess: 'mythic',
   inkImmortal: 'mythic',
+  moonWolfSire: 'mythic',
+  soulFerrier: 'mythic',
+  duatJudge: 'mythic',
+  candleMoth: 'mythic',
+  puppetMaster: 'mythic',
+  belltowerWarden: 'mythic',
+  plagueDoctor: 'mythic',
+  antlerKing: 'mythic',
   // Legendary (11)
   darkWolfKing: 'legendary',
   nightmare: 'legendary',
@@ -631,6 +657,14 @@ const FRAME_RARITY: Record<string, Rarity> = {
   celestialLoom: 'mythic',
   coralTide: 'mythic',
   inkLandscape: 'mythic',
+  wolfboneMoon: 'mythic',
+  spiderLilyWreath: 'mythic',
+  scaleGate: 'mythic',
+  mothWing: 'mythic',
+  theatreCurtain: 'mythic',
+  belfryArch: 'mythic',
+  ravenBeakSatchel: 'mythic',
+  deadwoodAntlers: 'mythic',
   // Legendary (11)
   starNebula: 'legendary',
   celestialRing: 'legendary',
@@ -743,6 +777,14 @@ const FLAIR_RARITY: Record<string, Rarity> = {
   starWeave: 'mythic',
   moonTides: 'mythic',
   paintedMountains: 'mythic',
+  packHowl: 'mythic',
+  netherFerry: 'mythic',
+  featherScales: 'mythic',
+  candleCircle: 'mythic',
+  stagePuppet: 'mythic',
+  twelveChimes: 'mythic',
+  herbCenser: 'mythic',
+  mapleFall: 'mythic',
   // Legendary (7)
   runeCircle: 'legendary',
   prismShard: 'legendary',
@@ -865,6 +907,14 @@ const PET_RARITY: Record<string, Rarity> = {
   fateReweave: 'mythic',
   oceanPearl: 'mythic',
   unfoldLandscape: 'mythic',
+  moonPup: 'mythic',
+  soulLantern: 'mythic',
+  sacredScarab: 'mythic',
+  candleMothling: 'mythic',
+  porcelainDoll: 'mythic',
+  bellSprite: 'mythic',
+  apothecaryMouse: 'mythic',
+  mossFawn: 'mythic',
   // Legendary (6) — complex interactions / multi-stage sequences
   roleHunt: 'legendary',
   sealBreak: 'legendary',
@@ -887,6 +937,14 @@ const NAME_STYLE_RARITY: Record<string, Rarity> = {
   goldenScript: 'mythic',
   pearlOath: 'mythic',
   vermilionName: 'mythic',
+  eclipseHowlName: 'mythic',
+  manjushakaName: 'mythic',
+  duatScriptName: 'mythic',
+  scaleDustName: 'mythic',
+  curtainCallName: 'mythic',
+  chimeName: 'mythic',
+  nightRemedyName: 'mythic',
+  mapleName: 'mythic',
   // Legendary (4)
   celestialDawn: 'legendary',
   voidStar: 'legendary',
@@ -1000,6 +1058,14 @@ const SEAT_ANIMATION_RARITY: Record<string, Rarity> = {
   wovenArrival: 'mythic',
   tidalArrival: 'mythic',
   inkArrival: 'mythic',
+  fullMoonArrival: 'mythic',
+  ferryArrival: 'mythic',
+  duatGateArrival: 'mythic',
+  cocoonArrival: 'mythic',
+  curtainArrival: 'mythic',
+  nightbellArrival: 'mythic',
+  housecallArrival: 'mythic',
+  forestKingArrival: 'mythic',
   // Legendary (10)
   wolfKingEntry: 'legendary', witchBrew: 'legendary', seerVision: 'legendary',
   hunterShot: 'legendary', guardShield: 'legendary', nightFall: 'legendary',

@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""Ink mythic sets, step 3: cut-out PNGs (`cut_set.py` → `fit_frame.py`) → shipped WebPs.
+
+usage: python3 scripts/mythic-ink/export.py <work dir> [verify]
+
+Reads `<work>/<set>/{frame,flair,pet,eclipse}.png` (set keys s1–s8, m1–m4) and writes
+`packages/web/src/assets/mythic/<avatarId>/<part>.webp`. With `verify`, compares instead of
+re-encoding each part with the same WebP settings and fails when any shipped file decodes to
+something else (a libwebp version change shows up as a small non-zero difference).
+
+- frame: the 8 % box exactly (`fit_frame.py` output, side = 1.16 × the avatar), resized to
+  FRAME_PX square.
+- glow: the frame's halo for its 7 s glow pulse (the sample's `drop-shadow(0 0 5px glow)` at a
+  64 px seat), baked in the set's glow colour from the frame's alpha, GLOW_PX square.
+- flair / eclipse: longest side FLAIR_PX / ECLIPSE_PX.
+- pet: the paper-white halo and faint shadow (design.md §10 item 1, user 2026-12-05) are baked
+  in, so the pet reads against any frame corner; the moon pup's ink outline is darkened
+  (design.md §11 open item ①). Padded to a square so the pet box fits it without distortion.
+"""
+import io
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+from sets import OUT, REPO, SETS
+
+FRAME_PX = 512
+GLOW_PX = 192
+GLOW_BLUR = 5 / (64 * 1.16)  # 5 px of blur on the 74 px frame box of a 64 px seat
+# The sample sheet's per-set glow colour (`build_set.py` SETS[...]['glow']).
+GLOW = {
+    's1': (182, 200, 240), 's2': (154, 240, 255), 's3': (226, 176, 74), 's4': (243, 199, 102),
+    's5': (242, 232, 213), 's6': (245, 239, 226), 's7': (166, 185, 74), 's8': (217, 105, 47),
+    'm1': (199, 61, 92), 'm2': (233, 184, 95), 'm3': (56, 200, 236), 'm4': (223, 81, 63),
+}
+
+FLAIR_PX = 512
+ECLIPSE_PX = 384
+PET_PX = 256
+WEBP = dict(quality=86, alpha_quality=100, method=6)
+# Mean premultiplied difference (out of 255) still counted as the same file.
+VERIFY_TOLERANCE = 0.5
+
+# Halo and shadow as fractions of the pet's square side: the sample's CSS
+# `drop-shadow(0 0 .5px paper) ×2, (0 0 .8px paper), (0 .6px .8px rgba(0,0,0,.55))` on a 22 px box.
+PAPER = (251, 247, 236)
+HALO_SPREAD = 0.045
+HALO_BLUR = 0.036
+SHADOW_OFFSET = 0.027
+SHADOW_BLUR = 0.036
+SHADOW_ALPHA = 0.55
+PET_PAD = 0.08
+
+# Ink outline darkening: pixels darker than the threshold are pulled towards black.
+OUTLINE_DARKEN = {'s1': (0.55, 0.5)}  # (luminance threshold 0–1, factor at black)
+
+
+def fit(image: Image.Image, longest: int) -> Image.Image:
+    scale = longest / max(image.size)
+    return image.resize((round(image.width * scale), round(image.height * scale)), Image.LANCZOS)
+
+
+def darken_outline(rgba: np.ndarray, threshold: float, factor: float) -> np.ndarray:
+    rgb = rgba[..., :3].astype(np.float32) / 255
+    lum = rgb @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
+    weight = np.clip((threshold - lum) / threshold, 0, 1)
+    scale = 1 - (1 - factor) * weight
+    out = rgba.copy()
+    out[..., :3] = np.clip(rgb * scale[..., None] * 255, 0, 255).astype(np.uint8)
+    return out
+
+
+def pet_with_halo(pet: Image.Image, key: str) -> Image.Image:
+    rgba = np.asarray(pet.convert('RGBA'))
+    if key in OUTLINE_DARKEN:
+        rgba = darken_outline(rgba, *OUTLINE_DARKEN[key])
+    inner = round(PET_PX / (1 + 2 * PET_PAD))
+    pet = fit(Image.fromarray(rgba, 'RGBA'), inner)
+    canvas = Image.new('RGBA', (PET_PX, PET_PX), (0, 0, 0, 0))
+    canvas.alpha_composite(pet, ((PET_PX - pet.width) // 2, (PET_PX - pet.height) // 2))
+    alpha = np.asarray(canvas.getchannel('A'), dtype=np.float32) / 255
+    # Halo: everything within HALO_SPREAD of the pet's opaque body, softened.
+    distance = ndimage.distance_transform_edt(alpha < 0.5)
+    halo = np.clip(1 - (distance - PET_PX * HALO_SPREAD), 0, 1)
+    halo = ndimage.gaussian_filter(halo, PET_PX * HALO_BLUR / 2)
+    shadow = ndimage.gaussian_filter(alpha, PET_PX * SHADOW_BLUR / 2) * SHADOW_ALPHA
+    shadow = ndimage.shift(shadow, (PET_PX * SHADOW_OFFSET, 0), order=1)
+    layers = np.zeros((PET_PX, PET_PX, 4), dtype=np.float32)
+
+    def over(rgb: tuple[int, int, int] | np.ndarray, a: np.ndarray) -> None:
+        colour = np.broadcast_to(np.asarray(rgb, dtype=np.float32) / 255, layers[..., :3].shape)
+        out_a = a + layers[..., 3] * (1 - a)
+        safe = np.where(out_a > 0, out_a, 1)
+        layers[..., :3] = (colour * a[..., None] + layers[..., :3] * layers[..., 3:] * (1 - a[..., None])) / safe[..., None]
+        layers[..., 3] = out_a
+
+    over((0, 0, 0), shadow)
+    over(PAPER, halo)
+    body = np.asarray(canvas, dtype=np.float32)
+    over(body[..., :3], body[..., 3] / 255)
+    return Image.fromarray(np.clip(layers * 255 + 0.5, 0, 255).astype(np.uint8), 'RGBA')
+
+
+def frame_glow(frame: Image.Image, key: str) -> Image.Image:
+    alpha = np.asarray(frame.resize((GLOW_PX, GLOW_PX), Image.LANCZOS).getchannel('A'), dtype=np.float32) / 255
+    glow = np.clip(ndimage.gaussian_filter(alpha, GLOW_PX * GLOW_BLUR / 2) * 1.6, 0, 1)
+    out = np.zeros((GLOW_PX, GLOW_PX, 4), dtype=np.uint8)
+    out[..., :3] = GLOW[key]
+    out[..., 3] = np.round(glow * 255).astype(np.uint8)
+    return Image.fromarray(out, 'RGBA')
+
+
+def parts(work: Path, key: str) -> dict[str, Image.Image]:
+    folder = work / key
+    meta = json.loads((folder / 'meta.json').read_text())
+    if not meta['frame'].get('fit'):
+        raise SystemExit(f'{key}: frame.png is not fit to the 8 % box (run fit_frame.py)')
+    frame = Image.open(folder / 'frame.png').convert('RGBA')
+    if frame.width != frame.height:
+        raise SystemExit(f'{key}: fit frame is {frame.size}, not square')
+    result = {
+        'frame': frame.resize((FRAME_PX, FRAME_PX), Image.LANCZOS),
+        'glow': frame_glow(frame, key),
+        'flair': fit(Image.open(folder / 'flair.png').convert('RGBA'), FLAIR_PX),
+        'eclipse': fit(Image.open(folder / 'eclipse.png').convert('RGBA'), ECLIPSE_PX),
+        'pet': pet_with_halo(Image.open(folder / 'pet.png'), key),
+    }
+    return result
+
+
+def mean_error(a: Image.Image, b: Image.Image) -> float:
+    """Mean premultiplied RGBA difference: colour under fully transparent pixels is free (the
+    WebP encoder rewrites it), so compare what is actually drawn."""
+    if a.size != b.size:
+        return float('inf')
+
+    def premultiplied(image: Image.Image) -> np.ndarray:
+        rgba = np.asarray(image.convert('RGBA'), dtype=np.float32)
+        return np.dstack([rgba[..., :3] * rgba[..., 3:] / 255, rgba[..., 3]])
+
+    return float(np.abs(premultiplied(a) - premultiplied(b)).mean())
+
+
+def main() -> None:
+    if len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and sys.argv[2] != 'verify'):
+        raise SystemExit(__doc__)
+    work = Path(sys.argv[1])
+    verify = len(sys.argv) == 3
+    failed = False
+    sizes: dict[str, dict[str, list[int]]] = {}
+    for key, avatar_id in SETS.items():
+        target = OUT / avatar_id
+        target.mkdir(parents=True, exist_ok=True)
+        for name, image in parts(work, key).items():
+            sizes.setdefault(avatar_id, {})[name] = list(image.size)
+            path = target / f'{name}.webp'
+            if verify:
+                encoded = io.BytesIO()
+                image.save(encoded, 'WEBP', **WEBP)
+                error = mean_error(Image.open(encoded), Image.open(path))
+                status = 'ok' if error < VERIFY_TOLERANCE else 'DIFF'
+                failed |= status != 'ok'
+                print(f'{status} {path.relative_to(REPO)} mean |Δ| {error:.2f}/255')
+            else:
+                image.save(path, 'WEBP', **WEBP)
+                print(f'{path.relative_to(REPO)} {image.size} {path.stat().st_size // 1024} KB')
+    sizes_path = OUT / 'sizes.json'
+    if verify:
+        # Compared as data: the repo's formatter rewraps the committed file's arrays.
+        if json.loads(sizes_path.read_text()) != sizes:
+            print(f'DIFF {sizes_path.relative_to(REPO)}')
+            failed = True
+    else:
+        sizes_path.write_text(json.dumps(sizes, indent=2) + '\n')
+    if failed:
+        raise SystemExit(1)
+
+
+if __name__ == '__main__':
+    main()

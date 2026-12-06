@@ -13,7 +13,12 @@ import {
   type Rarity,
 } from '@game-judge/game-engine/product/rewards';
 
-import { MYTHIC_COLLECTION_COLORS, MYTHIC_COLORS } from '@/config/mythicVisual';
+import {
+  INK_COLLECTION_COLORS,
+  type InkNamedSetId,
+  MYTHIC_COLLECTION_COLORS,
+  MYTHIC_COLORS,
+} from '@/config/mythicVisual';
 
 import { COMMON_NAME_STYLE_CONFIGS, RARE_NAME_STYLE_CONFIGS } from './common';
 
@@ -68,6 +73,40 @@ export interface NameStyleConfig {
 }
 
 // ── Configs ─────────────────────────────────────────────────────────────────
+
+/** Outline width of the ink collection's names, as four offset shadows (`-webkit-text-stroke`). */
+const INK_NAME_STROKE = 0.6;
+
+/**
+ * An ink collection name (`mythic-six/design.md` sample sheets): the set's three-tone gradient
+ * sweeping through the text, an ink outline in the set's stroke colour and a soft glow.
+ */
+function inkName(id: NameStyleId, name: string, setId: InkNamedSetId): NameStyleConfig {
+  const {
+    name: [deep, mid, highlight],
+    stroke,
+    glow,
+  } = INK_COLLECTION_COLORS[setId];
+  const shadow = `drop-shadow(0 1px 0 rgba(0, 0, 0, 0.45)) drop-shadow(0 0 6px ${glow}8C)`;
+  return {
+    id,
+    name,
+    tier: 'mythic',
+    color: mid,
+    textShadows: [
+      { offsetX: -INK_NAME_STROKE, offsetY: 0, blur: 0, color: stroke },
+      { offsetX: INK_NAME_STROKE, offsetY: 0, blur: 0, color: stroke },
+      { offsetX: 0, offsetY: -INK_NAME_STROKE, blur: 0, color: stroke },
+      { offsetX: 0, offsetY: INK_NAME_STROKE, blur: 0, color: stroke },
+    ],
+    gradient: {
+      stops: `${deep} 0%, ${mid} 30%, ${highlight} 46%, ${mid} 58%, ${deep} 100%`,
+      backgroundSize: '300% 100%',
+      dropShadow: shadow,
+    },
+    animations: [{ name: 'inkNameSweep', duration: '4s', timing: 'linear' }],
+  };
+}
 
 const NAME_STYLE_CONFIGS_BY_ID: Record<string, NameStyleConfig> = {
   goldenScript: {
@@ -155,6 +194,14 @@ const NAME_STYLE_CONFIGS_BY_ID: Record<string, NameStyleConfig> = {
       `drop-shadow(0 1px 1px ${MYTHIC_COLORS.enamel}) drop-shadow(0 0 2px ${MYTHIC_COLORS.silver}) drop-shadow(0 0 4px ${MYTHIC_COLORS.enamel})`,
     ],
   },
+  eclipseHowlName: inkName('eclipseHowlName', '月蚀狼语', 'moonWolfSire'),
+  manjushakaName: inkName('manjushakaName', '曼珠沙华', 'soulFerrier'),
+  duatScriptName: inkName('duatScriptName', '冥河金书', 'duatJudge'),
+  scaleDustName: inkName('scaleDustName', '鳞粉之名', 'candleMoth'),
+  curtainCallName: inkName('curtainCallName', '谢幕签名', 'puppetMaster'),
+  chimeName: inkName('chimeName', '钟鸣之名', 'belltowerWarden'),
+  nightRemedyName: inkName('nightRemedyName', '夜诊处方', 'plagueDoctor'),
+  mapleName: inkName('mapleName', '枫红之名', 'antlerKing'),
   // ══════════════════════════════════════════════════════════════════════════
   // EPIC (46) — static gradient text, no animation
   // ══════════════════════════════════════════════════════════════════════════

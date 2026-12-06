@@ -28,6 +28,13 @@ const TILE_SIZE = 64;
 const FINAL_SCALE = 3;
 const CANDIDATE_SCALE = 2;
 const STEP_MS = 16;
+/**
+ * A static flair (no looping node, timeline 0) looks the same on every frame once its artwork is
+ * drawn. The stage shows a decoration only after every bitmap has rasterised, so the bake waits
+ * for the page's requests to settle, then advances this much clock frame by frame (each step a
+ * round trip, so decoding finishes in real time) before the still.
+ */
+const STATIC_SETTLE_MS = 480;
 const WEBP_QUALITY = 0.85;
 const ROOT = path.resolve(__dirname, '../..');
 const FINAL_DIR = path.join(ROOT, 'assets/reward-thumbs');
@@ -157,11 +164,18 @@ for (const target of targets) {
       const timelineMs = Number(await box.getAttribute('data-thumb-timeline-ms'));
       const declared = Number(await box.getAttribute('data-thumb-fraction'));
       const effectScale = Number(await box.getAttribute('data-thumb-effect-scale'));
-      expect(timelineMs > 0, `${target}: timeline ${timelineMs}`).toBe(true);
+      const isStatic = kind === 'seatFlair' && timelineMs === 0;
+      expect(timelineMs > 0 || isStatic, `${target}: timeline ${timelineMs}`).toBe(true);
       expect(declared > 0 && declared < 1, `${target}: fraction ${declared}`).toBe(true);
       expect(effectScale > 0, `${target}: effect scale ${effectScale}`).toBe(true);
-      const fractions = mode === 'final' ? [declared] : candidateFractions;
+      const fractions = mode === 'final' || isStatic ? [declared] : candidateFractions;
       let atMs = 0;
+      if (isStatic) {
+        await page.waitForLoadState('networkidle');
+        for (let settled = 0; settled < STATIC_SETTLE_MS; settled += STEP_MS) {
+          await page.clock.runFor(STEP_MS);
+        }
+      }
       for (const fraction of fractions) {
         const wantMs = Math.round(fraction * timelineMs);
         if (wantMs > atMs) {

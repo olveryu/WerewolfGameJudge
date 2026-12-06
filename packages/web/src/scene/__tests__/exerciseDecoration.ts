@@ -72,6 +72,12 @@ export function exerciseDecorationNode(id: string, node: DecorationNode, size: n
       expectWellFormedSvg(id, svgDocument(artwork, 2));
       break;
     }
+    case 'image': {
+      const artwork = node.art(size);
+      expectFinite(id, { width: artwork.width, height: artwork.height });
+      if (artwork.src === '') throw new Error(`${id}: bitmap has no URL`);
+      break;
+    }
     case 'layer':
       sampleLoop(node.sample, size, node.durationMs).forEach((frame) => expectFinite(id, frame));
       node.art?.(context, size);

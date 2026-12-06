@@ -13,19 +13,26 @@ import { crystalPet } from './crystal';
 import { dicePet } from './dice';
 import { filmBugPet } from './filmBug';
 import { houndPet } from './hound';
+import { inkPet } from './ink';
 import { luckyStarPet } from './luckyStar';
 import { meteorBuddyPet } from './meteorBuddy';
-import { paintedCranePet, pearlRayPet, starShuttlePet } from './mythicCollection';
-import { nightRavenPet } from './nightRaven';
 import { scratchCatPet } from './scratchCat';
 import { sealBeastPet } from './sealBeast';
 import { vortexEyePet } from './vortexEye';
 
 const PET_LOADERS: Record<PetId, () => Promise<DecorationSpec>> = {
-  fateDecree: async () => nightRavenPet,
-  fateReweave: async () => starShuttlePet,
-  oceanPearl: async () => pearlRayPet,
-  unfoldLandscape: async () => paintedCranePet,
+  fateDecree: async () => inkPet('fateDecree'),
+  fateReweave: async () => inkPet('fateReweave'),
+  oceanPearl: async () => inkPet('oceanPearl'),
+  unfoldLandscape: async () => inkPet('unfoldLandscape'),
+  moonPup: async () => inkPet('moonPup'),
+  soulLantern: async () => inkPet('soulLantern'),
+  sacredScarab: async () => inkPet('sacredScarab'),
+  candleMothling: async () => inkPet('candleMothling'),
+  porcelainDoll: async () => inkPet('porcelainDoll'),
+  bellSprite: async () => inkPet('bellSprite'),
+  apothecaryMouse: async () => inkPet('apothecaryMouse'),
+  mossFawn: async () => inkPet('mossFawn'),
   roulette: async () => dicePet,
   roleHunt: async () => houndPet,
   scratch: async () => scratchCatPet,

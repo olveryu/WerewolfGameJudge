@@ -6,7 +6,9 @@
 import { Graphics } from 'pixi.js';
 
 import { type EntranceGeometry, type EntranceSpec, pose } from '@/scene/entrance';
-import { type EntranceHost, MountedEntrance } from '@/scene/stageEntrance';
+import { type EntranceHost, entranceImageLookup, MountedEntrance } from '@/scene/stageEntrance';
+
+const noImages = entranceImageLookup('test', new Map());
 
 const spec: EntranceSpec = {
   id: 'testEnter',
@@ -39,7 +41,13 @@ function coverOf(entrance: MountedEntrance) {
 describe('MountedEntrance avatar cover', () => {
   it('erases one rounded box and draws it on the first frame', () => {
     const applyAvatar = vi.fn();
-    const entrance = new MountedEntrance(spec, { applyAvatar, onActiveChange: () => {} }, host, 1);
+    const entrance = new MountedEntrance(
+      spec,
+      noImages,
+      { applyAvatar, onActiveChange: () => {} },
+      host,
+      1,
+    );
     entrance.setGeometry(geometry);
     entrance.play();
     entrance.update(1000);
@@ -57,6 +65,7 @@ describe('MountedEntrance avatar cover', () => {
   it('replaces the box when the avatar is measured again', () => {
     const entrance = new MountedEntrance(
       spec,
+      noImages,
       { applyAvatar: () => {}, onActiveChange: () => {} },
       host,
       1,

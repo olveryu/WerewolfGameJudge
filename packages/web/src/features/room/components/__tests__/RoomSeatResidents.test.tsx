@@ -34,7 +34,11 @@ const stage = vi.hoisted(() => ({
 }));
 
 vi.mock('@/scene/sceneStagePromise', () => {
-  const fakeStage: Pick<SceneStage, 'mount' | 'mountEntrance'> = {
+  const noImages = Promise.resolve(() => {
+    throw new Error('The test entrances draw no bitmaps');
+  });
+  const fakeStage: Pick<SceneStage, 'mount' | 'mountEntrance' | 'prepareEntrance'> = {
+    prepareEntrance: () => noImages,
     mount: (spec) => {
       const handle: FakeHandle = { spec, suspended: false };
       stage.decorations.push(handle);
@@ -47,7 +51,7 @@ vi.mock('@/scene/sceneStagePromise', () => {
         destroy: () => {},
       };
     },
-    mountEntrance: (_spec, _host, callbacks, effectScale) => {
+    mountEntrance: (_spec, _images, _host, callbacks, effectScale) => {
       const entrance = {
         callbacks,
         plays: 0,

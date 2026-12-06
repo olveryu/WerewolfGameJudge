@@ -4,8 +4,6 @@
  * each side. A frame decoration uses the `avatarFrame` anchor, so its `size` is the
  * whole viewBox box and the previous client's loop samplers port verbatim.
  */
-import type { GraphicsContext } from 'pixi.js';
-
 import { AVATAR_CORNER_RATIO } from '@/config/avatarShape';
 
 /** Side of the framed avatar in viewBox units. */
@@ -29,13 +27,3 @@ export function frameUnitsToPx(units: number, size: number): number {
  * the avatar at every size.
  */
 export const FRAME_AVATAR_RX = AVATAR_CORNER_RATIO * FRAME_AVATAR_SIDE;
-
-/**
- * Maps the frame viewBox onto `size` pixels for the shapes drawn after it. PixiJS does not scale
- * stroke widths, so strokes authored in viewBox units are multiplied by the returned unit.
- */
-export function applyFrameViewBox(context: GraphicsContext, size: number): number {
-  const unit = size / FRAME_VIEWBOX_SIZE;
-  context.setTransform(unit, 0, 0, unit, FRAME_VIEWBOX_PAD * unit, FRAME_VIEWBOX_PAD * unit);
-  return unit;
-}

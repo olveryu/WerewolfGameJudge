@@ -22,7 +22,8 @@
  *   graph onto it, so every mounted decoration, entrance and overlay draws again. Until the new
  *   renderer exists the old canvas stays watched, so a restore that arrives during or after a
  *   failed rebuild still resumes it; a failed rebuild is retried with backoff.
- * - SVG artwork is rasterised into textures (see `svgTexture.ts`), shared the same way and
+ * - SVG artwork and bundled bitmaps are rasterised into textures (see `svgTexture.ts`), shared
+ *   the same way and
  *   destroyed with their last user, so leaving the room frees them. A decoration stays hidden
  *   until all of its textures are ready; a failed rasterisation goes to the mount's `onError`.
  */
@@ -46,6 +47,8 @@ import type {
   DecorationSpec,
   DotNode,
   GroupNode,
+  ImageArt,
+  ImageNode,
   LayerNode,
   LineNode,
   MorphArt,
@@ -59,7 +62,7 @@ import type {
   SvgArt,
   SvgNode,
 } from '@/scene/decoration';
-import type { EntranceSpec } from '@/scene/entrance';
+import type { EntranceImages, EntranceSpec } from '@/scene/entrance';
 import {
   assertMorphShape,
   clampOpacity,
@@ -81,9 +84,10 @@ import {
   type EntranceCallbacks,
   type EntranceHandle,
   type EntranceHost,
+  entranceImageLookup,
   MountedEntrance,
 } from '@/scene/stageEntrance';
-import { rasterizeSvg } from '@/scene/svgTexture';
+import { bitmapTexture, rasterizeImage, rasterizeSvg } from '@/scene/svgTexture';
 import { watchWebglContext } from '@/scene/webglContextWatch';
 import { log } from '@/utils/logger';
 
@@ -204,7 +208,7 @@ class Leases {
   }
 }
 
-/** Ref-counted SVG textures keyed by their art and `size|resolution`. */
+/** Ref-counted artwork textures keyed by their art and `size|resolution`. */
 interface TextureEntry {
   readonly key: string;
   readonly texture: Promise<Texture>;
@@ -213,10 +217,20 @@ interface TextureEntry {
   refs: number;
 }
 
-class TextureCache {
-  private readonly entries = new WeakMap<SvgArt, Map<string, TextureEntry>>();
+/** Static artwork the stage rasterises: an SVG document or a bundled bitmap. */
+type TexturedArt = { kind: 'svg'; art: SvgArt } | { kind: 'image'; art: ImageArt };
 
-  acquire(art: SvgArt, size: number, resolution: number): TextureEntry {
+function rasterizeArt(art: TexturedArt, size: number, resolution: number): Promise<Texture> {
+  return art.kind === 'svg'
+    ? rasterizeSvg(art.art(size), resolution)
+    : rasterizeImage(art.art(size), resolution);
+}
+
+class TextureCache {
+  private readonly entries = new WeakMap<SvgArt | ImageArt, Map<string, TextureEntry>>();
+
+  acquire(textured: TexturedArt, size: number, resolution: number): TextureEntry {
+    const { art } = textured;
     let byKey = this.entries.get(art);
     if (!byKey) {
       byKey = new Map();
@@ -227,7 +241,7 @@ class TextureCache {
     if (!entry) {
       const created: TextureEntry = {
         key,
-        texture: rasterizeSvg(art(size), resolution).then((texture) => {
+        texture: rasterizeArt(textured, size, resolution).then((texture) => {
           created.loaded = texture;
           // Released while rasterising: nobody will show it.
           if (created.refs === 0) texture.destroy(true);
@@ -243,7 +257,7 @@ class TextureCache {
     return entry;
   }
 
-  release(art: SvgArt, entry: TextureEntry): void {
+  release(art: SvgArt | ImageArt, entry: TextureEntry): void {
     entry.refs -= 1;
     if (entry.refs > 0) return;
     this.entries.get(art)?.delete(entry.key);
@@ -580,12 +594,13 @@ class StaticSceneNode extends SizedSceneNode {
   protected animate(): void {}
 }
 
-class SvgSceneNode extends SizedSceneNode {
+/** Rasterised static artwork (SVG or bitmap) as one sprite, its texture shared through the cache. */
+class TexturedSceneNode extends SizedSceneNode {
   readonly view = new Sprite();
   private entry: TextureEntry | null = null;
 
   constructor(
-    private readonly node: SvgNode,
+    private readonly node: SvgNode | ImageNode,
     private readonly context: NodeContext,
     private readonly decorationId: string,
   ) {
@@ -595,7 +610,7 @@ class SvgSceneNode extends SizedSceneNode {
   protected build(size: number): void {
     this.releaseTexture();
     const { textures, resolution, onError } = this.context;
-    const entry = textures.acquire(this.node.art, size, resolution);
+    const entry = textures.acquire(this.node, size, resolution);
     this.entry = entry;
     this.view.texture = entry.loaded ?? Texture.EMPTY;
     if (entry.loaded) return;
@@ -797,6 +812,7 @@ interface SceneSurface {
 class SceneStage implements EntranceHost {
   private readonly decorations = new Set<MountedDecoration>();
   private readonly entrances = new Set<MountedEntrance>();
+  private readonly preparedEntrances = new WeakMap<EntranceSpec, Promise<EntranceImages>>();
   private readonly animatingEntrances = new Set<MountedEntrance>();
   private readonly contexts = new ContextCache();
   private readonly textures = new TextureCache();
@@ -1199,16 +1215,35 @@ class SceneStage implements EntranceHost {
   }
 
   /**
-   * Mounts a seat entrance, idle until `play()`. `effectScale` magnifies the effect layers only
-   * (reward still bakes; see `MountedEntrance`).
+   * Decodes the bitmaps `spec` declares, once per spec (a stable promise for `use()`). Their
+   * textures stay for the page's life: a handful of entrance images, shared by every seat.
+   *
+   * @returns rejects when a bitmap fails to load, and keeps rejecting: `use()` re-renders on
+   *   rejection and must meet the same settled promise to reach the error boundary
+   */
+  prepareEntrance(spec: EntranceSpec): Promise<EntranceImages> {
+    let prepared = this.preparedEntrances.get(spec);
+    if (prepared === undefined) {
+      prepared = Promise.all(
+        (spec.images ?? []).map(async (src) => [src, await bitmapTexture(src)] as const),
+      ).then((textures) => entranceImageLookup(spec.id, new Map(textures)));
+      this.preparedEntrances.set(spec, prepared);
+    }
+    return prepared;
+  }
+
+  /**
+   * Mounts a seat entrance, idle until `play()`. `images` comes from `prepareEntrance(spec)`.
+   * `effectScale` magnifies the effect layers only (reward still bakes; see `MountedEntrance`).
    */
   mountEntrance(
     spec: EntranceSpec,
+    images: EntranceImages,
     host: HTMLElement,
     callbacks: EntranceCallbacks,
     effectScale: number,
   ): EntranceHandle {
-    const entrance = new MountedEntrance(spec, callbacks, this, effectScale);
+    const entrance = new MountedEntrance(spec, images, callbacks, this, effectScale);
     entrance.container.zIndex = ENTRANCE_Z_INDEX;
     this.layerFor(host).addChild(entrance.container);
     this.entrances.add(entrance);
@@ -1259,7 +1294,8 @@ class SceneStage implements EntranceHost {
       case 'static':
         return new StaticSceneNode(node, leases);
       case 'svg':
-        return new SvgSceneNode(node, context, decorationId);
+      case 'image':
+        return new TexturedSceneNode(node, context, decorationId);
       case 'layer':
         return new LayerSceneNode(node, (node.children ?? []).map(createChild), leases);
       case 'group':

@@ -11,7 +11,9 @@ import {
   pose,
   ROOM_ENTRANCE_EFFECT_SCALE,
 } from '@/scene/entrance';
-import { type EntranceHost, MountedEntrance } from '@/scene/stageEntrance';
+import { type EntranceHost, entranceImageLookup, MountedEntrance } from '@/scene/stageEntrance';
+
+const noImages = entranceImageLookup('test', new Map());
 
 const spec: EntranceSpec = {
   id: 'testEnter',
@@ -58,7 +60,13 @@ describe('MountedEntrance effect scale', () => {
   });
 
   it('leaves the layers untransformed at the room scale', () => {
-    const entrance = new MountedEntrance(spec, callbacks, host, ROOM_ENTRANCE_EFFECT_SCALE);
+    const entrance = new MountedEntrance(
+      spec,
+      noImages,
+      callbacks,
+      host,
+      ROOM_ENTRANCE_EFFECT_SCALE,
+    );
     entrance.setGeometry(geometry);
     const { beneath, above } = parts(entrance);
     expect(transformOf(beneath)).toEqual({ x: 0, y: 0, sx: 1, sy: 1 });
@@ -66,7 +74,7 @@ describe('MountedEntrance effect scale', () => {
   });
 
   it('magnifies both effect layers about the square centre, not the avatar cover', () => {
-    const entrance = new MountedEntrance(spec, callbacks, host, 2);
+    const entrance = new MountedEntrance(spec, noImages, callbacks, host, 2);
     entrance.setGeometry(geometry);
     const { beneath, cover, above } = parts(entrance);
     expect(transformOf(beneath)).toEqual({ x: -32, y: -32, sx: 2, sy: 2 });
@@ -75,6 +83,6 @@ describe('MountedEntrance effect scale', () => {
   });
 
   it.each([0, -1, Number.NaN])('fails fast on effect scale %s', (scale) => {
-    expect(() => new MountedEntrance(spec, callbacks, host, scale)).toThrow(/testEnter/);
+    expect(() => new MountedEntrance(spec, noImages, callbacks, host, scale)).toThrow(/testEnter/);
   });
 });

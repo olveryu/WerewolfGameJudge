@@ -5,7 +5,7 @@
  * style, while the effects are redrawn on the scene stage every frame from pure functions of the
  * time since the entrance started (see `timeline.ts`).
  */
-import type { GraphicsContext } from 'pixi.js';
+import type { GraphicsContext, Texture } from 'pixi.js';
 
 /**
  * Where one avatar copy is drawn, as the RN transform list `[translate, rotate, scale]` about the
@@ -41,10 +41,21 @@ export function pose(fields: Partial<AvatarPose>): AvatarPose {
 }
 
 /**
+ * The decoded texture of one of the spec's `images` (a bundled bitmap URL). The stage decodes
+ * them all before the entrance mounts; asking for any other URL throws.
+ */
+export type EntranceImages = (src: string) => Texture;
+
+/**
  * Draws one frame of effects `elapsedMs` after the entrance started, in the entrance square's
  * pixel space (`size` = the seat tile's border box, the previous client's animation size).
  */
-export type EntranceArt = (context: GraphicsContext, elapsedMs: number, size: number) => void;
+export type EntranceArt = (
+  context: GraphicsContext,
+  elapsedMs: number,
+  size: number,
+  images: EntranceImages,
+) => void;
 
 /**
  * Art whose shapes overlap under one RN view opacity: drawn opaque, then composited as one
@@ -76,6 +87,8 @@ export interface EntranceSpec {
   beneath?: EntranceLayer;
   /** Effects over the avatar. */
   above?: EntranceLayer;
+  /** Bundled bitmaps the layers draw through `EntranceImages`, decoded before the entrance mounts. */
+  images?: readonly string[];
   /** The animation box clips everything to the square, or to the tile's rounded corners. */
   clip: 'square' | 'rounded';
   /**

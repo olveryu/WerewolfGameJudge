@@ -3,7 +3,8 @@
  *
  * A decoration is a tree of looping nodes, one kind per primitive of the React Native client's
  * loopMotion (`LoopDot`, `LoopLine`, `LoopRing`, `LoopPath`, `LoopLayer`, `LoopMorph`,
- * `LoopDashFlow`) plus static art (PixiJS geometry or rasterised SVG) and static groups. Motion
+ * `LoopDashFlow`) plus static art (PixiJS geometry, rasterised SVG or a bundled bitmap) and static
+ * groups. Motion
  * comes from pure samplers `(t, size) => geometry` with the same contract as loopMotion, so
  * samplers port verbatim. The stage evaluates samplers every frame; nothing here touches PixiJS
  * display objects.
@@ -211,6 +212,30 @@ export interface SvgNode {
   art: SvgArt;
 }
 
+/** A bundled bitmap drawn over a `width × height` px box at `(0, 0)` in the parent's coordinates. */
+export interface ImageArtwork {
+  width: number;
+  height: number;
+  /** The bundled file's URL (a Vite asset import). */
+  src: string;
+}
+
+/**
+ * Builds the bitmap's box for a tile of `size` pixels. Module-level (or built once per spec): the
+ * stage caches its texture per `(art, size, resolution)`.
+ */
+export type ImageArt = (size: number) => ImageArtwork;
+
+/**
+ * Painted artwork (the ink mythic collection: generated, cut-out bitmaps) that the stage decodes
+ * and resamples to the stage's device-pixel size, like `SvgNode`. The decoration stays hidden
+ * until the texture is ready; a load failure is reported, never skipped.
+ */
+export interface ImageNode {
+  kind: 'image';
+  art: ImageArt;
+}
+
 /**
  * Static transform around nested nodes, like a transformed RN `View` box: the box sits at
  * `(left, top)` in the parent's coordinates and is scaled about its centre. `clip` hides content
@@ -240,6 +265,7 @@ export type DecorationNode =
   | DashFlowNode
   | StaticNode
   | SvgNode
+  | ImageNode
   | GroupNode;
 
 /**

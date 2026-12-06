@@ -89,3 +89,4 @@ scripts/word-review-eval/reports/
 # https://code.claude.com/docs/en/configuration.md
 .claude/settings.local.json
 .claude/**/*.lock
+__pycache__/

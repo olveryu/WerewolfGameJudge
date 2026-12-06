@@ -116,7 +116,7 @@ The rates and floor are pinned by `packages/game-engine/src/product/rewards/__te
 **File**: `packages/game-engine/src/product/rewards/catalog.ts`
 
 - Six item types: avatar, frame, seat flair, name style, role-reveal effect, seat animation.
-- `REWARD_POOL` has 1046 drawable items: mythic 24, legendary 49, epic 222, rare 250, common 501.
+- `REWARD_POOL` has 1094 drawable items: mythic 72, legendary 49, epic 222, rare 250, common 501.
 - `selectReward(rarity, unlockedIds, rng)` samples the whole pool of the rolled rarity. There is no
   duplicate protection: an owned item may come again and turns into `SHARD_VALUES[rarity]` shards
   (common 5, rare 15, epic 50, legendary 200, mythic 600) instead of a second unlock.

@@ -5,14 +5,22 @@ import {
 } from '@game-judge/game-engine/product/rewards';
 
 describe('seat pet random selection', () => {
-  it('picks from the sixteen pets of the reward catalog', () => {
-    expect(PET_IDS).toHaveLength(16);
+  it('picks from the twenty-four pets of the reward catalog', () => {
+    expect(PET_IDS).toHaveLength(24);
     expect(PET_IDS).toEqual(
       expect.arrayContaining([
         'fateDecree',
         'fateReweave',
         'oceanPearl',
         'unfoldLandscape',
+        'moonPup',
+        'soulLantern',
+        'sacredScarab',
+        'candleMothling',
+        'porcelainDoll',
+        'bellSprite',
+        'apothecaryMouse',
+        'mossFawn',
         'roulette',
         'roleHunt',
         'scratch',
