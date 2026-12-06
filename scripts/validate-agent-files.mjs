@@ -101,8 +101,9 @@ export const VENDORED_SKILL_DIRS = ['.agents/skills/modern-web-guidance/'];
 // the user confirms") do not match. The English decision verbs match in
 // the past and present-perfect tenses. Chinese remarks match the word for
 // "user", an optional 已, and then either a verb from ZH_REMARK_VERBS
-// followed by a colon (full- or half-width), an opening quotation mark
-// (「 or “; spaces allowed before it), or the completed-action particle 了,
+// followed by a colon (full- or half-width) or an opening quotation mark
+// (「 or “), either with optional spaces before it, or directly by the
+// completed-action particle 了,
 // or a verb from ZH_RULING_VERBS on its own. They also match the word for
 // "user" followed by a colon and an opening quotation mark (spaces allowed
 // between them). Labels that start with the word for "user" (a user-name
