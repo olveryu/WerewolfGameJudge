@@ -63,6 +63,7 @@ export const TESTIDS = {
   homeScreenRoot: 'home-screen-root',
   homeEnterRoomButton: 'home-enter-room-button',
   homeCreateRoomButton: 'home-create-room-button',
+  homeCreateOption: (gameType: string) => `home-create-option-${gameType}`,
   homeReturnLastGameButton: 'home-return-last-game-button',
   homeAnnouncementButton: 'home-announcement-button',
   homeAnnouncementTab: (tab: string) => `home-announcement-tab-${tab}`,
