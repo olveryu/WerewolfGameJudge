@@ -32,7 +32,7 @@ import {
   fibkingSpectatorEndedFixture,
   fibkingViewingFixture,
   type RoomFixture,
-  secrethitlerElectionFixture,
+  secrethitlerExecutiveFixture,
   secrethitlerLegislativeFixture,
   secrethitlerPolicyPeekFixture,
   secrethitlerViewingFixture,
@@ -545,11 +545,11 @@ appTest.describe('Visual — fixed-state rooms', () => {
     await expectPage(app.page, 'avalon-early-strike', { avatars: true });
   });
 
-  // The president picks a chancellor straight on the seats (no key opens the choice).
-  appTest('secrethitler president picks a chancellor', async ({ app }) => {
-    await enterFixtureRoom(app.page, 'secrethitler', secrethitlerElectionFixture());
+  // The president's directed power picks its target straight on the seats (no key opens it).
+  appTest('secrethitler president picks a target', async ({ app }) => {
+    await enterFixtureRoom(app.page, 'secrethitler', secrethitlerExecutiveFixture());
     await expect(app.page.getByTestId(TESTIDS.roomActionZone)).toBeVisible();
-    await expectPage(app.page, 'secrethitler-election', { avatars: true });
+    await expectPage(app.page, 'secrethitler-executive', { avatars: true });
   });
 
   appTest('secrethitler vote dialog', async ({ app }) => {

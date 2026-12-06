@@ -505,18 +505,21 @@ function secrethitlerFixture(played: SecrethitlerState, actorSeat: number): Room
 }
 
 function secrethitlerPhaseState(
-  kind: 'election' | 'voting' | 'legislativePresident',
+  kind: 'executive' | 'voting' | 'legislativePresident',
 ): SecrethitlerState {
   const state = buildSecrethitlerPhaseStates().get(kind);
   if (state === undefined) throw new Error(`[FAIL-FAST] Secret Hitler round never reached ${kind}`);
   return state;
 }
 
-/** Secret Hitler, eight seats, the first election: the host, as president, picks a chancellor. */
-export function secrethitlerElectionFixture(): RoomFixture {
-  const state = secrethitlerPhaseState('election');
-  if (state.phase.kind !== 'election') {
-    throw new Error(`[FAIL-FAST] Expected election, got ${state.phase.kind}`);
+/**
+ * Secret Hitler, eight seats, the first executive power, seen by the host as the president: a
+ * directed power picks its target straight on the seats (no key opens the choice).
+ */
+export function secrethitlerExecutiveFixture(): RoomFixture {
+  const state = secrethitlerPhaseState('executive');
+  if (state.phase.kind !== 'executive' || state.phase.power === 'policyPeek') {
+    throw new Error(`[FAIL-FAST] Expected a directed executive power, got ${state.phase.kind}`);
   }
   return secrethitlerFixture(state, state.phase.presidentSeat);
 }
