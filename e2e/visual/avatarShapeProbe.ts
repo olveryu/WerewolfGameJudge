@@ -15,8 +15,8 @@ import { expect, type Page } from '@playwright/test';
  * wipe, full opacity); mid-motion frames are the scene's, not the shape's.
  *
  * App-page screenshots show every avatar; only the fallback's id-seeded tint is pinned
- * (app-page-screenshot.css). Image avatars are captured once every one of them has decoded
- * (`expectAvatarImagesDecoded`).
+ * (app-page-screenshot.css). Avatars are captured once their artwork (image avatars and the
+ * fallback's mask image) has decoded (`expectAvatarArtDecoded`).
  */
 
 /** Sub-pixel rounding allowed between the expected and the rendered geometry, in CSS pixels. */
@@ -186,20 +186,22 @@ export async function expectAvatarShapes(page: Page, expectAvatars: boolean): Pr
   }).toPass({ timeout: AVATAR_SETTLE_TIMEOUT_MS });
 }
 
-/** A loaded avatar image that drew nothing (failed request or undecodable file). */
-interface BrokenAvatarImage {
+/** Avatar artwork that finished loading without drawing (failed request or undecodable file). */
+interface BrokenAvatarArt {
   readonly src: string;
   readonly error: string;
 }
 
 /**
- * Waits until every image avatar on the page has loaded and decoded, so the screenshot compares
- * the artwork rather than a half-loaded frame; fails at once, naming the source, for an image
- * that finished loading without drawing. Image avatars (portraits, uploads) load eagerly with
- * `decoding="async"`, and the screenshot's own stability check cannot tell a still-missing image
- * from a blank one.
+ * Waits until every avatar's artwork has loaded and decoded, so the screenshot compares the
+ * artwork rather than a half-loaded frame; fails at once, naming the source and the error, for
+ * art that finished loading without drawing. Two kinds of art load on their own request: image
+ * avatars (portraits, uploads; `img.avatar`, eager with `decoding="async"`) and the wolf-paw
+ * fallback's mask image (`.avatar-fallback-mark`, a separate asset drawn through `mask-image`,
+ * which paints nothing until it arrives). The screenshot's own stability check cannot tell
+ * still-missing art from a blank frame.
  */
-export async function expectAvatarImagesDecoded(page: Page): Promise<void> {
+export async function expectAvatarArtDecoded(page: Page): Promise<void> {
   await expect(async () => {
     const pending = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLImageElement>('img.avatar')]
@@ -208,19 +210,42 @@ export async function expectAvatarImagesDecoded(page: Page): Promise<void> {
     );
     expect(pending, 'avatar images still loading').toEqual([]);
   }).toPass({ timeout: AVATAR_SETTLE_TIMEOUT_MS });
-  const broken: readonly BrokenAvatarImage[] = await page.evaluate(async () => {
-    const images = [...document.querySelectorAll<HTMLImageElement>('img.avatar')];
+  const broken: readonly BrokenAvatarArt[] = await page.evaluate(async () => {
+    const maskUrls = new Set<string>();
+    for (const mark of document.querySelectorAll('.avatar-fallback-mark')) {
+      const style = getComputedStyle(mark);
+      const value = style.maskImage === 'none' ? style.webkitMaskImage : style.maskImage;
+      const match = /url\("?(.*?)"?\)/.exec(value);
+      if (match === null || match[1] === undefined) {
+        throw new Error(`wolf-paw mark has no mask image (computed "${value}")`);
+      }
+      maskUrls.add(match[1]);
+    }
+    const art = [
+      ...[...document.querySelectorAll<HTMLImageElement>('img.avatar')].map((image) => ({
+        src: image.currentSrc || image.src,
+        decode: () => image.decode(),
+      })),
+      ...[...maskUrls].map((src) => ({
+        src,
+        decode: () => {
+          const image = new Image();
+          image.src = src;
+          return image.decode();
+        },
+      })),
+    ];
     const failed: { src: string; error: string }[] = [];
     await Promise.all(
-      images.map(async (image) => {
+      art.map(async ({ src, decode }) => {
         try {
-          await image.decode();
+          await decode();
         } catch (error) {
-          failed.push({ src: image.currentSrc || image.src, error: String(error) });
+          failed.push({ src, error: String(error) });
         }
       }),
     );
     return failed;
   });
-  expect(broken, 'avatar images that loaded without drawing').toEqual([]);
+  expect(broken, 'avatar artwork that loaded without drawing').toEqual([]);
 }

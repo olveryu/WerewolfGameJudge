@@ -21,7 +21,7 @@ import { ConfigPage } from '../pages/ConfigPage';
 import { FibRoomPage } from '../pages/FibRoomPage';
 import { HomePage } from '../pages/HomePage';
 import { RoomPage } from '../pages/RoomPage';
-import { expectAvatarImagesDecoded, expectAvatarShapes } from './avatarShapeProbe';
+import { expectAvatarArtDecoded, expectAvatarShapes } from './avatarShapeProbe';
 import {
   avalonEndedFixture,
   avalonNominationFixture,
@@ -130,7 +130,7 @@ async function expectPage(
   { avatars = false, scrollDriven = false, frozen = false } = {},
 ): Promise<void> {
   await expectAvatarShapes(page, avatars);
-  await expectAvatarImagesDecoded(page);
+  await expectAvatarArtDecoded(page);
   await expect(page).toHaveScreenshot(`${name}.png`, {
     fullPage: true,
     mask: randomRegions(page),
@@ -201,7 +201,7 @@ test.describe('Visual — UI gallery', () => {
     test(`gallery block ${block}`, async ({ page }) => {
       if (block === 'avatar') {
         await expectAvatarShapes(page, true);
-        await expectAvatarImagesDecoded(page);
+        await expectAvatarArtDecoded(page);
       }
       await expect(page.getByTestId(TESTIDS.uiGalleryBlock(block))).toHaveScreenshot(
         `gallery-${block}.png`,
@@ -425,6 +425,7 @@ test.describe('Visual — fixed-data screens', () => {
     await suppressVersionAnnouncement(page);
     await gotoWithRetry(page, '/__bench/gacha-result');
     await expect(page.getByTestId(TESTIDS.gachaResultBenchRoot)).toBeAttached();
+    await expectAvatarArtDecoded(page);
     await expect(page).toHaveScreenshot('gacha-five-pack.png');
   });
 });
