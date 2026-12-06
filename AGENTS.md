@@ -30,6 +30,8 @@ Base changes on verified behavior and current ecosystem guidance, not speculatio
 
 A multi-game judge app for in-person play: a React web client that runs in browsers and inside the WeChat mini-program web-view, backed by a Cloudflare Worker with Durable Objects, D1, and R2. It includes collection and progression product modules.
 
+The game is played on phones, mostly opened inside WeChat (user ruling 2026-12-06: 「我这游戏主要都是手机，你最多就适配一下折叠屏就够了」). Design and verify every screen at 390px width; the widest layout supported is an unfolded foldable (about 600–900px). Tablets and desktop get no separate design or acceptance check; existing wide-window behaviour (the 600px centred sheet, the 840px side panel) stays, and no new large-screen layouts are added.
+
 The client was rewritten per `docs/web-client-rewrite.md`; every game has a statically imported factory in `CLIENT_GAME_FACTORIES` (`packages/web/src/games/clientModules.tsx`), with sessions initialized on demand.
 
 Versions: React `^19.3.1`, Vite `^8.3.8`, React Router `^8.5.1` (web package); TypeScript `~6.0.3` (root and web package); Vitest `~4.1.10` and Zod `^4.4.3` (root and every package); ESLint `^9.39.4`, Turbo `^2.11.7` (root); Node `>=22.18.0` (`.nvmrc` pins `22.22.1`; 22.18 is the first with default type stripping, which `scripts/new-game` uses to import the engine's catalog id rules), pnpm `10.32.1`.

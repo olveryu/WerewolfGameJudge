@@ -194,7 +194,7 @@ framing, and the blue-grey background stays clean and nearly untextured.
 - **Room seats:** use the original main-branch seat appearance, including the dashed empty seat
   and plain plus sign, rather than the tactile seat mock. Preserve seat interactions and states.
 - **Dense tables:** give the table as a whole a physical panel treatment while keeping its rows
-  compact, especially on mobile.
+  compact at phone width (390px), the design target for every screen.
 - **Dialogs and sheets:** present them as physical panels above the underlying content, with
   clear but restrained separation.
 - **Button feedback:** a short, clear press-down and return without noticeable bouncing. The
