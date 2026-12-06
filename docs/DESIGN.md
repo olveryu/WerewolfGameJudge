@@ -438,7 +438,9 @@ Every press on a page is drawn by the shared key family; the page never restarts
   screen's own requests (`keys.key(key, label, press)`, `keys.form(...)` for a form; a dialog's
   `DialogKeys` row is one), and the room's single-flight submission for room commands
   (`commandKeyPress(screen, actionKey, press)`, the submit carrying the same `actionKey`; a host
-  or zone action reads it as a `RoomCommandFlight`: its own command busy, another blocked). Inside
+  or zone action reads it as a `RoomCommandFlight`: its own command busy, another blocked). A third
+  owner exists only where a press starts no promise but a query transition: admin `CursorPager`
+  remembers the pressed key and reads in-flight from the query (`paging`, its placeholder data). Inside
   a group, `keys.step(onClick)` is a key that starts no work (opens a step, closes) yet waits for
   the group; `keys.state(key)` draws a key whose press first asks (a file picker, a prompt);
   `{ heldBy }` holds the whole group while work it did not start runs (the page's own fetch). A
@@ -448,7 +450,8 @@ Every press on a page is drawn by the shared key family; the page never restarts
   thrown. A rejected press is logged and frees the group for a retry; the press presents its own
   failure. A page never hand-writes `disabled={isSubmitting}`, `aria-disabled` plus an early
   return, or `onClick={() => void work()}`; ESLint rejects a voided call in an `on*` attribute or
-  an `on*`/`handle*` handler (navigation exempt). A `Pressable` face reads busy with unavailable:
+  an `on*`/`handle*` handler (navigation exempt); a voided call in an object-literal handler or a
+  handler with another name is not caught and is left to review. A `Pressable` face reads busy with unavailable:
   `:is(:disabled, [aria-busy='true'][aria-disabled='true']) > .face`.
 - A native `<button>` or a `role="button"` element is rejected in production TSX
   (`react/forbid-elements`, `no-restricted-syntax`) except in the files registered with a reason

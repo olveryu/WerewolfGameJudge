@@ -41,7 +41,7 @@ export function AdminPage() {
   const [authenticated, setAuthenticated] = useState(false);
   // The cached credential is verified on mount, by no key; it holds the login form meanwhile.
   const [verifyingCached, setVerifyingCached] = useState(cached !== null);
-  const keys = useKeyGroup<'login'>('管理后台登录');
+  const keys = useKeyGroup<'login'>('管理后台登录', { heldBy: verifyingCached });
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -134,7 +134,7 @@ export function AdminPage() {
                 type="submit"
                 fullWidth
                 {...login.state}
-                disabled={verifyingCached || !password.trim() || login.state.disabled}
+                disabled={(!login.state.loading && !password.trim()) || login.state.disabled}
               >
                 {verifying ? '正在验证…' : '进入工作台'}
               </Button>

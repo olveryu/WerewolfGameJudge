@@ -21,6 +21,8 @@ import { newRequestId } from '@game-judge/game-engine/platform/identifiers';
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { useEffect, useRef, useState } from 'react';
 
+import type { KeyPress } from '@/components/keyPress';
+import { useKeyGroup } from '@/components/useKeyGroup';
 import {
   type AssistantMessage,
   type PendingAssistantReply,
@@ -58,6 +60,9 @@ const SEND_FAILED = '发送失败';
  */
 export type AssistantAskKey = 'send' | `quick:${string}` | 'bridge';
 
+/** The asks the window's own keys start. */
+export type AssistantWindowKey = Exclude<AssistantAskKey, 'bridge'>;
+
 export interface UseAssistantMessagesReturn {
   /** The settled conversation. */
   readonly messages: AssistantMessage[];
@@ -68,18 +73,14 @@ export interface UseAssistantMessagesReturn {
   /** An ask is in flight (`pendingReply` is set). */
   readonly isLoading: boolean;
   readonly cooldownRemaining: number;
-  /**
-   * The one in-flight truth of the window's keys: which key started the ask that is running, from
-   * its start until it settles (null when none). Keys project it with `resolveKeyPressState`.
-   */
-  readonly inFlightKey: AssistantAskKey | null;
   /** Sends the typed text as the 发送 key's ask; resolves when it settles. */
   readonly handleSend: () => Promise<void>;
   /**
-   * Presses a window key: the ask runs in the background and its failure is presented inside it
-   * (toast + log), so the press itself never rejects.
+   * A window key bound to the window's key group (`useKeyGroup`): busy while its own ask runs,
+   * held while another key's ask or an ask from outside the window runs. The ask presents every
+   * failure itself (toast + log).
    */
-  readonly pressKey: (key: Exclude<AssistantAskKey, 'bridge'>) => void;
+  readonly keyOf: (key: AssistantWindowKey) => KeyPress;
   /** Send a game ask from outside the window; the bubble shows `displayText`, with no history. */
   readonly sendAsk: (ask: { readonly kind: string }, displayText: string) => void;
   readonly handleClearHistory: () => void;
@@ -112,7 +113,9 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
   const [inputText, setInputText] = useState('');
   const [pendingReply, setPendingReply] = useState<PendingAssistantReply | null>(null);
   const [cooldownRemaining, setCooldownRemaining] = useState(0);
-  const [inFlightKey, setInFlightKey] = useState<AssistantAskKey | null>(null);
+  // The window's keys are one key group; an ask from outside the window (no key) holds them all.
+  const [isBridgeAsking, setIsBridgeAsking] = useState(false);
+  const keys = useKeyGroup<AssistantWindowKey>('小助手', { heldBy: isBridgeAsking });
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const loadingRef = useRef(false);
@@ -213,9 +216,14 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
     key: AssistantAskKey,
   ) => {
     // Only an ask from outside the window can land here while another runs or cools down: the
-    // window's keys are busy/held (inFlightKey) or disabled by the cooldown. Such an ask is dropped.
+    // window's keys are busy/held (their key group) or disabled by the cooldown. Such an ask is dropped.
     if (loadingRef.current) {
       if (key !== 'bridge') {
+        assistantLog.error('Assistant key pressed while an ask is in flight', {
+          key,
+          gameType: owner.gameType,
+          roomId: owner.roomId,
+        });
         throw new Error(`[FAIL-FAST] Assistant key "${key}" pressed while an ask is in flight`);
       }
       assistantLog.warn('Bridge ask dropped: another ask is in flight', { kind: ask.kind });
@@ -255,7 +263,7 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
     };
     setInputText('');
     loadingRef.current = true;
-    setInFlightKey(key);
+    if (key === 'bridge') setIsBridgeAsking(true);
 
     dismissKeyboard();
 
@@ -371,14 +379,14 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
     } finally {
       showPendingReply(null);
       loadingRef.current = false;
-      setInFlightKey(null);
+      setIsBridgeAsking(false);
       onReplySettled();
     }
   };
 
   // ── Public actions ─────────────────────────────────
 
-  const sendChat = async (text: string, key: Exclude<AssistantAskKey, 'bridge'>) => {
+  const sendChat = async (text: string, key: AssistantWindowKey) => {
     if (text.length === 0) return;
     const ask: AssistantChatAsk = { kind: 'chat', text };
     await sendAsk(ask, text, true, key);
@@ -414,12 +422,11 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
     setInputText,
     isLoading: pendingReply !== null,
     cooldownRemaining,
-    inFlightKey,
     handleSend,
-    pressKey: (key) => {
-      // sendAsk presents every failure itself; nothing awaits a press.
-      void (key === 'send' ? handleSend() : sendChat(key.slice('quick:'.length), key));
-    },
+    keyOf: (key) =>
+      key === 'send'
+        ? keys.key(key, '发送', handleSend)
+        : keys.key(key, '快捷提问', () => sendChat(key.slice('quick:'.length), key)),
     sendAsk: (ask, displayText) => void sendAsk(ask, displayText, false, 'bridge'),
     handleClearHistory,
   };

@@ -14,7 +14,6 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { AppDialog } from '@/components/AppDialog';
 import { Chip } from '@/components/Chip';
 import { IconButton } from '@/components/IconButton';
-import { resolveKeyPressState } from '@/components/keyPress';
 import { Spinner } from '@/components/Spinner';
 import { TextArea } from '@/components/TextArea';
 import { useAssistant } from '@/features/assistant/hooks/useAssistant';
@@ -92,13 +91,8 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
     if (list !== null) list.scrollTop = list.scrollHeight;
   };
 
-  // The window's keys share the hook's one in-flight ask (an ask from outside holds them too).
-  const keyState = (key: 'send' | `quick:${string}`) =>
-    resolveKeyPressState(
-      { inFlight: chat.inFlightKey !== null, pendingKey: chat.inFlightKey },
-      key,
-    );
-  const sendKey = keyState('send');
+  // The window's keys are the hook's one key group (an ask from outside holds them too).
+  const sendKey = chat.keyOf('send');
   // Sending clears the text and starts the cooldown; while its own ask runs the key stays busy
   // (focus kept), so those conditions apply only to a key that is not running.
   const isSendUnavailable =
@@ -198,11 +192,7 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
 
               <div className="assistant-quick-questions">
                 {chat.contextQuestions.slice(0, MAX_QUICK_QUESTIONS).map((question) => (
-                  <Chip
-                    key={question}
-                    {...keyState(`quick:${question}`)}
-                    onClick={() => chat.pressKey(`quick:${question}`)}
-                  >
+                  <Chip key={question} {...chat.keyOf(`quick:${question}`)}>
                     <span className="assistant-quick-question-text">{question}</span>
                   </Chip>
                 ))}
@@ -226,7 +216,6 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
                   icon={renderSendContent()}
                   {...sendKey}
                   disabled={isSendUnavailable || sendKey.disabled}
-                  onClick={() => chat.pressKey('send')}
                 />
               </div>
             </AppDialog.Content>

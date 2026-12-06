@@ -131,7 +131,9 @@ function FeedbackCompose({ text, busy, submitKey, onTextChange, onBack }: Feedba
       <Button
         fullWidth
         {...submitKey}
-        disabled={text.trim().length === 0 || submitKey.disabled}
+        // The text clears before the history reload settles: the emptiness gate applies to an
+        // idle key only, so the in-flight key stays busy and focused.
+        disabled={(!submitKey.loading && text.trim().length === 0) || submitKey.disabled}
         data-testid={TESTIDS.feedbackSubmitButton}
       >
         {submitKey.loading ? <Spinner label="提交中" /> : '提交反馈'}
@@ -259,7 +261,9 @@ function FeedbackDetail({
           label="发送追问"
           icon={replyKey.loading ? <Spinner label="发送中" /> : <IconSend aria-hidden />}
           {...replyKey}
-          disabled={replyText.trim().length === 0 || !isSynced || replyKey.disabled}
+          disabled={
+            (!replyKey.loading && (replyText.trim().length === 0 || !isSynced)) || replyKey.disabled
+          }
           data-testid={TESTIDS.feedbackReplySendButton}
         />
       </div>

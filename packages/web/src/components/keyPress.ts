@@ -11,7 +11,9 @@
  *
  * Who owns the group's pending key: `useKeyGroup` for a screen's own requests, and the room's
  * single-flight submission (`pendingActionKey`, read through `commandKeyPress`) for room commands.
- * Both project through `resolveKeyPressState`, so the two owners cannot disagree on the rule.
+ * The one other owner is admin `CursorPager`, whose press starts a query transition rather than a
+ * promise: it remembers the pressed key and reads in-flight from the query's placeholder state.
+ * All project through `resolveKeyPressState`, so the owners cannot disagree on the rule.
  */
 import type { MouseEvent } from 'react';
 
