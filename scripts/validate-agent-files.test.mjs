@@ -379,6 +379,8 @@ test('provenance phrasing: decision records are found with their line numbers', 
     "Seats stay square at the user's behest.",
     'As the user approved, seats are square.',
     'As the user ruled, seats are square.',
+    'Seats are square per user ruling.',
+    'Per the user requested layout, seats are square.',
   ].join('\n');
   assert.deepEqual(
     findProvenancePhrasing(text).map((hit) => [hit.line, hit.id]),
@@ -426,6 +428,8 @@ test('provenance phrasing: decision records are found with their line numbers', 
       [42, 'per-user'],
       [43, 'user-decision'],
       [44, 'user-decision'],
+      [45, 'user-ruling'],
+      [46, 'user-decision'],
     ],
   );
 });

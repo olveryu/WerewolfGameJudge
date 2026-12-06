@@ -188,8 +188,10 @@ const EN_DECISION_PATTERN = new RegExp(
   `\\busers? (?:(?:has|have|had)\\s+(?:now\\s+)?(?:explicitly\\s+)?(?:${enForms(1)})|${EN_PAST})\\b`,
   'i',
 );
+// Each phrase reports under one id: "per user" followed by a ruling or a
+// decision verb is left to user-ruling or user-decision.
 const PER_USER_PATTERN = new RegExp(
-  `\\b(?:per (?:the )?users?|at (?:the )?users?['’]s?\\s+(?:request|direction|insistence|suggestion|behest))\\b`,
+  `\\b(?:per (?:the )?users?(?!\\s+(?:rulings?|${EN_PAST})\\b)|at (?:the )?users?['’]s?\\s+(?:request|direction|insistence|suggestion|behest))\\b`,
   'i',
 );
 
