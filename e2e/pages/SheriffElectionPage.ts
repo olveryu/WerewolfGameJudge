@@ -289,7 +289,8 @@ export class SheriffElectionPage {
   /** Read the authoritative speaking instruction from the HUD. */
   async getSpeakingInstruction(): Promise<string> {
     await expect(this.hud).toContainText('发言顺序：', { timeout: 15_000 });
-    const instruction = /发言顺序：(\S+)/.exec(await this.hud.innerText())?.[1];
+    // The instruction runs to the end of its line: 「从 3号开始，顺时针发言」 holds a space.
+    const instruction = /发言顺序：(.+)/.exec(await this.hud.innerText())?.[1];
     if (instruction === undefined) throw new Error('Sheriff HUD shows no speaking instruction');
     return instruction;
   }
