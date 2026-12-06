@@ -128,22 +128,22 @@ describe('theme tokens', () => {
           'declaration-property-value-disallowed-list',
         ]);
       }
+      // The band alone is a size only with its inset padding, which the shared class pairs.
       expect(
         await rulesBrokenBy(component, '.probe { min-height: var(--size-header-band); }\n'),
+      ).toEqual(['declaration-property-value-disallowed-list']);
+      expect(
+        await rulesBrokenBy(
+          component,
+          '.probe { top: calc(var(--size-header-band) + var(--space-small)); }\n',
+        ),
       ).toEqual([]);
-      const read = (file: string) => readFileSync(join(REPO_ROOT, file), 'utf8');
-      const headers = {
-        'packages/web/src/components/ScreenHeader.css': 'screen-header',
-        'packages/web/src/features/room/components/RoomShell.css': 'room-header',
-      };
-      for (const [sheet, header] of Object.entries(headers)) {
-        // The header's own rule, not anywhere in the sheet.
-        const rule = new RegExp(`^\\.${header} \\{([^}]*)\\}`, 'm').exec(read(sheet))?.[1];
-        expect(rule, `${sheet} has no .${header} rule`).toBeDefined();
-        expect(rule).toMatch(/min-height: var\(--size-header-band\);/);
-        // The band holds the inset as padding, so the content row starts below the notch.
-        expect(rule).toMatch(/padding: env\(safe-area-inset-top\) /);
-      }
+      expect(
+        await rulesBrokenBy(
+          'packages/web/src/components/HeaderSurface.css',
+          '.page-header-band { min-height: var(--size-header-band); }\n',
+        ),
+      ).toEqual([]);
     },
   );
 

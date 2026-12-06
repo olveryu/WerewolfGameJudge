@@ -121,8 +121,14 @@ const ADMIN_ALIAS_READ = '/var\\(--admin-/';
  * tokens.css reads the bare `--size-header`, so no sheet sizes a header without the inset again.
  */
 const BARE_HEADER_READ = '/var\\(\\s*--size-header\\s*[,)]/';
+/**
+ * The band alone is a height without its inset padding: a header sizes itself with the
+ * `page-header-band` class (HeaderSurface.css), the one place that pairs the two. Other sheets
+ * may offset by the band (`calc(var(--size-header-band) + …)`), never take it as a size.
+ */
+const BAND_AS_SIZE = '/^\\s*var\\(\\s*--size-header-band\\s*\\)\\s*$/';
 const VALUE_READ_MESSAGE =
-  'Only Avatar.css and avatarConcentric.css read --avatar-corner-ratio; only tokens.css reads the raw --radius-<n> and --duration-<n> scales (use a purpose token such as --radius-control or --duration-fast); nothing reads --admin-* (use the semantic tokens); only tokens.css reads the bare --size-header (use --size-header-band).';
+  'Only Avatar.css and avatarConcentric.css read --avatar-corner-ratio; only tokens.css reads the raw --radius-<n> and --duration-<n> scales (use a purpose token such as --radius-control or --duration-fast); nothing reads --admin-* (use the semantic tokens); only tokens.css reads the bare --size-header and only HeaderSurface.css sizes a box with --size-header-band (give a header the page-header-band class).';
 const SHAPING = ['/radius$/', 'corner-shape', 'clip-path', '/^mask/', 'all'];
 /**
  * A keyframe block (`from`, `to`, `50%`): an animation outranks every normal declaration, inline
@@ -158,7 +164,7 @@ const SHARED_COMPONENT_CLASSES = {
   'packages/web/src/components/GameGuide.css': ['game-guide[\\w-]*'],
   'packages/web/src/components/GameSettings.css': ['game-settings[\\w-]*'],
   'packages/web/src/components/GameStatsPanel.css': ['game-stats[\\w-]*'],
-  'packages/web/src/components/HeaderSurface.css': ['page-header-surface'],
+  'packages/web/src/components/HeaderSurface.css': ['page-header-band', 'page-header-surface'],
   'packages/web/src/components/IndeterminateProgressBar.css': ['indeterminate-progress[\\w-]*'],
   'packages/web/src/components/LoadingScreen.css': ['loading-screen[\\w-]*'],
   'packages/web/src/components/MediaViewer.css': ['media-viewer[\\w-]*'],
@@ -338,6 +344,7 @@ export default {
           RAW_DURATION_READ,
           ADMIN_ALIAS_READ,
           BARE_HEADER_READ,
+          BAND_AS_SIZE,
         ],
       },
       { message: VALUE_READ_MESSAGE },
@@ -382,7 +389,33 @@ export default {
       rules: {
         'rule-selector-property-disallowed-list': null,
         'declaration-property-value-disallowed-list': [
-          { '/.*/': [RAW_RADIUS_READ, RAW_DURATION_READ, ADMIN_ALIAS_READ, BARE_HEADER_READ] },
+          {
+            '/.*/': [
+              RAW_RADIUS_READ,
+              RAW_DURATION_READ,
+              ADMIN_ALIAS_READ,
+              BARE_HEADER_READ,
+              BAND_AS_SIZE,
+            ],
+          },
+          { message: VALUE_READ_MESSAGE },
+        ],
+      },
+    },
+    {
+      // The header band pairs its height with the inset padding here alone (BAND_AS_SIZE).
+      files: ['packages/web/src/components/HeaderSurface.css'],
+      rules: {
+        'declaration-property-value-disallowed-list': [
+          {
+            '/.*/': [
+              AVATAR_RATIO_READ,
+              RAW_RADIUS_READ,
+              RAW_DURATION_READ,
+              ADMIN_ALIAS_READ,
+              BARE_HEADER_READ,
+            ],
+          },
           { message: VALUE_READ_MESSAGE },
         ],
       },
