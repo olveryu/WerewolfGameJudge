@@ -206,7 +206,7 @@ const WRITTEN_DATE_PATTERN = new RegExp(
 export const PROVENANCE_PATTERNS = [
   {
     id: 'user-ruling',
-    pattern: /\buser rul(?:ing|ings|ed)\b/i,
+    pattern: /\buser rulings?\b/i,
     reason: 'records who decided the rule; state the rule itself',
   },
   {
