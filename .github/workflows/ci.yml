@@ -115,7 +115,7 @@ jobs:
       - name: Test game-engine (shard ${{ matrix.shard }}/2)
         run: pnpm --filter @game-judge/game-engine run test --shard=${{ matrix.shard }}/2 --reporter=default --reporter=json --outputFile=${{ github.workspace }}/test-results-engine-${{ matrix.shard }}.json
 
-      - name: Test root contracts (shard ${{ matrix.shard }}/2)
+      - name: Test root contracts and scripts (shard ${{ matrix.shard }}/2)
         run: pnpm --filter werewolfgamejudge run test --shard=${{ matrix.shard }}/2 --reporter=default --reporter=json --outputFile=${{ github.workspace }}/test-results-root-${{ matrix.shard }}.json
 
       - name: Test web (shard ${{ matrix.shard }}/2)
