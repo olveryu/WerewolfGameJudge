@@ -559,10 +559,16 @@ describe('PanelDialog form', () => {
   });
 
   it('closes at once without edits', () => {
+    debug.mockClear();
     const onClose = vi.fn();
     render(<Form isDirty={false} isSubmitting={false} onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: '关闭详情' }));
     expect(onClose).toHaveBeenCalledOnce();
+    // Nothing held the close: nothing to log.
+    expect(debug).not.toHaveBeenCalledWith(
+      'Close requested with unsaved changes',
+      expect.anything(),
+    );
   });
 
   it('asks before discarding edits, and closes on confirm', async () => {
@@ -592,6 +598,9 @@ describe('PanelDialog form', () => {
     render(<Form isDirty isSubmitting={false} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: '关闭详情' }));
     await screen.findByText('放弃修改？');
+    // Dismiss the card first: a failed assertion must not leave it queued for the next case.
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    await waitFor(() => expect(screen.queryByText('放弃修改？')).toBeNull());
     expect(debug).toHaveBeenCalledWith('Close requested with unsaved changes', {
       panel: '房间设置',
       heldBy: ['面板表单'],
@@ -599,8 +608,6 @@ describe('PanelDialog form', () => {
       isSubmitting: false,
       via: 'close-key',
     });
-    fireEvent.click(screen.getByRole('button', { name: '取消' }));
-    await waitFor(() => expect(screen.queryByText('放弃修改？')).toBeNull());
   });
 
   it('stays open while a save is in flight', () => {
@@ -758,6 +765,8 @@ describe('unsaved changes declared in a panel', () => {
     );
     await pressOutside();
     await screen.findByText('放弃修改？');
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    await waitFor(() => expect(screen.queryByText('放弃修改？')).toBeNull());
     expect(debug).toHaveBeenCalledWith('Close requested with unsaved changes', {
       panel: '公告与反馈',
       heldBy: ['意见反馈'],
@@ -765,8 +774,33 @@ describe('unsaved changes declared in a panel', () => {
       isSubmitting: false,
       via: 'dismiss',
     });
-    fireEvent.click(screen.getByRole('button', { name: '取消' }));
-    await waitFor(() => expect(screen.queryByText('放弃修改？')).toBeNull());
+  });
+
+  it('logs the panel form before the drafts declared in it when both hold the close', async () => {
+    debug.mockClear();
+    render(
+      <>
+        <PanelDialog
+          open
+          title="房间设置"
+          height="full"
+          unsavedChanges={{ isDirty: false, isSubmitting: true }}
+          onClose={vi.fn()}
+          footer={null}
+        >
+          <DeclaredDraft unsavedChanges={{ isDirty: true, isSubmitting: false }} />
+        </PanelDialog>
+        <AlertHost />
+      </>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '关闭详情' }));
+    expect(debug).toHaveBeenCalledWith('Close requested with unsaved changes', {
+      panel: '房间设置',
+      heldBy: ['面板表单', '意见反馈'],
+      isDirty: true,
+      isSubmitting: true,
+      via: 'close-key',
+    });
   });
 
   it('holds the panel while the draft is being sent', async () => {

@@ -56,7 +56,8 @@ export function PickerSheet({
     <BottomSheet
       open={open}
       title={title}
-      onClose={onClose}
+      // This sheet's callers are not told how it was closed (BottomSheet's `via`).
+      onClose={() => onClose()}
       onExitComplete={onExitComplete}
       header={header}
       testId={testId}
