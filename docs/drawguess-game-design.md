@@ -199,11 +199,10 @@ stateDiagram-v2
     Drawing --> RoundEnd: deadline
     RoundEnd --> WordSelect: next drawer (server settle)
     RoundEnd --> Ended: all turns complete (server settle)
-    Ended --> WordSelect: game.begin (next game)
-    Ended --> Lobby: game.returnToLobby
-    WordSelect --> Lobby: game.abort
-    Drawing --> Lobby: game.abort
-    RoundEnd --> Lobby: game.abort
+    Ended --> Lobby: drawguess.game.restart
+    WordSelect --> Lobby: drawguess.game.restart
+    Drawing --> Lobby: drawguess.game.restart
+    RoundEnd --> Lobby: drawguess.game.restart
 ```
 
 平台 lifecycle 映射：
@@ -378,7 +377,7 @@ Codec 必须用 `z.strictObject` 精确验证：座位范围、笔画字段、�
 
 `reaction.send` 同样绑定 `turnIndex` 和 `phaseRevision`，`reaction` 只能取 `flower`、`egg`、`tomato`。当前互动保存在 `reactionsBySeat` 并随回合结束写入历史；重复发送明确拒绝，不能通过重连或替换互动种类重复赠送。
 
-`game.abort` 必须携带当前 `gameSequence`，旧确认不能中止新一局。该命令绑定整局而非笔画版本，确认期间的正常作画、猜词或阶段推进不使其失效；房主以未接管身份发送，服务端校验权限和局中阶段。
+`drawguess.game.restart` 必须携带当前 `gameSequence` 与 `expectedPhase`，旧确认不能中止新一局。该命令绑定整局而非笔画版本，确认期间的正常作画、猜词或阶段推进不使其失效；房主以未接管身份发送，服务端校验权限和局中阶段。
 
 `drawguess.round.ended` 由 `drawing` 跃迁时结算清零：若 `guessedSeats.length >= numberOfPlayers - 1`（全员猜中口径，与 3 秒压缩一致），画手本轮累计（`turnScores[drawerSeat]`）清零并从 `scores` 同额扣回，`roundScores` 取清零后数值，`roundEnd` 阶段 `drawerZeroed` 为 true；否则为 false。当前严格 codec 只接受当前状态形状，不兼容旧的 persisted state；无法解析的房间状态直接失败。
 
