@@ -82,7 +82,7 @@ jobs:
       - name: Format check
         run: pnpm run format
 
-  # Root contracts + game-engine and web Vitest suites, sharded across 2
+  # Root contracts and script tests + game-engine and web Vitest suites, sharded across 2
   # runners (mirrors the test-api-worker sharding below). As its own job it
   # runs in parallel with quality and lint.
   # Shard flags go directly after `run test` with NO `--` separator: pnpm
