@@ -1223,13 +1223,29 @@ for (const scenario of FEATURE_SCENARIOS) {
         root,
         'packages/web/src/games/demoproto/components/DemoprotoRoleCardAdapter.ts',
       );
+      // Each portrait is pinned inside the function that owns it, so swapping the two
+      // lines or adding a third use fails: the 1024px card portrait is the dealt card's alone.
+      const functionBody = (name) => {
+        const start = cardAdapter.indexOf(`export function ${name}(`);
+        assert.ok(start >= 0, `${name} is generated`);
+        const end = cardAdapter.indexOf('\n}\n', start);
+        assert.ok(end > start, `${name} has a closed body`);
+        return cardAdapter.slice(start, end);
+      };
+      const dealt = functionBody('toDemoprotoIdentityReveal');
+      const intro = functionBody('toDemoprotoRoleIntro');
       assert.ok(
-        cardAdapter.includes('face: toFace(shown.faction, getRevealCardPortrait(identity))'),
+        dealt.includes('face: toFace(shown.faction, getRevealCardPortrait(identity))'),
         'the dealt card carries the 1024px card portrait',
       );
       assert.ok(
-        cardAdapter.includes('face: toFace(shown.faction, getRolePortrait(identity))'),
+        intro.includes('face: toFace(shown.faction, getRolePortrait(identity))'),
         'an introduction keeps the preloaded 512px portrait registry',
+      );
+      assert.equal(
+        cardAdapter.split('getRevealCardPortrait(').length - 1,
+        1,
+        'the 1024px card portrait has exactly one use, in the dealt card',
       );
       assert.ok(!screenSource.includes("kind: 'workspace'"), 'identity games keep the seat board');
       assert.ok(!screenSource.includes('StageArea'), 'no parallel identity-stage action surface');
