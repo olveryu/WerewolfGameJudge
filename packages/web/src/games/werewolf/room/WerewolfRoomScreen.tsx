@@ -353,7 +353,8 @@ function WerewolfRoomContent(
               title="本局配置"
               subtitle={`狼人杀（${seatCount}人）`}
               onClose={() => setIsConfigurationOpen(false)}
-              height={{ kind: 'expandable' }}
+              height="expandable"
+              unsavedChanges={null}
               footer={null}
             >
               <BoardInfoContent
@@ -417,7 +418,8 @@ function WerewolfRoomContent(
             open={isGuideOpen}
             title="狼人杀玩法"
             onClose={() => setIsGuideOpen(false)}
-            height={{ kind: 'expandable' }}
+            height="expandable"
+            unsavedChanges={null}
             footer={null}
           >
             <WerewolfEncyclopedia gameState={state} isHost={isHost} hasRoomContext />

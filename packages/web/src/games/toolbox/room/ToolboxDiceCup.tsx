@@ -138,7 +138,8 @@ export function ToolboxDiceDialog({
   };
   return (
     <PanelDialog
-      height={{ kind: 'fit' }}
+      height="fit"
+      unsavedChanges={null}
       open={open}
       title="我的骰盅"
       onClose={onClose}

@@ -1,8 +1,13 @@
-/** Feedback UI preserves operation identity and exposes uncertain delivery recovery. */
+/**
+ * Feedback UI preserves operation identity and exposes uncertain delivery recovery; a draft being
+ * written keeps the announcement panel from closing without asking.
+ */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { AlertHost } from '@/components/AlertHost';
+import { PanelDialog } from '@/components/PanelDialog';
 import * as feedbackApi from '@/features/feedback/services/feedbackApi';
 import { TESTIDS } from '@/testids';
 
@@ -20,11 +25,22 @@ function createDeferred<Value>() {
   return { promise, resolve };
 }
 
-function renderFeedbackTab() {
+/** The tab as the announcement panel renders it. */
+function renderFeedbackTab(onClose: () => void = vi.fn()) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
-      <FeedbackTab userId="user-1" onUnreadChange={vi.fn()} />
+      <PanelDialog
+        open
+        title="公告与反馈"
+        height="expandable"
+        unsavedChanges={null}
+        onClose={onClose}
+        footer={null}
+      >
+        <FeedbackTab userId="user-1" onUnreadChange={vi.fn()} />
+      </PanelDialog>
+      <AlertHost />
     </QueryClientProvider>,
   );
 }
@@ -195,4 +211,22 @@ it('marks only the checking row busy while a sync runs, not the reply key', asyn
     synchronization.resolve({ success: true, syncStatus: 'synced' });
     await synchronization.promise;
   });
+});
+
+it('asks before the panel closes on a feedback being written, and closes at once when empty', async () => {
+  const user = userEvent.setup();
+  vi.mocked(feedbackApi.getFeedbackHistory).mockResolvedValue([]);
+  const onClose = vi.fn();
+  renderFeedbackTab(onClose);
+
+  await user.click(await screen.findByTestId(TESTIDS.feedbackNewButton));
+  await user.type(screen.getByTestId(TESTIDS.feedbackInput), '反馈内容');
+  await user.click(screen.getByRole('button', { name: '关闭详情' }));
+  expect(await screen.findByText('放弃修改？')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: '取消' }));
+  expect(onClose).not.toHaveBeenCalled();
+
+  await user.clear(screen.getByTestId(TESTIDS.feedbackInput));
+  await user.click(screen.getByRole('button', { name: '关闭详情' }));
+  expect(onClose).toHaveBeenCalledOnce();
 });

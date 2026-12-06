@@ -26,6 +26,16 @@
   animation: app-dialog-fade-out var(--duration-fast) ease-in forwards;
 }
 
+/*
+ * A backdrop fading out still takes the presses that land on it, as a dialog's does: a second tap
+ * on the scrim of a closing drawer must not reach the page beneath (a double tap that opened what
+ * was under it). zag's drawer sets `pointer-events: none` inline on its backdrop while closing
+ * (`@zag-js/drawer` 1.47 `getBackdropProps`), so only an important rule outranks it.
+ */
+.app-dialog-backdrop[data-state='closed'] {
+  pointer-events: auto !important;
+}
+
 /* A surface playing its exit is already closed: it shows what it showed, but takes no presses. */
 .app-dialog-content[data-state='closed'],
 .app-drawer-content[data-state='closed'] {

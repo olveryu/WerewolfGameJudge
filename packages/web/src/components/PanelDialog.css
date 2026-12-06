@@ -33,12 +33,19 @@
   border-top: var(--border-width) solid var(--color-border);
 }
 
-/* A step pushed over the panel's content (PanelSubpage), drawn in the sheet's subpage slot. */
+/*
+ * A step pushed over the panel's content (PanelSubpage), drawn in the sheet's subpage slot. Only
+ * the subpage on top of the stack shows; the ones under it stay mounted, hidden.
+ */
 .panel-subpage {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
+}
+
+.panel-subpage[hidden] {
+  display: none;
 }
 
 .panel-subpage-header {
@@ -48,6 +55,11 @@
   gap: var(--space-tight);
   padding: var(--space-small) var(--space-large) var(--space-small) var(--space-small);
   border-bottom: var(--border-width) solid var(--color-border);
+}
+
+/* With a tab bar placed in the subpage's tab row, the divider moves under the bar. */
+.panel-subpage-header:has(+ .panel-dialog-tabs > *) {
+  border-bottom: none;
 }
 
 .panel-subpage-title {
@@ -78,9 +90,12 @@
   padding-bottom: max(var(--space-large), env(safe-area-inset-bottom));
 }
 
-/* The step slides in from the inline end, the way a pushed page does (stack drill-down). */
+/*
+ * The step slides in from the inline end, the way a pushed page does (stack drill-down); uncovered
+ * again by going back from a step above it, it shows without sliding.
+ */
 @media (prefers-reduced-motion: no-preference) {
-  .panel-subpage {
+  .panel-subpage:not([data-uncovered='true']) {
     animation: panel-subpage-push var(--duration-base) ease-out;
   }
 }

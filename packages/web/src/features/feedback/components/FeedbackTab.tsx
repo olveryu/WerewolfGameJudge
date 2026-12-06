@@ -12,6 +12,7 @@ import { toast } from '@/components/AppToaster';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { IconButton } from '@/components/IconButton';
+import { useDeclareUnsavedChanges } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
 import { Spinner } from '@/components/Spinner';
 import { TextArea } from '@/components/TextArea';
@@ -413,7 +414,10 @@ interface FeedbackTabProps {
   readonly onUnreadChange: (count: number) => void;
 }
 
-/** Feedback tab of the Home announcement modal; mount it keyed by the signed-in user. */
+/**
+ * Feedback tab of the Home announcement panel; mount it keyed by the signed-in user. Its drafts are
+ * declared to the panel (`useDeclareUnsavedChanges`).
+ */
 export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
   const [view, setView] = useState<FeedbackView>('list');
   const { query: historyQuery, reloadHistory, updateHistory } = useFeedbackHistory(userId);
@@ -425,6 +429,12 @@ export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
   const [filter, setFilter] = useState<FeedbackFilter>('open');
   const submitIntent = useRef<{ id: string; content: string } | null>(null);
   const replyIntent = useRef<{ id: string; content: string; feedbackId: string } | null>(null);
+  // A feedback or reply being written is a draft of the panel: closing it asks first, and a send
+  // in flight holds it (a delivery sync is not a save of the user's input).
+  useDeclareUnsavedChanges('意见反馈', {
+    isDirty: feedbackText.trim().length > 0 || replyText.trim().length > 0,
+    isSubmitting: inFlight !== null && inFlight.kind !== 'sync',
+  });
 
   const selectedFeedback =
     selectedFeedbackId === null

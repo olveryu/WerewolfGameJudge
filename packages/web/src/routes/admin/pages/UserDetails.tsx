@@ -50,7 +50,8 @@ export function UserDetails({
   }
   return (
     <PanelDialog
-      height={{ kind: 'expandable' }}
+      height="expandable"
+      unsavedChanges={{ isDirty: model.hasUnsavedGrant, isSubmitting: model.isSubmitting }}
       open={open}
       onExitComplete={onExitComplete}
       presentation="side"

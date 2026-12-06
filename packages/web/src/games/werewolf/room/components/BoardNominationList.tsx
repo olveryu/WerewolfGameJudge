@@ -163,7 +163,8 @@ export function BoardNominationModal({
   return (
     <>
       <PanelDialog
-        height={{ kind: 'expandable' }}
+        height="expandable"
+        unsavedChanges={null}
         open={open}
         onExitComplete={onExitComplete}
         title={`板子建议（${entries.length}）`}

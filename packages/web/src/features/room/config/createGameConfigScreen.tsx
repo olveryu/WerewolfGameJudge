@@ -129,10 +129,8 @@ function createGameConfigScreen<
         <PanelDialog
           open={dialog.open}
           title="房间设置"
-          height={{
-            kind: 'full',
-            unsavedChanges: { isDirty: state.isDirty, isSubmitting: state.isSubmitting },
-          }}
+          height="full"
+          unsavedChanges={{ isDirty: state.isDirty, isSubmitting: state.isSubmitting }}
           onClose={dialog.onClose}
           onExitComplete={dialog.onExitComplete}
           footer={submit}

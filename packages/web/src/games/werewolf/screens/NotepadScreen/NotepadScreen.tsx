@@ -152,7 +152,8 @@ export function WerewolfNotepad({
     </div>
   ) : (
     <PanelDialog
-      height={{ kind: 'full', unsavedChanges: null }}
+      height="full"
+      unsavedChanges={null}
       open={surface.open}
       title="笔记"
       onClose={surface.onClose}

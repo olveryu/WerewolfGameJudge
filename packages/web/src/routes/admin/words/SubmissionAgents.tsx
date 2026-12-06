@@ -20,7 +20,7 @@ import { Badge } from '@/components/Badge';
 import { Button, ButtonLink } from '@/components/Button';
 import { Checkbox } from '@/components/Checkbox';
 import { DecisionDialog } from '@/components/DecisionDialog';
-import { PanelDialog } from '@/components/PanelDialog';
+import { closeUnlessUnsaved, PanelDialog } from '@/components/PanelDialog';
 import { SegmentedChoice } from '@/components/Tabs';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
@@ -272,9 +272,13 @@ function AgentEditor({
   onSaved: () => void;
 }) {
   const formId = useId();
-  const [games, setGames] = useState<GameWordGame[]>(agent?.games ?? [...GAME_WORD_GAMES]);
-  const [days, setDays] = useState<30 | 90 | 365 | undefined>(agent === undefined ? 30 : undefined);
+  const [initialGames] = useState<readonly GameWordGame[]>(agent?.games ?? GAME_WORD_GAMES);
+  const [games, setGames] = useState<GameWordGame[]>([...initialGames]);
+  const initialDays = agent === undefined ? 30 : undefined;
+  const [days, setDays] = useState<30 | 90 | 365 | undefined>(initialDays);
   const [validationError, setValidationError] = useState('');
+  const fieldDefaults = authorizationFieldDefaults(agent);
+  const [isFieldEdited, setIsFieldEdited] = useState(false);
   const save = useSubmissionCommand(async (input: WordSubmissionAgentUpdate) => {
     if (agent === undefined) {
       const issued = await wordSubmissionsApi.createAgent(
@@ -286,18 +290,32 @@ function AgentEditor({
       onSaved();
     }
   });
+  const title = agent === undefined ? '新建 Agent 授权' : '修改 Agent 授权';
+  const unsavedChanges = {
+    isDirty:
+      isFieldEdited ||
+      days !== initialDays ||
+      games.length !== initialGames.length ||
+      games.some((game) => !initialGames.includes(game)),
+    isSubmitting: save.isPending,
+  };
   return (
     <PanelDialog
       open={open}
       onExitComplete={onExitComplete}
-      title={agent === undefined ? '新建 Agent 授权' : '修改 Agent 授权'}
+      title={title}
       closeLabel="关闭授权表单"
       presentation="centered"
-      height={{ kind: 'full', unsavedChanges: null }}
+      height="full"
+      unsavedChanges={unsavedChanges}
       onClose={save.isPending ? null : onClose}
       footer={
         <div className="admin-panel-actions">
-          <Button variant="secondary" disabled={save.isPending} onClick={onClose}>
+          <Button
+            variant="secondary"
+            disabled={save.isPending}
+            onClick={() => closeUnlessUnsaved(title, unsavedChanges, onClose)}
+          >
             取消
           </Button>
           <Button type="submit" form={formId} loading={save.isPending}>
@@ -309,6 +327,12 @@ function AgentEditor({
       <form
         id={formId}
         className="admin-submission-form"
+        onInput={(event) => {
+          const data = new FormData(event.currentTarget);
+          setIsFieldEdited(
+            AUTHORIZATION_TEXT_FIELDS.some((name) => data.get(name) !== fieldDefaults[name]),
+          );
+        }}
         onSubmit={(event) => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
@@ -328,7 +352,12 @@ function AgentEditor({
           save.mutate(result.data);
         }}
       >
-        <AuthorizationFields agent={agent} games={games} onGamesChange={setGames} />
+        <AuthorizationFields
+          defaults={fieldDefaults}
+          minPendingQuota={Math.max(1, agent?.pending ?? 0)}
+          games={games}
+          onGamesChange={setGames}
+        />
         <fieldset>
           <legend>有效期</legend>
           <SegmentedChoice
@@ -359,12 +388,31 @@ function AgentEditor({
   );
 }
 
+/** The form's text fields, by `name`; compared with their defaults to tell an edited form. */
+const AUTHORIZATION_TEXT_FIELDS = ['name', 'description', 'dailyQuota', 'pendingQuota'] as const;
+
+type AuthorizationFieldDefaults = Record<(typeof AUTHORIZATION_TEXT_FIELDS)[number], string>;
+
+/** What the fields open with: the agent's values, or a new agent's. */
+function authorizationFieldDefaults(
+  agent: WordSubmissionAgent | undefined,
+): AuthorizationFieldDefaults {
+  return {
+    name: agent?.name ?? '',
+    description: agent?.description ?? '',
+    dailyQuota: String(agent?.dailyQuota ?? 100),
+    pendingQuota: String(agent?.pendingQuota ?? 200),
+  };
+}
+
 function AuthorizationFields({
-  agent,
+  defaults,
+  minPendingQuota,
   games,
   onGamesChange,
 }: {
-  agent?: WordSubmissionAgent;
+  defaults: AuthorizationFieldDefaults;
+  minPendingQuota: number;
   games: GameWordGame[];
   onGamesChange: (games: GameWordGame[]) => void;
 }) {
@@ -378,17 +426,12 @@ function AuthorizationFields({
           maxLength={80}
           autoComplete="off"
           placeholder="例如 Muse"
-          defaultValue={agent?.name ?? ''}
+          defaultValue={defaults.name}
         />
       </label>
       <label>
         用途说明
-        <TextArea
-          name="description"
-          maxLength={300}
-          rows={2}
-          defaultValue={agent?.description ?? ''}
-        />
+        <TextArea name="description" maxLength={300} rows={2} defaultValue={defaults.description} />
       </label>
       <fieldset>
         <legend>允许投稿的游戏</legend>
@@ -414,7 +457,7 @@ function AuthorizationFields({
           min={1}
           max={1000}
           step={1}
-          defaultValue={agent?.dailyQuota ?? 100}
+          defaultValue={defaults.dailyQuota}
           required
         />
       </label>
@@ -423,10 +466,10 @@ function AuthorizationFields({
         <TextField
           name="pendingQuota"
           type="number"
-          min={Math.max(1, agent?.pending ?? 0)}
+          min={minPendingQuota}
           max={1000}
           step={1}
-          defaultValue={agent?.pendingQuota ?? 200}
+          defaultValue={defaults.pendingQuota}
           required
         />
       </label>
@@ -472,7 +515,8 @@ function AgentDetails({
       open={open}
       onExitComplete={onExitComplete}
       presentation="side"
-      height={{ kind: 'expandable' }}
+      height="expandable"
+      unsavedChanges={null}
       title={agent.name}
       onClose={busy ? null : onClose}
       footer={

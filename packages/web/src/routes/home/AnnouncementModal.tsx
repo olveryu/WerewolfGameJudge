@@ -65,7 +65,8 @@ export function AnnouncementModal({
 
   return (
     <PanelDialog
-      height={{ kind: 'expandable' }}
+      height="expandable"
+      unsavedChanges={null}
       open={open}
       title="公告与反馈"
       onClose={onClose}

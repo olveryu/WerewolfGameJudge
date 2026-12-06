@@ -128,9 +128,10 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
     return (
       <PanelSubpage
         title="游戏规则"
-        onBack={() => {
-          if (!isSubmitting) dialog.onBack();
-        }}
+        // Back keeps the rule edits (they live in the flow, counted by the panel's own
+        // `unsavedChanges`); only the save in flight holds the step and the whole panel.
+        unsavedChanges={{ isDirty: false, isSubmitting }}
+        onBack={dialog.onBack}
         footer={submitControl}
       >
         {fields}

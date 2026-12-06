@@ -3,6 +3,9 @@
  * placement per width and presentation; a form asks before discarding edits; a pushed subpage; a
  * panel's own tab bar sits in the fixed tab row outside the scrolling body.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
 import { useState } from 'react';
@@ -11,7 +14,14 @@ import { AlertHost } from '@/components/AlertHost';
 import { showConfirmAlert } from '@/utils/alertPresets';
 
 import { InfoSheet } from '../InfoSheet';
-import { PanelDialog, PanelDialogTabBar, PanelSubpage } from '../PanelDialog';
+import {
+  PanelDialog,
+  PanelDialogTabBar,
+  PanelOrSubpage,
+  PanelSubpage,
+  type UnsavedChanges,
+  useDeclareUnsavedChanges,
+} from '../PanelDialog';
 import { SHEET_DOCK_MAX_VIEWPORT, SIDE_PANEL_MIN_VIEWPORT } from '../sheetSize';
 import { TabList, TabPanel, Tabs } from '../Tabs';
 
@@ -28,7 +38,8 @@ function ConfirmedDialog() {
       {isOpen && (
         <PanelDialog
           open
-          height={{ kind: 'expandable' }}
+          height="expandable"
+          unsavedChanges={null}
           title="本局复盘"
           testId="panel-dialog"
           onClose={() => setIsOpen(false)}
@@ -60,7 +71,8 @@ describe('PanelDialog placement', () => {
       <PanelDialog
         open
         title="词条详情"
-        height={{ kind: 'expandable' }}
+        height="expandable"
+        unsavedChanges={null}
         presentation={presentation}
         onClose={vi.fn()}
         footer={null}
@@ -103,10 +115,38 @@ describe('PanelDialog placement', () => {
   });
 });
 
+/**
+ * A press on the scrim of the top surface. zag listens for outside presses a tick after mount and
+ * ignores presses in the content box (jsdom boxes are all at the origin). The scrim is pressed, not
+ * `document.body`: user-event caches its pointer-events verdict on the element, and the body is
+ * shared by every test (a modal sets it to `none`).
+ */
+async function pressOutside() {
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  const backdrops = document.querySelectorAll(
+    '[data-scope="drawer"][data-part="backdrop"], [data-scope="dialog"][data-part="backdrop"]',
+  );
+  const backdrop = backdrops.item(backdrops.length - 1);
+  if (backdrop === null) throw new Error('pressOutside: no backdrop is rendered');
+  const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+  await user.pointer({
+    keys: '[MouseLeft]',
+    target: backdrop,
+    coords: { clientX: 200, clientY: 200 },
+  });
+}
+
 describe('PanelDialog', () => {
   it('does not render an empty footer when none is provided', () => {
     render(
-      <PanelDialog height={{ kind: 'fit' }} open title="详情" onClose={vi.fn()} footer={null}>
+      <PanelDialog
+        height="fit"
+        unsavedChanges={null}
+        open
+        title="详情"
+        onClose={vi.fn()}
+        footer={null}
+      >
         内容
       </PanelDialog>,
     );
@@ -117,7 +157,14 @@ describe('PanelDialog', () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     render(
-      <PanelDialog height={{ kind: 'fit' }} open title="设置" onClose={onClose} footer={null}>
+      <PanelDialog
+        height="fit"
+        unsavedChanges={null}
+        open
+        title="设置"
+        onClose={onClose}
+        footer={null}
+      >
         内容
       </PanelDialog>,
     );
@@ -161,7 +208,8 @@ describe('PanelDialog', () => {
             重开
           </button>
           <PanelDialog
-            height={{ kind: 'fit' }}
+            height="fit"
+            unsavedChanges={null}
             open={isOpen}
             title="设置"
             onClose={() => {
@@ -211,23 +259,39 @@ describe('PanelDialog', () => {
       expect(onExitComplete).not.toHaveBeenCalled();
       expect(screen.getByRole('dialog', { name: '设置' })).toBeVisible();
     });
-  });
 
-  /** zag listens for outside presses a tick after mount and ignores presses in the content box. */
-  async function pressOutside() {
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
-    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
-    await user.pointer({
-      keys: '[MouseLeft]',
-      target: document.body,
-      coords: { clientX: 200, clientY: 200 },
+    it('is not closed by the exit it left when reopened during it', async () => {
+      // zag reports `open: false` again when an exit ends (machine.mjs `closing` → `closed`):
+      // that late report must not close the panel the caller has opened again.
+      const onClose = vi.fn();
+      const onExitComplete = vi.fn();
+      render(<ControlledPanel onClose={onClose} onExitComplete={onExitComplete} />);
+
+      fireEvent.click(screen.getByRole('button', { name: '关闭详情' }));
+      const content = screen.getByTestId('panel-dialog');
+      await waitFor(() => expect(content).toHaveAttribute('data-state', 'closed'));
+      fireEvent.click(screen.getByRole('button', { name: '重开', hidden: true }));
+      await waitFor(() => expect(content).toHaveAttribute('data-state', 'open'));
+
+      fireEvent.animationEnd(content, { animationName: 'app-dialog-pop-out' });
+      await act(() => new Promise((resolve) => setTimeout(resolve, 150)));
+      expect(onClose).toHaveBeenCalledOnce();
+      expect(onExitComplete).not.toHaveBeenCalled();
+      expect(screen.getByRole('dialog', { name: '设置' })).toHaveAttribute('data-state', 'open');
     });
-  }
+  });
 
   it('closes on a press outside it', async () => {
     const onClose = vi.fn();
     render(
-      <PanelDialog height={{ kind: 'fit' }} open title="设置" onClose={onClose} footer={null}>
+      <PanelDialog
+        height="fit"
+        unsavedChanges={null}
+        open
+        title="设置"
+        onClose={onClose}
+        footer={null}
+      >
         内容
       </PanelDialog>,
     );
@@ -239,7 +303,8 @@ describe('PanelDialog', () => {
     const onClose = vi.fn();
     render(
       <PanelDialog
-        height={{ kind: 'fit' }}
+        height="fit"
+        unsavedChanges={null}
         presentation="centered"
         open
         title="设置"
@@ -273,7 +338,14 @@ describe('PanelDialog', () => {
 function TabbedPanel() {
   const [tab, setTab] = useState('log');
   return (
-    <PanelDialog height={{ kind: 'fit' }} open title="公告与反馈" onClose={vi.fn()} footer={null}>
+    <PanelDialog
+      height="fit"
+      unsavedChanges={null}
+      open
+      title="公告与反馈"
+      onClose={vi.fn()}
+      footer={null}
+    >
       <Tabs value={tab} onValueChange={setTab}>
         <PanelDialogTabBar
           label="公告与反馈"
@@ -315,7 +387,8 @@ describe('PanelDialogTabBar', () => {
   it('leaves the tab row empty when the panel has no tab bar', () => {
     render(
       <PanelDialog
-        height={{ kind: 'fit' }}
+        height="fit"
+        unsavedChanges={null}
         open
         title="设置"
         testId="panel-dialog"
@@ -349,7 +422,14 @@ describe('PanelDialogTabBar', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(() =>
       render(
-        <PanelDialog height={{ kind: 'fit' }} open title="对局记录" onClose={vi.fn()} footer={null}>
+        <PanelDialog
+          height="fit"
+          unsavedChanges={null}
+          open
+          title="对局记录"
+          onClose={vi.fn()}
+          footer={null}
+        >
           <InfoSheet open title="详情" onClose={vi.fn()}>
             <Tabs value="log" onValueChange={vi.fn()}>
               <PanelDialogTabBar
@@ -370,7 +450,14 @@ describe('TabList in a panel body', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(() =>
       render(
-        <PanelDialog height={{ kind: 'fit' }} open title="设置" onClose={vi.fn()} footer={null}>
+        <PanelDialog
+          height="fit"
+          unsavedChanges={null}
+          open
+          title="设置"
+          onClose={vi.fn()}
+          footer={null}
+        >
           <Tabs value="a" onValueChange={vi.fn()}>
             <TabList label="分类" variant="underline" items={[{ value: 'a', label: '甲' }]} />
           </Tabs>
@@ -381,7 +468,14 @@ describe('TabList in a panel body', () => {
 
   it('stays in place in the body with scope="section"', () => {
     render(
-      <PanelDialog height={{ kind: 'fit' }} open title="设置" onClose={vi.fn()} footer={null}>
+      <PanelDialog
+        height="fit"
+        unsavedChanges={null}
+        open
+        title="设置"
+        onClose={vi.fn()}
+        footer={null}
+      >
         <Tabs value="a" onValueChange={vi.fn()}>
           <TabList
             scope="section"
@@ -399,7 +493,14 @@ describe('TabList in a panel body', () => {
 
   it('is free again in a dialog opened from the panel body', () => {
     render(
-      <PanelDialog height={{ kind: 'fit' }} open title="设置" onClose={vi.fn()} footer={null}>
+      <PanelDialog
+        height="fit"
+        unsavedChanges={null}
+        open
+        title="设置"
+        onClose={vi.fn()}
+        footer={null}
+      >
         <InfoSheet open title="详情" onClose={vi.fn()}>
           <Tabs value="a" onValueChange={vi.fn()}>
             <TabList label="分类" variant="underline" items={[{ value: 'a', label: '甲' }]} />
@@ -426,7 +527,8 @@ describe('PanelDialog form', () => {
         <PanelDialog
           open
           title="房间设置"
-          height={{ kind: 'full', unsavedChanges: { isDirty, isSubmitting } }}
+          height="full"
+          unsavedChanges={{ isDirty, isSubmitting }}
           onClose={onClose}
           footer={<button type="button">保存</button>}
         >
@@ -492,7 +594,8 @@ describe('PanelSubpage', () => {
       <PanelDialog
         open
         title="房间设置"
-        height={{ kind: 'full', unsavedChanges: null }}
+        height="full"
+        unsavedChanges={null}
         onClose={onClose}
         footer={<button type="button">保存</button>}
       >
@@ -500,7 +603,12 @@ describe('PanelSubpage', () => {
           {board}
         </button>
         {isPickerOpen && (
-          <PanelSubpage title="选择板子" onBack={() => setIsPickerOpen(false)} footer={null}>
+          <PanelSubpage
+            title="选择板子"
+            unsavedChanges={null}
+            onBack={() => setIsPickerOpen(false)}
+            footer={null}
+          >
             <button
               type="button"
               onClick={() => {
@@ -562,10 +670,392 @@ describe('PanelSubpage', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(() =>
       render(
-        <PanelSubpage title="选择板子" onBack={vi.fn()} footer={null}>
+        <PanelSubpage title="选择板子" unsavedChanges={null} onBack={vi.fn()} footer={null}>
           内容
         </PanelSubpage>,
       ),
     ).toThrow('PanelSubpage renders only inside a PanelDialog');
+  });
+});
+
+/** A draft deep in a panel's body, declared to the panel. */
+function DeclaredDraft({ unsavedChanges }: { readonly unsavedChanges: UnsavedChanges }) {
+  useDeclareUnsavedChanges('意见反馈', unsavedChanges);
+  return <p>反馈草稿</p>;
+}
+
+describe('unsaved changes declared in a panel', () => {
+  function Announcements({
+    unsavedChanges,
+    onClose,
+  }: {
+    readonly unsavedChanges: UnsavedChanges;
+    readonly onClose: () => void;
+  }) {
+    return (
+      <>
+        <PanelDialog
+          open
+          title="公告与反馈"
+          height="expandable"
+          unsavedChanges={null}
+          onClose={onClose}
+          footer={null}
+        >
+          <DeclaredDraft unsavedChanges={unsavedChanges} />
+        </PanelDialog>
+        <AlertHost />
+      </>
+    );
+  }
+
+  it('asks before a half-screen panel with a dirty draft closes, from the backdrop too', async () => {
+    const onClose = vi.fn();
+    render(
+      <Announcements unsavedChanges={{ isDirty: true, isSubmitting: false }} onClose={onClose} />,
+    );
+    expect(screen.getByRole('dialog', { name: '公告与反馈' })).toHaveAttribute(
+      'data-height',
+      'expandable',
+    );
+    await pressOutside();
+    await screen.findByText('放弃修改？');
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '确定' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  });
+
+  it('holds the panel while the draft is being sent', async () => {
+    const onClose = vi.fn();
+    render(
+      <Announcements unsavedChanges={{ isDirty: true, isSubmitting: true }} onClose={onClose} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '关闭详情' }));
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.queryByText('放弃修改？')).toBeNull();
+  });
+
+  it('closes at once once the draft is clean or gone', () => {
+    const onClose = vi.fn();
+    render(
+      <Announcements unsavedChanges={{ isDirty: false, isSubmitting: false }} onClose={onClose} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '关闭详情' }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('declares nothing on a page, where there is no panel close to guard', () => {
+    render(<DeclaredDraft unsavedChanges={{ isDirty: true, isSubmitting: false }} />);
+    expect(screen.getByText('反馈草稿')).toBeInTheDocument();
+  });
+});
+
+describe('PanelSubpage unsaved changes', () => {
+  function RulesStep({
+    unsavedChanges,
+    onClose,
+    onBack,
+  }: {
+    readonly unsavedChanges: UnsavedChanges;
+    readonly onClose: () => void;
+    readonly onBack: () => void;
+  }) {
+    return (
+      <>
+        <PanelDialog
+          open
+          title="房间设置"
+          height="full"
+          unsavedChanges={null}
+          onClose={onClose}
+          footer={null}
+        >
+          <PanelSubpage
+            title="游戏规则"
+            unsavedChanges={unsavedChanges}
+            onBack={onBack}
+            footer={<button type="button">保存配置</button>}
+          >
+            规则
+          </PanelSubpage>
+        </PanelDialog>
+        <AlertHost />
+      </>
+    );
+  }
+
+  it('holds the step and the whole panel while its save is in flight', async () => {
+    const onClose = vi.fn();
+    const onBack = vi.fn();
+    render(
+      <RulesStep
+        unsavedChanges={{ isDirty: false, isSubmitting: true }}
+        onClose={onClose}
+        onBack={onBack}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: '返回' }));
+    await userEvent.keyboard('{Escape}');
+    await pressOutside();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(onBack).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.queryByText('放弃修改？')).toBeNull();
+  });
+
+  it('asks before leaving a dirty step, by its back key and by the panel backdrop', async () => {
+    const onClose = vi.fn();
+    const onBack = vi.fn();
+    render(
+      <RulesStep
+        unsavedChanges={{ isDirty: true, isSubmitting: false }}
+        onClose={onClose}
+        onBack={onBack}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: '返回' }));
+    await screen.findByText('放弃修改？');
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    await waitFor(() => expect(screen.queryByText('放弃修改？')).toBeNull());
+    expect(onBack).not.toHaveBeenCalled();
+
+    await pressOutside();
+    await screen.findByText('放弃修改？');
+    fireEvent.click(screen.getByRole('button', { name: '确定' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(onBack).not.toHaveBeenCalled();
+  });
+});
+
+describe('PanelSubpage stack', () => {
+  function Picker({ onClose }: { readonly onClose: () => void }) {
+    const [isPickerOpen, setIsPickerOpen] = useState(true);
+    const [strategy, setStrategy] = useState<string | null>(null);
+    return (
+      <PanelDialog
+        open
+        title="房间设置"
+        height="full"
+        unsavedChanges={null}
+        onClose={onClose}
+        footer={null}
+      >
+        <p>角色配置</p>
+        {isPickerOpen && (
+          <PanelSubpage
+            title="选择板子"
+            unsavedChanges={null}
+            onBack={() => setIsPickerOpen(false)}
+            footer={null}
+          >
+            <button type="button" onClick={() => setStrategy('狼王守卫')}>
+              狼王守卫攻略
+            </button>
+            {strategy !== null && (
+              <PanelSubpage
+                title={`${strategy} · 攻略`}
+                unsavedChanges={null}
+                onBack={() => setStrategy(null)}
+                footer={null}
+              >
+                <Tabs value="a" onValueChange={vi.fn()}>
+                  <PanelDialogTabBar
+                    label="攻略"
+                    variant="underline"
+                    items={[{ value: 'a', label: '好人' }]}
+                  />
+                  <TabPanel value="a">好人打法</TabPanel>
+                </Tabs>
+              </PanelSubpage>
+            )}
+          </PanelSubpage>
+        )}
+      </PanelDialog>
+    );
+  }
+
+  it('shows only the top subpage, with its tabs in its own tab row', async () => {
+    render(<Picker onClose={vi.fn()} />);
+    const opener = await screen.findByRole('button', { name: '狼王守卫攻略' });
+    opener.focus();
+    fireEvent.click(opener);
+    const strategy = (await screen.findByRole('heading', { name: '狼王守卫 · 攻略' })).closest(
+      'section',
+    );
+    expect(strategy).toBeVisible();
+    expect(
+      screen.getByRole('heading', { name: '选择板子', hidden: true }).closest('section'),
+    ).toHaveAttribute('hidden');
+    const tabRow = strategy?.querySelector(':scope > .panel-dialog-tabs');
+    expect(tabRow).toContainElement(screen.getByRole('tablist', { name: '攻略' }));
+    expect(strategy?.querySelector('.panel-subpage-body')).not.toContainElement(
+      screen.getByRole('tablist', { name: '攻略' }),
+    );
+  });
+
+  it('goes back one step on Escape, uncovering the page below with focus on its opener', async () => {
+    const onClose = vi.fn();
+    render(<Picker onClose={onClose} />);
+    const opener = await screen.findByRole('button', { name: '狼王守卫攻略' });
+    opener.focus();
+    fireEvent.click(opener);
+    await screen.findByRole('heading', { name: '狼王守卫 · 攻略' });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: '狼王守卫 · 攻略' })).toBeNull(),
+    );
+    const picker = screen.getByRole('heading', { name: '选择板子' }).closest('section');
+    expect(picker).not.toHaveAttribute('hidden');
+    expect(picker).toHaveAttribute('data-uncovered', 'true');
+    expect(opener).toHaveFocus();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('fails fast when a subpage is pushed from a page that is not on top', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() =>
+      render(
+        <PanelDialog
+          open
+          title="房间设置"
+          height="full"
+          unsavedChanges={null}
+          onClose={vi.fn()}
+          footer={null}
+        >
+          <PanelSubpage title="选择板子" unsavedChanges={null} onBack={vi.fn()} footer={null}>
+            板子
+          </PanelSubpage>
+          <PanelSubpage title="游戏规则" unsavedChanges={null} onBack={vi.fn()} footer={null}>
+            规则
+          </PanelSubpage>
+        </PanelDialog>,
+      ),
+    ).toThrow(
+      'Panel「房间设置」pushes subpage 「游戏规则」 from the panel content while 「选择板子」 is on top',
+    );
+  });
+});
+
+describe('a panel never opens over a panel', () => {
+  it('fails fast for a PanelDialog in a panel body, naming both panels', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() =>
+      render(
+        <PanelDialog
+          open
+          title="房间设置"
+          height="full"
+          unsavedChanges={null}
+          onClose={vi.fn()}
+          footer={null}
+        >
+          <PanelDialog
+            open
+            title="配置身份牌"
+            height="full"
+            unsavedChanges={null}
+            onClose={vi.fn()}
+            footer={null}
+          >
+            身份
+          </PanelDialog>
+        </PanelDialog>,
+      ),
+    ).toThrow('PanelDialog「配置身份牌」renders inside the panel「房间设置」');
+  });
+
+  function Strategy({
+    open,
+    onExitComplete,
+  }: {
+    readonly open: boolean;
+    readonly onExitComplete: () => void;
+  }) {
+    return (
+      <PanelOrSubpage
+        open={open}
+        title="狼王守卫 · 攻略"
+        height="expandable"
+        unsavedChanges={null}
+        onClose={vi.fn()}
+        onExitComplete={onExitComplete}
+        closeLabel="关闭攻略"
+        footer={null}
+      >
+        攻略内容
+      </PanelOrSubpage>
+    );
+  }
+
+  it('PanelOrSubpage is a panel on a page', () => {
+    render(<Strategy open onExitComplete={vi.fn()} />);
+    expect(screen.getByRole('dialog', { name: '狼王守卫 · 攻略' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '关闭攻略' })).toBeInTheDocument();
+  });
+
+  it('PanelOrSubpage is a subpage inside a panel, released at once when it closes', async () => {
+    const onExitComplete = vi.fn();
+    const { rerender } = render(
+      <PanelDialog
+        open
+        title="狼人杀玩法"
+        height="expandable"
+        unsavedChanges={null}
+        onClose={vi.fn()}
+        footer={null}
+      >
+        <Strategy open onExitComplete={onExitComplete} />
+      </PanelDialog>,
+    );
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(await screen.findByRole('heading', { name: '狼王守卫 · 攻略' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '返回' })).toBeInTheDocument();
+    rerender(
+      <PanelDialog
+        open
+        title="狼人杀玩法"
+        height="expandable"
+        unsavedChanges={null}
+        onClose={vi.fn()}
+        footer={null}
+      >
+        <Strategy open={false} onExitComplete={onExitComplete} />
+      </PanelDialog>,
+    );
+    await waitFor(() => expect(onExitComplete).toHaveBeenCalled());
+    expect(screen.queryByRole('heading', { name: '狼王守卫 · 攻略' })).toBeNull();
+  });
+});
+
+describe('a sheet that cannot close', () => {
+  it('fails fast when docked to the bottom edge, where it would be dragged', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() =>
+      render(
+        <PanelDialog
+          open
+          title="分队"
+          height="fit"
+          unsavedChanges={null}
+          onClose={null}
+          footer={null}
+        >
+          内容
+        </PanelDialog>,
+      ),
+    ).toThrow('BottomSheet「分队」has no onClose with layout "sheet"');
+  });
+});
+
+describe('a closing backdrop', () => {
+  it('keeps taking presses while it fades, over the inline none zag sets', () => {
+    // jsdom applies no stylesheet: the rule itself is pinned. zag's drawer writes
+    // `pointer-events: none` inline on a closing backdrop, which lets a double tap reach the page.
+    const css = readFileSync(join(import.meta.dirname, '../AppDialog.css'), 'utf8');
+    expect(css).toMatch(
+      /\.app-dialog-backdrop\[data-state='closed'\]\s*\{\s*pointer-events:\s*auto\s*!important;\s*\}/,
+    );
   });
 });

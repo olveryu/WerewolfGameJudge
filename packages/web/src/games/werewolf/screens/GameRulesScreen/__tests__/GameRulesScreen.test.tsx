@@ -75,7 +75,8 @@ function renderRules(
           <PanelDialog
             open
             title="房间设置"
-            height={{ kind: 'full', unsavedChanges: null }}
+            height="full"
+            unsavedChanges={null}
             onClose={vi.fn()}
             footer={null}
           >
