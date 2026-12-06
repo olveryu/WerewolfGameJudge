@@ -157,8 +157,6 @@ export interface DecryptoRoomShellModelInput extends Omit<
   readonly onProfileClose: () => void;
   readonly onProfileLeaveSeat: () => void;
   readonly isLobby: boolean;
-  readonly isSubmitting: boolean;
-  readonly pendingActionKey: string | null;
   readonly releaseBot: () => void;
   /** 本局复盘入口（平台 useRoomReview）；没有可复盘的对局时为 null。 */
   readonly review: RoomReviewEntry | null;

@@ -216,7 +216,6 @@ function shellModel(
   buildHostManagement = () => ({ task: null, actions: [] }),
   options: {
     controlledSeat?: number | null;
-    isSubmitting?: boolean;
     review?: RoomReviewEntry | null;
   } = {},
 ) {
@@ -257,8 +256,6 @@ function shellModel(
       shareImage: vi.fn(async () => undefined),
     },
     isLobby: state.phase.kind === 'lobby',
-    isSubmitting: options.isSubmitting ?? false,
-    pendingActionKey: null,
     buildHostManagement,
     releaseBot: vi.fn(),
     review:

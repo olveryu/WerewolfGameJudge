@@ -255,7 +255,6 @@ export function useSecrethitlerRoomState(
     );
 
   const shellModel: RoomShellModel = createSecrethitlerRoomShellModel({
-    pendingActionKey,
     roomCode: room.roomCode,
     viewer,
     capabilities,

@@ -118,8 +118,6 @@ export function createRoomShellModel(
     phase: input.phase,
     step: input.step,
     isAudioPlaying: input.isAudioPlaying,
-    isSubmitting: input.isSubmitting,
-    pendingActionKey: input.pendingActionKey,
     capabilities: input.capabilities,
     header: 'header' in input ? input.header : buildRoomHeaderModel(input),
     connection: input.connection,

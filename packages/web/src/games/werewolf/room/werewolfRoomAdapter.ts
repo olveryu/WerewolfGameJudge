@@ -285,6 +285,8 @@ export function createWerewolfStepActionList(input: {
   readonly isHost: boolean;
   readonly effectiveSeat: number | null;
   readonly isAudioPlaying: boolean;
+  /** A room command is in flight: the identity card and the private views wait while one runs. */
+  readonly isSubmitting: boolean;
   readonly review: RoomReviewEntry | null;
   readonly onViewRole: () => void;
   readonly onPersonalView: (view: WerewolfPersonalDaytimeView) => void;
@@ -302,7 +304,7 @@ export function createWerewolfStepActionList(input: {
               testID: TESTIDS.roomViewIdentityButton,
               cellLabel: VIEW_IDENTITY_LABEL,
               cellDetail: null,
-              isSubmitting: false,
+              isSubmitting: input.isSubmitting,
               standing:
                 viewModel.status === GameStatus.Assigned &&
                 !viewModel.viewedSeats.includes(effectiveSeat)
@@ -367,7 +369,7 @@ export function createWerewolfStepActionList(input: {
                 key: `personalDaytimeView:${view.key}`,
                 audience: 'participant',
                 testID: TESTIDS.personalDaytimeViewButton(view.key),
-                isSubmitting: false,
+                isSubmitting: input.isSubmitting,
                 standing: personalViewStanding,
               },
             ),
@@ -648,8 +650,6 @@ export function createWerewolfRoomShellModel(input: WerewolfRoomShellModelInput)
     phase: viewModel.status,
     step: state.nightState?.slice.current?.stepId ?? null,
     isAudioPlaying: state.isAudioPlaying,
-    isSubmitting: input.isSubmitting,
-    pendingActionKey: input.pendingActionKey,
     onBack: input.onBack,
     onTitlePress: input.onTitlePress,
     onTitleLongPress: input.onTitleLongPress,

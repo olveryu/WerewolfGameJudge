@@ -181,8 +181,6 @@ export function usePictionaryRoomState({
     [controlledSeat, revision, state, user.id],
   );
   const shellModel: RoomShellModel = createPictionaryRoomShellModel({
-    isSubmitting,
-    pendingActionKey,
     roomCode: room.roomCode,
     viewer,
     capabilities,

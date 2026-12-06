@@ -298,8 +298,6 @@ export function useFibRoomState({
     restartGame,
   });
   const shellModel: RoomShellModel = createFibRoomShellModel({
-    isSubmitting,
-    pendingActionKey,
     roomCode: room.roomCode,
     viewer,
     capabilities,

@@ -150,8 +150,6 @@ export function useStoryRelayRoomState(
     });
 
   const shellModel: RoomShellModel = createStoryRelayRoomShellModel({
-    isSubmitting,
-    pendingActionKey,
     roomCode: room.roomCode,
     viewer,
     capabilities,

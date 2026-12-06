@@ -203,6 +203,8 @@ export interface UndercoverRoomShellModelInput extends Omit<
   readonly selectedSeat: number | null;
   readonly isSelecting: boolean;
   readonly controls: UndercoverRoundControls;
+  /** The room's command in flight, which the host command keys read. */
+  readonly flight: RoomCommandFlight;
   /** The review （本局复盘） entry for this viewer; null while no concluded round exists. */
   readonly review: RoomReviewEntry | null;
   readonly release: () => void;
@@ -413,7 +415,7 @@ export function createUndercoverRoomShellModel(
         state,
         capabilities: input.capabilities,
         controls: input.controls,
-        flight: { isSubmitting: input.isSubmitting, pendingActionKey: input.pendingActionKey },
+        flight: input.flight,
       }),
     controlledSeat: createControlledSeatModel({
       controlledSeat: input.controlledSeat,

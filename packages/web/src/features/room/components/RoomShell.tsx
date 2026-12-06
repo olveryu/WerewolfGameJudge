@@ -248,8 +248,6 @@ export function RoomShell({
     phase: model.phase,
     stepId: model.step,
     isHidden: isActionZoneHidden || isStage,
-    isSubmitting: model.isSubmitting,
-    pendingActionKey: model.pendingActionKey,
     playerActions: model.playerActions,
     hostManagement,
     interaction: zoneInteraction,
@@ -260,8 +258,6 @@ export function RoomShell({
   };
   const { zone, pressKey } = useRoomActionZone(buildRoomActionZone(zoneInput));
   const menu = buildRoomMenu({
-    isSubmitting: model.isSubmitting,
-    pendingActionKey: model.pendingActionKey,
     playerActions: model.playerActions,
     hostManagement,
     directory,

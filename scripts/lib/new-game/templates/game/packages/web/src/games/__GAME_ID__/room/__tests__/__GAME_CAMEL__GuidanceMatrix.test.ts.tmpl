@@ -558,8 +558,8 @@ function shellModel(
     stepInteraction?: StepInteraction;
 //#end
     controlledSeat?: number | null;
-    isSubmitting?: boolean;
 //#cap identityViewing
+    isSubmitting?: boolean;
     onViewRolePress?: () => void;
 //#end
   } = {},
@@ -625,9 +625,8 @@ function shellModel(
       shareImage: vi.fn(async () => undefined),
     },
     isLobby: state.phase.kind === 'lobby',
-    isSubmitting: options.isSubmitting ?? false,
-    pendingActionKey: null,
 //#cap identityViewing
+    isSubmitting: options.isSubmitting ?? false,
     effectiveSeat: options.controlledSeat ?? viewer.seat,
     onViewRolePress: options.onViewRolePress ?? vi.fn(),
 //#end

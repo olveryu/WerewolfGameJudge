@@ -170,9 +170,9 @@ export interface __GAME_PASCAL__RoomShellModelInput extends Omit<
   readonly onProfileClose: () => void;
   readonly onProfileLeaveSeat: () => void;
   readonly isLobby: boolean;
-  readonly isSubmitting: boolean;
-  readonly pendingActionKey: string | null;
 //#cap identityViewing
+  /** A room command is in flight: the identity card waits while one runs. */
+  readonly isSubmitting: boolean;
   readonly effectiveSeat: number | null;
   readonly onViewRolePress: () => void;
 //#end

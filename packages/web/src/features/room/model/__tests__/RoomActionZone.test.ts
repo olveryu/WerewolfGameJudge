@@ -3,9 +3,11 @@ import { buildReviewBottomButton } from '@/features/room/review/roomReviewAction
 import { hostActionTask, hostMovesTask } from '../hostManagementActions';
 import {
   COMMAND_IN_FLIGHT_REASON,
+  resolveCommandActionState,
   type RoomActionKind,
   type RoomHostAction,
   type RoomPlayerAction,
+  viewActionState,
 } from '../RoomAction';
 import {
   arrangeZoneRows,
@@ -69,8 +71,6 @@ function input(overrides: Partial<RoomActionZoneInput> = {}): RoomActionZoneInpu
     phase: 'playing',
     stepId: null,
     isHidden: false,
-    isSubmitting: false,
-    pendingActionKey: null,
     playerActions: { message: null, progress: null, actions: [], group: null },
     hostManagement: null,
     interaction: null,
@@ -342,18 +342,21 @@ describe('buildRoomActionZone', () => {
     expect(buildRoomActionZone({ ...withActions, isHidden: true })).toEqual({ kind: 'absent' });
   });
 
-  it('locks other commands while one is submitting and leaves dialog entries alone', () => {
+  it('draws each key in the state its model declared: the zone re-applies no flight', () => {
+    // A room command `vote` is in flight. The model already resolved every key: `vote` busy,
+    // `skip` held, and a key that submits nothing still ready — the zone draws them as given.
+    const flight = { isSubmitting: true, pendingActionKey: 'vote' };
+    const command = (key: string) =>
+      resolveCommandActionState({ key, ...flight, whenIdle: { kind: 'ready', onPress: press } });
     const zone = choices(
       input({
-        isSubmitting: true,
-        pendingActionKey: 'vote',
         playerActions: {
           message: null,
           progress: null,
           actions: [
-            player('vote', { standing: 'awaited' }),
-            player('skip'),
-            player('open-panel', { opensDialog: true }),
+            player('vote', { standing: 'awaited', state: command('vote') }),
+            player('skip', { state: command('skip') }),
+            player('look', { state: viewActionState(press) }),
           ],
           group: null,
         },

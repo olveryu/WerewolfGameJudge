@@ -296,7 +296,6 @@ export function useAvalonRoomState(
     ).then(() => undefined);
   };
   const shellModel: RoomShellModel = createAvalonRoomShellModel({
-    pendingActionKey,
     roomCode: room.roomCode,
     viewer,
     capabilities,

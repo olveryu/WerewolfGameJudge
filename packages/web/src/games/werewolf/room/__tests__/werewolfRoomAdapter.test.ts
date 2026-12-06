@@ -62,6 +62,7 @@ function actionsFor(
   isHost: boolean,
   options: {
     readonly isAudioPlaying?: boolean;
+    readonly isSubmitting?: boolean;
     readonly review?: RoomReviewEntry | null;
     readonly step?: StepInteraction;
   } = {},
@@ -73,6 +74,7 @@ function actionsFor(
     isHost,
     effectiveSeat: seat,
     isAudioPlaying: options.isAudioPlaying ?? false,
+    isSubmitting: options.isSubmitting ?? false,
     review: options.review === undefined ? REVIEW : options.review,
     onViewRole: vi.fn(),
     onPersonalView: vi.fn(),
@@ -302,6 +304,7 @@ function personalViewList(
     isHost: false,
     effectiveSeat: 1,
     isAudioPlaying: false,
+    isSubmitting: false,
     review: REVIEW,
     onViewRole: vi.fn(),
     onPersonalView,
@@ -407,8 +410,6 @@ function maskedManElectionDayZone(isWounded: boolean) {
     phase: state.status,
     stepId: null,
     isHidden: false,
-    isSubmitting: false,
-    pendingActionKey: null,
     playerActions,
     hostManagement: null,
     interaction: null,

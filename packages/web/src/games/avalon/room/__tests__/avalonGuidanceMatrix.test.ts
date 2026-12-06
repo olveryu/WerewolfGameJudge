@@ -218,7 +218,6 @@ function shellModelFor(state: AvalonState, viewer: Viewer, seatedSeat = 2) {
   const isLobby = state.phase.kind === 'lobby';
   const base: AvalonRoomShellModelInput = {
     roomCode: '1234',
-    pendingActionKey: null,
     capabilities: capabilities(),
     onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),

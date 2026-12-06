@@ -73,8 +73,6 @@ function menuOf(
   },
 ) {
   const base = {
-    isSubmitting: false,
-    pendingActionKey: null,
     playerActions: { message: null, progress: null, actions: [], group: null },
     hostManagement: null,
     directory: { main: [], guide: GUIDE, manual: [], openConfiguration: null },
@@ -86,8 +84,6 @@ function menuOf(
     phase: 'playing',
     stepId: null,
     isHidden: zone.isHidden,
-    isSubmitting: base.isSubmitting,
-    pendingActionKey: base.pendingActionKey,
     playerActions: base.playerActions,
     hostManagement: base.hostManagement,
     interaction: zone.interaction,

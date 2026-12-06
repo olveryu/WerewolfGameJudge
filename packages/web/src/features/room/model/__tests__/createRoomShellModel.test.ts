@@ -69,8 +69,6 @@ function input(
   return {
     roomCode: '1234',
     gameType: 'werewolf',
-    isSubmitting: false,
-    pendingActionKey: null,
     viewer,
     phase: 'lobby',
     step: null,

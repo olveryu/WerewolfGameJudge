@@ -17,6 +17,7 @@ import {
   type RoomActionKind,
   type RoomActionState,
   type RoomHostAction,
+  viewActionState,
 } from './RoomAction';
 import type { RoomHostMove, RoomHostTask, RoomHostTaskStep } from './RoomHostManagement';
 
@@ -71,7 +72,7 @@ function buildAction(
           ...input.flight,
           whenIdle: blocked ?? { kind: 'ready', onPress: input.onPress },
         })
-      : (blocked ?? { kind: 'ready', onPress: input.onPress });
+      : (blocked ?? viewActionState(input.onPress));
   return {
     key,
     label,
@@ -102,7 +103,7 @@ export function buildEnabledHostAction(
   descriptor: RoomHostActionDescriptor,
   onPress: () => void,
 ): RoomHostAction {
-  return { ...descriptor, state: { kind: 'ready', onPress } };
+  return { ...descriptor, state: viewActionState(onPress) };
 }
 
 /**

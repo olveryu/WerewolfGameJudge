@@ -175,8 +175,6 @@ export function useToolboxRoomState(
   const shellModel = createToolboxRoomShellModel({
     view: state,
     roomCode: room.roomCode,
-    isSubmitting,
-    pendingActionKey,
     capabilities,
     onBack: back,
     onTitlePress: titleActions.handleTitlePress,

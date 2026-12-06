@@ -175,8 +175,6 @@ export function useDrawGuessRoomState({
     });
 
   const shellModel: RoomShellModel = createDrawGuessRoomShellModel({
-    isSubmitting,
-    pendingActionKey,
     roomCode: room.roomCode,
     viewer,
     capabilities,

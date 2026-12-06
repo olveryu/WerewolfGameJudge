@@ -59,7 +59,11 @@ import {
   viewedProgressReason,
 } from '@/features/room/model/hostManagementActions';
 import { type NightStepProgress, resolveStepProgress } from '@/features/room/model/nightProgress';
-import type { RoomHostAction, RoomPlayerAction } from '@/features/room/model/RoomAction';
+import {
+  resolveHeldOpenerState,
+  type RoomHostAction,
+  type RoomPlayerAction,
+} from '@/features/room/model/RoomAction';
 import type { RoomCapabilities, RoomProfileTarget } from '@/features/room/model/RoomCapabilities';
 import type { RoomHostManagementModel } from '@/features/room/model/RoomHostManagement';
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
@@ -523,7 +527,8 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
       audience: 'participant',
       category: 'player',
       standing: 'available',
-      state: { kind: 'ready', onPress: input.onEarlyStrikePress },
+      // Opens the strike pick, confirmed in the action zone: held while any room command runs.
+      state: resolveHeldOpenerState(input.isSubmitting, input.onEarlyStrikePress),
       testID: TESTIDS.avalonEarlyStrike,
     });
   }
@@ -538,50 +543,30 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
       if (instruction.isLeader) {
         if (!preselected) {
           message = `请点击「预选队伍」。需要 ${instruction.requiredSize} 名队员，确认后全房可见`;
-          if (!input.isSubmitting) {
-            primary.push({
-              key: 'preselectTeam',
-              label: '预选队伍',
-              audience: 'participant',
-              category: 'player',
-              standing: 'awaited',
-              state: { kind: 'ready', onPress: input.onPreselectTeamPress },
-              testID: TESTIDS.avalonNominatePreselect,
-            });
-          } else {
-            primary.push({
-              key: 'preselectTeam',
-              label: '预选队伍',
-              audience: 'participant',
-              category: 'player',
-              standing: 'awaited',
-              state: { kind: 'busy' },
-              testID: TESTIDS.avalonNominatePreselect,
-            });
-          }
+          primary.push({
+            key: 'preselectTeam',
+            label: '预选队伍',
+            audience: 'participant',
+            category: 'player',
+            standing: 'awaited',
+            // Opens the team picker, whose confirmation submits the team: held while any room
+            // command runs.
+            state: resolveHeldOpenerState(input.isSubmitting, input.onPreselectTeamPress),
+            testID: TESTIDS.avalonNominatePreselect,
+          });
         } else {
           message = '请点击「最终队伍」。可调整预选的队伍';
-          if (!input.isSubmitting) {
-            primary.push({
-              key: 'proposeTeam',
-              label: '最终队伍',
-              audience: 'participant',
-              category: 'player',
-              standing: 'awaited',
-              state: { kind: 'ready', onPress: input.onProposeTeamPress },
-              testID: TESTIDS.avalonNominateSubmit,
-            });
-          } else {
-            primary.push({
-              key: 'proposeTeam',
-              label: '最终队伍',
-              audience: 'participant',
-              category: 'player',
-              standing: 'awaited',
-              state: { kind: 'busy' },
-              testID: TESTIDS.avalonNominateSubmit,
-            });
-          }
+          primary.push({
+            key: 'proposeTeam',
+            label: '最终队伍',
+            audience: 'participant',
+            category: 'player',
+            standing: 'awaited',
+            // Opens the team picker, whose confirmation submits the team: held while any room
+            // command runs.
+            state: resolveHeldOpenerState(input.isSubmitting, input.onProposeTeamPress),
+            testID: TESTIDS.avalonNominateSubmit,
+          });
         }
       } else {
         message = preselected
@@ -599,7 +584,8 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
           audience: 'participant',
           category: 'player',
           standing: instruction.myBallot === null ? 'awaited' : 'available',
-          state: { kind: 'ready', onPress: input.onOpenVotePress },
+          // Opens the ballot, whose keys submit: held while any room command runs.
+          state: resolveHeldOpenerState(input.isSubmitting, input.onOpenVotePress),
           testID: TESTIDS.avalonVoteOpen,
         });
       }
@@ -634,7 +620,8 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
           audience: 'participant',
           category: 'player',
           standing: instruction.myPlay === null ? 'awaited' : 'available',
-          state: { kind: 'ready', onPress: input.onOpenQuestPress },
+          // Opens the quest cards, whose keys submit: held while any room command runs.
+          state: resolveHeldOpenerState(input.isSubmitting, input.onOpenQuestPress),
           testID: TESTIDS.avalonQuestOpen,
         });
       }

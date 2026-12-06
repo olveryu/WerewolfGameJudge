@@ -23,8 +23,16 @@ import { RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { createRoomShellModel } from '@/features/room/model/createRoomShellModel';
-import { buildStartGameAction, hostActionTask } from '@/features/room/model/hostManagementActions';
-import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
+import {
+  buildStartGameAction,
+  hostActionTask,
+  type RoomCommandFlight,
+} from '@/features/room/model/hostManagementActions';
+import {
+  resolveCommandActionState,
+  type RoomPlayerAction,
+  viewActionState,
+} from '@/features/room/model/RoomAction';
 import type { RoomRecord } from '@/features/room/model/RoomDirectory';
 import { buildGuideAction } from '@/features/room/model/roomGuideAction';
 import { ToolboxIdentitySetupDialog } from '@/games/toolbox/config/ToolboxIdentityEditor';
@@ -37,6 +45,9 @@ import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
 
 import type { PreviewPopulation } from './previewGames';
+
+/** The mock applies every change locally and at once: no room command is ever in flight. */
+const MOCK_IDLE_FLIGHT: RoomCommandFlight = { isSubmitting: false, pendingActionKey: null };
 
 interface MockProps {
   readonly room: RoomRecord<'toolbox'>;
@@ -189,7 +200,11 @@ function IndependentToolboxContent(
             category: 'player' as const,
             audience: 'anyone' as const,
             standing: 'available' as const,
-            state: { kind: 'ready' as const, onPress: () => changeSeat(me.id, !me.seated) },
+            state: resolveCommandActionState({
+              key: 'seat',
+              ...MOCK_IDLE_FLIGHT,
+              whenIdle: { kind: 'ready', onPress: () => changeSeat(me.id, !me.seated) },
+            }),
           },
         ]
       : []),
@@ -201,7 +216,7 @@ function IndependentToolboxContent(
             category: 'player' as const,
             audience: 'anyone' as const,
             standing: 'available' as const,
-            state: { kind: 'ready' as const, onPress: () => setDialog('dice') },
+            state: viewActionState(() => setDialog('dice')),
           },
         ]
       : []),
@@ -213,7 +228,7 @@ function IndependentToolboxContent(
             category: 'player' as const,
             audience: 'anyone' as const,
             standing: 'available' as const,
-            state: { kind: 'ready' as const, onPress: () => setDialog('viewIdentity') },
+            state: viewActionState(() => setDialog('viewIdentity')),
           },
         ]
       : []),
@@ -240,8 +255,7 @@ function IndependentToolboxContent(
                 onPress: startRound,
                 isEnabled: startReason === null,
                 disabledReason: startReason,
-                // The mock applies changes locally and at once: nothing is ever in flight.
-                flight: { isSubmitting: false, pendingActionKey: null },
+                flight: MOCK_IDLE_FLIGHT,
               }),
             ]
           : []),
@@ -258,7 +272,11 @@ function IndependentToolboxContent(
                   tone: 'danger' as const,
                   confirmLabel: '结束身份',
                 },
-                state: { kind: 'ready' as const, onPress: endRound },
+                state: resolveCommandActionState({
+                  key: 'endIdentity',
+                  ...MOCK_IDLE_FLIGHT,
+                  whenIdle: { kind: 'ready', onPress: endRound },
+                }),
               },
             ]
           : []),
@@ -267,7 +285,7 @@ function IndependentToolboxContent(
           label: '设置工具',
           category: 'host',
           icon: 'options-outline',
-          state: { kind: 'ready', onPress: () => setDialog('settings') },
+          state: viewActionState(() => setDialog('settings')),
         },
       ],
     }),

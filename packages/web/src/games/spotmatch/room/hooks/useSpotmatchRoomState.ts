@@ -150,8 +150,6 @@ export function useSpotmatchRoomState(
     });
 
   const shellModel: RoomShellModel = createSpotmatchRoomShellModel({
-    isSubmitting,
-    pendingActionKey,
     roomCode: room.roomCode,
     viewer,
     capabilities,

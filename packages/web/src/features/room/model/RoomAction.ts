@@ -44,6 +44,38 @@ export function resolveCommandActionState(input: {
   return { kind: 'ready', onPress: () => whenIdle.onPress(input.key) };
 }
 
+/*
+ * A room key's state comes from one of three declarations, so each key says what it is and the
+ * model is the only owner of the room's single flight (docs/room-action-zone-design.md §4.3):
+ * - `resolveCommandActionState`: the key submits a room command under its own key — busy while
+ *   that command runs, blocked while another does;
+ * - `resolveHeldOpenerState`: the key opens a surface whose own keys submit — held while any
+ *   command runs;
+ * - `viewActionState`: the key submits nothing — no command ever holds it.
+ * Production code never writes a bare `{ kind: 'ready' }` key state (ESLint
+ * ROOM_KEY_STATE_SELECTORS), so a command key cannot skip the flight by omission.
+ */
+
+/** The state of a key that submits nothing (it opens a dialog, a page or a panel): always ready. */
+export function viewActionState(onPress: () => void): RoomActionState {
+  return { kind: 'ready', onPress };
+}
+
+/**
+ * The state of a key that only opens a surface — it submits nothing under its own key, so it is
+ * never busy — and that its game holds while any room command runs (a private view whose
+ * acknowledgement is a command, a picker opened mid-step): blocked with the in-flight reason, else
+ * ready.
+ */
+export function resolveHeldOpenerState(
+  isSubmitting: boolean,
+  onPress: () => void,
+): RoomActionState {
+  return isSubmitting
+    ? { kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON }
+    : { kind: 'ready', onPress };
+}
+
 /**
  * A confirmation an action declares instead of presenting it. The surface that renders the action
  * decides how: the action zone asks in place, the menu asks in a dialog.

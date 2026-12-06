@@ -563,8 +563,6 @@ describe('createUndercoverRoomShellModel', () => {
     const onBotSeatLongPress = vi.fn();
     const model = createUndercoverRoomShellModel({
       roomCode: '1234',
-      isSubmitting: false,
-      pendingActionKey: null,
       viewer: { userId: 'host', isHost: true, seat: getUndercoverUserSeat(state, 'host') },
       capabilities,
       onBack: vi.fn<() => void>(),
@@ -586,6 +584,7 @@ describe('createUndercoverRoomShellModel', () => {
       profile: null,
       share,
       controls,
+      flight: IDLE_FLIGHT,
       review: null,
       release: vi.fn(),
     });
@@ -650,8 +649,6 @@ describe('createUndercoverRoomShellModel', () => {
     const state = createViewingState();
     const model = createUndercoverRoomShellModel({
       roomCode: '1234',
-      isSubmitting: false,
-      pendingActionKey: null,
       viewer: { userId: 'host', isHost: true, seat: getUndercoverUserSeat(state, 'host') },
       capabilities: createUndercoverRoomCapabilities({
         state,
@@ -699,6 +696,7 @@ describe('createUndercoverRoomShellModel', () => {
         shareImage: vi.fn(async () => undefined),
       },
       controls,
+      flight: IDLE_FLIGHT,
       review: null,
       release: vi.fn(),
     });

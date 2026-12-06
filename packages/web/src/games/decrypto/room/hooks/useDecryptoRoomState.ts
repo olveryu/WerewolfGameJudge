@@ -180,8 +180,6 @@ export function useDecryptoRoomState(
     onProfileLeaveSeat: profile.leaveSelf,
     share,
     isLobby,
-    isSubmitting,
-    pendingActionKey,
     buildHostManagement,
     releaseBot: bots.release,
     review: review.entry,

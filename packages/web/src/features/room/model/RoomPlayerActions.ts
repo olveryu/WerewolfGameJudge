@@ -2,6 +2,7 @@
 
 import type { NightStepProgress } from './nightProgress';
 import {
+  resolveHeldOpenerState,
   type RoomActionAudience,
   type RoomPlayerAction,
   type RoomPlayerActionGroup,
@@ -110,6 +111,11 @@ interface RoomPrivateViewSurface {
   readonly key: string;
   readonly audience: RoomActionAudience;
   readonly testID?: string;
+  /**
+   * Whether a room command is in flight: the view opens a surface whose acknowledgement may be a
+   * command, so it waits while one runs (`resolveHeldOpenerState`). False only for a view that
+   * opens a dialog submitting nothing.
+   */
   readonly isSubmitting: boolean;
   /**
    * `awaited` while the game waits for the viewer to look (the viewing stage); `emphasized` for a
@@ -145,8 +151,7 @@ export function buildPrivateViewButton(
     standing: surface.standing,
     ...(surface.testID !== undefined ? { testID: surface.testID } : {}),
   } as const;
-  if (surface.isSubmitting) return { ...base, state: { kind: 'blocked', reason: null } };
-  return { ...base, state: { kind: 'ready', onPress: action.onPress } };
+  return { ...base, state: resolveHeldOpenerState(surface.isSubmitting, action.onPress) };
 }
 
 /**

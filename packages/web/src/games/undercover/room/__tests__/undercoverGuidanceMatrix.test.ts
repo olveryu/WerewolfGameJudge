@@ -200,8 +200,6 @@ function bottomMessage(state: UndercoverState, audience: RoomViewerAudience): st
       gameType: 'undercover',
       phase: state.phase,
       step: null,
-      isSubmitting: false,
-      pendingActionKey: null,
       playerActions,
       hostManagement: null,
     },

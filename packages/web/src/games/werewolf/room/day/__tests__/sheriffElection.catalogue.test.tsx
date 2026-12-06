@@ -409,8 +409,6 @@ function observe(state: GameState, moment: string, seat: number | null): Sightin
       phase: model.view.phase,
       stepId: null,
       isHidden: false,
-      isSubmitting: false,
-      pendingActionKey: null,
       playerActions: dock,
       hostManagement: null,
       interaction: null,

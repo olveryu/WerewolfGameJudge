@@ -1,6 +1,7 @@
 import { viewerFor } from '@/test-utils/roomViewer';
 import { TESTIDS } from '@/testids';
 
+import { COMMAND_IN_FLIGHT_REASON } from '../RoomAction';
 import {
   buildEndedWaitingMessage,
   buildLobbyHostStartMessage,
@@ -201,6 +202,6 @@ describe('resolveViewIdentityAction / buildViewIdentityButton', () => {
       cellLabel: '查看身份',
       cellDetail: null,
     });
-    expect(button.state).toEqual({ kind: 'blocked', reason: null });
+    expect(button.state).toEqual({ kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON });
   });
 });

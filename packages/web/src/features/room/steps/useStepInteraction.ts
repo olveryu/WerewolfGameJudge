@@ -18,7 +18,10 @@ import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
 import { commandKeyPress } from '@/features/room/model/commandKeyPress';
 import type { NightStepProgress } from '@/features/room/model/nightProgress';
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
-import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
+import {
+  COMMAND_IN_FLIGHT_REASON,
+  resolveCommandActionState,
+} from '@/features/room/model/RoomAction';
 import type { RoomStepHeading, RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
 import { AUDIO_WAITING_LABEL } from '@/features/room/model/RoomPlayerActions';
 import { TESTIDS } from '@/testids';
@@ -235,7 +238,8 @@ export function useStepInteraction(input: UseStepInteractionInput): StepInteract
   const actions = projectActions({
     actions: listZoneActions(presentation, soleSeatAction),
     isSuspended,
-    hasPendingCommand,
+    submission,
+    hasPendingDurable,
     onPress: handleActionPress,
   });
   return {
@@ -759,10 +763,17 @@ const STANDING_OF_STANCE = {
   decline: 'decline',
 } as const satisfies Record<PresentedAction['stance'], RoomPlayerAction['standing']>;
 
+/**
+ * A step key opens its question, picker or seat selection; the command that answers it is submitted
+ * under the step action's key, so the key reads the room's flight under that key: busy while its
+ * own command runs, blocked while another does (`resolveCommandActionState`). A durable command
+ * still awaiting the server holds every step key, as does the narration.
+ */
 function projectActions(input: {
   readonly actions: readonly PresentedAction[];
   readonly isSuspended: boolean;
-  readonly hasPendingCommand: boolean;
+  readonly submission: UseStepInteractionInput['submission'];
+  readonly hasPendingDurable: boolean;
   readonly onPress: (action: PresentedAction) => void;
 }): readonly RoomPlayerAction[] {
   return input.actions.map((action) => {
@@ -770,7 +781,7 @@ function projectActions(input: {
       action.availability.kind === 'unavailable' ? action.availability.reason : null;
     const reason = input.isSuspended
       ? AUDIO_WAITING_LABEL
-      : input.hasPendingCommand
+      : input.hasPendingDurable
         ? COMMAND_IN_FLIGHT_REASON
         : unavailableReason;
     return {
@@ -782,10 +793,14 @@ function projectActions(input: {
       opensDialog: action.kind === 'pickCard',
       standing: STANDING_OF_STANCE[action.stance],
       testID: TESTIDS.stepInteractionButton(action.key),
-      state:
-        reason === null
-          ? { kind: 'ready', onPress: () => input.onPress(action) }
-          : { kind: 'blocked', reason },
+      state: resolveCommandActionState({
+        key: action.key,
+        ...input.submission,
+        whenIdle:
+          reason === null
+            ? { kind: 'ready', onPress: () => input.onPress(action) }
+            : { kind: 'blocked', reason },
+      }),
     };
   });
 }

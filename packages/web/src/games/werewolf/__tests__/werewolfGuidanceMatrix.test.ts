@@ -137,6 +137,7 @@ function bottomFor(status: GameStatus, audience: RoomViewerAudience): { message:
     isHost: viewer.isHost,
     effectiveSeat: viewer.seat,
     isAudioPlaying: false,
+    isSubmitting: false,
     review,
     onViewRole: vi.fn(),
     onPersonalView: vi.fn(),

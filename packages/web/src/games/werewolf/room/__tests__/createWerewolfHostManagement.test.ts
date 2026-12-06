@@ -6,7 +6,14 @@ import {
 } from '@/features/room/model/hostManagementActions';
 import { resolveHostTaskView } from '@/features/room/model/resolveHostTaskView';
 import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
+import {
+  buildRoomActionZone,
+  listRoomZoneKeyIds,
+  type RoomActionZoneInput,
+} from '@/features/room/model/RoomActionZone';
 import type { RoomCapability } from '@/features/room/model/RoomCapabilities';
+import { buildGuideAction } from '@/features/room/model/roomGuideAction';
+import { buildRoomMenu } from '@/features/room/model/RoomMenu';
 import { createWerewolfHostManagement } from '@/games/werewolf/room/createWerewolfHostManagement';
 import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
 import {
@@ -984,5 +991,126 @@ describe('createWerewolfHostManagement', () => {
         state: { kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON },
       });
     });
+  });
+});
+
+describe('the last-night keys where the host sees them (action zone, lookup bar, menu)', () => {
+  const OTHER_FLIGHT: RoomCommandFlight = { isSubmitting: true, pendingActionKey: 'other' };
+
+  /** The zone and the menu the shell builds from this host model, with no interaction open. */
+  function surfacesOf(model: ReturnType<typeof createWerewolfHostManagement>) {
+    const zoneInput: RoomActionZoneInput = {
+      gameType: 'werewolf',
+      phase: GameStatus.Day,
+      stepId: null,
+      isHidden: false,
+      playerActions: { message: null, progress: null, actions: [], group: null },
+      hostManagement: model,
+      interaction: null,
+      step: null,
+      seatHint: null,
+      guide: null,
+    };
+    const zone = buildRoomActionZone(zoneInput);
+    const menu = buildRoomMenu({
+      playerActions: zoneInput.playerActions,
+      hostManagement: model,
+      directory: {
+        main: [],
+        guide: buildGuideAction({ testID: 'guide', onPress: vi.fn() }),
+        manual: [],
+        openConfiguration: null,
+      },
+      share: { isAllowed: false, reason: null },
+      zoneKeyIds: listRoomZoneKeyIds(zoneInput),
+    });
+    const keys = [
+      ...(zone.kind === 'choices' ? zone.sections.flatMap((section) => section.keys) : []),
+      ...(zone.kind === 'absent' ? [] : zone.lookups),
+      ...menu.sections.flatMap((section) => section.groups.flatMap((group) => group.rows)),
+    ];
+    return keys;
+  }
+
+  function lastNightKeys(model: ReturnType<typeof createWerewolfHostManagement>) {
+    return surfacesOf(model).filter((key) => key.id === 'host:last-night-info');
+  }
+
+  it('lets a confirmed 昨夜信息 be pressed while another room command is in flight', () => {
+    const onLastNightInfo = vi.fn();
+    const model = createWerewolfHostManagement(
+      createInput({
+        roomStatus: GameStatus.Day,
+        panelFlow: { lastNightInfoConfirmed: true },
+        flight: OTHER_FLIGHT,
+        onLastNightInfo,
+      }),
+    );
+    const keys = lastNightKeys(model);
+    expect(keys.length).toBeGreaterThan(0);
+    for (const key of keys) {
+      if (key.state.kind !== 'ready')
+        throw new Error(`Expected a pressable key, got ${key.state.kind}`);
+      key.state.onPress();
+    }
+    expect(onLastNightInfo).toHaveBeenCalledTimes(keys.length);
+    // The restart command in the same room is held: the flight still reaches command keys.
+    expect(surfacesOf(model).find((key) => key.id === 'host:restart')?.state).toEqual({
+      kind: 'blocked',
+      reason: COMMAND_IN_FLIGHT_REASON,
+    });
+  });
+
+  it('holds an unconfirmed 昨夜信息 while another room command is in flight', () => {
+    const keys = lastNightKeys(
+      createWerewolfHostManagement(
+        createInput({ roomStatus: GameStatus.Day, flight: OTHER_FLIGHT }),
+      ),
+    );
+    expect(keys.length).toBeGreaterThan(0);
+    for (const key of keys) {
+      expect(key.state).toEqual({ kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON });
+    }
+  });
+});
+
+describe('查看昨夜死讯 before the night is confirmed', () => {
+  function deathsKey(flight: RoomCommandFlight, lastNightInfoConfirmed = false) {
+    const action = createWerewolfHostManagement(
+      createInput({
+        roomStatus: GameStatus.Day,
+        panelFlow: { lastNightInfoConfirmed },
+        flight,
+        // A later announcement makes 昨夜信息 a group, whose death key stands on its own.
+        announcements: [
+          {
+            key: 'crow',
+            title: '乌鸦信息',
+            timing: 'exileVote' as const,
+            timingLabel: '放逐投票时公布',
+            message: '昨夜没有诅咒',
+          },
+        ],
+      }),
+    ).actions.find((entry) => entry.key === 'last-night-deaths');
+    if (action === undefined) throw new Error('Expected the 查看昨夜死讯 key');
+    return action;
+  }
+
+  it('is a command key: busy while its own acknowledgement runs, held while another runs', () => {
+    expect(deathsKey({ isSubmitting: true, pendingActionKey: 'last-night-deaths' }).state).toEqual({
+      kind: 'busy',
+    });
+    expect(deathsKey({ isSubmitting: true, pendingActionKey: 'other' }).state).toEqual({
+      kind: 'blocked',
+      reason: COMMAND_IN_FLIGHT_REASON,
+    });
+    expect(deathsKey(IDLE_FLIGHT).state.kind).toBe('ready');
+  });
+
+  it('is a plain view key once confirmed: another command in flight does not hold it', () => {
+    expect(deathsKey({ isSubmitting: true, pendingActionKey: 'other' }, true).state.kind).toBe(
+      'ready',
+    );
   });
 });

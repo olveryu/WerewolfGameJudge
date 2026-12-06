@@ -147,8 +147,7 @@ export function useUndercoverRoomState({
   });
   const roleCounts = getUndercoverRoleCounts(state.config.numberOfPlayers, state.config.hasBlank);
   const shellModel: RoomShellModel = createUndercoverRoomShellModel({
-    isSubmitting,
-    pendingActionKey,
+    flight: { isSubmitting, pendingActionKey },
     roomCode: room.roomCode,
     viewer,
     capabilities,

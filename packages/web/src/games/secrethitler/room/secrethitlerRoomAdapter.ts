@@ -47,7 +47,11 @@ import {
   seatShortageReason,
   viewedProgressReason,
 } from '@/features/room/model/hostManagementActions';
-import type { RoomHostAction, RoomPlayerAction } from '@/features/room/model/RoomAction';
+import {
+  resolveHeldOpenerState,
+  type RoomHostAction,
+  type RoomPlayerAction,
+} from '@/features/room/model/RoomAction';
 import type { RoomCapabilities, RoomProfileTarget } from '@/features/room/model/RoomCapabilities';
 import type { RoomHostManagementModel } from '@/features/room/model/RoomHostManagement';
 import {
@@ -414,9 +418,8 @@ export function createSecrethitlerRoomShellModel(
           audience: 'participant',
           category: 'player',
           standing: state.phase.kind !== 'voting' || view.myVote === null ? 'awaited' : 'available',
-          state: input.isSubmitting
-            ? { kind: 'blocked', reason: '正在提交' }
-            : { kind: 'ready', onPress: input.openAction },
+          // Opens the action sheet, whose keys submit: held while any room command runs.
+          state: resolveHeldOpenerState(input.isSubmitting, input.openAction),
           ...(state.phase.kind === 'executive' && state.phase.power === 'policyPeek'
             ? { confirmation: { title: '查看政策预览？', confirmLabel: '查看' } }
             : {}),

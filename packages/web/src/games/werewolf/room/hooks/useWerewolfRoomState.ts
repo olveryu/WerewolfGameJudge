@@ -410,6 +410,7 @@ export function useWerewolfRoomState(
     isHost,
     effectiveSeat,
     isAudioPlaying: state.isAudioPlaying,
+    isSubmitting: isActionSubmitting,
     review: review.entry,
     onViewRole: roleViewing.open,
     onPersonalView: modals.showPersonalView,

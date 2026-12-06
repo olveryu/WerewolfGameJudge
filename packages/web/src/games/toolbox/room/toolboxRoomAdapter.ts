@@ -27,6 +27,7 @@ import {
   resolveCommandActionState,
   type RoomHostAction,
   type RoomPlayerAction,
+  viewActionState,
 } from '@/features/room/model/RoomAction';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
 import type { RoomHostManagementModel } from '@/features/room/model/RoomHostManagement';
@@ -140,7 +141,7 @@ function createParticipantToolActions(
       icon: 'game-controller-outline',
       opensDialog: true,
       standing: 'available',
-      state: { kind: 'ready', onPress: () => openDialog('dice') },
+      state: viewActionState(() => openDialog('dice')),
     });
   if (view.phase.kind === 'active' && view.phase.participation.kind === 'participant')
     // 抽到的牌就是参与者的身份（「我的身份」）：同一个身份构造函数，住查阅栏的身份位。
@@ -289,8 +290,6 @@ const NO_SEATS: RoomSeatDataSource = {
 export interface ToolboxRoomShellModelInput extends Pick<
   RoomShellModelInput,
   | 'roomCode'
-  | 'isSubmitting'
-  | 'pendingActionKey'
   | 'capabilities'
   | 'onBack'
   | 'onTitlePress'
@@ -318,8 +317,6 @@ export function createToolboxRoomShellModel(input: ToolboxRoomShellModelInput): 
     phase: input.view.phase.kind,
     step: null,
     isAudioPlaying: false,
-    isSubmitting: input.isSubmitting,
-    pendingActionKey: input.pendingActionKey,
     capabilities: input.capabilities,
     onBack: input.onBack,
     onTitlePress: input.onTitlePress,

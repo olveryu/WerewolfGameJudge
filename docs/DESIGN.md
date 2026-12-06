@@ -440,7 +440,11 @@ Every press on a page is drawn by the shared key family; the page never restarts
 label, press)`, `keys.form(...)` for a form; a dialog's `DialogKeys` row is one), and the room's
   single-flight submission for room commands (`commandKeyPress(screen, actionKey, press)`, the
   submit carrying the same `actionKey`; a host or zone action reads it as a `RoomCommandFlight`: its
-  own command busy, another blocked). A third owner exists only where a press starts no promise but
+  own command busy, another blocked). The room model is the flight's only owner: every room key
+  takes its state from `resolveCommandActionState` (it submits), `resolveHeldOpenerState` (it opens
+  a surface whose keys submit, held while a command runs) or `viewActionState` (it submits
+  nothing), and the action zone, lookup bar and menu draw that state as given; ESLint rejects a
+  bare `{ kind: 'ready' }` key state in production code. A third owner exists only where a press starts no promise but
   a query transition: admin `CursorPager` remembers the pressed key and reads in-flight from the
   query (`paging`, its placeholder data). Inside a group, `keys.step(onClick)` is a key that starts
   no work (opens a step, closes) yet waits for the group; in the room, where a key reads the
