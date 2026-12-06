@@ -99,9 +99,10 @@ export const VENDORED_SKILL_DIRS = ['.agents/skills/modern-web-guidance/'];
 // literals such as a `compatibility_date` value stay allowed. Workflow
 // instructions in the present tense ("ask the user to confirm", "once
 // the user confirms") do not match. The English decision verbs match in
-// the past and present-perfect tenses; Chinese remarks match only a
-// decision or speech verb anchored by a colon, a quotation mark, or a
-// completed-action particle, so labels that start with the word for
+// the past and present-perfect tenses. Chinese remarks match a decision
+// or speech verb anchored by a colon, a quotation mark, or a
+// completed-action particle; a colon followed directly by a quotation
+// mark; or a ruling verb on its own. Labels that start with the word for
 // "user" (a user-name field, a regular-user role) stay allowed. UI prose
 // that uses those verbs in the past tense also matches; describe UI
 // behaviour in the present tense instead.
