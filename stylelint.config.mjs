@@ -155,12 +155,16 @@ const valueReadRule = ({ exempt = [] } = {}) => {
  * padding or height would win or lose on stylesheet order. A header rule sets inline padding only.
  */
 const HEADER_CLASSES = ['screen-header', 'room-header'];
+/** A header class in a selector's subject compound (not an ancestor, not a pseudo-element). */
+const HEADER_SUBJECT = `(^|,)[^,]*\\.(${HEADER_CLASSES.join('|')})(?![\\w-])(?![^\\s>+~,]*::)[^\\s>+~,]*\\s*(,|$)`;
+/** Block padding, a height of its own, or a box model that moves the inset outside the band. */
 const HEADER_BLOCK_PROPS = [
   'padding',
   'padding-top',
   'padding-bottom',
   '/^padding-block/',
-  '/^(min-|max-)?(height|block-size)$/',
+  HEADER_SIZE_PROPS,
+  'box-sizing',
 ];
 const SHAPING = ['/radius$/', 'corner-shape', 'clip-path', '/^mask/', 'all'];
 /**
@@ -266,6 +270,15 @@ const sharedComponentRule = (ownedNames, { reset = false, fieldOwner = false } =
  */
 const classSelector = (names) =>
   `/(?<!:not\\()\\.(${names.join('|')})(?![\\w-])(?!:not\\(\\.avatar-concentric\\))(?![^,]*::)/`;
+/** Any avatar class the shape lists name, as a lookahead body (the `classSelector` pattern). */
+const AVATAR_SELECTOR = classSelector([
+  AVATAR_NAMED,
+  ...AVATAR_HOSTS_AND_STAGES,
+  ...AVATAR_CONCENTRIC_BOXES,
+]).slice(1, -1);
+/** A Stylelint property list entry: a plain name or a `/regex/` string. */
+const matchesProperty = (entry, property) =>
+  entry.startsWith('/') ? new RegExp(entry.slice(1, -1)).test(property) : entry === property;
 
 export default {
   ignoreFiles: ['**/dist/**'],
@@ -354,15 +367,19 @@ export default {
     ],
     'rule-selector-property-disallowed-list': [
       {
+        // Stylelint applies the first key a selector matches, so one that names both a header
+        // and an avatar class is checked against both lists here, ahead of either alone.
+        [`/(?=${HEADER_SUBJECT})(?=.*?${AVATAR_SELECTOR})/`]: [...SHAPING, ...HEADER_BLOCK_PROPS],
         [classSelector([AVATAR_NAMED])]: SHAPING,
         [classSelector(AVATAR_HOSTS_AND_STAGES)]: SHAPING,
         [classSelector(AVATAR_CONCENTRIC_BOXES)]: SHAPING,
         [KEYFRAME_SELECTOR]: SHAPING,
-        [classSelector(HEADER_CLASSES)]: HEADER_BLOCK_PROPS,
+        [`/${HEADER_SUBJECT}/`]: HEADER_BLOCK_PROPS,
       },
       {
+        // The two lists share no property, so the property names the rule it broke.
         message: (selector, property) =>
-          HEADER_CLASSES.some((name) => new RegExp(`\\.${name}(?![\\w-])`).test(selector))
+          HEADER_BLOCK_PROPS.some((prop) => matchesProperty(prop, property))
             ? `"${selector} { ${property} }": a page header takes its height and top inset from the page-header-band class (HeaderSurface.css) and sets only padding-inline itself.`
             : `"${selector} { ${property} }": the avatar shape has one source: Avatar sets its corners, hosts cut nothing, boxes add the avatar-concentric class, and no keyframe animates corners, clip-path or masks (an animation outranks every declaration).`,
       },

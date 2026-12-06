@@ -23,6 +23,15 @@ async function rulesBrokenBy(file: string, code: string): Promise<string[]> {
   return results.flatMap((result) => result.warnings.map((warning) => warning.rule));
 }
 
+async function messagesFrom(file: string, code: string): Promise<string[]> {
+  const { results } = await stylelint.lint({
+    code,
+    codeFilename: join(REPO_ROOT, file),
+    configFile: join(REPO_ROOT, 'stylelint.config.mjs'),
+  });
+  return results.flatMap((result) => result.warnings.map((warning) => warning.text));
+}
+
 describe('theme tokens', () => {
   it('gives every corner purpose one step of the raw scale', () => {
     const purposes = {
@@ -164,6 +173,7 @@ describe('theme tokens', () => {
           'padding-top: 0',
           'padding-block: 0',
           'min-height: 0',
+          'box-sizing: content-box',
         ]) {
           expect(await rulesBrokenBy(sheet, `.${header} { ${block}; }\n`), block).toEqual([
             'rule-selector-property-disallowed-list',
@@ -173,6 +183,25 @@ describe('theme tokens', () => {
           await rulesBrokenBy(sheet, `.${header} { padding-inline: var(--space-small); }\n`),
         ).toEqual([]);
         expect(await rulesBrokenBy(sheet, `.${header}-title { padding: 0; }\n`)).toEqual([]);
+      }
+      // The header rule binds the header itself, not a child inside it.
+      const room = 'packages/web/src/features/room/components/RoomShell.css';
+      expect(
+        await rulesBrokenBy(room, '.room-header > .room-header-side { height: 0; }\n'),
+      ).toEqual([]);
+      // One selector naming a header and an avatar answers to both lists, and the message names
+      // the rule the property broke, not whichever class the selector happens to contain.
+      const header = 'page-header-band class';
+      const avatar = 'the avatar shape has one source';
+      for (const [code, message] of [
+        ['.screen-header, .profile-avatar { padding: 0; }', header],
+        ['.screen-header, .profile-avatar { border-radius: 0; }', avatar],
+        ['.room-header .account-entry-avatar { border-radius: 0; }', avatar],
+      ]) {
+        const messages = (await messagesFrom(room, `${code}\n`)).filter(
+          (text) => text.includes(header) || text.includes(avatar),
+        );
+        expect(messages, code).toEqual([expect.stringContaining(message)]);
       }
     },
   );
