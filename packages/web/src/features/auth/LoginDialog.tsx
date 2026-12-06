@@ -73,7 +73,8 @@ export function LoginDialog() {
       actions={{ kind: 'form' }}
     >
       {pending && (
-        <LoginFlow key={pending.request.title} request={pending.request} settle={pending.settle} />
+        // Keyed by the request, not its wording: a superseding request starts its own flow.
+        <LoginFlow key={pending.id} request={pending.request} settle={pending.settle} />
       )}
     </DecisionDialog>
   );
