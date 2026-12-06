@@ -43,7 +43,7 @@ export const SECRETHITLER_CONFIG_SCHEMA: GameConfigSchema<SecrethitlerConfig> = 
     numberOfPlayers: {
       kind: 'count',
       label: '玩家人数',
-      hint: '开局要求坐满全部座位（可填充机器人）。',
+      hint: '开局要求坐满全部座位。',
       min: SECRETHITLER_MIN_PLAYERS,
       max: SECRETHITLER_MAX_PLAYERS,
     },

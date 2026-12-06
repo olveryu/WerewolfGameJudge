@@ -214,7 +214,7 @@ export function PlayerProfileCard({
           <progress className="profile-xp-bar" value={progress} max={1} />
         </div>
         <dl className="profile-stats" data-game-scope={model.gameDetails !== null}>
-          <div className="profile-stat">
+          <div className="profile-stat" data-stat="games">
             <dd>{model.gameDetails === null ? profile.gamesPlayed : (gameCount ?? '—')}</dd>
             <dt>{model.gameDetails?.countLabel ?? '总局数'}</dt>
           </div>

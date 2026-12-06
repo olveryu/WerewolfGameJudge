@@ -28,10 +28,6 @@
   min-width: var(--size-min-touch-target);
   cursor: pointer;
 }
-.admin-submission-empty {
-  padding: var(--space-xxlarge) var(--space-large);
-  text-align: center;
-}
 .admin-submission-form {
   display: grid;
   gap: var(--space-medium);
