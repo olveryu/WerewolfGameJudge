@@ -41,7 +41,8 @@ export default defineConfig({
       // distance passes `threshold`, whose default (0.2 in YIQ space) let a whole grid of faint
       // rarity tints change unseen (8 avatars mythic → 71 753 changed pixels, none above 0.2,
       // after PR #570). The same comparator also decides when an update run's page is stable
-      // (two equal consecutive shots), so 0 keeps a still-changing frame out of a baseline.
+      // (two equal consecutive shots), so 0 also stops a frame that still differs by a faint
+      // colour from passing as stable.
       // Not covered: the comparator always skips pixels it classifies as anti-aliasing, with no
       // public option to count them, so a change confined to shape edges can still pass.
       maxDiffPixels: 0,
