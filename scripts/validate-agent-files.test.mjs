@@ -500,6 +500,27 @@ test('provenance phrasing: a four-space indented backtick run does not open a fe
   );
 });
 
+test('provenance phrasing: per-user hands off only what user-decision and user-ruling report', () => {
+  const ids = (text) => findProvenancePhrasing(text).map((hit) => hit.id);
+  const cases = [
+    ['Seats are square per user ruling.', ['user-ruling']],
+    ['Per the user requested layout.', ['user-decision']],
+    ['per user has approved the layout', ['user-decision']],
+    ['per users chose', ['user-decision']],
+    ['Seats are square per users ruling.', ['per-user']],
+    ['Per the users ruling, seats are square.', ['per-user']],
+    ['per user  ruling', ['per-user']],
+    ['per user\tsaid', ['per-user']],
+    ['per user\u3000said', ['per-user']],
+    ['per users  approved', ['per-user']],
+    ['per the user chosen layout', ['per-user']],
+    ["per the user's request", ['per-user']],
+  ];
+  for (const [text, expected] of cases) {
+    assert.deepEqual(ids(text), expected, text);
+  }
+});
+
 test('provenance phrasing: every English decision verb matches in both tenses', async () => {
   const { EN_DECISION_VERBS } = await import('./validate-agent-files.mjs');
   const hasDecision = (text) =>

@@ -184,14 +184,15 @@ export const EN_DECISION_VERBS = [
 const enForms = (index) =>
   EN_DECISION_VERBS.map((verb) => (Array.isArray(verb) ? verb[index] : verb)).join('|');
 const EN_PAST = enForms(0);
-const EN_DECISION_PATTERN = new RegExp(
-  `\\busers? (?:(?:has|have|had)\\s+(?:now\\s+)?(?:explicitly\\s+)?(?:${enForms(1)})|${EN_PAST})\\b`,
-  'i',
-);
-// Each phrase reports under one id: "per user" followed by a ruling or a
-// decision verb is left to user-ruling or user-decision.
+// The user-decision and user-ruling phrases, written once. per-user skips
+// a "per user" that starts one of them, so each phrase reports under one
+// id and per-user hands off exactly what those two rules match.
+const USER_DECISION_PHRASE = `users? (?:(?:has|have|had)\\s+(?:now\\s+)?(?:explicitly\\s+)?(?:${enForms(1)})|${EN_PAST})\\b`;
+const USER_RULING_PHRASE = 'user rulings?\\b';
+const EN_DECISION_PATTERN = new RegExp(`\\b${USER_DECISION_PHRASE}`, 'i');
+const USER_RULING_PATTERN = new RegExp(`\\b${USER_RULING_PHRASE}`, 'i');
 const PER_USER_PATTERN = new RegExp(
-  `\\b(?:per (?:the )?users?(?!\\s+(?:rulings?|${EN_PAST})\\b)|at (?:the )?users?['’]s?\\s+(?:request|direction|insistence|suggestion|behest))\\b`,
+  `\\b(?:per (?:the )?(?!${USER_DECISION_PHRASE}|${USER_RULING_PHRASE})users?|at (?:the )?users?['’]s?\\s+(?:request|direction|insistence|suggestion|behest))\\b`,
   'i',
 );
 
@@ -208,7 +209,7 @@ const WRITTEN_DATE_PATTERN = new RegExp(
 export const PROVENANCE_PATTERNS = [
   {
     id: 'user-ruling',
-    pattern: /\buser rulings?\b/i,
+    pattern: USER_RULING_PATTERN,
     reason: 'records who decided the rule; state the rule itself',
   },
   {
