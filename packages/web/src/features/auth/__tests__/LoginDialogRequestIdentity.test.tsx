@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
 import { LoginDialog } from '@/features/auth/LoginDialog';
-import { requestLogin } from '@/features/auth/loginRequests';
+import { type LoginRequest, requestLogin } from '@/features/auth/loginRequests';
 
 vi.mock('@/contexts/AuthContext', () => ({
   useAuthContext: () => ({ user: null, loading: false, error: null }),
@@ -23,13 +23,10 @@ vi.mock('@/features/auth/authMutations', () => {
     useResetPassword: idle,
   };
 });
-vi.mock('@/components/AppToaster', () => ({
-  toast: { success: vi.fn(), notice: vi.fn(), info: vi.fn() },
-}));
 
 const controllers: AbortController[] = [];
 
-function openLogin(request: Parameters<typeof requestLogin>[0]) {
+function openLogin(request: LoginRequest) {
   const controller = new AbortController();
   controllers.push(controller);
   act(() => {
