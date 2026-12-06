@@ -242,14 +242,15 @@ export async function expectAvatarArtDecoded(page: Page, expectAvatars: boolean)
         return { src, image };
       }),
     ];
-    const pending = new Set(sources.map(({ src }) => src));
+    // Keyed by entry, not src: two avatars may share a source and must each be awaited.
+    const pending = new Set(sources);
     const broken: { src: string; error: string }[] = [];
-    for (const { src, image } of sources) {
-      image.decode().then(
-        () => pending.delete(src),
+    for (const entry of sources) {
+      entry.image.decode().then(
+        () => pending.delete(entry),
         (error: unknown) => {
-          broken.push({ src, error: String(error) });
-          pending.delete(src);
+          broken.push({ src: entry.src, error: String(error) });
+          pending.delete(entry);
         },
       );
     }
@@ -257,13 +258,26 @@ export async function expectAvatarArtDecoded(page: Page, expectAvatars: boolean)
   });
   try {
     await expect
-      .poll(() => art.evaluate(({ pending }) => [...pending]), {
-        message: `avatar artwork still decoding after ${AVATAR_SETTLE_TIMEOUT_MS} ms`,
-        timeout: AVATAR_SETTLE_TIMEOUT_MS,
-      })
+      .poll(
+        async () => {
+          const state = await art.evaluate(({ pending, broken }) => ({
+            pending: [...pending].map(({ src }) => src),
+            broken: [...broken],
+          }));
+          // Broken art fails at once, even while other art is still decoding: an error thrown in
+          // the poll callback is not retried.
+          expect(
+            state.broken satisfies readonly BrokenAvatarArt[],
+            'avatar artwork that did not decode',
+          ).toEqual([]);
+          return state.pending;
+        },
+        {
+          message: `avatar artwork still decoding after ${AVATAR_SETTLE_TIMEOUT_MS} ms`,
+          timeout: AVATAR_SETTLE_TIMEOUT_MS,
+        },
+      )
       .toEqual([]);
-    const broken: readonly BrokenAvatarArt[] = await art.evaluate(({ broken }) => broken);
-    expect(broken, 'avatar artwork that did not decode').toEqual([]);
   } finally {
     await art.dispose();
   }
