@@ -109,14 +109,15 @@ export const VENDORED_SKILL_DIRS = ['.agents/skills/modern-web-guidance/'];
 // "6th December 2026"), and as Chinese year-month-day dates.
 //
 // Chinese: the word for "user", optional whitespace, an optional 已 or
-// 已经 with optional whitespace after it, and then either a verb from ZH_REMARK_VERBS followed by a colon
-// (full- or half-width) or an opening quotation mark (「 or “), each with
-// optional whitespace before it, or directly by the completed-action
-// particle 了; or a verb from ZH_RULING_VERBS on its own, since those
-// verbs only ever record a decision. The word for "user" followed by a
-// colon and an opening quotation mark (whitespace allowed before and
-// after the colon) also matches. Labels and present-tense UI prose without those anchors
-// (a user-name field, a regular-user role, "the user requests a refund")
+// 已经 with optional whitespace after it, and then either a verb from
+// ZH_REMARK_VERBS followed by a colon (full- or half-width) or an opening
+// quotation mark (「 or “), each with optional whitespace before it, or
+// directly by the completed-action particle 了; or a verb from
+// ZH_RULING_VERBS on its own, since those verbs only ever record a
+// decision. The word for "user" followed by a colon and an opening
+// quotation mark (whitespace allowed before and after the colon) also
+// matches. Labels and present-tense UI prose without those anchors (a
+// user-name field, a regular-user role, "the user requests a refund")
 // stay allowed. UI prose that uses a remark verb with 了, or quotes a
 // button label right after one, also matches: describe UI behaviour
 // without 了 and put button labels in inline code.
@@ -188,7 +189,7 @@ const EN_DECISION_PATTERN = new RegExp(
   'i',
 );
 const PER_USER_PATTERN = new RegExp(
-  `\\b(?:per (?:the )?users?|as the users? (?:${EN_PAST})|at (?:the )?users?['’]s?\\s+(?:request|direction|insistence|suggestion|behest))\\b`,
+  `\\b(?:per (?:the )?users?|at (?:the )?users?['’]s?\\s+(?:request|direction|insistence|suggestion|behest))\\b`,
   'i',
 );
 
