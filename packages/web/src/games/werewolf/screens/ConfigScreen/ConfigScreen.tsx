@@ -149,10 +149,11 @@ export function ConfigScreen({
   );
   const reset = (
     <IconButton
-      label="重置配置"
+      label="清空角色"
+      variant="plain"
       icon={<IconTrashOutline aria-hidden />}
       onClick={state.handleClearSelection}
-      data-testid={TESTIDS.configOverflowReset}
+      data-testid={TESTIDS.configClearRoles}
     />
   );
 

@@ -41,7 +41,7 @@
 
 `src/components/Stepper.tsx`（`Stepper`）、`src/components/GameSettings.tsx`（`GameSettingsSwitch` / `GameSettingsDurationOptions`）+ `gameSettingsStyles` 正是狼人杀 `GameRulesScreen` 在用的控件。与狼人杀的体验差距不在单个控件，而在：
 
-- 没有 header 右上角重置按钮（狼人杀 `configOverflowReset`）
+- 没有 header 右上角的配置工具键（狼人杀只有清空全部角色的 `configClearRoles`「清空角色」，没有恢复默认）
 - 没有"记住上次配置"（狼人杀 `SettingsService.getRememberedWerewolfRules`）
 - 没有二次确认开关（狼人杀黑死病模式 `confirmOnEnable`）
 - 越界反馈用 alert 打断，而非禁用按钮 / 内联提示

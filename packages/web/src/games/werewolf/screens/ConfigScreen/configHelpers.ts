@@ -328,7 +328,7 @@ export const groupTemplatesByCategory = (
     if (data && data.length > 0) {
       sections.push({
         category,
-        title: `${TEMPLATE_CATEGORY_LABELS[category]} · ${data.length}`,
+        title: TEMPLATE_CATEGORY_LABELS[category],
         data,
       });
     }

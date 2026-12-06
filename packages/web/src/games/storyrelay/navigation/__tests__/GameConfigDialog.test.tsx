@@ -2,6 +2,7 @@ import {
   DEFAULT_STORY_RELAY_CONFIG,
   STORY_RELAY_CONFIG_SCHEMA,
   type StoryRelayCommand,
+  type StoryRelayConfig,
   storyRelayEngine,
   type StoryRelayState,
 } from '@game-judge/game-engine/games/storyrelay/public';
@@ -34,8 +35,8 @@ const ConfigScreen = createGameConfigDefiner<'storyrelay', StoryRelayState, Stor
   creationLabel: '创建房间',
 });
 
-function renderDialog() {
-  const state = storyRelayEngine.createInitialState(DEFAULT_STORY_RELAY_CONFIG, {
+function renderDialog(config: StoryRelayConfig) {
+  const state = storyRelayEngine.createInitialState(config, {
     roomCode: '2468',
     hostUserId: 'host',
     commandId: 'create',
@@ -63,18 +64,35 @@ function renderDialog() {
 }
 
 it('saves settings in the existing room and closes the dialog', async () => {
-  const { session, onClose } = renderDialog();
+  const { session, onClose } = renderDialog(DEFAULT_STORY_RELAY_CONFIG);
   fireEvent.click(screen.getByTestId(TESTIDS.gameConfigSubmit('storyrelay')));
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   expect(session.dispatch).toHaveBeenCalledOnce();
 });
 
 it('retains the dialog and prevents saving after host authority changes', () => {
-  const { session, state, onClose } = renderDialog();
+  const { session, state, onClose } = renderDialog(DEFAULT_STORY_RELAY_CONFIG);
   act(() => session.publishRoom(createRoomSnapshot({ ...state, hostUserId: 'other' }, 2)));
   expect(screen.getByRole('dialog', { name: '房间设置' })).toBeVisible();
   expect(screen.getByRole('status')).toHaveTextContent('房间状态或权限已变化');
   expect(screen.getByTestId(TESTIDS.gameConfigSubmit('storyrelay'))).toBeDisabled();
   expect(session.dispatch).not.toHaveBeenCalled();
   expect(onClose).not.toHaveBeenCalled();
+});
+
+it("restores the room's saved config from the shared 「重置配置」 key", () => {
+  const saved = DEFAULT_STORY_RELAY_CONFIG.numberOfPlayers + 2;
+  const { session } = renderDialog({ ...DEFAULT_STORY_RELAY_CONFIG, numberOfPlayers: saved });
+  const players = screen.getByTestId(TESTIDS.gameConfigField('storyrelay', 'numberOfPlayers'));
+  expect(players).toHaveValue(String(saved));
+  fireEvent.click(
+    screen.getByTestId(TESTIDS.gameConfigFieldIncrement('storyrelay', 'numberOfPlayers')),
+  );
+  fireEvent.change(players, { target: { value: '4' } });
+  expect(players).toHaveValue('4');
+  const reset = screen.getByTestId(TESTIDS.gameConfigReset('storyrelay'));
+  expect(reset).toHaveAccessibleName('重置配置');
+  fireEvent.click(reset);
+  expect(players).toHaveValue(String(saved));
+  expect(session.dispatch).not.toHaveBeenCalled();
 });
