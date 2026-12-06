@@ -49,6 +49,14 @@ export function IdentitySkillBox({
   if (fields.length === 0) {
     throw new Error('[FAIL-FAST] IdentitySkillBox: an identity shows at least one section');
   }
+  const labels = fields.map((field) => field.label);
+  if (new Set(labels).size !== labels.length) {
+    // A section is named by its heading (and keyed by it below); two equal headings on one card
+    // are broken copy, not something to render.
+    throw new Error(
+      `[FAIL-FAST] IdentitySkillBox: section headings must be distinct (got ${labels.join(', ')})`,
+    );
+  }
   return (
     <div className="identity-skill-box" data-entrance={playsEntrance ? 'play' : 'still'}>
       <div className="identity-skill-scroll" role="region" aria-label="角色说明" tabIndex={0}>
@@ -62,8 +70,9 @@ export function IdentitySkillBox({
           >
             <SkillHeading field={field} />
             <ul className="identity-skill-items" data-testid={field.contentTestID}>
-              {splitSkillItems(field.content).map((item) => (
-                <li key={item}>{item}</li>
+              {/* Items are a stateless split of one string, never reordered: the position is the key. */}
+              {splitSkillItems(field.content).map((item, itemIndex) => (
+                <li key={itemIndex}>{item}</li>
               ))}
             </ul>
           </div>

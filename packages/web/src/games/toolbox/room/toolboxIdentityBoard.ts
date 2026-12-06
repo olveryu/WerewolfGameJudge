@@ -54,7 +54,6 @@ export function toToolboxIdentityIntro(
         {
           label: '说明',
           content: definition.description === '' ? NO_DESCRIPTION : definition.description,
-          icon: 'information-circle-outline',
         },
       ],
     },
