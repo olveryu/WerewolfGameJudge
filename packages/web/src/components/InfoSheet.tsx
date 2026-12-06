@@ -44,7 +44,8 @@ export function InfoSheet({
     <BottomSheet
       open={open}
       title={title}
-      // This sheet's callers are not told how it was closed (BottomSheet's `via`).
+      // Called without BottomSheet's `via`: a caller's function with an optional parameter
+      // must not receive it.
       onClose={() => onClose()}
       onExitComplete={onExitComplete}
       height={height}
