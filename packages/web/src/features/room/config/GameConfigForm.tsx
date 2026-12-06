@@ -91,7 +91,12 @@ function FieldView({
         <GameSettingsSection>
           <Stepper
             label={spec.label}
-            entry={{ kind: 'text', value: draft ?? String(value), onChangeText: onDraftChange }}
+            entry={{
+              kind: 'text',
+              value: draft ?? String(value),
+              onChangeText: onDraftChange,
+              readOnly: false,
+            }}
             decrementKey={{
               loading: false,
               disabled: value <= spec.min,

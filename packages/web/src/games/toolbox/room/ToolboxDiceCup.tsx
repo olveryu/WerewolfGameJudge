@@ -154,8 +154,6 @@ export function ToolboxDiceDialog({
   const decrementKey = countKey(TOOLBOX_DICE_ACTION_KEYS.decrement, cup.targetCount - 1);
   const incrementKey = countKey(TOOLBOX_DICE_ACTION_KEYS.increment, cup.targetCount + 1);
   const changeCountText = (text: string) => {
-    // The field is read-only to the cup while any command runs; the draft resumes after it.
-    if (isUnavailable || submission.isSubmitting) return;
     setCountDraft(text);
     const count = parseToolboxCountInput(text);
     if (
@@ -165,8 +163,8 @@ export function ToolboxDiceDialog({
       count === cup.targetCount
     )
       return;
-    // Typing, not a press: no key owns this command. The guard above keeps it off an in-flight
-    // submission (which would throw a conflict); its failure is reported by the submission.
+    // Typing, not a press: no key owns this command. The field is read-only while any command
+    // runs, so this never meets an in-flight submission; its failure is reported by the submission.
     void onSetCount(count, TOOLBOX_DICE_ACTION_KEYS.countEntry).finally(() => setCountDraft(null));
   };
   return (
@@ -266,6 +264,7 @@ export function ToolboxDiceDialog({
               kind: 'text',
               value: countDraft ?? String(cup.targetCount),
               onChangeText: changeCountText,
+              readOnly: isUnavailable || submission.isSubmitting,
             }}
             decrementKey={{
               ...decrementKey,

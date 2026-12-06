@@ -1,8 +1,8 @@
 /** Shared room title gestures: admin navigation and password-gated debug visibility. */
 
-import { useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router';
 
+import { useKeyGroup } from '@/components/useKeyGroup';
 import { useAdminShortcut } from '@/features/admin/hooks/useAdminShortcut';
 import { verifyAdminPassword } from '@/features/admin/services/adminAuth';
 import {
@@ -22,11 +22,11 @@ export function useRoomTitleActions() {
   const { onPress: handleTitlePress, reset: resetAdminShortcut } = useAdminShortcut(() => {
     void navigate('/admin');
   });
-  const isVerifying = useRef(false);
+  // A cached credential is verified with no dialog key to hold: the long press is the press of
+  // this group's one key, so a second long press mid-verification is held, not run twice.
+  const keys = useKeyGroup<'verify'>('调试日志');
 
-  const verifyAndToggle = useCallback(async (credential: string) => {
-    if (isVerifying.current) return;
-    isVerifying.current = true;
+  const verifyAndToggle = async (credential: string) => {
     try {
       const valid = await verifyAdminPassword(credential);
       if (!valid) {
@@ -39,16 +39,19 @@ export function useRoomTitleActions() {
       debugLogStore.toggleVisibility();
     } catch (error: unknown) {
       handleError(error, { label: '打开调试日志', logger: roomScreenLog });
-    } finally {
-      isVerifying.current = false;
     }
-  }, []);
+  };
 
-  const handleTitleLongPress = useCallback(() => {
+  const handleTitleLongPress = () => {
     resetAdminShortcut();
+    if (keys.pending !== null) {
+      // The title is a gesture surface, not a key that can be drawn held.
+      roomScreenLog.info('Title long press held while the admin credential is verified');
+      return;
+    }
     const cached = readAdminCredential();
     if (cached) {
-      void verifyAndToggle(cached);
+      keys.key('verify', '打开调试日志', () => verifyAndToggle(cached)).onClick();
       return;
     }
     showPrompt('管理员密码', {
@@ -58,7 +61,7 @@ export function useRoomTitleActions() {
         return credential ? verifyAndToggle(credential) : undefined;
       },
     });
-  }, [resetAdminShortcut, verifyAndToggle]);
+  };
 
   return { handleTitlePress, handleTitleLongPress };
 }

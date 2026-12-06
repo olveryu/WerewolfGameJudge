@@ -14,6 +14,8 @@ export type StepperEntry =
       readonly kind: 'text';
       readonly value: string;
       readonly onChangeText: (value: string) => void;
+      /** Typing would start work that cannot run now (a command in flight): the field holds. */
+      readonly readOnly: boolean;
     }
   | { readonly kind: 'readonly'; readonly value: number };
 
@@ -59,6 +61,7 @@ export function Stepper({
             className="stepper-count"
             inputMode="numeric"
             value={entry.value}
+            readOnly={entry.readOnly}
             aria-label={label}
             data-testid={testId}
             onFocus={(event) => event.currentTarget.select()}

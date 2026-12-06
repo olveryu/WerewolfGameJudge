@@ -240,6 +240,7 @@ function ToolboxIdentitySetupFooter({
           kind: 'text',
           value: draft.cardsPerPlayer,
           onChangeText: (cardsPerPlayer) => setup.update({ ...draft, cardsPerPlayer }),
+          readOnly: false,
         }}
         decrementKey={{
           loading: false,

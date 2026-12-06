@@ -444,7 +444,7 @@ export function UiGallery() {
       <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('stepper')}>
         <Stepper
           label="人数"
-          entry={{ kind: 'text', value: '8', onChangeText: () => {} }}
+          entry={{ kind: 'text', value: '8', onChangeText: () => {}, readOnly: false }}
           decrementKey={{ loading: false, disabled: false, onClick: () => {} }}
           incrementKey={{ loading: false, disabled: false, onClick: () => {} }}
           testId="gallery-stepper-text"
