@@ -116,8 +116,56 @@ const RAW_DURATION_READ = '/--duration-\\d/';
  * (the `--admin-*` aliases are gone, docs/admin-console-redesign.md). Nobody reads `--admin-*`.
  */
 const ADMIN_ALIAS_READ = '/var\\(--admin-/';
-const VALUE_READ_MESSAGE =
-  'Only Avatar.css and avatarConcentric.css read --avatar-corner-ratio; only tokens.css reads the raw --radius-<n> and --duration-<n> scales (use a purpose token such as --radius-control or --duration-fast); nothing reads --admin-* (use the semantic tokens).';
+/**
+ * A header is the header band (`--size-header-band`: 56px of content under the notch inset). Only
+ * tokens.css reads the bare `--size-header`, so no sheet sizes a header without the inset again.
+ */
+const BARE_HEADER_READ = '/var\\(\\s*--size-header\\s*[,)]/';
+/**
+ * The band alone is a height without its inset padding: a header sizes itself with the
+ * `page-header-band` class (HeaderSurface.css), the one place that pairs the two. Another sheet
+ * may offset by the band (`top`, `scroll-padding-top`, `calc(100dvh - …)`), never size a box
+ * with it alone.
+ */
+const HEADER_SIZE_PROPS = '/^(min-|max-)?(height|block-size)$/';
+const BAND_AS_SIZE = '/^\\s*(calc\\(\\s*)?var\\(\\s*--size-header-band\\b[^)]*\\)\\s*\\)?\\s*$/i';
+/** Each value read the root forbids; an owner sheet's override exempts only its own. */
+const VALUE_READS = {
+  avatarRatio: AVATAR_RATIO_READ,
+  rawRadius: RAW_RADIUS_READ,
+  rawDuration: RAW_DURATION_READ,
+  adminAlias: ADMIN_ALIAS_READ,
+  bareHeader: BARE_HEADER_READ,
+};
+const valueReadMessage = (property, value) =>
+  `"${property}: ${value}": only Avatar.css and avatarConcentric.css read --avatar-corner-ratio; only tokens.css reads the raw --radius-<n> and --duration-<n> scales (use a purpose token such as --radius-control or --duration-fast); nothing reads --admin-* (use the semantic tokens); only tokens.css reads the bare --size-header; a header takes its height from the page-header-band class (HeaderSurface.css), not --size-header-band alone.`;
+/** @param {{ exempt?: Array<keyof typeof VALUE_READS | 'bandAsSize'> }} [options] */
+const valueReadRule = ({ exempt = [] } = {}) => {
+  const primary = {
+    '/.*/': Object.entries(VALUE_READS)
+      .filter(([name]) => !exempt.includes(name))
+      .map(([, read]) => read),
+  };
+  if (!exempt.includes('bandAsSize')) primary[HEADER_SIZE_PROPS] = [BAND_AS_SIZE];
+  return [primary, { message: valueReadMessage }];
+};
+/**
+ * The two page headers take their block size and top inset from `.page-header-band` alone: the
+ * band and the header's own class tie on specificity, so a header rule that sets its block
+ * padding or height would win or lose on stylesheet order. A header rule sets inline padding only.
+ */
+const HEADER_CLASSES = ['screen-header', 'room-header'];
+/** A header class in a selector's subject compound (not an ancestor, a pseudo-element or a `:not()`). */
+const HEADER_SUBJECT = `(^|,)[^,]*(?<!:not\\()\\.(${HEADER_CLASSES.join('|')})(?![\\w-])(?![^\\s>+~,]*::)[^\\s>+~,]*\\s*(,|$)`;
+/** Block padding, a height of its own, or a box model that moves the inset outside the band. */
+const HEADER_BLOCK_PROPS = [
+  'padding',
+  'padding-top',
+  'padding-bottom',
+  '/^padding-block/',
+  HEADER_SIZE_PROPS,
+  'box-sizing',
+];
 const SHAPING = ['/radius$/', 'corner-shape', 'clip-path', '/^mask/', 'all'];
 /**
  * A keyframe block (`from`, `to`, `50%`): an animation outranks every normal declaration, inline
@@ -153,7 +201,7 @@ const SHARED_COMPONENT_CLASSES = {
   'packages/web/src/components/GameGuide.css': ['game-guide[\\w-]*'],
   'packages/web/src/components/GameSettings.css': ['game-settings[\\w-]*'],
   'packages/web/src/components/GameStatsPanel.css': ['game-stats[\\w-]*'],
-  'packages/web/src/components/HeaderSurface.css': ['page-header-surface'],
+  'packages/web/src/components/HeaderSurface.css': ['page-header-band', 'page-header-surface'],
   'packages/web/src/components/IndeterminateProgressBar.css': ['indeterminate-progress[\\w-]*'],
   'packages/web/src/components/LoadingScreen.css': ['loading-screen[\\w-]*'],
   'packages/web/src/components/MediaViewer.css': ['media-viewer[\\w-]*'],
@@ -222,6 +270,15 @@ const sharedComponentRule = (ownedNames, { reset = false, fieldOwner = false } =
  */
 const classSelector = (names) =>
   `/(?<!:not\\()\\.(${names.join('|')})(?![\\w-])(?!:not\\(\\.avatar-concentric\\))(?![^,]*::)/`;
+/** Any avatar class the shape lists name, as a lookahead body (the `classSelector` pattern). */
+const AVATAR_SELECTOR = classSelector([
+  AVATAR_NAMED,
+  ...AVATAR_HOSTS_AND_STAGES,
+  ...AVATAR_CONCENTRIC_BOXES,
+]).slice(1, -1);
+/** A Stylelint property list entry: a plain name or a `/regex/` string. */
+const matchesProperty = (entry, property) =>
+  entry.startsWith('/') ? new RegExp(entry.slice(1, -1)).test(property) : entry === property;
 
 export default {
   ignoreFiles: ['**/dist/**'],
@@ -310,14 +367,24 @@ export default {
     ],
     'rule-selector-property-disallowed-list': [
       {
+        // Stylelint applies the first key a selector matches, so one that names both a header
+        // and an avatar class, in either order and on any line, is checked against both lists here.
+        [`/^(?=[\\s\\S]*?${HEADER_SUBJECT})(?=[\\s\\S]*?${AVATAR_SELECTOR})/`]: [
+          ...SHAPING,
+          ...HEADER_BLOCK_PROPS,
+        ],
         [classSelector([AVATAR_NAMED])]: SHAPING,
         [classSelector(AVATAR_HOSTS_AND_STAGES)]: SHAPING,
         [classSelector(AVATAR_CONCENTRIC_BOXES)]: SHAPING,
         [KEYFRAME_SELECTOR]: SHAPING,
+        [`/${HEADER_SUBJECT}/`]: HEADER_BLOCK_PROPS,
       },
       {
-        message:
-          'The avatar shape has one source: Avatar sets its corners, hosts cut nothing, boxes add the avatar-concentric class, and no keyframe animates corners, clip-path or masks (an animation outranks every declaration).',
+        // The two lists share no property, so the property names the rule it broke.
+        message: (selector, property) =>
+          HEADER_BLOCK_PROPS.some((prop) => matchesProperty(prop, property))
+            ? `"${selector} { ${property} }": a page header takes its height and top inset from the page-header-band class (HeaderSurface.css) and sets only padding-inline itself.`
+            : `"${selector} { ${property} }": the avatar shape has one source: Avatar sets its corners, hosts cut nothing, boxes add the avatar-concentric class, and no keyframe animates corners, clip-path or masks (an animation outranks every declaration).`,
       },
     ],
     'selector-disallowed-list': sharedComponentRule([]),
@@ -325,10 +392,7 @@ export default {
       ['--avatar-corner-ratio'],
       { message: 'config/avatarShape.ts publishes the avatar corner ratio.' },
     ],
-    'declaration-property-value-disallowed-list': [
-      { '/.*/': [AVATAR_RATIO_READ, RAW_RADIUS_READ, RAW_DURATION_READ, ADMIN_ALIAS_READ] },
-      { message: VALUE_READ_MESSAGE },
-    ],
+    'declaration-property-value-disallowed-list': valueReadRule(),
   },
   overrides: [
     {
@@ -340,10 +404,9 @@ export default {
         'color-named': null,
         'function-disallowed-list': null,
         'selector-disallowed-list': [['/^(?!:root$)/'], { splitList: true }],
-        'declaration-property-value-disallowed-list': [
-          { '/.*/': [AVATAR_RATIO_READ, ADMIN_ALIAS_READ] },
-          { message: VALUE_READ_MESSAGE },
-        ],
+        'declaration-property-value-disallowed-list': valueReadRule({
+          exempt: ['rawRadius', 'rawDuration', 'bareHeader', 'bandAsSize'],
+        }),
       },
     },
     {
@@ -368,10 +431,14 @@ export default {
       files: [AVATAR_SHEET, AVATAR_CONCENTRIC_SHEET],
       rules: {
         'rule-selector-property-disallowed-list': null,
-        'declaration-property-value-disallowed-list': [
-          { '/.*/': [RAW_RADIUS_READ, RAW_DURATION_READ, ADMIN_ALIAS_READ] },
-          { message: VALUE_READ_MESSAGE },
-        ],
+        'declaration-property-value-disallowed-list': valueReadRule({ exempt: ['avatarRatio'] }),
+      },
+    },
+    {
+      // The header band pairs its height with the inset padding here alone (BAND_AS_SIZE).
+      files: ['packages/web/src/components/HeaderSurface.css'],
+      rules: {
+        'declaration-property-value-disallowed-list': valueReadRule({ exempt: ['bandAsSize'] }),
       },
     },
   ],

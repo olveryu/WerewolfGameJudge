@@ -1,5 +1,4 @@
 /** Vendor-neutral, individually revocable credentials with one-time secret delivery. */
-import './SubmissionAgents.css';
 import './wordSubmissions.css';
 
 import {
@@ -102,6 +101,7 @@ export function SubmissionAgentsPage() {
               <>
                 <DataTable
                   caption="已授权的 Agent"
+                  emptyText="还没有授权。先为 Muse 或其他个人 Agent 创建独立凭证。"
                   rows={data.agents}
                   rowKey={(agent) => agent.id}
                   rowLabel={(agent) => `查看 ${agent.name} 授权详情`}
@@ -159,12 +159,7 @@ export function SubmissionAgentsPage() {
                     },
                   ]}
                 />
-                {data.agents.length === 0 && (
-                  <p className="admin-submission-empty">
-                    还没有授权。先为 Muse 或其他个人 Agent 创建独立凭证。
-                  </p>
-                )}
-                <p className="admin-submission-note">
+                <p className="admin-submission-note admin-table-aside">
                   共 {data.agents.length} 个授权。更换凭证不会重置投稿额度。
                 </p>
               </>

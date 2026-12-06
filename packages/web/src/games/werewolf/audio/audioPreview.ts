@@ -4,7 +4,7 @@ import { resolveWerewolfBeginningAudio } from '@/games/werewolf/audio/audioRegis
 
 export const createWerewolfAudioPreview: GameAudioPreviewFactory = (audioService) => {
   return {
-    label: '试听效果',
+    label: '试听狼人杀音效',
     play: () => audioService.playClip(resolveWerewolfBeginningAudio('wolf')),
     stop: () => audioService.stop(),
   };

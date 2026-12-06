@@ -7,8 +7,7 @@
     minmax(var(--size-min-touch-target), 1fr) auto
     minmax(var(--size-min-touch-target), 1fr);
   align-items: center;
-  min-height: var(--size-header);
-  padding: env(safe-area-inset-top) var(--space-small) 0;
+  padding-inline: var(--space-small);
 }
 
 .screen-header[data-tone='admin'] {

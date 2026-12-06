@@ -2,7 +2,6 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  height: 100vh;
   height: 100dvh;
   /* Clip, not hidden: a hidden box is still programmatically scrollable, so focusing a control
      near the edge would shift the whole room upward. */
@@ -18,8 +17,7 @@
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: var(--space-small);
-  padding: calc(env(safe-area-inset-top) + var(--space-small)) var(--space-screen-h)
-    var(--space-small);
+  padding-inline: var(--space-screen-h);
 }
 
 .room-header-side {

@@ -1,6 +1,6 @@
 import './LoginDialog.css';
 
-import { type FormEvent, useState, useSyncExternalStore } from 'react';
+import { type FormEvent, useId, useState, useSyncExternalStore } from 'react';
 import { useMatches, useNavigate } from 'react-router';
 
 import { toast } from '@/components/AppToaster';
@@ -138,6 +138,10 @@ export function LoginOptions({
   const { user, loading } = useAuthContext();
   const signInAnonymously = useSignInAnonymously();
   const isGuest = user?.isAnonymous === true;
+  const signUpCaptionId = useId();
+  const signUpHintId = useId();
+  const signInCaptionId = useId();
+  const anonymousCaptionId = useId();
 
   const loginAnonymously = async () => {
     try {
@@ -167,60 +171,72 @@ export function LoginOptions({
         </Button>
       </div>
 
-      <Button fullWidth onClick={() => onEmail(true)}>
-        <span className="login-method">
-          <span className="login-method-title">
-            <IconMailOutline aria-hidden />
-            {isGuest ? '绑定邮箱' : '邮箱注册'}
-          </span>
-          <span className="login-method-caption">
+      <div className="login-method">
+        <Button
+          fullWidth
+          aria-describedby={`${signUpCaptionId} ${signUpHintId}`}
+          onClick={() => onEmail(true)}
+        >
+          <IconMailOutline aria-hidden />
+          {isGuest ? '绑定邮箱' : '邮箱注册'}
+        </Button>
+        <p className="login-method-caption">
+          <span id={signUpCaptionId}>
             {isGuest ? '绑定后可累计成长与战绩' : '注册后可设置昵称和自定义头像'}
           </span>
-          <span className="login-method-caption login-method-caption-muted">
+          <span id={signUpHintId} className="login-method-caption-hint">
             <IconSparklesOutline aria-hidden /> 免验证，输入即注册
           </span>
-        </span>
-      </Button>
+        </p>
+      </div>
 
-      <Button variant="outline" fullWidth onClick={() => onEmail(false)}>
-        <span className="login-method">
-          <span className="login-method-title">
-            <IconMailOutline aria-hidden />
-            邮箱登录
-          </span>
-          <span className="login-method-caption">已有账号，回到你的专属形象</span>
-        </span>
-      </Button>
-
-      {!isGuest && !isMiniProgram() && (
+      <div className="login-method">
         <Button
           variant="outline"
           fullWidth
-          disabled={loading}
-          loading={signInAnonymously.isPending}
-          data-testid={TESTIDS.homeAnonLoginButton}
-          onClick={() => void loginAnonymously()}
+          aria-describedby={signInCaptionId}
+          onClick={() => onEmail(false)}
         >
-          <span className="login-method">
+          <IconMailOutline aria-hidden />
+          邮箱登录
+        </Button>
+        <p id={signInCaptionId} className="login-method-caption">
+          已有账号，回到你的专属形象
+        </p>
+      </div>
+
+      {!isGuest && !isMiniProgram() && (
+        <div className="login-method">
+          <Button
+            variant="outline"
+            fullWidth
+            disabled={loading}
+            loading={signInAnonymously.isPending}
+            aria-describedby={anonymousCaptionId}
+            data-testid={TESTIDS.homeAnonLoginButton}
+            onClick={() => void loginAnonymously()}
+          >
             {signInAnonymously.isPending ? (
-              <span className="login-method-title">处理中</span>
+              '处理中'
             ) : (
               <>
-                <span className="login-method-title">
-                  <IconPersonOutline aria-hidden />
-                  匿名登录
-                </span>
-                <span className="login-method-caption">{GUEST_GROWTH_NOTICE}</span>
+                <IconPersonOutline aria-hidden />
+                匿名登录
               </>
             )}
-          </span>
-        </Button>
+          </Button>
+          <p id={anonymousCaptionId} className="login-method-caption">
+            {GUEST_GROWTH_NOTICE}
+          </p>
+        </div>
       )}
 
       {onCancel && (
-        <Button variant="secondary" onClick={onCancel}>
-          取消
-        </Button>
+        <div className="login-text-keys">
+          <Button variant="text" onClick={onCancel}>
+            取消
+          </Button>
+        </div>
       )}
     </div>
   );
@@ -247,6 +263,9 @@ function EmailForm({
   const { isSignUp } = step;
   const busy = signIn.isPending || signUp.isPending || signOut.isPending;
   const localPart = email.split('@')[0] ?? '';
+  /** Opened straight into one mode with no toggle: the dialog title already names the form. */
+  const opensFixedForm =
+    request.showToggleMode === false && (request.startWith ?? 'options') !== 'options';
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -285,9 +304,9 @@ function EmailForm({
 
   return (
     <form className="login-form" onSubmit={(event) => void submit(event)}>
-      <h3 className="login-form-title">
-        {request.formTitle ?? (isSignUp ? '注册账号' : '邮箱登录')}
-      </h3>
+      {!opensFixedForm && (
+        <h3 className="login-form-title">{isSignUp ? '注册账号' : '邮箱登录'}</h3>
+      )}
       <TextField
         type="email"
         value={email}
@@ -322,20 +341,24 @@ function EmailForm({
       )}
       {authError && <p className="login-error">{authError}</p>}
       <Button type="submit" loading={busy}>
-        {busy ? '处理中' : isSignUp ? '注册' : '登录'}
+        {busy ? '处理中' : isSignUp ? (request.signUpLabel ?? '注册') : '登录'}
       </Button>
-      {request.showToggleMode !== false && (
-        <Button
-          variant="ghost"
-          onClick={() => onStep({ kind: 'email', isSignUp: !isSignUp, email })}
-        >
-          {isSignUp ? '已有账号？去登录' : '没有账号？去注册'}
-        </Button>
-      )}
-      {!isSignUp && (
-        <Button variant="ghost" onClick={() => onStep({ kind: 'forgot', email })}>
-          忘记密码？
-        </Button>
+      {(request.showToggleMode !== false || !isSignUp) && (
+        <div className="login-text-keys">
+          {request.showToggleMode !== false && (
+            <Button
+              variant="text"
+              onClick={() => onStep({ kind: 'email', isSignUp: !isSignUp, email })}
+            >
+              {isSignUp ? '已有账号？去登录' : '没有账号？去注册'}
+            </Button>
+          )}
+          {!isSignUp && (
+            <Button variant="text" onClick={() => onStep({ kind: 'forgot', email })}>
+              忘记密码？
+            </Button>
+          )}
+        </div>
       )}
       <Button
         variant="secondary"
@@ -469,14 +492,16 @@ function ResetPasswordForm({ email, onStep }: { email: string; onStep: (step: St
       <Button type="submit" loading={resetPassword.isPending}>
         {resetPassword.isPending ? '重置中…' : '重置密码'}
       </Button>
-      <Button
-        variant="ghost"
-        disabled={resetPassword.isPending}
-        loading={forgotPassword.isPending}
-        onClick={() => void resend()}
-      >
-        没收到？重新发送
-      </Button>
+      <div className="login-text-keys">
+        <Button
+          variant="text"
+          disabled={resetPassword.isPending}
+          loading={forgotPassword.isPending}
+          onClick={() => void resend()}
+        >
+          没收到？重新发送
+        </Button>
+      </div>
       <Button variant="secondary" onClick={() => onStep({ kind: 'email', isSignUp: false, email })}>
         返回登录
       </Button>

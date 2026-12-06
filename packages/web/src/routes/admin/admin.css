@@ -380,8 +380,14 @@
 }
 .admin-table th,
 .admin-table td {
-  padding: var(--space-small) var(--space-medium);
+  padding-block: var(--space-small);
   height: var(--size-admin-row);
+}
+/* The cells' inline inset, shared by text set beside a flush table (a count under it). */
+.admin-table th,
+.admin-table td,
+.admin-table-aside {
+  padding-inline: var(--space-medium);
 }
 
 .admin-table tr[data-clickable='true'] {
@@ -703,6 +709,12 @@
   min-width: 0;
   display: grid;
 }
+/* A query's error and loading boxes stand for the whole missing data set, so whatever grid
+   they land in (AsyncBoundary renders them in place of its content) they take the full row. */
+.admin-error-box,
+.admin-skeleton {
+  grid-column: 1 / -1;
+}
 .admin-error-box {
   display: flex;
   align-items: center;
@@ -740,8 +752,7 @@
 .admin-login {
   display: grid;
   place-items: center;
-  min-height: calc(100vh - var(--size-header));
-  min-height: calc(100dvh - var(--size-header));
+  min-height: calc(100dvh - var(--size-header-band));
   padding: var(--space-large);
 }
 .admin-login-panel {
@@ -898,8 +909,9 @@
     width: 20%;
   }
   .admin-table th,
-  .admin-table td {
-    padding: var(--space-small);
+  .admin-table td,
+  .admin-table-aside {
+    padding-inline: var(--space-small);
   }
   .admin-table th.admin-sortable-column {
     padding-block: 0;

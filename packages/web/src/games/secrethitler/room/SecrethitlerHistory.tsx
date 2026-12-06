@@ -132,7 +132,7 @@ function TerminalResults({
       <p>{SECRETHITLER_END_COPY[phase.reason]}</p>
       <p>
         至少 5 名真人开局并正常结束时，注册玩家获得 {GAME_COMPLETION_REWARDS.secrethitler.xpEarned}{' '}
-        经验和 {GAME_PACK_REWARD_TEXT}；游客和机器人不领取。
+        经验和 {GAME_PACK_REWARD_TEXT}；游客不领取。
       </p>
       <ul className="secrethitler-result-list">
         {view.seats.map((player) => {

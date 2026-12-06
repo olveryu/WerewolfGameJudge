@@ -10,8 +10,8 @@ describe('loadClientGameAudioPreviews', () => {
     const previews = await loadClientGameAudioPreviews(audioService);
 
     expect(previews.map(({ gameType, label }) => ({ gameType, label }))).toEqual([
-      { gameType: 'werewolf', label: '试听效果' },
-      { gameType: 'avalon', label: '试听效果' },
+      { gameType: 'werewolf', label: '试听狼人杀音效' },
+      { gameType: 'avalon', label: '试听阿瓦隆音效' },
     ]);
     const [werewolf, avalon] = previews;
     await werewolf!.play();

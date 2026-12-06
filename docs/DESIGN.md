@@ -506,7 +506,7 @@ unavailable room are the 返回首页 alert. Every platform code is classified i
 `PLATFORM_ROOM_REASONS`), so a new platform code does not compile until it is classified. A plain `feedback: 'alert'` stays
 only where the alert is the screen's only way on. The toaster is one region (`containerAriaLabel`
 通知, `aria-live="polite"`), a direct child of the body so an open modal dialog does not hide it from
-assistive technology; it sits under the screen header (`--size-header` plus the notch inset) so
+assistive technology; it sits under the screen header (`--size-header-band`: `--size-header` plus the notch inset) so
 the back key and room code stay visible, draws each toast as the theme's card (`AppToaster.css`,
 semantic tokens only; `AppToaster.test.tsx` pins the text contrast at AA), pauses while hovered or
 focused and gives every toast a 44px close key.
