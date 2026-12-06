@@ -18,12 +18,10 @@ describe('toUndercoverRoleIntro', () => {
           {
             label: '角色说明',
             content: '与其他平民拿到相同的词，词卡不显示所属阵营。找出拿到不同词语的玩家。',
-            icon: 'information-circle-outline',
           },
           {
             label: '胜利条件',
             content: '没有存活白板，且卧底全部出局。',
-            icon: 'trophy-outline',
             tone: 'success',
           },
         ],
@@ -42,12 +40,10 @@ describe('toUndercoverRoleIntro', () => {
             label: '角色说明',
             content:
               '拿到与平民相关但不同的词，词卡同样不显示所属阵营。通过描述判断局势，避免被投出。',
-            icon: 'information-circle-outline',
           },
           {
             label: '胜利条件',
             content: '没有存活白板，且存活卧底人数不少于存活平民人数。',
-            icon: 'trophy-outline',
             tone: 'success',
           },
         ],
@@ -65,12 +61,10 @@ describe('toUndercoverRoleIntro', () => {
           {
             label: '角色说明',
             content: '没有词语，但知道自己是白板。根据其他人的描述寻找线索，争取留到最后。',
-            icon: 'information-circle-outline',
           },
           {
             label: '胜利条件',
             content: '白板存活且场上只剩两人时，白板独赢。白板仍在且超过两人时，继续游戏。',
-            icon: 'trophy-outline',
             tone: 'success',
           },
         ],
