@@ -64,6 +64,8 @@ export const TESTIDS = {
   homeEnterRoomButton: 'home-enter-room-button',
   homeCreateRoomButton: 'home-create-room-button',
   homeReturnLastGameButton: 'home-return-last-game-button',
+  homeAnnouncementButton: 'home-announcement-button',
+  homeAnnouncementTab: (tab: string) => `home-announcement-tab-${tab}`,
   homeAnnouncementCloseButton: 'home-announcement-close-button',
   joinRoomDialog: 'join-room-dialog',
   joinRoomCancelButton: 'join-room-cancel-button',

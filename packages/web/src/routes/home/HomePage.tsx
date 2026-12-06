@@ -300,6 +300,7 @@ export function HomePage() {
 
               data-accent="primary"
               onClick={openAnnouncement}
+              data-testid={TESTIDS.homeAnnouncementButton}
             >
               <span className="home-card">
                 <IconMegaphoneOutline className="home-card-icon" aria-hidden />
