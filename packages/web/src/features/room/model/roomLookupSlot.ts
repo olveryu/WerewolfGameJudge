@@ -11,7 +11,7 @@
 
 const LOOKUP_SLOT: unique symbol = Symbol('RoomLookupSlot');
 
-/** The most characters a lookup cell shows: four cells share one 360px row (rule v3 §3). */
+/** The most characters a lookup cell shows: the lookup bar holds up to four cells in one row. */
 type CellBudget = readonly [0, 0, 0, 0];
 
 type FitsCell<S extends string, Budget extends readonly unknown[]> = S extends ''

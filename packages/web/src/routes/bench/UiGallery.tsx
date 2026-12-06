@@ -15,6 +15,7 @@ import { ChoiceCard } from '@/components/ChoiceCard';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { FactionChip } from '@/components/FactionChip';
 import { IconButton } from '@/components/IconButton';
+import { IonIcon } from '@/components/icons/IonIcon';
 import { IndeterminateProgressBar } from '@/components/IndeterminateProgressBar';
 import { InfoSheet } from '@/components/InfoSheet';
 import { NumPad } from '@/components/NumPad';
@@ -253,6 +254,15 @@ export function UiGallery() {
           <Button loading>loading</Button>
           <Button variant="secondary" disabled>
             disabled
+          </Button>
+        </div>
+        <div className="ui-gallery-row">
+          <Button variant="secondary" cell="regular">
+            cell regular
+          </Button>
+          <Button variant="ghost" cell="dense">
+            <IonIcon name="document-text-outline" />
+            本局复盘
           </Button>
         </div>
         <Button fullWidth>fullWidth</Button>

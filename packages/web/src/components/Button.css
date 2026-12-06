@@ -355,9 +355,9 @@
 }
 
 /*
- * A cell key shares a row of equal cells (the room action zone, rule v3 §3): the inline padding
- * narrows so a label of the zone's length keeps its cell's width. A dense cell is the lookup bar's
- * (four in a row on a 360px screen, rule v3 sheet ⑨): caption text on one line beside its icon.
+ * A cell key is one of a row of equal-width cells: the inline padding narrows so the label keeps
+ * the cell's width. A dense cell sets caption text on one line beside its icon, with the tightest
+ * padding, for the narrowest cells.
  */
 .button[data-cell] {
   gap: var(--space-tight);

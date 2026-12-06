@@ -30,9 +30,8 @@ export interface ButtonBaseProps extends Omit<
   /** Fills the width of its container. */
   fullWidth?: boolean;
   /**
-   * One of a row of equal cells (the room action zone): the inline padding narrows so the label
-   * keeps the cell's width. `dense` is a lookup-bar cell, up to four in a row on a 360px screen:
-   * caption text on one line, the tightest padding.
+   * One of a row of equal-width cells: the inline padding narrows so the label keeps the cell's
+   * width. `dense` is for the narrowest cells: caption text on one line, the tightest padding.
    */
   cell?: 'regular' | 'dense';
   /**

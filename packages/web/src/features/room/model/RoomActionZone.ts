@@ -456,7 +456,7 @@ function listLookupCandidates(
   const host = (input.hostManagement === null ? [] : input.hostManagement.actions)
     .filter((action) => !hostKeyIds.has(hostZoneKeyId(action.key)))
     .flatMap((action) => toLookupCandidate(hostZoneKeyId(action.key), 'host', action));
-  // In the record cell the host's own record comes first (rule v3 sheet ⑨: 昨夜信息｜警长详情).
+  // In the record cell the host's own record comes first (昨夜信息｜警长详情).
   return [...host, ...player];
 }
 
