@@ -8,6 +8,11 @@ import { pathToFileURL } from 'node:url';
 const CONCURRENCY = 8;
 /** A timed-out GET is retried once; every other failure is final. */
 const MAX_ATTEMPTS = 2;
+/**
+ * Timeouts below our own deadline surface as `TypeError: fetch failed` with this
+ * undici cause code: no connection within undici's 10s connectTimeout.
+ */
+const CONNECT_TIMEOUT_CODE = 'UND_ERR_CONNECT_TIMEOUT';
 
 async function listFiles(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -20,32 +25,46 @@ async function listFiles(directory) {
   return nested.flat();
 }
 
+/** `TimeoutError` from our per-attempt deadline, or undici's connect timeout. */
+function timeoutReason(error) {
+  if (error.name === 'TimeoutError') return error.name;
+  if (error instanceof TypeError && error.cause?.code === CONNECT_TIMEOUT_CODE)
+    return CONNECT_TIMEOUT_CODE;
+  return null;
+}
+
 /**
  * GET one asset with a fresh deadline per attempt. AbortSignal.timeout also covers
- * the body read and rejects with a `TimeoutError` DOMException; only that error is
- * retried, since a GET is idempotent and a stalled transfer can recover. An HTTP
- * error means a missing or unsynced release and fails at once. The timed-out
- * attempt already waited the full limit, so the retry needs no extra backoff.
+ * the body read and rejects with a `TimeoutError` DOMException. Only timeouts are
+ * retried: a GET is idempotent and a stalled transfer can recover. An HTTP error
+ * (missing or unsynced release) and any other network error fail at once. The
+ * timed-out attempt already waited out its limit, so the retry needs no backoff.
  */
 async function fetchAsset({ url, key, request, attemptTimeoutMs, log }) {
   for (let attempt = 1; ; attempt++) {
     const started = performance.now();
+    let response;
+    let body;
     try {
-      const response = await request(url, { signal: AbortSignal.timeout(attemptTimeoutMs) });
-      if (!response.ok) throw new Error(`${key}: HTTP ${response.status}`);
-      return { body: Buffer.from(await response.arrayBuffer()), attempt };
+      response = await request(url, { signal: AbortSignal.timeout(attemptTimeoutMs) });
+      if (response.ok) body = Buffer.from(await response.arrayBuffer());
     } catch (error) {
-      if (error.name !== 'TimeoutError') throw error;
+      const reason = timeoutReason(error);
+      if (reason === null)
+        throw new Error(`${key}: request failed (${error.message})`, { cause: error });
       const elapsedMs = Math.round(performance.now() - started);
       if (attempt === MAX_ATTEMPTS)
         throw new Error(
-          `${key}: timed out on all ${MAX_ATTEMPTS} attempts (last after ${elapsedMs}ms; limit ${attemptTimeoutMs}ms per attempt)`,
+          `${key}: timed out on all ${MAX_ATTEMPTS} attempts (last: ${reason} after ${elapsedMs}ms; limit ${attemptTimeoutMs}ms per attempt)`,
           { cause: error },
         );
       log(
-        `::warning title=CDN verification retry::${key}: attempt ${attempt}/${MAX_ATTEMPTS} timed out after ${elapsedMs}ms (limit ${attemptTimeoutMs}ms); retrying`,
+        `::warning title=CDN verification retry::${key}: attempt ${attempt}/${MAX_ATTEMPTS} timed out (${reason}) after ${elapsedMs}ms (limit ${attemptTimeoutMs}ms); retrying`,
       );
+      continue;
     }
+    if (!response.ok) throw new Error(`${key}: HTTP ${response.status}`);
+    return { body, attempt };
   }
 }
 

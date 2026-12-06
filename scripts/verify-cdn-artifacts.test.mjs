@@ -57,9 +57,19 @@ async function withRelease(run) {
   }
 }
 
-/** Never answers; rejects only when the per-attempt deadline aborts it. */
+/**
+ * Never answers; rejects only when the per-attempt deadline aborts it. Node unrefs
+ * the AbortSignal.timeout timer, so the interval stands in for the open socket a
+ * real stalled request holds; without it Node 22 exits with the test pending.
+ */
 const stall = (_url, { signal }) =>
-  new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
+  new Promise((_resolve, reject) => {
+    const socket = setInterval(() => {}, 1_000);
+    signal.addEventListener('abort', () => {
+      clearInterval(socket);
+      reject(signal.reason);
+    });
+  });
 
 test('retries a timed-out request once with a fresh deadline and logs the retry', () =>
   withRelease(async (options) => {
@@ -83,7 +93,7 @@ test('retries a timed-out request once with a fresh deadline and logs the retry'
     assert.equal(lines.length, 1);
     assert.match(
       lines[0],
-      /^::warning title=CDN verification retry::assets\/index\.js: attempt 1\/2 timed out after \d+ms \(limit 20ms\); retrying$/,
+      /^::warning title=CDN verification retry::assets\/index\.js: attempt 1\/2 timed out \(TimeoutError\) after \d+ms \(limit 20ms\); retrying$/,
     );
   }));
 
@@ -105,7 +115,7 @@ test('fails with the asset name once the retry also times out', () =>
       (error) => {
         assert.match(
           error.message,
-          /^assets\/index\.js: timed out on all 2 attempts \(last after \d+ms; limit 20ms per attempt\)$/,
+          /^assets\/index\.js: timed out on all 2 attempts \(last: TimeoutError after \d+ms; limit 20ms per attempt\)$/,
         );
         assert.equal(error.cause.name, 'TimeoutError');
         return true;
@@ -122,9 +132,11 @@ test('does not retry HTTP errors, digest mismatches, or network errors', () =>
       [() => new Response('old'), /^Error: assets\/index\.js: content digest mismatch$/],
       [
         () => {
-          throw new TypeError('fetch failed');
+          throw new TypeError('fetch failed', {
+            cause: Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }),
+          });
         },
-        /^TypeError: fetch failed$/,
+        /^Error: assets\/index\.js: request failed \(fetch failed\)$/,
       ],
     ];
     for (const [respond, expected] of cases) {
@@ -140,5 +152,76 @@ test('does not retry HTTP errors, digest mismatches, or network errors', () =>
       );
       assert.equal(calls, 1);
       assert.deepEqual(lines, []);
+    }
+  }));
+
+test('retries an undici connect timeout once, like its own deadline', () =>
+  withRelease(async (options) => {
+    const lines = [];
+    let calls = 0;
+    const request = async () => {
+      calls += 1;
+      if (calls === 1)
+        throw new TypeError('fetch failed', {
+          cause: Object.assign(new Error('Connect Timeout Error'), {
+            code: 'UND_ERR_CONNECT_TIMEOUT',
+          }),
+        });
+      return new Response('release-js');
+    };
+    const result = await verifyCdnArtifacts({
+      ...options,
+      request,
+      log: (line) => lines.push(line),
+    });
+    assert.deepEqual(result, { count: 1, retries: 1 });
+    assert.equal(lines.length, 1);
+    assert.match(lines[0], /attempt 1\/2 timed out \(UND_ERR_CONNECT_TIMEOUT\) after \d+ms/);
+  }));
+
+test('keeps the network cause on a non-timeout failure', () =>
+  withRelease(async (options) => {
+    const cause = Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ENOTFOUND' });
+    await assert.rejects(
+      verifyCdnArtifacts({
+        ...options,
+        request: async () => {
+          throw new TypeError('fetch failed', { cause });
+        },
+      }),
+      (error) => {
+        assert.equal(error.cause.cause, cause);
+        return true;
+      },
+    );
+  }));
+
+test('retries a body that stalls after the headers with real fetch', () =>
+  withRelease(async ({ directory }) => {
+    let hits = 0;
+    const server = createServer((_incoming, response) => {
+      hits += 1;
+      response.writeHead(200, { 'content-length': String('release-js'.length) });
+      response.write('rel');
+      if (hits === 2) response.end('ease-js');
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const lines = [];
+    try {
+      const result = await verifyCdnArtifacts({
+        directory,
+        cdnBase: `http://127.0.0.1:${server.address().port}`,
+        attemptTimeoutMs: 200,
+        log: (line) => lines.push(line),
+      });
+      assert.deepEqual(result, { count: 1, retries: 1 });
+      assert.equal(hits, 2);
+      assert.match(lines[0], /attempt 1\/2 timed out \(TimeoutError\)/);
+    } finally {
+      server.closeAllConnections();
+      await new Promise((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
     }
   }));
