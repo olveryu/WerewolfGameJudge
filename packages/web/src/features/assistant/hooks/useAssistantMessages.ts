@@ -118,6 +118,8 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
   const keys = useKeyGroup<AssistantWindowKey>('小助手', { heldBy: isBridgeAsking });
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  // The ask in flight from any source: it keeps a window key and an ask from outside the window
+  // (which no key group sees) from running together. The keys' own state is the key group.
   const loadingRef = useRef(false);
   const drainTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const typewriterTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);

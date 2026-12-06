@@ -362,4 +362,37 @@ describe('useAssistantMessages', () => {
       errorSpy.mockRestore();
     },
   );
+
+  // The window's keys are one key group (useKeyGroup): the running key is busy, the rest held.
+  it('keeps the send key busy and holds the quick keys while its ask runs, and frees them when it ends', async () => {
+    answerUntilAborted(['一二']);
+    const { result } = renderReadyHook();
+    act(() => result.current.setInputText('你好'));
+    act(() => result.current.keyOf('send').onClick());
+
+    expect(askAssistant).toHaveBeenCalledOnce();
+    expect(result.current.keyOf('send')).toMatchObject({ loading: true, disabled: false });
+    expect(result.current.keyOf('quick:怎么玩')).toMatchObject({ loading: false, disabled: true });
+
+    act(() => result.current.handleClearHistory());
+    act(() => confirmClearHistory());
+    await waitFor(() =>
+      expect(result.current.keyOf('send')).toMatchObject({ loading: false, disabled: false }),
+    );
+    expect(result.current.keyOf('quick:怎么玩').disabled).toBe(false);
+  });
+
+  it('holds every window key while an ask from outside the window runs', async () => {
+    answerUntilAborted(['一二']);
+    const { result } = renderReadyHook();
+    act(() => result.current.sendAsk({ kind: 'chat' }, '外部提问'));
+
+    await waitFor(() => expect(askAssistant).toHaveBeenCalledOnce());
+    expect(result.current.keyOf('send')).toMatchObject({ loading: false, disabled: true });
+    expect(result.current.keyOf('quick:怎么玩')).toMatchObject({ loading: false, disabled: true });
+
+    act(() => result.current.handleClearHistory());
+    act(() => confirmClearHistory());
+    await waitFor(() => expect(result.current.keyOf('send').disabled).toBe(false));
+  });
 });

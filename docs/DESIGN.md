@@ -432,7 +432,7 @@ Every press on a page is drawn by the shared key family; the page never restarts
   implemented once in `components/keyPress.ts`. The pressed key is _busy_: `aria-busy` and
   `aria-disabled`, never native `disabled` (focus and the screen-reader position stay on it), its
   presses swallowed, including the click a form's Enter dispatches at a submit key; it keeps the
-  disabled look and gets no spinner. The other keys of its group are natively `disabled` until the
+  disabled look and gets no new spinner (a key's existing spinner or 「发送中…」 label stays). The other keys of its group are natively `disabled` until the
   work settles. Every key component (`Button`, `IconButton`, `Pressable`, `Chip`, `ChoiceCard`)
   takes `loading` and draws it through `busyKeyAttributes`. Who owns the group: `useKeyGroup` for a
   screen's own requests (`keys.key(key, label, press)`, `keys.form(...)` for a form; a dialog's
@@ -448,7 +448,8 @@ Every press on a page is drawn by the shared key family; the page never restarts
   `KeyPress` (`LoadingScreen`'s `retryKey`), never a bare callback plus a busy flag. A press
   reaching a group that is already in flight is a program error: logged with its scope and key, and
   thrown. A rejected press is logged and frees the group for a retry; the press presents its own
-  failure. A page never hand-writes `disabled={isSubmitting}`, `aria-disabled` plus an early
+  failure. A gesture surface that cannot draw a held key (the room title's long press) logs and
+  ignores a gesture while its group is in flight. A page never hand-writes `disabled={isSubmitting}`, `aria-disabled` plus an early
   return, or `onClick={() => void work()}`; ESLint rejects a voided call in an `on*` attribute or
   an `on*`/`handle*` handler (navigation exempt); a voided call in an object-literal handler or a
   handler with another name is not caught and is left to review. A `Pressable` face reads busy with unavailable:
