@@ -209,9 +209,11 @@ export async function expectAvatarArtDecoded(page: Page, expectAvatars: boolean)
       avatars: document.querySelectorAll('.avatar').length,
       loading: [...document.querySelectorAll<HTMLImageElement>('img.avatar')]
         .filter((image) => !image.complete)
-        .map((image) => image.currentSrc || image.src),
+        .map((image) => image.src),
     }));
-    if (expectAvatars) expect(state.avatars, 'avatars rendered on the page').toBeGreaterThan(0);
+    // Counts mounted avatars in any state: the art wait needs them in the DOM, not at rest
+    // (the shape probe counts only measurable, resting ones).
+    if (expectAvatars) expect(state.avatars, 'avatars mounted on the page').toBeGreaterThan(0);
     expect(state.loading, 'avatar images still loading').toEqual([]);
   }).toPass({ timeout: AVATAR_SETTLE_TIMEOUT_MS });
   const broken: readonly BrokenAvatarArt[] = await page.evaluate(async (timeoutMs) => {
@@ -226,7 +228,7 @@ export async function expectAvatarArtDecoded(page: Page, expectAvatars: boolean)
     }
     const art = [
       ...[...document.querySelectorAll<HTMLImageElement>('img.avatar')].map((image) => ({
-        src: image.currentSrc || image.src,
+        src: image.src,
         image,
       })),
       ...[...maskUrls].map((src) => {
