@@ -162,6 +162,7 @@ export const TESTIDS = {
   roomHostTaskCard: 'room-host-task-card',
   roomViewIdentityButton: 'room-view-identity-button',
   roomDialogCloseButton: 'room-dialog-close-button',
+  panelSubpageBack: 'panel-subpage-back',
   playerProfileCard: 'player-profile-card',
   playerProfileEquipment: 'player-profile-equipment',
   playerProfileLeaveSeatButton: 'player-profile-leave-seat-button',

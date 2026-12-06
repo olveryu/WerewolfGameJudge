@@ -78,7 +78,7 @@ function GameRoom({ room }: { readonly room: RoomRecord }) {
         onClose={() => setIsMusicSettingsOpen(false)}
         footer={null}
         isContentFlush
-        dismissOnEscape
+        height={{ kind: 'fit' }}
       >
         <MusicSettingsContent />
       </PanelDialog>
@@ -88,7 +88,7 @@ function GameRoom({ room }: { readonly room: RoomRecord }) {
         onClose={() => setIsUserSettingsOpen(false)}
         footer={null}
         isContentFlush
-        dismissOnEscape
+        height={{ kind: 'full', unsavedChanges: null }}
       >
         <SettingsContent />
       </PanelDialog>

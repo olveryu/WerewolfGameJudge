@@ -180,13 +180,13 @@ const KEYFRAME_SELECTOR = '/^\\s*(from|to|[\\d.]+%)(\\s*,\\s*(from|to|[\\d.]+%))
  */
 const SHARED_COMPONENT_CLASSES = {
   'packages/web/src/components/AlertDialog.css': ['alert-dialog[\\w-]*'],
-  'packages/web/src/components/AppDialog.css': ['app-dialog[\\w-]*'],
+  'packages/web/src/components/AppDialog.css': ['app-dialog[\\w-]*', 'app-drawer[\\w-]*'],
   'packages/web/src/components/AppToaster.css': ['app-toast[\\w-]*'],
   'packages/web/src/components/Badge.css': ['badge[\\w-]*'],
   'packages/web/src/components/BottomSheet.css': ['bottom-sheet[\\w-]*'],
   'packages/web/src/components/Button.css': ['button', 'icon-button'],
   'packages/web/src/components/DecisionDialog.css': ['decision-dialog[\\w-]*'],
-  'packages/web/src/components/PanelDialog.css': ['panel-dialog[\\w-]*'],
+  'packages/web/src/components/PanelDialog.css': ['panel-dialog[\\w-]*', 'panel-subpage[\\w-]*'],
   'packages/web/src/components/PickerSheet.css': ['picker-sheet[\\w-]*'],
   'packages/web/src/components/Chip.css': ['chip'],
   'packages/web/src/components/nameStyles/nameStyles.css': ['name-style'],

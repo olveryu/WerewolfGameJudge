@@ -292,7 +292,8 @@ function AgentEditor({
       onExitComplete={onExitComplete}
       title={agent === undefined ? '新建 Agent 授权' : '修改 Agent 授权'}
       closeLabel="关闭授权表单"
-      dismissOnEscape
+      presentation="centered"
+      height={{ kind: 'full', unsavedChanges: null }}
       onClose={save.isPending ? null : onClose}
       footer={
         <div className="admin-panel-actions">
@@ -471,8 +472,8 @@ function AgentDetails({
       open={open}
       onExitComplete={onExitComplete}
       presentation="side"
+      height={{ kind: 'expandable' }}
       title={agent.name}
-      dismissOnEscape
       onClose={busy ? null : onClose}
       footer={
         <div className="admin-panel-actions">

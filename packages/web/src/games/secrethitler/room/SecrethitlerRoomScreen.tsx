@@ -526,12 +526,12 @@ export function SecrethitlerHistoryDialog({
 }) {
   return (
     <PanelDialog
+      height={{ kind: 'expandable' }}
       open={open}
       onExitComplete={onExitComplete}
       title="对局记录"
       subtitle={getMatchSummary(state)}
       onClose={onClose}
-      dismissOnEscape
       footer={
         <Button variant="secondary" onClick={onClose}>
           关闭

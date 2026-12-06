@@ -105,7 +105,7 @@ export function RateDisclosureModal({ open, onClose }: RateDisclosureModalProps)
       open={open}
       title="概率公示"
       onClose={onClose}
-      size="tall"
+      height="expandable"
       header={{ description: null, closeLabel: '关闭概率公示' }}
       testId="gacha-rate-modal"
     >

@@ -13,7 +13,7 @@
  * density on the widest phone, well below the export's hard cap.
  */
 
-import { resolvePanelDialogWidth } from '@/components/panelDialogSize';
+import { resolvePanelDialogWidth } from '@/components/sheetSize';
 
 import type { ReviewBlock, RoomReviewPage } from './types';
 

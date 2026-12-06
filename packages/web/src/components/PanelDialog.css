@@ -1,47 +1,9 @@
-.panel-dialog {
-  /* The width PanelDialog resolves from the viewport (panelDialogSize.ts), shared with the review export page. */
-  --panel-dialog-width: auto;
-
-  display: flex;
-  width: var(--panel-dialog-width);
-  flex-direction: column;
-  max-height: 85dvh;
-  overflow: hidden;
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  box-shadow: var(--surface-card-shadow);
-}
-
 /*
- * Docked side panel (`presentation="side"` from SIDE_PANEL_MIN_VIEWPORT, panelDialogSize.ts):
- * full height against the inline-end edge, rounded only on the side facing the page.
- */
-.panel-dialog[data-layout='side'] {
-  position: fixed;
-  inset-block: 0;
-  inset-inline-end: 0;
-  width: min(var(--size-side-panel), 100%);
-  max-height: none;
-  border-block: none;
-  border-inline-end: none;
-  border-start-end-radius: 0;
-  border-end-end-radius: 0;
-}
-
-.panel-dialog-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-medium);
-  padding: var(--space-medium) var(--space-large);
-  border-bottom: var(--border-width) solid var(--color-border);
-}
-
-/*
+ * A panel's own rows on the sheet shell (BottomSheet.css draws the surface, heading and body).
+ *
  * The tab row (PanelDialogTabBar): its own row under the heading, outside the scrolling body, so
- * the bar never scrolls and nothing passes above it. Absent while no tab bar is placed in it; the
- * panel's one divider then sits under the bar instead of under the heading.
+ * the bar never scrolls and nothing passes above it. Absent while no tab bar is placed in it; with
+ * a bar the heading's divider moves under it (BottomSheet.css).
  */
 .panel-dialog-tabs {
   flex-shrink: 0;
@@ -52,10 +14,6 @@
   display: none;
 }
 
-.panel-dialog:has(> .panel-dialog-tabs:not(:empty)) > .panel-dialog-header {
-  border-bottom: none;
-}
-
 .panel-dialog-tab-bar {
   padding-inline: var(--space-large);
 }
@@ -64,54 +22,73 @@
   padding-block-end: var(--space-small);
 }
 
-.panel-dialog-heading {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-micro);
-  min-width: 0;
-}
-
-.panel-dialog-title {
-  margin: 0;
-  color: var(--color-text);
-  font-size: var(--font-subtitle);
-  line-height: var(--line-subtitle);
-  font-weight: var(--weight-semibold);
-}
-
-.panel-dialog-subtitle {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-}
-
-.panel-dialog-body {
-  /*
-   * A page shown inside the panel (board picker, config, encyclopedia) reads this so its own
-   * scroller chains to the panel body instead of trapping the scroll.
-   */
-  --in-panel-overscroll: auto;
-
-  flex-shrink: 1;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.panel-dialog-body[data-flush='false'] {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-medium);
-  padding: var(--space-large);
-}
-
+/* The footer row: the panel's actions, fixed under the scrolling body (a form's save key). */
 .panel-dialog-footer {
   display: flex;
+  flex-shrink: 0;
   flex-direction: column;
   gap: var(--space-small);
   padding: var(--space-large);
   padding-bottom: max(var(--space-large), env(safe-area-inset-bottom));
   border-top: var(--border-width) solid var(--color-border);
   background: var(--color-surface);
+}
+
+/* A step pushed over the panel's content (PanelSubpage), drawn in the sheet's subpage slot. */
+.panel-subpage {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.panel-subpage-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-tight);
+  padding: var(--space-small) var(--space-large) var(--space-small) var(--space-small);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.panel-subpage-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-subtitle);
+  font-weight: var(--weight-semibold);
+  line-height: var(--line-subtitle);
+}
+
+.panel-subpage-body {
+  --in-panel-overscroll: auto;
+
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-medium);
+  min-height: 0;
+  padding: var(--space-large);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Without a footer row below, the step's body keeps clear of the home indicator. */
+.panel-subpage-body:last-child {
+  padding-bottom: max(var(--space-large), env(safe-area-inset-bottom));
+}
+
+/* The step slides in from the inline end, the way a pushed page does (stack drill-down). */
+@media (prefers-reduced-motion: no-preference) {
+  .panel-subpage {
+    animation: panel-subpage-push var(--duration-base) ease-out;
+  }
+}
+
+@keyframes panel-subpage-push {
+  from {
+    opacity: 0;
+    transform: translateX(var(--space-xlarge));
+  }
 }

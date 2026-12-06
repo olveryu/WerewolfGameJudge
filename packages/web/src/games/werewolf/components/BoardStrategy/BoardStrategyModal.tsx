@@ -21,12 +21,12 @@ export function BoardStrategyModal({
   if (shown.content === null) return null;
   return (
     <PanelDialog
+      height={{ kind: 'expandable' }}
       open={shown.open}
       title={`${shown.content} · 攻略`}
       onClose={onClose}
       onExitComplete={shown.onExitComplete}
       closeLabel="关闭攻略"
-      dismissOnEscape
       footer={null}
     >
       <BoardStrategyContent boardName={shown.content} />

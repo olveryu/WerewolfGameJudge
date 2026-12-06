@@ -14,6 +14,7 @@ import { useRef, useState } from 'react';
 
 import { AppDialog } from '@/components/AppDialog';
 import { BottomSheet } from '@/components/BottomSheet';
+import { SHEET_DOCK_MAX_VIEWPORT } from '@/components/sheetSize';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
 import IconAdd from '~icons/ion/add';
@@ -74,8 +75,6 @@ const TOOL_OPTIONS = [
 }[];
 
 const RECENT_COLOR_COUNT = 5;
-/** Below this viewport width the colour panel docks to the bottom edge as a sheet. */
-const COLOR_SHEET_BREAKPOINT = 600;
 const OPAQUE_HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
 
 type ToolbarPanel = 'tool' | 'color' | 'width';
@@ -242,7 +241,7 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
   const openColorPanel = () => {
     const button = colorButtonRef.current;
     if (button === null) throw new Error('[FAIL-FAST] Colour button is not mounted');
-    if (window.innerWidth < COLOR_SHEET_BREAKPOINT) {
+    if (window.innerWidth < SHEET_DOCK_MAX_VIEWPORT) {
       setColorPlacement({ kind: 'sheet' });
     } else {
       const bounds = button.getBoundingClientRect();
@@ -412,6 +411,7 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
           title={sheetTitle}
           onClose={closePanel}
           onExitComplete={sheet.onExitComplete}
+          height="fit"
         >
           <div className="drawing-toolbar-sheet">
             <div className="drawing-toolbar-panel-header">

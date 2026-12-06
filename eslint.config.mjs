@@ -168,6 +168,7 @@ const FORBIDDEN_IMG_ELEMENT = {
 const PACKAGE_ADAPTERS = {
   '@ark-ui/react/color-picker': 'packages/web/src/features/drawing/components/DrawingToolbar.tsx',
   '@ark-ui/react/dialog': 'packages/web/src/components/AppDialog.tsx',
+  '@ark-ui/react/drawer': 'packages/web/src/components/AppDialog.tsx',
   '@ark-ui/react/portal': 'packages/web/src/components/AppDialog.tsx',
   '@ark-ui/react/qr-code': 'packages/web/src/features/room/components/RoomShareDialog.tsx',
   '@ark-ui/react/segment-group': 'packages/web/src/components/Tabs.tsx',
@@ -181,20 +182,19 @@ const PACKAGE_ADAPTERS = {
   sonner: 'packages/web/src/components/AppToaster.tsx',
 };
 /**
- * Overlays (docs/DESIGN.md「浮层」): pages pick one of the four purpose components — class 1
- * `DecisionDialog` (confirm / decide), class 2 `PickerSheet` (pick / filter), class 3 `InfoSheet`
- * (look and close), class 4 `PanelDialog` (long content / forms) — or the alert queue
- * (`showAlert` / `confirmAction`, drawn by `AlertDialog`). `AppDialog`'s parts are imported only by
- * those shells and by the class 5 exceptions registered here, each a surface no class draws.
+ * Overlays (docs/DESIGN.md「浮层」): pages pick one of the purpose components — `DecisionDialog`
+ * (a decision that must be answered or cannot be undone, a public announcement: a centered card),
+ * `PickerSheet` (pick / filter), `InfoSheet` (look and close), `PanelDialog` (long content, tabs, a
+ * form) — or the alert queue (`showAlert` / `confirmAction`, drawn by `AlertDialog`). The three
+ * sheets share one shell, `BottomSheet` (Ark's drawer). `AppDialog`'s parts are imported only by
+ * the shells and by the exceptions registered here, each a surface no component draws.
  */
 const DIALOG_PRIMITIVES = {
   'packages/web/src/components/BottomSheet.tsx':
-    'shell: the sheet under PickerSheet and InfoSheet (classes 2 and 3)',
+    'shell: the one sheet (Ark drawer) under PickerSheet, InfoSheet and PanelDialog',
   'packages/web/src/components/DecisionDialog.tsx':
     'shell: class 1 decision card (AlertDialog builds on it)',
   'packages/web/src/components/MediaViewer.tsx': 'class 5: fullscreen media viewer',
-  'packages/web/src/components/PanelDialog.tsx':
-    'shell: class 4 large panel with a fixed header and footer, sized from the viewport (V6-17)',
   'packages/web/src/features/drawing/components/DrawingToolbar.tsx':
     'class 5: the colour panel anchors to its toolbar button; no class anchors (V6-16)',
   'packages/web/src/features/room/components/identityReveal/IdentityRevealDialog.tsx':
@@ -206,10 +206,11 @@ const DIALOG_PRIMITIVES = {
   'packages/web/src/features/gacha/pack/PackSummary.tsx':
     "class 5: a run of card packs' full-screen summary over the pack stage's own palette",
 };
-/** The sheet shell's only users: the two sheet classes and the drawing colour panel. */
+/** The sheet shell's only users: the three sheets and the drawing toolbar's tool sheets. */
 const SHEET_HOSTS = [
   'packages/web/src/components/PickerSheet.tsx',
   'packages/web/src/components/InfoSheet.tsx',
+  'packages/web/src/components/PanelDialog.tsx',
   'packages/web/src/features/drawing/components/DrawingToolbar.tsx',
 ];
 const AVATAR_MODULES = [
@@ -298,7 +299,8 @@ function restrictedImports({
           : [
               {
                 group: ['**/components/BottomSheet', './BottomSheet'],
-                message: '挑选用 PickerSheet，看一眼用 InfoSheet，见 docs/DESIGN.md#浮层',
+                message:
+                  '挑选用 PickerSheet，看一眼用 InfoSheet，长内容/页签/表单用 PanelDialog，见 docs/DESIGN.md#浮层',
               },
             ]),
         ...(lookupSlotBuilder

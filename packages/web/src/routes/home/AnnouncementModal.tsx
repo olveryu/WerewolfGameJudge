@@ -65,13 +65,13 @@ export function AnnouncementModal({
 
   return (
     <PanelDialog
+      height={{ kind: 'expandable' }}
       open={open}
       title="公告与反馈"
       onClose={onClose}
       onExitComplete={onExitComplete}
       closeLabel="关闭公告"
       closeTestId={TESTIDS.homeAnnouncementCloseButton}
-      dismissOnEscape
       footer={null}
     >
       <Tabs value={activeTab} onValueChange={setActiveTab} lazy>
