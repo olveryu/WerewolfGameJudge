@@ -436,7 +436,7 @@ Overlays are chosen by purpose, not by looks: what the user does in it decides t
 Pages use only these four (and the alert queue, `showAlert` / `confirmAction`, which draws a
 decision card). On a phone (below 600px) only a decision that must be answered or cannot be undone,
 and a public announcement the whole table watches, is a centred card; every other overlay is a
-bottom sheet (user ruling 2026-12-05). The three sheets share one shell, `BottomSheet`, on Ark UI's
+bottom sheet. The three sheets share one shell, `BottomSheet`, on Ark UI's
 drawer (`@ark-ui/react/drawer`, adapted in `AppDialog.tsx` as `AppDrawer`); `AppDialog` is imported
 only by the shells and the registered class 5 exceptions (`DIALOG_PRIMITIVES` in
 `eslint.config.mjs`), `BottomSheet` only by the sheets (`SHEET_HOSTS`). ESLint rejects a page
