@@ -51,8 +51,8 @@ function lockAction(action: RoomHostAction, exemptActionKeys: ReadonlySet<string
  * The task is not rewritten: it references sheet actions, and the
  * card renders the locked action's disabled state and reason.
  * Already-disabled actions keep their own reason, exempt actions pass
- * through untouched, and when audio is idle the model is returned as-is. Games call this once at their
- * host-management factory exit.
+ * through untouched, and when audio is idle the model is returned
+ * as-is. Games call this once at their host-management factory exit.
  */
 export function applyAudioPlaybackLock(
   model: RoomHostManagementModel,
