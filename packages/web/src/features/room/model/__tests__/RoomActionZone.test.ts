@@ -553,28 +553,42 @@ describe('buildRoomActionZone', () => {
     });
 
     // Contract 9: broken declarations fail fast with the room scope.
-    it('fails fast on a slot declared twice, more than four cells and a lookup without an icon', () => {
+    it('fails fast on a slot declared twice and a lookup without an icon', () => {
       expect(() =>
         buildRoomActionZone(
           input({ playerActions: playersOf([record('a', 'A', true), record('b', 'B', true)]) }),
         ),
       ).toThrow('Lookup bar declares a slot twice');
+      // Checked before unsettled records drop out: a duplicate cannot hide until a record settles.
       expect(() =>
         buildRoomActionZone(
+          input({ playerActions: playersOf([record('a', 'A', false), record('b', 'B', false)]) }),
+        ),
+      ).toThrow('Lookup bar declares a slot twice');
+      // Only the record cell holds one per owner; a host review beside the table's is a duplicate.
+      expect(() =>
+        buildRoomActionZone(
+          input({
+            playerActions: playersOf([review()]),
+            hostManagement: {
+              task: null,
+              actions: [{ ...host('host-review'), slot: review().slot }],
+            },
+          }),
+        ),
+      ).toThrow('Lookup bar declares a slot twice');
+      expect(
+        lookupsOf(
           input({
             playerActions: playersOf([
               identity('view-identity'),
               record('sheriff-details', '警长详情', true),
               review(),
             ]),
-            hostManagement: {
-              task: null,
-              // A fifth cell: the host's own record and a host review beside the table's three.
-              actions: [lastNight(true), { ...host('host-review'), slot: review().slot }],
-            },
+            hostManagement: { task: null, actions: [lastNight(true)] },
           }),
         ),
-      ).toThrow('Lookup bar holds more keys than one row');
+      ).toHaveLength(4);
       const { icon: _icon, ...iconless } = record('history', '对局记录', true);
       expect(() => buildRoomActionZone(input({ playerActions: playersOf([iconless]) }))).toThrow(
         'Lookup key has no icon',

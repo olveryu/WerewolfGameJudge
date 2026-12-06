@@ -307,7 +307,7 @@ function restrictedImports({
                 group: ['**/roomLookupSlot'],
                 importNames: ['identitySlot', 'recordSlot', 'reviewSlot'],
                 message:
-                  'A lookup slot is set only by its shared constructor (buildPrivateViewButton, buildRoundRecordAction, buildReviewBottomButton); see docs/room-action-zone-design.md §4.3.',
+                  'A lookup slot is set only by its shared constructor (buildViewIdentityButton, buildRoundRecordAction / buildRoundRecordHostAction, buildReviewBottomButton); see docs/room-action-zone-design.md §4.3.',
               },
             ]),
         ...(roomActionModel

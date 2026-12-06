@@ -30,6 +30,12 @@ export interface ButtonBaseProps extends Omit<
   /** Fills the width of its container. */
   fullWidth?: boolean;
   /**
+   * One of a row of equal cells (the room action zone): the inline padding narrows so the label
+   * keeps the cell's width. `dense` is a lookup-bar cell, up to four in a row on a 360px screen:
+   * caption text on one line, the tightest padding.
+   */
+  cell?: 'regular' | 'dense';
+  /**
    * The key's command is in flight: it reads as busy and unavailable (the disabled look) and
    * swallows presses, but stays focusable, so focus and the screen-reader position survive the
    * wait. A key that stays pressable while something else is busy (the room menu) passes
@@ -50,13 +56,14 @@ type ButtonProps = ButtonBaseProps &
 
 /**
  * The app's text button; native `<button>` with token-based variants. Its look comes only from
- * `variant`, `size` and `fullWidth`: callers place it, the button styles itself. Inside a
+ * `variant`, `size`, `fullWidth` and `cell`: callers place it, the button styles itself. Inside a
  * `--density: compact` region (tokens.css) it answers with shorter keys and quieter weights.
  */
 export function Button({
   variant = 'primary',
   size = 'md',
   fullWidth = false,
+  cell,
   loading = false,
   pressed,
   disabled,
@@ -75,6 +82,7 @@ export function Button({
       data-variant={variant}
       data-size={size}
       data-full-width={fullWidth || undefined}
+      data-cell={cell}
       aria-pressed={pressed}
       disabled={disabled}
       // Busy, not disabled: a native `disabled` would drop focus mid-command.

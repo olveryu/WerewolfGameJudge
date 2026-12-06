@@ -137,7 +137,8 @@
 
 /*
  * Every row of keys is arranged by `arrangeZoneRows` (docs/room-action-zone-design.md §4.3): a row
- * splits into equal cells, one key filling its row; a label too long for its cell wraps inside it.
+ * splits into equal cells, one key filling its row. Its keys are cell keys (`Button cell`), whose
+ * narrow padding keeps a zone label on one line; a label too long for its cell wraps inside it.
  */
 .room-zone-rows {
   display: flex;
@@ -158,12 +159,15 @@
   min-inline-size: 0;
 }
 
-/* The lookup bar: one row under this step, a cell per lookup, split off by a divider. */
+/*
+ * The lookup bar: one row under this step, a cell per lookup (dense cell keys, one line each),
+ * split off by a divider. The tight gap leaves four cells room for their labels at 360px.
+ */
 .room-zone-lookups {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
-  gap: var(--space-small);
+  gap: var(--space-tight);
   padding-block-start: var(--space-small);
   border-block-start: var(--border-width) solid var(--color-border-light);
 }

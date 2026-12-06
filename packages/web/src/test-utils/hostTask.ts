@@ -31,8 +31,7 @@ export function hostMoveActions(
 export function hostTaskAction(model: RoomHostManagementModel | null): RoomHostAction | null {
   const body = hostTaskBody(model);
   if (body === null) return null;
-  if (body.kind !== 'moves' || body.moves.length !== 1) {
-    throw new Error(`Expected a one-move host task, got ${body.kind}`);
-  }
-  return body.moves[0]?.action ?? null;
+  const [move] = body.kind === 'moves' && body.moves.length === 1 ? body.moves : [];
+  if (move === undefined) throw new Error(`Expected a one-move host task, got ${body.kind}`);
+  return move.action;
 }

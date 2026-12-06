@@ -405,7 +405,7 @@ export function createSecrethitlerRoomShellModel(
               : 'available',
         });
   const actionButton: RoomPlayerAction | null =
-    instruction.action === null || state.phase.kind === 'night' || input.isSelecting
+    instruction.action === null || state.phase.kind === 'night'
       ? null
       : {
           key: SECRETHITLER_GAME_ACTION_KEY,
@@ -444,6 +444,7 @@ export function createSecrethitlerRoomShellModel(
     }),
     playerActions: {
       // 底部按钮必须声明 audience（participant / host / anyone），壳工厂按 viewer 校验。
+      // 总统选人时座位直接可点、确认在行动区就地完成；这里只换状态文字。
       message: input.isSelecting
         ? selectionPrompt(state)
         : state.phase.kind === 'ended'

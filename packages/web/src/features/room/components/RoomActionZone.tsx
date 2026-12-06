@@ -61,6 +61,7 @@ function ZoneKey({
     <>
       <Button
         size="lg"
+        cell="regular"
         fullWidth
         variant={KEY_VARIANTS[zoneKey.role]}
         loading={zoneKey.state.kind === 'busy'}
@@ -120,6 +121,7 @@ function ZoneLookupKey({
     <div className="room-zone-cell">
       <Button
         size="md"
+        cell="dense"
         fullWidth
         variant="ghost"
         loading={lookup.state.kind === 'busy'}
@@ -325,6 +327,7 @@ function ZoneConfirm({
               <Button
                 variant="secondary"
                 size="lg"
+                cell="regular"
                 fullWidth
                 disabled={interaction.isSubmitting}
                 data-testid={TESTIDS.roomActionZoneCancel}
@@ -341,6 +344,7 @@ function ZoneConfirm({
               <Button
                 ref={confirmRef}
                 size="lg"
+                cell="regular"
                 fullWidth
                 variant={interaction.tone === 'danger' ? 'danger' : 'primary'}
                 loading={interaction.isSubmitting}
@@ -422,6 +426,7 @@ function ZoneSelecting({
                     <Button
                       variant="secondary"
                       size="lg"
+                      cell="regular"
                       fullWidth
                       data-testid={TESTIDS.roomActionZoneCancel}
                       onClick={onCancel}
@@ -437,6 +442,7 @@ function ZoneSelecting({
             node: (
               <Button
                 size="lg"
+                cell="regular"
                 fullWidth
                 aria-disabled={interaction.canConfirm ? undefined : true}
                 data-testid={TESTIDS.roomActionZoneConfirm}

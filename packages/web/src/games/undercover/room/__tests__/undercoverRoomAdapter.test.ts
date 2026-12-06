@@ -279,8 +279,7 @@ it('offers unseated host bot filling and bulk viewing only while bots remain unc
   });
   expect(unseatedCapabilities.canFillBots.isAllowed).toBe(true);
   expect(
-    createUndercoverHostManagement({ state, capabilities, controls: result.current, review: null })
-      ?.actions,
+    createUndercoverHostManagement({ state, capabilities, controls: result.current })?.actions,
   ).toEqual(expect.arrayContaining([expect.objectContaining({ key: 'mark-bots-viewed' })]));
   const confirmed = dispatch(state, {
     type: 'undercover.bots.markAllBotsViewed',
@@ -291,7 +290,6 @@ it('offers unseated host bot filling and bulk viewing only while bots remain unc
       state: confirmed,
       capabilities,
       controls: result.current,
-      review: null,
     })?.actions,
   ).not.toEqual(expect.arrayContaining([expect.objectContaining({ key: 'mark-bots-viewed' })]));
 });
@@ -355,7 +353,6 @@ it('selects directly for confirmation, cancels without submission and invalidate
     state,
     capabilities,
     controls: result.current,
-    review: null,
   });
   expect(selection.pendingActionKeys).toEqual([]);
   expect(selection.task).toEqual({ kind: 'message', text: '点座位选择出局的玩家' });
@@ -599,7 +596,6 @@ describe('createUndercoverRoomShellModel', () => {
       state,
       capabilities,
       controls: { ...controls, isSubmitting: true },
-      review: null,
     });
     const start = model.actions.find((action) => action.key === 'assign-roles');
     // Submitting marshal: disabled with no reason (the room IS full —
@@ -725,7 +721,7 @@ it('clears the self-hint once every seat has viewed', () => {
 });
 
 describe('createUndercoverHostManagement task body', () => {
-  const buildFor = (state: UndercoverState, review = reviewEntryFor(state)) => {
+  const buildFor = (state: UndercoverState) => {
     const session = { dispatch: vi.fn() } as unknown as UndercoverRoomSession;
     const { result } = renderHook(() =>
       useUndercoverRoundControls({
@@ -756,7 +752,6 @@ describe('createUndercoverHostManagement task body', () => {
       state,
       capabilities,
       controls: result.current,
-      review,
     });
     return { model, shareRoom };
   };
@@ -851,12 +846,6 @@ describe('createUndercoverHostManagement task body', () => {
       tone: 'danger',
       confirmLabel: '重新开始',
     });
-  });
-
-  it('fails fast when an ended round reaches the host panel without its review', () => {
-    expect(() => buildFor(createEndedState(), null)).toThrow(
-      '[FAIL-FAST] Undercover ended host has no review entry',
-    );
   });
 });
 

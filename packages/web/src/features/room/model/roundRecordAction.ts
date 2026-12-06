@@ -11,7 +11,8 @@ import type { IoniconName } from '@/components/icons/IonIcon';
 import type { RoomActionConfirmation, RoomHostAction, RoomPlayerAction } from './RoomAction';
 import { recordSlot } from './roomLookupSlot';
 
-const ROUND_RECORD_ICON = 'document-text-outline';
+/** Its own icon: the review cell beside it keeps main's document icon, so no two cells match. */
+const ROUND_RECORD_ICON = 'list-outline';
 
 export interface RoundRecordActionInput {
   readonly key: string;

@@ -211,8 +211,6 @@ export interface UndercoverHostManagementInput {
   readonly state: UndercoverState;
   readonly capabilities: RoomCapabilities;
   readonly controls: UndercoverRoundControls;
-  /** The review （本局复盘） entry; null while no concluded round exists. */
-  readonly review: RoomReviewEntry | null;
 }
 
 /** Assembles the Undercover host panel from room facts and round controls. Host gating belongs to the shell factory. */
@@ -372,17 +370,10 @@ export function createUndercoverHostManagement(
       pendingActionKeys = [];
       task = hostMessageTask('点座位选择出局的玩家');
       break;
-    case 'ended': {
+    case 'ended':
       pendingActionKeys = [];
-      if (input.review === null && state.phase === 'ended')
-        throw new Error('[FAIL-FAST] Undercover ended host has no review entry');
-      if (input.review !== null) {
-        task = hostMovesTask([{ actionKey: HOST_ACTION_KEYS.restart, standing: 'available' }]);
-      } else {
-        task = hostActionTask('restart');
-      }
+      task = hostMovesTask([{ actionKey: HOST_ACTION_KEYS.restart, standing: 'available' }]);
       break;
-    }
   }
   return {
     task,
@@ -418,7 +409,6 @@ export function createUndercoverRoomShellModel(
         state,
         capabilities: input.capabilities,
         controls: input.controls,
-        review: input.review,
       }),
     controlledSeat: createControlledSeatModel({
       controlledSeat: input.controlledSeat,

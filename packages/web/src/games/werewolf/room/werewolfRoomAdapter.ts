@@ -353,7 +353,7 @@ export function createWerewolfStepActionList(input: {
       return {
         actions: [
           ...roleAction,
-          // 白天个人查看（如负伤状态）是这一步的私密查看，不是身份卡：留上层、不进查阅栏。
+          // 白天个人查看（如负伤状态）是私密查看但不是身份卡，没有查阅格：不是待办，和其他资料一样进菜单。
           ...viewModel.personalDaytimeViews.map((view) =>
             buildPrivateViewButton(
               { label: view.label, prompt: view.prompt, onPress: () => input.onPersonalView(view) },

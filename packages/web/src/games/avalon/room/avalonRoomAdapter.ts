@@ -511,17 +511,6 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
   const vm = getAvalonViewModel(state, input.effectiveSeat);
   // 提前刺杀：刺客个人常驻动作（不属于房主管理），白天阶段与阶段主按钮并存。
   if (vm.canEarlyStrike) {
-    if (input.strikePickMode) {
-      // 选人模式独占行动区：行动区显示「选择中」并提供取消，点选由 Screen 的
-      // seatPickHandler 消费，选中后在行动区就地确认。
-      message = '请选择要提前刺杀的玩家。刺中梅林坏人直接获胜，刺错好人直接获胜';
-      return {
-        message,
-        progress: null,
-        actions: [...primary, ...secondary, ...ghost],
-        group: null,
-      };
-    }
     secondary.push({
       key: AVALON_EARLY_STRIKE_ACTION_KEY,
       label: '刺杀',
@@ -696,6 +685,10 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
     }
     default:
       break;
+  }
+  // 提前刺杀选人中：行动区由共享层换成选人（取消／就地确认），这里只换状态文字。
+  if (vm.canEarlyStrike && input.strikePickMode) {
+    message = '请选择要提前刺杀的玩家。刺中梅林坏人直接获胜，刺错好人直接获胜';
   }
   return { message, progress: null, actions: [...primary, ...secondary, ...ghost], group: null };
 }

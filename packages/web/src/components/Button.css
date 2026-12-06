@@ -355,6 +355,24 @@
 }
 
 /*
+ * A cell key shares a row of equal cells (the room action zone, rule v3 §3): the inline padding
+ * narrows so a label of the zone's length keeps its cell's width. A dense cell is the lookup bar's
+ * (four in a row on a 360px screen, rule v3 sheet ⑨): caption text on one line beside its icon.
+ */
+.button[data-cell] {
+  gap: var(--space-tight);
+  padding-inline: var(--space-small);
+}
+
+.button[data-cell='dense'] {
+  gap: var(--space-micro);
+  padding-inline: var(--space-tight);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+  white-space: nowrap;
+}
+
+/*
  * Touch target (form-factor-adaptation: at least 44×44 on touch screens): a key drawn shorter or
  * narrower than 44px (sm / xs, every compact key) keeps a 44px target through an invisible
  * `::before` centred on it; the look does not change, and a key 44px or larger is unaffected.

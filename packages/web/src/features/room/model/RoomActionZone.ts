@@ -196,9 +196,6 @@ const SLOT_ORDER = {
   review: 2,
 } as const satisfies Record<RoomLookupSlotKind, number>;
 
-/** The lookup bar holds at most this many keys, in one row. */
-const ZONE_LOOKUP_LIMIT = 4;
-
 export type RoomZoneRowLayout<T> =
   | { readonly kind: 'step'; readonly roleOf: (item: T) => RoomZoneKeyRole }
   | { readonly kind: 'lookup'; readonly slotOf: (item: T) => RoomLookupSlotKind };
@@ -463,46 +460,36 @@ function listLookupCandidates(
 
 /**
  * The lookup bar: a record shows only once the round has a settled record (each game declares it,
- * the zone filters). One review and one record per owner; at most `ZONE_LOOKUP_LIMIT` keys.
+ * the zone filters). One key per slot, the record one per owner, so the bar holds at most four.
  */
 function buildLookups(
   input: RoomActionZoneInput,
   candidates: readonly LookupCandidate[],
 ): readonly RoomZoneLookupKey[] {
   const scope = zoneScope(input);
-  const shown = candidates.flatMap(({ id, owner, action, slot }) => {
-    if (slot.kind === 'record' && !slot.hasSettledRecord) return [];
-    if (action.icon === undefined) {
-      throw roomInvariantError('Lookup key has no icon', scope, 'zone-lookup-icon-missing', [id]);
-    }
-    return [{ owner, key: toLookupKey(id, action, slot.kind, action.icon, input) }];
-  });
-  // One key per slot for each owner: the host's own record (昨夜信息) beside the table's.
+  // One key per slot, settled or not; only the record cell holds one per owner: the host's own
+  // record (昨夜信息) beside the table's.
   const seen = new Set<string>();
-  for (const { owner, key } of shown) {
-    const cell = `${owner}:${key.slot}`;
+  for (const { owner, slot } of candidates) {
+    const cell = slot.kind === 'record' ? `${owner}:${slot.kind}` : slot.kind;
     if (seen.has(cell)) {
       throw roomInvariantError(
         'Lookup bar declares a slot twice',
         scope,
         'zone-lookup-slot-duplicate',
-        shown.filter((entry) => entry.key.slot === key.slot).map((entry) => entry.key.id),
+        candidates.filter((entry) => entry.slot.kind === slot.kind).map((entry) => entry.id),
       );
     }
     seen.add(cell);
   }
-  if (shown.length > ZONE_LOOKUP_LIMIT) {
-    throw roomInvariantError(
-      'Lookup bar holds more keys than one row',
-      scope,
-      'zone-lookup-overflow',
-      shown.map((entry) => entry.key.id),
-    );
-  }
-  return arrangeZoneRows(
-    shown.map((entry) => entry.key),
-    { kind: 'lookup', slotOf: (key) => key.slot },
-  ).flat();
+  const shown = candidates.flatMap(({ id, action, slot }) => {
+    if (slot.kind === 'record' && !slot.hasSettledRecord) return [];
+    if (action.icon === undefined) {
+      throw roomInvariantError('Lookup key has no icon', scope, 'zone-lookup-icon-missing', [id]);
+    }
+    return [toLookupKey(id, action, slot.kind, action.icon, input)];
+  });
+  return arrangeZoneRows(shown, { kind: 'lookup', slotOf: (key) => key.slot }).flat();
 }
 
 function toLookupKey(

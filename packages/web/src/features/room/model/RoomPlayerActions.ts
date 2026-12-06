@@ -118,8 +118,9 @@ interface RoomPrivateViewSurface {
 /**
  * Builds a resolved private view: the viewer's own information, asked first (先问再看) unless
  * `asksFirst` is false. A hidden action is expressed by resolving to null; the only blocked state
- * is the room's single-flight command lock. It stands among this step's keys; the viewer's
- * identity card is the one private view with a lookup cell (`buildViewIdentityButton`).
+ * is the room's single-flight command lock. Awaited, it is one of this step's keys; otherwise it
+ * waits in the menu like any resource. The viewer's identity card is the one private view with a
+ * lookup cell (`buildViewIdentityButton`).
  */
 export function buildPrivateViewButton(
   action: RoomViewIdentityAction,

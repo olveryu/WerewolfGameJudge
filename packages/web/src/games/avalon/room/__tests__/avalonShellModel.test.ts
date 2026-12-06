@@ -684,12 +684,16 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
     expect(findStageAction(merlinBottom, 'earlyStrike')).toBeUndefined();
   });
 
-  it('early strike pick mode: the message asks for a seat and the strike key leaves the actions', () => {
+  it('early strike pick mode: only the message asks for a seat; the keys stay for the shared zone', () => {
     const running = daytimeSession();
     const assassin = roleSeat(running, 'assassin');
-    const bottom = shellFor(running, assassin, { strikePickMode: true });
-    expect(bottom.message).toBe('请选择要提前刺杀的玩家。刺中梅林坏人直接获胜，刺错好人直接获胜');
-    expect(bottom.actions.map((action) => action.key)).toEqual(['viewRole', 'history']);
+    const idle = shellFor(running, assassin);
+    const picking = shellFor(running, assassin, { strikePickMode: true });
+    expect(picking.message).toBe('请选择要提前刺杀的玩家。刺中梅林坏人直接获胜，刺错好人直接获胜');
+    // The selecting interaction replaces this step's keys in the zone (RoomActionZone), not here.
+    expect(picking.actions.map((action) => action.key)).toEqual(
+      idle.actions.map((action) => action.key),
+    );
   });
 
   it('vote: voters get the open button and no sentence until the armed countdown', () => {

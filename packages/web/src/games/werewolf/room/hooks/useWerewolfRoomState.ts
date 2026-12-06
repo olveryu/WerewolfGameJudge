@@ -57,6 +57,7 @@ import type {
   WerewolfRoomSession,
   WerewolfSubmit,
 } from '@/games/werewolf/model/WerewolfRoomSession';
+import { log } from '@/utils/logger';
 
 import { type SheriffElectionPanelModel, useSheriffElection } from '../day/useSheriffElection';
 import { buildWerewolfGuideMessage } from '../werewolfGuideMessage';
@@ -76,6 +77,8 @@ import { type MvpSelection, useWerewolfHostFlow } from './useWerewolfHostFlow';
 import { useWerewolfNightInteraction } from './useWerewolfNightInteraction';
 
 /** Passive toasts for non-hosts, keyed by the host command that produced the revision. */
+const sheriffVoteLog = log.extend('SheriffVote');
+
 const LAST_ACTION_TOASTS = {
   'werewolf.roles.assign': {
     level: 'info',
@@ -283,7 +286,13 @@ export function useWerewolfRoomState(
   const canSheriffVote = sheriffElectionPanel?.view.canVote === true;
   const [isSheriffVoteOpen, setIsSheriffVoteOpen] = useState(false);
   // The ballot closes with the vote (a reveal, a runoff's start); a later vote opens it afresh.
-  if (isSheriffVoteOpen && !canSheriffVote) setIsSheriffVoteOpen(false);
+  if (isSheriffVoteOpen && !canSheriffVote) {
+    sheriffVoteLog.info('sheriff vote dialog closed: the vote is over for this viewer', {
+      roomCode,
+      phase: sheriffElectionPanel?.view.phase ?? null,
+    });
+    setIsSheriffVoteOpen(false);
+  }
 
   // ── Review: the shared 本局复盘, plus the host's seat grants ──
   const panelFlow = { lastNightInfoConfirmed: state.lastNightInfoConfirmed === true };

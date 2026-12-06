@@ -232,10 +232,11 @@ export function useAvalonRoomState(
     [effectiveSeat, isLobby, state],
   );
   const seatPicking = useAvalonSeatPicking({ viewModel, strikePickMode, setStrikePickMode });
+  const hasSettledRecord = !isLobby && hasAvalonSettledRecord(state);
   const history = useRoundRecordPanel({
     roomCode: room.roomCode,
     label: '对局记录',
-    hasSettledRecord: !isLobby && hasAvalonSettledRecord(state),
+    hasSettledRecord,
   });
   // 夜间查看：共享步骤机制（键 → 先问 → 内容 → 知道了）。
   const nightInteraction = useAvalonNightInteraction({
@@ -328,7 +329,7 @@ export function useAvalonRoomState(
     onEarlyStrikePress: () => setStrikePickMode(true),
     review: review.entry,
     strikePickMode,
-    history: { hasSettledRecord: !isLobby && hasAvalonSettledRecord(state), onPress: history.open },
+    history: { hasSettledRecord, onPress: history.open },
     buildHostManagement,
     releaseBot: bots.release,
   });

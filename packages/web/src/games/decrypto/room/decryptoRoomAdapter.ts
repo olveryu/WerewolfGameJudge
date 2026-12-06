@@ -292,7 +292,7 @@ export function createDecryptoRoomShellModel(input: DecryptoRoomShellModelInput)
           ? buildEndedWaitingMessage({ isEnded: true, viewer: input.viewer })
           : buildLobbyHostStartMessage({ isLobby: input.isLobby, viewer: input.viewer }),
       progress: null,
-      // 本局复盘对玩家与观战开放（次级档）；房主从任务卡进入。
+      // 本局复盘对所有人（房主在内）住查阅栏的复盘位。
       actions: [...(input.review === null ? [] : [buildReviewBottomButton(input.review)])],
       group: null,
     },
