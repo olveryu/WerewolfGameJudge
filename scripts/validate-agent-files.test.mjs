@@ -369,6 +369,14 @@ test('provenance phrasing: decision records are found with their line numbers', 
     '用户 说「不要横滑」。',
     '用户敲定方形座位。',
     '用户要求：不要横滑。',
+    'The user has asked for square seats.',
+    'Users have requested the paper board.',
+    'Card style was settled on 6th December 2026.',
+    'Card style was settled on 12/6/2026.',
+    '卡片样式定于 2026年12月6日。',
+    '用户 ：“保留方形”。',
+    '用户已 定：方形。',
+    "Seats stay square at the user's behest.",
   ].join('\n');
   assert.deepEqual(
     findProvenancePhrasing(text).map((hit) => [hit.line, hit.id]),
@@ -406,6 +414,14 @@ test('provenance phrasing: decision records are found with their line numbers', 
       [32, 'user-remark-zh'],
       [33, 'user-remark-zh'],
       [34, 'user-remark-zh'],
+      [35, 'user-decision'],
+      [36, 'user-decision'],
+      [37, 'written-date'],
+      [38, 'written-date'],
+      [39, 'written-date'],
+      [40, 'user-remark-zh'],
+      [41, 'user-remark-zh'],
+      [42, 'per-user'],
     ],
   );
 });
@@ -476,11 +492,29 @@ test('provenance phrasing: a four-space indented backtick run does not open a fe
   );
 });
 
+test('provenance phrasing: every English decision verb matches in both tenses', async () => {
+  const { EN_DECISION_VERBS } = await import('./validate-agent-files.mjs');
+  const hasDecision = (text) =>
+    findProvenancePhrasing(text).some((hit) => hit.id === 'user-decision');
+  for (const verb of EN_DECISION_VERBS) {
+    const [past, participle] = Array.isArray(verb) ? verb : [verb, verb];
+    for (const text of [
+      `The user ${past} square seats.`,
+      `Users ${past} square seats.`,
+      `The user has ${participle} square seats.`,
+      `Users have ${participle} square seats.`,
+      `The user had ${participle} square seats.`,
+    ]) {
+      assert.ok(hasDecision(text), text);
+    }
+  }
+});
+
 test('provenance phrasing: every Chinese remark verb matches with each anchor', async () => {
   const { ZH_REMARK_VERBS, ZH_RULING_VERBS } = await import('./validate-agent-files.mjs');
   const hasRemark = (text) =>
     findProvenancePhrasing(text).some((hit) => hit.id === 'user-remark-zh');
-  for (const prefix of ['', '已', '已经', ' ', ' 已经']) {
+  for (const prefix of ['', '已', '已经', ' ', ' 已经', '\t', '\u3000', '已 ']) {
     for (const verb of ZH_REMARK_VERBS) {
       for (const anchor of ['：', ':', ' 「', '“', '了']) {
         const text = `用户${prefix}${verb}${anchor}保留方形。`;

@@ -103,18 +103,19 @@ export const VENDORED_SKILL_DIRS = ['.agents/skills/modern-web-guidance/'];
 // English: workflow instructions in the present tense ("ask the user to
 // confirm", "once the user confirms") do not match; decision verbs after
 // "user" or "users" match in the past and present-perfect tenses, so UI
-// prose must use the present tense ("when the user selects"). Dates match
-// in ISO form and as written month names ("Dec 6, 2026", "6 December
-// 2026").
+// prose must use the present tense ("when the user selects"). Both
+// tenses come from EN_DECISION_VERBS. Dates match in ISO form, as
+// month/day/year numbers, as written month names ("Dec 6, 2026",
+// "6th December 2026"), and as Chinese year-month-day dates.
 //
 // Chinese: the word for "user", optional whitespace, an optional 已 or
-// 已经, and then either a verb from ZH_REMARK_VERBS followed by a colon
+// 已经 with optional whitespace after it, and then either a verb from ZH_REMARK_VERBS followed by a colon
 // (full- or half-width) or an opening quotation mark (「 or “), each with
 // optional whitespace before it, or directly by the completed-action
 // particle 了; or a verb from ZH_RULING_VERBS on its own, since those
 // verbs only ever record a decision. The word for "user" followed by a
-// colon and an opening quotation mark (whitespace allowed between them)
-// also matches. Labels and present-tense UI prose without those anchors
+// colon and an opening quotation mark (whitespace allowed before and
+// after the colon) also matches. Labels and present-tense UI prose without those anchors
 // (a user-name field, a regular-user role, "the user requests a refund")
 // stay allowed. UI prose that uses a remark verb with 了, or quotes a
 // button label right after one, also matches: describe UI behaviour
@@ -160,13 +161,45 @@ export const ZH_REMARK_VERBS = [
   '选',
 ];
 const ZH_REMARK_PATTERN = new RegExp(
-  `用户\\s*(?:已经|已)?(?:(?:${ZH_REMARK_VERBS.join('|')})(?:\\s*[:：「“]|了)|${ZH_RULING_VERBS.join('|')})|用户[:：]\\s*[「“]`,
+  `用户\\s*(?:(?:已经|已)\\s*)?(?:(?:${ZH_REMARK_VERBS.join('|')})(?:\\s*[:：「“]|了)|${ZH_RULING_VERBS.join('|')})|用户\\s*[:：]\\s*[「“]`,
+);
+
+// Each entry is [simple past, past participle]; a single string is both.
+export const EN_DECISION_VERBS = [
+  ['chose', 'chosen'],
+  'approved',
+  'decided',
+  'confirmed',
+  'picked',
+  'selected',
+  'rejected',
+  'ruled',
+  'asked',
+  'requested',
+  'said',
+  'wanted',
+  'preferred',
+];
+const enForms = (index) =>
+  EN_DECISION_VERBS.map((verb) => (Array.isArray(verb) ? verb[index] : verb)).join('|');
+const EN_PAST = enForms(0);
+const EN_DECISION_PATTERN = new RegExp(
+  `\\busers? (?:(?:has|have|had)\\s+(?:now\\s+)?(?:explicitly\\s+)?(?:${enForms(1)})|${EN_PAST})\\b`,
+  'i',
+);
+const PER_USER_PATTERN = new RegExp(
+  `\\b(?:per (?:the )?users?|as the users? (?:${EN_PAST})|at (?:the )?users?['’]s?\\s+(?:request|direction|insistence|suggestion|behest))\\b`,
+  'i',
 );
 
 const MONTH_NAME =
   '(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)';
 const WRITTEN_DATE_PATTERN = new RegExp(
-  `\\b(?:${MONTH_NAME}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+|\\d{1,2}(?:st|nd|rd|th)?\\s+${MONTH_NAME}\\.?,?\\s+)(?:19|20)\\d{2}\\b`,
+  [
+    `\\b(?:${MONTH_NAME}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+|\\d{1,2}(?:st|nd|rd|th)?\\s+${MONTH_NAME}\\.?,?\\s+)(?:19|20)\\d{2}\\b`,
+    '\\b\\d{1,2}/\\d{1,2}/(?:19|20)\\d{2}\\b',
+    '(?:19|20)\\d{2}\\s*年\\s*\\d{1,2}\\s*月\\s*\\d{1,2}\\s*日',
+  ].join('|'),
 );
 
 export const PROVENANCE_PATTERNS = [
@@ -177,15 +210,13 @@ export const PROVENANCE_PATTERNS = [
   },
   {
     id: 'user-decision',
-    pattern:
-      /\busers? (?:(?:has|have|had)\s+(?:now\s+)?(?:explicitly\s+)?(?:chosen|approved|decided|confirmed|picked|selected|rejected|ruled)|chose|approved|decided|ruled|confirmed|asked|picked|selected|rejected|preferred|requested|said|wanted)\b/i,
+    pattern: EN_DECISION_PATTERN,
     reason:
       'past tense reads as a decision record; state the rule (or "Do not ..."), and describe UI behaviour in the present tense ("when the user selects")',
   },
   {
     id: 'per-user',
-    pattern:
-      /\b(?:per (?:the )?users?|as the users? (?:said|asked|wanted|requested)|at (?:the )?users?['’]s?\s+(?:request|direction|insistence|suggestion))\b/i,
+    pattern: PER_USER_PATTERN,
     reason: 'cites the user as the basis of a rule; state the rule itself',
   },
   {
