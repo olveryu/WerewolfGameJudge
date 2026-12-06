@@ -367,6 +367,16 @@ appTest.describe('Visual — signed-in pages', () => {
     await expectPage(app.page, 'werewolf-encyclopedia');
   });
 
+  // The room settings dialog is a session game's config form inside PanelDialog
+  // (createGameConfigScreen), its reset key on a row of its own.
+  appTest('room settings dialog', async ({ app }) => {
+    const { page } = app;
+    const room = await enterSessionRoom(page, 'avalon');
+    await room.openSettings();
+    await expect(page.getByTestId(TESTIDS.gameConfigSubmit('avalon'))).toHaveText('保存设置');
+    await expectPage(page, 'avalon-room-settings-dialog');
+  });
+
   appTest('game picker, werewolf board picker, config and 12-seat lobby', async ({ app }) => {
     appTest.setTimeout(120_000);
     const { page } = app;
@@ -415,19 +425,28 @@ async function pauseFixtureClock(page: Page, fixture: RoomFixture): Promise<void
   await page.clock.pauseAt(fixture.countdownCaptureAtMs);
 }
 
-async function enterFixtureRoom(
-  page: Page,
-  gameType: 'avalon' | 'drawguess' | 'fibking' | 'secrethitler' | 'undercover',
-  fixture: RoomFixture,
-): Promise<RoomPage> {
-  await installFixtureClock(page, fixture);
-  await serveRoomFixture(page, fixture);
+type SessionGameType = 'avalon' | 'drawguess' | 'fibking' | 'secrethitler' | 'undercover';
+
+/** Create a session-game room with its default config, as its host, through the real flow. */
+async function enterSessionRoom(page: Page, gameType: SessionGameType): Promise<RoomPage> {
   await new HomePage(page).clickCreateRoom(gameType);
   await page.getByTestId(TESTIDS.gameConfigSubmit(gameType)).click();
   const room = new RoomPage(page);
   await room.waitForReady('host');
   // The submit tap leaves the pointer over the room's hand; park it so no card shows its hover lift.
   await page.mouse.move(0, 0);
+  return room;
+}
+
+/** `enterSessionRoom` with the room socket answered by `fixture`, its clock paused if it has one. */
+async function enterFixtureRoom(
+  page: Page,
+  gameType: SessionGameType,
+  fixture: RoomFixture,
+): Promise<RoomPage> {
+  await installFixtureClock(page, fixture);
+  await serveRoomFixture(page, fixture);
+  const room = await enterSessionRoom(page, gameType);
   await pauseFixtureClock(page, fixture);
   return room;
 }
