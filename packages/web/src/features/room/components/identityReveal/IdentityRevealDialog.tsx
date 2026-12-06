@@ -22,6 +22,7 @@ import { type AnimationEvent, type RefObject, useEffect, useId, useRef, useState
 
 import { AppDialog } from '@/components/AppDialog';
 import { Button } from '@/components/Button';
+import type { KeyPress } from '@/components/keyPress';
 import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
 import { SegmentedChoice } from '@/components/Tabs';
 import { TESTIDS } from '@/testids';
@@ -64,7 +65,8 @@ export type IntroActions =
       readonly kind: 'board';
       readonly onAskAI: (() => void) | null;
       readonly selected: boolean;
-      readonly onToggle: () => void;
+      /** 加入板子 / 移出板子; held while the screen's key group has a request in flight. */
+      readonly toggleKey: KeyPress;
     };
 
 /** How the card opens. An introduction is not on a seat and has no line art. */
@@ -728,7 +730,7 @@ function IntroKeys({
       )}
       {actions.kind === 'board' && (
         <span className="identity-reveal-confirm-key">
-          <Button fullWidth onClick={actions.onToggle} data-testid={TESTIDS.configRoleBoardAction}>
+          <Button fullWidth {...actions.toggleKey} data-testid={TESTIDS.configRoleBoardAction}>
             {actions.selected ? '移出板子' : '加入板子'}
           </Button>
         </span>

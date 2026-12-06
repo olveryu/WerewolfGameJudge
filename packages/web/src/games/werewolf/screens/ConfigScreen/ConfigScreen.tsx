@@ -140,7 +140,7 @@ export function ConfigScreen({
   const templateControl = (
     <span className="config-header-center">
       <Chip
-        onClick={state.handleTemplatePillPress}
+        {...state.templatePillKey}
         data-testid={TESTIDS.configTemplatePill}
         aria-label={`选择板子：${state.selectedTemplateLabel}`}
       >
@@ -224,7 +224,7 @@ export function ConfigScreen({
         onClose={state.handleCloseRoleInfo}
         showRealIdentity
         variant={state.roleInfoVariant}
-        board={{ selected: state.roleInfoSelected, onToggle: state.handleRoleInfoToggle }}
+        board={{ selected: state.roleInfoSelected, toggleKey: state.roleInfoBoardKey }}
       />
     </>
   );

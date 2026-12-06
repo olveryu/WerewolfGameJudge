@@ -364,7 +364,7 @@ export function useConfigScreenState({
     selection,
     totalCount,
     variantOverrides,
-    handleTemplatePillPress: onPickBoard,
+    templatePillKey: keys.step(onPickBoard),
     continueKey,
     toggleRole,
     /** 清空角色: starts no work, but waits for the group (a nomination in flight). */
@@ -377,7 +377,7 @@ export function useConfigScreenState({
     handleCloseRoleInfo: () => setRoleInfoBaseId(null),
     handleRoleInfoVariantSelect,
     roleInfoSelected,
-    handleRoleInfoToggle,
+    roleInfoBoardKey: keys.step(handleRoleInfoToggle),
     // Faction tabs
     tabItems,
     activeTab,

@@ -8,6 +8,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { type ComponentProps, Profiler } from 'react';
 
+import type { KeyPress } from '@/components/keyPress';
 import { TESTIDS } from '@/testids';
 
 import {
@@ -126,6 +127,10 @@ afterEach(() => {
   logs.revealError.mockReset();
   logs.assetWarn.mockReset();
 });
+
+function freeKey(onClick: () => void): KeyPress {
+  return { loading: false, disabled: false, onClick };
+}
 
 describe('first entrance', () => {
   it('keeps 「知道了」 aria-disabled and ignores presses until its entrance keyframe ends', async () => {
@@ -706,13 +711,13 @@ describe('intro entrance (a role introduction)', () => {
     ],
     [
       'the config board key without a chat',
-      { kind: 'board', onAskAI: null, selected: true, onToggle: vi.fn() },
+      { kind: 'board', onAskAI: null, selected: true, toggleKey: freeKey(vi.fn()) },
       ['关闭', '移出板子'],
       ['stage-secondary', 'primary'],
     ],
     [
       'the config board key with a chat',
-      { kind: 'board', onAskAI: vi.fn(), selected: false, onToggle: vi.fn() },
+      { kind: 'board', onAskAI: vi.fn(), selected: false, toggleKey: freeKey(vi.fn()) },
       ['关闭', 'AI 攻略', '加入板子'],
       ['stage-secondary', 'stage-secondary', 'primary'],
     ],
@@ -736,7 +741,10 @@ describe('intro entrance (a role introduction)', () => {
     const onToggle = vi.fn();
     render(
       <IdentityRevealDialog
-        {...introProps({ kind: 'board', onAskAI, selected: false, onToggle }, { onClose })}
+        {...introProps(
+          { kind: 'board', onAskAI, selected: false, toggleKey: freeKey(onToggle) },
+          { onClose },
+        )}
       />,
     );
     await userEvent.click(screen.getByRole('button', { name: 'AI 攻略' }));
@@ -747,6 +755,25 @@ describe('intro entrance (a role introduction)', () => {
     expect(onClose).toHaveBeenCalledOnce();
     await userEvent.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('holds the board key while the screen has a request in flight', async () => {
+    const onToggle = vi.fn();
+    render(
+      <IdentityRevealDialog
+        {...introProps({
+          kind: 'board',
+          onAskAI: null,
+          selected: false,
+          toggleKey: { loading: false, disabled: true, onClick: onToggle },
+        })}
+      />,
+    );
+    await waitForReady();
+    const key = screen.getByRole('button', { name: '加入板子' });
+    expect(key).toBeDisabled();
+    await userEvent.click(key);
+    expect(onToggle).not.toHaveBeenCalled();
   });
 
   it('switches a variant in the left column', async () => {

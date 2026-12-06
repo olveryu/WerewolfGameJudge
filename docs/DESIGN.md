@@ -444,7 +444,9 @@ label, press)`, `keys.form(...)` for a form; a dialog's `DialogKeys` row is one)
   query (`paging`, its placeholder data). Inside a group, `keys.step(onClick)` is a key that starts
   no work (opens a step, closes) yet waits for the group; `keys.state(key)` draws a key whose press
   first asks (a file picker, a prompt); `{ heldBy }` holds the whole group while work it did not
-  start runs (the page's own fetch). A shared surface that runs a caller's work takes it as a
+  start runs (the page's own fetch). A key that acts on a form's draft as a whole (clear it, pick
+  a board, add or remove a role from the intro card) is a `keys.step`; a selection inside the
+  draft (a role chip, a stepper) stays a choice and is not held. A shared surface that runs a caller's work takes it as a
   promise (`onPress`, `onConfirm`) or a `KeyPress` (`LoadingScreen`'s `retryKey`), never a bare
   callback plus a busy flag. A press reaching a group that is already in flight is a program error:
   logged with its scope and key, and thrown. A rejected press is logged and frees the group for a
