@@ -6,7 +6,12 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { estimateTokens, parseFrontmatter, validate } from './validate-agent-files.mjs';
+import {
+  estimateTokens,
+  findProvenancePhrasing,
+  parseFrontmatter,
+  validate,
+} from './validate-agent-files.mjs';
 
 const VALIDATOR_PATH = fileURLToPath(new URL('./validate-agent-files.mjs', import.meta.url));
 
@@ -326,4 +331,60 @@ test('missing root AGENTS.md fails', async (t) => {
   });
   const result = validate(root);
   assert.ok(result.failures.some((f) => f.file === 'AGENTS.md' && f.message.includes('missing')));
+});
+
+test('provenance phrasing: decision records are found with their line numbers', () => {
+  const text = [
+    '# Rules',
+    'Device scope (user ruling: phones first).',
+    'The user chose the blue-grey background.',
+    'Card style was settled on 2026-12-06.',
+    '用户说：「最多适配折叠屏」。',
+    'Keep the strip, as agreed in PR #586.',
+  ].join('\n');
+  assert.deepEqual(
+    findProvenancePhrasing(text).map((hit) => [hit.line, hit.id]),
+    [
+      [2, 'user-ruling'],
+      [3, 'user-decision'],
+      [4, 'iso-date'],
+      [5, 'quoted-user-remark'],
+      [6, 'pr-reference'],
+    ],
+  );
+});
+
+test('provenance phrasing: workflow instructions, UI copy, and code are allowed', () => {
+  const text = [
+    "Show the diff to the user and get the user's confirmation before committing.",
+    'Once the user confirms the mock, move it to production.',
+    "Ask the user to approve the release notes; wait for the user's decision.",
+    'A rule the user has not decided does not go in.',
+    'The bottom key reads 「查看身份」 and the menu row reads 「用户名」.',
+    '- `compatibility_date` is `2026-10-01`.',
+    '```',
+    'user ruling 2026-12-06 PR #1',
+    '```',
+    '### 浮层',
+  ].join('\n');
+  assert.deepEqual(findProvenancePhrasing(text), []);
+});
+
+test('provenance phrasing fails validation with file:line; vendored skills are skipped', async (t) => {
+  const root = await makeTree(t, {
+    ...passingFiles(),
+    'packages/web/AGENTS.md': '# Web rules\n\nPhones first (user ruling).\n',
+    'docs/DESIGN.md': '# Design\n\nThe user approved the paper board.\n',
+    '.agents/skills/modern-web-guidance/guides/a.md': 'Updated 2026-11-10.\n',
+    'docs/other.md': 'The user chose this on 2026-12-06.\n',
+  });
+  const result = validate(root);
+  const provenance = result.failures.filter((f) => f.check === 'provenance');
+  assert.deepEqual(provenance.map((f) => `${f.file}:${f.line}`).sort(), [
+    'docs/DESIGN.md:3',
+    'packages/web/AGENTS.md:3',
+  ]);
+  const cli = runCli(root);
+  assert.equal(cli.status, 1);
+  assert.match(cli.stdout, /provenance: packages\/web\/AGENTS\.md:3: user-ruling/);
 });

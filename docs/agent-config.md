@@ -47,12 +47,16 @@ Counts are lines and bytes as reported by `wc -l -c`.
    contract test, or deciding code instead of repeating the rule. If no
    enforcing check verifies what the pointer claims, delete the pointer
    instead of keeping unverified text.
-4. Every factual sentence must trace to deciding code (the function or
+4. State the rule as a direct instruction (`Do not …` for a rejected
+   option). Do not record who decided it, when, a quoted remark, or a
+   decision history or pull-request number as its basis; the validator
+   fails on these phrasings.
+5. Every factual sentence must trace to deciding code (the function or
    test that enforces it), not to UI copy, memory, or an older rule file.
    If the deciding code cannot be found, the rule does not go in.
-5. Keep the file within budget. If the change breaks the budget, move
+6. Keep the file within budget. If the change breaks the budget, move
    detail to the owning nested file or skill and leave a pointer.
-6. Run `pnpm run validate:agents`, then the scoped checks for the
+7. Run `pnpm run validate:agents`, then the scoped checks for the
    changed area. Fix validator failures in the source file; never edit
    validator output or work around a failure by rewording evidence away.
 
@@ -74,8 +78,9 @@ Counts are lines and bytes as reported by `wc -l -c`.
 
 The validator is code, not rules. Change it only to enforce a contract
 stated in this document (frontmatter shape, file budgets, dead-reference
-warnings, the duplicate-heading report, or the absence of the named
-tool-specific files).
+warnings, the duplicate-heading report, the absence of the named
+tool-specific files, or the provenance-phrasing check). Its tests in
+`scripts/validate-agent-files.test.mjs` run in CI next to the validator.
 When the validator gains a check, record the check here in one line so a
 human can see what is enforced without reading the script.
 
@@ -99,7 +104,12 @@ the validator.
 
 The validator proves the file set is well-formed and internally
 consistent. It checks budgets, frontmatter shape, and the absence of
-the named tool-specific files (failures). It also scans markdown files
+the named tool-specific files (failures). It fails on provenance
+phrasing (`PROVENANCE_PATTERNS`: who decided a rule or a past user decision, a
+date, a quoted user remark, or a pull-request number as a rule's basis)
+outside code in every `AGENTS.md`, every local skill markdown file
+(vendored skills in `VENDORED_SKILL_DIRS` excluded), `docs/DESIGN.md`,
+and this document, reporting `file:line`. It also scans markdown files
 for mentioned paths that do not exist, as warnings only (never
 failures): paths rooted at `src/`, `packages/`, `scripts/`, `e2e/`,
 `docs/`, or `agents/`; paths rooted at `.agents/`; and `references/...`

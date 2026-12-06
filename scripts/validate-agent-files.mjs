@@ -37,9 +37,13 @@
  *       never checked, including references/... mentions in files
  *       with no skill root.
  *   (e) duplicate-heading report: identical top-level headings across
- *       files are reported, never failed.
+ *       files are reported, never failed;
+ *   (f) provenance phrasing: every AGENTS.md, every local skill
+ *       markdown file (vendored skills excluded), and the files in
+ *       PROSE_CHECKED_FILES must state rules directly; a phrasing in
+ *       PROVENANCE_PATTERNS outside code fails with file:line.
  *
- * Exit code is 0 only when (a), (b), and (c) all pass. Warnings and
+ * Exit code is 0 only when (a), (b), (c), and (f) all pass. Warnings and
  * the duplicate-heading report do not change the exit code.
  *
  * Usage: node validate-agent-files.mjs [root]
@@ -83,6 +87,48 @@ const FORBIDDEN_DIR_PREFIXES = [
   'agents/path-rules/',
 ];
 const FORBIDDEN_FILES = new Set(['scripts/sync-agent-config.mjs']);
+
+// Prose check (f): agent files state rules directly. These files are
+// checked in addition to every AGENTS.md and every local skill markdown
+// file. Vendored skills keep their upstream text verbatim.
+export const PROSE_CHECKED_FILES = new Set(['docs/DESIGN.md', 'docs/agent-config.md']);
+export const VENDORED_SKILL_DIRS = ['.agents/skills/modern-web-guidance/'];
+
+// Phrasings that record where a rule came from instead of stating it.
+// Matched outside fenced code blocks and inline code spans, so config
+// literals such as a `compatibility_date` value stay allowed. Present-tense
+// workflow instructions ("ask the user to confirm", "once the user
+// confirms") do not match: only past-tense decision records do.
+export const PROVENANCE_PATTERNS = [
+  {
+    id: 'user-ruling',
+    pattern: /\buser rul(?:ing|ings|ed)\b/i,
+    reason: 'records who decided the rule; state the rule itself',
+  },
+  {
+    id: 'user-decision',
+    pattern:
+      /\buser (?:chose|approved|decided|ruled|confirmed|asked|picked|selected|rejected|preferred)\b/i,
+    reason:
+      'records a past user decision; state the rule itself, or "Do not ..." for a rejected option',
+  },
+  {
+    id: 'iso-date',
+    pattern: /\b(?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])\b/,
+    reason:
+      'dates a rule; rules carry no decision dates (put dated config literals in inline code)',
+  },
+  {
+    id: 'quoted-user-remark',
+    pattern: /用户[^「」“”"\n]{0,12}[「“]/,
+    reason: 'quotes a user remark; state the rule itself',
+  },
+  {
+    id: 'pr-reference',
+    pattern: /\b(?:PR|pull request) #\d+/i,
+    reason: 'cites a pull request as the basis of a rule; cite the deciding code or test instead',
+  },
+];
 
 /**
  * Deterministic token estimate. The estimator
@@ -484,6 +530,56 @@ function scanDeadReferences(root, files, warnings) {
   }
 }
 
+/**
+ * Blank out fenced code blocks and inline code spans, keeping one output
+ * line per input line so reported line numbers stay exact.
+ */
+export function maskCode(text) {
+  let inFence = false;
+  return text.split('\n').map((line) => {
+    if (/^\s*(?:```|~~~)/.test(line)) {
+      inFence = !inFence;
+      return '';
+    }
+    if (inFence) return '';
+    return line.replace(/(`+)[^`]*?\1/g, (span) => ' '.repeat(span.length));
+  });
+}
+
+/** Return every provenance phrasing in `text` as { line, id, reason, excerpt }. */
+export function findProvenancePhrasing(text) {
+  const hits = [];
+  maskCode(text).forEach((line, index) => {
+    for (const { id, pattern, reason } of PROVENANCE_PATTERNS) {
+      const match = pattern.exec(line);
+      if (match !== null) hits.push({ line: index + 1, id, reason, excerpt: match[0] });
+    }
+  });
+  return hits;
+}
+
+export function isProseChecked(rel) {
+  if (VENDORED_SKILL_DIRS.some((dir) => rel.startsWith(dir))) return false;
+  if (PROSE_CHECKED_FILES.has(rel)) return true;
+  const base = path.posix.basename(rel);
+  if (base === 'AGENTS.md' || base === 'SKILL.md') return true;
+  return rel.startsWith('.agents/skills/') && isMarkdown(rel);
+}
+
+function checkProvenance(root, files, failures) {
+  for (const rel of files) {
+    if (!isProseChecked(rel)) continue;
+    for (const hit of findProvenancePhrasing(readText(root, rel))) {
+      failures.push({
+        check: 'provenance',
+        file: rel,
+        line: hit.line,
+        message: `${hit.id} "${hit.excerpt}": ${hit.reason}`,
+      });
+    }
+  }
+}
+
 function findDuplicateHeadings(root, files) {
   const byHeading = new Map();
   for (const rel of files) {
@@ -511,7 +607,7 @@ function findDuplicateHeadings(root, files) {
 /**
  * Validate the tree at `root`. Returns { failures, warnings,
  * duplicateHeadings, counts }. Failures come only from the budget,
- * frontmatter, and forbidden-file checks. A missing root AGENTS.md is
+ * frontmatter, forbidden-file, and provenance checks. A missing root AGENTS.md is
  * a budget-check failure: the generic set requires a root global file.
  */
 export function validate(root) {
@@ -524,6 +620,7 @@ export function validate(root) {
   const counts = checkBudgets(root, files, failures);
   checkSkillFrontmatter(root, files, failures);
   checkForbiddenFiles(files, dirs, failures);
+  checkProvenance(root, files, failures);
   scanDeadReferences(root, files, warnings);
   const duplicateHeadings = findDuplicateHeadings(root, files);
   return {
@@ -548,9 +645,9 @@ function main() {
   const root = path.resolve(rootArg ?? process.cwd());
   const result = validate(root);
   printSection(
-    'FAILURES (budget / frontmatter / forbidden files):',
+    'FAILURES (budget / frontmatter / forbidden files / provenance):',
     result.failures,
-    (f) => `${f.check}: ${f.file}: ${f.message}`,
+    (f) => `${f.check}: ${f.line === undefined ? f.file : `${f.file}:${f.line}`}: ${f.message}`,
   );
   printSection(
     'WARNINGS (dead references; do not change the exit code):',
