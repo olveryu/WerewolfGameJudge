@@ -1,161 +1,13 @@
 /** Presentational tests for the sheriff-election room panel. */
 
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 
 import { SheriffElectionPanel } from '@/games/werewolf/room/components/SheriffElectionPanel';
-import type { SheriffElectionViewModel } from '@/games/werewolf/room/day/sheriffElectionViewModel';
-import type {
-  SheriffElectionPanelModel,
-  SheriffElectionPendingAction,
-} from '@/games/werewolf/room/day/useSheriffElection';
 import { TESTIDS } from '@/testids';
 
-const BASE_VIEW: SheriffElectionViewModel = {
-  phase: 'registration',
-  phaseTitle: '报名上警',
-  phaseDescription: '想竞选警长的玩家可在手机上报名，系统随后将随机确定发言顺序。',
-  candidateRecords: null,
-  speakingInstruction: null,
-  voteProgress: null,
-  myBallot: null,
-  candidateOptions: [],
-  completedRounds: [],
-  finalResult: null,
-  canRegister: false,
-  canCancelRegistration: false,
-  canWithdraw: false,
-  canVote: false,
-  canAdvance: false,
-  advanceLabel: null,
-};
-
-function createModel(
-  viewOverrides: Partial<SheriffElectionViewModel> = {},
-  pendingAction: SheriffElectionPendingAction | null = null,
-  remainingSeconds: number | null = null,
-): SheriffElectionPanelModel {
-  return {
-    view: { ...BASE_VIEW, ...viewOverrides },
-    remainingSeconds,
-    pendingAction,
-    register: vi.fn(async () => undefined),
-    cancelRegistration: vi.fn(async () => undefined),
-    withdraw: vi.fn(async () => undefined),
-    vote: vi.fn(async () => undefined),
-    advance: vi.fn(async () => undefined),
-    endBySelfDestruct: vi.fn(() => Promise.resolve()),
-  };
-}
+import { createModel } from './sheriffElectionModel';
 
 describe('SheriffElectionPanel', () => {
-  it('renders open-vote progress and reports candidate or abstain intent', () => {
-    const model = createModel({
-      phase: 'firstVote',
-      phaseTitle: '首轮投票',
-      candidateRecords: {
-        registeredSeats: [0, 1],
-        withdrawnSeats: [],
-        activeCandidateSeats: [0, 1],
-      },
-      voteProgress: { submittedCount: 1, eligibleCount: 2, pendingSeats: [1] },
-      myBallot: { kind: 'candidate', seat: 1 },
-      canVote: true,
-      candidateOptions: [
-        { seat: 0, isSelected: false },
-        { seat: 1, isSelected: true },
-      ],
-    });
-    render(<SheriffElectionPanel model={model} />);
-
-    expect(screen.getByTestId(TESTIDS.sheriffVoteProgress)).toHaveTextContent('1/2 已提交');
-    const pendingRow = screen.getByTestId(TESTIDS.sheriffVoteProgressPendingSeats);
-    expect(
-      within(pendingRow).getByTestId('sheriff-vote-progress-pending-seats-seat-1'),
-    ).toBeInTheDocument();
-    expect(
-      within(pendingRow).queryByTestId('sheriff-vote-progress-pending-seats-seat-0'),
-    ).toBeNull();
-    expect(screen.getByText('已投给 2号，可重新选择')).toBeInTheDocument();
-    const selected = screen.getByTestId(TESTIDS.sheriffCandidateButton(1));
-    expect(selected).toBeEnabled();
-    expect(selected).toBeChecked();
-    expect(selected).toHaveAttribute('aria-busy', 'false');
-    expect(screen.queryByText(/Alice|Bob/)).toBeNull();
-    expect(screen.queryByTestId(TESTIDS.sheriffActiveCandidateSeats)).toBeNull();
-
-    fireEvent.click(screen.getByTestId(TESTIDS.sheriffCandidateButton(1)));
-    fireEvent.click(screen.getByTestId(TESTIDS.sheriffAbstainButton));
-    expect(model.vote).toHaveBeenNthCalledWith(1, 1);
-    expect(model.vote).toHaveBeenNthCalledWith(2, null);
-  });
-
-  it('never shows the settle countdown in the vote-progress area, even once every vote is in', () => {
-    const model = createModel(
-      {
-        phase: 'firstVote',
-        phaseTitle: '首轮投票',
-        candidateRecords: {
-          registeredSeats: [0, 1],
-          withdrawnSeats: [],
-          activeCandidateSeats: [0, 1],
-        },
-        voteProgress: { submittedCount: 2, eligibleCount: 2, pendingSeats: [] },
-        myBallot: { kind: 'candidate', seat: 1 },
-        canVote: false,
-        candidateOptions: [],
-      },
-      null,
-      5,
-    );
-    render(<SheriffElectionPanel model={model} />);
-
-    // The countdown lives only in the HUD: the panel keeps the plain
-    // progress text even while the model carries live seconds.
-    expect(screen.getByTestId(TESTIDS.sheriffVoteProgress)).toHaveTextContent(/^2\/2 已提交$/);
-    expect(screen.queryByText(/秒后自动公布结果|即将自动公布结果/)).toBeNull();
-    expect(screen.queryByTestId(TESTIDS.sheriffVoteProgressPendingSeats)).toBeNull();
-  });
-
-  it('keeps the plain progress text in the panel once the deadline is reached', () => {
-    const model = createModel(
-      {
-        phase: 'firstVote',
-        phaseTitle: '首轮投票',
-        candidateRecords: {
-          registeredSeats: [0, 1],
-          withdrawnSeats: [],
-          activeCandidateSeats: [0, 1],
-        },
-        voteProgress: { submittedCount: 2, eligibleCount: 2, pendingSeats: [] },
-        myBallot: { kind: 'candidate', seat: 1 },
-        canVote: false,
-        candidateOptions: [],
-      },
-      null,
-      0,
-    );
-    render(<SheriffElectionPanel model={model} />);
-
-    expect(screen.getByTestId(TESTIDS.sheriffVoteProgress)).toHaveTextContent(/^2\/2 已提交$/);
-    expect(screen.queryByText(/秒后自动公布结果|即将自动公布结果/)).toBeNull();
-  });
-
-  it('shows an empty record instead of repeating registration instructions', () => {
-    const model = createModel({
-      phase: 'registration',
-      phaseTitle: '报名上警',
-      phaseDescription: '想竞选警长的玩家可在手机上报名，系统随后将随机确定发言顺序。',
-      canAdvance: true,
-      advanceLabel: '结束报名',
-    });
-    render(<SheriffElectionPanel model={model} />);
-
-    expect(screen.getByText('报名结束后显示公开竞选记录。')).toBeInTheDocument();
-    expect(
-      screen.queryByText('想竞选警长的玩家可在手机上报名，系统随后将随机确定发言顺序。'),
-    ).toBeNull();
-  });
-
   it('keeps command actions out of the details surface', () => {
     const model = createModel({
       canRegister: true,
@@ -245,43 +97,6 @@ describe('SheriffElectionPanel', () => {
       within(activeRow).getByTestId(TESTIDS.sheriffActiveCandidateSeatDot(1)),
     ).toBeInTheDocument();
     expect(within(activeRow).queryByTestId(TESTIDS.sheriffActiveCandidateSeatDot(2))).toBeNull();
-  });
-
-  it('disables every visible action while a vote command is pending', () => {
-    const model = createModel(
-      {
-        phase: 'firstVote',
-        canVote: true,
-        canAdvance: true,
-        advanceLabel: '公布首轮结果',
-        // An open vote always has public candidate records (the view
-        // model only reports null records during registration); the panel
-        // renders the projection, which fails fast on the inconsistent
-        // combination of an open vote with no records.
-        candidateRecords: {
-          registeredSeats: [0],
-          withdrawnSeats: [],
-          activeCandidateSeats: [0],
-        },
-        voteProgress: { submittedCount: 0, eligibleCount: 1, pendingSeats: [0] },
-        myBallot: { kind: 'notSubmitted' },
-        candidateOptions: [{ seat: 0, isSelected: false }],
-      },
-      { kind: 'vote', targetSeat: 0 },
-    );
-    render(<SheriffElectionPanel model={model} />);
-
-    const candidateButton = screen.getByTestId(TESTIDS.sheriffCandidateButton(0));
-    const abstainButton = screen.getByTestId(TESTIDS.sheriffAbstainButton);
-    expect(candidateButton).toBeDisabled();
-    expect(candidateButton).not.toBeChecked();
-    expect(candidateButton).toHaveAttribute('aria-busy', 'true');
-    expect(abstainButton).toBeDisabled();
-    expect(abstainButton).not.toBeChecked();
-    expect(abstainButton).toHaveAttribute('aria-busy', 'false');
-    fireEvent.click(candidateButton);
-    fireEvent.click(abstainButton);
-    expect(model.vote).not.toHaveBeenCalled();
   });
 
   it('keeps closed ballots grouped by candidate and the result banner visible after completion', () => {
