@@ -235,8 +235,8 @@ framing, and the blue-grey background stays clean and nearly untextured.
   right. Keep action names and states immediately readable.
 - **Role/identity cards:** explore the appearance of the front and back only; do not explore
   flip animation or change the identity reveal interaction.
-- **Screen priority:** player pages follow the device scope in the root `AGENTS.md`; admin pages are designed mobile first and adapted for
-  desktop as well.
+- **Screen priority:** player pages follow the device scope in the root `AGENTS.md`; admin
+  pages are designed mobile first and adapted for desktop as well.
 - **Design process:** present mockups so the user can see and compare the ideas before any
   product implementation: first compare component alternatives side by side, then combine the
   selected treatments into realistic page mockups. Include small samples of previously
@@ -273,7 +273,7 @@ framing, and the blue-grey background stays clean and nearly untextured.
   site. The mock covers the page directory, nine games and component
   alternatives, but some page content is simplified; preserve production content and behavior
   while matching its selected visual language. Shared, product, room, game, admin, and error-page
-  styling now use the tactile language across cards, buttons, forms, tabs, dialogs, sheets,
+  styling use the tactile language across cards, buttons, forms, tabs, dialogs, sheets,
   panels, and tables. Rarity remains subordinate to the clean paperboard surface, while selected
   cosmetics use a separate gold edge and marker. All buttons, information cards, headers, dialogs,
   and sheets use a consistent light tactile finish; game cards retain their distinct card depth.
