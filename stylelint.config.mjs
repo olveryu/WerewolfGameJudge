@@ -120,7 +120,7 @@ const ADMIN_ALIAS_READ = '/var\\(--admin-/';
  * A header is the header band (`--size-header-band`: 56px of content under the notch inset). Only
  * tokens.css reads the bare `--size-header`, so no sheet sizes a header without the inset again.
  */
-const BARE_HEADER_READ = '/var\\(--size-header\\)/';
+const BARE_HEADER_READ = '/var\\(\\s*--size-header\\s*[,)]/';
 const VALUE_READ_MESSAGE =
   'Only Avatar.css and avatarConcentric.css read --avatar-corner-ratio; only tokens.css reads the raw --radius-<n> and --duration-<n> scales (use a purpose token such as --radius-control or --duration-fast); nothing reads --admin-* (use the semantic tokens); only tokens.css reads the bare --size-header (use --size-header-band).';
 const SHAPING = ['/radius$/', 'corner-shape', 'clip-path', '/^mask/', 'all'];

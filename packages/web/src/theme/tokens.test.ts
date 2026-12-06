@@ -123,6 +123,11 @@ describe('theme tokens', () => {
       expect(
         await rulesBrokenBy(component, '.probe { min-height: var(--size-header); }\n'),
       ).toEqual(['declaration-property-value-disallowed-list']);
+      for (const bare of ['var(--size-header, 56px)', 'var( --size-header )']) {
+        expect(await rulesBrokenBy(component, `.probe { min-height: ${bare}; }\n`)).toEqual([
+          'declaration-property-value-disallowed-list',
+        ]);
+      }
       expect(
         await rulesBrokenBy(component, '.probe { min-height: var(--size-header-band); }\n'),
       ).toEqual([]);
@@ -132,6 +137,8 @@ describe('theme tokens', () => {
         'packages/web/src/features/room/components/RoomShell.css',
       ]) {
         expect(read(sheet)).toMatch(/min-height: var\(--size-header-band\);/);
+        // The band holds the inset as padding, so the content row starts below the notch.
+        expect(read(sheet)).toMatch(/padding: env\(safe-area-inset-top\) /);
       }
     },
   );
