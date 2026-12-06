@@ -350,6 +350,7 @@ test('provenance phrasing: decision records are found with their line numbers', 
     '用户：「卡片保持方形」。',
     'The user said: 「最多适配折叠屏」.',
     '用户说「不要横滑」。',
+    '用户否决了扇形手牌。',
   ].join('\n');
   assert.deepEqual(
     findProvenancePhrasing(text).map((hit) => [hit.line, hit.id]),
@@ -368,6 +369,7 @@ test('provenance phrasing: decision records are found with their line numbers', 
       [13, 'user-remark-zh'],
       [14, 'user-decision'],
       [15, 'user-remark-zh'],
+      [16, 'user-remark-zh'],
     ],
   );
 });
@@ -388,6 +390,7 @@ test('provenance phrasing: workflow instructions, UI copy, and code are allowed'
     '自定义板子由用户定义，说明文字写在用户说明里。',
     '用户定制头像后立即生效；用户要求退款时弹出确认；用户说话时显示气泡。',
     '用户点「知道了」后卡片关闭。',
+    '用户名：输入框；普通用户：只读；用户 ID: 数字；总用户: N。',
     '````md',
     '```',
     'user ruling inside a four-backtick fence',

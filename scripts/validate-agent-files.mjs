@@ -99,9 +99,10 @@ export const VENDORED_SKILL_DIRS = ['.agents/skills/modern-web-guidance/'];
 // literals such as a `compatibility_date` value stay allowed. Workflow
 // instructions in the present tense ("ask the user to confirm", "once
 // the user confirms") do not match. The English decision verbs match in
-// the past and present-perfect tenses; Chinese remarks match only when
-// anchored by a colon or a speech verb followed by a quotation mark, so
-// ordinary UI prose that starts with the word for "user" stays allowed.
+// the past and present-perfect tenses; Chinese remarks match only a
+// decision or speech verb anchored by a colon, a quotation mark, or a
+// completed-action particle, so UI prose and labels that start with the
+// word for "user" (a user-name field, a regular-user role) stay allowed.
 export const PROVENANCE_PATTERNS = [
   {
     id: 'user-ruling',
@@ -134,7 +135,7 @@ export const PROVENANCE_PATTERNS = [
   {
     id: 'user-remark-zh',
     pattern:
-      /用户[^\n:：「」“”，。]{0,4}[:：]|用户(?:说|原话|表示|指出|回复)\s*[「“]|用户(?:拍板|裁定)/,
+      /用户(?:定|说|原话|表示|指出|回复|确认|决定|批准|裁决|改判)\s*[:：「“]|用户[:：]\s*[「“]|用户(?:已)?(?:否决|批准|同意|选|定)了|用户(?:拍板|裁定)/,
     reason: 'records a user decision or quotes a user remark; state the rule itself',
   },
   {
