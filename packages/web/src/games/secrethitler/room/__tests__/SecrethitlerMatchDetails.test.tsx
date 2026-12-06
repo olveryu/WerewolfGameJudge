@@ -23,7 +23,8 @@ function renderInRecordPanel(details: ReactElement) {
       <PanelDialog
         open
         title="对局记录"
-        height={{ kind: 'expandable' }}
+        height="expandable"
+        unsavedChanges={null}
         onClose={vi.fn()}
         footer={null}
       >

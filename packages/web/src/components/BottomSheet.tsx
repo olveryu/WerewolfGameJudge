@@ -57,8 +57,8 @@ function resolvePlacement(layout: SheetLayout, viewportWidth: number): DrawerPla
  *
  * Controlled: the caller owns `open`; a close from inside (the close key, the backdrop on a
  * `sheet`, Escape, a drag down) calls `onClose` at once, and the presence plays the exit however
- * it closed. `onClose: null` is a required step the room finishes itself: no close key, no
- * dismissal. `guarded`: a close request may be refused (an unsaved form that asks first; `held`
+ * it closed. `onClose: null` is a required step the room finishes itself (only `centered` or
+ * `side`, never dragged): no close key, no dismissal. `guarded`: a close request may be refused (an unsaved form that asks first; `held`
  * implies it). zag 1.47 leaves a controlled drawer where a drag released it when its
  * `onOpenChange` keeps it open (`scheduleSnapBack` runs only without one), so a guarded sheet
  * snaps through its points in order (`snapToSequentialPoints`): a slow drag down settles back on
@@ -135,6 +135,14 @@ export function BottomSheet({
     cornerCloseLabel !== undefined || (header !== undefined && header.closeLabel !== null);
   if (onClose === null && hasCloseKey) {
     throw new Error('[FAIL-FAST] A BottomSheet without onClose cannot draw a close key');
+  }
+  // zag 1.47 lets a docked drawer be dragged whenever it is open, and with `onOpenChange` set it
+  // never snaps a refused close back (`scheduleSnapBack`): a sheet that cannot close would stop
+  // where the drag left it. A required step is a `centered` card, a held record a `side` one.
+  if (onClose === null && layout === 'sheet') {
+    throw new Error(
+      `[FAIL-FAST] BottomSheet「${title}」has no onClose with layout "sheet": a sheet docked to the bottom edge is dragged down to close; a step that cannot be dismissed is "centered"`,
+    );
   }
   const placement = resolvePlacement(layout, useViewportWidth());
   const isExpandable = placement === 'bottom' && height === 'expandable';

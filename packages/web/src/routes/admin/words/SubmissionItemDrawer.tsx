@@ -155,7 +155,8 @@ export function SubmissionItemDrawer({
     onAction({ action, items: [target] });
   return (
     <PanelDialog
-      height={{ kind: 'expandable' }}
+      height="expandable"
+      unsavedChanges={null}
       open={open}
       onExitComplete={onExitComplete}
       presentation="side"

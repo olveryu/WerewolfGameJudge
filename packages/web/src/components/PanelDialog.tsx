@@ -4,6 +4,7 @@ import {
   type ComponentProps,
   type ReactNode,
   use,
+  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -12,7 +13,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
-import { BottomSheet, type SheetLayout } from '@/components/BottomSheet';
+import { BottomSheet, type SheetHeight, type SheetLayout } from '@/components/BottomSheet';
 import { IconButton } from '@/components/IconButton';
 import { TabList } from '@/components/Tabs';
 import { TESTIDS } from '@/testids';
@@ -24,11 +25,13 @@ import IconArrowBack from '~icons/ion/arrow-back';
 import {
   type ActiveSubpage,
   createElementSlot,
-  createPanelSubpageHost,
+  createPanelHost,
   type ElementSlot,
-  PanelSubpageContext,
-  type PanelSubpageHost,
+  type PanelHost,
+  PanelHostContext,
+  PanelSubpageParentContext,
   PanelTabRowContext,
+  type StackedSubpage,
 } from './panelSlots';
 import { resolvePanelDialogWidth } from './sheetSize';
 
@@ -36,39 +39,35 @@ const panelLog = log.extend('PanelDialog');
 
 const noElementOnServer = () => null;
 
-/** A form's save state: what decides whether closing it first asks to discard the edits. */
+/**
+ * A form's save state: what decides whether closing it first asks to discard the edits. Any panel
+ * page can carry one, whatever its height (docs/DESIGN.md「浮层」): a form in a panel that opens at
+ * half the screen (the feedback in「公告与反馈」) asks the same way as a full-height one.
+ */
 export interface UnsavedChanges {
   readonly isDirty: boolean;
-  /** A save is in flight: the panel does not close until it settles. */
+  /** A save is in flight: the page does not close until it settles. */
   readonly isSubmitting: boolean;
 }
 
 /**
- * How tall the panel is docked to the bottom edge (`SheetHeight`, docs/DESIGN.md「浮层」).
- * `full` is a form or an editor: `unsavedChanges` is the form's save state, or `null` when every
- * edit is kept as it is made (notes, user settings) and closing never asks.
+ * Closes a page with a form unless its edits would be lost: with unsaved edits it asks
+ * 「放弃修改？」first (a decision card, docs/DESIGN.md「浮层」), and while a save is in flight it
+ * stays. `null`: nothing to lose (no input, or every edit is kept as it is made), it closes. A
+ * panel's close key, backdrop, Escape and drag use it, a subpage's back key and Escape too, and a
+ * form's own cancel key calls it. `page` names the panel or subpage in the log.
  */
-export type PanelHeight =
-  | { readonly kind: 'fit' }
-  | { readonly kind: 'expandable' }
-  | { readonly kind: 'full'; readonly unsavedChanges: UnsavedChanges | null };
-
-/**
- * Closes a form unless its edits would be lost: with unsaved edits it asks「放弃修改？」first
- * (a decision card, docs/DESIGN.md「浮层」), and while a save is in flight it stays. The panel's
- * close key, backdrop, Escape and drag use it; a form's own cancel key calls it too.
- */
-export function closeUnlessUnsaved(unsavedChanges: UnsavedChanges | null, close: () => void) {
-  if (unsavedChanges === null) {
+export function closeUnlessUnsaved(
+  page: string,
+  unsavedChanges: UnsavedChanges | null,
+  close: () => void,
+) {
+  if (unsavedChanges === null || (!unsavedChanges.isDirty && !unsavedChanges.isSubmitting)) {
     close();
     return;
   }
   if (unsavedChanges.isSubmitting) {
-    panelLog.debug('Kept a form open while its save is in flight');
-    return;
-  }
-  if (!unsavedChanges.isDirty) {
-    close();
+    panelLog.debug('Kept a page open while its save is in flight', { page });
     return;
   }
   showAlert('放弃修改？', '还没有保存此次修改。', {
@@ -79,22 +78,68 @@ export function closeUnlessUnsaved(unsavedChanges: UnsavedChanges | null, close:
   });
 }
 
+function combineUnsavedChanges(
+  own: UnsavedChanges | null,
+  declared: UnsavedChanges,
+): UnsavedChanges {
+  return {
+    isDirty: declared.isDirty || (own !== null && own.isDirty),
+    isSubmitting: declared.isSubmitting || (own !== null && own.isSubmitting),
+  };
+}
+
+function usePanelHost(caller: string): PanelHost {
+  const host = use(PanelHostContext);
+  if (host === null) throw new Error(`[FAIL-FAST] ${caller} renders only inside a PanelDialog`);
+  return host;
+}
+
+/**
+ * Declares a draft owned by content deep in a panel's body (the feedback form of「公告与反馈」,
+ * the password form of the user settings) to the panel it renders in: while it is dirty the
+ * panel's close (close key, backdrop, Escape, drag) asks「放弃修改？」first, and while it saves
+ * the panel stays, as for the panel's own `unsavedChanges`. Withdrawn on unmount. The same content
+ * rendered on a page (the settings page) has no panel close to guard, and declares nothing.
+ * `label` names the draft in the close log.
+ */
+export function useDeclareUnsavedChanges(label: string, unsavedChanges: UnsavedChanges) {
+  const host = use(PanelHostContext);
+  const [owner] = useState(() => ({}));
+  const { isDirty, isSubmitting } = unsavedChanges;
+  useLayoutEffect(() => {
+    if (host === null) return undefined;
+    host.unsavedChanges.declare(owner, label, { isDirty, isSubmitting });
+    return undefined;
+  }, [host, owner, label, isDirty, isSubmitting]);
+  useLayoutEffect(() => {
+    if (host === null) return undefined;
+    return () => host.unsavedChanges.withdraw(owner);
+  }, [host, owner]);
+}
+
 /**
  * A panel (docs/DESIGN.md「浮层」): long content that scrolls, tabs, or a form, between a fixed
  * heading and an optional fixed footer, on the one sheet shell (`BottomSheet`). Docked to the
  * bottom edge on a phone it is as tall as `height` says; from 600px it is a card. Does not own
  * visibility or permissions: the caller owns `open`, a close from inside calls `onClose` (through
- * `closeUnlessUnsaved` for a form), and the presence plays the exit however it closed.
+ * `closeUnlessUnsaved`), and the presence plays the exit however it closed.
+ *
+ * `unsavedChanges` is the panel's own form state at any height, or `null` when the panel has no
+ * input or keeps every edit as it is made (notes, user settings). Drafts owned deeper in the body
+ * declare themselves (`useDeclareUnsavedChanges`, a `PanelSubpage`'s `unsavedChanges`); a close
+ * asks or holds for all of them.
  *
  * `presentation="centered"`: a required step at every width (`onClose: null`, the decrypto team
  * setup). `presentation="side"`: a record's detail opened from a list (the admin user, agent and
  * word details): from 840px it docks to the inline-end edge at full height beside the list, below
  * it it is the card. Neither is dragged, and neither closes from the backdrop.
  *
- * A panel's own tabs draw their bar with `PanelDialogTabBar`: it lands in the panel's tab row
- * under the heading, outside the scrolling body, so the bar never scrolls and nothing passes above
- * it. A plain `TabList` in the body fails fast unless it declares `scope="section"`. A step of the
- * panel pushed over its content (a board to pick, the rules after the board) is a `PanelSubpage`.
+ * A panel never opens over a panel: one rendered in a panel's body throws; content opened from both
+ * a page and a panel is a `PanelOrSubpage`. A panel's own tabs draw their bar with
+ * `PanelDialogTabBar`: it lands in the panel's tab row under the heading, outside the scrolling
+ * body, so the bar never scrolls and nothing passes above it. A plain `TabList` in the body fails
+ * fast unless it declares `scope="section"`. A step of the panel pushed over its content (a board
+ * to pick, the rules after the board) is a `PanelSubpage`.
  */
 export function PanelDialog({
   open,
@@ -104,6 +149,7 @@ export function PanelDialog({
   testId,
   isContentFlush = false,
   height,
+  unsavedChanges,
   onClose,
   onExitComplete,
   closeLabel = '关闭详情',
@@ -120,11 +166,14 @@ export function PanelDialog({
   readonly testId?: string;
   /** Children print edge to edge (a full-bleed page) instead of inside the padded column. */
   readonly isContentFlush?: boolean;
-  readonly height: PanelHeight;
+  readonly height: SheetHeight;
+  /** The panel's own form (see above); `null`: nothing of the panel's own is lost on close. */
+  readonly unsavedChanges: UnsavedChanges | null;
   /**
    * Called on the close key, Escape, the backdrop and a drag down (a form asks first, see
    * `closeUnlessUnsaved`). `null`: no close key and no dismissal, for a required step the room
-   * finishes itself (the decrypto team setup) or while an admin save is in flight.
+   * finishes itself (the decrypto team setup) or while an admin save is in flight; only a
+   * `centered` or `side` panel, which is never dragged.
    */
   readonly onClose: (() => void) | null;
   /** After the exit has played (`useOverlayContent` releases held content here). */
@@ -136,17 +185,43 @@ export function PanelDialog({
   readonly children: ReactNode;
   readonly footer: ReactNode;
 }) {
+  const outerPanel = use(PanelHostContext);
+  if (outerPanel !== null) {
+    throw new Error(
+      `[FAIL-FAST] PanelDialog「${title}」renders inside the panel「${outerPanel.getTitle()}」: a panel never opens over a panel; push a PanelSubpage (or render a PanelOrSubpage) instead`,
+    );
+  }
   const viewportWidth = useViewportWidth();
+  const [host] = useState(() => createPanelHost(title));
+  useLayoutEffect(() => {
+    host.retitle(title);
+  }, [host, title]);
   const [tabRow] = useState(createElementSlot);
-  const [subpages] = useState(createPanelSubpageHost);
-  const activeSubpage = useSyncExternalStore(
-    subpages.subscribe,
-    subpages.getActive,
-    noElementOnServer,
+  const stack = useSyncExternalStore(
+    host.subpages.subscribe,
+    host.subpages.getStack,
+    host.subpages.getStack,
   );
-  useSubpageFocusReturn(activeSubpage);
-  const unsavedChanges = height.kind === 'full' ? height.unsavedChanges : null;
-  const requestClose = onClose === null ? null : () => closeUnlessUnsaved(unsavedChanges, onClose);
+  const declared = useSyncExternalStore(
+    host.unsavedChanges.subscribe,
+    host.unsavedChanges.getCombined,
+    host.unsavedChanges.getCombined,
+  );
+  useSubpageFocusReturn(stack);
+  const combined = combineUnsavedChanges(unsavedChanges, declared);
+  const requestClose =
+    onClose === null
+      ? null
+      : () => {
+          if (combined.isDirty || combined.isSubmitting) {
+            panelLog.debug('Close requested with unsaved changes', {
+              panel: title,
+              declaredBy: declared.declaredBy,
+              isSubmitting: combined.isSubmitting,
+            });
+          }
+          closeUnlessUnsaved(title, combined, onClose);
+        };
   return (
     <BottomSheet
       open={open}
@@ -154,13 +229,13 @@ export function PanelDialog({
       onClose={requestClose}
       onExitComplete={onExitComplete}
       onEscapeKeyDown={(event) => {
-        const subpage = subpages.getActive();
-        if (subpage === null) return;
+        const top = host.subpages.getStack().at(-1);
+        if (top === undefined) return;
         event.preventDefault();
-        subpage.back();
+        top.subpage.back();
       }}
       testId={testId}
-      height={height.kind}
+      height={height}
       layout={presentation}
       widthPx={resolvePanelDialogWidth(viewportWidth)}
       header={{
@@ -170,39 +245,44 @@ export function PanelDialog({
         titleTestId,
       }}
       belowHeader={<div ref={(element) => tabRow.attach(element)} className="panel-dialog-tabs" />}
-      subpageSlotRef={(element) => subpages.slot.attach(element)}
+      subpageSlotRef={(element) => host.subpages.slot.attach(element)}
       bodyFlush={isContentFlush}
       footer={footer === null ? null : <footer className="panel-dialog-footer">{footer}</footer>}
-      guarded={unsavedChanges !== null && (unsavedChanges.isDirty || unsavedChanges.isSubmitting)}
+      guarded={combined.isDirty || combined.isSubmitting}
     >
       <PanelTabRowContext value={tabRow}>
-        <PanelSubpageContext value={subpages}>{children}</PanelSubpageContext>
+        <PanelHostContext value={host}>{children}</PanelHostContext>
       </PanelTabRowContext>
     </BottomSheet>
   );
 }
 
-/** Back from a subpage, focus returns to the control in the panel that opened it. */
-function useSubpageFocusReturn(activeSubpage: ActiveSubpage | null) {
-  const lastSubpage = useRef<ActiveSubpage | null>(null);
+/**
+ * Back from a subpage, focus returns to the control that opened it, on the page it uncovers. Runs
+ * after the stack's change re-renders the panel, once the uncovered page is visible again.
+ */
+function useSubpageFocusReturn(stack: readonly StackedSubpage[]) {
+  const lastStack = useRef(stack);
   useLayoutEffect(() => {
-    const closed = lastSubpage.current;
-    lastSubpage.current = activeSubpage;
-    if (activeSubpage !== null || closed === null || closed.returnFocusTo === null) return;
-    // Back from the subpage the opener is visible again; it may have left (a pick that closed the step).
-    if (closed.returnFocusTo.isConnected) closed.returnFocusTo.focus();
-  }, [activeSubpage]);
+    const left = lastStack.current.filter((entry) => !stack.includes(entry));
+    lastStack.current = stack;
+    const lowestLeft = left[0];
+    if (lowestLeft === undefined || lowestLeft.returnFocusTo === null) return;
+    // The opener may have left with the page (a pick that closed the step).
+    if (lowestLeft.returnFocusTo.isConnected) lowestLeft.returnFocusTo.focus();
+  }, [stack]);
 }
 
 type PanelTabBarProps = Omit<ComponentProps<typeof TabList>, 'scope'>;
 
 /**
- * The tab bar of a panel's own tabs (the tabs that split the whole panel content: the update log
- * and feedback, the rounds of a record, the identities being edited). Same props as `TabList`; it
- * renders inside the caller's `Tabs` (state stays with the content that owns it) and is placed in
- * the panel's fixed tab row under the heading. Tabs that switch one section of the content (a
- * card's categories, a titled section's views) stay a `TabList scope="section"` in place. Throws
- * outside a PanelDialog body, including inside an overlay opened from one.
+ * The tab bar of a panel page's own tabs (the tabs that split the whole page content: the update
+ * log and feedback, the rounds of a record, the identities being edited). Same props as `TabList`;
+ * it renders inside the caller's `Tabs` (state stays with the content that owns it) and is placed
+ * in the fixed tab row under the heading of the page it renders in, the panel's or a subpage's.
+ * Tabs that switch one section of the content (a card's categories, a titled section's views)
+ * stay a `TabList scope="section"` in place. Throws outside a panel page, including inside an
+ * overlay opened from one.
  */
 export function PanelDialogTabBar(props: PanelTabBarProps) {
   const row = use(PanelTabRowContext);
@@ -231,96 +311,207 @@ function PlacedTabBar({
   );
 }
 
-/**
- * A step pushed over a panel's own content, in the same sheet (docs/DESIGN.md「浮层」: a panel
- * never opens a second panel over itself): the board picker from the room settings, the rules
- * after the board. Mount it anywhere in the panel's body to push it; unmount it to go back. It
- * replaces the panel's heading, tabs, body and footer with its own back key, title, body and
- * footer while the content stays mounted underneath (its draft is kept). Back and Escape call
- * `onBack`; the backdrop, a drag down and the panel's close still close the whole panel. Throws
- * outside a PanelDialog body.
- */
-export function PanelSubpage({
-  title,
-  onBack,
-  footer,
-  children,
-}: {
+interface PanelSubpageProps {
   readonly title: string;
+  /**
+   * What leaving this subpage loses (its own form, a save in flight), or `null`. Back and Escape
+   * ask or hold for it (`closeUnlessUnsaved`), and so does the whole panel's close: it is declared
+   * to the panel like `useDeclareUnsavedChanges`.
+   */
+  readonly unsavedChanges: UnsavedChanges | null;
   readonly onBack: () => void;
   readonly footer: ReactNode;
   readonly children: ReactNode;
-}) {
-  const host = use(PanelSubpageContext);
-  if (host === null) {
-    throw new Error('[FAIL-FAST] PanelSubpage renders only inside a PanelDialog');
-  }
-  return (
-    <PlacedSubpage host={host} title={title} onBack={onBack} footer={footer}>
-      {children}
-    </PlacedSubpage>
-  );
+}
+
+/**
+ * A step pushed over a panel's own content, in the same sheet (docs/DESIGN.md「浮层」: a panel
+ * never opens a second panel over itself): the board picker from the room settings, the rules
+ * after the board, a board's strategy from the board picker. Mount it in the body of the page on
+ * top (the panel's content or the top subpage) to push it; unmount it to go back. It replaces the
+ * panel's heading, tabs, body and footer with its own back key, title, tab row
+ * (`PanelDialogTabBar` in its body lands there), body and footer while the pages under it stay
+ * mounted (their drafts are kept). Back and Escape leave it through `closeUnlessUnsaved`; the
+ * backdrop, a drag down and the panel's close still close the whole panel. Throws outside a
+ * PanelDialog body.
+ */
+export function PanelSubpage(props: PanelSubpageProps) {
+  const host = usePanelHost('PanelSubpage');
+  const parent = use(PanelSubpageParentContext);
+  return <PlacedSubpage host={host} parent={parent} {...props} />;
 }
 
 function PlacedSubpage({
   host,
+  parent,
   title,
+  unsavedChanges,
   onBack,
   footer,
   children,
-}: {
-  readonly host: PanelSubpageHost;
-  readonly title: string;
-  readonly onBack: () => void;
-  readonly footer: ReactNode;
-  readonly children: ReactNode;
+}: PanelSubpageProps & {
+  readonly host: PanelHost;
+  readonly parent: ActiveSubpage | null;
 }) {
   const titleId = useId();
   const backRef = useRef<HTMLButtonElement>(null);
-  const onBackRef = useRef(onBack);
+  const latest = useRef({ title, unsavedChanges, onBack });
   useLayoutEffect(() => {
-    onBackRef.current = onBack;
+    latest.current = { title, unsavedChanges, onBack };
   });
+  const [subpage] = useState<ActiveSubpage>(() => ({
+    getTitle: () => latest.current.title,
+    back: () =>
+      closeUnlessUnsaved(
+        latest.current.title,
+        latest.current.unsavedChanges,
+        latest.current.onBack,
+      ),
+  }));
   useLayoutEffect(() => {
     const opener = document.activeElement;
-    return host.open({
-      back: () => onBackRef.current(),
-      returnFocusTo: opener instanceof HTMLElement ? opener : null,
-    });
-  }, [host]);
+    return host.subpages.push(
+      { subpage, returnFocusTo: opener instanceof HTMLElement ? opener : null },
+      parent,
+    );
+  }, [host, parent, subpage]);
+  const isDirty = unsavedChanges !== null && unsavedChanges.isDirty;
+  const isSubmitting = unsavedChanges !== null && unsavedChanges.isSubmitting;
+  useLayoutEffect(() => {
+    host.unsavedChanges.declare(subpage, title, { isDirty, isSubmitting });
+  }, [host, subpage, title, isDirty, isSubmitting]);
+  useLayoutEffect(() => () => host.unsavedChanges.withdraw(subpage), [host, subpage]);
+  const stack = useSyncExternalStore(
+    host.subpages.subscribe,
+    host.subpages.getStack,
+    host.subpages.getStack,
+  );
+  const isOnTop = stack.at(-1)?.subpage === subpage;
+  // Uncovered again (back from a subpage pushed over it) it shows at once, without the push slide.
+  const [wasCovered, setWasCovered] = useState(false);
+  if (!isOnTop && stack.some((entry) => entry.subpage === subpage) && !wasCovered) {
+    setWasCovered(true);
+  }
+  const [tabRow] = useState(createElementSlot);
   const element = useSyncExternalStore(
-    host.slot.subscribe,
-    host.slot.getElement,
+    host.subpages.slot.subscribe,
+    host.subpages.slot.getElement,
     noElementOnServer,
   );
+  // Pushed, focus moves to the back key once the subpage shows; uncovered, it returns to the
+  // control that pushed the subpage above (`useSubpageFocusReturn`).
+  const hasShown = useRef(false);
   useLayoutEffect(() => {
-    if (element === null) return;
+    if (element === null || !isOnTop || hasShown.current) return;
+    hasShown.current = true;
     const back = backRef.current;
     if (back === null) throw new Error('[FAIL-FAST] The subpage back key is not mounted');
     back.focus();
-  }, [element]);
+  }, [element, isOnTop]);
   if (element === null) return null;
   return createPortal(
-    <section className="panel-subpage" aria-labelledby={titleId}>
+    <section
+      className="panel-subpage"
+      aria-labelledby={titleId}
+      hidden={!isOnTop}
+      data-uncovered={wasCovered}
+    >
       <header className="panel-subpage-header">
         <IconButton
           ref={backRef}
           label="返回"
           icon={<IconArrowBack aria-hidden />}
-          onClick={onBack}
+          onClick={subpage.back}
           data-testid={TESTIDS.panelSubpageBack}
         />
         <h2 id={titleId} className="panel-subpage-title">
           {title}
         </h2>
       </header>
-      <PanelTabRowContext value={null}>
-        <PanelSubpageContext value={null}>
+      <div ref={(row) => tabRow.attach(row)} className="panel-dialog-tabs" />
+      <PanelTabRowContext value={tabRow}>
+        <PanelSubpageParentContext value={subpage}>
           <div className="panel-subpage-body">{children}</div>
-        </PanelSubpageContext>
+        </PanelSubpageParentContext>
       </PanelTabRowContext>
       {footer !== null && <footer className="panel-dialog-footer">{footer}</footer>}
     </section>,
     element,
   );
+}
+
+/**
+ * Content opened both from a page and from inside a panel (a board's strategy: from the room
+ * screen, and from the encyclopedia and board picker that also render in panels; the toolbox
+ * identity setup: from the create page, and from the room settings panel): a `PanelDialog` on a
+ * page, a `PanelSubpage` pushed over the panel inside one (a panel never opens over a panel). The
+ * close key of the panel is the subpage's back key; `onExitComplete` follows the subpage's
+ * removal, which has no exit to play. `presentation` stays the panel's: a step of a panel's flow
+ * is always a sheet.
+ */
+export function PanelOrSubpage({
+  open,
+  title,
+  height,
+  unsavedChanges,
+  onClose,
+  onExitComplete,
+  closeLabel,
+  footer,
+  children,
+}: {
+  readonly open: boolean;
+  readonly title: string;
+  readonly height: SheetHeight;
+  readonly unsavedChanges: UnsavedChanges | null;
+  readonly onClose: () => void;
+  readonly onExitComplete?: () => void;
+  readonly closeLabel?: string;
+  readonly footer: ReactNode;
+  readonly children: ReactNode;
+}) {
+  const panel = use(PanelHostContext);
+  if (panel === null) {
+    return (
+      <PanelDialog
+        open={open}
+        title={title}
+        height={height}
+        unsavedChanges={unsavedChanges}
+        onClose={onClose}
+        onExitComplete={onExitComplete}
+        closeLabel={closeLabel}
+        footer={footer}
+      >
+        {children}
+      </PanelDialog>
+    );
+  }
+  return (
+    <SubpageWhileOpen
+      open={open}
+      title={title}
+      unsavedChanges={unsavedChanges}
+      onBack={onClose}
+      onExitComplete={onExitComplete}
+      footer={footer}
+    >
+      {children}
+    </SubpageWhileOpen>
+  );
+}
+
+function SubpageWhileOpen({
+  open,
+  onExitComplete,
+  ...subpage
+}: PanelSubpageProps & {
+  readonly open: boolean;
+  readonly onExitComplete: (() => void) | undefined;
+}) {
+  useEffect(() => {
+    if (!open) onExitComplete?.();
+  }, [open, onExitComplete]);
+  if (!open) return null;
+  return <PanelSubpage {...subpage} />;
 }

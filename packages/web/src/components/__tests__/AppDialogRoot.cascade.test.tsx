@@ -117,7 +117,8 @@ const CASES: readonly Case[] = [
         open
         title="详情"
         testId={CONTENT_ID}
-        height={{ kind: 'fit' }}
+        height="fit"
+        unsavedChanges={null}
         onClose={onClose}
         footer={null}
       >
@@ -136,7 +137,8 @@ const CASES: readonly Case[] = [
         title="详情"
         testId={CONTENT_ID}
         presentation="centered"
-        height={{ kind: 'full', unsavedChanges: null }}
+        height="full"
+        unsavedChanges={null}
         onClose={null}
         footer={null}
       >

@@ -61,7 +61,8 @@ export function AvalonHistoryOverlay({
   const latestSettledRound = rounds.filter((record) => record.quest !== null).at(-1)?.round;
   return (
     <PanelDialog
-      height={{ kind: 'expandable' }}
+      height="expandable"
+      unsavedChanges={null}
       open={open}
       onExitComplete={onExitComplete}
       title="对局记录"

@@ -356,7 +356,8 @@ function IndependentToolboxContent(
           {shown.content === 'settings' && (
             <PanelDialog
               {...overlay}
-              height={{ kind: 'full', unsavedChanges: null }}
+              height="full"
+              unsavedChanges={null}
               title="设置工具"
               onClose={() => setDialog(null)}
               footer={<Button onClick={() => setDialog(null)}>完成</Button>}

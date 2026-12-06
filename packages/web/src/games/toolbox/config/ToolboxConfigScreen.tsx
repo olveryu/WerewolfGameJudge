@@ -303,10 +303,8 @@ function ToolboxConfigPage({
       <PanelDialog
         open={dialog.open}
         title="房间设置"
-        height={{
-          kind: 'full',
-          unsavedChanges: { isDirty, isSubmitting: submission.isSubmitting },
-        }}
+        height="full"
+        unsavedChanges={{ isDirty, isSubmitting: submission.isSubmitting }}
         onClose={dialog.onClose}
         onExitComplete={dialog.onExitComplete}
         footer={footer}

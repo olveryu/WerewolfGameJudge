@@ -1,11 +1,12 @@
 /**
- * BoardStrategyModal — one board's strategy in the large panel; open while boardName is set, and
- * it leaves showing the board it showed.
- * The one strategy surface: the room screen, the board picker and the encyclopedia all open it.
+ * BoardStrategyModal — one board's strategy, open while boardName is set; it leaves showing the
+ * board it showed. The one strategy surface: the room screen opens it as a panel, and the board
+ * picker and the encyclopedia open it as a panel on their pages and as a step pushed over the
+ * panel they render in (the room settings' board picker, the room's「狼人杀玩法」).
  */
 import type { PresetName } from '@game-judge/game-engine/games/werewolf/public';
 
-import { PanelDialog } from '@/components/PanelDialog';
+import { PanelOrSubpage } from '@/components/PanelDialog';
 import { useOverlayContent } from '@/components/useOverlayContent';
 
 import { BoardStrategyContent } from './BoardStrategyContent';
@@ -20,8 +21,9 @@ export function BoardStrategyModal({
   const shown = useOverlayContent(boardName);
   if (shown.content === null) return null;
   return (
-    <PanelDialog
-      height={{ kind: 'expandable' }}
+    <PanelOrSubpage
+      height="expandable"
+      unsavedChanges={null}
       open={shown.open}
       title={`${shown.content} · 攻略`}
       onClose={onClose}
@@ -30,6 +32,6 @@ export function BoardStrategyModal({
       footer={null}
     >
       <BoardStrategyContent boardName={shown.content} />
-    </PanelDialog>
+    </PanelOrSubpage>
   );
 }

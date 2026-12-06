@@ -27,7 +27,8 @@ export function RoomInformationDialog({
   const isGuide = shown.content === 'guide';
   return (
     <PanelDialog
-      height={{ kind: 'expandable' }}
+      height="expandable"
+      unsavedChanges={null}
       open={shown.open}
       onExitComplete={shown.onExitComplete}
       title={isGuide ? guideTitle : '本局配置'}

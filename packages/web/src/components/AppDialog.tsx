@@ -34,7 +34,7 @@ import type { ReactNode } from 'react';
 
 import { log } from '@/utils/logger';
 
-import { PanelSubpageContext, PanelTabRowContext } from './panelSlots';
+import { PanelHostContext, PanelSubpageParentContext, PanelTabRowContext } from './panelSlots';
 
 const dialogLog = log.extend('Dialog');
 
@@ -67,12 +67,15 @@ function preventCascadeDismiss(event: LayerDismissEvent) {
 
 /**
  * An overlay's content starts outside any panel (`panelSlots.ts`), even when opened from inside a
- * panel's body: it never reaches the outer panel's tab row or subpage.
+ * panel's body: it never reaches the outer panel's tab row, subpages or unsaved changes, and a
+ * panel it renders is a panel of its own.
  */
 function OutsideAnyPanel({ children }: { readonly children: ReactNode }) {
   return (
     <PanelTabRowContext value={null}>
-      <PanelSubpageContext value={null}>{children}</PanelSubpageContext>
+      <PanelHostContext value={null}>
+        <PanelSubpageParentContext value={null}>{children}</PanelSubpageParentContext>
+      </PanelHostContext>
     </PanelTabRowContext>
   );
 }

@@ -526,7 +526,8 @@ export function SecrethitlerHistoryDialog({
 }) {
   return (
     <PanelDialog
-      height={{ kind: 'expandable' }}
+      height="expandable"
+      unsavedChanges={null}
       open={open}
       onExitComplete={onExitComplete}
       title="对局记录"

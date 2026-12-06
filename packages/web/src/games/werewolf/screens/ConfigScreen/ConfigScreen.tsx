@@ -251,12 +251,10 @@ export function ConfigScreen({
       <PanelDialog
         open={dialog.open}
         title={nominationDialog?.title ?? '房间设置'}
-        height={{
-          kind: 'full',
-          unsavedChanges: {
-            isDirty: state.isDirty || settingsDialog?.rulesDirty === true,
-            isSubmitting: state.isSubmitting,
-          },
+        height="full"
+        unsavedChanges={{
+          isDirty: state.isDirty || settingsDialog?.rulesDirty === true,
+          isSubmitting: state.isSubmitting,
         }}
         onClose={dialog.onClose}
         onExitComplete={dialog.onExitComplete}
@@ -268,7 +266,12 @@ export function ConfigScreen({
         </div>
         {fields}
         {isPickerOpen && (
-          <PanelSubpage title="选择板子" onBack={() => setIsPickerOpen(false)} footer={null}>
+          <PanelSubpage
+            title="选择板子"
+            unsavedChanges={null}
+            onBack={() => setIsPickerOpen(false)}
+            footer={null}
+          >
             <BoardPickerScreen
               exitPath={null}
               onCustom={null}

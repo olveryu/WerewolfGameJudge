@@ -124,7 +124,8 @@ export function RoomReviewDialog({
   }
   return (
     <PanelDialog
-      height={{ kind: 'expandable' }}
+      height="expandable"
+      unsavedChanges={null}
       open={shown.open}
       onExitComplete={shown.onExitComplete}
       title={REVIEW_TITLE}

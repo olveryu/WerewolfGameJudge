@@ -211,20 +211,21 @@ function GalleryOverlayView({
           header={{ description: null, closeLabel: '关闭' }}
           testId={TESTIDS.uiGalleryOverlay(overlay)}
         >
-          <p>看完就关：没有确认键，下滑、点外面、按 Esc 或点关闭键都能关闭。</p>
+          <p>看完就关：没有确认键，点外面、按 Esc 或点关闭键都能关闭；手机上贴底时也能下滑关闭。</p>
         </InfoSheet>
       );
     case 'panel':
       return (
         <PanelDialog
-          height={{ kind: 'expandable' }}
+          height="expandable"
+          unsavedChanges={null}
           {...presence}
           title="公告与反馈"
           onClose={onClose}
           testId={TESTIDS.uiGalleryOverlay(overlay)}
           footer={<Button onClick={onClose}>提交</Button>}
         >
-          <p>长内容从半屏打开、上拉到满屏：标题与底栏固定，中间滚动。</p>
+          <p>长内容：手机上从半屏打开、上拉到满屏，宽屏是卡片；标题与底栏固定，中间滚动。</p>
         </PanelDialog>
       );
   }
