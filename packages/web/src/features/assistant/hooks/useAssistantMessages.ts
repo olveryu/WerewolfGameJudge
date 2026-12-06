@@ -217,8 +217,9 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
     withHistory: boolean,
     key: AssistantAskKey,
   ) => {
-    // Only an ask from outside the window can land here while another runs or cools down: the
-    // window's keys are busy/held (their key group) or disabled by the cooldown. Such an ask is dropped.
+    // While an ask runs, only an ask from outside the window can land here: the window's keys are
+    // busy/held by their key group, so a window key here is a program error. Such an outside ask is
+    // dropped.
     if (loadingRef.current) {
       if (key !== 'bridge') {
         assistantLog.error('Assistant key pressed while an ask is in flight', {
@@ -231,7 +232,15 @@ export function useAssistantMessages<TState extends BaseGameState<string>, TCont
       assistantLog.warn('Bridge ask dropped: another ask is in flight', { kind: ask.kind });
       return;
     }
-    if (cooldownRef.current > 0) return;
+    if (cooldownRef.current > 0) {
+      // The cooldown disables only the 发送 key; a quick question or an outside ask pressed during
+      // it is dropped (main's behaviour; whether to tell the player is an open product question).
+      assistantLog.info('Ask dropped during the cooldown', {
+        key,
+        cooldownRemaining: cooldownRef.current,
+      });
+      return;
+    }
     const scope = { gameType: owner.gameType, roomId: owner.roomId };
     let context: TContext;
     let history: AssistantHistoryMessage[];

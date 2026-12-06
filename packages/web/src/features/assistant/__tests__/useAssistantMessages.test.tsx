@@ -394,5 +394,17 @@ describe('useAssistantMessages', () => {
     act(() => result.current.handleClearHistory());
     act(() => confirmClearHistory());
     await waitFor(() => expect(result.current.keyOf('send').disabled).toBe(false));
+    expect(result.current.keyOf('quick:怎么玩').disabled).toBe(false);
+  });
+
+  it('keeps a quick question busy and holds the send key while its ask runs', () => {
+    answerUntilAborted(['一二']);
+    const { result } = renderReadyHook();
+    act(() => result.current.keyOf('quick:怎么玩').onClick());
+
+    expect(askAssistant).toHaveBeenCalledOnce();
+    expect(result.current.keyOf('quick:怎么玩')).toMatchObject({ loading: true, disabled: false });
+    expect(result.current.keyOf('send')).toMatchObject({ loading: false, disabled: true });
+    expect(result.current.keyOf('quick:别的')).toMatchObject({ loading: false, disabled: true });
   });
 });
