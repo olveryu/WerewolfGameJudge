@@ -125,6 +125,33 @@ export function buildCommandHostAction(
   };
 }
 
+/**
+ * How a host key presses when that changes with the round: a plain view (it only opens a panel or
+ * a dialog), or a room command submitted under the key's own action key — e.g. 昨夜信息, whose
+ * reading is what confirms it until it has been read. The game declares which; the key's state
+ * follows from `buildHostPressAction` alone.
+ */
+export type RoomHostPress =
+  | { readonly kind: 'view'; readonly onPress: () => void }
+  | {
+      readonly kind: 'command';
+      readonly flight: RoomCommandFlight;
+      readonly onPress: (actionKey: string) => void;
+    };
+
+/** Bind a descriptor to its declared press: a view is ready; a command reads the room's flight. */
+export function buildHostPressAction(
+  descriptor: RoomHostActionDescriptor,
+  press: RoomHostPress,
+): RoomHostAction {
+  switch (press.kind) {
+    case 'view':
+      return buildEnabledHostAction(descriptor, press.onPress);
+    case 'command':
+      return buildCommandHostAction(descriptor, press.flight, press.onPress);
+  }
+}
+
 /** "开始游戏" — every game has it. The label is chassis vocabulary: no per-game override. */
 export function buildStartGameAction(input: ConfirmableActionInput): RoomHostAction {
   return buildAction(

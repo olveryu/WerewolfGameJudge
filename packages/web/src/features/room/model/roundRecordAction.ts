@@ -8,14 +8,8 @@
 
 import type { IoniconName } from '@/components/icons/IonIcon';
 
-import type { RoomCommandFlight } from './hostManagementActions';
-import {
-  resolveCommandActionState,
-  type RoomActionConfirmation,
-  type RoomActionState,
-  type RoomHostAction,
-  type RoomPlayerAction,
-} from './RoomAction';
+import { buildHostPressAction, type RoomHostPress } from './hostManagementActions';
+import type { RoomActionConfirmation, RoomHostAction, RoomPlayerAction } from './RoomAction';
 import { type LookupCellLabel, recordSlot } from './roomLookupSlot';
 
 /** Its own icon: the review cell beside it keeps main's document icon, so no two cells match. */
@@ -31,19 +25,6 @@ interface RoundRecordKey {
 interface RoundRecordSource extends RoundRecordKey {
   readonly onPress: () => void;
 }
-
-/**
- * How the host's record key presses: a plain view, or — while reading it is what confirms it (昨夜
- * 信息 before it is read) — a room command submitted under this key's own action key, so it reads
- * the room's one flight like every command key (docs/DESIGN.md「按键」).
- */
-export type RoundRecordHostPress =
-  | { readonly kind: 'view'; readonly onPress: () => void }
-  | {
-      readonly kind: 'command';
-      readonly flight: RoomCommandFlight;
-      readonly onPress: (actionKey: string) => void;
-    };
 
 /** The table's record, under one short name: what its cell shows (对局记录, 警长详情). */
 export interface RoundRecordActionInput<L extends string> extends RoundRecordSource {
@@ -79,26 +60,22 @@ export function buildRoundRecordHostAction<L extends string>(
     readonly cellLabel: L & LookupCellLabel<L>;
     readonly icon: IoniconName;
     readonly confirmation: RoomActionConfirmation;
-    readonly press: RoundRecordHostPress;
+    /** Whether pressing it views the record or submits its confirmation (RoomHostPress). */
+    readonly press: RoomHostPress;
   },
 ): RoomHostAction {
-  const { press } = input;
-  const state: RoomActionState =
-    press.kind === 'view'
-      ? { kind: 'ready', onPress: press.onPress }
-      : resolveCommandActionState({
-          key: input.key,
-          ...press.flight,
-          whenIdle: { kind: 'ready', onPress: press.onPress },
-        });
   return {
-    key: input.key,
-    label: input.label,
-    icon: input.icon,
-    category: 'resource',
-    confirmation: input.confirmation,
+    ...buildHostPressAction(
+      {
+        key: input.key,
+        label: input.label,
+        icon: input.icon,
+        category: 'resource',
+        confirmation: input.confirmation,
+        testID: input.testID,
+      },
+      input.press,
+    ),
     slot: recordSlot<L>(input.cellLabel, input.hasSettledRecord),
-    testID: input.testID,
-    state,
   };
 }

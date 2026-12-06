@@ -13,6 +13,7 @@ import {
   buildCommandHostAction,
   buildEnabledHostAction,
   buildFillBotsAction,
+  buildHostPressAction,
   buildMarkBotsViewedAction,
   buildMusicSettingsAction,
   buildResetToLobbyAction,
@@ -25,6 +26,7 @@ import {
   hostMovesTask,
   type RoomCommandFlight,
   type RoomHostActionDescriptor,
+  type RoomHostPress,
   seatShortageReason,
   viewedProgressReason,
 } from '@/features/room/model/hostManagementActions';
@@ -38,10 +40,7 @@ import type {
   RoomHostManagementModel,
   RoomHostTask,
 } from '@/features/room/model/RoomHostManagement';
-import {
-  buildRoundRecordHostAction,
-  type RoundRecordHostPress,
-} from '@/features/room/model/roundRecordAction';
+import { buildRoundRecordHostAction } from '@/features/room/model/roundRecordAction';
 import {
   PANEL_FLOW_ACTION_KEYS,
   type PanelFlowProgress,
@@ -416,6 +415,9 @@ function createToolActions(input: WerewolfHostManagementInput): RoomHostAction[]
   return actions;
 }
 
+/** 查看昨夜死讯: its key is also a member of the 昨夜信息 action group. */
+const LAST_NIGHT_DEATHS_KEY = 'last-night-deaths';
+
 function createPostGameActions(input: WerewolfHostManagementInput): RoomHostAction[] {
   if (input.roomStatus !== GameStatus.Day && input.roomStatus !== GameStatus.Ended) return [];
   const grantDescriptor = {
@@ -430,36 +432,24 @@ function createPostGameActions(input: WerewolfHostManagementInput): RoomHostActi
     input.roomStatus === GameStatus.Ended ? undefined : '昨夜信息可能影响警长竞选。';
   // Once last night's info is confirmed, viewing it sends nothing, so the key is a plain view key;
   // before that, its acknowledgement confirms it on the key (a command key reading the flight).
-  const lastNightPress = (
-    key: string,
-    onPress: (actionKey: string) => void,
-  ): RoundRecordHostPress =>
+  const lastNightPress = (key: string, onPress: (actionKey: string) => void): RoomHostPress =>
     input.panelFlow.lastNightInfoConfirmed
       ? { kind: 'view', onPress: () => onPress(key) }
       : { kind: 'command', flight: input.flight, onPress };
-  const lastNightViewAction = (
-    descriptor: RoomHostActionDescriptor,
-    onPress: (actionKey: string) => void,
-  ): RoomHostAction => {
-    const press = lastNightPress(descriptor.key, onPress);
-    return press.kind === 'view'
-      ? buildEnabledHostAction(descriptor, press.onPress)
-      : buildCommandHostAction(descriptor, press.flight, press.onPress);
-  };
   const announcementActions: RoomHostAction[] =
     input.announcements.length === 0
       ? []
       : [
-          lastNightViewAction(
+          buildHostPressAction(
             {
-              key: 'last-night-deaths',
+              key: LAST_NIGHT_DEATHS_KEY,
               label: '查看昨夜死讯',
               icon: 'moon-outline',
               category: 'resource',
               testID: TESTIDS.lastNightDeathsButton,
               confirmation: viewConfirmation('查看昨夜死讯', lastNightBody),
             },
-            input.onLastNightDeaths,
+            lastNightPress(LAST_NIGHT_DEATHS_KEY, input.onLastNightDeaths),
           ),
           ...input.announcements.map((announcement) =>
             buildEnabledHostAction(
@@ -563,7 +553,7 @@ export function createWerewolfHostManagement(
             group: {
               actionKey: PANEL_FLOW_ACTION_KEYS.lastNightInfo,
               actionKeys: [
-                'last-night-deaths',
+                LAST_NIGHT_DEATHS_KEY,
                 ...input.announcements.map(
                   (announcement) => `last-night-announcement:${announcement.key}`,
                 ),

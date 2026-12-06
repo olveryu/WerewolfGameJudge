@@ -47,7 +47,7 @@ export function useRoomTitleActions() {
 
   const handleTitleLongPress = () => {
     resetAdminShortcut();
-    if (keys.pending !== null) {
+    if (keys.held) {
       // The title is a gesture surface, not a key that can be drawn held.
       roomScreenLog.info('Title long press held while the admin credential is verified');
       return;

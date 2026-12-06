@@ -183,7 +183,7 @@ function GachaSession() {
   const appearancePath = withRoomCode('/appearance', roomCode);
   const shardExchangePath = withRoomCode('/shard-exchange', roomCode);
   // The pool stays put while a run is on screen or a page request runs.
-  const poolLocked = view.phase === 'pack' || keys.pending !== null;
+  const poolLocked = view.phase === 'pack' || keys.held;
 
   const prefetchStatsAndGo = (path: string) => {
     if (!isAnon) void queryClient.prefetchQuery(userStatsOptions(user.id));

@@ -4,6 +4,7 @@ import {
   buildCommandHostAction,
   buildEnabledHostAction,
   buildFillBotsAction,
+  buildHostPressAction,
   buildMarkBotsViewedAction,
   buildResetToLobbyAction,
   buildStartGameAction,
@@ -15,6 +16,7 @@ import {
   projectViewingProgress,
   type RoomCommandFlight,
   type RoomHostActionDescriptor,
+  type RoomHostPress,
 } from '../hostManagementActions';
 import { COMMAND_IN_FLIGHT_REASON } from '../RoomAction';
 
@@ -278,6 +280,47 @@ describe('command host action', () => {
     expect(action).toMatchObject({ key: 'night-review', state: { kind: 'ready' } });
     if (action.state.kind === 'ready') action.state.onPress();
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('host press action', () => {
+  const descriptor: RoomHostActionDescriptor = {
+    key: 'record',
+    label: '查看记录',
+    icon: 'moon-outline',
+    category: 'resource',
+    testID: 'record-button',
+  };
+  const command = (flight: RoomCommandFlight, onPress = vi.fn()): RoomHostPress => ({
+    kind: 'command',
+    flight,
+    onPress,
+  });
+
+  it('draws a view press as a plain enabled action: it submits nothing, so reads no flight', () => {
+    const onPress = vi.fn();
+    const action = buildHostPressAction(descriptor, { kind: 'view', onPress });
+    expect(action).toEqual(buildEnabledHostAction(descriptor, onPress));
+    if (action.state.kind === 'ready') action.state.onPress();
+    expect(onPress).toHaveBeenCalledExactlyOnceWith();
+  });
+
+  it('hands a command press its own key while the room is idle', () => {
+    const onPress = vi.fn();
+    const action = buildHostPressAction(descriptor, command(IDLE, onPress));
+    if (action.state.kind !== 'ready') throw new Error('Expected a ready command key');
+    action.state.onPress();
+    expect(onPress).toHaveBeenCalledExactlyOnceWith('record');
+  });
+
+  it('draws a command press busy for its own flight and held for another', () => {
+    expect(buildHostPressAction(descriptor, command(inFlight('record'))).state).toEqual({
+      kind: 'busy',
+    });
+    expect(buildHostPressAction(descriptor, command(inFlight('other'))).state).toEqual({
+      kind: 'blocked',
+      reason: COMMAND_IN_FLIGHT_REASON,
+    });
   });
 });
 
