@@ -6,7 +6,6 @@ import { type ReactNode, useId, useState } from 'react';
 
 import { Pressable } from '@/components/Pressable';
 import { TESTIDS } from '@/testids';
-import IconBookOutline from '~icons/ion/book-outline';
 import IconChevronDown from '~icons/ion/chevron-down';
 import IconChevronUp from '~icons/ion/chevron-up';
 
@@ -15,7 +14,6 @@ export function RoomGameSummary({
   title,
   playerCount,
   settings = [],
-  guide,
   collapsed = false,
   children,
   testId,
@@ -25,10 +23,6 @@ export function RoomGameSummary({
   readonly playerCount: number;
   /** Public settings only; introductions belong in the guide. */
   readonly settings?: readonly { readonly label: string; readonly value: string }[];
-  readonly guide: {
-    readonly onPress: () => void;
-    readonly label: string;
-  } | null;
   /** Phase default; a manual choice overrides it for the rest of the visit. */
   readonly collapsed?: boolean;
   readonly children?: ReactNode;
@@ -59,12 +53,6 @@ export function RoomGameSummary({
           )}
         </h2>
         <div className="room-game-summary-actions">
-          {guide !== null && (
-            <RoomGameToolButton {...guide}>
-              <IconBookOutline aria-hidden />
-              玩法
-            </RoomGameToolButton>
-          )}
           {hasContent && (
             <Pressable
               pressFeedback="face"
@@ -108,24 +96,5 @@ export function RoomGameSettings({
         </div>
       ))}
     </dl>
-  );
-}
-
-function RoomGameToolButton({
-  onPress,
-  label,
-  children,
-}: {
-  readonly onPress: () => void;
-  /** Accessible name, e.g. 「查看阿瓦隆玩法」. */
-  readonly label: string;
-  readonly children: ReactNode;
-}) {
-  return (
-    <Pressable pressFeedback="face" onClick={onPress} aria-label={label}>
-      <span className="room-game-summary-tool">
-        <span className="room-game-summary-tool-content">{children}</span>
-      </span>
-    </Pressable>
   );
 }

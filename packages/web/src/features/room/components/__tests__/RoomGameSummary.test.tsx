@@ -10,7 +10,6 @@ describe('RoomGameSummary', () => {
       <RoomGameSummary
         title="测试游戏"
         playerCount={6}
-        guide={{ onPress: vi.fn(), label: '查看测试游戏玩法' }}
         settings={[
           { label: '投票方式', value: '公投' },
           { label: '否决上限', value: '5 次' },
@@ -38,16 +37,10 @@ describe('RoomGameSummary', () => {
     expect(screen.getByText('否决上限')).toBeInTheDocument();
   });
 
-  it('places the collapse control after the independent actions and toggles from either control', async () => {
-    const onGuidePress = vi.fn();
+  it('places the collapse control after the title and toggles from either control', async () => {
     const user = userEvent.setup();
     const { container } = render(
-      <RoomGameSummary
-        title="测试游戏"
-        playerCount={9}
-        guide={{ onPress: onGuidePress, label: '查看测试游戏玩法' }}
-        collapsed={false}
-      >
+      <RoomGameSummary title="测试游戏" playerCount={9} collapsed={false}>
         <BoardInfoContent
           sections={[
             {
@@ -69,14 +62,12 @@ describe('RoomGameSummary', () => {
       within(header)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['测试游戏（9人）', '玩法', '']);
+    ).toEqual(['测试游戏（9人）', '']);
 
     expect(screen.getByRole('button', { name: '预言家' })).toBeInTheDocument();
     expect(screen.getByText('›')).toBeInTheDocument();
     expect(container.querySelector('.board-info-footer')).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: '查看测试游戏玩法' }));
-    expect(onGuidePress).toHaveBeenCalledOnce();
     expect(screen.getByRole('button', { name: '预言家' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '收起配置' }));
     expect(screen.queryByRole('button', { name: '预言家' })).not.toBeInTheDocument();
@@ -90,12 +81,10 @@ describe('RoomGameSummary', () => {
 
   it('gives games without roles the same card and preserves manual collapse across phase defaults', async () => {
     const user = userEvent.setup();
-    const guide = { onPress: vi.fn(), label: '查看测试游戏玩法' };
     const { rerender } = render(
       <RoomGameSummary
         title="测试游戏"
         playerCount={6}
-        guide={guide}
         settings={[{ label: '每轮时限', value: '60 秒' }]}
       />,
     );
@@ -110,7 +99,6 @@ describe('RoomGameSummary', () => {
       <RoomGameSummary
         title="测试游戏"
         playerCount={6}
-        guide={guide}
         settings={[{ label: '每轮时限', value: '60 秒' }]}
         collapsed
       />,
@@ -129,15 +117,9 @@ describe('RoomGameSummary', () => {
   });
 
   it('does not offer an empty disclosure when a game has no public settings or roles', () => {
-    render(
-      <RoomGameSummary
-        title="测试游戏"
-        playerCount={6}
-        guide={{ onPress: vi.fn(), label: '查看测试游戏玩法' }}
-      />,
-    );
+    render(<RoomGameSummary title="测试游戏" playerCount={6} />);
     expect(screen.getByRole('heading', { name: '测试游戏（6人）' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
     expect(screen.queryByRole('term')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /配置/ })).not.toBeInTheDocument();
   });

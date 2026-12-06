@@ -444,7 +444,6 @@ export function SecrethitlerBoardInfo({
           title="秘密希特勒"
           playerCount={state.config.numberOfPlayers}
           settings={settings}
-          guide={null}
         >
           {board}
         </RoomGameSummary>

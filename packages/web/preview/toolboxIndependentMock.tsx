@@ -289,7 +289,6 @@ function IndependentToolboxContent(
             <RoomGameSummary
               title="聚会工具"
               playerCount={members.length}
-              guide={null}
               settings={[
                 {
                   label: '已选工具',

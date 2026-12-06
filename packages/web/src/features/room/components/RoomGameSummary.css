@@ -53,7 +53,7 @@
   max-width: 100%;
 }
 
-:enabled:active > :is(.room-game-summary-tool, .room-game-summary-chevron) {
+:enabled:active > .room-game-summary-chevron {
   background: var(--color-surface-hover);
   transform: translateY(var(--space-micro));
 }
@@ -63,7 +63,7 @@
     background: var(--color-surface-hover);
   }
 
-  :hover > :is(.room-game-summary-tool, .room-game-summary-chevron) {
+  :hover > .room-game-summary-chevron {
     color: var(--color-text);
   }
 }
@@ -113,7 +113,6 @@
   border-top: var(--border-width) solid var(--color-border-light);
 }
 
-.room-game-summary-tool,
 .room-game-summary-chevron {
   display: inline-flex;
   flex-shrink: 0;
@@ -127,26 +126,8 @@
   font-weight: var(--weight-semibold);
 }
 
-.room-game-summary-tool-content {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-micro);
-  padding: var(--space-micro) var(--space-tight);
-  border-radius: var(--radius-inset);
-  background: var(--color-primary-a10);
-  color: var(--color-primary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-  white-space: nowrap;
-}
-
 .room-game-summary-actions svg {
   flex-shrink: 0;
   width: var(--size-icon-sm);
   height: var(--size-icon-sm);
-}
-
-.room-game-summary-tool-content svg {
-  width: var(--size-icon-xs);
-  height: var(--size-icon-xs);
 }

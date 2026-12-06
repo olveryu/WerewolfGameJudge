@@ -63,7 +63,7 @@ export function FibRoomSummary({
         phase === 'preparing' ||
         phase === 'preparationFailed' ||
         phase === 'viewing') && (
-        <RoomGameSummary guide={null} title="瞎掰王" playerCount={playerCount}>
+        <RoomGameSummary title="瞎掰王" playerCount={playerCount}>
           {children}
         </RoomGameSummary>
       )}
