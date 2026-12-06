@@ -379,6 +379,30 @@ const FORBIDDEN_DIALOG_ELEMENT = {
   message:
     'Overlays are DecisionDialog, PickerSheet, InfoSheet or PanelDialog (docs/DESIGN.md#浮层), not a native <dialog>.',
 };
+/**
+ * A DOM element made a dialog by hand (`role="dialog"`, `role="alertdialog"`, `aria-modal`) has
+ * none of the shared shell's focus trap, backdrop, scroll lock or cascade rule. Ark sets these
+ * attributes inside `AppDialog`'s surfaces; a component's `role` prop (DecisionDialog's) is not a
+ * DOM attribute and passes.
+ */
+const DIALOG_ROLE_MESSAGE =
+  'A dialog is DecisionDialog, PickerSheet, InfoSheet or PanelDialog on the shared shell (docs/DESIGN.md#浮层); do not mark an element as a dialog by hand.';
+const DIALOG_ROLE_SELECTORS = [
+  {
+    selector:
+      "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='role'][value.value=/^(alert)?dialog$/]",
+    message: DIALOG_ROLE_MESSAGE,
+  },
+  {
+    selector:
+      "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='role'][value.expression.value=/^(alert)?dialog$/]",
+    message: DIALOG_ROLE_MESSAGE,
+  },
+  {
+    selector: "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='aria-modal']",
+    message: DIALOG_ROLE_MESSAGE,
+  },
+];
 const FIELD_COMPONENT_FILES = [
   'packages/web/src/components/{TextField,TextArea,Select,Checkbox,Radio,Switch}.tsx',
 ];
@@ -727,6 +751,7 @@ export default tseslint.config(
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
         ...PANEL_TAB_BAR_SELECTORS,
+        ...DIALOG_ROLE_SELECTORS,
         ROLE_BUTTON_SELECTOR,
       ],
       '@typescript-eslint/no-restricted-types': [
@@ -771,6 +796,7 @@ export default tseslint.config(
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
         ...PANEL_TAB_BAR_SELECTORS,
+        ...DIALOG_ROLE_SELECTORS,
         ROLE_BUTTON_SELECTOR,
         ...SCENE_IMAGE_SELECTORS,
       ],
@@ -792,6 +818,7 @@ export default tseslint.config(
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
         ...PANEL_TAB_BAR_SELECTORS,
+        ...DIALOG_ROLE_SELECTORS,
       ],
     },
   },
@@ -862,6 +889,7 @@ export default tseslint.config(
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
         ...PANEL_TAB_BAR_SELECTORS,
+        ...DIALOG_ROLE_SELECTORS,
         {
           selector: "JSXAttribute[name.name='role'][value.value='button']",
           message: ADMIN_KEY_MESSAGE,
@@ -926,6 +954,7 @@ export default tseslint.config(
         ...RENAMED_IDENTIFIER_SELECTORS,
         ...UI_STYLE_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
+        ...DIALOG_ROLE_SELECTORS,
       ],
     },
   },
@@ -938,6 +967,7 @@ export default tseslint.config(
         ...RENAMED_IDENTIFIER_SELECTORS,
         ...UI_STYLE_SELECTORS,
         ...AVATAR_RATIO_SELECTORS,
+        ...DIALOG_ROLE_SELECTORS,
       ],
     },
   },
