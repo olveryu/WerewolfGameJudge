@@ -564,7 +564,6 @@ interface ArtImage {
 }
 
 /**
-/**
  * Decodes the entry's images (the CSS and the ink layer draw them; these probes report what they
  * cannot) and a role card's portrait. `first` waits for its line art, scene, ink and portrait
  * before it plays, so the dwell (shown at once under reduced motion) never opens on an empty
