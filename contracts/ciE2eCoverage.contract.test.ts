@@ -13,6 +13,7 @@ const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 const E2E_SPEC_DIR = path.join(ROOT_DIR, 'e2e/specs');
 const CI_WORKFLOW_PATH = path.join(ROOT_DIR, '.github/workflows/ci.yml');
 const workflowSchema = z.object({
+  concurrency: z.strictObject({ group: z.string(), 'cancel-in-progress': z.boolean() }),
   jobs: z.record(
     z.string(),
     z.object({
@@ -46,7 +47,7 @@ function getConfiguredE2eSpecs(): string[] {
 
 describe('CI production deployment gates', () => {
   const workflow: unknown = parse(fs.readFileSync(CI_WORKFLOW_PATH, 'utf8'));
-  const { jobs } = workflowSchema.parse(workflow);
+  const { concurrency, jobs } = workflowSchema.parse(workflow);
 
   it.each(['deploy-api-worker', 'deploy-frontend', 'deploy-miniapp'])(
     '%s waits for the complete CI gate to succeed',
@@ -93,6 +94,32 @@ describe('CI production deployment gates', () => {
       'e2e',
       'e2e-visual',
     ]);
+  });
+
+  it('runs api-worker tests in parallel with the root unit tests instead of behind them', () => {
+    expect(jobs['test-api-worker']?.needs).toEqual(['quality', 'lint']);
+  });
+
+  it('cancels superseded pull-request runs while every main push keeps a group of its own', () => {
+    expect(concurrency).toEqual({
+      group: 'ci-${{ github.event.pull_request.number || github.run_id }}',
+      'cancel-in-progress': true,
+    });
+  });
+
+  it('lets a cancelled run stop at once: only ci-gate runs on always()', () => {
+    const workflows = ['.github/workflows/ci.yml', '.github/workflows/e2e-run.yml'];
+    const alwaysLines = workflows.flatMap((file) =>
+      fs
+        .readFileSync(path.join(ROOT_DIR, file), 'utf8')
+        .split('\n')
+        .filter((line) => !line.trimStart().startsWith('#') && line.includes('always()'))
+        .map((line) => `${file}: ${line.trim()}`),
+    );
+    expect(alwaysLines).toEqual(['.github/workflows/ci.yml: if: always()']);
+    expect(jobs['ci-gate']?.if).toBe('always()');
+    expect(jobs['merge-reports']?.if).toContain('!cancelled()');
+    expect(jobs['failure-digest']?.if).toContain('!cancelled()');
   });
 
   it('keeps fork failure digests in the step summary without attempting PR writes', () => {

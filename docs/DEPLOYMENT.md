@@ -172,10 +172,12 @@ E2E uses local Wrangler/D1 and a local web build. It validates the commit indepe
 - `quality`: `turbo run build typecheck knip` checks generated types, root/Worker TypeScript (including Worker tests), `game-engine` build and Knip; followed by agent adapter drift.
 - `lint`: ESLint and Prettier.
 - `test-root`: game-engine Vitest and root Jest suites.
-- `test-api-worker`: Worker integration tests, after the preceding jobs succeed.
+- `test-api-worker`: Worker integration tests, after `quality` and `lint`; runs in parallel with `test-root` rather than behind it (independent suites, both enforced by `ci-gate`).
 - `e2e`: Playwright shards using the `build-web` artifact, independently of unit-test completion.
 
 `ci-gate` waits for all five required jobs and fails if any failed, was cancelled or was skipped. Production deployments depend on this aggregate gate rather than a separate subset of checks.
+
+A newer push to the same pull request cancels its run in flight (`concurrency` grouped by PR number, `cancel-in-progress: true`). Pushes to `main` and manual dispatches are grouped by `run_id`, so each gets a group of its own: main runs never queue behind one another and are never cancelled, and every main commit keeps its own `ci-gate` verdict. Jobs and steps that must run after a failure use `!cancelled()` rather than `always()`, so a superseded run stops at once; only `ci-gate` keeps `always()` (a skipped required check would report success), so the superseded run still needs a runner for that one short job, and when runners are busy the new run waits until it has run. Re-run only the latest run of a pull request: re-running an older one joins the same group and cancels the newer run.
 
 ### API Worker
 
