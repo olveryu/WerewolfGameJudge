@@ -1,8 +1,7 @@
 /**
  * The identity reveal's skill box: the same fixed height for every role and game, so the card,
- * the left column and the confirm key never move. Sections come from the shared field table
- * (`model/roleDescriptionFields.ts`); the first is always the main section, the rest are small
- * grey details. Content longer than the box scrolls inside it; the bottom fade and the
+ * the left column and the confirm key never move. Sections are `DescriptionField`s, one per
+ * heading; the first is always the main section, the rest are small grey details. Content longer than the box scrolls inside it; the bottom fade and the
  * 「下滑看全部」 hint are scroll-driven CSS (IdentitySkillBox.css), no scroll listener. On a first
  * reveal the dialog sets `playsEntrance` once its art is decoded, and the sections slide in on the
  * reveal's timeline; on review and under reduced motion they are simply there.
