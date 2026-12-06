@@ -107,6 +107,21 @@ describe('CI production deployment gates', () => {
     });
   });
 
+  it('lets a cancelled run stop at once: only ci-gate runs on always()', () => {
+    const workflows = ['.github/workflows/ci.yml', '.github/workflows/e2e-run.yml'];
+    const alwaysLines = workflows.flatMap((file) =>
+      fs
+        .readFileSync(path.join(ROOT_DIR, file), 'utf8')
+        .split('\n')
+        .filter((line) => !line.trimStart().startsWith('#') && line.includes('always()'))
+        .map((line) => `${file}: ${line.trim()}`),
+    );
+    expect(alwaysLines).toEqual(['.github/workflows/ci.yml: if: always()']);
+    expect(jobs['ci-gate']?.if).toBe('always()');
+    expect(jobs['merge-reports']?.if).toContain('!cancelled()');
+    expect(jobs['failure-digest']?.if).toContain('!cancelled()');
+  });
+
   it('keeps fork failure digests in the step summary without attempting PR writes', () => {
     const steps = jobs['failure-digest']?.steps ?? [];
     const postComment = steps.find((step) => step.run?.includes('--pr '));
