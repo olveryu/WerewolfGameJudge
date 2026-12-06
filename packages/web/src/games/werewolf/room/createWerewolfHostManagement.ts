@@ -22,6 +22,7 @@ import {
   HOST_ACTION_KEYS,
   hostActionTask,
   hostMessageTask,
+  hostMovesTask,
   type RoomCommandFlight,
   type RoomHostActionDescriptor,
   seatShortageReason,
@@ -38,9 +39,9 @@ import type {
   RoomHostTask,
 } from '@/features/room/model/RoomHostManagement';
 import {
-  buildReviewHostAction,
-  type RoomReviewEntry,
-} from '@/features/room/review/roomReviewActions';
+  buildRoundRecordHostAction,
+  type RoundRecordHostPress,
+} from '@/features/room/model/roundRecordAction';
 import {
   PANEL_FLOW_ACTION_KEYS,
   type PanelFlowProgress,
@@ -89,8 +90,6 @@ interface WerewolfHostManagementInput {
   /** Submits under the `actionKey` the host key hands it. */
   readonly onMarkAllBotsGroupConfirmed: (actionKey: string) => void;
   readonly onMusicSettings: () => void;
-  /** The shared review entry; present from Day on. */
-  readonly review: RoomReviewEntry | null;
   /** Opens the seat picker that grants seats access to the review. */
   readonly onGrantReviewAccess: () => void;
   /**
@@ -314,10 +313,12 @@ function createHostTask(input: WerewolfHostManagementInput): RoomHostTask | null
       }
       // The election's own advance comes first, so it is the filled key (moves[0]); the rest are
       // equal moves beside it.
-      const [primaryKey, firstSecondary, ...others] = moves;
-      if (primaryKey === undefined) return null;
-      if (firstSecondary === undefined) return hostActionTask(primaryKey);
-      return { kind: 'choice', primaryKey, secondaryKeys: [firstSecondary, ...others] };
+      const [first, ...others] = moves;
+      if (first === undefined) return null;
+      return hostMovesTask([
+        { actionKey: first, standing: 'awaited' },
+        ...others.map((actionKey) => ({ actionKey, standing: 'available' as const })),
+      ]);
     }
     case GameStatus.Ended: {
       const flow = {
@@ -328,21 +329,20 @@ function createHostTask(input: WerewolfHostManagementInput): RoomHostTask | null
       switch (resolvePanelFlowCurrentStep(flow)) {
         case 'lastNightInfo':
           return hostActionTask(PANEL_FLOW_ACTION_KEYS.lastNightInfo);
-        // The filled key follows the closing flow: grant first (the review stays blocked until a
-        // seat is granted), then the review itself.
+        // Step 2: the grant is awaited (the review stays locked until a seat is granted), restart
+        // beside it. Step 3: nothing is awaited; grant again or restart, both secondary. The review
+        // itself is every viewer's lookup, never a host move (design §14.3).
         case 'grantReview':
-          return {
-            kind: 'choice',
-            primaryKey: PANEL_FLOW_ACTION_KEYS.grantReview,
-            secondaryKeys: [HOST_ACTION_KEYS.review, 'restart'],
-          };
+          return hostMovesTask([
+            { actionKey: HOST_ACTION_KEYS.restart, standing: 'available' },
+            { actionKey: PANEL_FLOW_ACTION_KEYS.grantReview, standing: 'awaited' },
+          ]);
         case 'closing':
         case null:
-          return {
-            kind: 'choice',
-            primaryKey: HOST_ACTION_KEYS.review,
-            secondaryKeys: [PANEL_FLOW_ACTION_KEYS.grantReview, 'restart'],
-          };
+          return hostMovesTask([
+            { actionKey: PANEL_FLOW_ACTION_KEYS.grantReview, standing: 'available' },
+            { actionKey: HOST_ACTION_KEYS.restart, standing: 'available' },
+          ]);
       }
     }
   }
@@ -418,17 +418,9 @@ function createToolActions(input: WerewolfHostManagementInput): RoomHostAction[]
 
 function createPostGameActions(input: WerewolfHostManagementInput): RoomHostAction[] {
   if (input.roomStatus !== GameStatus.Day && input.roomStatus !== GameStatus.Ended) return [];
-  if (input.review === null) {
-    throw new Error(`[FAIL-FAST] Werewolf ${input.roomStatus} host has no review entry`);
-  }
-  const review = !input.panelFlow.lastNightInfoConfirmed
-    ? ({ isEnabled: false, disabledReason: '请先查看昨夜信息' } as const)
-    : !input.isReviewShared
-      ? ({ isEnabled: false, disabledReason: '请先授权至少一名玩家' } as const)
-      : input.review;
   const grantDescriptor = {
     key: PANEL_FLOW_ACTION_KEYS.grantReview,
-    label: '授权玩家查看',
+    label: '授权查看复盘',
     icon: 'people-outline',
     category: 'host',
     testID: TESTIDS.shareReviewButton,
@@ -438,13 +430,22 @@ function createPostGameActions(input: WerewolfHostManagementInput): RoomHostActi
     input.roomStatus === GameStatus.Ended ? undefined : '昨夜信息可能影响警长竞选。';
   // Once last night's info is confirmed, viewing it sends nothing, so the key is a plain view key;
   // before that, its acknowledgement confirms it on the key (a command key reading the flight).
+  const lastNightPress = (
+    key: string,
+    onPress: (actionKey: string) => void,
+  ): RoundRecordHostPress =>
+    input.panelFlow.lastNightInfoConfirmed
+      ? { kind: 'view', onPress: () => onPress(key) }
+      : { kind: 'command', flight: input.flight, onPress };
   const lastNightViewAction = (
     descriptor: RoomHostActionDescriptor,
     onPress: (actionKey: string) => void,
-  ): RoomHostAction =>
-    input.panelFlow.lastNightInfoConfirmed
-      ? buildEnabledHostAction(descriptor, () => onPress(descriptor.key))
-      : buildCommandHostAction(descriptor, input.flight, onPress);
+  ): RoomHostAction => {
+    const press = lastNightPress(descriptor.key, onPress);
+    return press.kind === 'view'
+      ? buildEnabledHostAction(descriptor, press.onPress)
+      : buildCommandHostAction(descriptor, press.flight, press.onPress);
+  };
   const announcementActions: RoomHostAction[] =
     input.announcements.length === 0
       ? []
@@ -475,18 +476,17 @@ function createPostGameActions(input: WerewolfHostManagementInput): RoomHostActi
           ),
         ];
   return [
-    buildReviewHostAction(review),
-    lastNightViewAction(
-      {
-        key: PANEL_FLOW_ACTION_KEYS.lastNightInfo,
-        label: '查看昨夜信息',
-        icon: 'moon-outline',
-        category: 'resource',
-        testID: TESTIDS.lastNightInfoButton,
-        confirmation: viewConfirmation('查看昨夜信息', lastNightBody),
-      },
-      input.onLastNightInfo,
-    ),
+    // 昨夜信息：未确认时是房主这一步的事（「查看昨夜信息」）；确认后进查阅栏的记录位（「昨夜信息」）。
+    buildRoundRecordHostAction({
+      key: PANEL_FLOW_ACTION_KEYS.lastNightInfo,
+      label: input.panelFlow.lastNightInfoConfirmed ? '昨夜信息' : '查看昨夜信息',
+      cellLabel: '昨夜信息',
+      icon: 'moon-outline',
+      testID: TESTIDS.lastNightInfoButton,
+      confirmation: viewConfirmation('查看昨夜信息', lastNightBody),
+      hasSettledRecord: input.panelFlow.lastNightInfoConfirmed,
+      press: lastNightPress(PANEL_FLOW_ACTION_KEYS.lastNightInfo, input.onLastNightInfo),
+    }),
     input.panelFlow.lastNightInfoConfirmed
       ? buildEnabledHostAction(grantDescriptor, input.onGrantReviewAccess)
       : { ...grantDescriptor, state: { kind: 'blocked', reason: '请先查看昨夜信息' } },
@@ -552,9 +552,7 @@ export function createWerewolfHostManagement(
         ? [PANEL_FLOW_ACTION_KEYS.lastNightInfo]
         : !input.isReviewShared
           ? [PANEL_FLOW_ACTION_KEYS.grantReview]
-          : input.review?.isPending
-            ? [HOST_ACTION_KEYS.review]
-            : [];
+          : [];
   return applyAudioPlaybackLock(
     {
       task: createHostTask(input),

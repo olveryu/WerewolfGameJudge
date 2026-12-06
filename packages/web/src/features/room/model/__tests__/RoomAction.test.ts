@@ -7,7 +7,7 @@ import {
   type RoomActionState,
   type RoomPlayerAction,
 } from '../RoomAction';
-import type { RoomHostTask } from '../RoomHostManagement';
+import type { RoomHostMove, RoomHostTask } from '../RoomHostManagement';
 
 describe('resolveCommandActionState', () => {
   const ready: RoomActionState = { kind: 'ready', onPress: () => undefined };
@@ -88,13 +88,15 @@ describe('room action types (A2: invalid combinations do not compile)', () => {
     expect(unweighed.key).toBe('skip');
   });
 
-  it('requires a choice task to name at least one secondary move', () => {
+  it('requires a moves task to name at least one move, each with its standing', () => {
     const empty: RoomHostTask = {
-      kind: 'choice',
-      primaryKey: 'review',
-      // @ts-expect-error a choice with no other move is an action task
-      secondaryKeys: [],
+      kind: 'moves',
+      // @ts-expect-error a task with no move is no task
+      moves: [],
     };
-    expect(empty.kind).toBe('choice');
+    expect(empty.kind).toBe('moves');
+    // @ts-expect-error every move declares its standing
+    const unweighed: RoomHostMove = { actionKey: 'restart' };
+    expect(unweighed.actionKey).toBe('restart');
   });
 });

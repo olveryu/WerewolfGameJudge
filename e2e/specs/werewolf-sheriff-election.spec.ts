@@ -58,9 +58,8 @@ test('first-day sheriff election resolves a tie with public authoritative histor
     await setup.hostPage.reload();
     await hostElection.expectHostRegistrationActions('register');
     await hostRoom.screenshot(testInfo, 'sheriff-election-host-registration-dock.png');
-    await hostElection.openDetails();
-    await hostRoom.screenshot(testInfo, 'sheriff-election-compact.png');
-    await hostElection.closeDetails();
+    // The details hold only settled rounds (design §14.4): no key while registration is open.
+    await hostElection.expectDetailsUnavailable();
     await setup.hostPage.setViewportSize(desktopViewport);
     await setup.hostPage.reload();
     await hostElection.waitForPhase('报名上警');
@@ -74,7 +73,6 @@ test('first-day sheriff election resolves a tie with public authoritative histor
 
     await hostElection.endRegistration();
     await Promise.all(elections.map((election) => election.waitForPhase('竞选发言')));
-    await Promise.all(elections.map((election) => election.expectRegisteredOrder([3, 1, 2])));
     const candidateSpeakingInstruction = await hostElection.getSpeakingInstruction();
     expect(candidateSpeakingInstruction).toMatch(/^从 [123]号开始，(顺时针|逆时针)发言$/);
     await Promise.all(
@@ -113,20 +111,14 @@ test('first-day sheriff election resolves a tie with public authoritative histor
     await Promise.all(elections.map((election) => election.expectAutomaticResult('first')));
     await thirdElection.expectNoteDraftAndClose('未提交的投票笔记');
     await Promise.all(elections.map((election) => election.waitForPhase('平票发言')));
-    await Promise.all(
-      elections.map(async (election) => {
-        await election.expectClosedRound('first', ['1号', '1 票', '2号']);
-        await election.expectBallotGroups('first', [
-          { candidate: 1, voters: [4] },
-          { candidate: 2, voters: [5] },
-        ]);
-      }),
-    );
     const runoffSpeakingInstruction = await hostElection.getSpeakingInstruction();
     expect(runoffSpeakingInstruction).toMatch(/^从 [12]号开始，(顺时针|逆时针)发言$/);
     await Promise.all(
       elections.map((election) => election.expectSpeakingInstruction(runoffSpeakingInstruction)),
     );
+    // 平票发言期：首轮已结算，警长详情可看首轮票型（用户 2026-12-05 19:46）。
+    await thirdElection.expectClosedRound('first', ['1号', '1 票', '2号']);
+    await thirdElection.closeDetails();
     await hostElection.advance();
     await Promise.all(elections.map((election) => election.waitForPhase('平票投票')));
 
@@ -147,6 +139,7 @@ test('first-day sheriff election resolves a tie with public authoritative histor
     await Promise.all(elections.map((election) => election.waitForPhase('竞选结束')));
     await Promise.all(
       elections.map(async (election) => {
+        await election.expectRegisteredOrder([3, 1, 2]);
         await election.expectClosedRound('first', ['1号', '1 票', '2号']);
         await election.expectBallotGroups('first', [
           { candidate: 1, voters: [4] },
@@ -162,8 +155,8 @@ test('first-day sheriff election resolves a tie with public authoritative histor
     );
 
     await hostElection.closeDetails();
-    // The night has ended and the Host has read its information: it stays reachable as a query.
-    await hostRoom.expectRoomAction(TESTIDS.lastNightInfoButton, '查看昨夜信息');
+    // The night has ended and the Host has read its information: its record lookup (design A8).
+    await hostRoom.expectZoneAction(TESTIDS.lastNightInfoButton, '昨夜信息');
     await hostRoom.screenshot(testInfo, 'sheriff-election-completed.png');
   } finally {
     await closeAll(setup.fixture);

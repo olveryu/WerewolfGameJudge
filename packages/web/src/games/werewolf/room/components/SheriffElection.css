@@ -223,13 +223,6 @@
   color: var(--color-primary);
 }
 
-.sheriff-ballot-status {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-}
-
 .sheriff-round {
   display: flex;
   flex-direction: column;

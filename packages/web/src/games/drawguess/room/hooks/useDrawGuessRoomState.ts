@@ -172,7 +172,6 @@ export function useDrawGuessRoomState({
       capabilities,
       flight: { isSubmitting, pendingActionKey },
       submit,
-      review: review.entry,
     });
 
   const shellModel: RoomShellModel = createDrawGuessRoomShellModel({

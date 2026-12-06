@@ -33,6 +33,7 @@ import type { RoomEntryController } from '@/features/room/controllers/useRoomEnt
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
 import { useRoomImagePreload } from '@/features/room/hooks/useRoomImagePreload';
+import { useRoundRecordPanel } from '@/features/room/hooks/useRoundRecordPanel';
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
 import { useZoneConfirmation } from '@/features/room/hooks/useZoneConfirmation';
 import { applyAudioPlaybackLock } from '@/features/room/model/audioPlaybackLock';
@@ -55,11 +56,13 @@ import type { SecrethitlerAudioRuntime } from '@/games/secrethitler/audio/secret
 import type { SecrethitlerRoomSession } from '@/games/secrethitler/model/SecrethitlerRoomSession';
 
 import { SECRETHITLER_ACTION_KEYS } from '../secrethitlerActionKeys';
-import { SECRETHITLER_POWER_COPY } from '../secrethitlerPresentation';
+import { SECRETHITLER_POWER_COPY, shouldShowMatchSummary } from '../secrethitlerPresentation';
 import {
   createSecrethitlerHostManagement,
   createSecrethitlerRoomShellModel,
   getSecrethitlerSeatTapIntent,
+  hasSecrethitlerSettledRecord,
+  SECRETHITLER_HISTORY_KEY,
 } from '../secrethitlerRoomAdapter';
 import { getSecrethitlerRoomCommandFailureMessage } from '../secrethitlerRoomCommandFailureMessage';
 import { useSecrethitlerAudioOrchestration } from './useSecrethitlerAudioOrchestration';
@@ -110,6 +113,11 @@ export interface SecrethitlerRoomScreenState {
     readonly seatHint: string | null;
   };
   readonly closeAction: () => void;
+  /** 公开对局信息（状态条、轨道、对局记录）是否已出现。 */
+  readonly showHistory: boolean;
+  /** 对局记录面板是否打开（行动区「对局记录」键打开）；公开信息收起时自动关闭。 */
+  readonly historyVisible: boolean;
+  readonly closeHistory: () => void;
 }
 
 /** 把当前就绪 session 绑定到房间壳控制器与命令上。 */
@@ -122,16 +130,8 @@ export function useSecrethitlerRoomState(
   },
 ): SecrethitlerRoomScreenState {
   const { session, room, entryController } = props;
-  const {
-    user,
-    state,
-    revision,
-    submit,
-    acknowledge,
-    isSubmitting,
-    pendingActionKey,
-    submitOperation,
-  } = useReadyRoomSession(session, getSecrethitlerRoomCommandFailureMessage);
+  const { user, state, revision, submit, isSubmitting, pendingActionKey, submitOperation } =
+    useReadyRoomSession(session, getSecrethitlerRoomCommandFailureMessage);
   useRoomImagePreload(SECRETHITLER_ROOM_IMAGES);
   const isHost = state.hostUserId === user.id;
   const mySeat = getSecrethitlerUserSeat(state, user.id);
@@ -145,6 +145,15 @@ export function useSecrethitlerRoomState(
   });
   const { controlledSeat, effectiveSeat } = bots;
   const viewModel = isLobby ? null : getSecrethitlerViewModel(state, effectiveSeat);
+  const showHistory = viewModel !== null && shouldShowMatchSummary(state);
+  const hasSettledRecord = viewModel !== null && hasSecrethitlerSettledRecord(viewModel);
+  const history = useRoundRecordPanel({
+    roomCode: room.roomCode,
+    scope: { gameType: 'secrethitler', phase: state.phase.kind },
+    actionKey: SECRETHITLER_HISTORY_KEY,
+    label: '对局记录',
+    hasSettledRecord,
+  });
   const nightInteraction = useSecrethitlerNightInteraction({
     state,
     viewModel,
@@ -205,10 +214,6 @@ export function useSecrethitlerRoomState(
     onResumed: bgm.startBgmIfEnabled,
   });
   // 本局复盘：入口、弹窗与图片分享归平台，复盘文档由模块声明的 review 给出。
-  const hasPendingReview =
-    state.phase.kind === 'ended' &&
-    (isHost || mySeat !== null) &&
-    !state.reviewCompletedUserIds.includes(user.id);
   const review = useRoomReview({
     contribution: props.review,
     state,
@@ -216,13 +221,6 @@ export function useSecrethitlerRoomState(
     roomId: room.roomId,
     roomCode: room.roomCode,
     onOpened: null,
-    isPending: hasPendingReview,
-    completion: hasPendingReview
-      ? {
-          command: { type: 'secrethitler.review.complete', gameSequence: state.gameSequence },
-          acknowledge,
-        }
-      : null,
   });
   const capabilities: RoomCapabilities = {
     ...setupCapabilities,
@@ -245,7 +243,6 @@ export function useSecrethitlerRoomState(
         capabilities,
         flight: { isSubmitting, pendingActionKey },
         submit,
-        review: review.entry,
         onMusicSettings: () => {
           bgm.stopBgm();
           props.onOpenMusicSettings();
@@ -291,6 +288,7 @@ export function useSecrethitlerRoomState(
     nightMessage: nightInteraction.message,
     isSelecting: privateActions.isSelecting,
     isSubmitting,
+    history: { hasSettledRecord, onPress: history.open },
   });
   return {
     state,
@@ -318,6 +316,9 @@ export function useSecrethitlerRoomState(
     actionModalOpen: privateActions.actionModalOpen,
     isSelecting: privateActions.isSelecting,
     closeAction: privateActions.closeAction,
+    showHistory,
+    historyVisible: history.isOpen,
+    closeHistory: history.close,
   };
 }
 

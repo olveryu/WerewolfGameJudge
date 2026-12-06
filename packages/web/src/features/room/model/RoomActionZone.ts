@@ -3,12 +3,16 @@
  *
  * `buildRoomActionZone` projects the room's action models into it without depending on React
  * (docs/room-action-zone-design.md §4.3). The rule reads only declared fields, never a game or a
- * role: every pending action and every game action of the current phase stands in the zone, the
- * host's current task stands under it, and everything else belongs to the menu.
+ * role. The zone has two tiers: above, this step — every pending action and every game action of
+ * the current phase, then the host's current task; below, the lookup bar — the keys that declare a
+ * lookup slot (the viewer's identity card, the round's settled record, the review, and before the
+ * round deals the game's guide), unless the game waits on one of them now. Everything else belongs
+ * to the menu.
  */
 
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 
+import type { IoniconName } from '@/components/icons/IonIcon';
 import type { KeyPress } from '@/components/keyPress';
 import type { RolePortraitImage } from '@/components/RolePortrait';
 
@@ -22,8 +26,15 @@ import {
   type RoomPlayerAction,
   type RoomPlayerStanding,
 } from './RoomAction';
+import { GUIDE_KEY_ID } from './roomGuideAction';
 import type { RoomHostManagementModel } from './RoomHostManagement';
 import { roomInvariantError, type RoomInvariantScope } from './roomInvariant';
+import {
+  LOOKUP_BAR_MAX_CELLS,
+  lookupAccessibleName,
+  type RoomLookupSlot,
+  type RoomLookupSlotKind,
+} from './roomLookupSlot';
 import type { RoomPlayerActionModel } from './RoomPlayerActions';
 
 /**
@@ -33,15 +44,27 @@ import type { RoomPlayerActionModel } from './RoomPlayerActions';
  */
 export type RoomZoneKeyRole = 'primary' | 'tonal' | 'secondary' | 'danger-entry';
 
-export interface RoomZoneKey {
+/** What every pressable key of the zone carries, in either tier. */
+export interface RoomZonePressable {
   /** Unique in the room: the owner and the action key. Shared with the menu to place an action once. */
   readonly id: string;
   readonly label: string;
-  readonly role: RoomZoneKeyRole;
   readonly state: RoomActionState;
   readonly opensDialog: boolean;
   readonly confirmation: RoomActionConfirmation | null;
   readonly testID: string | undefined;
+}
+
+export interface RoomZoneKey extends RoomZonePressable {
+  readonly role: RoomZoneKeyRole;
+}
+
+/** A key of the lookup bar: drawn the same for every slot, placed by its slot. */
+export interface RoomZoneLookupKey extends RoomZonePressable {
+  readonly slot: RoomLookupSlotKind;
+  readonly icon: IoniconName;
+  /** The cell's name when it says more than its label (查看词卡（12号）, `lookupAccessibleName`). */
+  readonly accessibleLabel: string | null;
 }
 
 export interface RoomZoneSection {
@@ -66,9 +89,9 @@ export interface RoomStepHeading {
 }
 
 /**
- * An interaction in progress. It replaces the zone's choices until it ends. `portrait` is the
- * role whose step asks it; null when the interaction is not a role's night step (a room key's
- * confirmation, a day power, an endgame choice).
+ * An interaction in progress. It replaces this step's tier until it ends; the lookup bar stays.
+ * `portrait` is the role whose step asks it; null when the interaction is not a role's night step
+ * (a room key's confirmation, a day power, an endgame choice).
  */
 export type RoomZoneInteraction =
   | {
@@ -112,12 +135,18 @@ export type RoomZoneInteraction =
 
 export type RoomActionZoneModel =
   | { readonly kind: 'absent' }
-  | { readonly kind: 'interaction'; readonly interaction: RoomZoneInteraction }
+  | {
+      readonly kind: 'interaction';
+      readonly interaction: RoomZoneInteraction;
+      readonly lookups: readonly RoomZoneLookupKey[];
+    }
   | {
       readonly kind: 'choices';
+      /** This step's tier; empty when only the lookup bar has something to show. */
       readonly sections: readonly RoomZoneSection[];
       /** Shown while seats take the tap directly, e.g. 「点座位查验」. */
       readonly seatHint: string | null;
+      readonly lookups: readonly RoomZoneLookupKey[];
     };
 
 export interface RoomActionZoneInput {
@@ -126,7 +155,7 @@ export interface RoomActionZoneInput {
   readonly phase: string;
   /** The game's step inside its phase, verbatim (`RoomShellModel.step`). */
   readonly stepId: string | null;
-  /** Narration plays: nothing can be acted on. */
+  /** Narration plays: nothing can be acted on, and nothing is looked up (A12). */
   readonly isHidden: boolean;
   readonly isSubmitting: boolean;
   readonly pendingActionKey: string | null;
@@ -136,6 +165,11 @@ export interface RoomActionZoneInput {
   /** The viewer's current step: the title when the actions are not grouped, and its portrait. */
   readonly step: RoomStepHeading | null;
   readonly seatHint: string | null;
+  /**
+   * The game's guide (`buildGuideAction`) before the round deals: a lookup then. Null once the
+   * round has dealt, when it is the first row of the menu's 手册.
+   */
+  readonly guide: RoomAction | null;
 }
 
 /** The id a player action carries in the zone and the menu. */
@@ -161,6 +195,57 @@ export function resolveRoomActionState(
     whenIdle: action.state,
   });
 }
+
+// =============================================================================
+// Rows: the one arrangement of every row of keys in the zone
+// =============================================================================
+
+/** Left to right in a row: the entry to an irreversible step is the lightest (用户 2026-12-05 12:28). */
+const ROW_WEIGHT = {
+  'danger-entry': 0,
+  secondary: 1,
+  tonal: 2,
+  primary: 3,
+} as const satisfies Record<RoomZoneKeyRole, number>;
+
+/** The lookup bar's fixed order; a missing slot takes no cell. */
+const SLOT_ORDER = {
+  identity: 0,
+  record: 1,
+  review: 2,
+  guide: 3,
+} as const satisfies Record<RoomLookupSlotKind, number>;
+
+export type RoomZoneRowLayout<T> =
+  | { readonly kind: 'step'; readonly roleOf: (item: T) => RoomZoneKeyRole }
+  | { readonly kind: 'lookup'; readonly slotOf: (item: T) => RoomLookupSlotKind };
+
+/**
+ * Arranges a set of keys into rows (docs/room-action-zone-design.md §4.3, 排法). This step's
+ * keys sort light to heavy (declaration order within a weight): one key fills its row, two share one
+ * row in equal halves, three or more put the filled key alone on its own row and pair the rest, the
+ * last one alone filling its row. An interaction's answer row is the same two keys: cancel, then
+ * confirm. The lookup bar sorts by slot and stands in one row of equal cells.
+ */
+export function arrangeZoneRows<T>(
+  items: readonly T[],
+  layout: RoomZoneRowLayout<T>,
+): readonly (readonly T[])[] {
+  const rank = (item: T) =>
+    layout.kind === 'step' ? ROW_WEIGHT[layout.roleOf(item)] : SLOT_ORDER[layout.slotOf(item)];
+  const ordered = items.toSorted((a, b) => rank(a) - rank(b));
+  if (ordered.length === 0) return [];
+  if (layout.kind === 'lookup' || ordered.length <= 2) return [ordered];
+  const primary = ordered.filter((item) => layout.roleOf(item) === 'primary');
+  const rest = ordered.filter((item) => layout.roleOf(item) !== 'primary');
+  const pairs: (readonly T[])[] = [];
+  for (let index = 0; index < rest.length; index += 2) pairs.push(rest.slice(index, index + 2));
+  return primary.length === 0 ? pairs : [primary, ...pairs];
+}
+
+// =============================================================================
+// Projection
+// =============================================================================
 
 function toZoneKey(
   id: string,
@@ -211,6 +296,16 @@ function assertPlayerGroup(input: RoomActionZoneInput): void {
       [group.key],
     );
   }
+  // A group is one step's choices; a lookup stands in the lookup bar, never among them.
+  const lookups = group.actions.filter((action) => action.slot !== undefined);
+  if (lookups.length > 0) {
+    throw roomInvariantError(
+      'Player group holds a lookup action',
+      zoneScope(input),
+      'player-group-lookup',
+      lookups.map((action) => action.key),
+    );
+  }
 }
 
 /**
@@ -230,10 +325,16 @@ function resolvePlayerKeyRole(action: RoomPlayerAction): RoomZoneKeyRole | null 
   return ROLE_OF_STANDING[action.standing];
 }
 
+/** A lookup stands in the lookup bar unless the game waits on it now (看身份阶段的「查看身份」). */
+function isPlayerLookup(action: RoomPlayerAction): boolean {
+  return action.slot !== undefined && action.standing !== 'awaited';
+}
+
 function buildPlayerSection(input: RoomActionZoneInput): RoomZoneSection | null {
   assertPlayerGroup(input);
   const { actions, group } = input.playerActions;
   const keys = actions.flatMap((action) => {
+    if (isPlayerLookup(action)) return [];
     const role = resolvePlayerKeyRole(action);
     return role === null ? [] : [toZoneKey(playerZoneKeyId(action.key), action, role, input)];
   });
@@ -288,9 +389,8 @@ interface HostZoneEntry {
 }
 
 /**
- * The host's keys: only the task's declared action (an action task's action, a choice's
- * `primary`) is filled; a choice's other moves, the outstanding keys and a message's escape are
- * secondary.
+ * The host's keys: each move of the task by its own standing, through the same table as a
+ * player's; the outstanding keys and a message's escape are secondary.
  */
 function listHostTaskActions(
   model: RoomHostManagementModel,
@@ -301,16 +401,11 @@ function listHostTaskActions(
   const taskEntries: readonly HostZoneEntry[] =
     body === undefined
       ? []
-      : body.kind === 'action'
-        ? [{ action: body.action, role: 'primary' }]
-        : body.kind === 'choice'
-          ? [
-              { action: body.primary, role: 'primary' },
-              ...body.secondaries.map((action) => ({ action, role: 'secondary' as const })),
-            ]
-          : body.escape === null
-            ? []
-            : [{ action: body.escape, role: 'secondary' }];
+      : body.kind === 'moves'
+        ? body.moves.map(({ action, standing }) => ({ action, role: ROLE_OF_STANDING[standing] }))
+        : body.escape === null
+          ? []
+          : [{ action: body.escape, role: 'secondary' }];
   const pendingKeys = model.pendingActionKeys ?? [];
   const pending = pendingKeys.flatMap((key) =>
     model.actions
@@ -348,9 +443,107 @@ function buildHostSection(input: RoomActionZoneInput): RoomZoneSection | null {
   };
 }
 
-function assertZoneKeys(scope: RoomInvariantScope, sections: readonly RoomZoneSection[]): void {
+interface LookupCandidate {
+  readonly id: string;
+  readonly owner: 'player' | 'host' | 'room';
+  readonly action: RoomAction;
+  readonly slot: RoomLookupSlot;
+}
+
+function toLookupCandidate(
+  id: string,
+  owner: LookupCandidate['owner'],
+  action: RoomAction,
+): readonly LookupCandidate[] {
+  return action.slot === undefined ? [] : [{ id, owner, action, slot: action.slot }];
+}
+
+/**
+ * Every action that declares a lookup slot and is not this step's move: the viewer's lookups, then
+ * the host's (a host key the task holds is this step's move). The zone owns them whether or not it
+ * shows them, so the menu never lists one.
+ */
+function listLookupCandidates(
+  input: RoomActionZoneInput,
+  hostSection: RoomZoneSection | null,
+): readonly LookupCandidate[] {
+  const player = input.playerActions.actions
+    .filter(isPlayerLookup)
+    .flatMap((action) => toLookupCandidate(playerZoneKeyId(action.key), 'player', action));
+  const hostKeyIds = new Set(hostSection === null ? [] : hostSection.keys.map((key) => key.id));
+  const host = (input.hostManagement === null ? [] : input.hostManagement.actions)
+    .filter((action) => !hostKeyIds.has(hostZoneKeyId(action.key)))
+    .flatMap((action) => toLookupCandidate(hostZoneKeyId(action.key), 'host', action));
+  const guide = input.guide === null ? [] : toLookupCandidate(GUIDE_KEY_ID, 'room', input.guide);
+  // In the record cell the host's own record comes first (昨夜信息｜警长详情).
+  return [...host, ...player, ...guide];
+}
+
+/**
+ * The lookup bar: a record shows only once the round has a settled record (each game declares it,
+ * the zone filters). One key per slot, the record one per owner, and at most four cells in its row.
+ */
+function buildLookups(
+  input: RoomActionZoneInput,
+  candidates: readonly LookupCandidate[],
+): readonly RoomZoneLookupKey[] {
+  const scope = zoneScope(input);
+  // One key per slot, settled or not; only the record cell holds one per owner: the host's own
+  // record (昨夜信息) beside the table's.
+  const seen = new Set<string>();
+  for (const { owner, slot } of candidates) {
+    const cell = slot.kind === 'record' ? `${owner}:${slot.kind}` : slot.kind;
+    if (seen.has(cell)) {
+      throw roomInvariantError(
+        'Lookup bar declares a slot twice',
+        scope,
+        'zone-lookup-slot-duplicate',
+        candidates.filter((entry) => entry.slot.kind === slot.kind).map((entry) => entry.id),
+      );
+    }
+    seen.add(cell);
+  }
+  const shown = candidates.flatMap(({ id, action, slot }) => {
+    if (slot.kind === 'record' && !slot.hasSettledRecord) return [];
+    if (action.icon === undefined) {
+      throw roomInvariantError('Lookup key has no icon', scope, 'zone-lookup-icon-missing', [id]);
+    }
+    return [toLookupKey(id, action, slot, action.icon, input)];
+  });
+  if (shown.length > LOOKUP_BAR_MAX_CELLS) {
+    throw roomInvariantError(
+      `Lookup bar holds more than ${LOOKUP_BAR_MAX_CELLS} cells`,
+      scope,
+      'zone-lookup-overflow',
+      shown.map((key) => key.id),
+    );
+  }
+  return arrangeZoneRows(shown, { kind: 'lookup', slotOf: (key) => key.slot }).flat();
+}
+
+function toLookupKey(
+  id: string,
+  action: RoomAction,
+  slot: RoomLookupSlot,
+  icon: IoniconName,
+  input: RoomActionZoneInput,
+): RoomZoneLookupKey {
+  return {
+    id,
+    label: slot.label,
+    accessibleLabel: lookupAccessibleName(slot),
+    slot: slot.kind,
+    icon,
+    state: resolveRoomActionState(action, input),
+    opensDialog: action.opensDialog ?? false,
+    confirmation: action.confirmation ?? null,
+    testID: action.testID,
+  };
+}
+
+function assertZoneKeys(scope: RoomInvariantScope, keys: readonly RoomZonePressable[]): void {
   const ids = new Set<string>();
-  for (const key of sections.flatMap((section) => section.keys)) {
+  for (const key of keys) {
     if (ids.has(key.id)) {
       throw roomInvariantError('Zone declares a key twice', scope, 'zone-key-duplicate', [key.id]);
     }
@@ -374,32 +567,53 @@ function yieldPrimary(section: RoomZoneSection): RoomZoneSection {
   };
 }
 
+interface ZoneTiers {
+  readonly sections: readonly RoomZoneSection[];
+  readonly lookups: readonly RoomZoneLookupKey[];
+  /** Every lookup the zone owns, shown or not. */
+  readonly lookupIds: readonly string[];
+}
+
 /**
- * The sections of the zone's choices: the viewer's own actions first, then the host's task. When
- * the viewer's own section has a filled key, the host's filled key becomes secondary; it stays
- * visible and pressable.
+ * This step's sections — the viewer's own actions first, then the host's task; when the viewer's
+ * own section has a filled key, the host's filled key becomes secondary, still visible and
+ * pressable — and the lookup bar.
  */
-function buildZoneSections(input: RoomActionZoneInput): readonly RoomZoneSection[] {
+function buildZoneTiers(input: RoomActionZoneInput): ZoneTiers {
   const player = buildPlayerSection(input);
   const host = buildHostSection(input);
   const playerHasPrimary = player?.keys.some((key) => key.role === 'primary') === true;
   const sections = [player, host === null || !playerHasPrimary ? host : yieldPrimary(host)].flatMap(
     (section) => (section === null ? [] : [section]),
   );
-  assertZoneKeys(zoneScope(input), sections);
-  return sections;
+  const candidates = listLookupCandidates(input, host);
+  const lookups = buildLookups(input, candidates);
+  assertZoneKeys(zoneScope(input), [...sections.flatMap((section) => section.keys), ...lookups]);
+  return { sections, lookups, lookupIds: candidates.map((candidate) => candidate.id) };
 }
 
-/** The ids of every action standing in the zone; the menu leaves these out. */
+/**
+ * The ids of every action the zone owns — this step's keys and every lookup, shown or not (hidden
+ * by narration, a record not yet settled); the menu leaves these out.
+ */
 export function listRoomZoneKeyIds(input: RoomActionZoneInput): ReadonlySet<string> {
-  return new Set(buildZoneSections(input).flatMap((section) => section.keys.map((key) => key.id)));
+  const tiers = buildZoneTiers(input);
+  return new Set([
+    ...tiers.sections.flatMap((section) => section.keys.map((key) => key.id)),
+    ...tiers.lookupIds,
+  ]);
 }
 
-/** Projects the room's action models into the action zone. */
+/**
+ * Projects the room's action models into the action zone. Narration hides the whole zone, lookup
+ * bar included (A12); an interaction replaces this step's tier and leaves the lookup bar.
+ */
 export function buildRoomActionZone(input: RoomActionZoneInput): RoomActionZoneModel {
   if (input.isHidden) return { kind: 'absent' };
-  if (input.interaction !== null) return { kind: 'interaction', interaction: input.interaction };
-  const sections = buildZoneSections(input);
-  if (sections.length === 0) return { kind: 'absent' };
-  return { kind: 'choices', sections, seatHint: input.seatHint };
+  const { sections, lookups } = buildZoneTiers(input);
+  if (input.interaction !== null) {
+    return { kind: 'interaction', interaction: input.interaction, lookups };
+  }
+  if (sections.length === 0 && lookups.length === 0) return { kind: 'absent' };
+  return { kind: 'choices', sections, seatHint: input.seatHint, lookups };
 }

@@ -278,7 +278,7 @@ describe('createStoryRelayRoomShellModel', () => {
     expect(model.controlledSeat).toBeNull();
   });
 
-  it('offers seats and spectators of an ended round the review as a secondary button', () => {
+  it('offers every seat, spectator and the host of an ended round the review in the lookup bar', () => {
     const state = playStoryRelayTestRound();
     for (const audience of ['seated', 'spectator'] as const) {
       const model = shellFor(state, viewerFor(audience, { hostUserId: 'host-1' }), ENABLED_REVIEW);
@@ -297,8 +297,9 @@ describe('createStoryRelayRoomShellModel', () => {
       });
     }
     const hostModel = shellFor(state, viewerFor('host', { hostUserId: 'host-1' }), ENABLED_REVIEW);
+    // The host reads the review from the lookup bar like every seat (design A23).
     expect(hostModel.playerActions).toMatchObject({
-      actions: [],
+      actions: [{ key: 'review', standing: 'available', slot: { kind: 'review' } }],
     });
   });
 
@@ -315,7 +316,6 @@ describe('createStoryRelayRoomShellModel', () => {
         capabilities: capabilities(),
         flight: { isSubmitting: false, pendingActionKey: null },
         submit: vi.fn(),
-        review: null,
       });
       expect(hostManagement.task).toBeNull();
     },
@@ -324,6 +324,6 @@ describe('createStoryRelayRoomShellModel', () => {
   it('fails fast when a finished round reaches the bottom panel without its review entry', () => {
     expect(() =>
       shellFor(playStoryRelayTestRound(), viewerFor('spectator', { hostUserId: 'host-1' }), null),
-    ).toThrow('[FAIL-FAST] Story Relay ended has no review entry');
+    ).toThrow('Review entry missing in a phase that shows the review');
   });
 });

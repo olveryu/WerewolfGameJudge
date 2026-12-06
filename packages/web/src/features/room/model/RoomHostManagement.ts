@@ -7,7 +7,7 @@
  * references sheet actions by key and never carries a handler of its own.
  */
 
-import type { RoomHostAction } from './RoomAction';
+import type { RoomHostAction, RoomPlayerStanding } from './RoomAction';
 
 /** One step of a multi-step host flow rendered on the task card. */
 export interface RoomHostTaskStep {
@@ -26,20 +26,24 @@ interface RoomHostTaskBase {
 }
 
 /**
+ * One move of the host's task: a sheet action by key, and what the game asks of the host with it —
+ * the same standing a player action declares, drawn by the same table (`awaited`: the one thing the
+ * game waits for; `available`: a move the host may take now).
+ */
+export interface RoomHostMove {
+  readonly actionKey: string;
+  readonly standing: RoomPlayerStanding;
+}
+
+/**
  * The host's one current task. It has no handler: every key resolves to a
  * sheet action whose onPress, enabled state and disabled reason the card
- * renders — one command, one execution path.
+ * renders — one command, one execution path. A task is the moves the host
+ * may take now, each weighted by its own standing; at most one is awaited.
  */
 export type RoomHostTask = RoomHostTaskBase &
   (
-    | { readonly kind: 'action'; readonly actionKey: string }
-    | {
-        readonly kind: 'choice';
-        /** The zone's one filled key. */
-        readonly primaryKey: string;
-        /** The other equal-standing moves, drawn as secondary keys; at least one, or it is an action task. */
-        readonly secondaryKeys: readonly [string, ...string[]];
-      }
+    | { readonly kind: 'moves'; readonly moves: readonly [RoomHostMove, ...RoomHostMove[]] }
     | { readonly kind: 'message'; readonly text: string; readonly escapeActionKey?: string }
   );
 

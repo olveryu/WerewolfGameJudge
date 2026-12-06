@@ -20,9 +20,8 @@ import {
   createRoomSetupCapabilities,
   type RoomCapabilities,
 } from '@/features/room/model/RoomCapabilities';
-import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
 import { avalonViewNightCommand } from '@/test-utils/avalonState';
-import { hostTaskBody } from '@/test-utils/hostTask';
+import { hostTaskAction, hostTaskBody } from '@/test-utils/hostTask';
 
 import { createAvalonHostManagement } from '../avalonRoomAdapter';
 
@@ -55,24 +54,13 @@ const submit = vi.fn(async () => true);
 const releaseBot = vi.fn();
 const IDLE: RoomCommandFlight = { isSubmitting: false, pendingActionKey: null };
 
-/** The review entry the room hook hands over: present once the game ended, null before. */
-function reviewEntryFor(state: AvalonState): RoomReviewEntry | null {
-  return state.phase.kind === 'ended' ? { isEnabled: true, onPress: vi.fn() } : null;
-}
-
-function build(
-  state: AvalonState,
-  isSetup: boolean,
-  flight: RoomCommandFlight = IDLE,
-  review: RoomReviewEntry | null = reviewEntryFor(state),
-) {
+function build(state: AvalonState, isSetup: boolean, flight: RoomCommandFlight = IDLE) {
   return createAvalonHostManagement({
     state,
     capabilities: capabilities(isSetup),
     flight,
     controlledSeat: null,
     releaseBot,
-    review,
     onMusicSettings: vi.fn(),
     submit,
   });
@@ -374,10 +362,10 @@ describe('createAvalonHostManagement', () => {
     it('blocks role assignment in the lobby with the missing-seat count', () => {
       const game = session();
       game.seatHost();
-      const primary = hostTaskBody(build(game.state, true));
-      expect(primary).toMatchObject({ action: { key: 'assign-roles', label: '分配角色' } });
-      if (primary?.kind !== 'action') throw new Error('expected an action task body');
-      expect(primary.action.state).toEqual({
+      const primary = hostTaskAction(build(game.state, true));
+      expect(primary).toMatchObject({ key: 'assign-roles', label: '分配角色' });
+      if (primary === null) throw new Error('expected an action task body');
+      expect(primary.state).toEqual({
         kind: 'blocked',
         reason: '座位尚未坐满（还差 5 人）',
       });
@@ -387,10 +375,9 @@ describe('createAvalonHostManagement', () => {
       const game = session();
       game.seatHost();
       game.fill();
-      const primary = hostTaskBody(build(game.state, true));
-      expect(primary).toMatchObject({ action: { key: 'assign-roles', label: '分配角色' } });
-      if (primary?.kind !== 'action' || primary.action.state.kind !== 'ready')
-        throw new Error('expected a ready action task body');
+      const primary = hostTaskAction(build(game.state, true));
+      expect(primary).toMatchObject({ key: 'assign-roles', label: '分配角色' });
+      if (primary?.state.kind !== 'ready') throw new Error('expected a ready action task body');
     });
 
     it('blocks game start while players have not viewed, then offers it once all have', () => {
@@ -398,18 +385,17 @@ describe('createAvalonHostManagement', () => {
       game.seatHost();
       game.fill();
       game.startWithUnmarkedBots();
-      const blocked = hostTaskBody(build(game.state, false));
-      expect(blocked).toMatchObject({ action: { key: 'start-game', label: '开始游戏' } });
-      if (blocked?.kind !== 'action') throw new Error('expected an action task body');
-      expect(blocked.action.state).toEqual({
+      const blocked = hostTaskAction(build(game.state, false));
+      expect(blocked).toMatchObject({ key: 'start-game', label: '开始游戏' });
+      if (blocked === null) throw new Error('expected an action task body');
+      expect(blocked.state).toEqual({
         kind: 'blocked',
         reason: '1/6 位玩家已查看身份，等待剩余玩家',
       });
 
       game.send({ type: 'avalon.bots.markAllBotsViewed' });
-      const ready = hostTaskBody(build(game.state, false));
-      if (ready?.kind !== 'action' || ready.action.state.kind !== 'ready')
-        throw new Error('expected a ready action task body');
+      const ready = hostTaskAction(build(game.state, false));
+      if (ready?.state.kind !== 'ready') throw new Error('expected a ready action task body');
     });
 
     it('has no task body in the nomination phase', () => {
@@ -530,18 +516,16 @@ describe('createAvalonHostManagement', () => {
     expect(game.state.phase.kind).toBe('ended');
     const model = build(game.state, false);
     const actions = model?.actions ?? [];
-    expect(actions.map((action) => action.key)).toEqual(['review', 'restart']);
+    expect(actions.map((action) => action.key)).toEqual(['restart']);
     expect(model?.actions.map((action) => action.key)).not.toContain('music-settings');
-    expect(actions.map((action) => action.testID)).toEqual([
-      'room-review-host-action',
-      'restart-button',
-    ]);
-    // The closing task fills the review and keeps the restart beside it as a secondary key.
-    const task = hostTaskBody(model);
-    if (task?.kind !== 'choice') throw new Error('expected a choice task body');
-    expect(task.primary.key).toBe('review');
-    expect(task.secondaries.map((action) => action.key)).toEqual(['restart']);
-    const restart = actions[1];
+    expect(actions.map((action) => action.testID)).toEqual(['restart-button']);
+    // The closing task is the restart alone, secondary by its own standing; the review is every
+    // viewer's lookup, never a host move (design A23).
+    expect(model?.task).toEqual({
+      kind: 'moves',
+      moves: [{ actionKey: 'restart', standing: 'available' }],
+    });
+    const restart = actions[0];
     if (restart === undefined || restart.state.kind !== 'ready')
       throw new Error('expected enabled restart');
     expect(restart.confirmation).toEqual({
@@ -550,35 +534,5 @@ describe('createAvalonHostManagement', () => {
       tone: 'danger',
       confirmLabel: '重新开始',
     });
-  });
-
-  it('routes the host review action through the shared review entry', () => {
-    const game = session();
-    game.seatHost();
-    game.fill();
-    game.startToNominate();
-    game.playToEnded();
-    expect(game.state.phase.kind).toBe('ended');
-    const openReview = vi.fn();
-    const model = build(game.state, false, IDLE, { isEnabled: true, onPress: openReview });
-    const review = model?.actions.find((action) => action.key === 'review');
-    expect(review).toMatchObject({
-      label: '本局复盘',
-      category: 'resource',
-      state: { kind: 'ready' },
-    });
-    if (review?.state.kind === 'ready') review.state.onPress();
-    expect(openReview).toHaveBeenCalledTimes(1);
-  });
-
-  it('fails fast when the ended panel has no review entry', () => {
-    const game = session();
-    game.seatHost();
-    game.fill();
-    game.startToNominate();
-    game.playToEnded();
-    expect(() => build(game.state, false, IDLE, null)).toThrow(
-      '[FAIL-FAST] Avalon ended host has no review entry',
-    );
   });
 });

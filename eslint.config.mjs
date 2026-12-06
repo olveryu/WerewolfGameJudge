@@ -242,6 +242,17 @@ const AVATAR_MODULES = [
  * (`RoomAction.confirmation`) and the surface showing it presents the question: the action zone in
  * place, the menu in a dialog. Asking from inside `onPress` would always open a dialog.
  */
+/**
+ * The shared constructors that put a key in the lookup bar; a slot names a position, so only the
+ * one constructor per lookup concept may set it (docs/room-action-zone-design.md §4.3).
+ */
+const LOOKUP_SLOT_BUILDERS = [
+  'packages/web/src/features/room/model/RoomPlayerActions.ts',
+  'packages/web/src/features/room/model/roundRecordAction.ts',
+  'packages/web/src/features/room/review/roomReviewActions.ts',
+  'packages/web/src/features/room/model/roomGuideAction.ts',
+];
+
 const ROOM_ACTION_MODELS = [
   'packages/web/src/games/*/room/*RoomAdapter.ts',
   'packages/web/src/games/*/room/*ActionModels.ts',
@@ -252,8 +263,8 @@ const ROOM_ACTION_MODELS = [
 /**
  * `no-restricted-imports` for a web file, letting through its own adapted package, avatar sources
  * in an avatar module, `AppDialog` in a dialog shell or registered primitive and `BottomSheet` in
- * a sheet host; a room action model may not ask for a confirmation itself, and the shared
- * assistant reads neither room UI nor any game.
+ * a sheet host; a room action model may not ask for a confirmation itself, only a lookup
+ * constructor may set a lookup slot, and the shared assistant reads neither room UI nor any game.
  */
 function restrictedImports({
   adapted = [],
@@ -262,6 +273,7 @@ function restrictedImports({
   sheetHost = false,
   roomActionModel = false,
   assistantModule = false,
+  lookupSlotBuilder = false,
 } = {}) {
   return [
     'error',
@@ -307,6 +319,16 @@ function restrictedImports({
               {
                 group: ['**/components/BottomSheet', './BottomSheet'],
                 message: '挑选用 PickerSheet，看一眼用 InfoSheet，见 docs/DESIGN.md#浮层',
+              },
+            ]),
+        ...(lookupSlotBuilder
+          ? []
+          : [
+              {
+                group: ['**/roomLookupSlot'],
+                importNames: ['identitySlot', 'recordSlot', 'reviewSlot', 'guideSlot'],
+                message:
+                  'A lookup slot is set only by its shared constructor (buildViewIdentityButton, buildRoundRecordAction / buildRoundRecordHostAction, buildReviewBottomButton, buildGuideAction); see docs/room-action-zone-design.md §4.3.',
               },
             ]),
         ...(roomActionModel
@@ -903,6 +925,10 @@ export default tseslint.config(
     files: AVATAR_MODULES,
     ignores: WEB_PRODUCTION.ignores,
     rules: { 'no-restricted-imports': restrictedImports({ avatarModule: true }) },
+  },
+  {
+    files: LOOKUP_SLOT_BUILDERS,
+    rules: { 'no-restricted-imports': restrictedImports({ lookupSlotBuilder: true }) },
   },
   {
     files: ROOM_ACTION_MODELS,

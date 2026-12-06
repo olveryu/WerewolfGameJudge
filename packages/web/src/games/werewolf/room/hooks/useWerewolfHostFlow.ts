@@ -21,6 +21,7 @@ import { HOST_FLOW_CONFIRM } from '@/features/room/model/hostManagementActions';
 import type { RoomActionConfirmation } from '@/features/room/model/RoomAction';
 import type { WerewolfAudioRuntime } from '@/games/werewolf/audio/WerewolfAudioPlayer';
 import type { WerewolfSubmit } from '@/games/werewolf/model/WerewolfRoomSession';
+import { isWerewolfReviewShared } from '@/games/werewolf/review/werewolfReview';
 import { showDismissAlert } from '@/utils/alertPresets';
 
 import type { WerewolfHostControlAction } from '../createWerewolfHostManagement';
@@ -116,13 +117,9 @@ export function useWerewolfHostFlow(input: UseWerewolfHostFlowInput): WerewolfHo
         state.status === GameStatus.Ended
           ? state.lastNightInfoConfirmed !== true
             ? '你尚未确认昨夜信息。重新开始将清除本局并保留座位和板子，之后可能无法查看复盘；本局已结算，奖励不会撤销。'
-            : !(state.nightReviewAllowedSeats ?? []).some(
-                  (seat) => state.roster[seat] !== undefined,
-                )
+            : !isWerewolfReviewShared(state)
               ? '你尚未授权玩家查看复盘。重新开始将清除本局并保留座位和板子，之后可能无法查看复盘；本局已结算，奖励不会撤销。'
-              : !(state.reviewCompletedUserIds ?? []).includes(state.hostUserId)
-                ? '你尚未查看本局复盘。重新开始将清除本局并保留座位和板子，之后可能无法查看复盘；本局已结算，奖励不会撤销。'
-                : '保留座位和板子，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
+              : '保留座位和板子，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
           : '保留座位和板子，清除本局并回到准备。本局中止，不结算完成奖励。',
       tone: 'danger',
       confirmLabel: '重新开始',

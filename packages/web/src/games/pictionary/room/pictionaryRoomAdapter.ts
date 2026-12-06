@@ -22,6 +22,7 @@ import {
   HOST_ACTION_KEYS,
   HOST_FLOW_CONFIRM,
   hostActionTask,
+  hostMovesTask,
   type RoomCommandFlight,
   seatShortageReason,
 } from '@/features/room/model/hostManagementActions';
@@ -41,8 +42,7 @@ import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatT
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import {
-  buildReviewHostAction,
-  buildViewerReviewBottomButtons,
+  buildRequiredReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 
@@ -105,17 +105,13 @@ export const getPictionarySeatTapIntent = createRoomSeatTapIntentResolver(
   getPictionaryProfileTarget,
 );
 
-/** The review entry of a finished round for seats and spectators; the host uses the task card. */
+/** The review entry of a finished round for every viewer, the host included (lookup bar, docs/room-action-zone-design.md A23). */
 function createPictionaryReviewButtons(
   state: PictionaryState,
   review: RoomReviewEntry | null,
-  viewer: RoomViewer,
 ): readonly RoomPlayerAction[] {
   if (state.phase !== 'ended') return [];
-  if (review === null) {
-    throw new Error(`[FAIL-FAST] Pictionary ${state.phase} has no review entry`);
-  }
-  return buildViewerReviewBottomButtons(review, viewer);
+  return [buildRequiredReviewButton(review, { gameType: 'pictionary', phase: state.phase })];
 }
 
 function createPictionaryPlayerActions(
@@ -127,7 +123,7 @@ function createPictionaryPlayerActions(
   return {
     message,
     progress: null,
-    actions: createPictionaryReviewButtons(state, review, viewer),
+    actions: createPictionaryReviewButtons(state, review),
     group: null,
   };
 }
@@ -140,8 +136,6 @@ interface PictionaryHostManagementInput {
     RoomCapabilities,
     'canConfigureGame' | 'canClearSeats' | 'canFillBots'
   >;
-  /** The shared review entry; present once the round ended. */
-  readonly review: RoomReviewEntry | null;
   readonly startRound: (actionKey: string) => void;
   readonly restartRound: (actionKey: string) => void;
 }
@@ -168,18 +162,11 @@ export function createPictionaryHostManagement(
     flight: input.flight,
   });
   if (input.state.phase === 'ended') {
-    if (input.review === null) {
-      throw new Error(`[FAIL-FAST] Pictionary ${input.state.phase} host has no review entry`);
-    }
     return {
-      // 结束页是二选一：看复盘，或者重新开始。复盘在这些游戏里是可选查询，不列入待办键。
-      task: {
-        kind: 'choice',
-        primaryKey: HOST_ACTION_KEYS.review,
-        secondaryKeys: [HOST_ACTION_KEYS.restart],
-      },
+      // 结束页房主只剩「重新开始」（available，次键）；复盘是所有人查阅栏里的查阅键，不是房主任务（docs/room-action-zone-design.md A23）。
+      task: hostMovesTask([{ actionKey: HOST_ACTION_KEYS.restart, standing: 'available' }]),
       pendingActionKeys: [],
-      actions: [buildReviewHostAction(input.review), restart],
+      actions: [restart],
     };
   }
   if (input.state.phase !== 'lobby') {

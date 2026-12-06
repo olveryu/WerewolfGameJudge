@@ -150,8 +150,12 @@ export function secrethitlerInstruction(
     case 'executive':
       return {
         message: `等待总统执行${SECRETHITLER_POWER_COPY[state.phase.power]}`,
+        // A targeted power is used on the seats themselves (picked live, confirmed in the zone);
+        // only the policy peek, which has no target, is a key that opens its sheet.
         action:
-          seat === state.phase.presidentSeat ? SECRETHITLER_POWER_COPY[state.phase.power] : null,
+          seat === state.phase.presidentSeat && state.phase.power === 'policyPeek'
+            ? SECRETHITLER_POWER_COPY[state.phase.power]
+            : null,
       };
     case 'investigationResult':
       return {
@@ -161,4 +165,14 @@ export function secrethitlerInstruction(
     case 'ended':
       return { message: SECRETHITLER_END_COPY[state.phase.reason], action: null };
   }
+}
+
+/** The public match status and tracks wait until roles are viewed and first-night narration ends. */
+export function shouldShowMatchSummary(state: SecrethitlerState): boolean {
+  return (
+    state.phase.kind !== 'lobby' &&
+    state.phase.kind !== 'viewing' &&
+    state.phase.kind !== 'night' &&
+    !state.isAudioPlaying
+  );
 }

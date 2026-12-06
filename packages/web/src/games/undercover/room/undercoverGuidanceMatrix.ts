@@ -6,6 +6,7 @@
 import type { UndercoverState } from '@game-judge/game-engine/games/undercover/public';
 
 import {
+  ENDED_HOST_GUIDANCE,
   GUIDANCE_MESSAGE,
   guidanceExempt,
   type RoomGuidanceMatrix,
@@ -38,7 +39,7 @@ export const UNDERCOVER_GUIDANCE_MATRIX: RoomGuidanceMatrix<UndercoverState['pha
     spectator: GUIDANCE_MESSAGE,
   },
   ended: {
-    host: guidanceExempt('房主由房主面板承载本局复盘 / 再来一局 / 返回大厅'),
+    host: ENDED_HOST_GUIDANCE,
     seated: guidanceExempt('胜负与身份揭晓归本局复盘，房主后续动作归房主面板'),
     spectator: guidanceExempt('本局复盘全观看者可见'),
   },

@@ -18,7 +18,7 @@ import {
   type RoomActionState,
   type RoomHostAction,
 } from './RoomAction';
-import type { RoomHostTask, RoomHostTaskStep } from './RoomHostManagement';
+import type { RoomHostMove, RoomHostTask, RoomHostTaskStep } from './RoomHostManagement';
 
 /**
  * The room's one command in flight (`useRoomCommandSubmission`), which every command key reads:
@@ -360,9 +360,17 @@ interface HostTaskExtras {
   readonly note?: string;
 }
 
-/** The one declared host task: do the referenced sheet action. */
+/** The one declared host task: do the referenced sheet action, the one move the game waits for. */
 export function hostActionTask(actionKey: string, extras: HostTaskExtras = {}): RoomHostTask {
-  return { kind: 'action', actionKey, ...extras };
+  return hostMovesTask([{ actionKey, standing: 'awaited' }], extras);
+}
+
+/** The moves the host may take now, each weighted by its own standing (at most one awaited). */
+export function hostMovesTask(
+  moves: readonly [RoomHostMove, ...RoomHostMove[]],
+  extras: HostTaskExtras = {},
+): RoomHostTask {
+  return { kind: 'moves', moves, ...extras };
 }
 
 /** Waiting on others or following a board instruction, with an optional escape action. */

@@ -20,6 +20,7 @@ import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomStageHudRenderer } from '@/features/room/components/RoomStageHud';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import { buildGuideAction } from '@/features/room/model/roomGuideAction';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -112,17 +113,11 @@ function SpotmatchRoomContent(
       }
       directory={{
         main: [],
-        manual: [
-          {
-            key: 'guide',
-            label: '玩法',
-            category: 'resource',
-            icon: 'book-outline',
-            testID: TESTIDS.roomGuideButton('spotmatch'),
-            opensDialog: true,
-            state: { kind: 'ready', onPress: openGuide },
-          },
-        ],
+        guide: buildGuideAction({
+          testID: TESTIDS.roomGuideButton('spotmatch'),
+          onPress: openGuide,
+        }),
+        manual: [],
         openConfiguration: isLobby ? null : openConfiguration,
       }}
       content={

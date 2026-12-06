@@ -1,8 +1,8 @@
 /**
  * createDrawGuessHostManagement characterization (AU-31): phase × host
  * snapshots from real engine states, including the always-present
- * in-game panel added by ruling 8 and the ended panel that closes on
- * 本局复盘 / 再来一局 / 返回大厅.
+ * in-game panel added by ruling 8 and the ended panel whose only host
+ * task is 重新开始 (the review lives in the lookup bar).
  */
 import {
   DEFAULT_DRAWGUESS_CONFIG,
@@ -18,8 +18,7 @@ import {
   createRoomSetupCapabilities,
   type RoomCapabilities,
 } from '@/features/room/model/RoomCapabilities';
-import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
-import { hostTaskBody } from '@/test-utils/hostTask';
+import { hostTaskAction } from '@/test-utils/hostTask';
 
 import { createDrawGuessHostManagement } from '../drawGuessRoomAdapter';
 
@@ -129,18 +128,12 @@ function capabilities(
 const submit = vi.fn(async () => true);
 const IDLE_FLIGHT: RoomCommandFlight = { isSubmitting: false, pendingActionKey: null };
 
-function build(
-  state: DrawGuessState,
-  isSetup: boolean,
-  flight: RoomCommandFlight = IDLE_FLIGHT,
-  review: RoomReviewEntry | null = null,
-) {
+function build(state: DrawGuessState, isSetup: boolean, flight: RoomCommandFlight = IDLE_FLIGHT) {
   return createDrawGuessHostManagement({
     state,
     capabilities: capabilities(isSetup),
     flight,
     submit,
-    review,
   });
 }
 
@@ -180,18 +173,17 @@ describe('createDrawGuessHostManagement', () => {
   it('derives the task body from the lobby start gate', () => {
     const game = session();
     game.seatHost();
-    const blocked = hostTaskBody(build(game.state, true));
-    expect(blocked).toMatchObject({ action: { key: 'start-game', label: '开始游戏' } });
-    if (blocked?.kind !== 'action') throw new Error('expected an action task body');
-    expect(blocked.action.state).toEqual({
+    const blocked = hostTaskAction(build(game.state, true));
+    expect(blocked).toMatchObject({ key: 'start-game', label: '开始游戏' });
+    if (blocked === null) throw new Error('expected an action task body');
+    expect(blocked.state).toEqual({
       kind: 'blocked',
       reason: '座位尚未坐满（还差 3 人）',
     });
 
     game.send({ type: 'room.seat.fillBots' });
-    const ready = hostTaskBody(build(game.state, true));
-    if (ready?.kind !== 'action' || ready.action.state.kind !== 'ready')
-      throw new Error('expected a ready action task body');
+    const ready = hostTaskAction(build(game.state, true));
+    if (ready?.state.kind !== 'ready') throw new Error('expected a ready action task body');
   });
 
   it.each(['wordSelect', 'drawing', 'roundEnd'] as const)(
@@ -253,34 +245,23 @@ describe('createDrawGuessHostManagement', () => {
     expect(action.state).toEqual({ kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON });
   });
 
-  it('offers optional review and a single restart after the game ends', async () => {
+  it('offers a single secondary restart after the game ends; the review is a lookup', async () => {
     const game = session();
     game.seatHost();
     game.fillAndStart();
     game.playToEnd();
     expect(game.state.phase.kind).toBe('ended');
-    const openReview = vi.fn();
-    const model = build(game.state, false, IDLE_FLIGHT, { isEnabled: true, onPress: openReview });
+    const model = build(game.state, false);
     expect(model.task).toEqual({
-      kind: 'choice',
-      primaryKey: 'review',
-      secondaryKeys: ['restart'],
+      kind: 'moves',
+      moves: [{ actionKey: 'restart', standing: 'available' }],
     });
     expect(model.pendingActionKeys).toEqual([]);
     const actions = model?.actions ?? [];
-    expect(actions.map((action) => action.key)).toEqual(['review', 'restart']);
-    expect(actions.map((action) => action.testID)).toEqual([
-      'room-review-host-action',
-      'restart-button',
-    ]);
-    const [review] = actions;
-    expect(review).toMatchObject({ label: '本局复盘', state: { kind: 'ready' } });
-    if (review === undefined || review.state.kind !== 'ready')
-      throw new Error('expected an enabled review');
-    review.state.onPress();
-    expect(openReview).toHaveBeenCalledTimes(1);
+    expect(actions.map((action) => action.key)).toEqual(['restart']);
+    expect(actions.map((action) => action.testID)).toEqual(['restart-button']);
     expect(submit).not.toHaveBeenCalled();
-    const restart = actions[1];
+    const restart = actions[0];
     if (restart === undefined || restart.state.kind !== 'ready')
       throw new Error('expected enabled restart');
     expect(restart.confirmation).toMatchObject({ title: '重新开始？', tone: 'danger' });
@@ -295,16 +276,6 @@ describe('createDrawGuessHostManagement', () => {
         expectedPhase: 'ended',
       },
       { actionKey: 'restart' },
-    );
-  });
-
-  it('fails fast when the ended panel has no review entry', () => {
-    const game = session();
-    game.seatHost();
-    game.fillAndStart();
-    game.playToEnd();
-    expect(() => build(game.state, false)).toThrow(
-      '[FAIL-FAST] DrawGuess ended without a review entry',
     );
   });
 });

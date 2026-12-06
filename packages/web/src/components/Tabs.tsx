@@ -104,8 +104,9 @@ export function TabList({
   readonly scope?: 'section';
   readonly items: readonly TabItem[];
   /**
-   * Every tab is unavailable: the page's work that the selected tab's content belongs to is
-   * running (a key group's `held`, keyPress.ts). Natively disabled, like the group's other keys.
+   * Every tab is unavailable: work that the selected tab's content belongs to is running — the
+   * page's key group is `held` (keyPress.ts), or the page is in a running phase of its own (the
+   * gacha page while a pack is being opened). Natively disabled, like the group's other keys.
    */
   readonly disabled?: boolean;
 }) {

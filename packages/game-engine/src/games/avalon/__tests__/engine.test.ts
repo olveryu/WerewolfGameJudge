@@ -1,11 +1,5 @@
 /** Exercises Avalon through authoritative commands, never injecting progressed state. */
 
-import {
-  REASON_CONTROLLED_SEAT_NOT_ALLOWED,
-  REASON_GAME_IN_PROGRESS,
-  REASON_REVIEW_IDENTITY_MISMATCH,
-  REASON_REVIEW_NOT_ELIGIBLE,
-} from '../../../platform/protocol/reasons';
 import { isBotSeat } from '../../../platform/room/seating';
 import { REASON_STEP_STALE } from '../../../platform/steps';
 import { AVALON_NIGHT_STEP_DEFINITIONS } from '../domain/nightSteps';
@@ -1592,28 +1586,6 @@ describe('Avalon engine', () => {
     expect(session.state.phase.kind).toBe('lobby');
     expect(session.state.leaderSeat).toBe(-1);
     expect(Object.keys(session.state.roles)).toHaveLength(0);
-  });
-
-  it('records terminal review for each eligible user and clears it on restart', () => {
-    const session = game({ numberOfPlayers: 6 });
-    const command = { type: 'avalon.review.complete', gameSequence: 1 } as const;
-    session.expectReject(command, REASON_GAME_IN_PROGRESS);
-    session.startGame();
-    session.passNight();
-    session.earlyStrike(session.seatOfRole('merlin'));
-    session.expectReject({ ...command, gameSequence: 0 }, REASON_REVIEW_IDENTITY_MISMATCH);
-    session.expectReject(command, REASON_REVIEW_NOT_ELIGIBLE, 'spectator');
-    session.expectReject(command, REASON_CONTROLLED_SEAT_NOT_ALLOWED, 'host', 1);
-    session.send(command, 'host');
-    session.send(command, 'u1');
-    session.send(command, 'u1');
-    expect(session.state.reviewCompletedUserIds).toEqual(['host', 'u1']);
-    expect(
-      parseAvalonState(JSON.parse(JSON.stringify(session.state))).reviewCompletedUserIds,
-    ).toEqual(['host', 'u1']);
-    session.send({ type: 'avalon.game.restart', gameSequence: 1, wasEnded: true });
-    expect(session.state.reviewCompletedUserIds).toEqual([]);
-    session.expectReject(command, REASON_GAME_IN_PROGRESS);
   });
 
   it('restarts on a changed roster after returning to the lobby', () => {

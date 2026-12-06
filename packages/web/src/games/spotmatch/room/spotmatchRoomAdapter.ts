@@ -28,6 +28,7 @@ import {
   HOST_ACTION_KEYS,
   HOST_FLOW_CONFIRM,
   hostActionTask,
+  hostMovesTask,
   type RoomCommandFlight,
   seatShortageReason,
 } from '@/features/room/model/hostManagementActions';
@@ -42,8 +43,7 @@ import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSourc
 import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatTap';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import {
-  buildReviewHostAction,
-  buildViewerReviewBottomButtons,
+  buildRequiredReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 
@@ -133,8 +133,6 @@ export interface SpotmatchHostManagementInput {
     command: SpotmatchCommand,
     options: { readonly actionKey: string | null },
   ) => Promise<boolean>;
-  /** 本局复盘入口；终局时必有。 */
-  readonly review: RoomReviewEntry | null;
 }
 
 /** Assembles the Spotmatch host panel for the current phase. Host gating belongs to the shell factory. */
@@ -202,17 +200,11 @@ export function createSpotmatchHostManagement(
     flight: input.flight,
   });
   if (expectedPhase === 'ended') {
-    if (input.review === null)
-      throw new Error('[FAIL-FAST] Spotmatch ended without a review entry');
     return {
-      // 结束页是二选一：看复盘，或者重新开始。复盘在这些游戏里是可选查询，不列入待办键。
-      task: {
-        kind: 'choice',
-        primaryKey: HOST_ACTION_KEYS.review,
-        secondaryKeys: [HOST_ACTION_KEYS.restart],
-      },
+      // 结束页房主只剩「重新开始」（available，次键）；复盘是所有人查阅栏里的查阅键，不是房主任务（docs/room-action-zone-design.md A23）。
+      task: hostMovesTask([{ actionKey: HOST_ACTION_KEYS.restart, standing: 'available' }]),
       pendingActionKeys: [],
-      actions: [buildReviewHostAction(input.review), restart],
+      actions: [restart],
     };
   }
   // 局中房主面板常驻：房间管理区始终在；此刻没有待操作。
@@ -257,9 +249,16 @@ export function createSpotmatchRoomShellModel(input: SpotmatchRoomShellModelInpu
             : buildLobbyHostStartMessage({ isLobby: input.isLobby, viewer: input.viewer }),
       progress: null,
       group: null,
-      // 本局复盘对玩家与观战开放（次级档）；房主从任务卡进入。
+      // 本局复盘对所有人（房主在内）住查阅栏的复盘位。
       actions:
-        input.review === null ? [] : buildViewerReviewBottomButtons(input.review, input.viewer),
+        state.phase.kind === 'ended'
+          ? [
+              buildRequiredReviewButton(input.review, {
+                gameType: 'spotmatch',
+                phase: state.phase.kind,
+              }),
+            ]
+          : [],
     },
     controlledSeat: createControlledSeatModel({
       controlledSeat: input.controlledSeat,

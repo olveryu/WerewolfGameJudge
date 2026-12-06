@@ -22,8 +22,7 @@ import {
   createViewProfilesCapability,
   type RoomCapabilities,
 } from '@/features/room/model/RoomCapabilities';
-import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
-import { hostTaskBody } from '@/test-utils/hostTask';
+import { hostTaskAction } from '@/test-utils/hostTask';
 import { playPictionaryTestRound } from '@/test-utils/pictionaryState';
 
 import { createPictionaryHostManagement } from '../pictionaryRoomAdapter';
@@ -86,7 +85,7 @@ function createSession() {
   };
 }
 
-function build(state: PictionaryState, review: RoomReviewEntry | null = null) {
+function build(state: PictionaryState) {
   const shareRoom = vi.fn();
   const restartRound = vi.fn();
   const capabilities = testCapabilities({ state, isHost: true, mySeat: 0, shareRoom });
@@ -94,7 +93,6 @@ function build(state: PictionaryState, review: RoomReviewEntry | null = null) {
     state,
     capabilities,
     flight: { isSubmitting: false, pendingActionKey: null },
-    review,
     startRound: vi.fn(),
     restartRound,
   });
@@ -136,10 +134,10 @@ describe('createPictionaryHostManagement task body', () => {
     session.dispatch({ type: 'room.seat.take', seat: 0, profile: { displayName: '房主' } });
     const { model } = build(session.state);
     expect(model.pendingActionKeys).toEqual(['start-game']);
-    const step = hostTaskBody(model);
-    expect(step).toMatchObject({ action: { key: 'start-game', label: '开始游戏' } });
-    if (step?.kind !== 'action') throw new Error('expected an action task body');
-    expect(step.action.state).toEqual({
+    const step = hostTaskAction(model);
+    expect(step).toMatchObject({ key: 'start-game', label: '开始游戏' });
+    if (step === null) throw new Error('expected an action task body');
+    expect(step.state).toEqual({
       kind: 'blocked',
       reason: '座位尚未坐满（还差 3 人）',
     });
@@ -150,34 +148,21 @@ describe('createPictionaryHostManagement task body', () => {
     session.dispatch({ type: 'room.seat.take', seat: 0, profile: { displayName: '房主' } });
     session.dispatch({ type: 'room.seat.fillBots' });
     const { model } = build(session.state);
-    const step = hostTaskBody(model);
-    expect(step).toMatchObject({ action: { key: 'start-game', label: '开始游戏' } });
-    if (step?.kind !== 'action' || step.action.state.kind !== 'ready')
-      throw new Error('expected a ready action task body');
+    const step = hostTaskAction(model);
+    expect(step).toMatchObject({ key: 'start-game', label: '开始游戏' });
+    if (step?.state.kind !== 'ready') throw new Error('expected a ready action task body');
   });
 
-  it('keeps review optional and offers only restart after a finished round', () => {
-    const openReview = vi.fn();
-    const { model } = build(playPictionaryTestRound(), { isEnabled: true, onPress: openReview });
-    expect(model.actions.map((action) => action.key)).toEqual(['review', 'restart']);
+  it('offers only a secondary restart after a finished round; the review is a lookup', () => {
+    const { model } = build(playPictionaryTestRound());
+    expect(model.actions.map((action) => action.key)).toEqual(['restart']);
     expect(model.task).toEqual({
-      kind: 'choice',
-      primaryKey: 'review',
-      secondaryKeys: ['restart'],
+      kind: 'moves',
+      moves: [{ actionKey: 'restart', standing: 'available' }],
     });
     expect(model.pendingActionKeys).toEqual([]);
-    const [review, restart] = model.actions;
-    if (review?.state.kind !== 'ready') throw new Error('expected an enabled review action');
-    expect(review.testID).toBe('room-review-host-action');
-    review.state.onPress();
-    expect(openReview).toHaveBeenCalledTimes(1);
+    const [restart] = model.actions;
     if (restart?.state.kind !== 'ready') throw new Error('expected an enabled restart');
     expect(restart.confirmation?.body).toContain('本局已结算');
-  });
-
-  it('fails fast when a finished round reaches the host panel without its review entry', () => {
-    expect(() => build(playPictionaryTestRound())).toThrow(
-      '[FAIL-FAST] Pictionary ended host has no review entry',
-    );
   });
 });

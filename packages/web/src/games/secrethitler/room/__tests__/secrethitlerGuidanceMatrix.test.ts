@@ -18,7 +18,8 @@ import {
   createRoomSetupCapabilities,
 } from '@/features/room/model/RoomCapabilities';
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
-import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
+import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
+import { expectZoneHierarchy, projectedLookupSlots } from '@/test-utils/expectZoneHierarchy';
 import { viewerFor } from '@/test-utils/roomViewer';
 import {
   buildSecrethitlerPhaseStates,
@@ -30,7 +31,10 @@ import {
 
 import { SECRETHITLER_GUIDANCE_MATRIX } from '../secrethitlerGuidanceMatrix';
 import { secrethitlerInstruction } from '../secrethitlerPresentation';
-import { createSecrethitlerRoomShellModel } from '../secrethitlerRoomAdapter';
+import {
+  createSecrethitlerRoomShellModel,
+  hasSecrethitlerSettledRecord,
+} from '../secrethitlerRoomAdapter';
 
 function capabilities(): RoomCapabilities {
   return {
@@ -68,6 +72,9 @@ function roomShellModel(
   state: SecrethitlerState,
   audience: RoomViewerAudience,
   controlledSeat: number | null = null,
+  review: RoomReviewEntry | null = state.phase.kind === 'ended'
+    ? { isEnabled: true, onPress: vi.fn() }
+    : null,
 ) {
   const viewer = viewerFor(audience);
   const model = createSecrethitlerRoomShellModel({
@@ -109,13 +116,20 @@ function roomShellModel(
     isLobby: state.phase.kind === 'lobby',
     buildHostManagement: () => ({ task: null, actions: [] }),
     releaseBot: vi.fn(),
-    review: state.phase.kind === 'ended' ? { isEnabled: true, onPress: vi.fn() } : null,
+    review,
     openIdentity: vi.fn(),
     openAction: vi.fn(),
     nightActions: [],
     nightMessage: null,
     isSelecting: false,
     isSubmitting: false,
+    // The record key shows once the first government settled (the shared record rule).
+    history: {
+      hasSettledRecord:
+        state.phase.kind !== 'lobby' &&
+        hasSecrethitlerSettledRecord(getSecrethitlerViewModel(state, controlledSeat)),
+      onPress: vi.fn(),
+    },
   });
   expectZoneHierarchy(model, `${model.phase} x ${audience}`);
   return model;
@@ -257,6 +271,25 @@ describe('SECRETHITLER_GUIDANCE_MATRIX', () => {
       label: '修改选票',
       standing: 'available',
     });
+  });
+
+  // Design A8: the record cell waits for the first settled government.
+  it('leaves the record out of the lookup bar until the first government settled', () => {
+    const election = phases.get('election');
+    const ended = phases.get('ended');
+    if (election === undefined || ended === undefined) throw new Error('Missing phase fixture');
+    for (const audience of ['host', 'seated', 'spectator'] as const) {
+      expect(projectedLookupSlots(roomShellModel(election, audience))).not.toContain('record');
+    }
+    expect(projectedLookupSlots(roomShellModel(ended, 'spectator'))).toContain('record');
+  });
+
+  it('fails fast when the ended game has no review entry', () => {
+    const ended = phases.get('ended');
+    if (ended === undefined) throw new Error('Missing phase fixture');
+    expect(() => roomShellModel(ended, 'seated', null, null)).toThrow(
+      'Review entry missing in a phase that shows the review',
+    );
   });
 
   it('covers exactly the engine phase list, each exempt cell with a reason', () => {

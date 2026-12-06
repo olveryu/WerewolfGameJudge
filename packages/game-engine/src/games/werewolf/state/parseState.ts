@@ -493,11 +493,6 @@ export function parseWerewolfState(value: unknown): GameState {
       'GameState.lastNightInfoConfirmed',
       parseBoolean,
     ),
-    reviewCompletedUserIds: parseOptional(
-      raw.reviewCompletedUserIds,
-      'GameState.reviewCompletedUserIds',
-      (items, path) => parseArray(items, path, parseNonEmptyString),
-    ),
     deathReasons: parseOptional(raw.deathReasons, 'GameState.deathReasons', parseDeathReasons),
     sheriffElection: parseOptional(
       raw.sheriffElection,

@@ -38,6 +38,7 @@ import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { commandKeyPress } from '@/features/room/model/commandKeyPress';
 import { formatSettleCountdown } from '@/features/room/model/formatCountdown';
 import type { RoomBoardStatusModel } from '@/features/room/model/RoomBoardStatus';
+import { buildGuideAction } from '@/features/room/model/roomGuideAction';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -94,27 +95,16 @@ export function SecrethitlerRoomScreen(props: SecrethitlerRoomScreenProps) {
   );
 }
 
-/** The public match status and tracks wait until roles are viewed and first-night narration ends. */
-export function shouldShowMatchSummary(state: SecrethitlerState): boolean {
-  return (
-    state.phase.kind !== 'lobby' &&
-    state.phase.kind !== 'viewing' &&
-    state.phase.kind !== 'night' &&
-    !state.isAudioPlaying
-  );
-}
-
 function SecrethitlerRoomContent(
   props: SecrethitlerRoomScreenProps & { readonly entryController: RoomEntryController },
 ) {
   const screen = useSecrethitlerRoomState(props);
   const [information, setInformation] = useState<RoomInformation>(null);
-  const [historyVisible, setHistoryVisible] = useState(false);
   const isLobby = screen.state.phase.kind === 'lobby';
   const isPreGame = isLobby || screen.state.phase.kind === 'viewing';
-  const showHistory = screen.viewModel !== null && shouldShowMatchSummary(screen.state);
+  const { historyVisible, showHistory } = screen;
   // The view model is derived on every render, so the record holds the opening, not the view.
-  const history = useOverlayContent((historyVisible && showHistory) || null);
+  const history = useOverlayContent(historyVisible || null);
   // The action surface leaves showing the room state it showed, even when the room has moved on.
   const actionState = useOverlayContent(screen.actionModalOpen ? screen.state : null);
   const { remainingSeconds: voteRemainingSeconds } = useStageDeadline({
@@ -129,7 +119,6 @@ function SecrethitlerRoomContent(
           remainingSeconds: voteRemainingSeconds,
         })
       : null;
-  if (historyVisible && !showHistory) setHistoryVisible(false);
   return (
     <RoomShell
       model={screen.shellModel}
@@ -153,29 +142,12 @@ function SecrethitlerRoomContent(
           : null
       }
       directory={{
-        main: showHistory
-          ? [
-              {
-                key: 'history',
-                label: '对局记录',
-                category: 'resource',
-                icon: 'document-text-outline',
-                opensDialog: true,
-                state: { kind: 'ready', onPress: () => setHistoryVisible(true) },
-              },
-            ]
-          : [],
-        manual: [
-          {
-            key: 'guide',
-            label: '玩法',
-            category: 'resource',
-            icon: 'book-outline',
-            testID: TESTIDS.roomGuideButton('secrethitler'),
-            opensDialog: true,
-            state: { kind: 'ready', onPress: () => setInformation('guide') },
-          },
-        ],
+        main: [],
+        guide: buildGuideAction({
+          testID: TESTIDS.roomGuideButton('secrethitler'),
+          onPress: () => setInformation('guide'),
+        }),
+        manual: [],
         openConfiguration: isPreGame ? null : () => setInformation('configuration'),
       }}
       content={{
@@ -212,7 +184,7 @@ function SecrethitlerRoomContent(
               state={screen.state}
               view={screen.viewModel}
               mySeat={screen.mySeat}
-              onClose={() => setHistoryVisible(false)}
+              onClose={screen.closeHistory}
             />
           )}
           <RoomAudioResumeDialog

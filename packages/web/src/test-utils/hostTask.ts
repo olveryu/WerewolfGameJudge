@@ -20,9 +20,18 @@ export function hostTaskBody(model: RoomHostManagementModel | null): RoomHostTas
   return resolveHostTaskView(model, TEST_ROOM_SCOPE)?.body ?? null;
 }
 
-/** A choice body's keys in drawing order: the filled key, then the others. */
-export function hostChoiceActions(
-  body: Extract<RoomHostTaskBody, { readonly kind: 'choice' }>,
+/** A moves body's actions in declaration order. */
+export function hostMoveActions(
+  body: Extract<RoomHostTaskBody, { readonly kind: 'moves' }>,
 ): readonly RoomHostAction[] {
-  return [body.primary, ...body.secondaries];
+  return body.moves.map((move) => move.action);
+}
+
+/** The task's one move, for a task that is exactly one move (`hostActionTask`); null for no task. */
+export function hostTaskAction(model: RoomHostManagementModel | null): RoomHostAction | null {
+  const body = hostTaskBody(model);
+  if (body === null) return null;
+  const [move] = body.kind === 'moves' && body.moves.length === 1 ? body.moves : [];
+  if (move === undefined) throw new Error(`Expected a one-move host task, got ${body.kind}`);
+  return move.action;
 }

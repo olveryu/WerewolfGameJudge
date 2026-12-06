@@ -20,6 +20,7 @@ import {
   createRoomSetupCapabilities,
 } from '@/features/room/model/RoomCapabilities';
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
+import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
 import { buildDecryptoStateForPhase, toDecryptoTestView } from '@/test-utils/decryptoState';
 import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
 import { viewerFor } from '@/test-utils/roomViewer';
@@ -73,13 +74,6 @@ describe('Decrypto host controls', () => {
       submit,
       capabilities: roomCapabilities,
       flight,
-      review:
-        state.phase.kind === 'ended'
-          ? {
-              isEnabled: true,
-              onPress: vi.fn(),
-            }
-          : null,
     });
   }
   it.each(DECRYPTO_PHASES)('exposes only the expected host actions in %s', (phase) => {
@@ -95,7 +89,7 @@ describe('Decrypto host controls', () => {
     }
     if (phase === 'playing') expectedKeys.push(HOST_ACTION_KEYS.restart);
     if (phase === 'ended') {
-      expectedKeys.push(HOST_ACTION_KEYS.review, HOST_ACTION_KEYS.restart);
+      expectedKeys.push(HOST_ACTION_KEYS.restart);
     }
     expect(actualKeys).toEqual(expectedKeys.sort());
   });
@@ -135,6 +129,12 @@ describe('Decrypto host controls', () => {
       '开始游戏',
       { type: 'decrypto.game.begin' },
       { actionKey: HOST_ACTION_KEYS.startGame },
+    );
+  });
+
+  it('fails fast when the ended game has no review entry', () => {
+    expect(() => shellModel(stateFor('ended'), 'seated', undefined, { review: null })).toThrow(
+      'Review entry missing in a phase that shows the review',
     );
   });
 
@@ -217,6 +217,7 @@ function shellModel(
   options: {
     controlledSeat?: number | null;
     isSubmitting?: boolean;
+    review?: RoomReviewEntry | null;
   } = {},
 ) {
   const viewer = viewerFor(audience);
@@ -260,7 +261,12 @@ function shellModel(
     pendingActionKey: null,
     buildHostManagement,
     releaseBot: vi.fn(),
-    review: state.phase.kind === 'ended' ? { isEnabled: true, onPress: vi.fn() } : null,
+    review:
+      options.review === undefined
+        ? state.phase.kind === 'ended'
+          ? { isEnabled: true, onPress: vi.fn() }
+          : null
+        : options.review,
   });
 }
 

@@ -424,11 +424,6 @@ export function parseAvalonState(value: unknown): AvalonState {
         ladyHistory: parseArray(raw.ladyHistory, `${path}.ladyHistory`, ladyHistoryRecord),
         lastVoteResult: parseNullable(raw.lastVoteResult, `${path}.lastVoteResult`, lastVoteResult),
         gameSequence: parseInteger(raw.gameSequence, `${path}.gameSequence`),
-        reviewCompletedUserIds: parseArray(
-          raw.reviewCompletedUserIds,
-          `${path}.reviewCompletedUserIds`,
-          parseNonEmptyString,
-        ),
         xpSettled: parseBoolean(raw.xpSettled, `${path}.xpSettled`),
         pendingAudioEffects: parseArray(
           raw.pendingAudioEffects,

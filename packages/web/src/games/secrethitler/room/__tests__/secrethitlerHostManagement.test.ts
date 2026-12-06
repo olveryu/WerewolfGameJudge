@@ -28,7 +28,6 @@ function model(state: SecrethitlerState, flight: RoomCommandFlight = IDLE_FLIGHT
     flight,
     submit,
     onMusicSettings: music,
-    review: state.phase.kind === 'ended' ? { isEnabled: true, onPress: vi.fn() } : null,
     capabilities: {
       canConfigureGame: denied,
       canFillBots: denied,
@@ -110,7 +109,10 @@ it('keeps the blocked start task separate from bulk viewing and removes viewing 
     },
     { actionKey: 'mark-bots-viewed' },
   );
-  expect(panel.task).toMatchObject({ kind: 'action', actionKey: 'start-game' });
+  expect(panel.task).toMatchObject({
+    kind: 'moves',
+    moves: [{ actionKey: 'start-game', standing: 'awaited' }],
+  });
   expect(panel.actions.find((entry) => entry.key === 'start-game')?.state.kind).toBe('blocked');
   const viewed = sendSecrethitlerSeatCommand(state, 0, {
     type: 'secrethitler.bots.markAllBotsViewed',

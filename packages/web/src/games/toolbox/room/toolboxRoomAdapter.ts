@@ -30,6 +30,10 @@ import {
 } from '@/features/room/model/RoomAction';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
 import type { RoomHostManagementModel } from '@/features/room/model/RoomHostManagement';
+import {
+  buildViewIdentityButton,
+  VIEW_IDENTITY_LABEL,
+} from '@/features/room/model/RoomPlayerActions';
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
@@ -139,15 +143,20 @@ function createParticipantToolActions(
       state: { kind: 'ready', onPress: () => openDialog('dice') },
     });
   if (view.phase.kind === 'active' && view.phase.participation.kind === 'participant')
+    // 抽到的牌就是参与者的身份（「我的身份」）：同一个身份构造函数，住查阅栏的身份位。
     actions.push({
-      key: TOOLBOX_ACTION_KEYS.openDraw,
-      label: '查看身份',
-      category: 'player',
-      audience: 'participant',
-      icon: 'albums-outline',
+      ...buildViewIdentityButton(
+        { label: VIEW_IDENTITY_LABEL, asksFirst: false, onPress: () => openDialog('draw') },
+        {
+          key: TOOLBOX_ACTION_KEYS.openDraw,
+          audience: 'participant',
+          cellLabel: VIEW_IDENTITY_LABEL,
+          cellDetail: null,
+          isSubmitting: false,
+          standing: 'available',
+        },
+      ),
       opensDialog: true,
-      standing: 'available',
-      state: { kind: 'ready', onPress: () => openDialog('draw') },
     });
   return actions;
 }

@@ -8,8 +8,7 @@
  * programming error, never a state to render around. Returns the
  * authoritative state and revision plus `submit`, the single-flight
  * command submission (`useRoomCommandSubmission`) bound to this
- * session's `dispatch`, and `acknowledge`, the durable channel for
- * per-user acknowledgements that no gesture lock may hold back.
+ * session's `dispatch`.
  */
 
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
@@ -49,19 +48,7 @@ export interface ReadyRoomSession<TState extends BaseGameState<string>, TCommand
     command: TCommand,
     options: ReadyRoomSubmitOptions,
   ) => Promise<boolean>;
-  /**
-   * Send a per-user acknowledgement (review completed): durable, outside the single-flight
-   * gesture lock — like the audio ack — because nothing in the UI can or should hold it back.
-   * Idempotent by intent (CommandOutbox) and in the engine (`alreadyCompleted`). Resolves with
-   * the server decision, or `cancelled` when the link epoch ends first.
-   */
-  readonly acknowledge: RoomAcknowledge<TState, TCommand>;
 }
-
-export type RoomAcknowledge<TState extends BaseGameState<string>, TCommand extends object> = (
-  label: string,
-  command: TCommand,
-) => Promise<DispatchOutcome<TState>>;
 
 export interface ReadyRoomSubmitOptions extends RoomCommandSubmitOptions {
   readonly controlledSeat?: number | null;
@@ -86,11 +73,6 @@ export function useReadyRoomSession<TState extends BaseGameState<string>, TComma
     },
     [session, submission],
   );
-  const acknowledge = useCallback(
-    (label: string, command: TCommand) =>
-      session.dispatch(command, { controlledSeat: null, label, durable: true }),
-    [session],
-  );
   if (user === null) {
     throw new Error('[FAIL-FAST] Room session requires an authenticated user');
   }
@@ -107,6 +89,5 @@ export function useReadyRoomSession<TState extends BaseGameState<string>, TComma
     pendingActionKey: submission.pendingActionKey,
     submitOperation: submission.submit,
     submit,
-    acknowledge,
   };
 }

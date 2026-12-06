@@ -106,7 +106,6 @@ export function handleRestartGame(state: GameState, action: RestartGameAction): 
     gameSequence: state.gameSequence + 1,
     lastNightDeaths: undefined,
     lastNightInfoConfirmed: undefined,
-    reviewCompletedUserIds: undefined,
     deathReasons: undefined,
     sheriffElection: undefined,
     sheriffElectionResult: undefined,

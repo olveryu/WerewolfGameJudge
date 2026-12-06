@@ -428,11 +428,6 @@ export function parseSecrethitlerState(value: unknown): SecrethitlerState {
         identities: identities(raw.identities, `${path}.identities`),
         roleViewedSeats: parseArray(raw.roleViewedSeats, `${path}.roleViewedSeats`, parseSeat),
         gameSequence: parseInteger(raw.gameSequence, `${path}.gameSequence`),
-        reviewCompletedUserIds: parseArray(
-          raw.reviewCompletedUserIds,
-          `${path}.reviewCompletedUserIds`,
-          parseNonEmptyString,
-        ),
         xpSettled: parseBoolean(raw.xpSettled, `${path}.xpSettled`),
         pendingAudioEffects: audioEffects(raw.pendingAudioEffects, `${path}.pendingAudioEffects`),
         isAudioPlaying: parseBoolean(raw.isAudioPlaying, `${path}.isAudioPlaying`),

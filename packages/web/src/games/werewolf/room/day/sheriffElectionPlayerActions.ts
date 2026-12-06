@@ -2,16 +2,14 @@
  * Pure sheriff-election player-action projection.
  *
  * Keeps room utilities separate from authoritative election commands and exposes at most one
- * prominent command. Voting opens the detailed ballot surface instead of changing seat taps.
+ * prominent command. Voting opens the ballot dialog instead of changing seat taps; the details
+ * are the election's read-only record.
  */
-
-import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
 import {
   AUDIO_PLAYBACK_LOCK_REASON,
   isAudioPlaybackLocked,
 } from '@/features/room/model/audioPlaybackLock';
-import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
 import {
   resolveCommandActionState,
   type RoomActionConfirmation,
@@ -20,7 +18,7 @@ import {
   type RoomPlayerStanding,
 } from '@/features/room/model/RoomAction';
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
-import { REVIEW_TITLE } from '@/features/room/review/reviewCopy';
+import { buildRoundRecordAction } from '@/features/room/model/roundRecordAction';
 import { TESTIDS } from '@/testids';
 
 import {
@@ -29,13 +27,18 @@ import {
   type SheriffElectionPanelModel,
 } from './useSheriffElection';
 
+/** 警长详情 (the election's record) and the ballot key: each the action and the panel it opens. */
+export const SHERIFF_DETAILS_KEY = 'sheriff-details';
+export const SHERIFF_OPEN_VOTE_KEY = 'sheriff-open-vote';
+
 interface SheriffElectionPlayerActionsInput {
   readonly election: SheriffElectionPanelModel;
+  /** The room's ordinary actions for this viewer, already built (createWerewolfStepActionList). */
   readonly roomTools: readonly RoomPlayerAction[];
-  /** The host's review lives in host management; the dock's trailing review tool is for everyone else. */
-  readonly isHost: boolean;
   readonly isAudioPlaying: boolean;
   readonly openDetails: () => void;
+  /** Opens the ballot dialog (选择投票 / 修改投票). */
+  readonly openVote: () => void;
 }
 
 interface SheriffElectionAction {
@@ -49,10 +52,6 @@ interface SheriffElectionAction {
   /** Asked before `execute`; the surface showing the action presents it. */
   readonly confirmation?: RoomActionConfirmation;
   readonly standing: RoomPlayerStanding;
-}
-
-function findRoomTool(actions: readonly RoomPlayerAction[], key: string): RoomPlayerAction | null {
-  return actions.find((action) => action.key === key) ?? null;
 }
 
 function createCommandButton(
@@ -80,7 +79,7 @@ function createCommandButton(
     category: 'player',
     testID: action.testID,
     standing: action.standing,
-    ...(action.key === 'sheriff-open-vote' ? { opensDialog: true } : {}),
+    ...(action.key === SHERIFF_OPEN_VOTE_KEY ? { opensDialog: true } : {}),
     ...(action.confirmation === undefined ? {} : { confirmation: action.confirmation }),
     state,
   };
@@ -88,9 +87,8 @@ function createCommandButton(
 
 function getSheriffVoteButtonLabel(model: SheriffElectionPanelModel): string {
   const ballot = model.view.myBallot;
-  if (ballot === null || ballot.kind === 'notSubmitted') return '选择投票';
-  if (ballot.kind === 'abstained') return '修改弃票';
-  return `改投${formatSeat(ballot.seat)}`;
+  // 投过（含弃票）后统一「修改投票」，与阿瓦隆一致（用户 2026-12-05）。
+  return ballot === null || ballot.kind === 'notSubmitted' ? '选择投票' : '修改投票';
 }
 
 function getPersonalAction(input: SheriffElectionPlayerActionsInput): SheriffElectionAction | null {
@@ -130,15 +128,38 @@ function getPersonalAction(input: SheriffElectionPlayerActionsInput): SheriffEle
   }
   if (election.view.canVote) {
     return {
-      key: 'sheriff-open-vote',
+      key: SHERIFF_OPEN_VOTE_KEY,
       label: getSheriffVoteButtonLabel(election),
       testID: TESTIDS.sheriffOpenVoteButton,
       command: null,
       standing: election.view.myBallot?.kind === 'notSubmitted' ? 'awaited' : 'available',
-      execute: input.openDetails,
+      execute: input.openVote,
     };
   }
   return null;
+}
+
+/**
+ * Whether the election has a publicly settled record: a vote round has been revealed (首轮票型 from
+ * the runoff speeches on) or the election has completed. The round still being voted on is never in
+ * it — the details show only completed rounds (用户 2026-12-05 19:46).
+ */
+export function hasSheriffSettledRecord(election: SheriffElectionPanelModel): boolean {
+  return election.view.phase === 'completed' || election.view.completedRounds.length > 0;
+}
+
+/** 警长详情: the election's record, open to anyone in the room once it has a settled round. */
+export function buildSheriffDetailsAction(
+  election: SheriffElectionPanelModel,
+  openDetails: () => void,
+): RoomPlayerAction {
+  return buildRoundRecordAction({
+    key: SHERIFF_DETAILS_KEY,
+    label: '警长详情',
+    testID: TESTIDS.sheriffDetailsButton,
+    hasSettledRecord: hasSheriffSettledRecord(election),
+    onPress: openDetails,
+  });
 }
 
 export function getSheriffWaitingMessage(model: SheriffElectionPanelModel): string {
@@ -158,32 +179,35 @@ export function getSheriffWaitingMessage(model: SheriffElectionPanelModel): stri
   }
 }
 
-/** Build the Day election actions from the election projection and ordinary room actions. */
+/**
+ * Build the Day election actions: the election's own command, then the room's ordinary actions in
+ * the order they were declared (查看身份, 白天个人查看 such as 查看负伤状态, 本局复盘), then the
+ * election's details. The room actions arrive fully built — their placement and weight are their
+ * own declarations (slot, standing); the election adds nothing to them and drops none of them.
+ */
 export function createSheriffElectionPlayerActions(
   input: SheriffElectionPlayerActionsInput,
 ): RoomPlayerActionModel {
-  const identityAction = findRoomTool(input.roomTools, 'viewRole');
-  const leading =
-    identityAction === null ? null : { ...identityAction, label: '查看身份' as const };
-  const reviewAction = input.isHost ? null : findRoomTool(input.roomTools, HOST_ACTION_KEYS.review);
-  const trailing = reviewAction === null ? null : { ...reviewAction, label: REVIEW_TITLE };
-
   const personalAction = getPersonalAction(input);
   const message = personalAction === null ? getSheriffWaitingMessage(input.election) : null;
+  // The election command is the step's main flow: declared first, it stands left of an equal-weight
+  // room action (同档按声明顺序、主流程在左，docs/room-action-zone-design.md §4.3).
   const primary =
-    personalAction === null || message !== null
-      ? null
-      : createCommandButton(
-          personalAction,
-          input.election,
-          isAudioPlaybackLocked(input.isAudioPlaying),
-        );
+    personalAction === null
+      ? []
+      : [
+          createCommandButton(
+            personalAction,
+            input.election,
+            isAudioPlaybackLocked(input.isAudioPlaying),
+          ),
+        ];
+  // The election's details are the table's record: a lookup once a round has settled.
+  const details = buildSheriffDetailsAction(input.election, input.openDetails);
   return {
     message,
     progress: null,
-    actions: [leading, primary, trailing].filter(
-      (action): action is RoomPlayerAction => action !== null,
-    ),
+    actions: [...primary, ...input.roomTools, details],
     group: null,
   };
 }

@@ -1,3 +1,6 @@
+import { buildReviewBottomButton } from '@/features/room/review/roomReviewActions';
+
+import { hostActionTask, hostMovesTask } from '../hostManagementActions';
 import {
   COMMAND_IN_FLIGHT_REASON,
   type RoomActionKind,
@@ -5,11 +8,16 @@ import {
   type RoomPlayerAction,
 } from '../RoomAction';
 import {
+  arrangeZoneRows,
   buildRoomActionZone,
   listRoomZoneKeyIds,
   type RoomActionZoneInput,
   type RoomZoneInteraction,
 } from '../RoomActionZone';
+import { buildGuideAction, GUIDE_KEY_ID } from '../roomGuideAction';
+import type { LookupCellLabel } from '../roomLookupSlot';
+import { buildViewIdentityButton } from '../RoomPlayerActions';
+import { buildRoundRecordAction, buildRoundRecordHostAction } from '../roundRecordAction';
 
 const press = vi.fn();
 const ready = { kind: 'ready', onPress: press } as const;
@@ -40,6 +48,21 @@ function host(
   return { key, label: key, icon: 'options-outline', state: ready, ...extra, ...kind };
 }
 
+/** An identity card whose full label is its key; its cell shows 查看身份. */
+function identity(key: string, standing: 'awaited' | 'available' = 'available'): RoomPlayerAction {
+  return buildViewIdentityButton(
+    { label: key, onPress: press, asksFirst: false },
+    {
+      key,
+      audience: 'participant',
+      isSubmitting: false,
+      standing,
+      cellLabel: '查看身份',
+      cellDetail: null,
+    },
+  );
+}
+
 function input(overrides: Partial<RoomActionZoneInput> = {}): RoomActionZoneInput {
   return {
     gameType: 'werewolf',
@@ -53,6 +76,7 @@ function input(overrides: Partial<RoomActionZoneInput> = {}): RoomActionZoneInpu
     interaction: null,
     step: null,
     seatHint: null,
+    guide: null,
     ...overrides,
   };
 }
@@ -91,7 +115,7 @@ describe('buildRoomActionZone', () => {
         actions: [
           player('查看身份', { standing: 'awaited' }, { category: 'resource' }),
           player('报名上警'),
-          player('警长详情', {}, { category: 'resource' }),
+          player('查看建议', {}, { category: 'resource' }),
         ],
         group: null,
       },
@@ -196,22 +220,36 @@ describe('buildRoomActionZone', () => {
     ]);
   });
 
-  it('fills only the choice primary and draws the destructive option as a danger entry', () => {
+  it('weighs each host move by its own standing and draws the destructive one as a danger entry', () => {
     const zoneInput = input({
       hostManagement: {
-        task: { kind: 'choice', primaryKey: 'review', secondaryKeys: ['grant', 'restart'] },
+        task: hostMovesTask([
+          { actionKey: 'restart', standing: 'available' },
+          { actionKey: 'grant', standing: 'awaited' },
+          { actionKey: 'reset', standing: 'available' },
+        ]),
         actions: [
           host('grant'),
-          host('review'),
-          host('restart', {}, { category: 'danger', confirmation: { title: '重新开始？' } }),
+          host('restart'),
+          host('reset', {}, { category: 'danger', confirmation: { title: '重新开始？' } }),
         ],
       },
     });
     expect(keysOf(zoneInput)).toEqual([
-      'host:review:primary',
-      'host:grant:secondary',
-      'host:restart:danger-entry',
+      'host:restart:secondary',
+      'host:grant:primary',
+      'host:reset:danger-entry',
     ]);
+  });
+
+  it('keeps a lone available host move secondary: one key fills its row, it is not promoted', () => {
+    const zoneInput = input({
+      hostManagement: {
+        task: hostMovesTask([{ actionKey: 'restart', standing: 'available' }]),
+        actions: [host('restart')],
+      },
+    });
+    expect(keysOf(zoneInput)).toEqual(['host:restart:secondary']);
   });
 
   it('steps the host primary down when the viewer has an awaited action of their own', () => {
@@ -223,7 +261,7 @@ describe('buildRoomActionZone', () => {
         group: null,
       },
       hostManagement: {
-        task: { kind: 'action', actionKey: 'advance' },
+        task: hostActionTask('advance'),
         actions: [host('advance')],
       },
     });
@@ -270,7 +308,7 @@ describe('buildRoomActionZone', () => {
   it('replaces a host task that opens a group with its actions, the first one filled', () => {
     const zoneInput = input({
       hostManagement: {
-        task: { kind: 'action', actionKey: 'last-night' },
+        task: hostActionTask('last-night'),
         actions: [host('last-night'), host('deaths'), host('details')],
         group: { actionKey: 'last-night', actionKeys: ['deaths', 'details'] },
       },
@@ -296,7 +334,11 @@ describe('buildRoomActionZone', () => {
         group: null,
       },
     });
-    expect(buildRoomActionZone(withActions)).toEqual({ kind: 'interaction', interaction });
+    expect(buildRoomActionZone(withActions)).toEqual({
+      kind: 'interaction',
+      interaction,
+      lookups: [],
+    });
     expect(buildRoomActionZone({ ...withActions, isHidden: true })).toEqual({ kind: 'absent' });
   });
 
@@ -340,6 +382,21 @@ describe('buildRoomActionZone', () => {
       },
     });
     expect(() => buildRoomActionZone(single)).toThrow('fewer than two actions');
+    const lookupInGroup = input({
+      playerActions: {
+        message: null,
+        progress: null,
+        actions: [],
+        group: {
+          key: 'g',
+          label: '分组',
+          audience: 'participant',
+          isPending: true,
+          actions: [player('a'), identity('b')],
+        },
+      },
+    });
+    expect(() => buildRoomActionZone(lookupInGroup)).toThrow('holds a lookup action');
     const emptyReason = input({
       playerActions: {
         message: null,
@@ -349,5 +406,325 @@ describe('buildRoomActionZone', () => {
       },
     });
     expect(() => buildRoomActionZone(emptyReason)).toThrow('empty blocked reason');
+  });
+
+  describe('the lookup bar (design §4.3, A8)', () => {
+    const review = (isEnabled = true) =>
+      isEnabled
+        ? buildReviewBottomButton({ isEnabled: true, onPress: press })
+        : buildReviewBottomButton({ isEnabled: false, disabledReason: '房主尚未向你开放复盘' });
+    const record = <L extends string>(
+      key: string,
+      label: L & LookupCellLabel<L>,
+      hasSettledRecord: boolean,
+    ) =>
+      buildRoundRecordAction<L>({
+        key,
+        label,
+        testID: `${key}-button`,
+        hasSettledRecord,
+        onPress: press,
+      });
+    const lastNight = (hasSettledRecord: boolean) =>
+      buildRoundRecordHostAction({
+        key: 'last-night',
+        label: hasSettledRecord ? '昨夜信息' : '查看昨夜信息',
+        cellLabel: '昨夜信息',
+        icon: 'moon-outline',
+        testID: 'last-night-button',
+        confirmation: { title: '查看昨夜信息？' },
+        hasSettledRecord,
+        press: { kind: 'view', onPress: press },
+      });
+
+    function lookupsOf(zoneInput: RoomActionZoneInput) {
+      const zone = buildRoomActionZone(zoneInput);
+      if (zone.kind === 'absent') throw new Error('Expected a zone');
+      return zone.lookups.map((key) => `${key.slot}:${key.label}`);
+    }
+
+    function playersOf(actions: readonly RoomPlayerAction[]) {
+      return { message: null, progress: null, actions, group: null };
+    }
+
+    // Contract 1: a key's place follows its slot, never the game — identity → record → review.
+    it('orders the cells by slot whatever the declaration order, and keeps them out of the step', () => {
+      const zoneInput = input({
+        playerActions: playersOf([
+          review(),
+          player('报名上警'),
+          record('sheriff-details', '警长详情', true),
+          identity('view-identity'),
+        ]),
+      });
+      expect(lookupsOf(zoneInput)).toEqual([
+        'identity:查看身份',
+        'record:警长详情',
+        'review:本局复盘',
+      ]);
+      expect(keysOf(zoneInput)).toEqual(['player:报名上警:secondary']);
+    });
+
+    // 用户 2026-12-05 21:49: before the round deals the guide is a lookup, a cell of the bar drawn like
+    // every other cell (ghost; 用户 2026-12-06 02:26).
+    it('holds the guide in the lookup bar only while the shell passes it (before the round deals)', () => {
+      const guide = buildGuideAction({ testID: 'guide-button', onPress: press });
+      const lobby = input({ guide, playerActions: playersOf([player('入座')]) });
+      expect(lookupsOf(lobby)).toEqual(['guide:玩法']);
+      expect(keysOf(lobby)).toEqual(['player:入座:secondary']);
+      expect([...listRoomZoneKeyIds(lobby)]).toContain(GUIDE_KEY_ID);
+      // Alone, the guide still makes a zone: the bar is all there is to show.
+      expect(lookupsOf(input({ guide }))).toEqual(['guide:玩法']);
+      // Dealt: the shell passes no guide, so the zone neither shows nor owns it.
+      const dealt = input({ playerActions: playersOf([identity('view-identity')]) });
+      expect(lookupsOf(dealt)).toEqual(['identity:查看身份']);
+      expect([...listRoomZoneKeyIds(dealt)]).not.toContain(GUIDE_KEY_ID);
+    });
+
+    // Contract 2: awaited always stands in the upper tier, slot or not.
+    it('shows each cell’s short label and reads out its detail after it as its name', () => {
+      // A cell shows its slot's label of at most four characters (LookupCellLabel); the seat a
+      // takeover names follows that label in the cell's accessible name (WCAG 2.5.3 Label in Name).
+      const zone = buildRoomActionZone(
+        input({
+          playerActions: playersOf([
+            buildViewIdentityButton(
+              { label: '查看12号词卡', onPress: press },
+              {
+                key: 'card',
+                audience: 'participant',
+                isSubmitting: false,
+                standing: 'available',
+                cellLabel: '查看词卡',
+                cellDetail: '12号',
+              },
+            ),
+            review(),
+          ]),
+        }),
+      );
+      if (zone.kind === 'absent') throw new Error('Expected a zone');
+      expect(zone.lookups.map(({ label, accessibleLabel }) => [label, accessibleLabel])).toEqual([
+        ['查看词卡', '查看词卡（12号）'],
+        ['本局复盘', null],
+      ]);
+      expect(zone.lookups.every(({ label }) => Array.from(label).length <= 4)).toBe(true);
+    });
+
+    it('stands an awaited identity card in the step as its filled key, not in the bar', () => {
+      const zoneInput = input({
+        playerActions: playersOf([identity('view-identity', 'awaited')]),
+      });
+      expect(keysOf(zoneInput)).toEqual(['player:view-identity:primary']);
+      expect(lookupsOf(zoneInput)).toEqual([]);
+    });
+
+    // Contract 4: no settled record, no record key (each game's own declaration).
+    it('leaves the record cell out until the round has a settled record, without holding a place', () => {
+      const unsettled = input({
+        playerActions: playersOf([identity('view-identity'), record('history', '对局记录', false)]),
+      });
+      expect(lookupsOf(unsettled)).toEqual(['identity:查看身份']);
+      const settled = input({
+        playerActions: playersOf([identity('view-identity'), record('history', '对局记录', true)]),
+      });
+      expect(lookupsOf(settled)).toEqual(['identity:查看身份', 'record:对局记录']);
+    });
+
+    // Contract 5: the review lives only in the bar; a locked one keeps its reason.
+    it('locks the review a seat was not shown, keeping its reason, in the bar', () => {
+      const zone = buildRoomActionZone(input({ playerActions: playersOf([review(false)]) }));
+      if (zone.kind !== 'choices') throw new Error('Expected choices');
+      expect(zone.sections).toEqual([]);
+      expect(zone.lookups).toMatchObject([
+        {
+          id: 'player:review',
+          slot: 'review',
+          state: { kind: 'blocked', reason: '房主尚未向你开放复盘' },
+          opensDialog: true,
+        },
+      ]);
+    });
+
+    // Contract 6: the host's read 昨夜信息 is the host's record cell, before the table's record.
+    it('stands the host’s read last-night info in the record cell, first, up to four cells', () => {
+      const zoneInput = input({
+        playerActions: playersOf([
+          identity('view-identity'),
+          record('sheriff-details', '警长详情', true),
+          review(),
+        ]),
+        hostManagement: {
+          task: hostMovesTask([{ actionKey: 'restart', standing: 'available' }]),
+          actions: [host('restart'), lastNight(true)],
+        },
+      });
+      expect(lookupsOf(zoneInput)).toEqual([
+        'identity:查看身份',
+        'record:昨夜信息',
+        'record:警长详情',
+        'review:本局复盘',
+      ]);
+    });
+
+    it('keeps the unread last-night info as this step’s move, out of the bar', () => {
+      const zoneInput = input({
+        hostManagement: {
+          task: hostActionTask('last-night'),
+          actions: [lastNight(false)],
+        },
+      });
+      expect(keysOf(zoneInput)).toEqual(['host:查看昨夜信息:primary']);
+      expect(lookupsOf(zoneInput)).toEqual([]);
+    });
+
+    // Contract 7: an interaction replaces the step only; narration hides everything.
+    it('keeps the bar beside an interaction and hides it with the zone while narration plays', () => {
+      const interaction: RoomZoneInteraction = {
+        kind: 'selecting',
+        portrait: null,
+        context: null,
+        title: '选择刺杀目标',
+        confirmLabel: '确认',
+        canConfirm: false,
+        onConfirm: press,
+        onCancel: press,
+      };
+      const zoneInput = input({
+        interaction,
+        playerActions: playersOf([identity('view-identity')]),
+      });
+      expect(lookupsOf(zoneInput)).toEqual(['identity:查看身份']);
+      expect(buildRoomActionZone({ ...zoneInput, isHidden: true })).toEqual({ kind: 'absent' });
+    });
+
+    // Contract 8: the zone owns every lookup, shown or not, so the menu never lists one.
+    it('owns every lookup, a hidden zone’s and an unsettled record’s too', () => {
+      const playerActions = playersOf([
+        player('报名上警', { standing: 'awaited' }),
+        review(),
+        record('history', '对局记录', false),
+      ]);
+      const owned = ['player:报名上警', 'player:review', 'player:history'];
+      expect([...listRoomZoneKeyIds(input({ playerActions }))].sort()).toEqual(owned.sort());
+      expect([...listRoomZoneKeyIds(input({ playerActions, isHidden: true }))].sort()).toEqual(
+        owned.sort(),
+      );
+    });
+
+    // Contract 9: broken declarations fail fast with the room scope.
+    it('fails fast on a slot declared twice and a lookup without an icon', () => {
+      expect(() =>
+        buildRoomActionZone(
+          input({ playerActions: playersOf([record('a', 'A', true), record('b', 'B', true)]) }),
+        ),
+      ).toThrow('Lookup bar declares a slot twice');
+      // Checked before unsettled records drop out: a duplicate cannot hide until a record settles.
+      expect(() =>
+        buildRoomActionZone(
+          input({ playerActions: playersOf([record('a', 'A', false), record('b', 'B', false)]) }),
+        ),
+      ).toThrow('Lookup bar declares a slot twice');
+      // Only the record cell holds one per owner; a host review beside the table's is a duplicate.
+      expect(() =>
+        buildRoomActionZone(
+          input({
+            playerActions: playersOf([review()]),
+            hostManagement: {
+              task: null,
+              actions: [{ ...host('host-review'), slot: review().slot }],
+            },
+          }),
+        ),
+      ).toThrow('Lookup bar declares a slot twice');
+      expect(
+        lookupsOf(
+          input({
+            playerActions: playersOf([
+              identity('view-identity'),
+              record('sheriff-details', '警长详情', true),
+              review(),
+            ]),
+            hostManagement: { task: null, actions: [lastNight(true)] },
+          }),
+        ),
+      ).toHaveLength(4);
+      // A fifth cell cannot share the row: the bar fails fast instead of squeezing it in.
+      expect(() =>
+        buildRoomActionZone(
+          input({
+            playerActions: playersOf([
+              identity('view-identity'),
+              record('sheriff-details', '警长详情', true),
+              review(),
+            ]),
+            hostManagement: { task: null, actions: [lastNight(true)] },
+            guide: buildGuideAction({ testID: 'guide-button', onPress: press }),
+          }),
+        ),
+      ).toThrow('Lookup bar holds more than 4 cells');
+      const { icon: _icon, ...iconless } = record('history', '对局记录', true);
+      expect(() => buildRoomActionZone(input({ playerActions: playersOf([iconless]) }))).toThrow(
+        'Lookup key has no icon',
+      );
+    });
+  });
+});
+
+describe('arrangeZoneRows (design §4.3)', () => {
+  const step = { kind: 'step', roleOf: (key: Weighed) => key.role } as const;
+  interface Weighed {
+    readonly label: string;
+    readonly role: 'primary' | 'tonal' | 'secondary' | 'danger-entry';
+  }
+  const key = (label: string, role: Weighed['role']): Weighed => ({ label, role });
+  const labels = (rows: readonly (readonly Weighed[])[]) =>
+    rows.map((row) => row.map((item) => item.label));
+
+  it('fills a row with one key', () => {
+    expect(labels(arrangeZoneRows([key('重新开始', 'secondary')], step))).toEqual([['重新开始']]);
+  });
+
+  it('shares one row between two keys, the lighter on the left', () => {
+    expect(
+      labels(arrangeZoneRows([key('对2号用解药', 'primary'), key('不用技能', 'secondary')], step)),
+    ).toEqual([['不用技能', '对2号用解药']]);
+  });
+
+  it('keeps declaration order within one weight: the main flow on the left', () => {
+    expect(
+      labels(
+        arrangeZoneRows([key('授权查看复盘', 'secondary'), key('重新开始', 'secondary')], step),
+      ),
+    ).toEqual([['授权查看复盘', '重新开始']]);
+  });
+
+  it('puts the filled key alone on its row and pairs the rest, the last one alone filling its row', () => {
+    expect(
+      labels(
+        arrangeZoneRows(
+          [
+            key('结束发言', 'primary'),
+            key('自爆', 'danger-entry'),
+            key('授权查看复盘', 'secondary'),
+            key('报名上警', 'tonal'),
+          ],
+          step,
+        ),
+      ),
+    ).toEqual([['结束发言'], ['自爆', '授权查看复盘'], ['报名上警']]);
+  });
+
+  it('lays the lookup bar out in one row by slot', () => {
+    const lookup = {
+      kind: 'lookup',
+      slotOf: (item: { slot: 'identity' | 'record' | 'review' }) => item.slot,
+    } as const;
+    expect(
+      arrangeZoneRows(
+        [{ slot: 'review' }, { slot: 'identity' }, { slot: 'record' }] as const,
+        lookup,
+      ),
+    ).toEqual([[{ slot: 'identity' }, { slot: 'record' }, { slot: 'review' }]]);
   });
 });

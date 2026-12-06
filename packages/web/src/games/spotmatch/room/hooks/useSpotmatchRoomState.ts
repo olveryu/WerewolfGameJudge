@@ -147,7 +147,6 @@ export function useSpotmatchRoomState(
       flight: { isSubmitting, pendingActionKey },
       isScorePause: successPaused,
       submit,
-      review: isShowingFinalSuccess ? null : review.entry,
     });
 
   const shellModel: RoomShellModel = createSpotmatchRoomShellModel({

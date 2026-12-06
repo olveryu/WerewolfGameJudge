@@ -2,9 +2,7 @@
  * The Avalon room renders the shared review: while the game runs there is
  * no entry; once it ended, a seat's 本局复盘 entry and the host's
  * task entry in the shared actions panel open the platform dialog on Avalon
- * document, and its close button dismisses it. Closing the review acknowledges
- * it on the durable channel even while a host gesture holds the submit lock.
- * States come from the real engine; the session is a fake link.
+ * document, and its close button dismisses it. States come from the real engine; the session is a fake link.
  */
 
 import type { AvalonPublicCommand, AvalonState } from '@game-judge/game-engine/games/avalon/public';
@@ -85,9 +83,10 @@ describe('AvalonRoomScreen review', () => {
 
     renderRoom(state, avalonTestSeatUser(assassinSeat));
 
+    const zone = within(screen.getByTestId(TESTIDS.roomActionZone));
+    expect(zone.getByTestId(TESTIDS.avalonHistoryButton)).toBeVisible();
     fireEvent.click(screen.getByTestId(TESTIDS.roomMenuButton));
     const menu = within(await screen.findByTestId(TESTIDS.roomMenuSheet));
-    expect(menu.getByTestId(TESTIDS.avalonHistoryButton)).toBeVisible();
     expect(menu.getByTestId(TESTIDS.roomGuideButton('avalon'))).toBeVisible();
   });
 
@@ -132,57 +131,19 @@ describe('AvalonRoomScreen review', () => {
     await waitFor(() => expect(screen.queryByTestId(TESTIDS.roomReviewDialog)).toBeNull());
   });
 
-  it('gives the ended host exactly one review entry, in the action zone', () => {
+  it('gives the ended host exactly one review entry, in the lookup bar', () => {
     renderRoom(playAvalonTestGame(3), avalonTestSeatUser(0));
     expect(
       within(screen.getByTestId(TESTIDS.roomActionZone)).getAllByRole('button', {
         name: '本局复盘',
       }),
     ).toHaveLength(1);
-    expect(screen.queryByTestId(TESTIDS.roomReviewOpenButton)).toBeNull();
-    fireEvent.click(screen.getByTestId(TESTIDS.roomReviewHostAction));
+    expect(
+      within(screen.getByTestId(TESTIDS.roomActionZoneLookups)).getByTestId(
+        TESTIDS.roomReviewOpenButton,
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId(TESTIDS.roomReviewOpenButton));
     expectAvalonReviewDialog();
-  });
-
-  it('acknowledges the review while a host gesture is still in flight', async () => {
-    const state = playAvalonTestGame(3);
-    authUser.id = avalonTestSeatUser(0);
-    const session = createFakeRoomLink<AvalonState, AvalonPublicCommand>(
-      readyLinkSnapshot(
-        { room: ROOM, userId: avalonTestSeatUser(0) },
-        createRoomSnapshot(state, 1),
-      ),
-      (command) =>
-        command.type === 'avalon.review.complete'
-          ? Promise.resolve(successfulRoomCommand(state))
-          : new Promise<never>(() => undefined),
-    );
-    render(avalonRoomScreenElement(ROOM, session), { wrapper: AvalonRoomTestProviders });
-
-    // The real host gesture: restart, confirmed in place, its decision never arrives.
-    fireEvent.click(screen.getByTestId(TESTIDS.restartButton));
-    expect(await screen.findByTestId(TESTIDS.roomActionZonePromptTitle)).toHaveTextContent(
-      '重新开始？',
-    );
-    const confirm = screen.getByTestId(TESTIDS.roomActionZoneConfirm);
-    // The zone arms its confirm key a beat after it appears.
-    await waitFor(() => expect(confirm).toHaveAttribute('data-armed', 'true'));
-    fireEvent.click(confirm);
-    await waitFor(() =>
-      expect(session.dispatch).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'avalon.game.restart' }),
-        expect.objectContaining({ durable: false }),
-      ),
-    );
-
-    fireEvent.click(screen.getByTestId(TESTIDS.roomReviewHostAction));
-    fireEvent.click(screen.getByLabelText('关闭详情'));
-    await waitFor(() =>
-      expect(session.dispatch).toHaveBeenCalledWith(
-        { type: 'avalon.review.complete', gameSequence: state.gameSequence },
-        { controlledSeat: null, label: '确认复盘', durable: true },
-      ),
-    );
-    expect(session.dispatch).toHaveBeenCalledTimes(2);
   });
 });

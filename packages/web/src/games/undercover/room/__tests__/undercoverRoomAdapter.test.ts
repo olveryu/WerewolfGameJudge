@@ -7,6 +7,7 @@ import {
   type UndercoverPublicCommand,
   type UndercoverState,
 } from '@game-judge/game-engine/games/undercover/public';
+import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { act, renderHook } from '@testing-library/react';
 
 import {
@@ -15,8 +16,9 @@ import {
 } from '@/features/room/model/hostManagementActions';
 import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
 import { createBotTakeoverCapability } from '@/features/room/model/RoomCapabilities';
+import { lookupAccessibleName } from '@/features/room/model/roomLookupSlot';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
-import { hostChoiceActions, hostTaskBody } from '@/test-utils/hostTask';
+import { hostMoveActions, hostTaskAction, hostTaskBody } from '@/test-utils/hostTask';
 import { playUndercoverTestRound } from '@/test-utils/undercoverState';
 import { TESTIDS } from '@/testids';
 
@@ -37,9 +39,9 @@ import {
 
 vi.mock('@/utils/alertPresets', () => ({ showErrorToast: vi.fn(), showNoticeToast: vi.fn() }));
 
-/** Sets the page visibility and notifies listeners, as a browser does when the tab is hidden. */
 const IDLE_FLIGHT: RoomCommandFlight = { isSubmitting: false, pendingActionKey: null };
 
+/** Sets the page visibility and notifies listeners, as a browser does when the tab is hidden. */
 function setDocumentVisibility(visibility: DocumentVisibilityState) {
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: visibility });
   document.dispatchEvent(new Event('visibilitychange'));
@@ -295,7 +297,6 @@ it('offers unseated host bot filling and bulk viewing only while bots remain unc
       capabilities,
       controls: result.current,
       flight: IDLE_FLIGHT,
-      review: null,
     })?.actions,
   ).toEqual(expect.arrayContaining([expect.objectContaining({ key: 'mark-bots-viewed' })]));
   const confirmed = dispatch(state, {
@@ -308,7 +309,6 @@ it('offers unseated host bot filling and bulk viewing only while bots remain unc
       capabilities,
       controls: result.current,
       flight: IDLE_FLIGHT,
-      review: null,
     })?.actions,
   ).not.toEqual(expect.arrayContaining([expect.objectContaining({ key: 'mark-bots-viewed' })]));
 });
@@ -353,6 +353,20 @@ it('selects directly for confirmation, cancels without submission and invalidate
       null,
     ).actions.map((action) => action.key),
   ).toEqual(['card']);
+  // The taken-over seat names the step key in full; the cell shows 查看词卡 and reads the seat after
+  // it, so the visible text leads the accessible name (WCAG 2.5.3).
+  const [card] = createUndercoverPlayerActions(
+    result.current,
+    state,
+    { userId: 'host', isHost: true, seat: getUndercoverUserSeat(state, 'host') },
+    null,
+  ).actions;
+  if (card?.slot === undefined) throw new Error('Expected the word card to carry a lookup slot');
+  expect([card.label, card.slot.label, lookupAccessibleName(card.slot)]).toEqual([
+    `查看${formatSeat(1)}词卡`,
+    '查看词卡',
+    `查看词卡（${formatSeat(1)}）`,
+  ]);
   const capabilities = createUndercoverRoomCapabilities({
     state,
     isHost: true,
@@ -374,7 +388,6 @@ it('selects directly for confirmation, cancels without submission and invalidate
     capabilities,
     controls: result.current,
     flight: IDLE_FLIGHT,
-    review: null,
   });
   expect(selection.pendingActionKeys).toEqual([]);
   expect(selection.task).toEqual({ kind: 'message', text: '点座位选择出局的玩家' });
@@ -622,7 +635,6 @@ describe('createUndercoverRoomShellModel', () => {
         capabilities,
         controls: { ...controls, isSubmitting: true },
         flight: { isSubmitting: true, pendingActionKey },
-        review: null,
       }).actions.find((action) => action.key === 'assign-roles');
     // The room IS full — the flight, not a seat shortage, is what holds it; no handler either way.
     const ownFlight = startWhile('assign-roles');
@@ -752,7 +764,7 @@ it('clears the self-hint once every seat has viewed', () => {
 });
 
 describe('createUndercoverHostManagement task body', () => {
-  const buildFor = (state: UndercoverState, review = reviewEntryFor(state)) => {
+  const buildFor = (state: UndercoverState) => {
     const session = { dispatch: vi.fn() } as unknown as UndercoverRoomSession;
     const { result } = renderHook(() =>
       useUndercoverRoundControls({
@@ -785,7 +797,6 @@ describe('createUndercoverHostManagement task body', () => {
       capabilities,
       controls: result.current,
       flight: IDLE_FLIGHT,
-      review,
     });
     return { model, shareRoom };
   };
@@ -802,11 +813,10 @@ describe('createUndercoverHostManagement task body', () => {
 
   it('blocks the round start in a non-full lobby with a seat-count reason', () => {
     const { model } = buildFor(lobbyState(false));
-    const step = hostTaskBody(model);
-    expect(step).toMatchObject({ action: { key: 'assign-roles', label: '分配角色' } });
-    if (step?.kind !== 'action' || step.action.state.kind !== 'blocked')
-      throw new Error('expected a blocked task action');
-    expect(step.action.state.reason).toBe('座位尚未坐满（还差 5 人）');
+    const step = hostTaskAction(model);
+    expect(step).toMatchObject({ key: 'assign-roles', label: '分配角色' });
+    if (step?.state.kind !== 'blocked') throw new Error('expected a blocked task action');
+    expect(step.state.reason).toBe('座位尚未坐满（还差 5 人）');
     // The panel caption renders the same player-facing reason; the
     // bot-mentioning command-failure copy must never reach it.
     const startAction = model.actions.find((action) => action.key === 'assign-roles');
@@ -817,10 +827,9 @@ describe('createUndercoverHostManagement task body', () => {
 
   it('offers the round start once the room is full, with its confirmation declared', () => {
     const { model } = buildFor(lobbyState(true));
-    const step = hostTaskBody(model);
-    if (step?.kind !== 'action' || step.action.state.kind !== 'ready')
-      throw new Error('expected a ready task action');
-    expect(step.action.confirmation).toEqual({
+    const step = hostTaskAction(model);
+    if (step?.state.kind !== 'ready') throw new Error('expected a ready task action');
+    expect(step.confirmation).toEqual({
       title: '分配角色？',
       body: '将为每位玩家分配词卡',
     });
@@ -830,19 +839,17 @@ describe('createUndercoverHostManagement task body', () => {
     const viewing = createViewingState();
     const blockedBuild = buildFor(viewing);
     expect(blockedBuild.model.pendingActionKeys).toEqual([]);
-    const blocked = hostTaskBody(blockedBuild.model);
-    expect(blocked).toMatchObject({ action: { key: 'start-game', label: '开始游戏' } });
-    if (blocked?.kind !== 'action' || blocked.action.state.kind !== 'blocked')
-      throw new Error('expected a blocked task action');
-    expect(blocked.action.state.reason).toBe('0/6 位玩家已查看词卡，等待剩余玩家');
+    const blocked = hostTaskAction(blockedBuild.model);
+    expect(blocked).toMatchObject({ key: 'start-game', label: '开始游戏' });
+    if (blocked?.state.kind !== 'blocked') throw new Error('expected a blocked task action');
+    expect(blocked.state.reason).toBe('0/6 位玩家已查看词卡，等待剩余玩家');
 
     const roundId = viewing.round!.roundId;
     let confirmed = dispatch(viewing, { type: 'undercover.role.viewed', roundId });
     expect(buildFor(confirmed).model.pendingActionKeys).toEqual(['start-game']);
     confirmed = dispatch(confirmed, { type: 'undercover.bots.markAllBotsViewed', roundId });
-    const ready = hostTaskBody(buildFor(confirmed).model);
-    if (ready?.kind !== 'action' || ready.action.state.kind !== 'ready')
-      throw new Error('expected a ready task action');
+    const ready = hostTaskAction(buildFor(confirmed).model);
+    if (ready?.state.kind !== 'ready') throw new Error('expected a ready task action');
   });
 
   it('opens the begin gate over the participant set, not the raw record count (B-4)', () => {
@@ -861,24 +868,22 @@ describe('createUndercoverHostManagement task body', () => {
       roster: { ...confirmed.roster, 5: null },
       round: { ...confirmed.round, confirmedSeats: [0, 1, 2, 3, 4] },
     };
-    const ready = hostTaskBody(buildFor(state).model);
-    if (ready?.kind !== 'action' || ready.action.state.kind !== 'ready')
-      throw new Error('expected a ready task action');
-    expect(ready).toMatchObject({ action: { key: 'start-game', label: '开始游戏' } });
+    const ready = hostTaskAction(buildFor(state).model);
+    if (ready?.state.kind !== 'ready') throw new Error('expected a ready task action');
+    expect(ready).toMatchObject({ key: 'start-game', label: '开始游戏' });
   });
 
-  it('offers review and a destructive restart after a completed round', () => {
+  it('closes a completed round on an available, destructive restart', () => {
     const { model } = buildFor(createEndedState());
     expect(model.task).toEqual({
-      kind: 'choice',
-      primaryKey: 'review',
-      secondaryKeys: ['restart'],
+      kind: 'moves',
+      moves: [{ actionKey: 'restart', standing: 'available' }],
     });
-    expect(model.actions.map((action) => action.key)).toEqual(['review', 'restart']);
+    expect(model.actions.map((action) => action.key)).toEqual(['restart']);
     const body = hostTaskBody(model);
-    if (body?.kind !== 'choice') throw new Error('expected a choice task body');
-    expect(hostChoiceActions(body).map((action) => action.label)).toEqual(['本局复盘', '重新开始']);
-    const [restart] = body.secondaries;
+    if (body?.kind !== 'moves') throw new Error('expected a moves task body');
+    expect(hostMoveActions(body).map((action) => action.label)).toEqual(['重新开始']);
+    const [restart] = hostMoveActions(body);
     if (restart?.state.kind !== 'ready') throw new Error('Expected enabled restart');
     expect(restart.confirmation).toEqual({
       title: '重新开始？',
@@ -886,12 +891,6 @@ describe('createUndercoverHostManagement task body', () => {
       tone: 'danger',
       confirmLabel: '重新开始',
     });
-  });
-
-  it('fails fast when an ended round reaches the host panel without its review', () => {
-    expect(() => buildFor(createEndedState(), null)).toThrow(
-      '[FAIL-FAST] Undercover ended host has no review entry',
-    );
   });
 });
 
@@ -1031,7 +1030,7 @@ describe('createUndercoverPlayerActions phase messages (PR-B G-1/G-7/G-9)', () =
     ).toBe(expected);
   });
 
-  it('offers the review to seats and spectators of a concluded round; the host uses the task card', () => {
+  it('offers the review lookup to everyone in the room of a concluded round, the host included', () => {
     const ended = createEndedState();
     const review = reviewEntryFor(ended);
     const reviewButton = {
@@ -1044,19 +1043,12 @@ describe('createUndercoverPlayerActions phase messages (PR-B G-1/G-7/G-9)', () =
     for (const viewer of [
       { userId: 'u1', isHost: false, seat: 2 },
       { userId: 'visitor', isHost: false, seat: null },
+      { userId: 'host', isHost: true, seat: 0 },
     ]) {
       expect(createUndercoverPlayerActions(idleControls, ended, viewer, review)).toMatchObject({
         actions: [reviewButton],
       });
     }
-    expect(
-      createUndercoverPlayerActions(
-        idleControls,
-        ended,
-        { userId: 'host', isHost: true, seat: 0 },
-        review,
-      ),
-    ).toMatchObject({ actions: [] });
   });
 
   it('fails fast when an ended round reaches the bottom panel without its review', () => {
@@ -1067,6 +1059,6 @@ describe('createUndercoverPlayerActions phase messages (PR-B G-1/G-7/G-9)', () =
         { userId: 'u1', isHost: false, seat: 2 },
         null,
       ),
-    ).toThrow('[FAIL-FAST] Undercover ended round has no review entry');
+    ).toThrow('Review entry missing in a phase that shows the review');
   });
 });

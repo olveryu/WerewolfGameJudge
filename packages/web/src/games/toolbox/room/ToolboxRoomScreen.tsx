@@ -21,6 +21,7 @@ import {
 import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import { buildGuideAction } from '@/features/room/model/roomGuideAction';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -81,17 +82,11 @@ function ToolboxRoomContent(
       phaseLabel="工具可用"
       directory={{
         main: [],
-        manual: [
-          {
-            key: 'guide',
-            label: '玩法',
-            category: 'resource',
-            icon: 'book-outline',
-            testID: TESTIDS.roomGuideButton('toolbox'),
-            opensDialog: true,
-            state: { kind: 'ready', onPress: () => setInformation('guide') },
-          },
-        ],
+        guide: buildGuideAction({
+          testID: TESTIDS.roomGuideButton('toolbox'),
+          onPress: () => setInformation('guide'),
+        }),
+        manual: [],
         openConfiguration: isPreparing ? null : () => setInformation('configuration'),
       }}
       content={{

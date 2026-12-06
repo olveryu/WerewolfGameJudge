@@ -52,6 +52,7 @@ import {
   HOST_ACTION_KEYS,
   HOST_FLOW_CONFIRM,
   hostActionTask,
+  hostMovesTask,
   projectViewingProgress,
   type RoomCommandFlight,
   seatShortageReason,
@@ -78,9 +79,9 @@ import type {
 import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatTap';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
+import { buildRoundRecordAction } from '@/features/room/model/roundRecordAction';
 import {
-  buildReviewHostAction,
-  buildViewerReviewBottomButtons,
+  buildRequiredReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 import { TESTIDS } from '@/testids';
@@ -407,6 +408,18 @@ export interface AvalonBottomActionsInput {
   readonly review: RoomReviewEntry | null;
   /** 提前刺杀选人模式（本地 UI 状态）：开启时底部区独占为座位盘点选提示 + 取消入口。 */
   readonly strikePickMode: boolean;
+  /** 对局记录：首条组队提案结算后才有公开记录（`hasSettledRecord`），共享层据此决定出不出现。 */
+  readonly history: AvalonRoundRecordInput;
+}
+
+export interface AvalonRoundRecordInput {
+  readonly hasSettledRecord: boolean;
+  readonly onPress: () => void;
+}
+
+/** 首条组队提案结算后，本局才有公开的对局记录。 */
+export function hasAvalonSettledRecord(state: AvalonState): boolean {
+  return state.roundHistory.some((round) => round.proposals.length > 0);
 }
 
 /**
@@ -416,7 +429,28 @@ export interface AvalonBottomActionsInput {
  * 夜晚步进走底部细进度行、公开阶段状态归摘要条、逐座状态归座位盘、
  * 一次性信息归弹窗。
  */
+/** The 对局记录 key: the record cell's action and the panel it opens (`useRoundRecordPanel`). */
+export const AVALON_HISTORY_KEY = 'history';
+
 function createAvalonPlayerActions(input: AvalonBottomActionsInput): RoomPlayerActionModel {
+  const model = createAvalonStepActions(input);
+  // 对局记录：局中/终局的对局信息，住查阅栏的记录位（用户 2026-12-05）。
+  return {
+    ...model,
+    actions: [
+      ...model.actions,
+      buildRoundRecordAction({
+        key: AVALON_HISTORY_KEY,
+        label: '对局记录',
+        testID: TESTIDS.avalonHistoryButton,
+        hasSettledRecord: input.history.hasSettledRecord,
+        onPress: input.history.onPress,
+      }),
+    ],
+  };
+}
+
+function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerActionModel {
   const { state } = input;
   const primary: RoomPlayerAction[] = [];
   const secondary: RoomPlayerAction[] = [];
@@ -441,6 +475,8 @@ function createAvalonPlayerActions(input: AvalonBottomActionsInput): RoomPlayerA
         key: 'viewRole',
         audience: 'participant',
         testID: TESTIDS.roomViewIdentityButton,
+        cellLabel: VIEW_IDENTITY_LABEL,
+        cellDetail: null,
         standing:
           isViewingStep &&
           input.effectiveSeat !== null &&
@@ -481,17 +517,6 @@ function createAvalonPlayerActions(input: AvalonBottomActionsInput): RoomPlayerA
   const vm = getAvalonViewModel(state, input.effectiveSeat);
   // 提前刺杀：刺客个人常驻动作（不属于房主管理），白天阶段与阶段主按钮并存。
   if (vm.canEarlyStrike) {
-    if (input.strikePickMode) {
-      // 选人模式独占行动区：行动区显示「选择中」并提供取消，点选由 Screen 的
-      // seatPickHandler 消费，选中后在行动区就地确认。
-      message = '请选择要提前刺杀的玩家。刺中梅林坏人直接获胜，刺错好人直接获胜';
-      return {
-        message,
-        progress: null,
-        actions: [...primary, ...secondary, ...ghost],
-        group: null,
-      };
-    }
     secondary.push({
       key: AVALON_EARLY_STRIKE_ACTION_KEY,
       label: '刺杀',
@@ -657,16 +682,19 @@ function createAvalonPlayerActions(input: AvalonBottomActionsInput): RoomPlayerA
       break;
     }
     case 'ended': {
-      // 终局结算只在本局复盘里；底部区只留复盘入口（玩家与观看者同款），
-      // 房主的复盘入口与再来一局 / 返回大厅并列在房主任务卡。
-      const { review } = input;
-      if (review === null) throw new Error('[FAIL-FAST] Avalon ended has no review entry');
-      secondary.push(...buildViewerReviewBottomButtons(review, input.viewer));
+      // 终局结算只在本局复盘里；复盘入口对所有人（房主在内）住查阅栏。
+      secondary.push(
+        buildRequiredReviewButton(input.review, { gameType: 'avalon', phase: 'ended' }),
+      );
       message = buildEndedWaitingMessage({ isEnded: true, viewer: input.viewer });
       break;
     }
     default:
       break;
+  }
+  // 提前刺杀选人中：行动区由共享层换成选人（取消／就地确认），这里只换状态文字。
+  if (vm.canEarlyStrike && input.strikePickMode) {
+    message = '请选择要提前刺杀的玩家。刺中梅林坏人直接获胜，刺错好人直接获胜';
   }
   return { message, progress: null, actions: [...primary, ...secondary, ...ghost], group: null };
 }
@@ -705,6 +733,7 @@ export interface AvalonRoomShellModelInput extends Omit<
   readonly onEarlyStrikePress: () => void;
   readonly review: RoomReviewEntry | null;
   readonly strikePickMode: boolean;
+  readonly history: AvalonRoundRecordInput;
   readonly releaseBot: () => void;
 }
 
@@ -718,8 +747,6 @@ export interface AvalonHostManagementInput {
   readonly flight: RoomCommandFlight;
   readonly controlledSeat: number | null;
   readonly releaseBot: () => void;
-  /** 本局复盘入口（平台 useRoomReview）：与底部按钮同一入口；终局前为 null。 */
-  readonly review: RoomReviewEntry | null;
   readonly onMusicSettings: () => void;
   readonly submit: (
     label: string,
@@ -739,9 +766,7 @@ function buildAvalonRestartAction(input: AvalonHostManagementInput): RoomHostAct
       title: '重新开始？',
       body:
         state.phase.kind === 'ended'
-          ? input.review?.isPending
-            ? '你尚未查看本局复盘。重新开始将保留座位和配置、清除本局，之后可能无法查看复盘；本局已结算，奖励不会撤销。'
-            : '保留座位和配置，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
+          ? '保留座位和配置，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
           : '保留座位和配置，清除本局并回到准备。本局中止，不结算完成奖励。',
       tone: 'danger',
       confirmLabel: '重新开始',
@@ -818,9 +843,7 @@ function createAvalonHostTools(input: AvalonHostManagementInput): RoomHostAction
 }
 
 function createAvalonEndedActions(input: AvalonHostManagementInput): RoomHostAction[] {
-  const { review } = input;
-  if (review === null) throw new Error('[FAIL-FAST] Avalon ended host has no review entry');
-  return [buildReviewHostAction(review), buildAvalonRestartAction(input)];
+  return [buildAvalonRestartAction(input)];
 }
 
 /** Assembles the Avalon host panel for the current phase. Host gating belongs to the shell factory. */
@@ -913,8 +936,8 @@ export function createAvalonHostManagement(
   }
   if (state.phase.kind === 'ended') {
     return applyLock({
-      task: { kind: 'choice', primaryKey: HOST_ACTION_KEYS.review, secondaryKeys: ['restart'] },
-      pendingActionKeys: input.review?.isPending ? [HOST_ACTION_KEYS.review] : [],
+      task: hostMovesTask([{ actionKey: 'restart', standing: 'available' }]),
+      pendingActionKeys: [],
       actions: createAvalonEndedActions(input),
     });
   }
@@ -971,6 +994,7 @@ export function createAvalonRoomShellModel(input: AvalonRoomShellModelInput): Ro
       onEarlyStrikePress: input.onEarlyStrikePress,
       review: input.review,
       strikePickMode: input.strikePickMode,
+      history: input.history,
     }),
     controlledSeat: createControlledSeatModel({
       controlledSeat: input.controlledSeat,

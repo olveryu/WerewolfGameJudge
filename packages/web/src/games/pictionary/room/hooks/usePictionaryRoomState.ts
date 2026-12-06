@@ -213,7 +213,6 @@ export function usePictionaryRoomState({
         state,
         flight: { isSubmitting, pendingActionKey },
         capabilities,
-        review: review.entry,
         startRound,
         restartRound,
       }),

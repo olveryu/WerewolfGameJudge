@@ -12,6 +12,7 @@ import {
   isBotSeat,
   type SecrethitlerCommand,
   type SecrethitlerState,
+  type SecrethitlerViewModel,
 } from '@game-judge/game-engine/games/secrethitler/public';
 
 import type { RoomProfileSelection } from '@/features/room/controllers/useRoomProfileController';
@@ -40,6 +41,7 @@ import {
   HOST_ACTION_KEYS,
   HOST_FLOW_CONFIRM,
   hostActionTask,
+  hostMovesTask,
   projectViewingProgress,
   type RoomCommandFlight,
   seatShortageReason,
@@ -53,13 +55,14 @@ import {
   buildLobbyHostStartMessage,
   buildViewIdentityButton,
   resolveViewIdentityAction,
+  VIEW_IDENTITY_LABEL,
 } from '@/features/room/model/RoomPlayerActions';
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatTap';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
+import { buildRoundRecordAction } from '@/features/room/model/roundRecordAction';
 import {
-  buildReviewHostAction,
-  buildViewerReviewBottomButtons,
+  buildRequiredReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 import { TESTIDS } from '@/testids';
@@ -70,6 +73,8 @@ import { getSecrethitlerNightStepLabel, secrethitlerInstruction } from './secret
 /** 为共享资料卡控件返回公开的席位身份。 */
 /** The phase action, which also leaves the president's seat selection. */
 const SECRETHITLER_GAME_ACTION_KEY = 'game-action';
+/** The 对局记录 key: the record cell's action and the panel it opens (`useRoundRecordPanel`). */
+export const SECRETHITLER_HISTORY_KEY = 'history';
 
 const getSecrethitlerProfileTarget = (
   state: SecrethitlerState,
@@ -166,6 +171,13 @@ export interface SecrethitlerRoomShellModelInput extends Omit<
   readonly nightMessage: string | null;
   readonly isSelecting: boolean;
   readonly isSubmitting: boolean;
+  /** 对局记录：首届政府结算后才有公开记录（`hasSettledRecord`），共享层据此决定出不出现。 */
+  readonly history: { readonly hasSettledRecord: boolean; readonly onPress: () => void };
+}
+
+/** 首届政府投票结算后，本局才有公开的对局记录。 */
+export function hasSecrethitlerSettledRecord(view: SecrethitlerViewModel): boolean {
+  return view.history.governments.some((government) => government.outcome !== 'pending');
 }
 
 export interface SecrethitlerHostManagementInput {
@@ -181,8 +193,6 @@ export interface SecrethitlerHostManagementInput {
     command: SecrethitlerCommand,
     options: { readonly actionKey: string | null },
   ) => Promise<boolean>;
-  /** 本局复盘入口；终局时必有。 */
-  readonly review: RoomReviewEntry | null;
   readonly onMusicSettings: () => void;
 }
 
@@ -263,16 +273,10 @@ export function createSecrethitlerHostManagement(
     };
   }
   if (state.phase.kind === 'ended') {
-    if (input.review === null)
-      throw new Error('[FAIL-FAST] Secrethitler ended without a review entry');
     return {
-      task: { kind: 'choice', primaryKey: HOST_ACTION_KEYS.review, secondaryKeys: ['restart'] },
-      pendingActionKeys: input.review.isPending ? [HOST_ACTION_KEYS.review] : [],
-      actions: [
-        buildReviewHostAction(input.review),
-        buildSecrethitlerRestartAction(input),
-        ...tools,
-      ],
+      task: hostMovesTask([{ actionKey: 'restart', standing: 'available' }]),
+      pendingActionKeys: [],
+      actions: [buildSecrethitlerRestartAction(input), ...tools],
     };
   }
   return {
@@ -290,9 +294,7 @@ function buildSecrethitlerRestartAction(input: SecrethitlerHostManagementInput):
       title: '重新开始？',
       body:
         state.phase.kind === 'ended'
-          ? input.review?.isPending
-            ? '你尚未查看本局复盘。重新开始将保留座位和配置、清除本局，之后可能无法查看复盘；本局已结算，奖励不会撤销。'
-            : '保留座位和配置，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
+          ? '保留座位和配置，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
           : '保留座位和配置，清除本局并回到准备。本局中止，不结算完成奖励。',
       tone: 'danger',
       confirmLabel: '重新开始',
@@ -382,7 +384,7 @@ export function createSecrethitlerRoomShellModel(
   const identityAction = resolveViewIdentityAction({
     isVisible:
       effectiveSeat !== null && state.phase.kind !== 'lobby' && state.phase.kind !== 'ended',
-    label: '查看身份',
+    label: VIEW_IDENTITY_LABEL,
     onPress: input.openIdentity,
   });
   const identityButton =
@@ -392,6 +394,8 @@ export function createSecrethitlerRoomShellModel(
           key: 'view-identity',
           audience: 'participant',
           testID: TESTIDS.roomViewIdentityButton,
+          cellLabel: VIEW_IDENTITY_LABEL,
+          cellDetail: null,
           isSubmitting: input.isSubmitting,
           standing:
             state.phase.kind === 'viewing' &&
@@ -401,7 +405,7 @@ export function createSecrethitlerRoomShellModel(
               : 'available',
         });
   const actionButton: RoomPlayerAction | null =
-    instruction.action === null || state.phase.kind === 'night' || input.isSelecting
+    instruction.action === null || state.phase.kind === 'night'
       ? null
       : {
           key: SECRETHITLER_GAME_ACTION_KEY,
@@ -440,6 +444,7 @@ export function createSecrethitlerRoomShellModel(
     }),
     playerActions: {
       // 底部按钮必须声明 audience（participant / host / anyone），壳工厂按 viewer 校验。
+      // 总统选人时座位直接可点、确认在行动区就地完成；这里只换状态文字。
       message: input.isSelecting
         ? selectionPrompt(state)
         : state.phase.kind === 'ended'
@@ -458,14 +463,27 @@ export function createSecrethitlerRoomShellModel(
             }
           : null,
       group: null,
-      // 本局复盘对玩家与观战开放（次级档）；房主从任务卡进入。
+      // 本局复盘对所有人（房主在内）住查阅栏。
       actions: [
         ...input.nightActions,
         ...(actionButton === null ? [] : [actionButton]),
         ...(identityButton === null ? [] : [identityButton]),
-        ...(input.review === null
-          ? []
-          : buildViewerReviewBottomButtons(input.review, input.viewer)),
+        ...(state.phase.kind === 'ended'
+          ? [
+              buildRequiredReviewButton(input.review, {
+                gameType: 'secrethitler',
+                phase: state.phase.kind,
+              }),
+            ]
+          : []),
+        // 对局记录：局中/终局的对局信息，住查阅栏的记录位（用户 2026-12-05）。
+        buildRoundRecordAction({
+          key: SECRETHITLER_HISTORY_KEY,
+          label: '对局记录',
+          testID: TESTIDS.secrethitlerHistoryButton,
+          hasSettledRecord: input.history.hasSettledRecord,
+          onPress: input.history.onPress,
+        }),
       ],
     },
     controlledSeat: createControlledSeatModel({

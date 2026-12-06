@@ -28,6 +28,7 @@ import {
   HOST_ACTION_KEYS,
   HOST_FLOW_CONFIRM,
   hostActionTask,
+  hostMovesTask,
   type RoomCommandFlight,
   seatShortageReason,
 } from '@/features/room/model/hostManagementActions';
@@ -39,10 +40,8 @@ import type { RoomProfileCardModel } from '@/features/room/model/RoomProfile';
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatTap';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
-import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import {
-  buildReviewHostAction,
-  buildViewerReviewBottomButtons,
+  buildRequiredReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 
@@ -140,14 +139,6 @@ export interface DrawGuessHostManagementInput {
     command: DrawGuessCommand,
     options: { readonly actionKey: string | null },
   ) => Promise<boolean>;
-  /** The shared review entry; present exactly once the game has ended. */
-  readonly review: RoomReviewEntry | null;
-}
-
-/** The review entry of an ended game; its absence there is a wiring error. */
-function requireEndedReview(review: RoomReviewEntry | null): RoomReviewEntry {
-  if (review === null) throw new Error('[FAIL-FAST] DrawGuess ended without a review entry');
-  return review;
 }
 
 /** Assembles the DrawGuess host panel for the current phase. Host gating belongs to the shell factory. */
@@ -214,14 +205,10 @@ export function createDrawGuessHostManagement(
   });
   if (state.phase.kind === 'ended') {
     return {
-      // 结束页是二选一：看复盘，或者重新开始。复盘在这些游戏里是可选查询，不列入待办键。
-      task: {
-        kind: 'choice',
-        primaryKey: HOST_ACTION_KEYS.review,
-        secondaryKeys: [HOST_ACTION_KEYS.restart],
-      },
+      // 结束页房主只剩「重新开始」（available，次键）；复盘是所有人查阅栏里的查阅键，不是房主任务（docs/room-action-zone-design.md A23）。
+      task: hostMovesTask([{ actionKey: HOST_ACTION_KEYS.restart, standing: 'available' }]),
       pendingActionKeys: [],
-      actions: [buildReviewHostAction(requireEndedReview(input.review)), restart],
+      actions: [restart],
     };
   }
   return {
@@ -231,14 +218,13 @@ export function createDrawGuessHostManagement(
   };
 }
 
-/** Ended: seats and spectators open the review from the bottom panel; the host from the task card. */
+/** Ended: every viewer, the host included, opens the review from the lookup bar (docs/room-action-zone-design.md A23). */
 function createDrawGuessPlayerActions(
   state: DrawGuessState,
   review: RoomReviewEntry | null,
-  viewer: RoomViewer,
 ): readonly RoomPlayerAction[] {
   return state.phase.kind === 'ended'
-    ? buildViewerReviewBottomButtons(requireEndedReview(review), viewer)
+    ? [buildRequiredReviewButton(review, { gameType: 'drawguess', phase: state.phase.kind })]
     : [];
 }
 
@@ -270,7 +256,7 @@ export function createDrawGuessRoomShellModel(input: DrawGuessRoomShellModelInpu
       // 进行中阶段是舞台内容：底部为空，结算等待由信息条的「结算」倒计时承载。
       message: buildLobbyHostStartMessage({ isLobby: input.isLobby, viewer: input.viewer }),
       progress: null,
-      actions: createDrawGuessPlayerActions(state, input.review, input.viewer),
+      actions: createDrawGuessPlayerActions(state, input.review),
       group: null,
     },
     controlledSeat: createControlledSeatModel({

@@ -50,11 +50,4 @@ describe('resolvePanelFlowCurrentStep', () => {
       'grantReview',
     );
   });
-
-  it('keeps a completed review complete when access is revoked and restored', () => {
-    const completed = { ...INFO_CONFIRMED, reviewCompleted: true };
-    expect(resolvePanelFlowCurrentStep(flow(GameStatus.Ended, completed, true))).toBeNull();
-    expect(resolvePanelFlowCurrentStep(flow(GameStatus.Ended, completed))).toBe('grantReview');
-    expect(resolvePanelFlowCurrentStep(flow(GameStatus.Ended, completed, true))).toBeNull();
-  });
 });

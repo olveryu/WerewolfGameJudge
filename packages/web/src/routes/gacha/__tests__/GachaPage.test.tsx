@@ -215,6 +215,18 @@ describe('GachaPage query states', () => {
 });
 
 describe('GachaPage pack runs', () => {
+  it('keeps the pool tabs held while a pack is being opened, after its request has ended', async () => {
+    setQuery(status, true);
+    render(page());
+
+    await userEvent.click(screen.getByRole('button', { name: '开 1 包' }));
+    await act(async () => request(0).resolve(opened('pack-1', 2)));
+
+    expect(await screen.findByTestId(TESTIDS.gachaPackReveal)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '重新读取', hidden: true })).toBeEnabled();
+    for (const tab of screen.getAllByRole('tab', { hidden: true })) expect(tab).toBeDisabled();
+  });
+
   it('requests the next pack only when 下一包 is pressed', async () => {
     setQuery(status, false);
     render(page());

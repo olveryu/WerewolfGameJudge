@@ -35,6 +35,7 @@ import type { RoomEntryController } from '@/features/room/controllers/useRoomEnt
 import { presentRoomCommandFailure } from '@/features/room/link/presentRoomCommandFailure';
 import { isSuccessfulRoomCommand } from '@/features/room/link/roomCommandResult';
 import { commandKeyPress } from '@/features/room/model/commandKeyPress';
+import { buildGuideAction } from '@/features/room/model/roomGuideAction';
 import { buildEndedWaitingMessage } from '@/features/room/model/RoomPlayerActions';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
@@ -141,17 +142,11 @@ function DrawGuessRoomContent({ entryController, ...props }: DrawGuessRoomConten
       }
       directory={{
         main: [],
-        manual: [
-          {
-            key: 'guide',
-            label: '玩法',
-            category: 'resource',
-            icon: 'book-outline',
-            testID: TESTIDS.roomGuideButton('drawguess'),
-            opensDialog: true,
-            state: { kind: 'ready', onPress: openGuide },
-          },
-        ],
+        guide: buildGuideAction({
+          testID: TESTIDS.roomGuideButton('drawguess'),
+          onPress: openGuide,
+        }),
+        manual: [],
         openConfiguration: isLobby ? null : openConfiguration,
       }}
       content={
