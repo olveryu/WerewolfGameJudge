@@ -650,3 +650,25 @@ describe('Decrypto reveal sequence invariant', () => {
     );
   });
 });
+
+describe('Decrypto state parser code numbers', () => {
+  it.each([5, 0, 1.5, '1'])('rejects %p as a code number with its path', (digit) => {
+    const { session } = startPreparedGame();
+    if (session.state.phase.kind !== 'playing') throw new Error('Expected gameplay');
+    const game = session.state.phase.game;
+    const persisted = JSON.parse(JSON.stringify(session.state)) as unknown;
+    const corrupted = {
+      ...(persisted as object),
+      phase: {
+        kind: 'playing',
+        game: {
+          ...game,
+          codes: { ...game.codes, blue: [game.codes.blue[0], game.codes.blue[1], digit] },
+        },
+      },
+    };
+    expect(() => parseDecryptoState(corrupted)).toThrow(
+      new Error('DecryptoState.phase.game.codes.blue[2] must be a code number'),
+    );
+  });
+});
