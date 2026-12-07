@@ -34,7 +34,14 @@ describe('TabList look', () => {
 
   it('places a scrolling underline tab bar in the panel tab row', () => {
     render(
-      <PanelDialog open title="公告" onClose={vi.fn()} footer={null}>
+      <PanelDialog
+        open
+        title="公告"
+        height="fit"
+        unsavedChanges={null}
+        onClose={vi.fn()}
+        footer={null}
+      >
         <Tabs value="a" onValueChange={vi.fn()}>
           <PanelDialogTabBar label="分类" variant="underline" layout="scroll" items={ITEMS} />
         </Tabs>
