@@ -171,7 +171,7 @@ E2E uses local Wrangler/D1 and a local web build. It validates the commit indepe
 
 - `quality`: `turbo run build typecheck knip` checks generated types, root/Worker TypeScript (including Worker tests), `game-engine` build and Knip; followed by agent adapter drift.
 - `lint`: ESLint, Stylelint and Prettier.
-- `links`: lychee checks repository-local links, images and heading anchors in every Markdown file (`lychee.toml`); external URLs are not checked.
+- `links`: lychee checks repository-local links, images and heading anchors in every Markdown file outside `docs/archive/` (`lychee.toml`); external URLs are not checked.
 - `test-root`: root (contracts and script tests), game-engine and web Vitest suites.
 - `test-api-worker`: Worker integration tests, after `quality` and `lint`; runs in parallel with `test-root` rather than behind it (independent suites, both enforced by `ci-gate`).
 - `catalogues`: generates the player-flow catalogue candidates and their differences from the reviewed baselines (`docs/catalogues/README.md`).
