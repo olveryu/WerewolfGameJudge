@@ -394,7 +394,7 @@ appTest.describe('Visual — signed-in pages', () => {
     await boardPicker.waitForReady();
     await expect(page.getByTestId(TESTIDS.panelSubpageBack)).toBeFocused();
     await movePointerOffSheet(page);
-    await expectPage(page, 'werewolf-room-settings-board-picker');
+    await expectPage(page, 'werewolf-room-settings-board-picker', { avatars: true });
   });
 
   // A pushed step's own tabs sit in its tab row under its title, outside the scrolling body.
@@ -411,7 +411,7 @@ appTest.describe('Visual — signed-in pages', () => {
     await expect(page.getByTestId(TESTIDS.panelSubpageBack)).toBeFocused();
     await expect(page.getByTestId(TESTIDS.gameConfigSubmit('toolbox-identity'))).toHaveText('完成');
     await movePointerOffSheet(page);
-    await expectPage(page, 'toolbox-room-settings-identity-setup');
+    await expectPage(page, 'toolbox-room-settings-identity-setup', { avatars: true });
   });
 
   // A draft written deep in a half-screen panel holds its close like a form's: 放弃修改？
@@ -425,7 +425,7 @@ appTest.describe('Visual — signed-in pages', () => {
     const alert = page.getByTestId(TESTIDS.alertModal);
     await expect(alert.getByTestId(TESTIDS.alertTitle)).toHaveText('放弃修改？');
     await movePointerOffSheet(page);
-    await expectPage(page, 'home-feedback-discard-confirm');
+    await expectPage(page, 'home-feedback-discard-confirm', { avatars: true });
   });
 });
 
