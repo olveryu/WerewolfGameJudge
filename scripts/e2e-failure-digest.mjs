@@ -19,7 +19,7 @@
  * result never CREATES a PR comment — it only updates an existing one.
  *
  * Unit-test results (--test-results <dir> with vitest JSON files named
- * test-results-{root,engine,api}-<shard>.json) join the same digest: their
+ * test-results-{root,engine,web,api}-<shard>.json) join the same digest: their
  * failures are listed in their own section. The parser reads vitest's JSON
  * reporter shape (testResults -> assertionResults).
  *
@@ -195,8 +195,8 @@ function relativizeTestPath(name) {
 
 /**
  * Parse one vitest JSON results file into unit-failure entries:
- * [{ source, specFile, fullTitle, errorMessage }]. Both runners emit the
- * same shape (testResults -> assertionResults). A suite that failed to run
+ * [{ source, specFile, fullTitle, errorMessage }] (vitest's JSON reporter
+ * shape: testResults -> assertionResults). A suite that failed to run
  * (status failed, no failed assertion) yields one entry of its own. Unit
  * tests have no retries, so these entries are always the "failure" caliber.
  */

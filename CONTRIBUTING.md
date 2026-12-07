@@ -34,18 +34,17 @@ commit message 会被 `commitlint` 自动校验。
 
 ## Pull Request
 
-1. 确保 CI 全部通过（`quality` 与 `ci-gate` 为绿）
+1. 确保 CI 的 `ci-gate` 通过（它汇总全部必需检查）
 2. PR 标题遵循 Conventional Commits 格式
 3. 简要描述变更内容和动机
 
 ## 测试门禁 | Test Gates
 
-提交前请确认以下约束：
+以下约束由 contract 测试强制执行，规则以测试为准：
 
-- 所有 board UI tests 禁止 `.skip`（All board UI tests forbid `.skip`）
-- `assertCoverage([...])` 必须使用字面量数组（Must use literal arrays）
-- Contract tests 强制 schema/resolver/nightStep 三层对齐（Enforce alignment）
-- Night-1-only 红线检测：禁止跨夜状态（No cross-night state）
+- 每个狼人杀预设板子恰好对应一个 board UI 测试，且禁止 `.skip` / `.only`：`packages/web/src/games/werewolf/room/__tests__/contracts/boardUICoverage.contract.test.ts`
+- 角色只在自己的角色文件里定义，夜间步骤逐个声明：`packages/game-engine/src/games/werewolf/roles/__tests__/roleOwnership.contract.test.ts`、`roleSteps.contract.test.ts`
+- 只覆盖首夜：第二夜起才行动的角色不得声明 `nightSteps`：`packages/game-engine/src/games/werewolf/domain/models/__tests__/Template.contract.test.ts`
 
 ## Reporting Issues
 

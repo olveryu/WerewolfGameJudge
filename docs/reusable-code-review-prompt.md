@@ -57,6 +57,6 @@ This document captures reusable "general code review + optimization" prompts, su
 
 ## Usage Tips
 
-- Fill in the actual stack for `{语言/框架}`, e.g.: `TypeScript + React Native + Supabase`.
+- Fill in the actual stack for `{语言/框架}`, e.g.: `TypeScript + React + Cloudflare Workers`.
 - For large codebases, paste module by module (e.g., `services`, `screens`, `game-engine`).
 - If you only want "find bugs, no refactoring", remove sections 3 and 6.
