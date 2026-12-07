@@ -66,7 +66,6 @@ type RoomShellContent =
       readonly statusNotices?: readonly RoomStatusNotice[];
       readonly informationLayout?: 'fixed' | 'scroll-with-seats';
       readonly beforeSeatBoard: ReactElement;
-      readonly afterSeatBoard: ReactElement | null;
     }
   | { readonly kind: 'workspace'; readonly element: ReactElement }
   /**
@@ -356,7 +355,7 @@ export function RoomShell({
                 {content.beforeSeatBoard}
               </div>
               <div className="room-board-scroll">
-                <RoomSeatBoard model={model.seats} header={null} footer={content.afterSeatBoard} />
+                <RoomSeatBoard model={model.seats} />
               </div>
             </div>
           ) : content.kind === 'stage' ? (

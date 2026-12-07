@@ -194,7 +194,7 @@ function BenchSeatBoard({ searchParams }: { searchParams: URLSearchParams }) {
     <main className="bench-page">
       <KeyGroupProvider group={keys}>
         <Suspense fallback={null}>
-          <RoomSeatBoard model={model} header={null} footer={null} />
+          <RoomSeatBoard model={model} />
         </Suspense>
       </KeyGroupProvider>
     </main>

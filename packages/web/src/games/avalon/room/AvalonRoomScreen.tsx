@@ -349,7 +349,6 @@ function AvalonRoomContent(
           ? {
               kind: 'seats',
               contextHeader: null,
-              afterSeatBoard: null,
               beforeSeatBoard: gameConfiguration,
             }
           : {
@@ -358,7 +357,6 @@ function AvalonRoomContent(
               contextHeader: null,
               informationLayout: historySummary !== null ? 'scroll-with-seats' : 'fixed',
               beforeSeatBoard: <>{isPreGame && gameConfiguration}</>,
-              afterSeatBoard: null,
             }
       }
       leadingExtraActions={

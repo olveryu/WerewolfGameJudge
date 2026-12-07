@@ -231,7 +231,6 @@ describe('RoomShell stage content', () => {
             footnote: null,
           },
           beforeSeatBoard: <p>座位说明</p>,
-          afterSeatBoard: null,
         }}
         leadingExtraActions={null}
         trailingExtraActions={null}
@@ -337,7 +336,6 @@ describe('RoomShell stage content', () => {
             contextHeader: null,
             boardStatus: testCase.boardStatus,
             beforeSeatBoard: <p>座位说明</p>,
-            afterSeatBoard: null,
           }}
           phaseLabel="白天"
           {...(testCase.lobbyAction === undefined ? {} : { lobbyAction: testCase.lobbyAction })}
@@ -363,7 +361,6 @@ describe('RoomShell stage content', () => {
           kind: 'seats',
           contextHeader: null,
           beforeSeatBoard: <p>座位说明</p>,
-          afterSeatBoard: null,
         }}
         leadingExtraActions={null}
         trailingExtraActions={null}
@@ -388,7 +385,6 @@ describe('RoomShell stage content', () => {
           kind: 'seats',
           contextHeader: null,
           beforeSeatBoard: <p>座位说明</p>,
-          afterSeatBoard: null,
         }}
         leadingExtraActions={null}
         trailingExtraActions={null}
@@ -453,7 +449,6 @@ describe('RoomShell stage content', () => {
           kind: 'seats',
           contextHeader: null,
           beforeSeatBoard: <p>角色配置</p>,
-          afterSeatBoard: null,
         }}
         phaseLabel="待开局"
         lobbyAction={{ label: '分配角色', occupiedSeats }}
@@ -503,7 +498,6 @@ describe('RoomShell stage content', () => {
           kind: 'seats',
           contextHeader: null,
           beforeSeatBoard: <p>角色配置</p>,
-          afterSeatBoard: null,
         }}
         lobbyAction={isLobby ? { label: '分配角色', occupiedSeats: 2 } : null}
         directory={directoryFor(isLobby)}
@@ -568,7 +562,6 @@ describe('RoomShell stage content', () => {
           kind: 'seats',
           contextHeader: null,
           beforeSeatBoard: <></>,
-          afterSeatBoard: null,
         }}
         isActionZoneHidden={isAudioPlaying}
         leadingExtraActions={null}
@@ -614,7 +607,6 @@ describe('RoomShell stage content', () => {
             kind: 'seats',
             contextHeader: null,
             beforeSeatBoard: <></>,
-            afterSeatBoard: null,
           }}
           leadingExtraActions={null}
           trailingExtraActions={null}

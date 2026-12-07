@@ -127,7 +127,6 @@ function SpotmatchRoomContent(
           ? {
               kind: 'seats',
               contextHeader: null,
-              afterSeatBoard: null,
               beforeSeatBoard: (
                 <RoomGameSummary
                   title="一眼成对"

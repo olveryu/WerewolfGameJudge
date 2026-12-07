@@ -1,7 +1,7 @@
 /** Paged seat board used by every game room; a page holds 12 rows. */
 import './RoomSeatBoard.css';
 
-import { memo, type ReactNode, Suspense, useRef, useState, useSyncExternalStore } from 'react';
+import { memo, Suspense, useRef, useState, useSyncExternalStore } from 'react';
 
 import { IconButton } from '@/components/IconButton';
 import { useGroupHold } from '@/components/keyGroup';
@@ -84,15 +84,7 @@ function SeatPagination({
   );
 }
 
-function RoomSeatBoardComponent({
-  model,
-  header,
-  footer,
-}: {
-  readonly model: RoomSeatBoardModel;
-  readonly header: ReactNode;
-  readonly footer: ReactNode;
-}) {
+function RoomSeatBoardComponent({ model }: { readonly model: RoomSeatBoardModel }) {
   const columns = getSeatGridColumns(useViewportWidth());
   const seatsPerPage = columns * ROWS_PER_PAGE;
   // A room command in flight dims the board too: the room's work, read from its group.
@@ -128,7 +120,6 @@ function RoomSeatBoardComponent({
 
   return (
     <>
-      {header}
       {pageCount > 1 && (
         <SeatPagination page={page} pageCount={pageCount} onPageChange={goToPage} />
       )}
@@ -156,7 +147,6 @@ function RoomSeatBoardComponent({
           </div>
         )}
       </div>
-      {footer}
     </>
   );
 }

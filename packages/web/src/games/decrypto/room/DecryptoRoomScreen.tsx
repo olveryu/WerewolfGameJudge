@@ -111,7 +111,6 @@ function DecryptoRoomContent(
           ? {
               kind: 'seats',
               contextHeader: null,
-              afterSeatBoard: null,
               beforeSeatBoard: (
                 <RoomGameSummary
                   title="解码战"

@@ -158,7 +158,6 @@ function SecrethitlerRoomContent(
         contextHeader: null,
         informationLayout: showHistory ? 'scroll-with-seats' : 'fixed',
         beforeSeatBoard: <>{isPreGame && <SecrethitlerBoardInfo state={screen.state} />}</>,
-        afterSeatBoard: null,
       }}
       leadingExtraActions={
         screen.isHost && screen.state.phase.kind === 'night' ? (

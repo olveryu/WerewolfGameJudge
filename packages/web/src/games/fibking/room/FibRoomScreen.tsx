@@ -113,7 +113,6 @@ function FibRoomContent(
       content={{
         kind: 'seats',
         contextHeader: null,
-        afterSeatBoard: null,
         beforeSeatBoard: (
           <FibRoomSummary
             phase={screen.phase}

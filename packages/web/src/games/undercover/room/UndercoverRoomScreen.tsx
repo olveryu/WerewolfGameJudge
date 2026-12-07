@@ -170,7 +170,6 @@ function UndercoverRoomContent(
                 footnote: null,
               }
             : null,
-        afterSeatBoard: null,
         beforeSeatBoard: (
           <>
             {isPreGame && (

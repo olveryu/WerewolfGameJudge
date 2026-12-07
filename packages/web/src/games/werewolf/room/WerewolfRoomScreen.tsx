@@ -282,7 +282,6 @@ function WerewolfRoomContent(
             )}
           </>
         ),
-        afterSeatBoard: null,
       }}
       leadingExtraActions={
         isHost &&

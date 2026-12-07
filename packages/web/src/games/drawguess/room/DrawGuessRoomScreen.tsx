@@ -156,7 +156,6 @@ function DrawGuessRoomContent({ entryController, ...props }: DrawGuessRoomConten
           ? {
               kind: 'seats',
               contextHeader: null,
-              afterSeatBoard: null,
               beforeSeatBoard: (
                 <RoomGameSummary
                   title="你画我猜"

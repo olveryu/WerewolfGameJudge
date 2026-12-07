@@ -98,7 +98,6 @@ function StoryRelayRoomContent(
           ? {
               kind: 'seats',
               contextHeader: null,
-              afterSeatBoard: null,
               beforeSeatBoard: (
                 <RoomGameSummary
                   title="轮流讲故事"
