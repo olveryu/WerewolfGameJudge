@@ -106,7 +106,6 @@ function FibRoomContent(
         openConfiguration: hasStarted ? () => setInformation('configuration') : null,
       }}
       leadingExtraActions={null}
-      trailingExtraActions={null}
       profileDetailsRenderer={(userId, onGamesPlayedChange) => (
         <FibStatsPanel userId={userId} onGamesPlayedChange={onGamesPlayedChange} />
       )}

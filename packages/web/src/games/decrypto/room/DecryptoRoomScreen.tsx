@@ -146,7 +146,6 @@ function DecryptoRoomContent(
             : { kind: 'workspace', element: <DecryptoStage screen={screen} /> }
       }
       leadingExtraActions={null}
-      trailingExtraActions={null}
       profileDetailsRenderer={(userId, onGamesPlayedChange) => (
         <DecryptoStatsPanel userId={userId} onGamesPlayedChange={onGamesPlayedChange} />
       )}

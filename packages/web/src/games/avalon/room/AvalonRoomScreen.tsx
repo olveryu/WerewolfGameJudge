@@ -372,7 +372,6 @@ function AvalonRoomContent(
           />
         ) : null
       }
-      trailingExtraActions={null}
       profileDetailsRenderer={(userId, onGamesPlayedChange) => (
         <AvalonStatsPanel userId={userId} onGamesPlayedChange={onGamesPlayedChange} />
       )}

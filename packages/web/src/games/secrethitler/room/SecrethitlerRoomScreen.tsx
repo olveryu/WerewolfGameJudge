@@ -164,7 +164,6 @@ function SecrethitlerRoomContent(
           <RoomBgmToggle bgm={screen.bgm} />
         ) : null
       }
-      trailingExtraActions={null}
       profileDetailsRenderer={(userId, onGamesPlayedChange) => (
         <SecrethitlerStatsPanel userId={userId} onGamesPlayedChange={onGamesPlayedChange} />
       )}

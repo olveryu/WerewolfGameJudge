@@ -169,7 +169,6 @@ export function RoomShell({
   model,
   content,
   leadingExtraActions,
-  trailingExtraActions,
   directory,
   isActionZoneHidden = false,
   zoneInteraction = null,
@@ -183,7 +182,6 @@ export function RoomShell({
   readonly model: RoomShellModel;
   readonly content: RoomShellContent;
   readonly leadingExtraActions: ReactNode;
-  readonly trailingExtraActions: ReactNode;
   readonly directory: RoomMenuDirectory;
   /** Narration plays: the action zone is not shown; the menu stays. */
   readonly isActionZoneHidden?: boolean;
@@ -297,7 +295,6 @@ export function RoomShell({
           </div>
           <RoomTitle model={model} />
           <div className="room-header-side" data-side="trailing">
-            {trailingExtraActions}
             {!isRoomMenuEmpty(menu) && (
               <Button
                 variant="outline"

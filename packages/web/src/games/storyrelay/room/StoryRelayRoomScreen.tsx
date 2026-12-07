@@ -111,7 +111,6 @@ function StoryRelayRoomContent(
             : { kind: 'workspace', element: stage }
       }
       leadingExtraActions={null}
-      trailingExtraActions={null}
       profileDetailsRenderer={(userId, onGamesPlayedChange) => (
         <StoryRelayStatsPanel userId={userId} onGamesPlayedChange={onGamesPlayedChange} />
       )}

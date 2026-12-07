@@ -102,7 +102,6 @@ function PictionaryRoomContent({ entryController, ...props }: PictionaryRoomCont
             : { kind: 'workspace', element: stage }
       }
       leadingExtraActions={null}
-      trailingExtraActions={null}
       profileDetailsRenderer={(userId, onGamesPlayedChange) => (
         <PictionaryStatsPanel userId={userId} onGamesPlayedChange={onGamesPlayedChange} />
       )}

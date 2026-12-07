@@ -295,7 +295,6 @@ function WerewolfRoomContent(
           />
         )
       }
-      trailingExtraActions={null}
       profileDetailsRenderer={renderProfileDetails}
       gameOverlays={
         <>

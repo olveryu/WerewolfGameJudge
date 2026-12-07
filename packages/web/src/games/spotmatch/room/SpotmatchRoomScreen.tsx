@@ -183,7 +183,6 @@ function SpotmatchRoomContent(
               }
       }
       leadingExtraActions={null}
-      trailingExtraActions={null}
       profileDetailsRenderer={(userId, onGamesPlayedChange) => (
         <SpotmatchStatsPanel userId={userId} onGamesPlayedChange={onGamesPlayedChange} />
       )}

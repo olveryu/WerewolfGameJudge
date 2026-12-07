@@ -1268,9 +1268,9 @@ Capabilities 同时控制可见性和执行入口。一个 capability 如果计�
 
 `RoomShell` 可以接受清晰的 slot：
 
+- `contextHeader`：状态条与座位表上方的本游戏上下文行。
 - `beforeSeatBoard`：游戏摘要或规则入口。
-- `identityModal`：本游戏身份内容。
-- `extraHeaderActions`：确实没有共享语义的操作。
+- `leadingExtraActions`：顶栏返回键旁、确实没有共享语义的操作。
 - `gameOverlays`：choose-card、nomination 等不属于 shared modal 的游戏弹窗，以及 `useRoomReview().overlay`（复盘弹窗 / 导出舞台 / 分享进度）。
 
 Slot 不能重新渲染 header、seat board、bottom panel 或 shared modal；座位盘下方没有 slot。
