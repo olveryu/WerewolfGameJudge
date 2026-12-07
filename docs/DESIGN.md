@@ -436,7 +436,9 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
 
 ## 按键
 
-Every press on a page is drawn by the shared key family; the page never restarts a key skin.
+Every press on a page is drawn by the shared key family; the page never restarts a key skin. The
+head of a fold is the one press outside the family: it is the native `summary` that only
+`Disclosure` renders (see **Folding** above).
 
 - **Actions** are `Button` (variants and the one-primary rule above); a link drawn as a key is
   `ButtonLink`; an icon-only key is `IconButton` (`active` for a toggled state), and an icon-only
