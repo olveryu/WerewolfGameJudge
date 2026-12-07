@@ -527,6 +527,14 @@ appTest.describe('Visual — signed-in pages', () => {
     await expectPage(page, 'werewolf-room-settings-board-picker', { avatars: true });
   });
 
+  appTest('toolbox room before the tools start', async ({ app }) => {
+    const { page } = app;
+    await page.getByTestId(TESTIDS.homeCreateOption('toolbox')).click();
+    await page.getByTestId(TESTIDS.gameConfigSubmit('toolbox')).click();
+    await new RoomPage(page).waitForReady('host');
+    await expectPage(page, 'toolbox-room-lobby', { avatars: true });
+  });
+
   // A pushed step's own tabs sit in its tab row under its title, outside the scrolling body.
   appTest('toolbox room settings with the identity setup pushed', async ({ app }) => {
     const { page } = app;
