@@ -134,12 +134,12 @@ This app takes over the whole job: dealing identities, advancing phases, calling
 
 ## ✨ Platform Features
 
-|                                 |                                                                                                                                                                                                                                                    |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 📱 **Real-time sync**           | Join with a 4-digit room code; WebSocket pushes game state in real time, actions sync in under a second                                                                                                                                            |
-| 🔌 **Auto-recovery**            | Game state persists in Cloudflare Durable Objects (edge SQLite); reconnecting restores the latest state with zero progress lost                                                                                                                    |
-| 🎰 **Card packs & progression** | Every game earns XP and 1 card pack of 5 cards; collect **1094 items** — avatars, frames, seat flairs, name styles, pets, seat animations — across 5 rarity tiers (Common → Mythic), with at least 1 Rare or better in every pack; uncapped levels |
-| 🌐 **Cross-platform**           | Phone browser · WeChat Mini Program (web-view), all in the same room                                                                                                                                                                               |
+|                                 |                                                                                                                                                                                                                                                      |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 📱 **Real-time sync**           | Join with a 4-digit room code; WebSocket pushes game state in real time, actions sync in under a second                                                                                                                                              |
+| 🔌 **Auto-recovery**            | Game state persists in Cloudflare Durable Objects (edge SQLite); reconnecting restores the latest state with zero progress lost                                                                                                                      |
+| 🎰 **Card packs & progression** | Every game earns XP and 1 card pack of 5 cards; collect **1,000+ items** — avatars, frames, seat flairs, name styles, pets, seat animations — across 5 rarity tiers (Common → Mythic), with at least 1 Rare or better in every pack; uncapped levels |
+| 🌐 **Cross-platform**           | Phone browser · WeChat Mini Program (web-view), all in the same room                                                                                                                                                                                 |
 
 ---
 
