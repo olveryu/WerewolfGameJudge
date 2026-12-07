@@ -925,8 +925,8 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
         run: |
           jq -r 'to_entries[] | "\(.key)=\(.value.result)"' <<<"$NEEDS"
-          if jq -e 'any(.[]; .result != "success")' <<<"$NEEDS" >/dev/null; then
+          jq -e 'length > 0 and all(.[]; .result == "success")' <<<"$NEEDS" >/dev/null || {
             echo "::error::ci-gate: at least one required job did not succeed"
             exit 1
-          fi
+          }
           echo "ci-gate: all required jobs succeeded"
