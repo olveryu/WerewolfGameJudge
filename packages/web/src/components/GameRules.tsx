@@ -49,8 +49,9 @@ export interface RuleSection {
 
 /**
  * One stage of the round: an icon, a short name and a shorter note. The note is written as its
- * phrases: a narrow cell wraps between phrases, never inside one (CJK text otherwise breaks between
- * any two characters).
+ * phrases, each kept whole on its line, so a narrow cell wraps between phrases rather than between
+ * any two characters (CJK text breaks anywhere otherwise). A phrase wider than the cell would still
+ * break inside, so `defineGameRules` caps each phrase at `FLOW_PHRASE_MAX_EM`.
  */
 export interface FlowNode {
   readonly icon: IoniconName;
@@ -104,6 +105,29 @@ export interface GameRulesDoc {
 /** Where the rules are read: their own page (with the cover) or a room's dialog (without). */
 export type GameRulesPlacement = 'page' | 'room';
 
+/**
+ * The widest a flow note phrase may be, in caption ems. The narrowest placement is the room's rules
+ * dialog at a 390px viewport: a stage cell there is 57px wide with tight side paddings of 4px, so
+ * its note line holds 49px, four 12px CJK characters (measured on the e2e/visual baseline
+ * werewolf-room-rules-quickstart).
+ */
+const FLOW_PHRASE_MAX_EM = 4;
+/** A CJK character or full-width mark: one em. */
+const FULL_WIDTH_CHARACTER = /[\p{Script=Han}\u3000-\u303f\uff00-\uffef]/u;
+/**
+ * Any other character (a digit, Latin, a space), in tenths of an em: an upper bound of its width in
+ * the sans face. Widths add up in tenths so the sum stays exact.
+ */
+const NARROW_CHARACTER_TENTHS = 6;
+
+function phraseEm(phrase: string): number {
+  let tenths = 0;
+  for (const character of phrase) {
+    tenths += FULL_WIDTH_CHARACTER.test(character) ? 10 : NARROW_CHARACTER_TENTHS;
+  }
+  return tenths / 10;
+}
+
 function fail(gameType: GameType, problem: string): never {
   throw new Error(`[FAIL-FAST] game rules of ${gameType}: ${problem}`);
 }
@@ -119,8 +143,8 @@ function requireText(gameType: GameType, what: string, text: string): void {
 
 /**
  * Checks a game's rules where they are declared (module load), so a broken doc stops the build and
- * every test that imports it: every text the layout draws is non-empty, and the keys it renders by
- * are unique.
+ * every test that imports it: every text the layout draws is non-empty, the keys it renders by are
+ * unique, and every flow note phrase fits a stage cell.
  */
 export function defineGameRules<const Doc extends GameRulesDoc>(doc: Doc): Doc {
   const { gameType } = doc;
@@ -161,7 +185,16 @@ export function defineGameRules<const Doc extends GameRulesDoc>(doc: Doc): Doc {
     const { flow, perspectives } = doc.quickStart;
     for (const node of flow.nodes) {
       text('flow stage title', node.title);
-      for (const phrase of node.note) text(`note phrase of flow stage 「${node.title}」`, phrase);
+      for (const phrase of node.note) {
+        text(`note phrase of flow stage 「${node.title}」`, phrase);
+        const em = phraseEm(phrase);
+        if (em > FLOW_PHRASE_MAX_EM) {
+          fail(
+            gameType,
+            `note phrase 「${phrase}」 of flow stage 「${node.title}」 is ${em}em, wider than a stage cell (${FLOW_PHRASE_MAX_EM}em); split it into phrases`,
+          );
+        }
+      }
       requireUnique(gameType, `note phrase of flow stage 「${node.title}」`, node.note);
     }
     requireUnique(

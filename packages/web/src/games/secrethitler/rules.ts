@@ -32,7 +32,7 @@ export const SECRETHITLER_RULES = defineGameRules({
         { icon: 'moon-outline', title: '首夜', note: ['按阵营', '认人'] },
         { icon: 'checkbox-outline', title: '选举', note: ['总统', '提名总理'] },
         { icon: 'document-text-outline', title: '立法', note: ['弃一张', '施行一张'] },
-        { icon: 'flash-outline', title: '权力', note: ['法西斯政策', '给权'] },
+        { icon: 'flash-outline', title: '权力', note: ['法西斯', '政策给权'] },
       ],
       loopFrom: 1,
       loop: '直到一方达成目标；连续 3 次选举失败自动施行顶牌',

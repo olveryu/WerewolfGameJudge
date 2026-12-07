@@ -370,7 +370,9 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
 - See [按键](#按键) for which key draws which press and where a native `<button>` is allowed.
 - **Folding.** Content folded behind a label is `Disclosure` (`components/Disclosure.tsx`), the only
   file that renders the native `details`/`summary` (`react/forbid-elements` in `eslint.config.mjs`);
-  the element owns the open state, the keyboard and the find-in-page reveal. Its variant follows
+  the element owns the keyboard and the find-in-page reveal, and the open state unless the call
+  site keeps it (`open` with `onOpenChange` on the header variant) because it must outlive the fold
+  (cards unmounted by a tab switch or a closed sheet). Its variant follows
   where the fold sits: `ruled` for a run of folds in reading content (marker before the label, an
   optional gist, a tone bar for a side or a warning); `panel` for a fold in a panel or a game stage
   (展开/收起 right after the label, an optional tail keeps the folded text's last lines while
@@ -378,10 +380,12 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
   head, the head given the open state); `plain` for a dense workspace or a form section (the
   platform marker). Folds where only one may be open at a time share a native exclusive group
   (`name` on the header variant). A call site frames or places a fold from its own wrapper element
-  and never styles the fold's classes.
+  and never styles the fold's classes; a wrapper that follows the open state reads the native
+  attribute (`:has(> [open])`) or the state it keeps itself.
 - A key that keeps its own expand state (`aria-expanded`) is forbidden outside the
   `EXPAND_STATE_OWNERS` registry in `eslint.config.mjs` (`react/forbid-dom-props`,
-  `react/forbid-component-props`), each entry with its reason. Two kinds belong there: a popup
+  `react/forbid-component-props`), each entry naming the one shared key of its file allowed to
+  carry it and the reason. Two kinds belong there: a popup
   trigger (it opens a sheet or a dialog, nothing folds), and a structural exception, where the
   native pair cannot express the fold: the head row carries other interactive controls (a summary
   holds no interactive content), or the content cannot sit inside the element that would be the
@@ -390,7 +394,9 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
   load with the game id), drawn by `GameRules`: a 快速上手 tab (goal, the four-stage loop, identity
   cards) and a 完整规则 tab, plus 本局 for a room's live configuration; the route page
   (`createRulesGuideScreen`) shows the cover, the room dialog does not. A game without rounds or a
-  winner (the toolbox) has no 快速上手. Numbers in rules copy come from engine constants.
+  winner (the toolbox) has no 快速上手. Numbers in rules copy come from engine constants. A loop
+  stage's note is written as its phrases, each at most four CJK characters wide (a stage cell in
+  the room dialog at 390px), which `defineGameRules` checks; the cell wraps only between phrases.
 - **Density.** A dense workspace sets `--density: compact` on its root (the admin console does;
   `tokens.css` declares the default `regular`). Button, IconButton, Tabs/SegmentedChoice,
   TextField and Chip answer through `@container style(--density: compact)`: keys md 36px, sm 32px,

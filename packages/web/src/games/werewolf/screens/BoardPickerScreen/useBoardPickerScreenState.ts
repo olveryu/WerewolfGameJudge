@@ -6,6 +6,7 @@
 import {
   Faction,
   PRESET_TEMPLATES,
+  type PresetName,
   type RoleId,
   TemplateCategory,
 } from '@game-judge/game-engine/games/werewolf/public';
@@ -41,11 +42,31 @@ const FILTER_GROUPS: readonly FilterGroup[] = (() => {
   });
 })();
 
+function setMembership<T>(set: ReadonlySet<T>, member: T, isMember: boolean): ReadonlySet<T> {
+  const next = new Set(set);
+  if (isMember) next.add(member);
+  else next.delete(member);
+  return next;
+}
+
 function toggleSetMember<T>(set: ReadonlySet<T>, member: T): ReadonlySet<T> {
   const next = new Set(set);
   if (next.has(member)) next.delete(member);
   else next.add(member);
   return next;
+}
+
+/**
+ * The one open board of a list after the reader opens or closes `name`: opening a card closes the
+ * card open before; closing a card that is no longer the open one changes nothing.
+ */
+export function nextOpenBoard(
+  current: PresetName | null,
+  name: PresetName,
+  open: boolean,
+): PresetName | null {
+  if (open) return name;
+  return current === name ? null : current;
 }
 
 /** Board picker screen state hook. */
@@ -55,8 +76,10 @@ export function useBoardPickerScreenState() {
   const [activeCategory, setActiveCategory] = useState<TemplateCategory | null>(
     TemplateCategory.Classic,
   );
+  const [expandedName, setExpandedName] = useState<PresetName | null>(null);
   const [filterVisible, setFilterVisible] = useState(false);
   const [selectedRoleIds, setSelectedRoleIds] = useState<ReadonlySet<RoleId>>(new Set());
+  const [expandedFactions, setExpandedFactions] = useState<ReadonlySet<string>>(new Set());
 
   // ── Data pipeline ──
   const filtered = filterTemplates(PRESET_TEMPLATES, searchQuery);
@@ -82,8 +105,10 @@ export function useBoardPickerScreenState() {
     setSearchQuery,
     searchVisible,
     activeCategory,
+    expandedName,
     filterVisible,
     selectedRoleIds,
+    expandedFactions,
     // Computed
     filterGroups: FILTER_GROUPS,
     categoryCounts,
@@ -101,9 +126,13 @@ export function useBoardPickerScreenState() {
     handleClearSearch: () => setSearchQuery(''),
     handleTabPress: (category: TemplateCategory) =>
       setActiveCategory((prev) => (prev === category ? null : category)),
+    handleBoardOpenChange: (name: PresetName, open: boolean) =>
+      setExpandedName((prev) => nextOpenBoard(prev, name, open)),
     toggleFilter: () => setFilterVisible((prev) => !prev),
     handleToggleRole: (roleId: RoleId) =>
       setSelectedRoleIds((prev) => toggleSetMember(prev, roleId)),
     handleClearFilter: () => setSelectedRoleIds(new Set()),
+    handleFactionSectionOpenChange: (label: string, open: boolean) =>
+      setExpandedFactions((prev) => setMembership(prev, label, open)),
   };
 }

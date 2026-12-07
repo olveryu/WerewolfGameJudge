@@ -1,7 +1,8 @@
 /**
  * Disclosure is the one fold: a native details/summary whose label row reads by variant — the
  * ruled gist, the panel's 展开/收起 with the folded text's tail while closed, the header's composed
- * head given the open state, a native exclusive group — and whose open state follows the element.
+ * head given the open state, a native exclusive group — and whose open state follows the element,
+ * or the call site when it keeps the state.
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 
@@ -99,6 +100,35 @@ describe('Disclosure', () => {
     expect(fold.open).toBe(true);
     expect(fold).not.toHaveAttribute('name');
     expect(fold.querySelector('summary')).toHaveAttribute('data-testid', 'disclosure-summary');
+  });
+
+  it('header: a kept open state follows the call site and reports only the reader', () => {
+    const onOpenChange = vi.fn();
+    const fold = (open: boolean) => (
+      <Disclosure
+        variant="header"
+        header={(isOpen) => (isOpen ? '狼人 · 开' : '狼人')}
+        open={open}
+        onOpenChange={onOpenChange}
+        name={null}
+        testId={null}
+      >
+        <p>筛选</p>
+      </Disclosure>
+    );
+    const { rerender } = render(fold(true));
+    expect(details('狼人 · 开').open).toBe(true);
+
+    // The call site closes it: the toggle that follows is not reported back.
+    rerender(fold(false));
+    const closed = details('狼人');
+    expect(closed.open).toBe(false);
+    fireEvent(closed, new Event('toggle'));
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    // The reader opens it: reported, and the head waits for the call site's state.
+    toggle('狼人');
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true);
   });
 
   it('plain: the platform marker only, no row ending', () => {

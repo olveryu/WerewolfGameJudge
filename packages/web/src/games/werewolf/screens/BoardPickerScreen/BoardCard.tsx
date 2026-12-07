@@ -1,7 +1,7 @@
 /**
  * BoardCard — single board card: a fold (the shared Disclosure, header variant) whose head shows the
- * name, the player count, the faction stats and, folded, the key role chips. The cards of one list
- * share an exclusive group, so opening a card closes the one open before.
+ * name, the player count, the faction stats and, folded, the key role chips. The list keeps which
+ * card is open (one at a time), so the open card survives a category switch that unmounts it.
  */
 import '@/games/werewolf/components/faction.css';
 import './BoardCard.css';
@@ -12,6 +12,7 @@ import {
   type PresetName,
   type RoleId,
 } from '@game-judge/game-engine/games/werewolf/public';
+import { useRef } from 'react';
 
 import { Button } from '@/components/Button';
 import { Disclosure } from '@/components/Disclosure';
@@ -21,56 +22,88 @@ import {
   getKeyRoles,
 } from '@/games/werewolf/screens/ConfigScreen/configHelpers';
 import { TESTIDS } from '@/testids';
+import { useInlineSize } from '@/utils/useInlineSize';
 import IconBookOutline from '~icons/ion/book-outline';
 
-/** Card inner width lost to the screen and card side paddings (tokens.css screen-h 20, medium 16). */
-const CARD_HORIZONTAL_INSET_PX = 20 * 2 + 16 * 2;
-/** One three-character chip: small side padding 8, caption 12 per character, tight gap 4. */
-const KEY_ROLE_CHIP_WIDTH_PX = 8 * 2 + 3 * 12 + 4;
+/**
+ * One three-character key-role chip and the gap after it, as `.board-card-key-role` and
+ * `.board-card-key-roles` in BoardCard.css draw it: small side padding 8, hairline border 1,
+ * caption 12 per character; tight gap 4.
+ */
+const KEY_ROLE_CHIP_STEP_PX = 8 * 2 + 1 * 2 + 3 * 12 + 4;
+/** The row gap the step above includes after each chip (tight 4). */
+const KEY_ROLE_GAP_PX = 4;
+/** The 「+N」 after the chips (`.board-card-key-role-more`: caption, at most two digits). */
+const KEY_ROLE_MORE_PX = 20;
+/** The fewest chips a folded card names, however narrow the row. */
+const MIN_KEY_ROLE_CHIPS = 2;
 
-/** Estimate how many key-role chips fit in a single row. */
-export const estimateMaxChips = (viewportWidth: number): number =>
-  Math.max(2, Math.floor((viewportWidth - CARD_HORIZONTAL_INSET_PX) / KEY_ROLE_CHIP_WIDTH_PX));
+/**
+ * How many key-role chips the folded head names on its one row, given the row's measured width
+ * (the head's own box, so the card and fold paddings around it never enter the count): every
+ * distinct key role when they fit with the 「+N」 they still leave (a role held twice counts in
+ * N), otherwise as many as leave room for the 「+N」 after them.
+ */
+export const fitKeyRoleChips = (
+  rowWidth: number,
+  keyRoleCount: number,
+  specialCount: number,
+): number => {
+  const chipsWidth = keyRoleCount * KEY_ROLE_CHIP_STEP_PX - KEY_ROLE_GAP_PX;
+  const moreWidth = specialCount > keyRoleCount ? KEY_ROLE_GAP_PX + KEY_ROLE_MORE_PX : 0;
+  if (chipsWidth + moreWidth <= rowWidth) return keyRoleCount;
+  return Math.max(
+    MIN_KEY_ROLE_CHIPS,
+    Math.floor((rowWidth - KEY_ROLE_MORE_PX) / KEY_ROLE_CHIP_STEP_PX),
+  );
+};
 
 interface BoardCardProps {
   readonly template: PresetBoard;
-  /** Exclusive group of the list's cards (unique on the page). */
-  readonly group: string;
+  readonly isOpen: boolean;
+  /** The reader opened or closed this card. */
+  readonly onOpenChange: (name: PresetName, open: boolean) => void;
   /** Omitted in the guide, which only browses boards: no select button. */
   readonly onSelect?: (name: PresetName) => void;
   readonly onRolePress: (roleId: RoleId) => void;
   readonly onStrategyPress: (name: PresetName) => void;
-  readonly maxChips: number;
 }
 
 /** Board card component. */
 export function BoardCard({
   template,
-  group,
+  isOpen,
+  onOpenChange,
   onSelect,
   onRolePress,
   onStrategyPress,
-  maxChips,
 }: BoardCardProps) {
-  const keyRoles = getKeyRoles(template.roles, maxChips);
+  const head = useRef<HTMLSpanElement>(null);
+  const headWidth = useInlineSize(head);
+  const allKeyRoles = getKeyRoles(template.roles, Number.POSITIVE_INFINITY);
   const totalSpecial = template.roles.filter((r) => r !== 'wolf' && r !== 'villager').length;
+  const keyRoles = allKeyRoles.slice(
+    0,
+    fitKeyRoleChips(headWidth, allKeyRoles.length, totalSpecial),
+  );
   const remainingCount = Math.max(0, totalSpecial - keyRoles.length);
 
   return (
-    <article className="board-card">
+    <article className="board-card" data-expanded={isOpen}>
       <Disclosure
         variant="header"
-        defaultOpen={false}
-        name={group}
+        open={isOpen}
+        onOpenChange={(open) => onOpenChange(template.name, open)}
+        name={null}
         testId={TESTIDS.boardCardHeader(template.name)}
-        header={(isOpen) => (
-          <span className="board-card-header">
+        header={(headOpen) => (
+          <span className="board-card-header" ref={head}>
             <span className="board-card-title-row">
               <span className="board-card-title">{template.name}</span>
               <span className="board-card-players">{getPlayerCount(template.roles)}人</span>
             </span>
             <FactionStatBadges roles={template.roles} />
-            {!isOpen && keyRoles.length > 0 && (
+            {!headOpen && keyRoles.length > 0 && (
               <span className="board-card-key-roles">
                 {keyRoles.map((item) => (
                   <span

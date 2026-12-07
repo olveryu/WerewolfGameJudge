@@ -14,7 +14,7 @@ import {
   TEMPLATE_CATEGORY_LABELS,
   TemplateCategory,
 } from '@game-judge/game-engine/games/werewolf/public';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
@@ -28,14 +28,13 @@ import { BoardStrategyModal } from '@/games/werewolf/components/BoardStrategy/Bo
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
 import { useBoardRolePreview } from '@/games/werewolf/screens/useBoardRolePreview';
 import { TESTIDS } from '@/testids';
-import { useViewportWidth } from '@/utils/useViewportWidth';
 import IconClose from '~icons/ion/close';
 import IconCreateOutline from '~icons/ion/create-outline';
 import IconFunnel from '~icons/ion/funnel';
 import IconFunnelOutline from '~icons/ion/funnel-outline';
 import IconSearch from '~icons/ion/search';
 
-import { BoardCard, estimateMaxChips } from './BoardCard';
+import { BoardCard } from './BoardCard';
 import { useBoardPickerScreenState } from './useBoardPickerScreenState';
 
 /** Tab order for category filter bar */
@@ -55,11 +54,8 @@ interface BoardPickerScreenProps {
 
 /** Board picker screen. */
 export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerScreenProps) {
-  const maxChips = estimateMaxChips(useViewportWidth());
   const { handleRolePress, roleCardProps } = useBoardRolePreview();
   const state = useBoardPickerScreenState();
-  /** Exclusive group of the board cards: opening one closes the card open before. */
-  const boardGroup = useId();
   const [strategyBoardName, setStrategyBoardName] = useState<PresetName | null>(null);
   const filterCount = state.selectedRoleIds.size;
 
@@ -147,11 +143,11 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
                 <BoardCard
                   key={template.name}
                   template={template}
-                  group={boardGroup}
+                  isOpen={state.expandedName === template.name}
+                  onOpenChange={state.handleBoardOpenChange}
                   onSelect={onSelect}
                   onRolePress={handleRolePress}
                   onStrategyPress={setStrategyBoardName}
-                  maxChips={maxChips}
                 />
               ))}
             </section>
@@ -190,7 +186,8 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
               <div key={group.label} data-faction={group.faction}>
                 <Disclosure
                   variant="header"
-                  defaultOpen={false}
+                  open={state.expandedFactions.has(group.label)}
+                  onOpenChange={(open) => state.handleFactionSectionOpenChange(group.label, open)}
                   name={null}
                   testId={null}
                   header={() => (

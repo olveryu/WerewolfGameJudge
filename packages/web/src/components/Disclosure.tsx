@@ -44,20 +44,32 @@ type DisclosureVariant =
       /** The folded text whose last two lines stay in the row while closed; null for none. */
       readonly tail: string | null;
     }
-  | {
+  | ({
       readonly variant: 'header';
       /** The head the reader presses, given the open state: text and badges, no other control. */
       readonly header: (isOpen: boolean) => ReactNode;
-      readonly defaultOpen: boolean;
       /** Exclusive group of one list's folds, unique on the page; null for an independent fold. */
       readonly name: string | null;
       /** Test id of the head; null for the shared `disclosureSummary`. */
       readonly testId: string | null;
-    }
+    } & HeaderOpenState)
   | {
       readonly variant: 'plain';
       /** Short name of what is folded (「查看趋势数据」). */
       readonly label: string;
+    };
+
+/**
+ * Who keeps a header fold's open state: the fold itself (from `defaultOpen`), or the call site
+ * (`open` with `onOpenChange`) when the state must outlive the fold, as in a list whose cards
+ * unmount while another tab or a closed sheet hides them.
+ */
+type HeaderOpenState =
+  | { readonly defaultOpen: boolean }
+  | {
+      readonly open: boolean;
+      /** Called when the reader opens or closes the fold (not when `open` itself changes it). */
+      readonly onOpenChange: (open: boolean) => void;
     };
 
 export type DisclosureProps = DisclosureVariant & {
@@ -66,9 +78,13 @@ export type DisclosureProps = DisclosureVariant & {
 };
 
 export function Disclosure(props: DisclosureProps) {
-  const [isOpen, setIsOpen] = useState(
-    (props.variant === 'panel' || props.variant === 'header') && props.defaultOpen,
+  const lifted = props.variant === 'header' && 'onOpenChange' in props ? props : null;
+  const [ownOpen, setOwnOpen] = useState(
+    (props.variant === 'panel' || props.variant === 'header') &&
+      'defaultOpen' in props &&
+      props.defaultOpen,
   );
+  const isOpen = lifted === null ? ownOpen : lifted.open;
   const isHeader = props.variant === 'header';
   return (
     <details
@@ -77,7 +93,12 @@ export function Disclosure(props: DisclosureProps) {
       data-tone={props.variant === 'ruled' ? props.tone : undefined}
       name={isHeader && props.name !== null ? props.name : undefined}
       open={isOpen}
-      onToggle={(event) => setIsOpen(event.currentTarget.open)}
+      onToggle={(event) => {
+        const next = event.currentTarget.open;
+        if (lifted === null) setOwnOpen(next);
+        // A toggle that only follows `open` (the call site changed it) is not the reader's.
+        else if (next !== lifted.open) lifted.onOpenChange(next);
+      }}
     >
       <summary
         className="disclosure-summary"

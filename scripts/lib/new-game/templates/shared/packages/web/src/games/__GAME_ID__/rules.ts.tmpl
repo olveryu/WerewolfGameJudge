@@ -23,11 +23,12 @@ export const __GAME_UPPER___RULES = defineGameRules({
   ],
   quickStart: {
     flow: {
+      // TODO(gameplay): 每格备注按短语写，每个短语至多 4 个汉字宽（defineGameRules 校验，超宽即报错）。
       nodes: [
         { icon: 'people-outline', title: '开局', note: ['坐满', '开始'] },
-        { icon: 'play-outline', title: 'TODO(gameplay):阶段二', note: ['TODO(gameplay)'] },
-        { icon: 'flag-outline', title: 'TODO(gameplay):阶段三', note: ['TODO(gameplay)'] },
-        { icon: 'trophy-outline', title: '终局', note: ['TODO(gameplay)'] },
+        { icon: 'play-outline', title: 'TODO(gameplay):阶段二', note: ['待定'] },
+        { icon: 'flag-outline', title: 'TODO(gameplay):阶段三', note: ['待定'] },
+        { icon: 'trophy-outline', title: '终局', note: ['待定'] },
       ],
       loopFrom: 1,
       loop: 'TODO(gameplay):哪几格循环、直到什么时候',

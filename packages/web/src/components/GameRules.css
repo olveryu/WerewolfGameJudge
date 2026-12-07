@@ -143,7 +143,8 @@
   line-height: var(--line-caption);
 }
 
-/* A phrase of the note never breaks inside: the narrow cell wraps between phrases only. */
+/* A phrase of the note stays whole on its line (defineGameRules caps it at a cell's width), so the
+   narrow cell wraps between phrases only. */
 .game-rules-flow-phrase {
   display: inline-block;
 }

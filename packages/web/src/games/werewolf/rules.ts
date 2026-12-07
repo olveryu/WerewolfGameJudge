@@ -31,8 +31,9 @@ function hasSheriffElection(gameState: WerewolfRoomConfig): boolean {
 }
 
 /**
- * 天亮这一格随首日警长竞选开关：开着时引擎首夜结束先进竞选、死讯后公布；关着时首夜结束直接公布。
- * 两种写法都取自引擎那一份竞选顺序（与完整规则、配置提示同源）。
+ * The dawn stage follows the room's first-day sheriff election switch: on, the first night ends in
+ * the election and the night is announced after it; off, the night is announced at once. Both
+ * notes are the engine's one election order (the full rules and the rules form read it too).
  */
 function dawnNode(isSheriffElectionEnabled: boolean): FlowNode {
   return {
@@ -40,7 +41,7 @@ function dawnNode(isSheriffElectionEnabled: boolean): FlowNode {
     title: '天亮',
     note: isSheriffElectionEnabled
       ? WEREWOLF_SHERIFF_ELECTION_ORDER_BRIEF
-      : [WEREWOLF_DAWN_WITHOUT_SHERIFF_ELECTION],
+      : WEREWOLF_DAWN_WITHOUT_SHERIFF_ELECTION,
   };
 }
 

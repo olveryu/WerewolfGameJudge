@@ -907,10 +907,30 @@ appTest.describe('Visual — folds at their call sites', () => {
     await expect.poll(() => isFoldOpen(first)).toBe(true);
     await second.click();
     await expect.poll(() => isFoldOpen(second)).toBe(true);
-    // The cards share one exclusive group: opening the second closed the first.
+    // The list keeps one card open: opening the second closed the first.
     await expect.poll(() => isFoldOpen(first)).toBe(false);
     await page.mouse.move(0, 0);
     await expectPage(page, 'werewolf-board-picker-card-open');
+  });
+
+  appTest('werewolf board picker, every category, the open card kept', async ({ app }) => {
+    const { page } = app;
+    await startRoomCreation(page, 'werewolf');
+    const boardPicker = new BoardPickerPage(page);
+    await boardPicker.waitForReady();
+    const classicCard = page.getByTestId(TESTIDS.boardCardHeader('预女猎白'));
+    await classicCard.click();
+    await expect.poll(() => isFoldOpen(classicCard)).toBe(true);
+    // Folded cards name the key roles on one row with 「+N」 for the rest (boards of six special
+    // roles or more sit under 特色 and 第三方).
+    for (const category of ['advanced', 'special', 'thirdParty']) {
+      await page.getByTestId(TESTIDS.boardPickerCategoryTab(category)).click();
+      await page.mouse.move(0, 0);
+      await expectPage(page, `werewolf-board-picker-${category}`);
+    }
+    // The open card outlives the tab switch that unmounted it.
+    await page.getByTestId(TESTIDS.boardPickerCategoryTab('classic')).click();
+    await expect.poll(() => isFoldOpen(classicCard)).toBe(true);
   });
 
   appTest('werewolf board suggestions, the first open, then the second', async ({ app }) => {

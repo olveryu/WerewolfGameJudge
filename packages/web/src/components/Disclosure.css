@@ -143,9 +143,10 @@
   color: var(--color-primary);
 }
 
-/* The folded content starts on the label's line. */
+/* The folded content keeps the column of what sits around the fold (a stats table above it lines
+   up with the one inside); only the label row is inset, as the press drawn around it. */
 .disclosure[data-variant='panel'] > .disclosure-body {
-  padding: 0 var(--space-small) var(--space-small);
+  padding-block-end: var(--space-small);
 }
 
 /* header: the marker on the head's first line, then the head the call site composes. The frame

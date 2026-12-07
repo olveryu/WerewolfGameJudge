@@ -27,7 +27,7 @@ export const DECRYPTO_RULES = defineGameRules({
       nodes: [
         { icon: 'create-outline', title: '写线索', note: ['出题人', '写 3 条'] },
         { icon: 'lock-closed-outline', title: '解码', note: ['猜本队', '密码'] },
-        { icon: 'locate-outline', title: '拦截', note: ['第 2 轮起'] },
+        { icon: 'locate-outline', title: '拦截', note: ['第 2 轮', '起'] },
         { icon: 'layers-outline', title: '揭晓', note: ['逐步', '亮对错'] },
       ],
       loopFrom: 0,

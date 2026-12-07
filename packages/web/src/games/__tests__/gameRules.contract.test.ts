@@ -86,7 +86,9 @@ describe('game rules docs', () => {
     const positions = steps.map((step) => WEREWOLF_SHERIFF_ELECTION_ORDER.indexOf(step));
     expect(positions.every((position) => position >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
-    expect(WEREWOLF_SHERIFF_ELECTION_ORDER).toContain(WEREWOLF_DAWN_WITHOUT_SHERIFF_ELECTION);
+    expect(WEREWOLF_SHERIFF_ELECTION_ORDER).toContain(
+      WEREWOLF_DAWN_WITHOUT_SHERIFF_ELECTION.join(''),
+    );
   });
 
   it("draws the werewolf dawn stage from the room's sheriff election switch", () => {

@@ -172,6 +172,36 @@ describe('defineGameRules', () => {
     );
   });
 
+  it('fails fast on a flow note phrase wider than a stage cell', () => {
+    const wide: GameRulesDoc = {
+      ...ROUND_GAME,
+      quickStart: {
+        ...quickStart,
+        flow: {
+          ...quickStart.flow,
+          nodes: [{ ...first, note: ['法西斯政策'] }, rest[0], rest[1], rest[2]],
+        },
+      },
+    };
+    expect(() => defineGameRules(wide)).toThrow(
+      '[FAIL-FAST] game rules of pictionary: note phrase 「法西斯政策」 of flow stage 「开局」 is 5em, wider than a stage cell (4em); split it into phrases',
+    );
+  });
+
+  it('counts a digit or a space as narrower than a CJK character', () => {
+    const mixed: GameRulesDoc = {
+      ...ROUND_GAME,
+      quickStart: {
+        ...quickStart,
+        flow: {
+          ...quickStart.flow,
+          nodes: [{ ...first, note: ['写 3 条'] }, rest[0], rest[1], rest[2]],
+        },
+      },
+    };
+    expect(defineGameRules(mixed)).toBe(mixed);
+  });
+
   it('accepts a complete doc as it is', () => {
     expect(defineGameRules(ROUND_GAME)).toBe(ROUND_GAME);
   });

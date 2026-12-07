@@ -8,8 +8,8 @@
   box-shadow: var(--surface-card-shadow);
 }
 
-/* The open card (the fold inside it is open) is outlined in the accent. */
-.board-card:has(> [open]) {
+/* The open card is outlined in the accent. */
+.board-card[data-expanded='true'] {
   border-color: var(--color-primary);
 }
 

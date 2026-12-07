@@ -445,22 +445,45 @@ const FORBIDDEN_FOLD_ELEMENTS = [
  * The keys that keep one, and why the native pair does not fit each (docs/DESIGN.md Folding):
  * a popup trigger opens a sheet or dialog rather than folding content; a structural exception is
  * a fold whose head row carries other controls (a summary holds no interactive content) or whose
- * content sits outside the element that would have to be the details.
+ * content sits outside the element that would have to be the details. An entry names the one
+ * shared key in its file allowed to carry the state; every other key and element there stays
+ * under the rule (ESLint options apply per file; this is the narrowest grain the rule offers).
  */
 const EXPAND_STATE_OWNERS = {
-  'packages/web/src/features/room/components/RoomShell.tsx': 'popup trigger: the room menu sheet',
-  'packages/web/src/features/room/components/RoomStageHud.tsx':
-    'popup trigger: the stage chips open their detail dialogs',
-  'packages/web/src/routes/admin/components/CountryFilter.tsx': 'popup trigger: the country sheet',
-  'packages/web/src/routes/admin/components/Primitives.tsx':
-    'popup trigger: the page switcher sheet',
-  'packages/web/src/routes/admin/words/wordLabels.tsx': 'popup trigger: the choice filter sheet',
-  'packages/web/src/features/room/components/RoomGameSummary.tsx':
-    'structural: the title row carries tool keys beside the fold head, and the room owns the open state',
-  'packages/web/src/routes/admin/pages/RoomsPage.tsx':
-    'structural: a table row expands into the next row; details cannot span table rows',
-  'packages/web/src/games/decrypto/room/DecryptoTeamSetup.tsx':
-    'structural: the truncated name sits in a row with the move key, the full name below the row',
+  'packages/web/src/features/room/components/RoomShell.tsx': {
+    key: 'Button',
+    reason: 'popup trigger: the room menu sheet',
+  },
+  'packages/web/src/features/room/components/RoomStageHud.tsx': {
+    key: 'Pressable',
+    reason: 'popup trigger: the stage chips open their detail dialogs',
+  },
+  'packages/web/src/routes/admin/components/CountryFilter.tsx': {
+    key: 'Button',
+    reason: 'popup trigger: the country sheet',
+  },
+  'packages/web/src/routes/admin/components/Primitives.tsx': {
+    key: 'Pressable',
+    reason: 'popup trigger: the page switcher sheet',
+  },
+  'packages/web/src/routes/admin/words/wordLabels.tsx': {
+    key: 'Button',
+    reason: 'popup trigger: the choice filter sheet',
+  },
+  'packages/web/src/features/room/components/RoomGameSummary.tsx': {
+    key: 'Pressable',
+    reason:
+      'structural: the title row carries tool keys beside the fold head, and the room owns the open state',
+  },
+  'packages/web/src/routes/admin/pages/RoomsPage.tsx': {
+    key: 'Button',
+    reason: 'structural: a table row expands into the next row; details cannot span table rows',
+  },
+  'packages/web/src/games/decrypto/room/DecryptoTeamSetup.tsx': {
+    key: 'Pressable',
+    reason:
+      'structural: the truncated name sits in a row with the move key, the full name below the row',
+  },
 };
 const EXPAND_STATE_MESSAGE =
   'Fold content with the shared Disclosure (docs/DESIGN.md Folding); a popup trigger or a structural exception is registered in EXPAND_STATE_OWNERS with its reason.';
@@ -848,12 +871,22 @@ export default tseslint.config(
   // Folds are the shared Disclosure: no key keeps its own expand state outside the registry.
   {
     files: WEB_PRODUCTION.files,
-    ignores: [...WEB_PRODUCTION.ignores, ...Object.keys(EXPAND_STATE_OWNERS)],
+    ignores: WEB_PRODUCTION.ignores,
     rules: {
       'react/forbid-dom-props': ['error', { forbid: FORBIDDEN_EXPAND_STATE }],
       'react/forbid-component-props': ['error', { forbid: FORBIDDEN_EXPAND_STATE }],
     },
   },
+  // A registered file: only its named key may carry the state.
+  ...Object.entries(EXPAND_STATE_OWNERS).map(([file, { key }]) => ({
+    files: [file],
+    rules: {
+      'react/forbid-component-props': [
+        'error',
+        { forbid: FORBIDDEN_EXPAND_STATE.map((entry) => ({ ...entry, allowedFor: [key] })) },
+      ],
+    },
+  })),
   // The scene stage draws into a WebGL canvas: a cross-origin image drawn there taints it and the
   // next upload throws (Sentry 7B), and a failed load has no place to land but the room's error
   // page. So the scene loads no images. svgTexture.ts is exempt: its Image only decodes the SVG
