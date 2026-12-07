@@ -170,8 +170,8 @@ E2E uses local Wrangler/D1 and a local web build. It validates the commit indepe
 `pnpm run quality` is the single local non-E2E quality entry point. `turbo.json` registers root and workspace checks and builds `game-engine` before its consumers. Tasks currently run without caching; the command finishes with the agent adapter drift check. CI splits its checks into jobs:
 
 - `quality`: `turbo run build typecheck knip` checks generated types, root/Worker TypeScript (including Worker tests), `game-engine` build and Knip; followed by agent adapter drift.
-- `lint`: ESLint and Prettier.
-- `test-root`: game-engine Vitest and root Jest suites.
+- `lint`: ESLint, Stylelint and Prettier.
+- `test-root`: root (contracts and script tests), game-engine and web Vitest suites.
 - `test-api-worker`: Worker integration tests, after `quality` and `lint`; runs in parallel with `test-root` rather than behind it (independent suites, both enforced by `ci-gate`).
 - `e2e`: Playwright shards using the `build-web` artifact, independently of unit-test completion.
 

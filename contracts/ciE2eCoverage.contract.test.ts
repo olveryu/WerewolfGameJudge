@@ -220,9 +220,6 @@ describe('CI production deployment gates', () => {
 
 describe('CI Playwright shard coverage', () => {
   it('verifies CDN bytes before Pages deployment after the complete CI gate', () => {
-    execFileSync(process.execPath, ['--test', 'scripts/verify-cdn-artifacts.test.mjs'], {
-      cwd: ROOT_DIR,
-    });
     const workflow = fs.readFileSync(CI_WORKFLOW_PATH, 'utf8');
     const frontend = workflow.slice(
       workflow.indexOf('\n  deploy-frontend:'),
