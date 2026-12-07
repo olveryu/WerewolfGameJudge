@@ -48,8 +48,8 @@ describe('Secret Hitler role presentation', () => {
     ];
     expect(SECRETHITLER_ROLE_DETAILS.map((role) => role.description)).toEqual(
       copy.map(([win, night]) => [
-        { label: '胜利条件', content: win, icon: 'trophy-outline', tone: 'success' },
-        { label: '首夜信息', content: night, icon: 'moon-outline', tone: 'default' },
+        { label: '胜利条件', content: win, tone: 'success' },
+        { label: '首夜信息', content: night, tone: 'default' },
       ]),
     );
     for (const role of SECRETHITLER_ROLE_DETAILS) {
