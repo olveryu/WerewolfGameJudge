@@ -979,8 +979,31 @@ appTest.describe('Visual — rules, foldable width', () => {
 });
 
 /**
+ * The rules loop's narrowest cell (GameRules.tsx FLOW_PHRASE_MAX_EM): the room's rules sheet at a
+ * 360px viewport, where four-character note phrases stay whole. The page opens at that width:
+ * a resized open sheet moves to its new half-screen point through a transform transition
+ * (AppDialog.css), and a scroll into view measured during it lands at a different offset.
+ */
+appTest.describe('Visual — rules, narrowest cell', () => {
+  appTest.use({ viewport: { width: 360, height: 780 } });
+
+  appTest('werewolf room rules, 快速上手 at 360px', async ({ app }) => {
+    const { page } = app;
+    await enterWerewolfNightFixtureRoom(page, werewolfTwelveSeatNightFixture());
+    await new RoomPage(page).clickRoomAction(TESTIDS.roomEncyclopediaButton);
+    await page.getByTestId(TESTIDS.gameRulesTab('play')).click();
+    await expect(page.getByTestId(TESTIDS.gameRulesTab('play'))).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await page.getByTestId(TESTIDS.gameRulesFlow).scrollIntoViewIfNeeded();
+    await expectPage(page, 'werewolf-room-rules-quickstart-360');
+  });
+});
+
+/**
  * Rules at 390px (shared GameRules): a room's rules dialog (werewolf opens on 本局, then the
- * four-stage loop of 快速上手, also at 360px; avalon), a long rules page in both tabs, the
+ * four-stage loop of 快速上手; avalon), a long rules page in both tabs, the
  * toolbox's one page. A room's rules open as a half-screen sheet (docs/DESIGN.md「浮层」): avalon's
  * is also shot as it opens, its first screen; the other shots scroll the loop into the sheet's body.
  */
@@ -997,13 +1020,8 @@ appTest.describe('Visual — rules', () => {
       'aria-selected',
       'true',
     );
-    const flow = page.getByTestId(TESTIDS.gameRulesFlow);
-    await flow.scrollIntoViewIfNeeded();
+    await page.getByTestId(TESTIDS.gameRulesFlow).scrollIntoViewIfNeeded();
     await expectPage(page, 'werewolf-room-rules-quickstart');
-    // The narrowest cell: four-character note phrases stay whole at 360px.
-    await page.setViewportSize({ width: 360, height: 780 });
-    await flow.scrollIntoViewIfNeeded();
-    await expectPage(page, 'werewolf-room-rules-quickstart-360');
   });
 
   appTest('avalon room rules', async ({ app }) => {
