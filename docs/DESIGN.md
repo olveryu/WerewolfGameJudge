@@ -424,8 +424,10 @@ Every press on a page is drawn by the shared key family; the page never restarts
   (`SubmitKey {key, label, action, ask?}`) starts async work: `action` returns a promise, and
   `ask(run)` is an optional question asked first (a confirmation, a prompt, a file picker) whose
   answer calls `run`; the work then runs on the key, busy there, its failure presented there. An
-  _open key_ (`onClick`) opens a dialog, a page or a step, starts no work and is always pressable;
-  by type it has no path to in-flight state. A key that cannot be used for a business reason is
+  _open key_ (`onClick`) opens a dialog, a page or a step, starts no work and is always pressable:
+  its spec (`KeySpec` open branch) carries no group and no look; the one `look` a key component
+  takes with an `onClick` is the look `useSubmitKey` resolved for a submit key whose press the
+  renderer routes (review, not types, keeps it so). A key that cannot be used for a business reason is
   `disabled`; one that must keep its focus and say why takes `aria-disabled` and an open key that
   explains (`{...(ready ? { submit } : { onClick: explain })}`).
 - **In-flight state belongs to a key group, never to a key or a page flag**
@@ -436,21 +438,27 @@ Every press on a page is drawn by the shared key family; the page never restarts
   holds the group while work it did not start runs, such as the page's own fetch), the room's
   command submission for every room command (`RoomShellModel.commands`; while any room command is
   in flight every room submit key waits), and admin `CursorPager`, whose query transition projects
-  through the same table. `KeyGroupProvider` puts the group above its keys; every key component
-  (`Button`, `IconButton`, `Pressable`, `Chip`, `ChoiceCard`, the `DialogKeys` row) takes
-  `submit={key}` and reads its group from context, the way `useFormStatus` reads its form, so a
-  submit key cannot miss its group; outside a provider it fails fast.
-- **How a submit key looks is one table** (`keyLookOf(flight, key)` → `KeyLook` busy / held /
-  idle, drawn by `busyKeyAttributes`). Busy, its own work runs: `aria-busy` and `aria-disabled`,
-  never native `disabled` (focus and the screen-reader position stay on it), presses swallowed,
-  including the click a form's Enter dispatches; it keeps the disabled look and gets no new
-  spinner (an existing spinner or 「发送中…」 label stays). Held, another key's work runs: natively
-  `disabled`. A room key is resolved once, where it is drawn, by `resolveRoomKeyState`
-  (`features/room/model/RoomAction.ts`): a game declares only `RoomKeyPress` — `open`, `submit`
-  (`commandSubmitKey(key, label, submit)`, which hands the key to the command as its `actionKey`)
-  or `blocked` with its own reason — and a held room key stays `aria-disabled` with the in-flight
-  reason. A renderer that presses by itself (an admin pager, a supply control) passes
-  `look={keyLookOf(flight, key)}` with its `onClick`.
+  through the same table. Every owner builds its group with `keyGroupOf`, the one constructor; the
+  flight stays inside it. A group answers two questions only: `lookOf(key)` (the look table below)
+  and `holds(hold)`, whether work it holds for runs (`'any'`, or only while one of the listed keys
+  runs). `KeyGroupProvider` puts the group above its keys; every key component (`Button`,
+  `IconButton`, `Pressable`, `Chip`, `ChoiceCard`, the `DialogKeys` row) takes `submit={key}` and
+  reads its group from context, the way `useFormStatus` reads its form, so a submit key cannot miss
+  its group; outside a provider it fails fast. A surface that is not a key reads the enclosing
+  group with `useGroupHold(user, hold)` (it fails fast outside a provider too).
+- **How a submit key looks is one table** (`group.lookOf(key)` → `KeyLook` busy / held / idle,
+  drawn by `busyKeyAttributes`). Busy, its own work runs: `aria-busy` and `aria-disabled`, never
+  native `disabled` (focus and the screen-reader position stay on it), presses swallowed,
+  including the click a form's Enter dispatches; a busy key ignores its business `disabled` (a
+  send key whose draft its work just emptied keeps its focus until the work ends); it keeps the
+  disabled look and gets no new spinner (an existing spinner or 「发送中…」 label stays, read from
+  `lookOf(key).busy`). Held, another key's work runs: natively `disabled`. A room key is resolved
+  once, where it is drawn, by `resolveRoomKeyState` (`features/room/model/roomKeyState.ts`): a game
+  declares only `RoomKeyPress` — `open`, `submit` (`commandSubmitKey(key, label, submit)`, which
+  hands the key to the command as its `actionKey`) or `blocked` with its own reason — and a held
+  room key stays `aria-disabled` with the in-flight reason. A renderer that routes a submit key's
+  press itself (the action zone's armed confirmation, the identity card's 知道了 unlocked by its
+  entrance) reads it with `useSubmitKey` and passes that look with its own `onClick`.
 - **Pressing goes through one entry.** `pressSubmitKey(group, key)` starts and logs the work
   (started, settled with its duration, rejected); a rejected press frees the group for a retry and
   the press presents its own failure; a press that reaches a group already in flight bypassed the
@@ -458,17 +466,35 @@ Every press on a page is drawn by the shared key family; the page never restarts
   submission with `formSubmission(group, key)` (`keys.form(key)` in a page): `onSubmit` goes on the
   `<form>` and its `type="submit"` key carries the same `submit`. A gesture surface that is not a
   key (the room title's long press) reads `group.running()` and calls `pressSubmitKey` itself.
-- **A draft freezes with its work.** The fields a submit key sends sit in `DraftFieldset` (a named
-  `<fieldset disabled>`), which reads the group from context and freezes while the group runs, or
-  only while one of `submittedBy` runs when only some keys submit it (the appearance grid, whose
-  upload cell keeps focus while its upload runs). The submit key sits outside it so its focus
-  stays. An open key that edits the draft from elsewhere (an intro card's 加入板子, a form's
-  cancel) is `keys.draft(onClick)`: disabled while the group runs. Under a group the key does not
-  own (the room action zone question's 取消) it is `useDraftKey(user, onClick)`; both return
-  `draftKey`. One exception: the drawguess
-  guess input stays editable while a guess is sent (freezing it closes the phone keyboard); its
-  send key is held. A text field the room's dice count or a pictionary answer edits stays focusable
-  read-only (`readOnly`) while its command runs, for the same keyboard.
+- **A draft freezes with its work.** The fields a submit key sends sit in `DraftFieldset` (a
+  `<fieldset disabled>` named by its visually hidden `<legend>`), which reads the group from
+  context and freezes while the group runs, or only while one of `submittedBy` runs when only some
+  keys submit it (the appearance grid, whose upload cell keeps focus while its upload runs). The
+  submit key sits outside it so its focus stays. An open key that edits the draft from elsewhere
+  (清空, 重置, a board pill, an intro card's 加入板子, a room question's 取消, a form's 取消) sits in a
+  `DraftFieldset` of its own and freezes the same way; there is no third kind of key. An open key
+  that only opens a step, a page or a dialog stays pressable (a login step, 修改密码, 返回登录).
+  A text field the room's dice count or a pictionary answer edits stays focusable read-only
+  (`readOnly`, from `holds('any')`) while its command runs: freezing it closes the phone keyboard.
+- **A dialog whose work runs cannot be closed.** `DecisionDialog` and `PanelDialog` take `heldBy`
+  (a `GroupHold`): while the enclosing group holds it, the close key, the backdrop and Escape do
+  nothing and the dismiss key is held, so a closed dialog never loses the answer of the request it
+  sent (`'any'`, or the keys whose work belongs to it: a user's grant).
+- **The group read outside a key, registered.** Besides keys, `DraftFieldset` and dialogs, these
+  read a group, each for its reason: the room seat board dims while a room command runs
+  (`RoomSeatBoard`), the step seats freeze as the step answer's draft (`useStepInteraction`), the
+  undercover pick ends when a command starts (main's behaviour), the toolbox auto-join and dice
+  dialog wait out the room's work, the pictionary drawing and answer freeze as a draft (the answer
+  read-only, above), the profile card holds while its seat key runs (`PlayerProfileCard`), the
+  gacha pool tabs lock while a pack opens (`GachaPage`), the maintenance and admin login keys read
+  正在检查… / 正在验证… while the page's own read runs (`heldBy`), and admin `CursorPager` projects
+  its query transition. A new reader is registered here with its reason.
+- **One exception to the room group: the drawguess guess.** Its send key is in the composer's own
+  group (`useKeyGroup('猜词')`), not the room's: a guess is sent unrecorded (`durable: false`) with
+  its own 2-second throttle, and a throttled transport answer is told as a notice (猜得太快了),
+  which the room submission cannot present (it presents every transport failure as an error,
+  `RoomCommandSubmitOptions.onRejection` reaches decisions only). Its input stays editable while
+  a guess is sent (freezing it closes the phone keyboard); its send key is busy.
 - An alert's key (`AlertKey`, `showAlert` / `confirmAction` / `showPrompt`) is synchronous by type
   and closes the alert at once, so no alert holds a request (`no-misused-promises` rejects an async
   answer); an alert that confirms a submit key is that key's `ask`. A room's in-zone question
