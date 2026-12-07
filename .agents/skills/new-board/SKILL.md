@@ -106,10 +106,11 @@ modeled on the nearest board with the same roles, and map the board
 name to it in `BOARD_TEST_FILE_MAP` (same `boardDialogCoverage.ts`).
 The contract
 `packages/web/src/games/werewolf/room/__tests__/contracts/boardUICoverage.contract.test.ts`
-requires one file per preset, `recordAlerts(harness)`, a real room
-mount and interaction, and one literal `harness.assertCoverage([...])`
-holding every `getRequiredUiDialogTypes(board)` type; nightmare and
-wolf-robot boards have extra checks (`references/board-test.md`).
+requires one file per preset; each file runs
+`collectBoardNightScenarios('<board name>')` through
+`it.each(scenarios)` with `await assertBoardNightScenario(scenario)`,
+covers `'wolfKill'`, and uses no `.skip`/`.only` and no mock of
+`@/utils/alert` (`references/board-test.md`).
 
 ### 6. Record the Night-1 scenario and add board-specific scenarios
 

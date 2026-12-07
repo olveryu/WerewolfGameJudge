@@ -17,7 +17,7 @@ import { useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { GameSettingsSummary } from '@/components/GameSettings';
-import { PanelDialog } from '@/components/PanelDialog';
+import { PanelSubpage } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { GameConfigForm } from '@/features/room/config/GameConfigForm';
 import { setRememberedGameConfigField } from '@/features/settings/rememberedGameConfigs';
@@ -48,12 +48,13 @@ interface GameRulesScreenProps {
   readonly params: WerewolfRulesParams;
   /** Receives every rules edit so the flow hands them back to ConfigScreen. */
   readonly onRulesChange: (rules: GameRuleOverrides) => void;
-  /** Controlled by the caller (`useOverlayContent`), which keeps it mounted through its exit. */
+  /**
+   * The step inside the room-settings panel: pushed over the role configuration in the same sheet
+   * (`PanelSubpage`); mounted to push it, unmounted to go back.
+   */
   readonly dialog?: {
-    readonly open: boolean;
     readonly onBack: () => void;
     readonly onSaved: () => void;
-    readonly onExitComplete?: () => void;
   };
 }
 
@@ -125,18 +126,16 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
   );
   if (dialog !== undefined) {
     return (
-      <PanelDialog
-        open={dialog.open}
+      <PanelSubpage
         title="游戏规则"
-        onClose={() => {
-          if (!isSubmitting) dialog.onBack();
-        }}
-        onExitComplete={dialog.onExitComplete}
-        dismissOnEscape
+        // Back keeps the rule edits (they live in the flow, counted by the panel's own
+        // `unsavedChanges`); only the save in flight holds the step and the whole panel.
+        unsavedChanges={{ isDirty: false, isSubmitting }}
+        onBack={dialog.onBack}
         footer={submitControl}
       >
         {fields}
-      </PanelDialog>
+      </PanelSubpage>
     );
   }
   return (

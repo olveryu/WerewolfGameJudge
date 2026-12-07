@@ -61,7 +61,6 @@ export function toFibRoleIntro(role: FibRole): IdentityIntroContent {
         {
           label: '角色说明',
           content: getFibRoleInstruction(role),
-          icon: 'information-circle-outline',
         },
       ],
     },
@@ -72,15 +71,12 @@ export function toFibRoleIntro(role: FibRole): IdentityIntroContent {
 
 /** 本轮的说明与公开信息；本轮词语在左栏（开牌与公开视图都是），技能框里不再重复。 */
 function toFibRoundFields(view: FibRoundView): readonly DescriptionField[] {
-  const fields: DescriptionField[] = [
-    { label: '角色说明', content: getRoleInstruction(view), icon: 'information-circle-outline' },
-  ];
+  const fields: DescriptionField[] = [{ label: '角色说明', content: getRoleInstruction(view) }];
   const wordPinyin = formatFibWordPinyin(view.word);
   if (wordPinyin !== null) {
     fields.push({
       label: '拼音',
       content: wordPinyin,
-      icon: 'language-outline',
       contentTestID: TESTIDS.fibIdentityPinyin,
     });
   }
@@ -88,14 +84,12 @@ function toFibRoundFields(view: FibRoundView): readonly DescriptionField[] {
     fields.push({
       label: FIB_DEFINITION_LABELS.coreMeaning,
       content: view.definition.coreMeaning,
-      icon: 'bulb-outline',
       testID: TESTIDS.fibIdentityDefinition,
       contentTestID: TESTIDS.fibIdentityCoreMeaning,
     });
     fields.push({
       label: FIB_DEFINITION_LABELS.usageNote,
       content: view.definition.usageNote,
-      icon: 'help-circle-outline',
       contentTestID: TESTIDS.fibIdentityUsageNote,
     });
   }
@@ -104,7 +98,7 @@ function toFibRoundFields(view: FibRoundView): readonly DescriptionField[] {
     assignments.push(`${formatRoomSeat(view.honestSeat)} · 老实人`);
     assignments.push('其余座位 · 瞎掰王');
   }
-  fields.push({ label: '公开身份', content: assignments.join('；'), icon: 'people-outline' });
+  fields.push({ label: '公开身份', content: assignments.join('；') });
   return fields;
 }
 

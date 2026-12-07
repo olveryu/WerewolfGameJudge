@@ -1,4 +1,4 @@
-/** Connected-region fill contracts independent of the Skia rasterizer. */
+/** Connected-region fill contracts independent of the canvas rasterizer. */
 
 import { createFillRectangles, type PixelColor } from '../floodFill';
 

@@ -70,7 +70,6 @@ describe('resolveHostTaskView', () => {
     expect(view.body.moves).toHaveLength(1);
     expect(view.body.moves[0]?.standing).toBe('awaited');
     expect(view.body.moves[0]?.action.state).toEqual({ kind: 'ready', onPress });
-    expect(view.steps).toBeNull();
     expect(view.note).toBeNull();
   });
 
@@ -117,29 +116,14 @@ describe('resolveHostTaskView', () => {
     expect(bare.body.escape).toBeNull();
   });
 
-  it('binds completed and current steps to their sheet actions, leaves upcoming inert', () => {
-    const info = vi.fn();
-    const review = vi.fn();
+  it('carries the task note onto the view', () => {
     const view = resolve(
-      model(
-        {
-          kind: 'moves',
-          moves: [{ actionKey: 'night-review', standing: 'awaited' }],
-          note: '记得分享',
-          steps: [
-            { key: 'a', label: '昨夜信息', state: 'complete', actionKey: 'last-night-info' },
-            { key: 'b', label: '本局复盘', state: 'current', actionKey: 'night-review' },
-            { key: 'c', label: '收尾', state: 'upcoming' },
-          ],
-        },
-        [enabled('last-night-info', info), enabled('night-review', review)],
-      ),
+      model(hostActionTask('night-review', { note: '记得分享' }), [enabled('night-review')]),
     );
     expect(view?.note).toBe('记得分享');
-    expect(view?.steps?.map((step) => step.onPress)).toEqual([info, review, undefined]);
   });
 
-  it('fails fast on a dangling reference, a repeated move, two awaited moves, two current steps, duplicate keys', () => {
+  it('fails fast on a dangling reference, a repeated move, two awaited moves, duplicate keys', () => {
     expect(() => resolve(model(hostActionTask('nope'), [enabled('start-game')]))).toThrow(
       'Host task references an action missing from the sheet',
     );
@@ -174,21 +158,6 @@ describe('resolveHostTaskView', () => {
         ),
       ),
     ).toMatchObject({ context: { rule: 'host-moves-awaited' } });
-    expect(() =>
-      resolve(
-        model(
-          {
-            kind: 'moves',
-            moves: [{ actionKey: 'start-game', standing: 'awaited' }],
-            steps: [
-              { key: 'a', label: 'a', state: 'current' },
-              { key: 'b', label: 'b', state: 'current' },
-            ],
-          },
-          [enabled('start-game')],
-        ),
-      ),
-    ).toThrow('more than one current step');
     expect(() => resolve(model(hostActionTask('x'), [enabled('x'), enabled('x')]))).toThrow(
       'Host management declares an action twice',
     );

@@ -1,26 +1,110 @@
+/*
+ * The one sheet shell (BottomSheet.tsx). Its placement (bottom / center / end), entrance, exit and
+ * snap settling are AppDialog.css's; this file draws the surface for each placement and height.
+ */
+
+/* A panel sets its width from the viewport (sheetSize.ts); other sheets fill up to the content width. */
+@property --bottom-sheet-width {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 100%;
+}
+
+/* Set inline on the content by zag's drawer: how far a snap point below full height sits down. */
+@property --drawer-snap-point-offset-y {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
 .bottom-sheet {
   position: relative;
   display: flex;
   flex-direction: column;
-  width: 100%;
+  width: var(--bottom-sheet-width);
   max-width: var(--size-max-content-width);
-  max-height: 85vh;
-  overflow: hidden;
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-card) var(--radius-card) 0 0;
   background: var(--color-surface);
+}
+
+/* Docked to the bottom edge: rounded only on top, never taller than the full-height sheet. */
+.bottom-sheet[data-placement='bottom'] {
+  max-height: var(--size-sheet-full);
+  border-bottom: none;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
   box-shadow: var(--surface-sheet-shadow);
 }
 
-.bottom-sheet[data-size='tall'] {
-  height: 85dvh;
+/*
+ * Long content and forms are full height. Long content rests at half the screen: zag moves the
+ * sheet down by --drawer-snap-point-offset-y, and the same padding keeps the heading, body and
+ * footer inside the part on screen, so the footer stays on the bottom edge at every snap point.
+ */
+.bottom-sheet[data-placement='bottom']:is([data-height='expandable'], [data-height='full']) {
+  height: var(--size-sheet-full);
+  padding-block-end: var(--drawer-snap-point-offset-y);
 }
 
-.bottom-sheet-handle {
-  align-self: center;
+/* Dragged up past its top, the sheet's surface keeps going instead of showing the page (Ark drawer docs). */
+.bottom-sheet[data-placement='bottom']::after {
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  height: var(--size-sheet-full);
+  background: var(--color-surface);
+  content: '';
+}
+
+/* Lifted off the edge into a card: rounded all round, as tall as its content up to the cap. */
+.bottom-sheet[data-placement='center'] {
+  max-height: var(--size-sheet-card-max);
+  border-radius: var(--radius-card);
+  box-shadow: var(--surface-card-shadow);
+}
+
+/* A record's detail docked to the inline-end edge at full height, rounded on the side facing the page. */
+.bottom-sheet[data-placement='end'] {
+  width: min(var(--size-side-panel), 100%);
+  max-width: none;
+  border-block: none;
+  border-inline-end: none;
+  border-start-start-radius: var(--radius-card);
+  border-end-start-radius: var(--radius-card);
+  box-shadow: var(--surface-card-shadow);
+}
+
+/*
+ * The sheet's own page (heading, body, footer) and the slot a pushed step portals into: while the
+ * slot has content it takes the sheet over, and the page stays mounted (a form keeps its draft)
+ * but out of view and out of the accessibility tree. They clip their content to the sheet's
+ * corners (and a pushed step's slide), so the sheet itself does not clip and its ::after can reach
+ * below it.
+ */
+:is(.bottom-sheet-page, .bottom-sheet-subpage) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.bottom-sheet-subpage:empty,
+.bottom-sheet:has(> .bottom-sheet-subpage:not(:empty)) > .bottom-sheet-page {
+  display: none;
+}
+
+/* The drag handle: a full-width strip that takes the drag even over scrolling content. */
+.bottom-sheet-grabber {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: center;
+  padding: var(--space-small) 0 var(--space-tight);
+}
+
+.bottom-sheet-grabber-indicator {
   width: var(--space-xlarge);
   height: var(--space-tight);
-  margin: var(--space-small) 0 var(--space-tight);
   border-radius: var(--radius-pill);
   background: var(--color-border);
 }
@@ -34,13 +118,29 @@
   display: flex;
 }
 
-/* Heading row moved from the draw-guess ranking sheet, its first user. */
 .bottom-sheet-header {
   display: flex;
+  flex-shrink: 0;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-small);
   padding: var(--space-small) var(--space-medium) var(--space-small) var(--space-large);
+}
+
+/* Long content and forms scroll under a divided heading; a short look or pick runs on from it. */
+.bottom-sheet:is([data-height='expandable'], [data-height='full'])
+  > .bottom-sheet-page
+  > .bottom-sheet-header {
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+/* A row placed under the heading (a panel's tab bar) draws the divider under itself instead. */
+.bottom-sheet-page:has(> .bottom-sheet-below-header > * > *) > .bottom-sheet-header {
+  border-bottom: none;
+}
+
+.bottom-sheet-below-header {
+  flex-shrink: 0;
 }
 
 .bottom-sheet-heading {
@@ -62,8 +162,14 @@
   line-height: var(--line-caption);
 }
 
-/* Under the sheet's own heading row: the children's padded, scrolling column. */
+/* Under the sheet's own heading row: the children's scrolling column. */
 .bottom-sheet-body {
+  /*
+   * A page shown inside a sheet (board picker, config, encyclopedia) reads this so its own
+   * scroller chains to the sheet body instead of trapping the scroll.
+   */
+  --in-panel-overscroll: auto;
+
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -74,18 +180,30 @@
   overscroll-behavior: contain;
 }
 
-/* A confirm row below takes the home-indicator inset itself. */
+.bottom-sheet:is([data-height='expandable'], [data-height='full'])
+  > .bottom-sheet-page
+  > .bottom-sheet-body {
+  padding-top: var(--space-large);
+}
+
+/* A footer row below takes the home-indicator inset itself. */
 .bottom-sheet-body[data-has-footer='true'] {
   padding-bottom: var(--space-small);
 }
 
-/* From 600px the sheet is lifted off the bottom edge into a card (AppDialog.css): round every corner, drop the drag handle. */
-@media (min-width: 600px) {
-  .bottom-sheet {
-    border-radius: var(--radius-card);
-  }
+.bottom-sheet:is([data-height='expandable'], [data-height='full'])
+  > .bottom-sheet-page
+  > .bottom-sheet-body[data-has-footer='true'] {
+  padding-bottom: var(--space-large);
+}
 
-  .bottom-sheet-handle {
-    display: none;
-  }
+/*
+ * Edge-to-edge children pad themselves; only the home-indicator inset stays (every body carries
+ * data-has-footer, so this outranks the rules above).
+ */
+.bottom-sheet[data-height]
+  > .bottom-sheet-page
+  > .bottom-sheet-body[data-flush='true'][data-has-footer] {
+  display: block;
+  padding: 0 0 env(safe-area-inset-bottom);
 }

@@ -20,18 +20,6 @@
       "automerge": true
     },
     {
-      "description": "Group Expo SDK packages",
-      "groupName": "expo",
-      "groupSlug": "expo",
-      "matchPackageNames": ["/^expo/", "/^@expo//"]
-    },
-    {
-      "description": "Group React Native packages",
-      "groupName": "react-native",
-      "groupSlug": "react-native",
-      "matchPackageNames": ["/^react-native/", "/^@react-native/"]
-    },
-    {
       "description": "Group ESLint packages",
       "groupName": "eslint",
       "groupSlug": "eslint",

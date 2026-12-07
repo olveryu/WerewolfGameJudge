@@ -42,9 +42,9 @@ describe('StageSettleRescue', () => {
   });
 
   it('gives the host the retry once overdue', () => {
-    const { onRetry } = renderRescue({ retryLabel: '重试收稿' });
+    const { onRetry } = renderRescue();
     const retry = screen.getByTestId(TESTIDS.stageSettleRescueRetryButton);
-    expect(retry.textContent).toBe('重试收稿');
+    expect(retry.textContent).toBe('重新推进');
     fireEvent.click(retry);
     expect(onRetry).toHaveBeenCalledTimes(1);
   });

@@ -57,12 +57,8 @@ export interface CreateRoomSeatDataSourceInput {
   readonly controlledSeat: number | null;
   /** The game's own lobby test, in its phase vocabulary. */
   readonly isLobby: boolean;
-  /** Game name for the default out-of-range fail-fast message. */
+  /** Game name for the out-of-range fail-fast message. */
   readonly gameName: string;
-  /** Overrides the default out-of-range fail-fast message. */
-  readonly outOfRangeError?: (seat: number) => string;
-  /** Overrides the default wording for tapping an empty seat after the lobby. */
-  readonly lockedSeatReason?: string;
   readonly resolveSecondaryLabel?: (seat: number, player: RoomSeatPlayer | null) => string | null;
   readonly resolveStatusBadge?: (
     seat: number,
@@ -85,15 +81,12 @@ const ROOM_SEAT_LOCKED_REASON = '游戏进行中不能入座';
 /** Assemble the shared seat-board data source for a roster game. */
 export function createRoomSeatDataSource(input: CreateRoomSeatDataSourceInput): RoomSeatDataSource {
   const { seatCount, roster, viewerUserId, controlledSeat, isLobby } = input;
-  const outOfRangeError =
-    input.outOfRangeError ?? ((seat: number) => `${input.gameName} seat out of range: ${seat}`);
-  const lockedSeatReason = input.lockedSeatReason ?? ROOM_SEAT_LOCKED_REASON;
   return {
     count: seatCount,
     revision: input.revisionKey ?? `${input.revision}:${controlledSeat ?? 'self'}`,
     getSeat(seat) {
       if (!Number.isSafeInteger(seat) || seat < 0 || seat >= seatCount) {
-        throw new Error(outOfRangeError(seat));
+        throw new Error(`${input.gameName} seat out of range: ${seat}`);
       }
       const occupant = roster[seat];
       const human = occupant != null && !isBotOccupant(occupant) ? occupant : undefined;
@@ -118,7 +111,7 @@ export function createRoomSeatDataSource(input: CreateRoomSeatDataSourceInput): 
         secondaryLabel: input.resolveSecondaryLabel?.(seat, player) ?? null,
         disabledReason:
           input.resolveDisabledReason?.(seat, player) ??
-          (player === null && !isLobby ? lockedSeatReason : undefined),
+          (player === null && !isLobby ? ROOM_SEAT_LOCKED_REASON : undefined),
         showReadyBadge: input.resolveShowReadyBadge?.(seat) ?? false,
         statusBadge: input.resolveStatusBadge?.(seat, player) ?? null,
         indicators: input.resolveIndicators?.(seat) ?? null,

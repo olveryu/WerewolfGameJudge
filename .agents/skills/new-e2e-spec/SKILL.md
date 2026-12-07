@@ -70,13 +70,10 @@ and can do — not internal state. Keep the spec to scenario intent
 and assertions; helpers own the mechanics. Never assert a fixed
 value from a random or time source.
 
-Register a spec in exactly one shard of the `e2e` matrix in
-`.github/workflows/ci.yml` once the web client covers its flow. On
-this branch the matrix lists only the specs migrated to the web
-client (`docs/web-client-rewrite.md` §8.2);
-`runs each migrated E2E spec exactly once` in
-`contracts/ciE2eCoverage.contract.test.ts` rejects a listed spec that
-is missing or listed twice. Selectors come from `TESTIDS` in
+Register every spec in exactly one shard of the `e2e` matrix in
+`.github/workflows/ci.yml`. `runs every E2E spec exactly once` in
+`contracts/ciE2eCoverage.contract.test.ts` fails when a spec in
+`e2e/specs/` is not listed, or a listed spec is missing or listed twice. Selectors come from `TESTIDS` in
 `packages/web/src/testids.ts`.
 
 ### 4. Follow the interaction rules

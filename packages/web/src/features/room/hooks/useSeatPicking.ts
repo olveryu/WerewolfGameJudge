@@ -47,13 +47,6 @@ export type SeatPickingStorage =
        * mirror rolls back to the projection.
        */
       readonly onSelectionChange: (nextSelection: readonly number[]) => void | Promise<boolean>;
-      /**
-       * Mirror observer for consumers that render the selection from a
-       * separate derivation: called synchronously when a tap sets the
-       * optimistic mirror, and with null whenever it clears (echo caught
-       * up, external change, rejection, invalidation).
-       */
-      readonly onMirrorChange?: (mirror: readonly number[] | null) => void;
     };
 
 export interface UseSeatPickingParams {
@@ -118,8 +111,6 @@ export function useSeatPicking(params: UseSeatPickingParams): SeatPicking {
     if (roomMirrorRef.current === next) return;
     roomMirrorRef.current = next;
     setRoomMirror(next);
-    const storage = paramsRef.current.storage;
-    if (storage.kind === 'room') storage.onMirrorChange?.(next);
   }, []);
   const clearRoomMirror = useCallback(() => {
     sentSetsRef.current = [];

@@ -1,8 +1,7 @@
 /**
  * The identity reveal's skill box: the same fixed height for every role and game, so the card,
- * the left column and the confirm key never move. Sections come from the shared field table
- * (`model/roleDescriptionFields.ts`); the first is always the main section, the rest are small
- * grey details. Content longer than the box scrolls inside it; the bottom fade and the
+ * the left column and the confirm key never move. Sections are `DescriptionField`s, one per
+ * heading; the first is always the main section, the rest are small grey details. Content longer than the box scrolls inside it; the bottom fade and the
  * 「下滑看全部」 hint are scroll-driven CSS (IdentitySkillBox.css), no scroll listener. On a first
  * reveal the dialog sets `playsEntrance` once its art is decoded, and the sections slide in on the
  * reveal's timeline; on review and under reduced motion they are simply there.
@@ -49,6 +48,14 @@ export function IdentitySkillBox({
   if (fields.length === 0) {
     throw new Error('[FAIL-FAST] IdentitySkillBox: an identity shows at least one section');
   }
+  const labels = fields.map((field) => field.label);
+  if (new Set(labels).size !== labels.length) {
+    // A section is named by its heading (and keyed by it below); two equal headings on one card
+    // are broken copy, not something to render.
+    throw new Error(
+      `[FAIL-FAST] IdentitySkillBox: section headings must be distinct (got ${labels.join(', ')})`,
+    );
+  }
   return (
     <div className="identity-skill-box" data-entrance={playsEntrance ? 'play' : 'still'}>
       <div className="identity-skill-scroll" role="region" aria-label="角色说明" tabIndex={0}>
@@ -62,8 +69,9 @@ export function IdentitySkillBox({
           >
             <SkillHeading field={field} />
             <ul className="identity-skill-items" data-testid={field.contentTestID}>
-              {splitSkillItems(field.content).map((item) => (
-                <li key={item}>{item}</li>
+              {/* Items are a stateless split of one string, never reordered: the position is the key. */}
+              {splitSkillItems(field.content).map((item, itemIndex) => (
+                <li key={itemIndex}>{item}</li>
               ))}
             </ul>
           </div>

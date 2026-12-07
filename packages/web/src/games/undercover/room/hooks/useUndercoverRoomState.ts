@@ -126,7 +126,6 @@ export function useUndercoverRoomState({
     viewer,
     roomId: room.roomId,
     roomCode: room.roomCode,
-    onOpened: null,
   });
   // 对局中（非选人）点座位只开资料卡；空位与禁用座位按共享规则提示。
   const onSeatPress = createRoomSeatPressHandler({
