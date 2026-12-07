@@ -73,7 +73,8 @@ export function LoginDialog() {
       actions={{ kind: 'form' }}
     >
       {pending && (
-        <LoginFlow key={pending.request.title} request={pending.request} settle={pending.settle} />
+        // Keyed by the request, not its wording: a superseding request starts its own flow.
+        <LoginFlow key={pending.id} request={pending.request} settle={pending.settle} />
       )}
     </DecisionDialog>
   );
@@ -315,6 +316,7 @@ function EmailForm({
         list="login-email-domains"
         disabled={busy}
         onChange={(event) => setEmail(event.target.value)}
+        data-testid={TESTIDS.loginEmailInput}
       />
       <datalist id="login-email-domains">
         {localPart !== '' &&
@@ -329,6 +331,7 @@ function EmailForm({
         placeholder="密码"
         autoComplete={isSignUp ? 'new-password' : 'current-password'}
         disabled={busy}
+        data-testid={TESTIDS.loginPasswordInput}
       />
       {isSignUp && request.hideDisplayName !== true && (
         <TextField
@@ -337,10 +340,11 @@ function EmailForm({
           autoComplete="nickname"
           disabled={busy}
           onChange={(event) => setDisplayName(event.target.value)}
+          data-testid={TESTIDS.loginDisplayNameInput}
         />
       )}
       {authError && <p className="login-error">{authError}</p>}
-      <Button type="submit" loading={busy}>
+      <Button type="submit" loading={busy} data-testid={TESTIDS.loginEmailSubmit}>
         {busy ? '处理中' : isSignUp ? (request.signUpLabel ?? '注册') : '登录'}
       </Button>
       {(request.showToggleMode !== false || !isSignUp) && (

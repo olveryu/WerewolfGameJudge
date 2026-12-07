@@ -23,6 +23,8 @@ export interface LoginRequest {
 export type LoginOutcome = 'signedIn' | 'signedUp' | 'cancelled';
 
 export interface PendingLogin {
+  /** This request's identity: a newer request, even one with the same `request`, has a new id. */
+  readonly id: number;
   readonly request: LoginRequest;
   /**
    * Ends this request with `outcome` and closes its dialog. A request ends once: after it was
@@ -32,6 +34,7 @@ export interface PendingLogin {
 }
 
 let pending: PendingLogin | null = null;
+let lastId = 0;
 const listeners = new Set<() => void>();
 
 function publish(next: PendingLogin | null): void {
@@ -55,7 +58,9 @@ export const loginRequestStore = {
 export function requestLogin(request: LoginRequest, signal?: AbortSignal): Promise<LoginOutcome> {
   pending?.settle('cancelled');
   return new Promise((resolve) => {
+    lastId += 1;
     const entry: PendingLogin = {
+      id: lastId,
       request,
       settle: (outcome) => {
         if (pending !== entry) return;

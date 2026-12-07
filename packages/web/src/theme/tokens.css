@@ -193,6 +193,11 @@
   --size-hand-card-width: 100px;
   --size-max-content-width: 600px;
   --size-tab-max-width: 192px;
+  /* A sideways scroller's edge fades (inlineScroller.css): how far each reaches, and the scroll
+     ranges over which the start fade grows and the end fade goes. */
+  --size-scroll-fade: 32px;
+  --range-scroll-fade-start: 0 var(--size-scroll-fade);
+  --range-scroll-fade-end: calc(100% - var(--size-scroll-fade)) 100%;
   --size-admin-metric-min: 210px;
   --size-admin-content: 1280px;
   --size-admin-row: 40px;

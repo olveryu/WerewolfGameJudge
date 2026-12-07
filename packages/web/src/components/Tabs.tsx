@@ -15,6 +15,7 @@ import { Tabs as ArkTabs, useTabsContext } from '@ark-ui/react/tabs';
 import { type ReactNode, use, useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 
+import { INLINE_SCROLLER_CLASS } from './inlineScroller';
 import { PanelTabRowContext } from './panelSlots';
 
 /** Accent of an underline tab: a faction, or the primary color when omitted. */
@@ -80,29 +81,42 @@ function useSelectedTabInView(isScrolling: boolean) {
 }
 
 /**
- * The tab triggers. `segmented`: a pill track whose selected tab is raised (page sections).
+ * How a tab list looks. `segmented`: a pill track whose selected tab is raised (page sections).
  * `underline`: tabs with a bar under the selected one (categories inside a card).
  * `layout`: `fill` shares the row between the tabs; `scroll` keeps each tab at its own width
- * (long names end in an ellipsis) and scrolls the row sideways, keeping the selected tab in view.
+ * (long names end in an ellipsis) and scrolls the row sideways, fading the edge that has more tabs
+ * beyond it (`INLINE_SCROLLER_CLASS`).
+ *
+ * Only the underline look scrolls. The fade is a mask on the scrolling element, and the segmented
+ * track (its border and fill) is drawn on that same element, so a scrolling segmented list would
+ * fade its own track away at both edges; a segmented control is a few values that all fit, and
+ * more values than fit are underline tabs.
+ */
+export type TabListLook =
+  | { readonly variant: 'segmented'; readonly layout?: 'fill' }
+  | { readonly variant: 'underline'; readonly layout?: 'fill' | 'scroll' };
+
+/** What a tab list shows: its accessible name and its tabs. */
+export interface TabListContent {
+  readonly label: string;
+  readonly items: readonly TabItem[];
+}
+
+export type TabListProps = TabListLook &
+  TabListContent & {
+    /** Tabs that switch one section of a panel's content, in place (see `TabList`). */
+    readonly scope?: 'section';
+  };
+
+/**
+ * The tab triggers, in one of the looks of `TabListLook`. The selected tab of a sideways-scrolling
+ * list is kept in view.
  *
  * In a PanelDialog body a tab list is either the panel's own tabs, drawn by `PanelDialogTabBar` in
  * the panel's fixed tab row, or `scope="section"`: tabs that switch one section of the content (a
  * card's categories, a titled section's views) and stay in place. Anything else fails fast.
  */
-export function TabList({
-  label,
-  variant,
-  layout = 'fill',
-  scope,
-  items,
-}: {
-  readonly label: string;
-  readonly variant: 'segmented' | 'underline';
-  readonly layout?: 'fill' | 'scroll';
-  /** Tabs that switch one section of a panel's content, in place (see above). */
-  readonly scope?: 'section';
-  readonly items: readonly TabItem[];
-}) {
+export function TabList({ label, variant, layout = 'fill', scope, items }: TabListProps) {
   const panelTabRow = use(PanelTabRowContext);
   if (panelTabRow !== null && scope !== 'section') {
     throw new Error(
@@ -113,7 +127,7 @@ export function TabList({
   return (
     <ArkTabs.List
       ref={listRef}
-      className="tab-list"
+      className={layout === 'scroll' ? `tab-list ${INLINE_SCROLLER_CLASS}` : 'tab-list'}
       data-variant={variant}
       data-layout={layout}
       aria-label={label}

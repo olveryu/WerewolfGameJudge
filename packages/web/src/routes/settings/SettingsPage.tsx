@@ -140,10 +140,12 @@ interface ActionEntryProps extends EntryBodyProps {
   readonly tone?: 'danger';
   /** Blocks presses while the action runs. */
   readonly busy?: boolean;
+  /** `data-testid` of the row's button. */
+  readonly testId?: string;
 }
 
 /** A settings list row that runs an action. */
-function ActionEntry({ onClick, tone, busy = false, ...body }: ActionEntryProps) {
+function ActionEntry({ onClick, tone, busy = false, testId, ...body }: ActionEntryProps) {
   return (
     // The slot is the list's row (it takes the hairline); the Pressable fills it.
     <div className="settings-entry-slot">
@@ -154,6 +156,7 @@ function ActionEntry({ onClick, tone, busy = false, ...body }: ActionEntryProps)
         aria-busy={busy}
         data-tone={tone}
         onClick={onClick}
+        data-testid={testId}
       >
         <span className="settings-entry">
           <EntryBody {...body} />
@@ -462,7 +465,11 @@ function AccountSection({ user }: { user: User }) {
               <span className="settings-status-dot" />
               {user.isAnonymous ? '匿名登录' : user.email ? '邮箱登录' : '微信登录'}
             </span>
-            {user.email && <span className="settings-email">{user.email}</span>}
+            {user.email && (
+              <span className="settings-email" data-testid={TESTIDS.settingsEmail}>
+                {user.email}
+              </span>
+            )}
           </div>
         </div>
         {user.isAnonymous && <AvatarTeaser />}
@@ -489,7 +496,7 @@ function AccountSection({ user }: { user: User }) {
       )}
 
       {growthStats && (
-        <section className="settings-card">
+        <section className="settings-card" data-testid={TESTIDS.settingsStatsCard}>
           <h2 className="settings-card-title">
             <IconStatsChartOutline aria-hidden /> 战绩
           </h2>
@@ -542,6 +549,7 @@ function AccountSection({ user }: { user: User }) {
                 icon={<IconMailOutline aria-hidden />}
                 label="绑定邮箱"
                 onClick={() => bindEmail('绑定邮箱', '绑定')}
+                testId={TESTIDS.settingsBindEmailButton}
               />
             )}
             {user.email &&
