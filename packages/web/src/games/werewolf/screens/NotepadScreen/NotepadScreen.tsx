@@ -91,11 +91,11 @@ export function WerewolfNotepad({
       onConfirm: notepad.clearAll,
     });
 
-  // AI analysis and clear: one row, the same component and size (md: the keys replace 44px
-  // controls). In the dialog footer the row fills the width; in the page header it sits at the
-  // trailing edge.
-  const renderActions = (fill: boolean) => (
-    <div className="notepad-actions" data-fill={fill || undefined}>
+  // AI analysis and clear: one row of equal-width keys, the same component and size (md: the keys
+  // replace 44px controls), pinned under the editor: the dialog footer on the room, the page's
+  // bottom bar on the standalone page (its header keeps only back and the title).
+  const actions = (
+    <div className="notepad-actions">
       {isAssistantAvailable && (
         <Button variant="outline" onClick={handleAIAnalysis}>
           <IconSparklesOutline aria-hidden />
@@ -157,10 +157,9 @@ export function WerewolfNotepad({
   );
   return surface.kind === 'page' ? (
     <div className="notepad-page">
-      <ScreenHeader title="笔记" parentPath={roomPath(surface.roomCode)}>
-        {renderActions(false)}
-      </ScreenHeader>
+      <ScreenHeader title="笔记" parentPath={roomPath(surface.roomCode)} />
       {editor}
+      <div className="notepad-page-actions">{actions}</div>
     </div>
   ) : (
     <PanelDialog
@@ -170,7 +169,7 @@ export function WerewolfNotepad({
       title="笔记"
       onClose={surface.onClose}
       onExitComplete={surface.onExitComplete}
-      footer={renderActions(true)}
+      footer={actions}
     >
       {editor}
     </PanelDialog>

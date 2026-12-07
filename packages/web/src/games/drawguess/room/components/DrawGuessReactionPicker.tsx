@@ -69,14 +69,14 @@ export function DrawGuessReactionPicker({
       ),
     );
 
+  const inline = entry !== null;
   return (
-    <div className="drawguess-reactions" data-layout={entry === null ? 'row' : 'inline'}>
+    <div className="drawguess-reactions" data-layout={inline ? 'inline' : 'row'}>
       <div className="drawguess-reaction-row">
-        {entry !== null && <div className="drawguess-reaction-entry">{entry}</div>}
+        {inline && <div className="drawguess-reaction-entry">{entry}</div>}
         <div className="drawguess-reaction-controls" role="group" aria-label="本轮互动">
           {REACTIONS.map(({ kind, label }) => {
             const name = myReaction === kind ? `已送${label}` : `送${label}`;
-            const inline = entry !== null;
             return (
               <Chip
                 key={kind}

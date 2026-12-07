@@ -33,8 +33,7 @@
   flex-shrink: 0;
   justify-content: center;
   gap: var(--space-medium);
-  padding: var(--space-small) var(--space-small)
-    max(var(--space-small), env(safe-area-inset-bottom));
+  padding: var(--space-small);
   border-top: var(--border-width) solid var(--color-border);
   background: var(--color-surface);
 }
@@ -60,6 +59,13 @@
   gap: var(--space-small);
 }
 
-.notepad-actions[data-fill] > * {
+.notepad-actions > * {
   flex: 1 1 0;
+}
+
+.notepad-page-actions {
+  flex-shrink: 0;
+  padding: var(--space-small) var(--space-medium)
+    max(var(--space-small), env(safe-area-inset-bottom));
+  border-top: var(--border-width) solid var(--color-border);
 }
