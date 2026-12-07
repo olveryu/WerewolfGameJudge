@@ -889,7 +889,7 @@ appTest.describe('Visual — folds at their call sites', () => {
     const head = page.getByTestId(TESTIDS.avalonHistoryProposalToggle(2, 1));
     await expect(head).toBeVisible();
     await page.mouse.move(0, 0);
-    await expectPage(page, 'avalon-record-rejected-folded');
+    await expectPage(page, 'avalon-record-rejected-folded', { avatars: true });
     await head.click();
     await expect.poll(() => isFoldOpen(head)).toBe(true);
     // The record is a half-screen sheet: bring the opened fold (its details element) into its body.
@@ -899,7 +899,7 @@ appTest.describe('Visual — folds at their call sites', () => {
       fold.scrollIntoView({ block: 'nearest' });
     });
     await page.mouse.move(0, 0);
-    await expectPage(page, 'avalon-record-rejected-opened');
+    await expectPage(page, 'avalon-record-rejected-opened', { avatars: true });
   });
 
   appTest('werewolf board picker, one card open at a time', async ({ app }) => {
@@ -947,12 +947,12 @@ appTest.describe('Visual — folds at their call sites', () => {
     const second = page.getByTestId(TESTIDS.boardNominationCardHeader('u2'));
     await expect.poll(() => isFoldOpen(first)).toBe(true);
     await page.mouse.move(0, 0);
-    await expectPage(page, 'werewolf-board-suggestions');
+    await expectPage(page, 'werewolf-board-suggestions', { avatars: true });
     await second.click();
     await expect.poll(() => isFoldOpen(second)).toBe(true);
     await expect.poll(() => isFoldOpen(first)).toBe(false);
     await page.mouse.move(0, 0);
-    await expectPage(page, 'werewolf-board-suggestions-second');
+    await expectPage(page, 'werewolf-board-suggestions-second', { avatars: true });
   });
 });
 
@@ -974,7 +974,7 @@ appTest.describe('Visual — rules, foldable width', () => {
       'aria-selected',
       'true',
     );
-    await expectPage(page, 'avalon-room-rules-700');
+    await expectPage(page, 'avalon-room-rules-700', { avatars: true });
   });
 });
 
@@ -997,7 +997,7 @@ appTest.describe('Visual — rules, narrowest cell', () => {
       'true',
     );
     await page.getByTestId(TESTIDS.gameRulesFlow).scrollIntoViewIfNeeded();
-    await expectPage(page, 'werewolf-room-rules-quickstart-360');
+    await expectPage(page, 'werewolf-room-rules-quickstart-360', { avatars: true });
   });
 });
 
@@ -1014,14 +1014,14 @@ appTest.describe('Visual — rules', () => {
     await new RoomPage(page).clickRoomAction(TESTIDS.roomEncyclopediaButton);
     const roomTab = page.getByTestId(TESTIDS.gameRulesTab('room'));
     await expect(roomTab).toHaveAttribute('aria-selected', 'true');
-    await expectPage(page, 'werewolf-room-rules-room');
+    await expectPage(page, 'werewolf-room-rules-room', { avatars: true });
     await page.getByTestId(TESTIDS.gameRulesTab('play')).click();
     await expect(page.getByTestId(TESTIDS.gameRulesTab('play'))).toHaveAttribute(
       'aria-selected',
       'true',
     );
     await page.getByTestId(TESTIDS.gameRulesFlow).scrollIntoViewIfNeeded();
-    await expectPage(page, 'werewolf-room-rules-quickstart');
+    await expectPage(page, 'werewolf-room-rules-quickstart', { avatars: true });
   });
 
   appTest('avalon room rules', async ({ app }) => {
@@ -1033,9 +1033,9 @@ appTest.describe('Visual — rules', () => {
       'true',
     );
     // What a player sees first: the sheet as it opens on 快速上手, nothing scrolled.
-    await expectPage(page, 'avalon-room-rules-first-screen');
+    await expectPage(page, 'avalon-room-rules-first-screen', { avatars: true });
     await page.getByTestId(TESTIDS.gameRulesFlow).scrollIntoViewIfNeeded();
-    await expectPage(page, 'avalon-room-rules');
+    await expectPage(page, 'avalon-room-rules', { avatars: true });
   });
 
   appTest('secret hitler rules page, both tabs', async ({ app }) => {
