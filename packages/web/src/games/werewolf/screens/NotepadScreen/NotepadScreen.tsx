@@ -145,14 +145,14 @@ export function WerewolfNotepad({
         </div>
       </section>
 
-      <footer className="notepad-legend">
+      <div className="notepad-legend">
         {LEGEND.map(({ faction, label }) => (
           <span key={faction} className="notepad-legend-item" data-faction={faction}>
             <span className="notepad-legend-dot" aria-hidden />
             {label}
           </span>
         ))}
-      </footer>
+      </div>
     </>
   );
   return surface.kind === 'page' ? (

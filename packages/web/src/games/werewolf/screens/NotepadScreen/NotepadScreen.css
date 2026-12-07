@@ -55,17 +55,17 @@
 }
 
 .notepad-actions {
-  display: flex;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   gap: var(--space-small);
 }
 
-.notepad-actions > * {
-  flex: 1 1 0;
-}
-
+/* The standalone page's bottom bar, drawn like the other pages' bottom bars. */
 .notepad-page-actions {
   flex-shrink: 0;
-  padding: var(--space-small) var(--space-medium)
-    max(var(--space-small), env(safe-area-inset-bottom));
+  padding: var(--space-medium) var(--space-screen-h)
+    max(var(--space-medium), env(safe-area-inset-bottom));
   border-top: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
 }

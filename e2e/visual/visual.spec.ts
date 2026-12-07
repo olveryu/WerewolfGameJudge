@@ -716,6 +716,22 @@ appTest.describe('Visual — fixed-state rooms', () => {
     await expectPage(page, 'werewolf-sheriff-vote-dialog', { avatars: true });
   });
 
+  // The notepad: its AI analysis and clear keys share one row of equal-width md keys, the dialog's
+  // footer in the room and the bottom bar of the standalone page.
+  appTest('werewolf notepad dialog and page', async ({ app }) => {
+    const { page } = app;
+    await enterWerewolfFixtureRoom(page, werewolfMaskedManSheriffDayFixture());
+    await new RoomPage(page).clickRoomAction(TESTIDS.werewolfNotepadButton);
+    await expect(page.getByTestId(TESTIDS.werewolfNotepadVoteNotes)).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'werewolf-notepad-dialog', { avatars: true });
+
+    const roomCode = new URL(page.url()).pathname.replace(/^\/room\//, '');
+    await gotoWithRetry(page, `/game/werewolf/notepad/${roomCode}`);
+    await expect(page.getByTestId(TESTIDS.werewolfNotepadVoteNotes)).toBeVisible();
+    await expectPage(page, 'werewolf-notepad-page');
+  });
+
   // The masked man's 查看负伤状态 through the day: tonal in the upper tier beside the election's
   // 报名上警 (用户 2026-12-05 19:46/20:00).
   appTest('werewolf day, personal view during the sheriff election', async ({ app }) => {
