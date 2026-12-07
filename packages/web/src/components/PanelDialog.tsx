@@ -235,12 +235,12 @@ export function PanelDialog({
     onClose === null
       ? null
       : (via: SheetCloseVia) => {
-          if (holdsClose(combined)) {
+          // A save in flight holds the sheet itself (`held`: no close reaches here), so what can
+          // hold a close that arrives is edits, named by `heldBy`.
+          if (combined.isDirty) {
             panelLog.debug('Close requested with unsaved changes', {
               panel: title,
               heldBy: combined.heldBy,
-              isDirty: combined.isDirty,
-              isSubmitting: combined.isSubmitting,
               via,
             });
           }

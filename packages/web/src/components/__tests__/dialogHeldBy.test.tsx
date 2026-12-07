@@ -54,6 +54,13 @@ function lastDrawer(): DrawerRootProps {
 /**
  * zag's report of a drag released past the close point: with `onOpenChange` set, a release whose
  * closest snap point is none sends CLOSE, which reports `open: false` (`setClosestSnapPoint`).
+ *
+ * This proves the sheet drops that report; it does not measure the snap back, which jsdom cannot
+ * lay out. The snap back is zag's own (@zag-js/drawer 1.47.0, `dist/drawer.machine.mjs`): with
+ * `snapToSequentialPoints`, `shouldCloseOnSwipe` is false (:407-408), so POINTER_UP takes the
+ * `isDragging` branch (:243-254), whose `setClosestSnapPoint` sends CLOSE (:533-535) — a controlled
+ * CLOSE only calls `onOpenChange` (:268-272) — and whose `clearDragOffset` (:251, :541-544) then
+ * returns the sheet to its snap point.
  */
 function releaseDragPastClose() {
   const { onOpenChange } = lastDrawer();

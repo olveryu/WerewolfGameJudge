@@ -604,8 +604,6 @@ describe('PanelDialog form', () => {
     expect(debug).toHaveBeenCalledWith('Close requested with unsaved changes', {
       panel: '房间设置',
       heldBy: ['面板表单'],
-      isDirty: true,
-      isSubmitting: false,
       via: 'close-key',
     });
   });
@@ -772,8 +770,6 @@ describe('unsaved changes declared in a panel', () => {
     expect(debug).toHaveBeenCalledWith('Close requested with unsaved changes', {
       panel: '公告与反馈',
       heldBy: ['意见反馈'],
-      isDirty: true,
-      isSubmitting: false,
       via: 'dismiss',
     });
   });
@@ -802,8 +798,6 @@ describe('unsaved changes declared in a panel', () => {
     expect(debug).toHaveBeenCalledWith('Close requested with unsaved changes', {
       panel: '房间设置',
       heldBy: ['面板表单', '意见反馈'],
-      isDirty: true,
-      isSubmitting: false,
       via: 'close-key',
     });
   });
