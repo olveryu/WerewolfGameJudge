@@ -74,6 +74,7 @@ import { TESTIDS } from '@/testids';
 
 import {
   createWerewolfHostManagement,
+  type LastNightConfirmation,
   type WerewolfHostControlAction,
 } from './createWerewolfHostManagement';
 import type { PanelFlowProgress } from './day/panelFlow';
@@ -568,8 +569,9 @@ interface WerewolfRoomShellModelInput extends Pick<
   readonly onMarkAllBotsGroupConfirmed: (actionKey: string) => Promise<unknown>;
   readonly onMusicSettings: () => void;
   readonly onGrantReviewAccess: () => void;
-  readonly onLastNightInfo: (actionKey: string) => Promise<unknown>;
-  readonly onLastNightDeaths: (actionKey: string) => Promise<unknown>;
+  readonly onLastNightInfo: () => void;
+  readonly onLastNightDeaths: () => void;
+  readonly lastNightConfirmation: LastNightConfirmation;
   readonly announcements: readonly WerewolfDaytimeAnnouncement[];
   readonly onAnnouncement: (announcement: WerewolfDaytimeAnnouncement) => void;
   readonly onSelectMvp: () => void;
@@ -628,6 +630,7 @@ export function createWerewolfRoomShellModel(input: WerewolfRoomShellModelInput)
       onGrantReviewAccess: input.onGrantReviewAccess,
       onLastNightInfo: input.onLastNightInfo,
       onLastNightDeaths: input.onLastNightDeaths,
+      lastNightConfirmation: input.lastNightConfirmation,
       announcements: input.announcements,
       onAnnouncement: input.onAnnouncement,
     });

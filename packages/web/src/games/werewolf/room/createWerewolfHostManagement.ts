@@ -56,6 +56,16 @@ import { WEREWOLF_ACTION_KEYS } from './werewolfActionKeys';
 /** The host flow controls the panel can trigger; each opens its confirm dialog. */
 export type WerewolfHostControlAction = 'prepareToFlip' | 'startGame' | 'restart';
 
+/**
+ * Until last night's info is confirmed, its view keys submit the confirmation: `ask` shows the
+ * info and its 知道了 runs `submit` under the `actionKey` the key hands it, so the key is busy only
+ * while the confirmation runs, not while the info is read.
+ */
+export interface LastNightConfirmation {
+  readonly ask: (run: () => void) => void;
+  readonly submit: (actionKey: string) => Promise<unknown>;
+}
+
 interface WerewolfHostManagementInput {
   readonly roomStatus: GameStatus;
   /** Client-local Day/Ended flow progress (panelFlow.ts). */
@@ -91,13 +101,10 @@ interface WerewolfHostManagementInput {
   readonly onMusicSettings: () => void;
   /** Opens the seat picker that grants seats access to the review. */
   readonly onGrantReviewAccess: () => void;
-  /**
-   * Shows last night's info; until it is confirmed, its acknowledgement confirms it under the
-   * `actionKey` the key hands it (resolving when the confirmation settles), so that key is busy
-   * while the confirmation runs.
-   */
-  readonly onLastNightInfo: (actionKey: string) => Promise<unknown>;
-  readonly onLastNightDeaths: (actionKey: string) => Promise<unknown>;
+  /** Shows last night's info once it is confirmed (an open key). */
+  readonly onLastNightInfo: () => void;
+  readonly onLastNightDeaths: () => void;
+  readonly lastNightConfirmation: LastNightConfirmation;
   readonly announcements: readonly WerewolfDaytimeAnnouncement[];
   readonly onAnnouncement: (announcement: WerewolfDaytimeAnnouncement) => void;
 }
@@ -411,14 +418,11 @@ function createPostGameActions(input: WerewolfHostManagementInput): RoomHostActi
   const lastNightBody =
     input.roomStatus === GameStatus.Ended ? undefined : '昨夜信息可能影响警长竞选。';
   // Once last night's info is confirmed, viewing it sends nothing, so the key is an open key;
-  // before that, its acknowledgement confirms it on the key (a submit key).
-  const lastNightPress = (
-    key: string,
-    show: (actionKey: string) => Promise<unknown>,
-  ): RoomHostPress =>
+  // before that, the key asks by showing the info and its 知道了 confirms it (a submit key).
+  const lastNightPress = (show: () => void): RoomHostPress =>
     input.panelFlow.lastNightInfoConfirmed
-      ? { kind: 'open', onPress: () => void show(key) }
-      : { kind: 'submit', submit: show };
+      ? { kind: 'open', onPress: show }
+      : { kind: 'submit', ...input.lastNightConfirmation };
   const announcementActions: RoomHostAction[] =
     input.announcements.length === 0
       ? []
@@ -432,7 +436,7 @@ function createPostGameActions(input: WerewolfHostManagementInput): RoomHostActi
               testID: TESTIDS.lastNightDeathsButton,
               confirmation: viewConfirmation('查看昨夜死讯', lastNightBody),
             },
-            lastNightPress(LAST_NIGHT_DEATHS_KEY, input.onLastNightDeaths),
+            lastNightPress(input.onLastNightDeaths),
           ),
           ...input.announcements.map((announcement) =>
             buildEnabledHostAction(
@@ -458,7 +462,7 @@ function createPostGameActions(input: WerewolfHostManagementInput): RoomHostActi
       testID: TESTIDS.lastNightInfoButton,
       confirmation: viewConfirmation('查看昨夜信息', lastNightBody),
       hasSettledRecord: input.panelFlow.lastNightInfoConfirmed,
-      press: lastNightPress(PANEL_FLOW_ACTION_KEYS.lastNightInfo, input.onLastNightInfo),
+      press: lastNightPress(input.onLastNightInfo),
     }),
     input.panelFlow.lastNightInfoConfirmed
       ? buildEnabledHostAction(grantDescriptor, input.onGrantReviewAccess)

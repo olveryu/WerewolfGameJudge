@@ -1,6 +1,8 @@
 import { GameStatus } from '@game-judge/game-engine/games/werewolf/public';
+import { act, renderHook } from '@testing-library/react';
 
-import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPress';
+import { useKeyGroup } from '@/components/keyGroup';
+import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight, KeyLook } from '@/components/keyPress';
 import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
 import { resolveHostTaskView } from '@/features/room/model/resolveHostTaskView';
 import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
@@ -10,6 +12,7 @@ import {
   type RoomActionZoneInput,
 } from '@/features/room/model/RoomActionZone';
 import { buildGuideAction } from '@/features/room/model/roomGuideAction';
+import { resolveRoomKeyState } from '@/features/room/model/roomKeyState';
 import { buildRoomMenu } from '@/features/room/model/RoomMenu';
 import { createWerewolfHostManagement } from '@/games/werewolf/room/createWerewolfHostManagement';
 import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
@@ -66,6 +69,7 @@ function createInput(overrides: Record<string, unknown> = {}) {
     onGrantReviewAccess: vi.fn(),
     onLastNightInfo: vi.fn(),
     onLastNightDeaths: vi.fn(),
+    lastNightConfirmation: { ask: vi.fn(), submit: vi.fn() },
     announcements: [],
     onAnnouncement: vi.fn(),
     ...overrides,
@@ -626,14 +630,64 @@ describe('createWerewolfHostManagement', () => {
     }
   });
 
-  it('hands the last-night view key its action key and draws it busy while that confirmation runs', () => {
+  it('is not in flight while the info is read; the room runs the confirmation only after 知道了', async () => {
+    const ask = vi.fn<(run: () => void) => void>();
+    let settle: () => void = () => {
+      throw new Error('the confirmation has not been sent');
+    };
+    const submit = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          settle = () => resolve(true);
+        }),
+    );
+    const action = createWerewolfHostManagement(
+      createInput({ roomStatus: GameStatus.Day, lastNightConfirmation: { ask, submit } }),
+    ).actions.find((entry) => entry.key === 'last-night-info');
+    if (action === undefined) throw new Error('Expected the 查看昨夜信息 key');
+    const { result } = renderHook(() => useKeyGroup('房间'));
+    const state = resolveRoomKeyState(result.current, action.press);
+    if (state.kind !== 'ready') throw new Error(`Expected a ready key, got ${state.kind}`);
+
+    act(() => state.onPress());
+    // Reading the info is not work: the room is free and the key idle until 知道了.
+    expect(ask).toHaveBeenCalledOnce();
+    expect(submit).not.toHaveBeenCalled();
+    expect(result.current.running()).toBeNull();
+    expect(result.current.lookOf('last-night-info')).toBe(KeyLook.idle);
+
+    const [run] = ask.mock.calls[0] ?? [];
+    if (run === undefined) throw new Error('the view key asked nothing');
+    act(() => run());
+    expect(submit).toHaveBeenCalledExactlyOnceWith('last-night-info');
+    expect(result.current.lookOf('last-night-info')).toBe(KeyLook.busy);
+    expect(result.current.lookOf('restart')).toBe(KeyLook.held);
+
+    await act(async () => settle());
+    expect(result.current.lookOf('last-night-info')).toBe(KeyLook.idle);
+  });
+
+  it('asks with the info first, confirms under the view key on 知道了, and draws it busy then', () => {
     const onLastNightInfo = vi.fn();
+    const ask = vi.fn<(run: () => void) => void>();
+    const submit = vi.fn(async () => true);
     const ready = createWerewolfHostManagement(
-      createInput({ roomStatus: GameStatus.Day, onLastNightInfo }),
+      createInput({
+        roomStatus: GameStatus.Day,
+        onLastNightInfo,
+        lastNightConfirmation: { ask, submit },
+      }),
     ).actions.find((entry) => entry.key === 'last-night-info');
     assertRoomKeyKind(ready, 'ready');
     pressRoomKey(ready);
-    expect(onLastNightInfo).toHaveBeenCalledExactlyOnceWith('last-night-info');
+    // The press only asks (shows the info): nothing is submitted until 知道了.
+    expect(ask).toHaveBeenCalledOnce();
+    expect(submit).not.toHaveBeenCalled();
+    expect(onLastNightInfo).not.toHaveBeenCalled();
+    const [run] = ask.mock.calls[0] ?? [];
+    if (run === undefined) throw new Error('the view key asked nothing');
+    run();
+    expect(submit).toHaveBeenCalledExactlyOnceWith('last-night-info');
 
     expect(roomKeyState(ready, inFlight('last-night-info'))).toEqual({ kind: 'busy' });
 

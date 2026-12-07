@@ -32,8 +32,6 @@ interface UseRoomModalsDeps {
     allowedSeats: readonly number[],
     actionKey: string,
   ) => Promise<boolean>;
-  /** Confirms last night's info under the view key's `actionKey`; the submission reports failures. */
-  readonly onLastNightInfoConfirmed: (actionKey: string) => Promise<boolean>;
 }
 
 interface RoomModalsState {
@@ -42,8 +40,13 @@ interface RoomModalsState {
   readonly closeGrant: () => void;
   /** The grant dialog's confirm key for the picked seats: a room submit key. */
   readonly grantKey: (allowedSeats: readonly number[]) => SubmitKey;
-  /** Resolves once its 知道了 has confirmed it (the confirmation settled). */
-  readonly showLastNightInfo: (actionKey: string) => Promise<unknown>;
+  /** Shows last night's info; its 知道了 only closes it (the info is already confirmed). */
+  readonly showLastNightInfo: () => void;
+  /**
+   * The unconfirmed view key's question (`SubmitKey.ask`): shows last night's info, and its 知道了
+   * runs the key's confirmation (`run`). Nothing is in flight while the info is read.
+   */
+  readonly askLastNightInfo: (run: () => void) => void;
   readonly showAnnouncement: (announcement: WerewolfDaytimeAnnouncement) => void;
   readonly showPersonalView: (view: WerewolfPersonalDaytimeView) => void;
 }
@@ -52,7 +55,6 @@ export function useRoomModals({
   gameSequence,
   getLastNightInfo,
   grantReviewAccess,
-  onLastNightInfoConfirmed,
 }: UseRoomModalsDeps): RoomModalsState {
   // The picker belongs to the game it opened in; the sequence only grows,
   // so a new game hides it without a reset.
@@ -76,17 +78,14 @@ export function useRoomModals({
 
   // Each of these shows its content at once: the action that opens it declares the question
   // (先问再看), and the surface showing the action has already asked it.
-  // 知道了 only acknowledges and closes; the confirmation runs on the view key that opened it (its
-  // `actionKey`), which the room's flight draws busy. The submission reports its own failures, so
-  // a rejection here is a bug and surfaces as an unhandled rejection (Sentry), never swallowed.
-  const showLastNightInfo = useCallback(
-    (actionKey: string) =>
-      new Promise<unknown>((resolve) => {
-        showDismissAlert('昨夜信息', getLastNightInfo(), () => {
-          resolve(onLastNightInfoConfirmed(actionKey));
-        });
-      }),
-    [getLastNightInfo, onLastNightInfoConfirmed],
+  const showLastNightInfo = useCallback(() => {
+    showDismissAlert('昨夜信息', getLastNightInfo());
+  }, [getLastNightInfo]);
+  const askLastNightInfo = useCallback(
+    (run: () => void) => {
+      showDismissAlert('昨夜信息', getLastNightInfo(), run);
+    },
+    [getLastNightInfo],
   );
 
   const showAnnouncement = useCallback((announcement: WerewolfDaytimeAnnouncement) => {
@@ -103,6 +102,7 @@ export function useRoomModals({
     closeGrant,
     grantKey,
     showLastNightInfo,
+    askLastNightInfo,
     showAnnouncement,
     showPersonalView,
   };

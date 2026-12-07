@@ -9,6 +9,7 @@
  * stay in the game.
  */
 
+import type { SubmitKey } from '@/components/keyPress';
 import { TESTIDS } from '@/testids';
 
 import { commandSubmitKey } from './commandSubmitKey';
@@ -101,21 +102,30 @@ export function buildEnabledHostAction(
 export function buildCommandHostAction(
   descriptor: RoomHostActionDescriptor,
   submit: (actionKey: string) => Promise<unknown>,
+  options: { readonly ask?: SubmitKey['ask'] } = {},
 ): RoomHostAction {
   return {
     ...descriptor,
-    press: { kind: 'submit', submit: commandSubmitKey(descriptor.key, descriptor.label, submit) },
+    press: {
+      kind: 'submit',
+      submit: commandSubmitKey(descriptor.key, descriptor.label, submit, options),
+    },
   };
 }
 
 /**
  * How a host key presses when that changes with the round: it opens a panel or a dialog
  * (`open`), or it submits a room command under the key's own action key (`submit`) — e.g. 昨夜信息,
- * whose reading is what confirms it until it has been read. The game declares which.
+ * whose reading is what confirms it until it has been read: its `ask` shows the info, and its
+ * 知道了 runs the command (`SubmitKey.ask`). The game declares which.
  */
 export type RoomHostPress =
   | { readonly kind: 'open'; readonly onPress: () => void }
-  | { readonly kind: 'submit'; readonly submit: (actionKey: string) => Promise<unknown> };
+  | {
+      readonly kind: 'submit';
+      readonly submit: (actionKey: string) => Promise<unknown>;
+      readonly ask?: SubmitKey['ask'];
+    };
 
 /** Bind a descriptor to its declared press. */
 export function buildHostPressAction(
@@ -126,7 +136,7 @@ export function buildHostPressAction(
     case 'open':
       return buildEnabledHostAction(descriptor, press.onPress);
     case 'submit':
-      return buildCommandHostAction(descriptor, press.submit);
+      return buildCommandHostAction(descriptor, press.submit, press);
   }
 }
 

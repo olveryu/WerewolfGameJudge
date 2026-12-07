@@ -331,14 +331,6 @@ export function useWerewolfRoomState(
     getLastNightInfo: () => buildLastNightInfo(state),
     grantReviewAccess: (allowedSeats, actionKey) =>
       submit('授权查看复盘', { type: 'werewolf.review.share', allowedSeats }, { actionKey }),
-    onLastNightInfoConfirmed: (actionKey) =>
-      state.lastNightInfoConfirmed === true
-        ? Promise.resolve(true)
-        : submit(
-            '确认昨夜信息',
-            { type: 'werewolf.lastNightInfo.confirm', gameSequence: state.gameSequence },
-            { actionKey },
-          ),
   });
 
   // ── Host flow ──
@@ -465,6 +457,15 @@ export function useWerewolfRoomState(
     onGrantReviewAccess: modals.openGrant,
     onLastNightInfo: modals.showLastNightInfo,
     onLastNightDeaths: modals.showLastNightInfo,
+    lastNightConfirmation: {
+      ask: modals.askLastNightInfo,
+      submit: (actionKey) =>
+        submit(
+          '确认昨夜信息',
+          { type: 'werewolf.lastNightInfo.confirm', gameSequence: state.gameSequence },
+          { actionKey },
+        ),
+    },
     announcements:
       isHost && (status === GameStatus.Day || status === GameStatus.Ended)
         ? getWerewolfDaytimeAnnouncements(state).filter(

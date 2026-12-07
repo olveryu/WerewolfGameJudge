@@ -7,7 +7,7 @@
 import { act, renderHook } from '@testing-library/react';
 
 import { useRoomModals } from '@/games/werewolf/room/hooks/useRoomModals';
-import { showAlertWithGeneration } from '@/utils/alert';
+import { ACKNOWLEDGE_KEYS, showAlertWithGeneration } from '@/utils/alert';
 
 vi.mock('@/utils/alert', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/utils/alert')>()),
@@ -26,7 +26,6 @@ function createDeps(
     grantReviewAccess: async () => {
       throw new Error('Unexpected review grant');
     },
-    onLastNightInfoConfirmed: async () => true,
     ...overrides,
   };
 }
@@ -107,38 +106,38 @@ describe('useRoomModals last-night info', () => {
     vi.clearAllMocks();
   });
 
-  it('completes the flow only after the info has been viewed and acknowledged', () => {
-    const onLastNightInfoConfirmed = vi.fn(async () => true);
-    const deps = createDeps({
-      getLastNightInfo: () => '昨夜平安夜',
-      onLastNightInfoConfirmed,
-    });
-    const { result } = renderHook(() => useRoomModals(deps));
-
-    // The view settles only when 知道了 is pressed: open it synchronously, settle it below.
-    act(() => {
-      void result.current.showLastNightInfo('last-night-info');
-    });
-
-    expect(onLastNightInfoConfirmed).not.toHaveBeenCalled();
-    expect(mockShowAlertWithGeneration).toHaveBeenCalledWith(
-      '昨夜信息',
-      '昨夜平安夜',
-      expect.anything(),
-    );
+  function infoAcknowledgement() {
     const infoCall = mockShowAlertWithGeneration.mock.calls.find((call) => call[0] === '昨夜信息');
-    act(() => {
-      const acknowledge = infoCall?.[2]?.confirm;
-      expect(acknowledge?.label).toBe('知道了');
-      acknowledge?.onPress();
-    });
-    expect(onLastNightInfoConfirmed).toHaveBeenCalledExactlyOnceWith('last-night-info');
+    expect(infoCall?.[1]).toBe('昨夜平安夜');
+    return infoCall?.[2];
+  }
+
+  it('asks by showing the info; its 知道了 runs the key and nothing before it', () => {
+    const { result } = renderHook(() =>
+      useRoomModals(createDeps({ getLastNightInfo: () => '昨夜平安夜' })),
+    );
+    const run = vi.fn();
+
+    act(() => result.current.askLastNightInfo(run));
+    expect(run).not.toHaveBeenCalled();
+    const keys = infoAcknowledgement();
+    if (keys?.kind !== 'confirm') throw new Error('Expected the 知道了 key');
+    expect(keys.confirm.label).toBe('知道了');
+    act(() => keys.confirm.onPress());
+    expect(run).toHaveBeenCalledOnce();
   });
 
-  it('reveals another announcement independently without acknowledging deaths', () => {
-    const onLastNightInfoConfirmed = vi.fn(async () => true);
-    const deps = createDeps({ onLastNightInfoConfirmed });
-    const { result } = renderHook(() => useRoomModals(deps));
+  it('shows the confirmed info with an acknowledgement that only closes it', () => {
+    const { result } = renderHook(() =>
+      useRoomModals(createDeps({ getLastNightInfo: () => '昨夜平安夜' })),
+    );
+
+    act(() => result.current.showLastNightInfo());
+    expect(infoAcknowledgement()).toBe(ACKNOWLEDGE_KEYS);
+  });
+
+  it('reveals another announcement independently', () => {
+    const { result } = renderHook(() => useRoomModals(createDeps()));
 
     act(() =>
       result.current.showAnnouncement({
@@ -149,7 +148,6 @@ describe('useRoomModals last-night info', () => {
         message: '3号被诅咒（放逐+1票）',
       }),
     );
-    expect(onLastNightInfoConfirmed).not.toHaveBeenCalled();
     expect(mockShowAlertWithGeneration).toHaveBeenCalledWith(
       '乌鸦信息',
       '3号被诅咒（放逐+1票）',

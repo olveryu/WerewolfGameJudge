@@ -209,6 +209,7 @@ function bottomFor(status: GameStatus, audience: RoomViewerAudience): { message:
     onGrantReviewAccess: vi.fn(),
     onLastNightInfo: vi.fn(),
     onLastNightDeaths: vi.fn(),
+    lastNightConfirmation: { ask: vi.fn(), submit: vi.fn() },
     announcements: [],
     onAnnouncement: vi.fn(),
     onSelectMvp: vi.fn(),

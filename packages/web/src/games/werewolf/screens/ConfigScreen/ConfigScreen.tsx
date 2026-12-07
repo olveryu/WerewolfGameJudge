@@ -154,7 +154,7 @@ export function ConfigScreen({
     </span>
   );
   const reset = (
-    <DraftFieldset legend="板子角色">
+    <DraftFieldset legend="清空板子角色">
       <IconButton
         label="清空角色"
         variant="plain"
