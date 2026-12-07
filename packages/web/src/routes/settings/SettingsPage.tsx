@@ -147,14 +147,16 @@ interface ActionEntryProps extends EntryBodyProps {
   readonly press: KeySpec;
   /** `danger` paints the row in the error colour (sign out). */
   readonly tone?: 'danger';
+  /** `data-testid` of the row's key. */
+  readonly testId?: string;
 }
 
 /** A settings list row that runs an action. */
-function ActionEntry({ press, tone, ...body }: ActionEntryProps) {
+function ActionEntry({ press, tone, testId, ...body }: ActionEntryProps) {
   return (
     // The slot is the list's row (it takes the hairline); the Pressable fills it.
     <div className="settings-entry-slot">
-      <Pressable pressFeedback="face" fullWidth {...press} data-tone={tone}>
+      <Pressable pressFeedback="face" fullWidth {...press} data-tone={tone} data-testid={testId}>
         <span className="settings-entry">
           <EntryBody {...body} />
         </span>
@@ -473,7 +475,11 @@ function AccountSection({ user }: { user: User }) {
               <span className="settings-status-dot" />
               {user.isAnonymous ? '匿名登录' : user.email ? '邮箱登录' : '微信登录'}
             </span>
-            {user.email && <span className="settings-email">{user.email}</span>}
+            {user.email && (
+              <span className="settings-email" data-testid={TESTIDS.settingsEmail}>
+                {user.email}
+              </span>
+            )}
           </div>
         </div>
         {user.isAnonymous && <AvatarTeaser />}
@@ -500,7 +506,7 @@ function AccountSection({ user }: { user: User }) {
       )}
 
       {growthStats && (
-        <section className="settings-card">
+        <section className="settings-card" data-testid={TESTIDS.settingsStatsCard}>
           <h2 className="settings-card-title">
             <IconStatsChartOutline aria-hidden /> 战绩
           </h2>
@@ -563,6 +569,7 @@ function AccountSection({ user }: { user: User }) {
                 press={{
                   submit: accountKey('bindEmail', '绑定邮箱', () => bindEmail('绑定邮箱', '绑定')),
                 }}
+                testId={TESTIDS.settingsBindEmailButton}
               />
             )}
             {user.email &&

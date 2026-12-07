@@ -211,6 +211,27 @@ describe('theme tokens', () => {
     },
   );
 
+  it('lets only the shared sideways scroller hide a scrollbar', { timeout: 60_000 }, async () => {
+    // A hidden scrollbar must come with the edge fades (inlineScroller.css), the only cue left.
+    const page = 'packages/web/src/routes/probe/Probe.css';
+    expect(await rulesBrokenBy(page, '.probe-row { scrollbar-width: none; }\n')).toEqual([
+      'property-disallowed-list',
+    ]);
+    expect(
+      await rulesBrokenBy(
+        'packages/web/src/components/inlineScroller.css',
+        '.inline-scroller { scrollbar-width: none; }\n',
+      ),
+    ).toEqual([]);
+    // The override lifts that one property only: the rest of the list, and its message, hold.
+    expect(
+      await messagesFrom(
+        'packages/web/src/components/inlineScroller.css',
+        '.inline-scroller { --avatar-corner-ratio: 0; }\n',
+      ),
+    ).toEqual([expect.stringContaining('config/avatarShape.ts publishes the avatar corner ratio')]);
+  });
+
   it('lifts every sheet off the bottom edge at one breakpoint, owned by sheetSize.ts', async () => {
     const read = (file: string) => readFileSync(join(REPO_ROOT, file), 'utf8');
     // The placement is resolved in JS by isSheetDocked; no stylesheet of the sheet shell keeps a

@@ -17,6 +17,7 @@ import { useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
+import { INLINE_SCROLLER_CLASS } from '@/components/inlineScroller';
 import { OptionRow } from '@/components/OptionRow';
 import { PickerSheet } from '@/components/PickerSheet';
 import { TextField } from '@/components/TextField';
@@ -117,7 +118,11 @@ export function BoardsGuideContent({
         </div>
       )}
 
-      <div className="encyclopedia-filter-bar" role="group" aria-label="板子分类">
+      <div
+        className={`encyclopedia-filter-bar ${INLINE_SCROLLER_CLASS}`}
+        role="group"
+        aria-label="板子分类"
+      >
         {CATEGORY_TABS.map((tab) => (
           <Chip
             key={tab.key}

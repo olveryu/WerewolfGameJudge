@@ -109,7 +109,7 @@
 
 .encyclopedia-filter-bar {
   /* One row of filter chips: they share the row when it fits and the row scrolls sideways when
-     it does not, so the page itself never grows wider than the viewport. */
+     it does not (INLINE_SCROLLER_CLASS), so the page itself never grows wider than the viewport. */
   display: flex;
   flex-shrink: 0;
   gap: var(--space-small);
@@ -117,10 +117,6 @@
   /* The block padding keeps the chips' focus ring (thick outline plus its offset) inside the
      scroller, which clips both axes once it scrolls sideways. */
   padding: calc(var(--border-width-thick) + var(--border-width)) var(--space-screen-h);
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-padding-inline: var(--space-screen-h);
-  scrollbar-width: none;
 }
 
 .encyclopedia-filter-bar > * {

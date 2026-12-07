@@ -276,8 +276,10 @@
 .admin-panel-body.admin-panel-body-flush {
   padding: 0;
 }
+/* A note between a panel's blocks keeps a gap from them; its inline inset is the panel body's
+   own (a note beside a flush table takes the cells' inset, .admin-table-aside). */
 .admin-panel-body > .admin-muted {
-  padding: var(--space-small) var(--space-medium);
+  padding-block: var(--space-small);
 }
 .admin-stats-grid {
   display: grid;
