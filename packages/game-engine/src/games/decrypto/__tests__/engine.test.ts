@@ -10,6 +10,7 @@ import {
   projectDecryptoViewForSeat,
 } from '../domain/visibility';
 import { decryptoEngine } from '../engine';
+import { normalizeDecryptoState } from '../state/normalize';
 import { parseDecryptoState } from '../state/parseState';
 import {
   DECRYPTO_REVEAL_INTERVAL_MS,
@@ -587,5 +588,53 @@ describe('Decrypto round flow', () => {
     expect(nextEncryptors?.blue).not.toBe(previousEncryptors.blue);
     expect(nextEncryptors?.purple).not.toBe(previousEncryptors.purple);
     expect(session.state.phase.game.round).toBe(2);
+  });
+});
+
+describe('Decrypto reveal sequence invariant', () => {
+  function revealingState() {
+    const { session } = startRevealingGame();
+    if (session.state.phase.kind !== 'playing') throw new Error('Expected gameplay');
+    expect(session.state.phase.game.step).toBe('reveal');
+    return { state: session.state, game: session.state.phase.game };
+  }
+
+  it('accepts the sequence the engine wrote for the round', () => {
+    const { state, game } = revealingState();
+    expect(game.revealSequence).toEqual(['decode', 'code', 'decode', 'code']);
+    expect(normalizeDecryptoState(state)).toBe(state);
+  });
+
+  it('rejects a reveal sequence that is not the round sequence', () => {
+    const { state, game } = revealingState();
+    const odd = {
+      ...state,
+      phase: { kind: 'playing', game: { ...game, revealSequence: ['decode', 'code', 'decode'] } },
+    } as const;
+    expect(() => normalizeDecryptoState(odd)).toThrow(
+      'Invalid Decrypto state: reveal sequence [decode, code, decode] in round 1 step reveal',
+    );
+  });
+
+  it('rejects a reveal sequence before the reveal begins', () => {
+    const { state, game } = revealingState();
+    const early = {
+      ...state,
+      phase: { kind: 'playing', game: { ...game, step: 'guess' } },
+    } as const;
+    expect(() => normalizeDecryptoState(early)).toThrow(
+      'Invalid Decrypto state: reveal sequence [decode, code, decode, code] in round 1 step guess',
+    );
+  });
+
+  it('rejects a reveal index past the last stage while revealing', () => {
+    const { state, game } = revealingState();
+    const finished = {
+      ...state,
+      phase: { kind: 'playing', game: { ...game, revealIndex: game.revealSequence.length } },
+    } as const;
+    expect(() => normalizeDecryptoState(finished)).toThrow(
+      'Invalid Decrypto state: reveal index 4 of 4 in step reveal',
+    );
   });
 });

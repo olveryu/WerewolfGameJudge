@@ -10,7 +10,12 @@ import { getSecrethitlerNightParticipants, getSecrethitlerRoleCounts } from '../
 import {
   isSecrethitlerOccupiedSeat,
   isValidSecrethitlerConfig,
+  SECRETHITLER_ELECTION_FAILURE_LIMIT,
+  SECRETHITLER_FASCIST_POLICIES_TO_WIN,
+  SECRETHITLER_LEGISLATIVE_HAND_SIZE,
+  SECRETHITLER_LIBERAL_POLICIES_TO_WIN,
   SECRETHITLER_NIGHT_STEP_IDS,
+  SECRETHITLER_POLICY_PEEK_COUNT,
   type SecrethitlerHumanSeat,
   type SecrethitlerPolicy,
   type SecrethitlerState,
@@ -147,19 +152,19 @@ function assertPolicyState(state: SecrethitlerState): void {
   invariant(
     Number.isSafeInteger(state.electionTracker) &&
       state.electionTracker >= 0 &&
-      state.electionTracker <= 2,
+      state.electionTracker < SECRETHITLER_ELECTION_FAILURE_LIMIT,
     'election tracker',
   );
   invariant(
     Number.isSafeInteger(state.liberalPolicies) &&
       state.liberalPolicies >= 0 &&
-      state.liberalPolicies <= 5,
+      state.liberalPolicies <= SECRETHITLER_LIBERAL_POLICIES_TO_WIN,
     'liberal policy track',
   );
   invariant(
     Number.isSafeInteger(state.fascistPolicies) &&
       state.fascistPolicies >= 0 &&
-      state.fascistPolicies <= 6,
+      state.fascistPolicies <= SECRETHITLER_FASCIST_POLICIES_TO_WIN,
     'fascist policy track',
   );
   invariant(
@@ -277,7 +282,7 @@ function assertPhaseState(state: SecrethitlerState): void {
       ).length <=
         state.livingSeats.length / 2;
     const expectsChaos =
-      state.electionTracker === 2 &&
+      state.electionTracker === SECRETHITLER_ELECTION_FAILURE_LIMIT - 1 &&
       (failedVote || (result.previous.kind === 'vetoResponse' && result.vetoApproved === true));
     invariant((result.chaosPolicy !== null) === expectsChaos, 'chaos result');
     invariant(
@@ -391,7 +396,10 @@ function assertPhaseState(state: SecrethitlerState): void {
         state.phase.presidentSeat !== state.phase.chancellorSeat,
       'legislative government',
     );
-    const expectedHand = state.phase.kind === 'legislativePresident' ? 3 : 2;
+    const expectedHand =
+      state.phase.kind === 'legislativePresident'
+        ? SECRETHITLER_LEGISLATIVE_HAND_SIZE
+        : SECRETHITLER_LEGISLATIVE_HAND_SIZE - 1;
     invariant(state.phase.hand.length === expectedHand, 'legislative hand');
     invariant(
       state.phase.returnToSeat === null || state.livingSeats.includes(state.phase.returnToSeat),
@@ -401,7 +409,8 @@ function assertPhaseState(state: SecrethitlerState): void {
   if (state.phase.kind === 'executive') {
     invariant(state.livingSeats.includes(state.phase.presidentSeat), 'executive president');
     invariant(
-      (state.phase.power === 'policyPeek' && state.phase.preview.length === 3) ||
+      (state.phase.power === 'policyPeek' &&
+        state.phase.preview.length === SECRETHITLER_POLICY_PEEK_COUNT) ||
         (state.phase.power !== 'policyPeek' && state.phase.preview.length === 0),
       'executive preview',
     );

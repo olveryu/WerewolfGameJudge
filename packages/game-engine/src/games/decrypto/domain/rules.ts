@@ -11,6 +11,7 @@ import {
   type DecryptoHistory,
   type DecryptoKeywordSets,
   type DecryptoMarks,
+  type DecryptoRevealKind,
   type DecryptoState,
   type DecryptoTeam,
 } from '../state/types';
@@ -18,6 +19,13 @@ import {
 /** Whether teams intercept the opponent's code in this round. */
 export function isDecryptoInterceptRound(round: number): boolean {
   return round >= DECRYPTO_FIRST_INTERCEPT_ROUND;
+}
+
+/** Staged reveal order of a round: each team in turn, interception first once it applies. */
+export function decryptoRevealSequence(round: number): readonly DecryptoRevealKind[] {
+  return isDecryptoInterceptRound(round)
+    ? ['intercept', 'decode', 'code', 'intercept', 'decode', 'code']
+    : ['decode', 'code', 'decode', 'code'];
 }
 
 export function otherDecryptoTeam(team: DecryptoTeam): DecryptoTeam {

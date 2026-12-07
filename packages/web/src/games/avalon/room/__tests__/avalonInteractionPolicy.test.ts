@@ -5,6 +5,7 @@ import type { AvalonViewModel } from '@game-judge/game-engine/games/avalon/publi
 import {
   AVALON_END_REASON_COPY,
   eligibleStrikeTargets,
+  formatAvalonQuestLabel,
   resolveAssassinInstruction,
   resolveEndedInstruction,
   resolveLadyInstruction,
@@ -285,5 +286,23 @@ describe('resolveEndedInstruction', () => {
       expect(copy.title).toMatch(/获胜/);
       expect(copy.description.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('formatAvalonQuestLabel', () => {
+  it('names each of the five quests with a Chinese numeral', () => {
+    expect([1, 2, 3, 4, 5].map(formatAvalonQuestLabel)).toEqual([
+      '任务一',
+      '任务二',
+      '任务三',
+      '任务四',
+      '任务五',
+    ]);
+  });
+
+  it('fails fast on a round with no Chinese numeral instead of echoing the number', () => {
+    expect(() => formatAvalonQuestLabel(0)).toThrow(
+      '[FAIL-FAST] formatChineseNumeral: no Chinese numeral for 0',
+    );
   });
 });

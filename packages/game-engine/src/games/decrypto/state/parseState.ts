@@ -15,9 +15,11 @@ import {
 import { parseRoomRoster } from '../../../platform/room/roster';
 import { normalizeDecryptoState } from './normalize';
 import {
+  DECRYPTO_CODE_LENGTH,
   DECRYPTO_CODES,
   DECRYPTO_ENCRYPTOR_MODES,
   DECRYPTO_GAME_TYPE,
+  DECRYPTO_KEYWORD_COUNT,
   DECRYPTO_PHASES,
   DECRYPTO_TEAMS,
   type DecryptoAssignments,
@@ -44,13 +46,15 @@ function tuple<T>(
   decoder: (value: unknown, path: string) => T,
 ): [T, T, T] {
   const items = parseArray(value, path, decoder);
-  if (items.length !== 3) failDecode(path, 'a three-item tuple');
+  if (items.length !== DECRYPTO_CODE_LENGTH)
+    failDecode(path, `a ${DECRYPTO_CODE_LENGTH}-item tuple`);
   return [items[0]!, items[1]!, items[2]!];
 }
 
 function keywordTuple(value: unknown, path: string): DecryptoKeywords {
   const items = parseArray(value, path, parseNonEmptyString);
-  if (items.length !== 4) failDecode(path, 'a four-item keyword tuple');
+  if (items.length !== DECRYPTO_KEYWORD_COUNT)
+    failDecode(path, `a ${DECRYPTO_KEYWORD_COUNT}-item keyword tuple`);
   return [items[0]!, items[1]!, items[2]!, items[3]!];
 }
 
@@ -149,7 +153,8 @@ function parseNullableKeywords(value: unknown, path: string): DecryptoKeywords |
 function parseNullableJudgements(value: unknown, path: string): readonly boolean[] | null {
   return parseNullable(value, path, (item, itemPath) => {
     const judgements = parseArray(item, itemPath, parseBoolean);
-    if (judgements.length !== 4) failDecode(itemPath, 'a four-item judgement tuple');
+    if (judgements.length !== DECRYPTO_KEYWORD_COUNT)
+      failDecode(itemPath, `a ${DECRYPTO_KEYWORD_COUNT}-item judgement tuple`);
     return judgements;
   });
 }

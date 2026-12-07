@@ -32,6 +32,7 @@ import {
 } from './ending';
 import {
   createDecryptoRound,
+  decryptoRevealSequence,
   isDecryptoInterceptRound,
   nextDecryptoEncryptors,
   otherDecryptoTeam,
@@ -87,12 +88,6 @@ function validGuess(game: DecryptoGame, team: DecryptoTeam, kind: 'decode' | 'in
   return isDecryptoInterceptRound(game.round) && game.intercepted[team] === null;
 }
 
-function revealSequence(round: number): readonly ('intercept' | 'decode' | 'code')[] {
-  return isDecryptoInterceptRound(round)
-    ? ['intercept', 'decode', 'code', 'intercept', 'decode', 'code']
-    : ['decode', 'code', 'decode', 'code'];
-}
-
 function scheduleReveal(
   state: DecryptoState,
   game: DecryptoGame,
@@ -113,7 +108,7 @@ function scheduleReveal(
 }
 
 function beginReveal(state: DecryptoState, game: DecryptoGame, nowMs: number): DecryptoDecision {
-  const sequence = revealSequence(game.round);
+  const sequence = decryptoRevealSequence(game.round);
   const revealAt = nowMs + DECRYPTO_REVEAL_INTERVAL_MS;
   const updated: DecryptoGame = {
     ...game,
