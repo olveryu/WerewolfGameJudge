@@ -30,7 +30,7 @@ import { RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import { RoomShell } from '@/features/room/components/RoomShell';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
-import { buildGuideAction } from '@/features/room/model/roomGuideAction';
+import { buildGuideAction, buildStrategyAction } from '@/features/room/model/roomDirectoryActions';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -229,22 +229,11 @@ function WerewolfRoomContent(
           testID: TESTIDS.roomEncyclopediaButton,
           onPress: () => setIsGuideOpen(true),
         }),
+        strategy:
+          matchedStrategyName === null
+            ? null
+            : buildStrategyAction({ onPress: () => setStrategyBoardName(matchedStrategyName) }),
         manual: [
-          ...(matchedStrategyName === null
-            ? []
-            : [
-                {
-                  key: 'strategy',
-                  label: '攻略',
-                  category: 'resource' as const,
-                  icon: 'bulb-outline' as const,
-                  opensDialog: true,
-                  press: {
-                    kind: 'open' as const,
-                    onPress: () => setStrategyBoardName(matchedStrategyName),
-                  },
-                },
-              ]),
           ...(canOpenNotepad
             ? [
                 {

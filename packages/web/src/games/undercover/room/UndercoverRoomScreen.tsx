@@ -27,7 +27,7 @@ import {
 import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
-import { buildGuideAction } from '@/features/room/model/roomGuideAction';
+import { buildGuideAction } from '@/features/room/model/roomDirectoryActions';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -145,6 +145,7 @@ function UndercoverRoomContent(
           testID: TESTIDS.roomGuideButton('undercover'),
           onPress: () => setInformation('guide'),
         }),
+        strategy: null,
         manual: [],
         openConfiguration: !isPreGame ? () => setInformation('configuration') : null,
       }}

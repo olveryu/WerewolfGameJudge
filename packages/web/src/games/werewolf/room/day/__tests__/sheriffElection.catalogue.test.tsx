@@ -413,7 +413,7 @@ function observe(state: GameState, moment: string, seat: number | null): Sightin
       interaction: null,
       step: null,
       seatHint: null,
-      guide: null,
+      roomLookups: [],
     };
     const zone = buildRoomActionZone(zoneInput);
     // The zone owns every lookup, shown or not yet settled; the menu lists only what it leaves.

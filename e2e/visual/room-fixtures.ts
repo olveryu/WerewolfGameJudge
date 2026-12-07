@@ -423,7 +423,7 @@ export function werewolfSheriffVoteFixture(): RoomFixture {
 
 /**
  * Werewolf 预女猎白, twelve seats, ended at step 3 after a sheriff election 2号 won 6–2 in the
- * first vote: the lookup bar holds all four cells (identity, 昨夜信息, 警长详情, review).
+ * first vote: the lookup bar holds all five cells (identity, 昨夜信息, 警长详情, review, 本局配置).
  */
 export function werewolfSheriffEndedFixture(): RoomFixture {
   const game = werewolfSheriffDay();

@@ -20,7 +20,7 @@ import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomStageHudRenderer } from '@/features/room/components/RoomStageHud';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
-import { buildGuideAction } from '@/features/room/model/roomGuideAction';
+import { buildGuideAction } from '@/features/room/model/roomDirectoryActions';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -117,6 +117,7 @@ function SpotmatchRoomContent(
           testID: TESTIDS.roomGuideButton('spotmatch'),
           onPress: openGuide,
         }),
+        strategy: null,
         manual: [],
         openConfiguration: isLobby ? null : openConfiguration,
       }}

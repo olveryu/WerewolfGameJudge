@@ -23,6 +23,11 @@ import {
   type RoomZoneInteraction,
 } from '@/features/room/model/RoomActionZone';
 import type { RoomBoardStatusModel, RoomStatusNotice } from '@/features/room/model/RoomBoardStatus';
+import {
+  listRoomDirectoryEntries,
+  type RoomEntryMoment,
+  selectRoomEntryLookups,
+} from '@/features/room/model/roomDirectoryActions';
 import { resolveRoomKeyState } from '@/features/room/model/roomKeyState';
 import {
   buildRoomMenu,
@@ -30,7 +35,6 @@ import {
   type RoomMenuDirectory,
   type RoomMenuModel,
 } from '@/features/room/model/RoomMenu';
-import { isRoomPlayerActionModelEmpty } from '@/features/room/model/RoomPlayerActions';
 import type { RoomHeaderUserAction, RoomShellModel } from '@/features/room/model/RoomShellModel';
 import { assertRoomStageShellModel, type RoomStageHudModel } from '@/features/room/model/RoomStage';
 import { TESTIDS } from '@/testids';
@@ -234,11 +238,8 @@ export function RoomShell({
   const profile = useOverlayContent(model.profile);
   if (isStage) {
     assertRoomStageShellModel(model);
-    if (!isRoomPlayerActionModelEmpty(model.playerActions)) {
-      throw new Error(`Room phase "${model.phase}" exposes player actions on a stage`);
-    }
-    if (hostManagement?.task !== null && hostManagement?.task !== undefined) {
-      throw new Error(`Room phase "${model.phase}" exposes a host task on a stage`);
+    if (lobbyAction !== null) {
+      throw new Error(`Room phase "${model.phase}" offers the lobby's start action on a stage`);
     }
     const invalidAction = hostManagement?.actions.find(
       (action) => action.stageMenuRole === undefined,
@@ -249,6 +250,9 @@ export function RoomShell({
       );
     }
   }
+  // The lobby (the shell has its start action) and the dealt round each give the lookup bar their
+  // own room entries; a stage has no action zone, so its entries all stay in the menu.
+  const entryMoment: RoomEntryMoment = lobbyAction !== null ? 'lobby' : isStage ? 'stage' : 'round';
   const zoneInput: RoomActionZoneInput = {
     gameType: model.gameType,
     phase: model.phase,
@@ -259,8 +263,7 @@ export function RoomShell({
     interaction: zoneInteraction,
     step: stepHeading,
     seatHint,
-    // Before the round deals (the lobby: the shell has its start action) the guide is a lookup.
-    guide: lobbyAction === null ? null : directory.guide,
+    roomLookups: selectRoomEntryLookups(listRoomDirectoryEntries(directory), entryMoment),
   };
   const { zone, pressKey } = useRoomActionZone(buildRoomActionZone(zoneInput), model.commands);
   const menu = buildRoomMenu({

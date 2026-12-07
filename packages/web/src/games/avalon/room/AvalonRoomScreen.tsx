@@ -28,7 +28,7 @@ import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
-import { buildGuideAction } from '@/features/room/model/roomGuideAction';
+import { buildGuideAction } from '@/features/room/model/roomDirectoryActions';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -339,6 +339,7 @@ function AvalonRoomContent(
           testID: TESTIDS.roomGuideButton('avalon'),
           onPress: () => setInformation('guide'),
         }),
+        strategy: null,
         manual: [],
         openConfiguration:
           !isPreGame && viewModel !== null ? () => setInformation('configuration') : null,

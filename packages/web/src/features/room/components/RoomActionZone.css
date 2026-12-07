@@ -161,9 +161,15 @@
 
 /*
  * The lookup bar: one row under this step, a cell per lookup (dense cell keys, one line each),
- * split off by a divider. The tight gap leaves four cells room for their labels at 360px.
+ * split off by a divider. It holds up to five cells (`LOOKUP_BAR_MAX_CELLS`); every cell stands
+ * its icon over its label while the bar is too narrow for five cells to set a four-character label
+ * beside the icon, whatever the number of cells it shows, so the bar never changes form with its
+ * count. One inline cell needs 4 × 12px caption + 14.4px icon (1.2em) + 2px gap + 2 × 4px padding
+ * + 2 × 1px border = 74.4px; five of them and four 4px gaps need 388px. A 390px screen's bar
+ * (350px) stacks; an unfolded foldable's (560px) stays inline.
  */
 .room-zone-lookups {
+  container: lookup-bar / inline-size;
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
@@ -175,4 +181,10 @@
 .room-zone-lookups:only-child {
   padding-block-start: 0;
   border-block-start: none;
+}
+
+@container lookup-bar (inline-size < 388px) {
+  .room-zone-cell {
+    --cell-layout: stacked;
+  }
 }

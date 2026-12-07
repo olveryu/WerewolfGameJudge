@@ -30,7 +30,7 @@ function projectRoomActionZone(model: ZoneShellModel): RoomActionZoneModel {
     interaction: null,
     step: null,
     seatHint: null,
-    guide: null,
+    roomLookups: [],
   });
 }
 

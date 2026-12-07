@@ -145,6 +145,7 @@ export const TESTIDS = {
   gameGuideBackButton: 'game-guide-back-button',
   roomGuideButton: (gameType: string) => `${gameType}-room-guide-button`,
   roomConfigurationButton: 'room-configuration-button',
+  roomStrategyButton: 'room-strategy-button',
   roomGameSummaryTitle: 'room-game-summary-title',
 
   roomScreenRoot: 'room-screen-root',

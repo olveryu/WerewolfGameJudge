@@ -11,7 +11,7 @@ import {
   listRoomZoneKeyIds,
   type RoomActionZoneInput,
 } from '@/features/room/model/RoomActionZone';
-import { buildGuideAction } from '@/features/room/model/roomGuideAction';
+import { buildGuideAction } from '@/features/room/model/roomDirectoryActions';
 import { resolveRoomKeyState } from '@/features/room/model/roomKeyState';
 import { buildRoomMenu } from '@/features/room/model/RoomMenu';
 import { createWerewolfHostManagement } from '@/games/werewolf/room/createWerewolfHostManagement';
@@ -1069,7 +1069,7 @@ describe('the last-night keys where the host sees them (action zone, lookup bar,
       interaction: null,
       step: null,
       seatHint: null,
-      guide: null,
+      roomLookups: [],
     };
     const zone = buildRoomActionZone(zoneInput);
     const menu = buildRoomMenu({
@@ -1078,6 +1078,7 @@ describe('the last-night keys where the host sees them (action zone, lookup bar,
       directory: {
         main: [],
         guide: buildGuideAction({ testID: 'guide', onPress: vi.fn() }),
+        strategy: null,
         manual: [],
         openConfiguration: null,
       },

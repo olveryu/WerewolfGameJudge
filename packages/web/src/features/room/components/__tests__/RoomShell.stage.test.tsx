@@ -18,7 +18,7 @@ import {
 import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
 import type { RoomBoardStatusModel } from '@/features/room/model/RoomBoardStatus';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
-import { buildGuideAction } from '@/features/room/model/roomGuideAction';
+import { buildGuideAction, buildStrategyAction } from '@/features/room/model/roomDirectoryActions';
 import type { RoomMenuDirectory } from '@/features/room/model/RoomMenu';
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
 import type { RoomStageHudModel } from '@/features/room/model/RoomStage';
@@ -59,6 +59,7 @@ const EMPTY_STACK: RoomPlayerActionModel = {
 const EMPTY_DIRECTORY: RoomMenuDirectory = {
   main: [],
   guide: buildGuideAction({ testID: TESTIDS.roomGuideButton('drawguess'), onPress: () => {} }),
+  strategy: null,
   manual: [],
   openConfiguration: null,
 };
@@ -485,12 +486,16 @@ describe('RoomShell stage content', () => {
     );
   });
 
-  it('stands the guide in the lookup bar before the round deals and in the menu’s manual after', async () => {
+  it('stands the guide and the strategy in the lookup bar before the round deals, the configuration after', async () => {
     const guideTestID = TESTIDS.roomGuideButton('werewolf');
-    const directory: RoomMenuDirectory = {
+    const onOpenConfiguration = vi.fn();
+    // As every game declares it: the configuration opens once the round has dealt.
+    const directoryFor = (isLobby: boolean): RoomMenuDirectory => ({
       ...EMPTY_DIRECTORY,
       guide: buildGuideAction({ testID: guideTestID, onPress: vi.fn() }),
-    };
+      strategy: buildStrategyAction({ onPress: vi.fn() }),
+      openConfiguration: isLobby ? null : onOpenConfiguration,
+    });
     const makeRoom = (isLobby: boolean) => (
       <TestRoomShell
         model={createRoomShellModel(shellInput({ viewer: viewerFor('seated') }))}
@@ -501,7 +506,7 @@ describe('RoomShell stage content', () => {
           afterSeatBoard: null,
         }}
         lobbyAction={isLobby ? { label: '分配角色', occupiedSeats: 2 } : null}
-        directory={directory}
+        directory={directoryFor(isLobby)}
         leadingExtraActions={null}
         trailingExtraActions={null}
         gameOverlays={null}
@@ -509,17 +514,31 @@ describe('RoomShell stage content', () => {
     );
     const view = render(makeRoom(true));
     const lookups = screen.getByTestId(TESTIDS.roomActionZoneLookups);
+    expect(
+      within(lookups)
+        .getAllByRole('button')
+        .map((key) => key.textContent),
+    ).toEqual(['玩法', '攻略']);
     expect(within(lookups).getByTestId(guideTestID)).toHaveAccessibleName('玩法');
-    // The guide was the menu's only entry for this viewer: with it in the bar, the menu is empty.
+    // They were the menu's only entries for this viewer: with them in the bar, the menu is empty.
     expect(screen.queryByTestId(TESTIDS.roomMenuButton)).toBeNull();
 
     view.unmount();
     render(makeRoom(false));
-    expect(screen.queryByTestId(TESTIDS.roomActionZoneLookups)).toBeNull();
+    const dealtLookups = screen.getByTestId(TESTIDS.roomActionZoneLookups);
+    fireEvent.click(within(dealtLookups).getByTestId(TESTIDS.roomConfigurationButton));
+    expect(onOpenConfiguration).toHaveBeenCalledOnce();
+    expect(
+      within(dealtLookups)
+        .getAllByRole('button')
+        .map((key) => key.textContent),
+    ).toEqual(['本局配置']);
     fireEvent.click(screen.getByTestId(TESTIDS.roomMenuButton));
     const dealtMenu = await screen.findByTestId(TESTIDS.roomMenuSheet);
     const manual = within(dealtMenu).getByRole('region', { name: '手册' });
     expect(within(manual).getByTestId(guideTestID)).toHaveTextContent('玩法');
+    expect(within(manual).getByRole('button', { name: '攻略' })).toBeInTheDocument();
+    expect(within(dealtMenu).queryByRole('button', { name: '本局配置' })).toBeNull();
   });
 
   it('shows the host’s seat task in the action zone and hides the zone during narration', () => {
@@ -700,6 +719,22 @@ describe('RoomShell stage content', () => {
     ).toThrow('has host action "reveal" outside the stage menu');
   });
 
+  it("rejects a stage that still offers the lobby's start action", () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(() =>
+      render(
+        <TestRoomShell
+          model={createRoomShellModel(shellInput())}
+          content={{ kind: 'stage', hud: HUD, element: <p>舞台内容</p> }}
+          lobbyAction={{ label: '开始游戏', occupiedSeats: 2 }}
+          leadingExtraActions={null}
+          trailingExtraActions={null}
+          gameOverlays={null}
+        />,
+      ),
+    ).toThrow('Room phase "answering" offers the lobby\'s start action on a stage');
+  });
+
   it('opens the guide and the configuration from the stage’s menu without remounting the stage', async () => {
     const user = userEvent.setup();
     const onOpenGuide = vi.fn();
@@ -720,6 +755,7 @@ describe('RoomShell stage content', () => {
             testID: TESTIDS.roomGuideButton('drawguess'),
             onPress: onOpenGuide,
           }),
+          strategy: null,
           manual: [],
           openConfiguration: onOpenConfiguration,
         }}

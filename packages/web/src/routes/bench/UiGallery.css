@@ -27,6 +27,11 @@
   gap: var(--space-small);
 }
 
+/* A cell whose row stacks its keys, as the room's lookup bar does when it is narrow. */
+.ui-gallery-cell-stacked {
+  --cell-layout: stacked;
+}
+
 /* A dark media surface, like the fullscreen drawing viewer, for keys drawn over media. */
 .ui-gallery-media {
   padding: var(--space-small);

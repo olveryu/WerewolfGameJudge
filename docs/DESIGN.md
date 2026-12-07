@@ -375,6 +375,11 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
   (texture kept, see Consistency). On a coarse pointer sm keys, icon keys and chips floor at 36px,
   so neighbours a `--space-small` gap apart never share a target. Overlays render on the body and
   keep the regular density.
+- **Cell layout.** A row of dense cells too narrow for its labels beside their icons sets
+  `--cell-layout: stacked` on its cells (`tokens.css` declares the default `inline`); a
+  `Button cell="dense"` answers through `@container style(--cell-layout: stacked)` with its icon
+  over its label. The room's lookup bar switches by its own inline size
+  (`RoomActionZone.css`), so every cell count draws the same way.
 - **Touch target.** On a coarse pointer every `Button` and `IconButton` drawn shorter or narrower
   than 44px (sm and xs at the regular density, every compact key) keeps a 44px target through an
   invisible `::before` centred on it (`Button.css`); the look is unchanged. A regular sm key is

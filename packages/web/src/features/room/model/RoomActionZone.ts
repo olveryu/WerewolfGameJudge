@@ -25,7 +25,7 @@ import {
   type RoomPlayerAction,
   type RoomPlayerStanding,
 } from './RoomAction';
-import { GUIDE_KEY_ID } from './roomGuideAction';
+import type { RoomDirectoryEntry } from './roomDirectoryActions';
 import type { RoomHostManagementModel } from './RoomHostManagement';
 import { roomInvariantError, type RoomInvariantScope } from './roomInvariant';
 import {
@@ -162,10 +162,10 @@ export interface RoomActionZoneInput {
   readonly step: RoomStepHeading | null;
   readonly seatHint: string | null;
   /**
-   * The game's guide (`buildGuideAction`) before the round deals: a lookup then. Null once the
-   * round has dealt, when it is the first row of the menu's 手册.
+   * The room's own entries the lookup bar holds at this moment (`selectRoomEntryLookups`): the
+   * guide and the strategy before the round deals, the configuration once it has dealt.
    */
-  readonly guide: RoomAction | null;
+  readonly roomLookups: readonly RoomDirectoryEntry[];
 }
 
 /** The id a player action carries in the zone and the menu. */
@@ -195,7 +195,9 @@ const SLOT_ORDER = {
   identity: 0,
   record: 1,
   review: 2,
-  guide: 3,
+  configuration: 3,
+  guide: 4,
+  strategy: 5,
 } as const satisfies Record<RoomLookupSlotKind, number>;
 
 export type RoomZoneRowLayout<T> =
@@ -447,14 +449,19 @@ function listLookupCandidates(
   const host = (input.hostManagement === null ? [] : input.hostManagement.actions)
     .filter((action) => !hostKeyIds.has(hostZoneKeyId(action.key)))
     .flatMap((action) => toLookupCandidate(hostZoneKeyId(action.key), 'host', action));
-  const guide = input.guide === null ? [] : toLookupCandidate(GUIDE_KEY_ID, 'room', input.guide);
+  const room = input.roomLookups.map((entry): LookupCandidate => ({
+    id: entry.id,
+    owner: 'room',
+    action: entry.action,
+    slot: entry.action.slot,
+  }));
   // In the record cell the host's own record comes first (昨夜信息｜警长详情).
-  return [...host, ...player, ...guide];
+  return [...host, ...player, ...room];
 }
 
 /**
  * The lookup bar: a record shows only once the round has a settled record (each game declares it,
- * the zone filters). One key per slot, the record one per owner, and at most four cells in its row.
+ * the zone filters). One key per slot, the record one per owner, and at most five cells in its row.
  */
 function buildLookups(
   input: RoomActionZoneInput,

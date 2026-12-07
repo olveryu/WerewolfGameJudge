@@ -4,7 +4,13 @@ import { TESTIDS } from '@/testids';
 import { hostMovesTask } from '../hostManagementActions';
 import type { RoomAction, RoomActionKind, RoomHostAction, RoomPlayerAction } from '../RoomAction';
 import { listRoomZoneKeyIds, type RoomActionZoneInput } from '../RoomActionZone';
-import { buildGuideAction } from '../roomGuideAction';
+import {
+  buildGuideAction,
+  buildStrategyAction,
+  listRoomDirectoryEntries,
+  type RoomEntryMoment,
+  selectRoomEntryLookups,
+} from '../roomDirectoryActions';
 import { buildRoomMenu, isRoomMenuEmpty, type RoomMenuInput } from '../RoomMenu';
 import { buildViewIdentityButton } from '../RoomPlayerActions';
 import { buildRoundRecordAction } from '../roundRecordAction';
@@ -57,15 +63,16 @@ function entry(key: string): RoomAction {
 }
 
 const GUIDE = buildGuideAction({ testID: 'guide', onPress: press });
+const STRATEGY = buildStrategyAction({ onPress: press });
 
 /**
- * Builds the menu the way the shell does: from the zone's own key ids, with the guide in the zone
- * before the round deals.
+ * Builds the menu the way the shell does: from the zone's own key ids, with the room's own entries
+ * of this moment in the zone (`moment` defaults to the dealt round).
  */
 function menuOf(
   overrides: Partial<RoomMenuInput> = {},
   zone: Pick<RoomActionZoneInput, 'isHidden' | 'interaction'> & {
-    readonly isBeforeDeal?: boolean;
+    readonly moment?: RoomEntryMoment;
   } = {
     isHidden: false,
     interaction: null,
@@ -74,7 +81,7 @@ function menuOf(
   const base = {
     playerActions: { message: null, progress: null, actions: [], group: null },
     hostManagement: null,
-    directory: { main: [], guide: GUIDE, manual: [], openConfiguration: null },
+    directory: { main: [], guide: GUIDE, strategy: null, manual: [], openConfiguration: null },
     share: { isAllowed: false, reason: null },
     ...overrides,
   } satisfies Omit<RoomMenuInput, 'zoneKeyIds'>;
@@ -88,7 +95,10 @@ function menuOf(
     interaction: zone.interaction,
     step: null,
     seatHint: null,
-    guide: zone.isBeforeDeal === true ? base.directory.guide : null,
+    roomLookups: selectRoomEntryLookups(
+      listRoomDirectoryEntries(base.directory),
+      zone.moment ?? 'round',
+    ),
   };
   return buildRoomMenu({ ...base, zoneKeyIds: listRoomZoneKeyIds(zoneInput) });
 }
@@ -105,19 +115,48 @@ function outline(menu: ReturnType<typeof buildRoomMenu>) {
 describe('buildRoomMenu', () => {
   it('is empty when the room offers nothing outside the zone', () => {
     expect(
-      isRoomMenuEmpty(menuOf({}, { isHidden: false, interaction: null, isBeforeDeal: true })),
+      isRoomMenuEmpty(menuOf({}, { isHidden: false, interaction: null, moment: 'lobby' })),
     ).toBe(true);
   });
 
-  it('leaves the guide to the lookup bar before the round deals, and heads the manual after', () => {
-    const directory = { main: [], guide: GUIDE, manual: [entry('攻略')], openConfiguration: null };
-    const lobby = { isHidden: false, interaction: null, isBeforeDeal: true };
-    expect(outline(menuOf({ directory }, lobby))).toEqual(['manual: -[攻略]']);
-    expect(outline(menuOf({ directory }))).toEqual(['manual: -[玩法,攻略]']);
-    // Narration hides the zone, yet the zone still owns the guide: the menu never lists it then.
+  it('leaves the guide and the strategy to the lookup bar before the round deals, and heads the manual with them after', () => {
+    const directory = {
+      main: [],
+      guide: GUIDE,
+      strategy: STRATEGY,
+      manual: [entry('笔记')],
+      openConfiguration: null,
+    };
+    const lobby = { isHidden: false, interaction: null, moment: 'lobby' } as const;
+    expect(outline(menuOf({ directory }, lobby))).toEqual(['manual: -[笔记]']);
+    expect(outline(menuOf({ directory }))).toEqual(['manual: -[玩法,攻略,笔记]']);
+    // Narration hides the zone, yet the zone still owns them: the menu never lists them then.
     expect(outline(menuOf({ directory }, { ...lobby, isHidden: true }))).toEqual([
-      'manual: -[攻略]',
+      'manual: -[笔记]',
     ]);
+  });
+
+  it('leaves the configuration to the lookup bar once the round has dealt, except on a stage', () => {
+    const directory = {
+      main: [entry('建议板子')],
+      guide: GUIDE,
+      strategy: null,
+      manual: [],
+      openConfiguration: press,
+    };
+    expect(outline(menuOf({ directory }))).toEqual(['round: -[建议板子]', 'manual: -[玩法]']);
+    // Narration hides the zone with the configuration in it: the menu does not list it either.
+    expect(outline(menuOf({ directory }, { isHidden: true, interaction: null }))).toEqual([
+      'round: -[建议板子]',
+      'manual: -[玩法]',
+    ]);
+    // A stage has no zone: the configuration closes the round section, as the menu's row.
+    const stage = menuOf({ directory }, { isHidden: true, interaction: null, moment: 'stage' });
+    expect(outline(stage)).toEqual(['round: -[建议板子,本局配置]', 'manual: -[玩法]']);
+    const rows = stage.sections.flatMap((section) => section.groups.flatMap((group) => group.rows));
+    expect(rows.find((row) => row.label === '本局配置')?.testID).toBe(
+      TESTIDS.roomConfigurationButton,
+    );
   });
 
   it('orders the sections and keeps the round’s own queries first among its entries', () => {
@@ -131,7 +170,8 @@ describe('buildRoomMenu', () => {
       directory: {
         main: [entry('建议板子')],
         guide: GUIDE,
-        manual: [entry('攻略')],
+        strategy: STRATEGY,
+        manual: [],
         openConfiguration: press,
       },
       share: { isAllowed: true, execute: press },
@@ -144,16 +184,13 @@ describe('buildRoomMenu', () => {
       },
     });
     expect(outline(menu)).toEqual([
-      'round: -[查看建议,建议板子,本局配置]',
+      'round: -[查看建议,建议板子]',
       'manual: -[玩法,攻略]',
       'room: -[分享房间]',
       'host: -[音乐设置]',
       'danger: -[重新开始]',
     ]);
     const rows = menu.sections.flatMap((section) => section.groups.flatMap((group) => group.rows));
-    expect(rows.find((row) => row.label === '本局配置')?.testID).toBe(
-      TESTIDS.roomConfigurationButton,
-    );
     expect(rows.find((row) => row.label === '重新开始')?.tone).toBe('danger');
   });
 
@@ -211,7 +248,8 @@ describe('buildRoomMenu', () => {
     const manual = {
       main: [],
       guide: GUIDE,
-      manual: [entry('攻略'), entry('笔记')],
+      strategy: STRATEGY,
+      manual: [entry('笔记')],
       openConfiguration: null,
     };
 

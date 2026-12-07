@@ -1,6 +1,7 @@
 /**
- * Contract (PR #558 QA v3-2 SF-B): a lookup cell shows at most four characters. Four cells share
- * one 360px row and a dense cell never wraps, so a longer label would draw into its neighbour. The
+ * Contract (PR #558 QA v3-2 SF-B): a lookup cell shows at most four characters. Up to five cells
+ * share one row (icon over label on a phone) and a dense cell never wraps, so a longer label would
+ * draw into its neighbour. The
  * compiler holds every lookup constructor to `LookupCellLabel`; a label built at run time (a seat
  * number) is refused there; it goes to the slot's detail, which the cell's accessible name reads
  * after the visible label (WCAG 2.5.3 Label in Name: the visible text leads the name).
