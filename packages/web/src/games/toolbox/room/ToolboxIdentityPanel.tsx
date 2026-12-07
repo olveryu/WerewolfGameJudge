@@ -1,10 +1,9 @@
-/** 本人身份弹窗：只展示服务端分配给当前用户的手牌。 */
+/** 本人身份（看一眼的底部抽屉）：只展示服务端分配给当前用户的手牌。 */
 import './ToolboxIdentityPanel.css';
 
 import type { ToolboxIdentityConfig } from '@game-judge/game-engine/games/toolbox/public';
 
-import { Button } from '@/components/Button';
-import { PanelDialog } from '@/components/PanelDialog';
+import { InfoSheet } from '@/components/InfoSheet';
 
 export function ToolboxIdentityViewDialog({
   config,
@@ -20,17 +19,12 @@ export function ToolboxIdentityViewDialog({
   readonly onExitComplete: () => void;
 }) {
   return (
-    <PanelDialog
+    <InfoSheet
       open={open}
       title="我的身份"
-      subtitle="只有你能看到自己的身份"
+      header={{ description: '只有你能看到自己的身份', closeLabel: '关闭详情' }}
       onClose={onClose}
       onExitComplete={onExitComplete}
-      footer={
-        <Button variant="secondary" onClick={onClose}>
-          完成
-        </Button>
-      }
     >
       <ol role="list" className="toolbox-draw-cards" aria-label="我的身份牌">
         {hand.map((identityIndex, order) => {
@@ -47,6 +41,6 @@ export function ToolboxIdentityViewDialog({
           );
         })}
       </ol>
-    </PanelDialog>
+    </InfoSheet>
   );
 }

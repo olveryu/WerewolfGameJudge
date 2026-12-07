@@ -254,7 +254,6 @@ export function useFibRoomState({
     viewer,
     roomId: room.roomId,
     roomCode: room.roomCode,
-    onOpened: null,
   });
 
   // ── 座位 / 壳 ──

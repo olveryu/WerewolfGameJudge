@@ -62,7 +62,7 @@ issue #489（2026-11-22，v2.9.0 用户）：「这个月的版本，相较于�
 2. **两个以上行动会被折叠成一张入口牌。** 例如女巫，要点「女巫行动」进子手牌再选。
    见 [werewolfRoomAdapter.ts](../packages/web/src/games/werewolf/room/werewolfRoomAdapter.ts) `GameStatus.Ongoing` 分支。
 3. **行动牌和工具牌长得一样。** 「查验」和「查看身份 / 本局配置 / 手册 / 主持管理」同排、同形状，只靠底色和「待行动」小标签区分。
-   见 [RoomHand.ts](../packages/web/src/features/room/model/RoomHand.ts) `buildMainCards`。
+   见 [RoomHand.ts](https://github.com/olveryu/WerewolfGameJudge/blob/4fc04b8fb0994bbdaf27ab38f7448f4f354df37b/packages/web/src/features/room/model/RoomHand.ts) `buildMainCards`。
 4. **同一位置的牌会换含义，且没有标题。** 主手牌、子手牌、选座时只剩「取消」，都在同一位置切换。
 
 ### 1.3 2026 年同类产品的操作习惯
@@ -336,7 +336,7 @@ mock 里并排做了五个方案：A 现行手牌、B 10 月版（座位直点 +
 - 标题：步骤游戏用步骤标题（`StepPresentation.title`）；有分组用分组名；都没有就不显示标题。
 - 提示行：座位自动可选时写「点座位{动作名}」；同时还有其他键时写「点座位{动作名}，或选择下方操作」。
 - 只有一个选座动作、没有其他键时（如预言家），行动区只有小标题、标题、提示三行，没有键。
-- 房主段：先显示任务的步骤线（原 `RoomHostTaskHeader` 的 `steps`）、任务消息和备注，再显示键。
+- 房主段：先显示任务消息和备注，再显示键。
 
 #### 状态 2：确认
 
@@ -480,7 +480,6 @@ mock 里并排做了五个方案：A 现行手牌、B 10 月版（座位直点 +
 ### 4.9 房主
 
 - 房主必须做的下一步出现在行动区的「主持」段，和玩家的「轮到你」是同一种呈现。
-- 多步流程的步骤线（如「昨夜信息 → 授权 → 收尾」）显示在「主持」段顶部，已完成的步骤仍可点回去。
 - 任务是「等待」类消息时（如「正在准备本轮词语」），行动区显示这句话，有逃生操作就显示一个次键。
 - 任务是一组动作（`RoomHostMove[]`），每个动作按自己的 `standing` 定分量：狼人杀终局第 2 步「重新开始｜授权查看复盘」（授权 awaited → 主键），第 3 步「授权查看复盘｜重新开始」（都 available → 次键）；其余游戏终局只有「重新开始」（次键）。复盘不是房主任务，房主和所有人一样在查阅栏。
 - 需要二选一处理的失败（`hasPendingDecision`）：行动区列出各个处理方式，不逐个标待办。
@@ -629,8 +628,6 @@ export interface RoomZoneSection {
   /** 房主任务的消息；玩家段为 null（玩家的引导句在状态栏）。 */
   readonly message: string | null;
   readonly note: string | null;
-  /** 房主多步流程；resolveHostTaskView 的 steps 原样传入。 */
-  readonly steps: RoomHostTaskView['steps'];
   readonly keys: readonly RoomZoneKey[];
 }
 
@@ -786,7 +783,7 @@ export interface RoomShellModel {
 
 - 菜单面板用现有的 `PickerSheet`（浮层第 2 类）。mock 里菜单行用了 `OptionRow`，它带 `aria-pressed`，语义是「选项」而不是「操作」。
   正式实现时给 `OptionRow` 加一个不带 `aria-pressed` 的操作行形态，或用通栏 `Button`；不要新建按键组件。
-- `RoomHostTaskHeader` 的内容（步骤线、消息、备注）并入 `RoomActionZone` 的房主段；组件本身删除或改为行动区内部的子组件。
+- `RoomHostTaskHeader` 的内容（消息、备注）并入 `RoomActionZone` 的房主段；组件本身删除或改为行动区内部的子组件。
 - `RoomBottomActionPanel` 删除。它的 CSS 里还有状态消息和进度条的样式被 `RoomActionStatus` 引用，这部分要搬到 `RoomActionStatus` 自己的样式表里。
 
 ### 6.5 `useStepInteraction` 改造
@@ -1006,7 +1003,7 @@ corepack pnpm --filter @game-judge/web run dev:game-preview
 
 - 座位是示意的方块，不是真实的座位组件。
 - 菜单里的入口点开只弹一句说明。
-- 没有做：不可用的键和原因、次键两列排布、人数可变的选座、房主兼玩家的两段、多步流程的步骤线、播报、确认键的 400ms 防连点、焦点管理。
+- 没有做：不可用的键和原因、次键两列排布、人数可变的选座、房主兼玩家的两段、播报、确认键的 400ms 防连点、焦点管理。
   这些以本文 §4 的文字规格为准。
 - 方案 B 是按 10 月的代码逻辑重建的操作方式，不是当时界面的像素级复刻。
 

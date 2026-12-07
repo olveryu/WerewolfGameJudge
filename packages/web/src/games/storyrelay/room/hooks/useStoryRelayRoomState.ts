@@ -123,7 +123,6 @@ export function useStoryRelayRoomState(
     viewer,
     roomId: room.roomId,
     roomCode: room.roomCode,
-    onOpened: null,
   });
   const onSeatPress = createRoomSeatPressHandler({
     isSetup: isLobby,

@@ -28,9 +28,9 @@ component owns the complete geometry, including the value area, not just its out
 | Schema-driven config screen                  | `src/features/room/config/` (`createGameConfigScreen`, `GameConfigForm`, `useGameConfigScreenState`) | Engine `GameConfigSchema`, route parser, lobby `readConfig`, update command, failure copy; optional `summary`, `fieldRenderers`, `Extra`, `useSubmitGate` |
 | Count / switch / radio controls              | `src/components/GameSettings.tsx` and `GameSettings.styles.ts`                                       | Values and intent callbacks; the form supplies them from the schema                                                                                       |
 | Reading sections and notices                 | `src/components/GameGuide.tsx`                                                                       | Accurate game-owned rules and tool limitations                                                                                                            |
-| Unified game configuration card              | `src/features/room/components/RoomGameSummary.tsx`                                                   | Game name/count, required guide intent, public content, phase collapse default and available strategy/notepad intents                                     |
+| Unified game configuration card              | `src/features/room/components/RoomGameSummary.tsx`                                                   | Game name/count, public content and phase collapse default                                                                                                |
 | Board status bar                             | `src/features/room/model/RoomBoardStatus.ts`                                                         | Public context, one status line, progress, pending seats, notices, icon name, tracks and footnote as data; only the shell renders the bar                 |
-| Centered room details                        | `src/components/PanelDialog.tsx`                                                                     | Title, scrollable details, close intent and fixed footer                                                                                                  |
+| Room details panel                           | `src/components/PanelDialog.tsx`                                                                     | Title, scrollable details, close intent and fixed footer; a bottom sheet on a phone, a centred card from 600px                                            |
 
 - Use the compact Werewolf settings hierarchy. Settings pages configure a game; long gameplay
   explanations belong in the guide. Preserve specialized editors such as Werewolf role selection.
@@ -65,8 +65,8 @@ onChangeText }` for a typed count, `{ kind: 'readonly', value }` for a derived o
   come from the matching authoritative room snapshot, not duplicated navigation state or
   hardcoded defaults. Preserve private-information visibility; show an explicit unavailable
   state when the requested room configuration cannot be read.
-- `PanelDialog` is a dismissible centered detail surface, not a universal confirmation
-  dialog. Use the existing confirmation/sheet primitives when dismissal, pending-state
+- `PanelDialog` is a dismissible detail surface (a bottom sheet on a phone, a centred card from
+  600px, `docs/DESIGN.md#浮层`), not a universal confirmation dialog. Use the existing confirmation/sheet primitives when dismissal, pending-state
   locking or responsive presentation differs; preserve those behaviors while aligning visuals.
 
 ## Configuration Submission
@@ -220,9 +220,12 @@ command for returning to preparation; stale `game.abort` and `game.returnToLobby
 commands are rejected at the public boundary.
 
 Every game, including non-identity games, uses the same `RoomGameSummary`
-card wherever its room information is shown. Its one header contains
-the game name and `（N人）`, `玩法`, available `攻略`/`笔记` actions, and the collapse
-control. There is no separate title above a second configuration card.
+card wherever its room information is shown. Its one header contains the
+game name, `（N人）` and the collapse control; the card carries no action
+buttons. `玩法` is a cell of the action zone's lookup bar before dealing and
+a row of the menu's manual section afterwards (see
+`docs/room-action-zone-design.md`). There is no separate title above a
+second configuration card.
 The shared component owns the entire frame, responsive header, controls
 and collapse state; callers provide public configuration copy and content.
 Public parameters use its typed `settings` label/value pairs, rendered as a
@@ -231,24 +234,19 @@ Do not combine settings, introductions,
 board names and live status into a subtitle. Werewolf starts directly with its
 role composition, without the preset name. Game introductions stay in the guide.
 The header follows the original configuration card on main: the game name and
-full parenthesized player count share 18px semibold dark text. `玩法` sits beside
-`攻略`/`笔记`, all using the original blue-on-tinted pill treatment with visible
-icons and labels. Compact tool spacing accommodates the added guide; transparent
-outer buttons retain 44px touch targets and native focus/pressed behavior.
+full parenthesized player count share 18px semibold dark text. The transparent
+collapse button retains a 44px touch target and native focus/pressed behavior.
 Small phones are not a layout target; do not shrink approved typography, hide
 icons, or remove punctuation to fit them.
 `BoardInfoContent` renders public role counts without another frame.
 Games without roles put their existing public parameters inside the same
-card. Keep existing phase visibility and stage/canvas layouts. Tool
-buttons are siblings of the title disclosure, never nested in it; tool
-activation must not toggle the card. Live preparation/error status stays
-outside the collapsible configuration so it cannot be hidden by folding.
-The optional `status` text renders after the card, including Pictionary's live
-occupied-seat count. A card without settings or role content keeps its title and
-guide but has no empty disclosure control.
+card. Keep existing phase visibility and stage/canvas layouts. The card
+takes no status input: each game renders its live preparation/error status
+outside the card, so folding cannot hide it.
+A card without settings or role content keeps its title but has no empty
+disclosure control.
 
-In seat rooms the lobby summary can omit its guide button: the menu's manual section
-opens the same guide body in `PanelDialog` without page navigation.
+The guide body opens in `PanelDialog` without page navigation.
 After dealing, rooms can move the public board into `本局配置`, reusing
 `BoardInfoContent` and `RoomGameSettings`. Keep live status outside that dialog.
 
@@ -367,14 +365,12 @@ type RoomHostTask =
       readonly kind: 'moves';
       /** This step's moves in declaration order; at most one awaited. */
       readonly moves: readonly [RoomHostMove, ...RoomHostMove[]];
-      readonly steps?: readonly RoomHostTaskStep[];
       readonly note?: string;
     }
   | {
       readonly kind: 'message';
       readonly text: string;
       readonly escapeActionKey?: string;
-      readonly steps?: readonly RoomHostTaskStep[];
       readonly note?: string;
     };
 ```
@@ -383,8 +379,8 @@ An action's `state` carries its availability and blocked reason; a message may r
 escape action; a moves task lists this step's moves, each with its own standing
 (`hostActionTask(key)` is one awaited move, `hostMovesTask(moves)` the general form).
 `resolveHostTaskView` validates these references, a repeated move, more than one awaited move,
-unique pending keys and step progress, and throws `InvariantError` with the game, phase, step,
-rule and keys. The host section of the action zone shows the task's message, note and steps
+and unique pending keys, and throws `InvariantError` with the game, phase, step,
+rule and keys. The host section of the action zone shows the task's message and note
 above its keys. Pending actions are ordered first as secondary keys; each move is drawn by its
 standing through `ROLE_OF_STANDING` (awaited filled, emphasized tonal, the rest secondary), and a
 destructive action (which must carry its confirmation) as a danger entry. A host action that
@@ -465,7 +461,7 @@ inapplicable surface explicitly with its reason rather than silently omitting it
 | Active phases    | Each materially different phase; personal vs host actions; private vs public information                       |
 | Overlays         | Open/close/cancel/confirm, dismissal while submitting, scrollable long content, fixed actions                  |
 | Recovery/results | Loading, empty, failure/retry, connection recovery and final results where supported                           |
-| Review           | Document per reviewable phase (ended / aborted); entry per audience; paging; export, drawing failure and retry |
+| Review           | Document per reviewable phase; entry per audience; paging; export, drawing failure and retry                   |
 | Layout           | Representative narrow mobile and desktop; keyboard, long text, text scaling, no overlap or horizontal overflow |
 
 Verification has distinct layers:

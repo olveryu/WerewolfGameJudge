@@ -163,11 +163,12 @@ export function BoardNominationModal({
   return (
     <>
       <PanelDialog
+        height="expandable"
+        unsavedChanges={null}
         open={open}
         onExitComplete={onExitComplete}
         title={`板子建议（${entries.length}）`}
         onClose={onClose}
-        dismissOnEscape
         footer={null}
       >
         {isReadOnly && (

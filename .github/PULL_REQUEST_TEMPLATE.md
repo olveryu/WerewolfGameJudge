@@ -13,6 +13,6 @@
 
 ## Checklist
 
-- [ ] `pnpm run quality` 通过
+- [ ] CI 的 `ci-gate` 通过
 - [ ] 新增代码有对应测试（如适用）
 - [ ] 相关文档已更新（如适用）

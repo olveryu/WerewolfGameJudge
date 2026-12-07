@@ -121,40 +121,40 @@ framing, and the blue-grey background stays clean and nearly untextured.
 
 ### Tactile redesign
 
-- **Confirmed direction:** a real tabletop-game feel, like handling cards and game pieces,
+- **Direction:** a real tabletop-game feel, like handling cards and game pieces,
   textured but not overly cartoonish, for cards and buttons throughout the app including the
-  admin console. The user approved the recommended component direction for implementation.
+  admin console.
 - **Material finish:** clean and refined, like a new tabletop game, with subtle material
   character rather than obvious wear or aging.
-- **Paper-surface follow-up — confirmed:** keep the existing blue-grey and clean visual style.
+- **Paper surfaces:** keep the existing blue-grey and clean visual style.
   Paper character should be clear but restrained, with visible edges and gentle depth and fine
   texture that does not interfere with drawing or reading. This direction includes large drawing
-  surfaces, small cards, headers, and the room's bottom actions. The user requested direct implementation
-  without a new mock; exact visual balance remains subject to implementation review.
-- **Drawing-surface follow-up — confirmed:** make the canvas look like a flat sheet of drawing
+  surfaces, small cards, headers, and the room's bottom actions. Settle the exact visual balance
+  in implementation review.
+- **Drawing surface:** make the canvas look like a flat sheet of drawing
   paper on the tabletop, with a fine paper edge, soft shadow, nearly white interior, and barely
   visible texture. Do not add lines or decorations over the drawing area.
-- **Room actions — confirmed 2026-11-30, replaces the hand-card follow-up:** the room's fanned
-  hand of cards is gone. What the viewer has to do stands in the action zone at the bottom edge
-  as flat, full-width keys built from the shared button; everything else is a row of the
-  header menu ([room-action-zone-design.md](room-action-zone-design.md)).
-- **Header follow-up — confirmed:** present the header as a flat paper information strip, with a
+- **Room actions:** the room has no fanned hand of cards. What the viewer has to do stands in
+  the action zone at the bottom edge as flat, full-width keys built from the shared button;
+  everything else is a row of the header menu
+  ([room-action-zone-design.md](room-action-zone-design.md)).
+- **Header:** present the header as a flat paper information strip, with a
   lighter edge and shadow than the action keys. The whole header must not look clickable; actual
   controls inside it remain individually identifiable.
-- **Information-card follow-up — confirmed:** use thinner paper pieces with lighter edges and
+- **Information cards:** use thinner paper pieces with lighter edges and
   shadows than interactive keys. Actual buttons inside remain distinct without a heavy,
   raised button treatment.
-- **Buttons follow-up — confirmed:** apply the same paper material to actual action buttons
+- **Button material:** apply the same paper material to actual action buttons
   throughout the app, the room's action keys included. Preserve existing button roles, colors, and
   feedback; do not make titles, status text, or the original room seats look like buttons.
-- **Room status slips — confirmed:** Werewolf, Avalon and Secret Hitler use compact paper
+- **Room status slips:** Werewolf, Avalon and Secret Hitler use compact paper
   status strips. Keep long instructions intact and allow them to wrap; voting strips show
   submitted counts and pending seat numbers without revealing ballots. Once everyone submits,
   show the pending reveal and any available countdown instead of an empty seat list.
 - **Secret Hitler match record:** reuse the Avalon record's paper cards and navigation styling.
   Keep government ballots, policies and presidential actions distinct; do not infer a combined
   chronology or reveal individual secret votes.
-- **Role-preview labels — confirmed:** retain the compact faction-colored label shape for
+- **Role-preview labels:** retain the compact faction-colored label shape for
   clickable role previews, with a fine paper texture and shallow edge and shadow. They should
   remain visually thinner than action keys, not become chunky buttons.
 - **Paper-surface implementation:** the shared paper texture and layered edge shadows cover
@@ -176,7 +176,7 @@ framing, and the blue-grey background stays clean and nearly untextured.
 - **Visual intensity:** noticeable at first glance but not exaggerated; cards and buttons should
   have discernible depth without overpowering the content.
 - **Surface roles:** informational panels and interactive cards should feel physical, but their
-  depth should differ to help distinguish information from actions. The latest direction uses a
+  depth should differ to help distinguish information from actions. Use a
   light tactile paperboard edge and shadow consistently on information cards and headers, while
   interactive cards remain more prominent.
 - **Action affordance:** distinguish interactive cards primarily through depth: they should look
@@ -197,17 +197,14 @@ framing, and the blue-grey background stays clean and nearly untextured.
   compact, especially on mobile.
 - **Dialogs and sheets:** present them as physical panels above the underlying content, with
   clear but restrained separation.
-- **Button feedback:** a short, clear press-down and return without noticeable bouncing. The
-  latest all-buttons soft-tactile direction supersedes the earlier heavier “桌游按键” edge.
+- **Button feedback:** a short, clear press-down and return without noticeable bouncing. Every
+  button uses the soft-tactile edge; do not use a heavier tabletop-key edge.
 - **Palette:** retain the existing primary and game faction colors, allow a small number of
   complementary material colors, and show palette alternatives in the component mock.
-- **Background:** use the simple blue-grey background as the main direction, with tabletop or
-  textured alternatives shown for comparison. Create the tabletop-world feeling primarily
-  through the material of buttons, information surfaces, and cards and their arrangement, not a
-  decorative background scene.
-  After reviewing the mock, the user chose the first, recommended blue-grey tabletop over the
-  textured and warm alternatives, keeping it clean and almost untextured. Use the same blue-grey
-  background across the site, including game rooms.
+- **Background:** use the clean, almost untextured blue-grey background across the site,
+  including game rooms, not a textured or warm alternative. Create the tabletop-world feeling
+  primarily through the material of buttons, information surfaces, and cards and their
+  arrangement, not a decorative background scene.
 - **Layout:** mockups may adjust layout and spacing for visual quality and readability, while
   retaining existing functionality, content, and game flows.
 - **Existing art:** retain role illustrations and game art; adapt their framing and layout
@@ -238,27 +235,26 @@ framing, and the blue-grey background stays clean and nearly untextured.
   right. Keep action names and states immediately readable.
 - **Role/identity cards:** explore the appearance of the front and back only; do not explore
   flip animation or change the identity reveal interaction.
-- **Screen priority:** design all pages, including admin, for mobile first; adapt them for
-  desktop as well.
+- **Screen priority:** player pages follow the device scope in the root `AGENTS.md`; admin
+  pages are designed mobile first and adapted for desktop as well.
 - **Design process:** present mockups so the user can see and compare the ideas before any
   product implementation: first compare component alternatives side by side, then combine the
   selected treatments into realistic page mockups. Include small samples of previously
   unselected directions; aim for two or three clearly different options per major component
-  type, with more for special components. The user may revise earlier preferences after seeing
+  type, with more for special components. Earlier preferences may be revised after seeing
   them. The mock should be a standalone interactive web page rather than a change to the
   production UI. Its
   first version covers all major component types and their relevant states, not every existing
   component variant individually. Reuse existing art and page structure with fictional accounts,
-  rooms, and admin data; do not connect to production data or execute real game actions. The user
-  will review it through a local preview and communicate choices in chat; the mock does not need
+  rooms, and admin data; do not connect to production data or execute real game actions. The mock
+  is reviewed through a local preview with choices given in chat; it does not need
   to save preferences or be deployed online. Provide a page directory and simulated navigation
   between major pages. Page mockups should be high fidelity, with realistic text, art, colors,
   frames, and common states, rather than wireframes.
-- **Mock component choices:** after reviewing the gallery, the user chose blue-grey tabletop,
-  soft-tactile buttons and information surfaces, clean tactile interactive cards,
-  refined role-card frames, fan-shaped action cards, clean recessed fields,
-  tactile dialog panels, and clean table panels. The latest soft-tactile direction supersedes the
-  earlier heavier key and information-panel edges. Unfinished page mockups remain examples, not
+- **Selected component treatments:** blue-grey tabletop, soft-tactile buttons and information
+  surfaces, clean tactile interactive cards, refined role-card frames, fan-shaped action cards,
+  clean recessed fields, tactile dialog panels, and clean table panels. Do not use the heavier key
+  and information-panel edges. Unfinished page mockups remain examples, not
   specifications for game behavior.
 - **Page mock coverage:** every concrete page and every game should have its own mock, including
   home, rooms, admin, configuration and board selection, dialogs and sheets, role/identity
@@ -270,22 +266,18 @@ framing, and the blue-grey background stays clean and nearly untextured.
   initially use one recommended style based on the current preference. Include current-main
   versus redesigned comparisons for key pages such as home, game rooms, and admin. Iterate on
   the mock after feedback. Component options may be mixed, then checked for visual coherence in
-  full-page mockups; the user has now explicitly approved starting production implementation.
-- **Open:** screen-specific exceptions should be assessed against the approved component
+  full-page mockups.
+- **Open:** screen-specific exceptions should be assessed against the selected component
   treatments and existing game behavior.
-- **Implementation status:** the user approved implementation across the site and selected all
-  mock page/component directions. The mock covers the page directory, nine games and component
+- **Implementation status:** the selected mock page and component directions apply across the
+  site. The mock covers the page directory, nine games and component
   alternatives, but some page content is simplified; preserve production content and behavior
   while matching its selected visual language. Shared, product, room, game, admin, and error-page
-  styling now use the tactile language across cards, buttons, forms, tabs, dialogs, sheets,
+  styling use the tactile language across cards, buttons, forms, tabs, dialogs, sheets,
   panels, and tables. Rarity remains subordinate to the clean paperboard surface, while selected
-  cosmetics use a separate gold edge and marker. The latest direction replaces the earlier
-  heavier button and information-panel depth with a consistent light tactile finish on all
-  buttons, information cards, headers, dialogs, and sheets; game cards retain their distinct card
-  depth. The mock gallery now marks these soft-tactile surface choices as recommended. Focused UI
-  tests (48 tests), web typecheck/build, ESLint, Prettier, and production-preview inspection pass.
-  A full web test run reported two `HomePage.test.tsx` failures (a timeout and a duplicate-title
-  query) among 4,268 tests; the focused rerun passed.
+  cosmetics use a separate gold edge and marker. All buttons, information cards, headers, dialogs,
+  and sheets use a consistent light tactile finish; game cards retain their distinct card depth.
+  The mock gallery marks these soft-tactile surface choices as recommended.
 
 ## Shapes
 
@@ -442,21 +434,58 @@ Every press on a page is drawn by the shared key family; the page never restarts
 
 Overlays are chosen by purpose, not by looks: what the user does in it decides the component.
 Pages use only these four (and the alert queue, `showAlert` / `confirmAction`, which draws a
-decision card); `BottomSheet` is the internal shell of the two sheets and `AppDialog` is imported
+decision card). On a phone (below 600px) only a decision that must be answered or cannot be undone,
+and a public announcement the whole table watches, is a centred card; every other overlay is a
+bottom sheet. The three sheets share one shell, `BottomSheet`, on Ark UI's
+drawer (`@ark-ui/react/drawer`, adapted in `AppDialog.tsx` as `AppDrawer`); `AppDialog` is imported
 only by the shells and the registered class 5 exceptions (`DIALOG_PRIMITIVES` in
-`eslint.config.mjs`). ESLint rejects a page importing `BottomSheet` or `AppDialog` and any native
+`eslint.config.mjs`), `BottomSheet` only by the sheets (`SHEET_HOSTS`). ESLint rejects a page
+importing `BottomSheet` or `AppDialog`, either Ark package outside `AppDialog.tsx`, and any native
 `<dialog>`.
 
-**Deciding test.** Must the user answer before going on, or is it irreversible? → class 1.
-Choosing among options? → class 2. Reading and closing? → class 3. Long content, tabs, a form or
-nested settings? → class 4.
+**Deciding test.** Must the user answer before going on, is it irreversible, or does the whole
+table watch it at once? → class 1. Choosing among options? → class 2. Reading and closing? →
+class 3. Long content, tabs or a form? → class 4.
 
-| Class    | Component        | Use for                                                                                                | Shape                                                                                                                                                                                                                                                                                                                                               | Way out                                                                                                                    |
-| -------- | ---------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| 1 Decide | `DecisionDialog` | confirm, a choice that cannot be undone, a private result to acknowledge, a short form (sign in, join) | centred card; an icon title is centred with its mark (Material 3 dialog)                                                                                                                                                                                                                                                                            | `actions` is required: `keys` (`DialogKeys`), `form` (submit inside the form) or `auto` (ends on its own, with a `reason`) |
-| 2 Pick   | `PickerSheet`    | pick one or several, filter                                                                            | bottom sheet                                                                                                                                                                                                                                                                                                                                        | backdrop, Escape; optional `confirm` row drawn by `DialogKeys`                                                             |
-| 3 Look   | `InfoSheet`      | an explanation, a roster, a ranking, a profile                                                         | bottom sheet, `size="tall"` for a long table                                                                                                                                                                                                                                                                                                        | backdrop, Escape, the close key; no confirm key                                                                            |
-| 4 Panel  | `PanelDialog`    | long scrolling content, tabs, a form, nested settings                                                  | large centred panel with a fixed heading, a fixed tab row for tabs that split the whole panel (`PanelDialogTabBar`; tabs of one section stay in place as `TabList scope="section"`) and optional fixed footer; `presentation="side"` docks it full height against the inline-end edge from 840px (`SIDE_PANEL_MIN_VIEWPORT`) for a record's details | the close key (Escape with `dismissOnEscape`); `onClose: null` for a required step the room finishes itself                |
+| Class    | Component        | Use for                                                                                                                                         | Shape below 600px                                                                                                                                                                                                                                                                                                                                                                                                        | Way out                                                                                                                                                                             |
+| -------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 Decide | `DecisionDialog` | confirm, a choice that cannot be undone, a private result to acknowledge, a short form (sign in, join), a public announcement (`actions: auto`) | centred card; an icon title is centred with its mark (Material 3 dialog)                                                                                                                                                                                                                                                                                                                                                 | `actions` is required: `keys` (`DialogKeys`), `form` (submit inside the form) or `auto` (ends on its own, with a `reason`)                                                          |
+| 2 Pick   | `PickerSheet`    | pick one or several, filter                                                                                                                     | bottom sheet as tall as its content                                                                                                                                                                                                                                                                                                                                                                                      | backdrop, Escape, a drag down; optional `confirm` row drawn by `DialogKeys`                                                                                                         |
+| 3 Look   | `InfoSheet`      | an explanation, a roster, a ranking, a profile, a vote tally                                                                                    | bottom sheet as tall as its content; `height="expandable"` for a long table                                                                                                                                                                                                                                                                                                                                              | backdrop, Escape, a drag down, the close key; no confirm key                                                                                                                        |
+| 4 Panel  | `PanelDialog`    | long scrolling content, tabs, a form                                                                                                            | bottom sheet with a fixed heading, a fixed tab row for tabs that split the whole panel (`PanelDialogTabBar`; tabs of one section stay in place as `TabList scope="section"`) and an optional fixed footer; `height` is required: `fit` (short), `expandable` (long content: opens at half the screen, dragged up to full height) or `full` (a form or an editor: full height only, its footer pinned to the bottom edge) | the close key, backdrop, Escape, a drag down; with unsaved edits each asks 「放弃修改？」 first (`unsavedChanges`, any height); `onClose: null` (no way out) only as a centred card |
+
+**Heights.** A sheet's full height stops under the page's header band (`--size-sheet-full`), so the
+room stays in view above it; an `expandable` sheet rests at half the screen and keeps its heading and
+footer on screen at both snap points. The grabber and the content drag the sheet between its snap
+points or down to close (zag's drawer; a scrolled list scrolls first). A form or an editor is `full`.
+A bottom sheet is always closable: a sheet with no way out (`onClose: null`, a required step) is a
+centred card (`presentation="centered"`), and a docked sheet without `onClose` throws, since zag would
+still let it be dragged and leave it stranded halfway.
+
+**Unsaved edits, at any height.** What a close would lose is declared, never inferred from the
+height. A panel passes `unsavedChanges: { isDirty, isSubmitting }` (or `null` when nothing is
+unsaved: no input, or every edit kept as it is made — notes, the music settings); content deep in the
+body declares its own draft to the panel it renders in with `useDeclareUnsavedChanges` (the feedback
+form of 「公告与反馈」, the password form of the user settings; on a page it declares nothing); a
+`PanelSubpage` passes its own. The panel combines them in one registry: with edits anywhere in it, the
+close key, backdrop, Escape and a drag each ask 「放弃修改？」 as a decision card
+(`closeUnlessUnsaved`), and while any save runs the sheet stays. A sheet whose close may be refused
+settles back where it was after a slow drag; a flick down asks to close. A closing backdrop keeps
+taking presses while it fades, so a second tap never reaches the page beneath.
+
+**One sheet, never two.** A panel never opens a second panel over itself: a step of its flow is a
+`PanelSubpage` pushed in the same sheet (the board picker and the rules step of the werewolf room
+settings, a board's strategy from the board picker). The pushed pages form a stack ordered by the
+tree, not by mount order: each subpage renders in the body of the page below it, one per page (a
+second subpage pushed from the same page throws), so a page and the subpage in its body may mount
+together. Mounting it pushes it; it shows a back key, its title, its own tab row
+(`PanelDialogTabBar` in its body lands there), its body and its footer, while the pages under it stay
+mounted (their drafts are kept); Back and Escape return one page (asking first for its unsaved
+edits), focus goes back to the control that opened it (to the uncovered page's back key when no
+control on it did), and the panel's close still closes the whole panel. Content opened both from a page and from inside a panel (a board's strategy, the toolbox
+identity setup) is a `PanelOrSubpage`: a panel on a page, a subpage in a panel. A `PanelDialog`
+rendered inside another panel's body throws, and ESLint rejects a hand-made dialog element
+(`role="dialog"`, `role="alertdialog"`, `aria-modal` on a DOM element).
 
 **A dialog's last row is `DialogKeys`** (`DecisionDialog`, `AlertDialog`, `PickerSheet`): at most one
 filled key (`confirm`, primary or danger) and one quiet way out (`dismiss`, a ghost key drawn before
@@ -481,7 +510,7 @@ results, `MediaViewer`, the assistant window (one shared window for every
 game with an assistant), the drawing colour panel, and the native `select` inside `Select`.
 
 **The assistant bubble** goes wherever the user drags it (dragging is its only move) and stays there,
-app-wide, until moved again (user ruling 2026-12-02). Its only bound is the screen's safe area;
+app-wide, until moved again. Its only bound is the screen's safe area;
 no other surface (the action zone, the keyboard, a sheet) moves it.
 
 **Errors and notices.** Can the user carry on without reading it — the screen stays as it was and
@@ -514,15 +543,20 @@ focused and gives every toast a 44px close key.
 **Counter-examples.** A pick drawn as a centred card with confirm and cancel is class 2, not 1. A
 look sheet with a 知道了 key besides its close key has two exits for one action: drop the key. A
 confirmation squeezed into an `InfoSheet`'s content is a decision: ask through `confirmAction`. A
-decision that must stay centred by ruling (the Avalon quest card, the MVP and review-access picks)
+decision that must stay centred (the Avalon quest card, the MVP and review-access picks)
 stays class 1 even though it lists seats.
 
-**Wide windows.** From 600px (the Material 3 compact-window limit, the same value as the drawing
-toolbar's `COLOR_SHEET_BREAKPOINT`; `tokens.test.ts` pins the copies equal) a sheet leaves the
-bottom edge and sits centred in the screen gutter with all corners rounded and no drag handle, and
-its entrance is the card's pop instead of the slide (CSS media queries in `AppDialog.css` and
-`BottomSheet.css`, no viewport script). Nested overlays close one layer at a time and return focus
-to the layer below.
+**Wide windows.** From 600px (the Material 3 compact-window limit, `SHEET_DOCK_MAX_VIEWPORT` in
+`components/sheetSize.ts`, the one copy, asked through `isSheetDocked` with the one measure
+`useViewportWidth`, also by the drawing toolbar's colour panel) a sheet
+leaves the bottom edge and sits centred in the screen gutter as a card as tall as its content, all
+corners rounded, no grabber and no drag, entering with the card's pop instead of the slide; the
+placement follows the viewport on the same drawer, so a resize never remounts a form. A record's
+details opened from a list (the admin user, agent and word details) pass `presentation="side"` and
+dock full height against the inline-end edge from 840px (`SIDE_PANEL_MIN_VIEWPORT`); a step the
+room requires (the decrypto team setup, `onClose: null`) and the admin agent form pass
+`presentation="centered"` and stay a card at every width. Neither closes from the backdrop. Nested
+overlays close one layer at a time and return focus to the layer below.
 
 ## Do's and Don'ts
 

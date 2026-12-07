@@ -1,0 +1,19 @@
+# lychee configuration for the `links` CI job (https://lychee.cli.rs/config/).
+#
+# Scope: every Markdown file under the directory the CI job passes in (`.`), including
+# hidden directories such as `.github/` and the local agent skills. Gitignored paths are
+# skipped because the input is a directory.
+# Only repository-local links, images and heading anchors are checked. External URLs are
+# skipped (`offline`): third-party sites rate-limit CI runners and go down on their own
+# schedule, which would fail a required check for reasons outside the pull request.
+
+offline = true
+include_fragments = "anchor-only"
+hidden = true
+no_progress = true
+extensions = ["md"]
+
+# docs/archive records the repository as it was when each document was written; its links
+# point at files that have since moved or been deleted. Entries are regular expressions
+# matched against file paths.
+exclude_path = ["(^|/)docs/archive/"]

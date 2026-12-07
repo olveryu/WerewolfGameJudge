@@ -4,7 +4,7 @@
 > 游戏 ID（拟）：`avalon`
 > 展示名（拟）：阿瓦隆
 > 最后更新：2026-10-07
-> 关联文档：[多游戏平台架构](./werewolf/docs/multigame-platform-design.md)、[房间壳契约](./werewolf/docs/room-shell-contract.md)、[你画我猜设计](./drawguess-game-design.md)（章节结构参考）
+> 关联文档：[多游戏平台架构](./multigame-platform-design.md)、[房间壳契约](./room-shell-contract.md)、[你画我猜设计](./drawguess-game-design.md)（章节结构参考）
 
 定位：与狼人杀同级的大卡片游戏（非小游戏），WerewolfGameJudge 新增游戏。
 讨论位置：side chat「经典你画我猜新游戏」（2026-10-03 起转作阿瓦隆设计讨论）。

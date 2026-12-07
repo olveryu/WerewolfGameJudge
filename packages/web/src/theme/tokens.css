@@ -199,6 +199,14 @@
   --size-admin-room-table-compact: 352px;
   /* A side panel's width (PanelDialog `presentation="side"` from 840px). */
   --size-side-panel: 480px;
+  /*
+   * A bottom sheet at full height (BottomSheet, docs/DESIGN.md「浮层」): it stops under the page's
+   * header band so the page stays visible above it. svh, not dvh: the sheet does not jump while a
+   * browser's toolbar resizes mid-drag.
+   */
+  --size-sheet-full: calc(100svh - var(--size-header-band));
+  /* A lifted sheet (a card from 600px) never grows past this share of the screen. */
+  --size-sheet-card-max: 85dvh;
   --size-admin-login: 400px;
   --font-admin-table: 13px;
   --font-admin-metric: 26px;

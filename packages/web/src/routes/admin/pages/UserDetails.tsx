@@ -50,11 +50,12 @@ export function UserDetails({
   }
   return (
     <PanelDialog
+      height="expandable"
+      unsavedChanges={{ isDirty: model.hasUnsavedGrant, isSubmitting: model.isSubmitting }}
       open={open}
       onExitComplete={onExitComplete}
       presentation="side"
       title={user.displayName ?? '匿名用户'}
-      dismissOnEscape
       onClose={model.isSubmitting ? null : onClose}
       footer={null}
     >

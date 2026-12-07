@@ -8,12 +8,17 @@
  * narrowest supported page, where it wraps the most (every glyph a full em
  * wide), drawings on the widest page, where they scale up the most. A game
  * only declares what must stay together (a leg's label with its content);
- * this packs those groups into pages in order. The budget keeps a captured
- * page inside mobile WebKit's canvas area (about 16.7 megapixels) at 3×
- * density on the widest phone, well below the export's hard cap.
+ * this packs those groups into pages in order. The page is as wide as the
+ * panel (`resolvePanelDialogWidth`): the widest is a sheet docked just below
+ * the 600px breakpoint (`PANEL_DIALOG_MAX_WIDTH`), so drawings are estimated
+ * at that width and every estimate errs tall. The budget keeps a captured
+ * page inside mobile WebKit's canvas area (about 16.7 megapixels): a 3×
+ * WebKit device (an iPhone) is at most 440px wide, and a page 441–599px wide
+ * is captured only at 2× (an iPad in split view, an iPhone SE in landscape),
+ * both well below the export's hard cap.
  */
 
-import { resolvePanelDialogWidth } from '@/components/panelDialogSize';
+import { PANEL_DIALOG_MAX_WIDTH, resolvePanelDialogWidth } from '@/components/sheetSize';
 
 import type { ReviewBlock, RoomReviewPage } from './types';
 
@@ -49,7 +54,7 @@ const LINE_BODY = 24;
 
 const PAGE_PADDING = SPACE_LARGE * 2;
 const TEXT_WIDTH = resolvePanelDialogWidth(NARROWEST_WINDOW_WIDTH) - PAGE_PADDING;
-const IMAGE_WIDTH = resolvePanelDialogWidth(Number.POSITIVE_INFINITY) - PAGE_PADDING;
+const IMAGE_WIDTH = PANEL_DIALOG_MAX_WIDTH - PAGE_PADDING;
 
 function lineCount(text: string, fontSize: number): number {
   const glyphsPerLine = Math.max(1, Math.floor(TEXT_WIDTH / fontSize));
