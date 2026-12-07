@@ -24,14 +24,20 @@
   background: var(--color-background);
 }
 
+/* One column per portrait, each at most --size-avatar-lg: the row is its portraits' size when the
+   strip has room and shrinks them evenly when it does not (a 390px phone), never past the strip. */
 .login-strip-row {
-  display: flex;
+  display: grid;
+  grid-auto-columns: minmax(0, var(--size-avatar-lg));
+  grid-auto-flow: column;
   gap: var(--space-small);
 }
 
+/* A flex box, as the appearance thumbnails: the avatar sits in no line box, so the square's
+   height is its column's width and nothing taller. */
 .login-strip-portrait {
-  width: var(--size-avatar-lg);
-  height: var(--size-avatar-lg);
+  display: flex;
+  aspect-ratio: 1;
 }
 
 .login-strip-text {
