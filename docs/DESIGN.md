@@ -368,6 +368,42 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
   (a sortable heading, a metric, a row identity) is `Pressable`; a row of a pick or page list is
   `OptionRow`.
 - See [按键](#按键) for which key draws which press and where a native `<button>` is allowed.
+- **Folding.** Content folded behind a label is `Disclosure` (`components/Disclosure.tsx`), the only
+  file that renders the native `details`/`summary` (`react/forbid-elements` in `eslint.config.mjs`);
+  the element owns the keyboard and the find-in-page reveal, and the open state unless the call
+  site keeps it (`open` with `onOpenChange` on the header variant) because it must outlive the fold
+  (cards unmounted by a tab switch or a closed sheet). Its variant follows
+  where the fold sits: `ruled` for a run of folds in reading content (marker before the label, an
+  optional gist, a tone bar for a side or a warning); `panel` for a fold in a panel or a game stage
+  (展开/收起 right after the label, an optional tail keeps the folded text's last lines while
+  closed); `header` for a card or a section whose head is composed content (a chevron on the
+  head's first line, the head's later lines at the fold's full width, the head given the open
+  state); `plain` for a dense workspace or a form section (the platform marker). Folds where only
+  one may be open at a time share a native exclusive group (`name` on the header variant), unless
+  the call site keeps the open state, which then holds one open fold at most itself (the board
+  cards). A call site frames or places a fold from its own wrapper element
+  and never styles the fold's classes; a wrapper that follows the open state reads the native
+  attribute (`:has(> [open])`) or the state it keeps itself.
+- A key that keeps its own expand state (`aria-expanded`) is forbidden outside the
+  `EXPAND_STATE_OWNERS` registry in `eslint.config.mjs` (`react/forbid-dom-props`,
+  `react/forbid-component-props`), each entry naming the one shared key of its file allowed to
+  carry it and the reason. Two kinds belong there: a popup
+  trigger (it opens a sheet or a dialog, nothing folds), and a structural exception, where the
+  native pair cannot express the fold: the head row carries other interactive controls (a summary
+  holds no interactive content), or the content cannot sit inside the element that would be the
+  `details` (a table row expanding into the next row).
+- **Rules.** Every game's rules are data in its `rules.ts` (`defineGameRules`, fail-fast at module
+  load with the game id), drawn by `GameRules`: a 快速上手 tab (goal, the four-stage loop, identity
+  cards) and a 完整规则 tab, plus 本局 for a room's live configuration; the route page
+  (`createRulesGuideScreen`) shows the cover, the room dialog does not. A game without rounds or a
+  winner (the toolbox) has no 快速上手. Numbers in rules copy come from engine constants, written
+  as Chinese numerals through `formatChineseNumeral` / `formatChineseCount` where the sentence
+  needs them. A loop stage's note is written as its phrases, each at most four CJK characters wide, which
+  `defineGameRules` checks; the note line is at least that wide in CSS (one value, set from
+  `FLOW_PHRASE_MAX_EM`), so a stage cell down to a 360px viewport wraps only between phrases. A
+  stage title is at most three characters (`FLOW_TITLE_MAX_EM`, checked the same way) and stays on
+  one line. The loop line under the stages is written as phrases the same way and wraps only
+  between them; it spans the stages it repeats, so it has no width cap.
 - **Density.** A dense workspace sets `--density: compact` on its root (the admin console does;
   `tokens.css` declares the default `regular`). Button, IconButton, Tabs/SegmentedChoice,
   TextField and Chip answer through `@container style(--density: compact)`: keys md 36px, sm 32px,
@@ -400,7 +436,9 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
 
 ## 按键
 
-Every press on a page is drawn by the shared key family; the page never restarts a key skin.
+Every press on a page is drawn by the shared key family; the page never restarts a key skin. The
+head of a fold is not a family key: it is the native `summary` that only `Disclosure` renders
+(see **Folding** above).
 
 - **Actions** are `Button` (variants and the one-primary rule above); a link drawn as a key is
   `ButtonLink`; an icon-only key is `IconButton` (`active` for a toggled state), and an icon-only

@@ -177,9 +177,11 @@ describe('AvalonHistoryOverlay', () => {
     const rejected = within(getByTestId('avalon-history-proposal-1-1'));
     expect(rejected.getByText('否决')).toBeTruthy();
     expect(rejected.getByText('赞成 2 · 反对 3')).toBeTruthy();
-    expect(rejected.queryByLabelText('1号，赞成')).toBeNull();
-    expect(rejected.queryByLabelText('2号，反对')).toBeNull();
-    fireEvent.click(getByTestId('avalon-history-proposal-1-1-toggle'));
+    // The ballots fold behind the summary (native details: in the DOM, shown once open).
+    const rejectedHead = getByTestId('avalon-history-proposal-1-1-toggle');
+    expect(rejectedHead.parentElement).not.toHaveAttribute('open');
+    fireEvent.click(rejectedHead);
+    expect(rejectedHead.parentElement).toHaveAttribute('open');
     expect(rejected.getByLabelText('1号，赞成')).toBeTruthy();
     expect(rejected.getByLabelText('2号，反对')).toBeTruthy();
     expect(rejected.getByLabelText('3号，反对')).toBeTruthy();
@@ -306,13 +308,16 @@ describe('AvalonHistoryOverlay', () => {
       questProgress: null,
       currentProposal: null,
     };
-    const { getByTestId, getByText, queryByLabelText } = renderOverlay([vetoRound]);
+    const { getByTestId, getByText } = renderOverlay([vetoRound]);
     expect(getByText('组队失败')).toBeTruthy();
     expect(getByText('5 次否决达上限，本轮无任务')).toBeTruthy();
     for (let index = 1; index <= 5; index += 1) {
       expect(getByTestId(`avalon-history-proposal-1-${index}`)).toBeTruthy();
+      // Every rejected proposal's ballots stay folded.
+      expect(
+        getByTestId(`avalon-history-proposal-1-${index}-toggle`).parentElement,
+      ).not.toHaveAttribute('open');
     }
-    expect(queryByLabelText('1号，赞成')).toBeNull();
   });
 
   it('renders an empty state before any round starts', () => {

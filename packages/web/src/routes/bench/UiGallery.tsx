@@ -13,6 +13,7 @@ import { Checkbox } from '@/components/Checkbox';
 import { Chip, type ChipTone } from '@/components/Chip';
 import { ChoiceCard } from '@/components/ChoiceCard';
 import { DecisionDialog } from '@/components/DecisionDialog';
+import { Disclosure } from '@/components/Disclosure';
 import { FactionChip } from '@/components/FactionChip';
 import { IconButton } from '@/components/IconButton';
 import { IonIcon } from '@/components/icons/IonIcon';
@@ -586,6 +587,45 @@ export function UiGallery() {
             <Radio aria-label="小号单选" size="sm" name="gallery-radio-sm" defaultChecked />
             <Radio aria-label="禁用单选" disabled />
           </div>
+        </section>
+
+        <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('disclosure')}>
+          <Disclosure variant="ruled" label="好人" gist="查验找狼，守住神职" tone="good">
+            <p>预言家每晚查验一人，女巫保留解药。</p>
+          </Disclosure>
+          <Disclosure variant="ruled" label="狼人" gist={null} tone="evil">
+            <p>首夜刀神职，白天悍跳预言家。</p>
+          </Disclosure>
+          <Disclosure
+            variant="panel"
+            label="上一段"
+            defaultOpen={false}
+            tail="很久很久以前，村子里住着一位老猎人。他每天清晨上山，傍晚回家。"
+          >
+            <p>很久很久以前，村子里住着一位老猎人。他每天清晨上山，傍晚回家。</p>
+          </Disclosure>
+          <Disclosure variant="panel" label="参考" defaultOpen tail={null}>
+            <p>第 1 轮：红队 3-1-4，蓝队 2-4-1。</p>
+          </Disclosure>
+          {['预女猎白', '狼王守卫'].map((board) => (
+            <Disclosure
+              key={board}
+              variant="header"
+              header={(isOpen) => (isOpen ? board : `${board} · 12人`)}
+              defaultOpen={false}
+              name="ui-gallery-boards"
+              testId={null}
+            >
+              <p>预言家、女巫、猎人、白痴，4 狼 4 民。</p>
+            </Disclosure>
+          ))}
+          <Disclosure variant="plain" label="查看趋势数据">
+            <TextField
+              aria-label="方案名"
+              defaultValue="12 人标准局"
+              data-testid={TESTIDS.uiGalleryTarget('disclosure-field')}
+            />
+          </Disclosure>
         </section>
 
         <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('overlay')}>

@@ -11,6 +11,7 @@ import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import { GameRules } from '@/components/GameRules';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
 import {
@@ -35,7 +36,7 @@ import { UndercoverStatsPanel } from '@/games/undercover/components/UndercoverSt
 import { TESTIDS } from '@/testids';
 
 import type { UndercoverRoomSession } from '../model/UndercoverRoomSession';
-import { UndercoverRules } from '../screens/UndercoverRulesScreen';
+import { UNDERCOVER_RULES } from '../rules';
 import { UndercoverIdentityReveal } from './components/UndercoverIdentityReveal';
 import { isUndercoverRole, toUndercoverRoleIntro } from './components/UndercoverRoleCardAdapter';
 import { useUndercoverRoomState } from './hooks/useUndercoverRoomState';
@@ -190,7 +191,7 @@ function UndercoverRoomContent(
           <RoomInformationDialog
             information={information}
             guideTitle="谁是卧底玩法"
-            guide={<UndercoverRules embedded />}
+            guide={<GameRules doc={UNDERCOVER_RULES} placement="room" room={null} />}
             configuration={
               <>
                 <p>{`谁是卧底（${state.config.numberOfPlayers}人）`}</p>

@@ -2,12 +2,13 @@
  * AvalonGuideScreen — 阿瓦隆图鉴绑定层。
  *
  * 分段壳、角色段机器与详情 sheet 都是共享件（@/features/encyclopedia），
- * 与狼人杀共用同一份图鉴实现；本文件只注入阿瓦隆数据源与玩法段。
+ * 与狼人杀共用同一份图鉴实现；本文件只注入阿瓦隆数据源，玩法段是共享规则版式（AVALON_RULES）。
  * 路由 roleId 深链直达角色段并打开该角色详情（对齐狼人杀 guide 语义）。
  */
 import { AVALON_ROLES } from '@game-judge/game-engine/games/avalon/public';
 import { useParams, useSearchParams } from 'react-router';
 
+import { GameRules } from '@/components/GameRules';
 import { EncyclopediaRolesContent } from '@/features/encyclopedia/EncyclopediaRolesContent';
 import { EncyclopediaRolesHeaderActions } from '@/features/encyclopedia/EncyclopediaRolesHeaderActions';
 import {
@@ -17,9 +18,9 @@ import {
 import { useEncyclopediaRolesState } from '@/features/encyclopedia/useEncyclopediaRolesState';
 import { NO_INTRO_ACTIONS } from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import { parseAvalonGuideRouteParams } from '@/games/avalon/navigation/avalonGameNavigation';
+import { AVALON_RULES } from '@/games/avalon/rules';
 
 import { AVALON_ENCYCLOPEDIA_SOURCE } from './avalonEncyclopediaSource';
-import { AvalonGameplayContent } from './AvalonGameplayContent';
 
 /** Avalon introductions have no AI chat: only 关闭. */
 const noRoleIntroActions = () => NO_INTRO_ACTIONS;
@@ -68,7 +69,15 @@ export function AvalonGuide({
         />
       );
     }
-    return <AvalonGameplayContent />;
+    return (
+      <div className="encyclopedia-scroll">
+        <GameRules
+          doc={AVALON_RULES}
+          placement={parentPath === null ? 'room' : 'page'}
+          room={null}
+        />
+      </div>
+    );
   };
 
   return (

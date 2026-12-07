@@ -344,50 +344,26 @@
   opacity: var(--opacity-disabled);
 }
 
-/* Folded areas: reference and per-clue check. */
+/* Folded areas (the shared Disclosure, panel variant), framed as a card: reference and per-clue
+   check. The fold insets its row and content by a small space, so the frame adds the rest. */
 .decrypto-fold {
   flex-shrink: 0;
+  padding-inline: var(--space-small);
   border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-card-nested);
   background: var(--color-surface);
 }
 
-.decrypto-stage-body:not([data-scroll]) .decrypto-fold[open] {
+.decrypto-stage-body:not([data-scroll]) .decrypto-fold:has(> [open]) {
   min-height: 0;
   max-height: 40%;
   overflow-y: auto;
   flex-shrink: 1;
 }
 
-.decrypto-fold-summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-small);
-  min-height: var(--size-min-touch-target);
-  padding: 0 var(--space-medium);
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  list-style: none;
-  cursor: pointer;
-}
-
-.decrypto-fold-summary::-webkit-details-marker {
-  display: none;
-}
-
-.decrypto-fold-summary:active {
-  background: var(--color-surface-hover);
-}
-
-.decrypto-fold-toggle {
-  color: var(--color-primary);
-}
-
 .decrypto-fold-body {
   display: grid;
   gap: var(--space-small);
-  padding: 0 var(--space-medium) var(--space-small);
 }
 
 .decrypto-reference-numbers,

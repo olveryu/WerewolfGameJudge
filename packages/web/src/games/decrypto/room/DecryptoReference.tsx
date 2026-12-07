@@ -7,8 +7,9 @@ import {
   DECRYPTO_CODES,
   type DecryptoHistoryEntry,
 } from '@game-judge/game-engine/games/decrypto/public';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 
+import { Disclosure } from '@/components/Disclosure';
 import { TESTIDS } from '@/testids';
 
 /** Every past clue given for each number, oldest first. */
@@ -21,32 +22,20 @@ export function pastCluesByNumber(
   return clues;
 }
 
-/** A folded area: a 44px summary row with 展开/收起, and its content. */
+/** A folded area of the stage, framed as a card: the shared fold ending in 展开/收起. */
 export function DecryptoFold({
   summary,
   children,
-  testId,
 }: {
   readonly summary: string;
   readonly children: ReactNode;
-  readonly testId?: string;
 }) {
-  const [isOpen, setIsOpen] = useState(false);
   return (
-    <details
-      className="decrypto-fold"
-      open={isOpen}
-      onToggle={(event) => setIsOpen(event.currentTarget.open)}
-      data-testid={testId}
-    >
-      <summary className="decrypto-fold-summary">
-        <span>{summary}</span>
-        <span className="decrypto-fold-toggle" aria-hidden="true">
-          {isOpen ? '收起' : '展开'}
-        </span>
-      </summary>
-      <div className="decrypto-fold-body">{children}</div>
-    </details>
+    <div className="decrypto-fold">
+      <Disclosure variant="panel" label={summary} defaultOpen={false} tail={null}>
+        <div className="decrypto-fold-body">{children}</div>
+      </Disclosure>
+    </div>
   );
 }
 

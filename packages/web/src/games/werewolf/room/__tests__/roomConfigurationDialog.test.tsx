@@ -172,6 +172,8 @@ describe('Werewolf room configuration', () => {
     expect(menu.queryByRole('button', { name: '笔记' })).not.toBeInTheDocument();
     await click(menu.getByTestId(TESTIDS.roomEncyclopediaButton));
     const dialog = within(await view.findByRole('dialog', { name: '狼人杀玩法' }));
+    expect(dialog.getByRole('tab', { name: '本局' })).toHaveAttribute('aria-selected', 'true');
+    await click(dialog.getByRole('tab', { name: '完整规则' }));
     expect(dialog.getByText('胜负目标')).toBeVisible();
     expect(dialog.getByRole('tab', { name: /角色/ })).toBeVisible();
     await click(dialog.getByRole('button', { name: '关闭详情' }));

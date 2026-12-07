@@ -12,6 +12,11 @@ import {
   parseObject,
 } from '../../../platform/protocol/runtimeDecoder';
 import { parseRoomRoster } from '../../../platform/room/roster';
+import {
+  SPOTMATCH_CARD_TYPES,
+  SPOTMATCH_SYMBOL_COUNT,
+  SPOTMATCH_SYMBOLS_PER_CARD,
+} from '../domain/cards';
 import { normalizeSpotmatchState } from './normalize';
 import {
   isValidSpotmatchConfig,
@@ -24,15 +29,18 @@ import {
 
 const cardSchema = z.strictObject({
   instanceId: z.string().min(1),
-  typeId: z.int().min(0).max(56),
+  typeId: z
+    .int()
+    .min(0)
+    .max(SPOTMATCH_CARD_TYPES.length - 1),
   layoutSeed: z.int().nonnegative(),
-  symbols: z.array(z.int().min(0).max(199)).length(8),
+  symbols: z.array(z.int().min(0).max(199)).length(SPOTMATCH_SYMBOLS_PER_CARD),
 });
 const roundSchema = z
   .strictObject({
     roundId: z.string().min(1),
     central: cardSchema,
-    symbolMap: z.array(z.int().min(0).max(199)).length(57),
+    symbolMap: z.array(z.int().min(0).max(199)).length(SPOTMATCH_SYMBOL_COUNT),
     serial: z.int().positive(),
     isTest: z.boolean(),
     winnerSeat: z.int().nonnegative().nullable(),

@@ -16,7 +16,7 @@
 
 ### 1.2 六家已经同构的部分
 
-每家只剩对共享工厂的薄声明：`*RoomCommandFailureMessage.ts`（映射表）、`*RoomSession.ts`（`RoomLink<State, Command>` 别名）、`home/index.ts` / `navigation/*.ts` / `module.ts`（`defineClientGameModule` 声明）、`*RulesScreen.tsx`（`GameGuide` 内容）、adapter 里的 `createRoomProfileTargetResolver` / `createRoomSeatTapIntentResolver` / `createRoomSeatDataSource` 调用。规则页、绘画域、音频编排核（`RoomAudioOrchestrator`）均已单源。
+每家只剩对共享工厂的薄声明：`*RoomCommandFailureMessage.ts`（映射表）、`*RoomSession.ts`（`RoomLink<State, Command>` 别名）、`home/index.ts` / `navigation/*.ts` / `module.ts`（`defineClientGameModule` 声明）、`rules.ts`（`defineGameRules` 规则数据，由共享 `GameRules` / `createRulesGuideScreen` 渲染）、adapter 里的 `createRoomProfileTargetResolver` / `createRoomSeatTapIntentResolver` / `createRoomSeatDataSource` 调用。规则页、绘画域、音频编排核（`RoomAudioOrchestrator`）均已单源。
 
 ### 1.3 六家之间的残余漂移
 
@@ -86,7 +86,7 @@
 src/games/<game>/
   module.ts                      defineClientGameModule 声明（含 audio / extras）
   model/<Game>RoomSession.ts     RoomLink<State, Command> 别名
-  home/ navigation/ screens/     声明式贡献 + GameGuide 内容
+  home/ navigation/ rules.ts     声明式贡献 + 规则数据（GameRules 渲染）
   room/
     <Game>RoomScreen.tsx         RoomEntryBoundary → use<Game>RoomState → RoomShell
     <game>RoomAdapter.ts         createXCapabilities / SeatDataSource / HostManagement / BottomActions / ShellModel

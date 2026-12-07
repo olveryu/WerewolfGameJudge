@@ -24,9 +24,9 @@ import { TextField } from '@/components/TextField';
 import { BOARD_STRATEGY } from '@/games/werewolf/components/BoardStrategy/boardStrategyData';
 import { BoardStrategyModal } from '@/games/werewolf/components/BoardStrategy/BoardStrategyModal';
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
-import { BoardCard, estimateMaxChips } from '@/games/werewolf/screens/BoardPickerScreen/BoardCard';
+import { BoardCard } from '@/games/werewolf/screens/BoardPickerScreen/BoardCard';
+import { nextOpenBoard } from '@/games/werewolf/screens/BoardPickerScreen/useBoardPickerScreenState';
 import { useBoardRolePreview } from '@/games/werewolf/screens/useBoardRolePreview';
-import { useViewportWidth } from '@/utils/useViewportWidth';
 import IconAlbumsOutline from '~icons/ion/albums-outline';
 import IconCloseCircle from '~icons/ion/close-circle';
 
@@ -87,7 +87,6 @@ export function BoardsGuideContent({
   tagFilterDropdownVisible,
   setTagFilterDropdownVisible,
 }: BoardsGuideContentProps) {
-  const maxChips = estimateMaxChips(useViewportWidth());
   const [activeCategory, setActiveCategory] = useState<TemplateCategory | null>(null);
   const [expandedName, setExpandedName] = useState<PresetName | null>(null);
   const [strategyBoardName, setStrategyBoardName] = useState<PresetName | null>(null);
@@ -189,13 +188,12 @@ export function BoardsGuideContent({
             <BoardCard
               key={template.name}
               template={template}
-              isExpanded={expandedName === template.name}
-              onToggleExpand={(name) =>
-                setExpandedName((previous) => (previous === name ? null : name))
+              isOpen={expandedName === template.name}
+              onOpenChange={(name, open) =>
+                setExpandedName((previous) => nextOpenBoard(previous, name, open))
               }
               onRolePress={handleRolePress}
               onStrategyPress={setStrategyBoardName}
-              maxChips={maxChips}
             />
           ))}
         </div>

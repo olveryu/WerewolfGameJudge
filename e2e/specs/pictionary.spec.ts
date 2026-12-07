@@ -158,6 +158,7 @@ test.describe('Pictionary', () => {
         await expect(guide.getByTestId(TESTIDS.gameGuideHeading)).toHaveText(
           '画得像不像不重要，传得离谱才有趣',
         );
+        await guide.getByTestId(TESTIDS.gameRulesTab('full')).click();
         await expect(guide).toContainText('接龙流程');
         await hostPage.screenshot({ path: test.info().outputPath('pictionary-guide.png') });
         await hostPage.getByTestId(TESTIDS.roomDialogCloseButton).click();

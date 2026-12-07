@@ -7,6 +7,7 @@ import {
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import { GameRules } from '@/components/GameRules';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
 import { RoomGameSettings, RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import {
@@ -23,7 +24,7 @@ import { StoryRelayStatsPanel } from '@/games/storyrelay/components/StoryRelaySt
 import type { StoryRelayRoomSession } from '@/games/storyrelay/model/StoryRelayRoomSession';
 import { TESTIDS } from '@/testids';
 
-import { StoryRelayRules } from '../screens/StoryRelayRulesScreen';
+import { STORY_RELAY_RULES } from '../rules';
 import { StoryRelayStage } from './components/StoryRelayStage';
 import { useStoryRelayRoomState } from './hooks/useStoryRelayRoomState';
 import { createStoryRelayRoomSummarySettings } from './storyRelayRoomAdapter';
@@ -120,7 +121,7 @@ function StoryRelayRoomContent(
           <RoomInformationDialog
             information={information}
             guideTitle="轮流讲故事玩法"
-            guide={<StoryRelayRules embedded />}
+            guide={<GameRules doc={STORY_RELAY_RULES} placement="room" room={null} />}
             configuration={
               <>
                 <p>{`轮流讲故事（${config.numberOfPlayers}人）`}</p>

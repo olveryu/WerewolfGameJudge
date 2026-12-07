@@ -35,7 +35,9 @@ export const FIB_PREPARATION_FAILURE_CODES = ['selectionFailed', 'inventoryExhau
 
 export type FibPhase =
   'lobby' | 'preparing' | 'preparationFailed' | 'viewing' | 'ongoing' | 'ended';
-export type FibRole = 'guesser' | 'honest' | 'fibber';
+/** Every round deals each of these roles: one guesser, one honest player, the rest fibbers. */
+export const FIB_ROLES = ['guesser', 'honest', 'fibber'] as const;
+export type FibRole = (typeof FIB_ROLES)[number];
 export type FibWordSource = (typeof FIB_WORD_SOURCES)[number];
 export type FibPreparationStage =
   (typeof FIB_PREPARATION_STAGES)[keyof typeof FIB_PREPARATION_STAGES];

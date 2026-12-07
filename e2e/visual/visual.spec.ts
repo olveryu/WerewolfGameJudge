@@ -28,7 +28,9 @@ import {
   avalonAssassinFixture,
   avalonEndedFixture,
   avalonNominationFixture,
+  avalonRejectedProposalFixture,
   avalonViewingFixture,
+  decryptoRoundTwoFixture,
   drawGuessAnsweringFixture,
   fibkingEndedFixture,
   fibkingSpectatorEndedFixture,
@@ -40,11 +42,13 @@ import {
   secrethitlerViewingFixture,
   secrethitlerVotingFixture,
   serveRoomFixture,
+  storyRelaySecondStepFixture,
   undercoverViewingFixture,
   werewolfAvengerViewingFixture,
   werewolfEndedFixture,
   werewolfMaskedManEndedFixture,
   werewolfMaskedManSheriffDayFixture,
+  werewolfNominationFixture,
   werewolfSeerChoosingFixture,
   werewolfSeerResultFixture,
   werewolfSheriffEndedFixture,
@@ -110,8 +114,24 @@ const GALLERY_BLOCKS = [
   'num-pad',
   'text-field',
   'check-radio',
+  'disclosure',
   'overlay',
 ] as const;
+
+/** Opens every closed fold (`Disclosure`) inside `scope`, one summary press each. */
+async function openEveryFold(scope: Locator): Promise<void> {
+  const summaries = scope.getByTestId(TESTIDS.disclosureSummary);
+  const isOpen = (summary: Locator) =>
+    summary.evaluate((element) => element.parentElement?.hasAttribute('open') === true);
+  const count = await summaries.count();
+  expect(count).toBeGreaterThan(0);
+  for (let index = 0; index < count; index += 1) {
+    const summary = summaries.nth(index);
+    if (await isOpen(summary)) continue;
+    await summary.click();
+    await expect.poll(() => isOpen(summary)).toBe(true);
+  }
+}
 
 /**
  * Masks for values drawn from random data on an app page: the room title carries the code, the
@@ -282,6 +302,27 @@ test.describe('Visual — UI gallery', () => {
     });
   }
 
+  // Every fold of the disclosure block opened (the block shot above is the closed state).
+  test('gallery block disclosure, opened', async ({ page }) => {
+    const block = page.getByTestId(TESTIDS.uiGalleryBlock('disclosure'));
+    await openEveryFold(block);
+    await expect(block).toHaveScreenshot('gallery-disclosure-open.png');
+  });
+
+  // A field flush with an opened fold's edge keeps its whole focus ring (the fold clips only
+  // its height while it animates).
+  test('gallery block disclosure, a field focused inside an opened fold', async ({ page }) => {
+    const block = page.getByTestId(TESTIDS.uiGalleryBlock('disclosure'));
+    await openEveryFold(block);
+    const field = page.getByTestId(TESTIDS.uiGalleryTarget('disclosure-field'));
+    // focus-visible comes only from the keyboard: focus the field, step back, then Tab onto it.
+    await field.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(field).toBeFocused();
+    await expect(block).toHaveScreenshot('gallery-disclosure-focus.png');
+  });
+
   for (const target of ['button-primary', 'button-secondary', 'icon-button'] as const) {
     test(`gallery ${target} hover and keyboard focus`, async ({ page }) => {
       const block = page.getByTestId(TESTIDS.uiGalleryBlock('interaction'));
@@ -446,6 +487,8 @@ appTest.describe('Visual — signed-in pages', () => {
     await selectGameMode(page, 'werewolf');
     const boardPicker = new BoardPickerPage(page);
     await boardPicker.waitForReady();
+    // The game-picker tap leaves the pointer over the first card; its hover is not the still.
+    await page.mouse.move(0, 0);
     await expectPage(page, 'werewolf-board-picker');
     await boardPicker.selectDefaultTemplate();
     const config = new ConfigPage(page);
@@ -538,7 +581,8 @@ async function pauseFixtureClock(page: Page, fixture: RoomFixture): Promise<void
   await page.clock.pauseAt(fixture.countdownCaptureAtMs);
 }
 
-type SessionGameType = 'avalon' | 'drawguess' | 'fibking' | 'secrethitler' | 'undercover';
+type SessionGameType =
+  'avalon' | 'decrypto' | 'drawguess' | 'fibking' | 'secrethitler' | 'storyrelay' | 'undercover';
 
 /** Create a session-game room with its default config, as its host, through the real flow. */
 async function enterSessionRoom(page: Page, gameType: SessionGameType): Promise<RoomPage> {
@@ -761,6 +805,284 @@ appTest.describe('Visual — fixed-state rooms', () => {
   appTest('drawguess answering', async ({ app }) => {
     await enterFixtureRoom(app.page, 'drawguess', drawGuessAnsweringFixture());
     await expectPage(app.page, 'drawguess-answering', { avatars: true });
+  });
+});
+
+/** Whether a fold's summary (`Disclosure`) stands open: its parent details carries the state. */
+function isFoldOpen(summary: Locator): Promise<boolean> {
+  return summary.evaluate((element) => element.parentElement?.hasAttribute('open') === true);
+}
+
+/**
+ * Folds where they are used, at 390px: the panel folds of game stages and panels (状态词 right after
+ * the label), the header folds of cards and their exclusive groups.
+ */
+appTest.describe('Visual — folds at their call sites', () => {
+  appTest('decrypto reference, folded, pressed and opened', async ({ app }) => {
+    const { page } = app;
+    await enterFixtureRoom(page, 'decrypto', decryptoRoundTwoFixture());
+    const summary = page.getByTestId(TESTIDS.disclosureSummary).first();
+    await expect(summary).toContainText('参考：');
+    await expectPage(page, 'decrypto-reference-folded', { avatars: true });
+    await summary.hover();
+    await page.mouse.down();
+    await expectPage(page, 'decrypto-reference-pressed', { avatars: true });
+    await page.mouse.up();
+    await expect.poll(() => isFoldOpen(summary)).toBe(true);
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'decrypto-reference-opened', { avatars: true });
+  });
+
+  appTest('story relay previous passage, opened and folded with its tail', async ({ app }) => {
+    const { page } = app;
+    await enterFixtureRoom(page, 'storyrelay', storyRelaySecondStepFixture());
+    const summary = page.getByTestId(TESTIDS.disclosureSummary).first();
+    await expect(summary).toContainText('上一段');
+    await expect.poll(() => isFoldOpen(summary)).toBe(true);
+    await expectPage(page, 'storyrelay-previous-opened', { avatars: true });
+    await summary.click();
+    await expect.poll(() => isFoldOpen(summary)).toBe(false);
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'storyrelay-previous-folded', { avatars: true });
+  });
+
+  appTest('avalon stats in the player profile, folded and opened', async ({ app }) => {
+    const { page } = app;
+    // Fixed stats in place of the signed-in user's real (empty) record.
+    await page.route(/\/api\/games\/avalon\/users\/[^/]+\/stats$/, (route) =>
+      route.fulfill({
+        json: {
+          gameType: 'avalon',
+          gamesPlayed: 12,
+          roles: [
+            { role: 'merlin', gamesPlayed: 3, wins: 2 },
+            { role: 'loyalServant', gamesPlayed: 5, wins: 3 },
+            { role: 'assassin', gamesPlayed: 4, wins: 1 },
+          ],
+        },
+      }),
+    );
+    // A seat opens its player's profile only in the lobby: take a seat in a real lobby, open it.
+    await new HomePage(page).clickCreateRoom('avalon');
+    await page.getByTestId(TESTIDS.gameConfigSubmit('avalon')).click();
+    const room = new RoomPage(page);
+    await room.waitForReady('host');
+    await room.seatAt(0);
+    await room.getSeatTile(0).click();
+    const card = page.getByTestId(TESTIDS.playerProfileCard);
+    await expect(card).toBeVisible();
+    const summary = card.getByTestId(TESTIDS.disclosureSummary);
+    await expect(summary).toContainText('各身份胜率');
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'avalon-stats-folded', { avatars: true });
+    await summary.click();
+    await expect.poll(() => isFoldOpen(summary)).toBe(true);
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'avalon-stats-opened', { avatars: true });
+  });
+
+  appTest('avalon record, a rejected proposal folded and opened', async ({ app }) => {
+    const { page } = app;
+    const room = await enterFixtureRoom(page, 'avalon', avalonRejectedProposalFixture());
+    await room.clickRoomAction(TESTIDS.avalonHistoryButton);
+    await expect(page.getByTestId(TESTIDS.avalonHistoryOverlay)).toBeVisible();
+    const head = page.getByTestId(TESTIDS.avalonHistoryProposalToggle(2, 1));
+    await expect(head).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'avalon-record-rejected-folded', { avatars: true });
+    await head.click();
+    await expect.poll(() => isFoldOpen(head)).toBe(true);
+    // The record is a half-screen sheet: bring the opened fold (its details element) into its body.
+    await head.evaluate((summary) => {
+      const fold = summary.parentElement;
+      if (fold === null) throw new Error('[FAIL-FAST] The proposal fold has no details element');
+      fold.scrollIntoView({ block: 'nearest' });
+    });
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'avalon-record-rejected-opened', { avatars: true });
+  });
+
+  appTest('werewolf board picker, one card open at a time', async ({ app }) => {
+    const { page } = app;
+    await startRoomCreation(page, 'werewolf');
+    const boardPicker = new BoardPickerPage(page);
+    await boardPicker.waitForReady();
+    const first = page.getByTestId(TESTIDS.boardCardHeader('预女猎白'));
+    const second = page.getByTestId(TESTIDS.boardCardHeader('狼王守卫'));
+    await first.click();
+    await expect.poll(() => isFoldOpen(first)).toBe(true);
+    await second.click();
+    await expect.poll(() => isFoldOpen(second)).toBe(true);
+    // The list keeps one card open: opening the second closed the first.
+    await expect.poll(() => isFoldOpen(first)).toBe(false);
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'werewolf-board-picker-card-open');
+  });
+
+  appTest('werewolf board picker, every category, the open card kept', async ({ app }) => {
+    const { page } = app;
+    await startRoomCreation(page, 'werewolf');
+    const boardPicker = new BoardPickerPage(page);
+    await boardPicker.waitForReady();
+    const classicCard = page.getByTestId(TESTIDS.boardCardHeader('预女猎白'));
+    await classicCard.click();
+    await expect.poll(() => isFoldOpen(classicCard)).toBe(true);
+    // Folded cards name the key roles on one row with 「+N」 for the rest (boards of six special
+    // roles or more sit under 特色 and 第三方).
+    for (const category of ['advanced', 'special', 'thirdParty']) {
+      await page.getByTestId(TESTIDS.boardPickerCategoryTab(category)).click();
+      await page.mouse.move(0, 0);
+      await expectPage(page, `werewolf-board-picker-${category}`);
+    }
+    // The open card outlives the tab switch that unmounted it.
+    await page.getByTestId(TESTIDS.boardPickerCategoryTab('classic')).click();
+    await expect.poll(() => isFoldOpen(classicCard)).toBe(true);
+  });
+
+  appTest('werewolf board suggestions, the first open, then the second', async ({ app }) => {
+    const { page } = app;
+    await enterWerewolfFixtureRoom(page, werewolfNominationFixture());
+    await new RoomPage(page).clickRoomAction(TESTIDS.boardNominationListButton);
+    const first = page.getByTestId(TESTIDS.boardNominationCardHeader('u1'));
+    const second = page.getByTestId(TESTIDS.boardNominationCardHeader('u2'));
+    await expect.poll(() => isFoldOpen(first)).toBe(true);
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'werewolf-board-suggestions', { avatars: true });
+    await second.click();
+    await expect.poll(() => isFoldOpen(second)).toBe(true);
+    await expect.poll(() => isFoldOpen(first)).toBe(false);
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'werewolf-board-suggestions-second', { avatars: true });
+  });
+});
+
+/** The rules at a foldable's unfolded width (about 700px), the widest the app is laid out for. */
+appTest.describe('Visual — rules, foldable width', () => {
+  appTest.use({ viewport: { width: 700, height: 900 } });
+
+  appTest('werewolf rules page at 700px', async ({ app }) => {
+    await gotoWithRetry(app.page, '/game/werewolf/guide');
+    await expect(app.page.getByTestId(TESTIDS.encyclopediaScreenRoot)).toBeVisible();
+    await expectPage(app.page, 'werewolf-encyclopedia-700');
+  });
+
+  appTest('avalon room rules at 700px', async ({ app }) => {
+    const { page } = app;
+    const room = await enterFixtureRoom(page, 'avalon', avalonNominationFixture());
+    await room.clickRoomAction(TESTIDS.roomGuideButton('avalon'));
+    await expect(page.getByTestId(TESTIDS.gameRulesTab('play'))).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expectPage(page, 'avalon-room-rules-700', { avatars: true });
+  });
+});
+
+/** The twelve-seat werewolf room's rules sheet, open on its own tab (本局). */
+async function openWerewolfRoomRules(page: Page): Promise<void> {
+  await enterWerewolfNightFixtureRoom(page, werewolfTwelveSeatNightFixture());
+  await new RoomPage(page).clickRoomAction(TESTIDS.roomEncyclopediaButton);
+  await expect(page.getByTestId(TESTIDS.gameRulesTab('room'))).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+}
+
+/**
+ * The open werewolf rules sheet's 快速上手 tab with its loop scrolled into the sheet's body, shot
+ * at the viewport the page was opened with (a describe's `viewport`, never a resize).
+ */
+async function expectWerewolfRulesQuickstart(page: Page, name: string): Promise<void> {
+  const playTab = page.getByTestId(TESTIDS.gameRulesTab('play'));
+  await playTab.click();
+  await expect(playTab).toHaveAttribute('aria-selected', 'true');
+  await page.getByTestId(TESTIDS.gameRulesFlow).scrollIntoViewIfNeeded();
+  await expectPage(page, name, { avatars: true });
+}
+
+/**
+ * The rules loop's narrowest cell (GameRules.tsx FLOW_PHRASE_MAX_EM): the room's rules sheet at a
+ * 360px viewport, where four-character note phrases stay whole. The page opens at that width:
+ * a resized open sheet moves to its new half-screen point through a transform transition
+ * (AppDialog.css), and a scroll into view measured during it lands at a different offset.
+ */
+appTest.describe('Visual — rules, narrowest cell', () => {
+  appTest.use({ viewport: { width: 360, height: 780 } });
+
+  appTest('werewolf room rules, 快速上手 at 360px', async ({ app }) => {
+    const { page } = app;
+    await openWerewolfRoomRules(page);
+    await expectWerewolfRulesQuickstart(page, 'werewolf-room-rules-quickstart-360');
+  });
+});
+
+/**
+ * Rules at 390px (shared GameRules): a room's rules dialog (werewolf opens on 本局, then the
+ * four-stage loop of 快速上手; avalon), a long rules page in both tabs, the
+ * toolbox's one page. A room's rules open as a half-screen sheet (docs/DESIGN.md「浮层」): avalon's
+ * is also shot as it opens, its first screen; the other shots scroll the loop into the sheet's body.
+ */
+appTest.describe('Visual — rules', () => {
+  appTest('werewolf room rules, 本局 and 快速上手', async ({ app }) => {
+    const { page } = app;
+    await openWerewolfRoomRules(page);
+    await expectPage(page, 'werewolf-room-rules-room', { avatars: true });
+    await expectWerewolfRulesQuickstart(page, 'werewolf-room-rules-quickstart');
+  });
+
+  appTest('avalon room rules', async ({ app }) => {
+    const { page } = app;
+    const room = await enterFixtureRoom(page, 'avalon', avalonNominationFixture());
+    await room.clickRoomAction(TESTIDS.roomGuideButton('avalon'));
+    await expect(page.getByTestId(TESTIDS.gameRulesTab('play'))).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    // What a player sees first: the sheet as it opens on 快速上手, nothing scrolled.
+    await expectPage(page, 'avalon-room-rules-first-screen', { avatars: true });
+    await page.getByTestId(TESTIDS.gameRulesFlow).scrollIntoViewIfNeeded();
+    await expectPage(page, 'avalon-room-rules', { avatars: true });
+  });
+
+  appTest('secret hitler rules page, both tabs', async ({ app }) => {
+    const { page } = app;
+    await gotoWithRetry(page, '/game/secrethitler/guide');
+    await expect(page.getByTestId(TESTIDS.gameGuideHeading)).toBeVisible();
+    await expectPage(page, 'secrethitler-rules-quickstart');
+    await page.getByTestId(TESTIDS.gameRulesTab('full')).click();
+    await expect(page.getByTestId(TESTIDS.gameRulesTab('full'))).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expectPage(page, 'secrethitler-rules-full');
+  });
+
+  appTest('toolbox rules page, no tabs', async ({ app }) => {
+    const { page } = app;
+    await gotoWithRetry(page, '/game/toolbox/guide');
+    await expect(page.getByTestId(TESTIDS.gameGuideHeading)).toBeVisible();
+    await expect(page.getByTestId(TESTIDS.gameRulesTab('full'))).toHaveCount(0);
+    await expectPage(page, 'toolbox-rules');
+  });
+});
+
+/**
+ * A board's strategy, folded and opened. The panel scrolls inside itself, so the window is tall
+ * enough to show the opened guide whole; the width stays 390px.
+ */
+appTest.describe('Visual — board strategy', () => {
+  appTest.use({ viewport: { width: 390, height: 2400 } });
+
+  appTest('werewolf board strategy, folded and opened', async ({ app }) => {
+    const { page } = app;
+    await startRoomCreation(page, 'werewolf');
+    const boardPicker = new BoardPickerPage(page);
+    await boardPicker.waitForReady();
+    const strategy = await boardPicker.openStrategy('预女猎白');
+    await expectPage(page, 'werewolf-board-strategy-folded');
+    await openEveryFold(strategy);
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'werewolf-board-strategy-opened');
   });
 });
 

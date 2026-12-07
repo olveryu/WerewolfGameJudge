@@ -13,6 +13,7 @@ import {
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import { GameRules } from '@/components/GameRules';
 //#cap identityViewing
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
@@ -56,7 +57,7 @@ import { TESTIDS } from '@/testids';
 import { __GAME_PASCAL__StatsPanel } from '../components/__GAME_PASCAL__StatsPanel';
 //#end
 
-import { __GAME_PASCAL__Rules } from '../screens/__GAME_PASCAL__RulesScreen';
+import { __GAME_UPPER___RULES } from '../rules';
 //#cap identityViewing
 import { create__GAME_PASCAL__BoardInfoSections, to__GAME_PASCAL__RoleIntro } from '../components/__GAME_PASCAL__RoleCardAdapter';
 import { __GAME_PASCAL__IdentityReveal } from './components/__GAME_PASCAL__IdentityReveal';
@@ -240,7 +241,7 @@ function __GAME_PASCAL__RoomContent(
           <RoomInformationDialog
             information={information}
             guideTitle="__GAME_DISPLAY_NAME__玩法"
-            guide={<__GAME_PASCAL__Rules embedded />}
+            guide={<GameRules doc={__GAME_UPPER___RULES} placement="room" room={null} />}
             configuration={
               <>
                 <p>{`__GAME_DISPLAY_NAME__（${config.numberOfPlayers}人）`}</p>

@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 
 import { Badge } from '@/components/Badge';
+import { Disclosure } from '@/components/Disclosure';
 import type { AdminRequestTraffic } from '@/features/admin/model/adminContracts';
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
 import { fetchRequestTraffic } from '@/features/admin/services/adminApi';
@@ -105,10 +106,11 @@ function TrafficReport({ data }: { data: AdminRequestTraffic }) {
         }
       >
         <AreaChart points={data.http.series} />
-        <details className="admin-diagnostics">
-          <summary>通信诊断</summary>
-          <p>{diagnostics}</p>
-        </details>
+        <div className="admin-diagnostics">
+          <Disclosure variant="plain" label="通信诊断">
+            <p>{diagnostics}</p>
+          </Disclosure>
+        </div>
       </Panel>
       <Panel title="WebSocket" className="admin-span-4">
         <div className="admin-stats-grid">

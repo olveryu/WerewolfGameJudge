@@ -47,20 +47,8 @@ function renderStage(state: PictionaryState, submit: Submit) {
 }
 
 describe('PictionaryStage', () => {
-  beforeEach(() => {
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      },
-    );
-  });
-
   afterEach(() => {
     vi.restoreAllMocks();
-    vi.unstubAllGlobals();
   });
 
   it('shows the opening prompt task without a step label or countdown of its own', () => {

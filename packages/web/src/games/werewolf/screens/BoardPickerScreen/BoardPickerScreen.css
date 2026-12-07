@@ -86,21 +86,11 @@
   overscroll-behavior: contain;
 }
 
+/* A faction's fold head (the shared Disclosure, header variant): its name and selected/total. */
 .board-picker-filter-section {
   display: flex;
-  align-items: center;
-  flex: 1;
+  align-items: baseline;
   gap: var(--space-tight);
-  min-width: 0;
-  margin-top: var(--space-tight);
-  padding: var(--space-small) 0;
-  color: var(--color-text-muted);
-  font-size: var(--size-icon-xs);
-}
-
-:enabled:active > .board-picker-filter-section {
-  background: var(--color-surface-hover);
-  transform: translateY(var(--space-micro));
 }
 
 .board-picker-filter-section-label {
@@ -121,6 +111,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-tight);
+  padding: 0 var(--space-small) var(--space-small);
 }
 
 .board-picker-filter-hint {

@@ -1,6 +1,7 @@
 /** The single Decrypto end-of-round judgement, shared by the engine and the ended-screen copy. */
 
 import {
+  DECRYPTO_MARK_LIMIT,
   DECRYPTO_MAX_ROUNDS,
   DECRYPTO_TEAMS,
   type DecryptoCode,
@@ -45,15 +46,23 @@ export function resolveDecryptoEnding(
   const blueMargin = marks.interceptions.blue - marks.miscommunications.blue;
   const purpleMargin = marks.interceptions.purple - marks.miscommunications.purple;
   const blueReachedInterceptionLimit =
-    before.interceptions.blue < 2 && marks.interceptions.blue >= 2;
+    before.interceptions.blue < DECRYPTO_MARK_LIMIT &&
+    marks.interceptions.blue >= DECRYPTO_MARK_LIMIT;
   const purpleReachedInterceptionLimit =
-    before.interceptions.purple < 2 && marks.interceptions.purple >= 2;
+    before.interceptions.purple < DECRYPTO_MARK_LIMIT &&
+    marks.interceptions.purple >= DECRYPTO_MARK_LIMIT;
   const blueReachedMiscommunicationLimit =
-    before.miscommunications.blue < 2 && marks.miscommunications.blue >= 2;
+    before.miscommunications.blue < DECRYPTO_MARK_LIMIT &&
+    marks.miscommunications.blue >= DECRYPTO_MARK_LIMIT;
   const purpleReachedMiscommunicationLimit =
-    before.miscommunications.purple < 2 && marks.miscommunications.purple >= 2;
-  const blueWinsDirectly = marks.interceptions.blue >= 2 || marks.miscommunications.purple >= 2;
-  const purpleWinsDirectly = marks.interceptions.purple >= 2 || marks.miscommunications.blue >= 2;
+    before.miscommunications.purple < DECRYPTO_MARK_LIMIT &&
+    marks.miscommunications.purple >= DECRYPTO_MARK_LIMIT;
+  const blueWinsDirectly =
+    marks.interceptions.blue >= DECRYPTO_MARK_LIMIT ||
+    marks.miscommunications.purple >= DECRYPTO_MARK_LIMIT;
+  const purpleWinsDirectly =
+    marks.interceptions.purple >= DECRYPTO_MARK_LIMIT ||
+    marks.miscommunications.blue >= DECRYPTO_MARK_LIMIT;
   const resolveByPoints =
     (blueReachedInterceptionLimit && purpleReachedInterceptionLimit) ||
     (blueReachedMiscommunicationLimit && purpleReachedMiscommunicationLimit) ||
@@ -62,10 +71,10 @@ export function resolveDecryptoEnding(
     (round === DECRYPTO_MAX_ROUNDS && !blueWinsDirectly && !purpleWinsDirectly);
   const reachedEnd =
     round === DECRYPTO_MAX_ROUNDS ||
-    marks.interceptions.blue >= 2 ||
-    marks.interceptions.purple >= 2 ||
-    marks.miscommunications.blue >= 2 ||
-    marks.miscommunications.purple >= 2;
+    marks.interceptions.blue >= DECRYPTO_MARK_LIMIT ||
+    marks.interceptions.purple >= DECRYPTO_MARK_LIMIT ||
+    marks.miscommunications.blue >= DECRYPTO_MARK_LIMIT ||
+    marks.miscommunications.purple >= DECRYPTO_MARK_LIMIT;
   const outcome = !reachedEnd
     ? null
     : resolveByPoints

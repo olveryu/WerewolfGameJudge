@@ -29,13 +29,9 @@
   background: var(--color-background);
 }
 
-.toolbox-identity-saved > :not(summary) {
+/* Inside the shared fold (Disclosure, plain): one small step between the section's parts. */
+.toolbox-identity-saved-body > * + * {
   margin-top: var(--space-small);
-}
-
-.toolbox-identity-saved summary {
-  font-weight: var(--weight-semibold);
-  cursor: pointer;
 }
 
 .toolbox-identity-saved p {

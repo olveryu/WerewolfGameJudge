@@ -7,6 +7,7 @@ import {
   type SecrethitlerState,
 } from '@game-judge/game-engine/games/secrethitler/public';
 
+import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import type { GameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
@@ -19,7 +20,7 @@ import {
 import { secrethitlerReview } from './review/secrethitlerReview';
 import { getSecrethitlerRoomCommandFailureMessage } from './room/secrethitlerRoomCommandFailureMessage';
 import { SecrethitlerRoomScreen } from './room/SecrethitlerRoomScreen';
-import { SecrethitlerRulesScreen } from './screens/SecrethitlerRulesScreen';
+import { SECRETHITLER_RULES } from './rules';
 
 /** Declares the shared configuration page for this game's room session. */
 export const defineSecrethitlerConfig = (
@@ -46,7 +47,7 @@ export const createSecrethitlerClientModule = defineClientGameModule<
   navigation: secrethitlerGameNavigation,
   RoomScreen: SecrethitlerRoomScreen,
   config: defineSecrethitlerConfig,
-  GuideScreen: SecrethitlerRulesScreen,
+  GuideScreen: createRulesGuideScreen(SECRETHITLER_RULES),
   assistant: secrethitlerAssistant,
   review: secrethitlerReview,
   isUserSeated: (state, userId) => getSecrethitlerUserSeat(state, userId) !== null,

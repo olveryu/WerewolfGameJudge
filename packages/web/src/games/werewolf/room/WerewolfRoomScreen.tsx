@@ -214,6 +214,7 @@ function WerewolfRoomContent(
                     {
                       key: 'nomination-list',
                       label: `查看建议 (${nominationCount})`,
+                      testID: TESTIDS.boardNominationListButton,
                       category: 'resource' as const,
                       icon: 'eye-outline' as const,
                       opensDialog: true,

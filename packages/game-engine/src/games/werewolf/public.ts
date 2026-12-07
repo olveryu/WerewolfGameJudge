@@ -55,7 +55,10 @@ export {
   TEMPLATE_CATEGORY_LABELS,
   TemplateCategory,
   validateTemplateRoles,
+  WEREWOLF_DAWN_WITHOUT_SHERIFF_ELECTION,
   WEREWOLF_RULES_SCHEMA,
+  WEREWOLF_SHERIFF_ELECTION_ORDER,
+  WEREWOLF_SHERIFF_ELECTION_ORDER_BRIEF,
   type WerewolfRules,
 } from './domain/models/Template';
 export {

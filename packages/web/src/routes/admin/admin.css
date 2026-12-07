@@ -639,7 +639,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.admin-area-chart details,
+.admin-chart-data-fold,
 .admin-diagnostics {
   margin-top: var(--space-medium);
 }

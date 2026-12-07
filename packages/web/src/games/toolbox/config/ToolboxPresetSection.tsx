@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { Disclosure } from '@/components/Disclosure';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
@@ -214,82 +215,88 @@ export function ToolboxPresetSection({
 
   if (isAnonymous)
     return (
-      <details className="toolbox-identity-saved">
-        <summary>身份方案（可选）</summary>
-        <p>登录后可保存和使用方案。</p>
-      </details>
+      <div className="toolbox-identity-saved">
+        <Disclosure variant="plain" label="身份方案（可选）">
+          <div className="toolbox-identity-saved-body">
+            <p>登录后可保存和使用方案。</p>
+          </div>
+        </Disclosure>
+      </div>
     );
   return (
     <KeyGroupProvider group={keys}>
-      <details className="toolbox-identity-saved">
-        <summary>身份方案{summaryCount}</summary>
-        {presets.isPending ? (
-          <p role="status">正在载入方案…</p>
-        ) : presets.isError ? (
-          <div role="alert">
-            <p>方案列表加载失败</p>
-            <Button
-              variant="secondary"
-              submit={{
-                key: 'retry',
-                label: '重试加载身份方案',
-                action: async () => {
-                  await presets.refetch();
-                },
-              }}
-            >
-              重试
-            </Button>
-          </div>
-        ) : (
-          saved.length > 0 && (
-            <>
-              <label htmlFor={choiceId}>使用已保存的方案</label>
-              <DraftFieldset legend="已保存的方案">
-                <Select
-                  id={choiceId}
-                  value={selectedId}
-                  disabled={isDisabled}
-                  onChange={(event) => {
-                    const preset = saved.find((item) => item.id === event.currentTarget.value);
-                    if (preset === undefined) {
-                      setSelectedId('');
-                      return;
-                    }
-                    load(preset);
+      <div className="toolbox-identity-saved">
+        <Disclosure variant="plain" label={`身份方案${summaryCount}`}>
+          <div className="toolbox-identity-saved-body">
+            {presets.isPending ? (
+              <p role="status">正在载入方案…</p>
+            ) : presets.isError ? (
+              <div role="alert">
+                <p>方案列表加载失败</p>
+                <Button
+                  variant="secondary"
+                  submit={{
+                    key: 'retry',
+                    label: '重试加载身份方案',
+                    action: async () => {
+                      await presets.refetch();
+                    },
                   }}
                 >
-                  <option value="">选择方案</option>
-                  {saved.map((preset) => (
-                    <option key={preset.id} value={preset.id}>
-                      {preset.name}
-                    </option>
-                  ))}
-                </Select>
-              </DraftFieldset>
-            </>
-          )
-        )}
-        <label htmlFor={nameId}>方案名称</label>
-        <DraftFieldset legend="方案名称">
-          <TextField
-            id={nameId}
-            value={name}
-            maxLength={TOOLBOX_IDENTITY_LIMITS.nameMaxLength}
-            autoComplete="off"
-            disabled={isDisabled}
-            onChange={(event) => setName(event.currentTarget.value)}
-          />
-        </DraftFieldset>
-        <div className="toolbox-identity-inline-actions">
-          <Button variant="secondary" submit={save} disabled={isDisabled}>
-            保存新方案
-          </Button>
-          {selected !== null && (
-            <SelectedPresetKeys {...presetKeys(selected)} isDisabled={isDisabled} />
-          )}
-        </div>
-      </details>
+                  重试
+                </Button>
+              </div>
+            ) : (
+              saved.length > 0 && (
+                <>
+                  <label htmlFor={choiceId}>使用已保存的方案</label>
+                  <DraftFieldset legend="已保存的方案">
+                    <Select
+                      id={choiceId}
+                      value={selectedId}
+                      disabled={isDisabled}
+                      onChange={(event) => {
+                        const preset = saved.find((item) => item.id === event.currentTarget.value);
+                        if (preset === undefined) {
+                          setSelectedId('');
+                          return;
+                        }
+                        load(preset);
+                      }}
+                    >
+                      <option value="">选择方案</option>
+                      {saved.map((preset) => (
+                        <option key={preset.id} value={preset.id}>
+                          {preset.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </DraftFieldset>
+                </>
+              )
+            )}
+            <label htmlFor={nameId}>方案名称</label>
+            <DraftFieldset legend="方案名称">
+              <TextField
+                id={nameId}
+                value={name}
+                maxLength={TOOLBOX_IDENTITY_LIMITS.nameMaxLength}
+                autoComplete="off"
+                disabled={isDisabled}
+                onChange={(event) => setName(event.currentTarget.value)}
+              />
+            </DraftFieldset>
+            <div className="toolbox-identity-inline-actions">
+              <Button variant="secondary" submit={save} disabled={isDisabled}>
+                保存新方案
+              </Button>
+              {selected !== null && (
+                <SelectedPresetKeys {...presetKeys(selected)} isDisabled={isDisabled} />
+              )}
+            </div>
+          </div>
+        </Disclosure>
+      </div>
     </KeyGroupProvider>
   );
 }

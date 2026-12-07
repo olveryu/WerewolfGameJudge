@@ -21,6 +21,18 @@ function renderInRouter(element: ReactElement) {
   render(<RouterProvider router={createMemoryRouter([{ path: '/', element }])} />);
 }
 
+/**
+ * Open the first classic board's card and return queries scoped to it: every card's fold keeps its
+ * content in the DOM while closed (native details), so role keys repeat across cards.
+ */
+function openFirstClassicCard() {
+  const head = screen.getByTestId(TESTIDS.boardCardHeader(firstClassicTemplate().name));
+  fireEvent.click(head);
+  const card = head.closest('article');
+  if (card === null) throw new Error('board card head outside its article');
+  return within(card);
+}
+
 /** The guide lifts the search and tag filter into its header; this host plays that part. */
 function BoardsGuideHost() {
   const [tagFilter, setTagFilter] = useState<string | null>(null);
@@ -62,16 +74,16 @@ describe.each([
   it('opens the selected role and preserves the expanded board after closing', async () => {
     renderScreen();
 
-    fireEvent.click(screen.getByText(firstClassicTemplate().name));
+    const card = openFirstClassicCard();
     expect(screen.getAllByText('›').length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole('button', { name: '预言家' }));
+    fireEvent.click(card.getByRole('button', { name: '预言家' }));
 
     expect(within(screen.getByTestId(TESTIDS.roleCardModal)).getByText('预言家')).toBeVisible();
     fireEvent.click(screen.getByTestId(TESTIDS.roleIntroCloseButton));
 
     await waitFor(() => expect(screen.queryByTestId(TESTIDS.roleCardModal)).toBeNull());
-    expect(screen.getByRole('button', { name: '女巫' })).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: '女巫' }));
+    expect(card.getByRole('button', { name: '女巫' })).toBeVisible();
+    fireEvent.click(card.getByRole('button', { name: '女巫' }));
     expect(within(screen.getByTestId(TESTIDS.roleCardModal)).getByText('女巫')).toBeVisible();
   });
 });
@@ -80,10 +92,10 @@ describe('BoardsGuideContent', () => {
   it('browses boards without a select button', () => {
     renderInRouter(<BoardsGuideHost />);
 
-    fireEvent.click(screen.getByText(firstClassicTemplate().name));
+    const card = openFirstClassicCard();
 
     expect(screen.getAllByText('›').length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: '查看攻略' })).toBeVisible();
+    expect(card.getByRole('button', { name: '查看攻略' })).toBeVisible();
     expect(screen.queryByRole('button', { name: '以此为基础' })).toBeNull();
   });
 

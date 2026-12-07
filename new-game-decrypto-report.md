@@ -94,7 +94,7 @@ Web 类型检查，并在独立本地测试房间走通分队、双方出题、�
 - `packages/web/src/games/decrypto/room/decryptoRoomAdapter.ts`
 - `packages/web/src/games/decrypto/room/decryptoRoomCommandFailureMessage.ts`
 - `packages/web/src/games/decrypto/room/hooks/useDecryptoRoomState.ts`
-- `packages/web/src/games/decrypto/screens/DecryptoRulesScreen.tsx`
+- `packages/web/src/games/decrypto/rules.ts`
 - `packages/web/src/games/decrypto/services/decryptoStats.ts`
 - `packages/web/src/test-utils/decryptoState.ts`
 

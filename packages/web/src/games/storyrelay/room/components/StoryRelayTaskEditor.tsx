@@ -9,6 +9,7 @@ import {
 import { useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { Disclosure } from '@/components/Disclosure';
 import { TextArea } from '@/components/TextArea';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
@@ -52,26 +53,14 @@ function getSubmissionStatusText(
  * writer, so the passage stays anonymous.
  */
 function PreviousPassage({ text }: { readonly text: string }) {
-  const [isOpen, setIsOpen] = useState(true);
   return (
-    <details
-      className="storyrelay-previous"
-      open={isOpen}
-      onToggle={(event) => setIsOpen(event.currentTarget.open)}
-    >
-      <summary className="storyrelay-previous-summary">
-        <span>上一段</span>
-        <span className="storyrelay-previous-toggle">{isOpen ? '收起' : '展开'}</span>
-        {!isOpen && (
-          <span className="storyrelay-previous-tail" aria-hidden>
-            {text}
-          </span>
-        )}
-      </summary>
-      <p className="storyrelay-text" data-testid={TESTIDS.storyRelayPreviousEntry}>
-        {text}
-      </p>
-    </details>
+    <div className="storyrelay-previous">
+      <Disclosure variant="panel" label="上一段" defaultOpen tail={text}>
+        <p className="storyrelay-text" data-testid={TESTIDS.storyRelayPreviousEntry}>
+          {text}
+        </p>
+      </Disclosure>
+    </div>
   );
 }
 

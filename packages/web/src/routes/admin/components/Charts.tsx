@@ -5,6 +5,7 @@ import { useId } from 'react';
 
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
+import { Disclosure } from '@/components/Disclosure';
 import { Pressable } from '@/components/Pressable';
 import { ACKNOWLEDGE_KEYS, showAlert } from '@/utils/alert';
 
@@ -178,25 +179,26 @@ export function AreaChart({
         <span>{formatTimestamp(points[0]?.timestamp ?? '')}</span>
         <span>{formatTimestamp(points.at(-1)?.timestamp ?? '')}</span>
       </div>
-      <details>
-        <summary>查看趋势数据</summary>
-        <ul className="admin-chart-data">
-          {points.map((point) => (
-            <li key={point.timestamp}>
-              {onSelectPoint === undefined ? (
-                <>
-                  {formatTimestamp(point.timestamp)} · {formatNumber(point.count)} {unit}
-                </>
-              ) : (
-                <Button variant="text" size="sm" onClick={() => onSelectPoint(point.timestamp)}>
-                  {formatTimestamp(point.timestamp)} · {formatNumber(point.count)} {unit} ·
-                  查看该时段查询
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      </details>
+      <div className="admin-chart-data-fold">
+        <Disclosure variant="plain" label="查看趋势数据">
+          <ul className="admin-chart-data">
+            {points.map((point) => (
+              <li key={point.timestamp}>
+                {onSelectPoint === undefined ? (
+                  <>
+                    {formatTimestamp(point.timestamp)} · {formatNumber(point.count)} {unit}
+                  </>
+                ) : (
+                  <Button variant="text" size="sm" onClick={() => onSelectPoint(point.timestamp)}>
+                    {formatTimestamp(point.timestamp)} · {formatNumber(point.count)} {unit} ·
+                    查看该时段查询
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Disclosure>
+      </div>
     </div>
   );
 }

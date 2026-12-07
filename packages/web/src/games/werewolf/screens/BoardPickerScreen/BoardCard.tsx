@@ -1,4 +1,8 @@
-/** BoardCard — single board card (expand/collapse + faction stats + key role chips). */
+/**
+ * BoardCard — single board card: a fold (the shared Disclosure, header variant) whose head shows the
+ * name, the player count, the faction stats and, folded, the key role chips (KeyRoleRow). The list keeps which
+ * card is open (one at a time), so the open card survives a category switch that unmounts it.
+ */
 import '@/games/werewolf/components/faction.css';
 import './BoardCard.css';
 
@@ -10,90 +14,58 @@ import {
 } from '@game-judge/game-engine/games/werewolf/public';
 
 import { Button } from '@/components/Button';
-import { Pressable } from '@/components/Pressable';
+import { Disclosure } from '@/components/Disclosure';
 import { FactionRoleList, FactionStatBadges } from '@/games/werewolf/components/FactionRoleList';
-import {
-  FACTION_COLOR_MAP,
-  getKeyRoles,
-} from '@/games/werewolf/screens/ConfigScreen/configHelpers';
+import { getKeyRoles } from '@/games/werewolf/screens/ConfigScreen/configHelpers';
 import { TESTIDS } from '@/testids';
 import IconBookOutline from '~icons/ion/book-outline';
-import IconChevronDown from '~icons/ion/chevron-down';
-import IconChevronUp from '~icons/ion/chevron-up';
 
-/** Card inner width lost to the screen and card side paddings (tokens.css screen-h 20, medium 16). */
-const CARD_HORIZONTAL_INSET_PX = 20 * 2 + 16 * 2;
-/** One three-character chip: small side padding 8, caption 12 per character, tight gap 4. */
-const KEY_ROLE_CHIP_WIDTH_PX = 8 * 2 + 3 * 12 + 4;
-
-/** Estimate how many key-role chips fit in a single row. */
-export const estimateMaxChips = (viewportWidth: number): number =>
-  Math.max(2, Math.floor((viewportWidth - CARD_HORIZONTAL_INSET_PX) / KEY_ROLE_CHIP_WIDTH_PX));
+import { KeyRoleRow } from './KeyRoleRow';
 
 interface BoardCardProps {
   readonly template: PresetBoard;
-  readonly isExpanded: boolean;
-  readonly onToggleExpand: (name: PresetName) => void;
+  readonly isOpen: boolean;
+  /** The reader opened or closed this card. */
+  readonly onOpenChange: (name: PresetName, open: boolean) => void;
   /** Omitted in the guide, which only browses boards: no select button. */
   readonly onSelect?: (name: PresetName) => void;
   readonly onRolePress: (roleId: RoleId) => void;
   readonly onStrategyPress: (name: PresetName) => void;
-  readonly maxChips: number;
 }
 
 /** Board card component. */
 export function BoardCard({
   template,
-  isExpanded,
-  onToggleExpand,
+  isOpen,
+  onOpenChange,
   onSelect,
   onRolePress,
   onStrategyPress,
-  maxChips,
 }: BoardCardProps) {
-  const keyRoles = getKeyRoles(template.roles, maxChips);
-  const totalSpecial = template.roles.filter((r) => r !== 'wolf' && r !== 'villager').length;
-  const remainingCount = Math.max(0, totalSpecial - keyRoles.length);
+  const [firstKeyRole, ...otherKeyRoles] = getKeyRoles(template.roles, Number.POSITIVE_INFINITY);
+  const specialCount = template.roles.filter((r) => r !== 'wolf' && r !== 'villager').length;
 
   return (
-    <article className="board-card" data-expanded={isExpanded}>
-      <Pressable
-        fullWidth
-        aria-expanded={isExpanded}
-        data-testid={TESTIDS.boardCardHeader(template.name)}
-        onClick={() => onToggleExpand(template.name)}
-      >
-        <span className="board-card-header">
-          <span className="board-card-title-row">
-            <span className="board-card-title">{template.name}</span>
-            <span className="board-card-players">{getPlayerCount(template.roles)}人</span>
-            {isExpanded ? (
-              <IconChevronUp className="board-card-chevron" aria-hidden />
-            ) : (
-              <IconChevronDown className="board-card-chevron" aria-hidden />
+    <article className="board-card" data-expanded={isOpen}>
+      <Disclosure
+        variant="header"
+        open={isOpen}
+        onOpenChange={(open) => onOpenChange(template.name, open)}
+        name={null}
+        testId={TESTIDS.boardCardHeader(template.name)}
+        header={(headOpen) => (
+          <span className="board-card-header">
+            <span className="board-card-title-row">
+              <span className="board-card-title">{template.name}</span>
+              <span className="board-card-players">{getPlayerCount(template.roles)}人</span>
+            </span>
+            <FactionStatBadges roles={template.roles} />
+            {!headOpen && firstKeyRole !== undefined && (
+              <KeyRoleRow keyRoles={[firstKeyRole, ...otherKeyRoles]} specialCount={specialCount} />
             )}
           </span>
-          <FactionStatBadges roles={template.roles} />
-          {!isExpanded && keyRoles.length > 0 && (
-            <span className="board-card-key-roles">
-              {keyRoles.map((item) => (
-                <span
-                  key={item.roleId}
-                  className="board-card-key-role"
-                  data-faction={FACTION_COLOR_MAP[item.faction]}
-                >
-                  {item.displayName}
-                </span>
-              ))}
-              {remainingCount > 0 && (
-                <span className="board-card-key-role-more">+{remainingCount}</span>
-              )}
-            </span>
-          )}
-        </span>
-      </Pressable>
-
-      {isExpanded && (
+        )}
+      >
         <div className="board-card-expanded">
           <hr className="board-card-divider" />
           <FactionRoleList
@@ -109,6 +81,7 @@ export function BoardCard({
             <Button
               variant={onSelect === undefined ? 'primary' : 'secondary'}
               size="sm"
+              data-testid={TESTIDS.boardCardStrategyButton(template.name)}
               onClick={() => onStrategyPress(template.name)}
             >
               <IconBookOutline aria-hidden />
@@ -126,7 +99,7 @@ export function BoardCard({
             )}
           </div>
         </div>
-      )}
+      </Disclosure>
     </article>
   );
 }

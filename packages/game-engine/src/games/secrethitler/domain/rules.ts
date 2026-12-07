@@ -1,13 +1,15 @@
 /** Secret Hitler role, policy and information rules. */
 
 import { createSeededRng, randomPick, shuffleArray } from '../../../platform/random';
-import type {
-  SecrethitlerFaction,
-  SecrethitlerPolicy,
-  SecrethitlerPower,
-  SecrethitlerRole,
-  SecrethitlerState,
-  SecrethitlerVote,
+import {
+  SECRETHITLER_FASCIST_POLICIES_TO_WIN,
+  SECRETHITLER_HITLER_KNOWS_MAX_PLAYERS,
+  type SecrethitlerFaction,
+  type SecrethitlerPolicy,
+  type SecrethitlerPower,
+  type SecrethitlerRole,
+  type SecrethitlerState,
+  type SecrethitlerVote,
 } from '../state/types';
 
 /** Resolves the public tally and outcome using the same votes as settlement. */
@@ -30,7 +32,11 @@ export function getSecrethitlerPolicyPower(
   policyNumber: number,
 ): SecrethitlerPower | null {
   getSecrethitlerRoleCounts(numberOfPlayers);
-  if (!Number.isInteger(policyNumber) || policyNumber < 1 || policyNumber > 6)
+  if (
+    !Number.isInteger(policyNumber) ||
+    policyNumber < 1 ||
+    policyNumber > SECRETHITLER_FASCIST_POLICIES_TO_WIN
+  )
     throw new Error(`Unsupported Secret Hitler policy number: ${policyNumber}`);
   if ((policyNumber === 1 && numberOfPlayers >= 9) || (policyNumber === 2 && numberOfPlayers >= 7))
     return 'investigate';
@@ -114,7 +120,8 @@ export function getKnownFascistSeats(
 ): readonly number[] {
   const role = state.identities[viewerSeat];
   if (role === undefined || role === 'liberal') return [];
-  if (role === 'hitler' && state.config.numberOfPlayers > 6) return [];
+  if (role === 'hitler' && state.config.numberOfPlayers > SECRETHITLER_HITLER_KNOWS_MAX_PLAYERS)
+    return [];
   return Object.entries(state.identities)
     .map(([seat, identity]) => ({ seat: Number(seat), identity }))
     .filter(({ seat, identity }) => seat !== viewerSeat && identity !== 'liberal')
@@ -126,7 +133,10 @@ export function getKnownFascistSeats(
 export function getSecrethitlerNightParticipants(state: SecrethitlerState): readonly number[] {
   return Object.entries(state.identities)
     .filter(
-      ([, role]) => role === 'fascist' || (role === 'hitler' && state.config.numberOfPlayers <= 6),
+      ([, role]) =>
+        role === 'fascist' ||
+        (role === 'hitler' &&
+          state.config.numberOfPlayers <= SECRETHITLER_HITLER_KNOWS_MAX_PLAYERS),
     )
     .map(([seat]) => Number(seat));
 }

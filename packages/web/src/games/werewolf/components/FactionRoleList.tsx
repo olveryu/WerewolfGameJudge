@@ -31,7 +31,7 @@ interface FactionRoleListProps {
 export function FactionStatBadges({ roles }: { readonly roles: readonly RoleId[] }) {
   const stats = computeFactionStats(roles);
   return (
-    <div className="faction-stat-row">
+    <span className="faction-stat-row">
       <span className="faction-stat-badge" data-faction="wolf">
         狼{stats.wolfCount}
       </span>
@@ -46,7 +46,7 @@ export function FactionStatBadges({ roles }: { readonly roles: readonly RoleId[]
           特{stats.thirdCount}
         </span>
       )}
-    </div>
+    </span>
   );
 }
 

@@ -1,0 +1,222 @@
+/* The one fold (Disclosure.tsx). The variant decides the label row; the call site frames and places. */
+.disclosure {
+  --disclosure-tone: var(--color-text);
+}
+
+.disclosure:not([data-variant='plain']) > .disclosure-summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+/* WebKit (the iOS WeChat web-view) still draws its triangle through this pseudo-element. */
+.disclosure:not([data-variant='plain']) > .disclosure-summary::-webkit-details-marker {
+  display: none;
+}
+
+/* ─── ruled: a run of folds in reading content ─── */
+.disclosure[data-variant='ruled'] {
+  border-block-end: var(--border-width) solid var(--color-border-light);
+}
+
+.disclosure[data-variant='ruled']:first-child {
+  border-block-start: var(--border-width) solid var(--color-border-light);
+}
+
+.disclosure[data-tone='good'] {
+  --disclosure-accent: var(--color-villager);
+  --disclosure-tone: var(--color-villager-text);
+}
+
+.disclosure[data-tone='evil'] {
+  --disclosure-accent: var(--color-wolf);
+  --disclosure-tone: var(--color-wolf-text);
+}
+
+.disclosure[data-tone='third'] {
+  --disclosure-accent: var(--color-third);
+  --disclosure-tone: var(--color-third-text);
+}
+
+.disclosure[data-tone='warning'] {
+  --disclosure-accent: var(--color-warning);
+  --disclosure-tone: var(--color-warning-text);
+}
+
+.disclosure[data-variant='ruled'] > .disclosure-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-small);
+  min-height: var(--size-min-touch-target);
+  padding: var(--space-small) 0;
+  color: var(--color-text);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+/* Before the label (scanned down the left edge); points inward while folded, down when open. */
+.disclosure-marker {
+  flex: none;
+  inline-size: 1em;
+  block-size: var(--line-secondary);
+  color: var(--color-text-secondary);
+  rotate: -90deg;
+}
+
+.disclosure[open] > .disclosure-summary > .disclosure-marker {
+  rotate: 0deg;
+}
+
+.disclosure-accent {
+  flex: none;
+  inline-size: var(--space-tight);
+  block-size: var(--font-secondary);
+  margin-block-start: calc((var(--line-secondary) - var(--font-secondary)) / 2);
+  border-radius: var(--radius-pill);
+  background: var(--disclosure-accent);
+}
+
+.disclosure[data-variant='ruled'] .disclosure-label {
+  flex: none;
+  color: var(--disclosure-tone);
+  font-weight: var(--weight-semibold);
+}
+
+.disclosure-gist {
+  flex: 1;
+  min-width: 0;
+}
+
+.disclosure[data-variant='ruled'] > .disclosure-body {
+  padding: 0 0 var(--space-medium) var(--space-large);
+  color: var(--color-text);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+/* ─── panel and header: a pressable label row that draws its own press ─── */
+.disclosure:is([data-variant='panel'], [data-variant='header']) > .disclosure-summary {
+  border-radius: var(--radius-inset);
+  transition: background-color var(--duration-fast) ease-out;
+}
+
+@media (hover: hover) {
+  .disclosure:is([data-variant='panel'], [data-variant='header']) > .disclosure-summary:hover {
+    background: var(--color-surface-hover);
+  }
+}
+
+.disclosure:is([data-variant='panel'], [data-variant='header']) > .disclosure-summary:active {
+  background: var(--color-surface-hover);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .disclosure:is([data-variant='panel'], [data-variant='header']) > .disclosure-summary {
+    transition:
+      background-color var(--duration-fast) ease-out,
+      transform var(--duration-fast) ease-out;
+  }
+
+  .disclosure:is([data-variant='panel'], [data-variant='header']) > .disclosure-summary:active {
+    transform: translateY(var(--space-micro));
+  }
+}
+
+/* panel: the label, then its state word right after it (not pushed to the far edge). */
+.disclosure[data-variant='panel'] > .disclosure-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-tight) var(--space-small);
+  min-height: var(--size-min-touch-target);
+  padding: 0 var(--space-small);
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+.disclosure[data-variant='panel'] .disclosure-label {
+  font-weight: var(--weight-semibold);
+}
+
+.disclosure-state {
+  flex: none;
+  color: var(--color-primary);
+}
+
+/* The folded content keeps the column of what sits around the fold (a stats table above it lines
+   up with the one inside); only the label row is inset, as the press drawn around it. */
+.disclosure[data-variant='panel'] > .disclosure-body {
+  padding-block-end: var(--space-small);
+}
+
+/* header: the marker on the head's first line only, the head the call site composes flowing around
+   it, so the head's later lines (a board's stats and chips) take the fold's whole width. A line of
+   the head that is its own box (a flex row) sits beside the marker while the marker lasts. The
+   frame around the fold insets it by a small space less than its own padding, so the press fills
+   more. */
+.disclosure[data-variant='header'] > .disclosure-summary {
+  display: flow-root;
+  padding: var(--space-small);
+  color: var(--color-text-secondary);
+}
+
+.disclosure[data-variant='header'] > .disclosure-summary > .disclosure-marker {
+  float: inline-start;
+  block-size: var(--line-body);
+  margin-inline-end: var(--space-small);
+}
+
+.disclosure-head {
+  display: block;
+}
+
+/* The last two lines of the folded text: the column overflows at its top and is clipped there. */
+.disclosure-tail {
+  display: flex;
+  flex-basis: 100%;
+  flex-direction: column;
+  justify-content: flex-end;
+  max-height: calc(var(--line-body) * 2);
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ─── plain: the platform marker, a label in the surrounding type ─── */
+.disclosure[data-variant='plain'] > .disclosure-summary {
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.disclosure[data-variant='plain'] > .disclosure-body {
+  padding-block-start: var(--space-small);
+}
+
+/* ─── motion: the body slides only when motion is allowed ─── */
+/* The slide clips the body along the block axis only, so a control flush with the body's side
+   keeps its whole focus ring (clip leaves the other axis visible instead of scrolling it). */
+.disclosure::details-content {
+  overflow: visible clip;
+  contain: layout;
+  interpolate-size: allow-keywords;
+}
+
+.disclosure:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .disclosure-marker {
+    transition: rotate var(--duration-fast) ease-out;
+  }
+
+  .disclosure::details-content {
+    transition-property: block-size, content-visibility;
+    transition-duration: var(--duration-base);
+    transition-timing-function: ease-in-out;
+    transition-behavior: allow-discrete;
+  }
+}

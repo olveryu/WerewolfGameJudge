@@ -11,6 +11,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { Button } from '@/components/Button';
+import { GameRules } from '@/components/GameRules';
 import { DrawingCanvas } from '@/features/drawing/components/DrawingCanvas';
 import { DrawingToolbar } from '@/features/drawing/components/DrawingToolbar';
 import {
@@ -58,7 +59,7 @@ import {
   countDrawGuessRoundReactionReceipts,
   EMPTY_DRAWGUESS_REACTION_COUNTS,
 } from '../model/drawGuessReactionCounts';
-import { DrawGuessRules } from '../screens/DrawGuessRulesScreen';
+import { DRAWGUESS_RULES } from '../rules';
 import { DrawGuessCorrectToast } from './components/DrawGuessCorrectToast';
 import { DrawGuessDrawerZeroedNote } from './components/DrawGuessDrawerZeroedNote';
 import { DrawGuessGuessComposer } from './components/DrawGuessGuessComposer';
@@ -188,7 +189,7 @@ function DrawGuessRoomContent({ entryController, ...props }: DrawGuessRoomConten
           <RoomInformationDialog
             information={information}
             guideTitle="你画我猜玩法"
-            guide={<DrawGuessRules embedded />}
+            guide={<GameRules doc={DRAWGUESS_RULES} placement="room" room={null} />}
             configuration={
               <>
                 <p>{`你画我猜（${config.numberOfPlayers}人）`}</p>
