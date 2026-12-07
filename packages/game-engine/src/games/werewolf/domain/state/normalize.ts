@@ -145,7 +145,6 @@ export function normalizeState(raw: GameState): GameState {
 
     lastNightDeaths: raw.lastNightDeaths,
     lastNightInfoConfirmed: raw.lastNightInfoConfirmed,
-    reviewCompletedUserIds: raw.reviewCompletedUserIds,
     deathReasons: raw.deathReasons,
     sheriffElection: normalizeSheriffElection(raw.sheriffElection),
     sheriffElectionResult: raw.sheriffElectionResult,

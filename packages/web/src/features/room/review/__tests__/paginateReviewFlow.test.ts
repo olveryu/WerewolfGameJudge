@@ -1,5 +1,7 @@
 /** paginateReviewFlow: platform-owned height estimates and meaning-preserving page packing. */
 
+import { PANEL_DIALOG_MAX_WIDTH, resolvePanelDialogWidth } from '@/components/sheetSize';
+
 import {
   estimateFlowBlockHeight,
   paginateReviewFlow,
@@ -27,12 +29,12 @@ function pageHeight(blocks: readonly ReviewFlowBlock[]): number {
 
 describe('estimateFlowBlockHeight', () => {
   it('wraps text a full em per glyph on the narrowest page, keeping explicit line breaks', () => {
-    // 320px window → 300.8px dialog → 252.8px content: 15 body glyphs a line.
+    // 320px window → the sheet spans it → 272px content: 17 body glyphs a line.
     expect(
       estimateFlowBlockHeight({
         kind: 'paragraph',
         caption: null,
-        text: '一'.repeat(15),
+        text: '一'.repeat(17),
         isMissing: false,
       }),
     ).toBe(24);
@@ -40,7 +42,7 @@ describe('estimateFlowBlockHeight', () => {
       estimateFlowBlockHeight({
         kind: 'paragraph',
         caption: null,
-        text: '一'.repeat(16),
+        text: '一'.repeat(18),
         isMissing: false,
       }),
     ).toBe(48);
@@ -71,7 +73,26 @@ describe('estimateFlowBlockHeight', () => {
         aspectRatio: 4 / 3,
         load: async () => ({ kind: 'unavailable', message: 'x' }),
       }),
-    ).toBeCloseTo(16 + 4 + 392 * 0.75);
+    ).toBeCloseTo(16 + 4 + 552 * 0.75);
+  });
+
+  it('sizes drawings for the widest panel page, a sheet docked at 599px', () => {
+    const drawing: ReviewFlowBlock = {
+      kind: 'image',
+      assetId: 'a',
+      caption: '第 1 棒 · 小明',
+      aspectRatio: 1,
+      load: async () => ({ kind: 'unavailable', message: 'x' }),
+    };
+    const widestPage = Math.max(
+      ...Array.from({ length: 1920 - 320 + 1 }, (_, index) => resolvePanelDialogWidth(320 + index)),
+    );
+    expect(widestPage).toBe(599);
+    expect(widestPage).toBeLessThanOrEqual(PANEL_DIALOG_MAX_WIDTH);
+    // The page's padding (24px each side) leaves the drawing at most this wide.
+    expect(estimateFlowBlockHeight(drawing)).toBeGreaterThanOrEqual(
+      resolvePanelDialogWidth(599) - 48,
+    );
   });
 });
 

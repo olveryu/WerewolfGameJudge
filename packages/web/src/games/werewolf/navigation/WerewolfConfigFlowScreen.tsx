@@ -10,7 +10,6 @@
 import { useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 
-import { useOverlayContent } from '@/components/useOverlayContent';
 import type { GameConfigDialog } from '@/features/room/config/createGameConfigScreen';
 import { returnToActiveRoom, roomPath } from '@/features/room/navigation/roomFlowNavigation';
 import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSession';
@@ -32,7 +31,6 @@ function WerewolfRoomConfigFlow({
     existingRoomCode: dialog.roomCode,
   });
   const [rulesParams, setRulesParams] = useState<WerewolfRulesParams | null>(null);
-  const rules = useOverlayContent(rulesParams);
   const [initialRules] = useState(() => {
     const snapshot = session.getSnapshot();
     if (snapshot.phase !== 'ready' || snapshot.identity.room.roomCode !== dialog.roomCode) {
@@ -58,18 +56,16 @@ function WerewolfRoomConfigFlow({
           configParams.updatedRules !== undefined &&
           JSON.stringify(configParams.updatedRules) !== initialRules,
         children:
-          rules.content === null ? null : (
+          rulesParams === null ? null : (
             <GameRulesScreen
               session={session}
-              params={rules.content}
+              params={rulesParams}
               onRulesChange={(rules) =>
                 setConfigParams((current) => ({ ...current, updatedRules: rules }))
               }
               dialog={{
-                open: rules.open,
                 onBack: () => setRulesParams(null),
                 onSaved: dialog.onClose,
-                onExitComplete: rules.onExitComplete,
               }}
             />
           ),

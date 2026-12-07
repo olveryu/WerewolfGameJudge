@@ -43,7 +43,6 @@ const GAME_STATE_FIELDS: (keyof GameState)[] = [
   // Execution state
   'lastNightDeaths',
   'lastNightInfoConfirmed',
-  'reviewCompletedUserIds',
   'deathReasons',
 
   // First-day sheriff election

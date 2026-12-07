@@ -2,7 +2,7 @@
  * useRoomModals — the Werewolf room's own dialogs around the shared review.
  *
  * Owns: the seat picker through which the host grants seats access to the
- * review （授权玩家查看） and the last-night information dialogs.
+ * review （授权查看复盘） and the last-night information dialogs.
  * The review itself — its confirmation, dialog and image share — is
  * the shared `useRoomReview`; identity viewing is the shared
  * `useRoleViewing`; skill preview is screen-local state.

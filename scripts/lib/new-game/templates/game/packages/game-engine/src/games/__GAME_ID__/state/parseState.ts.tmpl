@@ -151,13 +151,6 @@ export function parse__GAME_PASCAL__State(value: unknown): __GAME_PASCAL__State 
         roleViewedSeats: parseArray(raw.roleViewedSeats, `${path}.roleViewedSeats`, parseSeat),
 //#end
         gameSequence: parseInteger(raw.gameSequence, `${path}.gameSequence`),
-//#cap identityViewing
-        reviewCompletedUserIds: parseArray(
-          raw.reviewCompletedUserIds,
-          `${path}.reviewCompletedUserIds`,
-          parseNonEmptyString,
-        ),
-//#end
 //#cap completion
         xpSettled: parseBoolean(raw.xpSettled, `${path}.xpSettled`),
 //#end

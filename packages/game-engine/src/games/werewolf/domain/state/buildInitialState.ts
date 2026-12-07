@@ -3,7 +3,7 @@
  *
  * Responsibility: constructs the initial game state ("unseated" phase) from roomCode + hostUserId + template.
  * Used when the host creates a room, ensuring the DB and in-memory store share the same initial state (DRY).
- * Pure function; no side effects, no dependencies on React Native / Expo / IO. *
+ * Pure function; no side effects, no IO. *
  * ❗ All required array fields must be initialized to `[]`; `undefined` is not allowed. */
 
 import { GameStatus, type GameTemplate } from '../models';

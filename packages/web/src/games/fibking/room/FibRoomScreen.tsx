@@ -17,6 +17,7 @@ import {
 } from '@/features/room/components/RoomInformationDialog';
 import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
+import { buildGuideAction } from '@/features/room/model/roomGuideAction';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -95,17 +96,11 @@ function FibRoomContent(
       }
       directory={{
         main: [],
-        manual: [
-          {
-            key: 'guide',
-            label: '玩法',
-            category: 'resource',
-            icon: 'book-outline',
-            testID: TESTIDS.fibRulesButton,
-            opensDialog: true,
-            state: { kind: 'ready', onPress: () => setInformation('guide') },
-          },
-        ],
+        guide: buildGuideAction({
+          testID: TESTIDS.fibRulesButton,
+          onPress: () => setInformation('guide'),
+        }),
+        manual: [],
         openConfiguration: hasStarted ? () => setInformation('configuration') : null,
       }}
       leadingExtraActions={null}

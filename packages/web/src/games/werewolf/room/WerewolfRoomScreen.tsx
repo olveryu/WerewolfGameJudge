@@ -30,6 +30,7 @@ import { RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import { RoomShell } from '@/features/room/components/RoomShell';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
+import { buildGuideAction } from '@/features/room/model/roomGuideAction';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -53,6 +54,7 @@ import {
   SheriffElectionDialog,
   SheriffElectionResultDialog,
 } from './components/SheriffElectionDetailsSurfaces';
+import { SheriffVoteDialog } from './components/SheriffVoteDialog';
 import { WerewolfIdentityReveal } from './components/WerewolfIdentityReveal';
 import { buildSheriffElectionBoardStatus } from './day/sheriffElectionBoardStatus';
 import { useWerewolfRoomState } from './hooks/useWerewolfRoomState';
@@ -123,8 +125,9 @@ function WerewolfRoomContent(
     night,
     sheriffElectionPanel,
     isSheriffDetailsVisible,
-    openSheriffDetails,
     closeSheriffDetails,
+    isSheriffVoteVisible,
+    closeSheriffVote,
     mvpSelection,
     closeMvpSelection,
     isHostActionSubmitting,
@@ -225,29 +228,12 @@ function WerewolfRoomContent(
                     },
                   ]),
             ]
-          : sheriffElectionPanel !== null
-            ? [
-                {
-                  key: 'sheriff-details',
-                  label: '警长详情',
-                  category: 'resource',
-                  icon: 'document-text-outline',
-                  testID: TESTIDS.sheriffDetailsButton,
-                  opensDialog: true,
-                  state: { kind: 'ready', onPress: openSheriffDetails },
-                },
-              ]
-            : [],
+          : [],
+        guide: buildGuideAction({
+          testID: TESTIDS.roomEncyclopediaButton,
+          onPress: () => setIsGuideOpen(true),
+        }),
         manual: [
-          {
-            key: 'guide',
-            label: '玩法',
-            category: 'resource',
-            icon: 'book-outline',
-            testID: TESTIDS.roomEncyclopediaButton,
-            opensDialog: true,
-            state: { kind: 'ready', onPress: () => setIsGuideOpen(true) },
-          },
           ...(matchedStrategyName === null
             ? []
             : [
@@ -343,6 +329,10 @@ function WerewolfRoomContent(
             model={isSheriffDetailsVisible ? sheriffElectionPanel : null}
             onClose={closeSheriffDetails}
           />
+          <SheriffVoteDialog
+            model={isSheriffVoteVisible ? sheriffElectionPanel : null}
+            onClose={closeSheriffVote}
+          />
 
           <RoomAudioResumeDialog
             visible={audioResume.isDue}
@@ -363,7 +353,8 @@ function WerewolfRoomContent(
               title="本局配置"
               subtitle={`狼人杀（${seatCount}人）`}
               onClose={() => setIsConfigurationOpen(false)}
-              dismissOnEscape
+              height="expandable"
+              unsavedChanges={null}
               footer={null}
             >
               <BoardInfoContent
@@ -427,7 +418,8 @@ function WerewolfRoomContent(
             open={isGuideOpen}
             title="狼人杀玩法"
             onClose={() => setIsGuideOpen(false)}
-            dismissOnEscape
+            height="expandable"
+            unsavedChanges={null}
             footer={null}
           >
             <WerewolfEncyclopedia gameState={state} isHost={isHost} hasRoomContext />

@@ -16,7 +16,7 @@ import { type ReactNode, use, useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 
 import { INLINE_SCROLLER_CLASS } from './inlineScroller';
-import { PanelTabRowContext } from './panelTabRow';
+import { PanelTabRowContext } from './panelSlots';
 
 /** Accent of an underline tab: a faction, or the primary color when omitted. */
 export type TabTone = 'wolf' | 'god' | 'villager' | 'third';

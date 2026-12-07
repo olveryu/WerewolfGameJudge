@@ -30,7 +30,7 @@ component owns the complete geometry, including the value area, not just its out
 | Reading sections and notices                 | `src/components/GameGuide.tsx`                                                                       | Accurate game-owned rules and tool limitations                                                                                                            |
 | Unified game configuration card              | `src/features/room/components/RoomGameSummary.tsx`                                                   | Game name/count, required guide intent, public content, phase collapse default and available strategy/notepad intents                                     |
 | Board status bar                             | `src/features/room/model/RoomBoardStatus.ts`                                                         | Public context, one status line, progress, pending seats, notices, icon name, tracks and footnote as data; only the shell renders the bar                 |
-| Centered room details                        | `src/components/PanelDialog.tsx`                                                                     | Title, scrollable details, close intent and fixed footer                                                                                                  |
+| Room details panel                           | `src/components/PanelDialog.tsx`                                                                     | Title, scrollable details, close intent and fixed footer; a bottom sheet on a phone, a centred card from 600px                                            |
 
 - Use the compact Werewolf settings hierarchy. Settings pages configure a game; long gameplay
   explanations belong in the guide. Preserve specialized editors such as Werewolf role selection.
@@ -65,8 +65,8 @@ onChangeText }` for a typed count, `{ kind: 'readonly', value }` for a derived o
   come from the matching authoritative room snapshot, not duplicated navigation state or
   hardcoded defaults. Preserve private-information visibility; show an explicit unavailable
   state when the requested room configuration cannot be read.
-- `PanelDialog` is a dismissible centered detail surface, not a universal confirmation
-  dialog. Use the existing confirmation/sheet primitives when dismissal, pending-state
+- `PanelDialog` is a dismissible detail surface (a bottom sheet on a phone, a centred card from
+  600px, `docs/DESIGN.md#浮层`), not a universal confirmation dialog. Use the existing confirmation/sheet primitives when dismissal, pending-state
   locking or responsive presentation differs; preserve those behaviors while aligning visuals.
 
 ## Configuration Submission
@@ -276,11 +276,16 @@ Two pure projections place those actions ([room-action-zone-design.md](room-acti
 
 - `buildRoomActionZone` projects what the viewer has to do now into the **action zone** at the
   bottom edge: pending player actions and the current step's actions (a group is laid out flat,
-  with no sub-level), then the host task's actions. The zone is absent when there is nothing to
-  do. Keys are full-width; a blocked key shows a lock and keeps its reason as its accessible
-  description, and pressing it answers with a notice toast.
+  with no sub-level) and the host task's moves form the upper tier; below it the **lookup bar**
+  holds what the viewer looks up — every action declaring a `slot` (identity → record → review:
+  a viewed identity card, 警长详情 / 对局记录 once the round has a settled record, 本局复盘), one
+  row of equal cells, at most four. The zone is absent when there is nothing to do and nothing
+  to look up; narration hides it whole, lookup bar included. Every row (a section's keys, the
+  confirm row, the lookup bar) is arranged by one function, `arrangeZoneRows`; a blocked key
+  shows a lock and keeps its reason as its accessible description, and pressing it answers with
+  a notice toast.
 - `buildRoomMenu` projects everything else into the **menu** opened from the header's 「菜单」
-  key: queries about the round (本局), the manual, room tools, host tools and danger actions.
+  key: other queries about the round (本局), the manual, room tools, host tools and danger actions.
   A row closes the menu before it acts; a blocked row prints its reason inline.
 
 An action stands in exactly one of the two. A game never asks for a confirmation itself: it
@@ -351,19 +356,17 @@ interface RoomHostManagementModel {
   readonly actions: readonly RoomHostAction[];
 }
 
+interface RoomHostMove {
+  readonly actionKey: string;
+  /** The move's weight, read through the same table as a player action's standing. */
+  readonly standing: RoomPlayerStanding;
+}
+
 type RoomHostTask =
   | {
-      readonly kind: 'action';
-      readonly actionKey: string;
-      readonly steps?: readonly RoomHostTaskStep[];
-      readonly note?: string;
-    }
-  | {
-      readonly kind: 'choice';
-      /** The zone's one filled key. */
-      readonly primaryKey: string;
-      /** The other moves, drawn as secondary keys; at least one, or it is an action task. */
-      readonly secondaryKeys: readonly [string, ...string[]];
+      readonly kind: 'moves';
+      /** This step's moves in declaration order; at most one awaited. */
+      readonly moves: readonly [RoomHostMove, ...RoomHostMove[]];
       readonly steps?: readonly RoomHostTaskStep[];
       readonly note?: string;
     }
@@ -377,13 +380,16 @@ type RoomHostTask =
 ```
 
 An action's `state` carries its availability and blocked reason; a message may reference one
-escape action; a choice declares its one primary key and at least one secondary key (the type
-requires both). `resolveHostTaskView` validates these references, a choice that repeats its
-primary key, unique pending keys and step progress, and throws `InvariantError` with the game,
-phase, step, rule and keys. The host section of the action zone shows the task's message, note
-and steps above its keys. Pending actions are ordered first as secondary keys; a choice task
-draws its primary key filled and the rest secondary, and a destructive action (which must carry
-its confirmation) as a danger entry. When the viewer's own actions hold an awaited key, the
+escape action; a moves task lists this step's moves, each with its own standing
+(`hostActionTask(key)` is one awaited move, `hostMovesTask(moves)` the general form).
+`resolveHostTaskView` validates these references, a repeated move, more than one awaited move,
+unique pending keys and step progress, and throws `InvariantError` with the game, phase, step,
+rule and keys. The host section of the action zone shows the task's message, note and steps
+above its keys. Pending actions are ordered first as secondary keys; each move is drawn by its
+standing through `ROLE_OF_STANDING` (awaited filled, emphasized tonal, the rest secondary), and a
+destructive action (which must carry its confirmation) as a danger entry. A host action that
+declares a lookup `slot` and is not a move of this step (Werewolf's 昨夜信息 once read) stands in
+the lookup bar's record cell. When the viewer's own actions hold an awaited key, the
 host's filled key steps down to secondary, so the zone has one filled key. Host commands
 stay in `hostManagement`, never in the player's actions: the task's actions stand in the zone
 and the rest of the inventory in the menu's room, host and danger sections. A host group
@@ -405,9 +411,9 @@ platform: the game turns state into a declarative `RoomReviewDocument` (closed b
 vocabulary; the game writes every fact, the platform owns the review title, share title and
 generated-by footer in `reviewCopy.ts`); `useRoomReview` resolves it for the viewer and
 returns the entry, `open`, `shareAll` and the overlay (dialog, hidden export stage, share
-progress). Surfaces render the entry only through `buildReviewBottomButton` (audience `anyone`;
-non-Werewolf games reach it through `buildViewerReviewBottomButtons`, which omits it for the
-host) and `buildReviewHostAction` (sheet key `review`); a game never writes review JSX, a share
+progress). Surfaces render the entry only through `buildRequiredReviewButton` (in every phase that shows the review — every
+game's ended phase, werewolf's day — a missing entry fails fast as a room invariant) over `buildReviewBottomButton` (audience `anyone`, every
+viewer including the host, the lookup bar's review cell); a game never writes review JSX, a share
 pipeline, or its own export dialog. Availability is the game's: `notEnded` renders no entry,
 `notPermitted` renders it disabled with the reason, `available` carries the document, whether
 the viewer may export it, and an optional confirmation before opening. The dialog prints the

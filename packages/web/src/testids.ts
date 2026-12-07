@@ -63,7 +63,10 @@ export const TESTIDS = {
   homeScreenRoot: 'home-screen-root',
   homeEnterRoomButton: 'home-enter-room-button',
   homeCreateRoomButton: 'home-create-room-button',
+  homeCreateOption: (gameType: string) => `home-create-option-${gameType}`,
   homeReturnLastGameButton: 'home-return-last-game-button',
+  homeAnnouncementButton: 'home-announcement-button',
+  homeAnnouncementTab: (tab: string) => `home-announcement-tab-${tab}`,
   homeAnnouncementCloseButton: 'home-announcement-close-button',
   joinRoomDialog: 'join-room-dialog',
   joinRoomCancelButton: 'join-room-cancel-button',
@@ -161,6 +164,7 @@ export const TESTIDS = {
   roomActionZoneConfirm: 'room-action-zone-confirm',
   roomActionZoneCancel: 'room-action-zone-cancel',
   roomActionZoneAcknowledge: 'room-action-zone-acknowledge',
+  roomActionZoneLookups: 'room-action-zone-lookups',
   roomActionZonePortrait: 'room-action-zone-portrait',
   /** The title of the question or notice the zone presents in place (absent while it shows keys). */
   roomActionZonePromptTitle: 'room-action-zone-prompt-title',
@@ -170,6 +174,7 @@ export const TESTIDS = {
   roomHostTaskCard: 'room-host-task-card',
   roomViewIdentityButton: 'room-view-identity-button',
   roomDialogCloseButton: 'room-dialog-close-button',
+  panelSubpageBack: 'panel-subpage-back',
   playerProfileCard: 'player-profile-card',
   playerProfileEquipment: 'player-profile-equipment',
   playerProfileLeaveSeatButton: 'player-profile-leave-seat-button',
@@ -280,6 +285,7 @@ export const TESTIDS = {
 
   // Secret Hitler vote / policy cards
   secrethitlerGameAction: 'secrethitler-game-action',
+  secrethitlerHistoryButton: 'secrethitler-history-button',
   secrethitlerActionModal: 'secrethitler-action-modal',
   secrethitlerVoteYes: 'secrethitler-vote-yes',
   secrethitlerNominationModal: 'secrethitler-nomination-modal',
@@ -325,6 +331,8 @@ export const TESTIDS = {
   sheriffCancelRegistrationButton: 'sheriff-cancel-registration-button',
   sheriffWithdrawButton: 'sheriff-withdraw-button',
   sheriffOpenVoteButton: 'sheriff-open-vote-button',
+  sheriffVoteDialog: 'sheriff-vote-dialog',
+  sheriffVoteClose: 'sheriff-vote-close',
   sheriffCandidateButton: (seat: number) => `sheriff-candidate-button-${seat}`,
   sheriffAbstainButton: 'sheriff-abstain-button',
   sheriffAdvanceButton: 'sheriff-advance-button',
@@ -481,7 +489,6 @@ export const TESTIDS = {
 
   // Room review （本局复盘）
   roomReviewOpenButton: 'room-review-open',
-  roomReviewHostAction: 'room-review-host-action',
   roomReviewDialog: 'room-review-dialog',
   roomReviewShareButton: 'room-review-share',
   roomReviewSharePageButton: 'room-review-share-page',

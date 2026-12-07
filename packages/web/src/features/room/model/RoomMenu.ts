@@ -17,12 +17,19 @@ import type {
 } from './RoomAction';
 import { hostZoneKeyId, playerZoneKeyId, resolveRoomActionState } from './RoomActionZone';
 import type { RoomCapability } from './RoomCapabilities';
+import { GUIDE_KEY_ID } from './roomGuideAction';
 import type { RoomHostManagementModel } from './RoomHostManagement';
 import type { RoomPlayerActionModel } from './RoomPlayerActions';
 
-/** The game's standing entries: its own tools, its manual, and the round's configuration. */
+/** The game's standing entries: its own tools, its guide and manual, and the round's configuration. */
 export interface RoomMenuDirectory {
   readonly main: readonly RoomAction[];
+  /**
+   * 玩法 (`buildGuideAction`): the zone's lookup bar holds it before the round deals, the 手册
+   * section after, as its first row.
+   */
+  readonly guide: RoomAction;
+  /** The rest of the manual (攻略, 笔记): always the 手册 section. */
   readonly manual: readonly RoomAction[];
   readonly openConfiguration: (() => void) | null;
 }
@@ -189,11 +196,14 @@ export function buildRoomMenu(input: RoomMenuInput): RoomMenuModel {
   const share = input.share;
   const groupsBySection: Readonly<Record<RoomMenuSectionId, readonly RoomMenuGroup[]>> = {
     round: singleGroup(buildRoundRows(input)),
-    manual: singleGroup(
-      input.directory.manual.map((action) =>
+    manual: singleGroup([
+      ...(input.zoneKeyIds.has(GUIDE_KEY_ID)
+        ? []
+        : [toRow(GUIDE_KEY_ID, input.directory.guide, 'book-outline', input)]),
+      ...input.directory.manual.map((action) =>
         toRow(`manual:${action.key}`, action, 'book-outline', input),
       ),
-    ),
+    ]),
     room: singleGroup(
       share.isAllowed
         ? [

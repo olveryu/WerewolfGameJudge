@@ -135,8 +135,13 @@ export class PictionaryRoomPage extends RoomPage {
     await this.page.getByTestId(TESTIDS.drawingToolbarWidthOption(30)).click();
     await expect(widthButton).toHaveAccessibleName('选择粗细，当前 30 像素');
     await colorButton.click();
-    await expect(panelCloseButton).toBeVisible();
-    await dismissDialogByOutsideClick(this.page, panelCloseButton);
+    // The width sheet may still be playing its exit (its scrim leaves at once), so name the
+    // colour panel's own close key.
+    const colorPanelCloseButton = this.page
+      .getByTestId(TESTIDS.drawingToolbarColorPanel)
+      .getByTestId(TESTIDS.drawingToolbarPanelCloseButton);
+    await expect(colorPanelCloseButton).toBeVisible();
+    await dismissDialogByOutsideClick(this.page, colorPanelCloseButton);
     await expect(stage.getByTestId(TESTIDS.drawingToolbarUndoButton)).toBeDisabled();
     await expect(this.page.getByTestId(TESTIDS.pictionaryDrawingSubmitButton)).toBeDisabled();
   }
@@ -269,7 +274,7 @@ export class PictionaryRoomPage extends RoomPage {
     await expect(this.page.getByTestId(TESTIDS.pictionaryDrawingSubmitButton)).toBeEnabled();
   }
 
-  /** Exercise each drawing operation against the real Skia canvas. */
+  /** Exercise each drawing operation against the real drawing canvas. */
   async exerciseDrawingTools(step: number, totalSteps: number): Promise<void> {
     const stage = await this.waitForRelayStep(step, totalSteps);
     await this.drawStroke(0);

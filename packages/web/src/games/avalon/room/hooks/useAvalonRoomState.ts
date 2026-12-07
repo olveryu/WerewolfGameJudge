@@ -29,6 +29,7 @@ import type { RoomEntryController } from '@/features/room/controllers/useRoomEnt
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
 import { useRoomImagePreload } from '@/features/room/hooks/useRoomImagePreload';
+import { useRoundRecordPanel } from '@/features/room/hooks/useRoundRecordPanel';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { isAudioPlaybackLocked } from '@/features/room/model/audioPlaybackLock';
 import type { RoomStepHeading, RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
@@ -49,9 +50,11 @@ import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
 
 import type { AvalonAudioRuntime } from '../../audio/AvalonAudioPlayer';
 import {
+  AVALON_HISTORY_KEY,
   createAvalonHostManagement,
   createAvalonRoomShellModel,
   getAvalonSeatTapIntent,
+  hasAvalonSettledRecord,
 } from '../avalonRoomAdapter';
 import { getAvalonRoomCommandFailureMessage } from '../avalonRoomCommandFailureMessage';
 import type { AvalonTeamPickKind } from '../components/AvalonTeamPickModal';
@@ -103,6 +106,9 @@ export interface AvalonRoomScreenState {
   readonly setQuestModalOpen: Dispatch<SetStateAction<boolean>>;
   /** 提前刺杀选人模式：行动区「刺杀」键开启，座位盘点选由 Screen 的 seatPickHandler 消费，选中后在行动区就地确认。 */
   readonly strikePickMode: boolean;
+  /** 对局记录面板是否打开（行动区「对局记录」键打开）；无可记内容时自动关闭。 */
+  readonly historyVisible: boolean;
+  readonly closeHistory: () => void;
   /** The night step's confirmation or private notice in progress, its heading and seat hint. */
   readonly nightZone: {
     readonly interaction: RoomZoneInteraction | null;
@@ -127,16 +133,8 @@ export function useAvalonRoomState(
   },
 ): AvalonRoomScreenState {
   const { session, room, entryController, audio } = props;
-  const {
-    user,
-    state,
-    revision,
-    submit,
-    acknowledge,
-    isSubmitting,
-    pendingActionKey,
-    submitOperation,
-  } = useReadyRoomSession(session, getAvalonRoomCommandFailureMessage);
+  const { user, state, revision, submit, isSubmitting, pendingActionKey, submitOperation } =
+    useReadyRoomSession(session, getAvalonRoomCommandFailureMessage);
   useRoomImagePreload([
     ...getBoardRolePortraits(state.config.numberOfPlayers),
     ...getBoardRevealArtUrls(state.config.numberOfPlayers),
@@ -153,10 +151,6 @@ export function useAvalonRoomState(
   });
   const mySeat = getAvalonUserSeat(state, user.id);
   const viewer: RoomViewer = { userId: user.id, isHost, seat: mySeat };
-  const hasPendingReview =
-    state.phase.kind === 'ended' &&
-    (isHost || mySeat !== null) &&
-    !state.reviewCompletedUserIds.includes(user.id);
   // 本局复盘：终局后人人可看可分享；行动区与菜单共用同一入口。
   const review = useRoomReview({
     contribution: props.review,
@@ -165,13 +159,6 @@ export function useAvalonRoomState(
     roomId: room.roomId,
     roomCode: room.roomCode,
     onOpened: null,
-    isPending: hasPendingReview,
-    completion: hasPendingReview
-      ? {
-          command: { type: 'avalon.review.complete', gameSequence: state.gameSequence },
-          acknowledge,
-        }
-      : null,
   });
   const isLobby = state.phase.kind === 'lobby';
   const [rolePreviewId, setRolePreviewId] = useState<AvalonRoleId | null>(null);
@@ -246,6 +233,14 @@ export function useAvalonRoomState(
     [effectiveSeat, isLobby, state],
   );
   const seatPicking = useAvalonSeatPicking({ viewModel, strikePickMode, setStrikePickMode });
+  const hasSettledRecord = !isLobby && hasAvalonSettledRecord(state);
+  const history = useRoundRecordPanel({
+    roomCode: room.roomCode,
+    scope: { gameType: 'avalon', phase: state.phase.kind },
+    actionKey: AVALON_HISTORY_KEY,
+    label: '对局记录',
+    hasSettledRecord,
+  });
   // 夜间查看：共享步骤机制（键 → 先问 → 内容 → 知道了）。
   const nightInteraction = useAvalonNightInteraction({
     state,
@@ -274,7 +269,6 @@ export function useAvalonRoomState(
       isSubmitting,
       controlledSeat,
       releaseBot: bots.release,
-      review: review.entry,
       onMusicSettings: () => {
         bgm.stopBgm();
         props.onOpenMusicSettings();
@@ -338,6 +332,7 @@ export function useAvalonRoomState(
     onEarlyStrikePress: () => setStrikePickMode(true),
     review: review.entry,
     strikePickMode,
+    history: { hasSettledRecord, onPress: history.open },
     buildHostManagement,
     releaseBot: bots.release,
   });
@@ -377,5 +372,7 @@ export function useAvalonRoomState(
     setStrikePickMode,
     seatPicking,
     reviewOverlay: review.overlay,
+    historyVisible: history.isOpen,
+    closeHistory: history.close,
   };
 }

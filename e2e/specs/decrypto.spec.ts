@@ -63,7 +63,7 @@ test('six real players finish eight fixed-encryptor rounds, adjudicate a tie and
       );
     });
     await test.step('shared review contains both teams and restart keeps the real seats', async () => {
-      await host.clickRoomAction(TESTIDS.roomReviewHostAction);
+      await host.clickRoomAction(TESTIDS.roomReviewOpenButton);
       const review = fixture.pages[0].getByTestId(TESTIDS.roomReviewDialog);
       await expect(review).toBeVisible();
       for (const word of [...words.blue, ...words.purple]) await expect(review).toContainText(word);

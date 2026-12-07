@@ -144,7 +144,6 @@ export function useSpotmatchRoomState(
       isSubmitting,
       isScorePause: successPaused,
       submit,
-      review: isShowingFinalSuccess ? null : review.entry,
     });
 
   const shellModel: RoomShellModel = createSpotmatchRoomShellModel({

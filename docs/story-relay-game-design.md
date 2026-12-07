@@ -56,9 +56,9 @@
 
 主要代码参考：
 
-- [瞎掰王房间能力](../src/games/fibking/room/fibRoomAdapter.ts)。当前源码展示名为「瞎掰王」。
-- [你画我猜房间能力](../src/games/pictionary/room/pictionaryRoomAdapter.ts)、[命令](../packages/game-engine/src/games/pictionary/commands/types.ts)、[引擎](../packages/game-engine/src/games/pictionary/engine.ts)、[草稿收取](../src/games/pictionary/room/hooks/usePictionaryDraftFinalizer.ts)。
-- [卧底房间能力](../src/games/undercover/room/undercoverRoomAdapter.ts)、[命令](../packages/game-engine/src/games/undercover/commands/types.ts)。
+- [瞎掰王房间能力](../packages/web/src/games/fibking/room/fibRoomAdapter.ts)。当前源码展示名为「瞎掰王」。
+- [你画我猜房间能力](../packages/web/src/games/pictionary/room/pictionaryRoomAdapter.ts)、[命令](../packages/game-engine/src/games/pictionary/commands/types.ts)、[引擎](../packages/game-engine/src/games/pictionary/engine.ts)、[草稿收取](https://github.com/olveryu/WerewolfGameJudge/blob/fbd107ff979b959c5f39e4e413660b8a7beee120/src/games/pictionary/room/hooks/usePictionaryDraftFinalizer.ts)。
+- [卧底房间能力](../packages/web/src/games/undercover/room/undercoverRoomAdapter.ts)、[命令](../packages/game-engine/src/games/undercover/commands/types.ts)。
 - [共享座位命令](../packages/game-engine/src/platform/protocol/commands.ts)、[产品奖励结算](../packages/api-worker/src/features/account/settleGameRewards.ts)。
 
 ## 3. 人数、棒数与完整流程
@@ -445,12 +445,12 @@ stateDiagram-v2
 
 - 可选择任意故事，连续阅读全文；显示各段署名、正文和空白记录。
 - 图片按开局的故事顺序编号（「第 k 篇故事」），不增加起标题或 AI 自动命名步骤。
-- 图片分享走跨游戏本局复盘（[game-review-share-design.md](game-review-share-design.md) §5.7），不复制或分享纯文字：每篇故事一页，每棒一个「第 k 棒 · 作者」分节加正文段落（保留原始换行，空白棒印「（空白）」），不输出空卡牌栏目。所有人从底部「本局复盘」打开；回看中的「分享本篇故事」直接打开到该篇那一页，可「仅分享本页」或「保存／分享全部 N 页」。截图目标是平台导出舞台上的完整页，不是回放列表的当前可见区域。
+- 图片分享走跨游戏本局复盘（[game-review-share-design.md](game-review-share-design.md) §5.7），不复制或分享纯文字：每篇故事一页，每棒一个「第 k 棒 · 作者」分节加正文段落（保留原始换行，空白棒印「（空白）」），不输出空卡牌栏目。所有人从行动区查阅栏的「本局复盘」打开；回看中的「分享本篇故事」直接打开到该篇那一页，可「仅分享本页」或「保存／分享全部 N 页」。截图目标是平台导出舞台上的完整页，不是回放列表的当前可见区域。
 - 三端分发由复盘平台统一：微信小程序上传临时图片后打开微信预览；浏览器使用图片文件分享，不支持时下载 PNG。上传或截图失败显示明确错误，不打开残缺相册。
 - 同房间重连能恢复当前结果；不承诺跨房间作品馆、永久云收藏、公开故事链接或录音。
-- 下一局或返回大厅前，房主确认将清除当前房间内的上一局结果；提示大家先保存故事图片。首版只保留一局，不无限堆积历史。
+- 「重新开始」前，房主确认将清除当前房间内的上一局结果；提示大家先保存故事图片。首版只保留一局，不无限堆积历史。
 - 房间清理遵循平台实际生命周期，不能把临时房间当永久存储。上线前核对部署清理策略并在隐私说明中准确说明保留范围。
-- 中止后只展示和导出已提交片段，复盘页眉标记「未完成」，不伪造完整故事；房主终局任务卡为「本局复盘」与「返回大厅」，完成局另有「再来一局」。
+- 中止后只展示和导出已提交片段，复盘页眉标记「未完成」，不伪造完整故事；房主终局任务只有「重新开始」（[room-action-zone-design.md](room-action-zone-design.md) A23），本局复盘住行动区查阅栏。
 
 ## 11. 完成奖励与产品系统
 

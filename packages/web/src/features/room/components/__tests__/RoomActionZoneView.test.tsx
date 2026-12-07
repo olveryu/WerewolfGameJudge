@@ -36,9 +36,10 @@ function zoneKey(label: string, extra: Partial<RoomZoneKey> = {}): RoomZoneKey {
 function choices(
   keys: readonly RoomZoneKey[],
   seatHint: string | null = null,
-): RoomActionZoneModel {
+): Extract<RoomActionZoneModel, { readonly kind: 'choices' }> {
   return {
     kind: 'choices',
+    lookups: [],
     seatHint,
     sections: [
       {
@@ -83,6 +84,66 @@ describe('RoomActionZone', () => {
     expect(screen.getByText('点座位用毒药，或选择下方操作')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '对3号用解药' }));
     expect(press).toHaveBeenCalledOnce();
+  });
+
+  it('lays a step out in rows: the primary key alone, the rest in pairs, an odd last key full', () => {
+    render(
+      <Zone
+        model={choices([
+          zoneKey('不用技能', { role: 'secondary' }),
+          zoneKey('对3号用解药'),
+          zoneKey('跳过', { role: 'secondary' }),
+          zoneKey('结束', { role: 'secondary' }),
+        ])}
+      />,
+    );
+    const rows = Array.from(document.querySelectorAll('.room-zone-section .room-zone-row')).map(
+      (row) => Array.from(row.querySelectorAll('button')).map((button) => button.textContent),
+    );
+    expect(rows).toEqual([['对3号用解药'], ['不用技能', '跳过'], ['结束']]);
+  });
+
+  it('shows the lookup bar below the step as the model orders it, also during an interaction', () => {
+    const lookups = [
+      {
+        ...zoneKey('查看身份', { role: 'secondary' }),
+        slot: 'identity' as const,
+        icon: 'eye-outline' as const,
+        accessibleLabel: null,
+      },
+      {
+        ...zoneKey('本局复盘', { role: 'secondary' }),
+        slot: 'review' as const,
+        icon: 'document-text-outline' as const,
+        accessibleLabel: null,
+      },
+    ];
+    const { rerender } = render(<Zone model={{ ...choices([zoneKey('选择投票')]), lookups }} />);
+    const bar = screen.getByTestId(TESTIDS.roomActionZoneLookups);
+    expect(Array.from(bar.querySelectorAll('button')).map((button) => button.textContent)).toEqual([
+      '查看身份',
+      '本局复盘',
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: '查看身份' }));
+    expect(press).toHaveBeenCalledOnce();
+    rerender(
+      <Zone
+        model={{
+          kind: 'interaction',
+          interaction: {
+            kind: 'notice',
+            portrait: null,
+            isResult: true,
+            title: '查验结果',
+            text: '3号是好人',
+            isSubmitting: false,
+            onAcknowledge: vi.fn(),
+          },
+          lookups,
+        }}
+      />,
+    );
+    expect(screen.getByTestId(TESTIDS.roomActionZoneLookups)).toBeInTheDocument();
   });
 
   it('answers a press on an unavailable key with its reason in a notice, not under the key', () => {
@@ -171,6 +232,7 @@ describe('RoomActionZone', () => {
       <Zone
         model={{
           kind: 'interaction',
+          lookups: [],
           interaction: {
             kind: 'notice',
             portrait: null,
@@ -194,6 +256,7 @@ describe('RoomActionZone', () => {
       <Zone
         model={{
           kind: 'interaction',
+          lookups: [],
           interaction: {
             kind: 'selecting',
             portrait: null,
@@ -237,6 +300,7 @@ describe('RoomActionZone step portrait', () => {
   function playerSection(portrait: RolePortraitImage | null): RoomActionZoneModel {
     return {
       kind: 'choices',
+      lookups: [],
       seatHint: '点座位查验',
       sections: [
         {
@@ -278,6 +342,7 @@ describe('RoomActionZone step portrait', () => {
   it('ends a confirm’s heading row with the portrait, and marks it while submitting', () => {
     const confirm = (isSubmitting: boolean): RoomActionZoneModel => ({
       kind: 'interaction',
+      lookups: [],
       interaction: {
         kind: 'confirm',
         portrait: SEER,
@@ -300,6 +365,7 @@ describe('RoomActionZone step portrait', () => {
   it('lands a submitted result on its own text, and enters view content plainly', () => {
     const notice = (isResult: boolean): RoomActionZoneModel => ({
       kind: 'interaction',
+      lookups: [],
       interaction: {
         kind: 'notice',
         portrait: SEER,
@@ -325,6 +391,7 @@ describe('RoomActionZone step portrait', () => {
       <Zone
         model={{
           kind: 'interaction',
+          lookups: [],
           interaction: {
             kind: 'selecting',
             portrait: SEER,
@@ -346,6 +413,7 @@ describe('RoomActionZone step portrait', () => {
       <Zone
         model={{
           kind: 'choices',
+          lookups: [],
           seatHint: null,
           sections: [
             {
@@ -379,6 +447,7 @@ describe('RoomActionZone step portrait', () => {
       <Zone
         model={{
           kind: 'choices',
+          lookups: [],
           seatHint: null,
           sections: [
             {

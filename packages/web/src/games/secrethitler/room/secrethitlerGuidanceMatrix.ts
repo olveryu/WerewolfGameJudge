@@ -1,6 +1,7 @@
 import type { SecrethitlerPhaseKind } from '@game-judge/game-engine/games/secrethitler/public';
 
 import {
+  ENDED_HOST_GUIDANCE,
   GUIDANCE_MESSAGE,
   guidanceExempt,
   type RoomGuidanceMatrix,
@@ -29,7 +30,7 @@ export const SECRETHITLER_GUIDANCE_MATRIX: RoomGuidanceMatrix<SecrethitlerPhaseK
   executive: activeGuidance,
   investigationResult: activeGuidance,
   ended: {
-    host: guidanceExempt('房主任务卡承载本局复盘、再来一局和返回大厅'),
+    host: ENDED_HOST_GUIDANCE,
     seated: GUIDANCE_MESSAGE,
     spectator: guidanceExempt('终局结论与身份由座位盘上方结算面板呈现'),
   },

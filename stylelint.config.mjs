@@ -180,13 +180,13 @@ const KEYFRAME_SELECTOR = '/^\\s*(from|to|[\\d.]+%)(\\s*,\\s*(from|to|[\\d.]+%))
  */
 const SHARED_COMPONENT_CLASSES = {
   'packages/web/src/components/AlertDialog.css': ['alert-dialog[\\w-]*'],
-  'packages/web/src/components/AppDialog.css': ['app-dialog[\\w-]*'],
+  'packages/web/src/components/AppDialog.css': ['app-dialog[\\w-]*', 'app-drawer[\\w-]*'],
   'packages/web/src/components/AppToaster.css': ['app-toast[\\w-]*'],
   'packages/web/src/components/Badge.css': ['badge[\\w-]*'],
   'packages/web/src/components/BottomSheet.css': ['bottom-sheet[\\w-]*'],
   'packages/web/src/components/Button.css': ['button', 'icon-button'],
   'packages/web/src/components/DecisionDialog.css': ['decision-dialog[\\w-]*'],
-  'packages/web/src/components/PanelDialog.css': ['panel-dialog[\\w-]*'],
+  'packages/web/src/components/PanelDialog.css': ['panel-dialog[\\w-]*', 'panel-subpage[\\w-]*'],
   'packages/web/src/components/PickerSheet.css': ['picker-sheet[\\w-]*'],
   'packages/web/src/components/Chip.css': ['chip'],
   'packages/web/src/components/nameStyles/nameStyles.css': ['name-style'],
@@ -296,6 +296,17 @@ const propertyDisallowedMessage = (property) =>
 const propertyDisallowedRule = (...allowed) => [
   DISALLOWED_PROPERTIES.filter((property) => !allowed.includes(property)),
   { message: propertyDisallowedMessage },
+];
+
+/**
+ * The sheet shell's own stylesheets: Ark's drawer (AppDialog), BottomSheet, PanelDialog and
+ * PickerSheet. DrawingToolbar.css is not one: it also lays out the drawing page.
+ */
+const SHEET_SHELL_SHEETS = [
+  'packages/web/src/components/AppDialog.css',
+  'packages/web/src/components/BottomSheet.css',
+  'packages/web/src/components/PanelDialog.css',
+  'packages/web/src/components/PickerSheet.css',
 ];
 
 export default {
@@ -452,6 +463,18 @@ export default {
       rules: {
         'rule-selector-property-disallowed-list': null,
         'declaration-property-value-disallowed-list': valueReadRule({ exempt: ['avatarRatio'] }),
+      },
+    },
+    {
+      // A sheet lifts off the bottom edge at one breakpoint, resolved in JS (sheetSize.ts
+      // isSheetDocked); the sheet shell's own stylesheets (SHEET_SHELL_SHEETS) keep no copy of
+      // it, in the prefix or the range syntax (Media Queries Level 4).
+      files: SHEET_SHELL_SHEETS,
+      rules: {
+        'media-feature-name-disallowed-list': [
+          ['/^(min-|max-)?(device-)?width$/i'],
+          { message: 'components/sheetSize.ts isSheetDocked owns the sheet breakpoint.' },
+        ],
       },
     },
     {

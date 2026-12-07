@@ -88,7 +88,6 @@ export type AvalonEvent =
     }
   | { readonly type: 'avalon.game.begun' }
   | { readonly type: 'avalon.role.viewed'; readonly seat: number }
-  | { readonly type: 'avalon.review.completed'; readonly userId: string }
   | {
       readonly type: 'avalon.night.step';
       readonly event: StepEvent<AvalonNightStep, Readonly<Record<string, never>>, never>;

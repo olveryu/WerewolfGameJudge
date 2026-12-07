@@ -25,6 +25,7 @@ import { HomePage } from '../pages/HomePage';
 import { RoomPage } from '../pages/RoomPage';
 import { expectAvatarShapes } from './avatarShapeProbe';
 import {
+  avalonAssassinFixture,
   avalonEndedFixture,
   avalonNominationFixture,
   avalonViewingFixture,
@@ -33,6 +34,7 @@ import {
   fibkingSpectatorEndedFixture,
   fibkingViewingFixture,
   type RoomFixture,
+  secrethitlerExecutiveFixture,
   secrethitlerLegislativeFixture,
   secrethitlerPolicyPeekFixture,
   secrethitlerViewingFixture,
@@ -41,8 +43,12 @@ import {
   undercoverViewingFixture,
   werewolfAvengerViewingFixture,
   werewolfEndedFixture,
+  werewolfMaskedManEndedFixture,
+  werewolfMaskedManSheriffDayFixture,
   werewolfSeerChoosingFixture,
   werewolfSeerResultFixture,
+  werewolfSheriffEndedFixture,
+  werewolfSheriffVoteFixture,
   werewolfTwelveSeatNightFixture,
   werewolfWitchFixture,
 } from './room-fixtures';
@@ -211,6 +217,16 @@ async function expectNoSpatialMotion(target: Locator): Promise<void> {
   expect(moving).toEqual([]);
 }
 
+/**
+ * The opener's click leaves the pointer where the sheet rises: whether a key under it shows its
+ * hover then depends on when the browser re-hit-tests the moved layout (gallery-overlay-picker
+ * shot the 平民 chip lifted in one run and resting in the next). Park the pointer on the backdrop's
+ * top-left corner, which no surface covers, before the shot.
+ */
+async function movePointerOffSheet(page: Page): Promise<void> {
+  await page.mouse.move(0, 0);
+}
+
 test.describe('Reduced motion — nothing moves', () => {
   test('a sheet and a dialog fade in place', async ({ page }) => {
     await suppressVersionAnnouncement(page);
@@ -255,6 +271,7 @@ test.describe('Visual — UI gallery', () => {
     test(`gallery overlay ${overlay}`, async ({ page }) => {
       await page.getByTestId(TESTIDS.uiGalleryTarget(`overlay-${overlay}`)).click();
       await expect(page.getByTestId(TESTIDS.uiGalleryOverlay(overlay))).toBeVisible();
+      await movePointerOffSheet(page);
       await expect(page).toHaveScreenshot(`gallery-overlay-${overlay}.png`);
     });
   }
@@ -286,6 +303,7 @@ test.describe('Visual — UI gallery, wide window', () => {
     await expect(page.getByTestId(TESTIDS.uiGalleryRoot)).toBeVisible();
     await page.getByTestId(TESTIDS.uiGalleryTarget('overlay-info')).click();
     await expect(page.getByTestId(TESTIDS.uiGalleryOverlay('info'))).toBeVisible();
+    await movePointerOffSheet(page);
     await expect(page).toHaveScreenshot('gallery-overlay-info-1024.png');
   });
 });
@@ -437,6 +455,59 @@ appTest.describe('Visual — signed-in pages', () => {
     await room.expectSeatOccupied(11);
     await expectPage(page, 'werewolf-room-lobby-12', { avatars: true });
   });
+
+  // A step of a panel's flow is pushed in the same sheet (docs/DESIGN.md「浮层」): its back key
+  // and title replace the panel's heading, and the panel's footer gives way to the step's.
+  appTest('werewolf room settings with the board picker pushed', async ({ app }) => {
+    appTest.setTimeout(120_000);
+    const { page } = app;
+    await startRoomCreation(page, 'werewolf');
+    const boardPicker = new BoardPickerPage(page);
+    await boardPicker.waitForReady();
+    await boardPicker.selectDefaultTemplate();
+    const config = new ConfigPage(page);
+    await config.waitForReady();
+    await config.clickCreate();
+    await waitForRoomScreenReady(page, { role: 'host' });
+    await new RoomPage(page).openSettings();
+    await config.waitForEditDialog();
+    await config.clickTemplatePill();
+    await boardPicker.waitForReady();
+    await expect(page.getByTestId(TESTIDS.panelSubpageBack)).toBeFocused();
+    await movePointerOffSheet(page);
+    await expectPage(page, 'werewolf-room-settings-board-picker');
+  });
+
+  // A pushed step's own tabs sit in its tab row under its title, outside the scrolling body.
+  appTest('toolbox room settings with the identity setup pushed', async ({ app }) => {
+    const { page } = app;
+    // Party tools open from their own home card, not the game picker (HomePage.test precedent).
+    await page.getByTestId(TESTIDS.homeCreateOption('toolbox')).click();
+    await page.getByTestId(TESTIDS.gameConfigSubmit('toolbox')).click();
+    const room = new RoomPage(page);
+    await room.waitForReady('host');
+    await room.openSettings();
+    await page.getByTestId(TESTIDS.gameConfigField('toolbox', 'identity')).check();
+    await page.getByTestId(TESTIDS.gameConfigField('toolbox', 'identityConfig')).click();
+    await expect(page.getByTestId(TESTIDS.panelSubpageBack)).toBeFocused();
+    await expect(page.getByTestId(TESTIDS.gameConfigSubmit('toolbox-identity'))).toHaveText('完成');
+    await movePointerOffSheet(page);
+    await expectPage(page, 'toolbox-room-settings-identity-setup');
+  });
+
+  // A draft written deep in a half-screen panel holds its close like a form's: 放弃修改？
+  appTest('home feedback draft asks before the panel closes', async ({ app }) => {
+    const { page } = app;
+    await page.getByTestId(TESTIDS.homeAnnouncementButton).click();
+    await page.getByTestId(TESTIDS.homeAnnouncementTab('feedback')).click();
+    await page.getByTestId(TESTIDS.feedbackNewButton).click();
+    await page.getByTestId(TESTIDS.feedbackInput).fill('房间里的抽屉往下拖时有点卡');
+    await page.getByTestId(TESTIDS.homeAnnouncementCloseButton).click();
+    const alert = page.getByTestId(TESTIDS.alertModal);
+    await expect(alert.getByTestId(TESTIDS.alertTitle)).toHaveText('放弃修改？');
+    await movePointerOffSheet(page);
+    await expectPage(page, 'home-feedback-discard-confirm');
+  });
 });
 
 /** Create a room of `gameType` through the real flow, its socket answered by `fixture`. */
@@ -543,10 +614,86 @@ appTest.describe('Visual — fixed-state rooms', () => {
     await expectPage(app.page, 'werewolf-night-witch', { avatars: true });
   });
 
+  // The witch's second state: a seat tapped, its confirmation asked in place of the potion keys.
+  appTest('werewolf witch, seat picked', async ({ app }) => {
+    const { page } = app;
+    await enterWerewolfNightFixtureRoom(page, werewolfWitchFixture());
+    // Poison is the step's only seat action, so it is live on the seats (night-driver.ts).
+    const tile = new RoomPage(page).getSeatTile(3);
+    await expect(tile).toHaveAttribute('data-inert', 'false');
+    await tile.click();
+    await expect(page.getByTestId(TESTIDS.roomActionZonePromptTitle)).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'werewolf-night-witch-picked', { avatars: true });
+  });
+
+  // The host's closing flow, steps 1 (昨夜信息) and 2 (授权查看复盘, the review still locked).
+  for (const step of [1, 2] as const) {
+    appTest(`werewolf ended, closing step ${step}`, async ({ app }) => {
+      await enterWerewolfFixtureRoom(app.page, werewolfEndedFixture(step));
+      await expect(app.page.getByTestId(TESTIDS.roomActionZoneLookups)).toBeVisible();
+      await expectPage(app.page, `werewolf-ended-step-${step}`, { avatars: true });
+    });
+  }
+
+  // Four lookup cells (身份, 昨夜信息, 警长详情, 复盘), each on one line at 390 and 360.
+  for (const width of [390, 360] as const) {
+    appTest(`werewolf ended with a sheriff at ${width}px`, async ({ app }) => {
+      if (width === 360) await app.page.setViewportSize({ width: 360, height: 780 });
+      await enterWerewolfFixtureRoom(app.page, werewolfSheriffEndedFixture());
+      const lookups = app.page.getByTestId(TESTIDS.roomActionZoneLookups);
+      for (const cell of [
+        TESTIDS.roomViewIdentityButton,
+        TESTIDS.lastNightInfoButton,
+        TESTIDS.sheriffDetailsButton,
+        TESTIDS.roomReviewOpenButton,
+      ]) {
+        await expect(lookups.getByTestId(cell)).toBeVisible();
+      }
+      await expectPage(app.page, `werewolf-ended-sheriff-${width}`, { avatars: true });
+    });
+  }
+
+  appTest('werewolf sheriff vote dialog', async ({ app }) => {
+    const { page } = app;
+    await enterWerewolfFixtureRoom(page, werewolfSheriffVoteFixture());
+    await new RoomPage(page).actionZone.getByTestId(TESTIDS.sheriffOpenVoteButton).click();
+    await expect(page.getByTestId(TESTIDS.sheriffVoteDialog)).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'werewolf-sheriff-vote-dialog', { avatars: true });
+  });
+
+  // The masked man's 查看负伤状态 through the day: tonal in the upper tier beside the election's
+  // 报名上警 (用户 2026-12-05 19:46/20:00).
+  appTest('werewolf day, personal view during the sheriff election', async ({ app }) => {
+    await enterWerewolfFixtureRoom(app.page, werewolfMaskedManSheriffDayFixture());
+    const zone = new RoomPage(app.page).actionZone;
+    await expect(zone.getByTestId(TESTIDS.personalDaytimeViewButton('maskedMan'))).toBeVisible();
+    await expect(zone.getByTestId(TESTIDS.sheriffRegisterButton)).toBeVisible();
+    await expectPage(app.page, 'werewolf-day-sheriff-personal-view', { avatars: true });
+  });
+
+  // The masked man's 查看负伤状态 once ended: a secondary key of the upper tier (用户 2026-12-05).
+  appTest('werewolf ended, personal view', async ({ app }) => {
+    await enterWerewolfFixtureRoom(app.page, werewolfMaskedManEndedFixture());
+    await expect(
+      new RoomPage(app.page).actionZone.getByTestId(TESTIDS.personalDaytimeViewButton('maskedMan')),
+    ).toBeVisible();
+    await expectPage(app.page, 'werewolf-ended-personal-view', { avatars: true });
+  });
+
   appTest('werewolf ended', async ({ app }) => {
     await enterWerewolfFixtureRoom(app.page, werewolfEndedFixture());
-    await expect(app.page.getByTestId(TESTIDS.roomReviewHostAction)).toBeVisible();
+    await expect(app.page.getByTestId(TESTIDS.roomReviewOpenButton)).toBeVisible();
     await expectPage(app.page, 'werewolf-ended', { avatars: true });
+  });
+
+  // Two secondary keys share a 360px row at equal widths, each label on one line.
+  appTest('werewolf ended at 360px', async ({ app }) => {
+    await app.page.setViewportSize({ width: 360, height: 780 });
+    await enterWerewolfFixtureRoom(app.page, werewolfEndedFixture());
+    await expect(app.page.getByTestId(TESTIDS.roomReviewOpenButton)).toBeVisible();
+    await expectPage(app.page, 'werewolf-ended-360', { avatars: true });
   });
 
   appTest('avalon room', async ({ app }) => {
@@ -557,9 +704,24 @@ appTest.describe('Visual — fixed-state rooms', () => {
   appTest('avalon review', async ({ app }) => {
     const room = await enterFixtureRoom(app.page, 'avalon', avalonEndedFixture());
     await expectPage(app.page, 'avalon-ended', { avatars: true });
-    await room.clickRoomAction(TESTIDS.roomReviewHostAction);
+    await room.clickRoomAction(TESTIDS.roomReviewOpenButton);
     await expect(app.page.getByTestId(TESTIDS.roomReviewDialog)).toContainText('坏人获胜');
     await expectPage(app.page, 'avalon-review');
+  });
+
+  appTest('avalon early strike, picking', async ({ app }) => {
+    const room = await enterFixtureRoom(app.page, 'avalon', avalonAssassinFixture());
+    await room.clickRoomAction(TESTIDS.avalonEarlyStrike);
+    await expect(app.page.getByTestId(TESTIDS.roomActionZoneCancel)).toBeVisible();
+    await app.page.mouse.move(0, 0);
+    await expectPage(app.page, 'avalon-early-strike', { avatars: true });
+  });
+
+  // The president's directed power picks its target straight on the seats (no key opens it).
+  appTest('secrethitler president picks a target', async ({ app }) => {
+    await enterFixtureRoom(app.page, 'secrethitler', secrethitlerExecutiveFixture());
+    await expect(app.page.getByTestId(TESTIDS.roomActionZone)).toBeVisible();
+    await expectPage(app.page, 'secrethitler-executive', { avatars: true });
   });
 
   appTest('secrethitler vote dialog', async ({ app }) => {

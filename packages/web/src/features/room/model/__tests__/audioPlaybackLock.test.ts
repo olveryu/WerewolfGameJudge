@@ -100,7 +100,7 @@ describe('applyAudioPlaybackLock', () => {
 
   it('applies the lock across every section and preserves model fields', () => {
     const model: RoomHostManagementModel = {
-      task: { kind: 'action', actionKey: 'next-round' },
+      task: { kind: 'moves', moves: [{ actionKey: 'next-round', standing: 'awaited' }] },
       actions: [enabledAction('next-round'), enabledAction('abort-game')],
     };
 
@@ -109,7 +109,10 @@ describe('applyAudioPlaybackLock', () => {
       exemptActionKeys: new Set(),
     });
 
-    expect(result.task).toEqual({ kind: 'action', actionKey: 'next-round' });
+    expect(result.task).toEqual({
+      kind: 'moves',
+      moves: [{ actionKey: 'next-round', standing: 'awaited' }],
+    });
     expect(result.actions.map((action) => action.key)).toEqual(['next-round', 'abort-game']);
     expect(result.actions.every((action) => action.state.kind === 'blocked')).toBe(true);
   });

@@ -135,29 +135,46 @@
   line-height: var(--line-secondary);
 }
 
-/* Every key takes a full row: a half-width key wraps its label and sits under the helper bubble. */
-.room-zone-keys {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+/*
+ * Every row of keys is arranged by `arrangeZoneRows` (docs/room-action-zone-design.md §4.3): a row
+ * splits into equal cells, one key filling its row. Its keys are cell keys (`Button cell`), whose
+ * narrow padding keeps a zone label on one line; a label too long for its cell wraps inside it.
+ */
+.room-zone-rows {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-small);
 }
 
-.room-zone-key {
+.room-zone-row {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-small);
+}
+
+.room-zone-cell {
   display: flex;
   flex-direction: column;
-  gap: var(--space-tight);
   min-inline-size: 0;
 }
 
-/* Cancel on the narrow side, the answer on the wide one: a stray second tap meets cancel. */
-.room-zone-answer-row {
+/*
+ * The lookup bar: one row under this step, a cell per lookup (dense cell keys, one line each),
+ * split off by a divider. The tight gap leaves four cells room for their labels at 360px.
+ */
+.room-zone-lookups {
   display: grid;
-  grid-template-columns: 1fr 2fr;
-  gap: var(--space-small);
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-tight);
+  padding-block-start: var(--space-small);
+  border-block-start: var(--border-width) solid var(--color-border-light);
 }
 
-.room-zone-answer-row[data-single='true'] {
-  grid-template-columns: 1fr;
+.room-zone-lookups:only-child {
+  padding-block-start: 0;
+  border-block-start: none;
 }
 
 .room-zone-steps {

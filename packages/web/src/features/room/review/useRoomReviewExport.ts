@@ -22,7 +22,7 @@ import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonic
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { toast } from '@/components/AppToaster';
-import { resolvePanelDialogWidth } from '@/components/panelDialogSize';
+import { resolvePanelDialogWidth } from '@/components/sheetSize';
 import {
   captureElementPngBase64,
   captureElementSegmentedPngBase64,

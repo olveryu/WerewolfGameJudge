@@ -66,10 +66,8 @@ function assertPlayerActionAudiences(
 
 function hostTaskActionKeys(taskBody: RoomHostTaskBody): readonly string[] {
   switch (taskBody.kind) {
-    case 'action':
-      return [taskBody.action.key];
-    case 'choice':
-      return [taskBody.primary.key, ...taskBody.secondaries.map((action) => action.key)];
+    case 'moves':
+      return taskBody.moves.map((move) => move.action.key);
     case 'message':
       return taskBody.escape === null ? [] : [taskBody.escape.key];
   }
