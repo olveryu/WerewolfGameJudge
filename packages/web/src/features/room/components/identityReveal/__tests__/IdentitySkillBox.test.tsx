@@ -24,9 +24,44 @@ function at<T>(items: readonly T[], index: number): T {
 }
 
 describe('IdentitySkillBox', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('splits a section into items on 「；」', () => {
     expect(splitSkillItems('甲；乙；丙')).toEqual(['甲', '乙', '丙']);
     expect(splitSkillItems('只有一项')).toEqual(['只有一项']);
+  });
+
+  it('fails fast on two sections with the same heading', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() =>
+      render(
+        <IdentitySkillBox
+          fields={[
+            { label: '角色说明', content: '甲' },
+            { label: '角色说明', content: '乙' },
+          ]}
+          playsEntrance={false}
+        />,
+      ),
+    ).toThrow('section headings must be distinct (got 角色说明, 角色说明)');
+  });
+
+  it('renders repeated items of one section as separate rows without a key clash', () => {
+    const consoleError = vi.spyOn(console, 'error');
+    render(
+      <IdentitySkillBox
+        fields={[{ label: '玩法', content: '描述；描述' }]}
+        playsEntrance={false}
+      />,
+    );
+    expect(
+      within(at(sections(), 0))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['描述', '描述']);
+    expect(consoleError).not.toHaveBeenCalled();
   });
 
   it("carries a section's test handles onto the section and its items", () => {

@@ -15,6 +15,7 @@ import type {
   IdentityRevealContent,
   IdentityRevealRole,
 } from '@/features/room/components/identityReveal/IdentityRevealDialog';
+import { toRoleDescriptionFields } from '@/features/room/model/roleDescriptionFields';
 
 import { getRevealArt } from '../../assets/revealArt';
 import { getRolePortrait } from '../../assets/roleAvatars';
@@ -55,14 +56,9 @@ export function toUndercoverRoleIntro(role: UndercoverRole): IdentityIntroConten
         {
           label: '角色说明',
           content: description.instruction,
-          icon: 'information-circle-outline',
         },
-        {
-          label: '胜利条件',
-          content: description.winCondition,
-          icon: 'trophy-outline',
-          tone: 'success',
-        },
+        // 胜利条件节的标签与色调只来自共享字段表，不在这里抄第二份。
+        ...toRoleDescriptionFields({ winCondition: description.winCondition }),
       ],
     },
     background: getRevealArt().background,
@@ -81,7 +77,6 @@ const UNDERCOVER_UNKNOWN_PLAY: IdentityRevealRole = {
       label: '玩法',
       content:
         '你不知道自己是平民还是卧底；轮流描述你的词，别直接说出来；听大家的描述，找出词和你不一样的人',
-      icon: 'information-circle-outline',
     },
   ],
 };
@@ -92,7 +87,6 @@ const UNDERCOVER_BLANK_PLAY: IdentityRevealRole = {
     {
       label: '玩法',
       content: '没有词语，但知道自己是白板；根据其他人的描述寻找线索；争取留到最后',
-      icon: 'information-circle-outline',
     },
   ],
 };
