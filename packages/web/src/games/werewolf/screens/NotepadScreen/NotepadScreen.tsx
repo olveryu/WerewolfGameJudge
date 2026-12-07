@@ -91,17 +91,18 @@ export function WerewolfNotepad({
       onConfirm: notepad.clearAll,
     });
 
-  // AI analysis and clear: one row, the same component and size. In the dialog footer the row
-  // fills the width; in the page header it sits at the trailing edge.
+  // AI analysis and clear: one row, the same component and size (md: the keys replace 44px
+  // controls). In the dialog footer the row fills the width; in the page header it sits at the
+  // trailing edge.
   const renderActions = (fill: boolean) => (
     <div className="notepad-actions" data-fill={fill || undefined}>
       {isAssistantAvailable && (
-        <Button variant="outline" size="sm" onClick={handleAIAnalysis}>
+        <Button variant="outline" onClick={handleAIAnalysis}>
           <IconSparklesOutline aria-hidden />
           AI分析
         </Button>
       )}
-      <Button variant="danger-outline" size="sm" onClick={confirmClear}>
+      <Button variant="danger-outline" onClick={confirmClear}>
         <IconTrashOutline aria-hidden />
         清除笔记
       </Button>

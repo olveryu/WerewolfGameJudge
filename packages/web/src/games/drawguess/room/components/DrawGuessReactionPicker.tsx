@@ -76,26 +76,24 @@ export function DrawGuessReactionPicker({
         <div className="drawguess-reaction-controls" role="group" aria-label="本轮互动">
           {REACTIONS.map(({ kind, label }) => {
             const name = myReaction === kind ? `已送${label}` : `送${label}`;
-            return entry === null ? (
+            const inline = entry !== null;
+            return (
               <Chip
                 key={kind}
+                size={inline ? 'sm' : undefined}
                 pressed={myReaction === kind}
                 submit={reactionKey(kind, label)}
                 disabled={!canSend}
+                aria-label={inline ? name : undefined}
               >
-                <GameStatsReactionIcon kind={kind} />
-                <span>{name}</span>
-              </Chip>
-            ) : (
-              <Chip
-                key={kind}
-                size="sm"
-                pressed={myReaction === kind}
-                submit={reactionKey(kind, label)}
-                disabled={!canSend}
-                aria-label={name}
-              >
-                {label}
+                {inline ? (
+                  label
+                ) : (
+                  <>
+                    <GameStatsReactionIcon kind={kind} />
+                    <span>{name}</span>
+                  </>
+                )}
               </Chip>
             );
           })}

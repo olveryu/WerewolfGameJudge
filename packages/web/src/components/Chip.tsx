@@ -18,8 +18,8 @@ type ChipProps = KeyPressProps<() => void> & {
   readonly tone?: ChipTone;
   readonly disabled?: boolean;
   /**
-   * `sm`: the 32px chip of a compact row that shares its line with other content (still above
-   * the 24px target minimum); the full touch-target height when omitted.
+   * `sm`: the 32px chip for a chip that shares a row with other content; its touch target stays
+   * 44px on a coarse pointer (`Chip.css`). The full touch-target height when omitted.
    */
   readonly size?: 'sm';
   /** Accessible name when the visible label alone is not enough. */

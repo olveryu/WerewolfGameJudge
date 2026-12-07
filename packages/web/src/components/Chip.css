@@ -148,14 +148,16 @@
  * is the shared `::before` above.
  */
 @container style(--density: compact) {
-  .chip {
+  .chip,
+  .chip[data-size='sm'] {
     min-height: var(--size-button-sm);
     padding-block: var(--space-micro);
   }
 
   /* On touch the floor is 36, so wrapped rows a `--space-small` gap apart keep separate targets. */
   @media (pointer: coarse) {
-    .chip {
+    .chip,
+    .chip[data-size='sm'] {
       min-height: var(--size-control-compact);
     }
   }
