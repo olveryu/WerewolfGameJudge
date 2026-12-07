@@ -22,6 +22,7 @@ import type {
   PendingFibRound,
 } from './types';
 import {
+  FIB_ROLES,
   type FibWordSource,
   isFibPreparationFailureCode,
   isFibPreparationStage,
@@ -101,10 +102,9 @@ function parseDefinition(value: unknown, path: string): FibWordDefinition {
 }
 
 function parseFibRole(value: unknown, path: string): FibRole {
-  if (value !== 'guesser' && value !== 'honest' && value !== 'fibber') {
-    return failDecode(path, 'a valid Fib role');
-  }
-  return value;
+  const role = FIB_ROLES.find((candidate) => candidate === value);
+  if (role === undefined) return failDecode(path, 'a valid Fib role');
+  return role;
 }
 
 function parseRound(value: unknown, path: string): FibRound {

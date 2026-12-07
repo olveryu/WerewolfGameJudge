@@ -1,8 +1,13 @@
 /** 瞎掰王规则数据，交给共享 `GameRules` 渲染（规则页与房间规则弹窗）。 */
-import { FIB_MAX_PLAYERS, FIB_MIN_PLAYERS } from '@game-judge/game-engine/games/fibking/public';
+import {
+  FIB_MAX_PLAYERS,
+  FIB_MIN_PLAYERS,
+  FIB_ROLES,
+} from '@game-judge/game-engine/games/fibking/public';
 
 import fibkingArt from '@/assets/game-art/fibking.webp';
 import { defineGameRules } from '@/components/GameRules';
+import { formatChineseCount } from '@/utils/formatChineseNumeral';
 import { formatRange } from '@/utils/formatRange';
 
 import { getRolePortrait } from './assets/roleAvatars';
@@ -54,7 +59,7 @@ export const FIBKING_RULES = defineGameRules({
   },
   sections: [
     {
-      title: '三个身份',
+      title: `${formatChineseCount(FIB_ROLES.length)}个身份`,
       items: [
         {
           icon: 'search-outline',

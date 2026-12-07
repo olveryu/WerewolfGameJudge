@@ -2,6 +2,7 @@
 
 import { createSeededRng, randomPick, shuffleArray } from '../../../platform/random';
 import {
+  SECRETHITLER_FASCIST_POLICIES_TO_WIN,
   SECRETHITLER_HITLER_KNOWS_MAX_PLAYERS,
   type SecrethitlerFaction,
   type SecrethitlerPolicy,
@@ -31,7 +32,11 @@ export function getSecrethitlerPolicyPower(
   policyNumber: number,
 ): SecrethitlerPower | null {
   getSecrethitlerRoleCounts(numberOfPlayers);
-  if (!Number.isInteger(policyNumber) || policyNumber < 1 || policyNumber > 6)
+  if (
+    !Number.isInteger(policyNumber) ||
+    policyNumber < 1 ||
+    policyNumber > SECRETHITLER_FASCIST_POLICIES_TO_WIN
+  )
     throw new Error(`Unsupported Secret Hitler policy number: ${policyNumber}`);
   if ((policyNumber === 1 && numberOfPlayers >= 9) || (policyNumber === 2 && numberOfPlayers >= 7))
     return 'investigate';

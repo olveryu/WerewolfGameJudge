@@ -163,6 +163,13 @@ describe('defineGameRules', () => {
       },
     ],
     [
+      'flow loop phrase',
+      {
+        ...ROUND_GAME,
+        quickStart: { ...quickStart, flow: { ...quickStart.flow, loop: ['再来一轮，', ' '] } },
+      },
+    ],
+    [
       'row 「要做」 of 「画手」',
       {
         ...ROUND_GAME,
@@ -177,6 +184,19 @@ describe('defineGameRules', () => {
   ])('fails fast on an empty %s', (what, doc) => {
     expect(() => defineGameRules(doc)).toThrow(
       `[FAIL-FAST] game rules of pictionary: empty ${what}`,
+    );
+  });
+
+  it('fails fast on a repeated flow loop phrase', () => {
+    const repeated: GameRulesDoc = {
+      ...ROUND_GAME,
+      quickStart: {
+        ...quickStart,
+        flow: { ...quickStart.flow, loop: ['再来一轮，', '再来一轮，'] },
+      },
+    };
+    expect(() => defineGameRules(repeated)).toThrow(
+      '[FAIL-FAST] game rules of pictionary: duplicate flow loop phrase 「再来一轮，」',
     );
   });
 

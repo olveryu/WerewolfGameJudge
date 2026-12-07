@@ -4,11 +4,13 @@ import {
   UNDERCOVER_BLANK_WIN_TOTAL_SURVIVORS,
   UNDERCOVER_MAX_PLAYERS,
   UNDERCOVER_MIN_PLAYERS,
+  UNDERCOVER_ROLES,
   UNDERCOVER_TIERS,
 } from '@game-judge/game-engine/games/undercover/public';
 
 import undercoverArt from '@/assets/game-art/undercover.webp';
 import { defineGameRules } from '@/components/GameRules';
+import { formatChineseCount } from '@/utils/formatChineseNumeral';
 import { formatRange } from '@/utils/formatRange';
 
 import { getRolePortrait } from './assets/roleAvatars';
@@ -75,7 +77,7 @@ export const UNDERCOVER_RULES = defineGameRules({
   },
   sections: [
     {
-      title: '三个身份',
+      title: `${formatChineseCount(UNDERCOVER_ROLES.length)}个身份`,
       items: [
         {
           icon: 'people-outline',

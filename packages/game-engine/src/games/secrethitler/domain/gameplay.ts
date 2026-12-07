@@ -15,8 +15,15 @@ import { getHumanSeatMap } from '../../../platform/room/seating';
 import { decideSettleCountdownArm } from '../../../platform/room/settleCountdown';
 import type { SecrethitlerCommand } from '../commands/types';
 import {
+  SECRETHITLER_ELECTION_FAILURE_LIMIT,
+  SECRETHITLER_FASCIST_POLICIES_TO_WIN,
+  SECRETHITLER_HITLER_ELECTION_FASCIST_POLICIES,
   SECRETHITLER_HITLER_KNOWS_MAX_PLAYERS,
+  SECRETHITLER_LEGISLATIVE_HAND_SIZE,
+  SECRETHITLER_LIBERAL_POLICIES_TO_WIN,
   SECRETHITLER_MIN_PLAYERS,
+  SECRETHITLER_POLICY_PEEK_COUNT,
+  SECRETHITLER_VETO_FASCIST_POLICIES,
   type SecrethitlerActionRecord,
   type SecrethitlerEndReason,
   type SecrethitlerGameplayPatch,
@@ -200,11 +207,11 @@ function finishGovernment(
     fascistPolicies,
     history,
   } satisfies Partial<SecrethitlerGameplayPatch>;
-  if (liberalPolicies === 5)
+  if (liberalPolicies === SECRETHITLER_LIBERAL_POLICIES_TO_WIN)
     return finishGame(state, 'liberal', 'liberalPolicies', context, [
       { type: 'secrethitler.gameplay.updated', patch: basePatch },
     ]);
-  if (fascistPolicies === 6)
+  if (fascistPolicies === SECRETHITLER_FASCIST_POLICIES_TO_WIN)
     return finishGame(state, 'fascist', 'fascistPolicies', context, [
       { type: 'secrethitler.gameplay.updated', patch: basePatch },
     ]);
@@ -218,7 +225,13 @@ function finishGovernment(
     let policyDeck = state.policyDeck;
     let policyDiscard = basePatch.policyDiscard ?? state.policyDiscard;
     if (power === 'policyPeek') {
-      const prepared = drawPolicies(state, 3, context.randomSeed, state.policyDeck, policyDiscard);
+      const prepared = drawPolicies(
+        state,
+        SECRETHITLER_POLICY_PEEK_COUNT,
+        context.randomSeed,
+        state.policyDeck,
+        policyDiscard,
+      );
       preview = prepared.hand;
       policyDeck = [...prepared.hand, ...prepared.deck];
       policyDiscard = prepared.discard;
@@ -283,11 +296,11 @@ function chaosPolicy(
     fascistPolicies,
     history: updatedHistory,
   } satisfies Partial<SecrethitlerGameplayPatch>;
-  if (liberalPolicies === 5)
+  if (liberalPolicies === SECRETHITLER_LIBERAL_POLICIES_TO_WIN)
     return finishGame(state, 'liberal', 'liberalPolicies', context, [
       { type: 'secrethitler.gameplay.updated', patch: basePatch },
     ]);
-  if (fascistPolicies === 6)
+  if (fascistPolicies === SECRETHITLER_FASCIST_POLICIES_TO_WIN)
     return finishGame(state, 'fascist', 'fascistPolicies', context, [
       { type: 'secrethitler.gameplay.updated', patch: basePatch },
     ]);
@@ -421,7 +434,7 @@ function settleVote(
   const history = { ...state.history, governments };
   if (!passed) {
     const tracker = state.electionTracker + 1;
-    if (tracker >= 3) {
+    if (tracker >= SECRETHITLER_ELECTION_FAILURE_LIMIT) {
       if (chaosPreview === null) throw new Error('Missing Secret Hitler chaos result');
       return chaosPolicy(state, context, state.phase.returnToSeat, chaosPreview, history);
     }
@@ -443,7 +456,10 @@ function settleVote(
     });
   }
 
-  if (state.identities[state.phase.chancellorSeat] === 'hitler' && state.fascistPolicies >= 3) {
+  if (
+    state.identities[state.phase.chancellorSeat] === 'hitler' &&
+    state.fascistPolicies >= SECRETHITLER_HITLER_ELECTION_FASCIST_POLICIES
+  ) {
     return finishGame(state, 'fascist', 'hitlerElected', context, [
       {
         type: 'secrethitler.gameplay.updated',
@@ -456,7 +472,7 @@ function settleVote(
       },
     ]);
   }
-  const draw = drawPolicies(state, 3, context.randomSeed);
+  const draw = drawPolicies(state, SECRETHITLER_LEGISLATIVE_HAND_SIZE, context.randomSeed);
   return patch({
     history,
     lastPresidentSeat: state.phase.presidentSeat,
@@ -493,7 +509,7 @@ function decideVoteExpiry(
       if (state.phase.kind === 'publicResult') return finishPublicResult(state, context);
       if (state.phase.kind !== 'voting') return reject(SECRETHITLER_REASONS.phase);
       const { passed } = tallySecrethitlerVotes(state.livingSeats, state.phase.votes);
-      const chaos = !passed && state.electionTracker === 2;
+      const chaos = !passed && state.electionTracker === SECRETHITLER_ELECTION_FAILURE_LIMIT - 1;
       return publicResult(
         state,
         context,
@@ -629,7 +645,7 @@ function decideChancellorResolve(
   const seat = checkSeat(state, context);
   if (seat !== state.phase.chancellorSeat) return reject(SECRETHITLER_REASONS.notLiving);
   if (command.action === 'veto') {
-    if (state.fascistPolicies < 5 || state.phase.vetoRejected)
+    if (state.fascistPolicies < SECRETHITLER_VETO_FASCIST_POLICIES || state.phase.vetoRejected)
       return reject(SECRETHITLER_REASONS.veto);
     return patch({
       phase: {
@@ -676,7 +692,7 @@ function decideVetoRespond(
   const president = requireCurrentPresident(state, context, state.phase.presidentSeat);
   if (typeof president !== 'number') return president;
   const chaosPreview =
-    command.approve && state.electionTracker === 2
+    command.approve && state.electionTracker === SECRETHITLER_ELECTION_FAILURE_LIMIT - 1
       ? peekChaosPolicy(state, context, [...state.policyDiscard, ...state.phase.hand])
       : null;
   return publicResult(state, context, null, command.approve, chaosPreview);
@@ -703,7 +719,7 @@ function resolveVeto(
   const electionTracker = state.electionTracker + 1;
   const history = state.history;
   const policyDiscard = [...state.policyDiscard, ...state.phase.hand];
-  if (electionTracker >= 3) {
+  if (electionTracker >= SECRETHITLER_ELECTION_FAILURE_LIMIT) {
     if (chaosPreview === null) throw new Error('Missing Secret Hitler chaos result');
     return chaosPolicy(
       state,

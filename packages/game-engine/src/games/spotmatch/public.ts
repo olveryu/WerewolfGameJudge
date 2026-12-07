@@ -6,7 +6,11 @@ export type {
   SpotmatchInternalCommand,
   SpotmatchPublicCommand,
 } from './commands/types';
-export { SPOTMATCH_CARD_TYPES, type SpotmatchCard } from './domain/cards';
+export {
+  SPOTMATCH_CARD_TYPES,
+  SPOTMATCH_SYMBOLS_PER_CARD,
+  type SpotmatchCard,
+} from './domain/cards';
 export {
   SPOTMATCH_REASONS,
   type SpotmatchDecision,

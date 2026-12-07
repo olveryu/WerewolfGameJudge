@@ -342,11 +342,7 @@ function RulesFlow({ intro, flow }: { readonly intro: string; readonly flow: Rul
                 </span>
                 <span className="game-rules-flow-title">{node.title}</span>
                 <span className="game-rules-flow-note">
-                  {node.note.map((phrase) => (
-                    <span key={phrase} className="game-rules-flow-phrase">
-                      {phrase}
-                    </span>
-                  ))}
+                  <FlowPhrases phrases={node.note} />
                 </span>
               </span>
             </li>
@@ -354,15 +350,23 @@ function RulesFlow({ intro, flow }: { readonly intro: string; readonly flow: Rul
         </ol>
         <p className="game-rules-flow-loop" data-loop-from={flow.loopFrom}>
           <IonIcon name="repeat-outline" className="game-rules-flow-loop-icon" aria-hidden />
-          {flow.loop.map((phrase) => (
-            <span key={phrase} className="game-rules-flow-phrase">
-              {phrase}
-            </span>
-          ))}
+          <FlowPhrases phrases={flow.loop} />
         </p>
       </div>
     </section>
   );
+}
+
+/**
+ * A stage note or the loop line, written as its phrases: each phrase is one unbreakable box, so the
+ * line wraps only between phrases. `defineGameRules` keeps the phrases unique, so a phrase is its key.
+ */
+function FlowPhrases({ phrases }: { readonly phrases: readonly string[] }) {
+  return phrases.map((phrase) => (
+    <span key={phrase} className="game-rules-flow-phrase">
+      {phrase}
+    </span>
+  ));
 }
 
 function PerspectiveArt({ art }: { readonly art: RulePerspective['art'] }) {

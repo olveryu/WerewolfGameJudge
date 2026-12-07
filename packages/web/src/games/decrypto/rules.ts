@@ -1,22 +1,30 @@
 /** 解码战规则数据，交给共享 `GameRules` 渲染（规则页与房间规则弹窗）。文案数字取自引擎常量。 */
 import {
+  DECRYPTO_CODE_LENGTH,
+  DECRYPTO_FIRST_INTERCEPT_ROUND,
+  DECRYPTO_KEYWORD_COUNT,
   DECRYPTO_MARK_LIMIT,
   DECRYPTO_MAX_PLAYERS,
   DECRYPTO_MAX_ROUNDS,
   DECRYPTO_MIN_PLAYERS,
+  DECRYPTO_TEAMS,
 } from '@game-judge/game-engine/games/decrypto/public';
 
 import decryptoArt from '@/assets/game-art/decrypto.webp';
 import { defineGameRules } from '@/components/GameRules';
+import { formatChineseCount, formatChineseNumeral } from '@/utils/formatChineseNumeral';
 import { formatRange } from '@/utils/formatRange';
 
 const PLAYER_RANGE = formatRange(DECRYPTO_MIN_PLAYERS, DECRYPTO_MAX_PLAYERS, '人');
+const TEAM_COUNT_TEXT = formatChineseCount(DECRYPTO_TEAMS.length);
+const KEYWORD_COUNT_TEXT = formatChineseCount(DECRYPTO_KEYWORD_COUNT);
+const CODE_LENGTH_TEXT = formatChineseCount(DECRYPTO_CODE_LENGTH);
 
 export const DECRYPTO_RULES = defineGameRules({
   gameType: 'decrypto',
   title: '解码战玩法',
   heading: '传递线索，破解对手密码',
-  intro: '两队各有四个秘密词。出题人用三条线索编码，队友破解自己的密码，同时尝试拦截对手。',
+  intro: `${TEAM_COUNT_TEXT}队各有${KEYWORD_COUNT_TEXT}个秘密词。出题人用${CODE_LENGTH_TEXT}条线索编码，队友破解自己的密码，同时尝试拦截对手。`,
   cover: decryptoArt,
   facts: [
     { label: '人数', value: PLAYER_RANGE },
@@ -25,9 +33,17 @@ export const DECRYPTO_RULES = defineGameRules({
   quickStart: {
     flow: {
       nodes: [
-        { icon: 'create-outline', title: '写线索', note: ['出题人', '写 3 条'] },
+        {
+          icon: 'create-outline',
+          title: '写线索',
+          note: ['出题人', `写 ${DECRYPTO_CODE_LENGTH} 条`],
+        },
         { icon: 'lock-closed-outline', title: '解码', note: ['猜本队', '密码'] },
-        { icon: 'locate-outline', title: '拦截', note: ['第 2 轮', '起'] },
+        {
+          icon: 'locate-outline',
+          title: '拦截',
+          note: [`第 ${DECRYPTO_FIRST_INTERCEPT_ROUND} 轮`, '起'],
+        },
         { icon: 'layers-outline', title: '揭晓', note: ['逐步', '亮对错'] },
       ],
       loopFrom: 0,
@@ -42,7 +58,7 @@ export const DECRYPTO_RULES = defineGameRules({
         title: '出题人',
         art: 'create-outline',
         rows: [
-          ['要做', '按密码写 3 条线索'],
+          ['要做', `按密码写 ${DECRYPTO_CODE_LENGTH} 条线索`],
           ['规则', '队友解码时不说话'],
         ],
       },
@@ -50,7 +66,7 @@ export const DECRYPTO_RULES = defineGameRules({
         title: '队友',
         art: 'people-outline',
         rows: [
-          ['要做', '猜本队密码，第 2 轮起拦截对手'],
+          ['要做', `猜本队密码，第 ${DECRYPTO_FIRST_INTERCEPT_ROUND} 轮起拦截对手`],
           ['规则', '每项全队只交一次'],
         ],
       },
@@ -68,13 +84,12 @@ export const DECRYPTO_RULES = defineGameRules({
         {
           icon: 'people-outline',
           title: '分队与词卡',
-          description: `${PLAYER_RANGE}分成两队；开始后确认队伍和每队出题人。系统给两队各分配四个秘密词。`,
+          description: `${PLAYER_RANGE}分成${TEAM_COUNT_TEXT}队；开始后确认队伍和每队出题人。系统给${TEAM_COUNT_TEXT}队各分配${KEYWORD_COUNT_TEXT}个秘密词。`,
         },
         {
           icon: 'play-outline',
           title: '编码与破解',
-          description:
-            '出题人按自己队伍的四个词和三位密码写三条线索；两队都写好后，线索同时公开。队友先猜本队密码，第二轮起再猜对手密码（拦截）。出题人不参与解码，这时也不能说话或提示。每项全队只交一次，谁先交算谁的。',
+          description: `出题人按自己队伍的${KEYWORD_COUNT_TEXT}个词和${CODE_LENGTH_TEXT}位密码写${CODE_LENGTH_TEXT}条线索；${TEAM_COUNT_TEXT}队都写好后，线索同时公开。队友先猜本队密码，第${formatChineseNumeral(DECRYPTO_FIRST_INTERCEPT_ROUND)}轮起再猜对手密码（拦截）。出题人不参与解码，这时也不能说话或提示。每项全队只交一次，谁先交算谁的。`,
         },
         {
           icon: 'layers-outline',
@@ -95,13 +110,12 @@ export const DECRYPTO_RULES = defineGameRules({
         {
           icon: 'help-circle-outline',
           title: '平分加赛',
-          description:
-            '分差相同则双方提交对手的四个词，由房主逐个判定；正确更多的一队获胜，仍相同则双方共同获胜。',
+          description: `分差相同则双方提交对手的${KEYWORD_COUNT_TEXT}个词，由房主逐个判定；正确更多的一队获胜，仍相同则双方共同获胜。`,
         },
       ],
     },
   ],
   notices: [
-    '线索应按顺序对应密码中的三个数字。请玩家自行遵守不能直接说出秘密词等桌游规则；应用只检查三条线索均非空。符合真人人数门槛的正常终局才计入奖励和战绩。',
+    `线索应按顺序对应密码中的${CODE_LENGTH_TEXT}个数字。请玩家自行遵守不能直接说出秘密词等桌游规则；应用只检查${CODE_LENGTH_TEXT}条线索均非空。符合真人人数门槛的正常终局才计入奖励和战绩。`,
   ],
 });

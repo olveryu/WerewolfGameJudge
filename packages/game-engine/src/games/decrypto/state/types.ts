@@ -22,6 +22,12 @@ export const DECRYPTO_REVEAL_INTERVAL_MS = 1400;
 export const DECRYPTO_ENCRYPTOR_MODES = ['rotating', 'fixed'] as const;
 export const DECRYPTO_TEAMS = ['blue', 'purple'] as const;
 export const DECRYPTO_CODES = [1, 2, 3, 4] as const;
+/** Numbers in a code; also the clues an encryptor writes and the numbers a guess names. */
+export const DECRYPTO_CODE_LENGTH: DecryptoCode['length'] = 3;
+/** Secret keywords per team, one for each code number. */
+export const DECRYPTO_KEYWORD_COUNT: DecryptoKeywords['length'] = DECRYPTO_CODES.length;
+/** The first round in which a team intercepts the opponent's code. */
+export const DECRYPTO_FIRST_INTERCEPT_ROUND = 2;
 
 export type DecryptoTeam = (typeof DECRYPTO_TEAMS)[number];
 export type DecryptoEncryptorMode = (typeof DECRYPTO_ENCRYPTOR_MODES)[number];

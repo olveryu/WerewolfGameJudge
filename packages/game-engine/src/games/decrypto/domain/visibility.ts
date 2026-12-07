@@ -3,6 +3,7 @@
 import { getBotDisplayName } from '../../../platform/room/getBotDisplayName';
 import { buildSeatIdentityView } from '../../../platform/room/seatIdentity';
 import {
+  DECRYPTO_TEAMS,
   type DecryptoGame,
   type DecryptoPhaseKind,
   type DecryptoState,
@@ -32,7 +33,7 @@ export function isDecryptoResultRevealed(
   team: DecryptoTeam,
   stage: 'code' | 'decode' | 'intercept',
 ): boolean {
-  const stagesPerTeam = game.round === 1 ? 2 : 3;
+  const stagesPerTeam = game.revealSequence.length / DECRYPTO_TEAMS.length;
   const start = team === 'blue' ? 0 : stagesPerTeam;
   const index = game.revealSequence.findIndex(
     (kind, position) => position >= start && position < start + stagesPerTeam && kind === stage,

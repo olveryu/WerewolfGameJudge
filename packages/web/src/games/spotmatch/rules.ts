@@ -4,6 +4,7 @@ import {
   SPOTMATCH_MAX_PLAYERS,
   SPOTMATCH_MIN_PLAYERS,
   SPOTMATCH_SUCCESS_PAUSE_MS,
+  SPOTMATCH_SYMBOLS_PER_CARD,
   SPOTMATCH_WRONG_LOCK_MS,
 } from '@game-judge/game-engine/games/spotmatch/public';
 import { GAME_COMPLETION_REWARDS } from '@game-judge/game-engine/product/rewards';
@@ -11,6 +12,7 @@ import { GAME_COMPLETION_REWARDS } from '@game-judge/game-engine/product/rewards
 import spotmatchArt from '@/assets/game-art/spotmatch.webp';
 import { defineGameRules } from '@/components/GameRules';
 import { GAME_PACK_REWARD_TEXT } from '@/features/gacha/packRewardCopy';
+import { formatChineseCount } from '@/utils/formatChineseNumeral';
 import { formatRange } from '@/utils/formatRange';
 
 const SUCCESS_PAUSE_SECONDS = SPOTMATCH_SUCCESS_PAUSE_MS / 1000;
@@ -68,7 +70,7 @@ export const SPOTMATCH_RULES = defineGameRules({
         {
           icon: 'play-outline',
           title: '两张牌都能点',
-          description: `每张牌恰有八个图案。出对后全桌显示绿色匹配与出牌者，暂停 ${SUCCESS_PAUSE_SECONDS} 秒后换牌：你的顶牌成为公共牌，剩余减一；其他人的手牌不变。`,
+          description: `每张牌恰有${formatChineseCount(SPOTMATCH_SYMBOLS_PER_CARD)}个图案。出对后全桌显示绿色匹配与出牌者，暂停 ${SUCCESS_PAUSE_SECONDS} 秒后换牌：你的顶牌成为公共牌，剩余减一；其他人的手牌不变。`,
         },
         {
           icon: 'hand-left-outline',

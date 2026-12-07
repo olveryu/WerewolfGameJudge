@@ -3,7 +3,10 @@
  * rules screen.
  */
 import {
+  SECRETHITLER_FASCIST_POLICIES_TO_WIN,
+  SECRETHITLER_HITLER_ELECTION_FASCIST_POLICIES,
   SECRETHITLER_HITLER_KNOWS_MAX_PLAYERS,
+  SECRETHITLER_LIBERAL_POLICIES_TO_WIN,
   SECRETHITLER_MAX_PLAYERS,
   SECRETHITLER_MIN_PLAYERS,
 } from '@game-judge/game-engine/games/secrethitler/public';
@@ -65,7 +68,7 @@ const SECRETHITLER_ROLE_SOURCES: readonly SecrethitlerRoleSource[] = [
     revealsFactionRow: false,
     guideDescription: '你只知道自己的身份。与其他玩家讨论并推理阵营，推动自由派政策或找出希特勒。',
     sections: {
-      winCondition: '施行 5 张自由派政策，或处决希特勒。',
+      winCondition: `施行 ${SECRETHITLER_LIBERAL_POLICIES_TO_WIN} 张自由派政策，或处决希特勒。`,
       firstNight: '只知道自己的身份，不会获知其他玩家的身份。',
     },
   },
@@ -76,7 +79,7 @@ const SECRETHITLER_ROLE_SOURCES: readonly SecrethitlerRoleSource[] = [
     revealsFactionRow: false,
     guideDescription: `你的目标是帮助法西斯获胜。${SECRETHITLER_SMALL_TABLE_TEXT}会与希特勒互认；${SECRETHITLER_LARGE_TABLE_TEXT}的普通法西斯彼此认识，也知道希特勒是谁。`,
     sections: {
-      winCondition: '施行 6 张法西斯政策，或让希特勒在法西斯政策达到 3 张后当选总理。',
+      winCondition: `施行 ${SECRETHITLER_FASCIST_POLICIES_TO_WIN} 张法西斯政策，或让希特勒在法西斯政策达到 ${SECRETHITLER_HITLER_ELECTION_FASCIST_POLICIES} 张后当选总理。`,
       firstNight: '互认范围由人数决定；应用会私下显示获准知道的法西斯阵营座位。',
     },
   },
@@ -87,7 +90,7 @@ const SECRETHITLER_ROLE_SOURCES: readonly SecrethitlerRoleSource[] = [
     revealsFactionRow: true,
     guideDescription: `你的目标与法西斯阵营一致。${SECRETHITLER_SMALL_TABLE_TEXT}会与普通法西斯互认；${SECRETHITLER_LARGE_TABLE_TEXT}不知道其他法西斯是谁。`,
     sections: {
-      winCondition: '施行 6 张法西斯政策，或在法西斯政策达到 3 张后当选总理。',
+      winCondition: `施行 ${SECRETHITLER_FASCIST_POLICIES_TO_WIN} 张法西斯政策，或在法西斯政策达到 ${SECRETHITLER_HITLER_ELECTION_FASCIST_POLICIES} 张后当选总理。`,
       firstNight: `${SECRETHITLER_SMALL_TABLE_TEXT}能识别普通法西斯；${SECRETHITLER_LARGE_TABLE_TEXT}不会获知其他法西斯玩家身份。`,
     },
   },

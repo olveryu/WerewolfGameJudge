@@ -4,6 +4,8 @@ import { reject, requireHost, resolveSystemActorEffectId } from '../../../platfo
 import { resolveActingSeat } from '../../../platform/room/actingSeat';
 import type { DecryptoCommand } from '../commands/types';
 import {
+  DECRYPTO_CODE_LENGTH,
+  DECRYPTO_KEYWORD_COUNT,
   DECRYPTO_REVEAL_INTERVAL_MS,
   DECRYPTO_TEAMS,
   type DecryptoClues,
@@ -28,7 +30,12 @@ import {
   scoreDecryptoRound,
   shiftDecryptoMarks,
 } from './ending';
-import { createDecryptoRound, nextDecryptoEncryptors, otherDecryptoTeam } from './rules';
+import {
+  createDecryptoRound,
+  isDecryptoInterceptRound,
+  nextDecryptoEncryptors,
+  otherDecryptoTeam,
+} from './rules';
 
 function currentTeam(
   state: DecryptoState,
@@ -54,7 +61,7 @@ function submitClues(
   if (game.encryptors?.[acting.team] !== acting.seat) return reject(DECRYPTO_REASONS.notEncryptor);
   if (game.clues[acting.team] !== null) return reject(DECRYPTO_REASONS.stale);
   if (
-    command.clues.length !== 3 ||
+    command.clues.length !== DECRYPTO_CODE_LENGTH ||
     command.clues.some((clue) => typeof clue !== 'string' || clue.trim().length === 0)
   )
     return reject(DECRYPTO_REASONS.invalidClues);
@@ -77,13 +84,13 @@ function submitClues(
 
 function validGuess(game: DecryptoGame, team: DecryptoTeam, kind: 'decode' | 'intercept'): boolean {
   if (kind === 'decode') return game.decoded[team] === null;
-  return game.round > 1 && game.intercepted[team] === null;
+  return isDecryptoInterceptRound(game.round) && game.intercepted[team] === null;
 }
 
 function revealSequence(round: number): readonly ('intercept' | 'decode' | 'code')[] {
-  return round === 1
-    ? ['decode', 'code', 'decode', 'code']
-    : ['intercept', 'decode', 'code', 'intercept', 'decode', 'code'];
+  return isDecryptoInterceptRound(round)
+    ? ['intercept', 'decode', 'code', 'intercept', 'decode', 'code']
+    : ['decode', 'code', 'decode', 'code'];
 }
 
 function scheduleReveal(
@@ -136,13 +143,15 @@ function submitGuess(
     return reject(DECRYPTO_REASONS.ineligibleDecoder);
   if (command.kind !== 'decode' && command.kind !== 'intercept')
     return reject(DECRYPTO_REASONS.invalidGuess);
-  if (command.kind === 'intercept' && game.round === 1)
+  if (command.kind === 'intercept' && !isDecryptoInterceptRound(game.round))
     return reject(DECRYPTO_REASONS.invalidGuess);
   if (!validGuess(game, acting.team, command.kind)) return reject(DECRYPTO_REASONS.duplicateGuess);
   if (
-    command.guess.length !== 3 ||
-    command.guess.some((value) => !Number.isSafeInteger(value) || value < 1 || value > 4) ||
-    new Set(command.guess).size !== 3
+    command.guess.length !== DECRYPTO_CODE_LENGTH ||
+    command.guess.some(
+      (value) => !Number.isSafeInteger(value) || value < 1 || value > DECRYPTO_KEYWORD_COUNT,
+    ) ||
+    new Set(command.guess).size !== DECRYPTO_CODE_LENGTH
   )
     return reject(DECRYPTO_REASONS.invalidGuess);
   const guess: DecryptoCode = [command.guess[0], command.guess[1], command.guess[2]];
@@ -156,7 +165,8 @@ function submitGuess(
   };
   const ready = DECRYPTO_TEAMS.every(
     (team) =>
-      updated.decoded[team] !== null && (updated.round === 1 || updated.intercepted[team] !== null),
+      updated.decoded[team] !== null &&
+      (!isDecryptoInterceptRound(updated.round) || updated.intercepted[team] !== null),
   );
   return ready
     ? beginReveal(state, updated, context.nowMs)
@@ -179,7 +189,9 @@ function buildHistory(game: DecryptoGame): DecryptoHistory {
       code: game.codes[team],
       clues,
       decode: decoded,
-      intercept: game.round === 1 ? null : game.intercepted[otherDecryptoTeam(team)],
+      intercept: isDecryptoInterceptRound(game.round)
+        ? game.intercepted[otherDecryptoTeam(team)]
+        : null,
     };
     history[team] = [...history[team], entry];
   }
@@ -231,7 +243,7 @@ function advanceReveal(
       ? commitDecrypto([{ type: 'decrypto.game.updated', game: finished }])
       : commitDecrypto([{ type: 'decrypto.game.ended', game: finished }]);
   }
-  const perTeam = game.round === 1 ? 2 : 3;
+  const perTeam = game.revealSequence.length / DECRYPTO_TEAMS.length;
   const team = nextIndex < perTeam ? 'blue' : 'purple';
   const revealAt = context.nowMs + DECRYPTO_REVEAL_INTERVAL_MS;
   const updated: DecryptoGame = {
@@ -292,7 +304,7 @@ function submitTiebreak(
     return reject(DECRYPTO_REASONS.duplicateTiebreak);
   const guesses = command.guesses;
   if (
-    guesses.length !== 4 ||
+    guesses.length !== DECRYPTO_KEYWORD_COUNT ||
     guesses.some((word) => typeof word !== 'string' || word.trim().length === 0)
   )
     return reject(DECRYPTO_REASONS.wordsInvalid);

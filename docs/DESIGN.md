@@ -396,12 +396,14 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
   load with the game id), drawn by `GameRules`: a 快速上手 tab (goal, the four-stage loop, identity
   cards) and a 完整规则 tab, plus 本局 for a room's live configuration; the route page
   (`createRulesGuideScreen`) shows the cover, the room dialog does not. A game without rounds or a
-  winner (the toolbox) has no 快速上手. Numbers in rules copy come from engine constants. A loop
-  stage's note is written as its phrases, each at most four CJK characters wide, which
+  winner (the toolbox) has no 快速上手. Numbers in rules copy come from engine constants, written
+  as Chinese numerals through `formatChineseNumeral` / `formatChineseCount` where the sentence
+  needs them. A loop stage's note is written as its phrases, each at most four CJK characters wide, which
   `defineGameRules` checks; the note line is at least that wide in CSS (one value, set from
   `FLOW_PHRASE_MAX_EM`), so a stage cell down to a 360px viewport wraps only between phrases. A
   stage title is at most three characters (`FLOW_TITLE_MAX_EM`, checked the same way) and stays on
-  one line.
+  one line. The loop line under the stages is written as phrases the same way and wraps only
+  between them; it spans the stages it repeats, so it has no width cap.
 - **Density.** A dense workspace sets `--density: compact` on its root (the admin console does;
   `tokens.css` declares the default `regular`). Button, IconButton, Tabs/SegmentedChoice,
   TextField and Chip answer through `@container style(--density: compact)`: keys md 36px, sm 32px,
