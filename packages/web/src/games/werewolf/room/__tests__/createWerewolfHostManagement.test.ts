@@ -726,17 +726,11 @@ describe('createWerewolfHostManagement', () => {
         });
         expect(roomKeyState(action)).not.toHaveProperty('onPress');
       }
-      const view = resolveHostTaskView(model, TEST_ROOM_SCOPE);
-      if (view === null) {
-        throw new Error(`Expected a host task during ${roomStatus} audio`);
-      }
+      expect(resolveHostTaskView(model, TEST_ROOM_SCOPE)).not.toBeNull();
       expect(roomKeyState(hostTaskAction(model))).toMatchObject({
         kind: 'blocked',
         reason: '语音播报中，请稍候',
       });
-      for (const step of view.steps ?? []) {
-        expect(step.press).toBeUndefined();
-      }
       expect(onGrantReviewAccess).not.toHaveBeenCalled();
       expect(onLastNightInfo).not.toHaveBeenCalled();
     },
@@ -763,13 +757,7 @@ describe('createWerewolfHostManagement', () => {
       });
       expect(roomKeyState(action)).not.toHaveProperty('onPress');
     }
-    const view = resolveHostTaskView(model, TEST_ROOM_SCOPE);
-    if (view === null) {
-      throw new Error('Expected a host task view during Day audio');
-    }
-    for (const step of view.steps ?? []) {
-      expect(step.press).toBeUndefined();
-    }
+    expect(resolveHostTaskView(model, TEST_ROOM_SCOPE)).not.toBeNull();
   });
 
   it('draws the in-flight sheriff key busy and holds the other one', () => {
@@ -881,7 +869,6 @@ describe('createWerewolfHostManagement', () => {
     assertRoomKeyKind(grantAction, 'ready');
     pressRoomKey(grantAction);
     expect(onGrantReviewAccess).toHaveBeenCalledTimes(1);
-    expect(view.steps).toBeNull();
   });
 
   it('leaves the closing step all secondary: grant then restart, both available', () => {
@@ -912,7 +899,6 @@ describe('createWerewolfHostManagement', () => {
       expect(roomKeyState(action).kind).toBe('ready');
       expect(roomKeyState(action)).toHaveProperty('onPress');
     }
-    expect(view.steps).toBeNull();
   });
 
   it('locks all post-game moves during audio playback', () => {
@@ -931,9 +917,6 @@ describe('createWerewolfHostManagement', () => {
     for (const action of hostMoveActions(view.body)) {
       expect(roomKeyState(action)).toMatchObject({ kind: 'blocked', reason: '语音播报中，请稍候' });
       expect(roomKeyState(action)).not.toHaveProperty('onPress');
-    }
-    for (const step of view.steps ?? []) {
-      expect(step.press).toBeUndefined();
     }
   });
 

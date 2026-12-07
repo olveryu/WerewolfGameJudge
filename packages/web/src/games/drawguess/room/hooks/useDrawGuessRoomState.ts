@@ -106,7 +106,6 @@ export function useDrawGuessRoomState({
     viewer,
     roomId: room.roomId,
     roomCode: room.roomCode,
-    onOpened: null,
   });
   // 机器人接管：房主随时可接管；失去房主身份或座位不再是机器人时由共享守卫释放。
   const bots = useBotTakeover({

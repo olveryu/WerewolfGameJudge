@@ -45,7 +45,6 @@ const ZONE: RoomActionZoneModel = {
       portrait: null,
       message: null,
       note: null,
-      steps: null,
       keys: [
         {
           id: 'player:use-antidote',

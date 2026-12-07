@@ -76,8 +76,6 @@ export interface RoomZoneSection {
   /** The host task's message; a player's guidance stays in the status bar. */
   readonly message: string | null;
   readonly note: string | null;
-  /** Progress of a multi-step host flow. */
-  readonly steps: RoomHostTaskView['steps'];
   readonly keys: readonly RoomZoneKey[];
 }
 
@@ -331,7 +329,6 @@ function buildPlayerSection(input: RoomActionZoneInput): RoomZoneSection | null 
     portrait: input.step === null ? null : input.step.portrait,
     message: null,
     note: null,
-    steps: null,
     keys: allKeys,
   };
 }
@@ -415,7 +412,6 @@ function buildHostSection(input: RoomActionZoneInput): RoomZoneSection | null {
     portrait: null,
     message,
     note: task?.note ?? null,
-    steps: task?.steps ?? null,
     keys: entries.map(({ action, role }) => toZoneKey(hostZoneKeyId(action.key), action, role)),
   };
 }

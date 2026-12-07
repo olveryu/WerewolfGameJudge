@@ -82,6 +82,20 @@ jobs:
       - name: Format check
         run: pnpm run format
 
+  # Local links and images in every tracked Markdown file; scope and exclusions live in
+  # lychee.toml. External URLs are not checked, so the job depends only on the repository.
+  links:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Check Markdown links and images
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --config lychee.toml .
+
   # Root contracts and script tests + game-engine and web Vitest suites, sharded across 2
   # runners (mirrors the test-api-worker sharding below). As its own job it
   # runs in parallel with quality and lint.
@@ -903,34 +917,16 @@ jobs:
     name: ci-gate
     runs-on: ubuntu-latest
     if: always()
-    needs: [quality, lint, test-root, test-api-worker, catalogues, e2e, e2e-visual]
+    needs: [quality, lint, links, test-root, test-api-worker, catalogues, e2e, e2e-visual]
     steps:
       - name: Assert every required job succeeded
+        # Reads every job in `needs`, so the list above is the only place that names them.
         env:
-          QUALITY_RESULT: ${{ needs.quality.result }}
-          LINT_RESULT: ${{ needs.lint.result }}
-          TEST_ROOT_RESULT: ${{ needs.test-root.result }}
-          TEST_API_WORKER_RESULT: ${{ needs.test-api-worker.result }}
-          CATALOGUES_RESULT: ${{ needs.catalogues.result }}
-          E2E_RESULT: ${{ needs.e2e.result }}
-          E2E_VISUAL_RESULT: ${{ needs.e2e-visual.result }}
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          failed=0
-          for pair in \
-            "quality=$QUALITY_RESULT" \
-            "lint=$LINT_RESULT" \
-            "test-root=$TEST_ROOT_RESULT" \
-            "test-api-worker=$TEST_API_WORKER_RESULT" \
-            "catalogues=$CATALOGUES_RESULT" \
-            "e2e=$E2E_RESULT" \
-            "e2e-visual=$E2E_VISUAL_RESULT"; do
-            echo "$pair"
-            if [ "${pair#*=}" != "success" ]; then
-              failed=1
-            fi
-          done
-          if [ "$failed" -ne 0 ]; then
+          jq -r 'to_entries[] | "\(.key)=\(.value.result)"' <<<"$NEEDS"
+          jq -e 'length > 0 and all(.[]; .result == "success")' <<<"$NEEDS" >/dev/null || {
             echo "::error::ci-gate: at least one required job did not succeed"
             exit 1
-          fi
+          }
           echo "ci-gate: all required jobs succeeded"

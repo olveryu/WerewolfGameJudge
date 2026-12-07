@@ -9,8 +9,8 @@
  * to the room (`roomInvariantError`).
  */
 
-import type { RoomHostAction, RoomKeyPress, RoomPlayerStanding } from './RoomAction';
-import type { RoomHostManagementModel, RoomHostTaskStep } from './RoomHostManagement';
+import type { RoomHostAction, RoomPlayerStanding } from './RoomAction';
+import type { RoomHostManagementModel } from './RoomHostManagement';
 import { roomInvariantError, type RoomInvariantScope } from './roomInvariant';
 
 export type RoomHostTaskBody =
@@ -29,13 +29,6 @@ export type RoomHostTaskBody =
     };
 
 export interface RoomHostTaskView {
-  readonly steps:
-    | readonly (RoomHostTaskStep & {
-        /** The referenced action's press, drawn against the room's group; absent when not pressable. */
-        readonly press?: RoomKeyPress;
-        readonly testID?: string;
-      })[]
-    | null;
   readonly body: RoomHostTaskBody;
   readonly note: string | null;
 }
@@ -108,29 +101,6 @@ export function resolveHostTaskView(
   if (task === null) return null;
   const actionIndex = index ?? indexActions(model, scope);
 
-  const steps =
-    task.steps === undefined
-      ? null
-      : task.steps.map((step) => {
-          if (step.actionKey === undefined) return step;
-          const action = requireAction(actionIndex, step.actionKey, 'step', scope);
-          return action.press.kind !== 'blocked' && step.state !== 'upcoming'
-            ? {
-                ...step,
-                press: action.press,
-                ...(action.testID === undefined ? {} : { testID: action.testID }),
-              }
-            : step;
-        });
-  if (steps !== null && steps.filter((step) => step.state === 'current').length > 1) {
-    throw roomInvariantError(
-      'Host task declares more than one current step',
-      scope,
-      'host-task-current-steps',
-      steps.filter((step) => step.state === 'current').map((step) => step.key),
-    );
-  }
-
   const note = task.note ?? null;
 
   switch (task.kind) {
@@ -154,7 +124,6 @@ export function resolveHostTaskView(
         );
       }
       return {
-        steps,
         note,
         body: {
           kind: 'moves',
@@ -167,7 +136,6 @@ export function resolveHostTaskView(
     }
     case 'message':
       return {
-        steps,
         note,
         body: {
           kind: 'message',

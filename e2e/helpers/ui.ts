@@ -48,12 +48,12 @@ type HealthProbeResult = {
  *
  * Probes `/` (the actual navigation target) to verify the server can serve the app.
  * With static file serve on CI, this responds instantly if up.
- * With Metro dev server locally, this triggers bundle compilation — ensuring
+ * With the Vite dev server locally, this triggers module compilation — ensuring
  * the probe only reports "ready" when page.goto will also succeed.
  *
  * @param page - Playwright Page (uses page.request for consistent network stack)
  * @param baseURL - Base URL to probe
- * @param timeoutMs - Timeout for the probe (60s to cover Metro first-compile locally)
+ * @param timeoutMs - Timeout for the probe (60s to cover the Vite dev server first-compile locally)
  */
 async function probeServerHealth(
   page: Page,

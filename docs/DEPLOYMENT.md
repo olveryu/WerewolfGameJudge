@@ -153,7 +153,7 @@ pnpm exec wrangler secret list --config wrangler.toml
 `.github/workflows/ci.yml` runs on pushes to `main`, pull requests targeting `main`, and manual dispatches.
 
 ```text
-quality + lint + test-root + test-api-worker + e2e
+quality + lint + links + test-root + test-api-worker + catalogues + e2e + e2e-visual
 └── ci-gate (all required jobs must succeed)
 	├── deploy-api-worker (main only)
 	│   └── deploy-frontend (main only; waits for API deployment and the published assets)
@@ -171,11 +171,14 @@ E2E uses local Wrangler/D1 and a local web build. It validates the commit indepe
 
 - `quality`: `turbo run build typecheck knip` checks generated types, root/Worker TypeScript (including Worker tests), `game-engine` build and Knip; followed by agent adapter drift.
 - `lint`: ESLint, Stylelint and Prettier.
+- `links`: lychee checks repository-local links, images and heading anchors in every Markdown file outside `docs/archive/` (`lychee.toml`); external URLs are not checked.
 - `test-root`: root (contracts and script tests), game-engine and web Vitest suites.
 - `test-api-worker`: Worker integration tests, after `quality` and `lint`; runs in parallel with `test-root` rather than behind it (independent suites, both enforced by `ci-gate`).
+- `catalogues`: generates the player-flow catalogue candidates and their differences from the reviewed baselines (`docs/catalogues/README.md`).
 - `e2e`: Playwright shards using the `build-web` artifact, independently of unit-test completion.
+- `e2e-visual`: the screenshot gate (`e2e/visual`).
 
-`ci-gate` waits for all five required jobs and fails if any failed, was cancelled or was skipped. Production deployments depend on this aggregate gate rather than a separate subset of checks.
+`ci-gate` waits for every job in its `needs` list and fails if any failed, was cancelled or was skipped. Production deployments depend on this aggregate gate rather than a separate subset of checks.
 
 A newer push to the same pull request cancels its run in flight (`concurrency` grouped by PR number, `cancel-in-progress: true`). Pushes to `main` and manual dispatches are grouped by `run_id`, so each gets a group of its own: main runs never queue behind one another and are never cancelled, and every main commit keeps its own `ci-gate` verdict. Jobs and steps that must run after a failure use `!cancelled()` rather than `always()`, so a superseded run stops at once; only `ci-gate` keeps `always()` (a skipped required check would report success), so the superseded run still needs a runner for that one short job, and when runners are busy the new run waits until it has run. Re-run only the latest run of a pull request: re-running an older one joins the same group and cancels the newer run.
 

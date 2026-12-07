@@ -23,7 +23,7 @@
 
 ## Scope
 
-本项目是一个 React Native (Expo) 跨平台应用，使用 Cloudflare Workers + Durable Objects + D1 作为后端。
+本项目是一个 React Web 应用（运行在浏览器和微信小程序 web-view 中），使用 Cloudflare Workers + Durable Objects + D1 + R2 作为后端。
 
 安全相关的关注点：
 

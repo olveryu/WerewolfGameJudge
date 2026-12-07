@@ -613,8 +613,6 @@ export function confirmAction(input: {
   readonly tone?: 'default' | 'danger';
   readonly confirmText?: string;
   readonly onConfirm: () => void | Promise<void>;
-  readonly onCancel?: () => void;
-  readonly onShown?: (generation: number | null) => void;
 }): void;
 ```
 

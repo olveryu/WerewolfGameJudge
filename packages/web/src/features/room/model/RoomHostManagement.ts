@@ -9,18 +9,7 @@
 
 import type { RoomHostAction, RoomPlayerStanding } from './RoomAction';
 
-/** One step of a multi-step host flow rendered on the task card. */
-export interface RoomHostTaskStep {
-  readonly key: string;
-  readonly label: string;
-  readonly state: 'complete' | 'current' | 'upcoming';
-  /** A completed step may be revisited through this sheet action. */
-  readonly actionKey?: string;
-}
-
 interface RoomHostTaskBase {
-  /** Multi-step flow progress; omitted for a single step. At most one `current`. */
-  readonly steps?: readonly RoomHostTaskStep[];
   /** Reminder rendered under the task. */
   readonly note?: string;
 }

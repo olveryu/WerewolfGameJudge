@@ -112,7 +112,6 @@ describe('useSeatPicking', () => {
 interface RoomPickingProps {
   readonly projection: readonly number[];
   readonly onSelectionChange?: (nextSelection: readonly number[]) => void | Promise<boolean>;
-  readonly onMirrorChange?: (mirror: readonly number[] | null) => void;
   readonly active?: boolean;
   readonly anchorKey?: string | null;
 }
@@ -130,7 +129,6 @@ function renderRoomPicking(initialProps: RoomPickingProps) {
           kind: 'room',
           selection: props.projection,
           onSelectionChange: props.onSelectionChange ?? (() => undefined),
-          onMirrorChange: props.onMirrorChange,
         },
       }),
     { initialProps },
@@ -244,16 +242,5 @@ describe('useSeatPicking room mirror', () => {
     expect(result.current.selection).toEqual([2]);
     rerender({ projection: [], anchorKey: 'round-2', active: true });
     expect(result.current.selection).toEqual([]);
-  });
-
-  it('notifies the mirror observer when the mirror is set and when it clears', () => {
-    const onMirrorChange = vi.fn();
-    const { result, rerender } = renderRoomPicking({ projection: [], onMirrorChange });
-    act(() => {
-      result.current.handleSeatTap(1);
-    });
-    expect(onMirrorChange).toHaveBeenCalledWith([1]);
-    rerender({ projection: [1], onMirrorChange });
-    expect(onMirrorChange).toHaveBeenLastCalledWith(null);
   });
 });

@@ -171,7 +171,6 @@ export function useAvalonRoomState(
     viewer,
     roomId: room.roomId,
     roomCode: room.roomCode,
-    onOpened: null,
   });
   const isLobby = state.phase.kind === 'lobby';
   const [rolePreviewId, setRolePreviewId] = useState<AvalonRoleId | null>(null);

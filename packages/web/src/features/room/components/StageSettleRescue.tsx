@@ -33,8 +33,6 @@ interface StageSettleRescueProps {
   readonly retryKey: SubmitKey;
   /** Per-game sentence shown once the countdown reaches zero. */
   readonly waitingLabel: string;
-  readonly retryLabel?: string;
-  readonly waitingForHostLabel?: string;
 }
 
 /** Renders the waiting sentence at zero and the host retry once the settle is overdue. */
@@ -44,8 +42,6 @@ export function StageSettleRescue({
   isHost,
   retryKey,
   waitingLabel,
-  retryLabel = '重新推进',
-  waitingForHostLabel = '等待房主处理',
 }: StageSettleRescueProps) {
   if (remainingSeconds === null || remainingSeconds > 0) return null;
   return (
@@ -60,10 +56,10 @@ export function StageSettleRescue({
             data-testid={TESTIDS.stageSettleRescueRetryButton}
           >
             <IconRefreshOutline aria-hidden />
-            {retryLabel}
+            重新推进
           </Button>
         ) : (
-          <p className="stage-settle-rescue-hint">{waitingForHostLabel}</p>
+          <p className="stage-settle-rescue-hint">等待房主处理</p>
         ))}
     </div>
   );

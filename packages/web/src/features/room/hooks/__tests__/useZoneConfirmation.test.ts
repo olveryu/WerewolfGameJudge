@@ -13,9 +13,8 @@ function confirmSubmit(interaction: RoomZoneInteraction | null): SubmitKey {
 }
 
 describe('useZoneConfirmation', () => {
-  it('holds one question, submits it with its actionKey on confirm and reports cancel', async () => {
+  it('holds one question, submits it with its actionKey on confirm and drops it on cancel', async () => {
     const confirm = vi.fn().mockResolvedValue(true);
-    const cancel = vi.fn();
     const { result } = renderHook(() => useZoneConfirmation('round-1'));
     expect(result.current.interaction).toBeNull();
     act(() => {
@@ -25,7 +24,6 @@ describe('useZoneConfirmation', () => {
         confirmLabel: '确认放逐',
         actionKey: 'exile',
         onConfirm: confirm,
-        onCancel: cancel,
       });
     });
     expect(result.current.interaction).toMatchObject({
@@ -50,13 +48,12 @@ describe('useZoneConfirmation', () => {
         confirmLabel: '确认放逐',
         actionKey: 'exile',
         onConfirm: confirm,
-        onCancel: cancel,
       });
     });
+    expect(result.current.interaction).not.toBeNull();
     act(() => {
       if (result.current.interaction?.kind === 'confirm') result.current.interaction.onCancel();
     });
-    expect(cancel).toHaveBeenCalledOnce();
     expect(result.current.interaction).toBeNull();
   });
 

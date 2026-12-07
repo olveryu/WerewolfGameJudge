@@ -177,7 +177,6 @@ function UndercoverRoomContent(
                 playerCount={state.config.numberOfPlayers}
                 settings={settings}
                 testId="undercover-room"
-                guide={null}
               >
                 {board}
               </RoomGameSummary>

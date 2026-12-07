@@ -19,7 +19,7 @@ import type {
   RoomHostAction,
   RoomKeyPress,
 } from './RoomAction';
-import type { RoomHostMove, RoomHostTask, RoomHostTaskStep } from './RoomHostManagement';
+import type { RoomHostMove, RoomHostTask } from './RoomHostManagement';
 
 /** The game's own reason a key cannot be pressed now (seats not full, not all viewed). */
 interface ActionAvailability {
@@ -371,7 +371,6 @@ export const HOST_ACTION_KEYS = {
 } as const;
 
 interface HostTaskExtras {
-  readonly steps?: readonly RoomHostTaskStep[];
   readonly note?: string;
 }
 

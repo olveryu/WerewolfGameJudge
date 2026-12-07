@@ -130,7 +130,6 @@ export function useDecryptoRoomState(
     viewer,
     roomId: room.roomId,
     roomCode: room.roomCode,
-    onOpened: null,
   });
   const capabilities: RoomCapabilities = {
     ...setupCapabilities,

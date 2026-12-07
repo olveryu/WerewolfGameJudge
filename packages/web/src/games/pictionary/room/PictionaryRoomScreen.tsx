@@ -94,7 +94,7 @@ function PictionaryRoomContent({ entryController, ...props }: PictionaryRoomCont
               kind: 'seats',
               contextHeader: null,
               afterSeatBoard: null,
-              beforeSeatBoard: <PictionaryRoomSummary config={config} guide={null} />,
+              beforeSeatBoard: <PictionaryRoomSummary config={config} />,
             }
           : screen.stageHud !== null
             ? { kind: 'stage', hud: screen.stageHud, element: stage }

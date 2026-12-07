@@ -274,7 +274,7 @@ export class PictionaryRoomPage extends RoomPage {
     await expect(this.page.getByTestId(TESTIDS.pictionaryDrawingSubmitButton)).toBeEnabled();
   }
 
-  /** Exercise each drawing operation against the real Skia canvas. */
+  /** Exercise each drawing operation against the real drawing canvas. */
   async exerciseDrawingTools(step: number, totalSteps: number): Promise<void> {
     const stage = await this.waitForRelayStep(step, totalSteps);
     await this.drawStroke(0);

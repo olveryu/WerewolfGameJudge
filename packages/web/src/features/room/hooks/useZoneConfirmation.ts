@@ -22,7 +22,6 @@ export interface ZoneConfirmationRequest {
    * submission already presented, `toastAndRethrow`) keeps the question for a retry.
    */
   readonly onConfirm: (actionKey: string) => Promise<unknown>;
-  readonly onCancel?: () => void;
 }
 
 interface PendingConfirmation {
@@ -76,10 +75,7 @@ export function useZoneConfirmation(anchorKey: string): {
       tone: request.tone ?? 'default',
       confirmLabel: request.confirmLabel,
       confirmKey: { submit: confirmKey },
-      onCancel: () => {
-        setPending(null);
-        request.onCancel?.();
-      },
+      onCancel: clear,
     },
   };
 }

@@ -10,9 +10,8 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { IonIcon } from '@/components/icons/IonIcon';
-import { type KeyGroup, useKeyGroupContext, useSubmitKey } from '@/components/keyGroup';
+import { useKeyGroupContext, useSubmitKey } from '@/components/keyGroup';
 import { KeyLook } from '@/components/keyPress';
-import { Pressable } from '@/components/Pressable';
 import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
 import {
   ACTION_UNAVAILABLE_FALLBACK_REASON,
@@ -205,48 +204,6 @@ function ZoneHead({
   );
 }
 
-type ZoneHostStep = NonNullable<RoomZoneSection['steps']>[number];
-
-/** A host flow step: pressable when it references a ready action (read from the room's group). */
-function ZoneHostStepKey({
-  step,
-  commands,
-}: {
-  readonly step: ZoneHostStep;
-  readonly commands: KeyGroup;
-}) {
-  const state = step.press === undefined ? null : resolveRoomKeyState(commands, step.press);
-  return (
-    <Pressable
-      data-testid={step.testID}
-      disabled={state?.kind !== 'ready'}
-      onClick={state?.kind === 'ready' ? state.onPress : undefined}
-    >
-      <span className="room-zone-step" data-state={step.state}>
-        {step.label}
-      </span>
-    </Pressable>
-  );
-}
-
-function ZoneHostSteps({ steps }: { readonly steps: NonNullable<RoomZoneSection['steps']> }) {
-  const commands = useKeyGroupContext('RoomActionZone');
-  return (
-    <ol className="room-zone-steps">
-      {steps.map((step, index) => (
-        <li className="room-zone-step-item" key={step.key}>
-          {index > 0 && (
-            <span className="room-zone-step-separator" aria-hidden>
-              →
-            </span>
-          )}
-          <ZoneHostStepKey step={step} commands={commands} />
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 function ZoneSection({
   section,
   heading,
@@ -268,7 +225,6 @@ function ZoneSection({
         {heading !== null && <p className="room-zone-kicker">{heading}</p>}
         {section.title !== null && <h2 className="room-zone-title">{section.title}</h2>}
       </ZoneHead>
-      {section.steps !== null && <ZoneHostSteps steps={section.steps} />}
       {section.message !== null && <p className="room-zone-message">{section.message}</p>}
       {section.note !== null && <p className="room-zone-hint">{section.note}</p>}
       {seatHint !== null && <p className="room-zone-hint">{seatHint}</p>}

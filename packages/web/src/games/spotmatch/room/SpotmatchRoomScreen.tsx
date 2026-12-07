@@ -131,7 +131,6 @@ function SpotmatchRoomContent(
                   title="一眼成对"
                   playerCount={config.numberOfPlayers}
                   settings={settings}
-                  guide={null}
                 />
               ),
             }

@@ -51,8 +51,6 @@ export interface UseRoomReviewInput<TState> {
   readonly viewer: RoomViewer;
   readonly roomId: string;
   readonly roomCode: string;
-  /** Fired when the dialog opens, after the game's confirmation; null when the game tracks nothing. */
-  readonly onOpened: (() => void) | null;
 }
 
 export interface RoomReviewController {
@@ -136,7 +134,7 @@ function resolveShareControls(input: {
 }
 
 export function useRoomReview<TState>(input: UseRoomReviewInput<TState>): RoomReviewController {
-  const { contribution, state, viewer, roomId, roomCode, onOpened } = input;
+  const { contribution, state, viewer, roomId, roomCode } = input;
   const { userId, isHost, seat } = viewer;
   const availability = useMemo(() => {
     const resolved = contribution.resolve({ state, viewer: { userId, isHost, seat }, roomCode });
@@ -194,9 +192,8 @@ export function useRoomReview<TState>(input: UseRoomReviewInput<TState>): RoomRe
       const targetKey = pageKey ?? firstPage.key;
       pageIndexOf(openedDocument, targetKey);
       setOpenState({ roundKey: openedDocument.roundKey, pageKey: targetKey });
-      if (onOpened !== null) onOpened();
     },
-    [availability, onOpened],
+    [availability],
   );
 
   const shareAll = useCallback(() => {

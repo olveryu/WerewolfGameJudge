@@ -120,7 +120,6 @@ function DecryptoRoomContent(
                       value: config.encryptorMode === 'rotating' ? '随机轮换' : '固定出题',
                     },
                   ]}
-                  guide={{ label: '查看玩法', onPress: openGuide }}
                 />
               ),
             }

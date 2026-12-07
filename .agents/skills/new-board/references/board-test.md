@@ -9,21 +9,22 @@ through the harness in
 `packages/web/src/games/werewolf/room/__tests__/harness/`
 (`createWerewolfRoomMock` writes the real `GameState` for one night
 step; `recordAlerts(harness)` records every alert the room publishes;
-`tapSeat` / `pressText` click through userEvent) and drives the
+`tapSeat` / `click` press through userEvent) and drives the
 board's dialogs: action prompt, wolf vote and empty vote, witch
 save/poison/no-kill, confirm triggers, skips and seat confirms.
 
 `boardDialogCoverage.ts` in the harness owns `BOARD_TEST_FILE_MAP`
 (board name → file), the fail-fast preset count in `getAll12PBoards`,
-and the role → required dialog types (`ROLE_UI_DIALOG_REQUIREMENTS`;
-a new role's dialogs are declared there). The contract
+and the role → required dialog types (`ROLE_REQUIRED_UI_DIALOG_TYPES`,
+read through `getRequiredUiDialogTypes`; no contract enforces it). The contract
 `packages/web/src/games/werewolf/room/__tests__/contracts/boardUICoverage.contract.test.ts`
-fails unless every preset has its mapped file, each file records
-alerts through the harness, mounts the room, interacts for real and
-lists every required type in one literal `harness.assertCoverage([...])`;
-nightmare boards must also drive blocked → `actionRejected` with
-`BLOCKED_UI_DEFAULTS`, and wolf-robot boards must press through the
-hunter gate with `assertNoLoop`.
+fails unless every preset has its mapped file and each file runs
+`collectBoardNightScenarios('<board name>')` through
+`it.each(scenarios)` with `await assertBoardNightScenario(scenario)`,
+covers `'wolfKill'` in an `expect.arrayContaining([...])`, and uses no
+`.skip`/`.only` and no `vi.mock`/`vi.doMock` of `@/utils/alert`.
+Boards with role-specific flows (nightmare, wolf robot) also carry
+their own cases; follow the existing board file for that role.
 
 ## Night-1 engine scenarios
 

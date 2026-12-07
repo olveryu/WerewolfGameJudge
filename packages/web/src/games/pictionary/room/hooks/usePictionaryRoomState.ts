@@ -148,7 +148,6 @@ export function usePictionaryRoomState({
     viewer,
     roomId: room.roomId,
     roomCode: room.roomCode,
-    onOpened: null,
   });
   const gameDetails = useGameProfileDetails(profile.selection, '你画我猜接龙战绩', '本游戏局数');
 

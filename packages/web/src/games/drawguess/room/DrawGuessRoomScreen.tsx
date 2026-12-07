@@ -160,7 +160,6 @@ function DrawGuessRoomContent({ entryController, ...props }: DrawGuessRoomConten
                   title="你画我猜"
                   playerCount={config.numberOfPlayers}
                   settings={settings}
-                  guide={null}
                 />
               ),
             }

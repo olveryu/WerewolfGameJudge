@@ -102,7 +102,6 @@ function StoryRelayRoomContent(
                   title="轮流讲故事"
                   playerCount={config.numberOfPlayers}
                   settings={settings}
-                  guide={null}
                 />
               ),
             }
