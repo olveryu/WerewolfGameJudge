@@ -471,7 +471,10 @@ Every press on a page is drawn by the shared key family; the page never restarts
   key components and is a program error, logged with scope and key and thrown. A form binds its
   submission with `formSubmission(group, key)` (`keys.form(key)` in a page): `onSubmit` goes on the
   `<form>` and its `type="submit"` key carries the same `submit`. A gesture surface that is not a
-  key (the room title's long press) reads `group.running()` and calls `pressSubmitKey` itself.
+  key calls `pressSubmitKey` itself: the room title's long press (after reading
+  `group.running()`), the WeChat entry's automatic attempt in its mount effect
+  (`WechatLoginEntry`), and the decrypto encryptor select, which submits on change inside a
+  `DraftFieldset` that freezes it while the room group runs (`DecryptoTeamSetup`).
 - **A draft freezes with its work.** The fields a submit key sends sit in `DraftFieldset` (a
   `<fieldset disabled>` named by its visually hidden `<legend>`), which reads the group from
   context and freezes while the group runs, or only while one of `submittedBy` runs when only some
@@ -483,13 +486,15 @@ Every press on a page is drawn by the shared key family; the page never restarts
   A text field the room's dice count or a pictionary answer edits stays focusable read-only
   (`readOnly`, from `holds('any')`) while its command runs: freezing it closes the phone keyboard.
 - **A dialog that waits for its work declares it.** `DecisionDialog` and `PanelDialog` take
-  `heldBy` (a `GroupHold`): while the enclosing group holds it, the panel has no close key, the
-  backdrop and Escape do nothing and the dismiss key is held, so the dialog stays to show the
-  answer of the request it sent (`'any'`, or the keys whose work belongs to it: a user's grant).
-  Without `heldBy` its close never waits. The dialogs that declare it are the ones that already
-  could not be left mid-request on main: the room pick list, the seat confirmation, the room,
-  werewolf and toolbox settings, the game rules, the admin user grant, the word-submission action
-  and the agent edit and detail panels.
+  `heldBy` (a `GroupHold`): while the enclosing group holds it, the close key stays visible and
+  draws held (dimmed, natively disabled: the look table's held), the backdrop and Escape do
+  nothing and the dismiss key is held, so the dialog stays to show the answer of the request it
+  sent (`'any'`, or the keys whose work belongs to it: a user's grant). A close key is always
+  visible on a dialog that has one (Modern Web Guidance `platform-controls-dismiss-dialog`); while
+  held it waits like any other key of the group. Without `heldBy` its close never waits. The
+  dialogs that declare it are the ones that already could not be left mid-request on main: the
+  room pick list, the seat confirmation, the room, werewolf and toolbox settings, the game rules,
+  the admin user grant, the word-submission action and the agent edit and detail panels.
 - **The group read outside a key, registered.** Besides keys, `DraftFieldset` and dialogs, these
   read a group, each for its reason: the room seat board dims while a room command runs
   (`RoomSeatBoard`), the step seats freeze as the step answer's draft (`useStepInteraction`), the
@@ -499,23 +504,48 @@ Every press on a page is drawn by the shared key family; the page never restarts
   gacha pool tabs lock while a pack opens (`GachaPage`), the maintenance and admin login keys read
   正在检查… / 正在验证… while the page's own read runs (`heldBy`), and admin `CursorPager` projects
   its query transition. A new reader is registered here with its reason.
-- **Room commands outside the room group, registered.** Three room commands do not run in the
-  room's group, each for its reason:
-  - The drawguess guess: its send key is in the composer's own group (`useKeyGroup('猜词')`): a
-    guess is sent unrecorded (`durable: false`) with its own 2-second throttle, and a throttled
-    transport answer is told as a notice (猜得太快了), which the room submission cannot present (it
-    presents every transport failure as an error, `RoomCommandSubmitOptions.onRejection` reaches
-    decisions only). Its input stays editable while a guess is sent (freezing it closes the phone
-    keyboard); its send key is busy.
-  - Taking or moving a seat: the request is the seat controller's own single flight
-    (`useRoomSeatController`, through the roster's seat commands, not the room submission), as on
-    main. Its confirmation dialog has its own group (`useKeyGroup('入座确认')`) that draws 确定 busy
-    and keeps the dialog open (`heldBy`); the seat board dims from the controller's
-    `seatConfirmation.isSubmitting` in the shell model. While a seat request runs the room's submit
-    keys are not held, but the modal confirmation covers them. Moving seat requests into the room
-    submission is a separate change.
-  - The pictionary auto-submission at a deadline: a stage effect, not a key, dispatching through
-    the session directly (`usePictionaryAutoSubmission`), as on main.
+- **Room commands outside the room group, registered.** A room command sent through the room
+  submission (`useRoomCommandSubmission`, by a room key or by stage work such as a night step)
+  runs in the room's group. Every room command sent around it, as of this change, is listed
+  below, each with its reason; each was sent around it on main as well. They are found with
+  `grep -rniE "(session|link)\.dispatch\(" packages/web/src --include=*.ts --include=*.tsx`
+  (excluding tests): every hit other than the room submission's own (`useReadyRoomSession`) and the
+  seat-command contexts (`useRoomSeatCommands`: 移出, 离座, 清空座位 and 填充机器人 run through the
+  room submission; taking or moving a seat is below) is one of these. A new one is registered here
+  with its reason.
+  - Sent by a key or a dialog, in that page's own group or flight:
+    - The drawguess guess (`DrawGuessRoomScreen`): its send key is in the composer's own group
+      (`useKeyGroup('猜词')`): a guess is sent unrecorded (`durable: false`) with its own 2-second
+      throttle, and a throttled transport answer is told as a notice (猜得太快了), which the room
+      submission cannot present (it presents every transport failure as an error,
+      `RoomCommandSubmitOptions.onRejection` reaches decisions only). Its input stays editable
+      while a guess is sent (freezing it closes the phone keyboard); its send key is busy.
+    - Taking or moving a seat: the request is the seat controller's own single flight
+      (`useRoomSeatController`, through the roster's seat commands). Its confirmation dialog has
+      its own group (`useKeyGroup('入座确认')`) that draws 确定 busy and keeps the dialog open
+      (`heldBy`); the seat board dims from the controller's `seatConfirmation.isSubmitting` in the
+      shell model. While a seat request runs the room's submit keys are not held, but the modal
+      confirmation covers them. Moving seat requests into the room submission is a separate
+      change.
+    - The settings saves: room settings (`useGameConfigScreenState`, `useKeyGroup('房间设置')`),
+      toolbox settings (`ToolboxConfigScreen`, `useKeyGroup('房间设置')`), the werewolf board
+      (`useConfigScreenState`, `useKeyGroup('板子配置')`) and the game rules
+      (`useGameRulesSubmission`, `useKeyGroup('游戏规则')`). Each is a modal panel over the room
+      that waits for its save (`heldBy`).
+    - The account pages' room writes (routes of their own, outside the room screen), through the
+      active room's link (`LinkRoomAccountCapability`): the profile sync after a save
+      (`syncActiveRoomProfile`, from the appearance page's `useKeyGroup('形象')` keys and the
+      account page's `useKeyGroup('账户')` keys) and leaving the seat before switching accounts
+      (the account page's 切换账号).
+    - The drawguess canvas (`useDrawGuessStrokeSync`): strokes from the drawing gesture and the
+      drawing toolbar's undo and clear are sent optimistically and never wait (the canvas shows
+      them at once; a failure is presented).
+  - Sent by a stage effect, not a key:
+    - The room audio acknowledgement (`useRoomAudioOrchestration`), when a narration batch ends.
+    - The drawguess drawing upload reservation (`DrawGuessRoomScreen`), while the drawer has no
+      reservation yet.
+    - The pictionary auto-submission at a deadline (`usePictionaryAutoSubmission`).
+    - The story relay auto-submission at a deadline (`useStoryRelayAutoSubmission`).
 - An alert's key (`AlertKey`, `showAlert` / `confirmAction` / `showPrompt`) is synchronous by type
   and closes the alert at once, so no alert holds a request (`no-misused-promises` rejects an async
   answer); an alert that confirms a submit key is that key's `ask`. A room's in-zone question

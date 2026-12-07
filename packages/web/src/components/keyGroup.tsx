@@ -7,9 +7,10 @@
  * batches every ongoing Transition together (react.dev useTransition, Caveats), so one group's
  * long work (an assistant answer) would keep every other group busy, and delay any other
  * Transition, until it ends. Which groups exist: each page's `useKeyGroup` (its own requests), the
- * room's command submission (`useRoomCommandSubmission`, every room command, including ones no key
- * started), and admin `CursorPager` (a query transition), which projects through the same look
- * table.
+ * room's command submission (`useRoomCommandSubmission`: the room commands sent through it, by a
+ * key or by stage work; the room commands sent around it, by a key or by a stage effect, are
+ * registered in docs/DESIGN.md「按键」), and admin `CursorPager` (a query transition), which projects
+ * through the same look table.
  *
  * Submit keys read their group from `KeyGroupProvider` (`useSubmitKey`, used by every key
  * component's `submit` prop), the way `useFormStatus` reads its form: no layer hands a key an
@@ -171,8 +172,11 @@ function startLogged(scope: string, submit: SubmitKey): Promise<void> {
 
 /**
  * Presses `submit` in `group`: the one entry to a submit key's work. Key components press through
- * it (`useSubmitKey`); a gesture surface that is not a key (the room title's long press) calls it
- * directly, after reading `group.running()`.
+ * it (`useSubmitKey`); a surface that is not a key calls it directly: the room title's long press
+ * (after reading `group.running()`), the WeChat entry's automatic attempt in its mount effect
+ * (`WechatLoginEntry`, once per launch by `beginAutomaticWechatLoginAttempt`), and the decrypto
+ * encryptor select, which submits on change and sits in a `DraftFieldset` that freezes it while
+ * the room group runs (`DecryptoTeamSetup`).
  */
 export function pressSubmitKey(group: KeyGroup, submit: SubmitKey): void {
   const running = group.running();
