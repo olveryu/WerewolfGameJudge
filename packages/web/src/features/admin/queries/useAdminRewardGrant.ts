@@ -28,15 +28,18 @@ type GrantState =
   | { kind: 'unresolved'; input: AdminRewardInput }
   | { kind: 'success'; grant: AdminRewardGrant };
 
+/** The form a recipient's details open with. */
+const DRAFT_DEFAULTS = { packType: 'golden', count: '100', reason: '' } as const;
+
 /** Own one recipient's form, persisted retry, and authoritative reward query. */
 export function useAdminRewardGrant(userId: string) {
   const [state, setState] = useState<GrantState>(() => {
     const input = readAdminRewardOperation(userId);
     return input === null ? { kind: 'draft' } : { kind: 'unresolved', input };
   });
-  const [packType, setPackType] = useState<AdminRewardInput['packType']>('golden');
-  const [count, setCount] = useState('100');
-  const [reason, setReason] = useState('');
+  const [packType, setPackType] = useState<AdminRewardInput['packType']>(DRAFT_DEFAULTS.packType);
+  const [count, setCount] = useState<string>(DRAFT_DEFAULTS.count);
+  const [reason, setReason] = useState<string>(DRAFT_DEFAULTS.reason);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isSubmittingRef = useRef(false);
@@ -111,6 +114,16 @@ export function useAdminRewardGrant(userId: string) {
 
   return {
     state,
+    /**
+     * Closing the details loses a grant being written or reviewed; an unresolved grant is kept
+     * (`adminRewardOperationStore`) and a finished one is done.
+     */
+    hasUnsavedGrant:
+      state.kind === 'review' ||
+      (state.kind === 'draft' &&
+        (packType !== DRAFT_DEFAULTS.packType ||
+          count !== DRAFT_DEFAULTS.count ||
+          reason !== DRAFT_DEFAULTS.reason)),
     packType,
     setPackType,
     count,

@@ -21,6 +21,7 @@ import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { packBadgeText } from '@/components/packBadgeCount';
+import { useDeclareUnsavedChanges } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Spinner } from '@/components/Spinner';
@@ -211,6 +212,11 @@ function ChangePasswordForm({ onDone }: { onDone: () => void }) {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // In the room's user settings panel, a password being typed keeps the panel from closing unasked.
+  useDeclareUnsavedChanges('修改密码', {
+    isDirty: oldPassword !== '' || newPassword !== '' || confirmPassword !== '',
+    isSubmitting: changePassword.isPending,
+  });
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();

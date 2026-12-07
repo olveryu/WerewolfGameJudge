@@ -6,7 +6,7 @@
  * `--radius-card` …; the raw scale (`--radius-12` …) is read by this stylesheet alone, which the
  * Stylelint config enforces and the last case pins.
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import stylelint from 'stylelint';
@@ -211,18 +211,49 @@ describe('theme tokens', () => {
     },
   );
 
-  it("lifts the bottom sheet off the edge at one breakpoint, the drawing panel's", () => {
+  it('lifts every sheet off the bottom edge at one breakpoint, owned by sheetSize.ts', async () => {
     const read = (file: string) => readFileSync(join(REPO_ROOT, file), 'utf8');
-    const widths = (css: string) =>
-      [...css.matchAll(/@media[^{]*\(min-width:\s*(\d+)px\)/g)].map((match) => Number(match[1]));
+    // The placement is resolved in JS by isSheetDocked; no stylesheet of the sheet shell keeps a
+    // copy, in the prefix syntax or the range syntax (Media Queries Level 4).
+    const rule = 'media-feature-name-disallowed-list';
+    for (const file of [
+      'packages/web/src/components/AppDialog.css',
+      'packages/web/src/components/BottomSheet.css',
+      'packages/web/src/components/PanelDialog.css',
+      'packages/web/src/components/PickerSheet.css',
+    ]) {
+      expect(await rulesBrokenBy(file, read(file)), file).not.toContain(rule);
+      // One stylesheet, one query per line: each width query is flagged on its own line and the
+      // reduced-motion query (the last line) is not.
+      const queries = [
+        '(min-width: 600px)',
+        '(max-width: 599px)',
+        '(width >= 600px)',
+        '(600px <= width)',
+        '(400px < width < 600px)',
+        '(max-device-width: 599px)',
+        '(prefers-reduced-motion: reduce)',
+      ];
+      const code = queries.map((query) => `@media ${query} {\n}\n`).join('');
+      const { results } = await stylelint.lint({
+        code,
+        codeFilename: join(REPO_ROOT, file),
+        configFile: join(REPO_ROOT, 'stylelint.config.mjs'),
+      });
+      const flagged = results
+        .flatMap((result) => result.warnings)
+        .filter((warning) => warning.rule === rule)
+        .map((warning) => queries[(warning.line - 1) / 2]);
+      expect(flagged, file).toEqual(queries.slice(0, -1));
+    }
+    // One measure and one comparison: everything else asks isSheetDocked with useViewportWidth.
+    const src = join(REPO_ROOT, 'packages/web/src');
+    const readers = readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .filter((file) => /\.tsx?$/.test(file) && !/(^|\/)__tests__\/|\.test\.tsx?$/.test(file))
+      .filter((file) => readFileSync(join(src, file), 'utf8').includes('SHEET_DOCK_MAX_VIEWPORT'));
+    expect(readers).toEqual(['components/sheetSize.ts']);
     const toolbar = read('packages/web/src/features/drawing/components/DrawingToolbar.tsx');
-    const breakpoint = Number(/const COLOR_SHEET_BREAKPOINT = (\d+);/.exec(toolbar)?.[1]);
-    expect(breakpoint).toBe(600);
-    expect(new Set(widths(read('packages/web/src/components/AppDialog.css')))).toEqual(
-      new Set([breakpoint]),
-    );
-    expect(new Set(widths(read('packages/web/src/components/BottomSheet.css')))).toEqual(
-      new Set([breakpoint]),
-    );
+    expect(toolbar).toContain('isSheetDocked(viewportWidth)');
+    expect(toolbar).not.toContain('innerWidth');
   });
 });
