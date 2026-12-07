@@ -3,6 +3,8 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach } from 'vitest';
 
+import { settleUnmountedWork } from './settleUnmountedWork';
+
 // jsdom does not fetch or decode images.
 HTMLImageElement.prototype.decode = async () => {};
 
@@ -65,9 +67,10 @@ function findRoomWithStackedStatusBars(): Element | undefined {
   );
 }
 
-afterEach(() => {
+afterEach(async () => {
   const stackedRoom = findRoomWithStackedStatusBars();
   cleanup();
+  await settleUnmountedWork();
   if (stackedRoom !== undefined) {
     throw new Error('A room rendered more than one status bar above the seat board');
   }
