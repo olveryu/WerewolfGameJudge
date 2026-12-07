@@ -102,17 +102,18 @@ export interface GameRulesDoc {
   readonly notices: readonly string[];
 }
 
-/** Where the rules are read: their own page (with the cover) or a room's dialog (without). */
+/** Where the rules are read: their own page (with the cover) or a room's panel (without). */
 export type GameRulesPlacement = 'page' | 'room';
 
 /**
  * The widest a flow note phrase may be, in caption ems. The note line is at least this wide
  * (GameRules.css `.game-rules-flow-note`, given it as `--game-rules-phrase-max`), so a phrase within
  * it never breaks; in a cell narrower than the line, the line takes the cell's tight side paddings.
- * The narrowest cell is the room's rules dialog at a 360px viewport, 49.5px (four cells share what
- * 30px less of the viewport leaves; 57px at 390px on the e2e/visual baseline
- * werewolf-room-rules-quickstart), which holds four 12px CJK characters (48px) inside it
- * (werewolf-room-rules-quickstart-360).
+ * Below 600px a room's rules panel is a sheet that spans the viewport, so the narrowest cell is that
+ * sheet at a 360px viewport: 56px on the e2e/visual baseline werewolf-room-rules-quickstart-360
+ * (63px at 390px on werewolf-room-rules-quickstart; 66px on the rules page at 390px,
+ * secrethitler-rules-quickstart). Inside the node's side paddings (2 × --space-tight, 8px) that
+ * leaves 48px, which holds four 12px CJK characters.
  */
 const FLOW_PHRASE_MAX_EM = 4;
 /**
