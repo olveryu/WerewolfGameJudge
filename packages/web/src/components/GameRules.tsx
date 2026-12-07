@@ -347,7 +347,7 @@ function RulesFlow({ intro, flow }: { readonly intro: string; readonly flow: Rul
           ))}
         </ol>
         <p className="game-rules-flow-loop" data-loop-from={flow.loopFrom}>
-          <IonIcon name="repeat-outline" aria-hidden />
+          <IonIcon name="repeat-outline" className="game-rules-flow-loop-icon" aria-hidden />
           {flow.loop}
         </p>
       </div>

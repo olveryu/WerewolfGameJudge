@@ -159,11 +159,10 @@
   display: inline-block;
 }
 
+/* The icon runs in the text, so a wrapped note balances its lines and centres them in the box:
+   balancing does not shrink a box, so a flex item holding the text would keep its full width and
+   push the shorter lines off centre. */
 .game-rules-flow-loop {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-tight);
   grid-column: 1 / -1;
   margin: 0;
   padding: var(--space-tight) var(--space-small);
@@ -174,6 +173,13 @@
   font-size: var(--font-caption);
   line-height: var(--line-caption);
   font-weight: var(--weight-medium);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.game-rules-flow-loop-icon {
+  margin-inline-end: var(--space-tight);
+  vertical-align: -0.125em;
 }
 
 .game-rules-tab {

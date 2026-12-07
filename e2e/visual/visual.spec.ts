@@ -874,11 +874,11 @@ appTest.describe('Visual — folds at their call sites', () => {
     const summary = card.getByTestId(TESTIDS.disclosureSummary);
     await expect(summary).toContainText('各身份胜率');
     await page.mouse.move(0, 0);
-    await expectPage(page, 'avalon-stats-folded');
+    await expectPage(page, 'avalon-stats-folded', { avatars: true });
     await summary.click();
     await expect.poll(() => isFoldOpen(summary)).toBe(true);
     await page.mouse.move(0, 0);
-    await expectPage(page, 'avalon-stats-opened');
+    await expectPage(page, 'avalon-stats-opened', { avatars: true });
   });
 
   appTest('avalon record, a rejected proposal folded and opened', async ({ app }) => {
@@ -978,6 +978,28 @@ appTest.describe('Visual — rules, foldable width', () => {
   });
 });
 
+/** The twelve-seat werewolf room's rules sheet, open on its own tab (本局). */
+async function openWerewolfRoomRules(page: Page): Promise<void> {
+  await enterWerewolfNightFixtureRoom(page, werewolfTwelveSeatNightFixture());
+  await new RoomPage(page).clickRoomAction(TESTIDS.roomEncyclopediaButton);
+  await expect(page.getByTestId(TESTIDS.gameRulesTab('room'))).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+}
+
+/**
+ * The open werewolf rules sheet's 快速上手 tab with its loop scrolled into the sheet's body, shot
+ * at the viewport the page was opened with (a describe's `viewport`, never a resize).
+ */
+async function expectWerewolfRulesQuickstart(page: Page, name: string): Promise<void> {
+  const playTab = page.getByTestId(TESTIDS.gameRulesTab('play'));
+  await playTab.click();
+  await expect(playTab).toHaveAttribute('aria-selected', 'true');
+  await page.getByTestId(TESTIDS.gameRulesFlow).scrollIntoViewIfNeeded();
+  await expectPage(page, name, { avatars: true });
+}
+
 /**
  * The rules loop's narrowest cell (GameRules.tsx FLOW_PHRASE_MAX_EM): the room's rules sheet at a
  * 360px viewport, where four-character note phrases stay whole. The page opens at that width:
@@ -989,15 +1011,8 @@ appTest.describe('Visual — rules, narrowest cell', () => {
 
   appTest('werewolf room rules, 快速上手 at 360px', async ({ app }) => {
     const { page } = app;
-    await enterWerewolfNightFixtureRoom(page, werewolfTwelveSeatNightFixture());
-    await new RoomPage(page).clickRoomAction(TESTIDS.roomEncyclopediaButton);
-    await page.getByTestId(TESTIDS.gameRulesTab('play')).click();
-    await expect(page.getByTestId(TESTIDS.gameRulesTab('play'))).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-    await page.getByTestId(TESTIDS.gameRulesFlow).scrollIntoViewIfNeeded();
-    await expectPage(page, 'werewolf-room-rules-quickstart-360', { avatars: true });
+    await openWerewolfRoomRules(page);
+    await expectWerewolfRulesQuickstart(page, 'werewolf-room-rules-quickstart-360');
   });
 });
 
@@ -1010,18 +1025,9 @@ appTest.describe('Visual — rules, narrowest cell', () => {
 appTest.describe('Visual — rules', () => {
   appTest('werewolf room rules, 本局 and 快速上手', async ({ app }) => {
     const { page } = app;
-    await enterWerewolfNightFixtureRoom(page, werewolfTwelveSeatNightFixture());
-    await new RoomPage(page).clickRoomAction(TESTIDS.roomEncyclopediaButton);
-    const roomTab = page.getByTestId(TESTIDS.gameRulesTab('room'));
-    await expect(roomTab).toHaveAttribute('aria-selected', 'true');
+    await openWerewolfRoomRules(page);
     await expectPage(page, 'werewolf-room-rules-room', { avatars: true });
-    await page.getByTestId(TESTIDS.gameRulesTab('play')).click();
-    await expect(page.getByTestId(TESTIDS.gameRulesTab('play'))).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-    await page.getByTestId(TESTIDS.gameRulesFlow).scrollIntoViewIfNeeded();
-    await expectPage(page, 'werewolf-room-rules-quickstart', { avatars: true });
+    await expectWerewolfRulesQuickstart(page, 'werewolf-room-rules-quickstart');
   });
 
   appTest('avalon room rules', async ({ app }) => {

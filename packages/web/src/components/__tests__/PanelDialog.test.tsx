@@ -1139,9 +1139,10 @@ describe('a panel never opens over a panel', () => {
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(await screen.findByRole('heading', { name: '狼王守卫 · 攻略' })).toBeVisible();
     expect(screen.getByRole('button', { name: '返回' })).toBeInTheDocument();
-    // The test ID lands on the subpage section, which holds its heading and content.
+    // The test ID lands on the subpage section itself: the region its heading labels.
     const subpage = screen.getByTestId(STRATEGY_TEST_ID);
-    expect(subpage).toContainElement(screen.getByRole('heading', { name: '狼王守卫 · 攻略' }));
+    expect(screen.getByRole('region', { name: '狼王守卫 · 攻略' })).toBe(subpage);
+    expect(subpage.tagName).toBe('SECTION');
     expect(subpage).toHaveTextContent('攻略内容');
     rerender(
       <PanelDialog
