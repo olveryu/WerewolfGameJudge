@@ -21,6 +21,9 @@ import { z } from 'zod';
 
 const repositoryRoot = process.cwd();
 const devEmail = 'dev@test.local';
+// Each dev run starts several Node processes; a test runs the dev command at most twice.
+const devRunTimeoutMs = 10_000;
+const devTestTimeoutMs = 2 * devRunTimeoutMs;
 
 function createFixture() {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'game-judge-local-dev-')));
@@ -47,18 +50,16 @@ fs.appendFileSync(process.env.CALL_LOG, JSON.stringify({
 }) + '\\n');
 if (command === process.env.FAILING_SCRIPT) process.exit(7);
 if (args[0] !== 'run') {
-  process.on('SIGTERM', () => process.exit(0));
-  if (process.env.FAILING_SERVER) {
-    setInterval(() => {
-      const calls = fs.readFileSync(process.env.CALL_LOG, 'utf8').trim().split('\\n').map(JSON.parse);
-      if (command === process.env.FAILING_SERVER &&
-          calls.some(call => call.command === 'worker') && calls.some(call => call.command === 'web')) {
-        process.exit(7);
-      }
-    }, 20);
-  } else {
-    setTimeout(() => process.exit(0), 500);
-  }
+  // One server exits only after both have recorded their start; the runner then stops the other one.
+  const exitingServer = process.env.FAILING_SERVER || 'worker';
+  const exitCode = process.env.FAILING_SERVER ? 7 : 0;
+  setInterval(() => {
+    const calls = fs.readFileSync(process.env.CALL_LOG, 'utf8').trim().split('\\n').map(JSON.parse);
+    if (command === exitingServer &&
+        calls.some(call => call.command === 'worker') && calls.some(call => call.command === 'web')) {
+      process.exit(exitCode);
+    }
+  }, 20);
 }
 `,
     { mode: 0o755 },
@@ -75,7 +76,7 @@ function runDevFixture(root: string, environment: Record<string, string> = {}) {
   const result = spawnSync('sh', ['-c', packageJson.scripts.dev], {
     cwd: root,
     encoding: 'utf8',
-    timeout: 10_000,
+    timeout: devRunTimeoutMs,
     env: {
       ...process.env,
       JWT_SECRET: undefined,
@@ -100,7 +101,18 @@ function runDevFixture(root: string, environment: Record<string, string> = {}) {
         })
         .parse(JSON.parse(line)),
     );
-  return { result, calls };
+  const report = [
+    `dev exited with status ${result.status}, signal ${result.signal}${result.error ? `, error ${result.error.message}` : ''}`,
+    `stdout:\n${result.stdout}`,
+    `stderr:\n${result.stderr}`,
+    `calls:\n${calls.map((call) => `${call.command} pid ${call.pid}`).join('\n')}`,
+  ].join('\n');
+  return { result, calls, report };
+}
+
+/** Asserts the dev command's exit status and shows its output when the status differs. */
+function expectDevExit(run: ReturnType<typeof runDevFixture>, status: number) {
+  expect(run.result.status, run.report).toBe(status);
 }
 
 it.each(['', 'db:migrate:local', 'db:seed:local'])(
@@ -108,7 +120,8 @@ it.each(['', 'db:migrate:local', 'db:seed:local'])(
   (failingScript) => {
     const root = createDevFixture();
     try {
-      const { result, calls } = runDevFixture(root, { FAILING_SCRIPT: failingScript });
+      const run = runDevFixture(root, { FAILING_SCRIPT: failingScript });
+      const { result, calls } = run;
       const expected = ['db:migrate:local', 'db:seed:local'];
       const failureIndex = expected.indexOf(failingScript);
       expect(calls.slice(0, 2).map((call) => call.command)).toEqual(
@@ -123,7 +136,7 @@ it.each(['', 'db:migrate:local', 'db:seed:local'])(
       for (const call of calls.filter((call) => call.command.startsWith('db:'))) {
         expect(call.cwd).toBe(path.join(root, 'packages/api-worker'));
       }
-      expect(result.status).toBe(failingScript ? 1 : 0);
+      expectDevExit(run, failingScript ? 1 : 0);
       if (failingScript) {
         expect(result.stderr).toContain(`failed at ${failingScript}; servers were not started`);
       }
@@ -131,6 +144,7 @@ it.each(['', 'db:migrate:local', 'db:seed:local'])(
       rmSync(root, { recursive: true, force: true });
     }
   },
+  devTestTimeoutMs,
 );
 
 async function occupyPortUnlessAlreadyInUse(port: number, host: string) {
@@ -144,44 +158,49 @@ async function occupyPortUnlessAlreadyInUse(port: number, host: string) {
   });
 }
 
-it('skips occupied ports, matches the Vite API URL and reuses the generated auth key', async () => {
-  const listeners = await Promise.all([
-    occupyPortUnlessAlreadyInUse(8787, '127.0.0.1'),
-    occupyPortUnlessAlreadyInUse(5173, '::1'),
-    occupyPortUnlessAlreadyInUse(5174, '::1'),
-    occupyPortUnlessAlreadyInUse(9229, '127.0.0.1'),
-  ]);
-  const root = createDevFixture();
-  try {
-    const { result, calls } = runDevFixture(root);
-    expect(result.status).toBe(0);
-    const worker = calls.find((call) => call.command === 'worker');
-    const web = calls.find((call) => call.command === 'web');
-    if (!worker || !web) throw new Error('Both development servers must have started');
-    const workerPort = Number(worker.args[worker.args.indexOf('--port') + 1]);
-    const webPort = Number(web.args[web.args.indexOf('--port') + 1]);
-    const inspectorPort = Number(worker.args[worker.args.indexOf('--inspector-port') + 1]);
-    expect(workerPort).toBeGreaterThan(0);
-    expect(workerPort).not.toBe(8787);
-    expect(worker.args[worker.args.indexOf('--ip') + 1]).toBe('127.0.0.1');
-    expect(webPort).toBeGreaterThan(5174);
-    expect(inspectorPort).toBeGreaterThan(9229);
-    expect(web.apiUrl).toBe(`http://127.0.0.1:${workerPort}`);
-    expect(web.args).toContain('--strictPort');
-    const envPath = path.join(root, 'packages/api-worker/.env.local');
-    const firstEnvironment = readFileSync(envPath, 'utf8');
-    const key = parseEnv(firstEnvironment).JWT_SECRET;
-    expect(key).toMatch(/^[a-f0-9]{64}$/);
-    expect(result.stdout).not.toContain(key);
-    expect(runDevFixture(root).result.status).toBe(0);
-    expect(readFileSync(envPath, 'utf8')).toBe(firstEnvironment);
-  } finally {
-    for (const server of listeners) {
-      if (server) await new Promise<void>((resolve) => server.close(() => resolve()));
+it(
+  'skips occupied ports, matches the Vite API URL and reuses the generated auth key',
+  async () => {
+    const listeners = await Promise.all([
+      occupyPortUnlessAlreadyInUse(8787, '127.0.0.1'),
+      occupyPortUnlessAlreadyInUse(5173, '::1'),
+      occupyPortUnlessAlreadyInUse(5174, '::1'),
+      occupyPortUnlessAlreadyInUse(9229, '127.0.0.1'),
+    ]);
+    const root = createDevFixture();
+    try {
+      const run = runDevFixture(root);
+      expectDevExit(run, 0);
+      const { result, calls } = run;
+      const worker = calls.find((call) => call.command === 'worker');
+      const web = calls.find((call) => call.command === 'web');
+      if (!worker || !web) throw new Error('Both development servers must have started');
+      const workerPort = Number(worker.args[worker.args.indexOf('--port') + 1]);
+      const webPort = Number(web.args[web.args.indexOf('--port') + 1]);
+      const inspectorPort = Number(worker.args[worker.args.indexOf('--inspector-port') + 1]);
+      expect(workerPort).toBeGreaterThan(0);
+      expect(workerPort).not.toBe(8787);
+      expect(worker.args[worker.args.indexOf('--ip') + 1]).toBe('127.0.0.1');
+      expect(webPort).toBeGreaterThan(5174);
+      expect(inspectorPort).toBeGreaterThan(9229);
+      expect(web.apiUrl).toBe(`http://127.0.0.1:${workerPort}`);
+      expect(web.args).toContain('--strictPort');
+      const envPath = path.join(root, 'packages/api-worker/.env.local');
+      const firstEnvironment = readFileSync(envPath, 'utf8');
+      const key = parseEnv(firstEnvironment).JWT_SECRET;
+      expect(key).toMatch(/^[a-f0-9]{64}$/);
+      expect(result.stdout).not.toContain(key);
+      expectDevExit(runDevFixture(root), 0);
+      expect(readFileSync(envPath, 'utf8')).toBe(firstEnvironment);
+    } finally {
+      for (const server of listeners) {
+        if (server) await new Promise<void>((resolve) => server.close(() => resolve()));
+      }
+      rmSync(root, { recursive: true, force: true });
     }
-    rmSync(root, { recursive: true, force: true });
-  }
-});
+  },
+  devTestTimeoutMs,
+);
 
 it.each(['.dev.vars', '.env', '.env.local', 'process'])(
   'preserves an existing auth key from %s without creating a replacement',
@@ -193,7 +212,7 @@ it.each(['.dev.vars', '.env', '.env.local', 'process'])(
       if (source !== 'process') writeFileSync(filePath, content);
       const environment: Record<string, string> =
         source === 'process' ? { JWT_SECRET: 'existing-local-test-key' } : {};
-      expect(runDevFixture(root, environment).result.status).toBe(0);
+      expectDevExit(runDevFixture(root, environment), 0);
       if (source !== 'process') expect(readFileSync(filePath, 'utf8')).toBe(content);
       if (source !== '.env.local') {
         expect(() => readFileSync(path.join(root, 'packages/api-worker/.env.local'))).toThrow();
@@ -202,44 +221,55 @@ it.each(['.dev.vars', '.env', '.env.local', 'process'])(
       rmSync(root, { recursive: true, force: true });
     }
   },
+  devTestTimeoutMs,
 );
 
-it('adds a missing key to .dev.vars without overwriting other settings or using an ignored process key', () => {
-  const root = createDevFixture();
-  try {
-    const filePath = path.join(root, 'packages/api-worker/.dev.vars');
-    const content = '# Preserved settings\nADMIN_PASSWORD=local-test-password\n';
-    writeFileSync(filePath, content);
-    expect(runDevFixture(root, { JWT_SECRET: 'ignored-process-key' }).result.status).toBe(0);
-    const updated = readFileSync(filePath, 'utf8');
-    expect(updated.startsWith(content)).toBe(true);
-    expect(parseEnv(updated).JWT_SECRET).toMatch(/^[a-f0-9]{64}$/);
-    expect(runDevFixture(root).result.status).toBe(0);
-    expect(readFileSync(filePath, 'utf8')).toBe(updated);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
+it(
+  'adds a missing key to .dev.vars without overwriting other settings or using an ignored process key',
+  () => {
+    const root = createDevFixture();
+    try {
+      const filePath = path.join(root, 'packages/api-worker/.dev.vars');
+      const content = '# Preserved settings\nADMIN_PASSWORD=local-test-password\n';
+      writeFileSync(filePath, content);
+      expectDevExit(runDevFixture(root, { JWT_SECRET: 'ignored-process-key' }), 0);
+      const updated = readFileSync(filePath, 'utf8');
+      expect(updated.startsWith(content)).toBe(true);
+      expect(parseEnv(updated).JWT_SECRET).toMatch(/^[a-f0-9]{64}$/);
+      expectDevExit(runDevFixture(root), 0);
+      expect(readFileSync(filePath, 'utf8')).toBe(updated);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  },
+  devTestTimeoutMs,
+);
 
-it('rejects an explicitly empty auth key before either server starts', () => {
-  const root = createDevFixture();
-  try {
-    const { result, calls } = runDevFixture(root, { JWT_SECRET: '' });
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain('Local JWT_SECRET is empty');
-    expect(calls.map((call) => call.command)).toEqual(['db:migrate:local', 'db:seed:local']);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
+it(
+  'rejects an explicitly empty auth key before either server starts',
+  () => {
+    const root = createDevFixture();
+    try {
+      const run = runDevFixture(root, { JWT_SECRET: '' });
+      expectDevExit(run, 1);
+      const { result, calls } = run;
+      expect(result.stderr).toContain('Local JWT_SECRET is empty');
+      expect(calls.map((call) => call.command)).toEqual(['db:migrate:local', 'db:seed:local']);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  },
+  devTestTimeoutMs,
+);
 
 it.each(['worker', 'web'])(
   'stops both servers when %s fails and returns failure',
   (failingServer) => {
     const root = createDevFixture();
     try {
-      const { result, calls } = runDevFixture(root, { FAILING_SERVER: failingServer });
-      expect(result.status).toBe(1);
+      const run = runDevFixture(root, { FAILING_SERVER: failingServer });
+      expectDevExit(run, 1);
+      const { result, calls } = run;
       expect(result.stderr).toContain('Development servers stopped because a process failed');
       for (const call of calls.filter(
         (call) => call.command === 'worker' || call.command === 'web',
@@ -250,6 +280,7 @@ it.each(['worker', 'web'])(
       rmSync(root, { recursive: true, force: true });
     }
   },
+  devTestTimeoutMs,
 );
 
 let seedSql: string;
