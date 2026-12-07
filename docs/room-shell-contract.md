@@ -461,7 +461,7 @@ inapplicable surface explicitly with its reason rather than silently omitting it
 | Active phases    | Each materially different phase; personal vs host actions; private vs public information                       |
 | Overlays         | Open/close/cancel/confirm, dismissal while submitting, scrollable long content, fixed actions                  |
 | Recovery/results | Loading, empty, failure/retry, connection recovery and final results where supported                           |
-| Review           | Document per reviewable phase (ended / aborted); entry per audience; paging; export, drawing failure and retry |
+| Review           | Document per reviewable phase; entry per audience; paging; export, drawing failure and retry                   |
 | Layout           | Representative narrow mobile and desktop; keyboard, long text, text scaling, no overlap or horizontal overflow |
 
 Verification has distinct layers:
