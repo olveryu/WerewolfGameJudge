@@ -266,9 +266,12 @@ function ChangePasswordForm({ onDone }: { onDone: () => void }) {
         </DraftFieldset>
         {error && <p className="settings-error">{error}</p>}
         <div className="settings-row-actions">
-          <Button variant="secondary" onClick={onDone}>
-            取消
-          </Button>
+          {/* 取消 leaves the form: it waits with the form while the change runs. */}
+          <DraftFieldset legend="取消修改密码">
+            <Button variant="secondary" onClick={onDone}>
+              取消
+            </Button>
+          </DraftFieldset>
           <Button type="submit" submit={changeKey}>
             确认修改
           </Button>

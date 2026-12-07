@@ -289,6 +289,34 @@ describe('SettingsPage', () => {
     expect(screen.getByText('旧密码不正确')).toBeInTheDocument();
   });
 
+  it('keeps 取消 with the form while the change runs, so a failure is shown in the form', async () => {
+    mocks.auth.user = REGISTERED_USER;
+    let fail: () => void = () => {
+      throw new Error('the change has not been sent');
+    };
+    mocks.changePassword.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = () => reject(new Error('旧密码不正确'));
+      }),
+    );
+    await renderSettings();
+    await userEvent.click(screen.getByRole('button', { name: '修改密码' }));
+    await userEvent.type(screen.getByPlaceholderText('旧密码'), 'old-secret');
+    await userEvent.type(screen.getByPlaceholderText('新密码（至少 6 位）'), 'new-secret');
+    await userEvent.type(screen.getByPlaceholderText('确认新密码'), 'new-secret');
+    await userEvent.click(screen.getByRole('button', { name: '确认修改' }));
+
+    const cancel = screen.getByRole('button', { name: '取消' });
+    expect(screen.getByRole('group', { name: '取消修改密码' })).toBeDisabled();
+    expect(cancel).toBeDisabled();
+    await userEvent.click(cancel);
+    expect(screen.getByPlaceholderText('旧密码')).toBeInTheDocument();
+
+    await act(async () => fail());
+    expect(screen.getByText('旧密码不正确')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '取消' })).toBeEnabled();
+  });
+
   it('asks for the name first and runs the save on the name key only once it is answered', async () => {
     mocks.auth.user = REGISTERED_USER;
     let finish: () => void = () => {
