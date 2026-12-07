@@ -25,7 +25,7 @@
 | Windows / Mac 微信 | Chromium / WKWebView              | 运行环境文档；不是重点                                         |
 | 桌面 Chromium      | —                                 | 只用于开发和 E2E                                               |
 
-运行环境文档写的是小程序视图层的内核；web-view 页面实际用的内核和版本，以 P0 的 UA 遥测为准。现入口给 iOS < 15.4 补了 `crypto.randomUUID` 和 `Array.prototype.at`（[index.ts](../index.ts)），最低支持版本同样由 P0 遥测确定。
+运行环境文档写的是小程序视图层的内核；web-view 页面实际用的内核和版本，以 P0 的 UA 遥测为准。现入口给 iOS < 15.4 补了 `crypto.randomUUID` 和 `Array.prototype.at`（[index.ts](https://github.com/olveryu/WerewolfGameJudge/blob/e1a90a9672b31b9430cc19259668b41b079e3d86/index.ts)），最低支持版本同样由 P0 遥测确定。
 
 ### 2.2 web-view 能力边界（微信官方文档，2026-11-08 查证）
 
@@ -43,20 +43,20 @@
 
 ## 3. 现状事实
 
-| 项          | 事实                                                                                                                                                                                                              | 来源                                                            |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| 启动顺序    | Web 入口先 `await LoadSkiaWeb()`（下载、解压并实例化 CanvasKit WASM），完成后才 `require('./App')`                                                                                                                | [index.ts](../index.ts)                                         |
-| 入口 JS     | 生产 `index-5f658738….js`：8,460,150 字节，gzip 后 2,083,744 字节；CDN 返回 `Cache-Control: max-age=86400`                                                                                                        | 2026-11-08 实测生产 CDN                                         |
-| 启动包构成  | 应用代码 37.3%；Reanimated + worklets + gesture-handler 10.1%；Sentry 7.0%；拼音库 pinyin-pro 5.7%（只有瞎掰王用）；Skia JS 4.5%；react-native-web 3.3%；React + react-dom 2.4%；html2canvas 2.4%（只在分享时用） | 本地构建的入口包按源码映射统计                                  |
-| WASM        | `canvaskit.wasm.gz` 3,246,373 字节（解压后约 8 MB）                                                                                                                                                               | 同上；[ci.yml](../.github/workflows/ci.yml) 的发布步骤          |
-| Skia 使用面 | 24 个生产文件：旧客户端翻牌特效（14 种中 11 种直接用 Skia；#552 已删）与阵营通用特效、画板、扭蛋机、着色器预热                                                                                                    | `@shopify/react-native-skia` 引用                               |
-| 常驻装饰    | 已迁到 CSS `@keyframes`：312 个动画节点的主线程占用从 49% 降到 16%，剩余成本是 Blink 在每个迭代边界的记账                                                                                                         | [loop-motion-design.md](archive/loop-motion-design.md) §7       |
-| 动画线程    | Reanimated 在 web 没有 UI 线程，shared value 动画在主线程逐帧执行                                                                                                                                                 | [loop-motion-design.md](archive/loop-motion-design.md) §1       |
-| 客户端规模  | 非测试代码约 14.4 万行：纯 TS 3.35 万行，只依赖 React 0.99 万行，依赖 React Native 10.1 万行（§7）                                                                                                                | 2026-11-08 统计                                                 |
-| E2E         | 34 个 spec、1.54 万行；`getByTestId` 454 处，`TESTIDS` 来自 [src/testids.ts](../src/testids.ts)                                                                                                                   | `e2e/`                                                          |
-| 错误上报    | `Sentry.init` 在 `App.tsx` 里执行，而入口要等 CanvasKit 加载完才 `require('./App')`，这之前的启动失败不会上报                                                                                                     | [index.ts](../index.ts)、[App.tsx](../App.tsx)                  |
-| 分享图      | 复盘导出用 html2canvas 截取同一个复盘文档组件（"一个渲染器"）；html2canvas 最新版 1.4.1 发布于 2022-01-22，之后没有新版本                                                                                         | [game-review-share-design.md](game-review-share-design.md)；npm |
-| 未知        | 真机微信内的帧时间、点击延迟、内存                                                                                                                                                                                | P0 测量                                                         |
+| 项          | 事实                                                                                                                                                                                                              | 来源                                                                                                                                                                                                                           |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 启动顺序    | Web 入口先 `await LoadSkiaWeb()`（下载、解压并实例化 CanvasKit WASM），完成后才 `require('./App')`                                                                                                                | [index.ts](https://github.com/olveryu/WerewolfGameJudge/blob/e1a90a9672b31b9430cc19259668b41b079e3d86/index.ts)                                                                                                                |
+| 入口 JS     | 生产 `index-5f658738….js`：8,460,150 字节，gzip 后 2,083,744 字节；CDN 返回 `Cache-Control: max-age=86400`                                                                                                        | 2026-11-08 实测生产 CDN                                                                                                                                                                                                        |
+| 启动包构成  | 应用代码 37.3%；Reanimated + worklets + gesture-handler 10.1%；Sentry 7.0%；拼音库 pinyin-pro 5.7%（只有瞎掰王用）；Skia JS 4.5%；react-native-web 3.3%；React + react-dom 2.4%；html2canvas 2.4%（只在分享时用） | 本地构建的入口包按源码映射统计                                                                                                                                                                                                 |
+| WASM        | `canvaskit.wasm.gz` 3,246,373 字节（解压后约 8 MB）                                                                                                                                                               | 同上；[ci.yml](../.github/workflows/ci.yml) 的发布步骤                                                                                                                                                                         |
+| Skia 使用面 | 24 个生产文件：旧客户端翻牌特效（14 种中 11 种直接用 Skia；#552 已删）与阵营通用特效、画板、扭蛋机、着色器预热                                                                                                    | `@shopify/react-native-skia` 引用                                                                                                                                                                                              |
+| 常驻装饰    | 已迁到 CSS `@keyframes`：312 个动画节点的主线程占用从 49% 降到 16%，剩余成本是 Blink 在每个迭代边界的记账                                                                                                         | [loop-motion-design.md](archive/loop-motion-design.md) §7                                                                                                                                                                      |
+| 动画线程    | Reanimated 在 web 没有 UI 线程，shared value 动画在主线程逐帧执行                                                                                                                                                 | [loop-motion-design.md](archive/loop-motion-design.md) §1                                                                                                                                                                      |
+| 客户端规模  | 非测试代码约 14.4 万行：纯 TS 3.35 万行，只依赖 React 0.99 万行，依赖 React Native 10.1 万行（§7）                                                                                                                | 2026-11-08 统计                                                                                                                                                                                                                |
+| E2E         | 34 个 spec、1.54 万行；`getByTestId` 454 处，`TESTIDS` 来自 [src/testids.ts](https://github.com/olveryu/WerewolfGameJudge/blob/e1a90a9672b31b9430cc19259668b41b079e3d86/src/testids.ts)                           | `e2e/`                                                                                                                                                                                                                         |
+| 错误上报    | `Sentry.init` 在 `App.tsx` 里执行，而入口要等 CanvasKit 加载完才 `require('./App')`，这之前的启动失败不会上报                                                                                                     | [index.ts](https://github.com/olveryu/WerewolfGameJudge/blob/e1a90a9672b31b9430cc19259668b41b079e3d86/index.ts)、[App.tsx](https://github.com/olveryu/WerewolfGameJudge/blob/e1a90a9672b31b9430cc19259668b41b079e3d86/App.tsx) |
+| 分享图      | 复盘导出用 html2canvas 截取同一个复盘文档组件（"一个渲染器"）；html2canvas 最新版 1.4.1 发布于 2022-01-22，之后没有新版本                                                                                         | [game-review-share-design.md](game-review-share-design.md)；npm                                                                                                                                                                |
+| 未知        | 真机微信内的帧时间、点击延迟、内存                                                                                                                                                                                | P0 测量                                                                                                                                                                                                                        |
 
 ## 4. 目标与预算
 
@@ -171,15 +171,15 @@ flowchart TB
 
 ### 5.6 移植的平台模块
 
-| 现模块                                           | 处置                                                                                          |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| `src/platform/http`、`auth`、`inbox`、`realtime` | 连同测试原样移植；`env/PlatformEnvironment.ts` 改用 `visibilitychange` 和 `onPageStateChange` |
-| `src/services/infra/audio/*`                     | 移植 Web Audio 部分（含 `webAudioUnlock`、`BgmPlayer`），删除 `NativeAudioStrategy`           |
-| `src/services/cloudflare/*`                      | 移植鉴权、房间目录、头像上传和响应编解码                                                      |
-| `src/utils/miniProgram.ts`                       | 移植环境判断和带 nonce 的 `reLaunch` 重登                                                     |
-| [web/index.html](../web/index.html) 内联脚本     | 移植微信环境判断、浏览器引导页、JSSDK 加载和"隐藏 5 分钟后重载"                               |
-| 存储（MMKV）                                     | `localStorage`                                                                                |
-| 日志（`react-native-logs`）                      | 保留现有具名 logger 接口，底层改为 `console` + Sentry breadcrumbs；保留 `no-console` 规则     |
+| 现模块                                                                                                                               | 处置                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `src/platform/http`、`auth`、`inbox`、`realtime`                                                                                     | 连同测试原样移植；`env/PlatformEnvironment.ts` 改用 `visibilitychange` 和 `onPageStateChange` |
+| `src/services/infra/audio/*`                                                                                                         | 移植 Web Audio 部分（含 `webAudioUnlock`、`BgmPlayer`），删除 `NativeAudioStrategy`           |
+| `src/services/cloudflare/*`                                                                                                          | 移植鉴权、房间目录、头像上传和响应编解码                                                      |
+| `src/utils/miniProgram.ts`                                                                                                           | 移植环境判断和带 nonce 的 `reLaunch` 重登                                                     |
+| [web/index.html](https://github.com/olveryu/WerewolfGameJudge/blob/e1a90a9672b31b9430cc19259668b41b079e3d86/web/index.html) 内联脚本 | 移植微信环境判断、浏览器引导页、JSSDK 加载和"隐藏 5 分钟后重载"                               |
+| 存储（MMKV）                                                                                                                         | `localStorage`                                                                                |
+| 日志（`react-native-logs`）                                                                                                          | 保留现有具名 logger 接口，底层改为 `console` + Sentry breadcrumbs；保留 `no-console` 规则     |
 
 ### 5.7 依赖替换
 
@@ -229,7 +229,7 @@ flowchart TB
 
 - Vite 8.3.6 + `@vitejs/plugin-react` 6.2.1（Vitest 4.1.10 的 peer 允许 `^8`）。P0 同时确认 `@cloudflare/vitest-pool-workers` 能否和根目录一起升到 Vite 8。
 - 引擎从 TS 源码引入（别名到 `packages/game-engine/src`），因为它 `exports` 的 `default` 指向 CJS `dist`，不利于 tree-shaking。
-- 文件名按内容哈希，CDN 上设 `immutable` 长缓存。现在 Metro 按源码哈希命名，[web/\_headers](../web/_headers) 只能给 `/assets/js/*` 设 `no-cache`。
+- 文件名按内容哈希，CDN 上设 `immutable` 长缓存。现在 Metro 按源码哈希命名，[web/\_headers](https://github.com/olveryu/WerewolfGameJudge/blob/e1a90a9672b31b9430cc19259668b41b079e3d86/web/_headers) 只能给 `/assets/js/*` 设 `no-cache`。
 - Vite 的 `base` 设为 npmmirror 的版本化地址，代替 CI 里对 JS 和 HTML 的 `sed` 改写（示例应用实测：构建出的 `index.html` 直接引用 CDN 地址）；删除 CanvasKit WASM 的发布步骤。HTML 仍由 Cloudflare Pages 发出（`no-cache`），SPA 回退沿用现有的 `_redirects`。
 - 应用代码全部静态导入，包括所有路由、游戏模块、PixiJS、装饰、开牌、截图和弹窗；只有开发基准页（`/__bench/scene`）内容保持独立异步分块。Replay 已关闭并移除。动态导入位置由 AST 契约固定，构建检查禁止新增应用懒加载入口，也禁止 bench 混入首页静态闭包。PixiJS 自带的未使用 Web Worker 环境分块不是应用入口，浏览器场景不请求它。
 - 代码预先下载不等于立即运行功能：游戏 session、WebSocket、音频服务、WebGL、纹理和弹窗仍按原生命周期创建或挂载；保留等待真实资源的 Suspense。图片和音频仍是独立媒体请求，角色立绘按公开配置在房间里低优先级预取并解码。

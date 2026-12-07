@@ -88,6 +88,7 @@ describe('CI production deployment gates', () => {
     expect(jobs['ci-gate']?.needs).toEqual([
       'quality',
       'lint',
+      'links',
       'test-root',
       'test-api-worker',
       'catalogues',

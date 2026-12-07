@@ -169,7 +169,7 @@ limit = 10
 period = 60
 
 # ── Local Dev Server ─────────────────────────────────────────────────────────
-# Bind to localhost so Expo Web (localhost:8081) and wrangler share the same
+# Bind to localhost so the Vite dev server and wrangler share the same
 # hostname, avoiding cross-origin preflight issues in the browser.
 [dev]
 ip = "localhost"

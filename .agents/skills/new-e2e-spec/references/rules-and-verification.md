@@ -52,8 +52,8 @@ the spec file exists under `e2e/specs/` (bare filename, no `/`)
 before installing anything. The `e2e` matrix in `ci.yml` calls the
 same workflow with space-separated spec lists and `build-web: false`
 (it serves the `packages/web/dist` artifact from the `build-web`
-job); on this branch it lists only the specs migrated to the web
-client, one shard.
+job) and lists every spec in `e2e/specs/` exactly once across its
+shards.
 
 Verify the run as operator procedure: read the run's `head_branch`
 and `head_sha` and its `conclusion` through the actions API, and
