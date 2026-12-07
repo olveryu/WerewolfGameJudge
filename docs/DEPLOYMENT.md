@@ -153,7 +153,7 @@ pnpm exec wrangler secret list --config wrangler.toml
 `.github/workflows/ci.yml` runs on pushes to `main`, pull requests targeting `main`, and manual dispatches.
 
 ```text
-quality + lint + links + test-root + test-api-worker + catalogues + e2e + e2e-visual
+quality + lint + links + actions-lock + test-root + test-api-worker + catalogues + e2e + e2e-visual
 └── ci-gate (all required jobs must succeed)
 	├── deploy-api-worker (main only)
 	│   └── deploy-frontend (main only; waits for API deployment and the published assets)
@@ -176,11 +176,20 @@ E2E uses local Wrangler/D1 and a local web build. It validates the commit indepe
 - `test-api-worker`: Worker integration tests, after `quality` and `lint`; runs in parallel with `test-root` rather than behind it (independent suites, both enforced by `ci-gate`).
 - `catalogues`: generates the player-flow catalogue candidates and their differences from the reviewed baselines (`docs/catalogues/README.md`).
 - `e2e`: Playwright shards using the `build-web` artifact, independently of unit-test completion.
+- `actions-lock`: checks `.github/workflows/actions.lock` with GitHub's official verify action (`github/gh-actions-lock@verify/<version>`, which runs `gh actions-lock --verify`).
 - `e2e-visual`: the screenshot gate (`e2e/visual`).
 
 `ci-gate` waits for every job in its `needs` list and fails if any failed, was cancelled or was skipped. Production deployments depend on this aggregate gate rather than a separate subset of checks.
 
 A newer push to the same pull request cancels its run in flight (`concurrency` grouped by PR number, `cancel-in-progress: true`). Pushes to `main` and manual dispatches are grouped by `run_id`, so each gets a group of its own: main runs never queue behind one another and are never cancelled, and every main commit keeps its own `ci-gate` verdict. Jobs and steps that must run after a failure use `!cancelled()` rather than `always()`, so a superseded run stops at once; only `ci-gate` keeps `always()` (a skipped required check would report success), so the superseded run still needs a runner for that one short job, and when runners are busy the new run waits until it has run. Re-run only the latest run of a pull request: re-running an older one joins the same group and cancels the newer run.
+
+### Workflow action lockfile
+
+Every action used by `.github/workflows/*.yml`, including the actions those actions use, is locked in `.github/workflows/actions.lock`, GitHub's workflow dependency lockfile. Workflows reference each action by its full version tag (`actions/checkout@v6.1.0`); the lockfile records the commit each tag resolved to and the source repository's `owner_id`/`repo_id`, and GitHub rejects a workflow whose `uses:` lines have no matching entry. Same-repository reusable workflows (`uses: ./.github/workflows/e2e-run.yml`) are not lockfile entries; their own `uses:` lines are locked under their own file.
+
+- After adding, removing or changing a `uses:` line, run `gh actions-lock` (extension `github/gh-actions-lock`, installed with `gh extension install github/gh-actions-lock --pin <version>`) and commit the rewritten workflows together with `actions.lock`. Never edit `actions.lock` by hand.
+- The `actions-lock` CI job fails when an entry is stale or missing, a locked full-version tag moved, or a locked commit is no longer reachable upstream. A moved tag is re-resolved with `gh actions-lock --relock` after reviewing the upstream history.
+- Review a lockfile diff as a dependency change: a changed `commit` is new code; a changed `owner_id` or `repo_id` means the repository behind the name changed and must be investigated before merging.
 
 ### API Worker
 
