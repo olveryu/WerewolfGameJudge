@@ -26,7 +26,7 @@ export const PICTIONARY_RULES = defineGameRules({
         { icon: 'images-outline', title: '揭晓', note: ['一起', '回放'] },
       ],
       loopFrom: 1,
-      loop: '字画交替传下去，几人就几棒',
+      loop: ['字画交替传下去，', '几人就几棒'],
     },
     perspectives: [
       {

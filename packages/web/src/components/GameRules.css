@@ -159,9 +159,9 @@
   display: inline-block;
 }
 
-/* The icon runs in the text, so a wrapped note balances its lines and centres them in the box:
-   balancing does not shrink a box, so a flex item holding the text would keep its full width and
-   push the shorter lines off centre. */
+/* The icon runs in the text, so a wrapped line balances and centres in the box: balancing does
+   not shrink a box, so a flex item holding the text would keep its full width and push the
+   shorter lines off centre. Its phrases are `.game-rules-flow-phrase`, so it wraps between them. */
 .game-rules-flow-loop {
   grid-column: 1 / -1;
   margin: 0;
@@ -179,7 +179,7 @@
 
 .game-rules-flow-loop-icon {
   margin-inline-end: var(--space-tight);
-  vertical-align: -0.125em;
+  vertical-align: middle;
 }
 
 .game-rules-tab {

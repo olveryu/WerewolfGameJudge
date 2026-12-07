@@ -35,7 +35,7 @@ export const SECRETHITLER_RULES = defineGameRules({
         { icon: 'flash-outline', title: '权力', note: ['法西斯', '政策给权'] },
       ],
       loopFrom: 1,
-      loop: '直到一方达成目标；连续 3 次选举失败自动施行顶牌',
+      loop: ['直到一方达成目标；', '连续 3 次选举失败自动施行顶牌'],
     },
     perspectives: [
       {

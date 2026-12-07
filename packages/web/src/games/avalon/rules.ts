@@ -107,7 +107,10 @@ export const AVALON_RULES = defineGameRules({
         { icon: 'trophy-outline', title: '任务', note: ['秘密', '出牌'] },
       ],
       loopFrom: 1,
-      loop: `坏人先败 ${AVALON_QUESTS_TO_WIN} 个任务即胜；好人先成 ${AVALON_QUESTS_TO_WIN} 个则刺客刺梅林`,
+      loop: [
+        `坏人先败 ${AVALON_QUESTS_TO_WIN} 个任务即胜；`,
+        `好人先成 ${AVALON_QUESTS_TO_WIN} 个则刺客刺梅林`,
+      ],
     },
     perspectives: [
       {

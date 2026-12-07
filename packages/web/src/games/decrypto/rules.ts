@@ -31,7 +31,11 @@ export const DECRYPTO_RULES = defineGameRules({
         { icon: 'layers-outline', title: '揭晓', note: ['逐步', '亮对错'] },
       ],
       loopFrom: 0,
-      loop: `最多 ${DECRYPTO_MAX_ROUNDS} 轮；拦截 ${DECRYPTO_MARK_LIMIT} 次胜，误解 ${DECRYPTO_MARK_LIMIT} 次负`,
+      loop: [
+        `最多 ${DECRYPTO_MAX_ROUNDS} 轮；`,
+        `拦截 ${DECRYPTO_MARK_LIMIT} 次胜，`,
+        `误解 ${DECRYPTO_MARK_LIMIT} 次负`,
+      ],
     },
     perspectives: [
       {

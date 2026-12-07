@@ -46,7 +46,7 @@ export const DRAWGUESS_RULES = defineGameRules({
         { icon: 'trophy-outline', title: '公布', note: ['看答案'] },
       ],
       loopFrom: 0,
-      loop: `换人再画，每人 ${DRAWGUESS_ROUNDS_PER_DRAWER} 轮`,
+      loop: ['换人再画，', `每人 ${DRAWGUESS_ROUNDS_PER_DRAWER} 轮`],
     },
     perspectives: [
       {

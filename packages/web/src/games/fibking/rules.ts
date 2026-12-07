@@ -23,7 +23,7 @@ export const FIBKING_RULES = defineGameRules({
         { icon: 'flag-outline', title: '公布', note: ['选中', '老实人'] },
       ],
       loopFrom: 0,
-      loop: '换词再来，身份重新分',
+      loop: ['换词再来，', '身份重新分'],
     },
     perspectives: [
       {

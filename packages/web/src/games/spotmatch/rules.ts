@@ -38,7 +38,7 @@ export const SPOTMATCH_RULES = defineGameRules({
         { icon: 'trophy-outline', title: '出完', note: ['先出完', '赢'] },
       ],
       loopFrom: 1,
-      loop: `误点锁 ${WRONG_LOCK_SECONDS} 秒，出对后停 ${SUCCESS_PAUSE_SECONDS} 秒换牌`,
+      loop: [`误点锁 ${WRONG_LOCK_SECONDS} 秒，`, `出对后停 ${SUCCESS_PAUSE_SECONDS} 秒换牌`],
     },
     perspectives: [
       {

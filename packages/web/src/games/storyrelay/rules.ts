@@ -29,7 +29,7 @@ export const STORY_RELAY_RULES = defineGameRules({
         { icon: 'book-outline', title: '揭晓', note: ['一起', '回放'] },
       ],
       loopFrom: 1,
-      loop: '几人就写几棒，每个故事几人就几段',
+      loop: ['几人就写几棒，', '每个故事几人就几段'],
     },
     perspectives: [
       {

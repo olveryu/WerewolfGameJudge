@@ -28,7 +28,7 @@ const ROUND_GAME: GameRulesDoc = {
         { icon: 'trophy-outline', title: '终局', note: ['比分数'] },
       ],
       loopFrom: 1,
-      loop: '每人轮流当画手',
+      loop: ['每人轮流当画手'],
     },
     perspectives: [
       { title: '画手', art: 'brush-outline', rows: [['要做', '把词画出来']] },

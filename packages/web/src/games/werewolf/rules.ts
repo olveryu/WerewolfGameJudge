@@ -65,7 +65,7 @@ function buildWerewolfRules(isSheriffElectionEnabled: boolean) {
           { icon: 'hand-left-outline', title: '投票', note: ['放逐'] },
         ],
         loopFrom: 1,
-        loop: '未分胜负进下一夜，由现场主持',
+        loop: ['未分胜负进下一夜，', '由现场主持'],
       },
       perspectives: [
         {

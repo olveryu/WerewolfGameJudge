@@ -27,7 +27,7 @@ const DOC: GameRulesDoc = {
         { icon: 'person-remove-outline', title: '揭晓', note: ['房主确认'] },
       ],
       loopFrom: 1,
-      loop: '未分胜负继续',
+      loop: ['未分胜负继续'],
     },
     perspectives: [{ title: '平民', art: 'people-outline', rows: [['要做', '找出卧底']] }],
   },

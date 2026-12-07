@@ -44,7 +44,7 @@ export const UNDERCOVER_RULES = defineGameRules({
         { icon: 'person-remove-outline', title: '揭晓', note: ['房主', '确认出局'] },
       ],
       loopFrom: 1,
-      loop: '直到一方获胜',
+      loop: ['直到一方获胜'],
     },
     perspectives: [
       {

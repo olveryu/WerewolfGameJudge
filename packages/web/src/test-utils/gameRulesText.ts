@@ -10,7 +10,7 @@ export function collectRuleTexts(doc: GameRulesDoc): readonly string[] {
   }
   if (doc.quickStart !== null) {
     const { flow, perspectives } = doc.quickStart;
-    texts.push(flow.loop);
+    texts.push(flow.loop.join(''));
     for (const node of flow.nodes) texts.push(node.title, node.note.join(''));
     for (const perspective of perspectives) {
       texts.push(perspective.title);

@@ -64,7 +64,12 @@ export interface RuleFlow {
   readonly nodes: readonly [FlowNode, FlowNode, FlowNode, FlowNode];
   /** Index of the stage the loop goes back to. */
   readonly loopFrom: 0 | 1 | 2 | 3;
-  readonly loop: string;
+  /**
+   * What repeats, written as its phrases like a stage note: a wrapped line breaks between phrases,
+   * never inside a word. The line spans the stages it repeats, so it is not capped like a note; a
+   * phrase wider than the line wraps inside itself.
+   */
+  readonly loop: readonly [string, ...string[]];
 }
 
 /** One seat at the table: its art (a role portrait, or an icon), its name and its rows. */
@@ -215,7 +220,8 @@ export function defineGameRules<const Doc extends GameRulesDoc>(doc: Doc): Doc {
       'flow stage',
       flow.nodes.map((node) => node.title),
     );
-    text('flow loop', flow.loop);
+    for (const phrase of flow.loop) text('flow loop phrase', phrase);
+    requireUnique(gameType, 'flow loop phrase', flow.loop);
     for (const seat of perspectives) {
       text('perspective title', seat.title);
       for (const [label, row] of seat.rows) {
@@ -348,7 +354,11 @@ function RulesFlow({ intro, flow }: { readonly intro: string; readonly flow: Rul
         </ol>
         <p className="game-rules-flow-loop" data-loop-from={flow.loopFrom}>
           <IonIcon name="repeat-outline" className="game-rules-flow-loop-icon" aria-hidden />
-          {flow.loop}
+          {flow.loop.map((phrase) => (
+            <span key={phrase} className="game-rules-flow-phrase">
+              {phrase}
+            </span>
+          ))}
         </p>
       </div>
     </section>
