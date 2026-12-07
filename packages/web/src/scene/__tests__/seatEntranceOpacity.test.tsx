@@ -78,16 +78,8 @@ describe('SeatEntrance opacity across a re-mount', () => {
     ) {
       return this.isConnected ? this.parentElement : null;
     });
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe() {}
-        disconnect() {}
-      },
-    );
     return () => {
       vi.restoreAllMocks();
-      vi.unstubAllGlobals();
     };
   });
 

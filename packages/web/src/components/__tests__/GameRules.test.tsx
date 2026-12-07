@@ -202,6 +202,22 @@ describe('defineGameRules', () => {
     expect(defineGameRules(mixed)).toBe(mixed);
   });
 
+  it('counts a Latin letter as a full em', () => {
+    const latin: GameRulesDoc = {
+      ...ROUND_GAME,
+      quickStart: {
+        ...quickStart,
+        flow: {
+          ...quickStart.flow,
+          nodes: [{ ...first, note: ['MVP 得分'] }, rest[0], rest[1], rest[2]],
+        },
+      },
+    };
+    expect(() => defineGameRules(latin)).toThrow(
+      '[FAIL-FAST] game rules of pictionary: note phrase 「MVP 得分」 of flow stage 「开局」 is 5.6em, wider than a stage cell (4em); split it into phrases',
+    );
+  });
+
   it('accepts a complete doc as it is', () => {
     expect(defineGameRules(ROUND_GAME)).toBe(ROUND_GAME);
   });

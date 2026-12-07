@@ -974,7 +974,8 @@ appTest.describe('Visual — rules, foldable width', () => {
 
 /**
  * Rules at 390px (shared GameRules): a room's rules dialog (werewolf opens on 本局, then the
- * four-stage loop of 快速上手; avalon), a long rules page in both tabs, the toolbox's one page.
+ * four-stage loop of 快速上手, also at 360px; avalon), a long rules page in both tabs, the
+ * toolbox's one page.
  */
 appTest.describe('Visual — rules', () => {
   appTest('werewolf room rules, 本局 and 快速上手', async ({ app }) => {
@@ -990,6 +991,9 @@ appTest.describe('Visual — rules', () => {
       'true',
     );
     await expectPage(page, 'werewolf-room-rules-quickstart');
+    // The narrowest cell: four-character note phrases stay whole at 360px.
+    await page.setViewportSize({ width: 360, height: 780 });
+    await expectPage(page, 'werewolf-room-rules-quickstart-360');
   });
 
   appTest('avalon room rules', async ({ app }) => {

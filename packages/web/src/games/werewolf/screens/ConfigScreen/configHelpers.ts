@@ -172,7 +172,7 @@ interface FactionStats {
 }
 
 /** Role display item (roleId + displayName + count) */
-interface TemplateRoleItem {
+export interface TemplateRoleItem {
   roleId: RoleId;
   displayName: string;
   count: number;

@@ -6,7 +6,7 @@
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 
-import { Disclosure } from '../Disclosure';
+import { Disclosure, type DisclosureProps } from '../Disclosure';
 
 function details(label: string): HTMLDetailsElement {
   const summary = screen.getByText(label).closest('summary');
@@ -129,6 +129,23 @@ describe('Disclosure', () => {
     // The reader opens it: reported, and the head waits for the call site's state.
     toggle('狼人');
     expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('header: the fold or the call site keeps the open state, never both', () => {
+    const accepts = (props: DisclosureProps) => props;
+    const head = { variant: 'header', header: () => '狼人', name: null, testId: null } as const;
+    const both = {
+      ...head,
+      defaultOpen: false,
+      open: false,
+      onOpenChange: vi.fn(),
+      children: null,
+    };
+    const openOnly = { ...head, open: false, children: null };
+    // @ts-expect-error -- defaultOpen with open/onOpenChange: the two ways exclude each other.
+    expect(accepts(both)).toBe(both);
+    // @ts-expect-error -- open without onOpenChange: a kept state the reader could not change.
+    expect(accepts(openOnly)).toBe(openOnly);
   });
 
   it('plain: the platform marker only, no row ending', () => {

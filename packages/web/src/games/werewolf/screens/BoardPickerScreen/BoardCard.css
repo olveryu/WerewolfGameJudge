@@ -46,14 +46,29 @@
   font-weight: var(--weight-medium);
 }
 
+/* One row (KeyRoleRow measures how many chips it holds); no padding, so its client width is its
+   content box. */
 .board-card-key-roles {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-tight);
 }
 
+/* KeyRoleRow's measure layer: every chip and every 「+N」, unwrapped at the row's start with the
+   row's gap, drawn for layout only. */
+.board-card-key-roles-layer {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  display: flex;
+  gap: inherit;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .board-card-key-role {
+  flex: none;
   padding: var(--space-micro) var(--space-small);
   border: var(--border-width) solid var(--faction-a30);
   border-radius: var(--radius-pill);
@@ -65,6 +80,7 @@
 }
 
 .board-card-key-role-more {
+  flex: none;
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
   line-height: var(--line-caption);

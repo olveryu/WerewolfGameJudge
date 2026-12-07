@@ -234,14 +234,6 @@ function mount(path = '/admin/users', previousPath?: string) {
 }
 
 beforeEach(() => {
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
   vi.resetAllMocks();
   window.localStorage.clear();
   writeAdminCredential('test-credential');
@@ -293,7 +285,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 

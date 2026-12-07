@@ -106,24 +106,24 @@ export interface GameRulesDoc {
 export type GameRulesPlacement = 'page' | 'room';
 
 /**
- * The widest a flow note phrase may be, in caption ems. The narrowest placement is the room's rules
- * dialog at a 390px viewport: a stage cell there is 57px wide with tight side paddings of 4px, so
- * its note line holds 49px, four 12px CJK characters (measured on the e2e/visual baseline
- * werewolf-room-rules-quickstart).
+ * The widest a flow note phrase may be, in caption ems. The note line is at least this wide
+ * (GameRules.css `.game-rules-flow-note`, given it as `--game-rules-phrase-max`), so a phrase within
+ * it never breaks; in a cell narrower than the line, the line takes the cell's tight side paddings.
+ * The narrowest cell is the room's rules dialog at a 360px viewport, 49.5px (four cells share what
+ * 30px less of the viewport leaves; 57px at 390px on the e2e/visual baseline
+ * werewolf-room-rules-quickstart), which holds four 12px CJK characters (48px) inside it
+ * (werewolf-room-rules-quickstart-360).
  */
 const FLOW_PHRASE_MAX_EM = 4;
-/** A CJK character or full-width mark: one em. */
-const FULL_WIDTH_CHARACTER = /[\p{Script=Han}\u3000-\u303f\uff00-\uffef]/u;
-/**
- * Any other character (a digit, Latin, a space), in tenths of an em: an upper bound of its width in
- * the sans face. Widths add up in tenths so the sum stays exact.
- */
-const NARROW_CHARACTER_TENTHS = 6;
+/** A digit or a space: at most 0.6em in the sans face, in tenths so the sum stays exact. */
+const DIGIT_OR_SPACE = /[0-9 ]/;
+const DIGIT_OR_SPACE_TENTHS = 6;
 
 function phraseEm(phrase: string): number {
   let tenths = 0;
   for (const character of phrase) {
-    tenths += FULL_WIDTH_CHARACTER.test(character) ? 10 : NARROW_CHARACTER_TENTHS;
+    // Anything else (CJK, a Latin capital at about 0.9em) is counted as a full em.
+    tenths += DIGIT_OR_SPACE.test(character) ? DIGIT_OR_SPACE_TENTHS : 10;
   }
   return tenths / 10;
 }
@@ -304,7 +304,10 @@ function RulesFlow({ intro, flow }: { readonly intro: string; readonly flow: Rul
       <h3 id={goalId} className="game-rules-goal">
         {intro}
       </h3>
-      <div className="game-rules-flow">
+      <div
+        className="game-rules-flow"
+        style={{ '--game-rules-phrase-max': `${FLOW_PHRASE_MAX_EM}em` }}
+      >
         <ol>
           {flow.nodes.map((node, index) => (
             <li key={node.title} className="game-rules-flow-cell">

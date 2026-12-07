@@ -149,24 +149,25 @@
   padding-block-end: var(--space-small);
 }
 
-/* header: the marker on the head's first line, then the head the call site composes. The frame
-   around the fold insets it by a small space less than its own padding, so the press fills more. */
+/* header: the marker on the head's first line only, the head the call site composes flowing around
+   it, so the head's later lines (a board's stats and chips) take the fold's whole width. A line of
+   the head that is its own box (a flex row) sits beside the marker while the marker lasts. The
+   frame around the fold insets it by a small space less than its own padding, so the press fills
+   more. */
 .disclosure[data-variant='header'] > .disclosure-summary {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-small);
+  display: flow-root;
   padding: var(--space-small);
   color: var(--color-text-secondary);
 }
 
 .disclosure[data-variant='header'] > .disclosure-summary > .disclosure-marker {
+  float: inline-start;
   block-size: var(--line-body);
+  margin-inline-end: var(--space-small);
 }
 
 .disclosure-head {
   display: block;
-  flex: 1;
-  min-width: 0;
 }
 
 /* The last two lines of the folded text: the column overflows at its top and is clipped there. */

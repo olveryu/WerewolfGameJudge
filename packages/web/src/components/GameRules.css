@@ -85,7 +85,10 @@
   box-shadow: var(--surface-card-shadow);
 }
 
+/* `--game-rules-phrase-max` is the widest note phrase, GameRules.tsx FLOW_PHRASE_MAX_EM, set inline. */
 .game-rules-flow {
+  --game-rules-phrase-max: auto;
+
   display: grid;
   grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr;
   row-gap: var(--space-small);
@@ -137,14 +140,18 @@
   font-weight: var(--weight-semibold);
 }
 
+/* At least as wide as the widest phrase defineGameRules allows (`--game-rules-phrase-max`), so a
+   phrase never breaks; centred in the node, a line wider than the
+   node's content takes its side paddings. */
 .game-rules-flow-note {
+  min-inline-size: var(--game-rules-phrase-max);
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
   line-height: var(--line-caption);
 }
 
-/* A phrase of the note stays whole on its line (defineGameRules caps it at a cell's width), so the
-   narrow cell wraps between phrases only. */
+/* A phrase of the note stays whole on its line (the line is at least as wide as any phrase), so
+   the narrow cell wraps between phrases only. */
 .game-rules-flow-phrase {
   display: inline-block;
 }

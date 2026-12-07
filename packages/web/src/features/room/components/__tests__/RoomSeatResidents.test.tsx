@@ -94,13 +94,6 @@ function stubLayout() {
   ) {
     return this.parentElement;
   });
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      disconnect() {}
-    },
-  );
 }
 
 function mountSeat(picture = <span className="avatar" />) {
@@ -135,7 +128,6 @@ describe('RoomSeatResidents entrance interplay', () => {
     stubLayout();
     return () => {
       vi.restoreAllMocks();
-      vi.unstubAllGlobals();
       vi.useRealTimers();
     };
   });

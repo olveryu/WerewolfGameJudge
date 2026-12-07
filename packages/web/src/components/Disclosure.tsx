@@ -62,11 +62,17 @@ type DisclosureVariant =
 /**
  * Who keeps a header fold's open state: the fold itself (from `defaultOpen`), or the call site
  * (`open` with `onOpenChange`) when the state must outlive the fold, as in a list whose cards
- * unmount while another tab or a closed sheet hides them.
+ * unmount while another tab or a closed sheet hides them. One or the other: passing both does not
+ * compile.
  */
 type HeaderOpenState =
-  | { readonly defaultOpen: boolean }
   | {
+      readonly defaultOpen: boolean;
+      readonly open?: never;
+      readonly onOpenChange?: never;
+    }
+  | {
+      readonly defaultOpen?: never;
       readonly open: boolean;
       /** Called when the reader opens or closes the fold (not when `open` itself changes it). */
       readonly onOpenChange: (open: boolean) => void;
@@ -78,11 +84,9 @@ export type DisclosureProps = DisclosureVariant & {
 };
 
 export function Disclosure(props: DisclosureProps) {
-  const lifted = props.variant === 'header' && 'onOpenChange' in props ? props : null;
+  const lifted = props.variant === 'header' && props.onOpenChange !== undefined ? props : null;
   const [ownOpen, setOwnOpen] = useState(
-    (props.variant === 'panel' || props.variant === 'header') &&
-      'defaultOpen' in props &&
-      props.defaultOpen,
+    (props.variant === 'panel' || props.variant === 'header') && props.defaultOpen === true,
   );
   const isOpen = lifted === null ? ownOpen : lifted.open;
   const isHeader = props.variant === 'header';
