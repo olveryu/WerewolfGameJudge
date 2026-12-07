@@ -10,10 +10,10 @@
  *
  * For `werewolf-judge-cdn` (a 30-70 MB asset package) the accepted-to-available
  * time measured from the registry's own publish timestamps spans 251-1523 s,
- * and this poll sees the version within about 20 s of that timestamp, so the
- * wait is the scan itself, not caching. The deadline covers that range with
- * margin; a version still missing after it is most likely held for manual
- * review or blocked, which needs a maintainer, not a longer wait.
+ * and the previous 5 s `npm view` poll saw each version within 21 s of that
+ * timestamp, so the wait is the scan itself, not caching. The deadline covers
+ * that range with margin; a version still missing after it may be held for
+ * manual review or blocked, which needs a maintainer, not a longer wait.
  */
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
@@ -26,6 +26,18 @@ const FIRST_POLL_INTERVAL_MS = 5_000;
 const MAX_POLL_INTERVAL_MS = 30_000;
 const REGISTRY = 'https://registry.npmjs.org';
 
+/**
+ * What `fetch` throws when the registry cannot be reached or does not answer
+ * in time: `TypeError: fetch failed` from undici, or the `TimeoutError` of
+ * `AbortSignal.timeout`. Anything else is a programming error and propagates.
+ */
+function isTransportError(error) {
+  return (
+    error.name === 'TimeoutError' ||
+    (error instanceof TypeError && error.message === 'fetch failed')
+  );
+}
+
 /** Version document URL; a 404 is not cached by the registry edge. */
 export function versionUrl(name, version) {
   return `${REGISTRY}/${encodeURIComponent(name)}/${encodeURIComponent(version)}`;
@@ -34,7 +46,7 @@ export function versionUrl(name, version) {
 /**
  * Poll the version document until it returns 200 for `version`, backing off
  * from 5 s to 30 s between polls. A 404 means the scan is still pending. Any
- * other status or a network error is logged and polled again, because the
+ * other status or a transport error is logged and polled again, because the
  * registry is expected to answer within the deadline; the deadline error
  * carries the last observation for diagnosis.
  */
@@ -59,22 +71,31 @@ export async function awaitNpmVersion({
         `${name}@${version} is not available on npm after ${elapsedSeconds()}s ` +
           `(${attempt - 1} polls of ${url}, last: ${last}). npm may be holding the version ` +
           `for manual review or have blocked it: check the publisher's email and ` +
-          `https://www.npmjs.com/package/${name}. Rerun this job only after the version is ` +
-          `visible: the pre-publish check cannot see a version under scan, so an earlier rerun ` +
-          `uploads it again.`,
+          `https://www.npmjs.com/package/${name}; a blocked version never becomes available, ` +
+          `so ship a new commit or appeal. Rerun this job only after the version is visible: ` +
+          `the pre-publish check cannot see a version under scan, so an earlier rerun runs ` +
+          `npm publish again.`,
       );
     let response;
     try {
       response = await request(url, {
-        signal: AbortSignal.timeout(Math.min(REQUEST_TIMEOUT_MS, remaining)),
+        signal: AbortSignal.timeout(Math.min(REQUEST_TIMEOUT_MS, Math.ceil(remaining))),
         headers: { accept: 'application/json' },
       });
     } catch (error) {
+      if (!isTransportError(error)) throw error;
       last = `request error (${error.name}: ${error.message})`;
       log(`::warning title=npm availability::${name}@${version}: poll ${attempt} ${last}`);
     }
     if (response?.status === 200) {
-      const body = await response.json();
+      let body;
+      try {
+        body = await response.json();
+      } catch (error) {
+        throw new Error(`${url}: poll ${attempt} returned HTTP 200 with an unreadable body`, {
+          cause: error,
+        });
+      }
       if (body.version !== version)
         throw new Error(`${url} returned version ${JSON.stringify(body.version)}`);
       return { attempts: attempt, seconds: elapsedSeconds() };

@@ -367,7 +367,7 @@ Verify the npm trusted publisher uses the exact GitHub owner, repository, and wo
 
 ### npm does not serve the version within 45 minutes
 
-`npm publish` succeeded, so npm accepted the upload, but the version document still returns 404. npm may be holding the version for manual review or have blocked it: check the publisher's email and the package page named in the error. Rerun the failed job only after the version is visible; the job then skips publishing and continues. Do not rerun earlier: the pre-publish check cannot see a version npm is still scanning, so the rerun uploads it again, and npm does not document how it answers a second upload of a version under scan.
+`npm publish` succeeded, so npm accepted the upload, but the version document still returns 404. npm may be holding the version for manual review or have blocked it: check the publisher's email and the package page named in the error. A blocked version never becomes available; ship a new commit or appeal. Rerun the failed job only after the version is visible; the job then skips publishing and continues. Do not rerun earlier: the pre-publish check cannot see a version npm is still scanning, so the rerun runs `npm publish` again, and npm does not document how it answers a second upload of a version under scan.
 
 ### npmmirror propagation times out
 

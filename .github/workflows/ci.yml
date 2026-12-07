@@ -307,7 +307,8 @@ jobs:
       # Publish the built assets to npm → npmmirror CDN (OIDC trusted publishing, no token needed)
       - name: Publish assets to npm
         id: npm
-        # Upload plus the 45-minute availability deadline in await-npm-version.mjs.
+        # Upload plus the 45-minute availability deadline in await-npm-version.mjs;
+        # scripts/await-npm-version.test.mjs fails if this no longer covers it.
         timeout-minutes: 50
         run: |
           PKG_VERSION="0.0.0-g${GITHUB_SHA::8}"
