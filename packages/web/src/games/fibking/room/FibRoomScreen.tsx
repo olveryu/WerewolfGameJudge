@@ -106,14 +106,12 @@ function FibRoomContent(
         openConfiguration: hasStarted ? () => setInformation('configuration') : null,
       }}
       leadingExtraActions={null}
-      trailingExtraActions={null}
       profileDetailsRenderer={(userId, onGamesPlayedChange) => (
         <FibStatsPanel userId={userId} onGamesPlayedChange={onGamesPlayedChange} />
       )}
       content={{
         kind: 'seats',
         contextHeader: null,
-        afterSeatBoard: null,
         beforeSeatBoard: (
           <FibRoomSummary
             phase={screen.phase}

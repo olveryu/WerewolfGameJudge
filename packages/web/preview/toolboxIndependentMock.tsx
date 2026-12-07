@@ -332,7 +332,6 @@ function IndependentToolboxContent(
         ),
       }}
       leadingExtraActions={null}
-      trailingExtraActions={null}
       gameOverlays={
         <>
           {shown.content === 'dice' && (

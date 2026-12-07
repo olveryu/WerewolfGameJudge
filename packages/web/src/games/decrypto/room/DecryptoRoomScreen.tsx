@@ -111,7 +111,6 @@ function DecryptoRoomContent(
           ? {
               kind: 'seats',
               contextHeader: null,
-              afterSeatBoard: null,
               beforeSeatBoard: (
                 <RoomGameSummary
                   title="解码战"
@@ -147,7 +146,6 @@ function DecryptoRoomContent(
             : { kind: 'workspace', element: <DecryptoStage screen={screen} /> }
       }
       leadingExtraActions={null}
-      trailingExtraActions={null}
       profileDetailsRenderer={(userId, onGamesPlayedChange) => (
         <DecryptoStatsPanel userId={userId} onGamesPlayedChange={onGamesPlayedChange} />
       )}
