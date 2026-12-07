@@ -11,7 +11,6 @@ export interface ZoneConfirmationRequest {
   readonly tone?: 'default' | 'danger';
   readonly confirmLabel: string;
   readonly onConfirm: () => void | Promise<void>;
-  readonly onCancel?: () => void;
 }
 
 interface PendingConfirmation {
@@ -52,10 +51,7 @@ export function useZoneConfirmation(anchorKey: string): {
       tone: request.tone ?? 'default',
       confirmLabel: request.confirmLabel,
       isSubmitting: current.isSubmitting,
-      onCancel: () => {
-        setPending(null);
-        request.onCancel?.();
-      },
+      onCancel: clear,
       onConfirm: () => {
         setPending({ ...current, isSubmitting: true });
         void Promise.resolve(request.onConfirm()).finally(() =>

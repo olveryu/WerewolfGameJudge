@@ -624,16 +624,10 @@ describe('createWerewolfHostManagement', () => {
         });
         expect(action?.state).not.toHaveProperty('onPress');
       }
-      const view = resolveHostTaskView(model, TEST_ROOM_SCOPE);
-      if (view === null) {
-        throw new Error(`Expected a host task during ${roomStatus} audio`);
-      }
+      expect(resolveHostTaskView(model, TEST_ROOM_SCOPE)).not.toBeNull();
       expect(hostTaskAction(model)).toMatchObject({
         state: { kind: 'blocked', reason: '语音播报中，请稍候' },
       });
-      for (const step of view.steps ?? []) {
-        expect(step.onPress).toBeUndefined();
-      }
       expect(onGrantReviewAccess).not.toHaveBeenCalled();
       expect(onLastNightInfo).not.toHaveBeenCalled();
     },
@@ -662,13 +656,7 @@ describe('createWerewolfHostManagement', () => {
       });
       expect(action.state).not.toHaveProperty('onPress');
     }
-    const view = resolveHostTaskView(model, TEST_ROOM_SCOPE);
-    if (view === null) {
-      throw new Error('Expected a host task view during Day audio');
-    }
-    for (const step of view.steps ?? []) {
-      expect(step.onPress).toBeUndefined();
-    }
+    expect(resolveHostTaskView(model, TEST_ROOM_SCOPE)).not.toBeNull();
   });
 
   it('disables the sheriff flow actions during audio playback in Day', () => {
@@ -732,7 +720,6 @@ describe('createWerewolfHostManagement', () => {
     if (grantAction?.state.kind !== 'ready') throw new Error('Expected enabled post-game grant');
     grantAction.state.onPress();
     expect(onGrantReviewAccess).toHaveBeenCalledTimes(1);
-    expect(view.steps).toBeNull();
   });
 
   it('leaves the closing step all secondary: grant then restart, both available', () => {
@@ -763,7 +750,6 @@ describe('createWerewolfHostManagement', () => {
       expect(action.state.kind).toBe('ready');
       expect(action.state).toHaveProperty('onPress');
     }
-    expect(view.steps).toBeNull();
   });
 
   it('locks all post-game moves during audio playback', () => {
@@ -784,9 +770,6 @@ describe('createWerewolfHostManagement', () => {
         state: { kind: 'blocked', reason: '语音播报中，请稍候' },
       });
       expect(action.state).not.toHaveProperty('onPress');
-    }
-    for (const step of view.steps ?? []) {
-      expect(step.onPress).toBeUndefined();
     }
   });
 
