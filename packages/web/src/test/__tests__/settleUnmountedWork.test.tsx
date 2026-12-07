@@ -5,7 +5,6 @@
  */
 import { render, screen, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { onTestFinished } from 'vitest';
 
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { InfoSheet } from '@/components/InfoSheet';
@@ -31,8 +30,11 @@ function requireTimersRunByTeardown(): void {
   }) as typeof setTimeout);
   onTestFinished(() => {
     tracking.mockRestore();
-    expect(ran.length).toBeGreaterThan(0);
-    expect(ran.every(Boolean)).toBe(true);
+    expect(ran.length, 'timers the overlay scheduled from the open state on').toBeGreaterThan(0);
+    expect(
+      ran.filter((hasRun) => !hasRun).length,
+      `timers still queued after the shared afterEach, of ${String(ran.length)} scheduled`,
+    ).toBe(0);
   });
 }
 
