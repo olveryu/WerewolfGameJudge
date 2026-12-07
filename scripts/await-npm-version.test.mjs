@@ -92,7 +92,7 @@ test('fails at the deadline with the last observation and the manual-review hint
   await assert.rejects(awaitNpmVersion(h.options), (error) => {
     assert.match(
       error.message,
-      new RegExp(`${NAME}@${VERSION} is not available on npm after 2700s`),
+      /^werewolf-judge-cdn@0\.0\.0-gc182e1bb is not available on npm after 2700s/,
     );
     assert.match(error.message, /last HTTP status: 404 \(poll \d+\); last request error: none\)/);
     assert.match(error.message, /manual review/);
@@ -155,6 +155,12 @@ test('names the transport error cause code', async () => {
   assert.match(h.logs[0], /poll 1 request error \(TypeError: fetch failed \[ECONNRESET\]\)/);
 });
 
+test('names the transport error cause when it has no code', async () => {
+  const h = harness([new TypeError('fetch failed', { cause: new Error('bad port') }), VERSION]);
+  await awaitNpmVersion(h.options);
+  assert.match(h.logs[0], /poll 1 request error \(TypeError: fetch failed \[bad port\]\)/);
+});
+
 test('rejects a 200 that names another version or cannot be read', async () => {
   await assert.rejects(
     awaitNpmVersion(harness(['0.0.0-g55f92885']).options),
@@ -162,19 +168,20 @@ test('rejects a 200 that names another version or cannot be read', async () => {
   );
   for (const falsy of ['null', 'false', '0', '""']) {
     const h = harness([new Response(falsy, { status: 200 })]);
-    await assert.rejects(
-      awaitNpmVersion(h.options),
-      new RegExp(`${versionUrl(NAME, VERSION)}: poll 1 returned HTTP 200 without version`),
-    );
+    await assert.rejects(awaitNpmVersion(h.options), (error) => {
+      assert.ok(
+        error.message.startsWith(
+          `${versionUrl(NAME, VERSION)}: poll 1 returned HTTP 200 without version`,
+        ),
+      );
+      return true;
+    });
     assert.equal(h.requests.length, 1, `${falsy} body fails on the first poll`);
   }
   await assert.rejects(
     awaitNpmVersion(harness([new Response('<html>', { status: 200 })]).options),
     (error) => {
-      assert.match(
-        error.message,
-        new RegExp(`${versionUrl(NAME, VERSION)}: poll 1 returned HTTP 200`),
-      );
+      assert.ok(error.message.startsWith(`${versionUrl(NAME, VERSION)}: poll 1 returned HTTP 200`));
       assert.ok(error.cause instanceof SyntaxError);
       return true;
     },

@@ -259,8 +259,9 @@ jobs:
   # publish the immutable, commit-versioned asset package while the test jobs
   # are still running. npm scans a published version for minutes before
   # serving it (scripts/await-npm-version.mjs), so that wait overlaps with E2E
-  # here instead of extending the pipeline after ci-gate. Nothing references the package until
-  # deploy-frontend publishes the HTML, and that job still waits for ci-gate.
+  # here instead of extending the pipeline after ci-gate. Nothing references
+  # the package until deploy-frontend publishes the HTML, and that job still
+  # waits for ci-gate.
   publish-frontend-assets:
     runs-on: ubuntu-latest
     if: |

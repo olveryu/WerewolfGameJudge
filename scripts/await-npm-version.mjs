@@ -70,8 +70,10 @@ export async function awaitNpmVersion({
   let lastStatus = 'none';
   let lastError = 'none';
   const transportError = (attempt, error) => {
-    // undici puts the socket or DNS reason (ECONNRESET, ENOTFOUND, ...) in `cause`.
-    const reason = error.cause?.code ? ` [${error.cause.code}]` : '';
+    // undici puts the socket or DNS reason in `cause`: a code such as ECONNRESET
+    // or ENOTFOUND, or only a message such as "bad port".
+    const cause = error.cause?.code ?? error.cause?.message;
+    const reason = cause ? ` [${cause}]` : '';
     lastError = `${error.name}: ${error.message}${reason} (poll ${attempt})`;
     log(
       `::warning title=npm availability::${name}@${version}: poll ${attempt} request error (${error.name}: ${error.message}${reason})`,
