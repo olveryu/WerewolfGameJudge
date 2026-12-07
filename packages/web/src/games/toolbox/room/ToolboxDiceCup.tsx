@@ -138,9 +138,10 @@ export function ToolboxDiceDialog({
   };
   return (
     <PanelDialog
+      height="fit"
+      unsavedChanges={null}
       open={open}
       title="我的骰盅"
-      dismissOnEscape
       onClose={onClose}
       onExitComplete={onExitComplete}
       footer={

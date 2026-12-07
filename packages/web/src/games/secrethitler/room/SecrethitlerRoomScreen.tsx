@@ -444,7 +444,6 @@ export function SecrethitlerBoardInfo({
           title="秘密希特勒"
           playerCount={state.config.numberOfPlayers}
           settings={settings}
-          guide={null}
         >
           {board}
         </RoomGameSummary>
@@ -526,12 +525,13 @@ export function SecrethitlerHistoryDialog({
 }) {
   return (
     <PanelDialog
+      height="expandable"
+      unsavedChanges={null}
       open={open}
       onExitComplete={onExitComplete}
       title="对局记录"
       subtitle={getMatchSummary(state)}
       onClose={onClose}
-      dismissOnEscape
       footer={
         <Button variant="secondary" onClick={onClose}>
           关闭

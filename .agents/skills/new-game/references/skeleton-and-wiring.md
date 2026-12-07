@@ -95,7 +95,7 @@ switches, including returning to the original seat.
 
 The identity-viewing client template keeps `RoomShell` in `kind: 'seats'`
 throughout the game, matching Werewolf/Avalon. `RoomGameSummary` owns the
-single configuration frame, game-name/count header, guide/tools and collapse.
+single configuration frame, game-name/count header and collapse control.
 Public parameters go in its `settings` label/value pairs (the shared two-column
 layout), not a subtitle. Keep introductions in the guide, omit redundant board
 names, and put live status outside the disclosure. With no public content the
@@ -141,9 +141,9 @@ so reward eligibility cannot accidentally become an opening requirement.
 Before changing a room HUD or ended screen, inspect matching production screens
 and shared room components. Reuse shared presentation; do not copy another
 game's components or CSS. Every game uses the shared configuration card:
-game/count and guide/tools in its header, public settings in its disclosure,
-live status outside it, and no duplicate title or nested header actions. Do not
-invent unavailable strategy or notepad tools.
+game/count in its header, public settings in its disclosure, live status
+outside it, and no duplicate title or header action buttons. `玩法` is the
+action zone's lookup-bar cell before dealing and the menu's manual row after.
 
 Compare host actions phase by phase with Werewolf/Avalon: setup/share,
 deal/view/begin, applicable bot viewing and confirmation actions, replay/music,

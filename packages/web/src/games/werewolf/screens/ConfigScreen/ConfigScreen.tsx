@@ -20,11 +20,10 @@ import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { GameSettingsSummary } from '@/components/GameSettings';
 import { IconButton } from '@/components/IconButton';
-import { PanelDialog } from '@/components/PanelDialog';
+import { PanelDialog, PanelSubpage } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Stepper } from '@/components/Stepper';
 import { TabPanel, Tabs } from '@/components/Tabs';
-import { confirmAction } from '@/features/room/confirm';
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
 import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSession';
 import type { WerewolfConfigParams, WerewolfRulesParams } from '@/games/werewolf/navigation/types';
@@ -248,25 +247,17 @@ export function ConfigScreen({
   );
   const dialog = nominationDialog ?? settingsDialog;
   if (dialog !== undefined) {
-    const requestClose = () => {
-      if (state.isSubmitting) return;
-      if (state.isDirty || settingsDialog?.rulesDirty === true) {
-        confirmAction({
-          label: '放弃修改？',
-          body: '还没有保存此次修改。',
-          onConfirm: dialog.onClose,
-        });
-      } else {
-        dialog.onClose();
-      }
-    };
     return (
       <PanelDialog
         open={dialog.open}
         title={nominationDialog?.title ?? '房间设置'}
-        onClose={requestClose}
+        height="full"
+        unsavedChanges={{
+          isDirty: state.isDirty || settingsDialog?.rulesDirty === true,
+          isSubmitting: state.isSubmitting,
+        }}
+        onClose={dialog.onClose}
         onExitComplete={dialog.onExitComplete}
-        dismissOnEscape
         footer={submit}
       >
         <div className="config-dialog-tools">
@@ -274,22 +265,23 @@ export function ConfigScreen({
           {reset}
         </div>
         {fields}
-        <PanelDialog
-          open={isPickerOpen}
-          title="选择板子"
-          onClose={() => setIsPickerOpen(false)}
-          dismissOnEscape
-          footer={null}
-        >
-          <BoardPickerScreen
-            exitPath={null}
-            onCustom={null}
-            onSelect={(name) => {
-              state.selectPreset(name);
-              setIsPickerOpen(false);
-            }}
-          />
-        </PanelDialog>
+        {isPickerOpen && (
+          <PanelSubpage
+            title="选择板子"
+            unsavedChanges={null}
+            onBack={() => setIsPickerOpen(false)}
+            footer={null}
+          >
+            <BoardPickerScreen
+              exitPath={null}
+              onCustom={null}
+              onSelect={(name) => {
+                state.selectPreset(name);
+                setIsPickerOpen(false);
+              }}
+            />
+          </PanelSubpage>
+        )}
         {settingsDialog?.children}
       </PanelDialog>
     );

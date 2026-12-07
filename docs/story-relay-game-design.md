@@ -56,9 +56,9 @@
 
 主要代码参考：
 
-- [瞎掰王房间能力](../src/games/fibking/room/fibRoomAdapter.ts)。当前源码展示名为「瞎掰王」。
-- [你画我猜房间能力](../src/games/pictionary/room/pictionaryRoomAdapter.ts)、[命令](../packages/game-engine/src/games/pictionary/commands/types.ts)、[引擎](../packages/game-engine/src/games/pictionary/engine.ts)、[草稿收取](../src/games/pictionary/room/hooks/usePictionaryDraftFinalizer.ts)。
-- [卧底房间能力](../src/games/undercover/room/undercoverRoomAdapter.ts)、[命令](../packages/game-engine/src/games/undercover/commands/types.ts)。
+- [瞎掰王房间能力](../packages/web/src/games/fibking/room/fibRoomAdapter.ts)。当前源码展示名为「瞎掰王」。
+- [你画我猜房间能力](../packages/web/src/games/pictionary/room/pictionaryRoomAdapter.ts)、[命令](../packages/game-engine/src/games/pictionary/commands/types.ts)、[引擎](../packages/game-engine/src/games/pictionary/engine.ts)、[草稿收取](https://github.com/olveryu/WerewolfGameJudge/blob/fbd107ff979b959c5f39e4e413660b8a7beee120/src/games/pictionary/room/hooks/usePictionaryDraftFinalizer.ts)。
+- [卧底房间能力](../packages/web/src/games/undercover/room/undercoverRoomAdapter.ts)、[命令](../packages/game-engine/src/games/undercover/commands/types.ts)。
 - [共享座位命令](../packages/game-engine/src/platform/protocol/commands.ts)、[产品奖励结算](../packages/api-worker/src/features/account/settleGameRewards.ts)。
 
 ## 3. 人数、棒数与完整流程

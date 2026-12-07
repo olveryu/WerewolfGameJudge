@@ -118,7 +118,6 @@ function FibRoomContent(
             playerCount={screen.playerCount}
             preparationStage={screen.preparationStage}
             preparationFailureCode={screen.preparationFailureCode}
-            guide={null}
           >
             {board}
           </FibRoomSummary>

@@ -3,9 +3,8 @@ import { act, renderHook } from '@testing-library/react';
 import { useZoneConfirmation } from '../useZoneConfirmation';
 
 describe('useZoneConfirmation', () => {
-  it('holds one question, runs it on confirm and reports cancel', async () => {
+  it('holds one question, runs it on confirm and drops it on cancel', async () => {
     const confirm = vi.fn().mockResolvedValue(undefined);
-    const cancel = vi.fn();
     const { result } = renderHook(() => useZoneConfirmation('round-1'));
     expect(result.current.interaction).toBeNull();
     act(() => {
@@ -14,7 +13,6 @@ describe('useZoneConfirmation', () => {
         title: '放逐3号？',
         confirmLabel: '确认放逐',
         onConfirm: confirm,
-        onCancel: cancel,
       });
     });
     expect(result.current.interaction).toMatchObject({
@@ -36,13 +34,12 @@ describe('useZoneConfirmation', () => {
         title: '放逐4号？',
         confirmLabel: '确认放逐',
         onConfirm: confirm,
-        onCancel: cancel,
       });
     });
+    expect(result.current.interaction).not.toBeNull();
     act(() => {
       if (result.current.interaction?.kind === 'confirm') result.current.interaction.onCancel();
     });
-    expect(cancel).toHaveBeenCalledOnce();
     expect(result.current.interaction).toBeNull();
   });
 

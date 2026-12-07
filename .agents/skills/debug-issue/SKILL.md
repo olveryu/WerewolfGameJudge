@@ -27,7 +27,7 @@ Do not use this skill when:
 
 Read these before starting Step 2. They are part of this skill, not optional background.
 
-- `references/first-check-map.md` — first-check paths by symptom branch, with the dead paths removed and replaced.
+- `references/first-check-map.md` — first-check paths by symptom branch.
 - `references/session-link-audio.md` — state identity, the realtime link, and the audio-playback lock: one pointer line each in Step 2, full detail here.
 - `references/diagnostic-logging.md` — diagnostic logging rules and cleanup.
 
@@ -63,7 +63,7 @@ Never use dynamic diagnosis when static analysis can locate the issue.
 
 ### Step 3 — Dynamic diagnosis, only when static analysis cannot decide
 
-Enter this phase only when Step 2 cannot locate the root cause. Follow `references/diagnostic-logging.md` for diagnostic logs: project logger only, diagnostic prefix, removal after the fix. Then run only the related checks (`<package>` is `werewolfgamejudge` for root contracts, or `@game-judge/web`, `@game-judge/game-engine`, `@game-judge/api-worker`; the engine has no `typecheck` script, its `build` type-checks it):
+Enter this phase only when Step 2 cannot locate the root cause. Follow `references/diagnostic-logging.md` for diagnostic logs: project logger only, diagnostic prefix, removal after the fix. Then run only the related checks (`<package>` is `werewolfgamejudge` for root contracts and script tests, or `@game-judge/web`, `@game-judge/game-engine`, `@game-judge/api-worker`; the engine has no `typecheck` script, its `build` type-checks it):
 
 ```bash
 pnpm --filter <package> exec vitest run <path-or-pattern>

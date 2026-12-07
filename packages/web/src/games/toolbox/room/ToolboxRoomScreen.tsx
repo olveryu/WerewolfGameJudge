@@ -96,7 +96,6 @@ function ToolboxRoomContent(
               title="聚会工具"
               playerCount={view.memberCount}
               settings={settings}
-              guide={null}
               collapsed={!isPreparing}
             >
               {board}

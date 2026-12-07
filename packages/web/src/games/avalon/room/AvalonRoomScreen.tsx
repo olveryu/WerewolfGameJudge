@@ -295,12 +295,7 @@ function AvalonRoomContent(
     />
   );
   const gameConfiguration = (
-    <RoomGameSummary
-      title="阿瓦隆"
-      playerCount={config.numberOfPlayers}
-      settings={settings}
-      guide={null}
-    >
+    <RoomGameSummary title="阿瓦隆" playerCount={config.numberOfPlayers} settings={settings}>
       {board}
     </RoomGameSummary>
   );

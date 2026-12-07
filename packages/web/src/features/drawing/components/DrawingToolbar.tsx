@@ -14,8 +14,10 @@ import { useRef, useState } from 'react';
 
 import { AppDialog } from '@/components/AppDialog';
 import { BottomSheet } from '@/components/BottomSheet';
+import { isSheetDocked } from '@/components/sheetSize';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
+import { useViewportWidth } from '@/utils/useViewportWidth';
 import IconAdd from '~icons/ion/add';
 import IconArrowBack from '~icons/ion/arrow-back';
 import IconArrowRedoOutline from '~icons/ion/arrow-redo-outline';
@@ -74,8 +76,6 @@ const TOOL_OPTIONS = [
 }[];
 
 const RECENT_COLOR_COUNT = 5;
-/** Below this viewport width the colour panel docks to the bottom edge as a sheet. */
-const COLOR_SHEET_BREAKPOINT = 600;
 const OPAQUE_HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
 
 type ToolbarPanel = 'tool' | 'color' | 'width';
@@ -208,6 +208,7 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
   const [colorPlacement, setColorPlacement] = useState<ColorPanelPlacement>({ kind: 'sheet' });
   const [isColorPickerVisible, setIsColorPickerVisible] = useState(false);
   const colorButtonRef = useRef<HTMLButtonElement>(null);
+  const viewportWidth = useViewportWidth();
   const { disabled } = props;
 
   const selectedTool = TOOL_OPTIONS.find((option) => option.tool === props.tool);
@@ -242,7 +243,7 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
   const openColorPanel = () => {
     const button = colorButtonRef.current;
     if (button === null) throw new Error('[FAIL-FAST] Colour button is not mounted');
-    if (window.innerWidth < COLOR_SHEET_BREAKPOINT) {
+    if (isSheetDocked(viewportWidth)) {
       setColorPlacement({ kind: 'sheet' });
     } else {
       const bounds = button.getBoundingClientRect();
@@ -412,6 +413,7 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
           title={sheetTitle}
           onClose={closePanel}
           onExitComplete={sheet.onExitComplete}
+          height="fit"
         >
           <div className="drawing-toolbar-sheet">
             <div className="drawing-toolbar-panel-header">
