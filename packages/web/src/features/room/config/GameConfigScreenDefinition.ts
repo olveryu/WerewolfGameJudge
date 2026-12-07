@@ -50,8 +50,6 @@ export interface GameConfigScreenDefinition<
   /** Current config of an editable lobby, or null when the state is not editable. */
   readonly readConfig: (state: TState) => TConfig | null;
   readonly buildUpdateCommand: (config: TConfig) => TCommand;
-  /** Creation payload; defaults to the config object itself. */
-  readonly buildCreateConfig?: (config: TConfig) => Readonly<Record<string, unknown>>;
   readonly getFailureMessage: (result: DispatchOutcome<TState>) => string;
   /** Error-pipeline label for creation failures, e.g. `创建谁是卧底房间`. */
   readonly creationLabel: string;

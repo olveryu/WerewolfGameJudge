@@ -69,11 +69,9 @@ function capture(review: RoomReviewController) {
 
 function Harness({
   state,
-  onOpened = null,
   onRender = capture,
 }: {
   readonly state: TestState;
-  readonly onOpened?: (() => void) | null;
   readonly onRender?: (review: RoomReviewController) => void;
 }) {
   const review = useRoomReview({
@@ -82,7 +80,6 @@ function Harness({
     viewer: VIEWER,
     roomId: 'room-1',
     roomCode: '1234',
-    onOpened,
   });
   onRender(review);
   return <>{review.overlay}</>;
@@ -118,14 +115,12 @@ describe('useRoomReview entry', () => {
 });
 
 describe('useRoomReview dialog', () => {
-  it('opens on the entry press and reports the opening', async () => {
-    const onOpened = vi.fn();
+  it('opens on the entry press', async () => {
     render(
       <Harness
         state={available(reviewDocument(), {
           sharing: { isAllowed: false, reason: '仅房主可分享' },
         })}
-        onOpened={onOpened}
       />,
     );
     const { entry } = current();
@@ -135,14 +130,12 @@ describe('useRoomReview dialog', () => {
     expect(screen.getByTestId(TESTIDS.roomReviewDialog)).toBeTruthy();
     expect(screen.getByText('本局复盘')).toBeTruthy();
     expect(screen.getByText('🌙 第一夜 · 夜报')).toBeTruthy();
-    expect(onOpened).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByLabelText('关闭详情'));
     await waitFor(() => expect(screen.queryByTestId(TESTIDS.roomReviewDialog)).toBeNull());
   });
 
   it('declares the game confirmation on the entry and opens once the viewer has agreed', () => {
-    const onOpened = vi.fn();
     render(
       <Harness
         state={available(reviewDocument(), {
@@ -152,7 +145,6 @@ describe('useRoomReview dialog', () => {
             body: '包含全员身份',
           },
         })}
-        onOpened={onOpened}
       />,
     );
     // The surface showing the entry asks this question: in place in the zone, in a dialog from
@@ -165,11 +157,9 @@ describe('useRoomReview dialog', () => {
       confirmLabel: '查看',
     });
     expect(screen.queryByTestId(TESTIDS.roomReviewDialog)).toBeNull();
-    expect(onOpened).not.toHaveBeenCalled();
 
     act(() => entry.onPress());
     expect(screen.getByTestId(TESTIDS.roomReviewDialog)).toBeTruthy();
-    expect(onOpened).toHaveBeenCalledTimes(1);
   });
 
   it('opens a multi-page document at a page and pages through it', () => {

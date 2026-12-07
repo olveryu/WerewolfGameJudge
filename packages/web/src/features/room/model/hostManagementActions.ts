@@ -12,7 +12,7 @@
 import { TESTIDS } from '@/testids';
 
 import type { RoomActionConfirmation, RoomActionKind, RoomHostAction } from './RoomAction';
-import type { RoomHostMove, RoomHostTask, RoomHostTaskStep } from './RoomHostManagement';
+import type { RoomHostMove, RoomHostTask } from './RoomHostManagement';
 
 interface ActionInput {
   /** Runs the action; after the user confirms when the action declares a confirmation. */
@@ -331,7 +331,6 @@ export const HOST_ACTION_KEYS = {
 } as const;
 
 interface HostTaskExtras {
-  readonly steps?: readonly RoomHostTaskStep[];
   readonly note?: string;
 }
 
