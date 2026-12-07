@@ -113,7 +113,14 @@ async function main() {
         env: { VITE_CF_API_URL: workerUrl },
       },
     ],
-    { cwd: root, prefixColors: ['blue', 'green'], killOthersOn: ['success', 'failure'] },
+    {
+      cwd: root,
+      prefixColors: ['blue', 'green'],
+      killOthersOn: ['success', 'failure'],
+      // The server that exits first decides the result; the other is then stopped by
+      // killOthersOn, and that forced stop is not a failure of its own.
+      successCondition: 'first',
+    },
   );
   await result.then(
     () => {},
