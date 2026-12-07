@@ -157,7 +157,7 @@ function createGameConfigScreen<
           >
             <div className="game-config-dialog-tools">
               {/* Resetting edits the draft: it freezes with the draft's fields while the save runs. */}
-              <DraftFieldset legend="房间设置">
+              <DraftFieldset legend="重置房间设置">
                 <ConfigResetButton
                   onClick={state.reset}
                   disabled={!state.isEditAvailable}
@@ -178,7 +178,7 @@ function createGameConfigScreen<
             parentPath={params.mode === 'create' ? '/games' : roomPath(params.roomCode)}
             backTestId={TESTIDS.configBackButton}
           >
-            <DraftFieldset legend="房间设置">
+            <DraftFieldset legend="重置房间设置">
               <ConfigResetButton
                 onClick={state.reset}
                 disabled={false}

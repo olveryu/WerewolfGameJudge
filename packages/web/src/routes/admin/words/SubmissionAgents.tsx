@@ -329,7 +329,7 @@ function AgentEditor({
         footer={
           <div className="admin-panel-actions">
             {/* 取消 leaves the form: it waits with the panel while the save runs. */}
-            <DraftFieldset legend="授权参数">
+            <DraftFieldset legend="取消编辑授权参数">
               <Button variant="secondary" onClick={onClose}>
                 取消
               </Button>

@@ -12,15 +12,16 @@
  * table.
  *
  * Submit keys read their group from `KeyGroupProvider` (`useSubmitKey`, used by every key
- * component's `submit` prop), the way `useFormStatus` reads its form: nothing hands a key an
- * in-flight flag, so a submit key cannot miss its group. Pressing a key while its group runs is
- * unreachable from the page (busy keys swallow presses, held keys are disabled); a press that gets
- * there bypassed the key components, and fails fast here.
+ * component's `submit` prop), the way `useFormStatus` reads its form: no layer hands a key an
+ * in-flight flag, and a key component given `submit` rendered outside a provider fails fast. Busy
+ * keys swallow presses and held keys are natively disabled, so a press that reaches a group in
+ * flight bypassed the key components; it fails fast here (keyGroup.test).
  *
- * A group's flight is private to its owner: `KeyGroup` carries no flight, only what is derived from
- * it here — a submit key's look (`lookOf`, the one table) and whether the work holds a draft or a
- * dialog's way out (`holds`, read by `DraftFieldset`, the shared dialogs' `heldBy` and the room's
- * seat board). Those are the only readers of a group's work outside this module.
+ * A group's flight stays with its owner: `KeyGroup` carries no flight, only what is derived from it
+ * here — a submit key's look (`lookOf`, the one table) and whether the work holds a draft or a
+ * dialog's way out (`holds`). Outside this module the group's work is read by the key components,
+ * `DraftFieldset`, the shared dialogs' `heldBy`, and the readers registered in docs/DESIGN.md
+ * 「按键」 (each with its reason).
  */
 import {
   createContext,

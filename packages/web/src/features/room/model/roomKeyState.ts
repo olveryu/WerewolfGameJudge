@@ -13,8 +13,11 @@ const SUBMIT_KEY_STATES: ReadonlyMap<KeyLook, RoomActionState> = new Map([
  * Resolves a room key against the room's key group: an open key is ready, a blocked key keeps its
  * reason, and a submit key takes its look from the one table (busy: its own command runs; held:
  * another does, blocked with the in-flight reason; idle: ready, pressing it starts its command).
- * The one place a room key's in-flight state is derived; only the room's renderers call it, with
- * the group read from `RoomShell`'s provider.
+ * Where a room key's look from the room group is turned into its drawn state: its callers are the
+ * room's renderers (`RoomActionZone`, `RoomMenuSheet`, `RoomShell`, `useRoomActionZone`), with the
+ * group read from `RoomShell`'s provider. A step key's wait for a durable command still unanswered
+ * by the server (`useStepInteraction` `hasPendingDurable`) is that step's own blocked reason, not
+ * the group's.
  */
 export function resolveRoomKeyState(commands: KeyGroup, press: RoomKeyPress): RoomActionState {
   switch (press.kind) {

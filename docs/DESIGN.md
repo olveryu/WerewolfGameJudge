@@ -420,31 +420,36 @@ Every press on a page is drawn by the shared key family; the page never restarts
   ring on a dark surface (the dice felt). The face never sets `cursor`, resets a native button or
   draws its own `:focus-visible`.
 - **A row of a pick or page list** is `OptionRow`; a voting picture card is `ChoiceCard`.
-- **Keys come in two kinds, and only one kind waits** (`components/keyPress.ts`). A _submit key_
+- **Keys come in two kinds** (`components/keyPress.ts`). A _submit key_
   (`SubmitKey {key, label, action, ask?}`) starts async work: `action` returns a promise, and
   `ask(run)` is an optional question asked first (a confirmation, a prompt, a file picker) whose
   answer calls `run`; the work then runs on the key, busy there, its failure presented there. An
-  _open key_ (`onClick`) opens a dialog, a page or a step, starts no work and is always pressable:
-  its spec (`KeySpec` open branch) carries no group and no look; the one `look` a key component
-  takes with an `onClick` is the look `useSubmitKey` resolved for a submit key whose press the
-  renderer routes (review, not types, keeps it so). A key that cannot be used for a business reason is
+  _open key_ (`onClick`) opens a dialog, a page or a step and starts no work. It does not read
+  its group: its spec (`KeySpec` open branch) carries no group and no look, so its group's work
+  never dims it; an open key that edits a draft sits in that draft's `DraftFieldset` and freezes
+  with it (below). The one `look` a key component takes with an `onClick` is the look
+  `useSubmitKey` resolved for a submit key whose press the renderer routes (review, not types,
+  keeps it so). A key that cannot be used for a business reason is
   `disabled`; one that must keep its focus and say why takes `aria-disabled` and an open key that
   explains (`{...(ready ? { submit } : { onClick: explain })}`).
-- **In-flight state belongs to a key group, never to a key or a page flag**
+- **A submit key's in-flight state belongs to its key group, not to the key or a page flag**
   (`components/keyGroup.tsx`). A group's flight is its own state: set at the press, cleared when
   the work settles. It is not a React Action (`startTransition` / `useOptimistic`): React batches
   every ongoing Transition together, so one group's long work would keep every other group busy.
   The owners: each page's `useKeyGroup(scope)` for its own requests (`{ heldBy }`
   holds the group while work it did not start runs, such as the page's own fetch), the room's
-  command submission for every room command (`RoomShellModel.commands`; while any room command is
-  in flight every room submit key waits), and admin `CursorPager`, whose query transition projects
-  through the same table. Every owner builds its group with `keyGroupOf`, the one constructor; the
-  flight stays inside it. A group answers two questions only: `lookOf(key)` (the look table below)
-  and `holds(hold)`, whether work it holds for runs (`'any'`, or only while one of the listed keys
-  runs). `KeyGroupProvider` puts the group above its keys; every key component (`Button`,
+  command submission for the room's commands (`RoomShellModel.commands`; while a command of the room
+  group is in flight, every submit key in that group waits; the commands outside it are listed
+  below), and admin `CursorPager`, whose query transition projects through the same table
+  (`keyLookOf`, it builds no group). Every group is built with `keyGroupOf`, so `lookOf` and
+  `holds` mean the same in every group. Besides its name and the press-time `running()` /
+  `start()` that `pressSubmitKey` uses, a group is read through two questions: `lookOf(key)` (the
+  look table below) and `holds(hold)`, whether work it holds for runs (`'any'`, or only while one
+  of the listed keys runs). `KeyGroupProvider` puts the group above its keys; every key component (`Button`,
   `IconButton`, `Pressable`, `Chip`, `ChoiceCard`, the `DialogKeys` row) takes `submit={key}` and
-  reads its group from context, the way `useFormStatus` reads its form, so a submit key cannot miss
-  its group; outside a provider it fails fast. A surface that is not a key reads the enclosing
+  reads its group from context, the way `useFormStatus` reads its form, so no layer hands a key an
+  in-flight flag; outside a provider it fails fast (`keyGroup.test`, 「fails fast when a submit key
+  or a draft renders outside a group」). A surface that is not a key reads the enclosing
   group with `useGroupHold(user, hold)` (it fails fast outside a provider too).
 - **How a submit key looks is one table** (`group.lookOf(key)` → `KeyLook` busy / held / idle,
   drawn by `busyKeyAttributes`). Busy, its own work runs: `aria-busy` and `aria-disabled`, never
@@ -459,7 +464,8 @@ Every press on a page is drawn by the shared key family; the page never restarts
   room key stays `aria-disabled` with the in-flight reason. A renderer that routes a submit key's
   press itself (the action zone's armed confirmation, the identity card's 知道了 unlocked by its
   entrance) reads it with `useSubmitKey` and passes that look with its own `onClick`.
-- **Pressing goes through one entry.** `pressSubmitKey(group, key)` starts and logs the work
+- **Pressing goes through one entry.** Every key component presses a submit key through
+  `pressSubmitKey(group, key)` (`resolveSubmitKey`), which starts and logs the work
   (started, settled with its duration, rejected); a rejected press frees the group for a retry and
   the press presents its own failure; a press that reaches a group already in flight bypassed the
   key components and is a program error, logged with scope and key and thrown. A form binds its
@@ -476,10 +482,14 @@ Every press on a page is drawn by the shared key family; the page never restarts
   that only opens a step, a page or a dialog stays pressable (a login step, 修改密码, 返回登录).
   A text field the room's dice count or a pictionary answer edits stays focusable read-only
   (`readOnly`, from `holds('any')`) while its command runs: freezing it closes the phone keyboard.
-- **A dialog whose work runs cannot be closed.** `DecisionDialog` and `PanelDialog` take `heldBy`
-  (a `GroupHold`): while the enclosing group holds it, the close key, the backdrop and Escape do
-  nothing and the dismiss key is held, so a closed dialog never loses the answer of the request it
-  sent (`'any'`, or the keys whose work belongs to it: a user's grant).
+- **A dialog that waits for its work declares it.** `DecisionDialog` and `PanelDialog` take
+  `heldBy` (a `GroupHold`): while the enclosing group holds it, the panel has no close key, the
+  backdrop and Escape do nothing and the dismiss key is held, so the dialog stays to show the
+  answer of the request it sent (`'any'`, or the keys whose work belongs to it: a user's grant).
+  Without `heldBy` its close never waits. The dialogs that declare it are the ones that already
+  could not be left mid-request on main: the room pick list, the seat confirmation, the room,
+  werewolf and toolbox settings, the game rules, the admin user grant, the word-submission action
+  and the agent edit and detail panels.
 - **The group read outside a key, registered.** Besides keys, `DraftFieldset` and dialogs, these
   read a group, each for its reason: the room seat board dims while a room command runs
   (`RoomSeatBoard`), the step seats freeze as the step answer's draft (`useStepInteraction`), the
@@ -489,21 +499,32 @@ Every press on a page is drawn by the shared key family; the page never restarts
   gacha pool tabs lock while a pack opens (`GachaPage`), the maintenance and admin login keys read
   正在检查… / 正在验证… while the page's own read runs (`heldBy`), and admin `CursorPager` projects
   its query transition. A new reader is registered here with its reason.
-- **One exception to the room group: the drawguess guess.** Its send key is in the composer's own
-  group (`useKeyGroup('猜词')`), not the room's: a guess is sent unrecorded (`durable: false`) with
-  its own 2-second throttle, and a throttled transport answer is told as a notice (猜得太快了),
-  which the room submission cannot present (it presents every transport failure as an error,
-  `RoomCommandSubmitOptions.onRejection` reaches decisions only). Its input stays editable while
-  a guess is sent (freezing it closes the phone keyboard); its send key is busy.
+- **Room commands outside the room group, registered.** Three room commands do not run in the
+  room's group, each for its reason:
+  - The drawguess guess: its send key is in the composer's own group (`useKeyGroup('猜词')`): a
+    guess is sent unrecorded (`durable: false`) with its own 2-second throttle, and a throttled
+    transport answer is told as a notice (猜得太快了), which the room submission cannot present (it
+    presents every transport failure as an error, `RoomCommandSubmitOptions.onRejection` reaches
+    decisions only). Its input stays editable while a guess is sent (freezing it closes the phone
+    keyboard); its send key is busy.
+  - Taking or moving a seat: the request is the seat controller's own single flight
+    (`useRoomSeatController`, through the roster's seat commands, not the room submission), as on
+    main. Its confirmation dialog has its own group (`useKeyGroup('入座确认')`) that draws 确定 busy
+    and keeps the dialog open (`heldBy`); the seat board dims from the controller's
+    `seatConfirmation.isSubmitting` in the shell model. While a seat request runs the room's submit
+    keys are not held, but the modal confirmation covers them. Moving seat requests into the room
+    submission is a separate change.
+  - The pictionary auto-submission at a deadline: a stage effect, not a key, dispatching through
+    the session directly (`usePictionaryAutoSubmission`), as on main.
 - An alert's key (`AlertKey`, `showAlert` / `confirmAction` / `showPrompt`) is synchronous by type
   and closes the alert at once, so no alert holds a request (`no-misused-promises` rejects an async
   answer); an alert that confirms a submit key is that key's `ask`. A room's in-zone question
   (`useZoneConfirmation`) is not a confirmation of another key: its answer key is the submit key.
   A shared surface that runs a caller's work takes a `SubmitKey` (`LoadingScreen`'s `retryKey`,
-  a picker's confirm key), never a bare callback plus a busy flag. A page never hand-writes
+  a picker's confirm key), never a bare callback plus a busy flag. A page does not hand-write
   `disabled={isSubmitting}`, `aria-disabled` plus an early return, or `onClick={() => void
-work()}`; ESLint rejects a voided call in an `on*` attribute or an `on*`/`handle*` handler
-  (navigation exempt); a voided call elsewhere is left to review. A `Pressable` face reads busy
+work()}` (review); ESLint rejects only a voided call in an `on*` attribute or an `on*`/`handle*`
+  handler (navigation exempt); a voided call elsewhere is left to review. A `Pressable` face reads busy
   with unavailable: `:is(:disabled, [aria-busy='true'][aria-disabled='true']) > .face`.
 - A native `<button>` or a `role="button"` element is rejected in production TSX
   (`react/forbid-elements`, `no-restricted-syntax`) except in the files registered with a reason

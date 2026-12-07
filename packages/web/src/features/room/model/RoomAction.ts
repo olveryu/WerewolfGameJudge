@@ -16,11 +16,11 @@ export const COMMAND_IN_FLIGHT_REASON = '有操作正在提交，请稍候';
  * A room key declares one of two kinds (components/keyPress.ts), by whether its own press submits
  * a room command — not by what the surface it opens does:
  * - `submit`: its press submits a room command under its own key (`commandSubmitKey`);
- * - `open`: its press opens a dialog, a page or a panel and submits nothing; always pressable.
+ * - `open`: its press opens a dialog, a page or a panel and submits nothing; the room group's work
+ *   does not hold it.
  * `blocked` is the game's own reason the key cannot be pressed now (not your turn, audio playing).
- * Nothing in a game says a key waits for another command: that is read from the room's key group
- * where the key is drawn (`resolveRoomKeyState`, roomKeyState.ts), and nowhere else (docs/room-action-zone-design.md
- * §4.3).
+ * A submit key's wait for another command of the room group is not declared here: it is read from
+ * the group where the key is drawn (`resolveRoomKeyState`, roomKeyState.ts; DESIGN.md「按键」).
  */
 export type RoomKeyPress =
   | { readonly kind: 'open'; readonly onPress: () => void }

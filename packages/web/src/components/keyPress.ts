@@ -7,7 +7,8 @@
  *   hands it an in-flight flag.
  * - An open key carries a plain `onClick: () => void` (it opens a dialog, a page or a panel, or
  *   moves between a dialog's steps). Its spec (`KeySpec` open branch) carries no group and no look:
- *   nothing of a group's work makes it unavailable.
+ *   the key itself does not read its group. An open key that edits a draft is frozen from outside,
+ *   by the `DraftFieldset` it sits in (below).
  *
  * Unavailable for a reason of the game or the page (not your turn, empty text, out of time) is a
  * key's own business state (`disabled`, a blocked reason). Unavailable because other work of its
