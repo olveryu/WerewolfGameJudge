@@ -111,7 +111,7 @@
 
 <table>
   <tr>
-    <td align="center"><img src="e2e/visual/__screenshots__/home.png" width="160" alt="首页"><br><sub>首页 · 创建 / 进入房间</sub></td>
+    <td align="center"><img src="e2e/visual/__screenshots__/home-signed-out.png" width="160" alt="首页"><br><sub>首页 · 创建 / 进入房间</sub></td>
     <td align="center"><img src="e2e/visual/__screenshots__/game-picker.png" width="160" alt="创建游戏"><br><sub>创建游戏 · 主游戏与小游戏</sub></td>
     <td align="center"><img src="e2e/visual/__screenshots__/werewolf-encyclopedia.png" width="160" alt="狼人杀玩法"><br><sub>狼人杀玩法 · 50 角色 / 28 板子</sub></td>
     <td align="center"><img src="e2e/visual/__screenshots__/gacha-five-pack.png" width="160" alt="开卡包"><br><sub>卡包 · 一包 5 张</sub></td>

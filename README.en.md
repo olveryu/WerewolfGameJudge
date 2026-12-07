@@ -111,7 +111,7 @@ Most players play in the WeChat Mini Program (search "狼人面杀电子裁判�
 
 <table>
   <tr>
-    <td align="center"><img src="e2e/visual/__screenshots__/home.png" width="160" alt="Home"><br><sub>Home · create / join a room</sub></td>
+    <td align="center"><img src="e2e/visual/__screenshots__/home-signed-out.png" width="160" alt="Home"><br><sub>Home · create / join a room</sub></td>
     <td align="center"><img src="e2e/visual/__screenshots__/game-picker.png" width="160" alt="Create a game"><br><sub>Create a game · main games and mini games</sub></td>
     <td align="center"><img src="e2e/visual/__screenshots__/werewolf-encyclopedia.png" width="160" alt="Werewolf guide"><br><sub>Werewolf guide · 50 roles / 28 boards</sub></td>
     <td align="center"><img src="e2e/visual/__screenshots__/gacha-five-pack.png" width="160" alt="Opening a card pack"><br><sub>Card packs · 5 cards a pack</sub></td>
@@ -226,7 +226,7 @@ In the WeChat Mini Program you sign in with WeChat — no separate registration.
 <details>
 <summary><b>Is every game auto-judged?</b></summary>
 
-Yes. All 10 games have their phases, rulings, and settlement run by the server (for Werewolf: Night 1, dawn, and the sheriff election), on the same room and reconnection machinery. Steps that belong at the table (Undercover descriptions, Werewolf daytime discussion) stay with the players, with the app prompting each phase.
+Yes. All 10 games have their phases, rulings, and settlement run by the server (for Werewolf: only Night 1, dawn, and the sheriff election), on the same room and reconnection machinery. Steps that belong at the table (Undercover descriptions, Werewolf daytime discussion) stay with the players, with the app prompting each phase.
 
 </details>
 

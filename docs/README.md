@@ -81,15 +81,7 @@
 | ------------------------------------------ | ------------------------------------------------------------- |
 | [portrait-prompts.md](portrait-prompts.md) | 全部 71 个角色立绘 prompt（网易经典版画风，含生成与抠图方法） |
 
-## 7. 预览页面
-
-静态 HTML，浏览器直接打开：
-
-- [previews/mythic-collections-preview.html](previews/mythic-collections-preview.html) — 神话收藏展示预览
-- [previews/mythic-rewards-preview.html](previews/mythic-rewards-preview.html) — 神话奖励预览
-- [previews/seat-animation-preview.html](previews/seat-animation-preview.html) — 入座动画预览
-
-## 8. 历史归档
+## 7. 历史归档
 
 > `archive/` 下的文档记录已完成的迁移 / 重构 / 审计，仅供追溯，不反映当前架构。其中引用的路径、API 可能已不存在。
 
