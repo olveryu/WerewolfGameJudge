@@ -17,6 +17,7 @@ import {
   type RoomCapabilities,
 } from '@/features/room/model/RoomCapabilities';
 import { hostTaskAction } from '@/test-utils/hostTask';
+import { assertRoomKeyKind, pressRoomKey, roomKeyState } from '@/test-utils/keyGroup';
 
 import { createStoryRelayHostManagement } from '../storyRelayRoomAdapter';
 
@@ -49,7 +50,6 @@ function build(state: StoryRelayState, isSetup: boolean) {
   return createStoryRelayHostManagement({
     state,
     capabilities: capabilities(isSetup),
-    isSubmitting: false,
     submit,
   });
 }
@@ -163,12 +163,10 @@ describe('createStoryRelayHostManagement', () => {
     expect(start).toMatchObject({
       key: 'start-game',
       testID: 'start-game-button',
-      state: { kind: 'blocked', reason: '座位尚未坐满（还差 3 人）' },
+      press: { kind: 'blocked', reason: '座位尚未坐满（还差 3 人）' },
     });
     game.send({ type: 'room.seat.fillBots' });
-    expect(build(game.state, true)?.actions[0]).toMatchObject({
-      state: { kind: 'ready' },
-    });
+    expect(roomKeyState(build(game.state, true)?.actions[0])).toMatchObject({ kind: 'ready' });
   });
 
   it('derives the task body from the lobby start gate', () => {
@@ -177,14 +175,14 @@ describe('createStoryRelayHostManagement', () => {
     const blocked = hostTaskAction(build(game.state, true));
     expect(blocked).toMatchObject({ key: 'start-game', label: '开始游戏' });
     if (blocked === null) throw new Error('expected an action task body');
-    expect(blocked.state).toEqual({
+    expect(roomKeyState(blocked)).toEqual({
       kind: 'blocked',
       reason: '座位尚未坐满（还差 3 人）',
     });
 
     game.send({ type: 'room.seat.fillBots' });
     const ready = hostTaskAction(build(game.state, true));
-    if (ready?.state.kind !== 'ready') throw new Error('expected a ready action task body');
+    assertRoomKeyKind(ready, 'ready');
   });
 
   it('offers a confirmed restart during writing without an advancement task', async () => {
@@ -199,13 +197,13 @@ describe('createStoryRelayHostManagement', () => {
     expect(action).toMatchObject({
       key: 'restart',
       category: 'danger',
-      state: { kind: 'ready' },
+      press: { kind: 'submit' },
     });
-    if (action.state.kind !== 'ready') throw new Error('expected an enabled restart');
+    if (roomKeyState(action).kind !== 'ready') throw new Error('expected an enabled restart');
     submit.mockClear();
     expect(action.confirmation).toMatchObject({ tone: 'danger', confirmLabel: '重新开始' });
     expect(action.confirmation?.body).toContain('不结算完成奖励');
-    action.state.onPress();
+    pressRoomKey(action);
     expect(submit).toHaveBeenCalledWith(
       '重新开始',
       {
@@ -236,7 +234,7 @@ describe('createStoryRelayHostManagement', () => {
     }
     expect(game.state.completedAt).not.toBeNull();
     const action = build(game.state, false).actions[0];
-    if (action?.state.kind !== 'ready') throw new Error('expected an enabled restart');
+    assertRoomKeyKind(action, 'ready');
     expect(action.confirmation?.body).toContain('不结算完成奖励');
   });
 
@@ -249,7 +247,7 @@ describe('createStoryRelayHostManagement', () => {
     const model = build(game.state, false);
     expect(model.task).toBeNull();
     const action = model.actions[0];
-    if (action?.state.kind !== 'ready') throw new Error('expected an enabled restart');
+    assertRoomKeyKind(action, 'ready');
     expect(action.confirmation?.body).toContain('本局已结算');
   });
 

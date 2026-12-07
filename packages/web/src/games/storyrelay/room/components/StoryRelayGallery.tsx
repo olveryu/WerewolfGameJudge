@@ -7,6 +7,7 @@ import type {
 import { useState } from 'react';
 
 import { Button } from '@/components/Button';
+import type { SubmitKey } from '@/components/keyPress';
 import { GalleryAlbumHeading } from '@/features/room/components/GalleryAlbumHeading';
 import { GalleryAlbumStage } from '@/features/room/components/GalleryAlbumStage';
 import { GalleryPlaybackControls } from '@/features/room/components/GalleryPlaybackControls';
@@ -15,11 +16,13 @@ import { GalleryPagerControls } from '@/features/room/components/RoomControls';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { confirmAction } from '@/features/room/confirm';
 import { useGalleryClock } from '@/features/room/hooks/useGalleryClock';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { TESTIDS } from '@/testids';
 import IconImageOutline from '~icons/ion/image-outline';
 import IconPeopleOutline from '~icons/ion/people-outline';
 
 import { storyRelayStoryPageKey } from '../../review/toStoryRelayReviewDocument';
+import { STORY_RELAY_ACTION_KEYS } from '../storyRelayActionKeys';
 import {
   getStoryRelayAuthorName,
   getStoryRelayVisibleStories,
@@ -40,11 +43,10 @@ export function StoryRelayGallery({
   state,
   isHost,
   submit,
-  isSubmitting,
   openReview,
   remainingSeconds,
   isOverdue,
-  onRetrySettle,
+  retryKey,
 }: {
   readonly state: StoryRelayState;
   readonly isHost: boolean;
@@ -53,15 +55,14 @@ export function StoryRelayGallery({
     command: StoryRelayCommand,
     options: { readonly actionKey: string | null },
   ) => Promise<boolean>;
-  readonly isSubmitting: boolean;
   /** Opens the shared review at one story's page. */
   readonly openReview: (pageKey: string) => void;
   /** From the stage's useStageDeadline tick; null without a deadline. */
   readonly remainingSeconds: number | null;
   /** From the stage's useStageDeadline: the gallery settle is overdue. */
   readonly isOverdue: boolean;
-  /** Submits the storyrelay.phase.retrySettle command. */
-  readonly onRetrySettle: () => void;
+  /** The retry key, submitting the storyrelay.phase.retrySettle command (commandSubmitKey). */
+  readonly retryKey: SubmitKey;
 }) {
   const [selectedStory, setSelectedStory] = useState(0);
   const isPlayback = state.phase === 'gallery';
@@ -74,8 +75,10 @@ export function StoryRelayGallery({
   const stories = getStoryRelayVisibleStories(state);
   const chain = stories[chainIndex];
   if (chain === undefined) throw new Error('Story Relay gallery chain missing');
-  const control = (type: StoryRelayGalleryCommandType) =>
-    void submit('控制故事回放', { type, phaseRevision: state.phaseRevision }, { actionKey: null });
+  const control = (type: StoryRelayGalleryCommandType, actionKey: string) =>
+    submit('控制故事回放', { type, phaseRevision: state.phaseRevision }, { actionKey });
+  const controlKey = (key: string, type: StoryRelayGalleryCommandType) =>
+    commandSubmitKey(key, '控制故事回放', (actionKey) => control(type, actionKey));
   // The current story is fully revealed once the last segment is showing.
   const isStoryEnd = playback !== null && playback.position % storyLength === storyLength - 1;
   // 房主自救（D3 follow-up）：画廊自动推进的结算逾期时，房主可重新推进。
@@ -84,8 +87,7 @@ export function StoryRelayGallery({
       remainingSeconds={remainingSeconds}
       isOverdue={isOverdue}
       isHost={isHost}
-      isRetrying={isSubmitting}
-      onRetry={onRetrySettle}
+      retryKey={retryKey}
       waitingLabel="等待推进…"
     />
   );
@@ -119,27 +121,30 @@ export function StoryRelayGallery({
           isPlaying={playback.isPlaying}
           canTogglePlay={state.config.galleryItemDurationSeconds !== null}
           isFirst={playback.position === 0}
-          isSubmitting={isSubmitting}
           advanceForm="icon"
           advanceLabel="下一项"
           rewindLabel="上一项"
           playLabel="播放"
           pauseLabel="暂停"
           finishLabel="全部揭晓"
-          onRewind={() => control('storyrelay.gallery.rewind')}
-          onAdvance={() => control('storyrelay.gallery.advance')}
-          onTogglePlay={() =>
-            control(playback.isPlaying ? 'storyrelay.gallery.pause' : 'storyrelay.gallery.resume')
-          }
-          onFinish={() =>
-            confirmAction({
-              label: '全部揭晓',
-              body: '立即公开剩余故事并结束回放。',
-              onConfirm: () => {
-                control('storyrelay.gallery.finish');
-              },
-            })
-          }
+          rewindKey={controlKey(STORY_RELAY_ACTION_KEYS.galleryRewind, 'storyrelay.gallery.rewind')}
+          advanceKey={controlKey(
+            STORY_RELAY_ACTION_KEYS.galleryAdvance,
+            'storyrelay.gallery.advance',
+          )}
+          togglePlayKey={controlKey(
+            STORY_RELAY_ACTION_KEYS.galleryTogglePlay,
+            playback.isPlaying ? 'storyrelay.gallery.pause' : 'storyrelay.gallery.resume',
+          )}
+          finishKey={{
+            ...controlKey(STORY_RELAY_ACTION_KEYS.galleryFinish, 'storyrelay.gallery.finish'),
+            ask: (run) =>
+              confirmAction({
+                label: '全部揭晓',
+                body: '立即公开剩余故事并结束回放。',
+                onConfirm: run,
+              }),
+          }}
         />
         {rescue}
       </>

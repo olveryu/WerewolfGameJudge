@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import { LoadingScreen } from '@/components/LoadingScreen';
+import { keyGroupWrapper } from '@/test-utils/keyGroup';
 
 describe('LoadingScreen', () => {
   it('announces 加载中 under the app icon when the caller gives no message', () => {
@@ -21,7 +22,9 @@ describe('LoadingScreen', () => {
   it('keeps the icon and offers retry and an outlined back action on error', () => {
     const handleRetry = vi.fn();
     const handleBack = vi.fn();
-    render(<LoadingScreen error="加载失败" onRetry={handleRetry} onBack={handleBack} />);
+    render(
+      <LoadingScreen error="加载失败" retryKey={{ onClick: handleRetry }} onBack={handleBack} />,
+    );
 
     expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'false');
     expect(screen.getByRole('presentation')).toHaveClass('loading-screen-icon');
@@ -35,5 +38,21 @@ describe('LoadingScreen', () => {
 
     expect(handleRetry).toHaveBeenCalledOnce();
     expect(handleBack).toHaveBeenCalledOnce();
+  });
+
+  it('draws a retry in flight as a busy key that keeps focus', () => {
+    const handleRetry = vi.fn();
+    render(
+      <LoadingScreen
+        error="加载失败"
+        retryKey={{ submit: { key: 'retry', label: '重试', action: handleRetry } }}
+      />,
+      { wrapper: keyGroupWrapper({ inFlight: true, pendingKey: 'retry' }) },
+    );
+    const retry = screen.getByRole('button', { name: '重试' });
+    expect(retry).toBeEnabled();
+    expect(retry).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(retry);
+    expect(handleRetry).not.toHaveBeenCalled();
   });
 });

@@ -66,8 +66,6 @@ export interface DrawGuessRoomScreenState {
   readonly remainingSeconds: number | null;
   /** 截止已过且宽限期已过：结算逾期，房主可见自救重试。 */
   readonly isOverdue: boolean;
-  /** 房间单飞提交进行中：自救按钮的加载态。 */
-  readonly isSubmitting: boolean;
   readonly roomCode: string;
   readonly userId: string;
   readonly mySeat: number | null;
@@ -91,8 +89,10 @@ export function useDrawGuessRoomState({
   session,
   review: reviewContribution,
 }: UseDrawGuessRoomStateParams): DrawGuessRoomScreenState {
-  const { user, state, revision, submit, isSubmitting, pendingActionKey, submitOperation } =
-    useReadyRoomSession(session, getDrawGuessRoomCommandFailureMessage);
+  const { user, state, revision, submit, commands, submitOperation } = useReadyRoomSession(
+    session,
+    getDrawGuessRoomCommandFailureMessage,
+  );
   const isHost = state.hostUserId === user.id;
   const mySeat = getDrawGuessUserSeat(state, user.id);
   const viewer = useMemo(
@@ -129,6 +129,7 @@ export function useDrawGuessRoomState({
     session,
     user,
     submitOperation,
+    commands,
     isSetup: isLobby,
     isHost,
     mySeat,
@@ -166,14 +167,12 @@ export function useDrawGuessRoomState({
     createDrawGuessHostManagement({
       state,
       capabilities,
-      isSubmitting,
       submit,
     });
 
   const shellModel: RoomShellModel = createDrawGuessRoomShellModel({
-    isSubmitting,
-    pendingActionKey,
     roomCode: room.roomCode,
+    commands,
     viewer,
     capabilities,
     onBack: () => entryController.requestExit(capabilities.shouldConfirmExit),
@@ -186,7 +185,7 @@ export function useDrawGuessRoomState({
     state,
     revision,
     controlledSeat,
-    seatsVisuallyDisabled: isSubmitting || seatController.isSubmitting,
+    seatsVisuallyDisabled: false,
     onSeatPress,
     onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
     seatController,
@@ -215,7 +214,6 @@ export function useDrawGuessRoomState({
     viewModel,
     remainingSeconds,
     isOverdue,
-    isSubmitting,
     roomCode: room.roomCode,
     userId: user.id,
     mySeat,

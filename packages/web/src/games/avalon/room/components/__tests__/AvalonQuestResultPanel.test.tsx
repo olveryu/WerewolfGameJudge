@@ -3,6 +3,7 @@
 import type { AvalonQuestHistoryView } from '@game-judge/game-engine/games/avalon/public';
 import { fireEvent, render } from '@testing-library/react';
 
+import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { TESTIDS } from '@/testids';
 
 import { AvalonQuestResultPanel } from '../AvalonQuestResultPanel';
@@ -27,7 +28,6 @@ function renderPanel(
     remainingSeconds: 3 as number | null,
     isOverdue: false,
     isHost: false,
-    isSubmitting: false,
     onRetry: vi.fn(),
   },
 ) {
@@ -37,9 +37,15 @@ function renderPanel(
       remainingSeconds={rescue.remainingSeconds}
       isOverdue={rescue.isOverdue}
       isHost={rescue.isHost}
-      isSubmitting={rescue.isSubmitting}
-      onRetry={rescue.onRetry}
+      retryKey={{
+        key: 'avalon-retry-settle',
+        label: '重试',
+        action: async () => {
+          rescue.onRetry();
+        },
+      }}
     />,
+    { wrapper: keyGroupWrapper() },
   );
   return utils;
 }
@@ -100,7 +106,6 @@ describe('AvalonQuestResultPanel', () => {
       remainingSeconds: 0,
       isOverdue: true,
       isHost: false,
-      isSubmitting: false,
       onRetry: vi.fn(),
     });
     expect(getByTestId(TESTIDS.stageSettleRescue)).toHaveTextContent('等待房主处理');

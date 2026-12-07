@@ -6,6 +6,7 @@ import './AvalonResultPanel.css';
 import type { ReactNode } from 'react';
 
 import { DecisionDialog } from '@/components/DecisionDialog';
+import type { SubmitKey } from '@/components/keyPress';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { TESTIDS } from '@/testids';
 
@@ -20,8 +21,7 @@ export function AvalonResultDialog({
   remainingSeconds,
   isOverdue,
   isHost,
-  isSubmitting,
-  onRetry,
+  retryKey,
   children,
 }: {
   readonly open: boolean;
@@ -35,8 +35,8 @@ export function AvalonResultDialog({
   readonly remainingSeconds: number | null;
   readonly isOverdue: boolean;
   readonly isHost: boolean;
-  readonly isSubmitting: boolean;
-  readonly onRetry: () => void;
+  /** The host's overdue-settle retry key (a room command key). */
+  readonly retryKey: SubmitKey;
   readonly children: ReactNode;
 }) {
   return (
@@ -75,8 +75,7 @@ export function AvalonResultDialog({
         remainingSeconds={remainingSeconds}
         isOverdue={isOverdue}
         isHost={isHost}
-        isRetrying={isSubmitting}
-        onRetry={onRetry}
+        retryKey={retryKey}
         waitingLabel="等待进入下一阶段…"
       />
     </DecisionDialog>

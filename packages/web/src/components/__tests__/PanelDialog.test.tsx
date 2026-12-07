@@ -604,8 +604,6 @@ describe('PanelDialog form', () => {
     expect(debug).toHaveBeenCalledWith('Close requested with unsaved changes', {
       panel: '房间设置',
       heldBy: ['面板表单'],
-      isDirty: true,
-      isSubmitting: false,
       via: 'close-key',
     });
   });
@@ -613,6 +611,8 @@ describe('PanelDialog form', () => {
   it('stays open while a save is in flight', () => {
     const onClose = vi.fn();
     render(<Form isDirty isSubmitting onClose={onClose} />);
+    // The close key stays visible but held (docs/DESIGN.md「按键」).
+    expect(screen.getByRole('button', { name: '关闭详情' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: '关闭详情' }));
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.queryByText('放弃修改？')).toBeNull();
@@ -770,8 +770,6 @@ describe('unsaved changes declared in a panel', () => {
     expect(debug).toHaveBeenCalledWith('Close requested with unsaved changes', {
       panel: '公告与反馈',
       heldBy: ['意见反馈'],
-      isDirty: true,
-      isSubmitting: false,
       via: 'dismiss',
     });
   });
@@ -784,7 +782,7 @@ describe('unsaved changes declared in a panel', () => {
           open
           title="房间设置"
           height="full"
-          unsavedChanges={{ isDirty: false, isSubmitting: true }}
+          unsavedChanges={{ isDirty: true, isSubmitting: false }}
           onClose={vi.fn()}
           footer={null}
         >
@@ -794,11 +792,12 @@ describe('unsaved changes declared in a panel', () => {
       </>,
     );
     fireEvent.click(screen.getByRole('button', { name: '关闭详情' }));
+    await screen.findByText('放弃修改？');
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    await waitFor(() => expect(screen.queryByText('放弃修改？')).toBeNull());
     expect(debug).toHaveBeenCalledWith('Close requested with unsaved changes', {
       panel: '房间设置',
       heldBy: ['面板表单', '意见反馈'],
-      isDirty: true,
-      isSubmitting: true,
       via: 'close-key',
     });
   });
@@ -808,6 +807,7 @@ describe('unsaved changes declared in a panel', () => {
     render(
       <Announcements unsavedChanges={{ isDirty: true, isSubmitting: true }} onClose={onClose} />,
     );
+    await waitFor(() => expect(screen.getByRole('button', { name: '关闭详情' })).toBeDisabled());
     fireEvent.click(screen.getByRole('button', { name: '关闭详情' }));
     await userEvent.keyboard('{Escape}');
     expect(onClose).not.toHaveBeenCalled();
@@ -873,7 +873,10 @@ describe('PanelSubpage unsaved changes', () => {
         onBack={onBack}
       />,
     );
-    fireEvent.click(await screen.findByRole('button', { name: '返回' }));
+    const back = await screen.findByRole('button', { name: '返回' });
+    await waitFor(() => expect(back).toBeDisabled());
+    expect(screen.getByRole('button', { name: '关闭详情' })).toBeDisabled();
+    fireEvent.click(back);
     await userEvent.keyboard('{Escape}');
     await pressOutside();
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));

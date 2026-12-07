@@ -9,9 +9,11 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, useLocation } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 
+import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPress';
 import type { UserPublicProfile } from '@/features/account/services/accountApi';
 import type { RoomProfileCardModel } from '@/features/room/model/RoomProfile';
 import type { ResidentDecorations } from '@/scene/residentDecorations';
+import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { TESTIDS } from '@/testids';
 
 import { PlayerProfileCard } from '../PlayerProfileCard';
@@ -71,18 +73,15 @@ function renderCard(
     occupant: { kind: 'human', userId: 'user-2' },
     rosterName: '',
   },
-  seatActions: Pick<RoomProfileCardModel, 'onKick' | 'pendingCommand'> = {
-    onKick: null,
-    pendingCommand: null,
-  },
+  kickKey: RoomProfileCardModel['kickKey'] = null,
+  flight: KeyGroupFlight = IDLE_KEY_GROUP_FLIGHT,
 ) {
   const model: RoomProfileCardModel = {
     target,
     isSelf: false,
     onClose,
-    onKick: seatActions.onKick,
-    onLeaveSeat: null,
-    pendingCommand: seatActions.pendingCommand,
+    kickKey,
+    leaveKey: null,
     gameDetails: null,
   };
   const router = createMemoryRouter(
@@ -101,6 +100,7 @@ function renderCard(
     <QueryClientProvider client={new QueryClient()}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
+    { wrapper: keyGroupWrapper(flight) },
   );
 }
 
@@ -167,11 +167,12 @@ it('shows each equipped cosmetic by name and marks empty slots', async () => {
 
 it('holds the card while its kick is in flight: the key is busy, nothing else closes or leaves', async () => {
   const onClose = vi.fn();
-  const onKick = vi.fn();
+  const onKick = vi.fn(async () => undefined);
   renderCard(
     onClose,
     { seat: 2, occupant: { kind: 'human', userId: 'user-2' }, rosterName: '' },
-    { onKick, pendingCommand: 'kick' },
+    { key: 'kick', label: '移出座位', action: onKick },
+    { inFlight: true, pendingKey: 'kick' },
   );
 
   const kick = screen.getByTestId(TESTIDS.playerProfileKickButton);
@@ -195,11 +196,11 @@ it('holds the card while its kick is in flight: the key is busy, nothing else cl
 });
 
 it('offers the kick key, ready, when no command is in flight', async () => {
-  const onKick = vi.fn();
+  const onKick = vi.fn(async () => undefined);
   renderCard(
     vi.fn(),
     { seat: 2, occupant: { kind: 'human', userId: 'user-2' }, rosterName: '' },
-    { onKick, pendingCommand: null },
+    { key: 'kick', label: '移出座位', action: onKick },
   );
 
   const kick = screen.getByTestId(TESTIDS.playerProfileKickButton);

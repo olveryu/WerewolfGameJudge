@@ -1,30 +1,47 @@
 /** 投票 / 出牌的竖版插画卡牌按钮：点选即上报，已选中的那张上浮 + 金边 + 打勾角标。 */
 import './ChoiceCard.css';
 
-/** 大卡片按钮；selected 映射 aria-pressed，提交中禁用防重复提交。省略 isSelected 时不带选择态（即时动作卡：不压暗、不打勾）。 */
+import { type KeyPressProps, useKeyPressAttributes } from './keyGroup';
+
+/**
+ * 大卡片按钮；selected 映射 aria-pressed。省略 isSelected 时不带选择态（即时动作卡：不压暗、不打勾）。
+ * 提交卡带 `submit`：它的请求在途时忙（保焦点、吞掉再按），同组其余卡禁用（keyPress.ts 外观表）。
+ */
 export function ChoiceCard({
   label,
   imageSrc,
   isSelected,
-  isDisabled,
+  disabled,
   testId,
   onClick,
-}: {
+  submit,
+  look,
+}: KeyPressProps<() => void> & {
   readonly label: string;
   readonly imageSrc: string;
   readonly isSelected?: boolean;
-  readonly isDisabled: boolean;
+  readonly disabled?: boolean;
   readonly testId: string;
-  readonly onClick: () => void;
 }) {
+  const press = useKeyPressAttributes({
+    submit,
+    look,
+    onClick,
+    viaForm: false,
+    disabled,
+    ariaBusy: undefined,
+    ariaDisabled: undefined,
+  });
   return (
     <button
       type="button"
       className="choice-card"
       aria-pressed={isSelected}
-      disabled={isDisabled}
+      disabled={press.disabled}
+      aria-busy={press.ariaBusy}
+      aria-disabled={press.ariaDisabled}
       data-testid={testId}
-      onClick={onClick}
+      onClick={press.onClick}
     >
       <img src={imageSrc} alt="" decoding="async" className="choice-image" />
       {isSelected && (

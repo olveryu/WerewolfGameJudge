@@ -17,7 +17,9 @@ import { isBotOccupant } from '@game-judge/game-engine/platform/room/seating/ros
 import { getMvpGoldenPacks } from '@game-judge/game-engine/product/rewards';
 import { useCallback, useState } from 'react';
 
-import { HOST_ACTION_KEYS, HOST_FLOW_CONFIRM } from '@/features/room/model/hostManagementActions';
+import type { SubmitKey } from '@/components/keyPress';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
+import { HOST_FLOW_CONFIRM } from '@/features/room/model/hostManagementActions';
 import type { RoomActionConfirmation } from '@/features/room/model/RoomAction';
 import type { WerewolfAudioRuntime } from '@/games/werewolf/audio/WerewolfAudioPlayer';
 import type { WerewolfSubmit } from '@/games/werewolf/model/WerewolfRoomSession';
@@ -25,6 +27,7 @@ import { isWerewolfReviewShared } from '@/games/werewolf/review/werewolfReview';
 import { showDismissAlert } from '@/utils/alertPresets';
 
 import type { WerewolfHostControlAction } from '../createWerewolfHostManagement';
+import { WEREWOLF_ACTION_KEYS } from '../werewolfActionKeys';
 
 interface MvpParticipant {
   readonly userId: string;
@@ -36,17 +39,25 @@ interface MvpParticipant {
 export interface MvpSelection {
   readonly participants: readonly MvpParticipant[];
   readonly goldenPacks: number;
-  readonly onSelect: (userId: string) => Promise<void>;
+  /**
+   * The confirm key for the picked participant (null: none picked, the key is disabled), a room
+   * submit key under the MVP action key.
+   */
+  readonly selectKey: (userId: string | null) => SubmitKey;
 }
 
 interface WerewolfHostFlow {
-  readonly onHostControl: (action: WerewolfHostControlAction) => void;
+  /** Submits `action` under the host key's `actionKey` (the host builder hands it over). */
+  readonly onHostControl: (
+    action: WerewolfHostControlAction,
+    actionKey: string,
+  ) => Promise<unknown>;
   /** What each host control asks before it runs; the surface showing the control presents it. */
   readonly hostControlConfirmations: Readonly<
     Record<WerewolfHostControlAction, RoomActionConfirmation>
   >;
-  readonly markAllBotsViewed: () => void;
-  readonly markAllBotsGroupConfirmed: () => void;
+  readonly markAllBotsViewed: (actionKey: string) => Promise<unknown>;
+  readonly markAllBotsGroupConfirmed: (actionKey: string) => Promise<unknown>;
   /** The MVP picker while open at Ended with no MVP yet; null otherwise. */
   readonly mvpSelection: MvpSelection | null;
   readonly openMvpSelection: () => void;
@@ -83,33 +94,22 @@ export function useWerewolfHostFlow(input: UseWerewolfHostFlowInput): WerewolfHo
   );
 
   const onHostControl = useCallback(
-    (action: WerewolfHostControlAction) => {
+    (action: WerewolfHostControlAction, actionKey: string) => {
       switch (action) {
         case 'prepareToFlip':
-          void submit(
-            '分配角色',
-            { type: 'werewolf.roles.assign' },
-            { actionKey: HOST_ACTION_KEYS.assignRoles },
-          );
-          return;
+          return submit('分配角色', { type: 'werewolf.roles.assign' }, { actionKey });
         case 'startGame':
-          void submit(
-            '开始游戏',
-            { type: 'werewolf.game.begin' },
-            { actionKey: HOST_ACTION_KEYS.startGame },
-          );
-          return;
+          return submit('开始游戏', { type: 'werewolf.game.begin' }, { actionKey });
         case 'restart':
-          void resetAudioThenSubmit(
+          return resetAudioThenSubmit(
             '重新开始',
             {
               type: 'werewolf.game.restart',
               gameSequence: state.gameSequence,
               wasEnded: state.status === GameStatus.Ended,
             },
-            HOST_ACTION_KEYS.restart,
+            actionKey,
           );
-          return;
       }
     },
     [resetAudioThenSubmit, state.gameSequence, state.status, submit],
@@ -132,13 +132,11 @@ export function useWerewolfHostFlow(input: UseWerewolfHostFlowInput): WerewolfHo
     },
   };
 
-  const markAllBotsViewed = useCallback(() => {
-    void submit(
-      '机器人查看身份',
-      { type: 'werewolf.bots.markAllBotsViewed' },
-      { actionKey: HOST_ACTION_KEYS.markBotsViewed },
-    );
-  }, [submit]);
+  const markAllBotsViewed = useCallback(
+    (actionKey: string) =>
+      submit('机器人查看身份', { type: 'werewolf.bots.markAllBotsViewed' }, { actionKey }),
+    [submit],
+  );
 
   const markAllBotsGroupConfirmed = useMarkAllBotsGroupConfirmed(state, submit);
 
@@ -173,16 +171,20 @@ export function useWerewolfHostFlow(input: UseWerewolfHostFlowInput): WerewolfHo
         };
       }),
       goldenPacks: getMvpGoldenPacks(participants.length),
-      onSelect: async (mvpUserId) => {
-        // One-shot per deal (pinned by roleRevealRandomNonce): durable so a
-        // dropped connection replays it instead of losing the pick.
-        const ok = await submit(
-          '评选 MVP',
-          { type: 'werewolf.mvp.select', selection: { roleRevealRandomNonce, mvpUserId } },
-          { durable: true, actionKey: 'select-mvp' },
-        );
-        if (ok) setMvpOpenNonce(null);
-      },
+      selectKey: (mvpUserId) =>
+        commandSubmitKey(WEREWOLF_ACTION_KEYS.selectMvp, '评选 MVP', async (actionKey) => {
+          if (mvpUserId === null) {
+            throw new Error('[FAIL-FAST] MVP confirm pressed with no participant picked');
+          }
+          // One-shot per deal (pinned by roleRevealRandomNonce): durable so a
+          // dropped connection replays it instead of losing the pick.
+          const ok = await submit(
+            '评选 MVP',
+            { type: 'werewolf.mvp.select', selection: { roleRevealRandomNonce, mvpUserId } },
+            { durable: true, actionKey },
+          );
+          if (ok) setMvpOpenNonce(null);
+        }),
     };
   })();
 
@@ -197,22 +199,28 @@ export function useWerewolfHostFlow(input: UseWerewolfHostFlowInput): WerewolfHo
   };
 }
 
-function useMarkAllBotsGroupConfirmed(state: GameState, submit: WerewolfSubmit): () => void {
+function useMarkAllBotsGroupConfirmed(
+  state: GameState,
+  submit: WerewolfSubmit,
+): (actionKey: string) => Promise<unknown> {
   const gameSequence = state.gameSequence;
   const currentStep = state.nightState?.slice.current;
-  return useCallback(() => {
-    if (currentStep === null || currentStep === undefined) {
-      throw new Error('[FAIL-FAST] Bot acknowledgement without a current step');
-    }
-    void submit(
-      '机器人确认',
-      {
-        type: 'werewolf.step.ackBots',
-        gameSequence,
-        stepId: currentStep.stepId,
-        serial: currentStep.serial,
-      },
-      { actionKey: 'mark-bots-confirmed' },
-    );
-  }, [currentStep, gameSequence, submit]);
+  return useCallback(
+    (actionKey: string) => {
+      if (currentStep === null || currentStep === undefined) {
+        throw new Error('[FAIL-FAST] Bot acknowledgement without a current step');
+      }
+      return submit(
+        '机器人确认',
+        {
+          type: 'werewolf.step.ackBots',
+          gameSequence,
+          stepId: currentStep.stepId,
+          serial: currentStep.serial,
+        },
+        { actionKey },
+      );
+    },
+    [currentStep, gameSequence, submit],
+  );
 }

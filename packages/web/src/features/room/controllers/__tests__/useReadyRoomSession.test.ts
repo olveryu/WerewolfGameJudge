@@ -66,7 +66,7 @@ describe('useReadyRoomSession', () => {
     expect(result.current.state).toBe(state);
     expect(result.current.revision).toBe(7);
     expect(result.current.user).toBe(user);
-    expect(result.current.isSubmitting).toBe(false);
+    expect(result.current.commands.holds('any')).toBe(false);
   });
 
   it('fails fast when the session is not ready', () => {

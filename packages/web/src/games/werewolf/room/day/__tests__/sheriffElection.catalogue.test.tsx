@@ -46,6 +46,7 @@ import {
   useSheriffElection,
 } from '@/games/werewolf/room/day/useSheriffElection';
 import { BoardStatusPreview } from '@/test-utils/boardStatus';
+import { keyGroupWrapper, roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
 
 import { verifyCatalogue } from '../../../../../../../../scripts/lib/catalogues/verify.mjs';
 import type { EngineGame } from '../../__tests__/harness/engineGame';
@@ -84,7 +85,6 @@ const IDENTITY_CARD: RoomPlayerAction = buildViewIdentityButton(
   {
     key: 'viewRole',
     audience: 'participant',
-    isSubmitting: false,
     standing: 'available',
     cellLabel: VIEW_IDENTITY_LABEL,
     cellDetail: null,
@@ -287,7 +287,7 @@ function textOf(container: HTMLElement): string {
 }
 
 function renderedText(element: React.ReactElement): string {
-  const view = render(element);
+  const view = render(element, { wrapper: keyGroupWrapper() });
   try {
     return textOf(view.container);
   } finally {
@@ -297,7 +297,8 @@ function renderedText(element: React.ReactElement): string {
 
 /** A dialog renders into a portal: read the whole document while it is open. */
 function renderedDialogText(element: React.ReactElement): string {
-  const view = render(element);
+  // An idle room's key group, as RoomShell provides it to the dialogs it opens.
+  const view = render(element, { wrapper: keyGroupWrapper() });
   try {
     return textOf(view.baseElement);
   } finally {
@@ -322,7 +323,7 @@ function pressOf(key: RoomZoneKey): string {
     ],
     lookups: [],
   };
-  const hook = renderHook(() => useRoomActionZone(zone));
+  const hook = renderHook(() => useRoomActionZone(zone, testKeyGroup()));
   try {
     act(() => hook.result.current.pressKey(key));
     const shown = hook.result.current.zone;
@@ -335,7 +336,7 @@ function pressOf(key: RoomZoneKey): string {
 }
 
 function describeKey(key: RoomZoneKey): string {
-  if (key.state.kind !== 'ready') return `${key.label}（不可用）`;
+  if (roomKeyState(key).kind !== 'ready') return `${key.label}（不可用）`;
   if (!key.opensDialog) return `${key.label} → ${pressOf(key)}`;
   return `${key.label} → ${key.id === 'player:sheriff-open-vote' ? '打开投票弹窗' : '打开详情面板'}`;
 }
@@ -347,7 +348,7 @@ function hostKey(action: RoomAction | null): readonly RoomZoneKey[] {
       id: `host:${action.key}`,
       label: action.label,
       role: action.category === 'danger' ? 'danger-entry' : 'primary',
-      state: action.state,
+      press: action.press,
       opensDialog: action.opensDialog ?? false,
       confirmation: action.confirmation ?? null,
       testID: action.testID,
@@ -407,8 +408,6 @@ function observe(state: GameState, moment: string, seat: number | null): Sightin
       phase: model.view.phase,
       stepId: null,
       isHidden: false,
-      isSubmitting: false,
-      pendingActionKey: null,
       playerActions: dock,
       hostManagement: null,
       interaction: null,

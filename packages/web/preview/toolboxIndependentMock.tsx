@@ -22,6 +22,7 @@ import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary'
 import { RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { createRoomShellModel } from '@/features/room/model/createRoomShellModel';
 import { buildStartGameAction, hostActionTask } from '@/features/room/model/hostManagementActions';
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
@@ -37,6 +38,11 @@ import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
 
 import type { PreviewPopulation } from './previewGames';
+
+/** The mock applies every change locally: a submit key's command resolves at once. */
+const applyLocally = (apply: () => void) => async (): Promise<void> => {
+  apply();
+};
 
 interface MockProps {
   readonly room: RoomRecord<'toolbox'>;
@@ -189,7 +195,14 @@ function IndependentToolboxContent(
             category: 'player' as const,
             audience: 'anyone' as const,
             standing: 'available' as const,
-            state: { kind: 'ready' as const, onPress: () => changeSeat(me.id, !me.seated) },
+            press: {
+              kind: 'submit' as const,
+              submit: commandSubmitKey(
+                'seat',
+                me.seated ? '离座' : '入座',
+                applyLocally(() => changeSeat(me.id, !me.seated)),
+              ),
+            },
           },
         ]
       : []),
@@ -201,7 +214,7 @@ function IndependentToolboxContent(
             category: 'player' as const,
             audience: 'anyone' as const,
             standing: 'available' as const,
-            state: { kind: 'ready' as const, onPress: () => setDialog('dice') },
+            press: { kind: 'open' as const, onPress: () => setDialog('dice') },
           },
         ]
       : []),
@@ -213,7 +226,7 @@ function IndependentToolboxContent(
             category: 'player' as const,
             audience: 'anyone' as const,
             standing: 'available' as const,
-            state: { kind: 'ready' as const, onPress: () => setDialog('viewIdentity') },
+            press: { kind: 'open' as const, onPress: () => setDialog('viewIdentity') },
           },
         ]
       : []),
@@ -237,7 +250,7 @@ function IndependentToolboxContent(
         ...(config.tools.includes('identity') && !isActive
           ? [
               buildStartGameAction({
-                onPress: startRound,
+                submit: applyLocally(startRound),
                 isEnabled: startReason === null,
                 disabledReason: startReason,
               }),
@@ -256,7 +269,10 @@ function IndependentToolboxContent(
                   tone: 'danger' as const,
                   confirmLabel: '结束身份',
                 },
-                state: { kind: 'ready' as const, onPress: endRound },
+                press: {
+                  kind: 'submit' as const,
+                  submit: commandSubmitKey('endIdentity', '结束身份', applyLocally(endRound)),
+                },
               },
             ]
           : []),
@@ -265,7 +281,7 @@ function IndependentToolboxContent(
           label: '设置工具',
           category: 'host',
           icon: 'options-outline',
-          state: { kind: 'ready', onPress: () => setDialog('settings') },
+          press: { kind: 'open', onPress: () => setDialog('settings') },
         },
       ],
     }),
@@ -303,7 +319,13 @@ function IndependentToolboxContent(
               viewerId={me.id}
               isHost={isHost}
               isLocked={isActive}
-              onRemove={(id) => changeSeat(id, false)}
+              removeKey={(id) =>
+                commandSubmitKey(
+                  `toolbox-seat-remove-${id}`,
+                  '移出座位',
+                  applyLocally(() => changeSeat(id, false)),
+                )
+              }
             />
           </div>
         ),
@@ -322,9 +344,10 @@ function IndependentToolboxContent(
                 updateDice({ type: 'toolbox.dice.roll', instanceId, cupVersion: cup.version });
                 return true;
               }}
-              onReveal={() =>
-                updateDice({ type: 'toolbox.dice.reveal', instanceId, cupVersion: cup.version })
-              }
+              onReveal={async () => {
+                updateDice({ type: 'toolbox.dice.reveal', instanceId, cupVersion: cup.version });
+                return true;
+              }}
               onSetCount={async (count) => {
                 updateDice({
                   type: 'toolbox.dice.setCount',
@@ -334,14 +357,15 @@ function IndependentToolboxContent(
                 });
                 return true;
               }}
-              onToggleHold={(dieId) =>
+              onToggleHold={async (dieId) => {
                 updateDice({
                   type: 'toolbox.dice.toggleHold',
                   instanceId,
                   dieId,
                   cupVersion: cup.version,
-                })
-              }
+                });
+                return true;
+              }}
             />
           )}
           {shown.content === 'viewIdentity' && round !== null && hand !== null && (

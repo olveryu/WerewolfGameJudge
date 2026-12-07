@@ -1,6 +1,8 @@
 import './MaintenancePage.css';
 
 import { Button } from '@/components/Button';
+import { useGroupHold } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import { Pressable } from '@/components/Pressable';
 import { useAdminShortcut } from '@/features/admin/hooks/useAdminShortcut';
 import { formatMaintenanceEnd, type MaintenanceConfig } from '@/features/maintenance/maintenance';
@@ -9,8 +11,8 @@ import IconTimeOutline from '~icons/ion/time-outline';
 
 interface MaintenancePageProps {
   configuration: MaintenanceConfig;
-  onRefresh?: () => void;
-  refreshing?: boolean;
+  /** 检查是否恢复 (the live gate only; the admin preview has none). */
+  refreshKey?: SubmitKey;
   error?: string;
   preview?: boolean;
   onOpenAdmin?: () => void;
@@ -20,11 +22,16 @@ function openAdmin(): void {
   window.location.assign('/admin');
 }
 
+/** 检查是否恢复: reads 正在检查… while any read of the status runs (the gate's polls hold it too). */
+function RefreshKey({ refreshKey }: { readonly refreshKey: SubmitKey }) {
+  const isChecking = useGroupHold('MaintenancePage', 'any');
+  return <Button submit={refreshKey}>{isChecking ? '正在检查…' : '检查是否恢复'}</Button>;
+}
+
 /** Standalone maintenance notice; also used as the administrator's live preview. */
 export function MaintenancePage({
   configuration,
-  onRefresh,
-  refreshing = false,
+  refreshKey,
   error,
   preview = false,
   onOpenAdmin = openAdmin,
@@ -54,11 +61,7 @@ export function MaintenancePage({
           </div>
         </div>
         <p className="maintenance-note">让每一次相聚，都有更好的游戏体验。</p>
-        {onRefresh !== undefined && (
-          <Button onClick={onRefresh} loading={refreshing}>
-            {refreshing ? '正在检查…' : '检查是否恢复'}
-          </Button>
-        )}
+        {refreshKey !== undefined && <RefreshKey refreshKey={refreshKey} />}
         {error !== undefined && <p role="alert">{error}</p>}
       </div>
       <p className="maintenance-footer">

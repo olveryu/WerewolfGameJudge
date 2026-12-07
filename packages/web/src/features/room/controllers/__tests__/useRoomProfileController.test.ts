@@ -1,10 +1,16 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { MockedFunction } from 'vitest';
 
-import { RoomOperationConflictError } from '@/features/room/controllers/roomOperationConflict';
-import { useRoomProfileController } from '@/features/room/controllers/useRoomProfileController';
+import type { KeyGroup } from '@/components/keyGroup';
+import { KeyLook } from '@/components/keyPress';
+import { useRoomCommandSubmission } from '@/features/room/controllers/useRoomCommandSubmission';
+import {
+  type RoomProfileSelection,
+  useRoomProfileController,
+} from '@/features/room/controllers/useRoomProfileController';
 import type { RoomProfileTarget } from '@/features/room/model/RoomCapabilities';
 import type { DispatchOutcome } from '@/platform/realtime/types';
+import { testKeyGroup } from '@/test-utils/keyGroup';
 import {
   rejectedRoomCommand,
   successfulRoomCommand,
@@ -70,7 +76,29 @@ function renderController(params: {
 }) {
   const kickSeat = params.kickSeat ?? (async () => successfulRoomCommand(state, 'kick-unused'));
   const leaveSeat = params.leaveSeat ?? (async () => successfulRoomCommand(state, 'leave-unused'));
-  return renderHook(() => useRoomProfileController({ myUserId: 'user-self', kickSeat, leaveSeat }));
+  return renderHook(() => {
+    // The room's own single-flight submission: the card's seat actions are its keys.
+    const submission = useRoomCommandSubmission<typeof state>(() => '操作失败');
+    const controller = useRoomProfileController({
+      myUserId: 'user-self',
+      submission,
+      kickSeat,
+      leaveSeat,
+    });
+    return { ...controller, commands: submission.commands };
+  });
+}
+
+/** Whether the card holds: one of its own seat keys is busy in the room's group (as the card reads it). */
+function isHeld(current: {
+  readonly selection: RoomProfileSelection | null;
+  readonly commands: KeyGroup;
+}) {
+  const { selection, commands } = current;
+  if (selection === null) return false;
+  return commands.holds(
+    [selection.kickKey, selection.leaveKey].flatMap((key) => (key === null ? [] : [key.key])),
+  );
 }
 
 describe('useRoomProfileController', () => {
@@ -83,10 +111,12 @@ describe('useRoomProfileController', () => {
     const { result } = renderController({ leaveSeat: leave.command });
 
     act(() => result.current.open(self));
-    expect(result.current.selection).toMatchObject({ isSelf: true, pendingCommand: null });
+    expect(result.current.selection).toMatchObject({ isSelf: true, kickKey: null });
+    expect(isHeld(result.current)).toBe(false);
 
     act(() => result.current.leaveSelf());
-    expect(result.current.selection).toMatchObject({ target: self, pendingCommand: 'leave' });
+    expect(result.current.selection).toMatchObject({ target: self });
+    expect(isHeld(result.current)).toBe(true);
     await waitFor(() => expect(leave.command).toHaveBeenCalledTimes(1));
 
     await act(async () => leave.settle(successfulRoomCommand(state, 'leave-self')));
@@ -102,8 +132,9 @@ describe('useRoomProfileController', () => {
     expect(result.current.selection).toMatchObject({
       target: otherPlayer,
       isSelf: false,
-      pendingCommand: 'kick',
+      leaveKey: null,
     });
+    expect(isHeld(result.current)).toBe(true);
     await waitFor(() => expect(kick.command).toHaveBeenCalledWith(4));
 
     await act(async () => kick.settle(successfulRoomCommand(state, 'kick-other')));
@@ -117,21 +148,33 @@ describe('useRoomProfileController', () => {
     act(() => result.current.kick(4));
     await waitFor(() => expect(kick.command).toHaveBeenCalledTimes(1));
 
-    // The card is held open, so opening, closing or pressing again is a programming error now.
-    const { open, close, kick: kickAgain } = result.current;
+    // The card is held open, so opening or closing now is a programming error.
+    const { open, close } = result.current;
     expect(() => open(thirdPlayer)).toThrow(
-      'Cannot open profile for seat 5 while the controller is submitting (seat 4)',
+      'Cannot open profile for seat 5 while the controller is open (seat 4)',
     );
-    expect(() => close()).toThrow('Cannot close a room profile while the controller is submitting');
-    expect(() => kickAgain(4)).toThrow(RoomOperationConflictError);
-    expect(() => kickAgain(4)).toThrow(
-      'Room operation "移出" (actionKey kick) is in progress while requesting "移出"',
-    );
+    expect(() => close()).toThrow('Cannot close a room profile while its seat action is in flight');
 
     await act(async () => kick.settle(successfulRoomCommand(state, 'kick-done')));
     expect(kick.command).toHaveBeenCalledTimes(1);
     act(() => result.current.open(thirdPlayer));
     expect(result.current.selection?.target).toBe(thirdPlayer);
+  });
+
+  it('holds the card’s key while another room command runs', async () => {
+    const commands = testKeyGroup({ inFlight: true, pendingKey: 'other-command' });
+    const { result } = renderHook(() =>
+      useRoomProfileController({
+        myUserId: 'user-self',
+        submission: { commands, submit: vi.fn() },
+        kickSeat: vi.fn(),
+      }),
+    );
+    act(() => result.current.open(otherPlayer));
+    const kickKey = result.current.selection?.kickKey;
+    if (kickKey === null || kickKey === undefined) throw new Error('expected a kick key');
+    expect(commands.lookOf(kickKey.key)).toBe(KeyLook.held);
+    expect(isHeld({ selection: result.current.selection, commands })).toBe(false);
   });
 
   it('keeps the card open for a retry and reports an authoritative rejection as a notice', async () => {
@@ -140,13 +183,13 @@ describe('useRoomProfileController', () => {
 
     act(() => result.current.open(otherPlayer));
     act(() => result.current.kick(4));
-    await waitFor(() => expect(result.current.selection?.pendingCommand).toBeNull());
+    await waitFor(() => expect(isHeld(result.current)).toBe(false));
     expect(result.current.selection?.target).toBe(otherPlayer);
     expect(mockShowNoticeToast).toHaveBeenCalledWith('移出失败', expect.any(String));
     expect(mockShowErrorToast).not.toHaveBeenCalled();
 
     act(() => result.current.kick(4));
-    expect(result.current.selection?.pendingCommand).toBe('kick');
+    expect(isHeld(result.current)).toBe(true);
     await waitFor(() => expect(kickSeat).toHaveBeenCalledTimes(2));
   });
 
@@ -159,7 +202,8 @@ describe('useRoomProfileController', () => {
     await waitFor(() => expect(leave.command).toHaveBeenCalledTimes(1));
     await act(async () => leave.fail(new Error('link broke')));
 
-    expect(result.current.selection).toMatchObject({ target: self, pendingCommand: null });
+    expect(result.current.selection).toMatchObject({ target: self });
+    expect(isHeld(result.current)).toBe(false);
     expect(mockHandleError).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'link broke' }),
       expect.objectContaining({ label: '离座' }),
@@ -174,7 +218,7 @@ describe('useRoomProfileController', () => {
     act(() => result.current.open(otherPlayer));
     expect(() => result.current.kick(2)).toThrow('does not match kick seat');
     expect(() => result.current.leaveSelf()).toThrow('is not the current user');
-    expect(result.current.selection?.pendingCommand).toBeNull();
+    expect(isHeld(result.current)).toBe(false);
   });
 
   it('fails fast on closing or acting with no card open', () => {
@@ -185,7 +229,7 @@ describe('useRoomProfileController', () => {
   });
 
   it('opens a seatless human profile without permitting numbered-seat operations', () => {
-    const { result } = renderHook(() => useRoomProfileController({ myUserId: 'user-self' }));
+    const { result } = renderController({});
     act(() =>
       result.current.open({
         seat: null,

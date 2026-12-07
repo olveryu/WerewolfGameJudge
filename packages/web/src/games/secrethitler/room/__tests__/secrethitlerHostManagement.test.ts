@@ -4,6 +4,8 @@ import {
 } from '@game-judge/game-engine/games/secrethitler/public';
 
 import { applyAudioPlaybackLock } from '@/features/room/model/audioPlaybackLock';
+import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
+import { assertRoomKeyKind, pressRoomKey, roomKeyState } from '@/test-utils/keyGroup';
 import {
   buildSecrethitlerPhaseStates,
   buildSecrethitlerTestLobby,
@@ -18,10 +20,9 @@ const music = vi.fn();
 const phases = buildSecrethitlerPhaseStates();
 const denied = { isAllowed: false, reason: null } as const;
 
-function model(state: SecrethitlerState, isSubmitting = false) {
+function model(state: SecrethitlerState) {
   return createSecrethitlerHostManagement({
     state,
-    isSubmitting,
     submit,
     onMusicSettings: music,
     capabilities: {
@@ -51,14 +52,14 @@ it('dispatches restart only after confirmation', async () => {
   submit.mockClear();
   const state = stateFor('election');
   const restart = model(state).actions.find((action) => action.key === 'restart');
-  if (restart?.state.kind !== 'ready') throw new Error('Missing restart');
+  assertRoomKeyKind(restart, 'ready');
   expect(restart.confirmation).toMatchObject({
     title: '重新开始？',
     tone: 'danger',
     confirmLabel: '重新开始',
   });
   expect(restart.confirmation?.body).toContain('不结算完成奖励');
-  restart.state.onPress();
+  pressRoomKey(restart);
   expect(submit).toHaveBeenCalledWith(
     '重新开始',
     {
@@ -74,11 +75,11 @@ it('warns about the settled round and review before restarting an ended game', a
   submit.mockClear();
   const state = stateFor('ended');
   const restart = model(state).actions.find((action) => action.key === 'restart');
-  if (restart?.state.kind !== 'ready') throw new Error('Missing restart');
+  assertRoomKeyKind(restart, 'ready');
   expect(restart.confirmation).toMatchObject({ title: '重新开始？', tone: 'danger' });
   expect(restart.confirmation?.body).toContain('本局已结算');
   expect(restart.confirmation?.body).toContain('复盘');
-  restart.state.onPress();
+  pressRoomKey(restart);
   expect(submit).toHaveBeenCalledWith(
     '重新开始',
     {
@@ -95,9 +96,9 @@ it('keeps the blocked start task separate from bulk viewing and removes viewing 
   const state = stateFor('viewing');
   const panel = model(state);
   const action = panel.actions.find((entry) => entry.key === 'mark-bots-viewed');
-  if (action?.state.kind !== 'ready') throw new Error('Missing bulk viewing');
+  assertRoomKeyKind(action, 'ready');
   expect(action.confirmation?.title).toBe('标记机器人已查看？');
-  action.state.onPress();
+  pressRoomKey(action);
   expect(submit).toHaveBeenCalledWith(
     '标记机器人已查看',
     {
@@ -109,7 +110,9 @@ it('keeps the blocked start task separate from bulk viewing and removes viewing 
     kind: 'moves',
     moves: [{ actionKey: 'start-game', standing: 'awaited' }],
   });
-  expect(panel.actions.find((entry) => entry.key === 'start-game')?.state.kind).toBe('blocked');
+  expect(roomKeyState(panel.actions.find((entry) => entry.key === 'start-game'))?.kind).toBe(
+    'blocked',
+  );
   const viewed = sendSecrethitlerSeatCommand(state, 0, {
     type: 'secrethitler.bots.markAllBotsViewed',
   });
@@ -140,8 +143,8 @@ it('locks all host commands during opening and closing narration without droppin
     const actions = locked.actions;
     expect(actions.some((action) => action.key === 'restart')).toBe(true);
     for (const action of actions) {
-      expect(action.state.kind).toBe('blocked');
-      expect(action.state).not.toHaveProperty('onPress');
+      expect(roomKeyState(action).kind).toBe('blocked');
+      expect(roomKeyState(action)).not.toHaveProperty('onPress');
     }
   }
 });
@@ -150,9 +153,9 @@ it('dispatches night bot confirmation and disables mutating tools while submitti
   submit.mockClear();
   const state = stateFor('night');
   const action = model(state).actions.find((entry) => entry.key === 'mark-bots-confirmed');
-  if (action?.state.kind !== 'ready') throw new Error('Missing bot confirmation');
+  assertRoomKeyKind(action, 'ready');
   expect(action.confirmation?.title).toBe('标记机器人已确认？');
-  action.state.onPress();
+  pressRoomKey(action);
   expect(submit).toHaveBeenCalledWith(
     '标记机器人已确认',
     {
@@ -160,12 +163,15 @@ it('dispatches night bot confirmation and disables mutating tools while submitti
     },
     { actionKey: 'mark-bots-confirmed' },
   );
-  for (const entry of model(state, true).actions) {
-    expect(['busy', 'blocked']).toContain(entry.state.kind);
-    expect(entry.state).not.toHaveProperty('onPress');
+  for (const entry of model(state).actions) {
+    expect(roomKeyState(entry, { inFlight: true, pendingKey: 'mark-bots-confirmed' })).toEqual(
+      entry.key === 'mark-bots-confirmed'
+        ? { kind: 'busy' }
+        : { kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON },
+    );
   }
   const settings = model(stateFor('lobby')).actions.find((entry) => entry.key === 'music-settings');
-  if (settings?.state.kind !== 'ready') throw new Error('Missing music settings');
-  settings.state.onPress();
+  assertRoomKeyKind(settings, 'ready');
+  pressRoomKey(settings);
   expect(music).toHaveBeenCalled();
 });

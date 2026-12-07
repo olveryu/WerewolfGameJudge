@@ -8,6 +8,7 @@ import type {
 } from '@game-judge/game-engine/games/toolbox/public';
 import { useEffect, useRef, useState } from 'react';
 
+import type { KeyGroup } from '@/components/keyGroup';
 import type { User } from '@/contexts/AuthContext';
 import {
   type ReadyRoomSession,
@@ -16,6 +17,7 @@ import {
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomProfileController } from '@/features/room/controllers/useRoomProfileController';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { createPublicRoomProfile } from '@/features/room/model/createSeatProfile';
 import { createViewProfilesCapability } from '@/features/room/model/RoomCapabilities';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
@@ -32,14 +34,19 @@ import {
 } from './toolboxRoomAdapter';
 import { getToolboxRoomCommandFailureMessage } from './toolboxRoomCommandFailureMessage';
 
+/** 离开房间（壳层返回键）提交时的 actionKey：返回键在途时 busy，别的命令在途时被锁住。 */
+const TOOLBOX_LEAVE_ACTION_KEY = 'toolbox-leave-room';
+
 /** 房间 Screen 的显式契约。 */
 export interface ToolboxRoomScreenState {
   readonly view: ToolboxView;
   readonly user: User;
   readonly shellModel: RoomShellModel;
   readonly submit: ReadyRoomSession<ToolboxView, ToolboxPublicCommand>['submit'];
-  /** 有命令在途或连接不可提交时为 true。 */
+  /** 连接不可提交或本人不在房间时为 true（命令在途由各键经房间的组读取）。 */
   readonly isLocked: boolean;
+  /** 房间命令的组（各提交键 busy / held 的唯一来源，keyGroup.tsx）。 */
+  readonly commands: KeyGroup;
   readonly membershipFailed: boolean;
   readonly retryMembership: () => void;
   readonly openOwnProfile: () => void;
@@ -91,7 +98,7 @@ function useToolboxMembership(
   isLive: boolean,
   submit: ToolboxRoomScreenState['submit'],
   isExiting: boolean,
-  isSubmitting: boolean,
+  isRoomWorking: boolean,
 ): { readonly membershipFailed: boolean; readonly retryMembership: () => void } {
   const joinRequestedRef = useRef(false);
   const [membershipFailed, setMembershipFailed] = useState(false);
@@ -103,14 +110,14 @@ function useToolboxMembership(
       joinRequestedRef.current = false;
       return;
     }
-    if (view.isViewerMember || isExiting || isSubmitting || joinRequestedRef.current) return;
+    if (view.isViewerMember || isExiting || isRoomWorking || joinRequestedRef.current) return;
     joinRequestedRef.current = true;
     void submit(
       '进入房间',
       { type: 'toolbox.member.join', profile: createPublicRoomProfile(user) },
       { actionKey: null },
     ).then((success) => setMembershipFailed(!success));
-  }, [isExiting, isLive, isSubmitting, retryGeneration, submit, user, view.isViewerMember]);
+  }, [isExiting, isRoomWorking, isLive, retryGeneration, submit, user, view.isViewerMember]);
   return {
     membershipFailed: membershipFailed && !view.isViewerMember,
     retryMembership: () => {
@@ -128,7 +135,7 @@ export function useToolboxRoomState(
   },
 ): ToolboxRoomScreenState {
   const { room, entryController } = props;
-  const { user, state, submit, isSubmitting, pendingActionKey } = useReadyRoomSession(
+  const { user, state, submit, submitOperation, commands } = useReadyRoomSession(
     props.session,
     getToolboxRoomCommandFailureMessage,
   );
@@ -136,41 +143,48 @@ export function useToolboxRoomState(
   const isHost = state.hostUserId === user.id;
   const isLive = entryController.connection.status.kind === 'live';
   const [isExiting, setIsExiting] = useState(false);
-  const membership = useToolboxMembership(state, user, isLive, submit, isExiting, isSubmitting);
+  const membership = useToolboxMembership(
+    state,
+    user,
+    isLive,
+    submit,
+    isExiting,
+    // Auto-join is not a key: it waits out the room's work (DESIGN.md 按键, registered reader).
+    commands.holds('any'),
+  );
   const { share, titleActions, gachaStatus } = useRoomPresentationController({
     roomCode: room.roomCode,
     gameDisplayName: '聚会工具',
     isHost,
     entryReason: props.entryReason,
   });
-  const profile = useRoomProfileController<ToolboxView>({ myUserId: user.id });
+  // Toolbox members have no seats: the card carries no seat action, only the room's submission.
+  const profile = useRoomProfileController<ToolboxView>({
+    myUserId: user.id,
+    submission: { commands, submit: submitOperation },
+  });
   const capabilities = createToolboxCapabilities({
     view: state,
     configureGame: props.onOpenRoomSettings,
     canViewProfiles: createViewProfilesCapability(true, profile.open),
     shareRoom: share.open,
   });
-  const leaveRoom = () => {
-    if (isSubmitting) return;
+  const back = commandSubmitKey(TOOLBOX_LEAVE_ACTION_KEY, '离开房间', async (actionKey) => {
     if (!state.isViewerMember) {
       entryController.requestExit(false);
       return;
     }
     setIsExiting(true);
-    void submit('离开房间', { type: 'toolbox.member.leave' }, { actionKey: null }).then(
-      (isLeft) => {
-        if (isLeft) entryController.requestExit(false);
-        else setIsExiting(false);
-      },
-    );
-  };
+    const isLeft = await submit('离开房间', { type: 'toolbox.member.leave' }, { actionKey });
+    if (isLeft) entryController.requestExit(false);
+    else setIsExiting(false);
+  });
   const shellModel = createToolboxRoomShellModel({
     view: state,
     roomCode: room.roomCode,
-    isSubmitting,
-    pendingActionKey,
+    commands,
     capabilities,
-    onBack: leaveRoom,
+    onBack: back,
     onTitlePress: titleActions.handleTitlePress,
     onTitleLongPress: titleActions.handleTitleLongPress,
     user,
@@ -180,8 +194,6 @@ export function useToolboxRoomState(
     share,
     playerActions: createToolboxPlayerActions({
       view: state,
-      isSubmitting,
-      pendingActionKey,
       submit,
       openDialog: dialogs.openDialog,
     }),
@@ -191,8 +203,6 @@ export function useToolboxRoomState(
       createToolboxHostManagement({
         view: state,
         capabilities,
-        isSubmitting,
-        pendingActionKey,
         submit,
         openDialog: dialogs.openDialog,
       }),
@@ -202,7 +212,8 @@ export function useToolboxRoomState(
     user,
     shellModel,
     submit,
-    isLocked: isSubmitting || !isLive || !state.isViewerMember,
+    isLocked: !isLive || !state.isViewerMember,
+    commands,
     ...membership,
     openOwnProfile: () =>
       profile.open({

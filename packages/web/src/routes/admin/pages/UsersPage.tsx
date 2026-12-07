@@ -1,7 +1,7 @@
 import './UsersPage.css';
 
 /** Explicit-search directory with indexed cursor navigation and recipient-scoped rewards. */
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
@@ -70,9 +70,10 @@ function UserDirectory({
     q: parameters.get('q') ?? '',
     cursor: cursors.at(-1) ?? '',
   };
-  const query = useQuery(
-    adminQueryOptions('users', filters, (signal) => fetchUsers(filters, signal)),
-  );
+  const query = useQuery({
+    ...adminQueryOptions('users', filters, (signal) => fetchUsers(filters, signal)),
+    placeholderData: keepPreviousData,
+  });
   function change(key: string, value: string) {
     const next = new URLSearchParams(parameters);
     if (value) next.set(key, value);
@@ -153,7 +154,7 @@ function UserDirectory({
                 <CursorPager
                   page={cursors.length}
                   hasNext={data.nextCursor !== null}
-                  disabled={query.isFetching}
+                  paging={query.isPlaceholderData}
                   hint={
                     sort === 'level' || sort === 'games_played'
                       ? '此排序只包含有战绩记录的用户'

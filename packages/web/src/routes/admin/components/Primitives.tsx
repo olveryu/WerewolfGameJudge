@@ -5,6 +5,8 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { Fragment, type ReactNode, useEffect, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
+import { keyLookOf } from '@/components/keyPress';
 import { Pressable } from '@/components/Pressable';
 import { ACKNOWLEDGE_KEYS, showAlert } from '@/utils/alert';
 import { handleError } from '@/utils/errorPipeline';
@@ -163,6 +165,8 @@ export function AsyncBoundary<T>({
   children: (data: T) => ReactNode;
   empty?: boolean;
 }) {
+  // A refetch started elsewhere (the header's refresh) holds the retry key too.
+  const keys = useKeyGroup('后台数据', { heldBy: query.isFetching });
   useEffect(() => {
     if (query.error !== null)
       handleError(query.error, { label: '读取后台数据', logger: adminLog, feedback: false });
@@ -175,14 +179,15 @@ export function AsyncBoundary<T>({
             <strong>数据加载失败</strong>
             <p>{query.error.message}</p>
           </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            loading={query.isFetching}
-            onClick={() => void query.refetch()}
-          >
-            重试
-          </Button>
+          <KeyGroupProvider group={keys}>
+            <Button
+              variant="secondary"
+              size="sm"
+              submit={{ key: 'retry', label: '重试读取后台数据', action: () => query.refetch() }}
+            >
+              重试
+            </Button>
+          </KeyGroupProvider>
         </div>
       )}
       {query.data === undefined ? (
@@ -344,36 +349,51 @@ export function DataTable<T>({
   );
 }
 
-/** Controlled paging; cursor stacks and room page counts stay with their respective owner. */
+type PagerKey = 'previous' | 'next';
+
+/**
+ * Controlled paging; cursor stacks and room page counts stay with their respective owner. A page
+ * turn is async work owned by the page's query: the owner keeps the previous page on screen
+ * (`placeholderData: keepPreviousData`) and passes `paging` while the requested page loads, so the
+ * pressed key reads busy and the other is held (keyPress.ts).
+ */
 export function CursorPager({
   page,
   hasNext,
   onPrevious,
   onNext,
-  disabled,
+  paging,
   hint,
 }: {
   page: number;
   hasNext: boolean;
   onPrevious: () => void;
   onNext: () => void;
-  disabled?: boolean;
+  /** The page asked for by the last press is still loading (the query's `isPlaceholderData`). */
+  paging: boolean;
   hint?: string;
 }) {
+  const [pressed, setPressed] = useState<PagerKey | null>(null);
+  // The page turn's work is the query's, not a promise: the key routes its own press and reads
+  // its look from the one look table.
+  const keyOf = (key: PagerKey, turn: () => void) => ({
+    look: keyLookOf({ inFlight: paging, pendingKey: pressed }, key),
+    onClick: () => {
+      setPressed(key);
+      turn();
+    },
+  });
+  const previous = keyOf('previous', onPrevious);
+  const next = keyOf('next', onNext);
   return (
     <footer className="admin-pagination">
       <span className="admin-muted">{hint}</span>
       <div>
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={page === 1 || disabled}
-          onClick={onPrevious}
-        >
+        <Button variant="secondary" size="sm" {...previous} disabled={page === 1}>
           上一页
         </Button>
         <span aria-live="polite">第 {page} 页</span>
-        <Button variant="secondary" size="sm" disabled={!hasNext || disabled} onClick={onNext}>
+        <Button variant="secondary" size="sm" {...next} disabled={!hasNext}>
           下一页
         </Button>
       </div>

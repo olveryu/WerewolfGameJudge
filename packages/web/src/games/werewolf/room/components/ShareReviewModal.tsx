@@ -9,6 +9,7 @@
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { useState } from 'react';
 
+import type { SubmitKey } from '@/components/keyPress';
 import { RoomPlayerPickDialog } from '@/features/room/components/RoomPlayerPickList';
 import { TESTIDS } from '@/testids';
 
@@ -23,7 +24,7 @@ export function ShareReviewModal({
   onExitComplete,
   seats,
   currentAllowedSeats,
-  onConfirm,
+  confirmKey,
   onClose,
 }: {
   readonly open: boolean;
@@ -32,7 +33,8 @@ export function ShareReviewModal({
   readonly seats: readonly SeatInfo[];
   /** Authorized seats at open time; seeds the selection draft. */
   readonly currentAllowedSeats: readonly number[];
-  readonly onConfirm: (selectedSeats: number[]) => void | Promise<void>;
+  /** The grant's confirm key for the picked seats (a room submit key). */
+  readonly confirmKey: (selectedSeats: readonly number[]) => SubmitKey;
   readonly onClose: () => void;
 }) {
   // Seed from the authorized set, dropping seats not offered (e.g. the host's own seat).
@@ -40,16 +42,6 @@ export function ShareReviewModal({
     const visibleSeatSet = new Set(seats.map((seat) => seat.seat));
     return currentAllowedSeats.filter((seat) => visibleSeatSet.has(seat));
   });
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const handleConfirm = async (picked: readonly number[]) => {
-    setIsSubmitting(true);
-    try {
-      await onConfirm([...picked].sort((a, b) => a - b));
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
 
   return (
     <RoomPlayerPickDialog
@@ -66,9 +58,8 @@ export function ShareReviewModal({
         isPreselected: false,
         disabledReason: null,
       }))}
-      isSubmitting={isSubmitting}
       confirmLabel={(picked) => `确认${picked > 0 ? `（${picked}人）` : ''}`}
-      onConfirm={(picked) => void handleConfirm(picked)}
+      confirmKey={(picked) => confirmKey([...picked].sort((a, b) => a - b))}
       onClose={onClose}
       testIds={{
         modal: TESTIDS.shareReviewModal,

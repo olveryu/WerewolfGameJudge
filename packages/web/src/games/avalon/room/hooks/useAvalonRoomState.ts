@@ -14,6 +14,8 @@ import {
 } from '@game-judge/game-engine/games/avalon/public';
 import { type Dispatch, type ReactNode, type SetStateAction, useMemo, useState } from 'react';
 
+import type { KeyGroup } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import { createRoomSeatPressHandler } from '@/features/room/controllers/createRoomSeatPressHandler';
 import { useBotTakeover } from '@/features/room/controllers/useBotTakeover';
 import {
@@ -32,6 +34,7 @@ import { useRoomImagePreload } from '@/features/room/hooks/useRoomImagePreload';
 import { useRoundRecordPanel } from '@/features/room/hooks/useRoundRecordPanel';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { isAudioPlaybackLocked } from '@/features/room/model/audioPlaybackLock';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import type { RoomStepHeading, RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
 import {
   createShareRoomCapability,
@@ -47,8 +50,10 @@ import { getBoardRevealArtUrls } from '@/games/avalon/assets/revealArt';
 import { getBoardRolePortraits } from '@/games/avalon/assets/roleAvatars';
 import { type AvalonRoomSession } from '@/games/avalon/model/AvalonRoomSession';
 import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
+import { log } from '@/utils/logger';
 
 import type { AvalonAudioRuntime } from '../../audio/AvalonAudioPlayer';
+import { AVALON_ACTION_KEYS } from '../avalonActionKeys';
 import {
   AVALON_HISTORY_KEY,
   createAvalonHostManagement,
@@ -62,6 +67,8 @@ import { useAvalonAudioOrchestration } from './useAvalonAudioOrchestration';
 import { useAvalonBgmControl } from './useAvalonBgmControl';
 import { useAvalonNightInteraction } from './useAvalonNightInteraction';
 import { type AvalonSeatPicking, useAvalonSeatPicking } from './useAvalonSeatPicking';
+
+const avalonRoomLog = log.extend('AvalonRoom');
 
 /**
  * 阿瓦隆房间 Screen 的显式契约（P-2b，对齐狼人杀 WerewolfRoomScreenState 形态）：
@@ -85,9 +92,13 @@ export interface AvalonRoomScreenState {
   /** 组队选人弹窗开关：null 关闭，preselect / final 为两段 modal。 */
   readonly teamPickModal: AvalonTeamPickKind | null;
   readonly setTeamPickModal: (modal: AvalonTeamPickKind | null) => void;
-  /** 组队选人 modal 确认：按当前 modal 段发 preselect / propose（队伍随命令）；确认即关闭 modal。 */
-  readonly confirmTeamPick: (seats: readonly number[]) => Promise<void>;
-  readonly isSubmitting: boolean;
+  /**
+   * 组队选人 modal 的确认键（房间提交键）：按当前 modal 段发 preselect / propose（队伍随命令）；
+   * 确认即关闭 modal。
+   */
+  readonly teamPickKey: (kind: AvalonTeamPickKind, seats: readonly number[]) => SubmitKey;
+  /** The room's key group (`useReadyRoomSession` `commands`). */
+  readonly commands: KeyGroup;
   readonly session: AvalonRoomSession;
   /** 身份卡：先落查看记录、确认后再弹卡（平台 useRoleViewing）。 */
   readonly roleViewing: RoleViewing;
@@ -133,8 +144,10 @@ export function useAvalonRoomState(
   },
 ): AvalonRoomScreenState {
   const { session, room, entryController, audio } = props;
-  const { user, state, revision, submit, isSubmitting, pendingActionKey, submitOperation } =
-    useReadyRoomSession(session, getAvalonRoomCommandFailureMessage);
+  const { user, state, revision, submit, commands, submitOperation } = useReadyRoomSession(
+    session,
+    getAvalonRoomCommandFailureMessage,
+  );
   useRoomImagePreload([
     ...getBoardRolePortraits(state.config.numberOfPlayers),
     ...getBoardRevealArtUrls(state.config.numberOfPlayers),
@@ -187,6 +200,7 @@ export function useAvalonRoomState(
     session,
     user,
     submitOperation,
+    commands,
     isSetup: isLobby,
     isHost,
     mySeat,
@@ -203,9 +217,8 @@ export function useAvalonRoomState(
     hasViewed:
       state.phase.kind === 'ended' ||
       (effectiveSeat !== null && state.roleViewedSeats.includes(effectiveSeat)),
-    isSubmitting,
-    submitViewed: () =>
-      submit('查看身份', { type: 'avalon.role.viewed' }, { controlledSeat, actionKey: null }),
+    submitViewed: (actionKey) =>
+      submit('查看身份', { type: 'avalon.role.viewed' }, { controlledSeat, actionKey }),
   });
   // 组队选人 modal 开关：选人与确认都在 modal 里做（见 confirmTeamPick）。
   const [teamPickModal, setTeamPickModal] = useState<AvalonTeamPickKind | null>(null);
@@ -249,7 +262,8 @@ export function useAvalonRoomState(
     effectiveSeat,
     controlledSeat,
     submit,
-    hasPendingCommand: isSubmitting || entryController.connection.pendingDurableCount > 0,
+    commands,
+    hasPendingDurable: entryController.connection.pendingDurableCount > 0,
   });
   // 对局中的座位点选（湖仙 / 刺杀选人）先于默认座位语义消费点按。
   const onSeatPress = createRoomSeatPressHandler({
@@ -265,7 +279,6 @@ export function useAvalonRoomState(
     createAvalonHostManagement({
       state,
       capabilities,
-      isSubmitting,
       controlledSeat,
       releaseBot: bots.release,
       onMusicSettings: () => {
@@ -278,21 +291,31 @@ export function useAvalonRoomState(
   const selection = profile.selection;
   const gameDetails = useGameProfileDetails(selection, '阿瓦隆战绩', '本游戏局数');
   // 组队选人 modal 确认：队伍随命令发出（preselect / propose），引擎校验尺寸与座位。
-  const confirmTeamPick = (seats: readonly number[]): Promise<void> => {
-    const kind = teamPickModal;
-    setTeamPickModal(null);
-    if (kind === null || state.phase.kind !== 'nominate') return Promise.resolve();
-    return submit(
-      kind === 'preselect' ? '预选队伍' : '提交队伍',
-      kind === 'preselect'
-        ? { type: 'avalon.team.preselect', seats }
-        : { type: 'avalon.team.propose', seats },
-      { controlledSeat, actionKey: null },
-    ).then(() => undefined);
+  // The picker hands its own kind: it keeps drawing it while it exits after the modal closed.
+  const teamPickKey = (kind: AvalonTeamPickKind, seats: readonly number[]): SubmitKey => {
+    const label = kind === 'preselect' ? '预选队伍' : '提交队伍';
+    return commandSubmitKey(AVALON_ACTION_KEYS.teamPick(kind), label, async (actionKey) => {
+      setTeamPickModal(null);
+      // The picker is open only during nominate; a phase that moved on while it was open drops
+      // the pick (the engine would reject it).
+      if (state.phase.kind !== 'nominate') {
+        avalonRoomLog.info('team pick dropped: the nominate phase is over', {
+          phase: state.phase.kind,
+        });
+        return;
+      }
+      await submit(
+        label,
+        kind === 'preselect'
+          ? { type: 'avalon.team.preselect', seats }
+          : { type: 'avalon.team.propose', seats },
+        { controlledSeat, actionKey },
+      );
+    });
   };
   const shellModel: RoomShellModel = createAvalonRoomShellModel({
-    pendingActionKey,
     roomCode: room.roomCode,
+    commands,
     viewer,
     capabilities,
     onBack: () => entryController.requestExit(capabilities.shouldConfirmExit),
@@ -305,8 +328,7 @@ export function useAvalonRoomState(
     state,
     revision,
     controlledSeat,
-    seatsVisuallyDisabled:
-      isAudioPlaybackLocked(state.isAudioPlaying) || isSubmitting || seatController.isSubmitting,
+    seatsVisuallyDisabled: isAudioPlaybackLocked(state.isAudioPlaying),
     onSeatPress,
     onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
     seatController,
@@ -320,7 +342,6 @@ export function useAvalonRoomState(
     onViewRolePress: roleViewing.open,
     nightActions: nightInteraction.actions,
     nightMessage: nightInteraction.message,
-    isSubmitting,
     settleCountdownSeconds: phaseRemainingSeconds,
     onOpenVotePress: () => setVoteModalOpen(true),
     onOpenQuestPress: () => setQuestModalOpen(true),
@@ -357,8 +378,8 @@ export function useAvalonRoomState(
     submit,
     teamPickModal,
     setTeamPickModal,
-    confirmTeamPick,
-    isSubmitting,
+    teamPickKey,
+    commands,
     session,
     roleViewing,
     rolePreviewId,

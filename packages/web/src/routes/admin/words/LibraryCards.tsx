@@ -74,6 +74,7 @@ export function LibraryCards({
   search,
   data,
   page,
+  paging,
   onPrevious,
   onNext,
 }: {
@@ -82,6 +83,8 @@ export function LibraryCards({
   search: string;
   data: WordLibraryItems;
   page: number;
+  /** The page asked for is loading; the previous page stays on screen meanwhile. */
+  paging: boolean;
   onPrevious: () => void;
   onNext: () => void;
 }) {
@@ -194,6 +197,7 @@ export function LibraryCards({
           <CursorPager
             page={page}
             hasNext={data.nextCursor !== null}
+            paging={paging}
             onPrevious={onPrevious}
             onNext={onNext}
           />
@@ -220,7 +224,9 @@ export function LibraryCards({
     <>
       {noticeElement}
       {actionableItems.length > 0 && (
-        <div className="admin-bulk-bar">
+        // Stale cards are held while the asked-for page or filter loads; the pager stays outside,
+        // so its pressed key keeps focus while busy (keyPress.ts).
+        <div className="admin-bulk-bar" inert={paging}>
           <div className="admin-bulk-selection-toolbar">
             <div className="admin-bulk-selection-count" aria-live="polite" aria-atomic="true">
               <strong>已选 {selectedItems.length}</strong>
@@ -293,7 +299,7 @@ export function LibraryCards({
             )}
         </div>
       )}
-      <div className="admin-library-cards" role="list" aria-label="待处理词条">
+      <div className="admin-library-cards" role="list" aria-label="待处理词条" inert={paging}>
         {items.map((item) => (
           <LibraryCard
             key={item.id}
@@ -314,6 +320,7 @@ export function LibraryCards({
       <CursorPager
         page={page}
         hasNext={data.nextCursor !== null}
+        paging={paging}
         onPrevious={onPrevious}
         onNext={onNext}
       />

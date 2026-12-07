@@ -57,7 +57,7 @@
   min-width: 0;
 }
 
-:disabled > .toolbox-identity-entry {
+:is(:disabled, [aria-busy='true'][aria-disabled='true']) > .toolbox-identity-entry {
   opacity: var(--opacity-disabled);
 }
 

@@ -7,6 +7,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
 
+import { ALERT_TEST_IDS, AlertDialog } from '@/components/AlertDialog';
 import { AlertHostSlot } from '@/components/AlertHostSlot';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { InfoSheet } from '@/components/InfoSheet';
@@ -48,8 +49,7 @@ const CASES: readonly Case[] = [
           kind: 'review',
           art: ART,
           seat: 0,
-          acknowledgeBlocked: false,
-          onAcknowledge: onClose,
+          acknowledgeKey: { onClick: onClose },
         }}
         role={ROLE}
         face={{
@@ -150,14 +150,38 @@ const CASES: readonly Case[] = [
   },
 ];
 
+/**
+ * How the confirmation opens the dialog: `queued`, the app's alert queue (`confirmAction`), whose
+ * key answers and closes the alert in the same update, so the dialog never mounts under it; or
+ * `nested`, an alert drawn from state whose key opens the dialog while the alert is still open and
+ * closes it a microtask later, so removing the alert's layer cascades into the
+ * dialog unless the shared root keeps it.
+ */
+type Opener = 'queued' | 'nested';
+
 /** A page whose button asks「查看身份？」and opens `dialog` from the confirmation's「查看」. */
-function OpenedFromConfirmation({ dialog, onClose }: { dialog: Case; onClose: Close }) {
+function OpenedFromConfirmation({
+  dialog,
+  onClose,
+  opener,
+}: {
+  dialog: Case;
+  onClose: Close;
+  opener: Opener;
+}) {
   const [open, setOpen] = useState(false);
+  const [asking, setAsking] = useState(false);
   return (
     <>
       <button
         onClick={() =>
-          confirmAction({ label: '查看身份', confirmText: '查看', onConfirm: () => setOpen(true) })
+          opener === 'queued'
+            ? confirmAction({
+                label: '查看身份',
+                confirmText: '查看',
+                onConfirm: () => setOpen(true),
+              })
+            : setAsking(true)
         }
       >
         ask
@@ -167,7 +191,31 @@ function OpenedFromConfirmation({ dialog, onClose }: { dialog: Case; onClose: Cl
           onClose();
           setOpen(false);
         })}
-      <AlertHostSlot />
+      {opener === 'queued' ? (
+        <AlertHostSlot />
+      ) : (
+        <AlertDialog
+          open={asking}
+          title="查看身份？"
+          testIds={ALERT_TEST_IDS}
+          actions={{
+            kind: 'keys',
+            keys: {
+              size: 'md',
+              kind: 'confirm',
+              confirm: {
+                label: '查看',
+                // Opens the dialog now and closes the alert a microtask later, while the
+                // dialog is already mounted under it.
+                onPress: () => {
+                  setOpen(true);
+                  queueMicrotask(() => setAsking(false));
+                },
+              },
+            },
+          }}
+        />
+      )}
     </>
   );
 }
@@ -177,11 +225,11 @@ function settle() {
   return new Promise((resolve) => setTimeout(resolve, 50));
 }
 
-async function openFromConfirmation(dialog: Case) {
+async function openFromConfirmation(dialog: Case, opener: Opener = 'queued') {
   const onClose = vi.fn();
   // A modal dialog sets `pointer-events: none` on the page; a real outside press still lands.
   const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
-  render(<OpenedFromConfirmation dialog={dialog} onClose={onClose} />);
+  render(<OpenedFromConfirmation dialog={dialog} onClose={onClose} opener={opener} />);
   await user.click(screen.getByRole('button', { name: 'ask' }));
   await user.click(await screen.findByRole('button', { name: '查看' }));
   // The confirmation plays its exit, then its layer leaves the stack below the new dialog.
@@ -199,7 +247,7 @@ describe('AppDialog.Root', () => {
     'keeps $name open after the confirmation that opened it closes',
     async (dialog) => {
       const addLog = vi.spyOn(debugLogStore, 'addLog');
-      const { onClose } = await openFromConfirmation(dialog);
+      const { onClose } = await openFromConfirmation(dialog, 'nested');
 
       expect(onClose).not.toHaveBeenCalled();
       expect(screen.getByTestId(CONTENT_ID)).toBeInTheDocument();
@@ -211,6 +259,23 @@ describe('AppDialog.Root', () => {
             line.includes('[Dialog]') && line.includes('Kept a dialog open') && line.includes(kept),
         ),
       ).toHaveLength(1);
+      addLog.mockRestore();
+    },
+  );
+
+  it.each(CASES)(
+    'opens $name from a queued confirmation without any cascade to keep',
+    async (dialog) => {
+      const addLog = vi.spyOn(debugLogStore, 'addLog');
+      const { onClose } = await openFromConfirmation(dialog, 'queued');
+
+      expect(onClose).not.toHaveBeenCalled();
+      expect(screen.getByTestId(CONTENT_ID)).toBeInTheDocument();
+      expect(
+        addLog.mock.calls.filter(
+          ([line]) => line.includes('[Dialog]') && line.includes('Kept a dialog open'),
+        ),
+      ).toHaveLength(0);
       addLog.mockRestore();
     },
   );

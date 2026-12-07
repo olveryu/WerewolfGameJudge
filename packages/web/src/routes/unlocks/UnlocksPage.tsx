@@ -8,6 +8,7 @@ import { Avatar } from '@/components/avatar/Avatar';
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { makeBuiltinAvatarUrl } from '@/components/avatar/avatarSources';
 import { Button } from '@/components/Button';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Spinner } from '@/components/Spinner';
@@ -254,8 +255,7 @@ function LoadingState() {
 interface UnlocksQueryState {
   readonly unlockedItems: readonly string[] | undefined;
   readonly isError: boolean;
-  readonly isFetching: boolean;
-  readonly refetch: () => unknown;
+  readonly refetch: () => Promise<unknown>;
 }
 
 /** Waits for the unlock list, then shows the collection. */
@@ -266,13 +266,16 @@ function UnlocksLoader({
   readonly query: UnlocksQueryState;
   readonly isViewer: boolean;
 }) {
+  const keys = useKeyGroup('收藏');
   if (query.unlockedItems === undefined) {
     return query.isError ? (
       <div className="unlocks-status">
         <p role="alert">加载失败</p>
-        <Button loading={query.isFetching} onClick={() => void query.refetch()}>
-          重试
-        </Button>
+        <KeyGroupProvider group={keys}>
+          <Button submit={{ key: 'retry', label: '重试加载收藏', action: () => query.refetch() }}>
+            重试
+          </Button>
+        </KeyGroupProvider>
       </div>
     ) : (
       <LoadingState />
@@ -293,7 +296,6 @@ function ViewerUnlocks({ userId }: { readonly userId: string }) {
       query={{
         unlockedItems: query.data?.unlockedItems,
         isError: query.isError,
-        isFetching: query.isFetching,
         refetch: query.refetch,
       }}
       isViewer
@@ -312,7 +314,6 @@ function SelfUnlocks() {
       query={{
         unlockedItems: isGuest ? [] : stats.data?.unlockedItems,
         isError: stats.isError,
-        isFetching: stats.isFetching,
         refetch: stats.refetch,
       }}
       isViewer={false}

@@ -1,6 +1,6 @@
 /** Appearance page writes: avatar upload, saving the draft, and equipping a seat pet. */
 import type { PetSelection } from '@game-judge/game-engine/product/rewards';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { toast } from '@/components/AppToaster';
 import { makeBuiltinAvatarUrl } from '@/components/avatar/avatarSources';
@@ -64,41 +64,34 @@ function definedFields(patch: AppearanceProfilePatch): AppearanceProfilePatch {
 
 interface SaveScope {
   isActive: boolean;
-  isSaving: boolean;
 }
 
 /**
- * Appearance writes. Each task stops after any await once the page unmounts, and only one runs at
- * a time; a failure keeps the draft so the user can retry.
+ * Appearance writes. Each task stops after any await once the page unmounts; a failure keeps the
+ * draft so the user can retry. One write at a time is the page's key group (`useKeyGroup` in
+ * AppearancePage), which owns every key that starts one.
  */
 export function useAppearanceSave(params: AppearanceSaveParams) {
-  const [saving, setSaving] = useState(false);
   const lifetime = useRef<SaveScope | null>(null);
   useEffect(() => {
-    const scope: SaveScope = { isActive: true, isSaving: false };
+    const scope: SaveScope = { isActive: true };
     lifetime.current = scope;
     return () => {
       scope.isActive = false;
     };
   }, []);
 
-  /** Starts a write task, or returns null when the page is gone or another write is running. */
-  const beginTask = (): SaveScope | null => {
+  /** The mounted page's scope; a write starts only from a key of the mounted page. */
+  const beginTask = (): SaveScope => {
     const scope = lifetime.current;
-    if (!scope?.isActive || scope.isSaving) return null;
-    scope.isSaving = true;
-    setSaving(true);
+    if (scope === null || !scope.isActive) {
+      throw new Error('[FAIL-FAST] Appearance write started outside the mounted page');
+    }
     return scope;
-  };
-
-  const endTask = (scope: SaveScope) => {
-    scope.isSaving = false;
-    if (scope.isActive) setSaving(false);
   };
 
   const handleUpload = async (file: File) => {
     const scope = beginTask();
-    if (scope === null) return;
     try {
       const url = await params.uploadAvatar(file);
       if (!scope.isActive) return;
@@ -114,8 +107,6 @@ export function useAppearanceSave(params: AppearanceSaveParams) {
       if (!scope.isActive) return;
       appearanceLog.error('Avatar upload failed', error);
       showErrorToast('上传失败', getUserFacingMessage(error));
-    } finally {
-      endTask(scope);
     }
   };
 
@@ -124,7 +115,6 @@ export function useAppearanceSave(params: AppearanceSaveParams) {
       throw new Error('[FAIL-FAST] Appearance confirm requires a pending selection');
     }
     const scope = beginTask();
-    if (scope === null) return;
     try {
       const patch = definedFields({
         avatarUrl: resolveAvatarUrl(params.selected, params.customAvatarUrl),
@@ -157,8 +147,6 @@ export function useAppearanceSave(params: AppearanceSaveParams) {
       if (!scope.isActive) return;
       appearanceLog.error('Appearance save failed', error);
       showErrorToast('保存失败', getUserFacingMessage(error));
-    } finally {
-      endTask(scope);
     }
   };
 
@@ -174,7 +162,6 @@ export function useAppearanceSave(params: AppearanceSaveParams) {
       throw new Error('[FAIL-FAST] Equip pet requires an unlocked, unequipped pet');
     }
     const scope = beginTask();
-    if (scope === null) return;
     try {
       const value = params.heroPetId === 'none' ? '' : params.heroPetId;
       await params.updateProfile({ equippedEffect: value });
@@ -196,8 +183,6 @@ export function useAppearanceSave(params: AppearanceSaveParams) {
       if (!scope.isActive) return;
       appearanceLog.error('Equip pet failed', error);
       showErrorToast('装备失败', getUserFacingMessage(error));
-    } finally {
-      endTask(scope);
     }
   };
 
@@ -217,7 +202,6 @@ export function useAppearanceSave(params: AppearanceSaveParams) {
   };
 
   return {
-    saving,
     handleUpload,
     handleConfirm,
     handleConfirmUnavailable,

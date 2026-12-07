@@ -29,11 +29,11 @@ const model: SheriffElectionPanelModel = {
     advanceLabel: null,
   },
   remainingSeconds: null,
-  pendingAction: null,
   register: vi.fn(async () => undefined),
   cancelRegistration: vi.fn(async () => undefined),
   withdraw: vi.fn(async () => undefined),
   vote: vi.fn(async () => undefined),
+  voteKey: () => ({ key: 'sheriff-vote', label: '投票', action: vi.fn(async () => undefined) }),
   advance: vi.fn(async () => undefined),
   endBySelfDestruct: vi.fn(() => Promise.resolve()),
 };

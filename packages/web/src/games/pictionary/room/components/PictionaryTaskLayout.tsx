@@ -27,7 +27,6 @@ export interface PictionaryTaskViewProps {
   readonly task: PictionaryTask;
   readonly effectiveSeat: number;
   readonly submit: ReadyRoomSession<PictionaryState, PictionaryPublicCommand>['submit'];
-  readonly isSubmitting: boolean;
   readonly controlledSeat: number | null;
   readonly isExpired: boolean;
 }

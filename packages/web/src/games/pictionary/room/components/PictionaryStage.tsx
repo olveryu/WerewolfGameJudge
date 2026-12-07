@@ -11,12 +11,14 @@ import { useState } from 'react';
 
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import type { PictionaryRoomSession } from '@/games/pictionary/model/PictionaryRoomSession';
 
 import {
   type PictionaryTaskInput,
   usePictionaryAutoSubmission,
 } from '../hooks/usePictionaryAutoSubmission';
+import { PICTIONARY_ACTION_KEYS } from '../pictionaryActionKeys';
 import { PictionaryEndedStage, PictionaryGalleryStage } from './PictionaryGalleryStage';
 import { PictionaryTaskStage } from './PictionaryTaskStage';
 
@@ -33,7 +35,6 @@ interface PictionaryStageProps {
   readonly session: PictionaryRoomSession;
   /** The room's single-flight submit; seat actions pass `{ controlledSeat }`. */
   readonly submit: ReadyRoomSession<PictionaryState, PictionaryPublicCommand>['submit'];
-  readonly isSubmitting: boolean;
   /** Opens the shared review at one album's page. */
   readonly openReview: (pageKey: string) => void;
 }
@@ -58,7 +59,6 @@ function PictionaryStageContent({
   isOverdue,
   session,
   submit,
-  isSubmitting,
   openReview,
 }: PictionaryStageProps) {
   if (state.phase === 'lobby') {
@@ -74,7 +74,6 @@ function PictionaryStageContent({
           state={state}
           isHost={isHost}
           submit={submit}
-          isSubmitting={isSubmitting}
           remainingSeconds={remainingSeconds}
           isOverdue={isOverdue}
         />
@@ -88,21 +87,20 @@ function PictionaryStageContent({
       </div>
     );
   }
-  const retrySettle = (): void => {
-    void submit(
+  const retryKey = commandSubmitKey(PICTIONARY_ACTION_KEYS.retrySettle, '重新推进', (actionKey) =>
+    submit(
       '重新推进',
       createPictionaryCommand(state, { type: 'pictionary.phase.retrySettle' }, null),
-      { durable: true, actionKey: null },
-    );
-  };
+      { durable: true, actionKey },
+    ),
+  );
   return (
     <div className="pictionary-stage">
       <StageSettleRescue
         remainingSeconds={remainingSeconds}
         isOverdue={isOverdue}
         isHost={isHost}
-        isRetrying={isSubmitting}
-        onRetry={retrySettle}
+        retryKey={retryKey}
         waitingLabel="等待推进…"
       />
       <PictionaryTaskStage
@@ -112,7 +110,6 @@ function PictionaryStageContent({
         controlledSeat={controlledSeat}
         userId={userId}
         submit={submit}
-        isSubmitting={isSubmitting}
         isExpired={remainingSeconds === 0}
         autoSubmission={autoSubmission}
       />

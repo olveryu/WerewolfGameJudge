@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import type { MockedFunction } from 'vitest';
 
+import { KeyLook } from '@/components/keyPress';
 import { RoomOperationConflictError } from '@/features/room/controllers/roomOperationConflict';
 import { useRoomCommandSubmission } from '@/features/room/controllers/useRoomCommandSubmission';
 import { LEAVE_GONE_ROOM_ACTION } from '@/features/room/navigation/roomFlowNavigation';
@@ -89,15 +90,15 @@ describe('useRoomCommandSubmission', () => {
     act(() => {
       submission = result.current.submit('开始游戏', () => operation, { actionKey: 'start-game' });
     });
-    expect(result.current.isSubmitting).toBe(true);
-    expect(result.current.pendingActionKey).toBe('start-game');
+    expect(result.current.commands.holds('any')).toBe(true);
+    expect(result.current.commands.lookOf('start-game')).toBe(KeyLook.busy);
 
     await act(async () => {
       resolveOperation(successfulRoomCommand(state, 'start-command'));
       await submission;
     });
-    expect(result.current.isSubmitting).toBe(false);
-    expect(result.current.pendingActionKey).toBeNull();
+    expect(result.current.commands.holds('any')).toBe(false);
+    expect(result.current.commands.lookOf('start-game')).toBe(KeyLook.idle);
   });
 
   it('fails fast on an overlapping gesture, naming the operation that holds the lock', async () => {
@@ -112,23 +113,28 @@ describe('useRoomCommandSubmission', () => {
     });
 
     const second = vi.fn(async () => successfulRoomCommand(state));
-    const conflict = result.current.submit('重新开始', second, { actionKey: 'restart' });
-    await expect(conflict).rejects.toThrow(RoomOperationConflictError);
-    await expect(conflict).rejects.toThrow(
-      'Room operation "评选 MVP" (actionKey select-mvp) is in progress while requesting "重新开始"',
-    );
-    await expect(conflict).rejects.toMatchObject({
+    // A second command while one runs bypassed the room's keys: it throws at the call, at once.
+    let conflict: unknown = null;
+    try {
+      void result.current.submit('重新开始', second, { actionKey: 'restart' });
+    } catch (error) {
+      conflict = error;
+    }
+    expect(conflict).toBeInstanceOf(RoomOperationConflictError);
+    expect(conflict).toMatchObject({
+      message:
+        'Room operation "评选 MVP" (actionKey select-mvp) is in progress while requesting "重新开始"',
       requested: '重新开始',
       inFlight: { label: '评选 MVP', actionKey: 'select-mvp' },
     });
     expect(second).not.toHaveBeenCalled();
-    expect(result.current.pendingActionKey).toBe('select-mvp');
+    expect(result.current.commands.lookOf('select-mvp')).toBe(KeyLook.busy);
 
     await act(async () => {
       resolveOperation(successfulRoomCommand(state, 'mvp-command'));
       await submission;
     });
-    expect(result.current.isSubmitting).toBe(false);
+    expect(result.current.commands.holds('any')).toBe(false);
   });
 
   it('presents an authoritative rejection through the supplied game message policy', async () => {
@@ -212,7 +218,7 @@ describe('useRoomCommandSubmission', () => {
       '确认查验结果失败',
       '网络异常，请检查网络后重试',
     );
-    expect(result.current.isSubmitting).toBe(false);
+    expect(result.current.commands.holds('any')).toBe(false);
   });
 
   it('toastAndRethrow: a thrown transport error toasts and rethrows the same error', async () => {

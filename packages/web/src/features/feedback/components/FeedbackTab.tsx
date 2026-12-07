@@ -11,7 +11,10 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { toast } from '@/components/AppToaster';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
+import { DraftFieldset } from '@/components/DraftFieldset';
 import { IconButton } from '@/components/IconButton';
+import { KeyGroupProvider, useKeyGroup, useKeyGroupContext } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import { useDeclareUnsavedChanges } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
 import { Spinner } from '@/components/Spinner';
@@ -73,22 +76,27 @@ function BackButton({ onBack, testId }: { onBack: () => void; testId?: string })
   );
 }
 
-/** The one feedback command in flight; a sync names the delivery it checks. */
-type FeedbackCommand =
-  | { readonly kind: 'submit' }
-  | { readonly kind: 'reply' }
-  | { readonly kind: 'sync'; readonly id: string };
+/** The feedback keys: one request at a time across the tab (`useKeyGroup`). */
+type FeedbackKey = 'submit' | 'reply' | 'status' | 'resolvePrompt' | 'retry' | `sync:${string}`;
+/** The keys that send the user's typed draft; only they hold the panel open. */
+const DRAFT_SEND_KEYS = ['submit', 'reply'] as const satisfies readonly FeedbackKey[];
+
+function feedbackKey(key: FeedbackKey, label: string, action: () => Promise<unknown>): SubmitKey {
+  return {
+    key,
+    label,
+    action: async () => {
+      await action();
+    },
+  };
+}
 
 interface SyncStatusRowProps {
   readonly syncStatus: SyncStatus;
-  /** This row's own check is in flight. */
-  readonly isSyncing: boolean;
-  /** Some feedback command (this row's or another) is in flight. */
-  readonly isSubmitting: boolean;
-  readonly onSync: () => void;
+  readonly syncKey: SubmitKey;
 }
 
-function SyncStatusRow({ syncStatus, isSyncing, isSubmitting, onSync }: SyncStatusRowProps) {
+function SyncStatusRow({ syncStatus, syncKey }: SyncStatusRowProps) {
   if (syncStatus === 'synced') return null;
   return (
     <div className="feedback-sync-row">
@@ -99,14 +107,7 @@ function SyncStatusRow({ syncStatus, isSyncing, isSubmitting, onSync }: SyncStat
             ? '待人工核对，请勿重复提交'
             : '远端结果待核对'}
       </span>
-      <Button
-        variant="text"
-        size="sm"
-        aria-label="核对反馈同步状态"
-        disabled={isSubmitting && !isSyncing}
-        loading={isSyncing}
-        onClick={onSync}
-      >
+      <Button variant="text" size="sm" aria-label="核对反馈同步状态" submit={syncKey}>
         <IconSyncOutline aria-hidden />
         核对状态
       </Button>
@@ -116,40 +117,39 @@ function SyncStatusRow({ syncStatus, isSyncing, isSubmitting, onSync }: SyncStat
 
 interface FeedbackComposeProps {
   readonly text: string;
-  /** The feedback command in flight, if any; only a `submit` makes the submit key busy. */
-  readonly inFlight: FeedbackCommand | null;
+  readonly submitKey: SubmitKey;
   readonly onTextChange: (text: string) => void;
-  readonly onSubmit: () => void;
   readonly onBack: () => void;
 }
 
-function FeedbackCompose({ text, inFlight, onTextChange, onSubmit, onBack }: FeedbackComposeProps) {
-  const isSubmitting = inFlight !== null;
-  const isOwnSubmit = inFlight?.kind === 'submit';
+function FeedbackCompose({ text, submitKey, onTextChange, onBack }: FeedbackComposeProps) {
+  const isSubmitting = useKeyGroupContext('FeedbackCompose').lookOf(submitKey.key).busy;
   return (
     <div className="feedback-area">
       <BackButton onBack={onBack} />
-      <TextArea
-        rows={4}
-        aria-label="反馈内容"
-        value={text}
-        onChange={(event) => onTextChange(event.target.value)}
-        placeholder="说说你的建议或遇到的问题…"
-        maxLength={MAX_FEEDBACK_LENGTH}
-        disabled={isSubmitting}
-        data-testid={TESTIDS.feedbackInput}
-      />
+      <DraftFieldset legend="反馈内容">
+        <TextArea
+          rows={4}
+          aria-label="反馈内容"
+          value={text}
+          onChange={(event) => onTextChange(event.target.value)}
+          placeholder="说说你的建议或遇到的问题…"
+          maxLength={MAX_FEEDBACK_LENGTH}
+          data-testid={TESTIDS.feedbackInput}
+        />
+      </DraftFieldset>
       <span className="feedback-char-count">
         {text.length}/{MAX_FEEDBACK_LENGTH}
       </span>
       <Button
         fullWidth
-        onClick={onSubmit}
-        disabled={text.trim().length === 0 || (isSubmitting && !isOwnSubmit)}
-        loading={isOwnSubmit}
+        submit={submitKey}
+        // The text clears before the history reload settles; a busy key ignores this gate (keeps
+        // its focus) until its work ends.
+        disabled={text.trim().length === 0}
         data-testid={TESTIDS.feedbackSubmitButton}
       >
-        {isOwnSubmit ? <Spinner label="提交中" /> : '提交反馈'}
+        {isSubmitting ? <Spinner label="提交中" /> : '提交反馈'}
       </Button>
     </div>
   );
@@ -158,32 +158,30 @@ function FeedbackCompose({ text, inFlight, onTextChange, onSubmit, onBack }: Fee
 interface FeedbackDetailProps {
   readonly feedback: FeedbackItem;
   readonly replyText: string;
-  /** The feedback command in flight, if any; each key reads busy only for its own command. */
-  readonly inFlight: FeedbackCommand | null;
   readonly onReplyTextChange: (text: string) => void;
-  readonly onSendReply: () => void;
-  readonly onResolve: (action: 'resolve' | 'reopen') => void;
-  readonly onSync: (id: string) => void;
+  readonly replyKey: SubmitKey;
+  /** The status chip: marks the feedback resolved or reopens it. */
+  readonly statusKey: SubmitKey;
+  /** 「问题解决了？是的」 under the developer's last reply. */
+  readonly resolvePromptKey: SubmitKey;
+  readonly syncKey: (id: string) => SubmitKey;
   readonly onBack: () => void;
 }
 
 function FeedbackDetail({
   feedback,
   replyText,
-  inFlight,
   onReplyTextChange,
-  onSendReply,
-  onResolve,
-  onSync,
+  replyKey,
+  statusKey,
+  resolvePromptKey,
+  syncKey,
   onBack,
 }: FeedbackDetailProps) {
   const isResolved = feedback.status === 'resolved';
   const isSynced = feedback.syncStatus === 'synced';
+  const isSendingReply = useKeyGroupContext('FeedbackDetail').lookOf(replyKey.key).busy;
   const lastReply = feedback.replies.at(-1);
-  const isSubmitting = inFlight !== null;
-  const isSendingReply = inFlight?.kind === 'reply';
-  const syncingId = inFlight?.kind === 'sync' ? inFlight.id : null;
-  const isSendDisabled = replyText.trim().length === 0 || isSubmitting || !isSynced;
   const chatRef = useRef<HTMLDivElement>(null);
   const messageCount = feedback.replies.length;
 
@@ -199,8 +197,8 @@ function FeedbackDetail({
       <div className="feedback-status-row">
         <Chip
           tone={isResolved ? 'success' : undefined}
-          onClick={() => onResolve(isResolved ? 'reopen' : 'resolve')}
-          disabled={!isSynced || isSubmitting}
+          submit={statusKey}
+          disabled={!isSynced}
           data-testid={TESTIDS.feedbackResolveButton}
         >
           {isResolved ? (
@@ -222,12 +220,7 @@ function FeedbackDetail({
             {feedback.content}
           </p>
           <span className="feedback-time">{formatTime(feedback.createdAt)}</span>
-          <SyncStatusRow
-            syncStatus={feedback.syncStatus}
-            isSyncing={syncingId === feedback.id}
-            isSubmitting={isSubmitting}
-            onSync={() => onSync(feedback.id)}
-          />
+          <SyncStatusRow syncStatus={feedback.syncStatus} syncKey={syncKey(feedback.id)} />
         </div>
 
         {feedback.replies.map((reply) =>
@@ -248,18 +241,13 @@ function FeedbackDetail({
                 {reply.body}
               </p>
               <span className="feedback-time">{formatTime(reply.createdAt)}</span>
-              <SyncStatusRow
-                syncStatus={reply.syncStatus}
-                isSyncing={syncingId === reply.id}
-                isSubmitting={isSubmitting}
-                onSync={() => onSync(reply.id)}
-              />
+              <SyncStatusRow syncStatus={reply.syncStatus} syncKey={syncKey(reply.id)} />
             </div>
           ),
         )}
 
         {feedback.status === 'open' && lastReply?.isAdmin === 1 && (
-          <Button variant="secondary" fullWidth onClick={() => onResolve('resolve')}>
+          <Button variant="secondary" fullWidth submit={resolvePromptKey}>
             <span>问题解决了？</span>
             <span className="feedback-resolve-prompt-answer">
               <IconCheckmarkCircle aria-hidden />
@@ -270,22 +258,23 @@ function FeedbackDetail({
       </div>
 
       <div className="feedback-reply-bar">
-        <TextField
-          aria-label="追问内容"
-          value={replyText}
-          onChange={(event) => onReplyTextChange(event.target.value)}
-          placeholder="追问…"
-          maxLength={MAX_FEEDBACK_LENGTH}
-          disabled={isSubmitting || !isSynced}
-          data-testid={TESTIDS.feedbackReplyInput}
-        />
+        <DraftFieldset legend="追问内容">
+          <TextField
+            aria-label="追问内容"
+            value={replyText}
+            onChange={(event) => onReplyTextChange(event.target.value)}
+            placeholder="追问…"
+            maxLength={MAX_FEEDBACK_LENGTH}
+            disabled={!isSynced}
+            data-testid={TESTIDS.feedbackReplyInput}
+          />
+        </DraftFieldset>
         <IconButton
           variant="primary"
           label="发送追问"
           icon={isSendingReply ? <Spinner label="发送中" /> : <IconSend aria-hidden />}
-          onClick={onSendReply}
-          disabled={isSendDisabled}
-          aria-busy={isSendingReply}
+          submit={replyKey}
+          disabled={replyText.trim().length === 0 || !isSynced}
           data-testid={TESTIDS.feedbackReplySendButton}
         />
       </div>
@@ -422,18 +411,23 @@ export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
   const [view, setView] = useState<FeedbackView>('list');
   const { query: historyQuery, reloadHistory, updateHistory } = useFeedbackHistory(userId);
   const feedbackItems = historyQuery.data ?? [];
-  const [inFlight, setInFlight] = useState<FeedbackCommand | null>(null);
+  const keys = useKeyGroup('反馈');
   const [feedbackText, setFeedbackText] = useState('');
   const [replyText, setReplyText] = useState('');
   const [selectedFeedbackId, setSelectedFeedbackId] = useState<string | null>(null);
   const [filter, setFilter] = useState<FeedbackFilter>('open');
-  const submitIntent = useRef<{ id: string; content: string } | null>(null);
-  const replyIntent = useRef<{ id: string; content: string; feedbackId: string } | null>(null);
+  // The idempotency key of the last unconfirmed send, reused when the same text is retried.
+  const [submitIntent, setSubmitIntent] = useState<{ id: string; content: string } | null>(null);
+  const [replyIntent, setReplyIntent] = useState<{
+    id: string;
+    content: string;
+    feedbackId: string;
+  } | null>(null);
   // A feedback or reply being written is a draft of the panel: closing it asks first, and a send
-  // in flight holds it (a delivery sync is not a save of the user's input).
+  // in flight holds it (a status change or a delivery sync is not a save of the user's input).
   useDeclareUnsavedChanges('意见反馈', {
     isDirty: feedbackText.trim().length > 0 || replyText.trim().length > 0,
-    isSubmitting: inFlight !== null && inFlight.kind !== 'sync',
+    isSubmitting: keys.holds(DRAFT_SEND_KEYS),
   });
 
   const selectedFeedback =
@@ -444,31 +438,25 @@ export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
   const submit = async () => {
     const trimmed = feedbackText.trim();
     if (trimmed.length === 0) return;
-    setInFlight({ kind: 'submit' });
     try {
-      if (submitIntent.current === null || submitIntent.current.content !== trimmed) {
-        submitIntent.current = { id: crypto.randomUUID(), content: trimmed };
-      }
-      const result = await submitFeedback(trimmed, APP_VERSION, submitIntent.current.id);
+      const intent =
+        submitIntent !== null && submitIntent.content === trimmed
+          ? submitIntent
+          : { id: crypto.randomUUID(), content: trimmed };
+      setSubmitIntent(intent);
+      const result = await submitFeedback(trimmed, APP_VERSION, intent.id);
       if (result.syncStatus === 'synced') toast.success('感谢反馈！');
       else toast.info('反馈已保存，远端结果待核对');
       setFeedbackText('');
-      submitIntent.current = null;
+      setSubmitIntent(null);
       await reloadHistory();
       setView('list');
     } catch (error: unknown) {
       handleError(error, { label: '提交反馈', logger: homeLog, feedback: 'toast' });
-    } finally {
-      setInFlight(null);
     }
   };
 
-  const openDetail = async (feedbackId: string) => {
-    setSelectedFeedbackId(feedbackId);
-    setView('detail');
-    setReplyText('');
-    const item = feedbackItems.find((candidate) => candidate.id === feedbackId);
-    if (item === undefined || countUnreadAdminReplies(item) === 0) return;
+  const markRead = async (feedbackId: string) => {
     try {
       await markFeedbackRead(feedbackId);
       updateHistory((previous) =>
@@ -495,36 +483,38 @@ export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
     }
   };
 
+  // Opening is immediate; marking the replies read is a background request with no key to hold.
+  const openDetail = (feedbackId: string) => {
+    setSelectedFeedbackId(feedbackId);
+    setView('detail');
+    setReplyText('');
+    const item = feedbackItems.find((candidate) => candidate.id === feedbackId);
+    if (item === undefined || countUnreadAdminReplies(item) === 0) return;
+    void markRead(feedbackId);
+  };
+
   const sendReply = async () => {
     const trimmed = replyText.trim();
     if (trimmed.length === 0 || selectedFeedbackId === null) return;
-    setInFlight({ kind: 'reply' });
     try {
-      if (
-        replyIntent.current === null ||
-        replyIntent.current.content !== trimmed ||
-        replyIntent.current.feedbackId !== selectedFeedbackId
-      ) {
-        replyIntent.current = {
-          id: crypto.randomUUID(),
-          content: trimmed,
-          feedbackId: selectedFeedbackId,
-        };
-      }
-      const result = await replyToFeedback(selectedFeedbackId, trimmed, replyIntent.current.id);
+      const intent =
+        replyIntent !== null &&
+        replyIntent.content === trimmed &&
+        replyIntent.feedbackId === selectedFeedbackId
+          ? replyIntent
+          : { id: crypto.randomUUID(), content: trimmed, feedbackId: selectedFeedbackId };
+      setReplyIntent(intent);
+      const result = await replyToFeedback(selectedFeedbackId, trimmed, intent.id);
       if (result.syncStatus !== 'synced') toast.info('追问已保存，远端结果待核对');
       setReplyText('');
-      replyIntent.current = null;
+      setReplyIntent(null);
       await reloadHistory();
     } catch (error: unknown) {
       handleError(error, { label: '发送追问', logger: homeLog, feedback: 'toast' });
-    } finally {
-      setInFlight(null);
     }
   };
 
   const syncDelivery = async (id: string) => {
-    setInFlight({ kind: 'sync', id });
     try {
       const result = await syncFeedbackDelivery(id);
       await reloadHistory();
@@ -532,8 +522,6 @@ export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
       else toast.info('结果仍未确认，请勿重复提交；需开发者人工核对');
     } catch (error: unknown) {
       handleError(error, { label: '核对反馈', logger: homeLog, feedback: 'toast' });
-    } finally {
-      setInFlight(null);
     }
   };
 
@@ -563,15 +551,16 @@ export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
     return (
       <div className="feedback-area feedback-center" role="alert">
         <p className="feedback-muted">反馈记录加载失败</p>
-        <Button
-          variant="text"
-          size="sm"
-          loading={historyQuery.isFetching}
-          onClick={() => void historyQuery.refetch()}
-        >
-          <IconSyncOutline aria-hidden />
-          重试
-        </Button>
+        <KeyGroupProvider group={keys}>
+          <Button
+            variant="text"
+            size="sm"
+            submit={feedbackKey('retry', '重试加载反馈', () => historyQuery.refetch())}
+          >
+            <IconSyncOutline aria-hidden />
+            重试
+          </Button>
+        </KeyGroupProvider>
       </div>
     );
   }
@@ -587,28 +576,39 @@ export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
 
   if (view === 'compose') {
     return (
-      <FeedbackCompose
-        text={feedbackText}
-        inFlight={inFlight}
-        onTextChange={setFeedbackText}
-        onSubmit={() => void submit()}
-        onBack={() => setView('list')}
-      />
+      <KeyGroupProvider group={keys}>
+        <FeedbackCompose
+          text={feedbackText}
+          submitKey={feedbackKey('submit', '提交反馈', submit)}
+          onTextChange={setFeedbackText}
+          onBack={() => setView('list')}
+        />
+      </KeyGroupProvider>
     );
   }
 
   if (view === 'detail' && selectedFeedback !== undefined) {
     return (
-      <FeedbackDetail
-        feedback={selectedFeedback}
-        replyText={replyText}
-        inFlight={inFlight}
-        onReplyTextChange={setReplyText}
-        onSendReply={() => void sendReply()}
-        onResolve={(action) => void changeStatus(selectedFeedback.id, action)}
-        onSync={(id) => void syncDelivery(id)}
-        onBack={() => setView('list')}
-      />
+      <KeyGroupProvider group={keys}>
+        <FeedbackDetail
+          feedback={selectedFeedback}
+          replyText={replyText}
+          onReplyTextChange={setReplyText}
+          replyKey={feedbackKey('reply', '发送追问', sendReply)}
+          statusKey={
+            selectedFeedback.status === 'resolved'
+              ? feedbackKey('status', '重新打开', () => changeStatus(selectedFeedback.id, 'reopen'))
+              : feedbackKey('status', '标记解决', () =>
+                  changeStatus(selectedFeedback.id, 'resolve'),
+                )
+          }
+          resolvePromptKey={feedbackKey('resolvePrompt', '问题解决了', () =>
+            changeStatus(selectedFeedback.id, 'resolve'),
+          )}
+          syncKey={(id) => feedbackKey(`sync:${id}`, '核对反馈', () => syncDelivery(id))}
+          onBack={() => setView('list')}
+        />
+      </KeyGroupProvider>
     );
   }
 
@@ -617,7 +617,7 @@ export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
       items={feedbackItems}
       filter={filter}
       onFilterChange={setFilter}
-      onOpenDetail={(feedbackId) => void openDetail(feedbackId)}
+      onOpenDetail={openDetail}
       onCompose={() => setView('compose')}
     />
   );

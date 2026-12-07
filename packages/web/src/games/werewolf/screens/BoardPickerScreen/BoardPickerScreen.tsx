@@ -177,7 +177,7 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
         confirm={{
           label: '确认',
           disabled: false,
-          onConfirm: state.toggleFilter,
+          press: { onPress: state.toggleFilter },
           secondary:
             filterCount > 0 ? { label: '清除筛选', onClick: state.handleClearFilter } : undefined,
         }}

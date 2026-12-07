@@ -171,7 +171,7 @@ describe('WerewolfRoomScreen shell model assembly (characterization)', () => {
       {
         key: 'review',
         label: '本局复盘',
-        state: { kind: 'blocked', reason: '房主尚未向你开放复盘' },
+        press: { kind: 'blocked', reason: '房主尚未向你开放复盘' },
       },
     ]);
   });
@@ -201,24 +201,24 @@ describe('WerewolfRoomScreen shell model assembly (characterization)', () => {
         key: 'sheriff-register',
         label: '报名上警',
         testID: 'sheriff-register-button',
-        state: { kind: 'ready' },
+        press: { kind: 'submit' },
       },
       {
         key: 'viewRole',
         label: '查看身份',
-        state: { kind: 'ready' },
+        press: { kind: 'open' },
       },
       {
         key: 'review',
         label: '本局复盘',
-        state: { kind: 'blocked', reason: '房主尚未向你开放复盘' },
+        press: { kind: 'blocked', reason: '房主尚未向你开放复盘' },
       },
       {
         key: 'sheriff-details',
         label: '警长详情',
         category: 'player',
         standing: 'available',
-        state: { kind: 'ready' },
+        press: { kind: 'open' },
       },
     ]);
   });

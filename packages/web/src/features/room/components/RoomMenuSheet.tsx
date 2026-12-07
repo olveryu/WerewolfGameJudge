@@ -8,17 +8,21 @@ import './RoomMenuSheet.css';
 import { useId } from 'react';
 
 import { IonIcon } from '@/components/icons/IonIcon';
+import { useKeyGroupContext } from '@/components/keyGroup';
+import { KeyLook } from '@/components/keyPress';
 import { PickerSheet } from '@/components/PickerSheet';
 import { Pressable } from '@/components/Pressable';
 import { Spinner } from '@/components/Spinner';
 import { confirmAction } from '@/features/room/confirm';
-import { ACTION_UNAVAILABLE_FALLBACK_REASON } from '@/features/room/model/RoomAction';
+import {
+  ACTION_UNAVAILABLE_FALLBACK_REASON,
+  type RoomActionState,
+} from '@/features/room/model/RoomAction';
+import { resolveRoomKeyState } from '@/features/room/model/roomKeyState';
 import type { RoomMenuModel, RoomMenuRow } from '@/features/room/model/RoomMenu';
 import { TESTIDS } from '@/testids';
 
-function runMenuRow(row: RoomMenuRow): void {
-  if (row.state.kind !== 'ready') return;
-  const { onPress } = row.state;
+function runMenuRow(row: RoomMenuRow, onPress: () => void): void {
   if (row.confirmation === null) {
     onPress();
     return;
@@ -32,9 +36,37 @@ function runMenuRow(row: RoomMenuRow): void {
   });
 }
 
+/**
+ * The row as a key of the room's group: its state is read from the room's key group
+ * (`resolveRoomKeyState`, `RoomShell`'s provider). Busy while its own command runs (focus kept,
+ * presses swallowed). A blocked row (another command in flight, or a game rule) stays focusable
+ * with `aria-disabled` and its reason, like a zone key, so keyboard and screen-reader players reach
+ * the reason; pressing it is a real press of an unavailable row and does nothing.
+ */
+function menuRowPress(
+  row: RoomMenuRow,
+  state: RoomActionState,
+  onClose: () => void,
+): { readonly look: KeyLook | undefined; readonly onClick: () => void } {
+  switch (state.kind) {
+    case 'ready':
+      return {
+        look: undefined,
+        onClick: () => {
+          onClose();
+          runMenuRow(row, state.onPress);
+        },
+      };
+    case 'busy':
+      return { look: KeyLook.busy, onClick: () => undefined };
+    case 'blocked':
+      return { look: undefined, onClick: () => undefined };
+  }
+}
+
 function MenuRow({ row, onClose }: { readonly row: RoomMenuRow; readonly onClose: () => void }) {
   const reasonId = useId();
-  const { state } = row;
+  const state = resolveRoomKeyState(useKeyGroupContext('RoomMenuSheet'), row.press);
   const reason =
     state.kind === 'blocked' ? (state.reason ?? ACTION_UNAVAILABLE_FALLBACK_REASON) : null;
   const isBusy = state.kind === 'busy';
@@ -42,16 +74,11 @@ function MenuRow({ row, onClose }: { readonly row: RoomMenuRow; readonly onClose
     <li className="room-menu-row">
       <Pressable
         fullWidth
-        aria-busy={isBusy}
-        aria-disabled={reason === null && !isBusy ? undefined : true}
+        {...menuRowPress(row, state, onClose)}
+        aria-disabled={reason === null ? undefined : true}
         aria-describedby={reason === null ? undefined : reasonId}
         aria-haspopup={row.opensDialog || row.confirmation !== null ? 'dialog' : undefined}
         data-testid={row.testID}
-        onClick={() => {
-          if (state.kind !== 'ready') return;
-          onClose();
-          runMenuRow(row);
-        }}
       >
         <span className="room-menu-row-face" data-tone={row.tone} data-available={reason === null}>
           {isBusy ? (

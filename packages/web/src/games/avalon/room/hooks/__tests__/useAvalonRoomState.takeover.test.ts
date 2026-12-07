@@ -20,10 +20,12 @@ import { act, renderHook } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 
+import { pressSubmitKey } from '@/components/keyGroup';
 import type { RoomHostManagementModel } from '@/features/room/model/RoomHostManagement';
 import { avalonReview } from '@/games/avalon/review/avalonReview';
 import { avalonViewNightCommand } from '@/test-utils/avalonState';
 import { createFakeBgm } from '@/test-utils/fakeBgm';
+import { assertRoomKeyKind, readyRoomKeyPress, roomKeyState } from '@/test-utils/keyGroup';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
 import { successfulRoomCommand } from '@/test-utils/roomCommand';
 import { TESTIDS } from '@/testids';
@@ -183,7 +185,7 @@ function renderRoomState(state: AvalonState) {
 function findHostAction(model: RoomHostManagementModel | null, label: string) {
   const action = model?.actions.find((candidate) => candidate.label === label);
   if (action === undefined) throw new Error(`host action not found: ${label}`);
-  if (action.state.kind !== 'ready') throw new Error(`host action is disabled: ${label}`);
+  if (roomKeyState(action).kind !== 'ready') throw new Error(`host action is disabled: ${label}`);
   return action;
 }
 
@@ -205,9 +207,9 @@ describe('useAvalonRoomState takeover dispatch discipline', () => {
     // Host scaffold action: must reach the engine without the controlled
     // seat, or the platform host gate rejects it as "not the host".
     const markAction = findHostAction(result.current.shellModel.hostManagement, '标记机器人已查看');
-    if (markAction.state.kind !== 'ready') throw new Error('expected ready host action');
+    if (roomKeyState(markAction).kind !== 'ready') throw new Error('expected ready host action');
     expect(markAction.confirmation).toBeDefined();
-    const markBots = markAction.state.onPress;
+    const markBots = readyRoomKeyPress(markAction);
     await act(async () => {
       markBots();
     });
@@ -221,16 +223,18 @@ describe('useAvalonRoomState takeover dispatch discipline', () => {
     const viewRole = result.current.shellModel.playerActions.actions.find(
       (action) => action.testID === TESTIDS.roomViewIdentityButton,
     );
-    if (viewRole?.state.kind !== 'ready') throw new Error('view-role action missing or disabled');
+    assertRoomKeyKind(viewRole, 'ready');
     // The action declares 先问再看; its press is what runs once the viewer has agreed.
     expect(viewRole.confirmation).toMatchObject({ confirmLabel: '查看' });
-    const openRole = viewRole.state.onPress;
+    const openRole = readyRoomKeyPress(viewRole);
     await act(async () => {
       openRole();
     });
     expect(dispatch).not.toHaveBeenCalled();
     await act(async () => {
-      result.current.roleViewing.close();
+      const { submit } = result.current.roleViewing.acknowledgeKey;
+      if (submit === undefined) throw new Error('expected the first view to acknowledge by submit');
+      pressSubmitKey(result.current.commands, submit);
     });
     expect(dispatch).toHaveBeenCalledWith(
       { type: 'avalon.role.viewed' },
@@ -290,10 +294,10 @@ describe('useAvalonRoomState takeover nomination modal', () => {
       (action) => action.testID === 'avalon-nominate-preselect',
     );
     if (preselect === undefined) throw new Error('preselect action not found under takeover');
-    expect(preselect.state.kind).toBe('ready');
-    if (preselect.state.kind !== 'ready')
+    expect(roomKeyState(preselect).kind).toBe('ready');
+    if (roomKeyState(preselect).kind !== 'ready')
       throw new Error('preselect action must be enabled under takeover');
-    const openPreselect = preselect.state.onPress;
+    const openPreselect = readyRoomKeyPress(preselect);
 
     // Modal confirm dispatches the preselect, team on the command,
     // under the controlled bot leader seat.
@@ -302,7 +306,7 @@ describe('useAvalonRoomState takeover nomination modal', () => {
     });
     expect(result.current.teamPickModal).toBe('preselect');
     await act(async () => {
-      await result.current.confirmTeamPick(team);
+      await result.current.teamPickKey('preselect', team).action();
     });
     expect(result.current.teamPickModal).toBeNull();
     expect(dispatch).toHaveBeenCalledTimes(1);

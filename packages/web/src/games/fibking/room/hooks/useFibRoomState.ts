@@ -50,6 +50,9 @@ import {
 } from '../fibRoomAdapter';
 import { getFibRoomCommandFailureMessage } from '../fibRoomCommandFailureMessage';
 
+/** The guesser's pick: the `actionKey` its zone confirmation submits with (commandSubmitKey). */
+const FIB_GUESS_ACTION_KEY = 'fibking-guess';
+
 interface UseFibRoomScreenStateParams {
   readonly room: GameRoomScreenProps<'fibking'>['room'];
   readonly entryReason: GameRoomScreenProps<'fibking'>['entryReason'];
@@ -94,8 +97,10 @@ export function useFibRoomState({
   session,
   review: reviewContribution,
 }: UseFibRoomScreenStateParams): FibRoomScreenState {
-  const { user, state, revision, submit, isSubmitting, pendingActionKey, submitOperation } =
-    useReadyRoomSession(session, getFibRoomCommandFailureMessage);
+  const { user, state, revision, submit, commands, submitOperation } = useReadyRoomSession(
+    session,
+    getFibRoomCommandFailureMessage,
+  );
   useRoomImagePreload([...FIBKING_ROLE_PORTRAITS, ...getBoardRevealArtUrls()]);
   const isHost = state.hostUserId === user.id;
   const mySeat = getFibUserSeat(state, user.id);
@@ -117,6 +122,7 @@ export function useFibRoomState({
     user,
     mySeat,
     submitOperation,
+    commands,
   });
   const gameDetails = useGameProfileDetails(profile.selection, '瞎掰王战绩', '本游戏轮数');
   const { share, titleActions, gachaStatus } = useRoomPresentationController({
@@ -135,9 +141,8 @@ export function useFibRoomState({
     hasViewed:
       state.phase !== 'viewing' ||
       (effectiveSeat !== null && state.round.viewedSeats.includes(effectiveSeat)),
-    isSubmitting,
-    submitViewed: () =>
-      submit('确认查看身份', { type: 'fibking.role.viewed' }, { controlledSeat, actionKey: null }),
+    submitViewed: (actionKey) =>
+      submit('确认查看身份', { type: 'fibking.role.viewed' }, { controlledSeat, actionKey }),
   });
   // 旁观者与结束阶段：题目 / 公开结果是公开信息，没有查看记录也没有开牌。在座玩家离开结束阶段
   // （房主开新一轮）时公开视图收起：新一轮的身份只经查看协议看。
@@ -161,38 +166,28 @@ export function useFibRoomState({
   }, [isPublicSurface, roleViewing, roundView]);
 
   // ── 房主流程 ──
-  const startRound = () => {
+  const startRound = (actionKey: string) => {
     const label =
       state.phase === 'ended'
         ? '再来一局'
         : state.phase === 'preparationFailed'
           ? '重新准备'
           : '分配角色';
-    void submit(
-      label,
-      { type: 'fibking.roles.assign' },
-      {
-        actionKey: state.phase === 'preparationFailed' ? 'retry-preparation' : 'assign-roles',
-      },
-    );
+    return submit(label, { type: 'fibking.roles.assign' }, { actionKey });
   };
-  const beginRound = () => {
-    void submit('开始游戏', { type: 'fibking.game.begin' }, { actionKey: 'start-game' });
+  const beginRound = (actionKey: string) => {
+    return submit('开始游戏', { type: 'fibking.game.begin' }, { actionKey });
   };
-  const markAllBotsViewed = () => {
-    void submit(
-      '标记机器人已查看',
-      { type: 'fibking.bots.markAllBotsViewed' },
-      { actionKey: 'mark-bots-viewed' },
-    );
+  const markAllBotsViewed = (actionKey: string) => {
+    return submit('标记机器人已查看', { type: 'fibking.bots.markAllBotsViewed' }, { actionKey });
   };
-  const revealRound = () => {
-    void submit('公布答案', { type: 'fibking.round.reveal' }, { actionKey: 'reveal-round' });
+  const revealRound = (actionKey: string) => {
+    return submit('公布答案', { type: 'fibking.round.reveal' }, { actionKey });
   };
-  const redrawRound = () => {
-    void submit('重新抽词', { type: 'fibking.roles.assign' }, { actionKey: 'redraw-round' });
+  const redrawRound = (actionKey: string) => {
+    return submit('重新抽词', { type: 'fibking.roles.assign' }, { actionKey });
   };
-  const restartGame = async () => {
+  const restartGame = (actionKey: string) => {
     if (state.phase === 'lobby') throw new Error('Cannot restart FibKing from the lobby');
     const roundId =
       state.phase === 'preparing'
@@ -200,14 +195,14 @@ export function useFibRoomState({
         : state.phase === 'preparationFailed'
           ? state.preparationFailure.roundId
           : state.round.roundId;
-    await submit(
+    return submit(
       '重新开始',
       {
         type: 'fibking.game.restart',
         roundId,
         wasEnded: state.phase === 'ended',
       },
-      { actionKey: 'restart' },
+      { actionKey },
     );
   };
 
@@ -224,9 +219,13 @@ export function useFibRoomState({
       title: `指认${formatSeat(seat)}为老实人？`,
       body: '选择后将公开该座位的身份；选中老实人将直接结束本轮。',
       confirmLabel: '确认指认',
-      onConfirm: async () => {
-        await submit('大聪明选人', { type: 'fibking.round.guess', seat }, { actionKey: null });
-      },
+      actionKey: FIB_GUESS_ACTION_KEY,
+      onConfirm: (actionKey) =>
+        submit(
+          '大聪明选人',
+          { type: 'fibking.round.guess', seat },
+          { actionKey, transportFailure: 'toastAndRethrow' },
+        ),
     });
   };
   // 资格 = 已入座且尚未被猜过的座位；选人模式内不合资格的点按静默吞掉。
@@ -289,7 +288,6 @@ export function useFibRoomState({
   });
   const hostManagement = createFibHostManagement({
     state,
-    isCommandSubmitting: isSubmitting,
     capabilities,
     startRound,
     markAllBotsViewed,
@@ -299,9 +297,8 @@ export function useFibRoomState({
     restartGame,
   });
   const shellModel: RoomShellModel = createFibRoomShellModel({
-    isSubmitting,
-    pendingActionKey,
     roomCode: room.roomCode,
+    commands,
     viewer,
     capabilities,
     onBack: () => entryController.requestExit(capabilities.shouldConfirmExit),
@@ -313,7 +310,7 @@ export function useFibRoomState({
     connection: entryController.connection,
     state,
     seatSource,
-    seatsVisuallyDisabled: isSubmitting || seatController.isSubmitting,
+    seatsVisuallyDisabled: false,
     onSeatPress,
     onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
     seatConfirmation: createRoomSeatConfirmationModel(seatController),
@@ -329,7 +326,6 @@ export function useFibRoomState({
       state,
       isHost,
       viewerSeat: effectiveSeat,
-      isSubmitting,
       openIdentity,
       review: review.entry,
     }),

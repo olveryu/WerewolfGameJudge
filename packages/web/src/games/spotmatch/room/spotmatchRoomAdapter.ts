@@ -124,7 +124,6 @@ export interface SpotmatchHostManagementInput {
     RoomCapabilities,
     'canConfigureGame' | 'canFillBots' | 'canClearSeats'
   >;
-  readonly isSubmitting: boolean;
   readonly isScorePause: boolean;
   readonly submit: (
     label: string,
@@ -142,27 +141,22 @@ export function createSpotmatchHostManagement(
   if (capabilities.canConfigureGame.isAllowed)
     roomActions.push(buildRoomConfigAction({ onPress: capabilities.canConfigureGame.execute }));
   if (capabilities.canFillBots.isAllowed)
-    roomActions.push(buildFillBotsAction({ onPress: capabilities.canFillBots.execute }));
+    roomActions.push(buildFillBotsAction({ submit: capabilities.canFillBots.execute }));
   if (capabilities.canClearSeats.isAllowed)
-    roomActions.push(buildClearSeatsAction({ onPress: capabilities.canClearSeats.execute }));
+    roomActions.push(buildClearSeatsAction({ submit: capabilities.canClearSeats.execute }));
   const occupiedSeatCount = getSpotmatchOccupiedSeatCount(state);
   if (state.phase.kind === 'lobby') {
     const canStart = occupiedSeatCount === state.config.numberOfPlayers;
     const startDisabledReason = canStart
       ? null
       : seatShortageReason(state.config.numberOfPlayers, occupiedSeatCount);
-    const submitStart = () =>
-      void input.submit(
-        '开始游戏',
-        { type: 'spotmatch.game.begin' },
-        { actionKey: HOST_ACTION_KEYS.startGame },
-      );
+    const submitStart = (actionKey: string) =>
+      input.submit('开始游戏', { type: 'spotmatch.game.begin' }, { actionKey });
     const startAction = buildStartGameAction({
       confirmation: { title: HOST_FLOW_CONFIRM.startTitle, body: '将开始本局对局' },
-      onPress: submitStart,
-      isEnabled: !input.isSubmitting && canStart,
+      submit: submitStart,
+      isEnabled: canStart,
       disabledReason: startDisabledReason,
-      isLoading: input.isSubmitting,
     });
     // 分享房间常驻大厅房间区（禁用时带原因），是座位不满时任务卡的补救。
     return {
@@ -183,19 +177,17 @@ export function createSpotmatchHostManagement(
       tone: 'danger',
       confirmLabel: '重新开始',
     },
-    onPress: async () => {
-      await input.submit(
+    submit: (actionKey) =>
+      input.submit(
         '重新开始',
         {
           type: 'spotmatch.game.restart',
           gameSequence: state.gameSequence,
           expectedPhase,
         },
-        { actionKey: HOST_ACTION_KEYS.restart },
-      );
-    },
-    isEnabled: !input.isSubmitting && !input.isScorePause,
-    isLoading: input.isSubmitting,
+        { actionKey },
+      ),
+    isEnabled: !input.isScorePause,
   });
   if (expectedPhase === 'ended') {
     return {

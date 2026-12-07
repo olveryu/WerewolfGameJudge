@@ -14,6 +14,7 @@ import { MemoryRouter } from 'react-router';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { createGameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
 import { parseStoryRelayConfigRouteParams } from '@/games/storyrelay/navigation/storyRelayGameNavigation';
+import type { DispatchOutcome } from '@/platform/realtime/types';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
 import { successfulRoomCommand } from '@/test-utils/roomCommand';
 import { TESTIDS } from '@/testids';
@@ -35,7 +36,11 @@ const ConfigScreen = createGameConfigDefiner<'storyrelay', StoryRelayState, Stor
   creationLabel: '创建房间',
 });
 
-function renderDialog(config: StoryRelayConfig) {
+function renderDialog(
+  config: StoryRelayConfig,
+  sent: (state: StoryRelayState) => Promise<DispatchOutcome<StoryRelayState>> = (state) =>
+    Promise.resolve(successfulRoomCommand(state)),
+) {
   const state = storyRelayEngine.createInitialState(config, {
     roomCode: '2468',
     hostUserId: 'host',
@@ -47,7 +52,7 @@ function renderDialog(config: StoryRelayConfig) {
       testIdentity('storyrelay', { roomCode: '2468' }),
       createRoomSnapshot(state, 1),
     ),
-    () => Promise.resolve(successfulRoomCommand(state)),
+    () => sent(state),
   );
   const onClose = vi.fn();
   vi.mocked(useAuthContext).mockReturnValue({
@@ -95,4 +100,34 @@ it("restores the room's saved config from the shared 「重置配置」 key", ()
   fireEvent.click(reset);
   expect(players).toHaveValue(String(saved));
   expect(session.dispatch).not.toHaveBeenCalled();
+});
+
+it('freezes the fields and the reset key while the save runs, and thaws them after', async () => {
+  let settle: () => void = () => {
+    throw new Error('the save has not been sent');
+  };
+  const pending = new Promise<void>((resolve) => {
+    settle = resolve;
+  });
+  const { session, onClose } = renderDialog(DEFAULT_STORY_RELAY_CONFIG, (state) =>
+    pending.then(() => successfulRoomCommand(state)),
+  );
+  const frozen = () => [
+    screen.getByTestId(TESTIDS.gameConfigField('storyrelay', 'numberOfPlayers')),
+    screen.getByTestId(TESTIDS.gameConfigFieldIncrement('storyrelay', 'numberOfPlayers')),
+    screen.getByTestId(TESTIDS.gameConfigReset('storyrelay')),
+  ];
+  for (const key of frozen()) expect(key).toBeEnabled();
+
+  fireEvent.click(screen.getByTestId(TESTIDS.gameConfigSubmit('storyrelay')));
+
+  await waitFor(() => expect(session.dispatch).toHaveBeenCalledOnce());
+  for (const key of frozen()) expect(key).toBeDisabled();
+  expect(screen.getByTestId(TESTIDS.gameConfigSubmit('storyrelay'))).toHaveAttribute(
+    'aria-busy',
+    'true',
+  );
+
+  await act(async () => settle());
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
 });

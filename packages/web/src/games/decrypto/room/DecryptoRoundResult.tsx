@@ -12,6 +12,7 @@ import {
 } from '@game-judge/game-engine/games/decrypto/public';
 
 import { Button } from '@/components/Button';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { TESTIDS } from '@/testids';
 
 import {
@@ -20,6 +21,7 @@ import {
   otherTeam,
   sameDecryptoCode,
 } from '../model/decryptoTask';
+import { DECRYPTO_ACTION_KEYS } from './decryptoActionKeys';
 import { DecryptoCodeDisplay } from './DecryptoCodeDisplay';
 import { DecryptoFold } from './DecryptoReference';
 import { DecryptoFooter, DecryptoTaskFrame } from './DecryptoTaskFrame';
@@ -157,15 +159,16 @@ export function DecryptoRoundResult({
               fullWidth
               size="lg"
               data-testid={TESTIDS.decryptoContinue}
-              aria-disabled={screen.isSubmitting || undefined}
-              onClick={() => {
-                if (screen.isSubmitting) return;
-                void screen.submit(
-                  '进入下一轮',
-                  { type: 'decrypto.reveal.continue', gameSequence: screen.state.gameSequence },
-                  { actionKey: 'round-continue' },
-                );
-              }}
+              submit={commandSubmitKey(
+                DECRYPTO_ACTION_KEYS.roundContinue,
+                '进入下一轮',
+                (actionKey) =>
+                  screen.submit(
+                    '进入下一轮',
+                    { type: 'decrypto.reveal.continue', gameSequence: screen.state.gameSequence },
+                    { actionKey },
+                  ),
+              )}
             >
               进入第 {game.round + 1} 轮
             </Button>

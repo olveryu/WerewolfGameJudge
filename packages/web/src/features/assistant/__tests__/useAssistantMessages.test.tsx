@@ -6,8 +6,11 @@ import {
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { act, renderHook, waitFor } from '@testing-library/react';
 
+import { type KeyGroup, pressSubmitKey } from '@/components/keyGroup';
+import { KeyLook, type SubmitKey } from '@/components/keyPress';
 import {
   ASSISTANT_SAVE_DEBOUNCE_MS,
+  type AssistantWindowKey,
   useAssistantMessages,
 } from '@/features/assistant/hooks/useAssistantMessages';
 import type { GameAssistant } from '@/features/assistant/model/GameAssistant';
@@ -104,6 +107,14 @@ function sentBody(index = 0): AssistantRequestBody {
   const call = vi.mocked(askAssistant).mock.calls[index];
   if (call === undefined) throw new Error('No ask was sent');
   return call[1];
+}
+
+/** How window key `key` draws against the window's group now (the one look table). */
+function lookOf(
+  chat: { readonly keys: KeyGroup; readonly keyOf: (key: AssistantWindowKey) => SubmitKey },
+  key: AssistantWindowKey,
+): KeyLook {
+  return chat.keys.lookOf(chat.keyOf(key).key);
 }
 
 describe('useAssistantMessages', () => {
@@ -362,4 +373,47 @@ describe('useAssistantMessages', () => {
       errorSpy.mockRestore();
     },
   );
+
+  // The window's keys are one key group (useKeyGroup): the running key is busy, the rest held.
+  it('keeps the send key busy and holds the quick keys while its ask runs, and frees them when it ends', async () => {
+    answerUntilAborted(['一二']);
+    const { result } = renderReadyHook();
+    act(() => result.current.setInputText('你好'));
+    act(() => pressSubmitKey(result.current.keys, result.current.keyOf('send')));
+
+    expect(askAssistant).toHaveBeenCalledOnce();
+    expect(lookOf(result.current, 'send')).toBe(KeyLook.busy);
+    expect(lookOf(result.current, 'quick:怎么玩')).toBe(KeyLook.held);
+
+    act(() => result.current.handleClearHistory());
+    act(() => confirmClearHistory());
+    await waitFor(() => expect(lookOf(result.current, 'send')).toBe(KeyLook.idle));
+    expect(lookOf(result.current, 'quick:怎么玩')).toBe(KeyLook.idle);
+  });
+
+  it('holds every window key while an ask from outside the window runs', async () => {
+    answerUntilAborted(['一二']);
+    const { result } = renderReadyHook();
+    act(() => result.current.sendAsk({ kind: 'chat' }, '外部提问'));
+
+    await waitFor(() => expect(askAssistant).toHaveBeenCalledOnce());
+    expect(lookOf(result.current, 'send')).toBe(KeyLook.held);
+    expect(lookOf(result.current, 'quick:怎么玩')).toBe(KeyLook.held);
+
+    act(() => result.current.handleClearHistory());
+    act(() => confirmClearHistory());
+    await waitFor(() => expect(lookOf(result.current, 'send')).toBe(KeyLook.idle));
+    expect(lookOf(result.current, 'quick:怎么玩')).toBe(KeyLook.idle);
+  });
+
+  it('keeps a quick question busy and holds the send key while its ask runs', () => {
+    answerUntilAborted(['一二']);
+    const { result } = renderReadyHook();
+    act(() => pressSubmitKey(result.current.keys, result.current.keyOf('quick:怎么玩')));
+
+    expect(askAssistant).toHaveBeenCalledOnce();
+    expect(lookOf(result.current, 'quick:怎么玩')).toBe(KeyLook.busy);
+    expect(lookOf(result.current, 'send')).toBe(KeyLook.held);
+    expect(lookOf(result.current, 'quick:别的')).toBe(KeyLook.held);
+  });
 });

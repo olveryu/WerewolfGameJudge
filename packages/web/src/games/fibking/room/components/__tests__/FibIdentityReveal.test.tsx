@@ -20,11 +20,9 @@ import { toFibPublicView } from '../FibRoleCardAdapter';
 function viewing(overrides: Partial<RoleViewing> = {}): RoleViewing {
   return {
     isOpen: true,
-    isPending: false,
     entrance: 'review',
-    isConfirmationDisabled: false,
+    acknowledgeKey: { onClick: vi.fn() },
     open: vi.fn(),
-    close: vi.fn(),
     ...overrides,
   };
 }
@@ -129,13 +127,14 @@ describe('FibIdentityReveal', () => {
   });
 
   it('cannot be dismissed with Escape: only 「知道了」 acknowledges', async () => {
-    const roleViewing = viewing({ entrance: 'review' });
+    const acknowledge = vi.fn();
+    const roleViewing = viewing({ entrance: 'review', acknowledgeKey: { onClick: acknowledge } });
     renderReveal(createViewingView(false), roleViewing);
 
     await userEvent.keyboard('{Escape}');
-    expect(roleViewing.close).not.toHaveBeenCalled();
+    expect(acknowledge).not.toHaveBeenCalled();
     await userEvent.click(screen.getByTestId(TESTIDS.roleCardConfirmButton));
-    expect(roleViewing.close).toHaveBeenCalledTimes(1);
+    expect(acknowledge).toHaveBeenCalledTimes(1);
   });
 });
 

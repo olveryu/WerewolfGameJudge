@@ -129,13 +129,12 @@ function createPictionaryPlayerActions(
 
 interface PictionaryHostManagementInput {
   readonly state: PictionaryState;
-  readonly isCommandSubmitting: boolean;
   readonly capabilities: Pick<
     RoomCapabilities,
     'canConfigureGame' | 'canClearSeats' | 'canFillBots'
   >;
-  readonly startRound: () => void;
-  readonly restartRound: () => void;
+  readonly startRound: (actionKey: string) => Promise<unknown>;
+  readonly restartRound: (actionKey: string) => Promise<unknown>;
 }
 
 /** Assembles the Pictionary host panel for the current phase. Host gating belongs to the shell factory. */
@@ -156,9 +155,7 @@ export function createPictionaryHostManagement(
       tone: 'danger',
       confirmLabel: '重新开始',
     },
-    onPress: input.restartRound,
-    isEnabled: !input.isCommandSubmitting,
-    isLoading: input.isCommandSubmitting || undefined,
+    submit: input.restartRound,
   });
   if (input.state.phase === 'ended') {
     return {
@@ -177,15 +174,12 @@ export function createPictionaryHostManagement(
   }
   const startAction: RoomHostAction = buildStartGameAction({
     confirmation: { title: HOST_FLOW_CONFIRM.startTitle, body: '将开始本局绘画接龙' },
-    onPress: input.startRound,
-    isEnabled: !input.isCommandSubmitting && isPictionaryRoomFull(input.state),
-    isLoading: input.isCommandSubmitting || undefined,
-    disabledReason: input.isCommandSubmitting
-      ? null
-      : seatShortageReason(
-          input.state.config.numberOfPlayers,
-          getPictionaryOccupiedSeatCount(input.state),
-        ),
+    submit: input.startRound,
+    isEnabled: isPictionaryRoomFull(input.state),
+    disabledReason: seatShortageReason(
+      input.state.config.numberOfPlayers,
+      getPictionaryOccupiedSeatCount(input.state),
+    ),
   });
   const roomActions: RoomHostAction[] = [];
   if (input.capabilities.canConfigureGame.isAllowed) {
@@ -196,18 +190,10 @@ export function createPictionaryHostManagement(
     );
   }
   if (input.capabilities.canFillBots.isAllowed) {
-    roomActions.push(
-      buildFillBotsAction({
-        onPress: input.capabilities.canFillBots.execute,
-      }),
-    );
+    roomActions.push(buildFillBotsAction({ submit: input.capabilities.canFillBots.execute }));
   }
   if (input.capabilities.canClearSeats.isAllowed) {
-    roomActions.push(
-      buildClearSeatsAction({
-        onPress: input.capabilities.canClearSeats.execute,
-      }),
-    );
+    roomActions.push(buildClearSeatsAction({ submit: input.capabilities.canClearSeats.execute }));
   }
   return {
     task: hostActionTask(HOST_ACTION_KEYS.startGame),

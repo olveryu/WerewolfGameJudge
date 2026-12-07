@@ -1,4 +1,5 @@
 import { buildReviewBottomButton } from '@/features/room/review/roomReviewActions';
+import { roomKeyState } from '@/test-utils/keyGroup';
 
 import { hostActionTask, hostMovesTask } from '../hostManagementActions';
 import {
@@ -21,6 +22,7 @@ import { buildRoundRecordAction, buildRoundRecordHostAction } from '../roundReco
 
 const press = vi.fn();
 const ready = { kind: 'ready', onPress: press } as const;
+const open = { kind: 'open', onPress: press } as const;
 
 type ActionExtra<T> = Partial<Omit<T, keyof RoomActionKind>>;
 
@@ -34,7 +36,7 @@ function player(
     label: key,
     audience: 'participant',
     standing: 'available',
-    state: ready,
+    press: open,
     ...extra,
     ...kind,
   };
@@ -45,7 +47,7 @@ function host(
   extra: ActionExtra<RoomHostAction> = {},
   kind: RoomActionKind = { category: 'host' },
 ): RoomHostAction {
-  return { key, label: key, icon: 'options-outline', state: ready, ...extra, ...kind };
+  return { key, label: key, icon: 'options-outline', press: open, ...extra, ...kind };
 }
 
 /** An identity card whose full label is its key; its cell shows 查看身份. */
@@ -55,7 +57,6 @@ function identity(key: string, standing: 'awaited' | 'available' = 'available'):
     {
       key,
       audience: 'participant',
-      isSubmitting: false,
       standing,
       cellLabel: '查看身份',
       cellDetail: null,
@@ -69,8 +70,6 @@ function input(overrides: Partial<RoomActionZoneInput> = {}): RoomActionZoneInpu
     phase: 'playing',
     stepId: null,
     isHidden: false,
-    isSubmitting: false,
-    pendingActionKey: null,
     playerActions: { message: null, progress: null, actions: [], group: null },
     hostManagement: null,
     interaction: null,
@@ -323,8 +322,7 @@ describe('buildRoomActionZone', () => {
       isResult: true,
       title: '查验结果',
       text: '5号是好人',
-      isSubmitting: false,
-      onAcknowledge: press,
+      acknowledgeKey: { onClick: press },
     };
     const withActions = input({
       interaction,
@@ -343,24 +341,27 @@ describe('buildRoomActionZone', () => {
     expect(buildRoomActionZone({ ...withActions, isHidden: true })).toEqual({ kind: 'absent' });
   });
 
-  it('locks other commands while one is submitting and leaves dialog entries alone', () => {
+  it('passes each key press through: the room group resolves it where the key is drawn', () => {
+    // A room command `vote` is in flight. The zone keeps each key's declared press; resolved
+    // against the room's group, `vote` is busy, `skip` held, and an open key stays ready.
+    const flight = { inFlight: true, pendingKey: 'vote' };
+    const command = (key: string) =>
+      ({ kind: 'submit', submit: { key, label: key, action: () => Promise.resolve() } }) as const;
     const zone = choices(
       input({
-        isSubmitting: true,
-        pendingActionKey: 'vote',
         playerActions: {
           message: null,
           progress: null,
           actions: [
-            player('vote', { standing: 'awaited' }),
-            player('skip'),
-            player('open-panel', { opensDialog: true }),
+            player('vote', { standing: 'awaited', press: command('vote') }),
+            player('skip', { press: command('skip') }),
+            player('look', { press: open }),
           ],
           group: null,
         },
       }),
     );
-    expect(zone.sections[0]?.keys.map((key) => key.state)).toEqual([
+    expect(zone.sections[0]?.keys.map((key) => roomKeyState(key, flight))).toEqual([
       { kind: 'busy' },
       { kind: 'blocked', reason: COMMAND_IN_FLIGHT_REASON },
       ready,
@@ -402,7 +403,7 @@ describe('buildRoomActionZone', () => {
       playerActions: {
         message: null,
         progress: null,
-        actions: [player('a', { standing: 'awaited', state: { kind: 'blocked', reason: ' ' } })],
+        actions: [player('a', { standing: 'awaited', press: { kind: 'blocked', reason: ' ' } })],
         group: null,
       },
     });
@@ -435,7 +436,7 @@ describe('buildRoomActionZone', () => {
         testID: 'last-night-button',
         confirmation: { title: '查看昨夜信息？' },
         hasSettledRecord,
-        onPress: press,
+        press: { kind: 'open', onPress: press },
       });
 
     function lookupsOf(zoneInput: RoomActionZoneInput) {
@@ -494,7 +495,6 @@ describe('buildRoomActionZone', () => {
               {
                 key: 'card',
                 audience: 'participant',
-                isSubmitting: false,
                 standing: 'available',
                 cellLabel: '查看词卡',
                 cellDetail: '12号',
@@ -541,7 +541,7 @@ describe('buildRoomActionZone', () => {
         {
           id: 'player:review',
           slot: 'review',
-          state: { kind: 'blocked', reason: '房主尚未向你开放复盘' },
+          press: { kind: 'blocked', reason: '房主尚未向你开放复盘' },
           opensDialog: true,
         },
       ]);

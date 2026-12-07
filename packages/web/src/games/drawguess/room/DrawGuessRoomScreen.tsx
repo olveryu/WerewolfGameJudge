@@ -34,6 +34,7 @@ import { confirmAction } from '@/features/room/confirm';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { presentRoomCommandFailure } from '@/features/room/link/presentRoomCommandFailure';
 import { isSuccessfulRoomCommand } from '@/features/room/link/roomCommandResult';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { buildGuideAction } from '@/features/room/model/roomGuideAction';
 import { buildEndedWaitingMessage } from '@/features/room/model/RoomPlayerActions';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
@@ -233,9 +234,11 @@ function DrawGuessStage({ screen }: { readonly screen: DrawGuessRoomScreenState 
   return <div className="drawguess-stage">{view}</div>;
 }
 
-/** Host rescue: re-run this phase's settle; overdue detection lives in the shared hook. */
-function retryDrawGuessSettle(screen: DrawGuessRoomScreenState): void {
-  void screen.submit('重新推进', { type: 'drawguess.phase.retrySettle' }, { actionKey: null });
+const DRAWGUESS_RETRY_SETTLE_ACTION_KEY = 'drawguess-retry-settle';
+
+/** One action key per offered word, so the chosen word is busy and the others are held. */
+function drawGuessWordChoiceActionKey(index: number): string {
+  return `drawguess-word-choice-${index}`;
 }
 
 /** Overdue notice and host retry; turn and countdown live in the room information bar. */
@@ -245,8 +248,10 @@ function DrawGuessSettleRescue({ screen }: { readonly screen: DrawGuessRoomScree
       remainingSeconds={screen.remainingSeconds}
       isOverdue={screen.isOverdue}
       isHost={screen.isHost}
-      isRetrying={screen.isSubmitting}
-      onRetry={() => retryDrawGuessSettle(screen)}
+      // Host rescue: re-run this phase's settle; overdue detection lives in the shared hook.
+      retryKey={commandSubmitKey(DRAWGUESS_RETRY_SETTLE_ACTION_KEY, '重新推进', (actionKey) =>
+        screen.submit('重新推进', { type: 'drawguess.phase.retrySettle' }, { actionKey }),
+      )}
       waitingLabel="等待推进…"
     />
   );
@@ -287,18 +292,19 @@ function DrawGuessWordSelectView({
   const isDrawer = viewModel.drawerSeat !== null && effectiveSeat === viewModel.drawerSeat;
   const drawerName = findDisplayName(viewModel, viewModel.drawerSeat) ?? '画手';
   // Choosing is the drawer's seat action: a host driving a bot drawer sends it with that seat.
-  const choose = (word: string): void => {
-    void submit(
-      '选择题目',
-      {
-        type: 'drawguess.word.choose',
-        word,
-        phaseRevision: state.phaseRevision,
-        turnIndex: state.turnIndex,
-      },
-      { controlledSeat, actionKey: null },
+  const chooseKey = (word: string, index: number) =>
+    commandSubmitKey(drawGuessWordChoiceActionKey(index), '选择题目', (actionKey) =>
+      submit(
+        '选择题目',
+        {
+          type: 'drawguess.word.choose',
+          word,
+          phaseRevision: state.phaseRevision,
+          turnIndex: state.turnIndex,
+        },
+        { controlledSeat, actionKey },
+      ),
     );
-  };
   return (
     <DrawGuessStageColumn header={<DrawGuessSettleRescue screen={screen} />}>
       {isDrawer ? (
@@ -315,7 +321,7 @@ function DrawGuessWordSelectView({
                 variant="soft"
                 size="lg"
                 data-testid={TESTIDS.drawGuessWordChoice(index)}
-                onClick={() => choose(word)}
+                submit={chooseKey(word, index)}
               >
                 {word}
               </Button>
@@ -410,7 +416,6 @@ function DrawGuessDrawingView({
             reactionsBySeat={viewModel.reactionsBySeat}
             effectiveSeat={effectiveSeat}
             controlledSeat={controlledSeat}
-            isSubmitting={screen.isSubmitting}
             phaseRevision={state.phaseRevision}
             turnIndex={state.turnIndex}
             submit={screen.submit}
@@ -701,7 +706,6 @@ function DrawGuessRoundEndView({
         reactionsBySeat={viewModel.reactionsBySeat}
         effectiveSeat={effectiveSeat}
         controlledSeat={controlledSeat}
-        isSubmitting={screen.isSubmitting}
         phaseRevision={state.phaseRevision}
         turnIndex={state.turnIndex}
         submit={screen.submit}

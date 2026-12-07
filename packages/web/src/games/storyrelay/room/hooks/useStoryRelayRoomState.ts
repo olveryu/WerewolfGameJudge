@@ -57,7 +57,6 @@ export interface StoryRelayRoomScreenState {
   readonly isHost: boolean;
   /** 平台单飞提交：座位动作由调用点显式传 `{ controlledSeat }`，房主命令不传。 */
   readonly submit: ReadyRoomSession<StoryRelayState, StoryRelayCommand>['submit'];
-  readonly isSubmitting: boolean;
   /** 本局复盘的对话框 / 导出舞台，挂在房间的 gameOverlays。 */
   readonly reviewOverlay: ReactNode;
   /** 在某一篇故事所在页打开本局复盘（回看「分享本篇故事」）。 */
@@ -73,8 +72,10 @@ export function useStoryRelayRoomState(
   },
 ): StoryRelayRoomScreenState {
   const { session, room, entryController } = props;
-  const { user, state, revision, submit, isSubmitting, pendingActionKey, submitOperation } =
-    useReadyRoomSession(session, getStoryRelayRoomCommandFailureMessage);
+  const { user, state, revision, submit, commands, submitOperation } = useReadyRoomSession(
+    session,
+    getStoryRelayRoomCommandFailureMessage,
+  );
   const isHost = state.hostUserId === user.id;
   const mySeat = getStoryRelayUserSeat(state, user.id);
   const viewer: RoomViewer = { userId: user.id, isHost, seat: mySeat };
@@ -100,6 +101,7 @@ export function useStoryRelayRoomState(
     session,
     user,
     submitOperation,
+    commands,
     isSetup: isLobby,
     isHost,
     mySeat,
@@ -136,14 +138,12 @@ export function useStoryRelayRoomState(
     createStoryRelayHostManagement({
       state,
       capabilities,
-      isSubmitting,
       submit,
     });
 
   const shellModel: RoomShellModel = createStoryRelayRoomShellModel({
-    isSubmitting,
-    pendingActionKey,
     roomCode: room.roomCode,
+    commands,
     viewer,
     capabilities,
     onBack: () => entryController.requestExit(capabilities.shouldConfirmExit),
@@ -156,7 +156,7 @@ export function useStoryRelayRoomState(
     state,
     revision,
     controlledSeat,
-    seatsVisuallyDisabled: isSubmitting || seatController.isSubmitting,
+    seatsVisuallyDisabled: false,
     onSeatPress,
     onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
     seatController,
@@ -185,7 +185,6 @@ export function useStoryRelayRoomState(
     controlledSeat,
     isHost,
     submit,
-    isSubmitting,
     reviewOverlay: review.overlay,
     openReview: review.open,
   };

@@ -21,8 +21,8 @@ vi.mock('@/contexts/AuthContext', () => ({
 }));
 vi.mock('@/features/gacha/queries/useGachaQuery', () => ({ useGachaStatusQuery: vi.fn() }));
 vi.mock('@/features/gacha/queries/gachaMutations', () => ({
-  useOpenPackMutation: () => ({ mutate: openPack, isPending: false }),
-  useReplayLegacyDrawMutation: () => ({ mutate: replayLegacyDraw, isPending: false }),
+  useOpenPackMutation: () => ({ mutateAsync: openPack }),
+  useReplayLegacyDrawMutation: () => ({ mutateAsync: replayLegacyDraw }),
   usePendingGachaOperation: () => ({
     pendingOperation: pending.operation,
     confirmRecovery: () => true,
@@ -42,7 +42,7 @@ const { openPack, replayLegacyDraw, pending } = vi.hoisted(() => {
   const pendingSlot: { operation: PendingGachaOperation | null } = { operation: null };
   return { openPack: vi.fn(), replayLegacyDraw: vi.fn(), pending: pendingSlot };
 });
-const refetch = vi.fn();
+const refetch = vi.fn(() => Promise.resolve());
 const status = { normalPacks: 3, goldenPacks: 1, shards: 13, unlockedCount: 4 };
 const queryClient = new QueryClient();
 
@@ -72,6 +72,9 @@ function page() {
 beforeEach(() => {
   vi.clearAllMocks();
   pending.operation = null;
+  requests.length = 0;
+  openPack.mockImplementation(deferredRequest);
+  replayLegacyDraw.mockImplementation(deferredRequest);
   // jsdom has no Web Animations or pointer capture: each animation finishes at once.
   Element.prototype.setPointerCapture = vi.fn();
   Element.prototype.releasePointerCapture = vi.fn();
@@ -110,13 +113,25 @@ function opened(packId: string, normalPacks: number): GachaOpenResponse {
   };
 }
 
-type MutateOptions<T> = { onSuccess: (value: T) => void; onError: (error: Error) => void };
+interface Deferred {
+  readonly resolve: (value: unknown) => void;
+  readonly reject: (error: Error) => void;
+}
 
-/** The callbacks the page passed with its `call`-th (0-based) mutate. */
-function callbacksOf<T>(mutate: typeof openPack, call: number): MutateOptions<T> {
-  const options = mutate.mock.calls[call]?.[1] as MutateOptions<T> | undefined;
-  if (options === undefined) throw new Error(`mutate call ${call} was not made`);
-  return options;
+/** Every mutateAsync the page made, in order, still waiting to be settled by the test. */
+const requests: Deferred[] = [];
+
+function deferredRequest(): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    requests.push({ resolve, reject });
+  });
+}
+
+/** The `call`-th (0-based) request the page made. */
+function request(call: number): Deferred {
+  const made = requests[call];
+  if (made === undefined) throw new Error(`request ${call} was not made`);
+  return made;
 }
 
 async function tearAndLand() {
@@ -178,23 +193,52 @@ describe('GachaPage query states', () => {
 
     await userEvent.click(screen.getByRole('button', { name: '开 1 包' }));
     expect(openPack).toHaveBeenCalledTimes(1);
-    expect(openPack).toHaveBeenCalledWith('normal', expect.anything());
+    expect(openPack).toHaveBeenCalledWith('normal');
+  });
+
+  it('keeps the pressed key busy and the other page keys held while its request runs', async () => {
+    setQuery(status, true);
+    render(page());
+
+    await userEvent.click(screen.getByRole('button', { name: '开 1 包' }));
+    const pressed = screen.getByRole('button', { name: '开 1 包', hidden: true });
+    expect(pressed).toHaveAttribute('aria-busy', 'true');
+    expect(pressed).toHaveAttribute('aria-disabled', 'true');
+    expect(pressed).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: '连开 3 包', hidden: true })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '重新读取', hidden: true })).toBeDisabled();
+    for (const tab of screen.getAllByRole('tab', { hidden: true })) expect(tab).toBeDisabled();
+
+    await act(async () => request(0).reject(new Error('rejected')));
+    for (const tab of screen.getAllByRole('tab', { hidden: true })) expect(tab).toBeEnabled();
   });
 });
 
 describe('GachaPage pack runs', () => {
+  it('keeps the pool tabs held while a pack is being opened, after its request has ended', async () => {
+    setQuery(status, true);
+    render(page());
+
+    await userEvent.click(screen.getByRole('button', { name: '开 1 包' }));
+    await act(async () => request(0).resolve(opened('pack-1', 2)));
+
+    expect(await screen.findByTestId(TESTIDS.gachaPackReveal)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '重新读取', hidden: true })).toBeEnabled();
+    for (const tab of screen.getAllByRole('tab', { hidden: true })) expect(tab).toBeDisabled();
+  });
+
   it('requests the next pack only when 下一包 is pressed', async () => {
     setQuery(status, false);
     render(page());
 
     await userEvent.click(screen.getByRole('button', { name: '连开 3 包' }));
     expect(openPack).toHaveBeenCalledTimes(1);
-    act(() => callbacksOf<GachaOpenResponse>(openPack, 0).onSuccess(opened('pack-1', 2)));
+    await act(async () => request(0).resolve(opened('pack-1', 2)));
     await tearAndLand();
 
     await userEvent.click(await screen.findByRole('button', { name: '下一包 · 剩 2' }));
     expect(openPack).toHaveBeenCalledTimes(2);
-    expect(openPack).toHaveBeenLastCalledWith('normal', expect.anything());
+    expect(openPack).toHaveBeenLastCalledWith('normal');
   });
 
   it('ends the run with the packs already opened when a later request fails', async () => {
@@ -202,10 +246,10 @@ describe('GachaPage pack runs', () => {
     render(page());
 
     await userEvent.click(screen.getByRole('button', { name: '连开 3 包' }));
-    act(() => callbacksOf<GachaOpenResponse>(openPack, 0).onSuccess(opened('pack-1', 2)));
+    await act(async () => request(0).resolve(opened('pack-1', 2)));
     await tearAndLand();
     await userEvent.click(await screen.findByRole('button', { name: '下一包 · 剩 2' }));
-    act(() => callbacksOf<GachaOpenResponse>(openPack, 1).onError(new Error('network down')));
+    await act(async () => request(1).reject(new Error('network down')));
 
     expect(toast.error).toHaveBeenCalledTimes(1);
     expect(await screen.findByRole('button', { name: '查看刚才的卡包' })).toBeInTheDocument();
@@ -225,8 +269,8 @@ describe('GachaPage pack runs', () => {
 
     await userEvent.click(screen.getByRole('button', { name: '恢复待确认操作' }));
     expect(replayLegacyDraw).toHaveBeenCalledTimes(1);
-    act(() =>
-      callbacksOf<unknown>(replayLegacyDraw, 0).onSuccess({
+    await act(async () =>
+      request(0).resolve({
         kind: 'replayed',
         response: {
           results: Array.from({ length: 10 }, card),
@@ -251,7 +295,7 @@ describe('GachaPage pack runs', () => {
     render(page());
 
     await userEvent.click(screen.getByRole('button', { name: '恢复待确认操作' }));
-    act(() => callbacksOf<unknown>(replayLegacyDraw, 0).onSuccess({ kind: 'expired' }));
+    await act(async () => request(0).resolve({ kind: 'expired' }));
 
     expect(toast.info).toHaveBeenCalledWith('上次的抽奖没有完成，券已经换成卡包');
     expect(screen.queryByTestId(TESTIDS.gachaPackSummary)).toBeNull();

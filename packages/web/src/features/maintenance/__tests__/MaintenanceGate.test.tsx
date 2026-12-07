@@ -99,6 +99,31 @@ describe('maintenance startup boundary', () => {
     expect(await screen.findByText('游戏内容')).toBeInTheDocument();
   });
 
+  it('keeps 检查是否恢复 busy, focused and swallowing presses while its check runs', async () => {
+    let resolveStatus: ((value: typeof configuration) => void) | undefined;
+    vi.mocked(fetchMaintenance)
+      .mockResolvedValueOnce(configuration)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveStatus = resolve;
+          }),
+      );
+    mountGate();
+    const check = await screen.findByRole('button', { name: '检查是否恢复' });
+    check.focus();
+    fireEvent.click(check);
+    await waitFor(() => expect(check).toHaveAttribute('aria-busy', 'true'));
+    expect(check).toHaveAttribute('aria-disabled', 'true');
+    expect(check).not.toBeDisabled();
+    expect(check).toHaveFocus();
+    expect(check).toHaveTextContent('正在检查…');
+    fireEvent.click(check);
+    expect(fetchMaintenance).toHaveBeenCalledTimes(2);
+    await act(async () => resolveStatus?.({ ...configuration, enabled: false }));
+    expect(await screen.findByText('游戏内容')).toBeInTheDocument();
+  });
+
   it('keeps unsent input mounted after a background failure and retries automatically', async () => {
     vi.useFakeTimers();
     vi.mocked(fetchMaintenance)

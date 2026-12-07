@@ -160,7 +160,6 @@ function controlsFor(state: UndercoverState, viewerSeat: number | null): Underco
     state.round !== null &&
     !state.round.confirmedSeats.includes(viewerSeat);
   return {
-    isSubmitting: false,
     controlledSeat: null,
     card: null,
     entrance: 'review',
@@ -168,12 +167,16 @@ function controlsFor(state: UndercoverState, viewerSeat: number | null): Underco
     shouldConfirm,
     openCard: vi.fn(),
     closeCard: vi.fn(),
-    confirmCard: vi.fn(),
+    acknowledgeKey: { onClick: vi.fn() },
     markAllBotsViewed: vi.fn(),
     begin: vi.fn(),
     isSelecting: false,
     selectedSeat: null,
-    reveal: vi.fn(),
+    revealKey: {
+      key: 'undercover-reveal',
+      label: '揭晓并出局',
+      action: vi.fn(async () => undefined),
+    },
     selectSeat: vi.fn(),
     cancelRevelation: vi.fn(),
     start: vi.fn(),
@@ -200,8 +203,6 @@ function bottomMessage(state: UndercoverState, audience: RoomViewerAudience): st
       gameType: 'undercover',
       phase: state.phase,
       step: null,
-      isSubmitting: false,
-      pendingActionKey: null,
       playerActions,
       hostManagement: null,
     },

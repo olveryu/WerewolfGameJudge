@@ -15,13 +15,7 @@ import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 
 type ZoneShellModel = Pick<
   RoomShellModel,
-  | 'gameType'
-  | 'phase'
-  | 'step'
-  | 'isSubmitting'
-  | 'pendingActionKey'
-  | 'playerActions'
-  | 'hostManagement'
+  'gameType' | 'phase' | 'step' | 'playerActions' | 'hostManagement'
 >;
 
 /** The zone the shell would show for `model` with no interaction in progress. */
@@ -31,8 +25,6 @@ function projectRoomActionZone(model: ZoneShellModel): RoomActionZoneModel {
     phase: model.phase,
     stepId: model.step,
     isHidden: false,
-    isSubmitting: model.isSubmitting,
-    pendingActionKey: model.pendingActionKey,
     playerActions: model.playerActions,
     hostManagement: model.hostManagement,
     interaction: null,

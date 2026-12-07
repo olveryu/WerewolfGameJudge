@@ -9,6 +9,7 @@ import { RoomSeatBoard } from '@/features/room/components/RoomSeatBoard';
 import type { RoomSeatPlayer, RoomSeatViewModel } from '@/features/room/model/RoomSeatDataSource';
 import type { RoomSeatBoardModel } from '@/features/room/model/RoomShellModel';
 import { displaySettings } from '@/features/settings/displaySettings';
+import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { TESTIDS } from '@/testids';
 
 vi.mock('@/features/room/components/RoomSeatScene', () => ({
@@ -52,13 +53,28 @@ function board(seats: readonly RoomSeatViewModel[]): RoomSeatBoardModel {
 }
 
 function renderBoard(seats: readonly RoomSeatViewModel[]) {
-  return render(<RoomSeatBoard model={board(seats)} header={null} footer={null} />);
+  return render(<RoomSeatBoard model={board(seats)} header={null} footer={null} />, {
+    wrapper: keyGroupWrapper(),
+  });
 }
 
 describe('RoomSeatBoard scene layer', () => {
   beforeEach(() => {
     localStorage.clear();
     displaySettings.setSeatDecorationsEnabled(true);
+  });
+
+  it('dims the board while a command of the room runs', () => {
+    const { container } = render(
+      <RoomSeatBoard model={board([seat(0, {})])} header={null} footer={null} />,
+      { wrapper: keyGroupWrapper({ inFlight: true, pendingKey: 'other-command' }) },
+    );
+    expect(container.querySelector('.seat-grid')).toHaveAttribute('data-disabled', 'true');
+  });
+
+  it('leaves the board lit while the room is idle', () => {
+    const { container } = renderBoard([seat(0, {})]);
+    expect(container.querySelector('.seat-grid')).toHaveAttribute('data-disabled', 'false');
   });
 
   it('stays unloaded when no seated player has a resident decoration', () => {
@@ -130,6 +146,7 @@ describe('RoomSeatBoard scene layer', () => {
         header={null}
         footer={null}
       />,
+      { wrapper: keyGroupWrapper() },
     );
 
     const button = getByTestId(TESTIDS.seatTilePressable(0));
@@ -166,6 +183,7 @@ describe('RoomSeatBoard scene layer', () => {
         header={null}
         footer={null}
       />,
+      { wrapper: keyGroupWrapper() },
     );
 
     const button = screen.getByTestId(TESTIDS.seatTilePressable(0));

@@ -1,5 +1,5 @@
 import { AUDIO_PLAYBACK_LOCK_REASON } from '@/features/room/model/audioPlaybackLock';
-import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
+import { COMMAND_IN_FLIGHT_REASON, type RoomPlayerAction } from '@/features/room/model/RoomAction';
 import { buildReviewBottomButton } from '@/features/room/review/roomReviewActions';
 import {
   createSheriffElectionPlayerActions,
@@ -7,6 +7,12 @@ import {
 } from '@/games/werewolf/room/day/sheriffElectionPlayerActions';
 import type { SheriffElectionViewModel } from '@/games/werewolf/room/day/sheriffElectionViewModel';
 import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
+import {
+  assertRoomKeyKind,
+  pressRoomKey,
+  readyRoomKeyPress,
+  roomKeyState,
+} from '@/test-utils/keyGroup';
 import { TESTIDS } from '@/testids';
 
 const BASE_VIEW: SheriffElectionViewModel = {
@@ -35,11 +41,11 @@ function createElection(
   return {
     view: { ...BASE_VIEW, ...view },
     remainingSeconds: null,
-    pendingAction: null,
     register: vi.fn(async () => undefined),
     cancelRegistration: vi.fn(async () => undefined),
     withdraw: vi.fn(async () => undefined),
     vote: vi.fn(async () => undefined),
+    voteKey: () => ({ key: 'sheriff-vote', label: '投票', action: vi.fn(async () => undefined) }),
     advance: vi.fn(async () => undefined),
     endBySelfDestruct: vi.fn(() => Promise.resolve()),
     ...overrides,
@@ -54,7 +60,7 @@ const ROOM_TOOLS: readonly RoomPlayerAction[] = [
     icon: 'eye-outline',
     category: 'resource',
     standing: 'available',
-    state: { kind: 'ready', onPress: vi.fn() },
+    press: { kind: 'open', onPress: vi.fn() },
   },
   // A Day personal view (蒙面人「查看负伤状态」) as createWerewolfStepActionList builds it.
   {
@@ -64,16 +70,14 @@ const ROOM_TOOLS: readonly RoomPlayerAction[] = [
     icon: 'eye-outline',
     category: 'player',
     standing: 'emphasized',
-    state: { kind: 'ready', onPress: vi.fn() },
+    press: { kind: 'open', onPress: vi.fn() },
   },
 ];
 
 describe('createSheriffElectionPlayerActions', () => {
   it('projects the identity action as a labelled icon tool', () => {
     const identityAction = ROOM_TOOLS[0];
-    if (identityAction?.state.kind !== 'ready') {
-      throw new Error('Expected executable source identity action');
-    }
+    assertRoomKeyKind(identityAction, 'ready');
     const dock = createSheriffElectionPlayerActions({
       election: createElection({ canRegister: true }),
       roomTools: ROOM_TOOLS,
@@ -86,14 +90,12 @@ describe('createSheriffElectionPlayerActions', () => {
     expect(identity).toMatchObject({
       key: 'viewRole',
       label: '查看身份',
-      state: { kind: 'ready' },
+      press: { kind: 'open' },
     });
     expect(identity).toHaveProperty('icon', 'eye-outline');
-    if (identity?.state.kind !== 'ready') {
-      throw new Error('Expected executable identity action');
-    }
-    identity.state.onPress();
-    expect(identityAction.state.onPress).toHaveBeenCalledTimes(1);
+    assertRoomKeyKind(identity, 'ready');
+    pressRoomKey(identity);
+    expect(readyRoomKeyPress(identityAction)).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the personal action without projecting the host advance command', () => {
@@ -122,11 +124,11 @@ describe('createSheriffElectionPlayerActions', () => {
       'personalDaytimeView:maskedMan',
       'sheriff-details',
     ]);
-    if (personalAction?.state.kind !== 'ready')
-      throw new Error('Expected executable personal sheriff action');
+    assertRoomKeyKind(personalAction, 'ready');
     expect(personalAction.confirmation).toEqual({ title: '报名上警？' });
-    personalAction.state.onPress();
+    pressRoomKey(personalAction);
     expect(election.register).toHaveBeenCalledTimes(1);
+    expect(election.register).toHaveBeenCalledWith('sheriff-register');
     expect(election.advance).not.toHaveBeenCalled();
   });
 
@@ -145,9 +147,9 @@ describe('createSheriffElectionPlayerActions', () => {
         openVote: vi.fn(),
       });
       const personalAction = dock.actions.find((entry) => entry.key.startsWith('sheriff-'));
-      if (personalAction?.state.kind !== 'ready') throw new Error('Missing action');
+      assertRoomKeyKind(personalAction, 'ready');
       expect(personalAction.confirmation).toEqual(expected);
-      personalAction.state.onPress();
+      pressRoomKey(personalAction);
       expect(election[action]).toHaveBeenCalledOnce();
     },
   );
@@ -197,13 +199,10 @@ describe('createSheriffElectionPlayerActions', () => {
   });
 
   it('does not mix Host advancement progress into the personal dock', () => {
-    const election = createElection(
-      {
-        canAdvance: true,
-        advanceLabel: '结束报名',
-      },
-      { pendingAction: { kind: 'advance' } },
-    );
+    const election = createElection({
+      canAdvance: true,
+      advanceLabel: '结束报名',
+    });
     const dock = createSheriffElectionPlayerActions({
       election,
       roomTools: ROOM_TOOLS,
@@ -278,8 +277,8 @@ describe('createSheriffElectionPlayerActions', () => {
       standing: 'awaited',
       opensDialog: true,
     });
-    if (voteAction?.state.kind !== 'ready') throw new Error('Expected an enabled vote action');
-    voteAction.state.onPress();
+    assertRoomKeyKind(voteAction, 'ready');
+    pressRoomKey(voteAction);
     expect(openVote).toHaveBeenCalledTimes(1);
     expect(openDetails).not.toHaveBeenCalled();
     expect(election.vote).not.toHaveBeenCalled();
@@ -323,13 +322,11 @@ describe('createSheriffElectionPlayerActions', () => {
     expect(review).toMatchObject({
       key: 'review',
       label: '本局复盘',
-      state: { kind: 'ready' },
+      press: { kind: 'open' },
       testID: TESTIDS.roomReviewOpenButton,
     });
-    if (review?.state.kind !== 'ready') {
-      throw new Error('Expected executable review action');
-    }
-    review.state.onPress();
+    assertRoomKeyKind(review, 'ready');
+    pressRoomKey(review);
     expect(openNightReview).toHaveBeenCalledTimes(1);
   });
 
@@ -360,7 +357,7 @@ describe('createSheriffElectionPlayerActions', () => {
       slot: expect.objectContaining({ kind: 'review' }) as unknown,
       testID: TESTIDS.roomReviewOpenButton,
       opensDialog: true,
-      state: { kind: 'blocked', reason: '房主尚未向你开放复盘' },
+      press: { kind: 'blocked', reason: '房主尚未向你开放复盘' },
     });
   });
 
@@ -396,9 +393,9 @@ describe('createSheriffElectionPlayerActions', () => {
     expect(action).toMatchObject({
       key: 'sheriff-register',
       label: '报名上警',
-      state: { kind: 'blocked', reason: AUDIO_PLAYBACK_LOCK_REASON },
+      press: { kind: 'blocked', reason: AUDIO_PLAYBACK_LOCK_REASON },
     });
-    expect(action?.state).not.toHaveProperty('onPress');
+    expect(roomKeyState(action)).not.toHaveProperty('onPress');
     expect(election.register).not.toHaveBeenCalled();
   });
 
@@ -415,9 +412,9 @@ describe('createSheriffElectionPlayerActions', () => {
     );
     expect(cancel).toMatchObject({
       key: 'sheriff-cancel-registration',
-      state: { kind: 'blocked', reason: AUDIO_PLAYBACK_LOCK_REASON },
+      press: { kind: 'blocked', reason: AUDIO_PLAYBACK_LOCK_REASON },
     });
-    expect(cancel?.state).not.toHaveProperty('onPress');
+    expect(roomKeyState(cancel)).not.toHaveProperty('onPress');
 
     const withdrawDock = createSheriffElectionPlayerActions({
       election: createElection({ canWithdraw: true }),
@@ -429,9 +426,9 @@ describe('createSheriffElectionPlayerActions', () => {
     const withdraw = withdrawDock.actions.find((action) => action.key === 'sheriff-withdraw');
     expect(withdraw).toMatchObject({
       key: 'sheriff-withdraw',
-      state: { kind: 'blocked', reason: AUDIO_PLAYBACK_LOCK_REASON },
+      press: { kind: 'blocked', reason: AUDIO_PLAYBACK_LOCK_REASON },
     });
-    expect(withdraw?.state).not.toHaveProperty('onPress');
+    expect(roomKeyState(withdraw)).not.toHaveProperty('onPress');
   });
 
   it('locks the vote command while narration audio plays', () => {
@@ -453,15 +450,15 @@ describe('createSheriffElectionPlayerActions', () => {
     const vote = dock.actions.find((action) => action.key === 'sheriff-open-vote');
     expect(vote).toMatchObject({
       key: 'sheriff-open-vote',
-      state: { kind: 'blocked', reason: AUDIO_PLAYBACK_LOCK_REASON },
+      press: { kind: 'blocked', reason: AUDIO_PLAYBACK_LOCK_REASON },
     });
-    expect(vote?.state).not.toHaveProperty('onPress');
+    expect(roomKeyState(vote)).not.toHaveProperty('onPress');
     expect(openVote).not.toHaveBeenCalled();
     expect(openDetails).not.toHaveBeenCalled();
   });
 
-  it('keeps the pending disabled form when a command is already in flight during audio', () => {
-    const election = createElection({ canRegister: true }, { pendingAction: { kind: 'register' } });
+  it('keeps the audio reason over the in-flight look when its command runs during audio', () => {
+    const election = createElection({ canRegister: true });
     const dock = createSheriffElectionPlayerActions({
       election,
       roomTools: ROOM_TOOLS,
@@ -471,11 +468,32 @@ describe('createSheriffElectionPlayerActions', () => {
     });
 
     const action = dock.actions.find((entry) => entry.key === 'sheriff-register');
-    expect(action).toMatchObject({
-      key: 'sheriff-register',
-      state: { kind: 'busy' },
+    // The game's own reason is what the key says; the group's flight never overrides it.
+    expect(roomKeyState(action, { inFlight: true, pendingKey: 'sheriff-register' })).toEqual({
+      kind: 'blocked',
+      reason: AUDIO_PLAYBACK_LOCK_REASON,
     });
-    expect(action?.state).not.toHaveProperty('onPress');
+  });
+
+  it('holds the election command while another room command is in flight', () => {
+    const election = createElection({ canRegister: true });
+    const dock = createSheriffElectionPlayerActions({
+      election,
+      roomTools: ROOM_TOOLS,
+      isAudioPlaying: false,
+      openDetails: vi.fn(),
+      openVote: vi.fn(),
+    });
+
+    expect(
+      roomKeyState(
+        dock.actions.find((entry) => entry.key === 'sheriff-register'),
+        { inFlight: true, pendingKey: 'restart' },
+      ),
+    ).toEqual({
+      kind: 'blocked',
+      reason: COMMAND_IN_FLIGHT_REASON,
+    });
   });
 
   it('keeps the read-only identity tool available while the command is audio-locked', () => {
@@ -489,7 +507,7 @@ describe('createSheriffElectionPlayerActions', () => {
           audience: 'participant',
           category: 'resource',
           standing: 'available',
-          state: { kind: 'ready', onPress: onViewRole },
+          press: { kind: 'open', onPress: onViewRole },
         },
       ],
       isAudioPlaying: true,
@@ -497,15 +515,13 @@ describe('createSheriffElectionPlayerActions', () => {
       openVote: vi.fn(),
     });
 
-    expect(dock.actions.find((action) => action.key === 'sheriff-register')?.state.kind).toBe(
-      'blocked',
-    );
+    expect(
+      roomKeyState(dock.actions.find((action) => action.key === 'sheriff-register'))?.kind,
+    ).toBe('blocked');
     const identity = dock.actions.find((action) => action.key === 'viewRole');
-    expect(identity?.state.kind).toBe('ready');
-    if (identity?.state.kind !== 'ready') {
-      throw new Error('Expected executable identity action');
-    }
-    identity.state.onPress();
+    expect(roomKeyState(identity)?.kind).toBe('ready');
+    assertRoomKeyKind(identity, 'ready');
+    pressRoomKey(identity);
     expect(onViewRole).toHaveBeenCalledTimes(1);
   });
 
@@ -528,8 +544,8 @@ describe('createSheriffElectionPlayerActions', () => {
       opensDialog: true,
       testID: TESTIDS.sheriffDetailsButton,
     });
-    if (details?.state.kind !== 'ready') throw new Error('Expected the details key to be ready');
-    details.state.onPress();
+    assertRoomKeyKind(details, 'ready');
+    pressRoomKey(details);
     expect(openDetails).toHaveBeenCalledTimes(1);
   });
 

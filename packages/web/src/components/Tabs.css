@@ -48,6 +48,12 @@
   }
 }
 
+/* A held tab (`TabList disabled`) reads as the key family's unavailable key. */
+.tab:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+
 .tab:focus-visible,
 .tab[data-focus-visible] {
   outline: var(--border-width-thick) solid var(--color-primary);
@@ -102,7 +108,7 @@
   box-shadow: var(--surface-button-shadow-light);
 }
 
-.tab-list[data-variant='segmented'] .tab:active {
+.tab-list[data-variant='segmented'] .tab:active:not(:disabled) {
   transform: translateY(var(--space-micro));
 }
 
@@ -176,7 +182,7 @@
 }
 
 @media (hover: hover) {
-  .tab-list[data-variant='segmented'] .tab:hover {
+  .tab-list[data-variant='segmented'] .tab:hover:not(:disabled) {
     transform: translateY(calc(-1 * var(--space-micro)));
   }
 }

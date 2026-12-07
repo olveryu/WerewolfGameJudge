@@ -41,10 +41,10 @@ import {
   allViewedConfirmBody,
   buildAssignRolesAction,
   buildClearSeatsAction,
+  buildCommandHostAction,
   buildFillBotsAction,
   buildMarkBotsViewedAction,
   buildMusicSettingsAction,
-  buildPendingAwareHostAction,
   buildResetToLobbyAction,
   buildRoomConfigAction,
   buildStartGameAction,
@@ -388,7 +388,6 @@ export interface AvalonBottomActionsInput {
   readonly viewer: RoomViewer;
   /** The seat the viewer acts as (own or taken-over bot); null for a spectator. */
   readonly effectiveSeat: number | null;
-  readonly isSubmitting: boolean;
   /** 机器人接管能力（房主）：决定「长按接管后投票」类引导文案。 */
   readonly canTakeOverBots: boolean;
   /** 投票/出牌结算倒计时剩余秒数（screen 的 tick 派生）；未武装为 null。 */
@@ -470,7 +469,6 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
   if (viewIdentityAction !== null) {
     secondary.push(
       buildViewIdentityButton(viewIdentityAction, {
-        isSubmitting: input.isSubmitting,
         key: 'viewRole',
         audience: 'participant',
         testID: TESTIDS.roomViewIdentityButton,
@@ -522,7 +520,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
       audience: 'participant',
       category: 'player',
       standing: 'available',
-      state: { kind: 'ready', onPress: input.onEarlyStrikePress },
+      press: { kind: 'open', onPress: input.onEarlyStrikePress },
       testID: TESTIDS.avalonEarlyStrike,
     });
   }
@@ -537,50 +535,26 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
       if (instruction.isLeader) {
         if (!preselected) {
           message = `请点击「预选队伍」。需要 ${instruction.requiredSize} 名队员，确认后全房可见`;
-          if (!input.isSubmitting) {
-            primary.push({
-              key: 'preselectTeam',
-              label: '预选队伍',
-              audience: 'participant',
-              category: 'player',
-              standing: 'awaited',
-              state: { kind: 'ready', onPress: input.onPreselectTeamPress },
-              testID: TESTIDS.avalonNominatePreselect,
-            });
-          } else {
-            primary.push({
-              key: 'preselectTeam',
-              label: '预选队伍',
-              audience: 'participant',
-              category: 'player',
-              standing: 'awaited',
-              state: { kind: 'busy' },
-              testID: TESTIDS.avalonNominatePreselect,
-            });
-          }
+          primary.push({
+            key: 'preselectTeam',
+            label: '预选队伍',
+            audience: 'participant',
+            category: 'player',
+            standing: 'awaited',
+            press: { kind: 'open', onPress: input.onPreselectTeamPress },
+            testID: TESTIDS.avalonNominatePreselect,
+          });
         } else {
           message = '请点击「最终队伍」。可调整预选的队伍';
-          if (!input.isSubmitting) {
-            primary.push({
-              key: 'proposeTeam',
-              label: '最终队伍',
-              audience: 'participant',
-              category: 'player',
-              standing: 'awaited',
-              state: { kind: 'ready', onPress: input.onProposeTeamPress },
-              testID: TESTIDS.avalonNominateSubmit,
-            });
-          } else {
-            primary.push({
-              key: 'proposeTeam',
-              label: '最终队伍',
-              audience: 'participant',
-              category: 'player',
-              standing: 'awaited',
-              state: { kind: 'busy' },
-              testID: TESTIDS.avalonNominateSubmit,
-            });
-          }
+          primary.push({
+            key: 'proposeTeam',
+            label: '最终队伍',
+            audience: 'participant',
+            category: 'player',
+            standing: 'awaited',
+            press: { kind: 'open', onPress: input.onProposeTeamPress },
+            testID: TESTIDS.avalonNominateSubmit,
+          });
         }
       } else {
         message = preselected
@@ -598,7 +572,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
           audience: 'participant',
           category: 'player',
           standing: instruction.myBallot === null ? 'awaited' : 'available',
-          state: { kind: 'ready', onPress: input.onOpenVotePress },
+          press: { kind: 'open', onPress: input.onOpenVotePress },
           testID: TESTIDS.avalonVoteOpen,
         });
       }
@@ -633,7 +607,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
           audience: 'participant',
           category: 'player',
           standing: instruction.myPlay === null ? 'awaited' : 'available',
-          state: { kind: 'ready', onPress: input.onOpenQuestPress },
+          press: { kind: 'open', onPress: input.onOpenQuestPress },
           testID: TESTIDS.avalonQuestOpen,
         });
       }
@@ -723,7 +697,6 @@ export interface AvalonRoomShellModelInput extends Omit<
   readonly onViewRolePress: () => void;
   readonly nightActions: readonly RoomPlayerAction[];
   readonly nightMessage: string | null;
-  readonly isSubmitting: boolean;
   readonly settleCountdownSeconds: number | null;
   readonly onOpenVotePress: () => void;
   readonly onOpenQuestPress: () => void;
@@ -742,7 +715,6 @@ export interface AvalonHostManagementInput {
     RoomCapabilities,
     'canConfigureGame' | 'canFillBots' | 'canClearSeats' | 'canShareRoom'
   >;
-  readonly isSubmitting: boolean;
   readonly controlledSeat: number | null;
   readonly releaseBot: () => void;
   readonly onMusicSettings: () => void;
@@ -769,19 +741,16 @@ function buildAvalonRestartAction(input: AvalonHostManagementInput): RoomHostAct
       tone: 'danger',
       confirmLabel: '重新开始',
     },
-    onPress: async () => {
-      await input.submit(
+    submit: (actionKey) =>
+      input.submit(
         '重新开始',
         {
           type: 'avalon.game.restart',
           gameSequence: state.gameSequence,
           wasEnded: state.phase.kind === 'ended',
         },
-        { actionKey: HOST_ACTION_KEYS.restart },
-      );
-    },
-    isEnabled: !input.isSubmitting,
-    isLoading: input.isSubmitting,
+        { actionKey },
+      ),
   });
 }
 
@@ -799,15 +768,12 @@ function createAvalonHostTools(input: AvalonHostManagementInput): RoomHostAction
     actions.push(
       buildMarkBotsViewedAction({
         viewedNoun: '身份',
-        onPress: () => {
-          void input.submit(
+        submit: (actionKey) =>
+          input.submit(
             '标记机器人已查看',
             { type: 'avalon.bots.markAllBotsViewed' },
-            { actionKey: HOST_ACTION_KEYS.markBotsViewed },
-          );
-        },
-        isEnabled: !input.isSubmitting,
-        isLoading: input.isSubmitting,
+            { actionKey },
+          ),
       }),
     );
   const nightStep = state.phase.kind === 'night' ? state.phase.steps.current?.stepId : undefined;
@@ -818,7 +784,7 @@ function createAvalonHostTools(input: AvalonHostManagementInput): RoomHostAction
     )
   )
     actions.push(
-      buildPendingAwareHostAction(
+      buildCommandHostAction(
         {
           confirmation: { title: '标记机器人已确认？', body: '将为本阶段的机器人确认信息。' },
           key: 'mark-bots-confirmed',
@@ -827,16 +793,12 @@ function createAvalonHostTools(input: AvalonHostManagementInput): RoomHostAction
           category: 'host',
           testID: TESTIDS.roomMarkBotsConfirmedButton,
         },
-        input.isSubmitting,
-        () => {
-          void input.submit(
+        (actionKey) =>
+          input.submit(
             '标记机器人已确认',
-            {
-              type: 'avalon.bots.markAllBotsGroupConfirmed',
-            },
-            { actionKey: 'mark-bots-confirmed' },
-          );
-        },
+            { type: 'avalon.bots.markAllBotsGroupConfirmed' },
+            { actionKey },
+          ),
       ),
     );
   return [...actions, buildAvalonRestartAction(input)];
@@ -870,30 +832,25 @@ export function createAvalonHostManagement(
   if (capabilities.canConfigureGame.isAllowed)
     roomActions.push(buildRoomConfigAction({ onPress: capabilities.canConfigureGame.execute }));
   if (capabilities.canFillBots.isAllowed)
-    roomActions.push(buildFillBotsAction({ onPress: capabilities.canFillBots.execute }));
+    roomActions.push(buildFillBotsAction({ submit: capabilities.canFillBots.execute }));
   if (capabilities.canClearSeats.isAllowed)
-    roomActions.push(buildClearSeatsAction({ onPress: capabilities.canClearSeats.execute }));
+    roomActions.push(buildClearSeatsAction({ submit: capabilities.canClearSeats.execute }));
   if (state.phase.kind === 'lobby') {
     const occupiedSeatCount = getAvalonOccupiedSeatCount(state);
     const canStart = occupiedSeatCount === state.config.numberOfPlayers;
     const startDisabledReason = canStart
       ? null
       : seatShortageReason(state.config.numberOfPlayers, occupiedSeatCount);
-    const submitAssign = () =>
-      void submit(
-        '分配角色',
-        { type: 'avalon.roles.assign' },
-        { actionKey: HOST_ACTION_KEYS.assignRoles },
-      );
+    const submitAssign = (actionKey: string) =>
+      submit('分配角色', { type: 'avalon.roles.assign' }, { actionKey });
     const assignAction = buildAssignRolesAction({
       confirmation: {
         title: HOST_FLOW_CONFIRM.assignTitle,
         body: '所有座位已满，将洗牌并分配角色',
       },
-      onPress: submitAssign,
-      isEnabled: !input.isSubmitting && canStart,
+      submit: submitAssign,
+      isEnabled: canStart,
       disabledReason: startDisabledReason,
-      isLoading: input.isSubmitting,
     });
     return applyLock({
       task: hostActionTask(HOST_ACTION_KEYS.assignRoles),
@@ -908,24 +865,18 @@ export function createAvalonHostManagement(
     const progress = projectViewingProgress(participants, state.roleViewedSeats);
     const beginGate = createViewingBeginGate({
       ...progress,
-      submitting: input.isSubmitting,
       notViewedCopy: viewedProgressReason(progress.viewedCount, progress.totalSeats, '身份'),
     });
-    const submitBegin = () =>
-      void submit(
-        '开始游戏',
-        { type: 'avalon.game.begin' },
-        { actionKey: HOST_ACTION_KEYS.startGame },
-      );
+    const submitBegin = (actionKey: string) =>
+      submit('开始游戏', { type: 'avalon.game.begin' }, { actionKey });
     const beginAction = buildStartGameAction({
       confirmation: {
         title: HOST_FLOW_CONFIRM.startTitle,
         body: allViewedConfirmBody('身份', '开始后将进入夜晚阶段'),
       },
-      onPress: submitBegin,
+      submit: submitBegin,
       isEnabled: beginGate.isEnabled,
       disabledReason: beginGate.disabledReason,
-      isLoading: input.isSubmitting,
     });
     const hostSeat = getAvalonUserSeat(state, state.hostUserId);
     // The task is the start; until every seat viewed it is blocked by
@@ -986,7 +937,6 @@ export function createAvalonRoomShellModel(input: AvalonRoomShellModelInput): Ro
       isLobby: input.isLobby,
       viewer: input.viewer,
       effectiveSeat: input.effectiveSeat,
-      isSubmitting: input.isSubmitting,
       canTakeOverBots: input.capabilities.canTakeOverBots.isAllowed,
       settleCountdownSeconds: input.settleCountdownSeconds,
       onViewRolePress: input.onViewRolePress,

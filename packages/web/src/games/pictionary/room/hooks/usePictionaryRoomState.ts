@@ -24,7 +24,6 @@ import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { createControlledSeatModel } from '@/features/room/model/createControlledSeatModel';
 import { createRoomProfileCardModel } from '@/features/room/model/createRoomProfileCardModel';
 import { createRoomSeatConfirmationModel } from '@/features/room/model/createRoomSeatConfirmationModel';
-import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import type { RoomStageHudModel } from '@/features/room/model/RoomStage';
@@ -77,7 +76,6 @@ export interface PictionaryRoomScreenState {
   readonly session: PictionaryRoomSession;
   /** 平台单飞漏斗：阶段组件的玩家 / 房主命令都经此发出。 */
   readonly submit: ReadyRoomSession<PictionaryState, PictionaryPublicCommand>['submit'];
-  readonly isSubmitting: boolean;
   /** 本局复盘的对话框 / 导出舞台，挂在房间的 gameOverlays。 */
   readonly reviewOverlay: ReactNode;
   /** 在某一册所在页打开本局复盘（画廊「分享本篇画册」）。 */
@@ -93,8 +91,10 @@ export function usePictionaryRoomState({
   session,
   review: reviewContribution,
 }: UsePictionaryRoomScreenStateParams): PictionaryRoomScreenState {
-  const { user, state, revision, submit, isSubmitting, pendingActionKey, submitOperation } =
-    useReadyRoomSession(session, getPictionaryRoomCommandFailureMessage);
+  const { user, state, revision, submit, commands, submitOperation } = useReadyRoomSession(
+    session,
+    getPictionaryRoomCommandFailureMessage,
+  );
   const isHost = state.hostUserId === user.id;
   const mySeat = getPictionaryUserSeat(state, user.id);
   const viewer = useMemo(
@@ -122,6 +122,7 @@ export function usePictionaryRoomState({
     session,
     user,
     submitOperation,
+    commands,
     isSetup: isLobby,
     isHost,
     mySeat,
@@ -151,18 +152,12 @@ export function usePictionaryRoomState({
   const gameDetails = useGameProfileDetails(profile.selection, '你画我猜接龙战绩', '本游戏局数');
 
   // 房主流程命令：不带接管座位（房主门只认未接管身份）。
-  const startRound = () =>
-    void submit(
-      '开始游戏',
-      { type: 'pictionary.game.begin' },
-      { actionKey: HOST_ACTION_KEYS.startGame },
-    );
-  const restartRound = () =>
-    void submit(
-      '重新开始',
-      createPictionaryCommand(state, { type: 'pictionary.game.restart' }, null),
-      { actionKey: HOST_ACTION_KEYS.restart },
-    );
+  const startRound = (actionKey: string) =>
+    submit('开始游戏', { type: 'pictionary.game.begin' }, { actionKey });
+  const restartRound = (actionKey: string) =>
+    submit('重新开始', createPictionaryCommand(state, { type: 'pictionary.game.restart' }, null), {
+      actionKey,
+    });
 
   const onSeatPress = createRoomSeatPressHandler({
     isSetup: isLobby,
@@ -177,9 +172,8 @@ export function usePictionaryRoomState({
     [controlledSeat, revision, state, user.id],
   );
   const shellModel: RoomShellModel = createPictionaryRoomShellModel({
-    isSubmitting,
-    pendingActionKey,
     roomCode: room.roomCode,
+    commands,
     viewer,
     capabilities,
     onBack: () => entryController.requestExit(capabilities.shouldConfirmExit),
@@ -191,7 +185,7 @@ export function usePictionaryRoomState({
     connection: entryController.connection,
     state,
     seatSource,
-    seatsVisuallyDisabled: isSubmitting || seatController.isSubmitting,
+    seatsVisuallyDisabled: false,
     onSeatPress,
     onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
     seatConfirmation: createRoomSeatConfirmationModel(seatController),
@@ -207,7 +201,6 @@ export function usePictionaryRoomState({
     buildHostManagement: () =>
       createPictionaryHostManagement({
         state,
-        isCommandSubmitting: isSubmitting,
         capabilities,
         startRound,
         restartRound,
@@ -240,7 +233,6 @@ export function usePictionaryRoomState({
     isHost,
     session,
     submit,
-    isSubmitting,
     reviewOverlay: review.overlay,
     openReview: review.open,
   };

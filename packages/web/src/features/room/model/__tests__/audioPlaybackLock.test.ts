@@ -1,3 +1,5 @@
+import { roomKeyState } from '@/test-utils/keyGroup';
+
 import {
   applyAudioPlaybackLock,
   AUDIO_PLAYBACK_LOCK_REASON,
@@ -12,7 +14,7 @@ function enabledAction(key: string): RoomHostAction {
     label: key,
     icon: 'play-outline',
     category: 'host',
-    state: { kind: 'ready', onPress: vi.fn() },
+    press: { kind: 'open', onPress: vi.fn() },
   };
 }
 
@@ -22,7 +24,7 @@ function disabledAction(key: string, disabledReason: string | null): RoomHostAct
     label: key,
     icon: 'play-outline',
     category: 'host',
-    state: { kind: 'blocked', reason: disabledReason },
+    press: { kind: 'blocked', reason: disabledReason },
   };
 }
 
@@ -67,10 +69,10 @@ describe('applyAudioPlaybackLock', () => {
     const locked = result.actions[0]!;
     expect(locked).toMatchObject({
       key: 'abort-game',
-      state: { kind: 'blocked', reason: AUDIO_PLAYBACK_LOCK_REASON },
+      press: { kind: 'blocked', reason: AUDIO_PLAYBACK_LOCK_REASON },
     });
-    expect(locked.state).not.toHaveProperty('onPress');
-    expect(abort.state.kind).toBe('ready');
+    expect(roomKeyState(locked)).not.toHaveProperty('onPress');
+    expect(roomKeyState(abort).kind).toBe('ready');
   });
 
   it('keeps exempt read-only actions enabled with their press handler', () => {
@@ -83,7 +85,7 @@ describe('applyAudioPlaybackLock', () => {
     });
 
     expect(result.actions[0]).toBe(review);
-    expect(result.actions[1]).toMatchObject({ state: { kind: 'blocked' } });
+    expect(roomKeyState(result.actions[1])).toMatchObject({ kind: 'blocked' });
   });
 
   it('keeps already-disabled actions and their own reason untouched', () => {
@@ -114,6 +116,6 @@ describe('applyAudioPlaybackLock', () => {
       moves: [{ actionKey: 'next-round', standing: 'awaited' }],
     });
     expect(result.actions.map((action) => action.key)).toEqual(['next-round', 'abort-game']);
-    expect(result.actions.every((action) => action.state.kind === 'blocked')).toBe(true);
+    expect(result.actions.every((action) => roomKeyState(action).kind === 'blocked')).toBe(true);
   });
 });

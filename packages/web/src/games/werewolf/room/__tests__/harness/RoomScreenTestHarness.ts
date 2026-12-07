@@ -97,7 +97,7 @@ export interface DialogEvent {
 export interface HarnessKey {
   readonly text: string;
   readonly style: 'cancel' | 'default';
-  readonly onPress?: () => void | Promise<void>;
+  readonly onPress?: () => void | Promise<unknown>;
 }
 
 /** An alert's keys as `AlertHost` draws them: dismiss before confirm; a prompt's 取消 / 确定. */
@@ -411,7 +411,7 @@ export class RoomScreenTestHarness {
       );
     }
     const button = this.#findButton(last, label);
-    let callback: Promise<void> | void = undefined;
+    let callback: Promise<unknown> | void = undefined;
     act(() => {
       callback = button.onPress?.();
     });

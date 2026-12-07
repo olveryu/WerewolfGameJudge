@@ -8,6 +8,7 @@ import type { GameState } from '@game-judge/game-engine/games/werewolf/public';
 import { GameStatus } from '@game-judge/game-engine/games/werewolf/public';
 import { act, renderHook } from '@testing-library/react';
 
+import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
 import type { WerewolfAudioRuntime } from '@/games/werewolf/audio/WerewolfAudioPlayer';
 import type { WerewolfSubmit } from '@/games/werewolf/model/WerewolfRoomSession';
 import { createBoardNightState } from '@/games/werewolf/room/__tests__/harness/engineNight';
@@ -59,7 +60,7 @@ describe('useWerewolfHostFlow', () => {
       title: '开始游戏？',
       body: '请将手机音量调到最大',
     });
-    await act(async () => result.current.onHostControl('startGame'));
+    await act(async () => result.current.onHostControl('startGame', HOST_ACTION_KEYS.startGame));
     expect(submit).toHaveBeenCalledWith(
       '开始游戏',
       { type: 'werewolf.game.begin' },
@@ -79,7 +80,7 @@ describe('useWerewolfHostFlow', () => {
     if (current == null) throw new Error('[TEST] expected a group reveal step');
     const { result, submit } = renderFlow({ ...state, gameSequence: 4 });
 
-    await act(async () => result.current.markAllBotsGroupConfirmed());
+    await act(async () => result.current.markAllBotsGroupConfirmed('mark-bots-confirmed'));
     expect(submit).toHaveBeenCalledWith(
       '机器人确认',
       {
@@ -97,7 +98,7 @@ describe('useWerewolfHostFlow', () => {
     act(() => result.current.openMvpSelection());
     const selection = result.current.mvpSelection;
     if (selection === null) throw new Error('[TEST] picker should be open');
-    await act(async () => selection.onSelect('u1'));
+    await act(() => selection.selectKey('u1').action());
     expect(submit).toHaveBeenCalledWith(
       '评选 MVP',
       {
@@ -130,7 +131,7 @@ describe('useWerewolfHostFlow', () => {
         tone: 'danger',
         confirmLabel: '重新开始',
       });
-      await act(async () => result.current.onHostControl('restart'));
+      await act(async () => result.current.onHostControl('restart', HOST_ACTION_KEYS.restart));
       expect(audio.stopNarration).toHaveBeenCalledTimes(1);
       expect(audio.clearPreloaded).toHaveBeenCalledTimes(1);
       expect(submit).toHaveBeenCalledWith(
@@ -152,7 +153,7 @@ describe('useWerewolfHostFlow', () => {
   it('does not stop audio if a stale restart is rejected', async () => {
     const { result, submit, audio } = renderFlow(endedState({ status: GameStatus.Ongoing }));
     submit.mockResolvedValue(false);
-    await act(async () => result.current.onHostControl('restart'));
+    await act(async () => result.current.onHostControl('restart', HOST_ACTION_KEYS.restart));
     expect(audio.stopNarration).not.toHaveBeenCalled();
     expect(audio.clearPreloaded).not.toHaveBeenCalled();
   });

@@ -1,11 +1,15 @@
-/** 出牌弹窗：好人只有成功卡、坏人两张卡 + 已出牌提示 + 揭晓倒计时 + 提交中禁用。 */
+/** 出牌弹窗：好人只有成功卡、坏人两张卡 + 已出牌提示 + 揭晓倒计时 + 在途互锁。 */
 
-import type { AvalonViewModel } from '@game-judge/game-engine/games/avalon/public';
+import type { AvalonPlay, AvalonViewModel } from '@game-judge/game-engine/games/avalon/public';
 import { fireEvent, render } from '@testing-library/react';
 
+import { IDLE_KEY_GROUP_FLIGHT } from '@/components/keyPress';
 import { confirmAction } from '@/features/room/confirm';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
+import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { TESTIDS } from '@/testids';
 
+import { AVALON_ACTION_KEYS } from '../../avalonActionKeys';
 import { AvalonQuestModal } from '../AvalonQuestModal';
 
 vi.mock('@/features/room/confirm', () => ({ confirmAction: vi.fn() }));
@@ -64,24 +68,31 @@ function questViewModel(overrides: Partial<AvalonViewModel> = {}): AvalonViewMod
 function renderModal(
   overrides: Partial<AvalonViewModel> = {},
   remainingSeconds: number | null = null,
-  isSubmitting = false,
+  /** The `actionKey` of the room command in flight; undefined when none is. */
+  pendingActionKey: string | null | undefined = undefined,
   isOverdue = false,
   isHost = false,
 ) {
-  const onPlay = vi.fn();
-  const onRetry = vi.fn();
+  const onPlay = vi.fn((_play: AvalonPlay) => Promise.resolve(true));
+  const onRetry = vi.fn(() => Promise.resolve(true));
   const onClose = vi.fn();
+  const flight =
+    pendingActionKey === undefined
+      ? IDLE_KEY_GROUP_FLIGHT
+      : { inFlight: true, pendingKey: pendingActionKey };
   const utils = render(
     <AvalonQuestModal
       viewModel={questViewModel(overrides)}
       remainingSeconds={remainingSeconds}
       isOverdue={isOverdue}
       isHost={isHost}
-      isSubmitting={isSubmitting}
-      onPlay={onPlay}
-      onRetry={onRetry}
+      playKey={(play) =>
+        commandSubmitKey(AVALON_ACTION_KEYS.questPlay(play), '提交', () => onPlay(play))
+      }
+      retryKey={commandSubmitKey(AVALON_ACTION_KEYS.retrySettle, '重试', onRetry)}
       onClose={onClose}
     />,
+    { wrapper: keyGroupWrapper(flight) },
   );
   return { ...utils, onPlay, onRetry, onClose };
 }
@@ -155,13 +166,13 @@ describe('AvalonQuestModal', () => {
   });
 
   it('shows the settle rescue to the host once overdue', () => {
-    const { getByTestId, onRetry } = renderModal({}, 0, false, true, true);
+    const { getByTestId, onRetry } = renderModal({}, 0, undefined, true, true);
     fireEvent.click(getByTestId(TESTIDS.stageSettleRescueRetryButton));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
   it('shows the waiting hint and no retry button to non-hosts once overdue', () => {
-    const { getByTestId, queryByTestId } = renderModal({}, 0, false, true, false);
+    const { getByTestId, queryByTestId } = renderModal({}, 0, undefined, true, false);
     expect(getByTestId(TESTIDS.stageSettleRescue)).toHaveTextContent(/等待房主处理/);
     expect(queryByTestId(TESTIDS.stageSettleRescueRetryButton)).toBeNull();
   });
@@ -192,8 +203,25 @@ describe('AvalonQuestModal', () => {
     expect(queryByTestId('avalon-quest-pending-seats')).toBeNull();
   });
 
-  it('disables the cards while a submission is in flight', () => {
-    const { getByTestId } = renderModal({ myRole: 'minion' }, null, true);
+  it('holds both cards while another room command is in flight', () => {
+    const { getByTestId } = renderModal({ myRole: 'minion' }, null, null);
+    expect(getByTestId('avalon-quest-success')).toBeDisabled();
     expect(getByTestId('avalon-quest-fail')).toBeDisabled();
+  });
+
+  it('keeps the played card busy and focusable while its play is in flight', () => {
+    vi.mocked(confirmAction).mockClear();
+    const { getByTestId } = renderModal(
+      { myRole: 'minion' },
+      null,
+      AVALON_ACTION_KEYS.questPlay('fail'),
+    );
+    const fail = getByTestId('avalon-quest-fail');
+    expect(fail).not.toBeDisabled();
+    expect(fail).toHaveAttribute('aria-busy', 'true');
+    expect(fail).toHaveAttribute('aria-disabled', 'true');
+    expect(getByTestId('avalon-quest-success')).toBeDisabled();
+    fireEvent.click(fail);
+    expect(confirmAction).not.toHaveBeenCalled();
   });
 });

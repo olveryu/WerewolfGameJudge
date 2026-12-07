@@ -4,6 +4,7 @@ import { createPictionaryCommand } from '@game-judge/game-engine/games/pictionar
 import { useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { useKeyGroupContext } from '@/components/keyGroup';
 import { DrawingToolbar } from '@/features/drawing/components/DrawingToolbar';
 import {
   DRAWING_PALETTE,
@@ -20,11 +21,13 @@ import {
 } from '@/features/drawing/model/drawing';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { confirmAction } from '@/features/room/confirm';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { createPictionaryFillElement } from '@/games/pictionary/services/renderPictionaryDrawing';
 import { TESTIDS } from '@/testids';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 
+import { PICTIONARY_ACTION_KEYS } from '../pictionaryActionKeys';
 import {
   PICTIONARY_STAGE_MAX_WIDTH,
   PictionaryDrawingCanvas,
@@ -39,10 +42,11 @@ export function PictionaryDrawingTask({
   task,
   effectiveSeat,
   submit,
-  isSubmitting,
   controlledSeat,
   isExpired,
 }: PictionaryTaskViewProps) {
+  // Editing freezes while any room command runs (the room's group, RoomShell).
+  const commands = useKeyGroupContext('你画我猜画画');
   const [draft, setDraft] = useState(() => {
     const input = inputs.get(effectiveSeat);
     if (typeof input === 'string') throw new Error('[FAIL-FAST] Expected Pictionary drawing input');
@@ -91,24 +95,26 @@ export function PictionaryDrawingTask({
   };
 
   const isReady = state.readySeats.includes(effectiveSeat);
-  const toggleReady = (): void => {
-    if (!isReady && draft.elements.length === 0) return;
-    void submit(
-      isReady ? '继续编辑' : '完成编辑',
-      createPictionaryCommand(
-        state,
-        { type: 'pictionary.task.ready.set', isReady: !isReady },
-        effectiveSeat,
+  const readyKey = commandSubmitKey(
+    PICTIONARY_ACTION_KEYS.taskReady,
+    isReady ? '继续编辑' : '完成编辑',
+    (actionKey) =>
+      submit(
+        isReady ? '继续编辑' : '完成编辑',
+        createPictionaryCommand(
+          state,
+          { type: 'pictionary.task.ready.set', isReady: !isReady },
+          effectiveSeat,
+        ),
+        { controlledSeat, durable: true, actionKey },
       ),
-      { controlledSeat, durable: true, actionKey: null },
-    );
-  };
+  );
 
   const previousEntry = task.previousEntry;
   if (previousEntry === null || previousEntry.kind === 'drawing') {
     throw new Error('[FAIL-FAST] Pictionary drawing task requires a text or missed context');
   }
-  const canEdit = !isReady && !isSubmitting && !isExpired;
+  const canEdit = !isReady && !commands.holds('any') && !isExpired;
   const canComplete = draft.elements.length > 0 && !isExpired;
 
   return (
@@ -141,9 +147,8 @@ export function PictionaryDrawingTask({
           />
           <Button
             variant={isReady ? 'secondary' : 'primary'}
-            onClick={toggleReady}
+            submit={readyKey}
             disabled={isReady ? isExpired : !canComplete}
-            loading={isSubmitting}
             data-testid={TESTIDS.pictionaryDrawingSubmitButton}
           >
             {isReady ? '继续编辑' : '完成编辑'}

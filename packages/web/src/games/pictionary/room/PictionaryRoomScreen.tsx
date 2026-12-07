@@ -69,7 +69,6 @@ function PictionaryRoomContent({ entryController, ...props }: PictionaryRoomCont
       isOverdue={screen.isOverdue}
       session={screen.session}
       submit={screen.submit}
-      isSubmitting={screen.isSubmitting}
       openReview={screen.openReview}
     />
   );

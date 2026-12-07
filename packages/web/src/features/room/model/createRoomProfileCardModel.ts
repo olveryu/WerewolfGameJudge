@@ -28,23 +28,36 @@ export function createRoomProfileCardModel(
 ): RoomProfileCardModel | null {
   const { selection } = input;
   if (selection === null) return null;
-  const canLeaveSeat =
-    selection.target.seat !== null && selection.isSelf && input.capabilities.canLeaveSeat.isAllowed;
+  const canLeaveSeat = selection.leaveKey !== null && input.capabilities.canLeaveSeat.isAllowed;
   if (canLeaveSeat && input.onLeaveSeat === undefined) {
     throw new Error('Seat leave capability requires an onLeaveSeat handler');
   }
+  const { kickKey, leaveKey } = selection;
+  const { onLeaveSeat } = input;
+  // The key is the controller's room submit key (its look is the room group's); its work goes
+  // through the capability, whose execution runs that key's command.
   return {
     target: selection.target,
     isSelf: selection.isSelf,
     onClose: input.onClose,
-    onKick:
-      selection.target.seat !== null &&
-      !selection.isSelf &&
-      input.capabilities.canKickSeat.isAllowed
-        ? () => executeProfileKick(input.capabilities, selection)
+    kickKey:
+      kickKey !== null && input.capabilities.canKickSeat.isAllowed
+        ? {
+            ...kickKey,
+            action: async () => {
+              executeProfileKick(input.capabilities, selection);
+            },
+          }
         : null,
-    onLeaveSeat: canLeaveSeat ? (input.onLeaveSeat ?? null) : null,
-    pendingCommand: selection.pendingCommand,
+    leaveKey:
+      leaveKey !== null && canLeaveSeat && onLeaveSeat !== undefined
+        ? {
+            ...leaveKey,
+            action: async () => {
+              onLeaveSeat();
+            },
+          }
+        : null,
     gameDetails: input.gameDetails ?? null,
   };
 }

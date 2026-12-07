@@ -1,9 +1,9 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { GUEST_GROWTH_NOTICE } from '@/features/auth/guestPolicy';
-import { LoginDialog } from '@/features/auth/LoginDialog';
+import { LoginDialog, LoginOptions } from '@/features/auth/LoginDialog';
 import { type LoginRequest, requestLogin } from '@/features/auth/loginRequests';
 
 const auth = vi.hoisted(() => ({ user: null as { isAnonymous: boolean } | null }));
@@ -81,5 +81,64 @@ describe('LoginDialog method keys', () => {
       '绑定后可累计成长与战绩 免验证，输入即注册',
     );
     expect(screen.queryByRole('button', { name: '匿名登录' })).toBeNull();
+  });
+});
+
+describe('LoginOptions email method keys', () => {
+  it('an open key (the dialog moving to its email step) runs at once and never waits', () => {
+    auth.user = null;
+    const onSignUp = vi.fn();
+    render(
+      <LoginOptions
+        emailSignUpKey={{ onClick: onSignUp }}
+        emailSignInKey={{ onClick: vi.fn() }}
+        onBrowseAvatars={vi.fn()}
+      />,
+    );
+    const signUp = screen.getByRole('button', { name: '邮箱注册' });
+    fireEvent.click(signUp);
+    expect(onSignUp).toHaveBeenCalledTimes(1);
+    expect(signUp).not.toHaveAttribute('aria-busy');
+    expect(screen.getByRole('button', { name: '邮箱登录' })).toBeEnabled();
+    fireEvent.click(signUp);
+    expect(onSignUp).toHaveBeenCalledTimes(2);
+  });
+
+  it('a submit key (the Settings list opening the login dialog) is busy until its work settles', async () => {
+    auth.user = null;
+    let settle: () => void = () => undefined;
+    const action = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          settle = resolve;
+        }),
+    );
+    render(
+      <LoginOptions
+        emailSignUpKey={{ submit: { key: 'emailSignUp', label: '邮箱注册', action } }}
+        emailSignInKey={{ submit: { key: 'emailSignIn', label: '邮箱登录', action: vi.fn() } }}
+        onBrowseAvatars={vi.fn()}
+      />,
+    );
+    const signUp = screen.getByRole('button', { name: '邮箱注册' });
+    fireEvent.click(signUp);
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(signUp).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('button', { name: '邮箱登录' })).toBeDisabled();
+    fireEvent.click(signUp);
+    expect(action).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      settle();
+      await Promise.resolve();
+    });
+    expect(signUp).not.toHaveAttribute('aria-busy');
+    expect(screen.getByRole('button', { name: '邮箱登录' })).toBeEnabled();
+  });
+
+  it('in the dialog, each email method opens its email form', async () => {
+    openLogin({ title: '登录' });
+    fireEvent.click(await screen.findByRole('button', { name: '邮箱注册' }));
+    expect(screen.getByRole('heading', { level: 3, name: '注册账号' })).toBeInTheDocument();
   });
 });

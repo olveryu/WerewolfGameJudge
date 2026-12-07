@@ -1,19 +1,21 @@
 /** Shared profile-card model with explicit game-owned presentation extensions. */
 
-import type { RoomProfileCommandKind } from '../controllers/useRoomProfileController';
+import type { SubmitKey } from '@/components/keyPress';
+
 import type { RoomProfileTarget } from './RoomCapabilities';
 
 export interface RoomProfileCardModel {
   readonly target: RoomProfileTarget;
   readonly isSelf: boolean;
   readonly onClose: () => void;
-  readonly onKick: (() => void) | null;
-  readonly onLeaveSeat: (() => void) | null;
   /**
-   * The seat action pressed on this card and still in flight: its key is busy, and the card holds
-   * (no close key, backdrop or Escape) until the command settles.
+   * 移出座位, a room submit key; null when not offered. While a seat key of this card is busy the
+   * card holds (close key held, no backdrop or Escape) until its command settles, read from the
+   * room's group where the card is drawn.
    */
-  readonly pendingCommand: RoomProfileCommandKind | null;
+  readonly kickKey: SubmitKey | null;
+  /** 离座, a room submit key; null when not offered. */
+  readonly leaveKey: SubmitKey | null;
   /**
    * Game-specific public stats section, as data: the card renders the
    * section title and asks the game's Screen (via RoomShell's

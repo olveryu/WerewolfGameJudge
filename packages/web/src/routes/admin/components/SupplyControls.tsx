@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { DecisionDialog } from '@/components/DecisionDialog';
+import { useKeyGroupContext } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import { Select } from '@/components/Select';
 import { SegmentedChoice } from '@/components/Tabs';
 import { useOverlayContent } from '@/components/useOverlayContent';
@@ -18,38 +20,64 @@ const SUPPLY_COUNTS = ([1, 10, 100] as const).map((count) => ({
   count,
 }));
 
-/** Offer explicit batch sizes in a short decision card (category and count, then submit). */
+const SUPPLY_KEY = 'supply';
+
+/**
+ * Offer explicit batch sizes in a short decision card (category and count, then submit). 补词 is a
+ * submit key of the enclosing group that asks first: its press opens the card, the chosen batch is
+ * confirmed (`confirmSupply`), and the request (`supply`) then runs on 补词 (busy while it runs).
+ */
 export function SupplyControls({
   categories,
-  disabled,
-  triggering,
+  unavailable,
   gameLabel,
-  onSelect,
+  confirmSupply,
+  supply,
 }: {
   categories: readonly { id: string; name: string; active: number }[];
-  disabled: boolean;
-  triggering: boolean;
+  /** Supply is off, or the game has no category to supply. */
+  unavailable: boolean;
   gameLabel: string;
-  onSelect: (action: SupplyAction) => void;
+  /** Asks the user to confirm `action`; `proceed` starts it. */
+  confirmSupply: (action: SupplyAction, proceed: () => void) => void;
+  /** The supply request; it presents its own outcome. */
+  supply: (action: SupplyAction) => Promise<void>;
 }) {
-  const [open, setOpen] = useState(false);
-  const supply = useOverlayContent(open || null);
+  // The asking press: the card is open while it waits for a batch.
+  const [asking, setAsking] = useState<{ readonly run: () => void } | null>(null);
+  const chosen = useRef<SupplyAction | null>(null);
+  const card = useOverlayContent(asking);
+  const supplyKey: SubmitKey = {
+    key: SUPPLY_KEY,
+    label: '触发补词',
+    action: () => {
+      const action = chosen.current;
+      if (action === null) throw new Error('[FAIL-FAST] supply started without a confirmed batch');
+      return supply(action);
+    },
+    ask: (run) => setAsking({ run }),
+  };
+  const isBusy = useKeyGroupContext('SupplyControls').lookOf(SUPPLY_KEY).busy;
+  const asked = card.content;
   return (
     <>
-      <Button disabled={disabled} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <Button submit={supplyKey} disabled={unavailable} aria-haspopup="dialog">
         <IconAddOutline aria-hidden />
-        {triggering ? '正在触发…' : '补词'}
+        {isBusy ? '正在触发…' : '补词'}
       </Button>
-      {supply.content !== null && (
+      {asked !== null && (
         <SupplyDialog
-          open={supply.open}
-          onExitComplete={supply.onExitComplete}
+          open={card.open}
+          onExitComplete={card.onExitComplete}
           categories={categories}
           gameLabel={gameLabel}
-          onClose={() => setOpen(false)}
+          onClose={() => setAsking(null)}
           onSelect={(action) => {
-            setOpen(false);
-            onSelect(action);
+            setAsking(null);
+            confirmSupply(action, () => {
+              chosen.current = action;
+              asked.run();
+            });
           }}
         />
       )}

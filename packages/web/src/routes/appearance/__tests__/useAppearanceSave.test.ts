@@ -70,7 +70,6 @@ it('keeps the draft available after a failed save and permits retry', async () =
   });
   expect(showErrorToast).toHaveBeenCalled();
   expect(params.goBack).not.toHaveBeenCalled();
-  expect(result.current.saving).toBe(false);
   await act(async () => {
     await result.current.handleConfirm();
   });

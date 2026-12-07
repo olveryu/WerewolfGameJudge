@@ -15,12 +15,14 @@ import {
   parseAvalonState,
 } from '@game-judge/game-engine/games/avalon/public';
 
+import type { KeyGroupFlight } from '@/components/keyPress';
 import {
   createRoomSetupCapabilities,
   type RoomCapabilities,
 } from '@/features/room/model/RoomCapabilities';
 import { avalonViewNightCommand } from '@/test-utils/avalonState';
 import { hostTaskAction, hostTaskBody } from '@/test-utils/hostTask';
+import { assertRoomKeyKind, pressRoomKey, roomKeyState } from '@/test-utils/keyGroup';
 
 import { createAvalonHostManagement } from '../avalonRoomAdapter';
 
@@ -51,12 +53,10 @@ function capabilities(
 
 const submit = vi.fn(async () => true);
 const releaseBot = vi.fn();
-
-function build(state: AvalonState, isSetup: boolean, isSubmitting = false) {
+function build(state: AvalonState, isSetup: boolean) {
   return createAvalonHostManagement({
     state,
     capabilities: capabilities(isSetup),
-    isSubmitting,
     controlledSeat: null,
     releaseBot,
     onMusicSettings: vi.fn(),
@@ -226,7 +226,7 @@ describe('createAvalonHostManagement', () => {
     game.send({ type: 'avalon.role.viewed' });
     const management = build(game.state, false);
     expect(management.pendingActionKeys).toEqual(['start-game']);
-    expect(management.actions[0]?.state.kind).toBe('blocked');
+    expect(roomKeyState(management.actions[0])?.kind).toBe('blocked');
   });
 
   it('pins the lobby panel: start reason counts the missing seats, room trio present', () => {
@@ -237,7 +237,7 @@ describe('createAvalonHostManagement', () => {
       key: 'assign-roles',
       label: '分配角色',
       testID: 'assign-roles-button',
-      state: { kind: 'blocked', reason: '座位尚未坐满（还差 5 人）' },
+      press: { kind: 'blocked', reason: '座位尚未坐满（还差 5 人）' },
     });
     expect(model?.actions.slice(1).map((action) => action.key)).toEqual([
       'configure-game',
@@ -246,25 +246,55 @@ describe('createAvalonHostManagement', () => {
       'music-settings',
     ]);
     game.fill();
-    expect(build(game.state, true)?.actions[0]).toMatchObject({
-      state: { kind: 'ready' },
-    });
+    expect(roomKeyState(build(game.state, true)?.actions[0])).toMatchObject({ kind: 'ready' });
   });
 
-  it('locks the full-room assign action while a command is submitting', () => {
+  it('shows the full-room assign action busy while its own command is in flight', () => {
     const game = session();
     game.seatHost();
     game.fill();
-    const action = build(game.state, true, true)?.actions[0];
-    // Submitting marshal: the action keeps its loading state but drops
-    // its press handler, disabled with no reason (the room IS full —
-    // the lock, not a seat shortage, is what blocks it).
-    expect(action).toMatchObject({
-      key: 'assign-roles',
-      label: '分配角色',
-      state: { kind: 'busy' },
+    const model = build(game.state, true);
+    const flight: KeyGroupFlight = { inFlight: true, pendingKey: 'assign-roles' };
+    // Its own command in flight: busy, no press handler (the room IS full — the flight, not a
+    // seat shortage, is what holds it); the room's other command keys are blocked meanwhile.
+    expect(model.actions[0]).toMatchObject({ key: 'assign-roles', label: '分配角色' });
+    expect(roomKeyState(model.actions[0], flight)).toEqual({ kind: 'busy' });
+    for (const key of ['fill-bots', 'clear-seats']) {
+      expect(
+        roomKeyState(
+          model.actions.find((action) => action.key === key),
+          flight,
+        ),
+      ).toEqual({
+        kind: 'blocked',
+        reason: '有操作正在提交，请稍候',
+      });
+    }
+    // Opening the settings dialog submits nothing, so the flight does not hold it.
+    expect(
+      roomKeyState(
+        model.actions.find((action) => action.key === 'configure-game'),
+        flight,
+      )?.kind,
+    ).toBe('ready');
+  });
+
+  it('blocks the assign action while another room command is in flight', () => {
+    const game = session();
+    game.seatHost();
+    game.fill();
+    const model = build(game.state, true);
+    const flight: KeyGroupFlight = { inFlight: true, pendingKey: 'fill-bots' };
+    expect(roomKeyState(model.actions[0], flight)).toEqual({
+      kind: 'blocked',
+      reason: '有操作正在提交，请稍候',
     });
-    expect(action?.state).not.toHaveProperty('onPress');
+    expect(
+      roomKeyState(
+        model.actions.find((action) => action.key === 'fill-bots'),
+        flight,
+      )?.kind,
+    ).toBe('busy');
   });
 
   it('keeps abort available during nomination without empty management sections', () => {
@@ -275,7 +305,7 @@ describe('createAvalonHostManagement', () => {
     expect(game.state.phase.kind).toBe('nominate');
     const model = build(game.state, false);
     expect(model?.actions.map((action) => action.key)).toEqual(['restart']);
-    expect(model?.actions[0]).toMatchObject({ key: 'restart', state: { kind: 'ready' } });
+    expect(model?.actions[0]).toMatchObject({ key: 'restart', press: { kind: 'submit' } });
     expect(hostTaskBody(model)).toBeNull();
   });
 
@@ -297,7 +327,7 @@ describe('createAvalonHostManagement', () => {
     expect(model?.actions[0]).toMatchObject({
       key: 'start-game',
       label: '开始游戏',
-      state: { kind: 'blocked', reason: '1/6 位玩家已查看身份，等待剩余玩家' },
+      press: { kind: 'blocked', reason: '1/6 位玩家已查看身份，等待剩余玩家' },
     });
     expect(model?.actions[2]).toMatchObject({
       label: '标记机器人已查看',
@@ -313,7 +343,7 @@ describe('createAvalonHostManagement', () => {
     ]);
     expect(after?.actions[0]).toMatchObject({
       key: 'start-game',
-      state: { kind: 'ready' },
+      press: { kind: 'submit' },
     });
   });
 
@@ -345,7 +375,7 @@ describe('createAvalonHostManagement', () => {
       const primary = hostTaskAction(build(game.state, true));
       expect(primary).toMatchObject({ key: 'assign-roles', label: '分配角色' });
       if (primary === null) throw new Error('expected an action task body');
-      expect(primary.state).toEqual({
+      expect(roomKeyState(primary)).toEqual({
         kind: 'blocked',
         reason: '座位尚未坐满（还差 5 人）',
       });
@@ -357,7 +387,7 @@ describe('createAvalonHostManagement', () => {
       game.fill();
       const primary = hostTaskAction(build(game.state, true));
       expect(primary).toMatchObject({ key: 'assign-roles', label: '分配角色' });
-      if (primary?.state.kind !== 'ready') throw new Error('expected a ready action task body');
+      assertRoomKeyKind(primary, 'ready');
     });
 
     it('blocks game start while players have not viewed, then offers it once all have', () => {
@@ -368,14 +398,14 @@ describe('createAvalonHostManagement', () => {
       const blocked = hostTaskAction(build(game.state, false));
       expect(blocked).toMatchObject({ key: 'start-game', label: '开始游戏' });
       if (blocked === null) throw new Error('expected an action task body');
-      expect(blocked.state).toEqual({
+      expect(roomKeyState(blocked)).toEqual({
         kind: 'blocked',
         reason: '1/6 位玩家已查看身份，等待剩余玩家',
       });
 
       game.send({ type: 'avalon.bots.markAllBotsViewed' });
       const ready = hostTaskAction(build(game.state, false));
-      if (ready?.state.kind !== 'ready') throw new Error('expected a ready action task body');
+      assertRoomKeyKind(ready, 'ready');
     });
 
     it('has no task body in the nomination phase', () => {
@@ -403,8 +433,8 @@ describe('createAvalonHostManagement', () => {
     const locked = build(game.state, false);
     expect(locked).not.toBeNull();
     for (const action of locked.actions) {
-      expect(action.state.kind).toBe('blocked');
-      expect(action.state).not.toHaveProperty('onPress');
+      expect(roomKeyState(action).kind).toBe('blocked');
+      expect(roomKeyState(action)).not.toHaveProperty('onPress');
     }
 
     game.ackAudio();
@@ -421,14 +451,14 @@ describe('createAvalonHostManagement', () => {
     game.fill();
     game.startToNominate();
     const action = build(game.state, false)?.actions.find((entry) => entry.key === 'restart');
-    if (action?.state.kind !== 'ready') throw new Error('expected enabled restart');
+    assertRoomKeyKind(action, 'ready');
     expect(action.confirmation).toMatchObject({
       title: '重新开始？',
       tone: 'danger',
       confirmLabel: '重新开始',
     });
     expect(action.confirmation?.body).toContain('不结算完成奖励');
-    action.state.onPress();
+    pressRoomKey(action);
     expect(submit).toHaveBeenCalledWith(
       '重新开始',
       {
@@ -451,12 +481,12 @@ describe('createAvalonHostManagement', () => {
     const action = build(game.state, false)?.actions.find(
       (entry) => entry.key === 'mark-bots-confirmed',
     );
-    if (action?.state.kind !== 'ready') throw new Error('expected enabled bot confirmation');
+    assertRoomKeyKind(action, 'ready');
     expect(action.confirmation).toEqual({
       title: '标记机器人已确认？',
       body: '将为本阶段的机器人确认信息。',
     });
-    action.state.onPress();
+    pressRoomKey(action);
     expect(submit).toHaveBeenCalledWith(
       '标记机器人已确认',
       {
@@ -506,7 +536,7 @@ describe('createAvalonHostManagement', () => {
       moves: [{ actionKey: 'restart', standing: 'available' }],
     });
     const restart = actions[0];
-    if (restart === undefined || restart.state.kind !== 'ready')
+    if (restart === undefined || roomKeyState(restart).kind !== 'ready')
       throw new Error('expected enabled restart');
     expect(restart.confirmation).toEqual({
       title: '重新开始？',

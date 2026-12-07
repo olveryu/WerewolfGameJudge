@@ -7,6 +7,7 @@
  */
 import type { AvalonViewModel } from '@game-judge/game-engine/games/avalon/public';
 
+import type { SubmitKey } from '@/components/keyPress';
 import { RoomPlayerPickSheet } from '@/features/room/components/RoomPlayerPickList';
 import { TESTIDS } from '@/testids';
 
@@ -14,14 +15,13 @@ import { formatAvalonSeatName } from '../../model/avalonSeatName';
 
 export type AvalonTeamPickKind = 'preselect' | 'final';
 
-/** 组队选人弹窗：名单多选、满员确认，意图上报调用方；提交中禁用防重复提交。 */
+/** 组队选人弹窗：名单多选、满员确认；确认键是房间提交键，在途时读房间组的外观。 */
 export function AvalonTeamPickModal({
   open,
   onExitComplete,
   viewModel,
   kind,
-  isSubmitting,
-  onConfirm,
+  confirmKey,
   onClose,
 }: {
   readonly open: boolean;
@@ -29,8 +29,8 @@ export function AvalonTeamPickModal({
   readonly onExitComplete?: () => void;
   readonly viewModel: AvalonViewModel;
   readonly kind: AvalonTeamPickKind;
-  readonly isSubmitting: boolean;
-  readonly onConfirm: (seats: readonly number[]) => void;
+  /** The confirm key for this picker's kind and the picked seats; the sheet closes as it runs. */
+  readonly confirmKey: (kind: AvalonTeamPickKind, seats: readonly number[]) => SubmitKey;
   readonly onClose: () => void;
 }) {
   const requiredSize = viewModel.requiredSize ?? 0;
@@ -59,11 +59,10 @@ export function AvalonTeamPickModal({
         isPreselected: kind === 'final' && preselected.includes(seat),
         disabledReason: null,
       }))}
-      isSubmitting={isSubmitting}
       confirmLabel={
         kind === 'preselect' ? '确认预选' : isFinalAttempt ? '确认并自动通过' : '确认提交'
       }
-      onConfirm={onConfirm}
+      confirmKey={(seats) => confirmKey(kind, seats)}
       onClose={onClose}
       testIds={{
         modal: TESTIDS.avalonTeamPickModal,

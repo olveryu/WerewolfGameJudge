@@ -25,7 +25,7 @@ export function buildGuideAction(input: {
     icon: 'book-outline',
     testID: input.testID,
     opensDialog: true,
-    state: { kind: 'ready', onPress: input.onPress },
+    press: { kind: 'open', onPress: input.onPress },
     slot: guideSlot(GUIDE_LABEL),
   };
 }

@@ -9,6 +9,7 @@ import { type AvalonPlay, type AvalonViewModel } from '@game-judge/game-engine/g
 
 import { ChoiceCard } from '@/components/ChoiceCard';
 import { DecisionDialog } from '@/components/DecisionDialog';
+import type { SubmitKey } from '@/components/keyPress';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { PendingSeatsRow } from '@/features/room/components/PendingSeatsRow';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
@@ -25,15 +26,17 @@ const PLAY_COPY: Readonly<Record<AvalonPlay, string>> = {
   fail: '失败',
 };
 
-/** 出牌弹窗：秘密点选/改牌，意图上报调用方；提交中禁用防重复提交。 */
+/**
+ * 出牌弹窗：秘密点选/改牌，先确认再出。每张卡与重新推进键都是房间提交键（commandSubmitKey）：
+ * 卡的外观读房间组里它自己的出牌命令，确认框的「确定」才发出命令（SubmitKey.ask）。
+ */
 export function AvalonQuestModal({
   viewModel,
   remainingSeconds,
   isOverdue,
   isHost,
-  isSubmitting,
-  onPlay,
-  onRetry,
+  playKey,
+  retryKey,
   onClose,
 }: {
   /** The room while the dialog is open; null closes it (the last one stays while it exits). */
@@ -41,9 +44,10 @@ export function AvalonQuestModal({
   readonly remainingSeconds: number | null;
   readonly isOverdue: boolean;
   readonly isHost: boolean;
-  readonly isSubmitting: boolean;
-  readonly onPlay: (play: AvalonPlay) => void;
-  readonly onRetry: () => void;
+  /** The key that plays `play`; its press runs once the confirmation is accepted. */
+  readonly playKey: (play: AvalonPlay) => SubmitKey;
+  /** The host's overdue-settle retry key. */
+  readonly retryKey: SubmitKey;
   readonly onClose: () => void;
 }) {
   const shown = useOverlayContent(viewModel);
@@ -51,8 +55,10 @@ export function AvalonQuestModal({
   const view = shown.content;
   const instruction = resolveQuestInstruction(view);
   const teamSeats = view.teamSeats ?? [];
-  const confirmPlay = (play: AvalonPlay) =>
-    confirmAction({ label: `打出${PLAY_COPY[play]}`, onConfirm: () => onPlay(play) });
+  const card = (play: AvalonPlay): SubmitKey => ({
+    ...playKey(play),
+    ask: (run) => confirmAction({ label: `打出${PLAY_COPY[play]}`, onConfirm: run }),
+  });
   return (
     <DecisionDialog
       open={shown.open}
@@ -102,8 +108,7 @@ export function AvalonQuestModal({
         remainingSeconds={remainingSeconds}
         isOverdue={isOverdue}
         isHost={isHost}
-        isRetrying={isSubmitting}
-        onRetry={onRetry}
+        retryKey={retryKey}
         waitingLabel="等待推进…"
       />
       {instruction.isTeamMember && (
@@ -113,9 +118,8 @@ export function AvalonQuestModal({
               label="成功"
               imageSrc={avalonVoteSuccessImage}
               isSelected={instruction.myPlay === 'success'}
-              isDisabled={isSubmitting}
+              submit={card('success')}
               testId={TESTIDS.avalonQuestSuccess}
-              onClick={() => confirmPlay('success')}
             />
           )}
           {instruction.availableCards.includes('fail') && (
@@ -123,9 +127,8 @@ export function AvalonQuestModal({
               label="失败"
               imageSrc={avalonVoteFailImage}
               isSelected={instruction.myPlay === 'fail'}
-              isDisabled={isSubmitting}
+              submit={card('fail')}
               testId={TESTIDS.avalonQuestFail}
-              onClick={() => confirmPlay('fail')}
             />
           )}
         </div>

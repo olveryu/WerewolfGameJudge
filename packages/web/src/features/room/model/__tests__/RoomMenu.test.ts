@@ -10,7 +10,7 @@ import { buildViewIdentityButton } from '../RoomPlayerActions';
 import { buildRoundRecordAction } from '../roundRecordAction';
 
 const press = vi.fn();
-const ready = { kind: 'ready', onPress: press } as const;
+const open = { kind: 'open', onPress: press } as const;
 
 type ActionExtra<T> = Partial<Omit<T, keyof RoomActionKind>>;
 
@@ -24,7 +24,7 @@ function player(
     label: key,
     audience: 'participant',
     standing: 'available',
-    state: ready,
+    press: open,
     ...extra,
     ...kind,
   };
@@ -35,7 +35,7 @@ function host(
   extra: ActionExtra<RoomHostAction> = {},
   kind: RoomActionKind = { category: 'host' },
 ): RoomHostAction {
-  return { key, label: key, icon: 'options-outline', state: ready, ...extra, ...kind };
+  return { key, label: key, icon: 'options-outline', press: open, ...extra, ...kind };
 }
 
 /** The viewer's identity card as production builds it: always with its lookup slot. */
@@ -45,7 +45,6 @@ function identityCard(standing: 'awaited' | 'available'): RoomPlayerAction {
     {
       key: '查看身份',
       audience: 'participant',
-      isSubmitting: false,
       standing,
       cellLabel: '查看身份',
       cellDetail: null,
@@ -54,7 +53,7 @@ function identityCard(standing: 'awaited' | 'available'): RoomPlayerAction {
 }
 
 function entry(key: string): RoomAction {
-  return { key, label: key, category: 'resource', state: ready };
+  return { key, label: key, category: 'resource', press: open };
 }
 
 const GUIDE = buildGuideAction({ testID: 'guide', onPress: press });
@@ -73,8 +72,6 @@ function menuOf(
   },
 ) {
   const base = {
-    isSubmitting: false,
-    pendingActionKey: null,
     playerActions: { message: null, progress: null, actions: [], group: null },
     hostManagement: null,
     directory: { main: [], guide: GUIDE, manual: [], openConfiguration: null },
@@ -86,8 +83,6 @@ function menuOf(
     phase: 'playing',
     stepId: null,
     isHidden: zone.isHidden,
-    isSubmitting: base.isSubmitting,
-    pendingActionKey: base.pendingActionKey,
     playerActions: base.playerActions,
     hostManagement: base.hostManagement,
     interaction: zone.interaction,

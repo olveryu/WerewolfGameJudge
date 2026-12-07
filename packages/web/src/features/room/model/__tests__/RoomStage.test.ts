@@ -99,7 +99,7 @@ describe('assertRoomStageShellModel', () => {
               audience: 'participant',
               category: 'player',
               standing: 'available',
-              state: { kind: 'blocked', reason: null },
+              press: { kind: 'blocked', reason: null },
             },
           ],
         },

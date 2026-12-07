@@ -154,7 +154,6 @@ export interface StoryRelayHostManagementInput {
     RoomCapabilities,
     'canConfigureGame' | 'canFillBots' | 'canClearSeats'
   >;
-  readonly isSubmitting: boolean;
   readonly submit: (
     label: string,
     command: StoryRelayCommand,
@@ -172,26 +171,18 @@ export function createStoryRelayHostManagement(
   if (capabilities.canConfigureGame.isAllowed)
     roomActions.push(buildRoomConfigAction({ onPress: capabilities.canConfigureGame.execute }));
   if (capabilities.canFillBots.isAllowed)
-    roomActions.push(buildFillBotsAction({ onPress: capabilities.canFillBots.execute }));
+    roomActions.push(buildFillBotsAction({ submit: capabilities.canFillBots.execute }));
   if (capabilities.canClearSeats.isAllowed)
-    roomActions.push(buildClearSeatsAction({ onPress: capabilities.canClearSeats.execute }));
+    roomActions.push(buildClearSeatsAction({ submit: capabilities.canClearSeats.execute }));
   if (state.phase === 'lobby') {
-    const submitStart = () =>
-      void submit(
-        '开始游戏',
-        { type: 'storyrelay.game.begin' },
-        { actionKey: HOST_ACTION_KEYS.startGame },
-      );
+    const submitStart = (actionKey: string) =>
+      submit('开始游戏', { type: 'storyrelay.game.begin' }, { actionKey });
+    const occupiedSeatCount = getStoryRelayOccupiedSeatCount(state);
     const startAction = buildStartGameAction({
       confirmation: { title: HOST_FLOW_CONFIRM.startTitle, body: '将分配写作顺序并开始轮流讲故事' },
-      onPress: submitStart,
-      isEnabled:
-        !input.isSubmitting &&
-        getStoryRelayOccupiedSeatCount(state) === state.config.numberOfPlayers,
-      disabledReason: input.isSubmitting
-        ? null
-        : seatShortageReason(state.config.numberOfPlayers, getStoryRelayOccupiedSeatCount(state)),
-      isLoading: input.isSubmitting,
+      submit: submitStart,
+      isEnabled: occupiedSeatCount === state.config.numberOfPlayers,
+      disabledReason: seatShortageReason(state.config.numberOfPlayers, occupiedSeatCount),
     });
     return {
       task: hostActionTask(HOST_ACTION_KEYS.startGame),
@@ -215,18 +206,15 @@ export function createStoryRelayHostManagement(
       tone: 'danger',
       confirmLabel: '重新开始',
     },
-    onPress: async () => {
-      await submit(
+    submit: (actionKey) =>
+      submit(
         '重新开始',
         {
           type: 'storyrelay.game.restart',
           phaseRevision: state.phaseRevision,
         },
-        { actionKey: HOST_ACTION_KEYS.restart },
-      );
-    },
-    isEnabled: !input.isSubmitting,
-    isLoading: input.isSubmitting,
+        { actionKey },
+      ),
   });
   if (isTerminal) {
     return {

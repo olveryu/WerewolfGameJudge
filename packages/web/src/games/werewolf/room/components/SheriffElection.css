@@ -198,7 +198,7 @@
   transform: translateY(calc(-1 * var(--space-micro)));
 }
 
-:active:not(:disabled) > .sheriff-ballot-choice {
+:active:not(:disabled, [aria-busy='true'][aria-disabled='true']) > .sheriff-ballot-choice {
   background: var(--color-surface-hover);
   box-shadow: var(--surface-button-shadow-pressed);
   transform: translateY(var(--space-tight));

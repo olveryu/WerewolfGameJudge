@@ -13,15 +13,15 @@
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 
 import type { IoniconName } from '@/components/icons/IonIcon';
+import type { KeySpec } from '@/components/keyPress';
 import type { RolePortraitImage } from '@/components/RolePortrait';
 
 import { resolveHostTaskView, type RoomHostTaskView } from './resolveHostTaskView';
 import {
-  resolveCommandActionState,
   type RoomAction,
   type RoomActionConfirmation,
-  type RoomActionState,
   type RoomHostAction,
+  type RoomKeyPress,
   type RoomPlayerAction,
   type RoomPlayerStanding,
 } from './RoomAction';
@@ -48,7 +48,8 @@ export interface RoomZonePressable {
   /** Unique in the room: the owner and the action key. Shared with the menu to place an action once. */
   readonly id: string;
   readonly label: string;
-  readonly state: RoomActionState;
+  /** How the key presses; drawn against the room's key group where it is rendered. */
+  readonly press: RoomKeyPress;
   readonly opensDialog: boolean;
   readonly confirmation: RoomActionConfirmation | null;
   readonly testID: string | undefined;
@@ -100,8 +101,12 @@ export type RoomZoneInteraction =
       readonly body: string | null;
       readonly tone: 'default' | 'danger';
       readonly confirmLabel: string;
-      readonly isSubmitting: boolean;
-      readonly onConfirm: () => void;
+      /**
+       * The answering key: a submit key of whoever owns its work (a room command through
+       * `commandSubmitKey`, or a page's group), read from that group where it is drawn, or an
+       * open key. Cancel is an open key: it closes the question and starts no work.
+       */
+      readonly confirmKey: KeySpec;
       readonly onCancel: () => void;
     }
   | {
@@ -111,8 +116,8 @@ export type RoomZoneInteraction =
       readonly isResult: boolean;
       readonly title: string;
       readonly text: string;
-      readonly isSubmitting: boolean;
-      readonly onAcknowledge: () => void;
+      /** 「知道了」, bound like `confirmKey`. */
+      readonly acknowledgeKey: KeySpec;
     }
   | {
       readonly kind: 'selecting';
@@ -150,8 +155,6 @@ export interface RoomActionZoneInput {
   readonly stepId: string | null;
   /** Narration plays: nothing can be acted on, and nothing is looked up (A12). */
   readonly isHidden: boolean;
-  readonly isSubmitting: boolean;
-  readonly pendingActionKey: string | null;
   readonly playerActions: RoomPlayerActionModel;
   readonly hostManagement: RoomHostManagementModel | null;
   readonly interaction: RoomZoneInteraction | null;
@@ -173,20 +176,6 @@ export function playerZoneKeyId(actionKey: string): string {
 /** The id a host action carries in the zone and the menu. */
 export function hostZoneKeyId(actionKey: string): string {
   return `host:${actionKey}`;
-}
-
-/** Resolves the room's single-flight lock for a command; an action that opens a dialog owns its own. */
-export function resolveRoomActionState(
-  action: RoomAction,
-  submission: { readonly isSubmitting: boolean; readonly pendingActionKey: string | null },
-): RoomActionState {
-  if (action.opensDialog === true) return action.state;
-  return resolveCommandActionState({
-    key: action.key,
-    isSubmitting: submission.isSubmitting,
-    pendingActionKey: submission.pendingActionKey,
-    whenIdle: action.state,
-  });
 }
 
 // =============================================================================
@@ -240,17 +229,12 @@ export function arrangeZoneRows<T>(
 // Projection
 // =============================================================================
 
-function toZoneKey(
-  id: string,
-  action: RoomAction,
-  role: RoomZoneKeyRole,
-  input: RoomActionZoneInput,
-): RoomZoneKey {
+function toZoneKey(id: string, action: RoomAction, role: RoomZoneKeyRole): RoomZoneKey {
   return {
     id,
     label: action.label,
     role: action.category === 'danger' ? 'danger-entry' : role,
-    state: resolveRoomActionState(action, input),
+    press: action.press,
     opensDialog: action.opensDialog ?? false,
     confirmation: action.confirmation ?? null,
     testID: action.testID,
@@ -329,13 +313,13 @@ function buildPlayerSection(input: RoomActionZoneInput): RoomZoneSection | null 
   const keys = actions.flatMap((action) => {
     if (isPlayerLookup(action)) return [];
     const role = resolvePlayerKeyRole(action);
-    return role === null ? [] : [toZoneKey(playerZoneKeyId(action.key), action, role, input)];
+    return role === null ? [] : [toZoneKey(playerZoneKeyId(action.key), action, role)];
   });
   const groupKeys =
     group === null
       ? []
       : group.actions.map((action) =>
-          toZoneKey(playerZoneKeyId(action.key), action, ROLE_OF_STANDING[action.standing], input),
+          toZoneKey(playerZoneKeyId(action.key), action, ROLE_OF_STANDING[action.standing]),
         );
   const allKeys = [...groupKeys, ...keys];
   if (allKeys.length === 0 && input.seatHint === null) return null;
@@ -428,9 +412,7 @@ function buildHostSection(input: RoomActionZoneInput): RoomZoneSection | null {
     portrait: null,
     message,
     note: task?.note ?? null,
-    keys: entries.map(({ action, role }) =>
-      toZoneKey(hostZoneKeyId(action.key), action, role, input),
-    ),
+    keys: entries.map(({ action, role }) => toZoneKey(hostZoneKeyId(action.key), action, role)),
   };
 }
 
@@ -499,7 +481,7 @@ function buildLookups(
     if (action.icon === undefined) {
       throw roomInvariantError('Lookup key has no icon', scope, 'zone-lookup-icon-missing', [id]);
     }
-    return [toLookupKey(id, action, slot, action.icon, input)];
+    return [toLookupKey(id, action, slot, action.icon)];
   });
   if (shown.length > LOOKUP_BAR_MAX_CELLS) {
     throw roomInvariantError(
@@ -517,7 +499,6 @@ function toLookupKey(
   action: RoomAction,
   slot: RoomLookupSlot,
   icon: IoniconName,
-  input: RoomActionZoneInput,
 ): RoomZoneLookupKey {
   return {
     id,
@@ -525,7 +506,7 @@ function toLookupKey(
     accessibleLabel: lookupAccessibleName(slot),
     slot: slot.kind,
     icon,
-    state: resolveRoomActionState(action, input),
+    press: action.press,
     opensDialog: action.opensDialog ?? false,
     confirmation: action.confirmation ?? null,
     testID: action.testID,
@@ -538,7 +519,7 @@ function assertZoneKeys(scope: RoomInvariantScope, keys: readonly RoomZonePressa
     if (ids.has(key.id)) {
       throw roomInvariantError('Zone declares a key twice', scope, 'zone-key-duplicate', [key.id]);
     }
-    if (key.state.kind === 'blocked' && key.state.reason?.trim() === '') {
+    if (key.press.kind === 'blocked' && key.press.reason?.trim() === '') {
       throw roomInvariantError(
         'Zone key has an empty blocked reason',
         scope,

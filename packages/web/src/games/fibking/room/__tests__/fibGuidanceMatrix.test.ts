@@ -110,7 +110,6 @@ function bottomMessage(state: FibState, viewer: Viewer): string | null {
     isHost: viewer === 'host',
     viewerSeat: viewer === 'host' ? 0 : viewer === 'seated' ? 1 : null,
     openIdentity: vi.fn(),
-    isSubmitting: false,
     review: state.phase === 'ended' ? { isEnabled: true, onPress: vi.fn() } : null,
   });
   expectZoneHierarchy(
@@ -118,8 +117,6 @@ function bottomMessage(state: FibState, viewer: Viewer): string | null {
       gameType: 'fibking',
       phase: state.phase,
       step: null,
-      isSubmitting: false,
-      pendingActionKey: null,
       playerActions,
       hostManagement: null,
     },

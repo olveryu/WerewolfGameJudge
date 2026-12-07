@@ -131,7 +131,6 @@ export interface DrawGuessHostManagementInput {
     RoomCapabilities,
     'canConfigureGame' | 'canFillBots' | 'canClearSeats'
   >;
-  readonly isSubmitting: boolean;
   readonly submit: (
     label: string,
     command: DrawGuessCommand,
@@ -148,27 +147,22 @@ export function createDrawGuessHostManagement(
   if (capabilities.canConfigureGame.isAllowed)
     roomActions.push(buildRoomConfigAction({ onPress: capabilities.canConfigureGame.execute }));
   if (capabilities.canFillBots.isAllowed)
-    roomActions.push(buildFillBotsAction({ onPress: capabilities.canFillBots.execute }));
+    roomActions.push(buildFillBotsAction({ submit: capabilities.canFillBots.execute }));
   if (capabilities.canClearSeats.isAllowed)
-    roomActions.push(buildClearSeatsAction({ onPress: capabilities.canClearSeats.execute }));
+    roomActions.push(buildClearSeatsAction({ submit: capabilities.canClearSeats.execute }));
   const occupiedSeatCount = getDrawGuessOccupiedSeatCount(state);
   if (state.phase.kind === 'lobby') {
     const canStart = occupiedSeatCount === state.config.numberOfPlayers;
     const startDisabledReason = canStart
       ? null
       : seatShortageReason(state.config.numberOfPlayers, occupiedSeatCount);
-    const submitStart = () =>
-      void input.submit(
-        '开始游戏',
-        { type: 'drawguess.game.begin' },
-        { actionKey: HOST_ACTION_KEYS.startGame },
-      );
+    const submitStart = (actionKey: string) =>
+      input.submit('开始游戏', { type: 'drawguess.game.begin' }, { actionKey });
     const startAction = buildStartGameAction({
       confirmation: { title: HOST_FLOW_CONFIRM.startTitle, body: '将开始本局绘画猜词' },
-      onPress: submitStart,
-      isEnabled: !input.isSubmitting && canStart,
+      submit: submitStart,
+      isEnabled: canStart,
       disabledReason: startDisabledReason,
-      isLoading: input.isSubmitting,
     });
     return {
       task: hostActionTask(HOST_ACTION_KEYS.startGame),
@@ -188,19 +182,16 @@ export function createDrawGuessHostManagement(
       tone: 'danger',
       confirmLabel: '重新开始',
     },
-    onPress: async () => {
-      await input.submit(
+    submit: (actionKey) =>
+      input.submit(
         '重新开始',
         {
           type: 'drawguess.game.restart',
           gameSequence: state.gameSequence,
           expectedPhase,
         },
-        { actionKey: HOST_ACTION_KEYS.restart },
-      );
-    },
-    isEnabled: !input.isSubmitting,
-    isLoading: input.isSubmitting,
+        { actionKey },
+      ),
   });
   if (state.phase.kind === 'ended') {
     return {

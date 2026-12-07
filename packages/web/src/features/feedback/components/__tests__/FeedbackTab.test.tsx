@@ -3,7 +3,7 @@
  * written keeps the announcement panel from closing without asking.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { AlertHost } from '@/components/AlertHost';
@@ -152,11 +152,14 @@ it('keeps the submit key focused and busy, not disabled, while its own submissio
   expect(submitKey).toHaveFocus();
   await user.click(submitKey);
   expect(submit).toHaveBeenCalledTimes(1);
+  // The send holds the panel it was typed in: its close key waits with it.
+  await waitFor(() => expect(screen.getByRole('button', { name: '关闭详情' })).toBeDisabled());
 
   await act(async () => {
     submission.resolve({ feedbackId: 'stored-id', syncStatus: 'synced' });
     await submission.promise;
   });
+  await waitFor(() => expect(screen.getByRole('button', { name: '关闭详情' })).toBeEnabled());
 });
 
 it('marks only the checking row busy while a sync runs, not the reply key', async () => {
@@ -198,6 +201,8 @@ it('marks only the checking row busy while a sync runs, not the reply key', asyn
   expect(replyKey).toBeDisabled();
   expect(replyKey).not.toHaveAttribute('aria-busy', 'true');
   expect(screen.queryByRole('status', { name: '发送中' })).toBeNull();
+  // A delivery check is not a save of the user's input: the panel stays closable.
+  expect(screen.getByRole('button', { name: '关闭详情' })).toBeEnabled();
 
   // The submit key, reachable during the check, waits on it without claiming to submit.
   await user.click(screen.getByTestId(TESTIDS.feedbackBackButton));
@@ -211,6 +216,87 @@ it('marks only the checking row busy while a sync runs, not the reply key', asyn
     synchronization.resolve({ success: true, syncStatus: 'synced' });
     await synchronization.promise;
   });
+});
+
+it('takes one status change per press: the resolve keys hold while the request runs', async () => {
+  const user = userEvent.setup();
+  const item: feedbackApi.FeedbackItem = {
+    id: 'fb-1',
+    content: '反馈内容',
+    appVersion: '1.0',
+    githubIssueNumber: null,
+    status: 'open',
+    syncStatus: 'synced',
+    createdAt: '2026-09-17T00:00:00.000Z',
+    replies: [
+      {
+        id: 'r-1',
+        body: '已修复',
+        isAdmin: 1,
+        isRead: 1,
+        syncStatus: 'synced',
+        createdAt: '2026-09-18T00:00:00.000Z',
+      },
+    ],
+  };
+  vi.mocked(feedbackApi.getFeedbackHistory).mockResolvedValue([item]);
+  const resolved = createDeferred<void>();
+  const resolve = vi.mocked(feedbackApi.resolveFeedback).mockReturnValue(resolved.promise);
+  renderFeedbackTab();
+
+  await user.click(await screen.findByText('反馈内容'));
+  const chip = screen.getByTestId(TESTIDS.feedbackResolveButton);
+  const answer = screen.getByRole('button', { name: /问题解决了/ });
+  await user.click(chip);
+  await user.click(chip);
+  expect(chip).toHaveAttribute('aria-busy', 'true');
+  expect(chip).toHaveFocus();
+  expect(answer).toBeDisabled();
+  await user.click(answer);
+
+  expect(resolve).toHaveBeenCalledTimes(1);
+  await act(async () => resolved.resolve());
+  expect(chip).not.toHaveAttribute('aria-busy');
+});
+
+it('keeps the reply key busy and focused until the history reload after a sent reply settles', async () => {
+  const user = userEvent.setup();
+  const item: feedbackApi.FeedbackItem = {
+    id: 'stored-id',
+    content: '反馈内容',
+    appVersion: '1.0',
+    githubIssueNumber: 42,
+    status: 'open',
+    syncStatus: 'synced',
+    createdAt: '2026-09-17T00:00:00.000Z',
+    replies: [],
+  };
+  const reload = createDeferred<feedbackApi.FeedbackItem[]>();
+  vi.mocked(feedbackApi.getFeedbackHistory)
+    .mockResolvedValueOnce([item])
+    .mockReturnValueOnce(reload.promise);
+  const reply = vi
+    .mocked(feedbackApi.replyToFeedback)
+    .mockResolvedValue({ success: true, replyId: 'reply-new', syncStatus: 'synced' });
+  renderFeedbackTab();
+
+  await user.click(await screen.findByTestId(TESTIDS.feedbackHistoryItem(item.id)));
+  await user.type(screen.getByTestId(TESTIDS.feedbackReplyInput), '追问内容');
+  await user.click(screen.getByTestId(TESTIDS.feedbackReplySendButton));
+  expect(reply).toHaveBeenCalledTimes(1);
+
+  // The text has cleared and the reload is still running: the key is busy, not disabled.
+  const replyKey = screen.getByTestId(TESTIDS.feedbackReplySendButton);
+  expect(replyKey).toBeEnabled();
+  expect(replyKey).toHaveAttribute('aria-busy', 'true');
+  expect(replyKey).toHaveFocus();
+
+  await act(async () => {
+    reload.resolve([item]);
+    await reload.promise;
+  });
+  expect(replyKey).not.toHaveAttribute('aria-busy');
+  expect(replyKey).toBeDisabled();
 });
 
 it('asks before the panel closes on a feedback being written, and closes at once when empty', async () => {

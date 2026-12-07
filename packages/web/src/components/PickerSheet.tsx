@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 
 import { BottomSheet, type BottomSheetHeader } from '@/components/BottomSheet';
 import { DialogKeys } from '@/components/DialogKeys';
+import type { SubmitKey } from '@/components/keyPress';
 
 /**
  * The optional confirm row of a pick, drawn by `DialogKeys`. The confirm key is always the primary key and the one
@@ -13,9 +14,13 @@ import { DialogKeys } from '@/components/DialogKeys';
 export interface PickerSheetConfirm {
   readonly label: string;
   readonly disabled: boolean;
-  readonly onConfirm: () => void;
-  /** The pick is being submitted: the confirm key spins and the secondary key is held. */
-  readonly loading?: boolean;
+  /**
+   * The confirm key: a submit key of the caller's group (busy while its work runs, held while the
+   * group's other work runs, read from the group's provider), or an open key.
+   */
+  readonly press:
+    | { readonly submit: SubmitKey; readonly onPress?: never }
+    | { readonly onPress: () => void; readonly submit?: never };
   readonly secondary?: {
     readonly label: string;
     readonly onClick: () => void;
@@ -72,10 +77,9 @@ export function PickerSheet({
                 size: 'lg',
                 note: confirm.note,
                 confirm: {
+                  ...confirm.press,
                   label: confirm.label,
                   disabled: confirm.disabled,
-                  loading: confirm.loading,
-                  onPress: confirm.onConfirm,
                   'data-testid': confirm.testId,
                 },
                 dismiss:
@@ -83,7 +87,6 @@ export function PickerSheet({
                     ? undefined
                     : {
                         label: confirm.secondary.label,
-                        disabled: confirm.loading,
                         onPress: confirm.secondary.onClick,
                         'data-testid': confirm.secondary.testId,
                       },

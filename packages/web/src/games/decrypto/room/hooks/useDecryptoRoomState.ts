@@ -56,7 +56,6 @@ export interface DecryptoRoomScreenState {
   readonly isHost: boolean;
   /** 平台单飞提交：座位动作由调用点显式传 `{ controlledSeat }`，房主命令不传。 */
   readonly submit: ReadyRoomSession<DecryptoView, DecryptoCommand>['submit'];
-  readonly isSubmitting: boolean;
   readonly isTakeoverLoading: boolean;
   /** The controlled seat has no private view yet (first read or a switched seat). */
   readonly isTakeoverMissing: boolean;
@@ -76,8 +75,10 @@ export function useDecryptoRoomState(
   },
 ): DecryptoRoomScreenState {
   const { session, room, entryController } = props;
-  const { user, state, revision, submit, submitOperation, isSubmitting, pendingActionKey } =
-    useReadyRoomSession(session, getDecryptoRoomCommandFailureMessage);
+  const { user, state, revision, submit, submitOperation, commands } = useReadyRoomSession(
+    session,
+    getDecryptoRoomCommandFailureMessage,
+  );
   const isHost = state.hostUserId === user.id;
   const mySeat = getDecryptoUserSeat(state, user.id);
   const viewer: RoomViewer = { userId: user.id, isHost, seat: mySeat };
@@ -109,6 +110,7 @@ export function useDecryptoRoomState(
     session,
     user,
     submitOperation,
+    commands,
     isSetup: isLobby,
     isHost,
     mySeat,
@@ -148,12 +150,12 @@ export function useDecryptoRoomState(
     createDecryptoHostManagement({
       state,
       capabilities,
-      isSubmitting,
       submit,
     });
 
   const shellModel: RoomShellModel = createDecryptoRoomShellModel({
     roomCode: room.roomCode,
+    commands,
     viewer,
     capabilities,
     onBack: () => entryController.requestExit(capabilities.shouldConfirmExit),
@@ -166,7 +168,7 @@ export function useDecryptoRoomState(
     state,
     revision,
     controlledSeat,
-    seatsVisuallyDisabled: isSubmitting || seatController.isSubmitting,
+    seatsVisuallyDisabled: false,
     onSeatPress,
     onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
     seatController,
@@ -176,8 +178,6 @@ export function useDecryptoRoomState(
     onProfileLeaveSeat: profile.leaveSelf,
     share,
     isLobby,
-    isSubmitting,
-    pendingActionKey,
     buildHostManagement,
     releaseBot: bots.release,
     review: review.entry,
@@ -193,7 +193,6 @@ export function useDecryptoRoomState(
     controlledSeat,
     isHost,
     submit,
-    isSubmitting,
     isTakeoverLoading: takeover.isLoading,
     isTakeoverMissing: takeover.isMissing,
     hasTakeoverError: takeover.hasError,

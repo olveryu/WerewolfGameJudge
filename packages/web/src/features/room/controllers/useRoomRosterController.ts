@@ -3,6 +3,7 @@
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import type { RoomSeatProfile } from '@game-judge/game-engine/platform/room/roster';
 
+import type { KeyGroup } from '@/components/keyGroup';
 import type { User } from '@/contexts/AuthContext';
 import type { RoomSetupCapabilitiesInput } from '@/features/room/model/RoomCapabilities';
 
@@ -28,6 +29,8 @@ export function useRoomRosterController<TState extends BaseGameState<string>>(
     readonly user: User;
     readonly mySeat: number | null;
     readonly submitOperation: RoomCommandSubmission<TState>['submit'];
+    /** The room's key group; the profile card's seat actions are submit keys of it. */
+    readonly commands: KeyGroup;
   },
 ): RoomRosterController {
   const seats = useStandardSeatCommands(params, params.user);
@@ -37,6 +40,7 @@ export function useRoomRosterController<TState extends BaseGameState<string>>(
   });
   const profile = useRoomProfileController({
     myUserId: params.user.id,
+    submission: { commands: params.commands, submit: params.submitOperation },
     kickSeat: seats.kickSeat,
     leaveSeat: seats.leaveSeat,
   });

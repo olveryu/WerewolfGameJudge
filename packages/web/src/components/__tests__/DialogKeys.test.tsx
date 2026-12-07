@@ -2,6 +2,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { type DialogKey, DialogKeys, type DialogKeysSpec } from '../DialogKeys';
+import { KeyGroupProvider, useKeyGroup } from '../keyGroup';
 
 const { warn } = vi.hoisted(() => ({ warn: vi.fn() }));
 vi.mock('@/utils/logger', async (importOriginal) => {
@@ -66,7 +67,7 @@ describe('DialogKeys', () => {
     expect(keyRow()).toHaveAttribute('data-layout', 'quiet');
   });
 
-  it('holds the other key while a press runs, then releases it', async () => {
+  it('draws a submit key busy from its group while a dismiss (an open key) stays pressable', async () => {
     let settle: () => void = () => undefined;
     const onConfirm = vi.fn(
       () =>
@@ -74,49 +75,114 @@ describe('DialogKeys', () => {
           settle = resolve;
         }),
     );
-    render(
-      <DialogKeys
-        keys={{
-          kind: 'confirm',
-          size: 'md',
-          dismiss: { label: '取消', onPress: vi.fn() },
-          confirm: { label: '确定', onPress: onConfirm },
-        }}
-      />,
-    );
+    const onDismiss = vi.fn();
+    function Row() {
+      const keys = useKeyGroup('测试组');
+      return (
+        <KeyGroupProvider group={keys}>
+          <DialogKeys
+            keys={{
+              kind: 'confirm',
+              size: 'md',
+              dismiss: { label: '取消', onPress: onDismiss },
+              confirm: {
+                label: '确定',
+                submit: { key: 'confirm', label: '确定', action: onConfirm },
+              },
+            }}
+          />
+        </KeyGroupProvider>
+      );
+    }
+    render(<Row />);
     fireEvent.click(screen.getByRole('button', { name: '确定' }));
-    expect(screen.getByRole('button', { name: '取消' })).toBeDisabled();
+    // The pressed key stays focusable and busy; a second press is swallowed.
+    const confirm = screen.getByRole('button', { name: '确定' });
+    expect(confirm).toBeEnabled();
+    expect(confirm).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(confirm);
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    expect(onDismiss).toHaveBeenCalledOnce();
     await act(async () => settle());
-    expect(screen.getByRole('button', { name: '取消' })).toBeEnabled();
+    expect(confirm).not.toHaveAttribute('aria-busy');
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
-  it('logs a rejected press and keeps the keys usable for a retry', async () => {
+  it('logs a rejected press with its group and keeps the key usable for a retry', async () => {
     const failure = new Error('network');
-    render(
-      <DialogKeys
-        keys={{
-          kind: 'confirm',
-          size: 'md',
-          confirm: { label: '提交', onPress: () => Promise.reject(failure) },
-        }}
-      />,
-    );
+    function Row() {
+      const keys = useKeyGroup('测试组');
+      return (
+        <KeyGroupProvider group={keys}>
+          <DialogKeys
+            keys={{
+              kind: 'confirm',
+              size: 'md',
+              confirm: {
+                label: '提交',
+                submit: { key: 'submit', label: '提交', action: () => Promise.reject(failure) },
+              },
+            }}
+          />
+        </KeyGroupProvider>
+      );
+    }
+    render(<Row />);
     fireEvent.click(screen.getByRole('button', { name: '提交' }));
     await waitFor(() =>
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('提交'), failure),
+      expect(warn).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ scope: '测试组', label: '提交', error: failure }),
+      ),
     );
-    expect(screen.getByRole('button', { name: '提交' })).toBeEnabled();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: '提交' })).not.toHaveAttribute('aria-busy'),
+    );
+  });
+
+  it('submits its form through a submit key, which stays focusable while the form sends', async () => {
+    let settle: () => void = () => undefined;
+    const send = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          settle = resolve;
+        }),
+    );
+    function Form() {
+      const keys = useKeyGroup('表单');
+      const submit = { key: 'send', label: '提交', action: send };
+      return (
+        <KeyGroupProvider group={keys}>
+          <form id="sample-form" {...keys.form(submit)} />
+          <DialogKeys
+            keys={{
+              kind: 'submit',
+              size: 'md',
+              submit: { label: '提交', form: 'sample-form', submit },
+            }}
+          />
+        </KeyGroupProvider>
+      );
+    }
+    render(<Form />);
+    fireEvent.click(screen.getByRole('button', { name: '提交' }));
+    expect(send).toHaveBeenCalledTimes(1);
+    const busy = screen.getByRole('button', { name: '提交' });
+    expect(busy).toHaveAttribute('aria-busy', 'true');
+    expect(busy).not.toBeDisabled();
+    fireEvent.click(busy);
+    expect(send).toHaveBeenCalledTimes(1);
+    await act(async () => settle());
   });
 
   it('cannot be written without a key, nor with a confirm on a dismiss-only row', () => {
     // @ts-expect-error A keys row names at least one key.
     const empty: DialogKeysSpec = { size: 'md' };
-    // @ts-expect-error A dismiss-only row has no filled key.
     const dismissOnly: DialogKeysSpec = {
       kind: 'dismiss',
       size: 'md',
       dismiss: { label: '关闭', onPress: vi.fn() },
+      // @ts-expect-error A dismiss-only row has no filled key.
       confirm: { label: '确定', onPress: vi.fn() },
     };
     expect([empty, dismissOnly]).toHaveLength(2);

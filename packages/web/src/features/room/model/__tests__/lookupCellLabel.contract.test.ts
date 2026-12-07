@@ -16,7 +16,6 @@ const press = () => undefined;
 const surface = {
   key: 'card',
   audience: 'participant',
-  isSubmitting: false,
   cellDetail: null,
 } as const;
 
@@ -37,7 +36,7 @@ function recordOf(label: string, cellLabel: '对局记录') {
       confirmation: { title: '查看昨夜信息？' },
       testID: 'last-night-button',
       hasSettledRecord: true,
-      onPress: press,
+      press: { kind: 'open', onPress: press },
     }),
   };
 }

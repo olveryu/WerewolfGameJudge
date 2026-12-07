@@ -1,9 +1,10 @@
 /** A sheriff-election panel model built from a view, for the panel's and the ballot's tests. */
 
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import type { SheriffElectionViewModel } from '@/games/werewolf/room/day/sheriffElectionViewModel';
-import type {
-  SheriffElectionPanelModel,
-  SheriffElectionPendingAction,
+import {
+  sheriffActionKey,
+  type SheriffElectionPanelModel,
 } from '@/games/werewolf/room/day/useSheriffElection';
 
 const BASE_VIEW: SheriffElectionViewModel = {
@@ -25,20 +26,27 @@ const BASE_VIEW: SheriffElectionViewModel = {
   advanceLabel: null,
 };
 
+/**
+ * The ballot keys are room submit keys built the way `useSheriffElection` builds them
+ * (`commandSubmitKey`); they read the room's group where they are rendered.
+ */
 export function createModel(
   viewOverrides: Partial<SheriffElectionViewModel> = {},
-  pendingAction: SheriffElectionPendingAction | null = null,
   remainingSeconds: number | null = null,
 ): SheriffElectionPanelModel {
+  const vote = vi.fn(async (_targetSeat: number | null, _actionKey: string) => undefined);
   return {
     view: { ...BASE_VIEW, ...viewOverrides },
     remainingSeconds,
-    pendingAction,
-    register: vi.fn(async () => undefined),
-    cancelRegistration: vi.fn(async () => undefined),
-    withdraw: vi.fn(async () => undefined),
-    vote: vi.fn(async () => undefined),
-    advance: vi.fn(async () => undefined),
-    endBySelfDestruct: vi.fn(() => Promise.resolve()),
+    register: vi.fn(async (_actionKey: string) => undefined),
+    cancelRegistration: vi.fn(async (_actionKey: string) => undefined),
+    withdraw: vi.fn(async (_actionKey: string) => undefined),
+    vote,
+    voteKey: (targetSeat) =>
+      commandSubmitKey(sheriffActionKey({ kind: 'vote', targetSeat }), '投票', (actionKey) =>
+        vote(targetSeat, actionKey),
+      ),
+    advance: vi.fn(async (_actionKey: string) => undefined),
+    endBySelfDestruct: vi.fn((_actionKey: string) => Promise.resolve()),
   };
 }

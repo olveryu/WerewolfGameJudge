@@ -5,20 +5,27 @@
  * Callers own the behaviour (click, disabled, test id). Werewolf's key clears every role instead,
  * so it is its own 「清空角色」 trash key, not this one.
  */
-import type { ComponentProps } from 'react';
-
 import { IconButton } from '@/components/IconButton';
 import IconRefreshOutline from '~icons/ion/refresh-outline';
 
-type ConfigResetButtonProps = Omit<ComponentProps<typeof IconButton>, 'label' | 'icon' | 'variant'>;
-
-export function ConfigResetButton(props: ConfigResetButtonProps) {
+/** An open key: it edits the draft, so it starts no work of its own. */
+export function ConfigResetButton({
+  onClick,
+  disabled,
+  'data-testid': testId,
+}: {
+  readonly onClick: () => void;
+  readonly disabled: boolean;
+  readonly 'data-testid': string;
+}) {
   return (
     <IconButton
-      {...props}
       label="重置配置"
       variant="plain"
       icon={<IconRefreshOutline aria-hidden />}
+      onClick={onClick}
+      disabled={disabled}
+      data-testid={testId}
     />
   );
 }

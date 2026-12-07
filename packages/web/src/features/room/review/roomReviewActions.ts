@@ -51,8 +51,8 @@ export function buildReviewBottomButton(entry: RoomReviewEntry): RoomPlayerActio
     testID: TESTIDS.roomReviewOpenButton,
     opensDialog: true,
     ...declaredConfirmation(entry),
-    state: entry.isEnabled
-      ? { kind: 'ready', onPress: entry.onPress }
+    press: entry.isEnabled
+      ? { kind: 'open', onPress: entry.onPress }
       : { kind: 'blocked', reason: entry.disabledReason },
     standing: 'available',
     slot: reviewSlot(REVIEW_TITLE),

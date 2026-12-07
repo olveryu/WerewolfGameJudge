@@ -55,7 +55,11 @@ const noElementOnServer = () => null;
  */
 export interface UnsavedChanges {
   readonly isDirty: boolean;
-  /** A save is in flight: the page does not close until it settles. */
+  /**
+   * A save is in flight: the page does not close until it settles. It is the work of the page's
+   * own key group (`keys.holds(...)` of the group whose submit key saves the form), so the hold
+   * and the save key's busy look come from one flight.
+   */
   readonly isSubmitting: boolean;
 }
 
@@ -187,8 +191,10 @@ export function PanelDialog({
   readonly unsavedChanges: UnsavedChanges | null;
   /**
    * Called on the close key, Escape, the backdrop and a drag down (a form asks first, see
-   * `closeUnlessUnsaved`). `null`: no close key and no dismissal, for a required step the room
-   * finishes itself (the decrypto team setup) or while an admin save is in flight; only a
+   * `closeUnlessUnsaved`). While a save declared in the panel is in flight the close key stays
+   * visible but draws held (the look table's held: dimmed, natively disabled) and Escape, the
+   * backdrop and a drag down do nothing (`BottomSheet` `held`). `null`: no close key and no
+   * dismissal, for a required step the room finishes itself (the decrypto team setup); only a
    * `centered` or `side` panel, which is never dragged.
    */
   readonly onClose: (() => void) | null;
@@ -229,12 +235,12 @@ export function PanelDialog({
     onClose === null
       ? null
       : (via: SheetCloseVia) => {
-          if (holdsClose(combined)) {
+          // A save in flight holds the sheet itself (`held`: no close reaches here), so what can
+          // hold a close that arrives is edits, named by `heldBy`.
+          if (combined.isDirty) {
             panelLog.debug('Close requested with unsaved changes', {
               panel: title,
               heldBy: combined.heldBy,
-              isDirty: combined.isDirty,
-              isSubmitting: combined.isSubmitting,
               via,
             });
           }
@@ -267,6 +273,7 @@ export function PanelDialog({
       bodyFlush={isContentFlush}
       footer={footer === null ? null : <footer className="panel-dialog-footer">{footer}</footer>}
       guarded={holdsClose(combined)}
+      held={combined.isSubmitting}
     >
       <PanelTabRowContext value={tabRow}>
         <PanelHostContext value={host}>{children}</PanelHostContext>
@@ -438,6 +445,9 @@ function PlacedSubpage({
           label="返回"
           icon={<IconArrowBack aria-hidden />}
           onClick={subpage.back}
+          // Its own save in flight holds the step like the panel's close key (Escape is held by
+          // `closeUnlessUnsaved`).
+          disabled={isSubmitting}
           data-testid={TESTIDS.panelSubpageBack}
         />
         <h2 id={titleId} className="panel-subpage-title">

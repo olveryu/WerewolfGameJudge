@@ -74,6 +74,7 @@ import { TESTIDS } from '@/testids';
 
 import {
   createWerewolfHostManagement,
+  type LastNightConfirmation,
   type WerewolfHostControlAction,
 } from './createWerewolfHostManagement';
 import type { PanelFlowProgress } from './day/panelFlow';
@@ -99,8 +100,8 @@ interface WerewolfCapabilitiesInput {
   readonly requestMoveSeat: (seat: number) => void;
   readonly leaveSeat: () => void;
   readonly kickSeat: (seat: number) => void;
-  readonly clearSeats: () => void;
-  readonly fillBots: () => void;
+  readonly clearSeats: (actionKey: string) => Promise<unknown>;
+  readonly fillBots: (actionKey: string) => Promise<unknown>;
   readonly configureGame: () => void;
   readonly openProfile: (target: RoomProfileTarget) => void;
   readonly takeOverBots: RoomCapability<readonly [seat: number]>;
@@ -302,7 +303,6 @@ export function createWerewolfStepActionList(input: {
               testID: TESTIDS.roomViewIdentityButton,
               cellLabel: VIEW_IDENTITY_LABEL,
               cellDetail: null,
-              isSubmitting: false,
               standing:
                 viewModel.status === GameStatus.Assigned &&
                 !viewModel.viewedSeats.includes(effectiveSeat)
@@ -367,7 +367,6 @@ export function createWerewolfStepActionList(input: {
                 key: `personalDaytimeView:${view.key}`,
                 audience: 'participant',
                 testID: TESTIDS.personalDaytimeViewButton(view.key),
-                isSubmitting: false,
                 standing: personalViewStanding,
               },
             ),
@@ -533,6 +532,7 @@ export function createWerewolfBoardInfoSections(
 interface WerewolfRoomShellModelInput extends Pick<
   RoomShellModelInput,
   | 'roomCode'
+  | 'commands'
   | 'viewer'
   | 'capabilities'
   | 'connection'
@@ -554,23 +554,24 @@ interface WerewolfRoomShellModelInput extends Pick<
   readonly controlledSeat: number | null;
   readonly onReleaseBot: () => void;
   readonly onBotSeatLongPress: ((seat: number) => void) | null;
-  readonly isActionSubmitting: boolean;
-  readonly isHostActionSubmitting: boolean;
-  readonly isSubmitting: boolean;
-  readonly pendingActionKey: string | null;
   readonly playerActions: RoomPlayerActionModel;
   readonly sheriffElectionPanel: SheriffElectionPanelModel | null;
   readonly panelFlow: PanelFlowProgress;
-  readonly onHostControl: (action: WerewolfHostControlAction) => void;
+  readonly onHostControl: (
+    action: WerewolfHostControlAction,
+    actionKey: string,
+  ) => Promise<unknown>;
   readonly hostControlConfirmations: Readonly<
     Record<WerewolfHostControlAction, RoomActionConfirmation>
   >;
-  readonly onMarkAllBotsViewed: () => void;
-  readonly onMarkAllBotsGroupConfirmed: () => void;
+  readonly onMarkAllBotsViewed: (actionKey: string) => Promise<unknown>;
+  /** Submits under the `actionKey` the host key hands it. */
+  readonly onMarkAllBotsGroupConfirmed: (actionKey: string) => Promise<unknown>;
   readonly onMusicSettings: () => void;
   readonly onGrantReviewAccess: () => void;
   readonly onLastNightInfo: () => void;
   readonly onLastNightDeaths: () => void;
+  readonly lastNightConfirmation: LastNightConfirmation;
   readonly announcements: readonly WerewolfDaytimeAnnouncement[];
   readonly onAnnouncement: (announcement: WerewolfDaytimeAnnouncement) => void;
   readonly onSelectMvp: () => void;
@@ -608,7 +609,6 @@ export function createWerewolfRoomShellModel(input: WerewolfRoomShellModelInput)
         input.viewer.seat !== null && !viewModel.viewedSeats.includes(input.viewer.seat),
       ...counts,
       isAudioPlaying: state.isAudioPlaying,
-      isHostActionSubmitting: input.isHostActionSubmitting,
       mvpSeat: viewModel.day.mvpSeat,
       onSelectMvp: input.onSelectMvp,
       canMarkAllBotsViewed:
@@ -630,6 +630,7 @@ export function createWerewolfRoomShellModel(input: WerewolfRoomShellModelInput)
       onGrantReviewAccess: input.onGrantReviewAccess,
       onLastNightInfo: input.onLastNightInfo,
       onLastNightDeaths: input.onLastNightDeaths,
+      lastNightConfirmation: input.lastNightConfirmation,
       announcements: input.announcements,
       onAnnouncement: input.onAnnouncement,
     });
@@ -638,6 +639,7 @@ export function createWerewolfRoomShellModel(input: WerewolfRoomShellModelInput)
   return createRoomShellModel({
     gameType: 'werewolf',
     roomCode: input.roomCode,
+    commands: input.commands,
     viewer: input.viewer,
     capabilities: input.capabilities,
     connection: input.connection,
@@ -648,8 +650,6 @@ export function createWerewolfRoomShellModel(input: WerewolfRoomShellModelInput)
     phase: viewModel.status,
     step: state.nightState?.slice.current?.stepId ?? null,
     isAudioPlaying: state.isAudioPlaying,
-    isSubmitting: input.isSubmitting,
-    pendingActionKey: input.pendingActionKey,
     onBack: input.onBack,
     onTitlePress: input.onTitlePress,
     onTitleLongPress: input.onTitleLongPress,
@@ -664,7 +664,7 @@ export function createWerewolfRoomShellModel(input: WerewolfRoomShellModelInput)
       sheriffElectionView: input.sheriffElectionPanel?.view ?? null,
       revision: `${input.revision}:${controlledSeat ?? 'self'}:${input.seatSelection?.eligible.join(',') ?? '-'}:${selectedSeats(input.seatSelection).join(',')}`,
     }),
-    seatsVisuallyDisabled: isAudioPlaybackLocked(state.isAudioPlaying) || input.isActionSubmitting,
+    seatsVisuallyDisabled: isAudioPlaybackLocked(state.isAudioPlaying),
     onBotSeatLongPress: input.onBotSeatLongPress,
     playerActions: input.playerActions,
     buildHostManagement,

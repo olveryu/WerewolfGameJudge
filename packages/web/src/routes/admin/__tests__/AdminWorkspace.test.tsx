@@ -716,7 +716,8 @@ describe('admin workspace', () => {
       }),
     );
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/admin/rooms'));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    // The sheet leaves through its exit transition, as after Escape above.
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByRole('button', { name: '切换页面，当前：房间' })).toHaveAttribute(
       'aria-expanded',
       'false',

@@ -94,12 +94,12 @@
   outline-offset: var(--border-width);
 }
 
-.chip:active:not(:disabled) {
+.chip:active:not(:disabled, [aria-busy='true'][aria-disabled='true']) {
   box-shadow: var(--surface-button-shadow-pressed);
   transform: translateY(var(--space-micro));
 }
 
-.chip:disabled {
+.chip:is(:disabled, [aria-busy='true'][aria-disabled='true']) {
   opacity: var(--opacity-disabled);
   cursor: default;
 }
@@ -111,7 +111,7 @@
 }
 
 @media (hover: hover) {
-  .chip:not(:disabled):hover {
+  .chip:not(:disabled, [aria-busy='true'][aria-disabled='true']):hover {
     transform: translateY(calc(-1 * var(--space-micro)));
   }
 }

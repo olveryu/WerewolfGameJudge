@@ -106,6 +106,12 @@ export type TabListProps = TabListLook &
   TabListContent & {
     /** Tabs that switch one section of a panel's content, in place (see `TabList`). */
     readonly scope?: 'section';
+    /**
+     * Every tab is unavailable: work that the selected tab's content belongs to is running — the
+     * page's key group is `held` (keyPress.ts), or the page is in a running phase of its own (the
+     * gacha page while a pack is being opened). Natively disabled, like the group's other keys.
+     */
+    readonly disabled?: boolean;
   };
 
 /**
@@ -116,7 +122,14 @@ export type TabListProps = TabListLook &
  * the panel's fixed tab row, or `scope="section"`: tabs that switch one section of the content (a
  * card's categories, a titled section's views) and stay in place. Anything else fails fast.
  */
-export function TabList({ label, variant, layout = 'fill', scope, items }: TabListProps) {
+export function TabList({
+  label,
+  variant,
+  layout = 'fill',
+  scope,
+  items,
+  disabled = false,
+}: TabListProps) {
   const panelTabRow = use(PanelTabRowContext);
   if (panelTabRow !== null && scope !== 'section') {
     throw new Error(
@@ -136,6 +149,7 @@ export function TabList({ label, variant, layout = 'fill', scope, items }: TabLi
         <ArkTabs.Trigger
           key={item.value}
           value={item.value}
+          disabled={disabled}
           className="tab"
           data-tone={item.tone}
           data-testid={item.testId}

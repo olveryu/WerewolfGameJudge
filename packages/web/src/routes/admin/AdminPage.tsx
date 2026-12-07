@@ -3,10 +3,13 @@ import './admin.css';
 import './AdminPage.css';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import { Button } from '@/components/Button';
+import { DraftFieldset } from '@/components/DraftFieldset';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import { TextField } from '@/components/TextField';
 import { verifyAdminPassword } from '@/features/admin/services/adminAuth';
 import {
@@ -38,7 +41,9 @@ export function AdminPage() {
   };
   const [cached] = useState(readAdminCredential);
   const [authenticated, setAuthenticated] = useState(false);
-  const [verifying, setVerifying] = useState(cached !== null);
+  // The cached credential is verified on mount, by no key; it holds the login form meanwhile.
+  const [verifyingCached, setVerifyingCached] = useState(cached !== null);
+  const keys = useKeyGroup('管理后台登录', { heldBy: verifyingCached });
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -57,7 +62,7 @@ export function AdminPage() {
         setError('验证失败，请重新输入密码重试');
       })
       .finally(() => {
-        if (active) setVerifying(false);
+        if (active) setVerifyingCached(false);
       });
     return () => {
       active = false;
@@ -76,9 +81,7 @@ export function AdminPage() {
     return () => window.removeEventListener(ADMIN_SESSION_EXPIRED_EVENT, expired);
   }, [client]);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setVerifying(true);
+  async function submit() {
     setError(null);
     try {
       const credential = password.trim();
@@ -90,10 +93,11 @@ export function AdminPage() {
     } catch (cause: unknown) {
       handleError(cause, { label: '验证管理员身份', logger: adminLog, feedback: false });
       setError('无法验证管理员身份，请重试');
-    } finally {
-      setVerifying(false);
     }
   }
+  const loginKey: SubmitKey = { key: 'login', label: '进入工作台', action: submit };
+  // The page's one piece of work: this key's check, or the cached password's (`heldBy`).
+  const verifying = keys.holds('any');
 
   return (
     <div className="admin-console">
@@ -102,38 +106,41 @@ export function AdminPage() {
       ) : (
         <>
           <ScreenHeader title="管理后台" onBack={goBack} tone="admin" />
-          <main className="admin-login" data-testid={TESTIDS.adminLoginScreen}>
-            <form className="admin-login-panel" onSubmit={(event) => void submit(event)}>
-              <div className="admin-brand-mark">
-                <IconLockClosedOutline aria-hidden />
-              </div>
-              <h2 className="admin-page-title">进入管理后台</h2>
-              <p className="admin-muted">数据、运营与运行状况，尽在一个工作台。</p>
-              {localMockMode && (
-                <p className="admin-mock-banner" role="status">
-                  本地模拟模式 · 密码 local-admin · 数据不会写入真实服务
-                </p>
-              )}
-              <label htmlFor="admin-password">管理密码</label>
-              <TextField
-                id="admin-password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                disabled={verifying}
-              />
-              {error !== null && (
-                <p role="alert" className="admin-error">
-                  {error}
-                </p>
-              )}
-              <Button type="submit" fullWidth loading={verifying} disabled={!password.trim()}>
-                {verifying ? '正在验证…' : '进入工作台'}
-              </Button>
-            </form>
-          </main>
+          <KeyGroupProvider group={keys}>
+            <main className="admin-login" data-testid={TESTIDS.adminLoginScreen}>
+              <form className="admin-login-panel" onSubmit={keys.form(loginKey).onSubmit}>
+                <div className="admin-brand-mark">
+                  <IconLockClosedOutline aria-hidden />
+                </div>
+                <h2 className="admin-page-title">进入管理后台</h2>
+                <p className="admin-muted">数据、运营与运行状况，尽在一个工作台。</p>
+                {localMockMode && (
+                  <p className="admin-mock-banner" role="status">
+                    本地模拟模式 · 密码 local-admin · 数据不会写入真实服务
+                  </p>
+                )}
+                <DraftFieldset legend="管理密码">
+                  <label htmlFor="admin-password">管理密码</label>
+                  <TextField
+                    id="admin-password"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                  />
+                </DraftFieldset>
+                {error !== null && (
+                  <p role="alert" className="admin-error">
+                    {error}
+                  </p>
+                )}
+                <Button type="submit" fullWidth submit={loginKey} disabled={!password.trim()}>
+                  {verifying ? '正在验证…' : '进入工作台'}
+                </Button>
+              </form>
+            </main>
+          </KeyGroupProvider>
         </>
       )}
     </div>

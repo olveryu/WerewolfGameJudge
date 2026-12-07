@@ -4,10 +4,13 @@ import { type ReactNode, useState } from 'react';
 
 import { AppDrawer, type DrawerPlacement } from '@/components/AppDialog';
 import { IconButton } from '@/components/IconButton';
+import { log } from '@/utils/logger';
 import { useViewportWidth } from '@/utils/useViewportWidth';
 import IconClose from '~icons/ion/close';
 
 import { isSheetDocked, SIDE_PANEL_MIN_VIEWPORT } from './sheetSize';
+
+const sheetLog = log.extend('BottomSheet');
 
 /**
  * The sheet's own visible heading row: the title, an optional line under it, and a close key
@@ -124,7 +127,12 @@ export function BottomSheet({
   /** Children print edge to edge instead of inside the padded column. */
   readonly bodyFlush?: boolean;
   readonly footer?: ReactNode;
-  /** An action pressed inside the sheet is in flight: no close of any kind until it settles. */
+  /**
+   * An action pressed inside the sheet is in flight: no close of any kind until it settles. The
+   * close key stays visible, natively disabled (the key look table's held); Escape and the
+   * backdrop are off; a drag down snaps back through its points (`snapToSequentialPoints`) and
+   * the dismissal zag still reports for it is dropped.
+   */
   readonly held?: boolean;
   /** A close request may be refused (see above). */
   readonly guarded?: boolean;
@@ -163,7 +171,12 @@ export function BottomSheet({
         // zag's drawer reports `open: false` twice for a controlled sheet: once as the close
         // request and again when its exit ends (`closing` → `closed` runs `invokeOnClose`). Only
         // the request, made while the caller still has the sheet open, is forwarded.
-        if (!details.open && open && close !== null) close('dismiss');
+        if (!details.open && open) {
+          if (close !== null) close('dismiss');
+          // Escape and the backdrop are off while held; what still arrives is a drag released
+          // past the close point, which settles back on its snap point.
+          else if (held) sheetLog.debug('Kept a held sheet open on a dismissal', { sheet: title });
+        }
       }}
       onExitComplete={() => {
         setExpandableSnapPoint(HALF_SCREEN);

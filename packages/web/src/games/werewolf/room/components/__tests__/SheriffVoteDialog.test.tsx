@@ -2,14 +2,24 @@
 
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
+import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPress';
 import { SheriffVoteDialog } from '@/games/werewolf/room/components/SheriffVoteDialog';
-import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
+import {
+  sheriffActionKey,
+  type SheriffElectionPanelModel,
+} from '@/games/werewolf/room/day/useSheriffElection';
+import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { TESTIDS } from '@/testids';
 
 import { createModel } from './sheriffElectionModel';
 
-function renderBallot(model: SheriffElectionPanelModel) {
-  return render(<SheriffVoteDialog model={model} onClose={vi.fn()} />);
+function renderBallot(
+  model: SheriffElectionPanelModel,
+  flight: KeyGroupFlight = IDLE_KEY_GROUP_FLIGHT,
+) {
+  return render(<SheriffVoteDialog model={model} onClose={vi.fn()} />, {
+    wrapper: keyGroupWrapper(flight),
+  });
 }
 
 describe('SheriffVoteDialog', () => {
@@ -43,14 +53,22 @@ describe('SheriffVoteDialog', () => {
     const selected = screen.getByTestId(TESTIDS.sheriffCandidateButton(1));
     expect(selected).toBeEnabled();
     expect(selected).toBeChecked();
-    expect(selected).toHaveAttribute('aria-busy', 'false');
+    expect(selected).not.toHaveAttribute('aria-busy');
     expect(screen.queryByText(/Alice|Bob/)).toBeNull();
     expect(screen.queryByTestId(TESTIDS.sheriffActiveCandidateSeats)).toBeNull();
 
     fireEvent.click(screen.getByTestId(TESTIDS.sheriffCandidateButton(1)));
     fireEvent.click(screen.getByTestId(TESTIDS.sheriffAbstainButton));
-    expect(model.vote).toHaveBeenNthCalledWith(1, 1);
-    expect(model.vote).toHaveBeenNthCalledWith(2, null);
+    expect(model.vote).toHaveBeenNthCalledWith(
+      1,
+      1,
+      sheriffActionKey({ kind: 'vote', targetSeat: 1 }),
+    );
+    expect(model.vote).toHaveBeenNthCalledWith(
+      2,
+      null,
+      sheriffActionKey({ kind: 'vote', targetSeat: null }),
+    );
   });
 
   it('never shows the settle countdown in the vote-progress area, even once every vote is in', () => {
@@ -68,7 +86,6 @@ describe('SheriffVoteDialog', () => {
         canVote: false,
         candidateOptions: [],
       },
-      null,
       5,
     );
     renderBallot(model);
@@ -95,7 +112,6 @@ describe('SheriffVoteDialog', () => {
         canVote: false,
         candidateOptions: [],
       },
-      null,
       0,
     );
     renderBallot(model);
@@ -104,38 +120,39 @@ describe('SheriffVoteDialog', () => {
     expect(screen.queryByText(/秒后自动公布结果|即将自动公布结果/)).toBeNull();
   });
 
-  it('disables every visible action while a vote command is pending', () => {
-    const model = createModel(
-      {
-        phase: 'firstVote',
-        canVote: true,
-        canAdvance: true,
-        advanceLabel: '公布首轮结果',
-        // An open vote always has public candidate records (the view
-        // model only reports null records during registration); the ballot
-        // renders the projection, which fails fast on the inconsistent
-        // combination of an open vote with no records.
-        candidateRecords: {
-          registeredSeats: [0],
-          withdrawnSeats: [],
-          activeCandidateSeats: [0],
-        },
-        voteProgress: { submittedCount: 0, eligibleCount: 1, pendingSeats: [0] },
-        myBallot: { kind: 'notSubmitted' },
-        candidateOptions: [{ seat: 0, isSelected: false }],
+  it('keeps the pending ballot busy and focusable and holds the other ballots', () => {
+    const model = createModel({
+      phase: 'firstVote',
+      canVote: true,
+      canAdvance: true,
+      advanceLabel: '公布首轮结果',
+      // An open vote always has public candidate records (the view
+      // model only reports null records during registration); the ballot
+      // renders the projection, which fails fast on the inconsistent
+      // combination of an open vote with no records.
+      candidateRecords: {
+        registeredSeats: [0],
+        withdrawnSeats: [],
+        activeCandidateSeats: [0],
       },
-      { kind: 'vote', targetSeat: 0 },
-    );
-    renderBallot(model);
+      voteProgress: { submittedCount: 0, eligibleCount: 1, pendingSeats: [0] },
+      myBallot: { kind: 'notSubmitted' },
+      candidateOptions: [{ seat: 0, isSelected: false }],
+    });
+    renderBallot(model, {
+      inFlight: true,
+      pendingKey: sheriffActionKey({ kind: 'vote', targetSeat: 0 }),
+    });
 
     const candidateButton = screen.getByTestId(TESTIDS.sheriffCandidateButton(0));
     const abstainButton = screen.getByTestId(TESTIDS.sheriffAbstainButton);
-    expect(candidateButton).toBeDisabled();
+    expect(candidateButton).not.toBeDisabled();
     expect(candidateButton).not.toBeChecked();
     expect(candidateButton).toHaveAttribute('aria-busy', 'true');
+    expect(candidateButton).toHaveAttribute('aria-disabled', 'true');
     expect(abstainButton).toBeDisabled();
     expect(abstainButton).not.toBeChecked();
-    expect(abstainButton).toHaveAttribute('aria-busy', 'false');
+    expect(abstainButton).not.toHaveAttribute('aria-busy');
     fireEvent.click(candidateButton);
     fireEvent.click(abstainButton);
     expect(model.vote).not.toHaveBeenCalled();

@@ -88,6 +88,26 @@ const UI_STYLE_SELECTORS = [
   },
 ];
 
+// A press that starts async work is a submit key (packages/web/src/components/keyPress.ts):
+// `submit={key}` on a key of a page's `useKeyGroup` (components/keyGroup.tsx), or
+// `commandSubmitKey` for a room command. A handler that fires the promise and forgets it
+// (`void work()`) leaves the key pressable mid-request (double submissions) or drops focus.
+const KEY_PRESS_MESSAGE =
+  'A press that starts async work is a submit key: `submit={key}` in a useKeyGroup group (components/keyGroup.tsx), or commandSubmitKey (features/room/model/commandSubmitKey.ts) for a room command. The key is busy while its own work runs and the group is held (docs/DESIGN.md「按键」). Navigation (`void navigate(...)`) is exempt.';
+const VOIDED_WORK =
+  "UnaryExpression[operator='void'][argument.type='CallExpression']:not([argument.callee.name='navigate'])";
+const KEY_PRESS_SELECTORS = [
+  { selector: `JSXAttribute[name.name=/^on[A-Z]/] ${VOIDED_WORK}`, message: KEY_PRESS_MESSAGE },
+  {
+    selector: `VariableDeclarator[id.name=/^(handle|on)[A-Z]/] > :function ${VOIDED_WORK}`,
+    message: KEY_PRESS_MESSAGE,
+  },
+  {
+    selector: `FunctionDeclaration[id.name=/^(handle|on)[A-Z]/] ${VOIDED_WORK}`,
+    message: KEY_PRESS_MESSAGE,
+  },
+];
+
 /**
  * A panel's own tabs draw their bar with PanelDialogTabBar, in the panel's fixed tab row under the
  * heading (docs/DESIGN.md「浮层」): a TabList written inside a PanelDialog's content scrolls with
@@ -751,6 +771,7 @@ export default tseslint.config(
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
         ...PANEL_TAB_BAR_SELECTORS,
+        ...KEY_PRESS_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
         ROLE_BUTTON_SELECTOR,
       ],
@@ -796,6 +817,7 @@ export default tseslint.config(
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
         ...PANEL_TAB_BAR_SELECTORS,
+        ...KEY_PRESS_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
         ROLE_BUTTON_SELECTOR,
         ...SCENE_IMAGE_SELECTORS,
@@ -818,6 +840,7 @@ export default tseslint.config(
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
         ...PANEL_TAB_BAR_SELECTORS,
+        ...KEY_PRESS_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
       ],
     },
@@ -889,6 +912,7 @@ export default tseslint.config(
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
         ...PANEL_TAB_BAR_SELECTORS,
+        ...KEY_PRESS_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
         {
           selector: "JSXAttribute[name.name='role'][value.value='button']",

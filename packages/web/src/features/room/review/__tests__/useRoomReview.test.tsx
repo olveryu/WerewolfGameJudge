@@ -295,6 +295,34 @@ describe('useRoomReview share controls', () => {
     expect(within(dialog).getByText('加载失败 · 点击重试')).toBeTruthy();
   });
 
+  it('keeps the pressed share key mounted and busy while its share runs, never sharing twice', async () => {
+    mockCapture.mockResolvedValue('png');
+    let handOff: (result: 'downloaded') => void = () => undefined;
+    mockShare.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          handOff = resolve;
+        }),
+    );
+    render(<Harness state={available(reviewDocument())} />);
+    act(() => current().open(null));
+    const key = await screen.findByRole('button', { name: '保存／分享图片' });
+    await waitFor(() => expect(key).toBeEnabled());
+
+    key.focus();
+    fireEvent.click(key);
+    await waitFor(() => expect(mockShare).toHaveBeenCalledTimes(1));
+    const pressed = screen.getByTestId(TESTIDS.roomReviewShareButton);
+    expect(pressed).toBe(key);
+    expect(pressed).toHaveAttribute('aria-busy', 'true');
+    expect(pressed).toHaveFocus();
+    fireEvent.click(pressed);
+    expect(mockShare).toHaveBeenCalledTimes(1);
+
+    await act(async () => handOff('downloaded'));
+    await waitFor(() => expect(pressed).not.toHaveAttribute('aria-busy', 'true'));
+  });
+
   it('exports without the dialog for a host closing flow, showing progress until hand-off', async () => {
     mockCapture.mockResolvedValue('png');
     mockShare.mockResolvedValue('handedOff');

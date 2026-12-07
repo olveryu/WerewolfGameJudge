@@ -18,6 +18,7 @@ import { useNavigate } from 'react-router';
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { Button } from '@/components/Button';
 import { InfoSheet } from '@/components/InfoSheet';
+import { useGroupHold } from '@/components/keyGroup';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { Pressable } from '@/components/Pressable';
 import { SectionHeading } from '@/components/SectionHeading';
@@ -49,27 +50,20 @@ function levelTier(level: number): string {
 }
 
 function SeatActions({ model }: { readonly model: RoomProfileCardModel }) {
-  const hasAction = model.isSelf ? model.onLeaveSeat !== null : model.onKick !== null;
-  if (!hasAction) return null;
+  const seatKey = model.isSelf ? model.leaveKey : model.kickKey;
+  if (seatKey === null) return null;
   return (
     <div className="profile-seat-actions">
-      {model.isSelf && model.onLeaveSeat !== null && (
+      {model.isSelf ? (
         <Button
           variant="secondary"
-          loading={model.pendingCommand === 'leave'}
-          onClick={model.onLeaveSeat}
+          submit={seatKey}
           data-testid={TESTIDS.playerProfileLeaveSeatButton}
         >
           离座
         </Button>
-      )}
-      {!model.isSelf && model.onKick !== null && (
-        <Button
-          variant="danger"
-          loading={model.pendingCommand === 'kick'}
-          onClick={model.onKick}
-          data-testid={TESTIDS.playerProfileKickButton}
-        >
+      ) : (
+        <Button variant="danger" submit={seatKey} data-testid={TESTIDS.playerProfileKickButton}>
           移出座位
         </Button>
       )}
@@ -108,8 +102,12 @@ export function PlayerProfileCard({
     readonly statsUserId: string;
     readonly count: number | null;
   } | null>(null);
-  // A seat action pressed on the card is in flight: the card stays, with nothing else to press.
-  const isHeld = model.pendingCommand !== null;
+  // A seat action pressed on the card is in flight (its key is busy in the room's group): the card
+  // stays, with nothing else to press. Derived from the group, never declared by the model.
+  const isHeld = useGroupHold(
+    'PlayerProfileCard',
+    [model.kickKey, model.leaveKey].flatMap((seatKey) => (seatKey === null ? [] : [seatKey.key])),
+  );
   const profileName = target.seat === null ? target.rosterName : `${target.seat + 1}号座位`;
   const handleGameCountChange = useCallback(
     (count: number | null) => {

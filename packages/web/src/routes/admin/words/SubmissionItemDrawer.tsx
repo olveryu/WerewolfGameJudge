@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { PanelDialog } from '@/components/PanelDialog';
 import type { WordLibraryItem } from '@/features/admin/model/adminContracts';
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
@@ -185,7 +186,7 @@ export function SubmissionItemDrawer({
               <DrawerReviewDispatchNotice
                 batchId={batchId}
                 item={resolved}
-                onRefresh={() => void batchQuery.refetch()}
+                onRefresh={() => batchQuery.refetch()}
               />
               <section className="admin-detail-section">
                 <h3 className="admin-section-title">操作记录</h3>
@@ -288,21 +289,30 @@ function DrawerReviewDispatchNotice({
 }: {
   batchId: string;
   item: WordSubmissionItem;
-  onRefresh: () => void;
+  /** Re-reads the batch; the dispatch key stays busy until the new progress is on screen. */
+  onRefresh: () => Promise<unknown>;
 }) {
   const dispatch = useSubmissionCommand(async (ids: string[]) => {
     for (const id of ids) await wordSubmissionsApi.dispatch(batchId, id);
-    onRefresh();
+    await onRefresh();
   });
+  const keys = useKeyGroup('审核任务启动');
   if (item.status !== 'reviewing' || item.reviewId === null) return null;
   const reviewId = item.reviewId;
   return (
-    <>
+    <KeyGroupProvider group={keys}>
       <div className="admin-notice admin-submission-actions">
         <span>
           审核正在后台运行。请刷新进度；启动请求未确认时，可重新确认同一任务，不会产生第二次审核。
         </span>
-        <Button loading={dispatch.isPending} onClick={() => dispatch.mutate([reviewId])}>
+        {/* A failure is shown below (`dispatch.error`); the mutation already reported it. */}
+        <Button
+          submit={{
+            key: 'dispatch',
+            label: '确认审核任务启动',
+            action: () => dispatch.mutateAsync([reviewId]),
+          }}
+        >
           确认审核任务启动
         </Button>
       </div>
@@ -311,7 +321,7 @@ function DrawerReviewDispatchNotice({
           {dispatch.error.message}
         </p>
       )}
-    </>
+    </KeyGroupProvider>
   );
 }
 

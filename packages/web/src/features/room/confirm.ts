@@ -8,7 +8,7 @@ export function confirmAction(input: {
   readonly body?: string;
   readonly tone?: 'default' | 'danger';
   readonly confirmText?: string;
-  readonly onConfirm: () => void | Promise<void>;
+  readonly onConfirm: () => void;
 }): void {
   const title = input.label.endsWith('？') ? input.label : `${input.label}？`;
   const actionText = input.confirmText ?? input.label.replace(/？$/, '');

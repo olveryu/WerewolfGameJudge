@@ -20,6 +20,7 @@ import {
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
 import { expectZoneHierarchy, projectedLookupSlots } from '@/test-utils/expectZoneHierarchy';
+import { roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
 import { viewerFor } from '@/test-utils/roomViewer';
 import {
   buildSecrethitlerPhaseStates,
@@ -79,10 +80,10 @@ function roomShellModel(
   const viewer = viewerFor(audience);
   const model = createSecrethitlerRoomShellModel({
     roomCode: '1234',
-    pendingActionKey: null,
+    commands: testKeyGroup(),
     viewer,
     capabilities: capabilities(),
-    onBack: vi.fn(),
+    onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
     onTitleLongPress: vi.fn(),
     user: { id: viewer.userId, avatarUrl: null },
@@ -122,7 +123,6 @@ function roomShellModel(
     nightActions: [],
     nightMessage: null,
     isSelecting: false,
-    isSubmitting: false,
     // The record key shows once the first government settled (the shared record rule).
     history: {
       hasSettledRecord:
@@ -271,6 +271,17 @@ describe('SECRETHITLER_GUIDANCE_MATRIX', () => {
       label: '修改选票',
       standing: 'available',
     });
+  });
+
+  it('keeps the action entry pressable while a room command runs: it only opens the sheet', () => {
+    const voting = phases.get('voting');
+    if (voting === undefined) throw new Error('Missing voting fixture');
+    const entry = roomShellModel(voting, 'host').playerActions.actions.find(
+      (button) => button.key === 'game-action',
+    );
+    expect(roomKeyState(entry, { inFlight: true, pendingKey: 'other-command' })?.kind).toBe(
+      'ready',
+    );
   });
 
   // Design A8: the record cell waits for the first settled government.

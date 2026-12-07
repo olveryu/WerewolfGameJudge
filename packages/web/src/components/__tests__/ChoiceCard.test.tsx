@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import { ChoiceCard } from '../ChoiceCard';
+import { KeyLook } from '../keyPress';
 
 it('renders the image and label, reports clicks, and shows the check badge only when selected', () => {
   const onClick = vi.fn();
@@ -9,7 +10,7 @@ it('renders the image and label, reports clicks, and shows the check badge only 
       label="赞成"
       imageSrc="/approve.webp"
       isSelected={false}
-      isDisabled={false}
+      disabled={false}
       testId="vote-approve"
       onClick={onClick}
     />,
@@ -25,7 +26,7 @@ it('renders the image and label, reports clicks, and shows the check badge only 
       label="赞成"
       imageSrc="/approve.webp"
       isSelected
-      isDisabled={false}
+      disabled={false}
       testId="vote-approve"
       onClick={onClick}
     />,
@@ -35,18 +36,41 @@ it('renders the image and label, reports clicks, and shows the check badge only 
   expect(selected.querySelector('.choice-check')?.textContent).toBe('✓');
 });
 
-it('disables the card while submitting', () => {
+it('disables the card while another key of its group is in flight', () => {
   render(
     <ChoiceCard
       label="反对"
       imageSrc="/reject.webp"
       isSelected={false}
-      isDisabled
+      disabled
       testId="vote-reject"
       onClick={() => {}}
     />,
   );
   expect(screen.getByTestId('vote-reject')).toBeDisabled();
+});
+
+it('keeps a busy card focusable and swallows its presses', () => {
+  const onClick = vi.fn();
+  render(
+    <ChoiceCard
+      label="赞成"
+      imageSrc="/approve.webp"
+      isSelected
+      disabled={false}
+      look={KeyLook.busy}
+      testId="vote-approve"
+      onClick={onClick}
+    />,
+  );
+  const card = screen.getByTestId('vote-approve');
+  expect(card).not.toBeDisabled();
+  expect(card).toHaveAttribute('aria-busy', 'true');
+  expect(card).toHaveAttribute('aria-disabled', 'true');
+  card.focus();
+  expect(card).toHaveFocus();
+  fireEvent.click(card);
+  expect(onClick).not.toHaveBeenCalled();
 });
 
 it('renders an instant-action card with no selection state when isSelected is omitted', () => {
@@ -55,7 +79,7 @@ it('renders an instant-action card with no selection state when isSelected is om
     <ChoiceCard
       label="弃置自由派政策"
       imageSrc="/liberal-policy.webp"
-      isDisabled={false}
+      disabled={false}
       testId="policy-discard-liberal-0"
       onClick={onClick}
     />,
