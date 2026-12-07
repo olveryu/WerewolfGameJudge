@@ -118,6 +118,7 @@ export function WerewolfNotepad({
         onNoteChange={notepad.setNote}
         onToggleHand={notepad.toggleHand}
         onSetRole={notepad.setRole}
+        scroll={surface.kind === 'page' ? 'self' : 'parent'}
       />
 
       <section className="notepad-public" aria-labelledby="notepad-public-label">

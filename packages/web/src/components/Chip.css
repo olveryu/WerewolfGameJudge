@@ -26,21 +26,23 @@
     box-shadow var(--duration-fast) ease-out;
 }
 
-/*
- * The small chip of a row it shares with other content: the small key height, the tight inline
- * padding; on a touch screen an invisible `::before` keeps it a 44px target, as for a small key.
- */
+/* The small chip of a row it shares with other content: the small key height, tight padding. */
 .chip[data-size='sm'] {
   min-height: var(--size-button-sm);
   padding: 0 var(--space-small);
 }
 
+/*
+ * Touch target (form-factor-adaptation: at least 44×44 on touch screens): a chip drawn shorter
+ * than 44px (`sm`, every compact chip) keeps a 44px target through an invisible `::before`
+ * centred on it, as Button.css does for keys; a chip 44px or larger is unaffected.
+ */
 @media (pointer: coarse) {
-  .chip[data-size='sm'] {
+  .chip {
     position: relative;
   }
 
-  .chip[data-size='sm']::before {
+  .chip::before {
     content: '';
     position: absolute;
     top: 50%;
@@ -142,8 +144,8 @@
 }
 
 /*
- * Compact density (tokens.css `--density`): a chip sits at the small key height; on a touch screen
- * an invisible `::before` keeps it a 44px target (Button.css does the same for keys).
+ * Compact density (tokens.css `--density`): a chip sits at the small key height; its touch target
+ * is the shared `::before` above.
  */
 @container style(--density: compact) {
   .chip {
@@ -154,18 +156,7 @@
   /* On touch the floor is 36, so wrapped rows a `--space-small` gap apart keep separate targets. */
   @media (pointer: coarse) {
     .chip {
-      position: relative;
       min-height: var(--size-control-compact);
-    }
-
-    .chip::before {
-      content: '';
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: max(100%, var(--size-min-touch-target));
-      height: max(100%, var(--size-min-touch-target));
-      translate: -50% -50%;
     }
   }
 }

@@ -149,7 +149,7 @@ export function PictionaryDrawingTask({
             isReady={isReady}
             submit={readyKey}
             disabled={isReady ? isExpired : !canComplete}
-            testId={TESTIDS.pictionaryDrawingSubmitButton}
+            data-testid={TESTIDS.pictionaryDrawingSubmitButton}
           >
             {isReady ? '继续编辑' : '完成编辑'}
           </ReadyToggleButton>

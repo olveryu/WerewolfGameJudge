@@ -10,7 +10,7 @@ interface ReadyToggleButtonProps {
   readonly disabled: boolean;
   /** `submit` when the key submits its task's form (the Enter key on the field presses it). */
   readonly type?: 'button' | 'submit';
-  readonly testId: string;
+  readonly 'data-testid': string;
   /** The label (and icon) for the current state: each game words its own two states. */
   readonly children: ReactNode;
 }
@@ -24,7 +24,7 @@ export function ReadyToggleButton({
   submit,
   disabled,
   type = 'button',
-  testId,
+  'data-testid': testId,
   children,
 }: ReadyToggleButtonProps) {
   return (

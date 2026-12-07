@@ -179,7 +179,7 @@ export function PictionaryTextTask({
             isReady={isReady}
             submit={readyKey}
             disabled={(!isReady && !canComplete) || isExpired}
-            testId={TESTIDS.pictionaryTextSubmitButton}
+            data-testid={TESTIDS.pictionaryTextSubmitButton}
           >
             {isReady ? '继续编辑' : '完成编辑'}
           </ReadyToggleButton>

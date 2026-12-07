@@ -6,7 +6,10 @@ import {
 } from '@game-judge/game-engine/games/undercover/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
-import { projectViewingProgress } from '@/features/room/model/hostManagementActions';
+import {
+  buildViewingHostWaitMessage,
+  projectViewingProgress,
+} from '@/features/room/model/hostManagementActions';
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
 import {
@@ -42,11 +45,6 @@ const UNDERCOVER_PREPARATION_FAILURE_REASONS: Readonly<
   inventoryExhausted: '该类别的新词已用完',
 };
 
-function isViewingIncomplete(state: UndercoverState, confirmedSeats: readonly number[]): boolean {
-  const progress = projectViewingProgress(getUndercoverViewingParticipants(state), confirmedSeats);
-  return progress.viewedCount < progress.totalSeats;
-}
-
 function resolveUndercoverBottomMessage(
   controls: Controls,
   state: UndercoverState,
@@ -76,10 +74,11 @@ function resolveUndercoverBottomMessage(
       // 选人窗口不是引擎状态，阶段句即如实表达。
       return `本轮从 ${state.round.speakingStartSeat + 1} 号起按座位顺序发言`;
     case 'viewing':
-      // Once the host has viewed, the host waits on every seat until the last one has viewed;
-      // then the host's start key speaks for itself.
       if (!viewer.isHost) return null;
-      return isViewingIncomplete(state, state.round.confirmedSeats) ? '等待全员查看词卡' : null;
+      return buildViewingHostWaitMessage(
+        projectViewingProgress(getUndercoverViewingParticipants(state), state.round.confirmedSeats),
+        '词卡',
+      );
     case 'ended':
       return null;
   }

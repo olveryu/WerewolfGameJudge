@@ -28,6 +28,7 @@ import {
   buildResetToLobbyAction,
   buildRoomConfigAction,
   buildStartGameAction,
+  buildViewingHostWaitMessage,
   createViewingBeginGate,
   HOST_ACTION_KEYS,
   HOST_FLOW_CONFIRM,
@@ -517,12 +518,10 @@ function getPlayerMessage(
         return '请点击「查看身份」';
       }
       if (isHost) {
-        // Until the last seat has viewed, the host waits on every seat; then the start key speaks.
-        const progress = projectViewingProgress(
-          getFibViewingParticipants(state),
-          state.round.viewedSeats,
+        return buildViewingHostWaitMessage(
+          projectViewingProgress(getFibViewingParticipants(state), state.round.viewedSeats),
+          '身份',
         );
-        return progress.viewedCount < progress.totalSeats ? '等待全员查看身份' : null;
       }
       return viewerSeat === null ? '等待玩家查看身份' : null;
     case 'ongoing':

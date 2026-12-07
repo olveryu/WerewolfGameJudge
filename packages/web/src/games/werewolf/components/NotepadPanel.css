@@ -1,3 +1,11 @@
+/* The standalone page's one scroller; in a dialog the list flows in the dialog body. */
+.notepad-panel[data-scroll='self'] {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .notepad-list {
   display: flex;
   flex-direction: column;

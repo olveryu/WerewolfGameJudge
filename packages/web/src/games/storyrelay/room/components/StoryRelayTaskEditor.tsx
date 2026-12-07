@@ -134,7 +134,7 @@ export function StoryRelayTaskEditor({
               isReady={isReady}
               submit={readyKey}
               disabled={isExpired}
-              testId={TESTIDS.storyRelayReady}
+              data-testid={TESTIDS.storyRelayReady}
             >
               {isReady ? (
                 <IconArrowUndoOutline aria-hidden />
