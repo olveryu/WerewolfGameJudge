@@ -115,6 +115,11 @@ export type GameRulesPlacement = 'page' | 'room';
  * (werewolf-room-rules-quickstart-360).
  */
 const FLOW_PHRASE_MAX_EM = 4;
+/**
+ * A stage title is one line in the title face (16px): three characters are the same 48px, so it
+ * stays on one line in the same narrowest cell (`.game-rules-flow-title` does not wrap).
+ */
+const FLOW_TITLE_MAX_EM = 3;
 /** A digit or a space: at most 0.6em in the sans face, in tenths so the sum stays exact. */
 const DIGIT_OR_SPACE = /[0-9 ]/;
 const DIGIT_OR_SPACE_TENTHS = 6;
@@ -144,7 +149,7 @@ function requireText(gameType: GameType, what: string, text: string): void {
 /**
  * Checks a game's rules where they are declared (module load), so a broken doc stops the build and
  * every test that imports it: every text the layout draws is non-empty, the keys it renders by are
- * unique, and every flow note phrase fits a stage cell.
+ * unique, and every flow stage title and note phrase fits a stage cell.
  */
 export function defineGameRules<const Doc extends GameRulesDoc>(doc: Doc): Doc {
   const { gameType } = doc;
@@ -185,6 +190,13 @@ export function defineGameRules<const Doc extends GameRulesDoc>(doc: Doc): Doc {
     const { flow, perspectives } = doc.quickStart;
     for (const node of flow.nodes) {
       text('flow stage title', node.title);
+      const titleEm = phraseEm(node.title);
+      if (titleEm > FLOW_TITLE_MAX_EM) {
+        fail(
+          gameType,
+          `flow stage title 「${node.title}」 is ${titleEm}em, wider than a stage cell (${FLOW_TITLE_MAX_EM}em); shorten it`,
+        );
+      }
       for (const phrase of node.note) {
         text(`note phrase of flow stage 「${node.title}」`, phrase);
         const em = phraseEm(phrase);

@@ -218,6 +218,22 @@ describe('defineGameRules', () => {
     );
   });
 
+  it('fails fast on a flow stage title wider than three characters', () => {
+    const long: GameRulesDoc = {
+      ...ROUND_GAME,
+      quickStart: {
+        ...quickStart,
+        flow: {
+          ...quickStart.flow,
+          nodes: [{ ...first, title: '私下看身份' }, rest[0], rest[1], rest[2]],
+        },
+      },
+    };
+    expect(() => defineGameRules(long)).toThrow(
+      '[FAIL-FAST] game rules of pictionary: flow stage title 「私下看身份」 is 5em, wider than a stage cell (3em); shorten it',
+    );
+  });
+
   it('accepts a complete doc as it is', () => {
     expect(defineGameRules(ROUND_GAME)).toBe(ROUND_GAME);
   });

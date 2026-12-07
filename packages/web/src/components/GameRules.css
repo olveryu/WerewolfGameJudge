@@ -138,6 +138,9 @@
   font-size: var(--font-body);
   line-height: var(--line-body);
   font-weight: var(--weight-semibold);
+  /* One line: defineGameRules caps a title at GameRules.tsx FLOW_TITLE_MAX_EM, which fits the
+     narrowest cell taking the node's side paddings, as the note line does. */
+  white-space: nowrap;
 }
 
 /* At least as wide as the widest phrase defineGameRules allows (`--game-rules-phrase-max`), so a
