@@ -31,12 +31,10 @@ import {
   type PreparationStateSlice,
   resolvePreparationRetryPending,
 } from '../../../platform/room/preparation';
-import { resolveReviewCompletion } from '../../../platform/room/reviewCompletion';
 import { getHumanSeatMap, isRoomFull } from '../../../platform/room/seating';
 import type { UndercoverCommand } from '../commands/types';
 import { isValidUndercoverWordPair } from '../state/normalize';
 import {
-  getUndercoverUserSeat,
   getUndercoverViewingParticipants,
   isUndercoverSeat,
   type UndercoverPendingRound,
@@ -268,23 +266,6 @@ export function decideUndercoverRound(
     return decideInternal(state, command, context);
   if (command.type === 'undercover.role.viewed')
     return decideConfirmation(state, command.roundId, context);
-  if (command.type === 'undercover.review.complete') {
-    const completion = resolveReviewCompletion({
-      context,
-      isEnded: state.phase === 'ended',
-      currentIdentity: state.round?.roundId ?? '',
-      expectedIdentity: command.roundId,
-      completedUserIds: state.reviewCompletedUserIds,
-      isEligible: (userId) =>
-        userId === state.hostUserId || getUndercoverUserSeat(state, userId) !== null,
-    });
-    if (completion.kind === 'reject') return reject(completion.reason);
-    return commitUndercover(
-      completion.kind === 'complete'
-        ? [{ type: 'undercover.review.completed', userId: completion.userId }]
-        : [],
-    );
-  }
   const hostActor = resolveHostActorId(context, state.hostUserId);
   if (hostActor.kind === 'rejected') return reject(hostActor.reason);
   if (command.type === 'undercover.roles.assign')

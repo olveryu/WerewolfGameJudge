@@ -112,13 +112,14 @@ describe('room guidance surfaces contract', () => {
     expect(model).not.toMatch(/readonly status:/);
     expect(model).not.toMatch(/readonly nextStep:/);
     expect(model).toMatch(/readonly task: RoomHostTask \| null;/);
-    // The task references sheet actions by key; it never carries a handler.
+    // The task is a list of moves referencing sheet actions by key; it never carries a handler.
     const taskType = model.slice(
-      model.indexOf('export type RoomHostTask'),
+      model.indexOf('export interface RoomHostMove'),
       model.indexOf('export interface RoomHostManagementModel'),
     );
     expect(taskType).toMatch(/actionKey: string/);
-    expect(taskType).not.toMatch(/onPress/);
+    expect(taskType).toMatch(/readonly moves: readonly \[RoomHostMove, \.\.\.RoomHostMove\[\]\]/);
+    expect(taskType).not.toMatch(/onPress\??:/);
   });
 
   it('the shell model carries no status ribbon slot', () => {

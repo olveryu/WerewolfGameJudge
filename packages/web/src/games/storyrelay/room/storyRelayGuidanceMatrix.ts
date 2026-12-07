@@ -7,6 +7,7 @@
 import type { StoryRelayState } from '@game-judge/game-engine/games/storyrelay/public';
 
 import {
+  ENDED_HOST_GUIDANCE,
   GUIDANCE_MESSAGE,
   guidanceExempt,
   type RoomGuidanceMatrix,
@@ -43,8 +44,8 @@ export const STORY_RELAY_GUIDANCE_MATRIX: RoomGuidanceMatrix<StoryRelayState['ph
     ),
   },
   ended: {
-    host: guidanceExempt('房主由房主面板承载本局复盘 / 再来一局 / 返回大厅'),
-    seated: guidanceExempt('故事揭晓在对局工作区，本局复盘归底部按钮，房主后续动作归房主面板'),
-    spectator: guidanceExempt('故事揭晓在对局工作区，本局复盘归底部按钮'),
+    host: ENDED_HOST_GUIDANCE,
+    seated: guidanceExempt('故事揭晓在对局工作区，本局复盘归查阅栏，房主后续动作归房主面板'),
+    spectator: guidanceExempt('故事揭晓在对局工作区，本局复盘归查阅栏'),
   },
 };

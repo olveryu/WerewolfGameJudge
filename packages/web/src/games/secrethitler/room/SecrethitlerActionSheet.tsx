@@ -243,7 +243,13 @@ export function SecrethitlerActionSheet({
       );
       break;
     case 'executive': {
-      if (screen.state.phase.power !== 'policyPeek') break;
+      // Only the policy peek has an action key (secrethitlerInstruction); a targeted power is used
+      // on the seats, so its sheet never opens.
+      if (screen.state.phase.power !== 'policyPeek') {
+        throw new Error(
+          `[FAIL-FAST] Secrethitler executive ${screen.state.phase.power} has no action sheet`,
+        );
+      }
       content = (
         <>
           <p>牌堆顶三张（顺序不变）：</p>

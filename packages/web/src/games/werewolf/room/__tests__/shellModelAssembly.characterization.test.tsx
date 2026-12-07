@@ -148,10 +148,11 @@ describe('WerewolfRoomScreen shell model assembly (characterization)', () => {
 
     expect(model.playerActions.actions.map((action) => [action.key, action.label])).toEqual([
       ['viewRole', '查看身份'],
+      ['review', '本局复盘'],
     ]);
     expect(model.hostManagement?.task).toMatchObject({
-      kind: 'action',
-      actionKey: 'last-night-info',
+      kind: 'moves',
+      moves: [{ actionKey: 'last-night-info', standing: 'awaited' }],
     });
   });
 
@@ -194,12 +195,8 @@ describe('WerewolfRoomScreen shell model assembly (characterization)', () => {
     );
 
     expect(model.playerActions.message).toBeNull();
+    // The election leads with its own command, then carries the room's actions as declared.
     expect(model.playerActions.actions).toMatchObject([
-      {
-        key: 'viewRole',
-        label: '查看身份',
-        state: { kind: 'ready' },
-      },
       {
         key: 'sheriff-register',
         label: '报名上警',
@@ -207,9 +204,21 @@ describe('WerewolfRoomScreen shell model assembly (characterization)', () => {
         state: { kind: 'ready' },
       },
       {
+        key: 'viewRole',
+        label: '查看身份',
+        state: { kind: 'ready' },
+      },
+      {
         key: 'review',
         label: '本局复盘',
         state: { kind: 'blocked', reason: '房主尚未向你开放复盘' },
+      },
+      {
+        key: 'sheriff-details',
+        label: '警长详情',
+        category: 'player',
+        standing: 'available',
+        state: { kind: 'ready' },
       },
     ]);
   });

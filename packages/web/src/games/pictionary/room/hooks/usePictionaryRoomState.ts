@@ -210,7 +210,6 @@ export function usePictionaryRoomState({
         state,
         isCommandSubmitting: isSubmitting,
         capabilities,
-        review: review.entry,
         startRound,
         restartRound,
       }),

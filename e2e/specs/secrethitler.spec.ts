@@ -392,7 +392,7 @@ async function reviewAndRestart(
   const hostPage = pages[0]!;
   await test.step('verify ended state, review and restart', async () => {
     await waitForPhase(hostPage, 'ended', 30_000);
-    await rooms[0]!.clickRoomAction(TESTIDS.roomReviewHostAction);
+    await rooms[0]!.clickRoomAction(TESTIDS.roomReviewOpenButton);
     const hostReview = hostPage.getByTestId(TESTIDS.roomReviewDialog);
     await expect(hostReview).toBeVisible();
     // Scoped to the dialog: the review's offscreen export stage renders the same pages.
@@ -599,7 +599,7 @@ test.describe('Secret Hitler', () => {
           'public',
         );
         await waitForPhase(pages[0], 'ended', 15_000);
-        await rooms[0]!.clickRoomAction(TESTIDS.roomReviewHostAction);
+        await rooms[0]!.clickRoomAction(TESTIDS.roomReviewOpenButton);
         await expect(pages[0].getByTestId(TESTIDS.roomReviewDialog)).toContainText(
           '法西斯政策达到三张后，希特勒当选总理',
         );

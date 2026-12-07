@@ -33,8 +33,6 @@ const EXPECTED_PLATFORM_TONE: Record<string, RoomCommandFailureTone> = {
   invalid_seat: 'notice',
   seat_taken: 'notice',
   game_in_progress: 'notice',
-  review_identity_mismatch: 'notice',
-  review_not_eligible: 'notice',
   not_seated: 'notice',
   not_host: 'notice',
   seat_empty: 'notice',

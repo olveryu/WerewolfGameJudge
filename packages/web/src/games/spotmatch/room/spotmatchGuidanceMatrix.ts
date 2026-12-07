@@ -8,6 +8,7 @@
 import type { SpotmatchPhaseKind } from '@game-judge/game-engine/games/spotmatch/public';
 
 import {
+  ENDED_HOST_GUIDANCE,
   GUIDANCE_MESSAGE,
   guidanceExempt,
   type RoomGuidanceMatrix,
@@ -25,7 +26,7 @@ export const SPOTMATCH_GUIDANCE_MATRIX: RoomGuidanceMatrix<SpotmatchPhaseKind> =
     spectator: guidanceExempt('舞台阶段界面在 stage 区'),
   },
   ended: {
-    host: guidanceExempt('房主由房主面板承载本局复盘 / 再来一局 / 返回大厅'),
+    host: ENDED_HOST_GUIDANCE,
     seated: GUIDANCE_MESSAGE,
     spectator: guidanceExempt('终局由 stage 区呈现本局已结束'),
   },

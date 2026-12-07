@@ -248,7 +248,7 @@ describe('createPictionaryRoomShellModel', () => {
     expect(endedModel.phase).toBe('ended');
   });
 
-  it('offers seats and spectators of an ended round the review as a secondary button', () => {
+  it('offers every seat, spectator and the host of an ended round the review in the lookup bar', () => {
     const state = playPictionaryTestRound();
     for (const audience of ['seated', 'spectator'] as const) {
       const model = shellFor(state, viewerFor(audience, { hostUserId: 'host-1' }), ENABLED_REVIEW);
@@ -267,14 +267,15 @@ describe('createPictionaryRoomShellModel', () => {
       });
     }
     const hostModel = shellFor(state, viewerFor('host', { hostUserId: 'host-1' }), ENABLED_REVIEW);
+    // The host reads the review from the lookup bar like every seat (design A23).
     expect(hostModel.playerActions).toMatchObject({
-      actions: [],
+      actions: [{ key: 'review', standing: 'available', slot: { kind: 'review' } }],
     });
   });
 
   it('fails fast when a finished round reaches the bottom panel without its review entry', () => {
     expect(() =>
       shellFor(playPictionaryTestRound(), viewerFor('seated', { hostUserId: 'host-1' }), null),
-    ).toThrow('[FAIL-FAST] Pictionary ended has no review entry');
+    ).toThrow('Review entry missing in a phase that shows the review');
   });
 });

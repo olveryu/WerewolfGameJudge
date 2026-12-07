@@ -157,6 +157,7 @@ function bottomFor(status: GameStatus, audience: RoomViewerAudience): { message:
     }),
     sheriffElectionPanel,
     openSheriffDetails: vi.fn(),
+    openSheriffVote: vi.fn(),
   });
   const model = createWerewolfRoomShellModel({
     state,
@@ -207,7 +208,6 @@ function bottomFor(status: GameStatus, audience: RoomViewerAudience): { message:
     onMarkAllBotsViewed: vi.fn(),
     onMarkAllBotsGroupConfirmed: vi.fn(),
     onMusicSettings: vi.fn(),
-    review,
     onGrantReviewAccess: vi.fn(),
     onLastNightInfo: vi.fn(),
     onLastNightDeaths: vi.fn(),

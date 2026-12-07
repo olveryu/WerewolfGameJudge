@@ -151,13 +151,13 @@ export type ReviewInline =
 
 ### 4.3 渲染器与报告主题（平台实现）
 
-| 模块                    | 职责                                                                                                                                                                                                                                                                                                  |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `reportTheme.ts`        | 报告配色（`@/theme` 的 `REPORT_COLORS` 语义槽位，平面色，分带拼接不允许渐变）、`ReviewTone` → 徽章 / 标签 / 色轨色、徽章尺寸、单页上限 `REVIEW_PAGE_MAX_HEIGHT` = `SEGMENTED_CAPTURE_BAND_HEIGHT_PX × 8`                                                                                              |
-| `ReviewDocumentView`    | `({ document, pageIndex, mode: 'screen' })` 或 `({ …, mode: 'export', shareTitle })`。`export` 只多出页眉分享标题、多页的「页签 · n/N」与圆角；其余像素两种模式相同                                                                                                                                   |
-| `ReviewBlockView`       | 每种块一个子组件（hero / timeline / groups / roster / scoreboard / image），共享原子 `SeatMedal`、`ReviewTag`（`ReviewAtoms.tsx`）                                                                                                                                                                    |
-| `ReviewImageBlock`      | 用 `block.load` 取图：加载中占位；`unavailable` 印游戏给的说明，不阻塞导出；失败「加载失败 · 点击重试」。结果缓存在 `reviewAssetStore`（对话框与导出舞台共用），导出时向 `ReviewExportGate` 登记就绪 / 失败                                                                                           |
-| `paginateReviewFlow.ts` | 长内容分页：游戏声明「必须同页」的组（一棒的标签与内容），平台按渲染 token 估高装页——文字按最窄页（每字一个全角）估，画作按最宽页估；预算 4000 让 3× 密度下最宽 iPhone 的整页仍在 WebKit 画布面积（约 1677 万像素）内。超长单元续页 key 为 `${key}:part-n`、`label` 追加「（m/n）」，首页沿用单元 key |
+| 模块                    | 职责                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reportTheme.ts`        | 报告配色（`@/theme` 的 `REPORT_COLORS` 语义槽位，平面色，分带拼接不允许渐变）、`ReviewTone` → 徽章 / 标签 / 色轨色、徽章尺寸、单页上限 `REVIEW_PAGE_MAX_HEIGHT` = `SEGMENTED_CAPTURE_BAND_HEIGHT_PX × 8`                                                                                                                                                                                                                                                            |
+| `ReviewDocumentView`    | `({ document, pageIndex, mode: 'screen' })` 或 `({ …, mode: 'export', shareTitle })`。`export` 只多出页眉分享标题、多页的「页签 · n/N」与圆角；其余像素两种模式相同                                                                                                                                                                                                                                                                                                 |
+| `ReviewBlockView`       | 每种块一个子组件（hero / timeline / groups / roster / scoreboard / image），共享原子 `SeatMedal`、`ReviewTag`（`ReviewAtoms.tsx`）                                                                                                                                                                                                                                                                                                                                  |
+| `ReviewImageBlock`      | 用 `block.load` 取图：加载中占位；`unavailable` 印游戏给的说明，不阻塞导出；失败「加载失败 · 点击重试」。结果缓存在 `reviewAssetStore`（对话框与导出舞台共用），导出时向 `ReviewExportGate` 登记就绪 / 失败                                                                                                                                                                                                                                                         |
+| `paginateReviewFlow.ts` | 长内容分页：游戏声明「必须同页」的组（一棒的标签与内容），平台按渲染 token 估高装页——文字按最窄页（每字一个全角）估，画作按最宽页（`PANEL_DIALOG_MAX_WIDTH`，600px 断点下贴底抽屉最宽 599px）估，估值总是偏高；预算 4000 让整页仍在 WebKit 画布面积（约 1677 万像素）内：3× 密度的 WebKit 设备（iPhone）页宽 ≤ 440px，441–599px 宽的页只出现在 2× 设备（iPad 分屏、iPhone SE 横屏）。超长单元续页 key 为 `${key}:part-n`、`label` 追加「（m/n）」，首页沿用单元 key |
 
 ### 4.4 导出控制器（平台实现）
 
@@ -166,7 +166,7 @@ export type ReviewInline =
 | 能力     | 规则                                                                                                                                                                                   |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 缓存     | 每页一张 PNG；作用域键 `canonicalJson({ roomId, userId, pageWidth, shareTitle, document: serializeReviewDocument(document) })`，`image.load` 以 `assetId` 代入；任一变化即新的空作用域 |
-| 页宽     | 导出页宽 = 对话框页宽 `resolvePanelDialogWidth(windowWidth)`（窗宽 94%，上限 440），所见即所得                                                                                         |
+| 页宽     | 导出页宽 = 对话框页宽 `resolvePanelDialogWidth(windowWidth)`（600px 以下为整窗宽、即底部抽屉宽；以上为窗宽 94%，上限 440），所见即所得                                                 |
 | 并发     | 每个作用域同时只有一个截图任务；后来者加入，任务结束后补截仍缺的页                                                                                                                     |
 | 就绪闸门 | 导出舞台挂载请求的页面：全部量到高度、全部图片就绪（或 `unavailable`）后再等两帧才截图；任一图片失败 → 拒绝本次请求，等读者在复盘里重试                                                |
 | 截图选择 | 小程序：每页 `captureElementSegmentedPngBase64` 分带；其余：每页 `captureElementPngBase64` 整图。这是唯一的平台分支                                                                    |
@@ -190,9 +190,9 @@ export type ReviewInline =
 
 入口沿用现有动作框架，`RoomShellModel` 不加字段：
 
-- `useRoomReview({ contribution, state, viewer, roomId, roomCode, onOpened, completion, isPending })`（`completion` 为 `{ command, acknowledge }` 或 `null`：关闭复盘时经 durable 通道发确认命令，不占手势提交锁） 返回 `{ entry, open(pageKey | null), shareAll(), overlay }`；`resolve` 的文档先经 `assertReviewDocument`。
+- `useRoomReview({ contribution, state, viewer, roomId, roomCode, onOpened })` 返回 `{ entry, open(pageKey | null), shareAll(), overlay }`；`resolve` 的文档先经 `assertReviewDocument`。
 - `entry`：`notEnded` → `null`；`notPermitted` → `{ isEnabled: false, disabledReason }`；`available` → `{ isEnabled: true, onPress }`，有 `confirmation` 时先确认再打开。
-- 游戏只通过 `buildReviewBottomButton(entry, variant)`（底部按钮，audience `anyone`）与 `buildReviewHostAction(entry)`（主持台动作，key `review`）摆放入口。身份游戏的终局任务提供复盘和重新开始；复盘可显示待办，但不阻止确认重开。舞台游戏在主持动作中提供复盘和重新开始。狼人杀 Day 阶段保留授权动作；Ended 时先确认昨夜信息，再提供授权、复盘和重新开始。
+- 游戏只通过 `buildRequiredReviewButton(entry, { gameType, phase })`（在显示复盘的阶段调用：各游戏终局、狼人杀白天；缺入口直接抛房间不变量错误 `Review entry missing in a phase that shows the review`，上下文带游戏类型与阶段；内部经 `buildReviewBottomButton`，audience `anyone`，所有观看者含房主，行动区查阅栏的复盘格）摆放入口；复盘不是待办、不进房主任务，系统也不记录谁看过复盘（2026-12-05 用户改判）。各游戏终局房主任务只有「重新开始」。狼人杀 Day 阶段保留授权动作；Ended 时房主先查看昨夜信息，再「重新开始｜授权查看复盘」（授权为主键），授权后两者都是次键；房主未读昨夜信息或未授权任何玩家时复盘锁住并给原因（`werewolfReview.resolve`）。
 - `overlay` 放入 `gameOverlays`；`open(pageKey)` 让画廊「分享本篇」直接打开复盘并定位到该页；换局（`roundKey` 变化）时对话框自动关闭。
 
 ## 5. 各游戏复盘内容
@@ -204,7 +204,7 @@ export type ReviewInline =
 
 - **事实来源**：引擎投影 `getWerewolfNightReview(state)`（#362 / #364 后的夜报数据，含警长竞选记录）→ `toWerewolfReviewDocument({ review, roomCode, gameSequence })`。
 - **可用条件**：`GameStatus.Day | Ended`。Day 时房主与旁观者可读；入座玩家须在 `nightReviewAllowedSeats` 内，否则 `notPermitted`「房主尚未向你开放复盘」。Ended 时所有房间用户（包括 Day 阶段未获授权的入座玩家）都可读、分享。所有读者打开前确认「查看本局复盘？」，Day 时提示可能影响警长竞选。
-- **入口**：入口 → 防剧透确认 → 复盘对话框，底部即「保存／分享图片」。Day 阶段的「授权玩家查看」是主持动作（`grant-review`），只控制白天期间入座玩家的访问；Ended 后不再要求授权，所有入座玩家的复盘入口都启用。
+- **入口**：入口 → 防剧透确认 → 复盘对话框，底部即「保存／分享图片」。Day 阶段的「授权查看复盘」是主持动作（`grant-review`），只控制白天期间入座玩家的访问；Ended 后不再要求授权，所有入座玩家的复盘入口都启用。
 - **kicker**：`🌙 第一夜 · 夜报`；**footer**：`仅供裁判及观战者参考 · 本夜报由对局记录自动生成`；**文件名**：`werewolf-${roomCode}-${gameSequence + 1}.png`。
 - **1 页**（保留 #364 的文字时间线版式）：
   1. `hero`：`昨夜平安夜` / `昨夜 <N> 人出局`（`figure`）；`stamps` = 出局座位 + 死因；`byline` = 狼队裁决。
@@ -437,7 +437,7 @@ readonly guessedSeats: readonly number[];
 ### 9.5 E2E
 
 - 狼人杀（`werewolf-night-flow.spec.ts` 2 人局）：天亮后房主从主持管理打开「本局复盘」→ 防剧透确认「确定查看」→ 对话框内「保存／分享图片」→ 下载 `werewolf-<roomCode>-1.png`。
-- 阿瓦隆 / 谁是卧底 / 瞎掰王：终局从底部「本局复盘」打开平台对话框并断言内容；谁是卧底导出单页图。
+- 阿瓦隆 / 谁是卧底 / 瞎掰王：终局从行动区查阅栏的「本局复盘」打开平台对话框并断言内容；谁是卧底导出单页图。
 - 你画我猜接龙 / 故事接龙：画廊「分享本篇」打开复盘定位到该篇并「仅分享本页」导出；小程序分支上传全部页并预览。
 - 下载断言共用 `e2e/helpers/image-sharing.ts` 的 `downloadReviewImage`（等预截图就绪 → 下载 → 文件名 → PNG 签名与大小）。
 

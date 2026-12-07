@@ -89,6 +89,7 @@ vi.mock('@/features/room/components/RoomShell', () => ({
     };
     gameOverlays: ReactNode;
     directory: {
+      guide: { label: string; state: { kind: 'ready'; onPress: () => void } };
       manual: readonly { label: string; state: { kind: 'ready'; onPress: () => void } }[];
       openConfiguration: (() => void) | null;
     };
@@ -103,7 +104,7 @@ vi.mock('@/features/room/components/RoomShell', () => ({
       {content.beforeSeatBoard}
       {content.bottomSummary}
       {content.element}
-      {directory.manual.map((entry) => (
+      {[directory.guide, ...directory.manual].map((entry) => (
         <button key={entry.label} onClick={entry.state.onPress}>
           {entry.label}
         </button>

@@ -1,5 +1,7 @@
 import type { IoniconName } from '@/components/icons/IonIcon';
 
+import type { RoomLookupSlot } from './roomLookupSlot';
+
 export type RoomActionAudience = 'participant' | 'anyone';
 
 export type RoomActionCategory = 'player' | 'resource' | 'host' | 'danger';
@@ -63,6 +65,12 @@ interface RoomActionBase {
   readonly testID?: string;
   readonly opensDialog?: boolean;
   readonly state: RoomActionState;
+  /**
+   * The lookup bar cell a key stands in once the game no longer waits on it (the viewer's identity
+   * card, the round's settled record, the review); only the shared builders of those keys write
+   * it (`roomLookupSlot.ts`).
+   */
+  readonly slot?: RoomLookupSlot;
 }
 
 /**
@@ -83,8 +91,9 @@ export type RoomAction = RoomActionBase & RoomActionKind;
 /**
  * What the game asks of the viewer with an action: `awaited`, the one thing it waits for;
  * `decline`, not acting (不用技能, 放弃袭击); `available`, pressable any time without the game
- * waiting (查看身份, 本局复盘); `emphasized`, available and important, yet not what the game
- * waits for (报名上警). The action zone draws it by a table, never by counting keys.
+ * waiting (查看身份); `emphasized`, available and important, yet not what the game waits for
+ * (报名上警). The action zone draws it by a table, never by counting keys; where a key stands is
+ * its `slot`, not its standing.
  */
 export type RoomPlayerStanding = 'awaited' | 'decline' | 'available' | 'emphasized';
 

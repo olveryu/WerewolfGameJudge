@@ -151,7 +151,6 @@ export function useDecryptoRoomState(
       capabilities,
       isSubmitting,
       submit,
-      review: review.entry,
     });
 
   const shellModel: RoomShellModel = createDecryptoRoomShellModel({

@@ -40,6 +40,13 @@ export function makeSettledNightState(overrides: Partial<GameState> = {}): GameS
 
 export const WEREWOLF_REVIEW_ROUNDS: ReviewTestRounds<GameState> = {
   lobby: () => buildWerewolfTestState(),
-  ended: () => makeSettledNightState({ status: GameStatus.Ended }),
+  // A closed round the host walked through: night info read and a seat granted, so the host
+  // reads the review (werewolfReview's host gate).
+  ended: () =>
+    makeSettledNightState({
+      status: GameStatus.Ended,
+      lastNightInfoConfirmed: true,
+      nightReviewAllowedSeats: [1],
+    }),
   nextRound: (ended) => ({ ...ended, gameSequence: ended.gameSequence + 1 }),
 };

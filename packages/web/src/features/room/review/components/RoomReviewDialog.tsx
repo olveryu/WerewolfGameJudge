@@ -124,6 +124,8 @@ export function RoomReviewDialog({
   }
   return (
     <PanelDialog
+      height="expandable"
+      unsavedChanges={null}
       open={shown.open}
       onExitComplete={shown.onExitComplete}
       title={REVIEW_TITLE}

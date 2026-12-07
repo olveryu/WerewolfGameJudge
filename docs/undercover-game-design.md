@@ -277,7 +277,7 @@
        ● 2号 [卧底]
 ```
 
-- 入口：终局底部动作区「本局复盘」（房主、玩家与旁观者同款）；房主的终局任务为「本局复盘 / 再来一局 / 返回大厅」三选一，主持管理同节同一入口。人人可看、可「保存／分享图片」，无需确认。
+- 入口：行动区查阅栏的「本局复盘」（房主、玩家与旁观者同款）；房主的终局任务只剩「重新开始」（[room-action-zone-design.md](room-action-zone-design.md) A23）。人人可看、可「保存／分享图片」，无需确认。
 - 事实区展示两个词与实际抽中的类别；白板没有词，不用空字符串或平民词冒充。
 - 发词后中止的回合同样可复盘：页眉带「未完成」戳，标题「本局已中止」，副标题沿用中止确认文案「本局不计胜负，不公开未揭晓身份和词语。」；只列已揭示的出局者与其身份、房间配置的类别与白板设置，不列双方词语、实际类别与全员身份。准备阶段中止尚无回合，无复盘。
 - 房间状态不含局序号：复盘页眉为「🕵️ 本局 · 终局」，图片文件名为 `undercover-<房间号>.png`。
@@ -584,8 +584,8 @@
 - [游戏类型](../packages/game-engine/src/platform/protocol/gameTypes.ts)
 - [纯引擎 catalog](../packages/game-engine/src/games/catalog.ts)
 - [Worker catalog](../packages/api-worker/src/games/catalog.ts)
-- [客户端 catalog](../src/games/catalog.ts)
-- [RoomShell 模型](../src/features/room/model/RoomShellModel.ts)
+- [客户端 catalog](../packages/web/src/games/catalog.ts)
+- [RoomShell 模型](../packages/web/src/features/room/model/RoomShellModel.ts)
 
 这些是已核对的接入锚点，不是完整实施文件清单；具体类型扩展、存储和路由需在实现阶段双向核对调用方与消费者。本稿不宣称接入无需修改任何平台类型。
 

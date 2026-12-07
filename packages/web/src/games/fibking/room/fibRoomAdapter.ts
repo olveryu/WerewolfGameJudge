@@ -33,16 +33,12 @@ import {
   HOST_FLOW_CONFIRM,
   hostActionTask,
   hostMessageTask,
+  hostMovesTask,
   projectViewingProgress,
   seatShortageReason,
   viewedProgressReason,
 } from '@/features/room/model/hostManagementActions';
-import {
-  type RoomActionAudience,
-  type RoomHostAction,
-  type RoomPlayerAction,
-  viewConfirmation,
-} from '@/features/room/model/RoomAction';
+import type { RoomHostAction, RoomPlayerAction } from '@/features/room/model/RoomAction';
 import {
   createRoomSetupCapabilities,
   createShareRoomCapability,
@@ -66,8 +62,7 @@ import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSourc
 import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatTap';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import {
-  buildReviewHostAction,
-  buildViewerReviewBottomButtons,
+  buildRequiredReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 import { TESTIDS } from '@/testids';
@@ -205,8 +200,6 @@ interface FibHostManagementInput {
   readonly revealRound: () => void;
   readonly redrawRound: () => void;
   readonly restartGame: () => void | Promise<void>;
-  /** The review （本局复盘） entry; null until the round ended. */
-  readonly review: RoomReviewEntry | null;
 }
 
 function buildFibRestartAction(input: FibHostManagementInput): RoomHostAction {
@@ -216,9 +209,7 @@ function buildFibRestartAction(input: FibHostManagementInput): RoomHostAction {
       title: '重新开始？',
       body:
         input.state.phase === 'ended'
-          ? input.review?.isPending
-            ? '你尚未查看本局复盘。重新开始将保留座位、配置和已用词记录，清除本局；之后可能无法查看复盘，本局已结算，奖励不会撤销。'
-            : '保留座位、配置和已用词记录，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
+          ? '保留座位、配置和已用词记录，清除本局并回到准备。之后可能无法查看复盘；本局已结算，奖励不会撤销。'
           : '保留座位、配置和已用词记录，清除本局并回到准备。本局中止，不结算完成奖励。',
       tone: 'danger',
       confirmLabel: '重新开始',
@@ -339,10 +330,7 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
         ),
       ];
     case 'ended':
-      if (input.review === null) {
-        throw new Error('[FAIL-FAST] FibKing ended host has no review entry');
-      }
-      return [buildReviewHostAction(input.review), buildFibRestartAction(input)];
+      return [buildFibRestartAction(input)];
   }
 }
 
@@ -394,7 +382,7 @@ function createFibHostTask(input: FibHostManagementInput): RoomHostTask | null {
       // 大聪明选人：座位直接可点；猜不出时由房主公布答案。
       return hostMessageTask('点座位选择大聪明指认的玩家', { escapeActionKey: 'reveal-round' });
     case 'ended':
-      return { kind: 'choice', primaryKey: HOST_ACTION_KEYS.review, secondaryKeys: ['restart'] };
+      return hostMovesTask([{ actionKey: HOST_ACTION_KEYS.restart, standing: 'available' }]);
   }
 }
 
@@ -431,34 +419,12 @@ export function createFibHostManagement(input: FibHostManagementInput): RoomHost
         ? hostSeat !== null && !state.round.viewedSeats.includes(hostSeat)
           ? []
           : [HOST_ACTION_KEYS.startGame]
-        : state.phase === 'ended'
-          ? input.review?.isPending
-            ? [HOST_ACTION_KEYS.review]
-            : []
-          : [];
+        : [];
   return {
     task: createFibHostTask(input),
     actions,
     pendingActionKeys,
     ...(state.phase === 'preparationFailed' ? { hasPendingDecision: true } : {}),
-  };
-}
-
-function enabledButton(
-  key: string,
-  label: string,
-  audience: RoomActionAudience,
-  testID: string,
-  onPress: () => void,
-): RoomPlayerAction {
-  return {
-    key,
-    label,
-    audience,
-    category: 'resource',
-    standing: 'available',
-    testID,
-    state: { kind: 'ready', onPress },
   };
 }
 
@@ -492,9 +458,10 @@ export function createFibPlayerActions(input: FibBottomActionsInput): RoomPlayer
     case 'ongoing': {
       // 查看动作定义走共享解析：旁观者看题目、在座玩家看身份，同一命令两种内容，
       // 故受众是 anyone.
+      const viewIdentityLabel = input.viewerSeat === null ? '查看题目' : VIEW_IDENTITY_LABEL;
       const viewIdentityAction = resolveViewIdentityAction({
         isVisible: true,
-        label: input.viewerSeat === null ? '查看题目' : VIEW_IDENTITY_LABEL,
+        label: viewIdentityLabel,
         onPress: input.openIdentity,
         // 题目对观战者是公开信息，直接打开；在座玩家看的是自己的身份，先问再看。
         asksFirst: input.viewerSeat !== null,
@@ -506,6 +473,8 @@ export function createFibPlayerActions(input: FibBottomActionsInput): RoomPlayer
             key: 'view-identity',
             audience: 'anyone',
             testID: TESTIDS.roomViewIdentityButton,
+            cellLabel: viewIdentityLabel,
+            cellDetail: null,
             standing:
               input.state.phase === 'viewing' &&
               input.viewerSeat !== null &&
@@ -519,22 +488,22 @@ export function createFibPlayerActions(input: FibBottomActionsInput): RoomPlayer
       break;
     }
     case 'ended':
-      if (input.review === null) {
-        throw new Error('[FAIL-FAST] FibKing ended round has no review entry');
-      }
+      // 结果卡就是终局的身份卡：住查阅栏身份格（用户 2026-12-05 19:46 U4）。在座玩家的结果卡
+      // 带着自己的身份，先问再看；观战者看到的是公开结果。
       secondary.push(
-        {
-          ...enabledButton(
-            'view-result',
-            '查看结果',
-            'anyone',
-            TESTIDS.fibViewResultButton,
-            input.openIdentity,
-          ),
-          // 在座玩家的结果卡带着自己的身份，先问再看；观战者看到的是公开结果。
-          ...(input.viewerSeat === null ? {} : { confirmation: viewConfirmation('查看结果') }),
-        },
-        ...buildViewerReviewBottomButtons(input.review, { isHost: input.isHost }),
+        buildViewIdentityButton(
+          { label: '查看结果', onPress: input.openIdentity, asksFirst: input.viewerSeat !== null },
+          {
+            isSubmitting: input.isSubmitting,
+            key: 'view-result',
+            audience: 'anyone',
+            testID: TESTIDS.fibViewResultButton,
+            cellLabel: '查看结果',
+            cellDetail: null,
+            standing: 'available',
+          },
+        ),
+        buildRequiredReviewButton(input.review, { gameType: 'fibking', phase: 'ended' }),
       );
       break;
   }

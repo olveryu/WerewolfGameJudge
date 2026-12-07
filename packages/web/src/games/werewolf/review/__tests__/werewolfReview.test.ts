@@ -1,6 +1,6 @@
 /**
- * werewolfReview tests — the host, unseated spectators, and explicitly
- * authorized seats may read it during Day and after the game ends. Spectators
+ * werewolfReview tests — the host (once the night info is read and a seat is
+ * granted), unseated spectators, and explicitly authorized seats may read it during Day and after the game ends. Spectators
  * may not share it. Every reader confirms first, and a Day confirmation warns
  * that the report can sway the sheriff election.
  */
@@ -62,8 +62,29 @@ describe('werewolfReview', () => {
     }
   });
 
-  it('is available to the host, who may share it', () => {
-    const state = makeSettledNightState();
+  it('locks the host review until the night info is read, then until a seat is granted', () => {
+    expect(resolveFor(makeSettledNightState({ nightReviewAllowedSeats: [1] }), HOST)).toEqual({
+      kind: 'notPermitted',
+      reason: '请先查看昨夜信息',
+    });
+    expect(resolveFor(makeSettledNightState({ lastNightInfoConfirmed: true }), HOST)).toEqual({
+      kind: 'notPermitted',
+      reason: '请先授权至少一名玩家',
+    });
+    // A grant only counts for a seat someone sits in.
+    expect(
+      resolveFor(
+        makeSettledNightState({ lastNightInfoConfirmed: true, nightReviewAllowedSeats: [99] }),
+        HOST,
+      ),
+    ).toEqual({ kind: 'notPermitted', reason: '请先授权至少一名玩家' });
+  });
+
+  it('is available to the host once read and shared, who may share it', () => {
+    const state = makeSettledNightState({
+      lastNightInfoConfirmed: true,
+      nightReviewAllowedSeats: [1],
+    });
 
     expect(resolveFor(state, HOST)).toEqual({
       kind: 'available',
@@ -134,8 +155,9 @@ describe('werewolfReview', () => {
   });
 
   it('confirms first, warning about the sheriff election only during Day', () => {
-    const endedState = makeSettledNightState({ status: GameStatus.Ended });
-    const day = resolveFor(makeSettledNightState(), HOST);
+    const opened = { lastNightInfoConfirmed: true, nightReviewAllowedSeats: [1] };
+    const endedState = makeSettledNightState({ status: GameStatus.Ended, ...opened });
+    const day = resolveFor(makeSettledNightState(opened), HOST);
     const ended = resolveFor(endedState, HOST);
     if (day.kind !== 'available' || ended.kind !== 'available') {
       throw new Error('expected the review to be available during Day and once ended');

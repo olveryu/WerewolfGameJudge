@@ -23,6 +23,8 @@ import { useRoomActionZone } from '@/features/room/hooks/useRoomActionZone';
 import type { RoomAction, RoomPlayerAction } from '@/features/room/model/RoomAction';
 import {
   buildRoomActionZone,
+  listRoomZoneKeyIds,
+  type RoomActionZoneInput,
   type RoomActionZoneModel,
   type RoomZoneKey,
 } from '@/features/room/model/RoomActionZone';
@@ -32,6 +34,7 @@ import {
 } from '@/features/room/model/RoomPlayerActions';
 import { toWerewolfReviewDocument } from '@/games/werewolf/review/toWerewolfReviewDocument';
 import { SheriffElectionPanel } from '@/games/werewolf/room/components/SheriffElectionPanel';
+import { SheriffVoteDialog } from '@/games/werewolf/room/components/SheriffVoteDialog';
 import {
   createSheriffAdvanceAction,
   createSheriffSelfDestructAction,
@@ -78,7 +81,14 @@ const REVIEW_SECTION_TITLE = '警长竞选';
  */
 const IDENTITY_CARD: RoomPlayerAction = buildViewIdentityButton(
   { label: VIEW_IDENTITY_LABEL, onPress: () => undefined },
-  { key: 'viewRole', audience: 'participant', isSubmitting: false, standing: 'available' },
+  {
+    key: 'viewRole',
+    audience: 'participant',
+    isSubmitting: false,
+    standing: 'available',
+    cellLabel: VIEW_IDENTITY_LABEL,
+    cellDetail: null,
+  },
 );
 
 // ---------------------------------------------------------------------------
@@ -285,6 +295,16 @@ function renderedText(element: React.ReactElement): string {
   }
 }
 
+/** A dialog renders into a portal: read the whole document while it is open. */
+function renderedDialogText(element: React.ReactElement): string {
+  const view = render(element);
+  try {
+    return textOf(view.baseElement);
+  } finally {
+    view.unmount();
+  }
+}
+
 /** Press a key of the action zone and describe what the zone asks in place. */
 function pressOf(key: RoomZoneKey): string {
   const zone: RoomActionZoneModel = {
@@ -301,6 +321,7 @@ function pressOf(key: RoomZoneKey): string {
         keys: [key],
       },
     ],
+    lookups: [],
   };
   const hook = renderHook(() => useRoomActionZone(zone));
   try {
@@ -316,7 +337,8 @@ function pressOf(key: RoomZoneKey): string {
 
 function describeKey(key: RoomZoneKey): string {
   if (key.state.kind !== 'ready') return `${key.label}（不可用）`;
-  return key.opensDialog ? `${key.label} → 打开详情面板` : `${key.label} → ${pressOf(key)}`;
+  if (!key.opensDialog) return `${key.label} → ${pressOf(key)}`;
+  return `${key.label} → ${key.id === 'player:sheriff-open-vote' ? '打开投票弹窗' : '打开详情面板'}`;
 }
 
 function hostKey(action: RoomAction | null): readonly RoomZoneKey[] {
@@ -377,11 +399,11 @@ function observe(state: GameState, moment: string, seat: number | null): Sightin
     const dock = createSheriffElectionPlayerActions({
       election: model,
       roomTools: seat === null ? [] : [IDENTITY_CARD],
-      isHost,
       isAudioPlaying: false,
       openDetails: () => undefined,
+      openVote: vi.fn(),
     });
-    const zone = buildRoomActionZone({
+    const zoneInput: RoomActionZoneInput = {
       gameType: 'werewolf',
       phase: model.view.phase,
       stepId: null,
@@ -393,12 +415,17 @@ function observe(state: GameState, moment: string, seat: number | null): Sightin
       interaction: null,
       step: null,
       seatHint: null,
-    });
+      guide: null,
+    };
+    const zone = buildRoomActionZone(zoneInput);
+    // The zone owns every lookup, shown or not yet settled; the menu lists only what it leaves.
+    const zoneKeyIds = listRoomZoneKeyIds(zoneInput);
     const zoneKeys =
       zone.kind === 'choices' ? zone.sections.flatMap((section) => section.keys) : [];
     const keys = zoneKeys.map(describeKey);
+    const lookups = zone.kind === 'absent' ? [] : zone.lookups.map((key) => key.label);
     const menu = dock.actions
-      .filter((action) => !zoneKeys.some((key) => key.id === `player:${action.key}`))
+      .filter((action) => !zoneKeyIds.has(`player:${action.key}`))
       .map((action) =>
         action.opensDialog === true ? `${action.label} → 打开详情面板` : action.label,
       );
@@ -419,7 +446,15 @@ function observe(state: GameState, moment: string, seat: number | null): Sightin
         )}`,
         `底部状态栏：${dock.message ?? '（无）'}`,
         `行动区：${keys.length === 0 ? '（无）' : keys.join(SEPARATOR)}`,
+        `查阅栏：${lookups.length === 0 ? '（无）' : lookups.join(SEPARATOR)}`,
         `菜单：${menu.length === 0 ? '（无）' : menu.join(SEPARATOR)}`,
+        ...(model.view.canVote
+          ? [
+              `投票弹窗：${renderedDialogText(
+                <SheriffVoteDialog model={model} onClose={() => undefined} />,
+              )}`,
+            ]
+          : []),
       ],
       host,
       panel: renderedText(<SheriffElectionPanel model={model} />),
@@ -606,6 +641,7 @@ const ELECTION_SOURCES = [
   'day/sheriffElectionBoardStatus.ts',
   'components/SheriffElectionPanel.tsx',
   'components/SheriffElectionReadOnly.tsx',
+  'components/SheriffVoteDialog.tsx',
 ];
 
 /** Written fragments the list cannot show, each with where they appear instead. */
@@ -613,6 +649,7 @@ const SHOWN_ELSEWHERE: Readonly<Record<string, string>> = {
   号弃票: 'screen-reader label of an abstaining seat',
   的投票人: "screen-reader label of a candidate's voters",
   警长候选人: 'screen-reader label of the ballot',
+  投给: "screen-reader label of a candidate's square in the vote dialog",
   投票提交中: 'spinner while a ballot is being sent',
   竞选投票: 'names the command in the failure message when a ballot cannot be sent',
   推进竞选: 'names the command in the failure message when the host cannot advance',

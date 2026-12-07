@@ -242,11 +242,6 @@ export interface ConfirmLastNightInfoAction {
   type: 'CONFIRM_LAST_NIGHT_INFO';
 }
 
-export interface CompleteReviewAction {
-  type: 'COMPLETE_REVIEW';
-  userId: string;
-}
-
 // =============================================================================
 // Board Nomination actions
 // =============================================================================
@@ -296,7 +291,6 @@ export type StateAction =
       readonly type: 'WEREWOLF_NIGHT_EVENT';
       readonly event: import('../../roles/nightEvolution').WerewolfNightEvent;
     }
-  | CompleteReviewAction
   // Lifecycle
   | InitializeGameAction
   | RestartGameAction

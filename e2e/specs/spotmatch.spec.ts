@@ -82,7 +82,9 @@ for (const viewport of [
         });
       });
       await test.step('standard terminal management returns the room to lobby', async () => {
-        await player.clickRoomAction(TESTIDS.roomReviewOpenButton);
+        // The review is the seated player's own key in the action zone, never a menu row.
+        await player.expectZoneAction(TESTIDS.roomReviewOpenButton, '本局复盘');
+        await player.actionZone.getByTestId(TESTIDS.roomReviewOpenButton).click();
         await expect(playerPage.getByTestId(TESTIDS.roomReviewDialog)).toContainText('率先出完');
         await expect(
           playerPage
@@ -90,6 +92,8 @@ for (const viewport of [
             .getByTestId(TESTIDS.roomReviewRosterRow(0)),
         ).toContainText('出对 5');
         await closeReviewDialog(playerPage);
+        // Read once, it stays in the zone as a secondary key (用户 2026-12-05).
+        await player.expectZoneAction(TESTIDS.roomReviewOpenButton, '本局复盘');
         await host.returnToLobby();
         await host.expectSeatCount(2);
       });

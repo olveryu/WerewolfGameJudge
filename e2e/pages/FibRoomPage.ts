@@ -163,7 +163,7 @@ export class FibRoomPage extends RoomPage {
     await this.clickRoomAction(TESTIDS.fibRevealRoundButton);
     await this.confirmRoomAction('公布答案？');
     await this.expectMenuClosed();
-    // The answer is a query once the round has ended: it is a row of the menu.
+    // The result is the ended round's identity card: a cell of the lookup bar.
     await this.expectRoomAction(TESTIDS.fibViewResultButton, '查看结果');
   }
 

@@ -4,7 +4,12 @@ import { resolveHostTaskView } from '@/features/room/model/resolveHostTaskView';
 import type { RoomCapability } from '@/features/room/model/RoomCapabilities';
 import { createWerewolfHostManagement } from '@/games/werewolf/room/createWerewolfHostManagement';
 import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
-import { hostChoiceActions, hostTaskBody, TEST_ROOM_SCOPE } from '@/test-utils/hostTask';
+import {
+  hostMoveActions,
+  hostTaskAction,
+  hostTaskBody,
+  TEST_ROOM_SCOPE,
+} from '@/test-utils/hostTask';
 
 const deniedCapability: RoomCapability = { isAllowed: false, reason: '不可用' };
 const deniedRoomCapabilities = {
@@ -46,7 +51,6 @@ function createInput(overrides: Record<string, unknown> = {}) {
     onMarkAllBotsViewed: vi.fn(),
     onMarkAllBotsGroupConfirmed: vi.fn(),
     onMusicSettings: vi.fn(),
-    review: { isEnabled: true as const, onPress: vi.fn() },
     onGrantReviewAccess: vi.fn(),
     onLastNightInfo: vi.fn(),
     onLastNightDeaths: vi.fn(),
@@ -146,7 +150,7 @@ function createSheriffElection(
 
 describe('createWerewolfHostManagement', () => {
   it.each([GameStatus.Day, GameStatus.Ended])(
-    'locks host review and authorization in sequence during %s',
+    'locks the grant until the night info is read during %s',
     (roomStatus) => {
       const getActions = (confirmed: boolean, shared: boolean) =>
         createWerewolfHostManagement(
@@ -160,19 +164,15 @@ describe('createWerewolfHostManagement', () => {
       expect(initial.find((action) => action.key === 'grant-review')).toMatchObject({
         state: { kind: 'blocked', reason: '请先查看昨夜信息' },
       });
-      expect(initial.find((action) => action.key === 'review')).toMatchObject({
-        state: { kind: 'blocked', reason: '请先查看昨夜信息' },
-      });
+      // The review is never a host action: its host gating lives in werewolfReview.resolve.
+      expect(initial.map((action) => action.key)).not.toContain('review');
       const awaitingGrant = getActions(true, false);
       expect(awaitingGrant.find((action) => action.key === 'grant-review')?.state.kind).toBe(
         'ready',
       );
-      expect(awaitingGrant.find((action) => action.key === 'review')).toMatchObject({
-        state: { kind: 'blocked', reason: '请先授权至少一名玩家' },
-      });
-      expect(getActions(true, true).find((action) => action.key === 'review')?.state.kind).toBe(
-        'ready',
-      );
+      expect(
+        getActions(true, true).find((action) => action.key === 'grant-review')?.state.kind,
+      ).toBe('ready');
     },
   );
 
@@ -195,24 +195,6 @@ describe('createWerewolfHostManagement', () => {
       }),
     );
     expect(granted.pendingActionKeys).toEqual([]);
-    const pendingReview = createWerewolfHostManagement(
-      createInput({
-        roomStatus: GameStatus.Ended,
-        panelFlow: { lastNightInfoConfirmed: true, reviewCompleted: false },
-        isReviewShared: true,
-        review: { isEnabled: true, isPending: true, onPress: vi.fn() },
-      }),
-    );
-    expect(pendingReview.pendingActionKeys).toEqual(['review']);
-    const revoked = createWerewolfHostManagement(
-      createInput({
-        roomStatus: GameStatus.Ended,
-        panelFlow: { lastNightInfoConfirmed: true, reviewCompleted: true },
-        isReviewShared: false,
-        review: { isEnabled: true, onPress: vi.fn() },
-      }),
-    );
-    expect(revoked.pendingActionKeys).toEqual(['grant-review']);
   });
 
   it.each(['registration', 'candidateSpeech', 'runoffSpeech'] as const)(
@@ -306,21 +288,18 @@ describe('createWerewolfHostManagement', () => {
       }),
     );
 
-    expect(actionLabels(model)).toEqual([
-      '结束报名',
-      '本局复盘',
-      '查看昨夜信息',
-      '授权玩家查看',
-      '重新开始',
-    ]);
+    expect(actionLabels(model)).toEqual(['结束报名', '查看昨夜信息', '授权查看复盘', '重新开始']);
     expect(model.task).toMatchObject({
-      kind: 'choice',
-      primaryKey: 'sheriff-advance',
-      secondaryKeys: ['last-night-info', 'grant-review'],
+      kind: 'moves',
+      moves: [
+        { actionKey: 'sheriff-advance', standing: 'awaited' },
+        { actionKey: 'last-night-info', standing: 'available' },
+        { actionKey: 'grant-review', standing: 'available' },
+      ],
     });
     const body = hostTaskBody(model);
-    if (body?.kind !== 'choice') throw new Error('Expected a choice task');
-    const advance = body.primary;
+    if (body?.kind !== 'moves') throw new Error('Expected a choice task');
+    const advance = hostMoveActions(body)[0];
     if (advance?.state.kind !== 'ready') throw new Error('Expected enabled sheriff advancement');
     expect(advance.confirmation).toEqual({
       title: '结束报名？',
@@ -340,9 +319,11 @@ describe('createWerewolfHostManagement', () => {
       }),
     );
     expect(model.task).toEqual({
-      kind: 'choice',
-      primaryKey: 'sheriff-advance',
-      secondaryKeys: ['grant-review'],
+      kind: 'moves',
+      moves: [
+        { actionKey: 'sheriff-advance', standing: 'awaited' },
+        { actionKey: 'grant-review', standing: 'available' },
+      ],
     });
   });
 
@@ -360,13 +341,17 @@ describe('createWerewolfHostManagement', () => {
       }),
     );
     expect(model.task).toMatchObject({
-      kind: 'choice',
-      primaryKey: 'sheriff-advance',
-      secondaryKeys: ['sheriff-self-destruct', 'last-night-info', 'grant-review'],
+      kind: 'moves',
+      moves: [
+        { actionKey: 'sheriff-advance', standing: 'awaited' },
+        { actionKey: 'sheriff-self-destruct', standing: 'available' },
+        { actionKey: 'last-night-info', standing: 'available' },
+        { actionKey: 'grant-review', standing: 'available' },
+      ],
     });
     const body = hostTaskBody(model);
-    if (body?.kind !== 'choice') throw new Error('Expected a choice task');
-    const [selfDestruct] = body.secondaries;
+    if (body?.kind !== 'moves') throw new Error('Expected a choice task');
+    const [selfDestruct] = hostMoveActions(body).slice(1);
     if (selfDestruct?.state.kind !== 'ready') throw new Error('Expected enabled self-destruct');
     expect(selfDestruct.category).toBe('danger');
     expect(selfDestruct.confirmation).toMatchObject({
@@ -387,9 +372,12 @@ describe('createWerewolfHostManagement', () => {
       }),
     );
     expect(confirmed.task).toEqual({
-      kind: 'choice',
-      primaryKey: 'sheriff-advance',
-      secondaryKeys: ['sheriff-self-destruct', 'grant-review'],
+      kind: 'moves',
+      moves: [
+        { actionKey: 'sheriff-advance', standing: 'awaited' },
+        { actionKey: 'sheriff-self-destruct', standing: 'available' },
+        { actionKey: 'grant-review', standing: 'available' },
+      ],
     });
   });
 
@@ -406,8 +394,8 @@ describe('createWerewolfHostManagement', () => {
       }),
     );
     expect(model.task).toMatchObject({
-      kind: 'action',
-      actionKey: 'last-night-info',
+      kind: 'moves',
+      moves: [{ actionKey: 'last-night-info', standing: 'awaited' }],
     });
   });
 
@@ -474,9 +462,12 @@ describe('createWerewolfHostManagement', () => {
       expect(actions.map((action) => action.label)).not.toContain('推进竞选');
       expect(actions.find((action) => action.key === 'sheriff-advance')).toBeUndefined();
       expect(model.task).toMatchObject({
-        kind: 'choice',
-        primaryKey: 'sheriff-self-destruct',
-        secondaryKeys: ['last-night-info', 'grant-review'],
+        kind: 'moves',
+        moves: [
+          { actionKey: 'sheriff-self-destruct', standing: 'awaited' },
+          { actionKey: 'last-night-info', standing: 'available' },
+          { actionKey: 'grant-review', standing: 'available' },
+        ],
       });
       expect(model.task).not.toHaveProperty('note');
       const confirmed = createWerewolfHostManagement(
@@ -488,9 +479,11 @@ describe('createWerewolfHostManagement', () => {
         }),
       );
       expect(confirmed.task).toEqual({
-        kind: 'choice',
-        primaryKey: 'sheriff-self-destruct',
-        secondaryKeys: ['grant-review'],
+        kind: 'moves',
+        moves: [
+          { actionKey: 'sheriff-self-destruct', standing: 'awaited' },
+          { actionKey: 'grant-review', standing: 'available' },
+        ],
       });
     },
   );
@@ -508,8 +501,8 @@ describe('createWerewolfHostManagement', () => {
         }),
       );
       const body = hostTaskBody(model);
-      if (body?.kind !== 'choice') throw new Error('Expected the active election choices');
-      const grantAction = hostChoiceActions(body).find((action) => action.key === 'grant-review');
+      if (body?.kind !== 'moves') throw new Error('Expected the active election choices');
+      const grantAction = hostMoveActions(body).find((action) => action.key === 'grant-review');
       if (grantAction?.state.kind !== 'ready') throw new Error('Expected enabled election grant');
       grantAction.state.onPress();
       expect(onGrantReviewAccess).toHaveBeenCalledTimes(1);
@@ -608,7 +601,6 @@ describe('createWerewolfHostManagement', () => {
   it.each([GameStatus.Day, GameStatus.Ended])(
     'locks the review tools during audio playback in %s, on the task card and in the sheet',
     (roomStatus) => {
-      const openReview = vi.fn();
       const onGrantReviewAccess = vi.fn();
       const onLastNightInfo = vi.fn();
       const model = createWerewolfHostManagement(
@@ -616,13 +608,12 @@ describe('createWerewolfHostManagement', () => {
           roomStatus,
           isAudioPlaying: true,
           capabilities: deniedRoomCapabilities,
-          review: { isEnabled: true, onPress: openReview },
           onGrantReviewAccess,
           onLastNightInfo,
         }),
       );
       const actions = model.actions;
-      const expectedActions = ['review', 'grant-review', 'last-night-info'];
+      const expectedActions = ['grant-review', 'last-night-info'];
       for (const key of expectedActions) {
         const action = actions.find((entry) => entry.key === key);
         expect(action).toMatchObject({
@@ -637,14 +628,12 @@ describe('createWerewolfHostManagement', () => {
       if (view === null) {
         throw new Error(`Expected a host task during ${roomStatus} audio`);
       }
-      expect(hostTaskBody(model)).toMatchObject({
-        kind: 'action',
-        action: { state: { kind: 'blocked', reason: '语音播报中，请稍候' } },
+      expect(hostTaskAction(model)).toMatchObject({
+        state: { kind: 'blocked', reason: '语音播报中，请稍候' },
       });
       for (const step of view.steps ?? []) {
         expect(step.onPress).toBeUndefined();
       }
-      expect(openReview).not.toHaveBeenCalled();
       expect(onGrantReviewAccess).not.toHaveBeenCalled();
       expect(onLastNightInfo).not.toHaveBeenCalled();
     },
@@ -661,10 +650,10 @@ describe('createWerewolfHostManagement', () => {
       }),
     );
     const body = hostTaskBody(model);
-    if (body?.kind !== 'choice') {
+    if (body?.kind !== 'moves') {
       throw new Error('Expected a choice task during Day audio');
     }
-    for (const action of hostChoiceActions(body)) {
+    for (const action of hostMoveActions(body)) {
       expect(action).toMatchObject({
         state: {
           kind: 'blocked',
@@ -700,8 +689,7 @@ describe('createWerewolfHostManagement', () => {
     }
   });
 
-  it('presents the terminal double-key in the ended state and includes result tools', () => {
-    const openReview = vi.fn();
+  it('presents the closing step in the ended state and includes result tools', () => {
     const onGrantReviewAccess = vi.fn();
     const model = createWerewolfHostManagement(
       createInput({
@@ -709,23 +697,12 @@ describe('createWerewolfHostManagement', () => {
         panelFlow: { lastNightInfoConfirmed: true },
         isReviewShared: true,
         capabilities: deniedRoomCapabilities,
-        review: { isEnabled: true, onPress: openReview },
         onGrantReviewAccess,
       }),
     );
 
-    expect(actionLabels(model)).toEqual([
-      '评选 MVP',
-      '重新开始',
-      '本局复盘',
-      '查看昨夜信息',
-      '授权玩家查看',
-    ]);
+    expect(actionLabels(model)).toEqual(['评选 MVP', '重新开始', '昨夜信息', '授权查看复盘']);
     const actions = model.actions;
-    const reviewAction = actions.find((action) => action.key === 'review');
-    if (reviewAction?.state.kind !== 'ready') throw new Error('Expected enabled post-game review');
-    reviewAction.state.onPress();
-    expect(openReview).toHaveBeenCalledTimes(1);
     const grantAction = actions.find((action) => action.key === 'grant-review');
     if (grantAction?.state.kind !== 'ready') throw new Error('Expected enabled post-game grant');
     grantAction.state.onPress();
@@ -743,20 +720,22 @@ describe('createWerewolfHostManagement', () => {
       }),
     );
     expect(model.task).toMatchObject({
-      kind: 'choice',
-      primaryKey: 'grant-review',
-      secondaryKeys: ['review', 'restart'],
+      kind: 'moves',
+      moves: [
+        { actionKey: 'restart', standing: 'available' },
+        { actionKey: 'grant-review', standing: 'awaited' },
+      ],
     });
     const view = resolveHostTaskView(model, TEST_ROOM_SCOPE);
-    if (view?.body.kind !== 'choice') throw new Error('Expected the post-game choices');
-    const grantAction = view.body.primary;
+    if (view?.body.kind !== 'moves') throw new Error('Expected the post-game moves');
+    const grantAction = hostMoveActions(view.body)[1];
     if (grantAction?.state.kind !== 'ready') throw new Error('Expected enabled post-game grant');
     grantAction.state.onPress();
     expect(onGrantReviewAccess).toHaveBeenCalledTimes(1);
     expect(view.steps).toBeNull();
   });
 
-  it('makes the review the filled key on the closing step, with the grant step revisitable', () => {
+  it('leaves the closing step all secondary: grant then restart, both available', () => {
     const model = createWerewolfHostManagement(
       createInput({
         roomStatus: GameStatus.Ended,
@@ -766,20 +745,21 @@ describe('createWerewolfHostManagement', () => {
       }),
     );
     expect(model.task).toMatchObject({
-      kind: 'choice',
-      primaryKey: 'review',
-      secondaryKeys: ['grant-review', 'restart'],
+      kind: 'moves',
+      moves: [
+        { actionKey: 'grant-review', standing: 'available' },
+        { actionKey: 'restart', standing: 'available' },
+      ],
     });
     // The task only references sheet actions: a misspelled key must fail
     // here, not at render time when the card resolves the view.
     const view = resolveHostTaskView(model, TEST_ROOM_SCOPE);
-    if (view?.body.kind !== 'choice') throw new Error('Expected a choice closing task');
-    expect(hostChoiceActions(view.body).map((action) => action.key)).toEqual([
-      'review',
+    if (view?.body.kind !== 'moves') throw new Error('Expected a choice closing task');
+    expect(hostMoveActions(view.body).map((action) => action.key)).toEqual([
       'grant-review',
       'restart',
     ]);
-    for (const action of hostChoiceActions(view.body)) {
+    for (const action of hostMoveActions(view.body)) {
       expect(action.state.kind).toBe('ready');
       expect(action.state).toHaveProperty('onPress');
     }
@@ -797,9 +777,9 @@ describe('createWerewolfHostManagement', () => {
       }),
     );
     const view = resolveHostTaskView(model, TEST_ROOM_SCOPE);
-    if (view?.body.kind !== 'choice') throw new Error('Expected a choice closing task');
-    expect(hostChoiceActions(view.body)).toHaveLength(3);
-    for (const action of hostChoiceActions(view.body)) {
+    if (view?.body.kind !== 'moves') throw new Error('Expected a choice closing task');
+    expect(hostMoveActions(view.body)).toHaveLength(2);
+    for (const action of hostMoveActions(view.body)) {
       expect(action).toMatchObject({
         state: { kind: 'blocked', reason: '语音播报中，请稍候' },
       });
@@ -810,38 +790,24 @@ describe('createWerewolfHostManagement', () => {
     }
   });
 
-  it('fails fast when a Day or Ended host has no review entry', () => {
-    expect(() =>
-      createWerewolfHostManagement(
-        createInput({
-          roomStatus: GameStatus.Ended,
-          review: null,
-          capabilities: deniedRoomCapabilities,
-        }),
-      ),
-    ).toThrow('[FAIL-FAST] Werewolf Ended host has no review entry');
-  });
-
   describe('console primary', () => {
     it('carries role assignment in the panel from the unseated state on', () => {
       const model = createWerewolfHostManagement(
         createInput({ roomStatus: GameStatus.Unseated, seatedCount: 0, totalSeats: 9 }),
       );
       expect(actionLabels(model)).toContain('分配角色');
-      const primary = hostTaskBody(model);
-      if (primary?.kind !== 'action' || primary.action.state.kind !== 'blocked')
-        throw new Error('Expected a blocked console primary');
-      expect(primary.action.state.reason).toBe('座位尚未坐满（还差 9 人）');
+      const primary = hostTaskAction(model);
+      if (primary?.state.kind !== 'blocked') throw new Error('Expected a blocked console primary');
+      expect(primary.state.reason).toBe('座位尚未坐满（还差 9 人）');
     });
 
     it('blocks role assignment while seats are open', () => {
       const input = createInput({ roomStatus: GameStatus.Seated, seatedCount: 6, totalSeats: 9 });
       const model = createWerewolfHostManagement(input);
-      const primary = hostTaskBody(model);
-      expect(primary).toMatchObject({ action: { key: 'assign-roles', label: '分配角色' } });
-      if (primary?.kind !== 'action' || primary.action.state.kind !== 'blocked')
-        throw new Error('Expected a blocked console primary');
-      expect(primary.action.state.reason).toBe('座位尚未坐满（还差 3 人）');
+      const primary = hostTaskAction(model);
+      expect(primary).toMatchObject({ key: 'assign-roles', label: '分配角色' });
+      if (primary?.state.kind !== 'blocked') throw new Error('Expected a blocked console primary');
+      expect(primary.state.reason).toBe('座位尚未坐满（还差 3 人）');
       // The panel action itself is disabled with the seat-count reason:
       // availability lives on the descriptor, not in a dialog gate.
       const assignAction = model.actions.find((action) => action.key === 'assign-roles');
@@ -853,21 +819,19 @@ describe('createWerewolfHostManagement', () => {
     it('runs role assignment through the host-control channel once every seat is taken', () => {
       const input = createInput({ roomStatus: GameStatus.Seated, seatedCount: 9, totalSeats: 9 });
       const model = createWerewolfHostManagement(input);
-      const primary = hostTaskBody(model);
-      if (primary?.kind !== 'action' || primary.action.state.kind !== 'ready')
-        throw new Error('Expected a ready console primary');
-      primary.action.state.onPress();
+      const primary = hostTaskAction(model);
+      if (primary?.state.kind !== 'ready') throw new Error('Expected a ready console primary');
+      primary.state.onPress();
       expect(input.onHostControl).toHaveBeenCalledWith('prepareToFlip');
     });
 
     it('offers game start once roles are assigned, except in plague mode', () => {
       const input = createInput({ roomStatus: GameStatus.Ready });
       const model = createWerewolfHostManagement(input);
-      const primary = hostTaskBody(model);
-      expect(primary).toMatchObject({ action: { key: 'start-game', label: '开始游戏' } });
-      if (primary?.kind !== 'action' || primary.action.state.kind !== 'ready')
-        throw new Error('Expected a ready console primary');
-      primary.action.state.onPress();
+      const primary = hostTaskAction(model);
+      expect(primary).toMatchObject({ key: 'start-game', label: '开始游戏' });
+      if (primary?.state.kind !== 'ready') throw new Error('Expected a ready console primary');
+      primary.state.onPress();
       expect(input.onHostControl).toHaveBeenCalledWith('startGame');
 
       const plague = createWerewolfHostManagement(
@@ -890,12 +854,9 @@ describe('createWerewolfHostManagement', () => {
           canMarkAllBotsViewed: true,
         }),
       );
-      expect(hostTaskBody(model)).toMatchObject({
-        kind: 'action',
-        action: {
-          key: 'start-game',
-          state: { kind: 'blocked', reason: '4/9 位玩家已查看角色，等待剩余玩家' },
-        },
+      expect(hostTaskAction(model)).toMatchObject({
+        key: 'start-game',
+        state: { kind: 'blocked', reason: '4/9 位玩家已查看角色，等待剩余玩家' },
       });
       // The sheet start action carries the same sentence as its disabled reason.
       const startAction = model.actions.find((action) => action.key === 'start-game');
@@ -916,10 +877,9 @@ describe('createWerewolfHostManagement', () => {
       if (startAction?.state.kind !== 'ready') {
         throw new Error('Expected an enabled start action once all players viewed');
       }
-      const primary = hostTaskBody(model);
-      if (primary?.kind !== 'action' || primary.action.state.kind !== 'ready')
-        throw new Error('Expected a ready console primary');
-      primary.action.state.onPress();
+      const primary = hostTaskAction(model);
+      if (primary?.state.kind !== 'ready') throw new Error('Expected a ready console primary');
+      primary.state.onPress();
       expect(input.onHostControl).toHaveBeenCalledWith('startGame');
     });
 
@@ -931,10 +891,7 @@ describe('createWerewolfHostManagement', () => {
           isHostActionSubmitting: true,
         }),
       );
-      expect(hostTaskBody(model)).toMatchObject({
-        kind: 'action',
-        action: { state: { kind: 'busy' } },
-      });
+      expect(hostTaskAction(model)).toMatchObject({ state: { kind: 'busy' } });
     });
   });
 });

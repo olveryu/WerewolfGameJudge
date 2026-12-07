@@ -22,7 +22,7 @@ import {
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { getBotDisplayName } from '@game-judge/game-engine/platform/room/getBotDisplayName';
 import { isBotOccupant, isBotSeat } from '@game-judge/game-engine/platform/room/seating/roster';
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useMemo } from 'react';
 
 import { createRoomSeatPressHandler } from '@/features/room/controllers/createRoomSeatPressHandler';
 import { useBotTakeover } from '@/features/room/controllers/useBotTakeover';
@@ -36,7 +36,9 @@ import {
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomRosterController } from '@/features/room/controllers/useRoomRosterController';
+import { useGatedPanel } from '@/features/room/hooks/useGatedPanel';
 import { useRoomImagePreload } from '@/features/room/hooks/useRoomImagePreload';
+import { useRoundRecordPanel } from '@/features/room/hooks/useRoundRecordPanel';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { createRoomProfileCardModel } from '@/features/room/model/createRoomProfileCardModel';
 import { createRoomSeatConfirmationModel } from '@/features/room/model/createRoomSeatConfirmationModel';
@@ -56,7 +58,13 @@ import type {
   WerewolfRoomSession,
   WerewolfSubmit,
 } from '@/games/werewolf/model/WerewolfRoomSession';
+import { log } from '@/utils/logger';
 
+import {
+  hasSheriffSettledRecord,
+  SHERIFF_DETAILS_KEY,
+  SHERIFF_OPEN_VOTE_KEY,
+} from '../day/sheriffElectionPlayerActions';
 import { type SheriffElectionPanelModel, useSheriffElection } from '../day/useSheriffElection';
 import { buildWerewolfGuideMessage } from '../werewolfGuideMessage';
 import {
@@ -73,6 +81,8 @@ import { useWerewolfAudioOrchestration } from './useWerewolfAudioOrchestration';
 import { useWerewolfBgmControl, type WerewolfBgmControlState } from './useWerewolfBgmControl';
 import { type MvpSelection, useWerewolfHostFlow } from './useWerewolfHostFlow';
 import { useWerewolfNightInteraction } from './useWerewolfNightInteraction';
+
+const sheriffVoteLog = log.extend('SheriffVote');
 
 /** Passive toasts for non-hosts, keyed by the host command that produced the revision. */
 const LAST_ACTION_TOASTS = {
@@ -127,8 +137,10 @@ export interface WerewolfRoomScreenState {
   readonly night: StepInteraction;
   readonly sheriffElectionPanel: SheriffElectionPanelModel | null;
   readonly isSheriffDetailsVisible: boolean;
-  readonly openSheriffDetails: () => void;
   readonly closeSheriffDetails: () => void;
+  /** The ballot dialog (选择投票 / 修改投票): open only while the viewer may vote. */
+  readonly isSheriffVoteVisible: boolean;
+  readonly closeSheriffVote: () => void;
   readonly mvpSelection: MvpSelection | null;
   readonly closeMvpSelection: () => void;
   readonly isHostActionSubmitting: boolean;
@@ -164,7 +176,7 @@ export function useWerewolfRoomState(
   const { session, room, entryController, audio } = props;
   const roomCode = room.roomCode;
   const ready = useReadyRoomSession(session, getWerewolfRoomCommandFailureMessage);
-  const { user, state, revision, submit, acknowledge } = ready;
+  const { user, state, revision, submit } = ready;
   useRoomImagePreload([
     ...getBoardRolePortraits(state.templateRoles),
     ...getBoardRevealArtUrls(state.templateRoles),
@@ -271,20 +283,30 @@ export function useWerewolfRoomState(
     remainingSeconds,
     submit: (label, command, options) => submit(label, command, { ...options, controlledSeat }),
   });
-  const [isSheriffDetailsVisible, setIsSheriffDetailsVisible] = useState(false);
-  if (isSheriffDetailsVisible && sheriffElectionPanel === null) {
-    setIsSheriffDetailsVisible(false);
-  }
+  // 警长详情 is the election's record: it opens once a round has settled (design A8, §14.4).
+  const sheriffDetails = useRoundRecordPanel({
+    roomCode: room.roomCode,
+    scope: { gameType: 'werewolf', phase: status },
+    actionKey: SHERIFF_DETAILS_KEY,
+    label: '警长详情',
+    hasSettledRecord:
+      sheriffElectionPanel !== null && hasSheriffSettledRecord(sheriffElectionPanel),
+  });
+  const canSheriffVote = sheriffElectionPanel?.view.canVote === true;
+  // The ballot closes with the vote (a reveal, a runoff's start); a later vote opens it afresh.
+  const sheriffVote = useGatedPanel({
+    isGateOpen: canSheriffVote,
+    scope: { gameType: 'werewolf', phase: status },
+    actionKey: SHERIFF_OPEN_VOTE_KEY,
+    onClosedByGate: () =>
+      sheriffVoteLog.info('sheriff vote dialog closed: the vote is over for this viewer', {
+        roomCode,
+        phase: sheriffElectionPanel?.view.phase ?? null,
+      }),
+  });
 
   // ── Review: the shared 本局复盘, plus the host's seat grants ──
-  const hasPendingReview =
-    status === GameStatus.Ended &&
-    (isHost || mySeat !== null) &&
-    !(state.reviewCompletedUserIds ?? []).includes(user.id);
-  const panelFlow = {
-    lastNightInfoConfirmed: state.lastNightInfoConfirmed === true,
-    reviewCompleted: status === GameStatus.Ended && !hasPendingReview,
-  };
+  const panelFlow = { lastNightInfoConfirmed: state.lastNightInfoConfirmed === true };
   const review = useRoomReview({
     contribution: props.review,
     state,
@@ -292,13 +314,6 @@ export function useWerewolfRoomState(
     roomId: room.roomId,
     roomCode,
     onOpened: null,
-    isPending: hasPendingReview,
-    completion: hasPendingReview
-      ? {
-          command: { type: 'werewolf.review.complete', gameSequence: state.gameSequence },
-          acknowledge,
-        }
-      : null,
   });
   const modals = useRoomModals({
     gameSequence: state.gameSequence,
@@ -361,7 +376,6 @@ export function useWerewolfRoomState(
 
   // ── Bottom actions, guide, shell ──
   const isActionSubmitting = ready.isSubmitting;
-  const openSheriffDetails = () => setIsSheriffDetailsVisible(true);
   const playerActionList = createWerewolfStepActionList({
     viewModel,
     step: night,
@@ -383,7 +397,8 @@ export function useWerewolfRoomState(
     isStepActor: nightState.isStepActor,
     guideMessage: buildWerewolfGuideMessage({ isHost, roomStatus: status, mySeat, viewModel }),
     sheriffElectionPanel,
-    openSheriffDetails,
+    openSheriffDetails: sheriffDetails.open,
+    openSheriffVote: sheriffVote.open,
   });
 
   const shellModel = createWerewolfRoomShellModel({
@@ -429,7 +444,6 @@ export function useWerewolfRoomState(
       bgm.stopBgm();
       props.onOpenMusicSettings();
     },
-    review: review.entry,
     onGrantReviewAccess: modals.openGrant,
     onLastNightInfo: modals.showLastNightInfo,
     onLastNightDeaths: modals.showLastNightInfo,
@@ -459,9 +473,10 @@ export function useWerewolfRoomState(
     audioResume,
     night,
     sheriffElectionPanel,
-    isSheriffDetailsVisible,
-    openSheriffDetails,
-    closeSheriffDetails: () => setIsSheriffDetailsVisible(false),
+    isSheriffDetailsVisible: sheriffDetails.isOpen,
+    closeSheriffDetails: sheriffDetails.close,
+    isSheriffVoteVisible: sheriffVote.isOpen,
+    closeSheriffVote: sheriffVote.close,
     mvpSelection: hostFlow.mvpSelection,
     closeMvpSelection: hostFlow.closeMvpSelection,
     isHostActionSubmitting: isActionSubmitting,

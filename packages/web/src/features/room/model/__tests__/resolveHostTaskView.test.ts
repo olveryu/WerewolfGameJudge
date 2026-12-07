@@ -3,9 +3,10 @@
  * view resolves them to the sheet's own handlers and availability, and
  * malformed tasks fail at assembly.
  */
-import { hostChoiceActions, TEST_ROOM_SCOPE } from '@/test-utils/hostTask';
+import { hostMoveActions, TEST_ROOM_SCOPE } from '@/test-utils/hostTask';
 import { InvariantError } from '@/utils/invariantError';
 
+import { hostActionTask, hostMovesTask } from '../hostManagementActions';
 import { resolveHostTaskView } from '../resolveHostTaskView';
 import type { RoomHostAction } from '../RoomAction';
 import type { RoomHostManagementModel, RoomHostTask } from '../RoomHostManagement';
@@ -62,42 +63,44 @@ describe('resolveHostTaskView', () => {
     expect(resolve(model(null, [enabled('start-game')]))).toBeNull();
   });
 
-  it('resolves an action task to the sheet action and its own onPress', () => {
+  it('resolves a one-move task to the sheet action, its own onPress and the awaited standing', () => {
     const onPress = vi.fn();
-    const view = resolve(
-      model({ kind: 'action', actionKey: 'start-game' }, [enabled('start-game', onPress)]),
-    );
-    if (view?.body.kind !== 'action') throw new Error('expected action');
-    expect(view.body.action.state).toEqual({ kind: 'ready', onPress });
+    const view = resolve(model(hostActionTask('start-game'), [enabled('start-game', onPress)]));
+    if (view?.body.kind !== 'moves') throw new Error('expected moves');
+    expect(view.body.moves).toHaveLength(1);
+    expect(view.body.moves[0]?.standing).toBe('awaited');
+    expect(view.body.moves[0]?.action.state).toEqual({ kind: 'ready', onPress });
     expect(view.steps).toBeNull();
     expect(view.note).toBeNull();
   });
 
   it('keeps the blocked action state on the task body', () => {
     const view = resolve(
-      model({ kind: 'action', actionKey: 'start-game' }, [
-        disabled('start-game', '座位尚未坐满（还差 2 人）'),
-      ]),
+      model(hostActionTask('start-game'), [disabled('start-game', '座位尚未坐满（还差 2 人）')]),
     );
-    if (view?.body.kind !== 'action') throw new Error('expected action');
-    expect(view.body.action.state).toEqual({
+    if (view?.body.kind !== 'moves') throw new Error('expected moves');
+    expect(view.body.moves[0]?.action.state).toEqual({
       kind: 'blocked',
       reason: '座位尚未坐满（还差 2 人）',
     });
   });
 
-  it('resolves a choice to its actions in order', () => {
+  it('resolves moves to their actions in declaration order, each with its own standing', () => {
     const view = resolve(
-      model({ kind: 'choice', primaryKey: 'next-round', secondaryKeys: ['return-lobby'] }, [
-        enabled('return-lobby'),
-        enabled('next-round'),
-      ]),
+      model(
+        hostMovesTask([
+          { actionKey: 'return-lobby', standing: 'available' },
+          { actionKey: 'next-round', standing: 'awaited' },
+        ]),
+        [enabled('next-round'), enabled('return-lobby')],
+      ),
     );
-    if (view?.body.kind !== 'choice') throw new Error('expected choice');
-    expect(hostChoiceActions(view.body).map((action) => action.key)).toEqual([
-      'next-round',
+    if (view?.body.kind !== 'moves') throw new Error('expected moves');
+    expect(hostMoveActions(view.body).map((action) => action.key)).toEqual([
       'return-lobby',
+      'next-round',
     ]);
+    expect(view.body.moves.map((move) => move.standing)).toEqual(['available', 'awaited']);
   });
 
   it('resolves a message with an optional escape action', () => {
@@ -120,8 +123,8 @@ describe('resolveHostTaskView', () => {
     const view = resolve(
       model(
         {
-          kind: 'action',
-          actionKey: 'night-review',
+          kind: 'moves',
+          moves: [{ actionKey: 'night-review', standing: 'awaited' }],
           note: '记得分享',
           steps: [
             { key: 'a', label: '昨夜信息', state: 'complete', actionKey: 'last-night-info' },
@@ -136,28 +139,47 @@ describe('resolveHostTaskView', () => {
     expect(view?.steps?.map((step) => step.onPress)).toEqual([info, review, undefined]);
   });
 
-  it('fails fast on a dangling reference, a repeated primary, two current steps, duplicate keys', () => {
-    expect(() =>
-      resolve(model({ kind: 'action', actionKey: 'nope' }, [enabled('start-game')])),
-    ).toThrow('Host task references an action missing from the sheet');
-    const repeated = model(
-      { kind: 'choice', primaryKey: 'start-game', secondaryKeys: ['start-game'] },
-      [enabled('start-game')],
+  it('fails fast on a dangling reference, a repeated move, two awaited moves, two current steps, duplicate keys', () => {
+    expect(() => resolve(model(hostActionTask('nope'), [enabled('start-game')]))).toThrow(
+      'Host task references an action missing from the sheet',
     );
-    let repeatedError: unknown = null;
-    try {
-      resolve(repeated);
-    } catch (error) {
-      repeatedError = error;
-    }
-    expect(repeatedError).toBeInstanceOf(InvariantError);
-    expect(repeatedError).toMatchObject({ context: { rule: 'host-choice-duplicate-key' } });
+    const ruleOf = (hostModel: RoomHostManagementModel): unknown => {
+      try {
+        resolve(hostModel);
+      } catch (error) {
+        expect(error).toBeInstanceOf(InvariantError);
+        return error;
+      }
+      throw new Error('expected an invariant error');
+    };
+    expect(
+      ruleOf(
+        model(
+          hostMovesTask([
+            { actionKey: 'start-game', standing: 'awaited' },
+            { actionKey: 'start-game', standing: 'available' },
+          ]),
+          [enabled('start-game')],
+        ),
+      ),
+    ).toMatchObject({ context: { rule: 'host-moves-duplicate-key' } });
+    expect(
+      ruleOf(
+        model(
+          hostMovesTask([
+            { actionKey: 'a', standing: 'awaited' },
+            { actionKey: 'b', standing: 'awaited' },
+          ]),
+          [enabled('a'), enabled('b')],
+        ),
+      ),
+    ).toMatchObject({ context: { rule: 'host-moves-awaited' } });
     expect(() =>
       resolve(
         model(
           {
-            kind: 'action',
-            actionKey: 'start-game',
+            kind: 'moves',
+            moves: [{ actionKey: 'start-game', standing: 'awaited' }],
             steps: [
               { key: 'a', label: 'a', state: 'current' },
               { key: 'b', label: 'b', state: 'current' },
@@ -167,9 +189,9 @@ describe('resolveHostTaskView', () => {
         ),
       ),
     ).toThrow('more than one current step');
-    expect(() =>
-      resolve(model({ kind: 'action', actionKey: 'x' }, [enabled('x'), enabled('x')])),
-    ).toThrow('Host management declares an action twice');
+    expect(() => resolve(model(hostActionTask('x'), [enabled('x'), enabled('x')]))).toThrow(
+      'Host management declares an action twice',
+    );
   });
 });
 
@@ -177,7 +199,7 @@ describe('resolveHostTaskView invariant context', () => {
   it('reports a broken reference with the room scope, the rule and the key', () => {
     const error = (() => {
       try {
-        resolve(model({ kind: 'action', actionKey: 'nope' }, [enabled('start-game')]));
+        resolve(model(hostActionTask('nope'), [enabled('start-game')]));
       } catch (caught) {
         return caught;
       }
@@ -189,7 +211,7 @@ describe('resolveHostTaskView invariant context', () => {
         game: 'werewolf',
         phase: 'test',
         step: null,
-        rule: 'host-task-missing-action',
+        rule: 'host-task-missing-move',
         keys: ['nope'],
       },
     });

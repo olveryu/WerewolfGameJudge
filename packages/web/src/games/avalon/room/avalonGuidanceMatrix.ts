@@ -6,6 +6,7 @@
 import type { AvalonPhaseKind } from '@game-judge/game-engine/games/avalon/public';
 
 import {
+  ENDED_HOST_GUIDANCE,
   GUIDANCE_MESSAGE,
   guidanceExempt,
   type RoomGuidanceMatrix,
@@ -63,7 +64,7 @@ export const AVALON_GUIDANCE_MATRIX: RoomGuidanceMatrix<AvalonPhaseKind> = {
     spectator: GUIDANCE_MESSAGE,
   },
   ended: {
-    host: guidanceExempt('房主由房主面板承载再来一局 / 返回大厅'),
+    host: ENDED_HOST_GUIDANCE,
     seated: GUIDANCE_MESSAGE,
     spectator: guidanceExempt('结算归座位表上方结算区，全观看者可见'),
   },

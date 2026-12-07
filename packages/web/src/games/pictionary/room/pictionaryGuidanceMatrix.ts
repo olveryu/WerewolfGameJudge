@@ -7,6 +7,7 @@
 import type { PictionaryPhase } from '@game-judge/game-engine/games/pictionary/public';
 
 import {
+  ENDED_HOST_GUIDANCE,
   GUIDANCE_MESSAGE,
   guidanceExempt,
   type RoomGuidanceMatrix,
@@ -39,8 +40,8 @@ export const PICTIONARY_GUIDANCE_MATRIX: RoomGuidanceMatrix<PictionaryPhase> = {
     spectator: guidanceExempt('画廊在对局工作区播放（自动推进），步进归底部进度行'),
   },
   ended: {
-    host: guidanceExempt('房主由房主面板承载本局复盘 / 再来一局 / 返回大厅'),
-    seated: guidanceExempt('图册回顾在对局工作区，本局复盘归底部按钮，房主后续动作归房主面板'),
-    spectator: guidanceExempt('图册回顾在对局工作区，本局复盘归底部按钮'),
+    host: ENDED_HOST_GUIDANCE,
+    seated: guidanceExempt('图册回顾在对局工作区，本局复盘归查阅栏，房主后续动作归房主面板'),
+    spectator: guidanceExempt('图册回顾在对局工作区，本局复盘归查阅栏'),
   },
 };

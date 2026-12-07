@@ -11,17 +11,10 @@ import { toast } from '@/components/AppToaster';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import { captureElementPngBase64 } from '@/features/room/services/captureElementPng';
 import { shareImagesBase64 } from '@/features/room/services/shareImage';
-import type { DispatchOutcome } from '@/platform/realtime/types';
 import { TESTIDS } from '@/testids';
-import { handleError } from '@/utils/errorPipeline';
-import { roomScreenLog } from '@/utils/logger';
 
 import type { RoomReviewAvailability, RoomReviewContribution, RoomReviewDocument } from '../types';
-import {
-  type RoomReviewCompletion,
-  type RoomReviewController,
-  useRoomReview,
-} from '../useRoomReview';
+import { type RoomReviewController, useRoomReview } from '../useRoomReview';
 import { imageBlock, page, reviewDocument, twoPageDocument } from './reviewFixtures';
 
 vi.mock('@/features/room/services/captureElementPng', async (importOriginal) => ({
@@ -41,24 +34,6 @@ const mockCapture = vi.mocked(captureElementPngBase64);
 const mockShare = vi.mocked(shareImagesBase64);
 
 const VIEWER: RoomViewer = { userId: 'user-1', isHost: false, seat: 2 };
-
-type ReviewCommand = { readonly type: 'test.review.complete'; readonly gameSequence: number };
-const COMMAND: ReviewCommand = { type: 'test.review.complete', gameSequence: 1 };
-
-/** A decision the hook only logs: the link epoch ended first. */
-function settled(): Promise<DispatchOutcome<never>> {
-  return Promise.resolve({ kind: 'cancelled', commandId: 'ack-1' });
-}
-
-function completionFor(
-  outcome: () => Promise<DispatchOutcome<never>>,
-): RoomReviewCompletion<ReviewCommand> & {
-  readonly acknowledge: ReturnType<
-    typeof vi.fn<RoomReviewCompletion<ReviewCommand>['acknowledge']>
-  >;
-} {
-  return { command: COMMAND, acknowledge: vi.fn(outcome) };
-}
 
 type TestState = { readonly availability: RoomReviewAvailability };
 
@@ -95,14 +70,10 @@ function capture(review: RoomReviewController) {
 function Harness({
   state,
   onOpened = null,
-  completion = null,
-  isPending = false,
   onRender = capture,
 }: {
   readonly state: TestState;
   readonly onOpened?: (() => void) | null;
-  readonly completion?: RoomReviewCompletion<ReviewCommand> | null;
-  readonly isPending?: boolean;
   readonly onRender?: (review: RoomReviewController) => void;
 }) {
   const review = useRoomReview({
@@ -112,8 +83,6 @@ function Harness({
     roomId: 'room-1',
     roomCode: '1234',
     onOpened,
-    completion,
-    isPending,
   });
   onRender(review);
   return <>{review.overlay}</>;
@@ -226,11 +195,9 @@ describe('useRoomReview dialog', () => {
   });
 
   it('closes when the reviewed round changes', async () => {
-    const completion = completionFor(settled);
     const view = render(
       <Harness
         state={available(reviewDocument(), { sharing: { isAllowed: false, reason: 'x' } })}
-        completion={completion}
       />,
     );
     act(() => current().open(null));
@@ -243,35 +210,11 @@ describe('useRoomReview dialog', () => {
         })}
       />,
     );
-    // The dialog leaves through its exit; the round moving on is not the reader closing it.
+    // The dialog leaves through its exit.
     await waitFor(() => expect(screen.queryByTestId(TESTIDS.roomReviewDialog)).toBeNull());
-    expect(completion.acknowledge).not.toHaveBeenCalled();
   });
 
-  it('acknowledges on the durable channel each time the reader closes the dialog', async () => {
-    const completion = completionFor(() => new Promise<never>(() => undefined));
-    render(
-      <Harness
-        state={available(reviewDocument(), { sharing: { isAllowed: false, reason: 'x' } })}
-        completion={completion}
-        isPending
-      />,
-    );
-
-    act(() => current().open(null));
-    fireEvent.click(screen.getByLabelText('关闭详情'));
-    // The close reaches the hook once the dialog's exit has played.
-    await waitFor(() => expect(completion.acknowledge).toHaveBeenCalledTimes(1));
-    expect(completion.acknowledge).toHaveBeenCalledWith('确认复盘', COMMAND);
-    // A second close while the first is undecided sends the same intent again: the outbox
-    // shares one promise per intent and the engine answers a repeat with alreadyCompleted.
-    act(() => current().open(null));
-    fireEvent.click(screen.getByLabelText('关闭详情'));
-    await waitFor(() => expect(completion.acknowledge).toHaveBeenCalledTimes(2));
-    expect(handleError).not.toHaveBeenCalled();
-  });
-
-  it('sends nothing when there is no completion', async () => {
+  it('closes when the reader closes it', async () => {
     render(
       <Harness
         state={available(reviewDocument(), { sharing: { isAllowed: false, reason: 'x' } })}
@@ -280,45 +223,6 @@ describe('useRoomReview dialog', () => {
     act(() => current().open(null));
     fireEvent.click(screen.getByLabelText('关闭详情'));
     await waitFor(() => expect(screen.queryByTestId(TESTIDS.roomReviewDialog)).toBeNull());
-    expect(handleError).not.toHaveBeenCalled();
-  });
-
-  it('reports a transport contract break without a toast', async () => {
-    const error = new Error('server broke the command contract');
-    const completion = completionFor(() => Promise.reject(error));
-    render(
-      <Harness
-        state={available(reviewDocument(), { sharing: { isAllowed: false, reason: 'x' } })}
-        completion={completion}
-        isPending
-      />,
-    );
-
-    act(() => current().open(null));
-    fireEvent.click(screen.getByLabelText('关闭详情'));
-    await waitFor(() =>
-      expect(handleError).toHaveBeenCalledWith(error, {
-        label: '确认复盘',
-        logger: roomScreenLog,
-        feedback: false,
-      }),
-    );
-  });
-
-  it('only reports an explicit close and preserves the completion captured on open', async () => {
-    const completion = completionFor(settled);
-    const nextCompletion = completionFor(settled);
-    const state = available(reviewDocument(), {
-      sharing: { isAllowed: false, reason: 'x' },
-    });
-    const view = render(<Harness state={state} completion={completion} isPending />);
-    expect(current().entry).toMatchObject({ isPending: true });
-    act(() => current().open(null));
-    expect(completion.acknowledge).not.toHaveBeenCalled();
-    view.rerender(<Harness state={state} completion={nextCompletion} isPending />);
-    fireEvent.click(screen.getByLabelText('关闭详情'));
-    await waitFor(() => expect(completion.acknowledge).toHaveBeenCalledTimes(1));
-    expect(nextCompletion.acknowledge).not.toHaveBeenCalled();
   });
 });
 

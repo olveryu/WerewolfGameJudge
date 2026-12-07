@@ -8,6 +8,7 @@ import {
   HOST_ACTION_KEYS,
   hostActionTask,
   hostMessageTask,
+  hostMovesTask,
   projectViewingProgress,
   type RoomHostActionDescriptor,
 } from '../hostManagementActions';
@@ -78,8 +79,8 @@ describe('host management action builders', () => {
 
   it('builds host tasks that reference sheet actions by key only', () => {
     expect(hostActionTask(HOST_ACTION_KEYS.startGame)).toEqual({
-      kind: 'action',
-      actionKey: 'start-game',
+      kind: 'moves',
+      moves: [{ actionKey: 'start-game', standing: 'awaited' }],
     });
     expect(hostMessageTask('等待', { escapeActionKey: 'mark-bots-viewed' })).toEqual({
       kind: 'message',
@@ -87,9 +88,22 @@ describe('host management action builders', () => {
       escapeActionKey: 'mark-bots-viewed',
     });
     expect(hostActionTask('x', { note: 'n' })).toEqual({
-      kind: 'action',
-      actionKey: 'x',
+      kind: 'moves',
+      moves: [{ actionKey: 'x', standing: 'awaited' }],
       note: 'n',
+    });
+    // Each move carries its own standing: the weight is looked up from it, not from its position.
+    expect(
+      hostMovesTask([
+        { actionKey: 'restart', standing: 'available' },
+        { actionKey: 'grant', standing: 'awaited' },
+      ]),
+    ).toEqual({
+      kind: 'moves',
+      moves: [
+        { actionKey: 'restart', standing: 'available' },
+        { actionKey: 'grant', standing: 'awaited' },
+      ],
     });
   });
 });

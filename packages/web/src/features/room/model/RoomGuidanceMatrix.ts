@@ -34,3 +34,12 @@ export const GUIDANCE_MESSAGE: RoomGuidanceCell = { kind: 'message' };
 export function guidanceExempt(reason: string): RoomGuidanceCell {
   return { kind: 'exempt', reason };
 }
+
+/**
+ * The ended host cell, platform-wide (docs/room-action-zone-design.md A23): the host's only
+ * ended task is 「重新开始」 on the host panel; the review lives in the lookup bar for every
+ * reader (§4.3), so it is never a host task. One declaration so no game restates it.
+ */
+export const ENDED_HOST_GUIDANCE: RoomGuidanceCell = guidanceExempt(
+  '房主终局任务只有房主面板的「重新开始」；本局复盘住查阅栏，不是房主任务',
+);
