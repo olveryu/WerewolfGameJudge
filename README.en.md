@@ -25,7 +25,7 @@
 2. Share the **4-digit room code** with the table
 3. Friends enter the code, take a seat, and view their role/word card — the host taps start, and the judge takes it from there
 
-Most players play in the WeChat Mini Program (search "狼人面杀电子裁判助手"): sign in with WeChat and play right away. On the web, the home page and game guides are open without an account; creating a room asks you to sign in first (email, or one-tap anonymous guest). The web version can also be added to your home screen and used like an app; iOS / Android apps work too.
+Most players play in the WeChat Mini Program (search "狼人面杀电子裁判助手"): sign in with WeChat and play right away. On the web, the home page and game guides are open without an account; creating a room asks you to sign in first (email, or one-tap anonymous guest). The web version can also be added to your home screen and used like an app.
 
 ---
 
@@ -116,7 +116,7 @@ This app takes over the whole job: dealing identities, advancing phases, calling
 | 📱 **Real-time sync**      | Join with a 4-digit room code; WebSocket pushes game state in real time, actions sync in under a second                                                                                                                                |
 | 🔌 **Auto-recovery**       | Game state persists in Cloudflare Durable Objects (edge SQLite); reconnecting restores the latest state with zero progress lost                                                                                                        |
 | 🎰 **Gacha & progression** | Earn XP and draw tickets every game; collect **1043 items** — avatars, frames, seat flairs, name styles, role-reveal effects, seat animations — across 5 rarity tiers (Common → Mythic) with a 10-draw pity guarantee; uncapped levels |
-| 🌐 **Cross-platform**      | iOS · Android · Web · WeChat Mini Program, all in the same room                                                                                                                                                                        |
+| 🌐 **Cross-platform**      | Phone browser · WeChat Mini Program (web-view), all in the same room                                                                                                                                                                   |
 
 ---
 
@@ -142,7 +142,7 @@ This app takes over the whole job: dealing identities, advancing phases, calling
 │       └──────────────┴───────────────┘           │
 │                 Cloudflare D1 · R2                 │
 └─────────────────────┬───────────────────────────┘
-     iOS · Android · Web · WeChat Mini Program (web-view)
+     Phone browser · WeChat Mini Program (web-view)
        HTTP submit · WebSocket receive · Host plays audio
 ```
 
