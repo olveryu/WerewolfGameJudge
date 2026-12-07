@@ -104,7 +104,7 @@ jobs:
   # or a locked commit no longer reachable upstream. Regenerate with
   # `gh actions-lock` after adding, removing or changing a `uses:` line.
   actions-lock:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     permissions:
       contents: read
     steps:
