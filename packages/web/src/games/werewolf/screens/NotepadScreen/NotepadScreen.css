@@ -61,10 +61,11 @@
   gap: var(--space-small);
 }
 
-/* The standalone page's bottom bar, drawn like the other pages' bottom bars. */
+/* The standalone page's bottom bar, drawn like the other pages' bottom bars, its keys inset like
+   the record fields above them. */
 .notepad-page-actions {
   flex-shrink: 0;
-  padding: var(--space-medium) var(--space-screen-h)
+  padding: var(--space-medium) var(--space-medium)
     max(var(--space-medium), env(safe-area-inset-bottom));
   border-top: var(--border-width) solid var(--color-border);
   background: var(--color-surface);
