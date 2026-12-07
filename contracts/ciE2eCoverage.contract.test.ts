@@ -89,6 +89,7 @@ describe('CI production deployment gates', () => {
       'quality',
       'lint',
       'links',
+      'actions-lock',
       'test-root',
       'test-api-worker',
       'catalogues',

@@ -3,6 +3,5 @@
   "platform": "github",
   "onboarding": false,
   "repositories": ["olveryu/WerewolfGameJudge"],
-  "allowPostUpgradeCommandTemplating": true,
-  "allowedPostUpgradeCommands": ["^pnpm exec prettier --write "]
+  "allowedCommands": ["^pnpm exec prettier --write "]
 }

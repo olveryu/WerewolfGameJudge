@@ -38,9 +38,9 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     steps:
-      - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v5
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v6.1.0
+      - uses: pnpm/action-setup@v5.0.0
+      - uses: actions/setup-node@v6.5.0
         with:
           node-version-file: '.nvmrc'
           cache: 'pnpm'
@@ -70,7 +70,7 @@ jobs:
         run: >
           pnpm exec playwright test --config scripts/reward-thumbs/playwright.thumbs.config.ts
           --shard=${{ matrix.shard }}/4 --pass-with-no-tests
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: reward-thumbs-${{ inputs.mode }}-${{ matrix.shard }}
           path: |
