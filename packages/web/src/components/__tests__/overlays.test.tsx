@@ -8,7 +8,7 @@ import { useState } from 'react';
 
 import { DecisionDialog } from '../DecisionDialog';
 import { InfoSheet } from '../InfoSheet';
-import { PanelDialog } from '../PanelDialog';
+import { PanelDialog, PanelSubpage } from '../PanelDialog';
 import { PickerSheet } from '../PickerSheet';
 
 /** zag starts listening for outside presses a tick after a dialog mounts. */
@@ -189,33 +189,41 @@ describe('PickerSheet confirm row', () => {
   });
 });
 
-/** A panel opening a pick (settings → filter) and a second panel (board picker → strategy). */
+/**
+ * A panel opening a pick over itself (settings → filter) and pushing a step inside itself (board
+ * picker → strategy; a panel never opens a second panel).
+ */
 function NestedOverlays() {
-  const [layer, setLayer] = useState<'none' | 'picker' | 'panel'>('none');
+  const [layer, setLayer] = useState<'none' | 'picker' | 'subpage'>('none');
   return (
-    <PanelDialog open title="房间设置" onClose={vi.fn()} dismissOnEscape footer={null}>
+    <PanelDialog
+      open
+      title="房间设置"
+      onClose={vi.fn()}
+      height="fit"
+      unsavedChanges={null}
+      footer={null}
+    >
       <button type="button" onClick={() => setLayer('picker')}>
         筛选角色
       </button>
-      <button type="button" onClick={() => setLayer('panel')}>
+      <button type="button" onClick={() => setLayer('subpage')}>
         查看攻略
       </button>
       {layer === 'picker' && (
         <PickerSheet open title="筛选角色" onClose={() => setLayer('none')} testId="top">
-          选项
+          <span data-testid="top-content">选项</span>
         </PickerSheet>
       )}
-      {layer === 'panel' && (
-        <PanelDialog
-          open
+      {layer === 'subpage' && (
+        <PanelSubpage
           title="攻略"
-          onClose={() => setLayer('none')}
-          dismissOnEscape
-          testId="top"
+          unsavedChanges={null}
+          onBack={() => setLayer('none')}
           footer={null}
         >
-          攻略内容
-        </PanelDialog>
+          <span data-testid="top-content">攻略内容</span>
+        </PanelSubpage>
       )}
     </PanelDialog>
   );
@@ -228,10 +236,10 @@ describe('nested overlays', () => {
       const user = setup();
       render(<NestedOverlays />);
       await user.click(screen.getByRole('button', { name: opener }));
-      expect(screen.getByTestId('top')).toBeInTheDocument();
+      expect(screen.getByTestId('top-content')).toBeInTheDocument();
       await settle();
       await user.keyboard('{Escape}');
-      await waitFor(() => expect(screen.queryByTestId('top')).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByTestId('top-content')).not.toBeInTheDocument());
       expect(screen.getByRole('dialog', { name: '房间设置' })).toBeInTheDocument();
       await waitFor(() => expect(screen.getByRole('button', { name: opener })).toHaveFocus());
     },
@@ -324,7 +332,14 @@ describe('controlled overlays', () => {
     function ControlledNested() {
       const [isPickerOpen, setIsPickerOpen] = useState(false);
       return (
-        <PanelDialog open title="房间设置" onClose={vi.fn()} dismissOnEscape footer={null}>
+        <PanelDialog
+          open
+          title="房间设置"
+          onClose={vi.fn()}
+          height="fit"
+          unsavedChanges={null}
+          footer={null}
+        >
           <button type="button" onClick={() => setIsPickerOpen(true)}>
             筛选角色
           </button>

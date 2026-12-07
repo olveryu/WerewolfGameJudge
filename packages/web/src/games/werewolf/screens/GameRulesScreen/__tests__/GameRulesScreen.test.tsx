@@ -15,6 +15,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { Mock } from 'vitest';
 
+import { PanelDialog } from '@/components/PanelDialog';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { useServices } from '@/contexts/ServiceContext';
 import type { RoomCreationRequest, RoomRecord } from '@/features/room/model/RoomDirectory';
@@ -54,21 +55,34 @@ function createSession() {
 function renderRules(
   params: WerewolfRulesParams,
   session = createSession(),
-  dialog?: { readonly open: boolean; readonly onBack: () => void; readonly onSaved: () => void },
+  dialog?: { readonly onBack: () => void; readonly onSaved: () => void },
 ) {
   const onRulesChange = vi.fn<(rules: GameRuleOverrides) => void>();
   const router = createMemoryRouter([
     { path: '/room/:roomCode', element: <p>room</p> },
     {
       path: '/',
-      element: (
-        <GameRulesScreen
-          session={session}
-          params={params}
-          onRulesChange={onRulesChange}
-          {...(dialog === undefined ? {} : { dialog })}
-        />
-      ),
+      element:
+        dialog === undefined ? (
+          <GameRulesScreen session={session} params={params} onRulesChange={onRulesChange} />
+        ) : (
+          // In a room the rules step is a subpage pushed in the settings panel.
+          <PanelDialog
+            open
+            title="房间设置"
+            height="full"
+            unsavedChanges={null}
+            onClose={vi.fn()}
+            footer={null}
+          >
+            <GameRulesScreen
+              session={session}
+              params={params}
+              onRulesChange={onRulesChange}
+              dialog={dialog}
+            />
+          </PanelDialog>
+        ),
     },
   ]);
   const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
@@ -225,7 +239,7 @@ describe('GameRulesScreen', () => {
         createRoomSnapshot(state, 1),
       ),
     );
-    const dialog = { open: true, onBack: vi.fn(), onSaved: vi.fn() };
+    const dialog = { onBack: vi.fn(), onSaved: vi.fn() };
     renderRules({ roles: ROLES, rules: {}, existingRoomCode: '2468' }, session, dialog);
     fireEvent.click(ruleSwitch('witchCanSelfHeal'));
 
@@ -233,7 +247,7 @@ describe('GameRulesScreen', () => {
       session.publishRoom(createRoomSnapshot({ ...state, status: GameStatus.Assigned }, 2)),
     );
 
-    expect(screen.getByRole('dialog', { name: '游戏规则' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: '游戏规则' })).toBeVisible();
     expect(screen.getByTestId(TESTIDS.gameRulesSubmitButton)).toBeDisabled();
     expect(screen.getByRole('status')).toHaveTextContent('房间状态或权限已变化');
     expect(session.dispatch).not.toHaveBeenCalled();

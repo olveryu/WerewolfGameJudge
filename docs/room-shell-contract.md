@@ -30,7 +30,7 @@ component owns the complete geometry, including the value area, not just its out
 | Reading sections and notices                 | `src/components/GameGuide.tsx`                                                                       | Accurate game-owned rules and tool limitations                                                                                                            |
 | Unified game configuration card              | `src/features/room/components/RoomGameSummary.tsx`                                                   | Game name/count, public content and phase collapse default                                                                                                |
 | Board status bar                             | `src/features/room/model/RoomBoardStatus.ts`                                                         | Public context, one status line, progress, pending seats, notices, icon name, tracks and footnote as data; only the shell renders the bar                 |
-| Centered room details                        | `src/components/PanelDialog.tsx`                                                                     | Title, scrollable details, close intent and fixed footer                                                                                                  |
+| Room details panel                           | `src/components/PanelDialog.tsx`                                                                     | Title, scrollable details, close intent and fixed footer; a bottom sheet on a phone, a centred card from 600px                                            |
 
 - Use the compact Werewolf settings hierarchy. Settings pages configure a game; long gameplay
   explanations belong in the guide. Preserve specialized editors such as Werewolf role selection.
@@ -65,8 +65,8 @@ onChangeText }` for a typed count, `{ kind: 'readonly', value }` for a derived o
   come from the matching authoritative room snapshot, not duplicated navigation state or
   hardcoded defaults. Preserve private-information visibility; show an explicit unavailable
   state when the requested room configuration cannot be read.
-- `PanelDialog` is a dismissible centered detail surface, not a universal confirmation
-  dialog. Use the existing confirmation/sheet primitives when dismissal, pending-state
+- `PanelDialog` is a dismissible detail surface (a bottom sheet on a phone, a centred card from
+  600px, `docs/DESIGN.md#浮层`), not a universal confirmation dialog. Use the existing confirmation/sheet primitives when dismissal, pending-state
   locking or responsive presentation differs; preserve those behaviors while aligning visuals.
 
 ## Configuration Submission

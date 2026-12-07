@@ -62,7 +62,7 @@ issue #489（2026-11-22，v2.9.0 用户）：「这个月的版本，相较于�
 2. **两个以上行动会被折叠成一张入口牌。** 例如女巫，要点「女巫行动」进子手牌再选。
    见 [werewolfRoomAdapter.ts](../packages/web/src/games/werewolf/room/werewolfRoomAdapter.ts) `GameStatus.Ongoing` 分支。
 3. **行动牌和工具牌长得一样。** 「查验」和「查看身份 / 本局配置 / 手册 / 主持管理」同排、同形状，只靠底色和「待行动」小标签区分。
-   见 [RoomHand.ts](../packages/web/src/features/room/model/RoomHand.ts) `buildMainCards`。
+   见 [RoomHand.ts](https://github.com/olveryu/WerewolfGameJudge/blob/4fc04b8fb0994bbdaf27ab38f7448f4f354df37b/packages/web/src/features/room/model/RoomHand.ts) `buildMainCards`。
 4. **同一位置的牌会换含义，且没有标题。** 主手牌、子手牌、选座时只剩「取消」，都在同一位置切换。
 
 ### 1.3 2026 年同类产品的操作习惯

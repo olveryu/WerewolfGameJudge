@@ -51,7 +51,7 @@
  *
  * The pure functions are exported for scripts/validate-agent-files.test.mjs.
  * This file follows the pattern of scripts/e2e-failure-digest.mjs:
- * exported pure functions, node:test coverage, explicit caps.
+ * exported pure functions, Vitest coverage, explicit caps.
  */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';

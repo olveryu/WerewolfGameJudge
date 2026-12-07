@@ -48,7 +48,7 @@ The application release version is authoritative in the root `package.json`; `pa
 
 | Task              | Exact command                                                            | Scope                                                                  |
 | ----------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| Root tests        | `pnpm run test` (Vitest contracts and generator tests)                   | Local, scoped by path filter                                           |
+| Root tests        | `pnpm run test` (Vitest contracts and root script tests)                 | Local, scoped by path filter                                           |
 | Web tests         | `pnpm --filter @game-judge/web run test`                                 | Local, scoped by path filter                                           |
 | All tests         | `pnpm run test:all`                                                      | Full run; CI only                                                      |
 | Engine build      | `pnpm --filter @game-judge/game-engine run build`                        | As needed; CI builds it first                                          |
@@ -74,7 +74,7 @@ The application release version is authoritative in the root `package.json`; `pa
 
 The dev launcher skips occupied Worker/Vite/inspector ports, sets Vite's API URL to the selected Worker, and stops both servers when either exits. It preserves configured `JWT_SECRET` values and persists a missing local auth key in the Worker's gitignored `.env.local` (or an existing `.dev.vars`); never commit these files or print the key.
 
-`pnpm run quality` runs `turbo run build typecheck lint knip format test && pnpm run validate:agents && pnpm run lint:css`. In CI the same work is split: one job runs Turbo build/typecheck/knip plus the agent-files check, ESLint/Stylelint/format run as a parallel job, root-contract, engine, web, and worker tests run sharded, and `ci-gate` requires all of them plus E2E. E2E is not part of `quality`; it serves the `packages/web/dist` build from the `build-web` job, and the `e2e` matrix in `.github/workflows/ci.yml` runs every spec exactly once, pinned by `runs every E2E spec exactly once` in `contracts/ciE2eCoverage.contract.test.ts`. Locally, run the scoped form of the failing area (path-filtered tests, the changed package's typecheck) plus `tsc --noEmit` and `knip`; do not present a local full `quality` run as the gate.
+`pnpm run quality` runs `turbo run build typecheck lint knip format test && pnpm run validate:agents && pnpm run lint:css`. In CI the same work is split: one job runs Turbo build/typecheck/knip plus the agent-files check, ESLint/Stylelint/format run as a parallel job, lychee checks local links, images and anchors in every Markdown file outside `docs/archive/` (`lychee.toml`, `links` job), root (contracts and script), engine, web, and worker tests run sharded, and `ci-gate` requires all of them plus E2E. E2E is not part of `quality`; it serves the `packages/web/dist` build from the `build-web` job, and the `e2e` matrix in `.github/workflows/ci.yml` runs every spec exactly once, pinned by `runs every E2E spec exactly once` in `contracts/ciE2eCoverage.contract.test.ts`. Locally, run the scoped form of the failing area (path-filtered tests, the changed package's typecheck) plus `tsc --noEmit` and `knip`; do not present a local full `quality` run as the gate.
 
 ## Architecture boundaries
 
@@ -92,7 +92,7 @@ A new game is registered in the engine registry, the engine catalog, the worker 
 
 ## Enforced conventions
 
-- Generator tests use Vitest as their only test runner; `scripts/new-game.test.mjs` is included in `vitest.config.ts`. Do not add a `node:test` runner or a Vitest wrapper that spawns one.
+- Root script tests use Vitest as their only test runner: `vitest.config.ts` includes `scripts/**/*.test.mjs`, so CI runs every script test in `test-root`. Do not import `node:test`, add a `node --test` entry, or add a Vitest wrapper that spawns one.
 - Add tests only for new or changed behavior, bug fixes, concrete edge cases, or explicitly required contracts. Avoid tests that merely mirror implementation, guard against speculative future changes, or duplicate lint/typecheck/build checks; preserve tests that cover distinct behavior or required architecture/business contracts.
 - `react/no-danger` is an error for `packages/web/**` in `eslint.config.mjs`: untrusted strings render only through React's escaping.
 - `console.*` is a `no-console` error in `eslint.config.mjs`, exempt only in the web logger `packages/web/src/utils/logger.ts`, `e2e/helpers/diagnostics.ts`, and the worker logger `packages/api-worker/src/platform/observability/logger.ts`.

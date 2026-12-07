@@ -253,7 +253,7 @@ export function configSchemaToZod<TConfig extends object>(
 | `GameConfigForm.tsx`            | 纯渲染：按 `fields` 声明顺序，count → `Stepper`（可输入，min/max 处禁用 +/−）、toggle → `GameSettingsSwitch`（`tone: 'warning'` 取 `colors.warning`，`confirmOnEnable` 走 `showConfirmAlert`）、choice / duration → `GameSettingsChoice`；issue 内联显示在对应字段下 |
 | `createGameConfigScreen.tsx`    | 组装 `ScreenHeader(${displayName}设置, 重置)` + `GameScreenContent(form + Extra)` + `GameScreenFooter(summary + 创建房间/保存设置)`；`GameConfigDefiner` 供 `defineClientGameModule` 注入 gameType / displayName                                                     |
 
-游戏侧注册（[defineClientGameModule](../src/games/model/defineClientGameModule.ts)）：
+游戏侧注册（[defineClientGameModule](../packages/web/src/games/model/defineClientGameModule.ts)）：
 
 ```ts
 config: (define) =>
@@ -296,13 +296,13 @@ config: (define) =>
 ## 7. Layer 3 — 狼人杀
 
 - 引擎 [Template.ts](../packages/game-engine/src/games/werewolf/domain/models/Template.ts) 导出 `WerewolfRules = Required<GameRuleOverrides>` 与 `WEREWOLF_RULES_SCHEMA`（三个 toggle，警长 / 女巫 `isRemembered`，黑死病 `tone: 'warning'` + `confirmOnEnable`）。
-- [GameRulesScreen](../src/games/werewolf/screens/GameRulesScreen/GameRulesScreen.tsx) 用 `GameConfigForm` 渲染该 schema，但状态仍是 `GameRuleOverrides`（部分对象）：只有用户设置过的 key 作为 override 提交，缺省 key 保持引擎默认；表单看到的是 `toWerewolfRules(rules)` 解析后的完整视图。
+- [GameRulesScreen](../packages/web/src/games/werewolf/screens/GameRulesScreen/GameRulesScreen.tsx) 用 `GameConfigForm` 渲染该 schema，但状态仍是 `GameRuleOverrides`（部分对象）：只有用户设置过的 key 作为 override 提交，缺省 key 保持引擎默认；表单看到的是 `toWerewolfRules(rules)` 解析后的完整视图。
 - `useConfigScreenState` 新房间初始规则 = `getRememberedGameConfig('werewolf', WEREWOLF_RULES_SCHEMA)`。
 - 角色选择 `ConfigScreen`、`BoardPickerScreen`、`WerewolfConfigFlowScreen`、`useGameRulesSubmission` 不变。
 
 ## 8. testID 规范
 
-[src/testids.ts](../src/testids.ts)：
+[packages/web/src/testids.ts](../packages/web/src/testids.ts)：
 
 ```ts
 gameConfigScreenRoot: (gameType) => `${gameType}-config`,                       // GameScreenContent

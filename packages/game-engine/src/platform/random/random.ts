@@ -2,7 +2,7 @@
  * random - Platform-agnostic secure random utilities for game-engine
  *
  * Uses standard Web Crypto API (natively supported by Node 19+ and all modern browsers).
- * Does not depend on expo-crypto. Exports secureRng / randomIntInclusive / randomBool / randomPick / Rng types.
+ * Exports secureRng / randomIntInclusive / randomBool / randomPick / Rng types.
  * Does not use Math.random(); no platform-dependent imports.
  */
 

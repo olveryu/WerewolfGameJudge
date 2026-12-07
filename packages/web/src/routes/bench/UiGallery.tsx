@@ -90,7 +90,7 @@ const GALLERY_OVERLAY_KEYS: readonly {
   { overlay: 'picker', label: '挑选' },
   { overlay: 'info', label: '看一眼' },
   { overlay: 'info-tall', label: '看一眼·长' },
-  { overlay: 'panel', label: '大面板' },
+  { overlay: 'panel', label: '面板' },
 ];
 
 const GALLERY_SEATS = ['1号 阿青', '2号 小周', '3号 老王', '4号 若溪'].map((label, seat) => ({
@@ -207,24 +207,25 @@ function GalleryOverlayView({
           {...presence}
           title={overlay === 'info' ? '轨道规则' : '概率公示'}
           onClose={onClose}
-          size={overlay === 'info' ? 'auto' : 'tall'}
+          height={overlay === 'info' ? 'fit' : 'expandable'}
           header={{ description: null, closeLabel: '关闭' }}
           testId={TESTIDS.uiGalleryOverlay(overlay)}
         >
-          <p>看完就关：没有确认键，点外面、按 Esc 或点关闭键都能关闭。</p>
+          <p>看完就关：没有确认键，点外面、按 Esc 或点关闭键都能关闭；手机上贴底时也能下滑关闭。</p>
         </InfoSheet>
       );
     case 'panel':
       return (
         <PanelDialog
+          height="expandable"
+          unsavedChanges={null}
           {...presence}
           title="公告与反馈"
           onClose={onClose}
-          dismissOnEscape
           testId={TESTIDS.uiGalleryOverlay(overlay)}
           footer={<Button onClick={onClose}>提交</Button>}
         >
-          <p>长内容、表单与嵌套设置放进大面板：标题与底栏固定，中间滚动。</p>
+          <p>长内容：手机上从半屏打开、上拉到满屏，宽屏是卡片；标题与底栏固定，中间滚动。</p>
         </PanelDialog>
       );
   }

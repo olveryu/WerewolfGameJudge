@@ -4,7 +4,7 @@
 > 游戏 ID（拟）：`drawguess`（与接龙版 `pictionary` 区分）
 > 展示名（拟）：你画我猜
 > 最后更新：2026-10-02
-> 关联文档：[你画我猜接龙设计](./werewolf/docs/pictionary-game-design.md)、[多游戏平台架构](./werewolf/docs/multigame-platform-design.md)、[方案草稿](./draw-guess-proposal.md)
+> 关联文档：[你画我猜接龙设计](./pictionary-game-design.md)、[多游戏平台架构](./multigame-platform-design.md)
 
 ## 1. 目标
 
