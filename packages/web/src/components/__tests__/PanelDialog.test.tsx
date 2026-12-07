@@ -742,7 +742,7 @@ describe('unsaved changes declared in a panel', () => {
     );
   }
 
-  it('asks before a half-screen panel with a dirty draft closes, from the backdrop too', async () => {
+  it('asks before a partly open panel with a dirty draft closes, from the backdrop too', async () => {
     const onClose = vi.fn();
     render(
       <Announcements unsavedChanges={{ isDirty: true, isSubmitting: false }} onClose={onClose} />,
@@ -1248,5 +1248,152 @@ describe('a closing backdrop', () => {
     }
     expect(closing).not.toHaveLength(0);
     expect(closing).toEqual(closing.map(() => ({ inline: 'none', computed: 'auto' })));
+  });
+});
+
+describe('an expandable sheet on a phone', () => {
+  /** A phone screen; the docked expandable sheet is laid out at its full height. */
+  const PHONE = { width: 390, height: 844 } as const;
+  /** The rest point the sheet opens at: three quarters of the screen. */
+  const REST_FRACTION = 0.75;
+  const REST_OFFSET = `${PHONE.height * (1 - REST_FRACTION)}px`;
+
+  function setViewport(width: number) {
+    for (const [key, value] of [
+      ['clientWidth', width],
+      ['clientHeight', PHONE.height],
+    ] as const) {
+      Object.defineProperty(document.documentElement, key, { configurable: true, value });
+    }
+  }
+
+  /** A phone turned back from landscape, or a foldable folded: the sheet now docks. */
+  function narrowToPhone() {
+    setViewport(PHONE.width);
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+  }
+
+  beforeEach(() => {
+    setViewport(PHONE.width);
+    // jsdom has no layout: the content box zag measures is the full-height sheet.
+    const measure = Element.prototype.getBoundingClientRect;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      if (this instanceof HTMLElement && this.dataset.part === 'content') {
+        return DOMRect.fromRect({ x: 0, y: 0, width: PHONE.width, height: PHONE.height });
+      }
+      return measure.call(this);
+    });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(document.documentElement, 'clientWidth');
+    Reflect.deleteProperty(document.documentElement, 'clientHeight');
+  });
+
+  function Records({ initiallyOpen }: { readonly initiallyOpen: boolean }) {
+    const [isOpen, setIsOpen] = useState(initiallyOpen);
+    return (
+      <>
+        <button type="button" onClick={() => setIsOpen(true)}>
+          对局记录
+        </button>
+        <PanelDialog
+          open={isOpen}
+          title="对局记录"
+          height="expandable"
+          unsavedChanges={null}
+          onClose={() => setIsOpen(false)}
+          testId="panel-dialog"
+          footer={null}
+        >
+          内容
+        </PanelDialog>
+      </>
+    );
+  }
+
+  const snapOffset = (content: HTMLElement) =>
+    content.style.getPropertyValue('--drawer-snap-point-offset-y');
+
+  /** Drags the grabber from the sheet's top edge to the top of the screen. */
+  async function dragToTop(content: HTMLElement) {
+    const grabber = content.querySelector('.bottom-sheet-grabber');
+    if (grabber === null) throw new Error('dragToTop: the sheet has no grabber');
+    const clientX = PHONE.width / 2;
+    const top = PHONE.height * (1 - REST_FRACTION);
+    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+    await user.pointer([
+      { keys: '[MouseLeft>]', target: grabber, coords: { clientX, clientY: top } },
+      { target: grabber, coords: { clientX, clientY: top - 20 } },
+      { target: grabber, coords: { clientX, clientY: top / 2 } },
+      { target: grabber, coords: { clientX, clientY: 0 } },
+      { keys: '[/MouseLeft]', target: grabber, coords: { clientX, clientY: 0 } },
+    ]);
+  }
+
+  /** Closes the open sheet, waits for its exit, and opens it again. */
+  async function closeAndReopen() {
+    fireEvent.click(screen.getByRole('button', { name: '关闭详情' }));
+    await waitFor(() => expect(screen.queryByTestId('panel-dialog')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: '对局记录' }));
+    return screen.findByTestId('panel-dialog');
+  }
+
+  it('opens at three quarters, is dragged up to full height, and opens at three quarters again', async () => {
+    render(<Records initiallyOpen />);
+    const content = screen.getByTestId('panel-dialog');
+    await waitFor(() => expect(snapOffset(content)).toBe(REST_OFFSET));
+    expect(content).not.toHaveAttribute('data-expanded');
+
+    await dragToTop(content);
+    await waitFor(() => expect(snapOffset(content)).toBe('0px'));
+    expect(content).toHaveAttribute('data-expanded', '');
+
+    const reopened = await closeAndReopen();
+    await waitFor(() => expect(snapOffset(reopened)).toBe(REST_OFFSET));
+    expect(reopened).not.toHaveAttribute('data-expanded');
+  });
+
+  it('opens at three quarters again after a drag to full height and a close by Escape', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+    render(<Records initiallyOpen />);
+    const content = screen.getByTestId('panel-dialog');
+    await waitFor(() => expect(snapOffset(content)).toBe(REST_OFFSET));
+    await dragToTop(content);
+    await waitFor(() => expect(snapOffset(content)).toBe('0px'));
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('panel-dialog')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: '对局记录' }));
+    const reopened = await screen.findByTestId('panel-dialog');
+    await waitFor(() => expect(snapOffset(reopened)).toBe(REST_OFFSET));
+  });
+
+  it('opens at three quarters again after it first mounted as a card from SHEET_DOCK_MAX_VIEWPORT', async () => {
+    setViewport(SHEET_DOCK_MAX_VIEWPORT);
+    render(<Records initiallyOpen={false} />);
+    narrowToPhone();
+    fireEvent.click(screen.getByRole('button', { name: '对局记录' }));
+    const content = await screen.findByTestId('panel-dialog');
+    await waitFor(() => expect(snapOffset(content)).toBe(REST_OFFSET));
+
+    const reopened = await closeAndReopen();
+    await waitFor(() => expect(snapOffset(reopened)).toBe(REST_OFFSET));
+  });
+
+  it('opens at three quarters again after it was open as a card and the screen narrowed', async () => {
+    setViewport(SHEET_DOCK_MAX_VIEWPORT);
+    render(<Records initiallyOpen />);
+    const content = screen.getByTestId('panel-dialog');
+    expect(content).toHaveAttribute('data-placement', 'center');
+    narrowToPhone();
+    await waitFor(() => expect(snapOffset(content)).toBe(REST_OFFSET));
+
+    const reopened = await closeAndReopen();
+    await waitFor(() => expect(snapOffset(reopened)).toBe(REST_OFFSET));
   });
 });
