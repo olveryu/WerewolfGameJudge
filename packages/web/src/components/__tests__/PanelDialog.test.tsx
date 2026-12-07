@@ -1089,6 +1089,8 @@ describe('a panel never opens over a panel', () => {
     ).toThrow('PanelDialog「配置身份牌」renders inside the panel「房间设置」');
   });
 
+  const STRATEGY_TEST_ID = 'strategy-panel';
+
   function Strategy({
     open,
     onExitComplete,
@@ -1100,6 +1102,7 @@ describe('a panel never opens over a panel', () => {
       <PanelOrSubpage
         open={open}
         title="狼王守卫 · 攻略"
+        testId={STRATEGY_TEST_ID}
         height="expandable"
         unsavedChanges={null}
         onClose={vi.fn()}
@@ -1116,6 +1119,7 @@ describe('a panel never opens over a panel', () => {
     render(<Strategy open onExitComplete={vi.fn()} />);
     expect(screen.getByRole('dialog', { name: '狼王守卫 · 攻略' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '关闭攻略' })).toBeInTheDocument();
+    expect(screen.getByTestId(STRATEGY_TEST_ID)).toHaveTextContent('攻略内容');
   });
 
   it('PanelOrSubpage is a subpage inside a panel, released at once when it closes', async () => {
@@ -1135,6 +1139,10 @@ describe('a panel never opens over a panel', () => {
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(await screen.findByRole('heading', { name: '狼王守卫 · 攻略' })).toBeVisible();
     expect(screen.getByRole('button', { name: '返回' })).toBeInTheDocument();
+    // The test ID lands on the subpage section, which holds its heading and content.
+    const subpage = screen.getByTestId(STRATEGY_TEST_ID);
+    expect(subpage).toContainElement(screen.getByRole('heading', { name: '狼王守卫 · 攻略' }));
+    expect(subpage).toHaveTextContent('攻略内容');
     rerender(
       <PanelDialog
         open
