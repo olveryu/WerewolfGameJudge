@@ -34,7 +34,7 @@ commit message 会被 `commitlint` 自动校验。
 
 ## Pull Request
 
-1. 确保 CI 的 `ci-gate` 通过（它汇总全部必需检查）
+1. 确保 CI 的 `ci-gate` 通过（它汇总 CI 的全部必需 job）
 2. PR 标题遵循 Conventional Commits 格式
 3. 简要描述变更内容和动机
 
@@ -43,8 +43,9 @@ commit message 会被 `commitlint` 自动校验。
 以下约束由 contract 测试强制执行，规则以测试为准：
 
 - 每个狼人杀预设板子恰好对应一个 board UI 测试，且禁止 `.skip` / `.only`：`packages/web/src/games/werewolf/room/__tests__/contracts/boardUICoverage.contract.test.ts`
-- 角色只在自己的角色文件里定义，夜间步骤逐个声明：`packages/game-engine/src/games/werewolf/roles/__tests__/roleOwnership.contract.test.ts`、`roleSteps.contract.test.ts`
-- 只覆盖首夜：第二夜起才行动的角色不得声明 `nightSteps`：`packages/game-engine/src/games/werewolf/domain/models/__tests__/Template.contract.test.ts`
+- 角色只在自己的角色文件里定义，每个角色恰好声明一次：`packages/game-engine/src/games/werewolf/roles/__tests__/roleOwnership.contract.test.ts`、`packages/game-engine/src/games/werewolf/roles/__tests__/roleSteps.contract.test.ts`
+
+另有一条约定（目前没有测试强制，见 `packages/game-engine/src/games/werewolf/domain/models/__tests__/Template.contract.test.ts` 头注释）：狼人杀只覆盖首夜，第二夜起才行动的角色不声明夜间步骤。
 
 ## Reporting Issues
 

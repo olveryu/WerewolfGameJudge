@@ -18,12 +18,11 @@ save/poison/no-kill, confirm triggers, skips and seat confirms.
 and the role → required dialog types (`ROLE_UI_DIALOG_REQUIREMENTS`;
 a new role's dialogs are declared there). The contract
 `packages/web/src/games/werewolf/room/__tests__/contracts/boardUICoverage.contract.test.ts`
-fails unless every preset has its mapped file, each file records
-alerts through the harness, mounts the room, interacts for real and
-lists every required type in one literal `harness.assertCoverage([...])`;
-nightmare boards must also drive blocked → `actionRejected` with
-`BLOCKED_UI_DEFAULTS`, and wolf-robot boards must press through the
-hunter gate with `assertNoLoop`.
+fails unless every preset has its mapped file and each file runs
+`collectBoardNightScenarios('<board name>')` through
+`it.each(scenarios)` with `await assertBoardNightScenario(scenario)`,
+covers `'wolfKill'` in an `expect.arrayContaining([...])`, and uses no
+`.skip`/`.only` and no `vi.mock`/`vi.doMock` of `@/utils/alert`.
 
 ## Night-1 engine scenarios
 
