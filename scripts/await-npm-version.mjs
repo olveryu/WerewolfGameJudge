@@ -28,13 +28,15 @@ const REGISTRY = 'https://registry.npmjs.org';
 
 /**
  * What `fetch` throws when the registry cannot be reached or does not answer
- * in time: `TypeError: fetch failed` from undici, or the `TimeoutError` of
+ * in time: `TypeError: fetch failed` from undici before the response headers,
+ * `TypeError: terminated` while reading the body, or the `TimeoutError` of
  * `AbortSignal.timeout`. Anything else is a programming error and propagates.
  */
 function isTransportError(error) {
   return (
     error.name === 'TimeoutError' ||
-    (error instanceof TypeError && error.message === 'fetch failed')
+    (error instanceof TypeError &&
+      (error.message === 'fetch failed' || error.message === 'terminated'))
   );
 }
 
@@ -63,13 +65,22 @@ export async function awaitNpmVersion({
   const started = now();
   const elapsedSeconds = () => Math.round((now() - started) / 1000);
   let interval = FIRST_POLL_INTERVAL_MS;
-  let last = 'no response yet';
+  // Kept apart so a transport error on a short final poll cannot hide the
+  // registry's last answer.
+  let lastStatus = 'none';
+  let lastError = 'none';
+  const transportError = (attempt, error) => {
+    lastError = `${error.name}: ${error.message} (poll ${attempt})`;
+    log(
+      `::warning title=npm availability::${name}@${version}: poll ${attempt} request error (${error.name}: ${error.message})`,
+    );
+  };
   for (let attempt = 1; ; attempt++) {
     const remaining = deadlineMs - (now() - started);
     if (remaining <= 0)
       throw new Error(
         `${name}@${version} is not available on npm after ${elapsedSeconds()}s ` +
-          `(${attempt - 1} polls of ${url}, last: ${last}). npm may be holding the version ` +
+          `(${attempt - 1} polls of ${url}; last HTTP status: ${lastStatus}; last request error: ${lastError}). npm may be holding the version ` +
           `for manual review or have blocked it: check the publisher's email and ` +
           `https://www.npmjs.com/package/${name}; a blocked version never becomes available, ` +
           `so ship a new commit or appeal. Rerun this job only after the version is visible: ` +
@@ -84,29 +95,36 @@ export async function awaitNpmVersion({
       });
     } catch (error) {
       if (!isTransportError(error)) throw error;
-      last = `request error (${error.name}: ${error.message})`;
-      log(`::warning title=npm availability::${name}@${version}: poll ${attempt} ${last}`);
+      transportError(attempt, error);
     }
     if (response?.status === 200) {
+      lastStatus = `200 (poll ${attempt})`;
       let body;
       try {
         body = await response.json();
       } catch (error) {
-        throw new Error(`${url}: poll ${attempt} returned HTTP 200 with an unreadable body`, {
-          cause: error,
-        });
+        if (!isTransportError(error))
+          throw new Error(`${url}: poll ${attempt} returned HTTP 200 with an unreadable body`, {
+            cause: error,
+          });
+        transportError(attempt, error);
       }
-      if (body.version !== version)
-        throw new Error(`${url} returned version ${JSON.stringify(body.version)}`);
-      return { attempts: attempt, seconds: elapsedSeconds() };
-    }
-    if (response) {
-      last = `HTTP ${response.status}`;
+      if (body) {
+        if (body.version !== version)
+          throw new Error(`${url} returned version ${JSON.stringify(body.version)}`);
+        return { attempts: attempt, seconds: elapsedSeconds() };
+      }
+    } else if (response) {
+      lastStatus = `${response.status} (poll ${attempt})`;
       if (response.status !== 404)
-        log(`::warning title=npm availability::${name}@${version}: poll ${attempt} ${last}`);
+        log(
+          `::warning title=npm availability::${name}@${version}: poll ${attempt} HTTP ${response.status}`,
+        );
       await response.body?.cancel();
     }
-    log(`Waiting for npm to make ${name}@${version} available (${elapsedSeconds()}s, ${last})`);
+    log(
+      `Waiting for npm to make ${name}@${version} available (${elapsedSeconds()}s, last HTTP status: ${lastStatus})`,
+    );
     await sleep(Math.min(interval, Math.max(0, deadlineMs - (now() - started))));
     interval = Math.min(interval * 2, MAX_POLL_INTERVAL_MS);
   }

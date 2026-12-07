@@ -67,7 +67,7 @@ test('keeps polling through registry errors and transport errors, as warnings', 
   const h = harness([
     503,
     new TypeError('fetch failed'),
-    new DOMException('The operation timed out.', 'TimeoutError'),
+    new DOMException('The operation was aborted due to timeout', 'TimeoutError'),
     VERSION,
   ]);
   assert.equal((await awaitNpmVersion(h.options)).attempts, 4);
@@ -75,7 +75,10 @@ test('keeps polling through registry errors and transport errors, as warnings', 
   assert.equal(warnings.length, 3);
   assert.match(warnings[0], /poll 1 HTTP 503/);
   assert.match(warnings[1], /poll 2 request error \(TypeError: fetch failed\)/);
-  assert.match(warnings[2], /poll 3 request error \(TimeoutError: The operation timed out\.\)/);
+  assert.match(
+    warnings[2],
+    /poll 3 request error \(TimeoutError: The operation was aborted due to timeout\)/,
+  );
 });
 
 test('lets a programming error escape instead of polling past it', async () => {
@@ -91,7 +94,7 @@ test('fails at the deadline with the last observation and the manual-review hint
       error.message,
       new RegExp(`${NAME}@${VERSION} is not available on npm after 2700s`),
     );
-    assert.match(error.message, /last: HTTP 404\)/);
+    assert.match(error.message, /last HTTP status: 404 \(poll \d+\); last request error: none\)/);
     assert.match(error.message, /manual review/);
     assert.match(error.message, /never becomes available/);
     assert.match(error.message, /Rerun this job only after the version is visible/);
@@ -107,8 +110,40 @@ test('fails at the deadline with the last observation and the manual-review hint
 test('sends the final poll when less than one request timeout is left', async () => {
   // performance.now() is fractional, so the remaining budget usually is too.
   const h = harness([404]);
-  await assert.rejects(awaitNpmVersion({ ...h.options, deadlineMs: 7_000.5 }), /last: HTTP 404\)/);
+  await assert.rejects(
+    awaitNpmVersion({ ...h.options, deadlineMs: 7_000.5 }),
+    /last HTTP status: 404 \(poll 2\)/,
+  );
   assert.equal(h.requests.length, 2);
+});
+
+test('keeps the last HTTP status when the final poll times out', async () => {
+  const h = harness([
+    404,
+    404,
+    new DOMException('The operation was aborted due to timeout', 'TimeoutError'),
+  ]);
+  await assert.rejects(
+    awaitNpmVersion({ ...h.options, deadlineMs: 15_000.5 }),
+    /last HTTP status: 404 \(poll 2\); last request error: TimeoutError: The operation was aborted due to timeout \(poll 3\)/,
+  );
+});
+
+test('polls again when the connection drops while reading a 200 body', async () => {
+  const dropped = new Response(
+    new ReadableStream({
+      start(controller) {
+        controller.error(new TypeError('terminated'));
+      },
+    }),
+    { status: 200 },
+  );
+  const h = harness([dropped, VERSION]);
+  assert.equal((await awaitNpmVersion(h.options)).attempts, 2);
+  assert.match(
+    h.logs.find((line) => line.startsWith('::warning')),
+    /poll 1 request error \(TypeError: terminated\)/,
+  );
 });
 
 test('rejects a 200 that names another version or cannot be read', async () => {
