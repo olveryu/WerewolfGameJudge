@@ -149,6 +149,7 @@ export const TESTIDS = {
   gameGuideBackButton: 'game-guide-back-button',
   /** A tab of the shared rules layout: room (本局), play (快速上手) or full (完整规则). */
   gameRulesTab: (tab: string) => `game-rules-tab-${tab}`,
+  gameRulesFlow: 'game-rules-flow',
   roomGuideButton: (gameType: string) => `${gameType}-room-guide-button`,
   roomConfigurationButton: 'room-configuration-button',
   roomStrategyButton: 'room-strategy-button',

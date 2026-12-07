@@ -892,6 +892,12 @@ appTest.describe('Visual — folds at their call sites', () => {
     await expectPage(page, 'avalon-record-rejected-folded');
     await head.click();
     await expect.poll(() => isFoldOpen(head)).toBe(true);
+    // The record is a half-screen sheet: bring the opened fold (its details element) into its body.
+    await head.evaluate((summary) => {
+      const fold = summary.parentElement;
+      if (fold === null) throw new Error('[FAIL-FAST] The proposal fold has no details element');
+      fold.scrollIntoView({ block: 'nearest' });
+    });
     await page.mouse.move(0, 0);
     await expectPage(page, 'avalon-record-rejected-opened');
   });
@@ -975,7 +981,8 @@ appTest.describe('Visual — rules, foldable width', () => {
 /**
  * Rules at 390px (shared GameRules): a room's rules dialog (werewolf opens on 本局, then the
  * four-stage loop of 快速上手, also at 360px; avalon), a long rules page in both tabs, the
- * toolbox's one page.
+ * toolbox's one page. A room's rules open as a half-screen sheet (docs/DESIGN.md「浮层」), so the
+ * loop is scrolled into its body before the shot.
  */
 appTest.describe('Visual — rules', () => {
   appTest('werewolf room rules, 本局 and 快速上手', async ({ app }) => {
@@ -990,9 +997,12 @@ appTest.describe('Visual — rules', () => {
       'aria-selected',
       'true',
     );
+    const flow = page.getByTestId(TESTIDS.gameRulesFlow);
+    await flow.scrollIntoViewIfNeeded();
     await expectPage(page, 'werewolf-room-rules-quickstart');
     // The narrowest cell: four-character note phrases stay whole at 360px.
     await page.setViewportSize({ width: 360, height: 780 });
+    await flow.scrollIntoViewIfNeeded();
     await expectPage(page, 'werewolf-room-rules-quickstart-360');
   });
 
@@ -1004,6 +1014,7 @@ appTest.describe('Visual — rules', () => {
       'aria-selected',
       'true',
     );
+    await page.getByTestId(TESTIDS.gameRulesFlow).scrollIntoViewIfNeeded();
     await expectPage(page, 'avalon-room-rules');
   });
 

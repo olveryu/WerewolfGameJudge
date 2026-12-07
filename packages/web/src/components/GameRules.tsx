@@ -318,6 +318,7 @@ function RulesFlow({ intro, flow }: { readonly intro: string; readonly flow: Rul
       </h3>
       <div
         className="game-rules-flow"
+        data-testid={TESTIDS.gameRulesFlow}
         style={{ '--game-rules-phrase-max': `${FLOW_PHRASE_MAX_EM}em` }}
       >
         <ol>
