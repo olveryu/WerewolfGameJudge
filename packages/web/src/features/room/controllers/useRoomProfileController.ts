@@ -28,6 +28,8 @@ interface UseRoomProfileControllerParams<TState extends BaseGameState<string>> {
 export interface RoomProfileSelection {
   readonly target: RoomProfileTarget;
   readonly isSelf: boolean;
+  /** Stable even if the command's snapshot removes the corresponding submit key. */
+  readonly seatActionKey: string | null;
   /** 移出 (someone else's numbered seat) as a room submit key; null for a self or seatless target. */
   readonly kickKey: SubmitKey | null;
   /** 离座 (the viewer's own numbered seat) as a room submit key; null otherwise. */
@@ -114,6 +116,12 @@ export function useRoomProfileController<TState extends BaseGameState<string>>({
 
   const target = state.kind === 'idle' ? null : state.target;
   const isSelf = target !== null && getRoomOccupantUserId(target.occupant) === myUserId;
+  const seatActionKey =
+    target?.seat === null || target === null
+      ? null
+      : isSelf
+        ? ROOM_PROFILE_ACTION_KEYS.leave
+        : ROOM_PROFILE_ACTION_KEYS.kick;
   // A success closes the card; a failure has been presented (and logged) by the submission and
   // leaves the card open for a retry.
   const closeOnSuccess = (succeeded: boolean) => {
@@ -172,7 +180,7 @@ export function useRoomProfileController<TState extends BaseGameState<string>>({
   };
 
   const selection: RoomProfileSelection | null =
-    target === null ? null : { target, isSelf, kickKey, leaveKey };
+    target === null ? null : { target, isSelf, seatActionKey, kickKey, leaveKey };
 
   return { selection, open, close, kick, leaveSelf };
 }

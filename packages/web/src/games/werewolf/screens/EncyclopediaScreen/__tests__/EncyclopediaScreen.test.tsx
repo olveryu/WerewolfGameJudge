@@ -2,6 +2,8 @@
 import {
   type GameRuleOverrides,
   type GameState,
+  getPlayerCount,
+  PRESET_TEMPLATES,
   WEREWOLF_SHERIFF_ELECTION_ORDER,
   type WerewolfPublicCommand,
 } from '@game-judge/game-engine/games/werewolf/public';
@@ -34,12 +36,22 @@ function createSession(): WerewolfFakeLink {
 
 function publishRoom(
   session: WerewolfFakeLink,
-  { roomCode, userId, rules }: { roomCode: string; userId: string; rules: GameRuleOverrides },
+  {
+    roomCode,
+    userId,
+    rules,
+    templateRoles = ['wolf', 'witch', 'villager'],
+  }: {
+    roomCode: string;
+    userId: string;
+    rules: GameRuleOverrides;
+    templateRoles?: GameState['templateRoles'];
+  },
 ) {
   const state = buildWerewolfTestState({
     roomCode,
     hostUserId: 'host',
-    templateRoles: ['wolf', 'witch', 'villager'],
+    templateRoles,
     rules,
   });
   session.publish(
@@ -123,6 +135,24 @@ describe('EncyclopediaScreen gameplay guide', () => {
     expect(screen.getByText('黑死病模式（仅房主可见）')).toBeVisible();
     expect(screen.getByText('未开启：女巫不能对自己使用解药。')).toBeVisible();
     expect(screen.getByText('未开启：本局不进行首日警长竞选。')).toBeVisible();
+  });
+
+  it('counts seated players rather than bottom-deck cards in the board summary', () => {
+    const session = createSession();
+    const thiefTemplate = PRESET_TEMPLATES.find(({ roles }) => roles.includes('thief'));
+    if (thiefTemplate === undefined) throw new Error('Missing thief preset for test');
+    const playerCount = getPlayerCount(thiefTemplate.roles);
+
+    publishRoom(session, {
+      roomCode: '7890',
+      userId: 'player',
+      rules: {},
+      templateRoles: thiefTemplate.roles,
+    });
+    renderGuide('/game/werewolf/guide/7890', session);
+
+    expect(screen.getByText(`本局板子 · ${playerCount} 人`)).toBeVisible();
+    expect(thiefTemplate.roles.length).toBeGreaterThan(playerCount);
   });
 
   it('does not substitute another room configuration', () => {

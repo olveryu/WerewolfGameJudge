@@ -226,4 +226,12 @@ describe('Secret Hitler assistant context visibility', () => {
     expect(hitlerAtNight(games.small).knownFascists).not.toEqual([]);
     expect(hitlerAtNight(games.large).knownFascists).toEqual([]);
   });
+
+  it('uses the configured board size for an assistant in a partially occupied lobby', () => {
+    const partial = game(5, 1, 'underfilled-assistant', false);
+    const viewModel = getSecrethitlerViewModel(partial.session.state, 0);
+
+    expect(viewModel.seats).toHaveLength(1);
+    expect(buildSecrethitlerAssistantContext(viewModel).playerCount).toBe(5);
+  });
 });

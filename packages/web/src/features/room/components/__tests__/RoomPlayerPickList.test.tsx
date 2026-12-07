@@ -145,6 +145,23 @@ describe('RoomPlayerPickList shells', () => {
     expect(shell.querySelector('.picker-sheet-footer')).not.toBeNull();
   });
 
+  it('holds a nomination sheet and disables cancel while its room command is in flight', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    renderPicker(
+      { kind: 'single' },
+      [1],
+      undefined,
+      { kind: 'sheet', onClose },
+      { inFlight: true, pendingKey: 'pick' },
+    );
+
+    expect(screen.getByRole('button', { name: '取消' })).toBeDisabled();
+    await user.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByTestId('pick')).toBeInTheDocument();
+  });
+
   it('dialog: the shared centred dialog owns the heading, hint and close key', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();

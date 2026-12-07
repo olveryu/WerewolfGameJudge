@@ -159,7 +159,7 @@ describe('linkReducer keepalive', () => {
 
   // The server reads a client's presence from its pings alone, so inbound frames prove the
   // path is alive (no more waiting for the pong) and never move the next ping.
-  it.each([{ type: 'STATE_UPDATE' }, { type: 'PONG' }] as const)(
+  it.each([{ type: 'STATE_UPDATE' }, { type: 'INBOUND_FRAME' }, { type: 'PONG' }] as const)(
     'an inbound $type stops the pong wait and leaves the ping schedule alone',
     ({ type }) => {
       const { context } = run(goLive(), [{ type: 'TIMER', kind: 'ping' }], PING_AT);
@@ -167,6 +167,16 @@ describe('linkReducer keepalive', () => {
       expect(effects).toEqual([{ type: 'DISARM_TIMER', kind: 'pong' }]);
     },
   );
+
+  it('does not let a valid frame cross the sync barrier', () => {
+    const connecting = run(initial(), [{ type: 'CONNECT' }]).context;
+    const syncing = run(connecting, [{ type: 'SOCKET_OPEN', generation: 1 }]).context;
+
+    const { context, effects } = run(syncing, [{ type: 'INBOUND_FRAME', generation: 1 }]);
+
+    expect(context).toBe(syncing);
+    expect(effects).toEqual([]);
+  });
 });
 
 describe('linkReducer reconnection', () => {

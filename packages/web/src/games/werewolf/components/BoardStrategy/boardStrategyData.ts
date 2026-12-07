@@ -679,7 +679,7 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
       s`${'slacker'}首夜选择榜样`,
     ],
     pitfalls: [
-      s`把${'avenger'}当普通好人：他查验为好人，但阵营与${'shadow'}模仿目标相反`,
+      s`把${'avenger'}当普通好人：他查验为好人；未与${'shadow'}绑定时，阵营与其模仿目标相反`,
       s`不知道${'avenger'}非绑定时出局可刺杀一人，且刺杀不受毒杀影响`,
       s`忽略${'shadow'}继承：模仿目标出局后${'shadow'}会接过其身份和技能`,
     ],
@@ -726,11 +726,11 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
     recommendLevel: '高手',
     tags: ['第三方', '变身转化', '连带出局'],
     oneLine: s`${'thief'}底牌有狼必选狼，人狼恋就成第三方`,
-    goodHeadline: s`先找狼，场上始终是三狼`,
+    goodHeadline: s`先找狼，留意初始三狼配置`,
     goodStrategy: [
       s`优先找狼，同时留意情侣和${'thief'}的存在`,
       s`${'witch'}首夜优先救刀口，毒药用在明狼身上`,
-      s`注意${'thief'}底牌有狼时必须选狼，场上始终是满 3 狼`,
+      s`注意${'thief'}底牌有狼时必须选狼，初始发牌为 3 狼`,
       s`${'witch'}开毒前先排除${'hunter'}：被毒杀的${'hunter'}不能开枪`,
       s`${'idiot'}被投票放逐时可翻牌免死，但翻牌后失去投票权，好人要把之后少的一票算进去`,
     ],

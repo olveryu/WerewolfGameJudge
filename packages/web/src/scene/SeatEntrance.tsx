@@ -1,6 +1,16 @@
 import './seatEntrance.css';
 
-import { type RefObject, use, useCallback, useEffect, useRef } from 'react';
+import {
+  Component,
+  type ErrorInfo,
+  type ReactNode,
+  type RefObject,
+  use,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { resolveCssLength } from '@/scene/cssLength';
 import {
@@ -136,8 +146,81 @@ export function SeatEntrance({
   opacity,
   effectScale,
 }: SeatEntranceProps) {
+  const [preparationError, setPreparationError] = useState<Error | null>(null);
   const stage = use(sceneStagePromise());
-  const images = use(stage.prepareEntrance(spec));
+  if (preparationError !== null) throw preparationError;
+
+  const preparation = stage.prepareEntrance(spec);
+  return (
+    <EntrancePreparationBoundary
+      stage={stage}
+      spec={spec}
+      preparation={preparation}
+      onError={setPreparationError}
+    >
+      <PreparedSeatEntrance
+        spec={spec}
+        tileRef={tileRef}
+        hostRef={hostRef}
+        avatarRef={avatarRef}
+        ghostHostRef={ghostHostRef}
+        onActiveChange={onActiveChange}
+        opacity={opacity}
+        effectScale={effectScale}
+        stage={stage}
+        preparation={preparation}
+      />
+    </EntrancePreparationBoundary>
+  );
+}
+
+class EntrancePreparationBoundary extends Component<
+  {
+    readonly stage: Awaited<ReturnType<typeof sceneStagePromise>>;
+    readonly spec: EntranceSpec;
+    readonly preparation: ReturnType<
+      Awaited<ReturnType<typeof sceneStagePromise>>['prepareEntrance']
+    >;
+    readonly onError: (error: Error) => void;
+    readonly children: ReactNode;
+  },
+  { readonly error: Error | null }
+> {
+  state: { readonly error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  componentDidCatch(error: Error, _errorInfo: ErrorInfo): void {
+    this.props.stage.forgetFailedEntrance(this.props.spec, this.props.preparation);
+    this.props.onError(error);
+  }
+
+  render() {
+    if (this.state.error !== null) return null;
+    return this.props.children;
+  }
+}
+
+function PreparedSeatEntrance({
+  spec,
+  tileRef,
+  hostRef,
+  avatarRef,
+  ghostHostRef,
+  onActiveChange,
+  opacity,
+  effectScale,
+  stage,
+  preparation,
+}: SeatEntranceProps & {
+  readonly stage: Awaited<ReturnType<typeof sceneStagePromise>>;
+  readonly preparation: ReturnType<
+    Awaited<ReturnType<typeof sceneStagePromise>>['prepareEntrance']
+  >;
+}) {
+  const images = use(preparation);
   const handleRef = useRef<EntranceHandle | null>(null);
 
   const mount = useCallback((): SeatGeometryBinding => {

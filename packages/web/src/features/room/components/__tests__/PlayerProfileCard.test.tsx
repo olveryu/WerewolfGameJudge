@@ -75,11 +75,13 @@ function renderCard(
   },
   kickKey: RoomProfileCardModel['kickKey'] = null,
   flight: KeyGroupFlight = IDLE_KEY_GROUP_FLIGHT,
+  seatActionKey: RoomProfileCardModel['seatActionKey'] = kickKey?.key ?? null,
 ) {
   const model: RoomProfileCardModel = {
     target,
     isSelf: false,
     onClose,
+    seatActionKey,
     kickKey,
     leaveKey: null,
     gameDetails: null,
@@ -208,4 +210,19 @@ it('offers the kick key, ready, when no command is in flight', async () => {
   expect(screen.getByRole('button', { name: '关闭玩家资料' })).toBeEnabled();
   await userEvent.click(kick);
   expect(onKick).toHaveBeenCalledOnce();
+});
+
+it('holds the card through a leave snapshot that no longer contains its submit key', async () => {
+  const onClose = vi.fn();
+  renderCard(
+    onClose,
+    { seat: 2, occupant: { kind: 'human', userId: 'user-2' }, rosterName: '' },
+    null,
+    { inFlight: true, pendingKey: 'room-profile-leave' },
+    'room-profile-leave',
+  );
+
+  expect(screen.getByRole('button', { name: '关闭玩家资料' })).toBeDisabled();
+  await userEvent.keyboard('{Escape}');
+  expect(onClose).not.toHaveBeenCalled();
 });

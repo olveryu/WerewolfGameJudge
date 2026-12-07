@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
+import { useGroupHold } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { PickerSheet } from '@/components/PickerSheet';
 import IconCheckmark from '~icons/ion/checkmark';
@@ -233,17 +234,20 @@ export function RoomPlayerPickSheet({
 }) {
   const { selection, list } = useRoomPlayerPick({ ...props, rowTestId: testIds.row });
   const count = countLabel(props.mode, selection.length);
+  const submit = props.confirmKey(selection);
+  const held = useGroupHold('RoomPlayerPickSheet', [submit.key]);
   return (
     <PickerSheet
       open={props.open}
       title={props.title}
       onClose={props.onClose}
       onExitComplete={props.onExitComplete}
+      held={held}
       testId={testIds.modal}
       confirm={{
         label: resolveConfirmLabel(props.confirmLabel, selection.length),
         disabled: !canConfirm(props.mode, selection.length),
-        press: { submit: props.confirmKey(selection) },
+        press: { submit },
         secondary: { label: cancelLabel, onClick: props.onClose, testId: testIds.cancel },
         note: props.footerNote,
         testId: testIds.confirm,

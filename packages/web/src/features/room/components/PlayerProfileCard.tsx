@@ -110,7 +110,7 @@ export function PlayerProfileCard({
   // stays, with nothing else to press. Derived from the group, never declared by the model.
   const isHeld = useGroupHold(
     'PlayerProfileCard',
-    [model.kickKey, model.leaveKey].flatMap((seatKey) => (seatKey === null ? [] : [seatKey.key])),
+    model.seatActionKey === null ? [] : [model.seatActionKey],
   );
   const profileName = target.seat === null ? target.rosterName : `${target.seat + 1}号座位`;
   const handleGameCountChange = useCallback(

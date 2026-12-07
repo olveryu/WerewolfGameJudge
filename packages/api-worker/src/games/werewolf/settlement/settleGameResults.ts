@@ -212,7 +212,7 @@ function createInsertResultStatement(
         0,
         0,
         ?7,
-        CASE WHEN new_level > previous_level THEN ?8 ELSE 0 END,
+        CASE WHEN new_level > previous_level THEN (new_level - previous_level) * ?8 ELSE 0 END,
         0,
         ?9
       FROM outcome
@@ -365,12 +365,19 @@ async function readSettlementResults(
         normalDrawsEarned,
         goldenDrawsEarned,
       });
-    } else if (
-      goldenDrawsEarned !== 0 ||
-      normalPacksEarned !== GAME_NORMAL_PACKS ||
-      goldenPacksEarned !== (newLevel > previousLevel ? LEVEL_UP_GOLDEN_PACKS : 0)
-    ) {
-      throw new Error(`[FAIL-FAST] Settlement result ${effectId}/${userId} has inconsistent packs`);
+    } else {
+      const levelsGained = newLevel > previousLevel ? newLevel - previousLevel : 0;
+      const goldenPacksForLevels = levelsGained * LEVEL_UP_GOLDEN_PACKS;
+      const legacyGoldenPacks = levelsGained > 0 ? LEVEL_UP_GOLDEN_PACKS : 0;
+      if (
+        goldenDrawsEarned !== 0 ||
+        normalPacksEarned !== GAME_NORMAL_PACKS ||
+        (goldenPacksEarned !== goldenPacksForLevels && goldenPacksEarned !== legacyGoldenPacks)
+      ) {
+        throw new Error(
+          `[FAIL-FAST] Settlement result ${effectId}/${userId} has inconsistent packs`,
+        );
+      }
     }
 
     // Reported exactly as the balance applied it (ticket-era rows converted at 0099's rate).

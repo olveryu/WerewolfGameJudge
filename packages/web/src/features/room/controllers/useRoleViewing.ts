@@ -55,6 +55,7 @@ export interface RoleViewing {
 /** View state of one scope (effective seat + deal); `entrance` is kept across a close. */
 interface ViewState {
   readonly scopeKey: string;
+  readonly openingRun: number;
   readonly isOpen: boolean;
   readonly entrance: RevealEntrance;
 }
@@ -66,7 +67,13 @@ export function useRoleViewing({
   submitViewed,
 }: RoleViewingOptions): RoleViewing {
   const scopeKey = `${effectiveSeat ?? '-'}/${identityKey ?? '-'}`;
-  const [view, setView] = useState<ViewState>({ scopeKey, isOpen: false, entrance: 'review' });
+  const [view, setView] = useState<ViewState>({
+    scopeKey,
+    openingRun: 0,
+    isOpen: false,
+    entrance: 'review',
+  });
+  const nextOpeningRun = useRef(0);
   // A new scope closes the card (adjusting state on a prop change).
   if (view.scopeKey !== scopeKey) {
     setView({ ...view, scopeKey, isOpen: false });
@@ -80,17 +87,19 @@ export function useRoleViewing({
 
   // Closes the card of `scope` only: a record confirmed after the seat or deal changed finds a
   // newer scope in state and leaves that card open (the updater decides, against current state).
-  const closeScope = useCallback((scope: string) => {
+  const closeScope = useCallback((scope: string, openingRun: number) => {
     setView((previous) =>
-      previous.scopeKey === scope ? { ...previous, isOpen: false } : previous,
+      previous.scopeKey === scope && previous.openingRun === openingRun
+        ? { ...previous, isOpen: false }
+        : previous,
     );
   }, []);
 
   const acknowledgeKey: KeySpec = hasViewed
-    ? { onClick: () => closeScope(scopeKey) }
+    ? { onClick: () => closeScope(scopeKey, view.openingRun) }
     : {
         submit: commandSubmitKey(ROLE_VIEWED_ACTION_KEY, '查看身份', async (actionKey) => {
-          if (await submitViewed(actionKey)) closeScope(scopeKey);
+          if (await submitViewed(actionKey)) closeScope(scopeKey, view.openingRun);
         }),
       };
 
@@ -109,8 +118,10 @@ export function useRoleViewing({
       toast.error('身份已变化，请重新查看。');
       return;
     }
+    const openingRun = ++nextOpeningRun.current;
     setView((previous) => ({
       ...previous,
+      openingRun,
       isOpen: true,
       entrance: hasViewed ? 'review' : 'first',
     }));

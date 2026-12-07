@@ -60,9 +60,9 @@ textarea.text-field:is([data-height='auto'], [data-height='auto-capped']) {
   field-sizing: content;
 }
 
-/* Uncapped growth never hides a line behind an inner scroll. */
+/* Browsers without field-sizing keep the field scrollable instead of clipping entered lines. */
 textarea.text-field[data-height='auto'] {
-  overflow: hidden;
+  overflow-y: auto;
 }
 
 textarea.text-field[data-height='auto-capped'] {

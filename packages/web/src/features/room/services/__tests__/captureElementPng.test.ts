@@ -6,6 +6,7 @@ import { snapdom } from '@zumer/snapdom';
 
 import {
   captureElementSegmentedPngBase64,
+  MAX_CAPTURE_CANVAS_PIXELS,
   planCaptureBands,
   SEGMENTED_CAPTURE_BAND_HEIGHT_PX,
 } from '../captureElementPng';
@@ -77,6 +78,34 @@ describe('captureElementSegmentedPngBase64', () => {
       [1, 2],
       [2, 2],
     ]);
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('reduces DPR so a tall stitched export stays within the canvas pixel budget', async () => {
+    vi.stubGlobal('devicePixelRatio', 3);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(((contextId: string) =>
+      contextId === '2d' ? { drawImage: vi.fn() } : null) as HTMLCanvasElement['getContext']);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,QQ');
+    const width = 4_000;
+    const height = 5_000;
+    const toCanvas = vi.fn(
+      async (options: { readonly dpr: number; readonly crop: { height: number } }) =>
+        bandCanvas(Math.ceil(width * options.dpr), Math.ceil(options.crop.height * options.dpr)),
+    );
+    vi.mocked(snapdom).mockResolvedValue({
+      meta: { contentX: 0, contentY: 0, w0: width, h0: height },
+      toCanvas,
+    } as unknown as Awaited<ReturnType<typeof snapdom>>);
+
+    await captureElementSegmentedPngBase64(document.createElement('div'), vi.fn());
+
+    const scale = toCanvas.mock.calls[0]?.[0].dpr;
+    if (scale === undefined) throw new Error('Missing capture scale');
+    expect(scale).toBeLessThan(3);
+    expect(Math.ceil(width * scale) * Math.ceil(height * scale)).toBeLessThanOrEqual(
+      MAX_CAPTURE_CANVAS_PIXELS,
+    );
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });

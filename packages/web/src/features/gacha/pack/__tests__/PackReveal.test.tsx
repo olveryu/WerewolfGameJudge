@@ -1,6 +1,6 @@
 /** The card pack: opened by a tap or the keyboard, never skipped, announcing exactly what it dealt. */
 import { REWARD_POOL } from '@game-judge/game-engine/product/rewards';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import type { GachaCard, GachaOpenResponse } from '@/features/gacha/services/gachaApi';
@@ -121,6 +121,15 @@ describe('PackReveal', () => {
     expect(screen.getAllByRole('img', { name: /，(新获得|已拥有)/ })).toHaveLength(5);
     expect(screen.getByText(/^开包完成，5 张卡已展开$/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '收下' })).toHaveFocus();
+  });
+
+  it('opens from a direct native click activation', async () => {
+    const onLanded = vi.fn();
+    render(pack({ onLanded }));
+
+    fireEvent.click(screen.getByRole('button', { name: /^打开卡包/ }));
+
+    await waitFor(() => expect(onLanded).toHaveBeenCalledTimes(1));
   });
 
   it('opens from the keyboard', async () => {

@@ -14,6 +14,7 @@ import { snapdom } from '@zumer/snapdom';
  * web-view failure while a report card still spans only a few bands.
  */
 export const SEGMENTED_CAPTURE_BAND_HEIGHT_PX = 1024;
+export const MAX_CAPTURE_CANVAS_PIXELS = 16_000_000;
 
 export interface CaptureBand {
   readonly y: number;
@@ -65,8 +66,9 @@ export async function captureElementSegmentedPngBase64(
 ): Promise<string> {
   const capture = await snapdom(element);
   const { contentX, contentY, w0, h0 } = capture.meta;
+  if (w0 <= 0) throw new Error('[FAIL-FAST] Segmented capture needs a positive element width');
   const bands = planCaptureBands(h0, SEGMENTED_CAPTURE_BAND_HEIGHT_PX);
-  const scale = devicePixelRatio;
+  const scale = captureScale(w0, h0, devicePixelRatio);
   const stitched = document.createElement('canvas');
   stitched.width = Math.round(w0 * scale);
   stitched.height = Math.round(h0 * scale);
@@ -87,4 +89,25 @@ export async function captureElementSegmentedPngBase64(
     onProgress(index + 1, bands.length);
   }
   return canvasToPngBase64(stitched);
+}
+
+function captureScale(width: number, height: number, requestedScale: number): number {
+  const maxScale = Math.min(
+    requestedScale,
+    Math.sqrt(MAX_CAPTURE_CANVAS_PIXELS / (width * height)),
+  );
+  if (Math.ceil(width * maxScale) * Math.ceil(height * maxScale) <= MAX_CAPTURE_CANVAS_PIXELS) {
+    return maxScale;
+  }
+  let lower = 0;
+  let upper = maxScale;
+  for (let attempt = 0; attempt < 32; attempt += 1) {
+    const scale = (lower + upper) / 2;
+    if (Math.ceil(width * scale) * Math.ceil(height * scale) <= MAX_CAPTURE_CANVAS_PIXELS) {
+      lower = scale;
+    } else {
+      upper = scale;
+    }
+  }
+  return lower;
 }

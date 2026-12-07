@@ -79,6 +79,8 @@ const pixiFake = vi.hoisted(() => ({
   webgl2Unavailable: false,
   /** When true, new WebGL contexts are created already lost. */
   lostOnCreate: false,
+  /** Lose a context after Pixi's limits check but before its init resolves. */
+  loseContextAfterInit: false,
   webglRequests: [] as WebglRequest[],
   /** Canvases whose GPU context was released with `WEBGL_lose_context`. */
   releasedContexts: [] as HTMLCanvasElement[],
@@ -220,6 +222,13 @@ vi.mock('pixi.js', async (importOriginal) => {
         }
         for (const item of this.runners.contextChange.items) item.contextChange();
       });
+      if (pixiFake.loseContextAfterInit) {
+        const context = this.canvas.getContext('webgl2') as { lose: () => void } | null;
+        if (context === null) throw new Error('Missing fake WebGL 2 context');
+        context.lose();
+        this.canvas.dispatchEvent(contextEvent('webglcontextlost'));
+        pixiFake.loseContextAfterInit = false;
+      }
       pixiFake.renderers.push(this);
     }
   }
@@ -324,9 +333,12 @@ describe('scene stage WebGL context loss', () => {
           if (type === 'webgl') pixiFake.contextFailures -= 1;
           return null;
         }
-        const lost = pixiFake.lostOnCreate;
+        const state = { lost: pixiFake.lostOnCreate };
         const context = {
-          isContextLost: () => lost,
+          isContextLost: () => state.lost,
+          lose: () => {
+            state.lost = true;
+          },
           getExtension: (name: string) =>
             name === 'WEBGL_lose_context'
               ? { loseContext: () => pixiFake.releasedContexts.push(this) }
@@ -348,6 +360,7 @@ describe('scene stage WebGL context loss', () => {
     pixiFake.contextFailures = 0;
     pixiFake.webgl2Unavailable = false;
     pixiFake.lostOnCreate = false;
+    pixiFake.loseContextAfterInit = false;
     pixiFake.initGate = null;
     pixiFake.pixiRestoreThrows = false;
     pixiFake.canvas2dUnavailable = false;
@@ -892,13 +905,55 @@ describe('scene stage WebGL context loss', () => {
     expect(renderer?.touchHook).toBeNull();
   });
 
-  it("keeps an entrance's failed preparation: one fetch, the same rejected promise for use()", async () => {
-    // A fresh stage module: the test before leaves its shared stage permanently rejected.
+  it('rebuilds when the context is lost after Pixi initialization but before adoption', async () => {
+    vi.resetModules();
+    pixiFake.loseContextAfterInit = true;
+    const { host, release } = await mountedStage();
+    const initialRenderer = pixiFake.created.at(-1);
+    if (initialRenderer === undefined) throw new Error('Missing initial renderer');
+    expect(host.contains(initialRenderer.canvas)).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(3000);
+    await flush();
+
+    const replacement = pixiFake.created.at(-1);
+    if (replacement === undefined) throw new Error('Missing replacement renderer');
+    expect(replacement).not.toBe(initialRenderer);
+    expect(host.contains(initialRenderer.canvas)).toBe(false);
+    expect(host.contains(replacement.canvas)).toBe(true);
+    release();
+  });
+
+  it('cleans up and retries a replacement renderer lost during initialization', async () => {
+    const { CONTEXT_RESTORE_DEADLINE_MS } = await import('@/scene/stage');
+    const { host, release } = await mountedStage();
+    const lost = current();
+    pixiFake.loseContextAfterInit = true;
+
+    await loseForever(lost);
+
+    const failed = pixiFake.created.at(-1);
+    expect(failed).toBeDefined();
+    if (!failed) throw new Error('Missing replacement renderer lost during initialization');
+    expect(failed.renderPipes.smoothGraphics.destroy).toHaveBeenCalledOnce();
+    expect(host.contains(lost.canvas)).toBe(true);
+    expect(host.contains(failed.canvas)).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(CONTEXT_RESTORE_DEADLINE_MS * 2);
+    await flush();
+
+    expect(host.contains(lost.canvas)).toBe(false);
+    expect(host.contains(current().canvas)).toBe(true);
+    release();
+  });
+
+  it("clears an entrance's failed preparation so a later room entry can retry", async () => {
     vi.resetModules();
     const { stage, release } = await mountedStage();
     const decode = vi
       .spyOn(HTMLImageElement.prototype, 'decode')
-      .mockRejectedValue(new Error('404'));
+      .mockRejectedValueOnce(new Error('404'))
+      .mockResolvedValue(undefined);
     const spec: EntranceSpec = {
       id: 'brokenBitmapEnter',
       completeMs: 100,
@@ -913,10 +968,11 @@ describe('scene stage WebGL context loss', () => {
     await expect(first).rejects.toThrow(
       'Scene bitmap /assets/broken-entrance.webp failed to decode',
     );
-    // React's `use()` re-renders on rejection and must meet the same settled promise, or it
-    // suspends on a fresh one forever and the error never reaches a boundary.
-    expect(stage.prepareEntrance(spec)).toBe(first);
-    expect(decode).toHaveBeenCalledTimes(1);
+    stage.forgetFailedEntrance(spec, first);
+    const retry = stage.prepareEntrance(spec);
+    expect(retry).not.toBe(first);
+    await expect(retry).resolves.toBeDefined();
+    expect(decode).toHaveBeenCalledTimes(2);
     decode.mockRestore();
     release();
   });

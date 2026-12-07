@@ -65,7 +65,10 @@ function WerewolfRoomConfigFlow({
               }
               dialog={{
                 onBack: () => setRulesParams(null),
-                onSaved: dialog.onClose,
+                onSaved: () => {
+                  setRulesParams(null);
+                  dialog.onClose();
+                },
               }}
             />
           ),

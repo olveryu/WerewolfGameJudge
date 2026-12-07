@@ -121,6 +121,7 @@ const sceneLog = log.extend('Scene');
 const MAX_RESOLUTION = 2;
 const DEG_TO_RAD = Math.PI / 180;
 const DEFAULT_DASH_VARIANTS = 12;
+const lostDuringInitialization = new WeakMap<WebGLRenderer, CreatedWebglContext['context']>();
 
 const opaqueSampler: MorphSampler = () => ({ opacity: 1 });
 
@@ -813,6 +814,7 @@ class SceneStage implements EntranceHost {
   private readonly decorations = new Set<MountedDecoration>();
   private readonly entrances = new Set<MountedEntrance>();
   private readonly preparedEntrances = new WeakMap<EntranceSpec, Promise<EntranceImages>>();
+  private readonly failedEntrancePreparations = new WeakSet<Promise<EntranceImages>>();
   private readonly animatingEntrances = new Set<MountedEntrance>();
   private readonly contexts = new ContextCache();
   private readonly textures = new TextureCache();
@@ -855,6 +857,7 @@ class SceneStage implements EntranceHost {
     this.world.addChild(this.seatLayer);
     this.surface = this.adopt(renderer);
     this.ticker.add(this.tick);
+    if (lostDuringInitialization.delete(renderer)) this.handleContextLost();
     document.addEventListener('visibilitychange', () => {
       this.syncTicker();
       this.syncRestoreDeadline();
@@ -893,12 +896,7 @@ class SceneStage implements EntranceHost {
     const stopWatchingContext = watchWebglContext(renderer.canvas, {
       onLost: () => {
         pixiRestoreCompleted = false;
-        this.contextLost = true;
-        this.failedRebuilds = 0;
-        sceneLog.warn('WebGL context lost; scene paused', this.contextReport());
-        this.syncTicker();
-        this.syncRestoreDeadline();
-        this.overlay?.onAvailabilityChange?.(false);
+        this.handleContextLost();
       },
       onRestored: () => {
         if (!pixiRestoreCompleted) {
@@ -924,6 +922,15 @@ class SceneStage implements EntranceHost {
         renderer.runners.contextChange.remove(restoreMarker);
       },
     };
+  }
+
+  private handleContextLost(): void {
+    this.contextLost = true;
+    this.failedRebuilds = 0;
+    sceneLog.warn('WebGL context lost; scene paused', this.contextReport());
+    this.syncTicker();
+    this.syncRestoreDeadline();
+    this.overlay?.onAvailabilityChange?.(false);
   }
 
   /**
@@ -986,6 +993,12 @@ class SceneStage implements EntranceHost {
     let next: WebGLRenderer;
     try {
       next = await this.createRenderer();
+      const lostContext = lostDuringInitialization.get(next);
+      if (lostContext !== undefined) {
+        lostDuringInitialization.delete(next);
+        releaseLostRenderer(next, lostContext);
+        throw new Error('Replacement WebGL context was lost during renderer initialization');
+      }
     } catch (error) {
       this.rebuilding = false;
       this.failedRebuilds += 1;
@@ -1214,13 +1227,7 @@ class SceneStage implements EntranceHost {
     this.syncTicker();
   }
 
-  /**
-   * Decodes the bitmaps `spec` declares, once per spec (a stable promise for `use()`). Their
-   * textures stay for the page's life: a handful of entrance images, shared by every seat.
-   *
-   * @returns rejects when a bitmap fails to load, and keeps rejecting: `use()` re-renders on
-   *   rejection and must meet the same settled promise to reach the error boundary
-   */
+  /** Decodes the declared bitmaps once per spec; textures are shared by every seat. */
   prepareEntrance(spec: EntranceSpec): Promise<EntranceImages> {
     let prepared = this.preparedEntrances.get(spec);
     if (prepared === undefined) {
@@ -1228,8 +1235,22 @@ class SceneStage implements EntranceHost {
         (spec.images ?? []).map(async (src) => [src, await bitmapTexture(src)] as const),
       ).then((textures) => entranceImageLookup(spec.id, new Map(textures)));
       this.preparedEntrances.set(spec, prepared);
+      const preparation = prepared;
+      void preparation.catch(() => {
+        this.failedEntrancePreparations.add(preparation);
+      });
     }
     return prepared;
+  }
+
+  /** Keeps React's rejected `use()` promise stable until its error boundary has caught it. */
+  forgetFailedEntrance(spec: EntranceSpec, preparation: Promise<EntranceImages>): void {
+    if (
+      this.failedEntrancePreparations.has(preparation) &&
+      this.preparedEntrances.get(spec) === preparation
+    ) {
+      this.preparedEntrances.delete(spec);
+    }
   }
 
   /**
@@ -1459,6 +1480,30 @@ function releaseUnfinishedRenderer(
   if (!context.isContextLost()) context.getExtension('WEBGL_lose_context')?.loseContext();
 }
 
+function releaseLostRenderer(
+  renderer: WebGLRenderer,
+  context: CreatedWebglContext['context'],
+): void {
+  const pipes = new Set<unknown>(Object.values(renderer.renderPipes));
+  const destroyablePipes = renderer.runners.destroy.items
+    .filter((item) => pipes.has(item))
+    .filter(isDestroyable)
+    .reverse();
+  for (const pipe of destroyablePipes) {
+    try {
+      pipe.destroy();
+    } catch (error) {
+      sceneLog.warn(
+        'A render pipe of a lost renderer threw while being destroyed',
+        { pipe: systemNameOf(renderer, pipe), ...errorAttributes(error) },
+        error,
+      );
+    }
+  }
+  releaseUnfinishedRenderer(renderer, context);
+  renderer.canvas.remove();
+}
+
 function isDestroyable(item: unknown): item is { destroy(): void } {
   return (
     typeof item === 'object' &&
@@ -1515,6 +1560,7 @@ async function createSceneRenderer(): Promise<WebGLRenderer> {
     releaseUnfinishedRenderer(renderer, context);
     throw error;
   }
+  if (context.isContextLost()) lostDuringInitialization.set(renderer, context);
   canvas.setAttribute('aria-hidden', 'true');
   canvas.classList.add('scene-canvas');
   return renderer;

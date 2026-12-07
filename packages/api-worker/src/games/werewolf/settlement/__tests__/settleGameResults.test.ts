@@ -10,6 +10,7 @@ import { werewolfEngine } from '@game-judge/game-engine/games/werewolf/public';
 import type { RoomCommandResult } from '@game-judge/game-engine/platform/protocol/commandResult';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { getLevel } from '@game-judge/game-engine/product/growth';
+import { LEVEL_UP_GOLDEN_PACKS } from '@game-judge/game-engine/product/rewards';
 import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -148,6 +149,41 @@ describe('settleGameResults', () => {
     expect(result.newLevel).toBeGreaterThanOrEqual(52);
     expect(result.goldenPacksEarned).toBe(1);
     expect((await readStats('user-0')).level).toBe(result.newLevel);
+  });
+
+  it('grants one level-up pack per level and preserves historical ledger rewards on replay', async () => {
+    const effect = buildEndedEffect('SETTLE-MULTILEVEL');
+    await insertEffectUsers(['user-0']);
+    await env.DB.prepare(
+      `INSERT INTO user_stats (user_id, xp, level, updated_at)
+       VALUES (?1, 59, 0, datetime('now'))`,
+    )
+      .bind('user-0')
+      .run();
+
+    const [committed] = await settleGameResults('effect-multilevel-0', effect, env);
+    if (committed === undefined) throw new Error('Missing multi-level settlement result');
+
+    expect(committed.newLevel - committed.previousLevel).toBe(2);
+    expect(committed.goldenPacksEarned).toBe(2 * LEVEL_UP_GOLDEN_PACKS);
+    expect((await readStats('user-0')).golden_packs).toBe(2 * LEVEL_UP_GOLDEN_PACKS);
+
+    await env.DB.batch([
+      env.DB.prepare(
+        `UPDATE game_settlement_results
+         SET golden_packs_earned = ?3
+         WHERE effect_id = ?1 AND user_id = ?2`,
+      ).bind('effect-multilevel-0', 'user-0', LEVEL_UP_GOLDEN_PACKS),
+      env.DB.prepare(`UPDATE user_stats SET golden_packs = ?2 WHERE user_id = ?1`).bind(
+        'user-0',
+        LEVEL_UP_GOLDEN_PACKS,
+      ),
+    ]);
+
+    expect(await settleGameResults('effect-multilevel-0', effect, env)).toEqual([
+      { ...committed, goldenPacksEarned: LEVEL_UP_GOLDEN_PACKS },
+    ]);
+    expect((await readStats('user-0')).golden_packs).toBe(LEVEL_UP_GOLDEN_PACKS);
   });
 
   it('does not settle a game with fewer than six distinct human players', async () => {

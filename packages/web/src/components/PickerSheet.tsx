@@ -24,6 +24,7 @@ export interface PickerSheetConfirm {
   readonly secondary?: {
     readonly label: string;
     readonly onClick: () => void;
+    readonly disabled?: boolean;
     readonly testId?: string;
   };
   /** One line of caller copy above the keys. */
@@ -43,6 +44,7 @@ export function PickerSheet({
   onExitComplete,
   confirm,
   header,
+  held = false,
   testId,
   children,
 }: {
@@ -54,6 +56,8 @@ export function PickerSheet({
   readonly onExitComplete?: () => void;
   readonly confirm?: PickerSheetConfirm;
   readonly header?: BottomSheetHeader;
+  /** The caller's action is in flight: no dismissal until the room command settles. */
+  readonly held?: boolean;
   readonly testId?: string;
   readonly children: ReactNode;
 }) {
@@ -66,6 +70,7 @@ export function PickerSheet({
       onClose={() => onClose()}
       onExitComplete={onExitComplete}
       header={header}
+      held={held}
       testId={testId}
       height="fit"
       footer={
@@ -79,7 +84,7 @@ export function PickerSheet({
                 confirm: {
                   ...confirm.press,
                   label: confirm.label,
-                  disabled: confirm.disabled,
+                  disabled: confirm.disabled || held,
                   'data-testid': confirm.testId,
                 },
                 dismiss:
@@ -88,6 +93,7 @@ export function PickerSheet({
                     : {
                         label: confirm.secondary.label,
                         onPress: confirm.secondary.onClick,
+                        disabled: held || confirm.secondary.disabled === true,
                         'data-testid': confirm.secondary.testId,
                       },
               }}

@@ -8,6 +8,8 @@ export interface RoomProfileCardModel {
   readonly target: RoomProfileTarget;
   readonly isSelf: boolean;
   readonly onClose: () => void;
+  /** Stable room action key for the target, independent of a command's updated snapshot. */
+  readonly seatActionKey: string | null;
   /**
    * 移出座位, a room submit key; null when not offered. While a seat key of this card is busy the
    * card holds (close key held, no backdrop or Escape) until its command settles, read from the
