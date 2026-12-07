@@ -1358,6 +1358,21 @@ describe('an expandable sheet on a phone', () => {
     expect(reopened).not.toHaveAttribute('data-expanded');
   });
 
+  it('opens at three quarters again after a drag to full height and a close by Escape', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+    render(<Records initiallyOpen />);
+    const content = screen.getByTestId('panel-dialog');
+    await waitFor(() => expect(snapOffset(content)).toBe(REST_OFFSET));
+    await dragToTop(content);
+    await waitFor(() => expect(snapOffset(content)).toBe('0px'));
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('panel-dialog')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: '对局记录' }));
+    const reopened = await screen.findByTestId('panel-dialog');
+    await waitFor(() => expect(snapOffset(reopened)).toBe(REST_OFFSET));
+  });
+
   it('opens at three quarters again after it first mounted as a card from SHEET_DOCK_MAX_VIEWPORT', async () => {
     setViewport(SHEET_DOCK_MAX_VIEWPORT);
     render(<Records initiallyOpen={false} />);
