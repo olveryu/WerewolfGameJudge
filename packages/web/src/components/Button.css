@@ -357,7 +357,7 @@
 /*
  * A cell key is one of a row of equal-width cells: the inline padding narrows so the label keeps
  * the cell's width. A dense cell sets caption text on one line beside its icon, with the tightest
- * padding, for the narrowest cells; in a row that sets `--cell-layout: stacked` the icon stands
+ * padding, for the narrowest cells; when its cell sets `--cell-layout: stacked` the icon stands
  * over the label instead, as compact navigation-bar items do.
  */
 .button[data-cell] {

@@ -306,7 +306,15 @@ function restrictedImports({
           : [
               {
                 group: ['**/roomLookupSlot'],
-                importNamePattern: '^[a-z]+Slot$',
+                // Allow-list, not a name pattern: any export added to roomLookupSlot is a slot
+                // constructor until it is listed here as a reader.
+                allowImportNames: [
+                  'LOOKUP_BAR_MAX_CELLS',
+                  'LookupCellLabel',
+                  'RoomLookupSlot',
+                  'RoomLookupSlotKind',
+                  'lookupAccessibleName',
+                ],
                 message:
                   'A lookup slot is set only by its shared constructor (buildViewIdentityButton, buildRoundRecordAction / buildRoundRecordHostAction, buildReviewBottomButton, and the room entries of roomDirectoryActions); see docs/room-action-zone-design.md §4.3.',
               },

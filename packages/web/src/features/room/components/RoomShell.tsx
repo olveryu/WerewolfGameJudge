@@ -33,7 +33,6 @@ import {
   type RoomMenuDirectory,
   type RoomMenuModel,
 } from '@/features/room/model/RoomMenu';
-import { isRoomPlayerActionModelEmpty } from '@/features/room/model/RoomPlayerActions';
 import type { RoomHeaderUserAction, RoomShellModel } from '@/features/room/model/RoomShellModel';
 import { assertRoomStageShellModel, type RoomStageHudModel } from '@/features/room/model/RoomStage';
 import { TESTIDS } from '@/testids';
@@ -235,12 +234,6 @@ export function RoomShell({
     assertRoomStageShellModel(model);
     if (lobbyAction !== null) {
       throw new Error(`Room phase "${model.phase}" offers the lobby's start action on a stage`);
-    }
-    if (!isRoomPlayerActionModelEmpty(model.playerActions)) {
-      throw new Error(`Room phase "${model.phase}" exposes player actions on a stage`);
-    }
-    if (hostManagement?.task !== null && hostManagement?.task !== undefined) {
-      throw new Error(`Room phase "${model.phase}" exposes a host task on a stage`);
     }
     const invalidAction = hostManagement?.actions.find(
       (action) => action.stageMenuRole === undefined,

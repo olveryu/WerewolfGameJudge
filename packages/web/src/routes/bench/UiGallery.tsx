@@ -264,6 +264,12 @@ export function UiGallery() {
             <IonIcon name="document-text-outline" />
             本局复盘
           </Button>
+          <span className="ui-gallery-cell-stacked">
+            <Button variant="ghost" cell="dense">
+              <IonIcon name="options-outline" />
+              本局配置
+            </Button>
+          </span>
         </div>
         <Button fullWidth>fullWidth</Button>
       </section>

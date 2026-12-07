@@ -773,7 +773,7 @@ export interface RoomShellModel {
 **`buildRoomMenu(input)`：** 按 §4.2 的表生成分区。
 
 - 「已经在行动区里的操作不进菜单」由同一个函数算出的行动区 key 集合决定，保证一个操作只出现在一处。
-- 测试 ID：操作自带的 `testID` 原样使用；「本局配置」「分享房间」沿用现有的 `roomConfigurationButton`、`roomShareButton`。
+- 测试 ID：操作自带的 `testID` 原样使用；「本局配置」「分享房间」沿用现有的 `roomConfigurationButton`、`roomShareButton`；「攻略」用 `roomStrategyButton`。
 
 ### 6.4 组件
 

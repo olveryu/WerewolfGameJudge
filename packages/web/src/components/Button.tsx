@@ -32,7 +32,7 @@ export interface ButtonBaseProps extends Omit<
   /**
    * One of a row of equal-width cells: the inline padding narrows so the label keeps the cell's
    * width. `dense` is for the narrowest cells: caption text on one line, the tightest padding, and
-   * the icon over the label when the row sets `--cell-layout: stacked` (tokens.css).
+   * the icon over the label when its cell sets `--cell-layout: stacked` (tokens.css).
    */
   cell?: 'regular' | 'dense';
   /**

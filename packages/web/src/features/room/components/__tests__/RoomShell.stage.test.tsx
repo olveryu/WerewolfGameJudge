@@ -717,6 +717,22 @@ describe('RoomShell stage content', () => {
     ).toThrow('has host action "reveal" outside the stage menu');
   });
 
+  it("rejects a stage that still offers the lobby's start action", () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(() =>
+      render(
+        <TestRoomShell
+          model={createRoomShellModel(shellInput())}
+          content={{ kind: 'stage', hud: HUD, element: <p>舞台内容</p> }}
+          lobbyAction={{ label: '开始游戏', occupiedSeats: 2 }}
+          leadingExtraActions={null}
+          trailingExtraActions={null}
+          gameOverlays={null}
+        />,
+      ),
+    ).toThrow('Room phase "answering" offers the lobby\'s start action on a stage');
+  });
+
   it('opens the guide and the configuration from the stage’s menu without remounting the stage', async () => {
     const user = userEvent.setup();
     const onOpenGuide = vi.fn();
