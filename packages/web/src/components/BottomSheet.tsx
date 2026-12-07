@@ -41,9 +41,9 @@ export type SheetLayout = 'sheet' | 'centered' | 'side';
 
 /**
  * Snap points as zag reads them: a fraction of the viewport height (`@zag-js/drawer` 1.47). An
- * `expandable` sheet opens and rests at three quarters, not at the platforms' half (iOS `.medium`,
- * Material 3's partial expansion): under a panel's fixed grabber, heading and tab row, half a phone
- * screen leaves too little body.
+ * `expandable` sheet opens and rests at three quarters, above iOS's `.medium` detent (about half
+ * the screen): under a panel's fixed grabber, heading and tab row, half a phone screen leaves too
+ * little body.
  */
 const EXPANDABLE_REST_POINT = 0.75;
 const FULL_SHEET = 1;
@@ -196,8 +196,14 @@ export function BottomSheet({
       snapPoints={snapPoints}
       snapPoint={isExpandable ? expandableSnapPoint : FULL_SHEET}
       onSnapPointChange={(details) => {
-        // `null` is the dismissed state: the exit resets the point instead.
-        if (isExpandable && details.snapPoint !== null) setExpandableSnapPoint(details.snapPoint);
+        // Only a change while open is the user's drag. When an exit ends, zag resets the point to
+        // the value its root read on mount (`clearActiveSnapPoint`), which is the full point for a
+        // sheet first mounted as a card from 600px; `onExitComplete` sets the rest point instead.
+        if (!isExpandable || !open) return;
+        if (details.snapPoint === null) {
+          throw new Error(`[FAIL-FAST] BottomSheet「${title}」was given no snap point while open`);
+        }
+        setExpandableSnapPoint(details.snapPoint);
       }}
       snapToSequentialPoints={guarded || held}
       lazyMount

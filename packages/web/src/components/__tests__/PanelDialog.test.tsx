@@ -1258,13 +1258,25 @@ describe('an expandable sheet on a phone', () => {
   const REST_FRACTION = 0.75;
   const REST_OFFSET = `${PHONE.height * (1 - REST_FRACTION)}px`;
 
-  beforeEach(() => {
+  function setViewport(width: number) {
     for (const [key, value] of [
-      ['clientWidth', PHONE.width],
+      ['clientWidth', width],
       ['clientHeight', PHONE.height],
     ] as const) {
       Object.defineProperty(document.documentElement, key, { configurable: true, value });
     }
+  }
+
+  /** A phone turned back from landscape, or a foldable folded: the sheet now docks. */
+  function narrowToPhone() {
+    setViewport(PHONE.width);
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+  }
+
+  beforeEach(() => {
+    setViewport(PHONE.width);
     // jsdom has no layout: the content box zag measures is the full-height sheet.
     const measure = Element.prototype.getBoundingClientRect;
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
@@ -1282,8 +1294,8 @@ describe('an expandable sheet on a phone', () => {
     Reflect.deleteProperty(document.documentElement, 'clientHeight');
   });
 
-  function Records() {
-    const [isOpen, setIsOpen] = useState(true);
+  function Records({ initiallyOpen }: { readonly initiallyOpen: boolean }) {
+    const [isOpen, setIsOpen] = useState(initiallyOpen);
     return (
       <>
         <button type="button" onClick={() => setIsOpen(true)}>
@@ -1311,19 +1323,28 @@ describe('an expandable sheet on a phone', () => {
   async function dragToTop(content: HTMLElement) {
     const grabber = content.querySelector('.bottom-sheet-grabber');
     if (grabber === null) throw new Error('dragToTop: the sheet has no grabber');
+    const clientX = PHONE.width / 2;
     const top = PHONE.height * (1 - REST_FRACTION);
     const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
     await user.pointer([
-      { keys: '[MouseLeft>]', target: grabber, coords: { clientX: 195, clientY: top } },
-      { target: grabber, coords: { clientX: 195, clientY: top - 20 } },
-      { target: grabber, coords: { clientX: 195, clientY: top / 2 } },
-      { target: grabber, coords: { clientX: 195, clientY: 0 } },
-      { keys: '[/MouseLeft]', target: grabber, coords: { clientX: 195, clientY: 0 } },
+      { keys: '[MouseLeft>]', target: grabber, coords: { clientX, clientY: top } },
+      { target: grabber, coords: { clientX, clientY: top - 20 } },
+      { target: grabber, coords: { clientX, clientY: top / 2 } },
+      { target: grabber, coords: { clientX, clientY: 0 } },
+      { keys: '[/MouseLeft]', target: grabber, coords: { clientX, clientY: 0 } },
     ]);
   }
 
+  /** Closes the open sheet, waits for its exit, and opens it again. */
+  async function closeAndReopen() {
+    fireEvent.click(screen.getByRole('button', { name: '关闭详情' }));
+    await waitFor(() => expect(screen.queryByTestId('panel-dialog')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: '对局记录' }));
+    return screen.findByTestId('panel-dialog');
+  }
+
   it('opens at three quarters, is dragged up to full height, and opens at three quarters again', async () => {
-    render(<Records />);
+    render(<Records initiallyOpen />);
     const content = screen.getByTestId('panel-dialog');
     await waitFor(() => expect(snapOffset(content)).toBe(REST_OFFSET));
     expect(content).not.toHaveAttribute('data-expanded');
@@ -1332,12 +1353,32 @@ describe('an expandable sheet on a phone', () => {
     await waitFor(() => expect(snapOffset(content)).toBe('0px'));
     expect(content).toHaveAttribute('data-expanded', '');
 
-    fireEvent.click(screen.getByRole('button', { name: '关闭详情' }));
-    await waitFor(() => expect(screen.queryByTestId('panel-dialog')).toBeNull());
-
-    fireEvent.click(screen.getByRole('button', { name: '对局记录' }));
-    const reopened = await screen.findByTestId('panel-dialog');
+    const reopened = await closeAndReopen();
     await waitFor(() => expect(snapOffset(reopened)).toBe(REST_OFFSET));
     expect(reopened).not.toHaveAttribute('data-expanded');
+  });
+
+  it('opens at three quarters again after it first mounted as a card from SHEET_DOCK_MAX_VIEWPORT', async () => {
+    setViewport(SHEET_DOCK_MAX_VIEWPORT);
+    render(<Records initiallyOpen={false} />);
+    narrowToPhone();
+    fireEvent.click(screen.getByRole('button', { name: '对局记录' }));
+    const content = await screen.findByTestId('panel-dialog');
+    await waitFor(() => expect(snapOffset(content)).toBe(REST_OFFSET));
+
+    const reopened = await closeAndReopen();
+    await waitFor(() => expect(snapOffset(reopened)).toBe(REST_OFFSET));
+  });
+
+  it('opens at three quarters again after it was open as a card and the screen narrowed', async () => {
+    setViewport(SHEET_DOCK_MAX_VIEWPORT);
+    render(<Records initiallyOpen />);
+    const content = screen.getByTestId('panel-dialog');
+    expect(content).toHaveAttribute('data-placement', 'center');
+    narrowToPhone();
+    await waitFor(() => expect(snapOffset(content)).toBe(REST_OFFSET));
+
+    const reopened = await closeAndReopen();
+    await waitFor(() => expect(snapOffset(reopened)).toBe(REST_OFFSET));
   });
 });
