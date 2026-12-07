@@ -8,8 +8,13 @@
 
 .notepad-public {
   flex-shrink: 0;
-  padding: var(--space-small) var(--space-medium) var(--space-tight);
+  padding: var(--space-small) 0 var(--space-tight);
   border-top: var(--border-width) solid var(--color-border);
+}
+
+/* The dialog body supplies the inline inset; the standalone page insets the section itself. */
+.notepad-page > .notepad-public {
+  padding-inline: var(--space-medium);
 }
 
 .notepad-public-label {
