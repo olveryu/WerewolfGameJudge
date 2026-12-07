@@ -233,6 +233,9 @@ export function RoomShell({
   const profile = useOverlayContent(model.profile);
   if (isStage) {
     assertRoomStageShellModel(model);
+    if (lobbyAction !== null) {
+      throw new Error(`Room phase "${model.phase}" offers the lobby's start action on a stage`);
+    }
     if (!isRoomPlayerActionModelEmpty(model.playerActions)) {
       throw new Error(`Room phase "${model.phase}" exposes player actions on a stage`);
     }
@@ -250,7 +253,7 @@ export function RoomShell({
   }
   // The lobby (the shell has its start action) and the dealt round each give the lookup bar their
   // own room entries; a stage has no action zone, so its entries all stay in the menu.
-  const entryMoment: RoomEntryMoment = lobbyAction !== null ? 'lobby' : isStage ? 'none' : 'round';
+  const entryMoment: RoomEntryMoment = lobbyAction !== null ? 'lobby' : isStage ? 'stage' : 'round';
   const zoneInput: RoomActionZoneInput = {
     gameType: model.gameType,
     phase: model.phase,

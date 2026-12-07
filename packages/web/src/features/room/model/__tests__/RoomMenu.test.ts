@@ -156,7 +156,7 @@ describe('buildRoomMenu', () => {
       'manual: -[玩法]',
     ]);
     // A stage has no zone: the configuration closes the round section, as the menu's row.
-    const stage = menuOf({ directory }, { isHidden: true, interaction: null, moment: 'none' });
+    const stage = menuOf({ directory }, { isHidden: true, interaction: null, moment: 'stage' });
     expect(outline(stage)).toEqual(['round: -[建议板子,本局配置]', 'manual: -[玩法]']);
     const rows = stage.sections.flatMap((section) => section.groups.flatMap((group) => group.rows));
     expect(rows.find((row) => row.label === '本局配置')?.testID).toBe(

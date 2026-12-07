@@ -58,6 +58,7 @@ export function buildStrategyAction(input: { readonly onPress: () => void }): Ro
     label: STRATEGY_LABEL,
     category: 'resource',
     icon: 'bulb-outline',
+    testID: TESTIDS.roomStrategyButton,
     opensDialog: true,
     state: { kind: 'ready', onPress: input.onPress },
     slot: strategySlot(STRATEGY_LABEL),
@@ -80,10 +81,10 @@ function buildConfigurationAction(onPress: () => void): RoomDirectoryAction {
 
 /**
  * Which of the room's own entries the lookup bar holds now: the lobby's (the round has not dealt),
- * the dealt round's (a seat or workspace screen, which has an action zone), or none (a stage
+ * the dealt round's (a seat or workspace screen, which has an action zone), or the stage's, none (a stage
  * screen has no action zone, so every entry is a menu row).
  */
-export type RoomEntryMoment = 'lobby' | 'round' | 'none';
+export type RoomEntryMoment = 'lobby' | 'round' | 'stage';
 
 export interface RoomDirectoryEntry {
   readonly id: string;
@@ -91,7 +92,7 @@ export interface RoomDirectoryEntry {
   /** The menu section that lists the entry whenever the lookup bar does not hold it. */
   readonly menuSection: 'round' | 'manual';
   /** The moment the lookup bar holds the entry instead of the menu. */
-  readonly lookupAt: Exclude<RoomEntryMoment, 'none'>;
+  readonly lookupAt: Exclude<RoomEntryMoment, 'stage'>;
 }
 
 /**

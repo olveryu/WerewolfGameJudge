@@ -520,7 +520,7 @@ describe('buildRoomActionZone', () => {
       expect([...listRoomZoneKeyIds(dealt)]).toContain(CONFIGURATION_KEY_ID);
       expect([...listRoomZoneKeyIds(dealt)]).not.toContain(GUIDE_KEY_ID);
       // A stage: the shell passes none, so the zone neither shows nor owns them.
-      expect(roomEntriesAt('none')).toEqual([]);
+      expect(roomEntriesAt('stage')).toEqual([]);
     });
 
     // Contract 2: awaited always stands in the upper tier, slot or not.
