@@ -267,7 +267,8 @@ test.describe('Werewolf Night — Flow Verification', () => {
  * 2-Player Night Smoke E2E
  *
  * Verifies the simplest night flow (1 wolf + 1 villager) runs to completion.
- * Does NOT assert exact death results — that's covered by Jest integration tests.
+ * Does NOT assert exact death results — that's covered by the game-engine Vitest
+ * integration tests in packages/game-engine/src/games/werewolf/__tests__/boards/.
  */
 
 test.describe('Werewolf Night — Flow 2-Player', () => {

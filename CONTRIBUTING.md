@@ -11,14 +11,7 @@
 
 ## Development
 
-```bash
-pnpm run dev           # 启动 Cloudflare Worker + Expo Web 开发服务器（推荐）
-pnpm run web           # 仅启动 Expo Web
-pnpm run quality      # 一键跑 typecheck + lint + format + test
-pnpm exec tsc --noEmit        # 类型检查
-pnpm run lint                  # ESLint
-pnpm exec jest --no-coverage --forceExit  # 单元/集成测试
-```
+开发、测试与检查命令只维护一份，见根 [`AGENTS.md` 的 Commands 表](AGENTS.md#commands)；本地起服务用其中的 `pnpm run dev`（Worker + Vite）。全量 `pnpm run quality` 与 E2E 在 CI 跑，本地只跑改动范围对应的检查。
 
 ## Commit Convention
 
@@ -41,7 +34,7 @@ commit message 会被 `commitlint` 自动校验。
 
 ## Pull Request
 
-1. 确保 `pnpm run quality` 全部通过
+1. 确保 CI 全部通过（`quality` 与 `ci-gate` 为绿）
 2. PR 标题遵循 Conventional Commits 格式
 3. 简要描述变更内容和动机
 
@@ -75,8 +68,7 @@ git commit -m "chore: normalize line endings"
 ```
 
 - Husky 钩子在不同平台上的注意事项：
-  - 有些钩子可能包含平台专属的 `source` 路径（例如 macOS 上的 `/opt/homebrew/opt/asdf/libexec/asdf.sh`），这会在 Windows 上导致钩子失败并阻止 commit/push。
-  - 解决办法（优先选项）：在钩子脚本中加入存在性检查来优雅降级，例如：
+  - 钩子里平台专属的 `source` 路径（例如 macOS 上的 `/opt/homebrew/opt/asdf/libexec/asdf.sh`）必须先做存在性检查，否则会在 Windows 上让钩子失败并阻止 commit/push。仓库现有钩子已按下面的写法处理，新增钩子沿用同样写法：
 
 ```sh
 if [ -f /opt/homebrew/opt/asdf/libexec/asdf.sh ]; then
@@ -84,10 +76,8 @@ if [ -f /opt/homebrew/opt/asdf/libexec/asdf.sh ]; then
 fi
 ```
 
-    - 临时绕过（不推荐长期使用）：在本地需要快速提交时可使用 `--no-verify` 跳过钩子，例如 `git commit --no-verify` 或 `git push --no-verify` ——但这会跳过 lint / 测试钩子，请谨慎使用。
+- 不要用 `--no-verify` 绕过 Husky 钩子；钩子失败时修复钩子或本地环境。
 
 - 开发环境建议：
   - 保持 `pnpm install` 后的钩子依赖（`husky`, `lint-staged`, `commitlint`）可用。
   - 如果你在 Windows 上开发，建议设置 `git config --global core.autocrlf true`（如习惯 CRLF），并遵循仓库的 `.gitattributes`。
-
-如需我为你的本地环境执行 EOL 规范化或帮你修改本地钩子脚本以兼容 Windows，我可以代劳。

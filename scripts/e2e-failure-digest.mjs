@@ -20,9 +20,8 @@
  *
  * Unit-test results (--test-results <dir> with vitest JSON files named
  * test-results-{root,engine,api}-<shard>.json) join the same digest: their
- * failures are listed in their own section. Jest and vitest both emit the
- * same JSON shape (testResults -> assertionResults), so one parser covers
- * both runners.
+ * failures are listed in their own section. The parser reads vitest's JSON
+ * reporter shape (testResults -> assertionResults).
  *
  * With --ledger (push-to-main only) the script also maintains the rolling
  * flake-ledger issue: e2e flaky/failure entries plus unit failures,

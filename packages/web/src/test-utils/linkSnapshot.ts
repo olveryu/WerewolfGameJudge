@@ -87,7 +87,7 @@ export type FakeDispatch<TState extends BaseGameState<string>, TCommand extends 
 
 /**
  * In-memory RoomLink whose snapshot can be replaced mid-test; replacing notifies subscribers the
- * way the production link does. `dispatch` is a jest mock the test scripts per scenario.
+ * way the production link does. `dispatch` is a `vi.fn()` mock the test scripts per scenario.
  */
 export interface FakeRoomLink<
   TState extends BaseGameState<string>,
