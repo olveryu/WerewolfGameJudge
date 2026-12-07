@@ -4,7 +4,7 @@
 
 **不用法官的线下聚会游戏平台**
 
-7 个游戏 · 一间房 · 一个 4 位房间码，全桌一起玩
+10 个游戏 · 一间房 · 一个 4 位房间码，全桌一起玩
 
 [![Live](https://img.shields.io/badge/▶_立即玩-werewolfgamer.com-blue?style=for-the-badge)](https://werewolfgamer.com)
 [![CI](https://github.com/olveryu/WerewolfGameJudge/actions/workflows/ci.yml/badge.svg)](https://github.com/olveryu/WerewolfGameJudge/actions/workflows/ci.yml)
@@ -13,7 +13,7 @@
 
 [English](./README.en.md) · [隐私说明](PRIVACY.md) · [更新日志](CHANGELOG.md)
 
-<img src="assets/readme/hero-werewolf.jpg" alt="狼人杀主视觉：月夜下的狼人" width="820">
+<img src="packages/web/src/assets/game-art/werewolf.webp" alt="狼人杀主视觉：月夜下的狼人" width="820">
 
 </div>
 
@@ -34,45 +34,69 @@
 <table>
   <tr>
     <td width="50%">
-      <img src="assets/readme/game-werewolf.jpg" alt="狼人杀主视觉" width="100%">
+      <img src="packages/web/src/assets/game-art/werewolf.webp" alt="狼人杀主视觉" width="100%">
       <br><b>🐺 狼人杀</b> · 按板子定（预设 12 人）
       <br>首夜全自动法官：身份确认、技能行动、天亮结算全程语音引导，白天发言投票由玩家自行进行
     </td>
     <td width="50%">
-      <img src="assets/readme/game-avalon.jpg" alt="阿瓦隆主视觉" width="100%">
+      <img src="packages/web/src/assets/game-art/avalon.webp" alt="阿瓦隆主视觉" width="100%">
       <br><b>🏰 阿瓦隆</b> · 5–10 人
       <br>好坏两阵营轮流组队出任务：好人先赢下 3 个任务获胜，坏人靠破坏任务、连续否决或终局刺杀梅林翻盘
     </td>
   </tr>
   <tr>
     <td>
-      <img src="assets/readme/game-fibking.jpg" alt="瞎掰王主视觉" width="100%">
+      <img src="packages/web/src/assets/game-art/fibking.webp" alt="瞎掰王主视觉" width="100%">
       <br><b>🤥 瞎掰王</b> · 4–20 人
       <br>每轮一个冷门词：老实人知道真实释义，瞎掰王现场编，大聪明听完所有人的描述后，由房主代其逐个点选座位辨真假
     </td>
     <td>
-      <img src="assets/readme/game-undercover.jpg" alt="谁是卧底主视觉" width="100%">
+      <img src="packages/web/src/assets/game-art/undercover.webp" alt="谁是卧底主视觉" width="100%">
       <br><b>🕵️ 谁是卧底</b> · 4–12 人（白板需 6 人起）
       <br>多数人拿到同一个词，卧底拿一个相关但不同的词、白板没词；线下描述讨论，房主揭示出局者，系统自动判定胜负
     </td>
   </tr>
   <tr>
     <td>
-      <img src="assets/readme/game-pictionary.jpg" alt="你画我猜接龙主视觉" width="100%">
+      <img src="packages/web/src/assets/game-art/pictionary.webp" alt="你画我猜接龙主视觉" width="100%">
       <br><b>🎨 你画我猜接龙</b> · 4–20 人
       <br>每人写题后在「看文字作画」和「看画猜词」之间交替接龙，最后逐条回放整本画册
     </td>
     <td>
-      <img src="assets/readme/game-drawguess.jpg" alt="经典你画我猜主视觉" width="100%">
-      <br><b>✏️ 经典你画我猜</b> · 4–12 人
-      <br>轮流一人作画、其余人在聊天里打字猜词，猜中按速度计分，画手按猜中人数得分，每人画 2 轮后按总分排名
+      <img src="packages/web/src/assets/game-art/drawguess.webp" alt="经典你画我猜主视觉" width="100%">
+      <br><b>✏️ 经典你画我猜</b> · 4–20 人
+      <br>轮流一人作画、其余人在聊天里打字猜词，猜中按速度计分；画手按首个猜中者得分与后续猜中人数得分，全员猜中则画手本轮 0 分；每人画 2 轮后按总分排名
     </td>
   </tr>
   <tr>
     <td>
-      <img src="assets/readme/game-storyrelay.jpg" alt="轮流讲故事主视觉" width="100%">
+      <img src="packages/web/src/assets/game-art/storyrelay.webp" alt="轮流讲故事主视觉" width="100%">
       <br><b>📖 轮流讲故事</b> · 4–20 人
       <br>每人开一篇故事，后续每棒只能看到上一段续写，全部写完后逐篇揭晓全文；没有胜负，纯看一桌人能编多离谱
+    </td>
+    <td>
+      <img src="packages/web/src/assets/game-art/spotmatch.webp" alt="一眼成对主视觉" width="100%">
+      <br><b>👀 一眼成对</b> · 2–20 人
+      <br>所有人同时找手牌与桌面公共牌的唯一共同图案，点中即出牌；先出完手牌者获胜，其余按剩余张数排名
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <img src="packages/web/src/assets/game-art/secrethitler.webp" alt="秘密希特勒主视觉" width="100%">
+      <br><b>🗳️ 秘密希特勒</b> · 5–10 人
+      <br>自由派与法西斯两阵营选举政府、秘密施行政策：自由派施行五项自由派政策或处决希特勒获胜；法西斯施行六项法西斯政策，或在法西斯政策达到三项后让希特勒当选总理获胜
+    </td>
+    <td>
+      <img src="packages/web/src/assets/game-art/decrypto.webp" alt="解码战主视觉" width="100%">
+      <br><b>🔐 解码战</b> · 4–8 人
+      <br>两队各有四个秘密词，出题人用三条线索传递三位密码；队友破解本队密码，同时尝试拦截对手。累计拦截两次获胜，累计误解两次落败
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <img src="packages/web/src/assets/game-art/toolbox.webp" alt="聚会工具主视觉" width="100%">
+      <br><b>🎲 聚会工具</b> · 无需入座
+      <br>摇骰子、看身份，聚会道具随手用；不计战绩与奖励
     </td>
     <td>
       <br><b>…以及同一间房</b>
@@ -88,7 +112,7 @@
 <table>
   <tr>
     <td align="center"><img src="assets/readme/ui-home.jpg" width="160" alt="首页"><br><sub>首页 · 创建 / 进入房间</sub></td>
-    <td align="center"><img src="assets/readme/ui-games.jpg" width="160" alt="游戏库"><br><sub>游戏库 · 7 款游戏</sub></td>
+    <td align="center"><img src="assets/readme/ui-games.jpg" width="160" alt="游戏库"><br><sub>游戏库 · 10 款游戏</sub></td>
     <td align="center"><img src="assets/readme/ui-werewolf-guide.jpg" width="160" alt="狼人杀图鉴"><br><sub>狼人杀图鉴 · 50 角色 / 28 板子</sub></td>
     <td align="center"><img src="assets/readme/ui-room.jpg" width="160" alt="房间大厅"><br><sub>房间大厅 · 入座等开局</sub></td>
     <td align="center"><img src="assets/readme/ui-gacha.jpg" width="160" alt="卡包"><br><sub>卡包 · 开包解锁装扮</sub></td>
@@ -115,7 +139,7 @@
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 📱 **多设备实时同步**      | 4 位房间码加入，WebSocket 实时推送游戏状态，操作秒级同步                                                                                                               |
 | 🔌 **断线自动恢复**        | 游戏状态持久化在 Cloudflare Durable Objects（边缘 SQLite），重连自动恢复到最新状态                                                                                     |
-| 🎰 **卡包收集 · 等级成长** | 每局得 XP 与 1 个卡包，每包 5 张，收集头像、头像框、座位装饰、名字样式、宠物、座位动画共 **1046 件**，5 级稀有度（Common → Mythic），每包至少 1 张稀有以上；等级无上限 |
+| 🎰 **卡包收集 · 等级成长** | 每局得 XP 与 1 个卡包，每包 5 张，收集头像、头像框、座位装饰、名字样式、宠物、座位动画共 **1094 件**，5 级稀有度（Common → Mythic），每包至少 1 张稀有以上；等级无上限 |
 | 🌐 **跨平台**              | 手机浏览器 · 微信小程序（web-view），同一间房                                                                                                                          |
 
 ---
@@ -125,7 +149,7 @@
 - 🔊 **首夜全自动语音**：身份确认、技能行动、天亮公告全程播报，房主也能闭眼参与；配 BGM 与音效
 - 🎭 **50 种角色 · 28 套预设板子**：神职、特殊狼人、第三方一应俱全，预设均为 12 人局，另支持自定义板子——[预设板子参考](docs/PRESET_BOARDS.md)
 - 🤖 **AI 规则助手**：点角色卡上的 AI 气泡，随时问技能细节与策略（Gemini 3.5 Flash Lite，Worker 代理）
-- ☀️ 白天发言、投票、放逐由玩家同桌进行——App 只管首夜，那是狼人杀最需要法官的部分
+- ☀️ 白天发言、投票、放逐由玩家同桌进行——App 管首夜、天亮与警长竞选，这是狼人杀最需要法官的部分
 
 ---
 
@@ -187,7 +211,7 @@ Worker 默认使用 `127.0.0.1:8787`，被占用时由系统分配可用端口�
 完整索引见 [docs/README.md](docs/README.md)。常用入口：
 
 - [多游戏平台设计](docs/multigame-platform-design.md) · [房间壳契约](docs/room-shell-contract.md) · [部署指南](docs/DEPLOYMENT.md)
-- 各游戏设计：[阿瓦隆](docs/avalon-game-design.md) · [瞎掰王供词](docs/fibking-word-supply.md) · [谁是卧底](docs/undercover-game-design.md) · [你画我猜接龙](docs/pictionary-game-design.md) · [经典你画我猜](docs/drawguess-game-design.md) · [轮流讲故事](docs/story-relay-game-design.md)
+- 各游戏设计：[阿瓦隆](docs/avalon-game-design.md) · [瞎掰王供词](docs/fibking-word-supply.md) · [谁是卧底](docs/undercover-game-design.md) · [你画我猜接龙](docs/pictionary-game-design.md) · [经典你画我猜](docs/drawguess-game-design.md) · [轮流讲故事](docs/story-relay-game-design.md) · [一眼成对](docs/spotmatch-game-design.md) · [秘密希特勒](docs/secrethitler-game-design.md) · [解码战](docs/decrypto-game-design.md) · [聚会工具](docs/tabletop-toolbox-proposal.md)
 - AI 编码助手配置：[AGENTS.md](AGENTS.md) · [docs/agent-config.md](docs/agent-config.md)
 
 ---
@@ -204,7 +228,7 @@ Worker 默认使用 `127.0.0.1:8787`，被占用时由系统分配可用端口�
 <details>
 <summary><b>每个游戏都自动主持吗？</b></summary>
 
-是的。7 个游戏都由服务端主持阶段推进、判定与结算，共用同一套房间与断线恢复；需要同桌口头进行的环节（卧底的描述、狼人杀的白天发言）由玩家线下进行，App 给出阶段提示。
+是的。10 个游戏都由服务端主持阶段推进、判定与结算，共用同一套房间与断线恢复；需要同桌口头进行的环节（卧底的描述、狼人杀的白天发言）由玩家线下进行，App 给出阶段提示。
 
 </details>
 
