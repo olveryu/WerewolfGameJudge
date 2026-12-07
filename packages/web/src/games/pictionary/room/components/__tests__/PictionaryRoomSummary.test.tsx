@@ -12,7 +12,6 @@ describe('PictionaryRoomSummary', () => {
     const user = userEvent.setup();
     render(
       <PictionaryRoomSummary
-        guide={{ onPress: vi.fn(), label: '查看你画我猜接龙玩法' }}
         config={{
           ...DEFAULT_PICTIONARY_CONFIG,
           numberOfPlayers: 8,
@@ -41,7 +40,6 @@ describe('PictionaryRoomSummary', () => {
   it('labels an unlimited gallery as manual paging', () => {
     render(
       <PictionaryRoomSummary
-        guide={{ onPress: vi.fn(), label: '查看你画我猜接龙玩法' }}
         config={{
           ...DEFAULT_PICTIONARY_CONFIG,
           galleryItemDurationSeconds: null,
