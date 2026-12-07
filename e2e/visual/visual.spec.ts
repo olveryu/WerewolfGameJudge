@@ -23,7 +23,7 @@ import { ConfigPage } from '../pages/ConfigPage';
 import { FibRoomPage } from '../pages/FibRoomPage';
 import { HomePage } from '../pages/HomePage';
 import { RoomPage } from '../pages/RoomPage';
-import { expectAvatarShapes } from './avatarShapeProbe';
+import { expectAvatarArtDecoded, expectAvatarShapes } from './avatarShapeProbe';
 import {
   avalonAssassinFixture,
   avalonEndedFixture,
@@ -62,14 +62,16 @@ import {
  * change updates its baselines in the same pull request
  * (`pnpm run e2e:visual:update`).
  *
- * Anything drawn from random data is hidden: avatars (seeded by a random
- * anonymous user id) and toasts by the screenshot stylesheet, the room title
- * (random room code) and the settings email (a per-run address) by a mask.
- * Screens whose content is random in a real game (dealt roles, words, draws)
- * are drawn from fixed fixtures instead: the gacha result on its bench page,
- * room screens from engine-built states served over the room socket
- * (`room-fixtures.ts`). Data released by time (werewolf camp statistics, shown
- * two hours after a game ends) is answered with a fixed HTTP response.
+ * Anything drawn from random data is stabilised: the wolf-paw fallback avatar's
+ * tint (seeded by the random anonymous user id, which room fixtures also bind to
+ * the host seat) is pinned and toasts are hidden by the screenshot stylesheet;
+ * the room title (random room code) and the settings email (a per-run address)
+ * are masked; every avatar is otherwise compared as drawn. Screens whose
+ * content is random in a real game (dealt roles, words, draws) are drawn from
+ * fixed fixtures instead: the gacha result on its bench page, room screens from
+ * engine-built states served over the room socket (`room-fixtures.ts`). Data
+ * released by time (werewolf camp statistics, shown two hours after a game
+ * ends) is answered with a fixed HTTP response.
  */
 
 /**
@@ -119,7 +121,7 @@ function randomRegions(page: Page): Locator[] {
   return [page.getByTestId(TESTIDS.roomHeaderTitle), page.getByTestId(TESTIDS.settingsEmail)];
 }
 
-/** Hides what varies run to run on app pages: avatars and transient toasts (see the file). */
+/** Stabilises what varies run to run on app pages: the fallback avatar's tint, toasts (see the file). */
 const APP_PAGE_SCREENSHOT_STYLE = path.join(__dirname, 'app-page-screenshot.css');
 
 /**
@@ -140,6 +142,7 @@ async function expectPage(
   { avatars = false, scrollDriven = false, frozen = false } = {},
 ): Promise<void> {
   await expectAvatarShapes(page, avatars);
+  await expectAvatarArtDecoded(page, avatars);
   await expect(page).toHaveScreenshot(`${name}.png`, {
     fullPage: true,
     mask: randomRegions(page),
@@ -252,7 +255,10 @@ test.describe('Visual — UI gallery', () => {
 
   for (const block of GALLERY_BLOCKS) {
     test(`gallery block ${block}`, async ({ page }) => {
-      if (block === 'avatar') await expectAvatarShapes(page, true);
+      if (block === 'avatar') {
+        await expectAvatarShapes(page, true);
+        await expectAvatarArtDecoded(page, true);
+      }
       await expect(page.getByTestId(TESTIDS.uiGalleryBlock(block))).toHaveScreenshot(
         `gallery-${block}.png`,
       );
@@ -342,7 +348,7 @@ test.describe('Visual — signed-out entry', () => {
     await expectPage(page, 'home-signed-out');
     await page.getByTestId(TESTIDS.homeEnterRoomButton).click();
     await expect(page.getByTestId(TESTIDS.loginDialog)).toHaveAccessibleName('登录');
-    await expectPage(page, 'login-dialog');
+    await expectPage(page, 'login-dialog', { avatars: true });
   });
 
   test('admin first screen', async ({ page }) => {
@@ -365,7 +371,7 @@ appTest.describe('Visual — signed-in pages', () => {
     const { page } = app;
     await expectPage(page, 'home', { avatars: true });
     await openJoinRoomDialog(page);
-    await expectPage(page, 'join-room-dialog');
+    await expectPage(page, 'join-room-dialog', { avatars: true });
     await page.getByTestId(TESTIDS.joinRoomCancelButton).click();
     await expect(page.getByTestId(TESTIDS.joinRoomDialog)).toBeHidden();
     await new HomePage(page).clickSettings();
@@ -428,7 +434,7 @@ appTest.describe('Visual — signed-in pages', () => {
     const room = await enterSessionRoom(page, 'avalon');
     await room.openSettings();
     await expect(page.getByTestId(TESTIDS.gameConfigSubmit('avalon'))).toHaveText('保存设置');
-    await expectPage(page, 'avalon-room-settings-dialog');
+    await expectPage(page, 'avalon-room-settings-dialog', { avatars: true });
   });
 
   appTest('game picker, werewolf board picker, config and 12-seat lobby', async ({ app }) => {
@@ -475,7 +481,7 @@ appTest.describe('Visual — signed-in pages', () => {
     await boardPicker.waitForReady();
     await expect(page.getByTestId(TESTIDS.panelSubpageBack)).toBeFocused();
     await movePointerOffSheet(page);
-    await expectPage(page, 'werewolf-room-settings-board-picker');
+    await expectPage(page, 'werewolf-room-settings-board-picker', { avatars: true });
   });
 
   // A pushed step's own tabs sit in its tab row under its title, outside the scrolling body.
@@ -492,7 +498,7 @@ appTest.describe('Visual — signed-in pages', () => {
     await expect(page.getByTestId(TESTIDS.panelSubpageBack)).toBeFocused();
     await expect(page.getByTestId(TESTIDS.gameConfigSubmit('toolbox-identity'))).toHaveText('完成');
     await movePointerOffSheet(page);
-    await expectPage(page, 'toolbox-room-settings-identity-setup');
+    await expectPage(page, 'toolbox-room-settings-identity-setup', { avatars: true });
   });
 
   // A draft written deep in a half-screen panel holds its close like a form's: 放弃修改？
@@ -506,7 +512,7 @@ appTest.describe('Visual — signed-in pages', () => {
     const alert = page.getByTestId(TESTIDS.alertModal);
     await expect(alert.getByTestId(TESTIDS.alertTitle)).toHaveText('放弃修改？');
     await movePointerOffSheet(page);
-    await expectPage(page, 'home-feedback-discard-confirm');
+    await expectPage(page, 'home-feedback-discard-confirm', { avatars: true });
   });
 });
 
@@ -586,6 +592,7 @@ test.describe('Visual — fixed-data screens', () => {
     await suppressVersionAnnouncement(page);
     await gotoWithRetry(page, '/__bench/gacha-result');
     await expect(page.getByTestId(TESTIDS.gachaResultBenchRoot)).toBeAttached();
+    await expectAvatarArtDecoded(page, true);
     await expect(page).toHaveScreenshot('gacha-five-pack.png');
   });
 });
@@ -706,7 +713,7 @@ appTest.describe('Visual — fixed-state rooms', () => {
     await expectPage(app.page, 'avalon-ended', { avatars: true });
     await room.clickRoomAction(TESTIDS.roomReviewOpenButton);
     await expect(app.page.getByTestId(TESTIDS.roomReviewDialog)).toContainText('坏人获胜');
-    await expectPage(app.page, 'avalon-review');
+    await expectPage(app.page, 'avalon-review', { avatars: true });
   });
 
   appTest('avalon early strike, picking', async ({ app }) => {
@@ -751,7 +758,7 @@ appTest.describe('Visual — fixed-state rooms', () => {
 
   appTest('drawguess answering', async ({ app }) => {
     await enterFixtureRoom(app.page, 'drawguess', drawGuessAnsweringFixture());
-    await expectPage(app.page, 'drawguess-answering');
+    await expectPage(app.page, 'drawguess-answering', { avatars: true });
   });
 });
 

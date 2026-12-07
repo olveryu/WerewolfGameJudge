@@ -14,8 +14,9 @@ import { expect, type Page } from '@playwright/test';
  * An avatar inside a seat entrance is measured once the entrance rests (identity transform, no
  * wipe, full opacity); mid-motion frames are the scene's, not the shape's.
  *
- * Avatars are hidden in app-page screenshots (random ids), but the probe reads computed geometry,
- * which hiding by `visibility` leaves in place.
+ * App-page screenshots show every avatar; only the fallback's id-seeded tint is pinned
+ * (app-page-screenshot.css). Avatars are captured once their artwork (image avatars and the
+ * fallback's mask image) has decoded (`expectAvatarArtDecoded`).
  */
 
 /** Sub-pixel rounding allowed between the expected and the rendered geometry, in CSS pixels. */
@@ -183,4 +184,101 @@ export async function expectAvatarShapes(page: Page, expectAvatars: boolean): Pr
       [],
     );
   }).toPass({ timeout: AVATAR_SETTLE_TIMEOUT_MS });
+}
+
+/** Avatar artwork that did not decode: failed or refused request, or undecodable file. */
+interface BrokenAvatarArt {
+  readonly src: string;
+  readonly error: string;
+}
+
+/**
+ * Waits until every avatar's artwork has loaded and decoded, so the screenshot compares the
+ * artwork rather than a half-loaded frame; fails, naming the source and the error, for art that
+ * finished loading without drawing or did not load within the settle timeout. Two kinds of art
+ * load on their own request: image avatars (portraits, uploads; `img.avatar`, eager with
+ * `decoding="async"`) and the wolf-paw fallback's mask image (`.avatar-fallback-mark`, a separate
+ * asset drawn through `mask-image`, which paints nothing until it arrives). The screenshot's own
+ * stability check cannot tell still-missing art from a blank frame. `expectAvatars`, as in
+ * `expectAvatarShapes`, first waits for the page to show at least one avatar, so the wait cannot
+ * pass on a page whose avatars have not mounted yet. Two waits, each up to the settle timeout:
+ * avatars mounted, then every artwork decoded.
+ */
+export async function expectAvatarArtDecoded(page: Page, expectAvatars: boolean): Promise<void> {
+  if (expectAvatars) {
+    await expect
+      .poll(() => page.evaluate(() => document.querySelectorAll('.avatar').length), {
+        message: 'avatars mounted on the page',
+        timeout: AVATAR_SETTLE_TIMEOUT_MS,
+      })
+      .toBeGreaterThan(0);
+  }
+  // The page starts every decode and keeps the sources still pending; Node polls them. Polling
+  // runs on Node's clock, so specs that freeze the page clock (`page.clock.install` + `pauseAt`,
+  // e.g. the drawguess countdown) cannot stall the time limit, and a timeout reports the last
+  // pending urls. `decode()` also waits for an image that is still loading.
+  const art = await page.evaluateHandle(() => {
+    const maskUrls = new Set<string>();
+    for (const mark of document.querySelectorAll('.avatar-fallback-mark')) {
+      const value = getComputedStyle(mark).maskImage;
+      const match = /url\("?(.*?)"?\)/.exec(value);
+      if (match === null || match[1] === undefined) {
+        throw new Error(`wolf-paw mark has no mask image (computed "${value}")`);
+      }
+      maskUrls.add(match[1]);
+    }
+    const sources = [
+      ...[...document.querySelectorAll<HTMLImageElement>('img.avatar')].map((image) => ({
+        src: image.src,
+        image,
+      })),
+      ...[...maskUrls].map((src) => {
+        // A separate Image proves the mask asset loads and decodes under CORS, as CSS fetches it;
+        // it does not prove the element has painted the mask. A mask that decodes here but is not
+        // painted yet shows up as a screenshot mismatch, never as a false pass.
+        const image = new Image();
+        image.crossOrigin = 'anonymous';
+        image.src = src;
+        return { src, image };
+      }),
+    ];
+    // Keyed by entry, not src: two avatars may share a source and must each be awaited.
+    const pending = new Set(sources);
+    const broken: BrokenAvatarArt[] = [];
+    for (const entry of sources) {
+      entry.image.decode().then(
+        () => pending.delete(entry),
+        (error: unknown) => {
+          broken.push({ src: entry.src, error: String(error) });
+          pending.delete(entry);
+        },
+      );
+    }
+    return { pending, broken };
+  });
+  try {
+    await expect
+      .poll(
+        async () => {
+          const state = await art.evaluate(({ pending, broken }) => ({
+            pending: [...pending].map(({ src }) => src),
+            broken: [...broken],
+          }));
+          // Broken art fails at once, even while other art is still decoding: Playwright 1.65
+          // awaits the poll callback outside its retry try/catch (matchers/expect.js
+          // `invokePollMatcher`), so an error thrown here ends the poll. This is implementation
+          // behaviour, not a documented contract; if a later release retried such errors, broken
+          // art would still fail, only at the settle timeout instead of at once.
+          expect(state.broken, 'avatar artwork that did not decode').toEqual([]);
+          return state.pending;
+        },
+        {
+          message: `avatar artwork still decoding after ${AVATAR_SETTLE_TIMEOUT_MS} ms`,
+          timeout: AVATAR_SETTLE_TIMEOUT_MS,
+        },
+      )
+      .toEqual([]);
+  } finally {
+    await art.dispose();
+  }
 }
