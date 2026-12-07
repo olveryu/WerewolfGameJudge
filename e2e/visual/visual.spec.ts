@@ -981,8 +981,8 @@ appTest.describe('Visual — rules, foldable width', () => {
 /**
  * Rules at 390px (shared GameRules): a room's rules dialog (werewolf opens on 本局, then the
  * four-stage loop of 快速上手, also at 360px; avalon), a long rules page in both tabs, the
- * toolbox's one page. A room's rules open as a half-screen sheet (docs/DESIGN.md「浮层」), so the
- * loop is scrolled into its body before the shot.
+ * toolbox's one page. A room's rules open as a half-screen sheet (docs/DESIGN.md「浮层」): avalon's
+ * is also shot as it opens, its first screen; the other shots scroll the loop into the sheet's body.
  */
 appTest.describe('Visual — rules', () => {
   appTest('werewolf room rules, 本局 and 快速上手', async ({ app }) => {
@@ -1014,6 +1014,8 @@ appTest.describe('Visual — rules', () => {
       'aria-selected',
       'true',
     );
+    // What a player sees first: the sheet as it opens on 快速上手, nothing scrolled.
+    await expectPage(page, 'avalon-room-rules-first-screen');
     await page.getByTestId(TESTIDS.gameRulesFlow).scrollIntoViewIfNeeded();
     await expectPage(page, 'avalon-room-rules');
   });
