@@ -1,18 +1,22 @@
 /**
- * The shared test teardown settles what unmounting deferred: an open dialog's focus trap returns
- * focus in a timer that reads `document`, and that timer must run before the environment that owns
- * `document` can be torn down.
+ * The shared test teardown (`setup.ts`) settles what unmounting deferred: an open overlay's focus
+ * trap returns focus in a timer that reads `document`, and that timer must run before the
+ * environment that owns `document` can be torn down.
  */
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
+import { onTestFinished } from 'vitest';
 
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { InfoSheet } from '@/components/InfoSheet';
 
 import { settleUnmountedWork } from '../settleUnmountedWork';
 
-/** Runs `unmount` and returns a flag per timer it scheduled, set when that timer's callback runs. */
-function recordTimersScheduledBy(unmount: () => void): boolean[] {
+/**
+ * Tracks every timer scheduled from now until the test is finished, after every `afterEach` hook
+ * has run, and then requires that each one has run.
+ */
+function requireTimersRunByTeardown(): void {
   const ran: boolean[] = [];
   const realSetTimeout = globalThis.setTimeout;
   const tracking = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((
@@ -25,47 +29,49 @@ function recordTimersScheduledBy(unmount: () => void): boolean[] {
       callback();
     }, ms);
   }) as typeof setTimeout);
-  unmount();
-  tracking.mockRestore();
-  return ran;
-}
-
-describe('settleUnmountedWork', () => {
-  const OVERLAYS: ReadonlyArray<readonly [string, ReactElement]> = [
-    [
-      'a decision card',
-      <DecisionDialog
-        key="decision"
-        open
-        onClose={vi.fn()}
-        title="详情"
-        actions={{ kind: 'auto', reason: 'Closed by the test.' }}
-      >
-        <button type="button">正文</button>
-      </DecisionDialog>,
-    ],
-    [
-      'a bottom sheet',
-      <InfoSheet key="sheet" open title="详情" onClose={vi.fn()}>
-        <button type="button">正文</button>
-      </InfoSheet>,
-    ],
-  ];
-
-  it.each(OVERLAYS)('runs the focus return %s queues on unmount', async (_name, overlay) => {
-    render(overlay);
-    const dialog = screen.getByRole('dialog', { name: '详情' });
-    // The trap is active once it has moved focus into the overlay.
-    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
-
-    const ran = recordTimersScheduledBy(cleanup);
+  onTestFinished(() => {
+    tracking.mockRestore();
     expect(ran.length).toBeGreaterThan(0);
-    expect(ran.every(Boolean)).toBe(false);
-
-    await settleUnmountedWork();
     expect(ran.every(Boolean)).toBe(true);
   });
+}
 
+const OVERLAYS: ReadonlyArray<readonly [string, ReactElement]> = [
+  [
+    'a decision card',
+    <DecisionDialog
+      key="decision"
+      open
+      onClose={vi.fn()}
+      title="详情"
+      actions={{ kind: 'auto', reason: 'Closed by the test.' }}
+    >
+      <button type="button">正文</button>
+    </DecisionDialog>,
+  ],
+  [
+    'a bottom sheet',
+    <InfoSheet key="sheet" open title="详情" onClose={vi.fn()}>
+      <button type="button">正文</button>
+    </InfoSheet>,
+  ],
+];
+
+describe('shared test teardown', () => {
+  it.each(OVERLAYS)(
+    'runs the focus return %s queues when it is unmounted',
+    async (_name, overlay) => {
+      render(overlay);
+      const dialog = screen.getByRole('dialog', { name: '详情' });
+      // The trap is active once it has moved focus into the overlay.
+      await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+      // The overlay is still open: the shared `afterEach` unmounts it.
+      requireTimersRunByTeardown();
+    },
+  );
+});
+
+describe('settleUnmountedWork', () => {
   it('settles while a test still has fake timers installed', async () => {
     vi.useFakeTimers();
     try {
