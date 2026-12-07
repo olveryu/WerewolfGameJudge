@@ -51,7 +51,7 @@ const noElementOnServer = () => null;
 /**
  * A form's save state: what decides whether closing it first asks to discard the edits. Any panel
  * page can carry one, whatever its height (docs/DESIGN.md「浮层」): a form in a panel that opens at
- * half the screen (the feedback in「公告与反馈」) asks the same way as a full-height one.
+ * three quarters of the screen (the feedback in「公告与反馈」) asks the same way as a full-height one.
  */
 export interface UnsavedChanges {
   readonly isDirty: boolean;

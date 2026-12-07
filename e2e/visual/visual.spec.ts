@@ -544,7 +544,7 @@ appTest.describe('Visual — signed-in pages', () => {
     await expectPage(page, 'toolbox-room-settings-identity-setup', { avatars: true });
   });
 
-  // A draft written deep in a half-screen panel holds its close like a form's: 放弃修改？
+  // A draft written deep in a partly open panel holds its close like a form's: 放弃修改？
   appTest('home feedback draft asks before the panel closes', async ({ app }) => {
     const { page } = app;
     await page.getByTestId(TESTIDS.homeAnnouncementButton).click();
@@ -892,7 +892,7 @@ appTest.describe('Visual — folds at their call sites', () => {
     await expectPage(page, 'avalon-record-rejected-folded', { avatars: true });
     await head.click();
     await expect.poll(() => isFoldOpen(head)).toBe(true);
-    // The record is a half-screen sheet: bring the opened fold (its details element) into its body.
+    // The record is a partly open sheet: bring the opened fold (its details element) into its body.
     await head.evaluate((summary) => {
       const fold = summary.parentElement;
       if (fold === null) throw new Error('[FAIL-FAST] The proposal fold has no details element');
@@ -1003,7 +1003,7 @@ async function expectWerewolfRulesQuickstart(page: Page, name: string): Promise<
 /**
  * The rules loop's narrowest cell (GameRules.tsx FLOW_PHRASE_MAX_EM): the room's rules sheet at a
  * 360px viewport, where four-character note phrases stay whole. The page opens at that width:
- * a resized open sheet moves to its new half-screen point through a transform transition
+ * a resized open sheet moves to its new resting point through a transform transition
  * (AppDialog.css), and a scroll into view measured during it lands at a different offset.
  */
 appTest.describe('Visual — rules, narrowest cell', () => {
@@ -1019,7 +1019,7 @@ appTest.describe('Visual — rules, narrowest cell', () => {
 /**
  * Rules at 390px (shared GameRules): a room's rules dialog (werewolf opens on 本局, then the
  * four-stage loop of 快速上手; avalon), a long rules page in both tabs, the
- * toolbox's one page. A room's rules open as a half-screen sheet (docs/DESIGN.md「浮层」): avalon's
+ * toolbox's one page. A room's rules open as a partly open sheet (docs/DESIGN.md「浮层」): avalon's
  * is also shot as it opens, its first screen; the other shots scroll the loop into the sheet's body.
  */
 appTest.describe('Visual — rules', () => {
