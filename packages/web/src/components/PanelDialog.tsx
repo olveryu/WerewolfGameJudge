@@ -1,7 +1,6 @@
 import './PanelDialog.css';
 
 import {
-  type ComponentProps,
   type ReactNode,
   use,
   useEffect,
@@ -20,7 +19,7 @@ import {
   type SheetLayout,
 } from '@/components/BottomSheet';
 import { IconButton } from '@/components/IconButton';
-import { TabList } from '@/components/Tabs';
+import { TabList, type TabListContent, type TabListLook } from '@/components/Tabs';
 import { TESTIDS } from '@/testids';
 import { CANCEL_KEY, showAlert } from '@/utils/alert';
 import { log } from '@/utils/logger';
@@ -292,7 +291,7 @@ function useSubpageFocusReturn(stack: readonly StackedSubpage[]) {
   }, [stack]);
 }
 
-type PanelTabBarProps = Omit<ComponentProps<typeof TabList>, 'scope'>;
+type PanelTabBarProps = TabListLook & TabListContent;
 
 /**
  * The tab bar of a panel page's own tabs (the tabs that split the whole page content: the update

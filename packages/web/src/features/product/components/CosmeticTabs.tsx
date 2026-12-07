@@ -3,8 +3,10 @@ import './CosmeticTabs.css';
 import type { Rarity } from '@game-judge/game-engine/product/rewards';
 
 import { Chip } from '@/components/Chip';
+import { INLINE_SCROLLER_CLASS } from '@/components/inlineScroller';
 import { TabList } from '@/components/Tabs';
 import { RARITY_ORDER, RARITY_VISUAL } from '@/config/rarityVisual';
+import { TESTIDS } from '@/testids';
 
 /** A cosmetic category of the appearance and unlocks pages. */
 export type CosmeticTab = 'avatar' | 'frame' | 'flair' | 'nameStyle' | 'effect' | 'seatAnimation';
@@ -52,7 +54,12 @@ export function RarityFilterBar({
   readonly onChange: (filter: RarityFilter) => void;
 }) {
   return (
-    <div className="rarity-filters" role="group" aria-label="稀有度筛选">
+    <div
+      className={`rarity-filters ${INLINE_SCROLLER_CLASS}`}
+      role="group"
+      aria-label="稀有度筛选"
+      data-testid={TESTIDS.rarityFilters}
+    >
       {RARITY_FILTERS.map((filter) => (
         <Chip
           key={filter.key}

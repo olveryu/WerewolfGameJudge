@@ -64,12 +64,8 @@
   height: var(--size-icon-sm);
 }
 
-/* Scroll: the tabs share the row when they fit and keep their width (scrolling sideways) when not. */
-.tab-list[data-layout='scroll'] {
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
+/* Scroll: the tabs share the row when they fit and keep their width (scrolling sideways, the list
+   is an `inline-scroller`) when not. */
 .tab-list[data-layout='scroll'] .tab {
   flex: 1 0 auto;
   max-width: var(--size-tab-max-width);
