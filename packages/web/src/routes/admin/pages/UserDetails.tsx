@@ -58,14 +58,17 @@ export function UserDetails({
   return (
     <KeyGroupProvider group={keys}>
       <PanelDialog
+        height="expandable"
+        unsavedChanges={{
+          isDirty: model.hasUnsavedGrant,
+          // Leaving mid-grant would drop its outcome; copying the id leaves it closable.
+          isSubmitting: keys.holds(GRANT_HOLD),
+        }}
         open={open}
         onExitComplete={onExitComplete}
         presentation="side"
         title={user.displayName ?? '匿名用户'}
-        dismissOnEscape
         onClose={onClose}
-        // Leaving mid-grant would drop its outcome; the page's other reads leave it closable.
-        heldBy={GRANT_HOLD}
         footer={null}
       >
         <header className="admin-detail-head">

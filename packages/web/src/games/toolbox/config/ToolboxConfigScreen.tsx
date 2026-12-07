@@ -30,7 +30,6 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { useAuthContext } from '@/contexts/AuthContext';
 import type { GameConfigDialog } from '@/features/room/config/createGameConfigScreen';
-import { confirmAction } from '@/features/room/confirm';
 import { useRoomConfigSubmission } from '@/features/room/controllers/useRoomConfigSubmission';
 import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
 import { createPublicRoomProfile } from '@/features/room/model/createSeatProfile';
@@ -309,25 +308,15 @@ function ToolboxConfigPage({
   );
   const footer = <div className="toolbox-config-footer">{actions}</div>;
   if (dialog !== undefined) {
-    const requestClose = () => {
-      if (isDirty)
-        confirmAction({
-          label: '放弃修改？',
-          body: '还没有保存此次修改。',
-          onConfirm: dialog.onClose,
-        });
-      else dialog.onClose();
-    };
     return (
       <KeyGroupProvider group={keys}>
         <PanelDialog
           open={dialog.open}
           title="房间设置"
-          onClose={requestClose}
-          // Leaving mid-save would drop the save's outcome: close key held, no Escape until it settles.
-          heldBy="any"
+          height="full"
+          unsavedChanges={{ isDirty, isSubmitting: keys.holds('any') }}
+          onClose={dialog.onClose}
           onExitComplete={dialog.onExitComplete}
-          dismissOnEscape
           footer={footer}
         >
           {body}

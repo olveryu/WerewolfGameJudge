@@ -32,8 +32,9 @@ export interface PickerSheetConfirm {
 }
 
 /**
- * Overlay class 2, a pick (docs/DESIGN.md「浮层」): choose one or several from a list, or filter.
- * The user can always leave without picking (backdrop, Escape, cancel).
+ * A pick (docs/DESIGN.md「浮层」): choose one or several from a list, or filter. On a phone it is
+ * a bottom sheet as tall as its content. The user can always leave without picking (backdrop,
+ * Escape, a drag down, cancel).
  */
 export function PickerSheet({
   open,
@@ -60,10 +61,13 @@ export function PickerSheet({
     <BottomSheet
       open={open}
       title={title}
-      onClose={onClose}
+      // Called without BottomSheet's `via`: a caller's function with an optional parameter
+      // must not receive it.
+      onClose={() => onClose()}
       onExitComplete={onExitComplete}
       header={header}
       testId={testId}
+      height="fit"
       footer={
         confirm === undefined ? undefined : (
           <footer className="picker-sheet-footer">

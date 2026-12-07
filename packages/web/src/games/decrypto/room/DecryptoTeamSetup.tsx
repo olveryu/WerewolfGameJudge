@@ -190,6 +190,9 @@ export function DecryptoTeamSetup({ screen }: { readonly screen: DecryptoRoomScr
   );
   return (
     <PanelDialog
+      presentation="centered"
+      height="full"
+      unsavedChanges={null}
       open
       title="确认分队与出题人"
       subtitle={screen.isHost ? '每队至少 2 人' : '每队至少 2 人，等待房主确认分队'}

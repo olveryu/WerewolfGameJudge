@@ -152,11 +152,12 @@ export function WerewolfNotepad({
     </div>
   ) : (
     <PanelDialog
+      height="full"
+      unsavedChanges={null}
       open={surface.open}
       title="笔记"
       onClose={surface.onClose}
       onExitComplete={surface.onExitComplete}
-      dismissOnEscape
       footer={actions}
     >
       {editor}

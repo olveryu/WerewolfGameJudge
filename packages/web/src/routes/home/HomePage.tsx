@@ -259,6 +259,7 @@ export function HomePage() {
                     fullWidth
                     submit={optionKey}
                     disabled={authLoading}
+                    data-testid={TESTIDS.homeCreateOption(option.gameType)}
                   >
                     <span className="home-card">
                       <option.Icon className="home-card-icon" aria-hidden />
@@ -322,6 +323,7 @@ export function HomePage() {
 
                 data-accent="primary"
                 onClick={openAnnouncement}
+                data-testid={TESTIDS.homeAnnouncementButton}
               >
                 <span className="home-card">
                   <IconMegaphoneOutline className="home-card-icon" aria-hidden />

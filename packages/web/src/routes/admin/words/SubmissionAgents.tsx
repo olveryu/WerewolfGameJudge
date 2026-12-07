@@ -23,7 +23,7 @@ import { DecisionDialog } from '@/components/DecisionDialog';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
-import { PanelDialog } from '@/components/PanelDialog';
+import { closeUnlessUnsaved, PanelDialog } from '@/components/PanelDialog';
 import { SegmentedChoice } from '@/components/Tabs';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
@@ -275,12 +275,16 @@ function AgentEditor({
   onSaved: () => void;
 }) {
   const formId = useId();
-  const [games, setGames] = useState<GameWordGame[]>(agent?.games ?? [...GAME_WORD_GAMES]);
-  const [days, setDays] = useState<30 | 90 | 365 | undefined>(agent === undefined ? 30 : undefined);
+  const [initialGames] = useState<readonly GameWordGame[]>(agent?.games ?? GAME_WORD_GAMES);
+  const [games, setGames] = useState<GameWordGame[]>([...initialGames]);
+  const initialDays = agent === undefined ? 30 : undefined;
+  const [days, setDays] = useState<30 | 90 | 365 | undefined>(initialDays);
   const [validationError, setValidationError] = useState('');
   // The form element as state (a callback ref): the submit callback reads its fields.
   const [form, setForm] = useState<HTMLFormElement | null>(null);
   const keys = useKeyGroup('Agent 授权表单');
+  const fieldDefaults = authorizationFieldDefaults(agent);
+  const [isFieldEdited, setIsFieldEdited] = useState(false);
   const save = useSubmissionCommand(async (input: WordSubmissionAgentUpdate) => {
     if (agent === undefined) {
       const issued = await wordSubmissionsApi.createAgent(
@@ -315,22 +319,35 @@ function AgentEditor({
       await save.mutateAsync(result.data);
     },
   };
+  const title = agent === undefined ? '新建 Agent 授权' : '修改 Agent 授权';
+  const unsavedChanges = {
+    isDirty:
+      isFieldEdited ||
+      days !== initialDays ||
+      games.length !== initialGames.length ||
+      games.some((game) => !initialGames.includes(game)),
+    // Leaving mid-save would drop its outcome (the shown credential).
+    isSubmitting: keys.holds('any'),
+  };
   return (
     <KeyGroupProvider group={keys}>
       <PanelDialog
         open={open}
         onExitComplete={onExitComplete}
-        title={agent === undefined ? '新建 Agent 授权' : '修改 Agent 授权'}
+        title={title}
         closeLabel="关闭授权表单"
-        dismissOnEscape
+        presentation="centered"
+        height="full"
+        unsavedChanges={unsavedChanges}
         onClose={onClose}
-        // Leaving mid-save would drop its outcome (the shown credential).
-        heldBy="any"
         footer={
           <div className="admin-panel-actions">
             {/* 取消 leaves the form: it waits with the panel while the save runs. */}
             <DraftFieldset legend="取消编辑授权参数">
-              <Button variant="secondary" onClick={onClose}>
+              <Button
+                variant="secondary"
+                onClick={() => closeUnlessUnsaved(title, unsavedChanges, onClose)}
+              >
                 取消
               </Button>
             </DraftFieldset>
@@ -348,10 +365,21 @@ function AgentEditor({
           id={formId}
           className="admin-submission-form"
           ref={setForm}
+          onInput={(event) => {
+            const data = new FormData(event.currentTarget);
+            setIsFieldEdited(
+              AUTHORIZATION_TEXT_FIELDS.some((name) => data.get(name) !== fieldDefaults[name]),
+            );
+          }}
           onSubmit={keys.form(saveKey).onSubmit}
         >
           <DraftFieldset legend="授权参数">
-            <AuthorizationFields agent={agent} games={games} onGamesChange={setGames} />
+            <AuthorizationFields
+              defaults={fieldDefaults}
+              minPendingQuota={Math.max(1, agent?.pending ?? 0)}
+              games={games}
+              onGamesChange={setGames}
+            />
             <fieldset>
               <legend>有效期</legend>
               <SegmentedChoice
@@ -384,12 +412,31 @@ function AgentEditor({
   );
 }
 
+/** The form's text fields, by `name`; compared with their defaults to tell an edited form. */
+const AUTHORIZATION_TEXT_FIELDS = ['name', 'description', 'dailyQuota', 'pendingQuota'] as const;
+
+type AuthorizationFieldDefaults = Record<(typeof AUTHORIZATION_TEXT_FIELDS)[number], string>;
+
+/** What the fields open with: the agent's values, or a new agent's. */
+function authorizationFieldDefaults(
+  agent: WordSubmissionAgent | undefined,
+): AuthorizationFieldDefaults {
+  return {
+    name: agent?.name ?? '',
+    description: agent?.description ?? '',
+    dailyQuota: String(agent?.dailyQuota ?? 100),
+    pendingQuota: String(agent?.pendingQuota ?? 200),
+  };
+}
+
 function AuthorizationFields({
-  agent,
+  defaults,
+  minPendingQuota,
   games,
   onGamesChange,
 }: {
-  agent?: WordSubmissionAgent;
+  defaults: AuthorizationFieldDefaults;
+  minPendingQuota: number;
   games: GameWordGame[];
   onGamesChange: (games: GameWordGame[]) => void;
 }) {
@@ -403,17 +450,12 @@ function AuthorizationFields({
           maxLength={80}
           autoComplete="off"
           placeholder="例如 Muse"
-          defaultValue={agent?.name ?? ''}
+          defaultValue={defaults.name}
         />
       </label>
       <label>
         用途说明
-        <TextArea
-          name="description"
-          maxLength={300}
-          rows={2}
-          defaultValue={agent?.description ?? ''}
-        />
+        <TextArea name="description" maxLength={300} rows={2} defaultValue={defaults.description} />
       </label>
       <fieldset>
         <legend>允许投稿的游戏</legend>
@@ -439,7 +481,7 @@ function AuthorizationFields({
           min={1}
           max={1000}
           step={1}
-          defaultValue={agent?.dailyQuota ?? 100}
+          defaultValue={defaults.dailyQuota}
           required
         />
       </label>
@@ -448,10 +490,10 @@ function AuthorizationFields({
         <TextField
           name="pendingQuota"
           type="number"
-          min={Math.max(1, agent?.pending ?? 0)}
+          min={minPendingQuota}
           max={1000}
           step={1}
-          defaultValue={agent?.pendingQuota ?? 200}
+          defaultValue={defaults.pendingQuota}
           required
         />
       </label>
@@ -532,11 +574,11 @@ function AgentDetails({
         open={open}
         onExitComplete={onExitComplete}
         presentation="side"
+        height="expandable"
+        // Leaving mid-request would drop its outcome (the error shown in place).
+        unsavedChanges={{ isDirty: false, isSubmitting: keys.holds('any') }}
         title={agent.name}
-        dismissOnEscape
         onClose={onClose}
-        // Leaving mid-request would drop its outcome.
-        heldBy="any"
         footer={
           <div className="admin-panel-actions">
             {agent.status !== 'revoked' && (

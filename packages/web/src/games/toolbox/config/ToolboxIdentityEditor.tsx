@@ -11,12 +11,11 @@ import {
 import { type ReactNode, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
-import { PanelDialog, PanelDialogTabBar } from '@/components/PanelDialog';
+import { closeUnlessUnsaved, PanelDialogTabBar, PanelOrSubpage } from '@/components/PanelDialog';
 import { Stepper } from '@/components/Stepper';
 import { TabPanel, Tabs } from '@/components/Tabs';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
-import { confirmAction } from '@/features/room/confirm';
 import { TESTIDS } from '@/testids';
 
 import {
@@ -279,7 +278,8 @@ function ToolboxIdentitySetupFooter({
 }
 
 /**
- * 「配置抽身份」弹窗：编辑副本，「完成」校验后交回设置页；取消或关闭时丢弃修改。
+ * 「配置抽身份」：编辑副本，「完成」校验后交回设置页；取消或关闭时丢弃修改（有改动先问）。
+ * 建房页上是一个面板；房间设置面板里是推入同一张抽屉的一步（`PanelOrSubpage`，面板不叠面板）。
  * 张数不足不阻止完成：入座人数在开始前仍会变化，开始按钮会按当时人数说明。
  */
 export function ToolboxIdentitySetupDialog({
@@ -305,24 +305,22 @@ export function ToolboxIdentitySetupDialog({
   readonly onClose: () => void;
 }) {
   const setup = useToolboxIdentitySetup(initial);
-  const requestClose = () => {
-    if (JSON.stringify(setup.draft) === JSON.stringify(createToolboxIdentityDraft(initial))) {
-      onClose();
-      return;
-    }
-    confirmAction({ label: '放弃修改？', body: '还没有保存此次修改。', onConfirm: onClose });
+  const unsavedChanges = {
+    isDirty: JSON.stringify(setup.draft) !== JSON.stringify(createToolboxIdentityDraft(initial)),
+    isSubmitting: false,
   };
   const done = () => {
     const identity = setup.validate(null);
     if (identity !== null) onDone(identity);
   };
   return (
-    <PanelDialog
+    <PanelOrSubpage
       open={open}
       onExitComplete={onExitComplete}
       title={title}
-      dismissOnEscape
-      onClose={requestClose}
+      height="full"
+      unsavedChanges={unsavedChanges}
+      onClose={onClose}
       footer={
         <ToolboxIdentitySetupFooter
           setup={setup}
@@ -334,7 +332,10 @@ export function ToolboxIdentitySetupDialog({
             <Button onClick={done} data-testid={TESTIDS.gameConfigSubmit('toolbox-identity')}>
               完成
             </Button>
-            <Button variant="secondary" onClick={requestClose}>
+            <Button
+              variant="secondary"
+              onClick={() => closeUnlessUnsaved(title, unsavedChanges, onClose)}
+            >
               取消
             </Button>
           </div>
@@ -342,6 +343,6 @@ export function ToolboxIdentitySetupDialog({
       }
     >
       <ToolboxIdentitySetup setup={setup} isAnonymous={isAnonymous} isDisabled={false} />
-    </PanelDialog>
+    </PanelOrSubpage>
   );
 }

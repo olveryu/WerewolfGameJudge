@@ -117,22 +117,31 @@ const CASES: readonly Case[] = [
         open
         title="详情"
         testId={CONTENT_ID}
+        height="fit"
+        unsavedChanges={null}
         onClose={onClose}
-        dismissOnEscape
         footer={null}
       >
         内容
       </PanelDialog>
     ),
     escape: true,
-    outside: false,
+    outside: true,
   },
   {
-    // Guards the branch main's PanelDialog patch used to cover by itself: these cases were green
-    // before the fix too, and keep the shared root from regressing what the patch held.
-    name: 'PanelDialog without Escape',
-    render: (onClose) => (
-      <PanelDialog open title="详情" testId={CONTENT_ID} onClose={onClose} footer={null}>
+    // A required step (the decrypto team setup): no Escape, no backdrop.
+    name: 'centered PanelDialog without a way out',
+    render: () => (
+      <PanelDialog
+        open
+        title="详情"
+        testId={CONTENT_ID}
+        presentation="centered"
+        height="full"
+        unsavedChanges={null}
+        onClose={null}
+        footer={null}
+      >
         内容
       </PanelDialog>
     ),

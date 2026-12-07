@@ -1,8 +1,11 @@
-/** Centered room dialogs for sheriff election details and the settled result. */
+/**
+ * Sheriff election details (a look: a bottom sheet on a phone) and the settled result (a public
+ * announcement: a centered card everyone at the table sees).
+ */
 import './SheriffElection.css';
 
 import { DecisionDialog } from '@/components/DecisionDialog';
-import { PanelDialog } from '@/components/PanelDialog';
+import { InfoSheet } from '@/components/InfoSheet';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
 import { TESTIDS } from '@/testids';
@@ -20,18 +23,21 @@ export function SheriffElectionDialog({
   const shown = useOverlayContent(model);
   if (shown.content === null) return null;
   return (
-    <PanelDialog
+    <InfoSheet
       open={shown.open}
       onExitComplete={shown.onExitComplete}
       title="警长竞选详情"
       onClose={onClose}
+      header={{
+        description: null,
+        closeLabel: '关闭详情',
+        closeTestId: TESTIDS.roomDialogCloseButton,
+      }}
       testId={TESTIDS.sheriffElectionDialog}
       isContentFlush
-      dismissOnEscape
-      footer={null}
     >
       <SheriffElectionPanel model={shown.content} />
-    </PanelDialog>
+    </InfoSheet>
   );
 }
 

@@ -17,7 +17,6 @@ import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { PanelDialog } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { confirmAction } from '@/features/room/confirm';
 import { roomPath } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomLink } from '@/platform/realtime/types';
 import { TESTIDS } from '@/testids';
@@ -134,25 +133,15 @@ function createGameConfigScreen<
       </>
     );
     if (dialog !== undefined) {
-      const requestClose = () => {
-        if (state.isDirty)
-          confirmAction({
-            label: '放弃修改？',
-            body: '还没有保存此次修改。',
-            onConfirm: dialog.onClose,
-          });
-        else dialog.onClose();
-      };
       return (
         <KeyGroupProvider group={keys}>
           <PanelDialog
             open={dialog.open}
             title="房间设置"
-            onClose={requestClose}
-            // Leaving mid-save would drop the save's outcome: close key held, no Escape until it settles.
-            heldBy="any"
+            height="full"
+            unsavedChanges={{ isDirty: state.isDirty, isSubmitting: keys.holds('any') }}
+            onClose={dialog.onClose}
             onExitComplete={dialog.onExitComplete}
-            dismissOnEscape
             footer={submit}
           >
             <div className="game-config-dialog-tools">

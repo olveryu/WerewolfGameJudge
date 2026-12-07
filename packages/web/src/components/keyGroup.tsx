@@ -21,8 +21,8 @@
  * A group's flight stays with its owner: `KeyGroup` carries no flight, only what is derived from it
  * here — a submit key's look (`lookOf`, the one table) and whether the work holds a draft or a
  * dialog's way out (`holds`). Outside this module the group's work is read by the key components,
- * `DraftFieldset`, the shared dialogs' `heldBy`, and the readers registered in docs/DESIGN.md
- * 「按键」 (each with its reason).
+ * `DraftFieldset`, `DecisionDialog`'s `heldBy`, the panels' `unsavedChanges.isSubmitting` (the
+ * owner's `holds`), and the readers registered in docs/DESIGN.md 「按键」 (each with its reason).
  */
 import {
   createContext,

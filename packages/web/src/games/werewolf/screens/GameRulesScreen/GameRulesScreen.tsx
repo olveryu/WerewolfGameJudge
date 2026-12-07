@@ -20,7 +20,7 @@ import { DraftFieldset } from '@/components/DraftFieldset';
 import { GameSettingsSummary } from '@/components/GameSettings';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
-import { PanelDialog } from '@/components/PanelDialog';
+import { PanelSubpage } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { GameConfigForm } from '@/features/room/config/GameConfigForm';
 import { setRememberedGameConfigField } from '@/features/settings/rememberedGameConfigs';
@@ -51,12 +51,13 @@ interface GameRulesScreenProps {
   readonly params: WerewolfRulesParams;
   /** Receives every rules edit so the flow hands them back to ConfigScreen. */
   readonly onRulesChange: (rules: GameRuleOverrides) => void;
-  /** Controlled by the caller (`useOverlayContent`), which keeps it mounted through its exit. */
+  /**
+   * The step inside the room-settings panel: pushed over the role configuration in the same sheet
+   * (`PanelSubpage`); mounted to push it, unmounted to go back.
+   */
   readonly dialog?: {
-    readonly open: boolean;
     readonly onBack: () => void;
     readonly onSaved: () => void;
-    readonly onExitComplete?: () => void;
   };
 }
 
@@ -136,18 +137,16 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
   if (dialog !== undefined) {
     return (
       <KeyGroupProvider group={keys}>
-        <PanelDialog
-          open={dialog.open}
+        <PanelSubpage
           title="游戏规则"
-          onClose={dialog.onBack}
-          // Leaving mid-save would drop the save's outcome: close key held, no Escape until it settles.
-          heldBy="any"
-          onExitComplete={dialog.onExitComplete}
-          dismissOnEscape
+          // Back keeps the rule edits (they live in the flow, counted by the panel's own
+          // `unsavedChanges`); only the save in flight holds the step and the whole panel.
+          unsavedChanges={{ isDirty: false, isSubmitting: keys.holds('any') }}
+          onBack={dialog.onBack}
           footer={submitControl}
         >
           {fields}
-        </PanelDialog>
+        </PanelSubpage>
       </KeyGroupProvider>
     );
   }

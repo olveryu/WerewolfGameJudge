@@ -23,6 +23,7 @@ import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { KeySpec, SubmitKey } from '@/components/keyPress';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { packBadgeText } from '@/components/packBadgeCount';
+import { useDeclareUnsavedChanges } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Spinner } from '@/components/Spinner';
@@ -212,6 +213,11 @@ function ChangePasswordForm({ onDone }: { onDone: () => void }) {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const keys = useKeyGroup('修改密码');
+  // In the room's user settings panel, a password being typed keeps the panel from closing unasked.
+  useDeclareUnsavedChanges('修改密码', {
+    isDirty: oldPassword !== '' || newPassword !== '' || confirmPassword !== '',
+    isSubmitting: keys.holds('any'),
+  });
 
   const submit = async () => {
     if (!oldPassword) return setError('请输入旧密码');

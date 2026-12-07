@@ -1,6 +1,6 @@
 import './Button.css';
 
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 
 import { type KeyPressProps, useKeyPressAttributes } from './keyGroup';
 
@@ -23,6 +23,8 @@ type IconButtonProps = Omit<
     variant?: 'surface' | 'plain' | 'on-media' | 'primary';
     /** Marks a header action whose mode is on (a filter applied, music playing). */
     active?: boolean;
+    /** The button element (a panel subpage focuses its back key on open). */
+    ref?: Ref<HTMLButtonElement>;
   };
 
 /** A square icon-only button sized to the minimum touch target; styled only by its props. */
