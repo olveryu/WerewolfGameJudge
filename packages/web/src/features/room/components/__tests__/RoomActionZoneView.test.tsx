@@ -322,11 +322,12 @@ describe('RoomActionZone', () => {
     fireEvent.click(confirmKey);
     fireEvent.click(confirmKey);
     expect(confirm).not.toHaveBeenCalled();
-    // Cancel edits the draft the command submits (draftKey): frozen while a command runs.
+    // Cancel drops the question the command answers: it sits in the question's DraftFieldset and
+    // freezes with it while a command runs. A browser sends no press to a control a disabled
+    // fieldset disables (`:disabled`), so the native state is the whole guarantee.
     const cancelKey = screen.getByRole('button', { name: '取消' });
-    expect(cancelKey).toBeDisabled();
-    fireEvent.click(cancelKey);
-    expect(cancel).not.toHaveBeenCalled();
+    expect(screen.getByRole('group', { name: '指认5号为梅林？' })).toBeDisabled();
+    expect(cancelKey.matches(':disabled')).toBe(true);
   });
 
   it('keeps a confirm’s cancel pressable while no command runs', () => {

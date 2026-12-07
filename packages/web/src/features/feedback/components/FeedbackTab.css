@@ -221,6 +221,10 @@
   gap: var(--space-small);
 }
 
+.feedback-reply-bar > .draft-fieldset {
+  flex: 1;
+}
+
 @media (hover: hover) {
   :hover > .feedback-history-item {
     transform: translateY(calc(-1 * var(--space-micro)));

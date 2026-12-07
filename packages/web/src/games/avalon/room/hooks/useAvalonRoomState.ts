@@ -218,9 +218,8 @@ export function useAvalonRoomState(
     hasViewed:
       state.phase.kind === 'ended' ||
       (effectiveSeat !== null && state.roleViewedSeats.includes(effectiveSeat)),
-    commands,
-    submitViewed: () =>
-      submit('查看身份', { type: 'avalon.role.viewed' }, { controlledSeat, actionKey: null }),
+    submitViewed: (actionKey) =>
+      submit('查看身份', { type: 'avalon.role.viewed' }, { controlledSeat, actionKey }),
   });
   // 组队选人 modal 开关：选人与确认都在 modal 里做（见 confirmTeamPick）。
   const [teamPickModal, setTeamPickModal] = useState<AvalonTeamPickKind | null>(null);
@@ -330,10 +329,7 @@ export function useAvalonRoomState(
     state,
     revision,
     controlledSeat,
-    seatsVisuallyDisabled:
-      isAudioPlaybackLocked(state.isAudioPlaying) ||
-      commands.flight.inFlight ||
-      seatController.isSubmitting,
+    seatsVisuallyDisabled: isAudioPlaybackLocked(state.isAudioPlaying),
     onSeatPress,
     onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
     seatController,

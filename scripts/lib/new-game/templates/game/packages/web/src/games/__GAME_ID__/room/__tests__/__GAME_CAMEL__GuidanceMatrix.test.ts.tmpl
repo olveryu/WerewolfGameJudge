@@ -767,7 +767,10 @@ describe('__GAME_PASCAL__ identity action', () => {
     act(() => openIdentity());
     expect(result.current.roleViewing.isOpen).toBe(true);
     expect(session.dispatch).not.toHaveBeenCalled();
-    await act(async () => result.current.roleViewing.close());
+    // 「知道了」 on a first view is the room's submit key that records it.
+    const { submit } = result.current.roleViewing.acknowledgeKey;
+    if (submit === undefined) throw new Error('Expected the first view to acknowledge by submit');
+    await act(() => submit.action());
     expect(session.dispatch).toHaveBeenCalledWith(
       { type: '__GAME_ID__.role.viewed' },
 //#cap botsAndTakeover

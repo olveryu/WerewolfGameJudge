@@ -164,7 +164,7 @@ export function useUndercoverRoomState({
     controlledSeat: bots.controlledSeat,
     selectedSeat: controls.selectedSeat,
     isSelecting: controls.isSelecting,
-    seatsVisuallyDisabled: commands.flight.inFlight || seatController.isSubmitting,
+    seatsVisuallyDisabled: false,
     onSeatPress: controls.isSelecting ? controls.selectSeat : onSeatPress,
     onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
     seatConfirmation: createRoomSeatConfirmationModel(seatController),

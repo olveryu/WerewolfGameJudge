@@ -50,7 +50,9 @@ function Pair({
       <Button submit={submitKey('save', '保存', save)}>保存</Button>
       <Button submit={submitKey('remove', '删除', remove)}>删除</Button>
       <Button onClick={onOpen}>查看</Button>
-      <output aria-label="在途">{keys.flight.pendingKey ?? '无'}</output>
+      <output aria-label="在途">
+        {keys.lookOf('save').busy ? 'save' : keys.lookOf('remove').busy ? 'remove' : '无'}
+      </output>
     </KeyGroupProvider>
   );
 }
@@ -270,7 +272,7 @@ describe('key groups', () => {
     expect(screen.getByRole('button', { name: '登录' })).not.toHaveAttribute('aria-busy');
   });
 
-  it('holds every submit key and draft key while outside work runs', () => {
+  it('holds every submit key and draft while outside work runs', () => {
     function Held({ heldBy }: { heldBy: boolean }) {
       const keys = useKeyGroup('外部', { heldBy });
       return (
@@ -278,7 +280,9 @@ describe('key groups', () => {
           <Button submit={submitKey('retry', '重试', () => new Promise(() => undefined))}>
             重试
           </Button>
-          <Button {...keys.draft(() => undefined)}>清空</Button>
+          <DraftFieldset legend="草稿">
+            <Button onClick={() => undefined}>清空</Button>
+          </DraftFieldset>
         </KeyGroupProvider>
       );
     }
@@ -302,7 +306,7 @@ describe('key groups', () => {
       const keys = useKeyGroup('草稿');
       return (
         <KeyGroupProvider group={keys}>
-          <DraftFieldset label="名字" submittedBy={['save']}>
+          <DraftFieldset legend="名字" submittedBy={['save']}>
             <input aria-label="名字" />
           </DraftFieldset>
           <Button submit={submitKey('save', '保存', () => save.promise)}>保存</Button>

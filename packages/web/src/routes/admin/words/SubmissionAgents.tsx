@@ -315,7 +315,6 @@ function AgentEditor({
       await save.mutateAsync(result.data);
     },
   };
-  const saving = keys.flight.inFlight;
   return (
     <KeyGroupProvider group={keys}>
       <PanelDialog
@@ -324,14 +323,19 @@ function AgentEditor({
         title={agent === undefined ? '新建 Agent 授权' : '修改 Agent 授权'}
         closeLabel="关闭授权表单"
         dismissOnEscape
-        onClose={saving ? null : onClose}
+        onClose={onClose}
+        // Leaving mid-save would drop its outcome (the shown credential).
+        heldBy="any"
         footer={
           <div className="admin-panel-actions">
-            <Button variant="secondary" {...keys.draft(onClose)}>
-              取消
-            </Button>
+            {/* 取消 leaves the form: it waits with the panel while the save runs. */}
+            <DraftFieldset legend="授权参数">
+              <Button variant="secondary" onClick={onClose}>
+                取消
+              </Button>
+            </DraftFieldset>
             <Button type="submit" form={formId} submit={saveKey}>
-              {keys.flight.pendingKey === saveKey.key
+              {keys.lookOf(saveKey.key).busy
                 ? '正在保存…'
                 : agent === undefined
                   ? '创建并显示凭证'
@@ -346,7 +350,7 @@ function AgentEditor({
           ref={setForm}
           onSubmit={keys.form(saveKey).onSubmit}
         >
-          <DraftFieldset label="授权参数">
+          <DraftFieldset legend="授权参数">
             <AuthorizationFields agent={agent} games={games} onGamesChange={setGames} />
             <fieldset>
               <legend>有效期</legend>
@@ -481,7 +485,6 @@ function AgentDetails({
   });
   // Each request shows its failure in place (the mutation's `error`, reported by the mutation).
   const keys = useKeyGroup('Agent 授权详情');
-  const busy = keys.flight.inFlight;
   const toggleKey: SubmitKey = {
     key: 'toggle',
     label: '暂停/恢复投稿权限',
@@ -531,7 +534,9 @@ function AgentDetails({
         presentation="side"
         title={agent.name}
         dismissOnEscape
-        onClose={busy ? null : onClose}
+        onClose={onClose}
+        // Leaving mid-request would drop its outcome.
+        heldBy="any"
         footer={
           <div className="admin-panel-actions">
             {agent.status !== 'revoked' && (
@@ -539,7 +544,12 @@ function AgentDetails({
                 <Button variant="danger-outline" submit={revokeKey}>
                   撤销授权…
                 </Button>
-                <Button {...keys.draft(onEdit)}>修改授权参数</Button>
+                {/* It replaces this panel with the editor: a way out, so it waits with the panel
+                    (leaving mid-request drops the request's in-place error, and the editor would
+                    open on the agent the request is changing). */}
+                <DraftFieldset legend="授权详情">
+                  <Button onClick={onEdit}>修改授权参数</Button>
+                </DraftFieldset>
               </>
             )}
             {agent.status === 'revoked' && (

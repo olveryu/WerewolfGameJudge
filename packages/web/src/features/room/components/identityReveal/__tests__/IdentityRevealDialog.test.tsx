@@ -6,8 +6,9 @@
  */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { type ComponentProps, Profiler } from 'react';
+import { type ComponentProps, Profiler, type ReactNode } from 'react';
 
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { KeySpec } from '@/components/keyPress';
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { TESTIDS } from '@/testids';
@@ -65,22 +66,25 @@ const FACTION = {
   emphasis: 'plain',
 } as const;
 
-/** The own identity's props; `entrance`, `seat`, `acknowledgeBlocked`, `onAcknowledge` build its entry. */
+/**
+ * The own identity's props; `entrance`, `seat` and `acknowledgeKey` (an open key calling
+ * `onAcknowledge` unless given) build its entry.
+ */
 function props({
   entrance = 'first',
   seat = 4,
-  acknowledgeBlocked = false,
   onAcknowledge = vi.fn(),
+  acknowledgeKey = { onClick: onAcknowledge },
   ...overrides
 }: Partial<Omit<Props, 'entry'>> & {
   readonly entrance?: 'first' | 'review';
   readonly seat?: number;
-  readonly acknowledgeBlocked?: boolean;
   readonly onAcknowledge?: () => void;
+  readonly acknowledgeKey?: KeySpec;
 } = {}): Props {
   return {
     open: true,
-    entry: { kind: entrance, art: ART, seat, acknowledgeBlocked, onAcknowledge },
+    entry: { kind: entrance, art: ART, seat, acknowledgeKey },
     role: ROLE,
     face: { kind: 'role', portrait: PORTRAIT, details: [FACTION], news: null },
     gameType: 'werewolf',
@@ -129,8 +133,14 @@ afterEach(() => {
   logs.assetWarn.mockReset();
 });
 
-function freeKey(onClick: () => void): KeySpec {
-  return { onClick };
+/** 「知道了」 as the first view's submit key (the room records the view). */
+const RECORD_KEY = {
+  submit: { key: 'role.viewed', label: '查看身份', action: vi.fn(async () => undefined) },
+} as const satisfies KeySpec;
+
+/** A live key group around the card: its flight moves with the work it starts. */
+function LiveGroup({ children }: { readonly children: ReactNode }) {
+  return <KeyGroupProvider group={useKeyGroup('房间')}>{children}</KeyGroupProvider>;
 }
 
 describe('first entrance', () => {
@@ -436,26 +446,60 @@ describe('review entrance', () => {
 });
 
 describe('acknowledging', () => {
-  it('keeps the card and shows the busy key while the view is recorded', () => {
-    render(<IdentityRevealDialog {...props({ entrance: 'review', acknowledgeBlocked: true })} />);
+  it('keeps the card and shows the busy key while its own record runs', () => {
+    render(
+      <IdentityRevealDialog {...props({ entrance: 'review', acknowledgeKey: RECORD_KEY })} />,
+      {
+        wrapper: keyGroupWrapper({ inFlight: true, pendingKey: RECORD_KEY.submit.key }),
+      },
+    );
     expect(screen.getByTestId(TEST_IDS.dialog)).toHaveAttribute('data-state', 'open');
     expect(confirmKey()).toHaveAttribute('aria-disabled', 'true');
     expect(confirmKey()).toHaveAttribute('aria-busy', 'true');
   });
 
   it('keeps focus on the busy key and ignores its presses', () => {
-    const onAcknowledge = vi.fn();
     render(
-      <IdentityRevealDialog
-        {...props({ entrance: 'review', acknowledgeBlocked: true, onAcknowledge })}
-      />,
+      <IdentityRevealDialog {...props({ entrance: 'review', acknowledgeKey: RECORD_KEY })} />,
+      {
+        wrapper: keyGroupWrapper({ inFlight: true, pendingKey: RECORD_KEY.submit.key }),
+      },
     );
     expect(confirmKey()).toBeEnabled();
     confirmKey().focus();
     expect(confirmKey()).toHaveFocus();
     fireEvent.click(confirmKey());
-    expect(onAcknowledge).not.toHaveBeenCalled();
+    expect(RECORD_KEY.submit.action).not.toHaveBeenCalled();
     expect(confirmKey()).toHaveFocus();
+  });
+
+  it('holds the key while another command of the room runs', () => {
+    render(
+      <IdentityRevealDialog {...props({ entrance: 'review', acknowledgeKey: RECORD_KEY })} />,
+      {
+        wrapper: keyGroupWrapper({ inFlight: true, pendingKey: 'other-command' }),
+      },
+    );
+    expect(confirmKey()).toBeDisabled();
+    expect(confirmKey()).not.toHaveAttribute('aria-busy');
+  });
+
+  it('starts its record through the room group once, the card staying until it lands', async () => {
+    const action = vi.fn(() => new Promise<void>(() => undefined));
+    render(
+      <IdentityRevealDialog
+        {...props({
+          entrance: 'review',
+          acknowledgeKey: { submit: { key: 'role.viewed', label: '查看身份', action } },
+        })}
+      />,
+      { wrapper: LiveGroup },
+    );
+    await userEvent.click(confirmKey());
+    await userEvent.click(confirmKey());
+    expect(action).toHaveBeenCalledOnce();
+    expect(confirmKey()).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByTestId(TEST_IDS.dialog)).toHaveAttribute('data-state', 'open');
   });
 
   it('leaves through the shared pop-exit surface', async () => {
@@ -712,20 +756,21 @@ describe('intro entrance (a role introduction)', () => {
     ],
     [
       'the config board key without a chat',
-      { kind: 'board', onAskAI: null, selected: true, toggleKey: freeKey(vi.fn()) },
+      { kind: 'board', onAskAI: null, selected: true, onToggle: vi.fn() },
       ['关闭', '移出板子'],
       ['stage-secondary', 'primary'],
     ],
     [
       'the config board key with a chat',
-      { kind: 'board', onAskAI: vi.fn(), selected: false, toggleKey: freeKey(vi.fn()) },
+      { kind: 'board', onAskAI: vi.fn(), selected: false, onToggle: vi.fn() },
       ['关闭', 'AI 攻略', '加入板子'],
       ['stage-secondary', 'stage-secondary', 'primary'],
     ],
   ])(
     '%s: 关闭 first, outlined; the board key the one filled key',
     async (_name, actions, labels, variants) => {
-      render(<IdentityRevealDialog {...introProps(actions)} />);
+      // The board key sits in the config page's key group (its draft freezes with it).
+      render(<IdentityRevealDialog {...introProps(actions)} />, { wrapper: keyGroupWrapper() });
       await waitForReady();
       expect(keys().map((key) => key.textContent)).toEqual(labels);
       expect(keys().map((key) => key.dataset.variant)).toEqual(variants);
@@ -742,11 +787,9 @@ describe('intro entrance (a role introduction)', () => {
     const onToggle = vi.fn();
     render(
       <IdentityRevealDialog
-        {...introProps(
-          { kind: 'board', onAskAI, selected: false, toggleKey: freeKey(onToggle) },
-          { onClose },
-        )}
+        {...introProps({ kind: 'board', onAskAI, selected: false, onToggle }, { onClose })}
       />,
+      { wrapper: keyGroupWrapper() },
     );
     await userEvent.click(screen.getByRole('button', { name: 'AI 攻略' }));
     expect(onAskAI).toHaveBeenCalledOnce();
@@ -758,22 +801,18 @@ describe('intro entrance (a role introduction)', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
-  it('holds the board key while the screen has a request in flight', async () => {
-    const onToggle = vi.fn(async () => undefined);
+  it('freezes the board key with the board draft while the screen has a request in flight', async () => {
+    const onToggle = vi.fn();
     render(
       <IdentityRevealDialog
-        {...introProps({
-          kind: 'board',
-          onAskAI: null,
-          selected: false,
-          toggleKey: { submit: { key: 'board-toggle', label: '加入板子', action: onToggle } },
-        })}
+        {...introProps({ kind: 'board', onAskAI: null, selected: false, onToggle })}
       />,
       { wrapper: keyGroupWrapper({ inFlight: true, pendingKey: 'other-request' }) },
     );
     await waitForReady();
     const key = screen.getByRole('button', { name: '加入板子' });
     expect(key).toBeDisabled();
+    expect(screen.getByRole('group', { name: '板子角色' })).toBeDisabled();
     await userEvent.click(key);
     expect(onToggle).not.toHaveBeenCalled();
   });

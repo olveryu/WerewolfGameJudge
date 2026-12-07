@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import { Button } from '@/components/Button';
+import { DraftFieldset } from '@/components/DraftFieldset';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { TextField } from '@/components/TextField';
@@ -95,7 +96,8 @@ export function AdminPage() {
     }
   }
   const loginKey: SubmitKey = { key: 'login', label: '进入工作台', action: submit };
-  const verifying = keys.flight.inFlight;
+  // The page's one piece of work: this key's check, or the cached password's (`heldBy`).
+  const verifying = keys.holds('any');
 
   return (
     <div className="admin-console">
@@ -117,27 +119,23 @@ export function AdminPage() {
                     本地模拟模式 · 密码 local-admin · 数据不会写入真实服务
                   </p>
                 )}
-                <label htmlFor="admin-password">管理密码</label>
-                <TextField
-                  id="admin-password"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  disabled={verifying}
-                />
+                <DraftFieldset legend="管理密码">
+                  <label htmlFor="admin-password">管理密码</label>
+                  <TextField
+                    id="admin-password"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                  />
+                </DraftFieldset>
                 {error !== null && (
                   <p role="alert" className="admin-error">
                     {error}
                   </p>
                 )}
-                <Button
-                  type="submit"
-                  fullWidth
-                  submit={loginKey}
-                  disabled={keys.flight.pendingKey !== loginKey.key && !password.trim()}
-                >
+                <Button type="submit" fullWidth submit={loginKey} disabled={!password.trim()}>
                   {verifying ? '正在验证…' : '进入工作台'}
                 </Button>
               </form>

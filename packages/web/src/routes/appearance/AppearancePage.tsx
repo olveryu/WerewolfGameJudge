@@ -185,7 +185,7 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, refetch }: Appear
                 {/* The picks are the draft 确认使用 and 装备宠物 submit. The upload cell sits inside the
                   grid and must keep its focus while its own upload runs, so an upload does not
                   freeze the grid; a pick made meanwhile is left behind when the upload saves. */}
-                <DraftFieldset label="外观选择" submittedBy={['confirm', 'equip']}>
+                <DraftFieldset legend="外观选择" submittedBy={['confirm', 'equip']}>
                   <AppearancePickerGrid
                     state={state}
                     productUi={productUi}

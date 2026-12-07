@@ -245,7 +245,7 @@ function ToolboxConfigPage({
   };
   const body = (
     <div className="toolbox-config">
-      <DraftFieldset label="工具设置">
+      <DraftFieldset legend="工具设置">
         <ToolOptions
           tools={tools}
           isDisabled={!isEditAvailable}
@@ -323,8 +323,9 @@ function ToolboxConfigPage({
         <PanelDialog
           open={dialog.open}
           title="房间设置"
+          onClose={requestClose}
           // Leaving mid-save would drop the save's outcome: no close key and no Escape until it settles.
-          onClose={keys.flight.inFlight ? null : requestClose}
+          heldBy="any"
           onExitComplete={dialog.onExitComplete}
           dismissOnEscape
           footer={footer}

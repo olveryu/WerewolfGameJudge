@@ -5,12 +5,15 @@
  *   that work runs it is busy and the group's other submit keys are held. It reads its group from
  *   context (`useSubmitKey`, keyGroup.tsx), the way `useFormStatus` reads its form, so no layer
  *   hands it an in-flight flag.
- * - An open key carries a plain `onClick: () => void` (it opens a dialog, a page or a panel). It
- *   is always pressable: its type has no path to a group's flight.
+ * - An open key carries a plain `onClick: () => void` (it opens a dialog, a page or a panel, or
+ *   moves between a dialog's steps). Its spec (`KeySpec` open branch) carries no group and no look:
+ *   nothing of a group's work makes it unavailable.
  *
  * Unavailable for a reason of the game or the page (not your turn, empty text, out of time) is a
  * key's own business state (`disabled`, a blocked reason). Unavailable because other work of its
- * group runs is only ever derived from the group, through `keyLookOf` below.
+ * group runs is derived from the group only, through `keyLookOf` below (`KeyGroup.lookOf`). A field
+ * or a key that edits what a submit key sends is not a third kind of key: it sits in the draft's
+ * `DraftFieldset`, which the native `<fieldset disabled>` freezes while the work runs.
  */
 import type { MouseEvent } from 'react';
 
@@ -40,8 +43,10 @@ export interface KeyGroupFlight {
 export const IDLE_KEY_GROUP_FLIGHT: KeyGroupFlight = { inFlight: false, pendingKey: null };
 
 /**
- * How a submit key draws against its group's flight. Only the table below makes one (the
- * constructor is private), so a key component's busy or held look always comes from a group.
+ * How a submit key draws against its group's flight: the three static looks (the constructor is
+ * private, so there are no others). Which one a key draws is the table below's answer, read
+ * through `KeyGroup.lookOf` / `useSubmitKey`; a renderer that routes a submit key's press itself
+ * passes that answer on (`KeyPressProps.look`).
  */
 export class KeyLook {
   /** This key's own work runs: dimmed, focus kept, `aria-busy` + `aria-disabled`, presses swallowed. */

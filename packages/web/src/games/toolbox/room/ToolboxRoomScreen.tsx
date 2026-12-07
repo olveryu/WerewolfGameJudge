@@ -176,7 +176,7 @@ function ToolboxLiveRoster({ screen }: { readonly screen: ToolboxRoomScreenState
  * 本次使用结束时弹窗随之消失（那次使用的内容已不在）。
  */
 function ToolboxDialogs({ screen }: { readonly screen: ToolboxRoomScreenState }): ReactNode {
-  const { view, submit, isLocked, commands, closeDialog } = screen;
+  const { view, submit, isLocked, closeDialog } = screen;
   const shown = useOverlayContent(screen.dialog);
   const dialog = shown.content;
   if (dialog === null || screen.isDialogExpired) return null;
@@ -193,7 +193,6 @@ function ToolboxDialogs({ screen }: { readonly screen: ToolboxRoomScreenState })
           {...presence}
           cup={cup}
           isLocked={isLocked}
-          isCommandInFlight={commands.flight.inFlight}
           onClose={closeDialog}
           onRoll={(actionKey) =>
             submit(

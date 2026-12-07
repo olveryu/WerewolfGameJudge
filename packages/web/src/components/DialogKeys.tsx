@@ -95,7 +95,14 @@ export type DialogKeysSpec = DialogKeysRow &
  * way out first, the filled step last, one size. Only a way out: text-sized and centred. A submit
  * key draws its group's look (keyGroup.tsx); the row keeps no flight of its own.
  */
-export function DialogKeys({ keys }: { readonly keys: DialogKeysSpec }) {
+export function DialogKeys({
+  keys,
+  isDismissHeld = false,
+}: {
+  readonly keys: DialogKeysSpec;
+  /** The dialog is held by its group's work (`DecisionDialog` `heldBy`): its way out waits. */
+  readonly isDismissHeld?: boolean;
+}) {
   const render = (key: DialogKey, variant: 'ghost' | 'primary' | 'danger') => {
     const { label, onPress, submit, ...rest } = key;
     return submit === undefined ? (
@@ -109,7 +116,9 @@ export function DialogKeys({ keys }: { readonly keys: DialogKeysSpec }) {
     );
   };
 
-  const { dismiss } = keys;
+  const { dismiss: dismissKey } = keys;
+  const dismiss =
+    dismissKey === undefined || !isDismissHeld ? dismissKey : { ...dismissKey, disabled: true };
   const filledVariant = keys.danger === true ? 'danger' : 'primary';
   const filled =
     keys.kind === 'submit' ? (

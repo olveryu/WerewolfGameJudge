@@ -98,7 +98,7 @@ function useToolboxMembership(
   isLive: boolean,
   submit: ToolboxRoomScreenState['submit'],
   isExiting: boolean,
-  isCommandInFlight: boolean,
+  isRoomWorking: boolean,
 ): { readonly membershipFailed: boolean; readonly retryMembership: () => void } {
   const joinRequestedRef = useRef(false);
   const [membershipFailed, setMembershipFailed] = useState(false);
@@ -110,14 +110,14 @@ function useToolboxMembership(
       joinRequestedRef.current = false;
       return;
     }
-    if (view.isViewerMember || isExiting || isCommandInFlight || joinRequestedRef.current) return;
+    if (view.isViewerMember || isExiting || isRoomWorking || joinRequestedRef.current) return;
     joinRequestedRef.current = true;
     void submit(
       '进入房间',
       { type: 'toolbox.member.join', profile: createPublicRoomProfile(user) },
       { actionKey: null },
     ).then((success) => setMembershipFailed(!success));
-  }, [isExiting, isCommandInFlight, isLive, retryGeneration, submit, user, view.isViewerMember]);
+  }, [isExiting, isRoomWorking, isLive, retryGeneration, submit, user, view.isViewerMember]);
   return {
     membershipFailed: membershipFailed && !view.isViewerMember,
     retryMembership: () => {
@@ -149,7 +149,8 @@ export function useToolboxRoomState(
     isLive,
     submit,
     isExiting,
-    commands.flight.inFlight,
+    // Auto-join is not a key: it waits out the room's work (DESIGN.md 按键, registered reader).
+    commands.holds('any'),
   );
   const { share, titleActions, gachaStatus } = useRoomPresentationController({
     roomCode: room.roomCode,

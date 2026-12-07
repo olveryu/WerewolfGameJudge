@@ -96,10 +96,8 @@ function createGameConfigScreen<
       label: state.isEditMode ? '保存设置' : '创建房间',
       action: state.submit,
     };
-    // Resetting edits the draft: frozen with the draft's fields while the save runs.
-    const isDraftFrozen = keys.flight.inFlight;
     const form = (
-      <DraftFieldset label="房间设置">
+      <DraftFieldset legend="房间设置">
         <GameConfigForm
           gameType={gameType}
           schema={definition.schema}
@@ -150,18 +148,22 @@ function createGameConfigScreen<
           <PanelDialog
             open={dialog.open}
             title="房间设置"
+            onClose={requestClose}
             // Leaving mid-save would drop the save's outcome: no close key and no Escape until it settles.
-            onClose={keys.flight.inFlight ? null : requestClose}
+            heldBy="any"
             onExitComplete={dialog.onExitComplete}
             dismissOnEscape
             footer={submit}
           >
             <div className="game-config-dialog-tools">
-              <ConfigResetButton
-                onClick={state.reset}
-                disabled={!state.isEditAvailable || isDraftFrozen}
-                data-testid={TESTIDS.gameConfigReset(gameType)}
-              />
+              {/* Resetting edits the draft: it freezes with the draft's fields while the save runs. */}
+              <DraftFieldset legend="房间设置">
+                <ConfigResetButton
+                  onClick={state.reset}
+                  disabled={!state.isEditAvailable}
+                  data-testid={TESTIDS.gameConfigReset(gameType)}
+                />
+              </DraftFieldset>
             </div>
             {form}
           </PanelDialog>
@@ -176,11 +178,13 @@ function createGameConfigScreen<
             parentPath={params.mode === 'create' ? '/games' : roomPath(params.roomCode)}
             backTestId={TESTIDS.configBackButton}
           >
-            <ConfigResetButton
-              onClick={state.reset}
-              disabled={isDraftFrozen}
-              data-testid={TESTIDS.gameConfigReset(gameType)}
-            />
+            <DraftFieldset legend="房间设置">
+              <ConfigResetButton
+                onClick={state.reset}
+                disabled={false}
+                data-testid={TESTIDS.gameConfigReset(gameType)}
+              />
+            </DraftFieldset>
           </ScreenHeader>
           <main className="game-config-body" data-testid={TESTIDS.gameConfigScreenRoot(gameType)}>
             {form}

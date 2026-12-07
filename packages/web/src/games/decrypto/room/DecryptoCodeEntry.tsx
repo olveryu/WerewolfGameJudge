@@ -159,7 +159,7 @@ export function DecryptoCodeEntry({
       }
     >
       {/* The cells and number keys edit what the guess key sends: frozen while any command runs. */}
-      <DraftFieldset label="本轮猜号">
+      <DraftFieldset legend="本轮猜号">
         <ol
           role="list"
           className="decrypto-cells"

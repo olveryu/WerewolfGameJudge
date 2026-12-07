@@ -12,7 +12,6 @@ import {
 
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
 import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
-import { testKeyGroup } from '@/test-utils/keyGroup';
 import { viewerFor } from '@/test-utils/roomViewer';
 
 import { undercoverReview } from '../../review/undercoverReview';
@@ -161,7 +160,6 @@ function controlsFor(state: UndercoverState, viewerSeat: number | null): Underco
     state.round !== null &&
     !state.round.confirmedSeats.includes(viewerSeat);
   return {
-    commands: testKeyGroup(),
     controlledSeat: null,
     card: null,
     entrance: 'review',
@@ -169,7 +167,7 @@ function controlsFor(state: UndercoverState, viewerSeat: number | null): Underco
     shouldConfirm,
     openCard: vi.fn(),
     closeCard: vi.fn(),
-    confirmCard: vi.fn(),
+    acknowledgeKey: { onClick: vi.fn() },
     markAllBotsViewed: vi.fn(),
     begin: vi.fn(),
     isSelecting: false,

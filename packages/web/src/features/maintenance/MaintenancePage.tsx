@@ -1,7 +1,7 @@
 import './MaintenancePage.css';
 
 import { Button } from '@/components/Button';
-import { useKeyGroupContext } from '@/components/keyGroup';
+import { useGroupHold } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { Pressable } from '@/components/Pressable';
 import { useAdminShortcut } from '@/features/admin/hooks/useAdminShortcut';
@@ -24,8 +24,8 @@ function openAdmin(): void {
 
 /** 检查是否恢复: reads 正在检查… while any read of the status runs (the gate's polls hold it too). */
 function RefreshKey({ refreshKey }: { readonly refreshKey: SubmitKey }) {
-  const { flight } = useKeyGroupContext('MaintenancePage');
-  return <Button submit={refreshKey}>{flight.inFlight ? '正在检查…' : '检查是否恢复'}</Button>;
+  const isChecking = useGroupHold('MaintenancePage', 'any');
+  return <Button submit={refreshKey}>{isChecking ? '正在检查…' : '检查是否恢复'}</Button>;
 }
 
 /** Standalone maintenance notice; also used as the administrator's live preview. */

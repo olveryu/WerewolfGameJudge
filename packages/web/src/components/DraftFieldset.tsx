@@ -1,24 +1,25 @@
 import './DraftFieldset.css';
 
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 
-import { useKeyGroupContext } from '@/components/keyGroup';
+import { useGroupHold } from '@/components/keyGroup';
 
 /**
  * A draft's fields while the work that submits them may run (DESIGN.md 按键): a native
- * `<fieldset disabled>` freezes every field, chip and stepper inside at once while the enclosing
- * key group's work is in flight, so the request carries what the user sees. The submitting key
- * sits outside it and keeps its focus. It lays out as a column with its parent's gap, so wrapping
- * fields does not move them.
+ * `<fieldset disabled>` freezes every field, chip, stepper and key inside at once while the
+ * enclosing key group's work is in flight, so the request carries what the user sees. The
+ * submitting key sits outside it and keeps its focus. A key that edits the draft from elsewhere on
+ * the page (清空, 重置, a question's 取消) sits in a fieldset of its own with the same legend. It
+ * lays out as a column with its parent's gap, so wrapping fields does not move them.
  */
 export function DraftFieldset({
-  label,
+  legend,
   role,
   submittedBy,
   children,
 }: {
-  /** The group's accessible name (a fieldset without a name is announced as a bare group). */
-  readonly label: string;
+  /** The group's name, its `<legend>` (kept for assistive technology only). */
+  readonly legend: string;
   /** A draft that is one choice among options is the radio group itself (a fieldset may be one). */
   readonly role?: 'radiogroup';
   /**
@@ -29,13 +30,19 @@ export function DraftFieldset({
   readonly submittedBy?: readonly string[];
   readonly children: ReactNode;
 }) {
-  const { flight } = useKeyGroupContext('DraftFieldset');
-  const frozen =
-    submittedBy === undefined
-      ? flight.inFlight
-      : flight.pendingKey !== null && submittedBy.includes(flight.pendingKey);
+  const frozen = useGroupHold('DraftFieldset', submittedBy ?? 'any');
+  const legendId = useId();
   return (
-    <fieldset className="draft-fieldset" role={role} aria-label={label} disabled={frozen}>
+    <fieldset
+      className="draft-fieldset"
+      role={role}
+      // A fieldset is named by its legend natively; a fieldset given another role names it so too.
+      aria-labelledby={role === undefined ? undefined : legendId}
+      disabled={frozen}
+    >
+      <legend id={legendId} className="visually-hidden">
+        {legend}
+      </legend>
       {children}
     </fieldset>
   );

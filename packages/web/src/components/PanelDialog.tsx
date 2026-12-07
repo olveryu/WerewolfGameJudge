@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 
 import { AppDialog } from '@/components/AppDialog';
 import { IconButton } from '@/components/IconButton';
+import { type GroupHold, useGroupHold } from '@/components/keyGroup';
 import { TabList } from '@/components/Tabs';
 import { TESTIDS } from '@/testids';
 import { useViewportWidth } from '@/utils/useViewportWidth';
@@ -39,7 +40,8 @@ export function PanelDialog({
   testId,
   isContentFlush = false,
   dismissOnEscape = false,
-  onClose,
+  onClose: onCloseProp,
+  heldBy,
   onExitComplete,
   closeLabel = '关闭详情',
   closeTestId = TESTIDS.roomDialogCloseButton,
@@ -60,6 +62,13 @@ export function PanelDialog({
    * finishes itself (the decrypto team setup): no close key, no dismissal.
    */
   readonly onClose: (() => void) | null;
+  /**
+   * Work of the enclosing key group whose outcome the panel shows (its save): while it holds
+   * (`KeyGroup.holds`), leaving would drop that outcome, so the panel has no close key and Escape
+   * does nothing. Omitted: the panel's close never waits. A way-out key in `footer` sits in the
+   * draft's `DraftFieldset`.
+   */
+  readonly heldBy?: GroupHold;
   /** After the exit has played (`useOverlayContent` releases held content here). */
   readonly onExitComplete?: () => void;
   /** Accessible name of the close key. */
@@ -69,6 +78,7 @@ export function PanelDialog({
   readonly children: ReactNode;
   readonly footer: ReactNode;
 }) {
+  const onClose = useGroupHold('PanelDialog', heldBy) ? null : onCloseProp;
   const viewportWidth = useViewportWidth();
   const isDocked = presentation === 'side' && viewportWidth >= SIDE_PANEL_MIN_VIEWPORT;
   const [tabRow] = useState(createTabRow);

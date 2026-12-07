@@ -102,7 +102,7 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
   };
 
   const fields = (
-    <DraftFieldset label="规则设置">
+    <DraftFieldset legend="规则设置">
       <GameConfigForm
         gameType="werewolf"
         schema={WEREWOLF_RULES_SCHEMA}
@@ -139,8 +139,9 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
         <PanelDialog
           open={dialog.open}
           title="游戏规则"
+          onClose={dialog.onBack}
           // Leaving mid-save would drop the save's outcome: no close key and no Escape until it settles.
-          onClose={keys.flight.inFlight ? null : dialog.onBack}
+          heldBy="any"
           onExitComplete={dialog.onExitComplete}
           dismissOnEscape
           footer={submitControl}

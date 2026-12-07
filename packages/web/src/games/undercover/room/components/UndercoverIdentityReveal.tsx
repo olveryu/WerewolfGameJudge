@@ -1,8 +1,8 @@
 /**
  * The undercover word-card reveal: the effective seat's own card (a takeover shows the bot's).
  * Visibility comes from the server-trimmed word card; a civilian and the undercover see the same
- * card but for the word, the blank knows it is blank. Until the view is on record the card stays
- * and its key shows it is busy.
+ * card but for the word, the blank knows it is blank. Until the view is on record its 「知道了」 is
+ * the room submit key that records it (busy on itself, held while another command runs).
  */
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { IdentityRevealDialog } from '@/features/room/components/identityReveal/IdentityRevealDialog';
@@ -35,8 +35,7 @@ export function UndercoverIdentityReveal({
         kind: controls.entrance,
         art: reveal.art,
         seat: held.content.seat,
-        acknowledgeBlocked: controls.commands.flight.inFlight,
-        onAcknowledge: controls.shouldConfirm ? controls.confirmCard : controls.closeCard,
+        acknowledgeKey: controls.acknowledgeKey,
       }}
       role={reveal.role}
       face={reveal.face}

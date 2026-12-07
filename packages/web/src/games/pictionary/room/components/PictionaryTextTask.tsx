@@ -164,7 +164,9 @@ export function PictionaryTextTask({
           <TextField
             value={text}
             onChange={(event) => updateText(event.target.value)}
-            readOnly={isReady || commands.flight.inFlight || isExpired}
+            // readOnly, not a disabled fieldset: the field keeps focus and the phone keyboard while
+            // the room's work runs (DESIGN.md 按键, registered).
+            readOnly={isReady || commands.holds('any') || isExpired}
             maxLength={PICTIONARY_TEXT_MAX_LENGTH}
             placeholder={isOpeningPrompt ? `例如：${openingPromptExample}` : '猜猜画的是什么'}
             aria-label={isOpeningPrompt ? '接龙题目' : '看图猜词答案'}

@@ -1,7 +1,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { MockedFunction } from 'vitest';
 
-import { type KeyGroupFlight, KeyLook, keyLookOf } from '@/components/keyPress';
+import type { KeyGroup } from '@/components/keyGroup';
+import { KeyLook } from '@/components/keyPress';
 import { useRoomCommandSubmission } from '@/features/room/controllers/useRoomCommandSubmission';
 import {
   type RoomProfileSelection,
@@ -84,19 +85,19 @@ function renderController(params: {
       kickSeat,
       leaveSeat,
     });
-    return { ...controller, flight: submission.commands.flight };
+    return { ...controller, commands: submission.commands };
   });
 }
 
 /** Whether the card holds: one of its own seat keys is busy in the room's group (as the card reads it). */
 function isHeld(current: {
   readonly selection: RoomProfileSelection | null;
-  readonly flight: KeyGroupFlight;
+  readonly commands: KeyGroup;
 }) {
-  const { selection, flight } = current;
+  const { selection, commands } = current;
   if (selection === null) return false;
-  return [selection.kickKey, selection.leaveKey].some(
-    (key) => key !== null && keyLookOf(flight, key.key).busy,
+  return commands.holds(
+    [selection.kickKey, selection.leaveKey].flatMap((key) => (key === null ? [] : [key.key])),
   );
 }
 
@@ -161,19 +162,19 @@ describe('useRoomProfileController', () => {
   });
 
   it('holds the card’s key while another room command runs', async () => {
-    const flight: KeyGroupFlight = { inFlight: true, pendingKey: 'other-command' };
+    const commands = testKeyGroup({ inFlight: true, pendingKey: 'other-command' });
     const { result } = renderHook(() =>
       useRoomProfileController({
         myUserId: 'user-self',
-        submission: { commands: testKeyGroup(flight), submit: vi.fn() },
+        submission: { commands, submit: vi.fn() },
         kickSeat: vi.fn(),
       }),
     );
     act(() => result.current.open(otherPlayer));
     const kickKey = result.current.selection?.kickKey;
     if (kickKey === null || kickKey === undefined) throw new Error('expected a kick key');
-    expect(keyLookOf(flight, kickKey.key)).toBe(KeyLook.held);
-    expect(isHeld({ selection: result.current.selection, flight })).toBe(false);
+    expect(commands.lookOf(kickKey.key)).toBe(KeyLook.held);
+    expect(isHeld({ selection: result.current.selection, commands })).toBe(false);
   });
 
   it('keeps the card open for a retry and reports an authoritative rejection as a notice', async () => {

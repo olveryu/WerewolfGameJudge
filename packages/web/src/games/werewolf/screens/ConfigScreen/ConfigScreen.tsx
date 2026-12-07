@@ -139,25 +139,30 @@ export function ConfigScreen({
 
   const templateControl = (
     <span className="config-header-center">
-      <Chip
-        {...state.templatePillKey}
-        data-testid={TESTIDS.configTemplatePill}
-        aria-label={`选择板子：${state.selectedTemplateLabel}`}
-      >
-        {state.selectedTemplateLabel}
-        <IconChevronDown aria-hidden />
-      </Chip>
+      {/* Picking a board replaces the draft's roles: it freezes with the draft. */}
+      <DraftFieldset legend="板子">
+        <Chip
+          onClick={state.pickBoard}
+          data-testid={TESTIDS.configTemplatePill}
+          aria-label={`选择板子：${state.selectedTemplateLabel}`}
+        >
+          {state.selectedTemplateLabel}
+          <IconChevronDown aria-hidden />
+        </Chip>
+      </DraftFieldset>
       <span className="config-player-count">{state.totalCount}人</span>
     </span>
   );
   const reset = (
-    <IconButton
-      label="清空角色"
-      variant="plain"
-      icon={<IconTrashOutline aria-hidden />}
-      {...state.clearKey}
-      data-testid={TESTIDS.configClearRoles}
-    />
+    <DraftFieldset legend="板子角色">
+      <IconButton
+        label="清空角色"
+        variant="plain"
+        icon={<IconTrashOutline aria-hidden />}
+        onClick={state.clearRoles}
+        data-testid={TESTIDS.configClearRoles}
+      />
+    </DraftFieldset>
   );
 
   const fields = (
@@ -178,7 +183,7 @@ export function ConfigScreen({
         </p>
         <TabPanel value={state.activeTab} fill>
           <div className="config-scroll">
-            <DraftFieldset label="板子角色">
+            <DraftFieldset legend="板子角色">
               <div className="config-card-roles">
                 {activeGroup.sections.map((section, index) => {
                   const faction = FACTION_COLOR_MAP[section.faction ?? activeGroup.faction];
@@ -228,7 +233,7 @@ export function ConfigScreen({
         onClose={state.handleCloseRoleInfo}
         showRealIdentity
         variant={state.roleInfoVariant}
-        board={{ selected: state.roleInfoSelected, toggleKey: state.roleInfoBoardKey }}
+        board={{ selected: state.roleInfoSelected, onToggle: state.toggleRoleInfoBoard }}
       />
     </>
   );
@@ -274,8 +279,9 @@ export function ConfigScreen({
         <PanelDialog
           open={dialog.open}
           title={nominationDialog?.title ?? '房间设置'}
+          onClose={requestClose}
           // Leaving mid-save would drop the save's outcome: no close key and no Escape until it settles.
-          onClose={state.keys.flight.inFlight ? null : requestClose}
+          heldBy="any"
           onExitComplete={dialog.onExitComplete}
           dismissOnEscape
           footer={submit}

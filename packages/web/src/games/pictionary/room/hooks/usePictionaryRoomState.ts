@@ -186,7 +186,7 @@ export function usePictionaryRoomState({
     connection: entryController.connection,
     state,
     seatSource,
-    seatsVisuallyDisabled: commands.flight.inFlight || seatController.isSubmitting,
+    seatsVisuallyDisabled: false,
     onSeatPress,
     onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
     seatConfirmation: createRoomSeatConfirmationModel(seatController),

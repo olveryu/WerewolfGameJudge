@@ -18,8 +18,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { Button, ButtonLink } from '@/components/Button';
-import { pressSubmitKey, useKeyGroup } from '@/components/keyGroup';
-import { keyLookOf, type SubmitKey } from '@/components/keyPress';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { SegmentedLinks } from '@/components/Tabs';
 import { TextField } from '@/components/TextField';
 import type {
@@ -193,23 +192,14 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
     }
   }
 
-  const supplyKey = (action: SupplyAction): SubmitKey => ({
-    key: 'supply',
-    label: '触发补词',
-    action: () => trigger(action),
-  });
-
-  function confirm(action: SupplyAction) {
+  function confirm(action: SupplyAction, proceed: () => void) {
     void showAlert(
       '确认补词',
       `将为「${gameDisplayName(game)}」的「${stats.data?.categories.find((item) => item.id === action.category)?.name ?? action.category}」类别触发 ${action.count} 次补词，确定吗？`,
       {
         kind: 'confirm',
         // The confirming card closes on its press; the 补词 key carries the request from there.
-        confirm: {
-          label: '确定',
-          onPress: () => pressSubmitKey(keys, supplyKey(action)),
-        },
+        confirm: { label: '确定', onPress: proceed },
         dismiss: CANCEL_KEY,
       },
     );
@@ -266,13 +256,15 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
             <ButtonLink to={`/admin/agents/${game}`} replace variant="secondary">
               Agent 授权
             </ButtonLink>
-            <SupplyControls
-              categories={supplyCategories}
-              unavailable={!stats.data?.supplyEnabled || supplyCategories.length === 0}
-              supplyLook={keyLookOf(keys.flight, 'supply')}
-              gameLabel={gameDisplayName(game)}
-              onSelect={confirm}
-            />
+            <KeyGroupProvider group={keys}>
+              <SupplyControls
+                categories={supplyCategories}
+                unavailable={!stats.data?.supplyEnabled || supplyCategories.length === 0}
+                gameLabel={gameDisplayName(game)}
+                confirmSupply={confirm}
+                supply={trigger}
+              />
+            </KeyGroupProvider>
           </span>
         }
       />

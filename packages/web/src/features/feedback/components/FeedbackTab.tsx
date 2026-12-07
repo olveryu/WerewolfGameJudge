@@ -11,9 +11,10 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { toast } from '@/components/AppToaster';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
+import { DraftFieldset } from '@/components/DraftFieldset';
 import { IconButton } from '@/components/IconButton';
-import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
-import type { KeyGroupFlight, SubmitKey } from '@/components/keyPress';
+import { KeyGroupProvider, useKeyGroup, useKeyGroupContext } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import { Pressable } from '@/components/Pressable';
 import { Spinner } from '@/components/Spinner';
 import { TextArea } from '@/components/TextArea';
@@ -114,37 +115,36 @@ function SyncStatusRow({ syncStatus, syncKey }: SyncStatusRowProps) {
 
 interface FeedbackComposeProps {
   readonly text: string;
-  /** The tab's feedback requests: one at a time. */
-  readonly flight: KeyGroupFlight;
   readonly submitKey: SubmitKey;
   readonly onTextChange: (text: string) => void;
   readonly onBack: () => void;
 }
 
-function FeedbackCompose({ text, flight, submitKey, onTextChange, onBack }: FeedbackComposeProps) {
-  const isSubmitting = flight.pendingKey === submitKey.key;
+function FeedbackCompose({ text, submitKey, onTextChange, onBack }: FeedbackComposeProps) {
+  const isSubmitting = useKeyGroupContext('FeedbackCompose').lookOf(submitKey.key).busy;
   return (
     <div className="feedback-area">
       <BackButton onBack={onBack} />
-      <TextArea
-        rows={4}
-        aria-label="反馈内容"
-        value={text}
-        onChange={(event) => onTextChange(event.target.value)}
-        placeholder="说说你的建议或遇到的问题…"
-        maxLength={MAX_FEEDBACK_LENGTH}
-        disabled={flight.inFlight}
-        data-testid={TESTIDS.feedbackInput}
-      />
+      <DraftFieldset legend="反馈内容">
+        <TextArea
+          rows={4}
+          aria-label="反馈内容"
+          value={text}
+          onChange={(event) => onTextChange(event.target.value)}
+          placeholder="说说你的建议或遇到的问题…"
+          maxLength={MAX_FEEDBACK_LENGTH}
+          data-testid={TESTIDS.feedbackInput}
+        />
+      </DraftFieldset>
       <span className="feedback-char-count">
         {text.length}/{MAX_FEEDBACK_LENGTH}
       </span>
       <Button
         fullWidth
         submit={submitKey}
-        // The text clears before the history reload settles: the emptiness gate applies to an
-        // idle key only, so the in-flight key stays busy and focused.
-        disabled={!isSubmitting && text.trim().length === 0}
+        // The text clears before the history reload settles; a busy key ignores this gate (keeps
+        // its focus) until its work ends.
+        disabled={text.trim().length === 0}
         data-testid={TESTIDS.feedbackSubmitButton}
       >
         {isSubmitting ? <Spinner label="提交中" /> : '提交反馈'}
@@ -156,8 +156,6 @@ function FeedbackCompose({ text, flight, submitKey, onTextChange, onBack }: Feed
 interface FeedbackDetailProps {
   readonly feedback: FeedbackItem;
   readonly replyText: string;
-  /** The tab's feedback requests: one at a time; each key reads busy only for its own request. */
-  readonly flight: KeyGroupFlight;
   readonly onReplyTextChange: (text: string) => void;
   readonly replyKey: SubmitKey;
   /** The status chip: marks the feedback resolved or reopens it. */
@@ -171,7 +169,6 @@ interface FeedbackDetailProps {
 function FeedbackDetail({
   feedback,
   replyText,
-  flight,
   onReplyTextChange,
   replyKey,
   statusKey,
@@ -181,7 +178,7 @@ function FeedbackDetail({
 }: FeedbackDetailProps) {
   const isResolved = feedback.status === 'resolved';
   const isSynced = feedback.syncStatus === 'synced';
-  const isSendingReply = flight.pendingKey === replyKey.key;
+  const isSendingReply = useKeyGroupContext('FeedbackDetail').lookOf(replyKey.key).busy;
   const lastReply = feedback.replies.at(-1);
   const chatRef = useRef<HTMLDivElement>(null);
   const messageCount = feedback.replies.length;
@@ -259,21 +256,23 @@ function FeedbackDetail({
       </div>
 
       <div className="feedback-reply-bar">
-        <TextField
-          aria-label="追问内容"
-          value={replyText}
-          onChange={(event) => onReplyTextChange(event.target.value)}
-          placeholder="追问…"
-          maxLength={MAX_FEEDBACK_LENGTH}
-          disabled={flight.inFlight || !isSynced}
-          data-testid={TESTIDS.feedbackReplyInput}
-        />
+        <DraftFieldset legend="追问内容">
+          <TextField
+            aria-label="追问内容"
+            value={replyText}
+            onChange={(event) => onReplyTextChange(event.target.value)}
+            placeholder="追问…"
+            maxLength={MAX_FEEDBACK_LENGTH}
+            disabled={!isSynced}
+            data-testid={TESTIDS.feedbackReplyInput}
+          />
+        </DraftFieldset>
         <IconButton
           variant="primary"
           label="发送追问"
           icon={isSendingReply ? <Spinner label="发送中" /> : <IconSend aria-hidden />}
           submit={replyKey}
-          disabled={!isSendingReply && (replyText.trim().length === 0 || !isSynced)}
+          disabled={replyText.trim().length === 0 || !isSynced}
           data-testid={TESTIDS.feedbackReplySendButton}
         />
       </div>
@@ -569,7 +568,6 @@ export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
       <KeyGroupProvider group={keys}>
         <FeedbackCompose
           text={feedbackText}
-          flight={keys.flight}
           submitKey={feedbackKey('submit', '提交反馈', submit)}
           onTextChange={setFeedbackText}
           onBack={() => setView('list')}
@@ -584,7 +582,6 @@ export function FeedbackTab({ userId, onUnreadChange }: FeedbackTabProps) {
         <FeedbackDetail
           feedback={selectedFeedback}
           replyText={replyText}
-          flight={keys.flight}
           onReplyTextChange={setReplyText}
           replyKey={feedbackKey('reply', '发送追问', sendReply)}
           statusKey={

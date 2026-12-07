@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/Button';
 import { Checkbox } from '@/components/Checkbox';
 import { GameSettingsHint, GameSettingsSection } from '@/components/GameSettings';
+import { useGroupHold } from '@/components/keyGroup';
 import type { KeySpec } from '@/components/keyPress';
 import { PanelDialog } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
@@ -63,8 +64,6 @@ export interface ToolboxDiceDialogProps {
   readonly cup: ToolboxDiceCupState;
   /** 连接不可提交时为 true；只禁用操作，不改变展示。 */
   readonly isLocked: boolean;
-  /** 有房间命令在途：骰数输入框只读（输入不是键，不归组管）。 */
-  readonly isCommandInFlight: boolean;
   /** Submits with the `actionKey` the roll key hands it. */
   readonly onRoll: (actionKey: string) => Promise<boolean>;
   /** Submits with the `actionKey` the cup key hands it. */
@@ -121,13 +120,13 @@ export function ToolboxDiceDialog({
   onExitComplete,
   cup,
   isLocked,
-  isCommandInFlight,
   onRoll,
   onReveal,
   onSetCount,
   onToggleHold,
   onClose,
 }: ToolboxDiceDialogProps) {
+  const isRoomWorking = useGroupHold('ToolboxDiceDialog', 'any');
   const dice = useDiceRoll(onRoll);
   const [isCovered, setIsCovered] = useState(false);
   const [countDraft, setCountDraft] = useState<string | null>(null);
@@ -272,7 +271,9 @@ export function ToolboxDiceDialog({
               kind: 'text',
               value: countDraft ?? String(cup.targetCount),
               onChangeText: changeCountText,
-              readOnly: isUnavailable || isCommandInFlight,
+              // readOnly, not a disabled fieldset: the field keeps focus and the phone keyboard
+              // while a room command runs (DESIGN.md 按键, registered).
+              readOnly: isUnavailable || isRoomWorking,
             }}
             decrementKey={{
               submit: decrementKey,

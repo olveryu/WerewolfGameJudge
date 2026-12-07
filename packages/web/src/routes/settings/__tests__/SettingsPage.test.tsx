@@ -22,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   stats: undefined as UserStats | undefined,
   gachaStatus: undefined as { normalPacks: number; goldenPacks: number } | undefined,
   changePassword: vi.fn<(input: { oldPassword: string; newPassword: string }) => Promise<void>>(),
+  updateProfile: vi.fn<(input: { displayName?: string }) => Promise<void>>(),
+  showPrompt: vi.fn<(title: string, options: { onConfirm: (value: string) => void }) => void>(),
 }));
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuthContext: () => mocks.auth }));
@@ -32,7 +34,7 @@ vi.mock('@/features/account/queries/useUserStatsQuery', () => ({
   useUserStatsQuery: () => ({ data: mocks.stats }),
 }));
 vi.mock('@/features/account/accountMutations', () => ({
-  useUpdateProfile: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUpdateProfile: () => ({ mutateAsync: mocks.updateProfile, isPending: false }),
   useChangePassword: () => ({ mutateAsync: mocks.changePassword, isPending: false }),
   refreshSavedProfile: vi.fn(),
 }));
@@ -65,6 +67,10 @@ vi.mock('@/games/catalog', async () => {
     GAME_ACCOUNT_STATS_SECTIONS: [section('werewolf', '狼人杀'), section('fibking', '瞎掰王')],
   };
 });
+vi.mock('@/utils/alert', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/alert')>()),
+  showPrompt: mocks.showPrompt,
+}));
 vi.mock('@/utils/alertPresets', () => ({
   showErrorToast: vi.fn(),
   showNoticeToast: vi.fn(),
@@ -275,6 +281,35 @@ describe('SettingsPage', () => {
     await act(async () => fail());
     expect(screen.getByPlaceholderText('新密码（至少 6 位）')).toBeEnabled();
     expect(screen.getByText('旧密码不正确')).toBeInTheDocument();
+  });
+
+  it('asks for the name first and runs the save on the name key only once it is answered', async () => {
+    mocks.auth.user = REGISTERED_USER;
+    let finish: () => void = () => {
+      throw new Error('the name has not been sent');
+    };
+    mocks.updateProfile.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await renderSettings();
+    const nameKey = screen.getByRole('button', { name: /狼王/ });
+
+    await userEvent.click(nameKey);
+    expect(mocks.showPrompt).toHaveBeenCalledOnce();
+    // Asking is not work: the key is idle until the question is answered.
+    expect(nameKey).not.toHaveAttribute('aria-busy');
+    expect(mocks.updateProfile).not.toHaveBeenCalled();
+
+    const [, prompt] = mocks.showPrompt.mock.calls[0] ?? [];
+    if (prompt === undefined) throw new Error('the name key asked nothing');
+    act(() => prompt.onConfirm(' 新名字 '));
+    expect(mocks.updateProfile).toHaveBeenCalledExactlyOnceWith({ displayName: '新名字' });
+    expect(nameKey).toHaveAttribute('aria-busy', 'true');
+
+    await act(async () => finish());
+    expect(nameKey).not.toHaveAttribute('aria-busy');
   });
 
   it('hides the gacha entry from anonymous users', async () => {

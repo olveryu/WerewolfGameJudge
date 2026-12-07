@@ -16,6 +16,11 @@
  * in-flight flag, so a submit key cannot miss its group. Pressing a key while its group runs is
  * unreachable from the page (busy keys swallow presses, held keys are disabled); a press that gets
  * there bypassed the key components, and fails fast here.
+ *
+ * A group's flight is private to its owner: `KeyGroup` carries no flight, only what is derived from
+ * it here — a submit key's look (`lookOf`, the one table) and whether the work holds a draft or a
+ * dialog's way out (`holds`, read by `DraftFieldset`, the shared dialogs' `heldBy` and the room's
+ * seat board). Those are the only readers of a group's work outside this module.
  */
 import {
   createContext,
@@ -34,7 +39,6 @@ import {
   type KeyGroupFlight,
   KeyLook,
   keyLookOf,
-  type KeySpec,
   type SubmitKey,
 } from '@/components/keyPress';
 import { log } from '@/utils/logger';
@@ -47,20 +51,53 @@ export interface KeyGroupRun {
   readonly label: string;
 }
 
+/**
+ * Which of a group's work holds a draft or a dialog's way out: any of it, or only the work of the
+ * named submit keys (the draft they submit).
+ */
+export type GroupHold = 'any' | readonly string[];
+
 /** A group of submit keys whose work excludes each other. */
 export interface KeyGroup {
   /** Names the group in logs, e.g. 「反馈」, 「房间」. */
   readonly scope: string;
-  readonly flight: KeyGroupFlight;
-  /** The work running now, read at press time (a render's `flight` lags a press by one commit). */
+  /** The work running now, read at press time (a render lags a press by one commit). */
   readonly running: () => KeyGroupRun | null;
   /** Holds the group while a pressed key's started work runs (`work` logs it and never rejects). */
   readonly start: (submit: SubmitKey, work: Promise<void>) => void;
+  /** How submit key `key` draws now: the one look table (keyPress.ts). */
+  readonly lookOf: (key: string) => KeyLook;
+  /** Whether the group's work holds `hold` now. */
+  readonly holds: (hold: GroupHold) => boolean;
+}
+
+/**
+ * The one construction of a `KeyGroup` from its owner's flight: every owner (a page's
+ * `useKeyGroup`, the room's command submission) and the tests' frozen groups build through it, so
+ * `lookOf` and `holds` mean the same in every group.
+ */
+export function keyGroupOf(input: {
+  readonly scope: string;
+  readonly flight: KeyGroupFlight;
+  readonly running: KeyGroup['running'];
+  readonly start: KeyGroup['start'];
+}): KeyGroup {
+  const { flight } = input;
+  return {
+    scope: input.scope,
+    running: input.running,
+    start: input.start,
+    lookOf: (key) => keyLookOf(flight, key),
+    holds: (hold) =>
+      hold === 'any'
+        ? flight.inFlight
+        : flight.pendingKey !== null && hold.includes(flight.pendingKey),
+  };
 }
 
 const KeyGroupContext = createContext<KeyGroup | null>(null);
 
-/** Puts `group` above the submit keys (and draft fieldsets) that belong to it. */
+/** Puts `group` above the submit keys, draft fieldsets and held dialogs that belong to it. */
 export function KeyGroupProvider({
   group,
   children,
@@ -73,12 +110,24 @@ export function KeyGroupProvider({
 
 /** The group of the nearest `KeyGroupProvider`; `user` names the reader in the failure. */
 export function useKeyGroupContext(user: string): KeyGroup {
-  const group = use(KeyGroupContext);
+  return requireGroup(use(KeyGroupContext), user);
+}
+
+function requireGroup(group: KeyGroup | null, user: string): KeyGroup {
   if (group === null) {
     keyGroupLog.error('rendered outside a key group', { user });
     throw new Error(`[FAIL-FAST] ${user} rendered outside a KeyGroupProvider`);
   }
   return group;
+}
+
+/**
+ * Whether the enclosing group's work holds `hold` (`KeyGroup.holds`); `undefined`: nothing is
+ * held, and no group is read. `user` names the reader when it renders outside a group.
+ */
+export function useGroupHold(user: string, hold: GroupHold | undefined): boolean {
+  if (hold === undefined) return false;
+  return requireGroup(use(KeyGroupContext), user).holds(hold);
 }
 
 /**
@@ -126,17 +175,16 @@ function startLogged(scope: string, submit: SubmitKey): Promise<void> {
  */
 export function pressSubmitKey(group: KeyGroup, submit: SubmitKey): void {
   const running = group.running();
-  if (running !== null || group.flight.inFlight) {
+  if (running !== null || group.holds('any')) {
     keyGroupLog.error('submit key pressed while its group is in flight', {
       scope: group.scope,
       key: submit.key,
       label: submit.label,
       running,
-      pendingKey: group.flight.pendingKey,
     });
     throw new Error(
       `[FAIL-FAST] ${group.scope}: key "${submit.label}" pressed while ` +
-        `"${running?.label ?? group.flight.pendingKey ?? 'outside work'}" is in flight`,
+        `"${running?.label ?? 'outside work'}" is in flight`,
     );
   }
   group.start(submit, startLogged(group.scope, submit));
@@ -181,7 +229,7 @@ export function resolveSubmitKey(
   const run = () => pressSubmitKey(group, submit);
   const { ask } = submit;
   return {
-    look: keyLookOf(group.flight, submit.key),
+    look: group.lookOf(submit.key),
     onClick: options.viaForm ? undefined : ask === undefined ? run : () => ask(run),
   };
 }
@@ -232,27 +280,10 @@ export function useKeyGroupOwner(heldBy: boolean): {
   return { flight, running, run };
 }
 
-/**
- * A key that edits the draft `group`'s work submits (清空, 重置, 选板子, a question's 取消) and sits
- * outside the draft's `DraftFieldset`: an open key, frozen with the draft's fields while the
- * group's work runs. The one freeze for such keys: a page group's `draft` and `useDraftKey` (a key
- * under a group it does not own, e.g. the room action zone's question) both return it.
- */
-function draftKey(flight: KeyGroupFlight, onClick: () => void): KeySpec {
-  return { onClick, disabled: flight.inFlight };
-}
-
-/** `draftKey` under the enclosing group (`KeyGroupProvider`); fails fast outside one. */
-export function useDraftKey(user: string, onClick: () => void): KeySpec {
-  return draftKey(useKeyGroupContext(user).flight, onClick);
-}
-
 /** A page's own key group, with its form binding. */
 export interface PageKeyGroup extends KeyGroup {
   /** Binds a form's submission to submit key `submit` in this group (`formSubmission`). */
   readonly form: (submit: SubmitKey) => { readonly onSubmit: (event: FormEvent) => void };
-  /** A key that edits the draft the group's work submits (`draftKey`). */
-  readonly draft: (onClick: () => void) => KeySpec;
 }
 
 /**
@@ -265,24 +296,22 @@ export function useKeyGroup(
   options: { readonly heldBy: boolean } = { heldBy: false },
 ): PageKeyGroup {
   const owner = useKeyGroupOwner(options.heldBy);
-  const group: KeyGroup = {
+  const group = keyGroupOf({
     scope,
     flight: owner.flight,
     running: owner.running,
     start: (submit, work) => owner.run({ key: submit.key, label: submit.label }, work),
-  };
-  return {
-    ...group,
-    form: (submit) => formSubmission(group, submit),
-    draft: (onClick) => draftKey(owner.flight, onClick),
-  };
+  });
+  return { ...group, form: (submit) => formSubmission(group, submit) };
 }
 
 /**
  * A key component's press: an open key (`onClick`, always pressable), or a submit key (`submit`,
  * read from its group). `look` is for a renderer that routes a submit key's press itself (the room
- * action zone asks a key's confirmation in place): it reads the look with `useSubmitKey` and hands
- * it over with its own `onClick`.
+ * action zone's armed confirmation, the identity card's 「知道了」 unlocked by its entrance): it
+ * reads the submit key with `useSubmitKey` and hands over that look with its own `onClick`. The
+ * type does not stop a caller from passing another look; the look table stays the only source of
+ * busy and held because every such renderer passes `useSubmitKey`'s (lint and review, not types).
  */
 export type KeyPressProps<TClick> =
   | { readonly submit: SubmitKey; readonly onClick?: never; readonly look?: never }
@@ -291,7 +320,9 @@ export type KeyPressProps<TClick> =
 /**
  * What a key component puts on its native `<button>` for its press: the group's look (busy:
  * focusable, `aria-busy` + `aria-disabled`, presses swallowed; held: natively disabled) over its
- * own business `disabled`. The one implementation every key component calls.
+ * own business `disabled`. A busy key ignores its business `disabled` (its text emptied as the work
+ * started), so it keeps focus until its work ends. The one implementation every key component
+ * calls.
  */
 export function useKeyPressAttributes<TEvent extends MouseEvent<HTMLButtonElement>>(input: {
   readonly submit: SubmitKey | undefined;
@@ -310,5 +341,5 @@ export function useKeyPressAttributes<TEvent extends MouseEvent<HTMLButtonElemen
     ariaBusy: input.ariaBusy,
     ariaDisabled: input.ariaDisabled,
   });
-  return { ...busy, disabled: input.disabled === true || look.held || undefined };
+  return { ...busy, disabled: (input.disabled === true && !look.busy) || look.held || undefined };
 }

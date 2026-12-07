@@ -238,7 +238,7 @@ export function LoginOptions({
               disabled={loading}
               data-testid={TESTIDS.homeAnonLoginButton}
             >
-              {keys.flight.pendingKey === anonymousKey.key ? (
+              {keys.lookOf(anonymousKey.key).busy ? (
                 '处理中'
               ) : (
                 <>
@@ -255,7 +255,7 @@ export function LoginOptions({
 
         {onCancel && (
           <div className="login-text-keys">
-            <Button variant="text" {...keys.draft(onCancel)}>
+            <Button variant="text" onClick={onCancel}>
               取消
             </Button>
           </div>
@@ -332,7 +332,7 @@ function EmailForm({
         {!opensFixedForm && (
           <h3 className="login-form-title">{isSignUp ? '注册账号' : '邮箱登录'}</h3>
         )}
-        <DraftFieldset label={isSignUp ? '注册信息' : '登录信息'}>
+        <DraftFieldset legend={isSignUp ? '注册信息' : '登录信息'}>
           <TextField
             type="email"
             value={email}
@@ -367,7 +367,7 @@ function EmailForm({
         </DraftFieldset>
         {authError && <p className="login-error">{authError}</p>}
         <Button type="submit" submit={submitKey}>
-          {keys.flight.pendingKey === submitKey.key
+          {keys.lookOf(submitKey.key).busy
             ? '处理中'
             : isSignUp
               ? (request.signUpLabel ?? '注册')
@@ -378,13 +378,13 @@ function EmailForm({
             {request.showToggleMode !== false && (
               <Button
                 variant="text"
-                {...keys.draft(() => onStep({ kind: 'email', isSignUp: !isSignUp, email }))}
+                onClick={() => onStep({ kind: 'email', isSignUp: !isSignUp, email })}
               >
                 {isSignUp ? '已有账号？去登录' : '没有账号？去注册'}
               </Button>
             )}
             {!isSignUp && (
-              <Button variant="text" {...keys.draft(() => onStep({ kind: 'forgot', email }))}>
+              <Button variant="text" onClick={() => onStep({ kind: 'forgot', email })}>
                 忘记密码？
               </Button>
             )}
@@ -392,11 +392,11 @@ function EmailForm({
         )}
         <Button
           variant="secondary"
-          {...keys.draft(() =>
+          onClick={() =>
             (request.startWith ?? 'options') === 'options'
               ? onStep({ kind: 'options' })
-              : settle('cancelled'),
-          )}
+              : settle('cancelled')
+          }
         >
           返回
         </Button>
@@ -441,21 +441,22 @@ function ForgotPasswordForm({
       <form className="login-form" onSubmit={keys.form(submitKey).onSubmit}>
         <h3 className="login-form-title">忘记密码</h3>
         <p className="login-form-subtitle">输入注册邮箱，我们将发送验证码</p>
-        <TextField
-          type="email"
-          value={email}
-          placeholder="邮箱"
-          autoComplete="email"
-          disabled={keys.flight.inFlight}
-          onChange={(event) => setEmail(event.target.value)}
-        />
+        <DraftFieldset legend="注册邮箱">
+          <TextField
+            type="email"
+            value={email}
+            placeholder="邮箱"
+            autoComplete="email"
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </DraftFieldset>
         {error && <p className="login-error">{error}</p>}
         <Button type="submit" submit={submitKey}>
-          {keys.flight.pendingKey === submitKey.key ? '发送中…' : '发送验证码'}
+          {keys.lookOf(submitKey.key).busy ? '发送中…' : '发送验证码'}
         </Button>
         <Button
           variant="secondary"
-          {...keys.draft(() => onStep({ kind: 'email', isSignUp: false, email }))}
+          onClick={() => onStep({ kind: 'email', isSignUp: false, email })}
         >
           返回登录
         </Button>
@@ -511,7 +512,7 @@ function ResetPasswordForm({ email, onStep }: { email: string; onStep: (step: St
       <form className="login-form" onSubmit={keys.form(submitKey).onSubmit}>
         <h3 className="login-form-title">重置密码</h3>
         <p className="login-form-subtitle">{`验证码已发送至 ${email}`}</p>
-        <DraftFieldset label="重置密码">
+        <DraftFieldset legend="重置密码">
           <TextField
             value={code}
             placeholder="6位验证码"
@@ -531,7 +532,7 @@ function ResetPasswordForm({ email, onStep }: { email: string; onStep: (step: St
         </DraftFieldset>
         {error && <p className="login-error">{error}</p>}
         <Button type="submit" submit={submitKey}>
-          {keys.flight.pendingKey === submitKey.key ? '重置中…' : '重置密码'}
+          {keys.lookOf(submitKey.key).busy ? '重置中…' : '重置密码'}
         </Button>
         <div className="login-text-keys">
           <Button variant="text" submit={resendKey}>
@@ -540,7 +541,7 @@ function ResetPasswordForm({ email, onStep }: { email: string; onStep: (step: St
         </div>
         <Button
           variant="secondary"
-          {...keys.draft(() => onStep({ kind: 'email', isSignUp: false, email }))}
+          onClick={() => onStep({ kind: 'email', isSignUp: false, email })}
         >
           返回登录
         </Button>

@@ -114,7 +114,7 @@ export function PictionaryDrawingTask({
   if (previousEntry === null || previousEntry.kind === 'drawing') {
     throw new Error('[FAIL-FAST] Pictionary drawing task requires a text or missed context');
   }
-  const canEdit = !isReady && !commands.flight.inFlight && !isExpired;
+  const canEdit = !isReady && !commands.holds('any') && !isExpired;
   const canComplete = draft.elements.length > 0 && !isExpired;
 
   return (

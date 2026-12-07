@@ -8,13 +8,9 @@ import './RoomActionZone.css';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { DraftFieldset } from '@/components/DraftFieldset';
 import { IonIcon } from '@/components/icons/IonIcon';
-import {
-  type KeyGroup,
-  useDraftKey,
-  useKeyGroupContext,
-  useSubmitKey,
-} from '@/components/keyGroup';
+import { type KeyGroup, useKeyGroupContext, useSubmitKey } from '@/components/keyGroup';
 import { KeyLook } from '@/components/keyPress';
 import { Pressable } from '@/components/Pressable';
 import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
@@ -346,9 +342,6 @@ function ZoneConfirm({
   // whose press then runs the key) is always pressable.
   const submitPress = useSubmitKey(confirmKey.submit);
   const press = submitPress === null ? confirmKey.onClick : submitPress.onClick;
-  // Cancel withdraws the question whose answer the room's command submits: frozen with it while
-  // a command runs, so a confirmed answer is never shown as withdrawn.
-  const cancelKey = useDraftKey('RoomActionZone', interaction.onCancel);
   return (
     <>
       <ZoneHead
@@ -371,17 +364,21 @@ function ZoneConfirm({
             id: 'cancel',
             role: 'secondary',
             node: (
-              <Button
-                variant="secondary"
-                size="lg"
-                cell="regular"
-                fullWidth
-                onClick={cancelKey.onClick}
-                disabled={cancelKey.disabled}
-                data-testid={TESTIDS.roomActionZoneCancel}
-              >
-                取消
-              </Button>
+              // 取消 withdraws the question whose answer the room's command submits: it freezes
+              // with the question while a command runs, so a confirmed answer is never shown as
+              // withdrawn.
+              <DraftFieldset legend={interaction.title}>
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  cell="regular"
+                  fullWidth
+                  onClick={interaction.onCancel}
+                  data-testid={TESTIDS.roomActionZoneCancel}
+                >
+                  取消
+                </Button>
+              </DraftFieldset>
             ),
           },
           {

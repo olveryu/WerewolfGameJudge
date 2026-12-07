@@ -280,15 +280,17 @@ export function useConfigScreenState({
   /** Nominate mode submits the board directly; otherwise the Rules step owns create/save. */
   const continueKey: KeySpec =
     nominateMode === undefined
-      ? keys.draft(() => {
-          const roles = validRoles();
-          if (roles === null) return;
-          onContinue({
-            roles,
-            rules,
-            ...(existingRoomCode === undefined ? {} : { existingRoomCode }),
-          });
-        })
+      ? {
+          onClick: () => {
+            const roles = validRoles();
+            if (roles === null) return;
+            onContinue({
+              roles,
+              rules,
+              ...(existingRoomCode === undefined ? {} : { existingRoomCode }),
+            });
+          },
+        }
       : {
           submit: {
             key: 'continue',
@@ -370,11 +372,12 @@ export function useConfigScreenState({
     selection,
     totalCount,
     variantOverrides,
-    templatePillKey: keys.draft(onPickBoard),
+    /** Opens the board picker; the page puts it with the draft's fields (`DraftFieldset`). */
+    pickBoard: onPickBoard,
     continueKey,
     toggleRole,
-    /** 清空角色: edits the draft, frozen while a nomination is in flight. */
-    clearKey: keys.draft(handleClearSelection),
+    /** 清空角色: edits the draft; the page puts it with the draft's fields (`DraftFieldset`). */
+    clearRoles: handleClearSelection,
     selectedTemplateLabel,
     // Role info (with variant switching)
     roleInfoId: roleInfoActiveVariant,
@@ -383,7 +386,7 @@ export function useConfigScreenState({
     handleCloseRoleInfo: () => setRoleInfoBaseId(null),
     handleRoleInfoVariantSelect,
     roleInfoSelected,
-    roleInfoBoardKey: keys.draft(handleRoleInfoToggle),
+    toggleRoleInfoBoard: handleRoleInfoToggle,
     // Faction tabs
     tabItems,
     activeTab,

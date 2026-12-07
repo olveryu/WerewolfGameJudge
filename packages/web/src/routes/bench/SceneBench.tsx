@@ -4,6 +4,7 @@ import { FRAME_IDS, type FrameId } from '@game-judge/game-engine/product/rewards
 import { type RefObject, Suspense, use, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { RoomSeatBoard } from '@/features/room/components/RoomSeatBoard';
 import type { RoomSeatViewModel } from '@/features/room/model/RoomSeatDataSource';
 import type { RoomSeatBoardModel } from '@/features/room/model/RoomShellModel';
@@ -160,6 +161,8 @@ function BenchSeat({ seat, seatDecorations, hostRef, animate }: BenchSeatProps) 
  * effect id) and `entrance`, for side-by-side checks against the previous client's seat tile.
  */
 function BenchSeatBoard({ searchParams }: { searchParams: URLSearchParams }) {
+  // A room seat board reads its room's key group (RoomShell provides it); the bench's stays idle.
+  const keys = useKeyGroup('场景台');
   const seat: RoomSeatViewModel = {
     seat: 0,
     player: {
@@ -189,9 +192,11 @@ function BenchSeatBoard({ searchParams }: { searchParams: URLSearchParams }) {
   };
   return (
     <main className="bench-page">
-      <Suspense fallback={null}>
-        <RoomSeatBoard model={model} header={null} footer={null} />
-      </Suspense>
+      <KeyGroupProvider group={keys}>
+        <Suspense fallback={null}>
+          <RoomSeatBoard model={model} header={null} footer={null} />
+        </Suspense>
+      </KeyGroupProvider>
     </main>
   );
 }

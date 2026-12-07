@@ -51,6 +51,17 @@ export function MaintenanceSettingsPage() {
   );
 }
 
+/** What keeps a maintenance draft from being saved, read at the press (the clock included). */
+function maintenanceDraftProblem(configuration: MaintenanceConfig): string | null {
+  const validated = maintenanceSchema.safeParse(configuration);
+  if (!validated.success) return '请填写维护说明，并选择自动恢复时间。';
+  const { enabled, endsAt } = validated.data;
+  if (enabled && (endsAt === null || Date.parse(endsAt) <= Date.now())) {
+    return '自动恢复时间必须晚于当前时间。';
+  }
+  return null;
+}
+
 function MaintenanceEditor({ initialConfiguration }: { initialConfiguration: MaintenanceConfig }) {
   const [configuration, setConfiguration] = useState(initialConfiguration);
   const [previousConfiguration, setPreviousConfiguration] = useState(initialConfiguration);
@@ -86,24 +97,15 @@ function MaintenanceEditor({ initialConfiguration }: { initialConfiguration: Mai
   const saveKey: SubmitKey = { key: 'save', label: '保存维护设置', action: save };
   // An invalid draft is told in place and never presses the key: only a valid one starts a save.
   const submit = (event: FormEvent) => {
-    setFeedback(null);
-    const validated = maintenanceSchema.safeParse(configuration);
-    if (!validated.success) {
+    const problem = maintenanceDraftProblem(configuration);
+    setFeedback(problem === null ? null : { error: true, message: problem });
+    if (problem !== null) {
       event.preventDefault();
-      setFeedback({ error: true, message: '请填写维护说明，并选择自动恢复时间。' });
-      return;
-    }
-    if (
-      validated.data.enabled &&
-      (validated.data.endsAt === null || Date.parse(validated.data.endsAt) <= Date.now())
-    ) {
-      event.preventDefault();
-      setFeedback({ error: true, message: '自动恢复时间必须晚于当前时间。' });
       return;
     }
     keys.form(saveKey).onSubmit(event);
   };
-  const saving = keys.flight.pendingKey === saveKey.key;
+  const saving = keys.lookOf(saveKey.key).busy;
 
   return (
     <div className="admin-grid">
@@ -122,7 +124,7 @@ function MaintenanceEditor({ initialConfiguration }: { initialConfiguration: Mai
               到指定时间自动结束维护。时间按当前设备时区 （
               {Intl.DateTimeFormat().resolvedOptions().timeZone}）设置。
             </p>
-            <DraftFieldset label="维护设置">
+            <DraftFieldset legend="维护设置">
               <label className="admin-maintenance-switch">
                 <Checkbox
                   checked={configuration.enabled}

@@ -340,7 +340,6 @@ function IndependentToolboxContent(
               {...overlay}
               cup={cup}
               isLocked={false}
-              isCommandInFlight={base.commands.flight.inFlight}
               onClose={() => setDialog(null)}
               onRoll={async () => {
                 updateDice({ type: 'toolbox.dice.roll', instanceId, cupVersion: cup.version });

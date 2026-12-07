@@ -12,7 +12,7 @@ import { z } from 'zod';
 
 import { toast } from '@/components/AppToaster';
 import type { KeyGroup } from '@/components/keyGroup';
-import { keyLookOf, type KeySpec, type SubmitKey } from '@/components/keyPress';
+import type { KeySpec, SubmitKey } from '@/components/keyPress';
 import type { RolePortraitImage } from '@/components/RolePortrait';
 import { type ScopedDraft, useScopedDraft } from '@/features/room/hooks/useScopedDraft';
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
@@ -152,8 +152,9 @@ type StepKeyPress = (
 export function useStepInteraction(input: UseStepInteractionInput): StepInteraction {
   const { presentation, draftIdentity, describeConfirmation, submit, isSuspended } = input;
   const { commands, hasPendingDurable, resolvePortrait, progress = null } = input;
-  // The seats are a draft of the step's answer: they freeze while the room's work runs.
-  const hasPendingCommand = commands.flight.inFlight || hasPendingDurable;
+  // The seats are a draft of the step's answer: they freeze while the room's work runs (a
+  // registered reader of the room's work outside a key, DESIGN.md 按键: seats are not fields).
+  const hasPendingCommand = commands.holds('any') || hasPendingDurable;
   const contextKey =
     presentation === null ? 'inactive' : `${presentation.stepId}:${presentation.serial}`;
   const isLocked = isSuspended || hasPendingCommand;
@@ -522,8 +523,7 @@ function useStaleInteractionToast(
   // A question whose answer is on its way is answered, not open.
   const answer = interaction?.kind === 'confirm' ? interaction.confirmKey.submit : undefined;
   const isQuestionOpen =
-    interaction?.kind === 'confirm' &&
-    (answer === undefined || !keyLookOf(commands.flight, answer.key).busy);
+    interaction?.kind === 'confirm' && (answer === undefined || !commands.lookOf(answer.key).busy);
   const openContext = useRef<string | null>(null);
   useEffect(() => {
     if (openContext.current !== null && openContext.current !== contextKey) {

@@ -141,9 +141,8 @@ export function useFibRoomState({
     hasViewed:
       state.phase !== 'viewing' ||
       (effectiveSeat !== null && state.round.viewedSeats.includes(effectiveSeat)),
-    commands,
-    submitViewed: () =>
-      submit('确认查看身份', { type: 'fibking.role.viewed' }, { controlledSeat, actionKey: null }),
+    submitViewed: (actionKey) =>
+      submit('确认查看身份', { type: 'fibking.role.viewed' }, { controlledSeat, actionKey }),
   });
   // 旁观者与结束阶段：题目 / 公开结果是公开信息，没有查看记录也没有开牌。在座玩家离开结束阶段
   // （房主开新一轮）时公开视图收起：新一轮的身份只经查看协议看。
@@ -312,7 +311,7 @@ export function useFibRoomState({
     connection: entryController.connection,
     state,
     seatSource,
-    seatsVisuallyDisabled: commands.flight.inFlight || seatController.isSubmitting,
+    seatsVisuallyDisabled: false,
     onSeatPress,
     onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
     seatConfirmation: createRoomSeatConfirmationModel(seatController),

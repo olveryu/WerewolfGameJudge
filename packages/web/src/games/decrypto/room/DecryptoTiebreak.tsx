@@ -163,7 +163,7 @@ export function DecryptoTiebreakJudge({
       }
     >
       {/* The marks edit what the judgement key sends: frozen while any command runs. */}
-      <DraftFieldset label="加赛判定">
+      <DraftFieldset legend="加赛判定">
         <ol
           role="list"
           className="decrypto-judge-list"

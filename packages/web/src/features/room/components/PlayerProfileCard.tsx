@@ -18,8 +18,7 @@ import { useNavigate } from 'react-router';
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { Button } from '@/components/Button';
 import { InfoSheet } from '@/components/InfoSheet';
-import { useKeyGroupContext } from '@/components/keyGroup';
-import { keyLookOf } from '@/components/keyPress';
+import { useGroupHold } from '@/components/keyGroup';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { Pressable } from '@/components/Pressable';
 import { SectionHeading } from '@/components/SectionHeading';
@@ -105,9 +104,9 @@ export function PlayerProfileCard({
   } | null>(null);
   // A seat action pressed on the card is in flight (its key is busy in the room's group): the card
   // stays, with nothing else to press. Derived from the group, never declared by the model.
-  const { flight } = useKeyGroupContext('PlayerProfileCard');
-  const isHeld = [model.kickKey, model.leaveKey].some(
-    (seatKey) => seatKey !== null && keyLookOf(flight, seatKey.key).busy,
+  const isHeld = useGroupHold(
+    'PlayerProfileCard',
+    [model.kickKey, model.leaveKey].flatMap((seatKey) => (seatKey === null ? [] : [seatKey.key])),
   );
   const profileName = target.seat === null ? target.rosterName : `${target.seat + 1}号座位`;
   const handleGameCountChange = useCallback(

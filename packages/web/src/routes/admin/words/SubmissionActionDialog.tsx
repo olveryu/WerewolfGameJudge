@@ -81,7 +81,7 @@ export function SubmissionActionDialog({
       await command.mutateAsync(input);
     },
   };
-  const sending = keys.flight.pendingKey === confirmKey.key;
+  const sending = keys.lookOf(confirmKey.key).busy;
   // Dismiss and unpublish are destructive: an alert dialog with the danger key.
   // The reason is optional for every action.
   const isDangerousAction = ['dismiss', 'unpublish'].includes(confirmation.action);
@@ -93,14 +93,15 @@ export function SubmissionActionDialog({
         onExitComplete={onExitComplete}
         role={isDangerousAction ? 'alertdialog' : 'dialog'}
         title={title}
-        onClose={keys.flight.inFlight ? null : onClose}
+        onClose={onClose}
+        heldBy="any"
         actions={{
           kind: 'keys',
           keys: {
             kind: 'submit',
             size: 'md',
             danger: isDangerousAction,
-            dismiss: { label: '取消', onPress: onClose, disabled: keys.flight.inFlight },
+            dismiss: { label: '取消', onPress: onClose },
             submit: {
               label: sending
                 ? '正在处理…'

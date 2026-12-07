@@ -157,7 +157,7 @@ export function useStoryRelayRoomState(
     state,
     revision,
     controlledSeat,
-    seatsVisuallyDisabled: commands.flight.inFlight || seatController.isSubmitting,
+    seatsVisuallyDisabled: false,
     onSeatPress,
     onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
     seatController,

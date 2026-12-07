@@ -492,7 +492,6 @@ describe('createUndercoverRoomShellModel', () => {
   }
 
   const controls: UndercoverRoundControls = {
-    commands: testKeyGroup(),
     controlledSeat: null,
     card: null,
     entrance: 'review',
@@ -500,7 +499,7 @@ describe('createUndercoverRoomShellModel', () => {
     shouldConfirm: false,
     openCard: vi.fn(),
     closeCard: vi.fn(),
-    confirmCard: vi.fn(),
+    acknowledgeKey: { onClick: vi.fn() },
     markAllBotsViewed: vi.fn(),
     begin: vi.fn(),
     isSelecting: false,
@@ -880,7 +879,6 @@ describe('createUndercoverHostManagement task body', () => {
 
 describe('createUndercoverPlayerActions phase messages (PR-B G-1/G-7/G-9)', () => {
   const idleControls: UndercoverRoundControls = {
-    commands: testKeyGroup(),
     controlledSeat: null,
     card: null,
     entrance: 'review',
@@ -888,7 +886,7 @@ describe('createUndercoverPlayerActions phase messages (PR-B G-1/G-7/G-9)', () =
     shouldConfirm: false,
     openCard: vi.fn(),
     closeCard: vi.fn(),
-    confirmCard: vi.fn(),
+    acknowledgeKey: { onClick: vi.fn() },
     markAllBotsViewed: vi.fn(),
     begin: vi.fn(),
     isSelecting: false,

@@ -19,8 +19,8 @@ import { pickHandDrawnAvatarUrls } from '@/components/avatar/avatarSources';
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { IconButton } from '@/components/IconButton';
-import { KeyGroupProvider, pressSubmitKey, useKeyGroup } from '@/components/keyGroup';
-import { keyLookOf, type KeySpec, type SubmitKey } from '@/components/keyPress';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
+import type { KeySpec, SubmitKey } from '@/components/keyPress';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { packBadgeText } from '@/components/packBadgeCount';
 import { Pressable } from '@/components/Pressable';
@@ -233,7 +233,7 @@ function ChangePasswordForm({ onDone }: { onDone: () => void }) {
   return (
     <KeyGroupProvider group={keys}>
       <form className="settings-form" onSubmit={keys.form(changeKey).onSubmit}>
-        <DraftFieldset label="修改密码">
+        <DraftFieldset legend="修改密码">
           <TextField
             type="password"
             placeholder="旧密码"
@@ -258,7 +258,7 @@ function ChangePasswordForm({ onDone }: { onDone: () => void }) {
         </DraftFieldset>
         {error && <p className="settings-error">{error}</p>}
         <div className="settings-row-actions">
-          <Button variant="secondary" {...keys.draft(onDone)}>
+          <Button variant="secondary" onClick={onDone}>
             取消
           </Button>
           <Button type="submit" submit={changeKey}>
@@ -333,17 +333,21 @@ function AccountSection({ user }: { user: User }) {
     }
   };
 
-  // The name key opens the prompt; once confirmed, the request runs on that key.
-  const editName = () => {
-    showPrompt('修改昵称', {
-      placeholder: '请输入昵称',
-      defaultValue: user.displayName ?? '',
-      onConfirm: (value) =>
-        pressSubmitKey(
-          keys,
-          accountKey('name', '修改昵称', () => saveName(value)),
-        ),
-    });
+  // The name key asks for the name first; the confirmed name is what its work saves.
+  const confirmedName = useRef('');
+  const nameKey: SubmitKey = {
+    key: 'name' satisfies AccountKey,
+    label: '修改昵称',
+    action: () => saveName(confirmedName.current),
+    ask: (run) =>
+      showPrompt('修改昵称', {
+        placeholder: '请输入昵称',
+        defaultValue: user.displayName ?? '',
+        onConfirm: (value) => {
+          confirmedName.current = value;
+          run();
+        },
+      }),
   };
 
   /** Opens the login dialog in a binding mode; the row stays busy until the dialog settles. */
@@ -446,7 +450,7 @@ function AccountSection({ user }: { user: User }) {
               <span className="settings-name">匿名用户</span>
             ) : (
               <span className="settings-name-row">
-                <Pressable look={keyLookOf(keys.flight, 'name')} onClick={editName}>
+                <Pressable submit={nameKey}>
                   <span className="settings-name">
                     {user.displayName === null ? (
                       '点击设置名字'
@@ -562,7 +566,7 @@ function AccountSection({ user }: { user: User }) {
                 <ActionEntry
                   icon={<IconKeyOutline aria-hidden />}
                   label="修改密码"
-                  press={keys.draft(() => setIsChangingPassword(true))}
+                  press={{ onClick: () => setIsChangingPassword(true) }}
                 />
               ))}
             {showSwitchAccount && (

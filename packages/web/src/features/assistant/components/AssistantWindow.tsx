@@ -94,11 +94,9 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
 
   // The window's keys are the hook's one key group (an ask from outside holds them too).
   const sendKey = chat.keyOf('send');
-  // Sending clears the text and starts the cooldown; while its own ask runs the key stays busy
-  // (focus kept), so those conditions apply only to a key that is not running.
-  const isSendUnavailable =
-    chat.keys.flight.pendingKey !== sendKey.key &&
-    (!chat.inputText.trim() || chat.cooldownRemaining > 0);
+  // Sending clears the text and starts the cooldown; a busy key ignores this gate (keeps its
+  // focus) while its own ask runs.
+  const isSendUnavailable = !chat.inputText.trim() || chat.cooldownRemaining > 0;
 
   const renderSendContent = () => {
     // Loading disables the key, so the spinner draws on the disabled face, not the primary fill.

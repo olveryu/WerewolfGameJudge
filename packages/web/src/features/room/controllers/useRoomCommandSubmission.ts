@@ -6,7 +6,7 @@
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { useCallback, useMemo } from 'react';
 
-import { type KeyGroup, useKeyGroupOwner } from '@/components/keyGroup';
+import { type KeyGroup, keyGroupOf, useKeyGroupOwner } from '@/components/keyGroup';
 import {
   isRoomGoneFailure,
   presentRoomCommandFailure,
@@ -154,14 +154,17 @@ export function useRoomCommandSubmission<TState extends BaseGameState<string>>(
   );
 
   const commands = useMemo<KeyGroup>(
-    () => ({
-      scope: '房间',
-      flight,
-      running,
-      // A room key's work submits through `submit` above, which already holds the room: the
-      // started work needs nothing more from the group.
-      start: () => undefined,
-    }),
+    () =>
+      keyGroupOf({
+        scope: '房间',
+        flight,
+        running,
+        // The room's contract: a room key's action calls `submit` above synchronously (before its
+        // first await), and `submit` holds the room with the command's own label and action key.
+        // The started work therefore needs nothing more from the group; an action that awaited
+        // before submitting would leave the room free in between.
+        start: () => undefined,
+      }),
     [flight, running],
   );
   return useMemo(() => ({ commands, submit }), [commands, submit]);

@@ -49,8 +49,7 @@ const CASES: readonly Case[] = [
           kind: 'review',
           art: ART,
           seat: 0,
-          acknowledgeBlocked: false,
-          onAcknowledge: onClose,
+          acknowledgeKey: { onClick: onClose },
         }}
         role={ROLE}
         face={{

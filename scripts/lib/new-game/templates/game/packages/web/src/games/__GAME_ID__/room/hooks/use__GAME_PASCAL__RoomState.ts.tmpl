@@ -271,9 +271,8 @@ export function use__GAME_PASCAL__RoomState(
     hasViewed:
       state.phase.kind === 'ended' ||
       (effectiveSeat !== null && state.roleViewedSeats.includes(effectiveSeat)),
-    commands,
-    submitViewed: () =>
-      submit('查看身份', { type: '__GAME_ID__.role.viewed' }, { controlledSeat, actionKey: null }),
+    submitViewed: (actionKey) =>
+      submit('查看身份', { type: '__GAME_ID__.role.viewed' }, { controlledSeat, actionKey }),
   });
 //#end
   // 本局复盘：入口、弹窗与图片分享归平台，复盘文档由模块声明的 review 给出。
@@ -355,7 +354,7 @@ export function use__GAME_PASCAL__RoomState(
     state,
     revision,
     controlledSeat,
-    seatsVisuallyDisabled: commands.flight.inFlight || seatController.isSubmitting,
+    seatsVisuallyDisabled: false,
     onSeatPress,
 //#cap botsAndTakeover
     onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,

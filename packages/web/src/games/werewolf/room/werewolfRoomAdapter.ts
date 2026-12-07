@@ -661,8 +661,7 @@ export function createWerewolfRoomShellModel(input: WerewolfRoomShellModelInput)
       sheriffElectionView: input.sheriffElectionPanel?.view ?? null,
       revision: `${input.revision}:${controlledSeat ?? 'self'}:${input.seatSelection?.eligible.join(',') ?? '-'}:${selectedSeats(input.seatSelection).join(',')}`,
     }),
-    seatsVisuallyDisabled:
-      isAudioPlaybackLocked(state.isAudioPlaying) || input.commands.flight.inFlight,
+    seatsVisuallyDisabled: isAudioPlaybackLocked(state.isAudioPlaying),
     onBotSeatLongPress: input.onBotSeatLongPress,
     playerActions: input.playerActions,
     buildHostManagement,

@@ -6,7 +6,6 @@ import { useState } from 'react';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
-import { useKeyGroupContext } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { PickerSheet } from '@/components/PickerSheet';
 import IconCheckmark from '~icons/ion/checkmark';
@@ -159,7 +158,7 @@ function useRoomPlayerPick({
     <>
       {intro}
       {/* The rows are the draft the confirm key sends: frozen while the room's command runs. */}
-      <DraftFieldset label={title} role={isRadio ? 'radiogroup' : undefined}>
+      <DraftFieldset legend={title} role={isRadio ? 'radiogroup' : undefined}>
         <div className="room-player-pick-list">
           {players.map((player) => {
             const checked = selection.includes(player.seat);
@@ -285,12 +284,12 @@ export function RoomPlayerPickDialog({
   readonly closeLabel?: string;
 }) {
   const { selection, list } = useRoomPlayerPick({ ...props, rowTestId: testIds.row });
-  // Leaving mid-submission would drop its outcome: no close key until the room's work settles.
-  const { flight } = useKeyGroupContext('RoomPlayerPickDialog');
   return (
     <DecisionDialog
       open={props.open}
-      onClose={flight.inFlight ? null : props.onClose}
+      onClose={props.onClose}
+      // Leaving mid-submission would drop its outcome: no way out until the room's work settles.
+      heldBy="any"
       onExitComplete={props.onExitComplete}
       title={
         <span className="room-player-pick-dialog-title">
@@ -310,7 +309,6 @@ export function RoomPlayerPickDialog({
           dismiss: {
             label: cancelLabel,
             onPress: props.onClose,
-            disabled: flight.inFlight,
             'data-testid': testIds.cancel,
           },
           confirm: {

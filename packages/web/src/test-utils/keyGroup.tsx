@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 
-import { type KeyGroup, KeyGroupProvider } from '@/components/keyGroup';
+import { type KeyGroup, keyGroupOf, KeyGroupProvider } from '@/components/keyGroup';
 import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight, type KeySpec } from '@/components/keyPress';
 import type { RoomActionState, RoomKeyPress } from '@/features/room/model/RoomAction';
 import { resolveRoomKeyState } from '@/features/room/model/roomKeyState';
@@ -15,12 +15,7 @@ export function testKeyGroup(
   flight: KeyGroupFlight = IDLE_KEY_GROUP_FLIGHT,
   scope = '测试',
 ): KeyGroup {
-  return {
-    scope,
-    flight,
-    running: () => null,
-    start: () => undefined,
-  };
+  return keyGroupOf({ scope, flight, running: () => null, start: () => undefined });
 }
 
 interface PressedRoomKey {

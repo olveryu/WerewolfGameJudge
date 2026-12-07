@@ -19,6 +19,11 @@ import { isEffectiveRoomParticipant, type RoomViewer } from './RoomViewer';
 export interface RoomShellModelInput
   extends Omit<RoomShellModel, 'header' | 'seats' | 'hostManagement'>, BuildRoomHeaderModelInput {
   readonly seatSource: RoomSeatDataSource;
+  /**
+   * The game's own reason to dim the seat board (the audio playback lock). The room's work is not
+   * one: the shell adds the seat request (`seatConfirmation`) here, and the board adds any room
+   * command in flight itself (`RoomSeatBoard`).
+   */
   readonly seatsVisuallyDisabled: boolean;
   readonly onSeatPress: RoomSeatBoardModel['onSeatPress'];
   readonly onBotSeatLongPress: RoomSeatBoardModel['onBotSeatLongPress'];
@@ -124,7 +129,8 @@ export function createRoomShellModel(
     connection: input.connection,
     seats: {
       source: input.seatSource,
-      visuallyDisabled: input.seatsVisuallyDisabled,
+      visuallyDisabled:
+        input.seatsVisuallyDisabled || input.seatConfirmation?.isSubmitting === true,
       onSeatPress: input.onSeatPress,
       onBotSeatLongPress: input.onBotSeatLongPress,
     },

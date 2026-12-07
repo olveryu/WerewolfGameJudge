@@ -6,6 +6,7 @@ import {
 import { useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { DraftFieldset } from '@/components/DraftFieldset';
 import { IconButton } from '@/components/IconButton';
 import { pressSubmitKey, useKeyGroupContext } from '@/components/keyGroup';
 import { PanelDialog } from '@/components/PanelDialog';
@@ -130,27 +131,29 @@ function TeamColumn({
       {isFixed && (
         <div className="decrypto-encryptor-slot">
           <label htmlFor={fieldId}>{teamNames[team]}出题人</label>
-          <Select
-            id={fieldId}
-            name={`encryptor-${team}`}
-            data-testid={TESTIDS.decryptoEncryptorSelect(team)}
-            value={phase.encryptors[team] ?? ''}
-            // A field has no busy state: it is held while any command runs, its own included.
-            disabled={!screen.isHost || commands.flight.inFlight}
-            title={encryptor === undefined ? '待选择' : seatLabel(encryptor)}
-            onChange={(event) =>
-              pressSubmitKey(commands, pickEncryptor(Number(event.target.value)))
-            }
-          >
-            <option value="" disabled>
-              选择出题人
-            </option>
-            {members.map((player) => (
-              <option key={player.seat} value={player.seat}>
-                {seatLabel(player)}
+          {/* A field has no busy state: it freezes while any room command runs, its own included. */}
+          <DraftFieldset legend={`${teamNames[team]}出题人`}>
+            <Select
+              id={fieldId}
+              name={`encryptor-${team}`}
+              data-testid={TESTIDS.decryptoEncryptorSelect(team)}
+              value={phase.encryptors[team] ?? ''}
+              disabled={!screen.isHost}
+              title={encryptor === undefined ? '待选择' : seatLabel(encryptor)}
+              onChange={(event) =>
+                pressSubmitKey(commands, pickEncryptor(Number(event.target.value)))
+              }
+            >
+              <option value="" disabled>
+                选择出题人
               </option>
-            ))}
-          </Select>
+              {members.map((player) => (
+                <option key={player.seat} value={player.seat}>
+                  {seatLabel(player)}
+                </option>
+              ))}
+            </Select>
+          </DraftFieldset>
         </div>
       )}
       <div className="decrypto-team-members" role="group" aria-label={`${teamNames[team]}成员`}>

@@ -20,6 +20,8 @@ import { TESTIDS } from '@/testids';
 import IconGameControllerOutline from '~icons/ion/game-controller-outline';
 
 const COUNTDOWN_TICK_MS = 250;
+/** The seat confirmation's one submit key (its group is the dialog's own). */
+const SEAT_CONFIRM_KEY = 'confirm';
 
 /** Seconds until `atMs`, never below 1 so the copy never reads 「0 秒后」. */
 function secondsUntil(atMs: number, nowMs: number): number {
@@ -165,8 +167,9 @@ export function RoomSeatConfirmModal({
       <DecisionDialog
         open={shown.open}
         onExitComplete={shown.onExitComplete}
-        // Leaving mid-request would drop its outcome: no close key and no Escape until it settles.
-        onClose={model.isSubmitting ? null : model.onCancel}
+        onClose={model.onCancel}
+        // Leaving mid-request would drop its outcome: no way out until it settles.
+        heldBy="any"
         title={copy.title}
         titleTestId={TESTIDS.seatConfirmTitle}
         testId={TESTIDS.seatConfirmModal}
@@ -175,17 +178,15 @@ export function RoomSeatConfirmModal({
           keys: {
             kind: 'confirm',
             size: 'md',
-            // 确定 is busy while the seat request runs; 取消 is unavailable then (leaving would drop
-            // the request's outcome).
+            // 确定 is busy while the seat request runs; 取消 waits with the dialog (`heldBy`).
             dismiss: {
               label: '取消',
               onPress: model.onCancel,
-              disabled: model.isSubmitting,
               'data-testid': TESTIDS.seatConfirmCancel,
             },
             confirm: {
-              label: model.isSubmitting ? copy.submittingText : copy.confirmText,
-              submit: { key: 'confirm', label: copy.title, action: model.onConfirm },
+              label: keys.lookOf(SEAT_CONFIRM_KEY).busy ? copy.submittingText : copy.confirmText,
+              submit: { key: SEAT_CONFIRM_KEY, label: copy.title, action: model.onConfirm },
               'data-testid': TESTIDS.seatConfirmOk,
             },
           },

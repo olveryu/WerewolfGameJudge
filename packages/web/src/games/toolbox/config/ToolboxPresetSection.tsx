@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { DraftFieldset } from '@/components/DraftFieldset';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { Select } from '@/components/Select';
@@ -121,8 +122,8 @@ export function ToolboxPresetSection({
 
   const saved = presets.data ?? [];
   const selected = saved.find((preset) => preset.id === selectedId) ?? null;
-  // Saving, updating and deleting run on the page's keys, so the group's flight (`keys.flight`)
-  // freezes the choice and the name while one runs.
+  // Saving, updating and deleting run on the page's keys: the choice and the name are their draft,
+  // each in a DraftFieldset that freezes while one runs.
   const summaryCount = saved.length > 0 ? `（${saved.length} 套）` : '（可选）';
 
   const load = (preset: ToolboxPreset) => {
@@ -244,38 +245,42 @@ export function ToolboxPresetSection({
           saved.length > 0 && (
             <>
               <label htmlFor={choiceId}>使用已保存的方案</label>
-              <Select
-                id={choiceId}
-                value={selectedId}
-                disabled={isDisabled || keys.flight.inFlight}
-                onChange={(event) => {
-                  const preset = saved.find((item) => item.id === event.currentTarget.value);
-                  if (preset === undefined) {
-                    setSelectedId('');
-                    return;
-                  }
-                  load(preset);
-                }}
-              >
-                <option value="">选择方案</option>
-                {saved.map((preset) => (
-                  <option key={preset.id} value={preset.id}>
-                    {preset.name}
-                  </option>
-                ))}
-              </Select>
+              <DraftFieldset legend="已保存的方案">
+                <Select
+                  id={choiceId}
+                  value={selectedId}
+                  disabled={isDisabled}
+                  onChange={(event) => {
+                    const preset = saved.find((item) => item.id === event.currentTarget.value);
+                    if (preset === undefined) {
+                      setSelectedId('');
+                      return;
+                    }
+                    load(preset);
+                  }}
+                >
+                  <option value="">选择方案</option>
+                  {saved.map((preset) => (
+                    <option key={preset.id} value={preset.id}>
+                      {preset.name}
+                    </option>
+                  ))}
+                </Select>
+              </DraftFieldset>
             </>
           )
         )}
         <label htmlFor={nameId}>方案名称</label>
-        <TextField
-          id={nameId}
-          value={name}
-          maxLength={TOOLBOX_IDENTITY_LIMITS.nameMaxLength}
-          autoComplete="off"
-          disabled={isDisabled || keys.flight.inFlight}
-          onChange={(event) => setName(event.currentTarget.value)}
-        />
+        <DraftFieldset legend="方案名称">
+          <TextField
+            id={nameId}
+            value={name}
+            maxLength={TOOLBOX_IDENTITY_LIMITS.nameMaxLength}
+            autoComplete="off"
+            disabled={isDisabled}
+            onChange={(event) => setName(event.currentTarget.value)}
+          />
+        </DraftFieldset>
         <div className="toolbox-identity-inline-actions">
           <Button variant="secondary" submit={save} disabled={isDisabled}>
             保存新方案

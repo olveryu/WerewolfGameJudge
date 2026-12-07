@@ -59,12 +59,21 @@ describe('Button loading', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('stays natively disabled when the caller has another reason it is unavailable', () => {
-    render(
+  it('keeps focus through its own work even when its business reason would disable it', () => {
+    // The work emptied its draft as it started (a sent message): the key stays busy and focusable
+    // until the work ends, and is natively disabled by that reason only once idle again.
+    const { rerender } = render(
       <Button look={KeyLook.busy} disabled>
-        保存
+        发送
       </Button>,
     );
-    expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
+    const key = screen.getByRole('button', { name: '发送' });
+    key.focus();
+    expect(key).toBeEnabled();
+    expect(key).toHaveAttribute('aria-disabled', 'true');
+    expect(key).toHaveFocus();
+
+    rerender(<Button disabled>发送</Button>);
+    expect(key).toBeDisabled();
   });
 });

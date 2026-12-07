@@ -4,6 +4,7 @@ import './RoomSeatBoard.css';
 import { memo, type ReactNode, Suspense, useRef, useState, useSyncExternalStore } from 'react';
 
 import { IconButton } from '@/components/IconButton';
+import { useGroupHold } from '@/components/keyGroup';
 import { TextField } from '@/components/TextField';
 import { useSeatDecorationsPreference } from '@/features/product/hooks/useSeatDecorationsPreference';
 import type { RoomSeatBoardModel } from '@/features/room/model/RoomShellModel';
@@ -94,6 +95,9 @@ function RoomSeatBoardComponent({
 }) {
   const columns = getSeatGridColumns(useViewportWidth());
   const seatsPerPage = columns * ROWS_PER_PAGE;
+  // A room command in flight dims the board too: the room's work, read from its group.
+  const isRoomWorking = useGroupHold('RoomSeatBoard', 'any');
+  const isBoardDisabled = model.visuallyDisabled || isRoomWorking;
   const pageCount = Math.max(1, Math.ceil(model.source.count / seatsPerPage));
   const [requestedPage, setRequestedPage] = useState(1);
   const page = Math.min(requestedPage, pageCount);
@@ -131,13 +135,13 @@ function RoomSeatBoardComponent({
       <div
         className="seat-grid"
         style={{ '--seat-columns': columns }}
-        data-disabled={model.visuallyDisabled}
+        data-disabled={isBoardDisabled}
       >
         {seats.map(({ seatModel, residents }) => (
           <RoomSeatTile
             key={seatModel.seat}
             model={seatModel}
-            isBoardDisabled={model.visuallyDisabled}
+            isBoardDisabled={isBoardDisabled}
             onPress={model.onSeatPress}
             onLongPress={model.onBotSeatLongPress}
             residents={residents}

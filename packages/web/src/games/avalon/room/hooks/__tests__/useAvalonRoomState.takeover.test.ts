@@ -20,6 +20,7 @@ import { act, renderHook } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 
+import { pressSubmitKey } from '@/components/keyGroup';
 import type { RoomHostManagementModel } from '@/features/room/model/RoomHostManagement';
 import { avalonReview } from '@/games/avalon/review/avalonReview';
 import { avalonViewNightCommand } from '@/test-utils/avalonState';
@@ -231,7 +232,9 @@ describe('useAvalonRoomState takeover dispatch discipline', () => {
     });
     expect(dispatch).not.toHaveBeenCalled();
     await act(async () => {
-      result.current.roleViewing.close();
+      const { submit } = result.current.roleViewing.acknowledgeKey;
+      if (submit === undefined) throw new Error('expected the first view to acknowledge by submit');
+      pressSubmitKey(result.current.commands, submit);
     });
     expect(dispatch).toHaveBeenCalledWith(
       { type: 'avalon.role.viewed' },

@@ -172,7 +172,6 @@ export function useSecrethitlerRoomState(
     submit,
     effectiveSeat,
     controlledSeat,
-    commands,
   );
   const { share, titleActions, gachaStatus } = useRoomPresentationController({
     roomCode: room.roomCode,
@@ -270,7 +269,7 @@ export function useSecrethitlerRoomState(
     state,
     revision,
     controlledSeat,
-    seatsVisuallyDisabled: commands.flight.inFlight || seatController.isSubmitting,
+    seatsVisuallyDisabled: false,
     onSeatPress,
     onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
     seatController,
@@ -338,7 +337,6 @@ function useSecrethitlerPrivateActions(
   submit: SecrethitlerRoomScreenState['submit'],
   effectiveSeat: number | null,
   controlledSeat: number | null,
-  commands: KeyGroup,
 ) {
   const [actionKey, setActionKey] = useState<string | null>(null);
   const [dismissedVoteKey, setDismissedVoteKey] = useState<string | null>(null);
@@ -405,9 +403,8 @@ function useSecrethitlerPrivateActions(
     hasViewed:
       state.phase.kind === 'ended' ||
       (effectiveSeat !== null && state.roleViewedSeats.includes(effectiveSeat)),
-    commands,
-    submitViewed: () =>
-      submit('查看身份', { type: 'secrethitler.role.viewed' }, { controlledSeat, actionKey: null }),
+    submitViewed: (actionKey) =>
+      submit('查看身份', { type: 'secrethitler.role.viewed' }, { controlledSeat, actionKey }),
   });
   return {
     roleViewing,

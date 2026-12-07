@@ -22,7 +22,9 @@ import { type AnimationEvent, type RefObject, useEffect, useId, useRef, useState
 
 import { AppDialog } from '@/components/AppDialog';
 import { Button } from '@/components/Button';
-import { KeyLook, type KeySpec } from '@/components/keyPress';
+import { DraftFieldset } from '@/components/DraftFieldset';
+import { useSubmitKey } from '@/components/keyGroup';
+import type { KeySpec } from '@/components/keyPress';
 import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
 import { SegmentedChoice } from '@/components/Tabs';
 import { TESTIDS } from '@/testids';
@@ -49,9 +51,11 @@ interface RevealAcknowledgeEntry {
   readonly art: RevealArt;
   /** The effective seat (0-based): log context and the undercover takeover row. */
   readonly seat: number;
-  /** The view is being recorded: the card stays and the key shows it is busy. */
-  readonly acknowledgeBlocked: boolean;
-  readonly onAcknowledge: () => void;
+  /**
+   * 「知道了」: a submit key of the enclosing group while the view is still to be recorded (the
+   * group draws it busy or held, and the card stays until the work closes it), or an open key.
+   */
+  readonly acknowledgeKey: KeySpec;
 }
 
 /**
@@ -65,8 +69,8 @@ export type IntroActions =
       readonly kind: 'board';
       readonly onAskAI: (() => void) | null;
       readonly selected: boolean;
-      /** 加入板子 / 移出板子; held while the screen's key group has a request in flight. */
-      readonly toggleKey: KeySpec;
+      /** 加入板子 / 移出板子: it edits the board draft, so it freezes with the draft (`DraftFieldset`). */
+      readonly onToggle: () => void;
     };
 
 /** How the card opens. An introduction is not on a seat and has no line art. */
@@ -660,27 +664,38 @@ function useRevealArtReady(
   return kind === 'review' || decodedKey === artKey;
 }
 
-/** 「知道了」: the own identity's one key, unlocked by its entrance keyframe. */
+/**
+ * 「知道了」: the own identity's one key, unlocked by its entrance keyframe. A submit key reads its
+ * look from its group (busy while it records the view, held while another command runs); the
+ * entrance gate routes its press, the way the action zone's armed confirmation does.
+ */
 function AcknowledgeKey({
   entry,
   keyRef,
   enabled,
-  onAcknowledge,
+  onAcknowledged,
 }: {
   readonly entry: Extract<RevealEntry, { kind: 'first' | 'review' }>;
   readonly keyRef: RefObject<HTMLButtonElement | null>;
   readonly enabled: boolean;
-  readonly onAcknowledge: () => void;
+  /** Notes the acknowledgement for the close log, before the key's own press runs. */
+  readonly onAcknowledged: () => void;
 }) {
+  const { acknowledgeKey } = entry;
+  const submitPress = useSubmitKey(acknowledgeKey.submit);
+  const press = submitPress === null ? acknowledgeKey.onClick : submitPress.onClick;
   return (
     <span className="identity-reveal-confirm-key">
       <Button
         ref={keyRef}
         fullWidth
-        // The dialog's only key: drawn busy (focus stays on it) while the view is recorded.
-        look={entry.acknowledgeBlocked ? KeyLook.busy : KeyLook.idle}
+        look={submitPress?.look}
         aria-disabled={!enabled}
-        onClick={onAcknowledge}
+        onClick={() => {
+          if (!enabled) return;
+          onAcknowledged();
+          press?.();
+        }}
         data-testid={TESTIDS.roleCardConfirmButton}
       >
         知道了
@@ -730,9 +745,15 @@ function IntroKeys({
       )}
       {actions.kind === 'board' && (
         <span className="identity-reveal-confirm-key">
-          <Button fullWidth {...actions.toggleKey} data-testid={TESTIDS.configRoleBoardAction}>
-            {actions.selected ? '移出板子' : '加入板子'}
-          </Button>
+          <DraftFieldset legend="板子角色">
+            <Button
+              fullWidth
+              onClick={actions.onToggle}
+              data-testid={TESTIDS.configRoleBoardAction}
+            >
+              {actions.selected ? '移出板子' : '加入板子'}
+            </Button>
+          </DraftFieldset>
         </span>
       )}
     </>
@@ -827,10 +848,8 @@ function IdentityRevealScene({
     if (event.target === event.currentTarget) setConfirmEnabled(true);
   };
 
-  const acknowledge = () => {
-    if (entry.kind === 'intro' || !confirmEnabled) return;
+  const noteAcknowledged = () => {
     acknowledgedRef.current = true;
-    entry.onAcknowledge();
   };
 
   return (
@@ -920,7 +939,7 @@ function IdentityRevealScene({
               entry={entry}
               keyRef={keyRef}
               enabled={confirmEnabled}
-              onAcknowledge={acknowledge}
+              onAcknowledged={noteAcknowledged}
             />
           )}
         </div>

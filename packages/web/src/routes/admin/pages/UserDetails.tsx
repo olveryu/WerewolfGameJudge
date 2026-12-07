@@ -31,6 +31,7 @@ const adminLog = log.extend('AdminDetails');
 /** The detail panel's requests: one at a time (useKeyGroup). */
 type UserDetailsKey = 'copy' | 'grant';
 const GRANT_KEY = 'grant' satisfies UserDetailsKey;
+const GRANT_HOLD = [GRANT_KEY] as const;
 
 /** Keep uncertain grant identities intact across closing, logout and later retries. */
 export function UserDetails({
@@ -62,7 +63,9 @@ export function UserDetails({
         presentation="side"
         title={user.displayName ?? '匿名用户'}
         dismissOnEscape
-        onClose={keys.flight.pendingKey === GRANT_KEY ? null : onClose}
+        onClose={onClose}
+        // Leaving mid-grant would drop its outcome; the page's other reads leave it closable.
+        heldBy={GRANT_HOLD}
         footer={null}
       >
         <header className="admin-detail-head">
@@ -196,7 +199,7 @@ function RewardForm({
           <p>{state.input.reason}</p>
           <small className="admin-mono">发放编号：{state.input.id}</small>
           <Button submit={grant}>
-            {keys.flight.pendingKey === grant.key
+            {keys.lookOf(grant.key).busy
               ? '正在发放…'
               : state.kind === 'review'
                 ? '确认发放奖励'

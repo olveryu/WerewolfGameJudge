@@ -7,7 +7,7 @@ import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/ro
 import { act, renderHook, waitFor } from '@testing-library/react';
 
 import { type KeyGroup, pressSubmitKey } from '@/components/keyGroup';
-import { KeyLook, keyLookOf, type SubmitKey } from '@/components/keyPress';
+import { KeyLook, type SubmitKey } from '@/components/keyPress';
 import {
   ASSISTANT_SAVE_DEBOUNCE_MS,
   type AssistantWindowKey,
@@ -114,7 +114,7 @@ function lookOf(
   chat: { readonly keys: KeyGroup; readonly keyOf: (key: AssistantWindowKey) => SubmitKey },
   key: AssistantWindowKey,
 ): KeyLook {
-  return keyLookOf(chat.keys.flight, chat.keyOf(key).key);
+  return chat.keys.lookOf(chat.keyOf(key).key);
 }
 
 describe('useAssistantMessages', () => {
