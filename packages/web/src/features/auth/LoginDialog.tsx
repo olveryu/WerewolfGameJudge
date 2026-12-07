@@ -10,7 +10,7 @@ import { Button } from '@/components/Button';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
-import type { SubmitKey } from '@/components/keyPress';
+import type { KeySpec, SubmitKey } from '@/components/keyPress';
 import { TextField } from '@/components/TextField';
 import { useAuthContext } from '@/contexts/AuthContext';
 import {
@@ -97,7 +97,8 @@ function LoginFlow({ request, settle }: { request: LoginRequest; settle: SettleL
     case 'options':
       return (
         <LoginOptions
-          onEmail={(isSignUp) => setStep({ kind: 'email', isSignUp, email: '' })}
+          emailSignUpKey={{ onClick: () => setStep({ kind: 'email', isSignUp: true, email: '' }) }}
+          emailSignInKey={{ onClick: () => setStep({ kind: 'email', isSignUp: false, email: '' }) }}
           onBrowseAvatars={browseAvatars}
           onSignedIn={() => settle('signedIn')}
           onCancel={() => settle('cancelled')}
@@ -122,10 +123,13 @@ function LoginFlow({ request, settle }: { request: LoginRequest; settle: SettleL
 
 interface LoginOptionsProps {
   /**
-   * Opens the email form: sign-up when true, sign-in otherwise. A promise (the Settings list's
-   * login dialog) keeps the pressed key busy and the other methods held until it settles.
+   * 邮箱注册 (绑定邮箱 for a guest) and 邮箱登录, each a key of its caller's kind: an open key that
+   * moves the dialog to its email step (the login dialog), or a submit key of this list's group
+   * whose work opens the login dialog and runs until it settles (the Settings list), so the pressed
+   * method is busy and the others held meanwhile.
    */
-  readonly onEmail: (isSignUp: boolean) => void | Promise<unknown>;
+  readonly emailSignUpKey: KeySpec;
+  readonly emailSignInKey: KeySpec;
   /** Opens the appearance page from the portrait strip. */
   readonly onBrowseAvatars: () => void;
   /** The dialog settles its request; the inline Settings list re-renders from the session. */
@@ -136,7 +140,8 @@ interface LoginOptionsProps {
 
 /** Login method list: email sign-up / sign-in, and anonymous login outside the mini-program. */
 export function LoginOptions({
-  onEmail,
+  emailSignUpKey,
+  emailSignInKey,
   onBrowseAvatars,
   onSignedIn,
   onCancel,
@@ -167,20 +172,6 @@ export function LoginOptions({
     label: '匿名登录',
     action: loginAnonymously,
   };
-  const signUpKey: SubmitKey = {
-    key: 'emailSignUp',
-    label: isGuest ? '绑定邮箱' : '邮箱注册',
-    action: async () => {
-      await onEmail(true);
-    },
-  };
-  const signInKey: SubmitKey = {
-    key: 'emailSignIn',
-    label: '邮箱登录',
-    action: async () => {
-      await onEmail(false);
-    },
-  };
 
   return (
     <KeyGroupProvider group={keys}>
@@ -203,7 +194,7 @@ export function LoginOptions({
           <Button
             fullWidth
             aria-describedby={`${signUpCaptionId} ${signUpHintId}`}
-            submit={signUpKey}
+            {...emailSignUpKey}
           >
             <IconMailOutline aria-hidden />
             {isGuest ? '绑定邮箱' : '邮箱注册'}
@@ -219,7 +210,12 @@ export function LoginOptions({
         </div>
 
         <div className="login-method">
-          <Button variant="outline" fullWidth aria-describedby={signInCaptionId} submit={signInKey}>
+          <Button
+            variant="outline"
+            fullWidth
+            aria-describedby={signInCaptionId}
+            {...emailSignInKey}
+          >
             <IconMailOutline aria-hidden />
             邮箱登录
           </Button>

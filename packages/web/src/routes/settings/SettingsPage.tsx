@@ -690,6 +690,15 @@ function AboutSection() {
  * stats, account actions, display preferences (decorations, frame rate) and about. Opened from a
  * room (`/settings/:roomCode`), it returns to that room and applies account changes to the room.
  */
+/**
+ * A login method of the signed-out Settings list: its work is the login dialog it opens, so the
+ * key is busy (and the list's other methods held) until the dialog settles. Its logged duration
+ * therefore includes the time the user spends in the dialog.
+ */
+function emailLoginKey(key: 'emailSignUp' | 'emailSignIn', title: string): SubmitKey {
+  return { key, label: title, action: () => requestLogin({ title, startWith: key }) };
+}
+
 export function SettingsContent() {
   const { user, loading } = useAuthContext();
   const navigate = useNavigate();
@@ -705,13 +714,8 @@ export function SettingsContent() {
               <IconPersonOutline aria-hidden /> 账户
             </h2>
             <LoginOptions
-              // The login dialog's promise keeps the pressed method busy (LoginOptions' key group).
-              onEmail={(isSignUp) =>
-                requestLogin({
-                  title: isSignUp ? '邮箱注册' : '邮箱登录',
-                  startWith: isSignUp ? 'emailSignUp' : 'emailSignIn',
-                })
-              }
+              emailSignUpKey={{ submit: emailLoginKey('emailSignUp', '邮箱注册') }}
+              emailSignInKey={{ submit: emailLoginKey('emailSignIn', '邮箱登录') }}
               onBrowseAvatars={() => void navigate(appearancePath)}
             />
           </section>

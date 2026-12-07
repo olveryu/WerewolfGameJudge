@@ -163,7 +163,13 @@ describe('SettingsPage', () => {
 
   it('explains the benefits of binding to an anonymous player', () => {
     mocks.auth.user = { ...REGISTERED_USER, email: null, displayName: null, isAnonymous: true };
-    render(<LoginOptions onEmail={vi.fn()} onBrowseAvatars={vi.fn()} />);
+    render(
+      <LoginOptions
+        emailSignUpKey={{ onClick: vi.fn() }}
+        emailSignInKey={{ onClick: vi.fn() }}
+        onBrowseAvatars={vi.fn()}
+      />,
+    );
 
     expect(screen.getByRole('button', { name: '绑定邮箱' })).toHaveAccessibleDescription(
       /^绑定后可累计成长与战绩/,

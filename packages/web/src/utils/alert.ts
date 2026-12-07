@@ -10,9 +10,8 @@ import type { DialogKey } from '@/components/DialogKeys';
 
 /**
  * A queued alert's key only answers: its press is synchronous and the alert closes at once. Work
- * a confirmation asks about runs on the key that asked (`confirmFirst`, or a `useKeyGroup` key
- * pressed from the answer), which shows it busy and presents its failure; an alert key never holds
- * a request of its own.
+ * a confirmation asks about runs on the submit key that asked (its `ask`, keyPress.ts), which
+ * shows it busy and presents its failure; an alert key never holds a request of its own.
  */
 export type AlertKey = Extract<DialogKey, { readonly onPress: () => void }>;
 
