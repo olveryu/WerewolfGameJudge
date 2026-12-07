@@ -434,7 +434,7 @@ appTest.describe('Visual — signed-in pages', () => {
     const room = await enterSessionRoom(page, 'avalon');
     await room.openSettings();
     await expect(page.getByTestId(TESTIDS.gameConfigSubmit('avalon'))).toHaveText('保存设置');
-    await expectPage(page, 'avalon-room-settings-dialog');
+    await expectPage(page, 'avalon-room-settings-dialog', { avatars: true });
   });
 
   appTest('game picker, werewolf board picker, config and 12-seat lobby', async ({ app }) => {
