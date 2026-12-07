@@ -3,10 +3,10 @@
  * first tab), one flat page for a game without, the cover only on the page, and a failed cover
  * logged with its game and url. `defineGameRules` stops a doc with an empty text at declaration.
  */
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactElement } from 'react';
 
+import { waitForTabsStarted } from '@/test-utils/arkTabs';
 import { TESTIDS } from '@/testids';
 import { assetLog } from '@/utils/logger';
 
@@ -61,23 +61,10 @@ function tab(name: string) {
   return screen.getByRole('tab', { name });
 }
 
-/**
- * Renders rules drawn with tabs and waits for the tabs to start. Ark tabs start their state machine
- * a microtask after mount (zag's useMachine), which drops `data-ssr` from the triggers; waiting for
- * that lets the start land inside act instead of after the test.
- */
-async function renderTabbedRules(ui: ReactElement) {
-  const result = render(ui);
-  await waitFor(() => {
-    for (const trigger of screen.getAllByRole('tab'))
-      expect(trigger).not.toHaveAttribute('data-ssr');
-  });
-  return result;
-}
-
 describe('GameRules', () => {
   it('opens a game with rounds on 快速上手 and switches to 完整规则', async () => {
-    await renderTabbedRules(<GameRules doc={ROUND_GAME} placement="page" room={null} />);
+    render(<GameRules doc={ROUND_GAME} placement="page" room={null} />);
+    await waitForTabsStarted();
     expect(screen.getAllByRole('tab').map((trigger) => trigger.textContent)).toEqual([
       '快速上手',
       '完整规则',
@@ -96,7 +83,8 @@ describe('GameRules', () => {
   });
 
   it("puts a room's own rules first as 本局 and opens on it", async () => {
-    await renderTabbedRules(<GameRules doc={ROUND_GAME} placement="room" room={ROOM} />);
+    render(<GameRules doc={ROUND_GAME} placement="room" room={ROOM} />);
+    await waitForTabsStarted();
     expect(screen.getAllByRole('tab').map((trigger) => trigger.textContent)).toEqual([
       '本局',
       '快速上手',
@@ -119,25 +107,24 @@ describe('GameRules', () => {
   });
 
   it('shows the cover on the page only, never in a room', async () => {
-    const { container, unmount } = await renderTabbedRules(
+    const { container, unmount } = render(
       <GameRules doc={ROUND_GAME} placement="page" room={null} />,
     );
+    await waitForTabsStarted();
     expect(container.querySelector('img.game-rules-cover')).toHaveAttribute(
       'src',
       '/art/cover.webp',
     );
     unmount();
-    const room = await renderTabbedRules(
-      <GameRules doc={ROUND_GAME} placement="room" room={ROOM} />,
-    );
+    const room = render(<GameRules doc={ROUND_GAME} placement="room" room={ROOM} />);
+    await waitForTabsStarted();
     expect(room.container.querySelector('img.game-rules-cover')).toBeNull();
   });
 
   it('logs a cover that fails to load with its game and url', async () => {
     const warn = vi.spyOn(assetLog, 'warn').mockImplementation(() => undefined);
-    const { container } = await renderTabbedRules(
-      <GameRules doc={ROUND_GAME} placement="page" room={null} />,
-    );
+    const { container } = render(<GameRules doc={ROUND_GAME} placement="page" room={null} />);
+    await waitForTabsStarted();
     const cover = container.querySelector('img.game-rules-cover');
     if (cover === null) throw new Error('cover not rendered');
     fireEvent.error(cover);

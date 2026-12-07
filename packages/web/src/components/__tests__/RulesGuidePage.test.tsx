@@ -5,6 +5,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 
+import { waitForTabsStarted } from '@/test-utils/arkTabs';
 import { TESTIDS } from '@/testids';
 
 import type { GameRulesDoc } from '../GameRules';
@@ -53,8 +54,9 @@ function renderAt(path: string) {
 }
 
 describe('RulesGuidePage', () => {
-  it('draws the doc under its title on the page placement, cover and tabs included', () => {
+  it('draws the doc under its title on the page placement, cover and tabs included', async () => {
     renderAt('/game/undercover/guide');
+    await waitForTabsStarted();
     expect(screen.getByRole('heading', { name: '测试玩法' })).toBeInTheDocument();
     const root = screen.getByTestId(TESTIDS.gameGuideScreenRoot('undercover'));
     expect(root).toHaveAttribute('data-placement', 'page');
