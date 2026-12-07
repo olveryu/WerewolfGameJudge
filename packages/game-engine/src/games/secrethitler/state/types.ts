@@ -35,6 +35,8 @@ export const SECRETHITLER_VETO_FASCIST_POLICIES = 5;
 export const SECRETHITLER_ELECTION_FAILURE_LIMIT = 3;
 /** Policies the president draws; the chancellor receives them minus the one discarded. */
 export const SECRETHITLER_LEGISLATIVE_HAND_SIZE = 3;
+/** Policies the chancellor holds: the president's draw minus the one policy discarded. */
+export const SECRETHITLER_CHANCELLOR_HAND_SIZE = SECRETHITLER_LEGISLATIVE_HAND_SIZE - 1;
 /** Policies the president sees with the policy-peek power. */
 export const SECRETHITLER_POLICY_PEEK_COUNT = 3;
 export const SECRETHITLER_DEFAULT_PLAYERS = 8;

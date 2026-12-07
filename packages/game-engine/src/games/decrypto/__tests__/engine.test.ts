@@ -412,6 +412,18 @@ describe('Decrypto round flow', () => {
       DECRYPTO_REASONS.invalidGuess,
       userForSeat(Number(blueDecoder)),
     );
+    const outOfSetGuesses: readonly (readonly [number, number, number])[] = [
+      [1.5, 2, 3],
+      [0, 2, 3],
+      [1, 2, 5],
+    ];
+    for (const guess of outOfSetGuesses) {
+      session.expectReject(
+        { type: 'decrypto.guess.submit', kind: 'decode', guess },
+        DECRYPTO_REASONS.invalidGuess,
+        userForSeat(Number(blueDecoder)),
+      );
+    }
     for (const team of ['blue', 'purple'] as const) {
       const game = session.state.phase.kind === 'playing' ? session.state.phase.game : null;
       if (game === null || game.encryptors === null) throw new Error('Missing active game');

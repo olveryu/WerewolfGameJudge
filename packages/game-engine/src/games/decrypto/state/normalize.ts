@@ -6,22 +6,38 @@ import {
   type StateInvariant,
 } from '../../../platform/protocol/stateInvariant';
 import { isBotOccupant } from '../../../platform/room/seating';
-import { decryptoRevealSequence } from '../domain/rules';
+import { decryptoRevealSequence, isDecryptoCodeDigit } from '../domain/rules';
 import {
   DECRYPTO_CODE_LENGTH,
-  DECRYPTO_CODES,
   DECRYPTO_MAX_ROUNDS,
   DECRYPTO_TEAMS,
   type DecryptoAssignments,
   type DecryptoEncryptors,
   type DecryptoGame,
   type DecryptoHumanSeat,
+  type DecryptoPlayStep,
   type DecryptoState,
   type DecryptoTeam,
   isValidDecryptoConfig,
 } from './types';
 
 const invariant: StateInvariant = createStateInvariant('Decrypto');
+
+/** Whether the round's staged reveal has started; the reveal sequence exists from then on. */
+function hasRevealBegun(step: DecryptoPlayStep): boolean {
+  switch (step) {
+    case 'encrypt':
+    case 'guess':
+      return false;
+    case 'reveal':
+    case 'continue':
+    case 'tiebreakSubmit':
+    case 'tiebreakJudge':
+      return true;
+  }
+  const exhaustive: never = step;
+  return exhaustive;
+}
 
 function validateTeams(
   assignments: DecryptoAssignments,
@@ -60,9 +76,8 @@ function validateGame(game: DecryptoGame, state: DecryptoState): void {
   );
   // The sequence is written once when the reveal begins and kept until the next round.
   const roundSequence = decryptoRevealSequence(game.round);
-  const revealBegun = game.step !== 'encrypt' && game.step !== 'guess';
   invariant(
-    revealBegun
+    hasRevealBegun(game.step)
       ? game.revealSequence.length === roundSequence.length &&
           game.revealSequence.every((kind, index) => kind === roundSequence[index])
       : game.revealSequence.length === 0,
@@ -88,8 +103,7 @@ function validateGame(game: DecryptoGame, state: DecryptoState): void {
   for (const team of DECRYPTO_TEAMS) {
     const code = game.codes[team];
     invariant(
-      code.length === DECRYPTO_CODE_LENGTH &&
-        code.every((value) => DECRYPTO_CODES.some((digit) => digit === value)),
+      code.length === DECRYPTO_CODE_LENGTH && code.every((value) => isDecryptoCodeDigit(value)),
       `${team} code`,
     );
     const clues = game.clues[team];

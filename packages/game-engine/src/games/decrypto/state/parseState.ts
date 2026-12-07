@@ -13,10 +13,10 @@ import {
   parseSeat,
 } from '../../../platform/protocol/runtimeDecoder';
 import { parseRoomRoster } from '../../../platform/room/roster';
+import { isDecryptoCodeDigit } from '../domain/rules';
 import { normalizeDecryptoState } from './normalize';
 import {
   DECRYPTO_CODE_LENGTH,
-  DECRYPTO_CODES,
   DECRYPTO_ENCRYPTOR_MODES,
   DECRYPTO_GAME_TYPE,
   DECRYPTO_KEYWORD_COUNT,
@@ -59,7 +59,9 @@ function keywordTuple(value: unknown, path: string): DecryptoKeywords {
 }
 
 function parseCode(value: unknown, path: string): DecryptoCode {
-  return tuple(value, path, (item, itemPath) => parseChoice(item, itemPath, DECRYPTO_CODES));
+  return tuple(value, path, (item, itemPath) =>
+    isDecryptoCodeDigit(item) ? item : failDecode(itemPath, 'a code number'),
+  );
 }
 
 function parseGuess(value: unknown, path: string): DecryptoGuess {

@@ -10,6 +10,7 @@ import { getSecrethitlerNightParticipants, getSecrethitlerRoleCounts } from '../
 import {
   isSecrethitlerOccupiedSeat,
   isValidSecrethitlerConfig,
+  SECRETHITLER_CHANCELLOR_HAND_SIZE,
   SECRETHITLER_ELECTION_FAILURE_LIMIT,
   SECRETHITLER_FASCIST_POLICIES_TO_WIN,
   SECRETHITLER_LEGISLATIVE_HAND_SIZE,
@@ -399,7 +400,7 @@ function assertPhaseState(state: SecrethitlerState): void {
     const expectedHand =
       state.phase.kind === 'legislativePresident'
         ? SECRETHITLER_LEGISLATIVE_HAND_SIZE
-        : SECRETHITLER_LEGISLATIVE_HAND_SIZE - 1;
+        : SECRETHITLER_CHANCELLOR_HAND_SIZE;
     invariant(state.phase.hand.length === expectedHand, 'legislative hand');
     invariant(
       state.phase.returnToSeat === null || state.livingSeats.includes(state.phase.returnToSeat),

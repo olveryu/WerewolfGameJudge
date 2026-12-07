@@ -55,6 +55,7 @@ export {
   getSecrethitlerViewingParticipants,
   isSecrethitlerOccupiedSeat,
   isValidSecrethitlerConfig,
+  SECRETHITLER_CHANCELLOR_HAND_SIZE,
   SECRETHITLER_CONFIG_SCHEMA,
   SECRETHITLER_DEFAULT_PLAYERS,
   SECRETHITLER_DEFAULT_VOTE_MODE,

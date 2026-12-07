@@ -21,6 +21,11 @@ export function isDecryptoInterceptRound(round: number): boolean {
   return round >= DECRYPTO_FIRST_INTERCEPT_ROUND;
 }
 
+/** Whether a value is one of the code numbers, each naming one keyword. */
+export function isDecryptoCodeDigit(value: unknown): value is (typeof DECRYPTO_CODES)[number] {
+  return DECRYPTO_CODES.some((digit) => digit === value);
+}
+
 /** Staged reveal order of a round: each team in turn, interception first once it applies. */
 export function decryptoRevealSequence(round: number): readonly DecryptoRevealKind[] {
   return isDecryptoInterceptRound(round)

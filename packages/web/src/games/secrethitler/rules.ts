@@ -1,9 +1,9 @@
 /** 秘密希特勒规则数据，交给共享 `GameRules` 渲染（规则页与房间规则弹窗）。 */
 import {
+  SECRETHITLER_CHANCELLOR_HAND_SIZE,
   SECRETHITLER_ELECTION_FAILURE_LIMIT,
   SECRETHITLER_FASCIST_POLICIES_TO_WIN,
   SECRETHITLER_HITLER_ELECTION_FASCIST_POLICIES,
-  SECRETHITLER_LEGISLATIVE_HAND_SIZE,
   SECRETHITLER_LIBERAL_POLICIES_TO_WIN,
   SECRETHITLER_MAX_PLAYERS,
   SECRETHITLER_MIN_PLAYERS,
@@ -25,8 +25,6 @@ import {
 } from './components/SecrethitlerRoleCardAdapter';
 
 const PLAYER_RANGE = formatRange(SECRETHITLER_MIN_PLAYERS, SECRETHITLER_MAX_PLAYERS, '人');
-/** The chancellor's hand: the president's draw minus the one policy the president discards. */
-const CHANCELLOR_HAND_SIZE = SECRETHITLER_LEGISLATIVE_HAND_SIZE - 1;
 const LIBERAL_WIN_TEXT = formatChineseCount(SECRETHITLER_LIBERAL_POLICIES_TO_WIN);
 const FASCIST_WIN_TEXT = formatChineseCount(SECRETHITLER_FASCIST_POLICIES_TO_WIN);
 const HITLER_ELECTION_TEXT = formatChineseCount(SECRETHITLER_HITLER_ELECTION_FASCIST_POLICIES);
@@ -105,7 +103,7 @@ export const SECRETHITLER_RULES = defineGameRules({
         {
           icon: 'hand-left-outline',
           title: '否决权',
-          description: `法西斯政策达到${formatChineseCount(SECRETHITLER_VETO_FASCIST_POLICIES)}项后，总理可提议否决手上的${formatChineseCount(CHANCELLOR_HAND_SIZE)}张政策；总统同意才生效，${formatChineseCount(CHANCELLOR_HAND_SIZE)}张都弃置，选举失败次数加一。总统拒绝时，总理必须施行其中一张，本届不能再提否决。`,
+          description: `法西斯政策达到${formatChineseCount(SECRETHITLER_VETO_FASCIST_POLICIES)}项后，总理可提议否决手上的${formatChineseCount(SECRETHITLER_CHANCELLOR_HAND_SIZE)}张政策；总统同意才生效，${formatChineseCount(SECRETHITLER_CHANCELLOR_HAND_SIZE)}张都弃置，选举失败次数加一。总统拒绝时，总理必须施行其中一张，本届不能再提否决。`,
         },
         {
           icon: 'eye-outline',

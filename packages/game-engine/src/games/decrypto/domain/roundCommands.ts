@@ -33,6 +33,7 @@ import {
 import {
   createDecryptoRound,
   decryptoRevealSequence,
+  isDecryptoCodeDigit,
   isDecryptoInterceptRound,
   nextDecryptoEncryptors,
   otherDecryptoTeam,
@@ -143,9 +144,7 @@ function submitGuess(
   if (!validGuess(game, acting.team, command.kind)) return reject(DECRYPTO_REASONS.duplicateGuess);
   if (
     command.guess.length !== DECRYPTO_CODE_LENGTH ||
-    command.guess.some(
-      (value) => !Number.isSafeInteger(value) || value < 1 || value > DECRYPTO_KEYWORD_COUNT,
-    ) ||
+    command.guess.some((value) => !isDecryptoCodeDigit(value)) ||
     new Set(command.guess).size !== DECRYPTO_CODE_LENGTH
   )
     return reject(DECRYPTO_REASONS.invalidGuess);
