@@ -86,6 +86,33 @@ function buildConfigurationAction(onPress: () => void): RoomDirectoryAction {
  */
 export type RoomEntryMoment = 'lobby' | 'round' | 'stage';
 
+/**
+ * The seat board's call to the host's start action while the round has not dealt: the label the
+ * board's status names and the seats taken so far, which it counts against the board's size.
+ */
+export interface RoomLobbySeatCall {
+  readonly label: string;
+  readonly occupiedSeats: number;
+}
+
+/**
+ * Whether the round has dealt, declared by every game on every render (`RoomShell` `round`). The
+ * lobby carries the seat board's call to the start action, or null when the lobby has no numbered
+ * seats to fill; a dealt round never has one. The shell reads the moment as is, so no game, phase
+ * or content is inferred from another prop.
+ */
+export type RoomRound =
+  | { readonly moment: 'lobby'; readonly seatCall: RoomLobbySeatCall | null }
+  | { readonly moment: 'round'; readonly seatCall: null };
+
+/** The lobby: the round has not dealt. */
+export function roomLobby(seatCall: RoomLobbySeatCall | null): RoomRound {
+  return { moment: 'lobby', seatCall };
+}
+
+/** The dealt round. */
+export const ROOM_ROUND_DEALT: RoomRound = { moment: 'round', seatCall: null };
+
 export interface RoomDirectoryEntry {
   readonly id: string;
   readonly action: RoomDirectoryAction;

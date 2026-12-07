@@ -36,7 +36,11 @@ import type { RoomEntryController } from '@/features/room/controllers/useRoomEnt
 import { presentRoomCommandFailure } from '@/features/room/link/presentRoomCommandFailure';
 import { isSuccessfulRoomCommand } from '@/features/room/link/roomCommandResult';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
-import { buildGuideAction } from '@/features/room/model/roomDirectoryActions';
+import {
+  buildGuideAction,
+  ROOM_ROUND_DEALT,
+  roomLobby,
+} from '@/features/room/model/roomDirectoryActions';
 import { buildEndedWaitingMessage } from '@/features/room/model/RoomPlayerActions';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
@@ -136,10 +140,13 @@ function DrawGuessRoomContent({ entryController, ...props }: DrawGuessRoomConten
       // No shared night steps in this game.
       stepHeading={null}
       phaseLabel={isLobby ? '待开局' : null}
-      lobbyAction={
+      round={
         isLobby
-          ? { label: '开始游戏', occupiedSeats: getDrawGuessOccupiedSeatCount(screen.state) }
-          : null
+          ? roomLobby({
+              label: '开始游戏',
+              occupiedSeats: getDrawGuessOccupiedSeatCount(screen.state),
+            })
+          : ROOM_ROUND_DEALT
       }
       directory={{
         main: [],

@@ -21,7 +21,11 @@ import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomStageHudRenderer } from '@/features/room/components/RoomStageHud';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
-import { buildGuideAction } from '@/features/room/model/roomDirectoryActions';
+import {
+  buildGuideAction,
+  ROOM_ROUND_DEALT,
+  roomLobby,
+} from '@/features/room/model/roomDirectoryActions';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -107,10 +111,13 @@ function SpotmatchRoomContent(
       // No shared night steps in this game.
       stepHeading={null}
       phaseLabel={isLobby ? '待开局' : null}
-      lobbyAction={
+      round={
         isLobby
-          ? { label: '开始游戏', occupiedSeats: getSpotmatchOccupiedSeatCount(screen.state) }
-          : null
+          ? roomLobby({
+              label: '开始游戏',
+              occupiedSeats: getSpotmatchOccupiedSeatCount(screen.state),
+            })
+          : ROOM_ROUND_DEALT
       }
       directory={{
         main: [],

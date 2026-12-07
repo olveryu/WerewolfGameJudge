@@ -37,7 +37,11 @@ import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { formatSettleCountdown } from '@/features/room/model/formatCountdown';
 import type { RoomBoardStatusModel } from '@/features/room/model/RoomBoardStatus';
-import { buildGuideAction } from '@/features/room/model/roomDirectoryActions';
+import {
+  buildGuideAction,
+  ROOM_ROUND_DEALT,
+  roomLobby,
+} from '@/features/room/model/roomDirectoryActions';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -135,10 +139,13 @@ function SecrethitlerRoomContent(
                 ? '本局结束'
                 : '游戏进行中'
       }
-      lobbyAction={
+      round={
         isLobby
-          ? { label: '分配角色', occupiedSeats: getSecrethitlerOccupiedSeatCount(screen.state) }
-          : null
+          ? roomLobby({
+              label: '分配角色',
+              occupiedSeats: getSecrethitlerOccupiedSeatCount(screen.state),
+            })
+          : ROOM_ROUND_DEALT
       }
       directory={{
         main: [],

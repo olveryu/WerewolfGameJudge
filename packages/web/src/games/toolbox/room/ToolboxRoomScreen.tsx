@@ -22,7 +22,11 @@ import {
 import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
-import { buildGuideAction } from '@/features/room/model/roomDirectoryActions';
+import {
+  buildGuideAction,
+  ROOM_ROUND_DEALT,
+  roomLobby,
+} from '@/features/room/model/roomDirectoryActions';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -81,6 +85,8 @@ function ToolboxRoomContent(
       // No shared night steps in this game.
       stepHeading={null}
       phaseLabel="工具可用"
+      // The lobby has no numbered seats, so it has no seat call.
+      round={isPreparing ? roomLobby(null) : ROOM_ROUND_DEALT}
       directory={{
         main: [],
         guide: buildGuideAction({

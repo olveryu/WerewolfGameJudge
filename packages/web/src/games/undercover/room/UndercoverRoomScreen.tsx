@@ -28,7 +28,11 @@ import {
 import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
-import { buildGuideAction } from '@/features/room/model/roomDirectoryActions';
+import {
+  buildGuideAction,
+  ROOM_ROUND_DEALT,
+  roomLobby,
+} from '@/features/room/model/roomDirectoryActions';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -135,10 +139,10 @@ function UndercoverRoomContent(
                 ? '本局结束'
                 : '游戏进行中'
       }
-      lobbyAction={
+      round={
         state.phase === 'lobby'
-          ? { label: '分配角色', occupiedSeats: getUndercoverOccupiedSeatCount(state) }
-          : null
+          ? roomLobby({ label: '分配角色', occupiedSeats: getUndercoverOccupiedSeatCount(state) })
+          : ROOM_ROUND_DEALT
       }
       directory={{
         main: [],
