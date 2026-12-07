@@ -244,7 +244,7 @@ export async function expectAvatarArtDecoded(page: Page, expectAvatars: boolean)
     ];
     // Keyed by entry, not src: two avatars may share a source and must each be awaited.
     const pending = new Set(sources);
-    const broken: { src: string; error: string }[] = [];
+    const broken: BrokenAvatarArt[] = [];
     for (const entry of sources) {
       entry.image.decode().then(
         () => pending.delete(entry),
@@ -264,12 +264,12 @@ export async function expectAvatarArtDecoded(page: Page, expectAvatars: boolean)
             pending: [...pending].map(({ src }) => src),
             broken: [...broken],
           }));
-          // Broken art fails at once, even while other art is still decoding: an error thrown in
-          // the poll callback is not retried.
-          expect(
-            state.broken satisfies readonly BrokenAvatarArt[],
-            'avatar artwork that did not decode',
-          ).toEqual([]);
+          // Broken art fails at once, even while other art is still decoding: Playwright 1.65
+          // awaits the poll callback outside its retry try/catch (matchers/expect.js
+          // `invokePollMatcher`), so an error thrown here ends the poll. This is implementation
+          // behaviour, not a documented contract; if a later release retried such errors, broken
+          // art would still fail, only at the settle timeout instead of at once.
+          expect(state.broken, 'avatar artwork that did not decode').toEqual([]);
           return state.pending;
         },
         {
