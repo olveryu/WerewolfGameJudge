@@ -257,9 +257,9 @@ jobs:
 
   # Production counterpart of build-web: build once with the CDN base and
   # publish the immutable, commit-versioned asset package while the test jobs
-  # are still running. npm needs minutes to materialize a published version
-  # (145–574s observed), so that wait overlaps with E2E here instead of
-  # extending the pipeline after ci-gate. Nothing references the package until
+  # are still running. npm scans a published version for minutes before
+  # serving it (scripts/await-npm-version.mjs), so that wait overlaps with E2E
+  # here instead of extending the pipeline after ci-gate. Nothing references the package until
   # deploy-frontend publishes the HTML, and that job still waits for ci-gate.
   publish-frontend-assets:
     runs-on: ubuntu-latest
@@ -307,6 +307,8 @@ jobs:
       # Publish the built assets to npm → npmmirror CDN (OIDC trusted publishing, no token needed)
       - name: Publish assets to npm
         id: npm
+        # Upload plus the 45-minute availability deadline in await-npm-version.mjs.
+        timeout-minutes: 50
         run: |
           PKG_VERSION="0.0.0-g${GITHUB_SHA::8}"
           WORK=$(mktemp -d)
@@ -367,56 +369,13 @@ jobs:
             echo "already_published=true" >> "$GITHUB_OUTPUT"
           else
             npm publish --access public --tag latest
-            echo "✅ Published werewolf-judge-cdn@$PKG_VERSION"
+            echo "✅ npm accepted werewolf-judge-cdn@$PKG_VERSION; waiting for its publish-time scan"
             echo "already_published=false" >> "$GITHUB_OUTPUT"
           fi
 
-          # Gate: confirm version is visible on npm registry before proceeding.
-          # Bound wall-clock time, including each registry request.
-          MAX_WAIT_SECONDS=600
-          REQUEST_TIMEOUT_SECONDS=15
-          POLL_INTERVAL_SECONDS=5
-          START_SECONDS=$SECONDS
-          DEADLINE_SECONDS=$((START_SECONDS + MAX_WAIT_SECONDS))
-          NPM_ERROR_FILE=$(mktemp)
-          trap 'rm -f "$NPM_ERROR_FILE"' EXIT
-          echo "⏳ Waiting for npm registry to confirm $PKG_VERSION..."
-          while true; do
-            REMAINING_SECONDS=$((DEADLINE_SECONDS - SECONDS))
-            if [ "$REMAINING_SECONDS" -le 0 ]; then
-              echo "❌ npm registry did not confirm $PKG_VERSION within ${MAX_WAIT_SECONDS}s — aborting"
-              exit 1
-            fi
-            QUERY_TIMEOUT_SECONDS=$REQUEST_TIMEOUT_SECONDS
-            if [ "$REMAINING_SECONDS" -lt "$QUERY_TIMEOUT_SECONDS" ]; then
-              QUERY_TIMEOUT_SECONDS=$REMAINING_SECONDS
-            fi
-            if VERSION_CHECK=$(timeout "${QUERY_TIMEOUT_SECONDS}s" \
-              npm view "werewolf-judge-cdn@$PKG_VERSION" version \
-                --registry=https://registry.npmjs.org/ --prefer-online \
-                --fetch-retries=0 --fetch-timeout=$((QUERY_TIMEOUT_SECONDS * 1000)) \
-                2>"$NPM_ERROR_FILE"); then
-              if [ "$VERSION_CHECK" = "$PKG_VERSION" ]; then
-                echo "✅ npm registry confirms $PKG_VERSION (after $((SECONDS - START_SECONDS))s)"
-                break
-              fi
-              echo "⚠️ npm registry returned unexpected version: ${VERSION_CHECK:-empty}"
-            else
-              QUERY_EXIT_CODE=$?
-              echo "⚠️ npm registry query failed (exit=$QUERY_EXIT_CODE, elapsed=$((SECONDS - START_SECONDS))s)"
-              cat "$NPM_ERROR_FILE" >&2
-            fi
-            REMAINING_SECONDS=$((DEADLINE_SECONDS - SECONDS))
-            if [ "$REMAINING_SECONDS" -le 0 ]; then
-              echo "❌ npm registry did not confirm $PKG_VERSION within ${MAX_WAIT_SECONDS}s — aborting"
-              exit 1
-            fi
-            WAIT_SECONDS=$POLL_INTERVAL_SECONDS
-            if [ "$REMAINING_SECONDS" -lt "$WAIT_SECONDS" ]; then
-              WAIT_SECONDS=$REMAINING_SECONDS
-            fi
-            sleep "$WAIT_SECONDS"
-          done
+          # npm returns once it accepts the upload, then scans the package before
+          # serving it; the script documents the wait and its deadline.
+          node "$GITHUB_WORKSPACE/scripts/await-npm-version.mjs" werewolf-judge-cdn "$PKG_VERSION"
 
           echo "version=$PKG_VERSION" >> "$GITHUB_OUTPUT"
 

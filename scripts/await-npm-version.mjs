@@ -1,0 +1,104 @@
+/**
+ * Wait until the npm registry serves a freshly published version.
+ *
+ * `npm publish` returns once the registry accepts the upload (HTTP 202). npm
+ * then scans the package before making it available; the version document
+ * returns 404 until the scan finishes. npm documents the scan as typically
+ * about five minutes and up to 15 minutes or more at peak times or depending
+ * on package content and size, with no service guarantee:
+ * https://github.blog/changelog/2026-07-28-npm-publish-time-malware-scanning-and-dual-use-metadata
+ *
+ * For `werewolf-judge-cdn` (a 30-70 MB asset package) the accepted-to-available
+ * time measured from the registry's own publish timestamps spans 251-1523 s,
+ * and this poll sees the version within about 20 s of that timestamp, so the
+ * wait is the scan itself, not caching. The deadline covers that range with
+ * margin; a version still missing after it is most likely held for manual
+ * review or blocked, which needs a maintainer, not a longer wait.
+ */
+import path from 'node:path';
+import { performance } from 'node:perf_hooks';
+import { setTimeout as delay } from 'node:timers/promises';
+import { pathToFileURL } from 'node:url';
+
+export const AVAILABILITY_DEADLINE_MS = 45 * 60_000;
+const REQUEST_TIMEOUT_MS = 15_000;
+const FIRST_POLL_INTERVAL_MS = 5_000;
+const MAX_POLL_INTERVAL_MS = 30_000;
+const REGISTRY = 'https://registry.npmjs.org';
+
+/** Version document URL; a 404 is not cached by the registry edge. */
+export function versionUrl(name, version) {
+  return `${REGISTRY}/${encodeURIComponent(name)}/${encodeURIComponent(version)}`;
+}
+
+/**
+ * Poll the version document until it returns 200 for `version`, backing off
+ * from 5 s to 30 s between polls. A 404 means the scan is still pending. Any
+ * other status or a network error is logged and polled again, because the
+ * registry is expected to answer within the deadline; the deadline error
+ * carries the last observation for diagnosis.
+ */
+export async function awaitNpmVersion({
+  name,
+  version,
+  deadlineMs = AVAILABILITY_DEADLINE_MS,
+  request = fetch,
+  sleep = delay,
+  now = () => performance.now(),
+  log = console.log,
+}) {
+  const url = versionUrl(name, version);
+  const started = now();
+  const elapsedSeconds = () => Math.round((now() - started) / 1000);
+  let interval = FIRST_POLL_INTERVAL_MS;
+  let last = 'no response yet';
+  for (let attempt = 1; ; attempt++) {
+    const remaining = deadlineMs - (now() - started);
+    if (remaining <= 0)
+      throw new Error(
+        `${name}@${version} is not available on npm after ${elapsedSeconds()}s ` +
+          `(${attempt - 1} polls of ${url}, last: ${last}). npm may be holding the version ` +
+          `for manual review or have blocked it: check the publisher's email and ` +
+          `https://www.npmjs.com/package/${name}. Rerun this job only after the version is ` +
+          `visible: the pre-publish check cannot see a version under scan, so an earlier rerun ` +
+          `uploads it again.`,
+      );
+    let response;
+    try {
+      response = await request(url, {
+        signal: AbortSignal.timeout(Math.min(REQUEST_TIMEOUT_MS, remaining)),
+        headers: { accept: 'application/json' },
+      });
+    } catch (error) {
+      last = `request error (${error.name}: ${error.message})`;
+      log(`::warning title=npm availability::${name}@${version}: poll ${attempt} ${last}`);
+    }
+    if (response?.status === 200) {
+      const body = await response.json();
+      if (body.version !== version)
+        throw new Error(`${url} returned version ${JSON.stringify(body.version)}`);
+      return { attempts: attempt, seconds: elapsedSeconds() };
+    }
+    if (response) {
+      last = `HTTP ${response.status}`;
+      if (response.status !== 404)
+        log(`::warning title=npm availability::${name}@${version}: poll ${attempt} ${last}`);
+      await response.body?.cancel();
+    }
+    log(`Waiting for npm to make ${name}@${version} available (${elapsedSeconds()}s, ${last})`);
+    await sleep(Math.min(interval, Math.max(0, deadlineMs - (now() - started))));
+    interval = Math.min(interval * 2, MAX_POLL_INTERVAL_MS);
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  const [name, version] = process.argv.slice(2);
+  if (!name || !version) throw new Error('Usage: await-npm-version.mjs <package> <version>');
+  try {
+    const { attempts, seconds } = await awaitNpmVersion({ name, version });
+    console.log(`npm serves ${name}@${version} after ${seconds}s (${attempts} polls)`);
+  } catch (error) {
+    console.log(`::error title=npm availability::${error.message}`);
+    process.exitCode = 1;
+  }
+}

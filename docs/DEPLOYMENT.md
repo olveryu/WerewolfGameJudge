@@ -204,7 +204,7 @@ Migrations run before Worker deployment. One run applies every pending migration
 
 ### Frontend
 
-Frontend release is split into two jobs so the slow part overlaps with the test jobs. npm takes minutes to make a published version visible (145–574 seconds observed), and that wait used to run after `ci-gate`.
+Frontend release is split into two jobs so the slow part overlaps with the test jobs. npm scans every published version before serving it, which takes minutes, and that wait used to run after `ci-gate`.
 
 `publish-frontend-assets` starts on `main` as soon as `quality` and `lint` succeed, in parallel with the test jobs:
 
@@ -212,7 +212,7 @@ Frontend release is split into two jobs so the slow part overlaps with the test 
 2. Runs `scripts/build.sh` with that address as `WEB_ASSET_BASE`: it builds `game-engine`, builds `packages/web` with Vite (per-route gzip budgets included), copies the result to `dist/`, and uploads Sentry source maps. Hashed assets reference the CDN; `index.html`, `manifest.json` and PWA icons stay on Pages.
 3. Packages `dist/assets` as `werewolf-judge-cdn@0.0.0-g<sha8>`.
 4. Publishes that package to npm with OIDC trusted publishing.
-5. Waits for npm registry visibility.
+5. Waits for npm to serve the version (`scripts/await-npm-version.mjs`): npm documents its publish-time scan as typically about five minutes and up to 15 minutes or more, with no guarantee; the script polls the version document for up to 45 minutes.
 6. Triggers npmmirror synchronization and polls both npmmirror registry metadata and the CDN `index.js` artifact for up to 15 minutes.
 7. Uploads `dist/` (hidden files included) as the `frontend-release-dist` artifact, retained for 7 days.
 
@@ -364,6 +364,10 @@ Game-room state has no per-game version or compatibility migration. Invalid pers
 ### npm publish reports `ENEEDAUTH`
 
 Verify the npm trusted publisher uses the exact GitHub owner, repository, and workflow filename `ci.yml`; confirm the job runs on a GitHub-hosted runner with `id-token: write`. Do not add `NPM_TOKEN` as a workaround.
+
+### npm does not serve the version within 45 minutes
+
+`npm publish` succeeded, so npm accepted the upload, but the version document still returns 404. npm may be holding the version for manual review or have blocked it: check the publisher's email and the package page named in the error. Rerun the failed job only after the version is visible; the job then skips publishing and continues. Do not rerun earlier: the pre-publish check cannot see a version npm is still scanning, so the rerun uploads it again, and npm does not document how it answers a second upload of a version under scan.
 
 ### npmmirror propagation times out
 
