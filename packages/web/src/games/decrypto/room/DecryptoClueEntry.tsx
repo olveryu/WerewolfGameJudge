@@ -5,10 +5,12 @@ import { type ReactNode, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { TextField } from '@/components/TextField';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
 
 import type { DecryptoTask } from '../model/decryptoTask';
+import { DECRYPTO_ACTION_KEYS } from './decryptoActionKeys';
 import { DecryptoCodeDisplay } from './DecryptoCodeDisplay';
 import { DecryptoReference } from './DecryptoReference';
 import { DecryptoFooter, DecryptoTaskFrame } from './DecryptoTaskFrame';
@@ -34,18 +36,13 @@ export function DecryptoClueEntry({
   const inputId = useId();
   const missing = clues.filter((clue) => clue.trim() === '').length;
   const code = game.codes[team];
-  const isBusy = screen.isSubmitting || screen.isTakeoverLoading;
-  const submit = () => {
-    if (missing > 0) {
-      showNoticeToast('还不能提交', `还差 ${missing} 条提示没写`);
-      return;
-    }
-    void screen.submit(
+  const send = commandSubmitKey(DECRYPTO_ACTION_KEYS.cluesSubmit, '提交线索', (actionKey) =>
+    screen.submit(
       '提交线索',
       { type: 'decrypto.clues.submit', clues: [clues[0], clues[1], clues[2]] },
-      { controlledSeat: screen.controlledSeat, actionKey: 'clues-submit' },
-    );
-  };
+      { controlledSeat: screen.controlledSeat, actionKey },
+    ),
+  );
   return (
     <DecryptoTaskFrame
       task={task}
@@ -59,10 +56,12 @@ export function DecryptoClueEntry({
             fullWidth
             size="lg"
             data-testid={TESTIDS.decryptoSubmitClues}
-            aria-disabled={missing > 0 || isBusy || undefined}
-            onClick={() => {
-              if (!isBusy) submit();
-            }}
+            {...(missing > 0
+              ? { onClick: () => showNoticeToast('还不能提交', `还差 ${missing} 条提示没写`) }
+              : { submit: send })}
+            disabled={screen.isTakeoverLoading}
+            // Missing clues keep the key focusable: its press says what is still missing.
+            aria-disabled={missing > 0 || undefined}
           >
             提交线索
           </Button>

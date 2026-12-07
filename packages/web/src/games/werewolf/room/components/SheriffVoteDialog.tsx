@@ -1,21 +1,20 @@
 /**
  * 警长投票弹窗：「选择投票 / 修改投票」打开，与阿瓦隆组队投票同一形态（DecisionDialog，关闭在下）。
- * 候选人与弃票是小方格，点即提交、揭晓前可改；提交中全部禁用。未投票名单在弹窗里，
- * 顶部状态条与倒计时照旧在 HUD。提交失败由 `useSheriffElection` 的命令提交统一提示与记日志。
+ * 候选人与弃票是小方格，点即提交、揭晓前可改；提交中按的那格忙（保焦点）、其余格禁用
+ * （docs/DESIGN.md「按键」）。未投票名单在弹窗里，顶部状态条与倒计时照旧在 HUD。提交失败由 `useSheriffElection` 的命令提交统一提示与记日志。
  */
 import './SheriffElection.css';
 
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
 import { DecisionDialog } from '@/components/DecisionDialog';
+import { useSubmitKey } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import { Pressable } from '@/components/Pressable';
 import { Spinner } from '@/components/Spinner';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { createSheriffElectionPresentationFromView } from '@/games/werewolf/room/day/sheriffElectionPresentation';
-import type {
-  SheriffElectionPanelModel,
-  SheriffElectionPendingAction,
-} from '@/games/werewolf/room/day/useSheriffElection';
+import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
 import { TESTIDS } from '@/testids';
 import IconCheckmarkCircle from '~icons/ion/checkmark-circle';
 
@@ -24,27 +23,24 @@ import { SheriffElectionVoteProgressRow } from './SheriffElectionReadOnly';
 function BallotChoice({
   targetSeat,
   isSelected,
-  pendingAction,
-  onVote,
+  ballotKey,
   testId,
 }: {
   readonly targetSeat: number | null;
   readonly isSelected: boolean;
-  readonly pendingAction: SheriffElectionPendingAction | null;
-  readonly onVote: (targetSeat: number | null) => Promise<void>;
+  readonly ballotKey: SubmitKey;
   readonly testId: string;
 }) {
-  const isLoading = pendingAction?.kind === 'vote' && pendingAction.targetSeat === targetSeat;
+  // The pressed square's spinner (main's ballot look) follows the room group's look for it.
+  const isLoading = useSubmitKey(ballotKey)?.look.busy === true;
   const label = targetSeat === null ? '弃票' : formatSeat(targetSeat);
   return (
     <Pressable
       role="radio"
       aria-checked={isSelected}
-      aria-busy={isLoading}
       aria-label={targetSeat === null ? '弃票' : `投给${label}`}
-      disabled={pendingAction !== null}
+      submit={ballotKey}
       data-testid={testId}
-      onClick={() => void onVote(targetSeat)}
     >
       <span className="sheriff-ballot-choice">
         <span className="sheriff-ballot-indicator">
@@ -71,7 +67,7 @@ export function SheriffVoteDialog({
 }) {
   const shown = useOverlayContent(model);
   if (shown.content === null) return null;
-  const { view, pendingAction, vote } = shown.content;
+  const { view, voteKey } = shown.content;
   const voteProgressRow = createSheriffElectionPresentationFromView(view).rows.find(
     (row) => row.kind === 'voteProgress',
   );
@@ -102,16 +98,14 @@ export function SheriffVoteDialog({
               key={option.seat}
               targetSeat={option.seat}
               isSelected={option.isSelected}
-              pendingAction={pendingAction}
-              onVote={vote}
+              ballotKey={voteKey(option.seat)}
               testId={TESTIDS.sheriffCandidateButton(option.seat)}
             />
           ))}
           <BallotChoice
             targetSeat={null}
             isSelected={view.myBallot?.kind === 'abstained'}
-            pendingAction={pendingAction}
-            onVote={vote}
+            ballotKey={voteKey(null)}
             testId={TESTIDS.sheriffAbstainButton}
           />
         </div>

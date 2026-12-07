@@ -5,10 +5,25 @@
  */
 
 import type { StoryRelayState } from '@game-judge/game-engine/games/storyrelay/public';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
+import { KeyGroupProvider } from '@/components/keyGroup';
+import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight, type SubmitKey } from '@/components/keyPress';
+import { confirmAction } from '@/features/room/confirm';
+import { keyGroupWrapper, testKeyGroup } from '@/test-utils/keyGroup';
+
+import { STORY_RELAY_ACTION_KEYS } from '../../storyRelayActionKeys';
 import { StoryRelayGallery } from '../StoryRelayGallery';
 import { createStoryRelayDriver } from './storyRelayStageFixtures';
+
+vi.mock('@/features/room/confirm', () => ({ confirmAction: vi.fn() }));
+
+const RETRY_KEY: SubmitKey = {
+  key: STORY_RELAY_ACTION_KEYS.retrySettle,
+  label: '重试推进',
+  action: vi.fn(async () => undefined),
+};
 
 /** Four humans play four turns; the state lands in the gallery phase. */
 function playToGallery() {
@@ -45,12 +60,12 @@ const renderGallery = (state: StoryRelayState, isHost: boolean, remainingSeconds
       state={state}
       isHost={isHost}
       submit={vi.fn(async () => true)}
-      isSubmitting={false}
       openReview={vi.fn()}
       remainingSeconds={remainingSeconds}
       isOverdue={false}
-      onRetrySettle={vi.fn()}
+      retryKey={RETRY_KEY}
     />,
+    { wrapper: keyGroupWrapper() },
   );
 
 describe('StoryRelayGallery', () => {
@@ -84,5 +99,48 @@ describe('StoryRelayGallery', () => {
     expect(screen.getByRole('button', { name: '下一篇故事' })).toBeInTheDocument();
     expect(screen.getByText('分享本篇故事')).toBeInTheDocument();
     expect(screen.getByText('不限时')).toBeInTheDocument();
+  });
+
+  it('runs 全部揭晓 on its own key after the confirmation and holds the other keys', async () => {
+    const state = galleryState();
+    const submit = vi.fn(async () => true);
+    // The room's group, at the flight the room is in.
+    const gallery = (flight: KeyGroupFlight) => (
+      <KeyGroupProvider group={testKeyGroup(flight)}>
+        <StoryRelayGallery
+          state={state}
+          isHost
+          submit={submit}
+          openReview={vi.fn()}
+          remainingSeconds={82}
+          isOverdue={false}
+          retryKey={RETRY_KEY}
+        />
+      </KeyGroupProvider>
+    );
+    const { rerender } = render(gallery(IDLE_KEY_GROUP_FLIGHT));
+
+    await userEvent.click(screen.getByRole('button', { name: '全部揭晓' }));
+    expect(submit).not.toHaveBeenCalled();
+    const confirmation = vi.mocked(confirmAction).mock.calls[0]?.[0];
+    if (confirmation === undefined) throw new Error('全部揭晓 asked no confirmation');
+    act(() => confirmation.onConfirm());
+    expect(submit).toHaveBeenCalledWith(
+      '控制故事回放',
+      expect.objectContaining({ type: 'storyrelay.gallery.finish' }),
+      { actionKey: STORY_RELAY_ACTION_KEYS.galleryFinish },
+    );
+
+    rerender(gallery({ inFlight: true, pendingKey: STORY_RELAY_ACTION_KEYS.galleryFinish }));
+    const finish = screen.getByRole('button', { name: '全部揭晓' });
+    expect(finish).toHaveAttribute('aria-busy', 'true');
+    expect(finish).toHaveAttribute('aria-disabled', 'true');
+    expect(finish).toBeEnabled();
+    expect(screen.getByRole('button', { name: '下一项' })).toBeDisabled();
+
+    // A failed finish is presented by the room submission; the group is free again.
+    rerender(gallery(IDLE_KEY_GROUP_FLIGHT));
+    expect(screen.getByRole('button', { name: '全部揭晓' })).not.toHaveAttribute('aria-busy');
+    expect(screen.getByRole('button', { name: '下一项' })).toBeEnabled();
   });
 });

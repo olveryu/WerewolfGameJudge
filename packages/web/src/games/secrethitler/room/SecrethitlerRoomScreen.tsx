@@ -34,6 +34,7 @@ import { RoomShell } from '@/features/room/components/RoomShell';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { formatSettleCountdown } from '@/features/room/model/formatCountdown';
 import type { RoomBoardStatusModel } from '@/features/room/model/RoomBoardStatus';
 import { buildGuideAction } from '@/features/room/model/roomDirectoryActions';
@@ -60,6 +61,7 @@ import {
   type SecrethitlerRoomScreenState,
   useSecrethitlerRoomState,
 } from './hooks/useSecrethitlerRoomState';
+import { SECRETHITLER_ACTION_KEYS } from './secrethitlerActionKeys';
 import { SecrethitlerActionSheet } from './SecrethitlerActionSheet';
 import { SecrethitlerMatchDetails } from './SecrethitlerHistory';
 import {
@@ -226,13 +228,7 @@ export function SecrethitlerPublicResult({
 }: {
   readonly screen: Pick<
     SecrethitlerRoomScreenState,
-    | 'state'
-    | 'viewModel'
-    | 'effectiveSeat'
-    | 'controlledSeat'
-    | 'isHost'
-    | 'isSubmitting'
-    | 'submit'
+    'state' | 'viewModel' | 'effectiveSeat' | 'controlledSeat' | 'isHost' | 'submit'
   >;
 }) {
   // The result leaves showing the settlement it showed when the room moves on.
@@ -251,6 +247,9 @@ export function SecrethitlerPublicResult({
     throw new Error('Secret Hitler public vote result is missing from the view model');
   if (view.voteMode === 'public' && voteResult?.votes === null)
     throw new Error('Secret Hitler public ballots are missing from the view model');
+  const retryKey = commandSubmitKey(SECRETHITLER_ACTION_KEYS.retrySettle, '重新推进', (actionKey) =>
+    screen.submit('重新推进', { type: 'secrethitler.phase.retrySettle' }, { actionKey }),
+  );
   const policyLabel = (policy: 'liberal' | 'fascist') =>
     policy === 'liberal' ? '自由派' : '法西斯';
   return (
@@ -317,14 +316,7 @@ export function SecrethitlerPublicResult({
         remainingSeconds={remainingSeconds}
         isOverdue={isOverdue}
         isHost={screen.isHost}
-        isRetrying={screen.isSubmitting}
-        onRetry={() =>
-          void screen.submit(
-            '重新推进',
-            { type: 'secrethitler.phase.retrySettle' },
-            { actionKey: null },
-          )
-        }
+        retryKey={retryKey}
         waitingLabel="等待进入下一阶段…"
       />
     </DecisionDialog>
@@ -347,10 +339,7 @@ function PolicyResultImage({ policy }: { readonly policy: SecrethitlerPolicy }) 
 export function SecrethitlerInvestigationResult({
   screen,
 }: {
-  readonly screen: Pick<
-    SecrethitlerRoomScreenState,
-    'viewModel' | 'submit' | 'controlledSeat' | 'isSubmitting'
-  >;
+  readonly screen: Pick<SecrethitlerRoomScreenState, 'viewModel' | 'submit' | 'controlledSeat'>;
 }) {
   // Acknowledging clears the result; the dialog leaves showing it.
   const live = screen.viewModel;
@@ -360,19 +349,23 @@ export function SecrethitlerInvestigationResult({
   const view = shown.content;
   const result = view?.myInvestigation;
   if (view === null || result === null || result === undefined) return null;
-  const acknowledge = () =>
-    void screen.submit(
-      '确认调查结果',
-      { type: 'secrethitler.action.acknowledgeInvestigation' },
-      { controlledSeat: screen.controlledSeat, actionKey: null },
-    );
+  const acknowledge = commandSubmitKey(
+    SECRETHITLER_ACTION_KEYS.acknowledgeInvestigation,
+    '确认调查结果',
+    (actionKey) =>
+      screen.submit(
+        '确认调查结果',
+        { type: 'secrethitler.action.acknowledgeInvestigation' },
+        { controlledSeat: screen.controlledSeat, actionKey },
+      ),
+  );
   return (
     <DecisionDialog
       open={shown.open}
       onExitComplete={shown.onExitComplete}
       title="私密调查结果"
       requireConfirmation
-      onClose={acknowledge}
+      onClose={null}
       testId={TESTIDS.secrethitlerInvestigationResultDialog}
       titleTestId={TESTIDS.secrethitlerInvestigationResultTitle}
       actions={{
@@ -382,8 +375,7 @@ export function SecrethitlerInvestigationResult({
           size: 'md',
           confirm: {
             label: '知道了',
-            disabled: screen.isSubmitting,
-            onPress: acknowledge,
+            submit: acknowledge,
             'data-testid': TESTIDS.secrethitlerInvestigationAcknowledge,
           },
         },
@@ -445,7 +437,6 @@ export function SecrethitlerBoardInfo({
           title="秘密希特勒"
           playerCount={state.config.numberOfPlayers}
           settings={settings}
-          guide={null}
         >
           {board}
         </RoomGameSummary>
@@ -527,12 +518,13 @@ export function SecrethitlerHistoryDialog({
 }) {
   return (
     <PanelDialog
+      height="expandable"
+      unsavedChanges={null}
       open={open}
       onExitComplete={onExitComplete}
       title="对局记录"
       subtitle={getMatchSummary(state)}
       onClose={onClose}
-      dismissOnEscape
       footer={
         <Button variant="secondary" onClick={onClose}>
           关闭

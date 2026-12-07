@@ -14,6 +14,9 @@ import type {
 } from '@game-judge/game-engine/games/werewolf/public';
 import { useCallback, useState } from 'react';
 
+import type { SubmitKey } from '@/components/keyPress';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
+import { WEREWOLF_ACTION_KEYS } from '@/games/werewolf/room/werewolfActionKeys';
 import { showDismissAlert } from '@/utils/alertPresets';
 
 interface UseRoomModalsDeps {
@@ -21,22 +24,29 @@ interface UseRoomModalsDeps {
   readonly gameSequence: number;
   /** Get last-night info text */
   readonly getLastNightInfo: () => string;
-  /** Grants the seats access to the review; resolves true when committed. */
-  readonly grantReviewAccess: (allowedSeats: readonly number[]) => Promise<boolean>;
   /**
-   * Fired when the viewer confirms viewing the last-night info in its
-   * dialog — the panel flow's first step completes on this confirm,
-   * not on merely opening the dialog.
+   * Grants the seats access to the review under the grant key's `actionKey`; resolves true when
+   * committed (the submission reports failures).
    */
-  readonly onLastNightInfoConfirmed: () => Promise<boolean>;
+  readonly grantReviewAccess: (
+    allowedSeats: readonly number[],
+    actionKey: string,
+  ) => Promise<boolean>;
 }
 
 interface RoomModalsState {
   readonly isGrantVisible: boolean;
   readonly openGrant: () => void;
   readonly closeGrant: () => void;
-  readonly grantSeatsAccess: (allowedSeats: readonly number[]) => Promise<void>;
+  /** The grant dialog's confirm key for the picked seats: a room submit key. */
+  readonly grantKey: (allowedSeats: readonly number[]) => SubmitKey;
+  /** Shows last night's info; its 知道了 only closes it (the info is already confirmed). */
   readonly showLastNightInfo: () => void;
+  /**
+   * The unconfirmed view key's question (`SubmitKey.ask`): shows last night's info, and its 知道了
+   * runs the key's confirmation (`run`). Nothing is in flight while the info is read.
+   */
+  readonly askLastNightInfo: (run: () => void) => void;
   readonly showAnnouncement: (announcement: WerewolfDaytimeAnnouncement) => void;
   readonly showPersonalView: (view: WerewolfPersonalDaytimeView) => void;
 }
@@ -45,7 +55,6 @@ export function useRoomModals({
   gameSequence,
   getLastNightInfo,
   grantReviewAccess,
-  onLastNightInfoConfirmed,
 }: UseRoomModalsDeps): RoomModalsState {
   // The picker belongs to the game it opened in; the sequence only grows,
   // so a new game hides it without a reset.
@@ -55,24 +64,29 @@ export function useRoomModals({
   const openGrant = useCallback(() => setGrantGameSequence(gameSequence), [gameSequence]);
   const closeGrant = useCallback(() => setGrantGameSequence(null), []);
 
-  const grantSeatsAccess = useCallback(
-    async (allowedSeats: readonly number[]) => {
-      const requestedFor = gameSequence;
-      const isCommitted = await grantReviewAccess(allowedSeats);
-      if (isCommitted) {
-        setGrantGameSequence((current) => (current === requestedFor ? null : current));
-      }
-    },
+  const grantKey = useCallback(
+    (allowedSeats: readonly number[]) =>
+      commandSubmitKey(WEREWOLF_ACTION_KEYS.reviewShare, '授权查看复盘', async (actionKey) => {
+        const requestedFor = gameSequence;
+        const isCommitted = await grantReviewAccess(allowedSeats, actionKey);
+        if (isCommitted) {
+          setGrantGameSequence((current) => (current === requestedFor ? null : current));
+        }
+      }),
     [gameSequence, grantReviewAccess],
   );
 
   // Each of these shows its content at once: the action that opens it declares the question
   // (先问再看), and the surface showing the action has already asked it.
   const showLastNightInfo = useCallback(() => {
-    showDismissAlert('昨夜信息', getLastNightInfo(), async () => {
-      await onLastNightInfoConfirmed();
-    });
-  }, [getLastNightInfo, onLastNightInfoConfirmed]);
+    showDismissAlert('昨夜信息', getLastNightInfo());
+  }, [getLastNightInfo]);
+  const askLastNightInfo = useCallback(
+    (run: () => void) => {
+      showDismissAlert('昨夜信息', getLastNightInfo(), run);
+    },
+    [getLastNightInfo],
+  );
 
   const showAnnouncement = useCallback((announcement: WerewolfDaytimeAnnouncement) => {
     showDismissAlert(announcement.title, announcement.message);
@@ -86,8 +100,9 @@ export function useRoomModals({
     isGrantVisible,
     openGrant,
     closeGrant,
-    grantSeatsAccess,
+    grantKey,
     showLastNightInfo,
+    askLastNightInfo,
     showAnnouncement,
     showPersonalView,
   };

@@ -2,28 +2,31 @@ import './Pressable.css';
 
 import type { ButtonHTMLAttributes, Ref } from 'react';
 
-interface PressableProps extends Omit<
+import { type KeyPressProps, useKeyPressAttributes } from './keyGroup';
+
+type PressableProps = Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
-  'className' | 'style'
-> {
-  ref?: Ref<HTMLButtonElement>;
-  /** Fills its container's width (a table cell, a stat tile). */
-  fullWidth?: boolean;
-  /** Where the content sits: `start` for names and headings, `end` for numbers. */
-  align?: 'start' | 'end';
-  /**
-   * Who draws the pressed state. `opacity` (default): the press dims its content. `face`: the
-   * page's face draws its own press through `:active > .face` (docs/DESIGN.md「按键」), so the
-   * press adds nothing on top and the user sees one feedback, not two.
-   */
-  pressFeedback?: 'opacity' | 'face';
-  /**
-   * The focus ring. `outset` (default): the app's ring (global.css). `inset`: drawn inside the
-   * press, for a target filling a frame that clips (a drawing). `inverse`: the light ring for a
-   * target on a dark surface (the dice felt), where the primary ring misses the contrast.
-   */
-  focusRing?: 'outset' | 'inset' | 'inverse';
-}
+  'className' | 'style' | 'onClick'
+> &
+  KeyPressProps<ButtonHTMLAttributes<HTMLButtonElement>['onClick']> & {
+    ref?: Ref<HTMLButtonElement>;
+    /** Fills its container's width (a table cell, a stat tile). */
+    fullWidth?: boolean;
+    /** Where the content sits: `start` for names and headings, `end` for numbers. */
+    align?: 'start' | 'end';
+    /**
+     * Who draws the pressed state. `opacity` (default): the press dims its content. `face`: the
+     * page's face draws its own press through `:active > .face` (docs/DESIGN.md「按键」), so the
+     * press adds nothing on top and the user sees one feedback, not two.
+     */
+    pressFeedback?: 'opacity' | 'face';
+    /**
+     * The focus ring. `outset` (default): the app's ring (global.css). `inset`: drawn inside the
+     * press, for a target filling a frame that clips (a drawing). `inverse`: the light ring for a
+     * target on a dark surface (the dice felt), where the primary ring misses the contrast.
+     */
+    focusRing?: 'outset' | 'inset' | 'inverse';
+  };
 
 /**
  * A native button with no look of its own: the content it wraps is what the user sees and presses
@@ -36,10 +39,26 @@ export function Pressable({
   align = 'start',
   pressFeedback = 'opacity',
   focusRing = 'outset',
+  submit,
+  look,
+  disabled,
   type = 'button',
+  'aria-busy': ariaBusy,
+  'aria-disabled': ariaDisabled,
+  onClick,
   children,
   ...rest
 }: PressableProps) {
+  // A busy face reads as unavailable through `[aria-busy='true'][aria-disabled='true'] > .face`.
+  const press = useKeyPressAttributes({
+    submit,
+    look,
+    onClick,
+    viaForm: type === 'submit',
+    disabled,
+    ariaBusy,
+    ariaDisabled,
+  });
   return (
     <button
       {...rest}
@@ -49,6 +68,10 @@ export function Pressable({
       data-align={align}
       data-press-feedback={pressFeedback}
       data-focus-ring={focusRing === 'outset' ? undefined : focusRing}
+      disabled={press.disabled}
+      aria-busy={press.ariaBusy}
+      aria-disabled={press.ariaDisabled}
+      onClick={press.onClick}
     >
       {children}
     </button>

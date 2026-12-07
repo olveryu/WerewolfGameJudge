@@ -16,7 +16,7 @@
  * surface the way per-surface copies of the expression did. The host
  * task card carries no handler of its own: it resolves the sheet
  * action its task references, so locking the sheet action locks the
- * task body and its steps as well.
+ * task body as well.
  */
 
 import type { RoomHostAction } from './RoomAction';
@@ -37,8 +37,8 @@ export interface AudioPlaybackLockInput {
 }
 
 function lockAction(action: RoomHostAction, exemptActionKeys: ReadonlySet<string>): RoomHostAction {
-  if (action.state.kind !== 'ready' || exemptActionKeys.has(action.key)) return action;
-  return { ...action, state: { kind: 'blocked', reason: AUDIO_PLAYBACK_LOCK_REASON } };
+  if (action.press.kind === 'blocked' || exemptActionKeys.has(action.key)) return action;
+  return { ...action, press: { kind: 'blocked', reason: AUDIO_PLAYBACK_LOCK_REASON } };
 }
 
 /**
@@ -49,11 +49,10 @@ function lockAction(action: RoomHostAction, exemptActionKeys: ReadonlySet<string
  * branch, so the press is unreachable, not just greyed — on both
  * render surfaces of the model (collapsed console and expanded panel).
  * The task is not rewritten: it references sheet actions, and the
- * card renders the locked action's disabled state and reason, with
- * no press on its steps. Already-disabled actions keep their own
- * reason, exempt actions pass through untouched, and when audio is
- * idle the model is returned as-is. Games call this once at their
- * host-management factory exit.
+ * card renders the locked action's disabled state and reason.
+ * Already-disabled actions keep their own reason, exempt actions pass
+ * through untouched, and when audio is idle the model is returned
+ * as-is. Games call this once at their host-management factory exit.
  */
 export function applyAudioPlaybackLock(
   model: RoomHostManagementModel,

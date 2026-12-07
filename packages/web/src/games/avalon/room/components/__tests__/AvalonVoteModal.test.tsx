@@ -1,10 +1,14 @@
-/** 投票弹窗：队伍名单 + 赞成/反对大卡片 + 已投提示 + 揭晓倒计时 + 提交中禁用。 */
+/** 投票弹窗：队伍名单 + 赞成/反对大卡片 + 已投提示 + 揭晓倒计时 + 在途互锁。 */
 
-import type { AvalonViewModel } from '@game-judge/game-engine/games/avalon/public';
+import type { AvalonBallot, AvalonViewModel } from '@game-judge/game-engine/games/avalon/public';
 import { fireEvent, render } from '@testing-library/react';
 
+import { IDLE_KEY_GROUP_FLIGHT } from '@/components/keyPress';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
+import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { TESTIDS } from '@/testids';
 
+import { AVALON_ACTION_KEYS } from '../../avalonActionKeys';
 import { AvalonVoteModal } from '../AvalonVoteModal';
 
 function voteViewModel(overrides: Partial<AvalonViewModel> = {}): AvalonViewModel {
@@ -61,24 +65,31 @@ function voteViewModel(overrides: Partial<AvalonViewModel> = {}): AvalonViewMode
 function renderModal(
   overrides: Partial<AvalonViewModel> = {},
   remainingSeconds: number | null = null,
-  isSubmitting = false,
+  /** The `actionKey` of the room command in flight; undefined when none is. */
+  pendingActionKey: string | null | undefined = undefined,
   isOverdue = false,
   isHost = false,
 ) {
-  const onVote = vi.fn();
-  const onRetry = vi.fn();
+  const onVote = vi.fn((_vote: AvalonBallot) => Promise.resolve(true));
+  const onRetry = vi.fn(() => Promise.resolve(true));
   const onClose = vi.fn();
+  const flight =
+    pendingActionKey === undefined
+      ? IDLE_KEY_GROUP_FLIGHT
+      : { inFlight: true, pendingKey: pendingActionKey };
   const utils = render(
     <AvalonVoteModal
       viewModel={voteViewModel(overrides)}
       remainingSeconds={remainingSeconds}
       isOverdue={isOverdue}
       isHost={isHost}
-      isSubmitting={isSubmitting}
-      onVote={onVote}
-      onRetry={onRetry}
+      voteKey={(vote) =>
+        commandSubmitKey(AVALON_ACTION_KEYS.vote(vote), '提交', () => onVote(vote))
+      }
+      retryKey={commandSubmitKey(AVALON_ACTION_KEYS.retrySettle, '重试', onRetry)}
       onClose={onClose}
     />,
+    { wrapper: keyGroupWrapper(flight) },
   );
   return { ...utils, onVote, onRetry, onClose };
 }
@@ -150,13 +161,13 @@ describe('AvalonVoteModal', () => {
   });
 
   it('shows the settle rescue to the host once overdue', () => {
-    const { getByTestId, onRetry } = renderModal({}, 0, false, true, true);
+    const { getByTestId, onRetry } = renderModal({}, 0, undefined, true, true);
     fireEvent.click(getByTestId(TESTIDS.stageSettleRescueRetryButton));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
   it('shows the waiting hint and no retry button to non-hosts once overdue', () => {
-    const { getByTestId, queryByTestId } = renderModal({}, 0, false, true, false);
+    const { getByTestId, queryByTestId } = renderModal({}, 0, undefined, true, false);
     expect(getByTestId(TESTIDS.stageSettleRescue)).toHaveTextContent(/等待房主处理/);
     expect(queryByTestId(TESTIDS.stageSettleRescueRetryButton)).toBeNull();
   });
@@ -168,8 +179,20 @@ describe('AvalonVoteModal', () => {
     expect(onVote).toHaveBeenCalledWith('reject');
   });
 
-  it('disables the cards while a submission is in flight', () => {
-    const { getByTestId } = renderModal({}, null, true);
+  it('holds both cards while another room command is in flight', () => {
+    const { getByTestId } = renderModal({}, null, null);
     expect(getByTestId('avalon-vote-approve')).toBeDisabled();
+    expect(getByTestId('avalon-vote-reject')).toBeDisabled();
+  });
+
+  it('keeps the pressed card busy and focusable while its vote is in flight', () => {
+    const { getByTestId, onVote } = renderModal({}, null, AVALON_ACTION_KEYS.vote('approve'));
+    const approve = getByTestId('avalon-vote-approve');
+    expect(approve).not.toBeDisabled();
+    expect(approve).toHaveAttribute('aria-busy', 'true');
+    expect(approve).toHaveAttribute('aria-disabled', 'true');
+    expect(getByTestId('avalon-vote-reject')).toBeDisabled();
+    fireEvent.click(approve);
+    expect(onVote).not.toHaveBeenCalled();
   });
 });

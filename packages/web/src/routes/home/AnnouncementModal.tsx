@@ -65,13 +65,14 @@ export function AnnouncementModal({
 
   return (
     <PanelDialog
+      height="expandable"
+      unsavedChanges={null}
       open={open}
       title="公告与反馈"
       onClose={onClose}
       onExitComplete={onExitComplete}
       closeLabel="关闭公告"
       closeTestId={TESTIDS.homeAnnouncementCloseButton}
-      dismissOnEscape
       footer={null}
     >
       <Tabs value={activeTab} onValueChange={setActiveTab} lazy>
@@ -80,11 +81,20 @@ export function AnnouncementModal({
           variant="underline"
           layout="scroll"
           items={[
-            { value: CHANGELOG_TAB, label: '更新日志' },
-            ...gameTabs.map((tab) => ({ value: tab.key, label: tab.label })),
+            {
+              value: CHANGELOG_TAB,
+              label: '更新日志',
+              testId: TESTIDS.homeAnnouncementTab(CHANGELOG_TAB),
+            },
+            ...gameTabs.map((tab) => ({
+              value: tab.key,
+              label: tab.label,
+              testId: TESTIDS.homeAnnouncementTab(tab.key),
+            })),
             {
               value: FEEDBACK_TAB,
               label: '意见反馈',
+              testId: TESTIDS.homeAnnouncementTab(FEEDBACK_TAB),
               trailing: hasUnreadFeedback ? (
                 <span className="announcement-tab-dot" aria-label="有新回复" role="img" />
               ) : undefined,

@@ -46,7 +46,7 @@ export function buildGuideAction(input: {
     icon: 'book-outline',
     testID: input.testID,
     opensDialog: true,
-    state: { kind: 'ready', onPress: input.onPress },
+    press: { kind: 'open', onPress: input.onPress },
     slot: guideSlot(GUIDE_LABEL),
   };
 }
@@ -60,7 +60,7 @@ export function buildStrategyAction(input: { readonly onPress: () => void }): Ro
     icon: 'bulb-outline',
     testID: TESTIDS.roomStrategyButton,
     opensDialog: true,
-    state: { kind: 'ready', onPress: input.onPress },
+    press: { kind: 'open', onPress: input.onPress },
     slot: strategySlot(STRATEGY_LABEL),
   };
 }
@@ -74,7 +74,7 @@ function buildConfigurationAction(onPress: () => void): RoomDirectoryAction {
     icon: 'options-outline',
     testID: TESTIDS.roomConfigurationButton,
     opensDialog: true,
-    state: { kind: 'ready', onPress },
+    press: { kind: 'open', onPress },
     slot: configurationSlot(CONFIGURATION_LABEL),
   };
 }

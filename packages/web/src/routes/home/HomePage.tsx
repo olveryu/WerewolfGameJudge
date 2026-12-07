@@ -7,6 +7,8 @@ import { Link, useNavigate } from 'react-router';
 import { ACCOUNT_ENTRY_CLASS, AccountAvatar } from '@/components/avatar/AccountAvatar';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import { Pressable } from '@/components/Pressable';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { ANNOUNCEMENTS } from '@/config/announcements';
@@ -52,6 +54,8 @@ const HERO_ICONS =
 const HERO_OVERFLOW = GAME_CREATE_OPTIONS.length - HERO_ICONS.length;
 const ADMIN_TAP_COUNT = 5;
 const ADMIN_TAP_WINDOW_MS = 3000;
+/** The home keys that wait for sign-in: one at a time (useKeyGroup). */
+type HomeKey = 'create' | `create:${string}` | 'join' | 'recent';
 
 function displayNameOf(user: User): string {
   if (user.isAnonymous) return '匿名用户';
@@ -112,6 +116,20 @@ export function HomePage() {
     else if (outcome === 'signedIn') action();
   };
 
+  const keys = useKeyGroup('首页');
+  /** A home key that runs `action` behind `requireAuth`: busy while the login dialog is open. */
+  const authKey = (key: HomeKey, label: string, action: () => void): SubmitKey => ({
+    key,
+    label,
+    action: () => requireAuth(action),
+  });
+
+  const createKey = authKey('create', '创建房间', () => {
+    void navigate('/games?purpose=create');
+  });
+  const joinKey = authKey('join', '进入房间', () => openDialog('join'));
+  const recentKey = authKey('recent', '最近房间', () => openDialog('recent'));
+
   const joinRoom = (roomCode: string) => {
     homeLog.info('Join room', { roomCode });
     setDialog(null);
@@ -144,211 +162,218 @@ export function HomePage() {
   };
 
   return (
-    <main data-testid={TESTIDS.homeScreenRoot}>
-      <header className="home-top-bar page-header-surface">
-        <h1 className="home-title">
-          <Pressable onClick={tapTitle}>狼人面杀电子裁判助手</Pressable>
-        </h1>
-        <div className="home-top-actions">
-          <IconButton
-            label="游戏图鉴"
-            icon={<IconBookOutline aria-hidden />}
-            data-testid={TESTIDS.homeGuideButton}
-            onClick={openGuide}
-          />
-          <Link
-            to="/settings"
-            className={ACCOUNT_ENTRY_CLASS}
-            aria-label="设置"
-            data-testid={TESTIDS.homeSettingsButton}
-          >
-            <AccountAvatar user={user} />
-            {user && (
-              <Suspense fallback={null}>
-                <PackBadge />
-              </Suspense>
-            )}
-          </Link>
-        </div>
-      </header>
-
-      {user && (
-        <p className="visually-hidden" data-testid={TESTIDS.homeUserName}>
-          {displayNameOf(user)}
-        </p>
-      )}
-
-      <div className="home-body">
-        {!authLoading && !user && authError && (
-          <div className="home-auth-error" role="alert">
-            <IconCloudOfflineOutline aria-hidden />
-            <span className="home-auth-error-text">
-              <strong>网络异常</strong>
-              <span>登录失败，请检查网络后重试</span>
-            </span>
-            <Button variant="danger" onClick={retryAuth}>
-              重试
-            </Button>
+    <KeyGroupProvider group={keys}>
+      <main data-testid={TESTIDS.homeScreenRoot}>
+        <header className="home-top-bar page-header-surface">
+          <h1 className="home-title">
+            <Pressable onClick={tapTitle}>狼人面杀电子裁判助手</Pressable>
+          </h1>
+          <div className="home-top-actions">
+            <IconButton
+              label="游戏图鉴"
+              icon={<IconBookOutline aria-hidden />}
+              data-testid={TESTIDS.homeGuideButton}
+              onClick={openGuide}
+            />
+            <Link
+              to="/settings"
+              className={ACCOUNT_ENTRY_CLASS}
+              aria-label="设置"
+              data-testid={TESTIDS.homeSettingsButton}
+            >
+              <AccountAvatar user={user} />
+              {user && (
+                <Suspense fallback={null}>
+                  <PackBadge />
+                </Suspense>
+              )}
+            </Link>
           </div>
+        </header>
+
+        {user && (
+          <p className="visually-hidden" data-testid={TESTIDS.homeUserName}>
+            {displayNameOf(user)}
+          </p>
         )}
 
-        <div className="home-tasks">
-          <section className="home-column">
-            <Pressable
-              pressFeedback="face"
-              fullWidth
-
-              disabled={authLoading}
-              data-testid={TESTIDS.homeCreateRoomButton}
-              onClick={() => void requireAuth(() => void navigate('/games?purpose=create'))}
-            >
-              <span className="home-hero">
-                <span className="home-hero-main">
-                  <span>
-                    <span className="home-hero-title">创建房间</span>
-                    <span className="home-hero-subtitle">
-                      {`${GAME_CREATE_OPTIONS.length} 款游戏 · 点开挑一款`}
-                    </span>
-                  </span>
-                  <IconChevronForward className="home-hero-arrow" aria-hidden />
-                </span>
-                <span className="home-hero-icons" aria-hidden>
-                  {HERO_ICONS.map((option) => (
-                    <span key={option.gameType} className="home-hero-icon">
-                      {option.artUrl ? (
-                        <img src={option.artUrl} alt="" decoding="async" />
-                      ) : (
-                        <option.Icon />
-                      )}
-                    </span>
-                  ))}
-                  {HERO_OVERFLOW > 0 && (
-                    <span className="home-hero-icon">{`+${HERO_OVERFLOW}`}</span>
-                  )}
-                </span>
+        <div className="home-body">
+          {!authLoading && !user && authError && (
+            <div className="home-auth-error" role="alert">
+              <IconCloudOfflineOutline aria-hidden />
+              <span className="home-auth-error-text">
+                <strong>网络异常</strong>
+                <span>登录失败，请检查网络后重试</span>
               </span>
-            </Pressable>
+              <Button variant="danger" onClick={retryAuth}>
+                重试
+              </Button>
+            </div>
+          )}
 
-            {GAME_HOME_CREATE_OPTIONS.map((option) => (
+          <div className="home-tasks">
+            <section className="home-column">
               <Pressable
-                key={option.gameType}
                 pressFeedback="face"
                 fullWidth
+
+                submit={createKey}
                 disabled={authLoading}
-                onClick={() =>
-                  void requireAuth(() => void navigate(gameConfigCreatePath(option.gameType)))
-                }
+                data-testid={TESTIDS.homeCreateRoomButton}
+              >
+                <span className="home-hero">
+                  <span className="home-hero-main">
+                    <span>
+                      <span className="home-hero-title">创建房间</span>
+                      <span className="home-hero-subtitle">
+                        {`${GAME_CREATE_OPTIONS.length} 款游戏 · 点开挑一款`}
+                      </span>
+                    </span>
+                    <IconChevronForward className="home-hero-arrow" aria-hidden />
+                  </span>
+                  <span className="home-hero-icons" aria-hidden>
+                    {HERO_ICONS.map((option) => (
+                      <span key={option.gameType} className="home-hero-icon">
+                        {option.artUrl ? (
+                          <img src={option.artUrl} alt="" decoding="async" />
+                        ) : (
+                          <option.Icon />
+                        )}
+                      </span>
+                    ))}
+                    {HERO_OVERFLOW > 0 && (
+                      <span className="home-hero-icon">{`+${HERO_OVERFLOW}`}</span>
+                    )}
+                  </span>
+                </span>
+              </Pressable>
+
+              {GAME_HOME_CREATE_OPTIONS.map((option) => {
+                const optionKey = authKey(`create:${option.gameType}`, option.displayName, () => {
+                  void navigate(gameConfigCreatePath(option.gameType));
+                });
+                return (
+                  <Pressable
+                    key={option.gameType}
+                    pressFeedback="face"
+                    fullWidth
+                    submit={optionKey}
+                    disabled={authLoading}
+                    data-testid={TESTIDS.homeCreateOption(option.gameType)}
+                  >
+                    <span className="home-card">
+                      <option.Icon className="home-card-icon" aria-hidden />
+                      <span className="home-card-text">
+                        <span className="home-card-title">{option.displayName}</span>
+                        <span className="home-card-subtitle">{option.subtitle}</span>
+                      </span>
+                      <IconChevronForward aria-hidden />
+                    </span>
+                  </Pressable>
+                );
+              })}
+
+              <div className="home-actions">
+                <Pressable
+                  pressFeedback="face"
+                  fullWidth
+
+                  submit={joinKey}
+                  disabled={authLoading}
+                  data-testid={TESTIDS.homeEnterRoomButton}
+                >
+                  <span className="home-action">
+                    <IconLogInOutline className="home-action-icon" aria-hidden />
+                    <span className="home-action-title">进入房间</span>
+                    <span className="home-action-subtitle">输入房间号</span>
+                  </span>
+                </Pressable>
+                <Pressable
+                  pressFeedback="face"
+                  fullWidth
+
+                  submit={recentKey}
+                  disabled={authLoading || recentRooms.length === 0}
+                  data-testid={TESTIDS.homeReturnLastGameButton}
+                >
+                  <span className="home-action">
+                    <IconTimeOutline className="home-action-icon" aria-hidden />
+                    <span className="home-action-title">最近房间</span>
+                    <span className="home-action-subtitle">
+                      {recentRooms.length > 0 ? `${recentRooms.length} 个房间` : '无记录'}
+                    </span>
+                  </span>
+                </Pressable>
+              </div>
+            </section>
+
+            <section className="home-column">
+              <Link to="/gacha" className="home-card">
+                <IconGiftOutline className="home-card-icon" aria-hidden />
+                <span className="home-card-text">
+                  <span className="home-card-title">卡包</span>
+                  <span className="home-card-subtitle">开卡包解锁头像、头像框、装饰</span>
+                </span>
+                <IconChevronForward aria-hidden />
+              </Link>
+
+              <Pressable
+                pressFeedback="face"
+                fullWidth
+
+                data-accent="primary"
+                onClick={openAnnouncement}
+                data-testid={TESTIDS.homeAnnouncementButton}
               >
                 <span className="home-card">
-                  <option.Icon className="home-card-icon" aria-hidden />
-                  <span className="home-card-text">
-                    <span className="home-card-title">{option.displayName}</span>
-                    <span className="home-card-subtitle">{option.subtitle}</span>
-                  </span>
+                  <IconMegaphoneOutline className="home-card-icon" aria-hidden />
+                  <Suspense fallback={<AnnouncementCardText />}>
+                    <AnnouncementCardStatus />
+                  </Suspense>
                   <IconChevronForward aria-hidden />
                 </span>
               </Pressable>
-            ))}
+            </section>
+          </div>
 
-            <div className="home-actions">
-              <Pressable
-                pressFeedback="face"
-                fullWidth
-
-                disabled={authLoading}
-                data-testid={TESTIDS.homeEnterRoomButton}
-                onClick={() => void requireAuth(() => openDialog('join'))}
-              >
-                <span className="home-action">
-                  <IconLogInOutline className="home-action-icon" aria-hidden />
-                  <span className="home-action-title">进入房间</span>
-                  <span className="home-action-subtitle">输入房间号</span>
-                </span>
-              </Pressable>
-              <Pressable
-                pressFeedback="face"
-                fullWidth
-
-                disabled={authLoading || recentRooms.length === 0}
-                data-testid={TESTIDS.homeReturnLastGameButton}
-                onClick={() => void requireAuth(() => openDialog('recent'))}
-              >
-                <span className="home-action">
-                  <IconTimeOutline className="home-action-icon" aria-hidden />
-                  <span className="home-action-title">最近房间</span>
-                  <span className="home-action-subtitle">
-                    {recentRooms.length > 0 ? `${recentRooms.length} 个房间` : '无记录'}
-                  </span>
-                </span>
-              </Pressable>
-            </div>
-          </section>
-
-          <section className="home-column">
-            <Link to="/gacha" className="home-card">
-              <IconGiftOutline className="home-card-icon" aria-hidden />
-              <span className="home-card-text">
-                <span className="home-card-title">卡包</span>
-                <span className="home-card-subtitle">开卡包解锁头像、头像框、装饰</span>
-              </span>
-              <IconChevronForward aria-hidden />
-            </Link>
-
-            <Pressable
-              pressFeedback="face"
-              fullWidth
-
-              data-accent="primary"
-              onClick={openAnnouncement}
-            >
-              <span className="home-card">
-                <IconMegaphoneOutline className="home-card-icon" aria-hidden />
-                <Suspense fallback={<AnnouncementCardText />}>
-                  <AnnouncementCardStatus />
-                </Suspense>
-                <IconChevronForward aria-hidden />
-              </span>
-            </Pressable>
-          </section>
+          <footer className="home-footer">
+            <span>{`${APP_VERSION} · 作者：严振宇`}</span>
+            <Suspense fallback={null}>
+              <InstallMenuItem />
+            </Suspense>
+          </footer>
         </div>
 
-        <footer className="home-footer">
-          <span>{`${APP_VERSION} · 作者：严振宇`}</span>
+        {announcement.content !== null && (
           <Suspense fallback={null}>
-            <InstallMenuItem />
+            <AnnouncementModal
+              open={announcement.open}
+              onExitComplete={announcement.onExitComplete}
+              gameTabs={GAME_ANNOUNCEMENT_TABS}
+              onClose={closeAnnouncement}
+            />
           </Suspense>
-        </footer>
-      </div>
+        )}
 
-      {announcement.content !== null && (
-        <Suspense fallback={null}>
-          <AnnouncementModal
-            open={announcement.open}
-            onExitComplete={announcement.onExitComplete}
-            gameTabs={GAME_ANNOUNCEMENT_TABS}
-            onClose={closeAnnouncement}
-          />
-        </Suspense>
-      )}
-
-      {dialogsMounted && (
-        <Suspense fallback={null}>
-          <JoinRoomDialog
-            open={dialog === 'join'}
-            onClose={() => setDialog(null)}
-            onJoin={joinRoom}
-          />
-          {user && (
-            <RecentRoomsSheet
-              open={dialog === 'recent'}
-              ownerUserId={user.id}
-              rooms={recentRooms}
+        {dialogsMounted && (
+          <Suspense fallback={null}>
+            <JoinRoomDialog
+              open={dialog === 'join'}
               onClose={() => setDialog(null)}
               onJoin={joinRoom}
             />
-          )}
-        </Suspense>
-      )}
-    </main>
+            {user && (
+              <RecentRoomsSheet
+                open={dialog === 'recent'}
+                ownerUserId={user.id}
+                rooms={recentRooms}
+                onClose={() => setDialog(null)}
+                onJoin={joinRoom}
+              />
+            )}
+          </Suspense>
+        )}
+      </main>
+    </KeyGroupProvider>
   );
 }

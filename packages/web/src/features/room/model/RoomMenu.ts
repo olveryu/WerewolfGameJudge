@@ -9,13 +9,13 @@
 import type { IoniconName } from '@/components/icons/IonIcon';
 import { TESTIDS } from '@/testids';
 
-import type {
-  RoomAction,
-  RoomActionConfirmation,
-  RoomActionState,
-  RoomHostAction,
+import {
+  type RoomAction,
+  type RoomActionConfirmation,
+  type RoomHostAction,
+  type RoomKeyPress,
 } from './RoomAction';
-import { hostZoneKeyId, playerZoneKeyId, resolveRoomActionState } from './RoomActionZone';
+import { hostZoneKeyId, playerZoneKeyId } from './RoomActionZone';
 import type { RoomCapability } from './RoomCapabilities';
 import {
   listRoomDirectoryEntries,
@@ -47,7 +47,8 @@ export interface RoomMenuRow {
   readonly label: string;
   readonly icon: IoniconName;
   readonly tone: 'default' | 'danger';
-  readonly state: RoomActionState;
+  /** How the row presses; drawn against the room's key group where it is rendered. */
+  readonly press: RoomKeyPress;
   readonly opensDialog: boolean;
   readonly confirmation: RoomActionConfirmation | null;
   readonly testID: string | undefined;
@@ -73,8 +74,6 @@ export interface RoomMenuModel {
 }
 
 export interface RoomMenuInput {
-  readonly isSubmitting: boolean;
-  readonly pendingActionKey: string | null;
   readonly playerActions: RoomPlayerActionModel;
   readonly hostManagement: RoomHostManagementModel | null;
   readonly directory: RoomMenuDirectory;
@@ -91,18 +90,13 @@ const SECTION_TITLES: Readonly<Record<RoomMenuSectionId, string | null>> = {
   danger: null,
 };
 
-function toRow(
-  id: string,
-  action: RoomAction,
-  fallbackIcon: IoniconName,
-  input: RoomMenuInput,
-): RoomMenuRow {
+function toRow(id: string, action: RoomAction, fallbackIcon: IoniconName): RoomMenuRow {
   return {
     id,
     label: action.label,
     icon: action.icon ?? fallbackIcon,
     tone: action.category === 'danger' ? 'danger' : 'default',
-    state: resolveRoomActionState(action, input),
+    press: action.press,
     opensDialog: action.opensDialog ?? false,
     confirmation: action.confirmation ?? null,
     testID: action.testID,
@@ -121,7 +115,7 @@ function entryRow(
     label,
     icon,
     tone: 'default',
-    state: { kind: 'ready', onPress },
+    press: { kind: 'open', onPress },
     opensDialog: true,
     confirmation: null,
     testID,
@@ -136,7 +130,7 @@ function directoryRows(
 ): readonly RoomMenuRow[] {
   return entries
     .filter((entry) => entry.menuSection === section && !input.zoneKeyIds.has(entry.id))
-    .map((entry) => toRow(entry.id, entry.action, entry.action.icon, input));
+    .map((entry) => toRow(entry.id, entry.action, entry.action.icon));
 }
 
 function buildRoundRows(
@@ -150,11 +144,9 @@ function buildRoundRows(
     (action) => action.category !== 'danger' && !input.zoneKeyIds.has(playerZoneKeyId(action.key)),
   );
   return [
-    ...playerActions.map((action) =>
-      toRow(playerZoneKeyId(action.key), action, 'eye-outline', input),
-    ),
+    ...playerActions.map((action) => toRow(playerZoneKeyId(action.key), action, 'eye-outline')),
     ...input.directory.main.map((action) =>
-      toRow(`directory:${action.key}`, action, 'create-outline', input),
+      toRow(`directory:${action.key}`, action, 'create-outline'),
     ),
     ...directoryRows(input, entries, 'round'),
   ];
@@ -172,7 +164,7 @@ function buildHostGroups(
   const isListed = (action: RoomHostAction) =>
     keep(action) && !input.zoneKeyIds.has(hostZoneKeyId(action.key));
   const toHostRow = (action: RoomHostAction) =>
-    toRow(hostZoneKeyId(action.key), action, 'construct-outline', input);
+    toRow(hostZoneKeyId(action.key), action, 'construct-outline');
   const own = model.actions.filter(
     (action) => isListed(action) && !groupedKeys.has(action.key) && action.key !== group?.actionKey,
   );
@@ -192,7 +184,7 @@ function buildDangerGroups(input: RoomMenuInput): readonly RoomMenuGroup[] {
       (action) =>
         action.category === 'danger' && !input.zoneKeyIds.has(playerZoneKeyId(action.key)),
     )
-    .map((action) => toRow(playerZoneKeyId(action.key), action, 'refresh-outline', input));
+    .map((action) => toRow(playerZoneKeyId(action.key), action, 'refresh-outline'));
   return [
     ...(playerRows.length === 0 ? [] : [{ title: null, rows: playerRows }]),
     ...buildHostGroups(input, (action) => action.category === 'danger'),
@@ -212,7 +204,7 @@ export function buildRoomMenu(input: RoomMenuInput): RoomMenuModel {
     manual: singleGroup([
       ...directoryRows(input, entries, 'manual'),
       ...input.directory.manual.map((action) =>
-        toRow(`manual:${action.key}`, action, 'book-outline', input),
+        toRow(`manual:${action.key}`, action, 'book-outline'),
       ),
     ]),
     room: singleGroup(

@@ -24,6 +24,7 @@ import {
   createWerewolfStepActionList,
 } from '@/games/werewolf/room/werewolfRoomAdapter';
 import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
+import { testKeyGroup } from '@/test-utils/keyGroup';
 import { viewerFor } from '@/test-utils/roomViewer';
 
 import { WEREWOLF_GUIDANCE_MATRIX } from '../room/werewolfGuidanceMatrix';
@@ -88,11 +89,11 @@ function createElection(): SheriffElectionPanelModel {
   return {
     view: ELECTION_VIEW,
     remainingSeconds: null,
-    pendingAction: null,
     register: vi.fn(async () => undefined),
     cancelRegistration: vi.fn(async () => undefined),
     withdraw: vi.fn(async () => undefined),
     vote: vi.fn(async () => undefined),
+    voteKey: () => ({ key: 'sheriff-vote', label: '投票', action: vi.fn(async () => undefined) }),
     advance: vi.fn(async () => undefined),
     endBySelfDestruct: vi.fn(() => Promise.resolve()),
   };
@@ -171,6 +172,7 @@ function bottomFor(status: GameStatus, audience: RoomViewerAudience): { message:
       pendingDurableCount: 0,
       onRetryNow: vi.fn(),
     },
+    commands: testKeyGroup(),
     seatConfirmation: null,
     profile: null,
     share: {
@@ -183,7 +185,7 @@ function bottomFor(status: GameStatus, audience: RoomViewerAudience): { message:
       shareImage: vi.fn(async () => undefined),
     },
     onSeatPress: vi.fn(),
-    onBack: vi.fn(),
+    onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
     onTitleLongPress: vi.fn(),
     user: { id: viewer.userId, avatarUrl: null },
@@ -192,10 +194,6 @@ function bottomFor(status: GameStatus, audience: RoomViewerAudience): { message:
     controlledSeat: null,
     onReleaseBot: vi.fn(),
     onBotSeatLongPress: null,
-    isSubmitting: false,
-    pendingActionKey: null,
-    isActionSubmitting: false,
-    isHostActionSubmitting: false,
     playerActions,
     sheriffElectionPanel,
     panelFlow: { lastNightInfoConfirmed: false },
@@ -211,6 +209,7 @@ function bottomFor(status: GameStatus, audience: RoomViewerAudience): { message:
     onGrantReviewAccess: vi.fn(),
     onLastNightInfo: vi.fn(),
     onLastNightDeaths: vi.fn(),
+    lastNightConfirmation: { ask: vi.fn(), submit: vi.fn() },
     announcements: [],
     onAnnouncement: vi.fn(),
     onSelectMvp: vi.fn(),

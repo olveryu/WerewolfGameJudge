@@ -86,14 +86,13 @@ export function useGameRulesSubmission({
     },
   });
   return {
-    submit: () => {
+    submit: async (): Promise<void> => {
       if (!canEdit(session.getSnapshot())) {
         submission.rejectStaleEdit();
         return;
       }
-      submission.submit();
+      await submission.submit();
     },
-    isSubmitting: submission.isSubmitting,
     isEditMode: existingRoomCode !== undefined,
     isEditAvailable: canEdit(snapshot),
   };

@@ -15,6 +15,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { Mock } from 'vitest';
 
+import { PanelDialog } from '@/components/PanelDialog';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { useServices } from '@/contexts/ServiceContext';
 import type { RoomCreationRequest, RoomRecord } from '@/features/room/model/RoomDirectory';
@@ -31,16 +32,11 @@ import {
 import { successfulRoomCommand } from '@/test-utils/roomCommand';
 import { buildWerewolfTestState } from '@/test-utils/werewolfState';
 import { TESTIDS } from '@/testids';
-import { showAlertWithGeneration } from '@/utils/alert';
+import { alertStore, dismissAlert } from '@/utils/alert';
 import { showErrorToast } from '@/utils/alertPresets';
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuthContext: vi.fn() }));
 vi.mock('@/contexts/ServiceContext', () => ({ useServices: vi.fn() }));
-vi.mock('@/utils/alert', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/utils/alert')>()),
-  showAlert: vi.fn(),
-  showAlertWithGeneration: vi.fn(),
-}));
 vi.mock('@/utils/alertPresets', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/utils/alertPresets')>()),
   showErrorToast: vi.fn(),
@@ -59,21 +55,34 @@ function createSession() {
 function renderRules(
   params: WerewolfRulesParams,
   session = createSession(),
-  dialog?: { readonly open: boolean; readonly onBack: () => void; readonly onSaved: () => void },
+  dialog?: { readonly onBack: () => void; readonly onSaved: () => void },
 ) {
   const onRulesChange = vi.fn<(rules: GameRuleOverrides) => void>();
   const router = createMemoryRouter([
     { path: '/room/:roomCode', element: <p>room</p> },
     {
       path: '/',
-      element: (
-        <GameRulesScreen
-          session={session}
-          params={params}
-          onRulesChange={onRulesChange}
-          {...(dialog === undefined ? {} : { dialog })}
-        />
-      ),
+      element:
+        dialog === undefined ? (
+          <GameRulesScreen session={session} params={params} onRulesChange={onRulesChange} />
+        ) : (
+          // In a room the rules step is a subpage pushed in the settings panel.
+          <PanelDialog
+            open
+            title="房间设置"
+            height="full"
+            unsavedChanges={null}
+            onClose={vi.fn()}
+            footer={null}
+          >
+            <GameRulesScreen
+              session={session}
+              params={params}
+              onRulesChange={onRulesChange}
+              dialog={dialog}
+            />
+          </PanelDialog>
+        ),
     },
   ]);
   const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
@@ -89,7 +98,15 @@ function ruleSwitch(rule: keyof GameRuleOverrides): HTMLElement {
   return screen.getByTestId(TESTIDS.gameRuleSwitch(rule));
 }
 
+function clearAlert(): void {
+  const alert = alertStore.getSnapshot();
+  if (alert !== null) dismissAlert(alert.generation);
+}
+
+afterEach(clearAlert);
+
 beforeEach(() => {
+  clearAlert();
   vi.clearAllMocks();
   localStorage.clear();
   vi.mocked(useAuthContext).mockReturnValue({
@@ -120,10 +137,13 @@ describe('GameRulesScreen', () => {
     });
 
     fireEvent.click(ruleSwitch('isPlagueMode'));
-    const alertCall = vi.mocked(showAlertWithGeneration).mock.lastCall;
-    expect(alertCall?.[0]).toBe('开启黑死病模式？');
-    const confirm = alertCall?.[2]?.confirm;
-    if (confirm?.label !== '开启') throw new Error('Missing plague confirm key');
+    const alert = alertStore.getSnapshot();
+    expect(alert?.title).toBe('开启黑死病模式？');
+    if (alert?.body.kind !== 'keys' || alert.body.keys.kind !== 'confirm') {
+      throw new Error('Missing plague confirmation');
+    }
+    const { confirm } = alert.body.keys;
+    expect(confirm.label).toBe('开启');
     void confirm.onPress();
 
     await waitFor(() => expect(ruleSwitch('isPlagueMode')).toBeChecked());
@@ -188,6 +208,29 @@ describe('GameRulesScreen', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 
+  it('freezes the rules while the room is created and frees them when creation fails', async () => {
+    let fail: () => void = () => {
+      throw new Error('the room has not been requested');
+    };
+    createRoom.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = () => reject(new Error('服务未配置'));
+      }),
+    );
+    renderRules({ roles: ROLES, rules: {} });
+    expect(screen.getByRole('group', { name: '规则设置' })).toBeEnabled();
+
+    fireEvent.click(screen.getByTestId(TESTIDS.gameRulesSubmitButton));
+
+    await waitFor(() => expect(createRoom).toHaveBeenCalledOnce());
+    expect(screen.getByRole('group', { name: '规则设置' })).toBeDisabled();
+    expect(ruleSwitch('witchCanSelfHeal')).toBeDisabled();
+    expect(screen.getByTestId(TESTIDS.gameRulesSubmitButton)).toHaveAttribute('aria-busy', 'true');
+
+    await act(async () => fail());
+    await waitFor(() => expect(ruleSwitch('witchCanSelfHeal')).toBeEnabled());
+  });
+
   it('saves an edited board through the session and returns to the room', async () => {
     const state = buildWerewolfTestState({ roomCode: '2468', hostUserId: 'test-uid' });
     const session = createFakeRoomLink<GameState, WerewolfPublicCommand>(
@@ -219,7 +262,7 @@ describe('GameRulesScreen', () => {
         createRoomSnapshot(state, 1),
       ),
     );
-    const dialog = { open: true, onBack: vi.fn(), onSaved: vi.fn() };
+    const dialog = { onBack: vi.fn(), onSaved: vi.fn() };
     renderRules({ roles: ROLES, rules: {}, existingRoomCode: '2468' }, session, dialog);
     fireEvent.click(ruleSwitch('witchCanSelfHeal'));
 
@@ -227,7 +270,7 @@ describe('GameRulesScreen', () => {
       session.publishRoom(createRoomSnapshot({ ...state, status: GameStatus.Assigned }, 2)),
     );
 
-    expect(screen.getByRole('dialog', { name: '游戏规则' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: '游戏规则' })).toBeVisible();
     expect(screen.getByTestId(TESTIDS.gameRulesSubmitButton)).toBeDisabled();
     expect(screen.getByRole('status')).toHaveTextContent('房间状态或权限已变化');
     expect(session.dispatch).not.toHaveBeenCalled();

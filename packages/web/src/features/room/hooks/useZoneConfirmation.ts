@@ -1,7 +1,12 @@
 /** In-place confirmation for game flows that confirm a choice they just collected (a picked seat). */
 import { useCallback, useState } from 'react';
 
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
+import { log } from '@/utils/logger';
+
 import type { RoomZoneInteraction } from '../model/RoomActionZone';
+
+const zoneConfirmationLog = log.extend('ZoneConfirmation');
 
 export interface ZoneConfirmationRequest {
   /** The step the question belongs to. */
@@ -10,19 +15,25 @@ export interface ZoneConfirmationRequest {
   readonly body?: string;
   readonly tone?: 'default' | 'danger';
   readonly confirmLabel: string;
-  readonly onConfirm: () => void | Promise<void>;
-  readonly onCancel?: () => void;
+  /** The `actionKey` the answer's room command submits with: its confirm key is busy meanwhile. */
+  readonly actionKey: string;
+  /**
+   * Submits the answer's room command with `actionKey`. A rejection (an undelivered command the
+   * submission already presented, `toastAndRethrow`) keeps the question for a retry.
+   */
+  readonly onConfirm: (actionKey: string) => Promise<unknown>;
 }
 
 interface PendingConfirmation {
   readonly anchorKey: string;
   readonly request: ZoneConfirmationRequest;
-  readonly isSubmitting: boolean;
 }
 
 /**
  * Holds one confirmation for the action zone. `anchorKey` names the context the question was asked
- * in (a round, a step): once it changes the question is dropped, never answered late.
+ * in (a round, a step): once it changes the question is dropped, never answered late. Its confirm
+ * key is a room submit key (`commandSubmitKey`): it reads the room's group where the zone draws it,
+ * busy while its own command runs, held while another runs.
  */
 export function useZoneConfirmation(anchorKey: string): {
   readonly interaction: RoomZoneInteraction | null;
@@ -34,11 +45,23 @@ export function useZoneConfirmation(anchorKey: string): {
   if (pending !== null && current === null) setPending(null);
   const clear = useCallback(() => setPending(null), []);
   const ask = useCallback(
-    (request: ZoneConfirmationRequest) => setPending({ anchorKey, request, isSubmitting: false }),
+    (request: ZoneConfirmationRequest) => setPending({ anchorKey, request }),
     [anchorKey],
   );
   if (current === null) return { interaction: null, ask, clear };
   const { request } = current;
+  const confirmKey = commandSubmitKey(request.actionKey, request.confirmLabel, (actionKey) =>
+    request.onConfirm(actionKey).then(
+      () => setPending((latest) => (latest?.request === request ? null : latest)),
+      (error: unknown) => {
+        zoneConfirmationLog.warn('zone confirmation not delivered; kept for a retry', {
+          title: request.title,
+          actionKey,
+          error,
+        });
+      },
+    ),
+  );
   return {
     ask,
     clear,
@@ -51,17 +74,8 @@ export function useZoneConfirmation(anchorKey: string): {
       body: request.body ?? null,
       tone: request.tone ?? 'default',
       confirmLabel: request.confirmLabel,
-      isSubmitting: current.isSubmitting,
-      onCancel: () => {
-        setPending(null);
-        request.onCancel?.();
-      },
-      onConfirm: () => {
-        setPending({ ...current, isSubmitting: true });
-        void Promise.resolve(request.onConfirm()).finally(() =>
-          setPending((latest) => (latest?.request === request ? null : latest)),
-        );
-      },
+      confirmKey: { submit: confirmKey },
+      onCancel: clear,
     },
   };
 }

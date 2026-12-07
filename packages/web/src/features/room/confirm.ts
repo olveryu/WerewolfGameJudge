@@ -1,4 +1,4 @@
-import { CANCEL_KEY, showAlertWithGeneration } from '@/utils/alert';
+import { CANCEL_KEY, showAlert } from '@/utils/alert';
 
 /**
  * Presents a confirmation whose title is derived from the action label.
@@ -8,21 +8,17 @@ export function confirmAction(input: {
   readonly body?: string;
   readonly tone?: 'default' | 'danger';
   readonly confirmText?: string;
-  readonly onCancel?: () => void;
-  readonly onConfirm: () => void | Promise<void>;
-  readonly onShown?: (generation: number | null) => void;
+  readonly onConfirm: () => void;
 }): void {
   const title = input.label.endsWith('？') ? input.label : `${input.label}？`;
   const actionText = input.confirmText ?? input.label.replace(/？$/, '');
-  const { onCancel } = input;
-  const generation = showAlertWithGeneration(title, input.body, {
+  showAlert(title, input.body, {
     kind: 'confirm',
     danger: input.tone === 'danger',
     confirm: {
       label: input.tone === 'danger' ? actionText : (input.confirmText ?? '确定'),
       onPress: input.onConfirm,
     },
-    dismiss: onCancel === undefined ? CANCEL_KEY : { ...CANCEL_KEY, onPress: onCancel },
+    dismiss: CANCEL_KEY,
   });
-  input.onShown?.(generation);
 }

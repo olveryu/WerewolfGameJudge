@@ -29,7 +29,6 @@ describe('toFibRoleIntro', () => {
           {
             label: '角色说明',
             content: '听取其他玩家的描述，找出真实释义。',
-            icon: 'information-circle-outline',
           },
         ],
       },
@@ -43,7 +42,6 @@ describe('toFibRoleIntro', () => {
           {
             label: '角色说明',
             content: '用自己的话描述真实释义，不能直接念出答案。',
-            icon: 'information-circle-outline',
           },
         ],
       },
@@ -57,7 +55,6 @@ describe('toFibRoleIntro', () => {
           {
             label: '角色说明',
             content: '编出可信的释义，让大聪明难以分辨。',
-            icon: 'information-circle-outline',
           },
         ],
       },

@@ -105,7 +105,6 @@ export function createUndercoverPlayerActions(
         testID: TESTIDS.roomViewIdentityButton,
         cellLabel: VIEW_CARD_LABEL,
         cellDetail: takenOverSeat,
-        isSubmitting: controls.isSubmitting,
         standing: controls.shouldConfirm ? 'awaited' : 'available',
       }),
     );

@@ -6,6 +6,7 @@ import {
 import type { StepPresentation } from '@game-judge/game-engine/platform/steps';
 import { renderHook } from '@testing-library/react';
 
+import { testKeyGroup } from '@/test-utils/keyGroup';
 import { buildWerewolfTestState } from '@/test-utils/werewolfState';
 
 import { getRolePortrait } from '../../../assets/roleAvatars';
@@ -42,7 +43,8 @@ function renderNight(step: StepPresentation, isSuspended = false) {
       controlledSeat: null,
       submit: vi.fn().mockResolvedValue(true),
       isSuspended,
-      hasPendingCommand: false,
+      commands: testKeyGroup(),
+      hasPendingDurable: false,
       nowMs: 10_000,
     }),
   );
@@ -78,7 +80,8 @@ describe('Werewolf step portrait for the host controlling a seat', () => {
         controlledSeat: seat,
         submit: vi.fn().mockResolvedValue(true),
         isSuspended: false,
-        hasPendingCommand: false,
+        commands: testKeyGroup(),
+        hasPendingDurable: false,
         nowMs: 10_000,
       }),
     );

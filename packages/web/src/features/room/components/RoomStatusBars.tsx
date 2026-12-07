@@ -9,6 +9,7 @@ import { memo } from 'react';
 import { Button } from '@/components/Button';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { IndeterminateProgressBar } from '@/components/IndeterminateProgressBar';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { useNowMs } from '@/features/room/hooks/useNowMs';
 import { getLinkCloseMessage } from '@/features/room/model/linkCloseMessages';
@@ -19,6 +20,8 @@ import { TESTIDS } from '@/testids';
 import IconGameControllerOutline from '~icons/ion/game-controller-outline';
 
 const COUNTDOWN_TICK_MS = 250;
+/** The seat confirmation's one submit key (its group is the dialog's own). */
+const SEAT_CONFIRM_KEY = 'confirm';
 
 /** Seconds until `atMs`, never below 1 so the copy never reads 「0 秒后」. */
 function secondsUntil(atMs: number, nowMs: number): number {
@@ -153,42 +156,46 @@ export function RoomSeatConfirmModal({
   readonly model: RoomSeatConfirmationModel | null;
 }) {
   const shown = useOverlayContent(value);
+  // The seat request is the seat controller's own single-flight (useRoomSeatController); its key
+  // group only draws 确定 busy and keeps a second press from starting a second request.
+  const keys = useKeyGroup('入座确认');
   if (shown.content === null) return null;
   const model = shown.content;
   const copy = seatConfirmationCopy(model);
   return (
-    <DecisionDialog
-      open={shown.open}
-      onExitComplete={shown.onExitComplete}
-      onClose={() => {
-        if (!model.isSubmitting) model.onCancel();
-      }}
-      title={copy.title}
-      titleTestId={TESTIDS.seatConfirmTitle}
-      testId={TESTIDS.seatConfirmModal}
-      actions={{
-        kind: 'keys',
-        keys: {
-          kind: 'confirm',
-          size: 'md',
-          dismiss: {
-            label: '取消',
-            disabled: model.isSubmitting,
-            onPress: model.onCancel,
-            'data-testid': TESTIDS.seatConfirmCancel,
+    <KeyGroupProvider group={keys}>
+      <DecisionDialog
+        open={shown.open}
+        onExitComplete={shown.onExitComplete}
+        onClose={model.onCancel}
+        // Leaving mid-request would drop its outcome: no way out until it settles.
+        heldBy="any"
+        title={copy.title}
+        titleTestId={TESTIDS.seatConfirmTitle}
+        testId={TESTIDS.seatConfirmModal}
+        actions={{
+          kind: 'keys',
+          keys: {
+            kind: 'confirm',
+            size: 'md',
+            // 确定 is busy while the seat request runs; 取消 waits with the dialog (`heldBy`).
+            dismiss: {
+              label: '取消',
+              onPress: model.onCancel,
+              'data-testid': TESTIDS.seatConfirmCancel,
+            },
+            confirm: {
+              label: keys.lookOf(SEAT_CONFIRM_KEY).busy ? copy.submittingText : copy.confirmText,
+              submit: { key: SEAT_CONFIRM_KEY, label: copy.title, action: model.onConfirm },
+              'data-testid': TESTIDS.seatConfirmOk,
+            },
           },
-          confirm: {
-            label: model.isSubmitting ? copy.submittingText : copy.confirmText,
-            loading: model.isSubmitting,
-            onPress: () => void model.onConfirm(),
-            'data-testid': TESTIDS.seatConfirmOk,
-          },
-        },
-      }}
-    >
-      <p className="seat-confirm-message" data-testid={TESTIDS.seatConfirmMessage}>
-        {copy.message}
-      </p>
-    </DecisionDialog>
+        }}
+      >
+        <p className="seat-confirm-message" data-testid={TESTIDS.seatConfirmMessage}>
+          {copy.message}
+        </p>
+      </DecisionDialog>
+    </KeyGroupProvider>
   );
 }

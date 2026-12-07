@@ -63,7 +63,10 @@ export const TESTIDS = {
   homeScreenRoot: 'home-screen-root',
   homeEnterRoomButton: 'home-enter-room-button',
   homeCreateRoomButton: 'home-create-room-button',
+  homeCreateOption: (gameType: string) => `home-create-option-${gameType}`,
   homeReturnLastGameButton: 'home-return-last-game-button',
+  homeAnnouncementButton: 'home-announcement-button',
+  homeAnnouncementTab: (tab: string) => `home-announcement-tab-${tab}`,
   homeAnnouncementCloseButton: 'home-announcement-close-button',
   joinRoomDialog: 'join-room-dialog',
   joinRoomCancelButton: 'join-room-cancel-button',
@@ -77,6 +80,10 @@ export const TESTIDS = {
   // User bar / login (HomeScreen)
   homeUserName: 'home-user-name',
   loginDialog: 'login-dialog',
+  loginEmailInput: 'login-email-input',
+  loginPasswordInput: 'login-password-input',
+  loginDisplayNameInput: 'login-display-name-input',
+  loginEmailSubmit: 'login-email-submit',
   homeAnonLoginButton: 'home-anon-login-button', // "👤 匿名登录" button in modal
   homeSettingsButton: 'home-settings-button', // Top bar settings icon
   screenHeaderTitle: 'screen-header-title',
@@ -84,11 +91,16 @@ export const TESTIDS = {
   // SettingsScreen - Display section
   settingsBackButton: 'settings-back-button',
   settingsSeatDecorationsSwitch: 'settings-seat-decorations-switch',
+  settingsBindEmailButton: 'settings-bind-email-button',
+  settingsStatsCard: 'settings-stats-card',
+  settingsEmail: 'settings-email',
 
   // Appearance / Unlocks
   appearanceScreen: 'appearance-screen',
   appearanceAvatarInput: 'appearance-avatar-input',
   unlocksScreen: 'unlocks-screen',
+  /** The rarity chip row (RarityFilterBar) of the appearance, unlocks and shard pages. */
+  rarityFilters: 'rarity-filters',
 
   configScreenRoot: 'config-screen-root',
   configBackButton: 'config-back-button',
@@ -163,6 +175,7 @@ export const TESTIDS = {
   roomHostTaskCard: 'room-host-task-card',
   roomViewIdentityButton: 'room-view-identity-button',
   roomDialogCloseButton: 'room-dialog-close-button',
+  panelSubpageBack: 'panel-subpage-back',
   playerProfileCard: 'player-profile-card',
   playerProfileEquipment: 'player-profile-equipment',
   playerProfileLeaveSeatButton: 'player-profile-leave-seat-button',

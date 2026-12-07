@@ -1,6 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPress';
+import { keyGroupWrapper } from '@/test-utils/keyGroup';
+
 import { DrawGuessReactionPicker } from '../components/DrawGuessReactionPicker';
 import type { DrawGuessRoomScreenState } from '../hooks/useDrawGuessRoomState';
 
@@ -9,11 +12,14 @@ function renderPicker({
   controlledSeat = null,
   reactionsBySeat = {},
   drawerSeat = 0,
+  flight = IDLE_KEY_GROUP_FLIGHT,
 }: {
   readonly effectiveSeat?: number | null;
   readonly controlledSeat?: number | null;
   readonly reactionsBySeat?: Readonly<Record<number, 'flower' | 'egg' | 'tomato'>>;
   readonly drawerSeat?: number;
+  /** The room group's flight the picker's submit keys read. */
+  readonly flight?: KeyGroupFlight;
 } = {}) {
   const submit = vi.fn<DrawGuessRoomScreenState['submit']>().mockResolvedValue(true);
   render(
@@ -22,11 +28,11 @@ function renderPicker({
       reactionsBySeat={reactionsBySeat}
       effectiveSeat={effectiveSeat}
       controlledSeat={controlledSeat}
-      isSubmitting={false}
       phaseRevision={7}
       turnIndex={3}
       submit={submit}
     />,
+    { wrapper: keyGroupWrapper(flight) },
   );
   return submit;
 }
@@ -46,7 +52,7 @@ describe('DrawGuessReactionPicker', () => {
         turnIndex: 3,
         reaction: 'flower',
       },
-      { actionKey: null, controlledSeat: 2 },
+      { actionKey: 'drawguess-reaction-flower', controlledSeat: 2 },
     );
   });
 
@@ -71,5 +77,21 @@ describe('DrawGuessReactionPicker', () => {
     expect(screen.getAllByRole('button').every((button) => button.hasAttribute('disabled'))).toBe(
       true,
     );
+  });
+
+  it('keeps the in-flight reaction busy, not disabled, and holds the others', async () => {
+    const user = userEvent.setup();
+    const submit = renderPicker({
+      flight: { inFlight: true, pendingKey: 'drawguess-reaction-flower' },
+    });
+
+    const flower = screen.getByRole('button', { name: '送鲜花' });
+    expect(flower).toHaveAttribute('aria-busy', 'true');
+    expect(flower).toHaveAttribute('aria-disabled', 'true');
+    expect(flower).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: '送鸡蛋' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '送番茄' })).toBeDisabled();
+    await user.click(flower);
+    expect(submit).not.toHaveBeenCalled();
   });
 });

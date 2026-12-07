@@ -1,8 +1,8 @@
 /**
  * The identity reveal of a game on the shared viewing protocol (`useRoleViewing`): it holds the
  * effective seat's identity and seat through the exit, opens the one reveal with the entrance the
- * protocol froze, and keeps the card with a busy key while the view is being recorded or another
- * room command holds the lock. A game supplies only its adapter, its game type and its test ids.
+ * protocol froze, and hands its 「知道了」 the protocol's key (a room submit key until the view is
+ * on record, so the room's group draws it busy or held). A game supplies only its adapter, its game type and its test ids.
  *
  * The undercover word card is not on this protocol (its round controls decide confirm or close
  * from the server's confirmed seats), so it keeps its own shell around `IdentityRevealDialog`.
@@ -47,8 +47,7 @@ export function RoleViewingReveal<TIdentity>({
         kind: viewing.entrance,
         art: reveal.art,
         seat: held.content.seat,
-        acknowledgeBlocked: viewing.isPending || viewing.isConfirmationDisabled,
-        onAcknowledge: viewing.close,
+        acknowledgeKey: viewing.acknowledgeKey,
       }}
       role={reveal.role}
       face={reveal.face}

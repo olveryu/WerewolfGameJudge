@@ -118,7 +118,6 @@ function WerewolfRoomContent(
     isHost,
     remainingSeconds,
     isOverdue,
-    submit,
     bgm,
     roleCard,
     audioResume,
@@ -130,7 +129,7 @@ function WerewolfRoomContent(
     closeSheriffVote,
     mvpSelection,
     closeMvpSelection,
-    isHostActionSubmitting,
+    retrySettleKey,
     reviewAccess,
     boardNominations,
   } = useWerewolfRoomState(props, isReadingRoomInformation);
@@ -207,10 +206,7 @@ function WerewolfRoomContent(
                 category: 'resource',
                 icon: 'create-outline',
                 opensDialog: true,
-                state: {
-                  kind: 'ready',
-                  onPress: () => setNominationEditorTitle(nominationLabel),
-                },
+                press: { kind: 'open', onPress: () => setNominationEditorTitle(nominationLabel) },
               },
               ...(nominationCount === 0
                 ? []
@@ -221,8 +217,8 @@ function WerewolfRoomContent(
                       category: 'resource' as const,
                       icon: 'eye-outline' as const,
                       opensDialog: true,
-                      state: {
-                        kind: 'ready' as const,
+                      press: {
+                        kind: 'open' as const,
                         onPress: () => setIsNominationListOpen(true),
                       },
                     },
@@ -247,10 +243,7 @@ function WerewolfRoomContent(
                   icon: 'document-text-outline' as const,
                   testID: TESTIDS.werewolfNotepadButton,
                   opensDialog: true,
-                  state: {
-                    kind: 'ready' as const,
-                    onPress: () => setIsNotepadOpen(true),
-                  },
+                  press: { kind: 'open' as const, onPress: () => setIsNotepadOpen(true) },
                 },
               ]
             : []),
@@ -271,17 +264,14 @@ function WerewolfRoomContent(
               remainingSeconds={remainingSeconds}
               isOverdue={isOverdue}
               isHost={isHost}
-              isRetrying={isHostActionSubmitting}
-              onRetry={() =>
-                void submit('重新推进', { type: 'werewolf.phase.retrySettle' }, { actionKey: null })
-              }
+              retryKey={retrySettleKey}
               waitingLabel="等待推进…"
             />
           ),
         beforeSeatBoard: (
           <>
             {!useConfigurationDialog && (
-              <RoomGameSummary title="狼人杀" playerCount={seatCount} guide={null}>
+              <RoomGameSummary title="狼人杀" playerCount={seatCount}>
                 <BoardInfoContent
                   sections={boardSections}
                   onRolePress={openSkillPreview}
@@ -309,11 +299,7 @@ function WerewolfRoomContent(
       profileDetailsRenderer={renderProfileDetails}
       gameOverlays={
         <>
-          <MvpSelectionModal
-            selection={mvpSelection}
-            isSubmitting={isHostActionSubmitting}
-            onClose={closeMvpSelection}
-          />
+          <MvpSelectionModal selection={mvpSelection} onClose={closeMvpSelection} />
           <SheriffElectionDialog
             model={isSheriffDetailsVisible ? sheriffElectionPanel : null}
             onClose={closeSheriffDetails}
@@ -342,7 +328,8 @@ function WerewolfRoomContent(
               title="本局配置"
               subtitle={`狼人杀（${seatCount}人）`}
               onClose={() => setIsConfigurationOpen(false)}
-              dismissOnEscape
+              height="expandable"
+              unsavedChanges={null}
               footer={null}
             >
               <BoardInfoContent
@@ -364,7 +351,7 @@ function WerewolfRoomContent(
               onExitComplete={reviewGrant.onExitComplete}
               seats={reviewAccess.grantSeats}
               currentAllowedSeats={state.nightReviewAllowedSeats ?? []}
-              onConfirm={reviewAccess.grantSeatsAccess}
+              confirmKey={reviewAccess.grantKey}
               onClose={reviewAccess.closeGrant}
             />
           )}
@@ -393,9 +380,9 @@ function WerewolfRoomContent(
               myUserId={userId}
               isHost={isHost}
               isReadOnly={!isSetup}
-              onUpvote={boardNominations.upvote}
-              onWithdraw={boardNominations.withdraw}
-              onAdopt={boardNominations.adopt}
+              upvoteKey={boardNominations.upvoteKey}
+              withdrawKey={boardNominations.withdrawKey}
+              adoptKey={boardNominations.adoptKey}
               onClose={() => setIsNominationListOpen(false)}
             />
           )}
@@ -406,7 +393,8 @@ function WerewolfRoomContent(
             open={isGuideOpen}
             title="狼人杀玩法"
             onClose={() => setIsGuideOpen(false)}
-            dismissOnEscape
+            height="expandable"
+            unsavedChanges={null}
             footer={null}
           >
             <WerewolfEncyclopedia gameState={state} isHost={isHost} hasRoomContext />

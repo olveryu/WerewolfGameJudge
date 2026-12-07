@@ -23,6 +23,7 @@ import {
 } from '@/features/room/model/RoomCapabilities';
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
 import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
+import { testKeyGroup } from '@/test-utils/keyGroup';
 import { viewerFor } from '@/test-utils/roomViewer';
 
 import { DRAWGUESS_GUIDANCE_MATRIX } from '../drawGuessGuidanceMatrix';
@@ -221,12 +222,11 @@ const seatController: RoomSeatController = {
 function bottomMessage(state: DrawGuessState, audience: RoomViewerAudience): string | null {
   const viewer = viewerFor(audience);
   const model = createDrawGuessRoomShellModel({
+    commands: testKeyGroup(),
     roomCode: '1234',
-    isSubmitting: false,
-    pendingActionKey: null,
     viewer,
     capabilities: capabilities(),
-    onBack: vi.fn(),
+    onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
     onTitleLongPress: vi.fn(),
     user: { id: viewer.userId, avatarUrl: null },

@@ -16,8 +16,11 @@ import type { ConfigFieldValue } from '@game-judge/game-engine/platform/config/c
 import { useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { DraftFieldset } from '@/components/DraftFieldset';
 import { GameSettingsSummary } from '@/components/GameSettings';
-import { PanelDialog } from '@/components/PanelDialog';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
+import { PanelSubpage } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { GameConfigForm } from '@/features/room/config/GameConfigForm';
 import { setRememberedGameConfigField } from '@/features/settings/rememberedGameConfigs';
@@ -48,18 +51,19 @@ interface GameRulesScreenProps {
   readonly params: WerewolfRulesParams;
   /** Receives every rules edit so the flow hands them back to ConfigScreen. */
   readonly onRulesChange: (rules: GameRuleOverrides) => void;
-  /** Controlled by the caller (`useOverlayContent`), which keeps it mounted through its exit. */
+  /**
+   * The step inside the room-settings panel: pushed over the role configuration in the same sheet
+   * (`PanelSubpage`); mounted to push it, unmounted to go back.
+   */
   readonly dialog?: {
-    readonly open: boolean;
     readonly onBack: () => void;
     readonly onSaved: () => void;
-    readonly onExitComplete?: () => void;
   };
 }
 
 export function GameRulesScreen({ session, params, onRulesChange, dialog }: GameRulesScreenProps) {
   const [rules, setRules] = useState<GameRuleOverrides>(params.rules);
-  const { submit, isSubmitting, isEditMode, isEditAvailable } = useGameRulesSubmission({
+  const { submit, isEditMode, isEditAvailable } = useGameRulesSubmission({
     session,
     roles: params.roles,
     rules,
@@ -70,6 +74,12 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
   const updateRules = (next: GameRuleOverrides) => {
     setRules(next);
     onRulesChange(next);
+  };
+  const keys = useKeyGroup('游戏规则');
+  const submitKey: SubmitKey = {
+    key: 'submit',
+    label: isEditMode ? '保存配置' : '创建房间',
+    action: submit,
   };
 
   const applyRule = (key: keyof WerewolfRules, value: ConfigFieldValue) => {
@@ -93,17 +103,19 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
   };
 
   const fields = (
-    <GameConfigForm
-      gameType="werewolf"
-      schema={WEREWOLF_RULES_SCHEMA}
-      config={toWerewolfRules(rules)}
-      countDrafts={{}}
-      issue={null}
-      fieldRenderers={undefined}
-      onFieldChange={applyRule}
-      onCountDraftChange={rejectCountField}
-      onStepCount={rejectCountField}
-    />
+    <DraftFieldset legend="规则设置">
+      <GameConfigForm
+        gameType="werewolf"
+        schema={WEREWOLF_RULES_SCHEMA}
+        config={toWerewolfRules(rules)}
+        countDrafts={{}}
+        issue={null}
+        fieldRenderers={undefined}
+        onFieldChange={applyRule}
+        onCountDraftChange={rejectCountField}
+        onStepCount={rejectCountField}
+      />
+    </DraftFieldset>
   );
   const submitControl = (
     <>
@@ -114,8 +126,7 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
       <Button
         size="lg"
         fullWidth
-        onClick={submit}
-        loading={isSubmitting}
+        submit={submitKey}
         disabled={!isEditAvailable}
         data-testid={TESTIDS.gameRulesSubmitButton}
       >
@@ -125,25 +136,27 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
   );
   if (dialog !== undefined) {
     return (
-      <PanelDialog
-        open={dialog.open}
-        title="游戏规则"
-        onClose={() => {
-          if (!isSubmitting) dialog.onBack();
-        }}
-        onExitComplete={dialog.onExitComplete}
-        dismissOnEscape
-        footer={submitControl}
-      >
-        {fields}
-      </PanelDialog>
+      <KeyGroupProvider group={keys}>
+        <PanelSubpage
+          title="游戏规则"
+          // Back keeps the rule edits (they live in the flow, counted by the panel's own
+          // `unsavedChanges`); only the save in flight holds the step and the whole panel.
+          unsavedChanges={{ isDirty: false, isSubmitting: keys.holds('any') }}
+          onBack={dialog.onBack}
+          footer={submitControl}
+        >
+          {fields}
+        </PanelSubpage>
+      </KeyGroupProvider>
     );
   }
   return (
-    <div className="game-config-page" data-testid={TESTIDS.gameRulesScreenRoot}>
-      <ScreenHeader title="游戏规则" />
-      <main className="game-config-body">{fields}</main>
-      <footer className="game-config-footer">{submitControl}</footer>
-    </div>
+    <KeyGroupProvider group={keys}>
+      <div className="game-config-page" data-testid={TESTIDS.gameRulesScreenRoot}>
+        <ScreenHeader title="游戏规则" />
+        <main className="game-config-body">{fields}</main>
+        <footer className="game-config-footer">{submitControl}</footer>
+      </div>
+    </KeyGroupProvider>
   );
 }

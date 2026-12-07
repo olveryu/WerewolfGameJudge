@@ -1,7 +1,14 @@
+import type { KeyGroupFlight } from '@/components/keyPress';
+import { pressRoomKey, roomKeyState } from '@/test-utils/keyGroup';
+
 import {
   buildAssignRolesAction,
+  buildClearSeatsAction,
+  buildCommandHostAction,
   buildEnabledHostAction,
-  buildPendingAwareHostAction,
+  buildFillBotsAction,
+  buildHostPressAction,
+  buildMarkBotsViewedAction,
   buildResetToLobbyAction,
   buildStartGameAction,
   createViewingBeginGate,
@@ -11,26 +18,34 @@ import {
   hostMovesTask,
   projectViewingProgress,
   type RoomHostActionDescriptor,
+  type RoomHostPress,
 } from '../hostManagementActions';
+import { COMMAND_IN_FLIGHT_REASON } from '../RoomAction';
+
+const inFlight = (pendingKey: string | null): KeyGroupFlight => ({ inFlight: true, pendingKey });
+/** A command that resolves at once: these builders only bind it, they never await it. */
+const noop = async () => undefined;
 
 describe('host management action builders', () => {
-  it('builds the unified start action with the shared key and testID', () => {
-    const onPress = vi.fn();
-    const action = buildStartGameAction({ onPress });
+  it('builds the unified start action as a submit key under the shared key and testID', () => {
+    const submit = vi.fn(noop);
+    const action = buildStartGameAction({ submit });
     expect(action).toMatchObject({
       key: 'start-game',
       label: '开始游戏',
       icon: 'play-outline',
       category: 'host',
       testID: 'start-game-button',
-      state: { kind: 'ready' },
+      press: { kind: 'submit', submit: { key: 'start-game', label: '开始游戏' } },
     });
-    if (action.state.kind === 'ready') action.state.onPress();
-    expect(onPress).toHaveBeenCalledTimes(1);
+    pressRoomKey(action);
+    expect(submit).toHaveBeenCalledTimes(1);
+    // A command builder hands its own key to the press as the actionKey to submit with.
+    expect(submit).toHaveBeenCalledWith(HOST_ACTION_KEYS.startGame);
   });
 
   it('builds the chassis assign action with the fixed vocabulary', () => {
-    const action = buildAssignRolesAction({ onPress: () => undefined });
+    const action = buildAssignRolesAction({ submit: noop });
     expect(action).toMatchObject({
       key: 'assign-roles',
       label: '分配角色',
@@ -42,7 +57,7 @@ describe('host management action builders', () => {
     expect(
       buildResetToLobbyAction({
         category: 'danger',
-        onPress: () => undefined,
+        submit: noop,
         confirmation: { title: '重新开始？', tone: 'danger' },
       }),
     ).toMatchObject({
@@ -54,27 +69,27 @@ describe('host management action builders', () => {
 
   it('takes its category from the caller: an abort mid-round, the next step after the round', () => {
     const confirmation = { title: '重新开始？', tone: 'danger' } as const;
-    expect(
-      buildResetToLobbyAction({ category: 'host', onPress: () => undefined, confirmation }),
-    ).toMatchObject({ key: 'restart', category: 'host', confirmation, stageMenuRole: 'abort' });
+    expect(buildResetToLobbyAction({ category: 'host', submit: noop, confirmation })).toMatchObject(
+      { key: 'restart', category: 'host', confirmation, stageMenuRole: 'abort' },
+    );
   });
 
-  it('carries the reason into the blocked state', () => {
+  it('carries the reason into the blocked press', () => {
     const action = buildStartGameAction({
-      onPress: () => undefined,
+      submit: noop,
       isEnabled: false,
       disabledReason: '座位尚未坐满',
     });
     expect(action).toMatchObject({
       key: 'start-game',
-      state: { kind: 'blocked', reason: '座位尚未坐满' },
+      press: { kind: 'blocked', reason: '座位尚未坐满' },
     });
-    expect(action.state).not.toHaveProperty('onPress');
+    expect(roomKeyState(action)).not.toHaveProperty('onPress');
   });
 
   it('defaults the disabled reason to null', () => {
-    const action = buildStartGameAction({ onPress: () => undefined, isEnabled: false });
-    expect(action.state).toEqual({ kind: 'blocked', reason: null });
+    const action = buildStartGameAction({ submit: noop, isEnabled: false });
+    expect(roomKeyState(action)).toEqual({ kind: 'blocked', reason: null });
   });
 
   it('builds host tasks that reference sheet actions by key only', () => {
@@ -108,7 +123,96 @@ describe('host management action builders', () => {
   });
 });
 
-describe('host action pending marshal', () => {
+describe('room command keys read the room group', () => {
+  const commandBuilders = [
+    ['start-game', buildStartGameAction],
+    ['assign-roles', buildAssignRolesAction],
+    ['fill-bots', buildFillBotsAction],
+    ['clear-seats', buildClearSeatsAction],
+  ] as const;
+
+  it.each(commandBuilders)('%s is busy while its own command is in flight', (key, build) => {
+    const action = build({ submit: noop });
+    expect(action.key).toBe(key);
+    expect(roomKeyState(action, inFlight(key))).toEqual({ kind: 'busy' });
+  });
+
+  it.each(commandBuilders)('%s is held while another command is in flight', (key, build) => {
+    const action = build({ submit: noop });
+    expect(action.key).toBe(key);
+    expect(roomKeyState(action, inFlight('some-other-key'))).toEqual({
+      kind: 'blocked',
+      reason: COMMAND_IN_FLIGHT_REASON,
+    });
+  });
+
+  type Submit = (actionKey: string) => Promise<unknown>;
+  it.each([
+    ['start-game', (submit: Submit) => buildStartGameAction({ submit })],
+    ['assign-roles', (submit: Submit) => buildAssignRolesAction({ submit })],
+    ['fill-bots', (submit: Submit) => buildFillBotsAction({ submit })],
+    ['clear-seats', (submit: Submit) => buildClearSeatsAction({ submit })],
+    [
+      'restart',
+      (submit: Submit) =>
+        buildResetToLobbyAction({
+          category: 'host',
+          confirmation: { title: '重新开始？', tone: 'danger' },
+          submit,
+        }),
+    ],
+    [
+      'mark-bots-viewed',
+      (submit: Submit) => buildMarkBotsViewedAction({ viewedNoun: '身份', submit }),
+    ],
+  ] as const)('%s hands its own key to the press as the actionKey to submit with', (key, build) => {
+    const submit = vi.fn<Submit>(noop);
+    const action = build(submit);
+    expect(action.key).toBe(key);
+    pressRoomKey(action);
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(submit).toHaveBeenCalledWith(key);
+  });
+
+  it('holds every key for a command submitted with no action key', () => {
+    const action = buildStartGameAction({ submit: noop });
+    expect(roomKeyState(action, inFlight(null))).toEqual({
+      kind: 'blocked',
+      reason: COMMAND_IN_FLIGHT_REASON,
+    });
+  });
+
+  it('keeps a business block over the flight: a blocked key starts nothing to be busy with', () => {
+    const blocked = buildStartGameAction({
+      submit: noop,
+      isEnabled: false,
+      disabledReason: '座位尚未坐满',
+    });
+    expect(roomKeyState(blocked, inFlight('start-game'))).toEqual({
+      kind: 'blocked',
+      reason: '座位尚未坐满',
+    });
+    expect(roomKeyState(blocked)).toEqual({ kind: 'blocked', reason: '座位尚未坐满' });
+  });
+
+  it('keys reset-to-lobby and the bot shortcut by their fixed keys', () => {
+    const confirmation = { title: '重新开始？', tone: 'danger' } as const;
+    expect(
+      roomKeyState(
+        buildResetToLobbyAction({ category: 'host', submit: noop, confirmation }),
+        inFlight('restart'),
+      ),
+    ).toEqual({ kind: 'busy' });
+    expect(
+      roomKeyState(
+        buildMarkBotsViewedAction({ viewedNoun: '身份', submit: noop }),
+        inFlight('mark-bots-viewed'),
+      ),
+    ).toEqual({ kind: 'busy' });
+  });
+});
+
+describe('command host action', () => {
   const descriptor: RoomHostActionDescriptor = {
     key: 'sample-action',
     label: '示例操作',
@@ -117,24 +221,31 @@ describe('host action pending marshal', () => {
     testID: 'sample-action-button',
   };
 
-  it('binds the press handler when not pending', () => {
-    const onPress = vi.fn();
-    const action = buildPendingAwareHostAction(descriptor, false, onPress);
-    expect(action).toMatchObject({ ...descriptor, state: { kind: 'ready' } });
-    if (action.state.kind === 'ready') action.state.onPress();
-    expect(onPress).toHaveBeenCalledTimes(1);
+  it('is ready while the room is idle and submits under the descriptor key', () => {
+    const submit = vi.fn(noop);
+    const action = buildCommandHostAction(descriptor, submit);
+    expect(action).toMatchObject({ ...descriptor, press: { kind: 'submit' } });
+    expect(roomKeyState(action).kind).toBe('ready');
+    pressRoomKey(action);
+    expect(submit).toHaveBeenCalledTimes(1);
+    // The descriptor's key is the one source of the actionKey the press submits with.
+    expect(submit).toHaveBeenCalledWith('sample-action');
   });
 
-  it('drops the press handler and nulls the reason while pending', () => {
-    const action = buildPendingAwareHostAction(descriptor, true, () => undefined);
-    expect(action).toMatchObject({
-      ...descriptor,
-      state: { kind: 'blocked', reason: null },
+  it('is busy while its own key is in flight, with no handler', () => {
+    const action = buildCommandHostAction(descriptor, noop);
+    expect(roomKeyState(action, inFlight('sample-action'))).toEqual({ kind: 'busy' });
+  });
+
+  it('is held with the in-flight reason while another key is in flight', () => {
+    const action = buildCommandHostAction(descriptor, noop);
+    expect(roomKeyState(action, inFlight('other-action'))).toEqual({
+      kind: 'blocked',
+      reason: COMMAND_IN_FLIGHT_REASON,
     });
-    expect(action.state).not.toHaveProperty('onPress');
   });
 
-  it('builds an enabled action from a descriptor without a loading declaration', () => {
+  it('builds an open key from a descriptor: always ready, even while a command runs', () => {
     const onPress = vi.fn();
     const action = buildEnabledHostAction(
       {
@@ -145,9 +256,47 @@ describe('host action pending marshal', () => {
       },
       onPress,
     );
-    expect(action).toMatchObject({ key: 'night-review', state: { kind: 'ready' } });
-    if (action.state.kind === 'ready') action.state.onPress();
+    expect(action).toMatchObject({ key: 'night-review', press: { kind: 'open' } });
+    expect(roomKeyState(action, inFlight('other-action')).kind).toBe('ready');
+    pressRoomKey(action);
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('host press action', () => {
+  const descriptor: RoomHostActionDescriptor = {
+    key: 'record',
+    label: '查看记录',
+    icon: 'moon-outline',
+    category: 'resource',
+    testID: 'record-button',
+  };
+  const command = (submit: (actionKey: string) => Promise<unknown> = noop): RoomHostPress => ({
+    kind: 'submit',
+    submit,
+  });
+
+  it('draws an open press as an open key: it submits nothing, so reads no flight', () => {
+    const onPress = vi.fn();
+    const action = buildHostPressAction(descriptor, { kind: 'open', onPress });
+    expect(action).toEqual(buildEnabledHostAction(descriptor, onPress));
+    pressRoomKey(action);
+    expect(onPress).toHaveBeenCalledExactlyOnceWith();
+  });
+
+  it('hands a submit press its own key while the room is idle', () => {
+    const submit = vi.fn(noop);
+    pressRoomKey(buildHostPressAction(descriptor, command(submit)));
+    expect(submit).toHaveBeenCalledExactlyOnceWith('record');
+  });
+
+  it('draws a submit press busy for its own flight and held for another', () => {
+    const action = buildHostPressAction(descriptor, command());
+    expect(roomKeyState(action, inFlight('record'))).toEqual({ kind: 'busy' });
+    expect(roomKeyState(action, inFlight('other'))).toEqual({
+      kind: 'blocked',
+      reason: COMMAND_IN_FLIGHT_REASON,
+    });
   });
 });
 
@@ -164,7 +313,6 @@ describe('viewing begin gate', () => {
       createViewingBeginGate({
         viewedCount: 3,
         totalSeats: 3,
-        submitting: false,
         notViewedCopy: '还有玩家未查看',
       }),
     ).toEqual({ allViewed: true, isEnabled: true, disabledReason: null });
@@ -172,21 +320,32 @@ describe('viewing begin gate', () => {
       createViewingBeginGate({
         viewedCount: 2,
         totalSeats: 3,
-        submitting: false,
         notViewedCopy: '还有玩家未查看',
       }),
     ).toEqual({ allViewed: false, isEnabled: false, disabledReason: '还有玩家未查看' });
   });
 
-  it('stays closed while submitting even when everyone has viewed', () => {
-    expect(
-      createViewingBeginGate({
-        viewedCount: 3,
-        totalSeats: 3,
-        submitting: true,
-        notViewedCopy: '还有玩家未查看',
-      }),
-    ).toEqual({ allViewed: true, isEnabled: false, disabledReason: null });
+  it('leaves the in-flight lock to the begin key reading the room flight', () => {
+    const gate = createViewingBeginGate({
+      viewedCount: 3,
+      totalSeats: 3,
+      notViewedCopy: '还有玩家未查看',
+    });
+    expect(gate).toEqual({ allViewed: true, isEnabled: true, disabledReason: null });
+    const begin = (flight: KeyGroupFlight) =>
+      roomKeyState(
+        buildStartGameAction({
+          submit: noop,
+          isEnabled: gate.isEnabled,
+          disabledReason: gate.disabledReason,
+        }),
+        flight,
+      );
+    expect(begin(inFlight('start-game'))).toEqual({ kind: 'busy' });
+    expect(begin(inFlight('mark-bots-viewed'))).toEqual({
+      kind: 'blocked',
+      reason: COMMAND_IN_FLIGHT_REASON,
+    });
   });
 
   it('never opens for an empty participant set', () => {
@@ -194,7 +353,6 @@ describe('viewing begin gate', () => {
       createViewingBeginGate({
         viewedCount: 0,
         totalSeats: 0,
-        submitting: false,
         notViewedCopy: '还有玩家未查看',
       }),
     ).toEqual({ allViewed: false, isEnabled: false, disabledReason: '还有玩家未查看' });

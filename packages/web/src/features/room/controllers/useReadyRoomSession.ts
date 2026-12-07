@@ -14,6 +14,7 @@
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { useCallback } from 'react';
 
+import type { KeyGroup } from '@/components/keyGroup';
 import { useAuthContext, type User } from '@/contexts/AuthContext';
 import type { DispatchOutcome, RoomLink } from '@/platform/realtime/types';
 
@@ -31,9 +32,11 @@ export interface ReadyRoomSession<TState extends BaseGameState<string>, TCommand
   /** The command that produced the current revision, for passive toasts. */
   readonly lastCommand: { readonly revision: number; readonly type: string } | null;
   readonly session: RoomLink<TState, TCommand>;
-  /** True while a `submit` is in flight; a second `submit` meanwhile throws. */
-  readonly isSubmitting: boolean;
-  readonly pendingActionKey: string | null;
+  /**
+   * The room's key group (`RoomShell` provides it to the room's submit keys): one `submit` in
+   * flight at a time; a second `submit` meanwhile throws.
+   */
+  readonly commands: KeyGroup;
   /** Submit a command operation through this session's shared single-flight channel. */
   readonly submitOperation: RoomCommandSubmission<TState>['submit'];
   /**
@@ -85,8 +88,7 @@ export function useReadyRoomSession<TState extends BaseGameState<string>, TComma
     revision: snapshot.room.revision,
     lastCommand: snapshot.lastCommand,
     session,
-    isSubmitting: submission.isSubmitting,
-    pendingActionKey: submission.pendingActionKey,
+    commands: submission.commands,
     submitOperation: submission.submit,
     submit,
   };

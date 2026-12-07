@@ -625,6 +625,12 @@
 
 /* Dialog share controls and the progress modal */
 
+.review-share {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}
+
 .review-share-ready {
   display: flex;
   gap: var(--space-small);

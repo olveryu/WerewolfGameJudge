@@ -9,6 +9,7 @@ import {
 
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
 import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
+import { testKeyGroup } from '@/test-utils/keyGroup';
 
 import { TOOLBOX_GUIDANCE_MATRIX } from '../toolboxGuidanceMatrix';
 import { createToolboxCapabilities, createToolboxRoomShellModel } from '../toolboxRoomAdapter';
@@ -68,11 +69,10 @@ function bottomMessage(view: ToolboxView): string | null {
     shareRoom: vi.fn(),
   });
   const model = createToolboxRoomShellModel({
+    commands: testKeyGroup(),
     roomCode: '1234',
-    isSubmitting: false,
-    pendingActionKey: null,
     capabilities,
-    onBack: vi.fn(),
+    onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
     onTitleLongPress: vi.fn(),
     user: { id: view.viewerUserId, avatarUrl: null },

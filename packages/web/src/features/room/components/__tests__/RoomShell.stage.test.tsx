@@ -8,7 +8,9 @@ import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 
 import { ACCOUNT_ENTRY_CLASS } from '@/components/avatar/AccountAvatar';
+import { IDLE_KEY_GROUP_FLIGHT } from '@/components/keyPress';
 import { confirmAction } from '@/features/room/confirm';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import {
   createRoomShellModel,
   type RoomShellModelInput,
@@ -20,6 +22,7 @@ import { buildGuideAction, buildStrategyAction } from '@/features/room/model/roo
 import type { RoomMenuDirectory } from '@/features/room/model/RoomMenu';
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
 import type { RoomStageHudModel } from '@/features/room/model/RoomStage';
+import { testKeyGroup } from '@/test-utils/keyGroup';
 import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 import { viewerFor } from '@/test-utils/roomViewer';
 import { TESTIDS } from '@/testids';
@@ -87,14 +90,13 @@ function shellInput(overrides: Partial<RoomShellModelInput> = {}): RoomShellMode
   return {
     roomCode: '1234',
     gameType: 'werewolf',
-    isSubmitting: false,
-    pendingActionKey: null,
+    commands: testKeyGroup(),
     viewer,
     phase: 'answering',
     step: null,
     isAudioPlaying: false,
     capabilities: deniedCapabilities,
-    onBack: vi.fn(),
+    onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
     onTitleLongPress: vi.fn(),
     user: null,
@@ -127,7 +129,7 @@ function shellInput(overrides: Partial<RoomShellModelInput> = {}): RoomShellMode
           category: 'danger',
           confirmation: { title: '结束本局？', tone: 'danger' },
           stageMenuRole: 'abort',
-          state: { kind: 'ready', onPress: vi.fn() },
+          press: { kind: 'open', onPress: vi.fn() },
         },
       ],
     }),
@@ -307,7 +309,7 @@ describe('RoomShell stage content', () => {
                 audience: 'participant',
                 category: 'player',
                 standing: 'available',
-                state: { kind: 'ready', onPress: vi.fn() },
+                press: { kind: 'open', onPress: vi.fn() },
               },
             ],
           },
@@ -439,8 +441,8 @@ describe('RoomShell stage content', () => {
                   label: '分配角色',
                   icon: 'person-outline',
                   category: 'host',
-                  state: isEnabled
-                    ? { kind: 'ready', onPress: vi.fn() }
+                  press: isEnabled
+                    ? { kind: 'open', onPress: vi.fn() }
                     : { kind: 'blocked', reason: '请稍候' },
                 },
               ],
@@ -553,7 +555,7 @@ describe('RoomShell stage content', () => {
                 label: '取消选择',
                 icon: 'close-circle-outline',
                 category: 'host',
-                state: { kind: 'ready', onPress: vi.fn() },
+                press: { kind: 'open', onPress: vi.fn() },
               },
             ],
           }),
@@ -709,7 +711,7 @@ describe('RoomShell stage content', () => {
               label: '公布答案',
               icon: 'eye-outline',
               category: 'host',
-              state: { kind: 'ready', onPress: vi.fn() },
+              press: { kind: 'open', onPress: vi.fn() },
             },
           ],
         }),
@@ -787,13 +789,17 @@ describe('RoomShell stage content', () => {
 
   it('runs the stage’s restart from the menu and spins the menu key while it submits', async () => {
     const user = userEvent.setup();
-    const onAbort = vi.fn();
+    const onAbort = vi.fn(async () => undefined);
     const shell = (isSubmitting: boolean) => (
       <TestRoomShell
         model={createRoomShellModel(
           shellInput({
-            isSubmitting,
-            pendingActionKey: isSubmitting ? HOST_ACTION_KEYS.restart : null,
+            // The room's group owns the flight: the key reads it under its own action key.
+            commands: testKeyGroup(
+              isSubmitting
+                ? { inFlight: true, pendingKey: HOST_ACTION_KEYS.restart }
+                : IDLE_KEY_GROUP_FLIGHT,
+            ),
             buildHostManagement: () => ({
               task: null,
               actions: [
@@ -804,7 +810,10 @@ describe('RoomShell stage content', () => {
                   category: 'danger',
                   confirmation: { title: '重新开始？', tone: 'danger' },
                   stageMenuRole: 'abort',
-                  state: { kind: 'ready', onPress: onAbort },
+                  press: {
+                    kind: 'submit',
+                    submit: commandSubmitKey(HOST_ACTION_KEYS.restart, '重新开始', onAbort),
+                  },
                   testID: TESTIDS.restartButton,
                 },
               ],

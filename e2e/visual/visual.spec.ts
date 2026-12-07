@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
 import { expect, type Locator, type Page, test as baseTest } from '@playwright/test';
 
+import type { WerewolfPublicStats } from '../../packages/game-engine/src/games/werewolf/public';
 import { UNDERCOVER_TEST_WORD_PAIR } from '../../packages/web/src/test-utils/undercoverState';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { IDENTITY_REVEAL_TIMELINE } from '../../packages/web/src/theme/motion';
@@ -21,7 +23,7 @@ import { ConfigPage } from '../pages/ConfigPage';
 import { FibRoomPage } from '../pages/FibRoomPage';
 import { HomePage } from '../pages/HomePage';
 import { RoomPage } from '../pages/RoomPage';
-import { expectAvatarShapes } from './avatarShapeProbe';
+import { expectAvatarArtDecoded, expectAvatarShapes } from './avatarShapeProbe';
 import {
   avalonAssassinFixture,
   avalonEndedFixture,
@@ -60,12 +62,16 @@ import {
  * change updates its baselines in the same pull request
  * (`pnpm run e2e:visual:update`).
  *
- * Anything drawn from random data is hidden: avatars (seeded by a random
- * anonymous user id) and toasts by the screenshot stylesheet, the room title
- * (random room code) by a mask. Screens whose
+ * Anything drawn from random data is stabilised: the wolf-paw fallback avatar's
+ * tint (seeded by the random anonymous user id, which room fixtures also bind to
+ * the host seat) is pinned and toasts are hidden by the screenshot stylesheet;
+ * the room title (random room code) and the settings email (a per-run address)
+ * are masked; every avatar is otherwise compared as drawn. Screens whose
  * content is random in a real game (dealt roles, words, draws) are drawn from
  * fixed fixtures instead: the gacha result on its bench page, room screens from
- * engine-built states served over the room socket (`room-fixtures.ts`).
+ * engine-built states served over the room socket (`room-fixtures.ts`). Data
+ * released by time (werewolf camp statistics, shown two hours after a game
+ * ends) is answered with a fixed HTTP response.
  */
 
 /**
@@ -108,22 +114,24 @@ const GALLERY_BLOCKS = [
 ] as const;
 
 /**
- * Masks for values drawn from random data on an app page: the room title carries the code.
+ * Masks for values drawn from random data on an app page: the room title carries the code, the
+ * settings email line a per-run address.
  */
 function randomRegions(page: Page): Locator[] {
-  return [page.getByTestId(TESTIDS.roomHeaderTitle)];
+  return [page.getByTestId(TESTIDS.roomHeaderTitle), page.getByTestId(TESTIDS.settingsEmail)];
 }
 
-/** Hides what varies run to run on app pages: avatars and transient toasts (see the file). */
+/** Stabilises what varies run to run on app pages: the fallback avatar's tint, toasts (see the file). */
 const APP_PAGE_SCREENSHOT_STYLE = path.join(__dirname, 'app-page-screenshot.css');
 
 /**
  * Captures an app page, after the avatar render probe has measured every avatar on it
  * (`avatars`: the page must show at least one, so the probe cannot pass by measuring nothing).
  * `scrollDriven`: the page shows state driven by a scroll timeline (the reveal's skill-box fade
- * and 「下滑看全部」). Playwright's default `animations: 'disabled'` calls `finish()` on every
- * finite animation, which would jump a scroll-driven one to its end (scrolled to the bottom);
- * such a page is captured with animations allowed, once its entrance has settled.
+ * and 「下滑看全部」). Playwright's default `animations: 'disabled'` finishes only animations with
+ * a finite end time and cancels the rest; a scroll-driven animation ends at a percentage, not a
+ * finite time, so it is cancelled and the state it drives disappears from the capture. Such a
+ * page is captured with animations allowed, once its entrance has settled.
  * `frozen`: the test has paused the page's animations at a chosen moment itself
  * (`freezeRevealEntrance`); finishing them would jump past that moment, so they are left as they
  * are.
@@ -134,12 +142,47 @@ async function expectPage(
   { avatars = false, scrollDriven = false, frozen = false } = {},
 ): Promise<void> {
   await expectAvatarShapes(page, avatars);
+  await expectAvatarArtDecoded(page, avatars);
   await expect(page).toHaveScreenshot(`${name}.png`, {
     fullPage: true,
     mask: randomRegions(page),
     stylePath: APP_PAGE_SCREENSHOT_STYLE,
     animations: scrollDriven || frozen ? 'allow' : 'disabled',
   });
+}
+
+/**
+ * Asserts the edge fades of a sideways scroller (inlineScroller.css) follow its scroll position:
+ * at the start only the end fades, at the end only the start fades. The capture cannot show
+ * them, as `animations: 'disabled'` cancels scroll-driven animations (see `expectPage`), so this
+ * reads the fade widths the scroll timeline animates. The page runs the production build, so a
+ * minifier that collapses the timeline (an `animation` shorthand turned into a `0s` duration)
+ * fails here. Leaves the scroller at its start.
+ */
+async function expectInlineScrollerFades(scroller: Locator): Promise<void> {
+  const fades = () =>
+    scroller.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        start: style.getPropertyValue('--inline-scroller-fade-start').trim(),
+        end: style.getPropertyValue('--inline-scroller-fade-end').trim(),
+      };
+    });
+  const { overflows, fade } = await scroller.evaluate((element) => ({
+    overflows: element.scrollWidth > element.clientWidth,
+    fade: getComputedStyle(element).getPropertyValue('--size-scroll-fade').trim(),
+  }));
+  expect(overflows, 'the scroller must overflow at 390px for its fades to show').toBe(true);
+  const scrollTo = (end: boolean) =>
+    scroller.evaluate((element, toEnd) => {
+      element.scrollLeft = toEnd ? element.scrollWidth : 0;
+    }, end);
+  await scrollTo(false);
+  await expect.poll(fades).toEqual({ start: '0px', end: fade });
+  await scrollTo(true);
+  await expect.poll(fades).toEqual({ start: fade, end: '0px' });
+  await scrollTo(false);
+  await expect.poll(fades).toEqual({ start: '0px', end: fade });
 }
 
 /**
@@ -177,6 +220,16 @@ async function expectNoSpatialMotion(target: Locator): Promise<void> {
   expect(moving).toEqual([]);
 }
 
+/**
+ * The opener's click leaves the pointer where the sheet rises: whether a key under it shows its
+ * hover then depends on when the browser re-hit-tests the moved layout (gallery-overlay-picker
+ * shot the 平民 chip lifted in one run and resting in the next). Park the pointer on the backdrop's
+ * top-left corner, which no surface covers, before the shot.
+ */
+async function movePointerOffSheet(page: Page): Promise<void> {
+  await page.mouse.move(0, 0);
+}
+
 test.describe('Reduced motion — nothing moves', () => {
   test('a sheet and a dialog fade in place', async ({ page }) => {
     await suppressVersionAnnouncement(page);
@@ -202,7 +255,10 @@ test.describe('Visual — UI gallery', () => {
 
   for (const block of GALLERY_BLOCKS) {
     test(`gallery block ${block}`, async ({ page }) => {
-      if (block === 'avatar') await expectAvatarShapes(page, true);
+      if (block === 'avatar') {
+        await expectAvatarShapes(page, true);
+        await expectAvatarArtDecoded(page, true);
+      }
       await expect(page.getByTestId(TESTIDS.uiGalleryBlock(block))).toHaveScreenshot(
         `gallery-${block}.png`,
       );
@@ -221,6 +277,7 @@ test.describe('Visual — UI gallery', () => {
     test(`gallery overlay ${overlay}`, async ({ page }) => {
       await page.getByTestId(TESTIDS.uiGalleryTarget(`overlay-${overlay}`)).click();
       await expect(page.getByTestId(TESTIDS.uiGalleryOverlay(overlay))).toBeVisible();
+      await movePointerOffSheet(page);
       await expect(page).toHaveScreenshot(`gallery-overlay-${overlay}.png`);
     });
   }
@@ -252,6 +309,7 @@ test.describe('Visual — UI gallery, wide window', () => {
     await expect(page.getByTestId(TESTIDS.uiGalleryRoot)).toBeVisible();
     await page.getByTestId(TESTIDS.uiGalleryTarget('overlay-info')).click();
     await expect(page.getByTestId(TESTIDS.uiGalleryOverlay('info'))).toBeVisible();
+    await movePointerOffSheet(page);
     await expect(page).toHaveScreenshot('gallery-overlay-info-1024.png');
   });
 });
@@ -290,7 +348,7 @@ test.describe('Visual — signed-out entry', () => {
     await expectPage(page, 'home-signed-out');
     await page.getByTestId(TESTIDS.homeEnterRoomButton).click();
     await expect(page.getByTestId(TESTIDS.loginDialog)).toHaveAccessibleName('登录');
-    await expectPage(page, 'login-dialog');
+    await expectPage(page, 'login-dialog', { avatars: true });
   });
 
   test('admin first screen', async ({ page }) => {
@@ -301,12 +359,19 @@ test.describe('Visual — signed-out entry', () => {
   });
 });
 
+/** Fixed werewolf camp counts for the settings 战绩 card (20 games: 30% / 25% / 35% / 10%). */
+const SETTINGS_WEREWOLF_STATS: WerewolfPublicStats = {
+  gameType: 'werewolf',
+  campStats: { total: 20, counts: { wolf: 6, god: 5, villager: 7, third: 2 } },
+  nextVisibilityAt: null,
+};
+
 appTest.describe('Visual — signed-in pages', () => {
   appTest('home, join dialog and settings', async ({ app }) => {
     const { page } = app;
     await expectPage(page, 'home', { avatars: true });
     await openJoinRoomDialog(page);
-    await expectPage(page, 'join-room-dialog');
+    await expectPage(page, 'join-room-dialog', { avatars: true });
     await page.getByTestId(TESTIDS.joinRoomCancelButton).click();
     await expect(page.getByTestId(TESTIDS.joinRoomDialog)).toBeHidden();
     await new HomePage(page).clickSettings();
@@ -314,9 +379,39 @@ appTest.describe('Visual — signed-in pages', () => {
     await expectPage(page, 'settings', { avatars: true });
   });
 
+  // The 战绩 card renders only for an account with growth data, so the guest binds an email
+  // (sign-up needs no verification). The local API keeps its database between runs, so each run
+  // binds its own address (masked) under a fixed nickname. Camp statistics show only for games
+  // that ended two hours ago, which no test run has: the werewolf stats response is answered with
+  // fixed counts.
+  appTest('settings with statistics', async ({ app }) => {
+    const { page } = app;
+    await page.route('**/api/games/werewolf/users/*/stats', async (route) => {
+      // Fetch the real response and replace only its body: it keeps the status and the CORS
+      // headers of the API, which is on another origin than the page.
+      const response = await route.fetch();
+      await route.fulfill({ response, json: SETTINGS_WEREWOLF_STATS });
+    });
+    await new HomePage(page).clickSettings();
+    await page.getByTestId(TESTIDS.settingsBindEmailButton).click();
+    const dialog = page.getByTestId(TESTIDS.loginDialog);
+    await expect(dialog).toHaveAccessibleName('绑定邮箱');
+    await dialog
+      .getByTestId(TESTIDS.loginEmailInput)
+      .fill(`visual-settings-${randomUUID()}@example.com`);
+    await dialog.getByTestId(TESTIDS.loginPasswordInput).fill('visual-settings-password');
+    await dialog.getByTestId(TESTIDS.loginDisplayNameInput).fill('visual-settings');
+    await dialog.getByTestId(TESTIDS.loginEmailSubmit).click();
+    await expect(dialog).toBeHidden();
+    const stats = page.getByTestId(TESTIDS.settingsStatsCard);
+    await expect(stats).toContainText('35%');
+    await expectPage(page, 'settings-statistics', { avatars: true });
+  });
+
   appTest('appearance', async ({ app }) => {
     await gotoWithRetry(app.page, '/appearance');
     await expect(app.page.getByTestId(TESTIDS.appearanceScreen)).toBeVisible();
+    await expectInlineScrollerFades(app.page.getByTestId(TESTIDS.rarityFilters));
     await expectPage(app.page, 'appearance', { avatars: true });
   });
 
@@ -330,6 +425,16 @@ appTest.describe('Visual — signed-in pages', () => {
     await gotoWithRetry(app.page, '/game/werewolf/guide');
     await expect(app.page.getByTestId(TESTIDS.encyclopediaScreenRoot)).toBeVisible();
     await expectPage(app.page, 'werewolf-encyclopedia');
+  });
+
+  // The room settings dialog is a session game's config form inside PanelDialog
+  // (createGameConfigScreen), its reset key on a row of its own.
+  appTest('room settings dialog', async ({ app }) => {
+    const { page } = app;
+    const room = await enterSessionRoom(page, 'avalon');
+    await room.openSettings();
+    await expect(page.getByTestId(TESTIDS.gameConfigSubmit('avalon'))).toHaveText('保存设置');
+    await expectPage(page, 'avalon-room-settings-dialog', { avatars: true });
   });
 
   appTest('game picker, werewolf board picker, config and 12-seat lobby', async ({ app }) => {
@@ -356,6 +461,59 @@ appTest.describe('Visual — signed-in pages', () => {
     await room.expectSeatOccupied(11);
     await expectPage(page, 'werewolf-room-lobby-12', { avatars: true });
   });
+
+  // A step of a panel's flow is pushed in the same sheet (docs/DESIGN.md「浮层」): its back key
+  // and title replace the panel's heading, and the panel's footer gives way to the step's.
+  appTest('werewolf room settings with the board picker pushed', async ({ app }) => {
+    appTest.setTimeout(120_000);
+    const { page } = app;
+    await startRoomCreation(page, 'werewolf');
+    const boardPicker = new BoardPickerPage(page);
+    await boardPicker.waitForReady();
+    await boardPicker.selectDefaultTemplate();
+    const config = new ConfigPage(page);
+    await config.waitForReady();
+    await config.clickCreate();
+    await waitForRoomScreenReady(page, { role: 'host' });
+    await new RoomPage(page).openSettings();
+    await config.waitForEditDialog();
+    await config.clickTemplatePill();
+    await boardPicker.waitForReady();
+    await expect(page.getByTestId(TESTIDS.panelSubpageBack)).toBeFocused();
+    await movePointerOffSheet(page);
+    await expectPage(page, 'werewolf-room-settings-board-picker', { avatars: true });
+  });
+
+  // A pushed step's own tabs sit in its tab row under its title, outside the scrolling body.
+  appTest('toolbox room settings with the identity setup pushed', async ({ app }) => {
+    const { page } = app;
+    // Party tools open from their own home card, not the game picker (HomePage.test precedent).
+    await page.getByTestId(TESTIDS.homeCreateOption('toolbox')).click();
+    await page.getByTestId(TESTIDS.gameConfigSubmit('toolbox')).click();
+    const room = new RoomPage(page);
+    await room.waitForReady('host');
+    await room.openSettings();
+    await page.getByTestId(TESTIDS.gameConfigField('toolbox', 'identity')).check();
+    await page.getByTestId(TESTIDS.gameConfigField('toolbox', 'identityConfig')).click();
+    await expect(page.getByTestId(TESTIDS.panelSubpageBack)).toBeFocused();
+    await expect(page.getByTestId(TESTIDS.gameConfigSubmit('toolbox-identity'))).toHaveText('完成');
+    await movePointerOffSheet(page);
+    await expectPage(page, 'toolbox-room-settings-identity-setup', { avatars: true });
+  });
+
+  // A draft written deep in a half-screen panel holds its close like a form's: 放弃修改？
+  appTest('home feedback draft asks before the panel closes', async ({ app }) => {
+    const { page } = app;
+    await page.getByTestId(TESTIDS.homeAnnouncementButton).click();
+    await page.getByTestId(TESTIDS.homeAnnouncementTab('feedback')).click();
+    await page.getByTestId(TESTIDS.feedbackNewButton).click();
+    await page.getByTestId(TESTIDS.feedbackInput).fill('房间里的抽屉往下拖时有点卡');
+    await page.getByTestId(TESTIDS.homeAnnouncementCloseButton).click();
+    const alert = page.getByTestId(TESTIDS.alertModal);
+    await expect(alert.getByTestId(TESTIDS.alertTitle)).toHaveText('放弃修改？');
+    await movePointerOffSheet(page);
+    await expectPage(page, 'home-feedback-discard-confirm', { avatars: true });
+  });
 });
 
 /** Create a room of `gameType` through the real flow, its socket answered by `fixture`. */
@@ -380,19 +538,28 @@ async function pauseFixtureClock(page: Page, fixture: RoomFixture): Promise<void
   await page.clock.pauseAt(fixture.countdownCaptureAtMs);
 }
 
-async function enterFixtureRoom(
-  page: Page,
-  gameType: 'avalon' | 'drawguess' | 'fibking' | 'secrethitler' | 'undercover',
-  fixture: RoomFixture,
-): Promise<RoomPage> {
-  await installFixtureClock(page, fixture);
-  await serveRoomFixture(page, fixture);
+type SessionGameType = 'avalon' | 'drawguess' | 'fibking' | 'secrethitler' | 'undercover';
+
+/** Create a session-game room with its default config, as its host, through the real flow. */
+async function enterSessionRoom(page: Page, gameType: SessionGameType): Promise<RoomPage> {
   await new HomePage(page).clickCreateRoom(gameType);
   await page.getByTestId(TESTIDS.gameConfigSubmit(gameType)).click();
   const room = new RoomPage(page);
   await room.waitForReady('host');
   // The submit tap leaves the pointer over the room's hand; park it so no card shows its hover lift.
   await page.mouse.move(0, 0);
+  return room;
+}
+
+/** `enterSessionRoom` with the room socket answered by `fixture`, its clock paused if it has one. */
+async function enterFixtureRoom(
+  page: Page,
+  gameType: SessionGameType,
+  fixture: RoomFixture,
+): Promise<RoomPage> {
+  await installFixtureClock(page, fixture);
+  await serveRoomFixture(page, fixture);
+  const room = await enterSessionRoom(page, gameType);
   await pauseFixtureClock(page, fixture);
   return room;
 }
@@ -425,6 +592,7 @@ test.describe('Visual — fixed-data screens', () => {
     await suppressVersionAnnouncement(page);
     await gotoWithRetry(page, '/__bench/gacha-result');
     await expect(page.getByTestId(TESTIDS.gachaResultBenchRoot)).toBeAttached();
+    await expectAvatarArtDecoded(page, true);
     await expect(page).toHaveScreenshot('gacha-five-pack.png');
   });
 });
@@ -547,7 +715,7 @@ appTest.describe('Visual — fixed-state rooms', () => {
     await expectPage(app.page, 'avalon-ended', { avatars: true });
     await room.clickRoomAction(TESTIDS.roomReviewOpenButton);
     await expect(app.page.getByTestId(TESTIDS.roomReviewDialog)).toContainText('坏人获胜');
-    await expectPage(app.page, 'avalon-review');
+    await expectPage(app.page, 'avalon-review', { avatars: true });
   });
 
   appTest('avalon early strike, picking', async ({ app }) => {
@@ -592,7 +760,7 @@ appTest.describe('Visual — fixed-state rooms', () => {
 
   appTest('drawguess answering', async ({ app }) => {
     await enterFixtureRoom(app.page, 'drawguess', drawGuessAnsweringFixture());
-    await expectPage(app.page, 'drawguess-answering');
+    await expectPage(app.page, 'drawguess-answering', { avatars: true });
   });
 });
 

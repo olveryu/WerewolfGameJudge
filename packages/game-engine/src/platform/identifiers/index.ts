@@ -2,7 +2,7 @@
  * id - Platform-agnostic unique ID generation for game-engine
  *
  * Uses the standard Web Crypto API (Node 19+ / all modern browsers natively).
- * No dependency on expo-crypto. Exports randomHex and request IDs.
+ * Exports randomHex and request IDs.
  * Does not use Math.random(); no platform imports.
  */
 

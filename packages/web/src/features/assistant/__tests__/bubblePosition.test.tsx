@@ -13,6 +13,7 @@ import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTyp
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 
+import { KeyGroupProvider } from '@/components/keyGroup';
 import { AssistantOverlay } from '@/features/assistant/components/AssistantOverlay';
 import { BUBBLE_MARGIN, BUBBLE_SIZE } from '@/features/assistant/model/bubbleLayout';
 import type { GameAssistant } from '@/features/assistant/model/GameAssistant';
@@ -25,6 +26,7 @@ import type { RoomLink } from '@/platform/realtime/types';
 import { readAssistantBubblePosition } from '@/services/assistant/assistantPositionStore';
 import { storage } from '@/services/infra/localStorage';
 import { playAvalonTestGame } from '@/test-utils/avalonState';
+import { testKeyGroup } from '@/test-utils/keyGroup';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
 import { buildWerewolfTestState } from '@/test-utils/werewolfState';
 
@@ -43,13 +45,12 @@ const ZONE: RoomActionZoneModel = {
       portrait: null,
       message: null,
       note: null,
-      steps: null,
       keys: [
         {
           id: 'player:use-antidote',
           label: '对3号用解药',
           role: 'primary',
-          state: { kind: 'ready', onPress: () => {} },
+          press: { kind: 'open', onPress: () => {} },
           opensDialog: false,
           confirmation: null,
           testID: undefined,
@@ -60,8 +61,13 @@ const ZONE: RoomActionZoneModel = {
 };
 
 function Zone({ model }: { readonly model: RoomActionZoneModel }) {
-  const { zone, pressKey } = useRoomActionZone(model);
-  return <RoomActionZone zone={zone} onKeyPress={pressKey} />;
+  const group = testKeyGroup();
+  const { zone, pressKey } = useRoomActionZone(model, group);
+  return (
+    <KeyGroupProvider group={group}>
+      <RoomActionZone zone={zone} onKeyPress={pressKey} />
+    </KeyGroupProvider>
+  );
 }
 
 function werewolfSession(roomId: string) {

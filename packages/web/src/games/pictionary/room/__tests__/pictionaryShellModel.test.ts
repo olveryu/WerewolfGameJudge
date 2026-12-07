@@ -21,6 +21,7 @@ import {
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
+import { testKeyGroup } from '@/test-utils/keyGroup';
 import { playPictionaryTestRound } from '@/test-utils/pictionaryState';
 import { viewerFor } from '@/test-utils/roomViewer';
 
@@ -75,16 +76,15 @@ function shellFor(
   review: RoomReviewEntry | null,
 ): RoomShellModel {
   return createPictionaryRoomShellModel({
+    commands: testKeyGroup(),
     roomCode: state.roomCode,
-    isSubmitting: false,
-    pendingActionKey: null,
     capabilities: testCapabilities({
       state,
       isHost: viewer.isHost,
       mySeat: viewer.seat,
       shareRoom: vi.fn(),
     }),
-    onBack: vi.fn(),
+    onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
     onTitleLongPress: vi.fn(),
     user: { id: viewer.userId, avatarUrl: null },
@@ -155,9 +155,8 @@ describe('createPictionaryRoomShellModel', () => {
       shareRoom: vi.fn(),
     });
     const model = createPictionaryRoomShellModel({
+      commands: testKeyGroup(),
       roomCode: '2468',
-      isSubmitting: false,
-      pendingActionKey: null,
       capabilities,
       onBack,
       onTitlePress: vi.fn(),
@@ -181,14 +180,13 @@ describe('createPictionaryRoomShellModel', () => {
     });
     expect(Object.keys(model).sort()).toEqual([
       'capabilities',
+      'commands',
       'connection',
       'controlledSeat',
       'gameType',
       'header',
       'hostManagement',
       'isAudioPlaying',
-      'isSubmitting',
-      'pendingActionKey',
       'phase',
       'playerActions',
       'profile',
@@ -201,7 +199,7 @@ describe('createPictionaryRoomShellModel', () => {
     ]);
     expect(model.isAudioPlaying).toBe(false);
     expect(model.roomCode).toBe('2468');
-    expect(model.header.onBack).toBe(onBack);
+    expect(model.header.back).toEqual({ onClick: onBack });
     expect(model.header.userAction?.packCount).toBeNull();
     expect(model.connection).toBe(connection);
     expect(model.seats).toEqual({
@@ -221,9 +219,8 @@ describe('createPictionaryRoomShellModel', () => {
     expect(model.phase).toBe('lobby');
 
     const endedModel = createPictionaryRoomShellModel({
+      commands: testKeyGroup(),
       roomCode: '2468',
-      isSubmitting: false,
-      pendingActionKey: null,
       capabilities,
       onBack,
       onTitlePress: vi.fn(),
@@ -261,7 +258,7 @@ describe('createPictionaryRoomShellModel', () => {
             audience: 'anyone',
             category: 'resource',
             testID: 'room-review-open',
-            state: { kind: 'ready' },
+            press: { kind: 'open' },
           },
         ],
       });

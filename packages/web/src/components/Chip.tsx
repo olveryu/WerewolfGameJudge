@@ -2,12 +2,13 @@ import './Chip.css';
 
 import type { ReactNode } from 'react';
 
+import { type KeyPressProps, useKeyPressAttributes } from './keyGroup';
+
 /** A chip's fill: a faction's colour (board filters, the notepad's role guesses), or success. */
 export type ChipTone = 'wolf' | 'god' | 'villager' | 'third' | 'neutral' | 'success';
 
-interface ChipProps {
+type ChipProps = KeyPressProps<() => void> & {
   readonly children: ReactNode;
-  readonly onClick: () => void;
   /**
    * A filter or selection chip when set (announced as a toggle, filled when on); a plain action
    * chip when omitted.
@@ -19,7 +20,7 @@ interface ChipProps {
   /** Accessible name when the visible label alone is not enough. */
   readonly 'aria-label'?: string;
   readonly 'data-testid'?: string;
-}
+};
 
 /**
  * A pill-shaped filter, selection or small action key; styled only by its props. Callers lay
@@ -28,12 +29,23 @@ interface ChipProps {
 export function Chip({
   children,
   onClick,
+  submit,
+  look,
   pressed,
   tone,
   disabled,
   'aria-label': ariaLabel,
   'data-testid': testId,
 }: ChipProps) {
+  const press = useKeyPressAttributes({
+    submit,
+    look,
+    onClick,
+    viaForm: false,
+    disabled,
+    ariaBusy: undefined,
+    ariaDisabled: undefined,
+  });
   return (
     <button
       type="button"
@@ -42,8 +54,10 @@ export function Chip({
       aria-label={ariaLabel}
       data-tone={tone}
       data-testid={testId}
-      disabled={disabled}
-      onClick={onClick}
+      disabled={press.disabled}
+      aria-busy={press.ariaBusy}
+      aria-disabled={press.ariaDisabled}
+      onClick={press.onClick}
     >
       {children}
     </button>

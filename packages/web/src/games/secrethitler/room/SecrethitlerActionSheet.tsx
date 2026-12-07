@@ -1,12 +1,17 @@
-import type { SecrethitlerCommand } from '@game-judge/game-engine/games/secrethitler/public';
+import type {
+  SecrethitlerCommand,
+  SecrethitlerVote,
+} from '@game-judge/game-engine/games/secrethitler/public';
 import type { ReactNode } from 'react';
 
 import { Button } from '@/components/Button';
 import { ChoiceCard } from '@/components/ChoiceCard';
 import { type DecisionActions, DecisionDialog } from '@/components/DecisionDialog';
+import type { SubmitKey } from '@/components/keyPress';
 import { RoomPlayerPickSheet } from '@/features/room/components/RoomPlayerPickList';
 import { confirmAction } from '@/features/room/confirm';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { formatSettleCountdown } from '@/features/room/model/formatCountdown';
 import { TESTIDS } from '@/testids';
 
@@ -19,6 +24,7 @@ import {
   secrethitlerVoteYesImage,
 } from '../assets/secrethitlerVoteImages';
 import type { SecrethitlerRoomScreenState } from './hooks/useSecrethitlerRoomState';
+import { SECRETHITLER_ACTION_KEYS } from './secrethitlerActionKeys';
 import { secrethitlerInstruction, secrethitlerSeatLabel } from './secrethitlerPresentation';
 
 /**
@@ -34,7 +40,7 @@ export function SecrethitlerActionSheet({
   readonly onExitComplete?: () => void;
   readonly screen: Pick<
     SecrethitlerRoomScreenState,
-    'viewModel' | 'state' | 'submit' | 'controlledSeat' | 'closeAction' | 'isSubmitting'
+    'viewModel' | 'state' | 'submit' | 'controlledSeat' | 'closeAction'
   >;
 }) {
   const { remainingSeconds } = useStageDeadline({
@@ -71,26 +77,28 @@ export function SecrethitlerActionSheet({
                 ? '总统不能提名自己'
                 : '任期限制',
         }))}
-        isSubmitting={screen.isSubmitting}
         confirmLabel={isFinal ? '确认提交' : '确认预选'}
-        onConfirm={(seats) => {
-          const chancellorSeatId = seats[0];
-          if (chancellorSeatId === undefined) throw new Error('Missing selected chancellor');
-          void screen
-            .submit(
-              isFinal ? '提名总理' : '预选总理',
-              {
-                type: isFinal
-                  ? 'secrethitler.government.nominate'
-                  : 'secrethitler.government.preselect',
-                chancellorSeatId,
-              },
-              { controlledSeat: screen.controlledSeat, actionKey: null },
-            )
-            .then((success) => {
+        confirmKey={(seats) =>
+          commandSubmitKey(
+            SECRETHITLER_ACTION_KEYS.nominate,
+            isFinal ? '提名总理' : '预选总理',
+            async (actionKey) => {
+              const chancellorSeatId = seats[0];
+              if (chancellorSeatId === undefined) throw new Error('Missing selected chancellor');
+              const success = await screen.submit(
+                isFinal ? '提名总理' : '预选总理',
+                {
+                  type: isFinal
+                    ? 'secrethitler.government.nominate'
+                    : 'secrethitler.government.preselect',
+                  chancellorSeatId,
+                },
+                { controlledSeat: screen.controlledSeat, actionKey },
+              );
               if (success) screen.closeAction();
-            });
-        }}
+            },
+          )
+        }
         onClose={screen.closeAction}
         testIds={{
           modal: TESTIDS.secrethitlerNominationModal,
@@ -108,17 +116,17 @@ export function SecrethitlerActionSheet({
   const mustAcknowledgeInformation =
     screen.state.phase.kind === 'executive' && screen.state.phase.power === 'policyPeek';
   const requireConfirmation = mustResolveHand || mustAcknowledgeInformation;
-  const send = async (label: string, command: SecrethitlerCommand) => {
-    if (
-      await screen.submit(label, command, {
-        controlledSeat: screen.controlledSeat,
-        actionKey: null,
-      })
-    )
-      screen.closeAction();
-  };
-  const confirm = (label: string, command: SecrethitlerCommand) =>
-    confirmAction({ label, onConfirm: () => send(label, command) });
+  /** A room submit key: busy while its own command runs, held while another one does. */
+  const commandKey = (key: string, label: string, command: SecrethitlerCommand): SubmitKey =>
+    commandSubmitKey(key, label, async (actionKey) => {
+      if (await screen.submit(label, command, { controlledSeat: screen.controlledSeat, actionKey }))
+        screen.closeAction();
+    });
+  /** A submit key whose press asks first; the confirmation's 确定 sends the command. */
+  const confirmedKey = (key: string, label: string, command: SecrethitlerCommand): SubmitKey => ({
+    ...commandKey(key, label, command),
+    ask: (run) => confirmAction({ label, onConfirm: run }),
+  });
   /** What the card says, then the cards the user answers with; both are the dialog's body. */
   let content: ReactNode = null;
   let answer: ReactNode = null;
@@ -134,7 +142,14 @@ export function SecrethitlerActionSheet({
         },
       };
   switch (screen.state.phase.kind) {
-    case 'voting':
+    case 'voting': {
+      const voteKey = (vote: SecrethitlerVote) =>
+        commandKey(SECRETHITLER_ACTION_KEYS.vote(vote), vote === 'ja' ? '赞成' : '反对', {
+          type: 'secrethitler.government.castVote',
+          vote,
+        });
+      const yes = voteKey('ja');
+      const no = voteKey('nein');
       content = (
         <>
           <p>
@@ -150,25 +165,22 @@ export function SecrethitlerActionSheet({
             label="赞成"
             imageSrc={secrethitlerVoteYesImage}
             isSelected={view.myVote === 'ja'}
-            isDisabled={screen.isSubmitting || remainingSeconds === 0}
+            submit={yes}
+            disabled={remainingSeconds === 0}
             testId={TESTIDS.secrethitlerVoteYes}
-            onClick={() =>
-              void send('赞成', { type: 'secrethitler.government.castVote', vote: 'ja' })
-            }
           />
           <ChoiceCard
             label="反对"
             imageSrc={secrethitlerVoteNoImage}
             isSelected={view.myVote === 'nein'}
-            isDisabled={screen.isSubmitting || remainingSeconds === 0}
+            submit={no}
+            disabled={remainingSeconds === 0}
             testId={TESTIDS.secrethitlerVoteNo}
-            onClick={() =>
-              void send('反对', { type: 'secrethitler.government.castVote', vote: 'nein' })
-            }
           />
         </div>
       );
       break;
+    }
     case 'legislativePresident':
     case 'legislativeChancellor': {
       const action = screen.state.phase.kind === 'legislativePresident' ? 'discard' : 'enact';
@@ -190,9 +202,12 @@ export function SecrethitlerActionSheet({
                       ? secrethitlerPolicyLiberalImage
                       : secrethitlerPolicyFascistImage
                   }
-                  isDisabled={screen.isSubmitting}
+                  submit={confirmedKey(
+                    SECRETHITLER_ACTION_KEYS.policyCard(action, index),
+                    label,
+                    command,
+                  )}
                   testId={TESTIDS.secrethitlerPolicyCard(action, policy, index)}
-                  onClick={() => confirm(label, command)}
                 />
               );
             })}
@@ -200,14 +215,11 @@ export function SecrethitlerActionSheet({
           {view.canRequestVeto && (
             <Button
               variant="secondary"
-              disabled={screen.isSubmitting}
+              submit={confirmedKey(SECRETHITLER_ACTION_KEYS.vetoRequest, '请求否决', {
+                type: 'secrethitler.policy.chancellorResolve',
+                action: 'veto',
+              })}
               data-testid={TESTIDS.secrethitlerVetoRequest}
-              onClick={() =>
-                confirm('请求否决', {
-                  type: 'secrethitler.policy.chancellorResolve',
-                  action: 'veto',
-                })
-              }
             >
               请求否决
             </Button>
@@ -224,20 +236,20 @@ export function SecrethitlerActionSheet({
           <ChoiceCard
             label="同意否决"
             imageSrc={secrethitlerVoteYesImage}
-            isDisabled={screen.isSubmitting}
+            submit={confirmedKey(SECRETHITLER_ACTION_KEYS.vetoRespond(true), '同意否决', {
+              type: 'secrethitler.policy.vetoRespond',
+              approve: true,
+            })}
             testId={TESTIDS.secrethitlerVetoApprove}
-            onClick={() =>
-              confirm('同意否决', { type: 'secrethitler.policy.vetoRespond', approve: true })
-            }
           />
           <ChoiceCard
             label="拒绝否决"
             imageSrc={secrethitlerVoteNoImage}
-            isDisabled={screen.isSubmitting}
+            submit={confirmedKey(SECRETHITLER_ACTION_KEYS.vetoRespond(false), '拒绝否决', {
+              type: 'secrethitler.policy.vetoRespond',
+              approve: false,
+            })}
             testId={TESTIDS.secrethitlerVetoReject}
-            onClick={() =>
-              confirm('拒绝否决', { type: 'secrethitler.policy.vetoRespond', approve: false })
-            }
           />
         </div>
       );
@@ -271,6 +283,9 @@ export function SecrethitlerActionSheet({
           </div>
         </>
       );
+      const acknowledge = commandKey(SECRETHITLER_ACTION_KEYS.acknowledgePolicyPeek, '知道了', {
+        type: 'secrethitler.action.acknowledgePolicyPeek',
+      });
       actions = {
         kind: 'keys',
         keys: {
@@ -278,8 +293,7 @@ export function SecrethitlerActionSheet({
           size: 'lg',
           confirm: {
             label: '知道了',
-            disabled: screen.isSubmitting,
-            onPress: () => send('知道了', { type: 'secrethitler.action.acknowledgePolicyPeek' }),
+            submit: acknowledge,
             'data-testid': TESTIDS.secrethitlerPolicyPeekAcknowledge,
           },
         },

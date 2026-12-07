@@ -7,6 +7,9 @@ import type { UndercoverWordCard } from '@game-judge/game-engine/games/undercove
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { ROLE_VIEWED_ACTION_KEY } from '@/features/room/controllers/useRoleViewing';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
+import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { TESTIDS } from '@/testids';
 
 import type { UndercoverRoundControls } from '../../hooks/useUndercoverRoundControls';
@@ -25,19 +28,18 @@ function controls(
   overrides: Partial<UndercoverRoundControls> & Pick<UndercoverRoundControls, 'card'>,
 ): UndercoverRoundControls {
   return {
-    isSubmitting: false,
     controlledSeat: null,
     entrance: 'review',
     canViewCard: true,
     shouldConfirm: false,
     openCard: notInReveal,
-    closeCard: vi.fn(),
-    confirmCard: vi.fn(),
+    closeCard: notInReveal,
+    acknowledgeKey: { onClick: vi.fn() },
     markAllBotsViewed: notInReveal,
     begin: notInReveal,
     isSelecting: false,
     selectedSeat: null,
-    reveal: notInReveal,
+    revealKey: { key: 'undercover-reveal', label: '揭晓并出局', action: async () => notInReveal() },
     selectSeat: notInReveal,
     cancelRevelation: notInReveal,
     start: notInReveal,
@@ -82,20 +84,27 @@ describe('UndercoverIdentityReveal', () => {
   });
 
   it('records the view with 「知道了」 while the card still needs confirming', async () => {
-    const roundControls = controls({ card: wordCard, shouldConfirm: true });
-    render(<UndercoverIdentityReveal controls={roundControls} isControlled={false} />);
+    const confirm = vi.fn(async () => true);
+    const roundControls = controls({
+      card: wordCard,
+      shouldConfirm: true,
+      acknowledgeKey: { submit: commandSubmitKey(ROLE_VIEWED_ACTION_KEY, '确认词卡', confirm) },
+    });
+    render(<UndercoverIdentityReveal controls={roundControls} isControlled={false} />, {
+      wrapper: keyGroupWrapper(),
+    });
 
     await userEvent.click(screen.getByTestId(TESTIDS.roleCardConfirmButton));
-    expect(roundControls.confirmCard).toHaveBeenCalledOnce();
-    expect(roundControls.closeCard).not.toHaveBeenCalled();
+    expect(confirm).toHaveBeenCalledOnce();
   });
 
   it('closes with 「知道了」 once the card is on record', async () => {
-    const roundControls = controls({ card: wordCard });
+    const close = vi.fn();
+    const roundControls = controls({ card: wordCard, acknowledgeKey: { onClick: close } });
     render(<UndercoverIdentityReveal controls={roundControls} isControlled={false} />);
 
     await userEvent.click(screen.getByTestId(TESTIDS.roleCardConfirmButton));
-    expect(roundControls.closeCard).toHaveBeenCalledOnce();
+    expect(close).toHaveBeenCalledOnce();
   });
 });
 

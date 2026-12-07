@@ -16,6 +16,7 @@ import {
 import { useState } from 'react';
 
 import { Button } from '@/components/Button';
+import type { SubmitKey } from '@/components/keyPress';
 import { PanelDialog } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
 import { FactionRoleList } from '@/games/werewolf/components/FactionRoleList';
@@ -36,9 +37,9 @@ function NominationCard({
   expanded,
   onToggle,
   onRolePress,
-  onUpvote,
-  onWithdraw,
-  onAdopt,
+  upvoteKey,
+  withdrawKey,
+  adoptKey,
 }: {
   readonly nomination: BoardNomination;
   readonly myUserId: string;
@@ -47,9 +48,9 @@ function NominationCard({
   readonly expanded: boolean;
   readonly onToggle: () => void;
   readonly onRolePress: (roleId: RoleId) => void;
-  readonly onUpvote: (targetUserId: string) => void;
-  readonly onWithdraw: () => void;
-  readonly onAdopt: (roles: readonly RoleId[]) => void;
+  readonly upvoteKey: SubmitKey;
+  readonly withdrawKey: SubmitKey;
+  readonly adoptKey: SubmitKey;
 }) {
   const isMine = nomination.userId === myUserId;
   const hasUpvoted = nomination.upvoters.includes(myUserId);
@@ -91,25 +92,20 @@ function NominationCard({
           variant="secondary"
           size="sm"
           pressed={hasUpvoted}
+          submit={upvoteKey}
           disabled={isReadOnly}
-          onClick={() => onUpvote(nomination.userId)}
         >
           {hasUpvoted ? <IconThumbsUp aria-hidden /> : <IconThumbsUpOutline aria-hidden />}
           {nomination.upvoters.length > 0 ? `${nomination.upvoters.length}` : '点赞'}
         </Button>
         {isMine && (
-          <Button variant="danger-outline" size="sm" disabled={isReadOnly} onClick={onWithdraw}>
+          <Button variant="danger-outline" size="sm" submit={withdrawKey} disabled={isReadOnly}>
             <IconCloseCircleOutline aria-hidden />
             撤回
           </Button>
         )}
         {isHost && (
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={isReadOnly}
-            onClick={() => onAdopt(nomination.roles)}
-          >
+          <Button variant="secondary" size="sm" submit={adoptKey} disabled={isReadOnly}>
             <IconCheckmarkCircleOutline aria-hidden />
             采纳
           </Button>
@@ -126,9 +122,9 @@ export function BoardNominationModal({
   myUserId,
   isHost,
   isReadOnly,
-  onUpvote,
-  onWithdraw,
-  onAdopt,
+  upvoteKey,
+  withdrawKey,
+  adoptKey,
   onClose,
 }: {
   readonly open: boolean;
@@ -139,10 +135,10 @@ export function BoardNominationModal({
   readonly myUserId: string;
   readonly isHost: boolean;
   readonly isReadOnly: boolean;
-  readonly onUpvote: (targetUserId: string) => void;
-  readonly onWithdraw: () => void;
-  /** Host adopts a nominated board (the caller clears seats first when the count changes). */
-  readonly onAdopt: (roles: readonly RoleId[]) => Promise<void>;
+  readonly upvoteKey: (targetUserId: string) => SubmitKey;
+  readonly withdrawKey: SubmitKey;
+  /** Host adopts a nominated board (clearing seats first when the count changes), then `onAdopted`. */
+  readonly adoptKey: (nomination: BoardNomination, onAdopted: () => void) => SubmitKey;
   readonly onClose: () => void;
 }) {
   const entries = Object.values(nominations).sort((a, b) => b.upvoters.length - a.upvoters.length);
@@ -155,19 +151,15 @@ export function BoardNominationModal({
     );
   const [previewRoleId, setPreviewRoleId] = useState<RoleId | null>(null);
 
-  const handleAdopt = async (roles: readonly RoleId[]) => {
-    await onAdopt(roles);
-    onClose();
-  };
-
   return (
     <>
       <PanelDialog
+        height="expandable"
+        unsavedChanges={null}
         open={open}
         onExitComplete={onExitComplete}
         title={`板子建议（${entries.length}）`}
         onClose={onClose}
-        dismissOnEscape
         footer={null}
       >
         {isReadOnly && (
@@ -188,9 +180,9 @@ export function BoardNominationModal({
               expanded={activeUserId === nomination.userId}
               onToggle={() => toggleCard(nomination.userId)}
               onRolePress={setPreviewRoleId}
-              onUpvote={onUpvote}
-              onWithdraw={onWithdraw}
-              onAdopt={(roles) => void handleAdopt(roles)}
+              upvoteKey={upvoteKey(nomination.userId)}
+              withdrawKey={withdrawKey}
+              adoptKey={adoptKey(nomination, onClose)}
             />
           ))
         )}

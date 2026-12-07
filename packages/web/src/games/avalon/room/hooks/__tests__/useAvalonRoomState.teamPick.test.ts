@@ -24,6 +24,7 @@ import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
 import { avalonReview } from '@/games/avalon/review/avalonReview';
 import { avalonViewNightCommand } from '@/test-utils/avalonState';
 import { createFakeBgm } from '@/test-utils/fakeBgm';
+import { readyRoomKeyPress, roomKeyState } from '@/test-utils/keyGroup';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
 import { rejectedRoomCommand, successfulRoomCommand } from '@/test-utils/roomCommand';
 import { showNoticeToast } from '@/utils/alertPresets';
@@ -197,13 +198,14 @@ describe('useAvalonRoomState nomination team pick', () => {
     // The full-team gate lives on the modal confirm; the final button
     // does not exist before the preselect echo.
     const preselectAction = findPreselectAction(result);
-    expect(preselectAction.state.kind).toBe('ready');
+    expect(roomKeyState(preselectAction).kind).toBe('ready');
     const bottom = result.current.shellModel.playerActions;
     expect(
       bottom.actions.find((candidate) => candidate.testID === 'avalon-nominate-submit'),
     ).toBeUndefined();
-    if (preselectAction.state.kind !== 'ready') throw new Error('preselect action must be enabled');
-    const onPress = preselectAction.state.onPress;
+    if (roomKeyState(preselectAction).kind !== 'ready')
+      throw new Error('preselect action must be enabled');
+    const onPress = readyRoomKeyPress(preselectAction);
     act(() => {
       onPress();
     });
@@ -215,13 +217,14 @@ describe('useAvalonRoomState nomination team pick', () => {
     mockAuth.currentUserId = seatUserOf(state.leaderSeat);
     const { result } = renderRoomState(state);
     const proposeAction = findProposeAction(result);
-    expect(proposeAction.state.kind).toBe('ready');
+    expect(roomKeyState(proposeAction).kind).toBe('ready');
     const bottom = result.current.shellModel.playerActions;
     expect(
       bottom.actions.find((candidate) => candidate.testID === 'avalon-nominate-preselect'),
     ).toBeUndefined();
-    if (proposeAction.state.kind !== 'ready') throw new Error('propose action must be enabled');
-    const onPress = proposeAction.state.onPress;
+    if (roomKeyState(proposeAction).kind !== 'ready')
+      throw new Error('propose action must be enabled');
+    const onPress = readyRoomKeyPress(proposeAction);
     act(() => {
       onPress();
     });
@@ -237,7 +240,7 @@ describe('useAvalonRoomState nomination team pick', () => {
       result.current.setTeamPickModal('preselect');
     });
     await act(async () => {
-      await result.current.confirmTeamPick(team);
+      await result.current.teamPickKey('preselect', team).action();
     });
     expect(result.current.teamPickModal).toBeNull();
     expect(dispatch).toHaveBeenCalledTimes(1);
@@ -256,7 +259,7 @@ describe('useAvalonRoomState nomination team pick', () => {
       result.current.setTeamPickModal('final');
     });
     await act(async () => {
-      await result.current.confirmTeamPick(team);
+      await result.current.teamPickKey('final', team).action();
     });
     expect(result.current.teamPickModal).toBeNull();
     expect(dispatch).toHaveBeenCalledTimes(1);
@@ -277,7 +280,7 @@ describe('useAvalonRoomState nomination team pick', () => {
       result.current.setTeamPickModal('final');
     });
     await act(async () => {
-      await result.current.confirmTeamPick([state.leaderSeat]);
+      await result.current.teamPickKey('final', [state.leaderSeat]).action();
     });
     expect(showNoticeToast).toHaveBeenCalledWith('提交队伍失败', expect.any(String));
     expect(result.current.teamPickModal).toBeNull();

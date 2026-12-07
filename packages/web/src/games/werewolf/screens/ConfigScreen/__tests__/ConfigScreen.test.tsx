@@ -222,7 +222,7 @@ describe('ConfigScreen rendering', () => {
     expect(callbacks.onPickBoard).toHaveBeenCalledTimes(1);
   });
 
-  it('stacks the board picker and its filter over the dialog and closes one layer at a time', async () => {
+  it('pushes the board picker in the same sheet, its filter over it, and goes back one step at a time', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn<() => void>();
     render(
@@ -240,16 +240,18 @@ describe('ConfigScreen rendering', () => {
     );
     const settings = screen.getByRole('dialog', { name: '建议板子' });
     await user.click(screen.getByTestId(TESTIDS.configTemplatePill));
-    const picker = screen.getByRole('dialog', { name: '选择板子' });
+    // One sheet: the picker is a subpage of the settings panel, not a second panel.
+    expect(screen.getAllByRole('dialog')).toEqual([settings]);
+    expect(screen.getByRole('heading', { name: '选择板子' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '筛选角色' }));
     expect(screen.getByRole('dialog', { name: '筛选角色' })).toBeInTheDocument();
 
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '筛选角色' })).toBeNull());
-    expect(screen.getByRole('dialog', { name: '选择板子' })).toBe(picker);
+    expect(screen.getByRole('heading', { name: '选择板子' })).toBeInTheDocument();
 
     await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: '选择板子' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('heading', { name: '选择板子' })).toBeNull());
     expect(screen.getByRole('dialog', { name: '建议板子' })).toBe(settings);
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -327,6 +329,45 @@ describe('ConfigScreen → Rules handoff', () => {
     expect(sortedRoles(lastHandoff(callbacks.onContinue).roles)).toEqual(
       sortedRoles([...BOARD, 'hunter']),
     );
+  });
+
+  it('freezes the board while the nomination runs: the draft and every key editing it wait', async () => {
+    let settle: () => void = () => {
+      throw new Error('the nomination has not been sent');
+    };
+    const session = createFakeRoomLink<GameState, WerewolfPublicCommand>(
+      idleLinkSnapshot<GameState>(),
+      () =>
+        new Promise((resolve) => {
+          settle = () => resolve(successfulRoomCommand(buildWerewolfTestState()));
+        }),
+    );
+    const state = readyRoom(session, {});
+    const { callbacks } = renderConfigScreen(
+      { nominateMode: { roomCode: state.roomCode } },
+      session,
+    );
+    const frozen = () => [
+      screen.getByTestId(TESTIDS.configRoleChip('seer')),
+      screen.getByTestId(TESTIDS.configStepperDec('villager')),
+      screen.getByTestId(TESTIDS.configTemplatePill),
+      screen.getByTestId(TESTIDS.configClearRoles),
+    ];
+    for (const key of frozen()) expect(key).toBeEnabled();
+
+    fireEvent.click(screen.getByTestId(TESTIDS.configNextButton));
+
+    await waitFor(() => expect(session.dispatch).toHaveBeenCalledOnce());
+    for (const key of frozen()) expect(key).toBeDisabled();
+    expect(screen.getByTestId(TESTIDS.configNextButton)).toHaveAttribute('aria-busy', 'true');
+    // A browser dispatches no click at a control its fieldset disables (fireEvent would).
+    const seerBefore = chipSelected('seer');
+    await userEvent.click(screen.getByTestId(TESTIDS.configRoleChip('seer')));
+    expect(chipSelected('seer')).toBe(seerBefore);
+
+    await act(async () => settle());
+    await waitFor(() => expect(callbacks.onReturnToRoom).toHaveBeenCalledWith(state.roomCode));
+    for (const key of frozen()) expect(key).toBeEnabled();
   });
 
   it('submits a board nomination directly without visiting the Rules step', async () => {

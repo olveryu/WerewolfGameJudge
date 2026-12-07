@@ -88,6 +88,26 @@ const UI_STYLE_SELECTORS = [
   },
 ];
 
+// A press that starts async work is a submit key (packages/web/src/components/keyPress.ts):
+// `submit={key}` on a key of a page's `useKeyGroup` (components/keyGroup.tsx), or
+// `commandSubmitKey` for a room command. A handler that fires the promise and forgets it
+// (`void work()`) leaves the key pressable mid-request (double submissions) or drops focus.
+const KEY_PRESS_MESSAGE =
+  'A press that starts async work is a submit key: `submit={key}` in a useKeyGroup group (components/keyGroup.tsx), or commandSubmitKey (features/room/model/commandSubmitKey.ts) for a room command. The key is busy while its own work runs and the group is held (docs/DESIGN.md「按键」). Navigation (`void navigate(...)`) is exempt.';
+const VOIDED_WORK =
+  "UnaryExpression[operator='void'][argument.type='CallExpression']:not([argument.callee.name='navigate'])";
+const KEY_PRESS_SELECTORS = [
+  { selector: `JSXAttribute[name.name=/^on[A-Z]/] ${VOIDED_WORK}`, message: KEY_PRESS_MESSAGE },
+  {
+    selector: `VariableDeclarator[id.name=/^(handle|on)[A-Z]/] > :function ${VOIDED_WORK}`,
+    message: KEY_PRESS_MESSAGE,
+  },
+  {
+    selector: `FunctionDeclaration[id.name=/^(handle|on)[A-Z]/] ${VOIDED_WORK}`,
+    message: KEY_PRESS_MESSAGE,
+  },
+];
+
 /**
  * A panel's own tabs draw their bar with PanelDialogTabBar, in the panel's fixed tab row under the
  * heading (docs/DESIGN.md「浮层」): a TabList written inside a PanelDialog's content scrolls with
@@ -168,6 +188,7 @@ const FORBIDDEN_IMG_ELEMENT = {
 const PACKAGE_ADAPTERS = {
   '@ark-ui/react/color-picker': 'packages/web/src/features/drawing/components/DrawingToolbar.tsx',
   '@ark-ui/react/dialog': 'packages/web/src/components/AppDialog.tsx',
+  '@ark-ui/react/drawer': 'packages/web/src/components/AppDialog.tsx',
   '@ark-ui/react/portal': 'packages/web/src/components/AppDialog.tsx',
   '@ark-ui/react/qr-code': 'packages/web/src/features/room/components/RoomShareDialog.tsx',
   '@ark-ui/react/segment-group': 'packages/web/src/components/Tabs.tsx',
@@ -181,20 +202,19 @@ const PACKAGE_ADAPTERS = {
   sonner: 'packages/web/src/components/AppToaster.tsx',
 };
 /**
- * Overlays (docs/DESIGN.md「浮层」): pages pick one of the four purpose components — class 1
- * `DecisionDialog` (confirm / decide), class 2 `PickerSheet` (pick / filter), class 3 `InfoSheet`
- * (look and close), class 4 `PanelDialog` (long content / forms) — or the alert queue
- * (`showAlert` / `confirmAction`, drawn by `AlertDialog`). `AppDialog`'s parts are imported only by
- * those shells and by the class 5 exceptions registered here, each a surface no class draws.
+ * Overlays (docs/DESIGN.md「浮层」): pages pick one of the purpose components — `DecisionDialog`
+ * (a decision that must be answered or cannot be undone, a public announcement: a centered card),
+ * `PickerSheet` (pick / filter), `InfoSheet` (look and close), `PanelDialog` (long content, tabs, a
+ * form) — or the alert queue (`showAlert` / `confirmAction`, drawn by `AlertDialog`). The three
+ * sheets share one shell, `BottomSheet` (Ark's drawer). `AppDialog`'s parts are imported only by
+ * the shells and by the exceptions registered here, each a surface no component draws.
  */
 const DIALOG_PRIMITIVES = {
   'packages/web/src/components/BottomSheet.tsx':
-    'shell: the sheet under PickerSheet and InfoSheet (classes 2 and 3)',
+    'shell: the one sheet (Ark drawer) under PickerSheet, InfoSheet and PanelDialog',
   'packages/web/src/components/DecisionDialog.tsx':
     'shell: class 1 decision card (AlertDialog builds on it)',
   'packages/web/src/components/MediaViewer.tsx': 'class 5: fullscreen media viewer',
-  'packages/web/src/components/PanelDialog.tsx':
-    'shell: class 4 large panel with a fixed header and footer, sized from the viewport (V6-17)',
   'packages/web/src/features/drawing/components/DrawingToolbar.tsx':
     'class 5: the colour panel anchors to its toolbar button; no class anchors (V6-16)',
   'packages/web/src/features/room/components/identityReveal/IdentityRevealDialog.tsx':
@@ -206,10 +226,11 @@ const DIALOG_PRIMITIVES = {
   'packages/web/src/features/gacha/pack/PackSummary.tsx':
     "class 5: a run of card packs' full-screen summary over the pack stage's own palette",
 };
-/** The sheet shell's only users: the two sheet classes and the drawing colour panel. */
+/** The sheet shell's only users: the three sheets and the drawing toolbar's tool sheets. */
 const SHEET_HOSTS = [
   'packages/web/src/components/PickerSheet.tsx',
   'packages/web/src/components/InfoSheet.tsx',
+  'packages/web/src/components/PanelDialog.tsx',
   'packages/web/src/features/drawing/components/DrawingToolbar.tsx',
 ];
 const AVATAR_MODULES = [
@@ -298,7 +319,8 @@ function restrictedImports({
           : [
               {
                 group: ['**/components/BottomSheet', './BottomSheet'],
-                message: '挑选用 PickerSheet，看一眼用 InfoSheet，见 docs/DESIGN.md#浮层',
+                message:
+                  '挑选用 PickerSheet，看一眼用 InfoSheet，长内容/页签/表单用 PanelDialog，见 docs/DESIGN.md#浮层',
               },
             ]),
         ...(lookupSlotBuilder
@@ -385,6 +407,30 @@ const FORBIDDEN_DIALOG_ELEMENT = {
   message:
     'Overlays are DecisionDialog, PickerSheet, InfoSheet or PanelDialog (docs/DESIGN.md#浮层), not a native <dialog>.',
 };
+/**
+ * A DOM element made a dialog by hand (`role="dialog"`, `role="alertdialog"`, `aria-modal`) has
+ * none of the shared shell's focus trap, backdrop, scroll lock or cascade rule. Ark sets these
+ * attributes inside `AppDialog`'s surfaces; a component's `role` prop (DecisionDialog's) is not a
+ * DOM attribute and passes.
+ */
+const DIALOG_ROLE_MESSAGE =
+  'A dialog is DecisionDialog, PickerSheet, InfoSheet or PanelDialog on the shared shell (docs/DESIGN.md#浮层); do not mark an element as a dialog by hand.';
+const DIALOG_ROLE_SELECTORS = [
+  {
+    selector:
+      "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='role'][value.value=/^(alert)?dialog$/]",
+    message: DIALOG_ROLE_MESSAGE,
+  },
+  {
+    selector:
+      "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='role'][value.expression.value=/^(alert)?dialog$/]",
+    message: DIALOG_ROLE_MESSAGE,
+  },
+  {
+    selector: "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='aria-modal']",
+    message: DIALOG_ROLE_MESSAGE,
+  },
+];
 const FIELD_COMPONENT_FILES = [
   'packages/web/src/components/{TextField,TextArea,Select,Checkbox,Radio,Switch}.tsx',
 ];
@@ -733,6 +779,8 @@ export default tseslint.config(
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
         ...PANEL_TAB_BAR_SELECTORS,
+        ...KEY_PRESS_SELECTORS,
+        ...DIALOG_ROLE_SELECTORS,
         ROLE_BUTTON_SELECTOR,
       ],
       '@typescript-eslint/no-restricted-types': [
@@ -777,6 +825,8 @@ export default tseslint.config(
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
         ...PANEL_TAB_BAR_SELECTORS,
+        ...KEY_PRESS_SELECTORS,
+        ...DIALOG_ROLE_SELECTORS,
         ROLE_BUTTON_SELECTOR,
         ...SCENE_IMAGE_SELECTORS,
       ],
@@ -798,6 +848,8 @@ export default tseslint.config(
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
         ...PANEL_TAB_BAR_SELECTORS,
+        ...KEY_PRESS_SELECTORS,
+        ...DIALOG_ROLE_SELECTORS,
       ],
     },
   },
@@ -868,6 +920,8 @@ export default tseslint.config(
         ...AVATAR_RATIO_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
         ...PANEL_TAB_BAR_SELECTORS,
+        ...KEY_PRESS_SELECTORS,
+        ...DIALOG_ROLE_SELECTORS,
         {
           selector: "JSXAttribute[name.name='role'][value.value='button']",
           message: ADMIN_KEY_MESSAGE,
@@ -932,6 +986,7 @@ export default tseslint.config(
         ...RENAMED_IDENTIFIER_SELECTORS,
         ...UI_STYLE_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
+        ...DIALOG_ROLE_SELECTORS,
       ],
     },
   },
@@ -944,6 +999,7 @@ export default tseslint.config(
         ...RENAMED_IDENTIFIER_SELECTORS,
         ...UI_STYLE_SELECTORS,
         ...AVATAR_RATIO_SELECTORS,
+        ...DIALOG_ROLE_SELECTORS,
       ],
     },
   },

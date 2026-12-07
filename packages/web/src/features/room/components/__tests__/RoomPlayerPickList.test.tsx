@@ -2,6 +2,9 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight, type SubmitKey } from '@/components/keyPress';
+import { keyGroupWrapper } from '@/test-utils/keyGroup';
+
 import {
   RoomPlayerPickDialog,
   type RoomPlayerPickMode,
@@ -26,6 +29,7 @@ function renderPicker(
     readonly closeLabel?: string;
     readonly onClose?: () => void;
   } = { kind: 'sheet' },
+  flight: KeyGroupFlight = IDLE_KEY_GROUP_FLIGHT,
 ) {
   const props = {
     title: '选人',
@@ -34,9 +38,8 @@ function renderPicker(
     mode,
     initialSelection,
     players,
-    isSubmitting: false,
     confirmLabel: '确认',
-    onConfirm: () => undefined,
+    confirmKey: (): SubmitKey => ({ key: 'pick', label: '确认', action: () => Promise.resolve() }),
     onClose: shell.onClose ?? (() => undefined),
     testIds: { modal: 'pick', row: (seat: number) => `pick-${seat}` },
   };
@@ -46,6 +49,7 @@ function renderPicker(
     ) : (
       <RoomPlayerPickDialog open {...props} closeLabel={shell.closeLabel} />
     ),
+    { wrapper: keyGroupWrapper(flight) },
   );
 }
 
@@ -85,6 +89,22 @@ describe('RoomPlayerPickList single pick', () => {
     await user.keyboard('{End}');
     expect(radio('4号')).toBeChecked();
     expect(screen.getAllByRole('radio').map((row) => row.tabIndex)).toEqual([-1, -1, -1, 0]);
+  });
+
+  it('is one named radio group that freezes every row while the command runs', () => {
+    renderPicker(
+      { kind: 'single' },
+      [1],
+      undefined,
+      { kind: 'sheet' },
+      {
+        inFlight: true,
+        pendingKey: 'pick',
+      },
+    );
+    const group = screen.getByRole('radiogroup', { name: '选人' });
+    expect(group).toBeDisabled();
+    for (const radio of screen.getAllByRole('radio')) expect(radio).toBeDisabled();
   });
 
   it('leaves a multi pick as ordinary checkboxes, each its own Tab stop', () => {

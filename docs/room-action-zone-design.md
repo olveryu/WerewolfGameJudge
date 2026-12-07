@@ -62,7 +62,7 @@ issue #489（2026-11-22，v2.9.0 用户）：「这个月的版本，相较于�
 2. **两个以上行动会被折叠成一张入口牌。** 例如女巫，要点「女巫行动」进子手牌再选。
    见 [werewolfRoomAdapter.ts](../packages/web/src/games/werewolf/room/werewolfRoomAdapter.ts) `GameStatus.Ongoing` 分支。
 3. **行动牌和工具牌长得一样。** 「查验」和「查看身份 / 本局配置 / 手册 / 主持管理」同排、同形状，只靠底色和「待行动」小标签区分。
-   见 [RoomHand.ts](../packages/web/src/features/room/model/RoomHand.ts) `buildMainCards`。
+   见 [RoomHand.ts](https://github.com/olveryu/WerewolfGameJudge/blob/4fc04b8fb0994bbdaf27ab38f7448f4f354df37b/packages/web/src/features/room/model/RoomHand.ts) `buildMainCards`。
 4. **同一位置的牌会换含义，且没有标题。** 主手牌、子手牌、选座时只剩「取消」，都在同一位置切换。
 
 ### 1.3 2026 年同类产品的操作习惯
@@ -273,6 +273,7 @@ mock 里并排做了五个方案：A 现行手牌、B 10 月版（座位直点 +
 - 查阅栏放不下五个横排格（图标在左、四字短名在右）时，所有格一律图标在上、字在下，不管这一刻有几格，查阅栏不随格数变形。阈值由查阅栏自身宽度的容器查询判定，按单格最小宽度推导（`RoomActionZone.css` 注释）：390px 手机竖排，展开的折叠屏横排。
 - 查阅格只写不超过 4 个字的短名（`LookupCellLabel`，编译期检查）；接管座位时的座位号等补充只跟在读屏名的短名之后（「查看词卡（12号）」，`lookupAccessibleName`），可见文字始终是读屏名的开头（WCAG 2.5.3 Label in Name），格内不加说明文字。
 - 记录键只在本局有公开结算记录后出现：`recordSlot(hasSettledRecord)` 的参数类型必填，由游戏声明（狼人杀竞选有已结算的一轮投票或竞选结束 `hasSheriffSettledRecord`（§14.4）、阿瓦隆首条组队提案结算、秘密希特勒首届政府结算）。三家「记录面板开着时记录消失就关上」共用 `useRoundRecordPanel`，它与狼人杀警长投票弹窗同建在 `useGatedPanel` 上：门关着时没有打开它的键，此时调用 open 是投影 bug，抛房间不变量错误（带游戏、阶段与键）。
+- 房主记录格的按法由 `RoomHostPress` 声明，只由 `buildHostPressAction`（`hostManagementActions.ts`）一处变成键的 `press`：`open` 只打开面板，不提交，是打开键，别的命令在途也照样可按；`submit` 是提交键：按下先问（提交键的 `ask`）——显示内容，读内容期间房间不算在途；按「知道了」后，确认作为房间命令在本键（它的 `actionKey`）上提交——狼人杀「昨夜信息」首次查看时就是这样（`useRoomModals.ts` 的 `askLastNightInfo`）。确认之后它是 `open`。同一按法也用于不住记录格的「查看昨夜死讯」。键在途时的样子不由 model 决定，见下面 §6.3 第 8 条。
 - 锁住的复盘（狼人杀入座者未获授权、房主未读昨夜信息或未授权）沿用 main 的锁图标＋变淡（`aria-disabled`），按下给原因。
 - 菜单里不出现行动区持有的查阅键；「玩法」「攻略」开局后不交给行动区，回菜单「手册」前两行；「本局配置」在舞台画面留菜单「本局」最后一行；笔记等不带 slot，留菜单。
 
@@ -339,7 +340,7 @@ mock 里并排做了五个方案：A 现行手牌、B 10 月版（座位直点 +
 - 标题：步骤游戏用步骤标题（`StepPresentation.title`）；有分组用分组名；都没有就不显示标题。
 - 提示行：座位自动可选时写「点座位{动作名}」；同时还有其他键时写「点座位{动作名}，或选择下方操作」。
 - 只有一个选座动作、没有其他键时（如预言家），行动区只有小标题、标题、提示三行，没有键。
-- 房主段：先显示任务的步骤线（原 `RoomHostTaskHeader` 的 `steps`）、任务消息和备注，再显示键。
+- 房主段：先显示任务消息和备注，再显示键。
 
 #### 状态 2：确认
 
@@ -483,7 +484,6 @@ mock 里并排做了五个方案：A 现行手牌、B 10 月版（座位直点 +
 ### 4.9 房主
 
 - 房主必须做的下一步出现在行动区的「主持」段，和玩家的「轮到你」是同一种呈现。
-- 多步流程的步骤线（如「昨夜信息 → 授权 → 收尾」）显示在「主持」段顶部，已完成的步骤仍可点回去。
 - 任务是「等待」类消息时（如「正在准备本轮词语」），行动区显示这句话，有逃生操作就显示一个次键。
 - 任务是一组动作（`RoomHostMove[]`），每个动作按自己的 `standing` 定分量：狼人杀终局第 2 步「重新开始｜授权查看复盘」（授权 awaited → 主键），第 3 步「授权查看复盘｜重新开始」（都 available → 次键）；其余游戏终局只有「重新开始」（次键）。复盘不是房主任务，房主和所有人一样在查阅栏。
 - 需要二选一处理的失败（`hasPendingDecision`）：行动区列出各个处理方式，不逐个标待办。
@@ -632,8 +632,6 @@ export interface RoomZoneSection {
   /** 房主任务的消息；玩家段为 null（玩家的引导句在状态栏）。 */
   readonly message: string | null;
   readonly note: string | null;
-  /** 房主多步流程；resolveHostTaskView 的 steps 原样传入。 */
-  readonly steps: RoomHostTaskView['steps'];
   readonly keys: readonly RoomZoneKey[];
 }
 
@@ -646,16 +644,16 @@ export type RoomZoneInteraction =
       readonly body: string | null;
       readonly tone: 'default' | 'danger';
       readonly confirmLabel: string;
-      readonly isSubmitting: boolean;
-      readonly onConfirm: () => void;
+      /** 回答键：提交键（房间命令用 commandSubmitKey）或打开键；取消是打开键，放在以问题标题命名的 `DraftFieldset` 里，房间命令在途时随它冻结。 */
+      readonly confirmKey: KeySpec;
       readonly onCancel: () => void;
     }
   | {
       readonly kind: 'notice';
       readonly title: string;
       readonly text: string;
-      readonly isSubmitting: boolean;
-      readonly onAcknowledge: () => void;
+      /** 「知道了」，绑法同 confirmKey。 */
+      readonly acknowledgeKey: KeySpec;
     }
   | {
       readonly kind: 'selecting';
@@ -767,7 +765,7 @@ export interface RoomShellModel {
    - 键的角色：`category === 'danger'` → `danger-entry`；其余按上面声明。玩家段有主键时房主段主键降为次键。
 6. 组查阅栏：玩家行动与房主清单里（不在本步任务中的）带 `slot` 的动作；记录格在 `hasSettledRecord` 为 false 时不显示；按 slot 排序后一行（§4.3）。分组里不许出现带 slot 的动作（`player-group-lookup` 不变量）。所有带 slot 的动作（显示与否）都算行动区所有，菜单不列。
 7. 三段都没有键、没有消息，且 `seatHint` 为 null → `absent`。
-8. 命令在途（`isSubmitting`）：用现有的 `resolveCommandActionState` 处理每个键的状态。
+8. 命令在途：游戏给每个键声明 `RoomKeyPress`（`RoomAction.ts`）——`open`（打开面板、页面或步骤，不提交；房间组在途不挡它）、`submit`（`commandSubmitKey(key, label, submit)`，按下在本键上提交房间命令，`key` 即命令的 `actionKey`）或 `blocked`（游戏自己的不可用原因）。房间键（`RoomKeyPress`）的在途状态由房间的键组持有（`RoomShellModel.commands`，`RoomShell` 用 `KeyGroupProvider` 放在所有房间键之上）；键画在哪里，就在哪里由 `resolveRoomKeyState`（`features/room/model/roomKeyState.ts`）按键组的 `lookOf` 换算（调用处：行动区 `RoomActionZone`、`useRoomActionZone`，菜单 `RoomMenuSheet`，以及 `RoomShell` 判断菜单是否有行在途、大厅提示是否可开始）：本键在途为忙，别的命令在途为挡住（带在途原因），空闲为可按。房间组里有一个命令在途时，组里的提交键都等待；打开键（`RoomKeyPress` 的 `open`）解析为可按，不读在途状态。经房间 submission 发出的房间命令（键发出的、舞台工作如夜间步骤发出的）都在房间组里；绕过它直接发出的房间命令，截至本 PR 的全部发出点在 DESIGN「按键」逐个登记理由（查找命令 `grep -rniE "(session|link)\.dispatch\(" packages/web/src`，排除测试），分两类，都是 main 上已有的发送方式：①键或弹窗发出、走各自页面组或单飞的——你画我猜猜词（「猜词」组）、入座/换座（座位控制器单飞，入座确认弹窗盖住房间键）、4 个设置弹窗保存（「房间设置」×2、「板子配置」「游戏规则」组，模态）、形象页/账户页保存后的房间资料同步与切换账号前离座（独立路由，经房间链路）、你画我猜画板的落笔/撤销/清空（乐观发送、不等待）；②舞台副作用直接发出、不是键的——语音播报 ack、你画我猜画作上传预留、你画我猜接龙到点自动提交、故事接龙到点自动提交。组外读在途状态的读者（座位盘变暗、步骤座位冻结等）也在 DESIGN「按键」登记，各有理由。房间任务的回答表单用 `formSubmission` 绑定，它发送的选择放在 `DraftFieldset` 里，随键组冻结（docs/DESIGN.md「按键」）。
 9. 校验（构造错误抛 `InvariantError`，带游戏、阶段、步骤、规则名和相关 key）：键 id 重复；不可用原因是空字符串；`group.actions` 少于两个；分组 key 与行动 key 冲突；房主分组引用了不存在的操作。
 
 **`buildRoomMenu(input)`：** 按 §4.2 的表生成分区。
@@ -789,7 +787,7 @@ export interface RoomShellModel {
 
 - 菜单面板用现有的 `PickerSheet`（浮层第 2 类）。mock 里菜单行用了 `OptionRow`，它带 `aria-pressed`，语义是「选项」而不是「操作」。
   正式实现时给 `OptionRow` 加一个不带 `aria-pressed` 的操作行形态，或用通栏 `Button`；不要新建按键组件。
-- `RoomHostTaskHeader` 的内容（步骤线、消息、备注）并入 `RoomActionZone` 的房主段；组件本身删除或改为行动区内部的子组件。
+- `RoomHostTaskHeader` 的内容（消息、备注）并入 `RoomActionZone` 的房主段；组件本身删除或改为行动区内部的子组件。
 - `RoomBottomActionPanel` 删除。它的 CSS 里还有状态消息和进度条的样式被 `RoomActionStatus` 引用，这部分要搬到 `RoomActionStatus` 自己的样式表里。
 
 ### 6.5 `useStepInteraction` 改造
@@ -1009,7 +1007,7 @@ corepack pnpm --filter @game-judge/web run dev:game-preview
 
 - 座位是示意的方块，不是真实的座位组件。
 - 菜单里的入口点开只弹一句说明。
-- 没有做：不可用的键和原因、次键两列排布、人数可变的选座、房主兼玩家的两段、多步流程的步骤线、播报、确认键的 400ms 防连点、焦点管理。
+- 没有做：不可用的键和原因、次键两列排布、人数可变的选座、房主兼玩家的两段、播报、确认键的 400ms 防连点、焦点管理。
   这些以本文 §4 的文字规格为准。
 - 方案 B 是按 10 月的代码逻辑重建的操作方式，不是当时界面的像素级复刻。
 

@@ -22,6 +22,7 @@ import {
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
 import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
+import { assertRoomKeyKind, pressRoomKey, roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
 import { viewerFor } from '@/test-utils/roomViewer';
 import { endSpotmatchTestGame } from '@/test-utils/spotmatchState';
 
@@ -143,12 +144,11 @@ function bottomMessage(
 ): string | null {
   const viewer = viewerFor(audience);
   const model = createSpotmatchRoomShellModel({
+    commands: testKeyGroup(),
     roomCode: '1234',
-    isSubmitting: false,
-    pendingActionKey: null,
     viewer,
     capabilities: capabilities(),
-    onBack: vi.fn(),
+    onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
     onTitleLongPress: vi.fn(),
     user: { id: viewer.userId, avatarUrl: null },
@@ -195,12 +195,11 @@ describe('SPOTMATCH_GUIDANCE_MATRIX', () => {
     const host = createSpotmatchHostManagement({
       state,
       capabilities: capabilities(),
-      isSubmitting: false,
       isScorePause: false,
       submit: vi.fn(async () => true),
     });
     expect(host.pendingActionKeys).toEqual(['start-game']);
-    expect(host.actions[0]?.state.kind).toBe('blocked');
+    expect(roomKeyState(host.actions[0])?.kind).toBe('blocked');
   });
   it('fails fast when the ended game has no review entry', () => {
     expect(() => bottomMessage(stateFor('ended'), 'seated', null)).toThrow(
@@ -216,7 +215,6 @@ describe('SPOTMATCH_GUIDANCE_MATRIX', () => {
       const host = createSpotmatchHostManagement({
         state,
         capabilities: capabilities(),
-        isSubmitting: false,
         isScorePause: false,
         submit,
       });
@@ -234,7 +232,7 @@ describe('SPOTMATCH_GUIDANCE_MATRIX', () => {
         actions.some((action) => ['next-round', 'return-lobby', 'abort-game'].includes(action.key)),
       ).toBe(false);
       const restart = actions.find((action) => action.key === 'restart');
-      if (restart?.state.kind !== 'ready') throw new Error('Restart is not enabled');
+      assertRoomKeyKind(restart, 'ready');
       expect(restart.confirmation).toEqual({
         title: '重新开始？',
         body:
@@ -244,7 +242,7 @@ describe('SPOTMATCH_GUIDANCE_MATRIX', () => {
         tone: 'danger',
         confirmLabel: '重新开始',
       });
-      restart.state.onPress();
+      pressRoomKey(restart);
       expect(submit).toHaveBeenCalledWith(
         '重新开始',
         {
@@ -261,14 +259,13 @@ describe('SPOTMATCH_GUIDANCE_MATRIX', () => {
     const host = createSpotmatchHostManagement({
       state: playingState(),
       capabilities: capabilities(),
-      isSubmitting: false,
       isScorePause: true,
       submit: vi.fn(async () => true),
     });
     const restart = host.actions.find(({ key }) => key === 'restart');
 
     expect(host.pendingActionKeys).toEqual([]);
-    expect(restart).toMatchObject({ state: { kind: 'blocked', reason: null } });
+    expect(roomKeyState(restart)).toMatchObject({ kind: 'blocked', reason: null });
   });
 
   it('covers exactly the engine phase list, each exempt cell with a reason', () => {

@@ -2,6 +2,8 @@
 
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 
+import type { KeyGroup } from '@/components/keyGroup';
+import type { KeySpec } from '@/components/keyPress';
 import type { LinkStatus } from '@/platform/realtime/types';
 
 import type { RoomCapabilities } from './RoomCapabilities';
@@ -28,7 +30,8 @@ export interface RoomHeaderUserAction {
 }
 
 export interface RoomHeaderModel {
-  readonly onBack: () => void;
+  /** The leave-room key: an open key, or a room submit key when leaving submits a command. */
+  readonly back: KeySpec;
   readonly onTitlePress: () => void;
   readonly onTitleLongPress: () => void;
   readonly userAction: RoomHeaderUserAction | null;
@@ -36,6 +39,10 @@ export interface RoomHeaderModel {
 
 export interface RoomSeatBoardModel {
   readonly source: RoomSeatDataSource;
+  /**
+   * Dimmed for the game's reason or the seat request (`createRoomShellModel`); the board also dims
+   * while the room's key group has a command in flight (`RoomSeatBoard`).
+   */
   readonly visuallyDisabled: boolean;
   readonly onSeatPress: (seat: number, disabledReason?: string) => void;
   readonly onBotSeatLongPress: ((seat: number) => void) | null;
@@ -50,6 +57,11 @@ export interface RoomControlledSeatModel {
 
 export interface RoomShellModel {
   readonly roomCode: string;
+  /**
+   * The room's key group (`useReadyRoomSession` `commands`): `RoomShell` provides it to every
+   * submit key under it and reads every room key's state from it (`resolveRoomKeyState`).
+   */
+  readonly commands: KeyGroup;
   /** Which game this room plays; the context a broken model invariant reports under. */
   readonly gameType: GameType;
   /**
@@ -77,10 +89,6 @@ export interface RoomShellModel {
   readonly step: string | null;
   /** Authoritative narration status; presentation only, never an interaction gate. */
   readonly isAudioPlaying: boolean;
-  /** True while the room's single-flight command channel has a submission in flight. */
-  readonly isSubmitting: boolean;
-  /** Hand action key that owns the in-flight submission; null when a dialog or stage owns its feedback. */
-  readonly pendingActionKey: string | null;
   readonly capabilities: RoomCapabilities;
   readonly header: RoomHeaderModel;
   readonly connection: RoomConnectionViewModel;

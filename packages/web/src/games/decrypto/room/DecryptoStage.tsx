@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 import { Button } from '@/components/Button';
 import { RoomStagePanel } from '@/features/room/components/RoomStagePanel';
 import { confirmAction } from '@/features/room/confirm';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { TESTIDS } from '@/testids';
 
 import {
@@ -17,6 +18,7 @@ import {
   type DecryptoTaskWork,
   deriveDecryptoTask,
 } from '../model/decryptoTask';
+import { DECRYPTO_ACTION_KEYS } from './decryptoActionKeys';
 import { DecryptoClueEntry } from './DecryptoClueEntry';
 import { DecryptoCodeEntry } from './DecryptoCodeEntry';
 import { DecryptoKeywordStrip, DecryptoReference } from './DecryptoReference';
@@ -31,6 +33,13 @@ import {
 import type { DecryptoRoomScreenState } from './hooks/useDecryptoRoomState';
 
 function Preparing({ screen }: { readonly screen: DecryptoRoomScreenState }) {
+  const abort = commandSubmitKey(DECRYPTO_ACTION_KEYS.restart, '中止本局', (actionKey) =>
+    screen.submit(
+      '中止本局',
+      { type: 'decrypto.game.restart', gameSequence: screen.state.gameSequence, wasEnded: false },
+      { actionKey },
+    ),
+  );
   return (
     <div className="decrypto-preparing">
       <RoomStagePanel>
@@ -39,24 +48,17 @@ function Preparing({ screen }: { readonly screen: DecryptoRoomScreenState }) {
           {screen.isHost && (
             <Button
               variant="danger-outline"
-              onClick={() =>
-                confirmAction({
-                  label: '中止本局？',
-                  body: '将保留座位和配置并返回准备，本局不计完成。',
-                  tone: 'danger',
-                  confirmText: '中止本局',
-                  onConfirm: () =>
-                    void screen.submit(
-                      '中止本局',
-                      {
-                        type: 'decrypto.game.restart',
-                        gameSequence: screen.state.gameSequence,
-                        wasEnded: false,
-                      },
-                      { actionKey: 'restart' },
-                    ),
-                })
-              }
+              submit={{
+                ...abort,
+                ask: (run) =>
+                  confirmAction({
+                    label: '中止本局？',
+                    body: '将保留座位和配置并返回准备，本局不计完成。',
+                    tone: 'danger',
+                    confirmText: '中止本局',
+                    onConfirm: run,
+                  }),
+              }}
             >
               中止本局
             </Button>

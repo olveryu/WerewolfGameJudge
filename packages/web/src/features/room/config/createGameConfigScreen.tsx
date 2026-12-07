@@ -11,10 +11,12 @@ import type { ComponentType } from 'react';
 import { useParams } from 'react-router';
 
 import { Button } from '@/components/Button';
+import { DraftFieldset } from '@/components/DraftFieldset';
 import { GameSettingsSection, GameSettingsSummary } from '@/components/GameSettings';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import { PanelDialog } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { confirmAction } from '@/features/room/confirm';
 import { roomPath } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomLink } from '@/platform/realtime/types';
 import { TESTIDS } from '@/testids';
@@ -87,8 +89,14 @@ function createGameConfigScreen<
       ...(dialog === undefined ? {} : { onLeaveEdit: dialog.onClose }),
     });
     const summaryText = summary(state.config);
+    const keys = useKeyGroup('房间设置');
+    const submitKey: SubmitKey = {
+      key: 'submit',
+      label: state.isEditMode ? '保存设置' : '创建房间',
+      action: state.submit,
+    };
     const form = (
-      <>
+      <DraftFieldset legend="房间设置">
         <GameConfigForm
           gameType={gameType}
           schema={definition.schema}
@@ -105,7 +113,7 @@ function createGameConfigScreen<
             <Extra config={state.config} />
           </GameSettingsSection>
         )}
-      </>
+      </DraftFieldset>
     );
     const submit = (
       <>
@@ -116,9 +124,8 @@ function createGameConfigScreen<
         <Button
           size="lg"
           fullWidth
+          submit={submitKey}
           disabled={!state.canSubmit}
-          loading={state.isSubmitting}
-          onClick={state.submit}
           data-testid={TESTIDS.gameConfigSubmit(gameType)}
         >
           {state.isEditMode ? '保存设置' : '创建房间'}
@@ -126,53 +133,54 @@ function createGameConfigScreen<
       </>
     );
     if (dialog !== undefined) {
-      const requestClose = () => {
-        if (state.isSubmitting) return;
-        if (state.isDirty)
-          confirmAction({
-            label: '放弃修改？',
-            body: '还没有保存此次修改。',
-            onConfirm: dialog.onClose,
-          });
-        else dialog.onClose();
-      };
       return (
-        <PanelDialog
-          open={dialog.open}
-          title="房间设置"
-          onClose={requestClose}
-          onExitComplete={dialog.onExitComplete}
-          dismissOnEscape
-          footer={submit}
-        >
-          <div className="game-config-dialog-tools">
-            <ConfigResetButton
-              onClick={state.reset}
-              disabled={!state.isEditAvailable || state.isSubmitting}
-              data-testid={TESTIDS.gameConfigReset(gameType)}
-            />
-          </div>
-          {form}
-        </PanelDialog>
+        <KeyGroupProvider group={keys}>
+          <PanelDialog
+            open={dialog.open}
+            title="房间设置"
+            height="full"
+            unsavedChanges={{ isDirty: state.isDirty, isSubmitting: keys.holds('any') }}
+            onClose={dialog.onClose}
+            onExitComplete={dialog.onExitComplete}
+            footer={submit}
+          >
+            <div className="game-config-dialog-tools">
+              {/* Resetting edits the draft: it freezes with the draft's fields while the save runs. */}
+              <DraftFieldset legend="重置房间设置">
+                <ConfigResetButton
+                  onClick={state.reset}
+                  disabled={!state.isEditAvailable}
+                  data-testid={TESTIDS.gameConfigReset(gameType)}
+                />
+              </DraftFieldset>
+            </div>
+            {form}
+          </PanelDialog>
+        </KeyGroupProvider>
       );
     }
     return (
-      <div className="game-config-page" data-testid={TESTIDS.configScreenRoot}>
-        <ScreenHeader
-          title={`${displayName}设置`}
-          parentPath={params.mode === 'create' ? '/games' : roomPath(params.roomCode)}
-          backTestId={TESTIDS.configBackButton}
-        >
-          <ConfigResetButton
-            onClick={state.reset}
-            data-testid={TESTIDS.gameConfigReset(gameType)}
-          />
-        </ScreenHeader>
-        <main className="game-config-body" data-testid={TESTIDS.gameConfigScreenRoot(gameType)}>
-          {form}
-        </main>
-        <footer className="game-config-footer">{submit}</footer>
-      </div>
+      <KeyGroupProvider group={keys}>
+        <div className="game-config-page" data-testid={TESTIDS.configScreenRoot}>
+          <ScreenHeader
+            title={`${displayName}设置`}
+            parentPath={params.mode === 'create' ? '/games' : roomPath(params.roomCode)}
+            backTestId={TESTIDS.configBackButton}
+          >
+            <DraftFieldset legend="重置房间设置">
+              <ConfigResetButton
+                onClick={state.reset}
+                disabled={false}
+                data-testid={TESTIDS.gameConfigReset(gameType)}
+              />
+            </DraftFieldset>
+          </ScreenHeader>
+          <main className="game-config-body" data-testid={TESTIDS.gameConfigScreenRoot(gameType)}>
+            {form}
+          </main>
+          <footer className="game-config-footer">{submit}</footer>
+        </div>
+      </KeyGroupProvider>
     );
   }
   GameConfigPage.displayName = `${displayName}ConfigPage`;

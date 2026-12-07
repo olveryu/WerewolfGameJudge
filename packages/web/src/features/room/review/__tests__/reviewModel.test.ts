@@ -103,12 +103,12 @@ describe('review entry builders', () => {
       slot: reviewSlot('本局复盘'),
       testID: TESTIDS.roomReviewOpenButton,
       opensDialog: true,
-      state: { kind: 'ready', onPress },
+      press: { kind: 'open', onPress },
     });
     expect(
       buildReviewBottomButton({ isEnabled: false, disabledReason: '房主尚未向你开放复盘' }),
     ).toMatchObject({
-      state: { kind: 'blocked', reason: '房主尚未向你开放复盘' },
+      press: { kind: 'blocked', reason: '房主尚未向你开放复盘' },
     });
   });
 

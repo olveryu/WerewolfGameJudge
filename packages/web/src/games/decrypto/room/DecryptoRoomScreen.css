@@ -340,7 +340,7 @@
   color: var(--color-text-muted);
 }
 
-:disabled > :is(.decrypto-key, .decrypto-cell) {
+:is(:disabled, [aria-busy='true'][aria-disabled='true']) > :is(.decrypto-key, .decrypto-cell) {
   opacity: var(--opacity-disabled);
 }
 

@@ -1,11 +1,17 @@
 /**
  * AvalonIdentityReveal: the effective seat's own card through Avalon's real adapter — the role
- * name plate, the faction row in place of a repeated 「身份」 row, nothing without a role, and the
- * busy key while the view is recorded or another room command is in flight.
+ * name plate, the faction row in place of a repeated 「身份」 row, nothing without a role, and
+ * 「知道了」 drawn from the room's group: busy while it records the view, held while another
+ * room command runs.
  */
 import { render, screen, within } from '@testing-library/react';
 
-import type { RoleViewing } from '@/features/room/controllers/useRoleViewing';
+import {
+  ROLE_VIEWED_ACTION_KEY,
+  type RoleViewing,
+} from '@/features/room/controllers/useRoleViewing';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
+import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { TESTIDS } from '@/testids';
 
 import { AvalonIdentityReveal } from '../components/AvalonIdentityReveal';
@@ -13,11 +19,11 @@ import { AvalonIdentityReveal } from '../components/AvalonIdentityReveal';
 function viewing(overrides: Partial<RoleViewing> = {}): RoleViewing {
   return {
     isOpen: true,
-    isPending: false,
     entrance: 'review',
-    isConfirmationDisabled: false,
+    acknowledgeKey: {
+      submit: commandSubmitKey(ROLE_VIEWED_ACTION_KEY, '查看身份', async () => true),
+    },
     open: vi.fn(),
-    close: vi.fn(),
     ...overrides,
   };
 }
@@ -28,7 +34,9 @@ function confirmKey(): HTMLElement {
 
 describe('AvalonIdentityReveal', () => {
   it("shows the seat's role with its faction in the left column", () => {
-    render(<AvalonIdentityReveal viewing={viewing()} roleId="merlin" seat={0} />);
+    render(<AvalonIdentityReveal viewing={viewing()} roleId="merlin" seat={0} />, {
+      wrapper: keyGroupWrapper(),
+    });
 
     expect(screen.getByTestId(TESTIDS.roleCardModal)).toBeInTheDocument();
     expect(screen.getByTestId(TESTIDS.roleCardName)).toHaveTextContent('梅林');
@@ -39,17 +47,28 @@ describe('AvalonIdentityReveal', () => {
   });
 
   it('renders nothing without a role (no card, no dialog)', () => {
-    render(<AvalonIdentityReveal viewing={viewing()} roleId={null} seat={0} />);
+    render(<AvalonIdentityReveal viewing={viewing()} roleId={null} seat={0} />, {
+      wrapper: keyGroupWrapper(),
+    });
 
     expect(screen.queryByTestId(TESTIDS.roleCardModal)).toBeNull();
   });
 
-  it.each([
-    ['the view is being recorded', { isPending: true }],
-    ['another room command is in flight', { isConfirmationDisabled: true }],
-  ] as const)('shows the busy key while %s', (_, overrides) => {
-    render(<AvalonIdentityReveal viewing={viewing(overrides)} roleId="merlin" seat={0} />);
+  it('draws 知道了 busy while it records the view', () => {
+    render(<AvalonIdentityReveal viewing={viewing()} roleId="merlin" seat={0} />, {
+      wrapper: keyGroupWrapper({ inFlight: true, pendingKey: ROLE_VIEWED_ACTION_KEY }),
+    });
 
     expect(confirmKey()).toHaveAttribute('aria-busy', 'true');
+    expect(confirmKey()).toBeEnabled();
+  });
+
+  it('holds 知道了 while another room command runs', () => {
+    render(<AvalonIdentityReveal viewing={viewing()} roleId="merlin" seat={0} />, {
+      wrapper: keyGroupWrapper({ inFlight: true, pendingKey: 'other-command' }),
+    });
+
+    expect(confirmKey()).not.toHaveAttribute('aria-busy');
+    expect(confirmKey()).toBeDisabled();
   });
 });

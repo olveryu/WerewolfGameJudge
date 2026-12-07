@@ -103,9 +103,11 @@ describe('Werewolf room configuration', () => {
     await pressRoomMenuRow(view, '我来建议');
     const editor = within(await view.findByRole('dialog', { name: '我来建议' }));
     await click(editor.getByRole('button', { name: /选择板子/ }));
-    const picker = within(await view.findByRole('dialog', { name: '选择板子' }));
+    // The picker is a step pushed inside the same sheet; its back key returns to the draft.
+    const picker = within(await view.findByRole('region', { name: '选择板子' }));
     expect(picker.getByRole('button', { name: '搜索' })).toBeVisible();
-    await click(picker.getByRole('button', { name: '关闭详情' }));
+    await click(picker.getByRole('button', { name: '返回' }));
+    await waitFor(() => expect(view.queryByRole('region', { name: '选择板子' })).toBeNull());
     await click(editor.getByRole('button', { name: '清空角色' }));
     expect(editor.getByText('已选 0 人')).toBeVisible();
     act(() =>

@@ -4,6 +4,7 @@
  * share controls. It owns no export state — the controls arrive resolved.
  */
 import { Button } from '@/components/Button';
+import type { SubmitKey } from '@/components/keyPress';
 import { PanelDialog } from '@/components/PanelDialog';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import {
@@ -23,15 +24,21 @@ export type RoomReviewShareControls =
   | { readonly kind: 'denied'; readonly reason: string }
   /** A drawing failed; the export waits for the reader's retry. */
   | { readonly kind: 'blocked'; readonly reason: string }
-  /** Pages are captured in the background, or the platform share sheet is up. */
-  | { readonly kind: 'busy'; readonly status: string }
-  /** A share run waits on capture or upload; the reader may stop waiting. */
-  | { readonly kind: 'running'; readonly status: string; readonly onCancel: () => void }
+  /**
+   * The share keys (a key group: busy while their own share runs, held while the other runs or
+   * the pages are captured in the background). They stay mounted through a share, so focus stays.
+   */
   | {
-      readonly kind: 'ready';
-      readonly onShareAll: () => void;
+      readonly kind: 'available';
+      readonly shareAllKey: SubmitKey;
       /** Shares only the current page; null on a single-page document. */
-      readonly onSharePage: (() => void) | null;
+      readonly sharePageKey: SubmitKey | null;
+      /** The background capture's progress, drawn on the held share key; null when not capturing. */
+      readonly preparing: string | null;
+      /** The running share's progress (capture, upload, the platform sheet); null when none runs. */
+      readonly status: string | null;
+      /** Stops waiting on a share run that waits on capture or upload; null otherwise. */
+      readonly onCancel: (() => void) | null;
     };
 
 const REVIEW_SHARE_LABEL = '保存／分享图片';
@@ -59,39 +66,40 @@ function ShareControls({
           <DisabledReasonCaption reason={controls.reason} />
         </div>
       );
-    case 'busy':
+    case 'available':
       return (
-        <Button disabled fullWidth data-testid={TESTIDS.roomReviewShareButton}>
-          {controls.status}
-        </Button>
-      );
-    case 'running':
-      return (
-        <div className="review-share-run">
-          <p className="review-share-status" role="status">
-            {controls.status}
-          </p>
-          <Button variant="ghost" size="sm" onClick={controls.onCancel}>
-            取消
-          </Button>
-        </div>
-      );
-    case 'ready':
-      return (
-        <div className="review-share-ready">
-          {controls.onSharePage !== null && (
-            <Button
-              variant="secondary"
-              onClick={controls.onSharePage}
-              data-testid={TESTIDS.roomReviewSharePageButton}
-            >
-              仅分享本页
-            </Button>
+        <div className="review-share">
+          {controls.status !== null && (
+            <div className="review-share-run">
+              <p className="review-share-status" role="status">
+                {controls.status}
+              </p>
+              {controls.onCancel !== null && (
+                <Button variant="ghost" size="sm" onClick={controls.onCancel}>
+                  取消
+                </Button>
+              )}
+            </div>
           )}
-          <Button onClick={controls.onShareAll} data-testid={TESTIDS.roomReviewShareButton}>
-            <IconShareOutline aria-hidden />
-            {label}
-          </Button>
+          <div className="review-share-ready">
+            {controls.sharePageKey !== null && (
+              <Button
+                variant="secondary"
+                submit={controls.sharePageKey}
+                data-testid={TESTIDS.roomReviewSharePageButton}
+              >
+                仅分享本页
+              </Button>
+            )}
+            <Button submit={controls.shareAllKey} data-testid={TESTIDS.roomReviewShareButton}>
+              {controls.preparing ?? (
+                <>
+                  <IconShareOutline aria-hidden />
+                  {label}
+                </>
+              )}
+            </Button>
+          </div>
         </div>
       );
   }
@@ -124,6 +132,8 @@ export function RoomReviewDialog({
   }
   return (
     <PanelDialog
+      height="expandable"
+      unsavedChanges={null}
       open={shown.open}
       onExitComplete={shown.onExitComplete}
       title={REVIEW_TITLE}

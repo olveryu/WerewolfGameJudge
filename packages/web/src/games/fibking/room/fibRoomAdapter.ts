@@ -22,9 +22,9 @@ import {
   allViewedConfirmBody,
   buildAssignRolesAction,
   buildClearSeatsAction,
+  buildCommandHostAction,
   buildFillBotsAction,
   buildMarkBotsViewedAction,
-  buildPendingAwareHostAction,
   buildResetToLobbyAction,
   buildRoomConfigAction,
   buildStartGameAction,
@@ -89,8 +89,8 @@ interface FibCapabilitiesInput {
   readonly requestMoveSeat: (seat: number) => void;
   readonly leaveSeat: () => void;
   readonly kickSeat: (seat: number) => void;
-  readonly clearSeats: () => void;
-  readonly fillBots: () => void;
+  readonly clearSeats: (actionKey: string) => Promise<unknown>;
+  readonly fillBots: (actionKey: string) => Promise<unknown>;
   readonly configureGame: () => void;
   readonly openProfile: (target: RoomProfileTarget) => void;
   readonly takeOverBots: RoomCapability<readonly [seat: number]>;
@@ -189,17 +189,16 @@ export function createFibSeatDataSource(input: FibSeatSourceInput): RoomSeatData
 
 interface FibHostManagementInput {
   readonly state: FibState;
-  readonly isCommandSubmitting: boolean;
   readonly capabilities: Pick<
     RoomCapabilities,
     'canConfigureGame' | 'canClearSeats' | 'canFillBots' | 'canShareRoom'
   >;
-  readonly startRound: () => void;
-  readonly markAllBotsViewed: () => void;
-  readonly beginRound: () => void;
-  readonly revealRound: () => void;
-  readonly redrawRound: () => void;
-  readonly restartGame: () => void | Promise<void>;
+  readonly startRound: (actionKey: string) => Promise<unknown>;
+  readonly markAllBotsViewed: (actionKey: string) => Promise<unknown>;
+  readonly beginRound: (actionKey: string) => Promise<unknown>;
+  readonly revealRound: (actionKey: string) => Promise<unknown>;
+  readonly redrawRound: (actionKey: string) => Promise<unknown>;
+  readonly restartGame: (actionKey: string) => Promise<unknown>;
 }
 
 function buildFibRestartAction(input: FibHostManagementInput): RoomHostAction {
@@ -214,9 +213,7 @@ function buildFibRestartAction(input: FibHostManagementInput): RoomHostAction {
       tone: 'danger',
       confirmLabel: '重新开始',
     },
-    onPress: input.restartGame,
-    isEnabled: !input.isCommandSubmitting,
-    isLoading: input.isCommandSubmitting || undefined,
+    submit: input.restartGame,
   });
 }
 
@@ -233,7 +230,6 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
       const progress = projectViewingProgress(participants, round.viewedSeats);
       const beginGate = createViewingBeginGate({
         ...progress,
-        submitting: input.isCommandSubmitting,
         notViewedCopy: viewedProgressReason(progress.viewedCount, progress.totalSeats, '身份'),
       });
       const actions: RoomHostAction[] = [
@@ -242,9 +238,8 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
             title: HOST_FLOW_CONFIRM.startTitle,
             body: allViewedConfirmBody('身份', '将开始本轮描述'),
           },
-          onPress: input.beginRound,
+          submit: input.beginRound,
           isEnabled: beginGate.isEnabled,
-          isLoading: input.isCommandSubmitting || undefined,
           disabledReason: beginGate.disabledReason,
         }),
       ];
@@ -255,9 +250,7 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
         actions.push(
           buildMarkBotsViewedAction({
             viewedNoun: '身份',
-            onPress: input.markAllBotsViewed,
-            isEnabled: !input.isCommandSubmitting,
-            isLoading: input.isCommandSubmitting,
+            submit: input.markAllBotsViewed,
           }),
         );
       }
@@ -270,12 +263,12 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
             title: HOST_FLOW_CONFIRM.assignTitle,
             body: '将为每位玩家分配身份并准备本轮词语',
           },
-          onPress: input.startRound,
-          isEnabled: !input.isCommandSubmitting && isFibRoomFull(input.state),
-          isLoading: input.isCommandSubmitting || undefined,
-          disabledReason: input.isCommandSubmitting
-            ? null
-            : seatShortageReason(input.state.numberOfPlayers, getFibOccupiedSeatCount(input.state)),
+          submit: input.startRound,
+          isEnabled: isFibRoomFull(input.state),
+          disabledReason: seatShortageReason(
+            input.state.numberOfPlayers,
+            getFibOccupiedSeatCount(input.state),
+          ),
         }),
       ];
     }
@@ -283,7 +276,7 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
       return [];
     case 'preparationFailed':
       return [
-        buildPendingAwareHostAction(
+        buildCommandHostAction(
           {
             key: 'retry-preparation',
             label: '重新准备',
@@ -291,14 +284,13 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
             category: 'host',
             testID: TESTIDS.fibRetryPreparationButton,
           },
-          input.isCommandSubmitting,
           input.startRound,
         ),
         buildFibRestartAction(input),
       ];
     case 'ongoing':
       return [
-        buildPendingAwareHostAction(
+        buildCommandHostAction(
           {
             key: 'reveal-round',
             label: '公布答案',
@@ -310,10 +302,9 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
               body: '公布后本轮结束，所有玩家都能看到真实释义和身份。',
             },
           },
-          input.isCommandSubmitting,
           input.revealRound,
         ),
-        buildPendingAwareHostAction(
+        buildCommandHostAction(
           {
             key: 'redraw-round',
             label: '重新抽词',
@@ -325,7 +316,6 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
               body: '当前词语和身份将作废，并重新抽取词语、分配身份。已出现的词语不会再次抽到。',
             },
           },
-          input.isCommandSubmitting,
           input.redrawRound,
         ),
       ];
@@ -344,18 +334,10 @@ function createFibRoomManagementActions(input: FibHostManagementInput): RoomHost
     );
   }
   if (input.capabilities.canFillBots.isAllowed) {
-    actions.push(
-      buildFillBotsAction({
-        onPress: input.capabilities.canFillBots.execute,
-      }),
-    );
+    actions.push(buildFillBotsAction({ submit: input.capabilities.canFillBots.execute }));
   }
   if (input.capabilities.canClearSeats.isAllowed) {
-    actions.push(
-      buildClearSeatsAction({
-        onPress: input.capabilities.canClearSeats.execute,
-      }),
-    );
+    actions.push(buildClearSeatsAction({ submit: input.capabilities.canClearSeats.execute }));
   }
   return actions;
 }
@@ -433,7 +415,6 @@ interface FibBottomActionsInput {
   readonly isHost: boolean;
   /** The effective seat (own or taken-over bot); null for a spectator. */
   readonly viewerSeat: number | null;
-  readonly isSubmitting: boolean;
   readonly openIdentity: () => void;
   /** The review （本局复盘） entry; null until the round ended. */
   readonly review: RoomReviewEntry | null;
@@ -469,7 +450,6 @@ export function createFibPlayerActions(input: FibBottomActionsInput): RoomPlayer
       if (viewIdentityAction !== null) {
         primary.push(
           buildViewIdentityButton(viewIdentityAction, {
-            isSubmitting: input.isSubmitting,
             key: 'view-identity',
             audience: 'anyone',
             testID: TESTIDS.roomViewIdentityButton,
@@ -494,7 +474,6 @@ export function createFibPlayerActions(input: FibBottomActionsInput): RoomPlayer
         buildViewIdentityButton(
           { label: '查看结果', onPress: input.openIdentity, asksFirst: input.viewerSeat !== null },
           {
-            isSubmitting: input.isSubmitting,
             key: 'view-result',
             audience: 'anyone',
             testID: TESTIDS.fibViewResultButton,

@@ -23,6 +23,7 @@ import {
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
 import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
+import { testKeyGroup } from '@/test-utils/keyGroup';
 import { viewerFor } from '@/test-utils/roomViewer';
 
 import { storyRelayReview } from '../../review/storyRelayReview';
@@ -226,12 +227,11 @@ function bottomMessage(state: StoryRelayState, audience: RoomViewerAudience): st
       ? null
       : { isEnabled: true, onPress: vi.fn() };
   const model = createStoryRelayRoomShellModel({
+    commands: testKeyGroup(),
     roomCode: '1234',
-    isSubmitting: false,
-    pendingActionKey: null,
     viewer,
     capabilities: capabilities(),
-    onBack: vi.fn(),
+    onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
     onTitleLongPress: vi.fn(),
     user: { id: viewer.userId, avatarUrl: null },

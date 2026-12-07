@@ -1,19 +1,23 @@
 /**
  * useRoleViewing — the identity-viewing protocol every game runs.
  *
- * The player explicitly chooses whether to reveal the card. First views are
- * recorded only after the player acknowledges the revealed identity. A seat
- * or deal change closes the card and invalidates pending callbacks.
+ * The player explicitly chooses whether to reveal the card. A first view is recorded only after
+ * the player acknowledges the revealed identity: 「知道了」 is then a room submit key (its look
+ * comes from the room's group like every other room key), and the card closes once the record is
+ * committed. A seat or deal change closes the card; a record confirmed after such a change leaves
+ * the newer card alone.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { toast } from '@/components/AppToaster';
-import { log } from '@/utils/logger';
+import type { KeySpec } from '@/components/keyPress';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 
 import type { RevealEntrance } from '../components/identityReveal/IdentityRevealDialog';
 
-const roleViewingLog = log.extend('RoleViewing');
+/** The action key 「知道了」 records a view under: busy on itself, held on the room's other keys. */
+export const ROLE_VIEWED_ACTION_KEY = 'role.viewed';
 
 export interface RoleViewingOptions {
   /** The seat whose identity is viewed (own or controlled bot seat); null while unseated. */
@@ -25,103 +29,70 @@ export interface RoleViewingOptions {
   readonly identityKey: string | number | null;
   /** Whether the server already records a view for the effective seat. */
   readonly hasViewed: boolean;
-  /** Shared command lock; acknowledgement must wait for any active room operation. */
-  readonly isSubmitting: boolean;
   /**
-   * Submit `role.viewed` for the effective seat; resolves true only on a
-   * committed success. Failures are presented by the submission itself
-   * (`useReadyRoomSession.submit`). A concurrent command can still win the
-   * race after the confirmation is enabled, so the single-flight rejection
-   * is handled here and leaves the card available for retry.
+   * Submits `role.viewed` for the effective seat through the room's submission under `actionKey`
+   * (`useReadyRoomSession` `submit`); resolves true only on a committed success. The submission
+   * presents its own failure, and the card stays for a retry.
    */
-  readonly submitViewed: () => Promise<boolean>;
+  readonly submitViewed: (actionKey: string) => Promise<boolean>;
 }
 
 export interface RoleViewing {
   readonly isOpen: boolean;
-  /** True between submit and server confirmation. */
-  readonly isPending: boolean;
   /**
    * Frozen at open: `first` plays the reveal, `review` shows the card at rest. It keeps its value
    * after the card closes, so the closing reveal still knows which entrance it is leaving.
    */
   readonly entrance: RevealEntrance;
-  /** Disable acknowledgement while another room command owns the single-flight lock. */
-  readonly isConfirmationDisabled: boolean;
+  /**
+   * 「知道了」: before the view is on record, the room submit key that records it (the card closes
+   * on its committed success); once on record, an open key that closes the card.
+   */
+  readonly acknowledgeKey: KeySpec;
   readonly open: () => void;
-  readonly close: () => void;
 }
 
-/**
- * View state of one scope (effective seat + deal); `run` identifies the in-flight open. `entrance`
- * is the last open's, kept across a close and a scope change until the next open.
- */
+/** View state of one scope (effective seat + deal); `entrance` is kept across a close. */
 interface ViewState {
   readonly scopeKey: string;
-  readonly run: number;
   readonly isOpen: boolean;
   readonly entrance: RevealEntrance;
-  readonly isPending: boolean;
 }
 
 export function useRoleViewing({
   effectiveSeat,
   identityKey,
   hasViewed,
-  isSubmitting,
   submitViewed,
 }: RoleViewingOptions): RoleViewing {
   const scopeKey = `${effectiveSeat ?? '-'}/${identityKey ?? '-'}`;
-  const [view, setView] = useState<ViewState>({
-    scopeKey,
-    run: 0,
-    isOpen: false,
-    entrance: 'review',
-    isPending: false,
-  });
-  // A new scope closes the card and abandons an in-flight open (adjusting state on a prop change).
+  const [view, setView] = useState<ViewState>({ scopeKey, isOpen: false, entrance: 'review' });
+  // A new scope closes the card (adjusting state on a prop change).
   if (view.scopeKey !== scopeKey) {
-    setView({ ...view, scopeKey, run: view.run + 1, isOpen: false, isPending: false });
+    setView({ ...view, scopeKey, isOpen: false });
   }
-  const current = view.scopeKey === scopeKey ? view : null;
-  const isOpen = current?.isOpen ?? false;
-  const isPending = current?.isPending ?? false;
+  const isOpen = view.scopeKey === scopeKey && view.isOpen;
 
   const latestScope = useRef(scopeKey);
   useEffect(() => {
     latestScope.current = scopeKey;
   }, [scopeKey]);
 
-  const close = useCallback(() => {
-    if (!isOpen || isPending || isSubmitting) return;
-    if (hasViewed) {
-      setView((previous) => ({ ...previous, run: previous.run + 1, isOpen: false }));
-      return;
-    }
-    const run = view.run + 1;
-    setView((previous) => ({ ...previous, run, isPending: true }));
-    void submitViewed().then(
-      (confirmed) => {
-        setView((previous) =>
-          previous.scopeKey !== scopeKey || previous.run !== run
-            ? previous
-            : { ...previous, isOpen: previous.isOpen && !confirmed, isPending: false },
-        );
-      },
-      (error: unknown) => {
-        roleViewingLog.warn('identity acknowledgement blocked by an active room command', {
-          error,
-          scopeKey,
-        });
-        toast.error('有操作正在处理中，请稍后确认身份。');
-        setView((previous) =>
-          previous.scopeKey !== scopeKey || previous.run !== run
-            ? previous
-            : { ...previous, isPending: false },
-        );
-      },
+  // Closes the card of `scope` only: a record confirmed after the seat or deal changed finds a
+  // newer scope in state and leaves that card open (the updater decides, against current state).
+  const closeScope = useCallback((scope: string) => {
+    setView((previous) =>
+      previous.scopeKey === scope ? { ...previous, isOpen: false } : previous,
     );
-  }, [hasViewed, isOpen, isPending, isSubmitting, scopeKey, submitViewed, view.run]);
+  }, []);
+
+  const acknowledgeKey: KeySpec = hasViewed
+    ? { onClick: () => closeScope(scopeKey) }
+    : {
+        submit: commandSubmitKey(ROLE_VIEWED_ACTION_KEY, '查看身份', async (actionKey) => {
+          if (await submitViewed(actionKey)) closeScope(scopeKey);
+        }),
+      };
 
   const open = useCallback(() => {
     if (effectiveSeat === null) {
@@ -130,9 +101,8 @@ export function useRoleViewing({
     if (identityKey === null) {
       throw new Error('[FAIL-FAST] Role viewing opened without a viewable identity');
     }
-    // A second tap while the card is open or the confirmation is in flight
-    // is the same request already being served; it is not an error.
-    if (isOpen || isPending || isSubmitting) return;
+    // A second tap while the card is open is the same request already being served.
+    if (isOpen) return;
     // The view-identity action declared its question and the viewer agreed; an identity that
     // changed while the question was open is not the one they agreed to see.
     if (latestScope.current !== scopeKey) {
@@ -144,14 +114,7 @@ export function useRoleViewing({
       isOpen: true,
       entrance: hasViewed ? 'review' : 'first',
     }));
-  }, [effectiveSeat, hasViewed, identityKey, isOpen, isPending, isSubmitting, scopeKey]);
+  }, [effectiveSeat, hasViewed, identityKey, isOpen, scopeKey]);
 
-  return {
-    isOpen,
-    isPending,
-    entrance: view.entrance,
-    isConfirmationDisabled: isSubmitting || isPending,
-    open,
-    close,
-  };
+  return { isOpen, entrance: view.entrance, acknowledgeKey, open };
 }

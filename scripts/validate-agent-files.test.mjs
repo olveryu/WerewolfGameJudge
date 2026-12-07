@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -17,7 +17,7 @@ const VALIDATOR_PATH = fileURLToPath(new URL('./validate-agent-files.mjs', impor
 
 async function makeTree(t, files) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'validate-agent-files-'));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(root, { recursive: true, force: true }));
   for (const [rel, content] of Object.entries(files)) {
     const target = path.join(root, rel);
     await mkdir(path.dirname(target), { recursive: true });

@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Suspense, useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams, useRouteError } from 'react-router';
 
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { PanelDialog } from '@/components/PanelDialog';
 import { useOverlayContent } from '@/components/useOverlayContent';
@@ -78,7 +79,8 @@ function GameRoom({ room }: { readonly room: RoomRecord }) {
         onClose={() => setIsMusicSettingsOpen(false)}
         footer={null}
         isContentFlush
-        dismissOnEscape
+        height="fit"
+        unsavedChanges={null}
       >
         <MusicSettingsContent />
       </PanelDialog>
@@ -88,7 +90,8 @@ function GameRoom({ room }: { readonly room: RoomRecord }) {
         onClose={() => setIsUserSettingsOpen(false)}
         footer={null}
         isContentFlush
-        dismissOnEscape
+        height="full"
+        unsavedChanges={null}
       >
         <SettingsContent />
       </PanelDialog>
@@ -113,6 +116,7 @@ function RoomMetadataResolver({ roomCode, userId }: { roomCode: string; userId: 
     gcTime: 0,
   });
   const goHome = () => exitRoomFlow(navigate);
+  const keys = useKeyGroup('房间加载');
 
   if (query.isPending) return <LoadingScreen message="正在查找房间" />;
   if (query.isError) {
@@ -120,7 +124,17 @@ function RoomMetadataResolver({ roomCode, userId }: { roomCode: string; userId: 
       query.error instanceof UnsupportedRoomGameTypeError
         ? '暂不支持该游戏类型'
         : '房间加载失败，请重试';
-    return <LoadingScreen error={message} onRetry={() => void query.refetch()} onBack={goHome} />;
+    return (
+      <KeyGroupProvider group={keys}>
+        <LoadingScreen
+          error={message}
+          retryKey={{
+            submit: { key: 'retry', label: '重试加载房间', action: () => query.refetch() },
+          }}
+          onBack={goHome}
+        />
+      </KeyGroupProvider>
+    );
   }
   if (query.data === null) return <LoadingScreen error="房间不存在" onBack={goHome} />;
   return (

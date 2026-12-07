@@ -4,7 +4,9 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { useState } from 'react';
 
 import { DecisionDialog } from '@/components/DecisionDialog';
+import { DraftFieldset } from '@/components/DraftFieldset';
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
+import type { SubmitKey } from '@/components/keyPress';
 import { PickerSheet } from '@/components/PickerSheet';
 import IconCheckmark from '~icons/ion/checkmark';
 
@@ -90,7 +92,6 @@ interface RoomPlayerPickProps {
   readonly mode: RoomPlayerPickMode;
   readonly initialSelection: readonly number[];
   readonly players: readonly RoomPlayerPickOption[];
-  readonly isSubmitting: boolean;
   /** Confirm key copy; a function receives the current selection size. */
   readonly confirmLabel: string | ((picked: number) => string);
   readonly cancelLabel?: string;
@@ -98,7 +99,11 @@ interface RoomPlayerPickProps {
   readonly intro?: ReactNode;
   /** One line of caller copy above the keys. */
   readonly footerNote?: string;
-  readonly onConfirm: (seats: readonly number[]) => void;
+  /**
+   * The confirm key for the picked seats: a room submit key (`commandSubmitKey`). While the room's
+   * work runs the rows freeze and the keys read the room's group (busy or held).
+   */
+  readonly confirmKey: (seats: readonly number[]) => SubmitKey;
   readonly onClose: () => void;
 }
 
@@ -115,13 +120,11 @@ function useRoomPlayerPick({
   mode,
   initialSelection,
   players,
-  isSubmitting,
   intro,
   rowTestId,
-}: Pick<
-  RoomPlayerPickProps,
-  'title' | 'mode' | 'initialSelection' | 'players' | 'isSubmitting' | 'intro'
-> & { readonly rowTestId: (seat: number) => string }) {
+}: Pick<RoomPlayerPickProps, 'title' | 'mode' | 'initialSelection' | 'players' | 'intro'> & {
+  readonly rowTestId: (seat: number) => string;
+}) {
   const [selection, setSelection] = useState<readonly number[]>(initialSelection);
   const [fullHint, setFullHint] = useState<string | null>(null);
   const toggle = (seat: number) => {
@@ -139,9 +142,7 @@ function useRoomPlayerPick({
   };
   const isRadio = mode.kind === 'single';
   const enabledSeats = isRadio
-    ? players
-        .filter((player) => !isSubmitting && player.disabledReason === null)
-        .map((player) => player.seat)
+    ? players.filter((player) => player.disabledReason === null).map((player) => player.seat)
     : [];
   /** The one Tab stop of a radio group: the checked seat, else the first enabled one. */
   const tabStopSeat = enabledSeats.find((seat) => selection.includes(seat)) ?? enabledSeats[0];
@@ -156,44 +157,43 @@ function useRoomPlayerPick({
   const list = (
     <>
       {intro}
-      <div
-        className="room-player-pick-list"
-        role={isRadio ? 'radiogroup' : 'group'}
-        aria-label={title}
-      >
-        {players.map((player) => {
-          const checked = selection.includes(player.seat);
-          return (
-            <button
-              key={player.seat}
-              type="button"
-              role={isRadio ? 'radio' : 'checkbox'}
-              aria-checked={checked}
-              className="room-player-pick-row"
-              disabled={isSubmitting || player.disabledReason !== null}
-              tabIndex={isRadio ? (player.seat === tabStopSeat ? 0 : -1) : undefined}
-              data-seat={player.seat}
-              data-testid={rowTestId(player.seat)}
-              onClick={() => toggle(player.seat)}
-              onKeyDown={isRadio ? (event) => onRadioKeyDown(event, player.seat) : undefined}
-            >
-              <span className="room-player-pick-checkbox" aria-hidden>
-                {checked && <IconCheckmark />}
-              </span>
-              <span className="room-player-pick-label">{player.label}</span>
-              {player.tag !== null && <span className="room-player-pick-tag">{player.tag}</span>}
-              {player.isPreselected && (
-                <span className="room-player-pick-tag" data-preselected>
-                  预选
+      {/* The rows are the draft the confirm key sends: frozen while the room's command runs. */}
+      <DraftFieldset legend={title} role={isRadio ? 'radiogroup' : undefined}>
+        <div className="room-player-pick-list">
+          {players.map((player) => {
+            const checked = selection.includes(player.seat);
+            return (
+              <button
+                key={player.seat}
+                type="button"
+                role={isRadio ? 'radio' : 'checkbox'}
+                aria-checked={checked}
+                className="room-player-pick-row"
+                disabled={player.disabledReason !== null}
+                tabIndex={isRadio ? (player.seat === tabStopSeat ? 0 : -1) : undefined}
+                data-seat={player.seat}
+                data-testid={rowTestId(player.seat)}
+                onClick={() => toggle(player.seat)}
+                onKeyDown={isRadio ? (event) => onRadioKeyDown(event, player.seat) : undefined}
+              >
+                <span className="room-player-pick-checkbox" aria-hidden>
+                  {checked && <IconCheckmark />}
                 </span>
-              )}
-              {player.disabledReason !== null && (
-                <span className="room-player-pick-tag">{player.disabledReason}</span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+                <span className="room-player-pick-label">{player.label}</span>
+                {player.tag !== null && <span className="room-player-pick-tag">{player.tag}</span>}
+                {player.isPreselected && (
+                  <span className="room-player-pick-tag" data-preselected>
+                    预选
+                  </span>
+                )}
+                {player.disabledReason !== null && (
+                  <span className="room-player-pick-tag">{player.disabledReason}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </DraftFieldset>
       {fullHint !== null && (
         <p className="room-player-pick-full" role="status">
           {fullHint}
@@ -243,8 +243,7 @@ export function RoomPlayerPickSheet({
       confirm={{
         label: resolveConfirmLabel(props.confirmLabel, selection.length),
         disabled: !canConfirm(props.mode, selection.length),
-        loading: props.isSubmitting,
-        onConfirm: () => props.onConfirm(selection),
+        press: { submit: props.confirmKey(selection) },
         secondary: { label: cancelLabel, onClick: props.onClose, testId: testIds.cancel },
         note: props.footerNote,
         testId: testIds.confirm,
@@ -288,7 +287,9 @@ export function RoomPlayerPickDialog({
   return (
     <DecisionDialog
       open={props.open}
-      onClose={props.isSubmitting ? null : props.onClose}
+      onClose={props.onClose}
+      // Leaving mid-submission would drop its outcome: no way out until the room's work settles.
+      heldBy="any"
       onExitComplete={props.onExitComplete}
       title={
         <span className="room-player-pick-dialog-title">
@@ -307,15 +308,13 @@ export function RoomPlayerPickDialog({
           note: props.footerNote,
           dismiss: {
             label: cancelLabel,
-            disabled: props.isSubmitting,
             onPress: props.onClose,
             'data-testid': testIds.cancel,
           },
           confirm: {
             label: resolveConfirmLabel(props.confirmLabel, selection.length),
-            loading: props.isSubmitting,
             disabled: !canConfirm(props.mode, selection.length),
-            onPress: () => props.onConfirm(selection),
+            submit: props.confirmKey(selection),
             'data-testid': testIds.confirm,
           },
         },

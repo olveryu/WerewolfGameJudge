@@ -12,11 +12,13 @@ import {
   type DrawGuessWordChoice,
 } from '@game-judge/game-engine/games/drawguess/public';
 
+import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
 import {
   createRoomSetupCapabilities,
   type RoomCapabilities,
 } from '@/features/room/model/RoomCapabilities';
 import { hostTaskAction } from '@/test-utils/hostTask';
+import { assertRoomKeyKind, pressRoomKey, roomKeyState } from '@/test-utils/keyGroup';
 
 import { createDrawGuessHostManagement } from '../drawGuessRoomAdapter';
 
@@ -125,11 +127,10 @@ function capabilities(
 
 const submit = vi.fn(async () => true);
 
-function build(state: DrawGuessState, isSetup: boolean, isSubmitting = false) {
+function build(state: DrawGuessState, isSetup: boolean) {
   return createDrawGuessHostManagement({
     state,
     capabilities: capabilities(isSetup),
-    isSubmitting,
     submit,
   });
 }
@@ -155,7 +156,7 @@ describe('createDrawGuessHostManagement', () => {
       key: 'start-game',
       label: '开始游戏',
       testID: 'start-game-button',
-      state: { kind: 'blocked', reason: '座位尚未坐满（还差 3 人）' },
+      press: { kind: 'blocked', reason: '座位尚未坐满（还差 3 人）' },
     });
   });
 
@@ -164,7 +165,7 @@ describe('createDrawGuessHostManagement', () => {
     game.seatHost();
     game.send({ type: 'room.seat.fillBots' });
     const start = build(game.state, true)?.actions[0];
-    expect(start).toMatchObject({ key: 'start-game', state: { kind: 'ready' } });
+    expect(start).toMatchObject({ key: 'start-game', press: { kind: 'submit' } });
   });
 
   it('derives the task body from the lobby start gate', () => {
@@ -173,14 +174,14 @@ describe('createDrawGuessHostManagement', () => {
     const blocked = hostTaskAction(build(game.state, true));
     expect(blocked).toMatchObject({ key: 'start-game', label: '开始游戏' });
     if (blocked === null) throw new Error('expected an action task body');
-    expect(blocked.state).toEqual({
+    expect(roomKeyState(blocked)).toEqual({
       kind: 'blocked',
       reason: '座位尚未坐满（还差 3 人）',
     });
 
     game.send({ type: 'room.seat.fillBots' });
     const ready = hostTaskAction(build(game.state, true));
-    if (ready?.state.kind !== 'ready') throw new Error('expected a ready action task body');
+    assertRoomKeyKind(ready, 'ready');
   });
 
   it.each(['wordSelect', 'drawing', 'roundEnd'] as const)(
@@ -195,7 +196,7 @@ describe('createDrawGuessHostManagement', () => {
       const model = build(game.state, false);
       expect(model.task).toBeNull();
       expect(model.actions).toMatchObject([
-        { key: 'restart', label: '重新开始', category: 'danger', state: { kind: 'ready' } },
+        { key: 'restart', label: '重新开始', category: 'danger', press: { kind: 'submit' } },
       ]);
     },
   );
@@ -205,14 +206,14 @@ describe('createDrawGuessHostManagement', () => {
     game.seatHost();
     game.fillAndStart();
     const action = build(game.state, false).actions[0]!;
-    if (action.state.kind !== 'ready') throw new Error('Expected enabled abort');
+    if (roomKeyState(action).kind !== 'ready') throw new Error('Expected enabled abort');
     expect(action.confirmation).toMatchObject({
       title: '重新开始？',
       tone: 'danger',
       confirmLabel: '重新开始',
     });
     expect(action.confirmation?.body).toContain('不结算战绩与奖励');
-    action.state.onPress();
+    pressRoomKey(action);
     expect(submit).toHaveBeenCalledWith(
       '重新开始',
       {
@@ -224,12 +225,25 @@ describe('createDrawGuessHostManagement', () => {
     );
   });
 
-  it('disables restart while another command is submitting', () => {
+  it('draws restart busy while its own command is in flight', () => {
     const game = session();
     game.seatHost();
     game.fillAndStart();
-    const action = build(game.state, false, true).actions[0]!;
-    expect(action.state).toEqual({ kind: 'busy' });
+    const action = build(game.state, false).actions[0]!;
+    expect(roomKeyState(action, { inFlight: true, pendingKey: 'restart' })).toEqual({
+      kind: 'busy',
+    });
+  });
+
+  it('holds restart while another room command is in flight', () => {
+    const game = session();
+    game.seatHost();
+    game.fillAndStart();
+    const action = build(game.state, false).actions[0]!;
+    expect(roomKeyState(action, { inFlight: true, pendingKey: 'clear-seats' })).toEqual({
+      kind: 'blocked',
+      reason: COMMAND_IN_FLIGHT_REASON,
+    });
   });
 
   it('offers a single secondary restart after the game ends; the review is a lookup', async () => {
@@ -238,7 +252,7 @@ describe('createDrawGuessHostManagement', () => {
     game.fillAndStart();
     game.playToEnd();
     expect(game.state.phase.kind).toBe('ended');
-    const model = build(game.state, false, false);
+    const model = build(game.state, false);
     expect(model.task).toEqual({
       kind: 'moves',
       moves: [{ actionKey: 'restart', standing: 'available' }],
@@ -249,12 +263,12 @@ describe('createDrawGuessHostManagement', () => {
     expect(actions.map((action) => action.testID)).toEqual(['restart-button']);
     expect(submit).not.toHaveBeenCalled();
     const restart = actions[0];
-    if (restart === undefined || restart.state.kind !== 'ready')
+    if (restart === undefined || roomKeyState(restart).kind !== 'ready')
       throw new Error('expected enabled restart');
     expect(restart.confirmation).toMatchObject({ title: '重新开始？', tone: 'danger' });
     expect(restart.confirmation?.body).toContain('已结算的战绩和奖励保留');
     expect(restart.confirmation?.body).toContain('可能无法查看复盘');
-    restart.state.onPress();
+    pressRoomKey(restart);
     expect(submit).toHaveBeenCalledWith(
       '重新开始',
       {

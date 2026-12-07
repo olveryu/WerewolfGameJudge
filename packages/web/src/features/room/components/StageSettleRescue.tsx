@@ -15,6 +15,7 @@
 import './StageSettleRescue.css';
 
 import { Button } from '@/components/Button';
+import type { SubmitKey } from '@/components/keyPress';
 import { TESTIDS } from '@/testids';
 import IconRefreshOutline from '~icons/ion/refresh-outline';
 
@@ -25,14 +26,13 @@ interface StageSettleRescueProps {
   readonly isOverdue: boolean;
   /** Only the host sees the retry button. */
   readonly isHost: boolean;
-  /** The room session's in-flight flag: the retry button shows busy while it is set. */
-  readonly isRetrying: boolean;
-  /** Submits the game's `<game>.phase.retrySettle` command. */
-  readonly onRetry: () => void;
+  /**
+   * The retry key, submitting the game's `<game>.phase.retrySettle` command through
+   * `commandSubmitKey`: busy while its own command runs, held while another one does.
+   */
+  readonly retryKey: SubmitKey;
   /** Per-game sentence shown once the countdown reaches zero. */
   readonly waitingLabel: string;
-  readonly retryLabel?: string;
-  readonly waitingForHostLabel?: string;
 }
 
 /** Renders the waiting sentence at zero and the host retry once the settle is overdue. */
@@ -40,11 +40,8 @@ export function StageSettleRescue({
   remainingSeconds,
   isOverdue,
   isHost,
-  isRetrying,
-  onRetry,
+  retryKey,
   waitingLabel,
-  retryLabel = '重新推进',
-  waitingForHostLabel = '等待房主处理',
 }: StageSettleRescueProps) {
   if (remainingSeconds === null || remainingSeconds > 0) return null;
   return (
@@ -55,15 +52,14 @@ export function StageSettleRescue({
           <Button
             variant="soft"
             size="sm"
-            loading={isRetrying}
-            onClick={onRetry}
+            submit={retryKey}
             data-testid={TESTIDS.stageSettleRescueRetryButton}
           >
             <IconRefreshOutline aria-hidden />
-            {retryLabel}
+            重新推进
           </Button>
         ) : (
-          <p className="stage-settle-rescue-hint">{waitingForHostLabel}</p>
+          <p className="stage-settle-rescue-hint">等待房主处理</p>
         ))}
     </div>
   );

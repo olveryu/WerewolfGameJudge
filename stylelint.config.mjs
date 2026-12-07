@@ -180,13 +180,13 @@ const KEYFRAME_SELECTOR = '/^\\s*(from|to|[\\d.]+%)(\\s*,\\s*(from|to|[\\d.]+%))
  */
 const SHARED_COMPONENT_CLASSES = {
   'packages/web/src/components/AlertDialog.css': ['alert-dialog[\\w-]*'],
-  'packages/web/src/components/AppDialog.css': ['app-dialog[\\w-]*'],
+  'packages/web/src/components/AppDialog.css': ['app-dialog[\\w-]*', 'app-drawer[\\w-]*'],
   'packages/web/src/components/AppToaster.css': ['app-toast[\\w-]*'],
   'packages/web/src/components/Badge.css': ['badge[\\w-]*'],
   'packages/web/src/components/BottomSheet.css': ['bottom-sheet[\\w-]*'],
   'packages/web/src/components/Button.css': ['button', 'icon-button'],
   'packages/web/src/components/DecisionDialog.css': ['decision-dialog[\\w-]*'],
-  'packages/web/src/components/PanelDialog.css': ['panel-dialog[\\w-]*'],
+  'packages/web/src/components/PanelDialog.css': ['panel-dialog[\\w-]*', 'panel-subpage[\\w-]*'],
   'packages/web/src/components/PickerSheet.css': ['picker-sheet[\\w-]*'],
   'packages/web/src/components/Chip.css': ['chip'],
   'packages/web/src/components/nameStyles/nameStyles.css': ['name-style'],
@@ -203,6 +203,7 @@ const SHARED_COMPONENT_CLASSES = {
   'packages/web/src/components/GameStatsPanel.css': ['game-stats[\\w-]*'],
   'packages/web/src/components/HeaderSurface.css': ['page-header-band', 'page-header-surface'],
   'packages/web/src/components/IndeterminateProgressBar.css': ['indeterminate-progress[\\w-]*'],
+  'packages/web/src/components/inlineScroller.css': ['inline-scroller'],
   'packages/web/src/components/LoadingScreen.css': ['loading-screen[\\w-]*'],
   'packages/web/src/components/MediaViewer.css': ['media-viewer[\\w-]*'],
   'packages/web/src/components/NumPad.css': ['numpad[\\w-]*'],
@@ -279,6 +280,34 @@ const AVATAR_SELECTOR = classSelector([
 /** A Stylelint property list entry: a plain name or a `/regex/` string. */
 const matchesProperty = (entry, property) =>
   entry.startsWith('/') ? new RegExp(entry.slice(1, -1)).test(property) : entry === property;
+
+/**
+ * A hidden scrollbar leaves no cue that a row scrolls, so only the shared sideways scroller
+ * (`inline-scroller`, inlineScroller.css) hides one: it fades the edges that have more content.
+ */
+const INLINE_SCROLLER_SHEET = 'packages/web/src/components/inlineScroller.css';
+/** Properties no stylesheet declares; an override lifts one by filtering this list. */
+const DISALLOWED_PROPERTIES = ['--avatar-corner-ratio', 'scrollbar-width'];
+const propertyDisallowedMessage = (property) =>
+  property === 'scrollbar-width'
+    ? 'Only inlineScroller.css sets scrollbar-width: a row that scrolls sideways takes the inline-scroller class (INLINE_SCROLLER_CLASS), which hides the scrollbar and fades the edges with more content.'
+    : 'config/avatarShape.ts publishes the avatar corner ratio.';
+/** `property-disallowed-list` with every disallowed property except `allowed`, one message. */
+const propertyDisallowedRule = (...allowed) => [
+  DISALLOWED_PROPERTIES.filter((property) => !allowed.includes(property)),
+  { message: propertyDisallowedMessage },
+];
+
+/**
+ * The sheet shell's own stylesheets: Ark's drawer (AppDialog), BottomSheet, PanelDialog and
+ * PickerSheet. DrawingToolbar.css is not one: it also lays out the drawing page.
+ */
+const SHEET_SHELL_SHEETS = [
+  'packages/web/src/components/AppDialog.css',
+  'packages/web/src/components/BottomSheet.css',
+  'packages/web/src/components/PanelDialog.css',
+  'packages/web/src/components/PickerSheet.css',
+];
 
 export default {
   ignoreFiles: ['**/dist/**'],
@@ -388,10 +417,7 @@ export default {
       },
     ],
     'selector-disallowed-list': sharedComponentRule([]),
-    'property-disallowed-list': [
-      ['--avatar-corner-ratio'],
-      { message: 'config/avatarShape.ts publishes the avatar corner ratio.' },
-    ],
+    'property-disallowed-list': propertyDisallowedRule(),
     'declaration-property-value-disallowed-list': valueReadRule(),
   },
   overrides: [
@@ -427,11 +453,28 @@ export default {
       rules: { 'selector-class-pattern': `^${prefix}(-[a-z0-9]+)*$` },
     })),
     {
+      // The shared sideways scroller hides its scrollbar here alone (INLINE_SCROLLER_SHEET).
+      files: [INLINE_SCROLLER_SHEET],
+      rules: { 'property-disallowed-list': propertyDisallowedRule('scrollbar-width') },
+    },
+    {
       // Avatar owns its shape: its corners and the fallback's mask are declared here alone.
       files: [AVATAR_SHEET, AVATAR_CONCENTRIC_SHEET],
       rules: {
         'rule-selector-property-disallowed-list': null,
         'declaration-property-value-disallowed-list': valueReadRule({ exempt: ['avatarRatio'] }),
+      },
+    },
+    {
+      // A sheet lifts off the bottom edge at one breakpoint, resolved in JS (sheetSize.ts
+      // isSheetDocked); the sheet shell's own stylesheets (SHEET_SHELL_SHEETS) keep no copy of
+      // it, in the prefix or the range syntax (Media Queries Level 4).
+      files: SHEET_SHELL_SHEETS,
+      rules: {
+        'media-feature-name-disallowed-list': [
+          ['/^(min-|max-)?(device-)?width$/i'],
+          { message: 'components/sheetSize.ts isSheetDocked owns the sheet breakpoint.' },
+        ],
       },
     },
     {

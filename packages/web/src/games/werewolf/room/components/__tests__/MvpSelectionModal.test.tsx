@@ -1,6 +1,11 @@
 /** MVP selection interaction contract; does not exercise rewards or room transport. */
 import { fireEvent, render, screen } from '@testing-library/react';
 
+import type { KeyGroupFlight } from '@/components/keyPress';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
+import { WEREWOLF_ACTION_KEYS } from '@/games/werewolf/room/werewolfActionKeys';
+import { keyGroupWrapper } from '@/test-utils/keyGroup';
+
 import { MvpSelectionModal } from '../MvpSelectionModal';
 
 const participants = [
@@ -8,15 +13,29 @@ const participants = [
   { userId: 'player-2', seat: 1, displayName: '', hasLeft: true },
 ];
 
+/** The selection the host flow hands the picker: its confirm key submits the picked user. */
+function selectionFor(onSelect: (userId: string) => Promise<void>) {
+  return {
+    participants,
+    goldenPacks: 0,
+    selectKey: (userId: string | null) =>
+      commandSubmitKey(WEREWOLF_ACTION_KEYS.selectMvp, '评选 MVP', async () => {
+        if (userId === null) throw new Error('confirm pressed with no participant picked');
+        await onSelect(userId);
+      }),
+  };
+}
+
+const MVP_IN_FLIGHT: KeyGroupFlight = {
+  inFlight: true,
+  pendingKey: WEREWOLF_ACTION_KEYS.selectMvp,
+};
+
 describe('MvpSelectionModal', () => {
   it('selects a single candidate locally and submits only on confirmation', () => {
-    const onSelect = vi.fn().mockResolvedValue(undefined);
-    const props = {
-      selection: { participants, goldenPacks: 0, onSelect },
-      isSubmitting: false,
-      onClose: vi.fn(),
-    };
-    const view = render(<MvpSelectionModal {...props} />);
+    const onSelect = vi.fn<(userId: string) => Promise<void>>().mockResolvedValue(undefined);
+    const props = { selection: selectionFor(onSelect), onClose: vi.fn() };
+    const view = render(<MvpSelectionModal {...props} />, { wrapper: keyGroupWrapper() });
     const confirm = () => screen.getByRole('button', { name: '确认 MVP' });
 
     expect(screen.getByRole('button', { name: '暂不评选' })).toBeEnabled();
@@ -30,7 +49,11 @@ describe('MvpSelectionModal', () => {
     fireEvent.click(confirm());
     expect(onSelect).toHaveBeenCalledWith('player-2');
 
-    view.rerender(<MvpSelectionModal {...props} isSubmitting />);
+    view.unmount();
+    // The room group holds the MVP command: its confirm key is busy, and the picker stays open.
+    render(<MvpSelectionModal {...props} />, { wrapper: keyGroupWrapper(MVP_IN_FLIGHT) });
+    fireEvent.click(screen.getAllByRole('radio')[1]!);
+    expect(confirm()).toHaveAttribute('aria-busy', 'true');
     expect(confirm()).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('button', { name: '暂不评选' })).toBeDisabled();
     fireEvent.click(confirm());
@@ -38,15 +61,11 @@ describe('MvpSelectionModal', () => {
   });
 
   it('closes without confirming a selected candidate', () => {
-    const onSelect = vi.fn().mockResolvedValue(undefined);
+    const onSelect = vi.fn<(userId: string) => Promise<void>>().mockResolvedValue(undefined);
     const onClose = vi.fn();
-    render(
-      <MvpSelectionModal
-        selection={{ participants, goldenPacks: 0, onSelect }}
-        isSubmitting={false}
-        onClose={onClose}
-      />,
-    );
+    render(<MvpSelectionModal selection={selectionFor(onSelect)} onClose={onClose} />, {
+      wrapper: keyGroupWrapper(),
+    });
     fireEvent.click(screen.getAllByRole('radio')[0]!);
     fireEvent.click(screen.getByRole('button', { name: '暂不评选' }));
     expect(onClose).toHaveBeenCalledTimes(1);

@@ -2,7 +2,7 @@
  * Settings: rendering, signed-out login options, the decorated avatar, growth details and
  * appearance / unlocks entries.
  */
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 
@@ -21,6 +21,9 @@ const mocks = vi.hoisted(() => ({
   },
   stats: undefined as UserStats | undefined,
   gachaStatus: undefined as { normalPacks: number; goldenPacks: number } | undefined,
+  changePassword: vi.fn<(input: { oldPassword: string; newPassword: string }) => Promise<void>>(),
+  updateProfile: vi.fn<(input: { displayName?: string }) => Promise<void>>(),
+  showPrompt: vi.fn<(title: string, options: { onConfirm: (value: string) => void }) => void>(),
 }));
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuthContext: () => mocks.auth }));
@@ -31,8 +34,8 @@ vi.mock('@/features/account/queries/useUserStatsQuery', () => ({
   useUserStatsQuery: () => ({ data: mocks.stats }),
 }));
 vi.mock('@/features/account/accountMutations', () => ({
-  useUpdateProfile: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useChangePassword: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUpdateProfile: () => ({ mutateAsync: mocks.updateProfile, isPending: false }),
+  useChangePassword: () => ({ mutateAsync: mocks.changePassword, isPending: false }),
   refreshSavedProfile: vi.fn(),
 }));
 vi.mock('@/features/auth/authMutations', () => {
@@ -64,6 +67,10 @@ vi.mock('@/games/catalog', async () => {
     GAME_ACCOUNT_STATS_SECTIONS: [section('werewolf', '狼人杀'), section('fibking', '瞎掰王')],
   };
 });
+vi.mock('@/utils/alert', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/alert')>()),
+  showPrompt: mocks.showPrompt,
+}));
 vi.mock('@/utils/alertPresets', () => ({
   showErrorToast: vi.fn(),
   showNoticeToast: vi.fn(),
@@ -156,7 +163,13 @@ describe('SettingsPage', () => {
 
   it('explains the benefits of binding to an anonymous player', () => {
     mocks.auth.user = { ...REGISTERED_USER, email: null, displayName: null, isAnonymous: true };
-    render(<LoginOptions onEmail={vi.fn()} onBrowseAvatars={vi.fn()} />);
+    render(
+      <LoginOptions
+        emailSignUpKey={{ onClick: vi.fn() }}
+        emailSignInKey={{ onClick: vi.fn() }}
+        onBrowseAvatars={vi.fn()}
+      />,
+    );
 
     expect(screen.getByRole('button', { name: '绑定邮箱' })).toHaveAccessibleDescription(
       /^绑定后可累计成长与战绩/,
@@ -246,6 +259,91 @@ describe('SettingsPage', () => {
     expect(screen.getByPlaceholderText('旧密码')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '切换账号' })).toBeNull();
     expect(screen.queryByRole('button', { name: '登出' })).toBeNull();
+  });
+
+  it('freezes the password fields while the change runs and frees them when it fails', async () => {
+    mocks.auth.user = REGISTERED_USER;
+    let fail: () => void = () => {
+      throw new Error('the change has not been sent');
+    };
+    mocks.changePassword.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = () => reject(new Error('旧密码不正确'));
+      }),
+    );
+    await renderSettings();
+    await userEvent.click(screen.getByRole('button', { name: '修改密码' }));
+    await userEvent.type(screen.getByPlaceholderText('旧密码'), 'old-secret');
+    await userEvent.type(screen.getByPlaceholderText('新密码（至少 6 位）'), 'new-secret');
+    await userEvent.type(screen.getByPlaceholderText('确认新密码'), 'new-secret');
+
+    await userEvent.click(screen.getByRole('button', { name: '确认修改' }));
+
+    expect(mocks.changePassword).toHaveBeenCalledOnce();
+    expect(screen.getByRole('group', { name: '修改密码' })).toBeDisabled();
+    expect(screen.getByPlaceholderText('新密码（至少 6 位）')).toBeDisabled();
+    expect(screen.getByRole('button', { name: '确认修改' })).toHaveAttribute('aria-busy', 'true');
+
+    await act(async () => fail());
+    expect(screen.getByPlaceholderText('新密码（至少 6 位）')).toBeEnabled();
+    expect(screen.getByText('旧密码不正确')).toBeInTheDocument();
+  });
+
+  it('keeps 取消 with the form while the change runs, so a failure is shown in the form', async () => {
+    mocks.auth.user = REGISTERED_USER;
+    let fail: () => void = () => {
+      throw new Error('the change has not been sent');
+    };
+    mocks.changePassword.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = () => reject(new Error('旧密码不正确'));
+      }),
+    );
+    await renderSettings();
+    await userEvent.click(screen.getByRole('button', { name: '修改密码' }));
+    await userEvent.type(screen.getByPlaceholderText('旧密码'), 'old-secret');
+    await userEvent.type(screen.getByPlaceholderText('新密码（至少 6 位）'), 'new-secret');
+    await userEvent.type(screen.getByPlaceholderText('确认新密码'), 'new-secret');
+    await userEvent.click(screen.getByRole('button', { name: '确认修改' }));
+
+    const cancel = screen.getByRole('button', { name: '取消' });
+    expect(screen.getByRole('group', { name: '取消修改密码' })).toBeDisabled();
+    expect(cancel).toBeDisabled();
+    await userEvent.click(cancel);
+    expect(screen.getByPlaceholderText('旧密码')).toBeInTheDocument();
+
+    await act(async () => fail());
+    expect(screen.getByText('旧密码不正确')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '取消' })).toBeEnabled();
+  });
+
+  it('asks for the name first and runs the save on the name key only once it is answered', async () => {
+    mocks.auth.user = REGISTERED_USER;
+    let finish: () => void = () => {
+      throw new Error('the name has not been sent');
+    };
+    mocks.updateProfile.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await renderSettings();
+    const nameKey = screen.getByRole('button', { name: /狼王/ });
+
+    await userEvent.click(nameKey);
+    expect(mocks.showPrompt).toHaveBeenCalledOnce();
+    // Asking is not work: the key is idle until the question is answered.
+    expect(nameKey).not.toHaveAttribute('aria-busy');
+    expect(mocks.updateProfile).not.toHaveBeenCalled();
+
+    const [, prompt] = mocks.showPrompt.mock.calls[0] ?? [];
+    if (prompt === undefined) throw new Error('the name key asked nothing');
+    act(() => prompt.onConfirm(' 新名字 '));
+    expect(mocks.updateProfile).toHaveBeenCalledExactlyOnceWith({ displayName: '新名字' });
+    expect(nameKey).toHaveAttribute('aria-busy', 'true');
+
+    await act(async () => finish());
+    expect(nameKey).not.toHaveAttribute('aria-busy');
   });
 
   it('hides the gacha entry from anonymous users', async () => {

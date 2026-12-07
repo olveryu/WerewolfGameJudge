@@ -3,6 +3,7 @@ import type { RefObject } from 'react';
 
 import { Button } from '@/components/Button';
 import { IonIcon } from '@/components/icons/IonIcon';
+import type { SubmitKey } from '@/components/keyPress';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { RARITY_VISUAL, rarityStarLabel } from '@/config/rarityVisual';
 import { ResidentAvatarTile } from '@/features/product/components/ResidentPreview';
@@ -57,8 +58,8 @@ interface PetHeroPreviewProps {
   readonly userId: string;
   readonly sceneHostRef: RefObject<HTMLDivElement | null>;
   readonly scrollRootRef: RefObject<HTMLElement | null>;
-  readonly saving: boolean;
-  readonly onEquip: () => void;
+  /** Equips the highlighted pet (the page's write group). */
+  readonly equipKey: SubmitKey;
   readonly onEquipUnavailable: () => void;
 }
 
@@ -68,8 +69,7 @@ export function PetHeroPreview({
   userId,
   sceneHostRef,
   scrollRootRef,
-  saving,
-  onEquip,
+  equipKey,
   onEquipUnavailable,
 }: PetHeroPreviewProps) {
   const { heroPetId, heroPetPresentation: presentation, heroPetRarity } = state;
@@ -110,9 +110,9 @@ export function PetHeroPreview({
           <Button
             variant={state.heroPetIsEquipped ? 'secondary' : 'soft'}
             size="sm"
-            loading={saving}
+            // Unavailable keeps the key focusable: its press says why.
+            {...(canEquip ? { submit: equipKey } : { onClick: onEquipUnavailable })}
             aria-disabled={!canEquip}
-            onClick={canEquip ? onEquip : onEquipUnavailable}
           >
             {equipLabel}
           </Button>
@@ -125,9 +125,9 @@ export function PetHeroPreview({
 interface AppearanceFooterProps {
   readonly readOnly: boolean;
   readonly hasSelection: boolean;
-  readonly saving: boolean;
   readonly hasUser: boolean;
-  readonly onConfirm: () => void;
+  /** Saves the draft (the page's write group). */
+  readonly confirmKey: SubmitKey;
   readonly onConfirmUnavailable: () => void;
   readonly onUpgrade: () => void;
 }
@@ -136,9 +136,8 @@ interface AppearanceFooterProps {
 export function AppearanceFooter({
   readOnly,
   hasSelection,
-  saving,
   hasUser,
-  onConfirm,
+  confirmKey,
   onConfirmUnavailable,
   onUpgrade,
 }: AppearanceFooterProps) {
@@ -162,9 +161,9 @@ export function AppearanceFooter({
     <Button
       size="lg"
       fullWidth
-      loading={saving}
+      // Nothing to save keeps the key focusable: its press says so.
+      {...(hasSelection ? { submit: confirmKey } : { onClick: onConfirmUnavailable })}
       aria-disabled={!hasSelection}
-      onClick={hasSelection ? onConfirm : onConfirmUnavailable}
     >
       {hasSelection ? '确认使用' : '未做更改'}
     </Button>

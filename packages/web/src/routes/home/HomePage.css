@@ -97,26 +97,27 @@
   }
 }
 
-:active:not(:disabled) > .home-hero {
+:active:not(:disabled, [aria-busy='true'][aria-disabled='true']) > .home-hero {
   box-shadow: var(--surface-button-shadow-pressed);
   transform: translateY(var(--space-micro));
 }
 
-:active:not(:disabled) > .home-action,
+:active:not(:disabled, [aria-busy='true'][aria-disabled='true']) > .home-action,
 a.home-card:active,
-:active > .home-card {
+:active:not([aria-busy='true'][aria-disabled='true']) > .home-card {
   box-shadow: var(--surface-panel-shadow);
   transform: translateY(var(--space-micro));
 }
 
 @media (hover: hover) {
-  :hover:not(:disabled, :active) > :is(.home-hero, .home-action, .home-card),
+  :hover:not(:disabled, :active, [aria-busy='true'][aria-disabled='true'])
+    > :is(.home-hero, .home-action, .home-card),
   a.home-card:hover:not(:active) {
     transform: translateY(calc(-1 * var(--space-micro)));
   }
 }
 
-:disabled > .home-hero {
+:is(:disabled, [aria-busy='true'][aria-disabled='true']) > .home-hero {
   background: var(--color-surface-hover);
   color: var(--color-text-secondary);
   box-shadow: none;
@@ -197,13 +198,13 @@ a.home-card:active,
   }
 }
 
-:disabled > .home-action {
+:is(:disabled, [aria-busy='true'][aria-disabled='true']) > .home-action {
   background: var(--color-surface-hover);
   box-shadow: none;
 }
 
-:disabled > .home-action .home-action-icon,
-:disabled > .home-action .home-action-title {
+:is(:disabled, [aria-busy='true'][aria-disabled='true']) > .home-action .home-action-icon,
+:is(:disabled, [aria-busy='true'][aria-disabled='true']) > .home-action .home-action-title {
   color: var(--color-text-secondary);
 }
 
@@ -247,13 +248,13 @@ span.home-card {
   text-align: left;
 }
 
-:disabled > .home-card {
+:is(:disabled, [aria-busy='true'][aria-disabled='true']) > .home-card {
   background: var(--color-surface-hover);
   box-shadow: none;
 }
 
-:disabled > .home-card .home-card-title,
-:disabled > .home-card .home-card-icon {
+:is(:disabled, [aria-busy='true'][aria-disabled='true']) > .home-card .home-card-title,
+:is(:disabled, [aria-busy='true'][aria-disabled='true']) > .home-card .home-card-icon {
   color: var(--color-text-secondary);
 }
 

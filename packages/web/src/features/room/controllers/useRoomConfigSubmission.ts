@@ -38,26 +38,26 @@ export function useRoomConfigSubmission<TState extends BaseGameState<string>>(
     if (input.onLeaveEdit === undefined) returnToActiveRoom(input.navigate, roomCode);
     else input.onLeaveEdit();
   };
-  const submit = () => {
+  /** Settles when the save or the creation does: the screen's submit key is busy until then. */
+  const submit = async (): Promise<void> => {
     const { params } = input;
     if (params.mode === 'edit') {
-      void submission
-        .submit('保存设置', input.updateConfig, { actionKey: null })
-        .then((success) => {
-          if (success) returnToRoom(params.roomCode);
-        });
+      const success = await submission.submit('保存设置', input.updateConfig, { actionKey: null });
+      if (success) returnToRoom(params.roomCode);
       return;
     }
-    void creation
-      .createRoom(input.createRequest())
-      .then((record) => replaceWithCreatedRoom(input.navigate, record.roomCode))
-      .catch((error: unknown) =>
-        handleError(error, {
-          label: input.creationLabel,
-          logger: configLog,
-          alertMessage: '创建失败，请重试',
-        }),
-      );
+    // A game-owned precondition (createRequest throws) rejects the press, not the creation.
+    const request = input.createRequest();
+    try {
+      const record = await creation.createRoom(request);
+      replaceWithCreatedRoom(input.navigate, record.roomCode);
+    } catch (error: unknown) {
+      handleError(error, {
+        label: input.creationLabel,
+        logger: configLog,
+        alertMessage: '创建失败，请重试',
+      });
+    }
   };
   /**
    * The edit can no longer be saved (the room left the lobby, or this user is no longer its host):
@@ -73,9 +73,6 @@ export function useRoomConfigSubmission<TState extends BaseGameState<string>>(
       onPress: () => returnToRoom(params.roomCode),
     });
   };
-  return {
-    submit,
-    rejectStaleEdit,
-    isSubmitting: creation.isCreating || submission.isSubmitting,
-  };
+  // The screen's key group (useKeyGroup) owns the in-flight state of `submit`.
+  return { submit, rejectStaleEdit };
 }

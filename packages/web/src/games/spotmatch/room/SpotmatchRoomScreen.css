@@ -65,10 +65,10 @@
   background: transparent;
   touch-action: manipulation;
 }
-button.spotmatch-symbol:not(:disabled):hover {
+button.spotmatch-symbol:not(:disabled, [aria-busy='true'][aria-disabled='true']):hover {
   background: var(--color-primary-a12);
 }
-button.spotmatch-symbol:not(:disabled):active {
+button.spotmatch-symbol:not(:disabled, [aria-busy='true'][aria-disabled='true']):active {
   background: var(--color-surface-hover);
   transform: scale(0.94);
 }
@@ -110,7 +110,7 @@ button.spotmatch-symbol:focus-visible {
   outline: var(--border-width-thick) solid var(--color-primary);
   outline-offset: var(--space-micro);
 }
-button.spotmatch-symbol:disabled {
+button.spotmatch-symbol:is(:disabled, [aria-busy='true'][aria-disabled='true']) {
   cursor: wait;
 }
 .spotmatch-symbol img {

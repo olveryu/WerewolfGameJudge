@@ -21,13 +21,15 @@ import { useNavigate, useParams } from 'react-router';
 
 import { Button } from '@/components/Button';
 import { Checkbox } from '@/components/Checkbox';
+import { DraftFieldset } from '@/components/DraftFieldset';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
+import type { SubmitKey } from '@/components/keyPress';
 import { PanelDialog } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { useAuthContext } from '@/contexts/AuthContext';
 import type { GameConfigDialog } from '@/features/room/config/createGameConfigScreen';
-import { confirmAction } from '@/features/room/confirm';
 import { useRoomConfigSubmission } from '@/features/room/controllers/useRoomConfigSubmission';
 import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
 import { createPublicRoomProfile } from '@/features/room/model/createSeatProfile';
@@ -234,23 +236,30 @@ function ToolboxConfigPage({
     ...(dialog === undefined ? {} : { onLeaveEdit: dialog.onClose }),
   });
   const isDirty = JSON.stringify(submittedConfig()) !== JSON.stringify(initial.config);
-  const isLocked = submission.isSubmitting || !isEditAvailable;
+  const keys = useKeyGroup('房间设置');
+  const submitKey: SubmitKey = {
+    key: 'submit',
+    label: params.mode === 'edit' ? '保存设置' : '创建房间',
+    action: submission.submit,
+  };
   const body = (
     <div className="toolbox-config">
-      <ToolOptions
-        tools={tools}
-        isDisabled={isLocked}
-        isIdentityLocked={isIdentityLocked}
-        onChange={setTools}
-      />
-      {isIdentityEnabled && (
-        <IdentityEntryCard
-          identity={identity}
-          seatedCount={seatedCount}
-          isDisabled={isLocked || isIdentityLocked}
-          onOpen={() => setIsIdentityDialogOpen(true)}
+      <DraftFieldset legend="工具设置">
+        <ToolOptions
+          tools={tools}
+          isDisabled={!isEditAvailable}
+          isIdentityLocked={isIdentityLocked}
+          onChange={setTools}
         />
-      )}
+        {isIdentityEnabled && (
+          <IdentityEntryCard
+            identity={identity}
+            seatedCount={seatedCount}
+            isDisabled={!isEditAvailable || isIdentityLocked}
+            onOpen={() => setIsIdentityDialogOpen(true)}
+          />
+        )}
+      </DraftFieldset>
       {identityDialog.content !== null && (
         <ToolboxIdentitySetupDialog
           open={identityDialog.open}
@@ -287,11 +296,10 @@ function ToolboxConfigPage({
       <Button
         size="lg"
         fullWidth
+        submit={submitKey}
         disabled={
           (params.mode === 'create' && tools.length === 0) || isIdentityMissing || !isEditAvailable
         }
-        loading={submission.isSubmitting}
-        onClick={submission.submit}
         data-testid={TESTIDS.gameConfigSubmit('toolbox')}
       >
         {params.mode === 'edit' ? '保存设置' : '创建房间'}
@@ -300,41 +308,36 @@ function ToolboxConfigPage({
   );
   const footer = <div className="toolbox-config-footer">{actions}</div>;
   if (dialog !== undefined) {
-    const requestClose = () => {
-      if (submission.isSubmitting) return;
-      if (isDirty)
-        confirmAction({
-          label: '放弃修改？',
-          body: '还没有保存此次修改。',
-          onConfirm: dialog.onClose,
-        });
-      else dialog.onClose();
-    };
     return (
-      <PanelDialog
-        open={dialog.open}
-        title="房间设置"
-        onClose={requestClose}
-        onExitComplete={dialog.onExitComplete}
-        dismissOnEscape
-        footer={footer}
-      >
-        {body}
-      </PanelDialog>
+      <KeyGroupProvider group={keys}>
+        <PanelDialog
+          open={dialog.open}
+          title="房间设置"
+          height="full"
+          unsavedChanges={{ isDirty, isSubmitting: keys.holds('any') }}
+          onClose={dialog.onClose}
+          onExitComplete={dialog.onExitComplete}
+          footer={footer}
+        >
+          {body}
+        </PanelDialog>
+      </KeyGroupProvider>
     );
   }
   return (
-    <div className="game-config-page" data-testid={TESTIDS.configScreenRoot}>
-      <ScreenHeader
-        title="聚会工具设置"
-        parentPath={params.mode === 'create' ? '/games' : roomPath(params.roomCode)}
-        backTestId={TESTIDS.configBackButton}
-      />
-      <main className="game-config-body" data-testid={TESTIDS.gameConfigScreenRoot('toolbox')}>
-        {body}
-      </main>
-      <footer className="game-config-footer">{footer}</footer>
-    </div>
+    <KeyGroupProvider group={keys}>
+      <div className="game-config-page" data-testid={TESTIDS.configScreenRoot}>
+        <ScreenHeader
+          title="聚会工具设置"
+          parentPath={params.mode === 'create' ? '/games' : roomPath(params.roomCode)}
+          backTestId={TESTIDS.configBackButton}
+        />
+        <main className="game-config-body" data-testid={TESTIDS.gameConfigScreenRoot('toolbox')}>
+          {body}
+        </main>
+        <footer className="game-config-footer">{footer}</footer>
+      </div>
+    </KeyGroupProvider>
   );
 }
 

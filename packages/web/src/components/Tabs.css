@@ -48,6 +48,12 @@
   }
 }
 
+/* A held tab (`TabList disabled`) reads as the key family's unavailable key. */
+.tab:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+
 .tab:focus-visible,
 .tab[data-focus-visible] {
   outline: var(--border-width-thick) solid var(--color-primary);
@@ -64,12 +70,8 @@
   height: var(--size-icon-sm);
 }
 
-/* Scroll: the tabs share the row when they fit and keep their width (scrolling sideways) when not. */
-.tab-list[data-layout='scroll'] {
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
+/* Scroll: the tabs share the row when they fit and keep their width (scrolling sideways, the list
+   is an `inline-scroller`) when not. */
 .tab-list[data-layout='scroll'] .tab {
   flex: 1 0 auto;
   max-width: var(--size-tab-max-width);
@@ -106,7 +108,7 @@
   box-shadow: var(--surface-button-shadow-light);
 }
 
-.tab-list[data-variant='segmented'] .tab:active {
+.tab-list[data-variant='segmented'] .tab:active:not(:disabled) {
   transform: translateY(var(--space-micro));
 }
 
@@ -180,7 +182,7 @@
 }
 
 @media (hover: hover) {
-  .tab-list[data-variant='segmented'] .tab:hover {
+  .tab-list[data-variant='segmented'] .tab:hover:not(:disabled) {
     transform: translateY(calc(-1 * var(--space-micro)));
   }
 }

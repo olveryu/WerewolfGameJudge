@@ -8,9 +8,16 @@
 
 import {
   getStoryRelayTaskForSeat,
+  type StoryRelayCommand,
   type StoryRelayState,
 } from '@game-judge/game-engine/games/storyrelay/public';
 import { fireEvent, render, screen } from '@testing-library/react';
+
+import { KeyGroupProvider } from '@/components/keyGroup';
+import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPress';
+import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
+import { keyGroupWrapper, testKeyGroup } from '@/test-utils/keyGroup';
+import { TESTIDS } from '@/testids';
 
 import { StoryRelayStage } from '../StoryRelayStage';
 import { StoryRelayTaskEditor } from '../StoryRelayTaskEditor';
@@ -37,11 +44,10 @@ describe('StoryRelayStage bot drafts', () => {
         isOverdue={false}
         session={session}
         submit={submit}
-        isSubmitting={false}
         openReview={vi.fn()}
       />
     );
-    const view = render(stageElement(0));
+    const view = render(stageElement(0), { wrapper: keyGroupWrapper() });
     fireEvent.change(editor(), { target: { value: '机器人0的独立稿件' } });
 
     // Take over bot seat 1: the stage remounts the editor keyed by the new
@@ -86,12 +92,50 @@ describe('StoryRelayTaskEditor final step', () => {
         inputs={new Map()}
         controlledSeat={null}
         submit={vi.fn(async () => true)}
-        isSubmitting={false}
         finalization="idle"
         isExpired={false}
       />,
+      { wrapper: keyGroupWrapper() },
     );
     expect(editor()).toHaveAttribute('placeholder', placeholder);
     expect(editor()).toHaveAccessibleName(label);
+  });
+});
+
+describe('StoryRelayTaskEditor ready key', () => {
+  it('submits with its own action key and stays busy, not disabled, while that command runs', () => {
+    const state = answeringStateAtStep(0);
+    const task = getStoryRelayTaskForSeat(state, 0);
+    if (task === null) throw new Error('seat 0 has no task');
+    const submit = vi.fn<ReadyRoomSession<StoryRelayState, StoryRelayCommand>['submit']>(
+      async () => true,
+    );
+    // The room's group, at the flight the room is in.
+    const element = (flight: KeyGroupFlight) => (
+      <KeyGroupProvider group={testKeyGroup(flight)}>
+        <StoryRelayTaskEditor
+          state={state}
+          task={task}
+          inputs={new Map()}
+          controlledSeat={null}
+          submit={submit}
+          finalization="idle"
+          isExpired={false}
+        />
+      </KeyGroupProvider>
+    );
+    const view = render(element(IDLE_KEY_GROUP_FLIGHT));
+    fireEvent.click(screen.getByTestId(TESTIDS.storyRelayReady));
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(submit.mock.calls[0]?.[2]?.actionKey).toBe('storyrelay-task-ready');
+    view.rerender(element({ inFlight: true, pendingKey: 'storyrelay-task-ready' }));
+    const ready = screen.getByTestId(TESTIDS.storyRelayReady);
+    expect(ready).toHaveAttribute('aria-busy', 'true');
+    expect(ready).toHaveAttribute('aria-disabled', 'true');
+    expect(ready).not.toBeDisabled();
+    fireEvent.click(ready);
+    expect(submit).toHaveBeenCalledTimes(1);
+    view.rerender(element({ inFlight: true, pendingKey: null }));
+    expect(screen.getByTestId(TESTIDS.storyRelayReady)).toBeDisabled();
   });
 });

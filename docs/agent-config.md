@@ -80,8 +80,8 @@ The validator is code, not rules. Change it only to enforce a contract
 stated in this document (frontmatter shape, file budgets, dead-reference
 warnings, the duplicate-heading report, the absence of the named
 tool-specific files, or the provenance-phrasing check). Its tests in
-`scripts/validate-agent-files.test.mjs` run first in
-`pnpm run validate:agents`, locally and in CI.
+`scripts/validate-agent-files.test.mjs` run with the root Vitest suite
+(`pnpm run test`; `test-root` in CI).
 When the validator gains a check, record the check here in one line so a
 human can see what is enforced without reading the script.
 

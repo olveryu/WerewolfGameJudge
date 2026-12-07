@@ -110,7 +110,6 @@ interface RoomPrivateViewSurface {
   readonly key: string;
   readonly audience: RoomActionAudience;
   readonly testID?: string;
-  readonly isSubmitting: boolean;
   /**
    * `awaited` while the game waits for the viewer to look (the viewing stage); `emphasized` for a
    * private view the room keeps prominent whatever it reveals (狼人杀白天个人查看, 用户
@@ -121,8 +120,9 @@ interface RoomPrivateViewSurface {
 
 /**
  * Builds a resolved private view: the viewer's own information, asked first (先问再看) unless
- * `asksFirst` is false. A hidden action is expressed by resolving to null; the only blocked state
- * is the room's single-flight command lock. It is the viewer's own move (狼人杀白天「查看负伤状态」,
+ * `asksFirst` is false. A hidden action is expressed by resolving to null. It is an open key: it
+ * opens the view and submits nothing (an acknowledgement inside the view is that view's own
+ * submit key), so it is always pressable. It is the viewer's own move (狼人杀白天「查看负伤状态」,
  * 用户 2026-12-05 19:46「得放按钮区，他很重要的」): a key of the zone's upper tier, weighed by its
  * standing. The viewer's identity card is the one private view with a lookup cell
  * (`buildViewIdentityButton`).
@@ -145,8 +145,7 @@ export function buildPrivateViewButton(
     standing: surface.standing,
     ...(surface.testID !== undefined ? { testID: surface.testID } : {}),
   } as const;
-  if (surface.isSubmitting) return { ...base, state: { kind: 'blocked', reason: null } };
-  return { ...base, state: { kind: 'ready', onPress: action.onPress } };
+  return { ...base, press: { kind: 'open', onPress: action.onPress } };
 }
 
 /**

@@ -7,6 +7,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { Button } from '../Button';
+import { KeyLook } from '../keyPress';
 
 describe('Button loading', () => {
   it('carries no busy or unavailable state when idle', () => {
@@ -20,7 +21,7 @@ describe('Button loading', () => {
     const user = userEvent.setup();
     const onClick = vi.fn();
     const { rerender } = render(
-      <Button loading onClick={onClick}>
+      <Button look={KeyLook.busy} onClick={onClick}>
         保存
       </Button>,
     );
@@ -48,7 +49,7 @@ describe('Button loading', () => {
         }}
       >
         <input aria-label="邮箱" />
-        <Button type="submit" loading>
+        <Button type="submit" look={KeyLook.busy}>
           登录
         </Button>
       </form>,
@@ -58,12 +59,21 @@ describe('Button loading', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('stays natively disabled when the caller has another reason it is unavailable', () => {
-    render(
-      <Button loading disabled>
-        保存
+  it('keeps focus through its own work even when its business reason would disable it', () => {
+    // The work emptied its draft as it started (a sent message): the key stays busy and focusable
+    // until the work ends, and is natively disabled by that reason only once idle again.
+    const { rerender } = render(
+      <Button look={KeyLook.busy} disabled>
+        发送
       </Button>,
     );
-    expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
+    const key = screen.getByRole('button', { name: '发送' });
+    key.focus();
+    expect(key).toBeEnabled();
+    expect(key).toHaveAttribute('aria-disabled', 'true');
+    expect(key).toHaveFocus();
+
+    rerender(<Button disabled>发送</Button>);
+    expect(key).toBeDisabled();
   });
 });

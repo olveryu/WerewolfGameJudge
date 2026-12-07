@@ -12,11 +12,13 @@ import { useState } from 'react';
 import { Button } from '@/components/Button';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import type { StoryRelayRoomSession } from '@/games/storyrelay/model/StoryRelayRoomSession';
 import { TESTIDS } from '@/testids';
 import IconRefreshOutline from '~icons/ion/refresh-outline';
 
 import { useStoryRelayAutoSubmission } from '../hooks/useStoryRelayAutoSubmission';
+import { STORY_RELAY_ACTION_KEYS } from '../storyRelayActionKeys';
 import { StoryRelayGallery } from './StoryRelayGallery';
 import { StoryRelayTaskEditor } from './StoryRelayTaskEditor';
 
@@ -33,7 +35,6 @@ interface StoryRelayStageProps {
   readonly session: StoryRelayRoomSession;
   /** The room's single-flight submit; seat actions pass `{ controlledSeat }`. */
   readonly submit: ReadyRoomSession<StoryRelayState, StoryRelayCommand>['submit'];
-  readonly isSubmitting: boolean;
   /** Opens the shared review at one story's page. */
   readonly openReview: (pageKey: string) => void;
 }
@@ -58,19 +59,18 @@ function StoryRelayStageContent({
   isOverdue,
   session,
   submit,
-  isSubmitting,
   openReview,
 }: StoryRelayStageProps) {
   if (state.phase === 'lobby') {
     throw new Error('[FAIL-FAST] Story Relay lobby must use the shared seat workspace');
   }
-  const retrySettle = () => {
-    void submit(
+  const retryKey = commandSubmitKey(STORY_RELAY_ACTION_KEYS.retrySettle, '重新推进', (actionKey) =>
+    submit(
       '重新推进',
       { type: 'storyrelay.phase.retrySettle', phaseRevision: state.phaseRevision },
-      { actionKey: null },
-    );
-  };
+      { actionKey },
+    ),
+  );
   const [inputs] = useState(() => new Map<number, string>());
   const finalizer = useStoryRelayAutoSubmission(state, userId, session, inputs);
   const task = effectiveSeat === null ? null : getStoryRelayTaskForSeat(state, effectiveSeat);
@@ -89,8 +89,7 @@ function StoryRelayStageContent({
         remainingSeconds={remainingSeconds}
         isOverdue={isOverdue}
         isHost={isHost}
-        isRetrying={isSubmitting}
-        onRetry={retrySettle}
+        retryKey={retryKey}
         waitingLabel="等待推进…"
       />
       {isGallery ? (
@@ -98,11 +97,10 @@ function StoryRelayStageContent({
           state={state}
           isHost={isHost}
           submit={submit}
-          isSubmitting={isSubmitting}
           openReview={openReview}
           remainingSeconds={remainingSeconds}
           isOverdue={isOverdue}
-          onRetrySettle={retrySettle}
+          retryKey={retryKey}
         />
       ) : (
         <>
@@ -125,7 +123,6 @@ function StoryRelayStageContent({
               inputs={inputs}
               controlledSeat={controlledSeat}
               submit={submit}
-              isSubmitting={isSubmitting}
               finalization={finalizer.status}
               isExpired={remainingSeconds === 0}
             />

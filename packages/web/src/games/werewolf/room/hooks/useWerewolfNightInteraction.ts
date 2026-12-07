@@ -6,7 +6,10 @@ import {
 import { defineCopy } from '@game-judge/game-engine/platform/steps';
 
 import { formatStepCompletion } from '@/features/room/steps/formatStepCompletion';
-import { useStepInteraction } from '@/features/room/steps/useStepInteraction';
+import {
+  useStepInteraction,
+  type UseStepInteractionInput,
+} from '@/features/room/steps/useStepInteraction';
 import { getRolePortrait } from '@/games/werewolf/assets/roleAvatars';
 import type { WerewolfSubmit } from '@/games/werewolf/model/WerewolfRoomSession';
 
@@ -24,7 +27,8 @@ export function useWerewolfNightInteraction(input: {
   readonly controlledSeat: number | null;
   readonly submit: WerewolfSubmit;
   readonly isSuspended: boolean;
-  readonly hasPendingCommand: boolean;
+  readonly commands: UseStepInteractionInput['commands'];
+  readonly hasPendingDurable: boolean;
   readonly nowMs: number;
 }) {
   const { state, viewModel, effectiveSeat } = input;
@@ -51,7 +55,8 @@ export function useWerewolfNightInteraction(input: {
         },
       ),
     isSuspended: input.isSuspended,
-    hasPendingCommand: input.hasPendingCommand,
+    commands: input.commands,
+    hasPendingDurable: input.hasPendingDurable,
     progress: deriveWerewolfBottomProgress(state),
   });
   const isStepActor = viewModel.step?.isActor === true;

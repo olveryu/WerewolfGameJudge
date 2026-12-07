@@ -5,6 +5,7 @@ import { Fragment, type Key, type ReactNode } from 'react';
 import { AppDialog } from '@/components/AppDialog';
 import { DialogKeys, type DialogKeysSpec } from '@/components/DialogKeys';
 import { IconButton } from '@/components/IconButton';
+import { type GroupHold, useGroupHold } from '@/components/keyGroup';
 import IconClose from '~icons/ion/close';
 
 /**
@@ -26,6 +27,14 @@ interface DecisionDialogProps {
    * itself (a settlement panel that advances on its own), so the user cannot dismiss it.
    */
   onClose: (() => void) | null;
+  /**
+   * Work of the enclosing key group whose outcome the dialog shows (its submit key's request):
+   * while it holds (`KeyGroup.holds`), leaving would drop that outcome, so the close key stays
+   * visible but draws held (the look table's held: dimmed, natively disabled), Escape and the
+   * backdrop do nothing, and the row's way out (`dismiss`) draws held the same way.
+   * Omitted: the dialog's ways out never wait.
+   */
+  heldBy?: GroupHold;
   /** After the exit has played (`useOverlayContent` releases held content here). */
   onExitComplete?: () => void;
   /** Dialog heading; also its accessible name. */
@@ -76,7 +85,8 @@ interface DecisionDialogProps {
  */
 export function DecisionDialog({
   open,
-  onClose,
+  onClose: onCloseProp,
+  heldBy,
   onExitComplete,
   title,
   subtitle,
@@ -97,6 +107,8 @@ export function DecisionDialog({
   requireConfirmation = false,
   contentKey,
 }: DecisionDialogProps) {
+  const isHeld = useGroupHold('DecisionDialog', heldBy);
+  const onClose = isHeld ? null : onCloseProp;
   const isDismissible = onClose !== null && !requireConfirmation;
   return (
     <AppDialog.Root
@@ -119,17 +131,18 @@ export function DecisionDialog({
             motion="pop"
             data-density={density}
             data-size={size}
-            data-has-close-button={closeButtonLabel !== undefined && onClose !== null}
+            data-has-close-button={closeButtonLabel !== undefined && onCloseProp !== null}
             data-testid={testId}
             data-ends={actions.kind}
           >
             <Fragment key={contentKey}>
-              {closeButtonLabel !== undefined && onClose !== null && (
+              {closeButtonLabel !== undefined && onCloseProp !== null && (
                 <span className="decision-dialog-close">
                   <IconButton
                     label={closeButtonLabel}
                     icon={<IconClose aria-hidden />}
-                    onClick={onClose}
+                    onClick={onCloseProp}
+                    disabled={isHeld}
                     data-testid={closeButtonTestId}
                   />
                 </span>
@@ -153,7 +166,7 @@ export function DecisionDialog({
                 </AppDialog.Description>
               )}
               {children}
-              {actions.kind === 'keys' && <DialogKeys keys={actions.keys} />}
+              {actions.kind === 'keys' && <DialogKeys keys={actions.keys} isDismissHeld={isHeld} />}
             </Fragment>
           </AppDialog.Content>
         </AppDialog.Positioner>

@@ -18,13 +18,14 @@ import { Fragment, type ReactNode, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
+import { DraftFieldset } from '@/components/DraftFieldset';
 import { GameSettingsSummary } from '@/components/GameSettings';
 import { IconButton } from '@/components/IconButton';
-import { PanelDialog } from '@/components/PanelDialog';
+import { KeyGroupProvider } from '@/components/keyGroup';
+import { PanelDialog, PanelSubpage } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Stepper } from '@/components/Stepper';
 import { TabPanel, Tabs } from '@/components/Tabs';
-import { confirmAction } from '@/features/room/confirm';
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
 import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSession';
 import type { WerewolfConfigParams, WerewolfRulesParams } from '@/games/werewolf/navigation/types';
@@ -58,10 +59,14 @@ function BulkRoleStepper({
       <Stepper
         label={label}
         entry={{ kind: 'readonly', value: count }}
-        onDecrement={() => onCountChange(roleId, count - 1)}
-        onIncrement={() => onCountChange(roleId, count + 1)}
-        isDecrementDisabled={count <= 0}
-        isIncrementDisabled={count >= maxCount}
+        decrementKey={{
+          disabled: count <= 0,
+          onClick: () => onCountChange(roleId, count - 1),
+        }}
+        incrementKey={{
+          disabled: count >= maxCount,
+          onClick: () => onCountChange(roleId, count + 1),
+        }}
         decrementLabel={`减少${label}`}
         incrementLabel={`增加${label}`}
         testId={TESTIDS.configStepperCount(roleId)}
@@ -133,25 +138,30 @@ export function ConfigScreen({
 
   const templateControl = (
     <span className="config-header-center">
-      <Chip
-        onClick={state.handleTemplatePillPress}
-        data-testid={TESTIDS.configTemplatePill}
-        aria-label={`选择板子：${state.selectedTemplateLabel}`}
-      >
-        {state.selectedTemplateLabel}
-        <IconChevronDown aria-hidden />
-      </Chip>
+      {/* Picking a board replaces the draft's roles: it freezes with the draft. */}
+      <DraftFieldset legend="板子">
+        <Chip
+          onClick={state.pickBoard}
+          data-testid={TESTIDS.configTemplatePill}
+          aria-label={`选择板子：${state.selectedTemplateLabel}`}
+        >
+          {state.selectedTemplateLabel}
+          <IconChevronDown aria-hidden />
+        </Chip>
+      </DraftFieldset>
       <span className="config-player-count">{state.totalCount}人</span>
     </span>
   );
   const reset = (
-    <IconButton
-      label="清空角色"
-      variant="plain"
-      icon={<IconTrashOutline aria-hidden />}
-      onClick={state.handleClearSelection}
-      data-testid={TESTIDS.configClearRoles}
-    />
+    <DraftFieldset legend="清空板子角色">
+      <IconButton
+        label="清空角色"
+        variant="plain"
+        icon={<IconTrashOutline aria-hidden />}
+        onClick={state.clearRoles}
+        data-testid={TESTIDS.configClearRoles}
+      />
+    </DraftFieldset>
   );
 
   const fields = (
@@ -172,42 +182,46 @@ export function ConfigScreen({
         </p>
         <TabPanel value={state.activeTab} fill>
           <div className="config-scroll">
-            <div className="config-card-roles">
-              {activeGroup.sections.map((section, index) => {
-                const faction = FACTION_COLOR_MAP[section.faction ?? activeGroup.faction];
-                const bulkSlot = section.roles.find((slot) => slot.isBulk === true);
-                return (
-                  <Fragment key={section.title}>
-                    {index > 0 && <hr className="config-card-divider" />}
-                    {bulkSlot !== undefined ? (
-                      <BulkRoleStepper
-                        roleId={bulkSlot.roleId}
-                        count={state.getBulkCount(bulkSlot.roleId, bulkSlot.count ?? 1)}
-                        maxCount={bulkSlot.count ?? 1}
-                        onCountChange={state.handleBulkCountChange}
-                      />
-                    ) : (
-                      <Section title={section.title}>
-                        {section.roles
-                          .flatMap((slot) => expandSlotToChipEntries(slot, state.variantOverrides))
-                          .map((entry) => (
-                            <RoleChip
-                              key={entry.key}
-                              id={entry.key}
-                              label={entry.label}
-                              selected={state.selection[entry.key] === true}
-                              onToggle={state.toggleRole}
-                              faction={faction}
-                              hasVariants={entry.hasVariants}
-                              onInfoPress={state.handleChipInfoPress}
-                            />
-                          ))}
-                      </Section>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </div>
+            <DraftFieldset legend="板子角色">
+              <div className="config-card-roles">
+                {activeGroup.sections.map((section, index) => {
+                  const faction = FACTION_COLOR_MAP[section.faction ?? activeGroup.faction];
+                  const bulkSlot = section.roles.find((slot) => slot.isBulk === true);
+                  return (
+                    <Fragment key={section.title}>
+                      {index > 0 && <hr className="config-card-divider" />}
+                      {bulkSlot !== undefined ? (
+                        <BulkRoleStepper
+                          roleId={bulkSlot.roleId}
+                          count={state.getBulkCount(bulkSlot.roleId, bulkSlot.count ?? 1)}
+                          maxCount={bulkSlot.count ?? 1}
+                          onCountChange={state.handleBulkCountChange}
+                        />
+                      ) : (
+                        <Section title={section.title}>
+                          {section.roles
+                            .flatMap((slot) =>
+                              expandSlotToChipEntries(slot, state.variantOverrides),
+                            )
+                            .map((entry) => (
+                              <RoleChip
+                                key={entry.key}
+                                id={entry.key}
+                                label={entry.label}
+                                selected={state.selection[entry.key] === true}
+                                onToggle={state.toggleRole}
+                                faction={faction}
+                                hasVariants={entry.hasVariants}
+                                onInfoPress={state.handleChipInfoPress}
+                              />
+                            ))}
+                        </Section>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </div>
+            </DraftFieldset>
           </div>
         </TabPanel>
       </Tabs>
@@ -218,7 +232,7 @@ export function ConfigScreen({
         onClose={state.handleCloseRoleInfo}
         showRealIdentity
         variant={state.roleInfoVariant}
-        board={{ selected: state.roleInfoSelected, onToggle: state.handleRoleInfoToggle }}
+        board={{ selected: state.roleInfoSelected, onToggle: state.toggleRoleInfoBoard }}
       />
     </>
   );
@@ -234,11 +248,11 @@ export function ConfigScreen({
       <Button
         size="lg"
         fullWidth
-        onClick={state.handleContinue}
-        loading={state.isSubmitting}
+        {...state.continueKey}
         disabled={
           (state.isNominateMode && !state.canNominate) ||
-          (settingsDialog !== undefined && !state.canEdit)
+          (settingsDialog !== undefined && !state.canEdit) ||
+          state.continueKey.disabled
         }
         data-testid={TESTIDS.configNextButton}
       >
@@ -248,63 +262,60 @@ export function ConfigScreen({
   );
   const dialog = nominationDialog ?? settingsDialog;
   if (dialog !== undefined) {
-    const requestClose = () => {
-      if (state.isSubmitting) return;
-      if (state.isDirty || settingsDialog?.rulesDirty === true) {
-        confirmAction({
-          label: '放弃修改？',
-          body: '还没有保存此次修改。',
-          onConfirm: dialog.onClose,
-        });
-      } else {
-        dialog.onClose();
-      }
-    };
     return (
-      <PanelDialog
-        open={dialog.open}
-        title={nominationDialog?.title ?? '房间设置'}
-        onClose={requestClose}
-        onExitComplete={dialog.onExitComplete}
-        dismissOnEscape
-        footer={submit}
-      >
-        <div className="config-dialog-tools">
-          {templateControl}
-          {reset}
-        </div>
-        {fields}
+      <KeyGroupProvider group={state.keys}>
         <PanelDialog
-          open={isPickerOpen}
-          title="选择板子"
-          onClose={() => setIsPickerOpen(false)}
-          dismissOnEscape
-          footer={null}
+          open={dialog.open}
+          title={nominationDialog?.title ?? '房间设置'}
+          height="full"
+          unsavedChanges={{
+            isDirty: state.isDirty || settingsDialog?.rulesDirty === true,
+            isSubmitting: state.keys.holds('any'),
+          }}
+          onClose={dialog.onClose}
+          onExitComplete={dialog.onExitComplete}
+          footer={submit}
         >
-          <BoardPickerScreen
-            exitPath={null}
-            onCustom={null}
-            onSelect={(name) => {
-              state.selectPreset(name);
-              setIsPickerOpen(false);
-            }}
-          />
+          <div className="config-dialog-tools">
+            {templateControl}
+            {reset}
+          </div>
+          {fields}
+          {isPickerOpen && (
+            <PanelSubpage
+              title="选择板子"
+              unsavedChanges={null}
+              onBack={() => setIsPickerOpen(false)}
+              footer={null}
+            >
+              <BoardPickerScreen
+                exitPath={null}
+                onCustom={null}
+                onSelect={(name) => {
+                  state.selectPreset(name);
+                  setIsPickerOpen(false);
+                }}
+              />
+            </PanelSubpage>
+          )}
+          {settingsDialog?.children}
         </PanelDialog>
-        {settingsDialog?.children}
-      </PanelDialog>
+      </KeyGroupProvider>
     );
   }
   return (
-    <div className="game-config-page" data-testid={TESTIDS.configScreenRoot}>
-      <ScreenHeader
-        parentPath={exitPath}
-        backTestId={TESTIDS.configBackButton}
-        title={templateControl}
-      >
-        {reset}
-      </ScreenHeader>
-      {fields}
-      <footer className="game-config-footer">{submit}</footer>
-    </div>
+    <KeyGroupProvider group={state.keys}>
+      <div className="game-config-page" data-testid={TESTIDS.configScreenRoot}>
+        <ScreenHeader
+          parentPath={exitPath}
+          backTestId={TESTIDS.configBackButton}
+          title={templateControl}
+        >
+          {reset}
+        </ScreenHeader>
+        {fields}
+        <footer className="game-config-footer">{submit}</footer>
+      </div>
+    </KeyGroupProvider>
   );
 }

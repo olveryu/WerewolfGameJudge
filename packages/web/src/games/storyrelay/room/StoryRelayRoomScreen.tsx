@@ -68,7 +68,6 @@ function StoryRelayRoomContent(
       isOverdue={screen.isOverdue}
       session={props.session}
       submit={screen.submit}
-      isSubmitting={screen.isSubmitting}
       openReview={screen.openReview}
     />
   );
@@ -104,7 +103,6 @@ function StoryRelayRoomContent(
                   title="轮流讲故事"
                   playerCount={config.numberOfPlayers}
                   settings={settings}
-                  guide={null}
                 />
               ),
             }

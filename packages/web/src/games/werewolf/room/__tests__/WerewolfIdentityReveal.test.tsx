@@ -13,11 +13,9 @@ import { WerewolfIdentityReveal } from '../components/WerewolfIdentityReveal';
 function viewing(overrides: Partial<RoleViewing> = {}): RoleViewing {
   return {
     isOpen: true,
-    isPending: false,
     entrance: 'first',
-    isConfirmationDisabled: false,
+    acknowledgeKey: { onClick: vi.fn() },
     open: vi.fn(),
-    close: vi.fn(),
     ...overrides,
   };
 }

@@ -40,6 +40,14 @@ import {
   createRoomSetupCapabilities,
 } from '@/features/room/model/RoomCapabilities';
 import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
+import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
+import { assertRoomKeyKind, pressRoomKey, roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
+//#cap identityViewing
+import { readyRoomKeyPress } from '@/test-utils/keyGroup';
+//#end
+//#cap sharedSteps
+import { pressKeySpec } from '@/test-utils/keyGroup';
+//#end
 //#cap identityViewing
 import type { RoomReviewContribution } from '@/features/room/review/types';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
@@ -270,14 +278,13 @@ describe('__GAME_PASCAL__ host controls', () => {
   const submit = vi.fn(async () => true);
   function hostModel(
     state: __GAME_PASCAL__State,
-    isSubmitting = false,
     roomCapabilities = capabilities(
       state.phase.kind === 'lobby',
       get__GAME_PASCAL__OccupiedSeatCount(state) === state.config.numberOfPlayers,
     ),
   ) {
     return create__GAME_PASCAL__HostManagement({
-      state, submit, capabilities: roomCapabilities, isSubmitting,
+      state, submit, capabilities: roomCapabilities,
 //#cap audioOrchestration
       onMusicSettings: vi.fn(),
 //#end
@@ -344,7 +351,7 @@ describe('__GAME_PASCAL__ host controls', () => {
     const getBeginAction = () =>
       hostModel(state).actions
         .find((entry) => entry.key === HOST_ACTION_KEYS.startGame);
-    expect(getBeginAction()?.state.kind).toBe('blocked');
+    expect(roomKeyState(getBeginAction())?.kind).toBe('blocked');
 
     state = drive(state, { type: '__GAME_ID__.role.viewed' });
     state = drive(state, { type: '__GAME_ID__.role.viewed' }, { userId: 'u1' });
@@ -355,7 +362,7 @@ describe('__GAME_PASCAL__ host controls', () => {
     state = drive(state, { type: '__GAME_ID__.role.viewed' }, { userId: 'u2' });
     state = drive(state, { type: '__GAME_ID__.role.viewed' }, { userId: 'u3' });
 //#end
-    expect(getBeginAction()?.state.kind).toBe('ready');
+    expect(roomKeyState(getBeginAction())?.kind).toBe('ready');
   });
 
   it('marks start pending only after the host has viewed their own identity', () => {
@@ -365,7 +372,7 @@ describe('__GAME_PASCAL__ host controls', () => {
     expect(hostModel(hostViewed).pendingActionKeys).toEqual([HOST_ACTION_KEYS.startGame]);
     const begin = hostModel(hostViewed).actions
       .find((action) => action.key === HOST_ACTION_KEYS.startGame);
-    expect(begin?.state.kind).toBe('blocked');
+    expect(roomKeyState(begin)?.kind).toBe('blocked');
 
 //#cap botsAndTakeover
     let unseated = drive(lobbyState(false), { type: 'room.seat.leave' });
@@ -387,17 +394,19 @@ describe('__GAME_PASCAL__ host controls', () => {
 //#cap botsAndTakeover
   it('offers fill-bots only for an open lobby and runs each setup action through its capability', () => {
     const roomCapabilities = capabilities(true, false);
-    const actions = hostModel(lobbyState(false), false, roomCapabilities).actions;
-    for (const [actionKey, capability] of [
-      [HOST_ACTION_KEYS.configureGame, roomCapabilities.canConfigureGame],
-      [HOST_ACTION_KEYS.fillBots, roomCapabilities.canFillBots],
-      [HOST_ACTION_KEYS.clearSeats, roomCapabilities.canClearSeats],
+    const actions = hostModel(lobbyState(false), roomCapabilities).actions;
+    for (const [actionKey, capability, expectedArgs] of [
+      [HOST_ACTION_KEYS.configureGame, roomCapabilities.canConfigureGame, []],
+      [HOST_ACTION_KEYS.fillBots, roomCapabilities.canFillBots, [HOST_ACTION_KEYS.fillBots]],
+      [HOST_ACTION_KEYS.clearSeats, roomCapabilities.canClearSeats, [HOST_ACTION_KEYS.clearSeats]],
     ] as const) {
       const action = actions.find((entry) => entry.key === actionKey);
-      if (action?.state.kind !== 'ready' || !capability.isAllowed)
+      if (roomKeyState(action)?.kind !== 'ready' || !capability.isAllowed)
         throw new Error(`Missing enabled setup action: ${actionKey}`);
-      action.state.onPress();
+      pressRoomKey(action);
+      // A command key hands its own key to the capability as the actionKey it submits with.
       expect(capability.execute).toHaveBeenCalledOnce();
+      expect(capability.execute).toHaveBeenCalledWith(...expectedArgs);
     }
     expect(actions.map((action) => action.key)).toContain(HOST_ACTION_KEYS.fillBots);
   });
@@ -406,44 +415,46 @@ describe('__GAME_PASCAL__ host controls', () => {
   it('never offers fill-bots and runs each setup action through its capability', () => {
     const roomCapabilities = capabilities(true, false);
     expect(roomCapabilities.canFillBots.isAllowed).toBe(false);
-    const actions = hostModel(lobbyState(false), false, roomCapabilities).actions;
-    for (const [actionKey, capability] of [
-      [HOST_ACTION_KEYS.configureGame, roomCapabilities.canConfigureGame],
-      [HOST_ACTION_KEYS.clearSeats, roomCapabilities.canClearSeats],
+    const actions = hostModel(lobbyState(false), roomCapabilities).actions;
+    for (const [actionKey, capability, expectedArgs] of [
+      [HOST_ACTION_KEYS.configureGame, roomCapabilities.canConfigureGame, []],
+      [HOST_ACTION_KEYS.clearSeats, roomCapabilities.canClearSeats, [HOST_ACTION_KEYS.clearSeats]],
     ] as const) {
       const action = actions.find((entry) => entry.key === actionKey);
-      if (action?.state.kind !== 'ready' || !capability.isAllowed)
+      if (roomKeyState(action)?.kind !== 'ready' || !capability.isAllowed)
         throw new Error(`Missing enabled setup action: ${actionKey}`);
-      action.state.onPress();
+      pressRoomKey(action);
+      // A command key hands its own key to the capability as the actionKey it submits with.
       expect(capability.execute).toHaveBeenCalledOnce();
+      expect(capability.execute).toHaveBeenCalledWith(...expectedArgs);
     }
     expect(actions.map((action) => action.key)).not.toContain(HOST_ACTION_KEYS.fillBots);
   });
 //#end
 
 //#cap identityViewing
-  // The action declares its confirmation; the action zone or the menu asks it, then runs onPress.
+  // The action declares its confirmation; the action zone or the menu asks it, then presses it.
   it('declares the role assignment confirmation and dispatches once confirmed', () => {
     submit.mockClear();
     const action = hostModel(lobbyState()).actions
       .find((entry) => entry.key === HOST_ACTION_KEYS.assignRoles);
-    if (action?.state.kind !== 'ready') throw new Error('Missing enabled role assignment');
+    assertRoomKeyKind(action, 'ready');
     expect(action.confirmation).toMatchObject({ body: '所有座位已满，将为每位玩家分配身份' });
-    action.state.onPress();
+    pressRoomKey(action);
     expect(submit).toHaveBeenCalledWith(
       '分配角色', { type: '__GAME_ID__.roles.assign' }, { actionKey: HOST_ACTION_KEYS.assignRoles },
     );
   });
 //#end
 //#cap !identityViewing
-  // The action declares its confirmation; the action zone or the menu asks it, then runs onPress.
+  // The action declares its confirmation; the action zone or the menu asks it, then presses it.
   it('declares the game start confirmation and dispatches once confirmed', () => {
     submit.mockClear();
     const action = hostModel(lobbyState()).actions
       .find((entry) => entry.key === HOST_ACTION_KEYS.startGame);
-    if (action?.state.kind !== 'ready') throw new Error('Missing enabled game start');
+    assertRoomKeyKind(action, 'ready');
     expect(action.confirmation).toMatchObject({ body: '将开始本局对局' });
-    action.state.onPress();
+    pressRoomKey(action);
     expect(submit).toHaveBeenCalledWith(
       '开始游戏', { type: '__GAME_ID__.game.begin' }, { actionKey: HOST_ACTION_KEYS.startGame },
     );
@@ -455,9 +466,9 @@ describe('__GAME_PASCAL__ host controls', () => {
     const state = stateFor('ended');
     const action = hostModel(state).actions
       .find((entry) => entry.key === HOST_ACTION_KEYS.restart);
-    if (action?.state.kind !== 'ready') throw new Error('Missing enabled terminal restart');
+    assertRoomKeyKind(action, 'ready');
     expect(action.confirmation).toMatchObject({ title: '重新开始？', tone: 'danger', confirmLabel: '重新开始' });
-    action.state.onPress();
+    pressRoomKey(action);
     expect(submit).toHaveBeenCalledWith('重新开始', {
       type: '__GAME_ID__.game.restart', gameSequence: state.gameSequence, wasEnded: true,
     }, { actionKey: HOST_ACTION_KEYS.restart });
@@ -473,7 +484,7 @@ describe('__GAME_PASCAL__ host controls', () => {
     expect(model.pendingActionKeys).toEqual([]);
   });
 
-  it('disables the lobby transition while a host command is submitting', () => {
+  it('draws the lobby transition busy while its own command is in flight', () => {
     const key =
 //#cap identityViewing
       HOST_ACTION_KEYS.assignRoles;
@@ -481,19 +492,24 @@ describe('__GAME_PASCAL__ host controls', () => {
 //#cap !identityViewing
       HOST_ACTION_KEYS.startGame;
 //#end
-    const action = hostModel(lobbyState(), true).actions
-      .find((entry) => entry.key === key);
-    expect(action?.state.kind).toBe('busy');
+    const flight = { inFlight: true, pendingKey: key };
+    const actions = hostModel(lobbyState()).actions;
+    expect(roomKeyState(actions.find((entry) => entry.key === key), flight)?.kind).toBe('busy');
+    // Every other command key is held while this one is in flight.
+    expect(roomKeyState(actions.find((entry) => entry.key === HOST_ACTION_KEYS.clearSeats), flight)).toEqual({
+      kind: 'blocked',
+      reason: COMMAND_IN_FLIGHT_REASON,
+    });
   });
 
-  // The restart declares its confirmation; the menu asks it and only then runs onPress.
+  // The restart declares its confirmation; the menu asks it and only then presses it.
   it('submits in-game restart only after confirmation', () => {
     submit.mockClear();
     const state = playingState();
     const action = hostModel(state).actions.find((entry) => entry.key === HOST_ACTION_KEYS.restart);
-    if (action?.state.kind !== 'ready') throw new Error('Missing restart action');
+    assertRoomKeyKind(action, 'ready');
     expect(action.confirmation?.body).toContain('不结算完成奖励');
-    action.state.onPress();
+    pressRoomKey(action);
     expect(submit).toHaveBeenCalledWith('重新开始', {
       type: '__GAME_ID__.game.restart', gameSequence: state.gameSequence, wasEnded: false,
     }, { actionKey: HOST_ACTION_KEYS.restart });
@@ -507,8 +523,8 @@ describe('__GAME_PASCAL__ host controls', () => {
       moves: [{ actionKey: 'start-game', standing: 'awaited' }],
     });
     const action = panel.actions.find((entry) => entry.key === 'mark-bots-viewed');
-    if (action?.state.kind !== 'ready') throw new Error('Missing bot viewing action');
-    action.state.onPress();
+    assertRoomKeyKind(action, 'ready');
+    pressRoomKey(action);
     expect(submit).toHaveBeenCalledWith(
       '标记机器人已查看',
       { type: '__GAME_ID__.bots.markAllBotsViewed' },
@@ -524,8 +540,8 @@ describe('__GAME_PASCAL__ host controls', () => {
       isAudioPlaying: true, exemptActionKeys: new Set<string>(),
     });
     const action = locked.actions.find((entry) => entry.key === HOST_ACTION_KEYS.restart);
-    expect(action?.state.kind).toBe('blocked');
-    expect(action?.state).not.toHaveProperty('onPress');
+    expect(roomKeyState(action)?.kind).toBe('blocked');
+    expect(roomKeyState(action)).not.toHaveProperty('onPress');
   });
 //#end
 });
@@ -548,7 +564,6 @@ function shellModel(
     stepInteraction?: StepInteraction;
 //#end
     controlledSeat?: number | null;
-    isSubmitting?: boolean;
 //#cap identityViewing
     onViewRolePress?: () => void;
 //#end
@@ -579,9 +594,10 @@ function shellModel(
     },
 //#end
     roomCode: '1234',
+    commands: testKeyGroup(),
     viewer,
     capabilities: capabilities(),
-    onBack: vi.fn(),
+    onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
     onTitleLongPress: vi.fn(),
     user: { id: viewer.userId, avatarUrl: null },
@@ -615,8 +631,6 @@ function shellModel(
       shareImage: vi.fn(async () => undefined),
     },
     isLobby: state.phase.kind === 'lobby',
-    isSubmitting: options.isSubmitting ?? false,
-    pendingActionKey: null,
 //#cap identityViewing
     effectiveSeat: options.controlledSeat ?? viewer.seat,
     onViewRolePress: options.onViewRolePress ?? vi.fn(),
@@ -657,25 +671,26 @@ it('asks, shows and acknowledges a night view in the action zone, then removes t
       },
       submit,
       isSuspended: false,
-      hasPendingCommand: false,
+      commands: testKeyGroup(),
+      hasPendingDurable: false,
       resolvePortrait: getRolePortrait,
       progress: step === null ? null : { current: 1, total: 1, label: step.title },
     });
   });
   const model = shellModel(state, 'host', undefined, { stepInteraction: hook.result.current });
   const action = hook.result.current.actions[0];
-  if (action?.state.kind !== 'ready') throw new Error('Expected a ready night view during narration');
+  assertRoomKeyKind(action, 'ready');
   expect(model.playerActions.actions).toContainEqual(action);
   expect(model.playerActions.progress).not.toBeNull();
   // 先问 → 内容 → 知道了, all in place in the action zone; only 知道了 submits the view.
-  await act(() => action.state.kind === 'ready' && action.state.onPress());
+  await act(async () => pressRoomKey(action));
   const question = hook.result.current.interaction;
   if (question?.kind !== 'confirm') throw new Error('Expected the view question in the zone');
-  act(() => question.onConfirm());
+  await act(() => pressKeySpec(question.confirmKey));
   const notice = hook.result.current.interaction;
   if (notice?.kind !== 'notice') throw new Error('Expected the private notice in the zone');
   expect(submit).not.toHaveBeenCalled();
-  await act(async () => { notice.onAcknowledge(); });
+  await act(() => pressKeySpec(notice.acknowledgeKey));
   hook.rerender();
   expect(submit).toHaveBeenCalledOnce();
   expect(hook.result.current.actions).toEqual([]);
@@ -744,15 +759,18 @@ describe('__GAME_PASCAL__ identity action', () => {
 //#end
     const buttons = result.current.shellModel.playerActions.actions;
     const button = buttons.find((entry) => entry.key === 'view-identity');
-    if (button?.state.kind !== 'ready') throw new Error('missing identity action');
+    assertRoomKeyKind(button, 'ready');
     // 先问再看: the action declares the question; the action zone asks it in place and the menu
     // in a dialog. Its press is what runs once the viewer has agreed.
     expect(button.confirmation).toEqual({ title: '查看身份？', confirmLabel: '查看' });
-    const openIdentity = button.state.onPress;
+    const openIdentity = readyRoomKeyPress(button);
     act(() => openIdentity());
     expect(result.current.roleViewing.isOpen).toBe(true);
     expect(session.dispatch).not.toHaveBeenCalled();
-    await act(async () => result.current.roleViewing.close());
+    // 「知道了」 on a first view is the room's submit key that records it.
+    const { submit } = result.current.roleViewing.acknowledgeKey;
+    if (submit === undefined) throw new Error('Expected the first view to acknowledge by submit');
+    await act(() => submit.action());
     expect(session.dispatch).toHaveBeenCalledWith(
       { type: '__GAME_ID__.role.viewed' },
 //#cap botsAndTakeover
@@ -768,9 +786,8 @@ describe('__GAME_PASCAL__ identity action', () => {
     const onViewRolePress = vi.fn();
     const model = shellModel(viewingState(), 'seated', undefined, { onViewRolePress });
     const button = model.playerActions.actions.find((action) => action.key === 'view-identity');
-    expect(button).toMatchObject({ label: '查看身份', audience: 'participant', standing: 'awaited', state: { kind: 'ready' } });
-    if (button?.state.kind !== 'ready') throw new Error('missing identity action');
-    button.state.onPress();
+    expect(button).toMatchObject({ label: '查看身份', audience: 'participant', standing: 'awaited', press: { kind: 'open' } });
+    pressRoomKey(button);
     expect(onViewRolePress).toHaveBeenCalledOnce();
   });
 
@@ -803,19 +820,19 @@ describe('__GAME_PASCAL__ identity action', () => {
 //#end
   });
 
-  it('hides identity in the lobby and from spectators, and locks it while submitting', () => {
+  it('hides identity in the lobby and from spectators, and keeps it open while a command runs', () => {
     expect(shellModel(lobbyState(), 'seated').playerActions.actions).toEqual([]);
     expect(shellModel(viewingState(), 'spectator').playerActions.actions).toEqual([]);
-    const locked = shellModel(viewingState(), 'seated', undefined, { isSubmitting: true });
-    const button = locked.playerActions.actions.find((entry) => entry.key === 'view-identity');
-    expect(button?.state.kind).toBe('blocked');
-    expect(button?.state).not.toHaveProperty('onPress');
+    // An open key: it submits nothing, so a room command in flight never holds it.
+    const button = shellModel(viewingState(), 'seated').playerActions.actions
+      .find((entry) => entry.key === 'view-identity');
+    expect(roomKeyState(button, { inFlight: true, pendingKey: HOST_ACTION_KEYS.startGame })?.kind).toBe('ready');
   });
 
   it.each(['playing', 'ended'] as const)('keeps identity available in %s', (phase) => {
     const model = shellModel(stateFor(phase), 'seated');
     expect(model.playerActions.actions.find((action) => action.key === 'view-identity'))
-      .toMatchObject({ state: { kind: 'ready' } });
+      .toMatchObject({ press: { kind: 'open' } });
   });
 });
 

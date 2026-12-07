@@ -91,11 +91,17 @@ function FieldView({
         <GameSettingsSection>
           <Stepper
             label={spec.label}
-            entry={{ kind: 'text', value: draft ?? String(value), onChangeText: onDraftChange }}
-            onDecrement={() => onStep(-1)}
-            onIncrement={() => onStep(1)}
-            isDecrementDisabled={value <= spec.min}
-            isIncrementDisabled={value >= spec.max}
+            entry={{
+              kind: 'text',
+              value: draft ?? String(value),
+              onChangeText: onDraftChange,
+              readOnly: false,
+            }}
+            decrementKey={{
+              disabled: value <= spec.min,
+              onClick: () => onStep(-1),
+            }}
+            incrementKey={{ disabled: value >= spec.max, onClick: () => onStep(1) }}
             testId={testId}
             decrementTestId={TESTIDS.gameConfigFieldDecrement(gameType, fieldKey)}
             incrementTestId={TESTIDS.gameConfigFieldIncrement(gameType, fieldKey)}

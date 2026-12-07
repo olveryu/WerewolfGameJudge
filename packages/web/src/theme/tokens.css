@@ -199,12 +199,25 @@
   --size-hand-card-width: 100px;
   --size-max-content-width: 600px;
   --size-tab-max-width: 192px;
+  /* A sideways scroller's edge fades (inlineScroller.css): how far each reaches, and the scroll
+     ranges over which the start fade grows and the end fade goes. */
+  --size-scroll-fade: 32px;
+  --range-scroll-fade-start: 0 var(--size-scroll-fade);
+  --range-scroll-fade-end: calc(100% - var(--size-scroll-fade)) 100%;
   --size-admin-metric-min: 210px;
   --size-admin-content: 1280px;
   --size-admin-row: 40px;
   --size-admin-room-table-compact: 352px;
   /* A side panel's width (PanelDialog `presentation="side"` from 840px). */
   --size-side-panel: 480px;
+  /*
+   * A bottom sheet at full height (BottomSheet, docs/DESIGN.md「浮层」): it stops under the page's
+   * header band so the page stays visible above it. svh, not dvh: the sheet does not jump while a
+   * browser's toolbar resizes mid-drag.
+   */
+  --size-sheet-full: calc(100svh - var(--size-header-band));
+  /* A lifted sheet (a card from 600px) never grows past this share of the screen. */
+  --size-sheet-card-max: 85dvh;
   --size-admin-login: 400px;
   --font-admin-table: 13px;
   --font-admin-metric: 26px;
