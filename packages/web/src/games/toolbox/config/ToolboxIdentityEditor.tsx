@@ -128,7 +128,12 @@ function IdentityRoleEditor({
           />
         </div>
         {isRemovable && (
-          <Button variant="ghost" onClick={onRemove} aria-label={`删除身份 ${index + 1}`}>
+          <Button
+            variant="danger-outline"
+            size="sm"
+            onClick={onRemove}
+            aria-label={`删除身份 ${index + 1}`}
+          >
             删除
           </Button>
         )}

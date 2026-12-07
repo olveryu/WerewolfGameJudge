@@ -12,7 +12,6 @@ import {
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { Button } from '@/components/Button';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { GameRules } from '@/components/GameRules';
 import { PanelDialog } from '@/components/PanelDialog';
@@ -524,11 +523,7 @@ export function SecrethitlerHistoryDialog({
       title="对局记录"
       subtitle={getMatchSummary(state)}
       onClose={onClose}
-      footer={
-        <Button variant="secondary" onClick={onClose}>
-          关闭
-        </Button>
-      }
+      footer={null}
     >
       <SecrethitlerMatchDetails state={state} view={view} mySeat={mySeat} />
     </PanelDialog>

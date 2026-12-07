@@ -8,8 +8,8 @@ import {
 } from '@game-judge/game-engine/games/storyrelay/public';
 import { useId, useState } from 'react';
 
-import { Button } from '@/components/Button';
 import { Disclosure } from '@/components/Disclosure';
+import { ReadyToggleButton } from '@/components/ReadyToggleButton';
 import { TextArea } from '@/components/TextArea';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
@@ -130,14 +130,19 @@ export function StoryRelayTaskEditor({
         <>
           {statusText !== '' && <p className="storyrelay-status">{statusText}</p>}
           {state.phase === 'answering' && (
-            <Button submit={readyKey} disabled={isExpired} data-testid={TESTIDS.storyRelayReady}>
+            <ReadyToggleButton
+              isReady={isReady}
+              submit={readyKey}
+              disabled={isExpired}
+              testId={TESTIDS.storyRelayReady}
+            >
               {isReady ? (
                 <IconArrowUndoOutline aria-hidden />
               ) : (
                 <IconCheckmarkOutline aria-hidden />
               )}
               {isReady ? '取消准备' : '准备好了'}
-            </Button>
+            </ReadyToggleButton>
           )}
         </>
       }

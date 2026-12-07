@@ -16,6 +16,7 @@ import {
   DrawGuessGuessLog,
   type DrawGuessGuessMessage,
   getGuessMessageKind,
+  GUESS_LOG_EMPTY_TEXT,
   GuessMessageContent,
 } from './DrawGuessGuessLog';
 
@@ -44,8 +45,8 @@ export function DrawGuessGuessPeek({ messages, viewerSeat }: DrawGuessGuessPeekP
         <span className="drawguess-guess-peek">
           <span className="drawguess-guess-peek-lines">
             {latest.length === 0 ? (
-              <span className="drawguess-guess-peek-line" data-kind="empty">
-                还没有人猜
+              <span className="drawguess-message drawguess-guess-peek-line" data-kind="empty">
+                {GUESS_LOG_EMPTY_TEXT}
               </span>
             ) : (
               latest.map((message) => (

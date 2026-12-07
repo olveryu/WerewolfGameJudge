@@ -6,6 +6,17 @@
   overflow: hidden;
 }
 
+/*
+ * On the page the seat list is the one scroller, the records and legend pinned below it. In the
+ * room dialog the list flows in the dialog body, which scrolls; no scroller inside a scroller.
+ */
+.notepad-page > .notepad-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .notepad-public {
   flex-shrink: 0;
   padding: var(--space-small) var(--space-medium) var(--space-tight);
@@ -53,4 +64,13 @@
   height: var(--space-small);
   border-radius: var(--radius-round);
   background: var(--faction-color);
+}
+
+.notepad-actions {
+  display: flex;
+  gap: var(--space-small);
+}
+
+.notepad-actions[data-fill] > * {
+  flex: 1 1 0;
 }

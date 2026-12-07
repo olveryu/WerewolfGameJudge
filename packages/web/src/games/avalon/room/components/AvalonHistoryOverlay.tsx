@@ -18,7 +18,6 @@ import {
 } from '@game-judge/game-engine/games/avalon/public';
 import { useState } from 'react';
 
-import { Button } from '@/components/Button';
 import { PanelDialog, PanelDialogTabBar } from '@/components/PanelDialog';
 import { TabPanel, Tabs } from '@/components/Tabs';
 import { TESTIDS } from '@/testids';
@@ -68,16 +67,7 @@ export function AvalonHistoryOverlay({
       title="对局记录"
       onClose={onClose}
       testId={TESTIDS.avalonHistoryOverlay}
-      footer={
-        <Button
-          variant="secondary"
-          size="lg"
-          onClick={onClose}
-          data-testid={TESTIDS.avalonHistoryClose}
-        >
-          关闭
-        </Button>
-      }
+      footer={null}
     >
       <div className="room-record-sheet">
         <div className="avalon-history-header">

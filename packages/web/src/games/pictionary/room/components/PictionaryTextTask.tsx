@@ -10,8 +10,8 @@ import {
 import { randomPick } from '@game-judge/game-engine/platform/random';
 import { useState } from 'react';
 
-import { Button } from '@/components/Button';
 import { formSubmission, useKeyGroupContext } from '@/components/keyGroup';
+import { ReadyToggleButton } from '@/components/ReadyToggleButton';
 import { TextField } from '@/components/TextField';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
@@ -174,15 +174,15 @@ export function PictionaryTextTask({
             autoComplete="off"
             data-testid={TESTIDS.pictionaryTextInput}
           />
-          <Button
+          <ReadyToggleButton
             type="submit"
-            variant={isReady ? 'secondary' : 'primary'}
+            isReady={isReady}
             submit={readyKey}
             disabled={(!isReady && !canComplete) || isExpired}
-            data-testid={TESTIDS.pictionaryTextSubmitButton}
+            testId={TESTIDS.pictionaryTextSubmitButton}
           >
             {isReady ? '继续编辑' : '完成编辑'}
-          </Button>
+          </ReadyToggleButton>
         </form>
       }
     >

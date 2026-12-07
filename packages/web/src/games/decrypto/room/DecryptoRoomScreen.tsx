@@ -11,7 +11,7 @@ import { useNavigate } from 'react-router';
 
 import { GameRules } from '@/components/GameRules';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
-import { RoomGameSummary } from '@/features/room/components/RoomGameSummary';
+import { RoomGameSettings, RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import {
   type RoomInformation,
   RoomInformationDialog,
@@ -29,6 +29,7 @@ import { TESTIDS } from '@/testids';
 import { DecryptoStatsPanel } from '../components/DecryptoStatsPanel';
 import { DECRYPTO_TEAM_NAMES } from '../model/decryptoTask';
 import { DECRYPTO_RULES } from '../rules';
+import { createDecryptoRoomSummarySettings } from './decryptoRoomAdapter';
 import { DecryptoStage } from './DecryptoStage';
 import { type DecryptoRoomScreenState, useDecryptoRoomState } from './hooks/useDecryptoRoomState';
 
@@ -80,6 +81,7 @@ function DecryptoRoomContent(
   const [information, setInformation] = useState<RoomInformation>(null);
   const openGuide = () => setInformation('guide');
   const openConfiguration = () => setInformation('configuration');
+  const settings = createDecryptoRoomSummarySettings(config);
   return (
     <RoomShell
       model={screen.shellModel}
@@ -115,12 +117,7 @@ function DecryptoRoomContent(
                 <RoomGameSummary
                   title="解码战"
                   playerCount={config.numberOfPlayers}
-                  settings={[
-                    {
-                      label: '出题模式',
-                      value: config.encryptorMode === 'rotating' ? '随机轮换' : '固定出题',
-                    },
-                  ]}
+                  settings={settings}
                 />
               ),
             }
@@ -158,7 +155,7 @@ function DecryptoRoomContent(
             configuration={
               <>
                 <p>{`解码战（${config.numberOfPlayers}人）`}</p>
-                <p>{`出题模式：${config.encryptorMode === 'rotating' ? '随机轮换' : '固定出题'}`}</p>
+                <RoomGameSettings settings={settings} />
               </>
             }
             onClose={() => setInformation(null)}

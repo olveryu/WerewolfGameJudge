@@ -26,6 +26,31 @@
     box-shadow var(--duration-fast) ease-out;
 }
 
+/*
+ * The small chip of a row it shares with other content: the small key height, the tight inline
+ * padding; on a touch screen an invisible `::before` keeps it a 44px target, as for a small key.
+ */
+.chip[data-size='sm'] {
+  min-height: var(--size-button-sm);
+  padding: 0 var(--space-small);
+}
+
+@media (pointer: coarse) {
+  .chip[data-size='sm'] {
+    position: relative;
+  }
+
+  .chip[data-size='sm']::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--size-min-touch-target));
+    height: max(100%, var(--size-min-touch-target));
+    translate: -50% -50%;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .chip {
     transition:

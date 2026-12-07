@@ -9,10 +9,10 @@ import '@/games/werewolf/components/faction.css';
 import { useParams } from 'react-router';
 
 import { Button } from '@/components/Button';
-import { IconButton } from '@/components/IconButton';
 import { PanelDialog } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextArea } from '@/components/TextArea';
+import { confirmAction } from '@/features/room/confirm';
 import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
 import { roomPath } from '@/features/room/navigation/roomFlowNavigation';
 import { buildNotepadSummary } from '@/games/werewolf/assistant/notepadSummary';
@@ -82,20 +82,30 @@ export function WerewolfNotepad({
     askWerewolfAssistantToAnalyseNotes(notes);
   };
 
-  const actions = (
-    <>
+  const confirmClear = () =>
+    confirmAction({
+      label: '清除本局笔记？',
+      body: '所有座位的笔记和记录都会清空，不能撤销。',
+      tone: 'danger',
+      confirmText: '清除',
+      onConfirm: notepad.clearAll,
+    });
+
+  // AI analysis and clear: one row, the same component and size. In the dialog footer the row
+  // fills the width; in the page header it sits at the trailing edge.
+  const renderActions = (fill: boolean) => (
+    <div className="notepad-actions" data-fill={fill || undefined}>
       {isAssistantAvailable && (
         <Button variant="outline" size="sm" onClick={handleAIAnalysis}>
           <IconSparklesOutline aria-hidden />
           AI分析
         </Button>
       )}
-      <IconButton
-        label="清除笔记"
-        icon={<IconTrashOutline aria-hidden />}
-        onClick={notepad.clearAll}
-      />
-    </>
+      <Button variant="danger-outline" size="sm" onClick={confirmClear}>
+        <IconTrashOutline aria-hidden />
+        清除笔记
+      </Button>
+    </div>
   );
   const editor = (
     <>
@@ -146,7 +156,7 @@ export function WerewolfNotepad({
   return surface.kind === 'page' ? (
     <div className="notepad-page">
       <ScreenHeader title="笔记" parentPath={roomPath(surface.roomCode)}>
-        {actions}
+        {renderActions(false)}
       </ScreenHeader>
       {editor}
     </div>
@@ -158,7 +168,7 @@ export function WerewolfNotepad({
       title="笔记"
       onClose={surface.onClose}
       onExitComplete={surface.onExitComplete}
-      footer={actions}
+      footer={renderActions(true)}
     >
       {editor}
     </PanelDialog>

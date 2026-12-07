@@ -3,8 +3,8 @@
 import { createPictionaryCommand } from '@game-judge/game-engine/games/pictionary/public';
 import { useState } from 'react';
 
-import { Button } from '@/components/Button';
 import { useKeyGroupContext } from '@/components/keyGroup';
+import { ReadyToggleButton } from '@/components/ReadyToggleButton';
 import { DrawingToolbar } from '@/features/drawing/components/DrawingToolbar';
 import {
   DRAWING_PALETTE,
@@ -145,14 +145,14 @@ export function PictionaryDrawingTask({
             onRedo={() => updateDraft({ type: 'element.redo' })}
             onClear={clearDrawing}
           />
-          <Button
-            variant={isReady ? 'secondary' : 'primary'}
+          <ReadyToggleButton
+            isReady={isReady}
             submit={readyKey}
             disabled={isReady ? isExpired : !canComplete}
-            data-testid={TESTIDS.pictionaryDrawingSubmitButton}
+            testId={TESTIDS.pictionaryDrawingSubmitButton}
           >
             {isReady ? '继续编辑' : '完成编辑'}
-          </Button>
+          </ReadyToggleButton>
         </>
       }
     >

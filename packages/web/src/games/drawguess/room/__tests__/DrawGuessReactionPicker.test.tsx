@@ -31,6 +31,7 @@ function renderPicker({
       phaseRevision={7}
       turnIndex={3}
       submit={submit}
+      entry={null}
     />,
     { wrapper: keyGroupWrapper(flight) },
   );

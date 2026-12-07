@@ -279,7 +279,6 @@ export const TESTIDS = {
   avalonHistorySummaryPendingSeats: 'avalon-history-summary-pending-seats',
   avalonHistoryOverlay: 'avalon-history-overlay',
   avalonHistoryTab: (round: number) => `avalon-history-tab-${round}`,
-  avalonHistoryClose: 'avalon-history-close',
   avalonHistoryRound: (round: number) => `avalon-history-round-${round}`,
   /** The fold head of a rejected proposal in the record (AvalonRecordRound's prefix + `-toggle`). */
   avalonHistoryProposalToggle: (round: number, proposal: number) =>

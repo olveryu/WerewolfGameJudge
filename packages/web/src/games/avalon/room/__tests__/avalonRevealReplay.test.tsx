@@ -349,7 +349,11 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     const zone = within(view.getByTestId(TESTIDS.roomActionZone));
     fireEvent.click(zone.getByRole('button', { name: '对局记录' }));
     expect(view.getByRole('dialog', { name: '对局记录' })).toBeVisible();
-    fireEvent.click(view.getByTestId(TESTIDS.avalonHistoryClose));
+    fireEvent.click(
+      within(view.getByTestId(TESTIDS.avalonHistoryOverlay)).getByTestId(
+        TESTIDS.roomDialogCloseButton,
+      ),
+    );
     await runExitFrames();
     expect(view.queryByRole('dialog', { name: '对局记录' })).not.toBeInTheDocument();
     const menu = await openMenu(view);

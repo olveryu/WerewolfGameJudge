@@ -63,7 +63,11 @@ function SeatActions({ model }: { readonly model: RoomProfileCardModel }) {
           离座
         </Button>
       ) : (
-        <Button variant="danger" submit={seatKey} data-testid={TESTIDS.playerProfileKickButton}>
+        <Button
+          variant="danger-outline"
+          submit={seatKey}
+          data-testid={TESTIDS.playerProfileKickButton}
+        >
           移出座位
         </Button>
       )}

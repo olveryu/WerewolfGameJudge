@@ -419,6 +419,11 @@ function DrawGuessDrawingView({
             phaseRevision={state.phaseRevision}
             turnIndex={state.turnIndex}
             submit={screen.submit}
+            entry={
+              isWideLayout ? null : (
+                <DrawGuessGuessPeek messages={viewModel.messages} viewerSeat={effectiveSeat} />
+              )
+            }
           />
           {isDrawer ? (
             <DrawingToolbar
@@ -486,15 +491,13 @@ function DrawGuessDrawingView({
             <DrawGuessCorrectToast messages={viewModel.messages} viewerSeat={effectiveSeat} />
           </div>
         </div>
-        {isWideLayout ? (
+        {isWideLayout && (
           <aside className="drawguess-guess-aside" aria-labelledby={asideTitleId}>
             <h3 id={asideTitleId} className="drawguess-guess-aside-title">
               猜词记录
             </h3>
             <DrawGuessGuessLog messages={viewModel.messages} viewerSeat={effectiveSeat} />
           </aside>
-        ) : (
-          <DrawGuessGuessPeek messages={viewModel.messages} viewerSeat={effectiveSeat} />
         )}
       </div>
     </RoomTaskFrame>
@@ -709,6 +712,7 @@ function DrawGuessRoundEndView({
         phaseRevision={state.phaseRevision}
         turnIndex={state.turnIndex}
         submit={screen.submit}
+        entry={null}
       />
     </DrawGuessStageColumn>
   );
