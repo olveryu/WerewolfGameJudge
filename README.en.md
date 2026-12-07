@@ -94,9 +94,9 @@ Most players play in the WeChat Mini Program (search "狼人面杀电子裁判�
   </tr>
   <tr>
     <td>
-      <img src="packages/web/src/assets/game-art/toolbox.webp" alt="Party Tools key art" width="100%">
-      <br><b>🎲 Party Tools</b> · no seats needed
-      <br>Roll dice, deal identities, keep party props at hand; no match history or rewards
+      <img src="packages/web/src/assets/game-art/toolbox.webp" alt="Party Toolbox key art" width="100%">
+      <br><b>🎲 Party Toolbox</b> · seated on joining
+      <br>Roll dice, deal identities, keep party props at hand; no winner, no match history or rewards
     </td>
     <td>
       <br><b>…all in the same room</b>
@@ -111,11 +111,10 @@ Most players play in the WeChat Mini Program (search "狼人面杀电子裁判�
 
 <table>
   <tr>
-    <td align="center"><img src="assets/readme/ui-home.jpg" width="160" alt="Home"><br><sub>Home · create / join a room</sub></td>
-    <td align="center"><img src="assets/readme/ui-games.jpg" width="160" alt="Game library"><br><sub>Game library · all 10 games</sub></td>
-    <td align="center"><img src="assets/readme/ui-werewolf-guide.jpg" width="160" alt="Werewolf guide"><br><sub>Werewolf guide · 50 roles / 28 boards</sub></td>
-    <td align="center"><img src="assets/readme/ui-room.jpg" width="160" alt="Room lobby"><br><sub>Room lobby · take a seat</sub></td>
-    <td align="center"><img src="assets/readme/ui-gacha.jpg" width="160" alt="Card packs"><br><sub>Card packs · open packs, unlock cosmetics</sub></td>
+    <td align="center"><img src="e2e/visual/__screenshots__/home.png" width="160" alt="Home"><br><sub>Home · create / join a room</sub></td>
+    <td align="center"><img src="e2e/visual/__screenshots__/game-picker.png" width="160" alt="Create a game"><br><sub>Create a game · main games and mini games</sub></td>
+    <td align="center"><img src="e2e/visual/__screenshots__/werewolf-encyclopedia.png" width="160" alt="Werewolf guide"><br><sub>Werewolf guide · 50 roles / 28 boards</sub></td>
+    <td align="center"><img src="e2e/visual/__screenshots__/gacha-five-pack.png" width="160" alt="Opening a card pack"><br><sub>Card packs · 5 cards a pack</sub></td>
   </tr>
 </table>
 
@@ -209,7 +208,7 @@ Contributors and AI coding agents: read [AGENTS.md](AGENTS.md) first (build, tes
 ## 📚 Docs
 
 - [Multi-game Platform Design](docs/multigame-platform-design.md) · [Room Shell Contract](docs/room-shell-contract.md)
-- Game designs: [Avalon](docs/avalon-game-design.md) · [FibKing Word Supply](docs/fibking-word-supply.md) · [Undercover](docs/undercover-game-design.md) · [Pictionary Relay](docs/pictionary-game-design.md) · [Draw & Guess](docs/drawguess-game-design.md) · [Story Relay](docs/story-relay-game-design.md) · [Spot Match](docs/spotmatch-game-design.md) · [Secret Hitler](docs/secrethitler-game-design.md) · [Decrypto](docs/decrypto-game-design.md) · [Party Tools](docs/tabletop-toolbox-proposal.md)
+- Game designs: [Avalon](docs/avalon-game-design.md) · [FibKing Word Supply](docs/fibking-word-supply.md) · [Undercover](docs/undercover-game-design.md) · [Pictionary Relay](docs/pictionary-game-design.md) · [Draw & Guess](docs/drawguess-game-design.md) · [Story Relay](docs/story-relay-game-design.md) · [Spot Match](docs/spotmatch-game-design.md) · [Secret Hitler](docs/secrethitler-game-design.md) · [Decrypto](docs/decoding-battle-game-design.md) · [Party Toolbox](docs/tabletop-toolbox-proposal.md)
 - [Deployment Guide](docs/DEPLOYMENT.md) · [Design System](docs/DESIGN.md) · [Network Resilience](docs/realtime-link-redesign.md)
 - [Gacha System](docs/gacha-system-design.md) · [Growth System](docs/growth-system-design.md) · [Offline Game Guide](docs/offline-sop.md)
 
@@ -227,7 +226,7 @@ In the WeChat Mini Program you sign in with WeChat — no separate registration.
 <details>
 <summary><b>Is every game auto-judged?</b></summary>
 
-Yes. All 10 games have their phases, rulings, and settlement run by the server, on the same room and reconnection machinery. Steps that belong at the table (Undercover descriptions, Werewolf daytime discussion) stay with the players, with the app prompting each phase.
+Yes. All 10 games have their phases, rulings, and settlement run by the server (for Werewolf: Night 1, dawn, and the sheriff election), on the same room and reconnection machinery. Steps that belong at the table (Undercover descriptions, Werewolf daytime discussion) stay with the players, with the app prompting each phase.
 
 </details>
 
