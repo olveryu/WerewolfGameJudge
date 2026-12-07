@@ -42,8 +42,8 @@ export type SheetLayout = 'sheet' | 'centered' | 'side';
 /**
  * Snap points as zag reads them: a fraction of the viewport height (`@zag-js/drawer` 1.47). An
  * `expandable` sheet opens and rests at three quarters, not at the platforms' half (iOS `.medium`,
- * Material 3's partial expansion): a panel's fixed heading and tab row take about 170px, and half
- * a phone screen leaves too little body under them.
+ * Material 3's partial expansion): under a panel's fixed grabber, heading and tab row, half a phone
+ * screen leaves too little body.
  */
 const EXPANDABLE_REST_POINT = 0.75;
 const FULL_SHEET = 1;

@@ -6,9 +6,8 @@ import { BottomSheet, type BottomSheetHeader, type SheetHeight } from '@/compone
  * A look (docs/DESIGN.md「浮层」): something to read and close without deciding anything (an
  * explanation, a roster, a ranking, a profile, a vote tally). On a phone it is a bottom sheet as
  * tall as its content; a long table opens at three quarters of the screen and is dragged up
- * (`expandable`). It
- * has no confirm key; an action that needs confirming inside it asks through `confirmAction`,
- * which opens a decision card.
+ * (`expandable`). It has no confirm key; an action that needs confirming inside it asks through
+ * `confirmAction`, which opens a decision card.
  */
 export function InfoSheet({
   open,
