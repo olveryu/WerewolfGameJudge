@@ -584,8 +584,8 @@
 - [游戏类型](../packages/game-engine/src/platform/protocol/gameTypes.ts)
 - [纯引擎 catalog](../packages/game-engine/src/games/catalog.ts)
 - [Worker catalog](../packages/api-worker/src/games/catalog.ts)
-- [客户端 catalog](../src/games/catalog.ts)
-- [RoomShell 模型](../src/features/room/model/RoomShellModel.ts)
+- [客户端 catalog](../packages/web/src/games/catalog.ts)
+- [RoomShell 模型](../packages/web/src/features/room/model/RoomShellModel.ts)
 
 这些是已核对的接入锚点，不是完整实施文件清单；具体类型扩展、存储和路由需在实现阶段双向核对调用方与消费者。本稿不宣称接入无需修改任何平台类型。
 
