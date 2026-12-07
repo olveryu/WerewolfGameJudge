@@ -140,17 +140,34 @@ test('polls again when the connection drops while reading a 200 body', async () 
   );
   const h = harness([dropped, VERSION]);
   assert.equal((await awaitNpmVersion(h.options)).attempts, 2);
+  assert.ok(
+    h.logs.some((line) => line.includes('last HTTP status: 200 with an interrupted body (poll 1)')),
+  );
   assert.match(
     h.logs.find((line) => line.startsWith('::warning')),
     /poll 1 request error \(TypeError: terminated\)/,
   );
 });
 
+test('names the transport error cause code', async () => {
+  const h = harness([new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } }), VERSION]);
+  await awaitNpmVersion(h.options);
+  assert.match(h.logs[0], /poll 1 request error \(TypeError: fetch failed \[ECONNRESET\]\)/);
+});
+
 test('rejects a 200 that names another version or cannot be read', async () => {
   await assert.rejects(
     awaitNpmVersion(harness(['0.0.0-g55f92885']).options),
-    /returned version "0.0.0-g55f92885"/,
+    /poll 1 returned HTTP 200 without version 0\.0\.0-gc182e1bb: \{"version":"0\.0\.0-g55f92885"\}/,
   );
+  for (const falsy of ['null', 'false', '0', '""']) {
+    const h = harness([new Response(falsy, { status: 200 })]);
+    await assert.rejects(
+      awaitNpmVersion(h.options),
+      new RegExp(`${versionUrl(NAME, VERSION)}: poll 1 returned HTTP 200 without version`),
+    );
+    assert.equal(h.requests.length, 1, `${falsy} body fails on the first poll`);
+  }
   await assert.rejects(
     awaitNpmVersion(harness([new Response('<html>', { status: 200 })]).options),
     (error) => {

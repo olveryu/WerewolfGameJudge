@@ -70,9 +70,11 @@ export async function awaitNpmVersion({
   let lastStatus = 'none';
   let lastError = 'none';
   const transportError = (attempt, error) => {
-    lastError = `${error.name}: ${error.message} (poll ${attempt})`;
+    // undici puts the socket or DNS reason (ECONNRESET, ENOTFOUND, ...) in `cause`.
+    const reason = error.cause?.code ? ` [${error.cause.code}]` : '';
+    lastError = `${error.name}: ${error.message}${reason} (poll ${attempt})`;
     log(
-      `::warning title=npm availability::${name}@${version}: poll ${attempt} request error (${error.name}: ${error.message})`,
+      `::warning title=npm availability::${name}@${version}: poll ${attempt} request error (${error.name}: ${error.message}${reason})`,
     );
   };
   for (let attempt = 1; ; attempt++) {
@@ -98,7 +100,6 @@ export async function awaitNpmVersion({
       transportError(attempt, error);
     }
     if (response?.status === 200) {
-      lastStatus = `200 (poll ${attempt})`;
       let body;
       try {
         body = await response.json();
@@ -107,11 +108,16 @@ export async function awaitNpmVersion({
           throw new Error(`${url}: poll ${attempt} returned HTTP 200 with an unreadable body`, {
             cause: error,
           });
+        lastStatus = `200 with an interrupted body (poll ${attempt})`;
         transportError(attempt, error);
       }
-      if (body) {
-        if (body.version !== version)
-          throw new Error(`${url} returned version ${JSON.stringify(body.version)}`);
+      // `response.json()` never resolves to undefined, so this means the body was read.
+      if (body !== undefined) {
+        if (body?.version !== version)
+          throw new Error(
+            `${url}: poll ${attempt} returned HTTP 200 without version ${version}: ` +
+              JSON.stringify(body).slice(0, 300),
+          );
         return { attempts: attempt, seconds: elapsedSeconds() };
       }
     } else if (response) {
