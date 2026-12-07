@@ -8,6 +8,7 @@ import type { PresetName } from '@game-judge/game-engine/games/werewolf/public';
 
 import { PanelOrSubpage } from '@/components/PanelDialog';
 import { useOverlayContent } from '@/components/useOverlayContent';
+import { TESTIDS } from '@/testids';
 
 import { BoardStrategyContent } from './BoardStrategyContent';
 
@@ -29,6 +30,7 @@ export function BoardStrategyModal({
       onClose={onClose}
       onExitComplete={shown.onExitComplete}
       closeLabel="关闭攻略"
+      testId={TESTIDS.boardStrategyPanel}
       footer={null}
     >
       <BoardStrategyContent boardName={shown.content} />

@@ -112,6 +112,34 @@ export interface GameRuleOverrides {
 export type WerewolfRules = Required<GameRuleOverrides>;
 
 /**
+ * What follows the first night when the first-day sheriff election runs, in order (the engine's
+ * `handleEndNight` opens the election before the night is announced). Every wording of the order
+ * is derived from this one list: the full sentence, and the rules page flow's short phrases. A
+ * step's full wording is written as the phrases a narrow flow stage may wrap between.
+ */
+const DAWN_STEPS_WITH_SHERIFF_ELECTION = [
+  { phrases: ['进行', '警长竞选'], brief: '竞选' },
+  { phrases: ['公布', '夜间结果'], brief: '公布' },
+] as const;
+
+const [ELECTION_STEP, ANNOUNCE_STEP] = DAWN_STEPS_WITH_SHERIFF_ELECTION;
+
+/** When the first-day sheriff election runs: the one sentence the rules form and the rules page read. */
+export const WEREWOLF_SHERIFF_ELECTION_ORDER = `首夜结束后先${ELECTION_STEP.phrases.join('')}，再${ANNOUNCE_STEP.phrases.join('')}。`;
+
+/** The same order as two short phrases (「先竞选」「再公布」), for a stage of the rules page's flow. */
+export const WEREWOLF_SHERIFF_ELECTION_ORDER_BRIEF = [
+  `先${ELECTION_STEP.brief}`,
+  `再${ANNOUNCE_STEP.brief}`,
+] as const;
+
+/**
+ * What dawn does when the first-day sheriff election is off: the night is announced at once.
+ * Given as its phrases (「公布」「夜间结果」), for a stage of the rules page's flow.
+ */
+export const WEREWOLF_DAWN_WITHOUT_SHERIFF_ELECTION = ANNOUNCE_STEP.phrases;
+
+/**
  * House-rule schema for the Werewolf rules step. Defaults mirror the engine's
  * fallbacks when an override is absent (sheriff election on, the rest off).
  * Sheriff election and witch self-heal are remembered for the next room;
@@ -122,7 +150,7 @@ export const WEREWOLF_RULES_SCHEMA: GameConfigSchema<WerewolfRules> = {
     isSheriffElectionEnabled: {
       kind: 'toggle',
       label: '首日警长竞选',
-      hint: '首夜结束后先进行警长竞选，再公布夜间结果。',
+      hint: WEREWOLF_SHERIFF_ELECTION_ORDER,
       isRemembered: true,
     },
     witchCanSelfHeal: {

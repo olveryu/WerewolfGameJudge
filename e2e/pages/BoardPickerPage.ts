@@ -2,7 +2,7 @@ import {
   TEMPLATE_CATEGORY_LABELS,
   type TemplateCategory,
 } from '@game-judge/game-engine/games/werewolf/public';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
 
@@ -12,6 +12,7 @@ import { TESTIDS } from '../../packages/web/src/testids';
  * Encapsulates BoardPicker screen interactions:
  * - Waiting for the screen to be visible
  * - Selecting a preset template by name
+ * - Opening a board's strategy
  *
  * The BoardPicker is the intermediate screen between Home and Config.
  * After clicking "创建房间", users land here to browse / select a preset.
@@ -50,11 +51,30 @@ export class BoardPickerPage {
     const cardHeader = this.page.getByTestId(TESTIDS.boardCardHeader(name));
     await expect(cardHeader).toContainText(name, { timeout: 5000 });
     await cardHeader.click();
-    await expect(cardHeader).toHaveAttribute('aria-expanded', 'true');
+    // The head is the summary of the card's fold: the fold (its parent) carries the open state.
+    await expect
+      .poll(() => cardHeader.evaluate((head) => head.parentElement?.hasAttribute('open') === true))
+      .toBe(true);
 
     const selectButton = this.page.getByTestId(TESTIDS.boardCardSelectButton(name));
     await expect(selectButton).toHaveText('以此为基础');
     await selectButton.click();
+  }
+
+  /** Expand a board's card on the current tab and open its strategy; returns the strategy panel. */
+  async openStrategy(name: string): Promise<Locator> {
+    const cardHeader = this.page.getByTestId(TESTIDS.boardCardHeader(name));
+    await cardHeader.click();
+    // The head is the summary of the card's fold: the fold (its parent) carries the open state.
+    await expect
+      .poll(() => cardHeader.evaluate((head) => head.parentElement?.hasAttribute('open') === true))
+      .toBe(true);
+    const strategyButton = this.page.getByTestId(TESTIDS.boardCardStrategyButton(name));
+    await expect(strategyButton).toHaveText('查看攻略');
+    await strategyButton.click();
+    const panel = this.page.getByTestId(TESTIDS.boardStrategyPanel);
+    await expect(panel).toContainText(`${name} · 攻略`);
+    return panel;
   }
 
   /**

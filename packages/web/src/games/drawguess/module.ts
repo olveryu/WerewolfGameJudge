@@ -8,6 +8,7 @@ import {
   getDrawGuessUserSeat,
 } from '@game-judge/game-engine/games/drawguess/public';
 
+import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
 import {
@@ -17,8 +18,8 @@ import {
 import { drawGuessReview } from './review/drawGuessReview';
 import { getDrawGuessRoomCommandFailureMessage } from './room/drawGuessRoomCommandFailureMessage';
 import { DrawGuessRoomScreen } from './room/DrawGuessRoomScreen';
+import { DRAWGUESS_RULES } from './rules';
 import { DrawGuessConfigEstimate } from './screens/DrawGuessConfigEstimate';
-import { DrawGuessRulesScreen } from './screens/DrawGuessRulesScreen';
 
 export const createDrawGuessClientModule = defineClientGameModule<
   'drawguess',
@@ -40,7 +41,7 @@ export const createDrawGuessClientModule = defineClientGameModule<
       creationLabel: '创建你画我猜房间',
       Extra: DrawGuessConfigEstimate,
     }),
-  GuideScreen: DrawGuessRulesScreen,
+  GuideScreen: createRulesGuideScreen(DRAWGUESS_RULES),
   review: drawGuessReview,
   isUserSeated: (state, userId) => getDrawGuessUserSeat(state, userId) !== null,
   canSwitchAccount: (state) => state.phase.kind === 'lobby',

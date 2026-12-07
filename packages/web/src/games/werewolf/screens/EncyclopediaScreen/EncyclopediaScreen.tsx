@@ -164,6 +164,7 @@ export function WerewolfEncyclopedia({
         gameState={gameState}
         isHost={isHost}
         hasRoomContext={hasRoomContext}
+        placement={route === null ? 'room' : 'page'}
       />
     );
   };

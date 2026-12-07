@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 
 import { Button } from '@/components/Button';
+import { Disclosure } from '@/components/Disclosure';
 import { SegmentedChoice, TabList, TabPanel, Tabs } from '@/components/Tabs';
 import type {
   AdminD1Insights,
@@ -40,8 +41,7 @@ type QueryRow = AdminD1Insights['queries'][number];
 
 function QueryDetails({ row }: { row: QueryRow }) {
   return (
-    <details>
-      <summary>{row.label}</summary>
+    <Disclosure variant="plain" label={row.label}>
       <p className="admin-muted">查询标识：{row.id.slice(0, 12)}</p>
       <p className="admin-muted">
         {row.count > 0
@@ -49,7 +49,7 @@ function QueryDetails({ row }: { row: QueryRow }) {
           : '暂无单次平均数据'}
       </p>
       <p className="admin-muted">名称仅按涉及的表推测，不能确定调用来源。SQL 文本不展示。</p>
-    </details>
+    </Disclosure>
   );
 }
 

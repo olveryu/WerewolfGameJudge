@@ -14,6 +14,7 @@ import { useNavigate } from 'react-router';
 
 import { Button } from '@/components/Button';
 import { DecisionDialog } from '@/components/DecisionDialog';
+import { GameRules } from '@/components/GameRules';
 import { PanelDialog } from '@/components/PanelDialog';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
@@ -56,7 +57,7 @@ import {
 import { SecrethitlerIdentityReveal } from '../components/SecrethitlerIdentityReveal';
 import { toSecrethitlerRoleIntro } from '../components/SecrethitlerRoleCardAdapter';
 import { SecrethitlerStatsPanel } from '../components/SecrethitlerStatsPanel';
-import { SecrethitlerRules } from '../screens/SecrethitlerRulesScreen';
+import { SECRETHITLER_RULES } from '../rules';
 import {
   type SecrethitlerRoomScreenState,
   useSecrethitlerRoomState,
@@ -173,7 +174,7 @@ function SecrethitlerRoomContent(
           <RoomInformationDialog
             information={information}
             guideTitle="秘密希特勒玩法"
-            guide={<SecrethitlerRules embedded />}
+            guide={<GameRules doc={SECRETHITLER_RULES} placement="room" room={null} />}
             configuration={<SecrethitlerBoardInfo state={screen.state} embedded />}
             onClose={() => setInformation(null)}
           />

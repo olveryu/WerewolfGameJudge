@@ -1,7 +1,8 @@
 /**
- * The strategy guide stays true to the boards: every role it names is on the board, every special
- * role of the board is named, role names (full or shortened) are never typed by hand, and no
- * unsourced win rates.
+ * The strategy guide stays true to the boards: every role it names is on the board, the one-line
+ * plan points at one or two core roles only (every special role of the board is still covered: the
+ * panel renders each one's own rule copy under 「更多」), role names (full or shortened) are never
+ * typed by hand, and no unsourced win rates; the lines read without opening anything stay short.
  * Coverage of the preset names themselves is a compile-time guarantee (`Record<PresetName, …>`).
  */
 import {
@@ -21,6 +22,17 @@ import {
 
 const BASE_ROLE_IDS: ReadonlySet<RoleId> = new Set<RoleId>(['wolf', 'villager']);
 
+/** The one-line plan fits one 390px panel line at body size; a side headline fits beside its label. */
+const ONE_LINE_MAX_CHARS = 25;
+const HEADLINE_MAX_CHARS = 16;
+/** The one-line plan names the board's core roles, not every special role. */
+const ONE_LINE_MAX_ROLES = 2;
+
+/** Length as read: characters other than punctuation and spaces. */
+function readLength(text: string): number {
+  return text.replaceAll(/[\p{P}\s]/gu, '').length;
+}
+
 const BOARD_NAMES: readonly PresetName[] = PRESET_TEMPLATES.map((template) => template.name);
 
 /** Display names of the special roles, longest first so a short name never hides a longer one. */
@@ -29,15 +41,27 @@ const SPECIAL_ROLE_NAMES = getAllRoleIds()
   .map((roleId) => getRoleCard(roleId).displayName)
   .toSorted((a, b) => b.length - a.length);
 
+/** The short lines read without opening anything: the one-line plan and the side headlines. */
+function shortLinesOf(strategy: BoardStrategy): readonly { line: StrategyLine; max: number }[] {
+  const headlines = [
+    strategy.goodHeadline,
+    strategy.wolfHeadline,
+    ...(strategy.extraStrategy === undefined ? [] : [strategy.extraStrategy.headline]),
+  ];
+  return [
+    { line: strategy.oneLine, max: ONE_LINE_MAX_CHARS },
+    ...headlines.map((line) => ({ line, max: HEADLINE_MAX_CHARS })),
+  ];
+}
+
 function sectionsOf(strategy: BoardStrategy): readonly (readonly StrategyLine[])[] {
   return [
-    [strategy.summary],
+    shortLinesOf(strategy).map(({ line }) => line),
     strategy.goodStrategy,
     strategy.wolfStrategy,
     strategy.extraStrategy?.items ?? [],
     strategy.firstNight,
     strategy.pitfalls,
-    [strategy.overview],
   ];
 }
 
@@ -94,12 +118,9 @@ describe('board strategy contract', () => {
     expect(offBoard).toEqual([]);
   });
 
-  it.each(BOARD_NAMES)('%s names every special role on the board', (boardName) => {
-    const mentioned = mentionedRoles(BOARD_STRATEGY[boardName]);
-    const unnamed = [...new Set(getPresetBoard(boardName).roles)].filter(
-      (roleId) => !BASE_ROLE_IDS.has(roleId) && !mentioned.has(roleId),
-    );
-    expect(unnamed).toEqual([]);
+  it.each(BOARD_NAMES)('%s points its one-line plan at no more than two roles', (boardName) => {
+    const named = new Set(BOARD_STRATEGY[boardName].oneLine.roleIds);
+    expect(named.size).toBeLessThanOrEqual(ONE_LINE_MAX_ROLES);
   });
 
   it.each(BOARD_NAMES)('%s writes role names only through role ids', (boardName) => {
@@ -117,6 +138,13 @@ describe('board strategy contract', () => {
   it.each(BOARD_NAMES)('%s tags 第三方 exactly when it has a third-party section', (boardName) => {
     const strategy = BOARD_STRATEGY[boardName];
     expect(strategy.tags.includes('第三方')).toBe(strategy.extraStrategy?.kind === 'thirdParty');
+  });
+
+  it.each(BOARD_NAMES)('%s keeps its one-line plan and headlines short', (boardName) => {
+    const tooLong = shortLinesOf(BOARD_STRATEGY[boardName])
+      .filter(({ line, max }) => readLength(line.text) > max)
+      .map(({ line }) => line.text);
+    expect(tooLong).toEqual([]);
   });
 
   it.each(BOARD_NAMES)('%s repeats no sentence within a section', (boardName) => {

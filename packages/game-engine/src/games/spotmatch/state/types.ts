@@ -19,6 +19,8 @@ export const SPOTMATCH_MAX_PLAYERS = 20;
 export const SPOTMATCH_DEFAULT_PLAYERS = 4;
 export const SPOTMATCH_SUCCESS_PAUSE_MS = 3000;
 export const SPOTMATCH_WRONG_LOCK_MS = 1000;
+/** Hand sizes the host can pick. */
+export const SPOTMATCH_HAND_SIZES = [5, 8, 10, 15] as const;
 
 export interface SpotmatchConfig {
   readonly numberOfPlayers: number;
@@ -43,7 +45,7 @@ export const SPOTMATCH_CONFIG_SCHEMA: GameConfigSchema<SpotmatchConfig> = {
       kind: 'choice',
       label: '每人牌数',
       hint: '先出完者获胜；比赛不限时。',
-      options: [5, 8, 10, 15].map((value) => ({ value, label: `${value} 张` })),
+      options: SPOTMATCH_HAND_SIZES.map((value) => ({ value, label: `${value} 张` })),
     },
   },
   defaults: DEFAULT_SPOTMATCH_CONFIG,

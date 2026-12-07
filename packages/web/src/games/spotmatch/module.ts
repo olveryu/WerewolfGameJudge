@@ -7,6 +7,7 @@ import {
   type SpotmatchState,
 } from '@game-judge/game-engine/games/spotmatch/public';
 
+import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
 import {
@@ -16,7 +17,7 @@ import {
 import { spotmatchReview } from './review/spotmatchReview';
 import { getSpotmatchRoomCommandFailureMessage } from './room/spotmatchRoomCommandFailureMessage';
 import { SpotmatchRoomScreen } from './room/SpotmatchRoomScreen';
-import { SpotmatchRulesScreen } from './screens/SpotmatchRulesScreen';
+import { SPOTMATCH_RULES } from './rules';
 
 export const createSpotmatchClientModule = defineClientGameModule<
   'spotmatch',
@@ -37,7 +38,7 @@ export const createSpotmatchClientModule = defineClientGameModule<
       getFailureMessage: getSpotmatchRoomCommandFailureMessage,
       creationLabel: '创建一眼成对房间',
     }),
-  GuideScreen: SpotmatchRulesScreen,
+  GuideScreen: createRulesGuideScreen(SPOTMATCH_RULES),
   review: spotmatchReview,
   isUserSeated: (state, userId) => getSpotmatchUserSeat(state, userId) !== null,
   canSwitchAccount: (state) => state.phase.kind === 'lobby',

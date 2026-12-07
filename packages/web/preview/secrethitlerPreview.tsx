@@ -8,6 +8,7 @@ import { MemoryRouter, Route, Routes, useNavigate, useParams } from 'react-route
 
 import { AlertHostSlot } from '@/components/AlertHostSlot';
 import { AppToaster } from '@/components/AppToaster';
+import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { AuthProvider, useAuthContext } from '@/contexts/AuthContext';
 import { ServiceProvider } from '@/contexts/ServiceContext';
 import { createGameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
@@ -17,7 +18,7 @@ import { defineSecrethitlerConfig } from '@/games/secrethitler/module';
 import { secrethitlerReview } from '@/games/secrethitler/review/secrethitlerReview';
 import { SECRETHITLER_PHASE_LABELS } from '@/games/secrethitler/room/secrethitlerPresentation';
 import { SecrethitlerRoomScreen } from '@/games/secrethitler/room/SecrethitlerRoomScreen';
-import { SecrethitlerRulesScreen } from '@/games/secrethitler/screens/SecrethitlerRulesScreen';
+import { SECRETHITLER_RULES } from '@/games/secrethitler/rules';
 import { GamePickerPage } from '@/routes/games/GamePickerPage';
 import { HomePage } from '@/routes/home/HomePage';
 import { buildSecrethitlerPhaseStates } from '@/test-utils/secrethitlerState';
@@ -25,6 +26,8 @@ import { showNoticeToast } from '@/utils/alertPresets';
 
 import { createPreviewRoomLink, createPreviewServices, previewAudio } from './offlineServices';
 import type { PreviewGame, PreviewPage } from './previewGames';
+
+const SecrethitlerRulesPage = createRulesGuideScreen(SECRETHITLER_RULES);
 
 const states = buildSecrethitlerPhaseStates();
 const phaseOptions = Array.from(states.keys());
@@ -86,7 +89,7 @@ function PreviewRoutes({
       <Route path="/" element={<HomePage />} />
       <Route path="/games" element={<GamePickerPage />} />
       <Route path="/game/:gameType/config/:mode/:roomCode?" element={<ConfigRoute link={link} />} />
-      <Route path="/game/secrethitler/guide/:roomCode?" element={<SecrethitlerRulesScreen />} />
+      <Route path="/game/secrethitler/guide/:roomCode?" element={<SecrethitlerRulesPage />} />
       <Route
         path="/room/:roomCode"
         element={

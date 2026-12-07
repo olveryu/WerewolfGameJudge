@@ -98,6 +98,7 @@ test('FibKing config, room, rules, and identity fit the small-mobile viewport', 
 
     await hostRoom.openRules();
     await expectNoHorizontalOverflow(hostPage);
+    await hostPage.getByTestId(TESTIDS.gameRulesTab('full')).click();
     const firstGuideSection = hostPage.getByTestId(TESTIDS.gameGuideSectionTitle).first();
     await expect(firstGuideSection).toHaveText('三个身份');
     await expect(firstGuideSection).toBeVisible();

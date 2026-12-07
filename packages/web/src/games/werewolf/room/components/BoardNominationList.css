@@ -7,36 +7,20 @@
   text-align: center;
 }
 
+/* The fold insets its head by a small space, so the card adds the rest. */
 .nomination-card {
-  padding: var(--space-medium);
+  padding: var(--space-small);
   border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-card-nested);
   background: var(--color-card);
   box-shadow: var(--surface-panel-shadow);
 }
 
+/* The fold's head (the shared Disclosure, header variant): name and submitter, count and stats. */
 .nomination-card-header {
   display: flex;
   align-items: center;
-  flex: 1;
   gap: var(--space-small);
-  min-width: 0;
-  color: var(--color-text-secondary);
-  text-align: left;
-  transition: background-color var(--duration-fast) ease-out;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .nomination-card-header {
-    transition:
-      background-color var(--duration-fast) ease-out,
-      transform var(--duration-fast) ease-out;
-  }
-}
-
-:enabled:active > .nomination-card-header {
-  background: var(--color-surface-hover);
-  transform: translateY(var(--space-micro));
 }
 
 .nomination-card-title {
@@ -88,7 +72,7 @@
 }
 
 .nomination-roles {
-  margin: var(--space-small) 0;
+  padding: var(--space-tight) var(--space-small) var(--space-small);
 }
 
 .nomination-role-hint {
@@ -103,11 +87,5 @@
   display: flex;
   align-items: center;
   gap: var(--space-small);
-  padding-top: var(--space-small);
-}
-
-@media (hover: hover) {
-  :enabled:hover > .nomination-card-header {
-    transform: translateY(calc(-1 * var(--space-micro)));
-  }
+  padding: var(--space-small);
 }

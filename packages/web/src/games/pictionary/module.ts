@@ -8,6 +8,7 @@ import {
   type PictionaryState,
 } from '@game-judge/game-engine/games/pictionary/public';
 
+import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
 import {
@@ -17,7 +18,7 @@ import {
 import { pictionaryReview } from './review/pictionaryReview';
 import { getPictionaryRoomCommandFailureMessage } from './room/pictionaryRoomCommandFailureMessage';
 import { PictionaryRoomScreen } from './room/PictionaryRoomScreen';
-import { PictionaryRulesScreen } from './screens/PictionaryRulesScreen';
+import { PICTIONARY_RULES } from './rules';
 
 export const createPictionaryClientModule = defineClientGameModule<
   'pictionary',
@@ -38,7 +39,7 @@ export const createPictionaryClientModule = defineClientGameModule<
       getFailureMessage: getPictionaryRoomCommandFailureMessage,
       creationLabel: '创建你画我猜接龙房间',
     }),
-  GuideScreen: PictionaryRulesScreen,
+  GuideScreen: createRulesGuideScreen(PICTIONARY_RULES),
   review: pictionaryReview,
   isUserSeated: (state, userId) => getPictionaryUserSeat(state, userId) !== null,
   canSwitchAccount: (state) => state.phase === 'lobby',

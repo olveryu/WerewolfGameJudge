@@ -3,13 +3,11 @@ import './WerewolfBoardAnnouncementTab.css';
 
 import {
   PRESET_TEMPLATES,
+  type PresetTemplate,
   TEMPLATE_CATEGORY_LABELS,
 } from '@game-judge/game-engine/games/werewolf/public';
-import { useState } from 'react';
 
-import { Button } from '@/components/Button';
-import IconChevronDown from '~icons/ion/chevron-down';
-import IconChevronUp from '~icons/ion/chevron-up';
+import { Disclosure } from '@/components/Disclosure';
 
 import {
   getWerewolfBoardsByVersion,
@@ -20,26 +18,30 @@ const COLLAPSE_THRESHOLD = 6;
 const BOARDS_BY_VERSION = getWerewolfBoardsByVersion(PRESET_TEMPLATES);
 const LATEST_VERSION = WEREWOLF_BOARD_VERSIONS_DESC[0];
 
-/** Preset boards grouped by the release that added them, latest first. */
+function BoardChips({ boards }: { readonly boards: readonly PresetTemplate[] }) {
+  return (
+    <ul className="board-announcements-chips">
+      {boards.map((board) => (
+        <li key={board.name} className="board-announcements-chip-row">
+          <span className="board-announcements-chip">{board.name}</span>
+          <span className="board-announcements-category" data-category={board.category}>
+            {TEMPLATE_CATEGORY_LABELS[board.category]}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Preset boards grouped by the release that added them, latest first. A release with many boards
+ * folds them (the shared Disclosure, panel variant), closed until opened.
+ */
 export function WerewolfBoardAnnouncementTab() {
-  const [expandedVersions, setExpandedVersions] = useState<ReadonlySet<string>>(new Set());
-
-  const setExpanded = (version: string, expanded: boolean) => {
-    setExpandedVersions((previous) => {
-      const next = new Set(previous);
-      if (expanded) next.add(version);
-      else next.delete(version);
-      return next;
-    });
-  };
-
   return (
     <div className="board-announcements">
       {BOARDS_BY_VERSION.map(({ version, boards }) => {
         const isLatest = version === LATEST_VERSION;
-        const shouldCollapse = boards.length >= COLLAPSE_THRESHOLD;
-        const isExpanded = expandedVersions.has(version);
-
         return (
           <section
             key={version}
@@ -53,40 +55,17 @@ export function WerewolfBoardAnnouncementTab() {
               </h3>
               {isLatest && <span className="board-announcements-new">NEW</span>}
             </div>
-
-            {shouldCollapse && !isExpanded ? (
-              <Button
-                variant="text"
-                size="sm"
-                aria-expanded={false}
-                onClick={() => setExpanded(version, true)}
+            {boards.length >= COLLAPSE_THRESHOLD ? (
+              <Disclosure
+                variant="panel"
+                label={`${boards.length} 套板子`}
+                defaultOpen={false}
+                tail={null}
               >
-                展开 {boards.length} 套板子
-                <IconChevronDown aria-hidden />
-              </Button>
+                <BoardChips boards={boards} />
+              </Disclosure>
             ) : (
-              <ul className="board-announcements-chips">
-                {boards.map((board) => (
-                  <li key={board.name} className="board-announcements-chip-row">
-                    <span className="board-announcements-chip">{board.name}</span>
-                    <span className="board-announcements-category" data-category={board.category}>
-                      {TEMPLATE_CATEGORY_LABELS[board.category]}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {shouldCollapse && isExpanded && (
-              <Button
-                variant="text"
-                size="sm"
-                aria-expanded
-                onClick={() => setExpanded(version, false)}
-              >
-                收起
-                <IconChevronUp aria-hidden />
-              </Button>
+              <BoardChips boards={boards} />
             )}
           </section>
         );

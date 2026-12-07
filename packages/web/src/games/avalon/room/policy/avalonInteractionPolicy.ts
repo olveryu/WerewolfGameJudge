@@ -14,6 +14,8 @@ import {
   isAvalonGoodRole,
 } from '@game-judge/game-engine/games/avalon/public';
 
+import { formatChineseNumeral } from '@/utils/formatChineseNumeral';
+
 export interface AvalonNominateInstruction {
   readonly isLeader: boolean;
   readonly leaderSeat: number;
@@ -180,15 +182,10 @@ export function formatAvalonRoundLabel(round: number): string {
   return `第 ${round} 轮`;
 }
 
-const AVALON_QUEST_LABELS: Readonly<Record<number, string>> = {
-  1: '一',
-  2: '二',
-  3: '三',
-  4: '四',
-  5: '五',
-};
-
-/** 任务N文案（对局记录与摘要条口径，如「任务二」）。 */
+/**
+ * 任务N文案（对局记录与摘要条口径，如「任务二」）。
+ * @throws through formatChineseNumeral when the round has no Chinese numeral (caller error).
+ */
 export function formatAvalonQuestLabel(round: number): string {
-  return `任务${AVALON_QUEST_LABELS[round] ?? round}`;
+  return `任务${formatChineseNumeral(round)}`;
 }

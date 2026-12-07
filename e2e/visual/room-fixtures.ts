@@ -14,6 +14,10 @@ import { z } from 'zod';
 
 import type { AvalonState } from '../../packages/game-engine/src/games/avalon/public';
 import {
+  type DecryptoState,
+  projectDecryptoStateForUser,
+} from '../../packages/game-engine/src/games/decrypto/public';
+import {
   DEFAULT_DRAWGUESS_CONFIG,
   type DrawGuessCommand,
   drawGuessEngine,
@@ -30,6 +34,8 @@ import {
   getWerewolfViewModel,
   PRESET_TEMPLATES,
   type RoleId,
+  type WerewolfCommand,
+  werewolfEngine,
 } from '../../packages/game-engine/src/games/werewolf/public';
 import type { BaseGameState } from '../../packages/game-engine/src/platform/protocol/roomSnapshot';
 import {
@@ -56,11 +62,17 @@ import {
   playBoardNightGame,
 } from '../../packages/web/src/games/werewolf/room/__tests__/harness/engineNight';
 import { playAvalonTestGame } from '../../packages/web/src/test-utils/avalonState';
+import {
+  buildDecryptoRoundCompleteTestGame,
+  buildDecryptoTestLobby,
+  driveDecryptoTestCommand,
+} from '../../packages/web/src/test-utils/decryptoState';
 import { playFibkingTestRound } from '../../packages/web/src/test-utils/fibkingState';
 import {
   buildSecrethitlerPhaseStates,
   playSecrethitlerToPolicyPeek,
 } from '../../packages/web/src/test-utils/secrethitlerState';
+import { playStoryRelayTestRound } from '../../packages/web/src/test-utils/storyrelayState';
 import { playUndercoverTestRound } from '../../packages/web/src/test-utils/undercoverState';
 
 /** The room identity a fixture was built for, rebound to the real room on the page. */
@@ -146,17 +158,22 @@ function withSeededCrypto<T>(seed: string, play: () => T): T {
 }
 
 /** An Avalon state from `playAvalonTestGame`; the states used here have no countdown. */
-function avalonFixture(failedQuests: 'viewing' | 1 | 3): RoomFixture {
+function avalonFixture(failedQuests: 'viewing' | 1 | 3, rejectedProposals = 0): RoomFixture {
   return {
-    state: avalonState(failedQuests),
+    state: avalonState(failedQuests, rejectedProposals),
     identity: AVALON_IDENTITY,
     countdownCaptureAtMs: null,
   };
 }
 
-function avalonState(failedQuests: 'viewing' | 1 | 3): AvalonState {
-  const state: AvalonState = withSeededCrypto(`visual:avalon:${failedQuests}`, () =>
-    playAvalonTestGame(failedQuests),
+function avalonState(failedQuests: 'viewing' | 1 | 3, rejectedProposals = 0): AvalonState {
+  // The seed keys the deal: a table without rejections keeps the deal of its existing shots.
+  const seed =
+    rejectedProposals === 0
+      ? `visual:avalon:${failedQuests}`
+      : `visual:avalon:${failedQuests}:rejected:${rejectedProposals}`;
+  const state: AvalonState = withSeededCrypto(seed, () =>
+    playAvalonTestGame(failedQuests, rejectedProposals),
   );
   if ('deadlineAt' in state.phase && state.phase.deadlineAt !== null) {
     throw new Error(`[FAIL-FAST] Avalon fixture ${state.phase.kind} has a countdown`);
@@ -167,6 +184,14 @@ function avalonState(failedQuests: 'viewing' | 1 | 3): AvalonState {
 /** Avalon, five seats, one quest failed: the next leader is nominating (the host's view). */
 export function avalonNominationFixture(): RoomFixture {
   return avalonFixture(1);
+}
+
+/**
+ * Avalon, five seats, one quest failed, then the next team rejected by everyone: the record of
+ * round 2 holds a rejected proposal with its per-seat ballots folded (the host's view).
+ */
+export function avalonRejectedProposalFixture(): RoomFixture {
+  return avalonFixture(1, 1);
 }
 
 /** Avalon, five seats, three quests failed: the game has ended, its review is available. */
@@ -668,6 +693,104 @@ export function drawGuessAnsweringFixture(): RoomFixture {
     }
   }
   throw new Error(`[FAIL-FAST] DrawGuess reached ${state.phase.kind} before a guessing turn`);
+}
+
+/** The room code and host user id `buildDecryptoTestLobby` uses (see its source). */
+const DECRYPTO_IDENTITY: FixtureIdentity = { roomCode: '1234', hostUserId: 'host' };
+
+/**
+ * Decrypto, four seats, round 2 open after a played round 1: every screen of the round carries
+ * the folded 参考 of the team's round-1 clues (the host's view).
+ */
+export function decryptoRoundTwoFixture(): RoomFixture {
+  const roundOne = buildDecryptoRoundCompleteTestGame(buildDecryptoTestLobby());
+  const state: DecryptoState = driveDecryptoTestCommand(roundOne, {
+    type: 'decrypto.reveal.continue',
+    gameSequence: roundOne.gameSequence,
+  });
+  if (state.phase.kind !== 'playing' || state.phase.game.round !== 2) {
+    throw new Error('[FAIL-FAST] Decrypto fixture did not open round 2');
+  }
+  // Decrypto's room sends each viewer a projection (the worker module's projectStateForUser):
+  // serve the host's view, as the room would.
+  return {
+    state: projectDecryptoStateForUser(state, DECRYPTO_IDENTITY.hostUserId),
+    identity: DECRYPTO_IDENTITY,
+    countdownCaptureAtMs: null,
+  };
+}
+
+/** The room code and host user id `playStoryRelayTestRound` uses (see its source). */
+const STORY_RELAY_IDENTITY: FixtureIdentity = { roomCode: 'ABCD', hostUserId: 'host-1' };
+
+/**
+ * Story Relay, four seats, the second relay step open: each seat writes on from the previous
+ * passage, shown in its fold above the editor (the host's view).
+ */
+export function storyRelaySecondStepFixture(): RoomFixture {
+  const state = playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } });
+  return {
+    state,
+    identity: STORY_RELAY_IDENTITY,
+    countdownCaptureAtMs:
+      state.deadlineAt === null ? null : state.deadlineAt - CAPTURE_REMAINING_MS,
+  };
+}
+
+/** Board suggestions of `werewolfNominationFixture`: submitter, display name, preset, upvoters. */
+const WEREWOLF_NOMINATIONS = [
+  { userId: 'u1', displayName: '小雨', preset: '狼王守卫', upvoters: ['u2', 'u3'] },
+  { userId: 'u2', displayName: '大熊', preset: '预女猎白', upvoters: [] },
+] as const;
+
+/**
+ * Werewolf 预女猎白, twelve seats before the deal, with two board suggestions (the more upvoted
+ * first, so the list opens on it); seen by the host.
+ */
+export function werewolfNominationFixture(): RoomFixture {
+  let state: GameState = werewolfEngine.createInitialState(
+    { templateRoles: [...werewolfPresetRoles('预女猎白')], rules: {} },
+    {
+      roomCode: WEREWOLF_IDENTITY.roomCode,
+      hostUserId: WEREWOLF_IDENTITY.hostUserId,
+      nowMs: 0,
+      commandId: 'create',
+    },
+  );
+  let commandNumber = 0;
+  const asUser = (command: WerewolfCommand, userId: string) => {
+    commandNumber += 1;
+    const decision = werewolfEngine.decide(state, command, {
+      actor: { kind: 'user', userId },
+      controlledSeat: null,
+      nowMs: commandNumber,
+      commandId: `command:${commandNumber}`,
+      randomSeed: `seed:${commandNumber}`,
+    });
+    if (decision.kind === 'reject') {
+      throw new Error(`[FAIL-FAST] ${command.type} rejected: ${decision.reason}`);
+    }
+    if (decision.outcome.kind === 'domainRejected') {
+      throw new Error(`[FAIL-FAST] ${command.type} domain rejected: ${decision.outcome.reason}`);
+    }
+    state = werewolfEngine.normalize(decision.events.reduce(werewolfEngine.evolve, state));
+  };
+  for (const nomination of WEREWOLF_NOMINATIONS) {
+    asUser(
+      {
+        type: 'werewolf.board.nominate',
+        displayName: nomination.displayName,
+        roles: werewolfPresetRoles(nomination.preset),
+      },
+      nomination.userId,
+    );
+  }
+  for (const nomination of WEREWOLF_NOMINATIONS) {
+    for (const voter of nomination.upvoters) {
+      asUser({ type: 'werewolf.board.upvote', targetUserId: nomination.userId }, voter);
+    }
+  }
+  return { state, identity: WEREWOLF_IDENTITY, countdownCaptureAtMs: null };
 }
 
 /** Replace every string (value or key) equal to a fixture id by the real room's id. */

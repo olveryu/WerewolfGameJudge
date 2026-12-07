@@ -110,7 +110,12 @@ export const TESTIDS = {
   boardPickerScreenRoot: 'board-picker-screen-root',
   boardPickerCategoryTab: (category: string) => `board-picker-category-tab-${category}`,
   boardCardHeader: (templateName: string) => `board-card-header-${templateName}`,
+  boardNominationListButton: 'board-nomination-list-button',
+  boardNominationCardHeader: (userId: string) => `board-nomination-card-header-${userId}`,
   boardCardSelectButton: (templateName: string) => `board-card-select-button-${templateName}`,
+  boardCardStrategyButton: (templateName: string) => `board-card-strategy-button-${templateName}`,
+  boardStrategyPanel: 'board-strategy-panel',
+  disclosureSummary: 'disclosure-summary',
 
   configPresetSection: 'config-preset-section',
   configClearRoles: 'config-clear-roles',
@@ -137,12 +142,14 @@ export const TESTIDS = {
   gameConfigFieldIssue: (gameType: string, key: string) => `${gameType}-config-issue-${key}`,
   gameConfigReset: (gameType: string) => `${gameType}-config-reset`,
   gameConfigSubmit: (gameType: string) => `${gameType}-config-submit`,
-  fibRulesScreenRoot: 'fib-rules-screen-root',
-  // Shared game guide (GameGuide) and the room's guide entry
+  // Shared rules layout (GameRules) and the room's guide entry
   gameGuideScreenRoot: (gameType: string) => `${gameType}-guide-screen-root`,
   gameGuideHeading: 'game-guide-heading',
   gameGuideSectionTitle: 'game-guide-section-title',
   gameGuideBackButton: 'game-guide-back-button',
+  /** A tab of the shared rules layout: room (本局), play (快速上手) or full (完整规则). */
+  gameRulesTab: (tab: string) => `game-rules-tab-${tab}`,
+  gameRulesFlow: 'game-rules-flow',
   roomGuideButton: (gameType: string) => `${gameType}-room-guide-button`,
   roomConfigurationButton: 'room-configuration-button',
   roomStrategyButton: 'room-strategy-button',
@@ -274,6 +281,9 @@ export const TESTIDS = {
   avalonHistoryTab: (round: number) => `avalon-history-tab-${round}`,
   avalonHistoryClose: 'avalon-history-close',
   avalonHistoryRound: (round: number) => `avalon-history-round-${round}`,
+  /** The fold head of a rejected proposal in the record (AvalonRecordRound's prefix + `-toggle`). */
+  avalonHistoryProposalToggle: (round: number, proposal: number) =>
+    `avalon-history-proposal-${round}-${proposal}-toggle`,
   avalonHistoryRoundBanner: (round: number) => `avalon-history-banner-${round}`,
 
   // Avalon Lady of the Lake

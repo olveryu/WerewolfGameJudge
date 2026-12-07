@@ -6,7 +6,11 @@ import {
   type StateInvariant,
 } from '../../../platform/protocol/stateInvariant';
 import { isBotOccupant } from '../../../platform/room/seating';
-import { SPOTMATCH_CARD_TYPES } from '../domain/cards';
+import {
+  SPOTMATCH_CARD_TYPES,
+  SPOTMATCH_SYMBOL_COUNT,
+  SPOTMATCH_SYMBOLS_PER_CARD,
+} from '../domain/cards';
 import { isValidSpotmatchConfig, type SpotmatchHumanSeat, type SpotmatchState } from './types';
 
 const invariant: StateInvariant = createStateInvariant('Spotmatch');
@@ -45,7 +49,7 @@ export function normalizeSpotmatchState(state: SpotmatchState): SpotmatchState {
   invariant((state.phase.kind === 'lobby') === (state.round === null), 'round lifecycle');
   const round = state.round;
   if (round !== null) {
-    invariant(new Set(round.symbolMap).size === 57, 'unique symbol map');
+    invariant(new Set(round.symbolMap).size === SPOTMATCH_SYMBOL_COUNT, 'unique symbol map');
     invariant(round.players.length === count, 'frozen roster length');
     invariant(new Set(round.players.map((player) => player.seat)).size === count, 'unique players');
     invariant(round.isTest === round.players.some((player) => player.isBot), 'test game');
@@ -81,8 +85,8 @@ export function normalizeSpotmatchState(state: SpotmatchState): SpotmatchState {
       const points = SPOTMATCH_CARD_TYPES[card.typeId];
       invariant(points !== undefined, 'card type');
       invariant(
-        card.symbols.length === 8 &&
-          new Set(card.symbols).size === 8 &&
+        card.symbols.length === SPOTMATCH_SYMBOLS_PER_CARD &&
+          new Set(card.symbols).size === SPOTMATCH_SYMBOLS_PER_CARD &&
           points?.every((point) => card.symbols.includes(round.symbolMap[point] ?? -1)),
         'card symbols',
       );

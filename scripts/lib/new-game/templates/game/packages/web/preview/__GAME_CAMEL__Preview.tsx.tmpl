@@ -7,14 +7,15 @@ import { useMemo } from 'react';
 import { MemoryRouter, Route, Routes, useNavigate, useParams } from 'react-router';
 
 import { AlertHostSlot } from '@/components/AlertHostSlot';
+import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { AuthProvider, useAuthContext } from '@/contexts/AuthContext';
 import { ServiceProvider } from '@/contexts/ServiceContext';
 import { createGameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
 import type { __GAME_PASCAL__RoomSession } from '@/games/__GAME_ID__/model/__GAME_PASCAL__RoomSession';
 import { define__GAME_PASCAL__Config } from '@/games/__GAME_ID__/module';
 import { __GAME_CAMEL__Review } from '@/games/__GAME_ID__/review/__GAME_CAMEL__Review';
+import { __GAME_UPPER___RULES } from '@/games/__GAME_ID__/rules';
 import { __GAME_PASCAL__RoomScreen } from '@/games/__GAME_ID__/room/__GAME_PASCAL__RoomScreen';
-import { __GAME_PASCAL__RulesScreen } from '@/games/__GAME_ID__/screens/__GAME_PASCAL__RulesScreen';
 import { GamePickerPage } from '@/routes/games/GamePickerPage';
 import { HomePage } from '@/routes/home/HomePage';
 import {
@@ -33,6 +34,8 @@ import { createPreviewRoomLink, createPreviewServices } from './offlineServices'
 import type { PreviewGame, PreviewPage } from './previewGames';
 
 // TODO(gameplay): add a scenario for every phase the mock reviews, built through the engine.
+const __GAME_PASCAL__GuidePage = createRulesGuideScreen(__GAME_UPPER___RULES);
+
 const scenarios = new Map<string, { readonly label: string; readonly build: () => __GAME_PASCAL__State }>([
   ['lobby', { label: '准备中', build: build__GAME_PASCAL__TestLobby }],
   ['playing', { label: '游戏中', build: () => start__GAME_PASCAL__TestGame(build__GAME_PASCAL__TestLobby()) }],
@@ -80,7 +83,7 @@ function PreviewRoutes({ link }: { readonly link: __GAME_PASCAL__RoomSession }) 
       <Route path="/" element={<HomePage />} />
       <Route path="/games" element={<GamePickerPage />} />
       <Route path="/game/:gameType/config/:mode/:roomCode?" element={<ConfigRoute link={link} />} />
-      <Route path="/game/__GAME_ID__/guide/:roomCode?" element={<__GAME_PASCAL__RulesScreen />} />
+      <Route path="/game/__GAME_ID__/guide/:roomCode?" element={<__GAME_PASCAL__GuidePage />} />
       <Route
         path="/room/:roomCode"
         element={

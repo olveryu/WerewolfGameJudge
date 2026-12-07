@@ -31,6 +31,14 @@ window.matchMedia = (query: string): MediaQueryList => ({
   dispatchEvent: () => false,
 });
 
+// jsdom has no layout, so no box ever resizes: an observer is created and never notified. Tests
+// that drive a resize stub their own.
+window.ResizeObserver = class {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+};
+
 // jsdom has no visual viewport; tests run with no on-screen keyboard (the visual viewport is the
 // whole window). Tests that need a keyboard stub their own.
 Object.defineProperty(window, 'visualViewport', {

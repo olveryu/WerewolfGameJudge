@@ -1,8 +1,9 @@
 /** Guide navigation and live public configuration; hidden modes remain host-only. */
-import type {
-  GameRuleOverrides,
-  GameState,
-  WerewolfPublicCommand,
+import {
+  type GameRuleOverrides,
+  type GameState,
+  WEREWOLF_SHERIFF_ELECTION_ORDER,
+  type WerewolfPublicCommand,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -69,9 +70,11 @@ describe('EncyclopediaScreen gameplay guide', () => {
     const router = renderGuide('/game/werewolf/guide');
 
     expect(screen.getByRole('tab', { name: '玩法' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('heading', { name: '基本流程' })).toBeVisible();
+    expect(screen.getByRole('tab', { name: '快速上手' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('tab', { name: '本局' })).toBeNull();
     expect(screen.getByText(/不是整局自动裁判/)).toBeVisible();
-    expect(screen.queryByText('本局规则')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: '完整规则' }));
+    expect(await screen.findByRole('heading', { name: '基本流程' })).toBeVisible();
     expect(screen.queryByRole('button', { name: '搜索' })).toBeNull();
     expect(screen.queryByRole('button', { name: '搜索板子' })).toBeNull();
 
@@ -103,9 +106,10 @@ describe('EncyclopediaScreen gameplay guide', () => {
     });
     renderGuide('/game/werewolf/guide/1234', session);
 
+    expect(screen.getByRole('tab', { name: '本局' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('本局板子 · 3 人')).toBeVisible();
     expect(screen.getByText('已开启：女巫可以对自己使用解药。')).toBeVisible();
-    expect(screen.getByText('已开启：首夜结束后进行首日警长竞选。')).toBeVisible();
+    expect(screen.getByText(`已开启：${WEREWOLF_SHERIFF_ELECTION_ORDER}`)).toBeVisible();
     expect(screen.queryByText('黑死病模式（仅房主可见）')).toBeNull();
 
     act(() =>

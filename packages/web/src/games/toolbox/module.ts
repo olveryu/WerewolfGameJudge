@@ -5,13 +5,14 @@ import {
   type ToolboxView,
 } from '@game-judge/game-engine/games/toolbox/public';
 
+import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
 import { ToolboxConfigScreen } from './config/ToolboxConfigScreen';
 import { toolboxGameNavigation } from './navigation/toolboxGameNavigation';
 import { toolboxReview } from './review/toolboxReview';
 import { ToolboxRoomScreen } from './room/ToolboxRoomScreen';
-import { ToolboxGuideScreen } from './screens/ToolboxGuideScreen';
+import { TOOLBOX_RULES } from './rules';
 
 export const createToolboxClientModule = defineClientGameModule<
   'toolbox',
@@ -25,7 +26,7 @@ export const createToolboxClientModule = defineClientGameModule<
   RoomScreen: ToolboxRoomScreen,
   // 工具选择与身份编辑超出 schema 表单的表达力，使用游戏自有设置页。
   config: () => ToolboxConfigScreen,
-  GuideScreen: ToolboxGuideScreen,
+  GuideScreen: createRulesGuideScreen(TOOLBOX_RULES),
   review: toolboxReview,
   // 工具箱没有编号座位，但所有成员都能同步公开名单资料。
   isUserSeated: () => false,

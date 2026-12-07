@@ -3,6 +3,7 @@ import type { FibRole, FibState } from '@game-judge/game-engine/games/fibking/pu
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import { GameRules } from '@/components/GameRules';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
 import {
@@ -25,7 +26,7 @@ import { FibStatsPanel } from '@/games/fibking/components/FibStatsPanel';
 import { TESTIDS } from '@/testids';
 
 import type { FibRoomSession } from '../model/FibRoomSession';
-import { FibRules } from '../screens/FibRulesScreen';
+import { FIBKING_RULES } from '../rules';
 import { FibIdentityReveal } from './components/FibIdentityReveal';
 import { isFibRole, toFibPublicView, toFibRoleIntro } from './components/FibRoleCardAdapter';
 import { FibRoomSummary } from './components/FibRoomSummary';
@@ -129,7 +130,7 @@ function FibRoomContent(
           <RoomInformationDialog
             information={information}
             guideTitle="瞎掰王玩法"
-            guide={<FibRules embedded />}
+            guide={<GameRules doc={FIBKING_RULES} placement="room" room={null} />}
             configuration={
               <>
                 <p>{`瞎掰王（${screen.playerCount}人）`}</p>

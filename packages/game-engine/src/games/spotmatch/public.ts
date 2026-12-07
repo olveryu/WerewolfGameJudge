@@ -6,7 +6,11 @@ export type {
   SpotmatchInternalCommand,
   SpotmatchPublicCommand,
 } from './commands/types';
-export { SPOTMATCH_CARD_TYPES, type SpotmatchCard } from './domain/cards';
+export {
+  SPOTMATCH_CARD_TYPES,
+  SPOTMATCH_SYMBOLS_PER_CARD,
+  type SpotmatchCard,
+} from './domain/cards';
 export {
   SPOTMATCH_REASONS,
   type SpotmatchDecision,
@@ -42,6 +46,7 @@ export {
   SPOTMATCH_CONFIG_SCHEMA,
   SPOTMATCH_DEFAULT_PLAYERS,
   SPOTMATCH_GAME_TYPE,
+  SPOTMATCH_HAND_SIZES,
   SPOTMATCH_MAX_PLAYERS,
   SPOTMATCH_MIN_PLAYERS,
   SPOTMATCH_PHASES,

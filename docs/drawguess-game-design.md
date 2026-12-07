@@ -632,7 +632,7 @@ V1 不新增 D1 对局表。游戏权威状态保存在 DO SQLite，R2 保存终
 - `module.ts`：client game module（`createDrawGuessUiModule`）。
 - `home/`：首页卡片（展示名"你画我猜"）。
 - `navigation/`：配置、规则、房间内页面导航。
-- `screens/`：`DrawGuessConfigScreen`、`DrawGuessRulesScreen`。
+- `screens/`：`DrawGuessConfigScreen`；规则数据在 `rules.ts`（`DRAWGUESS_RULES`，由共享 `GameRules` 渲染）。
 - `room/`：`DrawGuessRoomScreen`（阶段切换）、`components/`（画布/工具栏/猜词面板/提示条/计分板）、`hooks/`（笔画同步、deadline）。
 - 笔画数据模型复用 `src/features/drawing/model/drawing.ts`，不在游戏目录复制。
 - `services/drawGuessMediaApi.ts`：提供游戏画作规格，通过 `src/features/drawing/services/createDrawingRenderer.ts` 复用路径构造、标准像素填充与 PNG 导出；接龙版使用同一渲染器。新增绘图游戏也应绑定自身规格，不复制算法。

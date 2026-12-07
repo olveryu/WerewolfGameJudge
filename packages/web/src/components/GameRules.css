@@ -1,0 +1,365 @@
+/* The one rules layout (GameRules.tsx). Weight runs top-down: the heading, the goal over the
+   round's loop, the seat cards, then the full rules: bold section titles, bold rule names, the rule
+   text in secondary type. */
+.game-rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-medium);
+  max-width: var(--size-max-content-width);
+  margin: 0 auto;
+  padding: var(--space-medium) var(--space-screen-h)
+    max(var(--space-xlarge), env(safe-area-inset-bottom));
+}
+
+/* In a room's rules dialog the panel body already insets its content: no second screen inset. */
+.game-rules[data-placement='room'] {
+  padding: 0;
+}
+
+.game-rules-heading {
+  margin: var(--space-tight) 0 0;
+  color: var(--color-text);
+  font-size: var(--font-title);
+  line-height: var(--line-title);
+  font-weight: var(--weight-bold);
+  text-wrap: balance;
+}
+
+.game-rules-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-small);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.game-rules-fact-label {
+  margin-inline-end: var(--space-tight);
+}
+
+.game-rules-fact-value {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.game-rules-glance {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+  padding: var(--space-medium);
+  border-radius: var(--radius-card);
+  background: var(--color-primary-a8);
+}
+
+.game-rules-goal {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  font-weight: var(--weight-semibold);
+  text-wrap: pretty;
+}
+
+.game-rules-section-title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
+  font-weight: var(--weight-semibold);
+}
+
+.game-rules-hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}
+
+.game-rules-cover {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 3 / 1;
+  object-fit: cover;
+  border-radius: var(--radius-card);
+  box-shadow: var(--surface-card-shadow);
+}
+
+/* `--game-rules-phrase-max` is the widest note phrase, GameRules.tsx FLOW_PHRASE_MAX_EM, set inline. */
+.game-rules-flow {
+  --game-rules-phrase-max: auto;
+
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr;
+  row-gap: var(--space-small);
+  align-items: stretch;
+}
+
+.game-rules-flow ol,
+.game-rules-flow-cell {
+  display: contents;
+}
+
+.game-rules-flow-arrow {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-micro);
+  color: var(--color-text-muted);
+  font-size: var(--size-icon-xs);
+}
+
+.game-rules-flow-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-micro);
+  min-inline-size: 0;
+  padding: var(--space-small) var(--space-tight);
+  border-radius: var(--radius-card-nested);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  text-align: center;
+}
+
+.game-rules-flow-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--size-avatar-md);
+  block-size: var(--size-avatar-md);
+  border-radius: var(--radius-round);
+  background: var(--color-primary-a12);
+  color: var(--color-primary);
+  font-size: var(--size-icon-lg);
+}
+
+.game-rules-flow-title {
+  color: var(--color-text);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  font-weight: var(--weight-semibold);
+  /* One line: defineGameRules caps a title at GameRules.tsx FLOW_TITLE_MAX_EM, which fits the
+     narrowest cell taking the node's side paddings, as the note line does. */
+  white-space: nowrap;
+}
+
+/* At least as wide as the widest phrase defineGameRules allows (`--game-rules-phrase-max`), so a
+   phrase never breaks; centred in the node, a line wider than the
+   node's content takes its side paddings. */
+.game-rules-flow-note {
+  min-inline-size: var(--game-rules-phrase-max);
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+}
+
+/* A phrase of the note stays whole on its line (the line is at least as wide as any phrase), so
+   the narrow cell wraps between phrases only. */
+.game-rules-flow-phrase {
+  display: inline-block;
+}
+
+/* The icon runs in the text, so a wrapped line balances and centres in the box: balancing does
+   not shrink a box, so a flex item holding the text would keep its full width and push the
+   shorter lines off centre. Its phrases are `.game-rules-flow-phrase`, so it wraps between them. */
+.game-rules-flow-loop {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: var(--space-tight) var(--space-small);
+  border: var(--border-width) dashed var(--color-primary-a25);
+  border-top: none;
+  border-radius: 0 0 var(--radius-inset) var(--radius-inset);
+  color: var(--color-primary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+  font-weight: var(--weight-medium);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.game-rules-flow-loop-icon {
+  margin-inline-end: var(--space-tight);
+  vertical-align: middle;
+}
+
+.game-rules-tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-medium);
+  padding-top: var(--space-medium);
+}
+
+.game-rules-perspectives {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.game-rules-perspective {
+  display: flex;
+  gap: var(--space-medium);
+  align-items: flex-start;
+  padding: var(--space-medium);
+}
+
+.game-rules-perspective-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  inline-size: var(--size-avatar-lg);
+  block-size: var(--size-avatar-lg);
+  border-radius: var(--radius-card-nested);
+  background: var(--color-primary-a8);
+  color: var(--color-primary);
+  font-size: var(--size-icon-xl);
+}
+
+.game-rules-perspective-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
+  min-inline-size: 0;
+}
+
+.game-rules-perspective-title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
+  font-weight: var(--weight-bold);
+}
+
+.game-rules-perspective-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
+  margin: 0;
+}
+
+.game-rules-perspective-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-small);
+}
+
+.game-rules-perspective-row dt {
+  color: var(--color-primary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  font-weight: var(--weight-semibold);
+}
+
+.game-rules-perspective-row dd {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  text-wrap: pretty;
+}
+
+/* Grid columns run stage, arrow, stage, …: the loop starts under the stage it goes back to. */
+.game-rules-flow-loop[data-loop-from='1'] {
+  grid-column-start: 3;
+}
+
+.game-rules-flow-loop[data-loop-from='2'] {
+  grid-column-start: 5;
+}
+
+.game-rules-flow-loop[data-loop-from='3'] {
+  grid-column-start: 7;
+}
+
+.game-rules-intro {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  text-wrap: pretty;
+}
+
+.game-rules-section {
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--space-medium);
+  border-top: var(--border-width) solid var(--color-border-light);
+}
+
+.game-rules-section:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.game-rules-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.game-rules-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-medium);
+  padding: var(--space-medium) 0;
+}
+
+.game-rules-item + .game-rules-item {
+  border-top: var(--border-width) solid var(--color-border-light);
+}
+
+.game-rules-item-icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-avatar-md);
+  height: var(--size-avatar-md);
+  border-radius: var(--radius-inset);
+  background: var(--color-primary-a8);
+  color: var(--color-primary);
+  font-size: var(--size-icon-sm);
+}
+
+.game-rules-item-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.game-rules-item-title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  font-weight: var(--weight-semibold);
+}
+
+.game-rules-item-description {
+  margin: var(--space-tight) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  text-wrap: pretty;
+}
+
+.game-rules-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-small);
+  margin: 0;
+  padding: var(--space-medium);
+  border-radius: var(--radius-inset);
+  background: var(--color-info-a8);
+  color: var(--color-text);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+.game-rules-notice-icon {
+  flex-shrink: 0;
+  margin-top: var(--space-micro);
+  color: var(--color-info);
+}

@@ -6,19 +6,38 @@ import {
   type StateInvariant,
 } from '../../../platform/protocol/stateInvariant';
 import { isBotOccupant } from '../../../platform/room/seating';
+import { decryptoRevealSequence, isDecryptoCodeDigit } from '../domain/rules';
 import {
+  DECRYPTO_CODE_LENGTH,
   DECRYPTO_MAX_ROUNDS,
   DECRYPTO_TEAMS,
   type DecryptoAssignments,
   type DecryptoEncryptors,
   type DecryptoGame,
   type DecryptoHumanSeat,
+  type DecryptoPlayStep,
   type DecryptoState,
   type DecryptoTeam,
   isValidDecryptoConfig,
 } from './types';
 
 const invariant: StateInvariant = createStateInvariant('Decrypto');
+
+/** Whether the round's staged reveal has started; the reveal sequence exists from then on. */
+function hasRevealBegun(step: DecryptoPlayStep): boolean {
+  switch (step) {
+    case 'encrypt':
+    case 'guess':
+      return false;
+    case 'reveal':
+    case 'continue':
+    case 'tiebreakSubmit':
+    case 'tiebreakJudge':
+      return true;
+  }
+  const exhaustive: never = step;
+  return exhaustive;
+}
 
 function validateTeams(
   assignments: DecryptoAssignments,
@@ -55,9 +74,22 @@ function validateGame(game: DecryptoGame, state: DecryptoState): void {
     game.miscommunications.blue >= 0 && game.miscommunications.purple >= 0,
     'miscommunication marks',
   );
+  // The sequence is written once when the reveal begins and kept until the next round.
+  const roundSequence = decryptoRevealSequence(game.round);
   invariant(
-    game.revealIndex >= 0 && game.revealIndex <= game.revealSequence.length,
-    'reveal index',
+    hasRevealBegun(game.step)
+      ? game.revealSequence.length === roundSequence.length &&
+          game.revealSequence.every((kind, index) => kind === roundSequence[index])
+      : game.revealSequence.length === 0,
+    `reveal sequence [${game.revealSequence.join(', ')}] in round ${game.round} step ${game.step}`,
+  );
+  invariant(
+    game.step === 'reveal'
+      ? Number.isSafeInteger(game.revealIndex) &&
+          game.revealIndex >= 0 &&
+          game.revealIndex < game.revealSequence.length
+      : game.revealIndex === game.revealSequence.length,
+    `reveal index ${game.revealIndex} of ${game.revealSequence.length} in step ${game.step}`,
   );
   invariant(game.revealAt === null || game.revealAt >= 0, 'reveal deadline');
   if (game.keywords !== null) {
@@ -70,10 +102,14 @@ function validateGame(game: DecryptoGame, state: DecryptoState): void {
   }
   for (const team of DECRYPTO_TEAMS) {
     const code = game.codes[team];
-    invariant(code.length === 3 && code.every((value) => value >= 1 && value <= 4), `${team} code`);
+    invariant(
+      code.length === DECRYPTO_CODE_LENGTH && code.every((value) => isDecryptoCodeDigit(value)),
+      `${team} code`,
+    );
     const clues = game.clues[team];
     invariant(
-      clues === null || (clues.length === 3 && clues.every((clue) => clue.trim().length > 0)),
+      clues === null ||
+        (clues.length === DECRYPTO_CODE_LENGTH && clues.every((clue) => clue.trim().length > 0)),
       `${team} clues`,
     );
   }

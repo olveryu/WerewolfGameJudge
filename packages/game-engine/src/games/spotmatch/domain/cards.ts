@@ -1,15 +1,33 @@
 import { createSeededRng, shuffleArray } from '../../../platform/random';
 
-/** PG(2,7): affine lines, vertical lines, and the line at infinity. */
+/** Order of the projective plane PG(2, n) the deck is built from. */
+const SPOTMATCH_PLANE_ORDER = 7;
+/** Symbols on every card: the points on one line of the plane. */
+export const SPOTMATCH_SYMBOLS_PER_CARD = SPOTMATCH_PLANE_ORDER + 1;
+/** Distinct symbols in a deck: the points of the plane. */
+export const SPOTMATCH_SYMBOL_COUNT = SPOTMATCH_PLANE_ORDER ** 2 + SPOTMATCH_PLANE_ORDER + 1;
+/** First point at infinity; affine points are numbered below it. */
+const POINTS_AT_INFINITY_START = SPOTMATCH_PLANE_ORDER ** 2;
+
+/** PG(2,n): affine lines, vertical lines, and the line at infinity. */
 export const SPOTMATCH_CARD_TYPES: readonly (readonly number[])[] = [
-  ...Array.from({ length: 7 }, (_, slope) =>
-    Array.from({ length: 7 }, (_, intercept) => [
-      ...Array.from({ length: 7 }, (_, x) => x * 7 + ((slope * x + intercept) % 7)),
-      49 + slope,
+  ...Array.from({ length: SPOTMATCH_PLANE_ORDER }, (_, slope) =>
+    Array.from({ length: SPOTMATCH_PLANE_ORDER }, (_, intercept) => [
+      ...Array.from(
+        { length: SPOTMATCH_PLANE_ORDER },
+        (_, x) => x * SPOTMATCH_PLANE_ORDER + ((slope * x + intercept) % SPOTMATCH_PLANE_ORDER),
+      ),
+      POINTS_AT_INFINITY_START + slope,
     ]),
   ).flat(),
-  ...Array.from({ length: 7 }, (_, x) => [...Array.from({ length: 7 }, (_, y) => x * 7 + y), 56]),
-  Array.from({ length: 8 }, (_, index) => 49 + index),
+  ...Array.from({ length: SPOTMATCH_PLANE_ORDER }, (_, x) => [
+    ...Array.from({ length: SPOTMATCH_PLANE_ORDER }, (_, y) => x * SPOTMATCH_PLANE_ORDER + y),
+    POINTS_AT_INFINITY_START + SPOTMATCH_PLANE_ORDER,
+  ]),
+  Array.from(
+    { length: SPOTMATCH_SYMBOLS_PER_CARD },
+    (_, index) => POINTS_AT_INFINITY_START + index,
+  ),
 ];
 
 export interface SpotmatchCard {
@@ -23,7 +41,7 @@ export function chooseSpotmatchSymbols(seed: string): readonly number[] {
   return shuffleArray(
     Array.from({ length: 200 }, (_, index) => index),
     createSeededRng(seed),
-  ).slice(0, 57);
+  ).slice(0, SPOTMATCH_SYMBOL_COUNT);
 }
 
 export function createSpotmatchCard(

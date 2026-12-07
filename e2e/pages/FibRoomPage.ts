@@ -57,13 +57,13 @@ export class FibRoomPage extends RoomPage {
   async openRules(): Promise<void> {
     const roomUrl = this.page.url();
     await this.clickRoomAction(TESTIDS.fibRulesButton);
-    await expect(this.page.getByTestId(TESTIDS.fibRulesScreenRoot)).toBeVisible();
+    await expect(this.page.getByTestId(TESTIDS.gameGuideScreenRoot('fibking'))).toBeVisible();
     await expect(this.page).toHaveURL(roomUrl);
   }
 
   async returnFromRules(): Promise<void> {
     await this.page.getByTestId(TESTIDS.roomDialogCloseButton).click();
-    await expect(this.page.getByTestId(TESTIDS.fibRulesScreenRoot)).not.toBeVisible();
+    await expect(this.page.getByTestId(TESTIDS.gameGuideScreenRoot('fibking'))).not.toBeVisible();
   }
 
   async openShare(): Promise<void> {

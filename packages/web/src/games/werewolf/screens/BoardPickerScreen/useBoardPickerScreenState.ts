@@ -42,11 +42,31 @@ const FILTER_GROUPS: readonly FilterGroup[] = (() => {
   });
 })();
 
+function setMembership<T>(set: ReadonlySet<T>, member: T, isMember: boolean): ReadonlySet<T> {
+  const next = new Set(set);
+  if (isMember) next.add(member);
+  else next.delete(member);
+  return next;
+}
+
 function toggleSetMember<T>(set: ReadonlySet<T>, member: T): ReadonlySet<T> {
   const next = new Set(set);
   if (next.has(member)) next.delete(member);
   else next.add(member);
   return next;
+}
+
+/**
+ * The one open board of a list after the reader opens or closes `name`: opening a card closes the
+ * card open before; closing a card that is no longer the open one changes nothing.
+ */
+export function nextOpenBoard(
+  current: PresetName | null,
+  name: PresetName,
+  open: boolean,
+): PresetName | null {
+  if (open) return name;
+  return current === name ? null : current;
 }
 
 /** Board picker screen state hook. */
@@ -106,13 +126,13 @@ export function useBoardPickerScreenState() {
     handleClearSearch: () => setSearchQuery(''),
     handleTabPress: (category: TemplateCategory) =>
       setActiveCategory((prev) => (prev === category ? null : category)),
-    handleToggleExpand: (name: PresetName) =>
-      setExpandedName((prev) => (prev === name ? null : name)),
+    handleBoardOpenChange: (name: PresetName, open: boolean) =>
+      setExpandedName((prev) => nextOpenBoard(prev, name, open)),
     toggleFilter: () => setFilterVisible((prev) => !prev),
     handleToggleRole: (roleId: RoleId) =>
       setSelectedRoleIds((prev) => toggleSetMember(prev, roleId)),
     handleClearFilter: () => setSelectedRoleIds(new Set()),
-    handleToggleFactionSection: (label: string) =>
-      setExpandedFactions((prev) => toggleSetMember(prev, label)),
+    handleFactionSectionOpenChange: (label: string, open: boolean) =>
+      setExpandedFactions((prev) => setMembership(prev, label, open)),
   };
 }

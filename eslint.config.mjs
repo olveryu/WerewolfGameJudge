@@ -159,6 +159,7 @@ const IMAGE_OWNERS = {
   'packages/web/src/components/RolePortrait.tsx': 'the one role-portrait image',
   'packages/web/src/components/avatar/Avatar.tsx': "a player's profile avatar",
   'packages/web/src/components/ChoiceCard.tsx': "a choice card's own illustration",
+  'packages/web/src/components/GameRules.tsx': "a game's cover art on its rules page",
   'packages/web/src/components/LoadingScreen.tsx': 'the app icon on the loading screen',
   'packages/web/src/components/MediaViewer.tsx': 'a full-screen image the user opened',
   'packages/web/src/features/auth/WechatLoginEntry.tsx': 'the WeChat sign-in splash art',
@@ -431,6 +432,62 @@ const DIALOG_ROLE_SELECTORS = [
     message: DIALOG_ROLE_MESSAGE,
   },
 ];
+/** Folds (docs/DESIGN.md Components, Folding): every one is the shared `Disclosure`, the only file that renders the native pair. */
+const DISCLOSURE_FILE = 'packages/web/src/components/Disclosure.tsx';
+const FOLD_MESSAGE =
+  'Fold content with the shared Disclosure (components/Disclosure.tsx, docs/DESIGN.md Folding); it owns the native details/summary.';
+const FORBIDDEN_FOLD_ELEMENTS = [
+  { element: 'details', message: FOLD_MESSAGE },
+  { element: 'summary', message: FOLD_MESSAGE },
+];
+/**
+ * A hand-written expand state (`aria-expanded` on a key) is a fold the shared Disclosure owns.
+ * The keys that keep one, and why the native pair does not fit each (docs/DESIGN.md Folding):
+ * a popup trigger opens a sheet or dialog rather than folding content; a structural exception is
+ * a fold whose head row carries other controls (a summary holds no interactive content) or whose
+ * content sits outside the element that would have to be the details. An entry names the one
+ * shared key in its file allowed to carry the state; every other key and element there stays
+ * under the rule (ESLint options apply per file; this is the narrowest grain the rule offers).
+ */
+const EXPAND_STATE_OWNERS = {
+  'packages/web/src/features/room/components/RoomShell.tsx': {
+    key: 'Button',
+    reason: 'popup trigger: the room menu sheet',
+  },
+  'packages/web/src/features/room/components/RoomStageHud.tsx': {
+    key: 'Pressable',
+    reason: 'popup trigger: the stage chips open their detail dialogs',
+  },
+  'packages/web/src/routes/admin/components/CountryFilter.tsx': {
+    key: 'Button',
+    reason: 'popup trigger: the country sheet',
+  },
+  'packages/web/src/routes/admin/components/Primitives.tsx': {
+    key: 'Pressable',
+    reason: 'popup trigger: the page switcher sheet',
+  },
+  'packages/web/src/routes/admin/words/wordLabels.tsx': {
+    key: 'Button',
+    reason: 'popup trigger: the choice filter sheet',
+  },
+  'packages/web/src/features/room/components/RoomGameSummary.tsx': {
+    key: 'Pressable',
+    reason:
+      'structural: the title row carries tool keys beside the fold head, and the room owns the open state',
+  },
+  'packages/web/src/routes/admin/pages/RoomsPage.tsx': {
+    key: 'Button',
+    reason: 'structural: a table row expands into the next row; details cannot span table rows',
+  },
+  'packages/web/src/games/decrypto/room/DecryptoTeamSetup.tsx': {
+    key: 'Pressable',
+    reason:
+      'structural: the truncated name sits in a row with the move key, the full name below the row',
+  },
+};
+const EXPAND_STATE_MESSAGE =
+  'Fold content with the shared Disclosure (docs/DESIGN.md Folding); a popup trigger or a structural exception is registered in EXPAND_STATE_OWNERS with its reason.';
+const FORBIDDEN_EXPAND_STATE = [{ propName: 'aria-expanded', message: EXPAND_STATE_MESSAGE }];
 const FIELD_COMPONENT_FILES = [
   'packages/web/src/components/{TextField,TextArea,Select,Checkbox,Radio,Switch}.tsx',
 ];
@@ -803,6 +860,7 @@ export default tseslint.config(
           forbid: [
             ...FORBIDDEN_FIELD_ELEMENTS,
             FORBIDDEN_DIALOG_ELEMENT,
+            ...FORBIDDEN_FOLD_ELEMENTS,
             FORBIDDEN_BUTTON_ELEMENT,
             FORBIDDEN_IMG_ELEMENT,
           ],
@@ -810,6 +868,25 @@ export default tseslint.config(
       ],
     },
   },
+  // Folds are the shared Disclosure: no key keeps its own expand state outside the registry.
+  {
+    files: WEB_PRODUCTION.files,
+    ignores: WEB_PRODUCTION.ignores,
+    rules: {
+      'react/forbid-dom-props': ['error', { forbid: FORBIDDEN_EXPAND_STATE }],
+      'react/forbid-component-props': ['error', { forbid: FORBIDDEN_EXPAND_STATE }],
+    },
+  },
+  // A registered file: only its named key may carry the state.
+  ...Object.entries(EXPAND_STATE_OWNERS).map(([file, { key }]) => ({
+    files: [file],
+    rules: {
+      'react/forbid-component-props': [
+        'error',
+        { forbid: FORBIDDEN_EXPAND_STATE.map((entry) => ({ ...entry, allowedFor: [key] })) },
+      ],
+    },
+  })),
   // The scene stage draws into a WebGL canvas: a cross-origin image drawn there taints it and the
   // next upload throws (Sentry 7B), and a failed load has no place to land but the room's error
   // page. So the scene loads no images. svgTexture.ts is exempt: its Image only decodes the SVG
@@ -839,7 +916,14 @@ export default tseslint.config(
     rules: {
       'react/forbid-elements': [
         'error',
-        { forbid: [...FORBIDDEN_FIELD_ELEMENTS, FORBIDDEN_DIALOG_ELEMENT, FORBIDDEN_IMG_ELEMENT] },
+        {
+          forbid: [
+            ...FORBIDDEN_FIELD_ELEMENTS,
+            FORBIDDEN_DIALOG_ELEMENT,
+            ...FORBIDDEN_FOLD_ELEMENTS,
+            FORBIDDEN_IMG_ELEMENT,
+          ],
+        },
       ],
       'no-restricted-syntax': [
         'error',
@@ -860,7 +944,7 @@ export default tseslint.config(
     rules: {
       'react/forbid-elements': [
         'error',
-        { forbid: [FORBIDDEN_DIALOG_ELEMENT, FORBIDDEN_IMG_ELEMENT] },
+        { forbid: [FORBIDDEN_DIALOG_ELEMENT, ...FORBIDDEN_FOLD_ELEMENTS, FORBIDDEN_IMG_ELEMENT] },
       ],
     },
   },
@@ -873,7 +957,12 @@ export default tseslint.config(
       'react/forbid-elements': [
         'error',
         {
-          forbid: [...FORBIDDEN_FIELD_ELEMENTS, FORBIDDEN_DIALOG_ELEMENT, FORBIDDEN_BUTTON_ELEMENT],
+          forbid: [
+            ...FORBIDDEN_FIELD_ELEMENTS,
+            FORBIDDEN_DIALOG_ELEMENT,
+            ...FORBIDDEN_FOLD_ELEMENTS,
+            FORBIDDEN_BUTTON_ELEMENT,
+          ],
         },
       ],
     },
@@ -884,7 +973,30 @@ export default tseslint.config(
     rules: {
       'react/forbid-elements': [
         'error',
-        { forbid: [...FORBIDDEN_FIELD_ELEMENTS, FORBIDDEN_DIALOG_ELEMENT] },
+        {
+          forbid: [
+            ...FORBIDDEN_FIELD_ELEMENTS,
+            FORBIDDEN_DIALOG_ELEMENT,
+            ...FORBIDDEN_FOLD_ELEMENTS,
+          ],
+        },
+      ],
+    },
+  },
+  // The shared fold renders the native details/summary pair; nothing else does.
+  {
+    files: [DISCLOSURE_FILE],
+    rules: {
+      'react/forbid-elements': [
+        'error',
+        {
+          forbid: [
+            ...FORBIDDEN_FIELD_ELEMENTS,
+            FORBIDDEN_DIALOG_ELEMENT,
+            FORBIDDEN_BUTTON_ELEMENT,
+            FORBIDDEN_IMG_ELEMENT,
+          ],
+        },
       ],
     },
   },
@@ -905,6 +1017,7 @@ export default tseslint.config(
           forbid: [
             ...FORBIDDEN_FIELD_ELEMENTS,
             FORBIDDEN_DIALOG_ELEMENT,
+            ...FORBIDDEN_FOLD_ELEMENTS,
             FORBIDDEN_IMG_ELEMENT,
             ...['button', 'a', 'Link', 'NavLink'].map((element) => ({
               element,

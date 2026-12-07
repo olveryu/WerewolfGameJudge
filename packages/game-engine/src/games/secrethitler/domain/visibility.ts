@@ -8,6 +8,7 @@ import type { StepPresentation } from '../../../platform/steps';
 import {
   getSecrethitlerViewingParticipants,
   isSecrethitlerOccupiedSeat,
+  SECRETHITLER_VETO_FASCIST_POLICIES,
   type SecrethitlerPhaseKind,
   type SecrethitlerPolicy,
   type SecrethitlerPublicHistory,
@@ -247,13 +248,13 @@ export function getSecrethitlerViewModel(
     canRequestVeto:
       state.phase.kind === 'legislativeChancellor' &&
       viewerSeat === state.phase.chancellorSeat &&
-      state.fascistPolicies >= 5 &&
+      state.fascistPolicies >= SECRETHITLER_VETO_FASCIST_POLICIES &&
       !state.phase.vetoRejected,
     myInvestigation,
     electionTracker: state.electionTracker,
     liberalPolicies: state.liberalPolicies,
     fascistPolicies: state.fascistPolicies,
-    vetoUnlocked: state.fascistPolicies >= 5,
+    vetoUnlocked: state.fascistPolicies >= SECRETHITLER_VETO_FASCIST_POLICIES,
     lastPresidentSeat: state.lastPresidentSeat,
     lastChancellorSeat: state.lastChancellorSeat,
     voteMode: state.config.voteMode,

@@ -370,29 +370,17 @@
   background: var(--color-text-a3);
 }
 
-.avalon-rejected-header {
+/* A rejection's summary row: the leader, the team and tally, the badge. */
+.avalon-rejected-row {
   display: flex;
-  flex: 1;
   align-items: center;
   gap: var(--space-small);
-  min-width: 0;
+}
+
+/* A secret-ballot rejection has nothing to unfold: its summary stands alone, inset like the fold's
+   head (the shared Disclosure, header variant) of the other rejections. */
+.avalon-rejected-header {
   padding: var(--space-small);
-  text-align: start;
-  transition: background-color var(--duration-fast) ease-out;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .avalon-rejected-header {
-    transition:
-      background-color var(--duration-fast) ease-out,
-      transform var(--duration-fast) ease-out;
-  }
-}
-
-/* The expand head inside its Pressable. */
-:enabled > .avalon-rejected-header:active {
-  background: var(--color-surface-hover);
-  transform: translateY(var(--space-micro));
 }
 
 .avalon-rejected-summary {
@@ -431,12 +419,6 @@
   font-size: var(--font-caption);
   font-weight: var(--weight-semibold);
   line-height: var(--line-caption);
-}
-
-.avalon-rejected-chevron {
-  flex-shrink: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--size-icon-sm);
 }
 
 .avalon-rejected-details {
@@ -504,12 +486,6 @@
 .avalon-history-score-fail {
   color: var(--color-error);
   font-weight: var(--weight-bold);
-}
-
-@media (hover: hover) {
-  :enabled > .avalon-rejected-header:hover {
-    background: var(--color-surface-hover);
-  }
 }
 
 .avalon-history-round {

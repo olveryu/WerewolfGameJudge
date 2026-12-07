@@ -1,5 +1,6 @@
 .board-card {
   margin: 0 var(--space-screen-h) var(--space-small);
+  padding: var(--space-small);
   overflow: hidden;
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-card-nested);
@@ -7,17 +8,14 @@
   box-shadow: var(--surface-card-shadow);
 }
 
+/* The open card is outlined in the accent. */
 .board-card[data-expanded='true'] {
   border-color: var(--color-primary);
 }
 
-/* The card's tappable head inside its Pressable. */
+/* The head the fold's summary wraps: name and count, faction stats, key roles while folded. */
 .board-card-header {
   display: block;
-  flex: 1;
-  min-width: 0;
-  padding: var(--space-medium);
-  text-align: left;
 }
 
 .board-card-title-row {
@@ -48,20 +46,29 @@
   font-weight: var(--weight-medium);
 }
 
-.board-card-chevron {
-  margin-left: var(--space-small);
-  color: var(--color-text-secondary);
-  font-size: var(--size-icon-sm);
-}
-
+/* One row (KeyRoleRow measures how many chips it holds); no padding, so its client width is its
+   content box. */
 .board-card-key-roles {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-tight);
 }
 
+/* KeyRoleRow's measure layer: every chip and every 「+N」, unwrapped at the row's start with the
+   row's gap, drawn for layout only. */
+.board-card-key-roles-layer {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  display: flex;
+  gap: inherit;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .board-card-key-role {
+  flex: none;
   padding: var(--space-micro) var(--space-small);
   border: var(--border-width) solid var(--faction-a30);
   border-radius: var(--radius-pill);
@@ -73,6 +80,7 @@
 }
 
 .board-card-key-role-more {
+  flex: none;
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
   line-height: var(--line-caption);
@@ -80,11 +88,11 @@
 }
 
 .board-card-expanded {
-  padding: 0 var(--space-medium) var(--space-medium);
+  padding: 0 var(--space-small) var(--space-small);
 }
 
 .board-card-divider {
-  margin: 0 0 var(--space-medium);
+  margin: var(--space-small) 0 var(--space-medium);
   border: none;
   border-top: var(--border-width) solid var(--color-border);
 }

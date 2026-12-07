@@ -3,7 +3,9 @@
  *
  * Each card shows the board name, the submitter, the faction counts and, expanded, the per-faction
  * role chips (FactionRoleList), with upvote, withdraw (own suggestion) and adopt (host) actions.
- * Pressing a role chip opens its skill card. Mounted means open.
+ * The cards fold as an exclusive accordion (the shared Disclosure, header variant, one group): the
+ * first card opens with the list, opening another closes it. Pressing a role chip opens its skill
+ * card. Mounted means open.
  */
 import './BoardNominationList.css';
 
@@ -13,18 +15,17 @@ import {
   getPlayerCount,
   type RoleId,
 } from '@game-judge/game-engine/games/werewolf/public';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { Disclosure } from '@/components/Disclosure';
 import type { SubmitKey } from '@/components/keyPress';
 import { PanelDialog } from '@/components/PanelDialog';
-import { Pressable } from '@/components/Pressable';
 import { FactionRoleList } from '@/games/werewolf/components/FactionRoleList';
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
 import { computeFactionStats } from '@/games/werewolf/screens/ConfigScreen/configHelpers';
+import { TESTIDS } from '@/testids';
 import IconCheckmarkCircleOutline from '~icons/ion/checkmark-circle-outline';
-import IconChevronDown from '~icons/ion/chevron-down';
-import IconChevronUp from '~icons/ion/chevron-up';
 import IconCloseCircleOutline from '~icons/ion/close-circle-outline';
 import IconThumbsUp from '~icons/ion/thumbs-up';
 import IconThumbsUpOutline from '~icons/ion/thumbs-up-outline';
@@ -34,8 +35,8 @@ function NominationCard({
   myUserId,
   isHost,
   isReadOnly,
-  expanded,
-  onToggle,
+  group,
+  defaultOpen,
   onRolePress,
   upvoteKey,
   withdrawKey,
@@ -45,8 +46,9 @@ function NominationCard({
   readonly myUserId: string;
   readonly isHost: boolean;
   readonly isReadOnly: boolean;
-  readonly expanded: boolean;
-  readonly onToggle: () => void;
+  /** Exclusive group of the list's cards (unique on the page). */
+  readonly group: string;
+  readonly defaultOpen: boolean;
   readonly onRolePress: (roleId: RoleId) => void;
   readonly upvoteKey: SubmitKey;
   readonly withdrawKey: SubmitKey;
@@ -60,32 +62,35 @@ function NominationCard({
 
   return (
     <article className="nomination-card">
-      <Pressable pressFeedback="face" fullWidth aria-expanded={expanded} onClick={onToggle}>
-        <span className="nomination-card-header">
-          <span className="nomination-card-title">
-            <span className="nomination-board-name">{boardName}</span>
-            <span className="nomination-submitter">
-              {nomination.displayName}
-              {isMine && '（我）'}
+      <Disclosure
+        variant="header"
+        defaultOpen={defaultOpen}
+        name={group}
+        testId={TESTIDS.boardNominationCardHeader(nomination.userId)}
+        header={() => (
+          <span className="nomination-card-header">
+            <span className="nomination-card-title">
+              <span className="nomination-board-name">{boardName}</span>
+              <span className="nomination-submitter">
+                {nomination.displayName}
+                {isMine && '（我）'}
+              </span>
+            </span>
+            <span className="nomination-stats">
+              <span className="nomination-player-badge">{getPlayerCount(roles)}人</span>
+              <span className="nomination-stat-summary">
+                狼{stats.wolfCount} 神{stats.godCount} 民{stats.villagerCount}
+                {stats.thirdCount > 0 ? ` 特${stats.thirdCount}` : ''}
+              </span>
             </span>
           </span>
-          <span className="nomination-stats">
-            <span className="nomination-player-badge">{getPlayerCount(roles)}人</span>
-            <span className="nomination-stat-summary">
-              狼{stats.wolfCount} 神{stats.godCount} 民{stats.villagerCount}
-              {stats.thirdCount > 0 ? ` 特${stats.thirdCount}` : ''}
-            </span>
-            {expanded ? <IconChevronUp aria-hidden /> : <IconChevronDown aria-hidden />}
-          </span>
-        </span>
-      </Pressable>
-
-      {expanded && (
+        )}
+      >
         <div className="nomination-roles">
           <FactionRoleList roles={roles} showStats={false} onRolePress={onRolePress} />
           <p className="nomination-role-hint">点击角色名查看能力说明</p>
         </div>
-      )}
+      </Disclosure>
 
       <div className="nomination-actions">
         <Button
@@ -142,13 +147,8 @@ export function BoardNominationModal({
   readonly onClose: () => void;
 }) {
   const entries = Object.values(nominations).sort((a, b) => b.upvoters.length - a.upvoters.length);
-  // Accordion: one card expanded at a time; the first entry by default.
-  const [expandedUserId, setExpandedUserId] = useState<string | null>(null);
-  const activeUserId = expandedUserId ?? entries[0]?.userId ?? null;
-  const toggleCard = (userId: string) =>
-    setExpandedUserId((previous) =>
-      previous === userId || (previous === null && userId === entries[0]?.userId) ? null : userId,
-    );
+  // Exclusive accordion: one card open at a time, the first entry when the list opens.
+  const cardGroup = useId();
   const [previewRoleId, setPreviewRoleId] = useState<RoleId | null>(null);
 
   return (
@@ -170,15 +170,15 @@ export function BoardNominationModal({
         {entries.length === 0 && !isReadOnly ? (
           <p className="nomination-empty">还没有人提建议</p>
         ) : (
-          entries.map((nomination) => (
+          entries.map((nomination, index) => (
             <NominationCard
               key={nomination.userId}
               nomination={nomination}
               myUserId={myUserId}
               isHost={isHost}
               isReadOnly={isReadOnly}
-              expanded={activeUserId === nomination.userId}
-              onToggle={() => toggleCard(nomination.userId)}
+              group={cardGroup}
+              defaultOpen={index === 0}
               onRolePress={setPreviewRoleId}
               upvoteKey={upvoteKey(nomination.userId)}
               withdrawKey={withdrawKey}

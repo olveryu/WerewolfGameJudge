@@ -21,6 +21,24 @@ export const SECRETHITLER_GAME_TYPE = 'secrethitler' as const;
 
 export const SECRETHITLER_MIN_PLAYERS = 5;
 export const SECRETHITLER_MAX_PLAYERS = 10;
+/** Largest table at which Hitler knows the fascists; above it Hitler knows no one. */
+export const SECRETHITLER_HITLER_KNOWS_MAX_PLAYERS = 6;
+/** Liberal policies whose enactment wins the game for the liberals. */
+export const SECRETHITLER_LIBERAL_POLICIES_TO_WIN = 5;
+/** Fascist policies whose enactment wins the game for the fascists; also the fascist track length. */
+export const SECRETHITLER_FASCIST_POLICIES_TO_WIN = 6;
+/** Fascist policies enacted before Hitler being elected chancellor wins the game. */
+export const SECRETHITLER_HITLER_ELECTION_FASCIST_POLICIES = 3;
+/** Fascist policies enacted before the chancellor may propose a veto. */
+export const SECRETHITLER_VETO_FASCIST_POLICIES = 5;
+/** Consecutive failed elections that enact the top policy of the deck. */
+export const SECRETHITLER_ELECTION_FAILURE_LIMIT = 3;
+/** Policies the president draws; the chancellor receives them minus the one discarded. */
+export const SECRETHITLER_LEGISLATIVE_HAND_SIZE = 3;
+/** Policies the chancellor holds: the president's draw minus the one policy discarded. */
+export const SECRETHITLER_CHANCELLOR_HAND_SIZE = SECRETHITLER_LEGISLATIVE_HAND_SIZE - 1;
+/** Policies the president sees with the policy-peek power. */
+export const SECRETHITLER_POLICY_PEEK_COUNT = 3;
 export const SECRETHITLER_DEFAULT_PLAYERS = 8;
 export const SECRETHITLER_VOTE_MODES = ['public', 'secret'] as const;
 export type SecrethitlerVoteMode = (typeof SECRETHITLER_VOTE_MODES)[number];

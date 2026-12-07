@@ -1,17 +1,37 @@
 /** Deterministic setup, round construction, and Decrypto scoring rules. */
 
 import { createSeededRng, randomIntInclusive, shuffleArray } from '../../../platform/random';
-import type {
-  DecryptoAssignments,
-  DecryptoCode,
-  DecryptoEncryptors,
-  DecryptoGame,
-  DecryptoHistory,
-  DecryptoKeywordSets,
-  DecryptoMarks,
-  DecryptoState,
-  DecryptoTeam,
+import {
+  DECRYPTO_CODES,
+  DECRYPTO_FIRST_INTERCEPT_ROUND,
+  type DecryptoAssignments,
+  type DecryptoCode,
+  type DecryptoEncryptors,
+  type DecryptoGame,
+  type DecryptoHistory,
+  type DecryptoKeywordSets,
+  type DecryptoMarks,
+  type DecryptoRevealKind,
+  type DecryptoState,
+  type DecryptoTeam,
 } from '../state/types';
+
+/** Whether teams intercept the opponent's code in this round. */
+export function isDecryptoInterceptRound(round: number): boolean {
+  return round >= DECRYPTO_FIRST_INTERCEPT_ROUND;
+}
+
+/** Whether a value is one of the code numbers, each naming one keyword. */
+export function isDecryptoCodeDigit(value: unknown): value is (typeof DECRYPTO_CODES)[number] {
+  return DECRYPTO_CODES.some((digit) => digit === value);
+}
+
+/** Staged reveal order of a round: each team in turn, interception first once it applies. */
+export function decryptoRevealSequence(round: number): readonly DecryptoRevealKind[] {
+  return isDecryptoInterceptRound(round)
+    ? ['intercept', 'decode', 'code', 'intercept', 'decode', 'code']
+    : ['decode', 'code', 'decode', 'code'];
+}
 
 export function otherDecryptoTeam(team: DecryptoTeam): DecryptoTeam {
   return team === 'blue' ? 'purple' : 'blue';
@@ -72,7 +92,7 @@ export function nextDecryptoEncryptors(
 
 function createDecryptoCode(randomSeed: string, team: DecryptoTeam): DecryptoCode {
   const rng = createSeededRng(`${randomSeed}:code:${team}`);
-  const shuffled = shuffleArray([1, 2, 3, 4] as const, rng);
+  const shuffled = shuffleArray([...DECRYPTO_CODES], rng);
   const [first, second, third] = shuffled;
   if (first === undefined || second === undefined || third === undefined)
     throw new Error('Decrypto code requires three distinct numbers');
