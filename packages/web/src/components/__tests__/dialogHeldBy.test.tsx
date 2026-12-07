@@ -1,6 +1,7 @@
 /**
  * A dialog whose work runs cannot be closed (docs/DESIGN.md「按键」): while the enclosing group
- * holds `heldBy`, the close key is gone and Escape does nothing; once it settles both close again.
+ * holds `heldBy`, the close key stays visible but draws held (natively disabled, a press does
+ * nothing) and Escape does nothing; once it settles both close again.
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
@@ -58,16 +59,19 @@ async function pressEscape() {
 }
 
 describe('dialog heldBy', () => {
-  it('DecisionDialog: no close key and no Escape while its work runs, both back after', async () => {
+  it('DecisionDialog: close key held and no Escape while its work runs, both back after', async () => {
     const onClose = vi.fn();
     const { rerender } = render(decision(RUNNING, onClose, 'any'));
-    expect(screen.queryByRole('button', { name: '关闭' })).toBeNull();
+    const held = screen.getByRole('button', { name: '关闭' });
+    expect(held).toBeDisabled();
+    fireEvent.click(held);
     await pressEscape();
     expect(onClose).not.toHaveBeenCalled();
 
     rerender(decision(IDLE, onClose, 'any'));
     await pressEscape();
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('button', { name: '关闭' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: '关闭' }));
     expect(onClose).toHaveBeenCalledTimes(2);
   });
@@ -75,21 +79,24 @@ describe('dialog heldBy', () => {
   it('DecisionDialog: held only by the listed keys', () => {
     const onClose = vi.fn();
     const { rerender } = render(decision(OTHER, onClose, ['save']));
-    expect(screen.getByRole('button', { name: '关闭' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '关闭' })).toBeEnabled();
     rerender(decision(RUNNING, onClose, ['save']));
-    expect(screen.queryByRole('button', { name: '关闭' })).toBeNull();
+    expect(screen.getByRole('button', { name: '关闭' })).toBeDisabled();
   });
 
-  it('PanelDialog: no close key and no Escape while its work runs, both back after', async () => {
+  it('PanelDialog: close key held and no Escape while its work runs, both back after', async () => {
     const onClose = vi.fn();
     const { rerender } = render(panel(RUNNING, onClose));
-    expect(screen.queryByRole('button', { name: '关闭' })).toBeNull();
+    const held = screen.getByRole('button', { name: '关闭' });
+    expect(held).toBeDisabled();
+    fireEvent.click(held);
     await pressEscape();
     expect(onClose).not.toHaveBeenCalled();
 
     rerender(panel(IDLE, onClose));
     await pressEscape();
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('button', { name: '关闭' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: '关闭' }));
     expect(onClose).toHaveBeenCalledTimes(2);
   });

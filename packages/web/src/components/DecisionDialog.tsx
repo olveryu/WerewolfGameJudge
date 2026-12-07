@@ -29,8 +29,9 @@ interface DecisionDialogProps {
   onClose: (() => void) | null;
   /**
    * Work of the enclosing key group whose outcome the dialog shows (its submit key's request):
-   * while it holds (`KeyGroup.holds`), leaving would drop that outcome, so the dialog has no close
-   * key, Escape and the backdrop do nothing, and the row's way out (`dismiss`) is disabled.
+   * while it holds (`KeyGroup.holds`), leaving would drop that outcome, so the close key stays
+   * visible but draws held (the look table's held: dimmed, natively disabled), Escape and the
+   * backdrop do nothing, and the row's way out (`dismiss`) draws held the same way.
    * Omitted: the dialog's ways out never wait.
    */
   heldBy?: GroupHold;
@@ -130,17 +131,18 @@ export function DecisionDialog({
             motion="pop"
             data-density={density}
             data-size={size}
-            data-has-close-button={closeButtonLabel !== undefined && onClose !== null}
+            data-has-close-button={closeButtonLabel !== undefined && onCloseProp !== null}
             data-testid={testId}
             data-ends={actions.kind}
           >
             <Fragment key={contentKey}>
-              {closeButtonLabel !== undefined && onClose !== null && (
+              {closeButtonLabel !== undefined && onCloseProp !== null && (
                 <span className="decision-dialog-close">
                   <IconButton
                     label={closeButtonLabel}
                     icon={<IconClose aria-hidden />}
-                    onClick={onClose}
+                    onClick={onCloseProp}
+                    disabled={isHeld}
                     data-testid={closeButtonTestId}
                   />
                 </span>

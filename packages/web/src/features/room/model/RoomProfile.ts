@@ -10,8 +10,8 @@ export interface RoomProfileCardModel {
   readonly onClose: () => void;
   /**
    * 移出座位, a room submit key; null when not offered. While a seat key of this card is busy the
-   * card holds (no close key, backdrop or Escape) until its command settles, read from the room's
-   * group where the card is drawn.
+   * card holds (close key held, no backdrop or Escape) until its command settles, read from the
+   * room's group where the card is drawn.
    */
   readonly kickKey: SubmitKey | null;
   /** 离座, a room submit key; null when not offered. */

@@ -64,9 +64,9 @@ export function PanelDialog({
   readonly onClose: (() => void) | null;
   /**
    * Work of the enclosing key group whose outcome the panel shows (its save): while it holds
-   * (`KeyGroup.holds`), leaving would drop that outcome, so the panel has no close key and Escape
-   * does nothing. Omitted: the panel's close never waits. A way-out key in `footer` sits in the
-   * draft's `DraftFieldset`.
+   * (`KeyGroup.holds`), leaving would drop that outcome, so the close key stays visible but draws
+   * held (the look table's held: dimmed, natively disabled) and Escape does nothing. Omitted: the
+   * panel's close never waits. A way-out key in `footer` sits in the draft's `DraftFieldset`.
    */
   readonly heldBy?: GroupHold;
   /** After the exit has played (`useOverlayContent` releases held content here). */
@@ -78,7 +78,9 @@ export function PanelDialog({
   readonly children: ReactNode;
   readonly footer: ReactNode;
 }) {
-  const onClose = useGroupHold('PanelDialog', heldBy) ? null : onCloseProp;
+  const isHeld = useGroupHold('PanelDialog', heldBy);
+  /** The close the user can act on now: none while held, none for a required step. */
+  const onClose = isHeld ? null : onCloseProp;
   const viewportWidth = useViewportWidth();
   const isDocked = presentation === 'side' && viewportWidth >= SIDE_PANEL_MIN_VIEWPORT;
   const [tabRow] = useState(createTabRow);
@@ -115,11 +117,12 @@ export function PanelDialog({
                   {title}
                 </AppDialog.Title>
               </div>
-              {onClose !== null && (
+              {onCloseProp !== null && (
                 <IconButton
                   label={closeLabel}
                   icon={<IconClose aria-hidden />}
-                  onClick={onClose}
+                  onClick={onCloseProp}
+                  disabled={isHeld}
                   data-testid={closeTestId}
                 />
               )}

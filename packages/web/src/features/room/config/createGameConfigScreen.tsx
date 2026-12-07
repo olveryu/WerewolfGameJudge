@@ -149,7 +149,7 @@ function createGameConfigScreen<
             open={dialog.open}
             title="房间设置"
             onClose={requestClose}
-            // Leaving mid-save would drop the save's outcome: no close key and no Escape until it settles.
+            // Leaving mid-save would drop the save's outcome: close key held, no Escape until it settles.
             heldBy="any"
             onExitComplete={dialog.onExitComplete}
             dismissOnEscape
