@@ -3,7 +3,7 @@
  * first tab), one flat page for a game without, the cover only on the page, and a failed cover
  * logged with its game and url. `defineGameRules` stops a doc with an empty text at declaration.
  */
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { waitForTabsStarted } from '@/test-utils/arkTabs';
@@ -79,7 +79,9 @@ describe('GameRules', () => {
 
     expect(tab('完整规则')).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('heading', { name: '一局怎么玩' })).toBeVisible();
-    expect(screen.getByText('每人轮流当画手')).not.toBeVisible();
+    // A closed tab panel is hidden by zag's presence machine one animation frame later, not by
+    // the click itself, so wait for it.
+    await waitFor(() => expect(screen.getByText('每人轮流当画手')).not.toBeVisible());
   });
 
   it("puts a room's own rules first as 本局 and opens on it", async () => {
