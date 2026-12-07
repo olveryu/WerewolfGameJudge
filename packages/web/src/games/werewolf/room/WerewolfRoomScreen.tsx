@@ -282,7 +282,6 @@ function WerewolfRoomContent(
             )}
           </>
         ),
-        afterSeatBoard: null,
       }}
       leadingExtraActions={
         isHost &&
@@ -296,7 +295,6 @@ function WerewolfRoomContent(
           />
         )
       }
-      trailingExtraActions={null}
       profileDetailsRenderer={renderProfileDetails}
       gameOverlays={
         <>

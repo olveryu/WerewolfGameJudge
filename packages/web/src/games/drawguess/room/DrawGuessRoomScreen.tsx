@@ -156,7 +156,6 @@ function DrawGuessRoomContent({ entryController, ...props }: DrawGuessRoomConten
           ? {
               kind: 'seats',
               contextHeader: null,
-              afterSeatBoard: null,
               beforeSeatBoard: (
                 <RoomGameSummary
                   title="你画我猜"
@@ -180,7 +179,6 @@ function DrawGuessRoomContent({ entryController, ...props }: DrawGuessRoomConten
             : { kind: 'workspace', element: stage }
       }
       leadingExtraActions={null}
-      trailingExtraActions={null}
       profileDetailsRenderer={(userId, onGamesPlayedChange) => (
         <DrawGuessStatsPanel userId={userId} onGamesPlayedChange={onGamesPlayedChange} />
       )}

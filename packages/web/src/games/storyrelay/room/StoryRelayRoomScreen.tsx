@@ -98,7 +98,6 @@ function StoryRelayRoomContent(
           ? {
               kind: 'seats',
               contextHeader: null,
-              afterSeatBoard: null,
               beforeSeatBoard: (
                 <RoomGameSummary
                   title="轮流讲故事"
@@ -112,7 +111,6 @@ function StoryRelayRoomContent(
             : { kind: 'workspace', element: stage }
       }
       leadingExtraActions={null}
-      trailingExtraActions={null}
       profileDetailsRenderer={(userId, onGamesPlayedChange) => (
         <StoryRelayStatsPanel userId={userId} onGamesPlayedChange={onGamesPlayedChange} />
       )}

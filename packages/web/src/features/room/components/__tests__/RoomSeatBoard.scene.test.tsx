@@ -53,7 +53,7 @@ function board(seats: readonly RoomSeatViewModel[]): RoomSeatBoardModel {
 }
 
 function renderBoard(seats: readonly RoomSeatViewModel[]) {
-  return render(<RoomSeatBoard model={board(seats)} header={null} footer={null} />, {
+  return render(<RoomSeatBoard model={board(seats)} />, {
     wrapper: keyGroupWrapper(),
   });
 }
@@ -65,10 +65,9 @@ describe('RoomSeatBoard scene layer', () => {
   });
 
   it('dims the board while a command of the room runs', () => {
-    const { container } = render(
-      <RoomSeatBoard model={board([seat(0, {})])} header={null} footer={null} />,
-      { wrapper: keyGroupWrapper({ inFlight: true, pendingKey: 'other-command' }) },
-    );
+    const { container } = render(<RoomSeatBoard model={board([seat(0, {})])} />, {
+      wrapper: keyGroupWrapper({ inFlight: true, pendingKey: 'other-command' }),
+    });
     expect(container.querySelector('.seat-grid')).toHaveAttribute('data-disabled', 'true');
   });
 
@@ -141,11 +140,7 @@ describe('RoomSeatBoard scene layer', () => {
     const onSeatPress = vi.fn();
     const seatWithLevel = seat(0, { level: 42 });
     const { getByTestId } = render(
-      <RoomSeatBoard
-        model={{ ...board([{ ...seatWithLevel, showLevel: true }]), onSeatPress }}
-        header={null}
-        footer={null}
-      />,
+      <RoomSeatBoard model={{ ...board([{ ...seatWithLevel, showLevel: true }]), onSeatPress }} />,
       { wrapper: keyGroupWrapper() },
     );
 
@@ -177,14 +172,9 @@ describe('RoomSeatBoard scene layer', () => {
       isSelectionUnavailable: true,
       disabledReason: '不能选择自己',
     };
-    render(
-      <RoomSeatBoard
-        model={{ ...board([unavailableSeat]), onSeatPress }}
-        header={null}
-        footer={null}
-      />,
-      { wrapper: keyGroupWrapper() },
-    );
+    render(<RoomSeatBoard model={{ ...board([unavailableSeat]), onSeatPress }} />, {
+      wrapper: keyGroupWrapper(),
+    });
 
     const button = screen.getByTestId(TESTIDS.seatTilePressable(0));
     expect(button).toHaveAttribute('aria-disabled', 'true');

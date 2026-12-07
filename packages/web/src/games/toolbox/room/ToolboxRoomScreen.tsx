@@ -114,7 +114,6 @@ function ToolboxRoomContent(
         ),
       }}
       leadingExtraActions={null}
-      trailingExtraActions={null}
       gameOverlays={
         <>
           <RoomInformationDialog

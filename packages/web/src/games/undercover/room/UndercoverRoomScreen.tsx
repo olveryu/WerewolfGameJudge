@@ -151,7 +151,6 @@ function UndercoverRoomContent(
         openConfiguration: !isPreGame ? () => setInformation('configuration') : null,
       }}
       leadingExtraActions={null}
-      trailingExtraActions={null}
       profileDetailsRenderer={(userId, onGamesPlayedChange) => (
         <UndercoverStatsPanel userId={userId} onGamesPlayedChange={onGamesPlayedChange} />
       )}
@@ -170,7 +169,6 @@ function UndercoverRoomContent(
                 footnote: null,
               }
             : null,
-        afterSeatBoard: null,
         beforeSeatBoard: (
           <>
             {isPreGame && (

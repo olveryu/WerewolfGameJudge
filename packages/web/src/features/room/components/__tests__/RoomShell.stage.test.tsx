@@ -149,7 +149,6 @@ function renderStage(overrides: Partial<RoomShellModelInput> = {}, hudAction?: R
         element: <p>舞台内容</p>,
       }}
       leadingExtraActions={null}
-      trailingExtraActions={null}
       directory={EMPTY_DIRECTORY}
       gameOverlays={null}
     />,
@@ -231,10 +230,8 @@ describe('RoomShell stage content', () => {
             footnote: null,
           },
           beforeSeatBoard: <p>座位说明</p>,
-          afterSeatBoard: null,
         }}
         leadingExtraActions={null}
-        trailingExtraActions={null}
         gameOverlays={null}
       />,
     );
@@ -337,12 +334,10 @@ describe('RoomShell stage content', () => {
             contextHeader: null,
             boardStatus: testCase.boardStatus,
             beforeSeatBoard: <p>座位说明</p>,
-            afterSeatBoard: null,
           }}
           phaseLabel="白天"
           {...(testCase.lobbyAction === undefined ? {} : { lobbyAction: testCase.lobbyAction })}
           leadingExtraActions={null}
-          trailingExtraActions={null}
           gameOverlays={null}
         />,
       );
@@ -363,10 +358,8 @@ describe('RoomShell stage content', () => {
           kind: 'seats',
           contextHeader: null,
           beforeSeatBoard: <p>座位说明</p>,
-          afterSeatBoard: null,
         }}
         leadingExtraActions={null}
-        trailingExtraActions={null}
         gameOverlays={null}
       />,
     );
@@ -388,10 +381,8 @@ describe('RoomShell stage content', () => {
           kind: 'seats',
           contextHeader: null,
           beforeSeatBoard: <p>座位说明</p>,
-          afterSeatBoard: null,
         }}
         leadingExtraActions={null}
-        trailingExtraActions={null}
         gameOverlays={null}
       />,
     );
@@ -416,7 +407,6 @@ describe('RoomShell stage content', () => {
         model={createRoomShellModel(shellInput({ onUserActionPress }))}
         content={{ kind: 'stage', hud: HUD, element: <p>舞台内容</p> }}
         leadingExtraActions={null}
-        trailingExtraActions={null}
         gameOverlays={null}
       />,
     );
@@ -453,12 +443,10 @@ describe('RoomShell stage content', () => {
           kind: 'seats',
           contextHeader: null,
           beforeSeatBoard: <p>角色配置</p>,
-          afterSeatBoard: null,
         }}
         phaseLabel="待开局"
         lobbyAction={{ label: '分配角色', occupiedSeats }}
         leadingExtraActions={null}
-        trailingExtraActions={null}
         gameOverlays={null}
       />
     );
@@ -503,12 +491,10 @@ describe('RoomShell stage content', () => {
           kind: 'seats',
           contextHeader: null,
           beforeSeatBoard: <p>角色配置</p>,
-          afterSeatBoard: null,
         }}
         lobbyAction={isLobby ? { label: '分配角色', occupiedSeats: 2 } : null}
         directory={directoryFor(isLobby)}
         leadingExtraActions={null}
-        trailingExtraActions={null}
         gameOverlays={null}
       />
     );
@@ -568,11 +554,9 @@ describe('RoomShell stage content', () => {
           kind: 'seats',
           contextHeader: null,
           beforeSeatBoard: <></>,
-          afterSeatBoard: null,
         }}
         isActionZoneHidden={isAudioPlaying}
         leadingExtraActions={null}
-        trailingExtraActions={null}
         gameOverlays={null}
       />
     );
@@ -614,10 +598,8 @@ describe('RoomShell stage content', () => {
             kind: 'seats',
             contextHeader: null,
             beforeSeatBoard: <></>,
-            afterSeatBoard: null,
           }}
           leadingExtraActions={null}
-          trailingExtraActions={null}
           gameOverlays={null}
         />,
       );
@@ -681,7 +663,6 @@ describe('RoomShell stage content', () => {
           ),
         }}
         leadingExtraActions={null}
-        trailingExtraActions={null}
         gameOverlays={null}
       />,
     );
@@ -728,7 +709,6 @@ describe('RoomShell stage content', () => {
           content={{ kind: 'stage', hud: HUD, element: <p>舞台内容</p> }}
           lobbyAction={{ label: '开始游戏', occupiedSeats: 2 }}
           leadingExtraActions={null}
-          trailingExtraActions={null}
           gameOverlays={null}
         />,
       ),
@@ -748,7 +728,6 @@ describe('RoomShell stage content', () => {
           element: <input aria-label="舞台输入" />,
         }}
         leadingExtraActions={null}
-        trailingExtraActions={null}
         directory={{
           main: [],
           guide: buildGuideAction({
@@ -822,7 +801,6 @@ describe('RoomShell stage content', () => {
         )}
         content={{ kind: 'stage', hud: HUD, element: <p>舞台内容</p> }}
         leadingExtraActions={null}
-        trailingExtraActions={null}
         gameOverlays={null}
       />
     );

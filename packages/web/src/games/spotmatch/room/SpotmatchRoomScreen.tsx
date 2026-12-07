@@ -127,7 +127,6 @@ function SpotmatchRoomContent(
           ? {
               kind: 'seats',
               contextHeader: null,
-              afterSeatBoard: null,
               beforeSeatBoard: (
                 <RoomGameSummary
                   title="一眼成对"
@@ -184,7 +183,6 @@ function SpotmatchRoomContent(
               }
       }
       leadingExtraActions={null}
-      trailingExtraActions={null}
       profileDetailsRenderer={(userId, onGamesPlayedChange) => (
         <SpotmatchStatsPanel userId={userId} onGamesPlayedChange={onGamesPlayedChange} />
       )}
