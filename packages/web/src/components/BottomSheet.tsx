@@ -25,8 +25,9 @@ export interface BottomSheetHeader {
 
 /**
  * How tall a sheet docked to the bottom edge is (docs/DESIGN.md「浮层」). `fit`: as tall as its
- * content (a look, a pick). `expandable`: long content; it opens at half the screen and is dragged
- * up to full height. `full`: a form; it opens at full height only, its footer pinned to the bottom.
+ * content (a look, a pick). `expandable`: long content; it opens at three quarters of the screen
+ * and is dragged up to full height. `full`: a form; it opens at full height only, its footer
+ * pinned to the bottom.
  * Lifted into a card (from 600px) every sheet is as tall as its content, capped.
  */
 export type SheetHeight = 'fit' | 'expandable' | 'full';
@@ -38,10 +39,15 @@ export type SheetHeight = 'fit' | 'expandable' | 'full';
  */
 export type SheetLayout = 'sheet' | 'centered' | 'side';
 
-/** Snap points as zag reads them: a fraction of the viewport height (`@zag-js/drawer` 1.47). */
-const HALF_SCREEN = 0.5;
+/**
+ * Snap points as zag reads them: a fraction of the viewport height (`@zag-js/drawer` 1.47). An
+ * `expandable` sheet opens and rests at three quarters, not at the platforms' half (iOS `.medium`,
+ * Material 3's partial expansion): a panel's fixed heading and tab row take about 170px, and half
+ * a phone screen leaves too little body under them.
+ */
+const EXPANDABLE_REST_POINT = 0.75;
 const FULL_SHEET = 1;
-const EXPANDABLE_SNAP_POINTS = [HALF_SCREEN, FULL_SHEET];
+const EXPANDABLE_SNAP_POINTS = [EXPANDABLE_REST_POINT, FULL_SHEET];
 const SINGLE_SNAP_POINT = [FULL_SHEET];
 
 function resolvePlacement(layout: SheetLayout, viewportWidth: number): DrawerPlacement {
@@ -162,7 +168,9 @@ export function BottomSheet({
   const placement = resolvePlacement(layout, useViewportWidth());
   const isExpandable = placement === 'bottom' && height === 'expandable';
   const snapPoints = isExpandable ? EXPANDABLE_SNAP_POINTS : SINGLE_SNAP_POINT;
-  const [expandableSnapPoint, setExpandableSnapPoint] = useState<number | string>(HALF_SCREEN);
+  const [expandableSnapPoint, setExpandableSnapPoint] = useState<number | string>(
+    EXPANDABLE_REST_POINT,
+  );
   const close = onClose !== null && !held ? onClose : null;
   return (
     <AppDrawer.Root
@@ -179,7 +187,7 @@ export function BottomSheet({
         }
       }}
       onExitComplete={() => {
-        setExpandableSnapPoint(HALF_SCREEN);
+        setExpandableSnapPoint(EXPANDABLE_REST_POINT);
         onExitComplete?.();
       }}
       onEscapeKeyDown={onEscapeKeyDown}

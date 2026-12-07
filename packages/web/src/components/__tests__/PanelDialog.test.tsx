@@ -742,7 +742,7 @@ describe('unsaved changes declared in a panel', () => {
     );
   }
 
-  it('asks before a half-screen panel with a dirty draft closes, from the backdrop too', async () => {
+  it('asks before a partly open panel with a dirty draft closes, from the backdrop too', async () => {
     const onClose = vi.fn();
     render(
       <Announcements unsavedChanges={{ isDirty: true, isSubmitting: false }} onClose={onClose} />,

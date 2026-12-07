@@ -36,7 +36,7 @@
 }
 
 /*
- * Long content and forms are full height. Long content rests at half the screen: zag moves the
+ * Long content and forms are full height. Long content rests at three quarters of the screen: zag moves the
  * sheet down by --drawer-snap-point-offset-y, and the same padding keeps the heading, body and
  * footer inside the part on screen, so the footer stays on the bottom edge at every snap point.
  */

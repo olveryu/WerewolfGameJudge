@@ -234,7 +234,7 @@ function GalleryOverlayView({
           testId={TESTIDS.uiGalleryOverlay(overlay)}
           footer={<Button onClick={onClose}>提交</Button>}
         >
-          <p>长内容：手机上从半屏打开、上拉到满屏，宽屏是卡片；标题与底栏固定，中间滚动。</p>
+          <p>长内容：手机上从四分之三屏打开、上拉到满屏，宽屏是卡片；标题与底栏固定，中间滚动。</p>
         </PanelDialog>
       );
   }

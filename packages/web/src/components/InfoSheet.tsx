@@ -5,7 +5,8 @@ import { BottomSheet, type BottomSheetHeader, type SheetHeight } from '@/compone
 /**
  * A look (docs/DESIGN.md「浮层」): something to read and close without deciding anything (an
  * explanation, a roster, a ranking, a profile, a vote tally). On a phone it is a bottom sheet as
- * tall as its content; a long table opens at half the screen and is dragged up (`expandable`). It
+ * tall as its content; a long table opens at three quarters of the screen and is dragged up
+ * (`expandable`). It
  * has no confirm key; an action that needs confirming inside it asks through `confirmAction`,
  * which opens a decision card.
  */
@@ -28,7 +29,7 @@ export function InfoSheet({
   readonly onClose: () => void;
   /** After the exit has played (`useOverlayContent` releases held content here). */
   readonly onExitComplete?: () => void;
-  /** `expandable`: a long table, opened at half the screen. */
+  /** `expandable`: a long table, opened at three quarters of the screen. */
   readonly height?: Extract<SheetHeight, 'fit' | 'expandable'>;
   readonly header?: BottomSheetHeader;
   /** Under `header`: children print edge to edge and pad themselves (a panel shared with a dialog). */
