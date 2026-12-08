@@ -2308,7 +2308,7 @@ it('a word library needs an approved category list and only a word library takes
         gameId: 'nocats',
         features: featureProfile({ wordSupply: 'in-game' }),
       }),
-    /pass its approved category list/,
+    /pass its approved starting category list/,
   );
   assert.throws(
     () =>
