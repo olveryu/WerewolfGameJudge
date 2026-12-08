@@ -580,14 +580,14 @@ type CommonGameLifecycle = 'setup' | 'ongoing' | 'ended';
 
 它由 `getLifecycle` 派生，不和 game phase 一起重复存储。游戏自己的 phase 仍是权威。
 
-| 游戏   | Domain phase/status                       | 派生 lifecycle |
-| ------ | ----------------------------------------- | -------------- |
-| 狼人杀 | `Unseated`、`Seated`、`Assigned`、`Ready` | `setup`        |
-| 狼人杀 | `Ongoing`                                 | `ongoing`      |
-| 狼人杀 | `Ended`                                   | `ended`        |
-| 瞎掰王 | `lobby`                                   | `setup`        |
-| 瞎掰王 | `preparing`、`ongoing`                    | `ongoing`      |
-| 瞎掰王 | `ended`                                   | `ended`        |
+| 游戏   | Domain phase/status                                    | 派生 lifecycle |
+| ------ | ------------------------------------------------------ | -------------- |
+| 狼人杀 | `Unseated`、`Seated`、`Assigned`、`Ready`              | `setup`        |
+| 狼人杀 | `Ongoing`                                              | `ongoing`      |
+| 狼人杀 | `Ended`                                                | `ended`        |
+| 瞎掰王 | `lobby`                                                | `setup`        |
+| 瞎掰王 | `preparing`、`preparationFailed`、`viewing`、`ongoing` | `ongoing`      |
+| 瞎掰王 | `ended`                                                | `ended`        |
 
 Shared UI 不通过这个 lifecycle 猜全部操作权限，而是直接消费 game UI adapter 给出的 capabilities。
 
@@ -1063,7 +1063,7 @@ payload 写入 D1 `user_event_inbox`，相同 `(userId, eventId)` 只允许完�
 ### 18.1 State
 
 ```ts
-type FibPhase = 'lobby' | 'preparing' | 'ongoing' | 'ended';
+type FibPhase = 'lobby' | 'preparing' | 'preparationFailed' | 'viewing' | 'ongoing' | 'ended';
 
 interface PendingFibRound {
   readonly roundId: string;
@@ -1519,14 +1519,14 @@ Fib 上限为 20，adapter 仍通过同一个 lazy source contract 投影座位�
 
 ### 22.5 Phase 与按钮
 
-| Phase               | Host action（`hostManagement`）                                  | Player action（`bottomActions`，`participant`） | Spectator（`bottomActions`，`anyone`） | Seat change |
-| ------------------- | ---------------------------------------------------------------- | ----------------------------------------------- | -------------------------------------- | ----------- |
-| `lobby`             | 配置、填 bot、清空座位、分配角色                                 | 入座、换座、离座（座位盘）；底部只有等待句      | 无                                     | 允许        |
-| `preparing`         | 无流程键；菜单危险区「重新开始」                                 | 等待                                            | 等待                                   | 锁定        |
-| `preparationFailed` | 重新准备、重新开始                                               | 等待                                            | 等待                                   | 锁定        |
-| `viewing`           | 开始游戏（全员查看后）、机器人标记已查看；菜单危险区「重新开始」 | 查看本人身份                                    | 查看题目                               | 锁定        |
-| `ongoing`           | 公布答案、重新抽词、接管 bot；菜单危险区「重新开始」             | 查看本人身份                                    | 查看题目                               | 锁定        |
-| `ended`             | 重新开始                                                         | 查看结果、本局复盘                              | 查看结果、本局复盘                     | 锁定        |
+| Phase               | Host action（`hostManagement`）                                            | Player action（`bottomActions`，`participant`） | Spectator（`bottomActions`，`anyone`） | Seat change |
+| ------------------- | -------------------------------------------------------------------------- | ----------------------------------------------- | -------------------------------------- | ----------- |
+| `lobby`             | 配置、填 bot、清空座位、分配角色                                           | 入座、换座、离座（座位盘）；底部只有等待句      | 无                                     | 允许        |
+| `preparing`         | 任务句「正在准备本轮词语」，「重新开始」作逃生键（红描边，菜单危险区也有） | 等待                                            | 等待                                   | 锁定        |
+| `preparationFailed` | 重新准备、重新开始                                                         | 等待                                            | 等待                                   | 锁定        |
+| `viewing`           | 开始游戏（全员查看后）、机器人标记已查看；菜单危险区「重新开始」           | 查看本人身份                                    | 查看题目                               | 锁定        |
+| `ongoing`           | 公布答案、重新抽词、接管 bot；菜单危险区「重新开始」                       | 查看本人身份                                    | 查看题目                               | 锁定        |
+| `ended`             | 重新开始                                                                   | 查看结果、本局复盘                              | 查看结果、本局复盘                     | 锁定        |
 
 「重新开始」（`fibking.game.restart`）在大厅外任意阶段回到 lobby，保留座位和 used-word history，清除当前轮次与公开结果，让共享清空座位、移出玩家和房间设置能力恢复。引擎拒绝从 `ended` 直接分配角色；下一局从 lobby 重新「分配角色」。
 
