@@ -16,6 +16,7 @@ import { Stepper } from '@/components/Stepper';
 import { TabPanel, Tabs } from '@/components/Tabs';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
+import { confirmAction } from '@/features/room/confirm';
 import { TESTIDS } from '@/testids';
 
 import {
@@ -128,7 +129,18 @@ function IdentityRoleEditor({
           />
         </div>
         {isRemovable && (
-          <Button variant="danger-outline" onClick={onRemove} aria-label={`删除身份 ${index + 1}`}>
+          <Button
+            variant="danger-outline"
+            onClick={() =>
+              confirmAction({
+                label: `删除身份 ${index + 1}？`,
+                tone: 'danger',
+                confirmText: '删除',
+                onConfirm: onRemove,
+              })
+            }
+            aria-label={`删除身份 ${index + 1}`}
+          >
             删除
           </Button>
         )}

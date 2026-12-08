@@ -4,6 +4,7 @@ import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/ro
 import { useCallback, useReducer } from 'react';
 
 import type { SubmitKey } from '@/components/keyPress';
+import { confirmAction } from '@/features/room/confirm';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import type { RoomProfileTarget } from '@/features/room/model/RoomCapabilities';
 import { getRoomOccupantUserId } from '@/features/room/model/RoomOccupant';
@@ -121,13 +122,27 @@ export function useRoomProfileController<TState extends BaseGameState<string>>({
   const kickKey =
     target === null || target.seat === null || isSelf
       ? null
-      : commandSubmitKey(ROOM_PROFILE_ACTION_KEYS.kick, '移出', (actionKey) => {
-          if (kickSeat === undefined) throw new Error('Seat kick is not configured');
-          const seat = target.seat;
-          return submission
-            .submit('移出', () => kickSeat(seat), { actionKey })
-            .then(closeOnSuccess);
-        });
+      : commandSubmitKey(
+          ROOM_PROFILE_ACTION_KEYS.kick,
+          '移出',
+          (actionKey) => {
+            if (kickSeat === undefined) throw new Error('Seat kick is not configured');
+            const seat = target.seat;
+            return submission
+              .submit('移出', () => kickSeat(seat), { actionKey })
+              .then(closeOnSuccess);
+          },
+          {
+            // Removing a player is a destructive entry (danger-outline): the press asks first.
+            ask: (run) =>
+              confirmAction({
+                label: `将${target.seat + 1}号移出座位？`,
+                tone: 'danger',
+                confirmText: '移出座位',
+                onConfirm: run,
+              }),
+          },
+        );
   const leaveKey =
     target === null || target.seat === null || !isSelf
       ? null

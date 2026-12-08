@@ -68,7 +68,7 @@
 - 初始游戏状态由服务端创建。
 - 共享房间视觉组件：header actions、seat tile/board、player profile、QR 分享、bot control banner、seat confirmation、bottom action panel（主持台 + 底部进度行）。
 - 游戏 adapter 只负责本游戏的摘要、身份、规则、配置和特殊操作。
-- 从用户卡片直接移出座位，不再弹第二个确认窗。
+- 从用户卡片移出座位先弹一次确认（「将N号移出座位？」，确认键「移出座位」）。
 - 入座和换座使用确认弹窗；本人从 profile 离座直接提交，不增加第二个确认窗。
 
 ### 3.3 branch 中必须废弃的方向
@@ -1387,7 +1387,7 @@ mutation 的 `onPress` 再通过 `fireWhenDisabled` 绕过 disabled 状态。
 ### 21.7 Modal 和 menu
 
 - 选择游戏模式使用现有 centered modal，不使用侧边弹层或自造浮层。
-- 入座、换座使用同一个 centered seat confirmation modal；profile 离座和移出座位直接执行。
+- 入座、换座使用同一个 centered seat confirmation modal；profile 离座直接执行；移出座位先确认一次。
 - QR 和 profile 使用共享 modal primitive。
 - Overflow menu 保持狼人杀当前 anchor、宽度、分组和 destructive item 位置。
 - Modal 打开时底层不可 action，关闭后事件不能穿透。

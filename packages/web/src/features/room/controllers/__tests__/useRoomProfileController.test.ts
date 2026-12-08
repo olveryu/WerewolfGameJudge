@@ -1,8 +1,9 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { MockedFunction } from 'vitest';
 
-import type { KeyGroup } from '@/components/keyGroup';
+import { type KeyGroup, resolveSubmitKey } from '@/components/keyGroup';
 import { KeyLook } from '@/components/keyPress';
+import { confirmAction } from '@/features/room/confirm';
 import { useRoomCommandSubmission } from '@/features/room/controllers/useRoomCommandSubmission';
 import {
   type RoomProfileSelection,
@@ -24,6 +25,8 @@ vi.mock('@/utils/alertPresets', async (importOriginal) => ({
   showErrorToast: vi.fn(),
   showNoticeToast: vi.fn(),
 }));
+
+vi.mock('@/features/room/confirm', () => ({ confirmAction: vi.fn() }));
 
 vi.mock('@/utils/errorPipeline', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/utils/errorPipeline')>()),
@@ -138,6 +141,35 @@ describe('useRoomProfileController', () => {
     await waitFor(() => expect(kick.command).toHaveBeenCalledWith(4));
 
     await act(async () => kick.settle(successfulRoomCommand(state, 'kick-other')));
+    expect(result.current.selection).toBeNull();
+  });
+
+  it('asks before the kick key’s press removes the player, and kicks only once it is confirmed', async () => {
+    const kick = deferredCommand();
+    const { result } = renderController({ kickSeat: kick.command });
+    act(() => result.current.open(otherPlayer));
+    const kickKey = result.current.selection?.kickKey;
+    if (kickKey === null || kickKey === undefined) throw new Error('expected a kick key');
+
+    const press = resolveSubmitKey(result.current.commands, kickKey).onClick;
+    if (press === undefined) throw new Error('expected the kick key to be pressable');
+    act(() => press());
+    expect(confirmAction).toHaveBeenCalledTimes(1);
+    const confirmation = vi.mocked(confirmAction).mock.calls[0]?.[0];
+    if (confirmation === undefined) throw new Error('expected a kick confirmation');
+    expect(confirmation).toMatchObject({
+      label: '将5号移出座位？',
+      tone: 'danger',
+      confirmText: '移出座位',
+    });
+    // Not confirmed (dismissed): nothing is in flight and no command was sent.
+    expect(isHeld(result.current)).toBe(false);
+    expect(kick.command).not.toHaveBeenCalled();
+
+    act(() => confirmation.onConfirm());
+    await waitFor(() => expect(kick.command).toHaveBeenCalledWith(4));
+    expect(isHeld(result.current)).toBe(true);
+    await act(async () => kick.settle(successfulRoomCommand(state, 'kick-confirmed')));
     expect(result.current.selection).toBeNull();
   });
 

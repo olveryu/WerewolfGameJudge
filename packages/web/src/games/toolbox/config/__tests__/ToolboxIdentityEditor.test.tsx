@@ -80,6 +80,28 @@ describe('ToolboxIdentitySetupDialog', () => {
     );
   });
 
+  it('removes an identity only after its confirmation is accepted', () => {
+    vi.mocked(confirmAction).mockClear();
+    renderDialog(true, SAVABLE_IDENTITY);
+    const tabs = () => screen.getAllByRole('tab').map((tab) => tab.textContent);
+    expect(tabs()).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole('button', { name: '删除身份 1' }));
+    expect(confirmAction).toHaveBeenCalledTimes(1);
+    const confirmation = vi.mocked(confirmAction).mock.calls[0]?.[0];
+    if (confirmation === undefined) throw new Error('expected a remove confirmation');
+    expect(confirmation).toMatchObject({
+      label: '删除身份 1？',
+      tone: 'danger',
+      confirmText: '删除',
+    });
+    // Not confirmed (dismissed): the identity stays.
+    expect(tabs()).toHaveLength(2);
+
+    act(() => confirmation.onConfirm());
+    expect(tabs()).toHaveLength(1);
+  });
+
   it('freezes the preset name while a new preset is saved and frees it when the save fails', async () => {
     let fail: () => void = () => {
       throw new Error('the preset has not been sent');
