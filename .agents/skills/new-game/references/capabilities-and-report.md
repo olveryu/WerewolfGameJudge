@@ -95,8 +95,8 @@ disposition in the PR description.
    approved transition, invariant, boundary and rejection; keep the
    `notImplemented` regression until real gameplay replaces the scaffold.
 3. Fill the review: the review (本局复盘) is wired end to end — module
-   `review`, the ended bottom entry for every viewer, the host sheet action
-   and the ended host task (restart); the
+   `review` and the ended lookup-bar review key for every viewer
+   (`buildRequiredReviewButton`); the ended host task is restart, not review; the
    dialog and image sharing are the platform's. Put the round's facts
    (outcome, identities, scores, course) into
    `packages/web/src/games/<gameId>/review/to<Game>ReviewDocument.ts`, set
