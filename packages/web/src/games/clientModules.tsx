@@ -84,7 +84,7 @@ function createClientGameModules(
     for (const listener of loadListeners) listener();
     return module;
   };
-  // Retry failed initialization; cache only a successfully created module.
+  // One initialization per game per page; a failure stays failed (see `cacheLoad`).
   const moduleLoads: ClientGameModuleLoads = {
     werewolf: cacheLoad(() => loadModule('werewolf')),
     fibking: cacheLoad(() => loadModule('fibking')),

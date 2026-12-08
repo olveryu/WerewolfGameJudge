@@ -10,7 +10,7 @@ import {
 import { loadGameProductUiContributions } from '@/games/productUiCatalog';
 import { cacheLoad } from '@/utils/cacheLoad';
 
-/** The shared product UI; a failed load is not cached, so a remount retries. */
+/** The shared product UI, composed once per page; a failed composition stays failed. */
 export const loadClientProductUi: () => Promise<ClientProductUi> = cacheLoad(async () =>
   createClientProductUi(await loadGameProductUiContributions()),
 );

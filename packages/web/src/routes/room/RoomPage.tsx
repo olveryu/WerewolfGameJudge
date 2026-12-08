@@ -157,7 +157,7 @@ export function RoomPage() {
   );
 }
 
-/** Route error element: a failed game chunk load lands here. */
+/** Route error element: a failed game module initialization lands here. */
 export function RoomPageError() {
   const error = useRouteError();
   const navigate = useNavigate();
