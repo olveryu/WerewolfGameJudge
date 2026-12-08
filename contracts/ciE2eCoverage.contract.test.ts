@@ -61,8 +61,67 @@ function getConfiguredE2eSpecs(): string[] {
   return matrix.include.flatMap(({ specs }) => specs.split(' '));
 }
 
-/** Scopes granted `write`; `write-all` is reported as itself so it never equals a scope list. */
-function writeScopes(permissions: z.infer<typeof permissionsSchema>): string[] {
+const rawJobsSchema = z.record(z.string(), z.record(z.string(), z.unknown()));
+const rawWorkflowSchema = z.object({
+  permissions: permissionsSchema.optional(),
+  jobs: rawJobsSchema,
+});
+const LOCAL_REUSABLE_WORKFLOW = /^\.\/\.github\/workflows\/[\w.-]+\.ya?ml$/;
+
+/** Local reusable workflow a job calls through `uses`, or undefined for a job with steps. */
+function calledWorkflowPath(label: string, job: Record<string, unknown>): string | undefined {
+  const { uses } = z.object({ uses: z.string().optional() }).parse(job);
+  if (uses === undefined) return undefined;
+  if (!LOCAL_REUSABLE_WORKFLOW.test(uses)) {
+    throw new Error(
+      `${label} calls ${uses}; only workflows under ./.github/workflows/ can be checked`,
+    );
+  }
+  return uses.slice('./'.length);
+}
+
+interface CalledWorkflow {
+  /** Repository-relative path, e.g. `.github/workflows/e2e-run.yml`. */
+  file: string;
+  /** Caller chain, for failure messages. */
+  calledBy: string;
+  document: unknown;
+  workflow: z.infer<typeof rawWorkflowSchema>;
+}
+
+/** Every local reusable workflow reached from `jobs`, following nested calls. */
+function collectCalledWorkflows(
+  jobs: z.infer<typeof rawJobsSchema>,
+  calledBy: string,
+): CalledWorkflow[] {
+  return Object.entries(jobs).flatMap(([name, job]) => {
+    const label = `${calledBy} jobs.${name}`;
+    const file = calledWorkflowPath(label, job);
+    if (file === undefined) return [];
+    const document: unknown = parse(fs.readFileSync(path.join(ROOT_DIR, file), 'utf8'));
+    const workflow = rawWorkflowSchema.parse(document);
+    return [
+      { file, calledBy: label, document, workflow },
+      ...collectCalledWorkflows(workflow.jobs, file),
+    ];
+  });
+}
+
+/** Mentions of the secrets context other than `secrets.GITHUB_TOKEN`, in any spelling. */
+function nonGithubTokenSecretMentions(value: unknown): number {
+  const text = JSON.stringify(value);
+  return (
+    (text.match(/\bsecrets\b/gi) ?? []).length -
+    (text.match(/\bsecrets\.GITHUB_TOKEN\b/g) ?? []).length
+  );
+}
+
+/**
+ * Scopes a `permissions` block grants `write`; `write-all` is reported as itself so it never
+ * equals a scope list. An absent block grants nothing itself (the inherited grant applies).
+ */
+function writeScopes(permissions: z.infer<typeof permissionsSchema> | undefined): string[] {
+  if (permissions === undefined) return [];
   if (permissions === 'write-all') return ['write-all'];
   if (permissions === 'read-all') return [];
   return Object.entries(permissions)
@@ -74,9 +133,8 @@ function writeScopes(permissions: z.infer<typeof permissionsSchema>): string[] {
 describe('CI production deployment gates', () => {
   const workflow: unknown = parse(fs.readFileSync(CI_WORKFLOW_PATH, 'utf8'));
   const { on, permissions, concurrency, jobs } = workflowSchema.parse(workflow);
-  const rawJobs = z
-    .object({ jobs: z.record(z.string(), z.record(z.string(), z.unknown())) })
-    .parse(workflow).jobs;
+  const rawJobs = rawWorkflowSchema.parse(workflow).jobs;
+  const ciWorkflowFile = path.relative(ROOT_DIR, CI_WORKFLOW_PATH);
 
   it.each(['deploy-api-worker', 'deploy-frontend', 'deploy-miniapp'])(
     '%s waits for the complete CI gate to succeed',
@@ -148,19 +206,44 @@ describe('CI production deployment gates', () => {
   // A job that holds deployment credentials, passes secrets to a reusable workflow or targets
   // an environment is a deployment, so it cannot be classified as one that is not. The only
   // allowed mention of the secrets context is `secrets.GITHUB_TOKEN`: indexing, `toJSON` or
-  // any other secret fails, because every other mention is counted against it.
+  // any other secret fails, because every other mention is counted against it. A job that
+  // calls a local reusable workflow is checked through every job of the called workflow too,
+  // since that is where its steps run.
   it.each(NON_DEPLOY_JOBS)(
     '%s reads no secret other than GITHUB_TOKEN and targets no environment',
     (name) => {
       const job = rawJobs[name] ?? {};
-      const text = JSON.stringify(job);
-      expect(Object.keys(job)).not.toContain('environment');
-      expect(Object.keys(job)).not.toContain('secrets');
-      expect(text.match(/\bsecrets\b/gi) ?? []).toEqual(
-        text.match(/\bsecrets\.GITHUB_TOKEN\b/g) ?? [],
-      );
+      const label = `${ciWorkflowFile} jobs.${name}`;
+      expect(Object.keys(job), label).not.toContain('environment');
+      expect(Object.keys(job), label).not.toContain('secrets');
+      expect(nonGithubTokenSecretMentions(job), label).toBe(0);
+      for (const called of collectCalledWorkflows({ [name]: job }, ciWorkflowFile)) {
+        const where = `${called.file} (called by ${called.calledBy})`;
+        // The whole document: workflow-level env and `on.workflow_call.secrets` reach every job.
+        expect(nonGithubTokenSecretMentions(called.document), where).toBe(0);
+        expect(writeScopes(called.workflow.permissions), where).toEqual([]);
+        for (const [calledName, calledJob] of Object.entries(called.workflow.jobs)) {
+          const calledLabel = `${where} jobs.${calledName}`;
+          expect(Object.keys(calledJob), calledLabel).not.toContain('environment');
+          expect(Object.keys(calledJob), calledLabel).not.toContain('secrets');
+          const { permissions: calledPermissions } = z
+            .object({ permissions: permissionsSchema.optional() })
+            .parse(calledJob);
+          expect(writeScopes(calledPermissions), calledLabel).toEqual([]);
+        }
+      }
     },
   );
+
+  // Workflow-level `env` and other top-level keys reach every job, deployment or not.
+  it('mentions no secret other than GITHUB_TOKEN outside its jobs', () => {
+    expect(
+      nonGithubTokenSecretMentions({
+        ...z.record(z.string(), z.unknown()).parse(workflow),
+        jobs: {},
+      }),
+    ).toBe(0);
+  });
 
   it.each(Object.keys(rawJobs))('%s passes reusable-workflow secrets by name only', (name) => {
     expect(rawJobs[name]?.secrets).not.toBe('inherit');
@@ -176,8 +259,8 @@ describe('CI production deployment gates', () => {
     'failure-digest': ['issues', 'pull-requests'],
   };
 
-  it('grants no write permission at the workflow level', () => {
-    expect(writeScopes(permissions)).toEqual([]);
+  it('grants only contents: read at the workflow level', () => {
+    expect(permissions).toEqual({ contents: 'read' });
   });
 
   it.each(Object.keys(jobs))('%s holds exactly the write permissions it uses', (name) => {
@@ -336,16 +419,33 @@ describe('CI production deployment gates', () => {
   });
 
   it('lets a cancelled run stop at once: only ci-gate runs on always()', () => {
-    const workflows = ['.github/workflows/ci.yml', '.github/workflows/e2e-run.yml'];
-    const alwaysLines = workflows.flatMap((file) =>
-      fs
-        .readFileSync(path.join(ROOT_DIR, file), 'utf8')
-        .split('\n')
-        .filter((line) => !line.trimStart().startsWith('#') && line.includes('always()'))
-        .map((line) => `${file}: ${line.trim()}`),
+    const conditionSchema = z.object({
+      if: z.string().optional(),
+      steps: z.array(z.object({ if: z.string().optional() })).optional(),
+    });
+    // ci.yml and every reusable workflow its jobs call, job and step conditions alike.
+    const workflows = [
+      { file: ciWorkflowFile, jobs: rawJobs },
+      ...collectCalledWorkflows(rawJobs, ciWorkflowFile).map(({ file, workflow }) => ({
+        file,
+        jobs: workflow.jobs,
+      })),
+    ];
+    const alwaysConditions = workflows.flatMap(({ file, jobs: workflowJobs }) =>
+      Object.entries(workflowJobs).flatMap(([name, rawJob]) => {
+        const job = conditionSchema.parse(rawJob);
+        return [
+          { where: `${file} jobs.${name}.if`, condition: job.if },
+          ...(job.steps ?? []).map((step, index) => ({
+            where: `${file} jobs.${name}.steps[${index}].if`,
+            condition: step.if,
+          })),
+        ]
+          .filter(({ condition }) => condition?.includes('always()'))
+          .map(({ where, condition }) => `${where}: ${condition}`);
+      }),
     );
-    expect(alwaysLines).toEqual(['.github/workflows/ci.yml: if: always()']);
-    expect(jobs['ci-gate']?.if).toBe('always()');
+    expect(alwaysConditions).toEqual(['.github/workflows/ci.yml jobs.ci-gate.if: always()']);
     expect(jobs['merge-reports']?.if).toContain('!cancelled()');
     expect(jobs['failure-digest']?.if).toContain('!cancelled()');
   });
