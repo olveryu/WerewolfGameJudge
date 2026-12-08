@@ -12,7 +12,7 @@ import {
   wordCategoryNameSchema,
 } from '@game-judge/game-engine/product/wordSupply';
 import { useQuery } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { Fragment, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
@@ -21,7 +21,7 @@ import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { OptionRow } from '@/components/OptionRow';
 import { closeUnlessUnsaved, PanelDialog, PanelSubpage } from '@/components/PanelDialog';
-import { SortableList } from '@/components/SortableList';
+import { SortableList, type SortableRowHandle } from '@/components/SortableList';
 import { TextField } from '@/components/TextField';
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
 import { AdminApiError } from '@/features/admin/services/adminAuth';
@@ -68,12 +68,16 @@ export function wordCategoriesQuery(game: GameWordGame) {
   );
 }
 
-function referenceSummary(category: AdminWordCategory): string {
+function referenceParts(category: AdminWordCategory): string[] {
   const parts = [`${category.totalWords} 个词`];
   if (category.packs > 0) parts.push(`${category.packs} 个包`);
   if (category.submissions > 0) parts.push(`${category.submissions} 条投稿`);
   if (category.searches !== null) parts.push(`${category.searches.length} 条搜索词`);
-  return parts.join(' · ');
+  return parts;
+}
+
+function referenceSummary(category: AdminWordCategory): string {
+  return referenceParts(category).join(' · ');
 }
 
 /** Where the panel is open, and its exit hook; the page holds the closing panel. */
@@ -146,7 +150,7 @@ export function WordCategoryManager({
                     <CategoryRow
                       game={game}
                       category={category}
-                      handleRef={handle.handleRef}
+                      handleProps={handle.handleProps}
                       onStep={setStep}
                     />
                   )}
@@ -171,12 +175,12 @@ export function WordCategoryManager({
 function CategoryRow({
   game,
   category,
-  handleRef,
+  handleProps,
   onStep,
 }: {
   game: GameWordGame;
   category: AdminWordCategory;
-  handleRef: (element: Element | null) => void;
+  handleProps: SortableRowHandle['handleProps'];
   onStep: (step: Step) => void;
 }) {
   const remove = useSubmissionCommand(
@@ -204,7 +208,7 @@ function CategoryRow({
   return (
     <article className="admin-category-row" aria-label={category.name}>
       <IconButton
-        ref={handleRef}
+        {...handleProps}
         variant="plain"
         size="sm"
         label={`拖动「${category.name}」排序`}
@@ -212,8 +216,14 @@ function CategoryRow({
       />
       <div className="admin-category-text">
         <strong>{category.name}</strong>
-        <span className="admin-muted">
-          在库 {category.activeWords} · {referenceSummary(category)}
+        {/* Each count is one unbreakable unit; lines break only between counts, balanced. */}
+        <span className="admin-muted admin-category-counts">
+          {[`在库 ${category.activeWords}`, ...referenceParts(category)].map((part, index) => (
+            <Fragment key={part}>
+              {index > 0 && ' · '}
+              <span>{part}</span>
+            </Fragment>
+          ))}
         </span>
       </div>
       <div className="admin-row-actions">

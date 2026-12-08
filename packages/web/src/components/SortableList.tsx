@@ -24,8 +24,15 @@ import { log } from '@/utils/logger';
 const sortableLog = log.extend('SortableList');
 
 export interface SortableRowHandle {
-  /** Attach to the row's drag handle (a key or icon button labelled for its row). */
-  readonly handleRef: (element: Element | null) => void;
+  /**
+   * Spread on the row's drag handle (a key or icon button labelled for its row): its ref, and the
+   * marker that gives it the list's drag styling (grab cursor; no touch scrolling or text
+   * selection on the handle alone, so the row's text stays selectable and the page scrolls).
+   */
+  readonly handleProps: {
+    readonly ref: (element: Element | null) => void;
+    readonly 'data-sortable-handle': '';
+  };
   readonly isDragging: boolean;
 }
 
@@ -119,7 +126,7 @@ function SortableRow({
   const { ref, handleRef, isDragging } = useSortable({ id, index, disabled });
   return (
     <li ref={ref} className="sortable-list-row" data-dragging={isDragging}>
-      {render({ handleRef, isDragging })}
+      {render({ handleProps: { ref: handleRef, 'data-sortable-handle': '' }, isDragging })}
     </li>
   );
 }

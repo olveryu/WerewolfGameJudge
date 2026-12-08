@@ -4,7 +4,11 @@
  * content hashes equal to the ingestion definition, and deletes refuse referenced categories.
  */
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
-import type { GameWordGame, WordCategoryId } from '@game-judge/game-engine/product/wordSupply';
+import {
+  type GameWordGame,
+  type WordCategoryId,
+  wordCategoryIdSchema,
+} from '@game-judge/game-engine/product/wordSupply';
 import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -27,6 +31,8 @@ import {
 } from '../categories';
 
 const NOW = '2026-12-08T00:00:00.000Z';
+/** Well-formed, never a row. */
+const MISSING = wordCategoryIdSchema.parse('missingCategory');
 
 beforeEach(async () => {
   await env.DB.batch(
@@ -151,7 +157,10 @@ describe('createWordCategory', () => {
     await expect(createWordCategory(env.DB, 'drawguess', '重名')).rejects.toBeInstanceOf(
       WordCategoryNameTakenError,
     );
-    await expect(createWordCategory(env.DB, 'drawguess', ' 有空格 ')).rejects.toThrow();
+    // The route parses names; the D1 CHECK still refuses a malformed one.
+    await expect(createWordCategory(env.DB, 'drawguess', ' 有空格 ')).rejects.toThrow(
+      /CHECK constraint failed/,
+    );
     // Names are unique per game, so another game may reuse it.
     await expect(createWordCategory(env.DB, 'undercover', '重名')).resolves.toMatchObject({
       name: '重名',
@@ -159,6 +168,19 @@ describe('createWordCategory', () => {
     expect(
       (await listWordCategories(env.DB, 'drawguess')).filter((c) => c.name === '重名'),
     ).toEqual([created]);
+  });
+
+  it('answers concurrent creates of one name from the UNIQUE constraint', async () => {
+    const results = await Promise.allSettled([
+      createWordCategory(env.DB, 'drawguess', '并发'),
+      createWordCategory(env.DB, 'drawguess', '并发'),
+    ]);
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    const rejected = results.find((result) => result.status === 'rejected');
+    expect(rejected?.status === 'rejected' && rejected.reason).toBeInstanceOf(
+      WordCategoryNameTakenError,
+    );
+    expect(await auditOperations('drawguess')).toEqual(['create']);
   });
 });
 
@@ -175,9 +197,9 @@ describe('renameWordCategory', () => {
     await expect(renameWordCategory(env.DB, 'drawguess', second.id, '甲新')).rejects.toBeInstanceOf(
       WordCategoryNameTakenError,
     );
-    await expect(
-      renameWordCategory(env.DB, 'drawguess', 'missingCategory', '丙'),
-    ).rejects.toBeInstanceOf(WordCategoryNotFoundError);
+    await expect(renameWordCategory(env.DB, 'drawguess', MISSING, '丙')).rejects.toBeInstanceOf(
+      WordCategoryNotFoundError,
+    );
   });
 });
 
@@ -326,7 +348,7 @@ describe('moveWordsToCategory', () => {
       moveWordsToCategory(env.DB, 'drawguess', ['nosuch'], to.id),
     ).rejects.toBeInstanceOf(WordCategoryRequestError);
     await expect(
-      moveWordsToCategory(env.DB, 'drawguess', ['nosuch'], 'missingCategory'),
+      moveWordsToCategory(env.DB, 'drawguess', ['nosuch'], MISSING),
     ).rejects.toBeInstanceOf(WordCategoryNotFoundError);
   });
 });
@@ -377,5 +399,22 @@ describe('addFibWordSearch', () => {
       WordCategoryNotFoundError,
     );
     expect(await auditOperations('fibking')).toEqual(['create', 'addSearch', 'addSearch']);
+  });
+
+  it('keeps a query append-only in D1: its text and id never change', async () => {
+    const category = await seedWordCategory('fibking', '只追加');
+    const search = await addFibWordSearch(env.DB, category.id, '原始 搜索');
+    const updates = [
+      env.DB.prepare('UPDATE fib_word_searches SET query = ? WHERE id = ?').bind('改过', search.id),
+      env.DB.prepare('UPDATE fib_word_searches SET id = ? WHERE id = ?').bind(
+        search.id + 100_000,
+        search.id,
+      ),
+    ];
+    for (const update of updates) await expect(update.run()).rejects.toThrow(/append-only/);
+    const row = await env.DB.prepare('SELECT query FROM fib_word_searches WHERE id = ?')
+      .bind(search.id)
+      .first<{ query: string }>();
+    expect(row?.query).toBe('原始 搜索');
   });
 });

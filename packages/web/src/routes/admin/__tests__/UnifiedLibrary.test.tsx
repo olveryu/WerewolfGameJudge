@@ -6,7 +6,7 @@ import {
   type WordSubmissionBatch,
 } from '@game-judge/game-engine/product/wordSupply';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
@@ -849,6 +849,19 @@ describe('unified library', () => {
       .getAllByRole('option')
       .map((option) => option.textContent);
     expect(options).toEqual(['动物（12）', '日常用品（0）']);
+  });
+
+  it('offers no supply until the category list is known, and says when it failed', async () => {
+    vi.mocked(fetchWordCategories).mockReturnValue(new Promise(() => {}));
+    mount('fibking');
+    await screen.findByText('大熊猫');
+    expect(screen.getByRole('button', { name: '补词' })).toBeDisabled();
+    cleanup();
+
+    vi.mocked(fetchWordCategories).mockRejectedValue(new Error('categories down'));
+    mount('fibking');
+    expect(await screen.findByText('分类列表加载失败，补词暂不可用，请刷新重试。')).toBeVisible();
+    expect(screen.getByRole('button', { name: '补词' })).toBeDisabled();
   });
 
   it('moves the selected rows to the picked category by inventory identity', async () => {

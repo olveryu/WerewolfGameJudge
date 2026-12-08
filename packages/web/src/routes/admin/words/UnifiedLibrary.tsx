@@ -241,13 +241,15 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
     CATEGORY_NAME_COLLATOR.compare(left.name, right.name),
   );
   // A fibking category without search queries has no evidence to generate from (the Worker
-  // refuses it); every other game supplies any category.
-  const unsearchable = new Set<string>(
-    (managed.data ?? [])
-      .filter((item) => item.searches !== null && item.searches.length === 0)
-      .map((item) => item.id),
+  // refuses it); every other game supplies any category. Which ones have queries comes from the
+  // category list, so until it loads there is no supply list at all (null), not a guessed one.
+  const searchable = managed.data?.filter(
+    (item) => item.searches === null || item.searches.length > 0,
   );
-  const supplyCategories = sortedCategories.filter((item) => !unsearchable.has(item.id));
+  const supplyCategories =
+    searchable === undefined
+      ? null
+      : sortedCategories.filter((item) => searchable.some(({ id }) => id === item.id));
   const categoryOptions = [
     { value: '', label: '全部类别' },
     ...sortedCategories.map((item) => ({
@@ -272,11 +274,7 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
             <KeyGroupProvider group={keys}>
               <SupplyControls
                 categories={supplyCategories}
-                unavailable={
-                  !stats.data?.supplyEnabled ||
-                  managed.data === undefined ||
-                  supplyCategories.length === 0
-                }
+                unavailable={!stats.data?.supplyEnabled || supplyCategories?.length === 0}
                 gameLabel={gameDisplayName(game)}
                 confirmSupply={confirm}
                 supply={trigger}
@@ -308,6 +306,11 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
             />
           </div>
         </div>
+        {managed.isError && (
+          <p role="alert" className="admin-error-box">
+            分类列表加载失败，补词暂不可用，请刷新重试。
+          </p>
+        )}
         {stats.isError || library.isError ? (
           <p className="admin-muted">词库数据加载失败，请刷新重试。</p>
         ) : stats.data === undefined || totals === undefined ? (

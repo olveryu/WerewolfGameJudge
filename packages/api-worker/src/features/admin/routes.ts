@@ -487,7 +487,7 @@ adminRoutes.post('/games/words/trigger-supply', jsonBody(triggerSupplySchema), a
     return c.json(await triggerGameWordSupply(c.env, c.req.valid('json')), 202);
   } catch (error) {
     if (error instanceof WordCategoryNotFoundError)
-      return c.json({ success: false, reason: 'CATEGORY_NOT_FOUND' }, 400);
+      return c.json({ success: false, reason: 'CATEGORY_NOT_FOUND' }, 404);
     if (error instanceof FibCategoryWithoutSearchesError)
       return c.json({ success: false, reason: 'CATEGORY_HAS_NO_SEARCHES' }, 400);
     throw error;

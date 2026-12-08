@@ -16,10 +16,11 @@
  * the inventory. There is no daily batch limit: the admin controls how
  * often to trigger by hand.
  */
-import type {
-  GameWordGame,
-  WordCategory,
-  WordCategoryId,
+import {
+  type GameWordGame,
+  type WordCategory,
+  type WordCategoryId,
+  wordCategoryIdSchema,
 } from '@game-judge/game-engine/product/wordSupply';
 import type { WorkflowStep } from 'cloudflare:workers';
 import { NonRetryableError } from 'cloudflare:workflows';
@@ -144,11 +145,12 @@ export async function runWordSupplyWorkflow<
   config: WordSupplyConfig<TPack, TCandidate, TGenerated, THistory>,
 ) {
   const day = z.iso.date().parse(payload.day);
+  const categoryId = wordCategoryIdSchema.parse(payload.category);
   if (!(await step.do('enabled', async () => config.isEnabled(env)))) return { status: 'disabled' };
   if (day !== new Date().toISOString().slice(0, 10)) return { status: 'expired' };
   // Categories are D1 data: a category deleted after the trigger fails the run here.
   const category = await step.do('category', () =>
-    readRunCategory(config.game, () => requireWordCategory(env.DB, config.game, payload.category)),
+    readRunCategory(config.game, () => requireWordCategory(env.DB, config.game, categoryId)),
   );
   // The batch id is the run's UUID: the submission batch header schema
   // requires a UUID, so the workflow instance id (`<game>-manual-<uuid>`)

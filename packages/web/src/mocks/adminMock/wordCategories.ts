@@ -15,7 +15,7 @@ import type { AdminMockState, MockWordCategory } from './state';
 
 export class MockCategoryRefusal extends Error {
   constructor(
-    readonly status: 400 | 409,
+    readonly status: 400 | 404 | 409,
     readonly reason: string,
   ) {
     super(reason);
@@ -29,7 +29,7 @@ function submissionsOf(state: AdminMockState, game: GameWordGame) {
 
 function find(state: AdminMockState, game: GameWordGame, id: string): MockWordCategory {
   const category = state.categories[game].find((item) => item.id === id);
-  if (category === undefined) throw new MockCategoryRefusal(400, 'CATEGORY_NOT_FOUND');
+  if (category === undefined) throw new MockCategoryRefusal(404, 'CATEGORY_NOT_FOUND');
   return category;
 }
 

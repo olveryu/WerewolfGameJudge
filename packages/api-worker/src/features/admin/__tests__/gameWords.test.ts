@@ -458,7 +458,7 @@ describe('POST /admin/games/words/trigger-supply', () => {
       game,
       category: 'missingCategory',
     });
-    expect(resp.status).toBe(400);
+    expect(resp.status).toBe(404);
     expect(await resp.json()).toMatchObject({ success: false, reason: 'CATEGORY_NOT_FOUND' });
     expect(workflow).not.toHaveBeenCalled();
   });

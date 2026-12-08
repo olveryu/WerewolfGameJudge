@@ -3,7 +3,11 @@
  * one pack's candidates, stores them as pending submission items, and stops.
  * One trigger runs one pack; there is no daily batch limit: the admin
  * controls how often to trigger by hand. */
-import type { WordCategory } from '@game-judge/game-engine/product/wordSupply';
+import {
+  type WordCategory,
+  type WordCategoryId,
+  wordCategoryIdSchema,
+} from '@game-judge/game-engine/product/wordSupply';
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import { z } from 'zod';
 
@@ -76,7 +80,7 @@ export class FibCategoryWithoutSearchesError extends Error {
 /** The supply precondition shared by the admin trigger (400) and the workflow (run fails). */
 export async function requireSuppliableFibCategory(
   db: D1Database,
-  categoryId: string,
+  categoryId: WordCategoryId,
 ): Promise<WordCategory> {
   const category = await requireWordCategory(db, 'fibking', categoryId);
   if ((await listFibWordSearches(db, category.id)).length === 0)
@@ -124,6 +128,7 @@ export class FibWordSupplyWorkflow extends WorkflowEntrypoint<Env, FibWordSupply
     // requires a UUID, so the workflow instance id (`<game>-manual-<uuid>`)
     // cannot serve as the batch id.
     const runId = z.uuid().parse(event.payload.runId);
+    const categoryId = wordCategoryIdSchema.parse(event.payload.category);
     const isEnabled = await step.do(
       'enabled',
       async () => this.env.FIB_WORD_SUPPLY_ENABLED === 'true',
@@ -137,7 +142,7 @@ export class FibWordSupplyWorkflow extends WorkflowEntrypoint<Env, FibWordSupply
     const category = await step.do('category', () =>
       readRunCategory(
         'fibking',
-        () => requireSuppliableFibCategory(this.env.DB, event.payload.category),
+        () => requireSuppliableFibCategory(this.env.DB, categoryId),
         (error) => error instanceof FibCategoryWithoutSearchesError,
       ),
     );

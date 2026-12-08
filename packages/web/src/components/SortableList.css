@@ -14,3 +14,15 @@
 .sortable-list-row[data-dragging='true'] {
   box-shadow: var(--shadow-lg);
 }
+
+/* The handle alone takes the drag: touch scrolling and text selection stop only there. */
+.sortable-list-row [data-sortable-handle] {
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.sortable-list-row[data-dragging='true'] [data-sortable-handle] {
+  cursor: grabbing;
+}

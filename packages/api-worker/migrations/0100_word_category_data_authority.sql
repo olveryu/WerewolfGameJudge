@@ -5,16 +5,19 @@
 --
 -- 1. fib_word_searches: each fibking category's search queries, moved out of code. The id is the
 --    former append-only array index, so historical fib_word_packs.search_index values keep
---    pointing at the same query; fib_word_packs.search_index now references it.
+--    pointing at the same query; fib_word_packs.search_index now references it. A query is
+--    append-only: its id and text never change (a trigger aborts such an UPDATE) and a
+--    referenced row cannot be deleted (the foreign key); only its category moves on a merge.
 -- 2. word_category_changes: audit rows for admin category operations, which rewrite history
 --    (merging moves packs and submissions to another category).
 -- 3. undercover_round_word_selections gains category_name: a dealt pair keeps the category name
 --    it was dealt under, independent of later renames or deletion. Backfilled through
---    word_categories (every stored category exists).
+--    word_categories: a stored category without a row leaves category_name NULL and fails
+--    the migration on NOT NULL rather than dropping the selection.
 -- Every foreign-key descendant of a rebuilt parent is rebuilt in this file:
 --   fib_word_packs ← fib_word_provider_requests (NO ACTION)
 --   undercover_round_word_selections has no foreign-key children.
--- No trigger references the rebuilt tables. Explicit column lists throughout (generated columns
+-- No trigger references the rebuilt tables (the new trigger is on fib_word_searches). Explicit column lists throughout (generated columns
 -- are never copied).
 
 PRAGMA defer_foreign_keys = true;
@@ -138,6 +141,13 @@ INSERT INTO fib_word_searches (id, category, query, created_at) VALUES
 
 CREATE INDEX idx_fib_word_searches_category ON fib_word_searches(category);
 
+CREATE TRIGGER fib_word_searches_append_only
+BEFORE UPDATE OF id, query ON fib_word_searches
+WHEN NEW.id IS NOT OLD.id OR NEW.query IS NOT OLD.query
+BEGIN
+  SELECT RAISE(ABORT, 'fib_word_searches id and query are append-only');
+END;
+
 CREATE TABLE word_category_changes (
   id TEXT PRIMARY KEY,
   game TEXT NOT NULL REFERENCES word_games(game),
@@ -193,7 +203,7 @@ INSERT INTO fib_word_packs_next (id, month_id, request_token, category, status, 
 
 INSERT INTO fib_word_provider_requests_next (pack_id, operation) SELECT pack_id, operation FROM fib_word_provider_requests;
 
-INSERT INTO undercover_round_word_selections_next (room_id, room_creation_id, round_id, request_fingerprint, word_pair_id, word_a, word_b, category, category_name, selected_at) SELECT selection.room_id, selection.room_creation_id, selection.round_id, selection.request_fingerprint, selection.word_pair_id, selection.word_a, selection.word_b, selection.category, category.name, selection.selected_at FROM undercover_round_word_selections AS selection JOIN word_categories AS category ON category.game = 'undercover' AND category.id = selection.category;
+INSERT INTO undercover_round_word_selections_next (room_id, room_creation_id, round_id, request_fingerprint, word_pair_id, word_a, word_b, category, category_name, selected_at) SELECT selection.room_id, selection.room_creation_id, selection.round_id, selection.request_fingerprint, selection.word_pair_id, selection.word_a, selection.word_b, selection.category, category.name, selection.selected_at FROM undercover_round_word_selections AS selection LEFT JOIN word_categories AS category ON category.game = 'undercover' AND category.id = selection.category;
 
 DROP TABLE fib_word_provider_requests;
 

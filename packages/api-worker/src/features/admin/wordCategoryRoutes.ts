@@ -3,15 +3,26 @@
  * Categories are D1 rows (`word_categories`); every operation runs through
  * `platform/wordSupply/categories`, which logs and audits it.
  *
- * @throws 400 VALIDATION_ERROR (body or id shape), CATEGORY_NOT_FOUND, CATEGORY_ORDER_INVALID,
+ * Request input (game, path id, body) is parsed here, at the boundary: a malformed request is a
+ * 400. Anything that fails to parse further in (D1 rows, stored submission JSON) is corrupt
+ * internal data and surfaces as the app-level 500, logged with the request context.
+ *
+ * @throws 400 VALIDATION_ERROR / INVALID_GAME (request shape), CATEGORY_ORDER_INVALID,
  *   CATEGORY_MERGE_INTO_SELF, CATEGORY_WORDS_NOT_FOUND, CATEGORY_SUBMISSIONS_REVIEWING,
  *   CATEGORY_TOO_MANY_WORDS
- * @throws 409 CATEGORY_NAME_TAKEN, CATEGORY_IN_USE (the category list carries the reference counts)
+ * @throws 404 CATEGORY_NOT_FOUND
+ * @throws 409 CATEGORY_NAME_TAKEN, CATEGORY_IN_USE (from the D1 UNIQUE / FOREIGN KEY constraints;
+ *   the category list carries the reference counts)
  */
-import { WORD_CATEGORY_MOVE_LIMIT } from '@game-judge/game-engine/product/wordSupply';
+import {
+  WORD_CATEGORY_MOVE_LIMIT,
+  wordCategoryIdSchema,
+  wordCategoryNameSchema,
+} from '@game-judge/game-engine/product/wordSupply';
+import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { z, ZodError } from 'zod';
+import { z } from 'zod';
 
 import type { AppEnv } from '../../env';
 import { jsonBody } from '../../platform/http/jsonBody';
@@ -32,14 +43,16 @@ import {
 } from '../../platform/wordSupply/categories';
 import { gameWordGameSchema } from './gameWords';
 
-const nameBodySchema = z.strictObject({ name: z.string().trim().min(1) });
-const orderBodySchema = z.strictObject({ ids: z.array(z.string().min(1)).min(1) });
+const nameBodySchema = z.strictObject({ name: z.string().trim().pipe(wordCategoryNameSchema) });
+const orderBodySchema = z.strictObject({ ids: z.array(wordCategoryIdSchema).min(1) });
 const moveBodySchema = z.strictObject({
   wordIds: z.array(z.string().min(1)).min(1).max(WORD_CATEGORY_MOVE_LIMIT),
-  to: z.string().min(1),
+  to: wordCategoryIdSchema,
 });
-const mergeBodySchema = z.strictObject({ to: z.string().min(1) });
+const mergeBodySchema = z.strictObject({ to: wordCategoryIdSchema });
 const searchBodySchema = z.strictObject({ query: z.string().trim().min(1) });
+
+const log = createLogger('admin-word-category');
 
 function parseGame(raw: string) {
   const game = gameWordGameSchema.safeParse(raw);
@@ -47,7 +60,21 @@ function parseGame(raw: string) {
   return game.data;
 }
 
-const log = createLogger('admin-word-category');
+/** The `:id` path segment; a malformed one is the caller's 400, logged with what was sent. */
+function parseCategoryId(context: Context<AppEnv>) {
+  const raw = context.req.param('id');
+  const id = wordCategoryIdSchema.safeParse(raw);
+  if (!id.success) {
+    log.warn('category request refused', {
+      method: context.req.method,
+      path: context.req.path,
+      reason: 'VALIDATION_ERROR',
+      error: `malformed category id "${raw ?? ''}"`,
+    });
+    throw new HTTPException(400, { message: 'VALIDATION_ERROR' });
+  }
+  return id.data;
+}
 
 export const wordCategoryRoutes = new Hono<AppEnv>();
 
@@ -60,24 +87,34 @@ const REQUEST_REASONS = {
   tooManyWords: 'CATEGORY_TOO_MANY_WORDS',
 } as const satisfies Record<WordCategoryRequestError['reason'], string>;
 
-function refusal(error: Error): { readonly status: 400 | 409; readonly reason: string } | null {
+function refusal(
+  error: Error,
+): { readonly status: 400 | 404 | 409; readonly reason: string } | null {
   if (error instanceof WordCategoryNotFoundError)
-    return { status: 400, reason: 'CATEGORY_NOT_FOUND' };
+    return { status: 404, reason: 'CATEGORY_NOT_FOUND' };
   if (error instanceof WordCategoryNameTakenError)
     return { status: 409, reason: 'CATEGORY_NAME_TAKEN' };
   if (error instanceof WordCategoryInUseError) return { status: 409, reason: 'CATEGORY_IN_USE' };
   if (error instanceof WordCategoryRequestError)
     return { status: 400, reason: REQUEST_REASONS[error.reason] };
-  // Ids and names are validated where D1 is read (path ids, generated-name rules).
-  if (error instanceof ZodError) return { status: 400, reason: 'VALIDATION_ERROR' };
   return null;
 }
 
 // Refusals answer with the shared admin error body; the message (which ids, which counts) goes
-// to the log. Everything else is the app-level handler's: HTTPException mapping or a logged 500.
+// to the log. Everything else is the app-level handler's: HTTPException mapping, or a 500 that
+// is logged here with the request context first.
 wordCategoryRoutes.onError((error, context) => {
+  if (error instanceof HTTPException) throw error;
   const refused = refusal(error);
-  if (refused === null) throw error;
+  if (refused === null) {
+    log.error('category request failed', {
+      method: context.req.method,
+      path: context.req.path,
+      errorName: error.name,
+      error: error.message,
+    });
+    throw error;
+  }
   log.warn('category request refused', {
     method: context.req.method,
     path: context.req.path,
@@ -120,7 +157,7 @@ wordCategoryRoutes.patch('/:game/categories/:id', jsonBody(nameBodySchema), asyn
   const category = await renameWordCategory(
     context.env.DB,
     game,
-    context.req.param('id'),
+    parseCategoryId(context),
     context.req.valid('json').name,
   );
   return context.json({ category });
@@ -134,7 +171,7 @@ wordCategoryRoutes.post(
     const changes = await mergeWordCategory(
       context.env.DB,
       game,
-      context.req.param('id'),
+      parseCategoryId(context),
       context.req.valid('json').to,
     );
     return context.json({ changes });
@@ -143,7 +180,7 @@ wordCategoryRoutes.post(
 
 wordCategoryRoutes.delete('/:game/categories/:id', async (context) => {
   const game = parseGame(context.req.param('game'));
-  await deleteWordCategory(context.env.DB, game, context.req.param('id'));
+  await deleteWordCategory(context.env.DB, game, parseCategoryId(context));
   return context.json({ success: true });
 });
 
@@ -153,7 +190,7 @@ wordCategoryRoutes.post(
   async (context) => {
     const search = await addFibWordSearch(
       context.env.DB,
-      context.req.param('id'),
+      parseCategoryId(context),
       context.req.valid('json').query,
     );
     return context.json({ search }, 201);

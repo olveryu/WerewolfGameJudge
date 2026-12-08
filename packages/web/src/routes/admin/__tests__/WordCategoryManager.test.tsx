@@ -81,8 +81,18 @@ describe('word category manager', () => {
   it('lists every category with what still references it', async () => {
     mount();
     const row = await screen.findByRole('article', { name: '有词的分类' });
-    expect(within(row).getByText('在库 3 · 3 个词 · 1 个包')).toBeVisible();
-    expect(screen.getByRole('button', { name: '拖动「空分类」排序' })).toBeVisible();
+    // One line of counts, each count its own unit so a line never breaks inside one.
+    const counts = within(row).getByText('3 个词').parentElement;
+    expect(counts?.textContent).toBe('在库 3 · 3 个词 · 1 个包');
+    expect(Array.from(counts?.children ?? [], (unit) => [unit.tagName, unit.textContent])).toEqual([
+      ['SPAN', '在库 3'],
+      ['SPAN', '3 个词'],
+      ['SPAN', '1 个包'],
+    ]);
+    // The handle carries the list's drag marker (touch-action / user-select live on it).
+    expect(screen.getByRole('button', { name: '拖动「空分类」排序' })).toHaveAttribute(
+      'data-sortable-handle',
+    );
   });
 
   it('creates a category from its name alone', async () => {

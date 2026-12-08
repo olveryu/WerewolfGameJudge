@@ -134,13 +134,15 @@ export async function listWordCategories(
   return z.array(categoryRowSchema).parse(results);
 }
 
-/** A malformed id throws ZodError; a well-formed id with no row throws WordCategoryNotFoundError. */
+/**
+ * The row for a well-formed id (callers parse ids with `wordCategoryIdSchema` at their boundary);
+ * no row throws WordCategoryNotFoundError.
+ */
 export async function requireWordCategory(
   db: D1Database,
   game: GameWordGame,
-  id: string,
+  categoryId: WordCategoryId,
 ): Promise<WordCategory> {
-  const categoryId = wordCategoryIdSchema.parse(id);
   const row = await db
     .prepare('SELECT id, name FROM word_categories WHERE game = ? AND id = ?')
     .bind(game, categoryId)
@@ -247,24 +249,44 @@ function auditStatement(
     );
 }
 
-async function assertNameFree(db: D1Database, game: GameWordGame, name: string, exceptId?: string) {
-  const row = await db
-    .prepare('SELECT id FROM word_categories WHERE game = ? AND name = ?')
-    .bind(game, name)
-    .first<{ id: string }>();
-  if (row !== null && row.id !== exceptId) throw new WordCategoryNameTakenError(game, name);
+/**
+ * D1 reports a constraint by its SQLite message; the constraint, not a pre-read, decides the
+ * outcome, so concurrent writers get the same refusal as sequential ones.
+ */
+const NAME_UNIQUE_VIOLATION =
+  'UNIQUE constraint failed: word_categories.game, word_categories.name';
+const FOREIGN_KEY_VIOLATION = 'FOREIGN KEY constraint failed';
+
+function violates(error: unknown, constraint: string): boolean {
+  return error instanceof Error && error.message.includes(constraint);
 }
 
-/** New category at the end of the list; the id is generated, the caller supplies only the name. */
+/** Runs a name-writing batch, turning the per-game name UNIQUE into WordCategoryNameTakenError. */
+async function batchWritingName(
+  db: D1Database,
+  game: GameWordGame,
+  name: string,
+  statements: D1PreparedStatement[],
+): Promise<void> {
+  try {
+    await db.batch(statements);
+  } catch (error) {
+    if (violates(error, NAME_UNIQUE_VIOLATION)) throw new WordCategoryNameTakenError(game, name);
+    throw error;
+  }
+}
+
+/**
+ * New category at the end of the list; the id is generated, the caller supplies only the name,
+ * already parsed with `wordCategoryNameSchema` (the D1 CHECK is the backstop).
+ */
 export async function createWordCategory(
   db: D1Database,
   game: GameWordGame,
-  rawName: string,
+  name: string,
 ): Promise<WordCategory> {
-  const name = wordCategoryNameSchema.parse(rawName);
-  await assertNameFree(db, game, name);
   const id = generateCategoryId();
-  await db.batch([
+  await batchWritingName(db, game, name, [
     db
       .prepare(
         `INSERT INTO word_categories (game, id, name, sort_order)
@@ -286,13 +308,11 @@ export async function createWordCategory(
 export async function renameWordCategory(
   db: D1Database,
   game: GameWordGame,
-  id: string,
-  rawName: string,
+  id: WordCategoryId,
+  name: string,
 ): Promise<WordCategory> {
   const category = await requireWordCategory(db, game, id);
-  const name = wordCategoryNameSchema.parse(rawName);
-  await assertNameFree(db, game, name, category.id);
-  await db.batch([
+  await batchWritingName(db, game, name, [
     db
       .prepare('UPDATE word_categories SET name = ? WHERE game = ? AND id = ?')
       .bind(name, game, category.id),
@@ -406,7 +426,7 @@ export async function moveWordsToCategory(
   db: D1Database,
   game: GameWordGame,
   identities: readonly string[],
-  toId: string,
+  toId: WordCategoryId,
 ): Promise<WordCategoryChangeCounts> {
   if (identities.length > WORD_CATEGORY_MOVE_LIMIT) {
     throw new WordCategoryRequestError(
@@ -486,8 +506,8 @@ export async function moveWordsToCategory(
 export async function mergeWordCategory(
   db: D1Database,
   game: GameWordGame,
-  fromId: string,
-  toId: string,
+  fromId: WordCategoryId,
+  toId: WordCategoryId,
 ): Promise<WordCategoryChangeCounts> {
   const from = await requireWordCategory(db, game, fromId);
   const to = await requireWordCategory(db, game, toId);
@@ -577,17 +597,29 @@ async function countReferences(
 }
 
 /**
- * Deletes an empty category. The reference pre-count exists to tell the admin who still uses it;
- * the foreign keys remain the guarantee.
+ * Deletes an empty category. The foreign keys decide: a referenced category fails the DELETE,
+ * and only then are its references counted so the refusal says who still uses it.
  */
 export async function deleteWordCategory(
   db: D1Database,
   game: GameWordGame,
-  id: string,
+  id: WordCategoryId,
 ): Promise<void> {
   const category = await requireWordCategory(db, game, id);
-  const references = await countReferences(db, game, category.id);
-  if (Object.values(references).some((count) => count > 0)) {
+  try {
+    await db.batch([
+      db.prepare('DELETE FROM word_categories WHERE game = ? AND id = ?').bind(game, category.id),
+      auditStatement(db, {
+        game,
+        operation: 'delete',
+        category: category.id,
+        targetCategory: null,
+        detail: { name: category.name },
+      }),
+    ]);
+  } catch (error) {
+    if (!violates(error, FOREIGN_KEY_VIOLATION)) throw error;
+    const references = await countReferences(db, game, category.id);
     log.warn('delete refused: category in use', {
       op: 'delete',
       game,
@@ -596,27 +628,19 @@ export async function deleteWordCategory(
     });
     throw new WordCategoryInUseError(game, category.id, references);
   }
-  await db.batch([
-    db.prepare('DELETE FROM word_categories WHERE game = ? AND id = ?').bind(game, category.id),
-    auditStatement(db, {
-      game,
-      operation: 'delete',
-      category: category.id,
-      targetCategory: null,
-      detail: { name: category.name },
-    }),
-  ]);
   log.info('delete', { op: 'delete', game, id: category.id, name: category.name });
 }
 
-/** Appends a fibking search query; queries are never edited or removed (packs reference them). */
+/**
+ * Appends a fibking search query (non-blank, parsed by the caller); queries are never edited or
+ * removed (packs reference them; 0100 enforces both in D1).
+ */
 export async function addFibWordSearch(
   db: D1Database,
-  categoryId: string,
-  rawQuery: string,
+  categoryId: WordCategoryId,
+  query: string,
 ): Promise<FibWordSearch> {
   const category = await requireWordCategory(db, 'fibking', categoryId);
-  const query = z.string().trim().min(1).parse(rawQuery);
   const [inserted] = await db.batch<{ id: number }>([
     db
       .prepare(

@@ -54,10 +54,15 @@ describe('admin word category routes', () => {
     expect(await renamed.json()).toEqual({ category: { id: category.id, name: '路由改名' } });
   });
 
-  it('maps domain failures to 400 with a machine-readable reason', async () => {
+  it('maps domain failures to a status and a machine-readable reason', async () => {
     const missing = await call('PATCH', '/drawguess/categories/missingCategory', { name: '无' });
-    expect(missing.status).toBe(400);
+    expect(missing.status).toBe(404);
     expect(await missing.json()).toEqual({ success: false, reason: 'CATEGORY_NOT_FOUND' });
+    const missingTarget = await call('POST', '/drawguess/categories/move-words', {
+      wordIds: ['route-w0'],
+      to: 'missingCategory',
+    });
+    expect(missingTarget.status).toBe(404);
 
     const badOrder = await call('PUT', '/drawguess/categories/order', { ids: ['missingCategory'] });
     expect(badOrder.status).toBe(400);
@@ -68,7 +73,47 @@ describe('admin word category routes', () => {
     expect(await badShape.json()).toEqual({ success: false, reason: 'VALIDATION_ERROR' });
 
     expect((await call('GET', '/mahjong/categories')).status).toBe(400);
+    // Body ids and names are parsed at the boundary too.
     expect((await call('POST', '/drawguess/categories', { name: '' })).status).toBe(400);
+    expect((await call('POST', '/drawguess/categories', { name: 'a\u0000b' })).status).toBe(400);
+    expect(
+      (await call('POST', '/drawguess/categories/move-words', { wordIds: ['x'], to: 'Bad-Id' }))
+        .status,
+    ).toBe(400);
+  });
+
+  it('answers corrupt stored data with a 500, not a client error', async () => {
+    const from = await seedWordCategory('drawguess', '路由坏数据');
+    const to = await seedWordCategory('drawguess', '路由坏数据目标');
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO word_submission_agents (id, name, description, games_json, status, daily_quota, pending_quota, created_at)
+         VALUES ('route-agent', 'Muse', '', '["drawguess"]', 'active', 1000, 1000, datetime('now'))`,
+      ),
+      env.DB.prepare(
+        `INSERT INTO word_submission_batches (id, agent_id, game, idempotency_key, request_hash, created_at)
+         VALUES ('route-batch', 'route-agent', 'drawguess', 'route-key', 'route-hash', datetime('now'))`,
+      ),
+      // Valid JSON but not an object: the merge's material parse fails inside the Worker.
+      env.DB.prepare(
+        `INSERT INTO word_submission_items
+         (id, batch_id, game, client_item_id, identity, content_hash, title, category, material_json, status)
+         VALUES ('route-item', 'route-batch', 'drawguess', 'c1', 'i1', 'h', '坏', ?, '[]', 'pending')`,
+      ).bind(from.id),
+    ]);
+    try {
+      const merged = await call('POST', `/drawguess/categories/${from.id}/merge`, { to: to.id });
+      expect(merged.status).toBe(500);
+      expect(await merged.json()).toEqual({ success: false, reason: 'INTERNAL_ERROR' });
+    } finally {
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM word_submission_items WHERE id = 'route-item'"),
+        env.DB.prepare("DELETE FROM word_submission_batches WHERE id = 'route-batch'"),
+        // The agent insert trigger writes a control event that references the agent.
+        env.DB.prepare("DELETE FROM word_submission_control_events WHERE agent_id = 'route-agent'"),
+        env.DB.prepare("DELETE FROM word_submission_agents WHERE id = 'route-agent'"),
+      ]);
+    }
   });
 
   it('refuses to delete a category in use; merging empties it', async () => {
