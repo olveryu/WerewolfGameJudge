@@ -1,4 +1,4 @@
-/** DrawGuess public commands accept scoped host aborts and reject the removed give-up command. */
+/** DrawGuess public commands accept the scoped host restart and reject obsolete reset and give-up commands. */
 
 import { DEFAULT_DRAWGUESS_CONFIG } from '@game-judge/game-engine/games/drawguess/public';
 import { describe, expect, it } from 'vitest';

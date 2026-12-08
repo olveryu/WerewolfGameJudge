@@ -34,15 +34,16 @@ separately remembered option. `--xp` and `--daily-target` require
 `rewards=flat`.
 
 The generator's behavior-test contract is part of this mapping: base games
-require host-only confirmed abort and bot setup tests; identity requires
+require host-only confirmed restart and bot setup tests; identity requires
 all-bot viewing-gate, host bulk-view, and terminal review task tests;
 narration requires engine queue, host-ack and client privacy/recovery tests;
 deadlines require host/actor/expiry boundary tests. `FEATURE_TEST_REQUIREMENTS` names these files and cases;
 generation fails if a required file or case disappears, and the generator
 Vitest suite runs representative generated packages through their tests.
 
-Every generated game includes host-only abort, resetting to the lobby without
-settlement and preserving seats/configuration; the UI requires confirmation.
+Every generated game includes the host-only `game.restart` command: outside the
+lobby it resets to the lobby, preserving seats/configuration; mid-game it aborts
+the round without settlement. The UI requires confirmation.
 Audio-enabled games keep the narration lock and expose music settings in setup
 and viewing phases. Add game-specific bot night-confirmation tools when the
 rules require them; do not generate a fake night phase for games without one.
@@ -95,7 +96,7 @@ disposition in the PR description.
    `notImplemented` regression until real gameplay replaces the scaffold.
 3. Fill the review: the review (本局复盘) is wired end to end — module
    `review`, the ended bottom entry for every viewer, the host sheet action
-   and the ended choice task (review / next round / return to lobby); the
+   and the ended host task (restart); the
    dialog and image sharing are the platform's. Put the round's facts
    (outcome, identities, scores, course) into
    `packages/web/src/games/<gameId>/review/to<Game>ReviewDocument.ts`, set

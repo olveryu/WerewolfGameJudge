@@ -234,7 +234,7 @@ src/games/werewolf/
       useWerewolfRoomState.ts              §4 骨架 + 下列 hook 组合 + ShellModel
       useNightInteraction.ts               行动者夜间步骤：resolveNightInteraction 产模型 + 确认对话框 / 每步一次提示 / submit
       useNightDraft.ts                     本地草稿：魔术师第一选、多选集合（useScopedDraft，scope = stepId/actorSeat/nonce/seatCount）
-      useWerewolfHostFlow.ts               host 生命周期命令及其确认框：分配 / 开始 / 中止 / 重发 / 回大厅 / 机器人快捷 / MVP
+      useWerewolfHostFlow.ts               host 生命周期命令及其确认框：分配 / 开始 / 重新开始 / 机器人快捷 / MVP
       useRoomModals.ts                     复盘入口 action sheet、昨夜信息、分享选座 / 复盘弹窗可见性
       useNightReviewShare.ts               复盘分享图捕获 + 上传（不改游戏状态）
       useWerewolfAudioOrchestration.ts     平台 useRoomAudioOrchestration 的狼人杀端口（player / ack / 叙述阶段 / 重放键）

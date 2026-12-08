@@ -1785,7 +1785,7 @@ Metrics 区分：
 - 大聪明 word visibility。
 - 高位真人占座时 config shrink 失败。
 - 真人替换 implicit bot。
-- Start、provider complete、reveal、next round。
+- Start、provider complete、reveal、restart。
 - Stale/duplicate `roundId` 拒绝。
 
 ### 28.3 Worker/DO tests
@@ -1831,7 +1831,7 @@ Fib E2E 包含：
 - 大聪明看见词但看不见释义。
 - 老实人看见词和释义。
 - 瞎掰王看见词但看不见释义。
-- Reveal、next round 保留座位。
+- Reveal、restart 保留座位。
 - 输入 room code 按 game type 路由。
 - Cold deep link 通过单一 room URL resolve。
 - Config UI 没有人为最大值。

@@ -6,7 +6,7 @@
  *
  * The scan reads each game's commands/types.ts source: the unions are
  * types, not runtime values, and some members are declared inline
- * (e.g. storyrelay nests game.abort inside a revision-command type),
+ * (e.g. storyrelay nests game.restart inside a revision-command type),
  * so a literal scan of the declaration file is the complete surface.
  */
 

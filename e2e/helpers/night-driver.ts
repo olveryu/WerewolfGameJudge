@@ -524,9 +524,10 @@ const AUDIO_ACK_WAIT_MS = 30_000;
  * Wait until the host page's audio ack for the currently playing
  * announcement batch has been committed by the server.
  *
- * Why this exists: terminal commands (return to lobby / redeal /
- * abort) are rejected by the engine while audio plays
- * (forbidden_while_audio_playing), and the client submits them once
+ * Why this exists: `werewolf.game.restart` (the return-to-lobby
+ * handler once ended, the abort handler mid-game) is rejected by the
+ * engine while audio plays
+ * (forbidden_while_audio_playing), and the client submits it once
  * with no retry — a click inside the announcement window strands the
  * room behind a failure alert. The step-scoped audio wait
  * cannot observe the night-end announcement:

@@ -1,6 +1,6 @@
 # 你画我猜接龙设计
 
-> 重新开始与奖励时点以[房间行动区设计 §14 保留的业务规则](./room-action-zone-design.md#14-保留的业务规则)为准；下文旧版中止与终局入口描述仅适用于历史状态。
+> 重新开始与奖励时点以[房间行动区设计 §14 保留的业务规则](./room-action-zone-design.md#14-保留的业务规则)为准。
 
 > 状态：已实现  
 > 游戏 ID：`pictionary`  
@@ -56,7 +56,7 @@
 → 每棒等待
 → 同步结果播放
 → 自由回看
-→ 下一局或返回大厅
+→ 房主重新开始，回到大厅
 ```
 
 每个作答阶段中，每位玩家只收到一个任务，也只能看到该任务的上一项内容。玩家不能提前看到接龙历史、其他玩家的输入或后续结果。
@@ -160,15 +160,15 @@ $$
 stateDiagram-v2
     [*] --> Lobby
     Lobby --> Answering: game.begin
-  Answering --> Answering: ready / continue editing
-  Answering --> Settling: all ready, deadline, or host finish
-  Settling --> Transition: all inputs or automatic empty submissions committed
+    Answering --> Answering: ready / continue editing
+    Answering --> Settling: all ready or deadline
+    Settling --> Transition: all inputs or automatic empty submissions committed
     Transition --> Answering: next relay item
     Transition --> Gallery: final relay item complete
     Gallery --> Gallery: reveal next item
     Gallery --> Ended: final item revealed
-    Ended --> Answering: next round
-    Ended --> Lobby: return to lobby
+    Ended --> Lobby: game.restart
+    note right of Lobby: game.restart from any phase other than Lobby returns here
 ```
 
 平台 lifecycle 映射：
@@ -294,6 +294,7 @@ interface PictionaryChain {
 - `pictionary.text.submit`
 - `pictionary.task.empty.submit`
 - `pictionary.drawing.reserve`
+- `pictionary.phase.retrySettle`
 - `pictionary.gallery.pause`
 - `pictionary.gallery.resume`
 - `pictionary.gallery.advance`
@@ -308,21 +309,22 @@ interface PictionaryChain {
 ### 7.2 Internal commands
 
 - `pictionary.drawing.commit`
+- `pictionary.phase.settleExpired`
 
-`drawing.commit` 只能由已认证的游戏媒体 HTTP 路由构造。公开命令 schema 不接受 R2 object key，防止客户端伪造其他房间的媒体引用。
+`drawing.commit` 只能由已认证的游戏媒体 HTTP 路由构造；`phase.settleExpired` 只由服务端定时结算效果以系统身份投递。公开命令 schema 不接受 R2 object key，防止客户端伪造其他房间的媒体引用。
 
 ### 7.3 权限矩阵
 
-| 操作                                 | 权限                                           |
-| ------------------------------------ | ---------------------------------------------- |
-| 修改配置、开始、结束作答阶段         | 房主，且阶段合法                               |
-| 设置就绪、提交文字、预留图片         | 当前任务对应的已入座用户；机器人仅房主可代管   |
-| 提交图片元数据                       | Worker 内部媒体路由                            |
-| 请求 deadline 推进                   | 任一已认证房间成员                             |
-| 暂停、恢复、前进、后退、全部揭晓结果 | 房主                                           |
-| 中止本局                             | 房主，且阶段合法                               |
-| 下一局、返回大厅                     | 房主                                           |
-| 自由回看                             | 结果结束后的所有房间成员，本地游标不改权威状态 |
+| 操作                                       | 权限                                           |
+| ------------------------------------------ | ---------------------------------------------- |
+| 修改配置、开始                             | 房主，且阶段合法                               |
+| 设置就绪、提交文字、预留图片               | 当前任务对应的已入座用户；机器人仅房主可代管   |
+| 提交图片元数据                             | Worker 内部媒体路由                            |
+| 到期结算（`phase.settleExpired`）          | Worker 定时结算效果（系统身份）                |
+| 重新推进当前阶段（`phase.retrySettle`）    | 房主                                           |
+| 暂停、恢复、前进、后退、全部揭晓结果       | 房主                                           |
+| 重新开始（`game.restart`，大厅外任意阶段） | 房主                                           |
+| 自由回看                                   | 结果结束后的所有房间成员，本地游标不改权威状态 |
 
 房主只是 UI 和权限标记。所有命令仍在同一个 Worker/DO 权威路径完成 read-compute-write-broadcast。
 
@@ -454,18 +456,18 @@ GET /api/games/pictionary/rooms/:roomCode/media/:entryId
 3. **工作区**：待画文字、待猜画作、绘画画布、等待状态或结果内容。
 4. **操作区**：当前唯一主操作，以及必要的次级工具；始终避开安全区和软键盘。
 
-| 权威阶段               | 主工作区                               | 主操作               | 其他玩家可见信息             |
-| ---------------------- | -------------------------------------- | -------------------- | ---------------------------- |
-| `lobby`                | 共享座位板和房间摘要                   | 房主“开始游戏”       | 座位、配置摘要               |
-| `answering:text` 首棒  | 当前题目输入，不展示上一棒内容         | “完成编辑/继续编辑”  | 已就绪人数，不显示题目       |
-| `answering:drawing`    | 上一条文字和本机画稿                   | “完成编辑/继续编辑”  | 已就绪人数，不显示画作       |
-| `answering:text` 后续  | 上一幅画和当前猜词输入                 | “完成编辑/继续编辑”  | 已就绪人数，不显示猜词       |
-| `settling`             | 自动收稿（含空白）、自动恢复或明确失败 | 失败重试             | 已送达人数，不显示作品       |
-| `transition`           | 下一棒类型和等待倒计时                 | 无                   | 已送达、未送达数量           |
-| `gallery`              | 当前玩家画册中累计揭晓的纵向作品流     | 房主播放控制         | 同一本画册和权威播放进度     |
-| `ended`                | 按玩家切换的完整纵向画册               | “下一局”或“返回大厅” | 已完成画册，可独立浏览       |
-| 游戏中的未入座房间成员 | 旁观等待页；结果阶段进入结果视图       | 无                   | 阶段、总进度，不显示作答内容 |
-| 无有效任务的原座位玩家 | 当前棒缺席说明                         | 无                   | 阶段、总进度                 |
+| 权威阶段               | 主工作区                               | 主操作              | 其他玩家可见信息             |
+| ---------------------- | -------------------------------------- | ------------------- | ---------------------------- |
+| `lobby`                | 共享座位板和房间摘要                   | 房主“开始游戏”      | 座位、配置摘要               |
+| `answering:text` 首棒  | 当前题目输入，不展示上一棒内容         | “完成编辑/继续编辑” | 已就绪人数，不显示题目       |
+| `answering:drawing`    | 上一条文字和本机画稿                   | “完成编辑/继续编辑” | 已就绪人数，不显示画作       |
+| `answering:text` 后续  | 上一幅画和当前猜词输入                 | “完成编辑/继续编辑” | 已就绪人数，不显示猜词       |
+| `settling`             | 自动收稿（含空白）、自动恢复或明确失败 | 失败重试            | 已送达人数，不显示作品       |
+| `transition`           | 下一棒类型和等待倒计时                 | 无                  | 已送达、未送达数量           |
+| `gallery`              | 当前玩家画册中累计揭晓的纵向作品流     | 房主播放控制        | 同一本画册和权威播放进度     |
+| `ended`                | 按玩家切换的完整纵向画册               | 房主“重新开始”      | 已完成画册，可独立浏览       |
+| 游戏中的未入座房间成员 | 旁观等待页；结果阶段进入结果视图       | 无                  | 阶段、总进度，不显示作答内容 |
+| 无有效任务的原座位玩家 | 当前棒缺席说明                         | 无                  | 阶段、总进度                 |
 
 阶段切换必须替换整个工作区语义，不能依靠多个半透明 modal 叠加。确认清空、结束不限时阶段和离开未提交任务使用现有确认弹窗。
 
@@ -680,7 +682,7 @@ UI 组件只接收已经按当前用户可见性裁剪的 view model。组件不
 新增 `packages/game-engine/src/games/pictionary/`，按 FibKing 的模块边界组织：
 
 - `state/`：状态类型、严格 codec、normalize 与派生查询。
-- `commands/`：配置、开局、提交、超时、结果控制和下一局。
+- `commands/`：配置、开局、提交、超时、结果控制和重新开始。
 - `domain/`：分配公式、阶段计算、条目不变量和时间常量。
 - `effects/`：只声明确有外部副作用的 effect；R2 字节不进入 engine。
 - `engine.ts`、`public.ts`、`publicStats.ts`。
@@ -769,7 +771,7 @@ V1 不新增 D1 作品表。游戏权威状态保存在 DO SQLite，R2 保存图
 - 结果自动播放、手动播放、暂停、前进、后退和最终结束。
 - 重复命令幂等，越权和跨轮次命令拒绝。
 - Normalize 对损坏排列、条目、游标、媒体和阶段组合 fail fast。
-- 生命周期映射与下一局清理。
+- 生命周期映射与重新开始清理。
 
 ### 13.2 Worker/DO tests
 
@@ -838,11 +840,11 @@ V1 不新增 D1 作品表。游戏权威状态保存在 DO SQLite，R2 保存图
 
 ### Phase 4：结果与完整流程
 
-- 完成同步自动播放、手动控制、自由回看和下一局。
+- 完成同步自动播放、手动控制、自由回看和重新开始。
 - 增加 4 人完整 E2E、超时、上传竞态和重连场景。
 - 完成 desktop/mobile 视觉检查。
 
-退出条件：从建房到下一局的完整纵向流程通过。
+退出条件：从建房到终局、重新开始回到大厅的完整纵向流程通过。
 
 ### Phase 5：上线
 
@@ -855,7 +857,7 @@ V1 不新增 D1 作品表。游戏权威状态保存在 DO SQLite，R2 保存图
 
 功能完成必须同时满足：
 
-- 4–20 人建房、入座、开始和下一局行为一致。
+- 4–20 人建房、入座、开始和重新开始行为一致。
 - 默认值为出题 45 秒、绘画 120 秒、猜词 45 秒、每棒等待 5 秒、结果每项 5 秒。
 - 每条接龙包含 $N$ 名玩家各提交的一个作品，共 $N$ 项；全局最多 400 项。
 - 所有设备的阶段、倒计时和结果播放一致。

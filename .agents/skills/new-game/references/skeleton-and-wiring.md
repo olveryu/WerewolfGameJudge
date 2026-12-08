@@ -39,7 +39,7 @@ changing only one side fails.
 
 Every game supports host-controlled bot seats and host takeover as a platform
 baseline; neither is a selectable game feature. The generated base tests keep
-bot setup/host actions and confirmed host-only abort covered. When `identity=private`,
+bot setup/host actions and confirmed host-only restart covered. When `identity=private`,
 the generator derives identity viewing, reveal animation, and bulk bot identity
 handling together; do not make those separate opt-ins.
 
@@ -147,11 +147,12 @@ action zone's lookup-bar cell before dealing and the menu's manual row after.
 
 Compare host actions phase by phase with Werewolf/Avalon: setup/share,
 deal/view/begin, applicable bot viewing and confirmation actions, replay/music,
-abort, and terminal review/redeal/return. A command is not proof of a host
+and restart (mid-game it aborts the round; at the end it is the host task, with
+review in every viewer's lookup bar). A command is not proof of a host
 control. Verify action visibility, dispatch, schema and engine authorization,
 non-host/takeover rejection, pending/audio locks, and helper actions disappearing
-when no longer applicable. Abort is a confirmed host-only reset that preserves
-seats/configuration and never settles rewards.
+when no longer applicable. Restart is a confirmed host-only reset that preserves
+seats/configuration; a mid-game restart never settles rewards.
 
 Verify the ended screen's ranking hierarchy, player/self labels, reward copy,
 review/restart entry points and supported mobile layout alongside gameplay.
