@@ -12,6 +12,7 @@ import { MemoryRouter } from 'react-router';
 import { KeyGroupProvider } from '@/components/keyGroup';
 import { IDLE_KEY_GROUP_FLIGHT } from '@/components/keyPress';
 import type { RoomKeyPress } from '@/features/room/model/RoomAction';
+import type { RoomRound } from '@/features/room/model/roomDirectoryActions';
 import type { DecryptoRoomSession } from '@/games/decrypto/model/DecryptoRoomSession';
 import {
   buildDecryptoRoundCompleteTestGame,
@@ -85,7 +86,7 @@ vi.mock('@/features/room/components/RoomShell', () => ({
     gameOverlays,
     directory,
     phaseLabel,
-    lobbyAction,
+    round,
   }: {
     content: {
       kind: string;
@@ -100,7 +101,7 @@ vi.mock('@/features/room/components/RoomShell', () => ({
       openConfiguration: (() => void) | null;
     };
     phaseLabel: string | null;
-    lobbyAction: { label: string; occupiedSeats: number } | null;
+    round: RoomRound;
   }) => (
     // The real shell provides the room's key group to everything it renders.
     <KeyGroupProvider
@@ -110,8 +111,8 @@ vi.mock('@/features/room/components/RoomShell', () => ({
     >
       <section aria-label="房间内容" data-kind={content.kind}>
         {phaseLabel && <span data-testid="phase-label">{phaseLabel}</span>}
-        {lobbyAction && (
-          <span data-testid="lobby-action">{`${lobbyAction.label} · ${lobbyAction.occupiedSeats}`}</span>
+        {round.seatCall && (
+          <span data-testid="lobby-action">{`${round.seatCall.label} · ${round.seatCall.occupiedSeats}`}</span>
         )}
         {content.beforeSeatBoard}
         {content.bottomSummary}

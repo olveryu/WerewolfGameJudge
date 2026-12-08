@@ -27,7 +27,11 @@ import { createRoomShellModel } from '@/features/room/model/createRoomShellModel
 import { buildStartGameAction, hostActionTask } from '@/features/room/model/hostManagementActions';
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
 import type { RoomRecord } from '@/features/room/model/RoomDirectory';
-import { buildGuideAction } from '@/features/room/model/roomDirectoryActions';
+import {
+  buildGuideAction,
+  ROOM_ROUND_DEALT,
+  roomLobby,
+} from '@/features/room/model/roomDirectoryActions';
 import { ToolboxIdentitySetupDialog } from '@/games/toolbox/config/ToolboxIdentityEditor';
 import type { ToolboxRoomSession } from '@/games/toolbox/model/ToolboxRoomSession';
 import { ToolboxDiceDialog } from '@/games/toolbox/room/ToolboxDiceCup';
@@ -292,6 +296,8 @@ function IndependentToolboxContent(
       model={model}
       stepHeading={null}
       phaseLabel="工具可用"
+      // The lobby has no numbered seats, so it has no seat call.
+      round={isActive ? ROOM_ROUND_DEALT : roomLobby(null)}
       directory={{
         main: [],
         guide: buildGuideAction({ testID: TESTIDS.roomGuideButton('toolbox'), onPress: () => {} }),

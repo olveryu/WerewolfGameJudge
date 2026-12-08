@@ -18,7 +18,13 @@ import {
 import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
 import type { RoomBoardStatusModel } from '@/features/room/model/RoomBoardStatus';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
-import { buildGuideAction, buildStrategyAction } from '@/features/room/model/roomDirectoryActions';
+import {
+  buildGuideAction,
+  buildStrategyAction,
+  ROOM_ROUND_DEALT,
+  roomLobby,
+  type RoomRound,
+} from '@/features/room/model/roomDirectoryActions';
 import type { RoomMenuDirectory } from '@/features/room/model/RoomMenu';
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
 import type { RoomStageHudModel } from '@/features/room/model/RoomStage';
@@ -64,8 +70,13 @@ const EMPTY_DIRECTORY: RoomMenuDirectory = {
   openConfiguration: null,
 };
 
-type TestRoomShellProps = Omit<ComponentProps<typeof RoomShell>, 'directory' | 'stepHeading'> & {
+type TestRoomShellProps = Omit<
+  ComponentProps<typeof RoomShell>,
+  'directory' | 'stepHeading' | 'round'
+> & {
   readonly directory?: RoomMenuDirectory;
+  /** These cases play a dealt round unless one says otherwise. */
+  readonly round?: RoomRound;
   readonly stepHeading?: ComponentProps<typeof RoomShell>['stepHeading'];
 };
 
@@ -73,9 +84,10 @@ type TestRoomShellProps = Omit<ComponentProps<typeof RoomShell>, 'directory' | '
 function TestRoomShell({
   directory = EMPTY_DIRECTORY,
   stepHeading = null,
+  round = ROOM_ROUND_DEALT,
   ...props
 }: TestRoomShellProps) {
-  return <RoomShell {...props} directory={directory} stepHeading={stepHeading} />;
+  return <RoomShell {...props} directory={directory} stepHeading={stepHeading} round={round} />;
 }
 
 const HUD: RoomStageHudModel = {
@@ -289,7 +301,7 @@ describe('RoomShell stage content', () => {
       readonly name: string;
       readonly input: Partial<RoomShellModelInput>;
       readonly boardStatus: RoomBoardStatusModel | null;
-      readonly lobbyAction?: { readonly label: string; readonly occupiedSeats: number };
+      readonly round?: RoomRound;
     }[] = [
       { name: 'game status', input: {}, boardStatus: gameStatus },
       { name: 'game status with audio', input: { isAudioPlaying: true }, boardStatus: gameStatus },
@@ -317,7 +329,7 @@ describe('RoomShell stage content', () => {
         name: 'lobby',
         input: {},
         boardStatus: null,
-        lobbyAction: { label: '开始游戏', occupiedSeats: 1 },
+        round: roomLobby({ label: '开始游戏', occupiedSeats: 1 }),
       },
       {
         name: 'shell status only',
@@ -336,7 +348,7 @@ describe('RoomShell stage content', () => {
             beforeSeatBoard: <p>座位说明</p>,
           }}
           phaseLabel="白天"
-          {...(testCase.lobbyAction === undefined ? {} : { lobbyAction: testCase.lobbyAction })}
+          {...(testCase.round === undefined ? {} : { round: testCase.round })}
           leadingExtraActions={null}
           gameOverlays={null}
         />,
@@ -445,7 +457,7 @@ describe('RoomShell stage content', () => {
           beforeSeatBoard: <p>角色配置</p>,
         }}
         phaseLabel="待开局"
-        lobbyAction={{ label: '分配角色', occupiedSeats }}
+        round={roomLobby({ label: '分配角色', occupiedSeats })}
         leadingExtraActions={null}
         gameOverlays={null}
       />
@@ -492,7 +504,7 @@ describe('RoomShell stage content', () => {
           contextHeader: null,
           beforeSeatBoard: <p>角色配置</p>,
         }}
-        lobbyAction={isLobby ? { label: '分配角色', occupiedSeats: 2 } : null}
+        round={isLobby ? roomLobby({ label: '分配角色', occupiedSeats: 2 }) : ROOM_ROUND_DEALT}
         directory={directoryFor(isLobby)}
         leadingExtraActions={null}
         gameOverlays={null}
@@ -525,6 +537,30 @@ describe('RoomShell stage content', () => {
     expect(within(manual).getByTestId(guideTestID)).toHaveTextContent('玩法');
     expect(within(manual).getByRole('button', { name: '攻略' })).toBeInTheDocument();
     expect(within(dealtMenu).queryByRole('button', { name: '本局配置' })).toBeNull();
+  });
+
+  it('stands the guide in the lookup bar in a lobby without a seat call, and no seat status', () => {
+    const guideTestID = TESTIDS.roomGuideButton('toolbox');
+    render(
+      <TestRoomShell
+        model={createRoomShellModel(shellInput({ viewer: viewerFor('seated') }))}
+        content={{ kind: 'workspace', element: <p>工作台</p> }}
+        round={roomLobby(null)}
+        directory={{
+          ...EMPTY_DIRECTORY,
+          guide: buildGuideAction({ testID: guideTestID, onPress: vi.fn() }),
+        }}
+        leadingExtraActions={null}
+        gameOverlays={null}
+      />,
+    );
+    const lookups = screen.getByTestId(TESTIDS.roomActionZoneLookups);
+    expect(
+      within(lookups)
+        .getAllByRole('button')
+        .map((key) => key.textContent),
+    ).toEqual(['玩法']);
+    expect(screen.queryByTestId(TESTIDS.roomMenuButton)).toBeNull();
   });
 
   it('shows the host’s seat task in the action zone and hides the zone during narration', () => {
@@ -697,22 +733,22 @@ describe('RoomShell stage content', () => {
           ],
         }),
       }),
-    ).toThrow('has host action "reveal" outside the stage menu');
+    ).toThrow('werewolf room phase "answering" has host action "reveal" outside the stage menu');
   });
 
-  it("rejects a stage that still offers the lobby's start action", () => {
+  it('rejects a stage declared as the lobby', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(() =>
       render(
         <TestRoomShell
           model={createRoomShellModel(shellInput())}
           content={{ kind: 'stage', hud: HUD, element: <p>舞台内容</p> }}
-          lobbyAction={{ label: '开始游戏', occupiedSeats: 2 }}
+          round={roomLobby({ label: '开始游戏', occupiedSeats: 2 })}
           leadingExtraActions={null}
           gameOverlays={null}
         />,
       ),
-    ).toThrow('Room phase "answering" offers the lobby\'s start action on a stage');
+    ).toThrow('werewolf room phase "answering" declares the lobby on a stage');
   });
 
   it('opens the guide and the configuration from the stage’s menu without remounting the stage', async () => {
@@ -833,6 +869,8 @@ describe('RoomShell stage content', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(() =>
       renderStage({ playerActions: { ...EMPTY_STACK, message: '等待本轮结算' } }),
-    ).toThrow('Stage content cannot carry bottom actions');
+    ).toThrow(
+      'werewolf room phase "answering": stage content cannot carry bottom actions, messages or progress',
+    );
   });
 });

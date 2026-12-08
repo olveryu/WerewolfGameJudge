@@ -66,7 +66,13 @@ describe('groupRoomStageRoster', () => {
 });
 
 describe('assertRoomStageShellModel', () => {
-  const valid = { playerActions: EMPTY_STACK, isAudioPlaying: false, hostManagement: null };
+  const valid = {
+    gameType: 'storyrelay',
+    phase: 'writing',
+    playerActions: EMPTY_STACK,
+    isAudioPlaying: false,
+    hostManagement: null,
+  } as const;
 
   it('accepts an empty bottom model with host management that has no task', () => {
     expect(() => assertRoomStageShellModel(valid)).not.toThrow();
@@ -78,13 +84,17 @@ describe('assertRoomStageShellModel', () => {
   it('rejects bottom messages, progress and buttons', () => {
     expect(() =>
       assertRoomStageShellModel({ ...valid, playerActions: { ...EMPTY_STACK, message: '等待' } }),
-    ).toThrow('Stage content cannot carry bottom actions');
+    ).toThrow(
+      'storyrelay room phase "writing": stage content cannot carry bottom actions, messages or progress',
+    );
     expect(() =>
       assertRoomStageShellModel({
         ...valid,
         playerActions: { ...EMPTY_STACK, progress: { current: 1, total: 3, label: '' } },
       }),
-    ).toThrow('Stage content cannot carry bottom actions');
+    ).toThrow(
+      'storyrelay room phase "writing": stage content cannot carry bottom actions, messages or progress',
+    );
     expect(() =>
       assertRoomStageShellModel({
         ...valid,
@@ -104,18 +114,20 @@ describe('assertRoomStageShellModel', () => {
           ],
         },
       }),
-    ).toThrow('Stage content cannot carry bottom actions');
+    ).toThrow(
+      'storyrelay room phase "writing": stage content cannot carry bottom actions, messages or progress',
+    );
   });
 
   it('rejects narration audio and a host task card', () => {
     expect(() => assertRoomStageShellModel({ ...valid, isAudioPlaying: true })).toThrow(
-      'Stage content cannot play narration audio',
+      'storyrelay room phase "writing": stage content cannot play narration audio',
     );
     expect(() =>
       assertRoomStageShellModel({
         ...valid,
         hostManagement: { task: { kind: 'message', text: '等待' }, actions: [] },
       }),
-    ).toThrow('Stage content cannot carry a host task card');
+    ).toThrow('storyrelay room phase "writing": stage content cannot carry a host task card');
   });
 });

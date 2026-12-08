@@ -30,7 +30,12 @@ import { RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import { RoomShell } from '@/features/room/components/RoomShell';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
-import { buildGuideAction, buildStrategyAction } from '@/features/room/model/roomDirectoryActions';
+import {
+  buildGuideAction,
+  buildStrategyAction,
+  ROOM_ROUND_DEALT,
+  roomLobby,
+} from '@/features/room/model/roomDirectoryActions';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -196,7 +201,11 @@ function WerewolfRoomContent(
       seatHint={night.seatHint}
       stepHeading={night.heading}
       phaseLabel={phaseLabel}
-      lobbyAction={isSetup ? { label: '分配角色', occupiedSeats: viewModel.seats.length } : null}
+      round={
+        isSetup
+          ? roomLobby({ label: '分配角色', occupiedSeats: viewModel.seats.length })
+          : ROOM_ROUND_DEALT
+      }
       directory={{
         main: isSetup
           ? [

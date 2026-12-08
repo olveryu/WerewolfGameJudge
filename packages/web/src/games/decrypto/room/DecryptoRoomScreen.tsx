@@ -18,7 +18,11 @@ import {
 } from '@/features/room/components/RoomInformationDialog';
 import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
-import { buildGuideAction } from '@/features/room/model/roomDirectoryActions';
+import {
+  buildGuideAction,
+  ROOM_ROUND_DEALT,
+  roomLobby,
+} from '@/features/room/model/roomDirectoryActions';
 import type { RoomStageChip } from '@/features/room/model/RoomStage';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
@@ -90,13 +94,13 @@ function DecryptoRoomContent(
       phaseLabel={
         isLobby ? '待开局' : screen.state.phase.kind === 'ended' ? '本局结束' : '游戏进行中'
       }
-      lobbyAction={
+      round={
         isLobby
-          ? {
+          ? roomLobby({
               label: '开始游戏',
               occupiedSeats: getDecryptoOccupiedSeatCount(screen.state),
-            }
-          : null
+            })
+          : ROOM_ROUND_DEALT
       }
       directory={{
         main: [],

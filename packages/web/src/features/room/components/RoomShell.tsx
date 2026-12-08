@@ -25,6 +25,7 @@ import type { RoomBoardStatusModel, RoomStatusNotice } from '@/features/room/mod
 import {
   listRoomDirectoryEntries,
   type RoomEntryMoment,
+  type RoomRound,
   selectRoomEntryLookups,
 } from '@/features/room/model/roomDirectoryActions';
 import { resolveRoomKeyState } from '@/features/room/model/roomKeyState';
@@ -175,7 +176,7 @@ export function RoomShell({
   seatHint = null,
   stepHeading,
   phaseLabel = null,
-  lobbyAction = null,
+  round,
   gameOverlays,
   profileDetailsRenderer,
 }: {
@@ -195,8 +196,8 @@ export function RoomShell({
    */
   readonly stepHeading: RoomStepHeading | null;
   readonly phaseLabel?: string | null;
-  /** The host's start action while the round has not dealt (the lobby); null once it has. */
-  readonly lobbyAction?: { readonly label: string; readonly occupiedSeats: number } | null;
+  /** Whether the round has dealt (`RoomRound`): the lobby, with its seat call, or the dealt round. */
+  readonly round: RoomRound;
   readonly gameOverlays: ReactNode;
   /** Renders the profile card's game-specific stats section when the model carries gameDetails. */
   readonly profileDetailsRenderer?: (
@@ -207,10 +208,10 @@ export function RoomShell({
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const hostManagement = model.hostManagement;
   const isStage = content.kind === 'stage';
-  const seatsMissing =
-    lobbyAction === null ? 0 : model.seats.source.count - lobbyAction.occupiedSeats;
+  const seatCall = round.seatCall;
+  const seatsMissing = seatCall === null ? 0 : model.seats.source.count - seatCall.occupiedSeats;
   const lobbyTask =
-    lobbyAction === null || hostManagement === null
+    seatCall === null || hostManagement === null
       ? null
       : resolveHostTaskView(hostManagement, {
           gameType: model.gameType,
@@ -218,7 +219,7 @@ export function RoomShell({
           step: model.step,
         });
   const lobbyTitle =
-    lobbyAction === null
+    seatCall === null
       ? null
       : seatsMissing > 0
         ? '等待玩家入座'
@@ -229,27 +230,29 @@ export function RoomShell({
                 move.standing === 'awaited' &&
                 resolveRoomKeyState(model.commands, move.action.press).kind === 'ready',
             )
-          ? `座位已满，可以${lobbyAction.label}`
-          : `座位已满，等待房主${lobbyAction.label}`;
+          ? `座位已满，可以${seatCall.label}`
+          : `座位已满，等待房主${seatCall.label}`;
   const share = model.capabilities.canShareRoom;
   const profile = useOverlayContent(model.profile);
   if (isStage) {
     assertRoomStageShellModel(model);
-    if (lobbyAction !== null) {
-      throw new Error(`Room phase "${model.phase}" offers the lobby's start action on a stage`);
+    if (round.moment === 'lobby') {
+      throw new Error(
+        `${model.gameType} room phase "${model.phase}" declares the lobby on a stage`,
+      );
     }
     const invalidAction = hostManagement?.actions.find(
       (action) => action.stageMenuRole === undefined,
     );
     if (invalidAction !== undefined) {
       throw new Error(
-        `Room phase "${model.phase}" has host action "${invalidAction.key}" outside the stage menu`,
+        `${model.gameType} room phase "${model.phase}" has host action "${invalidAction.key}" outside the stage menu`,
       );
     }
   }
-  // The lobby (the shell has its start action) and the dealt round each give the lookup bar their
-  // own room entries; a stage has no action zone, so its entries all stay in the menu.
-  const entryMoment: RoomEntryMoment = lobbyAction !== null ? 'lobby' : isStage ? 'stage' : 'round';
+  // The lobby and the dealt round (as the game declares) each give the lookup bar their own room
+  // entries; a stage has no action zone, so its entries all stay in the menu.
+  const entryMoment: RoomEntryMoment = isStage ? 'stage' : round.moment;
   const zoneInput: RoomActionZoneInput = {
     gameType: model.gameType,
     phase: model.phase,
@@ -339,7 +342,7 @@ export function RoomShell({
                       phaseLabel,
                       lobbyTitle,
                       lobbyDetail:
-                        lobbyAction !== null && seatsMissing > 0 ? `还差 ${seatsMissing} 人` : null,
+                        seatCall !== null && seatsMissing > 0 ? `还差 ${seatsMissing} 人` : null,
                       icon: content.statusIcon ?? null,
                       gameStatus: content.boardStatus ?? null,
                       notices: content.statusNotices ?? [],
