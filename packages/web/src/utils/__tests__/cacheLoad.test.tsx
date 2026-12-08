@@ -1,6 +1,6 @@
 import { Component, type ReactNode, Suspense, use } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { cacheLoad } from '@/utils/cacheLoad';
 
@@ -14,9 +14,17 @@ class CapturingBoundary extends Component<{ readonly children: ReactNode }, { fa
   }
 }
 
+const actEnvironment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+
 describe('cacheLoad', () => {
+  let previousActEnvironment: boolean | undefined;
+
+  beforeEach(() => {
+    previousActEnvironment = actEnvironment.IS_REACT_ACT_ENVIRONMENT;
+  });
+
   afterEach(() => {
-    Reflect.deleteProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT');
+    actEnvironment.IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
   });
 
   it('returns the same promise and loads once while the load is pending or fulfilled', async () => {
@@ -43,7 +51,7 @@ describe('cacheLoad', () => {
 
   it('delivers a failure read with use() to the error boundary after one load', async () => {
     // A real root without act(): act() batches the Suspense retries a browser would run.
-    Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', false);
+    actEnvironment.IS_REACT_ACT_ENVIRONMENT = false;
     const load = vi.fn(async () => {
       await new Promise((resolve) => setTimeout(resolve, 5));
       throw new Error('init failed');
@@ -56,17 +64,20 @@ describe('cacheLoad', () => {
     document.body.append(host);
     const root = createRoot(host, { onCaughtError: () => {} });
 
-    root.render(
-      <CapturingBoundary>
-        <Suspense fallback={<p>loading</p>}>
-          <Reader />
-        </Suspense>
-      </CapturingBoundary>,
-    );
-    await vi.waitFor(() => expect(host.textContent).toBe('failed'), { timeout: 1000 });
+    try {
+      root.render(
+        <CapturingBoundary>
+          <Suspense fallback={<p>loading</p>}>
+            <Reader />
+          </Suspense>
+        </CapturingBoundary>,
+      );
+      await vi.waitFor(() => expect(host.textContent).toBe('failed'), { timeout: 1000 });
 
-    expect(load).toHaveBeenCalledTimes(1);
-    root.unmount();
-    host.remove();
+      expect(load).toHaveBeenCalledTimes(1);
+    } finally {
+      root.unmount();
+      host.remove();
+    }
   });
 });
