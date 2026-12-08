@@ -48,7 +48,8 @@ interface Session {
   settle(): void;
 }
 
-function session(playerCount: 5 | 9): Session {
+/** `humanSeats` seats are taken by people (seat 0 is the host); the host fills the rest with bots. */
+function session(playerCount: 5 | 9, humanSeats: number = playerCount): Session {
   let commandNumber = 0;
   let nowMs = 1000;
   let state: AvalonState = avalonEngine.createInitialState(
@@ -81,12 +82,15 @@ function session(playerCount: 5 | 9): Session {
     state = decision.events.reduce(avalonEngine.evolve, state);
     return true;
   };
-  for (let seat = 0; seat < playerCount; seat += 1) {
+  for (let seat = 0; seat < humanSeats; seat += 1) {
     const ok = apply(
       { type: 'room.seat.take', seat, profile: { displayName: `P${seat}` } },
       seatUser(seat),
     );
     if (!ok) throw new Error(`seat ${seat} take rejected`);
+  }
+  if (humanSeats < playerCount && !apply({ type: 'room.seat.fillBots' }, 'host')) {
+    throw new Error('rejected: room.seat.fillBots');
   }
   return {
     get state() {
@@ -479,22 +483,30 @@ describe('viewing phase host line', () => {
   });
 
   it('waits on every seat exactly while the begin key is blocked, naming what it counts', () => {
-    const s = session(5);
+    // Seats 3–4 are bots: the people view one by one, then the host marks the bots.
+    const s = session(5, 3);
     startViewing(s);
-    const points = [0, 1, 2, 3, 4].map((seat) => {
-      s.send({ type: 'avalon.role.viewed' }, seatUser(seat));
-      const begin = createAvalonHostManagement({
+    const point = () => {
+      const { actions } = createAvalonHostManagement({
         state: s.state,
         capabilities: capabilities(),
         controlledSeat: null,
         releaseBot: vi.fn(),
         onMusicSettings: vi.fn(),
         submit: vi.fn(async () => true),
-      }).actions.find((action) => action.key === HOST_ACTION_KEYS.startGame);
+      });
+      const begin = actions.find((action) => action.key === HOST_ACTION_KEYS.startGame);
       if (begin === undefined) throw new Error('Missing begin action');
-      return { hostLine: bottomMessage(s.state, 'host'), begin };
+      const botMark = actions.find((action) => action.key === HOST_ACTION_KEYS.markBotsViewed);
+      return { hostLine: bottomMessage(s.state, 'host'), begin, botMark };
+    };
+    const points = [0, 1, 2].map((seat) => {
+      s.send({ type: 'avalon.role.viewed' }, seatUser(seat));
+      return point();
     });
-    const viewedNoun = expectHostLineFollowsBeginKey(points);
+    s.send({ type: 'avalon.bots.markAllBotsViewed' });
+    points.push(point());
+    const viewedNoun = expectHostLineFollowsBeginKey(points, { botMark: 'shown' });
     expect(points.at(-1)?.begin.confirmation?.body).toMatch(
       new RegExp(`^全员已查看${viewedNoun}，`),
     );

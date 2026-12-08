@@ -185,7 +185,7 @@ export function createFibSeatDataSource(input: FibSeatSourceInput): RoomSeatData
     // Per-seat viewed badge (public record): the check belongs to the
     // viewing stage only — it clears the moment the round begins.
     resolveShowReadyBadge: (seat) =>
-      state.phase === 'viewing' && state.round !== null && state.round.viewedSeats.includes(seat),
+      state.phase === 'viewing' && state.round.viewedSeats.includes(seat),
   });
 }
 
@@ -366,11 +366,8 @@ function createFibHostTask(input: FibHostManagementInput): RoomHostTask | null {
   switch (input.state.phase) {
     case 'lobby':
       return hostActionTask(HOST_ACTION_KEYS.assignRoles);
-    case 'viewing': {
-      const round = input.state.round;
-      if (round === null) return null;
+    case 'viewing':
       return hostActionTask(HOST_ACTION_KEYS.startGame);
-    }
     case 'preparing':
       return hostMessageTask('正在准备本轮词语', { escapeActionKey: 'restart' });
     case 'preparationFailed':
@@ -413,7 +410,7 @@ export function createFibHostManagement(input: FibHostManagementInput): RoomHost
   const pendingActionKeys =
     state.phase === 'lobby'
       ? [HOST_ACTION_KEYS.assignRoles]
-      : state.phase === 'viewing' && state.round !== null
+      : state.phase === 'viewing'
         ? hostSeat !== null && !state.round.viewedSeats.includes(hostSeat)
           ? []
           : [HOST_ACTION_KEYS.startGame]
@@ -474,7 +471,6 @@ export function createFibPlayerActions(input: FibBottomActionsInput): RoomPlayer
             standing:
               input.state.phase === 'viewing' &&
               input.viewerSeat !== null &&
-              input.state.round !== null &&
               !input.state.round.viewedSeats.includes(input.viewerSeat)
                 ? 'awaited'
                 : 'available',

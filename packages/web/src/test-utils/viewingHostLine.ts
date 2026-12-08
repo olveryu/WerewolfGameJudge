@@ -14,19 +14,38 @@ export interface ViewingProgressPoint {
   readonly hostLine: string | null;
   /** The host's begin key at the same progress point. */
   readonly begin: RoomHostAction;
+  /** The host's bot mark (mark-bots-viewed) at the same point; undefined when the sheet has none. */
+  readonly botMark: RoomHostAction | undefined;
+}
+
+/** The body every bot mark's confirmation takes (buildMarkBotsViewedAction). */
+const botMarkBody = (viewedNoun: string) => `将标记所有未查看${viewedNoun}的机器人。`;
+
+export interface HostLineExpectations {
+  /**
+   * 'shown': the fixture has unviewed bots, so at least one point must carry the bot mark and each
+   * one must name the same noun. 'none': no point may carry it.
+   */
+  readonly botMark: 'shown' | 'none';
 }
 
 /**
  * At every progress point the host line waits exactly while the begin key is blocked, and names
- * what the key's reason counts. Returns that noun, so the caller can hold the begin key's
+ * what the key's reason counts; the bot mark names the same noun. The points must include both a
+ * blocked and an open begin key. Returns that noun, so the caller can hold the begin key's
  * confirmation to it as well.
  */
-export function expectHostLineFollowsBeginKey(points: readonly ViewingProgressPoint[]): string {
+export function expectHostLineFollowsBeginKey(
+  points: readonly ViewingProgressPoint[],
+  expectations: HostLineExpectations,
+): string {
   let viewedNoun: string | null = null;
+  let sawOpen = false;
   for (const [index, { hostLine, begin }] of points.entries()) {
     const state = roomKeyState(begin);
     if (state.kind !== 'blocked') {
       expect(hostLine, `point ${index}: begin key ${state.kind}`).toBeNull();
+      sawOpen = true;
       continue;
     }
     const noun = BEGIN_REASON.exec(state.reason ?? '')?.[1];
@@ -39,5 +58,26 @@ export function expectHostLineFollowsBeginKey(points: readonly ViewingProgressPo
     viewedNoun = noun;
   }
   if (viewedNoun === null) throw new Error('No progress point had a blocked begin key');
+  if (!sawOpen) {
+    throw new Error(
+      `No progress point had an open begin key (${points.length} points, all blocked on ${viewedNoun})`,
+    );
+  }
+  const botMarks = points.flatMap(({ botMark }, index) =>
+    botMark === undefined ? [] : [{ index, botMark }],
+  );
+  if (expectations.botMark === 'none') {
+    expect(
+      botMarks.map(({ index }) => index),
+      'points carrying a bot mark',
+    ).toEqual([]);
+  } else {
+    if (botMarks.length === 0) {
+      throw new Error(`No progress point carried the bot mark (${points.length} points)`);
+    }
+    for (const { index, botMark } of botMarks) {
+      expect(botMark.confirmation?.body, `point ${index}: bot mark`).toBe(botMarkBody(viewedNoun));
+    }
+  }
   return viewedNoun;
 }

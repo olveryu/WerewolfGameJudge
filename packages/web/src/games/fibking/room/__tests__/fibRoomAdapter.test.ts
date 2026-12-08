@@ -934,7 +934,7 @@ describe('createFibRoomShellModel', () => {
     // Seat 7 holds a stale record outside the participant set: neither the gate nor the line may count it.
     const points = [[0], [0, 1], [0, 1, 7], [0, 1, 2, 7], [0, 1, 2, 3]].map((viewedSeats) => {
       const state = createViewing(viewedSeats);
-      const begin = createFibHostManagement({
+      const { actions } = createFibHostManagement({
         state,
         capabilities: createFibRoomCapabilities({ state, isHost: true, mySeat: 0, ...callbacks }),
         startRound: vi.fn(),
@@ -943,8 +943,10 @@ describe('createFibRoomShellModel', () => {
         revealRound: vi.fn(),
         redrawRound: vi.fn(),
         restartGame: vi.fn(),
-      }).actions.find((action) => action.key === HOST_ACTION_KEYS.startGame);
+      });
+      const begin = actions.find((action) => action.key === HOST_ACTION_KEYS.startGame);
       if (begin === undefined) throw new Error('Missing begin action');
+      const botMark = actions.find((action) => action.key === HOST_ACTION_KEYS.markBotsViewed);
       const { message } = createFibPlayerActions({
         state,
         isHost: true,
@@ -952,9 +954,9 @@ describe('createFibRoomShellModel', () => {
         openIdentity: vi.fn(),
         review: null,
       });
-      return { hostLine: message, begin };
+      return { hostLine: message, begin, botMark };
     });
-    const viewedNoun = expectHostLineFollowsBeginKey(points);
+    const viewedNoun = expectHostLineFollowsBeginKey(points, { botMark: 'shown' });
     expect(points.at(-1)?.begin.confirmation?.body).toMatch(
       new RegExp(`^全员已查看${viewedNoun}，`),
     );

@@ -287,15 +287,17 @@ describe('viewing phase host line', () => {
         openProfile: vi.fn(),
         takeOverBots: createBotTakeoverCapability(true, vi.fn()),
       });
-      const begin = createUndercoverHostManagement({
+      const { actions } = createUndercoverHostManagement({
         state,
         capabilities,
         controls: controlsFor(state, 0),
-      }).actions.find((action) => action.key === HOST_ACTION_KEYS.startGame);
+      });
+      const begin = actions.find((action) => action.key === HOST_ACTION_KEYS.startGame);
       if (begin === undefined) throw new Error('Missing begin action');
-      return { hostLine: bottomMessage(state, 'host'), begin };
+      const botMark = actions.find((action) => action.key === HOST_ACTION_KEYS.markBotsViewed);
+      return { hostLine: bottomMessage(state, 'host'), begin, botMark };
     });
-    const viewedNoun = expectHostLineFollowsBeginKey(points);
+    const viewedNoun = expectHostLineFollowsBeginKey(points, { botMark: 'shown' });
     expect(points.at(-1)?.begin.confirmation?.body).toMatch(
       new RegExp(`^全员已查看${viewedNoun}，`),
     );

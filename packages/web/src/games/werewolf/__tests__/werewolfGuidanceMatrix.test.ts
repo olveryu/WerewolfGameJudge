@@ -12,6 +12,8 @@ import {
   PRESET_TEMPLATES,
 } from '@game-judge/game-engine/games/werewolf/public';
 
+import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
+import type { RoomHostManagementModel } from '@/features/room/model/RoomHostManagement';
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
 import type { StepInteraction } from '@/features/room/steps/useStepInteraction';
 import { createEngineGame } from '@/games/werewolf/room/__tests__/harness/engineGame';
@@ -28,6 +30,7 @@ import {
 import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
 import { testKeyGroup } from '@/test-utils/keyGroup';
 import { viewerFor } from '@/test-utils/roomViewer';
+import { expectHostLineFollowsBeginKey } from '@/test-utils/viewingHostLine';
 
 import { WEREWOLF_GUIDANCE_MATRIX } from '../room/werewolfGuidanceMatrix';
 
@@ -105,7 +108,7 @@ function bottomFor(
   status: GameStatus,
   audience: RoomViewerAudience,
   roleViewedSeats: readonly number[] = [],
-): { message: string | null } {
+): { message: string | null; hostManagement: RoomHostManagementModel | null } {
   const viewer = viewerFor(audience, {
     hostUserId: activeNight.hostUserId,
     seatedUserId: 'player_1',
@@ -222,7 +225,7 @@ function bottomFor(
     onSelectMvp: vi.fn(),
   });
   expectZoneHierarchy(model, `${model.phase}/${model.step ?? '-'}`);
-  return { message: model.playerActions.message };
+  return { message: model.playerActions.message, hostManagement: model.hostManagement };
 }
 
 describe('WEREWOLF_GUIDANCE_MATRIX', () => {
@@ -304,6 +307,27 @@ describe('assigned host line', () => {
 
   it('gives a seatless host no line before the viewing stage', () => {
     expect(seatlessHostLine(GameStatus.Seated, [])).toBeNull();
+  });
+
+  it('waits on every seat exactly while the begin key is blocked, naming what it counts', () => {
+    const everySeat = Array.from(
+      { length: getPlayerCount(activeNight.templateRoles) },
+      (_, i) => i,
+    );
+    const points = [[0], [0, 1], everySeat.slice(0, -1), everySeat].map((viewedSeats) => {
+      const { message, hostManagement } = bottomFor(GameStatus.Assigned, 'host', viewedSeats);
+      if (hostManagement === null) throw new Error('Missing host management');
+      const begin = hostManagement.actions.find(
+        (action) => action.key === HOST_ACTION_KEYS.startGame,
+      );
+      if (begin === undefined) throw new Error('Missing begin action');
+      const botMark = hostManagement.actions.find(
+        (action) => action.key === HOST_ACTION_KEYS.markBotsViewed,
+      );
+      return { hostLine: message, begin, botMark };
+    });
+    // The fixture seats no bots; werewolf's start confirmation names no noun.
+    expect(expectHostLineFollowsBeginKey(points, { botMark: 'none' })).toBe('角色');
   });
 
   it('waits on every seat for a seatless host during the viewing stage', () => {

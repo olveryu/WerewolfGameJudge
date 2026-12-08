@@ -275,9 +275,9 @@ export function createUndercoverHostManagement(
     case 'viewing': {
       // The begin gate mirrors the engine checkpoint: play opens only
       // once every participant seat has viewed; the panel shows why it
-      // is disabled. The projection is set-based like the engine's
-      // haveAllViewed — a raw confirmedSeats length would let a stale
-      // record for an unoccupied seat open the gate early.
+      // is disabled. Progress counts the participant set through the shared
+      // projectViewingProgress, the same set-based rule as the engine's
+      // haveAllViewed.
       const progress = getUndercoverViewingProgress(state);
       const beginGate = createViewingBeginGate({
         ...progress,
