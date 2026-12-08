@@ -7,6 +7,7 @@
 import type { GameState } from '@game-judge/game-engine/games/werewolf/public';
 import {
   GameStatus,
+  getPlayerCount,
   getWerewolfViewModel,
   PRESET_TEMPLATES,
 } from '@game-judge/game-engine/games/werewolf/public';
@@ -287,5 +288,36 @@ describe('assigned host line', () => {
     expect(bottomFor(GameStatus.Assigned, 'host').message).toBeNull();
     expect(bottomFor(GameStatus.Assigned, 'host', [0]).message).toBe('等待全员查看身份');
     expect(bottomFor(GameStatus.Assigned, 'host', [0, 1]).message).toBe('等待全员查看身份');
+  });
+
+  function seatlessHostLine(status: GameStatus, roleViewedSeats: readonly number[]): string | null {
+    const state = createGameState({ status, roleViewedSeats: [...roleViewedSeats] });
+    const viewModel = getWerewolfViewModel(state, { seat: null, isHost: true });
+    return buildWerewolfGuideMessage({
+      isHost: true,
+      roomStatus: status,
+      mySeat: null,
+      viewModel,
+      viewingProgress: deriveWerewolfSeatCounts(state, viewModel),
+    });
+  }
+
+  it('gives a seatless host no line before the viewing stage', () => {
+    expect(seatlessHostLine(GameStatus.Seated, [])).toBeNull();
+  });
+
+  it('waits on every seat for a seatless host during the viewing stage', () => {
+    expect(seatlessHostLine(GameStatus.Assigned, [])).toBe('等待全员查看身份');
+  });
+
+  it('clears the line once the begin gate progress is complete', () => {
+    // The engine moves Assigned → Ready in the same reducer once every
+    // participant has viewed (domain/reducer/lifecycleReducers.ts), so a live room never
+    // shows this cell; it pins the line to the begin gate's progress.
+    const everySeat = Array.from(
+      { length: getPlayerCount(activeNight.templateRoles) },
+      (_, i) => i,
+    );
+    expect(seatlessHostLine(GameStatus.Assigned, everySeat)).toBeNull();
   });
 });

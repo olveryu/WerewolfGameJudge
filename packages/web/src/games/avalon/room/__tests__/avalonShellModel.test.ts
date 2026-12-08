@@ -259,10 +259,9 @@ describe('createAvalonRoomShellModel', () => {
     const input = {
       ...baseInput(running.state),
       isLobby: false,
-      isHost: false,
-      mySeat: 2,
+      viewer: { userId: 'u2', isHost: false, seat: 2 },
       effectiveSeat: 2,
-    };
+    } satisfies AvalonRoomShellModelInput;
     const before = createAvalonRoomShellModel(input);
     expect(before.playerActions.message).toBe('请点击「查看身份」');
     expect(before.playerActions.actions.find((action) => action.key === 'viewRole')).toMatchObject({
