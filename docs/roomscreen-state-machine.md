@@ -20,8 +20,8 @@ task blocked without a reason. During narration the audio lock disables the shee
 the card shows the lock reason; View Role stays available.
 
 `Day` uses a dedicated compact dock for the participant surface: the personal election action is
-the dock primary; the host's dock has no trailing review tool; the review is a lookup-bar key for every viewer,
-the host included, not a host move. A wolf may self-destruct mid-election, so 昨夜信息 is never gated behind
+the dock primary. The review is not a dock tool or a host move; it is a lookup-bar key for
+every viewer, the host included. A wolf may self-destruct mid-election, so 昨夜信息 is never gated behind
 the election; its dialog (昨夜信息可能影响警长竞选) is the host's confirmation. Voting is performed only in the election details surface: seat taps
 retain their ordinary room semantics. The Worker remains the only authority for candidate
 eligibility, ballots, phase changes, and the final result.
@@ -155,7 +155,7 @@ once per `rejectionId`; transport failures toast and keep the dialog open for re
 | `ChooseBottomCardModal`   | `NightInteractionModel.kind === 'chooseCard'` and the actioner taps the bottom button                                   | Actioner                                               |
 | `MvpSelectionModal`       | Host taps `select-mvp` (Ended, no MVP yet)                                                                              | Host                                                   |
 | `BoardNominationModal`    | Tap 我来建议 / 修改建议 in the board info card (setup phases only; closes on leaving setup)                             | All users                                              |
-| `RoomReviewProgressModal` | The Ended flow's 分享战报 exports the review without the dialog                                                         | Host                                                   |
+| `RoomReviewProgressModal` | Progress for the dialog-less `useRoomReview().shareAll` export, which has no production caller                          | Host                                                   |
 | `SheriffElectionSheet`    | Day details requested below 1100 px                                                                                     | All users                                              |
 
 ## SeatTile Visual States
