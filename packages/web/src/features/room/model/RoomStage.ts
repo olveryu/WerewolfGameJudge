@@ -135,15 +135,19 @@ export function countRoomStageRoster(groups: RoomStageRosterGroups): {
  * model that still carries bottom content, narration or a host task is an adapter bug.
  */
 export function assertRoomStageShellModel(
-  model: Pick<RoomShellModel, 'playerActions' | 'isAudioPlaying' | 'hostManagement'>,
+  model: Pick<
+    RoomShellModel,
+    'gameType' | 'phase' | 'playerActions' | 'isAudioPlaying' | 'hostManagement'
+  >,
 ): void {
+  const where = `${model.gameType} room phase "${model.phase}"`;
   if (!isRoomPlayerActionModelEmpty(model.playerActions)) {
-    throw new Error('Stage content cannot carry bottom actions, messages or progress');
+    throw new Error(`${where}: stage content cannot carry bottom actions, messages or progress`);
   }
   if (model.isAudioPlaying) {
-    throw new Error('Stage content cannot play narration audio');
+    throw new Error(`${where}: stage content cannot play narration audio`);
   }
   if (model.hostManagement !== null && model.hostManagement.task !== null) {
-    throw new Error('Stage content cannot carry a host task card');
+    throw new Error(`${where}: stage content cannot carry a host task card`);
   }
 }

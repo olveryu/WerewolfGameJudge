@@ -869,6 +869,8 @@ describe('RoomShell stage content', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(() =>
       renderStage({ playerActions: { ...EMPTY_STACK, message: '等待本轮结算' } }),
-    ).toThrow('Stage content cannot carry bottom actions');
+    ).toThrow(
+      'werewolf room phase "answering": stage content cannot carry bottom actions, messages or progress',
+    );
   });
 });
